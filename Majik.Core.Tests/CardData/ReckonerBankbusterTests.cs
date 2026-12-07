@@ -9,6 +9,7 @@ using Majik.Core.Domain.DomainEvents;
 using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Zones;
+using Majik.Core.Tests.Helpers;
 using Xunit;
 
 namespace Majik.Core.Tests.CardData;
@@ -71,18 +72,13 @@ public class ReckonerBankbusterTests
     [Fact]
     public void Etb_PlacesThreeChargeCounters()
     {
-        var card = ReckonerBankbusterFactory.Create(_alice);
-        _alice.Zones.Battlefield.AddCard(card);
-        card.SetZone(ZoneType.Battlefield);
-
-        var etb = card.Abilities.OfType<TriggeredAbility>()
-            .Single(t => t.IsTriggered(
-                new CardMovedEvent(card, ZoneType.Hand, ZoneType.Battlefield)));
-
-        foreach (var e in etb.Effects) e.Execute();
+        var card = EntersWithCountersHarness.Enter(ReckonerBankbusterFactory.Create(_alice));
 
         card.Counters.Count(CounterType.Charge).Should().Be(3,
-            "Bankbuster enters with three charge counters (CR 122)");
+            "Bankbuster enters with three charge counters, as it enters (CR 122.6, 614.1c)");
+        card.Abilities.OfType<TriggeredAbility>()
+            .Should().NotContain(t => t.IsTriggered(new CardMovedEvent(card, ZoneType.Hand, ZoneType.Battlefield)),
+                "#4050: no enters trigger adds them");
     }
 
     // -----------------------------------------------------------------------

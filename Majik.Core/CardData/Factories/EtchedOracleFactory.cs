@@ -101,13 +101,10 @@ public static class EtchedOracleFactory
         card.SetOwner(owner);
         card.SetController(owner);
 
-        // ----------------------------------------------------------------
-        // Sunburst (CR 702.44) — shared primitive. Reads PendingCastColors
-        // at ETB resolve time and stamps +1/+1 counters (CR 702.44a —
-        // Etched Oracle is a Creature). Routes through CountersService.Add
-        // so Hardened Scales bumps the count.
-        // ----------------------------------------------------------------
-        SunburstFactory.Build(card, replacements);
+        // Sunburst (CR 702.44): the keyword marker. Its counters are the enters
+        // replacement EntersWithCountersBinder registers from the oracle text
+        // (#4050, CR 614.1c) — never an enters trigger.
+        SunburstFactory.Build(card);
 
         // ----------------------------------------------------------------
         // Activated ability (CR 602.1): {1}, Remove four +1/+1 counters

@@ -209,12 +209,6 @@ public sealed partial class ManaPaymentResolver
         // source, choose the ability whose generated colour is still needed
         // (W, U, B, R, G in cost order); fall back to the first ability
         // when no coloured need matches.
-        var remaining = new Dictionary<char, int>
-        {
-            ['W'] = matchCost.White, ['U'] = matchCost.Blue, ['B'] = matchCost.Black,
-            ['R'] = matchCost.Red,   ['G'] = matchCost.Green, ['C'] = matchCost.Colorless,
-        };
-        var abilities = new List<IManaAbility>(payment.Sources.Count);
         var optionsPerSource = new List<IReadOnlyList<IManaAbility>>(payment.Sources.Count);
         foreach (var src in payment.Sources)
         {
@@ -240,9 +234,28 @@ public sealed partial class ManaPaymentResolver
                 .OrderBy(o => o.CostSacrificesOrDiscards).ThenBy(o => CostsLastLife(o, payer))
                 .ThenBy(CostRank).ToList(); // #4075 — a free ability before one with a cost, the cheapest cost first
             if (activatable.Count == 0) return null;
-            options = activatable;
-            optionsPerSource.Add(options);
+            optionsPerSource.Add(activatable);
+        }
 
+        var assigned = AssignAndCheck(payer, matchCost, optionsPerSource, spend);
+        // #4384 — a named source pays with its mana that affects the spell.
+        return assigned is null ? null : PreferRiderAbilities(payer, matchCost, optionsPerSource, spend, assigned);
+    }
+
+    /// <summary>One ability per source, from <paramref name="optionsPerSource"/>,
+    /// that with the floating mana pays <paramref name="matchCost"/>; null when
+    /// none does.</summary>
+    private List<IManaAbility>? AssignAndCheck(Player payer, ManaCost matchCost,
+        IReadOnlyList<IReadOnlyList<IManaAbility>> optionsPerSource, ManaSpendContext? spend)
+    {
+        var remaining = new Dictionary<char, int>
+        {
+            ['W'] = matchCost.White, ['U'] = matchCost.Blue, ['B'] = matchCost.Black,
+            ['R'] = matchCost.Red,   ['G'] = matchCost.Green, ['C'] = matchCost.Colorless,
+        };
+        var abilities = new List<IManaAbility>(optionsPerSource.Count);
+        foreach (var options in optionsPerSource)
+        {
             IManaAbility picked = options[0];
             foreach (var opt in options)
             {
@@ -275,9 +288,9 @@ public sealed partial class ManaPaymentResolver
         // The first-fit pick above can make a dual land produce the wrong
         // colour when it is listed before a basic (issue 3597); use an
         // assignment that pays when one exists.
-        if (AssignAbilities(optionsPerSource, payer.ManaPool, matchCost) is { } assigned)
+        if (AssignAbilities(optionsPerSource, payer.ManaPool, matchCost) is { } searched)
         {
-            abilities = assigned.ToList();
+            abilities = searched.ToList();
         }
 
         // Simulate adding mana into a copy of the pool to verify the cost
@@ -503,31 +516,70 @@ public sealed partial class ManaPaymentResolver
         // (It used to take the sources in battlefield order: Sunbaked Canyon's
         // life before a Mountain; and then any costed set: Ash Zealot's {R}{R}
         // with Canyon, Mana Confluence and a Mountain paid 2 life, not 1.)
-        var everyCandidate = candidates;
-        var costed = everyCandidate.Where(c => c.Abilities.Any(a => !IsFree(a)))
-            // Ranked by its cheapest COSTED ability: a source's free ability ({C}
-            // from a painland or Talisman) is already in every pass, so it says
-            // nothing about what adding the source costs.
-            .OrderBy(c => c.Abilities.Where(a => !IsFree(a)).Min(CostRank)).ToList();
-        List<ICard>? best = null;
-        for (var k = 0; k <= costed.Count && best is null; k++)
-        {
-            var added = costed.Take(k).Select(c => c.Card).ToHashSet(ReferenceEqualityComparer.Instance);
-            candidates = everyCandidate
-                .Select(c => (c.Card, Abilities: added.Contains(c.Card) ? c.Abilities
-                    : (IReadOnlyList<IManaAbility>)c.Abilities.Where(IsFree).ToList()))
-                .Where(c => c.Abilities.Count > 0)
-                .OrderBy(c => added.Contains(c.Card) ? 1 : 0).ToList();
-            foreach (var plain in cost.HybridResolutions())
-            {
-                if (SelectFor(plain) is { } chosen && (best is null || chosen.Count < best.Count)) best = chosen;
-            }
-        }
-        candidates = everyCandidate;
+        var (best, tier) = SelectByCostTier();
         best ??= SelectWithManaCosts();
         if (best == null) return false;
-        payment = new ManaPayment(best);
+        payment = new ManaPayment(PreferRiderSources(best, tier));
         return true;
+
+        // The cheapest tier of costs that pays (see above) and its selection.
+        (List<ICard>? Chosen, int Tier) SelectByCostTier()
+        {
+            var everyCandidate = candidates;
+            var costed = everyCandidate.Where(c => c.Abilities.Any(a => !IsFree(a)))
+                // Ranked by its cheapest COSTED ability: a source's free ability ({C}
+                // from a painland or Talisman) is already in every pass, so it says
+                // nothing about what adding the source costs.
+                .OrderBy(c => c.Abilities.Where(a => !IsFree(a)).Min(CostRank)).ToList();
+            List<ICard>? best = null;
+            var k = 0;
+            for (; k <= costed.Count; k++)
+            {
+                var added = costed.Take(k).Select(c => c.Card).ToHashSet(ReferenceEqualityComparer.Instance);
+                candidates = everyCandidate
+                    .Select(c => (c.Card, Abilities: added.Contains(c.Card) ? c.Abilities
+                        : (IReadOnlyList<IManaAbility>)c.Abilities.Where(IsFree).ToList()))
+                    .Where(c => c.Abilities.Count > 0)
+                    .OrderBy(c => added.Contains(c.Card) ? 1 : 0).ToList();
+                foreach (var plain in cost.HybridResolutions())
+                {
+                    if (SelectFor(plain) is { } chosen && (best is null || chosen.Count < best.Count)) best = chosen;
+                }
+                if (best is not null) break;
+            }
+            candidates = everyCandidate;
+            return (best, best is null ? int.MaxValue : k);
+        }
+
+        // #4384 — CR 106.6: use the sources whose mana affects this spell when
+        // that takes no more sources and no dearer cost than the selection
+        // already made. Each is committed to that mana, and the rest of the
+        // cost is selected as if it were floating.
+        List<ICard> PreferRiderSources(List<ICard> selection, int selectionTier)
+        {
+            var everyCandidate = candidates;
+            var floating = pool;
+            var committed = new List<ICard>();
+            var committedPool = floating;
+            foreach (var source in everyCandidate)
+            {
+                foreach (var rider in source.Abilities.Where(a => GivesRider(a, spend)))
+                {
+                    candidates = everyCandidate
+                        .Where(c => !ReferenceEquals(c.Card, source.Card) && !committed.Contains(c.Card)).ToList();
+                    pool = committedPool.Add(rider.ManaGenerated);
+                    var (rest, restTier) = SelectByCostTier();
+                    if (rest is null || restTier > selectionTier || committed.Count + 1 + rest.Count > selection.Count) continue;
+                    committed.Add(source.Card);
+                    committedPool = pool;
+                    selection = committed.Concat(rest).ToList();
+                    break;
+                }
+            }
+            candidates = everyCandidate;
+            pool = floating;
+            return selection;
+        }
 
         // #3949 — the fewest sources when some abilities that cost mana are
         // used: their cost is paid by the others (CostedPlans).
@@ -1204,7 +1256,7 @@ public sealed partial class ManaPaymentResolver
         {
             payer.WithholdColoredMana(blockedW, blockedU, blockedB, blockedR, blockedG, colorless: blockedC);
         }
-        var ok = payer.PayMana(matchCost);
+        var ok = PayRiderManaFirst(payer, matchCost, spellContext);
         if (hasBlocked)
         {
             payer.RestoreColoredMana(blockedW, blockedU, blockedB, blockedR, blockedG, colorless: blockedC);

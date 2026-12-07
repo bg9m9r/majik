@@ -125,7 +125,7 @@ public sealed class EldraziTronArtifactsInAGameTests
         t.Alice.LifeTotal.Should().Be(20, "Bob's Bolt was countered by Alice's Chalice");
     }
 
-    [Fact(Skip = "#4050 Chalice of the Void adds its counters in a trigger: a response sees it with none")]
+    [Fact]
     [Validates("Chalice of the Void", 1)]
     public async Task ChaliceAtOne_NoPlayerCanRespondToItWithoutItsCounter_OpponentsBoltInResponseIsCountered()
     {
@@ -135,9 +135,18 @@ public sealed class EldraziTronArtifactsInAGameTests
         var chalice = t.In(t.Alice, ZoneType.Hand, "Chalice of the Void");
         var bolt = t.In(t.Bob, ZoneType.Hand, "Lightning Bolt");
         t.PreferTargets.Add(t.Alice.Id);
+        // Bob casts the Bolt at the first priority he gets once Chalice is on the
+        // battlefield: by then it already has its counter (no trigger is waiting
+        // to add it), so the Bolt is countered.
+        int? counterWhenBobResponded = null;
         await t.RunAsync(t.InMain(() => LiveTable.Cast(chalice, 1)), p =>
-            chalice.Zone == ZoneType.Battlefield && t.StackCount > 0 && bolt.Zone == ZoneType.Hand ? LiveTable.Cast(bolt) : null);
+        {
+            if (chalice.Zone != ZoneType.Battlefield || bolt.Zone != ZoneType.Hand) return null;
+            counterWhenBobResponded = Charge(chalice);
+            return LiveTable.Cast(bolt);
+        });
         t.Problems.Should().BeEmpty();
+        counterWhenBobResponded.Should().Be(1, "CR 122.6, 614.1c: Chalice enters with its counter; no player ever sees it with none");
         Charge(chalice).Should().Be(1);
         bolt.Zone.Should().Be(ZoneType.Graveyard);
         t.Alice.LifeTotal.Should().Be(20, "CR 122.6, 614.1c: Chalice enters with its counter, so the Bolt cast in response is countered");

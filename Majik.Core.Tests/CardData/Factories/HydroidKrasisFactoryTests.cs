@@ -233,12 +233,12 @@ public class HydroidKrasisFactoryTests
 
         c.SetOwner(_alice);
         c.SetController(_alice);
-        _alice.Zones.Library.AddCard(c);
-        c.SetZone(ZoneType.Library);
+        _alice.Zones.Stack.AddCard(c);
+        c.SetZone(ZoneType.Stack);
         c.SetPendingCastX(4);
 
         var zones = new ZoneService(eventBus: null, replacements: bus);
-        zones.MoveCard(c, ZoneType.Library, ZoneType.Battlefield, _alice);
+        zones.MoveCard(c, ZoneType.Stack, ZoneType.Battlefield, _alice);
 
         c.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(4,
             "Hydroid Krasis enters WITH X (=4) +1/+1 counters per CR 614.1d");
@@ -254,12 +254,12 @@ public class HydroidKrasisFactoryTests
 
         c.SetOwner(_alice);
         c.SetController(_alice);
-        _alice.Zones.Library.AddCard(c);
-        c.SetZone(ZoneType.Library);
+        _alice.Zones.Stack.AddCard(c);
+        c.SetZone(ZoneType.Stack);
         // No SetPendingCastX → X = 0.
 
         var zones = new ZoneService(eventBus: null, replacements: bus);
-        zones.MoveCard(c, ZoneType.Library, ZoneType.Battlefield, _alice);
+        zones.MoveCard(c, ZoneType.Stack, ZoneType.Battlefield, _alice);
 
         c.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(0,
             "X = 0 → zero counters (enters as base 0/0, dies to SBA later)");

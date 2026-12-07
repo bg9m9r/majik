@@ -37,22 +37,12 @@ namespace Majik.Core.CardData.Factories;
 /// - <b>Trample (CR 702.19)</b> — attached as a <see cref="KeywordAbility"/>
 ///   marker, same shape as <see cref="PrimevalTitanFactory"/>. CombatDamage
 ///   consumes the marker for excess-damage trampling.
-/// - <b>ETB +1/+1 counters (CR 603.6a / CR 614.1d)</b> — wired as an
-///   ETB triggered ability over <see cref="CardMovedEvent"/>
-///   Battlefield ← (non-battlefield) for this card. Resolve body counts the
-///   <b>other</b> creatures the controller controls that have at least one
-///   +1/+1 counter on them at resolution time, and adds that many +1/+1
-///   counters to this creature.
-///
-///   Modeled as a trigger (not a true CR 614.1d replacement) because the count
-///   depends on resolve-time battlefield state — the same retrofit posture
-///   documented on <see cref="GolgariGraveTrollFactory"/> and
-///   <see cref="EndlessOneFactory"/>. The <see cref="EntersWithCountersReplacement"/>
-///   shape carries a fixed amount and does not yet support a dynamic battlefield
-///   count, so the trigger model is the canonical v1 path. The observable end
-///   state (counters on this creature) is identical; CR 116.5 — SBAs only run
-///   when a player would get priority, so no intervening SBA pass occurs
-///   between this creature's ETB and the trigger resolving.
+/// - <b>Enters with +1/+1 counters (CR 122.6, 614.1c; #4050)</b> — an
+///   <see cref="EntersWithCountersReplacement"/> registered on the game's bus
+///   (<see cref="Create(CardBuildContext)"/>). Its count is the number of
+///   <b>other</b> creatures the controller controls with at least one +1/+1
+///   counter, read as it would enter; it enters with them, so no player gets
+///   priority while it has none.
 ///
 ///   "other" excludes this creature itself (CR 109.2-style self-reference): it
 ///   enters with no counters of its own, so even reflexively it would never
@@ -60,12 +50,11 @@ namespace Majik.Core.CardData.Factories;
 ///   keeps intent obvious.
 ///
 /// ## Wiring overloads
-/// - <see cref="Create(Player)"/> — shape only. Keyword markers + ETB trigger
-///   attached structurally; the trigger is not registered with any
-///   <see cref="TriggerManager"/>. This is the overload
-///   <see cref="NamedCardFactory"/> dispatches to.
-/// - <see cref="Create(Player, TriggerManager?)"/> — fully wired; the ETB
-///   trigger registers with <paramref name="triggers"/>.
+/// - <see cref="Create(Player)"/> — shape only: the keyword markers.
+/// - <see cref="Create(CardBuildContext)"/> — the real game's build; the
+///   replacement goes on the game's bus.
+/// - <see cref="Create(Player, ReplacementBus?)"/> — the replacement on a
+///   supplied bus.
 /// </summary>
 [CardName("Avatar of the Resolute")]
 public static class AvatarOfTheResoluteFactory
@@ -83,21 +72,28 @@ public static class AvatarOfTheResoluteFactory
         CardDefinitionLoader.FromEmbeddedResource(Slug);
 
     /// <summary>
-    /// Construct Avatar of the Resolute with no live wiring. The Reach / Trample
-    /// markers + ETB-counters trigger are attached for shape observability; the
-    /// trigger is not registered with any <see cref="TriggerManager"/>. Suitable
-    /// for shape / dispatcher tests.
+    /// Construct Avatar of the Resolute with no live wiring: the Reach / Trample
+    /// markers. Its enters-with-counters replacement is registered only on a
+    /// supplied bus. Suitable for shape / dispatcher tests.
     /// </summary>
-    public static Creature Create(Player owner) => Create(owner, triggers: null);
+    public static Creature Create(Player owner) => Create(owner, replacements: null);
+
+    /// <summary>The real game's build: the counters it enters with are a
+    /// replacement on the game's bus (CR 614.1c, #4050).</summary>
+    public static Creature Create(CardBuildContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        return ctx.ReplacementsForTheGame(bus => Create(ctx.Owner, bus));
+    }
 
     /// <summary>
-    /// Construct Avatar of the Resolute with optional runtime wiring.
+    /// Construct Avatar of the Resolute. When <paramref name="replacements"/>
+    /// is supplied, "This creature enters with a +1/+1 counter on it for each
+    /// other creature you control with a +1/+1 counter on it" is registered as
+    /// an <see cref="EntersWithCountersReplacement"/> whose count is read as it
+    /// would enter (CR 614.1c, 614.12).
     /// </summary>
-    /// <param name="owner">Card owner / initial controller.</param>
-    /// <param name="triggers">Trigger manager. When supplied the ETB-counters
-    /// trigger registers so a self-enter <see cref="CardMovedEvent"/>
-    /// automatically queues the trigger (CR 603.2).</param>
-    public static Creature Create(Player owner, TriggerManager? triggers)
+    internal static Creature Create(Player owner, ReplacementBus? replacements)
     {
         ArgumentNullException.ThrowIfNull(owner);
 
@@ -114,38 +110,18 @@ public static class AvatarOfTheResoluteFactory
         card.AddAbility(new KeywordAbility(TrampleKeyword, card, owner));
 
         // ----------------------------------------------------------------
-        // ETB +1/+1 counters — CR 603.6a / CR 614.1d.
-        //   "This creature enters with a +1/+1 counter on it for each other
-        //    creature you control with a +1/+1 counter on it."
-        // Modeled as a trigger that snapshots the count of OTHER creatures the
-        // controller controls bearing >= 1 +1/+1 counter at resolution time
-        // and adds that many +1/+1 counters to this creature.
+        // #4050 — "This creature enters with a +1/+1 counter on it for each
+        // other creature you control with a +1/+1 counter on it." A
+        // replacement (CR 122.6, 614.1c): the count is read as it would enter,
+        // from the creatures its controller then controls, and it enters with
+        // the counters — no trigger, no window in which it has none.
         // ----------------------------------------------------------------
-        var etbEffect = new Effect(
-            $"{CardName}: enters with a +1/+1 counter for each other creature you control with a +1/+1 counter",
-            () =>
-            {
-                var controller = card.Controller ?? owner;
-                var count = controller.Zones.Battlefield.GetCards()
-                    .Creatures()
-                    .Count(c => !ReferenceEquals(c, card)
-                                && c.Counters.Count(CounterType.PlusOnePlusOne) > 0);
-                if (count <= 0) return;
-                card.Counters.Add(CounterType.PlusOnePlusOne, count);
-            });
-
-        var etbTrigger = new TriggeredAbility(
-            source: card,
-            controller: owner,
-            condition: new EventTriggerCondition<CardMovedEvent>(
-                (e, _) => ReferenceEquals(e.Card, card)
-                          && e.ToZone == ZoneType.Battlefield
-                          && e.FromZone != ZoneType.Battlefield),
-            effects: new IEffect[] { etbEffect },
-            activeZones: new[] { ZoneType.Battlefield });
-
-        card.AddAbility(etbTrigger);
-        triggers?.RegisterTriggeredAbility(etbTrigger);
+        replacements?.Register<ZoneMoveIntent>(new EntersWithCountersReplacement(
+            card,
+            CounterType.PlusOnePlusOne,
+            () => (card.Controller ?? owner).Zones.Battlefield.GetCards()
+                .Creatures()
+                .Count(c => !ReferenceEquals(c, card) && c.Counters.Count(CounterType.PlusOnePlusOne) > 0)));
 
         return card;
     }

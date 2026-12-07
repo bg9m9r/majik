@@ -203,6 +203,7 @@ public static class ArenaOfGloryFactory
         // haste until end of turn." Fired by the payment resolver for each
         // exert-tagged {R} that pays a cost, carrying the cast card.
         exert.ProvenanceReaction = spentOn => GrantHasteIfCreature(spentOn, eventBus);
+        exert.ProvenanceAppliesTo = spell => spell.HasType(Majik.Core.Cards.Types.CardType.Creature);
 
         land.AddAbility(exert);
 

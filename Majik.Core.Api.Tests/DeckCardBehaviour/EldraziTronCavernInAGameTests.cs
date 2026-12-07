@@ -55,9 +55,25 @@ public sealed class EldraziTronCavernInAGameTests
         cavern.IsTapped.Should().BeTrue();
     }
 
-    private static async Task<(LiveTable T, ICard Reshaper)> CastReshaperIntoARejection(bool payWithCavern)
+    /// <summary>How Alice pays Matter Reshaper's {2}{C}.</summary>
+    private enum Pays
+    {
+        /// <summary>The mana prompt names two Wastes and Cavern; nothing floats (#4384).</summary>
+        PromptNamingCavern,
+        /// <summary>The prompt names three Wastes and Cavern: one more source than the cost needs.</summary>
+        PromptNamingMoreThanEnough,
+        /// <summary>Auto-pay, the answer a bot gives.</summary>
+        AutoPay,
+        /// <summary>Cavern's mana is made first (CR 605.3a), then two Wastes are named.</summary>
+        FloatedCavernMana,
+        /// <summary>Three Wastes.</summary>
+        WastesOnly,
+    }
+
+    private static async Task<(LiveTable T, ICard Reshaper)> CastReshaperIntoARejection(Pays pays)
     {
         // Bob holds Ceremonious Rejection ({U}, counter target colorless spell) with an Island open.
+        // Cavern is played after the Wastes, so it is last in battlefield order.
         var t = LiveTable.Create(
             new Seat(Hand: ["Cavern of Souls", "Matter Reshaper"], Battlefield: ["Wastes", "Wastes", "Wastes"]),
             new Seat(Hand: ["Ceremonious Rejection"], Battlefield: ["Island"]));
@@ -66,36 +82,148 @@ public sealed class EldraziTronCavernInAGameTests
         var rejection = t.In(t.Bob, ZoneType.Hand, "Ceremonious Rejection");
         t.ChoiceAnswer = ChooseEldrazi;
         var wastes = t.Alice.Zones.Battlefield.GetCards().Where(c => c.Name == "Wastes").Select(c => c.InstanceId).ToList();
-        // Matter Reshaper {2}{C}: the {C} is paid by a Wastes, the {2} by Cavern's mana and a Wastes, or by
-        // three Wastes. Cavern's restricted mana is made first (CR 605.3a), so the colored ability is the one
-        // used: a payment that names Cavern as a source taps its {C} ability (#4384).
-        t.ManaAnswer = p => p.PlayerId != t.Alice.Id ? null : new ChooseManaCommand(payWithCavern ? [wastes[0], wastes[1]] : wastes);
-        await t.RunAsync(
-            payWithCavern
-                ? t.InMain(() => new PlayLandCommand(cavern.InstanceId),
-                    () => new ActivateManaAbilityCommand(cavern.InstanceId, "B"), () => LiveTable.Cast(reshaper))
-                : t.InMain(() => new PlayLandCommand(cavern.InstanceId), () => LiveTable.Cast(reshaper)),
-            p => t.AliceTurn && t.StackCount == 1 && rejection.Zone == ZoneType.Hand ? LiveTable.Cast(rejection) : null);
+        Guid[]? named = pays switch
+        {
+            Pays.PromptNamingCavern => [wastes[0], wastes[1], cavern.InstanceId],
+            Pays.PromptNamingMoreThanEnough => [.. wastes, cavern.InstanceId],
+            Pays.FloatedCavernMana => [wastes[0], wastes[1]],
+            Pays.WastesOnly => [.. wastes],
+            _ => null,
+        };
+        t.ManaAnswer = p => p.PlayerId != t.Alice.Id || named is null ? null : new ChooseManaCommand(named);
+        var script = pays == Pays.FloatedCavernMana
+            ? t.InMain(() => new PlayLandCommand(cavern.InstanceId),
+                () => new ActivateManaAbilityCommand(cavern.InstanceId, "B"), () => LiveTable.Cast(reshaper))
+            : t.InMain(() => new PlayLandCommand(cavern.InstanceId), () => LiveTable.Cast(reshaper));
+        await t.RunAsync(script, p => t.AliceTurn && t.StackCount == 1 && rejection.Zone == ZoneType.Hand ? LiveTable.Cast(rejection) : null);
         return (t, reshaper);
+    }
+
+    private static void ShouldHaveResolvedThroughTheRejection(LiveTable t, ICard reshaper)
+    {
+        t.Problems.Should().BeEmpty();
+        reshaper.Zone.Should().Be(ZoneType.Battlefield, "CR 101.2, 106.6: a spell paid with Cavern's mana for its chosen type can't be countered");
+        t.In(t.Bob, ZoneType.Graveyard, "Ceremonious Rejection").Should().NotBeNull("Bob cast it and it did nothing");
+    }
+
+    [Fact]
+    [Validates("Cavern of Souls", 3)]
+    public async Task Cavern_NamedAtTheManaPrompt_PaysWithItsRestrictedMana_AndTheSpellCannotBeCountered()
+    {
+        var (t, reshaper) = await CastReshaperIntoARejection(Pays.PromptNamingCavern);
+        ShouldHaveResolvedThroughTheRejection(t, reshaper);
+        t.Alice.ManaPool.Total.Should().Be(0, "three sources paid three mana");
+    }
+
+    [Fact]
+    public async Task Cavern_NamedWithMoreSourcesThanTheCostNeeds_ItsManaIsStillTheManaSpent()
+    {
+        var (t, reshaper) = await CastReshaperIntoARejection(Pays.PromptNamingMoreThanEnough);
+        ShouldHaveResolvedThroughTheRejection(t, reshaper);
+    }
+
+    [Fact]
+    public async Task Cavern_AutoPay_UsesItsRestrictedMana_ForTheChosenType()
+    {
+        var (t, reshaper) = await CastReshaperIntoARejection(Pays.AutoPay);
+        ShouldHaveResolvedThroughTheRejection(t, reshaper);
+        t.Alice.Zones.Battlefield.GetCards().OfType<Permanent>().Count(p => p.Name == "Wastes" && p.IsTapped)
+            .Should().Be(2, "Cavern takes the place of a Wastes; no extra source is tapped");
     }
 
     [Fact]
     [Validates("Cavern of Souls", 3)]
     public async Task Cavern_NamingEldrazi_ItsManaPaysAnEldraziCreatureSpell_WhichCannotBeCountered()
     {
-        var (t, reshaper) = await CastReshaperIntoARejection(payWithCavern: true);
-        t.Problems.Should().BeEmpty();
-        reshaper.Zone.Should().Be(ZoneType.Battlefield, "CR 701.5b: a spell paid with Cavern's mana for its chosen type can't be countered");
-        t.In(t.Bob, ZoneType.Graveyard, "Ceremonious Rejection").Should().NotBeNull("Bob cast it and it did nothing");
+        var (t, reshaper) = await CastReshaperIntoARejection(Pays.FloatedCavernMana);
+        ShouldHaveResolvedThroughTheRejection(t, reshaper);
     }
 
     [Fact]
     [Validates("Cavern of Souls", 3)]
     public async Task Cavern_TheSameSpellPaidWithoutItsMana_IsCountered()
     {
-        var (t, reshaper) = await CastReshaperIntoARejection(payWithCavern: false);
+        var (t, reshaper) = await CastReshaperIntoARejection(Pays.WastesOnly);
         t.Problems.Should().BeEmpty();
         reshaper.Zone.Should().Be(ZoneType.Graveyard, "a colorless spell paid with Wastes is countered by Ceremonious Rejection");
+    }
+
+    [Fact]
+    public async Task Cavern_WhenItIsTheOnlyColorlessSource_PaysThePipWithItsPlainAbility()
+    {
+        // {2}{C} from Cavern and two Mountains: only Cavern's {C} ability pays the {C} pip (CR 107.4c).
+        var t = LiveTable.Create(
+            new Seat(Hand: ["Cavern of Souls", "Matter Reshaper"], Battlefield: ["Mountain", "Mountain"]), new Seat());
+        var cavern = t.In(t.Alice, ZoneType.Hand, "Cavern of Souls");
+        var reshaper = t.In(t.Alice, ZoneType.Hand, "Matter Reshaper");
+        t.ChoiceAnswer = ChooseEldrazi;
+        var mountains = t.Alice.Zones.Battlefield.GetCards().Where(c => c.Name == "Mountain").Select(c => c.InstanceId).ToList();
+        t.ManaAnswer = _ => new ChooseManaCommand([cavern.InstanceId, .. mountains]);
+        await t.RunAsync(t.InMain(() => new PlayLandCommand(cavern.InstanceId), () => LiveTable.Cast(reshaper)));
+        t.Problems.Should().BeEmpty();
+        reshaper.Zone.Should().Be(ZoneType.Battlefield);
+    }
+
+    /// <summary>The bot a player meets (BotSeat) pays with Cavern's restricted mana, so its
+    /// Eldrazi creature spells can't be countered. The Wastes start in play, so a Cavern the
+    /// bot plays is last in battlefield order.</summary>
+    [Fact]
+    public async Task ABot_WithAnUntappedCavern_CastsMatterReshaperSoItCannotBeCountered()
+    {
+        var repo = new Majik.Core.CardData.EmbeddedCardRepository();
+        List<ICard> Deck(params (string Name, int Count)[] cards) => cards
+            .SelectMany(c => Enumerable.Range(0, c.Count)
+                .Select(_ => Majik.Core.CardData.DeckCardShellBuilder.Build(repo.GetByName(c.Name)!)))
+            .ToList();
+        var facade = GameFacade.Create("Alice", "Bob",
+            Deck(("Wastes", 3), ("Cavern of Souls", 20), ("Matter Reshaper", 17)),
+            Deck(("Island", 40)), cardRepo: repo);
+        facade.ReplaceAliceAgent(Majik.Bot.BotSeat.Create(facade.Alice, "Eldrazi", 1));
+        facade.ReplaceBobAgent(Majik.Bot.BotSeat.Create(facade.Bob, "Default", 2));
+        foreach (var wastes in facade.Alice.Zones.Library.GetCards().Where(c => c.Name == "Wastes").ToList())
+        {
+            facade.Alice.Zones.Library.RemoveCard(wastes);
+            StartingPosition.Put(facade, facade.Alice, wastes, ZoneType.Battlefield);
+        }
+        var cavernWasUntapped = new HashSet<ICard>();
+        var uncounterable = new List<bool>();
+        facade.EventBus.Subscribe<Majik.Core.Events.CardMovedEvent>(e =>
+        {
+            // CR 601.2a, 601.2h: the spell is on the stack before its mana is paid.
+            if (e.ToZone == ZoneType.Stack && e.Card.Name == "Matter Reshaper"
+                && facade.Alice.Zones.Battlefield.GetCards().OfType<Permanent>().Any(p => p.Name == "Cavern of Souls" && !p.IsTapped))
+                cavernWasUntapped.Add(e.Card);
+        });
+        facade.EventBus.Subscribe<Majik.Core.Domain.DomainEvents.SpellCastEvent>(e =>
+        {
+            if (cavernWasUntapped.Remove(e.Spell.Card)) uncounterable.Add(e.Spell.CannotBeCountered);
+        });
+
+        using var cts = new CancellationTokenSource(TimeSpan.FromMinutes(2));
+        await facade.StartFullGameAsync(firstPlayerSlot: 0, maxTurns: 8, ct: cts.Token, rng: new Majik.Core.Random.GameRandom(7));
+        await facade.FullGameTask!;
+
+        uncounterable.Should().NotBeEmpty("the bot casts Matter Reshaper with a Cavern ready");
+        uncounterable.Should().OnlyContain(u => u);
+    }
+
+    [Fact]
+    public async Task DelightedHalfling_NamedAtTheManaPrompt_MakesTheLegendarySpellUncounterable()
+    {
+        // Thalia {1}{W}: the Plains pays {W}, the Halfling the {1}.
+        var t = LiveTable.Create(
+            new Seat(Hand: ["Thalia, Guardian of Thraben"], Battlefield: ["Delighted Halfling", "Plains"]),
+            new Seat(Hand: ["Counterspell"], Battlefield: ["Island", "Island", "Island"]));
+        var thalia = t.In(t.Alice, ZoneType.Hand, "Thalia, Guardian of Thraben");
+        var halfling = t.In(t.Alice, ZoneType.Battlefield, "Delighted Halfling");
+        var plains = t.In(t.Alice, ZoneType.Battlefield, "Plains");
+        var counterspell = t.In(t.Bob, ZoneType.Hand, "Counterspell");
+        t.ManaAnswer = p => p.PlayerId != t.Alice.Id ? null : new ChooseManaCommand([halfling.InstanceId, plains.InstanceId]);
+        await t.RunAsync(t.InMain(() => LiveTable.Cast(thalia)),
+            p => t.AliceTurn && t.StackCount == 1 && counterspell.Zone == ZoneType.Hand ? LiveTable.Cast(counterspell) : null);
+        t.Problems.Should().BeEmpty();
+        counterspell.Zone.Should().Be(ZoneType.Graveyard, "Bob cast it");
+        thalia.Zone.Should().Be(ZoneType.Battlefield, "CR 101.2, 106.6: paid with the Halfling's legendary-only mana");
     }
 
     [Fact]

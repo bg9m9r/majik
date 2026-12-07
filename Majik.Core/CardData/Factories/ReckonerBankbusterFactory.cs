@@ -63,15 +63,9 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// ## Deferred (v1 gaps)
 ///
-/// - <b>"Enters with N counters" through ReplacementBus</b>:
-///   <see cref="Majik.Core.Effects.EntersWithCountersReplacement"/>
-///   only covers +1/+1 today. Modelling Bankbuster's three-charge ETB
-///   as a TriggeredAbility is sound (CR 614 — ETB replacements and ETB
-///   triggers both fire at battlefield arrival; the difference is rules-
-///   internal, not observable to a card that doesn't interact with
-///   Doubling Season for non-+1/+1 counters). Doubling Season DOES
-///   double charge counters by CR 614 — that interaction is a separate
-///   slice; Bankbuster ships without it for now.
+/// - #4050 — the counters it enters with are a replacement (CR 122.6, 614.1c)
+///   that EntersWithCountersBinder registers from the oracle text: it enters
+///   with them, and no player gets priority while it has none.
 /// - <b>Powerstone spend-restriction enforcement</b>: the
 ///   <see cref="Mana.SpendRestriction"/> rider is stamped on the
 ///   generated mana (see <see cref="TokenFactory.CreatePowerstone"/>)
@@ -136,25 +130,9 @@ public static class ReckonerBankbusterFactory
         card.SetOwner(owner);
         card.SetController(owner);
 
-        // ----------------------------------------------------------------
-        // ETB — "Reckoner Bankbuster enters with three charge counters on
-        // it." (CR 614 / CR 122.)
-        // Modelled as an ETB TriggeredAbility because
-        // EntersWithCountersReplacement only covers +1/+1 today.
-        // ----------------------------------------------------------------
-        var etbEffect = new Effect(
-            $"{CardName}: enter with {StartingChargeCounters} charge counters",
-            () => card.Counters.Add(CounterType.Charge, StartingChargeCounters));
-
-        var etbTrigger = new TriggeredAbility(
-            source: card,
-            controller: owner,
-            condition: Triggers.OnEnterBattlefieldSelf(card),
-            effects: new IEffect[] { etbEffect },
-            activeZones: new[] { ZoneType.Battlefield });
-
-        card.AddAbility(etbTrigger);
-        triggers?.RegisterTriggeredAbility(etbTrigger);
+        // #4050 — "Reckoner Bankbuster enters with three charge counters on it." is a replacement (CR 122.6, 614.1c), registered
+        // from the oracle text by EntersWithCountersBinder: it enters with the
+        // counters, no trigger, no window in which it has none.
 
         // ----------------------------------------------------------------
         // Attack trigger — CR 508.1f / CR 603.1.

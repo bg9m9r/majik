@@ -25,24 +25,15 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// ## Implementation
 ///
-/// Card identity (Land) and the <c>{T}: Add {C}</c> mana ability are loaded
-/// from <c>Majik.Core/CardData/Cards/tendo-ice-bridge.json</c> through
-/// <see cref="CardDefinitionFactory"/> (same JSON-driven posture as
-/// <see cref="SphereOfTheSunsFactory"/> / Zagoth Triome). <c>{C}</c> folds
-/// into the generic bucket — the engine has no dedicated colourless mana
-/// channel today (same posture as <see cref="CrumblingVestigeFactory"/>).
+/// #4050 — the counters it enters with are a replacement (CR 122.6, 614.1c)
+/// that EntersWithCountersBinder registers from the oracle text: it enters
+/// with them, and no player gets priority while it has none.
 ///
 /// ## Enters with a charge counter (CR 122 / CR 614.1d)
 ///
-/// "enters with a charge counter on it" is modelled as an ETB
-/// <see cref="TriggeredAbility"/> placing one <see cref="CounterType.Charge"/>
-/// counter at battlefield entry — same shape <see cref="SphereOfTheSunsFactory"/>
-/// uses. The strict CR 614.1d "enters with N counters" replacement only
-/// carries the +1/+1 channel today
-/// (<see cref="Majik.Core.Effects.EntersWithCountersReplacement"/>), so the
-/// trigger-shape is used for charge counters (same posture as Blast Zone /
-/// Sphere of the Suns). The trigger registers with a live
-/// <see cref="TriggerManager"/> when one is supplied.
+/// #4050 — the counters it enters with are a replacement (CR 122.6, 614.1c)
+/// that EntersWithCountersBinder registers from the oracle text: it enters
+/// with them, and no player gets priority while it has none.
 ///
 /// ## {T}, Remove a charge counter: Add one mana of any color (CR 605.1)
 ///
@@ -93,29 +84,9 @@ public static class TendoIceBridgeFactory
 
         var land = (Land)CardDefinitionFactory.Build(Definition, owner);
 
-        // ----------------------------------------------------------------
-        // ETB — "enters with a charge counter on it." (CR 122 / CR 614.1d.)
-        // Modelled as an ETB TriggeredAbility because
-        // EntersWithCountersReplacement only covers +1/+1 today — same
-        // posture as Sphere of the Suns / Blast Zone.
-        // ----------------------------------------------------------------
-        var etbEffect = new Effect(
-            $"{CardName}: enter with a charge counter",
-            () =>
-            {
-                if (land.Zone != ZoneType.Battlefield) return;
-                land.Counters.Add(CounterType.Charge, EntersWithChargeCounters);
-            });
-
-        var etbTrigger = new TriggeredAbility(
-            source: land,
-            controller: owner,
-            condition: Triggers.OnEnterBattlefieldSelf(land),
-            effects: new IEffect[] { etbEffect },
-            activeZones: new[] { ZoneType.Battlefield });
-
-        land.AddAbility(etbTrigger);
-        triggers?.RegisterTriggeredAbility(etbTrigger);
+        // #4050 — "enters with a charge counter on it." is a replacement (CR 122.6, 614.1c), registered
+        // from the oracle text by EntersWithCountersBinder: it enters with the
+        // counters, no trigger, no window in which it has none.
 
         // ----------------------------------------------------------------
         // {T}, Remove a charge counter from this land: Add one mana of any

@@ -20,14 +20,9 @@ namespace Majik.Core.CardData.Factories;
 /// ## Implemented (v1)
 /// - Land with correct identity / owner / controller (nonbasic, no
 ///   printed subtype/supertype).
-/// - <b>ETB trigger</b> (CR 603.6a) — "This land enters with three mining
-///   counters on it." Modelled as a self-ETB <see cref="TriggeredAbility"/>
-///   over <see cref="Triggers.OnEnterBattlefieldSelf"/>; the resolution
-///   body adds three <see cref="CounterType.Mining"/> counters. Same
-///   posture as <see cref="BlastZoneFactory"/> / <see cref="AetherHubFactory"/>:
-///   a true CR 614.1d "enters with N counters" replacement only handles
-///   +1/+1 counters today (<see cref="Majik.Core.Effects.EntersWithCountersReplacement"/>),
-///   so an ETB-trigger shape is used for non-+1/+1 counter types.
+/// - #4050 — the counters it enters with are a replacement (CR 122.6, 614.1c)
+///   that EntersWithCountersBinder registers from the oracle text: it enters
+///   with them, and no player gets priority while it has none.
 /// - <b>{T}, Remove a mining counter from this land: Add one mana of any
 ///   color</b> — five <see cref="ManaAbility"/> instances (one per WUBRG),
 ///   the same "any color" pattern as <see cref="GlimmervoidFactory"/> /
@@ -55,11 +50,9 @@ namespace Majik.Core.CardData.Factories;
 ///   is bound as five separate <see cref="ManaAbility"/> instances — same
 ///   posture as Glimmervoid / Aether Hub / City of Brass. A single
 ///   choose-at-activation modal-colour ability is not yet in the engine.
-/// - <b>Live TriggerManager wiring</b>: the single-arg factory attaches
-///   the ETB trigger to the card but does NOT register it with a
-///   <see cref="TriggerManager"/>. Tests fire the effect directly. The
-///   (owner, triggers) overload registers it so bus-driven firing works
-///   end-to-end (mirrors Aether Hub / Chromatic Star's two-arg pattern).
+/// - #4050 — the counters it enters with are a replacement (CR 122.6, 614.1c)
+///   that EntersWithCountersBinder registers from the oracle text: it enters
+///   with them, and no player gets priority while it has none.
 /// </summary>
 [CardName("Gemstone Mine")]
 public static class GemstoneMineFactory
@@ -78,9 +71,9 @@ public static class GemstoneMineFactory
 
     /// <summary>
     /// Construct Gemstone Mine with optional trigger-manager wiring. When
-    /// <paramref name="triggers"/> is supplied, the ETB trigger is
-    /// registered so the bus surfaces it automatically (mirrors Aether
-    /// Hub / Chromatic Star's two-arg pattern).
+    /// #4050 — the counters it enters with are a replacement (CR 122.6,
+    /// 614.1c) that EntersWithCountersBinder registers from the oracle text:
+    /// it enters with them, and no player gets priority while it has none.
     /// </summary>
     public static Land Create(Player owner, TriggerManager? triggers)
     {
@@ -91,29 +84,9 @@ public static class GemstoneMineFactory
         land.SetOwner(owner);
         land.SetController(owner);
 
-        // ----------------------------------------------------------------
-        // ETB: "This land enters with three mining counters on it."
-        // CR 603.6a / CR 614.1d in spirit. Modelled as an ETB triggered
-        // ability on self (non-+1/+1 counter type → trigger-shape, same
-        // posture as Blast Zone / Aether Hub).
-        // ----------------------------------------------------------------
-        var etbEffect = new Effect(
-            $"{CardName}: enters with {EntersWithMiningCounters} mining counters",
-            () =>
-            {
-                if (land.Zone != ZoneType.Battlefield) return;
-                land.Counters.Add(CounterType.Mining, EntersWithMiningCounters);
-            });
-
-        var etbTrigger = new TriggeredAbility(
-            source: land,
-            controller: owner,
-            condition: Triggers.OnEnterBattlefieldSelf(land),
-            effects: new IEffect[] { etbEffect },
-            activeZones: new[] { ZoneType.Battlefield });
-
-        land.AddAbility(etbTrigger);
-        triggers?.RegisterTriggeredAbility(etbTrigger);
+        // #4050 — "This land enters with three mining counters on it." is a replacement (CR 122.6, 614.1c), registered
+        // from the oracle text by EntersWithCountersBinder: it enters with the
+        // counters, no trigger, no window in which it has none.
 
         // ----------------------------------------------------------------
         // {T}, Remove a mining counter from this land: Add one mana of any

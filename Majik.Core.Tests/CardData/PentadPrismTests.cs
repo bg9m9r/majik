@@ -8,6 +8,7 @@ using Majik.Core.Counters;
 using Majik.Core.Players;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
+using Majik.Core.Tests.Helpers;
 using Xunit;
 
 namespace Majik.Core.Tests.CardData;
@@ -63,8 +64,8 @@ public class PentadPrismTests
         card.Abilities.OfType<KeywordAbility>()
             .Should().ContainSingle(k => k.Keyword == "Sunburst",
                 "Sunburst keyword marker surfaced");
-        card.Abilities.OfType<TriggeredAbility>().Should().HaveCount(1,
-            "Sunburst ETB trigger surfaced for shape");
+        card.Abilities.OfType<TriggeredAbility>().Should().BeEmpty(
+            "#4050: the counters it enters with are a replacement, not an enters trigger (CR 122.6, 614.1c)");
         card.Abilities.OfType<ManaAbility>().Should().HaveCount(5,
             "one mana ability per WUBRG colour");
     }
@@ -76,14 +77,9 @@ public class PentadPrismTests
     [Fact]
     public void PentadPrism_EtbWithTwoColorsPaid_AddsTwoChargeCounters()
     {
-        var prism = PentadPrismFactory.Create(_alice);
-        _alice.Zones.Battlefield.AddCard(prism);
-        prism.SetZone(ZoneType.Battlefield);
+        var prism = EntersWithCountersHarness.Enter(PentadPrismFactory.Create(_alice),
+            cast: c => c.SetPendingCastColors(new[] { ManaColor.White, ManaColor.Blue }));
 
-        prism.SetPendingCastColors(new[] { ManaColor.White, ManaColor.Blue });
-
-        var etb = prism.Abilities.OfType<TriggeredAbility>().Single();
-        foreach (var e in etb.Effects) e.Execute();
 
         prism.Counters.Count(CounterType.Charge).Should().Be(2,
             "two colors of mana spent → two charge counters (CR 702.44a, non-creature branch)");
@@ -94,13 +90,9 @@ public class PentadPrismTests
     [Fact]
     public void PentadPrism_EtbWithZeroColors_AddsNoCounters()
     {
-        var prism = PentadPrismFactory.Create(_alice);
-        _alice.Zones.Battlefield.AddCard(prism);
-        prism.SetZone(ZoneType.Battlefield);
-        prism.SetPendingCastColors(Array.Empty<ManaColor>());
+        var prism = EntersWithCountersHarness.Enter(PentadPrismFactory.Create(_alice),
+            cast: c => c.SetPendingCastColors(Array.Empty<ManaColor>()));
 
-        var etb = prism.Abilities.OfType<TriggeredAbility>().Single();
-        foreach (var e in etb.Effects) e.Execute();
 
         prism.Counters.Count(CounterType.Charge).Should().Be(0);
     }

@@ -277,7 +277,7 @@ public class FactoryRoutingTests
         ballista.SetController(facade.Alice);
 
         var intent = new Majik.Core.Effects.ZoneMoveIntent(
-            ballista, ZoneType.Hand, ZoneType.Battlefield, Controller: facade.Alice);
+            ballista, ZoneType.Stack, ZoneType.Battlefield, Controller: facade.Alice);
         var replaced = facade.Replacements.Apply(intent);
 
         replaced.Should().NotBeNull();
@@ -298,7 +298,7 @@ public class FactoryRoutingTests
         // X = 0: no PendingCastX stamp.
 
         var intent = new Majik.Core.Effects.ZoneMoveIntent(
-            ballista, ZoneType.Hand, ZoneType.Battlefield, Controller: facade.Alice);
+            ballista, ZoneType.Stack, ZoneType.Battlefield, Controller: facade.Alice);
         var replaced = facade.Replacements.Apply(intent);
 
         replaced.Should().NotBeNull();
@@ -368,7 +368,7 @@ public class FactoryRoutingTests
         card.SetController(facade.Alice);
 
         var intent = new Majik.Core.Effects.ZoneMoveIntent(
-            card, ZoneType.Hand, ZoneType.Battlefield, Controller: facade.Alice);
+            card, ZoneType.Stack, ZoneType.Battlefield, Controller: facade.Alice);
         var replaced = facade.Replacements.Apply(intent);
 
         replaced.Should().NotBeNull();

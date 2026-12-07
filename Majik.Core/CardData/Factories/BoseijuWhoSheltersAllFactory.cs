@@ -121,6 +121,8 @@ public static class BoseijuWhoSheltersAllFactory
         // printed rider is instant/sorcery-only.
         // ----------------------------------------------------------------
         mana.ProvenanceReaction = MarkUncounterableIfInstantOrSorcery;
+        mana.ProvenanceAppliesTo = spell => spell.HasType(Majik.Core.Cards.Types.CardType.Instant)
+            || spell.HasType(Majik.Core.Cards.Types.CardType.Sorcery);
 
         land.AddAbility(mana);
 
