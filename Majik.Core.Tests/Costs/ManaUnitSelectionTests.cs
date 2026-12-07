@@ -228,6 +228,48 @@ public class ManaUnitSelectionTests
         spell.CannotBeCountered.Should().BeTrue("CR 601.2f: escalate is part of the spell's total cost");
     }
 
+    /// <summary>
+    /// Hold-backs are greedy, so the policy must never make a payable cost
+    /// unpayable: over random pools mixing restricted, rider and plain mana and
+    /// costs with hybrid, Phyrexian, colorless and generic symbols, the payment
+    /// succeeds exactly when the mana the spend permits can pay, and forbidden
+    /// mana always stays (CR 106.4, 601.2h).
+    /// </summary>
+    [Fact]
+    public void ThePolicy_PaysWheneverThePermittedManaCan_AndNeverSpendsForbiddenMana()
+    {
+        var creatureOnly = new SpendRestriction("creature spells", s => s.Card.HasType(CardType.Creature));
+        var instantOnly = new SpendRestriction("instant spells", s => s.Card.HasType(CardType.Instant));
+        string[] colours = ["W", "U", "B", "R", "G", "C"];
+        string[] costs = ["{R/G}{G}{1}", "{G/W}{G}", "{G/P}{1}", "{C}{2}", "{R}{R/G}{G/W}", "{2/G}{G}", "{W}{U}{1}", "{3}"];
+        var random = new System.Random(4455);
+        for (var round = 0; round < 400; round++)
+        {
+            var alice = new Player("Alice", 20);
+            for (var unit = random.Next(1, 7); unit > 0; unit--)
+            {
+                var mana = ManaCost.Parse(colours[random.Next(colours.Length)]);
+                switch (random.Next(3))
+                {
+                    case 0: alice.AddManaToPool(mana); break;
+                    case 1: alice.AddManaToPool(mana, restriction: creatureOnly); break;
+                    default: alice.AddManaToPool(mana, restriction: instantOnly); break;
+                }
+            }
+            var cost = ManaCost.Parse(costs[random.Next(costs.Length)]);
+            var spend = ManaSpendContext.ForProspectiveCast(Eldrazi(), alice);
+            var payable = alice.SpendablePool(spend).CanPay(cost);
+            var forbidden = alice.ManaProvenance.Count(s => s.Restriction == instantOnly);
+            var before = alice.ManaPool.Total;
+
+            alice.PayManaUnderSpendContext(cost, spend).Should().Be(payable, $"round {round}, cost {cost}");
+
+            alice.ManaProvenance.Count(s => s.Restriction == instantOnly).Should().Be(forbidden);
+            alice.ManaPool.Total.Should().BeGreaterThanOrEqualTo(forbidden);
+            if (!payable) alice.ManaPool.Total.Should().Be(before);
+        }
+    }
+
     /// <summary>The engine files that call <paramref name="call"/>.</summary>
     private static IEnumerable<string> EngineFilesWith(Regex call, [CallerFilePath] string here = "")
     {
