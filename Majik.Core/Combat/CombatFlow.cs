@@ -98,7 +98,8 @@ public sealed class CombatFlow
         IReadOnlyList<Permanent> blockers,
         GameContext ctx,
         CancellationToken ct = default,
-        Func<Majik.Core.StateMachine.StepStateType, CancellationToken, Task>? grantStepPriority = null)
+        Func<Majik.Core.StateMachine.StepStateType, CancellationToken, Task>? grantStepPriority = null,
+        Action<Majik.Core.StateMachine.StepStateType>? enterStep = null)
     {
         var attackPlan = await attackerAgent.DeclareAttackersAsync(ctx, attackers, ct);
 
@@ -221,7 +222,7 @@ public sealed class CombatFlow
         }
 
         await RunCombatFromBlocksAsync(
-            attacker, defender, defenderAgent, attackPlan, blockers, ctx, ct, grantStepPriority, attackerAgent);
+            attacker, defender, defenderAgent, attackPlan, blockers, ctx, ct, grantStepPriority, attackerAgent, enterStep);
     }
 
     /// <summary>
@@ -243,7 +244,8 @@ public sealed class CombatFlow
         GameContext ctx,
         CancellationToken ct = default,
         Func<Majik.Core.StateMachine.StepStateType, CancellationToken, Task>? grantStepPriority = null,
-        IPlayerAgent? attackerAgent = null)
+        IPlayerAgent? attackerAgent = null,
+        Action<Majik.Core.StateMachine.StepStateType>? enterStep = null)
     {
         // CR 508 — the sim-resume entry calls this method directly with an
         // attack plan whose declaration already happened live; (re)record the
@@ -254,6 +256,10 @@ public sealed class CombatFlow
         {
             membership.RecordAttacker(decl.Attacker);
         }
+
+        // CR 509.1 — declaring blockers is the first thing the declare-blockers
+        // step does.
+        enterStep?.Invoke(Majik.Core.StateMachine.StepStateType.DeclareBlockers);
 
         var attacking = attackPlan.Attackers.Select(a => a.Attacker).ToList();
         var blockPlan = await defenderAgent.DeclareBlockersAsync(ctx, attacking, blockers, ct);
@@ -298,6 +304,10 @@ public sealed class CombatFlow
         {
             await grantStepPriority(Majik.Core.StateMachine.StepStateType.DeclareBlockers, ct);
         }
+
+        // CR 510.1 — the combat damage step begins; its first action is to
+        // assign and deal the damage.
+        enterStep?.Invoke(Majik.Core.StateMachine.StepStateType.CombatDamage);
 
         var blockersByAttacker = blockPlan.Blockers
             .GroupBy(b => b.Attacker)
