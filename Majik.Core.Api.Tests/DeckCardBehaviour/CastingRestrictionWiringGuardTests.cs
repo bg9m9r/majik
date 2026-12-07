@@ -1,4 +1,5 @@
 using System.Reflection;
+using System.Reflection.Emit;
 using FluentAssertions;
 using Majik.Core.CardData;
 using Majik.Core.CardData.Factories;
@@ -160,15 +161,11 @@ public sealed class CastingRestrictionWiringGuardTests
         const BindingFlags all = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
         foreach (var method in type.GetMethods(all).Cast<MethodBase>().Concat(type.GetConstructors(all)))
         {
-            var il = method.GetMethodBody()?.GetILAsByteArray();
-            if (il is null) continue;
-            // Decoded instruction by instruction: a scan for the opcode bytes
-            // also reads operands (a field token ending in 6F, then ldloc.0)
-            // as calls, and names cards that register nothing (#4866).
-            foreach (var (op, token) in PaymentResultsAreReadGuardTests.Decode(il))
+            // Instruction by instruction (CompiledCode): a byte that only looks like a
+            // call resolved to whatever method had that token.
+            foreach (var (code, token) in Majik.TestSupport.CompiledCode.Instructions(method))
             {
-                if (op != System.Reflection.Emit.OpCodes.Call && op != System.Reflection.Emit.OpCodes.Callvirt
-                    && op != System.Reflection.Emit.OpCodes.Newobj) continue;
+                if (code != OpCodes.Call && code != OpCodes.Callvirt && code != OpCodes.Newobj) continue;
                 MethodBase? target = null;
                 try
                 {

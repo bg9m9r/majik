@@ -70,15 +70,9 @@ public sealed class PaymentResultsAreReadGuardTests(ITestOutputHelper output)
         }
     }
 
-    private static readonly Dictionary<short, OpCode> OpCodeTable = typeof(OpCodes)
-        .GetFields(BindingFlags.Public | BindingFlags.Static)
-        .Select(f => (OpCode)f.GetValue(null)!)
-        .ToDictionary(o => o.Value);
-
     private static IEnumerable<(MethodBase Callee, bool Ignored)> PaymentCalls(MethodBase method)
     {
-        if (method.GetMethodBody()?.GetILAsByteArray() is not { } il) yield break;
-        var instructions = Decode(il).Where(i => i.Op != OpCodes.Nop).ToList();
+        var instructions = Majik.TestSupport.CompiledCode.Instructions(method).Where(i => i.Op != OpCodes.Nop).ToList();
         for (var i = 0; i < instructions.Count; i++)
         {
             if (Called(method, instructions[i]) is not MethodInfo callee || !Pays.IsMatch(callee.Name)) continue;
@@ -107,32 +101,5 @@ public sealed class PaymentResultsAreReadGuardTests(ITestOutputHelper output)
         return caller.Module.ResolveMethod(instruction.Token,
             caller.DeclaringType?.GetGenericArguments(),
             caller is MethodInfo { IsGenericMethod: true } g ? g.GetGenericArguments() : null);
-    }
-
-    /// <summary>The instructions of a method body, each with its 4-byte operand
-    /// (a token for a call). Shared with the guards that read calls.</summary>
-    internal static IEnumerable<(OpCode Op, int Token)> Decode(byte[] il)
-    {
-        var at = 0;
-        while (at < il.Length)
-        {
-            short value = il[at++];
-            if (value == 0xfe) value = (short)(0xfe00 | il[at++]);
-            var op = OpCodeTable[value];
-            var token = 0;
-            switch (op.OperandType)
-            {
-                case OperandType.InlineNone: break;
-                case OperandType.ShortInlineBrTarget:
-                case OperandType.ShortInlineI:
-                case OperandType.ShortInlineVar: at += 1; break;
-                case OperandType.InlineVar: at += 2; break;
-                case OperandType.InlineI8:
-                case OperandType.InlineR: at += 8; break;
-                case OperandType.InlineSwitch: at += 4 + 4 * BitConverter.ToInt32(il, at); break;
-                default: token = BitConverter.ToInt32(il, at); at += 4; break;
-            }
-            yield return (op, token);
-        }
     }
 }

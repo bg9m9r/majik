@@ -14,6 +14,7 @@ using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -32,20 +33,18 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class DovinsVetoTests
 {
-    private readonly EventBus _bus = new();
-    private readonly Majik.Core.Stack.Stack _stack;
+    private IEventBus _bus => _game.Services.EventBus;
+    private Majik.Core.Stack.Stack _stack => _game.Services.Stack;
     private readonly SpellCastFlow _flow;
-    private readonly ZoneService _zones;
-    private readonly StackResolver _resolver;
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private ZoneService _zones => _game.Services.Zones;
+    private StackResolver _resolver => _game.Services.Resolver;
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     public DovinsVetoTests()
     {
-        _stack = new Majik.Core.Stack.Stack(_bus);
-        _zones = new ZoneService(_bus);
         _flow = new SpellCastFlow(_stack, _zones, _bus);
-        _resolver = new StackResolver(_bus, _zones);
     }
 
     // -----------------------------------------------------------------------
@@ -55,7 +54,7 @@ public class DovinsVetoTests
     [Fact]
     public void Create_HasInstantShape_WhiteBlue()
     {
-        var veto = DovinsVetoFactory.Create(_alice);
+        var veto = (Instant)_game.Game.CreateCard(_alice, "Dovin's Veto");
 
         veto.Name.Should().Be("Dovin's Veto");
         veto.HasType(CardType.Instant).Should().BeTrue();
@@ -84,7 +83,7 @@ public class DovinsVetoTests
     [Fact]
     public void Create_HasUncounterableKeywordMarker()
     {
-        var veto = DovinsVetoFactory.Create(_alice);
+        var veto = (Instant)_game.Game.CreateCard(_alice, "Dovin's Veto");
 
         veto.Abilities.OfType<KeywordAbility>()
             .Should().Contain(k => k.Keyword == "Uncounterable",
@@ -95,9 +94,8 @@ public class DovinsVetoTests
     [Fact]
     public async Task Cast_StampsCannotBeCountered_OnSpell()
     {
-        var veto = DovinsVetoFactory.Create(_alice);
-        veto.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(veto);
+        var veto = (Instant)_game.Game.CreateCard(_alice, "Dovin's Veto");
+        _game.Place(_alice, veto, ZoneType.Hand);
 
         // Build a trivial SpellDefinition (no targets needed for this assertion).
         var def = DovinsVetoFactory.BuildSpellDefinition(o => o, null);
@@ -124,9 +122,8 @@ public class DovinsVetoTests
         // Dovin's Veto is on the stack — SpellCastFlow should stamp
         // CannotBeCountered = true, and OracleSpellBinder.RemoveFromStack
         // should return false (CR 701.5b veto).
-        var veto = DovinsVetoFactory.Create(_alice);
-        veto.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(veto);
+        var veto = (Instant)_game.Game.CreateCard(_alice, "Dovin's Veto");
+        _game.Place(_alice, veto, ZoneType.Hand);
 
         var vetoDef = new SpellDefinition(
             Modes: Array.Empty<string>(),
@@ -177,9 +174,8 @@ public class DovinsVetoTests
     [Fact]
     public async Task CountersNoncreatureSpell()
     {
-        var veto = DovinsVetoFactory.Create(_alice);
-        veto.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(veto);
+        var veto = (Instant)_game.Game.CreateCard(_alice, "Dovin's Veto");
+        _game.Place(_alice, veto, ZoneType.Hand);
 
         // Bob casts a noncreature spell (Lightning Bolt {R}).
         var bobBolt = new Instant("Lightning Bolt", "{R}") { Owner = _bob, Controller = _bob };
@@ -210,9 +206,8 @@ public class DovinsVetoTests
     [Fact]
     public async Task DoesNotCounterCreatureSpell()
     {
-        var veto = DovinsVetoFactory.Create(_alice);
-        veto.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(veto);
+        var veto = (Instant)_game.Game.CreateCard(_alice, "Dovin's Veto");
+        _game.Place(_alice, veto, ZoneType.Hand);
 
         // Bob casts a creature spell (Grizzly Bears {1}{G}).
         var bobBear = new Creature("Grizzly Bears", "{1}{G}", 2, 2) { Owner = _bob, Controller = _bob };

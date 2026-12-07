@@ -12,12 +12,14 @@ namespace Majik.Core.Analyzers;
 /// <summary>
 /// A project's <c>BannedApiBaseline.tsv</c> (<c>symbol, file, count</c>) and
 /// <c>BannedApiFunnels.tsv</c> (<c>symbol, file, reason</c>), read the same way
-/// by <see cref="BannedApiBaselineSuppressor"/> and <see cref="CountedBanAnalyzer"/>.
+/// by <see cref="BannedApiBaselineSuppressor"/>, <see cref="CountedBanAnalyzer"/>
+/// and <see cref="CardLambdaAnalyzer"/>.
 /// </summary>
 internal sealed class Baseline
 {
     public const string BaselineFile = "BannedApiBaseline.tsv";
     public const string FunnelsFile = "BannedApiFunnels.tsv";
+    private const string ReportProperty = "build_property.BannedApiReport";
 
     private readonly Dictionary<(string Symbol, string File), int> counts;
     private readonly HashSet<(string Symbol, string File)> funnels;
@@ -30,6 +32,13 @@ internal sealed class Baseline
         this.funnels = funnels;
         this.projectFolder = projectFolder;
     }
+
+    /// <summary>A report build (<c>BannedApiReport=true</c>): the analyzers
+    /// that count for themselves report every use, for the suppressor to
+    /// mark.</summary>
+    public static bool IsReportBuild(AnalyzerOptions options) =>
+        options.AnalyzerConfigOptionsProvider.GlobalOptions.TryGetValue(ReportProperty, out var value)
+        && string.Equals(value, "true", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>The project's baseline, or null when it has neither file.</summary>
     public static Baseline? Read(AnalyzerOptions options, CancellationToken cancellationToken)

@@ -9,6 +9,7 @@ using Majik.Core.Players;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -35,7 +36,8 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class DemandAnswersTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     // -----------------------------------------------------------------------
     // Identity + dispatch
@@ -44,7 +46,7 @@ public class DemandAnswersTests
     [Fact]
     public void Identity_NameTypeAndManaCost()
     {
-        var card = DemandAnswersFactory.Create(_alice);
+        var card = (Instant)_game.Game.CreateCard(_alice, "Demand Answers");
 
         card.Name.Should().Be("Demand Answers");
         card.ManaCost.Should().Be("{1}{R}");
@@ -125,13 +127,11 @@ public class DemandAnswersTests
         var treasure = new Artifact("Treasure", "");
         treasure.SetOwner(_alice);
         treasure.SetController(_alice);
-        _alice.Zones.Battlefield.AddCard(treasure);
-        treasure.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, treasure);
 
         var spareCard = new Instant("Bogus Spell", "{R}");
         spareCard.SetOwner(_alice);
-        _alice.Zones.Hand.AddCard(spareCard);
-        spareCard.SetZone(ZoneType.Hand);
+        _game.Place(_alice, spareCard, ZoneType.Hand);
 
         var cost = new SacrificeAnArtifactOrDiscardCardAdditionalCost();
         cost.CanPay(_alice).Should().BeTrue();
@@ -149,8 +149,7 @@ public class DemandAnswersTests
     {
         var spareCard = new Instant("Bogus Spell", "{R}");
         spareCard.SetOwner(_alice);
-        _alice.Zones.Hand.AddCard(spareCard);
-        spareCard.SetZone(ZoneType.Hand);
+        _game.Place(_alice, spareCard, ZoneType.Hand);
 
         var cost = new SacrificeAnArtifactOrDiscardCardAdditionalCost();
         cost.CanPay(_alice).Should().BeTrue();
@@ -179,13 +178,11 @@ public class DemandAnswersTests
         var bear = new Creature("Grizzly Bears", "{1}{G}", 2, 2);
         bear.SetOwner(_alice);
         bear.SetController(_alice);
-        _alice.Zones.Battlefield.AddCard(bear);
-        bear.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, bear);
 
         var spareCard = new Instant("Bogus Spell", "{R}");
         spareCard.SetOwner(_alice);
-        _alice.Zones.Hand.AddCard(spareCard);
-        spareCard.SetZone(ZoneType.Hand);
+        _game.Place(_alice, spareCard, ZoneType.Hand);
 
         var cost = new SacrificeAnArtifactOrDiscardCardAdditionalCost();
         cost.Pay(_alice).Should().BeTrue();
@@ -196,12 +193,11 @@ public class DemandAnswersTests
         spareCard.Zone.Should().Be(ZoneType.Graveyard);
     }
 
-    private static ICard SeedLibraryCard(Player p, string name)
+    private ICard SeedLibraryCard(Player p, string name)
     {
         var c = new Card(name, "");
         c.SetOwner(p);
-        p.Zones.Library.AddCard(c);
-        c.SetZone(ZoneType.Library);
+        _game.Place(p, c, ZoneType.Library);
         return c;
     }
 }

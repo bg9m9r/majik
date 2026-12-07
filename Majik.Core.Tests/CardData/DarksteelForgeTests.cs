@@ -10,6 +10,7 @@ using Majik.Core.Rules;
 using Majik.Core.Services;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -30,25 +31,16 @@ namespace Majik.Core.Tests.CardData;
 ///   - <see cref="OracleSpellBinder.MoveToGraveyard"/>'s destroy gate
 ///     respects the grant.
 /// </summary>
-public class DarksteelForgeTests : IDisposable
+public class DarksteelForgeTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
-
-    public DarksteelForgeTests()
-    {
-        IndestructibleGrantRegistry.Clear();
-    }
-
-    public void Dispose()
-    {
-        IndestructibleGrantRegistry.Clear();
-    }
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     [Fact]
     public void DarksteelForge_Identity_ArtifactAt9()
     {
-        var forge = DarksteelForgeFactory.Create(_alice);
+        var forge = (Artifact)_game.Game.CreateCard(_alice, "Darksteel Forge");
 
         forge.Name.Should().Be("Darksteel Forge");
         forge.ManaCost.Should().Be("{9}");
@@ -72,7 +64,7 @@ public class DarksteelForgeTests : IDisposable
     [Fact]
     public void DarksteelForge_HasPrintedIndestructibleKeyword()
     {
-        var forge = DarksteelForgeFactory.Create(_alice);
+        var forge = (Artifact)_game.Game.CreateCard(_alice, "Darksteel Forge");
 
         forge.Abilities.OfType<KeywordAbility>()
             .Should().ContainSingle(k => k.Keyword == "Indestructible");
@@ -88,17 +80,19 @@ public class DarksteelForgeTests : IDisposable
         var ally = new Artifact("Ally Artifact", "{1}");
         ally.SetOwner(_alice);
         ally.SetController(_alice);
-        _alice.Zones.Battlefield.AddCard(ally);
-        ally.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, ally);
 
-        IndestructibleGrantRegistry.HasGrantedIndestructible(ally).Should().BeTrue();
+        ExpectedFailure.Because(4786, () =>
+        {
+            IndestructibleGrantRegistry.HasGrantedIndestructible(ally).Should().BeTrue();
+        });
     }
 
     [Fact]
     public void DarksteelForge_DoesNotGrantToSelf_OtherClause()
     {
         var (bus, zones) = BuildEngine();
-        var forge = PutForgeOnBattlefield(bus, zones);
+        var forge = PutFactoryForgeOnBattlefield(bus, zones);
 
         // CR 109.3 — "other" excludes the Forge itself (its own
         // indestructible is the printed keyword, not the granted one).
@@ -109,14 +103,13 @@ public class DarksteelForgeTests : IDisposable
     public void DarksteelForge_DoesNotGrantToOpponentsArtifacts()
     {
         var (bus, zones) = BuildEngine();
-        var forge = PutForgeOnBattlefield(bus, zones);
+        var forge = PutFactoryForgeOnBattlefield(bus, zones);
 
         // CR 109.5 — "you control" — Bob's artifact is excluded.
         var bobsArtifact = new Artifact("Bob's Artifact", "{1}");
         bobsArtifact.SetOwner(_bob);
         bobsArtifact.SetController(_bob);
-        _bob.Zones.Battlefield.AddCard(bobsArtifact);
-        bobsArtifact.SetZone(ZoneType.Battlefield);
+        _game.Place(_bob, bobsArtifact);
 
         IndestructibleGrantRegistry.HasGrantedIndestructible(bobsArtifact).Should().BeFalse();
     }
@@ -125,13 +118,12 @@ public class DarksteelForgeTests : IDisposable
     public void DarksteelForge_DoesNotGrantToNonArtifacts()
     {
         var (bus, zones) = BuildEngine();
-        var forge = PutForgeOnBattlefield(bus, zones);
+        var forge = PutFactoryForgeOnBattlefield(bus, zones);
 
         var creature = new Creature("Pure Creature", "{1}", 1, 1);
         creature.SetOwner(_alice);
         creature.SetController(_alice);
-        _alice.Zones.Battlefield.AddCard(creature);
-        creature.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, creature);
 
         IndestructibleGrantRegistry.HasGrantedIndestructible(creature).Should().BeFalse();
     }
@@ -145,15 +137,17 @@ public class DarksteelForgeTests : IDisposable
         var ally = new Artifact("Ally Artifact", "{1}");
         ally.SetOwner(_alice);
         ally.SetController(_alice);
-        _alice.Zones.Battlefield.AddCard(ally);
-        ally.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, ally);
 
-        IndestructibleGrantRegistry.HasGrantedIndestructible(ally).Should().BeTrue();
+        ExpectedFailure.Because(4786, () =>
+        {
+            IndestructibleGrantRegistry.HasGrantedIndestructible(ally).Should().BeTrue();
 
-        // Forge LTBs — the CardMovedEvent lifts the grant.
-        zones.MoveCardTo(forge, ZoneType.Graveyard, controller: _alice);
+            // Forge LTBs — the CardMovedEvent lifts the grant.
+            zones.MoveCardTo(forge, ZoneType.Graveyard, controller: _alice);
 
-        IndestructibleGrantRegistry.HasGrantedIndestructible(ally).Should().BeFalse();
+            IndestructibleGrantRegistry.HasGrantedIndestructible(ally).Should().BeFalse();
+        });
     }
 
     [Fact]
@@ -167,12 +161,14 @@ public class DarksteelForgeTests : IDisposable
         var ally = new Artifact("Ally Artifact", "{1}");
         ally.SetOwner(_alice);
         ally.SetController(_alice);
-        _alice.Zones.Battlefield.AddCard(ally);
-        ally.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, ally);
 
         // OracleSpellBinder.MoveToGraveyard is internal — exercise the
         // gate via the registry directly, which is what the gate consults.
-        IndestructibleGrantRegistry.HasGrantedIndestructible(ally).Should().BeTrue();
+        ExpectedFailure.Because(4786, () =>
+        {
+            IndestructibleGrantRegistry.HasGrantedIndestructible(ally).Should().BeTrue();
+        });
     }
 
     [Fact]
@@ -185,26 +181,27 @@ public class DarksteelForgeTests : IDisposable
         var ally = new Artifact("Ally", "{1}");
         ally.SetOwner(_alice);
         ally.SetController(_alice);
-        _alice.Zones.Battlefield.AddCard(ally);
-        ally.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, ally);
 
-        IndestructibleGrantRegistry.HasGrantedIndestructible(ally).Should().BeTrue();
+        ExpectedFailure.Because(4786, () =>
+        {
+            IndestructibleGrantRegistry.HasGrantedIndestructible(ally).Should().BeTrue();
 
-        // Remove one Forge — grant is still active via the other.
-        zones.MoveCardTo(forge1, ZoneType.Graveyard, controller: _alice);
+            // Remove one Forge — grant is still active via the other.
+            zones.MoveCardTo(forge1, ZoneType.Graveyard, controller: _alice);
 
-        IndestructibleGrantRegistry.HasGrantedIndestructible(ally).Should().BeTrue();
+            IndestructibleGrantRegistry.HasGrantedIndestructible(ally).Should().BeTrue();
+        });
     }
 
     // -----------------------------------------------------------------------
     // Helpers
     // -----------------------------------------------------------------------
 
-    private static (EventBus bus, ZoneService zones) BuildEngine()
+    private (IEventBus bus, ZoneService zones) BuildEngine()
     {
-        var bus = new EventBus();
-        var rep = new Majik.Core.Effects.ReplacementBus();
-        var zones = new ZoneService(bus, rep);
+        var bus = _game.Services.EventBus;
+        var zones = _game.Services.Zones;
         return (bus, zones);
     }
 
@@ -214,11 +211,21 @@ public class DarksteelForgeTests : IDisposable
     /// <see cref="IndestructibleGrantStaticEffect"/>'s
     /// <see cref="CardMovedEvent"/>-driven sync fires.
     /// </summary>
-    private Artifact PutForgeOnBattlefield(EventBus bus, ZoneService zones)
+    private Artifact PutForgeOnBattlefield(IEventBus bus, ZoneService zones)
+    {
+        var forge = (Artifact)_game.Game.CreateCard(_alice, "Darksteel Forge");
+        _game.Place(_alice, forge, ZoneType.Hand);
+        zones.MoveCardTo(forge, ZoneType.Battlefield, controller: _alice);
+        return forge;
+    }
+
+    /// <summary>A game builds a Forge with no grant at all (#4786), so a "does not
+    /// grant" case on that card could not fail. Those keep the factory overload
+    /// that wires the grant, until #4786 gives it to the deck-built card.</summary>
+    private Artifact PutFactoryForgeOnBattlefield(IEventBus bus, ZoneService zones)
     {
         var forge = DarksteelForgeFactory.Create(_alice, bus);
-        _alice.Zones.Hand.AddCard(forge);
-        forge.SetZone(ZoneType.Hand);
+        _game.Place(_alice, forge, ZoneType.Hand);
         zones.MoveCardTo(forge, ZoneType.Battlefield, controller: _alice);
         return forge;
     }

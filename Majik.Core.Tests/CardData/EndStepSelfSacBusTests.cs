@@ -10,6 +10,7 @@ using Majik.Core.Players;
 using Majik.Core.StateMachine;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -65,6 +66,8 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class EndStepSelfSacBusTests
 {
+    private readonly TestGame _game = new();
+
     /// <summary>
     /// The end-step self-sac creature bodies — the "Ball Lightning template"
     /// family. Each carries a single end-step <see cref="TriggeredAbility"/>
@@ -89,9 +92,9 @@ public class EndStepSelfSacBusTests
         // *WithEffects overload, which threads effects.EventBus into the
         // end-step self-sac resolve closure). This is the prod build shape;
         // the bus-less single-arg overload would publish nothing.
-        var alice = new Player("Alice", 20);
-        var bus = new EventBus();
-        var effects = new ContinuousEffectsService(bus);
+        var alice = _game.Alice;
+        var bus = _game.Services.EventBus;
+        var effects = _game.Services.Effects;
 
         var captured = new List<PermanentSacrificedEvent>();
         bus.Subscribe<PermanentSacrificedEvent>(captured.Add);
@@ -101,8 +104,7 @@ public class EndStepSelfSacBusTests
             $"{cardName} is a creature body whose self-sacrifice rides the resolve-time bus seam");
         var card = (Creature)built;
 
-        alice.Zones.Battlefield.AddCard(card);
-        card.SetZone(ZoneType.Battlefield);
+        _game.Place(alice, card);
 
         // Act — resolve the end-step self-sacrifice. These bodies attach a
         // single end-step TriggeredAbility; executing its effect(s) runs the
@@ -138,12 +140,11 @@ public class EndStepSelfSacBusTests
     [MemberData(nameof(EndStepSelfSacCreatures))]
     public void BuslessBuild_EndStepSelfSac_SacrificesButPublishesNothing(string cardName)
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
 
         var built = NamedCardFactory.Create(cardName, alice);
         var card = (Creature)built;
-        alice.Zones.Battlefield.AddCard(card);
-        card.SetZone(ZoneType.Battlefield);
+        _game.Place(alice, card);
 
         var endStepTrigger = card.Abilities
             .OfType<TriggeredAbility>()

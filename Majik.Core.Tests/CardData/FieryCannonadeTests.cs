@@ -6,6 +6,7 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -31,8 +32,9 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class FieryCannonadeTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     // -----------------------------------------------------------------------
     // Identity + dispatch
@@ -41,7 +43,7 @@ public class FieryCannonadeTests
     [Fact]
     public void FieryCannonade_Identity()
     {
-        var c = FieryCannonadeFactory.Create(_alice);
+        var c = (Instant)_game.Game.CreateCard(_alice, "Fiery Cannonade");
 
         c.Name.Should().Be("Fiery Cannonade");
         c.ManaCost.Should().Be("{2}{R}");
@@ -128,13 +130,11 @@ public class FieryCannonadeTests
 
         var artifact = new Artifact("Mishra's Bauble", "{0}");
         artifact.SetOwner(_alice);
-        _alice.Zones.Battlefield.AddCard(artifact);
-        artifact.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, artifact);
 
         var land = new Land("Mountain");
         land.SetOwner(_alice);
-        _alice.Zones.Battlefield.AddCard(land);
-        land.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, land);
 
         var effects = FieryCannonadeFactory.BuildResolveEffect(new[] { _alice, _bob });
         foreach (var e in effects) e.Execute();
@@ -157,7 +157,7 @@ public class FieryCannonadeTests
     // Helpers
     // -----------------------------------------------------------------------
 
-    private static Creature NewCreatureOnBattlefield(
+    private Creature NewCreatureOnBattlefield(
         Player owner, string name, string manaCost, int power, int toughness,
         params CardSubtype[] subtypes)
     {
@@ -165,8 +165,7 @@ public class FieryCannonadeTests
             subtypes: subtypes.Length > 0 ? subtypes : null);
         c.SetOwner(owner);
         c.SetController(owner);
-        owner.Zones.Battlefield.AddCard(c);
-        c.SetZone(ZoneType.Battlefield);
+        _game.Place(owner, c);
         return c;
     }
 }

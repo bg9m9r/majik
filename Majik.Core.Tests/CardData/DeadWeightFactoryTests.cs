@@ -7,6 +7,7 @@ using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -28,7 +29,8 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class DeadWeightFactoryTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     // -----------------------------------------------------------------------
     // Identity
@@ -37,7 +39,7 @@ public class DeadWeightFactoryTests
     [Fact]
     public void DeadWeight_Identity()
     {
-        var c = DeadWeightFactory.Create(_alice);
+        var c = (Enchantment)_game.Game.CreateCard(_alice, "Dead Weight");
 
         c.Name.Should().Be("Dead Weight");
         c.ManaCost.Should().Be("{B}");
@@ -62,8 +64,8 @@ public class DeadWeightFactoryTests
     [Fact]
     public void Static_MinusTwoMinusTwo_TwoTwoBecomeZeroZero()
     {
-        var effects = new ContinuousEffectsService();
-        var dw = DeadWeightFactory.Create(_alice, effects);
+        var effects = _game.Services.Effects;
+        var dw = (Enchantment)_game.Game.CreateCard(_alice, "Dead Weight");
         PlaceOnBattlefield(dw, _alice);
 
         var bear = MakeBattlefieldCreature("Bear", 2, 2);
@@ -78,8 +80,8 @@ public class DeadWeightFactoryTests
     [Fact]
     public void Static_MinusTwoMinusTwo_ThreeThreeBecomesOneOne()
     {
-        var effects = new ContinuousEffectsService();
-        var dw = DeadWeightFactory.Create(_alice, effects);
+        var effects = _game.Services.Effects;
+        var dw = (Enchantment)_game.Game.CreateCard(_alice, "Dead Weight");
         PlaceOnBattlefield(dw, _alice);
 
         var bear = MakeBattlefieldCreature("Bear", 3, 3);
@@ -94,8 +96,8 @@ public class DeadWeightFactoryTests
     [Fact]
     public void Static_Inert_WhileUnattached()
     {
-        var effects = new ContinuousEffectsService();
-        var dw = DeadWeightFactory.Create(_alice, effects);
+        var effects = _game.Services.Effects;
+        var dw = (Enchantment)_game.Game.CreateCard(_alice, "Dead Weight");
         PlaceOnBattlefield(dw, _alice);
 
         var bear = MakeBattlefieldCreature("Bear", 2, 2);
@@ -113,7 +115,7 @@ public class DeadWeightFactoryTests
     [Fact]
     public void BuildSpellDefinition_OnlyCreaturesAreLegalTargets()
     {
-        var dw = DeadWeightFactory.Create(_alice);
+        var dw = (Enchantment)_game.Game.CreateCard(_alice, "Dead Weight");
 
         var creature = MakeBattlefieldCreature("Bear", 2, 2);
         var land = new Land("Swamp");
@@ -139,14 +141,12 @@ public class DeadWeightFactoryTests
         var c = new Creature(name, "{1}{G}", power, toughness);
         c.SetOwner(_alice);
         c.SetController(_alice);
-        _alice.Zones.Battlefield.AddCard(c);
-        c.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, c);
         return c;
     }
 
-    private static void PlaceOnBattlefield(Enchantment aura, Player owner)
+    private void PlaceOnBattlefield(Enchantment aura, Player owner)
     {
-        owner.Zones.Battlefield.AddCard(aura);
-        aura.SetZone(ZoneType.Battlefield);
+        _game.Place(owner, aura);
     }
 }

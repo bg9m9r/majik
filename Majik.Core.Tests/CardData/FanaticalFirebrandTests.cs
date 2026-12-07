@@ -9,6 +9,7 @@ using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
 using Creature = Majik.Core.Cards.Creature;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -30,8 +31,9 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class FanaticalFirebrandTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     // -----------------------------------------------------------------------
     // Identity + dispatch
@@ -40,7 +42,7 @@ public class FanaticalFirebrandTests
     [Fact]
     public void FanaticalFirebrand_Identity()
     {
-        var fb = FanaticalFirebrandFactory.Create(_alice);
+        var fb = (Creature)_game.Game.CreateCard(_alice, "Fanatical Firebrand");
 
         fb.Name.Should().Be("Fanatical Firebrand");
         fb.ManaCost.Should().Be("{R}");
@@ -69,7 +71,7 @@ public class FanaticalFirebrandTests
     [Fact]
     public void FanaticalFirebrand_HasHasteKeywordMarker()
     {
-        var fb = FanaticalFirebrandFactory.Create(_alice);
+        var fb = (Creature)_game.Game.CreateCard(_alice, "Fanatical Firebrand");
 
         fb.Abilities.OfType<KeywordAbility>()
             .Select(k => k.Keyword).Should().Contain("Haste",
@@ -83,7 +85,7 @@ public class FanaticalFirebrandTests
     [Fact]
     public void FanaticalFirebrand_ActivatedAbility_HasTap_AndSacrifice_AndOneAnyTarget()
     {
-        var fb = FanaticalFirebrandFactory.Create(_alice);
+        var fb = (Creature)_game.Game.CreateCard(_alice, "Fanatical Firebrand");
 
         var ability = fb.Abilities.OfType<ActivatedAbility>().Single();
 
@@ -107,9 +109,8 @@ public class FanaticalFirebrandTests
     [Fact]
     public void Activate_Ping_DealsOneToPlayerTarget_AndSacrificesFirebrand()
     {
-        var fb = FanaticalFirebrandFactory.Create(_alice);
-        _alice.Zones.Battlefield.AddCard(fb);
-        fb.SetZone(ZoneType.Battlefield);
+        var fb = (Creature)_game.Game.CreateCard(_alice, "Fanatical Firebrand");
+        _game.Place(_alice, fb);
 
         var ability = fb.Abilities.OfType<ActivatedAbility>().Single();
         ability.SetChosenTargets(new IReadOnlyList<object>[]
@@ -133,12 +134,10 @@ public class FanaticalFirebrandTests
         var bears = new Creature("Grizzly Bears", "{1}{G}", 2, 2);
         bears.SetOwner(_bob);
         bears.SetController(_bob);
-        _bob.Zones.Battlefield.AddCard(bears);
-        bears.SetZone(ZoneType.Battlefield);
+        _game.Place(_bob, bears);
 
-        var fb = FanaticalFirebrandFactory.Create(_alice);
-        _alice.Zones.Battlefield.AddCard(fb);
-        fb.SetZone(ZoneType.Battlefield);
+        var fb = (Creature)_game.Game.CreateCard(_alice, "Fanatical Firebrand");
+        _game.Place(_alice, fb);
 
         var ability = fb.Abilities.OfType<ActivatedAbility>().Single();
         ability.SetChosenTargets(new IReadOnlyList<object>[]
@@ -162,7 +161,7 @@ public class FanaticalFirebrandTests
     [Fact]
     public void FanaticalFirebrand_PingAbility_IsRebindSafe()
     {
-        var fb = FanaticalFirebrandFactory.Create(_alice);
+        var fb = (Creature)_game.Game.CreateCard(_alice, "Fanatical Firebrand");
         var ability = fb.Abilities.OfType<ActivatedAbility>().Single();
 
         ability.RebindSafe.Should().BeTrue(
@@ -175,15 +174,13 @@ public class FanaticalFirebrandTests
     {
         // Arrange — Firebrand (the printed source) plus a DIFFERENT creature
         // (the counter-bearer Agatha re-homes the ability to).
-        var fb = FanaticalFirebrandFactory.Create(_alice);
-        _alice.Zones.Battlefield.AddCard(fb);
-        fb.SetZone(ZoneType.Battlefield);
+        var fb = (Creature)_game.Game.CreateCard(_alice, "Fanatical Firebrand");
+        _game.Place(_alice, fb);
 
         var bearer = new Creature("Grizzly Bears", "{1}{G}", 2, 2);
         bearer.SetOwner(_alice);
         bearer.SetController(_alice);
-        _alice.Zones.Battlefield.AddCard(bearer);
-        bearer.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, bearer);
         // CR 302.6 — the bearer has been under control since before this turn,
         // so the {T} tap cost is legal (mirrors a real Agatha-grant scenario).
         bearer.ClearSummoningSickness();
@@ -222,12 +219,10 @@ public class FanaticalFirebrandTests
             subtypes: new[] { CardSubtype.Chandra });
         pw.SetOwner(_bob);
         pw.SetController(_bob);
-        _bob.Zones.Battlefield.AddCard(pw);
-        pw.SetZone(ZoneType.Battlefield);
+        _game.Place(_bob, pw);
 
-        var fb = FanaticalFirebrandFactory.Create(_alice);
-        _alice.Zones.Battlefield.AddCard(fb);
-        fb.SetZone(ZoneType.Battlefield);
+        var fb = (Creature)_game.Game.CreateCard(_alice, "Fanatical Firebrand");
+        _game.Place(_alice, fb);
 
         var ability = fb.Abilities.OfType<ActivatedAbility>().Single();
         ability.SetChosenTargets(new IReadOnlyList<object>[]
