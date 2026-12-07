@@ -372,4 +372,10 @@ public sealed class CreatureCharacteristics : PermanentCharacteristics
 {
     public int Power { get; set; }
     public int Toughness { get; set; }
+
+    /// <summary>CR 604.3 / 613.4a — the object's characteristic-defining power
+    /// and toughness ability as the layers so far leave it: seeded from the
+    /// card, replaced by a copy effect (layer 1), removed with all abilities
+    /// (layer 6), applied in layer 7a.</summary>
+    public Majik.Core.Cards.CharacteristicPowerToughness? CharacteristicPowerToughness { get; set; }
 }

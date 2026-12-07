@@ -55,12 +55,13 @@ public class ActionValidator
         // on the characteristics of the spell as it would be cast (a split
         // card's half, an adventure, a back face), not the card's.
         using var asCast = ReadAsSpell(action.Card, action.Face);
+        var minimumX = 0;
         return CheckCastTimingGates(action)
             ?? CheckCastZoneGates(action)
-            ?? CheckCastRestrictionGates(action.Card, action.Player)
+            ?? CheckProposalGates(action.Card, action.Player, action.AlternativeCost, out minimumX)
             ?? CheckPlayerTargetGate(action.Player, action.Targets, action.Card)
             ?? CheckDeclaredTargetGate(action.Player, action.Targets, action.TargetSpec)
-            ?? ValidationResult.Valid();
+            ?? ValidationResult.Valid(minimumX);
     }
 
     private static IDisposable? ReadAsSpell(ICard? card, SpellFace? face) =>
@@ -68,15 +69,46 @@ public class ActionValidator
             ? concrete.ReadAsFace(spell)
             : null;
 
-    /// <summary>#4390 — why an effect says <paramref name="player"/> can't cast
-    /// <paramref name="card"/> as <paramref name="face"/> (null: as the card
-    /// reads now), or null. The same gates the offer applies, for the cast
-    /// itself (CR 601.3): every way of casting, offered or not. Asked again
-    /// with <paramref name="announcedX"/> once X is known (CR 601.2e).</summary>
-    internal static string? WhyCantCast(ICard card, Player player, SpellFace? face = null, int announcedX = 0)
+    // "Can't cast" effects (CR 601.3) are asked at two points, and every
+    // caller says which: before X is announced (WhyCantBeginToCast, and
+    // CostReduction.LeastAllowedX for the value) and once it is (WhyCantCast,
+    // wrapped by CostReduction.IsXAllowed). Both apply the same gates, to every
+    // way of casting, offered or not. The card is read as <c>face</c> (null: as
+    // it reads now).
+
+    /// <summary>#4390 / #4437 — why <paramref name="player"/> can't begin to
+    /// cast <paramref name="card"/> this way, whatever X would be announced
+    /// (CR 601.3a), or null.</summary>
+    internal static string? WhyCantBeginToCast(
+        ICard card, Player player, SpellFace? face = null, IAlternativeCost? alternative = null)
     {
-        using var asCast = card is Card concrete && face is not null ? concrete.ReadAsFace(face) : null;
+        using var asCast = ReadAsGiven(card, face);
+        return CheckProposalGates(card, player, alternative, out _)?.ErrorMessage;
+    }
+
+    /// <summary>CR 601.2e — why the spell proposed with
+    /// <paramref name="announcedX"/> (0 when none is announced, CR 107.3b)
+    /// can't be cast, or null.</summary>
+    internal static string? WhyCantCast(ICard card, Player player, SpellFace? face, int announcedX)
+    {
+        using var asCast = ReadAsGiven(card, face);
         return CheckCastRestrictionGates(card, player, announcedX)?.ErrorMessage;
+    }
+
+    private static IDisposable? ReadAsGiven(ICard card, SpellFace? face) =>
+        card is Card concrete && face is not null ? concrete.ReadAsFace(face) : null;
+
+    /// <summary>The "can't cast" gates for a spell whose X is not announced
+    /// yet: null when some X passes them, <paramref name="minimumX"/> being
+    /// the smallest.</summary>
+    private static ValidationResult? CheckProposalGates(
+        ICard card, Player? player, IAlternativeCost? alternative, out int minimumX)
+    {
+        var least = player is null ? null : CostReduction.LeastAllowedX(card, player, alternative);
+        minimumX = least ?? 0;
+        return least is not null
+            ? null
+            : CheckCastRestrictionGates(card, player, (alternative as IAlternativeCostWithX)?.X ?? 0);
     }
 
     /// <summary>CR 117.1 / 302.1 / 117.1a — timing-axis cast gates: sorcery-
@@ -167,7 +199,7 @@ public class ActionValidator
     /// block (Meddling Mage), per-player named-card block (Reflector Mage),
     /// total-cast block (Grand Abolisher), and noncreature-spell block
     /// (Ranger-Captain of Eos).</summary>
-    private static ValidationResult? CheckCastRestrictionGates(ICard? card, Player? player, int announcedX = 0)
+    private static ValidationResult? CheckCastRestrictionGates(ICard? card, Player? player, int announcedX)
     {
         // CR 601.3 — named-card cast block (Meddling Mage): any name the spell
         // has (CR 709.4a — a fused split spell has two).
@@ -503,6 +535,11 @@ public class ValidationResult
     public string? ErrorMessage { get; }
     public RuleViolation? Violation { get; }
 
+    /// <summary>CR 601.3a — for a legal cast: the smallest X it can be
+    /// announced with. 0 unless a "can't cast" effect rules X = 0 out, or the
+    /// cost declares X itself.</summary>
+    public int MinimumX { get; private init; }
+
     private ValidationResult(bool isValid, string? errorMessage = null, RuleViolation? violation = null)
     {
         IsValid = isValid;
@@ -510,9 +547,9 @@ public class ValidationResult
         Violation = violation;
     }
 
-    public static ValidationResult Valid()
+    public static ValidationResult Valid(int minimumX = 0)
     {
-        return new ValidationResult(true);
+        return new ValidationResult(true) { MinimumX = minimumX };
     }
 
     public static ValidationResult Invalid(string errorMessage, RuleViolation? violation = null)
@@ -574,6 +611,10 @@ public class CastSpellAction : PlayerAction
     /// <see cref="CastFaces.For"/> reads a cast with no face chosen.
     /// </summary>
     public SpellFace? Face { get; init; }
+
+    /// <summary>CR 118.9 — the alternative cost this cast would pay; null: the
+    /// mana cost. It decides whether the caster chooses X (CR 107.3b).</summary>
+    public IAlternativeCost? AlternativeCost { get; init; }
 
     /// <summary>
     /// CR 115 / 601.2c — the targets chosen at cast time, in declaration

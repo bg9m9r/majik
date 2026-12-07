@@ -475,8 +475,7 @@ public sealed class SpellCastFlow
         // CR 601.2e — a "can't cast" effect that reads the mana value judges
         // the proposed spell with the X announced for it (Void Winnower,
         // Sanctum Prelate).
-        if (xValue is { } announcedX
-            && Majik.Core.Rules.ActionValidator.WhyCantCast(card, caster, announcedX: announcedX) is { } whyWithX)
+        if (Majik.Core.Rules.ActionValidator.WhyCantCast(card, caster, face: null, xValue ?? 0) is { } whyWithX)
         {
             throw new InvalidOperationException(whyWithX);
         }
@@ -931,8 +930,10 @@ public sealed class SpellCastFlow
         // CR 601.3 — "can't cast" effects (a named spell, Void Winnower, ...)
         // bind every way of casting: an offered cast, a command naming no
         // option, a free cast while an effect resolves (cascade, suspend).
-        // The card reads as the spell being cast here (CR 601.3e).
-        if (Majik.Core.Rules.ActionValidator.WhyCantCast(card, caster) is { } why)
+        // The card reads as the spell being cast here (CR 601.3e). X is not
+        // announced yet: one that could allow the spell lets it begin
+        // (CR 601.3a); it is judged again once announced.
+        if (Majik.Core.Rules.ActionValidator.WhyCantBeginToCast(card, caster, alternative: alternativeCost) is { } why)
         {
             throw new InvalidOperationException(why);
         }

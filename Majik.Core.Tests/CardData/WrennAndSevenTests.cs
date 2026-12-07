@@ -193,8 +193,7 @@ public class WrennAndSevenTests
             land.SetZone(ZoneType.Battlefield);
         }
 
-        var wrenn = WrennAndSevenFactory.Create(
-            _alice, effects, bus, landsYouControlSource: () => _alice.Zones.Battlefield.GetCards());
+        var wrenn = WrennAndSevenFactory.Create(_alice);
         var minus3 = wrenn.Abilities.OfType<LoyaltyAbility>()
             .Single(a => a.LoyaltyChange == -3);
         minus3.Activate();
