@@ -71,6 +71,19 @@ public class TextOnlyTargetRestrictionTests
     }
 
     [Fact]
+    public void SubtypeOnASpellTarget_OffersOnlySpellsWithThatSubtype()
+    {
+        // #4403 — CR 205.3: "target Aura spell" names the spell's subtype.
+        var aura = Cast(new Enchantment("Pacifism", "1W", subtypes: new[] { CardSubtype.Aura }), _bob);
+        var plain = Cast(new Enchantment("Oblivion Ring", "2W"), _bob);
+
+        var pool = TargetCandidateService.GatherCandidates("target Aura spell", Ctx(), _alice);
+
+        pool.Should().ContainSingle().Which.Should().BeSameAs(aura);
+        pool.Should().NotContain(plain);
+    }
+
+    [Fact]
     public void NonCreatureSpellWithAHyphen_IsNotReadAsCreatureSpell()
     {
         TargetCandidateService.SpellTypes("target non-creature spell").Should().BeNull();

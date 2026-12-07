@@ -439,9 +439,12 @@ public class TriggeredAbility : ITriggeredAbility
     /// CR 608.2b — every target this ability chose has become illegal: it
     /// does not resolve. A target is illegal when it is a card that has
     /// changed zones since it was chosen (CR 400.7), or when its request's
-    /// candidates no longer include it. A player, a spell or ability on the
-    /// stack, or a target whose request has no candidate gatherer is only
-    /// judged by the first rule. With no target chosen, nothing is judged.
+    /// candidates no longer include it: the request's gatherer for a card, or
+    /// (#4403) for a request read from its description, the pool it was
+    /// chosen from, evaluated now for this ability's controller
+    /// (<see cref="Majik.Core.Targeting.TargetCandidateService.StillMeetsTextReadRequest"/>:
+    /// Seal Away's "tapped creature" that untapped). With no target chosen,
+    /// nothing is judged.
     /// </summary>
     public bool EveryChosenTargetIsIllegal(GameContext? game)
     {
@@ -453,16 +456,20 @@ public class TriggeredAbility : ITriggeredAbility
             if (chosen.Count == 0) continue;
             anyChosen = true;
             IReadOnlyList<object>? legal = null;
-            var gather = i < TargetRequests.Count ? TargetRequests[i].CandidateGatherer : null;
+            var request = i < TargetRequests.Count ? TargetRequests[i] : null;
+            var gather = request?.CandidateGatherer;
             foreach (var t in chosen)
             {
                 if (t is Majik.Core.Cards.Card card && _targetZoneChanges.TryGetValue(card, out var zc)
                     && card.ZoneChangeCount != zc) continue;
                 if (gather != null && game != null && t is Majik.Core.Cards.ICard)
                 {
-                    legal ??= gather(game);
+                    legal ??= gather(game.AsSeenBy(Controller));
                     if (!legal.Contains(t)) continue;
                 }
+                if (request != null && game != null
+                    && Majik.Core.Targeting.TargetCandidateService.StillMeetsTextReadRequest(
+                        request, t, game, Controller, x: null) == false) continue;
                 return false;
             }
         }
