@@ -19,14 +19,14 @@ Solution: `Majik.sln`. Top-level projects:
 
 ## Common commands
 
-Every local test run goes through `tools/test-slot.sh` (Git Bash) or `tools/test-slot.ps1` (PowerShell): at most 2 run at once on the machine, because parallel testhosts have exhausted its memory. The wrapper waits for a free slot, so do not poll for `testhost` processes first. Waiting can outlast a foreground tool timeout; run long or queued runs in the background.
+Every local test run goes through `tools/test-slot.sh` (Git Bash) or `tools/test-slot.ps1` (PowerShell): at most 2 run at once on the machine, because parallel testhosts have exhausted its memory. The wrapper waits for a free slot, so do not poll for `testhost` processes first. Waiting can outlast a foreground tool timeout; run long or queued runs in the background. A slot limits runs, not testhosts: `dotnet test` on the solution (also with no project named) starts one testhost per test project at once, so name the project, or add `-m:1`.
 
 ```bash
 dotnet build Majik.sln
-tools/test-slot.sh -- dotnet test Majik.sln
+tools/test-slot.sh -- dotnet test Majik.sln -m:1
 tools/test-slot.sh -- dotnet test Majik.Core.Tests/Majik.Core.Tests.csproj
-tools/test-slot.sh -- dotnet test --filter "FullyQualifiedName~StateBasedActionsTests.LegendRule"
-tools/test-slot.sh -- dotnet test --filter "FullyQualifiedName=Majik.Core.Tests.Rules.LegendRuleTests.LegendRule_AppliesOnlyToCreaturesAndPlaneswalkers"
+tools/test-slot.sh -- dotnet test Majik.Core.Tests --filter "FullyQualifiedName~StateBasedActionsTests.LegendRule"
+tools/test-slot.sh -- dotnet test Majik.Core.Tests --filter "FullyQualifiedName=Majik.Core.Tests.Rules.LegendRuleTests.LegendRule_AppliesOnlyToCreaturesAndPlaneswalkers"
 
 # Opt-in deck soak (not in CI): 200 seeded games per validated deck; returns at once without the variable
 MAJIK_DECK_SOAK=1 tools/test-slot.sh -- dotnet test Majik.Bot.Tests -c Release --filter "Category=DeckSoak"

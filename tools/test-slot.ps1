@@ -10,8 +10,11 @@ Runs a command under a machine-wide limit on concurrent local test runs
 Slot count: -Slots, else $env:MAJIK_TEST_SLOTS, else 2. Everyone on the machine
 should use the same count. The command is a program or a .ps1 file. The wrapper
 waits for a free slot (one line on stderr says who holds them), runs the
-command, and passes its output and exit code through. A wrapped command that
-calls the wrapper again runs in the slot it already has.
+command, and passes its output and exit code through (130 if Ctrl+C stopped it).
+A wrapped command that calls the wrapper again runs in the slot it already has.
+
+A slot limits runs, not testhosts: "dotnet test" on a solution starts one per
+test project at once, so give a solution-wide run -m:1.
 
 A slot is a file the wrapper holds open for writing. Windows closes the handle
 when the process ends, however it ends, so a killed or crashed wrapper cannot
@@ -41,7 +44,10 @@ function Get-TypedArgument([object[]] $ScriptArgs) {
         if ($process[$i] -match '^-(c|co|com|comm|comma|comman|command|commandwithargs|cwa|e|ec|encodedcommand)$') { break }
         if ($process[$i] -notlike '*test-slot.ps1') { continue }
         $path = [IO.Path]::GetFullPath([IO.Path]::Combine([Environment]::CurrentDirectory, $process[$i]))
-        if ($path -eq $PSCommandPath) { return $process | Select-Object -Skip ($i + 1) }
+        if ($path -eq $PSCommandPath) {
+            $script:ownsProcess = $true
+            return $process | Select-Object -Skip ($i + 1)
+        }
     }
 
     # Called from a PowerShell session: join the split halves again.
@@ -93,6 +99,10 @@ function Get-OrphanedCommand($Record) {
         $_.ParentProcessId -eq $id -and
         $_.Name -ne 'conhost.exe' -and
         $_.CreationDate.ToUniversalTime() -ge $acquired.AddSeconds(-1) -and
+        # The command starts right after the slot is taken. A much later child
+        # belongs to a reused id (after a crash and reboot, say) and could hold
+        # the slot for as long as the machine is up.
+        $_.CreationDate.ToUniversalTime() -lt $acquired.AddSeconds(60) -and
         $_.CreationDate.ToUniversalTime() -lt $until
     } | Select-Object -First 1
 }
@@ -131,6 +141,7 @@ function Wait-Slot([string] $Directory, [int] $Count) {
     }
 }
 
+$ownsProcess = $false   # true when this process exists to run this script
 $typed = @(Get-TypedArgument $args)
 $slots = $null
 $next = 0
@@ -155,8 +166,10 @@ if (-not $command) { Stop-Usage "command not found: $name" 127 }
 $slot = $null
 $outerHeld = $env:MAJIK_TEST_SLOT_HELD
 $code = 1
+$finished = $false
 try {
-    if (-not $outerHeld) {
+    # Our own id there means another runspace of this process, not an outer run.
+    if (-not $outerHeld -or $outerHeld -eq "$PID") {
         $directory = $env:MAJIK_TEST_SLOT_DIR
         if (-not $directory) {
             $directory = Join-Path ([Environment]::GetFolderPath('CommonApplicationData')) 'majik\test-slots'
@@ -195,6 +208,10 @@ try {
         [Console]::Error.WriteLine("test-slot: could not run ${name}: $($_.Exception.Message)")
         $code = 126
     }
+    $finished = $true
+} catch {
+    $finished = $true
+    throw
 } finally {
     if ($slot) {
         # An empty slot file means "released"; see Get-OrphanedCommand.
@@ -202,5 +219,7 @@ try {
         $slot.Dispose()
         $env:MAJIK_TEST_SLOT_HELD = $outerHeld
     }
+    # Ctrl+C skips "exit $code" below, and the process would then report success.
+    if (-not $finished -and $ownsProcess) { $host.SetShouldExit(130) }
 }
 exit $code

@@ -162,6 +162,89 @@ try {
     $started.Add($nested)
     Assert ($nested.WaitForExit(30000) -and $nested.ExitCode -eq 3) 'the inner one uses the outer slot instead of waiting'
 
+    Write-Host 'A leftover record whose id now belongs to someone else'
+    # A process that starts a long-lived one and exits, as the parents of
+    # explorer.exe do; the record is a day older than that child.
+    $spawnScript = Join-Path $work 'spawn.ps1'
+    Set-Content $spawnScript @'
+param($Dir)
+$child = Start-Process (Get-Process -Id $PID).Path -PassThru -WindowStyle Hidden -ArgumentList '-NoProfile -Command Start-Sleep 90'
+Set-Content (Join-Path $Dir 'unrelated.pid') $child.Id
+'@
+    $parent = Start-Process $shell -PassThru -NoNewWindow -ArgumentList @(
+        '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$spawnScript`"", "`"$work`"")
+    $null = $parent.Handle
+    $parent.WaitForExit()
+    $unrelated = Get-Process -Id ([int](Get-Content (Join-Path $work 'unrelated.pid')))
+    $started.Add($unrelated)
+    $env:MAJIK_TEST_SLOT_DIR = Join-Path $work 'leftover'
+    [void][IO.Directory]::CreateDirectory($env:MAJIK_TEST_SLOT_DIR)
+    Set-Content (Join-Path $env:MAJIK_TEST_SLOT_DIR 'slot-1.lock') (@{
+        pid = $parent.Id; since = [DateTime]::UtcNow.AddDays(-1).Ticks; cwd = 'x'; command = 'x'
+    } | ConvertTo-Json -Compress)
+    $h = Start-Holder 'h' @('-Slots', '1')
+    Assert (Wait-Until { Test-Running 'h' } 20) 'it does not keep the slot busy'
+    Release 'h'
+    $null = $h.WaitForExit(30000)
+    Stop-Process -Id $unrelated.Id -Force
+
+    Write-Host 'Another runspace of this process holds a slot'
+    $readScript = Join-Path $work 'read-slot.ps1'
+    Set-Content $readScript @'
+$stream = [IO.File]::Open((Join-Path $env:MAJIK_TEST_SLOT_DIR 'slot-1.lock'), 'Open', 'Read', 'ReadWrite')
+(New-Object IO.StreamReader($stream)).ReadToEnd().Length -gt 0
+'@
+    $env:MAJIK_TEST_SLOT_DIR = Join-Path $work 'runspace'
+    $env:MAJIK_TEST_SLOT_HELD = "$PID"
+    $out = & $wrapper -- $readScript
+    Assert ("$out" -eq 'True') 'the wrapper takes a slot of its own'
+    $env:MAJIK_TEST_SLOT_HELD = $null
+
+    Write-Host 'Ctrl+C'
+    # Sends a real Ctrl+C to the console of another process.
+    $interruptScript = Join-Path $work 'interrupt.ps1'
+    Set-Content $interruptScript @'
+param([int] $Id)
+Add-Type -Namespace Win32 -Name Console4541 -MemberDefinition @"
+[DllImport("kernel32.dll")] public static extern bool FreeConsole();
+[DllImport("kernel32.dll")] public static extern bool AttachConsole(uint id);
+[DllImport("kernel32.dll")] public static extern bool SetConsoleCtrlHandler(System.IntPtr handler, bool add);
+[DllImport("kernel32.dll")] public static extern bool GenerateConsoleCtrlEvent(uint ctrlEvent, uint group);
+"@
+[void][Win32.Console4541]::FreeConsole()
+[void][Win32.Console4541]::AttachConsole($Id)
+[void][Win32.Console4541]::SetConsoleCtrlHandler([IntPtr]::Zero, $true)
+[void][Win32.Console4541]::GenerateConsoleCtrlEvent(0, 0)
+Start-Sleep -Seconds 1
+'@
+    # Each in a console of its own, so the Ctrl+C does not reach this one.
+    function Start-InConsole([string] $Name) {
+        $process = Start-Process $shell -PassThru -WindowStyle Hidden -ArgumentList @(
+            '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$wrapper`"", '-Slots', '1', '--',
+            "`"$shell`"", '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$holdScript`"", "`"$work`"", $Name)
+        $null = $process.Handle
+        $started.Add($process)
+        return $process
+    }
+    function Send-CtrlC($Process) {
+        Start-Process $shell -Wait -WindowStyle Hidden -ArgumentList @(
+            '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$interruptScript`"", $Process.Id)
+    }
+    $env:MAJIK_TEST_SLOT_DIR = Join-Path $work 'ctrlc'
+    $i = Start-InConsole 'i'
+    Assert (Wait-Until { Test-Running 'i' }) 'one runs'
+    $j = Start-InConsole 'j'
+    Start-Sleep -Seconds 4
+    Send-CtrlC $j
+    Assert ($j.WaitForExit(30000) -and $j.ExitCode -eq 130 -and -not (Test-Running 'j')) 'while waiting: 130, never ran'
+    Send-CtrlC $i
+    Assert ($i.WaitForExit(30000) -and $i.ExitCode -eq 130) 'while running: 130'
+    $k = Start-Holder 'k' @('-Slots', '1')
+    Assert (Wait-Until { Test-Running 'k' } 20) 'the slot is free again'
+    Release 'k'
+    $null = $k.WaitForExit(30000)
+    $env:MAJIK_TEST_SLOT_DIR = Join-Path $work 'slots'
+
     Write-Host 'Git Bash'
     # <Git>\mingw64\libexec\git-core -> <Git>\bin\bash.exe (the bash on PATH may be WSL's)
     $gitBash = Join-Path ([IO.Path]::GetFullPath((Join-Path (& git --exec-path) '..\..\..'))) 'bin\bash.exe'
@@ -177,7 +260,7 @@ try {
     foreach ($process in $started) {
         if (-not $process.HasExited) { & taskkill /T /F /PID $process.Id 2>$null | Out-Null }
     }
-    foreach ($name in 'a', 'b', 'c', 'd', 'e', 'f', 'g') { Release $name }
+    foreach ($name in 'a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k') { Release $name }
     Start-Sleep -Seconds 1
     Remove-Item $work -Recurse -Force -ErrorAction SilentlyContinue
     $env:MAJIK_TEST_SLOT_DIR = $null
