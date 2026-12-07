@@ -9,6 +9,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.Services;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.Definitions;
 
@@ -20,38 +21,29 @@ namespace Majik.Core.Tests.CardData.Definitions;
 /// permanent as the exploring permanent (no target), mirroring the C#
 /// ETB-explore family (Seekers' Squire / Merfolk Branchwalker / Jadelight).
 /// </summary>
-public class ExploreSelfEffectDefTests : IDisposable
+public class ExploreSelfEffectDefTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly EventBus _bus = new();
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private IEventBus _bus => _game.Services.EventBus;
     private readonly List<CreatureExploredEvent> _explored = new();
 
     public ExploreSelfEffectDefTests()
     {
-        EventBusRegistry.Set(_alice, _bus);
         _bus.Subscribe<CreatureExploredEvent>(e => _explored.Add(e));
-    }
-
-    public void Dispose()
-    {
-        AgentRegistry.Clear();
-        EventBusRegistry.Clear();
-        ZoneServiceRegistry.Clear();
     }
 
     private async Task ExploreSelfAsync(Creature source, ExploreSelfEffectDef def, IPlayerAgent? agent = null)
     {
         var effect = CardDefRuntime.BuildJsonEffect(
             def, card: source, controller: _alice, replacements: null);
-        var ctx = ResolutionContext.For(_alice, agent, game: null, chosenTargets: null);
+        var ctx = ResolutionContext.For(_alice, agent, game: _game.Context(_alice), chosenTargets: null);
         await effect.ExecuteAsync(ctx);
     }
 
     private Creature Source()
     {
-        var c = new Creature("Scout", "{G}", 1, 1) { Owner = _alice, Controller = _alice };
-        c.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(c);
+        var c = _game.Place(_alice, new Creature("Scout", "{G}", 1, 1));
         return c;
     }
 
@@ -59,7 +51,7 @@ public class ExploreSelfEffectDefTests : IDisposable
     public async Task ExploreSelf_LandOnTop_GoesToHand_NoCounter()
     {
         var land = new Land("Forest");
-        _alice.Zones.Library.AddCard(land);
+        _game.Place(_alice, land, ZoneType.Library);
 
         var source = Source();
         await ExploreSelfAsync(source, new ExploreSelfEffectDef());
@@ -75,7 +67,7 @@ public class ExploreSelfEffectDefTests : IDisposable
     public async Task ExploreSelf_NonLandOnTop_CounterOnSource_KeepOnTop()
     {
         var spell = new Creature("Big", "{G}", 3, 3);
-        _alice.Zones.Library.AddCard(spell);
+        _game.Place(_alice, spell, ZoneType.Library);
 
         var agent = new ScriptedAgent();
         agent.QueueExploreKeepOnTop(true);
@@ -93,8 +85,8 @@ public class ExploreSelfEffectDefTests : IDisposable
     {
         var top = new Creature("First", "{G}", 3, 3);
         var second = new Creature("Second", "{G}", 3, 3);
-        _alice.Zones.Library.AddCard(second);
-        _alice.Zones.Library.AddCard(top);
+        _game.Place(_alice, second, ZoneType.Library);
+        _game.Place(_alice, top, ZoneType.Library);
 
         var agent = new ScriptedAgent();
         agent.QueueExploreKeepOnTop(true);

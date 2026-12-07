@@ -6,7 +6,9 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.ValueObjects;
+using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.Definitions;
 
@@ -23,8 +25,9 @@ namespace Majik.Core.Tests.CardData.Definitions;
 /// </summary>
 public class CardDefTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     // ---- Builder shape ----------------------------------------------------
 
@@ -295,9 +298,7 @@ public class CardDefTests
             .Resolve(c => c.DestroyTarget(TargetKind.Creature));
 
         var target = new Creature("Bear", "{1}{G}", 2, 2);
-        target.SetOwner(_bob); target.SetController(_bob);
-        _bob.Zones.Battlefield.AddCard(target);
-        target.SetZone(global::Majik.Core.Zones.ZoneType.Battlefield);
+        _game.Place(_bob, target);
 
         var effects = CardDefRuntime.BuildSpellResolveEffects(
             def, _alice, t => t, chosenTarget: target);
@@ -318,8 +319,7 @@ public class CardDefTests
         var target = new Creature("Darksteel Bear", "{1}{G}", 2, 2);
         target.SetOwner(_bob); target.SetController(_bob);
         target.AddAbility(new KeywordAbility("Indestructible", target, _bob));
-        _bob.Zones.Battlefield.AddCard(target);
-        target.SetZone(global::Majik.Core.Zones.ZoneType.Battlefield);
+        _game.Place(_bob, target);
 
         var effects = CardDefRuntime.BuildSpellResolveEffects(
             def, _alice, t => t, chosenTarget: target);
@@ -340,8 +340,7 @@ public class CardDefTests
         var target = new Creature("Bear", "{1}{G}", 2, 2);
         target.SetOwner(_bob); target.SetController(_bob);
         target.AddRegenerationShield();
-        _bob.Zones.Battlefield.AddCard(target);
-        target.SetZone(global::Majik.Core.Zones.ZoneType.Battlefield);
+        _game.Place(_bob, target);
 
         var effects = CardDefRuntime.BuildSpellResolveEffects(
             def, _alice, t => t, chosenTarget: target);
@@ -387,9 +386,7 @@ public class CardDefTests
             .Resolve(c => c.ReturnToHand(TargetKind.Creature));
 
         var target = new Creature("Bear", "{1}{G}", 2, 2);
-        target.SetOwner(_bob); target.SetController(_bob);
-        _bob.Zones.Battlefield.AddCard(target);
-        target.SetZone(global::Majik.Core.Zones.ZoneType.Battlefield);
+        _game.Place(_bob, target);
 
         var effects = CardDefRuntime.BuildSpellResolveEffects(
             def, _alice, t => t, chosenTarget: target);
@@ -424,9 +421,7 @@ public class CardDefTests
 
         var target = new Creature("Bear", "{1}{G}", 2, 2);
         target.SetOwner(_alice); target.SetController(_alice);
-        target.ActiveEffects = new ContinuousEffectsService();
-        _alice.Zones.Battlefield.AddCard(target);
-        target.SetZone(global::Majik.Core.Zones.ZoneType.Battlefield);
+        _game.Place(_alice, target);
 
         var effects = CardDefRuntime.BuildSpellResolveEffects(
             def, _alice, t => t, chosenTarget: target);
@@ -445,11 +440,8 @@ public class CardDefTests
             .Resolve(c => c.Counter());
 
         var bobsBolt = new Instant("Lightning Bolt", "{R}");
-        bobsBolt.SetOwner(_bob); bobsBolt.SetController(_bob);
-        bobsBolt.SetZone(global::Majik.Core.Zones.ZoneType.Stack);
-        var spell = new global::Majik.Core.Spells.Spell(bobsBolt, _bob);
-        var stack = new global::Majik.Core.Stack.Stack();
-        stack.Push(spell);
+        var spell = _game.PushSpell(_bob, bobsBolt);
+        var stack = _game.Services.Stack;
 
         var effects = CardDefRuntime.BuildSpellResolveEffects(
             def, _alice, t => t, chosenTarget: spell, stack: stack);
@@ -469,11 +461,8 @@ public class CardDefTests
             .Resolve(c => c.Counter(TargetKind.NoncreatureSpell));
 
         var creature = new Creature("Goblin", "{R}", 1, 1);
-        creature.SetOwner(_bob); creature.SetController(_bob);
-        creature.SetZone(global::Majik.Core.Zones.ZoneType.Stack);
-        var spell = new global::Majik.Core.Spells.Spell(creature, _bob);
-        var stack = new global::Majik.Core.Stack.Stack();
-        stack.Push(spell);
+        var spell = _game.PushSpell(_bob, creature);
+        var stack = _game.Services.Stack;
 
         var effects = CardDefRuntime.BuildSpellResolveEffects(
             def, _alice, t => t, chosenTarget: spell, stack: stack);

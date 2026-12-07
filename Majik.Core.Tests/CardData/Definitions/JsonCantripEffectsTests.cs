@@ -10,6 +10,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.StateMachine;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.Definitions;
 
@@ -33,24 +34,22 @@ namespace Majik.Core.Tests.CardData.Definitions;
 /// </summary>
 public class JsonCantripEffectsTests
 {
-    private readonly EventBus _bus = new();
-    private readonly Majik.Core.Stack.Stack _stack;
+    private readonly TestGame _game = new();
+    private IEventBus _bus => _game.Services.EventBus;
+    private Majik.Core.Stack.Stack _stack => _game.Services.Stack;
     private readonly SpellCastFlow _flow;
-    private readonly Majik.Core.Services.ZoneService _zones;
-    private readonly Majik.Core.Services.StackResolver _resolver;
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private Majik.Core.Services.ZoneService _zones => _game.Services.Zones;
+    private Majik.Core.Services.StackResolver _resolver => _game.Services.Resolver;
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     public JsonCantripEffectsTests()
     {
-        _stack = new Majik.Core.Stack.Stack(_bus);
-        _zones = new Majik.Core.Services.ZoneService(_bus);
         _flow = new SpellCastFlow(_stack, _zones, _bus);
-        _resolver = new Majik.Core.Services.StackResolver(_bus, _zones);
     }
 
     private GameContext NewContext() =>
-        new(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
+        _game.Context(_alice);
 
     /// <summary>Seed Alice's library top-to-bottom with named lands so order is
     /// observable.</summary>
@@ -60,22 +59,21 @@ public class JsonCantripEffectsTests
         // as the top of the library, so add in printed top-to-bottom order.
         foreach (var name in topToBottom)
         {
-            var c = new Land(name) { Owner = _alice, Zone = ZoneType.Library };
-            _alice.Zones.Library.AddCard(c);
+            _game.Place(_alice, new Land(name), ZoneType.Library);
         }
     }
 
-    private Instant CastSpell(string name, string manaCost)
+    private Card InHandByName(string name) => _game.Place(_alice, name, ZoneType.Hand);
+
+    private Card CastSpell(string name, string manaCost)
     {
         var card = new Instant(name, manaCost);
-        card.SetOwner(_alice);
+        _game.Place(_alice, card, ZoneType.Hand);
         card.SetController(_alice);
-        card.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(card);
         return card;
     }
 
-    private async Task CastAndResolve(Instant card, SpellDefinition def, ScriptedAgent agent)
+    private async Task CastAndResolve(Card card, SpellDefinition def, ScriptedAgent agent)
     {
         agent.QueueTargets(System.Array.Empty<object>());
         agent.QueueMana(ManaPayment.Empty);
@@ -83,16 +81,9 @@ public class JsonCantripEffectsTests
         // verbs fall back to AgentRegistry.Get(controller) at resolution — wire
         // the scripted agent there so its queued scry/surveil decisions are
         // consulted (mirrors the live AgentRegistry seam).
-        AgentRegistry.Set(_alice, agent);
-        try
-        {
-            await _flow.CastAsync(_alice, card, def, agent, NewContext(), alternativeCost: null);
-            _resolver.ResolveTop(_stack);
-        }
-        finally
-        {
-            AgentRegistry.Remove(_alice);
-        }
+        _game.SetAgent(_alice, agent);
+        await _flow.CastAsync(_alice, card, def, agent, NewContext(), alternativeCost: null);
+        _resolver.ResolveTop(_stack);
     }
 
     private IReadOnlyList<string> HandNames() =>
@@ -250,7 +241,7 @@ public class JsonCantripEffectsTests
         var def = Majik.Core.CardData.Factories.OptFactory.BuildDefinition();
         def.TargetRequests.Should().BeEmpty();
 
-        var card = CastSpell("Opt", "{U}");
+        var card = InHandByName("Opt");
         await CastAndResolve(card, def, new ScriptedAgent());
 
         _alice.Zones.Hand.GetCards().Should().HaveCount(1, "Opt draws exactly one card");
@@ -262,7 +253,7 @@ public class JsonCantripEffectsTests
         SeedLibrary("Drawn", "Peek1", "Peek2");
         var def = Majik.Core.CardData.Factories.SerumVisionsFactory.BuildDefinition();
 
-        var card = CastSpell("Serum Visions", "{U}");
+        var card = InHandByName("Serum Visions");
         await CastAndResolve(card, def, new ScriptedAgent());
 
         HandNames().Should().Contain("Drawn", "the draw resolves before the scry");
@@ -275,7 +266,7 @@ public class JsonCantripEffectsTests
         SeedLibrary("A", "B", "C", "D");
         var def = Majik.Core.CardData.Factories.PreordainFactory.BuildDefinition();
 
-        var card = CastSpell("Preordain", "{U}");
+        var card = InHandByName("Preordain");
         await CastAndResolve(card, def, new ScriptedAgent());
 
         _alice.Zones.Hand.GetCards().Should().HaveCount(1, "Preordain draws exactly one card");
@@ -287,7 +278,7 @@ public class JsonCantripEffectsTests
         SeedLibrary("Mill", "Drawn", "Filler");
         var def = Majik.Core.CardData.Factories.ConsiderFactory.BuildDefinition();
 
-        var card = CastSpell("Consider", "{U}");
+        var card = InHandByName("Consider");
         await CastAndResolve(card, def, new ScriptedAgent());
 
         // Default surveil (no queued decision) sends the peeked Mill to the
