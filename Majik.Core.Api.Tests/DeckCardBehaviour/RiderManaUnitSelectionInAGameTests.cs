@@ -23,7 +23,7 @@ public sealed class RiderManaUnitSelectionInAGameTests
 
     /// <summary>
     /// Arena of Glory's "{R}, {T}, Exert: Add {R}{R}". No command reaches it
-    /// (#4461: ActivateManaAbilityCommand names a colour, and the land's plain
+    /// (#4462: ActivateManaAbilityCommand names a colour, and the land's plain
     /// {R} ability is first), so it is activated as the engine does.
     /// </summary>
     private static void Exert(LiveTable t)
