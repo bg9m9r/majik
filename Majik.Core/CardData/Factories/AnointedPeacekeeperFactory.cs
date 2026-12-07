@@ -108,7 +108,7 @@ public static class AnointedPeacekeeperFactory
         ChosenCardName? choice = null;
         Creature? card = null;
         card = Build(ctx.Owner, spell => choice?.Name is { } chosen
-            && string.Equals(spell.Name, chosen, StringComparison.Ordinal)
+            && CardNames.Has(spell, chosen)
             && !ReferenceEquals(spell.Controller ?? spell.Owner, card!.Controller ?? card.Owner));
         choice = CardNameChoice.AskAsItEnters(ctx, card, nonlandOnly: false, lookAtAnOpponentsHand: true);
         return card;
@@ -136,7 +136,7 @@ public static class AnointedPeacekeeperFactory
                 var picked = nameSelector(owner);
                 chosenName = string.IsNullOrEmpty(picked) ? null : picked;
             }
-            return chosenName != null && string.Equals(spell.Name, chosenName, StringComparison.Ordinal);
+            return chosenName != null && CardNames.Has(spell, chosenName);
         }
         return Build(owner, MatchesChosenName);
     }

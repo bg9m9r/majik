@@ -508,7 +508,10 @@ public static class PriorityLegalActions
         }
 
         var action = new CastSpellAction(
-            card, self, sorceryWindow, option.Zone, targets: null, targetSpec: null, currentStep: ctx.CurrentPhase);
+            card, self, sorceryWindow, option.Zone, targets: null, targetSpec: null, currentStep: ctx.CurrentPhase)
+        {
+            Face = CastFaces.For(card, option.Alternative),
+        };
         if (!Validator.ValidateAction(action).IsValid) return false;
 
         // A cast from exile may let mana be spent as though it were any colour.
@@ -570,7 +573,10 @@ public static class PriorityLegalActions
         // timing was checked above.
         var action = new CastSpellAction(
             card, self, face.IsSorcerySpeed ? sorceryWindow : sorceryWindow || !card.HasType(CardType.Instant),
-            option.Zone, targets: null, targetSpec: null, currentStep: ctx.CurrentPhase);
+            option.Zone, targets: null, targetSpec: null, currentStep: ctx.CurrentPhase)
+        {
+            Face = CastFaces.For(card, face),
+        };
         if (!Validator.ValidateAction(action).IsValid) return false;
         // CR 601.2f — cost increases and reductions apply to the spell cast.
         ManaCost cost;
@@ -598,7 +604,14 @@ public static class PriorityLegalActions
     {
         if (option.Card is not Card { MdfcState.CastableBackFace: { } back }) return false;
         if (back.IsLand) return ctx.LandPlayAvailable;
-        return sorceryWindow && CanAfford(option.Card, self, option.ManaCost, sources);
+        // CR 601.3e — casting restrictions read the back face.
+        var action = new CastSpellAction(
+            option.Card, self, sorceryWindow, option.Zone, targets: null, targetSpec: null, currentStep: ctx.CurrentPhase)
+        {
+            Face = back.SpellFace(self),
+        };
+        return sorceryWindow && Validator.ValidateAction(action).IsValid
+            && CanAfford(option.Card, self, option.ManaCost, sources);
     }
 
     /// <summary>One untapped permanent's mana capability (each source taps once).</summary>

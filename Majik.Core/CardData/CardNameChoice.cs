@@ -75,12 +75,11 @@ public static class CardNameChoice
             // its controller. Its name is not a card the chooser has seen.
             if (card is Card k && !k.MayLookAtFaceDownExile(chooser)) return;
             if (card is Permanent { IsFaceDown: true }) return;
-            var name = card.Name;
-            if (string.IsNullOrEmpty(name)) return;
             if (nonlandOnly && card.HasType(Majik.Core.Cards.Types.CardType.Land)) return;
-            if (!seen.Add(name)) return;
             var mv = SafeManaValue(card);
-            ranked.Add((name, mv));
+            // CR 709.4a — a split card is suggested as each of its two names.
+            foreach (var name in Majik.Core.Cards.CardNames.Of(card))
+                if (!string.IsNullOrEmpty(name) && seen.Add(name)) ranked.Add((name, mv));
         }
 
         // Opponents' visible permanents (battlefield is public, CR 400.2).
@@ -114,8 +113,9 @@ public static class CardNameChoice
     // ── #3983: any card name (CR 201.3) ──────────────────────────────────
 
     /// <summary>Every name a player may choose: each card's name and, for a card
-    /// with two faces, each face's name (CR 201.3, 709.4), with whether that
-    /// card or face is a land (for "a nonland card name").</summary>
+    /// with two faces or halves, each one's name, never the two joined
+    /// (CR 201.3, 709.4a, 715.4), with whether that card or face is a land
+    /// (for "a nonland card name").</summary>
     private static readonly Lazy<IReadOnlyDictionary<string, bool>> _names = new(() =>
     {
         var names = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
@@ -128,7 +128,6 @@ public static class CardNameChoice
                 var line = i < lines.Length ? lines[i] : lines[0];
                 names.TryAdd(faces[i], line.Contains("Land", StringComparison.Ordinal));
             }
-            if (faces.Length > 1) names.TryAdd(e.Name, (e.TypeLine ?? string.Empty).Contains("Land", StringComparison.Ordinal));
         }
         return names;
     });

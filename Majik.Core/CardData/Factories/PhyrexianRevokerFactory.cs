@@ -99,7 +99,7 @@ public static class PhyrexianRevokerFactory
             var token = new object();
             Majik.Core.Rules.ActivatedAbilityRestrictions.AddNameRestriction(token, chosen);
             Majik.Core.Rules.ActivatedAbilityRestrictions.AddManaAbilityRestriction(token,
-                a => a.Source is ICard source && string.Equals(source.Name, chosen, StringComparison.Ordinal));
+                a => a.Source is ICard source && CardNames.Has(source, chosen));
             return () =>
             {
                 Majik.Core.Rules.ActivatedAbilityRestrictions.RemoveManaAbilityRestriction(token);

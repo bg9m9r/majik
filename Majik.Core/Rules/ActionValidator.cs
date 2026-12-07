@@ -1,6 +1,7 @@
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Combat;
+using Majik.Core.Costs;
 using Majik.Core.Domain.Exceptions;
 using Majik.Core.Events;
 using Majik.Core.Players;
@@ -50,12 +51,31 @@ public class ActionValidator
     /// </summary>
     private ValidationResult ValidateCastSpell(CastSpellAction action)
     {
+        // CR 601.3e / 709.3a / 715.3a — whether a spell may be cast is judged
+        // on the characteristics of the spell as it would be cast (a split
+        // card's half, an adventure, a back face), not the card's.
+        using var asCast = ReadAsSpell(action.Card, action.Face);
         return CheckCastTimingGates(action)
             ?? CheckCastZoneGates(action)
-            ?? CheckCastRestrictionGates(action)
+            ?? CheckCastRestrictionGates(action.Card, action.Player)
             ?? CheckPlayerTargetGate(action.Player, action.Targets, action.Card)
             ?? CheckDeclaredTargetGate(action.Player, action.Targets, action.TargetSpec)
             ?? ValidationResult.Valid();
+    }
+
+    private static IDisposable? ReadAsSpell(ICard? card, SpellFace? face) =>
+        card is Card concrete && (face ?? CastFaces.For(card, alternativeCost: null)) is { } spell
+            ? concrete.ReadAsFace(spell)
+            : null;
+
+    /// <summary>#4390 — why an effect says <paramref name="player"/> can't cast
+    /// <paramref name="card"/> as <paramref name="face"/> (null: as the card
+    /// reads now), or null. The same gates the offer applies, for the cast
+    /// itself (CR 601.3): every way of casting, offered or not.</summary>
+    internal static string? WhyCantCast(ICard card, Player player, SpellFace? face = null)
+    {
+        using var asCast = card is Card concrete && face is not null ? concrete.ReadAsFace(face) : null;
+        return CheckCastRestrictionGates(card, player)?.ErrorMessage;
     }
 
     /// <summary>CR 117.1 / 302.1 / 117.1a — timing-axis cast gates: sorcery-
@@ -146,33 +166,34 @@ public class ActionValidator
     /// block (Meddling Mage), per-player named-card block (Reflector Mage),
     /// total-cast block (Grand Abolisher), and noncreature-spell block
     /// (Ranger-Captain of Eos).</summary>
-    private static ValidationResult? CheckCastRestrictionGates(CastSpellAction action)
+    private static ValidationResult? CheckCastRestrictionGates(ICard? card, Player? player)
     {
-        // CR 601.3 — named-card cast block (Meddling Mage).
-        if (action.Card != null
-            && CastingRestrictions.IsCardNameBlocked(action.Card.Name))
+        // CR 601.3 — named-card cast block (Meddling Mage): any name the spell
+        // has (CR 709.4a — a fused split spell has two).
+        if (card != null
+            && CardNames.Of(card).Any(CastingRestrictions.IsCardNameBlocked))
         {
             return ValidationResult.Invalid(
-                $"{action.Card.Name} can't be cast (Meddling Mage / named-card block)",
+                $"{card.Name} can't be cast (Meddling Mage / named-card block)",
                 new RuleViolation("601.3", "named-card cast restriction"));
         }
 
         // CR 601.3 — per-player named-card cast block (Reflector Mage).
-        if (action.Card != null
-            && action.Player != null
-            && CastingRestrictions.IsCardNameBlockedForPlayer(action.Player, action.Card.Name))
+        if (card != null
+            && player != null
+            && CardNames.Of(card).Any(n => CastingRestrictions.IsCardNameBlockedForPlayer(player, n)))
         {
             return ValidationResult.Invalid(
-                $"{action.Player.Name} can't cast {action.Card.Name} (Reflector Mage / per-player name block)",
+                $"{player.Name} can't cast {card.Name} (Reflector Mage / per-player name block)",
                 new RuleViolation("601.3", "per-player named-card cast restriction"));
         }
 
         // CR 601.3 — total cast block (Voice of Victory / Grand Abolisher).
-        if (action.Player != null
-            && CastingRestrictions.CannotCastAnySpell(action.Player))
+        if (player != null
+            && CastingRestrictions.CannotCastAnySpell(player))
         {
             return ValidationResult.Invalid(
-                $"{action.Player.Name} can't cast spells right now",
+                $"{player.Name} can't cast spells right now",
                 new RuleViolation("601.3", "total cast restriction"));
         }
 
@@ -183,28 +204,28 @@ public class ActionValidator
         // printed MV + chosen X (CR 202.3b), and parity follows CR 202.3 —
         // zero is even. Rejected when the player is registered AND the
         // candidate spell's mana value is even.
-        if (action.Card is Card evenMvCard
-            && action.Player != null
-            && CastingRestrictions.CannotCastEvenManaValueSpell(action.Player))
+        if (card is Card evenMvCard
+            && player != null
+            && CastingRestrictions.CannotCastEvenManaValueSpell(player))
         {
             var manaValue = SpellManaValue.Of(evenMvCard);
             if (manaValue % 2 == 0)
             {
                 return ValidationResult.Invalid(
-                    $"{action.Player.Name} can't cast spells with even mana values (mana value {manaValue}) (Void Winnower)",
+                    $"{player.Name} can't cast spells with even mana values (mana value {manaValue}) (Void Winnower)",
                     new RuleViolation("601.3", "even-mana-value cast restriction"));
             }
         }
 
         // CR 601.3 — turn-scoped noncreature-spell restriction
         // (Ranger-Captain of Eos).
-        if (action.Card != null
-            && action.Player != null
-            && !action.Card.HasType(Cards.Types.CardType.Creature)
-            && CastingRestrictions.CannotCastNoncreatureSpell(action.Player))
+        if (card != null
+            && player != null
+            && !card.HasType(Cards.Types.CardType.Creature)
+            && CastingRestrictions.CannotCastNoncreatureSpell(player))
         {
             return ValidationResult.Invalid(
-                $"{action.Player.Name} can't cast noncreature spells this turn",
+                $"{player.Name} can't cast noncreature spells this turn",
                 new RuleViolation("601.3", "noncreature-spell restriction"));
         }
 
@@ -214,7 +235,7 @@ public class ActionValidator
         // rail itself is mana-value-keyed and player-agnostic (symmetric).
         // Mana value is computed as printed MV + chosen X (CR 202.3b), the
         // same convention Chalice of the Void uses for its MV comparison.
-        if (action.Card is Card mvCard
+        if (card is Card mvCard
             && !mvCard.HasType(Cards.Types.CardType.Creature))
         {
             var manaValue = SpellManaValue.Of(mvCard);
@@ -254,11 +275,11 @@ public class ActionValidator
         // CR 601.3 — turn-scoped additional-spell cap (Irencrag Feat:
         // "You can cast only one more spell this turn."). Rejected when
         // the counter has been fully consumed.
-        if (action.Player != null
-            && CastingRestrictions.HasExhaustedAdditionalSpellAllowance(action.Player))
+        if (player != null
+            && CastingRestrictions.HasExhaustedAdditionalSpellAllowance(player))
         {
             return ValidationResult.Invalid(
-                $"{action.Player.Name} can't cast any more spells this turn (additional-spell cap reached)",
+                $"{player.Name} can't cast any more spells this turn (additional-spell cap reached)",
                 new RuleViolation("601.3", "additional-spell cap exhausted"));
         }
 
@@ -267,11 +288,11 @@ public class ActionValidator
         // consumable Irencrag-Feat allowance above: this reads the explicit
         // per-turn spells-cast counter against the tightest registered static
         // cap and is never consumed.
-        if (action.Player != null
-            && CastingRestrictions.IsAtSpellsPerTurnCap(action.Player))
+        if (player != null
+            && CastingRestrictions.IsAtSpellsPerTurnCap(player))
         {
             return ValidationResult.Invalid(
-                $"{action.Player.Name} can't cast more spells this turn (spells-per-turn cap reached)",
+                $"{player.Name} can't cast more spells this turn (spells-per-turn cap reached)",
                 new RuleViolation("601.3", "spells-per-turn cap reached"));
         }
 
@@ -282,13 +303,13 @@ public class ActionValidator
         // spell). The rail itself combines the battlefield-gated symmetric
         // active flag with the per-player "has already cast a nonartifact spell
         // this turn" counter.
-        if (action.Card != null
-            && action.Player != null
-            && !action.Card.HasType(Cards.Types.CardType.Artifact)
-            && CastingRestrictions.IsRestrictedByCanonistNonartifact(action.Player))
+        if (card != null
+            && player != null
+            && !card.HasType(Cards.Types.CardType.Artifact)
+            && CastingRestrictions.IsRestrictedByCanonistNonartifact(player))
         {
             return ValidationResult.Invalid(
-                $"{action.Player.Name} can't cast additional nonartifact spells this turn (Ethersworn Canonist)",
+                $"{player.Name} can't cast additional nonartifact spells this turn (Ethersworn Canonist)",
                 new RuleViolation("601.3", "Canonist nonartifact-spell restriction"));
         }
 
@@ -544,6 +565,14 @@ public class CastSpellAction : PlayerAction
     /// don't yet stamp a source zone.
     /// </summary>
     public ZoneType? FromZone { get; }
+
+    /// <summary>
+    /// CR 709.3a / 712 / 715.3b — the spell this cast would put on the stack,
+    /// when it is not the card's printed one (a split card's right half or both
+    /// halves, an adventure, a back face). Null: as
+    /// <see cref="CastFaces.For"/> reads a cast with no face chosen.
+    /// </summary>
+    public SpellFace? Face { get; init; }
 
     /// <summary>
     /// CR 115 / 601.2c — the targets chosen at cast time, in declaration
