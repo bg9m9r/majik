@@ -62,9 +62,10 @@ public sealed class CardEntity
     /// <summary>Scryfall's legality per format: format name (<c>modern</c>,
     /// <c>legacy</c>, ...) to <c>legal</c>, <c>restricted</c> or <c>banned</c>.
     /// A format that is not listed does not have the card. Deck construction
-    /// reads it through <see cref="LegalityIn"/>.</summary>
+    /// reads it through <see cref="LegalityIn"/>. The loader gives an immutable
+    /// map that every game and every simulated copy shares.</summary>
     public IReadOnlyDictionary<string, string> Legalities { get; set; } =
-        System.Collections.ObjectModel.ReadOnlyDictionary<string, string>.Empty;
+        System.Collections.Frozen.FrozenDictionary<string, string>.Empty;
 
     /// <summary>Whether a deck of <paramref name="format"/> may hold the card.</summary>
     public CardLegality LegalityIn(GameFormat format) =>

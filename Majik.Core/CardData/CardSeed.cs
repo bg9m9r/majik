@@ -1,3 +1,4 @@
+using System.Collections.Frozen;
 using System.IO.Compression;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -62,7 +63,7 @@ internal static class CardSeed
         {
             var key = string.Join(';', map.Select(kv => kv.Key + ":" + kv.Value));
             if (legalities.TryGetValue(key, out var hit)) return hit;
-            hit = map.ToDictionary(kv => Share(kv.Key)!, kv => Share(kv.Value)!, StringComparer.Ordinal).AsReadOnly();
+            hit = map.ToFrozenDictionary(kv => Share(kv.Key)!, kv => Share(kv.Value)!, StringComparer.Ordinal);
             legalities.Add(key, hit);
             return hit;
         }
@@ -142,7 +143,7 @@ internal sealed record CardSeedRow
         LatestSet = LatestSet,
         Layout = Layout,
         ScryfallKeywords = Keywords ?? [],
-        Legalities = Legalities ?? System.Collections.ObjectModel.ReadOnlyDictionary<string, string>.Empty,
+        Legalities = Legalities ?? System.Collections.Frozen.FrozenDictionary<string, string>.Empty,
         JoinedPool = JoinedPool,
         Faces = Faces ?? [],
     };
