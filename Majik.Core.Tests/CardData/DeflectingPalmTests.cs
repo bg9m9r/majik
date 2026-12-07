@@ -7,6 +7,7 @@ using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.ValueObjects;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -32,8 +33,9 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class DeflectingPalmTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     // -----------------------------------------------------------------------
     // Identity + dispatch
@@ -42,7 +44,7 @@ public class DeflectingPalmTests
     [Fact]
     public void Identity_NameTypeAndManaCost()
     {
-        var card = DeflectingPalmFactory.Create(_alice);
+        var card = (Instant)_game.Game.CreateCard(_alice, "Deflecting Palm");
 
         card.Name.Should().Be("Deflecting Palm");
         card.ManaCost.Should().Be("{R}{W}");
@@ -54,7 +56,7 @@ public class DeflectingPalmTests
     [Fact]
     public void DeflectingPalm_IsRedAndWhite()
     {
-        var card = DeflectingPalmFactory.Create(_alice);
+        var card = (Instant)_game.Game.CreateCard(_alice, "Deflecting Palm");
 
         var colors = CardColors.GetColors(card);
         colors.Should().Contain(ManaColor.Red, "the {R} pip makes it red");
@@ -80,7 +82,7 @@ public class DeflectingPalmTests
     [Fact]
     public void SpellDefinition_NoModes_NoX_NoTargets_NoAdditionalCosts()
     {
-        var def = DeflectingPalmFactory.BuildSpellDefinition(_alice, new ReplacementBus());
+        var def = DeflectingPalmFactory.BuildSpellDefinition(_alice, _game.Services.Replacements);
 
         def.HasVariableX.Should().BeFalse();
         def.Modes.Should().BeEmpty();
@@ -103,7 +105,7 @@ public class DeflectingPalmTests
     [Fact]
     public void Resolve_PreventsNextDamageToCaster()
     {
-        var bus = new ReplacementBus();
+        var bus = _game.Services.Replacements;
 
         foreach (var e in DeflectingPalmFactory.BuildResolveEffect(_alice, bus)) e.Execute();
 
@@ -120,7 +122,7 @@ public class DeflectingPalmTests
     [Fact]
     public void Resolve_RedirectsPreventedDamageToSourceController()
     {
-        var bus = new ReplacementBus();
+        var bus = _game.Services.Replacements;
         foreach (var e in DeflectingPalmFactory.BuildResolveEffect(_alice, bus)) e.Execute();
 
         // Bob controls the damage source — he takes the prevented amount.
@@ -140,7 +142,7 @@ public class DeflectingPalmTests
     [Fact]
     public void Resolve_PlayerSourceBouncesBackToItself()
     {
-        var bus = new ReplacementBus();
+        var bus = _game.Services.Replacements;
         foreach (var e in DeflectingPalmFactory.BuildResolveEffect(_alice, bus)) e.Execute();
 
         // The source is Bob himself (a player source) — the redirect bounces
@@ -154,7 +156,7 @@ public class DeflectingPalmTests
     [Fact]
     public void Resolve_OneShot_OnlyPreventsTheNextDamage()
     {
-        var bus = new ReplacementBus();
+        var bus = _game.Services.Replacements;
         foreach (var e in DeflectingPalmFactory.BuildResolveEffect(_alice, bus)) e.Execute();
 
         var src = new Creature("Burn-stand-in", "{R}", 2, 2)
@@ -175,7 +177,7 @@ public class DeflectingPalmTests
     [Fact]
     public void Resolve_DoesNotPreventDamageToOtherPlayers()
     {
-        var bus = new ReplacementBus();
+        var bus = _game.Services.Replacements;
         foreach (var e in DeflectingPalmFactory.BuildResolveEffect(_alice, bus)) e.Execute();
 
         // Damage aimed at Bob, not the caster — shield does not engage.

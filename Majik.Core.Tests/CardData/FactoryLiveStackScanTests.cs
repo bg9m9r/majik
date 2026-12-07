@@ -4,6 +4,7 @@ using Majik.Core.Abilities;
 using Majik.Core.CardData;
 using Majik.Core.Game;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -22,6 +23,8 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class FactoryLiveStackScanTests
 {
+    private readonly TestGame _game = new();
+
     // Issue 3594: effects that need the stack and capture a null one.
     private static readonly string[] KnownCapturedNullStack =
     {
@@ -118,7 +121,7 @@ public class FactoryLiveStackScanTests
     {
         var reports = 0;
         void Record(Exception _, string __) => reports++;
-        var captured = new Majik.Core.Stack.Stack();
+        var captured = _game.Services.Stack;
         EngineDiagnostics.Reported += Record;
         try
         {

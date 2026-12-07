@@ -10,6 +10,7 @@ using Majik.Core.Players;
 using Majik.Core.Services;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -32,6 +33,8 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class DeckCardBuilderParityTests
 {
+    private readonly TestGame _game = new();
+
     private static readonly EmbeddedCardRepository Repo = new();
 
     /// <summary>Build <paramref name="name"/> exactly the way a real match
@@ -53,16 +56,15 @@ public class DeckCardBuilderParityTests
     /// with a scratch service set (what the determinization sampler will do).
     /// <paramref name="withOptionalServices"/> = false exercises the minimal
     /// set (triggers / zones / eventBus all null).</summary>
-    private static ICard BuildViaBuilder(string name, Player owner, bool withOptionalServices)
+    private ICard BuildViaBuilder(string name, Player owner, bool withOptionalServices)
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
+        var bus = _game.Services.EventBus;
         return DeckCardBuilder.Build(
             name, owner, Repo,
-            replacements: new ReplacementBus(),
-            effects: new ContinuousEffectsService(bus),
-            triggers: withOptionalServices ? new TriggerManager(stack, bus) : null,
-            zones: withOptionalServices ? new ZoneService(bus) : null,
+            replacements: _game.Services.Replacements,
+            effects: _game.Services.Effects,
+            triggers: withOptionalServices ? _game.Services.Triggers : null,
+            zones: withOptionalServices ? _game.Services.Zones : null,
             eventBus: withOptionalServices ? bus : null,
             routeThroughNamedFactories: true);
     }
@@ -94,7 +96,7 @@ public class DeckCardBuilderParityTests
     public void Build_ProducesSameCardSurface_AsFacadeDeckPath(string name)
     {
         var facadeCard = BuildViaFacadeDeckPath(name);
-        var owner = new Player("Alice", 20);
+        var owner = _game.Alice;
         var built = BuildViaBuilder(name, owner, withOptionalServices: true);
 
         AssertSurfaceParity(built, facadeCard);
@@ -111,7 +113,7 @@ public class DeckCardBuilderParityTests
     public void Build_WithNullOptionalServices_KeepsSurfaceParity(string name)
     {
         var facadeCard = BuildViaFacadeDeckPath(name);
-        var owner = new Player("Alice", 20);
+        var owner = _game.Alice;
         var built = BuildViaBuilder(name, owner, withOptionalServices: false);
 
         AssertSurfaceParity(built, facadeCard);
@@ -121,7 +123,7 @@ public class DeckCardBuilderParityTests
     public void Build_Instant_CarriesTheCastabilitySurface()
     {
         var facadeCard = BuildViaFacadeDeckPath("Lightning Bolt");
-        var owner = new Player("Alice", 20);
+        var owner = _game.Alice;
         var built = BuildViaBuilder("Lightning Bolt", owner, withOptionalServices: true);
 
         built.Should().BeOfType<Instant>();
@@ -142,7 +144,7 @@ public class DeckCardBuilderParityTests
     public void Build_Creature_MatchesFacadePowerToughnessAndAbilities()
     {
         var facadeCard = BuildViaFacadeDeckPath("Goblin Guide");
-        var owner = new Player("Alice", 20);
+        var owner = _game.Alice;
         var built = BuildViaBuilder("Goblin Guide", owner, withOptionalServices: true);
 
         var builtCreature = built.Should().BeOfType<Creature>().Subject;
@@ -161,7 +163,7 @@ public class DeckCardBuilderParityTests
     public void Build_Land_MatchesFacadeManaAbilities()
     {
         var facadeCard = BuildViaFacadeDeckPath("Mountain");
-        var owner = new Player("Alice", 20);
+        var owner = _game.Alice;
         var built = BuildViaBuilder("Mountain", owner, withOptionalServices: true);
 
         built.Should().BeOfType<Land>();
@@ -173,11 +175,11 @@ public class DeckCardBuilderParityTests
     [Fact]
     public void Build_UnknownName_Throws()
     {
-        var owner = new Player("Alice", 20);
+        var owner = _game.Alice;
         var act = () => DeckCardBuilder.Build(
             "Definitely Not A Real Card Name", owner, Repo,
-            replacements: new ReplacementBus(),
-            effects: new ContinuousEffectsService(),
+            replacements: _game.Services.Replacements,
+            effects: _game.Services.Effects,
             triggers: null, zones: null, eventBus: null,
             routeThroughNamedFactories: true);
         act.Should().Throw<ArgumentException>();

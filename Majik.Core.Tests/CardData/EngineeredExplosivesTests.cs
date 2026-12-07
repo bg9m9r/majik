@@ -11,6 +11,7 @@ using Majik.Core.ValueObjects;
 using Majik.Core.Tests.Helpers;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -31,8 +32,9 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class EngineeredExplosivesTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     [Fact]
     public void SacSelf_OnProdPath_PublishesPermanentSacrificedEvent()
@@ -41,8 +43,8 @@ public class EngineeredExplosivesTests
         // Create(Player, ContinuousEffectsService) overload the source-gen
         // routes on the prod GameFacade build threads effects.EventBus so the
         // {2},Sac sweep ability publishes PermanentSacrificedEvent (CR 701.16a).
-        var bus = new global::Majik.Core.Events.EventBus();
-        var effects = new global::Majik.Core.Effects.ContinuousEffectsService(bus);
+        var bus = _game.Services.EventBus;
+        var effects = _game.Services.Effects;
 
         var captured = new List<global::Majik.Core.Events.PermanentSacrificedEvent>();
         bus.Subscribe<global::Majik.Core.Events.PermanentSacrificedEvent>(captured.Add);
@@ -50,8 +52,7 @@ public class EngineeredExplosivesTests
         var built = NamedCardFactory.Create("Engineered Explosives", _alice, effects);
         built.Should().BeOfType<Artifact>();
         var ee = (Artifact)built;
-        _alice.Zones.Battlefield.AddCard(ee);
-        ee.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, ee);
 
         var sac = ee.Abilities.OfType<ActivatedAbility>()
             .Single(a => a.Costs.OfType<AdditionalCost>()
@@ -70,7 +71,7 @@ public class EngineeredExplosivesTests
     [Fact]
     public void EngineeredExplosives_Identity()
     {
-        var ee = EngineeredExplosivesFactory.Create(_alice);
+        var ee = (Artifact)_game.Game.CreateCard(_alice, "Engineered Explosives");
 
         ee.Name.Should().Be("Engineered Explosives");
         ee.ManaCost.Should().Be("{X}");
@@ -100,7 +101,7 @@ public class EngineeredExplosivesTests
     [Fact]
     public void EngineeredExplosives_Sunburst_EntersWithAChargeCounterPerColourSpent()
     {
-        var ee = EntersWithCountersHarness.Enter(EngineeredExplosivesFactory.Create(_alice),
+        var ee = EntersWithCountersHarness.Enter((Artifact)_game.Game.CreateCard(_alice, "Engineered Explosives"),
             cast: c => c.SetPendingCastColors(new[] { ManaColor.White, ManaColor.Blue }));
 
         ee.Counters.Count(CounterType.Charge).Should().Be(2,
@@ -115,7 +116,7 @@ public class EngineeredExplosivesTests
     [Fact]
     public void EngineeredExplosives_ActivatedAbility_Has2ManaPlusSacrificeCost()
     {
-        var ee = EngineeredExplosivesFactory.Create(_alice);
+        var ee = (Artifact)_game.Game.CreateCard(_alice, "Engineered Explosives");
 
         var ability = ee.Abilities.OfType<ActivatedAbility>().Single();
 
@@ -135,22 +136,19 @@ public class EngineeredExplosivesTests
     [Fact]
     public void EngineeredExplosives_Activate_DestroysNonlandPermanentsOnBothSidesWithMatchingMv()
     {
-        var ee = EngineeredExplosivesFactory.Create(_alice);
-        _alice.Zones.Battlefield.AddCard(ee);
-        ee.SetZone(ZoneType.Battlefield);
+        var ee = (Artifact)_game.Game.CreateCard(_alice, "Engineered Explosives");
+        _game.Place(_alice, ee);
         ee.Counters.Add(CounterType.Charge, 2);
 
         // Alice: mv-2 bear (target).
         var aliceBear = new Creature("Grizzly Bears", "1G", 2, 2);
         aliceBear.SetOwner(_alice);
-        _alice.Zones.Battlefield.AddCard(aliceBear);
-        aliceBear.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, aliceBear);
 
         // Bob: mv-2 artifact (target).
         var bobArtifact = new Artifact("Mind Stone", "2");
         bobArtifact.SetOwner(_bob);
-        _bob.Zones.Battlefield.AddCard(bobArtifact);
-        bobArtifact.SetZone(ZoneType.Battlefield);
+        _game.Place(_bob, bobArtifact);
 
         // Resolve through a live GameContext so the sweep reads
         // ctx.Game.AllPlayers (the production path) — both battlefields.
@@ -171,9 +169,8 @@ public class EngineeredExplosivesTests
     [Fact]
     public void EngineeredExplosives_Activate_SacrificesEngineeredExplosivesItself()
     {
-        var ee = EngineeredExplosivesFactory.Create(_alice);
-        _alice.Zones.Battlefield.AddCard(ee);
-        ee.SetZone(ZoneType.Battlefield);
+        var ee = (Artifact)_game.Game.CreateCard(_alice, "Engineered Explosives");
+        _game.Place(_alice, ee);
         ee.Counters.Add(CounterType.Charge, 1);
 
         var ability = ee.Abilities.OfType<ActivatedAbility>().Single();
@@ -188,15 +185,13 @@ public class EngineeredExplosivesTests
     [Fact]
     public void EngineeredExplosives_Activate_LandsAreImmune()
     {
-        var ee = EngineeredExplosivesFactory.Create(_alice);
-        _alice.Zones.Battlefield.AddCard(ee);
-        ee.SetZone(ZoneType.Battlefield);
+        var ee = (Artifact)_game.Game.CreateCard(_alice, "Engineered Explosives");
+        _game.Place(_alice, ee);
         // 0 counters → target mv = 0. Basic lands have mv 0 and would
         // match the mv predicate if the land filter weren't applied.
 
         var mountain = NamedCardFactory.Create("Mountain", _alice);
-        _alice.Zones.Battlefield.AddCard(mountain);
-        mountain.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, mountain);
 
         var ability = ee.Abilities.OfType<ActivatedAbility>().Single();
         foreach (var e in ability.Effects) e.Execute();
@@ -209,22 +204,19 @@ public class EngineeredExplosivesTests
     [Fact]
     public void EngineeredExplosives_Activate_NonMatchingManaValueIsImmune()
     {
-        var ee = EngineeredExplosivesFactory.Create(_alice);
-        _alice.Zones.Battlefield.AddCard(ee);
-        ee.SetZone(ZoneType.Battlefield);
+        var ee = (Artifact)_game.Game.CreateCard(_alice, "Engineered Explosives");
+        _game.Place(_alice, ee);
         ee.Counters.Add(CounterType.Charge, 2);
 
         // mv-3 creature — should survive (mv ≠ 2).
         var giant = new Creature("Hill Giant", "3R", 3, 3);
         giant.SetOwner(_alice);
-        _alice.Zones.Battlefield.AddCard(giant);
-        giant.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, giant);
 
         // mv-2 creature — should be destroyed.
         var bear = new Creature("Grizzly Bears", "1G", 2, 2);
         bear.SetOwner(_alice);
-        _alice.Zones.Battlefield.AddCard(bear);
-        bear.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, bear);
 
         var ability = ee.Abilities.OfType<ActivatedAbility>().Single();
         foreach (var e in ability.Effects) e.Execute();

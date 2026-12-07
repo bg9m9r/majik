@@ -11,6 +11,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -36,13 +37,9 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class FactOrFictionTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
-
-    public FactOrFictionTests()
-    {
-        AgentRegistry.Clear();
-    }
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     private void SeedLibrary(int count)
     {
@@ -50,8 +47,7 @@ public class FactOrFictionTests
         {
             var c = new Sorcery($"Card{i}", "{1}");
             c.SetOwner(_alice);
-            _alice.Zones.Library.AddCard(c);
-            c.SetZone(ZoneType.Library);
+            _game.Place(_alice, c, ZoneType.Library);
         }
     }
 
@@ -62,7 +58,7 @@ public class FactOrFictionTests
     [Fact]
     public void Create_HasInstantShape_BlueFourMana()
     {
-        var card = FactOrFictionFactory.Create(_alice);
+        var card = (Instant)_game.Game.CreateCard(_alice, "Fact or Fiction");
 
         card.Name.Should().Be("Fact or Fiction");
         card.HasType(CardType.Instant).Should().BeTrue();
@@ -110,8 +106,8 @@ public class FactOrFictionTests
     {
         SeedLibrary(5);
 
-        AgentRegistry.Set(_alice, new DeterministicBotAgent());
-        AgentRegistry.Set(_bob, new DeterministicBotAgent());
+        _game.SetAgent(_alice, new DeterministicBotAgent());
+        _game.SetAgent(_bob, new DeterministicBotAgent());
 
         var def = FactOrFictionFactory.BuildDefinition(_alice, raw => raw);
         var effects = def.EffectFactory(new ChosenSpellParams(
@@ -141,8 +137,8 @@ public class FactOrFictionTests
         SeedLibrary(5);
 
         // Bob declines the very first pile-A prompt → pile A empty, pile B = 5.
-        AgentRegistry.Set(_alice, new TakePileAAgent());
-        AgentRegistry.Set(_bob, new DeclineSplitAgent());
+        _game.SetAgent(_alice, new TakePileAAgent());
+        _game.SetAgent(_bob, new DeclineSplitAgent());
 
         var def = FactOrFictionFactory.BuildDefinition(_alice, raw => raw);
         var effects = def.EffectFactory(new ChosenSpellParams(
@@ -169,8 +165,8 @@ public class FactOrFictionTests
         SeedLibrary(5);
 
         // Bob puts exactly one card in pile A; pile B = 4.
-        AgentRegistry.Set(_alice, new DeclinePileAAgent());
-        AgentRegistry.Set(_bob, new OnePileAAgent());
+        _game.SetAgent(_alice, new DeclinePileAAgent());
+        _game.SetAgent(_bob, new OnePileAAgent());
 
         var def = FactOrFictionFactory.BuildDefinition(_alice, raw => raw);
         var effects = def.EffectFactory(new ChosenSpellParams(
@@ -196,8 +192,8 @@ public class FactOrFictionTests
     {
         SeedLibrary(3);
 
-        AgentRegistry.Set(_alice, new DeterministicBotAgent());
-        AgentRegistry.Set(_bob, new DeterministicBotAgent());
+        _game.SetAgent(_alice, new DeterministicBotAgent());
+        _game.SetAgent(_bob, new DeterministicBotAgent());
 
         var def = FactOrFictionFactory.BuildDefinition(_alice, raw => raw);
         var effects = def.EffectFactory(new ChosenSpellParams(
@@ -218,8 +214,8 @@ public class FactOrFictionTests
     [Fact]
     public void Resolve_EmptyLibrary_NoCrashNoMutation()
     {
-        AgentRegistry.Set(_alice, new DeterministicBotAgent());
-        AgentRegistry.Set(_bob, new DeterministicBotAgent());
+        _game.SetAgent(_alice, new DeterministicBotAgent());
+        _game.SetAgent(_bob, new DeterministicBotAgent());
 
         var def = FactOrFictionFactory.BuildDefinition(_alice, raw => raw);
         var act = () =>
@@ -245,7 +241,7 @@ public class FactOrFictionTests
     {
         SeedLibrary(5);
 
-        AgentRegistry.Set(_alice, new DeterministicBotAgent());
+        _game.SetAgent(_alice, new DeterministicBotAgent());
 
         // Resolver returns a non-Player object → CR 608.2b illegal target.
         var def = FactOrFictionFactory.BuildDefinition(_alice, raw => "not a player");
