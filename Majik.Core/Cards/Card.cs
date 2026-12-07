@@ -800,6 +800,16 @@ public partial class Card : ICard
     /// </summary>
     public ValueObjects.ManaCost? PrintedSpectacleCost { get; private set; }
 
+    /// <summary>
+    /// CR 118.9 — the printed "As long as you've discarded a card this turn, you
+    /// may pay [cost] to cast this spell": that cost as written ("{B/R}"), or
+    /// null for a card without the text. Set by the card's definition; read by
+    /// <see cref="Majik.Core.Players.Agents.DiscardedThisTurnAltCostProbe"/>.
+    /// </summary>
+    public string? PrintedDiscardedThisTurnCost { get; private set; }
+
+    public void SetPrintedDiscardedThisTurnCost(string? cost) => PrintedDiscardedThisTurnCost = cost;
+
     public void SetPrintedCastCosts(
         ValueObjects.ManaCost? kicker, Majik.Core.CardData.EvokeDescriptor? evoke, ValueObjects.ManaCost? spectacle = null)
     {
@@ -2508,6 +2518,7 @@ public partial class Card : ICard
         DefaultChosenColor = src.DefaultChosenColor;
         PrintedEvoke = src.PrintedEvoke;                // printed evoke (CR 702.74a)
         PrintedSpectacleCost = src.PrintedSpectacleCost; // printed spectacle (CR 702.118a)
+        PrintedDiscardedThisTurnCost = src.PrintedDiscardedThisTurnCost; // printed discard-gated cost (CR 118.9)
         MiracleCost = src.MiracleCost;                  // printed miracle cost (CR 702.94)
 
         Intensity = src.Intensity;

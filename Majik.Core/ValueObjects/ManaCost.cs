@@ -341,6 +341,18 @@ public class ManaCost : IEquatable<ManaCost>
     /// shared instance is indistinguishable from a fresh one (Zero is on the
     /// Parse hot path via the empty-string short-circuit).
     /// </summary>
+    /// <summary>One mana of <paramref name="color"/> ("add one mana of any
+    /// color", CR 106.1b). A value that is not one of the five colours gives
+    /// green: "any color" is a colour, never generic or colourless.</summary>
+    public static ManaCost OneOf(ManaColor color) => Parse(color switch
+    {
+        ManaColor.White => "W",
+        ManaColor.Blue => "U",
+        ManaColor.Black => "B",
+        ManaColor.Red => "R",
+        _ => "G",
+    });
+
     public static ManaCost Zero { get; } = new(0, 0, 0, 0, 0, 0, 0);
 
     /// <summary>

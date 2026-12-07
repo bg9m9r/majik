@@ -84,9 +84,9 @@ public class PartialTemplateBindsTests(ITestOutputHelper output)
 
         // "Implemented" here is having a factory: since #4156 a card on this
         // list is not playable, so the pool's IsImplemented is false for all.
-        static bool HasAFactory(string n) => Majik.Core.CardData.Factories.ImplementedCardNames.Contains(n)
+        static bool HasAFactory(string n) => Majik.Core.CardData.ImplementedCardNames.Contains(n)
             || (n.IndexOf(" // ", StringComparison.Ordinal) is var i and >= 0
-                && Majik.Core.CardData.Factories.ImplementedCardNames.Contains(n[..i]));
+                && Majik.Core.CardData.ImplementedCardNames.Contains(n[..i]));
         PartialTemplateBinds.UnimplementedNames.Where(HasAFactory)
             .Should().BeEmpty("group (a) holds template-only spells");
         PartialTemplateBinds.ImplementedCards.Keys.Concat(PartialTemplateBinds.BuiltInDeckCards.Keys)
