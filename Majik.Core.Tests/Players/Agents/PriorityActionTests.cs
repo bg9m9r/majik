@@ -3,12 +3,14 @@ using Majik.Core.Cards;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Players.Agents;
 
 public class PriorityActionTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     [Fact]
     public void Pass_IsSingleton()

@@ -15,3 +15,4 @@ CardInternalExtensions.SetZone(ICard, ZoneType)	Cards/CardTests.cs	subject is th
 CardInternalExtensions.SetZone(ICard, ZoneType)	Zones/ZoneFunnelTests.cs	subject is the zone setter in a game: a caller's SetZone before or after an add is not a move (#3929)
 CardInternalExtensions.SetZone(ICard, ZoneType)	Zones/LibraryFunnelTests.cs	subject is the zone setter in a game: a caller's SetZone to a library is not a move (#3933)
 CardInternalExtensions.SetZone(ICard, ZoneType)	Cards/ObjectStateClassificationTests.cs	subject is what a zone change through the setter forgets, move by move (CR 400.7, #4575)
+new Player	Cards/ObjectStateClassificationTests.cs	a player of no game: only its cards still change zone through the setter, which is the subject here

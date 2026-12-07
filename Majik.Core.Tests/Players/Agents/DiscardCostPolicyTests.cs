@@ -1,8 +1,10 @@
+using Majik.Core.Zones;
 using FluentAssertions;
 using Majik.Core.Cards;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Players.Agents;
 
@@ -10,11 +12,12 @@ namespace Majik.Core.Tests.Players.Agents;
 /// (<see cref="DiscardCostPolicy"/>): Psychic Frog, Yawgmoth, Hazoret.</summary>
 public sealed class DiscardCostPolicyTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     private void LandsInPlay(int n)
     {
-        for (var i = 0; i < n; i++) _alice.Zones.Battlefield.AddCard(new Land("Swamp"));
+        for (var i = 0; i < n; i++) _game.Place(_alice, new Land("Swamp"));
     }
 
     private static readonly Majik.Core.CardData.EmbeddedCardRepository Repo = new();
@@ -31,7 +34,7 @@ public sealed class DiscardCostPolicyTests
     public void GoryosVengeance_WithItsTargetInTheGraveyard_IsKept_OverALand()
     {
         LandsInPlay(2);
-        _alice.Zones.Graveyard.AddCard(Real("Griselbrand"));
+        _game.Place(_alice, Real("Griselbrand"), ZoneType.Graveyard);
         var goryo = Real("Goryo's Vengeance");
         var grave = Real("Watery Grave");
 
@@ -73,8 +76,8 @@ public sealed class DiscardCostPolicyTests
         LandsInPlay(4);
         var swamp = Real("Swamp");
         var bolt = Real("Lightning Bolt");
-        _alice.Zones.Hand.AddCard(bolt);
-        _alice.Zones.Hand.AddCard(swamp);
+        _game.Place(_alice, bolt, ZoneType.Hand);
+        _game.Place(_alice, swamp, ZoneType.Hand);
 
         DiscardCostPolicy.Choose(_alice, new[] { swamp }).Should().BeSameAs(swamp);
     }

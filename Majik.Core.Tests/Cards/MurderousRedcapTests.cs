@@ -9,6 +9,7 @@ using Majik.Core.Services;
 using Majik.Core.Zones;
 using Xunit;
 using Creature = Majik.Core.Cards.Creature;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Cards;
 
@@ -21,8 +22,9 @@ namespace Majik.Core.Tests.Cards;
 /// </summary>
 public class MurderousRedcapTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     [Fact]
     public void Shape_Is2_2_GoblinAssassin_With4ManaCost()
@@ -61,22 +63,20 @@ public class MurderousRedcapTests
     [Fact]
     public void Etb_DealsDamage_ToChosenCreatureTarget()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
-        var zones = new ZoneService(bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
+        var zones = _game.Services.Zones;
 
         var redcap = MurderousRedcapFactory.Create(_alice);
-        redcap.SetZone(ZoneType.Library);
-        _alice.Zones.Library.AddCard(redcap);
+        _game.Place(_alice, redcap, ZoneType.Library);
         triggers.BindCard(redcap);
 
         // Bob's creature absorbs the 2 damage.
         var bear = new Creature("Bear", "{1}{G}", 2, 2, subtypes: new[] { CardSubtype.Bear });
         bear.SetOwner(_bob);
         bear.SetController(_bob);
-        _bob.Zones.Battlefield.AddCard(bear);
-        bear.SetZone(ZoneType.Battlefield);
+        _game.Place(_bob, bear);
 
         zones.MoveCardTo(redcap, ZoneType.Battlefield);
 
@@ -98,14 +98,13 @@ public class MurderousRedcapTests
     [Fact]
     public void Persist_DiesWithNoCounter_ReturnsWithMinusOneOneCounter()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
-        var zones = new ZoneService(bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
+        var zones = _game.Services.Zones;
 
         var redcap = MurderousRedcapFactory.Create(_alice);
-        _alice.Zones.Battlefield.AddCard(redcap);
-        redcap.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, redcap);
         triggers.BindCard(redcap);
 
         zones.MoveCardTo(redcap, ZoneType.Graveyard);
