@@ -342,7 +342,8 @@ public sealed partial class ManaPaymentResolver
         foreach (var ability in abilities)
         {
             if (ability.ExtraCost?.Mana is not null && !SafeCanActivate(ability)) { produced = list; return false; }
-            list.Add((ability, Services.ManaAbilityActivator.Produce(ability, payer, _eventBus)));
+            if (TryProduce(ability, payer) is not { } made) { produced = list; return false; }
+            list.Add((ability, made));
         }
         produced = list;
         return true;
@@ -397,6 +398,17 @@ public sealed partial class ManaPaymentResolver
     {
         try { return ability.CanActivate(); }
         catch (InvalidOperationException) { return false; }
+    }
+
+    /// <summary>#4492 — the mana <paramref name="ability"/> made, or null when
+    /// its activation was refused (its mana or energy cost could not be paid,
+    /// CR 602.2b, 732.1). The payment then fails like any other short payment
+    /// and the caller reverses it, instead of the throw tearing the cast
+    /// down halfway.</summary>
+    private ManaCost? TryProduce(IManaAbility ability, Player payer)
+    {
+        try { return Services.ManaAbilityActivator.Produce(ability, payer, _eventBus); }
+        catch (InvalidOperationException) { return null; }
     }
 
     public bool TryAutoSelectSources(Player payer, ManaCost cost, out ManaPayment payment, ICard? exclude = null) =>
@@ -1242,7 +1254,8 @@ public sealed partial class ManaPaymentResolver
             // it was made; if it still cannot be activated, the payment fails
             // here (the mana made so far stays, CR 732.1, as below).
             if (abilities[i].ExtraCost?.Mana is not null && !SafeCanActivate(abilities[i])) return false;
-            produced[i] = Services.ManaAbilityActivator.Produce(abilities[i], payer, _eventBus);
+            if (TryProduce(abilities[i], payer) is not { } made) return false;
+            produced[i] = made;
         }
 
         // CR 106.4, 106.6, 601.2h — which units pay, and their reactions

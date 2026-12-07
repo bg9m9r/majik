@@ -151,6 +151,7 @@ public class AshiokDreamRenderTests
         bobCard.SetZone(ZoneType.Library);
 
         var ashiok = AshiokDreamRenderFactory.Create(_alice);
+        _alice.Zones.Battlefield.AddCard(ashiok);
 
         var minus1 = ashiok.Abilities.OfType<LoyaltyAbility>().Single();
         minus1.Activate();
