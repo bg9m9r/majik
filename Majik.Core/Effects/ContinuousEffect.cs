@@ -378,4 +378,9 @@ public sealed class CreatureCharacteristics : PermanentCharacteristics
     /// card, replaced by a copy effect (layer 1), removed with all abilities
     /// (layer 6), applied in layer 7a.</summary>
     public Majik.Core.Cards.CharacteristicPowerToughness? CharacteristicPowerToughness { get; set; }
+
+    /// <summary>CR 613.4c — the object's own "gets +N/+N" ability, carried
+    /// through the layers like <see cref="CharacteristicPowerToughness"/> and
+    /// applied in layer 7c.</summary>
+    public Majik.Core.Cards.PowerToughnessModifier? PowerToughnessModifier { get; set; }
 }

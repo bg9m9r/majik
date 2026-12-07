@@ -40,16 +40,11 @@ namespace Majik.Core.CardData.Factories;
 ///   The token is additively flagged with <see cref="CardType.Artifact"/>
 ///   so HasType-based lookups match both Creature + Artifact (CR 301.1 /
 ///   302.1 — same multi-type pattern as Wurmcoil Engine's Phyrexian Wurm
-///   tokens and Esika's Chariot's vehicle shell). The "+1/+1 for each
-///   artifact you control" rider is wired as a per-token
-///   <see cref="CdaPowerToughnessEffect"/> (CR 613.7a) registered on the
-///   supplied <see cref="ContinuousEffectsService"/> — evaluators read
-///   the controller's battlefield at compute time so the token's P/T
-///   tracks artifact-count dynamically. With no effects service wired
-///   the token still enters the battlefield as a 0/0 (SBA 704.5f will
-///   put it into the graveyard on the next SBA pass — caller should
-///   provide a <see cref="ContinuousEffectsService"/> in production
-///   paths).
+///   tokens and Esika's Chariot's vehicle shell). "This token gets +1/+1
+///   for each artifact you control" is the token's own ability
+///   (<see cref="PowerToughnessModifier"/>, layer 7c, CR 613.4c, #4476):
+///   "you" is its current controller, a base-P/T set keeps it, losing all
+///   abilities removes it and a copy has it.
 ///
 /// ## Deferred (v1 gaps)
 /// - <b>+1 pile-split prompt</b>: the opponent's separate-into-two-piles
@@ -77,11 +72,14 @@ public static class KarnScionOfUrzaFactory
     public const string Cost = "{4}";
     public const int StartingLoyalty = 5;
 
+    /// <summary>"This token gets +1/+1 for each artifact you control."</summary>
+    private static readonly PowerToughnessModifier PerArtifactYouControl =
+        PowerToughnessModifier.Each(ctx => ctx.PermanentsYouControl(CardType.Artifact).Count());
+
     /// <summary>
     /// Construct Karn, Scion of Urza with no live runtime services. The
     /// +1 still operates on the controller's library directly; the -2
-    /// still spawns a Construct token (without the dynamic P/T effect
-    /// wired). Suitable for shape / dispatcher tests.
+    /// still spawns a Construct token. Suitable for shape / dispatcher tests.
     /// </summary>
     public static Planeswalker Create(Player owner) =>
         Create(owner, zoneService: null, effects: null);
@@ -94,11 +92,8 @@ public static class KarnScionOfUrzaFactory
     /// -2 token's battlefield entry through <see cref="ZoneService.MoveCard"/>
     /// (so ETB triggers like Soul Warden fire). May be null — token
     /// still enters via raw zone mutation.</param>
-    /// <param name="effects">Optional continuous-effects service for
-    /// registering the Construct token's CDA-style "+1/+1 for each
-    /// artifact you control" P/T effect. May be null — token is created
-    /// as a 0/0 with no live dynamic P/T (a same-turn SBA 704.5f pass
-    /// will then send it to the graveyard).</param>
+    /// <param name="effects">Optional layer system the Construct token reads
+    /// its characteristics from when no game supplies one.</param>
     public static Planeswalker Create(
         Player owner,
         ZoneService? zoneService,
@@ -178,11 +173,8 @@ public static class KarnScionOfUrzaFactory
         // -2: Create a 0/0 colorless Construct artifact creature token
         //     with "This creature gets +1/+1 for each artifact you
         //     control."
-        // The token is flagged Artifact + Creature (CR 301.1 / 302.1)
-        // and the +1/+1 rider is registered on the supplied
-        // ContinuousEffectsService as a Layer 7a CDA-style P/T effect
-        // counting artifacts on the controller's battlefield at
-        // compute time.
+        // The token is flagged Artifact + Creature (CR 301.1 / 302.1) and
+        // has the +1/+1 rider as its own layer 7c ability (CR 613.4c).
         // -----------------------------------------------------------------
         karn.AddAbility(new LoyaltyAbility(karn, -2, rc =>
         {
@@ -210,7 +202,8 @@ public static class KarnScionOfUrzaFactory
             Subtypes: new[] { CardSubtype.Construct },
             // CR 105.2c / CR 111.4 — printed "0/0 colorless Construct
             // artifact creature token". Empty Colors = explicit colourless.
-            Colors: Array.Empty<Majik.Core.ValueObjects.ManaColor>());
+            Colors: Array.Empty<Majik.Core.ValueObjects.ManaColor>(),
+            OwnModifier: PerArtifactYouControl);
 
         var token = TokenFactory.CreateOnBattlefield(spec, controller, zoneService);
 
@@ -220,35 +213,10 @@ public static class KarnScionOfUrzaFactory
         // types (mirrors Wurmcoil Engine's Phyrexian Wurm tokens).
         token.AddCardType(CardType.Artifact);
 
-        if (effects != null)
-        {
-            // Wire the token to consult the layer system for P/T so the
-            // dynamic +1/+1-per-artifact rider surfaces at GetPower /
-            // GetToughness.
-            token.ActiveEffects = effects;
-            effects.Register(new CdaPowerToughnessEffect(
-                token,
-                _ => ArtifactCount(controller),
-                _ => ArtifactCount(controller)));
-        }
+        // Wire the token to consult the layer system for its characteristics.
+        if (effects != null) token.ActiveEffects = effects;
 
         return token;
-    }
-
-    /// <summary>Count the artifacts on <paramref name="controller"/>'s
-    /// battlefield (CR 109.1 / 301.1). Includes artifact creatures and
-    /// artifact lands.</summary>
-    private static int ArtifactCount(Player controller)
-    {
-        var count = 0;
-        foreach (var card in controller.Zones.Battlefield.GetCards())
-        {
-            if (card is Permanent perm && perm.HasType(CardType.Artifact))
-            {
-                count++;
-            }
-        }
-        return count;
     }
 
     /// <summary>Mana value used by the +1 split-pick. Reads the card's

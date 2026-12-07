@@ -294,6 +294,7 @@ public static class EsikasChariotFactory
         var spec = new TokenFactory.TokenSpec(
             Name: target.Name,
             DefinedPowerToughness: target.CharacteristicPowerToughness,
+            OwnModifier: target.PowerToughnessModifier,
             Power: target.BasePower,
             Toughness: target.BaseToughness,
             Subtypes: target.Subtypes.ToList(),

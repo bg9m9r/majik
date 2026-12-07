@@ -28,17 +28,23 @@ public sealed record CharacteristicPowerToughness(
     public static CharacteristicPowerToughness Each(Func<CharacteristicContext, int> value) => new(value, value);
 }
 
-/// <summary>What a <see cref="CharacteristicPowerToughness"/> reads: "you" and the players.</summary>
+/// <summary>What an object's own power and toughness ability
+/// (<see cref="CharacteristicPowerToughness"/>, <see cref="PowerToughnessModifier"/>)
+/// reads: itself, "you" and the players.</summary>
 public sealed class CharacteristicContext
 {
     private readonly Effects.ContinuousEffectsService? _layers;
 
-    private CharacteristicContext(Player you, IReadOnlyList<Player> players, Effects.ContinuousEffectsService? layers)
+    private CharacteristicContext(Permanent self, Player you, IReadOnlyList<Player> players, Effects.ContinuousEffectsService? layers)
     {
+        Self = self;
         You = you;
         Players = players;
         _layers = layers;
     }
+
+    /// <summary>The object whose ability this is ("each other artifact").</summary>
+    public Permanent Self { get; }
 
     /// <summary>The object's controller on the battlefield or stack, else its
     /// owner (CR 108.4a, 109.5).</summary>
@@ -57,7 +63,7 @@ public sealed class CharacteristicContext
         if (you is null) return null;
         layers ??= source.ActiveEffects;
         var players = layers?.PlayersProvider?.Invoke()?.ToList();
-        return new CharacteristicContext(you, players ?? [you], layers);
+        return new CharacteristicContext(source, you, players ?? [you], layers);
     }
 
     public IEnumerable<ICard> YourGraveyard => You.Zones.Graveyard.GetCards();

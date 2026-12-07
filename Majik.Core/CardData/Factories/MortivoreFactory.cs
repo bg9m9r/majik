@@ -105,7 +105,7 @@ public static class MortivoreFactory
     /// Count creature cards (<see cref="CardType.Creature"/>) across the
     /// supplied graveyard cards. Pure helper exposed for tests; mirrors
     /// the closure baked into the live
-    /// <see cref="CdaPowerToughnessEffect"/>.
+    /// <see cref="CharacteristicPowerToughness"/>.
     /// </summary>
     public static int CountCreatureCards(IEnumerable<ICard> graveyardCards)
     {

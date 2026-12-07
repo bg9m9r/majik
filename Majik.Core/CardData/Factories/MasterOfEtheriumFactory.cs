@@ -28,7 +28,7 @@ namespace Majik.Core.CardData.Factories;
 ///   its own +1/+1 anthem (the anthem says "Other artifact creatures").
 /// - <b>CDA P/T (CR 604.3 / 613.2 — Layer 7a)</b>: power and toughness
 ///   each equal the count of artifacts controlled by Master of Etherium's
-///   controller. Wired via <see cref="CdaPowerToughnessEffect"/> whose
+///   controller. Wired via <see cref="CharacteristicPowerToughness"/> whose
 ///   evaluators read the controller's battlefield artifacts live at
 ///   compute time (mirrors <see cref="MortivoreFactory"/>'s graveyard
 ///   scan). Printed P/T is */* (CR 208.2c); we seed
@@ -47,12 +47,11 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// ## Lifecycle
 ///
-/// ETB/LTB lifecycle mirrors <see cref="MortivoreFactory"/>'s CDA wiring:
-/// subscribe to <see cref="CardMovedEvent"/>; register the CDA + lord
-/// effects when Master of Etherium enters the battlefield, unregister
-/// when it leaves. The <see cref="CdaPowerToughnessEffect.IsActive"/> +
-/// <see cref="MasterOfEtheriumLordEffect.IsActive"/> battlefield gates
-/// are belt-and-braces redundancies if no event bus is supplied.
+/// ETB/LTB lifecycle of the lord effect: subscribe to
+/// <see cref="CardMovedEvent"/>; register it when Master of Etherium enters
+/// the battlefield, unregister when it leaves. The
+/// <see cref="MasterOfEtheriumLordEffect.IsActive"/> battlefield gate is a
+/// belt-and-braces redundancy if no event bus is supplied.
 ///
 /// ## Wiring overloads
 ///
