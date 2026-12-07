@@ -1,13 +1,15 @@
 <#
 Runs a command under a machine-wide limit on concurrent local test runs
-(default 2). Each testhost takes 5-7 GB; too many at once crash the machine
-(bg9m9r/majik#4541).
+(default 3). Since #4556 a testhost peaks at about 3 GB (Core.Tests); before it,
+5-8 GB, and too many at once crashed the machine (bg9m9r/majik#4541). Measured
+2026-12-07: 4 full suites at once add about 5 GB and finish 2.4x faster than in
+sequence; 3 stays safe even for a checkout that predates #4556.
 
   tools/test-slot.ps1 -- dotnet test Majik.Core.Tests --no-build
   tools/test-slot.ps1 -Slots 1 -- dotnet test Majik.sln --no-build
   tools/test-slot.sh  -- dotnet test Majik.Core.Tests --no-build    (Git Bash)
 
-Slot count: -Slots, else $env:MAJIK_TEST_SLOTS, else 2. Everyone on the machine
+Slot count: -Slots, else $env:MAJIK_TEST_SLOTS, else 3. Everyone on the machine
 should use the same count. The command is a program or a .ps1 file. The wrapper
 waits for a free slot (one line on stderr says who holds them), runs the
 command, and passes its output and exit code through (130 if Ctrl+C stopped it).
@@ -155,7 +157,7 @@ $name = $typed[$next]
 $rest = @($typed | Select-Object -Skip ($next + 1))
 
 if (-not $slots) { $slots = $env:MAJIK_TEST_SLOTS }
-if (-not $slots) { $slots = '2' }
+if (-not $slots) { $slots = '3' }
 if ($slots -notmatch '^[1-9][0-9]{0,2}$') { Stop-Usage "the slot count must be a number from 1 to 999, not '$slots'" 2 }
 
 # Before waiting: a command that cannot start should fail at once.
