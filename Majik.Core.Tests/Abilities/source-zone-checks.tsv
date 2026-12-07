@@ -109,7 +109,6 @@ SparkElementalFactory.cs	1	acts only on itself (counters, transform, tap, sacrif
 StormsplitterFactory.cs	2	acts only on itself (counters, transform, tap, sacrifice, exile)
 SunbeamSpellbombFactory.cs	1	sacrifices, exiles or moves itself
 SungoldSentinelFactory.cs	1	pumps or grants abilities to itself
-TamiyoInquisitiveStudentFactory.cs	1	acts only on itself (counters, transform, tap, sacrifice, exile)
 TerrarionFactory.cs	1	sacrifices, exiles or moves itself
 TheStoneBrainFactory.cs	1	sacrifices, exiles or moves itself
 TheUnderworldCookbookFactory.cs	1	sacrifices, exiles or moves itself

@@ -84,7 +84,6 @@ public sealed class BuildTimeServiceCaptureGuardTests(ITestOutputHelper output)
         ["SleepFactory.cs"] = (1, "Helper: receives the service as a parameter at resolution; its handler unsubscribes from the bus it subscribed on (correct; #4165)"),
         ["SplinterTwinFactory.cs"] = (3, "Granted-ability factory (abilityFactory: bearer => ..) has no resolution context (#4165)"),
         ["StormchasersTalentFactory.cs"] = (1, "Class level-up callback OnLevelUp(from, to) has no resolution context (#4165)"),
-        ["TamiyoInquisitiveStudentFactory.cs"] = (1, "Trigger condition (e, _) => .. reads the captured bus (#4165)"),
         ["ThroughTheBreachFactory.cs"] = (2, "Splice delegate (controller => ..) has no resolution context (#4165)"),
         ["TidebinderMageFactory.cs"] = (1, "Helper: receives the service as a parameter at resolution; its handler unsubscribes from the bus it subscribed on (correct; #4165)"),
         ["UnderworldBreachFactory.cs"] = (2, "Event subscription made at build on the captured bus (#4165)"),

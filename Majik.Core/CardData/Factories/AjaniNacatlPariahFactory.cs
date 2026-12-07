@@ -43,15 +43,7 @@ public static class AjaniNacatlPariahFactory
     private static readonly CardType[] KeptTypes =
         { CardType.Artifact, CardType.Creature, CardType.Enchantment, CardType.Planeswalker };
 
-    public static Creature Create(Player owner) => Create(owner, zones: null);
-
-    public static Creature Create(CardBuildContext ctx)
-    {
-        ArgumentNullException.ThrowIfNull(ctx);
-        return Create(ctx.Owner, ctx.Services.Zones);
-    }
-
-    internal static Creature Create(Player owner, ZoneService? zones)
+    public static Creature Create(Player owner)
     {
         ArgumentNullException.ThrowIfNull(owner);
 
@@ -78,7 +70,7 @@ public static class AjaniNacatlPariahFactory
                 colors: new[] { ManaColor.Red, ManaColor.White },
                 loyalty: BackLoyalty));
 
-        card.AddFrontFaceAbility(EntersToken(card, owner, zones));
+        card.AddFrontFaceAbility(EntersToken(card, owner));
         card.AddFrontFaceAbility(CatsDie(card, owner));
 
         card.AddBackFaceAbility(PlusTwo(card));
@@ -88,7 +80,7 @@ public static class AjaniNacatlPariahFactory
         return card;
     }
 
-    private static IReadOnlyList<Creature> CreateCatWarrior(ResolutionContext rc, Player you, ZoneService? built) =>
+    private static IReadOnlyList<Creature> CreateCatWarrior(ResolutionContext rc, Player you) =>
         TokenFactory.CreateOnBattlefield(
             new TokenFactory.TokenSpec(
                 Name: TokenName,
@@ -98,10 +90,10 @@ public static class AjaniNacatlPariahFactory
                 Colors: new[] { ManaColor.White }),
             you,
             count: 1,
-            ResolvingGame.Zones(rc, built),
+            ResolvingGame.Zones(rc, null),
             ResolvingGame.Replacements(rc, null));
 
-    private static TriggeredAbility EntersToken(Creature card, Player owner, ZoneService? zones) =>
+    private static TriggeredAbility EntersToken(Creature card, Player owner) =>
         new(
             source: card,
             controller: owner,
@@ -109,7 +101,7 @@ public static class AjaniNacatlPariahFactory
             effects: new IEffect[]
             {
                 Effect.WithContext($"{FrontName}: create a 2/1 white Cat Warrior creature token",
-                    rc => CreateCatWarrior(rc, rc.Controller, zones)),
+                    rc => CreateCatWarrior(rc, rc.Controller)),
             },
             activeZones: new[] { ZoneType.Battlefield });
 
@@ -163,7 +155,7 @@ public static class AjaniNacatlPariahFactory
                 var you = rc.Controller;
                 // CR 603.12 — "When you do": one reflexive trigger for each Cat
                 // Warrior made this way, if the intervening "if" holds.
-                var made = CreateCatWarrior(rc, you, null).Count(t => t.Name == TokenName);
+                var made = CreateCatWarrior(rc, you).Count(t => t.Name == TokenName);
                 for (var i = 0; i < made; i++)
                 {
                     if (!ControlsOtherRedPermanent(you, card)) return;

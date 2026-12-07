@@ -258,6 +258,7 @@ public class AttackEffectivePlaneswalkerTests
                 oracleText: "+1: Draw a card.\n-3: You gain 3 life."));
         card.SetZone(ZoneType.Battlefield);
         card.MdfcState.Transform();
+        Majik.Core.Services.CountersService.Add(card, Majik.Core.Counters.CounterType.Loyalty, 4, replacements: null);
 
         var plus1 = card.Abilities.OfType<LoyaltyAbility>().First(l => l.LoyaltyChange == 1);
         plus1.CanActivate().Should().BeTrue();
