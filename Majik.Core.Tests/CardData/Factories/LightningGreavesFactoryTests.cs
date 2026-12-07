@@ -150,7 +150,7 @@ public class LightningGreavesFactoryTests
             ActiveEffects = svc,
         };
 
-        var spec = new TargetSpec("target creature").Creatures();
+        var spec = new TargetTypeFilter("target creature").Creatures();
 
         // Before equipping the bear is a legal target for either player.
         TargetLegality.IsLegal(spec, bear, _alice).Should().BeTrue(

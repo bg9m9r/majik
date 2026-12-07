@@ -6,6 +6,7 @@ using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Random;
+using Majik.Core.Rules;
 using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
@@ -42,11 +43,13 @@ public sealed class TestGame : IDisposable
     /// <param name="bob">The second seat.</param>
     /// <param name="carol">A third seat, only when given.</param>
     /// <param name="seed">Seeds the game's random source.</param>
-    public TestGame(TestSeat? alice = null, TestSeat? bob = null, TestSeat? carol = null, int seed = 1)
+    /// <param name="format">The format the game is played in.</param>
+    public TestGame(TestSeat? alice = null, TestSeat? bob = null, TestSeat? carol = null, int seed = 1,
+        GameFormat format = GameFormat.Modern)
     {
         var seats = new List<SeatSetup> { Seat("Alice", alice), Seat("Bob", bob) };
         if (carol is not null) seats.Add(Seat("Carol", carol));
-        Game = GameBuilder.Build(new GameSetup(seats, EmbeddedCardRepository.Shared, new GameOptions()));
+        Game = GameBuilder.Build(new GameSetup(seats, EmbeddedCardRepository.Shared, new GameOptions { Format = format }));
         foreach (var player in Game.Players)
         {
             _agents[player] = _scripts[player] = new ScriptedAgent { PlainAnswers = true };

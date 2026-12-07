@@ -13,6 +13,7 @@ using Majik.Core.Zones;
 using Xunit;
 using Creature = Majik.Core.Cards.Creature;
 using AttackerDeclaration = Majik.Core.Players.Agents.AttackerDeclaration;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Combat;
 
@@ -26,27 +27,23 @@ namespace Majik.Core.Tests.Combat;
 /// </summary>
 public class AttackTaxPaywallTests
 {
-    private readonly Majik.Core.Events.EventBus _bus = new();
-    private readonly ZoneService _zones;
-    private readonly StateBasedActions _sba;
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Majik.Core.Events.IEventBus _bus => _game.Services.EventBus;
+    private ZoneService _zones => _game.Services.Zones;
+    private StateBasedActions _sba => _game.Services.StateBasedActions;
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
-    public AttackTaxPaywallTests()
-    {
-        _zones = new ZoneService(_bus);
-        _sba = new StateBasedActions(_bus, _zones);
-    }
 
     private GameContext NewContext() =>
-        new(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.DeclareAttackers, new Majik.Core.Stack.Stack());
+        new(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.DeclareAttackers, _game.Services.Stack);
 
     private Creature MakeBear(Player owner)
     {
         var bear = new Creature("Grizzly Bears", "1G", 2, 2)
-        { Owner = owner, Controller = owner, Zone = ZoneType.Battlefield };
+        { Owner = owner, Controller = owner };
         bear.HasSummoningSickness = false;
-        owner.Zones.Battlefield.AddCard(bear);
+        _game.Place(owner, bear);
         return bear;
     }
 
@@ -58,10 +55,10 @@ public class AttackTaxPaywallTests
         var bear = MakeBear(_alice);
         _alice.AddManaToPool(Generic(2)); // {2} to pay the tax.
 
-        var registry = new AttackRestrictionRegistry();
+        var registry = _game.Services.AttackRestrictions;
         registry.Register(PayPerAttackerRestriction.FlatMana(_bob, Generic(2)));
 
-        var flow = new CombatFlow(_bus, _sba, attackRestrictions: registry);
+        var flow = _game.Services.Combat;
         var aliceAgent = new ScriptedAgent();
         aliceAgent.QueueAttackers(new CombatPlan(new[] { new AttackerDeclaration(bear, _bob) }));
         aliceAgent.QueueYesNo(true); // pay the {2} tax.
@@ -85,10 +82,10 @@ public class AttackTaxPaywallTests
         var bear = MakeBear(_alice);
         // No mana added — Alice cannot pay.
 
-        var registry = new AttackRestrictionRegistry();
+        var registry = _game.Services.AttackRestrictions;
         registry.Register(PayPerAttackerRestriction.FlatMana(_bob, Generic(2)));
 
-        var flow = new CombatFlow(_bus, _sba, attackRestrictions: registry);
+        var flow = _game.Services.Combat;
         var aliceAgent = new ScriptedAgent();
         aliceAgent.QueueAttackers(new CombatPlan(new[] { new AttackerDeclaration(bear, _bob) }));
         var bobAgent = new ScriptedAgent();
@@ -111,10 +108,10 @@ public class AttackTaxPaywallTests
         var bear2 = MakeBear(_alice);
         _alice.AddManaToPool(Generic(4));
 
-        var registry = new AttackRestrictionRegistry();
+        var registry = _game.Services.AttackRestrictions;
         registry.Register(PayPerAttackerRestriction.FlatMana(_bob, Generic(2)));
 
-        var flow = new CombatFlow(_bus, _sba, attackRestrictions: registry);
+        var flow = _game.Services.Combat;
         var aliceAgent = new ScriptedAgent();
         aliceAgent.QueueAttackers(new CombatPlan(new[]
         {
@@ -142,10 +139,10 @@ public class AttackTaxPaywallTests
         var bear = MakeBear(_alice);
         _alice.AddManaToPool(Generic(2)); // Alice COULD pay but declines.
 
-        var registry = new AttackRestrictionRegistry();
+        var registry = _game.Services.AttackRestrictions;
         registry.Register(PayPerAttackerRestriction.FlatMana(_bob, Generic(2)));
 
-        var flow = new CombatFlow(_bus, _sba, attackRestrictions: registry);
+        var flow = _game.Services.Combat;
         var aliceAgent = new ScriptedAgent();
         aliceAgent.QueueAttackers(new CombatPlan(new[] { new AttackerDeclaration(bear, _bob) }));
         aliceAgent.QueueYesNo(false); // decline.
@@ -173,18 +170,18 @@ public class AttackTaxPaywallTests
         for (var i = 0; i < 3; i++)
         {
             var ench = new Enchantment($"Aura{i}", "W")
-            { Owner = _bob, Controller = _bob, Zone = ZoneType.Battlefield };
-            _bob.Zones.Battlefield.AddCard(ench);
+            { Owner = _bob, Controller = _bob };
+            _game.Place(_bob, ench);
         }
 
-        var registry = new AttackRestrictionRegistry();
+        var registry = _game.Services.AttackRestrictions;
         registry.Register(PayPerAttackerRestriction.Dynamic(
             _bob,
             costPerAttacker: () => Generic(
                 _bob.Zones.Battlefield.GetCards().OfType<Enchantment>().Count()),
             protectsPlaneswalkers: true));
 
-        var flow = new CombatFlow(_bus, _sba, attackRestrictions: registry);
+        var flow = _game.Services.Combat;
         var aliceAgent = new ScriptedAgent();
         aliceAgent.QueueAttackers(new CombatPlan(new[] { new AttackerDeclaration(bear, _bob) }));
         aliceAgent.QueueYesNo(true);
@@ -210,9 +207,9 @@ public class AttackTaxPaywallTests
         var bear = MakeBear(_alice);
         _alice.AddManaToPool(Generic(2));
 
-        var registry = new AttackRestrictionRegistry();
+        var registry = _game.Services.AttackRestrictions;
         registry.Register(PayPerAttackerRestriction.FlatMana(_bob, Generic(2)));
-        var flow = new CombatFlow(_bus, _sba, attackRestrictions: registry);
+        var flow = _game.Services.Combat;
 
         // Combat 1 — pay and connect.
         var a1 = new ScriptedAgent();
@@ -240,9 +237,9 @@ public class AttackTaxPaywallTests
     public async Task NoRestriction_AttacksFreely()
     {
         var bear = MakeBear(_alice);
-        var registry = new AttackRestrictionRegistry(); // empty.
+        var registry = _game.Services.AttackRestrictions; // empty.
 
-        var flow = new CombatFlow(_bus, _sba, attackRestrictions: registry);
+        var flow = _game.Services.Combat;
         var aliceAgent = new ScriptedAgent();
         aliceAgent.QueueAttackers(new CombatPlan(new[] { new AttackerDeclaration(bear, _bob) }));
         var bobAgent = new ScriptedAgent();

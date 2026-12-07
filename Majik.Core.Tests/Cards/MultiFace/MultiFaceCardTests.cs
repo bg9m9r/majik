@@ -1,18 +1,14 @@
 using FluentAssertions;
 using Majik.Core.Cards;
 using Majik.Core.Cards.MultiFace;
-using Majik.Core.Players;
-using Majik.Core.Zones;
 using Xunit;
 
 namespace Majik.Core.Tests.Cards.MultiFace;
 
 public class MultiFaceCardTests
 {
-    private readonly Player _alice = new("Alice", 20);
-
-    private Card NewCard(string name = "Test Card") =>
-        new(name, "1U") { Owner = _alice, Zone = ZoneType.Hand };
+    // A bare card: the face-transform contract needs no game.
+    private static Card NewCard(string name = "Test Card") => new(name, "1U");
 
     // -------- IFaceTransform contract --------
 

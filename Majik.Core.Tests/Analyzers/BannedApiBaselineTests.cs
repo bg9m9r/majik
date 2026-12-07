@@ -67,14 +67,14 @@ public sealed class BannedApiBaselineTests
             ["Creature.BasePower"] = 21,
             ["Creature.BaseToughness"] = 15,
             // Printed types
-            ["ICard.HasType(CardType)"] = 1091,
+            ["ICard.HasType(CardType)"] = 1080,
             ["Card.HasType(CardType)"] = 547,
             ["ICard.HasSubtype(CardSubtype)"] = 217,
             ["Card.HasSubtype(CardSubtype)"] = 135,
             ["ICard.CardTypes"] = 13,
             ["Card.CardTypes"] = 2,
             ["Card.PrintedCardTypes"] = 3,
-            ["ICard.Subtypes"] = 6,
+            ["ICard.Subtypes"] = 5,
             ["Card.Subtypes"] = 25,
             ["Card.PrintedSubtypes"] = 6,
             // Class type tests
@@ -96,21 +96,21 @@ public sealed class BannedApiBaselineTests
         // 4.12 lower these.
         ["Majik.Core.Tests"] = new()
         {
-            [SetZone] = 9966,
-            ["Card.Zone.set"] = 1260,
-            ["new Player"] = 7043,
-            ["new EventBus"] = 1950,
-            ["new subclass of EventBus"] = 12,
-            ["new ContinuousEffectsService"] = 1831,
-            ["new Stack"] = 1523,
-            ["new TriggerManager"] = 1031,
-            ["new ReplacementBus"] = 1010,
-            ["new ZoneService"] = 961,
-            ["new StackResolver"] = 243,
-            ["new CombatFlow"] = 74,
-            ["new StateBasedActions"] = 69,
-            ["new PriorityManager"] = 53,
-            ["new TurnDriver"] = 32,
+            [SetZone] = 9612,
+            ["Card.Zone.set"] = 1170,
+            ["new Player"] = 6603,
+            ["new EventBus"] = 1851,
+            ["new subclass of EventBus"] = 11,
+            ["new ContinuousEffectsService"] = 1768,
+            ["new Stack"] = 1402,
+            ["new TriggerManager"] = 982,
+            ["new ReplacementBus"] = 986,
+            ["new ZoneService"] = 903,
+            ["new StackResolver"] = 239,
+            ["new CombatFlow"] = 37,
+            ["new StateBasedActions"] = 47,
+            ["new PriorityManager"] = 50,
+            ["new TurnDriver"] = 29,
             ["new PriorityLoop"] = 16,
             ["new GameDriver"] = 7,
             [PushForGame] = 3,
@@ -240,6 +240,20 @@ public sealed class BannedApiBaselineTests
             .Should().BeEmpty("every card type MJKB03 checks a key against exists in Majik.Core");
         typeof(System.Runtime.CompilerServices.ConditionalWeakTable<,>).FullName
             .Should().Be(Majik.Core.Analyzers.CardKeyedTableAnalyzer.Table);
+    }
+
+    /// <summary>#4458 — MJKB07 finds the move event by metadata name and reports
+    /// nothing when it is missing, so a rename would lift the ban silently.</summary>
+    [Fact]
+    public void DestinationCardAnalyzer_NamesResolve()
+    {
+        var core = typeof(Majik.Core.Cards.Card).Assembly;
+        var moved = core.GetType(Majik.Core.Analyzers.DestinationCardAnalyzer.Event)!;
+
+        new[] { "Card", "ToZone", "ArrivedCard", "DepartedCard" }.Where(p => moved.GetProperty(p) is null)
+            .Should().BeEmpty();
+        core.GetType(Majik.Core.Analyzers.DestinationCardAnalyzer.Zones)!
+            .GetField("Battlefield").Should().NotBeNull();
     }
 
     /// <summary>

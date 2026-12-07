@@ -6,6 +6,7 @@ using Majik.Core.Players;
 using Majik.Core.Random;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Keywords;
 
@@ -17,14 +18,13 @@ namespace Majik.Core.Tests.Keywords;
 public class SeededRandomnessTests
 {
     /// <summary>Runs <paramref name="scenario"/> twice, each time in a fresh
-    /// registry scope seeded with the same seed, and returns both results.</summary>
-    private static (T First, T Second) Twice<T>(Func<T> scenario)
+    /// game seeded with the same seed, and returns both results.</summary>
+    private static (T First, T Second) Twice<T>(Func<TestGame, T> scenario)
     {
         T Run()
         {
-            using var scope = GameRandomRegistry.PushScope();
-            GameRandomRegistry.SetDefault(new GameRandom(7));
-            return scenario();
+            using var game = new TestGame(seed: 7);
+            return scenario(game);
         }
         return (Run(), Run());
     }
@@ -34,20 +34,18 @@ public class SeededRandomnessTests
     {
         // CR 702.85a — twelve lands then a 1-drop: the twelve lands go to the
         // bottom in a random order, from the game's seeded RNG.
-        var (first, second) = Twice(() =>
+        var (first, second) = Twice(game =>
         {
-            var alice = new Player("Alice", 20);
+            var alice = game.Alice;
             var names = Enumerable.Range(0, 12).Select(i => $"Land {i}").ToList();
             foreach (var n in names)
             {
                 var land = new Land(n);
                 land.SetOwner(alice);
-                alice.Zones.Library.AddCard(land);
-                land.SetZone(ZoneType.Library);
+                game.Place(alice, land, ZoneType.Library);
             }
             var bolt = NamedCardFactory.Create("Lightning Bolt", alice);
-            alice.Zones.Library.AddCard(bolt);
-            bolt.SetZone(ZoneType.Library);
+            game.Place(alice, bolt, ZoneType.Library);
 
             var result = CascadeAction.Cascade(alice, sourceManaValue: 4);
             return result.Bottomed.Select(c => c.Name).ToList();

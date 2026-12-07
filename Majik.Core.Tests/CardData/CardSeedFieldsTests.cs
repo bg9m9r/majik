@@ -4,6 +4,7 @@ using System.Text.Json;
 using FluentAssertions;
 using Majik.Console.Commands;
 using Majik.Core.CardData;
+using Majik.Core.Rules;
 using Xunit;
 using TempFiles = Majik.Core.Tests.CardData.ExportModernCardsCommandTests.TempFiles;
 
@@ -19,7 +20,8 @@ public class CardSeedFieldsTests
     private static object Printing(
         string name, string oracleId, string set, string released,
         string setType = "expansion", string modern = "legal", string text = "Text.",
-        bool digital = false, string[]? keywords = null, string? id = null) => new
+        bool digital = false, string[]? keywords = null, string? id = null,
+        string legacy = "legal", string oldschool = "not_legal") => new
     {
         id = id ?? $"{oracleId}-{set}",
         oracle_id = oracleId,
@@ -36,7 +38,7 @@ public class CardSeedFieldsTests
         power = "2",
         toughness = "2",
         keywords = keywords ?? [],
-        legalities = new { modern },
+        legalities = new { standard = "not_legal", modern, legacy, oldschool },
     };
 
     private static async Task<List<CardSeedRow>> Export(
@@ -75,7 +77,11 @@ public class CardSeedFieldsTests
         row.FirstReleased.Should().Be("2020-01-01");
         row.LatestSet.Should().Be("lst");
         row.Layout.Should().Be("normal");
-        row.Legality.Should().Be("legal");
+        row.Legalities.Should().BeEquivalentTo(new Dictionary<string, string>
+        {
+            ["legacy"] = "legal",
+            ["modern"] = "legal",
+        }, "a format that does not have the card is left out");
         row.Faces.Should().BeNull();
 
         var entity = CardSeed.ToEntities(rows).Single();
@@ -111,6 +117,61 @@ public class CardSeedFieldsTests
 
         row.FirstSet.Should().Be("pgif");
         row.LatestSet.Should().Be("pgif");
+    }
+
+    [Fact]
+    public async Task Export_StampsTheRowsARefreshAdds_AndKeepsTheStamp()
+    {
+        using var tmp = new TempFiles();
+        var old = Printing("Old Bear", "o-old", "fst", "2020-01-01");
+
+        // The first seed has nothing to be new against.
+        var first = await Export(tmp, [old]);
+        first.Single().JoinedPool.Should().BeNull();
+
+        var second = await Export(tmp, [old, Printing("Reprint Bear", "o-new", "sec", "1997-01-01")]);
+        var stamp = second.Single(r => r.Name == "Reprint Bear").JoinedPool;
+        stamp.Should().NotBeNull();
+        second.Single(r => r.Name == "Old Bear").JoinedPool.Should().BeNull();
+
+        // A rename keeps what the card had; it is not a new card.
+        var third = await Export(tmp,
+        [
+            Printing("Renamed Bear", "o-old", "fst", "2020-01-01"),
+            Printing("Reprint Bear", "o-new", "sec", "1997-01-01"),
+        ]);
+        third.Select(r => (r.Name, r.JoinedPool)).Should().Equal(
+            ("Renamed Bear", (string?)null), ("Reprint Bear", stamp));
+        CardSeed.ToEntities(third).Single(e => e.Name == "Reprint Bear").JoinedPool.Should().Be(stamp);
+    }
+
+    [Fact]
+    public async Task Export_AddsNoRowForAReversiblePrintingOfACardThatHasOne()
+    {
+        using var tmp = new TempFiles();
+        object Reversible(string name, string oracleId) => new
+        {
+            id = $"{oracleId}-rev",
+            name = $"{name} // {name}",
+            layout = "reversible_card",
+            set = "sld",
+            set_type = "box",
+            released_at = "2024-01-01",
+            legalities = new { modern = "legal" },
+            card_faces = new[] { new { name, oracle_id = oracleId }, new { name, oracle_id = oracleId } },
+        };
+        var bear = Printing("Test Bear", "o-bear", "fst", "2020-01-01");
+
+        var rows = await Export(tmp, [bear, Reversible("Test Bear", "o-bear"), Reversible("Only Bear", "o-only")]);
+
+        rows.Select(r => r.Name).Should().Equal("Only Bear // Only Bear", "Test Bear");
+
+        // One the previous seed has stays (#4642).
+        var previous = tmp.Path("previous.json.gz");
+        CardSeed.WriteFile(previous, [.. rows, rows[1] with { Name = "Test Bear // Test Bear" }]);
+        var again = await Export(tmp, [bear, Reversible("Test Bear", "o-bear")],
+            new ExportModernCardsCommand.Options(DiffAgainst: previous, ReportPath: tmp.Path("report")));
+        again.Select(r => r.Name).Should().Equal("Test Bear", "Test Bear // Test Bear");
     }
 
     [Fact]
@@ -199,7 +260,7 @@ public class CardSeedFieldsTests
         File.Exists(output).Should().BeFalse();
     }
 
-    // ----- banned rows (#4639 open) -----
+    // ----- legalities (#4677) -----
 
     private static readonly object[] Before =
     [
@@ -211,33 +272,40 @@ public class CardSeedFieldsTests
     [
         Printing("Soon Banned", "o-soon", "tst", "2024-01-01", modern: "banned"),
         Printing("Still Legal", "o-still", "tst", "2024-01-01"),
-        Printing("Long Banned", "o-long", "tst", "2010-01-01", modern: "banned"),
+        Printing("Long Banned", "o-long", "tst", "2010-01-01", modern: "banned", legacy: "banned"),
     ];
 
     [Fact]
-    public async Task Refresh_ByDefault_KeepsTheRowOfANewlyBannedCard()
+    public async Task Refresh_DropsNoCardForBeingBanned()
     {
         using var tmp = new TempFiles();
         await Export(tmp, Before);
 
         var rows = await Export(tmp, After);
 
-        rows.Select(r => (r.Name, r.Legality)).Should().Equal(
-            ("Soon Banned", "banned"), ("Still Legal", "legal"));
+        rows.Select(r => (r.Name, r.Legalities!["modern"])).Should().Equal(
+            ("Long Banned", "banned"), ("Soon Banned", "banned"), ("Still Legal", "legal"));
+        var soonBanned = CardSeed.ToEntities(rows).Single(e => e.Name == "Soon Banned");
+        soonBanned.LegalityIn(GameFormat.Modern).Should().Be(CardLegality.Banned);
+        soonBanned.LegalityIn(GameFormat.Legacy).Should().Be(CardLegality.Legal);
+        soonBanned.LegalityIn(GameFormat.Standard).Should().Be(CardLegality.NotLegal);
     }
 
     [Theory]
-    [InlineData("All", new[] { "Long Banned", "Soon Banned", "Still Legal" })]
-    [InlineData("Drop", new[] { "Still Legal" })]
-    public async Task Refresh_BannedRowsCanBeConfigured(string banned, string[] expected)
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Export_ACardIsInAFormatWhenAnyOfItsPrintingsIs(bool oldestFirst)
     {
         using var tmp = new TempFiles();
-        await Export(tmp, Before);
+        object[] printings =
+        [
+            Printing("Test Bear", "o-bear", "old", "1993-08-05", oldschool: "legal"),
+            Printing("Test Bear", "o-bear", "new", "2025-01-01"),
+        ];
 
-        var rows = await Export(tmp, After, new ExportModernCardsCommand.Options(
-            Banned: Enum.Parse<ExportModernCardsCommand.BannedRows>(banned)));
+        var rows = await Export(tmp, oldestFirst ? printings : printings.Reverse());
 
-        rows.Select(r => r.Name).Should().Equal(expected);
+        rows.Single().Legalities!["oldschool"].Should().Be("legal");
     }
 
     // ----- fields only -----
@@ -283,13 +351,13 @@ public class CardSeedFieldsTests
         var markdown = File.ReadAllText(tmp.Path("report.md"));
         markdown.Should().Contain("### new (2025-01-01): 1").And.Contain("- Lightning Bolt");
         markdown.Should().Contain("## Changed legality (1)")
-            .And.Contain("| Soon Banned | no | legality | legal | banned |");
+            .And.Contain("| Soon Banned | no | legality (modern) | legal | banned |");
         File.ReadAllText(tmp.Path("report.tsv")).Should()
-            .Contain("changed\tSoon Banned\to-soon\ttst\tno\tlegality\tlegal\tbanned");
+            .Contain("changed\tSoon Banned\to-soon\ttst\tno\tlegality (modern)\tlegal\tbanned");
     }
 
     [Theory]
-    [InlineData("--banned", "sometimes")]
+    [InlineData("--banned", "keep")]
     [InlineData("--no-such-option", "x")]
     [InlineData("--diff", null)]
     public async Task CommandLine_BadOption_Fails(string option, string? value)

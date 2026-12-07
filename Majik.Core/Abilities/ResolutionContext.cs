@@ -125,7 +125,7 @@ public sealed record ResolutionContext(
     /// resolution is about: an instruction to do something to "it" does
     /// nothing to the new object.</summary>
     public bool SourceHasLeft(Card card) =>
-        SourceObject is { } named && named.CardId == card.InstanceId && named != card.Ref;
+        SourceObject is { } named && named.CardId == card.Ref.CardId && named != card.Ref;
 
     /// <summary>
     /// CR 607.2a — the cards exiled with the object of <paramref name="source"/>

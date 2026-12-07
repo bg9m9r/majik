@@ -184,8 +184,12 @@ public static class TargetedLoyalty
             // of the kind the phrase names, and still targetable by this
             // ability (hexproof, shroud, protection gained in response; the
             // one check every target prompt uses, CR 115.4).
+            // #4601: by the requirement's spec, the one evaluation
+            // (TargetEvaluator) the activation offered it from.
+            var spec = target.ToRequest().Spec;
+            var who = new Majik.Core.Targeting.TargetChooser(you, source);
             legal.Add(list.Where(o => o != null && target.IsLegal(o, you)
-                && Majik.Core.Targeting.TargetCandidateService.IsTargetableBy(o, you, source)).Take(target.Max).ToList());
+                && Majik.Core.Targeting.TargetEvaluator.StillLegal(spec, o, rc.Game, who)).Take(target.Max).ToList());
         }
         // Every target illegal: the ability does nothing. An "up to" ability
         // with no target chosen still resolves.

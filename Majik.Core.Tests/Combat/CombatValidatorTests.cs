@@ -4,6 +4,7 @@ using Majik.Core.Combat;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Combat;
 
@@ -13,6 +14,7 @@ namespace Majik.Core.Tests.Combat;
 /// </summary>
 public class CombatValidatorTests
 {
+    private readonly TestGame _game = new();
     private readonly CombatValidator _validator;
 
     public CombatValidatorTests()
@@ -24,9 +26,9 @@ public class CombatValidatorTests
     public void CanAttack_ValidCreature_ReturnsTrue()
     {
         // Arrange
-        var player = new Player("Alice", 20);
+        var player = _game.Alice;
         var creature = new Creature("Grizzly Bears", "1G", 2, 2) { Controller = player };
-        creature.SetZone(ZoneType.Battlefield);
+        _game.Place(player, creature);
         creature.HasSummoningSickness = false;
 
         // Act
@@ -40,7 +42,7 @@ public class CombatValidatorTests
     public void CanAttack_NullCreature_ReturnsFalse()
     {
         // Arrange
-        var player = new Player("Alice", 20);
+        var player = _game.Alice;
 
         // Act
         var result = _validator.CanAttack(null!, player);
@@ -66,10 +68,10 @@ public class CombatValidatorTests
     public void CanAttack_WrongController_ReturnsFalse()
     {
         // Arrange
-        var player1 = new Player("Alice", 20);
-        var player2 = new Player("Bob", 20);
+        var player1 = _game.Alice;
+        var player2 = _game.Bob;
         var creature = new Creature("Grizzly Bears", "1G", 2, 2) { Controller = player1 };
-        creature.SetZone(ZoneType.Battlefield);
+        _game.Place(player1, creature);
 
         // Act
         var result = _validator.CanAttack(creature, player2);
@@ -82,9 +84,9 @@ public class CombatValidatorTests
     public void CanAttack_NotOnBattlefield_ReturnsFalse()
     {
         // Arrange
-        var player = new Player("Alice", 20);
+        var player = _game.Alice;
         var creature = new Creature("Grizzly Bears", "1G", 2, 2) { Controller = player };
-        creature.SetZone(ZoneType.Hand);
+        _game.Place(player, creature, ZoneType.Hand);
 
         // Act
         var result = _validator.CanAttack(creature, player);
@@ -97,9 +99,9 @@ public class CombatValidatorTests
     public void CanAttack_TappedCreature_ReturnsFalse()
     {
         // Arrange
-        var player = new Player("Alice", 20);
+        var player = _game.Alice;
         var creature = new Creature("Grizzly Bears", "1G", 2, 2) { Controller = player };
-        creature.SetZone(ZoneType.Battlefield);
+        _game.Place(player, creature);
         creature.Tap();
         creature.HasSummoningSickness = false;
 
@@ -114,9 +116,9 @@ public class CombatValidatorTests
     public void CanAttack_SummoningSickness_ReturnsFalse()
     {
         // Arrange
-        var player = new Player("Alice", 20);
+        var player = _game.Alice;
         var creature = new Creature("Grizzly Bears", "1G", 2, 2) { Controller = player };
-        creature.SetZone(ZoneType.Battlefield);
+        _game.Place(player, creature);
         creature.HasSummoningSickness = true;
 
         // Act
@@ -130,9 +132,9 @@ public class CombatValidatorTests
     public void CanAttack_Defender_ReturnsFalse()
     {
         // CR 702.3b — a creature with defender can't attack.
-        var player = new Player("Alice", 20);
+        var player = _game.Alice;
         var wall = new Creature("Wall", "1G", 0, 4) { Owner = player, Controller = player };
-        wall.SetZone(ZoneType.Battlefield);
+        _game.Place(player, wall);
         wall.HasSummoningSickness = false;
         wall.AddAbility(new Majik.Core.Abilities.KeywordAbility("Defender", wall, player));
 
@@ -144,9 +146,9 @@ public class CombatValidatorTests
     {
         // CR 508.1a relaxation (Nivix Cyclops) — the per-turn grant permits a
         // defender creature to attack.
-        var player = new Player("Alice", 20);
+        var player = _game.Alice;
         var wall = new Creature("Wall", "1G", 0, 4) { Owner = player, Controller = player };
-        wall.SetZone(ZoneType.Battlefield);
+        _game.Place(player, wall);
         wall.HasSummoningSickness = false;
         wall.AddAbility(new Majik.Core.Abilities.KeywordAbility("Defender", wall, player));
         wall.CanAttackAsThoughItDidntHaveDefenderThisTurn = true;
@@ -158,11 +160,11 @@ public class CombatValidatorTests
     public void CanBlock_ValidBlock_ReturnsTrue()
     {
         // Arrange
-        var attackingPlayer = new Player("Alice", 20);
-        var defendingPlayer = new Player("Bob", 20);
+        var attackingPlayer = _game.Alice;
+        var defendingPlayer = _game.Bob;
         var attackerCreature = new Creature("Grizzly Bears", "1G", 2, 2) { Controller = attackingPlayer };
         var blockerCreature = new Creature("Lightning Bolt", "R", 1, 1) { Controller = defendingPlayer };
-        blockerCreature.SetZone(ZoneType.Battlefield);
+        _game.Place(defendingPlayer, blockerCreature);
         var attacker = new Attacker(attackerCreature, defendingPlayer);
 
         // Act
@@ -178,11 +180,11 @@ public class CombatValidatorTests
         // CR 509.1a — a creature with an intrinsic "can't block" restriction
         // (e.g. Mirrex's Phyrexian Mite token's quoted "This token can't block.",
         // recorded as a "CantBlock" KeywordAbility) can't be declared as a blocker.
-        var attackingPlayer = new Player("Alice", 20);
-        var defendingPlayer = new Player("Bob", 20);
+        var attackingPlayer = _game.Alice;
+        var defendingPlayer = _game.Bob;
         var attackerCreature = new Creature("Grizzly Bears", "1G", 2, 2) { Controller = attackingPlayer };
         var blockerCreature = new Creature("Phyrexian Mite", "", 1, 1) { Controller = defendingPlayer };
-        blockerCreature.SetZone(ZoneType.Battlefield);
+        _game.Place(defendingPlayer, blockerCreature);
         blockerCreature.AddAbility(new Majik.Core.Abilities.KeywordAbility(
             "CantBlock", blockerCreature, defendingPlayer));
         var attacker = new Attacker(attackerCreature, defendingPlayer);
@@ -197,11 +199,11 @@ public class CombatValidatorTests
         // (Brazen Borrower, Shacklegeist, Pinnacle Emissary's Drone token). The
         // blocker may be declared ONLY against a flying attacker; a non-flying
         // attacker can't be blocked by it.
-        var attackingPlayer = new Player("Alice", 20);
-        var defendingPlayer = new Player("Bob", 20);
+        var attackingPlayer = _game.Alice;
+        var defendingPlayer = _game.Bob;
         var groundAttacker = new Creature("Grizzly Bears", "1G", 2, 2) { Controller = attackingPlayer };
         var blocker = new Creature("Brazen Borrower", "1UU", 3, 1) { Controller = defendingPlayer };
-        blocker.SetZone(ZoneType.Battlefield);
+        _game.Place(defendingPlayer, blocker);
         blocker.AddAbility(new Majik.Core.Abilities.KeywordAbility("Flying", blocker, defendingPlayer));
         blocker.AddAbility(new Majik.Core.Abilities.KeywordAbility("CanBlockOnlyFlying", blocker, defendingPlayer));
         var attacker = new Attacker(groundAttacker, defendingPlayer);
@@ -213,12 +215,12 @@ public class CombatValidatorTests
     public void CanBlock_CanBlockOnlyFlying_FlyingAttacker_ReturnsTrue()
     {
         // CR 509.1b — the same blocker MAY block a flying attacker.
-        var attackingPlayer = new Player("Alice", 20);
-        var defendingPlayer = new Player("Bob", 20);
+        var attackingPlayer = _game.Alice;
+        var defendingPlayer = _game.Bob;
         var flyingAttacker = new Creature("Drake", "2U", 2, 2) { Controller = attackingPlayer };
         flyingAttacker.AddAbility(new Majik.Core.Abilities.KeywordAbility("Flying", flyingAttacker, attackingPlayer));
         var blocker = new Creature("Brazen Borrower", "1UU", 3, 1) { Controller = defendingPlayer };
-        blocker.SetZone(ZoneType.Battlefield);
+        _game.Place(defendingPlayer, blocker);
         blocker.AddAbility(new Majik.Core.Abilities.KeywordAbility("Flying", blocker, defendingPlayer));
         blocker.AddAbility(new Majik.Core.Abilities.KeywordAbility("CanBlockOnlyFlying", blocker, defendingPlayer));
         var attacker = new Attacker(flyingAttacker, defendingPlayer);
@@ -230,7 +232,7 @@ public class CombatValidatorTests
     public void CanBlock_NullCreature_ReturnsFalse()
     {
         // Arrange
-        var defendingPlayer = new Player("Bob", 20);
+        var defendingPlayer = _game.Bob;
         var attacker = new Attacker(new Creature("Grizzly Bears", "1G", 2, 2), defendingPlayer);
 
         // Act
@@ -244,10 +246,10 @@ public class CombatValidatorTests
     public void CanBlock_WrongController_ReturnsFalse()
     {
         // Arrange
-        var attackingPlayer = new Player("Alice", 20);
-        var defendingPlayer = new Player("Bob", 20);
+        var attackingPlayer = _game.Alice;
+        var defendingPlayer = _game.Bob;
         var blockerCreature = new Creature("Lightning Bolt", "R", 1, 1) { Controller = attackingPlayer };
-        blockerCreature.SetZone(ZoneType.Battlefield);
+        _game.Place(attackingPlayer, blockerCreature);
         var attacker = new Attacker(new Creature("Grizzly Bears", "1G", 2, 2), defendingPlayer);
 
         // Act
@@ -261,10 +263,10 @@ public class CombatValidatorTests
     public void CanBlock_TappedCreature_ReturnsFalse()
     {
         // Arrange
-        var attackingPlayer = new Player("Alice", 20);
-        var defendingPlayer = new Player("Bob", 20);
+        var attackingPlayer = _game.Alice;
+        var defendingPlayer = _game.Bob;
         var blockerCreature = new Creature("Lightning Bolt", "R", 1, 1) { Controller = defendingPlayer };
-        blockerCreature.SetZone(ZoneType.Battlefield);
+        _game.Place(defendingPlayer, blockerCreature);
         blockerCreature.Tap();
         var attacker = new Attacker(new Creature("Grizzly Bears", "1G", 2, 2), defendingPlayer);
 
@@ -279,8 +281,8 @@ public class CombatValidatorTests
     public void CanAttackPlayer_ValidTarget_ReturnsTrue()
     {
         // Arrange
-        var attacker = new Player("Alice", 20);
-        var target = new Player("Bob", 20);
+        var attacker = _game.Alice;
+        var target = _game.Bob;
 
         // Act
         var result = _validator.CanAttackPlayer(target, attacker);
@@ -293,7 +295,7 @@ public class CombatValidatorTests
     public void CanAttackPlayer_Self_ReturnsFalse()
     {
         // Arrange
-        var player = new Player("Alice", 20);
+        var player = _game.Alice;
 
         // Act
         var result = _validator.CanAttackPlayer(player, player);
@@ -306,8 +308,8 @@ public class CombatValidatorTests
     public void CanAttackPlayer_TargetHasLost_ReturnsFalse()
     {
         // Arrange
-        var attacker = new Player("Alice", 20);
-        var target = new Player("Bob", 20);
+        var attacker = _game.Alice;
+        var target = _game.Bob;
         target.HasLost = true;
 
         // Act
@@ -321,10 +323,10 @@ public class CombatValidatorTests
     public void CanAttackPlaneswalker_ValidTarget_ReturnsTrue()
     {
         // Arrange
-        var attacker = new Player("Alice", 20);
-        var owner = new Player("Bob", 20);
+        var attacker = _game.Alice;
+        var owner = _game.Bob;
         var planeswalker = new Planeswalker("Jace", "2UU", 3) { Controller = owner };
-        planeswalker.SetZone(ZoneType.Battlefield);
+        _game.Place(owner, planeswalker);
 
         // Act
         var result = _validator.CanAttackPlaneswalker(planeswalker, attacker);
@@ -337,9 +339,9 @@ public class CombatValidatorTests
     public void CanAttackPlaneswalker_OwnPlaneswalker_ReturnsFalse()
     {
         // Arrange
-        var player = new Player("Alice", 20);
+        var player = _game.Alice;
         var planeswalker = new Planeswalker("Jace", "2UU", 3) { Controller = player };
-        planeswalker.SetZone(ZoneType.Battlefield);
+        _game.Place(player, planeswalker);
 
         // Act
         var result = _validator.CanAttackPlaneswalker(planeswalker, player);
@@ -352,10 +354,10 @@ public class CombatValidatorTests
     public void CanAttackPlaneswalker_DeadPlaneswalker_ReturnsFalse()
     {
         // Arrange
-        var attacker = new Player("Alice", 20);
-        var owner = new Player("Bob", 20);
+        var attacker = _game.Alice;
+        var owner = _game.Bob;
         var planeswalker = new Planeswalker("Jace", "2UU", 3) { Controller = owner };
-        planeswalker.SetZone(ZoneType.Battlefield);
+        _game.Place(owner, planeswalker);
         planeswalker.RemoveLoyalty(3);
 
         // Act
@@ -369,12 +371,12 @@ public class CombatValidatorTests
     public void IsValidAttackDeclaration_ValidAttackers_ReturnsTrue()
     {
         // Arrange
-        var activePlayer = new Player("Alice", 20);
-        var targetPlayer = new Player("Bob", 20);
+        var activePlayer = _game.Alice;
+        var targetPlayer = _game.Bob;
         var creature1 = new Creature("Grizzly Bears", "1G", 2, 2) { Controller = activePlayer };
         var creature2 = new Creature("Lightning Bolt", "R", 1, 1) { Controller = activePlayer };
-        creature1.SetZone(ZoneType.Battlefield);
-        creature2.SetZone(ZoneType.Battlefield);
+        _game.Place(activePlayer, creature1);
+        _game.Place(activePlayer, creature2);
         creature1.HasSummoningSickness = false;
         creature2.HasSummoningSickness = false;
         var attackers = new[] { creature1, creature2 };
@@ -390,9 +392,9 @@ public class CombatValidatorTests
     public void IsValidAttackDeclaration_NoTarget_ReturnsFalse()
     {
         // Arrange
-        var activePlayer = new Player("Alice", 20);
+        var activePlayer = _game.Alice;
         var creature = new Creature("Grizzly Bears", "1G", 2, 2) { Controller = activePlayer };
-        creature.SetZone(ZoneType.Battlefield);
+        _game.Place(activePlayer, creature);
         var attackers = new[] { creature };
 
         // Act
@@ -406,11 +408,11 @@ public class CombatValidatorTests
     public void IsValidBlockDeclaration_ValidBlocks_ReturnsTrue()
     {
         // Arrange
-        var attackingPlayer = new Player("Alice", 20);
-        var defendingPlayer = new Player("Bob", 20);
+        var attackingPlayer = _game.Alice;
+        var defendingPlayer = _game.Bob;
         var attackerCreature = new Creature("Grizzly Bears", "1G", 2, 2) { Controller = attackingPlayer };
         var blockerCreature = new Creature("Lightning Bolt", "R", 1, 1) { Controller = defendingPlayer };
-        blockerCreature.SetZone(ZoneType.Battlefield);
+        _game.Place(defendingPlayer, blockerCreature);
         var attacker = new Attacker(attackerCreature, defendingPlayer);
         var blocks = new[] { (blockerCreature, attacker) };
 
@@ -425,12 +427,12 @@ public class CombatValidatorTests
     public void IsValidBlockDeclaration_DuplicateBlocker_ReturnsFalse()
     {
         // Arrange
-        var attackingPlayer = new Player("Alice", 20);
-        var defendingPlayer = new Player("Bob", 20);
+        var attackingPlayer = _game.Alice;
+        var defendingPlayer = _game.Bob;
         var attackerCreature1 = new Creature("Grizzly Bears", "1G", 2, 2) { Controller = attackingPlayer };
         var attackerCreature2 = new Creature("Lightning Bolt", "R", 1, 1) { Controller = attackingPlayer };
         var blockerCreature = new Creature("Block", "1", 1, 1) { Controller = defendingPlayer };
-        blockerCreature.SetZone(ZoneType.Battlefield);
+        _game.Place(defendingPlayer, blockerCreature);
         var attacker1 = new Attacker(attackerCreature1, defendingPlayer);
         var attacker2 = new Attacker(attackerCreature2, defendingPlayer);
         var blocks = new[] { (blockerCreature, attacker1), (blockerCreature, attacker2) };

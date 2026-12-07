@@ -195,11 +195,7 @@ public class ScryfallCardFactorySnapshotTests
                 $"run with {RecordEnvVar}=1 against a local DB to seed it.");
         }
 
-        CardEntity? entity;
-        using (var stream = File.OpenRead(dataPath))
-        {
-            entity = JsonSerializer.Deserialize<CardEntity>(stream);
-        }
+        var entity = FixtureCardRepository.ReadFixture(dataPath);
         if (entity is null)
         {
             throw new InvalidDataException(

@@ -4,6 +4,7 @@ using Majik.Core.Game;
 using Majik.Core.Players.Agents;
 using Majik.Core.Spells;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.SpellTemplates.Templates.Counter;
 
@@ -131,7 +132,7 @@ internal static class CounterSpellFactory
         Modes: Array.Empty<string>(), HasVariableX: false,
         // #3752 — the printed words (Horribly Awry's mana value rider) when
         // the template read them; otherwise the typed wording (#3731).
-        TargetRequests: new[] { new TargetRequest(targetDescription == "target spell" ? TypedSpellTarget(requireCreature, requireNonCreature) : targetDescription, 1, 1, Array.Empty<object>()) },
+        TargetRequests: new[] { TargetRequest.For(TargetSpec.Target(targetDescription == "target spell" ? TypedSpellTarget(requireCreature, requireNonCreature) : targetDescription, 1, 1)) },
         EffectFactory: p =>
         {
             var target = resolver(p.Targets[0][0]);
@@ -166,7 +167,7 @@ internal static class CounterSpellFactory
         var rider = Majik.Core.Targeting.TargetCandidateService.SpellRider(targetDescription);
         return new(
         Modes: Array.Empty<string>(), HasVariableX: false,
-        TargetRequests: new[] { new TargetRequest(targetDescription, 1, 1, Array.Empty<object>()) },
+        TargetRequests: new[] { TargetRequest.For(TargetSpec.Target(targetDescription, 1, 1)) },
         EffectFactory: p =>
         {
             var target = resolver(p.Targets[0][0]);
@@ -209,7 +210,7 @@ internal static class CounterSpellFactory
         Majik.Core.Cards.Types.CardType? notType = null,
         string? listedQualifier = null) => new(
         Modes: Array.Empty<string>(), HasVariableX: false,
-        TargetRequests: new[] { new TargetRequest(SpellTarget(anyOfTypes, notType, requireCreature, requireNonCreature, listedQualifier), 1, 1, Array.Empty<object>()) },
+        TargetRequests: new[] { TargetRequest.For(TargetSpec.Target(SpellTarget(anyOfTypes, notType, requireCreature, requireNonCreature, listedQualifier), 1, 1)) },
         EffectFactory: p =>
         {
             var raw = p.Targets[0][0];
@@ -252,7 +253,7 @@ internal static class CounterSpellFactory
         Majik.Core.Cards.Types.CardType? notType = null,
         string? listedQualifier = null) => new(
         Modes: Array.Empty<string>(), HasVariableX: true,
-        TargetRequests: new[] { new TargetRequest(SpellTarget(anyOfTypes, notType, requireCreature, requireNonCreature, listedQualifier), 1, 1, Array.Empty<object>()) },
+        TargetRequests: new[] { TargetRequest.For(TargetSpec.Target(SpellTarget(anyOfTypes, notType, requireCreature, requireNonCreature, listedQualifier), 1, 1)) },
         EffectFactory: p =>
         {
             var x = Math.Max(0, p.X ?? 0);
@@ -275,7 +276,7 @@ internal static class CounterSpellFactory
         Majik.Core.ValueObjects.ManaColor color,
         ZoneType destination = ZoneType.Graveyard) => new(
         Modes: Array.Empty<string>(), HasVariableX: false,
-        TargetRequests: new[] { new TargetRequest("target spell", 1, 1, Array.Empty<object>()) },
+        TargetRequests: new[] { TargetRequest.For(TargetSpec.Spell()) },
         EffectFactory: p => new IEffect[]
         {
             new Effect($"counter target spell unless its controller pays {{X}}, where X is your devotion to {color.ToString().ToLowerInvariant()}", async ctx =>

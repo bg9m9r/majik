@@ -117,12 +117,12 @@ public static class BridgeFromBelowFactory
 
             // Creature, nontoken
             if (!e.LkiHasType(CardType.Creature)) return false;
-            if (e.Card is Permanent perm && perm.IsToken) return false;
+            if (e.DepartedCard is Permanent perm && perm.IsToken) return false;
 
             // Into BRIDGE controller's graveyard — "your graveyard" in
             // the printed text references Bridge's controller.
-            return ReferenceEquals(e.Card.Owner, owner)
-                || ReferenceEquals(e.Card.Controller, owner);
+            return ReferenceEquals(e.ArrivedCard.Owner, owner)
+                || ReferenceEquals(e.DepartedCard.Controller, owner);
         });
 
         var zombieEffect = Effect.WithContext(
@@ -161,8 +161,8 @@ public static class BridgeFromBelowFactory
 
             // Into an OPPONENT's graveyard — owner is not Bridge's
             // controller.
-            return !ReferenceEquals(e.Card.Owner, owner)
-                && !ReferenceEquals(e.Card.Controller, owner);
+            return !ReferenceEquals(e.ArrivedCard.Owner, owner)
+                && !ReferenceEquals(e.DepartedCard.Controller, owner);
         });
 
         var exileEffect = new Effect(

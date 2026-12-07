@@ -20,16 +20,17 @@ namespace Majik.Core.Tests.Combat;
 /// </summary>
 public class CombatManagerTests
 {
+    private readonly TestGame _game = new();
     private readonly Mock<IEventBus> _eventBusMock;
-    private readonly StateBasedActions _stateBasedActions;
-    private readonly ZoneService _zoneService;
+    private StateBasedActions _stateBasedActions => _game.Services.StateBasedActions;
+    private ZoneService _zoneService => _game.Services.Zones;
     private readonly CombatManager _combatManager;
 
     public CombatManagerTests()
     {
         _eventBusMock = new Mock<IEventBus>();
-        _stateBasedActions = new StateBasedActions(_eventBusMock.Object);
-        _zoneService = new ZoneService(_eventBusMock.Object);
+        // The game's own events, mirrored to the mock the tests verify.
+        _game.Services.EventBus.Subscribe<StateBasedActionExecutedEvent>(_eventBusMock.Object.Publish);
         _combatManager = new CombatManager(_eventBusMock.Object, _stateBasedActions, _zoneService);
     }
 
@@ -37,7 +38,7 @@ public class CombatManagerTests
     public void StartCombat_ValidPlayer_StartsCombat()
     {
         // Arrange
-        var player = new Player("Alice", 20);
+        var player = _game.Alice;
 
         // Act
         _combatManager.StartCombat(player);
@@ -59,10 +60,10 @@ public class CombatManagerTests
     public void StartCombat_AlreadyInCombat_ThrowsException()
     {
         // Arrange
-        var player = new Player("Alice", 20);
-        var targetPlayer = new Player("Bob", 20);
+        var player = _game.Alice;
+        var targetPlayer = _game.Bob;
         var creature = new Creature("Grizzly Bears", "1G", 2, 2) { Controller = player };
-        creature.SetZone(ZoneType.Battlefield);
+        _game.Place(player, creature);
         creature.HasSummoningSickness = false;
         _combatManager.StartCombat(player);
         _combatManager.DeclareAttackers(player, new[]
@@ -79,10 +80,10 @@ public class CombatManagerTests
     public void DeclareAttackers_ValidAttackers_CreatesCombat()
     {
         // Arrange
-        var activePlayer = new Player("Alice", 20);
-        var targetPlayer = new Player("Bob", 20);
+        var activePlayer = _game.Alice;
+        var targetPlayer = _game.Bob;
         var creature = new Creature("Grizzly Bears", "1G", 2, 2) { Controller = activePlayer };
-        creature.SetZone(ZoneType.Battlefield);
+        _game.Place(activePlayer, creature);
         creature.HasSummoningSickness = false;
         _combatManager.StartCombat(activePlayer);
 
@@ -104,10 +105,10 @@ public class CombatManagerTests
     public void DeclareAttackers_InvalidAttacker_ThrowsException()
     {
         // Arrange
-        var activePlayer = new Player("Alice", 20);
-        var targetPlayer = new Player("Bob", 20);
+        var activePlayer = _game.Alice;
+        var targetPlayer = _game.Bob;
         var creature = new Creature("Grizzly Bears", "1G", 2, 2) { Controller = activePlayer };
-        creature.SetZone(ZoneType.Hand); // Not on battlefield
+        _game.Place(activePlayer, creature, ZoneType.Hand); // Not on battlefield
         _combatManager.StartCombat(activePlayer);
 
         // Act & Assert
@@ -121,12 +122,12 @@ public class CombatManagerTests
     public void DeclareBlockers_ValidBlockers_AddsBlockers()
     {
         // Arrange
-        var activePlayer = new Player("Alice", 20);
-        var defendingPlayer = new Player("Bob", 20);
+        var activePlayer = _game.Alice;
+        var defendingPlayer = _game.Bob;
         var attackerCreature = new Creature("Grizzly Bears", "1G", 2, 2) { Controller = activePlayer };
         var blockerCreature = new Creature("Lightning Bolt", "R", 1, 1) { Controller = defendingPlayer };
-        attackerCreature.SetZone(ZoneType.Battlefield);
-        blockerCreature.SetZone(ZoneType.Battlefield);
+        _game.Place(activePlayer, attackerCreature);
+        _game.Place(defendingPlayer, blockerCreature);
         attackerCreature.HasSummoningSickness = false;
         _combatManager.StartCombat(activePlayer);
         _combatManager.DeclareAttackers(activePlayer, new[]
@@ -150,7 +151,7 @@ public class CombatManagerTests
     public void DeclareBlockers_NoCombat_ThrowsException()
     {
         // Arrange
-        var defendingPlayer = new Player("Bob", 20);
+        var defendingPlayer = _game.Bob;
         var blockerCreature = new Creature("Lightning Bolt", "R", 1, 1) { Controller = defendingPlayer };
         var attacker = new Attacker(new Creature("Grizzly Bears", "1G", 2, 2), defendingPlayer);
 
@@ -165,10 +166,10 @@ public class CombatManagerTests
     public void AssignCombatDamage_UnblockedAttacker_DealsDamageToPlayer()
     {
         // Arrange
-        var activePlayer = new Player("Alice", 20);
-        var targetPlayer = new Player("Bob", 20);
+        var activePlayer = _game.Alice;
+        var targetPlayer = _game.Bob;
         var creature = new Creature("Grizzly Bears", "1G", 2, 2) { Controller = activePlayer };
-        creature.SetZone(ZoneType.Battlefield);
+        _game.Place(activePlayer, creature);
         creature.HasSummoningSickness = false;
         _combatManager.StartCombat(activePlayer);
         _combatManager.DeclareAttackers(activePlayer, new[]
@@ -190,12 +191,12 @@ public class CombatManagerTests
     public void AssignCombatDamage_BlockedAttacker_DealsDamageToBlocker()
     {
         // Arrange
-        var activePlayer = new Player("Alice", 20);
-        var defendingPlayer = new Player("Bob", 20);
+        var activePlayer = _game.Alice;
+        var defendingPlayer = _game.Bob;
         var attackerCreature = new Creature("Grizzly Bears", "1G", 2, 2) { Controller = activePlayer };
         var blockerCreature = new Creature("Lightning Bolt", "R", 1, 1) { Controller = defendingPlayer };
-        attackerCreature.SetZone(ZoneType.Battlefield);
-        blockerCreature.SetZone(ZoneType.Battlefield);
+        _game.Place(activePlayer, attackerCreature);
+        _game.Place(defendingPlayer, blockerCreature);
         attackerCreature.HasSummoningSickness = false;
         _combatManager.StartCombat(activePlayer);
         _combatManager.DeclareAttackers(activePlayer, new[]
@@ -232,10 +233,10 @@ public class CombatManagerTests
     public void EndCombat_EndsCombat()
     {
         // Arrange
-        var activePlayer = new Player("Alice", 20);
-        var targetPlayer = new Player("Bob", 20);
+        var activePlayer = _game.Alice;
+        var targetPlayer = _game.Bob;
         var creature = new Creature("Grizzly Bears", "1G", 2, 2) { Controller = activePlayer };
-        creature.SetZone(ZoneType.Battlefield);
+        _game.Place(activePlayer, creature);
         creature.HasSummoningSickness = false;
         _combatManager.StartCombat(activePlayer);
         _combatManager.DeclareAttackers(activePlayer, new[]
@@ -267,12 +268,12 @@ public class CombatManagerTests
     public void AssignCombatDamage_LethalDamage_KillsCreature()
     {
         // Arrange
-        var activePlayer = new Player("Alice", 20);
-        var defendingPlayer = new Player("Bob", 20);
+        var activePlayer = _game.Alice;
+        var defendingPlayer = _game.Bob;
         var attackerCreature = new Creature("Grizzly Bears", "1G", 2, 2) { Controller = activePlayer };
         var blockerCreature = new Creature("Lightning Bolt", "R", 1, 1) { Controller = defendingPlayer };
-        attackerCreature.SetZone(ZoneType.Battlefield);
-        blockerCreature.SetZone(ZoneType.Battlefield);
+        _game.Place(activePlayer, attackerCreature);
+        _game.Place(defendingPlayer, blockerCreature);
         attackerCreature.HasSummoningSickness = false;
         _combatManager.StartCombat(activePlayer);
         _combatManager.DeclareAttackers(activePlayer, new[]
@@ -301,10 +302,10 @@ public class CombatManagerTests
     [Fact]
     public void AddBlockingToken_SplicesTokenAsBlockerOfChosenAttacker()
     {
-        var activePlayer = new Player("Alice", 20);
-        var defendingPlayer = new Player("Bob", 20);
+        var activePlayer = _game.Alice;
+        var defendingPlayer = _game.Bob;
         var attackerCreature = new Creature("Ogre", "2R", 3, 3) { Controller = activePlayer };
-        attackerCreature.SetZone(ZoneType.Battlefield);
+        _game.Place(activePlayer, attackerCreature);
         attackerCreature.HasSummoningSickness = false;
         _combatManager.StartCombat(activePlayer);
         _combatManager.DeclareAttackers(activePlayer, new[]
@@ -314,7 +315,7 @@ public class CombatManagerTests
 
         var token = new Creature("Cat Soldier", "", 1, 1)
         { Owner = defendingPlayer, Controller = defendingPlayer, IsToken = true };
-        token.SetZone(ZoneType.Battlefield);
+        _game.Place(defendingPlayer, token);
 
         var blocker = _combatManager.AddBlockingToken(token, attackerCreature);
 
@@ -329,8 +330,8 @@ public class CombatManagerTests
     [Fact]
     public void AddBlockingToken_NoCombat_ReturnsNull()
     {
-        var defendingPlayer = new Player("Bob", 20);
-        var attacker = new Creature("Ogre", "2R", 3, 3) { Controller = new Player("Alice", 20) };
+        var defendingPlayer = _game.Bob;
+        var attacker = new Creature("Ogre", "2R", 3, 3) { Controller = _game.Alice };
         var token = new Creature("Cat Soldier", "", 1, 1) { Controller = defendingPlayer };
 
         // No StartCombat / DeclareAttackers — nothing to splice into.
@@ -340,10 +341,10 @@ public class CombatManagerTests
     [Fact]
     public void AddBlockingToken_AttackerNotInCombat_ReturnsNull()
     {
-        var activePlayer = new Player("Alice", 20);
-        var defendingPlayer = new Player("Bob", 20);
+        var activePlayer = _game.Alice;
+        var defendingPlayer = _game.Bob;
         var realAttacker = new Creature("Ogre", "2R", 3, 3) { Controller = activePlayer };
-        realAttacker.SetZone(ZoneType.Battlefield);
+        _game.Place(activePlayer, realAttacker);
         realAttacker.HasSummoningSickness = false;
         _combatManager.StartCombat(activePlayer);
         _combatManager.DeclareAttackers(activePlayer, new[]

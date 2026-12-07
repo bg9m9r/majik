@@ -4,16 +4,18 @@ using Majik.Core.Keywords;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 public class ScryTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     [Fact]
     public void Peek_ReturnsTopN()
     {
         var cards = new[] { Card("A"), Card("B"), Card("C"), Card("D") };
-        foreach (var c in cards) { _alice.Zones.Library.AddCard(c); c.SetZone(ZoneType.Library); }
+        foreach (var c in cards) { _game.Place(_alice, c, ZoneType.Library); }
 
         var top2 = ScryAction.Peek(_alice, 2);
 
@@ -24,7 +26,7 @@ public class ScryTests
     public void Apply_BottomsAll_LibraryReordersCorrectly()
     {
         var (a, b, c, d) = (Card("A"), Card("B"), Card("C"), Card("D"));
-        foreach (var x in new[] { a, b, c, d }) { _alice.Zones.Library.AddCard(x); x.SetZone(ZoneType.Library); }
+        foreach (var x in new[] { a, b, c, d }) { _game.Place(_alice, x, ZoneType.Library); }
 
         ScryAction.Apply(_alice, 2, new ScryAction.ScryDecision(
             ToBottom: new[] { a, b },
@@ -38,7 +40,7 @@ public class ScryTests
     public void Apply_KeepsTopReorder_ReversesIfRequested()
     {
         var (a, b, c, d) = (Card("A"), Card("B"), Card("C"), Card("D"));
-        foreach (var x in new[] { a, b, c, d }) { _alice.Zones.Library.AddCard(x); x.SetZone(ZoneType.Library); }
+        foreach (var x in new[] { a, b, c, d }) { _game.Place(_alice, x, ZoneType.Library); }
 
         ScryAction.Apply(_alice, 2, new ScryAction.ScryDecision(
             ToBottom: System.Array.Empty<ICard>(),
@@ -52,7 +54,7 @@ public class ScryTests
     public void Apply_PartitionMismatch_Throws()
     {
         var a = Card("A");
-        _alice.Zones.Library.AddCard(a); a.SetZone(ZoneType.Library);
+        _game.Place(_alice, a, ZoneType.Library); 
 
         var act = () => ScryAction.Apply(_alice, 1,
             new ScryAction.ScryDecision(

@@ -9,6 +9,7 @@ using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Players.Agents;
 
@@ -21,14 +22,10 @@ namespace Majik.Core.Tests.Players.Agents;
 /// </summary>
 public class MiracleAltCostProbeTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
-    private readonly Majik.Core.Stack.Stack _stack;
-
-    public MiracleAltCostProbeTests()
-    {
-        _stack = new Majik.Core.Stack.Stack(new Majik.Core.Events.EventBus());
-    }
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
+    private Majik.Core.Stack.Stack _stack => _game.Services.Stack;
 
     [Fact]
     public void CandidatesFor_WindowOpen_EmitsMiracleAltCost()
@@ -62,7 +59,7 @@ public class MiracleAltCostProbeTests
     {
         var terminus = TerminusFactory.Create(_alice);
         terminus.SetOwner(_alice);
-        terminus.SetZone(ZoneType.Graveyard);
+        _game.Place(_alice, terminus, ZoneType.Graveyard);
         terminus.GrantRuntimeMiracle(ManaCost.Parse(TerminusFactory.MiracleCostText));
 
         var probe = new MiracleAltCostProbe();
@@ -91,11 +88,10 @@ public class MiracleAltCostProbeTests
 
     // ── Helpers ──────────────────────────────────────────────────────────────
 
-    private static T InHand<T>(Player owner, T card) where T : Card
+    private T InHand<T>(Player owner, T card) where T : Card
     {
         card.SetOwner(owner);
-        card.SetZone(ZoneType.Hand);
-        owner.Zones.Hand.AddCard(card);
+        _game.Place(owner, card, ZoneType.Hand);
         return card;
     }
 

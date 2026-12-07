@@ -9,6 +9,7 @@ using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Cards;
 
@@ -32,8 +33,9 @@ namespace Majik.Core.Tests.Cards;
 /// </summary>
 public class ChampionOfTheParishTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     // -----------------------------------------------------------------------
     // ChampionOfTheParish — Identity + dispatch
@@ -80,7 +82,7 @@ public class ChampionOfTheParishTests
     public void ChampionOfTheParish_AnotherHumanEnters_GetsCounter()
     {
         var champion = ChampionOfTheParishFactory.Create(_alice);
-        champion.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, champion);
 
         // Another Human enters under Alice's control.
         var human = new Creature("Elite Vanguard", "{W}", 2, 1,
@@ -109,7 +111,7 @@ public class ChampionOfTheParishTests
     public void ChampionOfTheParish_NonHumanCreatureEnters_NoCounter()
     {
         var champion = ChampionOfTheParishFactory.Create(_alice);
-        champion.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, champion);
 
         // A non-Human creature enters.
         var bear = new Creature("Grizzly Bears", "{1}{G}", 2, 2);
@@ -133,7 +135,7 @@ public class ChampionOfTheParishTests
     public void ChampionOfTheParish_OpponentHumanEnters_NoCounter()
     {
         var champion = ChampionOfTheParishFactory.Create(_alice);
-        champion.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, champion);
 
         // Bob (opponent) controls a Human.
         var oppHuman = new Creature("Thalia, Guardian of Thraben", "{1}{W}", 2, 1,
@@ -158,7 +160,7 @@ public class ChampionOfTheParishTests
     public void ChampionOfTheParish_SelfEnters_DoesNotTrigger()
     {
         var champion = ChampionOfTheParishFactory.Create(_alice);
-        champion.SetZone(ZoneType.Hand);
+        _game.Place(_alice, champion, ZoneType.Hand);
 
         var trigger = champion.Abilities.OfType<TriggeredAbility>().Single();
         // Champion itself enters (e.g. from hand to battlefield).
@@ -216,22 +218,20 @@ public class ChampionOfTheParishTests
     public void ThaliaLieutenant_EtbSelf_TwoOtherHumans_BothGetCounters()
     {
         var lieutenant = ThaliaLieutenantFactory.Create(_alice);
-        lieutenant.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, lieutenant);
 
         // Two other Humans already on the battlefield.
         var human1 = new Creature("Champion of the Parish", "{W}", 1, 1,
             subtypes: new[] { CardSubtype.Human, CardSubtype.Soldier });
         human1.SetOwner(_alice);
         human1.SetController(_alice);
-        human1.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(human1);
+        _game.Place(_alice, human1);
 
         var human2 = new Creature("Thalia, Guardian of Thraben", "{1}{W}", 2, 1,
             subtypes: new[] { CardSubtype.Human, CardSubtype.Soldier });
         human2.SetOwner(_alice);
         human2.SetController(_alice);
-        human2.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(human2);
+        _game.Place(_alice, human2);
 
         // Execute the ETB-self trigger (first triggered ability).
         var etbSelfTrigger = lieutenant.Abilities.OfType<TriggeredAbility>().First();
@@ -249,14 +249,13 @@ public class ChampionOfTheParishTests
     public void ThaliaLieutenant_EtbSelf_NonHumanOnBattlefield_NotPumped()
     {
         var lieutenant = ThaliaLieutenantFactory.Create(_alice);
-        lieutenant.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, lieutenant);
 
         // A non-Human on the battlefield.
         var bear = new Creature("Grizzly Bears", "{1}{G}", 2, 2);
         bear.SetOwner(_alice);
         bear.SetController(_alice);
-        bear.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(bear);
+        _game.Place(_alice, bear);
 
         var etbSelfTrigger = lieutenant.Abilities.OfType<TriggeredAbility>().First();
         foreach (var effect in etbSelfTrigger.Effects) effect.Execute();
@@ -269,7 +268,7 @@ public class ChampionOfTheParishTests
     public void ThaliaLieutenant_EtbSelf_NoBoardPrior_NoCounters()
     {
         var lieutenant = ThaliaLieutenantFactory.Create(_alice);
-        lieutenant.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, lieutenant);
 
         // No other Humans — ETB effect should be a clean no-op.
         var etbSelfTrigger = lieutenant.Abilities.OfType<TriggeredAbility>().First();
@@ -289,7 +288,7 @@ public class ChampionOfTheParishTests
     public void ThaliaLieutenant_AnotherHumanEnters_LieutenantGetsCounter()
     {
         var lieutenant = ThaliaLieutenantFactory.Create(_alice);
-        lieutenant.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, lieutenant);
 
         var human = new Creature("Champion of the Parish", "{W}", 1, 1,
             subtypes: new[] { CardSubtype.Human, CardSubtype.Soldier });
@@ -316,7 +315,7 @@ public class ChampionOfTheParishTests
     public void ThaliaLieutenant_OpponentHumanEnters_NoCounter()
     {
         var lieutenant = ThaliaLieutenantFactory.Create(_alice);
-        lieutenant.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, lieutenant);
 
         var oppHuman = new Creature("Soldier", "{W}", 1, 1,
             subtypes: new[] { CardSubtype.Human });
@@ -342,7 +341,7 @@ public class ChampionOfTheParishTests
     {
         // Champion is already on the battlefield.
         var champion = ChampionOfTheParishFactory.Create(_alice);
-        champion.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, champion);
 
         // Thalia's Lieutenant (a Human) enters.
         var lieutenant = ThaliaLieutenantFactory.Create(_alice);
@@ -368,7 +367,7 @@ public class ChampionOfTheParishTests
     {
         // Thalia's Lieutenant is already on the battlefield.
         var lieutenant = ThaliaLieutenantFactory.Create(_alice);
-        lieutenant.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, lieutenant);
 
         // Champion of the Parish (a Human) enters.
         var champion = ChampionOfTheParishFactory.Create(_alice);

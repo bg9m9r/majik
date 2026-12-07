@@ -8,6 +8,7 @@ using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Players.Agents;
 
@@ -19,14 +20,10 @@ namespace Majik.Core.Tests.Players.Agents;
 /// </summary>
 public class EscapeAltCostProbeTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
-    private readonly Majik.Core.Stack.Stack _stack;
-
-    public EscapeAltCostProbeTests()
-    {
-        _stack = new Majik.Core.Stack.Stack(new Majik.Core.Events.EventBus());
-    }
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
+    private Majik.Core.Stack.Stack _stack => _game.Services.Stack;
 
     [Fact]
     public void CandidatesFor_InGraveyard_SufficientOthers_EmitsCandidate()
@@ -49,8 +46,7 @@ public class EscapeAltCostProbeTests
         // Phlage in hand, not graveyard — Escape not legal (CR 702.138a).
         var phlage = new Creature("Phlage, Titan of Fire's Fury", "{2}{R}{W}", 4, 4);
         phlage.SetOwner(_alice);
-        phlage.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(phlage);
+        _game.Place(_alice, phlage, ZoneType.Hand);
 
         var probe = new EscapeAltCostProbe(EscapeAltCostProbe.DefaultLookup);
         probe.CandidatesFor(phlage, _alice, Ctx()).Should().BeEmpty();
@@ -119,11 +115,10 @@ public class EscapeAltCostProbeTests
 
     // ── Helpers ──────────────────────────────────────────────────────────────
 
-    private static T InGrave<T>(Player owner, T card) where T : Card
+    private T InGrave<T>(Player owner, T card) where T : Card
     {
         card.SetOwner(owner);
-        card.SetZone(ZoneType.Graveyard);
-        owner.Zones.Graveyard.AddCard(card);
+        _game.Place(owner, card, ZoneType.Graveyard);
         return card;
     }
 

@@ -304,7 +304,7 @@ public class SuspendAlternativeCostTests
 
         // Creature dies → goes to graveyard. The effect self-deactivates
         // via IsActive(); Prune drops it.
-        _game.Place(_alice, grizzly, ZoneType.Graveyard);
+        _game.Services.Zones.MoveCard(grizzly, ZoneType.Battlefield, ZoneType.Graveyard);
         haste.IsActive().Should().BeFalse();
 
         effects.Prune();

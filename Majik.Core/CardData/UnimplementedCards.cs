@@ -22,6 +22,14 @@ public static class UnimplementedCards
     /// </summary>
     public static readonly IReadOnlyDictionary<string, Gap> Lines = new Dictionary<string, Gap>(StringComparer.Ordinal)
     {
+        // #4695 — errata (#4633 refresh): no longer a mana ability (CR 605.1a); the factory still builds one.
+        ["Chromatic Sphere"] = new(4695, "{1}, {T}, Sacrifice this artifact: Add one mana of any color. Draw a card. (Activate only as an instant.)"),
+        // #4696 — errata (#4633 refresh): "is a Werewolf" replaces its creature types (CR 205.1a); the factory only removes Human.
+        ["Werewolf Pack Leader"] = new(4696, "{3}{G}: Until end of turn, this creature has base power and toughness 5/3, gains trample, and is a Werewolf."),
+        // #4731 — a text-built creature's "destroy target land" enters trigger does nothing, or is not built.
+        ["Krenko's Buzzcrusher"] = new(4731, "When this creature enters, for each player, destroy up to one nonbasic land that player controls. For each land destroyed this way, its controller may search their library for a basic land card, put it onto the battlefield tapped, then shuffle."),
+        ["Sandworm"] = new(4731, "When this creature enters, destroy target land. Its controller may search their library for a basic land card, put it onto the battlefield tapped, then shuffle."),
+        ["White Orchid Phantom"] = new(4731, "When this creature enters, destroy up to one target nonbasic land. Its controller may search their library for a basic land card, put it onto the battlefield tapped, then shuffle."),
         // #4353 — the attack trigger's second mode is not built.
         ["Territorial Kavu"] = new(4353, "Exile up to one target card from a graveyard."),
         // #4354 — "has all activated abilities of" a changing card (CR 613.1f): the grant is not built.

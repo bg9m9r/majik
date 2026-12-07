@@ -6,6 +6,7 @@ using Majik.Core.Counters;
 using Majik.Core.Game;
 using Majik.Core.Players.Agents;
 using Majik.Core.Services;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.SpellTemplates.Templates.Counters;
 
@@ -52,7 +53,7 @@ public sealed class SupportTemplate : ISpellTemplate
             Modes: Array.Empty<string>(), HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest($"up to {n} target creatures", 0, n, Array.Empty<object>()),
+                TargetRequest.For(TargetSpec.Target($"up to {n} target creatures", 0, n)),
             },
             EffectFactory: p =>
             {

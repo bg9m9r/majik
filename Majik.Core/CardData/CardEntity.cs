@@ -1,9 +1,11 @@
+using Majik.Core.Rules;
+
 namespace Majik.Core.CardData;
 
 /// <summary>
 /// In-memory model for a single Scryfall card. Populated from the
 /// embedded <c>modern-cards.json.gz</c> resource at startup; one row per
-/// distinct card name across the Modern-legal pool. There is no database
+/// distinct card name across the pool (cards Modern has, banned ones included). There is no database
 /// behind this type — the previous EF-Core entity has been replaced with
 /// a plain POCO. See <see cref="EmbeddedCardRepository"/> for the loader.
 ///
@@ -57,11 +59,23 @@ public sealed class CardEntity
     /// words too, and has no parameters.</summary>
     public string Keywords { get; set; } = "[]";
 
-    /// <summary>Legalities as JSON object string. Retained as an empty
-    /// stub — the embedded pool is already filtered to Modern-legal, so
-    /// no per-format lookup is needed at runtime. Test fixtures that
-    /// initialize this field continue to compile.</summary>
-    public string Legalities { get; set; } = "{}";
+    /// <summary>Scryfall's legality per format: format name (<c>modern</c>,
+    /// <c>legacy</c>, ...) to <c>legal</c>, <c>restricted</c> or <c>banned</c>.
+    /// A format that is not listed does not have the card. Deck construction
+    /// reads it through <see cref="LegalityIn"/>. The loader gives an immutable
+    /// map that every game and every simulated copy shares.</summary>
+    public IReadOnlyDictionary<string, string> Legalities { get; set; } =
+        System.Collections.Frozen.FrozenDictionary<string, string>.Empty;
+
+    /// <summary>Whether a deck of <paramref name="format"/> may hold the card.</summary>
+    public CardLegality LegalityIn(GameFormat format) =>
+        Legalities.GetValueOrDefault(format.Key()) switch
+        {
+            "legal" => CardLegality.Legal,
+            "restricted" => CardLegality.Restricted,
+            "banned" => CardLegality.Banned,
+            _ => CardLegality.NotLegal,
+        };
 
     /// <summary>Whether the engine has a hand-written factory + binder
     /// pipeline for this card and does not refuse it. Computed from the card
@@ -81,7 +95,9 @@ public sealed class CardEntity
     public string? CollectorNumber { get; set; }
 
     // The fields below describe the card for the card-data tools (the refresh
-    // diff, the per-set report). No game rule reads them.
+    // diff, the per-set report), for clients and for the deck check. No rule of
+    // play reads them; whether a new card is playable reads FirstReleased and
+    // JoinedPool (NewCards).
 
     /// <summary>Scryfall Oracle id: the same card across printings, errata
     /// and renames.</summary>
@@ -106,9 +122,9 @@ public sealed class CardEntity
     /// actions and ability words, without parameters.</summary>
     public IReadOnlyList<string> ScryfallKeywords { get; set; } = [];
 
-    /// <summary>Modern legality: <c>legal</c>, <c>restricted</c> or
-    /// <c>banned</c>. Nothing refuses a card on it yet (#4639).</summary>
-    public string? Legality { get; set; }
+    /// <summary>Date of the refresh that brought the row into the pool,
+    /// <c>yyyy-MM-dd</c>; null for a card the pool had before 2026-12-07.</summary>
+    public string? JoinedPool { get; set; }
 
     /// <summary>The card's faces; empty for a single-faced card.</summary>
     public IReadOnlyList<CardEntityFace> Faces { get; set; } = [];

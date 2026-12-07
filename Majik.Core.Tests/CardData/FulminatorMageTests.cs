@@ -72,10 +72,11 @@ public class FulminatorMageTests
         var mage = FulminatorMageFactory.Create(_alice);
 
         var activated = mage.Abilities.OfType<ActivatedAbility>().Single();
-        activated.Costs.Should().BeEmpty(
-            because: "the only activation cost is sacrifice-self, which is " +
-                     "performed inline by the effect closure (same pattern as " +
-                     "Wasteland's sacrifice cost).");
+        // #4601 — the sacrifice is a real cost now (paid inside the effect it
+        // was skipped when a CR 608.2b recheck made the ability fizzle).
+        activated.Costs.Should().ContainSingle(
+            because: "the only activation cost is sacrifice-self (CR 602.2b)")
+            .Which.Should().BeOfType<Majik.Core.Costs.SacrificeSelfCost>();
         activated.TargetRequests.Should().HaveCount(1);
         activated.TargetRequests[0].MinTargets.Should().Be(1);
         activated.TargetRequests[0].MaxTargets.Should().Be(1);

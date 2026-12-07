@@ -14,6 +14,7 @@ using Majik.Core.Spells;
 using Majik.Core.StateMachine;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Cards;
 
@@ -35,18 +36,17 @@ namespace Majik.Core.Tests.Cards;
 /// </summary>
 public class WasCastFlagTests
 {
-    private readonly EventBus _bus = new();
-    private readonly ReplacementBus _replacements = new();
-    private readonly ZoneService _zones;
-    private readonly Majik.Core.Stack.Stack _stack;
+    private readonly TestGame _game = new();
+    private Majik.Core.Events.IEventBus _bus => _game.Services.EventBus;
+    private ReplacementBus _replacements => _game.Services.Replacements;
+    private ZoneService _zones => _game.Services.Zones;
+    private Majik.Core.Stack.Stack _stack => _game.Services.Stack;
     private readonly SpellCastFlow _flow;
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     public WasCastFlagTests()
     {
-        _zones = new ZoneService(_bus, _replacements);
-        _stack = new Majik.Core.Stack.Stack(_bus);
         _flow = new SpellCastFlow(_stack, _zones, _bus);
     }
 
@@ -83,8 +83,8 @@ public class WasCastFlagTests
     [Fact]
     public async Task CastingSpell_StampsWasCast_OnUnderlyingCard()
     {
-        var bear = new Creature("Bear", "{1}{G}", 2, 2) { Owner = _alice, Zone = ZoneType.Hand };
-        _alice.Zones.Hand.AddCard(bear);
+        var bear = new Creature("Bear", "{1}{G}", 2, 2) { Owner = _alice };
+        _game.Place(_alice, bear, ZoneType.Hand);
 
         bear.WasCast.Should().BeFalse("not yet cast");
 
@@ -104,8 +104,8 @@ public class WasCastFlagTests
     [Fact]
     public async Task CastingSpell_ThenResolving_KeepsWasCast_OnBattlefield()
     {
-        var bear = new Creature("Bear", "{1}{G}", 2, 2) { Owner = _alice, Zone = ZoneType.Hand };
-        _alice.Zones.Hand.AddCard(bear);
+        var bear = new Creature("Bear", "{1}{G}", 2, 2) { Owner = _alice };
+        _game.Place(_alice, bear, ZoneType.Hand);
 
         var agent = new ScriptedAgent();
         agent.QueueMana(ManaPayment.Empty);
@@ -134,8 +134,8 @@ public class WasCastFlagTests
     {
         // "Show and Tell" puts a card from hand onto the battlefield
         // without casting — the card never goes through SpellCastFlow.
-        var bear = new Creature("Bear", "{1}{G}", 2, 2) { Owner = _alice, Zone = ZoneType.Hand };
-        _alice.Zones.Hand.AddCard(bear);
+        var bear = new Creature("Bear", "{1}{G}", 2, 2) { Owner = _alice };
+        _game.Place(_alice, bear, ZoneType.Hand);
 
         // Direct zone move — simulates Show and Tell / Sneak Attack /
         // Through the Breach / Aether Vial.
@@ -152,8 +152,8 @@ public class WasCastFlagTests
         // Reanimate: card already in graveyard, moved onto the battlefield
         // by a separate spell (Reanimate / Animate Dead / Living Death).
         // The reanimated card never re-enters SpellCastFlow.
-        var bear = new Creature("Bear", "{1}{G}", 2, 2) { Owner = _alice, Zone = ZoneType.Graveyard };
-        _alice.Zones.Graveyard.AddCard(bear);
+        var bear = new Creature("Bear", "{1}{G}", 2, 2) { Owner = _alice };
+        _game.Place(_alice, bear, ZoneType.Graveyard);
 
         _zones.MoveCard(bear, ZoneType.Graveyard, ZoneType.Battlefield, _alice);
 
@@ -169,8 +169,8 @@ public class WasCastFlagTests
     [Fact]
     public void LtbToGraveyard_ClearsWasCast()
     {
-        var bear = new Creature("Bear", "{1}{G}", 2, 2) { Owner = _alice, Zone = ZoneType.Battlefield };
-        _alice.Zones.Battlefield.AddCard(bear);
+        var bear = new Creature("Bear", "{1}{G}", 2, 2) { Owner = _alice };
+        _game.Place(_alice, bear);
         bear.SetWasCast(true);
 
         _zones.MoveCard(bear, ZoneType.Battlefield, ZoneType.Graveyard, _alice);
@@ -182,8 +182,8 @@ public class WasCastFlagTests
     [Fact]
     public void LtbToExile_ClearsWasCast()
     {
-        var bear = new Creature("Bear", "{1}{G}", 2, 2) { Owner = _alice, Zone = ZoneType.Battlefield };
-        _alice.Zones.Battlefield.AddCard(bear);
+        var bear = new Creature("Bear", "{1}{G}", 2, 2) { Owner = _alice };
+        _game.Place(_alice, bear);
         bear.SetWasCast(true);
 
         _zones.MoveCard(bear, ZoneType.Battlefield, ZoneType.Exile, _alice);
@@ -194,8 +194,8 @@ public class WasCastFlagTests
     [Fact]
     public void LtbToHand_ClearsWasCast()
     {
-        var bear = new Creature("Bear", "{1}{G}", 2, 2) { Owner = _alice, Zone = ZoneType.Battlefield };
-        _alice.Zones.Battlefield.AddCard(bear);
+        var bear = new Creature("Bear", "{1}{G}", 2, 2) { Owner = _alice };
+        _game.Place(_alice, bear);
         bear.SetWasCast(true);
 
         _zones.MoveCard(bear, ZoneType.Battlefield, ZoneType.Hand, _alice);
@@ -208,8 +208,8 @@ public class WasCastFlagTests
     {
         // Card moves Stack → Battlefield (the cast → resolution path).
         // This is NOT a battlefield exit; WasCast must survive.
-        var bear = new Creature("Bear", "{1}{G}", 2, 2) { Owner = _alice, Zone = ZoneType.Stack };
-        _alice.Zones.Stack.AddCard(bear);
+        var bear = new Creature("Bear", "{1}{G}", 2, 2) { Owner = _alice };
+        _game.Place(_alice, bear, ZoneType.Stack);
         bear.SetWasCast(true);
 
         _zones.MoveCard(bear, ZoneType.Stack, ZoneType.Battlefield, _alice);
@@ -227,8 +227,8 @@ public class WasCastFlagTests
     [Fact]
     public void EtbHandler_SeesWasCastTrue_OnCastEntry()
     {
-        var bear = new Creature("Bear", "{1}{G}", 2, 2) { Owner = _alice, Zone = ZoneType.Stack };
-        _alice.Zones.Stack.AddCard(bear);
+        var bear = new Creature("Bear", "{1}{G}", 2, 2) { Owner = _alice };
+        _game.Place(_alice, bear, ZoneType.Stack);
         bear.SetWasCast(true);
 
         bool? observed = null;
@@ -249,8 +249,8 @@ public class WasCastFlagTests
     [Fact]
     public void EtbHandler_SeesWasCastFalse_OnNonCastEntry()
     {
-        var bear = new Creature("Bear", "{1}{G}", 2, 2) { Owner = _alice, Zone = ZoneType.Graveyard };
-        _alice.Zones.Graveyard.AddCard(bear);
+        var bear = new Creature("Bear", "{1}{G}", 2, 2) { Owner = _alice };
+        _game.Place(_alice, bear, ZoneType.Graveyard);
         // No SetWasCast(true) — this is a non-cast (reanimate) path.
 
         bool? observed = null;
@@ -275,8 +275,8 @@ public class WasCastFlagTests
     [Fact]
     public void ZoneMoveIntent_WasCast_MirrorsCardWasCast()
     {
-        var bear = new Creature("Bear", "{1}{G}", 2, 2) { Owner = _alice, Zone = ZoneType.Stack };
-        _alice.Zones.Stack.AddCard(bear);
+        var bear = new Creature("Bear", "{1}{G}", 2, 2) { Owner = _alice };
+        _game.Place(_alice, bear, ZoneType.Stack);
         bear.SetWasCast(true);
 
         ZoneMoveIntent? observedIntent = null;
@@ -303,8 +303,8 @@ public class WasCastFlagTests
     [Fact]
     public void ZoneMoveIntent_WasCast_False_ForNonCastEntry()
     {
-        var bear = new Creature("Bear", "{1}{G}", 2, 2) { Owner = _alice, Zone = ZoneType.Graveyard };
-        _alice.Zones.Graveyard.AddCard(bear);
+        var bear = new Creature("Bear", "{1}{G}", 2, 2) { Owner = _alice };
+        _game.Place(_alice, bear, ZoneType.Graveyard);
 
         ZoneMoveIntent? observedIntent = null;
         _replacements.Register(new LambdaReplacement<ZoneMoveIntent>(
@@ -337,8 +337,7 @@ public class WasCastFlagTests
     public void TheOneRing_EtbEffect_NoOp_WhenNotCast()
     {
         var ring = TheOneRingFactory.Create(_alice);
-        _alice.Zones.Battlefield.AddCard(ring);
-        ring.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, ring);
         // WasCast = false (Show-and-Tell-style entry).
 
         var etb = ring.Abilities.OfType<TriggeredAbility>()
@@ -360,8 +359,7 @@ public class WasCastFlagTests
     public void TheOneRing_EtbEffect_RunsBody_WhenCast()
     {
         var ring = TheOneRingFactory.Create(_alice);
-        _alice.Zones.Battlefield.AddCard(ring);
-        ring.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, ring);
         ring.SetWasCast(true); // simulate a real cast path landing on the battlefield
 
         var etb = ring.Abilities.OfType<TriggeredAbility>()
@@ -382,8 +380,8 @@ public class WasCastFlagTests
     [Fact]
     public async Task CastResolveLtbRecast_ResetsAndReapplies_WasCast()
     {
-        var bear = new Creature("Bear", "{1}{G}", 2, 2) { Owner = _alice, Zone = ZoneType.Hand };
-        _alice.Zones.Hand.AddCard(bear);
+        var bear = new Creature("Bear", "{1}{G}", 2, 2) { Owner = _alice };
+        _game.Place(_alice, bear, ZoneType.Hand);
 
         var agent = new ScriptedAgent();
         agent.QueueMana(ManaPayment.Empty);
