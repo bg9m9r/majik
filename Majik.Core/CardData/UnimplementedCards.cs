@@ -4,7 +4,7 @@ namespace Majik.Core.CardData;
 /// #4156 — cards with printed text the engine does not run, outside the
 /// spell lists (<see cref="SpellTemplates.PartialTemplateBinds"/>,
 /// <see cref="UnsupportedSpells"/>). Read only through
-/// <see cref="CardImplementation"/>. Both lists are shrink-only and guarded
+/// <see cref="CardImplementation"/>. Every list is shrink-only and guarded
 /// against the built-in decks: an entry leaves when its item is fixed.
 /// </summary>
 public static class UnimplementedCards
@@ -105,65 +105,112 @@ public static class UnimplementedCards
         || (name.IndexOf(" // ", StringComparison.Ordinal) is var i and > 0
             && Lines.TryGetValue(name[..i], out gap!));
 
+    /// <summary>#4859 — the cast keywords with no item of their own yet.</summary>
+    public const int CastKeywordsNeverOffered = 4859;
+
     /// <summary>
-    /// Cards that are not playable because a printed way to cast them (or,
-    /// for ninjutsu, to put them onto the battlefield) is never offered.
-    /// Owner decision, 2026-12-07 (#4825): such a card is refused like every
-    /// partly working card, by <see cref="CardImplementation.IsPlayable(string?, out string?)"/>;
-    /// it is no longer playable for its mana cost with a notice (the older
-    /// #4156 reading). One item per mechanism. Shrink-only: an entry leaves
-    /// when its way to cast works in a real game.
+    /// Keywords for a way to cast a card (or, for ninjutsu, to put it onto
+    /// the battlefield from hand) that a player is never offered, each with
+    /// the item that builds it. Owner decision, 2026-12-07 (#4825 and #4847):
+    /// a card that prints one is refused like every partly working card, by
+    /// <see cref="CardImplementation.IsPlayable(string?, out string?)"/>; it
+    /// is not playable for its mana cost with the keyword missing. The cards
+    /// are not listed: <see cref="PrintedCastWays"/> reads the keyword lines
+    /// of the card data (CR 702.1), so a new card with the keyword is refused
+    /// without an entry anywhere. Shrink-only: a keyword leaves when a real
+    /// game offers it, and every card that prints it is playable again.
+    /// <para>What a player is offered is one cast option
+    /// (<c>Majik.Core.Api.CastOptions</c>: the mana cost, flashback, a pitch
+    /// cost, a cast from exile, a back face, kicker, evoke, spectacle,
+    /// suspend, a split half, fuse, an adventure), what the cast itself asks
+    /// (convoke, gift, escalate, modes, X) and what needs no choice
+    /// (affinity). A keyword is listed when it is none of those:</para>
+    /// <list type="bullet">
+    /// <item>an alternative cost, or a cast from another zone, with no cast
+    /// option (dash, CR 702.109; overload, CR 702.96; foretell, CR 702.143;
+    /// morph, CR 702.37; aftermath, CR 702.127; plot, CR 702.170, a special
+    /// action from hand);</item>
+    /// <item>an optional additional cost no cast option carries (replicate,
+    /// CR 702.56; multikicker, CR 702.33c; buyback, CR 702.27; offspring,
+    /// CR 702.175), though a factory may build the cost and its effect for a
+    /// caller that never adds it;</item>
+    /// <item>ninjutsu (CR 702.49), an ability activated from hand: only
+    /// abilities of permanents are offered.</item>
+    /// </list>
+    /// Delve, improvise, escape and splice are not offered to a player either
+    /// but are not listed: built-in decks hold cards that print them, so
+    /// refusing those is the owner's decision (#4860).
+    /// </summary>
+    public static readonly IReadOnlyDictionary<string, int> CastWayKeywords = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase)
+    {
+        ["Warp"] = 4162,
+        ["Dash"] = 4163,
+        ["Offspring"] = 4164,
+        ["Ninjutsu"] = 4166,
+        ["Impending"] = 4167,
+        ["Replicate"] = 4168,
+        ["Plot"] = 3606,
+        ["Sneak"] = 4447,
+        // #4859 — alternative costs and casts from another zone.
+        ["Aftermath"] = CastKeywordsNeverOffered,
+        ["Awaken"] = CastKeywordsNeverOffered,
+        ["Bestow"] = CastKeywordsNeverOffered,
+        ["Blitz"] = CastKeywordsNeverOffered,
+        ["Cleave"] = CastKeywordsNeverOffered,
+        ["Disguise"] = CastKeywordsNeverOffered,
+        ["Disturb"] = CastKeywordsNeverOffered,
+        ["Emerge"] = CastKeywordsNeverOffered,
+        ["Foretell"] = CastKeywordsNeverOffered,
+        ["Freerunning"] = CastKeywordsNeverOffered,
+        ["Harmonize"] = CastKeywordsNeverOffered,
+        ["Jump-start"] = CastKeywordsNeverOffered,
+        ["Mayhem"] = CastKeywordsNeverOffered,
+        ["Megamorph"] = CastKeywordsNeverOffered,
+        ["Miracle"] = CastKeywordsNeverOffered,
+        ["Morph"] = CastKeywordsNeverOffered,
+        ["Mutate"] = CastKeywordsNeverOffered,
+        ["Overload"] = CastKeywordsNeverOffered,
+        ["Prototype"] = CastKeywordsNeverOffered,
+        ["Prowl"] = CastKeywordsNeverOffered,
+        ["Retrace"] = CastKeywordsNeverOffered,
+        ["Surge"] = CastKeywordsNeverOffered,
+        ["Web-slinging"] = CastKeywordsNeverOffered,
+        // #4859 — optional additional costs.
+        ["Bargain"] = CastKeywordsNeverOffered,
+        ["Buyback"] = CastKeywordsNeverOffered,
+        ["Casualty"] = CastKeywordsNeverOffered,
+        ["Conspire"] = CastKeywordsNeverOffered,
+        ["Entwine"] = CastKeywordsNeverOffered,
+        ["Multikicker"] = CastKeywordsNeverOffered,
+    };
+
+    /// <summary>The never-offered way to cast the card named
+    /// <paramref name="name"/> prints: its keyword
+    /// (<see cref="CastWayKeywords"/>, read from the card data), else its
+    /// entry on <see cref="CastWays"/>.</summary>
+    public static bool TryGetCastWay(string name, out Gap way)
+    {
+        if (PrintedCastWays.Of(name) is { } keyword)
+        {
+            way = keyword;
+            return true;
+        }
+        return CastWays.TryGetValue(name, out way!);
+    }
+
+    /// <summary>
+    /// Cards that are not playable because a printed way to cast them that
+    /// has no keyword is never offered (a keyword is on
+    /// <see cref="CastWayKeywords"/>). Owner decision, 2026-12-07 (#4825):
+    /// such a card is refused like every partly working card; it is no
+    /// longer playable for its mana cost with a notice (the older #4156
+    /// reading). Shrink-only: an entry leaves when its way to cast works in
+    /// a real game.
     /// </summary>
     public static readonly IReadOnlyDictionary<string, Gap> CastWays = new Dictionary<string, Gap>(StringComparer.Ordinal)
     {
-        ["Pinnacle Emissary"] = new(4162, "Warp"),
-        ["Quantum Riddler"] = new(4162, "Warp"),
-        ["Ragavan, Nimble Pilferer"] = new(4163, "Dash"),
-        ["Thundertrap Trainer"] = new(4164, "Offspring"),
-        ["Kaito, Bane of Nightmares"] = new(4166, "Ninjutsu"),
-        ["Overlord of the Balemurk"] = new(4167, "Impending"),
-        ["Consign to Memory"] = new(4168, "Replicate"),
         ["Disrupting Shoal"] = new(4169, "Its alternative cost (exile a blue card with mana value X from your hand)"),
         ["Nourishing Shoal"] = new(4169, "Its alternative cost (exile a green card with mana value X from your hand)"),
         ["Allosaurus Rider"] = new(4169, "Its alternative cost (exile two green cards from your hand)"),
-        ["Slickshot Show-Off"] = new(3606, "Plot"),
-        // #4166 — ninjutsu, the only way these put themselves attacking (#4431 guard).
-        ["Azra Smokeshaper"] = new(4166, "Ninjutsu"),
-        ["Biting-Palm Ninja"] = new(4166, "Ninjutsu"),
-        ["Blade-Blizzard Kitsune"] = new(4166, "Ninjutsu"),
-        ["Coiling Stalker"] = new(4166, "Ninjutsu"),
-        ["Covert Technician"] = new(4166, "Ninjutsu"),
-        ["Dokuchi Shadow-Walker"] = new(4166, "Ninjutsu"),
-        ["Dokuchi Silencer"] = new(4166, "Ninjutsu"),
-        ["Fallen Shinobi"] = new(4166, "Ninjutsu"),
-        ["Higure, the Still Wind"] = new(4166, "Ninjutsu"),
-        ["Ingenious Infiltrator"] = new(4166, "Ninjutsu"),
-        ["Ink-Eyes, Servant of Oni"] = new(4166, "Ninjutsu"),
-        ["Kappa Tech-Wrecker"] = new(4166, "Ninjutsu"),
-        ["Mist-Syndicate Naga"] = new(4166, "Ninjutsu"),
-        ["Mistblade Shinobi"] = new(4166, "Ninjutsu"),
-        ["Moon-Circuit Hacker"] = new(4166, "Ninjutsu"),
-        ["Moonblade Shinobi"] = new(4166, "Ninjutsu"),
-        ["Moonsnare Specialist"] = new(4166, "Ninjutsu"),
-        ["Mukotai Ambusher"] = new(4166, "Ninjutsu"),
-        ["Nashi, Moon Sage's Scion"] = new(4166, "Ninjutsu"),
-        ["Nezumi Prowler"] = new(4166, "Ninjutsu"),
-        ["Ninja of the Deep Hours"] = new(4166, "Ninjutsu"),
-        ["Ninja of the New Moon"] = new(4166, "Ninjutsu"),
-        ["Okiba-Gang Shinobi"] = new(4166, "Ninjutsu"),
-        ["Prosperous Thief"] = new(4166, "Ninjutsu"),
-        ["Silver-Fur Master"] = new(4166, "Ninjutsu"),
-        ["Skullsnatcher"] = new(4166, "Ninjutsu"),
-        ["Spring-Leaf Avenger"] = new(4166, "Ninjutsu"),
-        ["Thousand-Faced Shadow"] = new(4166, "Ninjutsu"),
-        ["Throat Slitter"] = new(4166, "Ninjutsu"),
-        ["Walker of Secret Ways"] = new(4166, "Ninjutsu"),
-        // #4447 — sneak.
-        ["Foot Ninjas"] = new(4447, "Sneak"),
-        ["Leonardo, Cutting Edge"] = new(4447, "Sneak"),
-        ["Oroku Saki, Shredder Rising"] = new(4447, "Sneak"),
-        ["Shredder, Unrelenting"] = new(4447, "Sneak"),
-        ["Splinter, Hamato Yoshi"] = new(4447, "Sneak"),
-        ["The Last Ronin's Technique"] = new(4447, "Sneak"),
     };
 }

@@ -9,10 +9,15 @@ namespace Majik.Core.Api.Tests;
 
 /// <summary>
 /// #4825 — owner decision, 2026-12-07: a card with a printed way to cast
-/// that the engine never offers (<see cref="UnimplementedCards.CastWays"/>:
-/// warp, dash, sneak and the others) or a printed flashback cost it cannot
-/// pay (CR 702.34a) is refused, like every partly working card. It is no
-/// longer playable for its mana cost with a notice (the older #4156 reading).
+/// that the engine never offers (warp, dash, sneak and the others) or a
+/// printed flashback cost it cannot pay (CR 702.34a) is refused, like every
+/// partly working card. It is no longer playable for its mana cost with a
+/// notice (the older #4156 reading).
+/// <para>#4847 — the same decision for every card that prints one of those
+/// keywords: the refusal is by keyword, read from the card data
+/// (<see cref="UnimplementedCards.CastWayKeywords"/>), not by card name;
+/// <see cref="UnimplementedCards.CastWays"/> keeps only the ways to cast
+/// that have no keyword.</para>
 /// </summary>
 public class MissingCastWaysAreRefusedTests
 {
@@ -22,13 +27,49 @@ public class MissingCastWaysAreRefusedTests
     /// In a real game, with mana for its mana cost in the pool, the cast of a
     /// card of each mechanism is refused: nothing goes on the stack, no spell
     /// is cast and the card stays in the hand. Lightning Bolt, cast next from
-    /// the same pool, is not refused.
+    /// the same pool, is not refused. One card of each keyword that no list
+    /// names (#4847), and three that #4825 listed by name. Not here: awaken,
+    /// cleave and conspire (no card that prints them is otherwise castable),
+    /// aftermath (a split card, below), miracle and entwine (their only
+    /// castable cards need X or modes); the pool guards cover those.
     /// </summary>
     [Theory]
+    [InlineData("Starfield Vocalist", "Warp", 4162)]
+    [InlineData("Zurgo Bellstriker", "Dash", 4163)]
+    [InlineData("Manifold Mouse", "Offspring", 4164)]
+    [InlineData("Ninja of the Deep Hours", "Ninjutsu", 4166)]
+    [InlineData("Overlord of the Hauntwoods", "Impending", 4167)]
+    [InlineData("Train of Thought", "Replicate", 4168)]
+    [InlineData("Slickshot Lockpicker", "Plot", 3606)]
+    [InlineData("Leonardo, Sewer Samurai", "Sneak", 4447)]
     [InlineData("Pinnacle Emissary", "Warp", 4162)]
     [InlineData("Ragavan, Nimble Pilferer", "Dash", 4163)]
     [InlineData("Leonardo, Cutting Edge", "Sneak", 4447)]
-    public async Task ACardWhoseWayToCastIsNeverOffered_IsRefused_InARealGame(string name, string way, int item)
+    // #4859 — the other keywords a player is never offered.
+    [InlineData("Boon Satyr", "Bestow", 4859)]
+    [InlineData("Girder Goons", "Blitz", 4859)]
+    [InlineData("Basilica Stalker", "Disguise", 4859)]
+    [InlineData("Baithook Angler", "Disturb", 4859)]
+    [InlineData("Abundant Maw", "Emerge", 4859)]
+    [InlineData("Augury Raven", "Foretell", 4859)]
+    [InlineData("Brotherhood Ambushers", "Freerunning", 4859)]
+    [InlineData("Mammoth Bellow", "Harmonize", 4859)]
+    [InlineData("Radical Idea", "Jump-start", 4859)]
+    [InlineData("Raging Goblinoids", "Mayhem", 4859)]
+    [InlineData("Aerie Bowmasters", "Megamorph", 4859)]
+    [InlineData("Abzan Guide", "Morph", 4859)]
+    [InlineData("Cavern Whisperer", "Mutate", 4859)]
+    [InlineData("Mind Rake", "Overload", 4859, true)]
+    [InlineData("Combat Thresher", "Prototype", 4859)]
+    [InlineData("Earwig Squad", "Prowl", 4859)]
+    [InlineData("Call the Skybreaker", "Retrace", 4859)]
+    [InlineData("Goblin Freerunner", "Surge", 4859)]
+    [InlineData("Spider-UK", "Web-slinging", 4859)]
+    [InlineData("Hamlet Glutton", "Bargain", 4859)]
+    [InlineData("Whispers of the Muse", "Buyback", 4859)]
+    [InlineData("A Little Chat", "Casualty", 4859)]
+    [InlineData("Everflowing Chalice", "Multikicker", 4859)]
+    public async Task ACardWhoseWayToCastIsNeverOffered_IsRefused_InARealGame(string name, string way, int item, bool targetsOpponent = false)
     {
         var game = new TestGame();
         var alice = game.Alice;
@@ -37,7 +78,9 @@ public class MissingCastWaysAreRefusedTests
         foreach (var colour in new[] { "WWW", "UUU", "BBB", "RRR", "GGG" }) game.AddMana(alice, colour);
         var cast = game.Record<SpellCastEvent>();
 
-        (await game.CastAsync(alice, card)).Should().BeFalse($"{way} is never offered, so {name} is refused");
+        var targets = targetsOpponent ? new object[] { game.Bob } : [];
+
+        (await game.CastAsync(alice, card, targets)).Should().BeFalse($"{way} is never offered, so {name} is refused");
 
         game.Services.Stack.Count.Should().Be(0, "a refused cast puts nothing on the stack");
         cast.Should().BeEmpty("a refused cast is not a cast");
@@ -48,6 +91,32 @@ public class MissingCastWaysAreRefusedTests
 
         (await game.CastAsync(alice, bolt, game.Bob)).Should().BeTrue("the control spell is cast from the same pool");
         cast.Should().ContainSingle().Which.Spell.Card.Should().BeSameAs(bolt);
+    }
+
+    /// <summary>
+    /// CR 702.127a, 709.3 — a split card is cast as one of its halves, so it
+    /// has no cast for the whole card to refuse: with mana for both halves in
+    /// the pool, a player is offered no way to cast a card with aftermath
+    /// (the half cast from the graveyard is never offered, #4859), while the
+    /// control spell is offered.
+    /// </summary>
+    [Fact]
+    public void ASplitCardWithAftermath_IsOfferedNoWayToCast_InARealGame()
+    {
+        using var game = new TestGame();
+        var alice = game.Alice;
+        var split = game.Place(alice, "Driven // Despair", ZoneType.Hand);
+        var bolt = game.Place(alice, "Lightning Bolt", ZoneType.Hand);
+        foreach (var colour in new[] { "WWW", "UUU", "BBB", "RRR", "GGG" }) game.AddMana(alice, colour);
+        game.SetTurn(alice);
+
+        var offered = PriorityLegalActions.Build(game.Context(alice));
+
+        offered.CastableCardIds.Should().Contain(bolt.InstanceId, "the control spell is offered from the same pool");
+        offered.CastableCardIds.Should().NotContain(split.InstanceId);
+        (offered.CastOptions ?? []).Where(o => o.CardInstanceId == split.InstanceId).Should().BeEmpty("neither half is offered");
+        CardImplementation.IsPlayable(split, out var reason).Should().BeFalse();
+        reason.Should().Contain("Driven // Despair").And.Contain("Aftermath").And.Contain("#4859");
     }
 
     /// <summary>
@@ -133,16 +202,142 @@ public class MissingCastWaysAreRefusedTests
         }
     }
 
+    /// <summary>The keyword lines of the listed keywords, found without the
+    /// engine's keyword parser: a line that is the keyword alone ("Retrace"),
+    /// or starts with it and goes on with its cost ("Dash {1}{R}",
+    /// "Impending 4—{1}{G}{G}", "Casualty 2", "Emerge from artifact {6}{U}").
+    /// A sentence that gives the keyword to other cards or uses the word
+    /// ("it becomes plotted", "Dash costs you pay cost {2} less") is not one.</summary>
+    private static readonly System.Text.RegularExpressions.Regex KeywordLine = new(
+        "^(?<keyword>" + string.Join("|", UnimplementedCards.CastWayKeywords.Keys) + @")(?:$| (?:\d+|X)\b| ?—| (?:from \w+ )?\{)",
+        System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.Multiline);
+
+    private static readonly System.Text.RegularExpressions.Regex ReminderText = new(@"[ ]*\([^()]*\)");
+
+    private static IEnumerable<string> Texts(CardEntity card) =>
+        card.Faces.Select(f => f.OracleText).Prepend(card.OracleText).Where(t => t is not null)
+            .Select(t => ReminderText.Replace(t!, "").Replace("\r", ""));
+
+    /// <summary>The name a game builds the card under: a split card keeps
+    /// both names, any other card with two faces has its front face's.</summary>
+    private static string BuiltName(CardEntity card) =>
+        card.Layout == "split" ? card.Name : card.Name.Split(" // ")[0];
+
+    private static IReadOnlyList<CardEntity> PoolCardsWithAKeywordLine() =>
+        Repo.Search(q: null, implementedOnly: false, limit: int.MaxValue)
+            .Where(c => Texts(c).Any(KeywordLine.IsMatch)).ToList();
+
+    /// <summary>
+    /// Guard (#4847): the refusal is a rule over the card data, so it holds
+    /// for the whole pool with no card named. Every card with a keyword line
+    /// of a listed keyword is refused by name with the keyword's item (so the
+    /// card pool reports it as not implemented) and as a game builds it (deck
+    /// validation); and the rule refuses no other card: a card that only
+    /// gives the keyword to other cards, or makes a card plotted, is not
+    /// refused for it. A new card printed with the keyword is refused the
+    /// day it joins the pool.
+    /// </summary>
+    [Fact]
+    public void EveryPoolCardThatPrintsAListedKeyword_IsRefused_AndNoOtherCardIs()
+    {
+        var printing = PoolCardsWithAKeywordLine();
+        var names = printing.Select(c => c.Name).ToList();
+        foreach (var keyword in UnimplementedCards.CastWayKeywords.Keys)
+            printing.Should().Contain(c => Texts(c).Any(t => KeywordLine.Matches(t).Any(m => m.Groups["keyword"].Value.Equals(keyword, StringComparison.OrdinalIgnoreCase))),
+                $"the pool has cards that print {keyword}; a keyword no card prints is not listed");
+
+        var refusedByTheRule = Repo.Search(q: null, implementedOnly: false, limit: int.MaxValue)
+            .Where(c => UnimplementedCards.TryGetCastWay(c.Name, out _) && !UnimplementedCards.CastWays.ContainsKey(c.Name))
+            .Select(c => c.Name).ToList();
+        refusedByTheRule.Should().BeEquivalentTo(names,
+            "the keyword rule refuses the cards that print the keyword on a line of its own, and only those");
+
+        var byDeckValidation = CardPlayability.NotPlayableIn(names, Repo).Select(r => r.Name).ToHashSet(StringComparer.Ordinal);
+        foreach (var card in printing)
+        {
+            var name = card.Name;
+            UnimplementedCards.TryGetCastWay(name, out var way).Should().BeTrue(name);
+            UnimplementedCards.CastWayKeywords[way.Text].Should().Be(way.Issue, name);
+            card.ScryfallKeywords.Should().Contain(way.Text, $"the card data lists {way.Text} for {name}");
+            CardImplementation.IsPlayable(name, out _).Should().BeFalse(name);
+            Repo.IsImplemented(name).Should().BeFalse(name);
+            byDeckValidation.Should().Contain(n => n == name || n == BuiltName(card), $"deck validation refuses {name}");
+        }
+        // Not a keyword line: the card gives plot to other cards, or plots one.
+        foreach (var name in new[] { "Fblthp, Lost on the Range", "Aven Interrupter" })
+            UnimplementedCards.TryGetCastWay(name, out _).Should().BeFalse(name);
+    }
+
+    /// <summary>
+    /// Guard (#4847): a keyword is listed because a player is never offered
+    /// it. In a real game, with every card of the pool that prints a listed
+    /// keyword in hand and mana for all of it, the ways to cast the game
+    /// builds (before any refusal) hold none for a listed keyword: no option
+    /// of that kind, with that label, alternative cost or additional cost.
+    /// The day a keyword is offered this fails, and the keyword leaves the
+    /// list, which makes every card that prints it playable again.
+    /// </summary>
+    [Fact]
+    public void NoListedKeyword_IsOfferedForAnyCardThatPrintsIt_InARealGame()
+    {
+        typeof(CastOptions).GetFields().Where(f => f.IsLiteral && f.Name.EndsWith("Kind", StringComparison.Ordinal))
+            .Select(f => (string)f.GetRawConstantValue()!)
+            .Where(UnimplementedCards.CastWayKeywords.ContainsKey).Should().BeEmpty(
+                "a keyword with a cast option kind is offered: it leaves CastWayKeywords");
+
+        using var game = new TestGame();
+        var alice = game.Alice;
+        // In hand, and in the graveyard for the keywords cast from there
+        // (aftermath, disturb, jump-start, retrace, harmonize, mayhem).
+        var inHand = PoolCardsWithAKeywordLine()
+            .SelectMany(c => new[] { ZoneType.Hand, ZoneType.Graveyard }.Select(zone => game.Place(alice, BuiltName(c), zone).InstanceId))
+            .ToHashSet();
+        inHand.Count.Should().BeGreaterThan(150);
+        foreach (var colour in new[] { "W", "U", "B", "R", "G" }) game.AddMana(alice, string.Concat(Enumerable.Repeat(colour, 12)));
+        game.SetTurn(alice);
+
+        var options = CastOptions.Candidates(alice, game.Context(alice)).Where(o => inHand.Contains(o.Card.InstanceId)).ToList();
+
+        options.Select(o => o.Card.InstanceId).Distinct().Count().Should().BeGreaterThan(150, "the cards are castable for their mana cost, so the options are built");
+        // A pitch option's label names another card, and a card's name may
+        // hold a keyword's word (Aquamorph Entity): names are left out.
+        var offered = options.Where(o => new[] { o.Kind, o.Kind == CastOptions.PitchKind ? null : o.Label.Replace(o.Card.Name, ""), o.Alternative?.GetType().Name }
+                .Concat((o.Additional ?? []).Select(a => a.GetType().Name))
+                .Any(text => text is not null && UnimplementedCards.CastWayKeywords.Keys.Any(k => text.Contains(k, StringComparison.OrdinalIgnoreCase))))
+            .Select(o => $"{o.Card.Name}: {o.Kind} ({o.Label})").ToList();
+        offered.Should().BeEmpty("no way to cast for a listed keyword is built for a player");
+    }
+
+    /// <summary>
+    /// Shrink-only: the keyword list only falls, or stays level. A keyword
+    /// leaves when a real game offers it (lower the number with it); a new
+    /// keyword refuses cards that are playable today, so it needs the owner's
+    /// decision. Raised once, from none, by the owner's decision of
+    /// 2026-12-07 (#4847): the eight keywords of the 44 cards #4825 listed by
+    /// name, and the 29 other cast keywords a player is never offered
+    /// (#4859).
+    /// </summary>
+    [Fact]
+    public void TheKeywordList_OnlyShrinks()
+    {
+        const int ceiling = 37;
+        UnimplementedCards.CastWayKeywords.Count.Should().BeLessThanOrEqualTo(ceiling,
+            "a keyword is not added without the owner's decision");
+        UnimplementedCards.CastWayKeywords.Count.Should().BeGreaterThanOrEqualTo(ceiling,
+            "lower the ceiling when a keyword leaves, so the list cannot grow back");
+    }
+
     /// <summary>
     /// Shrink-only: the list only falls, or stays level. An entry leaves when
     /// its way to cast works in a real game (lower the number with it); a new
     /// entry needs the owner (a card playable today is not added to a refusal
-    /// list without the owner's decision).
+    /// list without the owner's decision). 47 before #4847, which moved the
+    /// 44 cards with a keyword onto <see cref="UnimplementedCards.CastWayKeywords"/>.
     /// </summary>
     [Fact]
     public void TheList_OnlyShrinks()
     {
-        const int ceiling = 47;
+        const int ceiling = 3;
         UnimplementedCards.CastWays.Count.Should().BeLessThanOrEqualTo(ceiling,
             "a card with a way to cast that is never offered is not added without the owner's decision");
         UnimplementedCards.CastWays.Count.Should().BeGreaterThanOrEqualTo(ceiling,

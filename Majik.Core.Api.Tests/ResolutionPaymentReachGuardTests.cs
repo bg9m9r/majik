@@ -68,7 +68,7 @@ public sealed class ResolutionPaymentReachGuardTests
         foreach (var c in new[]
                  {
                      "Censor", "Dazzling Denial", "Flusterstorm", "Geistlight Snare", "Izzet Charm", "Logic Knot",
-                     "Make Disappear", "Mana Leak", "Mana Tithe", "Metallic Rebuke", "Mystical Dispute",
+                     "Mana Leak", "Mana Tithe", "Metallic Rebuke", "Mystical Dispute",
                      "No More Lies", "Quench", "Spectral Denial", "Spell Pierce", "Spell Stutter", "Stubborn Denial",
                  })
             s[c] = () => CounterSpell(c, "Shock");
@@ -221,8 +221,9 @@ public sealed class ResolutionPaymentReachGuardTests
     [Fact]
     public void TheCounterUnlessAmountCheck_CoversEveryFixedAmountSpell()
     {
-        // Sixteen of the eighteen counter-unless spells print a fixed amount.
-        CounterUnlessSpells().Count.Should().Be(16);
+        // Fifteen of the seventeen counter-unless spells print a fixed amount
+        // (Make Disappear is refused while casualty is never offered, #4859).
+        CounterUnlessSpells().Count.Should().Be(15);
     }
 
     private static string Trace(LiveTable t)

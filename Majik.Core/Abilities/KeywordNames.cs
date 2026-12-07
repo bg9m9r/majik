@@ -41,7 +41,7 @@ public static class KeywordNames
         "For Mirrodin!", "Toxic", "Backup", "Bargain", "Craft", "Disguise", "Solved",
         "Plot", "Saddle", "Spree", "Freerunning", "Gift", "Offspring", "Impending",
         "Exhaust", "Max speed", "Start your engines!", "Harmonize", "Mobilize",
-        "Job select", "Tiered", "Station", "Warp", "Web-slinging", "Mayhem", "Firebending",
+        "Job select", "Tiered", "Station", "Warp", "Web-slinging", "Mayhem", "Firebending", "Sneak",
     };
 
     /// <summary>Every CR 702 keyword ability name, in its printed casing.</summary>

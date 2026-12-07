@@ -12,7 +12,7 @@ namespace Majik.Core.Api.Tests.DeckCardBehaviour;
 /// <see cref="Majik.Core.Combat.EntersAttacking"/>: a card that says it and is
 /// playable must be proven in a real game (<see cref="PutAttackingInAGameTests"/>).
 /// A card that does it only by a way to cast the engine never offers
-/// (ninjutsu, sneak) is refused (<see cref="UnimplementedCards.CastWays"/>, #4825).
+/// (ninjutsu, sneak) is refused (<see cref="UnimplementedCards.CastWayKeywords"/>, #4825).
 /// </summary>
 [Trait("Category", "DeckCardBehaviour")]
 public sealed class PutAttackingGuardTests
@@ -76,7 +76,7 @@ public sealed class PutAttackingGuardTests
             .ToList();
 
         string.Join("; ", unaccounted).Should().BeEmpty(
-            "a card that puts a creature onto the battlefield attacking does it through EntersAttacking with a real-game test, or is refused (UnimplementedCards.Lines or CastWays)");
+            "a card that puts a creature onto the battlefield attacking does it through EntersAttacking with a real-game test, or is refused (UnimplementedCards.Lines or CastWayKeywords)");
         ProvenInAGame.Where(n => !inventory.ContainsKey(n) || !IsPlayable(n))
             .Should().BeEmpty("the list holds playable cards of the class only");
         var tests = Source("Majik.Core.Api.Tests", "DeckCardBehaviour", "PutAttackingInAGameTests.cs");
