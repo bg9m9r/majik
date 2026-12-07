@@ -481,8 +481,8 @@ public static class PriorityLegalActions
         {
             return false;
         }
-        if (!CanAfford(card, self, cost, sources)) return false;
-        if (!SacrificeLeavesCostPayable(card, self, cost, sources,
+        if (AffordableWith(card, self, cost, sources, alternative: null) is not var (rest, untapped)) return false;
+        if (!SacrificeLeavesCostPayable(card, self, rest, untapped,
                 ctx.SpellDefinitions?.Invoke(card, self)?.AdditionalCosts)) return false;
 
         // CR 601.2c — a spell that requires targets can be cast only if enough
@@ -529,9 +529,9 @@ public static class PriorityLegalActions
         var cost = card is Card { RuntimeExileCastSpendAsAnyColor: true } && option.Zone == ZoneType.Exile
             ? total.WithColoredFoldedToGeneric()
             : total;
-        if (!CanAfford(card, self, cost, sources)) return false;
+        if (AffordableWith(card, self, cost, sources, option.Alternative) is not var (rest, untapped)) return false;
         if (option.Additional is { } additional && !additional.All(c => c.CanPay(self))) return false;
-        if (!SacrificeLeavesCostPayable(card, self, cost, sources, option.Additional)) return false;
+        if (!SacrificeLeavesCostPayable(card, self, rest, untapped, option.Additional)) return false;
 
         if (SpellSupport.CannotBeCast(card, self, ctx.SpellDefinitions)) return false;
         var definition = ctx.SpellDefinitions?.Invoke(card, self);
@@ -605,7 +605,7 @@ public static class PriorityLegalActions
         {
             return false;
         }
-        if (!CanAfford(card, self, cost, sources)) return false;
+        if (AffordableWith(card, self, cost, sources, face) is null) return false;
         if (face.Definition(card, self, ctx) is not { } definition) return false;
         return Targeting.TargetFeasibility.HasLegalTargets(definition, ctx);
     }
@@ -631,6 +631,29 @@ public static class PriorityLegalActions
         return legality.IsValid
             && CanAfford(option.Card, self,
                 AtLeastX(legality) is { } x ? CastOptions.TotalCostOf(option, self, ctx, x) : option.ManaCost, sources);
+    }
+
+    /// <summary>
+    /// CR 601.2f-h — whether the player can pay <paramref name="cost"/>, the
+    /// total cost of casting <paramref name="card"/>: with mana alone, or with
+    /// delve, improvise or convoke paying part of it
+    /// (<see cref="TotalCostPayments.Plans"/>, the same payments the cast then
+    /// asks for) and mana the rest. A permanent tapped for such a payment
+    /// makes no mana for the spell. Returns what mana must pay and the sources
+    /// left to pay it, or null when the cost cannot be paid.
+    /// </summary>
+    private static (ManaCost Mana, IReadOnlyList<ManaSource> Sources)? AffordableWith(
+        ICard card, Player self, ManaCost cost, IReadOnlyList<ManaSource> sources, IAlternativeCost? alternative)
+    {
+        if (CanAfford(card, self, cost, sources)) return (cost, sources);
+        foreach (var plan in TotalCostPayments.Plans(card, self, cost, alternative))
+        {
+            var left = plan.Tapped.Count == 0
+                ? sources
+                : sources.Where(s => !plan.Tapped.Contains(s.Permanent, ReferenceEqualityComparer.Instance)).ToList();
+            if (CanAfford(card, self, plan.Rest, left)) return (plan.Rest, left);
+        }
+        return null;
     }
 
     /// <summary>The X to price a cast with: the smallest it can be announced

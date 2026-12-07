@@ -62,6 +62,15 @@ public readonly struct ManaSpendContext
     /// </summary>
     public bool SpendsAsAnyColor { get; }
 
+    /// <summary>
+    /// CR 601.2g-h — permanents that make no mana for this spend because the
+    /// same cost taps them another way: an artifact tapped for improvise
+    /// (CR 702.126a) or a creature tapped for convoke (CR 702.51a) pays for
+    /// mana of the total itself. The source selection, the refusal of a named
+    /// source and the offer all read it (<see cref="Withholds"/>). Null: none.
+    /// </summary>
+    public IReadOnlyCollection<ICard>? Withheld { get; private init; }
+
     private ManaSpendContext(ISpell? spell, ICard? abilitySource, bool isAbilitySpend,
         bool spendsAsAnyColor = false)
     {
@@ -70,6 +79,15 @@ public readonly struct ManaSpendContext
         IsAbilitySpend = isAbilitySpend;
         SpendsAsAnyColor = spendsAsAnyColor;
     }
+
+    /// <summary>This spend with <paramref name="permanents"/> making no mana
+    /// for it (<see cref="Withheld"/>).</summary>
+    public ManaSpendContext Withholding(IReadOnlyCollection<ICard>? permanents) =>
+        permanents is { Count: > 0 } ? this with { Withheld = permanents } : this;
+
+    /// <summary>True when <paramref name="source"/> makes no mana for this spend.</summary>
+    public bool Withholds(object? source) =>
+        Withheld is { } withheld && source is ICard card && withheld.Contains(card, ReferenceEqualityComparer.Instance);
 
     /// <summary>A spend with no spell and no ability context (CR 106.4 — a
     /// restriction permits no such spend). Restricted mana is unavailable.</summary>

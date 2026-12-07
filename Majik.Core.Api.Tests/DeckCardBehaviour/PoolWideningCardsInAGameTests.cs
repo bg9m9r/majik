@@ -249,7 +249,6 @@ public sealed class PoolWideningCardsInAGameTests
     [InlineData("Fireblast", "#4804")]
     [InlineData("Foil", "#4804")]
     [InlineData("Snuff Out", "#4804")]
-    [InlineData("Treasure Cruise", "#3858")]
     [InlineData("Simian Spirit Guide", "#4824")]
     public void APartlyWorkingCard_IsRefused(string name, string item)
     {
@@ -420,6 +419,33 @@ public sealed class PoolWideningCardsInAGameTests
     public void TheTutors_AreCoveredByTheTheoryAbove() =>
         typeof(PoolWideningCardsInAGameTests).GetMethod(nameof(ATutor_PutsTheCardTheControllerPicksOnTop))!
             .GetCustomAttributes<InlineDataAttribute>().Should().HaveCount(3);
+
+    /// <summary>Treasure Cruise: "Delve. Draw three cards." Refused while
+    /// delve could not be paid (#3858); with one Island the player exiles
+    /// seven cards and draws three.</summary>
+    [Fact, Proves("Treasure Cruise")]
+    public async Task TreasureCruise_Delve_PaysSevenOfItsCostAndDrawsThree()
+    {
+        var t = LiveTable.Create(
+            new Seat(Hand: ["Treasure Cruise"],
+                Battlefield: ["Island"],
+                Graveyard: Enumerable.Repeat("Shock", 7).ToArray(),
+                Library: Enumerable.Repeat("Opt", 5).ToArray()),
+            new Seat());
+        var cruise = t.In(t.Alice, ZoneType.Hand, "Treasure Cruise");
+        CardImplementation.IsPlayable(cruise, out _).Should().BeTrue("its delve can be paid");
+        t.ChoiceTake = 7;
+        var hand = t.Alice.Zones.Hand.GetCards().Count();
+
+        await t.RunAsync(t.InMain(() => LiveTable.Cast(cruise)));
+
+        t.Problems.Should().BeEmpty();
+        t.Prompts.Should().ContainSingle(p => p.Label != null && p.Label.StartsWith("Delve:", StringComparison.Ordinal));
+        t.Prompts.Last(p => p.ManaPayment is not null).ManaPayment!.RemainingCost.Should().Be("{U}", "seven exiled cards pay for {7}");
+        cruise.Zone.Should().Be(ZoneType.Graveyard);
+        t.Alice.Zones.Exile.GetCards().Should().HaveCount(7);
+        t.Alice.Zones.Hand.GetCards().Should().HaveCount(hand - 1 + 3);
+    }
 
     [Fact, Proves("Spellseeker")]
     public async Task Spellseeker_FindsAnInstantOrSorceryOfManaValueTwoOrLess()

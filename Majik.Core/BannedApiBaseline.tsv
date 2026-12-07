@@ -3637,22 +3637,18 @@ ConditionalWeakTable keyed by a card	Cards/HandReveals.cs	1
 class test: Creature	Cards/ManifestedCreature.cs	1
 Card.CardTypes	Combat/BlockLegality.cs	1
 class test: Creature	Combat/BlockLegality.cs	1
-class test: Creature	Combat/CombatFlow.cs	1
 class test: Creature	Combat/CombatValidator.cs	1
 Card.HasType(CardType)	Costs/AdditionalCostSentence.cs	19
 ICard.HasType(CardType)	Costs/AdditionalCostSentence.cs	6
 Card.HasType(CardType)	Costs/BargainAdditionalCost.cs	2
 class test: Creature	Costs/BlitzAlternativeCost.cs	1
 ICard.HasSubtype(CardSubtype)	Costs/BounceLandPitchAlternativeCost.cs	1
-Card.HasType(CardType)	Costs/ConvokeAdditionalCost.cs	2
-class test: Creature	Costs/ConvokeAdditionalCost.cs	1
 ICard.HasType(CardType)	Costs/CostReductionAbility.cs	1
 ICard.HasType(CardType)	Costs/DiscardACreatureCardAdditionalCost.cs	2
 ICard.HasType(CardType)	Costs/DiscardACreatureCardCost.cs	1
 ICard.HasType(CardType)	Costs/DiscardALandCardCost.cs	1
 class test: Creature	Costs/EvokeAlternativeCost.cs	1
 ICard.HasType(CardType)	Costs/ExileLandCardFromGraveyardCost.cs	1
-Card.HasType(CardType)	Costs/ImproviseAdditionalCost.cs	2
 ICard.HasType(CardType)	Costs/ManaColorSubstitutionPermission.cs	1
 ICard.HasSubtype(CardSubtype)	Costs/PayLifeIfControlSwampAlternativeCost.cs	1
 ICard.HasType(CardType)	Costs/PayLifeIfControlSwampAlternativeCost.cs	1
@@ -3744,7 +3740,6 @@ new Stack	Game/GameDriver.cs	1
 Card.HasType(CardType)	Game/SacrificeCostPrompt.cs	1
 ICard.CardTypes	Game/SpellCastFlow.cs	1
 ICard.HasType(CardType)	Game/SpellCastFlow.cs	1
-class test: Creature	Game/SpellCastFlow.cs	1
 ICard.HasType(CardType)	Game/SpellSupport.cs	4
 ConditionalWeakTable keyed by a card	Game/SplitCards.cs	2
 ConditionalWeakTable keyed by a card	Game/TurnDriver.cs	1

@@ -116,6 +116,16 @@ public sealed record ChoiceRequest(
     public Majik.Core.Costs.TapRequirement? Tap { get; init; }
 
     /// <summary>
+    /// What a bot reads when the choice is what pays part of a spell's total
+    /// cost (delve, improvise, convoke:
+    /// <see cref="Majik.Core.Costs.TotalCostPayments"/>): how many of the
+    /// candidates, in their order, its mana needs and how many cost it
+    /// nothing (<see cref="TotalCostPaymentPolicy"/>). Not shown to a person;
+    /// null for every other choice.
+    /// </summary>
+    public Majik.Core.Costs.TotalCostPaymentHint? PaysPartOfTotal { get; init; }
+
+    /// <summary>
     /// Materialize the live candidate pool — the union of <see cref="Candidates"/>
     /// and any objects produced by <see cref="CandidateGatherer"/> (deduped by
     /// reference). When neither yields anything, returns <see cref="Candidates"/>

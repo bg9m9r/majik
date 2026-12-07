@@ -24,7 +24,7 @@ namespace Majik.Core.CardData.Factories;
 /// - Flying + Delve marker <see cref="KeywordAbility"/> entries. The Delve
 ///   mechanic itself lives in <see cref="Majik.Core.Costs.DelveCost"/> +
 ///   <see cref="Majik.Core.Game.SpellCastFlow"/>; callers cast Murktide
-///   via the cast-flow's <c>delveCost</c> parameter to substitute exiled
+///   through the cast flow's part-payment prompt (<c>TotalCostPayments</c>) to substitute exiled
 ///   graveyard cards for generic mana.
 /// - ETB triggered ability: declares a 1..1 target request for an instant
 ///   or sorcery card in any graveyard. On resolution:

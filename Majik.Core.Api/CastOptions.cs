@@ -62,6 +62,12 @@ internal static class CastOptions
     /// <summary>An adventurer card's adventure (CR 715.3).</summary>
     public const string AdventureKind = "Adventure";
 
+    /// <summary>CR 702.138 — cast from the graveyard for the escape cost.</summary>
+    public const string EscapeKind = "Escape";
+    public const string EscapeId = "escape";
+    /// <summary>An escape cost an effect gives the card (Underworld Breach).</summary>
+    public const string GrantedEscapeId = "escape-granted";
+
     public const string NormalId = "normal";
     public const string FlashbackId = "flashback";
     public const string GrantedFlashbackId = "flashback-granted";
@@ -282,6 +288,19 @@ internal static class CastOptions
                     $"Flashback — {printed.RawCostText}", new FlashbackAlternativeCost(printed.ManaCost),
                     additional.Count > 0 ? additional : null);
             }
+        }
+
+        // CR 702.138a — escape: cast from the graveyard for the escape cost,
+        // which exiles other cards of the graveyard. The player chooses those
+        // cards as the spell is cast (the cost asks, like every cost that
+        // exiles graveyard cards), so one option covers every choice.
+        foreach (var (byEffect, escape) in PrintedCastCosts.Escapes(card))
+        {
+            var others = escape.ExileFromGraveyardCount == 1 ? "another card" : $"{escape.ExileFromGraveyardCount} other cards";
+            yield return new CastOption(byEffect ? GrantedEscapeId : EscapeId, card, ZoneType.Graveyard, EscapeKind,
+                escape.AlternativeManaCost,
+                $"Escape {card.Name} for {Braces(escape.AlternativeManaCost)}: exile {others} from your graveyard",
+                escape, Additional: null);
         }
 
         // A granted flashback (Snapcaster Mage: its flashback cost is its

@@ -62,7 +62,9 @@ internal static class PrintedCastOptions
                     ? PrintedCastCostParser.Evoke(costText)
                     : null,
                 // CR 702.118a — spectacle, on any card type that prints it.
-                PrintedCastCostParser.Spectacle(costText));
+                PrintedCastCostParser.Spectacle(costText),
+                // CR 702.138a — escape, on any card type that prints it.
+                PrintedCastCostParser.Escape(costText));
         }
     }
 }

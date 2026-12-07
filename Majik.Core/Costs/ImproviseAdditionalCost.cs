@@ -44,18 +44,16 @@ namespace Majik.Core.Costs;
 /// (so the cost gates the cast at CR 601.2g time), and the generic
 /// reduction is then folded into the mana payment.</para>
 ///
-/// <para>IPlayerAgent does not currently expose a "tap N artifacts" prompt
-/// — tests and bots construct <see cref="ImproviseAdditionalCost"/> with
-/// a deterministic selection, parallel to the
-/// <see cref="DelveCost"/> agent-prompt deferral. The bot's
-/// <see cref="Majik.Core.Players.Agents.ImproviseAltCostProbe"/> surfaces a
-/// default "tap as many as the spell has generic pips" pick.</para>
+/// <para>The player chooses which artifacts (CR 601.2h): every seat is asked
+/// by <see cref="TotalCostPayments.ChooseAsync"/> once the total cost is
+/// locked in. A chosen artifact is not also tapped for mana for the same
+/// spell (<see cref="Majik.Core.Mana.ManaSpendContext.Withholding"/>).</para>
 ///
 /// <para>CR rule references: 702.127 (Improvise), 702.51 (Convoke
 /// analogue), 605.1 (mana abilities resolve first), 117.7c (cost-reduction
 /// floor), 601.2f (additional-cost timing).</para>
 /// </summary>
-public sealed class ImproviseAdditionalCost : IAdditionalCost
+public sealed class ImproviseAdditionalCost : IPaysPartOfTotal
 {
     /// <summary>The spell being cast with improvise.</summary>
     public ICard Source { get; }
@@ -73,6 +71,11 @@ public sealed class ImproviseAdditionalCost : IAdditionalCost
     /// equal to <c>Chosen.Count</c>. Always non-negative.
     /// </summary>
     public int ReductionAmount => Chosen.Count;
+
+    public IReadOnlyList<ICard> PaidWith => Chosen;
+
+    /// <summary>CR 702.126a — each tapped artifact pays for {1} of the total.</summary>
+    public ManaCost PayPartOf(ManaCost total) => ApplyTo(total);
 
     public string Description =>
         Chosen.Count == 0
@@ -104,7 +107,7 @@ public sealed class ImproviseAdditionalCost : IAdditionalCost
             if (a == null) return false;
             if (a.Zone != ZoneType.Battlefield) return false;
             if (!ReferenceEquals(a.Controller, caster)) return false;
-            if (!a.HasType(CardType.Artifact)) return false;
+            if (!CurrentTypes.HasType(a, CardType.Artifact)) return false;
             if (a.IsTapped) return false;
             if (!seen.Add(a)) return false;
         }
@@ -164,7 +167,7 @@ public sealed class ImproviseAdditionalCost : IAdditionalCost
         // Creature with CardType.Artifact additively flagged).
         return caster.Zones.Battlefield.GetCards()
             .OfType<Permanent>()
-            .Where(p => p.HasType(CardType.Artifact)
+            .Where(p => CurrentTypes.HasType(p, CardType.Artifact)
                         && !p.IsTapped
                         && ReferenceEquals(p.Controller, caster))
             .ToList();

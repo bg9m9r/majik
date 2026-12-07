@@ -135,8 +135,8 @@ public class ConvokeCastPromptTests
     [Fact]
     public async Task ConvokeSpell_ColouredTap_ReducesMatchingColouredPip()
     {
-        // {1}{B}, tap a Black creature → {1} generic eaten? no: generic-first
-        // means the single tap eats the {1}, leaving {B}.
+        // {1}{B}, tap a black creature: it pays the {B} (mana of its colour,
+        // CR 702.51a), leaving {1}, which any mana pays.
         var baron = ConvokeSpell("Convoke Bear", "1B");
         var black = Tapper("Black Token", "B");
 
@@ -155,8 +155,8 @@ public class ConvokeCastPromptTests
             payManaCost: cost => { askedCost = cost; return true; });
 
         black.IsTapped.Should().BeTrue();
-        askedCost!.Generic.Should().Be(0);
-        askedCost.Black.Should().Be(1);
+        askedCost!.Generic.Should().Be(1);
+        askedCost.Black.Should().Be(0);
         _stack.Count.Should().Be(1);
     }
 
