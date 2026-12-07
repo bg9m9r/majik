@@ -1,9 +1,11 @@
-# Banned members (#4467, #4512, #4614, #4665)
+# Banned members (#4467, #4512, #4614, #4624, #4665)
 
 Stops new code from bypassing the replacement pipeline or the CR 613 layer system (structural review,
 umbrella `docs/superpowers/specs/2026-12-07-engine-structural-review.md`, sections 2.2 and 2.3), and from
 building a game anywhere but `GameBuilder` (structural step 4, umbrella
-`docs/superpowers/plans/2026-12-07-structural-step-4-game-builder.md`, section 4).
+`docs/superpowers/plans/2026-12-07-structural-step-4-game-builder.md`, section 4), and from capturing a game
+in card behaviour (structural step 9, umbrella
+`docs/superpowers/plans/2026-12-07-structural-step-9-card-definitions.md`, item 9.3).
 
 ## What is banned where
 
@@ -12,6 +14,7 @@ building a game anywhere but `GameBuilder` (structural step 4, umbrella
 | Raw mutators and printed reads (`BannedSymbols.txt`; `MJKB01` to `MJKB03`) | `Majik.Core`, `Majik.Core.Api` | `BannedApi.props` |
 | Blocking on a task, `async void` (`MJKB06`) | `Majik.Core`, `Majik.Core.Api` | `BannedApi.props` |
 | The move event's `Card` where the destination is asked about (`MJKB07`) | `Majik.Core`, `Majik.Core.Api` | `BannedApi.props` |
+| Non-static lambdas in card behaviour (`MJKB08`) | the `Majik.Core.CardData` namespaces | `BannedApi.props` |
 | Building a game by hand (`CountedBans.GameConstruction.txt`; `MJKB05`, `MJKB04`) | the two above, `Majik.Bot`, the test projects, `Majik.TestSupport` | all three |
 | Hand-set card zones (`CountedBans.Tests.txt`; `MJKB05` on `SetZone`, `MJKB02` on `Card.Zone`) | the four test projects, `Majik.TestSupport` | `BannedApi.Tests.props` |
 
@@ -25,6 +28,7 @@ building a game anywhere but `GameBuilder` (structural step 4, umbrella
 | `MJKB05` (`CountedBanAnalyzer`) | the members in `CountedBans.*.txt`, constructors included | `CountedBans.*.txt` (same format as `BannedSymbols.txt`) |
 | `MJKB06` (`BlockingCallAnalyzer`) | `GetAwaiter().GetResult()`, `Task.Result`, `Wait`/`WaitAll`/`WaitAny`, and `async void` methods, local functions and lambdas | the analyzer |
 | `MJKB07` (`DestinationCardAnalyzer`) | `CardMovedEvent.Card` read by code that tests `ToZone` against anything but the battlefield: use `ArrivedCard` or `DepartedCard` (CR 708.9, 712.8a, #4458). No baseline | the analyzer |
+| `MJKB08` (`CardLambdaAnalyzer`) | in card code, a non-`static` lambda or bound method group that an ability, effect or definition keeps (#4624) | the analyzer |
 
 `Card.ZoneChangeCount` is banned outside `Card` (RS0030): hold an `ObjectRef` (`Card.Ref`) and resolve it with
 `Game.TryGet`, which gives null once the card has changed zones (CR 400.7). Structural step 5 lowers both
@@ -33,6 +37,15 @@ baselines to the classified floor.
 **Blocking.** The engine waits for players, so it is async all the way down: `await`, and make the callers
 async. A lambda given to an `Action` (`Effect(string, Action)`, `Effect.WithContext`) cannot wait: use the
 `Func<ResolutionContext, ValueTask>` form. Tests may block, with `Majik.TestSupport.Blocking`.
+
+**Card lambdas.** A closure holds the card, players and services of the game it was built in, so a copied
+game must rebuild it and a granted ability takes the captures with it. Write `static` and read from the
+argument: `ResolutionContext` (`Controller`, `SourceCard`, `ChosenTargets`) in an effect, the ability in a
+trigger condition. Counted: a lambda given to an engine constructor, or to an engine method that returns
+nothing, a delegate or an engine object; one stored in a field, property, event or collection, or returned;
+and a local that goes on to any of these. The same holds for a method group on an instance or on a local
+function that is not `static`. Not counted: a lambda that is run and forgotten (LINQ, a query that returns a
+value or a list of cards, an awaited choice), so a static body may filter by what it read.
 
 **Game construction.** Only `GameBuilder` constructs players and game services; `TestGame`
 (`Majik.TestSupport/README.md`) is the way in for a test. A hand-set zone is banned in tests because it does
@@ -48,11 +61,11 @@ Each guarded project has two tab-separated files, applied by `BannedApiBaselineS
 
 A constructor is listed as `new Type` (all overloads counted together).
 
-**Why two mechanisms.** RS0030 and `MJKB01` to `MJKB04` report every use and the suppressor silences the
-counted ones. That costs the compiler time that grows faster than the number of uses: with the tests' 28,800
+**Why two mechanisms.** RS0030, `MJKB01` to `MJKB04` and `MJKB06` report every use and the suppressor
+silences the counted ones. That costs the compiler time that grows faster than the number of uses: with the tests' 28,800
 uses it made a clean compile of `Majik.Core.Tests` four times slower (#4671). `MJKB05` counts a file's uses
 against the same two files itself and reports only a file and symbol over its count, so the large test lists
-cost nothing while they shrink. In a report build (`-p:BannedApiReport=true`, used by the script and CI) it
+cost nothing while they shrink. `MJKB08`, with thousands of card lambdas, counts the same way. In a report build (`-p:BannedApiReport=true`, used by the script and CI) it
 reports every use and the suppressor marks the allowed ones, so the report and `--check` see them all.
 
 No `#pragma`, `[SuppressMessage]`, `NoWarn`, editorconfig severity or generated-code marker may silence a
@@ -60,7 +73,8 @@ ban; `BannedApiBaselineTests.NoBanIsSilencedOutsideTheBaseline` fails on any of 
 
 ## When the build fails
 
-Use the funnel, layered read or entry point the error names. For a card that may not be on the battlefield,
+Use the funnel, layered read or entry point the error names. For `MJKB08`, every non-static card lambda in
+the file is listed once the file is over its count: make the new one `static`. For a card that may not be on the battlefield,
 `CurrentTypes.HasType` / `HasSubtype` read the layers on the battlefield and the card's own types elsewhere
 (cast face and CR 604.3 off-battlefield characteristics included).
 

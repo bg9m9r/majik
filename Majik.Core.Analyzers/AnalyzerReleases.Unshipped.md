@@ -12,3 +12,4 @@ MJKB04 | ApiDesign | Warning  | Construction of a subclass of a game service
 MJKB05 | ApiDesign | Warning  | Use of a member banned with a counted baseline
 MJKB06 | ApiDesign | Warning  | Blocking on a task, or async void
 MJKB07 | ApiDesign | Warning  | Move event's Card read where the destination zone is asked about
+MJKB08 | ApiDesign | Warning  | Card behaviour captured in a non-static lambda

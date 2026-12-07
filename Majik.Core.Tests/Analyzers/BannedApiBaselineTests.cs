@@ -91,6 +91,10 @@ public sealed class BannedApiBaselineTests
             // chosen as a permanent enters, the CR 616.1 order). No Result, Wait
             // or async void is left.
             ["GetAwaiter().GetResult()"] = 24,
+            // Card behaviour that can capture a game (#4624): 4,721 in
+            // CardData/Factories, the rest in the binders, spell templates and
+            // definitions. 9.6 to 9.9 lower this.
+            ["non-static card lambda"] = 5579,
         },
         // Tests: game construction (#4512) and hand-set zones (#4665). 4.8 to
         // 4.12 lower these.
@@ -254,6 +258,29 @@ public sealed class BannedApiBaselineTests
             .Should().BeEmpty();
         core.GetType(Majik.Core.Analyzers.DestinationCardAnalyzer.Zones)!
             .GetField("Battlefield").Should().NotBeNull();
+    }
+
+    /// <summary>#4624 — MJKB08 finds card code by namespace and the types it
+    /// treats specially by name, so a rename or a factory elsewhere would lift
+    /// the ban silently.</summary>
+    [Fact]
+    public void CardLambdaAnalyzer_NamesResolve_AndCoversEveryCardFactory()
+    {
+        var core = typeof(Majik.Core.Cards.Card).Assembly;
+
+        Majik.Core.Analyzers.CardLambdaAnalyzer.AsyncKeepers
+            .Concat(Majik.Core.Analyzers.CardLambdaAnalyzer.BehaviourInterfaces)
+            .Where(name => core.GetType(name) is null)
+            .Should().BeEmpty();
+
+        var factories = core.GetTypes()
+            .Where(t => t.GetCustomAttributes(inherit: false).Any(a => a.GetType().Name == "CardNameAttribute"))
+            .ToList();
+        factories.Should().NotBeEmpty();
+        factories
+            .Where(t => !t.Namespace!.StartsWith(
+                Majik.Core.Analyzers.CardLambdaAnalyzer.CardNamespace, StringComparison.Ordinal))
+            .Should().BeEmpty("a card factory outside the card namespaces is not checked");
     }
 
     /// <summary>
