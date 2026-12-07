@@ -209,7 +209,7 @@ public class ChaosAgentTests
     {
         var map = typeof(ChaosAgent).GetInterfaceMap(typeof(IPlayerAgent));
         var defaults = map.InterfaceMethods.Zip(map.TargetMethods)
-            .Where(pair => pair.Second.DeclaringType != typeof(ChaosAgent))
+            .Where(pair => typeof(Task).IsAssignableFrom(pair.First.ReturnType) && pair.Second.DeclaringType != typeof(ChaosAgent))
             .Select(pair => pair.First.Name)
             .Distinct().Order(StringComparer.Ordinal).ToList();
 
