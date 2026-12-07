@@ -114,8 +114,10 @@ public sealed class SimRebinderTests
         switch (when)
         {
             case "leaves the library":
+                // CR 110.5d — onto the battlefield, where its {T} ability can
+                // be activated (a land in hand can't be tapped, #4616).
                 copyAlice.Zones.Library.RemoveCard(copyLand);
-                copyAlice.Zones.Hand.AddCard(copyLand);
+                copyAlice.Zones.Battlefield.AddCard(copyLand);
                 ability = (ManaAbility)copyLand.Abilities.Single();
                 break;
             case "abilities read":
