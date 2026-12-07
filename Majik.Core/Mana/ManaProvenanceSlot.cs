@@ -91,6 +91,16 @@ public sealed class ManaProvenanceSlot
         DoesNotEmpty = doesNotEmpty;
     }
 
+    /// <summary>#4455 — whether this unit's effect does something for
+    /// <paramref name="spell"/>, the spell being cast (null: not a spell).</summary>
+    internal bool AppliesTo(ICard? spell) => OnSpent is not null && EffectAppliesTo(Source, spell);
+
+    /// <summary>The one reading of "this mana's effect applies to this spell"
+    /// (<see cref="Abilities.ManaAbility.ProvenanceAppliesTo"/>), for mana in
+    /// the pool and for a source not yet tapped.</summary>
+    internal static bool EffectAppliesTo(object source, ICard? spell) =>
+        spell is not null && ((source as Abilities.ManaAbility)?.ProvenanceAppliesTo?.Invoke(spell) ?? true);
+
     /// <summary>
     /// Whether this slot's mana may be spent on <paramref name="spentOn"/>
     /// (the spell being cast, or <c>null</c> for a non-spell context such as
