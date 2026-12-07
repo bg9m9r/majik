@@ -87,10 +87,7 @@ public class PromptYesNoViewTests
         var prompts = new List<PromptDto>();
         using var _ = facade.SubscribePrompts(prompts.Add);
 
-        var aliceAgent = (RemoteAgent)typeof(GameFacade)
-            .GetField("_aliceAgent",
-                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
-            .GetValue(facade)!;
+        var aliceAgent = facade.AliceAgent();
 
         var task = aliceAgent.ChooseYesNoAsync(
             ctx: null,

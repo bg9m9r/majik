@@ -22,14 +22,24 @@ namespace Majik.Core.Api;
 /// command/state/events interface that's safe to ship over HTTP/JSON.
 ///
 /// Two run modes:
-/// - <see cref="StartAsync"/> runs a single priority round on Alice
-///   (legacy Phase-9 behavior used by most existing tests).
+/// - <see cref="StartAsync"/> runs a single priority round starting with the
+///   first seat (legacy Phase-9 behavior used by most existing tests).
 /// - <see cref="StartFullGameAsync"/> runs the full
 ///   <see cref="GameDriver"/> loop: shuffle, mulligan, multi-turn,
 ///   state-based actions, combat, win-condition checks (Phase 10).
+///
+/// A game seats <see cref="MinSeats"/> to <see cref="MaxSeats"/> players
+/// (<see cref="Seats"/>), each addressed by player id. Two players are the
+/// smallest table, not a special case.
 /// </summary>
-public sealed class GameFacade : IDisposable
+public sealed partial class GameFacade : IDisposable
 {
+    /// <summary>The smallest table.</summary>
+    public const int MinSeats = 2;
+
+    /// <summary>The largest table.</summary>
+    public const int MaxSeats = 5;
+
     /// <summary>
     /// Process-wide sink invoked when a per-match <see cref="EventBus"/>
     /// handler throws. Without this wired, <see cref="EventBus.OnHandlerError"/>
@@ -131,17 +141,26 @@ public sealed class GameFacade : IDisposable
     /// <summary>The game: players, services and options. The facade owns what is
     /// around it (agents, prompts, events, views, the action log).</summary>
     private readonly Majik.Core.Game.Game _game;
-    private readonly Player _alice;
+
+    /// <summary>What the facade keeps per player: the wire-facing agent, and
+    /// the agent that answers for the seat (the same one, unless replaced).</summary>
+    private sealed class FacadeSeat(int index, RemoteAgent remote)
+    {
+        /// <summary>Position in <see cref="Seats"/>.</summary>
+        public int Index { get; } = index;
+        public Player Player => Remote.Player;
+        public RemoteAgent Remote { get; } = remote;
+        public IPlayerAgent Agent { get; set; } = remote;
+    }
+
+    /// <summary>In seat order.</summary>
+    private readonly FacadeSeat[] _seats;
+    private readonly Dictionary<Guid, FacadeSeat> _seatsById;
 
     /// <summary>The viewer of the envelope's Spectator variant: a player of no
     /// seat, so every masking rule treats it as someone who may look at no
     /// hidden card (CR 706, 708.2). Never in the game.</summary>
     private readonly Player _spectatorViewer;
-    private readonly Player _bob;
-    private readonly RemoteAgent _aliceAgent;
-    private readonly RemoteAgent _bobAgent;
-    private IPlayerAgent _aliceAgentEffective;
-    private IPlayerAgent _bobAgentEffective;
     private PriorityLoop _loop;
     private Task? _loopTask;
     private Task<GameDriver.GameResult>? _fullGameTask;
@@ -235,13 +254,10 @@ public sealed class GameFacade : IDisposable
 
     public bool IsRoundComplete => _loopTask?.IsCompleted ?? false;
 
-    /// <summary>The Alice/creator-slot player. Exposed so tooling can wire
-    /// a non-RemoteAgent (e.g. <see cref="Majik.Bot.BotPlayerAgent"/>) before
-    /// the game starts.</summary>
-    public Player Alice => _alice;
-
-    /// <summary>The Bob/opponent-slot player. See <see cref="Alice"/>.</summary>
-    public Player Bob => _bob;
+    /// <summary>The players in seat order, <see cref="MinSeats"/> to
+    /// <see cref="MaxSeats"/> of them. Every per-player member of the facade
+    /// takes one's <see cref="Player.Id"/>.</summary>
+    public IReadOnlyList<Player> Seats => _game.Players;
 
     /// <summary>
     /// Test-only: the live spell stack for this facade. Exposed as internal so
@@ -275,22 +291,18 @@ public sealed class GameFacade : IDisposable
     /// in-engine by the seat's own agent (bot — never logged). Unknown ids count
     /// as non-human.
     /// </summary>
-    public bool IsHumanSeat(Guid playerId)
-    {
-        if (playerId == _alice.Id) return ReferenceEquals(_aliceAgentEffective, _aliceAgent);
-        if (playerId == _bob.Id) return ReferenceEquals(_bobAgentEffective, _bobAgent);
-        return false;
-    }
+    public bool IsHumanSeat(Guid playerId) =>
+        _seatsById.TryGetValue(playerId, out var seat) && ReferenceEquals(seat.Agent, seat.Remote);
 
     /// <summary>
     /// The id of the engine's current active player (CR 102.1 / 103.7 —
     /// "the active player is the player whose turn it is"). Tracked from
     /// <see cref="TurnStartedEvent"/>; falls back to the priority holder
-    /// and finally to <see cref="Alice"/> before any turn has started so
+    /// and finally to the first seat before any turn has started so
     /// the server clock and wire contract always have a non-empty id to
     /// DERIVE the clock holder / seat identity from rather than recompute.
     /// </summary>
-    public Guid ActivePlayerId => (_currentActivePlayer ?? _game.Services.Priority.CurrentPlayer ?? _alice).Id;
+    public Guid ActivePlayerId => (_currentActivePlayer ?? _game.Services.Priority.CurrentPlayer ?? Seats[0]).Id;
 
     // Read-only turn/phase context for fault-log diagnostics (e.g. OnEngineErrorAsync).
     // Pure exposure of the existing TurnStarted/StepStarted-fed fields; no behavior change.
@@ -345,8 +357,6 @@ public sealed class GameFacade : IDisposable
     private GameFacade(Majik.Core.Game.Game game)
     {
         _game = game;
-        var alice = _alice = game.Players[0];
-        var bob = _bob = game.Players[1];
         _spectatorViewer = game.Spectator!;
 
         // Route per-match EventBus handler exceptions to the process-wide
@@ -358,23 +368,24 @@ public sealed class GameFacade : IDisposable
         EventBus.Subscribe<Majik.Core.Game.LoopSafetyNetTrippedEvent>(e =>
             ReportContainedFault(new Majik.Core.Game.LoopSafetyNetException(e.Message), e.Message));
 
-        _aliceAgent = new RemoteAgent(alice, LookupCard, LookupPlayer) { Layers = ContinuousEffects };
-        _bobAgent = new RemoteAgent(bob, LookupCard, LookupPlayer) { Layers = ContinuousEffects };
-        _aliceAgent.PromptRaised = (kinds, payload) => OnPromptRaised(_alice, kinds, payload);
-        _bobAgent.PromptRaised = (kinds, payload) => OnPromptRaised(_bob, kinds, payload);
+        _seats = new FacadeSeat[game.Players.Count];
+        for (var i = 0; i < _seats.Length; i++)
+        {
+            var player = game.Players[i];
+            var remote = new RemoteAgent(player, LookupCard, LookupPlayer) { Layers = ContinuousEffects };
+            remote.PromptRaised = (kinds, payload) => OnPromptRaised(player, kinds, payload);
+            _seats[i] = new FacadeSeat(i, remote);
+        }
+        _seatsById = _seats.ToDictionary(s => s.Player.Id);
 
-        _aliceAgentEffective = _aliceAgent;
-        _bobAgentEffective = _bobAgent;
-
-        // Register both seats' agents so effect closures that can't receive
+        // Register every seat's agent so effect closures that can't receive
         // an agent parameter (the v1 sync effect model — fetchland tutors,
         // Sakura-Tribe Elder sacrifice, Path to Exile, Wish, Mox Diamond,
         // etc.) can prompt the right player at resolution. Pre-fix this was
         // never called and AgentRegistry.Get(player) always returned null,
         // so every closure silently fell back to candidates[0] — the user
         // never saw a prompt at the live table.
-        AgentRegistry.Set(_alice, _aliceAgentEffective);
-        AgentRegistry.Set(_bob, _bobAgentEffective);
+        RegisterSeatAgents();
 
         _loop = BuildPriorityLoop();
 
@@ -416,8 +427,8 @@ public sealed class GameFacade : IDisposable
     /// CR 117.3c — the decision just closed, so nobody holds priority. Nothing
     /// changed game state since the decision opened and published (the agent
     /// only chose; the loop applies the choice after this), so the published
-    /// views are patched in place instead of rebuilt: three record copies, no
-    /// snapshot walk, a few hundred nanoseconds per priority pass.
+    /// views are patched in place instead of rebuilt: a record copy per view,
+    /// no snapshot walk, a few hundred nanoseconds per priority pass.
     /// </summary>
     private void ClearPublishedPriorityHolder()
     {
@@ -425,9 +436,19 @@ public sealed class GameFacade : IDisposable
         var previous = Volatile.Read(ref _published);
         if (previous is null) return;
         Volatile.Write(ref _published, new PublishedStates(
-            previous.Spectator is { PriorityPlayerId: not null } s ? s with { PriorityPlayerId = null } : previous.Spectator,
-            previous.Alice is { PriorityPlayerId: not null } a ? a with { PriorityPlayerId = null } : previous.Alice,
-            previous.Bob is { PriorityPlayerId: not null } b ? b with { PriorityPlayerId = null } : previous.Bob));
+            WithoutPriorityHolder(previous.Spectator),
+            Array.ConvertAll(previous.BySeat, WithoutPriorityHolder)));
+
+        static GameStateDto? WithoutPriorityHolder(GameStateDto? view) =>
+            view is { PriorityPlayerId: not null } ? view with { PriorityPlayerId = null } : view;
+    }
+
+    private Dictionary<Player, IPlayerAgent> AgentsByPlayer() =>
+        _seats.ToDictionary(s => s.Player, s => s.Agent);
+
+    private void RegisterSeatAgents()
+    {
+        foreach (var seat in _seats) AgentRegistry.Set(seat.Player, seat.Agent);
     }
 
     private void PublishOnEngineFlow(bool allViews)
@@ -442,11 +463,7 @@ public sealed class GameFacade : IDisposable
 
     private PriorityLoop BuildPriorityLoop()
     {
-        var agents = new Dictionary<Player, IPlayerAgent>
-        {
-            [_alice] = _aliceAgentEffective,
-            [_bob] = _bobAgentEffective,
-        };
+        var agents = AgentsByPlayer();
 
         // Mirror TurnDriver.PriorityRound's dispatcher wiring (Majik.Core/Game/TurnDriver.cs)
         // so the legacy single-round StartAsync path can also accept
@@ -858,7 +875,7 @@ public sealed class GameFacade : IDisposable
 
         return new PriorityLoop(
             eventBus: EventBus,
-            players: new[] { _alice, _bob },
+            players: Seats,
             priority: _game.Services.Priority,
             stack: _game.Services.Stack,
             stackResolver: _game.Services.Resolver,
@@ -878,78 +895,64 @@ public sealed class GameFacade : IDisposable
             // the legacy single-round StartAsync path too, so a 0/0 dies
             // immediately rather than lingering. Mirrors the TurnDriver wiring.
             checkStateBasedActions: () => _game.Services.StateBasedActions.CheckStateBasedActionsAsync(
-                new[] { _alice, _bob },
-                new[] { _alice, _bob }.SelectMany(p => p.Zones.Battlefield.GetCards()).ToList()));
+                Seats,
+                Seats.SelectMany(p => p.Zones.Battlefield.GetCards()).ToList()));
     }
 
-    /// <summary>Replaces the Alice-seat agent (typically with a
-    /// <see cref="Majik.Bot.BotPlayerAgent"/>). Must be called before
-    /// <see cref="StartAsync"/> / <see cref="StartFullGameAsync"/>; throws
-    /// once the game is running. After swap, <see cref="SubmitAsync"/> for
-    /// that seat will throw — the bot drives itself.
+    /// <summary>Replaces the agent of <paramref name="playerId"/>'s seat
+    /// (typically with a <see cref="Majik.Bot.BotPlayerAgent"/>). Must be
+    /// called before <see cref="StartAsync"/> / <see cref="StartFullGameAsync"/>;
+    /// throws once the game is running. After swap, <see cref="SubmitAsync"/>
+    /// for that seat will throw — the bot drives itself.
     /// <para>The agent runs ON THE ENGINE FLOW (it is an engine callee and
     /// may read live state on its own thread). It must not hand state reads
     /// to other threads; callbacks it invokes for its consumer (a "thinking"
     /// notification, a decision sink, a logger) must go through
     /// <see cref="Majik.Core.Game.EngineFlow.RunExternal"/> —
     /// <c>BotPlayerAgent</c> and <c>VanillaShellTracker</c> already do.</para></summary>
-    public void ReplaceAliceAgent(IPlayerAgent agent) => SwapAgent(_alice, agent);
-
-    /// <summary>Replaces the Bob-seat agent. See <see cref="ReplaceAliceAgent"/>
-    /// (including the engine-flow contract for agents).</summary>
-    public void ReplaceBobAgent(IPlayerAgent agent) => SwapAgent(_bob, agent);
-
-    private void SwapAgent(Player seat, IPlayerAgent agent)
+    /// <exception cref="ArgumentException"><paramref name="playerId"/> is not a seat of this game.</exception>
+    public void ReplaceAgent(Guid playerId, IPlayerAgent agent)
     {
         ArgumentNullException.ThrowIfNull(agent);
+        var seat = RequireSeat(playerId, nameof(playerId));
         if (_loopTask != null || _fullGameTask != null)
             throw new InvalidOperationException("Cannot replace agent after the game has started.");
 
-        if (ReferenceEquals(seat, _alice)) _aliceAgentEffective = agent;
-        else _bobAgentEffective = agent;
+        seat.Agent = agent;
 
         // Mirror the swap into AgentRegistry so effect closures (fetchland
         // tutor, Sakura-Tribe Elder, Path to Exile, Wish, Mox Diamond, etc.)
         // prompt the seat's NEW agent — otherwise a bot swap would still
         // hit the RemoteAgent originally registered at construction time.
-        using (_game.EnterScope()) AgentRegistry.Set(seat, agent);
+        using (_game.EnterScope()) AgentRegistry.Set(seat.Player, agent);
 
         _loop = BuildPriorityLoop();
     }
 
-    public static GameFacade Create(
-        string aliceName,
-        string bobName,
-        IReadOnlyList<ICard> aliceDeck,
-        IReadOnlyList<ICard> bobDeck,
-        ICardRepository? cardRepo = null,
-        ReplacementBus? replacements = null,
-        bool? routeThroughNamedFactories = null,
-        GameFormat format = GameFormat.Modern)
-    {
-        // An externally supplied replacement bus is ignored: cards register on
-        // the game's own, which its ZoneService reads.
-        var options = new GameOptions { Format = format };
-        // Per-game routing policy: an explicit argument pins it for THIS game
-        // (concurrency-safe kill-switch, no process-wide mutation).
-        if (routeThroughNamedFactories is { } route) options = options with { RouteThroughNamedFactories = route };
-        return Create(new GameSetup(
-            [new SeatSetup(aliceName, aliceDeck), new SeatSetup(bobName, bobDeck)], cardRepo, options));
-    }
+    /// <summary>Test-only: the wire-facing agent of a seat.</summary>
+    internal RemoteAgent RemoteAgentOf(Guid playerId) => RequireSeat(playerId, nameof(playerId)).Remote;
+
+    private FacadeSeat RequireSeat(Guid playerId, string parameter) =>
+        _seatsById.TryGetValue(playerId, out var seat)
+            ? seat
+            : throw new ArgumentException($"Unknown player {playerId}.", parameter);
 
     /// <summary>The format the game is played in. Decks are checked against it
     /// before the game is built (<see cref="DeckCheck"/>).</summary>
     public GameFormat Format => _game.Options.Format;
 
     /// <summary>A facade over the game <see cref="GameBuilder"/> builds from
-    /// <paramref name="setup"/> (two seats): the way to give a game observers
+    /// <paramref name="setup"/> (<see cref="MinSeats"/> to
+    /// <see cref="MaxSeats"/> seats): the way to give a game observers
     /// (<see cref="GameOptions.Observers"/>).</summary>
+    /// <exception cref="ArgumentException">Too few or too many seats.</exception>
     public static GameFacade Create(GameSetup setup)
     {
         ArgumentNullException.ThrowIfNull(setup);
-        if (setup.Seats.Count != 2)
+        if (setup.Seats.Count is < MinSeats or > MaxSeats)
         {
-            throw new ArgumentException("A GameFacade seats exactly two players.", nameof(setup));
+            throw new ArgumentException(
+                $"A GameFacade seats {MinSeats} to {MaxSeats} players, not {setup.Seats.Count}.", nameof(setup));
         }
         GameFacade? facade = null;
         GameBuilder.Build(setup, host: game => facade = new GameFacade(game));
@@ -965,8 +968,8 @@ public sealed class GameFacade : IDisposable
     /// Burning Wish, Karn, the Great Creator, etc.) sees a fully-bound card,
     /// and a nominated companion can be cast from this zone.
     ///
-    /// <para>The seat must be one of this facade's two players (<see cref="Alice"/>
-    /// or <see cref="Bob"/>). A null / empty list is a no-op — archetypes
+    /// <para>The seat must be one of this facade's <see cref="Seats"/>. A null /
+    /// empty list is a no-op — archetypes
     /// without a defined sideboard simply get an empty wishboard, exactly as
     /// before. Call before <see cref="StartFullGameAsync"/>; the cards land in
     /// the <see cref="ZoneType.Sideboard"/> zone, never in the opening library.</para>
@@ -974,10 +977,10 @@ public sealed class GameFacade : IDisposable
     public void PopulateSideboard(Player seat, IReadOnlyList<ICard> sideboard)
     {
         ArgumentNullException.ThrowIfNull(seat);
-        if (!ReferenceEquals(seat, _alice) && !ReferenceEquals(seat, _bob))
+        if (!Seats.Any(seated => ReferenceEquals(seated, seat)))
         {
             throw new ArgumentException(
-                "Sideboard can only be populated for one of this facade's two seats.",
+                "Sideboard can only be populated for one of this facade's seats.",
                 nameof(seat));
         }
         if (sideboard == null || sideboard.Count == 0) return;
@@ -985,6 +988,12 @@ public sealed class GameFacade : IDisposable
         using var scope = _game.EnterScope();
         GameBuilder.AddToSideboard(_game, seat, sideboard);
     }
+
+    /// <summary><see cref="PopulateSideboard(Player, IReadOnlyList{ICard})"/>
+    /// for the seat of <paramref name="playerId"/>.</summary>
+    /// <exception cref="ArgumentException"><paramref name="playerId"/> is not a seat of this game.</exception>
+    public void PopulateSideboard(Guid playerId, IReadOnlyList<ICard> sideboard) =>
+        PopulateSideboard(RequireSeat(playerId, nameof(playerId)).Player, sideboard);
 
     /// <summary>
     /// Put <paramref name="card"/> into <paramref name="seat"/>'s
@@ -1026,21 +1035,20 @@ public sealed class GameFacade : IDisposable
 
     /// <summary>
     /// Run the single-round priority loop inside this game's scope
-    /// (<see cref="Majik.Core.Game.Game.EnterScope"/>), with both seats'
-    /// effective agents registered so effect closures prompt the right player.
+    /// (<see cref="Majik.Core.Game.Game.EnterScope"/>), with every seat's
+    /// effective agent registered so effect closures prompt the right player.
     /// </summary>
     private async Task RunSingleRoundWithScopeAsync(CancellationToken ct)
     {
         using var scope = _game.EnterScope();
-        AgentRegistry.Set(_alice, _aliceAgentEffective);
-        AgentRegistry.Set(_bob, _bobAgentEffective);
+        RegisterSeatAgents();
         // CR 102.4 — register the live seats so mana-ability "each opponent"
         // riders (Grove of the Burnwillows) resolve the opponent set at
         // activation on the single-round path too (mirrors GameDriver).
-        Majik.Core.Game.GamePlayersRegistry.Set(new[] { _alice, _bob });
+        Majik.Core.Game.GamePlayersRegistry.Set(Seats);
         try
         {
-            await _loop.RunUntilRoundEndsAsync(_alice, ct).ConfigureAwait(false);
+            await _loop.RunUntilRoundEndsAsync(Seats[0], ct).ConfigureAwait(false);
         }
         finally
         {
@@ -1051,13 +1059,18 @@ public sealed class GameFacade : IDisposable
     /// <summary>
     /// Run the full <see cref="GameDriver"/> loop. Returns immediately;
     /// the driver runs in the background and reads its decisions from
-    /// the two <see cref="RemoteAgent"/>s (so callers drive it via
-    /// <see cref="SubmitAsync"/>). Use <see cref="FullGameTask"/> to
+    /// each seat's agent (a <see cref="RemoteAgent"/>, which callers drive via
+    /// <see cref="SubmitAsync"/>, unless replaced). Use <see cref="FullGameTask"/> to
     /// await completion.
     ///
     /// Phase 10 entry point — shuffle, mulligan, multi-turn, SBAs,
     /// combat, win conditions all handled by the driver.
+    ///
+    /// <para>Turn order is the seat order starting at
+    /// <paramref name="firstPlayerSlot"/>, an index into <see cref="Seats"/>
+    /// (CR 103.1, 800.1).</para>
     /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">No seat has that index.</exception>
     public Task StartFullGameAsync(
         int firstPlayerSlot = 0,
         int maxTurns = 30,
@@ -1072,6 +1085,8 @@ public sealed class GameFacade : IDisposable
         {
             throw new InvalidOperationException("Game already started.");
         }
+        ArgumentOutOfRangeException.ThrowIfNegative(firstPlayerSlot);
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(firstPlayerSlot, _seats.Length);
 
         // PLAN 08 / Phase 29.x — remember the seed so SaveSnapshot can capture
         // it and FromSnapshot can rebuild deterministically. When no rng is
@@ -1086,9 +1101,9 @@ public sealed class GameFacade : IDisposable
         // its own from the rng seed — today's behaviour.
         idSource ??= _pinnedIdSource;
 
-        var orderedPlayers = firstPlayerSlot == 1
-            ? new[] { _bob, _alice }
-            : new[] { _alice, _bob };
+        var orderedPlayers = Enumerable.Range(0, _seats.Length)
+            .Select(i => Seats[(firstPlayerSlot + i) % _seats.Length])
+            .ToArray();
 
         // Slice 5a — server-side auto-pass. Build a per-seat prefs
         // resolver that maps the engine's Player back through the
@@ -1108,8 +1123,7 @@ public sealed class GameFacade : IDisposable
                 // its own ChoosePriorityActionAsync to decide. Defence-
                 // in-depth: even if the caller's provider returns prefs
                 // for the bot sub, we suppress here.
-                var effective = ReferenceEquals(player, _alice) ? _aliceAgentEffective : _bobAgentEffective;
-                if (effective is not RemoteAgent) return null;
+                if (_seatsById[player.Id].Agent is not RemoteAgent) return null;
                 return autoPassPrefsProvider(player);
             };
         }
@@ -1123,11 +1137,7 @@ public sealed class GameFacade : IDisposable
             driver = new GameDriver(
                 _game,
                 turnOrder: orderedPlayers,
-                agents: new Dictionary<Player, IPlayerAgent>
-                {
-                    [_alice] = _aliceAgentEffective,
-                    [_bob] = _bobAgentEffective,
-                },
+                agents: AgentsByPlayer(),
                 rng: rng,
                 // Slice 5a — auto-pass plumbing forwarded into every per-round
                 // PriorityLoop the TurnDriver builds. PriorityKinds.Build is
@@ -1212,8 +1222,8 @@ public sealed class GameFacade : IDisposable
     /// The driver has stopped: fix the result, under the concede lock, so a
     /// concession either happened before this point (and decides the result)
     /// or arrives after it (and is a no-op, see <see cref="ConcedeAsync"/>).
-    /// CR 104.3a — after a concession the conceder has lost; the opponent wins
-    /// only if they have not lost too — CR 104.4a, otherwise it is a draw.
+    /// CR 104.3a — after a concession the conceder has lost; the one player
+    /// left wins (CR 104.2a), and if none is left it is a draw (CR 104.4a).
     /// </summary>
     private GameDriver.GameResult FixGameResult(GameDriver.GameResult driverResult)
     {
@@ -1221,8 +1231,8 @@ public sealed class GameFacade : IDisposable
         {
             _gameResultFixed = true;
             if (_concedingPlayer is null) return driverResult;
-            var opponent = Opponent(_concedingPlayer);
-            return driverResult with { Winner = opponent.HasLost ? null : opponent };
+            var left = Seats.Where(p => !p.HasLost).ToList();
+            return driverResult with { Winner = left.Count == 1 ? left[0] : null };
         }
     }
 
@@ -1252,35 +1262,35 @@ public sealed class GameFacade : IDisposable
         get { lock (_concedeLock) return _concedingPlayer; }
     }
 
-    private Player Opponent(Player player) => ReferenceEquals(player, _alice) ? _bob : _alice;
-
     /// <summary>
     /// CR 104.3a — <paramref name="playerId"/> concedes: they leave the game
-    /// immediately and lose it; the remaining player wins (CR 104.2a). The
+    /// immediately and lose it; the one player left wins (CR 104.2a). The
     /// loser is marked lost at once (so every engine game-over gate sees it),
-    /// both seats' pending prompts are completed with their decline value (or
+    /// every seat's pending prompts are completed with their decline value (or
     /// cancelled) and later prompts are answered the same way, the engine runs
     /// to its game-over gate, the normal <see cref="PlayerLostEvent"/> is
     /// published, and <see cref="FullGameTask"/> completes without faulting.
     /// The returned task completes once the game has ended (for a full game:
     /// once <see cref="FullGameTask"/> has completed — after a bot seat that is
     /// mid-decision returns). Conceding twice, or once the game is already
-    /// over, is a no-op.
+    /// over, or by a player who has already lost, is a no-op.
     /// </summary>
     /// <exception cref="ArgumentException"><paramref name="playerId"/> is not a seat of this game.</exception>
+    /// <exception cref="NotSupportedException">Two or more other players would
+    /// be left: a game that goes on without a player (CR 800.4) is
+    /// bg9m9r/majik#4778. Nothing changes.</exception>
     public async Task ConcedeAsync(Guid playerId)
     {
-        var player = LookupPlayer(playerId)
-            ?? throw new ArgumentException($"Unknown player {playerId}.", nameof(playerId));
+        Player? player = RequireSeat(playerId, nameof(playerId)).Player;
 
         // Ordering (all under _concedeLock, then every seat's agent lock):
         //   1. decide: a concession already recorded, a fixed game result
-        //      (FixGameResult), a finished run, or a player already lost ⇒
-        //      no-op;
+        //      (FixGameResult), a finished run, one player left, or this
+        //      player already lost ⇒ no-op;
         //   2. record the conceder;
-        //   3. with BOTH seats' agent locks held: mark the conceder lost
-        //      (CR 104.3a: immediately) and close both seats — so no Submit on
-        //      either seat is accepted after this point or interleaves with it;
+        //   3. with EVERY seat's agent lock held: mark the conceder lost
+        //      (CR 104.3a: immediately) and close every seat — so no Submit on
+        //      any seat is accepted after this point or interleaves with it;
         //   4. release the agent locks, decline the outstanding prompts.
         // The lost flag is a volatile write (Player._hasLost): a single
         // monotonic false→true flag the engine reads at its game-over gates,
@@ -1294,17 +1304,22 @@ public sealed class GameFacade : IDisposable
             var gameOver = _concedingPlayer != null
                 || _gameResultFixed
                 || (_fullGameTask?.IsCompleted ?? false)
-                || _alice.HasLost
-                || _bob.HasLost;
-            if (gameOver)
+                || Seats.Count(p => !p.HasLost) <= 1;
+            if (gameOver || player.HasLost)
             {
                 player = null;
             }
             else
             {
-                _concedingPlayer = player;
                 var conceder = player;
-                RemoteAgent.CloseAll(new[] { _aliceAgent, _bobAgent }, () => conceder.MarkLost());
+                if (Seats.Count(p => !p.HasLost && !ReferenceEquals(p, conceder)) > 1)
+                {
+                    throw new NotSupportedException(
+                        "Conceding a game that two or more other players would stay in is not supported yet "
+                        + "(CR 800.4, bg9m9r/majik#4778).");
+                }
+                _concedingPlayer = conceder;
+                RemoteAgent.CloseAll(_seats.Select(s => s.Remote).ToList(), () => conceder.MarkLost());
             }
         }
 
@@ -1357,15 +1372,14 @@ public sealed class GameFacade : IDisposable
     {
         ArgumentNullException.ThrowIfNull(command);
 
-        var agent = command.PlayerId == _alice.Id ? _aliceAgent
-                  : command.PlayerId == _bob.Id ? _bobAgent
-                  : throw new InvalidOperationException($"Unknown player {command.PlayerId}.");
+        if (!_seatsById.TryGetValue(command.PlayerId, out var seat))
+            throw new InvalidOperationException($"Unknown player {command.PlayerId}.");
+        var agent = seat.Remote;
 
         // After a seat-swap the effective agent for that seat is no longer
         // the RemoteAgent — the bot drives itself, so external Submit calls
         // are nonsensical.
-        var effective = command.PlayerId == _alice.Id ? _aliceAgentEffective : _bobAgentEffective;
-        if (!ReferenceEquals(effective, agent))
+        if (!ReferenceEquals(seat.Agent, agent))
             throw new InvalidOperationException("Cannot submit to a bot seat.");
 
         // Capture the signal BEFORE submitting. agent.Submit resolves the
@@ -1417,8 +1431,7 @@ public sealed class GameFacade : IDisposable
         State: GetState(),
         Log: _log.Actions.Select(a => new LoggedCommand(a.At, a.Command)).ToList(),
         Seed: _gameSeed ?? 0,
-        AliceId: _alice.Id,
-        BobId: _bob.Id,
+        SeatIds: Seats.Select(p => p.Id).ToList(),
         InstanceNames: BuildInstanceNameMap());
 
     /// <summary>
@@ -1441,7 +1454,7 @@ public sealed class GameFacade : IDisposable
         // are unique here in practice; the indexer keeps the prior semantics
         // rather than throwing as ToDictionary would on a collision.)
         var map = new Dictionary<Guid, string>();
-        foreach (var card in new[] { _alice, _bob }
+        foreach (var card in Seats
                      .SelectMany(player => zoneTypes
                          .SelectMany(zoneType => player.Zones.GetZone(zoneType).GetCards())))
         {
@@ -1490,8 +1503,7 @@ public sealed class GameFacade : IDisposable
         return await ReplayInternalAsync(
             buildFreshFacade,
             seed: snapshot.Seed,
-            aliceId: snapshot.AliceId,
-            bobId: snapshot.BobId,
+            originalSeatIds: snapshot.OriginalSeatIds,
             instanceNames: snapshot.InstanceNames,
             log: snapshot.Log,
             onFacadeCreated: onFacadeCreated,
@@ -1548,8 +1560,7 @@ public sealed class GameFacade : IDisposable
         return await ReplayInternalAsync(
             buildFreshFacade,
             seed: seed,
-            aliceId: default,
-            bobId: default,
+            originalSeatIds: [],
             instanceNames: null,
             log: commandsSinceCheckpoint,
             onFacadeCreated: onFacadeCreated,
@@ -1566,8 +1577,7 @@ public sealed class GameFacade : IDisposable
     private static async Task<GameFacade> ReplayInternalAsync(
         Func<GameFacade> buildFreshFacade,
         int seed,
-        Guid aliceId,
-        Guid bobId,
+        IReadOnlyList<Guid> originalSeatIds,
         IReadOnlyDictionary<Guid, string>? instanceNames,
         IReadOnlyList<LoggedCommand> log,
         Action<GameFacade>? onFacadeCreated,
@@ -1579,8 +1589,16 @@ public sealed class GameFacade : IDisposable
         // Map the snapshot's original seat ids onto the rebuilt facade's
         // freshly-minted seats so each logged command's PlayerId rebinds.
         var seatById = new Dictionary<Guid, Player>();
-        if (aliceId != default) seatById[aliceId] = facade._alice;
-        if (bobId != default) seatById[bobId] = facade._bob;
+        if (originalSeatIds.Count > 0 && originalSeatIds.Count != facade.Seats.Count)
+        {
+            throw new ArgumentException(
+                $"The snapshot has {originalSeatIds.Count} seats and the rebuilt game {facade.Seats.Count}.",
+                nameof(buildFreshFacade));
+        }
+        for (var i = 0; i < originalSeatIds.Count; i++)
+        {
+            if (originalSeatIds[i] != default) seatById[originalSeatIds[i]] = facade.Seats[i];
+        }
 
         var names = instanceNames ?? new Dictionary<Guid, string>();
 
@@ -1764,7 +1782,7 @@ public sealed class GameFacade : IDisposable
     private Guid? ResolveLiveCardByName(
         string name, Guid originalId, IReadOnlyDictionary<Guid, string> instanceNames)
     {
-        foreach (var player in new[] { _alice, _bob })
+        foreach (var player in Seats)
         {
             foreach (var zoneType in new[]
                      {
@@ -1786,7 +1804,7 @@ public sealed class GameFacade : IDisposable
 
     /// <summary>Full-information snapshot (spectator view). Use
     /// <see cref="GetStateFor"/> for a per-player view that masks
-    /// opponent hidden zones.
+    /// the other players' hidden zones.
     /// <para>Thread-safe. On the engine's own flow (engine code, event and
     /// prompt handlers, a bot deciding) and whenever no game is running, the
     /// snapshot is built from live state. From any other thread while a game
@@ -1801,20 +1819,17 @@ public sealed class GameFacade : IDisposable
         return Volatile.Read(ref _published)!.Spectator!;
     }
 
-    /// <summary>Per-player snapshot. CR 706 hidden information (opponent
-    /// hand) is masked. Pass the requesting player's id; returns null
+    /// <summary>Per-player snapshot. CR 706 hidden information (the other
+    /// players' hands) is masked. Pass the requesting player's id; returns null
     /// when the id matches no slot in this game. Thread-safe on the same
     /// terms as <see cref="GetState"/>.</summary>
     public GameStateDto? GetStateFor(Guid viewerPlayerId)
     {
-        var viewer = ResolveSlot(viewerPlayerId);
-        if (viewer == null) return null;
-        if (TryReadLive(viewer) is { } live) return live;
+        if (!_seatsById.TryGetValue(viewerPlayerId, out var seat)) return null;
+        if (TryReadLive(seat.Player) is { } live) return live;
 
-        var isAlice = ReferenceEquals(viewer, _alice);
-        Interlocked.Or(ref _requestedViews, isAlice ? AliceView : BobView);
-        var published = Volatile.Read(ref _published)!;
-        return (isAlice ? published.Alice : published.Bob)!;
+        Interlocked.Or(ref _requestedViews, ViewOf(seat));
+        return Volatile.Read(ref _published)!.BySeat[seat.Index]!;
     }
 
     private GameStateDto BuildState(Player? viewer)
@@ -1824,8 +1839,8 @@ public sealed class GameFacade : IDisposable
         using var scope = _game.EnterRegistryScope();
         return StateSnapshotter.Snapshot(
             GameId, turnNumber: _currentTurn, phase: _currentPhase,
-            activePlayer: _currentActivePlayer ?? _game.Services.Priority.CurrentPlayer ?? _alice,
-            players: new[] { _alice, _bob },
+            activePlayer: _currentActivePlayer ?? _game.Services.Priority.CurrentPlayer ?? Seats[0],
+            players: Seats,
             stack: _game.Services.Stack,
             viewer: viewer,
             turnState: _currentTurnState,
@@ -1846,9 +1861,13 @@ public sealed class GameFacade : IDisposable
     // started: it flows into every engine continuation (and into handlers the
     // engine invokes synchronously), but not into a foreign caller's thread.
 
-    private const int SpectatorView = 1, AliceView = 2, BobView = 4, AllViews = 7;
+    // One bit per view: the spectator's, then one per seat.
+    private const int SpectatorView = 1;
+    private static int ViewOf(FacadeSeat seat) => SpectatorView << (seat.Index + 1);
+    private int AllViews => (SpectatorView << (_seats.Length + 1)) - 1;
 
-    private sealed record PublishedStates(GameStateDto? Spectator, GameStateDto? Alice, GameStateDto? Bob);
+    /// <param name="BySeat">Indexed like <see cref="Seats"/>; never written once published.</param>
+    private sealed record PublishedStates(GameStateDto? Spectator, GameStateDto?[] BySeat);
 
     private PublishedStates? _published;
     private int _requestedViews;
@@ -1923,8 +1942,8 @@ public sealed class GameFacade : IDisposable
             var previous = Volatile.Read(ref _published);
             var next = new PublishedStates(
                 (mask & SpectatorView) != 0 ? BuildState(null) : previous?.Spectator,
-                (mask & AliceView) != 0 ? BuildState(_alice) : previous?.Alice,
-                (mask & BobView) != 0 ? BuildState(_bob) : previous?.Bob);
+                Array.ConvertAll(_seats, seat =>
+                    (mask & ViewOf(seat)) != 0 ? BuildState(seat.Player) : previous?.BySeat[seat.Index]));
             Volatile.Write(ref _published, next);
         }
         catch (Exception) when (!allViews)
@@ -1944,13 +1963,6 @@ public sealed class GameFacade : IDisposable
         try { PublishSnapshot(allViews: true); }
         catch (Exception) { /* a faulted game may not snapshot; reads go live below */ }
         lock (_liveReadLock) _engineRunning = false;
-    }
-
-    private Player? ResolveSlot(Guid id)
-    {
-        if (_alice.Id == id) return _alice;
-        if (_bob.Id == id) return _bob;
-        return null;
     }
 
     /// <summary>
@@ -1993,7 +2005,7 @@ public sealed class GameFacade : IDisposable
 
     /// <summary>
     /// Subscribe to prompt envelopes. Fires once each time the engine
-    /// transitions to awaiting a command from either player. Returned
+    /// transitions to awaiting a command from a player. Returned
     /// <see cref="IDisposable"/> detaches the handler.
     /// </summary>
     public IDisposable SubscribePrompts(Action<PromptDto> handler)
@@ -2050,7 +2062,7 @@ public sealed class GameFacade : IDisposable
     // kinds that need it (null otherwise) even if an answer already arrived.
     // Privacy: the PromptDto is published only to the seat whose agent fired
     // PromptRequested (per-recipient SignalR routing in MatchFacadeBridge).
-    // LibraryView is therefore never visible to the opponent.
+    // LibraryView is therefore never visible to another player.
     private PromptDto BuildPrompt(Player player, IReadOnlyList<Type> kinds, PromptPayload? payload)
     {
         return new PromptDto(
@@ -2143,21 +2155,14 @@ public sealed class GameFacade : IDisposable
             // Subscribe(Action<EventDto>) channel; the bridge picks up
             // the per-player variants from the envelope and routes them
             // through PublishPerRecipient.
-            perPlayer = new Dictionary<Guid, EventDto>
-            {
-                [_alice.Id] = new EventDto(
+            perPlayer = _seats.ToDictionary(
+                seat => seat.Player.Id,
+                seat => new EventDto(
                     EventId: e.EventId,
                     Type: type,
                     At: wireAt,
-                    Payload: EventPayloadBuilder.Build(e, _alice, turnState, _game.Services.Stack),
-                    Seq: seq),
-                [_bob.Id] = new EventDto(
-                    EventId: e.EventId,
-                    Type: type,
-                    At: wireAt,
-                    Payload: EventPayloadBuilder.Build(e, _bob, turnState, _game.Services.Stack),
-                    Seq: seq),
-            };
+                    Payload: EventPayloadBuilder.Build(e, seat.Player, turnState, _game.Services.Stack),
+                    Seq: seq));
         }
 
         // CR 706 — what a recipient that is not a seated player may see.
@@ -2189,16 +2194,12 @@ public sealed class GameFacade : IDisposable
         }
     }
 
-    private Player? LookupPlayer(Guid playerId)
-    {
-        if (_alice.Id == playerId) return _alice;
-        if (_bob.Id == playerId) return _bob;
-        return null;
-    }
+    private Player? LookupPlayer(Guid playerId) =>
+        _seatsById.TryGetValue(playerId, out var seat) ? seat.Player : null;
 
     private ICard? LookupCard(Guid instanceId)
     {
-        foreach (var player in new[] { _alice, _bob })
+        foreach (var player in Seats)
         {
             foreach (var zoneType in new[] { ZoneType.Hand, ZoneType.Battlefield, ZoneType.Graveyard, ZoneType.Library, ZoneType.Exile, ZoneType.Stack })
             {
@@ -2251,7 +2252,7 @@ public sealed class GameFacade : IDisposable
     }
 
     /// <summary>
-    /// Unregister this facade's two players from the game's agent, RNG, event
+    /// Unregister this facade's players from the game's agent, RNG, event
     /// bus and zone service stores. The stores belong to the game and go with
     /// it, so nothing outlives the facade either way. A game still running
     /// keeps its entries. Idempotent. Called from <c>GameRegistry.Remove</c>
@@ -2261,13 +2262,12 @@ public sealed class GameFacade : IDisposable
     {
         if (_engineRunning) return;
         using var scope = _game.EnterScope();
-        AgentRegistry.Remove(_alice);
-        AgentRegistry.Remove(_bob);
-        Majik.Core.Random.GameRandomRegistry.Remove(_alice);
-        Majik.Core.Random.GameRandomRegistry.Remove(_bob);
-        Majik.Core.Events.EventBusRegistry.Remove(_alice);
-        Majik.Core.Events.EventBusRegistry.Remove(_bob);
-        Majik.Core.Services.ZoneServiceRegistry.Remove(_alice);
-        Majik.Core.Services.ZoneServiceRegistry.Remove(_bob);
+        foreach (var player in Seats)
+        {
+            AgentRegistry.Remove(player);
+            Majik.Core.Random.GameRandomRegistry.Remove(player);
+            Majik.Core.Events.EventBusRegistry.Remove(player);
+            Majik.Core.Services.ZoneServiceRegistry.Remove(player);
+        }
     }
 }

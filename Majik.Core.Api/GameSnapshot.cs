@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using Majik.Core.Api.Commands;
 using Majik.Core.Api.Dtos;
 
@@ -15,7 +16,7 @@ namespace Majik.Core.Api;
 /// <para>Replay is STRUCTURAL, not id-identical: the rebuilt facade mints new
 /// nondeterministic Guids (card instance ids, player ids, ability/stack ids),
 /// so the logged commands' verbatim ids are rebound at replay time —
-/// <see cref="AliceId"/>/<see cref="BobId"/> map each command's
+/// <see cref="SeatIds"/> maps each command's
 /// <see cref="GameCommand.PlayerId"/> back to a seat, and
 /// <see cref="InstanceNames"/> maps each logged card instance id to its card
 /// name so the rebuilt facade can resolve the equivalent live card. Full
@@ -30,16 +31,30 @@ public sealed record GameSnapshot(
     // shuffles / coin flips / dice replay identically. Defaults to 0 so a
     // snapshot serialized before the seed plumbing still deserializes.
     int Seed = 0,
-    // Original seat ids at capture time. FromSnapshot rebinds each logged
-    // command's PlayerId (Alice-slot vs Bob-slot) to the rebuilt facade's
-    // freshly-minted seat ids. Default empty for legacy snapshots.
-    Guid AliceId = default,
-    Guid BobId = default,
+    // The player ids at capture time, in seat order. FromSnapshot rebinds each
+    // logged command's PlayerId to the same seat of the rebuilt facade. Null
+    // for a snapshot saved before seats were a list (see AliceId / BobId).
+    IReadOnlyList<Guid>? SeatIds = null,
     // Map of every card instance id that appeared in the action log (in a
     // command's ids) → that card's name at capture time. FromSnapshot uses it
     // to translate id-bearing commands (PlayLand / Cast / DeclareAttackers /
     // target / mana picks …) onto the rebuilt facade's live cards by name +
     // position. Null/empty for legacy snapshots and id-free command logs.
-    IReadOnlyDictionary<Guid, string>? InstanceNames = null);
+    IReadOnlyDictionary<Guid, string>? InstanceNames = null)
+{
+    /// <summary>Read from a two-seat snapshot saved before <see cref="SeatIds"/>;
+    /// never written.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public Guid AliceId { get; init; }
+
+    /// <summary>See <see cref="AliceId"/>.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public Guid BobId { get; init; }
+
+    /// <summary>The ids in seat order, from whichever the snapshot carries;
+    /// empty when it carries none.</summary>
+    internal IReadOnlyList<Guid> OriginalSeatIds =>
+        SeatIds ?? (AliceId == default && BobId == default ? [] : [AliceId, BobId]);
+}
 
 public sealed record LoggedCommand(DateTime At, GameCommand Command);

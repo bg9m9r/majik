@@ -20,10 +20,7 @@ namespace Majik.Core.Api.Tests;
 /// </summary>
 public class OrderTriggersPromptTests
 {
-    private static RemoteAgent AliceAgent(GameFacade facade) =>
-        (RemoteAgent)typeof(GameFacade)
-            .GetField("_aliceAgent", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
-            .GetValue(facade)!;
+    private static RemoteAgent AliceAgent(GameFacade facade) => facade.AliceAgent();
 
     [Fact]
     public async Task OrderTriggersPrompt_ListsEveryTriggerId_InEngineOrder_AndTheyAnswerTheCommand()
