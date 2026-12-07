@@ -1,5 +1,6 @@
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
+using Majik.Core.Events;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
@@ -24,10 +25,12 @@ namespace Majik.Core.Effects;
 ///         (e.g. "artifact card" for Karn the Great Creator,
 ///         "sorcery card" for Burning Wish, "any card" for Mastermind's
 ///         Acquisition mode 2).</item>
-///   <item>Prompt the caster's <see cref="IPlayerAgent.ChooseFromPileAsync"/>
-///         with the filtered list and the human-readable
+///   <item>Prompt the caster's <see cref="IPlayerAgent.ChooseOptionalFromPileAsync"/>
+///         (or <see cref="IPlayerAgent.ChooseFromPileAsync"/> when the text has no
+///         "you may") with the filtered list and the human-readable
 ///         <see cref="PileLabel"/>.</item>
-///   <item>If the agent picks a card, move it from the wishboard zone
+///   <item>If the agent picks a card from outside the game, reveal it when
+///         <see cref="Reveals"/> says so, then move it from the wishboard zone
 ///         to the caster's hand and stamp its zone.</item>
 /// </list>
 /// CR 408 owned-and-eligible — the predicate is responsible for ANY
@@ -111,16 +114,30 @@ public sealed class WishTutorEffect
     /// </summary>
     public bool IncludeFaceUpExile { get; }
 
+    /// <summary>CR 701.20, 400.11b — the printed text says to reveal the card taken from outside the
+    /// game ("You may reveal a sorcery card you own from outside the game..."), so every player is
+    /// shown it. A card chosen from exile is already face up and is not revealed.</summary>
+    public bool Reveals { get; }
+
+    /// <summary>The printed text says "you may": the player can take nothing even when there is an
+    /// eligible card (CR 608.2d). False for Mastermind's Acquisition ("Put a card you own from
+    /// outside the game into your hand").</summary>
+    public bool Optional { get; }
+
     public WishTutorEffect(
         Func<ICard, bool> predicate,
         string? pileLabel = null,
         BotIntent intent = BotIntent.Tutor,
-        bool includeFaceUpExile = false)
+        bool includeFaceUpExile = false,
+        bool reveals = false,
+        bool optional = true)
     {
         Predicate = predicate ?? throw new ArgumentNullException(nameof(predicate));
         PileLabel = pileLabel ?? "a card from outside the game";
         Intent = intent;
         IncludeFaceUpExile = includeFaceUpExile;
+        Reveals = reveals;
+        Optional = optional;
     }
 
     /// <summary>The eligible cards: the sideboard ("outside the game", CR 400.11b) and, when asked, the
@@ -153,8 +170,8 @@ public sealed class WishTutorEffect
     /// </summary>
     public ICard? Resolve(Player caster)
     {
-        // Legacy sync entry point (Karn -2 loyalty body still calls this
-        // directly). Routes through the async path with the registry-looked-up
+        // Legacy sync entry point for direct callers (unit tests). Routes
+        // through the async path with the registry-looked-up
         // agent and no live GameContext.
         return ResolveAsync(caster, AgentRegistry.Get(caster), game: null)
             .GetAwaiter().GetResult();
@@ -162,7 +179,7 @@ public sealed class WishTutorEffect
 
     /// <summary>
     /// PLAN 01 (Slice D) — async resolution. Genuinely PROMPTS the supplied
-    /// <paramref name="agent"/> via <see cref="IPlayerAgent.ChooseFromPileAsync"/>
+    /// <paramref name="agent"/> via <see cref="IPlayerAgent.ChooseOptionalFromPileAsync"/>
     /// (bot returns its policy pick; remote agent surfaces a real prompt)
     /// rather than auto-picking <c>candidates[0]</c>. When
     /// <paramref name="agent"/> is <see langword="null"/> (no live resolution
@@ -179,10 +196,14 @@ public sealed class WishTutorEffect
         var candidates = Candidates(caster).ToList();
         if (candidates.Count == 0) return null;
 
-        ICard? pick = agent != null
-            ? await agent.ChooseFromPileAsync(caster, candidates, PileLabel, Intent, ct)
-                .ConfigureAwait(false)
-            : candidates[0];
+        ICard? pick = candidates[0];
+        if (agent != null)
+        {
+            pick = await (Optional
+                    ? agent.ChooseOptionalFromPileAsync(caster, candidates, PileLabel, Intent, ct)
+                    : agent.ChooseFromPileAsync(caster, candidates, PileLabel, Intent, ct))
+                .ConfigureAwait(false);
+        }
         if (pick == null) return null;
 
         // Defensive — the agent could return a card not in candidates
@@ -204,6 +225,9 @@ public sealed class WishTutorEffect
             else (pick.Owner ?? caster).Zones.MoveCard(pick, ZoneType.Exile, ZoneType.Hand);
             return pick;
         }
+
+        // CR 701.20 — shown to every player before it moves.
+        if (Reveals) caster.Game?.EventBus.Publish(new CardRevealedEvent(pick, caster, ZoneType.Sideboard, "wish"));
 
         // Move sideboard → hand. Wishboard cards have no engine event
         // bus subscriber chain to honour (CR 408 — outside the game is
