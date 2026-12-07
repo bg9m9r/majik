@@ -18,10 +18,13 @@ namespace Majik.Core.Simulation;
 /// the same kind is the one meant. Registrations, zone moves and events made
 /// in the copy stay in the copy.
 /// </summary>
-internal sealed class SimServices(GameServices services)
+internal sealed class SimServices(GameServices services, StateBasedActions stateBasedActions)
 {
     /// <summary>The copy's services, as a set a card is built with.</summary>
     public GameServices Services { get; } = services;
+
+    /// <summary>The copy's state-based actions.</summary>
+    public StateBasedActions StateBasedActions { get; } = stateBasedActions;
 
     /// <summary>The kinds of service a copy maps to its own.</summary>
     private static readonly Type[] Mapped =
@@ -35,12 +38,6 @@ internal sealed class SimServices(GameServices services)
         typeof(GameServices),
         typeof(AttackRestrictionRegistry),
         typeof(StateBasedActions),
-        typeof(StackResolver),
-        typeof(PriorityManager),
-        typeof(CombatFlow),
-        typeof(LandDropTracker),
-        typeof(Majik.Core.Players.ControlPlayerRegistry),
-        typeof(ExtraTurnQueue),
     ];
 
     /// <summary>Whether <paramref name="t"/> is a service a copy maps to its own.</summary>
@@ -62,13 +59,7 @@ internal sealed class SimServices(GameServices services)
         Majik.Core.Stack.Stack _ => Services.Stack,
         GameServices => Services,
         AttackRestrictionRegistry => Services.AttackRestrictions,
-        Majik.Core.Rules.StateBasedActions _ => Services.StateBasedActions,
-        StackResolver => Services.Resolver,
-        PriorityManager => Services.Priority,
-        CombatFlow => Services.Combat,
-        LandDropTracker => Services.LandDrops,
-        Majik.Core.Players.ControlPlayerRegistry => Services.ControlPlayers,
-        ExtraTurnQueue => Services.ExtraTurns,
+        Majik.Core.Rules.StateBasedActions _ => StateBasedActions,
         _ => throw new InvalidOperationException($"{service.GetType().Name} is not a service a copy maps"),
     };
 
@@ -76,7 +67,6 @@ internal sealed class SimServices(GameServices services)
     internal IEnumerable<object> All() =>
     [
         Services.EventBus, Services.Replacements, Services.Effects, Services.Triggers, Services.Zones,
-        Services.Stack, Services, Services.AttackRestrictions, Services.StateBasedActions, Services.Resolver,
-        Services.Priority, Services.Combat, Services.LandDrops, Services.ControlPlayers, Services.ExtraTurns,
+        Services.Stack, Services, Services.AttackRestrictions, StateBasedActions,
     ];
 }

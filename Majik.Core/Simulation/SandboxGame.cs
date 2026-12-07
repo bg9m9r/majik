@@ -169,7 +169,7 @@ public sealed class SandboxGame
             new ControlPlayerRegistry(), new ExtraTurnQueue(), cardRepo);
 
         // --- Clone -----------------------------------------------------------
-        var cloned = GameStateCloner.Clone(livePlayers, liveStack, liveTurnState, new SimServices(services));
+        var cloned = GameStateCloner.Clone(livePlayers, liveStack, liveTurnState, new SimServices(services, sba));
         clonedRef = cloned;
 
         // #4001 — the sandbox is its own Game and seats its players, so an
@@ -211,7 +211,7 @@ public sealed class SandboxGame
         // --- GameDriver, on the copy's own services --------------------------
         var driver = new GameDriver(game, turnOrder: cloned.Players, agents: agents, rng: rng);
 
-        return new SandboxGame(bus, driver, cloned, landDropTracker) { Services = new SimServices(services) };
+        return new SandboxGame(bus, driver, cloned, landDropTracker) { Services = new SimServices(services, sba) };
     }
 
     /// <summary>The copy's own services (#4148): every service its cards' behaviour reaches is one of these.</summary>

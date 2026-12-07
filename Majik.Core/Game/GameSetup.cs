@@ -15,7 +15,7 @@ public sealed record GameSetup(
 
 /// <summary>One seat of a <see cref="GameSetup"/>.</summary>
 /// <param name="Name">The player's name.</param>
-/// <param name="Deck">The library's card shells, top first.</param>
+/// <param name="Deck">The library's card shells, added in this order.</param>
 /// <param name="Sideboard">The sideboard's card shells (CR 100.4), if any.</param>
 /// <param name="Life">The starting life total (CR 103.4).</param>
 public sealed record SeatSetup(

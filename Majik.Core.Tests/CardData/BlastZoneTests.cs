@@ -46,7 +46,7 @@ public class BlastZoneTests
         // (Create(CardBuildContext), #3981) threads the game's event bus so
         // the {3},{T},Sac sweep ability publishes PermanentSacrificedEvent
         // (CR 701.16a).
-        var services = global::Majik.Core.CardData.GameServices.Scratch(() => new[] { _alice, _bob });
+        var services = GameServices.Scratch(() => new[] { _alice, _bob });
         var bus = services.EventBus;
 
         var captured = new List<global::Majik.Core.Events.PermanentSacrificedEvent>();

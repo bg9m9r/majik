@@ -35,12 +35,12 @@ public class UnprovenKeywordsGuardTests(ITestOutputHelper output)
 
     internal static ICard BuildLive(string name)
     {
-        var owner = new Player("Alice");
-        var s = GameServices.Scratch(() => new[] { owner, new Player("Bob") });
         var shell = DeckCardShellBuilder.Build(Repo.GetByName(name)
             ?? throw new InvalidOperationException($"no card named {name}"));
-        return GameFacade.BuildDeckCard(shell, owner, Repo, s.Replacements, s.Effects,
-            routeThroughNamedFactories: true, s.Triggers, s.Zones, s.EventBus, s);
+        var game = GameBuilder.Build(new GameSetup(
+            [new SeatSetup("Alice", [shell]), new SeatSetup("Bob", [])], Repo,
+            new GameOptions { RouteThroughNamedFactories = true }));
+        return game.Players[0].Zones.Library.GetCards().Single();
     }
 
     private static IReadOnlyList<string> UnprovenOf(string name)
