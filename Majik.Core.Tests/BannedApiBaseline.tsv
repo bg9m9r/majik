@@ -8203,7 +8203,6 @@ new Player	Events/PermanentTappedEventTests.cs	2
 CardInternalExtensions.SetZone(ICard, ZoneType)	Events/SurveilEventTests.cs	1
 new EventBus	Events/SurveilEventTests.cs	6
 new Player	Events/SurveilEventTests.cs	2
-new Player	Formats/Commander/CommanderStateTests.cs	2
 new EventBus	Helpers/ContextResolve.cs	1
 new Stack	Helpers/ContextResolve.cs	1
 CardInternalExtensions.SetZone(ICard, ZoneType)	Helpers/EntersWithCountersHarness.cs	1

@@ -2,7 +2,7 @@ using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Effects;
 
-namespace Majik.Core.CardData.Factories;
+namespace Majik.Core.CardData;
 
 // =========================================================================
 // Shared continuous-effect primitives for the Worldwake / Battle for

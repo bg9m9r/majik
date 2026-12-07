@@ -99,7 +99,7 @@ public sealed class BannedApiBaselineTests
         {
             [SetZone] = 9029,
             ["Card.Zone.set"] = 873,
-            ["new Player"] = 6104,
+            ["new Player"] = 6102,
             ["new EventBus"] = 1559,
             ["new subclass of EventBus"] = 6,
             ["new ContinuousEffectsService"] = 1396,

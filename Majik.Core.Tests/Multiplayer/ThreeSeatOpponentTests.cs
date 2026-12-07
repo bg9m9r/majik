@@ -1,5 +1,6 @@
 using FluentAssertions;
 using Majik.Core.Abilities;
+using Majik.Core.CardData;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Events;
@@ -84,6 +85,7 @@ public class ThreeSeatOpponentTests
     }
 
     [Fact]
+    [ThreeSeatProof("Abraded Bluffs", 2, OpponentWordings.TargetOpponent)]
     public async Task AbradedBluffs_DamagesTheTargetedOpponent()
     {
         _game.Script(Alice).QueueTargets([Carol]);
@@ -118,6 +120,7 @@ public class ThreeSeatOpponentTests
     }
 
     [Fact]
+    [ThreeSeatProof("Forbidden Orchard", 2, OpponentWordings.TargetOpponent)]
     public async Task ForbiddenOrchard_TheTargetedOpponentGetsTheSpirit()
     {
         var orchard = _game.Place(Alice, "Forbidden Orchard");
@@ -151,6 +154,7 @@ public class ThreeSeatOpponentTests
     // ── "an opponent" (not targeted): the controller chooses ────────────
 
     [Fact]
+    [ThreeSeatProof("Tasigur, the Golden Fang", 2, OpponentWordings.AnOpponent)]
     public async Task Tasigur_YouChooseWhichOpponentPicks_AndThatSeatPicks()
     {
         var tasigur = _game.Place(Alice, "Tasigur, the Golden Fang");
@@ -169,6 +173,7 @@ public class ThreeSeatOpponentTests
     }
 
     [Fact]
+    [ThreeSeatProof("Recross the Paths", 1, OpponentWordings.AnOpponent)]
     public async Task RecrossThePaths_YouChooseTheOpponentToClashWith()
     {
         _game.Place(Alice, "Forest", ZoneType.Library);
@@ -189,6 +194,7 @@ public class ThreeSeatOpponentTests
     // ── "an opponent controls" / "your opponents control" ───────────────
 
     [Fact]
+    [ThreeSeatProof("Exotic Orchard", 1, OpponentWordings.AnOpponent)]
     public void ExoticOrchard_ReadsTheThirdSeatsLands()
     {
         var orchard = _game.Place(Alice, "Exotic Orchard");
@@ -202,6 +208,7 @@ public class ThreeSeatOpponentTests
     }
 
     [Fact]
+    [ThreeSeatProof("Banishing Light", 1, OpponentWordings.AnOpponent)]
     public async Task BanishingLight_MayExileTheThirdSeatsPermanent()
     {
         var theirs = _game.Place(Carol, "Grizzly Bears");
@@ -214,6 +221,8 @@ public class ThreeSeatOpponentTests
     }
 
     [Fact]
+    [ThreeSeatProof("Authority of the Consuls", 1, OpponentWordings.AnOpponent)]
+    [ThreeSeatProof("Authority of the Consuls", 2, OpponentWordings.AnOpponent)]
     public async Task AuthorityOfTheConsuls_SeesTheThirdSeatsCreatureEnter()
     {
         _game.Place(Alice, "Authority of the Consuls");
