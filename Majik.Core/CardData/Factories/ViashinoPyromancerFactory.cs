@@ -109,7 +109,7 @@ public static class ViashinoPyromancerFactory
                 // no-op for any other resolved type (e.g. a creature via a
                 // redirect). Fx.DealDamageAny routes Planeswalker damage as
                 // loyalty removal (CR 306.8).
-                if (target is Player || target is Planeswalker)
+                if (target is Player || target is Permanent walker && walker.IsEffectivePlaneswalker())
                 {
                     Fx.DealDamageAny(target, EtbDamageAmount);
                 }
@@ -140,7 +140,7 @@ public static class ViashinoPyromancerFactory
                         var candidates = new List<object>(ctx.AllPlayers);
                         candidates.AddRange(ctx.AllPlayers
                             .SelectMany(p => p.Zones.Battlefield.GetCards())
-                            .OfType<Planeswalker>());
+                            .OfType<Permanent>().Where(c => c.IsEffectivePlaneswalker()));
                         return candidates;
                     }),
             });

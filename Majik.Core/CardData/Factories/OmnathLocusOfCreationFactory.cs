@@ -173,7 +173,7 @@ public static class OmnathLocusOfCreationFactory
                         // "each planeswalker you don't control" — every
                         // planeswalker an opponent controls on the battlefield.
                         foreach (var pw in opp.Zones.Battlefield.GetCards()
-                            .OfType<Planeswalker>())
+                            .OfType<Permanent>().Where(c => c.IsEffectivePlaneswalker()).ToList())
                         {
                             Fx.DealDamageAny(pw, ThirdLandfallDamage);
                         }
