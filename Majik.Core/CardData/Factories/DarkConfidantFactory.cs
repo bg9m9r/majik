@@ -3,6 +3,7 @@ using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Events;
 using Majik.Core.Players;
+using Majik.Core.Primitives;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -119,7 +120,7 @@ public static class DarkConfidantFactory
                     .TotalValue;
                 if (mv > 0)
                 {
-                    owner.LoseLife(mv);
+                    Fx.LoseLife(owner, mv);
                 }
             });
 

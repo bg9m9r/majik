@@ -38,11 +38,10 @@ namespace Majik.Core.CardData.Factories;
 ///   over <see cref="LifeChangedEvent"/> filtered (via
 ///   <see cref="Triggers.OnLifeGainedByPlayer"/>) to the controller AND
 ///   strictly-positive deltas (NewLife &gt; PreviousLife — life *gain*, not
-///   life loss). The trigger condition records the "that much" amount
-///   (<c>NewLife - PreviousLife</c>) as the trigger matches, and the one
-///   targeted opponent loses that much life
-///   (<see cref="ContextOpponents.Target"/>), as for
-///   <see cref="VitoThornOfTheDuskRoseFactory"/>.
+///   life loss). The "that much" amount is the firing's own
+///   <see cref="TriggeredAbility.TriggeringAmount"/>. The "target opponent"
+///   clause is a 1..1 target request (CR 603.3d / 115.1) like Sanguine Bond;
+///   the drain hits only the chosen opponent.
 ///
 /// - <b>Dies → return as an enchantment (CR 603.6c / CR 701.20 / CR 205.2 /
 ///   613.1d)</b>: a <see cref="TriggeredAbility"/> over
@@ -68,17 +67,6 @@ public static class EnduringTenacityFactory
     // Duskmourn "Enduring" cycle sibling of EnduringCuriosityFactory.
     public const string CardName = "Enduring Tenacity";
     public const string Slug = "enduring-tenacity";
-
-    // Identity-keyed slot for the "that much" amount snapshot. Written by the
-    // trigger condition (or the test hook) and read by the trigger Effect at
-    // resolution. Mirrors VitoThornOfTheDuskRoseFactory.
-    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Creature, AmountSlot>
-        _pendingAmounts = new();
-
-    private sealed class AmountSlot
-    {
-        public int Amount;
-    }
 
     /// <summary>
     /// Construct Enduring Tenacity with no live runtime services. Both triggers
@@ -116,40 +104,38 @@ public static class EnduringTenacityFactory
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
 
-        // The amount slot the trigger condition and SetPendingGainAmount write.
-        var slot = new AmountSlot { Amount = 0 };
-        _pendingAmounts.AddOrUpdate(card, slot);
-
         // ----------------------------------------------------------------
         // "Whenever you gain life, target opponent loses that much life."
-        //   CR 119.3 / 603.6a. The condition records the amount gained; the
-        //   targeted opponent loses it on resolution.
+        //   CR 119.3 / 603.6a / 603.7.
+        // Triggers.OnLifeGainedByPlayer filters LifeChangedEvent to the
+        // controller AND NewLife > PreviousLife (strictly-positive delta).
+        // The opponent is a chosen target (CR 603.3d / 115.1); the drain is this
+        // firing's own amount (mirrors Sanguine Bond).
         // ----------------------------------------------------------------
         TriggeredAbility? lifegainTrigger = null;
+
         var drainEffect = new Effect(
             $"{CardName}: target opponent loses that much life",
-            ctx =>
+            () =>
             {
-                var amount = slot.Amount;
-                if (amount <= 0) return ValueTask.CompletedTask;
+                if (lifegainTrigger == null) return;
+                var amount = lifegainTrigger.TriggeringAmount ?? 0;
+                if (amount <= 0) return;
 
-                // One targeted opponent, however many there are (CR 115.1).
-                ContextOpponents.Target(lifegainTrigger!.ChosenTargets, card.Controller ?? owner)
-                    ?.LoseLife(amount);
-                return ValueTask.CompletedTask;
+                var chosen = lifegainTrigger.ChosenTargets;
+                if (chosen.Count == 0 || chosen[0].Count == 0) return;
+
+                if (chosen[0][0] is not Player target) return;
+                if (ReferenceEquals(target, card.Controller ?? owner)) return; // opponent only
+                if (target.HasLost) return; // CR 608.2b
+
+                Fx.LoseLife(target, amount);
             });
 
         lifegainTrigger = new TriggeredAbility(
             source: card,
             controller: owner,
-            condition: new EventTriggerCondition<LifeChangedEvent>((e, _) =>
-            {
-                if (!ReferenceEquals(e.Player, card.Controller ?? owner)) return false;
-                var gained = e.NewLife - e.PreviousLife;
-                if (gained <= 0) return false;
-                slot.Amount = gained; // "that much" (CR 603.2)
-                return true;
-            }),
+            condition: Triggers.OnLifeGainedByPlayer(owner),
             effects: new IEffect[] { drainEffect },
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]
@@ -244,14 +230,13 @@ public static class EnduringTenacityFactory
     /// <summary>
     /// Test hook — stamp the pending "that much" amount on
     /// <paramref name="tenacity"/> directly. Shape-only tests use this to assert
-    /// the drain body without publishing a <see cref="LifeChangedEvent"/>.
+    /// the drain body without a life change.
     /// </summary>
     public static void SetPendingGainAmount(Creature tenacity, int amount)
     {
         ArgumentNullException.ThrowIfNull(tenacity);
-        if (_pendingAmounts.TryGetValue(tenacity, out var slot))
-        {
-            slot.Amount = amount;
-        }
+        tenacity.Abilities.OfType<TriggeredAbility>()
+            .Single(a => a.Condition.EventType == typeof(LifeChangedEvent))
+            .SetTriggeringAmount(amount);
     }
 }

@@ -7438,7 +7438,6 @@ CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/SunbeamSpellbombTests.c
 new Player	CardData/SunbeamSpellbombTests.cs	1
 new Player	CardData/SunbillowVergeTests.cs	1
 CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/SunbondTests.cs	2
-new EventBus	CardData/SunbondTests.cs	5
 new Player	CardData/SunbondTests.cs	2
 CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/SunderingTitanTests.cs	9
 new Player	CardData/SunderingTitanTests.cs	2

@@ -4,6 +4,7 @@ using Majik.Core.Cards;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Primitives;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -150,7 +151,7 @@ public static class FumigateFactory
 
                     if (destroyed > 0)
                     {
-                        caster.GainLife(destroyed);
+                        Fx.GainLife(caster, destroyed);
                     }
                 }),
         };

@@ -6,6 +6,7 @@ using Majik.Core.Counters;
 using Majik.Core.Keywords;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Primitives;
 using Majik.Core.Services;
 using Majik.Core.Zones;
 
@@ -249,7 +250,7 @@ public static class KutzilsFlankerFactory
     /// </summary>
     private static async ValueTask ExecuteLifeAndScryAsync(Player controller, ResolutionContext ctx)
     {
-        controller.GainLife(LifeGainAmount);
+        Fx.GainLife(controller, LifeGainAmount);
 
         var peeked = ScryAction.Peek(controller, ScryAmount);
         if (peeked.Count == 0) return;

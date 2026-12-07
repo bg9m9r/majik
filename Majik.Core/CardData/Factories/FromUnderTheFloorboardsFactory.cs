@@ -148,7 +148,7 @@ public static class FromUnderTheFloorboardsFactory
                     // CR 119.3 — gain `count` life (GainLife(0) is a no-op).
                     if (safeCount > 0)
                     {
-                        caster.GainLife(safeCount);
+                        Fx.GainLife(caster, safeCount);
                     }
                 }),
         };

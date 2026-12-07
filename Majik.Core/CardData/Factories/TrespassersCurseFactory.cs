@@ -1,3 +1,4 @@
+using Majik.Core.Primitives;
 using System.Runtime.CompilerServices;
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
@@ -136,8 +137,8 @@ public static class TrespassersCurseFactory
                 if (enchanted == null) return;
                 if (card.Controller == null) return;
 
-                if (!enchanted.HasLost) enchanted.LoseLife(LifeSwing);
-                if (!card.Controller.HasLost) card.Controller.GainLife(LifeSwing);
+                if (!enchanted.HasLost) Fx.LoseLife(enchanted, LifeSwing);
+                if (!card.Controller.HasLost) Fx.GainLife(card.Controller, LifeSwing);
             });
 
         var condition = new EventTriggerCondition<CardMovedEvent>((e, _) =>

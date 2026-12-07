@@ -51,7 +51,6 @@ Innkeeper's Talent	effect:GrantAbilityToGroupStaticEffect | handler:CardMovedEve
 Inventor's Apprentice	effect:ArtifactSelfPumpStaticEffect | handler:CardMovedEvent
 Joraga Treespeaker	effect:GrantAbilityEffect | effect:GrantAbilityToGroupStaticEffect | effect:LevelBandEffect
 Kaldra Compleat	effect:AttachedBoostEffect | effect:GrantAbilityEffectx5
-Kavu Predator	handler:LifeChangedEvent
 Kird Ape	effect:ForestSelfPumpStaticEffect | handler:CardMovedEvent
 Klothys, God of Destiny	effect:Layer4TypeStripEffect
 Knight of the Reliquary	effect:LandsInGraveyardPumpEffect | handler:CardMovedEvent
@@ -106,7 +105,6 @@ Spreading Seas	effect:SetSubtypesEffect | handler:CardMovedEvent
 Sticky Fingers	effect:AttachedBoostEffect
 Stormwing Entity	handler:SpellCastEvent | handler:TurnStartedEvent
 Sublime Archangel	effect:GrantAbilityToGroupStaticEffect
-Sunbond	handler:LifeChangedEvent
 Superior Spider-Man	replacement:MindSwapReplacement
 Svyelun of Sea and Sky	effect:GrantAbilityToGroupStaticEffect | handler:CardMovedEventx2
 Sword of Body and Mind	effect:AttachedBoostEffect | effect:GrantAbilityEffectx2

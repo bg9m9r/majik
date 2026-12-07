@@ -179,6 +179,6 @@ public static class PainfulQuandaryFactory
             otherCosts: new Majik.Core.Costs.ICost[] { new Majik.Core.Costs.DiscardACardCost() });
         if (await ResolutionPayment.TryPayAsync(offer, ctx).ConfigureAwait(false)) return;
         // CR 119.3 — life loss, not damage.
-        caster.LoseLife(LifeLoss);
+        Fx.LoseLife(caster, LifeLoss);
     }
 }

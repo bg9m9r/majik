@@ -3,6 +3,7 @@ using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Players;
+using Majik.Core.Primitives;
 using Majik.Core.Services;
 using Majik.Core.Zones;
 
@@ -109,7 +110,7 @@ public static class RiveteersOverlookFactory
                                     .ConfigureAwait(false);
 
                                 // "and you gain 1 life" (CR 119.3).
-                                controller.GainLife(LifeGain);
+                                Fx.GainLife(controller, LifeGain);
                             }),
                         })).ConfigureAwait(false);
             });
