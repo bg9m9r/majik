@@ -571,19 +571,22 @@ public sealed class TransformingPlaneswalkersInAGameTests
     {
         var (t, tamiyo, script) = TamiyoTable();
         ((Permanent)tamiyo).EffectiveAbilities.OfType<LoyaltyAbility>().Should().BeEmpty("front face up");
-        var offered = new List<bool>();
+        var offered = new List<int[]>(); // loyalty costs the prompt offers the client
         var activated = false;
 
         await t.RunAsync(script(p =>
         {
             var walker = (Permanent)tamiyo;
+            var ids = (p.LegalActions?.ActivatableAbilities ?? []).Select(a => a.AbilityId).ToHashSet();
+            offered.Add(walker.EffectiveAbilities.OfType<LoyaltyAbility>()
+                .Where(a => ids.Contains(a.Id)).Select(a => a.LoyaltyChange).ToArray());
             if (!activated) { activated = true; return Activate(walker, 2); }
-            offered.Add(walker.EffectiveAbilities.OfType<LoyaltyAbility>().Any(a => a.CanActivate()));
             return null;
         }));
 
         t.Problems.Should().BeEmpty();
-        offered.Should().NotBeEmpty().And.OnlyContain(o => !o);
+        offered[0].Should().Equal([2], "loyalty 2 pays only the +2 (CR 606.6)");
+        offered.Skip(1).Should().NotBeEmpty().And.OnlyContain(o => o.Length == 0, "once per turn (CR 606.3)");
     }
 
     [Fact]
