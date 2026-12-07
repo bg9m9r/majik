@@ -801,20 +801,25 @@ public class Player
         var spell = spentOn != null ? new Majik.Core.Spells.Spell(spentOn, this) : null;
 
         var consumed = 0;
-        // FIFO: oldest matching slot first (front of the list). Skip slots
-        // whose restriction the spend doesn't satisfy (they stay floating).
-        for (var i = 0; i < _manaProvenance.Count && consumed < count;)
+        // Slots with a reaction first (#4384 — CR 106.6: Cavern of Souls' unit
+        // before another source's of the same colour), then the rest; FIFO in
+        // each. Skip slots whose restriction the spend doesn't satisfy (they
+        // stay floating).
+        foreach (var withReaction in new[] { true, false })
         {
-            var slot = _manaProvenance[i];
-            if (slot.Color == color && slot.CanSpendOn(spell))
+            for (var i = 0; i < _manaProvenance.Count && consumed < count;)
             {
-                _manaProvenance.RemoveAt(i);
-                slot.OnSpent?.Invoke(spentOn);
-                consumed++;
-            }
-            else
-            {
-                i++;
+                var slot = _manaProvenance[i];
+                if (slot.Color == color && slot.OnSpent is not null == withReaction && slot.CanSpendOn(spell))
+                {
+                    _manaProvenance.RemoveAt(i);
+                    slot.OnSpent?.Invoke(spentOn);
+                    consumed++;
+                }
+                else
+                {
+                    i++;
+                }
             }
         }
         return consumed;

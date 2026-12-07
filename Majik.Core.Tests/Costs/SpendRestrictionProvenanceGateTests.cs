@@ -290,9 +290,14 @@ public class SpendRestrictionProvenanceGateTests
         var goblin = new Creature("Goblin Piledriver", manaCost: "1", power: 1, toughness: 2,
             supertypes: null, subtypes: new[] { CardSubtype.Goblin });
 
+        // The {C} is made first (CR 605.3a): a payment naming Cavern for this
+        // spell would use its other ability (#4384).
+        new Majik.Core.Services.ManaAbilityActivator().ActivateManaAbility(
+            cavern.Abilities.OfType<Majik.Core.Abilities.IManaAbility>().Single(a => a.ManaGenerated.Colorless == 1),
+            _alice);
+
         var success = resolver.Pay(
-            _alice, ManaCost.Parse("1"),
-            new ManaPayment(new ICard[] { cavern }),
+            _alice, ManaCost.Parse("1"), ManaPayment.Empty,
             spentOn: goblin, out _, out _);
 
         success.Should().BeTrue("the unrestricted {C} pays a {1} generic pip");

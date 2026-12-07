@@ -110,8 +110,18 @@ public class ManaAbility : IManaAbility
     /// object the mana was spent on (the cast card, or null). Arena of Glory's
     /// exert ability sets this to "grant haste to a creature spell"
     /// (CR 702.10). <c>null</c> ⇒ vanilla mana, no slot tagging.
+    /// <para>#4384 — the reaction must be to the spell's advantage: a payment
+    /// prefers this ability's mana for a spell it may be spent on, when the
+    /// ability costs nothing beyond tapping
+    /// (<see cref="Majik.Core.Costs.ManaPaymentResolver"/>).</para>
     /// </summary>
     public Action<Cards.ICard?>? ProvenanceReaction { get; set; }
+
+    /// <summary>#4384 — which spells <see cref="ProvenanceReaction"/> does
+    /// something to, for mana with no spend restriction (Arena of Glory,
+    /// Boseiju): a payment spends it ahead of other mana only for these.
+    /// <c>null</c> ⇒ every spell the mana may be spent on.</summary>
+    public Func<Cards.ICard, bool>? ProvenanceAppliesTo { get; set; }
 
     public ManaAbility(object source, Player controller, ManaCost manaGenerated, Func<bool>? canActivateCheck = null)
         : this(source, controller, manaGenerated, canActivateCheck, spendRestriction: null)
