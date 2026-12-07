@@ -165,22 +165,37 @@ public sealed class TransformedPermanentInAGameTests
             new Seat(Hand: [Student, "Concentrate", "Concentrate"],
                 Battlefield: [Student, .. Enumerable.Repeat("Island", 10)]),
             new Seat());
-        // The second one is put onto the battlefield, as an effect would.
         var students = t.Alice.Zones.Battlefield.GetCards().Concat(t.Alice.Zones.Hand.GetCards())
             .Where(c => c.Name == Student).ToList();
         var draws = t.Alice.Zones.Hand.GetCards().Where(c => c.Name == "Concentrate").ToList();
         (string, string)? bothInPlay = null;
+        var step = 0;
+        var bobHadATurn = false;
+        t.Observe = _ => bobHadATurn |= !t.AliceTurn;
 
-        await t.RunAsync(t.InMain(
-            () => LiveTable.Cast(draws[0]),   // the third card drawn: transform
-            () =>
+        await t.RunAsync(_ =>
+        {
+            if (!t.AliceTurn || !t.IsMain || t.StackCount > 0) return null;
+            switch (step)
             {
-                t.Facade.Zones.MoveCardTo(students[1], ZoneType.Battlefield, t.Alice);
-                // CR 704.5j — different names, so both stay.
-                if (students.All(s => s.Zone == ZoneType.Battlefield))
+                case 0:
+                    step = 1;
+                    return LiveTable.Cast(draws[0]);   // the third card drawn: transform
+                case 1:
+                    step = 2;
+                    return LiveTable.Cast(students[1]);
+                case 2 when students.All(s => s.Zone == ZoneType.Battlefield):
+                    // CR 704.5j — different names, so both stay.
                     bothInPlay = (students[0].Name, students[1].Name);
-                return LiveTable.Cast(draws[1]);
-            }));
+                    step = 3;
+                    return null;
+                case 3 when bobHadATurn:
+                    step = 4;
+                    return LiveTable.Cast(draws[1]);   // her third card this turn
+                default:
+                    return null;
+            }
+        }, maxTurns: 3);
 
         t.Problems.Should().BeEmpty();
         bothInPlay.Should().Be((Scholar, Student));
