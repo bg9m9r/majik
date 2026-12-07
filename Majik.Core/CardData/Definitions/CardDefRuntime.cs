@@ -3417,7 +3417,7 @@ public static class CardDefRuntime
     };
 
     private static CardType ParseType(string raw) =>
-        Enum.TryParse<CardType>(raw, ignoreCase: true, out var t)
+        CardTypeWords.TryParse(raw, out var t)
             ? t
             : throw new ArgumentException($"Unknown card type '{raw}'.", nameof(raw));
 

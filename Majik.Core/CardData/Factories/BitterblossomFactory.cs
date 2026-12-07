@@ -14,21 +14,14 @@ namespace Majik.Core.CardData.Factories;
 /// <summary>
 /// Named-card factory for Bitterblossom (Morningtide, {1}{B}).
 ///
-/// Enchantment — Faerie (printed "Kindred Enchantment — Faerie"; see note
-/// below). Oracle text:
+/// Kindred Enchantment — Faerie. Oracle text:
 ///   "At the beginning of your upkeep, you lose 1 life and create a 1/1
 ///    black Faerie Rogue creature token with flying."
 ///
 /// ## Implemented (v1)
-/// - Enchantment shape with mana cost {1}{B} and the
-///   <see cref="CardSubtype.Faerie"/> subtype. The printed type line is
-///   "Kindred Enchantment — Faerie", but the Kindred (formerly "Tribal")
-///   card type was removed by the 2024 type-line errata and the seed no
-///   longer carries it; the engine does NOT stamp
-///   <see cref="CardType.Tribal"/> (Tribal product decision — see the
-///   semantic-parity-tail PR). The Faerie SUBTYPE — not the removed Kindred
-///   card type — is what Faerie-matters effects (Spellstutter Sprite,
-///   Scion of Oona, etc.) key off, and it rides on the Enchantment ctor.
+/// - Kindred Enchantment shape (CR 308) with mana cost {1}{B} and the
+///   <see cref="CardSubtype.Faerie"/> creature type, which Faerie-matters
+///   effects (Spellstutter Sprite, Scion of Oona, etc.) key off.
 /// - Upkeep triggered ability (CR 603.1, CR 500.4): "At the beginning of
 ///   your upkeep, you lose 1 life and create a 1/1 black Faerie Rogue
 ///   creature token with flying." Built via <see cref="Triggers.OnStepBegin"/>
@@ -66,9 +59,8 @@ namespace Majik.Core.CardData.Factories;
 ///   resolved by SBAs). v1 honours this: the life loss always fires and
 ///   SBAs handle the 0/negative-life loss check on the next pass.
 /// - <b>Token Faerie Rogue tribal interactions</b>: the spawned token
-///   carries Faerie + Rogue subtypes so tribal lords (Bitterblossom itself
-///   via Tribal type, Notorious Throng, Oona's Blackguard) see it
-///   correctly. The token is NOT printed-colour black-via-mana-cost —
+///   carries Faerie + Rogue subtypes so Faerie and Rogue lords (Scion of
+///   Oona, Oona's Blackguard) see it correctly. The token is NOT printed-colour black-via-mana-cost —
 ///   colour is stamped via <see cref="TokenFactory.TokenSpec.Colors"/>
 ///   as black per CR 105 / CR 111.4.
 /// </summary>
@@ -113,18 +105,12 @@ public static class BitterblossomFactory
     {
         ArgumentNullException.ThrowIfNull(owner);
 
-        // Morningtide's printed line is "Kindred Enchantment — Faerie", but
-        // the Kindred (formerly "Tribal") card type was removed by the 2024
-        // type-line errata; the seed type line is just "Enchantment — Faerie"
-        // and the engine no longer stamps CardType.Tribal (Tribal product
-        // decision — see the semantic-parity-tail PR). The Faerie subtype
-        // rides on the Enchantment ctor and is what Faerie-matters effects
-        // (Spellstutter Sprite, Scion of Oona, etc.) key off.
         var card = new Enchantment(
             CardName,
             PrintedManaCost,
             supertypes: null,
             subtypes: new[] { CardSubtype.Faerie });
+        card.AddCardType(CardType.Kindred);
         card.SetOwner(owner);
         card.SetController(owner);
 

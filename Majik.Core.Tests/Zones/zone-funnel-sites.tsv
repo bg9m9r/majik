@@ -168,9 +168,7 @@ hand-add	CardData/SpellTemplates/Templates/Search/SearchSpellFactory.cs	2
 hand-add	Costs/BounceLandPitchAlternativeCost.cs	1
 hand-add	Costs/BuybackAdditionalCost.cs	1
 hand-add	Effects/WishTutorEffect.cs	1
-hand-add	Game/MdfcCastFlow.cs	1
 hand-add	Game/MulliganController.cs	1
-hand-add	Game/TurnDriver.cs	2
 hand-add	Keywords/DredgeFactory.cs	1
 hand-add	Keywords/NinjutsuAction.cs	1
 hand-add	Keywords/TypedCyclingFactory.cs	1

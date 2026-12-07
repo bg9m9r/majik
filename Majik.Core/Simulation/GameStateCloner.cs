@@ -108,6 +108,15 @@ public static class GameStateCloner
                     var cc = src.CloneForSim();
                     cardMap[cc.InstanceId] = cc;
                     clonePlayer.Zones.GetZone(zoneType).AddCard(cc);
+                    // CR 708.9 / 712.8a — the card a face-down or back-face
+                    // object stands for is in no zone list; it is copied too,
+                    // so a move in the copy moves the copy's card.
+                    if (Services.ZoneService.StandsFor(src) is { } real)
+                    {
+                        real.MaterializeBehaviour();
+                        originalById[real.InstanceId] = real;
+                        cardMap[real.InstanceId] = real.CloneForSim();
+                    }
                 }
             }
         }

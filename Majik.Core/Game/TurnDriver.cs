@@ -1010,22 +1010,26 @@ public sealed class TurnDriver
             return true;
         }
 
+        // CR 601.2 / 732.1 — every way out of a cast that did not happen
+        // (cancelled at any of the questions below, refused, unpayable) leaves
+        // the card as it was: the same object, front face, in the same place.
         async Task<bool> DispatchCast(Player actor, PriorityAction.CastSpell cast, GameContext ctx)
         {
-            static void RotateHand(ICard card, string reason)
+            var checkpoint = CastCheckpoint.Of(cast.Card);
+            var committed = false;
+            try
             {
-                // Bot's per-turn failed-cards memo handles the "don't re-
-                // propose" side; this rotation is now a vestigial nudge.
-                // Kept because some agents may not memo failures, and the
-                // rotation also helps the bot iterate through alternatives
-                // by changing hand order between sweeps.
-                if (card.Owner != null && card.Zone == Majik.Core.Zones.ZoneType.Hand)
-                {
-                    card.Owner.Zones.Hand.RemoveCard(card);
-                    card.Owner.Zones.Hand.AddCard(card);
-                }
+                return committed = await ProposeCast(actor, cast, ctx, checkpoint);
             }
+            finally
+            {
+                if (!committed) checkpoint.Reverse();
+            }
+        }
 
+        async Task<bool> ProposeCast(
+            Player actor, PriorityAction.CastSpell cast, GameContext ctx, CastCheckpoint checkpoint)
+        {
             // CR 712.3 / 712.4 — Modal Double-Faced Card: real cast-either-face
             // (deferral #3). When the card in hand carries a castable back-face
             // descriptor, prompt the controller to choose which face to cast.
@@ -1084,8 +1088,8 @@ public sealed class TurnDriver
                         return false;
                     }
 
-                    // CR 712.3 — back spell face: swap the cast object to a
-                    // freshly-built back-face spell, with its own cost / def.
+                    // CR 712.3 — back spell face: cast an object built for
+                    // that face, with its own cost / def.
                     var backCard = chosenFace.BuildCard(actor, _replacements);
                     backCard.SetOwner(actor);
                     if (backCard is Majik.Core.Cards.Card backConcrete)
@@ -1103,15 +1107,10 @@ public sealed class TurnDriver
                     {
                         backPermanent.ActiveEffects = _continuousEffects;
                     }
-                    // Replace the front card in hand with the back-face card so
-                    // the Hand → Stack move in SpellCastFlow finds it there.
-                    if (castCard.Zone == Majik.Core.Zones.ZoneType.Hand
-                        && castCard.Owner != null)
-                    {
-                        castCard.Owner.Zones.Hand.RemoveCard(castCard);
-                    }
-                    backCard.SetZone(Majik.Core.Zones.ZoneType.Hand);
-                    actor.Zones.Hand.AddCard(backCard);
+                    // It takes the card's place in hand, where the Hand → Stack
+                    // move in SpellCastFlow finds it (CR 712.8a: elsewhere it
+                    // is the double-faced card again).
+                    checkpoint.StandIn((Majik.Core.Cards.Card)backCard);
                     castCard = backCard;
                     def = chosenFace.BuildDefinition(actor, raw => raw, _stack, _zoneService);
                     // CR 712.8 — the cost is computed for the back face cast,
@@ -1138,7 +1137,6 @@ public sealed class TurnDriver
                 // check, so it is reported (once per card name per game)
                 // rather than silently dropped.
                 if (_spellDefResolver != null) ReportUnsupportedSpellOnce(castCard);
-                RotateHand(castCard, "no SpellDef for instant/sorcery");
                 return false; // not committed: no definition, card stays in hand
             }
             def = resolved
@@ -1150,7 +1148,6 @@ public sealed class TurnDriver
                     castCard, actor, Majik.Core.Costs.CastFaces.For(castCard, cast.AlternativeCost)) is { } why)
             {
                 _agents[actor].NotifyActionReversed(why);
-                RotateHand(castCard, why);
                 return false;
             }
 
@@ -1227,7 +1224,6 @@ public sealed class TurnDriver
                     castCard, actor, Majik.Core.Costs.CastFaces.For(castCard, cast.AlternativeCost), announcedX) is { } whyWithX)
             {
                 _agents[actor].NotifyActionReversed(whyWithX);
-                RotateHand(castCard, whyWithX);
                 return false;
             }
 
@@ -1429,7 +1425,6 @@ public sealed class TurnDriver
             }
             catch (InvalidOperationException ex)
             {
-                RotateHand(castCard, $"CastAsync threw: {ex.Message}");
                 // CR 732.1 — the engine reversed the cast; tell the player why.
                 _agents[actor].NotifyActionReversed(ex.Message);
                 return false; // not committed: CastAsync threw

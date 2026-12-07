@@ -224,6 +224,7 @@ public sealed class SpellCastFlow
         // per-source-zone sentinels (cast-from-hand / -library / -graveyard) can
         // branch on it, AND so the Hand→Stack move below can be gated on it.
         var sourceZoneAtCast = card.Zone;
+        var checkpoint = CastCheckpoint.Of(card);
 
         // CR 601.2a — "the player moves the spell from where it is to the
         // stack" is the FIRST proposal step. For a HAND-sourced cast we honour
@@ -278,31 +279,20 @@ public sealed class SpellCastFlow
             // Never entered: the filter only clears the kicker and returns false.
             throw;
         }
-        catch when (sourceZoneAtCast == ZoneType.Hand && card.Zone == ZoneType.Stack)
+        catch when (!IsOnTheStack(card))
         {
-            // CR 731.1 / CR 728.x — the proposal became illegal AFTER the
-            // CR 601.2a Hand→Stack move (insufficient targets, unpayable
-            // additional cost, failed mana payment). "The entire action is
-            // reversed and any payments already made are canceled" — so the
-            // card is rewound off the stack back to its origin hand before the
-            // exception propagates. (Non-hand origins never entered the early
-            // move, so they have nothing to rewind.) The card has not been
-            // Pushed onto the stack object yet, so this is a pure zone rewind.
+            // CR 732.1 — the proposal was cancelled or became illegal: "the
+            // entire action is reversed". A card already moved to the stack (a
+            // hand cast at CR 601.2a, any other in the window between its late
+            // move and the push) goes back where it came from, then back to its
+            // position there. The card has not been pushed, so no stack object
+            // refers to it.
             _stack.EndCast(card);
-            _zoneService.MoveCard(card, ZoneType.Stack, ZoneType.Hand, controller: caster);
-            throw;
-        }
-        catch when (sourceZoneAtCast != ZoneType.Hand
-                    && card.Zone == ZoneType.Stack
-                    && !_stack.GetAll().OfType<Spells.Spell>().Any(o => ReferenceEquals(o.Card, card)))
-        {
-            // CR 732.1 — the same rewind for a card cast from another zone
-            // (flashback from the graveyard, a permission to cast it from
-            // exile): it failed in the window between its late move to the
-            // stack and the push, so it goes back where it came from rather
-            // than being stranded in the Stack zone with no stack object.
-            _stack.EndCast(card);
-            _zoneService.MoveCard(card, ZoneType.Stack, sourceZoneAtCast, controller: caster);
+            if (card.Zone == ZoneType.Stack)
+            {
+                _zoneService.MoveCard(card, ZoneType.Stack, sourceZoneAtCast, controller: caster);
+            }
+            checkpoint.Reverse();
             throw;
         }
         finally
@@ -323,13 +313,15 @@ public sealed class SpellCastFlow
     /// </summary>
     private bool ForgetKickerOfReversedCast(ICard card)
     {
-        if (card is Card { WasKicked: true } concrete
-            && !_stack.GetAll().OfType<Spells.Spell>().Any(o => ReferenceEquals(o.Card, card)))
+        if (card is Card { WasKicked: true } concrete && !IsOnTheStack(card))
         {
             concrete.SetWasKicked(false);
         }
         return false;
     }
+
+    private bool IsOnTheStack(ICard card) =>
+        _stack.GetAll().OfType<Spells.Spell>().Any(o => ReferenceEquals(o.Card, card));
 
     // CR 601.2a — the id a spell being cast is shown under, and keeps once
     // pushed. Derived from the card and a per-flow cast counter rather than

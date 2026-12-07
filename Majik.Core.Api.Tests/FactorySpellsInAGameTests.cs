@@ -70,6 +70,11 @@ public partial class FactorySpellsInAGameTests
         /// <summary>Cancel the cast at the first mana prompt (CR 732.1: the
         /// cast is reversed and nothing is paid).</summary>
         public bool CancelFirstMana { get; init; }
+        /// <summary>Cancel the cast at the first target prompt (#4416).</summary>
+        public bool CancelFirstTargets { get; init; }
+        /// <summary>Answer a mana prompt with no source, whatever is untapped:
+        /// a cost nothing can pay then fails (CR 601.2h, #4416).</summary>
+        public bool AutoPayNothing { get; init; }
         /// <summary>CR 107.4f — answer mana prompts with auto-pay naming these
         /// Phyrexian pips (indexes into the prompt's pips) to pay with life.</summary>
         public int[]? PhyrexianLifePips { get; init; }
@@ -227,6 +232,7 @@ public partial class FactorySpellsInAGameTests
         var modes = new Dictionary<Guid, Queue<int>> { [f.Alice.Id] = new(), [f.Bob.Id] = new() };
         var stacked = false;
         var underpaid = new HashSet<Guid>();
+        var cancelledTargets = new HashSet<Guid>();
         void Queue(Step s)
         {
             var id = s.Alice ? f.Alice.Id : f.Bob.Id;
@@ -260,6 +266,11 @@ public partial class FactorySpellsInAGameTests
             }
             GameCommand? answer = null;
             if (Expects(nameof(MulliganCommand))) answer = new MulliganCommand(Keep: true);
+            else if (Expects(nameof(ChooseTargetsCommand)) && seat.CancelFirstTargets && cancelledTargets.Add(me.Id))
+            {
+                lock (targets) targets[me.Id].Clear();
+                answer = new CancelCastCommand { PlayerId = me.Id };
+            }
             else if (Expects(nameof(ChooseTargetsCommand)))
             {
                 var picks = new List<Guid>();
@@ -288,7 +299,7 @@ public partial class FactorySpellsInAGameTests
                 bool underpay;
                 lock (underpaid) underpay = seat.UnderpayFirstMana && underpaid.Add(me.Id);
                 if (underpay) untapped = untapped.Take(1).ToList();
-                else if (seat.AutoPay && p.ManaPayment is { AutoPayAvailable: true }) untapped = [];
+                else if (seat.AutoPayNothing || seat.AutoPay && p.ManaPayment is { AutoPayAvailable: true }) untapped = [];
                 // #3916: name the sources the prompt lists (a land whose mana pays
                 // no part of the cost is refused).
                 else if (p.ManaPayment?.PayableSources is { Count: > 0 } listed) untapped = listed.Select(s => s.PermanentId).ToList();

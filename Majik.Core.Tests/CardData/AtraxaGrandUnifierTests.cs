@@ -134,7 +134,7 @@ public class AtraxaGrandUnifierTests
             land, planeswalker, sorcery,
         }, "one card of each card type goes to hand");
         hand.Should().HaveCount(7,
-            "exactly seven picks (no Battle type in the engine yet; Tribal has no candidate)");
+            "exactly seven picks (no Battle type in the engine yet; no Kindred card among them)");
 
         // The three extras must have been re-bottomed (still in library).
         var library = alice.Zones.Library.GetCards().ToList();

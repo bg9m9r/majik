@@ -115,19 +115,17 @@ public class CardIdentitySeedParityTests
     // ------------------------------------------------------------------
     // Non-creature semantic-parity-tail cards (Instants / Sorceries /
     // Enchantment): full printed-characteristics parity — card types,
-    // supertypes, subtypes — vs the seed. Covers the Kindred/Tribal product
-    // decision (the engine no longer stamps CardType.Tribal — see the
-    // semantic-parity-tail PR) plus the Necrodominance (Legendary) and the
-    // Arcane / Elf spell-subtype fixes.
+    // supertypes, subtypes — vs the seed. Covers the Kindred card type
+    // (CR 308), the Necrodominance (Legendary) supertype and the Arcane / Elf
+    // spell-subtype fixes.
     // ------------------------------------------------------------------
     public static TheoryData<string> FixedNonCreatures() => new()
     {
-        // Kindred/Tribal removal — must be a plain Instant/Sorcery/Enchantment.
-        "All Is Dust", "Bitterblossom", "Kozilek's Command",
-        "Nameless Inversion", "Tarfire",
+        // Kindred cards (CR 308).
+        "All Is Dust", "Bitterblossom", "Eyeblight's Ending",
+        "Kozilek's Command", "Nameless Inversion", "Tarfire",
         // Supertype + spell-subtype fixes.
         "Necrodominance",          // + Legendary supertype
-        "Eyeblight's Ending",      // + Elf subtype on the spell
         "Footsteps of the Goryo",  // + Arcane subtype
         "Otherworldly Journey",    // + Arcane subtype
     };
@@ -142,13 +140,11 @@ public class CardIdentitySeedParityTests
         var built = NamedCardFactory.Create(name, new Player("Alice", 20));
         var parsed = TypeLineParser.Parse(entity!.TypeLine);
 
-        // Card types — the parser drops the removed Kindred/Tribal type, so
-        // the built card must carry exactly the seed's types (no Tribal).
+        // Card types — the built card carries exactly the seed's types.
         var expectedTypes = parsed.Types.Distinct().OrderBy(t => t).ToList();
         var actualTypes = built.CardTypes.Distinct().OrderBy(t => t).ToList();
         actualTypes.Should().Equal(expectedTypes,
-            $"'{name}' printed card types must match the seed (no removed " +
-            "Kindred/Tribal type)");
+            $"'{name}' printed card types must match the seed type line");
 
         var expectedSupers = parsed.Supertypes.Distinct().OrderBy(s => s).ToList();
         var actualSupers = built.Supertypes.Distinct().OrderBy(s => s).ToList();

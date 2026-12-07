@@ -473,9 +473,10 @@ public static class EventPayloadBuilder
         // the enrichment never appears on a masked variant.
         if (x.RevealedCard is { } revealed)
         {
-            // CR 708.9 — a face-down permanent left the battlefield and was
-            // revealed to everyone: the payload names the card it was. CardId
-            // stays the permanent clients know; RevealedCardId is the card.
+            // CR 708.9 / 712.8a — a face-down permanent or back-face object
+            // left and is the card it stood for: the payload names that card.
+            // CardId stays the object clients know; RevealedCardId is the
+            // card.
             var rf = StateSnapshotter.BuildPermanentFields(revealed, x.ToZone);
             return SerializeCard(new CardMovedPayload(
                 From: x.FromZone.ToString(),

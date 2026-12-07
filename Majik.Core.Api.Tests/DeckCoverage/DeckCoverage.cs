@@ -208,7 +208,7 @@ public static class DeckCoverage
 
         var builtTypes = subject.CardTypes.Select(t => t.ToString()).ToHashSet();
         var printed = TypesOf(front);
-        var wrongObject = !printed.Where(t => t != "Kindred" && t != "Tribal").All(builtTypes.Contains)
+        var wrongObject = !printed.All(builtTypes.Contains)
             ? $"built as {string.Join(" ", subject.CardTypes)}, printed {front}" : null;
         // #4156 — a card the engine does not implement is not offered: say why.
         if (!o.Offered && Majik.Core.Api.CardPlayability.Of(subject) is { IsPlayable: false, Reason: { } notPlayable })
@@ -342,7 +342,7 @@ public static class DeckCoverage
         var problems = new List<string>();
         var printed = TypesOf(front);
         var built = card.CardTypes.Select(t => t.ToString()).ToHashSet();
-        var missing = printed.Where(t => t is not ("Kindred" or "Tribal") && !built.Contains(t)).ToList();
+        var missing = printed.Where(t => !built.Contains(t)).ToList();
         if (missing.Count > 0) problems.Add("missing type " + string.Join(", ", missing));
         if (front.Contains("Legendary") && !card.HasSupertype(CardSupertype.Legendary)) problems.Add("not legendary");
         if (card is Creature c && !entity.TypeLine.Contains("//"))
@@ -355,7 +355,7 @@ public static class DeckCoverage
         return problems.Count > 0 ? string.Join("; ", problems) : null;
     }
 
-    private static readonly string[] TypeWords = { "Artifact", "Creature", "Enchantment", "Land", "Planeswalker", "Battle", "Instant", "Sorcery", "Kindred", "Tribal" };
+    private static readonly string[] TypeWords = { "Artifact", "Creature", "Enchantment", "Land", "Planeswalker", "Battle", "Instant", "Sorcery", "Kindred" };
 
     private static HashSet<string> TypesOf(string typeLine)
     {
