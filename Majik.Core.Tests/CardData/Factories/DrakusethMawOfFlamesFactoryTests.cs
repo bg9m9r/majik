@@ -118,6 +118,7 @@ public class DrakusethMawOfFlamesFactoryTests
     {
         var drakuseth = DrakusethMawOfFlamesFactory.Create(_alice);
         var walker = new Planeswalker("Planey", "{2}{R}", 6);
+        walker.SetZone(Majik.Core.Zones.ZoneType.Battlefield);
 
         Resolve(drakuseth,
             new object[] { walker },

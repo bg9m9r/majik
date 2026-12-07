@@ -13,6 +13,11 @@ namespace Majik.Core.Abilities;
 /// payer the ability runs: the declaration and the payment are one object,
 /// so they cannot disagree. The mana prompt's list, auto-pay, payment and
 /// the cast offer all read it.</para>
+/// <para>#4492 — the declared <paramref name="Mana"/> and
+/// <paramref name="Energy"/> are paid by the <see cref="ManaAbility"/>
+/// itself, never by its payer: they are the costs that can be refused, so
+/// they are paid first and a refusal aborts the activation with nothing
+/// changed (CR 601.2h, 602.2b, 732.1).</para>
 /// </summary>
 /// <param name="Mana">Mana paid from the pool to activate it (a filter land's
 /// {R/G}, a Signet's {1}); null when none.</param>
@@ -25,7 +30,8 @@ namespace Majik.Core.Abilities;
 /// you"); 0 when none. The ability deals it through the damage funnel with
 /// itself as the source (CR 120.3, 605.3), so prevention and replacement
 /// apply; <paramref name="Life"/> carries the same amount for auto-pay.</param>
-public sealed record ManaAbilityCost(ManaCost? Mana = null, int Life = 0, string? Other = null, int DamageToController = 0)
+/// <param name="Energy">Energy paid to activate it (Aether Hub); 0 when none.</param>
+public sealed record ManaAbilityCost(ManaCost? Mana = null, int Life = 0, string? Other = null, int DamageToController = 0, int Energy = 0)
 {
     /// <summary>What using the ability costs beyond tapping, to show as it is.</summary>
     public string Note => Other is not null ? Other
@@ -58,11 +64,23 @@ public static class ManaAbilityCosts
     public static Action<Player> DealsDamage(int damage) =>
         Declare(_ => ArgumentOutOfRangeException.ThrowIfNegative(damage), new ManaAbilityCost(Life: damage, Other: $"Deals {damage} damage to you", DamageToController: damage));
 
-    /// <summary>"{N}" or "{A/B}" paid from the mana pool (CR 605.1, 107.4e).</summary>
+    /// <summary>"{N}" or "{A/B}" paid from the mana pool (CR 605.1, 107.4e).
+    /// The payer does nothing itself: the <see cref="ManaAbility"/> pays the
+    /// declared mana and stops if it is refused (#4492).</summary>
     public static Action<Player> PayMana(ManaCost mana)
     {
         ArgumentNullException.ThrowIfNull(mana);
-        return Declare(p => p.PayMana(mana), new ManaAbilityCost(Mana: mana));
+        // Captures `mana`: one delegate, and so one declaration, per ability.
+        return Declare(_ => ArgumentNullException.ThrowIfNull(mana), new ManaAbilityCost(Mana: mana));
+    }
+
+    /// <summary>"Pay {E}" (CR 107.14), paid by the <see cref="ManaAbility"/>
+    /// like a mana cost.</summary>
+    public static Action<Player> PayEnergy(int energy)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(energy);
+        return Declare(_ => ArgumentOutOfRangeException.ThrowIfNegativeOrZero(energy),
+            new ManaAbilityCost(Other: $"Pays {string.Concat(Enumerable.Repeat("{E}", energy))}", Energy: energy));
     }
 
     /// <summary>Any other cost, with the note a player is shown.</summary>
@@ -74,8 +92,9 @@ public static class ManaAbilityCosts
     }
 
     /// <summary>A cost of several parts (mana and an exert, mana and a
-    /// sacrifice), declared as <paramref name="cost"/> and paid by
-    /// <paramref name="pay"/>.</summary>
+    /// sacrifice), declared as <paramref name="cost"/>. The ability pays its
+    /// mana and energy; <paramref name="pay"/> does the other parts, once
+    /// those are paid.</summary>
     public static Action<Player> Declared(ManaAbilityCost cost, Action<Player> pay)
     {
         ArgumentNullException.ThrowIfNull(cost);

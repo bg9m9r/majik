@@ -191,6 +191,68 @@ public sealed class ManaAbilityCostsGuardTests(ITestOutputHelper output)
     }
 
     /// <summary>
+    /// #4492 — CR 601.2h, 602.2b, 605.3, 732.1: a mana cost that is not paid
+    /// reverses the activation. For every mana ability that declares a mana
+    /// cost, the payment is refused (a player who has lost pays nothing, though
+    /// the pool still holds the mana, so the activation check lets it through):
+    /// activating throws and changes nothing. A payer that ignores the refusal
+    /// and goes on to tap, sacrifice, draw or add mana fails here.
+    /// </summary>
+    [Fact]
+    public void ARefusedManaCost_AbortsTheActivation_WithNothingChanged()
+    {
+        var wrong = new SortedSet<string>(StringComparer.Ordinal);
+        var checkedAbilities = 0;
+        foreach (var entity in Repo.Search(null, implementedOnly: true, limit: int.MaxValue))
+        {
+            for (var index = 0; ; index++)
+            {
+                using var castingScope = CastingRestrictions.PushScope();
+                using var activatedScope = ActivatedAbilityRestrictions.PushScope();
+                var owner = new Player("Alice");
+                var s = GameServices.Scratch(() => new[] { owner, new Player("Bob") });
+                ICard card;
+                try
+                {
+                    card = DeckCardBuilder.Build(entity.Name, owner, Repo, s.Replacements, s.Effects,
+                        s.Triggers, s.Zones, s.EventBus, routeThroughNamedFactories: true, services: s);
+                }
+                catch
+                {
+                    break;
+                }
+                var costed = card.Abilities.OfType<IManaAbility>().Where(a => a.ExtraCost?.Mana is { IsZero: false }).ToList();
+                if (index >= costed.Count || card is not Permanent perm) break;
+                owner.Zones.Battlefield.AddCard(card);
+                card.SetZone(Majik.Core.Zones.ZoneType.Battlefield);
+                card.SetController(owner);
+                if (perm is Creature creature) creature.ClearSummoningSickness();
+                else perm.HasSummoningSickness = false;
+                owner.Zones.Library.AddCard(new Land("Wastes"));
+                owner.AddManaToPool(ManaCost.Parse("{3}{W}{W}{U}{U}{B}{B}{R}{R}{G}{G}{C}{C}"));
+                owner.MarkLost();
+
+                var a = costed[index];
+                var before = State();
+                var threw = false;
+                try { a.Activate(); }
+                catch (InvalidOperationException) { threw = true; }
+                checkedAbilities++;
+                if (!threw) wrong.Add($"{entity.Name}: {a.ManaGenerated.ToBraceString()} made its mana without being paid for");
+                else if (State() != before) wrong.Add($"{entity.Name}: {a.ManaGenerated.ToBraceString()} changed {before} to {State()}");
+
+                (int Pool, bool Tapped, Majik.Core.Zones.ZoneType Zone, int Hand, int Library, int Life) State() =>
+                    (owner.ManaPool.Total, perm.IsTapped, perm.Zone, owner.Zones.Hand.GetCards().Count(),
+                        owner.Zones.Library.GetCards().Count(), owner.LifeTotal);
+            }
+        }
+        output.WriteLine($"mana abilities with a declared mana cost, refused: {checkedAbilities}");
+        foreach (var w in wrong) output.WriteLine($"WRONG {w}");
+        checkedAbilities.Should().BeGreaterThan(20);
+        wrong.Should().BeEmpty("an unpaid cost reverses the activation (CR 601.2h, 732.1)");
+    }
+
+    /// <summary>
     /// #4094 — the class guard for restricted mana: mana that may be spent
     /// only on a spell never pays a mana ability's cost (CR 106.4, 106.6,
     /// 605.3a). For every mana ability that declares a mana cost: with only

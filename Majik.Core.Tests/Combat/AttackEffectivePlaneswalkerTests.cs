@@ -255,6 +255,7 @@ public class AttackEffectivePlaneswalkerTests
                 types: new[] { CardType.Planeswalker },
                 loyalty: 4,
                 oracleText: "+1: Draw a card.\n-3: You gain 3 life."));
+        card.SetZone(ZoneType.Battlefield);
         card.MdfcState.Transform();
 
         var plus1 = card.Abilities.OfType<LoyaltyAbility>().First(l => l.LoyaltyChange == 1);

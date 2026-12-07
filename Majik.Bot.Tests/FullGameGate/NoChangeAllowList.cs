@@ -33,6 +33,7 @@ public static class NoChangeAllowList
         ["NoChange|Activation|Eldrazi Displacer"] = Defect(3860, "a flickered token comes back from exile (CR 111.8), so displacing an untapped token ends where it began"),
         ["NoChange|Activation|Engineered Explosives"] = Defect(4036, "the bot activates it at 0 charge counters when no nonland permanent has mana value 0"),
         ["NoChange|Activation|Mistrise Village"] = Defect(3897, "a permission or 'this turn' trigger the gate does not see, or the engine does not register"),
+        ["NoChange|Activation|Nahiri, the Harbinger"] = Defect(4520, "its target is exiled in response by the bot's own Solitude (CR 608.2b)"),
         ["NoChange|Activation|Psychic Frog"] = Undiagnosed(),
         ["NoChange|Activation|Relic of Progenitus"] = Undiagnosed(),
         ["NoChange|Activation|Shadowspear"] = Defect(3895, "the bot re-equips the Equipment to the creature already wearing it (CR 701.3b)"),

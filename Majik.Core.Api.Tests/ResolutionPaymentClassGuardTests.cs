@@ -58,15 +58,14 @@ public sealed class ResolutionPaymentClassGuardTests
     private static readonly Dictionary<string, (int Count, string Role)> PoolOnlySites = new(StringComparer.Ordinal)
     {
         ["Majik.Core/Abilities/EquipActivatedAbility.cs"] = (3, ItsOwnCost),
-        ["Majik.Core/Abilities/ManaAbility.cs"] = (1, ItsOwnCost),
+        ["Majik.Core/Abilities/ManaAbility.cs"] = (2, ItsOwnCost),
         ["Majik.Core/CardData/Definitions/CardDefRuntime.cs"] = (2, ItsOwnCost),
-        ["Majik.Core/CardData/Factories/ArenaOfGloryFactory.cs"] = (1, ItsOwnCost),
         ["Majik.Core/CardData/Factories/CabalCoffersFactory.cs"] = (2, ItsOwnCost),
         ["Majik.Core/CardData/Factories/CabalStrongholdFactory.cs"] = (2, ItsOwnCost),
         ["Majik.Core/CardData/Factories/CascadingCataractsFactory.cs"] = (2, ItsOwnCost),
         ["Majik.Core/CardData/Factories/CastleGarenbrigFactory.cs"] = (2, ItsOwnCost),
         ["Majik.Core/CardData/Factories/CaveOfTemptationFactory.cs"] = (2, ItsOwnCost),
-        ["Majik.Core/CardData/Factories/ChromaticSphereFactory.cs"] = (2, ItsOwnCost),
+        ["Majik.Core/CardData/Factories/ChromaticSphereFactory.cs"] = (1, ItsOwnCost),
         ["Majik.Core/CardData/Factories/CryptOfAgadeemFactory.cs"] = (2, ItsOwnCost),
         ["Majik.Core/CardData/Factories/DimirSignetFactory.cs"] = (2, ItsOwnCost),
         ["Majik.Core/CardData/Factories/EnergyRefractorFactory.cs"] = (2, ItsOwnCost),
@@ -78,16 +77,16 @@ public sealed class ResolutionPaymentClassGuardTests
         ["Majik.Core/CardData/Factories/RakdosSignetFactory.cs"] = (2, ItsOwnCost),
         ["Majik.Core/CardData/Factories/ShimmeringGrottoFactory.cs"] = (2, ItsOwnCost),
         ["Majik.Core/CardData/Factories/SignetCycleFactory.cs"] = (2, ItsOwnCost),
-        ["Majik.Core/CardData/Factories/TerrarionFactory.cs"] = (2, ItsOwnCost),
+        ["Majik.Core/CardData/Factories/TerrarionFactory.cs"] = (1, ItsOwnCost),
         ["Majik.Core/CardData/Factories/ThreeTreeCityFactory.cs"] = (2, ItsOwnCost),
-        ["Majik.Core/CardData/Factories/ThreeTreeMascotFactory.cs"] = (2, ItsOwnCost),
+        ["Majik.Core/CardData/Factories/ThreeTreeMascotFactory.cs"] = (1, ItsOwnCost),
         ["Majik.Core/CardData/Factories/UnknownShoresFactory.cs"] = (2, ItsOwnCost),
         ["Majik.Core/Costs/ActivationMana.cs"] = (5, "the activation's own mana step (CR 602.2b), the pool check of the shared mana step the resolution payment uses, and the refusal check of an answer naming Phyrexian life pips (#3885): does the floating mana pay the rest"),
         ["Majik.Core/Costs/BuybackAdditionalCost.cs"] = (1, CastCost),
         ["Majik.Core/Costs/EscalateManaAdditionalCost.cs"] = (2, CastCost),
         ["Majik.Core/Costs/KickerAdditionalCost.cs"] = (2, CastCost),
         ["Majik.Core/Costs/ManaColorSubstitutableManaCost.cs"] = (3, CastCost),
-        ["Majik.Core/Costs/ManaPaymentResolver.cs"] = (3, "the payment rule itself"),
+        ["Majik.Core/Costs/ManaPaymentResolver.cs"] = (4, "the payment rule itself"),
         ["Majik.Core/Costs/MultikickerAdditionalCost.cs"] = (1, CastCost),
         ["Majik.Core/Costs/OffspringAdditionalCost.cs"] = (2, CastCost),
         ["Majik.Core/Costs/SpliceOntoArcaneCost.cs"] = (2, CastCost),
@@ -96,15 +95,15 @@ public sealed class ResolutionPaymentClassGuardTests
         ["Majik.Core/Game/TurnDriver.cs"] = (3, CastCost),
         ["Majik.Core/Primitives/ResolutionPayment.cs"] = (2, "the helper itself: the pool check with no seat to ask, and before auto-pay"),
         ["Majik.Core/Keywords/CyclingAbility.cs"] = (1, ItsOwnCost),
-        ["Majik.Core/Abilities/ManaAbilityCost.cs"] = (1, ItsOwnCost),
+        ["Majik.Core/Costs/ManaCost.cs"] = (1, "an activated ability's mana cost, and the pool payment the resolution helper makes"),
         ["Majik.Core/CardData/OracleManaBinder.cs"] = (2, ItsOwnCost),
-        ["Majik.Core/CardData/Factories/ChromaticStarFactory.cs"] = (2, ItsOwnCost),
+        ["Majik.Core/CardData/Factories/ChromaticStarFactory.cs"] = (1, ItsOwnCost),
         ["Majik.Core/Costs/ManaPaymentCostedSources.cs"] = (1, "whether the floating pool already pays a cast cost before auto-pay is asked (#4023; not a payment)"),
         ["Majik.Core/Rules/RulesEngine.cs"] = (1, ItsOwnCost),
     };
 
     private static readonly Regex PoolOnly = new(
-        @"\.PayMana\(|ManaPool\.CanPay\(|ManaPool\.Pay\(|new\s+(?:[\w.]+\.)?ManaCostCost\([^;]*?\)\.(?:CanPay|Pay)\(|SpendablePool\([^;]*?\)\.(?:CanPay|Pay)\(");
+        @"\.PayMana\(|\.PayManaUnderSpendContext\(|ManaPool\.CanPay\(|ManaPool\.Pay\(|new\s+(?:[\w.]+\.)?ManaCostCost\([^;]*?\)\.(?:CanPay|Pay)\(|SpendablePool\([^;]*?\)\.(?:CanPay|Pay)\(");
 
     /// <summary>
     /// The class inventory, read from the card data: every implemented card
@@ -152,6 +151,7 @@ public sealed class ResolutionPaymentClassGuardTests
     [InlineData("if (!new ManaCostCost(mana).CanPay(payer)) return false;")]
     [InlineData("if (!new Majik.Core.Costs.ManaCostCost(mana).CanPay(payer)) return false;")]
     [InlineData("payer.PayMana(cost);")]
+    [InlineData("payer.PayManaUnderSpendContext(cost, spend);")]
     [InlineData("var ok = Majik.Core.Mana.ManaPool.CanPay(pool, cost);")]
     public void APoolOnlyPayment_IsRecognised_HoweverItIsQualified(string code) =>
         PoolOnly.IsMatch(code).Should().BeTrue();

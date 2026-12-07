@@ -109,6 +109,7 @@ public class DamageFunnelTests
         var recorder = new Recorder();
         bus.Register(recorder);
         var walker = new Planeswalker("Test Walker", "{2}{W}", 4);
+        walker.SetZone(Majik.Core.Zones.ZoneType.Battlefield);
 
         DamageFunnel.Deal(walker, 3, new Instant("Lightning Bolt", "{R}"), bus: bus);
 

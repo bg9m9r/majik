@@ -251,7 +251,8 @@ public class NewObjectOnBattlefieldEntryTests
         jace.LoyaltyAbilityActivatedThisTurn = true;
 
         _zones.MoveCard(jace, ZoneType.Battlefield, ZoneType.Exile);
-        jace.Loyalty.Should().Be(7, "last known information");
+        jace.Counters.Count(Majik.Core.Counters.CounterType.Loyalty).Should().Be(7, "last known information");
+        jace.Loyalty.Should().Be(3, "a card off the battlefield has its printed loyalty (CR 306.5a)");
         _zones.MoveCard(jace, ZoneType.Exile, ZoneType.Battlefield, _alice);
 
         jace.Loyalty.Should().Be(3);

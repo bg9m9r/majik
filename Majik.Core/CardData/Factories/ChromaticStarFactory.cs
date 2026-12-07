@@ -103,13 +103,9 @@ public static class ChromaticStarFactory
                 canActivateCheck: () => !star.IsTapped
                                         && star.Zone == ZoneType.Battlefield
                                         && (star.Controller ?? owner).ManaPool.CanPay(OneGeneric),
-                // #3949 — "{1}, {T}, Sacrifice this artifact": the {1} is paid
-                // from the pool before the sacrifice (CR 602.2b, 601.2h).
-                additionalCostPayer: ManaAbilityCosts.Declared(new ManaAbilityCost(Mana: OneGeneric), payer =>
-                {
-                    payer.PayMana(OneGeneric);
-                    SacrificeSelf(star, owner);
-                })) { CostSacrificesOrDiscards = true, CostSacrificesOnlyItsSource = true });
+                // #3949 — "{1}, {T}, Sacrifice this artifact": the ability pays
+                // the declared {1} before the sacrifice (CR 602.2b, 601.2h).
+                additionalCostPayer: ManaAbilityCosts.Declared(new ManaAbilityCost(Mana: OneGeneric), _ => SacrificeSelf(star, owner))) { CostSacrificesOrDiscards = true, CostSacrificesOnlyItsSource = true });
         }
 
         // ----------------------------------------------------------------
