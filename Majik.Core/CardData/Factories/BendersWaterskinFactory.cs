@@ -1,7 +1,6 @@
 using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
 using Majik.Core.Effects;
-using Majik.Core.Events;
 using Majik.Core.Players;
 
 namespace Majik.Core.CardData.Factories;
@@ -29,9 +28,13 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="UntapsDuringOtherUntapStepsStaticEffect"/> registers an
 ///   extra-untap rider while the Waterskin is on the battlefield;
 ///   <see cref="Majik.Core.Game.TurnDriver"/>'s untap step then untaps it during
-///   each non-controller's untap step too. Wired only when an event bus is
-///   supplied (the shape-only constructor stays side-effect-free), exactly the
-///   posture <see cref="EndbringerFactory"/> uses for the same printed static.
+///   each non-controller's untap step too. The rider is made as the Waterskin
+///   enters the battlefield and gone as it leaves (CR 611.3a).
+///
+/// ## Entry points
+/// - <see cref="Create(CardBuildContext)"/> — what a game builds: everything.
+/// - <see cref="Create(Player)"/> — the shape and mana abilities; the untap
+///   static needs a game.
 /// </summary>
 [CardName("Bender's Waterskin")]
 public static class BendersWaterskinFactory
@@ -39,39 +42,29 @@ public static class BendersWaterskinFactory
     private static readonly CardDefinition Definition =
         CardDefinitionLoader.FromEmbeddedResource("benders-waterskin");
 
-    /// <summary>
-    /// Construct Bender's Waterskin with no event-bus wiring (shape-only /
-    /// unit-test path). The five any-colour mana abilities are attached; the
-    /// "untap during each other player's untap step" static does NOT register
-    /// (it needs an event bus to track the battlefield lifecycle). Use the
-    /// <see cref="Create(Player, IEventBus)"/> overload for the full surface.
-    /// </summary>
-    public static Artifact Create(Player owner) => Create(owner, eventBus: null);
-
-    /// <summary>
-    /// Construct Bender's Waterskin owned and controlled by
-    /// <paramref name="owner"/>. When <paramref name="eventBus"/> is supplied
-    /// the <see cref="UntapsDuringOtherUntapStepsStaticEffect"/> lifecycle
-    /// binder attaches so the printed "untap this artifact during each other
-    /// player's untap step" static registers on ETB and lifts on LTB.
-    /// </summary>
-    public static Artifact Create(Player owner, IEventBus? eventBus)
+    /// <summary>Bender's Waterskin as a game builds it.</summary>
+    public static Artifact Create(CardBuildContext ctx)
     {
-        ArgumentNullException.ThrowIfNull(owner);
-
-        var card = (Artifact)CardDefinitionFactory.Build(Definition, owner);
+        ArgumentNullException.ThrowIfNull(ctx);
+        var card = Create(ctx.Owner);
+        var eventBus = ctx.Services.EventBus;
 
         // "Untap this artifact during each other player's untap step."
-        // CR 502.1 + the printed static. Only attaches when an event bus is
-        // supplied so the shape-only constructor stays zero-side-effect for
-        // structural tests that don't drive zone moves (same posture as
-        // Endbringer / Mana Vault's untap static). On ETB the extra-untap
-        // rider registers; on LTB it lifts.
-        if (eventBus != null)
+        // CR 502.3, 611.3a.
+        ctx.WhileOnBattlefield(card, () =>
         {
-            new UntapsDuringOtherUntapStepsStaticEffect(card, eventBus).Attach();
-        }
-
+            var rider = new UntapsDuringOtherUntapStepsStaticEffect(card, eventBus);
+            rider.Attach();
+            return rider.Detach;
+        });
         return card;
+    }
+
+    /// <summary>The printed shape and mana abilities, with no game to hold the
+    /// untap static.</summary>
+    public static Artifact Create(Player owner)
+    {
+        ArgumentNullException.ThrowIfNull(owner);
+        return (Artifact)CardDefinitionFactory.Build(Definition, owner);
     }
 }

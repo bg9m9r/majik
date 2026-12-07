@@ -70,7 +70,7 @@ public sealed class TurnDriver
     /// Per-turn event tally — creatures died, permanents left, cards drawn.
     /// Reset at the start of each turn; consulted by revolt / connive / draw-watchers.
     /// </summary>
-    public TurnState TurnState { get; } = new();
+    public TurnState TurnState { get; }
 
     /// <summary>
     /// The game-level day/night designation (CR 730, "Day and Night").
@@ -133,8 +133,10 @@ public sealed class TurnDriver
         Func<Player, IAutoPassPrefsView?>? autoPassPrefsProvider = null,
         Func<GameContext, bool>? isPassOnlyDeadWindow = null,
         Func<DateTime>? clock = null,
-        Majik.Core.Players.ControlPlayerRegistry? controlRegistry = null)
+        Majik.Core.Players.ControlPlayerRegistry? controlRegistry = null,
+        TurnState? turnState = null)
     {
+        TurnState = turnState ?? new TurnState();
         _controlRegistry = controlRegistry;
         _autoPassPrefsProvider = autoPassPrefsProvider;
         _isPassOnlyDeadWindow = isPassOnlyDeadWindow;
@@ -997,6 +999,8 @@ public sealed class TurnDriver
         _currentPhase = step;
         _stepInProgress = true;
         Majik.Core.Rules.CastingRestrictions.SetActivePlayer(activePlayer);
+        // The layers' "during your turn" reads whose turn it is.
+        if (_continuousEffects is not null) _continuousEffects.ActivePlayer = activePlayer;
     }
 
     /// <summary>The step in progress ends and <paramref name="step"/> begins,

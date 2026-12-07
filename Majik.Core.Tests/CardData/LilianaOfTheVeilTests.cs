@@ -129,9 +129,7 @@ public class LilianaOfTheVeilTests
 
         var minus2 = liliana.Abilities.OfType<LoyaltyAbility>()
             .Single(a => a.LoyaltyChange == -2);
-        // -2 reads its opponent off the live ResolutionContext (no chosen
-        // target on this path → ContextOpponents fallback).
-        ActivateWithContext(minus2, _alice, _alice, _bob);
+        ActivateWithContextTargeting(minus2, _alice, new[] { _bob }, _alice, _bob);
 
         liliana.Loyalty.Should().Be(1, "3 - 2 = 1");
 

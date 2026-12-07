@@ -81,7 +81,7 @@ Adding a factory flips `IsImplemented` automatically — it is derived from the 
 
 ## Banned members (raw mutators, printed reads, hand-built games)
 
-The build fails on a new raw state mutation (counters, damage, life, tap) or printed-characteristic read (`HasType`, `BasePower`, `is Creature`) in `Majik.Core` / `Majik.Core.Api`; on a player, game service, driver or priority loop constructed outside `GameBuilder` there, in `Majik.Bot` or in a test project; and on a card zone set by hand in a test. The error names what to use. Do not add rows to `BannedApiBaseline.tsv`; after removing uses, lower it with `python scripts/banned-api-baseline.py --update`. See `Majik.Core.Analyzers/README.md`.
+The build fails on a new raw state mutation (counters, damage, life, tap) or printed-characteristic read (`HasType`, `BasePower`, `is Creature`) in `Majik.Core` / `Majik.Core.Api`; on one player taken from several there (`players.First(p => p != me)`: use `ContextOpponents`, three to five players are legal); on a player, game service, driver or priority loop constructed outside `GameBuilder` there, in `Majik.Bot` or in a test project; and on a card zone set by hand in a test. The error names what to use. Do not add rows to `BannedApiBaseline.tsv`; after removing uses, lower it with `python scripts/banned-api-baseline.py --update`. See `Majik.Core.Analyzers/README.md`.
 
 ## Rules authority
 

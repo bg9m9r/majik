@@ -16,8 +16,7 @@ public class BotDeckCatalogTests
             "EldraziTron", "GrixisReanimator", "DimirMidrange", "EldraziRamp",
             "Neobrand", "EsperBlink", "SultaiMidrange", "MonoBlackMidrange",
             "AzoriusBlink", "AzoriusControl", "BorosLandDestruction", "Rhinos",
-            "DomainZoo", "GruulBroodscale", "EldraziBroodscale",
-            "AzoriusLotusBelcher",
+            "DomainZoo", "AzoriusLotusBelcher",
         });
     }
 

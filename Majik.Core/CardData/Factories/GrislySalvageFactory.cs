@@ -43,10 +43,6 @@ namespace Majik.Core.CardData.Factories;
 /// zone moves through <see cref="Majik.Core.Services.ZoneServiceRegistry"/>
 /// when registered so the picked card's ETB / CardMovedEvent and the
 /// graveyard-bound cards' leaves-library observers fire.
-///
-/// ## Deferred (v1 gaps)
-/// - No <c>CardsRevealedEvent</c> is published — same gap as every other
-///   reveal-and-choose factory (Malevolent Rumble, Ancient Stirrings).
 /// </summary>
 [CardName("Grisly Salvage")]
 public static class GrislySalvageFactory
@@ -97,6 +93,7 @@ public static class GrislySalvageFactory
                         label: "Creature or land card to put into hand",
                         pickedDestination: ZoneType.Hand,
                         restDestination: ZoneType.Graveyard,
+                        reveals: true,
                         sourceTag: "grisly-salvage").ConfigureAwait(false);
                 }),
         };

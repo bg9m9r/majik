@@ -21,13 +21,9 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// ## Implemented (v1)
 /// - 1/1 Zombie at {B}, owner/controller assigned.
-/// - <b>Can't block (CR 509.1c)</b> — registered as a permanent
-///   <see cref="CombatRestrictionEffect"/>
-///   (<see cref="CombatRestriction.CannotBlock"/>,
-///   <c>expiresAtEndOfTurn = false</c>) when a
-///   <see cref="ContinuousEffectsService"/> is supplied. Without it the
-///   restriction is omitted — shape tests only (same pattern as
-///   <see cref="BloodghastFactory"/>).
+/// - <b>Can't block (CR 509.1b)</b> — a
+///   <see cref="CombatRestriction.CannotBlock"/> restriction, made as Carrion
+///   Feeder enters the battlefield and gone as it leaves (CR 611.3a).
 /// - <b>Activated ability</b>: cost =
 ///   <see cref="SacrificeAnotherCreatureCost"/>, effect = add 1
 ///   <see cref="CounterType.PlusOnePlusOne"/> counter to Carrion Feeder via
@@ -39,35 +35,31 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="SacrificeAnotherCreatureCost.Target"/> must be set by the
 ///   agent before <c>Pay</c>; v1 falls back to the first eligible creature
 ///   (deterministic — same gap as Goblin Bombardment / Yawgmoth).
-/// - Can't-block enforcement without a ContinuousEffectsService: the
-///   restriction is not registered on the single-arg dispatcher path, so
-///   shape tests that need it should use the full-wiring overload.
 /// </summary>
 [CardName("Carrion Feeder")]
 public static class CarrionFeederFactory
 {
     public const string CardName = "Carrion Feeder";
 
-    /// <summary>
-    /// Construct Carrion Feeder with no runtime service wiring. The card
-    /// has the correct shape and the activated ability is attached for
-    /// structural inspection, but the can't-block restriction is not
-    /// registered and the counter add is not replacement-aware.
-    /// </summary>
-    public static Creature Create(Player owner) =>
-        Create(owner, effects: null, replacements: null);
+    /// <summary>Carrion Feeder as a game builds it.</summary>
+    public static Creature Create(CardBuildContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        var card = Build(ctx.Owner, ctx.Services.EventBus);
 
-    /// <summary>
-    /// Construct Carrion Feeder with optional <see cref="ContinuousEffectsService"/>
-    /// (registers the can't-block restriction) and optional
-    /// <see cref="ReplacementBus"/> (routes the +1/+1 counter through
-    /// <see cref="CountersService.Add"/> so Hardened Scales / Doubling
-    /// Season etc. can rewrite the count — CR 614).
-    /// </summary>
-    public static Creature Create(
-        Player owner,
-        ContinuousEffectsService? effects,
-        ReplacementBus? replacements)
+        // "Carrion Feeder can't block." CR 509.1b, 611.3a.
+        ctx.ContinuousEffectWhileOnBattlefield(card, () => new CombatRestrictionEffect(
+            CombatRestriction.CannotBlock,
+            target: card,
+            expiresAtEndOfTurn: false));
+        return card;
+    }
+
+    /// <summary>The printed shape and the sacrifice ability, with no game to
+    /// hold the restriction.</summary>
+    public static Creature Create(Player owner) => Build(owner, eventBus: null);
+
+    private static Creature Build(Player owner, IEventBus? eventBus)
     {
         ArgumentNullException.ThrowIfNull(owner);
 
@@ -82,18 +74,6 @@ public static class CarrionFeederFactory
         card.SetController(owner);
 
         // ----------------------------------------------------------------
-        // Can't block — CR 509.1c.
-        // Permanent restriction so CombatValidator.CanBlock returns false.
-        // ----------------------------------------------------------------
-        if (effects != null)
-        {
-            effects.Register(new CombatRestrictionEffect(
-                CombatRestriction.CannotBlock,
-                target: card,
-                expiresAtEndOfTurn: false));
-        }
-
-        // ----------------------------------------------------------------
         // Sacrifice another creature: Put a +1/+1 counter on Carrion Feeder.
         // CR 602 (activated abilities) + CR 614 (replacement effects on
         // counter placement).
@@ -101,7 +81,7 @@ public static class CarrionFeederFactory
         // CR 701.16a — thread the engine bus into the sacrifice cost so the
         // sacrificed creature fires PermanentSacrificedEvent and "whenever you
         // sacrifice …" aristocrat payoffs trigger on this sac outlet.
-        var sacrificeCost = SacrificeAnotherCreatureCost.ACreature(card, effects?.EventBus);
+        var sacrificeCost = SacrificeAnotherCreatureCost.ACreature(card, eventBus);
 
         var ability = new CarrionFeederAbility(
             source: card,
@@ -109,7 +89,7 @@ public static class CarrionFeederFactory
             sacrificeCost: sacrificeCost,
             counterEffect: Effect.WithContext(
                 "Carrion Feeder: put a +1/+1 counter on it",
-                rc => CountersService.Add(card, CounterType.PlusOnePlusOne, 1, ResolvingGame.Replacements(rc, replacements))));
+                rc => CountersService.Add(card, CounterType.PlusOnePlusOne, 1, ResolvingGame.Replacements(rc, null), ResolvingGame.EventBus(rc, null))));
 
         card.AddAbility(ability);
         return card;

@@ -113,6 +113,7 @@ public static class CacheGrabFactory
                         label: "Permanent card to put into hand",
                         pickedDestination: ZoneType.Hand,
                         restDestination: ZoneType.Graveyard,
+                        reveals: false,
                         sourceTag: Slug).ConfigureAwait(false);
 
                     // CR 205.3m — Squirrel subtype. The Food token is
