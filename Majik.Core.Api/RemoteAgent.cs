@@ -182,7 +182,7 @@ public sealed class RemoteAgent : IPlayerAgent
         lock (_closeLock)
         {
             // CR 104.3a — once a concession closed the seats, nothing is
-            // accepted from either player (checked under the same lock Close
+            // accepted from any player (checked under the same lock Close
             // takes, so a Submit is either wholly before the concession or
             // rejected).
             if (_closed)

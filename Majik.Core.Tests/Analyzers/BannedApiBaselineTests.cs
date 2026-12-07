@@ -93,15 +93,15 @@ public sealed class BannedApiBaselineTests
         // 4.12 lower these.
         ["Majik.Core.Tests"] = new()
         {
-            [SetZone] = 9269,
+            [SetZone] = 9235,
             ["Card.Zone.set"] = 1160,
-            ["new Player"] = 6509,
-            ["new EventBus"] = 1684,
+            ["new Player"] = 6488,
+            ["new EventBus"] = 1665,
             ["new subclass of EventBus"] = 11,
-            ["new ContinuousEffectsService"] = 1582,
-            ["new Stack"] = 1360,
-            ["new TriggerManager"] = 950,
-            ["new ReplacementBus"] = 967,
+            ["new ContinuousEffectsService"] = 1559,
+            ["new Stack"] = 1356,
+            ["new TriggerManager"] = 946,
+            ["new ReplacementBus"] = 966,
             ["new ZoneService"] = 765,
             ["new StackResolver"] = 240,
             ["new CombatFlow"] = 43,

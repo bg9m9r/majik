@@ -36,6 +36,7 @@ public sealed class GameServices
         Majik.Core.Players.ControlPlayerRegistry controlPlayers,
         ExtraTurnQueue extraTurns,
         PriorityManager priority,
+        TurnState turnState,
         ICardRepository? cards)
     {
         Effects = effects;
@@ -53,6 +54,7 @@ public sealed class GameServices
         ControlPlayers = controlPlayers;
         ExtraTurns = extraTurns;
         Priority = priority;
+        TurnState = turnState;
         Cards = cards;
         Registries = new GameRegistries(attackRestrictions);
     }
@@ -88,6 +90,12 @@ public sealed class GameServices
     /// <summary>The card data the game's cards are built and cast from; null
     /// for a game of hand-made cards.</summary>
     public ICardRepository? Cards { get; }
+
+    /// <summary>The tally of the turn being played (creatures that died, cards
+    /// drawn, …), kept up to date by the game's driver. For text that asks about
+    /// "this turn" where there is no resolving <see cref="GameContext"/> to read
+    /// it from, as when a permanent enters.</summary>
+    public TurnState TurnState { get; }
 
     /// <summary>CR 117 — priority between the game's players.</summary>
     public PriorityManager Priority { get; }

@@ -30,7 +30,7 @@ deck), nothing shuffled and no opening hand.
 
 | Need | Call |
 |---|---|
-| Two seats; a third | `new TestGame()`; `new TestGame(carol: new())` |
+| Two seats; a third to fifth | `new TestGame()`; `new TestGame(carol: new(), dave: new(), erin: new())` (`Players[3]`, `Players[4]`) |
 | Life totals, deck (top first), sideboard | `new TestGame(alice: new(Deck: ["Mountain"]), bob: new(Life: 3))` |
 | A format other than Modern | `new TestGame(format: GameFormat.Legacy)` |
 | A card already in a zone | `Place(player, card, zone)`; `Place(player, "Card Name", zone)` |

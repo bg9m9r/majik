@@ -52,12 +52,6 @@ namespace Majik.Core.CardData.Factories;
 ///   land to preserve the deck-fix tempo line), and routes the zone moves
 ///   through the registered <c>ZoneService</c>.
 ///
-/// ## Deferred (v1 gaps)
-/// - <b>Reveal event</b>: no <c>CardsRevealedEvent</c> is published — the
-///   reveal is folded into the peek. Same gap as every reveal-and-choose
-///   factory (Malevolent Rumble, Ancient Stirrings); no live observer cares
-///   yet.
-///
 /// ## Overloads
 /// - <see cref="Create(Player)"/> — card shape + ETB trigger attached (not
 ///   registered with any <see cref="TriggerManager"/>). The overload
@@ -131,6 +125,7 @@ public static class SatyrWayfinderFactory
                     label: "Land to put into hand",
                     pickedDestination: ZoneType.Hand,
                     restDestination: ZoneType.Graveyard,
+                    reveals: true,
                     sourceTag: Slug).ConfigureAwait(false);
             });
 
