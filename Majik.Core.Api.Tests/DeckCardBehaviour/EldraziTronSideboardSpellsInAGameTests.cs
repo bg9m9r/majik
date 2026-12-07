@@ -5,6 +5,7 @@ using Majik.Core.Api.Dtos;
 using Majik.Core.Api.Tests.DeckValidation;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Counters;
 using Majik.Core.Zones;
 using Xunit;
 
@@ -21,7 +22,7 @@ public sealed class EldraziTronSideboardSpellsInAGameTests
 
     // ── All Is Dust ─────────────────────────────────────────────────────
 
-    [Fact(Skip = "#4368 All Is Dust cannot be cast: it is on UnsupportedSpells")]
+    [Fact]
     [Validates("All Is Dust", 1)]
     public async Task AllIsDust_EachPlayerSacrificesAllTheirColoredPermanents_ColorlessAndLandsStay()
     {
@@ -34,6 +35,8 @@ public sealed class EldraziTronSideboardSpellsInAGameTests
         var bobGiant = t.In(t.Bob, ZoneType.Battlefield, "Hill Giant");
         var bears = t.In(t.Bob, ZoneType.Battlefield, "Grizzly Bears");
         var ballista = t.In(t.Bob, ZoneType.Battlefield, "Walking Ballista");
+        // Placed, not cast: give the 0/0 its counter so it stays (CR 704.5f).
+        ((Permanent)ballista).Counters.Add(CounterType.PlusOnePlusOne, 1);
         await t.RunAsync(t.InMain(() => LiveTable.Cast(spell)));
         t.Problems.Should().BeEmpty();
         spell.Zone.Should().Be(ZoneType.Graveyard);
@@ -46,7 +49,7 @@ public sealed class EldraziTronSideboardSpellsInAGameTests
         t.Bob.Zones.Battlefield.GetCards().Count(c => c.Name == "Wastes").Should().Be(1);
     }
 
-    [Fact(Skip = "#4368 All Is Dust cannot be cast: it is on UnsupportedSpells")]
+    [Fact]
     [Validates("All Is Dust", 1)]
     public async Task AllIsDust_SacrificeIsNotDestruction_AnIndestructibleColoredPermanentStillGoes()
     {

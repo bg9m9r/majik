@@ -218,7 +218,7 @@ public class UnimplementedCardsTests
         // Auras are not attached when cast.
         ["Utopia Sprawl"] = 4191,
         // UnsupportedSpells and split cards with no half supported: no rules at all (#3617).
-        ["All Is Dust"] = 3617, ["Consult the Star Charts"] = 3617, ["Desperate Ritual"] = 3617,
+        ["Consult the Star Charts"] = 3617, ["Desperate Ritual"] = 3617,
         ["Irencrag Feat"] = 3617, ["Past in Flames"] = 3617, ["Reckless Impulse"] = 3617,
         ["Wrenn's Resolve"] = 3617, ["Boom // Bust"] = 3617,
     };
