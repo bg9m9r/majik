@@ -5,6 +5,10 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  # `main` has a merge queue (#4834): each pull request is tested merged with
+  # everything queued ahead of it, and lands only if that passes. The required
+  # check (build-test) must report on merge_group or the queue never moves, so
+  # never remove this trigger or filter it by path.
   merge_group:
 
 # One run per pull request (or ref): a new push to a pull request cancels its

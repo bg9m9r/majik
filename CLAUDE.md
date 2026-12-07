@@ -147,6 +147,15 @@ Per-card behaviour lives in the named factories under `Majik.Core/CardData/Facto
 
 xUnit + FluentAssertions + Moq. Tests mirror source folder layout under `Majik.Core.Tests/`. Arrange with `TestGame` (`Majik.TestSupport/`, a real game built by `GameBuilder`): do not construct players or services in a new test. Its `README.md` lists the API and how to rewrite an old arrange step; the folders not migrated yet still use `Majik.Core.Tests/Helpers/`. Rules-engine tests live under `Majik.Core.Tests/Rules/`.
 
+## Merging (merge queue)
+
+`main` has a merge queue (#4834; two pull requests that each passed CI alone broke `main` together). Nothing merges directly:
+
+- Merge with `gh pr merge <n> --squash --auto`. Once the pull request's own checks (`build-test`, `dco`) pass, it is added to the queue; the queue runs CI again on it merged with everything queued ahead, then squash-merges it. Without `--auto`, `gh pr merge <n> --squash` queues a pull request whose checks have already passed.
+- The pull request does not need to be up to date with `main` first; the queue tests the merged result. Do not rebase just to merge.
+- A pull request whose queue run fails is removed from the queue and stays open (`gh pr view <n> --json mergeStateStatus,autoMergeRequest`). Read the failed `merge_group` run, fix the branch (usually: merge `main` in and repair the conflict in behaviour), and queue it again. A merge is done only when the pull request's state is `MERGED`.
+- `gh pr merge --admin` and direct pushes to `main` are not available. Every workflow that produces a required check must keep its `merge_group` trigger.
+
 ## Validation suites
 
 - `Majik.Core.Api.Tests/DeckValidation/`: per-deck tables (`*-validation.tsv`) of printed lines, proved by `[Validates("Card", line)]` real-game tests; unproved lines are listed in `UnprovedLines.cs` with an open issue each. See its `README.md`.
