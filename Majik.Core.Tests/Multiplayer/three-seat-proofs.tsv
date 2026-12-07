@@ -1,5 +1,6 @@
 card	line	wording	proved by	text
 Abhorrent Oculus	3	each opponent	ThreeSeatEachOpponentTests.AbhorrentOculus_ManifestsDreadAtEachOpponentsUpkeep	At the beginning of each opponent's upkeep, manifest dread.
+Aboleth Spawn	3	an opponent	-	Probing Telepathy — Whenever a creature entering under an opponent's control causes a triggered ability of that creature to trigger, you may copy that ability. You may choose new targets for the copy.
 Abraded Bluffs	2	target opponent	ThreeSeatOpponentTests.AbradedBluffs_DamagesTheTargetedOpponent	When this land enters, it deals 1 damage to target opponent.
 Adeline, Resplendent Cathar	3	each opponent	-	Whenever you attack, for each opponent, create a 1/1 white Human creature token that's tapped and attacking that player or a planeswalker they control.
 Ajani, Nacatl Pariah // Ajani, Nacatl Avenger	5	each opponent	ThreeSeatEachOpponentTests.AjaniNacatlAvenger_EachOpponentKeepsOneOfEachTypeAndSacrificesTheRest	−4: Each opponent chooses an artifact, a creature, an enchantment, and a planeswalker from among the nonland permanents they control, then sacrifices the rest.
@@ -47,6 +48,7 @@ Borrowed Time	1	an opponent	-	When this enchantment enters, exile target nonland
 Boseiju, Who Endures	2	an opponent	-	Channel — {1}{G}, Discard this card: Destroy target artifact, enchantment, or nonbasic land an opponent controls. That player may search their library for a land card with a basic land type, put it onto the battlefield, then shuffle. This ability costs {1} less to activate for each legendary creature you control.
 Brain Maggot	1	target opponent	-	When this creature enters, target opponent reveals their hand and you choose a nonland card from it. Exile that card until this creature leaves the battlefield.
 Brazen Borrower // Petty Theft	4	an opponent	-	Return target nonland permanent an opponent controls to its owner's hand.
+Bridge from Below	2	an opponent	ThreeSeatLegacyCardsTests.BridgeFromBelow_IsExiledByACreatureOfTheThirdSeat	When a creature is put into an opponent's graveyard from the battlefield, if this card is in your graveyard, exile this card.
 Brineborn Cutthroat	2	an opponent	-	Whenever you cast a spell during an opponent's turn, put a +1/+1 counter on this creature.
 Bringer of the Last Gift	2	each player	-	When this creature enters, if you cast it, each player sacrifices all other creatures they control. Then each player returns all creature cards from their graveyard that weren't put there this way to the battlefield.
 Brutal Cathar // Moonrage Brute	1	an opponent	-	Whenever this creature enters or transforms into Brutal Cathar, exile target creature an opponent controls until this creature leaves the battlefield.
@@ -95,6 +97,7 @@ Engine Rat	2	each opponent	ThreeSeatEachOpponentTests.AnActivatedAbility_HitsEac
 Esper Sentinel	1	an opponent	-	Whenever an opponent casts their first noncreature spell each turn, draw a card unless that player pays {X}, where X is this creature's power.
 Etali, Primal Storm	1	each player	-	Whenever Etali attacks, exile the top card of each player's library, then you may cast any number of spells from among those cards without paying their mana costs.
 Ethersworn Canonist	1	each player	-	Each player who has cast a nonartifact spell this turn can't cast additional nonartifact spells.
+Exhume	1	each player	-	Each player puts a creature card from their graveyard onto the battlefield.
 Exotic Orchard	1	an opponent	ThreeSeatOpponentTests.ExoticOrchard_ReadsTheThirdSeatsLands	{T}: Add one mana of any color that a land an opponent controls could produce.
 Exquisite Blood	1	an opponent	-	Whenever an opponent loses life, you gain that much life.
 Exsanguinate	1	each opponent	ThreeSeatEachOpponentTests.Exsanguinate_EachOpponentLosesX_AndYouGainAllOfIt	Each opponent loses X life. You gain life equal to the life lost this way.
@@ -130,6 +133,7 @@ Grand Abolisher	1	an opponent	-	During your turn, your opponents can't cast spel
 Graveyard Trespasser // Graveyard Glutton	2	each opponent	ThreeSeatEachOpponentTests.GraveyardTrespasser_ExilingACreatureCard_EachOpponentLosesOne	Whenever this creature enters or attacks, exile up to one target card from a graveyard. If a creature card was exiled this way, each opponent loses 1 life and you gain 1 life.
 Graveyard Trespasser // Graveyard Glutton	5	each opponent	ThreeSeatEachOpponentTests.GraveyardGlutton_ForEachCreatureCardExiled_EachOpponentLosesOne	Whenever this creature enters or attacks, exile up to two target cards from graveyards. For each creature card exiled this way, each opponent loses 1 life and you gain 1 life.
 Gray Merchant of Asphodel	1	each opponent	ThreeSeatEachOpponentTests.WhenItEnters_EachOpponentLosesLife	When this creature enters, each opponent loses X life, where X is your devotion to black. You gain life equal to the life lost this way.
+Grief	2	target opponent	-	When this creature enters, target opponent reveals their hand. You choose a nonland card from it. That player discards that card.
 Grist, the Hunger Tide	4	each opponent	ThreeSeatEachOpponentTests.Grist_EachOpponentLosesLifeForYourCreatureCards	−5: Each opponent loses life equal to the number of creature cards in your graveyard.
 Grove of the Burnwillows	2	each opponent	ThreeSeatEachOpponentTests.GroveOfTheBurnwillows_TappedForColour_EachOpponentGainsOne	{T}: Add {R} or {G}. Each opponent gains 1 life.
 Guttersnipe	1	each opponent	ThreeSeatEachOpponentTests.WhenYouCastASpell_EachOpponentIsDealtDamage	Whenever you cast an instant or sorcery spell, this creature deals 2 damage to each opponent.
@@ -190,6 +194,7 @@ Nettle Drone	2	each opponent	ThreeSeatEachOpponentTests.AnActivatedAbility_HitsE
 Nighthawk Scavenger	2	an opponent	-	Nighthawk Scavenger's power is equal to 1 plus the number of card types among cards in your opponents' graveyards.
 Oblivion Sower	1	target opponent	-	When you cast this spell, target opponent exiles the top four cards of their library, then you may put any number of land cards that player owns from exile onto the battlefield under your control.
 Obstinate Baloth	2	an opponent	-	If a spell or ability an opponent controls causes you to discard this card, put it onto the battlefield instead of putting it into your graveyard.
+Oko, Thief of Crowns	3	an opponent	-	−5: Exchange control of target artifact or creature you control and target creature an opponent controls with power 3 or less.
 Omnath, Locus of Creation	2	each opponent	ThreeSeatEachOpponentTests.Omnath_ThirdLandfall_DealsFourToEachOpponent	Landfall — Whenever a land you control enters, you gain 4 life if this is the first time this ability has resolved this turn. If it's the second time, add {R}{G}{W}{U}. If it's the third time, Omnath deals 4 damage to each opponent and each planeswalker you don't control.
 Orcish Bowmasters	2	an opponent	-	When this creature enters and whenever an opponent draws a card except the first one they draw in each of their draw steps, this creature deals 1 damage to any target. Then amass Orcs 1.
 Painful Quandary	1	an opponent	-	Whenever an opponent casts a spell, that player loses 5 life unless they discard a card.
@@ -230,6 +235,7 @@ Sheoldred's Edict	3	each opponent	ThreeSeatEachOpponentTests.SheoldredsEdict_Eac
 Sheoldred's Edict	4	each opponent	ThreeSeatEachOpponentTests.AModalEdict_EachOpponentSacrifices	• Each opponent sacrifices a planeswalker of their choice.
 Sheoldred, Whispering One	3	each opponent	ThreeSeatEachOpponentTests.Sheoldred_AtEachOpponentsUpkeep_ThatPlayerSacrifices	At the beginning of each opponent's upkeep, that player sacrifices a creature of their choice.
 Sheoldred, the Apocalypse	3	an opponent	-	Whenever an opponent draws a card, they lose 2 life.
+Show and Tell	1	each player	-	Each player may put an artifact, creature, enchantment, or land card from their hand onto the battlefield.
 Sigarda, Host of Herons	2	an opponent	-	Spells and abilities your opponents control can't cause you to sacrifice permanents.
 Sink into Stupor // Soporific Springs	1	an opponent	-	Return target spell or nonland permanent an opponent controls to its owner's hand.
 Sizzle	1	each opponent	ThreeSeatEachOpponentTests.ASpell_HitsEachOpponent	Sizzle deals 3 damage to each opponent.
@@ -247,6 +253,7 @@ Soured Springs	2	target opponent	-	When this land enters, it deals 1 damage to t
 Spirit of the Labyrinth	1	each player	-	Each player can't draw more than one card each turn.
 Static Prison	1	an opponent	-	When this enchantment enters, exile target nonland permanent an opponent controls until this enchantment leaves the battlefield. You get {E}{E} .
 Stormbreath Dragon	3	each opponent	ThreeSeatEachOpponentTests.StormbreathDragon_BecomingMonstrous_DealsEachOpponentTheirHandSize	When this creature becomes monstrous, it deals damage to each opponent equal to the number of cards in that player's hand.
+Sulfuric Vortex	1	each player	-	At the beginning of each player's upkeep, this enchantment deals 2 damage to that player.
 Suncleanser	3	target opponent	-	• Target opponent loses all counters. That player can't get counters for as long as this creature remains on the battlefield.
 Sunspine Lynx	3	each player	-	When this creature enters, it deals damage to each player equal to the number of nonbasic lands that player controls.
 Surrak, Elusive Hunter	3	an opponent	-	Whenever a creature you control or a creature spell you control becomes the target of a spell or ability an opponent controls, draw a card.
@@ -278,6 +285,7 @@ Valgavoth, Terror Eater	3	an opponent	-	If a card you didn't control would be pu
 Veil of Summer	1	an opponent	-	Draw a card if an opponent has cast a blue or black spell this turn. Spells you control can't be countered this turn. You and permanents you control gain hexproof from blue and from black until end of turn.
 Vengeful Bloodwitch	1	target opponent	-	Whenever this creature or another creature you control dies, target opponent loses 1 life and you gain 1 life.
 Vengeful Tracker	1	an opponent	-	Whenever an opponent sacrifices an artifact, this creature deals 2 damage to them.
+Veteran Explorer	1	each player	ThreeSeatLegacyCardsTests.VeteranExplorer_EachOfThreePlayersFetchesTwoBasics	When this creature dies, each player may search their library for up to two basic land cards, put them onto the battlefield, then shuffle.
 Vexing Devil	1	an opponent	-	When this creature enters, any opponent may have it deal 4 damage to them. If a player does, sacrifice this creature.
 Vindictive Vampire	1	each opponent	ThreeSeatEachOpponentTests.WhenACreatureYouControlDies_EachOpponentLosesOne	Whenever another creature you control dies, this creature deals 1 damage to each opponent and you gain 1 life.
 Vines of Vastwood	2	an opponent	-	Target creature can't be the target of spells or abilities your opponents control this turn. If this spell was kicked, that creature gets +4/+4 until end of turn.
@@ -290,6 +298,7 @@ Voldaren Epicure	1	each opponent	ThreeSeatEachOpponentTests.WhenItEnters_EachOpp
 Wail of War	2	target opponent	-	• Creatures target opponent controls get -1/-1 until end of turn.
 Waker of Waves	1	an opponent	-	Creatures your opponents control get -1/-0.
 Warleader's Call	2	each opponent	ThreeSeatEachOpponentTests.WhenACreatureYouControlEnters_EachOpponentLosesOne	Whenever a creature you control enters, this enchantment deals 1 damage to each opponent.
+Wheel of Fortune	1	each player	-	Each player discards their hand, then draws seven cards.
 Wick, the Whorled Mind	2	each opponent	ThreeSeatEachOpponentTests.Wick_SacrificeASnail_DealsItsPowerToEachOpponent	{U}{B}{R}, Sacrifice a Snail: Wick deals damage equal to the sacrificed creature's power to each opponent. Then draw cards equal to the sacrificed creature's power.
 Wishclaw Talisman	2	an opponent	-	{1}, {T}, Remove a wish counter from this artifact: Search your library for a card, put it into your hand, then shuffle. An opponent gains control of this artifact. Activate only during your turn.
 Wistfulness	1	an opponent	-	When this creature enters, if {G}{G} was spent to cast it, exile target artifact or enchantment an opponent controls.

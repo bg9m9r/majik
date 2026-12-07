@@ -8,8 +8,8 @@ namespace Majik.Console.Commands;
 
 /// <summary>
 /// Streams a Scryfall bulk card export (JSON Lines or a JSON array, gzipped or
-/// not), filters down to Modern-legal printings, dedupes by card name, and
-/// writes the canonical <c>Majik.Core/CardData/Embedded/modern-cards.json.gz</c>
+/// not), filters down to the cards of the pool (<see cref="PoolFormats"/>),
+/// dedupes by card name, and writes the canonical <c>Majik.Core/CardData/Embedded/modern-cards.json.gz</c>
 /// seed consumed by <see cref="EmbeddedCardRepository"/> (format:
 /// <see cref="CardSeed"/>). With <c>--diff</c> it also reports what changed
 /// against an older seed (<see cref="SeedDiff"/>).
@@ -43,7 +43,7 @@ namespace Majik.Console.Commands;
 /// ## What gets dropped
 ///
 /// <list type="bullet">
-/// <item><c>legalities.modern</c> = <c>not_legal</c>.</item>
+/// <item>A card none of <see cref="PoolFormats"/> has (<c>not_legal</c> in each).</item>
 /// <item>Tokens / emblems / cards without a printed <c>name</c>.</item>
 /// <item>A new row for a reversible printing ("A // A", no characteristics of
 /// its own) of a card that has an ordinary row. Those the previous seed has
@@ -66,6 +66,12 @@ public static class ExportModernCardsCommand
     public const string DefaultOutputPath =
         "Majik.Core/CardData/Embedded/modern-cards.json.gz";
 
+    /// <summary>The formats whose cards the pool holds (#4700): a card legal,
+    /// restricted or banned in any of them has a row. Legacy and Vintage hold
+    /// every card of the other constructed formats, Pauper's among them;
+    /// Modern is named so that its cards never depend on that.</summary>
+    internal static readonly IReadOnlyList<string> PoolFormats = ["modern", "legacy", "vintage"];
+
     /// <summary>Where <c>--diff</c> writes, without the <c>.md</c> / <c>.tsv</c> extension.</summary>
     public const string DefaultReportPath = "seed-diff";
 
@@ -79,7 +85,7 @@ public static class ExportModernCardsCommand
         string? FieldsOnly = null);
 
     /// <summary>Cards the verification step asserts a fragment of oracle
-    /// text for. Defaults guard the canonical Modern pool — overridable
+    /// text for. Defaults guard the canonical pool — overridable
     /// for unit tests that drive the exporter with a synthetic input
     /// missing some of these names.</summary>
     internal static readonly IReadOnlyList<(string Name, string MustContain)>
@@ -180,7 +186,7 @@ public static class ExportModernCardsCommand
             baseRows?.Select(r => r.ScryfallId ?? "").ToHashSet(StringComparer.Ordinal),
             stats);
 
-        log.WriteLine($"  {stats.TotalSeen} cards seen, {stats.ModernKept} Modern printings kept");
+        log.WriteLine($"  {stats.TotalSeen} cards seen, {stats.Kept} pool printings kept");
         log.WriteLine($"  {stats.DuplicateReplacements} dedupe replacements, {stats.DuplicateSkipped} dedupe skips");
         log.WriteLine($"  {pool.ByName.Count} distinct names");
 
@@ -343,9 +349,9 @@ public static class ExportModernCardsCommand
         string path, IReadOnlySet<string>? wantedIds, ExportStats stats)
     {
         var pool = new ScryfallPool();
-        foreach (var row in StreamModernRows(path, stats))
+        foreach (var row in StreamPoolRows(path, stats))
         {
-            stats.ModernKept++;
+            stats.Kept++;
             pool.AddPrinting(row);
             if (row.Card.ScryfallId is { } id && wantedIds?.Contains(id) == true)
                 pool.ById[id] = row;
@@ -367,14 +373,14 @@ public static class ExportModernCardsCommand
         return pool;
     }
 
-    private static IEnumerable<ExportRow> StreamModernRows(string path, ExportStats stats)
+    private static IEnumerable<ExportRow> StreamPoolRows(string path, ExportStats stats)
     {
         foreach (var handle in StreamCards(path))
         {
             using (handle)
             {
                 stats.TotalSeen++;
-                var row = ProjectIfInModernPool(handle.Document.RootElement);
+                var row = ProjectIfInPool(handle.Document.RootElement);
                 if (row != null) yield return row;
             }
         }
@@ -639,15 +645,15 @@ public static class ExportModernCardsCommand
         return results;
     }
 
-    internal static ExportRow? ProjectIfInModernPool(JsonElement card)
+    internal static ExportRow? ProjectIfInPool(JsonElement card)
     {
         var name = TryGetString(card, "name");
         if (string.IsNullOrWhiteSpace(name)) return null;
 
         if (!card.TryGetProperty("legalities", out var legalities)
             || legalities.ValueKind != JsonValueKind.Object) return null;
-        var modern = TryGetString(legalities, "modern");
-        if (modern is not ("legal" or "restricted" or "banned")) return null;
+        if (!PoolFormats.Any(format => TryGetString(legalities, format) is "legal" or "restricted" or "banned"))
+            return null;
 
         var faces = card.TryGetProperty("card_faces", out var f) && f.ValueKind == JsonValueKind.Array
             ? f.EnumerateArray().ToList()
@@ -794,9 +800,9 @@ public static class ExportModernCardsCommand
             [--fields-only <seed.json.gz>]
 
           Stream-parses a Scryfall bulk card export (JSON Lines or a JSON
-          array, gzipped or not), keeps printings with legalities.modern in
-          {legal, restricted, banned}, so a banned card keeps its row, stores
-          every format's legality, dedupes by card name (preferring the
+          array, gzipped or not), keeps printings with legalities.modern,
+          .legacy or .vintage in {legal, restricted, banned}, so a banned card
+          keeps its row, stores every format's legality, dedupes by card name (preferring the
           printing with the highest released_at), and writes
           Majik.Core/CardData/Embedded/modern-cards.json.gz (or the supplied
           output-path) in the schema consumed by EmbeddedCardRepository.
@@ -916,7 +922,7 @@ public static class ExportModernCardsCommand
     internal sealed class ExportStats
     {
         public int TotalSeen;
-        public int ModernKept;
+        public int Kept;
         public int DuplicateReplacements;
         public int DuplicateSkipped;
     }

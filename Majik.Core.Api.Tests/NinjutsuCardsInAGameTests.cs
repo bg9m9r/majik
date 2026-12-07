@@ -69,11 +69,15 @@ public sealed class NinjutsuCardsInAGameTests
     [Fact]
     public void EveryCardThatPrintsNinjutsu_IsPlayedOrRefused()
     {
-        var printed = Repo.Search(q: null, implementedOnly: false, limit: int.MaxValue)
+        var rows = Repo.Search(q: null, implementedOnly: false, limit: int.MaxValue)
             .Where(c => c.OracleText is { } text && PrintedNinjutsu.IsMatch(text))
-            .Select(c => c.Name)
-            .Order(StringComparer.Ordinal)
             .ToList();
+        // A row a later refresh brought in without a definition is refused by the
+        // new-card rule (#4633), whatever it prints (#4700).
+        var awaiting = rows.Where(c => c.JoinedPool is not null && !ImplementedCardNames.Contains(c.Name)).ToList();
+        awaiting.Select(c => c.Name).Should().Contain("Silent-Blade Oni");
+        awaiting.Where(c => CardImplementation.IsPlayable(c.Name, out _)).Should().BeEmpty();
+        var printed = rows.Except(awaiting).Select(c => c.Name).Order(StringComparer.Ordinal).ToList();
 
         printed.Should().BeEquivalentTo(PlayedCards.Select(p => p.Card).Concat(RefusedCards),
             "a card that prints ninjutsu is played here against its text, or refused for the line that does not run");

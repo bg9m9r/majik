@@ -129,6 +129,90 @@ public class ExportModernCardsCommandTests
         rows.Should().NotContain(r => r.Name == "Ancestral Recall");
     }
 
+    /// <summary>#4700 — the pool is every card Legacy or Vintage has, banned
+    /// and restricted ones included; a card neither has (and Modern has not)
+    /// stays out, whatever other formats have it.</summary>
+    [Fact]
+    public async Task Run_KeepsEveryCardLegacyOrVintageHas()
+    {
+        using var tmp = new TempFiles();
+        var inputPath = tmp.WriteText("scryfall.json", LegacyAndVintageJson);
+        var outputPath = tmp.Path("modern-cards.json.gz");
+
+        var log = new StringWriter();
+        var exit = await ExportModernCardsCommand.RunAsync(
+            inputPath, outputPath, log, BoltOnlySanityCheck);
+        exit.Should().Be(0, log.ToString());
+
+        ReadGzippedSeed(outputPath).Select(r => r.Name).Should().BeEquivalentTo(new[]
+        {
+            "Lightning Bolt",
+            "Ancestral Recall",
+            "Strip Mine",
+            "Contract from Below",
+        });
+    }
+
+    private const string LegacyAndVintageJson = """
+        [
+          {
+            "id": "id-bolt",
+            "oracle_id": "o-bolt",
+            "set": "tst",
+            "layout": "normal",
+            "name": "Lightning Bolt",
+            "type_line": "Instant",
+            "oracle_text": "Lightning Bolt deals 3 damage to any target.",
+            "legalities": { "legacy": "legal" },
+            "released_at": "1993-08-05"
+          },
+          {
+            "id": "id-recall",
+            "oracle_id": "o-recall",
+            "set": "tst",
+            "layout": "normal",
+            "name": "Ancestral Recall",
+            "type_line": "Instant",
+            "oracle_text": "...",
+            "legalities": { "modern": "not_legal", "legacy": "banned", "vintage": "restricted" },
+            "released_at": "1993-08-05"
+          },
+          {
+            "id": "id-mine",
+            "oracle_id": "o-mine",
+            "set": "tst",
+            "layout": "normal",
+            "name": "Strip Mine",
+            "type_line": "Instant",
+            "oracle_text": "...",
+            "legalities": { "modern": "not_legal", "legacy": "banned", "vintage": "restricted" },
+            "released_at": "1993-08-05"
+          },
+          {
+            "id": "id-contract",
+            "oracle_id": "o-contract",
+            "set": "tst",
+            "layout": "normal",
+            "name": "Contract from Below",
+            "type_line": "Instant",
+            "oracle_text": "...",
+            "legalities": { "legacy": "banned", "vintage": "banned" },
+            "released_at": "1993-08-05"
+          },
+          {
+            "id": "id-alchemy",
+            "oracle_id": "o-alchemy",
+            "set": "tst",
+            "layout": "normal",
+            "name": "A Digital Only Card",
+            "type_line": "Instant",
+            "oracle_text": "...",
+            "legalities": { "modern": "not_legal", "legacy": "not_legal", "vintage": "not_legal", "historic": "legal" },
+            "released_at": "1993-08-05"
+          }
+        ]
+        """;
+
     [Fact]
     public async Task Run_DedupesByName_PrefersMostRecentReprint()
     {

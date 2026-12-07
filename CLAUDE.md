@@ -8,7 +8,7 @@ Guidance for Claude Code (claude.ai/code) working in this repository.
 
 Solution: `Majik.sln`. Top-level projects:
 
-- `Majik.Core/` — engine library. Ships the Modern card pool embedded at `CardData/Embedded/modern-cards.json.gz`.
+- `Majik.Core/` — engine library. Ships the card pool (Modern, Legacy and Vintage) embedded at `CardData/Embedded/modern-cards.json.gz`.
 - `Majik.Core.Api/` — the engine's public surface: `GameFacade`, DTOs, prompts, events and commands shared with clients.
 - `Majik.Core.SourceGen/` — Roslyn source generator that emits the `[CardName]` -> factory dispatch table consumed by `Majik.Core`.
 - `Majik.Server/` — **legacy** ASP.NET Core host. REST + SignalR `/hubs/match` and `/hubs/notifications` + OpenAPI. Profiles, decks and matches use MongoDB.
@@ -56,9 +56,9 @@ When this gate fails (or you intentionally change the contract), regenerate `Maj
 
 ## Card data
 
-The engine reads its pool (the cards Modern has, banned ones included) from a gzipped JSON resource embedded in `Majik.Core`:
+The engine reads its pool (every card Modern, Legacy or Vintage has, banned and restricted ones included, which covers Pauper; #4700) from a gzipped JSON resource embedded in `Majik.Core`:
 
-- **Resource:** `Majik.Core/CardData/Embedded/modern-cards.json.gz` (~23k rows, ~3 MB compressed). The format is `Majik.Core/CardData/CardSeed.cs`, shared by the loader and the exporter: the printed fields, plus `oracleId`, `firstSet`, `firstReleased`, `latestSet`, `layout`, `keywords`, `legalities`, `joinedPool` (the date of the refresh that added the row) and, for multi-faced cards, `faces`. The added fields describe the card for tools, clients and the deck check; no rule of play reads them (`CardEntity.ScryfallKeywords` is not `CardEntity.Keywords`), except the rule for new cards below.
+- **Resource:** `Majik.Core/CardData/Embedded/modern-cards.json.gz` (~33k rows, ~4.7 MB compressed; the file keeps its old name). The format is `Majik.Core/CardData/CardSeed.cs`, shared by the loader and the exporter: the printed fields, plus `oracleId`, `firstSet`, `firstReleased`, `latestSet`, `layout`, `keywords`, `legalities`, `joinedPool` (the date of the refresh that added the row) and, for multi-faced cards, `faces`. The added fields describe the card for tools, clients and the deck check; no rule of play reads them (`CardEntity.ScryfallKeywords` is not `CardEntity.Keywords`), except the rule for new cards below.
 - **Loader:** `Majik.Core/CardData/EmbeddedCardRepository.cs` — the only `ICardRepository` implementation. Reads the gzipped JSON into an in-memory `Dictionary<string, CardEntity>` once at startup. No database, no HTTP hop.
 - **`IsImplemented` flag:** **computed at load time** from the `[CardName]` factory registry (`Majik.Core/CardData/ImplementedCardNames.cs`). The seed does not store it. No runtime mutation surface.
 - **New cards are not playable without a definition** (`Majik.Core/CardData/NewCards.cs`, #4633): a card first released after 2026-06-23, or added by a later refresh, is refused by `CardImplementation.IsPlayable` until it has one, however much of its text the binders pick up. Nothing is listed by hand.
@@ -72,7 +72,7 @@ dotnet run --project Majik.Console -- export-modern-cards <path-to-bulk-file> \
   --diff Majik.Core/CardData/Embedded/modern-cards.json.gz --report <path-outside-the-repo>/seed-diff
 ```
 
-`Majik.Console/Commands/ExportModernCardsCommand.cs` reads JSON Lines or a JSON array (gzipped or not), filters to Modern, dedupes by name (highest `released_at` wins), writes the gzipped JSON, round-trips it through `EmbeddedCardRepository` as a sanity check, and with `--diff` writes the Markdown and TSV report (matched by Oracle id) for the refresh PR. No card is dropped for being banned or restricted. Commit the regenerated `.json.gz` (only needed on a data refresh, not per card PR).
+`Majik.Console/Commands/ExportModernCardsCommand.cs` reads JSON Lines or a JSON array (gzipped or not), keeps the cards Modern, Legacy or Vintage has, dedupes by name (highest `released_at` wins), writes the gzipped JSON, round-trips it through `EmbeddedCardRepository` as a sanity check, and with `--diff` writes the Markdown and TSV report (matched by Oracle id) for the refresh PR. No card is dropped for being banned or restricted. Commit the regenerated `.json.gz` (only needed on a data refresh, not per card PR).
 
 ### Legality is per format
 
