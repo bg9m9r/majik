@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
+using Majik.Bot.Tests.Invariants;
 using Majik.Core.Api;
 using Majik.Core.CardData;
 using Majik.Core.Cards;
@@ -10,10 +11,13 @@ using Majik.Core.Random;
 
 namespace Majik.Bot.Tests.FullGameGate;
 
-/// <summary>One full game of the gate: the client's bot (<see cref="Majik.Bot.BotSeat"/>) on both seats.</summary>
-public sealed record GateGame(string DeckA, string DeckB, int Seed)
+/// <summary>One full game of the gate: the client's bot (<see cref="Majik.Bot.BotSeat"/>)
+/// on both seats, unless <see cref="Chaos"/> names a seat ("A", "B" or "AB")
+/// that a <see cref="Invariants.ChaosAgent"/> plays instead (#4465).</summary>
+public sealed record GateGame(string DeckA, string DeckB, int Seed, string Chaos = "")
 {
-    public override string ToString() => $"{DeckA} vs {DeckB} seed {Seed}";
+    public override string ToString() =>
+        $"{DeckA} vs {DeckB} seed {Seed}" + (Chaos.Length > 0 ? $" chaos {Chaos}" : "");
 }
 
 /// <summary>The outcome of one gate game: the distinct failure signatures it
@@ -33,6 +37,9 @@ public sealed record GateGameResult(GateGame Game, IReadOnlyDictionary<string, s
     /// <summary>Events the game published: with the winner and turns, the
     /// game's fingerprint for replay checks.</summary>
     public long Events { get; init; }
+
+    /// <summary>The broken invariants (#4465), report-only.</summary>
+    public IReadOnlyList<InvariantViolation> Violations { get; init; } = Array.Empty<InvariantViolation>();
 }
 
 /// <summary>
@@ -157,6 +164,7 @@ public static class FullGameGateRunner
         var winner = "none";
         long eventCount = 0;
         NoChangeDetector? noChange = null;
+        InvariantMonitor? invariants = null;
         try
         {
             using var ids = DeterministicIdScope.Push(new DeterministicIdSource(game.Seed));
@@ -167,8 +175,14 @@ public static class FullGameGateRunner
             // (wishboard) is filled from its deck list.
             facade.PopulateSideboard(facade.Alice, Cards(Majik.Bot.Decks.BotDeckCatalog.GetSideboard(game.DeckA)));
             facade.PopulateSideboard(facade.Bob, Cards(Majik.Bot.Decks.BotDeckCatalog.GetSideboard(game.DeckB)));
-            facade.ReplaceAliceAgent(CreateAgent(facade.Alice, game.DeckA, game.Seed));
-            facade.ReplaceBobAgent(CreateAgent(facade.Bob, game.DeckB, game.Seed));
+            invariants = new InvariantMonitor(facade);
+            IPlayerAgent Seat(Majik.Core.Players.Player player, string deck, char seat) => invariants.Watch(
+                game.Chaos.Contains(seat)
+                    ? new ChaosAgent(facade, player, unchecked(game.Seed * 31 + seat))
+                    : CreateAgent(player, deck, game.Seed),
+                player);
+            facade.ReplaceAliceAgent(Seat(facade.Alice, game.DeckA, 'A'));
+            facade.ReplaceBobAgent(Seat(facade.Bob, game.DeckB, 'B'));
             var players = new[] { facade.Alice, facade.Bob };
             noChange = new NoChangeDetector(facade);
             configure?.Invoke(facade);
@@ -217,6 +231,8 @@ public static class FullGameGateRunner
             }
             foreach (var d in ZoneIntegrity.FindDuplicates(players))
                 sigs.TryAdd(d.Signature, $"{d.FirstZone} and {d.SecondZone}");
+            // A game that timed out may still be running: leave its state alone.
+            if (facade.FullGameTask is { IsCompleted: true }) invariants.GameEnded();
         }
         catch (Exception ex)
         {
@@ -234,6 +250,7 @@ public static class FullGameGateRunner
             NoChangeBySeat = noChange?.SeatCounts ?? new Dictionary<string, int>(),
             Winner = winner,
             Events = eventCount,
+            Violations = invariants?.Violations ?? Array.Empty<InvariantViolation>(),
         };
     }
 
