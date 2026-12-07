@@ -16,7 +16,7 @@ namespace Majik.Bot.Search;
 internal static class SharedCardData
 {
     private static readonly Lazy<EmbeddedCardRepository> LazyRepo =
-        new(() => new EmbeddedCardRepository());
+        new(() => EmbeddedCardRepository.Shared);
 
     /// <summary>The shared repo instance (created on first touch).</summary>
     internal static EmbeddedCardRepository Repo => LazyRepo.Value;
