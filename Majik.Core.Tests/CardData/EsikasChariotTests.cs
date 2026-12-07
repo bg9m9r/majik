@@ -8,6 +8,7 @@ using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -27,7 +28,8 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class EsikasChariotTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     // -----------------------------------------------------------------------
     // Identity
@@ -36,7 +38,7 @@ public class EsikasChariotTests
     [Fact]
     public void EsikasChariot_Identity()
     {
-        var c = EsikasChariotFactory.Create(_alice);
+        var c = (Artifact)_game.Game.CreateCard(_alice, "Esika's Chariot");
 
         c.Name.Should().Be("Esika's Chariot");
         c.HasType(CardType.Artifact).Should().BeTrue(
@@ -74,13 +76,12 @@ public class EsikasChariotTests
     [Fact]
     public void EsikasChariot_Etb_CreatesTwoTwoTwoCatTokens()
     {
-        var alice = new Player("Alice", 20);
-        var chariot = EsikasChariotFactory.Create(alice);
+        var alice = _game.Alice;
+        var chariot = (Artifact)_game.Game.CreateCard(alice, "Esika's Chariot");
 
         // Place on battlefield so the trigger's active-zone guard is satisfied
         // and the ETB effect runs against the live controller's zones.
-        alice.Zones.Battlefield.AddCard(chariot);
-        chariot.SetZone(ZoneType.Battlefield);
+        _game.Place(alice, chariot);
 
         // Esika's Chariot has two triggered abilities (ETB + attack). Pick
         // the ETB trigger by matching against the printed condition shape.
@@ -115,7 +116,7 @@ public class EsikasChariotTests
     [Fact]
     public void EsikasChariot_Attack_CreatesCopyOfTargetToken()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
 
         // Pre-seed a token creature on the battlefield to be the copy target —
         // a 2/2 Cat (mirrors the ETB output), so the attack copy looks just
@@ -126,14 +127,8 @@ public class EsikasChariotTests
         var existingCat = Majik.Core.Tokens.TokenFactory.CreateOnBattlefield(
             spec, alice, zones: null);
 
-        var chariot = EsikasChariotFactory.Create(
-            alice,
-            zoneService: null,
-            eventBus: null,
-            triggers: null,
-            copyTargetPicker: _ => existingCat);
-        alice.Zones.Battlefield.AddCard(chariot);
-        chariot.SetZone(ZoneType.Battlefield);
+        var chariot = (Artifact)_game.Game.CreateCard(alice, "Esika's Chariot");
+        _game.Place(alice, chariot);
 
         var attack = chariot.Abilities.OfType<TriggeredAbility>()
             .Single(t => t.IsTriggered(
@@ -168,10 +163,9 @@ public class EsikasChariotTests
     [Fact]
     public void EsikasChariot_Attack_DeclaresTargetTokenYouControlRequest()
     {
-        var alice = new Player("Alice", 20);
-        var chariot = EsikasChariotFactory.Create(alice);
-        alice.Zones.Battlefield.AddCard(chariot);
-        chariot.SetZone(ZoneType.Battlefield);
+        var alice = _game.Alice;
+        var chariot = (Artifact)_game.Game.CreateCard(alice, "Esika's Chariot");
+        _game.Place(alice, chariot);
 
         var attack = chariot.Abilities.OfType<TriggeredAbility>()
             .Single(t => t.IsTriggered(
@@ -190,7 +184,7 @@ public class EsikasChariotTests
     [Fact]
     public void EsikasChariot_Attack_HonorsAgentChosenTarget_NotDeterministicFirst()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
 
         // Two distinct token creatures the controller controls. The
         // deterministic-first picker would always pick the FIRST; an
@@ -206,9 +200,8 @@ public class EsikasChariotTests
         var beast = Majik.Core.Tokens.TokenFactory.CreateOnBattlefield(
             beastSpec, alice, zones: null);
 
-        var chariot = EsikasChariotFactory.Create(alice);
-        alice.Zones.Battlefield.AddCard(chariot);
-        chariot.SetZone(ZoneType.Battlefield);
+        var chariot = (Artifact)_game.Game.CreateCard(alice, "Esika's Chariot");
+        _game.Place(alice, chariot);
 
         var attack = chariot.Abilities.OfType<TriggeredAbility>()
             .Single(t => t.IsTriggered(

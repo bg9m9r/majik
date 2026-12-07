@@ -5,10 +5,12 @@ using Majik.Core.CardData.Factories;
 using Majik.Core.Cards;
 using Majik.Core.Events;
 using Majik.Core.Players;
+using Majik.Core.Players.Agents;
 using Majik.Core.Services;
 using Majik.Core.Tests.Helpers;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -21,11 +23,13 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class ExhumeFactoryTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     [Fact]
     public void Exhume_Identity()
     {
+        // Not in the card data, so TestGame cannot build it by name: factory calls.
         var c = ExhumeFactory.Create(_alice);
 
         c.Name.Should().Be("Exhume");
@@ -48,18 +52,16 @@ public class ExhumeFactoryTests
     [Fact]
     public void Exhume_Resolve_CasterOnly_ReturnsFirstCreatureCard()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
 
         // Instant + Creature in graveyard — only the creature is eligible.
         var bolt = new Instant("Lightning Bolt", "{R}");
         bolt.SetOwner(alice);
-        alice.Zones.Graveyard.AddCard(bolt);
-        bolt.SetZone(ZoneType.Graveyard);
+        _game.Place(alice, bolt, ZoneType.Graveyard);
 
         var giant = new Creature("Hill Giant", "{3}{R}", 3, 3);
         giant.SetOwner(alice);
-        alice.Zones.Graveyard.AddCard(giant);
-        giant.SetZone(ZoneType.Graveyard);
+        _game.Place(alice, giant, ZoneType.Graveyard);
 
         foreach (var effect in ExhumeFactory.BuildResolveEffect(alice))
         {
@@ -78,18 +80,16 @@ public class ExhumeFactoryTests
     [Fact]
     public void Exhume_Resolve_EachPlayerReturnsTheirOwnCreature()
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
+        var alice = _game.Alice;
+        var bob = _game.Bob;
 
         var aliceGiant = new Creature("Hill Giant", "{3}{R}", 3, 3);
         aliceGiant.SetOwner(alice);
-        alice.Zones.Graveyard.AddCard(aliceGiant);
-        aliceGiant.SetZone(ZoneType.Graveyard);
+        _game.Place(alice, aliceGiant, ZoneType.Graveyard);
 
         var bobBear = new Creature("Grizzly Bears", "{1}{G}", 2, 2);
         bobBear.SetOwner(bob);
-        bob.Zones.Graveyard.AddCard(bobBear);
-        bobBear.SetZone(ZoneType.Graveyard);
+        _game.Place(bob, bobBear, ZoneType.Graveyard);
 
         // Resolve through a live GameContext so "each player" reads
         // ctx.Game.AllPlayers (the production path) — both players return.
@@ -110,14 +110,16 @@ public class ExhumeFactoryTests
     [Fact]
     public void Exhume_Resolve_EmptyGraveyard_SkipsPlayer()
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
+        var alice = _game.Alice;
+        var bob = _game.Bob;
 
         // Only Bob has a creature in their graveyard.
         var bear = new Creature("Grizzly Bears", "{1}{G}", 2, 2);
         bear.SetOwner(bob);
-        bob.Zones.Graveyard.AddCard(bear);
-        bear.SetZone(ZoneType.Graveyard);
+        _game.Place(bob, bear, ZoneType.Graveyard);
+        // With no agent, asking Alice to pick from an empty graveyard would
+        // throw; a script would answer it and hide a missing skip.
+        AgentRegistry.Remove(alice);
 
         var act = () => ContextResolve.ResolveEffects(
             ExhumeFactory.BuildResolveEffect(alice), alice, alice, bob);
@@ -133,17 +135,16 @@ public class ExhumeFactoryTests
     [Fact]
     public void Exhume_Resolve_RoutesThroughZoneService_PublishesCardMovedEvent()
     {
-        var alice = new Player("Alice", 20);
-        var bus = new EventBus();
-        var zones = new ZoneService(bus);
+        var alice = _game.Alice;
+        var bus = _game.Services.EventBus;
+        var zones = _game.Services.Zones;
 
         var movedEvents = new List<CardMovedEvent>();
         bus.Subscribe<CardMovedEvent>(movedEvents.Add);
 
         var giant = new Creature("Hill Giant", "{3}{R}", 3, 3);
         giant.SetOwner(alice);
-        alice.Zones.Graveyard.AddCard(giant);
-        giant.SetZone(ZoneType.Graveyard);
+        _game.Place(alice, giant, ZoneType.Graveyard);
 
         foreach (var effect in ExhumeFactory.BuildResolveEffect(alice, zoneService: zones))
         {

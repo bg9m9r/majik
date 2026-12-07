@@ -8,6 +8,7 @@ using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -32,14 +33,14 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class DeadlyDisputeTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
-    private static void PutOnBattlefield(Player owner, Permanent card)
+    private void PutOnBattlefield(Player owner, Permanent card)
     {
         card.SetOwner(owner);
         card.SetController(owner);
-        owner.Zones.Battlefield.AddCard(card);
-        card.SetZone(ZoneType.Battlefield);
+        _game.Place(owner, card);
     }
 
     // -----------------------------------------------------------------------
@@ -49,7 +50,7 @@ public class DeadlyDisputeTests
     [Fact]
     public void Identity_NameTypeAndManaCost()
     {
-        var card = DeadlyDisputeFactory.Create(_alice);
+        var card = (Instant)_game.Game.CreateCard(_alice, "Deadly Dispute");
 
         card.Name.Should().Be("Deadly Dispute");
         card.ManaCost.Should().Be("{1}{B}");
@@ -61,7 +62,7 @@ public class DeadlyDisputeTests
     [Fact]
     public void DeadlyDispute_IsBlack()
     {
-        var card = DeadlyDisputeFactory.Create(_alice);
+        var card = (Instant)_game.Game.CreateCard(_alice, "Deadly Dispute");
 
         var colors = CardColors.GetColors(card);
         colors.Should().Contain(Majik.Core.ValueObjects.ManaColor.Black,
@@ -187,12 +188,11 @@ public class DeadlyDisputeTests
             "neither an artifact nor a creature is controlled (CR 117.1)");
     }
 
-    private static ICard SeedLibraryCard(Player p, string name)
+    private ICard SeedLibraryCard(Player p, string name)
     {
         var c = new Card(name, "");
         c.SetOwner(p);
-        p.Zones.Library.AddCard(c);
-        c.SetZone(ZoneType.Library);
+        _game.Place(p, c, ZoneType.Library);
         return c;
     }
 }

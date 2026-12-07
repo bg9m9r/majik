@@ -8,6 +8,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -28,8 +29,9 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class FulminatorMageTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     // -----------------------------------------------------------------------
     // Card identity + dispatch
@@ -38,7 +40,7 @@ public class FulminatorMageTests
     [Fact]
     public void FulminatorMage_Is22ElementalShaman_WithHybridManaCost()
     {
-        var mage = FulminatorMageFactory.Create(_alice);
+        var mage = (Creature)_game.Game.CreateCard(_alice, "Fulminator Mage");
 
         mage.Name.Should().Be("Fulminator Mage");
         mage.ManaCost.Should().Be("{1}{B/R}{B/R}");
@@ -69,7 +71,7 @@ public class FulminatorMageTests
     [Fact]
     public void FulminatorMage_HasDestroyActivatedAbility_WithSingleNonbasicLandTarget()
     {
-        var mage = FulminatorMageFactory.Create(_alice);
+        var mage = (Creature)_game.Game.CreateCard(_alice, "Fulminator Mage");
 
         var activated = mage.Abilities.OfType<ActivatedAbility>().Single();
         // #4601 — the sacrifice is a real cost now (paid inside the effect it
@@ -98,12 +100,10 @@ public class FulminatorMageTests
             subtypes: null);
         target.SetOwner(_bob);
         target.SetController(_bob);
-        _bob.Zones.Battlefield.AddCard(target);
-        target.SetZone(ZoneType.Battlefield);
+        _game.Place(_bob, target);
 
-        var mage = FulminatorMageFactory.Create(_alice);
-        _alice.Zones.Battlefield.AddCard(mage);
-        mage.SetZone(ZoneType.Battlefield);
+        var mage = (Creature)_game.Game.CreateCard(_alice, "Fulminator Mage");
+        _game.Place(_alice, mage);
 
         var activated = mage.Abilities.OfType<ActivatedAbility>().Single();
 
@@ -140,12 +140,10 @@ public class FulminatorMageTests
             subtypes: new[] { CardSubtype.Mountain });
         basicLand.SetOwner(_bob);
         basicLand.SetController(_bob);
-        _bob.Zones.Battlefield.AddCard(basicLand);
-        basicLand.SetZone(ZoneType.Battlefield);
+        _game.Place(_bob, basicLand);
 
-        var mage = FulminatorMageFactory.Create(_alice);
-        _alice.Zones.Battlefield.AddCard(mage);
-        mage.SetZone(ZoneType.Battlefield);
+        var mage = (Creature)_game.Game.CreateCard(_alice, "Fulminator Mage");
+        _game.Place(_alice, mage);
 
         var activated = mage.Abilities.OfType<ActivatedAbility>().Single();
         foreach (var c in activated.Costs) c.Pay(_alice);
@@ -180,12 +178,10 @@ public class FulminatorMageTests
         target.SetController(_bob);
         // Note: NOT on the battlefield — sits in Bob's graveyard to
         // simulate a target that left between activation and resolution.
-        _bob.Zones.Graveyard.AddCard(target);
-        target.SetZone(ZoneType.Graveyard);
+        _game.Place(_bob, target, ZoneType.Graveyard);
 
-        var mage = FulminatorMageFactory.Create(_alice);
-        _alice.Zones.Battlefield.AddCard(mage);
-        mage.SetZone(ZoneType.Battlefield);
+        var mage = (Creature)_game.Game.CreateCard(_alice, "Fulminator Mage");
+        _game.Place(_alice, mage);
 
         var activated = mage.Abilities.OfType<ActivatedAbility>().Single();
         foreach (var c in activated.Costs) c.Pay(_alice);
@@ -216,12 +212,10 @@ public class FulminatorMageTests
             subtypes: null);
         ownLand.SetOwner(_alice);
         ownLand.SetController(_alice);
-        _alice.Zones.Battlefield.AddCard(ownLand);
-        ownLand.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, ownLand);
 
-        var mage = FulminatorMageFactory.Create(_alice);
-        _alice.Zones.Battlefield.AddCard(mage);
-        mage.SetZone(ZoneType.Battlefield);
+        var mage = (Creature)_game.Game.CreateCard(_alice, "Fulminator Mage");
+        _game.Place(_alice, mage);
 
         var activated = mage.Abilities.OfType<ActivatedAbility>().Single();
         foreach (var c in activated.Costs) c.Pay(_alice);

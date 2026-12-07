@@ -6,6 +6,7 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -29,8 +30,9 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class DoomskarTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     // -----------------------------------------------------------------------
     // Identity / dispatch
@@ -39,7 +41,7 @@ public class DoomskarTests
     [Fact]
     public void Doomskar_IsSorcery_At3WW()
     {
-        var d = DoomskarFactory.Create(_alice);
+        var d = (Sorcery)_game.Game.CreateCard(_alice, "Doomskar");
 
         d.Name.Should().Be("Doomskar");
         d.ManaCost.Should().Be("{3}{W}{W}");
@@ -103,10 +105,10 @@ public class DoomskarTests
         var creature = SeedCreature(_alice, "Alice-Bear");
         var land = new Land("Plains");
         land.SetOwner(_alice); land.SetController(_alice);
-        _alice.Zones.Battlefield.AddCard(land); land.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, land);
         var enchantment = new Enchantment("Glorious Anthem", "{1}{W}{W}");
         enchantment.SetOwner(_alice); enchantment.SetController(_alice);
-        _alice.Zones.Battlefield.AddCard(enchantment); enchantment.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, enchantment);
 
         var effects = DoomskarFactory.BuildResolveEffect(new[] { _alice, _bob });
         foreach (var e in effects) e.Execute();
@@ -131,13 +133,12 @@ public class DoomskarTests
     // Helpers
     // -----------------------------------------------------------------------
 
-    private static Creature SeedCreature(Player owner, string name)
+    private Creature SeedCreature(Player owner, string name)
     {
         var c = new Creature(name, "{1}{G}", power: 2, toughness: 2);
         c.SetOwner(owner);
         c.SetController(owner);
-        owner.Zones.Battlefield.AddCard(c);
-        c.SetZone(ZoneType.Battlefield);
+        _game.Place(owner, c);
         return c;
     }
 }

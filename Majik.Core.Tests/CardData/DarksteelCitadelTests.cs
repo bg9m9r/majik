@@ -7,6 +7,7 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -21,12 +22,13 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class DarksteelCitadelTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     [Fact]
     public void DarksteelCitadel_Identity_ArtifactLand()
     {
-        var citadel = DarksteelCitadelFactory.Create(_alice);
+        var citadel = (Land)_game.Place(_alice, "Darksteel Citadel");
 
         citadel.Name.Should().Be("Darksteel Citadel");
         citadel.HasType(CardType.Land).Should().BeTrue();
@@ -49,7 +51,7 @@ public class DarksteelCitadelTests
     [Fact]
     public void DarksteelCitadel_HasPrintedIndestructibleKeyword()
     {
-        var citadel = DarksteelCitadelFactory.Create(_alice);
+        var citadel = (Land)_game.Game.CreateCard(_alice, "Darksteel Citadel");
 
         citadel.Abilities.OfType<KeywordAbility>()
             .Should().ContainSingle(k => k.Keyword == "Indestructible");
@@ -58,9 +60,8 @@ public class DarksteelCitadelTests
     [Fact]
     public void DarksteelCitadel_HasColorlessManaAbility_ActivationTapsLandAndProducesC()
     {
-        var citadel = DarksteelCitadelFactory.Create(_alice);
-        _alice.Zones.Battlefield.AddCard(citadel);
-        citadel.SetZone(ZoneType.Battlefield);
+        var citadel = (Land)_game.Game.CreateCard(_alice, "Darksteel Citadel");
+        _game.Place(_alice, citadel);
 
         var manaAbility = citadel.Abilities.OfType<ManaAbility>().Single();
 

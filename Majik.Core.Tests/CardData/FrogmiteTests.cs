@@ -10,6 +10,7 @@ using Majik.Core.Zones;
 using Xunit;
 using Artifact = Majik.Core.Cards.Artifact;
 using Creature = Majik.Core.Cards.Creature;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -31,14 +32,14 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class FrogmiteTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
-    private static void PutOnBattlefield(Player owner, Card card)
+    private void PutOnBattlefield(Player owner, Card card)
     {
         card.SetOwner(owner);
         card.SetController(owner);
-        owner.Zones.Battlefield.AddCard(card);
-        card.SetZone(ZoneType.Battlefield);
+        _game.Place(owner, card);
     }
 
     // -------------------------------------------------------------------------
@@ -48,7 +49,7 @@ public class FrogmiteTests
     [Fact]
     public void Frogmite_Identity()
     {
-        var c = FrogmiteFactory.Create(_alice);
+        var c = (Creature)_game.Game.CreateCard(_alice, "Frogmite");
 
         c.Name.Should().Be("Frogmite");
         c.ManaCost.Should().Be("{4}");
@@ -80,7 +81,7 @@ public class FrogmiteTests
     [Fact]
     public void Frogmite_AbilityList_OneCostReducer_OneKeywordMarker()
     {
-        var c = FrogmiteFactory.Create(_alice);
+        var c = (Creature)_game.Game.CreateCard(_alice, "Frogmite");
 
         c.Abilities.OfType<CostReductionAbility>().Should().HaveCount(1);
         c.Abilities.OfType<KeywordAbility>().Should().ContainSingle(k => k.Keyword == "Affinity");
@@ -93,9 +94,8 @@ public class FrogmiteTests
     [Fact]
     public void Affinity_NoArtifactsControlled_FullPrintedCost()
     {
-        var frogmite = FrogmiteFactory.Create(_alice);
-        _alice.Zones.Hand.AddCard(frogmite);
-        frogmite.SetZone(ZoneType.Hand);
+        var frogmite = (Creature)_game.Game.CreateCard(_alice, "Frogmite");
+        _game.Place(_alice, frogmite, ZoneType.Hand);
 
         var effective = CostReduction.GetEffectiveCost(frogmite, _alice);
 
@@ -106,9 +106,8 @@ public class FrogmiteTests
     [Fact]
     public void Affinity_ThreeArtifactsControlled_GenericReducedByThree()
     {
-        var frogmite = FrogmiteFactory.Create(_alice);
-        _alice.Zones.Hand.AddCard(frogmite);
-        frogmite.SetZone(ZoneType.Hand);
+        var frogmite = (Creature)_game.Game.CreateCard(_alice, "Frogmite");
+        _game.Place(_alice, frogmite, ZoneType.Hand);
 
         for (var i = 0; i < 3; i++)
         {
@@ -125,9 +124,8 @@ public class FrogmiteTests
     [Fact]
     public void Affinity_FourArtifactsControlled_FreeCast()
     {
-        var frogmite = FrogmiteFactory.Create(_alice);
-        _alice.Zones.Hand.AddCard(frogmite);
-        frogmite.SetZone(ZoneType.Hand);
+        var frogmite = (Creature)_game.Game.CreateCard(_alice, "Frogmite");
+        _game.Place(_alice, frogmite, ZoneType.Hand);
 
         for (var i = 0; i < 4; i++)
         {
@@ -144,9 +142,8 @@ public class FrogmiteTests
     [Fact]
     public void Affinity_SixArtifactsControlled_FloorAtZero()
     {
-        var frogmite = FrogmiteFactory.Create(_alice);
-        _alice.Zones.Hand.AddCard(frogmite);
-        frogmite.SetZone(ZoneType.Hand);
+        var frogmite = (Creature)_game.Game.CreateCard(_alice, "Frogmite");
+        _game.Place(_alice, frogmite, ZoneType.Hand);
 
         for (var i = 0; i < 6; i++)
         {

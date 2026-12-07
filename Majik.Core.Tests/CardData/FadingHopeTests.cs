@@ -13,6 +13,7 @@ using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -27,30 +28,26 @@ namespace Majik.Core.Tests.CardData;
 /// at resolution makes the whole effect (bounce + scry) do nothing.
 /// </summary>
 [Collection(nameof(StaticRegistryCollection))]
-public class FadingHopeTests : IDisposable
+public class FadingHopeTests
 {
-    private readonly EventBus _bus = new();
-    private readonly Majik.Core.Stack.Stack _stack;
+    private IEventBus _bus => _game.Services.EventBus;
+    private Majik.Core.Stack.Stack _stack => _game.Services.Stack;
     private readonly SpellCastFlow _flow;
-    private readonly ZoneService _zones;
-    private readonly StackResolver _resolver;
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private ZoneService _zones => _game.Services.Zones;
+    private StackResolver _resolver => _game.Services.Resolver;
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     public FadingHopeTests()
     {
-        _stack = new Majik.Core.Stack.Stack(_bus);
-        _zones = new ZoneService(_bus);
         _flow = new SpellCastFlow(_stack, _zones, _bus);
-        _resolver = new StackResolver(_bus, _zones);
     }
-
-    public void Dispose() => AgentRegistry.Clear();
 
     [Fact]
     public void Create_HasInstantShape_Blue()
     {
-        var card = FadingHopeFactory.Create(_alice);
+        var card = (Instant)_game.Game.CreateCard(_alice, "Fading Hope");
 
         card.Name.Should().Be("Fading Hope");
         card.HasType(CardType.Instant).Should().BeTrue();
@@ -73,20 +70,16 @@ public class FadingHopeTests : IDisposable
     {
         // MV 2 creature → bounce + scry 1.
         var bear = new Creature("Grizzly Bears", "{1}{G}", 2, 2) { Owner = _bob, Controller = _bob };
-        bear.SetZone(ZoneType.Battlefield);
-        _bob.Zones.Battlefield.AddCard(bear);
+        _game.Place(_bob, bear);
 
         // Seed Alice's library so the scry has something to look at.
         var topCard = new Instant("Top Card", "{U}") { Owner = _alice, Controller = _alice };
         var secondCard = new Instant("Second Card", "{U}") { Owner = _alice, Controller = _alice };
-        topCard.SetZone(ZoneType.Library);
-        secondCard.SetZone(ZoneType.Library);
-        _alice.Zones.Library.AddCard(topCard);
-        _alice.Zones.Library.AddCard(secondCard);
+        _game.Place(_alice, topCard, ZoneType.Library);
+        _game.Place(_alice, secondCard, ZoneType.Library);
 
-        var card = FadingHopeFactory.Create(_alice);
-        card.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(card);
+        var card = (Instant)_game.Game.CreateCard(_alice, "Fading Hope");
+        _game.Place(_alice, card, ZoneType.Hand);
 
         var agent = new ScriptedAgent();
         agent.QueueTargets(new[] { (object)bear });
@@ -95,7 +88,7 @@ public class FadingHopeTests : IDisposable
         agent.QueueScryDecision(new ScryAction.ScryDecision(
             ToBottom: new ICard[] { topCard },
             TopOrder: Array.Empty<ICard>()));
-        AgentRegistry.Set(_alice, agent);
+        _game.SetAgent(_alice, agent);
 
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
 
@@ -119,19 +112,15 @@ public class FadingHopeTests : IDisposable
     {
         // MV 5 creature → bounce only, no scry.
         var dragon = new Creature("Big Dragon", "{4}{R}", 5, 5) { Owner = _bob, Controller = _bob };
-        dragon.SetZone(ZoneType.Battlefield);
-        _bob.Zones.Battlefield.AddCard(dragon);
+        _game.Place(_bob, dragon);
 
         var topCard = new Instant("Top Card", "{U}") { Owner = _alice, Controller = _alice };
         var secondCard = new Instant("Second Card", "{U}") { Owner = _alice, Controller = _alice };
-        topCard.SetZone(ZoneType.Library);
-        secondCard.SetZone(ZoneType.Library);
-        _alice.Zones.Library.AddCard(topCard);
-        _alice.Zones.Library.AddCard(secondCard);
+        _game.Place(_alice, topCard, ZoneType.Library);
+        _game.Place(_alice, secondCard, ZoneType.Library);
 
-        var card = FadingHopeFactory.Create(_alice);
-        card.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(card);
+        var card = (Instant)_game.Game.CreateCard(_alice, "Fading Hope");
+        _game.Place(_alice, card, ZoneType.Hand);
 
         var agent = new ScriptedAgent();
         agent.QueueTargets(new[] { (object)dragon });
@@ -141,7 +130,7 @@ public class FadingHopeTests : IDisposable
         agent.QueueScryDecision(new ScryAction.ScryDecision(
             ToBottom: new ICard[] { topCard },
             TopOrder: Array.Empty<ICard>()));
-        AgentRegistry.Set(_alice, agent);
+        _game.SetAgent(_alice, agent);
 
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
 
@@ -164,19 +153,15 @@ public class FadingHopeTests : IDisposable
     {
         // MV exactly 3 → boundary case, still scries.
         var golem = new Creature("Three Drop", "{2}{U}", 3, 3) { Owner = _bob, Controller = _bob };
-        golem.SetZone(ZoneType.Battlefield);
-        _bob.Zones.Battlefield.AddCard(golem);
+        _game.Place(_bob, golem);
 
         var topCard = new Instant("Top Card", "{U}") { Owner = _alice, Controller = _alice };
         var secondCard = new Instant("Second Card", "{U}") { Owner = _alice, Controller = _alice };
-        topCard.SetZone(ZoneType.Library);
-        secondCard.SetZone(ZoneType.Library);
-        _alice.Zones.Library.AddCard(topCard);
-        _alice.Zones.Library.AddCard(secondCard);
+        _game.Place(_alice, topCard, ZoneType.Library);
+        _game.Place(_alice, secondCard, ZoneType.Library);
 
-        var card = FadingHopeFactory.Create(_alice);
-        card.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(card);
+        var card = (Instant)_game.Game.CreateCard(_alice, "Fading Hope");
+        _game.Place(_alice, card, ZoneType.Hand);
 
         var agent = new ScriptedAgent();
         agent.QueueTargets(new[] { (object)golem });
@@ -184,7 +169,7 @@ public class FadingHopeTests : IDisposable
         agent.QueueScryDecision(new ScryAction.ScryDecision(
             ToBottom: new ICard[] { topCard },
             TopOrder: Array.Empty<ICard>()));
-        AgentRegistry.Set(_alice, agent);
+        _game.SetAgent(_alice, agent);
 
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
 
@@ -202,24 +187,20 @@ public class FadingHopeTests : IDisposable
     public async Task NoOp_WhenTargetNotOnBattlefieldAtResolution()
     {
         var bear = new Creature("Grizzly Bears", "{1}{G}", 2, 2) { Owner = _bob, Controller = _bob };
-        bear.SetZone(ZoneType.Graveyard);
-        _bob.Zones.Graveyard.AddCard(bear);
+        _game.Place(_bob, bear, ZoneType.Graveyard);
 
         var topCard = new Instant("Top Card", "{U}") { Owner = _alice, Controller = _alice };
         var secondCard = new Instant("Second Card", "{U}") { Owner = _alice, Controller = _alice };
-        topCard.SetZone(ZoneType.Library);
-        secondCard.SetZone(ZoneType.Library);
-        _alice.Zones.Library.AddCard(topCard);
-        _alice.Zones.Library.AddCard(secondCard);
+        _game.Place(_alice, topCard, ZoneType.Library);
+        _game.Place(_alice, secondCard, ZoneType.Library);
 
-        var card = FadingHopeFactory.Create(_alice);
-        card.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(card);
+        var card = (Instant)_game.Game.CreateCard(_alice, "Fading Hope");
+        _game.Place(_alice, card, ZoneType.Hand);
 
         var agent = new ScriptedAgent();
         agent.QueueTargets(new[] { (object)bear });
         agent.QueueMana(ManaPayment.Empty);
-        AgentRegistry.Set(_alice, agent);
+        _game.SetAgent(_alice, agent);
 
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
 

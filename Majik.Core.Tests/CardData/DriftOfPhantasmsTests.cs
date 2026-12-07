@@ -10,6 +10,7 @@ using Majik.Core.Players;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -36,7 +37,8 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class DriftOfPhantasmsTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     // -----------------------------------------------------------------------
     // Identity + dispatch
@@ -45,7 +47,7 @@ public class DriftOfPhantasmsTests
     [Fact]
     public void Create_HasIllusionShape_1_5()
     {
-        var drift = DriftOfPhantasmsFactory.Create(_alice);
+        var drift = (Creature)_game.Game.CreateCard(_alice, "Drift of Phantasms");
 
         drift.Name.Should().Be("Drift of Phantasms");
         drift.ManaCost.Should().Be("{2}{U}");
@@ -75,7 +77,7 @@ public class DriftOfPhantasmsTests
     [Fact]
     public void Defender_KeywordMarker_Attached()
     {
-        var drift = DriftOfPhantasmsFactory.Create(_alice);
+        var drift = (Creature)_game.Game.CreateCard(_alice, "Drift of Phantasms");
 
         CombatAbilities.HasDefender(drift).Should().BeTrue(
             because: "Drift of Phantasms is printed with Defender (CR 702.3)");
@@ -88,7 +90,7 @@ public class DriftOfPhantasmsTests
     [Fact]
     public void Transmute_KeywordMarker_Attached()
     {
-        var drift = DriftOfPhantasmsFactory.Create(_alice);
+        var drift = (Creature)_game.Game.CreateCard(_alice, "Drift of Phantasms");
 
         drift.Abilities.OfType<KeywordAbility>()
             .Should().ContainSingle(k => k.Keyword == "Transmute",
@@ -98,7 +100,7 @@ public class DriftOfPhantasmsTests
     [Fact]
     public void Transmute_ActivatedAbility_HasManaCostAndDiscardSelf()
     {
-        var drift = DriftOfPhantasmsFactory.Create(_alice);
+        var drift = (Creature)_game.Game.CreateCard(_alice, "Drift of Phantasms");
 
         // Drift's only ActivatedAbility (the KeywordAbility markers are
         // separate marker abilities, not ActivatedAbility instances) is
@@ -115,7 +117,7 @@ public class DriftOfPhantasmsTests
     [Fact]
     public void Transmute_IsSorcerySpeed()
     {
-        var drift = DriftOfPhantasmsFactory.Create(_alice);
+        var drift = (Creature)_game.Game.CreateCard(_alice, "Drift of Phantasms");
         var activated = drift.Abilities.OfType<ActivatedAbility>().Single();
 
         activated.IsSorcerySpeed.Should().BeTrue(
@@ -129,9 +131,8 @@ public class DriftOfPhantasmsTests
     [Fact]
     public void TransmuteResolve_TutorsSameMvCard_ToHand_AndShuffles()
     {
-        var drift = DriftOfPhantasmsFactory.Create(_alice);
-        drift.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(drift);
+        var drift = (Creature)_game.Game.CreateCard(_alice, "Drift of Phantasms");
+        _game.Place(_alice, drift, ZoneType.Hand);
 
         // Library seed: one card with matching MV 3 (printed costs only
         // matter for ManaCostValue here), plus MV-2 and MV-5 distractors.
@@ -141,9 +142,9 @@ public class DriftOfPhantasmsTests
         target.SetOwner(_alice);
         distractorLow.SetOwner(_alice);
         distractorHigh.SetOwner(_alice);
-        _alice.Zones.Library.AddCard(distractorLow);
-        _alice.Zones.Library.AddCard(target);
-        _alice.Zones.Library.AddCard(distractorHigh);
+        _game.Place(_alice, distractorLow, ZoneType.Library);
+        _game.Place(_alice, target, ZoneType.Library);
+        _game.Place(_alice, distractorHigh, ZoneType.Library);
 
         // Sanity: Drift's MV is 3.
         drift.ManaCostValue.TotalValue.Should().Be(3);
@@ -158,7 +159,7 @@ public class DriftOfPhantasmsTests
         // do this during activation flow). Tutor body reads owner's
         // library regardless of where Drift now lives.
         _alice.Zones.Hand.RemoveCard(drift);
-        _alice.Zones.Graveyard.AddCard(drift);
+        _game.Place(_alice, drift, ZoneType.Graveyard);
 
         transmute.Resolve();
 
@@ -174,18 +175,17 @@ public class DriftOfPhantasmsTests
     [Fact]
     public void TransmuteResolve_EmptyCandidateSet_IsCleanNoOp()
     {
-        var drift = DriftOfPhantasmsFactory.Create(_alice);
-        drift.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(drift);
+        var drift = (Creature)_game.Game.CreateCard(_alice, "Drift of Phantasms");
+        _game.Place(_alice, drift, ZoneType.Hand);
 
         // Library has only non-matching MVs.
         var distractor = new Card("MV2", "{U}{U}", new[] { CardType.Sorcery });
         distractor.SetOwner(_alice);
-        _alice.Zones.Library.AddCard(distractor);
+        _game.Place(_alice, distractor, ZoneType.Library);
 
         var transmute = drift.Abilities.OfType<ActivatedAbility>().Single();
         _alice.Zones.Hand.RemoveCard(drift);
-        _alice.Zones.Graveyard.AddCard(drift);
+        _game.Place(_alice, drift, ZoneType.Graveyard);
 
         // Should not throw; library stays intact.
         transmute.Resolve();
