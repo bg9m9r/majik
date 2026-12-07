@@ -32,6 +32,12 @@ public sealed record CounterAddIntent(
     /// <inheritdoc />
     public CounterAddIntent WithAmount(int amount) => this with { Amount = amount };
 
+    /// <summary>CR 614.16 — an effect puts these counters: a resolving spell
+    /// or ability, or another replacement effect (what a permanent enters
+    /// with). False for a cost and for the result of damage (CR 120.3d), which
+    /// "if an effect would put" replacements (Doubling Season) leave alone.</summary>
+    public bool ByEffect { get; init; } = true;
+
     /// <summary>CR 122.6 / 614.12 — set when these are the counters
     /// <see cref="Target"/> enters the battlefield with: the player it enters
     /// under the control of. Null for counters put on a permanent already on

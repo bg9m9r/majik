@@ -20,6 +20,14 @@ public sealed class ReplacementBus
 
     /// <summary>CR 615.12 — register a "damage can't be prevented" effect.
     /// While it covers a damage event, prevention effects are skipped for it.</summary>
+    /// <summary>
+    /// CR 616.1 — asks the affected player which of several replacement orders
+    /// with different results to apply: the player, and one description per
+    /// order, best for them first; the answer is its index. The game running
+    /// this bus sets it. Null (no game): the first order is taken.
+    /// </summary>
+    public Func<Majik.Core.Players.Player, IReadOnlyList<string>, int>? OrderChooser { get; set; }
+
     public void RegisterSuppressor(IDamagePreventionSuppressor suppressor)
     {
         ArgumentNullException.ThrowIfNull(suppressor);

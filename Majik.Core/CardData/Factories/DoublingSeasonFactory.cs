@@ -93,8 +93,10 @@ public static class DoublingSeasonFactory
             replacements.Register<CounterAddIntent>(new ConditionalCounterAmountReplacement<CounterAddIntent>(
                 card,
                 CounterAmountChange.Twice,
+                // CR 614.16 — "if an effect would put": not a cost or damage.
                 // CR 122.6 / 614.12 — also the counters a permanent enters with.
-                intent => intent.TargetOnBattlefield
+                intent => intent.ByEffect
+                          && intent.TargetOnBattlefield
                           && ReferenceEquals(intent.TargetController, card.Controller ?? owner)));
         }
 

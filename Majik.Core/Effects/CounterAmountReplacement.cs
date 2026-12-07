@@ -1,4 +1,5 @@
 using Majik.Core.Cards;
+using Majik.Core.Counters;
 using Majik.Core.Zones;
 
 namespace Majik.Core.Effects;
@@ -8,6 +9,9 @@ namespace Majik.Core.Effects;
 /// (<see cref="PlayerCounterAddIntent"/>).</summary>
 public interface ICounterPlacementIntent<TSelf> where TSelf : class
 {
+    /// <summary>The kind of counter that would be put.</summary>
+    CounterType Type { get; }
+
     /// <summary>How many counters would be put.</summary>
     int Amount { get; }
 

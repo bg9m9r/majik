@@ -141,6 +141,9 @@ public sealed class TurnDriver
         // (GameDriver); a unit harness without one falls back to the zone
         // service's, so the driver never holds a second, disconnected bus.
         _replacements = replacements ?? zoneService?.Replacements;
+        // CR 616.1 — a simulated copy has its own bus, so its choices reach
+        // only its own agents.
+        if (_replacements is not null) _replacements.OrderChooser = ChooseReplacementOrder;
         // CR 305.2 — PriorityLoop requires a non-null LandDropTracker. Callers
         // that don't supply one get a fresh per-driver instance; the rule is
         // enforced uniformly regardless.
@@ -164,6 +167,17 @@ public sealed class TurnDriver
         _eventBus?.Subscribe<CardCycledEvent>(OnCardCycled);
         _eventBus?.Subscribe<Majik.Core.Domain.DomainEvents.AttackersDeclaredEvent>(OnAttackersDeclared);
     }
+
+    // CR 616.1 — counters are put from synchronous code (effects, costs,
+    // damage), so the engine's thread waits here for the answer.
+    private int ChooseReplacementOrder(Player affected, IReadOnlyList<string> orders) =>
+        _agents.TryGetValue(affected, out var agent)
+            ? agent.ChooseReplacementOrderAsync(
+                    new GameContext(affected, _players, _activePlayerForStepEvents ?? affected,
+                        _currentTurnNumber, _currentPhase, _stack),
+                    orders)
+                .GetAwaiter().GetResult()
+            : 0;
 
     // -----------------------------------------------------------------
     // TurnState event handlers

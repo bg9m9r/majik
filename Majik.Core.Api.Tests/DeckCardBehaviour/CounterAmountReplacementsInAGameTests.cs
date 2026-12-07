@@ -137,9 +137,10 @@ public sealed class CounterAmountReplacementsInAGameTests
     [Theory]
     [InlineData(new string[0], 3)]
     [InlineData(new[] { "Vizier of Remedies" }, 2)]
-    // Counters put on a permanent already there: the order best for its
-    // controller is taken, (3 - 1) * 2 rather than 3 * 2 - 1.
-    [InlineData(new[] { "Doubling Season", "Vizier of Remedies" }, 4)]
+    // Combat damage is not an effect, so Doubling Season does not apply
+    // (CR 614.16) and there is no order to choose.
+    [InlineData(new[] { "Doubling Season" }, 3)]
+    [InlineData(new[] { "Doubling Season", "Vizier of Remedies" }, 2)]
     public async Task WitherDamage_PutsItsCountersThroughTheReplacements(string[] others, int expected)
     {
         var t = LiveTable.Create(
@@ -156,6 +157,83 @@ public sealed class CounterAmountReplacementsInAGameTests
         t.StepsSeen.Should().Contain(StepStateType.PostCombatMain);
         dreadmaw.Zone.Should().Be(ZoneType.Battlefield);
         dreadmaw.Counters.Count(CounterType.MinusOneMinusOne).Should().Be(expected);
+        OrderPrompts(t).Should().BeEmpty("at most one replacement applies");
+    }
+
+    // Soul-Scar Mage turns Lightning Bolt's 3 damage into three -1/-1
+    // counters, put by a replacement effect (so Doubling Season applies,
+    // CR 614.16) on a creature already on the battlefield.
+    [Theory]
+    [InlineData(0, 4)] // Vizier first: (3 - 1) * 2
+    [InlineData(1, 5)] // Doubling Season first: 3 * 2 - 1
+    public async Task ThreeCounters_UnderVizierAndDoublingSeason_TheCreaturesControllerChoosesTheOrder(
+        int answer, int expected)
+    {
+        var t = LiveTable.Create(
+            new Seat(Hand: ["Lightning Bolt"], Battlefield: ["Soul-Scar Mage", "Mountain"]),
+            new Seat(Battlefield: ["Colossal Dreadmaw", "Doubling Season", "Vizier of Remedies"]));
+        var bolt = t.In(t.Alice, ZoneType.Hand, "Lightning Bolt");
+        var dreadmaw = (Permanent)t.In(t.Bob, ZoneType.Battlefield, "Colossal Dreadmaw");
+        t.PreferTargets.Add(dreadmaw.InstanceId);
+        t.ModeAnswer = answer;
+
+        await t.RunAsync(t.InMain(() => LiveTable.Cast(bolt)));
+
+        t.Problems.Should().BeEmpty();
+        var order = OrderPrompts(t).Should().ContainSingle().Subject;
+        order.PlayerId.Should().Be(t.Bob.Id, "the affected permanent's controller, not the caster (CR 616.1)");
+        order.ModeOptions!.Select(o => o.Text).Should().Equal(
+            "Vizier of Remedies, then Doubling Season: 4 -1/-1 counters are put on Colossal Dreadmaw",
+            "Doubling Season, then Vizier of Remedies: 5 -1/-1 counters are put on Colossal Dreadmaw");
+        order.ExpectedKinds.Should().Equal([nameof(ChooseModeCommand)], "there is nothing to back out of");
+        dreadmaw.Counters.Count(CounterType.MinusOneMinusOne).Should().Be(expected);
+    }
+
+    // A cost is not an effect: Doubling Season leaves it alone (CR 614.16).
+    [Fact]
+    public async Task DevotedDruid_CounterCost_IsNotDoubledByDoublingSeason()
+    {
+        var (t, druid) = await ActivateDruid(["Doubling Season"]);
+
+        druid.Counters.Count(CounterType.MinusOneMinusOne).Should().Be(1);
+        OrderPrompts(t).Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData(0, 0)] // Vizier first: nothing left for Winding Constrictor to add to
+    [InlineData(1, 1)] // Winding Constrictor first: 1 + 1 - 1
+    public async Task DevotedDruid_CounterCost_AsksTheOrderAndCannotBeCancelled(int answer, int expected)
+    {
+        var (t, druid) = await ActivateDruid(["Vizier of Remedies", "Winding Constrictor"], answer);
+
+        var order = OrderPrompts(t).Should().ContainSingle().Subject;
+        order.ExpectedKinds.Should().Equal(nameof(ChooseModeCommand));
+        druid.Counters.Count(CounterType.MinusOneMinusOne).Should().Be(expected);
+    }
+
+    // "That cost can't be paid" (Solemnity ruling): the ability is not offered.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task DevotedDruid_UnderSolemnity_CannotPayItsCounterCost(bool vizierToo)
+    {
+        var (t, druid) = await ActivateDruid(vizierToo ? ["Solemnity", "Vizier of Remedies"] : ["Solemnity"]);
+
+        t.Prompts.SelectMany(p => p.LegalActions?.ActivatableAbilities ?? [])
+            .Should().NotContain(a => a.PermanentInstanceId == druid.InstanceId && a.Kind == "Activated");
+        druid.Counters.Count(CounterType.MinusOneMinusOne).Should().Be(0);
+    }
+
+    private static async Task<(LiveTable Table, Permanent Druid)> ActivateDruid(string[] others, int answer = 0)
+    {
+        var t = LiveTable.Create(new Seat(Battlefield: ["Devoted Druid", .. others]), new Seat());
+        var druid = (Permanent)t.In(t.Alice, ZoneType.Battlefield, "Devoted Druid");
+        t.ModeAnswer = answer;
+
+        await t.RunAsync(Activate(t, druid));
+
+        t.Problems.Should().BeEmpty();
+        return (t, druid);
     }
 
     [Theory]

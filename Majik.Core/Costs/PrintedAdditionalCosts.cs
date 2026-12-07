@@ -296,14 +296,17 @@ public sealed class MinusCounterOnCreatureAdditionalCost : IAdditionalCost
 
     private static Creature? Candidate(Player caster) =>
         Majik.Core.Primitives.SacrificeChoice.Controlled(caster).OfType<Creature>()
-            .FirstOrDefault(c => c.Zone == ZoneType.Battlefield && ReferenceEquals(c.Controller ?? caster, caster));
+            .FirstOrDefault(c => c.Zone == ZoneType.Battlefield && ReferenceEquals(c.Controller ?? caster, caster)
+                // "That cost can't be paid" on a creature that can't get one.
+                && Majik.Core.Services.CountersService.CanPut(c, CounterType.MinusOneMinusOne));
 
     public bool CanPay(Player caster) => caster != null && Candidate(caster) != null;
 
     public bool Pay(Player caster)
     {
         if (caster == null || Candidate(caster) is not { } creature) return false;
-        Majik.Core.Primitives.Fx.PlaceCounter(creature, CounterType.MinusOneMinusOne);
+        Majik.Core.Services.CountersService.Add(
+            creature, CounterType.MinusOneMinusOne, 1, replacements: null, byEffect: false);
         Countered = creature;
         return true;
     }

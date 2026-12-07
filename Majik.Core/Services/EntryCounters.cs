@@ -33,19 +33,17 @@ namespace Majik.Core.Services;
 /// </para>
 /// <para>
 /// CR 616.1: when two or more replacements apply and the order changes the
-/// result, the controller of the entering permanent chooses the order. On a
-/// path holding a <see cref="ResolutionContext"/> (<see cref="ResolveAsync"/>)
-/// their agent is asked (<see cref="Players.Agents.IPlayerAgent.ChooseReplacementOrderAsync"/>);
-/// elsewhere, and for a bot, the order best for that player is taken
-/// (<see cref="CounterReplacementOrders"/>).
+/// result, the controller of the entering permanent chooses the order
+/// (<see cref="CounterReplacementOrders"/>;
+/// <see cref="Players.Agents.IPlayerAgent.ChooseReplacementOrderAsync"/>).
 /// </para>
 /// </summary>
 public static class EntryCounters
 {
     /// <summary>
     /// The entry counters of <paramref name="intent"/> after the
-    /// counter-placement replacements, the order chosen by default
-    /// (no player is asked). Unchanged when the card is not entering the
+    /// counter-placement replacements, in the order their controller chooses
+    /// (CR 616.1). Unchanged when the card is not entering the
     /// battlefield as a permanent, carries no counters, or was already
     /// resolved.
     /// </summary>
@@ -59,15 +57,15 @@ public static class EntryCounters
         {
             var add = Intent(permanent, type, amount, controller);
             if (bus == null) { placed.Add((type, amount)); continue; }
-            Keep(placed, CounterReplacementOrders.ApplyBest(bus, add, type));
+            Keep(placed, CounterReplacementOrders.ApplyChosen(
+                bus, add, type, controller, order => Describe(add, order)));
         }
         return Resolved(intent, placed);
     }
 
     /// <summary>
-    /// <see cref="Resolve"/> on a path that can ask a player: when the order
-    /// of two or more replacements changes the result, the entering
-    /// permanent's controller chooses it (CR 616.1).
+    /// <see cref="Resolve"/> on a path holding a <see cref="ResolutionContext"/>:
+    /// the controller is asked through it, without blocking.
     /// </summary>
     public static async ValueTask<ZoneMoveIntent> ResolveAsync(
         ZoneMoveIntent intent, ReplacementBus? bus, ResolutionContext ctx)
@@ -81,16 +79,16 @@ public static class EntryCounters
         {
             var add = Intent(permanent, type, amount, controller);
             if (bus == null) { placed.Add((type, amount)); continue; }
-            var options = Options(bus, add);
+            var options = CounterReplacementOrders.Distinct(bus, add, type);
             var pick = 0;
             if (options.Count > 1 && controller != null && ctx.Game != null
                 && ctx.AgentFor(controller) is { } agent)
             {
-                var labels = options.Select(o => o.Label).ToList();
+                var labels = options.Select(o => Describe(add, o)).ToList();
                 pick = await agent.ChooseReplacementOrderAsync(ctx.Game, labels, ctx.Ct).ConfigureAwait(false);
                 if (pick < 0 || pick >= options.Count) pick = 0;
             }
-            Keep(placed, bus.ApplyInOrder(add, options[pick].Order));
+            Keep(placed, bus.ApplyInOrder(add, options[pick].Effects));
         }
         return Resolved(intent, placed);
     }
@@ -163,31 +161,7 @@ public static class EntryCounters
         };
     }
 
-    /// <summary>One choosable order, described for the player.</summary>
-    internal sealed record Option(IReadOnlyList<IReplacementEffect<CounterAddIntent>> Order, int Result, string Label);
-
-    /// <summary>
-    /// CR 616.1 — the orders the controller can choose between, one per
-    /// distinct result, best for them first. A single entry when the order
-    /// does not matter.
-    /// </summary>
-    internal static IReadOnlyList<Option> Options(ReplacementBus bus, CounterAddIntent add) =>
-        CounterReplacementOrders.Distinct(bus, add, add.Type)
-            .Select(o => new Option(o.Effects, o.Result?.Amount ?? 0, Describe(add, o)))
-            .ToList();
-
-    private static string Describe(CounterAddIntent add, ReplacementOrder<CounterAddIntent> order)
-    {
-        var names = string.Join(", then ", order.Effects.Select(SourceName));
-        var amount = order.Result?.Amount ?? 0;
-        var type = (order.Result ?? add).Type.Name;
-        return $"{names}: {add.Target.Name} enters with {amount} {type} counter{(amount == 1 ? "" : "s")}";
-    }
-
-    private static string SourceName(object effect) => effect switch
-    {
-        IReplacementSource { Source: { } source } => source.Name,
-        IReplacementEffect<CounterAddIntent> { Tag: ICard tagged } => tagged.Name,
-        _ => effect.GetType().Name,
-    };
+    private static string Describe(CounterAddIntent add, ReplacementOrder<CounterAddIntent> order) =>
+        CounterReplacementOrders.Describe(order, add,
+            (amount, kind) => $"{add.Target.Name} enters with {amount} {kind} counter{(amount == 1 ? "" : "s")}");
 }

@@ -176,7 +176,8 @@ public static class DamageFunnel
                     p.RecordDamageDealt(amount);
                     // The counters are put on it, so they can be replaced
                     // (CR 614.1a); the damage was dealt either way.
-                    Services.CountersService.Add(p, Counters.CounterType.MinusOneMinusOne, amount, replacements: null);
+                    Services.CountersService.Add(
+                        p, Counters.CounterType.MinusOneMinusOne, amount, replacements: null, byEffect: false);
                 }
                 else
                 {
