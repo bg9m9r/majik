@@ -107,6 +107,9 @@ public class ZoneService
             intent = replaced;
         }
 
+        // #4425 — CR 616.1: the entering permanent's controller orders the
+        // counter-placement replacements for its entry counters (CR 122.6).
+        intent = await EntryCounters.ResolveAsync(intent, _replacements, ctx).ConfigureAwait(false);
         CommitMove(card, fromZone, intent);
     }
 
@@ -488,31 +491,13 @@ public class ZoneService
             {
                 concreteForLibraryPlaced.SetWasPlacedFromLibrary(true);
             }
-            // CR 614.1d — ETB-counter replacement effects accumulated their
-            // amount onto the intent; apply now after the permanent has
-            // landed so SBAs (Rule 704.5f) see the correct power/toughness.
-            if (intent.PlusOneCountersOnEnter > 0)
-            {
-                permanent.Counters.Add(
-                    Majik.Core.Counters.CounterType.PlusOnePlusOne,
-                    intent.PlusOneCountersOnEnter);
-            }
-            // CR 614.1d — generic (non-+1/+1) "enters with N counters"
-            // channel: charge counters (Everflowing Chalice), mining,
-            // page, etc. accumulated by EntersWithCountersReplacement.
-            // Applied at the same point as the +1/+1 channel so the
-            // permanent enters WITH the counters (CR 122) rather than a
-            // trigger placing them afterwards.
-            if (intent.CountersOnEnter.Count > 0)
-            {
-                foreach (var (counterType, amount) in intent.CountersOnEnter)
-                {
-                    if (amount > 0)
-                    {
-                        permanent.Counters.Add(counterType, amount);
-                    }
-                }
-            }
+            // CR 614.1c-d / 122.6 — the permanent enters WITH the counters its
+            // "enters with" replacements accumulated (applied after it lands so
+            // SBAs, Rule 704.5f, see the right P/T). They are put on it through
+            // the counter-placement replacements (Doubling Season, Hardened
+            // Scales, CR 614.12), in the order its controller chose (CR 616.1):
+            // EntryCounters is the one place entry counters are placed.
+            EntryCounters.Place(permanent, intent, _replacements);
             // CR 400.7 / CR 702.32c — the permanent becomes a new object as it
             // enters the battlefield, so the cast-time kicker / multikicker
             // tally is consumed HERE, after any CR 614.1d "enters with a

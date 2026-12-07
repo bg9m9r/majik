@@ -452,6 +452,21 @@ public interface IPlayerAgent
     }
 
     /// <summary>
+    /// #4425 — CR 616.1: two or more replacement effects apply to the same
+    /// event affecting this player or a permanent they control (the counters
+    /// a permanent enters with, CR 122.6), and the order changes the result.
+    /// <paramref name="orders"/> describes each distinct order and its outcome,
+    /// best for this player first; the answer is its index. The default answer
+    /// is that first order, so a bot keeps the most counters it can; an agent
+    /// that asks a person (<c>RemoteAgent</c>) overrides it.
+    /// </summary>
+    Task<int> ChooseReplacementOrderAsync(
+        GameContext ctx,
+        IReadOnlyList<string> orders,
+        CancellationToken ct = default)
+        => Task.FromResult(0);
+
+    /// <summary>
     /// Pick a mode index for a modal spell or ability.
     /// <paramref name="modeIntents"/> is parallel to <paramref name="modes"/>
     /// when populated, carrying each mode's
