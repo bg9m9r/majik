@@ -23,14 +23,15 @@ public class IdleActivationTests
 {
     private static readonly EmbeddedCardRepository Repo = new();
 
-    private static Permanent Put(BotTestScenario s, Player p, string name)
+    private static Permanent Put(BotTestScenario s, Player p, string name,
+        Majik.Core.Zones.ZoneType zone = Majik.Core.Zones.ZoneType.Battlefield)
     {
         var zones = new Majik.Core.Services.ZoneService(s.Bus);
         var card = DeckCardBuilder.Build(name, p, Repo, new Majik.Core.Effects.ReplacementBus(),
             new Majik.Core.Effects.ContinuousEffectsService(), triggers: null, zones, s.Bus,
             routeThroughNamedFactories: true);
         p.Zones.Library.AddCard(card);
-        zones.MoveCardTo(card, Majik.Core.Zones.ZoneType.Battlefield, p);
+        zones.MoveCardTo(card, zone, p);
         return (Permanent)card;
     }
 
@@ -48,7 +49,8 @@ public class IdleActivationTests
 
         Activations(s.Context, s.Self, labyrinth).Should().BeEmpty("there is no exiled card to return");
 
-        labyrinth.AddImprinted(new Creature("Kozilek, Butcher of Truth", "{10}", 12, 12));
+        // CR 607.2a — a card is exiled with the land only while it is in exile.
+        labyrinth.AddImprinted(Put(s, s.Self, "Kozilek, Butcher of Truth", Majik.Core.Zones.ZoneType.Exile));
         Activations(s.Context, s.Self, labyrinth).Should().ContainSingle("the exiled card would return to hand");
     }
 
