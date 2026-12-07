@@ -35,3 +35,26 @@ CounterCollection.Add(CounterType, int)	Services/EntryCounters.cs	counters a per
 Player.CommitCounters(CounterType, int)	Services/PlayerCountersService.cs	PlayerCountersService.Add: the player counter funnel
 Permanent.EnterTapped()	Services/ZoneService.cs	the zone pipeline (CR 614.1c)
 Permanent.ReverseTap()	Services/ZoneService.cs	an entry that did not happen leaves no tapped status
+new Player	Game/GameBuilder.cs	GameBuilder is the entry point: it seats the players of a game
+new EventBus	Game/GameBuilder.cs	GameBuilder composes a game's services
+new ReplacementBus	Game/GameBuilder.cs	GameBuilder composes a game's services
+new ContinuousEffectsService	Game/GameBuilder.cs	GameBuilder composes a game's services
+new Stack	Game/GameBuilder.cs	GameBuilder composes a game's services
+new TriggerManager	Game/GameBuilder.cs	GameBuilder composes a game's services
+new ZoneService	Game/GameBuilder.cs	GameBuilder composes a game's services
+new StateBasedActions	Game/GameBuilder.cs	GameBuilder composes a game's services
+new StackResolver	Game/GameBuilder.cs	GameBuilder composes a game's services
+new CombatFlow	Game/GameBuilder.cs	GameBuilder composes a game's services
+new PriorityManager	Game/GameBuilder.cs	GameBuilder composes a game's services
+new GameServices	Game/GameBuilder.cs	GameBuilder composes a game's services
+Player.AttachGame(Game)	Game/Game.cs	a Game, which only GameBuilder makes, seats its own players
+new GameDriver	Game/Game.cs	Game.Drive: the driver of a built game, over its own services
+new GameDriver	Simulation/SandboxGame.cs	the driver of the copy GameBuilder.BuildCopy made, over its own services
+new TurnDriver	Game/GameDriver.cs	the game's driver makes its turn driver from the game's services
+new PriorityLoop	Game/TurnDriver.cs	one priority round over the driver's services (CR 117)
+new Player	Players/Player.cs	Player.CloneEmpty: the cloner's copy of a seated player, called by GameBuilder.BuildCopy
+new Stack	Stack/Stack.cs	Stack.CloneFrom: the cloner's list of the copied spells, called by GameBuilder.BuildCopy
+new ReplacementBus	CardData/CardBuildContext.cs	ReplacementsWhileOnBattlefield collects a card's effects in a bus that serves no game
+GameRegistryScope.PushForGame(AttackRestrictionRegistry?)	Game/GameRegistryScope.cs	the parameterless overload of the same class (#4519 deletes both)
+new GameDriver	Game/GameDriver.cs	the driver's own constructors chain to each other
+new PriorityManager	Game/PriorityManager.cs	the class's own constructors chain to each other

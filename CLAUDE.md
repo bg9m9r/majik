@@ -72,9 +72,9 @@ dotnet run --project Majik.Console -- export-modern-cards <path-to-bulk-file> \
 
 Adding a factory flips `IsImplemented` automatically — it is derived from the `[CardName]` registry at load time (`ImplementedCardNames`). **No need to regenerate `modern-cards.json.gz`** for a card PR; that file is only regenerated on a Scryfall data refresh.
 
-## Banned members (raw mutators, printed reads)
+## Banned members (raw mutators, printed reads, hand-built games)
 
-The build fails on a new raw state mutation (counters, damage, life, tap) or printed-characteristic read (`HasType`, `BasePower`, `is Creature`) in `Majik.Core` / `Majik.Core.Api`. The error names the funnel or layered read to use. Do not add rows to `BannedApiBaseline.tsv`; after removing uses, lower it with `python scripts/banned-api-baseline.py --update`. See `Majik.Core.Analyzers/README.md`.
+The build fails on a new raw state mutation (counters, damage, life, tap) or printed-characteristic read (`HasType`, `BasePower`, `is Creature`) in `Majik.Core` / `Majik.Core.Api`; on a player, game service, driver or priority loop constructed outside `GameBuilder` there, in `Majik.Bot` or in a test project; and on a card zone set by hand in a test. The error names what to use. Do not add rows to `BannedApiBaseline.tsv`; after removing uses, lower it with `python scripts/banned-api-baseline.py --update`. See `Majik.Core.Analyzers/README.md`.
 
 ## Rules authority
 

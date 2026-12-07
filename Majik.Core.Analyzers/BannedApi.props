@@ -1,24 +1,13 @@
 <Project>
 
-  <!-- #4467: banned raw state mutators and printed characteristic reads, with a
-       counted baseline per project. Imported by the engine projects. See
-       Majik.Core.Analyzers/README.md. -->
+  <!-- Imported by the engine projects: raw state mutators and printed
+       characteristic reads (#4467; BannedSymbols.txt also switches on MJKB01 to
+       MJKB03), and the game-construction guard. -->
+
+  <Import Project="BannedApi.GameConstruction.props" />
 
   <ItemGroup>
-    <PackageReference Include="Microsoft.CodeAnalysis.BannedApiAnalyzers" PrivateAssets="all" />
-    <ProjectReference Include="$(MSBuildThisFileDirectory)Majik.Core.Analyzers.csproj"
-                      OutputItemType="Analyzer"
-                      ReferenceOutputAssembly="false"
-                      PrivateAssets="all" />
     <AdditionalFiles Include="$(MSBuildThisFileDirectory)BannedSymbols.txt" />
-    <AdditionalFiles Include="BannedApiBaseline.tsv" />
-    <AdditionalFiles Include="BannedApiFunnels.tsv" />
   </ItemGroup>
-
-  <!-- Every diagnostic, suppressed ones included, for
-       scripts/banned-api-baseline.py. -->
-  <PropertyGroup Condition="'$(BannedApiReport)' == 'true'">
-    <ErrorLog>$(MSBuildProjectDirectory)/obj/banned-api.sarif,version=2.1</ErrorLog>
-  </PropertyGroup>
 
 </Project>

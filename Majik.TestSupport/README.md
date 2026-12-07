@@ -94,17 +94,23 @@ game services: a test of one may construct it over `_game.Services`.
 
 A test whose subject is a service's own constructor (for example
 `StateBasedActions` with a replaced check list) still constructs that one type,
-over the game's other services.
+over the game's other services, and has a row with the reason in its project's
+`BannedApiFunnels.tsv`.
+
+The build bans the old arrange steps (`Majik.Core.Analyzers/README.md`). A file
+that still uses them is counted in its project's `BannedApiBaseline.tsv`; when you
+migrate it, run `python scripts/banned-api-baseline.py --update` and lower the
+ceilings in `BannedApiBaselineTests`.
 
 ## Traps
 
 - **Setting a card's zone by hand does nothing for a seated player.** In a game,
   the zone service makes the move, so `Zone = ZoneType.Battlefield` and
   `SetZone` are ignored for the battlefield, graveyard, exile and library. A test
-  that kept such a line can pass without testing anything. Remove every one,
-  and when a migrated test asserts that something did *not* happen, check that
-  the card is in the zone the test thinks it is in (`bg9m9r/majik#4665` makes
-  this a build error).
+  that kept such a line can pass without testing anything. A new one does not
+  compile (`bg9m9r/majik#4665`); one in a file you migrate is still counted in the
+  baseline, so remove every one, and when a migrated test asserts that something
+  did *not* happen, check that the card is in the zone the test thinks it is in.
 - **`Zones.X.AddCard` is a real move** in a game: it announces, replaces and
   triggers. Use `Place` for a starting position.
 - **Order matters for what a card arrives with.** Set up transient state that

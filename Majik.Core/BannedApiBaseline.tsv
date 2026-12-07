@@ -27,6 +27,7 @@ ICard.HasType(CardType)	CardData/Definitions/CardDefRuntime.cs	10
 Player.GainLife(int)	CardData/Definitions/CardDefRuntime.cs	3
 Player.LoseLife(int)	CardData/Definitions/CardDefRuntime.cs	1
 class test: Creature	CardData/Definitions/CardDefRuntime.cs	13
+new Player	CardData/Definitions/CardDefRuntime.cs	2
 Card.HasSubtype(CardSubtype)	CardData/Definitions/TargetFilters.cs	2
 Card.HasType(CardType)	CardData/Definitions/TargetFilters.cs	15
 ICard.HasType(CardType)	CardData/Definitions/TargetFilters.cs	4
@@ -84,6 +85,7 @@ class test: Creature	CardData/Factories/ArdentRecruitFactory.cs	1
 ICard.HasSubtype(CardSubtype)	CardData/Factories/ArenaOfGloryFactory.cs	1
 ICard.HasType(CardType)	CardData/Factories/ArenaOfGloryFactory.cs	1
 class test: Creature	CardData/Factories/ArenaOfGloryFactory.cs	1
+new ContinuousEffectsService	CardData/Factories/ArenaOfGloryFactory.cs	2
 ICard.HasType(CardType)	CardData/Factories/ArmillarySphereFactory.cs	1
 ICard.HasType(CardType)	CardData/Factories/ArtistsTalentFactory.cs	1
 Card.HasSubtype(CardSubtype)	CardData/Factories/AsmoranomardicadaistinaculdacarFactory.cs	1
@@ -172,6 +174,7 @@ Card.HasType(CardType)	CardData/Factories/BontusLastReckoningFactory.cs	1
 Card.HasType(CardType)	CardData/Factories/BoomBustFactory.cs	3
 ICard.HasType(CardType)	CardData/Factories/BorborygmosEnragedFactory.cs	1
 ICard.HasType(CardType)	CardData/Factories/BorderlandRangerFactory.cs	1
+new ContinuousEffectsService	CardData/Factories/BoromirWardenOfTheTowerFactory.cs	2
 class test: Creature	CardData/Factories/BorosCharmFactory.cs	1
 class test: Creature	CardData/Factories/BorosReckonerFactory.cs	1
 class test: Enchantment	CardData/Factories/BorrowedTimeFactory.cs	1
@@ -499,6 +502,7 @@ Card.HasSubtype(CardSubtype)	CardData/Factories/FlameOfAnorFactory.cs	1
 Card.HasType(CardType)	CardData/Factories/FlameOfAnorFactory.cs	1
 ICard.HasType(CardType)	CardData/Factories/FlameOfAnorFactory.cs	2
 class test: Creature	CardData/Factories/FlameOfAnorFactory.cs	1
+new ContinuousEffectsService	CardData/Factories/FlamebladeAdeptFactory.cs	1
 Card.HasType(CardType)	CardData/Factories/FlareOfCultivationFactory.cs	1
 Card.HasType(CardType)	CardData/Factories/FlareOfDenialFactory.cs	1
 Card.HasType(CardType)	CardData/Factories/FlareOfDuplicationFactory.cs	1
@@ -658,6 +662,7 @@ ICard.HasType(CardType)	CardData/Factories/HogaakFactory.cs	1
 ICard.HasType(CardType)	CardData/Factories/HollowMarauderFactory.cs	1
 ICard.HasType(CardType)	CardData/Factories/HonestRutsteinFactory.cs	4
 ICard.HasType(CardType)	CardData/Factories/HorizonSpellbombFactory.cs	1
+new ContinuousEffectsService	CardData/Factories/HorrorOfTheBrokenLandsFactory.cs	1
 Card.HasType(CardType)	CardData/Factories/HurkylsRecallFactory.cs	1
 ICard.HasSubtype(CardSubtype)	CardData/Factories/HushwoodVergeFactory.cs	2
 Player.LoseLife(int)	CardData/Factories/HydroelectricLaboratoryFactory.cs	1
@@ -762,6 +767,7 @@ ICard.HasType(CardType)	CardData/Factories/LathlissDragonQueenFactory.cs	1
 class test: Creature	CardData/Factories/LavaCoilFactory.cs	1
 ICard.HasType(CardType)	CardData/Factories/LeadTheStampedeFactory.cs	1
 Card.HasType(CardType)	CardData/Factories/LegionWarbossFactory.cs	1
+new ContinuousEffectsService	CardData/Factories/LegionWarbossFactory.cs	1
 Card.HasType(CardType)	CardData/Factories/LeoninRelicWarderFactory.cs	2
 ICard.HasType(CardType)	CardData/Factories/LeoninRelicWarderFactory.cs	2
 class test: Creature	CardData/Factories/LeoninRelicWarderFactory.cs	1
@@ -979,6 +985,7 @@ class test: Creature	CardData/Factories/PersistCardFactory.cs	2
 Card.HasType(CardType)	CardData/Factories/PheliaExuberantShepherdFactory.cs	2
 ICard.HasType(CardType)	CardData/Factories/PhlageFactory.cs	2
 Player.GainLife(int)	CardData/Factories/PhlageFactory.cs	1
+new ContinuousEffectsService	CardData/Factories/PhoenixChickFactory.cs	1
 Player.LoseLife(int)	CardData/Factories/PhyrexianArenaFactory.cs	1
 class test: Creature	CardData/Factories/PhyrexianObliteratorFactory.cs	1
 Card.HasType(CardType)	CardData/Factories/PiaNalaarFactory.cs	2
@@ -1646,6 +1653,7 @@ Player.GainLife(int)	CardData/SpellTemplates/Templates/Resource/ResourceSpellFac
 Player.LoseLife(int)	CardData/SpellTemplates/Templates/Resource/ResourceSpellFactory.cs	2
 ICard.HasSubtype(CardSubtype)	CardData/SpellTemplates/Templates/Search/SearchSpellFactory.cs	1
 ICard.HasType(CardType)	CardData/SpellTemplates/Templates/Search/SearchSpellFactory.cs	10
+new Stack	CardData/SpellTemplates/Templates/Search/SearchSpellFactory.cs	1
 Card.PrintedSubtypes	CardData/SpellTemplates/Templates/Tokens/CreateCopyTokenTemplate.cs	1
 Card.Subtypes	CardData/SpellTemplates/Templates/Tokens/CreateCopyTokenTemplate.cs	1
 Creature.BasePower	CardData/SpellTemplates/Templates/Tokens/CreateCopyTokenTemplate.cs	1
@@ -1789,6 +1797,7 @@ class test: Creature	Effects/WhileControllersTurnKeywordStaticEffect.cs	1
 ICard.HasType(CardType)	Effects/WishTutorEffect.cs	5
 ICard.HasType(CardType)	Effects/ZeroEquipCostEffect.cs	1
 ICard.HasType(CardType)	Game/CastingPermission.cs	2
+new Stack	Game/GameDriver.cs	1
 Card.HasType(CardType)	Game/SacrificeCostPrompt.cs	1
 ICard.CardTypes	Game/SpellCastFlow.cs	1
 ICard.HasType(CardType)	Game/SpellCastFlow.cs	1
@@ -1798,6 +1807,7 @@ ConditionalWeakTable keyed by a card	Game/SplitCards.cs	2
 ConditionalWeakTable keyed by a card	Game/TurnDriver.cs	1
 ICard.HasType(CardType)	Game/TurnDriver.cs	10
 class test: Creature	Game/TurnDriver.cs	3
+new EventBus	Game/TurnDriver.cs	2
 Card.Subtypes	Keywords/AmassAction.cs	1
 class test: Creature	Keywords/AmassAction.cs	1
 Card.HasType(CardType)	Keywords/BestowKeyword.cs	1
@@ -1827,10 +1837,12 @@ Card.HasType(CardType)	Players/Agents/SacrificeTradePolicy.cs	3
 class test: Creature	Players/Agents/SacrificeTradePolicy.cs	1
 Player.LoseLife(int)	Players/RingState.cs	1
 class test: Creature	Players/RingState.cs	3
+new ContinuousEffectsService	Players/RingState.cs	2
 Card.ZoneChangeCount	Primitives/ExileUntilSourceLeaves.cs	3
 ICard.HasSubtype(CardSubtype)	Primitives/ExileUntilSourceLeaves.cs	1
 Card.HasType(CardType)	Rules/ActionValidator.cs	1
 ICard.HasType(CardType)	Rules/ActionValidator.cs	2
+AmbientRegistryStore<TStore>.Fallback	Rules/CastingRestrictions.cs	1
 Card.Subtypes	Rules/Domain.cs	1
 class test: Land	Rules/Domain.cs	1
 ICard.HasType(CardType)	Rules/LibraryTopPlayPermissions.cs	7
@@ -1845,6 +1857,7 @@ class test: Creature	Rules/Sba/SbaContext.cs	1
 ICard.HasType(CardType)	Rules/TimingRules.cs	1
 Card.ZoneChangeCount	Services/AbilityActivator.cs	1
 Player.LifeTotal.set	Services/PlayerService.cs	3
+new Player	Services/PlayerService.cs	1
 ICard.HasType(CardType)	Services/SpellCaster.cs	1
 ICard.HasType(CardType)	Services/StackResolver.cs	7
 ICard.CardTypes	Services/ZoneService.cs	1

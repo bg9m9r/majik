@@ -1,0 +1,12 @@
+<Project>
+
+  <!-- Imported by the test projects and Majik.TestSupport: the game-construction
+       guard and the ban on hand-set card zones (#4665). -->
+
+  <Import Project="BannedApi.GameConstruction.props" />
+
+  <ItemGroup>
+    <AdditionalFiles Include="$(MSBuildThisFileDirectory)CountedBans.Tests.txt" />
+  </ItemGroup>
+
+</Project>

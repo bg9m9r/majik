@@ -55,8 +55,8 @@ jobs:
           restore-keys: nuget-${{ github.job }}-${{ runner.os }}-
 
       - name: Build
-        # BannedApiReport writes each engine project's analyzer report, for the
-        # step below.
+        # BannedApiReport writes each guarded project's analyzer report, for
+        # the step below.
         run: dotnet build Majik.Core.Tests/Majik.Core.Tests.csproj --configuration Release -p:BannedApiReport=true
 
       - name: Banned-API baseline
@@ -144,7 +144,11 @@ jobs:
         # when it does not compile. Majik.Bot.Tests.Integration is built but not
         # run: supplementary bot-vs-bot / SignalR smoke, mostly skipped, and the
         # flake class #1731 quarantined.
-        run: dotnet build Majik.sln --configuration Release
+        run: dotnet build Majik.sln --configuration Release -p:BannedApiReport=true
+
+      - name: Banned-API baseline (every guarded project)
+        # #4512 — as in core-tests, over the bot and all the test projects.
+        run: python3 scripts/banned-api-baseline.py --check
 
       - name: Test Majik.Server.Tests
         run: dotnet test Majik.Server.Tests/Majik.Server.Tests.csproj --no-build --configuration Release --verbosity normal

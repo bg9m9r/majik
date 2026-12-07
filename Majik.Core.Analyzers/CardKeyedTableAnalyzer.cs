@@ -48,6 +48,8 @@ public sealed class CardKeyedTableAnalyzer : DiagnosticAnalyzer
         context.EnableConcurrentExecution();
         context.RegisterCompilationStartAction(start =>
         {
+            if (!GuardLists.Has(start.Options, GuardLists.Engine)) return;
+
             var table = start.Compilation.GetTypeByMetadataName(Table);
             var card = start.Compilation.GetTypeByMetadataName(CardTypes[0]);
             var icard = start.Compilation.GetTypeByMetadataName(CardTypes[1]);

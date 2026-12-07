@@ -1,33 +1,58 @@
-# Banned members (#4467)
+# Banned members (#4467, #4512, #4665)
 
-Stops new code in `Majik.Core` and `Majik.Core.Api` from bypassing the replacement pipeline or the
-CR 613 layer system (structural review, umbrella `docs/superpowers/specs/2026-12-07-engine-structural-review.md`,
-sections 2.2 and 2.3).
+Stops new code from bypassing the replacement pipeline or the CR 613 layer system (structural review,
+umbrella `docs/superpowers/specs/2026-12-07-engine-structural-review.md`, sections 2.2 and 2.3), and from
+building a game anywhere but `GameBuilder` (structural step 4, umbrella
+`docs/superpowers/plans/2026-12-07-structural-step-4-game-builder.md`, section 4).
+
+## What is banned where
+
+| Guard | Applies to | Props file the project imports |
+| --- | --- | --- |
+| Raw mutators and printed reads (`BannedSymbols.txt`; `MJKB01` to `MJKB03`) | `Majik.Core`, `Majik.Core.Api` | `BannedApi.props` |
+| Building a game by hand (`CountedBans.GameConstruction.txt`; `MJKB05`, `MJKB04`) | the two above, `Majik.Bot`, the test projects, `Majik.TestSupport` | all three |
+| Hand-set card zones (`CountedBans.Tests.txt`; `MJKB05` on `SetZone`, `MJKB02` on `Card.Zone`) | the four test projects, `Majik.TestSupport` | `BannedApi.Tests.props` |
 
 | Diagnostic | Reports | Listed in |
 | --- | --- | --- |
 | `RS0030` (`Microsoft.CodeAnalysis.BannedApiAnalyzers`) | raw mutators and printed reads | `BannedSymbols.txt` |
 | `MJKB01` (`ClassTypeTestAnalyzer`) | `is Creature`, `as Land`, `OfType<Planeswalker>()` and type patterns | the analyzer |
-| `MJKB02` (`RawSetterAnalyzer`) | writes to `Player.LifeTotal` / `PoisonCounters` | the analyzer |
+| `MJKB02` (`RawSetterAnalyzer`) | engine: writes to `Player.LifeTotal` / `PoisonCounters`; tests: writes to `Card.Zone` | the analyzer |
 | `MJKB03` (`CardKeyedTableAnalyzer`) | a `ConditionalWeakTable` keyed by `Card`, `ICard` or a card class: per-object state that survives zone changes (CR 400.7, #4574) | the analyzer |
+| `MJKB04` (`ServiceSubclassAnalyzer`) | constructing a subclass of a banned type (a recording bus) | the analyzer |
+| `MJKB05` (`CountedBanAnalyzer`) | the members in `CountedBans.*.txt`, constructors included | `CountedBans.*.txt` (same format as `BannedSymbols.txt`) |
 
 `Card.ZoneChangeCount` is banned outside `Card` (RS0030): hold an `ObjectRef` (`Card.Ref`) and resolve it with
 `Game.TryGet`, which gives null once the card has changed zones (CR 400.7). Structural step 5 lowers both
 baselines to the classified floor.
 
-Each engine project has two tab-separated files, applied by `BannedApiBaselineSuppressor`:
+**Game construction.** Only `GameBuilder` constructs players and game services; `TestGame`
+(`Majik.TestSupport/README.md`) is the way in for a test. A hand-set zone is banned in tests because it does
+nothing for a seated player, so a test can pass without testing anything; the engine's own set-then-add path
+is not affected.
+
+Each guarded project has two tab-separated files, applied by `BannedApiBaselineSuppressor`:
 
 - `BannedApiBaseline.tsv` — `symbol, file, count`: existing debt. One use over the count and every use
   of that symbol in that file is reported, so the build fails. Counts only go down.
-- `BannedApiFunnels.tsv` — `symbol, file, reason`: the funnels and layered reads themselves. Add a row only
-  for code that is the one way through, with the reason.
+- `BannedApiFunnels.tsv` — `symbol, file, reason`: the funnels and layered reads themselves, and the tests
+  whose subject is the banned member. Add a row only for code that is the one way through, with the reason.
+
+A constructor is listed as `new Type` (all overloads counted together).
+
+**Why two mechanisms.** RS0030 and `MJKB01` to `MJKB04` report every use and the suppressor silences the
+counted ones. That costs the compiler time that grows faster than the number of uses: with the tests' 28,800
+uses it made a clean compile of `Majik.Core.Tests` four times slower (#4671). `MJKB05` counts a file's uses
+against the same two files itself and reports only a file and symbol over its count, so the large test lists
+cost nothing while they shrink. In a report build (`-p:BannedApiReport=true`, used by the script and CI) it
+reports every use and the suppressor marks the allowed ones, so the report and `--check` see them all.
 
 No `#pragma`, `[SuppressMessage]`, `NoWarn`, editorconfig severity or generated-code marker may silence a
 ban; `BannedApiBaselineTests.NoBanIsSilencedOutsideTheBaseline` fails on any of them.
 
 ## When the build fails
 
-Use the funnel or layered read the error names. For a card that may not be on the battlefield,
+Use the funnel, layered read or entry point the error names. For a card that may not be on the battlefield,
 `CurrentTypes.HasType` / `HasSubtype` read the layers on the battlefield and the card's own types elsewhere
 (cast face and CR 604.3 off-battlefield characteristics included).
 
@@ -39,8 +64,8 @@ After removing uses:
 python scripts/banned-api-baseline.py --update
 ```
 
-Then lower the same numbers in `Majik.Core.Tests/Analyzers/BannedApiBaselineTests.cs`. The script refuses to
-raise a symbol's total (a moved or renamed file keeps it). Banning a new member needs `--allow-growth` once
-and a new ceiling line.
+Then lower the same numbers in `Majik.Core.Tests/Analyzers/BannedApiBaselineTests.cs` (one set for the
+engine and the bot, one per test project). The script refuses to raise a project's total for a symbol (a
+moved or renamed file keeps it). Banning a new member needs `--allow-growth` once and a new ceiling line.
 
 On a merge conflict in a baseline, take either side and run `--update`.

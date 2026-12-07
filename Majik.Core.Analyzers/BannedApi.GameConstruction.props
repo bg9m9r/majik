@@ -1,0 +1,31 @@
+<Project>
+
+  <!-- The banned-symbol guard with a counted baseline per project (#4467), and
+       the ban on building a game outside GameBuilder (#4512, CountedBans.*.txt,
+       read by CountedBanAnalyzer rather than BannedApiAnalyzers). Imported on its own
+       by Majik.Bot; BannedApi.props (engine) and BannedApi.Tests.props (tests)
+       add their lists to it. See Majik.Core.Analyzers/README.md. -->
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.CodeAnalysis.BannedApiAnalyzers" PrivateAssets="all" />
+    <ProjectReference Include="$(MSBuildThisFileDirectory)Majik.Core.Analyzers.csproj"
+                      OutputItemType="Analyzer"
+                      ReferenceOutputAssembly="false"
+                      PrivateAssets="all" />
+    <AdditionalFiles Include="$(MSBuildThisFileDirectory)CountedBans.GameConstruction.txt" />
+    <AdditionalFiles Include="BannedApiBaseline.tsv" />
+    <AdditionalFiles Include="BannedApiFunnels.tsv" />
+  </ItemGroup>
+
+  <!-- Every diagnostic, suppressed ones included, for
+       scripts/banned-api-baseline.py. CountedBanAnalyzer (MJKB05) reads the
+       property: in a report build it reports every use for the suppressor to
+       mark, elsewhere only a file over its count (#4671). -->
+  <ItemGroup>
+    <CompilerVisibleProperty Include="BannedApiReport" />
+  </ItemGroup>
+  <PropertyGroup Condition="'$(BannedApiReport)' == 'true'">
+    <ErrorLog>$(MSBuildProjectDirectory)/obj/banned-api.sarif,version=2.1</ErrorLog>
+  </PropertyGroup>
+
+</Project>
