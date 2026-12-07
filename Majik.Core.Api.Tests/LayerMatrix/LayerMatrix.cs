@@ -139,31 +139,6 @@ internal static class BoardMoves
         };
     }
 
-    // A card built for a deck can register its effect while the game is created,
-    // before any game clock exists, and is then stamped from the process-wide clock
-    // (#4646). Whether that stamp is above or below one made during the game would
-    // depend on what the process ran before. A cell that orders such an effect
-    // against an in-game one pins the clocks to the order that is wrong for it, so
-    // the answer it reads is the engine's, the same on every run.
-
-    private const long ClockLead = 1_000_000;
-
-    /// <summary>Call before <see cref="LiveTable.Create"/>: every stamp taken while the
-    /// deck is built is above every stamp the game will take.</summary>
-    public static void DeckBuiltStampsAreLarger()
-    {
-        for (var i = 0L; i < ClockLead; i++) Majik.Core.Game.LogicalClockScope.Current.NextOrder();
-    }
-
-    /// <summary>Call after <see cref="LiveTable.Create"/>: every stamp the game takes from
-    /// now is above every stamp taken while the deck was built.</summary>
-    public static void GameStampsAreLarger(LiveTable t)
-    {
-        var built = Majik.Core.Game.LogicalClockScope.Current.NextOrder();
-        var game = StartingPosition.ClockFor(t.Facade);
-        while (game.NextOrder() <= built) { }
-    }
-
     public static IEnumerable<string> KeywordsOf(CardSnapshotDto d) => (d.Keywords ?? []).Concat(d.UnprovenKeywords ?? []);
 
     /// <summary>Arrange the library mid-game so the next card looked at is <paramref name="name"/>.</summary>

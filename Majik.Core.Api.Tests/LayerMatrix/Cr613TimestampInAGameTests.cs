@@ -43,7 +43,6 @@ public sealed class Cr613TimestampInAGameTests
         var t = LiveTable.Create(
             new Seat(Hand: ["Lord of Atlantis"], Battlefield: ["Floodpits Drowner", "Island", "Island"]),
             BoardMoves.BobWithTrickster);
-        BoardMoves.GameStampsAreLarger(t);
         var drowner = (Permanent)t.In(t.Alice, ZoneType.Battlefield, "Floodpits Drowner");
         var lord = t.In(t.Alice, ZoneType.Hand, "Lord of Atlantis");
         CardSnapshotDto? stripped = null, after = null;
@@ -68,7 +67,6 @@ public sealed class Cr613TimestampInAGameTests
     [Fact]
     public async Task Rule613_7a_ALordOlderThanTheAbilityRemoval_GrantsItsKeywordBeforeIt()
     {
-        BoardMoves.DeckBuiltStampsAreLarger();
         var t = LiveTable.Create(new Seat(Battlefield: ["Floodpits Drowner", "Lord of Atlantis"]), BoardMoves.BobWithTrickster);
         var drowner = (Permanent)t.In(t.Alice, ZoneType.Battlefield, "Floodpits Drowner");
         CardSnapshotDto? before = null, after = null;
@@ -96,7 +94,6 @@ public sealed class Cr613TimestampInAGameTests
     [Fact]
     public async Task Rule613_7a_AnAbilityGainedFromACopyEffect_HasTheCopyEffectsTimestamp()
     {
-        BoardMoves.DeckBuiltStampsAreLarger();
         var t = LiveTable.Create(
             new Seat(Hand: ["Dryad of the Ilysian Grove"],
                 Battlefield: ["Shifting Woodland", "Mutavault", .. Look.Of("Forest", 7)],
@@ -239,7 +236,6 @@ public sealed class Cr613TimestampInAGameTests
     [Fact]
     public async Task Rule613_7d_BloodMoonEnteringAfterHarbinger_MakesNonbasicLandsMountains()
     {
-        BoardMoves.DeckBuiltStampsAreLarger();
         var t = LandSetters(["Blood Moon", "Harbinger of the Seas"]);
         var vault = t.In(t.Alice, ZoneType.Battlefield, "Mutavault");
         CardSnapshotDto? first = null, both = null;
@@ -258,7 +254,6 @@ public sealed class Cr613TimestampInAGameTests
     public async Task Rule613_7d_HarbingerEnteringAfterBloodMoon_MakesNonbasicLandsIslands()
     {
         var t = LandSetters(["Harbinger of the Seas", "Blood Moon"]);
-        BoardMoves.GameStampsAreLarger(t);
         var vault = t.In(t.Alice, ZoneType.Battlefield, "Mutavault");
         CardSnapshotDto? first = null, both = null;
         await t.RunAsync(Look.InMain(t,
@@ -278,7 +273,6 @@ public sealed class Cr613TimestampInAGameTests
     public async Task Rule613_7d_AFlickeredHarbinger_GetsANewTimestamp()
     {
         var t = LandSetters(["Harbinger of the Seas", "Blood Moon", "Ephemerate"]);
-        BoardMoves.GameStampsAreLarger(t);
         var vault = t.In(t.Alice, ZoneType.Battlefield, "Mutavault");
         var harbinger = t.In(t.Alice, ZoneType.Hand, "Harbinger of the Seas");
         t.PreferTargets.Add(harbinger.InstanceId);
@@ -310,7 +304,6 @@ public sealed class Cr613TimestampInAGameTests
     public async Task Rule613_7e_EquippingAfterTheAbilityRemoval_GrantsTheKeywords()
     {
         var t = LiveTable.Create(new Seat(Battlefield: ["Shadowspear", "Grizzly Bears", "Wastes", "Wastes"]), BoardMoves.BobWithTrickster);
-        BoardMoves.GameStampsAreLarger(t);
         var spear = (Permanent)t.In(t.Alice, ZoneType.Battlefield, "Shadowspear");
         var bears = (Permanent)t.In(t.Alice, ZoneType.Battlefield, "Grizzly Bears");
         t.PreferTargets.Add(bears.InstanceId);
@@ -330,11 +323,13 @@ public sealed class Cr613TimestampInAGameTests
             BoardMoves.KeywordsOf(after!).Should().Contain(["Trample", "Lifelink"], "attaching gave the Spear a later timestamp (CR 613.7e)"));
     }
 
-    /// <summary>The control order: equipped first, removal after, so no keywords.</summary>
+    /// <summary>The control order: equipped first, removal after, so no keywords.
+    /// The Spear's effect still has its deck-build stamp, which on the game's one
+    /// clock is older than the removal: attaching does not stamp it again yet
+    /// (#4646, the cell above).</summary>
     [Fact]
     public async Task Rule613_7e_EquippedBeforeTheAbilityRemoval_LosesTheKeywords()
     {
-        BoardMoves.DeckBuiltStampsAreLarger();
         var t = LiveTable.Create(new Seat(Battlefield: ["Shadowspear", "Grizzly Bears", "Wastes", "Wastes"]), BoardMoves.BobWithTrickster);
         var spear = (Permanent)t.In(t.Alice, ZoneType.Battlefield, "Shadowspear");
         var bears = (Permanent)t.In(t.Alice, ZoneType.Battlefield, "Grizzly Bears");
@@ -351,8 +346,7 @@ public sealed class Cr613TimestampInAGameTests
         BoardMoves.KeywordsOf(equipped!).Should().Contain(["Trample", "Lifelink"]);
         bears.IsTapped.Should().BeTrue("the Trickster's trigger resolved on the Bears");
         (after!.Power, after.Toughness).Should().Be((3, 3));
-        ExpectedFailure.Because(LayerIssues.LiveTimestamps, () =>
-            BoardMoves.KeywordsOf(after!).Should().BeEmpty("the removal has the later timestamp (CR 613.7e)"));
+        BoardMoves.KeywordsOf(after!).Should().BeEmpty("the removal has the later timestamp (CR 613.7e)");
     }
 
     // ---- 613.7f: a permanent turned face up or down is stamped again ----
@@ -368,7 +362,6 @@ public sealed class Cr613TimestampInAGameTests
                 Battlefield: ["Floodpits Drowner", "Memnite", "Island", "Island", "Island", "Island"],
                 Library: ["Lord of Atlantis"]),
             BoardMoves.BobWithTrickster);
-        BoardMoves.GameStampsAreLarger(t);
         var drowner = (Permanent)t.In(t.Alice, ZoneType.Battlefield, "Floodpits Drowner");
         var memnite = t.In(t.Alice, ZoneType.Battlefield, "Memnite");
         t.PreferTargets.Add(memnite.InstanceId);
