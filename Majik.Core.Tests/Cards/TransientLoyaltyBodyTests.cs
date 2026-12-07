@@ -10,7 +10,6 @@ using Majik.Core.Primitives;
 using Majik.Core.Rules;
 using Majik.Core.Services;
 using Majik.Core.Zones;
-using Moq;
 using Xunit;
 using ManaColorEnum = Majik.Core.ValueObjects.ManaColor;
 using Majik.TestSupport;
@@ -192,7 +191,6 @@ public class TransientLoyaltyBodyTests
     [Fact]
     public void DeathSba_DestroysTransientLoyaltyBodyAtZero()
     {
-        var eventBus = new Mock<IEventBus>();
         var zoneService = _game.Services.Zones;
         var sba = _game.Services.StateBasedActions;
 
@@ -212,7 +210,6 @@ public class TransientLoyaltyBodyTests
     [Fact]
     public void DeathSba_LeavesCreatureWithNoLoyaltyBodyAlone()
     {
-        var eventBus = new Mock<IEventBus>();
         var zoneService = _game.Services.Zones;
         var sba = _game.Services.StateBasedActions;
 

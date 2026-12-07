@@ -8,7 +8,6 @@ using Majik.Core.Players;
 using Majik.Core.Rules;
 using Majik.Core.Services;
 using Majik.Core.Zones;
-using Moq;
 using Xunit;
 using Majik.TestSupport;
 
@@ -164,8 +163,6 @@ public class PermanentCombatBodyTests
     [Fact]
     public void CreatureDeathSba_DestroysAnimatedLand_WithLethalMarkedDamage()
     {
-        var eventBus = new Mock<IEventBus>();
-        var zoneService = _game.Services.Zones;
         var sba = _game.Services.StateBasedActions;
 
         var effects = _game.Services.Effects;
@@ -187,8 +184,6 @@ public class PermanentCombatBodyTests
     [Fact]
     public void CreatureDeathSba_LeavesNonAnimatedLandAlone()
     {
-        var eventBus = new Mock<IEventBus>();
-        var zoneService = _game.Services.Zones;
         var sba = _game.Services.StateBasedActions;
 
         var effects = _game.Services.Effects;
