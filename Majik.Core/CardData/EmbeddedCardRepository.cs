@@ -14,7 +14,7 @@ namespace Majik.Core.CardData;
 /// Replaces the previous <c>DbCardRepository</c> / <c>HttpCardRepository</c>
 /// chain — no SQLite, no out-of-process HTTP hop. The <c>IsImplemented</c>
 /// flag is <b>computed at load time</b> from the <c>[CardName]</c> factory
-/// registry (see <see cref="Factories.ImplementedCardNames"/>) and is not in
+/// registry (see <see cref="ImplementedCardNames"/>) and is not in
 /// the seed, so adding a factory flips it without regenerating the binary
 /// seed, and runtime mutation stays intentionally unsupported.
 /// Thread-safe via <see cref="Lazy{T}"/> with
@@ -287,9 +287,9 @@ public sealed class EmbeddedCardRepository : ICardRepository
     /// [CardName], so a card also counts when its front face is registered.</summary>
     internal static bool HasFactory(string name)
     {
-        if (Factories.ImplementedCardNames.Contains(name)) return true;
+        if (ImplementedCardNames.Contains(name)) return true;
         var idx = name.IndexOf(" // ", StringComparison.Ordinal);
-        return idx >= 0 && Factories.ImplementedCardNames.Contains(name[..idx]);
+        return idx >= 0 && ImplementedCardNames.Contains(name[..idx]);
     }
 
     /// <summary>Minimal log seam — avoids a hard dependency on

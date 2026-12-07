@@ -10,6 +10,7 @@ using Majik.Core.Rules;
 using Majik.Core.Services;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 using Creature = Majik.Core.Cards.Creature;
 
 namespace Majik.Core.Tests.Effects;
@@ -23,19 +24,16 @@ namespace Majik.Core.Tests.Effects;
 /// </summary>
 public class TemporaryControlChangeEffectTests
 {
+    private readonly TestGame _game = new();
+
     [Fact]
     public void Register_SwapsRealController_Immediately()
     {
-        var continuous = new ContinuousEffectsService();
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
+        var continuous = _game.Services.Effects;
+        var alice = _game.Alice;
+        var bob = _game.Bob;
 
-        var bear = new Creature("Bear", "1G", 2, 2)
-        {
-            Owner = bob, Controller = bob, Zone = ZoneType.Battlefield,
-            ActiveEffects = continuous,
-        };
-        bob.Zones.Battlefield.AddCard(bear);
+        var bear = _game.Place(bob, new Creature("Bear", "1G", 2, 2));
 
         continuous.Register(new TemporaryControlChangeEffect(bear, alice));
 
@@ -46,16 +44,11 @@ public class TemporaryControlChangeEffectTests
     [Fact]
     public void ExpireEndOfTurn_RestoresPriorController()
     {
-        var continuous = new ContinuousEffectsService();
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
+        var continuous = _game.Services.Effects;
+        var alice = _game.Alice;
+        var bob = _game.Bob;
 
-        var bear = new Creature("Bear", "1G", 2, 2)
-        {
-            Owner = bob, Controller = bob, Zone = ZoneType.Battlefield,
-            ActiveEffects = continuous,
-        };
-        bob.Zones.Battlefield.AddCard(bear);
+        var bear = _game.Place(bob, new Creature("Bear", "1G", 2, 2));
 
         continuous.Register(new TemporaryControlChangeEffect(bear, alice));
         bear.Controller.Should().BeSameAs(alice);
@@ -69,30 +62,17 @@ public class TemporaryControlChangeEffectTests
     [Fact]
     public async Task StolenCreature_CanAttackWithHaste_ThenRevertsAtCleanup()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var zones = new ZoneService(bus);
-        var triggers = new Majik.Core.Abilities.TriggerManager(stack, bus);
-        var resolver = new StackResolver(bus, zones);
-        var sba = new StateBasedActions(bus, zones, triggers);
-        var continuous = new ContinuousEffectsService(bus);
-        var combat = new CombatFlow(bus, sba);
+        var continuous = _game.Services.Effects;
 
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
+        var alice = _game.Alice;
+        var bob = _game.Bob;
         for (var i = 0; i < 5; i++)
         {
-            var c = NamedCardFactory.Create("Mountain", alice);
-            alice.Zones.Library.AddCard(c); c.SetZone(ZoneType.Library);
+            _game.Place(alice, "Mountain", ZoneType.Library);
         }
 
         // Bob's tapped, summoning-sick bear — Alice will Threaten it.
-        var bear = new Creature("Bear", "1G", 2, 2)
-        {
-            Owner = bob, Controller = bob, Zone = ZoneType.Battlefield,
-            ActiveEffects = continuous,
-        };
-        bob.Zones.Battlefield.AddCard(bear);
+        var bear = _game.Place(bob, new Creature("Bear", "1G", 2, 2));
         bear.Tap();
         bear.HasSummoningSickness = true; // control gained this turn ⇒ sick (CR 302.6)
 
@@ -111,19 +91,10 @@ public class TemporaryControlChangeEffectTests
         validator.CanAttack(bear, alice).Should().BeTrue(
             "the stolen creature attacks for its new controller this turn (untapped + haste)");
 
-        var players = new List<Player> { alice, bob };
-        var priorityMgr = new PriorityManager(players, stack, bus, triggers);
-        var driver = new TurnDriver(
-            players,
-            new Dictionary<Player, IPlayerAgent>
-            {
-                [alice] = new DeterministicBotAgent(),
-                [bob] = new DeterministicBotAgent(),
-            },
-            stack, zones, triggers, resolver, sba, priorityMgr, combat,
-            continuous);
+        _game.SetAgent(alice, new DeterministicBotAgent());
+        _game.SetAgent(bob, new DeterministicBotAgent());
 
-        await driver.RunTurnAsync(alice, turnNumber: 2);
+        await _game.RunTurnAsync(alice, turn: 2);
 
         // CR 514.2 — after cleanup, control reverts and the haste grant ends.
         bear.Controller.Should().BeSameAs(bob, "control reverts to the owner at cleanup (CR 514.2)");
@@ -133,22 +104,17 @@ public class TemporaryControlChangeEffectTests
     [Fact]
     public void TargetLeavesPlay_PruneFiresRevert_NoThrow()
     {
-        var continuous = new ContinuousEffectsService();
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
+        var continuous = _game.Services.Effects;
+        var alice = _game.Alice;
+        var bob = _game.Bob;
 
-        var bear = new Creature("Bear", "1G", 2, 2)
-        {
-            Owner = bob, Controller = bob, Zone = ZoneType.Battlefield,
-            ActiveEffects = continuous,
-        };
-        bob.Zones.Battlefield.AddCard(bear);
+        var bear = _game.Place(bob, new Creature("Bear", "1G", 2, 2));
 
         continuous.Register(new TemporaryControlChangeEffect(bear, alice));
         bear.Controller.Should().BeSameAs(alice);
 
         // Creature dies before cleanup → effect goes inactive → Prune drops it.
-        bear.SetZone(ZoneType.Graveyard);
+        _game.Services.Zones.MoveCard(bear, ZoneType.Battlefield, ZoneType.Graveyard);
         continuous.Prune();
 
         // Reverting control on a permanent that has left the battlefield is a

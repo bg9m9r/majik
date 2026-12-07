@@ -57,7 +57,7 @@ namespace Majik.Core.SourceGen;
 [Generator(LanguageNames.CSharp)]
 public sealed class NamedCardFactoryGenerator : IIncrementalGenerator
 {
-    private const string AttributeFullName = "Majik.Core.CardData.Factories.CardNameAttribute";
+    private const string AttributeFullName = "Majik.Core.CardData.CardNameAttribute";
 
     private const string DispatcherNamespace = "Majik.Core.CardData";
 

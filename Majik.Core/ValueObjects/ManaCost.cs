@@ -336,6 +336,18 @@ public class ManaCost : IEquatable<ManaCost>
         return ParseColor(s[0]);
     }
 
+    /// <summary>One mana of <paramref name="color"/> ("add one mana of any
+    /// color", CR 106.1b). A value that is not one of the five colours gives
+    /// green: "any color" is a colour, never generic or colourless.</summary>
+    public static ManaCost OneOf(ManaColor color) => Parse(color switch
+    {
+        ManaColor.White => "W",
+        ManaColor.Blue => "U",
+        ManaColor.Black => "B",
+        ManaColor.Red => "R",
+        _ => "G",
+    });
+
     /// <summary>
     /// Zero mana cost. Singleton — ManaCost is immutable and value-equal, so a
     /// shared instance is indistinguishable from a fresh one (Zero is on the

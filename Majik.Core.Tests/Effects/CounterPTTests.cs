@@ -2,14 +2,17 @@ using FluentAssertions;
 using Majik.Core.Counters;
 using Majik.Core.Effects;
 using Xunit;
+using Majik.TestSupport;
 using Creature = Majik.Core.Cards.Creature;
 
 public class CounterPTTests
 {
+    private readonly TestGame _game = new();
+
     [Fact]
     public void PlusOnePlusOne_BoostsPT()
     {
-        var svc = new ContinuousEffectsService();
+        var svc = _game.Services.Effects;
         var bear = new Creature("Bear", "1G", 2, 2) { ActiveEffects = svc };
         bear.Counters.Add(CounterType.PlusOnePlusOne, 3);
 
@@ -20,7 +23,7 @@ public class CounterPTTests
     [Fact]
     public void MinusOneMinusOne_ReducesPT()
     {
-        var svc = new ContinuousEffectsService();
+        var svc = _game.Services.Effects;
         var bear = new Creature("Bear", "1G", 2, 2) { ActiveEffects = svc };
         bear.Counters.Add(CounterType.MinusOneMinusOne, 1);
 
@@ -31,7 +34,7 @@ public class CounterPTTests
     [Fact]
     public void BothCounters_NetEffectApplied_BeforeSBACancellation()
     {
-        var svc = new ContinuousEffectsService();
+        var svc = _game.Services.Effects;
         var bear = new Creature("Bear", "1G", 2, 2) { ActiveEffects = svc };
         bear.Counters.Add(CounterType.PlusOnePlusOne, 3);
         bear.Counters.Add(CounterType.MinusOneMinusOne, 1);

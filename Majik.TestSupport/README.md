@@ -33,6 +33,7 @@ deck), nothing shuffled and no opening hand.
 | Two seats; a third to fifth | `new TestGame()`; `new TestGame(carol: new(), dave: new(), erin: new())` (`Players[3]`, `Players[4]`) |
 | Life totals, deck (top first), sideboard | `new TestGame(alice: new(Deck: ["Mountain"]), bob: new(Life: 3))` |
 | A format other than Modern | `new TestGame(format: GameFormat.Legacy)` |
+| A Commander game (40 life; the commanders start in the command zone) | `new TestGame(format: GameFormat.Commander, alice: new(Commanders: ["Isamaru, Hound of Konda"]), bob: new(Commanders: […]))`; `CommandersOf(player)` |
 | A card already in a zone | `Place(player, card, zone)`; `Place(player, "Card Name", zone)` |
 | A card that enters now (event, replacements, triggers, summoning sickness) | `Enter(player, card)`; `Enter(player, "Card Name")` |
 | A spell already on the stack | `PushSpell(controller, card, effects…)` |
@@ -109,7 +110,7 @@ ceilings in `BannedApiBaselineTests`.
   the zone service makes the move, so `Zone = ZoneType.Battlefield` and
   `SetZone` are ignored for the battlefield, graveyard, exile and library. A test
   that kept such a line can pass without testing anything. A new one does not
-  compile (`bg9m9r/majik#4665`); one in a file you migrate is still counted in the
+  compile (`Majik-Gaming-LLC/majik#4665`); one in a file you migrate is still counted in the
   baseline, so remove every one, and when a migrated test asserts that something
   did *not* happen, check that the card is in the zone the test thinks it is in.
 - **`Zones.X.AddCard` is a real move** in a game: it announces, replaces and

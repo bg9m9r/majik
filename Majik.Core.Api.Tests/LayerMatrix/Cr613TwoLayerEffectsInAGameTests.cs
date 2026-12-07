@@ -91,8 +91,9 @@ public sealed class Cr613TwoLayerEffectsInAGameTests
         t.Problems.Should().BeEmpty();
         controllerDuring.Should().Be(t.Alice.Id);
         (during!.Power, during.Toughness).Should().Be((4, 2));
-        ExpectedFailure.Because(LayerIssues.WhispersNoHaste, () =>
-            KeywordsOf(during).Should().Contain("Haste"));
+        // #4648 — the card binds by its own builder, which grants the haste
+        // (CR 702.10), now that no template accounts for its whole text (#4730).
+        KeywordsOf(during).Should().Contain("Haste");
         controllerAfter.Should().Be(t.Bob.Id);
         (after!.Power, after.Toughness).Should().Be((2, 2));
         KeywordsOf(after).Should().NotContain("Haste");

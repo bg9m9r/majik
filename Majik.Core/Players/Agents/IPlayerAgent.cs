@@ -145,7 +145,7 @@ public interface IPlayerAgent
     /// choose-a-player family. The calling effect pre-filters
     /// <paramref name="candidates"/> to the legal set (typically the resolving
     /// player's opponents, read off the live
-    /// <see cref="Majik.Core.CardData.Factories.ContextOpponents"/> enumeration,
+    /// <see cref="Majik.Core.CardData.ContextOpponents"/> enumeration,
     /// CR 102.1 / 800.4a). The agent picks exactly one.
     /// <para>
     /// In the two-player matches the engine ships there is only one opponent, so

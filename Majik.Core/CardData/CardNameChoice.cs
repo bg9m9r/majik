@@ -343,7 +343,7 @@ public sealed class ChooseCardNameReplacement : IReplacementEffect<ZoneMoveInten
         // "look at an opponent's hand, then choose any card name": the chooser
         // picks whose hand (CR 102.3).
         var opponent = _lookAtHand
-            ? await Factories.ContextOpponents.ChooseAsync(
+            ? await ContextOpponents.ChooseAsync(
                 _players(), chooser, ctx.AgentFor(chooser), ctx.Game,
                 $"{_card.Name}: choose an opponent whose hand to look at", ct: ctx.Ct).ConfigureAwait(false)
             : null;
