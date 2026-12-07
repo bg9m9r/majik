@@ -335,6 +335,13 @@ public partial class Card : ICard
     /// </summary>
     public int ZoneChangeCount { get; private set; }
 
+    /// <summary>
+    /// CR 400.7 — this object: the card as the incarnation it is now. A
+    /// reference held past a zone change resolves to null through
+    /// <see cref="Majik.Core.Game.Game.TryGet(ObjectRef)"/>.
+    /// </summary>
+    public ObjectRef Ref => new(InstanceId, ZoneChangeCount);
+
     public ZoneType Zone
     {
         get => _zone;
