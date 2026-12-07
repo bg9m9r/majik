@@ -124,7 +124,14 @@ public class AbilityActivator
             sorcerySpeed: ability.IsSorcerySpeed,
             canActivateCheck: sourceAbility?.CanActivateCheck,
             canActivateCheckCtx: sourceAbility?.CanActivateCheckCtx,
-            damageDivision: sourceAbility?.DamageDivision);
+            damageDivision: sourceAbility?.DamageDivision)
+        {
+            Label = sourceAbility?.Label,
+        };
+        // CR 400.7 — the object its source is as the ability goes on the stack
+        // (after the costs: a source sacrificed or exiled for them has moved).
+        activatedAbility.SetSourceZoneChangesWhenActivated(
+            (ability.Source as Majik.Core.Cards.Card)?.ZoneChangeCount);
         if (sourceAbility != null && sourceAbility.ChosenTargets.Count > 0)
         {
             activatedAbility.SetChosenTargets(sourceAbility.ChosenTargets);

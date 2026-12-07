@@ -30,9 +30,7 @@ namespace Majik.Core.CardData.Factories;
 ///   additively stamped (CR 301.1 / 302.1 — Artifact Vehicle multi-type
 ///   pattern; mirrors <see cref="EsikasChariotFactory"/> /
 ///   <see cref="SmugglersCopterFactory"/>). Base P/T is the printed 0/4
-///   (Bankbuster's crewed body) so <see cref="CardData.Vehicles.CrewAction"/>
-///   ships those values through <see cref="Majik.Core.Effects.VehicleCrewEffect"/>
-///   when crewed.
+///   (Bankbuster's crewed body).
 /// - <b>ETB — three charge counters</b> (CR 121 / CR 122 — counters; the
 ///   "enters with" phrasing is a CR 614.1d-style ETB replacement in
 ///   official rules, but Bankbuster never interacts with the
@@ -56,10 +54,9 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="CounterType.Charge"/> remain, a Powerstone artifact token
 ///   is created via <see cref="TokenFactory.CreatePowerstone"/> under the
 ///   activator's control.
-/// - <b>Crew 2</b> (CR 702.122): surfaced as structural data on
-///   <see cref="CrewCost"/>; callers route through
-///   <see cref="CardData.Vehicles.CrewAction.Crew"/> exactly as every
-///   other Vehicle MVP does.
+/// - <b>Crew 2</b> (CR 702.122): <see cref="CrewCost"/>, paid through the
+///   activated ability <see cref="Majik.Core.Keywords.CrewAndSaddle"/> adds
+///   from the printed keyword line (<c>KeywordBinder</c>).
 ///
 /// ## Deferred (v1 gaps)
 ///
@@ -73,9 +70,6 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="Majik.Core.ValueObjects.ManaPool"/> per-slot provenance
 ///   work. Until then, Powerstone mana effectively pays anything — same
 ///   v1 gap shared with Cavern of Souls / Eldrazi Temple.
-/// - <b>Crew as an activated ability</b>: kept as structural data; tests
-///   call <see cref="CardData.Vehicles.CrewAction.Crew"/> directly, same
-///   shape as the rest of the Vehicle MVP.
 /// </summary>
 [CardName("Reckoner Bankbuster")]
 public static class ReckonerBankbusterFactory

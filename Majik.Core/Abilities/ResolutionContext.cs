@@ -95,6 +95,13 @@ public sealed record ResolutionContext(
     public int? SourceZoneChangesWhenTriggered { get; init; }
 
     /// <summary>
+    /// CR 400.7 — the same stamp for a resolving ACTIVATED ability
+    /// (<see cref="ActivatedAbility.SourceZoneChangesWhenActivated"/>). Null on
+    /// every other path.
+    /// </summary>
+    public int? SourceZoneChangesWhenActivated { get; init; }
+
+    /// <summary>
     /// CR 400.7 / 610.3c — whether <paramref name="source"/> is still the
     /// object the resolving ability triggered for: on the battlefield, and not
     /// moved since (a permanent flickered in response is back as a new object).

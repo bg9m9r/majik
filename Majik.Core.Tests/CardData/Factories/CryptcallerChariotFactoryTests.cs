@@ -2,7 +2,6 @@ using System.Linq;
 using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.CardData.Factories;
-using Majik.Core.CardData.Vehicles;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Combat;
@@ -25,7 +24,7 @@ namespace Majik.Core.Tests.CardData.Factories;
 /// - Tokens enter tapped (CR 111.6) and are black 2/2 Zombies (CR 105 / 111.4).
 /// - Lands count too (no nonland gate — CR 701.8).
 /// - Opponent discards do NOT mint tokens ("you discard" — CR 109.5).
-/// - Crew 2 (CR 702.122) promotes the vehicle to a 5/5 creature.
+/// - Crew is proven in real games (CrewInAGameTests).
 ///
 /// (Dispatch + well-formedness are covered for every implemented card by
 /// CardFactoryContractTests — no dispatch test here.)
@@ -52,8 +51,7 @@ public class CryptcallerChariotFactoryTests
         card.HasType(CardType.Artifact).Should().BeTrue(
             "Cryptcaller Chariot is an Artifact (CR 301.1 / 302.1 — Artifact Vehicle)");
         card.HasType(CardType.Creature).Should().BeTrue(
-            "v1 vehicle shell is a Creature so CrewAction can flow P/T through " +
-            "VehicleCrewEffect");
+            "the v1 vehicle shell is a creature (bg9m9r/majik#4056)");
         card.HasSubtype(CardSubtype.Vehicle).Should().BeTrue(
             "Vehicle subtype required for CR 702.122 crew");
         CombatAbilities.HasMenace(card).Should().BeTrue(
@@ -151,40 +149,5 @@ public class CryptcallerChariotFactoryTests
         Zombies(_alice).Should().BeEmpty(
             "'you discard' (CR 109.5) — an opponent's discard does not create tokens");
         Zombies(_bob).Should().BeEmpty();
-    }
-
-    // -----------------------------------------------------------------------
-    // Crew 2 (CR 702.122)
-    // -----------------------------------------------------------------------
-
-    [Fact]
-    public void CryptcallerChariot_Crew2_PromotesToCreatureUntilEndOfTurn()
-    {
-        var effects = new ContinuousEffectsService();
-        var chariot = CryptcallerChariotFactory.Create(_alice);
-        chariot.ActiveEffects = effects;
-        chariot.HasSummoningSickness = false;
-
-        var crew = new Creature("Zombie", "", 2, 2)
-        {
-            Owner = _alice,
-            Controller = _alice,
-            HasSummoningSickness = false,
-        };
-
-        var result = CrewAction.Crew(
-            chariot,
-            crewCost: CryptcallerChariotFactory.CrewCost,
-            vehiclePower: CryptcallerChariotFactory.VehiclePower,
-            vehicleToughness: CryptcallerChariotFactory.VehicleToughness,
-            new[] { crew },
-            effects);
-
-        result.Success.Should().BeTrue("2 power is enough to crew 2 (CR 702.122)");
-        crew.IsTapped.Should().BeTrue("crewmates tap to crew (CR 702.122)");
-        chariot.Power.Should().Be(5,
-            "VehicleCrewEffect ships base power 5 through Layer 7b");
-        chariot.Toughness.Should().Be(5,
-            "VehicleCrewEffect ships base toughness 5 through Layer 7b");
     }
 }
