@@ -91,7 +91,7 @@ public class KrangMasterMindTests
 
     private Creature WireKrang(Player owner)
     {
-        var krang = KrangMasterMindFactory.Create(owner, _effects, _bus, triggers: null);
+        var krang = KrangMasterMindFactory.Create(owner);
         krang.ActiveEffects = _effects;
         return krang;
     }
@@ -324,7 +324,7 @@ public class KrangMasterMindTests
     }
 
     // -----------------------------------------------------------------------
-    // 5. Variable power (Layer PT_Cda) — "+1/+0 for each other artifact"
+    // 5. Variable power (Layer 7c) — "+1/+0 for each other artifact"
     // -----------------------------------------------------------------------
 
     [Fact]
@@ -385,14 +385,14 @@ public class KrangMasterMindTests
     }
 
     [Fact]
-    public void Power_CdaInactiveOffBattlefield_ReturnsBasePower()
+    public void Power_OffBattlefield_ReturnsBasePower()
     {
         var krang = WireKrang(_alice);
-        // Krang is in library (not battlefield) — CDA IsActive() returns false;
-        // Creature.Power falls back to BasePower.
+        // Krang is in library (not battlefield): the ability functions only on
+        // the battlefield (CR 113.6).
         krang.Zone.Should().NotBe(ZoneType.Battlefield);
 
         krang.Power.Should().Be(KrangMasterMindFactory.PrintedPower,
-            "off-battlefield the CDA is inactive; Power returns the printed base value");
+            "off the battlefield the ability does not function");
     }
 }

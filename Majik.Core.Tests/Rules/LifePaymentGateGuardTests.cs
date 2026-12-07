@@ -44,7 +44,6 @@ public sealed class LifePaymentGateGuardTests
     private static readonly HashSet<string> NotAPayment = new(StringComparer.Ordinal)
     {
         "CardData/Factories/BezaTheBoundingSpringFactory.cs",      // an opponent has more life
-        "CardData/Factories/DeathsShadowFactory.cs",               // P/T from life
         "CardData/Factories/GatherTheTownsfolkFactory.cs",         // fateful hour (5 or less)
         "CardData/Factories/PeculiarLighthouseFactory.cs",         // life threshold
         "CardData/Factories/PreacherOfTheSchismFactory.cs",        // most life

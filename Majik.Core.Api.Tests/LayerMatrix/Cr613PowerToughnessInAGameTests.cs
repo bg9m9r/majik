@@ -165,7 +165,8 @@ public sealed class Cr613PowerToughnessInAGameTests
 
         t.Problems.Should().BeEmpty();
         (afterReanimate!.Power, afterReanimate.Toughness).Should().Be((1, 1), "the second animation has the later timestamp (CR 613.7)");
-        // Today the manland's own 1/1 wins over Tezzeret's later 5/5.
+        // Today Tezzeret's -1 cannot target the animated Inkmoth: "target artifact" reads
+        // printed types (#4482), so the later set is never made.
         ExpectedFailure.Because(LayerIssues.SetBaseTimestamp, () =>
             (afterTez!.Power, afterTez.Toughness).Should().Be((5, 5), "Tezzeret's -1 is later than the animation (CR 613.7)"));
     }
