@@ -109,6 +109,13 @@ public static class TargetCollection
             return collected;
         }
 
+        // CR 109.5 / 603.3d — "you" and "an opponent" in a request are read
+        // for the player choosing. The trigger drain's context is the active
+        // player's, so a non-active player's trigger would otherwise offer
+        // that player's pool (Seal Away flashed in on the opponent's turn),
+        // and the resolution recheck (CR 608.2b) would then reject the pick.
+        if (chooser is not null) ctx = ctx.AsSeenBy(chooser);
+
         foreach (var req in requests)
         {
             // Resolve any lazy CandidateGatherer against the live ctx. When the

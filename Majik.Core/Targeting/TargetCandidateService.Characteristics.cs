@@ -198,7 +198,9 @@ public static partial class TargetCandidateService
         if (!MeetsStateRiders(o, c, description)) return false;
         if (o is not Majik.Core.Spells.ISpell && CardManaValueRider(description, x) is { } mv && !mv(c)) return false;
         if (o is not Majik.Core.Spells.ISpell && KeywordAbilityRider(description) is { } kw && !kw(c)) return false;
-        if (o is not Majik.Core.Spells.ISpell && SubtypeRider(description) is { } sub && !sub(c)) return false;
+        // #4403 — CR 205.3: a subtype named on a spell target ("target Aura
+        // spell", "target Elf spell") is the spell's subtype, as on a permanent.
+        if (SubtypeRider(description) is { } sub && !sub(c)) return false;
         if (o is not Majik.Core.Spells.ISpell && PowerToughnessRider(description) is { } pt && !pt(c)) return false;
         return true;
     }
