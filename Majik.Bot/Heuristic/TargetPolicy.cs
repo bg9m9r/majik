@@ -1,15 +1,22 @@
 using Majik.Bot.Diagnostics;
 using Majik.Core.Cards;
+using Majik.Core.Combat;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Spells;
+using Majik.Core.Stack;
+using Majik.Core.ValueObjects;
 
 namespace Majik.Bot.Heuristic;
 
 /// <summary>
-/// Picks targets for a TargetRequest. v1: from the legal candidate set,
-/// prefer opponent's highest-power creatures. If no creatures, prefer
-/// the opponent themselves; otherwise pick the first candidate.
+/// Picks targets for a TargetRequest. One score ranks every candidate, for a
+/// cast and for a spell copy's new targets alike. When the spell's text says
+/// whether it helps or harms its target (<see cref="TargetEffect"/>), the bot's
+/// own objects score well for a help and the opponent's for a harm. Otherwise:
+/// prefer opponent's highest-power creatures, then the opponent themselves,
+/// then the first candidate.
 /// </summary>
 public static class TargetPolicy
 {
@@ -17,7 +24,14 @@ public static class TargetPolicy
         GameContext ctx, Player self, TargetRequest request,
         IBotDecisionSink? sink = null)
     {
-        if (request.LegalCandidates.Count == 0 || request.CandidatesSynthesized)
+        if (request.CopyRetarget is { } copy)
+            return PickNewTargets(ctx, self, request, copy, sink);
+
+        var effect = EffectOfSpellBeingCast(ctx, self, request);
+        // A synthesized pool's label defaults all aim at the opponent: a spell
+        // that helps its target is ranked within the pool instead.
+        var labelDefaults = request.CandidatesSynthesized && effect.Polarity != TargetPolarity.Beneficial;
+        if (request.LegalCandidates.Count == 0 || labelDefaults)
         {
             // Empty candidate pool + a REQUIRED target: card binders that lack a
             // candidate-gathering pass (e.g. the damage-any spell templates build
@@ -36,7 +50,7 @@ public static class TargetPolicy
 
         // Score every candidate so we can both rank-pick and emit alternatives.
         var scored = request.LegalCandidates
-            .Select(c => (candidate: c, score: Score(c, self)))
+            .Select(c => (candidate: c, score: Score(c, self, effect)))
             .OrderByDescending(s => s.score)
             .ToList();
 
@@ -45,6 +59,52 @@ public static class TargetPolicy
 
         EmitDecision(ctx, self, request, chosen, scored, sink);
         return chosen;
+    }
+
+    /// <summary>CR 601.2c — the effect of the target requirement being chosen
+    /// for the spell the bot is casting; unknown outside a cast.</summary>
+    private static TargetEffect EffectOfSpellBeingCast(GameContext ctx, Player self, TargetRequest request) =>
+        ctx.Stack.BeingCast.LastOrDefault(c => ReferenceEquals(c.Caster, self)) is { } cast
+            ? TargetEffect.Of(cast.Card, request, request.RequirementIndex, request.RequirementCount)
+            : TargetEffect.Unknown;
+
+    /// <summary>
+    /// CR 707.10c / 115.7 — new targets for a spell copy's slot, or none to
+    /// keep the ones it has. A current target is replaced only by an offered
+    /// candidate that scores strictly higher; a current target no longer
+    /// offered is worth nothing. Nothing changes when the spell's text does not
+    /// say whether it helps or harms.
+    /// </summary>
+    private static IReadOnlyList<object> PickNewTargets(
+        GameContext ctx, Player self, TargetRequest request, SpellCopyRetarget copy,
+        IBotDecisionSink? sink)
+    {
+        var effect = TargetEffect.Of(copy.Card, request, copy.Slot, copy.SlotCount);
+        if (effect.Polarity == TargetPolarity.Unknown) return Array.Empty<object>();
+
+        bool Offered(object o) => request.LegalCandidates.Any(c => ReferenceEquals(c, o));
+        double Worth(object o) => Offered(o) ? Score(o, self, effect) : 0;
+
+        var scored = request.LegalCandidates
+            .Select(c => (candidate: c, score: Score(c, self, effect)))
+            .OrderByDescending(s => s.score)
+            .ToList();
+        var picks = copy.CurrentTargets.ToList();
+        var changed = false;
+        foreach (var (candidate, score) in scored)
+        {
+            if (picks.Count == 0) break;
+            if (picks.Any(p => ReferenceEquals(p, candidate))) continue;
+            var worst = Enumerable.Range(0, picks.Count).MinBy(i => Worth(picks[i]));
+            if (score <= Worth(picks[worst])) break;
+            picks[worst] = candidate;
+            changed = true;
+        }
+
+        // The answer names the whole slot, so every target in it must be offered.
+        if (!changed || !picks.All(Offered)) return Array.Empty<object>();
+        EmitDecision(ctx, self, request, picks, scored, sink);
+        return picks;
     }
 
     private static void EmitDecision(
@@ -147,8 +207,11 @@ public static class TargetPolicy
         _ => c.GetType().Name,
     };
 
-    private static double Score(object candidate, Player self)
+    private static double Score(object candidate, Player self, TargetEffect effect)
     {
+        if (effect.Polarity != TargetPolarity.Unknown)
+            return ScoreForEffect(candidate, self, effect);
+
         if (candidate is Creature crt)
         {
             var ownedBySelf = ReferenceEquals(crt.Controller ?? crt.Owner, self);
@@ -158,4 +221,38 @@ public static class TargetPolicy
             return 5;
         return 0;
     }
+
+    /// <summary>The wrong side's object is -100; the right side's is positive,
+    /// or 0 when the effect would do nothing to it.</summary>
+    private static double ScoreForEffect(object candidate, Player self, TargetEffect effect)
+    {
+        var target = candidate is StackEntry entry ? entry.Object : candidate;
+        var controller = target switch
+        {
+            Player p => p,
+            ICard c => c.Controller ?? c.Owner,
+            IStackObject o => o.Controller,
+            _ => null,
+        };
+        var harmful = effect.Polarity == TargetPolarity.Harmful;
+        if (ReferenceEquals(controller, self) == harmful) return -100;
+
+        return target switch
+        {
+            // Lethal damage to the opponent beats anything on the board.
+            Player p when harmful && effect.Damage > 0 && p.LifeTotal <= effect.Damage => 10_000,
+            Player => 5,
+            // Damage the creature survives is worth less than the same to the face.
+            Creature c when harmful && effect.Damage > 0
+                && (CombatAbilities.HasIndestructible(c) || c.Toughness - c.Damage > effect.Damage) => 1,
+            Creature c => Math.Max(1, c.Power * 10 + c.Toughness),
+            // CR 701.5b — countering what can't be countered does nothing.
+            ISpell s when effect.Counters && !TargetPoolDefaults.IsCounterable(s) => 0,
+            ISpell s => 10 + ManaValue(s.Card),
+            ICard c => 1 + ManaValue(c),
+            _ => 0,
+        };
+    }
+
+    private static int ManaValue(ICard card) => ManaCost.Parse(card.ManaCost ?? "").TotalValue;
 }
