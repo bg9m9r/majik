@@ -36,8 +36,11 @@ public sealed record GameOptions
     public bool RouteThroughNamedFactories { get; init; } = FactoryRouting.RouteThroughNamedFactories;
 
     /// <summary>Test seam: lands this game builds from their text
-    /// (<see cref="LandsBuiltByDefinition.BuildFromTextFor"/>).</summary>
-    internal IReadOnlySet<string> LandsBuiltFromText { get; init; } = LandsBuiltByDefinition.BuiltFromTextOnThisFlow;
+    /// (<see cref="LandsBuiltByDefinition.BuildFromTextFor"/>). The game's own
+    /// set: a game shares no collection with another, a simulated copy of it
+    /// included (#4148).</summary>
+    internal IReadOnlySet<string> LandsBuiltFromText { get; init; } =
+        new HashSet<string>(LandsBuiltByDefinition.BuiltFromTextOnThisFlow, StringComparer.Ordinal);
 
     /// <summary>Watchers attached to the game as it is built.</summary>
     public IReadOnlyList<IGameObserver> Observers { get; init; } = Array.Empty<IGameObserver>();
