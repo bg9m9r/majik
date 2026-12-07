@@ -76,7 +76,9 @@ public static class FieldOfTheDeadFactory
     public static Land Create(CardBuildContext ctx)
     {
         ArgumentNullException.ThrowIfNull(ctx);
-        return ctx.ReplacementsForTheGame(bus => Create(ctx.Owner, bus, triggers: null, ctx.Services.Zones));
+        // Enters tapped applies as the card enters, so it is registered for the
+        // game (CR 614.1c, 614.12).
+        return Create(ctx.Owner, ctx.Services.Replacements, triggers: null, ctx.Services.Zones);
     }
 
     /// <summary>
