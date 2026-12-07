@@ -1,0 +1,211 @@
+using System.Reflection;
+using System.Runtime.ExceptionServices;
+using Majik.Core.Abilities;
+using Majik.Core.Api;
+using Majik.Core.Cards;
+using Majik.Core.Domain.DomainEvents;
+using Majik.Core.Events;
+using Majik.Core.Game;
+using Majik.Core.Players;
+using Majik.Core.Players.Agents;
+
+namespace Majik.Bot.Tests.Invariants;
+
+/// <summary>
+/// Runs the invariants over one game, from outside the engine: it listens to the
+/// game's events and wraps each seat's agent (<see cref="Watch"/>), so nothing
+/// of it exists in the engine or the shipped bot and a release build pays
+/// nothing for it. Check points: every priority window (so after every action,
+/// resolution and the state-based action pass that follows), every step end and
+/// the end of the game. Read-only: an invariant that throws becomes a
+/// <c>checker</c> violation and never reaches the game.
+/// </summary>
+public sealed class InvariantMonitor
+{
+    /// <summary>One game keeps at most this many instances of one key.</summary>
+    private const int PerKeyLimit = 25;
+
+    private readonly IReadOnlyList<IInvariant> _invariants;
+    private readonly InvariantContext _game;
+    private readonly Dictionary<(string Key, string Subject), InvariantViolation> _violations = new();
+    private readonly Dictionary<string, int> _perKey = new(StringComparer.Ordinal);
+    private TakenAction? _pending;
+    private int _turn;
+
+    /// <summary>Create after the decks and sideboards are in the game and before it starts.</summary>
+    public InvariantMonitor(GameFacade facade, IReadOnlyList<IInvariant>? invariants = null)
+    {
+        _invariants = invariants ?? InvariantCatalog.ForOneGame();
+        var players = new[] { facade.Alice, facade.Bob };
+        var cards = new Dictionary<Guid, (string, Player)>();
+        foreach (var p in players)
+            foreach (var zone in InvariantContext.Zones)
+                foreach (var card in p.Zones.GetZone(zone).GetCards())
+                    cards[card.InstanceId] = (card.Name, p);
+        _game = new InvariantContext { Facade = facade, Players = players, StartingCards = cards };
+        facade.EventBus.SubscribeAll(OnEvent);
+    }
+
+    /// <summary>Check points run, for tests that must know the checker ran.</summary>
+    public int ChecksRun { get; private set; }
+
+    /// <summary>Each distinct (key, subject) once, in the order first seen.</summary>
+    public IReadOnlyList<InvariantViolation> Violations => _violations.Values.ToList();
+
+    /// <summary><paramref name="agent"/> for <paramref name="seat"/>, answering
+    /// exactly as before, with the monitor looking on.</summary>
+    public IPlayerAgent Watch(IPlayerAgent agent, Player seat)
+    {
+        var proxy = DispatchProxy.Create<IPlayerAgent, SeatProxy>();
+        var seatProxy = (SeatProxy)(object)proxy;
+        seatProxy.Monitor = this;
+        seatProxy.Inner = agent;
+        seatProxy.Seat = seat;
+        return proxy;
+    }
+
+    /// <summary>The game task is over (won, drawn, faulted or timed out).</summary>
+    public void GameEnded() => Run(CheckPoint.GameEnd);
+
+    private bool GameIsOver => _game.Players.Count(p => !p.HasLost) <= 1;
+
+    private void OnEvent(GameEvent e)
+    {
+        switch (e)
+        {
+            case TurnStartedEvent turn:
+                _turn = turn.TurnNumber;
+                break;
+            case StepStartedEvent step:
+                // CR 500.2 — the step before this one has ended.
+                if (_game.Step is not null && !GameIsOver) Run(CheckPoint.StepEnd);
+                _game.Step = step.StepType;
+                _game.Turn = _turn;
+                break;
+            case SpellCastEvent cast when _pending is { Action: PriorityAction.CastSpell } p:
+                if (Is(cast.Spell.Card, p.Card)) (p.Announced, p.SpellWasCast) = (true, true);
+                break;
+            case AbilityActivatedEvent activated when _pending is
+                { Action: PriorityAction.ActivateAbility or PriorityAction.ActivateLoyaltyAbility } p:
+                if (ReferenceEquals(activated.Ability.Source, p.Card)) p.Announced = true;
+                break;
+            case ManaAbilityActivatedEvent mana when _pending is { Action: PriorityAction.ActivateManaAbility } p:
+                if (ReferenceEquals(mana.Source, p.Card)) p.Announced = true;
+                break;
+            case CardMovedEvent { ToZone: Majik.Core.Zones.ZoneType.Battlefield } moved when _pending is { } p:
+                if (Is(moved.Card, p.Card)) p.EnteredBattlefield = true;
+                break;
+        }
+    }
+
+    /// <summary>The same card, or a face standing for it (CR 712.8a).</summary>
+    private static bool Is(ICard? moved, ICard? chosen) =>
+        moved is not null && chosen is not null
+        && (ReferenceEquals(moved, chosen) || (moved is Card face && ReferenceEquals(face.BackFaceOf, chosen)));
+
+    private void AtPriority(GameContext ctx)
+    {
+        _game.Stack = ctx.Stack;
+        _game.Turn = ctx.TurnNumber;
+        _game.Step = ctx.CurrentPhase;
+        Run(CheckPoint.Priority);
+    }
+
+    private void Chose(Player seat, GameContext ctx, PriorityAction action, bool byChaos)
+    {
+        var card = action switch
+        {
+            PriorityAction.PlayLand land => land.Land,
+            PriorityAction.CastSpell cast => cast.Card,
+            PriorityAction.ActivateAbility a => a.Ability.Source as ICard,
+            PriorityAction.ActivateLoyaltyAbility l => l.Ability.Source,
+            PriorityAction.ActivateManaAbility m => m.Source,
+            _ => null,
+        };
+        if (action is PriorityAction.PassAction) return;
+        var lands = _game.Facade.LandDrops;
+        _pending = new TakenAction
+        {
+            Actor = ctx.Self,
+            Action = action,
+            ByChaos = byChaos,
+            Card = card,
+            ZoneBefore = card?.Zone,
+            Turn = ctx.TurnNumber,
+            Step = ctx.CurrentPhase,
+            OwnTurn = ReferenceEquals(ctx.ActivePlayer, ctx.Self),
+            StackWasEmpty = ctx.Stack.IsEmpty,
+            LandPlaysAllowed = lands.EffectiveMaxLandDropsThisTurn(seat),
+            LandPlaysCounted = lands.DropsUsedThisTurn(seat),
+        };
+    }
+
+    private void Reversed(string reason) => _pending?.Reversals.Add(reason);
+
+    private void Run(CheckPoint point)
+    {
+        ChecksRun++;
+        _game.Point = point;
+        // A game ended by the action itself has nothing left to judge it by.
+        _game.CompletedAction = GameIsOver ? null : _pending;
+        _pending = null;
+        foreach (var invariant in _invariants)
+        {
+            if ((invariant.When & point) == 0) continue;
+            try
+            {
+                foreach (var finding in invariant.Check(_game)) Record(invariant.Rule, finding);
+            }
+            catch (Exception ex)
+            {
+                Record("checker", new Finding($"{invariant.GetType().Name}|{ex.GetType().Name}", ex.GetType().Name, ex.Message));
+            }
+        }
+        _game.CompletedAction = null;
+    }
+
+    private void Record(string rule, Finding finding)
+    {
+        var key = $"{rule}|{finding.Kind}";
+        if (_violations.ContainsKey((key, finding.Subject))) return;
+        var count = _perKey.GetValueOrDefault(key);
+        if (count >= PerKeyLimit) return;
+        _perKey[key] = count + 1;
+        _violations[(key, finding.Subject)] = new InvariantViolation(
+            rule, finding.Kind, _game.Turn, _game.Step?.ToString() ?? "pre-game", finding.Detail);
+    }
+
+    /// <summary>Forwards every <see cref="IPlayerAgent"/> member, default
+    /// implementations included, to the seat's real agent.</summary>
+    public class SeatProxy : DispatchProxy
+    {
+        internal InvariantMonitor Monitor = null!;
+        internal IPlayerAgent Inner = null!;
+        internal Player Seat = null!;
+
+        protected override object? Invoke(MethodInfo? method, object?[]? args)
+        {
+            if (method!.Name == nameof(IPlayerAgent.ChoosePriorityActionAsync))
+                return PriorityAsync((GameContext)args![0]!, (CancellationToken)args[1]!);
+            if (method.Name == nameof(IPlayerAgent.NotifyActionReversed))
+                Monitor.Reversed((string)args![0]!);
+            try
+            {
+                return method.Invoke(Inner, args);
+            }
+            catch (TargetInvocationException e) when (e.InnerException != null)
+            {
+                ExceptionDispatchInfo.Capture(e.InnerException).Throw();
+                throw;
+            }
+        }
+
+        private async Task<PriorityAction> PriorityAsync(GameContext ctx, CancellationToken ct)
+        {
+            Monitor.AtPriority(ctx);
+            var action = await Inner.ChoosePriorityActionAsync(ctx, ct).ConfigureAwait(false);
+            Monitor.Chose(Seat, ctx, action, Inner is ChaosAgent);
+            return action;
+        }
+    }
+}

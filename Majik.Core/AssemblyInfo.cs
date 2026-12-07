@@ -8,4 +8,6 @@ using System.Runtime.CompilerServices;
 [assembly: InternalsVisibleTo("Majik.Core.Api.Tests")]
 [assembly: InternalsVisibleTo("Majik.Core.Tests")]
 [assembly: InternalsVisibleTo("Majik.Console")]
+// The invariant checker (#4465) reads which card a back-face object stands for.
+[assembly: InternalsVisibleTo("Majik.Bot.Tests")]
 [assembly: InternalsVisibleTo("Majik.Bot.Tests.Integration")]

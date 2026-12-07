@@ -168,7 +168,7 @@ public static class DelverOfSecretsFactory
             effects: new IEffect[] { upkeepEffect },
             activeZones: new[] { ZoneType.Battlefield });
 
-        card.AddAbility(trigger);
+        card.AddFrontFaceAbility(trigger);
 
         // Live registration with TriggerManager so the bus actually surfaces
         // the trigger as pending when an Upkeep step starts.

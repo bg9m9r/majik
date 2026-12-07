@@ -38,7 +38,20 @@ public static class UnimplementedCards
         ["Murktide Regent"] = new(4424, "This creature enters with a +1/+1 counter on it for each instant and sorcery card exiled with it."),
         // #4412 — the factory implements older wording (pay 3 life, sorcery timing, enters tapped).
         ["Wishclaw Talisman"] = new(4412, "{1}, {T}, Remove a wish counter from this artifact: Search your library for a card, put it into your hand, then shuffle. An opponent gains control of this artifact. Activate only during your turn."),
+        // #3685 — neither printed trigger is built; nothing transforms it.
+        ["Ajani, Nacatl Pariah"] = new(3685, "When Ajani enters, create a 2/1 white Cat Warrior creature token."),
+        // #4461 — a transforming card's planeswalker back face has no loyalty abilities.
+        ["Tamiyo, Inquisitive Student"] = new(4461, "+2: Until your next turn, whenever a creature attacks you or a planeswalker you control, it gets -1/-0 until end of turn."),
+        ["Ral, Monsoon Mage"] = new(4461, "+1: Until your next turn, instant and sorcery spells you cast cost {1} less to cast."),
     };
+
+    /// <summary>The <see cref="Lines"/> entry for <paramref name="name"/>; a
+    /// transforming card's "Front // Back" pool row is refused by its front
+    /// face's name, the name it has outside the battlefield (CR 712.8a).</summary>
+    public static bool TryGetLine(string name, out Gap gap) =>
+        Lines.TryGetValue(name, out gap!)
+        || (name.IndexOf(" // ", StringComparison.Ordinal) is var i and > 0
+            && Lines.TryGetValue(name[..i], out gap!));
 
     /// <summary>
     /// Ways to cast (or, for ninjutsu, to put onto the battlefield) that are
