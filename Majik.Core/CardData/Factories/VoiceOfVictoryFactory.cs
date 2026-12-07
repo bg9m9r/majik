@@ -89,7 +89,7 @@ public static class VoiceOfVictoryFactory
         ArgumentNullException.ThrowIfNull(ctx);
         var s = ctx.Services;
         var card = Create(ctx.Owner);
-        ctx.WhileOnBattlefield(card, () =>
+        ctx.RestrictCastingWhileOnBattlefield(card, () =>
         {
             var token = new object();
             var me = CardBuildContext.ControllerOf(card);

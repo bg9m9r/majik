@@ -79,7 +79,7 @@ public static class GaddockTeegFactory
     {
         ArgumentNullException.ThrowIfNull(ctx);
         var card = Create(ctx.Owner, eventBus: null);
-        ctx.WhileOnBattlefield(card, () =>
+        ctx.RestrictCastingWhileOnBattlefield(card, () =>
         {
             var restriction = new GaddockTeegCastRestrictionEffect(card, ctx.Services.EventBus);
             restriction.Attach();
