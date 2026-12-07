@@ -86,6 +86,19 @@ public sealed class ReplacementOrderingTests
     }
 
     [Fact]
+    public void AMoveThatCannotAsk_TakesTheOrderBestForTheAffectedPlayer()
+    {
+        var bus = new ReplacementBus();
+        var asked = Ask(bus, 1);
+        bus.Register(Rewrite<LifeGainIntent>(i => i with { Amount = i.Amount * 2 }));
+        bus.Register(Rewrite<LifeGainIntent>(i => i with { Amount = i.Amount + 1 }));
+
+        bus.ApplyWithoutChoices(new LifeGainIntent(_alice, 3))!.Amount.Should().Be(8);
+
+        asked.Should().BeEmpty();
+    }
+
+    [Fact]
     public void TryingTheOrders_UsesUpNoPreventionShield()
     {
         var bus = new ReplacementBus();
