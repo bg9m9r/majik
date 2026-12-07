@@ -335,7 +335,7 @@ public static class IntiSeneschalOfTheSunFactory
             // is the discarder.
             if (e.FromZone != ZoneType.Hand) return false;
             if (e.ToZone != ZoneType.Graveyard) return false;
-            if (!ReferenceEquals(e.Card.Owner, card.Controller ?? owner)) return false;
+            if (!ReferenceEquals(e.ArrivedCard.Owner, card.Controller ?? owner)) return false;
             return true;
         });
 

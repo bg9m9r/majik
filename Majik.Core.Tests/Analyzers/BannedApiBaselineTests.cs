@@ -242,6 +242,20 @@ public sealed class BannedApiBaselineTests
             .Should().Be(Majik.Core.Analyzers.CardKeyedTableAnalyzer.Table);
     }
 
+    /// <summary>#4458 — MJKB07 finds the move event by metadata name and reports
+    /// nothing when it is missing, so a rename would lift the ban silently.</summary>
+    [Fact]
+    public void DestinationCardAnalyzer_NamesResolve()
+    {
+        var core = typeof(Majik.Core.Cards.Card).Assembly;
+        var moved = core.GetType(Majik.Core.Analyzers.DestinationCardAnalyzer.Event)!;
+
+        new[] { "Card", "ToZone", "ArrivedCard", "DepartedCard" }.Where(p => moved.GetProperty(p) is null)
+            .Should().BeEmpty();
+        core.GetType(Majik.Core.Analyzers.DestinationCardAnalyzer.Zones)!
+            .GetField("Battlefield").Should().NotBeNull();
+    }
+
     /// <summary>
     /// The baseline is the only way to allow a use. A <c>#pragma</c>, a
     /// <c>[SuppressMessage]</c>, a <c>NoWarn</c> or an editorconfig severity

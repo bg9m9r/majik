@@ -546,31 +546,17 @@ public class Permanent : Card
 
     /// <summary>
     /// CR 708.8 — a face-down permanent turned face up is the same permanent:
-    /// the card it represented takes over its status (tapped, counters,
-    /// damage, summoning sickness, timestamp, regeneration shields, the
-    /// deathtouch mark). Called by
+    /// the card it represented takes over its object as a whole, so all of its
+    /// status comes with it, whatever <see cref="PermanentState"/> holds. Only
+    /// the links that name the C# object are pointed at the card. Called by
     /// <see cref="Services.ZoneService.TurnFaceUpInPlace"/> only.
     /// </summary>
     internal void TakeOverStatusFrom(Permanent faceDown)
     {
-        State.IsTapped = faceDown.State.IsTapped;
-        Counters.Clear();
-        foreach (var (type, n) in faceDown.Counters.All)
-            if (n > 0) Counters.Add(type, n);
-        State.HasSummoningSickness = faceDown.State.HasSummoningSickness;
-        State.EnteredBattlefieldTimestamp = faceDown.State.EnteredBattlefieldTimestamp;
-        State.RegenerationShields = faceDown.State.RegenerationShields;
-        State.MarkedDamage = faceDown.State.MarkedDamage;
-        State.DealtDeathtouchDamage = faceDown.State.DealtDeathtouchDamage;
-        // Still the same permanent: what was attached to it stays attached
-        // (Cryptic Coat on the creature it cloaked), and so does it.
-        foreach (var attached in faceDown.Attachments.ToList()) attached.AttachTo(this);
-        if (faceDown.AttachedTo is { } host)
-        {
-            faceDown.Unattach();
-            AttachTo(host);
-        }
+        TakeObjectOf(faceDown);
+        State.MoveLinks(faceDown, this);
         ActiveEffects?.BumpGeneration();
+        faceDown.ActiveEffects?.BumpGeneration();
     }
 
     /// <summary>

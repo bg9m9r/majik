@@ -229,7 +229,7 @@ public static class BloodchiefAscensionFactory
         // on owner catches mills (library → graveyard) and exile /
         // hand → graveyard paths too.
         var ctrl = card.Controller ?? owner;
-        var graveOwner = e.Card.Owner;
+        var graveOwner = e.ArrivedCard.Owner;
         if (graveOwner == null || ReferenceEquals(graveOwner, ctrl)) return null;
         return graveOwner;
     }

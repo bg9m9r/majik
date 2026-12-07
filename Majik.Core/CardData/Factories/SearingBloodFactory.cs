@@ -152,7 +152,7 @@ public static class SearingBloodFactory
             source: target,
             controller: controllerAtResolution,
             condition: new EventTriggerCondition<CardMovedEvent>(
-                (e, _) => ReferenceEquals(e.Card, target)
+                (e, _) => ReferenceEquals(e.DepartedCard, target)
                           && e.FromZone == ZoneType.Battlefield
                           && e.ToZone == ZoneType.Graveyard
                           && e.Timestamp > resolvedAt),

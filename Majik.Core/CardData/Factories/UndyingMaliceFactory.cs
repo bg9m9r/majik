@@ -138,7 +138,7 @@ public static class UndyingMaliceFactory
     {
         // CR 700.4 — "dies" = Battlefield → Graveyard for this creature.
         var condition = new EventTriggerCondition<CardMovedEvent>((e, _) =>
-            ReferenceEquals(e.Card, source)
+            ReferenceEquals(e.DepartedCard, source)
             && e.FromZone == ZoneType.Battlefield
             && e.ToZone == ZoneType.Graveyard);
 
