@@ -9,16 +9,18 @@ using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.ValueObjects;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.SpellTemplates.Templates.Bespoke;
 
 [Trait("Color", "R")]
 public class SacrificeCostTemplateTests
 {
-    private static SpellBindContext Ctx(string text) =>
+    private readonly TestGame _game = new();
+    private SpellBindContext Ctx(string text) =>
         new(new CardEntity { Name = "X", OracleText = text },
-            new Player("A", 20), _ => _,
-            new ContinuousEffectsService(), null);
+            _game.Alice, _ => _,
+            _game.Services.Effects, null);
 
     [Fact]
     public void BloodForBones_MatchesOracle()
@@ -107,8 +109,8 @@ public class SacrificeCostTemplateTests
     {
         var entity = new CardEntity { Name = name, OracleText = oracle };
         var def = Majik.Core.CardData.OracleSpellBinder.Bind(
-            entity, new Player("A", 20), o => o,
-            effects: new ContinuousEffectsService(),
+            entity, _game.Alice, o => o,
+            effects: _game.Services.Effects,
             stack: null);
         def.Should().NotBeNull(
             $"{name} (oracle: {oracle}) should bind through the live OracleSpellBinder registry");
@@ -149,13 +151,13 @@ public class SacrificeCostTemplateTests
     [Fact]
     public void KuldothaRebirth_Resolve_CreatesThreeRedGoblinTokens()
     {
-        var caster = new Player("A", 20);
+        var caster = _game.Alice;
         caster.Zones.Battlefield.GetCards().Should().BeEmpty();
 
         var def = new KuldothaRebirthTemplate().TryBind(
             new SpellBindContext(
                 new CardEntity { Name = "Kuldotha Rebirth", OracleText = KuldothaOracle },
-                caster, o => o, new ContinuousEffectsService(), null));
+                caster, o => o, _game.Services.Effects, null));
         def.Should().NotBeNull();
 
         var chosen = new Majik.Core.Game.ChosenSpellParams(
@@ -183,8 +185,8 @@ public class SacrificeCostTemplateTests
     {
         var entity = new CardEntity { Name = "Kuldotha Rebirth", OracleText = KuldothaOracle };
         var def = Majik.Core.CardData.OracleSpellBinder.Bind(
-            entity, new Player("A", 20), o => o,
-            effects: new ContinuousEffectsService(), stack: null);
+            entity, _game.Alice, o => o,
+            effects: _game.Services.Effects, stack: null);
 
         def.Should().NotBeNull("Kuldotha Rebirth must bind via the live OracleSpellBinder registry");
         def!.AdditionalCostsOrEmpty.Should().ContainSingle()

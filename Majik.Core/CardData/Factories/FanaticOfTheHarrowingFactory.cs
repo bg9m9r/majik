@@ -112,11 +112,7 @@ public static class FanaticOfTheHarrowingFactory
         // ----------------------------------------------------------------
         var etbEffect = new Effect(
             $"{CardName}: each player discards a card; if you discarded one this way, draw a card",
-            ctx =>
-            {
-                Resolve(ctx.Controller, ctx.Game?.AllPlayers, agent);
-                return ValueTask.CompletedTask;
-            });
+            ctx => ResolveAsync(ctx.Controller, ctx.Game?.AllPlayers, agent));
 
         var etbTrigger = new TriggeredAbility(
             source: card,
@@ -135,7 +131,7 @@ public static class FanaticOfTheHarrowingFactory
     // Resolution body — CR 701.8 (each player discards) + CR 603 conditional
     // rider (if YOU discarded this way, draw a card).
     // -----------------------------------------------------------------------
-    private static void Resolve(
+    private static async ValueTask ResolveAsync(
         Player controller,
         IReadOnlyList<Player>? players,
         IPlayerAgent? agentOverride)
@@ -153,7 +149,7 @@ public static class FanaticOfTheHarrowingFactory
             // registered in AgentRegistry (mirrors PlaguecrafterFactory).
             var agent = agentOverride ?? AgentRegistry.Get(pl);
 
-            var discarded = DiscardOfTheirChoice(pl, agent);
+            var discarded = await DiscardOfTheirChoiceAsync(pl, agent).ConfigureAwait(false);
             if (discarded && ReferenceEquals(pl, controller))
             {
                 controllerDiscarded = true;
@@ -174,7 +170,7 @@ public static class FanaticOfTheHarrowingFactory
     /// (agent-driven, deterministic first-card fallback). Returns
     /// <see langword="true"/> when a card was actually discarded.
     /// </summary>
-    private static bool DiscardOfTheirChoice(Player player, IPlayerAgent? agent)
+    private static async ValueTask<bool> DiscardOfTheirChoiceAsync(Player player, IPlayerAgent? agent)
     {
         var hand = player.Zones.Hand.GetCards().ToList();
         if (hand.Count == 0) return false; // can't discard.
@@ -182,9 +178,9 @@ public static class FanaticOfTheHarrowingFactory
         ICard pick;
         if (agent != null)
         {
-            var chosen = agent
+            var chosen = await agent
                 .ChooseFromHandAsync(player, hand.Cast<ICard>().ToList(), BotIntent.Discard)
-                .GetAwaiter().GetResult();
+                .ConfigureAwait(false);
             pick = (chosen != null && chosen.Zone == ZoneType.Hand) ? chosen : hand[0];
         }
         else

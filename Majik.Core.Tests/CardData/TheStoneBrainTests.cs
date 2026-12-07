@@ -5,9 +5,12 @@ using Majik.Core.CardData.Factories;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Costs;
+using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
+using Majik.TestSupport;
+using Moq;
 using Xunit;
 
 namespace Majik.Core.Tests.CardData;
@@ -47,6 +50,31 @@ public class TheStoneBrainTests
         agent.QueueCardName(name);
         var ctx = new ResolutionContext(_alice, agent, null, new IReadOnlyList<object>[] { new object[] { _bob } });
         foreach (var e in ab.Effects) await e.ExecuteAsync(ctx);
+    }
+
+    // #4614 — the resolution waits for the name. It was an async lambda given to
+    // an Action, so the ability finished while the controller was still asked.
+    [Fact]
+    public async Task TheStoneBrain_IsStillResolving_UntilTheNameIsChosen()
+    {
+        var game = new TestGame();
+        var brain = game.Place(game.Alice, "The Stone Brain", ZoneType.Battlefield);
+        var bolt = game.Place(game.Bob, "Lightning Bolt", ZoneType.Graveyard);
+        var answer = new TaskCompletionSource<string>();
+        var seat = new Mock<IPlayerAgent>();
+        seat.Setup(a => a.ChooseCardNameAsync(
+                It.IsAny<GameContext?>(), It.IsAny<CardNameRequest>(), It.IsAny<CancellationToken>()))
+            .Returns(answer.Task);
+        var ctx = new ResolutionContext(
+            game.Alice, seat.Object, null, new IReadOnlyList<object>[] { new object[] { game.Bob } });
+
+        var resolution = brain.Abilities.OfType<ActivatedAbility>().Single().Effects.Single()
+            .ExecuteAsync(ctx).AsTask();
+
+        resolution.IsCompleted.Should().BeFalse("the name is chosen as it resolves (CR 608.2d)");
+        answer.SetResult("Lightning Bolt");
+        await resolution;
+        bolt.Zone.Should().Be(ZoneType.Exile);
     }
 
     private static Instant Bolt(Player owner, ZoneType zone)

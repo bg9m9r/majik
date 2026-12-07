@@ -100,7 +100,7 @@ public class GameOverHaltsResolutionTests
             // engine: sweep SBAs before each priority grant and after each
             // resolution, so the lethal spell's life loss formally marks Bob
             // lost (CR 704.5a) before anything else happens.
-            checkStateBasedActions: () => sba.CheckStateBasedActions(
+            checkStateBasedActions: () => sba.CheckStateBasedActionsAsync(
                 players,
                 players.SelectMany(p => p.Zones.Battlefield.GetCards()).ToList()));
 
@@ -163,7 +163,7 @@ public class GameOverHaltsResolutionTests
             { [alice] = aliceAgent, [bob] = bobAgent },
             () => 1, () => StepStateType.PreCombatMain,
             new LandDropTracker(),
-            checkStateBasedActions: () => sba.CheckStateBasedActions(
+            checkStateBasedActions: () => sba.CheckStateBasedActionsAsync(
                 players,
                 players.SelectMany(p => p.Zones.Battlefield.GetCards()).ToList()));
 

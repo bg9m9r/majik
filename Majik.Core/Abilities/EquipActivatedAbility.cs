@@ -45,7 +45,7 @@ namespace Majik.Core.Abilities;
 /// </list>
 ///
 /// <para>
-/// On <see cref="Resolve"/>, the Equipment <see cref="ActivatedAbility.Source"/>
+/// On resolution, the Equipment <see cref="ActivatedAbility.Source"/>
 /// is attached (CR 701.3) to the chosen target via <see cref="Permanent.AttachTo"/>;
 /// if it was already attached to a different creature, the move is automatic
 /// (Permanent.AttachTo calls Unattach() first).

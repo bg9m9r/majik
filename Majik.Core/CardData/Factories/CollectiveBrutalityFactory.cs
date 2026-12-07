@@ -207,7 +207,7 @@ public static class CollectiveBrutalityFactory
         Func<object, object> resolver,
         IPlayerAgent? agent,
         IEventBus? eventBus) =>
-        Effect.WithContext("Collective Brutality — opponent reveals hand; discard an instant/sorcery", rc =>
+        new Effect("Collective Brutality — opponent reveals hand; discard an instant/sorcery", async rc =>
         {
             if (p.Targets.Count <= ModeDiscard) return;
             var slot = p.Targets[ModeDiscard];
@@ -226,9 +226,9 @@ public static class CollectiveBrutalityFactory
             ICard? pick = null;
             if (agent != null)
             {
-                pick = agent
+                pick = await agent
                     .ChooseFromHandAsync(victim, eligible, BotIntent.HandHate)
-                    .GetAwaiter().GetResult();
+                    .ConfigureAwait(false);
                 if (pick == null
                     || pick.Zone != ZoneType.Hand
                     || !(pick.HasType(CardType.Instant) || pick.HasType(CardType.Sorcery))

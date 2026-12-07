@@ -64,7 +64,7 @@ public static class MistbindCliqueFactory
     /// ETB triggered ability is attached but not registered. Suitable for
     /// shape / dispatcher tests; the ETB effect can still be driven
     /// manually via <see cref="TriggeredAbility.SetChosenTargets"/> +
-    /// <see cref="IEffect.Execute"/>.
+    /// <see cref="IEffect.ExecuteAsync"/>.
     /// </summary>
     public static Creature Create(Player owner) =>
         Create(owner, triggers: null);

@@ -7,6 +7,7 @@ using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.Definitions;
 
@@ -27,8 +28,9 @@ namespace Majik.Core.Tests.CardData.Definitions;
 /// </summary>
 public class JsonDealDamageToTriggeringPlayerTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     // Ash Zealot shape — "Whenever a player casts a spell from a graveyard,
     // this creature deals 3 damage to that player."
@@ -74,9 +76,8 @@ public class JsonDealDamageToTriggeringPlayerTests
         string json, TriggerManager triggers)
     {
         var def = CardDefinitionLoader.FromJson(json);
-        var card = (Permanent)CardDefinitionFactory.Build(def, _alice);
-        _alice.Zones.Battlefield.AddCard(card);
-        card.SetZone(ZoneType.Battlefield);
+        var card = (Permanent)CardDefinitionFactory.Build(def, _alice, _game.Services.Replacements, _game.Services.Effects);
+        _game.Place(_alice, card);
         var ability = card.Abilities.OfType<TriggeredAbility>().Single();
         triggers.RegisterTriggeredAbility(ability);
         return (ability, card);
@@ -112,9 +113,9 @@ public class JsonDealDamageToTriggeringPlayerTests
     [Fact]
     public void OpponentCastsFromGraveyard_Deals3ToThatPlayer()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
         BuildAndRegister(GraveyardPunisherJson, triggers);
 
         bus.Publish(GraveyardCast(_bob));
@@ -132,9 +133,9 @@ public class JsonDealDamageToTriggeringPlayerTests
     {
         // CR 700.6 — "a player" is unrestricted; the trigger's own controller
         // casting from THEIR graveyard still bounces the damage onto themselves.
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
         BuildAndRegister(GraveyardPunisherJson, triggers);
 
         bus.Publish(GraveyardCast(_alice));
@@ -149,9 +150,9 @@ public class JsonDealDamageToTriggeringPlayerTests
     [Fact]
     public void SpellCastFromHand_DoesNotTrigger()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
         BuildAndRegister(GraveyardPunisherJson, triggers);
 
         bus.Publish(HandCast(_bob, "{R}"));
@@ -167,9 +168,9 @@ public class JsonDealDamageToTriggeringPlayerTests
     [Fact]
     public void CheapSpellCast_Deals2ToThatPlayer()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
         BuildAndRegister(CheapSpellPunisherJson, triggers);
 
         // MV 1 <= 3 — fires.
@@ -185,9 +186,9 @@ public class JsonDealDamageToTriggeringPlayerTests
     [Fact]
     public void ExpensiveSpellCast_DoesNotTrigger()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
         BuildAndRegister(CheapSpellPunisherJson, triggers);
 
         // MV 4 > 3 — the cap excludes it (CR 202.3).
@@ -204,7 +205,7 @@ public class JsonDealDamageToTriggeringPlayerTests
     [Fact]
     public void Verb_IsUntargeted_NoTargetRequest()
     {
-        var triggers = new TriggerManager(new Majik.Core.Stack.Stack(new EventBus()), new EventBus());
+        var triggers = _game.Services.Triggers;
         var (ability, _) = BuildAndRegister(GraveyardPunisherJson, triggers);
 
         ability.TargetRequests.Should().BeEmpty(
@@ -214,9 +215,9 @@ public class JsonDealDamageToTriggeringPlayerTests
     [Fact]
     public void TriggeringPlayer_StampedOnAbility_AtConditionMatch()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
         var (ability, _) = BuildAndRegister(GraveyardPunisherJson, triggers);
 
         bus.Publish(GraveyardCast(_bob));

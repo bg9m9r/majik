@@ -11,6 +11,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.SpellTemplates.Templates.Misc;
 
@@ -27,17 +28,15 @@ namespace Majik.Core.Tests.CardData.SpellTemplates.Templates.Misc;
 [Trait("Color", "B")]
 public class EdictSacrificeTemplateBusTests
 {
-    private static Creature SeedCreature(Player owner, string name)
+    private readonly TestGame _game = new(carol: new());
+    private Creature SeedCreature(Player owner, string name)
     {
         var c = new Creature(name, "{1}{G}", 2, 2);
-        c.SetOwner(owner);
-        c.SetController(owner);
-        owner.Zones.Battlefield.AddCard(c);
-        c.SetZone(ZoneType.Battlefield);
+        _game.Place(owner, c);
         return c;
     }
 
-    private static SpellBindContext Ctx(string name, string text, Player caster, IEventBus? bus)
+    private SpellBindContext Ctx(string name, string text, Player caster, IEventBus? bus)
         => new(new CardEntity { Name = name, OracleText = text },
             caster, o => o, Effects: null, Stack: null,
             Replacements: null, Triggers: null, EventBus: bus);
@@ -45,11 +44,11 @@ public class EdictSacrificeTemplateBusTests
     [Fact]
     public void TargetPlayerSacrifices_WithEventBus_PublishesEvent_CreditingTarget()
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
+        var alice = _game.Alice;
+        var bob = _game.Bob;
         var bear = SeedCreature(bob, "Runeclaw Bear");
 
-        var bus = new EventBus();
+        var bus = _game.Services.EventBus;
         var sacrificed = new List<PermanentSacrificedEvent>();
         bus.Subscribe<PermanentSacrificedEvent>(ev => sacrificed.Add(ev));
 
@@ -74,15 +73,15 @@ public class EdictSacrificeTemplateBusTests
     [Fact]
     public void EachOpponentSacrifices_WithEventBus_PublishesEvent_PerOpponent()
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
-        var carol = new Player("Carol", 20);
+        var alice = _game.Alice;
+        var bob = _game.Bob;
+        var carol = _game.Carol;
         var bobBear = SeedCreature(bob, "Runeclaw Bear");
         var carolBear = SeedCreature(carol, "Grizzly Bears");
         // Alice (the caster) is excluded from "each opponent".
         var aliceBear = SeedCreature(alice, "Centaur Courser");
 
-        var bus = new EventBus();
+        var bus = _game.Services.EventBus;
         var sacrificed = new List<PermanentSacrificedEvent>();
         bus.Subscribe<PermanentSacrificedEvent>(ev => sacrificed.Add(ev));
 
@@ -110,8 +109,8 @@ public class EdictSacrificeTemplateBusTests
     [Fact]
     public void TargetPlayerSacrifices_NoEventBus_StillSacrifices_PublishesNothing()
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
+        var alice = _game.Alice;
+        var bob = _game.Bob;
         var bear = SeedCreature(bob, "Runeclaw Bear");
 
         var template = new TargetPlayerSacrificesCreatureTemplate();

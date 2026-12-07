@@ -1,3 +1,4 @@
 # #4467 — the funnels and layered reads that must use the raw member: symbol<TAB>file<TAB>reason.
 new GameDriver	GameFacade.cs	the facade starts the driver of the game GameBuilder built for it
+Task.Result	RemoteAgent.cs	the continuation of the answer task reads that completed task: nothing blocks
 new PriorityLoop	GameFacade.cs	the facade's priority round over its game's own services (CR 117)

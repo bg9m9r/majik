@@ -30,14 +30,6 @@ public class StackResolver
     }
 
     /// <summary>
-    /// Resolve the top object on the stack (synchronous shim over
-    /// <see cref="ResolveTopAsync"/>; CR 608). Retained so callers not yet
-    /// converted to the async driver keep working.
-    /// </summary>
-    public IStackObject? ResolveTop(Majik.Core.Stack.Stack stack)
-        => ResolveTopAsync(stack).GetAwaiter().GetResult();
-
-    /// <summary>
     /// PLAN 01 — resolve the top object on the stack on the async path
     /// (CR 608). The CR 603.4 intervening-if recheck and the CR 608.2b
     /// target-legality recheck stay SYNCHRONOUS and run before the await, so
@@ -369,13 +361,6 @@ public class StackResolver
 
         return !stack.IsEmpty;
     }
-
-    /// <summary>
-    /// Resolve all objects on the stack (used for testing/debugging).
-    /// Synchronous shim over <see cref="ResolveAllAsync"/>.
-    /// </summary>
-    public void ResolveAll(Majik.Core.Stack.Stack stack)
-        => ResolveAllAsync(stack).GetAwaiter().GetResult();
 
     /// <summary>
     /// PLAN 01 — resolve every object on the stack on the async path, one at

@@ -70,7 +70,7 @@ public sealed class PriorityLoop
     // exactly preserving prior callers. CR 704.4 / 117.5 ordering: this runs
     // BEFORE the trigger drain (_asyncTriggerDrain) so SBAs fire, then any
     // pending triggers go on the stack, then the player gets priority.
-    private readonly Action? _checkStateBasedActions;
+    private readonly Func<ValueTask<bool>>? _checkStateBasedActions;
     private readonly Func<Majik.Core.Cards.ICard, Player, SpellDefinition?>? _spellDefinitions;
     private readonly Func<Player, Majik.Core.Cards.ICard, GameContext, CancellationToken, Task<bool>>? _castWithoutPayingManaCost;
     // Where a LoopSafetyNet trip is published. Null in harnesses without a bus.
@@ -95,7 +95,7 @@ public sealed class PriorityLoop
         Func<GameContext, bool>? isPassOnlyDeadWindow = null,
         Func<Player, GameContext, CancellationToken, Task>? asyncTriggerDrain = null,
         Func<TurnState?>? turnStateAccessor = null,
-        Action? checkStateBasedActions = null,
+        Func<ValueTask<bool>>? checkStateBasedActions = null,
         Majik.Core.Events.IEventBus? eventBus = null,
         Func<Majik.Core.Cards.ICard, Player, SpellDefinition?>? spellDefinitions = null,
         Func<Player, Majik.Core.Cards.ICard, GameContext, CancellationToken, Task<bool>>? castWithoutPayingManaCost = null)
@@ -178,13 +178,19 @@ public sealed class PriorityLoop
     {
         _activePlayer = activePlayer;
         _priority.InitializeForPhase(activePlayer);
-        _checkStateBasedActions?.Invoke();
+        await CheckStateBasedActionsAsync().ConfigureAwait(false);
         if (_asyncTriggerDrain != null)
         {
             await _asyncTriggerDrain(activePlayer, MakeContext(activePlayer, activePlayer), ct).ConfigureAwait(false);
         }
         _priority.GivePriority(actor);
         return await ApplyActionAsync(actor, action, MakeContext(actor, activePlayer), ct).ConfigureAwait(false);
+    }
+
+    // CR 704 — no-op when the loop was built without a check.
+    private async ValueTask CheckStateBasedActionsAsync()
+    {
+        if (_checkStateBasedActions is { } check) await check().ConfigureAwait(false);
     }
 
     private async Task RunStepAsync(
@@ -220,7 +226,7 @@ public sealed class PriorityLoop
                 // toughness by a noncombat effect is in the graveyard before
                 // this window's holder can act. No-op when not wired (legacy
                 // unit harnesses).
-                _checkStateBasedActions?.Invoke();
+                await CheckStateBasedActionsAsync().ConfigureAwait(false);
 
                 // CR 104.1 / 104.2a — the game ends IMMEDIATELY when at most
                 // one player remains (in a two-player game, the survivor wins
@@ -411,7 +417,7 @@ public sealed class PriorityLoop
             // here keeps the death tightly coupled to the resolution that
             // caused it, and matches the 704.3 "repeat until none apply" point
             // right after a game event). The SBA service loops internally.
-            _checkStateBasedActions?.Invoke();
+            await CheckStateBasedActionsAsync().ConfigureAwait(false);
 
             // CR 104.1 / 104.2a — the resolution just performed (plus the SBA
             // sweep) may have ended the game (lethal burn, a drain trigger,

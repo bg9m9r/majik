@@ -10,6 +10,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.StateMachine;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.Definitions;
 
@@ -33,51 +34,38 @@ namespace Majik.Core.Tests.CardData.Definitions;
 /// 701.13 (graveyard routing).
 /// </para>
 /// </summary>
-public class JsonLookTopNOneToHandRestToGraveyardEffectTests : IDisposable
+public class JsonLookTopNOneToHandRestToGraveyardEffectTests
 {
-    private readonly EventBus _bus = new();
-    private readonly Majik.Core.Stack.Stack _stack;
+    private readonly TestGame _game = new();
+    private IEventBus _bus => _game.Services.EventBus;
+    private Majik.Core.Stack.Stack _stack => _game.Services.Stack;
     private readonly SpellCastFlow _flow;
-    private readonly Majik.Core.Services.ZoneService _zones;
-    private readonly Majik.Core.Services.StackResolver _resolver;
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private Majik.Core.Services.ZoneService _zones => _game.Services.Zones;
+    private Majik.Core.Services.StackResolver _resolver => _game.Services.Resolver;
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     public JsonLookTopNOneToHandRestToGraveyardEffectTests()
     {
-        AgentRegistry.Clear();
-        Majik.Core.Services.ZoneServiceRegistry.Clear();
-        _stack = new Majik.Core.Stack.Stack(_bus);
-        _zones = new Majik.Core.Services.ZoneService(_bus);
         _flow = new SpellCastFlow(_stack, _zones, _bus);
-        _resolver = new Majik.Core.Services.StackResolver(_bus, _zones);
-    }
-
-    public void Dispose()
-    {
-        AgentRegistry.Clear();
-        Majik.Core.Services.ZoneServiceRegistry.Clear();
     }
 
     private GameContext NewContext() =>
-        new(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
+        _game.Context(_alice);
 
     private void SeedLibrary(params string[] topToBottom)
     {
         foreach (var name in topToBottom)
         {
-            var c = new Land(name) { Owner = _alice, Zone = ZoneType.Library };
-            _alice.Zones.Library.AddCard(c);
+            _game.Place(_alice, new Land(name), ZoneType.Library);
         }
     }
 
     private Sorcery CastSpell(string name, string manaCost)
     {
         var card = new Sorcery(name, manaCost);
-        card.SetOwner(_alice);
+        _game.Place(_alice, card, ZoneType.Hand);
         card.SetController(_alice);
-        card.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(card);
         return card;
     }
 
@@ -85,7 +73,7 @@ public class JsonLookTopNOneToHandRestToGraveyardEffectTests : IDisposable
     {
         agent.QueueTargets(System.Array.Empty<object>());
         agent.QueueMana(ManaPayment.Empty);
-        AgentRegistry.Set(_alice, agent);
+        _game.SetAgent(_alice, agent);
         await _flow.CastAsync(_alice, card, def, agent, NewContext(), alternativeCost: null);
         _resolver.ResolveTop(_stack);
     }

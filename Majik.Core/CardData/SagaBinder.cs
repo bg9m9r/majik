@@ -92,21 +92,21 @@ public static class SagaBinder
         var finalChapter = ParseFinalChapter(text);
         if (finalChapter < 1) finalChapter = 3; // safe default
 
-        Action<int> onChapter = card.Name switch
+        Func<int, ValueTask> onChapter = card.Name switch
         {
-            "Urza's Saga" => MakeUrzasSagaChapterHandler(perm, effects, zones),
+            "Urza's Saga" => SagaState.Immediate(MakeUrzasSagaChapterHandler(perm, effects, zones)),
             "Fable of the Mirror-Breaker"
                 or "Fable of the Mirror-Breaker // Reflection of Kiki-Jiki"
                 => MakeFableChapterHandler(perm, zones, triggers, eventBus, fableRummageChoice),
             "The Legend of Roku"
                 or "The Legend of Roku // Avatar Roku"
-                => MakeRokuChapterHandler(perm, zones, triggers, eventBus, rokuColorChoice),
+                => SagaState.Immediate(MakeRokuChapterHandler(perm, zones, triggers, eventBus, rokuColorChoice)),
             "The Restoration of Eiganjo"
                 or "The Restoration of Eiganjo // Architect of Restoration"
                 => MakeEiganjoChapterHandler(perm, zones, triggers, eventBus),
             "The Huntsman's Redemption"
                 => MakeHuntsmansRedemptionChapterHandler(perm, zones, effects),
-            _ => _ => { /* generic saga — no-op effect, state still ticks */ },
+            _ => _ => ValueTask.CompletedTask, // generic saga: no effect, the state still ticks
         };
 
         // CR 714.2b — when a TriggerManager is supplied, the chapter ability
@@ -217,12 +217,12 @@ public static class SagaBinder
     ///     <see cref="SagaState"/> is cleared so the generic Saga-sacrifice
     ///     SBA (CR 704.5r) does not fire on the transformed permanent.
     /// </summary>
-    private static Action<int> MakeFableChapterHandler(
+    private static Func<int, ValueTask> MakeFableChapterHandler(
         Permanent perm,
         ZoneService? zones,
         Majik.Core.Abilities.TriggerManager? triggers,
         IEventBus? eventBus,
-        Func<int>? rummageChoice) => chapter =>
+        Func<int>? rummageChoice) => async chapter =>
     {
         var controller = perm.Controller ?? perm.Owner!;
         switch (chapter)
@@ -231,7 +231,7 @@ public static class SagaBinder
                 FableCreateGoblinToken(controller, zones, triggers);
                 break;
             case 2:
-                FableRummage(controller, rummageChoice);
+                await FableRummageAsync(controller, rummageChoice).ConfigureAwait(false);
                 break;
             case 3:
                 FableTransform(perm, controller, zones, triggers);
@@ -302,7 +302,7 @@ public static class SagaBinder
     /// opt-out).</item>
     /// </list>
     /// </summary>
-    private static void FableRummage(Player player, Func<int>? rummageChoice)
+    private static async ValueTask FableRummageAsync(Player player, Func<int>? rummageChoice)
     {
         // Explicit count override (tests / bespoke wiring) — discard the front
         // N and draw N. Preserves the established count-based contract.
@@ -325,9 +325,9 @@ public static class SagaBinder
             var hand = player.Zones.Hand.GetCards().ToList();
             if (hand.Count == 0) break;
 
-            var pick = agent?
+            var pick = agent is null ? null : await agent
                 .ChooseFromHandAsync(player, hand, Majik.Core.Cards.BotIntent.Discard)
-                .GetAwaiter().GetResult();
+                .ConfigureAwait(false);
             if (pick == null) break; // declined → honour "you may", stop.
 
             player.Zones.Hand.RemoveCard(pick);
@@ -545,11 +545,11 @@ public static class SagaBinder
     ///     <see cref="SagaState"/> is cleared so the generic Saga-sacrifice SBA
     ///     (CR 704.5r) does not fire on the transformed creature.
     /// </summary>
-    private static Action<int> MakeEiganjoChapterHandler(
+    private static Func<int, ValueTask> MakeEiganjoChapterHandler(
         Permanent perm,
         ZoneService? zones,
         Majik.Core.Abilities.TriggerManager? triggers,
-        IEventBus? eventBus) => chapter =>
+        IEventBus? eventBus) => async chapter =>
     {
         var controller = perm.Controller ?? perm.Owner!;
         switch (chapter)
@@ -558,7 +558,7 @@ public static class SagaBinder
                 EiganjoTutorBasicPlains(controller, zones);
                 break;
             case 2:
-                EiganjoDiscardThenReanimate(controller, zones);
+                await EiganjoDiscardThenReanimateAsync(controller, zones).ConfigureAwait(false);
                 break;
             case 3:
                 EiganjoTransform(perm, controller, zones, eventBus, triggers);
@@ -606,7 +606,7 @@ public static class SagaBinder
     /// returns the first eligible permanent card (mv ≤ 2) from the graveyard
     /// to the battlefield tapped (CR 110.5 — enters tapped via
     /// <see cref="Permanent.Tap"/> after ETB).</summary>
-    private static void EiganjoDiscardThenReanimate(Player controller, ZoneService? zones)
+    private static async ValueTask EiganjoDiscardThenReanimateAsync(Player controller, ZoneService? zones)
     {
         var hand = controller.Zones.Hand.GetCards().ToList();
         Card? discard = null;
@@ -615,9 +615,9 @@ public static class SagaBinder
             var agent = Majik.Core.Players.Agents.AgentRegistry.Get(controller);
             // No agent → safe "may" opt-out (never auto-discards). With an
             // agent, declining (null) honours the "you may".
-            discard = agent?
+            discard = agent is null ? null : await agent
                 .ChooseFromHandAsync(controller, hand, Majik.Core.Cards.BotIntent.Discard)
-                .GetAwaiter().GetResult() as Card;
+                .ConfigureAwait(false) as Card;
         }
 
         if (discard == null) return; // "you may" declined → "when you do" never fires.
@@ -717,10 +717,10 @@ public static class SagaBinder
     /// Saga-sacrifice SBA (CR 714.5 / 704.5r) — it does NOT transform, so
     /// <see cref="SagaState"/> is left intact for the SBA to consume.
     /// </summary>
-    private static Action<int> MakeHuntsmansRedemptionChapterHandler(
+    private static Func<int, ValueTask> MakeHuntsmansRedemptionChapterHandler(
         Permanent perm,
         ZoneService? zones,
-        ContinuousEffectsService? effects) => chapter =>
+        ContinuousEffectsService? effects) => async chapter =>
     {
         var controller = perm.Controller ?? perm.Owner!;
         switch (chapter)
@@ -729,7 +729,7 @@ public static class SagaBinder
                 HuntsmanCreateBeastToken(controller, zones);
                 break;
             case 2:
-                HuntsmanSacrificeThenTutor(controller, zones);
+                await HuntsmanSacrificeThenTutorAsync(controller, zones).ConfigureAwait(false);
                 break;
             case 3:
                 HuntsmanPumpUpToTwoCreatures(controller, effects);
@@ -764,7 +764,7 @@ public static class SagaBinder
     /// library order; the search shuffles regardless (CR 701.20a) only when the
     /// sacrifice happened (the "if you do" gates the whole reflexive
     /// clause).</summary>
-    private static void HuntsmanSacrificeThenTutor(Player controller, ZoneService? zones)
+    private static async ValueTask HuntsmanSacrificeThenTutorAsync(Player controller, ZoneService? zones)
     {
         var creatures = controller.Zones.Battlefield.GetCards()
             .OfType<Creature>()
@@ -777,9 +777,9 @@ public static class SagaBinder
             var agent = Majik.Core.Players.Agents.AgentRegistry.Get(controller);
             // No agent → safe "may" opt-out (never auto-sacrifices). With an
             // agent, declining (null) honours the "you may".
-            sacrifice = agent?
+            sacrifice = agent is null ? null : await agent
                 .ChooseFromBattlefieldAsync(controller, creatures, Majik.Core.Cards.BotIntent.None)
-                .GetAwaiter().GetResult() as Card;
+                .ConfigureAwait(false) as Card;
         }
 
         if (sacrifice == null) return; // "you may" declined → "if you do" never fires.
