@@ -58,7 +58,9 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="WishTutorEffect.Predicates.ArtifactCard"/>. Its eligible cards are
 ///   one list: the controller's sideboard (outside the game, CR 400.11b) and the
 ///   face-up artifact cards the controller owns in exile (CR 406.3,
-///   <see cref="WishTutorEffect.IncludeFaceUpExile"/>); the person picks.
+///   <see cref="WishTutorEffect.IncludeFaceUpExile"/>); the person picks, or takes
+///   nothing ("you may"). A card from outside the game is revealed (CR 701.20).
+///   "You" is the ability's controller as it resolves (CR 109.5), not Karn's owner.
 ///
 /// ## Deferred (v1 gaps)
 /// - <b>Targeting prompt</b>: <see cref="LoyaltyAbility"/> does not yet
@@ -183,18 +185,13 @@ public static class KarnTheGreatCreatorFactory
         },
             () => PickAnimateTarget(battlefieldResolver) is { } p ? new object[] { p } : null));
 
-        // -- -2 ability: wishboard fetch --------------------------------
+        // -- -2 ability: wish --------------------------------------------
         // CR 606.3 — loyalty cost is paid regardless of whether the body
-        // finds a target. Two paths:
-        //   1. Caller supplied an explicit <c>wishSelector</c> — preserves
-        //      pre-PR test posture, with extra reach into the face-up
-        //      exile artifact pool the simplified selector model covers.
-        //   2. No selector — fall through to the new
-        //      <see cref="WishTutorEffect"/> primitive filtered to
-        //      artifact cards in <see cref="Player.Wishboard"/>. Lets
-        //      callers that populate the sideboard get the wishboard
-        //      half of the printed ability "for free" (CR 408).
-        karn.AddAbility(new LoyaltyAbility(karn, -2, () =>
+        // finds a card. An explicit <c>wishSelector</c> (unit tests) overrides
+        // the choice; a real game resolves through
+        // <see cref="WishTutorEffect"/>: sideboard (CR 400.11b) and face-up
+        // exile (CR 406.3) as one pick.
+        karn.AddAbility(new LoyaltyAbility(karn, -2, new IEffect[] { new Effect("Loyalty -2", async ctx =>
         {
             if (wishSelector != null)
             {
@@ -220,17 +217,18 @@ public static class KarnTheGreatCreatorFactory
                 return;
             }
 
-            // No explicit selector → wishboard tutor primitive (CR 408).
-            // Predicate gates on Artifact (CR 301.1); the printed text's
-            // "you own" clause is implicit — the wishboard is by definition
-            // the controller's own outside-the-game pool.
             // "...or choose a face-up artifact card you own in exile" (CR 406.3): both lists are one choice.
-            new WishTutorEffect(
-                predicate: WishTutorEffect.Predicates.ArtifactCard,
-                pileLabel: "an artifact card you own from outside the game or face-up in exile",
-                includeFaceUpExile: true)
-                .Resolve(owner);
-        }));
+            // CR 109.5: "you" is the resolving ability's controller (no controller only on the
+            // context-free direct-activation path).
+            var you = ResolvingGame.PlayerFor(ctx, ctx.Controller ?? karn.Controller ?? owner);
+            await new WishTutorEffect(
+                    predicate: WishTutorEffect.Predicates.ArtifactCard,
+                    pileLabel: "an artifact card you own from outside the game or face-up in exile",
+                    includeFaceUpExile: true,
+                    reveals: true)
+                .ResolveAsync(you, ctx.AgentFor(you), ctx.Game, ctx.Ct)
+                .ConfigureAwait(false);
+        }) }));
 
         return karn;
     }

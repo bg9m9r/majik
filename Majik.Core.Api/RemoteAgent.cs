@@ -1345,6 +1345,18 @@ public sealed class RemoteAgent : IPlayerAgent
         Player chooser, IReadOnlyList<ICard> candidates, string pileLabel, BotIntent intent, CancellationToken ct = default)
         => PickOneOrNoneAsync(pileLabel, candidates, intent, ct);
 
+    // "You may": the same prompt, but the ChoiceView says the minimum is 0, which is what a client
+    // reads to offer taking nothing.
+    public async Task<ICard?> ChooseOptionalFromPileAsync(
+        Player chooser, IReadOnlyList<ICard> candidates, string pileLabel, BotIntent intent, CancellationToken ct = default)
+    {
+        var req = new ChoiceRequest(
+            ChoiceKind.PickOne, pileLabel, Min: 0, Max: 1,
+            Candidates: candidates, Intent: intent, Optional: true);
+        var chosen = await ChooseAsync(null!, req, ct).ConfigureAwait(false);
+        return chosen.Count > 0 ? (ICard)chosen[0] : null;
+    }
+
     private async Task<ICard?> PickOneOrNoneAsync(
         string description, IReadOnlyList<ICard> candidates, BotIntent intent, CancellationToken ct)
     {
