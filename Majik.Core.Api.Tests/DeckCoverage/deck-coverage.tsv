@@ -285,7 +285,7 @@ DomainZoo	main	Lightning Bolt	4	works
 DomainZoo	main	Lush Portico	1	works	
 DomainZoo	main	Marsh Flats	1	works	
 DomainZoo	main	Mountain	1	works	
-DomainZoo	main	Nishoba Brawler	3	cannot be cast	not playable: Nishoba Brawler is not implemented in full: "Domain — Nishoba Brawler's power is equal to the number of basic land types among lands you control." is not run (#4161).
+DomainZoo	main	Nishoba Brawler	3	works	
 DomainZoo	main	Plains	1	works	
 DomainZoo	main	Ragavan, Nimble Pilferer	4	missing ability	line 2 Dash
 DomainZoo	main	Sacred Foundry	1	works	
@@ -293,7 +293,7 @@ DomainZoo	main	Scion of Draco	4	cannot tell	line 1 Domain — This spell costs {
 DomainZoo	main	Steam Vents	1	works	
 DomainZoo	main	Stubborn Denial	3	works	
 DomainZoo	main	Temple Garden	1	works	
-DomainZoo	main	Territorial Kavu	4	cannot be cast	not playable: Territorial Kavu is not implemented in full: "Domain — Territorial Kavu's power and toughness are each equal to the number of basic land types among lands you control." is not run (#4161).
+DomainZoo	main	Territorial Kavu	4	cannot be cast	not playable: Territorial Kavu is not implemented in full: "Exile up to one target card from a graveyard." is not run (#4353).
 DomainZoo	main	Tribal Flames	4	works	
 DomainZoo	main	Wild Nacatl	4	works	
 DomainZoo	main	Wooded Foothills	4	works	
@@ -581,7 +581,7 @@ MonoBlackMidrange	sideboard	Leyline of the Void	2	cannot tell	line 1 If this car
 MonoBlackMidrange	sideboard	Sheoldred's Edict	2	works	
 MonoBlackMidrange	sideboard	Thoughtseize	2	works	
 MonoBlackMidrange	sideboard	Toxic Deluge	2	works	
-Neobrand	main	Allosaurus Rider	4	cannot be cast	not playable: Allosaurus Rider is not implemented in full: "Allosaurus Rider's power and toughness are each equal to 1 plus the number of lands you control." is not run (#4161).
+Neobrand	main	Allosaurus Rider	4	missing ability	line 1 You may exile two green cards from your hand rather than ...
 Neobrand	main	Autochthon Wurm	1	cannot tell	line 1 Convoke
 Neobrand	main	Burning-Tree Emissary	4	works	
 Neobrand	main	Chancellor of the Tangle	4	cannot tell	line 1 You may reveal this card from your opening hand. If you d...

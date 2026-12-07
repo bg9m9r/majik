@@ -1,3 +1,4 @@
+using Majik.Core.Tests.Helpers;
 using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.CardData.Factories;
@@ -41,8 +42,7 @@ public class LumraBellowOfTheWoodsTests
 
     private Creature WireLumra()
     {
-        var lumra = LumraBellowOfTheWoodsFactory.Create(
-            _alice, _effects, _bus, AliceBattlefield, triggers: null);
+        var lumra = LumraBellowOfTheWoodsFactory.Create(_alice).InGame(_effects);
         lumra.ActiveEffects = _effects;
         return lumra;
     }

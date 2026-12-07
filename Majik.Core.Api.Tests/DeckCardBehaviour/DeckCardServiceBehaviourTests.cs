@@ -27,19 +27,17 @@ public sealed class DeckCardServiceBehaviourTests(ITestOutputHelper output)
     /// <summary>Cards whose printed behaviour is missing in a real game.</summary>
     private static readonly IReadOnlyDictionary<string, string> Broken = new Dictionary<string, string>(StringComparer.Ordinal)
     {
-        ["Allosaurus Rider"] = "did not reach the battlefield (Graveyard)",
         ["Cori-Steel Cutter"] = "the second spell of the turn made no Monk token (flurry)",
         ["Harbinger of the Seas"] = "not migrated to the build context, so the deck-built card wires no effect: Steam Vents keeps Mountain, taps for {R} and Mutavault keeps its ability (CR 305.7; the shared LandTypeSetting applies once migrated, #3654)",
         ["Kataki, War's Wage"] = "Bob kept Mishra's Bauble through his upkeep without paying {1}",
         ["Krang, Master Mind"] = "is 1/4, should be 3/4",
         ["Leyline of the Guildpact"] = "Grizzly Bears has 1 colours, should be all five; Island has [Island], should have every basic land type",
         ["Magus of the Moon"] = "not migrated to the build context, so the deck-built card wires no effect: Steam Vents keeps Island, taps for {U} and Mutavault keeps its ability (CR 305.7; the shared LandTypeSetting applies once migrated, #3654)",
-        ["Nishoba Brawler"] = "is 0/3, should be 2/3",
         ["Ocelot Pride"] = "no Cat token at the end step after gaining life (life 23)",
         ["Pinnacle Monk"] = "after a noncreature spell it is 2/2, should be 3/3 (printed 2/2, prowess, CR 702.108)",
         ["Quantum Riddler"] = "its enters-draw with an empty hand left 1 cards in hand, should be 2 (one card, plus one more)",
         ["Tameshi, Reality Architect"] = "its ability did not return Mishra's Bauble to the battlefield (Graveyard); Alice has 0 cards in hand after returning a land, should be 2 (the land and a draw); the activation is offered but does nothing",
-        ["Territorial Kavu"] = "is 2/2, should be 3/3",
+        ["Territorial Kavu"] = "refused as a cast: the attack trigger's second mode is not built (#4353)",
     };
 
     [Fact]

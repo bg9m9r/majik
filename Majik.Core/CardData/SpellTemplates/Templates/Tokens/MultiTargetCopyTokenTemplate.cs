@@ -75,6 +75,7 @@ public sealed class MultiTargetCopyTokenTemplate : ISpellTemplate
                     var colours = CardColors.GetColors(src).ToList();
                     var spec = new TokenFactory.TokenSpec(
                         Name: src.Name,
+                        DefinedPowerToughness: src.CharacteristicPowerToughness,
                         Power: src.BasePower,
                         Toughness: src.BaseToughness,
                         Subtypes: (src is Majik.Core.Cards.Card printedSrc ? printedSrc.PrintedSubtypes : src.Subtypes).ToArray(),

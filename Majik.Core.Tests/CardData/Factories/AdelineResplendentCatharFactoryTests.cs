@@ -119,9 +119,7 @@ public class AdelineResplendentCatharFactoryTests
 
         Func<IEnumerable<ICard>> mine = () => _alice.Zones.Battlefield.GetCards();
 
-        var card = AdelineResplendentCatharFactory.Create(
-            _alice, effects, bus, mine,
-            triggers: null, combat: null);
+        var card = AdelineResplendentCatharFactory.Create(_alice).InGame(effects, _alice, _bob);
         card.ActiveEffects = effects;
         _alice.Zones.Battlefield.AddCard(card);
         card.SetZone(ZoneType.Battlefield);
@@ -172,10 +170,7 @@ public class AdelineResplendentCatharFactoryTests
 
         Func<IEnumerable<ICard>> mine = () => _alice.Zones.Battlefield.GetCards();
 
-        var card = AdelineResplendentCatharFactory.Create(
-            _alice, effects, bus, mine,
-            triggers: triggers,
-            combat: combat);
+        var card = AdelineResplendentCatharFactory.Create(_alice, triggers: triggers, combat: combat).InGame(effects, _alice, _bob);
         card.ActiveEffects = effects;
         _alice.Zones.Battlefield.AddCard(card);
         card.SetZone(ZoneType.Battlefield);
@@ -230,11 +225,7 @@ public class AdelineResplendentCatharFactoryTests
         jace.SetZone(ZoneType.Battlefield);
         _bob.Zones.Battlefield.AddCard(jace);
 
-        var card = AdelineResplendentCatharFactory.Create(
-            _alice, effects, bus, mine,
-            triggers: triggers,
-            combat: combat,
-            planeswalkerChoiceForOpponent: _ => jace);
+        var card = AdelineResplendentCatharFactory.Create(_alice, triggers: triggers, combat: combat, planeswalkerChoiceForOpponent: _ => jace).InGame(effects, _alice, _bob);
         card.ActiveEffects = effects;
         _alice.Zones.Battlefield.AddCard(card);
         card.SetZone(ZoneType.Battlefield);
@@ -278,10 +269,7 @@ public class AdelineResplendentCatharFactoryTests
 
         Func<IEnumerable<ICard>> mine = () => _alice.Zones.Battlefield.GetCards();
 
-        var card = AdelineResplendentCatharFactory.Create(
-            _alice, effects, bus, mine,
-            triggers: triggers,
-            combat: combat);
+        var card = AdelineResplendentCatharFactory.Create(_alice, triggers: triggers, combat: combat).InGame(effects, _alice, _bob);
         _alice.Zones.Battlefield.AddCard(card);
         card.SetZone(ZoneType.Battlefield);
 
