@@ -225,7 +225,7 @@ public static class StormchasersTalentFactory
                 var controller = card.Controller ?? owner;
                 var opponent = ContextOpponents.Of(ctx, controller).FirstOrDefault();
                 if (opponent == null) return ValueTask.CompletedTask;
-                opponent.LoseLife(1);
+                Fx.DealDamageFrom(token, opponent, 1);
                 return ValueTask.CompletedTask;
             });
 

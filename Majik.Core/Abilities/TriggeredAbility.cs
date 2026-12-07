@@ -251,6 +251,18 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
     internal void RestoreTriggeringObject(TriggeringObject? value) => TriggeringObject = value;
 
     /// <summary>
+    /// CR 603.2 / 119.9 — the "that much" / "that many" of the trigger event (the
+    /// life gained or lost), stamped by the condition as it matches. Kept per
+    /// firing like <see cref="TriggeringPlayer"/>, so two gains while the first
+    /// trigger waits each keep their own amount.
+    /// </summary>
+    public int? TriggeringAmount { get; private set; }
+
+    /// <summary>Stamp the amount of the trigger event
+    /// (<see cref="TriggeringAmount"/>).</summary>
+    public void SetTriggeringAmount(int? amount) => TriggeringAmount = amount;
+
+    /// <summary>
     /// CR 400.7 — the zone-change count of the ability's source card at the
     /// moment the ability triggered (stamped by
     /// <see cref="TriggerManager.EvaluateTriggers"/>). A source that has left
@@ -711,7 +723,7 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
         // while it resolves (see NewFiring), and takes the registered ability's
         // own back afterwards.
         var lent = _firingOf?.Lend(_chosenTargets, _chosenModes, _chosenDamageDivision, TriggeringPlayer, TriggeringObject,
-            (SourceZoneChangesWhenTriggered, SourceObject));
+            TriggeringAmount, (SourceZoneChangesWhenTriggered, SourceObject));
         var outer = Resolving.Value;
         Resolving.Value = this;
         try
@@ -725,7 +737,8 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
         {
             if (stack is not null) stack.CurrentResolutionController = previousResolutionController;
             Resolving.Value = outer;
-            if (lent is { } back) _firingOf!.Lend(back.Targets, back.Modes, back.Division, back.Player, back.Object, back.Stamp);
+            if (lent is { } back)
+                _firingOf!.Lend(back.Targets, back.Modes, back.Division, back.Player, back.Object, back.Amount, back.Stamp);
         }
 
         _resolutionState = ResolutionState.Resolved(DateTime.UtcNow);
@@ -779,22 +792,23 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
     }
 
     private (IReadOnlyList<IReadOnlyList<object>> Targets, IReadOnlyList<int>? Modes,
-        IReadOnlyList<Game.DamageAllocation>? Division, Player? Player, TriggeringObject? Object,
+        IReadOnlyList<Game.DamageAllocation>? Division, Player? Player, TriggeringObject? Object, int? Amount,
         (int? Zones, ObjectRef? Object) Stamp) Lend(
         IReadOnlyList<IReadOnlyList<object>> targets, IReadOnlyList<int>? modes,
-        IReadOnlyList<Game.DamageAllocation>? division, Player? player, TriggeringObject? triggering,
+        IReadOnlyList<Game.DamageAllocation>? division, Player? player, TriggeringObject? triggering, int? amount,
         (int? Zones, ObjectRef? Object) stamp)
     {
         // The source stamp too (#4179): an effect that reads the registered
         // ability (ExileUntilSourceLeaves.CanExile) sees the resolving firing's.
         var mine = (_chosenTargets, _chosenModes, _chosenDamageDivision, TriggeringPlayer, TriggeringObject,
-            (SourceZoneChangesWhenTriggered, SourceObject));
+            TriggeringAmount, (SourceZoneChangesWhenTriggered, SourceObject));
         (SourceZoneChangesWhenTriggered, SourceObject) = stamp;
         _chosenTargets = targets;
         _chosenModes = modes;
         _chosenDamageDivision = division;
         TriggeringPlayer = player;
         TriggeringObject = triggering;
+        TriggeringAmount = amount;
         return mine;
     }
 }

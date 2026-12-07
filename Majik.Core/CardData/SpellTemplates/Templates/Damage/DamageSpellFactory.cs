@@ -6,6 +6,7 @@ using Majik.Core.Events;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Primitives;
 
 namespace Majik.Core.CardData.SpellTemplates.Templates.Damage;
 
@@ -204,7 +205,7 @@ internal static class DamageSpellFactory
                 // #3991 — "deals N damage to each opponent" is damage, through
                 // the funnel; "loses N life" is life loss (CR 119.3, 120.3).
                 if (damage) Majik.Core.Primitives.Fx.DealDamage(pl, n);
-                else pl.LoseLife(n);
+                else Fx.LoseLife(pl, n);
             }
         }) });
 

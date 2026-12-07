@@ -78,10 +78,11 @@ public static class DamageFunnel
         }
 
         int dealt;
+        var lifeChanges = new List<LifeChangedEvent>(2);
         Depth.Value++;
         try
         {
-            dealt = Apply(target, amount, info);
+            dealt = Apply(target, amount, info, lifeChanges);
         }
         finally
         {
@@ -92,6 +93,9 @@ public static class DamageFunnel
         // "deals damage" / "is dealt damage" trigger does not depend on which
         // code dealt the damage.
         if (dealt > 0) Publish(source, target, dealt, combat, spell, events, firstStrike);
+        // CR 120.3a, 702.15b — then the life the damage took and gave, each its
+        // own event (CR 119.9): what a reader of the log sees caused first.
+        foreach (var change in lifeChanges) change.Player.AnnounceLifeChange(change);
         return dealt;
     }
 
@@ -146,7 +150,7 @@ public static class DamageFunnel
         return intent is null ? null : intent with { IsCombatDamage = combat, SourceInfo = info };
     }
 
-    private static int Apply(object target, int amount, DamageSourceInfo? info)
+    private static int Apply(object target, int amount, DamageSourceInfo? info, List<LifeChangedEvent> lifeChanges)
     {
         switch (target)
         {
@@ -156,7 +160,7 @@ public static class DamageFunnel
                 p.RecordDamageDealt(amount);
                 // CR 702.90c — infect: poison counters instead of life loss.
                 if (info?.PoisonToPlayers == true) p.AddPoisonCounters(amount);
-                else p.LoseLife(amount);
+                else if (p.ApplyLifeLoss(amount) is { } lost) lifeChanges.Add(lost);
                 break;
             // CR 120.3c / 120.3e — a planeswalker that is also a creature has
             // the damage marked as well (MarkDamage removes the loyalty too).
@@ -199,8 +203,8 @@ public static class DamageFunnel
 
         // CR 702.15b — damage dealt by a source with lifelink causes its
         // controller to gain that much life, combat or not.
-        if (info is { Lifelink: true, Controller: { } controller } && !controller.HasLost)
-            controller.GainLife(amount);
+        if (info is { Lifelink: true, Controller: { } controller } && controller.ApplyLifeGain(amount) is { } gained)
+            lifeChanges.Add(gained);
         return amount;
     }
 

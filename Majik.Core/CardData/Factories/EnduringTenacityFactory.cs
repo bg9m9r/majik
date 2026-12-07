@@ -37,12 +37,10 @@ namespace Majik.Core.CardData.Factories;
 ///   over <see cref="LifeChangedEvent"/> filtered (via
 ///   <see cref="Triggers.OnLifeGainedByPlayer"/>) to the controller AND
 ///   strictly-positive deltas (NewLife &gt; PreviousLife — life *gain*, not
-///   life loss). The "that much" amount (CR 603.7 — snapshotted when the
-///   trigger queues) is captured by an <see cref="IEventBus"/> subscription
-///   that records the most recent <c>NewLife - PreviousLife</c> delta into a
-///   closure-shared mutable slot; the trigger Effect reads + clears the slot
-///   on resolution. The "target opponent" clause drains that amount from the
-///   live resolution context's opponents (<see cref="ContextOpponents"/>) —
+///   life loss). The "that much" amount is the firing's own
+///   <see cref="TriggeredAbility.TriggeringAmount"/>. The "target opponent"
+///   clause drains that amount from the live resolution context's opponents
+///   (<see cref="ContextOpponents"/>) —
 ///   the same posture as <see cref="CliffhavenVampireFactory"/> /
 ///   <see cref="VitoThornOfTheDuskRoseFactory"/> (in a two-player game the
 ///   chosen target is the sole opponent; multiplayer target-choice is a v1 gap
@@ -72,11 +70,6 @@ namespace Majik.Core.CardData.Factories;
 ///   as the live opponent set (correct + unambiguous in two-player). Explicit
 ///   single-target selection in 3+-player games is the shared
 ///   target-opponent-loses-life gap (Cliffhaven Vampire / Vito).
-/// - <b>Shape-only path</b>: without an <see cref="IEventBus"/> wiring the
-///   amount slot is never stamped, so the drain clause no-ops on hand-executed
-///   Effects. Tests assert the drain shape either by wiring a bus or via the
-///   <see cref="SetPendingGainAmount(Creature, int)"/> test hook (the live
-///   engine wire-up site always passes a bus).
 /// </summary>
 [CardName("Enduring Tenacity")]
 public static class EnduringTenacityFactory
@@ -85,32 +78,18 @@ public static class EnduringTenacityFactory
     public const string CardName = "Enduring Tenacity";
     public const string Slug = "enduring-tenacity";
 
-    // Identity-keyed slot for the "that much" amount snapshot. Stamped by the
-    // event-bus subscription (or via the test hook) and consumed + cleared by
-    // the trigger Effect at resolution. Mirrors VitoThornOfTheDuskRoseFactory.
-    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Creature, AmountSlot>
-        _pendingAmounts = new();
-
-    private sealed class AmountSlot
-    {
-        public int Amount;
-    }
-
     /// <summary>
     /// Construct Enduring Tenacity with no live runtime services. Both triggers
     /// are attached for shape inspection. This is the overload
     /// <see cref="NamedCardFactory"/> dispatches to.
     /// </summary>
     public static Creature Create(Player owner) =>
-        Create(owner, eventBus: null, triggers: null, continuousEffects: null, zoneService: null);
+        Create(owner, triggers: null, continuousEffects: null, zoneService: null);
 
     /// <summary>
     /// Construct Enduring Tenacity with optional runtime services.
     /// </summary>
     /// <param name="owner">Card owner / initial controller.</param>
-    /// <param name="eventBus">When supplied, the card subscribes to
-    /// <see cref="LifeChangedEvent"/> so the "that much" amount slot is stamped
-    /// before the lifegain trigger resolves.</param>
     /// <param name="triggers">When supplied, both triggered abilities are
     /// registered so the matching events land them on the stack
     /// automatically.</param>
@@ -123,7 +102,6 @@ public static class EnduringTenacityFactory
     /// ETB triggers fire (CR 603.6a); raw-zone fallback otherwise.</param>
     public static Creature Create(
         Player owner,
-        IEventBus? eventBus,
         TriggerManager? triggers,
         ContinuousEffectsService? continuousEffects,
         ZoneService? zoneService)
@@ -136,54 +114,33 @@ public static class EnduringTenacityFactory
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
 
-        // Pre-allocate the amount slot so SetPendingGainAmount + the event-bus
-        // subscription share one identity-keyed cell.
-        var slot = new AmountSlot { Amount = 0 };
-        _pendingAmounts.AddOrUpdate(card, slot);
-
-        // ----------------------------------------------------------------
-        // Event-bus subscription — stamp the "that much" amount BEFORE the
-        // trigger queues / resolves. Filtered to controller-scoped gains
-        // (CR 603.7 — the value is snapshotted when the trigger fires).
-        // ----------------------------------------------------------------
-        if (eventBus != null)
-        {
-            eventBus.Subscribe<LifeChangedEvent>(e =>
-            {
-                if (!ReferenceEquals(e.Player, card.Controller ?? owner)) return;
-                var delta = e.NewLife - e.PreviousLife;
-                if (delta <= 0) return;
-                slot.Amount = delta;
-            });
-        }
-
         // ----------------------------------------------------------------
         // "Whenever you gain life, target opponent loses that much life."
         //   CR 119.3 / 603.6a / 603.7.
         // Triggers.OnLifeGainedByPlayer filters LifeChangedEvent to the
         // controller AND NewLife > PreviousLife (strictly-positive delta).
-        // Resolution: drain slot.Amount from the live resolution context's
-        // opponents (ContextOpponents) — read LIVE, not via a captured resolver
-        // (resolver-null bug class; mirrors Vito #2543 / Cliffhaven). The slot
-        // is reset to 0 after the drain so a stale value can't replay.
+        // Resolution: drain this firing's amount from the resolution context's
+        // opponents (ContextOpponents), not from a captured resolver (mirrors
+        // Vito #2543 / Cliffhaven).
         // ----------------------------------------------------------------
+        TriggeredAbility? lifegainTrigger = null;
+
         var drainEffect = new Effect(
             $"{CardName}: target opponent loses that much life",
             ctx =>
             {
-                var amount = slot.Amount;
-                slot.Amount = 0;
+                var amount = lifegainTrigger?.TriggeringAmount ?? 0;
                 if (amount <= 0) return ValueTask.CompletedTask;
 
                 var controller = card.Controller ?? owner;
                 foreach (var opp in ContextOpponents.Of(ctx, controller))
                 {
-                    opp.LoseLife(amount);
+                    Fx.LoseLife(opp, amount);
                 }
                 return ValueTask.CompletedTask;
             });
 
-        var lifegainTrigger = new TriggeredAbility(
+        lifegainTrigger = new TriggeredAbility(
             source: card,
             controller: owner,
             condition: Triggers.OnLifeGainedByPlayer(owner),
@@ -272,14 +229,13 @@ public static class EnduringTenacityFactory
     /// <summary>
     /// Test hook — stamp the pending "that much" amount on
     /// <paramref name="tenacity"/> directly. Shape-only tests use this to assert
-    /// the drain body without wiring an <see cref="IEventBus"/>.
+    /// the drain body without a life change.
     /// </summary>
     public static void SetPendingGainAmount(Creature tenacity, int amount)
     {
         ArgumentNullException.ThrowIfNull(tenacity);
-        if (_pendingAmounts.TryGetValue(tenacity, out var slot))
-        {
-            slot.Amount = amount;
-        }
+        tenacity.Abilities.OfType<TriggeredAbility>()
+            .Single(a => a.Condition.EventType == typeof(LifeChangedEvent))
+            .SetTriggeringAmount(amount);
     }
 }

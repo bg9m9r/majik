@@ -312,6 +312,7 @@ public class TriggerManager
                 ? (TriggeredAbility)ability : null;
             var earlierPlayer = busy?.TriggeringPlayer;
             var earlierObject = busy?.TriggeringObject;
+            var earlierAmount = busy?.TriggeringAmount;
             var earlierSource = busy?.SourceObject;
             // The earlier firing's "that player" / "it" / source object, put back
             // when this event does not become a firing of the registered object.
@@ -319,6 +320,7 @@ public class TriggerManager
             {
                 busy?.SetTriggeringPlayer(earlierPlayer);
                 busy?.RestoreTriggeringObject(earlierObject);
+                busy?.SetTriggeringAmount(earlierAmount);
                 busy?.RestoreSourceObject(earlierSource);
             }
             if (!ability.IsTriggered(gameEvent))

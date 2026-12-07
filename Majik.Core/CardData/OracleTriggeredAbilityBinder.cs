@@ -943,7 +943,7 @@ public static class OracleTriggeredAbilityBinder
         if (m.Success)
         {
             var n = WordToInt(m.Groups["n"].Value);
-            yield return new Effect($"gain {n} life", () => controller.GainLife(n));
+            yield return new Effect($"gain {n} life", () => Fx.GainLife(controller, n));
         }
 
         m = DrawCards.Match(effectText);
@@ -1218,7 +1218,7 @@ public static class OracleTriggeredAbilityBinder
             {
                 var target = players?.FirstOrDefault(p => !ReferenceEquals(p, controller))
                              ?? controller;
-                target.LoseLife(n);
+                Fx.LoseLife(target, n);
             });
         }
 
@@ -1453,7 +1453,7 @@ public static class OracleTriggeredAbilityBinder
             {
                 var target = ChosenPlayer(trig)
                     ?? FirstOpponent(Players(ctx.Game), You());
-                target?.LoseLife(n);
+                if (target is not null) Fx.LoseLife(target, n);
                 return ValueTask.CompletedTask;
             });
             return trig = MakeEtbTrigger(source, ctrl, eff, new TargetRequest(

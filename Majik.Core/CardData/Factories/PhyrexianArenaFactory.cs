@@ -102,7 +102,7 @@ public static class PhyrexianArenaFactory
 
                 // "you lose 1 life" is its own clause (CR 120.3), independent
                 // of whether a card was actually drawn — flat 1, always.
-                owner.LoseLife(1);
+                Fx.LoseLife(owner, 1);
             });
 
         var trigger = new TriggeredAbility(

@@ -163,7 +163,7 @@ public static class VibranceFactory
             {
                 var controller = card.Controller ?? owner;
                 await TutorOneLandToHandAsync(controller, ctx).ConfigureAwait(false);
-                controller.GainLife(LifeGain);
+                Fx.GainLife(controller, LifeGain);
                 if (!ctx.SourceHasLeft(card)) card.ClearPendingCastColors();
             });
 

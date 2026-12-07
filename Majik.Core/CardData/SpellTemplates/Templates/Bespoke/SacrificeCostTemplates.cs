@@ -238,7 +238,7 @@ public sealed class FlingLikeTemplate : ISpellTemplate
                     var dmg = sacrificed.View.Power;
                     if (dmg <= 0) return;
                     Majik.Core.Primitives.Fx.DealDamageAny(target, dmg);
-                    if (lifeGain) caster.GainLife(dmg);
+                    if (lifeGain) Fx.GainLife(caster, dmg);
                 }) };
             },
             AdditionalCosts: new IAdditionalCost[] { new SacrificeACreatureAdditionalCost() });
@@ -373,7 +373,7 @@ public sealed class LifesLegacyTemplate : ISpellTemplate
                     if (drawAndGain)
                     {
                         var t = sacrificed.View.Toughness;
-                        if (t > 0) caster.GainLife(t);
+                        if (t > 0) Fx.GainLife(caster, t);
                     }
                 }) };
             },
@@ -493,7 +493,7 @@ public sealed class HatredTemplate : ISpellTemplate
                     // the cast flow) so we pay it here in the effect
                     // sequence. CR 601.2f timing is slightly off (cost
                     // should resolve before mana payment); v1 acceptable.
-                    new Effect($"pay {x} life", () => { if (x > 0) caster.LoseLife(x); }),
+                    new Effect($"pay {x} life", () => { if (x > 0) Fx.LoseLife(caster, x); }),
                     new Effect($"pump +{x}/+0", () =>
                     {
                         if (target is not Permanent c || !c.IsEffectivelyCreature()) return;

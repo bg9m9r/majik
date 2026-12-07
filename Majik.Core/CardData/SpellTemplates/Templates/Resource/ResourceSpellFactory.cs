@@ -3,6 +3,7 @@ using Majik.Core.Cards;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Primitives;
 
 namespace Majik.Core.CardData.SpellTemplates.Templates.Resource;
 
@@ -33,19 +34,19 @@ internal static class ResourceSpellFactory
             var target = resolver(p.Targets[0][0]);
             return new IEffect[] { new Effect($"gain {n} life", () =>
             {
-                if (target is Player player) player.GainLife(n);
+                if (target is Player player) Fx.GainLife(player, n);
             }) };
         });
 
     internal static SpellDefinition YouGainLifeSpell(int n, Player caster) => new(
         Modes: Array.Empty<string>(), HasVariableX: false,
         TargetRequests: Array.Empty<TargetRequest>(),
-        EffectFactory: _ => new IEffect[] { new Effect($"you gain {n}", () => caster.GainLife(n)) });
+        EffectFactory: _ => new IEffect[] { new Effect($"you gain {n}", () => Fx.GainLife(caster, n)) });
 
     internal static SpellDefinition YouLoseLifeSpell(int n, Player caster) => new(
         Modes: Array.Empty<string>(), HasVariableX: false,
         TargetRequests: Array.Empty<TargetRequest>(),
-        EffectFactory: _ => new IEffect[] { new Effect($"you lose {n}", () => caster.LoseLife(n)) });
+        EffectFactory: _ => new IEffect[] { new Effect($"you lose {n}", () => Fx.LoseLife(caster, n)) });
 
     internal static SpellDefinition EachPlayerDrawsSpell(int n) => new(
         Modes: Array.Empty<string>(), HasVariableX: false,
@@ -60,7 +61,7 @@ internal static class ResourceSpellFactory
             var target = resolver(p.Targets[0][0]);
             return new IEffect[] { new Effect($"target player loses {n}", () =>
             {
-                if (target is Player pl) pl.LoseLife(n);
+                if (target is Player pl) Fx.LoseLife(pl, n);
             }) };
         });
 

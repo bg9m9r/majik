@@ -1,3 +1,4 @@
+using Majik.Core.Primitives;
 using System.Text.RegularExpressions;
 using Majik.Core.Abilities;
 using Majik.Core.CardData.SpellTemplates;
@@ -62,7 +63,7 @@ public sealed class ThoughtseizePatternTemplate : ISpellTemplate
                 var pick = await HandChoice.ChooseAsync(ctx, tp,
                     c => !c.HasType(Majik.Core.Cards.Types.CardType.Land)).ConfigureAwait(false);
                 if (pick != null) Majik.Core.Primitives.Fx.DiscardCard(tp, pick, wasCost: false, eventBus);
-                caster.LoseLife(lifeLoss);
+                Fx.LoseLife(caster, lifeLoss);
             }) };
         });
 }

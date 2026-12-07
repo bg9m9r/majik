@@ -136,15 +136,15 @@ public class EnduringTenacityFactoryTests : IDisposable
     [Fact]
     public void BusWiring_StampsAmountAutomatically()
     {
-        var bus = new EventBus();
         var c = EnduringTenacityFactory.Create(
-            _alice, eventBus: bus, triggers: null, continuousEffects: null, zoneService: null);
+            _alice, triggers: null, continuousEffects: null, zoneService: null);
         _alice.Zones.Battlefield.AddCard(c);
         c.SetZone(ZoneType.Battlefield);
 
-        // Fire a LifeChangedEvent on the bus — the subscription should stamp the
-        // "that much" amount slot (NewLife - PreviousLife = 5).
-        bus.Publish(new LifeChangedEvent(_alice, 20, 25));
+        // The trigger condition takes the "that much" amount from the event it
+        // matches (NewLife - PreviousLife = 5).
+        var lifegain = LifegainTrigger(c);
+        lifegain.Condition.Matches(new LifeChangedEvent(_alice, 20, 25), lifegain);
 
         ResolveWithGame(LifegainTrigger(c), _alice, _alice, _bob);
 
@@ -172,7 +172,7 @@ public class EnduringTenacityFactoryTests : IDisposable
     {
         var service = new ContinuousEffectsService();
         var c = EnduringTenacityFactory.Create(
-            _alice, eventBus: null, triggers: null, continuousEffects: service, zoneService: null);
+            _alice, triggers: null, continuousEffects: service, zoneService: null);
 
         c.SetOwner(_alice);
         c.SetController(_alice);
@@ -192,7 +192,7 @@ public class EnduringTenacityFactoryTests : IDisposable
     {
         var service = new ContinuousEffectsService();
         var c = EnduringTenacityFactory.Create(
-            _alice, eventBus: null, triggers: null, continuousEffects: service, zoneService: null);
+            _alice, triggers: null, continuousEffects: service, zoneService: null);
 
         c.SetOwner(_alice);
         c.SetController(_alice);
@@ -213,7 +213,7 @@ public class EnduringTenacityFactoryTests : IDisposable
     {
         var service = new ContinuousEffectsService();
         var c = EnduringTenacityFactory.Create(
-            _alice, eventBus: null, triggers: null, continuousEffects: service, zoneService: null);
+            _alice, triggers: null, continuousEffects: service, zoneService: null);
 
         c.SetOwner(_alice);
         c.SetController(_alice);

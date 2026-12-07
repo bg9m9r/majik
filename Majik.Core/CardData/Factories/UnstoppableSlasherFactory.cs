@@ -134,7 +134,7 @@ public static class UnstoppableSlasherFactory
                 // live LifeTotal gives the printed semantics for positive life.
                 var amount = (int)Math.Ceiling(target.LifeTotal / 2.0);
                 if (amount <= 0) return;
-                target.LoseLife(amount);
+                Fx.LoseLife(target, amount);
             });
 
         return new TriggeredAbility(

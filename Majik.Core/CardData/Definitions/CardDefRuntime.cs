@@ -835,12 +835,12 @@ public static class CardDefRuntime
             case ResolveEffectKind.GainLife:
                 return new Effect(
                     $"{def.Name}: gain {step.IntArg} life",
-                    () => controller.GainLife(step.IntArg));
+                    () => Fx.GainLife(controller, step.IntArg));
 
             case ResolveEffectKind.LoseLife:
                 return new Effect(
                     $"{def.Name}: lose {step.IntArg} life",
-                    () => controller.LoseLife(step.IntArg));
+                    () => Fx.LoseLife(controller, step.IntArg));
 
             case ResolveEffectKind.Counter:
                 return Effect.WithContext(
@@ -1827,7 +1827,7 @@ public static class CardDefRuntime
         var amount = def.Amount;
         return new Effect(
             $"{card.Name}: gain {amount} life",
-            () => controller.GainLife(amount));
+            () => Fx.GainLife(controller, amount));
     }
 
     private static IEffect BuildGainEnergySelfEffect(GainEnergySelfEffectDef def, ICard card, Player controller)
@@ -2192,7 +2192,7 @@ public static class CardDefRuntime
                 if (live is ICard target && TargetFilters.Matches(filter, target))
                 {
                     Fx.MoveToExile(target);
-                    controller.GainLife(amount);
+                    Fx.GainLife(controller, amount);
                 }
                 return ValueTask.CompletedTask;
             });

@@ -4,6 +4,7 @@ using Majik.Core.Cards;
 using Majik.Core.Counters;
 using Majik.Core.Events;
 using Majik.Core.Players;
+using Majik.Core.Primitives;
 using Majik.Core.Services;
 using Majik.Core.StateMachine;
 using Majik.Core.Zones;
@@ -177,9 +178,9 @@ public static class BloodchiefAscensionFactory
                 var opponent = lastDrainOpponent;
                 if (opponent == null) return;
 
-                opponent.LoseLife(DrainAmount);
+                Fx.LoseLife(opponent, DrainAmount);
                 var ctrl = card.Controller ?? owner;
-                ctrl.GainLife(DrainAmount);
+                Fx.GainLife(ctrl, DrainAmount);
             });
 
         var drainTrigger = new TriggeredAbility(

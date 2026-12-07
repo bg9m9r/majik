@@ -274,8 +274,7 @@ public static class Triggers
     public static ITriggerCondition OnLifeGainedByPlayer(Player player)
     {
         if (player == null) throw new ArgumentNullException(nameof(player));
-        return new EventTriggerCondition<LifeChangedEvent>((e, _) =>
-            ReferenceEquals(e.Player, player) && e.NewLife > e.PreviousLife);
+        return OnLifeGained(p => ReferenceEquals(p, player));
     }
 
     /// <summary>
@@ -290,9 +289,33 @@ public static class Triggers
     public static ITriggerCondition OnLifeGainedByOpponent(Player controller)
     {
         if (controller == null) throw new ArgumentNullException(nameof(controller));
-        return new EventTriggerCondition<LifeChangedEvent>((e, _) =>
-            !ReferenceEquals(e.Player, controller) && e.NewLife > e.PreviousLife);
+        return OnLifeGained(p => !ReferenceEquals(p, controller));
     }
+
+    /// <summary>"Whenever [a player] gains life" (CR 119.9: once for each gain),
+    /// the amount stamped as <see cref="TriggeredAbility.TriggeringAmount"/>.</summary>
+    internal static ITriggerCondition OnLifeGained(Func<Player?, bool> who) =>
+        new EventTriggerCondition<LifeChangedEvent>((e, ability) =>
+        {
+            if (e.NewLife <= e.PreviousLife || !who(e.Player)) return false;
+            (ability as TriggeredAbility)?.SetTriggeringAmount(e.NewLife - e.PreviousLife);
+            return true;
+        });
+
+    /// <summary>"Whenever [a player] loses life" (CR 119.3), the player and the
+    /// amount stamped as <see cref="TriggeredAbility.TriggeringPlayer"/> and
+    /// <see cref="TriggeredAbility.TriggeringAmount"/>.</summary>
+    internal static ITriggerCondition OnLifeLost(Func<Player?, bool> who) =>
+        new EventTriggerCondition<LifeChangedEvent>((e, ability) =>
+        {
+            if (e.NewLife >= e.PreviousLife || !who(e.Player)) return false;
+            if (ability is TriggeredAbility fired)
+            {
+                fired.SetTriggeringPlayer(e.Player);
+                fired.SetTriggeringAmount(e.PreviousLife - e.NewLife);
+            }
+            return true;
+        });
 
     /// <summary>
     /// CR 701.42 — "Whenever you surveil, …" trigger. Fires on

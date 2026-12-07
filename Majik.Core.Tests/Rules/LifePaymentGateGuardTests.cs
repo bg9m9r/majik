@@ -58,7 +58,6 @@ public sealed class LifePaymentGateGuardTests
         "Players/Player.cs",                                       // life bookkeeping
         "Rules/LifePayment.cs",                                    // the rule itself
         "Rules/Sba/Checks/PlayerLifeCheck.cs",                     // CR 704.5a
-        "Services/PlayerService.cs",                               // CR 704.5a
         "ValueObjects/LifeTotal.cs",                               // the value type
     };
 

@@ -149,20 +149,15 @@ public class VitoThornOfTheDuskRoseTests
     [Fact]
     public void Vito_BusWiring_StampsAmountAutomatically()
     {
-        var bus = new EventBus();
-        var c = VitoThornOfTheDuskRoseFactory.Create(
-            _alice,
-            eventBus: bus,
-            triggers: null);
+        var c = VitoThornOfTheDuskRoseFactory.Create(_alice, triggers: null);
 
         _alice.Zones.Battlefield.AddCard(c);
         c.SetZone(ZoneType.Battlefield);
 
-        // Fire a LifeChangedEvent on the bus — Vito's subscription should
-        // stamp the "that much" amount slot (NewLife - PreviousLife = 5).
-        bus.Publish(new LifeChangedEvent(_alice, 20, 25));
-
+        // The trigger condition takes the "that much" amount from the event it
+        // matches (NewLife - PreviousLife = 5).
         var trigger = c.Abilities.OfType<TriggeredAbility>().Single();
+        trigger.Condition.Matches(new LifeChangedEvent(_alice, 20, 25), trigger);
         ResolveWithGame(trigger, _alice, _alice, _bob);
 
         _bob.LifeTotal.Should().Be(15, "opponent loses 5 — controller gained 5 life");

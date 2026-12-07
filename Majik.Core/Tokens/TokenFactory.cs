@@ -542,7 +542,7 @@ public static class TokenFactory
         };
         var effects = new IEffect[]
         {
-            new Effect("Food: gain 3 life", () => controller.GainLife(3)),
+            new Effect("Food: gain 3 life", () => Fx.GainLife(controller, 3)),
         };
         return new ActivatedAbility(source, controller, costs: costs, effects: effects);
     }

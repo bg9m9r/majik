@@ -4,6 +4,7 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Players;
+using Majik.Core.Primitives;
 using Majik.Core.Services;
 using Majik.Core.Tokens;
 using Majik.Core.ValueObjects;
@@ -157,9 +158,9 @@ public static class BastionOfRemembranceFactory
                 var controller = card.Controller ?? owner;
                 foreach (var opp in ContextOpponents.Of(ctx, controller))
                 {
-                    opp.LoseLife(DrainAmount);
+                    Fx.LoseLife(opp, DrainAmount);
                 }
-                controller.GainLife(GainAmount);
+                Fx.GainLife(controller, GainAmount);
                 return ValueTask.CompletedTask;
             });
 

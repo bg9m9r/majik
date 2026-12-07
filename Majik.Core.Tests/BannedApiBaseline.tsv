@@ -2237,7 +2237,7 @@ new Stack	CardData/Factories/EnduringInnocenceFactoryTests.cs	1
 new TriggerManager	CardData/Factories/EnduringInnocenceFactoryTests.cs	1
 CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/Factories/EnduringTenacityFactoryTests.cs	8
 new ContinuousEffectsService	CardData/Factories/EnduringTenacityFactoryTests.cs	3
-new EventBus	CardData/Factories/EnduringTenacityFactoryTests.cs	2
+new EventBus	CardData/Factories/EnduringTenacityFactoryTests.cs	1
 new Player	CardData/Factories/EnduringTenacityFactoryTests.cs	2
 new Stack	CardData/Factories/EnduringTenacityFactoryTests.cs	1
 CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/Factories/EnduringVitalityFactoryTests.cs	4
@@ -7922,7 +7922,6 @@ CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/SunbeamSpellbombTests.c
 new Player	CardData/SunbeamSpellbombTests.cs	1
 new Player	CardData/SunbillowVergeTests.cs	1
 CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/SunbondTests.cs	2
-new EventBus	CardData/SunbondTests.cs	5
 new Player	CardData/SunbondTests.cs	2
 CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/SunderingTitanTests.cs	9
 new Player	CardData/SunderingTitanTests.cs	2
@@ -8338,7 +8337,7 @@ new Player	CardData/VisceraSeerTests.cs	1
 CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/VisionsOfBeyondTests.cs	2
 new Player	CardData/VisionsOfBeyondTests.cs	2
 CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/VitoThornOfTheDuskRoseTests.cs	4
-new EventBus	CardData/VitoThornOfTheDuskRoseTests.cs	2
+new EventBus	CardData/VitoThornOfTheDuskRoseTests.cs	1
 new Player	CardData/VitoThornOfTheDuskRoseTests.cs	2
 new Stack	CardData/VitoThornOfTheDuskRoseTests.cs	1
 CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/VividCragTests.cs	5
@@ -8931,10 +8930,10 @@ new Player	Effects/ContinuousEffectEventsTests.cs	1
 new subclass of EventBus	Effects/ContinuousEffectEventsTests.cs	5
 Card.Zone.set	Effects/ContinuousEffectsServiceMemoizationTests.cs	12
 CardInternalExtensions.SetZone(ICard, ZoneType)	Effects/ContinuousEffectsServiceMemoizationTests.cs	1
-new ContinuousEffectsService	Effects/ContinuousEffectsServiceMemoizationTests.cs	22
-new EventBus	Effects/ContinuousEffectsServiceMemoizationTests.cs	5
+new ContinuousEffectsService	Effects/ContinuousEffectsServiceMemoizationTests.cs	19
+new EventBus	Effects/ContinuousEffectsServiceMemoizationTests.cs	2
 new Player	Effects/ContinuousEffectsServiceMemoizationTests.cs	2
-new ZoneService	Effects/ContinuousEffectsServiceMemoizationTests.cs	5
+new ZoneService	Effects/ContinuousEffectsServiceMemoizationTests.cs	2
 new Player	Effects/ContinuousEffectsServiceTests.cs	1
 Card.Zone.set	Effects/CopyCharacteristicsEffectTests.cs	15
 new ContinuousEffectsService	Effects/CopyCharacteristicsEffectTests.cs	22

@@ -2,6 +2,7 @@ using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Players;
+using Majik.Core.Primitives;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -87,7 +88,7 @@ public static class HealerOfTheGladeFactory
             () =>
             {
                 var controller = card.Controller ?? owner;
-                controller.GainLife(LifeGainAmount);
+                Fx.GainLife(controller, LifeGainAmount);
             });
 
         var etbTrigger = new TriggeredAbility(

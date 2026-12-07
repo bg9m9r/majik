@@ -4,6 +4,7 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Players;
+using Majik.Core.Primitives;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -185,7 +186,7 @@ public static class TheMeathookMassacreFactory
 
         var oppDiesEffect = new Effect(
             "The Meathook Massacre — controller gains 1 life",
-            () => owner.GainLife(1));
+            () => Fx.GainLife(owner, 1));
 
         var oppDiesTrigger = new TriggeredAbility(
             source: card,
@@ -229,7 +230,7 @@ public static class TheMeathookMassacreFactory
                 var controller = card.Controller ?? owner;
                 foreach (var opp in ContextOpponents.Of(ctx, controller))
                 {
-                    opp.LoseLife(1);
+                    Fx.LoseLife(opp, 1);
                 }
                 return ValueTask.CompletedTask;
             });

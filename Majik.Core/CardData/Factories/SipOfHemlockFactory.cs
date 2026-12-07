@@ -4,6 +4,7 @@ using Majik.Core.Cards;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Primitives;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 
@@ -131,7 +132,7 @@ public static class SipOfHemlockFactory
                             // Oracle text: "Its controller loses 2 life."
                             // Applied to the creature's controller (captured
                             // above), not the caster (CR 119.3).
-                            controller.LoseLife(2);
+                            Fx.LoseLife(controller, 2);
                         }),
                 };
             });
