@@ -54,6 +54,21 @@ public sealed class ScriptedAgent : IPlayerAgent
     private readonly Queue<IReadOnlyList<int>> _combatDivisions = new();
 
     public void QueuePriority(PriorityAction a) => _priorityActions.Enqueue(a);
+
+    private readonly List<(Majik.Core.StateMachine.StepStateType Step, Func<GameContext, PriorityAction> Act)> _atStep = new();
+
+    /// <summary>
+    /// The answer to the next priority prompt this agent gets in
+    /// <paramref name="step"/> (one prompt per call, in the order queued),
+    /// whatever was asked before it: a test acts in a later step of a turn
+    /// (the declare blockers step) without counting the prompts on the way.
+    /// <paramref name="act"/> is given the context of that prompt.
+    /// </summary>
+    public void QueuePriorityAt(Majik.Core.StateMachine.StepStateType step, Func<GameContext, PriorityAction> act)
+    {
+        ArgumentNullException.ThrowIfNull(act);
+        _atStep.Add((step, act));
+    }
     public void QueueMulligan(MulliganDecision d) => _mulligans.Enqueue(d);
     public void QueueCardsToBottom(Func<IReadOnlyList<ICard>, IReadOnlyList<ICard>> chooser)
         => _bottomChoices.Enqueue(chooser);
@@ -162,7 +177,13 @@ public sealed class ScriptedAgent : IPlayerAgent
             : request.Suggested.Count > 0 ? request.Suggested[0] : string.Empty);
 
     public Task<PriorityAction> ChoosePriorityActionAsync(GameContext ctx, CancellationToken ct = default)
-        => Task.FromResult(PopOr(_priorityActions, "priority", () => PriorityAction.Pass));
+    {
+        var at = _atStep.FindIndex(q => q.Step == ctx.CurrentPhase);
+        if (at < 0) return Task.FromResult(PopOr(_priorityActions, "priority", () => PriorityAction.Pass));
+        var act = _atStep[at].Act;
+        _atStep.RemoveAt(at);
+        return Task.FromResult(act(ctx));
+    }
 
     public Task<MulliganDecision> ChooseMulliganAsync(GameContext ctx, IReadOnlyList<ICard> hand, int mulligansTaken, CancellationToken ct = default)
         => Task.FromResult(Pop(_mulligans, "mulligan"));

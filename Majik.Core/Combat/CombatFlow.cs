@@ -163,7 +163,7 @@ public sealed class CombatFlow
         // other attacking creature") sees all of it from the first event on.
         foreach (var decl in attackPlan.Attackers)
         {
-            CombatMembershipRegistryProvider.Current.RecordAttacker(decl.Attacker);
+            CombatMembershipRegistryProvider.Current.RecordAttacker(decl);
         }
 
         foreach (var decl in attackPlan.Attackers)
@@ -230,7 +230,7 @@ public sealed class CombatFlow
         var membership = CombatMembershipRegistryProvider.Current;
         foreach (var decl in attackPlan.Attackers)
         {
-            membership.RecordAttacker(decl.Attacker);
+            membership.RecordAttacker(decl);
         }
 
         await RunCombatFromBlocksAsync(
@@ -270,7 +270,7 @@ public sealed class CombatFlow
         }
         foreach (var decl in attackPlan.Attackers)
         {
-            membership.RecordAttacker(decl.Attacker);
+            membership.RecordAttacker(decl);
         }
 
         // CR 509.1 — declaring blockers is the first thing the declare blockers
@@ -300,8 +300,11 @@ public sealed class CombatFlow
         // membership (Eiganjo's "target attacking or blocking creature" gate).
         foreach (var b in blockPlan.Blockers)
         {
-            membership.RecordBlocker(b.Blocker);
+            membership.RecordBlock(b);
         }
+        // CR 509.1h — from here each attacker is blocked or unblocked, which
+        // an ability used in this step reads (ninjutsu, CR 702.49).
+        membership.MarkBlockersDeclared();
 
         // CR 509.1h — per-blocker "blocks" event so "Whenever ~ blocks a
         // creature, …" triggers (Brimaz, King of Oreskos) can fire on
@@ -353,6 +356,8 @@ public sealed class CombatFlow
             await AssignAndDealDamage(attackPlan, blockersByAttacker, defender, DamageStep.SingleStep, attackerAgent, defenderAgent, ctx, ct);
             await CleanupAfterDamageAsync(attacker, defender);
         }
+
+        membership.MarkCombatDamageDealt();
 
         // CR 511.3 — combat is over: drop the combat-state membership so a
         // creature that was attacking / blocking this combat is no longer

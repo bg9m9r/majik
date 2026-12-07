@@ -274,8 +274,8 @@ Irencrag Feat	1	SpellText	judged by the cast	spell text: judged by the cast	Add 
 Isochron Scepter	1	Triggered	present	triggered ability	Imprint — When this artifact enters, you may exile an instant card with mana value 2 or less from your hand.
 Isochron Scepter	2	Activated	absent	activated: resolved with no change	{2}, {T}: You may copy the exiled card. If you do, you may cast the copy without paying its mana cost.
 Jwari Disruption	1	Static	cannot tell	multi-faced card: the card data has no oracle text for its faces	(no oracle text in the card data)
-Kaito, Bane of Nightmares	1	Keyword:Ninjutsu	absent	Ninjutsu: no activated ability for it that works from the hand or a graveyard	Ninjutsu {1}{U}{B}
-Kaito, Bane of Nightmares	2	Static	cannot tell	the permanent never reached the battlefield	During your turn, as long as Kaito has one or more loyalty counters on him, he's a 3/4 Ninja creature and has hexproof.
+Kaito, Bane of Nightmares	1	Keyword:Ninjutsu	present	keyword enforced by ninjutsu	Ninjutsu {1}{U}{B}
+Kaito, Bane of Nightmares	2	Static	present	static ability or continuous effect	During your turn, as long as Kaito has one or more loyalty counters on him, he's a 3/4 Ninja creature and has hexproof.
 Kaito, Bane of Nightmares	3	Loyalty	present	loyalty ability	+1: You get an emblem with "Ninjas you control get +1/+1."
 Kaito, Bane of Nightmares	4	Loyalty	present	loyalty ability	0: Surveil 2. Then draw a card for each opponent who lost life this turn.
 Kaito, Bane of Nightmares	5	Loyalty	present	loyalty ability	−2: Tap target creature. Put two stun counters on it.
