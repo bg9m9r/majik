@@ -20,8 +20,8 @@ internal interface IBotStrategy
     int PickX(GameContext ctx, Player self);
     int PickMode(GameContext ctx, Player self, IReadOnlyList<string> modes);
     ManaPayment PickMana(GameContext ctx, Player self, ManaCost cost);
-    CombatPlan PickAttackers(GameContext ctx, Player self, IReadOnlyList<Creature> eligible);
-    BlockPlan PickBlockers(GameContext ctx, Player self, IReadOnlyList<Creature> attackers, IReadOnlyList<Creature> eligible);
+    CombatPlan PickAttackers(GameContext ctx, Player self, IReadOnlyList<Permanent> eligible);
+    BlockPlan PickBlockers(GameContext ctx, Player self, IReadOnlyList<Permanent> attackers, IReadOnlyList<Permanent> eligible);
     IReadOnlyList<ITriggeredAbility> OrderTriggers(GameContext ctx, IReadOnlyList<ITriggeredAbility> mine);
     Majik.Core.Keywords.ScryAction.ScryDecision PickScry(GameContext? ctx, Player self, IReadOnlyList<ICard> peeked);
     Majik.Core.Keywords.SurveilAction.SurveilDecision PickSurveil(GameContext? ctx, Player self, IReadOnlyList<ICard> peeked);

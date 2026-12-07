@@ -15,11 +15,9 @@ namespace Majik.Core.Tests.CardData;
 /// Unit tests for <see cref="EsikasChariotFactory"/>.
 ///
 /// Covers:
-/// - Identity (name, types Artifact + Creature, P/T 4/4, Vehicle subtype,
+/// - Identity (name, type Artifact (not a creature), P/T 4/4, Vehicle subtype,
 ///   Legendary supertype, mana cost, owner/controller).
-/// - <see cref="NamedCardFactory"/> dispatch (returns a Creature with the
-///   Artifact card type also stamped — same multi-type shape as Wurmcoil
-///   Engine, distinguishing it from a plain artifact).
+/// - <see cref="NamedCardFactory"/> dispatch (returns an Artifact).
 /// - ETB trigger creates exactly two 2/2 Cat creature tokens under the
 ///   chariot's controller (CR 603.1 / 603.6a).
 /// - Attack trigger creates a token copy of the chosen token creature
@@ -43,14 +41,13 @@ public class EsikasChariotTests
         c.Name.Should().Be("Esika's Chariot");
         c.HasType(CardType.Artifact).Should().BeTrue(
             "Esika's Chariot is an Artifact (CR 301.1 / 302.1 — Artifact Vehicle)");
-        c.HasType(CardType.Creature).Should().BeTrue(
-            "the v1 vehicle shell is a creature (bg9m9r/majik#4056)");
+        c.HasType(CardType.Creature).Should().BeFalse(
+            "CR 301.7: a Vehicle is not a creature until it is crewed");
         c.HasSupertype(CardSupertype.Legendary).Should().BeTrue(
             "Esika's Chariot is Legendary");
         c.HasSubtype(CardSubtype.Vehicle).Should().BeTrue(
             "Vehicle subtype required for CR 702.122 crew");
-        c.BasePower.Should().Be(4);
-        c.BaseToughness.Should().Be(4);
+        c.PrintedPowerToughness.Should().Be((4, 4));
         c.ManaCost.Should().Be("{3}{G}");
         c.Owner.Should().BeSameAs(_alice);
         c.Controller.Should().BeSameAs(_alice);
@@ -61,13 +58,11 @@ public class EsikasChariotTests
     {
         var c = NamedCardFactory.Create("Esika's Chariot", _alice);
 
-        c.Should().BeOfType<Creature>(
-            "Esika's Chariot ships as a Creature shell with Artifact stamped " +
-            "on top (Vehicle MVP convention — mirrors Wurmcoil Engine's " +
-            "multi-type pattern)");
+        c.Should().BeOfType<Artifact>();
         c.Name.Should().Be("Esika's Chariot");
         c.HasType(CardType.Artifact).Should().BeTrue();
-        c.HasType(CardType.Creature).Should().BeTrue();
+        c.HasType(CardType.Creature).Should().BeFalse(
+            "CR 301.7: a Vehicle is not a creature until it is crewed");
         c.HasSupertype(CardSupertype.Legendary).Should().BeTrue();
         c.HasSubtype(CardSubtype.Vehicle).Should().BeTrue();
     }

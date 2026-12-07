@@ -127,9 +127,13 @@ public sealed class TemperedSteelAnthemEffect : StaticAbilityEffect
 
     public override bool IsActive() => _source.Zone == ZoneType.Battlefield;
 
-    public override bool AppliesTo(Creature creature)
+    public override bool AppliesTo(Creature creature) => AppliesTo((Permanent)creature);
+
+    // #4056: a crewed Vehicle is a creature without being the Creature class.
+    public override bool AppliesTo(Permanent creature)
     {
         if (creature.Zone != ZoneType.Battlefield) return false;
+        if (!IsCreatureForLaterLayer(creature)) return false;
         // CR 109.5 — "you control" matches the source's controller.
         if (!ReferenceEquals(creature.Controller, _source.Controller)) return false;
         // CR 301 — only Artifact creatures are buffed.

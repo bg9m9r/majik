@@ -318,9 +318,13 @@ public static class WeddingAnnouncementFactory
             _src.Zone == ZoneType.Battlefield
             && _src.MdfcState is { IsBackFace: true };
 
-        public override bool AppliesTo(Creature creature)
+        public override bool AppliesTo(Creature creature) => AppliesTo((Permanent)creature);
+
+        // #4056: a crewed Vehicle is a creature without being the Creature class.
+        public override bool AppliesTo(Permanent creature)
         {
             if (creature.Zone != ZoneType.Battlefield) return false;
+            if (!IsCreatureForLaterLayer(creature)) return false;
             // "Creatures you control" — the source's controller, all colours.
             return ReferenceEquals(creature.Controller, _src.Controller);
         }

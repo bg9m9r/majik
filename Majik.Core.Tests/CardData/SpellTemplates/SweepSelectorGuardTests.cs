@@ -24,7 +24,7 @@ public class SweepSelectorGuardTests
     private static readonly Dictionary<string, string> Allowed = new(StringComparer.Ordinal)
     {
         ["Templates/Bespoke/GleefulDemolitionTemplate.cs: .SelectMany(p => p.Zones.Battlefield.GetCards())"] = "target candidates over every player (ctx.AllPlayers)",
-        ["Templates/Bespoke/MassDamageFromSourcePowerTemplate.cs: foreach (var c in pl.Zones.Battlefield.GetCards().OfType<Creature>())"] = "each creature, over every player (ChosenSpellParams.AllPlayers)",
+        ["Templates/Bespoke/MassDamageFromSourcePowerTemplate.cs: foreach (var c in pl.Zones.Battlefield.GetCards().Creatures())"] = "each creature, over every player (ChosenSpellParams.AllPlayers)",
         ["Templates/Bespoke/SacrificeCostTemplates.cs: foreach (var c in pl.Zones.Battlefield.GetCards().Creatures().ToList())"] = "each creature, over every player (ChosenSpellParams.AllPlayers)",
         ["Templates/Misc/EdictTemplates.cs: var max = owner.Zones.Battlefield.GetCards().OfType<Permanent>()"] = "\"with the greatest mana value among … that player controls\" (Soul Shatter, #4064)",
         ["Templates/Bespoke/DazzlingDenialTemplate.cs: foreach (var permanent in caster.Zones.Battlefield.GetCards())"] = "if you control a Bird",

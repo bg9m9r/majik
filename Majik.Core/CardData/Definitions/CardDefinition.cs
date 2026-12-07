@@ -127,6 +127,13 @@ public sealed class CardDefinition
                 $"Card '{Name}' primary type '{Types[0]}' is not supported by CardDefinition.ToCardDef()."),
         };
 
+        // CR 208.1 / 301.7a — a Vehicle prints power and toughness without
+        // being a creature.
+        if (primary == CardType.Artifact && Power is { } power && Toughness is { } toughness)
+        {
+            builder.WithPowerToughness(power, toughness);
+        }
+
         // Supertypes / subtypes (the CardDef.* entry points only set the
         // primary type; everything else stacks via the builder).
         foreach (var s in supertypes) builder.WithSupertype(s);

@@ -44,8 +44,7 @@ public sealed class Cr613DependencyInAGameTests
 
         t.Problems.Should().BeEmpty();
         after!.Types.Should().Contain("Creature");
-        ExpectedFailure.Because(LayerIssues.CreatureByClass, () =>
-            (after.Power, after.Toughness).Should().Be((3, 3), "layer 4 comes before 7c (CR 613.1)"));
+        (after.Power, after.Toughness).Should().Be((3, 3), "layer 4 comes before 7c (CR 613.1)");
     }
 
     /// <summary>The same for a layer 6 "creatures you control have trample" (Garruk's

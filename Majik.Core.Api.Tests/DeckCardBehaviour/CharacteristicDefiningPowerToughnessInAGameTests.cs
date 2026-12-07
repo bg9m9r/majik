@@ -32,8 +32,8 @@ public sealed class CharacteristicDefiningPowerToughnessInAGameTests
     /// (each time the card is the only one of the class in the game, so a card
     /// that counts permanents counts itself on the battlefield only, and one
     /// that counts graveyard cards counts itself in the graveyard only).</summary>
-    private static readonly IReadOnlyDictionary<string, ((int, int) Battlefield, (int, int) Hand, (int, int) Graveyard)> Class =
-        new Dictionary<string, ((int, int), (int, int), (int, int))>(StringComparer.Ordinal)
+    private static readonly IReadOnlyDictionary<string, ((int, int)? Battlefield, (int, int) Hand, (int, int) Graveyard)> Class =
+        new Dictionary<string, ((int, int)?, (int, int), (int, int))>(StringComparer.Ordinal)
         {
             ["Adeline, Resplendent Cathar"] = ((4, 4), (3, 4), (3, 4)),
             ["Allosaurus Rider"] = ((6, 6), (6, 6), (6, 6)),
@@ -42,7 +42,8 @@ public sealed class CharacteristicDefiningPowerToughnessInAGameTests
             ["Cultivator Colossus"] = ((5, 5), (5, 5), (5, 5)),
             ["Enigma Drake"] = ((2, 4), (2, 4), (2, 4)),
             ["Karn, Legacy Reforged"] = ((6, 6), (6, 6), (6, 6)),
-            ["Lumbering Worldwagon"] = ((5, 4), (5, 4), (5, 4)),
+            // A Vehicle: no size on the battlefield until it is a creature (CR 208.3).
+            ["Lumbering Worldwagon"] = (null, (5, 4), (5, 4)),
             ["Lumra, Bellow of the Woods"] = ((5, 5), (5, 5), (5, 5)),
             ["Master of Etherium"] = ((3, 3), (2, 2), (2, 2)),
             ["Mortivore"] = ((2, 2), (2, 2), (3, 3)),

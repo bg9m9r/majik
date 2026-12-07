@@ -5865,7 +5865,7 @@ public class AgathasSoulCauldronTests
     // -----------------------------------------------------------------------
 
     [Fact]
-    public async Task Grant_RebindsBespokeFactoryCreature_ReckonerBankbuster_DrawToBearer()
+    public async Task Rule301_7_CauldronTakesNothingFromAVehicleCard_AndItsDrawStillRebinds()
     {
         var alice = new Player("Alice", 20);
         var bus = new Majik.Core.Events.EventBus();
@@ -5894,10 +5894,11 @@ public class AgathasSoulCauldronTests
 
         Resolve(TapAbility(cauldron), bankbuster);
 
-        var granted = GrantedActivated(bearer);
-        granted.Should().ContainSingle(
-            "Bankbuster's real draw ability is re-homed via RebindTo");
-        var draw = granted[0];
+        GrantedActivated(bearer).Should().BeEmpty(
+            "an uncrewed Vehicle card is not a creature card (CR 301.7), so the Cauldron grants nothing");
+
+        // The ability itself still re-homes (what Mairsil-style borrowing uses).
+        var draw = realAbilities[0].RebindTo(bearer, alice);
         draw.Source.Should().BeSameAs(bearer,
             "the re-homed draw is sourced on the BEARER (CR 707.2)");
         draw.RebindSafe.Should().BeTrue("RebindTo preserves the re-source provenance");

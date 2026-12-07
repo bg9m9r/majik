@@ -46,12 +46,11 @@ public class CryptcallerChariotFactoryTests
 
         card.Name.Should().Be("Cryptcaller Chariot");
         card.ManaCost.Should().Be("{3}{B}");
-        card.BasePower.Should().Be(5);
-        card.BaseToughness.Should().Be(5);
+        card.PrintedPowerToughness.Should().Be((5, 5));
         card.HasType(CardType.Artifact).Should().BeTrue(
             "Cryptcaller Chariot is an Artifact (CR 301.1 / 302.1 — Artifact Vehicle)");
-        card.HasType(CardType.Creature).Should().BeTrue(
-            "the v1 vehicle shell is a creature (bg9m9r/majik#4056)");
+        card.HasType(CardType.Creature).Should().BeFalse(
+            "CR 301.7: a Vehicle is not a creature until it is crewed");
         card.HasSubtype(CardSubtype.Vehicle).Should().BeTrue(
             "Vehicle subtype required for CR 702.122 crew");
         CombatAbilities.HasMenace(card).Should().BeTrue(
@@ -64,7 +63,7 @@ public class CryptcallerChariotFactoryTests
     // Discard trigger — CR 603.1 / 701.8 / 111.6
     // -----------------------------------------------------------------------
 
-    private Creature WiredChariotOnBattlefield(IEventBus bus)
+    private Artifact WiredChariotOnBattlefield(IEventBus bus)
     {
         var chariot = CryptcallerChariotFactory.Create(_alice, bus);
         _alice.Zones.Battlefield.AddCard(chariot);

@@ -178,9 +178,13 @@ public sealed class ControllerCreatureAnthemEffect : StaticAbilityEffect
     public override bool IsActive() =>
         _source.Zone == Majik.Core.Zones.ZoneType.Battlefield;
 
-    public override bool AppliesTo(Creature creature)
+    public override bool AppliesTo(Creature creature) => AppliesTo((Permanent)creature);
+
+    // #4056: a crewed Vehicle is a creature without being the Creature class.
+    public override bool AppliesTo(Permanent creature)
     {
         if (creature.Zone != Majik.Core.Zones.ZoneType.Battlefield) return false;
+        if (!IsCreatureForLaterLayer(creature)) return false;
         if (!ReferenceEquals(creature.Controller, _source.Controller)) return false;
         if (!_includeSelf && ReferenceEquals(creature, _source)) return false;
         // CR 105 / CR 613.7c — optional colour gate ("White creatures you

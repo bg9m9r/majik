@@ -210,7 +210,7 @@ public sealed class ConvokeAdditionalCost : IAdditionalCost
         if (caster == null) throw new ArgumentNullException(nameof(caster));
         // CR 702.51 + 109.5 — "your creatures" = battlefield permanents
         // the caster controls with CardType.Creature. Covers Creatures
-        // AND Artifact-Creatures (Esika's Chariot, Wurmcoil Engine), since
+        // AND Artifact-Creatures (Wurmcoil Engine), since
         // both are Creature instances.
         return caster.Zones.Battlefield.GetCards()
             .OfType<Creature>()

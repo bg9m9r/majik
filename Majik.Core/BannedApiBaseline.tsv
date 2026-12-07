@@ -1,9 +1,7 @@
 # #4467 — existing uses of banned members: symbol<TAB>file<TAB>count. Counts only go down.
 # Regenerate with: python scripts/banned-api-baseline.py --update
-class test: Creature	Abilities/Exalted.cs	1
 Permanent.Tap()	Abilities/ManaAbility.cs	1
 Player.LoseLife(int)	Abilities/ManaAbilityCost.cs	1
-class test: Creature	Abilities/SummoningSicknessTapGate.cs	1
 Card.HasType(CardType)	Abilities/TargetedLoyalty.cs	3
 ICard.HasType(CardType)	Abilities/TriggerManager.cs	1
 Card.ZoneChangeCount	Abilities/TriggeredAbility.cs	4
@@ -74,7 +72,6 @@ Permanent.Untap()	CardData/Factories/AmuletOfVigorFactory.cs	1
 ICard.HasType(CardType)	CardData/Factories/AnOfferYouCantRefuseFactory.cs	1
 ICard.HasType(CardType)	CardData/Factories/AncientZigguratFactory.cs	1
 Card.ZoneChangeCount	CardData/Factories/AngerOfTheGodsFactory.cs	2
-class test: Creature	CardData/Factories/AngerOfTheGodsFactory.cs	3
 Card.HasType(CardType)	CardData/Factories/AnguishedUnmakingFactory.cs	1
 ICard.HasType(CardType)	CardData/Factories/AnguishedUnmakingFactory.cs	1
 Player.LoseLife(int)	CardData/Factories/AnguishedUnmakingFactory.cs	1
@@ -367,7 +364,6 @@ Player.LoseLife(int)	CardData/Factories/DeathWishFactory.cs	1
 ICard.HasType(CardType)	CardData/Factories/DeathcapGladeFactory.cs	1
 Card.HasType(CardType)	CardData/Factories/DeceiverExarchFactory.cs	1
 Permanent.Untap()	CardData/Factories/DeceiverExarchFactory.cs	1
-class test: Creature	CardData/Factories/DecreeOfPainFactory.cs	2
 ICard.HasType(CardType)	CardData/Factories/DeepCavernBatFactory.cs	1
 Card.HasType(CardType)	CardData/Factories/DefibrillatingCurrentFactory.cs	2
 ICard.HasType(CardType)	CardData/Factories/DefibrillatingCurrentFactory.cs	2
@@ -413,7 +409,6 @@ ICard.HasSubtype(CardSubtype)	CardData/Factories/DwarvenMineFactory.cs	1
 Card.HasSubtype(CardSubtype)	CardData/Factories/DwynenGiltLeafDaenFactory.cs	1
 Player.GainLife(int)	CardData/Factories/DwynenGiltLeafDaenFactory.cs	1
 ICard.HasSubtype(CardSubtype)	CardData/Factories/DwynensEliteFactory.cs	1
-class test: Creature	CardData/Factories/EarthquakeFactory.cs	1
 class test: Creature	CardData/Factories/EarthshakerKhenraFactory.cs	1
 Card.HasType(CardType)	CardData/Factories/EatenAliveFactory.cs	2
 ICard.HasType(CardType)	CardData/Factories/EatenAliveFactory.cs	2
@@ -425,7 +420,6 @@ ICard.HasType(CardType)	CardData/Factories/EldraziMimicFactory.cs	1
 class test: Creature	CardData/Factories/EldraziMimicFactory.cs	1
 ICard.HasSubtype(CardSubtype)	CardData/Factories/EldraziTempleFactory.cs	1
 ICard.HasType(CardType)	CardData/Factories/EldritchEvolutionFactory.cs	1
-class test: Creature	CardData/Factories/ElectrickeryFactory.cs	1
 class test: Creature	CardData/Factories/ElectrolyzeFactory.cs	1
 ICard.HasType(CardType)	CardData/Factories/ElectrostaticFieldFactory.cs	2
 class test: Creature	CardData/Factories/ElspethsSmiteFactory.cs	2
@@ -539,7 +533,6 @@ ICard.HasType(CardType)	CardData/Factories/FieldOfRuinFactory.cs	1
 ICard.HasType(CardType)	CardData/Factories/FieldOfTheDeadFactory.cs	1
 ICard.HasType(CardType)	CardData/Factories/FierceEmpathFactory.cs	1
 Card.HasSubtype(CardSubtype)	CardData/Factories/FieryCannonadeFactory.cs	1
-class test: Creature	CardData/Factories/FieryCannonadeFactory.cs	1
 class test: Creature	CardData/Factories/FieryHellhoundFactory.cs	1
 ICard.HasType(CardType)	CardData/Factories/FieryImpulseFactory.cs	2
 ICard.HasType(CardType)	CardData/Factories/FinaleOfDevastationFactory.cs	1
@@ -553,7 +546,6 @@ Card.HasSubtype(CardSubtype)	CardData/Factories/FlameOfAnorFactory.cs	1
 Card.HasType(CardType)	CardData/Factories/FlameOfAnorFactory.cs	1
 ICard.HasType(CardType)	CardData/Factories/FlameOfAnorFactory.cs	2
 class test: Creature	CardData/Factories/FlameOfAnorFactory.cs	1
-class test: Creature	CardData/Factories/FlameSweepFactory.cs	1
 Card.HasType(CardType)	CardData/Factories/FlareOfCultivationFactory.cs	1
 Card.HasType(CardType)	CardData/Factories/FlareOfDenialFactory.cs	1
 Card.HasType(CardType)	CardData/Factories/FlareOfDuplicationFactory.cs	1
@@ -580,7 +572,6 @@ Permanent.Tap()	CardData/Factories/FrostwalkBastionFactory.cs	1
 class test: Creature	CardData/Factories/FrostwalkBastionFactory.cs	2
 ICard.HasType(CardType)	CardData/Factories/FulminatorMageFactory.cs	1
 Player.GainLife(int)	CardData/Factories/FumigateFactory.cs	1
-class test: Creature	CardData/Factories/FumigateFactory.cs	1
 class test: Creature	CardData/Factories/FuryFactory.cs	1
 ICard.HasSubtype(CardSubtype)	CardData/Factories/FurycalmSnarlFactory.cs	2
 Card.HasType(CardType)	CardData/Factories/GalvanicDischargeFactory.cs	4
@@ -972,7 +963,6 @@ Permanent.Tap()	CardData/Factories/MistbindCliqueFactory.cs	1
 class test: Land	CardData/Factories/MistbindCliqueFactory.cs	1
 CounterCollection.Add(CounterType, int)	CardData/Factories/MistbreathElderFactory.cs	1
 ICard.HasSubtype(CardSubtype)	CardData/Factories/MistriseVillageFactory.cs	1
-class test: Creature	CardData/Factories/MizziumMortarsFactory.cs	1
 ICard.HasType(CardType)	CardData/Factories/MizzixsMasteryFactory.cs	6
 Card.HasType(CardType)	CardData/Factories/MoltenRainFactory.cs	1
 ICard.HasType(CardType)	CardData/Factories/MoltenRainFactory.cs	1
@@ -1151,7 +1141,6 @@ ICard.HasType(CardType)	CardData/Factories/PuresteelPaladinFactory.cs	1
 class test: Creature	CardData/Factories/PuresteelPaladinFactory.cs	1
 Card.HasType(CardType)	CardData/Factories/PutrefyFactory.cs	2
 ICard.HasType(CardType)	CardData/Factories/PutrefyFactory.cs	2
-class test: Creature	CardData/Factories/PyroclasmFactory.cs	1
 Fx.PlaceCounter(Permanent, CounterType, int)	CardData/Factories/PyromancerAscensionFactory.cs	1
 ICard.HasType(CardType)	CardData/Factories/PyromancerAscensionFactory.cs	2
 ICard.HasType(CardType)	CardData/Factories/PyromancersGogglesFactory.cs	2
@@ -1321,7 +1310,6 @@ Card.HasSubtype(CardSubtype)	CardData/Factories/SkirkProspectorFactory.cs	1
 class test: Creature	CardData/Factories/SkithiryxTheBlightDragonFactory.cs	1
 Card.HasType(CardType)	CardData/Factories/SkyclaveApparitionFactory.cs	1
 class test: Creature	CardData/Factories/SkywhalersShotFactory.cs	1
-class test: Creature	CardData/Factories/SlagstormFactory.cs	1
 CounterCollection.Remove(CounterType, int)	CardData/Factories/SleepCursedFaerieFactory.cs	1
 Permanent.Untap()	CardData/Factories/SleepCursedFaerieFactory.cs	1
 Permanent.Tap()	CardData/Factories/SleepFactory.cs	1
@@ -1474,7 +1462,6 @@ class test: Creature	CardData/Factories/SurrakElusiveHunterFactory.cs	2
 Card.HasSubtype(CardSubtype)	CardData/Factories/SvyelunOfSeaAndSkyFactory.cs	2
 class test: Creature	CardData/Factories/SvyelunOfSeaAndSkyFactory.cs	2
 ICard.HasType(CardType)	CardData/Factories/SwanSongFactory.cs	3
-class test: Creature	CardData/Factories/SwelteringSunsFactory.cs	1
 Permanent.Untap()	CardData/Factories/SwordOfFeastAndFamineFactory.cs	1
 class test: Land	CardData/Factories/SwordOfFeastAndFamineFactory.cs	1
 Permanent.Tap()	CardData/Factories/SwordOfHearthAndHomeFactory.cs	1
@@ -1712,7 +1699,6 @@ Creature.BasePower	CardData/Factories/WildSlashFactory.cs	1
 class test: Creature	CardData/Factories/WildSlashFactory.cs	1
 Permanent.Untap()	CardData/Factories/WildernessReclamationFactory.cs	1
 class test: Land	CardData/Factories/WildernessReclamationFactory.cs	1
-class test: Creature	CardData/Factories/WildfireHowlFactory.cs	1
 class test: Creature	CardData/Factories/WildfireWickerfolkFactory.cs	2
 Player.GainLife(int)	CardData/Factories/WildgrowthWalkerFactory.cs	1
 CounterCollection.Add(CounterType, int)	CardData/Factories/WildwoodMentorFactory.cs	1
@@ -1819,10 +1805,8 @@ class test: Land	CardData/OracleTriggeredAbilityBinder.cs	1
 class test: Creature	CardData/Parsing/KeywordRegistry.cs	1
 Card.PrintedCardTypes	CardData/PrintedCharacteristics.cs	2
 Card.PrintedSubtypes	CardData/PrintedCharacteristics.cs	3
-Creature.BasePower	CardData/PrintedCharacteristics.cs	3
-Creature.BaseToughness	CardData/PrintedCharacteristics.cs	3
 class test: Artifact	CardData/PrintedCharacteristics.cs	1
-class test: Creature	CardData/PrintedCharacteristics.cs	2
+class test: Creature	CardData/PrintedCharacteristics.cs	1
 class test: Enchantment	CardData/PrintedCharacteristics.cs	1
 class test: Land	CardData/PrintedCharacteristics.cs	1
 class test: Planeswalker	CardData/PrintedCharacteristics.cs	2
@@ -1832,7 +1816,6 @@ Permanent.Tap()	CardData/SagaBinder.cs	1
 class test: Creature	CardData/SagaBinder.cs	2
 CounterCollection.Add(CounterType, int)	CardData/Sagas/SagaState.cs	1
 class test: Creature	CardData/SpellTemplates/ClauseCompositionTemplate.cs	2
-class test: Creature	CardData/SpellTemplates/EveryBattlefield.cs	1
 Card.HasSubtype(CardSubtype)	CardData/SpellTemplates/SweepDescription.cs	1
 Card.HasType(CardType)	CardData/SpellTemplates/SweepDescription.cs	5
 class test: Planeswalker	CardData/SpellTemplates/SweepDescription.cs	1
@@ -1846,7 +1829,7 @@ ICard.HasType(CardType)	CardData/SpellTemplates/Templates/Bespoke/HandChoice.cs	
 Card.HasType(CardType)	CardData/SpellTemplates/Templates/Bespoke/InquisitionOfKozilekPatternTemplate.cs	1
 CounterCollection.Remove(CounterType, int)	CardData/SpellTemplates/Templates/Bespoke/LoreCounterOnSagaTemplate.cs	1
 ICard.HasType(CardType)	CardData/SpellTemplates/Templates/Bespoke/MalevolentRumblePatternTemplate.cs	5
-class test: Creature	CardData/SpellTemplates/Templates/Bespoke/MassDamageFromSourcePowerTemplate.cs	2
+class test: Creature	CardData/SpellTemplates/Templates/Bespoke/MassDamageFromSourcePowerTemplate.cs	1
 ICard.HasType(CardType)	CardData/SpellTemplates/Templates/Bespoke/NextSpellCopyTemplate.cs	2
 Permanent.Tap()	CardData/SpellTemplates/Templates/Bespoke/PumpThenReturnTemplate.cs	1
 ICard.HasType(CardType)	CardData/SpellTemplates/Templates/Bespoke/RevealNPutAnyNumberOntoBattlefieldTemplate.cs	5
@@ -1916,10 +1899,7 @@ Player.LoseLife(int)	Combat/CombatDamageAssigner.cs	1
 Permanent.Tap()	Combat/CombatFlow.cs	1
 class test: Creature	Combat/CombatFlow.cs	1
 Permanent.Tap()	Combat/CombatManager.cs	2
-class test: Creature	Combat/CombatManager.cs	1
-class test: Creature	Combat/CombatResumeState.cs	1
 class test: Creature	Combat/CombatValidator.cs	1
-class test: Creature	Combat/LiveCombat.cs	1
 Permanent.Untap()	Costs/ActivationMana.cs	1
 CounterCollection.Remove(CounterType, int)	Costs/AdditionalCost.cs	1
 Permanent.Tap()	Costs/AdditionalCost.cs	1
@@ -2006,9 +1986,6 @@ ConditionalWeakTable keyed by a card	Effects/ContinuousEffectsService.cs	1
 class test: Creature	Effects/ContinuousEffectsService.cs	7
 Card.PrintedCardTypes	Effects/CopyCharacteristicsEffect.cs	1
 Card.PrintedSubtypes	Effects/CopyCharacteristicsEffect.cs	1
-Creature.BasePower	Effects/CopyCharacteristicsEffect.cs	1
-Creature.BaseToughness	Effects/CopyCharacteristicsEffect.cs	1
-class test: Creature	Effects/CopyCharacteristicsEffect.cs	3
 class test: Planeswalker	Effects/CopyCharacteristicsEffect.cs	2
 Creature.BasePower	Effects/CopyEffect.cs	1
 Creature.BaseToughness	Effects/CopyEffect.cs	1
@@ -2084,7 +2061,7 @@ ICard.HasType(CardType)	Mana/PrintedSpendRestriction.cs	2
 ICard.HasType(CardType)	Players/Agents/DiscardCostPolicy.cs	6
 ICard.HasType(CardType)	Players/Agents/GraveyardExileCostPolicy.cs	2
 ICard.HasType(CardType)	Players/Agents/HeuristicBotAgent.cs	16
-class test: Creature	Players/Agents/HeuristicBotAgent.cs	16
+class test: Creature	Players/Agents/HeuristicBotAgent.cs	9
 class test: Land	Players/Agents/HeuristicBotAgent.cs	1
 class test: Land	Players/Agents/PaymentOfferPolicy.cs	1
 Card.HasType(CardType)	Players/Agents/ProliferateActivationPolicy.cs	2

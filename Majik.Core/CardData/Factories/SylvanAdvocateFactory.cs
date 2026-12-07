@@ -219,9 +219,13 @@ public sealed class SylvanAdvocateAnthemEffect : StaticAbilityEffect
         && SylvanAdvocateFactory.CountControlledLands(_source)
            >= SylvanAdvocateFactory.LandThreshold;
 
-    public override bool AppliesTo(Creature creature)
+    public override bool AppliesTo(Creature creature) => AppliesTo((Permanent)creature);
+
+    // #4056: a crewed Vehicle is a creature without being the Creature class.
+    public override bool AppliesTo(Permanent creature)
     {
         if (creature.Zone != ZoneType.Battlefield) return false;
+        if (!IsCreatureForLaterLayer(creature)) return false;
 
         // "this creature" — Sylvan Advocate itself (it is not a land, so the
         // self-include is explicit).

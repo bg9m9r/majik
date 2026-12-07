@@ -15,7 +15,7 @@ public sealed class LayerMatrixCeilingTests
     /// removes a marker. It is never raised for an engine change that breaks a cell;
     /// only a new cell that records a defect the matrix did not measure before may add
     /// to it.</summary>
-    private const int Ceiling = 42;
+    private const int Ceiling = 40;
 
     [Fact]
     public void TheExpectedFailureCount_IsTheCheckedInCeiling()

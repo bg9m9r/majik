@@ -22,12 +22,8 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// ## Implementation
 ///
-/// - Shell follows the Vehicle MVP convention (mirrors
-///   <see cref="EsikasChariotFactory"/>): a <see cref="Creature"/> with
-///   <see cref="CardType.Artifact"/> additively stamped (CR 301.1 / 302.1).
-///   Base P/T 3/3.
-///   No Legendary supertype (Smuggler's Copter is not legendary on its
-///   printed face — only the "Vehicle" subtype + Artifact supertype apply).
+/// - An artifact — Vehicle, not a creature until crewed (CR 301.7); its
+///   printed 3/3 applies while it is one. Not legendary.
 /// - <b>Flying</b> (CR 702.9): <see cref="KeywordAbility"/> marker consumed
 ///   by <see cref="CombatAbilities.HasFlying"/>.
 /// - <b>Attack-or-block loot trigger</b> (CR 508.1f, CR 509.1g, CR 603.1):
@@ -64,7 +60,7 @@ public static class SmugglersCopterFactory
     /// is attached to the card shape; not registered with a trigger
     /// manager. Suitable for dispatcher / structural tests.
     /// </summary>
-    public static Creature Create(Player owner) =>
+    public static Artifact Create(Player owner) =>
         Create(owner, eventBus: null, triggers: null);
 
     /// <summary>
@@ -73,24 +69,20 @@ public static class SmugglersCopterFactory
     /// registered so bus-driven attack / block events place it on the
     /// stack automatically.
     /// </summary>
-    public static Creature Create(
+    public static Artifact Create(
         Player owner,
         IEventBus? eventBus,
         TriggerManager? triggers)
     {
         ArgumentNullException.ThrowIfNull(owner);
 
-        var card = new Creature(
+        // CR 301.7 — a Vehicle is an artifact, not a creature. Its printed power
+        // and toughness apply while something makes it one (crew, CR 702.122a).
+        var card = new Artifact(
             name: CardName,
             manaCost: PrintedManaCost,
-            power: VehiclePower,
-            toughness: VehicleToughness,
             subtypes: new[] { CardSubtype.Vehicle });
-
-        // CR 301.1 / 302.1 — Smuggler's Copter is an Artifact (Vehicle).
-        // Stamp the Artifact card type on top of the Creature shell so
-        // HasType-based lookups see it (mirrors Esika's Chariot).
-        card.AddCardType(CardType.Artifact);
+        card.SetPrintedPowerToughness(VehiclePower, VehicleToughness);
 
         card.SetOwner(owner);
         card.SetController(owner);

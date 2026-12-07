@@ -37,11 +37,10 @@ public class SmugglersCopterTests
         c.Name.Should().Be("Smuggler's Copter");
         c.HasType(CardType.Artifact).Should().BeTrue(
             "Smuggler's Copter is an Artifact (Vehicle)");
-        c.HasType(CardType.Creature).Should().BeTrue(
-            "the v1 vehicle shell is a creature (bg9m9r/majik#4056)");
+        c.HasType(CardType.Creature).Should().BeFalse(
+            "CR 301.7: a Vehicle is not a creature until it is crewed");
         c.HasSubtype(CardSubtype.Vehicle).Should().BeTrue();
-        c.BasePower.Should().Be(3);
-        c.BaseToughness.Should().Be(3);
+        c.PrintedPowerToughness.Should().Be((3, 3));
         c.ManaCost.Should().Be("{2}");
         c.Owner.Should().BeSameAs(_alice);
         c.Controller.Should().BeSameAs(_alice);
@@ -52,7 +51,7 @@ public class SmugglersCopterTests
     {
         var c = NamedCardFactory.Create("Smuggler's Copter", _alice);
 
-        c.Should().BeOfType<Creature>();
+        c.Should().BeOfType<Artifact>();
         c.Name.Should().Be("Smuggler's Copter");
         c.HasType(CardType.Artifact).Should().BeTrue();
         c.HasSubtype(CardSubtype.Vehicle).Should().BeTrue();
