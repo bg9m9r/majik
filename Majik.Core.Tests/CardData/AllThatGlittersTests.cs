@@ -9,6 +9,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
 using Xunit;
 using Creature = Majik.Core.Cards.Creature;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -33,7 +34,8 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class AllThatGlittersTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     // -----------------------------------------------------------------------
     // Identity + dispatch
@@ -42,7 +44,7 @@ public class AllThatGlittersTests
     [Fact]
     public void AllThatGlitters_Identity()
     {
-        var c = AllThatGlittersFactory.Create(_alice);
+        var c = (Enchantment)_game.Game.CreateCard(_alice, "All That Glitters");
 
         c.Name.Should().Be("All That Glitters");
         c.ManaCost.Should().Be("{1}{W}");
@@ -69,19 +71,17 @@ public class AllThatGlittersTests
     [Fact]
     public void Attached_GrowsBoost_AsArtifactAndEnchantmentCountRises()
     {
-        var svc = new ContinuousEffectsService();
+        var svc = _game.Services.Effects;
         var bear = new Creature("Bear", "1G", 2, 2)
         {
             Owner = _alice,
             Controller = _alice,
-            Zone = ZoneType.Battlefield,
             ActiveEffects = svc,
         };
-        _alice.Zones.Battlefield.AddCard(bear);
+        _game.Place(_alice, bear);
 
-        var aura = AllThatGlittersFactory.Create(_alice, svc);
-        aura.Zone = ZoneType.Battlefield;
-        _alice.Zones.Battlefield.AddCard(aura);
+        var aura = (Enchantment)_game.Game.CreateCard(_alice, "All That Glitters");
+        _game.Place(_alice, aura);
 
         aura.AttachTo(bear);
 
@@ -95,8 +95,7 @@ public class AllThatGlittersTests
         bauble.SetOwner(_alice);
         bauble.SetController(_alice);
         bauble.ActiveEffects = svc;
-        bauble.Zone = ZoneType.Battlefield;
-        _alice.Zones.Battlefield.AddCard(bauble);
+        _game.Place(_alice, bauble);
 
         bear.GetPower().Should().Be(2 + 2, "+2/+2 from one artifact + one enchantment");
         bear.GetToughness().Should().Be(2 + 2);
@@ -106,8 +105,7 @@ public class AllThatGlittersTests
         ench.SetOwner(_alice);
         ench.SetController(_alice);
         ench.ActiveEffects = svc;
-        ench.Zone = ZoneType.Battlefield;
-        _alice.Zones.Battlefield.AddCard(ench);
+        _game.Place(_alice, ench);
 
         bear.GetPower().Should().Be(2 + 3, "+3/+3 from one artifact + two enchantments");
         bear.GetToughness().Should().Be(2 + 3);
@@ -116,19 +114,17 @@ public class AllThatGlittersTests
     [Fact]
     public void Unattached_BoostIsZero()
     {
-        var svc = new ContinuousEffectsService();
+        var svc = _game.Services.Effects;
         var bear = new Creature("Bear", "1G", 2, 2)
         {
             Owner = _alice,
             Controller = _alice,
-            Zone = ZoneType.Battlefield,
             ActiveEffects = svc,
         };
-        _alice.Zones.Battlefield.AddCard(bear);
+        _game.Place(_alice, bear);
 
-        var aura = AllThatGlittersFactory.Create(_alice, svc);
-        aura.Zone = ZoneType.Battlefield;
-        _alice.Zones.Battlefield.AddCard(aura);
+        var aura = (Enchantment)_game.Game.CreateCard(_alice, "All That Glitters");
+        _game.Place(_alice, aura);
         // intentionally not attached
 
         bear.GetPower().Should().Be(2, "the boost gates on AttachedTo");
@@ -138,9 +134,8 @@ public class AllThatGlittersTests
     [Fact]
     public void CountArtifactsAndEnchantments_ReadsControllerBattlefield()
     {
-        var aura = AllThatGlittersFactory.Create(_alice);
-        aura.Zone = ZoneType.Battlefield;
-        _alice.Zones.Battlefield.AddCard(aura);
+        var aura = (Enchantment)_game.Game.CreateCard(_alice, "All That Glitters");
+        _game.Place(_alice, aura);
 
         AllThatGlittersFactory.CountArtifactsAndEnchantments(aura).Should().Be(1,
             "only the aura itself (an enchantment) is on the battlefield");
@@ -148,8 +143,7 @@ public class AllThatGlittersTests
         var bauble = new Artifact("Bauble", "0");
         bauble.SetOwner(_alice);
         bauble.SetController(_alice);
-        bauble.Zone = ZoneType.Battlefield;
-        _alice.Zones.Battlefield.AddCard(bauble);
+        _game.Place(_alice, bauble);
 
         AllThatGlittersFactory.CountArtifactsAndEnchantments(aura).Should().Be(2,
             "artifact + the aura");
@@ -158,9 +152,8 @@ public class AllThatGlittersTests
     [Fact]
     public void CountArtifactsAndEnchantments_ArtifactEnchantment_CountsOnce()
     {
-        var aura = AllThatGlittersFactory.Create(_alice);
-        aura.Zone = ZoneType.Battlefield;
-        _alice.Zones.Battlefield.AddCard(aura);
+        var aura = (Enchantment)_game.Game.CreateCard(_alice, "All That Glitters");
+        _game.Place(_alice, aura);
 
         // An artifact-enchantment satisfies "artifact and/or enchantment"
         // but must be counted only once (CR 700.5 — "and/or" does not
@@ -169,8 +162,7 @@ public class AllThatGlittersTests
         artEnch.AddCardType(CardType.Enchantment);
         artEnch.SetOwner(_alice);
         artEnch.SetController(_alice);
-        artEnch.Zone = ZoneType.Battlefield;
-        _alice.Zones.Battlefield.AddCard(artEnch);
+        _game.Place(_alice, artEnch);
 
         AllThatGlittersFactory.CountArtifactsAndEnchantments(aura).Should().Be(2,
             "aura + the single artifact-enchantment (counted once, not twice)");
@@ -183,7 +175,7 @@ public class AllThatGlittersTests
     [Fact]
     public void BuildSpellDefinition_OnlyCreaturesAreLegalTargets()
     {
-        var aura = AllThatGlittersFactory.Create(_alice);
+        var aura = (Enchantment)_game.Game.CreateCard(_alice, "All That Glitters");
 
         var bear = new Creature("Bear", "{1}{G}", 2, 2);
         var land = new Land("Plains");

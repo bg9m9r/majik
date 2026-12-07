@@ -14,6 +14,7 @@ using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -30,16 +31,16 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class CollectiveBrutalityTests
 {
-    private readonly EventBus _bus = new();
-    private readonly Majik.Core.Stack.Stack _stack;
+    private readonly TestGame _game = new();
+    private Majik.Core.Events.IEventBus _bus => _game.Services.EventBus;
+    private Majik.Core.Stack.Stack _stack => _game.Services.Stack;
     private readonly SpellCastFlow _flow;
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     public CollectiveBrutalityTests()
     {
-        _stack = new Majik.Core.Stack.Stack(_bus);
-        _flow = new SpellCastFlow(_stack, new ZoneService(_bus), _bus);
+        _flow = new SpellCastFlow(_stack, _game.Services.Zones, _bus);
     }
 
     private GameContext Ctx() =>
@@ -50,16 +51,15 @@ public class CollectiveBrutalityTests
 
     private Sorcery NewBrutality()
     {
-        var cb = CollectiveBrutalityFactory.Create(_alice);
-        cb.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(cb);
+        var cb = (Sorcery)_game.Game.CreateCard(_alice, "Collective Brutality");
+        _game.Place(_alice, cb, ZoneType.Hand);
         return cb;
     }
 
     [Fact]
     public void Create_HasSorceryShape_Black()
     {
-        var cb = CollectiveBrutalityFactory.Create(_alice);
+        var cb = (Sorcery)_game.Game.CreateCard(_alice, "Collective Brutality");
 
         cb.Name.Should().Be("Collective Brutality");
         cb.HasType(CardType.Sorcery).Should().BeTrue();
@@ -93,8 +93,8 @@ public class CollectiveBrutalityTests
     {
         // One mode (drain) → zero escalate discards. Alice keeps her hand.
         var cb = NewBrutality();
-        var spare = new Instant("Spare Card", "{B}") { Owner = _alice, Zone = ZoneType.Hand };
-        _alice.Zones.Hand.AddCard(spare);
+        var spare = new Instant("Spare Card", "{B}") { Owner = _alice };
+        _game.Place(_alice, spare, ZoneType.Hand);
 
         var agent = new ScriptedAgent();
         agent.QueueModes(CollectiveBrutalityFactory.ModeDrain);
@@ -115,14 +115,12 @@ public class CollectiveBrutalityTests
     {
         // Modes 1 (-2/-2) + 2 (drain). Two modes → one escalate discard.
         var cb = NewBrutality();
-        var fodder = new Instant("Discard Fodder", "{B}") { Owner = _alice, Zone = ZoneType.Hand };
-        _alice.Zones.Hand.AddCard(fodder);
+        var fodder = new Instant("Discard Fodder", "{B}") { Owner = _alice };
+        _game.Place(_alice, fodder, ZoneType.Hand);
 
-        var svc = new ContinuousEffectsService();
+        var svc = _game.Services.Effects;
         var bobBear = new Creature("Grizzly Bears", "{1}{G}", 2, 2) { Owner = _bob, Controller = _bob };
-        bobBear.SetZone(ZoneType.Battlefield);
-        _bob.Zones.Battlefield.AddCard(bobBear);
-        bobBear.ActiveEffects = svc;
+        _game.Place(_bob, bobBear);
 
         var agent = new ScriptedAgent();
         // Announce drain first, but resolution must run -2/-2 (mode 1) before
@@ -154,22 +152,20 @@ public class CollectiveBrutalityTests
     public async Task ChooseThreeModes_PayTwoEscalateDiscards_AllThreeResolve()
     {
         var cb = NewBrutality();
-        var fodder1 = new Instant("Fodder One", "{B}") { Owner = _alice, Zone = ZoneType.Hand };
-        var fodder2 = new Instant("Fodder Two", "{B}") { Owner = _alice, Zone = ZoneType.Hand };
-        _alice.Zones.Hand.AddCard(fodder1);
-        _alice.Zones.Hand.AddCard(fodder2);
+        var fodder1 = new Instant("Fodder One", "{B}") { Owner = _alice };
+        var fodder2 = new Instant("Fodder Two", "{B}") { Owner = _alice };
+        _game.Place(_alice, fodder1, ZoneType.Hand);
+        _game.Place(_alice, fodder2, ZoneType.Hand);
 
         // Bob has an instant in hand to be discarded by mode 0.
-        var bobInstant = new Instant("Lightning Bolt", "{R}") { Owner = _bob, Zone = ZoneType.Hand };
-        var bobLand = new Land("Mountain") { Owner = _bob, Zone = ZoneType.Hand };
-        _bob.Zones.Hand.AddCard(bobInstant);
-        _bob.Zones.Hand.AddCard(bobLand);
+        var bobInstant = new Instant("Lightning Bolt", "{R}") { Owner = _bob };
+        var bobLand = new Land("Mountain") { Owner = _bob };
+        _game.Place(_bob, bobInstant, ZoneType.Hand);
+        _game.Place(_bob, bobLand, ZoneType.Hand);
 
-        var svc = new ContinuousEffectsService();
+        var svc = _game.Services.Effects;
         var bobBear = new Creature("Grizzly Bears", "{1}{G}", 2, 2) { Owner = _bob, Controller = _bob };
-        bobBear.SetZone(ZoneType.Battlefield);
-        _bob.Zones.Battlefield.AddCard(bobBear);
-        bobBear.ActiveEffects = svc;
+        _game.Place(_bob, bobBear);
 
         var agent = new ScriptedAgent();
         agent.QueueModes(CollectiveBrutalityFactory.ModeDiscard,

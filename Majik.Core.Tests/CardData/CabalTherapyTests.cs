@@ -12,6 +12,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -31,10 +32,13 @@ namespace Majik.Core.Tests.CardData;
 ///     legal; OnResolved exiles the card (CR 702.34b).
 ///   - Hand reveal publishes one <see cref="CardRevealedEvent"/> per card.
 /// </summary>
+// Cabal Therapy is not in the card data, so no game can build it by name: these
+// tests call its factory.
 public class CabalTherapyTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     // -----------------------------------------------------------------------
     // Identity + dispatch
@@ -147,7 +151,7 @@ public class CabalTherapyTests
         var h2 = SeedHandCard(_bob, "Counterspell");
         var h3 = SeedHandCard(_bob, "Brainstorm");
 
-        var bus = new EventBus();
+        var bus = _game.Services.EventBus;
         var reveals = new List<CardRevealedEvent>();
         bus.Subscribe<CardRevealedEvent>(r => reveals.Add(r));
 
@@ -173,8 +177,7 @@ public class CabalTherapyTests
     public void FlashbackCost_IsManaZero_AndSacrificeRiderIsLegal()
     {
         var ct = CabalTherapyFactory.Create(_alice);
-        _alice.Zones.Graveyard.AddCard(ct);
-        ct.SetZone(ZoneType.Graveyard);
+        _game.Place(_alice, ct, ZoneType.Graveyard);
 
         var fb = CabalTherapyFactory.BuildFlashbackCost();
         fb.AlternativeManaCost.Should().Be(ManaCost.Zero);
@@ -184,10 +187,7 @@ public class CabalTherapyTests
         // Alice has a creature she can sacrifice — flashback additional
         // cost can be paid.
         var bear = new Creature("Bear", "1G", 2, 2);
-        bear.SetOwner(_alice);
-        bear.SetController(_alice);
-        _alice.Zones.Battlefield.AddCard(bear);
-        bear.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, bear);
 
         var additional = CabalTherapyFactory.BuildFlashbackAdditionalCosts();
         additional.Should().HaveCount(1);
@@ -213,7 +213,7 @@ public class CabalTherapyTests
     {
         // CR 702.34 — flashback is only castable from graveyard.
         var ct = CabalTherapyFactory.Create(_alice);
-        ct.SetZone(ZoneType.Hand);
+        _game.Place(_alice, ct, ZoneType.Hand);
 
         var fb = CabalTherapyFactory.BuildFlashbackCost();
         fb.CanCastFor(ct, _alice).Should().BeFalse();
@@ -233,12 +233,10 @@ public class CabalTherapyTests
     // Helpers
     // -----------------------------------------------------------------------
 
-    private static ICard SeedHandCard(Player p, string name)
+    private ICard SeedHandCard(Player p, string name)
     {
         var c = new Card(name, "");
-        c.SetOwner(p);
-        p.Zones.Hand.AddCard(c);
-        c.SetZone(ZoneType.Hand);
+        _game.Place(p, c, ZoneType.Hand);
         return c;
     }
 

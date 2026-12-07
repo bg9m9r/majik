@@ -9,6 +9,7 @@ using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -30,12 +31,13 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class CauldronOfSoulsTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     [Fact]
     public void CauldronOfSouls_Identity()
     {
-        var c = CauldronOfSoulsFactory.Create(_alice);
+        var c = (Artifact)_game.Game.CreateCard(_alice, "Cauldron of Souls");
 
         c.Name.Should().Be("Cauldron of Souls");
         c.ManaCost.Should().Be("{5}");
@@ -69,27 +71,20 @@ public class CauldronOfSoulsTests
     [Fact]
     public void CauldronOfSouls_GrantsKeywordToChosenCreatures()
     {
-        var cauldron = CauldronOfSoulsFactory.Create(_alice);
-        _alice.Zones.Battlefield.AddCard(cauldron);
-        cauldron.SetZone(ZoneType.Battlefield);
+        var cauldron = (Artifact)_game.Game.CreateCard(_alice, "Cauldron of Souls");
+        _game.Place(_alice, cauldron);
 
         var bear = new Creature("Grizzly Bears", "{1}{G}", 2, 2)
         {
-            ActiveEffects = new ContinuousEffectsService(),
+            ActiveEffects = _game.Services.Effects,
         };
-        bear.SetOwner(_alice);
-        bear.SetController(_alice);
-        _alice.Zones.Battlefield.AddCard(bear);
-        bear.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, bear);
 
         var giant = new Creature("Hill Giant", "{3}{R}", 3, 3)
         {
-            ActiveEffects = new ContinuousEffectsService(),
+            ActiveEffects = _game.Services.Effects,
         };
-        giant.SetOwner(_alice);
-        giant.SetController(_alice);
-        _alice.Zones.Battlefield.AddCard(giant);
-        giant.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, giant);
 
         var activated = cauldron.Abilities.OfType<ActivatedAbility>().Single();
         activated.SetChosenTargets(new IReadOnlyList<object>[]
@@ -114,9 +109,8 @@ public class CauldronOfSoulsTests
     {
         // CR 601.2c — "any number of" includes zero. An activation that
         // picks no targets must resolve cleanly without throwing.
-        var cauldron = CauldronOfSoulsFactory.Create(_alice);
-        _alice.Zones.Battlefield.AddCard(cauldron);
-        cauldron.SetZone(ZoneType.Battlefield);
+        var cauldron = (Artifact)_game.Game.CreateCard(_alice, "Cauldron of Souls");
+        _game.Place(_alice, cauldron);
 
         var activated = cauldron.Abilities.OfType<ActivatedAbility>().Single();
         activated.SetChosenTargets(new IReadOnlyList<object>[]
@@ -138,19 +132,17 @@ public class CauldronOfSoulsTests
         // at resolution, it becomes illegal and is skipped. Verify the
         // resolution closure honours this by NOT registering the grant
         // on an off-battlefield creature.
-        var cauldron = CauldronOfSoulsFactory.Create(_alice);
-        _alice.Zones.Battlefield.AddCard(cauldron);
-        cauldron.SetZone(ZoneType.Battlefield);
+        var cauldron = (Artifact)_game.Game.CreateCard(_alice, "Cauldron of Souls");
+        _game.Place(_alice, cauldron);
 
         var bear = new Creature("Grizzly Bears", "{1}{G}", 2, 2)
         {
-            ActiveEffects = new ContinuousEffectsService(),
+            ActiveEffects = _game.Services.Effects,
         };
         bear.SetOwner(_alice);
         bear.SetController(_alice);
         // Place it on graveyard, not battlefield.
-        _alice.Zones.Graveyard.AddCard(bear);
-        bear.SetZone(ZoneType.Graveyard);
+        _game.Place(_alice, bear, ZoneType.Graveyard);
 
         var activated = cauldron.Abilities.OfType<ActivatedAbility>().Single();
         activated.SetChosenTargets(new IReadOnlyList<object>[]

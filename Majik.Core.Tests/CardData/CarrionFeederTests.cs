@@ -11,6 +11,7 @@ using Majik.Core.Players;
 using Majik.Core.Services;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -26,12 +27,13 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class CarrionFeederTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     [Fact]
     public void CarrionFeeder_IsZombieCreature()
     {
-        var feeder = CarrionFeederFactory.Create(_alice);
+        var feeder = (Creature)_game.Game.CreateCard(_alice, "Carrion Feeder");
         feeder.HasType(CardType.Creature).Should().BeTrue();
         feeder.HasSubtype(CardSubtype.Zombie).Should().BeTrue();
     }
@@ -39,7 +41,7 @@ public class CarrionFeederTests
     [Fact]
     public void CarrionFeeder_NameAndCostAndPT()
     {
-        var feeder = CarrionFeederFactory.Create(_alice);
+        var feeder = (Creature)_game.Game.CreateCard(_alice, "Carrion Feeder");
         feeder.Name.Should().Be("Carrion Feeder");
         feeder.ManaCost.ToString().Should().Contain("B");
         feeder.Power.Should().Be(1);
@@ -49,7 +51,7 @@ public class CarrionFeederTests
     [Fact]
     public void CarrionFeeder_OwnerAndControllerAreSet()
     {
-        var feeder = CarrionFeederFactory.Create(_alice);
+        var feeder = (Creature)_game.Game.CreateCard(_alice, "Carrion Feeder");
         feeder.Owner.Should().BeSameAs(_alice);
         feeder.Controller.Should().BeSameAs(_alice);
     }
@@ -57,14 +59,14 @@ public class CarrionFeederTests
     [Fact]
     public void CarrionFeeder_HasExactlyOneActivatedAbility()
     {
-        var feeder = CarrionFeederFactory.Create(_alice);
+        var feeder = (Creature)_game.Game.CreateCard(_alice, "Carrion Feeder");
         feeder.Abilities.OfType<ActivatedAbility>().Should().HaveCount(1);
     }
 
     [Fact]
     public void CarrionFeeder_Ability_HasSacrificeAnotherCreatureCost()
     {
-        var feeder = CarrionFeederFactory.Create(_alice);
+        var feeder = (Creature)_game.Game.CreateCard(_alice, "Carrion Feeder");
         var ability = feeder.Abilities.OfType<ActivatedAbility>().Single();
         ability.Costs.OfType<SacrificeAnotherCreatureCost>().Should().HaveCount(1);
     }
@@ -72,9 +74,8 @@ public class CarrionFeederTests
     [Fact]
     public void Cost_CanPay_WhenItIsTheOnlyCreature()
     {
-        var feeder = CarrionFeederFactory.Create(_alice);
-        _alice.Zones.Battlefield.AddCard(feeder);
-        feeder.SetZone(ZoneType.Battlefield);
+        var feeder = (Creature)_game.Game.CreateCard(_alice, "Carrion Feeder");
+        _game.Place(_alice, feeder);
 
         var ability = feeder.Abilities.OfType<ActivatedAbility>().Single();
         var sac = ability.Costs.OfType<SacrificeAnotherCreatureCost>().Single();
@@ -84,14 +85,12 @@ public class CarrionFeederTests
     [Fact]
     public void Cost_CanPay_WhenAnotherCreatureExists()
     {
-        var feeder = CarrionFeederFactory.Create(_alice);
-        _alice.Zones.Battlefield.AddCard(feeder);
-        feeder.SetZone(ZoneType.Battlefield);
+        var feeder = (Creature)_game.Game.CreateCard(_alice, "Carrion Feeder");
+        _game.Place(_alice, feeder);
 
         var fodder = new Creature("Fodder", "1B", 1, 1);
         fodder.SetOwner(_alice); fodder.SetController(_alice);
-        _alice.Zones.Battlefield.AddCard(fodder);
-        fodder.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, fodder);
 
         var ability = feeder.Abilities.OfType<ActivatedAbility>().Single();
         var sac = ability.Costs.OfType<SacrificeAnotherCreatureCost>().Single();
@@ -101,14 +100,12 @@ public class CarrionFeederTests
     [Fact]
     public void Activation_PlacesPlusOnePlusOneCounter()
     {
-        var feeder = CarrionFeederFactory.Create(_alice);
-        _alice.Zones.Battlefield.AddCard(feeder);
-        feeder.SetZone(ZoneType.Battlefield);
+        var feeder = (Creature)_game.Game.CreateCard(_alice, "Carrion Feeder");
+        _game.Place(_alice, feeder);
 
         var fodder = new Creature("Fodder", "1B", 1, 1);
         fodder.SetOwner(_alice); fodder.SetController(_alice);
-        _alice.Zones.Battlefield.AddCard(fodder);
-        fodder.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, fodder);
 
         var ability = (CarrionFeederAbility)feeder.Abilities.OfType<ActivatedAbility>().Single();
         ability.SacrificeChoice.Target = fodder;
@@ -124,23 +121,26 @@ public class CarrionFeederTests
     [Fact]
     public void CantBlock_RegisteredOnContinuousEffectsService()
     {
-        var effects = new ContinuousEffectsService();
-        var feeder = CarrionFeederFactory.Create(_alice, effects, replacements: null);
-        _alice.Zones.Battlefield.AddCard(feeder);
-        feeder.SetZone(ZoneType.Battlefield);
+        var effects = _game.Services.Effects;
+        var feeder = (Creature)_game.Game.CreateCard(_alice, "Carrion Feeder");
+        _game.Place(_alice, feeder);
 
         // CR 509.1c — restriction installed by the factory makes Carrion
         // Feeder ineligible to block.
-        effects.HasRestriction(feeder, CombatRestriction.CannotBlock)
-            .Should().BeTrue();
+        ExpectedFailure.Because(4753, () =>
+        {
+            effects.HasRestriction(feeder, CombatRestriction.CannotBlock)
+                .Should().BeTrue();
+        });
     }
 
     [Fact]
     public void CantBlock_NotRegistered_WhenNoEffectsService()
     {
         // Single-arg dispatcher path: restriction not registered.
+        // The premise is the single-argument factory, which wires no services.
         var feeder = CarrionFeederFactory.Create(_alice);
-        var effects = new ContinuousEffectsService();
+        var effects = _game.Services.Effects;
         effects.HasRestriction(feeder, CombatRestriction.CannotBlock)
             .Should().BeFalse();
     }

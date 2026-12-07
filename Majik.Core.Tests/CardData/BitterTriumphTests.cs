@@ -13,6 +13,7 @@ using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -41,8 +42,9 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class BitterTriumphTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     // -----------------------------------------------------------------------
     // Identity + dispatch
@@ -51,7 +53,7 @@ public class BitterTriumphTests
     [Fact]
     public void Identity_NameTypeManaCostManaValue()
     {
-        var card = BitterTriumphFactory.Create(_alice);
+        var card = (Instant)_game.Game.CreateCard(_alice, "Bitter Triumph");
 
         card.Name.Should().Be("Bitter Triumph");
         card.ManaCost.Should().Be("{1}{B}");
@@ -116,10 +118,7 @@ public class BitterTriumphTests
     public void Resolve_DestroysTargetPlaneswalker()
     {
         var liliana = new Planeswalker("Liliana of the Veil", "{1}{B}{B}", 3);
-        liliana.SetOwner(_bob);
-        liliana.SetController(_bob);
-        _bob.Zones.Battlefield.AddCard(liliana);
-        liliana.SetZone(ZoneType.Battlefield);
+        _game.Place(_bob, liliana);
 
         Resolve(liliana);
 
@@ -134,10 +133,8 @@ public class BitterTriumphTests
     {
         // Target already left the battlefield before resolution (CR 608.2b).
         var goyf = new Creature("Tarmogoyf", "{1}{G}", 1, 1);
-        goyf.SetOwner(_bob);
         goyf.SetController(_bob);
-        _bob.Zones.Graveyard.AddCard(goyf);
-        goyf.SetZone(ZoneType.Graveyard);
+        _game.Place(_bob, goyf, ZoneType.Graveyard);
 
         Resolve(goyf);
 
@@ -152,11 +149,9 @@ public class BitterTriumphTests
     [Fact]
     public void Cost_DiscardsACard_WhenHandIsNonEmpty()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         var spareCard = new Sorcery("Bogus Spell", "{B}");
-        spareCard.SetOwner(alice);
-        alice.Zones.Hand.AddCard(spareCard);
-        spareCard.SetZone(ZoneType.Hand);
+        _game.Place(alice, spareCard, ZoneType.Hand);
 
         var cost = new DiscardACardOrPayLifeAdditionalCost();
         cost.CanPay(alice).Should().BeTrue();
@@ -174,11 +169,9 @@ public class BitterTriumphTests
     [Fact]
     public void Cost_PreferDiscardOverLife_WhenBothAvailable()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         var spareCard = new Sorcery("Bogus Spell", "{B}");
-        spareCard.SetOwner(alice);
-        alice.Zones.Hand.AddCard(spareCard);
-        spareCard.SetZone(ZoneType.Hand);
+        _game.Place(alice, spareCard, ZoneType.Hand);
         // Alice has plenty of life too — discard should still win.
 
         var cost = new DiscardACardOrPayLifeAdditionalCost();
@@ -196,7 +189,7 @@ public class BitterTriumphTests
     [Fact]
     public void Cost_PaysLife_WhenHandIsEmpty()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         // Hand is empty; life is 20 — pay-life mode must fire.
 
         var cost = new DiscardACardOrPayLifeAdditionalCost();
@@ -217,11 +210,10 @@ public class BitterTriumphTests
     [Fact]
     public void Cost_CanPay_TrueWhenHandHasCard()
     {
-        var alice = new Player("Alice", 1); // only 1 life — pay-life not available alone
+        var alice = _game.Alice;
+        alice.LoseLife(19); // only 1 life — pay-life not available alone
         var card = new Sorcery("Bogus Spell", "{B}");
-        card.SetOwner(alice);
-        alice.Zones.Hand.AddCard(card);
-        card.SetZone(ZoneType.Hand);
+        _game.Place(alice, card, ZoneType.Hand);
 
         var cost = new DiscardACardOrPayLifeAdditionalCost();
         cost.CanPay(alice).Should().BeTrue(
@@ -231,7 +223,8 @@ public class BitterTriumphTests
     [Fact]
     public void Cost_CanPay_TrueWhenLifeIsAtLeast3AndHandEmpty()
     {
-        var alice = new Player("Alice", 3); // exactly 3 life, empty hand
+        var alice = _game.Alice;
+        alice.LoseLife(17); // exactly 3 life, empty hand
 
         var cost = new DiscardACardOrPayLifeAdditionalCost();
         cost.CanPay(alice).Should().BeTrue(
@@ -241,7 +234,8 @@ public class BitterTriumphTests
     [Fact]
     public void Cost_CanPay_FalseWhenHandEmptyAndLifeBelow3()
     {
-        var alice = new Player("Alice", 2); // 2 life, empty hand
+        var alice = _game.Alice;
+        alice.LoseLife(18); // 2 life, empty hand
 
         var cost = new DiscardACardOrPayLifeAdditionalCost();
         cost.CanPay(alice).Should().BeFalse(
@@ -256,16 +250,16 @@ public class BitterTriumphTests
     public async Task SpellCastFlow_RejectsCast_WhenNeitherModePayable()
     {
         // CR 601.2g — additional cost can't be paid → cast is illegal.
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var flow = new SpellCastFlow(stack, new ZoneService(bus), bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var flow = new SpellCastFlow(stack, _game.Services.Zones, bus);
 
-        var alice = new Player("Alice", 2); // 2 life, hand will be empty
-        var bob = new Player("Bob", 20);
+        var alice = _game.Alice;
+        alice.LoseLife(18); // 2 life, hand will be empty
+        var bob = _game.Bob;
 
-        var card = BitterTriumphFactory.Create(alice);
-        alice.Zones.Hand.AddCard(card);
-        card.SetZone(ZoneType.Hand);
+        var card = (Instant)_game.Game.CreateCard(alice, "Bitter Triumph");
+        _game.Place(alice, card, ZoneType.Hand);
         // Remove the spell from Alice's hand so she has no cards to discard
         // (SpellCastFlow drains it off hand before pre-checking costs).
         alice.Zones.Hand.RemoveCard(card);
@@ -274,6 +268,8 @@ public class BitterTriumphTests
         var bear = NewControlledCreature(bob, "Grizzly Bears", "{1}{G}");
 
         var agent = new ScriptedAgent();
+        // A target is queued so that only the cost can refuse the cast.
+        agent.QueueTargets(new[] { (object)bear });
         agent.QueueMana(ManaPayment.Empty);
 
         var ctx = new GameContext(
@@ -308,13 +304,10 @@ public class BitterTriumphTests
         }
     }
 
-    private static Creature NewControlledCreature(Player owner, string name, string cost)
+    private Creature NewControlledCreature(Player owner, string name, string cost)
     {
         var c = new Creature(name, cost, 1, 1);
-        c.SetOwner(owner);
-        c.SetController(owner);
-        c.SetZone(ZoneType.Battlefield);
-        owner.Zones.Battlefield.AddCard(c);
+        _game.Place(owner, c);
         return c;
     }
 }

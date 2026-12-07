@@ -10,6 +10,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -32,20 +33,16 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class ClingToDustTests
 {
-    private readonly EventBus _bus = new();
-    private readonly Majik.Core.Stack.Stack _stack;
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
-
-    public ClingToDustTests()
-    {
-        _stack = new Majik.Core.Stack.Stack(_bus);
-    }
+    private readonly TestGame _game = new();
+    private Majik.Core.Events.IEventBus _bus => _game.Services.EventBus;
+    private Majik.Core.Stack.Stack _stack => _game.Services.Stack;
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     [Fact]
     public void ClingToDust_Identity_Instant_B()
     {
-        var ctd = ClingToDustFactory.Create(_alice);
+        var ctd = (Instant)_game.Game.CreateCard(_alice, "Cling to Dust");
 
         ctd.Name.Should().Be("Cling to Dust");
         ctd.ManaCost.Should().Be("{B}");
@@ -88,9 +85,7 @@ public class ClingToDustTests
         // Bob's graveyard has a Grizzly Bears ({1}{G}, mv 2). Alice exiles
         // it and gains 2 life via mode 0.
         var bears = new Creature("Grizzly Bears", "{1}{G}", 2, 2);
-        bears.SetOwner(_bob);
-        bears.SetZone(ZoneType.Graveyard);
-        _bob.Zones.Graveyard.AddCard(bears);
+        _game.Place(_bob, bears, ZoneType.Graveyard);
 
         var def = ClingToDustFactory.BuildSpellDefinition(_alice, t => t);
         var aliceLifeBefore = _alice.LifeTotal;
@@ -125,15 +120,11 @@ public class ClingToDustTests
         // Bob's graveyard has a Lightning Bolt ({R}, mv 1). Alice exiles
         // it via mode 1, draws a card from her library, and loses 1 life.
         var bolt = new Instant("Lightning Bolt", "{R}");
-        bolt.SetOwner(_bob);
-        bolt.SetZone(ZoneType.Graveyard);
-        _bob.Zones.Graveyard.AddCard(bolt);
+        _game.Place(_bob, bolt, ZoneType.Graveyard);
 
         // Seed Alice's library with one card so the draw resolves cleanly.
         var topCard = new Card("AliceTop", "");
-        topCard.SetOwner(_alice);
-        topCard.SetZone(ZoneType.Library);
-        _alice.Zones.Library.AddCard(topCard);
+        _game.Place(_alice, topCard, ZoneType.Library);
 
         var def = ClingToDustFactory.BuildSpellDefinition(_alice, t => t);
         var aliceLifeBefore = _alice.LifeTotal;
@@ -172,9 +163,7 @@ public class ClingToDustTests
     {
         // Alice's library is empty; mode 1 should still exile + lose 1 life.
         var bolt = new Instant("Lightning Bolt", "{R}");
-        bolt.SetOwner(_bob);
-        bolt.SetZone(ZoneType.Graveyard);
-        _bob.Zones.Graveyard.AddCard(bolt);
+        _game.Place(_bob, bolt, ZoneType.Graveyard);
 
         var def = ClingToDustFactory.BuildSpellDefinition(_alice, t => t);
         var aliceLifeBefore = _alice.LifeTotal;
@@ -204,9 +193,7 @@ public class ClingToDustTests
         // Target card is no longer in a graveyard at resolution
         // (CR 608.2b — illegal target → effect does nothing).
         var bears = new Creature("Grizzly Bears", "{1}{G}", 2, 2);
-        bears.SetOwner(_bob);
-        bears.SetZone(ZoneType.Battlefield); // not in a graveyard
-        _bob.Zones.Battlefield.AddCard(bears);
+        _game.Place(_bob, bears);
 
         var def = ClingToDustFactory.BuildSpellDefinition(_alice, t => t);
         var aliceLifeBefore = _alice.LifeTotal;

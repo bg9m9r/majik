@@ -8,6 +8,7 @@ using Majik.Core.Costs;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -34,8 +35,9 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class CatharCommandoTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     [Fact]
     public void SacSelf_OnProdPath_PublishesPermanentSacrificedEvent()
@@ -45,17 +47,15 @@ public class CatharCommandoTests
         // routes on the prod GameFacade build threads effects.EventBus so the
         // {1},Sac ability publishes PermanentSacrificedEvent (CR 701.16a) —
         // the sacrifice fires regardless of target legality.
-        var bus = new global::Majik.Core.Events.EventBus();
-        var effects = new global::Majik.Core.Effects.ContinuousEffectsService(bus);
+        var bus = _game.Services.EventBus;
 
         var captured = new List<global::Majik.Core.Events.PermanentSacrificedEvent>();
         bus.Subscribe<global::Majik.Core.Events.PermanentSacrificedEvent>(captured.Add);
 
-        var built = NamedCardFactory.Create("Cathar Commando", _alice, effects);
+        var built = _game.Game.CreateCard(_alice, "Cathar Commando");
         built.Should().BeOfType<Creature>();
         var cc = (Creature)built;
-        _alice.Zones.Battlefield.AddCard(cc);
-        cc.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, cc);
 
         var sac = cc.Abilities.OfType<ActivatedAbility>()
             .Single(a => a.Costs.OfType<AdditionalCost>()
@@ -74,7 +74,7 @@ public class CatharCommandoTests
     [Fact]
     public void CatharCommando_IsHumanSoldier_AtOneW_ThreeOne()
     {
-        var c = CatharCommandoFactory.Create(_alice);
+        var c = (Creature)_game.Game.CreateCard(_alice, "Cathar Commando");
 
         c.Name.Should().Be("Cathar Commando");
         c.ManaCost.Should().Be("{1}{W}");
@@ -105,7 +105,7 @@ public class CatharCommandoTests
     [Fact]
     public void CatharCommando_HasFlashKeyword()
     {
-        var c = CatharCommandoFactory.Create(_alice);
+        var c = (Creature)_game.Game.CreateCard(_alice, "Cathar Commando");
 
         c.Abilities.OfType<KeywordAbility>()
             .Should().ContainSingle(k => k.Keyword == "Flash",
@@ -119,7 +119,7 @@ public class CatharCommandoTests
     [Fact]
     public void CatharCommando_HasSingleSacrificeAbility_WithManaAndOneTarget()
     {
-        var c = CatharCommandoFactory.Create(_alice);
+        var c = (Creature)_game.Game.CreateCard(_alice, "Cathar Commando");
 
         var abilities = c.Abilities.OfType<ActivatedAbility>().ToList();
         abilities.Should().HaveCount(1);
@@ -149,14 +149,10 @@ public class CatharCommandoTests
     public void Activate_DestroysTargetArtifact_AndSacrificesSelf()
     {
         var trinket = new Artifact("Bob's Trinket", "{2}");
-        trinket.SetOwner(_bob);
-        trinket.SetController(_bob);
-        _bob.Zones.Battlefield.AddCard(trinket);
-        trinket.SetZone(ZoneType.Battlefield);
+        _game.Place(_bob, trinket);
 
-        var commando = CatharCommandoFactory.Create(_alice);
-        _alice.Zones.Battlefield.AddCard(commando);
-        commando.SetZone(ZoneType.Battlefield);
+        var commando = (Creature)_game.Game.CreateCard(_alice, "Cathar Commando");
+        _game.Place(_alice, commando);
 
         var ab = commando.Abilities.OfType<ActivatedAbility>().Single();
         ab.SetChosenTargets(new IReadOnlyList<object>[] { new object[] { trinket } });
@@ -175,14 +171,10 @@ public class CatharCommandoTests
     public void Activate_DestroysTargetEnchantment_AndSacrificesSelf()
     {
         var aura = new Enchantment("Sticky Web", "{1}{G}");
-        aura.SetOwner(_bob);
-        aura.SetController(_bob);
-        _bob.Zones.Battlefield.AddCard(aura);
-        aura.SetZone(ZoneType.Battlefield);
+        _game.Place(_bob, aura);
 
-        var commando = CatharCommandoFactory.Create(_alice);
-        _alice.Zones.Battlefield.AddCard(commando);
-        commando.SetZone(ZoneType.Battlefield);
+        var commando = (Creature)_game.Game.CreateCard(_alice, "Cathar Commando");
+        _game.Place(_alice, commando);
 
         var ab = commando.Abilities.OfType<ActivatedAbility>().Single();
         ab.SetChosenTargets(new IReadOnlyList<object>[] { new object[] { aura } });
@@ -201,14 +193,10 @@ public class CatharCommandoTests
         // predicate fails, so the destroy is a no-op (CR 608.2b), but the
         // sacrifice already happened (cost was paid).
         var bear = new Creature("Grizzly Bears", "{1}{G}", 2, 2);
-        bear.SetOwner(_bob);
-        bear.SetController(_bob);
-        _bob.Zones.Battlefield.AddCard(bear);
-        bear.SetZone(ZoneType.Battlefield);
+        _game.Place(_bob, bear);
 
-        var commando = CatharCommandoFactory.Create(_alice);
-        _alice.Zones.Battlefield.AddCard(commando);
-        commando.SetZone(ZoneType.Battlefield);
+        var commando = (Creature)_game.Game.CreateCard(_alice, "Cathar Commando");
+        _game.Place(_alice, commando);
 
         var ab = commando.Abilities.OfType<ActivatedAbility>().Single();
         ab.SetChosenTargets(new IReadOnlyList<object>[] { new object[] { bear } });
@@ -228,23 +216,17 @@ public class CatharCommandoTests
         // Target artifact removed before resolution (CR 608.2b — illegal
         // target → no-op on destroy; sacrifice still happens).
         var trinket = new Artifact("Trinket", "{1}");
-        trinket.SetOwner(_bob);
-        trinket.SetController(_bob);
-        _bob.Zones.Battlefield.AddCard(trinket);
-        trinket.SetZone(ZoneType.Battlefield);
+        _game.Place(_bob, trinket);
 
-        var commando = CatharCommandoFactory.Create(_alice);
-        _alice.Zones.Battlefield.AddCard(commando);
-        commando.SetZone(ZoneType.Battlefield);
+        var commando = (Creature)_game.Game.CreateCard(_alice, "Cathar Commando");
+        _game.Place(_alice, commando);
 
         var ab = commando.Abilities.OfType<ActivatedAbility>().Single();
         ab.SetChosenTargets(new IReadOnlyList<object>[] { new object[] { trinket } });
 
         // Simulate the artifact leaving the battlefield between activation and
         // resolution (e.g. bounced or sacrificed).
-        _bob.Zones.Battlefield.RemoveCard(trinket);
-        _bob.Zones.Hand.AddCard(trinket);
-        trinket.SetZone(ZoneType.Hand);
+        _game.Services.Zones.MoveCard(trinket, ZoneType.Battlefield, ZoneType.Hand);
 
         // #4601 — the sacrifice is the activation cost (CR 602.2b), paid on
         // activation; the ability whose only target left does not resolve (CR 608.2b).

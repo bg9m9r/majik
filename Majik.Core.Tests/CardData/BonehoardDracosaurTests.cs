@@ -10,6 +10,7 @@ using Majik.Core.StateMachine;
 using Majik.Core.Zones;
 using Xunit;
 using Creature = Majik.Core.Cards.Creature;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -34,31 +35,23 @@ namespace Majik.Core.Tests.CardData;
 [Trait("Color", "R")]
 public class BonehoardDracosaurTests
 {
-    private readonly EventBus _bus = new();
-    private readonly ZoneService _zones;
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
-
-    public BonehoardDracosaurTests()
-    {
-        _zones = new ZoneService(_bus);
-    }
+    private readonly TestGame _game = new();
+    private Majik.Core.Events.IEventBus _bus => _game.Services.EventBus;
+    private Majik.Core.Services.ZoneService _zones => _game.Services.Zones;
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     private Card AddNonlandToLibrary(string name, string cost = "{R}")
     {
         var c = new Card(name, cost);
-        c.SetOwner(_alice);
-        _alice.Zones.Library.AddCard(c);
-        c.SetZone(ZoneType.Library);
+        _game.Place(_alice, c, ZoneType.Library);
         return c;
     }
 
     private Land AddLandToLibrary(string name = "Mountain")
     {
         var land = new Land(name);
-        land.SetOwner(_alice);
-        _alice.Zones.Library.AddCard(land);
-        land.SetZone(ZoneType.Library);
+        _game.Place(_alice, land, ZoneType.Library);
         return land;
     }
 
@@ -66,13 +59,11 @@ public class BonehoardDracosaurTests
     /// her upkeep so the trigger resolves off the stack.</summary>
     private Creature BuildOnBattlefieldAndFireUpkeep()
     {
-        var stack = new Majik.Core.Stack.Stack(_bus);
-        var triggers = new Majik.Core.Abilities.TriggerManager(stack, _bus);
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
 
-        var draco = BonehoardDracosaurFactory.Create(
-            _alice, eventBus: _bus, triggers: triggers, zones: _zones, replacements: null);
-        _alice.Zones.Battlefield.AddCard(draco);
-        draco.SetZone(ZoneType.Battlefield);
+        var draco = (Creature)_game.Game.CreateCard(_alice, "Bonehoard Dracosaur");
+        _game.Place(_alice, draco);
 
         _bus.Publish(new StepStartedEvent(StepStateType.Upkeep, _alice));
         triggers.PutPendingTriggersOnStack(_alice);
@@ -97,7 +88,7 @@ public class BonehoardDracosaurTests
     [Fact]
     public void Bonehoard_Identity_DinosaurDragon_5_5_At3RR_FlyingFirstStrike()
     {
-        var draco = BonehoardDracosaurFactory.Create(_alice);
+        var draco = (Creature)_game.Game.CreateCard(_alice, "Bonehoard Dracosaur");
 
         draco.Name.Should().Be("Bonehoard Dracosaur");
         draco.ManaCost.Should().Be("{3}{R}{R}");

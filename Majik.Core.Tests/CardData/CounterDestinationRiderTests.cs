@@ -7,6 +7,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -18,8 +19,9 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class CounterDestinationRiderTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     private const string ForceOfNegation =
         "If it's not your turn, you may exile a blue card from your hand rather than pay this spell's mana cost.\n" +
@@ -33,9 +35,9 @@ public class CounterDestinationRiderTests
 
     private (Majik.Core.Stack.Stack Stack, Majik.Core.Spells.Spell Spell, Instant Card) BobsBoltOnTheStack()
     {
-        var stack = new Majik.Core.Stack.Stack();
+        var stack = _game.Services.Stack;
         var bolt = new Instant("Lightning Bolt", "R") { Owner = _bob, Controller = _bob };
-        bolt.SetZone(ZoneType.Stack);
+        _game.Place(_bob, bolt, ZoneType.Stack);
         var spell = new Majik.Core.Spells.Spell(bolt, _bob);
         stack.Push(spell);
         return (stack, spell, bolt);
@@ -98,11 +100,9 @@ public class CounterDestinationRiderTests
     {
         var (stack, spell, bolt) = BobsBoltOnTheStack();
         var card = new Instant("Opt", "{U}") { Owner = _alice, Controller = _alice };
-        card.SetZone(ZoneType.Library);
-        _alice.Zones.Library.AddCard(card);
+        _game.Place(_alice, card, ZoneType.Library);
         stack.Pop();
-        bolt.SetZone(ZoneType.Graveyard);
-        _bob.Zones.Graveyard.AddCard(bolt);
+        _game.Place(_bob, bolt, ZoneType.Graveyard);
 
         Resolve("Remand", Remand, stack, spell);
 
@@ -117,8 +117,7 @@ public class CounterDestinationRiderTests
         // went to the graveyard), so the counter does nothing to it.
         var (stack, spell, bolt) = BobsBoltOnTheStack();
         stack.Pop();
-        bolt.SetZone(ZoneType.Graveyard);
-        _bob.Zones.Graveyard.AddCard(bolt);
+        _game.Place(_bob, bolt, ZoneType.Graveyard);
 
         Resolve("Force of Negation", ForceOfNegation, stack, spell);
 

@@ -11,6 +11,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.StateMachine;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -31,8 +32,9 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class AshiokDreamRenderTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new(carol: new());
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     // -------------------------------------------------------------------
     // Identity + dispatch
@@ -41,7 +43,7 @@ public class AshiokDreamRenderTests
     [Fact]
     public void Ashiok_IsLegendaryPlaneswalker_Ashiok_5Loyalty_AtCost1UBUB()
     {
-        var ashiok = AshiokDreamRenderFactory.Create(_alice);
+        var ashiok = (Planeswalker)_game.Game.CreateCard(_alice, "Ashiok, Dream Render");
 
         ashiok.Name.Should().Be("Ashiok, Dream Render");
         ashiok.ManaCost.Should().Be("{1}{U/B}{U/B}");
@@ -57,7 +59,7 @@ public class AshiokDreamRenderTests
     [Fact]
     public void Ashiok_HasSingleLoyaltyAbility_Minus1()
     {
-        var ashiok = AshiokDreamRenderFactory.Create(_alice);
+        var ashiok = (Planeswalker)_game.Game.CreateCard(_alice, "Ashiok, Dream Render");
         var loyaltyAbilities = ashiok.Abilities.OfType<LoyaltyAbility>().ToList();
 
         loyaltyAbilities.Should().HaveCount(1);
@@ -90,26 +92,23 @@ public class AshiokDreamRenderTests
         // PROD-PATH verification: the activating player's agent CHOOSES the
         // target opponent via ChoosePlayerAsync. Three players so the choice
         // is meaningful — the agent picks Carol (NOT Bob, the first opponent).
-        var carol = new Player("Carol", 20);
+        var carol = _game.Carol;
 
         // Carol's library: 6 cards so we can verify exactly 4 are milled.
         var carolLibraryCards = Enumerable.Range(0, 6)
             .Select(i =>
             {
                 var c = new Card($"CarolCard{i}", "U") { Owner = carol };
-                carol.Zones.Library.AddCard(c);
-                c.SetZone(ZoneType.Library);
+                _game.Place(carol, c, ZoneType.Library);
                 return c;
             }).ToList();
 
         // Bob has a library too — he must be left untouched (not chosen).
         var bobCard = new Card("BobCard", "U") { Owner = _bob };
-        _bob.Zones.Library.AddCard(bobCard);
-        bobCard.SetZone(ZoneType.Library);
+        _game.Place(_bob, bobCard, ZoneType.Library);
 
-        var ashiok = AshiokDreamRenderFactory.Create(_alice);
-        _alice.Zones.Battlefield.AddCard(ashiok);
-        ashiok.SetZone(ZoneType.Battlefield);
+        var ashiok = (Planeswalker)_game.Game.CreateCard(_alice, "Ashiok, Dream Render");
+        _game.Place(_alice, ashiok);
 
         var agent = new ScriptedAgent();
         agent.QueueChoice(candidates =>
@@ -147,11 +146,10 @@ public class AshiokDreamRenderTests
         // game). The mill body no-ops but the loyalty change still applies
         // (CR 606.3).
         var bobCard = new Card("BobCard", "U") { Owner = _bob };
-        _bob.Zones.Library.AddCard(bobCard);
-        bobCard.SetZone(ZoneType.Library);
+        _game.Place(_bob, bobCard, ZoneType.Library);
 
-        var ashiok = AshiokDreamRenderFactory.Create(_alice);
-        _alice.Zones.Battlefield.AddCard(ashiok);
+        var ashiok = (Planeswalker)_game.Game.CreateCard(_alice, "Ashiok, Dream Render");
+        _game.Place(_alice, ashiok);
 
         var minus1 = ashiok.Abilities.OfType<LoyaltyAbility>().Single();
         minus1.Activate();
@@ -173,9 +171,9 @@ public class AshiokDreamRenderTests
         var ctx = ResolutionContext.For(_alice, null, null, chosenTargets: new[] { new object[] { target } });
         foreach (var e in ability.Effects) e.ExecuteAsync(ctx).GetAwaiter().GetResult();
     }
-    private static GameContext GameFor(Player self, params Player[] all) =>
+    private GameContext GameFor(Player self, params Player[] all) =>
         new(self, all, self, 1, StepStateType.PreCombatMain,
-            new Majik.Core.Stack.Stack(new Majik.Core.Events.EventBus()));
+            _game.Services.Stack);
 
     // #3919 — the target player is chosen as the ability is activated
     // (CR 602.2b); these helpers pass it as the chosen target.
@@ -198,15 +196,13 @@ public class AshiokDreamRenderTests
     [Fact]
     public void Minus1_RegistersReplacement_RewritingAnyGraveyardMoveToExile()
     {
-        var bus = new ReplacementBus();
+        var bus = _game.Services.Replacements;
 
         // The EOT exile-rider registers unconditionally at -1 resolution
         // (independent of the mill target), so the legacy sync Activate() path
         // is sufficient to exercise it.
-        var ashiok = AshiokDreamRenderFactory.Create(
-            _alice, replacements: bus, continuousEffects: null);
-        _alice.Zones.Battlefield.AddCard(ashiok);
-        ashiok.SetZone(ZoneType.Battlefield);
+        var ashiok = (Planeswalker)_game.Game.CreateCard(_alice, "Ashiok, Dream Render");
+        _game.Place(_alice, ashiok);
 
         ActivateAt(ashiok.Abilities.OfType<LoyaltyAbility>().Single(), _bob);
 
@@ -237,12 +233,10 @@ public class AshiokDreamRenderTests
     [Fact]
     public void Replacement_DoesNotRewrite_NonGraveyardDestinations()
     {
-        var bus = new ReplacementBus();
+        var bus = _game.Services.Replacements;
 
-        var ashiok = AshiokDreamRenderFactory.Create(
-            _alice, replacements: bus, continuousEffects: null);
-        _alice.Zones.Battlefield.AddCard(ashiok);
-        ashiok.SetZone(ZoneType.Battlefield);
+        var ashiok = (Planeswalker)_game.Game.CreateCard(_alice, "Ashiok, Dream Render");
+        _game.Place(_alice, ashiok);
 
         ActivateAt(ashiok.Abilities.OfType<LoyaltyAbility>().Single(), _bob);
 
@@ -266,13 +260,11 @@ public class AshiokDreamRenderTests
     public async Task Minus1_WithoutBus_RiderIsSkipped_ButMillStillApplies()
     {
         var bobLibCard = new Card("BobLibCard", "U") { Owner = _bob };
-        _bob.Zones.Library.AddCard(bobLibCard);
-        bobLibCard.SetZone(ZoneType.Library);
+        _game.Place(_bob, bobLibCard, ZoneType.Library);
 
-        var ashiok = AshiokDreamRenderFactory.Create(
-            _alice, replacements: null, continuousEffects: null);
-        _alice.Zones.Battlefield.AddCard(ashiok);
-        ashiok.SetZone(ZoneType.Battlefield);
+        // The premise is a factory build with no services.
+        var ashiok = AshiokDreamRenderFactory.Create(_alice, replacements: null, continuousEffects: null);
+        _game.Place(_alice, ashiok);
 
         // Two-player game: the single opponent (Bob) is the forced mill target.
         var minus1 = ashiok.Abilities.OfType<LoyaltyAbility>().Single();
@@ -289,12 +281,10 @@ public class AshiokDreamRenderTests
     [Fact]
     public void EndOfTurn_Cleanup_RemovesGraveyardToExileReplacement()
     {
-        var bus = new ReplacementBus();
+        var bus = _game.Services.Replacements;
 
-        var ashiok = AshiokDreamRenderFactory.Create(
-            _alice, replacements: bus, continuousEffects: null);
-        _alice.Zones.Battlefield.AddCard(ashiok);
-        ashiok.SetZone(ZoneType.Battlefield);
+        var ashiok = (Planeswalker)_game.Game.CreateCard(_alice, "Ashiok, Dream Render");
+        _game.Place(_alice, ashiok);
 
         ActivateAt(ashiok.Abilities.OfType<LoyaltyAbility>().Single(), _bob);
 
@@ -324,13 +314,12 @@ public class AshiokDreamRenderTests
     [Fact]
     public void SearchRestriction_NotActive_BeforeAshiokOnBattlefield()
     {
-        var effects = new ContinuousEffectsService();
+        var effects = _game.Services.Effects;
 
         // Factory wires the static effect's lifecycle binder, but Sync gates
         // on Zone == Battlefield. The factory call by itself does not yet
         // mark the restriction active — Ashiok is unzoned.
-        var ashiok = AshiokDreamRenderFactory.Create(
-            _alice, replacements: null, continuousEffects: effects);
+        var ashiok = (Planeswalker)_game.Game.CreateCard(_alice, "Ashiok, Dream Render");
 
         // Sanity — re-attach a fresh effect (mirrors what would happen if
         // we built one and called Attach() with Ashiok off the battlefield).
@@ -343,11 +332,10 @@ public class AshiokDreamRenderTests
     [Fact]
     public void SearchRestriction_ActiveWhileAshiokOnBattlefield_DropsWhenLeaves()
     {
-        var effects = new ContinuousEffectsService();
+        var effects = _game.Services.Effects;
 
-        var ashiok = AshiokDreamRenderFactory.Create(_alice);
-        _alice.Zones.Battlefield.AddCard(ashiok);
-        ashiok.SetZone(ZoneType.Battlefield);
+        var ashiok = (Planeswalker)_game.Game.CreateCard(_alice, "Ashiok, Dream Render");
+        _game.Place(_alice, ashiok);
 
         var restriction = new AshiokSearchRestrictionEffect(ashiok, effects);
         restriction.Attach();
@@ -355,9 +343,7 @@ public class AshiokDreamRenderTests
             "Ashiok on battlefield at attach time → restriction registered");
 
         // Ashiok leaves the battlefield → Sync drops the restriction.
-        _alice.Zones.Battlefield.RemoveCard(ashiok);
-        _alice.Zones.Graveyard.AddCard(ashiok);
-        ashiok.SetZone(ZoneType.Graveyard);
+        _game.Services.Zones.MoveCard(ashiok, ZoneType.Battlefield, ZoneType.Graveyard);
         restriction.Sync();
 
         restriction.IsRestrictionActive.Should().BeFalse(
@@ -367,11 +353,10 @@ public class AshiokDreamRenderTests
     [Fact]
     public void SearchRestriction_Detach_Unregisters()
     {
-        var effects = new ContinuousEffectsService();
+        var effects = _game.Services.Effects;
 
-        var ashiok = AshiokDreamRenderFactory.Create(_alice);
-        _alice.Zones.Battlefield.AddCard(ashiok);
-        ashiok.SetZone(ZoneType.Battlefield);
+        var ashiok = (Planeswalker)_game.Game.CreateCard(_alice, "Ashiok, Dream Render");
+        _game.Place(_alice, ashiok);
 
         var restriction = new AshiokSearchRestrictionEffect(ashiok, effects);
         restriction.Attach();
@@ -386,9 +371,9 @@ public class AshiokDreamRenderTests
     {
         // Smoke test — single-arg dispatcher path shouldn't throw and the
         // static effect simply isn't registered (no service supplied).
+        // The premise is the single-argument factory, which wires no services.
         var ashiok = AshiokDreamRenderFactory.Create(_alice);
-        _alice.Zones.Battlefield.AddCard(ashiok);
-        ashiok.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, ashiok);
 
         // Card shape intact.
         ashiok.HasSubtype(CardSubtype.Ashiok).Should().BeTrue();

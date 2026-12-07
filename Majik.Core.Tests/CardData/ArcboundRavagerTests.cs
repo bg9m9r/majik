@@ -44,13 +44,12 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class ArcboundRavagerTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
-    private static void PutOnBattlefield(Player owner, Permanent perm)
+    private void PutOnBattlefield(Player owner, Permanent perm)
     {
-        owner.Zones.Battlefield.AddCard(perm);
-        perm.SetZone(ZoneType.Battlefield);
-        perm.SetController(owner);
+        _game.Place(owner, perm);
     }
 
     // -------------------------------------------------------------------------
@@ -60,7 +59,7 @@ public class ArcboundRavagerTests
     [Fact]
     public void ArcboundRavager_Identity()
     {
-        var c = ArcboundRavagerFactory.Create(_alice);
+        var c = (Creature)_game.Game.CreateCard(_alice, "Arcbound Ravager");
 
         c.Name.Should().Be("Arcbound Ravager");
         c.ManaCost.Should().Be("{2}");
@@ -92,7 +91,7 @@ public class ArcboundRavagerTests
     [Fact]
     public void ArcboundRavager_AbilityList_OneTrigger_OneActivated()
     {
-        var c = ArcboundRavagerFactory.Create(_alice);
+        var c = (Creature)_game.Game.CreateCard(_alice, "Arcbound Ravager");
 
         c.Abilities.OfType<TriggeredAbility>().Should().HaveCount(1);
         c.Abilities.OfType<ActivatedAbility>().Should().HaveCount(1);
@@ -109,8 +108,8 @@ public class ArcboundRavagerTests
         // is registered and rewrites the ETB ZoneMoveIntent so the
         // ZoneService lands the counter post-ETB. Here we exercise the
         // replacement directly (no ZoneService dependency).
-        var bus = new ReplacementBus();
-        var ravager = ArcboundRavagerFactory.Create(_alice, replacements: bus, triggers: null);
+        var bus = _game.Services.Replacements;
+        var ravager = (Creature)_game.Game.CreateCard(_alice, "Arcbound Ravager");
 
         var intent = new ZoneMoveIntent(
             Card: ravager,
@@ -131,6 +130,7 @@ public class ArcboundRavagerTests
         // Shape-only path — no ReplacementBus. MarkEntersWithCounter is the
         // documented fallback for tests that put Arcbound Ravager on the
         // battlefield without funnelling through ZoneService.
+        // The premise is the single-argument factory, which wires no services.
         var ravager = ArcboundRavagerFactory.Create(_alice);
         PutOnBattlefield(_alice, ravager);
 
@@ -150,7 +150,7 @@ public class ArcboundRavagerTests
     [Fact]
     public void ActivatedAbility_HasSacrificeAnArtifactCost()
     {
-        var ravager = ArcboundRavagerFactory.Create(_alice);
+        var ravager = (Creature)_game.Game.CreateCard(_alice, "Arcbound Ravager");
 
         var activated = ravager.Abilities.OfType<ActivatedAbility>().Single();
         activated.Costs.Should().ContainSingle(c => c is SacrificeAnArtifactCost,
@@ -160,7 +160,7 @@ public class ArcboundRavagerTests
     [Fact]
     public void ActivatedAbility_CanPay_WhenAnotherArtifactOnBattlefield()
     {
-        var ravager = ArcboundRavagerFactory.Create(_alice);
+        var ravager = (Creature)_game.Game.CreateCard(_alice, "Arcbound Ravager");
         PutOnBattlefield(_alice, ravager);
 
         // A spare artifact — Mishra's Bauble shape, mana cost {0}.
@@ -187,7 +187,7 @@ public class ArcboundRavagerTests
         spare.SetOwner(_alice);
         PutOnBattlefield(_alice, spare);
 
-        var ravager = ArcboundRavagerFactory.Create(_alice);
+        var ravager = (Creature)_game.Game.CreateCard(_alice, "Arcbound Ravager");
         PutOnBattlefield(_alice, ravager);
         ArcboundRavagerFactory.MarkEntersWithCounter(ravager);
 
@@ -212,7 +212,7 @@ public class ArcboundRavagerTests
     [Fact]
     public void ModularDeathTrigger_MovesCountersToArtifactCreature()
     {
-        var ravager = ArcboundRavagerFactory.Create(_alice);
+        var ravager = (Creature)_game.Game.CreateCard(_alice, "Arcbound Ravager");
         PutOnBattlefield(_alice, ravager);
         ArcboundRavagerFactory.MarkEntersWithCounter(ravager);
         // Simulate two sacrifice activations → 3 counters total (1 ETB + 2).
@@ -227,12 +227,11 @@ public class ArcboundRavagerTests
         PutOnBattlefield(_alice, bestowee);
 
         // Move Arcbound Ravager to graveyard (simulate death).
-        _alice.Zones.Battlefield.RemoveCard(ravager);
-        _alice.Zones.Graveyard.AddCard(ravager);
-        ravager.SetZone(ZoneType.Graveyard);
+        _game.Services.Zones.MoveCard(ravager, ZoneType.Battlefield, ZoneType.Graveyard);
 
         // Resolve the Modular death trigger.
         var modular = ravager.Abilities.OfType<TriggeredAbility>().Single();
+        _game.Script(_alice).QueueYesNo(true);
         Majik.Core.Tests.Keywords.ModularTests.ResolveOnFirstArtifactCreature(modular);
 
         bestowee.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(3,
@@ -247,14 +246,12 @@ public class ArcboundRavagerTests
         // No artifact-creature target → the may-effect resolves as a no-op
         // (counters stay on the graveyard object, mirroring the deferred
         // "you may decline" posture).
-        var ravager = ArcboundRavagerFactory.Create(_alice);
+        var ravager = (Creature)_game.Game.CreateCard(_alice, "Arcbound Ravager");
         PutOnBattlefield(_alice, ravager);
         ArcboundRavagerFactory.MarkEntersWithCounter(ravager);
 
         // Move to graveyard — no artifact creature on the battlefield.
-        _alice.Zones.Battlefield.RemoveCard(ravager);
-        _alice.Zones.Graveyard.AddCard(ravager);
-        ravager.SetZone(ZoneType.Graveyard);
+        _game.Services.Zones.MoveCard(ravager, ZoneType.Battlefield, ZoneType.Graveyard);
 
         var modular = ravager.Abilities.OfType<TriggeredAbility>().Single();
         Majik.Core.Tests.Keywords.ModularTests.ResolveOnFirstArtifactCreature(modular);
@@ -270,7 +267,7 @@ public class ArcboundRavagerTests
         // ETB counter was somehow removed pre-death). The trigger fires
         // (counter-presence is not in the trigger condition per oracle —
         // it's only in the resolution effect) but resolves to nothing.
-        var ravager = ArcboundRavagerFactory.Create(_alice);
+        var ravager = (Creature)_game.Game.CreateCard(_alice, "Arcbound Ravager");
         PutOnBattlefield(_alice, ravager);
 
         var bestowee = new Creature("Spare AC", "{2}", 0, 0);
@@ -278,11 +275,10 @@ public class ArcboundRavagerTests
         bestowee.AddCardType(CardType.Artifact);
         PutOnBattlefield(_alice, bestowee);
 
-        _alice.Zones.Battlefield.RemoveCard(ravager);
-        _alice.Zones.Graveyard.AddCard(ravager);
-        ravager.SetZone(ZoneType.Graveyard);
+        _game.Services.Zones.MoveCard(ravager, ZoneType.Battlefield, ZoneType.Graveyard);
 
         var modular = ravager.Abilities.OfType<TriggeredAbility>().Single();
+        _game.Script(_alice).QueueYesNo(true);
         Majik.Core.Tests.Keywords.ModularTests.ResolveOnFirstArtifactCreature(modular);
 
         bestowee.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(0,
@@ -296,7 +292,7 @@ public class ArcboundRavagerTests
         // resolution time is Graveyard (it just died). The active-zones
         // set must include Graveyard so the trigger's zone-guard passes
         // when evaluated post-move (mirrors Undying's posture).
-        var ravager = ArcboundRavagerFactory.Create(_alice);
+        var ravager = (Creature)_game.Game.CreateCard(_alice, "Arcbound Ravager");
         var modular = ravager.Abilities.OfType<TriggeredAbility>().Single();
 
         modular.ActiveZones.Should().Contain(ZoneType.Battlefield);

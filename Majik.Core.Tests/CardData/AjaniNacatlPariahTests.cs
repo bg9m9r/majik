@@ -9,6 +9,7 @@ using Majik.Core.Players;
 using Majik.Core.StateMachine;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -19,8 +20,9 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class AjaniNacatlPariahTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly EventBus _bus = new();
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Majik.Core.Events.IEventBus _bus => _game.Services.EventBus;
 
     // ------------------------------------------------------------------
     // Card identity + dispatch
@@ -29,7 +31,7 @@ public class AjaniNacatlPariahTests
     [Fact]
     public void AjaniNacatlPariah_IsCreatureCat_AtCost1W_1_2()
     {
-        var ajani = AjaniNacatlPariahFactory.Create(_alice);
+        var ajani = (Creature)_game.Game.CreateCard(_alice, "Ajani, Nacatl Pariah // Ajani, Nacatl Avenger");
 
         ajani.Name.Should().Be("Ajani, Nacatl Pariah");
         ajani.HasType(CardType.Creature).Should().BeTrue();
@@ -46,7 +48,7 @@ public class AjaniNacatlPariahTests
     [Fact]
     public void AjaniNacatlPariah_HasNoVigilance()
     {
-        var ajani = AjaniNacatlPariahFactory.Create(_alice);
+        var ajani = (Creature)_game.Game.CreateCard(_alice, "Ajani, Nacatl Pariah // Ajani, Nacatl Avenger");
 
         ajani.Abilities.OfType<KeywordAbility>()
             .Should().NotContain(k => k.Keyword == "Vigilance", "the card prints none");
@@ -55,7 +57,7 @@ public class AjaniNacatlPariahTests
     [Fact]
     public void AjaniNacatlPariah_HasMdfcStateOnFrontFace()
     {
-        var ajani = AjaniNacatlPariahFactory.Create(_alice);
+        var ajani = (Creature)_game.Game.CreateCard(_alice, "Ajani, Nacatl Pariah // Ajani, Nacatl Avenger");
 
         ajani.MdfcState.Should().NotBeNull("DFC card must carry an MdfcState (CR 711)");
         ajani.MdfcState!.FrontFaceName.Should().Be("Ajani, Nacatl Pariah");
@@ -87,12 +89,10 @@ public class AjaniNacatlPariahTests
     [Fact]
     public void AjaniNacatlPariah_AtControllersEndStep_NothingTriggers()
     {
-        var stack = new Majik.Core.Stack.Stack(_bus);
-        var triggers = new TriggerManager(stack, _bus);
+        var triggers = _game.Services.Triggers;
 
-        var ajani = AjaniNacatlPariahFactory.Create(_alice);
-        ajani.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(ajani);
+        var ajani = (Creature)_game.Game.CreateCard(_alice, "Ajani, Nacatl Pariah // Ajani, Nacatl Avenger");
+        _game.Place(_alice, ajani);
         triggers.BindCard(ajani);
 
         _bus.Publish(new StepStartedEvent(StepStateType.End, _alice));
