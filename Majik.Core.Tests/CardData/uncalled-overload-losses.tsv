@@ -149,7 +149,6 @@ Underworld Breach	handler:CardMovedEventx2
 Usher of the Fallen	handler:AbilityActivatedEvent | handler:AttackersDeclaredEvent | handler:TurnStartedEvent
 Valley Floodcaller	handler:CardMovedEvent
 Vengevine	handler:TurnStartedEvent
-Vito, Thorn of the Dusk Rose	handler:LifeChangedEvent
 Voice of the Blessed	effect:VoiceOfTheBlessedFlyingVigilanceEffect | effect:VoiceOfTheBlessedIndestructibleEffect
 Wall of Roots	handler:TurnStartedEvent
 Warden of the Inner Sky	effect:WardenOfTheInnerSkyFlyingVigilanceEffect
