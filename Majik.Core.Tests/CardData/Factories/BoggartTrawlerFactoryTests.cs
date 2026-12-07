@@ -13,6 +13,7 @@ using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using ManaColorEnum = Majik.Core.ValueObjects.ManaColor;
 using Xunit;
+using Majik.TestSupport.Blocking;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -300,7 +301,7 @@ public class BoggartTrawlerFactoryTests : IDisposable
             ToZone: ZoneType.Battlefield,
             Controller: _alice);
 
-        var after = bus.Apply(intent);
+        var after = bus.ApplyAsync(intent, ResolutionContext.Legacy).Sync();
         after.Should().NotBeNull();
         after!.EntersTapped.Should().BeFalse(
             "Boggart Bog enters untapped when the controller pays 3 life");
@@ -323,7 +324,7 @@ public class BoggartTrawlerFactoryTests : IDisposable
             ToZone: ZoneType.Battlefield,
             Controller: _alice);
 
-        var after = bus.Apply(intent);
+        var after = bus.ApplyAsync(intent, ResolutionContext.Legacy).Sync();
         after.Should().NotBeNull();
         after!.EntersTapped.Should().BeTrue(
             "Boggart Bog enters tapped when the controller declines to pay 3 life");
@@ -350,7 +351,7 @@ public class BoggartTrawlerFactoryTests : IDisposable
             ToZone: ZoneType.Battlefield,
             Controller: _alice);
 
-        var after = bus.Apply(intent);
+        var after = bus.ApplyAsync(intent, ResolutionContext.Legacy).Sync();
         after.Should().NotBeNull();
         after!.EntersTapped.Should().BeTrue(
             $"Boggart Bog enters tapped when controller can't pay 3 life (life={_alice.LifeTotal})");
@@ -376,7 +377,7 @@ public class BoggartTrawlerFactoryTests : IDisposable
             ToZone: ZoneType.Battlefield,
             Controller: _alice);
 
-        var after = bus.Apply(intent);
+        var after = bus.ApplyAsync(intent, ResolutionContext.Legacy).Sync();
         after.Should().NotBeNull();
         after!.EntersTapped.Should().BeFalse(
             "at exactly 3 life the payment is legal — enters untapped");
@@ -399,7 +400,7 @@ public class BoggartTrawlerFactoryTests : IDisposable
             ToZone: ZoneType.Battlefield,
             Controller: _alice);
 
-        var after = bus.Apply(intent);
+        var after = bus.ApplyAsync(intent, ResolutionContext.Legacy).Sync();
         after.Should().NotBeNull();
         after!.EntersTapped.Should().BeTrue(
             "no agent registered → default decline → enters tapped");

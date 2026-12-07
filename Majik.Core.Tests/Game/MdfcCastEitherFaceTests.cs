@@ -30,6 +30,10 @@ namespace Majik.Core.Tests.Game;
 /// </summary>
 public class MdfcCastEitherFaceTests : IDisposable
 {
+    // #4710 — the back face is played on the awaited move, which asks.
+    private static ResolutionContext Resolution(Player p) =>
+        new(p, null, null, Array.Empty<IReadOnlyList<object>>());
+
     public MdfcCastEitherFaceTests() => AgentRegistry.Clear();
     public void Dispose() => AgentRegistry.Clear();
 
@@ -163,7 +167,7 @@ public class MdfcCastEitherFaceTests : IDisposable
     // =====================================================================
 
     [Fact]
-    public void PlayBackLand_RemovesFrontFromHand_LandEntersBattlefield_NoTransform()
+    public async Task PlayBackLand_RemovesFrontFromHand_LandEntersBattlefield_NoTransform()
     {
         var bus = new EventBus();
         var replacements = new ReplacementBus();
@@ -179,10 +183,10 @@ public class MdfcCastEitherFaceTests : IDisposable
         alice.Zones.Hand.AddCard(sink);
         var backFace = sink.MdfcState!.CastableBackFace!;
 
-        var played = MdfcCastFlow.PlayBackLandFace(
+        var played = await MdfcCastFlow.PlayBackLandFaceAsync(
             frontCard: sink, backFace: backFace, caster: alice,
             zones: zones, replacements: replacements, landDropTracker: tracker,
-            activePlayer: alice, phase: StepStateType.PreCombatMain, stackEmpty: true);
+            activePlayer: alice, phase: StepStateType.PreCombatMain, stackEmpty: true, resolution: Resolution(alice));
 
         played.Should().BeTrue();
 
@@ -206,7 +210,7 @@ public class MdfcCastEitherFaceTests : IDisposable
     }
 
     [Fact]
-    public void PlayBackLand_EntersUntapped_WhenPayingThreeLife()
+    public async Task PlayBackLand_EntersUntapped_WhenPayingThreeLife()
     {
         var bus = new EventBus();
         var replacements = new ReplacementBus();
@@ -220,9 +224,9 @@ public class MdfcCastEitherFaceTests : IDisposable
         sink.SetZone(ZoneType.Hand);
         alice.Zones.Hand.AddCard(sink);
 
-        MdfcCastFlow.PlayBackLandFace(
+        await MdfcCastFlow.PlayBackLandFaceAsync(
             sink, sink.MdfcState!.CastableBackFace!, alice, zones, replacements,
-            landDropTracker: null, alice, StepStateType.PreCombatMain, true);
+            landDropTracker: null, alice, StepStateType.PreCombatMain, true, Resolution(alice));
 
         var land = alice.Zones.Battlefield.GetCards().OfType<Land>().Single();
         land.IsTapped.Should().BeFalse("paid 3 life → enters untapped");
@@ -230,7 +234,7 @@ public class MdfcCastEitherFaceTests : IDisposable
     }
 
     [Fact]
-    public void PlayBackLand_EntersTapped_WhenDecliningThreeLife()
+    public async Task PlayBackLand_EntersTapped_WhenDecliningThreeLife()
     {
         var bus = new EventBus();
         var replacements = new ReplacementBus();
@@ -244,9 +248,9 @@ public class MdfcCastEitherFaceTests : IDisposable
         sink.SetZone(ZoneType.Hand);
         alice.Zones.Hand.AddCard(sink);
 
-        MdfcCastFlow.PlayBackLandFace(
+        await MdfcCastFlow.PlayBackLandFaceAsync(
             sink, sink.MdfcState!.CastableBackFace!, alice, zones, replacements,
-            landDropTracker: null, alice, StepStateType.PreCombatMain, true);
+            landDropTracker: null, alice, StepStateType.PreCombatMain, true, Resolution(alice));
 
         var land = alice.Zones.Battlefield.GetCards().OfType<Land>().Single();
         land.IsTapped.Should().BeTrue("declined → enters tapped");
@@ -254,7 +258,7 @@ public class MdfcCastEitherFaceTests : IDisposable
     }
 
     [Fact]
-    public void PlayBackLand_TapsForBlue()
+    public async Task PlayBackLand_TapsForBlue()
     {
         var bus = new EventBus();
         var zones = new ZoneService(bus);
@@ -264,9 +268,9 @@ public class MdfcCastEitherFaceTests : IDisposable
         sink.SetZone(ZoneType.Hand);
         alice.Zones.Hand.AddCard(sink);
 
-        MdfcCastFlow.PlayBackLandFace(
+        await MdfcCastFlow.PlayBackLandFaceAsync(
             sink, sink.MdfcState!.CastableBackFace!, alice, zones, replacements: null,
-            landDropTracker: null, alice, StepStateType.PreCombatMain, true);
+            landDropTracker: null, alice, StepStateType.PreCombatMain, true, Resolution(alice));
 
         var land = alice.Zones.Battlefield.GetCards().OfType<Land>().Single();
         var mana = land.Abilities.OfType<ManaAbility>().Single();
@@ -274,7 +278,7 @@ public class MdfcCastEitherFaceTests : IDisposable
     }
 
     [Fact]
-    public void PlayBackLand_RejectedWhenLandAlreadyPlayedThisTurn()
+    public async Task PlayBackLand_RejectedWhenLandAlreadyPlayedThisTurn()
     {
         var bus = new EventBus();
         var zones = new ZoneService(bus);
@@ -286,9 +290,9 @@ public class MdfcCastEitherFaceTests : IDisposable
         sink.SetZone(ZoneType.Hand);
         alice.Zones.Hand.AddCard(sink);
 
-        var played = MdfcCastFlow.PlayBackLandFace(
+        var played = await MdfcCastFlow.PlayBackLandFaceAsync(
             sink, sink.MdfcState!.CastableBackFace!, alice, zones, replacements: null,
-            landDropTracker: tracker, alice, StepStateType.PreCombatMain, true);
+            landDropTracker: tracker, alice, StepStateType.PreCombatMain, true, Resolution(alice));
 
         played.Should().BeFalse("CR 305.2 — second land drop is illegal");
         alice.Zones.Hand.GetCards().Should().Contain(sink, "front card stays in hand");

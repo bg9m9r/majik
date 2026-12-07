@@ -1757,7 +1757,7 @@ public static class CardDefRuntime
 
         if (pick != null)
         {
-            MoveTutoredCard(pick, searcher, destination);
+            await MoveTutoredCardAsync(pick, searcher, destination, ctx).ConfigureAwait(false);
         }
 
         // CR 701.20a — shuffle whether or not a card was found.
@@ -1776,7 +1776,7 @@ public static class CardDefRuntime
     /// <c>battlefield_tapped</c> destination puts it onto the battlefield tapped
     /// (CR 110.5b).
     /// </summary>
-    private static void MoveTutoredCard(ICard pick, Player searcher, string destination)
+    private static async ValueTask MoveTutoredCardAsync(ICard pick, Player searcher, string destination, ResolutionContext ctx)
     {
         var toBattlefield = destination is "battlefield" or "battlefield_tapped";
         var enterTapped = destination == "battlefield_tapped";
@@ -1785,7 +1785,9 @@ public static class CardDefRuntime
         var zones = ZoneServiceRegistry.Get(searcher);
         if (zones != null)
         {
-            zones.MoveCard(pick, ZoneType.Library, toZone, searcher, enterTapped);
+            // #4710 — the awaited move: an entering land's "pay 2 life or it
+            // enters tapped" and an "as it enters, choose" ask the searcher.
+            await zones.MoveCardAsync(pick, ZoneType.Library, toZone, ctx, searcher, enterTapped).ConfigureAwait(false);
         }
         else if (toZone == ZoneType.Battlefield)
         {

@@ -83,11 +83,10 @@ public sealed class BannedApiBaselineTests
             // Object identity (CR 400.7, #4574): hold an ObjectRef instead
             ["Card.ZoneChangeCount"] = 21,
             ["ConditionalWeakTable keyed by a card"] = 9,
-            // Blocking on a task (#4614): the choices made inside a synchronous
-            // zone move or replacement (22 enters-tapped lands, the card name
-            // chosen as a permanent enters, the CR 616.1 order). No Result, Wait
-            // or async void is left.
-            ["GetAwaiter().GetResult()"] = 24,
+            // Blocking on a task (#4614): the CR 616.1 order asked from the
+            // synchronous replacement path (counters, life, damage, tokens),
+            // #4710's last site (#4800). No Result, Wait or async void is left.
+            ["GetAwaiter().GetResult()"] = 1,
             // One player of several (#4782): the bot's seven "the opponent"
             // reads (#4784), the one defender of the turn driver and of the
             // attack prompt (#4781) and Scavenging Ooze's graveyard pick (#4818).

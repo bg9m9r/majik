@@ -244,25 +244,6 @@ public static class CardNameChoice
             .ConfigureAwait(false);
         return name ?? string.Empty;
     }
-
-    /// <summary>
-    /// Synchronous bridge over <see cref="ChooseAsync"/> for the v1 sync
-    /// selector model used by the printed-static lifecycle effects
-    /// (PithingNeedleStaticEffect / MeddlingMageCastRestrictionEffect attach a
-    /// <c>Func&lt;Player, string&gt;</c> at resolution time). Mirrors the
-    /// established <c>.GetAwaiter().GetResult()</c> bridge other hand-disruption
-    /// factories use (Thoughtseize / Despise / Mind Rot). The bot / scripted
-    /// agents resolve synchronously, so this never blocks for them; a remote
-    /// (human) agent's name choice rides the async surface in a follow-up (same
-    /// posture as <c>ChooseColorReplacement</c>'s sync path keeping the seeded
-    /// default).
-    /// </summary>
-    public static string ChooseSync(
-        GameContext? game,
-        Player chooser,
-        string constraintLabel,
-        bool nonlandOnly = false)
-        => ChooseAsync(game, chooser, constraintLabel, nonlandOnly).GetAwaiter().GetResult();
 }
 
 /// <summary>
