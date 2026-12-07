@@ -71,7 +71,7 @@ public class AttackTaxPaywallTests
         await flow.RunCombatAsync(
             attacker: _alice, defender: _bob,
             attackerAgent: aliceAgent, defenderAgent: bobAgent,
-            attackers: new[] { bear }, blockers: System.Array.Empty<Creature>(),
+            attackers: new[] { bear },
             ctx: NewContext());
 
         _bob.LifeTotal.Should().Be(18, "the tax was paid so the attacker connected");
@@ -97,7 +97,7 @@ public class AttackTaxPaywallTests
         await flow.RunCombatAsync(
             attacker: _alice, defender: _bob,
             attackerAgent: aliceAgent, defenderAgent: bobAgent,
-            attackers: new[] { bear }, blockers: System.Array.Empty<Creature>(),
+            attackers: new[] { bear },
             ctx: NewContext());
 
         _bob.LifeTotal.Should().Be(20, "the unpaid attacker was removed from combat");
@@ -129,7 +129,7 @@ public class AttackTaxPaywallTests
         await flow.RunCombatAsync(
             attacker: _alice, defender: _bob,
             attackerAgent: aliceAgent, defenderAgent: bobAgent,
-            attackers: new[] { bear1, bear2 }, blockers: System.Array.Empty<Creature>(),
+            attackers: new[] { bear1, bear2 },
             ctx: NewContext());
 
         _bob.LifeTotal.Should().Be(16, "both attackers paid {2} each and connected for 2 each");
@@ -155,7 +155,7 @@ public class AttackTaxPaywallTests
         await flow.RunCombatAsync(
             attacker: _alice, defender: _bob,
             attackerAgent: aliceAgent, defenderAgent: bobAgent,
-            attackers: new[] { bear }, blockers: System.Array.Empty<Creature>(),
+            attackers: new[] { bear },
             ctx: NewContext());
 
         _bob.LifeTotal.Should().Be(20, "declining the tax un-declares the attacker (CR 508.1g)");
@@ -194,7 +194,7 @@ public class AttackTaxPaywallTests
         await flow.RunCombatAsync(
             attacker: _alice, defender: _bob,
             attackerAgent: aliceAgent, defenderAgent: bobAgent,
-            attackers: new[] { bear }, blockers: System.Array.Empty<Creature>(),
+            attackers: new[] { bear },
             ctx: NewContext());
 
         _bob.LifeTotal.Should().Be(18, "the {3} tax was paid so the attacker connected");
@@ -221,7 +221,7 @@ public class AttackTaxPaywallTests
         var b1 = new ScriptedAgent();
         b1.QueueBlockers(BlockPlan.None);
         await flow.RunCombatAsync(_alice, _bob, a1, b1,
-            new[] { bear }, System.Array.Empty<Creature>(), NewContext());
+            new[] { bear }, NewContext());
         _bob.LifeTotal.Should().Be(18);
 
         // Untap for combat 2, no mana this time → must pay again, can't.
@@ -231,7 +231,7 @@ public class AttackTaxPaywallTests
         var b2 = new ScriptedAgent();
         b2.QueueBlockers(BlockPlan.None);
         await flow.RunCombatAsync(_alice, _bob, a2, b2,
-            new[] { bear }, System.Array.Empty<Creature>(), NewContext());
+            new[] { bear }, NewContext());
 
         _bob.LifeTotal.Should().Be(18, "the prior paid-mark must not unlock a free second attack");
     }
@@ -251,7 +251,7 @@ public class AttackTaxPaywallTests
         await flow.RunCombatAsync(
             attacker: _alice, defender: _bob,
             attackerAgent: aliceAgent, defenderAgent: bobAgent,
-            attackers: new[] { bear }, blockers: System.Array.Empty<Creature>(),
+            attackers: new[] { bear },
             ctx: NewContext());
 
         _bob.LifeTotal.Should().Be(18, "no paywall → no tax, the attacker connects");

@@ -38,6 +38,7 @@ public sealed class CombatMembershipRegistry
     private readonly object _lock = new();
     private readonly HashSet<Permanent> _attacking = new(ReferenceEqualityComparer.Instance);
     private readonly HashSet<Permanent> _blocking = new(ReferenceEqualityComparer.Instance);
+    private readonly HashSet<Permanent> _removed = new(ReferenceEqualityComparer.Instance);
 
     /// <summary>Who is fighting the current combat (CR 506.2); null outside
     /// combat.</summary>
@@ -63,6 +64,7 @@ public sealed class CombatMembershipRegistry
         lock (_lock)
         {
             _attacking.Add(attack.Attacker);
+            _removed.Remove(attack.Attacker);
             _putAttacking.Add(attack);
         }
     }
@@ -74,6 +76,7 @@ public sealed class CombatMembershipRegistry
         lock (_lock)
         {
             _blocking.Add(block.Blocker);
+            _removed.Remove(block.Blocker);
             _putBlocking.Add(block);
         }
     }
@@ -97,7 +100,7 @@ public sealed class CombatMembershipRegistry
     public void RecordAttacker(Permanent creature)
     {
         if (creature == null) return;
-        lock (_lock) { _attacking.Add(creature); }
+        lock (_lock) { _attacking.Add(creature); _removed.Remove(creature); }
     }
 
     /// <summary>Mark <paramref name="creature"/> as a declared blocker
@@ -105,7 +108,7 @@ public sealed class CombatMembershipRegistry
     public void RecordBlocker(Permanent creature)
     {
         if (creature == null) return;
-        lock (_lock) { _blocking.Add(creature); }
+        lock (_lock) { _blocking.Add(creature); _removed.Remove(creature); }
     }
 
     /// <summary>Remove <paramref name="creature"/> from combat — it is no longer
@@ -119,8 +122,7 @@ public sealed class CombatMembershipRegistry
         if (creature == null) return;
         lock (_lock)
         {
-            _attacking.Remove(creature);
-            _blocking.Remove(creature);
+            if (_attacking.Remove(creature) | _blocking.Remove(creature)) _removed.Add(creature);
             _putAttacking.RemoveAll(a => ReferenceEquals(a.Attacker, creature));
             _putBlocking.RemoveAll(b => ReferenceEquals(b.Blocker, creature));
         }
@@ -135,10 +137,20 @@ public sealed class CombatMembershipRegistry
         {
             _attacking.Clear();
             _blocking.Clear();
+            _removed.Clear();
             _putAttacking.Clear();
             _putBlocking.Clear();
             Parties = null;
         }
+    }
+
+    /// <summary>True iff <paramref name="creature"/> was attacking or blocking
+    /// in this combat and has been removed from it (CR 506.4) — also when the
+    /// same card is back on the battlefield as a new object (CR 400.7).</summary>
+    public bool WasRemovedFromCombat(Permanent creature)
+    {
+        if (creature == null) return false;
+        lock (_lock) { return _removed.Contains(creature); }
     }
 
     /// <summary>True iff <paramref name="creature"/> is a declared attacker in

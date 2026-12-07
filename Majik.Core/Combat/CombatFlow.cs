@@ -14,7 +14,7 @@ namespace Majik.Core.Combat;
 /// Async combat orchestrator (CR 506-511) covering Phase 14 keyword set:
 ///
 ///   1. ask attacker's agent for attackers → tap each (Vigilance skip)
-///   2. ask defender's agent for blockers + ordering
+///   2. begin the declare blockers step; ask defender's agent for blockers
 ///   3. damage steps (CR 510.2/.3):
 ///       a. first-strike step — only first/double strike creatures deal damage
 ///       b. SBA cleanup
@@ -95,13 +95,14 @@ public sealed class CombatFlow
     /// priority/stack infrastructure) skips the windows, preserving the legacy
     /// "declare → declare → damage" shape those tests assert against.
     /// </param>
+    /// <param name="enterStep">CR 509.1 — begins a later combat step, before
+    /// its turn-based action. Null (direct unit-test callers) has no steps.</param>
     public async Task RunCombatAsync(
         Player attacker,
         Player defender,
         IPlayerAgent attackerAgent,
         IPlayerAgent defenderAgent,
         IReadOnlyList<Permanent> attackers,
-        IReadOnlyList<Permanent> blockers,
         GameContext ctx,
         CancellationToken ct = default,
         Func<Majik.Core.StateMachine.StepStateType, CancellationToken, Task>? grantStepPriority = null,
@@ -199,18 +200,14 @@ public sealed class CombatFlow
             await grantStepPriority(Majik.Core.StateMachine.StepStateType.DeclareAttackers, ct);
         }
 
-        // CR 508.1c — an attacker that left the battlefield (or stopped being a
-        // creature / got removed from combat) during the declare-attackers
-        // priority round no longer deals or receives combat damage. Re-narrow
-        // the plan to attackers still on the battlefield so the resolved stack
-        // can't make a dead attacker swing.
+        // CR 506.4 — an attacker that left the battlefield or was removed from
+        // combat during the declare-attackers priority round no longer deals
+        // or receives combat damage, even one that is back as a new object
+        // (CR 400.7, a flickered creature).
         if (grantStepPriority != null
-            && attackPlan.Attackers.Any(a => a.Attacker.Zone != ZoneType.Battlefield))
+            && attackPlan.Attackers.Any(a => !StillInCombat(a.Attacker)))
         {
-            var stillOnBattlefield = attackPlan.Attackers
-                .Where(a => a.Attacker.Zone == ZoneType.Battlefield)
-                .ToList();
-            attackPlan = new CombatPlan(stillOnBattlefield);
+            attackPlan = new CombatPlan(attackPlan.Attackers.Where(a => StillInCombat(a.Attacker)).ToList());
         }
 
         // CR 508.4, 508.8 — creatures put onto the battlefield attacking in
@@ -237,7 +234,7 @@ public sealed class CombatFlow
         }
 
         await RunCombatFromBlocksAsync(
-            attacker, defender, defenderAgent, attackPlan, blockers, ctx, ct, grantStepPriority, attackerAgent, enterStep);
+            attacker, defender, defenderAgent, attackPlan, ctx, ct, grantStepPriority, attackerAgent, enterStep);
     }
 
     /// <summary>
@@ -255,7 +252,6 @@ public sealed class CombatFlow
         Player defender,
         IPlayerAgent defenderAgent,
         CombatPlan attackPlan,
-        IReadOnlyList<Permanent> blockers,
         GameContext ctx,
         CancellationToken ct = default,
         Func<Majik.Core.StateMachine.StepStateType, CancellationToken, Task>? grantStepPriority = null,
@@ -277,12 +273,14 @@ public sealed class CombatFlow
             membership.RecordAttacker(decl.Attacker);
         }
 
-        // CR 509.1 — declaring blockers is the first thing the declare-blockers
-        // step does.
+        // CR 509.1 — declaring blockers is the first thing the declare blockers
+        // step does, from the creatures as they are then: the candidates, and
+        // with them every restriction and requirement checked below.
         enterStep?.Invoke(Majik.Core.StateMachine.StepStateType.DeclareBlockers);
-
+        var blockers = CombatDeclarationRules.EligibleBlockers(defender, _effects);
         var attacking = attackPlan.Attackers.Select(a => a.Attacker).ToList();
-        var blockPlan = await defenderAgent.DeclareBlockersAsync(ctx, attacking, blockers, ct);
+        var blockPlan = await defenderAgent.DeclareBlockersAsync(
+            ctx.AtStep(Majik.Core.StateMachine.StepStateType.DeclareBlockers), attacking, blockers, ct);
 
         // CR 509.1 — every seat's declaration obeys the restrictions and
         // requirements (a remote seat's was checked before it got here).
@@ -507,14 +505,17 @@ public sealed class CombatFlow
         GameContext ctx,
         CancellationToken ct)
     {
+        // CR 506.4 — a creature removed from combat neither deals nor receives
+        // combat damage; the attacker it was blocking stays blocked (CR 509.1h).
         var attackers = attackPlan.Attackers
+            .Where(decl => StillInCombat(decl.Attacker))
             .Select(decl =>
             {
                 var blocked = blockersByAttacker.TryGetValue(decl.Attacker, out var blocks) && blocks.Count > 0;
                 return new CombatDamageAssignment.AttackingCreature(
                     decl.Attacker,
                     decl.DefendingPlayerOrPlaneswalker,
-                    blocked ? blocks!.Select(b => b.Blocker).ToList() : Array.Empty<Permanent>(),
+                    blocked ? blocks!.Select(b => b.Blocker).Where(StillInCombat).ToList() : Array.Empty<Permanent>(),
                     blocked);
             })
             .ToList();
@@ -544,6 +545,11 @@ public sealed class CombatFlow
             }
         }
     }
+
+    /// <summary>CR 506.4 — on the battlefield and not removed from combat.</summary>
+    private static bool StillInCombat(Permanent creature) =>
+        creature.Zone == ZoneType.Battlefield
+        && !CombatMembershipRegistryProvider.Current.WasRemovedFromCombat(creature);
 
     private static bool CreatureDealsDamageThisStep(Permanent c, DamageStep step) => step switch
     {

@@ -633,16 +633,11 @@ public sealed class TurnDriver
         var plan = combatResume.Rebind(_players);
         if (plan is null) return; // no attacker survived the clone — combat fizzles
 
-        var eligibleBlockers = defender.Zones.Battlefield.GetCards()
-            .OfType<Creature>()
-            .Where(c => !c.IsTapped && !CannotBlock(c))
-            .ToList();
-
         var ctx = new GameContext(
             activePlayer, _players, activePlayer, _currentTurnNumber, _currentPhase, _stack) { RefusesUnimplementedCards = true };
 
         await _combatFlow.RunCombatFromBlocksAsync(
-            activePlayer, defender, _agents[defender], plan, eligibleBlockers, ctx, ct,
+            activePlayer, defender, _agents[defender], plan, ctx, ct,
             // CR 509.4 — same in-step priority machinery RunCombat supplies.
             grantStepPriority: (_, roundCt) => PriorityRound(activePlayer, roundCt),
             attackerAgent: _agents[activePlayer],
@@ -2007,11 +2002,6 @@ public sealed class TurnDriver
             // Orim's Chant).
             .Where(c => !Majik.Core.Combat.CombatDeclarationRules.ForbiddenToAttack(c, _continuousEffects))
             .ToList();
-        var eligibleBlockers = defender.Zones.Battlefield.GetCards()
-            .OfType<Permanent>()
-            .Where(c => c.IsEffectivelyCreature() && !c.IsTapped && !CannotBlock(c))
-            .ToList();
-
         // UX fast-path: if the active player has zero eligible attackers,
         // skip the DeclareAttackers prompt and the per-attacker plumbing
         // entirely. Full Control opts back into prompting (the human asked
@@ -2038,7 +2028,7 @@ public sealed class TurnDriver
         await _combatFlow.RunCombatAsync(
             attacker, defender,
             _agents[attacker], _agents[defender],
-            eligibleAttackers, eligibleBlockers, ctx, ct,
+            eligibleAttackers, ctx, ct,
             // CR 508.4 / 509.4 — grant priority WITHIN the declare-attackers and
             // declare-blockers steps. CombatFlow invokes this after attackers
             // (then blockers) are declared and their "attacks"/"blocks" triggers
@@ -2056,12 +2046,6 @@ public sealed class TurnDriver
         // Priority round after combat damage (CR 510.4 — players get priority).
         await PriorityRound(attacker, ct);
     }
-
-    /// <summary>CR 509.1a — a creature under a "can't block" restriction this
-    /// turn (Falter, "creatures without flying can't block this turn") is
-    /// not offered as a blocker.</summary>
-    private bool CannotBlock(Permanent permanent) =>
-        _continuousEffects?.HasRestriction(permanent, Majik.Core.Effects.CombatRestriction.CannotBlock) == true;
 
     /// <summary>
     /// CR 514 — the cleanup step. Its turn-based actions (CR 514.1 discard to
