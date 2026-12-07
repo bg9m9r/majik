@@ -924,17 +924,22 @@ public sealed class GameFacade : IDisposable
         IReadOnlyList<ICard> bobDeck,
         ICardRepository? cardRepo = null,
         ReplacementBus? replacements = null,
-        bool? routeThroughNamedFactories = null)
+        bool? routeThroughNamedFactories = null,
+        GameFormat format = GameFormat.Modern)
     {
         // An externally supplied replacement bus is ignored: cards register on
         // the game's own, which its ZoneService reads.
-        var options = new GameOptions();
+        var options = new GameOptions { Format = format };
         // Per-game routing policy: an explicit argument pins it for THIS game
         // (concurrency-safe kill-switch, no process-wide mutation).
         if (routeThroughNamedFactories is { } route) options = options with { RouteThroughNamedFactories = route };
         return Create(new GameSetup(
             [new SeatSetup(aliceName, aliceDeck), new SeatSetup(bobName, bobDeck)], cardRepo, options));
     }
+
+    /// <summary>The format the game is played in. Decks are checked against it
+    /// before the game is built (<see cref="DeckCheck"/>).</summary>
+    public GameFormat Format => _game.Options.Format;
 
     /// <summary>A facade over the game <see cref="GameBuilder"/> builds from
     /// <paramref name="setup"/> (two seats): the way to give a game observers

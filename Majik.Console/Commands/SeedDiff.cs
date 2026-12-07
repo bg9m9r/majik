@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using Majik.Core.CardData;
+using Majik.Core.Rules;
 
 namespace Majik.Console.Commands;
 
@@ -25,6 +26,10 @@ internal sealed class SeedDiff
 
     /// <summary>Multi-faced cards whose old row holds no face text to compare.</summary>
     public List<string> TextNotCompared { get; } = [];
+
+    /// <summary>Cards whose old row holds no per-format legalities (a seed
+    /// written before they were stored).</summary>
+    public int LegalityNotCompared { get; private set; }
 
     private Func<string, bool> _implemented = _ => false;
 
@@ -113,11 +118,28 @@ internal sealed class SeedDiff
         Add("loyalty",
             Value(old, r => Number(r.Loyalty), f => Number(f.Loyalty)),
             Value(@new, r => Number(r.Loyalty), f => Number(f.Loyalty)));
-        // An old seed without a layout says nothing about it; one without a
-        // legality held only legal cards.
+        // An old seed without a layout or legalities says nothing about them.
         if (old.Layout is not null) Add("layout", old.Layout, @new.Layout);
-        Add(LegalityField, old.Legality ?? "legal", @new.Legality ?? "legal");
+        // Only the formats a game can be played in: the others (penny, which
+        // goes by price) change every season and nothing reads them.
+        if (old.Legalities is null)
+        {
+            LegalityNotCompared++;
+        }
+        else
+        {
+            foreach (var format in Enum.GetValues<GameFormat>())
+            {
+                var key = format.Key();
+                Add($"{LegalityField} ({key})",
+                    old.Legalities.GetValueOrDefault(key, "not_legal"),
+                    @new.Legalities?.GetValueOrDefault(key, "not_legal") ?? "not_legal");
+            }
+        }
     }
+
+    private static bool IsLegality(Change change) =>
+        change.Field.StartsWith(LegalityField, StringComparison.Ordinal);
 
     private static string? Number(int? value) => value?.ToString(CultureInfo.InvariantCulture);
 
@@ -149,8 +171,10 @@ internal sealed class SeedDiff
         Texts("Changed Oracle text: other cards", texts.Where(c => !c.Implemented).ToList());
 
         Table("Changed type line, mana cost, power, toughness, loyalty or layout",
-            Changes.Where(c => c.Field is not (TextField or LegalityField or NameField)).ToList());
-        Table("Changed legality", Changes.Where(c => c.Field == LegalityField).ToList());
+            Changes.Where(c => c.Field is not (TextField or NameField) && !IsLegality(c)).ToList());
+        Table("Changed legality", Changes.Where(IsLegality).ToList());
+        if (LegalityNotCompared > 0)
+            md.Append($"\nNot compared for {LegalityNotCompared} cards whose old row holds no per-format legalities.\n");
         Table("Renamed", Changes.Where(c => c.Field == NameField).ToList());
 
         if (TextNotCompared.Count > 0)

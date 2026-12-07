@@ -108,7 +108,7 @@ public class ExportModernCardsCommandTests
         """;
 
     [Fact]
-    public async Task Run_FiltersBannedAndNotLegal_KeepsLegalOnly()
+    public async Task Run_FiltersNotLegal_AndKeepsBannedCards()
     {
         using var tmp = new TempFiles();
         var inputPath = tmp.WriteText("scryfall.json", SyntheticScryfallJson);
@@ -122,11 +122,11 @@ public class ExportModernCardsCommandTests
         var rows = ReadGzippedSeed(outputPath);
         rows.Select(r => r.Name).Should().BeEquivalentTo(new[]
         {
+            "Bridge from Below",
             "Lightning Bolt",
             "Path to Exile",
         });
         rows.Should().NotContain(r => r.Name == "Ancestral Recall");
-        rows.Should().NotContain(r => r.Name == "Bridge from Below");
     }
 
     [Fact]

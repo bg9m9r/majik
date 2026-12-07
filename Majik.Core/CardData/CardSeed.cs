@@ -44,7 +44,8 @@ internal static class CardSeed
     /// <summary>The rows as the entities the engine reads, with
     /// <see cref="CardEntity.IsImplemented"/> computed from the card registry.
     /// Strings that repeat across the pool (set codes, dates, layouts,
-    /// keywords) are shared, so the one in-memory pool holds each once.</summary>
+    /// keywords) and the few hundred distinct legality maps are shared, so the
+    /// one in-memory pool holds each once.</summary>
     public static List<CardEntity> ToEntities(IReadOnlyList<CardSeedRow> rows)
     {
         var shared = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -56,6 +57,16 @@ internal static class CardSeed
             return value;
         }
 
+        var legalities = new Dictionary<string, IReadOnlyDictionary<string, string>>(StringComparer.Ordinal);
+        IReadOnlyDictionary<string, string> ShareMap(IReadOnlyDictionary<string, string> map)
+        {
+            var key = string.Join(';', map.Select(kv => kv.Key + ":" + kv.Value));
+            if (legalities.TryGetValue(key, out var hit)) return hit;
+            hit = map.ToDictionary(kv => Share(kv.Key)!, kv => Share(kv.Value)!, StringComparer.Ordinal).AsReadOnly();
+            legalities.Add(key, hit);
+            return hit;
+        }
+
         var entities = new List<CardEntity>(rows.Count);
         foreach (var row in rows)
         {
@@ -64,7 +75,7 @@ internal static class CardSeed
             entity.FirstReleased = Share(entity.FirstReleased);
             entity.LatestSet = Share(entity.LatestSet);
             entity.Layout = Share(entity.Layout);
-            entity.Legality = Share(entity.Legality);
+            entity.Legalities = ShareMap(entity.Legalities);
             entity.JoinedPool = Share(entity.JoinedPool);
             if (entity.ScryfallKeywords.Count > 0)
                 entity.ScryfallKeywords = entity.ScryfallKeywords.Select(k => Share(k)!).ToArray();
@@ -98,7 +109,11 @@ internal sealed record CardSeedRow
     public string? LatestSet { get; init; }
     public string? Layout { get; init; }
     public IReadOnlyList<string>? Keywords { get; init; }
-    public string? Legality { get; init; }
+
+    /// <summary>Format name to <c>legal</c>, <c>restricted</c> or
+    /// <c>banned</c>; formats that do not have the card are left out
+    /// (<see cref="CardEntity.Legalities"/>).</summary>
+    public IReadOnlyDictionary<string, string>? Legalities { get; init; }
 
     /// <summary>See <see cref="CardEntity.JoinedPool"/>.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -127,7 +142,7 @@ internal sealed record CardSeedRow
         LatestSet = LatestSet,
         Layout = Layout,
         ScryfallKeywords = Keywords ?? [],
-        Legality = Legality,
+        Legalities = Legalities ?? System.Collections.ObjectModel.ReadOnlyDictionary<string, string>.Empty,
         JoinedPool = JoinedPool,
         Faces = Faces ?? [],
     };
