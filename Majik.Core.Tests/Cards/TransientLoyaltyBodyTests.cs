@@ -10,9 +10,9 @@ using Majik.Core.Primitives;
 using Majik.Core.Rules;
 using Majik.Core.Services;
 using Majik.Core.Zones;
-using Moq;
 using Xunit;
 using ManaColorEnum = Majik.Core.ValueObjects.ManaColor;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Cards;
 
@@ -29,11 +29,12 @@ namespace Majik.Core.Tests.Cards;
 /// </summary>
 public class TransientLoyaltyBodyTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
-    private static ContinuousEffectsService Wire(Creature c)
+    private ContinuousEffectsService Wire(Creature c)
     {
-        var ces = new ContinuousEffectsService();
+        var ces = _game.Services.Effects;
         c.ActiveEffects = ces;
         return ces;
     }
@@ -71,7 +72,7 @@ public class TransientLoyaltyBodyTests
     {
         var c = new Creature("Bear", "{1}{G}", 2, 2);
         c.SetTransientLoyalty(2);
-        c.SetZone(Majik.Core.Zones.ZoneType.Battlefield);
+        _game.Place(_alice, c); // after: the body decides the loyalty counters it has
 
         c.RemoveTransientLoyalty(1).Should().BeTrue("a transient body absorbed the removal");
         c.GetEffectiveLoyalty().Should().Be(1);
@@ -94,7 +95,7 @@ public class TransientLoyaltyBodyTests
     public void RealPlaneswalker_EffectiveLoyalty_IsItsOwnField_NotTransient()
     {
         var pw = new Planeswalker("Jace", "{2}{U}{U}", 3) { Owner = _alice, Controller = _alice };
-        _alice.Zones.Battlefield.AddCard(pw);
+        _game.Place(_alice, pw);
         pw.GetEffectiveLoyalty().Should().Be(3);
         pw.IsEffectivePlaneswalker().Should().BeTrue();
 
@@ -170,7 +171,7 @@ public class TransientLoyaltyBodyTests
     {
         var ral = RalMonsoonMageFactory.Create(_alice);
         Wire(ral);
-        ral.SetZone(Majik.Core.Zones.ZoneType.Battlefield);
+        _game.Place(_alice, ral);
         ral.MdfcState!.Transform(); // the PW back
         Majik.Core.Services.CountersService.Add(ral, Majik.Core.Counters.CounterType.Loyalty, 2, replacements: null);
 
@@ -190,14 +191,13 @@ public class TransientLoyaltyBodyTests
     [Fact]
     public void DeathSba_DestroysTransientLoyaltyBodyAtZero()
     {
-        var eventBus = new Mock<IEventBus>();
-        var zoneService = new ZoneService(eventBus.Object);
-        var sba = new StateBasedActions(eventBus.Object, zoneService);
+        var zoneService = _game.Services.Zones;
+        var sba = _game.Services.StateBasedActions;
 
         var ral = RalMonsoonMageFactory.Create(_alice);
         ral.SetOwner(_alice);
         ral.SetController(_alice);
-        ral.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, ral);
         zoneService.MoveCardTo(ral, ZoneType.Battlefield, _alice);
         ral.MdfcState!.Transform();          // loyalty 2 back face
         ral.RemoveTransientLoyalty(2);        // → 0 loyalty
@@ -210,12 +210,11 @@ public class TransientLoyaltyBodyTests
     [Fact]
     public void DeathSba_LeavesCreatureWithNoLoyaltyBodyAlone()
     {
-        var eventBus = new Mock<IEventBus>();
-        var zoneService = new ZoneService(eventBus.Object);
-        var sba = new StateBasedActions(eventBus.Object, zoneService);
+        var zoneService = _game.Services.Zones;
+        var sba = _game.Services.StateBasedActions;
 
         var bear = new Creature("Bear", "{1}{G}", 2, 2) { Owner = _alice, Controller = _alice };
-        bear.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, bear);
         zoneService.MoveCardTo(bear, ZoneType.Battlefield, _alice);
 
         sba.CheckStateBasedActions(new List<Player> { _alice }, new List<ICard> { bear });

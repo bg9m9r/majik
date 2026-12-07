@@ -167,9 +167,9 @@ public static class EscapeTunnelFactory
                 var effectsInPlay = ResolvingGame.Effects(rc, effects);
                 if (unblockableAbility == null) return;
 
-                // Self-sacrifice — the {T},Sacrifice cost; inlined because the
-                // generic sacrifice payment is a no-op stub.
-                SacrificeToOwnersGraveyard(land);
+                // #4601 — the sacrifice is a cost paid on activation (SacrificeSelfCost,
+                // CR 602.2b / 601.2h), so it is paid even when the target becomes
+                // illegal and the ability does not resolve (CR 608.2b).
 
                 if (effectsInPlay == null) return; // shape-only path
 
@@ -192,7 +192,7 @@ public static class EscapeTunnelFactory
         unblockableAbility = new ActivatedAbility(
             source: land,
             controller: owner,
-            costs: new ICost[] { AdditionalCost.Tap(land) },
+            costs: new ICost[] { AdditionalCost.Tap(land), new SacrificeSelfCost(land) },
             effects: new IEffect[] { unblockableEffect },
             targetRequests: new[]
             {

@@ -4,6 +4,7 @@ using Majik.Core.Cards;
 using Majik.Core.CardData.SpellTemplates;
 using Majik.Core.Game;
 using Majik.Core.Players.Agents;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.SpellTemplates.Templates.Damage;
 
@@ -46,8 +47,8 @@ public sealed class FightTemplate : ISpellTemplate
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest("target creature (yours)", 1, 1, Array.Empty<object>()),
-                new TargetRequest("target creature (other)", 1, 1, Array.Empty<object>()),
+                TargetRequest.For(TargetSpec.Target("target creature (yours)")),
+                TargetRequest.For(TargetSpec.Target("target creature (other)")),
             },
             EffectFactory: p =>
             {

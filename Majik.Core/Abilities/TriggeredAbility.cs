@@ -539,43 +539,28 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
 
     /// <summary>
     /// CR 608.2b — every target this ability chose has become illegal: it
-    /// does not resolve. A target is illegal when it is a card that has
-    /// changed zones since it was chosen (CR 400.7), or when its request's
-    /// candidates no longer include it: the request's gatherer for a card, or
-    /// (#4403) for a request read from its description, the pool it was
-    /// chosen from, evaluated now for this ability's controller
-    /// (<see cref="Majik.Core.Targeting.TargetCandidateService.StillMeetsTextReadRequest"/>:
-    /// Seal Away's "tapped creature" that untapped). With no target chosen,
+    /// does not resolve. #4601: each target is judged by its requirement's
+    /// <see cref="TargetRequest.Spec"/> through
+    /// <see cref="Majik.Core.Targeting.TargetEvaluator"/>, the evaluation it was
+    /// chosen from: a card that changed zones since it was chosen is a new
+    /// object (CR 400.7), and otherwise it must still be a candidate, judged now
+    /// for this ability's controller (its filter's riders, Seal Away's "tapped
+    /// creature" that untapped, #4403; and targetability, CR 115.4: hexproof,
+    /// shroud or protection gained in response). With no target chosen,
     /// nothing is judged.
     /// </summary>
-    public bool EveryChosenTargetIsIllegal(GameContext? game)
+    public bool EveryChosenTargetIsIllegal(GameContext? game) => !RecheckTargets(game).Resolves;
+
+    /// <summary>CR 608.2b (#4601) — this ability's targets still legal, per
+    /// slot, and whether it resolves at all.</summary>
+    private (IReadOnlyList<IReadOnlyList<object>> Legal, bool Resolves) RecheckTargets(GameContext? game)
     {
-        if (TargetRequests.Count == 0) return false;
-        var anyChosen = false;
-        for (var i = 0; i < _chosenTargets.Count; i++)
-        {
-            var chosen = _chosenTargets[i];
-            if (chosen.Count == 0) continue;
-            anyChosen = true;
-            IReadOnlyList<object>? legal = null;
-            var request = i < TargetRequests.Count ? TargetRequests[i] : null;
-            var gather = request?.CandidateGatherer;
-            foreach (var t in chosen)
-            {
-                if (t is Majik.Core.Cards.Card card && _targetZoneChanges.TryGetValue(card, out var zc)
-                    && card.ZoneChangeCount != zc) continue;
-                if (gather != null && game != null && t is Majik.Core.Cards.ICard)
-                {
-                    legal ??= gather(game.AsSeenBy(Controller));
-                    if (!legal.Contains(t)) continue;
-                }
-                if (request != null && game != null
-                    && Majik.Core.Targeting.TargetCandidateService.StillMeetsTextReadRequest(
-                        request, t, game, Controller, x: null) == false) continue;
-                return false;
-            }
-        }
-        return anyChosen;
+        if (TargetRequests.Count == 0) return (_chosenTargets, true);
+        return Majik.Core.Targeting.TargetEvaluator.Recheck(
+            TargetRequests, _chosenTargets, game,
+            new Majik.Core.Targeting.TargetChooser(Controller, Source as ICard),
+            t => !(t is Majik.Core.Cards.Card card && _targetZoneChanges.TryGetValue(card, out var zc)
+                && card.ZoneChangeCount != zc));
     }
 
     /// <summary>
@@ -680,12 +665,16 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
             };
 
         // CR 608.2b — every target illegal: the ability does not resolve, and
-        // none of it happens (its "you may" is not asked).
-        if (EveryChosenTargetIsIllegal(game))
+        // none of it happens (its "you may" is not asked). #4601: otherwise it
+        // does as much as it can and acts on no illegal target: its effects see
+        // only the targets still legal.
+        var recheck = RecheckTargets(game);
+        if (!recheck.Resolves)
         {
             _resolutionState = ResolutionState.Resolved(DateTime.UtcNow);
             return;
         }
+        if (!ReferenceEquals(recheck.Legal, _chosenTargets)) rc = rc with { ChosenTargets = recheck.Legal };
 
         // CR 603.5 / CR 117.x — an OPTIONAL ("you may") trigger asks its
         // controller at resolution whether to perform the instruction. On a NO

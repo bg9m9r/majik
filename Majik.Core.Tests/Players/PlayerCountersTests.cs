@@ -4,6 +4,7 @@ using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Services;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Players;
 
@@ -15,12 +16,14 @@ namespace Majik.Core.Tests.Players;
 /// </summary>
 public class PlayerCountersTests
 {
+    private readonly TestGame _game = new();
+
     // ── Store: read / add / remove / remove-all ──────────────────────────
 
     [Fact]
     public void GetCounters_DefaultsToZero()
     {
-        var p = new Player("Alice", 20);
+        var p = _game.Alice;
 
         p.GetCounters(CounterType.Poison).Should().Be(0);
         p.GetCounters(CounterType.Energy).Should().Be(0);
@@ -30,7 +33,7 @@ public class PlayerCountersTests
     [Fact]
     public void AddCounters_Poison_RoutesToPoisonField()
     {
-        var p = new Player("Alice", 20);
+        var p = _game.Alice;
 
         p.AddCounters(CounterType.Poison, 3);
 
@@ -41,7 +44,7 @@ public class PlayerCountersTests
     [Fact]
     public void AddCounters_Energy_RoutesToEnergyField()
     {
-        var p = new Player("Alice", 20);
+        var p = _game.Alice;
 
         p.AddCounters(CounterType.Energy, 5);
 
@@ -53,7 +56,7 @@ public class PlayerCountersTests
     [Fact]
     public void AddCounters_Experience_Accumulates()
     {
-        var p = new Player("Alice", 20);
+        var p = _game.Alice;
 
         p.AddCounters(CounterType.Experience, 1);
         p.AddCounters(CounterType.Experience, 2);
@@ -64,7 +67,7 @@ public class PlayerCountersTests
     [Fact]
     public void AddCounters_Generic_TrackedDistinctly()
     {
-        var p = new Player("Alice", 20);
+        var p = _game.Alice;
         var glory = new CounterType("Glory");
 
         p.AddCounters(glory, 4);
@@ -76,7 +79,7 @@ public class PlayerCountersTests
     [Fact]
     public void RemoveCounters_ClampsAtZero()
     {
-        var p = new Player("Alice", 20);
+        var p = _game.Alice;
         p.AddCounters(CounterType.Experience, 2);
 
         var removed = p.RemoveCounters(CounterType.Experience, 5);
@@ -88,7 +91,7 @@ public class PlayerCountersTests
     [Fact]
     public void RemoveAllCounters_WipesEveryType()
     {
-        var p = new Player("Alice", 20);
+        var p = _game.Alice;
         p.AddCounters(CounterType.Poison, 3);
         p.AddCounters(CounterType.Energy, 4);
         p.AddCounters(CounterType.Experience, 2);
@@ -106,7 +109,7 @@ public class PlayerCountersTests
     [Fact]
     public void AddPoisonCounters_NegativeThrows()
     {
-        var p = new Player("Alice", 20);
+        var p = _game.Alice;
         var act = () => p.AddPoisonCounters(-1);
         act.Should().Throw<ArgumentOutOfRangeException>();
     }
@@ -116,8 +119,8 @@ public class PlayerCountersTests
     [Fact]
     public void AddPoisonCounters_RoutesThroughAttachedBus()
     {
-        var p = new Player("Alice", 20);
-        var bus = new ReplacementBus();
+        var p = _game.Alice;
+        var bus = _game.Services.Replacements;
         p.AttachReplacementBus(bus);
 
         // A "can't get counters" lock — rewrite every player-counter intent to 0.
@@ -133,8 +136,8 @@ public class PlayerCountersTests
     [Fact]
     public void GainEnergy_RoutesThroughAttachedBus()
     {
-        var p = new Player("Alice", 20);
-        var bus = new ReplacementBus();
+        var p = _game.Alice;
+        var bus = _game.Services.Replacements;
         p.AttachReplacementBus(bus);
 
         bus.Register<PlayerCounterAddIntent>(new LambdaReplacement<PlayerCounterAddIntent>(
@@ -149,7 +152,7 @@ public class PlayerCountersTests
     [Fact]
     public void NoBus_AddsDirectly()
     {
-        var p = new Player("Alice", 20);
+        var p = _game.Alice;
 
         p.AddPoisonCounters(2);
         p.GainEnergy(3);
@@ -161,7 +164,7 @@ public class PlayerCountersTests
     [Fact]
     public void PlayerCountersService_ReturnsCommittedAmount()
     {
-        var p = new Player("Alice", 20);
+        var p = _game.Alice;
 
         var placed = PlayerCountersService.Add(p, CounterType.Experience, 2, replacements: null);
 
@@ -172,8 +175,8 @@ public class PlayerCountersTests
     [Fact]
     public void PlayerCountersService_ReturnsZeroWhenPrevented()
     {
-        var p = new Player("Alice", 20);
-        var bus = new ReplacementBus();
+        var p = _game.Alice;
+        var bus = _game.Services.Replacements;
         bus.Register<PlayerCounterAddIntent>(new LambdaReplacement<PlayerCounterAddIntent>(
             applies: (_, _) => true,
             replace: (i, _) => i with { Amount = 0 }));

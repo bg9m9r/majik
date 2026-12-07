@@ -8,6 +8,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
 using Majik.Core.Primitives;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.SpellTemplates.Templates.Bespoke;
 
@@ -227,7 +228,7 @@ public sealed class FlingLikeTemplate : ISpellTemplate
 
         return new SpellDefinition(
             Modes: Array.Empty<string>(), HasVariableX: false,
-            TargetRequests: new[] { new TargetRequest(targetLabel, 1, 1, Array.Empty<object>()) },
+            TargetRequests: new[] { TargetRequest.For(TargetSpec.Target(targetLabel, 1, 1)) },
             EffectFactory: p =>
             {
                 var target = resolver(p.Targets[0][0]);
@@ -415,7 +416,7 @@ public sealed class TormentedThoughtsTemplate : ISpellTemplate
         var resolver = ctx.Resolver;
         return new SpellDefinition(
             Modes: Array.Empty<string>(), HasVariableX: false,
-            TargetRequests: new[] { new TargetRequest("target player", 1, 1, Array.Empty<object>()) },
+            TargetRequests: new[] { TargetRequest.For(TargetSpec.Player()) },
             EffectFactory: p =>
             {
                 var target = resolver(p.Targets[0][0]);
@@ -481,7 +482,7 @@ public sealed class HatredTemplate : ISpellTemplate
         var caster = ctx.Caster;
         return new SpellDefinition(
             Modes: Array.Empty<string>(), HasVariableX: true,
-            TargetRequests: new[] { new TargetRequest("target creature", 1, 1, Array.Empty<object>()) },
+            TargetRequests: new[] { TargetRequest.For(TargetSpec.Creature()) },
             EffectFactory: p =>
             {
                 var target = resolver(p.Targets[0][0]);

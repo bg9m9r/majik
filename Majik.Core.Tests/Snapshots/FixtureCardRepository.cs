@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Majik.Core.CardData;
 using Majik.Core.Cards;
 
@@ -38,11 +39,20 @@ internal sealed class FixtureCardRepository : ICardRepository
         var entities = new List<CardEntity>();
         foreach (var file in Directory.EnumerateFiles(directory, "*.json"))
         {
-            using var stream = File.OpenRead(file);
-            var entity = JsonSerializer.Deserialize<CardEntity>(stream);
+            var entity = ReadFixture(file);
             if (entity != null) entities.Add(entity);
         }
         return new FixtureCardRepository(entities);
+    }
+
+    /// <summary>One fixture file as an entity. The files hold their
+    /// legalities as a JSON string, an old shape no snapshot depends on, so
+    /// it is left out.</summary>
+    public static CardEntity? ReadFixture(string path)
+    {
+        var json = JsonNode.Parse(File.ReadAllBytes(path))!.AsObject();
+        json.Remove(nameof(CardEntity.Legalities));
+        return json.Deserialize<CardEntity>();
     }
 
     public CardEntity? GetByName(string name)

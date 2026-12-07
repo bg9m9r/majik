@@ -12,6 +12,7 @@ using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -28,16 +29,16 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class CollectiveDefianceTests
 {
-    private readonly EventBus _bus = new();
-    private readonly Majik.Core.Stack.Stack _stack;
+    private readonly TestGame _game = new();
+    private Majik.Core.Events.IEventBus _bus => _game.Services.EventBus;
+    private Majik.Core.Stack.Stack _stack => _game.Services.Stack;
     private readonly SpellCastFlow _flow;
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     public CollectiveDefianceTests()
     {
-        _stack = new Majik.Core.Stack.Stack(_bus);
-        _flow = new SpellCastFlow(_stack, new ZoneService(_bus), _bus);
+        _flow = new SpellCastFlow(_stack, _game.Services.Zones, _bus);
     }
 
     private GameContext Ctx() =>
@@ -48,16 +49,15 @@ public class CollectiveDefianceTests
 
     private Sorcery NewDefiance()
     {
-        var cd = CollectiveDefianceFactory.Create(_alice);
-        cd.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(cd);
+        var cd = (Sorcery)_game.Game.CreateCard(_alice, "Collective Defiance");
+        _game.Place(_alice, cd, ZoneType.Hand);
         return cd;
     }
 
     [Fact]
     public void Create_HasSorceryShape_Red()
     {
-        var cd = CollectiveDefianceFactory.Create(_alice);
+        var cd = (Sorcery)_game.Game.CreateCard(_alice, "Collective Defiance");
 
         cd.Name.Should().Be("Collective Defiance");
         cd.HasType(CardType.Sorcery).Should().BeTrue();
@@ -111,8 +111,7 @@ public class CollectiveDefianceTests
         _alice.AddManaToPool(ManaCost.Parse("{R}")); // escalate {1} for the extra mode
 
         var bear = new Creature("Grizzly Bears", "{1}{G}", 2, 2) { Owner = _bob, Controller = _bob };
-        bear.SetZone(ZoneType.Battlefield);
-        _bob.Zones.Battlefield.AddCard(bear);
+        _game.Place(_bob, bear);
 
         var agent = new ScriptedAgent();
         // Announce in reverse; resolution must run mode 1 before mode 2 (printed
@@ -178,16 +177,16 @@ public class CollectiveDefianceTests
         // Mode 0 — Bob discards his whole hand (2 cards), then draws 2.
         var cd = NewDefiance();
 
-        var bobCard1 = new Instant("Bob Spell 1", "{R}") { Owner = _bob, Zone = ZoneType.Hand };
-        var bobCard2 = new Instant("Bob Spell 2", "{R}") { Owner = _bob, Zone = ZoneType.Hand };
-        _bob.Zones.Hand.AddCard(bobCard1);
-        _bob.Zones.Hand.AddCard(bobCard2);
+        var bobCard1 = new Instant("Bob Spell 1", "{R}") { Owner = _bob };
+        var bobCard2 = new Instant("Bob Spell 2", "{R}") { Owner = _bob };
+        _game.Place(_bob, bobCard1, ZoneType.Hand);
+        _game.Place(_bob, bobCard2, ZoneType.Hand);
 
         // Bob has 3 cards in library to draw from.
         for (var i = 0; i < 3; i++)
         {
-            var lib = new Land("Mountain") { Owner = _bob, Zone = ZoneType.Library };
-            _bob.Zones.Library.AddCard(lib);
+            var lib = new Land("Mountain") { Owner = _bob };
+            _game.Place(_bob, lib, ZoneType.Library);
         }
 
         var agent = new ScriptedAgent();

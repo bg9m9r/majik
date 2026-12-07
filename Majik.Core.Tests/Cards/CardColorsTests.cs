@@ -6,6 +6,7 @@ using Majik.Core.CardData.Factories;
 using Majik.Core.Players;
 using Majik.Core.ValueObjects;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Cards;
 
@@ -24,6 +25,8 @@ namespace Majik.Core.Tests.Cards;
 /// </summary>
 public class CardColorsTests
 {
+    private readonly TestGame _game = new();
+
     [Fact]
     public void GetColors_DryadArbor_ReturnsGreen()
     {
@@ -33,7 +36,7 @@ public class CardColorsTests
         // its color indicator. Dryad Arbor is therefore green and must be
         // findable by "green creature" tutors (Green Sun's Zenith,
         // Summoner's Pact, Chord of Calling).
-        var owner = new Player("Alice", 20);
+        var owner = _game.Alice;
         var arbor = (Creature)NamedCardFactory.Create("Dryad Arbor", owner);
 
         var colors = CardColors.GetColors(arbor);
@@ -48,7 +51,7 @@ public class CardColorsTests
         // production cast / library-load flow uses (NamedCardFactory →
         // DryadArborFactory). Pins that the color indicator survives the
         // CardDefinition / dispatch boundary.
-        var owner = new Player("Alice", 20);
+        var owner = _game.Alice;
         var arbor = NamedCardFactory.Create("Dryad Arbor", owner);
 
         var colors = CardColors.GetColors(arbor);
@@ -61,7 +64,7 @@ public class CardColorsTests
     {
         // Regression sanity: the mana-cost-pip path remains the default
         // when no color indicator is stamped.
-        var owner = new Player("Alice", 20);
+        var owner = _game.Alice;
         var elf = new Creature("Llanowar Elves", "G", 1, 1);
         elf.SetOwner(owner);
 
@@ -75,7 +78,7 @@ public class CardColorsTests
     {
         // Regression sanity: a plain colorless card (no mana cost, no
         // indicator override, no token override) stays colorless.
-        var owner = new Player("Alice", 20);
+        var owner = _game.Alice;
         var rock = new Card("Wastes", "", new[] { CardType.Land });
         rock.SetOwner(owner);
 

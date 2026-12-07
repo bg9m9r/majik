@@ -10,6 +10,7 @@ using Majik.Core.Players;
 using Majik.Core.Services;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 /// <summary>
 /// Tests for CR 701.59 — Earthbend N keyword action + the animate-land
@@ -17,8 +18,9 @@ using Xunit;
 /// </summary>
 public class EarthbendActionTests
 {
-    private readonly EventBus _bus = new();
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Majik.Core.Events.IEventBus _bus => _game.Services.EventBus;
+    private Player _alice => _game.Alice;
 
     private Land MakeForest(ContinuousEffectsService? svc = null)
     {
@@ -26,10 +28,9 @@ public class EarthbendActionTests
         {
             Owner = _alice,
             Controller = _alice,
-            Zone = ZoneType.Battlefield,
         };
         if (svc != null) forest.ActiveEffects = svc;
-        _alice.Zones.Battlefield.AddCard(forest);
+        _game.Place(_alice, forest);
         return forest;
     }
 
@@ -45,7 +46,7 @@ public class EarthbendActionTests
     [Fact]
     public void Apply_AnimatesLandToCreature_PTSurfacesThroughCompute()
     {
-        var svc = new ContinuousEffectsService();
+        var svc = _game.Services.Effects;
         var forest = MakeForest(svc);
 
         var result = EarthbendAction.Apply(_alice, 1, svc);
@@ -70,7 +71,7 @@ public class EarthbendActionTests
     [Fact]
     public void Apply_ThreeCounters_AnimatedLandIsThreeThree()
     {
-        var svc = new ContinuousEffectsService();
+        var svc = _game.Services.Effects;
         var forest = MakeForest(svc);
 
         EarthbendAction.Apply(_alice, 3, svc);
@@ -88,12 +89,12 @@ public class EarthbendActionTests
     [Fact]
     public void Apply_AnimationEndsWhenLandLeavesBattlefield()
     {
-        var svc = new ContinuousEffectsService();
+        var svc = _game.Services.Effects;
         var forest = MakeForest(svc);
         EarthbendAction.Apply(_alice, 1, svc);
         ((CreatureCharacteristics)svc.Compute(forest)).Power.Should().Be(1);
 
-        forest.SetZone(ZoneType.Graveyard);
+        _game.Services.Zones.MoveCard(forest, ZoneType.Battlefield, ZoneType.Graveyard);
 
         svc.Compute(forest).Types.Should().NotContain(CardType.Creature,
             "the animate effect is inactive off the battlefield");
@@ -107,7 +108,7 @@ public class EarthbendActionTests
     [Fact]
     public void Apply_UsesLandActiveEffects_WhenNoExplicitServicePassed()
     {
-        var svc = new ContinuousEffectsService();
+        var svc = _game.Services.Effects;
         var forest = MakeForest(svc);
 
         EarthbendAction.Apply(_alice, 1); // no explicit service → uses land.ActiveEffects
@@ -122,7 +123,7 @@ public class EarthbendActionTests
     [Fact]
     public void Apply_AttachesReturnTriggerToLand()
     {
-        var svc = new ContinuousEffectsService();
+        var svc = _game.Services.Effects;
         var forest = MakeForest(svc);
 
         EarthbendAction.Apply(_alice, 2, svc);
@@ -146,7 +147,7 @@ public class EarthbendActionTests
     [Fact]
     public void Apply_ZeroN_ReturnsNullWithoutMutating()
     {
-        var svc = new ContinuousEffectsService();
+        var svc = _game.Services.Effects;
         var forest = MakeForest(svc);
 
         var result = EarthbendAction.Apply(_alice, 0, svc);
@@ -175,9 +176,9 @@ public class EarthbendActionTests
     [Fact]
     public void EarthbendedLand_DiesAndReturnsTapped()
     {
-        var stack  = new Majik.Core.Stack.Stack(_bus);
-        var triggers = new TriggerManager(stack, _bus);
-        var zones  = new ZoneService(_bus);
+        var stack  = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
+        var zones  = _game.Services.Zones;
 
         var forest = MakeForest();
         EarthbendAction.Apply(_alice, 2);
@@ -205,9 +206,9 @@ public class EarthbendActionTests
     [Fact]
     public void EarthbendedLand_ReturnTrigger_FiresExactlyOnce()
     {
-        var stack  = new Majik.Core.Stack.Stack(_bus);
-        var triggers = new TriggerManager(stack, _bus);
-        var zones  = new ZoneService(_bus);
+        var stack  = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
+        var zones  = _game.Services.Zones;
 
         var forest = MakeForest();
         EarthbendAction.Apply(_alice, 1);
@@ -237,9 +238,9 @@ public class EarthbendActionTests
     [Fact]
     public void EarthbendedLand_ExiledAndReturnsTapped()
     {
-        var stack  = new Majik.Core.Stack.Stack(_bus);
-        var triggers = new TriggerManager(stack, _bus);
-        var zones  = new ZoneService(_bus);
+        var stack  = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
+        var zones  = _game.Services.Zones;
 
         var forest = MakeForest();
         EarthbendAction.Apply(_alice, 1);

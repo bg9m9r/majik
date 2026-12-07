@@ -4,6 +4,7 @@ using Majik.Core.Cards;
 using Majik.Core.CardData;
 using Majik.Core.Game;
 using Majik.Core.Players.Agents;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.SpellTemplates.Templates.Bespoke;
 
@@ -166,11 +167,7 @@ public sealed class StriveTemplate : ISpellTemplate
                 HasVariableX: false,
                 TargetRequests: new[]
                 {
-                    new TargetRequest(
-                        Description: $"any number of targets (strive {costPart})",
-                        MinTargets: 1,
-                        MaxTargets: MaxTargets,
-                        LegalCandidates: Array.Empty<object>()),
+                    TargetRequest.For(TargetSpec.Target($"any number of targets (strive {costPart})", 1, MaxTargets)),
                 },
                 EffectFactory: _ => Array.Empty<IEffect>());
         }
@@ -184,11 +181,7 @@ public sealed class StriveTemplate : ISpellTemplate
             // any-number slot so the cast flow asks for targets at all.
             wrappedTargets = new[]
             {
-                new TargetRequest(
-                    Description: $"any number of targets (strive {costPart})",
-                    MinTargets: 1,
-                    MaxTargets: MaxTargets,
-                    LegalCandidates: Array.Empty<object>()),
+                TargetRequest.For(TargetSpec.Target($"any number of targets (strive {costPart})", 1, MaxTargets)),
             };
         }
         else

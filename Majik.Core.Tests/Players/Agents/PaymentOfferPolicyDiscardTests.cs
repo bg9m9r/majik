@@ -6,6 +6,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Players.Agents;
 
@@ -16,14 +17,16 @@ namespace Majik.Core.Tests.Players.Agents;
 /// </summary>
 public sealed class PaymentOfferPolicyDiscardTests
 {
-    private static Player WithHand(int cards, int life = 20)
+    private readonly TestGame _game = new();
+
+    private Player WithHand(int cards, int life = 20)
     {
-        var p = new Player("Bot", life);
+        var p = _game.Alice;
+        p.SetLifeTotal(life);
         for (var i = 0; i < cards; i++)
         {
             var c = new Instant($"Card {i}", "{R}") { Owner = p };
-            p.Zones.Hand.AddCard(c);
-            c.SetZone(ZoneType.Hand);
+            _game.Place(p, c, ZoneType.Hand);
         }
         return p;
     }

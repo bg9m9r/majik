@@ -8,6 +8,7 @@ using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Players.Agents;
 
@@ -18,24 +19,20 @@ namespace Majik.Core.Tests.Players.Agents;
 /// </summary>
 public class SuspendAltCostProbeTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
-    private readonly Majik.Core.Stack.Stack _stack;
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
+    private Majik.Core.Stack.Stack _stack => _game.Services.Stack;
 
-    public SuspendAltCostProbeTests()
-    {
-        _stack = new Majik.Core.Stack.Stack(new Majik.Core.Events.EventBus());
-    }
 
     private GameContext NewContext()
         => new(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
 
-    private static T InHand<T>(Player owner, T card) where T : Card
+    private T InHand<T>(Player owner, T card) where T : Card
     {
         card.SetOwner(owner);
         card.SetController(owner);
-        card.SetZone(ZoneType.Hand);
-        owner.Zones.Hand.AddCard(card);
+        _game.Place(owner, card, ZoneType.Hand);
         return card;
     }
 
@@ -88,7 +85,7 @@ public class SuspendAltCostProbeTests
     {
         var bolt = new Sorcery("Rift Bolt", "{2}{R}");
         bolt.SetOwner(_alice);
-        bolt.SetZone(ZoneType.Graveyard);
+        _game.Place(_alice, bolt, ZoneType.Graveyard);
 
         var probe = new SuspendAltCostProbe(SuspendAltCostProbe.DefaultLookup);
         probe.CandidatesFor(bolt, _alice, NewContext()).Should().BeEmpty(

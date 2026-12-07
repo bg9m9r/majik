@@ -40,7 +40,8 @@ public static partial class TargetCandidateService
         ArgumentNullException.ThrowIfNull(game);
         ArgumentNullException.ThrowIfNull(controller);
         if (!IsTextReadRequest(request)) return null;
-        return GatherCandidates(request.Description, game.AsSeenBy(controller), controller, x)
+        // #4601 — the filter half of TargetEvaluator's evaluation.
+        return TargetEvaluator.Pool(request.Spec, game, new TargetChooser(controller, X: x))
             .Any(c => Majik.Core.Stack.StackEntry.SameTarget(c, target));
     }
 
@@ -48,8 +49,6 @@ public static partial class TargetCandidateService
     /// no pool and no gatherer of its own (<see cref="TargetCollection"/>'s
     /// live-pool fallback), and a description that names a category.</summary>
     internal static bool IsTextReadRequest(TargetRequest request) =>
-        request.CandidateGatherer is null
-        && request.RebindableGatherer is null
-        && request.LegalCandidates.Count == 0
+        request.ReadsItsPhrase
         && Classify(request.Description) != TargetCategory.None;
 }

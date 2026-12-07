@@ -3,6 +3,7 @@ using Majik.Core.Cards;
 using Majik.Core.Combat;
 using Majik.Core.Players;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Combat;
 
@@ -12,6 +13,8 @@ namespace Majik.Core.Tests.Combat;
 /// </summary>
 public class CombatDamageTests
 {
+    private readonly TestGame _game = new();
+
     [Fact]
     public void ToCreature_ValidInput_CreatesDamage()
     {
@@ -84,7 +87,7 @@ public class CombatDamageTests
     {
         // Arrange
         var source = new Creature("Grizzly Bears", "1G", 2, 2);
-        var target = new Player("Bob", 20);
+        var target = _game.Bob;
 
         // Act
         var damage = CombatDamage.ToPlayer(source, target, 3);

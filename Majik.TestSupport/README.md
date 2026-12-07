@@ -32,6 +32,7 @@ deck), nothing shuffled and no opening hand.
 |---|---|
 | Two seats; a third | `new TestGame()`; `new TestGame(carol: new())` |
 | Life totals, deck (top first), sideboard | `new TestGame(alice: new(Deck: ["Mountain"]), bob: new(Life: 3))` |
+| A format other than Modern | `new TestGame(format: GameFormat.Legacy)` |
 | A card already in a zone | `Place(player, card, zone)`; `Place(player, "Card Name", zone)` |
 | A card that enters now (event, replacements, triggers, summoning sickness) | `Enter(player, card)`; `Enter(player, "Card Name")` |
 | A spell already on the stack | `PushSpell(controller, card, effects…)` |

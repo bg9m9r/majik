@@ -12,6 +12,7 @@ using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -24,17 +25,15 @@ namespace Majik.Core.Tests.CardData;
 /// keys on whether the land has the Mountain subtype. The original card's
 /// upkeep "sacrifice unless you pay {W}{W}" clause is deferred.
 /// </summary>
+// Conversion is not in the card data, so no game can build it by name: these
+// tests call its factory.
 public class ConversionTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly EventBus _bus = new();
-    private readonly ContinuousEffectsService _effects = new();
-    private readonly ZoneService _zones;
-
-    public ConversionTests()
-    {
-        _zones = new ZoneService(_bus);
-    }
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Majik.Core.Events.IEventBus _bus => _game.Services.EventBus;
+    private Majik.Core.Effects.ContinuousEffectsService _effects => _game.Services.Effects;
+    private Majik.Core.Services.ZoneService _zones => _game.Services.Zones;
 
     [Fact]
     public void Conversion_IsEnchantment_AtCost2WW()
@@ -99,7 +98,7 @@ public class ConversionTests
     public void Conversion_HasUpkeepTrigger_FiringOnControllersUpkeep()
     {
         var conv = ConversionFactory.Create(_alice);
-        conv.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, conv);
 
         var upkeep = GetUpkeepTrigger(conv);
         upkeep.IsTriggered(new StepStartedEvent(StepStateType.Upkeep, _alice))
@@ -110,8 +109,7 @@ public class ConversionTests
     public void Conversion_Upkeep_Sacrifices_WhenControllerCannotPay()
     {
         var conv = ConversionFactory.Create(_alice);
-        conv.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(conv);
+        _game.Place(_alice, conv);
 
         // Empty pool — Alice cannot pay {W}{W}; Conversion is sacrificed.
         var upkeep = GetUpkeepTrigger(conv);
@@ -126,10 +124,10 @@ public class ConversionTests
     public void Conversion_Upkeep_Keeps_WhenControllerPaysWW()
     {
         var conv = ConversionFactory.Create(_alice);
-        conv.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(conv);
+        _game.Place(_alice, conv);
 
         _alice.AddManaToPool(ManaCost.Parse("{W}{W}"));
+        _game.Script(_alice).QueueYesNo(true); // pay the upkeep cost
 
         var upkeep = GetUpkeepTrigger(conv);
         foreach (var e in upkeep.Effects) e.Execute();
@@ -142,14 +140,14 @@ public class ConversionTests
     public void Conversion_Upkeep_IsRecurring_FiresEveryUpkeep()
     {
         var conv = ConversionFactory.Create(_alice);
-        conv.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(conv);
+        _game.Place(_alice, conv);
 
         var upkeep = GetUpkeepTrigger(conv);
 
         // Unlike Echo's one-shot gate, Conversion's tax recurs: pay one turn,
         // it must still fire (and be payable) the next.
         _alice.AddManaToPool(ManaCost.Parse("{W}{W}"));
+        _game.Script(_alice).QueueYesNo(true);
         foreach (var e in upkeep.Effects) e.Execute();
         conv.Zone.Should().Be(ZoneType.Battlefield);
 
@@ -157,6 +155,7 @@ public class ConversionTests
             "Conversion's upkeep tax is recurring (no one-shot lift, unlike Echo).");
 
         _alice.AddManaToPool(ManaCost.Parse("{W}{W}"));
+        _game.Script(_alice).QueueYesNo(true);
         foreach (var e in upkeep.Effects) e.Execute();
         conv.Zone.Should().Be(ZoneType.Battlefield,
             "paying again the next upkeep keeps it.");

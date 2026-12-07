@@ -1,5 +1,6 @@
 using Majik.Core.CardData;
 using Majik.Core.Cards;
+using Majik.Core.Rules;
 
 namespace Majik.Core.Game;
 
@@ -37,6 +38,11 @@ public sealed record SeatSetup(
 /// </summary>
 public sealed record GameOptions
 {
+    /// <summary>The constructed format the game is played in: the one its
+    /// decks are checked against (<see cref="DeckValidator"/>). No rule of
+    /// play reads it.</summary>
+    public GameFormat Format { get; init; } = GameFormat.Modern;
+
     /// <summary>Whether factory-backed cards are built by their
     /// <c>[CardName]</c> factory (<see cref="FactoryRouting"/>).</summary>
     public bool RouteThroughNamedFactories { get; init; } = FactoryRouting.RouteThroughNamedFactories;

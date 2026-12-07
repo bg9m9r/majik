@@ -63,11 +63,11 @@ namespace Majik.Core.CardData;
 /// agent-chosen target off the ability's <see cref="ActivatedAbility.ChosenTargets"/>
 /// with a CR 608.2b resolve-time legality recheck.</para>
 ///
-/// <para><b>Channel</b> (CR 702.74; Boseiju Who Endures, Otawara, Takenuma,
+/// <para><b>Channel</b> (an ability word, CR 207.2c; Boseiju Who Endures, Otawara, Takenuma,
 /// Eiganjo, Sokenzan) — the activation cost is "{cost}, Discard this card", a
 /// discard-from-HAND activation, NOT a battlefield {T} activation. NOW BOUND
 /// here via <see cref="BindChannel"/>: a <see cref="DiscardSelfCost"/> (the
-/// hand-zone activation seam, CR 702.74a) sits alongside a
+/// hand-zone activation seam, CR 113.6, 602.1) sits alongside a
 /// <see cref="ManaCostCost"/> in the standard activated-ability cost list, and
 /// each cycle member's effect maps to an existing one-shot verb
 /// (destroy / bounce / mill / damage / token). The "costs {1} less per
@@ -75,9 +75,8 @@ namespace Majik.Core.CardData;
 /// Eiganjo's "target attacking or blocking creature" combat-state gate is now
 /// LIVE (it reads the per-game <see cref="Majik.Core.Combat.CombatMembershipRegistry"/>
 /// that <see cref="Majik.Core.Combat.CombatFlow"/> populates at declare-attackers /
-/// declare-blockers and clears at combat end). The remaining per-member follow-up
-/// riders (Boseiju's basic-land search, Takenuma's "may") are deferred — see the
-/// <see cref="BindChannel"/> xmldoc.</para>
+/// declare-blockers and clears at combat end). Boseiju's "that player may
+/// search" follow-up is a <see cref="LandSearchRider"/>.</para>
 ///
 /// <para><b>Deferred families / riders.</b>
 /// <list type="bullet">
@@ -158,7 +157,7 @@ public static class LandActivatedAbilityBinder
         @"Sacrifice\s+an?\s+(?!other\b)(?<thing>[A-Za-z]+)",
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
-    // Channel (CR 702.74). "Channel — {cost}, Discard this card: <effect>".
+    // Channel (an ability word, CR 207.2c). "Channel — {cost}, Discard this card: <effect>".
     // The cost segment is the mana before ", Discard this card"; the effect is
     // everything after the colon up to the next sentence boundary that begins a
     // separate clause. We capture the whole effect clause and dispatch it to a
@@ -309,25 +308,28 @@ public static class LandActivatedAbilityBinder
         @"Search\s+your\s+library\s+for\s+a\s+basic\s+(?<a>Plains|Island|Swamp|Mountain|Forest)\s*,\s*(?<b>Plains|Island|Swamp|Mountain|Forest)\s*,\s*or\s+(?<c>Plains|Island|Swamp|Mountain|Forest)\s+card\s*,\s*put\s+it\s+onto\s+the\s+battlefield\s+tapped",
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
-    // "Destroy target [nonbasic] land [an opponent controls]." Search-for-basic
-    // riders are honoured for the controller side where simple.
+    // "Destroy target [nonbasic] land [an opponent controls]." The search
+    // riders after it are read by ParseDestroyRider.
     private static readonly Regex DestroyTargetLand = new(
         @"Destroy\s+target\s+(?<nonbasic>nonbasic\s+)?land\b(?<opp>[^.]*opponent\s+controls)?",
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
-    // Demolition Field's both-players search-for-basic rider clauses that ride
-    // AFTER "Destroy target nonbasic land an opponent controls." (CR 701.19 /
-    // CR 701.20a). Two distinct "may search … for a basic land card, put it
-    // onto the battlefield, then shuffle" clauses: one for the destroyed land's
-    // controller ("That land's controller may search their library …"), one for
-    // the activator ("You may search your library …"). Note: NO "tapped" — the
-    // basics enter untapped (unlike the Panorama tapped fetch).
-    private static readonly Regex DestroyedControllerSearchBasic = new(
-        @"That\s+land'?s\s+controller\s+may\s+search\s+their\s+library\s+for\s+a\s+basic\s+land\s+card\s*,\s*put\s+it\s+onto\s+the\s+battlefield",
+    // The rider after a destroy: "<the destroyed permanent's controller> may
+    // search their library for <kind>, put it onto the battlefield[ tapped],
+    // then shuffle." (CR 701.23). One pattern for every way the cards name
+    // that player: "Its controller" (Ghost Quarter), "That land's controller"
+    // (Demolition Field), "That player" (Boseiju, Volatile Fault).
+    private static readonly Regex TargetControllerMaySearch = new(
+        @"(?:Its\s+controller|That\s+land'?s\s+controller|That\s+player)\s+may\s+search\s+their\s+library\s+for\s+a\s+" +
+        @"(?<kind>basic\s+land\s+card|land\s+card\s+with\s+a\s+basic\s+land\s+type)\s*,\s*put\s+it\s+onto\s+the\s+battlefield(?<tapped>\s+tapped)?",
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
+    // Demolition Field's second clause, for the activator.
     private static readonly Regex ActivatorSearchBasic = new(
         @"You\s+may\s+search\s+your\s+library\s+for\s+a\s+basic\s+land\s+card\s*,\s*put\s+it\s+onto\s+the\s+battlefield",
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
+    // Volatile Fault's last sentence.
+    private static readonly Regex ThenYouCreateATreasure = new(
+        @"You\s+create\s+a\s+Treasure\s+token", RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
     // Field of Ruin's MANDATORY each-player search-for-basic rider that rides
     // after "Destroy target nonbasic land an opponent controls." (CR 701.19a /
@@ -345,16 +347,6 @@ public static class LandActivatedAbilityBinder
     // canActivateCheckCtx seam (reads ctx.AllPlayers — no captured resolver).
     private static readonly Regex OpponentControlsNLandsGate = new(
         @"Activate\s+only\s+if\s+an\s+opponent\s+controls\s+(?<n>one|two|three|four|five|six|seven|eight|nine|ten|\d+)\s+or\s+more\s+lands",
-        RegexOptions.IgnoreCase | RegexOptions.Compiled);
-
-    // Boseiju, Who Endures' Channel follow-up (CR 701.19a / 701.20a): after the
-    // destroy, "That player may search their library for a land card WITH A
-    // BASIC LAND TYPE, put it onto the battlefield, then shuffle." Distinct from
-    // Demolition Field's "basic land card" rider — Boseiju matches by basic land
-    // TYPE (subtype Plains/Island/Swamp/Mountain/Forest), which also catches
-    // typed nonbasics (duals / shocks). The fetched land enters untapped.
-    private static readonly Regex ChannelDestroyedControllerSearchBasicLandType = new(
-        @"That\s+player\s+may\s+search\s+their\s+library\s+for\s+a\s+land\s+card\s+with\s+a\s+basic\s+land\s+type\s*,\s*put\s+it\s+onto\s+the\s+battlefield",
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
     // "Creatures you control gain <keyword>[ and <keyword>] until end of turn."
@@ -414,7 +406,7 @@ public static class LandActivatedAbilityBinder
 
         var boundAny = false;
 
-        // --- Channel (CR 702.74) — a discard-from-HAND activation. Recognised
+        // --- Channel (CR 207.2c) — a discard-from-HAND activation. Recognised
         //     FIRST because its cost has no {T} and would be filtered by the
         //     {T} gate below. Each cycle member binds exactly one Channel
         //     ActivatedAbility (mana + DiscardSelfCost). ---
@@ -592,11 +584,11 @@ public static class LandActivatedAbilityBinder
     }
 
     // ======================================================================
-    // Channel (CR 702.74) — discard-from-HAND activated ability.
+    // Channel (CR 207.2c) — discard-from-HAND activated ability.
     //
     // The Channel cost is "{cost}, Discard this card" — a discard-from-hand
     // activation, NOT a battlefield {T} tap. The seam is the existing
-    // DiscardSelfCost (CR 702.74a — gates payment to the controller's Hand
+    // DiscardSelfCost (CR 113.6, 602.1 — gates payment to the controller's Hand
     // zone) sitting alongside a ManaCostCost in the standard activated-ability
     // cost list; the ability is attached to the land object regardless of zone
     // (the same card instance moves Hand → Graveyard via the discard cost, then
@@ -612,14 +604,9 @@ public static class LandActivatedAbilityBinder
     // against live board state (ChannelLegendaryReductionRider regex +
     // LegendaryCreaturesControlled below).
     //
-    // Boseiju's "that player may search their library for a land card with a
-    // basic land type" follow-up is now BOUND (CR 701.19a / 701.20a): after the
-    // destroy, when a LAND was actually destroyed, its controller is OFFERED an
-    // optional basic-land-TYPE search (ChannelDestroyedControllerSearchBasicLandType
-    // regex → TutorBasicLandTypeUntapped, routed through the player's agent so
-    // declining / finding nothing is legal and the "may" is genuinely offered,
-    // not auto-accepted — the binder-bound-optional-you-may seam). The fetched
-    // land enters untapped (no "tapped" printed).
+    // Boseiju's "that player may search …" follow-up is a LandSearchRider: the
+    // destroyed permanent's controller searches whether it was an artifact, an
+    // enchantment or a land (#4705).
     //
     // Eiganjo's "attacking or blocking" combat-state target gate is now LIVE:
     // the candidate gatherer offers only creatures the per-game
@@ -694,40 +681,23 @@ public static class LandActivatedAbilityBinder
                 @"^Destroy\s+target\s+artifact,\s*enchantment,\s*or\s+nonbasic\s+land",
                 RegexOptions.IgnoreCase))
         {
-            // CR 701.19a / 701.20a — Boseiju's optional follow-up: "THAT PLAYER
-            // may search their library for a land card with a basic land type,
-            // put it onto the battlefield, then shuffle." This is a binder-bound
-            // resolution-time "you may" (the destroyed land's controller is
-            // OFFERED the search — declining / finding nothing is legal). The
-            // search runs only when a LAND was actually destroyed (CR 608.2b —
-            // an illegal target / destroyed artifact-enchantment leaves no "that
-            // player"). The fetched land enters UNTAPPED (no "tapped" printed).
-            var hasBasicTypeSearchRider = ChannelDestroyedControllerSearchBasicLandType
-                .IsMatch(effectText);
+            var searchRider = ParseControllerSearchRider(effectText);
 
             effect = new Effect(
                 $"{land.Name} (Channel): destroy target artifact, enchantment, or nonbasic land an opponent controls" +
-                    (hasBasicTypeSearchRider ? "; that player may search for a basic-land-type land" : string.Empty),
+                    (searchRider != null ? "; that player may search for a basic-land-type land" : string.Empty),
                 async ctx =>
                 {
-                    if (FirstChosen(ability) is not ICard target) return;
-                    if (target.Zone != ZoneType.Battlefield) return;
-                    if (!(target.HasType(CardType.Artifact) || target.HasType(CardType.Enchantment)
-                          || (target.HasType(CardType.Land) && !target.HasSupertype(CardSupertype.Basic)))) return;
+                    // CR 608.2b — still on the battlefield, still such a
+                    // permanent, still an opponent's; else nothing happens.
+                    if (FirstChosen(ability) is not Permanent target || target.Zone != ZoneType.Battlefield) return;
+                    if (!IsBoseijuTarget(target)) return;
+                    if (ReferenceEquals(target.Controller, ability!.Controller)) return;
 
-                    // Only a destroyed LAND grants its controller the optional
-                    // search (CR 701.19a — "that player").
-                    var destroyedLandController = target.HasType(CardType.Land)
-                        ? (target as Permanent)?.Controller
-                        : null;
-
-                    Fx.MoveToGraveyard(target, ZoneMoveReason.Destroy);
-
-                    if (hasBasicTypeSearchRider && destroyedLandController != null)
-                    {
-                        await TutorBasicLandTypeUntapped(ctx, destroyedLandController)
-                            .ConfigureAwait(false);
-                    }
+                    if (searchRider != null)
+                        await searchRider.DestroyThenSearchAsync(ctx, target, land.Name).ConfigureAwait(false);
+                    else
+                        Fx.MoveToGraveyard(target, ZoneMoveReason.Destroy);
                 });
             targets = new[]
             {
@@ -872,15 +842,15 @@ public static class LandActivatedAbilityBinder
             if (ReferenceEquals(p, you)) continue; // "an opponent controls"
             foreach (var c in p.Zones.Battlefield.GetCards())
             {
-                if (c.HasType(CardType.Artifact) || c.HasType(CardType.Enchantment)
-                    || (c.HasType(CardType.Land) && !c.HasSupertype(CardSupertype.Basic)))
-                {
-                    result.Add(c);
-                }
+                if (IsBoseijuTarget(c)) result.Add(c);
             }
         }
         return result;
     }
+
+    private static bool IsBoseijuTarget(ICard c) =>
+        CurrentTypes.HasType(c, CardType.Artifact) || CurrentTypes.HasType(c, CardType.Enchantment)
+        || (CurrentTypes.HasType(c, CardType.Land) && !c.HasSupertype(CardSupertype.Basic));
 
     private static IReadOnlyList<object> GatherOtawaraTargets(GameContext ctx)
     {
@@ -1042,7 +1012,7 @@ public static class LandActivatedAbilityBinder
             // Demolition Field's both-players search-for-basic rider + Field of
             // Ruin's mandatory each-player rider: detect the follow-up clauses on
             // the SAME ability so they sequence after the destroy.
-            var searchRider = ParseDestroyBasicSearchRider(effectText);
+            var searchRider = ParseDestroyRider(effectText);
             // Tectonic Edge's CR 602.5b gate ("Activate only if an opponent
             // controls four or more lands") — context-aware (reads ctx.AllPlayers).
             var gate = BuildOpponentControlsNLandsGate(effectText, land, controller);
@@ -1825,25 +1795,28 @@ public static class LandActivatedAbilityBinder
             _ => 1,
         };
 
-    // The two search-for-basic riders that follow a "Destroy target nonbasic
-    // land an opponent controls" half on a SINGLE ability (Demolition Field):
-    // the destroyed land's controller and the activator each "may search …
-    // for a basic land card, put it onto the battlefield, then shuffle".
-    private readonly record struct DestroyBasicSearchRider(
-        bool DestroyedControllerSearches, bool ActivatorSearches, bool EachPlayerSearches)
-    {
-        public bool Any => DestroyedControllerSearches || ActivatorSearches || EachPlayerSearches;
-    }
+    // What follows "Destroy target [nonbasic] land" on the same ability: the
+    // destroyed land's controller may search (Ghost Quarter, Demolition Field,
+    // Volatile Fault), then the activator may (Demolition Field) or creates a
+    // Treasure (Volatile Fault), or each player searches (Field of Ruin).
+    private readonly record struct DestroyRider(
+        LandSearchRider? Controller, bool ActivatorSearches, bool EachPlayerSearches, bool ActivatorCreatesTreasure);
 
-    /// <summary>Detect the search-for-basic rider that follows the destroy half.
-    /// Demolition Field prints two "MAY search" clauses (destroyed-land's
-    /// controller + activator); Field of Ruin prints one MANDATORY "Each player
-    /// searches …" clause that walks the live roster.</summary>
-    private static DestroyBasicSearchRider ParseDestroyBasicSearchRider(string effectText)
+    private static DestroyRider ParseDestroyRider(string effectText)
         => new(
-            DestroyedControllerSearchBasic.IsMatch(effectText),
+            ParseControllerSearchRider(effectText),
             ActivatorSearchBasic.IsMatch(effectText),
-            EachPlayerSearchBasic.IsMatch(effectText));
+            EachPlayerSearchBasic.IsMatch(effectText),
+            ThenYouCreateATreasure.IsMatch(effectText));
+
+    private static LandSearchRider? ParseControllerSearchRider(string effectText)
+    {
+        if (TargetControllerMaySearch.Match(effectText) is not { Success: true } m) return null;
+        var rider = m.Groups["kind"].Value.StartsWith("basic", StringComparison.OrdinalIgnoreCase)
+            ? LandSearchRider.BasicLandCard
+            : LandSearchRider.LandCardWithABasicLandType;
+        return rider with { EntersTapped = m.Groups["tapped"].Success };
+    }
 
     /// <summary>
     /// CR 602.5b activation gate — "Activate only if an opponent controls N or
@@ -1900,37 +1873,19 @@ public static class LandActivatedAbilityBinder
 
     // ----------------------------------------------------------------------
     // Destroy target [nonbasic] land [an opponent controls] — Ghost Quarter /
-    // Field of Ruin / Tectonic Edge / Demolition Field / Encroaching Wastes.
-    // (CR 701.7 / CR 608.2b). TargetRequest over battlefield lands (filtered to
-    // nonbasic / opponent-controlled per the printed clause).
+    // Field of Ruin / Tectonic Edge / Demolition Field / Volatile Fault.
+    // (CR 701.8 / CR 608.2b). TargetRequest over battlefield lands (filtered to
+    // nonbasic / opponent-controlled per the printed clause). With the target
+    // illegal at resolution the whole ability does nothing; otherwise the
+    // destroy and then each clause of the DestroyRider, in printed order.
     //
-    // Demolition Field's both-players search-for-basic rider (CR 701.19 /
-    // CR 701.20a) BINDS here (v1-deferrals demolition-field-search-rider):
-    // after the destroy, the destroyed land's controller (only if a land was
-    // actually destroyed — CR 608.2b illegal-target → no "that land's
-    // controller") then the activator each "may search their/your library for a
-    // basic land card, put it onto the battlefield, then shuffle". The basics
-    // enter UNTAPPED (Demolition Field prints no "tapped"). Each is a "may"
-    // search routed through the player's IPlayerAgent (decline / empty library
-    // still shuffles, CR 701.20a).
-    //
-    // Field of Ruin's MANDATORY each-player rider NOW BINDS too (v1-deferrals
-    // resolver-null-continuous-effect-predicate-on-land-factories): "Each player
-    // searches their library for a basic land card, puts it onto the battlefield,
-    // then shuffles." Every player off the LIVE roster (ctx.Game.AllPlayers)
-    // tutors — the leg the [CardName] factory used to gate on a build-time
-    // allPlayersResolver (which prod, building lands through the binder chain,
-    // never supplied). The active player tutors first (CR 101.4 APNAP — the
-    // facade's player order is turn order).
-    //
-    // Tectonic Edge's CR 602.5b activation gate ("Activate only if an opponent
-    // controls four or more lands") ALSO BINDS now via the context-aware
-    // canActivateCheckCtx seam (reads opponents off ctx.AllPlayers — no captured
-    // resolver). #2710 context-aware-predicate family.
+    // Field of Ruin's mandatory "Each player searches …" walks the live roster
+    // (ctx.Game.AllPlayers; the facade's player order is turn order, CR 101.4).
+    // Tectonic Edge's CR 602.5b gate binds through canActivateCheckCtx.
     // ----------------------------------------------------------------------
     private static void BindDestroyTargetLand(
         Land land, Player controller, string cost,
-        bool nonbasicOnly, bool opponentOnly, DestroyBasicSearchRider rider = default,
+        bool nonbasicOnly, bool opponentOnly, DestroyRider rider = default,
         IEventBus? eventBus = null, Func<GameContext, bool>? canActivateCheckCtx = null)
     {
         var costs = BuildCosts(land, cost, out _, eventBus);
@@ -1938,52 +1893,40 @@ public static class LandActivatedAbilityBinder
         ActivatedAbility? ability = null;
         var label = $"{land.Name}: destroy target {(nonbasicOnly ? "nonbasic " : "")}land" +
                     (opponentOnly ? " an opponent controls" : "");
-        if (rider.Any) label += "; then search-for-basic rider";
+        if (rider.Controller != null || rider.ActivatorSearches || rider.EachPlayerSearches)
+            label += "; then search-for-basic rider";
 
         var effect = new Effect(
             label,
             async ctx =>
             {
-                Player? destroyedLandController = null;
-                if (FirstChosen(ability) is ICard target
-                    && target.Zone == ZoneType.Battlefield
-                    && target.HasType(CardType.Land)
-                    && !(nonbasicOnly && target.HasSupertype(CardSupertype.Basic))
-                    && !(opponentOnly && target is Permanent p &&
-                         ReferenceEquals(p.Controller, land.Controller ?? controller)))
+                if (FirstChosen(ability) is not Permanent target
+                    || target.Zone != ZoneType.Battlefield
+                    || !CurrentTypes.HasType(target, CardType.Land)
+                    || (nonbasicOnly && target.HasSupertype(CardSupertype.Basic))
+                    || (opponentOnly && ReferenceEquals(target.Controller, ability!.Controller)))
                 {
-                    destroyedLandController = (target as Permanent)?.Controller;
+                    return; // CR 608.2b
+                }
+
+                var you = ability!.Controller;
+                if (rider.Controller != null)
+                    await rider.Controller.DestroyThenSearchAsync(ctx, target, land.Name).ConfigureAwait(false);
+                else
                     Fx.MoveToGraveyard(target, ZoneMoveReason.Destroy);
-                }
 
-                if (!rider.Any) return;
-
-                // Tutor riders in printed order: the destroyed land's controller
-                // first (only if a land was actually destroyed), then the
-                // activator. Each is a "may" search; the basics enter untapped.
-                if (rider.DestroyedControllerSearches && destroyedLandController != null)
-                {
-                    await TutorBasicLandUntapped(ctx, destroyedLandController).ConfigureAwait(false);
-                }
                 if (rider.ActivatorSearches)
-                {
-                    await TutorBasicLandUntapped(ctx, land.Controller ?? controller).ConfigureAwait(false);
-                }
+                    await LandSearchRider.BasicLandCard.SearchAsync(ctx, you, land.Name).ConfigureAwait(false);
 
-                // Field of Ruin's mandatory "Each player searches their library
-                // for a basic land card, puts it onto the battlefield, then
-                // shuffles" (CR 701.19a / 701.20a) — walk every player off the
-                // LIVE roster in turn order (active player first, CR 101.4). The
-                // search is mandatory (not a "may"), but an empty library / no
-                // basic still shuffles. Reads ctx.Game.AllPlayers, not a captured
-                // resolver.
                 if (rider.EachPlayerSearches && ctx.Game?.AllPlayers is { } roster)
                 {
+                    var mandatory = LandSearchRider.BasicLandCard with { Optional = false };
                     foreach (var pl in roster)
-                    {
-                        await TutorBasicLandUntapped(ctx, pl).ConfigureAwait(false);
-                    }
+                        await mandatory.SearchAsync(ctx, pl, land.Name).ConfigureAwait(false);
                 }
+
+                if (rider.ActivatorCreatesTreasure)
+                    TokenFactory.CreateTreasure(you, ZoneServiceRegistry.Get(you));
             });
 
         ability = new ActivatedAbility(
@@ -2001,81 +1944,6 @@ public static class LandActivatedAbilityBinder
             });
 
         land.AddAbility(ability);
-    }
-
-    /// <summary>CR 701.19a / 701.20a — <paramref name="player"/> may search
-    /// their library for a basic land card, put it onto the battlefield
-    /// UNTAPPED, then shuffle (the shuffle fires whether or not a card is found,
-    /// CR 701.20a). The pick is routed through the player's agent; an empty
-    /// candidate pool / declined search still shuffles.</summary>
-    private static async ValueTask TutorBasicLandUntapped(ResolutionContext ctx, Player player)
-    {
-        if (player == null) return;
-
-        var candidates = player.Zones.Library.GetCards()
-            .Where(c => c.HasType(CardType.Land) && c.HasSupertype(CardSupertype.Basic))
-            .ToList();
-
-        var pick = await LibrarySearch.PromptOnlyAsync(
-            ctx, player, candidates, "basic land card").ConfigureAwait(false);
-
-        if (pick != null)
-        {
-            var zones = ZoneServiceRegistry.Get(player);
-            if (zones != null)
-            {
-                zones.MoveCard(pick, ZoneType.Library, ZoneType.Battlefield, player);
-            }
-            else
-            {
-                player.Zones.Library.RemoveCard(pick);
-                player.Zones.Battlefield.AddCard(pick);
-                pick.SetZone(ZoneType.Battlefield);
-                pick.SetController(player);
-            }
-        }
-
-        LibraryShuffle.ShuffleLibrary(player, "demolition-field-tutor");
-    }
-
-    /// <summary>CR 701.19a / 701.20a — Boseiju's optional Channel follow-up:
-    /// <paramref name="player"/> (the destroyed land's controller) MAY search
-    /// their library for a land card WITH A BASIC LAND TYPE (subtype
-    /// Plains/Island/Swamp/Mountain/Forest — so typed nonbasics like duals also
-    /// qualify), put it onto the battlefield UNTAPPED, then shuffle (the shuffle
-    /// fires whether or not a card is found, CR 701.20a). The pick is routed
-    /// through the player's agent — declining (returning null) or an empty
-    /// candidate pool still shuffles, so the "may" is genuinely offered, not
-    /// auto-accepted.</summary>
-    private static async ValueTask TutorBasicLandTypeUntapped(ResolutionContext ctx, Player player)
-    {
-        if (player == null) return;
-
-        var candidates = player.Zones.Library.GetCards()
-            .Where(c => c.HasType(CardType.Land)
-                        && c.Subtypes.Any(BasicLandManaColors.IsBasicLandSubtype))
-            .ToList();
-
-        var pick = await LibrarySearch.PromptOnlyAsync(
-            ctx, player, candidates, "land card with a basic land type").ConfigureAwait(false);
-
-        if (pick != null)
-        {
-            var zones = ZoneServiceRegistry.Get(player);
-            if (zones != null)
-            {
-                zones.MoveCard(pick, ZoneType.Library, ZoneType.Battlefield, player);
-            }
-            else
-            {
-                player.Zones.Library.RemoveCard(pick);
-                player.Zones.Battlefield.AddCard(pick);
-                pick.SetZone(ZoneType.Battlefield);
-                pick.SetController(player);
-            }
-        }
-
-        LibraryShuffle.ShuffleLibrary(player, "boseiju-channel-tutor");
     }
 
     // ----------------------------------------------------------------------

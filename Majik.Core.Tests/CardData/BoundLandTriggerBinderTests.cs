@@ -9,6 +9,7 @@ using Majik.Core.Services;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -20,8 +21,9 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class BoundLandTriggerBinderTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
     private readonly EmbeddedCardRepository _repo = new();
     private readonly IReadOnlyList<Player> _players;
 
@@ -51,8 +53,7 @@ public class BoundLandTriggerBinderTests
     public void Glimmervoid_BindsEndStepConditionalSacTrigger()
     {
         var land = MakeLandShell("Glimmervoid");
-        _alice.Zones.Battlefield.AddCard(land);
-        land.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, land);
 
         var triggers = BindTriggers(land);
         var trig = triggers.Should().ContainSingle().Subject;
@@ -68,14 +69,10 @@ public class BoundLandTriggerBinderTests
     public void Glimmervoid_DoesNotSacrifice_WhenControllingAnArtifact()
     {
         var land = MakeLandShell("Glimmervoid");
-        _alice.Zones.Battlefield.AddCard(land);
-        land.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, land);
 
         var artifact = new Artifact("Ornithopter", "{0}");
-        artifact.SetOwner(_alice);
-        artifact.SetController(_alice);
-        _alice.Zones.Battlefield.AddCard(artifact);
-        artifact.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, artifact);
 
         var trig = BindTriggers(land).Single();
         trig.CanBePutOnStack().Should().BeFalse("controller has an artifact — intervening if false");
@@ -93,8 +90,7 @@ public class BoundLandTriggerBinderTests
     public void AbradedBluffs_BindsEtbDamageToOpponentTrigger()
     {
         var land = MakeLandShell("Abraded Bluffs");
-        _alice.Zones.Battlefield.AddCard(land);
-        land.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, land);
 
         var trig = BindTriggers(land).Should().ContainSingle().Subject;
         // Retrofitted to a real "target opponent" TargetRequest (agent-chosen).
@@ -116,14 +112,11 @@ public class BoundLandTriggerBinderTests
     public void WitchsCottage_BindsEntersUntappedRecurTrigger()
     {
         var land = MakeLandShell("Witch's Cottage");
-        _alice.Zones.Battlefield.AddCard(land);
-        land.SetZone(ZoneType.Battlefield); // untapped
+        _game.Place(_alice, land);
 
         // A creature card in the graveyard to recur.
         var bear = new Creature("Grizzly Bears", "1G", 2, 2);
-        bear.SetOwner(_alice);
-        _alice.Zones.Graveyard.AddCard(bear);
-        bear.SetZone(ZoneType.Graveyard);
+        _game.Place(_alice, bear, ZoneType.Graveyard);
 
         var trig = BindTriggers(land).Should().ContainSingle().Subject;
 
@@ -140,25 +133,21 @@ public class BoundLandTriggerBinderTests
     [Fact]
     public void Vesuva_BinderRegistersEntersAsCopyReplacement_CopiesLand_EntersTapped()
     {
-        var bus = new ReplacementBus();
-        var effects = new ContinuousEffectsService();
+        var bus = _game.Services.Replacements;
+        var effects = _game.Services.Effects;
 
         // A dual land on the battlefield to copy.
         var dual = new Land("Volcanic Island", supertypes: null,
             subtypes: new[] { CardSubtype.Island, CardSubtype.Mountain });
-        dual.SetOwner(_alice);
-        dual.SetController(_alice);
-        _alice.Zones.Battlefield.AddCard(dual);
-        dual.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, dual);
 
         var vesuva = MakeLandShell("Vesuva");
         EntersAsCopyBinder.Bind(vesuva, _repo.GetByName("Vesuva")!, bus, effects)
             .Should().BeTrue("the binder detects Vesuva's land-copy oracle text");
 
-        vesuva.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(vesuva);
+        _game.Place(_alice, vesuva, ZoneType.Hand);
 
-        var zones = new ZoneService(eventBus: null, replacements: bus);
+        var zones = _game.Services.Zones;
         zones.MoveCard(vesuva, ZoneType.Hand, ZoneType.Battlefield, _alice);
 
         // CR 707.2 — copied the dual land's subtypes.
@@ -178,8 +167,7 @@ public class BoundLandTriggerBinderTests
     public void Valakut_BindsMountainEntersDealDamageTrigger_WithAnyTargetRequest()
     {
         var land = MakeLandShell("Valakut, the Molten Pinnacle");
-        _alice.Zones.Battlefield.AddCard(land);
-        land.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, land);
 
         var trig = BindTriggers(land).Should().ContainSingle().Subject;
         trig.TargetRequests.Should().ContainSingle()
@@ -190,16 +178,14 @@ public class BoundLandTriggerBinderTests
     public void Valakut_DealsDamageToTheChosenTarget_WhenControllerHasFiveOtherMountains()
     {
         var land = MakeLandShell("Valakut, the Molten Pinnacle");
-        _alice.Zones.Battlefield.AddCard(land);
-        land.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, land);
 
         // Five OTHER Mountains under the controller satisfy the intervening-if.
         for (var i = 0; i < 5; i++)
         {
             var mtn = new Land("Mountain", new[] { CardSupertype.Basic }, new[] { CardSubtype.Mountain })
             { Owner = _alice, Controller = _alice };
-            _alice.Zones.Battlefield.AddCard(mtn);
-            mtn.SetZone(ZoneType.Battlefield);
+            _game.Place(_alice, mtn);
         }
 
         var trig = BindTriggers(land).Single();
@@ -217,14 +203,12 @@ public class BoundLandTriggerBinderTests
     {
         // "you may" + no target chosen → the optional ability does nothing.
         var land = MakeLandShell("Valakut, the Molten Pinnacle");
-        _alice.Zones.Battlefield.AddCard(land);
-        land.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, land);
         for (var i = 0; i < 5; i++)
         {
             var mtn = new Land("Mountain", new[] { CardSupertype.Basic }, new[] { CardSubtype.Mountain })
             { Owner = _alice, Controller = _alice };
-            _alice.Zones.Battlefield.AddCard(mtn);
-            mtn.SetZone(ZoneType.Battlefield);
+            _game.Place(_alice, mtn);
         }
 
         var trig = BindTriggers(land).Single();
@@ -243,14 +227,13 @@ public class BoundLandTriggerBinderTests
     public void FrostwalkBastion_BindsCombatDamageToCreatureRiderTrigger()
     {
         var land = MakeLandShell("Frostwalk Bastion");
-        _alice.Zones.Battlefield.AddCard(land);
-        land.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, land);
 
         // The binder must surface a real ITriggeredAbility for the combat-damage
         // rider (the audit's MissingTrigger criterion). It's non-targeted.
         var triggers = OracleTriggeredAbilityBinder.Bind(
             land, _repo.GetByName("Frostwalk Bastion")!, _alice, _players,
-            eventBus: new Majik.Core.Events.EventBus()).ToList();
+            eventBus: _game.Services.EventBus).ToList();
         triggers.Should().ContainSingle();
         triggers[0].TargetRequests.Should().BeEmpty("the rider acts on the damaged creature, not a chosen target");
     }

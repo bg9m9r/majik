@@ -10,6 +10,7 @@ using Majik.Core.Services;
 using Majik.Core.StateMachine;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -36,8 +37,9 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class ContainmentConstructTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     // -----------------------------------------------------------------------
     // Identity + dispatch
@@ -46,7 +48,7 @@ public class ContainmentConstructTests
     [Fact]
     public void ContainmentConstruct_Identity()
     {
-        var c = ContainmentConstructFactory.Create(_alice);
+        var c = (Creature)_game.Game.CreateCard(_alice, "Containment Construct");
 
         c.Name.Should().Be("Containment Construct");
         c.ManaCost.Should().Be("{2}");
@@ -76,7 +78,7 @@ public class ContainmentConstructTests
     [Fact]
     public void ContainmentConstruct_Trigger_GatedToBattlefield()
     {
-        var c = ContainmentConstructFactory.Create(_alice);
+        var c = (Creature)_game.Game.CreateCard(_alice, "Containment Construct");
         var trigger = c.Abilities.OfType<TriggeredAbility>().Single();
 
         trigger.ActiveZones.Should().Contain(ZoneType.Battlefield,
@@ -92,30 +94,24 @@ public class ContainmentConstructTests
     [Fact]
     public void Discard_NonLand_FiresTrigger_ExilesAndGrantsMayPlay()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
 
-        var construct = ContainmentConstructFactory.Create(_alice, bus, triggers);
-        _alice.Zones.Battlefield.AddCard(construct);
-        construct.SetZone(ZoneType.Battlefield);
+        var construct = (Creature)_game.Game.CreateCard(_alice, "Containment Construct");
+        _game.Place(_alice, construct);
 
         // Alice discards a nonland card (Lightning Bolt-shape instant).
         var bolt = new Instant("Lightning Bolt", "{R}");
-        bolt.SetOwner(_alice);
-        _alice.Zones.Hand.AddCard(bolt);
-        bolt.SetZone(ZoneType.Hand);
+        _game.Place(_alice, bolt, ZoneType.Hand);
 
         // Simulate the discard: hand → graveyard zone move + publish event.
-        _alice.Zones.Hand.RemoveCard(bolt);
-        _alice.Zones.Graveyard.AddCard(bolt);
-        bolt.SetZone(ZoneType.Graveyard);
-        bus.Publish(new CardMovedEvent(bolt, ZoneType.Hand, ZoneType.Graveyard));
+        _game.Services.Zones.MoveCard(bolt, ZoneType.Hand, ZoneType.Graveyard);
 
         triggers.PendingCount.Should().Be(1,
             "Construct's trigger fires on Alice's nonland discard");
 
         triggers.PutPendingTriggersOnStack(_alice);
+        _game.Script(_alice).QueueYesNo(true);
         stack.Pop()!.Resolve();
 
         // Card moved Graveyard → Exile.
@@ -138,24 +134,16 @@ public class ContainmentConstructTests
     [Fact]
     public void Discard_Land_DoesNotFireTrigger()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var triggers = _game.Services.Triggers;
 
-        var construct = ContainmentConstructFactory.Create(_alice, bus, triggers);
-        _alice.Zones.Battlefield.AddCard(construct);
-        construct.SetZone(ZoneType.Battlefield);
+        var construct = (Creature)_game.Game.CreateCard(_alice, "Containment Construct");
+        _game.Place(_alice, construct);
 
         // Alice discards a land — predicate rejects.
         var mountain = new Land("Mountain");
-        mountain.SetOwner(_alice);
-        _alice.Zones.Hand.AddCard(mountain);
-        mountain.SetZone(ZoneType.Hand);
+        _game.Place(_alice, mountain, ZoneType.Hand);
 
-        _alice.Zones.Hand.RemoveCard(mountain);
-        _alice.Zones.Graveyard.AddCard(mountain);
-        mountain.SetZone(ZoneType.Graveyard);
-        bus.Publish(new CardMovedEvent(mountain, ZoneType.Hand, ZoneType.Graveyard));
+        _game.Services.Zones.MoveCard(mountain, ZoneType.Hand, ZoneType.Graveyard);
 
         triggers.PendingCount.Should().Be(0,
             "land discards do not satisfy the printed 'nonland card' gate");
@@ -170,24 +158,16 @@ public class ContainmentConstructTests
     [Fact]
     public void Discard_OpponentsCard_DoesNotFireTrigger()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var triggers = _game.Services.Triggers;
 
-        var construct = ContainmentConstructFactory.Create(_alice, bus, triggers);
-        _alice.Zones.Battlefield.AddCard(construct);
-        construct.SetZone(ZoneType.Battlefield);
+        var construct = (Creature)_game.Game.CreateCard(_alice, "Containment Construct");
+        _game.Place(_alice, construct);
 
         // Bob discards one of his own nonland cards.
         var bobBolt = new Instant("Lightning Bolt", "{R}");
-        bobBolt.SetOwner(_bob);
-        _bob.Zones.Hand.AddCard(bobBolt);
-        bobBolt.SetZone(ZoneType.Hand);
+        _game.Place(_bob, bobBolt, ZoneType.Hand);
 
-        _bob.Zones.Hand.RemoveCard(bobBolt);
-        _bob.Zones.Graveyard.AddCard(bobBolt);
-        bobBolt.SetZone(ZoneType.Graveyard);
-        bus.Publish(new CardMovedEvent(bobBolt, ZoneType.Hand, ZoneType.Graveyard));
+        _game.Services.Zones.MoveCard(bobBolt, ZoneType.Hand, ZoneType.Graveyard);
 
         triggers.PendingCount.Should().Be(0,
             "'whenever YOU discard' is scoped to Construct's controller — " +
@@ -202,18 +182,15 @@ public class ContainmentConstructTests
     [Fact]
     public void NonDiscard_BattlefieldToGraveyard_DoesNotFireTrigger()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var triggers = _game.Services.Triggers;
 
-        var construct = ContainmentConstructFactory.Create(_alice, bus, triggers);
-        _alice.Zones.Battlefield.AddCard(construct);
-        construct.SetZone(ZoneType.Battlefield);
+        var construct = (Creature)_game.Game.CreateCard(_alice, "Containment Construct");
+        _game.Place(_alice, construct);
 
         // A creature dying — battlefield → graveyard. Not a discard.
         var dying = new Creature("Bear", "{1}{G}", power: 2, toughness: 2);
-        dying.SetOwner(_alice);
-        bus.Publish(new CardMovedEvent(dying, ZoneType.Battlefield, ZoneType.Graveyard));
+        _game.Place(_alice, dying);
+        _game.Services.Zones.MoveCard(dying, ZoneType.Battlefield, ZoneType.Graveyard);
 
         triggers.PendingCount.Should().Be(0,
             "trigger gates on FromZone == Hand — battlefield→graveyard is not a discard");
@@ -226,25 +203,20 @@ public class ContainmentConstructTests
     [Fact]
     public void EOTCleanup_ClearsMayPlayGrant()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
 
-        var construct = ContainmentConstructFactory.Create(_alice, bus, triggers);
-        _alice.Zones.Battlefield.AddCard(construct);
-        construct.SetZone(ZoneType.Battlefield);
+        var construct = (Creature)_game.Game.CreateCard(_alice, "Containment Construct");
+        _game.Place(_alice, construct);
 
         var bolt = new Instant("Lightning Bolt", "{R}");
-        bolt.SetOwner(_alice);
-        _alice.Zones.Hand.AddCard(bolt);
-        bolt.SetZone(ZoneType.Hand);
+        _game.Place(_alice, bolt, ZoneType.Hand);
 
-        _alice.Zones.Hand.RemoveCard(bolt);
-        _alice.Zones.Graveyard.AddCard(bolt);
-        bolt.SetZone(ZoneType.Graveyard);
-        bus.Publish(new CardMovedEvent(bolt, ZoneType.Hand, ZoneType.Graveyard));
+        _game.Services.Zones.MoveCard(bolt, ZoneType.Hand, ZoneType.Graveyard);
 
         triggers.PutPendingTriggersOnStack(_alice);
+        _game.Script(_alice).QueueYesNo(true);
         stack.Pop()!.Resolve();
 
         bolt.RuntimeExileCastAllowedCaster.Should().BeSameAs(_alice,

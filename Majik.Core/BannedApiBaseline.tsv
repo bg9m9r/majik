@@ -748,7 +748,7 @@ class test: Creature	CardData/Factories/MagmaSprayFactory.cs	1
 ICard.HasType(CardType)	CardData/Factories/MagmaticChannelerFactory.cs	2
 class test: Creature	CardData/Factories/MagmaticChannelerFactory.cs	1
 Card.HasType(CardType)	CardData/Factories/MagmaticHellkiteFactory.cs	1
-ICard.HasType(CardType)	CardData/Factories/MagmaticHellkiteFactory.cs	2
+ICard.HasType(CardType)	CardData/Factories/MagmaticHellkiteFactory.cs	1
 ICard.HasType(CardType)	CardData/Factories/MagmaticSinkholeFactory.cs	2
 class test: Creature	CardData/Factories/MagmaticSinkholeFactory.cs	1
 class test: Planeswalker	CardData/Factories/MagmaticSinkholeFactory.cs	1
@@ -1411,8 +1411,7 @@ class test: Creature	CardData/KeywordBinder.cs	1
 Card.HasSubtype(CardSubtype)	CardData/LandActivatedAbilityBinder.cs	2
 Card.HasType(CardType)	CardData/LandActivatedAbilityBinder.cs	4
 ICard.HasSubtype(CardSubtype)	CardData/LandActivatedAbilityBinder.cs	1
-ICard.HasType(CardType)	CardData/LandActivatedAbilityBinder.cs	19
-ICard.Subtypes	CardData/LandActivatedAbilityBinder.cs	1
+ICard.HasType(CardType)	CardData/LandActivatedAbilityBinder.cs	9
 class test: Creature	CardData/LandActivatedAbilityBinder.cs	4
 class test: Land	CardData/LandActivatedAbilityBinder.cs	3
 ICard.CardTypes	CardData/MDFCs/MdfcState.cs	1
@@ -1692,6 +1691,6 @@ Card.HasType(CardType)	Targeting/TargetCandidateService.Predicate.cs	6
 ICard.HasType(CardType)	Targeting/TargetCandidateService.Riders.cs	1
 ICard.HasSubtype(CardSubtype)	Targeting/TargetCandidateService.State.cs	1
 ICard.HasType(CardType)	Targeting/TargetCandidateService.State.cs	1
-ICard.HasType(CardType)	Targeting/TargetSpec.cs	5
+ICard.HasType(CardType)	Targeting/TargetTypeFilter.cs	5
 Card.HasType(CardType)	Targeting/TargetValidator.cs	2
 ICard.HasType(CardType)	Tokens/TokenFactory.cs	1

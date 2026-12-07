@@ -265,6 +265,7 @@ internal sealed class FakeCardRepoForGameplayTests : ICardRepository
     {
         _cards[name] = new CardEntity
         {
+            Legalities = new Dictionary<string, string> { ["modern"] = "legal" },
             Name = name,
             ScryfallId = Guid.NewGuid().ToString(),
             ManaCost = "",
