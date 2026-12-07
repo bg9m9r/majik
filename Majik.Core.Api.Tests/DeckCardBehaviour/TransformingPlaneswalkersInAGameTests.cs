@@ -306,6 +306,35 @@ public sealed class TransformingPlaneswalkersInAGameTests
         t.Alice.Zones.Hand.GetCards().Count().Should().Be(hand);
     }
 
+    /// <summary>CR 108.4 — "if you control a blue permanent" counts one
+    /// Alice controls whoever owns it, and not one she owns but gave away.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task RalMinusTwo_DrawsForABluePermanentYouControl_NotOneYouOwn(bool aliceStoleIt)
+    {
+        var t = RalTable(
+            extraBoard: aliceStoleIt ? null : ["Delver of Secrets"],
+            bob: aliceStoleIt ? new Seat(Battlefield: ["Delver of Secrets"]) : null);
+        var ral = (Card)t.In(t.Alice, ZoneType.Battlefield, Ral);
+        var delver = (Card)t.In(aliceStoleIt ? t.Bob : t.Alice, ZoneType.Battlefield, "Delver of Secrets");
+        delver.ChangeController(aliceStoleIt ? t.Alice : t.Bob);
+        var activated = false;
+        int hand = 0;
+
+        await t.RunAsync(UntilRalTransforms(t, ral, _ =>
+        {
+            if (activated) return null;
+            activated = true;
+            hand = t.Alice.Zones.Hand.GetCards().Count();
+            return Activate((Permanent)ral, -2);
+        }));
+
+        t.Problems.Should().BeEmpty();
+        activated.Should().BeTrue();
+        t.Alice.Zones.Hand.GetCards().Count().Should().Be(aliceStoleIt ? hand + 1 : hand);
+    }
+
     [Fact]
     public async Task RalMinusEight_ExilesEight_AndTheInstantsAreCastWithoutPaying()
     {
