@@ -173,6 +173,8 @@ public sealed class CopyCharacteristicsEffect : ContinuousEffect
         // CR 707.2 — a characteristic-defining ability is copied with the rest.
         chars.CharacteristicPowerToughness =
             EffectiveBackFace(_source) is null ? (_source as Creature)?.CharacteristicPowerToughness : null;
+        chars.PowerToughnessModifier =
+            EffectiveBackFace(_source) is null ? (_source as Creature)?.PowerToughnessModifier : null;
     }
 
     public override void Apply(PermanentCharacteristics chars)

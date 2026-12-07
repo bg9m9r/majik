@@ -334,10 +334,7 @@ public class RingStateTests
         alice.TheRingTemptsYou(bearer, bus);
         bearer.ActiveEffects.Should().NotBeNull("designation attaches the layers service");
 
-        bearer.ActiveEffects!.Register(new Majik.Core.Effects.CdaPowerToughnessEffect(
-            bearer,
-            powerOf: _ => externalScore,
-            toughnessOf: _ => externalScore));
+        bearer.DefinePowerToughness(CharacteristicPowerToughness.Each(_ => externalScore));
 
         // First read computes + caches against the current generation.
         bearer.Power.Should().Be(1, "the CDA defines P/T from the external score (=1)");

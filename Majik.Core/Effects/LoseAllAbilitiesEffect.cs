@@ -75,6 +75,8 @@ public sealed class LoseAllAbilitiesEffect : StaticAbilityEffect
         // CR 613.1f before 613.4a — a characteristic-defining P/T ability is
         // gone before layer 7a would apply it.
         chars.CharacteristicPowerToughness = null;
+        // ... and a "gets +N/+N" ability before layer 7c would.
+        chars.PowerToughnessModifier = null;
     }
 
     /// <summary>

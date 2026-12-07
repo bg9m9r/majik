@@ -84,11 +84,12 @@ namespace Majik.Core.CardData;
 ///     resolution from <see cref="ResolutionContext.ChosenX"/> (the GAP-2
 ///     per-activation X ledger), clamped to a minimum 1/1 ("X can't be 0",
 ///     CR 107.1b).</item>
-///   <item><b>*/* characteristic-defining P/T</b> (Svogthos, the Restless Tomb)
-///     — the becomes-clause omits a printed P/T; the quoted CDA "power and
+///   <item><b>*/* from a quoted ability</b> (Svogthos, the Restless Tomb)
+///     — the becomes-clause omits a printed P/T; the granted "power and
 ///     toughness are each equal to the number of creature cards in your
-///     graveyard" registers a <see cref="CdaPowerToughnessEffect"/> (Layer 7a,
-///     CR 604.3 / 613.2) reading the live graveyard creature count. The body is
+///     graveyard" registers a <see cref="ManlandGraveyardCreaturesPTEffect"/>
+///     (Layer 7b, CR 613.4b: a granted ability is not characteristic-defining)
+///     reading the live graveyard creature count. The body is
 ///     a multi-subtype "Plant Zombie" (CR 205.3 — multiple creature types).</item>
 ///   <item><b>Hybrid mana + non-mana activation cost</b> (Hostile Desert) — the
 ///     activation cost "{2}, Exile a land card from your graveyard" carries a
@@ -179,12 +180,12 @@ public static class ManlandBinder
         @"(?<rest>.*)$",                                           // remainder (parsed in code)
         RegexOptions.IgnoreCase | RegexOptions.Compiled | RegexOptions.Singleline);
 
-    // CR 604.3 / 613.2 Layer 7a — a quoted characteristic-defining P/T grant
-    // on the animated body: "This creature's power and toughness are each equal
-    // to the number of creature cards in your graveyard." (Svogthos). When
-    // present the body has no fixed digit P/T; the binder registers a
-    // CdaPowerToughnessEffect reading the live graveyard creature count.
-    private static readonly Regex QuotedGraveyardCreatureCda = new(
+    // CR 613.4b Layer 7b — a quoted P/T-setting ability granted to the animated
+    // body: "This creature's power and toughness are each equal to the number of
+    // creature cards in your graveyard." (Svogthos). When present the body has
+    // no fixed digit P/T; the binder registers a
+    // ManlandGraveyardCreaturesPTEffect reading the live count.
+    private static readonly Regex QuotedGraveyardCreaturePT = new(
         "\"[^\"]*power and toughness are each equal to the number of creature " +
         "cards in your graveyard[^\"]*\"",
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
@@ -329,10 +330,10 @@ public static class ManlandBinder
         //     for the activation. Both groups must be "X" (mixed N/X never
         //     occurs in the pool). When X/X, the P/T is read at resolution from
         //     ResolutionContext.ChosenX (GAP 2 — the per-activation X ledger).
-        //   - No printed P/T + a quoted CDA P/T (Svogthos) — the becomes-clause
-        //     names no digit P/T; the body's P/T is characteristic-defining
-        //     (CR 604.3 / 613.2 Layer 7a), read from the live graveyard creature
-        //     count. Detected below as isCdaBody.
+        //   - No printed P/T + a quoted P/T ability (Svogthos) — the becomes-
+        //     clause names no digit P/T; the granted ability sets it (CR 613.4b
+        //     Layer 7b) from the live graveyard creature count. Detected below
+        //     as isGraveyardBody.
         var powerText = m.Groups["power"].Value;
         var toughnessText = m.Groups["toughness"].Value;
         var hasPrintedPT = powerText.Length > 0 && toughnessText.Length > 0;
@@ -341,11 +342,11 @@ public static class ManlandBinder
             powerText.Equals("x", StringComparison.OrdinalIgnoreCase) &&
             toughnessText.Equals("x", StringComparison.OrdinalIgnoreCase);
 
-        // CR 604.3 / 613.2 Layer 7a — quoted characteristic-defining P/T body
+        // CR 613.4b Layer 7b — quoted P/T-setting body
         // (Svogthos: "power and toughness are each equal to the number of
         // creature cards in your graveyard"). Only valid when the becomes-clause
         // omits a printed P/T.
-        var isCdaBody = !hasPrintedPT && QuotedGraveyardCreatureCda.IsMatch(rest);
+        var isGraveyardBody = !hasPrintedPT && QuotedGraveyardCreaturePT.IsMatch(rest);
 
         int power = 0, toughness = 0;
         if (hasPrintedPT && !isXBody &&
@@ -354,9 +355,9 @@ public static class ManlandBinder
         {
             return false; // mixed N/X or unparseable → defer
         }
-        if (!hasPrintedPT && !isCdaBody)
+        if (!hasPrintedPT && !isGraveyardBody)
         {
-            return false; // no P/T and no recognised CDA body → defer
+            return false; // no P/T and no recognised */* body → defer
         }
 
         // CR 514.2 — the animation expires at end of turn iff the line says
@@ -464,11 +465,11 @@ public static class ManlandBinder
         var capturedColors = bodyColors;
         var capturedExpires = expiresAtEot;
         var capturedIsX = isXBody;
-        var capturedIsCda = isCdaBody;
+        var capturedIsGraveyardBody = isGraveyardBody;
         var fixedPower = power;
         var fixedToughness = toughness;
         var bodyLabel = isAllCreatureTypes ? "every-creature-type" : capturedSubtypes[0].ToString();
-        var ptLabel = capturedIsCda ? "*/*" : capturedIsX ? "X/X" : $"{fixedPower}/{fixedToughness}";
+        var ptLabel = capturedIsGraveyardBody ? "*/*" : capturedIsX ? "X/X" : $"{fixedPower}/{fixedToughness}";
 
         // CR 613.1c — Great Hall's "If this land isn't a creature, it becomes …":
         // a no-op when the land is already a creature. Captured for the
@@ -499,16 +500,12 @@ public static class ManlandBinder
                 extraTypes: extraTypes,
                 expiresAtEndOfTurn: capturedExpires));
 
-            if (capturedIsCda)
+            if (capturedIsGraveyardBody)
             {
-                // CR 604.3 / 613.2 Layer 7a — characteristic-defining P/T from
-                // the live graveyard creature count (CR 305.1 — Land card type
-                // check). Recomputed every Compute. EOT-bounded with the animate.
-                ResolvingGame.Effects(ctx, effects).Register(new CdaPowerToughnessEffect(
-                    source: land,
-                    powerOf: GraveyardCreatureCount,
-                    toughnessOf: GraveyardCreatureCount,
-                    expiresAtEndOfTurn: capturedExpires));
+                // CR 613.4b Layer 7b — P/T from the live graveyard creature
+                // count. EOT-bounded with the animate.
+                ResolvingGame.Effects(ctx, effects).Register(new ManlandGraveyardCreaturesPTEffect(
+                    land, expiresAtEndOfTurn: capturedExpires));
             }
             else
             {
@@ -1445,18 +1442,6 @@ public static class ManlandBinder
         return Enum.TryParse(token, ignoreCase: true, out subtype);
     }
 
-
-    /// <summary>
-    /// CR 305.1 / Svogthos CDA — the number of creature cards in the animated
-    /// land's controller's graveyard (read live every Compute). Uses the
-    /// effective controller (falls back to owner when controller is unset).
-    /// </summary>
-    private static int GraveyardCreatureCount(Permanent land)
-    {
-        var ctrl = land.Controller ?? land.Owner;
-        if (ctrl == null) return 0;
-        return ctrl.Zones.Graveyard.GetCards().Count(c => c.HasType(CardType.Creature));
-    }
 
     /// <summary>
     /// Parse the optional non-mana activation-cost rider captured by the

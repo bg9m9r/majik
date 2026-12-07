@@ -3,7 +3,6 @@ using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Costs;
 using Majik.Core.Effects;
-using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Primitives;
 using Majik.Core.Zones;
@@ -57,33 +56,15 @@ namespace Majik.Core.CardData.Factories;
 /// per CR 704.5b.
 ///
 /// ### Variable power — "+1/+0 for each other artifact you control"
-/// (CR 613.2 Layer 7c — this is a static continuous ability that adds to
-/// power, not a CDA that replaces it in Layer 7a. Krang has a printed
-/// power of 1, and the "+1/+0 for each OTHER artifact" ability stacks on
-/// top. We implement this as a <see cref="CdaPowerToughnessEffect"/> in
-/// Layer PT_Cda that reads
-/// <c>1 + count(otherArtifactsControlledByKrang'sController)</c> for power
-/// and keeps toughness constant at 4. Using the CDA layer is conservative:
-/// it correctly captures that Krang's effective printed stats are
-/// data-dependent rather than fixed, and the CDA layer applies before
-/// Layer 7c counter pump (CR 613.7), so +1/+1 counters still stack on top.
-///
-/// The lifecycle (register on ETB / unregister on LTB) mirrors
-/// <see cref="TarmogoyfFactory"/>'s <c>TarmogoyfCdaLifecycle</c>: a small
-/// inner class subscribes to <see cref="CardMovedEvent"/> and
-/// registers/unregisters the <see cref="CdaPowerToughnessEffect"/> as
-/// Krang enters/leaves the battlefield.
+/// CR 613.4c — a static ability that modifies power (layer 7c), declared as the
+/// card's <see cref="PowerToughnessModifier"/> (#4476), so it works however the
+/// card was built, an effect that sets base power and toughness keeps it, and a
+/// copy has it. Artifacts are counted by their types after layer 4.
 ///
 /// ## Wiring overloads
-/// - <see cref="Create(Player)"/> — card shape only. The ETB trigger is
-///   attached so dispatcher tests observe it; the variable-power CDA is NOT
-///   registered (no <see cref="ContinuousEffectsService"/>). Suitable for
-///   identity / dispatcher / affinity-cost tests.
-/// - <see cref="Create(Player, ContinuousEffectsService?, IEventBus?, TriggerManager?)"/>
-///   — fully wired. ETB trigger registered when
-///   <paramref name="triggers"/> is supplied; variable-power CDA registered
-///   against <paramref name="effects"/> with ETB/LTB lifecycle tracked via
-///   <paramref name="eventBus"/>.
+/// - <see cref="Create(Player)"/> — the card as a deck builds it.
+/// - <see cref="Create(Player, TriggerManager?)"/> — also registers the ETB
+///   trigger with a trigger manager (tests without a game).
 /// </summary>
 [CardName("Krang, Master Mind")]
 public static class KrangMasterMindFactory
@@ -99,41 +80,22 @@ public static class KrangMasterMindFactory
     /// </summary>
     public const int HandThreshold = 4;
 
-    /// <summary>
-    /// Construct Krang, Master Mind with no live runtime wiring.
-    /// The ETB trigger is attached so structural / dispatcher tests observe
-    /// it; the variable-power CDA is NOT registered without a
-    /// <see cref="ContinuousEffectsService"/>. Suitable for identity /
-    /// dispatcher / affinity-cost tests.
-    /// </summary>
-    public static Creature Create(Player owner) =>
-        Create(owner, effects: null, eventBus: null, triggers: null);
+    private static readonly PowerToughnessModifier PerOtherArtifact = new(
+        Power: ctx => ctx.PermanentsYouControl(CardType.Artifact).Count(c => !ReferenceEquals(c, ctx.Self)),
+        Toughness: _ => 0);
+
+    /// <summary>Construct Krang, Master Mind.</summary>
+    public static Creature Create(Player owner) => Create(owner, triggers: null);
 
     /// <summary>
-    /// Construct Krang, Master Mind with optional runtime services.
+    /// Construct Krang, Master Mind.
     /// </summary>
     /// <param name="owner">Card owner / initial controller.</param>
-    /// <param name="effects">
-    ///   <see cref="ContinuousEffectsService"/> for the variable-power CDA
-    ///   (Layer PT_Cda). Pass null for shape-only — the CDA will not be
-    ///   registered and <see cref="Creature.Power"/> will return the printed
-    ///   base power (1) plus any counter-postlude increment.
-    /// </param>
-    /// <param name="eventBus">
-    ///   Event bus for ETB / LTB lifecycle tracking of the CDA. May be null
-    ///   — the CDA's <see cref="CdaPowerToughnessEffect.IsActive"/> gate
-    ///   covers correctness; no explicit unregister will fire on LTB.
-    /// </param>
     /// <param name="triggers">
     ///   <see cref="TriggerManager"/> for the ETB hand-refill trigger. May
-    ///   be null — the trigger is still attached to the card shape for
-    ///   structural tests.
+    ///   be null — the trigger is attached to the card either way.
     /// </param>
-    public static Creature Create(
-        Player owner,
-        ContinuousEffectsService? effects,
-        IEventBus? eventBus,
-        TriggerManager? triggers)
+    public static Creature Create(Player owner, TriggerManager? triggers)
     {
         ArgumentNullException.ThrowIfNull(owner);
 
@@ -214,110 +176,9 @@ public static class KrangMasterMindFactory
         card.AddAbility(etbTrigger);
         triggers?.RegisterTriggeredAbility(etbTrigger);
 
-        // ----------------------------------------------------------------
-        // Variable power: "+1/+0 for each other artifact you control."
-        // Implemented as a CDA (Layer PT_Cda — CR 613.2) that sets
-        // Krang's effective power to 1 + count(other artifacts controller
-        // controls). Toughness is kept at the printed 4.
-        //
-        // "Other artifact" = artifacts on the battlefield under Krang's
-        // controller's control that are NOT Krang itself. Krang does not
-        // count itself for this ability (the printed text says "each other
-        // artifact", CR 109.5).
-        //
-        // The lifecycle mirrors TarmogoyfFactory: a KrangCdaLifecycle
-        // subscribes to CardMovedEvent and registers/unregisters the CDA
-        // as Krang enters/leaves the battlefield.
-        // ----------------------------------------------------------------
-        if (effects != null)
-        {
-            var lifecycle = new KrangCdaLifecycle(card, effects, eventBus, owner);
-            lifecycle.Attach();
-        }
+        // "Krang gets +1/+0 for each other artifact you control." (CR 613.4c)
+        card.DefinePowerToughnessModifier(PerOtherArtifact);
 
         return card;
-    }
-
-    /// <summary>
-    /// Count the number of artifacts other than <paramref name="krang"/>
-    /// on the battlefield under <paramref name="controller"/>'s control.
-    /// Pure helper exposed for tests.
-    /// </summary>
-    public static int CountOtherArtifacts(Player controller, Creature krang)
-    {
-        ArgumentNullException.ThrowIfNull(controller);
-        ArgumentNullException.ThrowIfNull(krang);
-
-        return controller.Zones.Battlefield.GetCards()
-            .Where(c => !ReferenceEquals(c, krang) && c.HasType(CardType.Artifact))
-            .Count();
-    }
-
-    /// <summary>
-    /// ETB/LTB lifecycle binder for Krang's variable-power CDA.
-    /// Subscribes to <see cref="CardMovedEvent"/>; registers a
-    /// <see cref="CdaPowerToughnessEffect"/> when Krang enters the
-    /// battlefield, unregisters when it leaves. Mirrors the structure of
-    /// <see cref="TarmogoyfFactory"/>'s <c>TarmogoyfCdaLifecycle</c>.
-    /// </summary>
-    private sealed class KrangCdaLifecycle
-    {
-        private readonly Creature _source;
-        private readonly ContinuousEffectsService _effects;
-        private readonly IEventBus? _eventBus;
-        private readonly Player _defaultOwner;
-        private readonly Action<CardMovedEvent> _handler;
-        private CdaPowerToughnessEffect? _registered;
-        private bool _attached;
-
-        public KrangCdaLifecycle(
-            Creature source,
-            ContinuousEffectsService effects,
-            IEventBus? eventBus,
-            Player defaultOwner)
-        {
-            _source = source;
-            _effects = effects;
-            _eventBus = eventBus;
-            _defaultOwner = defaultOwner;
-            _handler = OnEvent;
-        }
-
-        public void Attach()
-        {
-            if (_attached) return;
-            _attached = true;
-            _eventBus?.Subscribe(_handler);
-            Sync();
-        }
-
-        private void OnEvent(CardMovedEvent e)
-        {
-            var moved = e;
-            if (!ReferenceEquals(moved.Card, _source)) return;
-            Sync();
-        }
-
-        private void Sync()
-        {
-            var shouldBeActive = _source.Zone == ZoneType.Battlefield;
-            if (shouldBeActive && _registered == null)
-            {
-                _registered = new CdaPowerToughnessEffect(
-                    _source,
-                    powerOf: _ =>
-                    {
-                        var controller = _source.Controller ?? _defaultOwner;
-                        return PrintedPower + CountOtherArtifacts(controller, _source);
-                    },
-                    toughnessOf: _ => PrintedToughness);
-                _effects.Register(_registered);
-            }
-            else if (!shouldBeActive && _registered != null)
-            {
-                _effects.Unregister(_registered);
-                _registered = null;
-            }
-        }
     }
 }

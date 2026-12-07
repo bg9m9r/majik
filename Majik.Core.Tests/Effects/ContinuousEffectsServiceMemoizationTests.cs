@@ -201,7 +201,7 @@ public class ContinuousEffectsServiceMemoizationTests
         var players = new PlayerService(bus);
 
         _alice.LifeTotal = 10;
-        var shadow = DeathsShadowFactory.Create(_alice, effects, bus);
+        var shadow = DeathsShadowFactory.Create(_alice);
         shadow.ActiveEffects = effects;
         zones.MoveCard(shadow, ZoneType.Library, ZoneType.Battlefield, _alice);
 
@@ -352,11 +352,11 @@ public class ContinuousEffectsServiceMemoizationTests
         var players = new PlayerService(bus);
 
         _alice.LifeTotal = 20;
-        var shadow = DeathsShadowFactory.Create(_alice, effects, bus);
+        var shadow = DeathsShadowFactory.Create(_alice);
         shadow.ActiveEffects = effects;
         zones.MoveCard(shadow, ZoneType.Library, ZoneType.Battlefield, _alice);
 
-        shadow.Power.Should().Be(0, "life 20 → 13-20 clamps to 0");
+        shadow.Power.Should().Be(-7, "13/13 gets -20/-20");
 
         // Life loss through PlayerService fires a LifeChangedEvent → bump.
         players.LoseLife(_alice, 15); // 20 → 5
@@ -467,7 +467,7 @@ public class ContinuousEffectsServiceMemoizationTests
         var players = new PlayerService(bus);
 
         _alice.LifeTotal = 10;
-        var shadow = DeathsShadowFactory.Create(_alice, effects, bus);
+        var shadow = DeathsShadowFactory.Create(_alice);
         shadow.ActiveEffects = effects;
         zones.MoveCard(shadow, ZoneType.Library, ZoneType.Battlefield, _alice);
 
