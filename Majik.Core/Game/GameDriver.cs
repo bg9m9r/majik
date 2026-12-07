@@ -235,6 +235,60 @@ public sealed class GameDriver
             controlRegistry: _controlPlayers);
     }
 
+    // ── Taking a run apart: what a test or a scenario drives (Game.Drive) ──
+
+    /// <summary>
+    /// Open a run without playing it: this game's registry stores, clock and id
+    /// source on the current async flow, and its services, random source and
+    /// agents registered for its seats, as <see cref="RunGameAsync"/> does as
+    /// it starts. No shuffle, mulligan or turn. It is the first player's turn 1,
+    /// precombat main. Dispose to leave.
+    /// </summary>
+    public IDisposable Open()
+    {
+        var scope = EnterRunScope();
+        RegisterAmbientRegistries();
+        SetPosition(_players[0], 1, StepStateType.PreCombatMain);
+        return scope;
+    }
+
+    /// <summary>Make it <paramref name="activePlayer"/>'s turn
+    /// <paramref name="turnNumber"/>, in <paramref name="step"/>, announcing
+    /// nothing (no "at the beginning of" trigger).</summary>
+    public void SetPosition(Player activePlayer, int turnNumber, StepStateType step)
+    {
+        ArgumentNullException.ThrowIfNull(activePlayer);
+        _turnDriver.SetPosition(activePlayer, turnNumber, step);
+    }
+
+    /// <summary>The step in progress ends and <paramref name="step"/> begins
+    /// (CR 500.4, 500.6): mana empties and the step is announced. Its
+    /// turn-based actions (untap, draw, combat declarations) are not taken:
+    /// <see cref="RunTurnAsync"/> takes a whole turn.</summary>
+    public void BeginStep(StepStateType step) => _turnDriver.BeginStep(step);
+
+    /// <summary>A priority round in the current step (CR 117): state-based
+    /// actions, waiting triggers, each player's agent, resolution, until all
+    /// pass with the stack empty.</summary>
+    public Task PriorityRoundAsync(CancellationToken ct = default) => _turnDriver.PriorityRoundAsync(ct);
+
+    /// <summary><paramref name="actor"/> takes <paramref name="action"/> with
+    /// priority in the current step, through the checks, costs and prompts of a
+    /// real game. Nothing resolves. False when the engine refused it.</summary>
+    public Task<bool> ActAsync(Player actor, PriorityAction action, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(actor);
+        ArgumentNullException.ThrowIfNull(action);
+        return _turnDriver.ActAsync(actor, action, ct);
+    }
+
+    /// <summary>The context the game gives <paramref name="self"/> with priority in the current step.</summary>
+    public GameContext ContextFor(Player self) => _turnDriver.ContextFor(self);
+
+    /// <summary>One whole turn of <paramref name="activePlayer"/>, untap to cleanup.</summary>
+    public Task RunTurnAsync(Player activePlayer, int turnNumber, CancellationToken ct = default) =>
+        _turnDriver.RunTurnAsync(activePlayer, turnNumber, ct);
+
     /// <summary>
     /// Install everything ambient a run of this game reads: its registry
     /// stores, its logical clock and its deterministic id source.

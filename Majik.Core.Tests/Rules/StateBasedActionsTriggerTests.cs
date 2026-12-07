@@ -6,6 +6,7 @@ using Majik.Core.Players;
 using Majik.Core.Rules;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Rules;
 
@@ -14,24 +15,16 @@ namespace Majik.Core.Tests.Rules;
 /// </summary>
 public class StateBasedActionsTriggerTests
 {
-    private readonly EventBus _bus = new();
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Majik.Core.Stack.Stack _stack;
-    private readonly TriggerManager _triggers;
-    private readonly StateBasedActions _sba;
-
-    public StateBasedActionsTriggerTests()
-    {
-        _stack = new Majik.Core.Stack.Stack(_bus);
-        _triggers = new TriggerManager(_stack, _bus);
-        _sba = new StateBasedActions(_bus, triggerManager: _triggers);
-    }
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private TriggerManager _triggers => _game.Services.Triggers;
+    private StateBasedActions _sba => _game.Services.StateBasedActions;
 
     [Fact]
     public void CheckStateBasedActions_FiresStateChangeTrigger_WhenConditionRises()
     {
         var threshold = false;
-        var source = new Creature("Watcher", "1W", 1, 1) { Owner = _alice, Zone = ZoneType.Battlefield };
+        var source = _game.Place(_alice, new Creature("Watcher", "1W", 1, 1));
         var stateChange = new StateChangeTriggerCondition(() => threshold);
         var ability = new TriggeredAbility(source, _alice, stateChange);
         _triggers.RegisterTriggeredAbility(ability);
@@ -49,7 +42,7 @@ public class StateBasedActionsTriggerTests
     [Fact]
     public void CheckStateBasedActions_DoesNotRefire_WhileConditionStaysTrue()
     {
-        var source = new Creature("Watcher", "1W", 1, 1) { Owner = _alice, Zone = ZoneType.Battlefield };
+        var source = _game.Place(_alice, new Creature("Watcher", "1W", 1, 1));
         var ability = new TriggeredAbility(source, _alice,
             new StateChangeTriggerCondition(() => true));
         _triggers.RegisterTriggeredAbility(ability);

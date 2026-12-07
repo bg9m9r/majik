@@ -1,4 +1,5 @@
 using Majik.Core.Abilities;
+using Majik.Core.CardData;
 using Majik.Core.Cards;
 using Majik.Core.Effects;
 using Majik.Core.Events;
@@ -63,6 +64,43 @@ public sealed class Game
         _idSource is { } ids ? DeterministicIdScope.Push(ids) : null);
 
     /// <summary>
+    /// A new card named <paramref name="name"/> for <paramref name="owner"/>,
+    /// built from the game's card data by the route a deck card takes
+    /// (<see cref="DeckCardBuilder"/>). In no zone: <see cref="Place"/> puts it
+    /// in one.
+    /// </summary>
+    public ICard CreateCard(Player owner, string name)
+    {
+        RequireSeated(owner);
+        var entity = Services.Cards?.GetByName(name)
+            ?? throw new ArgumentException(
+                Services.Cards is null ? "This game has no card data." : $"unknown card: {name}", nameof(name));
+        using var scope = EnterScope();
+        return DeckCardBuilder.BuildForGame(DeckCardShellBuilder.Build(entity), owner, this);
+    }
+
+    /// <summary>
+    /// The driver of this game with <paramref name="agents"/> answering for its
+    /// players, in seat order: to run it (<see cref="GameDriver.RunGameAsync"/>)
+    /// or to take its turns apart (<see cref="GameDriver.Open"/>).
+    /// </summary>
+    /// <param name="rng">The run's random source; null seeds one at random.</param>
+    public GameDriver Drive(
+        IReadOnlyDictionary<Player, Majik.Core.Players.Agents.IPlayerAgent> agents,
+        Majik.Core.Random.GameRandom? rng = null)
+    {
+        using var scope = EnterScope();
+        return new GameDriver(this, Players, agents, rng);
+    }
+
+    private void RequireSeated(Player player)
+    {
+        ArgumentNullException.ThrowIfNull(player);
+        if (!Players.Any(seated => ReferenceEquals(seated, player)))
+            throw new ArgumentException($"{player.Name} is not seated in this game.", nameof(player));
+    }
+
+    /// <summary>
     /// Put <paramref name="card"/> into <paramref name="player"/>'s
     /// <paramref name="zone"/> as part of a starting position: the card as it
     /// would be had it got there on an earlier turn. It leaves whatever zone
@@ -84,10 +122,8 @@ public sealed class Game
     /// <returns><paramref name="card"/>.</returns>
     public ICard Place(Player player, ICard card, ZoneType zone)
     {
-        ArgumentNullException.ThrowIfNull(player);
+        RequireSeated(player);
         ArgumentNullException.ThrowIfNull(card);
-        if (!Players.Any(seated => ReferenceEquals(seated, player)))
-            throw new ArgumentException($"{player.Name} is not seated in this game.", nameof(player));
 
         using var scope = EnterScope();
         // What the card registers as it arrives goes into the game's stores. The

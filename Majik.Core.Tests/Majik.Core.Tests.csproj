@@ -31,6 +31,7 @@
     <!-- The banned-API analyzers, as a plain assembly: tested in Analyzers/. -->
     <ProjectReference Include="..\Majik.Core.Analyzers\Majik.Core.Analyzers.csproj" />
     <ProjectReference Include="..\Majik.Console\Majik.Console.csproj" />
+    <ProjectReference Include="..\Majik.TestSupport\Majik.TestSupport.csproj" />
   </ItemGroup>
 
   <ItemGroup>

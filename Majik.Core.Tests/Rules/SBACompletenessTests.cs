@@ -5,23 +5,17 @@ using Majik.Core.Players;
 using Majik.Core.Rules;
 using Majik.Core.Services;
 using Xunit;
+using Majik.TestSupport;
 
 public class SBACompletenessTests
 {
-    private readonly EventBus _bus = new();
-    private readonly ZoneService _zones;
-    private readonly StateBasedActions _sba;
-
-    public SBACompletenessTests()
-    {
-        _zones = new ZoneService(_bus);
-        _sba = new StateBasedActions(_bus, _zones);
-    }
+    private readonly TestGame _game = new();
+    private StateBasedActions _sba => _game.Services.StateBasedActions;
 
     [Fact]
     public void EmptyLibrary_DrawAttempt_PlayerLoses()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         alice.TriedToDrawFromEmptyLibrary = true;
 
         _sba.CheckStateBasedActions(new[] { alice }, System.Array.Empty<ICard>());
@@ -32,7 +26,8 @@ public class SBACompletenessTests
     [Fact]
     public void TenPoison_PlayerLoses()
     {
-        var alice = new Player("Alice", 20) { PoisonCounters = 10 };
+        var alice = _game.Alice;
+        alice.PoisonCounters = 10;
 
         _sba.CheckStateBasedActions(new[] { alice }, System.Array.Empty<ICard>());
 
@@ -42,7 +37,8 @@ public class SBACompletenessTests
     [Fact]
     public void NinePoison_PlayerLives()
     {
-        var alice = new Player("Alice", 20) { PoisonCounters = 9 };
+        var alice = _game.Alice;
+        alice.PoisonCounters = 9;
 
         _sba.CheckStateBasedActions(new[] { alice }, System.Array.Empty<ICard>());
 

@@ -11,6 +11,7 @@ using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Moq;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Services;
 
@@ -20,6 +21,7 @@ namespace Majik.Core.Tests.Services;
 /// </summary>
 public class SpellCasterTests
 {
+    private readonly TestGame _game = new();
     private readonly Mock<IEventBus> _eventBusMock;
     private readonly Majik.Core.Stack.Stack _stack;
     private readonly SpellCaster _spellCaster;
@@ -27,7 +29,7 @@ public class SpellCasterTests
     public SpellCasterTests()
     {
         _eventBusMock = new Mock<IEventBus>();
-        _stack = new Majik.Core.Stack.Stack(_eventBusMock.Object);
+        _stack = _game.Services.Stack;
         _spellCaster = new SpellCaster(_stack, _eventBusMock.Object);
     }
 
@@ -35,9 +37,9 @@ public class SpellCasterTests
     public void CanCast_CardInHand_ReturnsTrue()
     {
         // Arrange
-        var player = new Player("Alice", 20);
+        var player = _game.Alice;
         var card = new Instant("Lightning Bolt", "R") { Owner = player };
-        player.Zones.Hand.AddCard(card);
+        _game.Place(player, card, ZoneType.Hand);
 
         // Act
         var result = _spellCaster.CanCast(card, player, true, true);
@@ -50,9 +52,9 @@ public class SpellCasterTests
     public void CanCast_CardNotInHand_ReturnsFalse()
     {
         // Arrange
-        var player = new Player("Alice", 20);
+        var player = _game.Alice;
         var card = new Instant("Lightning Bolt", "R") { Owner = player };
-        card.SetZone(ZoneType.Graveyard);
+        _game.Place(player, card, ZoneType.Graveyard);
 
         // Act
         var result = _spellCaster.CanCast(card, player, true, true);
@@ -65,9 +67,9 @@ public class SpellCasterTests
     public void CanCast_SorceryNotMainPhase_ReturnsFalse()
     {
         // Arrange
-        var player = new Player("Alice", 20);
+        var player = _game.Alice;
         var card = new Sorcery("Fireball", "2RR") { Owner = player };
-        player.Zones.Hand.AddCard(card);
+        _game.Place(player, card, ZoneType.Hand);
 
         // Act
         var result = _spellCaster.CanCast(card, player, false, true);
@@ -80,9 +82,9 @@ public class SpellCasterTests
     public void CanCast_SorceryStackNotEmpty_ReturnsFalse()
     {
         // Arrange
-        var player = new Player("Alice", 20);
+        var player = _game.Alice;
         var card = new Sorcery("Fireball", "2RR") { Owner = player };
-        player.Zones.Hand.AddCard(card);
+        _game.Place(player, card, ZoneType.Hand);
 
         // Act
         var result = _spellCaster.CanCast(card, player, true, false);
@@ -95,7 +97,7 @@ public class SpellCasterTests
     public void CanCast_NullCard_ReturnsFalse()
     {
         // Arrange
-        var player = new Player("Alice", 20);
+        var player = _game.Alice;
 
         // Act
         var result = _spellCaster.CanCast(null!, player, true, true);
@@ -121,9 +123,9 @@ public class SpellCasterTests
     public void CastSpell_ValidSpell_AddsToStack()
     {
         // Arrange
-        var player = new Player("Alice", 20);
+        var player = _game.Alice;
         var card = new Instant("Lightning Bolt", "R") { Owner = player };
-        player.Zones.Hand.AddCard(card);
+        _game.Place(player, card, ZoneType.Hand);
         player.AddManaToPool(ManaCost.Parse("R"));
 
         // Act
@@ -139,9 +141,9 @@ public class SpellCasterTests
     public void CastSpell_ValidSpell_PaysCosts()
     {
         // Arrange
-        var player = new Player("Alice", 20);
+        var player = _game.Alice;
         var card = new Instant("Lightning Bolt", "R") { Owner = player };
-        player.Zones.Hand.AddCard(card);
+        _game.Place(player, card, ZoneType.Hand);
         player.AddManaToPool(ManaCost.Parse("R"));
 
         // Act
@@ -155,9 +157,9 @@ public class SpellCasterTests
     public void CastSpell_ValidSpell_PublishesEvents()
     {
         // Arrange
-        var player = new Player("Alice", 20);
+        var player = _game.Alice;
         var card = new Instant("Lightning Bolt", "R") { Owner = player };
-        player.Zones.Hand.AddCard(card);
+        _game.Place(player, card, ZoneType.Hand);
         player.AddManaToPool(ManaCost.Parse("R"));
 
         // Act
@@ -172,9 +174,9 @@ public class SpellCasterTests
     public void CastSpell_InsufficientMana_ThrowsException()
     {
         // Arrange
-        var player = new Player("Alice", 20);
+        var player = _game.Alice;
         var card = new Instant("Lightning Bolt", "R") { Owner = player };
-        player.Zones.Hand.AddCard(card);
+        _game.Place(player, card, ZoneType.Hand);
         // No mana added
 
         // Act & Assert
@@ -186,9 +188,9 @@ public class SpellCasterTests
     public void CastSpell_InvalidTiming_ThrowsException()
     {
         // Arrange
-        var player = new Player("Alice", 20);
+        var player = _game.Alice;
         var card = new Sorcery("Fireball", "2RR") { Owner = player };
-        player.Zones.Hand.AddCard(card);
+        _game.Place(player, card, ZoneType.Hand);
         player.AddManaToPool(ManaCost.Parse("2RR"));
 
         // Act & Assert
@@ -200,7 +202,7 @@ public class SpellCasterTests
     public void CastSpell_NullCard_ThrowsException()
     {
         // Arrange
-        var player = new Player("Alice", 20);
+        var player = _game.Alice;
 
         // Act & Assert
         _spellCaster.Invoking(s => s.CastSpell(null!, player))
@@ -222,10 +224,10 @@ public class SpellCasterTests
     public void CastSpell_WithTargets_PublishesTargetsChosenEvent()
     {
         // Arrange
-        var player = new Player("Alice", 20);
-        var targetPlayer = new Player("Bob", 20);
+        var player = _game.Alice;
+        var targetPlayer = _game.Bob;
         var card = new Instant("Lightning Bolt", "R") { Owner = player };
-        player.Zones.Hand.AddCard(card);
+        _game.Place(player, card, ZoneType.Hand);
         player.AddManaToPool(ManaCost.Parse("R"));
         var targets = new List<Targeting.ITarget> { Targeting.Target.Player(targetPlayer) };
 

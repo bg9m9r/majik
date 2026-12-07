@@ -6,7 +6,6 @@ using Majik.Core.Effects;
 using Majik.Core.Game;
 using Majik.Core.Keywords;
 using Majik.Core.Players;
-using Majik.Core.StateMachine;
 using Majik.Core.Targeting;
 using Majik.Core.Zones;
 using Microsoft.CodeAnalysis;
@@ -14,6 +13,7 @@ using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Xunit;
 using Xunit.Abstractions;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.TargetingPipeline;
 
@@ -42,24 +42,17 @@ public sealed class AnimatedPermanentTargetingGuardTests(ITestOutputHelper outpu
     private sealed record World(GameContext Ctx, Player Alice, Player Bob, Permanent Animated, Permanent PlainLand);
 
     /// <summary>Alice controls a land animated by <paramref name="animate"/> and a
-    /// plain land; Bob controls a creature. A layers service is wired.</summary>
+    /// plain land; Bob controls a creature. The game's layers apply.</summary>
     private static World Build(Action<Land, Player, ContinuousEffectsService> animate)
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
-        var svc = new ContinuousEffectsService();
-        Land MakeLand(string name)
-        {
-            var land = new Land(name) { Owner = alice, Controller = alice, Zone = ZoneType.Battlefield, ActiveEffects = svc };
-            alice.Zones.Battlefield.AddCard(land);
-            return land;
-        }
+        var game = new TestGame();
+        var (alice, bob, svc) = (game.Alice, game.Bob, game.Services.Effects);
+        Land MakeLand(string name) => game.Place(alice, new Land(name));
         var animated = MakeLand("Underground Mortuary");
         var plain = MakeLand("Forest");
-        var bear = new Creature("Grizzly Bears", "1G", 2, 2) { Owner = bob, Controller = bob, Zone = ZoneType.Battlefield, ActiveEffects = svc };
-        bob.Zones.Battlefield.AddCard(bear);
+        game.Place(bob, new Creature("Grizzly Bears", "1G", 2, 2));
         animate(animated, alice, svc);
-        var ctx = new GameContext(alice, new[] { alice, bob }, alice, 1, StepStateType.PreCombatMain, new Majik.Core.Stack.Stack());
+        var ctx = game.Context();
         return new World(ctx, alice, bob, animated, plain);
     }
 

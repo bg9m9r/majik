@@ -5,6 +5,7 @@ using Majik.Core.CardData;
 using Majik.Core.Cards;
 using Majik.Core.Players;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Abilities;
 
@@ -52,7 +53,7 @@ public class OneOrMoreTriggerInventoryTests
     [Fact]
     public void EveryInventoriedOneOrMoreTrigger_IsBatched()
     {
-        var player = new Player("Alice", 20);
+        var player = new TestGame().Alice;
         foreach (var name in Inventory)
         {
             var card = NamedCardFactory.Create(name, player);

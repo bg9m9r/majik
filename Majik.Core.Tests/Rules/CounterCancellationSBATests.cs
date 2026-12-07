@@ -8,28 +8,19 @@ using Majik.Core.Rules;
 using Majik.Core.Services;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 using Creature = Majik.Core.Cards.Creature;
 
 public class CounterCancellationSBATests
 {
-    private readonly EventBus _bus = new();
-    private readonly ZoneService _zones;
-    private readonly StateBasedActions _sba;
-    private readonly Player _alice = new("Alice", 20);
-
-    public CounterCancellationSBATests()
-    {
-        _zones = new ZoneService(_bus);
-        _sba = new StateBasedActions(_bus, _zones);
-    }
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private StateBasedActions _sba => _game.Services.StateBasedActions;
 
     [Fact]
     public void PlusOnePlusOne_CancelsMinusOneMinusOne_RemovesPairs()
     {
-        var svc = new ContinuousEffectsService();
-        var bear = new Creature("Bear", "1G", 2, 2) { Owner = _alice, Controller = _alice, ActiveEffects = svc };
-        bear.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(bear);
+        var bear = _game.Place(_alice, new Creature("Bear", "1G", 2, 2));
         bear.Counters.Add(CounterType.PlusOnePlusOne, 3);
         bear.Counters.Add(CounterType.MinusOneMinusOne, 2);
 
@@ -43,10 +34,7 @@ public class CounterCancellationSBATests
     [Fact]
     public void MinusOneMinusOne_LethalToZeroToughness_KillsCreature()
     {
-        var svc = new ContinuousEffectsService();
-        var bear = new Creature("Bear", "1G", 2, 2) { Owner = _alice, Controller = _alice, ActiveEffects = svc };
-        bear.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(bear);
+        var bear = _game.Place(_alice, new Creature("Bear", "1G", 2, 2));
         bear.Counters.Add(CounterType.MinusOneMinusOne, 2);
 
         _sba.CheckStateBasedActions(new[] { _alice }, new ICard[] { bear });

@@ -6,16 +6,15 @@ using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Primitives;
-using Majik.Core.Events;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Services;
-using Majik.Core.StateMachine;
 using Majik.Core.Targeting;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.TargetingPipeline;
 
@@ -27,29 +26,23 @@ namespace Majik.Core.Tests.TargetingPipeline;
 /// </summary>
 public class TextReadRiderResolutionRecheckTests
 {
-    private readonly EventBus _bus = new();
-    private readonly Majik.Core.Stack.Stack _stack;
+    private readonly TestGame _game = new();
     private readonly SpellCastFlow _flow;
-    private readonly StackResolver _resolver;
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private Majik.Core.Stack.Stack _stack => _game.Services.Stack;
+    private StackResolver _resolver => _game.Services.Resolver;
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     public TextReadRiderResolutionRecheckTests()
     {
-        _stack = new Majik.Core.Stack.Stack(_bus);
-        var zones = new ZoneService(_bus);
-        _flow = new SpellCastFlow(_stack, zones, _bus);
-        _resolver = new StackResolver(_bus, zones);
+        _flow = new SpellCastFlow(_stack, _game.Services.Zones, _game.Services.EventBus);
     }
 
-    private GameContext Ctx() =>
-        new(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
+    private GameContext Ctx() => _game.Context();
 
     private Creature Creature(Player controller, string name, int power, int toughness)
     {
-        var c = new Creature(name, "1", power, toughness) { Owner = controller, Controller = controller, Zone = ZoneType.Battlefield };
-        controller.Zones.Battlefield.AddCard(c);
-        return c;
+        return _game.Place(controller, new Creature(name, "1", power, toughness));
     }
 
     /// <summary>A two-target test spell: "Choose target tapped creature and
@@ -75,9 +68,7 @@ public class TextReadRiderResolutionRecheckTests
 
     private async Task<Majik.Core.Spells.Spell> CastAsync(SpellDefinition def, params object[] targets)
     {
-        var card = new Sorcery("Test Spell", "") { Owner = _alice, Controller = _alice };
-        card.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(card);
+        var card = _game.Place(_alice, new Sorcery("Test Spell", ""), ZoneType.Hand);
         var agent = new ScriptedAgent();
         foreach (var t in targets) agent.QueueTargets(new[] { t });
         agent.QueueMana(ManaPayment.Empty);

@@ -5,6 +5,7 @@ using Majik.Core.Rules;
 using Majik.Core.Rules.Sba;
 using Majik.Core.Rules.Sba.Checks;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Rules;
 
@@ -16,10 +17,11 @@ namespace Majik.Core.Tests.Rules;
 /// </summary>
 public class SbaStrategyTests
 {
+    private readonly TestGame _game = new();
     [Fact]
     public void DefaultChecks_AreInRule704Order()
     {
-        var sba = new StateBasedActions();
+        var sba = _game.Services.StateBasedActions;
 
         sba.Checks.Select(c => c.Name).Should().Equal(
             "PlayerLife",
@@ -41,7 +43,7 @@ public class SbaStrategyTests
         var marker = new MarkerCheck();
         var sba = new StateBasedActions(checks: new IStateBasedActionCheck[] { marker });
 
-        sba.CheckStateBasedActions(new[] { new Player("Alice") }, Array.Empty<ICard>());
+        sba.CheckStateBasedActions(new[] { _game.Alice }, Array.Empty<ICard>());
 
         marker.Invocations.Should().Be(1, "the loop quiesces after one no-op pass");
         sba.Checks.Should().ContainSingle().Which.Should().BeSameAs(marker);

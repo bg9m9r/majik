@@ -26,6 +26,7 @@
     <!-- PriorityWedgeHumanVsBotLivePlayTests: production-shaped human-vs-bot
          priority-wedge repro needs the real BotPlayerAgent for the Bob seat. -->
     <ProjectReference Include="..\Majik.Bot\Majik.Bot.csproj" />
+    <ProjectReference Include="..\Majik.TestSupport\Majik.TestSupport.csproj" />
   </ItemGroup>
 
 </Project>

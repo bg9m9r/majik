@@ -5,6 +5,7 @@ using Majik.Core.Players;
 using Majik.Core.Services;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Services;
 
@@ -16,13 +17,12 @@ namespace Majik.Core.Tests.Services;
 /// </summary>
 public class ZoneServiceTappedResetTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     private Land TappedLandOnBattlefield()
     {
-        var land = new Land("Mountain")
-        { Owner = _alice, Controller = _alice, Zone = ZoneType.Battlefield };
-        _alice.Zones.Battlefield.AddCard(land);
+        var land = _game.Place(_alice, new Land("Mountain"));
         land.Tap();
         land.IsTapped.Should().BeTrue("precondition — the land is tapped on the battlefield");
         return land;
@@ -31,7 +31,7 @@ public class ZoneServiceTappedResetTests
     [Fact]
     public void MoveCard_BattlefieldToGraveyard_ResetsTapped()
     {
-        var zones = new ZoneService();
+        var zones = _game.Services.Zones;
         var land = TappedLandOnBattlefield();
 
         zones.MoveCard(land, ZoneType.Battlefield, ZoneType.Graveyard);
@@ -44,7 +44,7 @@ public class ZoneServiceTappedResetTests
     [Fact]
     public void MoveCard_BattlefieldToHand_ResetsTapped()
     {
-        var zones = new ZoneService();
+        var zones = _game.Services.Zones;
         var land = TappedLandOnBattlefield();
 
         zones.MoveCard(land, ZoneType.Battlefield, ZoneType.Hand);
@@ -57,7 +57,7 @@ public class ZoneServiceTappedResetTests
     [Fact]
     public void MoveCard_BattlefieldToExile_ResetsTapped()
     {
-        var zones = new ZoneService();
+        var zones = _game.Services.Zones;
         var land = TappedLandOnBattlefield();
 
         zones.MoveCard(land, ZoneType.Battlefield, ZoneType.Exile);

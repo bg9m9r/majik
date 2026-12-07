@@ -3,6 +3,7 @@ using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Players;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Abilities;
 
@@ -12,16 +13,12 @@ namespace Majik.Core.Tests.Abilities;
 /// </summary>
 public sealed class ExaltedTests
 {
-    private static readonly Player Alice = new("Alice");
-    private static readonly Player Bob = new("Bob");
+    private readonly TestGame _game = new();
+    private Player Alice => _game.Alice;
+    private Player Bob => _game.Bob;
 
-    private static Creature Bear(Player controller)
-    {
-        var c = new Creature("Grizzly Bears", "{1}{G}", 2, 2);
-        c.SetOwner(controller);
-        c.SetController(controller);
-        return c;
-    }
+    private Creature Bear(Player controller) =>
+        _game.Place(controller, new Creature("Grizzly Bears", "{1}{G}", 2, 2));
 
     [Fact]
     public void TheOnlyCreatureOfItsControllerDeclared_AttacksAlone()

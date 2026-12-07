@@ -2,6 +2,7 @@ using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Abilities;
 
@@ -14,12 +15,13 @@ namespace Majik.Core.Tests.Abilities;
 /// </summary>
 public class LoyaltyAbilityOnAnyPermanentTests
 {
-    private static Creature MakeCreatureWithLoyalty(int loyalty)
+    private readonly TestGame _game = new();
+
+    private Creature MakeCreatureWithLoyalty(int loyalty)
     {
         var c = new Creature("Flipwalker", "{3}", power: 2, toughness: 2);
-        c.SetTransientLoyalty(loyalty);
-        c.SetZone(Majik.Core.Zones.ZoneType.Battlefield);
-        return c;
+        c.SetTransientLoyalty(loyalty); // before placing: it arrives with its loyalty counters (CR 306.5b)
+        return _game.Place(_game.Alice, c);
     }
 
     [Fact]
@@ -97,8 +99,7 @@ public class LoyaltyAbilityOnAnyPermanentTests
     [Fact]
     public void RealPlaneswalker_LoyaltyAbility_StillMutatesAuthoritativeLoyalty()
     {
-        var pw = new Planeswalker("Real PW", "{3}", startingLoyalty: 4);
-        pw.SetZone(Majik.Core.Zones.ZoneType.Battlefield);
+        var pw = _game.Place(_game.Alice, new Planeswalker("Real PW", "{3}", startingLoyalty: 4));
         var plus1 = new LoyaltyAbility(pw, +1, () => { });
         var minus3 = new LoyaltyAbility(pw, -3, () => { });
 

@@ -1,12 +1,10 @@
 using FluentAssertions;
-using Majik.Core.CardData.Factories;
 using Majik.Core.Cards;
 using Majik.Core.Counters;
 using Majik.Core.Effects;
-using Majik.Core.Players;
-using Majik.Core.Services;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Services;
 
@@ -22,14 +20,15 @@ public class EntryCountersSyncPathTests
     [Fact]
     public void SyncMove_EnteringWindingConstrictor_DoesNotBumpItsOwnEntryCounters()
     {
-        var alice = new Player("Alice", 20);
-        var bus = new ReplacementBus();
-        var constrictor = WindingConstrictorFactory.Create(alice, bus);
+        var game = new TestGame();
+        var alice = game.Alice;
+        var bus = game.Services.Replacements;
+        var constrictor = game.Place(alice, "Winding Constrictor", ZoneType.Library);
         // "enters with a +1/+1 counter" from elsewhere (Grumgully-style).
         bus.Register(new LambdaReplacement<ZoneMoveIntent>(
             (i, _) => ReferenceEquals(i.Card, constrictor) && i.ToZone == ZoneType.Battlefield,
             (i, _) => i with { PlusOneCountersOnEnter = i.PlusOneCountersOnEnter + 1 }));
-        var zones = new ZoneService(null, bus);
+        var zones = game.Services.Zones;
 
         zones.MoveCard(constrictor, ZoneType.Library, ZoneType.Battlefield, alice);
 

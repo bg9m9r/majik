@@ -20,6 +20,14 @@ public sealed class ScriptedAgent : IPlayerAgent
     /// <inheritdoc/>
     public void NotifyActionReversed(string reason) => ActionsReversed.Add(reason);
 
+    /// <summary>
+    /// What an unscripted question of the turn's routine gets instead of a
+    /// throw: pass priority, no attackers, no blockers, mana paid
+    /// automatically, triggers in the order listed. Off by default. Targets, X,
+    /// modes and yes/no are choices a test makes: they still throw.
+    /// </summary>
+    public bool PlainAnswers { get; init; }
+
     private readonly Queue<PriorityAction> _priorityActions = new();
     private readonly Queue<MulliganDecision> _mulligans = new();
     private readonly Queue<IReadOnlyList<object>> _targets = new();
@@ -154,7 +162,7 @@ public sealed class ScriptedAgent : IPlayerAgent
             : request.Suggested.Count > 0 ? request.Suggested[0] : string.Empty);
 
     public Task<PriorityAction> ChoosePriorityActionAsync(GameContext ctx, CancellationToken ct = default)
-        => Task.FromResult(Pop(_priorityActions, "priority"));
+        => Task.FromResult(PopOr(_priorityActions, "priority", () => PriorityAction.Pass));
 
     public Task<MulliganDecision> ChooseMulliganAsync(GameContext ctx, IReadOnlyList<ICard> hand, int mulligansTaken, CancellationToken ct = default)
         => Task.FromResult(Pop(_mulligans, "mulligan"));
@@ -241,16 +249,16 @@ public sealed class ScriptedAgent : IPlayerAgent
         => Task.FromResult(Pop(_modeSets, "modes"));
 
     public Task<IReadOnlyList<ITriggeredAbility>> OrderTriggersAsync(GameContext ctx, IReadOnlyList<ITriggeredAbility> mine, CancellationToken ct = default)
-        => Task.FromResult(Pop(_triggerOrders, "trigger order"));
+        => Task.FromResult(PopOr(_triggerOrders, "trigger order", () => mine));
 
     public Task<ManaPayment> ChooseManaSourcesAsync(GameContext ctx, ManaCost cost, CancellationToken ct = default)
-        => Task.FromResult(Pop(_manaPayments, "mana"));
+        => Task.FromResult(PopOr(_manaPayments, "mana", () => ManaPayment.Empty));
 
     public Task<CombatPlan> DeclareAttackersAsync(GameContext ctx, IReadOnlyList<Permanent> eligibleAttackers, CancellationToken ct = default)
-        => Task.FromResult(Pop(_attackPlans, "attackers"));
+        => Task.FromResult(PopOr(_attackPlans, "attackers", () => CombatPlan.None));
 
     public Task<BlockPlan> DeclareBlockersAsync(GameContext ctx, IReadOnlyList<Permanent> attackers, IReadOnlyList<Permanent> eligibleBlockers, CancellationToken ct = default)
-        => Task.FromResult(Pop(_blockPlans, "blockers"));
+        => Task.FromResult(PopOr(_blockPlans, "blockers", () => BlockPlan.None));
 
     public Task<ScryAction.ScryDecision> ChooseScryDecisionAsync(
         GameContext? ctx, IReadOnlyList<ICard> peeked, CancellationToken ct = default)
@@ -419,6 +427,9 @@ public sealed class ScriptedAgent : IPlayerAgent
         var chooserFn = _fromRevealedChoices.Dequeue();
         return Task.FromResult(chooserFn(revealed, eligible));
     }
+
+    private T PopOr<T>(Queue<T> q, string what, Func<T> plain) =>
+        q.Count == 0 && PlainAnswers ? plain() : Pop(q, what);
 
     private static T Pop<T>(Queue<T> q, string what)
     {

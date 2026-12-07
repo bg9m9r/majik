@@ -7,6 +7,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
 using Moq;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Abilities;
 
@@ -17,8 +18,9 @@ namespace Majik.Core.Tests.Abilities;
 /// </summary>
 public sealed class ResolutionContextAgentForTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     [Fact]
     public void TheControllersOwnChoice_IsAskedOfTheResolvingAgent()

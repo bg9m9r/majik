@@ -5,22 +5,23 @@ using Majik.Core.Players;
 using Majik.Core.Rules;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 using Creature = Majik.Core.Cards.Creature;
 
 public class SBARegenerationIntegrationTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     [Fact]
     public void LethalDamage_WithRegenerationShield_DoesNotDie()
     {
-        var bear = new Creature("Bear", "1G", 2, 2)
-        { Owner = _alice, Controller = _alice, Zone = ZoneType.Battlefield };
+        var bear = _game.Place(_alice, new Creature("Bear", "1G", 2, 2));
         bear.TakeDamage(3); // lethal — 3 ≥ toughness 2
 
-        var bus = new ReplacementBus();
+        var bus = _game.Services.Replacements;
         bus.Register(new RegenerationShieldEffect(bear));
-        var sba = new StateBasedActions(replacements: bus);
+        var sba = _game.Services.StateBasedActions;
 
         sba.CheckStateBasedActions(new[] { _alice }, new[] { (ICard)bear });
 
@@ -32,11 +33,10 @@ public class SBARegenerationIntegrationTests
     [Fact]
     public void LethalDamage_NoShield_Dies()
     {
-        var bear = new Creature("Bear", "1G", 2, 2)
-        { Owner = _alice, Controller = _alice, Zone = ZoneType.Battlefield };
+        var bear = _game.Place(_alice, new Creature("Bear", "1G", 2, 2));
         bear.TakeDamage(3);
-        var bus = new ReplacementBus();
-        var sba = new StateBasedActions(replacements: bus);
+        var bus = _game.Services.Replacements;
+        var sba = _game.Services.StateBasedActions;
 
         sba.CheckStateBasedActions(new[] { _alice }, new[] { (ICard)bear });
         bear.Zone.Should().Be(ZoneType.Graveyard);
@@ -45,11 +45,10 @@ public class SBARegenerationIntegrationTests
     [Fact]
     public void RegenerationShield_IsOneShot_SecondLethalKills()
     {
-        var bear = new Creature("Bear", "1G", 2, 2)
-        { Owner = _alice, Controller = _alice, Zone = ZoneType.Battlefield };
-        var bus = new ReplacementBus();
+        var bear = _game.Place(_alice, new Creature("Bear", "1G", 2, 2));
+        var bus = _game.Services.Replacements;
         bus.Register(new RegenerationShieldEffect(bear));
-        var sba = new StateBasedActions(replacements: bus);
+        var sba = _game.Services.StateBasedActions;
 
         bear.TakeDamage(3);
         sba.CheckStateBasedActions(new[] { _alice }, new[] { (ICard)bear });

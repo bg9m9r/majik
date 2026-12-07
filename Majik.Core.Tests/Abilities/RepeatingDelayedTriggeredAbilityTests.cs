@@ -5,6 +5,7 @@ using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Abilities;
 
@@ -17,16 +18,11 @@ namespace Majik.Core.Tests.Abilities;
 /// </summary>
 public class RepeatingDelayedTriggeredAbilityTests
 {
-    private readonly EventBus _bus = new();
-    private readonly Majik.Core.Stack.Stack _stack;
-    private readonly TriggerManager _manager;
-    private readonly Player _alice = new("Alice", 20);
-
-    public RepeatingDelayedTriggeredAbilityTests()
-    {
-        _stack = new Majik.Core.Stack.Stack(_bus);
-        _manager = new TriggerManager(_stack, _bus);
-    }
+    private IEventBus _bus => _game.Services.EventBus;
+    private Majik.Core.Stack.Stack _stack => _game.Services.Stack;
+    private TriggerManager _manager => _game.Services.Triggers;
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     private RepeatingDelayedTriggeredAbility BuildCountingTrigger(out Func<int> reader)
     {
@@ -117,7 +113,7 @@ public class RepeatingDelayedTriggeredAbilityTests
     [Fact]
     public void RepeatingDelayedTrigger_HasNoZoneRestriction_ByDefault()
     {
-        var card = new Instant("Source", "1") { Owner = _alice, Zone = ZoneType.Graveyard };
+        var card = _game.Place(_alice, new Instant("Source", "1"), ZoneType.Graveyard);
         var ability = new RepeatingDelayedTriggeredAbility(
             card, _alice, Triggers.OnCardDrawnByPlayer(_alice));
 

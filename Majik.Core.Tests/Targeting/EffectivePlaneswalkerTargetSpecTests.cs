@@ -1,11 +1,10 @@
 using FluentAssertions;
-using Majik.Core.CardData.Factories;
 using Majik.Core.Cards;
-using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Targeting;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 using Creature = Majik.Core.Cards.Creature;
 
 namespace Majik.Core.Tests.TargetingPipeline;
@@ -30,13 +29,12 @@ namespace Majik.Core.Tests.TargetingPipeline;
 /// </summary>
 public class EffectivePlaneswalkerTargetSpecTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
-    private static Creature FlippedRal(Player owner)
+    private Creature FlippedRal(Player owner)
     {
-        var ral = RalMonsoonMageFactory.Create(owner);
-        ((Permanent)ral).ActiveEffects = new ContinuousEffectsService();
-        ral.SetZone(ZoneType.Battlefield);
+        var ral = (Creature)_game.Place(owner, "Ral, Monsoon Mage");
         ral.MdfcState!.Transform(); // → Ral, Leyline Prodigy (planeswalker back)
         return ral;
     }
@@ -65,7 +63,6 @@ public class EffectivePlaneswalkerTargetSpecTests
     public void FlippedRal_IsLegalPlaneswalkerTarget_AndEnumerated()
     {
         var ral = FlippedRal(_alice);
-        _alice.Zones.Battlefield.AddCard(ral);
 
         var spec = new TargetSpec("planeswalker").Planeswalkers();
         TargetLegality.IsLegal(spec, ral, _alice).Should().BeTrue();
@@ -76,9 +73,7 @@ public class EffectivePlaneswalkerTargetSpecTests
     [Fact]
     public void FrontFaceRal_IsCreatureSpecTarget_NotPlaneswalker()
     {
-        var ral = RalMonsoonMageFactory.Create(_alice);
-        ((Permanent)ral).ActiveEffects = new ContinuousEffectsService();
-        ral.SetZone(ZoneType.Battlefield);
+        var ral = (Creature)_game.Place(_alice, "Ral, Monsoon Mage");
         // not flipped — still the creature front face
 
         new TargetSpec("creature").Creatures().Matches(ral).Should().BeTrue();
@@ -88,8 +83,7 @@ public class EffectivePlaneswalkerTargetSpecTests
     [Fact]
     public void RealPlaneswalker_IsPlaneswalkerSpecTarget_NotCreature()
     {
-        var jace = new Planeswalker("Jace", "{2}{U}{U}", 3) { Owner = _alice, Controller = _alice };
-        jace.SetZone(ZoneType.Battlefield);
+        var jace = _game.Place(_alice, new Planeswalker("Jace", "{2}{U}{U}", 3));
 
         new TargetSpec("planeswalker").Planeswalkers().Matches(jace).Should().BeTrue();
         new TargetSpec("creature").Creatures().Matches(jace).Should().BeFalse();
@@ -98,8 +92,7 @@ public class EffectivePlaneswalkerTargetSpecTests
     [Fact]
     public void PlainCreature_IsCreatureSpecTarget_NotPlaneswalker()
     {
-        var bear = new Creature("Bear", "{1}{G}", 2, 2) { Owner = _alice, Controller = _alice };
-        bear.SetZone(ZoneType.Battlefield);
+        var bear = _game.Place(_alice, new Creature("Bear", "{1}{G}", 2, 2));
 
         new TargetSpec("creature").Creatures().Matches(bear).Should().BeTrue();
         new TargetSpec("planeswalker").Planeswalkers().Matches(bear).Should().BeFalse();

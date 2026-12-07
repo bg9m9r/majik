@@ -8,6 +8,7 @@ using Majik.Core.Rules;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 using Creature = Majik.Core.Cards.Creature;
 
 namespace Majik.Core.Tests.Rules;
@@ -20,21 +21,19 @@ namespace Majik.Core.Tests.Rules;
 /// </summary>
 public class ProtectionFromSubtypeTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     private Creature DemonFor(Player p) =>
-        new("Demon Bear", "2B", 4, 4, subtypes: new[] { CardSubtype.Demon })
-        { Owner = p, Controller = p, Zone = ZoneType.Battlefield };
+        _game.Place(p, new Creature("Demon Bear", "2B", 4, 4, subtypes: new[] { CardSubtype.Demon }));
 
     private Creature DragonFor(Player p) =>
-        new("Dragon Bear", "2R", 4, 4, subtypes: new[] { CardSubtype.Dragon })
-        { Owner = p, Controller = p, Zone = ZoneType.Battlefield };
+        _game.Place(p, new Creature("Dragon Bear", "2R", 4, 4, subtypes: new[] { CardSubtype.Dragon }));
 
     private Creature ProtectedFromDemonsAndDragons(Player p)
     {
-        var c = new Creature("Angel", "3WW", 5, 5, subtypes: new[] { CardSubtype.Angel })
-        { Owner = p, Controller = p, Zone = ZoneType.Battlefield };
+        var c = _game.Place(p, new Creature("Angel", "3WW", 5, 5, subtypes: new[] { CardSubtype.Angel }));
         c.AddAbility(new ProtectionAbility("demons"));
         c.AddAbility(new ProtectionAbility("dragons"));
         return c;
@@ -52,8 +51,7 @@ public class ProtectionFromSubtypeTests
     public void Helper_False_WhenSourceLacksNamedSubtype()
     {
         var angel = ProtectedFromDemonsAndDragons(_alice);
-        var plainBear = new Creature("Bear", "1G", 2, 2)
-        { Owner = _bob, Controller = _bob, Zone = ZoneType.Battlefield };
+        var plainBear = _game.Place(_bob, new Creature("Bear", "1G", 2, 2));
         Protection.HasProtectionFromSubtype(angel, plainBear).Should().BeFalse();
     }
 
@@ -74,8 +72,7 @@ public class ProtectionFromSubtypeTests
     public void Block_Allowed_WhenBlockerSubtypeNotProtectedAgainst()
     {
         var angel = ProtectedFromDemonsAndDragons(_alice);
-        var plainBlocker = new Creature("Bear", "1G", 2, 2)
-        { Owner = _bob, Controller = _bob, Zone = ZoneType.Battlefield };
+        var plainBlocker = _game.Place(_bob, new Creature("Bear", "1G", 2, 2));
 
         var v = new CombatValidator();
         var attacker = new Attacker(angel, _bob);
