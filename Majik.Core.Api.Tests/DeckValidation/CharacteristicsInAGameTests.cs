@@ -50,7 +50,7 @@ public sealed class CharacteristicsInAGameTests
     /// They are not claimed (#4334).</summary>
     public static readonly IReadOnlyDictionary<string, string> NotYet = new Dictionary<string, string>(StringComparer.Ordinal)
     {
-        ["All Is Dust"] = "#4368 cannot be cast: it is on UnsupportedSpells",
+        ["All Is Dust"] = "#4410 the snapshot has no Kindred card type",
         ["Ceremonious Rejection"] = "#4374 the proof casts with an empty stack; a counterspell has no target",
         ["Urza's Mine"] = "#4373 the snapshot shows the subtype \"Urzas\", not \"Urza's\"",
         ["Urza's Power Plant"] = "#4373 the snapshot shows the subtype \"Urzas\", not \"Urza's\"",
