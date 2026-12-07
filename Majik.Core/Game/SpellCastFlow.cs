@@ -566,9 +566,17 @@ public sealed class SpellCastFlow
         // only pre-checked legality; deferring the actual irreversible payment
         // to here means a targeting failure (which throws inside
         // CollectTargetsAsync above) aborts the cast before any card is
-        // discarded (CR 732.1 rewind). A cost that takes a permanent off the
-        // battlefield waits until the mana is paid (below).
-        PayAdditionalCosts(mergedAdditional, caster, card, removingPermanents: false);
+        // discarded / permanent sacrificed (CR 732.1 rewind).
+        //
+        // CR 601.2g-h — mana abilities are activated before costs are paid, so
+        // a sacrifice or return waits for the mana: its permanent may be one
+        // just tapped for it. Not when a named source sacrifices something
+        // itself (a Treasure, Phyrexian Tower) or the sources are chosen
+        // later: the spell's sacrifice goes first there, so the two never take
+        // the same permanent.
+        var manaFirst = payManaCostAsync is null && !mana.Sources.OfType<Permanent>()
+            .Any(p => p.EffectiveAbilities.OfType<ManaAbility>().Any(a => a.CostSacrificesOrDiscards));
+        PayAdditionalCosts(mergedAdditional, caster, card, c => !manaFirst || c is not IRemovesPermanentCost);
 
         // CR 601.2g-h — pay the mana cost, after targets are chosen
         // (CR 601.2c) and the total cost is determined (CR 601.2f). Callers
@@ -593,13 +601,13 @@ public sealed class SpellCastFlow
         // cost so it never takes a source chosen for the base cost.
         await PayEscalateManaAsync(mergedAdditional, card, caster, agent, ctx, ct).ConfigureAwait(false);
 
-        // CR 601.2g-h — sacrifices and returns, after the mana abilities: the
-        // permanent may be one that was just tapped for mana (Lava Dart's
-        // flashback under Trinisphere). This runs BEFORE EffectFactory below
-        // because sacrifice-coupled effects (Eldritch Evolution) read the
+        // CR 601.2g-h — the sacrifices and returns that waited for the mana
+        // (Lava Dart's flashback under Trinisphere). BEFORE EffectFactory
+        // below: sacrifice-coupled effects (Eldritch Evolution) read the
         // sacrificed permanent off the paid cost instance when the factory is
         // invoked.
-        PayAdditionalCosts(mergedAdditional, caster, card, removingPermanents: true);
+        if (manaFirst)
+            PayAdditionalCosts(mergedAdditional, caster, card, c => c is IRemovesPermanentCost);
 
         var chosen = new ChosenSpellParams(
             mode, xValue, collectedTargets, mana, ctx.AllPlayers,
@@ -1110,7 +1118,7 @@ public sealed class SpellCastFlow
     /// the early pre-check already ran, but state may have shifted (e.g. an
     /// escalate discard consuming the last card a later sacrifice needed).</summary>
     private static void PayAdditionalCosts(
-        IReadOnlyList<IAdditionalCost> mergedAdditional, Player caster, ICard card, bool removingPermanents)
+        IReadOnlyList<IAdditionalCost> mergedAdditional, Player caster, ICard card, Func<IAdditionalCost, bool> dueNow)
     {
         // CR 106.4, 601.2h — a mana part of these costs (buyback, offspring) is
         // paid for this spell.
@@ -1118,8 +1126,7 @@ public sealed class SpellCastFlow
         // Escalate mana is paid with the mana cost (PayEscalateMana).
         foreach (var addCost in mergedAdditional)
         {
-            if (addCost is EscalateManaAdditionalCost) continue;
-            if (removingPermanents && addCost is not IRemovesPermanentCost) continue; // already paid
+            if (addCost is EscalateManaAdditionalCost || !dueNow(addCost)) continue;
             if (!addCost.CanPay(caster))
             {
                 throw new InvalidOperationException(
@@ -1129,8 +1136,7 @@ public sealed class SpellCastFlow
 
         foreach (var addCost in mergedAdditional)
         {
-            if (addCost is EscalateManaAdditionalCost) continue;
-            if (addCost is IRemovesPermanentCost != removingPermanents) continue;
+            if (addCost is EscalateManaAdditionalCost || !dueNow(addCost)) continue;
             if (!addCost.Pay(caster))
             {
                 throw new InvalidOperationException(
