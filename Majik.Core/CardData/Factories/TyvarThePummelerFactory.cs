@@ -32,7 +32,7 @@ namespace Majik.Core.CardData.Factories;
 ///   on a non-source object is a tap-as-cost, CR 118.12)</b>: an
 ///   <see cref="ActivatedAbility"/> whose single cost is a
 ///   <see cref="TapAnotherUntappedCreatureCost"/> (CR 119.4 gates activation
-///   when no other untapped, non-summoning-sick creature is available;
+///   when no other untapped creature is available;
 ///   CR 302.6). Note the oracle reorders "Tap it." after the effect text,
 ///   but the tap is a COST (the colon precedes the effect) — paying the cost
 ///   taps the chosen creature. Resolution registers a
@@ -62,7 +62,7 @@ namespace Majik.Core.CardData.Factories;
 ///   behaviour requires creatures whose <see cref="Permanent.ActiveEffects"/>
 ///   is a live <see cref="ContinuousEffectsService"/>.
 /// - <b>Agent prompt for which creature to tap</b>: the cost falls back to
-///   the first eligible (untapped, no summoning sickness) creature via
+///   the first eligible (untapped) creature via
 ///   <see cref="TapAnotherUntappedCreatureCost"/>'s deterministic pick;
 ///   agents/tests set <see cref="TapAnotherUntappedCreatureCost.Target"/> to
 ///   override — the same gap as the rest of the additional-cost family.

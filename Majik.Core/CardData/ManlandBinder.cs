@@ -1182,9 +1182,9 @@ public static class ManlandBinder
     /// simple keywords still animate). Bound effect bodies:
     /// <list type="bullet">
     ///   <item>"create a [N/N] [color] &lt;Subtype&gt; creature token …" — a
-    ///     simple fixed creature token (Den of the Bugbear's Goblin). The
-    ///     "tapped and attacking" rider is recorded but the token enters as a
-    ///     normal untapped permanent (same posture as DenOfTheBugbearFactory).</item>
+    ///     simple fixed creature token (Den of the Bugbear's Goblin). "… that's
+    ///     tapped and attacking" goes through
+    ///     <see cref="Combat.EntersAttacking"/> (CR 508.4).</item>
     ///   <item>"put a +1/+1 counter on it" — a +1/+1 counter on the land itself
     ///     (Raging Ravine).</item>
     ///   <item>"exile target card from [defending player's] graveyard" — a 1..1
@@ -1212,11 +1212,12 @@ public static class ManlandBinder
         {
             var p = int.Parse(tokenM.Groups["p"].Value);
             var t = int.Parse(tokenM.Groups["t"].Value);
+            var attacking = effectText.Contains("tapped and attacking", StringComparison.OrdinalIgnoreCase);
             return rc =>
             {
                 var tokenEffect = new Effect(
                     $"{land.Name}: create a {p}/{t} {subtype} token (granted attack trigger, CR 508.1f)",
-                    () =>
+                    async ctx =>
                     {
                         var ctrl = land.Controller ?? controller;
                         var spec = new Majik.Core.Tokens.TokenFactory.TokenSpec(
@@ -1226,7 +1227,11 @@ public static class ManlandBinder
                             Subtypes: new[] { subtype },
                             Keywords: null,
                             Colors: colors);
-                        Majik.Core.Tokens.TokenFactory.CreateOnBattlefield(spec, ctrl);
+                        if (attacking)
+                            await Majik.Core.Combat.EntersAttacking.CreateTokensAsync(ctx, ctrl, spec)
+                                .ConfigureAwait(false);
+                        else
+                            Majik.Core.Tokens.TokenFactory.CreateOnBattlefield(spec, ctrl);
                     });
                 var trigger = new TriggeredAbility(
                     source: land,

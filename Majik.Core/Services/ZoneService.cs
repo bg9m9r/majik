@@ -389,13 +389,15 @@ public class ZoneService
     /// it enters under <paramref name="controller"/>'s control (CR 110.2) and
     /// is announced once. A replacement that cancels the move leaves the
     /// object in no list: it was not put onto the battlefield.
+    /// <paramref name="entersTapped"/> is "create a tapped token": the status
+    /// it enters with (CR 110.5b), not a tap.
     /// </summary>
-    public void PutNewObjectOntoBattlefield(Card obj, Player controller, ZoneType from = ZoneType.None)
+    public void PutNewObjectOntoBattlefield(Card obj, Player controller, ZoneType from = ZoneType.None, bool entersTapped = false)
     {
         ArgumentNullException.ThrowIfNull(obj);
         ArgumentNullException.ThrowIfNull(controller);
         obj.StartAsNewObjectIn(from);
-        var intent = BuildIntent(obj, from, ZoneType.Battlefield, controller);
+        var intent = BuildIntent(obj, from, ZoneType.Battlefield, controller) with { EntersTapped = entersTapped };
         if (_replacements != null)
         {
             var replaced = _replacements.Apply(intent);
@@ -414,18 +416,30 @@ public class ZoneService
     /// direct move (<see cref="CommitDirectMove"/>) and anywhere else a plain
     /// placement.
     /// </summary>
-    public static void PutNewObjectOntoBattlefield(Card obj, Player controller, ZoneService? zones, ZoneType from = ZoneType.None)
+    public static void PutNewObjectOntoBattlefield(Card obj, Player controller, ZoneService? zones, ZoneType from = ZoneType.None, bool entersTapped = false)
     {
         ArgumentNullException.ThrowIfNull(obj);
         ArgumentNullException.ThrowIfNull(controller);
         if (zones != null)
         {
-            zones.PutNewObjectOntoBattlefield(obj, controller, from);
+            zones.PutNewObjectOntoBattlefield(obj, controller, from, entersTapped);
             return;
         }
         obj.StartAsNewObjectIn(from);
         obj.SetController(controller);
+        if (entersTapped && obj is Permanent permanent) permanent.EnterTapped();
         controller.Zones.Battlefield.AddCard(obj);
+    }
+
+    /// <summary>CR 614.1c / 110.5b — run <paramref name="move"/>, which puts
+    /// <paramref name="permanent"/> onto the battlefield, with it entering
+    /// tapped. If it does not arrive it keeps no tapped status.</summary>
+    internal static void MoveEnteringTapped(Permanent permanent, Action move)
+    {
+        var set = !permanent.IsTapped;
+        if (set) permanent.EnterTapped();
+        move();
+        if (set && permanent.Zone != ZoneType.Battlefield && permanent.IsTapped) Majik.Core.Primitives.Fx.Untap(permanent);
     }
 
     /// <summary>Diagnostics (#3929): a replacement that needs a choice met a

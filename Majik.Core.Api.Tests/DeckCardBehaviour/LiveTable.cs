@@ -79,6 +79,10 @@ public sealed class LiveTable
     /// <summary>Choose no target at a target prompt ("up to one"); off by default.</summary>
     public bool DeclineTargets { get; set; }
 
+    /// <summary>#4431 — answers an order-triggers prompt; null keeps the
+    /// listed order.</summary>
+    public Func<PromptDto, GameCommand?>? OrderAnswer { get; set; }
+
     /// <summary>Called with every prompt as it arrives, before it is answered,
     /// while the engine waits on it (so the stack's resolving object is the one asking).</summary>
     public Action<PromptDto>? Observe { get; set; }
@@ -415,6 +419,7 @@ public sealed class LiveTable
             return new ChooseDamageDivisionCommand(view.Targets.Select((t, i) =>
                 new DamageDivisionAllocationDto(t.TargetId, i == 0 ? view.TotalDamage - (view.Targets.Count - 1) : 1)).ToList());
         }
+        if (Expects(nameof(OrderTriggersCommand)) && OrderAnswer?.Invoke(p) is { } ordering) return ordering;
         if (Expects(nameof(OrderTriggersCommand)))
             return new OrderTriggersCommand(p.TriggerOptions!.Select(t => t.TriggerId).ToList());
         if (Expects(nameof(DeclareAttackersCommand)))
