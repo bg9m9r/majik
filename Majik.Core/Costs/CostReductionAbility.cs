@@ -565,14 +565,15 @@ public static class CostReduction
         // Reducer permanent itself doesn't need to exclude — the spell being
         // cast is on the stack, not the battlefield. Folds into the same
         // floor-at-zero bucket as the printed reducers below.
-        foreach (var perm in caster.Zones.Battlefield.GetCards())
+        // The caster's floating reductions (a resolved "until your next turn"
+        // effect) join them.
+        foreach (var red in caster.Zones.Battlefield.GetCards()
+            .SelectMany(perm => perm.Abilities.OfType<SpellCostReductionAbility>())
+            .Concat(caster.SpellCostReductions))
         {
-            foreach (var red in perm.Abilities.OfType<SpellCostReductionAbility>())
-            {
-                if (!red.Predicate(card)) continue;
-                var delta = red.Reduction(card, caster);
-                if (delta > 0) totalReduction += delta;
-            }
+            if (!red.Predicate(card)) continue;
+            var delta = red.Reduction(card, caster);
+            if (delta > 0) totalReduction += delta;
         }
 
         var totalIncrease = 0;

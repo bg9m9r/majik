@@ -69,6 +69,11 @@ public sealed record ResolutionContext(
     /// </summary>
     public Player? TriggeringPlayer { get; init; }
 
+    /// <summary>CR 603.3 — the object the resolving TRIGGERED ability's event
+    /// named ("it gets -1/-0"), from
+    /// <see cref="TriggeredAbility.TriggeringObject"/>; else null.</summary>
+    public TriggeringObject? TriggeringObject { get; init; }
+
     /// <summary>
     /// CR 101.4 / 113.3 — the agent that answers a decision <paramref name="chooser"/>
     /// makes (#4134). <see cref="Agent"/> is the resolving controller's agent, so
