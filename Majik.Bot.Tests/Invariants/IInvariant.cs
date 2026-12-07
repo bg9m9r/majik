@@ -135,11 +135,18 @@ public sealed class InvariantContext
     /// <summary>The action taken since the last check point, if any.</summary>
     public TakenAction? CompletedAction { get; set; }
 
+    /// <summary>The zones a player has a card list for.</summary>
+    public static readonly IReadOnlyList<ZoneType> Zones = new[]
+    {
+        ZoneType.Library, ZoneType.Hand, ZoneType.Battlefield, ZoneType.Graveyard,
+        ZoneType.Exile, ZoneType.Stack, ZoneType.Command, ZoneType.Sideboard,
+    };
+
     /// <summary>Every card of every zone of every player, with the zone list holding it.</summary>
     public IEnumerable<(Player Holder, ZoneType Zone, ICard Card)> CardsInZones()
     {
         foreach (var player in Players)
-            foreach (var zone in Enum.GetValues<ZoneType>())
+            foreach (var zone in Zones)
                 foreach (var card in player.Zones.GetZone(zone).GetCards())
                     yield return (player, zone, card);
     }

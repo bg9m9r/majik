@@ -39,7 +39,7 @@ public sealed class InvariantMonitor
         var players = new[] { facade.Alice, facade.Bob };
         var cards = new Dictionary<Guid, (string, Player)>();
         foreach (var p in players)
-            foreach (var zone in Enum.GetValues<Majik.Core.Zones.ZoneType>())
+            foreach (var zone in InvariantContext.Zones)
                 foreach (var card in p.Zones.GetZone(zone).GetCards())
                     cards[card.InstanceId] = (card.Name, p);
         _game = new InvariantContext { Facade = facade, Players = players, StartingCards = cards };
