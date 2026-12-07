@@ -47,14 +47,9 @@ namespace Majik.Core.CardData.Factories;
 ///   rejects any cast whose <see cref="CastSpellAction.Card"/> is not a
 ///   Creature. Creature spells pass through (CR 601.3 — the restriction is
 ///   strictly "noncreature").
-/// - <b>Turn-end clearing</b>: when an <see cref="IEventBus"/> is supplied,
-///   the factory subscribes a one-shot
-///   <see cref="TurnEndedEvent"/> handler that calls
-///   <see cref="CastingRestrictions.ClearNoncreatureRestrictionForTurn"/>
-///   when the current turn ends (CR 514.2 — "this turn" effects expire at
-///   cleanup). Without a bus the caller is responsible for clearing the
-///   restriction (matching Veil of Summer's posture — see
-///   <see cref="CastingRestrictions.ClearUncounterableForTurn"/>).
+/// - <b>Turn-end clearing</b>: a "this turn" restriction, ended by the turn
+///   driver in the cleanup step (<see cref="CastingRestrictions.EndTurn"/>,
+///   CR 514.2).
 ///
 /// ## Deferred (v1 gaps)
 /// - <b>Agent-driven tutor prompt</b>: the ETB body picks the first
@@ -106,9 +101,8 @@ public static class RangerCaptainOfEosFactory
     /// noncreature-spell restriction against each opponent read from the LIVE
     /// resolution context (<c>ContextOpponents.Of</c>) at resolution — no
     /// captured opponent resolver, so it is correct on the production routed
-    /// build (mirrors #2551). When <paramref name="eventBus"/> is supplied, a
-    /// one-shot <see cref="TurnEndedEvent"/> handler clears the restriction at
-    /// end of turn (CR 514.2). When <paramref name="triggers"/> is
+    /// build (mirrors #2551). <paramref name="eventBus"/> carries the sacrifice
+    /// cost's event. When <paramref name="triggers"/> is
     /// supplied, the ETB tutor trigger is registered so a
     /// <see cref="CardMovedEvent"/> to the battlefield places it on the
     /// stack automatically.
@@ -189,7 +183,6 @@ public static class RangerCaptainOfEosFactory
         // turn-scoped restriction against each opponent in
         // CastingRestrictions.
         // ----------------------------------------------------------------
-        var restricted = new List<Player>();
         var sacEffect = new Effect(
             $"{CardName}: sacrifice self, then opponents can't cast noncreature spells this turn",
             ctx =>
@@ -210,8 +203,8 @@ public static class RangerCaptainOfEosFactory
                 var controller = card.Controller ?? owner;
                 foreach (var opp in ContextOpponents.Of(ctx, controller))
                 {
+                    // CR 514.2 — ends in the cleanup step.
                     CastingRestrictions.AddNoncreatureSpellRestrictionForTurn(opp);
-                    lock (restricted) restricted.Add(opp);
                 }
 
                 return ValueTask.CompletedTask;
@@ -226,28 +219,6 @@ public static class RangerCaptainOfEosFactory
             effects: new IEffect[] { sacEffect });
 
         card.AddAbility(sacAbility);
-
-        // ----------------------------------------------------------------
-        // Turn-end cleanup — CR 514.2.
-        // When an event bus is supplied, subscribe a long-lived
-        // TurnEndedEvent handler that clears the turn-scoped
-        // noncreature-spell restriction at the end of every turn. The
-        // global registry is the single shared source of truth for the
-        // rider — one subscription suffices, even if the ability is
-        // activated multiple times across turns.
-        // ----------------------------------------------------------------
-        if (eventBus != null)
-        {
-            // Lift only this card's restrictions: another source's on the same
-            // player may last longer (Hope of Ghirapur, until its controller's
-            // next turn, CR 611.2b).
-            eventBus.Subscribe<TurnEndedEvent>(_ =>
-            {
-                Player[] lift;
-                lock (restricted) { lift = restricted.ToArray(); restricted.Clear(); }
-                foreach (var p in lift) CastingRestrictions.RemoveNoncreatureSpellRestriction(p);
-            });
-        }
 
         return card;
     }

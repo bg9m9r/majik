@@ -480,6 +480,15 @@ public sealed class SpellCastFlow
             concretePreX.SetPendingCastX(stampedX);
         }
 
+        // CR 601.2e — a "can't cast" effect that reads the mana value judges
+        // the proposed spell with the X announced for it (Void Winnower,
+        // Sanctum Prelate).
+        if (xValue is { } announcedX
+            && Majik.Core.Rules.ActionValidator.WhyCantCast(card, caster, announcedX: announcedX) is { } whyWithX)
+        {
+            throw new InvalidOperationException(whyWithX);
+        }
+
         // CR 601.2b / 601.2f — an additional cost sized by X ("pay X life")
         // learns X now. One it can't pay makes the cast illegal (CR 601.2h,
         // 119.4), and the cast is rewound before anything is paid.

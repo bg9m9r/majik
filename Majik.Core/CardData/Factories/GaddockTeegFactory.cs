@@ -72,13 +72,30 @@ public static class GaddockTeegFactory
         Create(owner, eventBus: null);
 
     /// <summary>
+    /// #4415 — the card as a game builds it: both lines apply to every player
+    /// while it is on the battlefield (CR 611.3a).
+    /// </summary>
+    public static Creature Create(CardBuildContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        var card = Create(ctx.Owner, eventBus: null);
+        ctx.WhileOnBattlefield(card, () =>
+        {
+            var restriction = new GaddockTeegCastRestrictionEffect(card, ctx.Services.EventBus);
+            restriction.Attach();
+            return restriction.Detach;
+        });
+        return card;
+    }
+
+    /// <summary>
     /// Construct Gaddock Teeg with both printed statics wired.
     /// </summary>
     /// <param name="owner">Card owner / initial controller.</param>
     /// <param name="eventBus">Event bus for ETB/LTB tracking of the cast
     /// restrictions. May be null — the lifecycle still syncs once on Attach
     /// (no LTB unregistration).</param>
-    public static Creature Create(
+    internal static Creature Create(
         Player owner,
         IEventBus? eventBus)
     {

@@ -61,7 +61,7 @@ namespace Majik.Core.CardData.Factories;
 ///       target; resolution guards re-check membership).
 ///     - On resolve: register a noncreature-spell restriction against
 ///       the chosen player via
-///       <see cref="CastingRestrictions.AddNoncreatureSpellRestrictionForTurn"/>.
+///       <see cref="CastingRestrictions.AddNoncreatureSpellRestriction"/>.
 ///       The restriction is cleared at the START of the controller's
 ///       next turn (CR 514.2 — "until your next turn") via a long-lived
 ///       <see cref="TurnStartedEvent"/> handler. Same registry the
@@ -250,7 +250,7 @@ public static class HopeOfGhirapurFactory
                 // set is empty so the membership test fails).
                 if (!damagedThisTurn.Contains(chosen.Id)) return;
 
-                CastingRestrictions.AddNoncreatureSpellRestrictionForTurn(chosen);
+                CastingRestrictions.AddNoncreatureSpellRestriction(chosen);
                 // CR 611.2b — until its controller's next turn begins.
                 ResolvingGame.Effects(rc, effects)?.Register(new UntilNextTurnTeardownEffect(
                     () => CastingRestrictions.RemoveNoncreatureSpellRestriction(chosen)).UntilNextTurnOf(card.Controller ?? owner));

@@ -28,11 +28,11 @@ namespace Majik.Core.CardData.Factories;
 /// ## Implemented (v1)
 /// - Creature {1}{W}{W}, P/T 2/2, Human + Cleric subtypes, owner/controller
 ///   wired.
-/// - <b>ETB number choice (CR 614.1c)</b>: accepted as an optional
-///   <paramref name="chosenNumber"/> parameter on
-///   <see cref="Create(Player,int,IEventBus)"/>. The single-arg path passes
-///   <c>-1</c> ("no number chosen" → no restriction) for dispatcher / shape
-///   tests, mirroring Meddling Mage's empty-name default.
+/// - <b>ETB number choice (CR 614.12)</b>: a game asks the Prelate's controller
+///   as it enters (<see cref="ChooseNumberReplacement"/>,
+///   <see cref="Create(CardBuildContext)"/>). The
+///   <see cref="Create(Player,int,IEventBus)"/> overload takes a fixed number
+///   (<c>-1</c>: none) for unit tests.
 /// - <b>Printed static (CR 601.3)</b>: mana-value-targeted noncreature cast
 ///   restriction. Wired via
 ///   <see cref="SanctumPrelateCastRestrictionEffect"/>: while the Prelate is
@@ -45,14 +45,6 @@ namespace Majik.Core.CardData.Factories;
 ///   to both players' noncreature spells (the printed text isn't player-
 ///   scoped). The effect detaches as the Prelate leaves the battlefield via
 ///   <see cref="Majik.Core.Events.CardMovedEvent"/> on the supplied bus.
-///
-/// ## Deferred (v1 gaps)
-/// - <b>Agent-prompt integration</b>:
-///   <see cref="Majik.Core.Players.Agents.IPlayerAgent"/> doesn't yet
-///   declare a ChooseNumber prompt for the "as this creature enters, choose
-///   a number" replacement. Until that lands, callers supply the chosen
-///   number directly to the factory overload — identical deferral to
-///   Meddling Mage's ChooseCardName prompt.
 /// </summary>
 [CardName("Sanctum Prelate")]
 public static class SanctumPrelateFactory
@@ -72,6 +64,27 @@ public static class SanctumPrelateFactory
         Create(owner, chosenNumber: -1, eventBus: null);
 
     /// <summary>
+    /// #4415 — the card as a game builds it. CR 614.12: as it enters, its
+    /// controller chooses a number. While it is on the battlefield (CR 611.3a)
+    /// noncreature spells with that mana value can't be cast.
+    /// </summary>
+    public static Creature Create(CardBuildContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        var prelate = Create(ctx.Owner);
+        var choice = new NumberChoice();
+        ctx.Services.Replacements.Register(new ChooseNumberReplacement(prelate, choice, ctx.Services.Zones));
+        ctx.WhileOnBattlefield(prelate, () =>
+        {
+            if (choice.Number is not { } number) return () => { };
+            var restriction = new SanctumPrelateCastRestrictionEffect(prelate, number, ctx.Services.EventBus);
+            restriction.Attach();
+            return restriction.Detach;
+        });
+        return prelate;
+    }
+
+    /// <summary>
     /// Construct a Sanctum Prelate with <paramref name="chosenNumber"/> as
     /// the ETB-declared number. When <paramref name="eventBus"/> is supplied,
     /// the printed static lifecycle is fully wired (the mana value is
@@ -86,7 +99,7 @@ public static class SanctumPrelateFactory
     /// <param name="eventBus">Event bus for ETB/LTB tracking. May be null —
     /// the lifecycle will still sync once on Attach (no LTB
     /// unregistration).</param>
-    public static Creature Create(
+    internal static Creature Create(
         Player owner,
         int chosenNumber,
         IEventBus? eventBus)

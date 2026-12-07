@@ -336,6 +336,10 @@ public sealed class TurnDriver
         // player's next turn").
         _controlRegistry?.ConsumeControlFor(activePlayer, out _);
 
+        // #4415 — this turn's spell counts start at zero and "during your turn"
+        // casting restrictions know whose turn it is.
+        Majik.Core.Rules.CastingRestrictions.BeginTurn(activePlayer);
+
         _eventBus?.Publish(new Majik.Core.Events.TurnStartedEvent(activePlayer, turnNumber));
 
         // CR 305.2 — land drops reset at turn start.
@@ -397,6 +401,7 @@ public sealed class TurnDriver
     {
         _currentTurnNumber = turnNumber;
         _activePlayerForStepEvents = activePlayer;
+        Majik.Core.Rules.CastingRestrictions.SetActivePlayer(activePlayer);
         var defender = _players.First(p => !ReferenceEquals(p, activePlayer));
 
         var resume = NormalizeResumePhase(resumePhase);
@@ -1213,6 +1218,17 @@ public sealed class TurnDriver
                 // paid yet) propagates to PriorityLoop, which treats it as a
                 // no-op and asks the same player again.
                 chosenX = await _agents[actor].ChooseXAsync(ctx, castCard, ct);
+            }
+
+            // CR 601.2e — the X just announced can make the spell one an effect
+            // forbids: refused before the mana prompt.
+            if (chosenX is { } announcedX
+                && Majik.Core.Rules.ActionValidator.WhyCantCast(
+                    castCard, actor, Majik.Core.Costs.CastFaces.For(castCard, cast.AlternativeCost), announcedX) is { } whyWithX)
+            {
+                _agents[actor].NotifyActionReversed(whyWithX);
+                RotateHand(castCard, whyWithX);
+                return false;
             }
 
             // CR 107.3 / 601.2f — each {X} symbol of the cost is paid with X
@@ -2109,6 +2125,8 @@ public sealed class TurnDriver
 
         // 4. "Until end of turn" continuous effects expire (CR 514.2).
         _continuousEffects?.ExpireEndOfTurn();
+        // #4415 — and "this turn" casting restrictions (Orim's Chant).
+        Majik.Core.Rules.CastingRestrictions.EndTurn();
 
         // 5. Per-turn replacement shields (Fog, "prevent next N damage")
         // expire alongside the continuous-effect layer.

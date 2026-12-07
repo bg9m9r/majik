@@ -3,6 +3,7 @@ using Majik.Core.Cards;
 using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Players;
+using Majik.Core.Rules;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -59,6 +60,25 @@ public static class EidolonOfRhetoricFactory
         => Create(owner, eventBus: null, allPlayersResolver: null);
 
     /// <summary>
+    /// #4415 — the card as a game builds it: the cap binds every player while
+    /// it is on the battlefield (CR 611.3a). The turn driver keeps the
+    /// per-turn count (<see cref="CastingRestrictions.BeginTurn"/>).
+    /// </summary>
+    public static Creature Create(CardBuildContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        var card = Create(ctx.Owner);
+        ctx.WhileOnBattlefield(card, () =>
+        {
+            var token = new object();
+            foreach (var p in ctx.Services.Players())
+                CastingRestrictions.AddSpellsPerTurnCap(token, p, ArchonOfEmeriaOneSpellPerTurnEffect.SpellsPerTurnCap);
+            return () => CastingRestrictions.RemoveSpellsPerTurnCap(token);
+        });
+        return card;
+    }
+
+    /// <summary>
     /// Construct a fully-wired Eidolon of Rhetoric with the one-spell-per-turn
     /// cast cap attached.
     /// </summary>
@@ -69,7 +89,7 @@ public static class EidolonOfRhetoricFactory
     /// <param name="allPlayersResolver">Returns every player in the game
     /// (Eidolon's controller included — the cast cap is symmetric, CR 109.5).
     /// May be null — the cast cap simply won't activate.</param>
-    public static Creature Create(
+    internal static Creature Create(
         Player owner,
         IEventBus? eventBus,
         Func<IReadOnlyList<Player>>? allPlayersResolver)
