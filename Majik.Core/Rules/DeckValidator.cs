@@ -4,11 +4,13 @@ using Majik.Core.CardData;
 namespace Majik.Core.Rules;
 
 /// <summary>
-/// CR 100.2 / 100.4 — deck construction: sizes, copy limits and the legality
-/// of each card in the game's <see cref="GameFormat"/>. A client's deck check
-/// (<c>Majik.Core.Api.DeckCheck</c>) adds what the engine cannot play yet.
+/// CR 100.2 / 100.4 / 903.5 — deck construction: sizes, copy limits, the
+/// legality of each card in the game's <see cref="GameFormat"/> and, where the
+/// format's <see cref="DeckRules"/> have one, the commander and its colour
+/// identity. A client's deck check (<c>Majik.Core.Api.DeckCheck</c>) adds what
+/// the engine cannot play yet.
 /// </summary>
-public static class DeckValidator
+public static partial class DeckValidator
 {
     /// <summary>CR 100.2a.</summary>
     public const int ConstructedMinimum = 60;
@@ -41,16 +43,24 @@ public static class DeckValidator
         void Add(DeckProblemKind kind, string? card, string message) =>
             problems.Add(new DeckProblem(kind, card, message));
 
+        var rules = format.DeckRules();
+
         var mainCount = mainboard.Sum(e => e.Count);
-        if (mainCount < ConstructedMinimum)
+        if (rules.ExactSize && mainCount != rules.MinimumCards)
         {
-            Add(DeckProblemKind.DeckSize, null, $"main deck has {mainCount} cards; minimum {ConstructedMinimum}");
+            Add(DeckProblemKind.DeckSize, null,
+                $"deck has {mainCount} cards; a {format} deck has exactly {rules.MinimumCards}, "
+                + "commanders included (CR 903.5a)");
+        }
+        else if (mainCount < rules.MinimumCards)
+        {
+            Add(DeckProblemKind.DeckSize, null, $"main deck has {mainCount} cards; minimum {rules.MinimumCards}");
         }
 
         var sideCount = sideboard.Sum(e => e.Count);
-        if (sideCount > SideboardMaximum)
+        if (!rules.HasCommander && sideCount > rules.SideboardMaximum)
         {
-            Add(DeckProblemKind.DeckSize, null, $"sideboard has {sideCount} cards; maximum {SideboardMaximum}");
+            Add(DeckProblemKind.DeckSize, null, $"sideboard has {sideCount} cards; maximum {rules.SideboardMaximum}");
         }
 
         foreach (var (zone, zoneName) in new[] { (mainboard, "mainboard"), (sideboard, "sideboard") })
@@ -62,6 +72,10 @@ public static class DeckValidator
                     Add(DeckProblemKind.InvalidEntry, e.Name, $"{e.Name}: duplicate entry in {zoneName}");
                 if (e.Count < 1)
                     Add(DeckProblemKind.InvalidEntry, e.Name, $"{e.Name}: count must be at least 1");
+                if (e.IsCommander && !rules.HasCommander)
+                    Add(DeckProblemKind.InvalidEntry, e.Name, $"{e.Name}: marked as commander, but {format} has no commander");
+                else if (e.IsCommander && zone == sideboard)
+                    Add(DeckProblemKind.InvalidEntry, e.Name, $"{e.Name}: a commander is one of the {rules.MinimumCards} cards, not outside the deck (CR 903.5a)");
             }
         }
 
@@ -101,19 +115,24 @@ public static class DeckValidator
                     Add(DeckProblemKind.Restricted, name,
                         $"{name}: {count} copies combined main+side, restricted in {format} (max 1)");
                     break;
-                case CardLegality.Legal when count > CopiesAllowed(card):
-                    Add(DeckProblemKind.TooManyCopies, name,
-                        $"{name}: {count} copies combined main+side (max {CopiesAllowed(card)})");
+                case CardLegality.Legal when count > CopiesAllowed(card, rules.CopyLimit):
+                    Add(DeckProblemKind.TooManyCopies, name, rules.HasCommander
+                        ? $"{name}: {count} copies (max {CopiesAllowed(card, rules.CopyLimit)}); a {format} deck has one card "
+                          + "of each name, except basic lands and cards that say otherwise, and a companion "
+                          + "shares no name with it (CR 903.5b, 903.11a)"
+                        : $"{name}: {count} copies combined main+side (max {CopiesAllowed(card, rules.CopyLimit)})");
                     break;
             }
         }
 
+        if (rules.HasCommander) CheckCommander(mainboard, sideboard, format, rules, cards, Add);
+
         return problems;
     }
 
-    /// <summary>CR 100.2a — any number of a basic land; a card's own text may
-    /// raise or lift the limit.</summary>
-    private static int CopiesAllowed(CardEntity card)
+    /// <summary>CR 100.2a, 903.5b — any number of a basic land; a card's own
+    /// text may raise or lift the format's limit.</summary>
+    private static int CopiesAllowed(CardEntity card, int copyLimit)
     {
         var supertypes = (card.TypeLine ?? "").Split('—')[0].Split(' ', StringSplitOptions.RemoveEmptyEntries);
         if (supertypes.Contains("Basic", StringComparer.OrdinalIgnoreCase)) return int.MaxValue;
@@ -124,9 +143,9 @@ public static class DeckValidator
                 "any number of" => int.MaxValue,
                 "up to seven" => 7,
                 "up to nine" => 9,
-                _ => CopyLimit,
+                _ => copyLimit,
             }
-            : CopyLimit;
+            : copyLimit;
     }
 
     // A plain Regex, not [GeneratedRegex]: a generated Regex subclass in this
@@ -137,7 +156,9 @@ public static class DeckValidator
 }
 
 /// <summary>One line of a deck list.</summary>
-public sealed record DeckListEntry(string Name, int Count);
+/// <param name="IsCommander">The card is the deck's commander, or one of its
+/// two (CR 903.3, 702.124). It is a card of the main deck.</param>
+public sealed record DeckListEntry(string Name, int Count, bool IsCommander = false);
 
 public enum DeckProblemKind
 {
@@ -168,6 +189,26 @@ public enum DeckProblemKind
 
     /// <summary>A game would refuse to cast or play the card.</summary>
     NotPlayable,
+
+    /// <summary>No commander, more than two, or a card that cannot be one
+    /// (CR 903.3).</summary>
+    Commander,
+
+    /// <summary>Two commanders that no partner ability allows together
+    /// (CR 702.124).</summary>
+    PartnerPair,
+
+    /// <summary>A card outside the commander's colour identity
+    /// (CR 903.5c, 903.5d, 903.11a).</summary>
+    ColorIdentity,
+
+    /// <summary>Cards outside a deck whose format has no sideboard
+    /// (CR 903.5e).</summary>
+    Sideboard,
+
+    /// <summary>The deck does not meet its companion's condition
+    /// (CR 702.139b).</summary>
+    Companion,
 }
 
 /// <summary>One reason a deck is refused.</summary>
