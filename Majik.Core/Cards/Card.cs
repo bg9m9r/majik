@@ -375,11 +375,9 @@ public partial class Card : ICard
             // effects, …). The simulation copy-constructor assigns the backing
             // field directly, bypassing this setter, so a clone keeps its state.
             leaving?.ResetOnLeaveBattlefield(body.Power, body.Toughness);
-            // CR 303.4a — an Aura spell that leaves the stack without landing
-            // (countered, exiled) is attached to nothing.
             if (previousZone == ZoneType.Stack && value != ZoneType.Battlefield && !_keepsIdentity)
             {
-                (this as Permanent)?.Unattach();
+                (this as Permanent)?.ResetOnLeaveStackUnresolved();
             }
             // CR 400.7 / 702.33 — "kicked" describes the spell. A card that
             // leaves the stack any way (resolved, countered, Remanded,

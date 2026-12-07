@@ -246,6 +246,21 @@ public class PermanentStateClassificationTests
     }
 
     [Fact]
+    public void ASpellThatLeavesTheStackUnresolved_HasPaidNothingForTheNextCast()
+    {
+        var bear = Bear();
+        bear.SetZone(ZoneType.Hand);
+        bear.SetZone(ZoneType.Stack);
+        bear.EvokeWasPaid = true;
+        bear.BlitzWasPaid = true;
+
+        bear.SetZone(ZoneType.Graveyard); // countered
+
+        bear.EvokeWasPaid.Should().BeFalse();
+        bear.BlitzWasPaid.Should().BeFalse();
+    }
+
+    [Fact]
     public void ASimulationCopy_CarriesTheWholeState()
     {
         var bear = OnTheBattlefield();

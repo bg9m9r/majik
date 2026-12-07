@@ -691,6 +691,17 @@ public class Permanent : Card
         Majik.Core.Combat.CombatMembershipRegistryProvider.Current.RemoveFromCombat(this);
     }
 
+    /// <summary>CR 400.7 — a permanent spell that leaves the stack without
+    /// landing (countered, exiled, backed out): an Aura is attached to nothing
+    /// (CR 303.4a), and nothing was paid for the next cast (CR 702.74a,
+    /// 702.152a).</summary>
+    internal void ResetOnLeaveStackUnresolved()
+    {
+        Unattach();
+        State.EvokeWasPaid = false;
+        State.BlitzWasPaid = false;
+    }
+
     /// <summary>CR 603.10a — the power and toughness to record as it leaves;
     /// read while it is still on the battlefield.</summary>
     internal (int? Power, int? Toughness) BodyAsItLeaves() =>
