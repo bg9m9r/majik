@@ -16,13 +16,11 @@ using Creature = Majik.Core.Cards.Creature;
 namespace Majik.Core.Tests.CardData;
 
 /// <summary>
-/// Tests for Bitterblossom (Morningtide, {1}{B}, printed "Kindred
-/// Enchantment — Faerie"; modelled as Enchantment — Faerie after the 2024
-/// Kindred/Tribal removal).
+/// Tests for Bitterblossom (Morningtide, {1}{B}, Kindred Enchantment —
+/// Faerie).
 ///
 /// Coverage:
-/// - Identity (name / Enchantment type / mana cost / Faerie subtype; NOT
-///   the removed Kindred/Tribal type).
+/// - Identity (name / Kindred Enchantment types / mana cost / Faerie subtype).
 /// - <see cref="NamedCardFactory"/> dispatch.
 /// - Upkeep trigger shape — single TriggeredAbility filtered to controller's
 ///   own Upkeep step.
@@ -47,11 +45,7 @@ public class BitterblossomFactoryTests
         c.Name.Should().Be("Bitterblossom");
         c.ManaCost.Should().Be("{1}{B}");
         c.HasType(CardType.Enchantment).Should().BeTrue();
-        // CR 205.3 — Kindred/Tribal was removed; the seed type line is
-        // "Enchantment — Faerie" and the engine no longer stamps Tribal.
-        // Faerie-matters effects key off the Faerie SUBTYPE, not a card type.
-        c.HasType(CardType.Tribal).Should().BeFalse(
-            "Bitterblossom's modern type line is 'Enchantment — Faerie'");
+        c.HasType(CardType.Kindred).Should().BeTrue("CR 308");
         c.HasSubtype(CardSubtype.Faerie).Should().BeTrue();
         c.Owner.Should().BeSameAs(_alice);
         c.Controller.Should().BeSameAs(_alice);
@@ -67,7 +61,7 @@ public class BitterblossomFactoryTests
 
         c.Should().BeOfType<Enchantment>();
         c.Name.Should().Be("Bitterblossom");
-        c.HasType(CardType.Tribal).Should().BeFalse();
+        c.HasType(CardType.Kindred).Should().BeTrue();
         c.HasSubtype(CardSubtype.Faerie).Should().BeTrue();
     }
 

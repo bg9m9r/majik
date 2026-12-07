@@ -122,21 +122,6 @@ public class SemanticImplementationAuditTests
             // built card's Subtypes legitimately differ from the seed.
             "Mutable Explorer",
             "Unsettled Mariner",
-
-            // NOTE — the former "Tribal"-stamp bucket (All Is Dust,
-            // Bitterblossom, Kozilek's Command, Nameless Inversion, Tarfire)
-            // is NOT allowlisted: it was a real fix, not an intentional
-            // difference. The Kindred (formerly "Tribal") card type was
-            // removed from the game by the 2024 type-line errata (the seed
-            // type lines carry no Kindred/Tribal type), so the engine stopped
-            // stamping CardType.Tribal on these five factories. The only
-            // mechanical consumer was Emrakul, the Promised End's
-            // graveyard-card-type cost reducer, which under current rules must
-            // NOT count a (now non-existent) Tribal type; lords/tribal-matters
-            // effects key off creature SUBTYPES, never the removed card type.
-            // The cards' subtypes (Eldrazi / Faerie / Shapeshifter / Goblin)
-            // ride on the spell via the type line and are unaffected. (Tribal
-            // product decision — resolved in the semantic-parity-tail PR.)
         };
 
     internal sealed record ParityMismatch(string Name, string Field, string Expected, string Actual);
@@ -248,8 +233,7 @@ public class SemanticImplementationAuditTests
     // NOT added. The first report run surfaced 178 cards / 219 field mismatches,
     // a mix of (a) genuine factory bugs (wrong P/T, wrong mana value, wrong
     // subtypes — the Asmor class) and (b) systematic, arguably-legitimate
-    // categories the engine models on purpose: the removed "Tribal" type the
-    // engine still stamps (All Is Dust / Bitterblossom / Tarfire / …), Vehicles
+    // categories the engine models on purpose: Vehicles
     // modeled as Artifact,Creature, and artifact/enchantment lands. That set is
     // too large + noisy to gate honestly (it would be perpetually red), so per
     // the audit brief this is a report-only backlog. The targeted GATE lives in

@@ -63,15 +63,20 @@ public sealed class ScryfallCardFactory
         var parsed = TypeLineParser.Parse(entity.TypeLine);
         var manaCost = StripBraces(entity.ManaCost ?? "");
 
-        ICard card = PickPrimaryType(parsed.Types) switch
+        // The front face's types (CR 712.8a). A printed land creature (Dryad
+        // Arbor) is a creature object, as the deck builder makes it.
+        var front = TypeLineParser.Parse(entity.TypeLine.Split(" // ")[0]).Types;
+        var primary = front.Contains(CardType.Creature) ? CardType.Creature : PickPrimaryType(parsed.Types);
+
+        ICard card = primary switch
         {
             CardType.Creature => new Creature(
                 entity.Name, manaCost,
                 ParseStat(entity.Power), ParseStat(entity.Toughness),
                 parsed.Supertypes, parsed.Subtypes),
             CardType.Land => new Land(entity.Name, parsed.Supertypes, parsed.Subtypes),
-            CardType.Instant => new Instant(entity.Name, manaCost),
-            CardType.Sorcery => new Sorcery(entity.Name, manaCost),
+            CardType.Instant => new Instant(entity.Name, manaCost, parsed.Supertypes, parsed.Subtypes),
+            CardType.Sorcery => new Sorcery(entity.Name, manaCost, parsed.Supertypes, parsed.Subtypes),
             CardType.Enchantment => new Enchantment(entity.Name, manaCost, parsed.Supertypes, parsed.Subtypes),
             CardType.Artifact => new Artifact(entity.Name, manaCost, parsed.Supertypes, parsed.Subtypes),
             CardType.Planeswalker => new Planeswalker(
@@ -82,6 +87,14 @@ public sealed class ScryfallCardFactory
         };
 
         card.SetOwner(owner);
+
+        // CR 205.1b — every printed card type, not only the one that picked
+        // the runtime class (Kindred, an artifact creature's Artifact). A row
+        // built as its other face (a spell // land card, #3869) takes none.
+        if (card is Card typed && front.Contains(primary))
+        {
+            foreach (var type in front) typed.AddCardType(type);
+        }
 
         // CR 202.2c — when the Scryfall `colors` array carries colors that
         // the mana cost cannot account for (no mana cost at all → Dryad

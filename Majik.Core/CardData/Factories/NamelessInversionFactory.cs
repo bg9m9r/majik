@@ -27,12 +27,8 @@ namespace Majik.Core.CardData.Factories;
 ///   (<c>nameless-inversion.json</c>) via
 ///   <see cref="CardDefinitionLoader.FromEmbeddedResource"/> +
 ///   <see cref="CardDefinitionFactory.Build"/> — same JSON-first posture as
-///   <see cref="TarfireFactory"/> (the other former-Kindred instant in the
-///   pool). The printed type line is "Kindred Instant — Shapeshifter", but
-///   the Kindred (formerly "Tribal") card type was removed by the 2024
-///   type-line errata and the seed no longer carries it, so the JSON lists
-///   only <c>Instant</c> (Tribal product decision — see the semantic-parity
-///   -tail PR); the Shapeshifter subtype rides on the spell.
+///   <see cref="TarfireFactory"/>. The JSON lists <c>Instant</c> and
+///   <c>Kindred</c> (CR 308) with the Shapeshifter creature type.
 /// - <b>Changeling (CR 702.73 / 312)</b> — modelled as a
 ///   <see cref="KeywordAbility"/> marker plus the printed Shapeshifter base
 ///   subtype carried on the JSON shape. This is the v1 Changeling posture used
@@ -70,7 +66,7 @@ public static class NamelessInversionFactory
     public const int ToughnessDelta = -3;
 
     /// <summary>
-    /// Materialise the Kindred/Tribal Instant card shape from the embedded
+    /// Materialise the Kindred Instant card shape from the embedded
     /// JSON definition, then attach the Changeling keyword marker
     /// (CR 702.73 / 312). Resolve behaviour (+3/-3 + lose all creature types
     /// until end of turn) is built on demand via <see cref="BuildDefinition"/>,

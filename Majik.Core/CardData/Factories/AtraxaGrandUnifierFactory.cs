@@ -27,7 +27,7 @@ namespace Majik.Core.CardData.Factories;
 ///   battlefield. Resolution:
 ///     1. Peek up to top 10 cards of the controller's library.
 ///     2. For each <see cref="CardType"/> value (Artifact, Creature,
-///        Enchantment, Instant, Land, Planeswalker, Sorcery, Tribal),
+///        Enchantment, Instant, Land, Planeswalker, Sorcery, Kindred),
 ///        pick the first peeked card with that type and move it to hand.
 ///        A single card with multiple types (e.g. Artifact Creature) is
 ///        only ever taken once — once it leaves the peeked pool it can't
@@ -43,9 +43,7 @@ namespace Majik.Core.CardData.Factories;
 /// <see cref="CardType"/> enum predates that release and has no Battle
 /// entry. The iteration walks every <see cref="CardType"/> value the
 /// engine knows about — when Battle is added, Atraxa will pick a Battle
-/// from the peeked pool with no factory changes. Tribal is included in
-/// the iteration even though no modern card has it (CR 308 was removed
-/// in 2024) — it is harmless because no peeked card will match.
+/// from the peeked pool with no factory changes.
 ///
 /// ## Deferred (v1 gaps)
 /// - Reveal-event publication. The peeked cards are picked over directly;
