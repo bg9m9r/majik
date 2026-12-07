@@ -29,7 +29,7 @@ public sealed class ClonedGame
     public TurnState? TurnState { get; init; }
 
     /// <summary>
-    /// Fresh <see cref="ContinuousEffectsService"/> built for this sandbox,
+    /// The copy's own <see cref="ContinuousEffectsService"/>,
     /// containing re-registered sim-cloneable effects (e.g.
     /// <see cref="LordStaticEffect"/>) that were active on the live battlefield.
     /// Null when the original board had no live CES (no permanent had

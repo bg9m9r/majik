@@ -29,10 +29,10 @@ public static class GhostlyPrisonFactory
     public const string CardName = "Ghostly Prison";
     public const string PrintedManaCost = "{2}{W}";
 
-    /// <summary>The card shape only: the tax goes on scratch services that no
-    /// game reads. A game builds the card through <see cref="Create(CardBuildContext)"/>.</summary>
+    /// <summary>The card shape only: the tax goes on a detached game that
+    /// nobody plays. A game builds the card through <see cref="Create(CardBuildContext)"/>.</summary>
     public static Enchantment Create(Player owner) =>
-        Create(new CardBuildContext(owner, null, GameServices.Scratch()));
+        Create(new CardBuildContext(owner, null, GameBuilder.BuildDetached().Services));
 
     /// <summary>#3728 — the deck-build entry point: the tax goes on the game's
     /// attack restrictions while the enchantment is on the battlefield.</summary>

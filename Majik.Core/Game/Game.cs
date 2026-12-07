@@ -3,10 +3,9 @@ using Majik.Core.Players;
 namespace Majik.Core.Game;
 
 /// <summary>
-/// One game: its players, its services and its options. Live games are built by
-/// <see cref="GameBuilder"/>; the bot's <see cref="Simulation.SandboxGame"/>
-/// still makes its copy by hand (#4508). Every seated player reaches it through
-/// <see cref="Player.Game"/>.
+/// One game: its players, its services and its options. Built only by
+/// <see cref="GameBuilder"/>, be it live, a simulated copy (the bot's search) or
+/// detached. Every seated player reaches it through <see cref="Player.Game"/>.
 /// </summary>
 public sealed class Game
 {

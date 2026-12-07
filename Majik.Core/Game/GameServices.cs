@@ -15,8 +15,8 @@ namespace Majik.Core.Game;
 /// (<see cref="CardData.SpellTemplates.SpellBindContext.For"/>) and the driver
 /// are all given, so a card built for a game, a spell cast in it and the loop
 /// that runs it see the same services. <see cref="GameBuilder"/> composes one
-/// per <see cref="Game"/>; <see cref="Simulation.SandboxGame"/> still composes
-/// its own (#4508).
+/// per <see cref="Game"/>, whether the game is live, a simulated copy or
+/// detached.
 /// </summary>
 public sealed class GameServices
 {
@@ -35,6 +35,7 @@ public sealed class GameServices
         LandDropTracker landDrops,
         Majik.Core.Players.ControlPlayerRegistry controlPlayers,
         ExtraTurnQueue extraTurns,
+        PriorityManager priority,
         ICardRepository? cards)
     {
         Effects = effects;
@@ -51,6 +52,7 @@ public sealed class GameServices
         LandDrops = landDrops;
         ControlPlayers = controlPlayers;
         ExtraTurns = extraTurns;
+        Priority = priority;
         Cards = cards;
     }
 
@@ -86,31 +88,14 @@ public sealed class GameServices
     /// for a game of hand-made cards.</summary>
     public ICardRepository? Cards { get; }
 
-    private PriorityManager? _priority;
-
-    /// <summary>CR 117 — priority between the seated players. Every
-    /// <see cref="Game"/> has one; <see cref="Scratch"/> services seat no
-    /// player and have none.</summary>
-    public PriorityManager Priority => _priority
-        ?? throw new InvalidOperationException("These services belong to no game: no player is seated, so there is no priority.");
-
-    /// <summary>Priority needs the players, and a simulated copy's players are
-    /// cloned against the copy's services, so it is set once they exist.</summary>
-    internal void SeatPriority(PriorityManager priority)
-    {
-        ArgumentNullException.ThrowIfNull(priority);
-        if (_priority is not null) throw new InvalidOperationException("Priority is already seated.");
-        _priority = priority;
-    }
+    /// <summary>CR 117 — priority between the game's players.</summary>
+    public PriorityManager Priority { get; }
 
     /// <summary>
-    /// A self-contained set of fresh services for building a card outside a
-    /// running game (the bot's determinization sampler). Nothing registered
-    /// on them reaches a live game.
+    /// For tests that give the services a roster of their own players, who are
+    /// seated in no game (#4513 moves them to a built game and deletes this).
+    /// Engine code uses <see cref="GameBuilder.BuildDetached"/>.
     /// </summary>
-    public static GameServices Scratch(Func<IReadOnlyList<Player>>? players = null)
-    {
-        var list = players ?? (() => Array.Empty<Player>());
-        return GameBuilder.ComposeServices(() => list(), list, cards: null);
-    }
+    internal static GameServices Scratch(Func<IReadOnlyList<Player>>? players = null) =>
+        GameBuilder.ComposeServices(players ?? (() => Array.Empty<Player>()), cards: null);
 }

@@ -67,6 +67,8 @@ public sealed class SimulatedGamesShareNothingWithTheLiveGameTests(ITestOutputHe
         var sandbox = SandboxGame.From(live, new GameRandom(1),
             p => new Majik.Bot.BotPlayerAgent(p, new Majik.Bot.BotConfig(botDeck, RandomSeed: 1)), cardRepo: Repo);
         var copy = sandbox.State.Players;
+        // #4508: the copy's services are a live game's, composed again.
+        ServiceGraph.ShouldMatch(sandbox.Game.Services, f.Services);
         // A library card is bound when first needed (Card.RebindBehaviourWhenNeeded);
         // bind them all, as the copy would on first use, and check the result.
         foreach (var p in copy)
