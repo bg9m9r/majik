@@ -11,7 +11,7 @@ namespace Majik.Core.Cards;
 /// Base card implementation.
 /// Encapsulates card state and uses value objects.
 /// </summary>
-public class Card : ICard
+public partial class Card : ICard
 {
     private ZoneType _zone;
     private Player? _controller;
@@ -49,10 +49,11 @@ public class Card : ICard
     public Guid InstanceId { get; } = Majik.Core.Game.DeterministicIdScope.NewId();
     /// <summary>The card's name. While the card is a spell cast as one of
     /// its faces (a split card's half, a fused split card, an adventure), the
-    /// face's name (CR 709.3a, 715.3b); a split card elsewhere has both
-    /// halves' names, "Wear // Tear" (CR 709.4a); otherwise
-    /// <see cref="PrintedName"/>.</summary>
-    public string Name => _castFace?.Name ?? SplitSpec?.Name ?? PrintedName;
+    /// face's name (CR 709.3a, 715.3b); a transforming card has the name of
+    /// the face that is up (CR 712.8d-e, <see cref="UpBackFace"/>); a split
+    /// card elsewhere has both halves' names, "Wear // Tear"
+    /// (CR 709.4a); otherwise <see cref="PrintedName"/>.</summary>
+    public string Name => _castFace?.Name ?? TransformingFaceName ?? SplitSpec?.Name ?? PrintedName;
 
     /// <summary>The name this card object was built with, whatever face it is
     /// being cast as: the key for card data and definition lookups. A split
@@ -61,14 +62,16 @@ public class Card : ICard
 
     /// <summary>The mana cost. While cast as a face, the face's (CR 709.3a,
     /// 715.3b); off the stack, a split card's is both halves' combined
-    /// (CR 709.4b); otherwise the printed cost.</summary>
-    public string ManaCost => _castFace?.ManaCostText ?? _splitCombinedCost?.Text ?? _printedManaCost;
+    /// (CR 709.4b); back face up, one carrying only the front face's mana
+    /// value (CR 712.8e); otherwise the printed cost.</summary>
+    public string ManaCost => _castFace?.ManaCostText ?? BackFaceUpCost?.Text ?? _splitCombinedCost?.Text ?? _printedManaCost;
 
     /// <summary>The mana cost as a client shows it. Off the stack a split card
     /// shows both halves' costs, "{1}{R} // {W}" (CR 709.4a); the cost the
     /// rules use (<see cref="ManaCost"/>) is their total (CR 709.4b).</summary>
     public string DisplayManaCost =>
-        _castFace is null && SplitSpec is { } split
+        _castFace is null && UpBackFace is not null ? "" // a back face prints no mana cost
+        : _castFace is null && SplitSpec is { } split
             ? $"{split.Left.Cost.ToBraceString()} // {split.Right.Cost.ToBraceString()}"
             : ManaCost;
 
@@ -166,7 +169,7 @@ public class Card : ICard
     /// The mana cost as a value object.
     /// </summary>
     public ValueObjects.ManaCost ManaCostValue =>
-        _castFace?.ManaCost ?? _splitCombinedCost?.Value ?? _printedManaCostValue;
+        _castFace?.ManaCost ?? BackFaceUpCost?.Value ?? _splitCombinedCost?.Value ?? _printedManaCostValue;
 
     // Cached AsReadOnly wrappers — ReadOnlyCollection is a LIVE view over the
     // backing list (later mutations remain visible through it), but each
@@ -180,17 +183,17 @@ public class Card : ICard
     /// <summary>
     /// The card types (cards can have multiple types).
     /// </summary>
-    public IReadOnlyList<CardType> CardTypes => _castFace?.CardTypes ?? EffectiveCardTypes();
+    public IReadOnlyList<CardType> CardTypes => _castFace?.CardTypes ?? UpBackFace?.Types ?? EffectiveCardTypes();
 
     /// <summary>
     /// The card supertypes.
     /// </summary>
-    public IReadOnlyList<CardSupertype> Supertypes => _castFace != null ? Array.Empty<CardSupertype>() : (_supertypesView ??= _supertypes.AsReadOnly());
+    public IReadOnlyList<CardSupertype> Supertypes => _castFace != null ? Array.Empty<CardSupertype>() : UpBackFace?.Supertypes ?? (_supertypesView ??= _supertypes.AsReadOnly());
 
     /// <summary>
     /// The card subtypes.
     /// </summary>
-    public IReadOnlyList<CardSubtype> Subtypes => _castFace?.Subtypes ?? EffectiveSubtypes();
+    public IReadOnlyList<CardSubtype> Subtypes => _castFace?.Subtypes ?? UpBackFace?.Subtypes ?? EffectiveSubtypes();
     
     public Player? Owner { get; internal set; }
 
@@ -1987,10 +1990,8 @@ public class Card : ICard
     /// exposes <see cref="Majik.Core.CardData.MDFCs.MdfcState.Transform"/>
     /// to flip between them. Null on single-faced cards.
     ///
-    /// v1 is a thin attachment — flipping the state does not yet swap the
-    /// runtime characteristics on the underlying Card object (full Layer 0
-    /// per-face characteristic-replacement is deferred). It is the
-    /// canonical observation surface for "is this card transformed?".
+    /// A transforming card supplies its back face's characteristics; while it
+    /// is up the card reports them (<see cref="UpBackFace"/>).
     /// </summary>
     public Majik.Core.CardData.MDFCs.MdfcState? MdfcState
     {
@@ -2006,11 +2007,12 @@ public class Card : ICard
             // Card.ActiveEffects lives on Permanent. Idempotent / null-safe.
             if (value != null && this is Permanent perm)
             {
-                value.OnTransformed = () =>
+                value.OnFaceChanged = () =>
                 {
                     perm.ActiveEffects?.BumpGeneration();
                     SyncTransientLoyalty(perm, value);
                 };
+                AttachBackFaceKeywords(value);
                 // CR 711 — seed/clear the transient loyalty body for the
                 // INITIAL face too (a permanent that enters already on its
                 // planeswalker back, or has its state attached after a flip).
@@ -2290,6 +2292,7 @@ public class Card : ICard
         // v1-deferrals backface-loyalty-not-copied-on-cloneforsim).
         // preserves: _backFaceLoyaltyAbilities (back-face loyalty detach ledger).
         _backFaceLoyaltyAbilities.AddRange(src._backFaceLoyaltyAbilities);
+        CopyFaceStateFrom(src); // before MdfcState: its setter must not re-add the keywords
 
         // CR 711 — transform/MDFC face tracker. Thread the face STATE across the
         // clone boundary so a sim clone (the MCTS determinized search) can model
@@ -2463,6 +2466,8 @@ public class Card : ICard
         get
         {
             if (_pendingBehaviour is not null) MaterializeBehaviour();
+            if (HiddenFaceAbilities is { } hidden)
+                return _abilities.Where(a => !hidden.Contains(a)).ToList().AsReadOnly();
             return _abilitiesView ??= _abilities.AsReadOnly();
         }
     }
@@ -2659,10 +2664,10 @@ public class Card : ICard
 
     /// <summary>The printed card types, without any an off-battlefield ability
     /// grants (<see cref="CardTypes"/> includes those off the battlefield).</summary>
-    public IReadOnlyList<CardType> PrintedCardTypes => _cardTypesView ??= _cardTypes.AsReadOnly();
+    public IReadOnlyList<CardType> PrintedCardTypes => UpBackFace?.Types ?? (_cardTypesView ??= _cardTypes.AsReadOnly());
 
     /// <summary>The printed subtypes; see <see cref="PrintedCardTypes"/>.</summary>
-    public IReadOnlyList<CardSubtype> PrintedSubtypes => _subtypesView ??= _subtypes.AsReadOnly();
+    public IReadOnlyList<CardSubtype> PrintedSubtypes => UpBackFace?.Subtypes ?? (_subtypesView ??= _subtypes.AsReadOnly());
 
     /// <summary>Subtype companion to <see cref="EffectiveCardTypes"/>.</summary>
     private IReadOnlyList<CardSubtype> EffectiveSubtypes()
@@ -2676,6 +2681,7 @@ public class Card : ICard
     {
         // CR 709.3a / 715.3b — a spell cast as a face has only its types.
         if (_castFace is { } face) return face.CardTypes.Contains(type);
+        if (UpBackFace is { } back) return back.Types.Contains(type);
         if (_cardTypes.Contains(type)) return true;
         // CR 604.3 — a characteristic-defining ability that grants extra types
         // only while the card is NOT on the battlefield (e.g. Grist, the Hunger
@@ -2690,12 +2696,13 @@ public class Card : ICard
     public bool HasSupertype(CardSupertype supertype)
     {
         if (_castFace != null) return false;
-        return _supertypes.Contains(supertype);
+        return Supertypes.Contains(supertype);
     }
 
     public bool HasSubtype(CardSubtype subtype)
     {
         if (_castFace is { } face) return face.Subtypes.Contains(subtype);
+        if (UpBackFace is { } back) return back.Subtypes.Contains(subtype);
         if (_subtypes.Contains(subtype)) return true;
         // CR 604.3 — see HasType. Off-battlefield CDAs may also grant subtypes
         // (Grist is an Insect off the battlefield). Same cheap short-circuit.

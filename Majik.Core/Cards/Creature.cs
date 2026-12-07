@@ -19,7 +19,7 @@ public class Creature : Permanent
     /// </summary>
     public int BasePower
     {
-        get => _basePower;
+        get => UpBackFace is { IsCreature: true } back ? back.Power : _basePower; // CR 712.8e
         set
         {
             if (value < 0)
@@ -38,7 +38,7 @@ public class Creature : Permanent
     /// </summary>
     public int BaseToughness
     {
-        get => _baseToughness;
+        get => UpBackFace is { IsCreature: true } back ? back.Toughness : _baseToughness;
         set
         {
             if (value < 0)

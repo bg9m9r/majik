@@ -94,10 +94,19 @@ public static class AjaniNacatlPariahFactory
         card.SetOwner(owner);
         card.SetController(owner);
 
-        // CR 711 — attach the DFC face-tracker so callers can observe the
-        // active face. Starts on the front face (Ajani, Nacatl Pariah);
-        // transform() flips IsBackFace.
-        card.MdfcState = new MdfcState(FrontName, BackName);
+        // CR 712 — the face tracker, front face up, with what the card is
+        // while its back face is up (CR 712.8e): Ajani, Nacatl Avenger.
+        card.MdfcState = new MdfcState(FrontName, BackName,
+            new BackFaceCharacteristics(
+                name: BackName,
+                isCreature: false,
+                power: 0,
+                toughness: 0,
+                types: new[] { CardType.Planeswalker },
+                subtypes: new[] { CardSubtype.Ajani },
+                supertypes: new[] { CardSupertype.Legendary },
+                colors: new[] { Majik.Core.ValueObjects.ManaColor.Red, Majik.Core.ValueObjects.ManaColor.White },
+                loyalty: 2));
 
 
         // CR 500.4 / CR 603.1 — "At the beginning of your end step, you may
@@ -140,7 +149,7 @@ public static class AjaniNacatlPariahFactory
             effects: new IEffect[] { transformEffect },
             activeZones: new[] { ZoneType.Battlefield });
 
-        card.AddAbility(endStepTransform);
+        card.AddFrontFaceAbility(endStepTransform);
         triggers?.RegisterTriggeredAbility(endStepTransform);
 
         return card;
