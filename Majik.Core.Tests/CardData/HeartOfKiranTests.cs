@@ -32,12 +32,11 @@ public class HeartOfKiranTests
 
         c.Name.Should().Be("Heart of Kiran");
         c.HasType(CardType.Artifact).Should().BeTrue();
-        c.HasType(CardType.Creature).Should().BeTrue(
-            "the v1 vehicle shell is a creature (bg9m9r/majik#4056)");
+        c.HasType(CardType.Creature).Should().BeFalse(
+            "CR 301.7: a Vehicle is not a creature until it is crewed");
         c.HasSupertype(CardSupertype.Legendary).Should().BeTrue();
         c.HasSubtype(CardSubtype.Vehicle).Should().BeTrue();
-        c.BasePower.Should().Be(4);
-        c.BaseToughness.Should().Be(4);
+        c.PrintedPowerToughness.Should().Be((4, 4));
         c.ManaCost.Should().Be("{2}");
     }
 
@@ -46,7 +45,7 @@ public class HeartOfKiranTests
     {
         var c = NamedCardFactory.Create("Heart of Kiran", _alice);
 
-        c.Should().BeOfType<Creature>();
+        c.Should().BeOfType<Artifact>();
         c.Name.Should().Be("Heart of Kiran");
         c.HasSupertype(CardSupertype.Legendary).Should().BeTrue();
         c.HasSubtype(CardSubtype.Vehicle).Should().BeTrue();

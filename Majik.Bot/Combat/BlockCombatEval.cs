@@ -59,8 +59,8 @@ internal static class BlockCombatEval
     /// (blocker-name→attacker-name pairs), preventing duplicate candidates.
     /// </summary>
     public static IReadOnlyList<BlockPlan> EnumeratePlans(
-        IReadOnlyList<Creature> attackers,
-        IReadOnlyList<Creature> eligibleBlockers)
+        IReadOnlyList<Permanent> attackers,
+        IReadOnlyList<Permanent> eligibleBlockers)
     {
         var seen = new HashSet<string>(StringComparer.Ordinal);
         var plans = new List<BlockPlan>();
@@ -124,7 +124,7 @@ internal static class BlockCombatEval
     /// </summary>
     public static BlockPlan PickBest(
         IReadOnlyList<BlockPlan> candidates,
-        IReadOnlyList<Creature> attackers,
+        IReadOnlyList<Permanent> attackers,
         int defenderLife,
         ArchetypeWeights weights)
     {
@@ -174,7 +174,7 @@ internal static class BlockCombatEval
     /// </summary>
     private static double ScorePlan(
         BlockPlan plan,
-        IReadOnlyList<Creature> allAttackers,
+        IReadOnlyList<Permanent> allAttackers,
         int defenderLife,
         ArchetypeWeights weights)
     {
@@ -192,19 +192,19 @@ internal static class BlockCombatEval
             if (!blockersByAttackerId.TryGetValue(att.InstanceId, out var stackedBlockers)
                 || stackedBlockers.Count == 0)
             {
-                unblockedDamage += att.Power;
+                unblockedDamage += att.GetEffectivePower();
                 continue;
             }
 
             // Sum blocker power to check if attacker dies.
             int totalBlockerPower = stackedBlockers.Sum(b => b.GetEffectivePower());
-            bool attackerDies = totalBlockerPower >= att.Toughness;
+            bool attackerDies = totalBlockerPower >= att.GetEffectiveToughness();
             if (attackerDies)
-                attackersKilledPower += att.Power + att.Toughness;
+                attackersKilledPower += att.GetEffectivePower() + att.GetEffectiveToughness();
 
             // Attacker's power is distributed across blockers (optimal for
             // attacker = maximise kills). Use ascending toughness ordering.
-            int remaining = att.Power;
+            int remaining = att.GetEffectivePower();
             foreach (var blk in stackedBlockers.OrderBy(b => b.GetEffectiveToughness()))
             {
                 if (remaining >= blk.GetEffectiveToughness())
@@ -221,7 +221,7 @@ internal static class BlockCombatEval
 
         // Score from defender's POV: life saved - board cost + board gain.
         // "Life saved" = damage prevented vs no-block baseline.
-        int totalAttackPower = allAttackers.Sum(a => a.Power);
+        int totalAttackPower = allAttackers.Sum(a => a.GetEffectivePower());
         int damagePrevented = totalAttackPower - unblockedDamage;
 
         // Near-lethal scaling: the value of preventing damage scales with how
