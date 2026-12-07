@@ -60,6 +60,15 @@ public static class KeywordBinder
             : CrewAndSaddle.Saddle(card, controller, needed));
     }
 
+    private static void BindNinjutsu(Permanent card, Player controller, PrintedKeyword kw)
+    {
+        var commander = kw.Name.Equals(Ninjutsu.CommanderKeyword, StringComparison.OrdinalIgnoreCase);
+        if (!commander && !kw.Name.Equals(Ninjutsu.Keyword, StringComparison.OrdinalIgnoreCase)) return;
+        // A ninjutsu cost that is not mana alone is not bound.
+        if (kw.Parameter is not { } printed || !printed.StartsWith('{') || Ninjutsu.Of(card) is not null) return;
+        card.AddAbility(Ninjutsu.Build(card, card.Owner ?? controller, Majik.Core.ValueObjects.ManaCost.Parse(printed), commander));
+    }
+
     /// <summary>The keywords <paramref name="entity"/> prints.</summary>
     public static IReadOnlyList<PrintedKeyword> PrintedKeywords(CardEntity entity)
     {
@@ -122,6 +131,11 @@ public static class KeywordBinder
             // abilities, bound for every card that prints them.
             if (card is Permanent crewed && kw.Arg is { } needed)
                 BindCrewOrSaddle(crewed, entity, controller, kw.Name, needed);
+
+            // #4166 — CR 702.49a: ninjutsu is an activated ability that works
+            // from the hand, bound for every card that prints it (Kaito, Bane
+            // of Nightmares is a planeswalker).
+            if (card is Permanent ninja) BindNinjutsu(ninja, controller, kw);
 
             if (BuiltCard.AsCreature(card) is not { } creature) continue;
             RemoveDeadKeywordTriggers(card, kw.Name, effects);

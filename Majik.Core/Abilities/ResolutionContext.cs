@@ -114,6 +114,11 @@ public sealed record ResolutionContext(
     /// anything else.</summary>
     public Majik.Core.Costs.SacrificeRecord? CostSacrifice { get; init; }
 
+    /// <summary>The attacking creature the resolving activated ability's cost
+    /// returned to its owner's hand (ninjutsu, CR 702.49c); null for anything
+    /// else.</summary>
+    public Majik.Core.Costs.ReturnedAttacker? CostReturn { get; init; }
+
     /// <summary>
     /// CR 608.2h — <paramref name="card"/> as the object this resolution is
     /// about: live while it is still that object, otherwise its last known
