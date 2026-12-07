@@ -45,6 +45,9 @@ public sealed class MutableFieldTripwireTests
             "_exiledFaceDown",                      // COPIED (CR 406.3 face-down exile flag; FaceDownExileTests.ASimulationClone_KeepsTheFlag_WithItsLookersRemapped).
             "_faceDownLookers",                     // COPIED + RELINKED (players remapped in Card.RelinkReferences).
             "_backFaceLoyaltyAbilities",            // COPIED (AddRange — back-face loyalty DETACH LEDGER; sub-refs of _abilities, shared refs so a flip-back in sim detaches exactly these). Pairs with _mdfcState SKIPPED-DEFER.
+            "_frontFaceAbilities",                  // COPIED (CopyFaceStateFrom: a new set of the same ability refs; CR 712.8d)
+            "_backFaceAbilities",                   // COPIED (CopyFaceStateFrom, as above; CR 712.8e)
+            "_leftWithBackFaceUp",                  // COPIED (CopyFaceStateFrom)
             "_cardTypes",                           // COPIED (AddRange — definition)
             "_controller",                          // COPIED (set null; re-linked via RelinkReferences)
             "_pendingBehaviour",                    // NOT COPIED: set on a copy by GameStateCloner pass 2d (#4148), the copy's own rebinder until first use
@@ -166,7 +169,7 @@ public sealed class MutableFieldTripwireTests
 
             // ── auto-property backing fields (normalized) ────────────────────
             "BlitzWasPaid",             // COPIED (BlitzWasPaid = src.BlitzWasPaid)
-            "CharacteristicPowerToughness", // SHARED-IMMUT (CR 604.3 definition; its evaluators capture no game state, #4432)
+            "_definedPowerToughness",       // SHARED-IMMUT (CR 604.3 definition; its evaluators capture no game state, #4432)
             "CanAttackAsThoughItDidntHaveDefenderThisTurn", // COPIED (= src.CanAttackAsThoughItDidntHaveDefenderThisTurn)
             "EvokeWasPaid",             // COPIED (EvokeWasPaid = src.EvokeWasPaid)
             "IsCommander",              // COPIED (IsCommander = src.IsCommander)

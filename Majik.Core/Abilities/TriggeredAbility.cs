@@ -78,7 +78,8 @@ public class TriggeredAbility : ITriggeredAbility
     /// <summary>True iff this trigger's ability is currently present on its
     /// object (its <see cref="ActiveWhen"/> face/state gate passes, or there is
     /// no gate). Reads the live face state each call — no caching.</summary>
-    public bool IsActiveFace() => ActiveWhen?.Invoke() ?? true;
+    public bool IsActiveFace() => (ActiveWhen?.Invoke() ?? true)
+        && (Source is not Card card || card.IsOnUpFace(this));
 
     /// <summary>
     /// Targeting requests that the controller's agent must satisfy when the
@@ -505,14 +506,19 @@ public class TriggeredAbility : ITriggeredAbility
             return false;
         }
 
-        if (Source is ICard card && !ActiveZones.Contains(card.Zone) && !LooksBackAtItsOwnLeave(e, card))
+        var looksBack = Source is ICard leaver && LooksBackAtItsOwnLeave(e, leaver);
+        if (Source is ICard card && !ActiveZones.Contains(card.Zone) && !looksBack)
         {
             return false;
         }
 
         // CR 711.3 — the ability isn't on the object while its face/state gate
         // is false (e.g. a front-face trigger on a back-face-up transform DFC).
-        if (!IsActiveFace())
+        // A leaves-the-battlefield ability looks back at the face that was up
+        // as its source left (CR 603.10a).
+        if (looksBack && Source is Card left
+                ? !((ActiveWhen?.Invoke() ?? true) && left.WasOnFaceAsItLeft(this))
+                : !IsActiveFace())
         {
             return false;
         }

@@ -278,9 +278,11 @@ public static class StateSnapshotter
         var colorSet = colors.ToHashSet();
         var supertypes = layered?.Supertypes.AsEnumerable() ?? card.Supertypes;
         var subtypes = layered?.Subtypes.AsEnumerable() ?? card.Subtypes;
+        // A creature-front card transformed into a planeswalker carries its
+        // loyalty too (CR 306.5b, 712.8e).
         int? loyalty = card is Planeswalker pw
             ? (card.Zone == ZoneType.Battlefield ? pw.Loyalty : pw.StartingLoyalty)
-            : null;
+            : card is Permanent { Zone: ZoneType.Battlefield } walker ? walker.GetEffectiveLoyalty() : null;
         return new Characteristics(
             ColorOrder.Where(colorSet.Contains).Select(c => c.ToString()).ToList(),
             supertypes.Select(s => s.ToString()).ToList(),
@@ -379,8 +381,12 @@ public static class StateSnapshotter
 
         if (card is Creature c)
         {
-            power = c.Power;
-            toughness = c.Toughness;
+            // Not a creature on its back face (a planeswalker, CR 712.8e): no P/T.
+            if (c.UpBackFace is not { IsCreature: false })
+            {
+                power = c.Power;
+                toughness = c.Toughness;
+            }
         }
         // CR 613.1c / 613.7b — an animated land / manland is NOT a Creature
         // runtime instance (it stays a Land/Artifact), so the branch above
