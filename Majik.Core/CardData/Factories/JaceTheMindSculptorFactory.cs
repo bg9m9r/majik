@@ -118,7 +118,7 @@ public static class JaceTheMindSculptorFactory
     /// null — the -1 clause no-ops.</param>
     public static Planeswalker Create(
         Player owner,
-        Func<IReadOnlyList<Player>>? targetPlayerResolver,
+        Func<Player?>? targetPlayerResolver,
         Func<IReadOnlyList<Creature>>? targetCreatureResolver)
     {
         ArgumentNullException.ThrowIfNull(owner);
@@ -161,7 +161,7 @@ public static class JaceTheMindSculptorFactory
                     var target = (rc.ChosenTargets.Count > 0 && rc.ChosenTargets[0].Count > 0
                         ? rc.ChosenTargets[0][0] as Player
                         : null)
-                        ?? targetPlayerResolver?.Invoke()?.FirstOrDefault();
+                        ?? targetPlayerResolver?.Invoke();
                     if (target == null) return default;
                     var top = target.Zones.Library.GetCards().FirstOrDefault();
                     if (top == null) return default;
@@ -281,7 +281,7 @@ public static class JaceTheMindSculptorFactory
                     var target = (rc.ChosenTargets.Count > 0 && rc.ChosenTargets[0].Count > 0
                         ? rc.ChosenTargets[0][0] as Player
                         : null)
-                        ?? targetPlayerResolver?.Invoke()?.FirstOrDefault();
+                        ?? targetPlayerResolver?.Invoke();
                     if (target == null) return default;
 
                     // 1. Bulk move library → exile. Snapshot first (GetCards

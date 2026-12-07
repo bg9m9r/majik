@@ -835,12 +835,12 @@ public static class CardDefRuntime
             case ResolveEffectKind.GainLife:
                 return new Effect(
                     $"{def.Name}: gain {step.IntArg} life",
-                    () => controller.GainLife(step.IntArg));
+                    () => Fx.GainLife(controller, step.IntArg));
 
             case ResolveEffectKind.LoseLife:
                 return new Effect(
                     $"{def.Name}: lose {step.IntArg} life",
-                    () => controller.LoseLife(step.IntArg));
+                    () => Fx.LoseLife(controller, step.IntArg));
 
             case ResolveEffectKind.Counter:
                 return Effect.WithContext(
@@ -1827,7 +1827,7 @@ public static class CardDefRuntime
         var amount = def.Amount;
         return new Effect(
             $"{card.Name}: gain {amount} life",
-            () => controller.GainLife(amount));
+            () => Fx.GainLife(controller, amount));
     }
 
     private static IEffect BuildGainEnergySelfEffect(GainEnergySelfEffectDef def, ICard card, Player controller)
@@ -2002,7 +2002,15 @@ public static class CardDefRuntime
                     pick = eligible.Count > 0 ? eligible[0] : null;
                 }
 
-                if (pick != null)
+                if (pick == null) return;
+
+                // The zone service announces the move, so "cards leave your
+                // graveyard" triggers (Dredger's Insight's own) see it.
+                if (ZoneServiceRegistry.Get(controller) is { } zones)
+                {
+                    zones.MoveCard(pick, ZoneType.Graveyard, ZoneType.Hand, controller);
+                }
+                else
                 {
                     controller.Zones.Graveyard.RemoveCard(pick);
                     controller.Zones.Hand.AddCard(pick);
@@ -2040,6 +2048,7 @@ public static class CardDefRuntime
                     label: $"{card.Name}: card to put into your hand",
                     pickedDestination: ZoneType.Hand,
                     restDestination: ZoneType.Graveyard,
+                    reveals: false,
                     sourceTag: $"look-top-{amount}-one-to-hand-rest-to-graveyard")
                     .ConfigureAwait(false);
             });
@@ -2192,7 +2201,7 @@ public static class CardDefRuntime
                 if (live is ICard target && TargetFilters.Matches(filter, target))
                 {
                     Fx.MoveToExile(target);
-                    controller.GainLife(amount);
+                    Fx.GainLife(controller, amount);
                 }
                 return ValueTask.CompletedTask;
             });

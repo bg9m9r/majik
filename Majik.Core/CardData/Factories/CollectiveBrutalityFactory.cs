@@ -8,6 +8,7 @@ using Majik.Core.Events;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Primitives;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -289,7 +290,7 @@ public static class CollectiveBrutalityFactory
             // Thoughtseize's fizzle posture).
             if (resolver(slot[0]) is not Player victim) return;
 
-            victim.LoseLife(DrainAmount);   // CR 119.3
-            caster.GainLife(DrainAmount);   // CR 119.3
+            Fx.LoseLife(victim, DrainAmount);   // CR 119.3
+            Fx.GainLife(caster, DrainAmount);   // CR 119.3
         });
 }

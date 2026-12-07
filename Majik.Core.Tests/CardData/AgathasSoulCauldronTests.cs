@@ -3338,11 +3338,8 @@ public class AgathasSoulCauldronTests
             stack: _game.Services.Stack);
         await sweep.ResolveAsync(agent: null, game: game);
 
-        ExpectedFailure.Because(4753, () =>
-        {
-            bob.Zones.Graveyard.GetCards().Should().Contain(bobBear,
-                "the re-homed sweep destroys the mv-2 permanent whose controller the BEARER damaged this turn");
-        });
+        bob.Zones.Graveyard.GetCards().Should().Contain(bobBear,
+            "the re-homed sweep destroys the mv-2 permanent whose controller the BEARER damaged this turn");
     }
 
     [Fact]

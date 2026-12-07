@@ -4,6 +4,7 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Domain.DomainEvents;
 using Majik.Core.Effects;
 using Majik.Core.Events;
+using Majik.Core.Primitives;
 using Majik.Core.Zones;
 
 namespace Majik.Core.Players;
@@ -333,7 +334,7 @@ public sealed class RingState
                     {
                         if (ReferenceEquals(p, _owner)) continue;
                         if (p.HasLost) continue;
-                        p.LoseLife(3);
+                        Fx.LoseLife(p, 3);
                     }
                 }),
             },

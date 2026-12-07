@@ -53,28 +53,14 @@ namespace Majik.Core.CardData.Factories;
 ///   +1/+1 counter on it. The membership filter is a live read of each
 ///   candidate's counter bag every layer pass, so flying appears the moment a
 ///   creature gains a +1/+1 counter and lifts when its last +1/+1 counter is
-///   removed (CR 121.4 / 122.6). Registered only when a
-///   <see cref="ContinuousEffectsService"/> is supplied.
+///   removed (CR 121.4 / 122.6). Made as the Falconer enters the battlefield
+///   and gone as it leaves (CR 611.3a).
 ///
-/// ## Wiring overloads
+/// ## Entry points
 ///
-/// - <see cref="Create(Player)"/> — shape only. The team-flying static is NOT
-///   registered (no continuous-effects service). The Outlast ability is attached
-///   structurally and resolves correctly (counter placement via the direct
-///   <see cref="CountersService.Add"/> fallthrough). This is the overload
-///   <see cref="NamedCardFactory"/> dispatches to.
-/// - <see cref="Create(Player, ContinuousEffectsService?, ReplacementBus?, IEventBus?)"/>
-///   — fully wired. The team-flying static registers with the layer system; the
-///   Outlast counter placement routes through the replacement bus + publishes
-///   <see cref="CounterAddedEvent"/>.
-///
-/// ## Deferred (v1 gaps)
-///
-/// - <b>LTB unregister</b>: the registered <see cref="AbzanFalconerFlyingEffect"/>
-///   stays on the <see cref="ContinuousEffectsService"/> across zone changes;
-///   <see cref="AbzanFalconerFlyingEffect.IsActive"/> short-circuits when the
-///   Falconer isn't on the battlefield so the team grant lifts correctly (same
-///   posture as <see cref="WardenOfTheInnerSkyFactory"/>).
+/// - <see cref="Create(CardBuildContext)"/> — what a game builds: everything.
+/// - <see cref="Create(Player)"/> — the shape and Outlast; the static needs a
+///   game.
 /// </summary>
 [CardName("Abzan Falconer")]
 public static class AbzanFalconerFactory
@@ -88,34 +74,19 @@ public static class AbzanFalconerFactory
     private static readonly CardDefinition Definition =
         CardDefinitionLoader.FromEmbeddedResource(Slug);
 
-    /// <summary>
-    /// Construct Abzan Falconer with no live wiring. The team-flying static is
-    /// NOT registered (no continuous-effects service); the Outlast activated
-    /// ability is attached structurally (it resolves correctly when its effects
-    /// are executed directly). Suitable for shape / dispatcher tests. This is
-    /// the overload <see cref="NamedCardFactory"/> dispatches to.
-    /// </summary>
-    public static Creature Create(Player owner) =>
-        Create(owner, continuousEffects: null, replacements: null, eventBus: null);
+    /// <summary>Abzan Falconer as a game builds it.</summary>
+    public static Creature Create(CardBuildContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        var card = Create(ctx.Owner);
+        // CR 613.1f / 702.9 — "Each creature you control with a +1/+1 counter on
+        // it has flying", while the Falconer is on the battlefield (CR 611.3a).
+        ctx.ContinuousEffectWhileOnBattlefield(card, () => new AbzanFalconerFlyingEffect(card));
+        return card;
+    }
 
-    /// <summary>
-    /// Construct Abzan Falconer with optional runtime services.
-    /// </summary>
-    /// <param name="owner">Card owner / initial controller.</param>
-    /// <param name="continuousEffects">Layers service the counter-gated
-    /// team-flying static registers against. Pass null to skip the static
-    /// (shape-only).</param>
-    /// <param name="replacements">ReplacementBus. When supplied the Outlast
-    /// +1/+1 counter placement routes through <see cref="CountersService.Add"/>
-    /// so Hardened Scales / Doubling Season can rewrite the count (CR 614).</param>
-    /// <param name="eventBus">EventBus. When supplied the Outlast counter
-    /// placement publishes <see cref="CounterAddedEvent"/> so counters-matter
-    /// payoffs (and the team-flying static's live read) pick it up.</param>
-    public static Creature Create(
-        Player owner,
-        ContinuousEffectsService? continuousEffects,
-        ReplacementBus? replacements = null,
-        IEventBus? eventBus = null)
+    /// <summary>The printed shape and Outlast, with no game to hold the static.</summary>
+    public static Creature Create(Player owner)
     {
         ArgumentNullException.ThrowIfNull(owner);
 
@@ -139,7 +110,7 @@ public static class AbzanFalconerFactory
         var outlastEffect = Effect.WithContext(
             $"{CardName}: put a +1/+1 counter on self (Outlast)",
             rc => CountersService.Add(
-                card, CounterType.PlusOnePlusOne, 1, ResolvingGame.Replacements(rc, replacements), ResolvingGame.EventBus(rc, eventBus)));
+                card, CounterType.PlusOnePlusOne, 1, ResolvingGame.Replacements(rc, null), ResolvingGame.EventBus(rc, null)));
 
         var outlast = new ActivatedAbility(
             source: card,
@@ -154,19 +125,6 @@ public static class AbzanFalconerFactory
             sorcerySpeed: true);
 
         card.AddAbility(outlast);
-
-        // ----------------------------------------------------------------
-        // Counter-gated team flying — CR 613.1f / 702.9.
-        //   "Each creature you control with a +1/+1 counter on it has flying."
-        // Layer-6 continuous effect granting Flying to every creature the
-        // controller controls (incl. the Falconer) that has >= 1 +1/+1 counter;
-        // only registered when a layers service is available.
-        // ----------------------------------------------------------------
-        if (continuousEffects != null)
-        {
-            card.ActiveEffects = continuousEffects;
-            continuousEffects.Register(new AbzanFalconerFlyingEffect(card));
-        }
 
         return card;
     }

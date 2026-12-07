@@ -5,6 +5,7 @@ using Majik.Core.Combat;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Primitives;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -162,7 +163,7 @@ public static class CondemnFactory
         // Lifegain to the relocated creature's controller (CR 119.3).
         if (targetController != null && lifeAmount > 0)
         {
-            targetController.GainLife(lifeAmount);
+            Fx.GainLife(targetController, lifeAmount);
         }
     }
 }

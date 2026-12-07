@@ -1308,16 +1308,9 @@ public sealed partial class ManaPaymentResolver
         return true;
     }
 
-    /// <summary>CR 107.4f / 119.4 — pay the life for Phyrexian pips: life
-    /// loss through <see cref="Player.LoseLife"/>, published as a cost
-    /// (<see cref="Majik.Core.Events.LifePaidEvent"/>) as
-    /// <see cref="PayLifeCost"/> does.</summary>
-    private void PayPhyrexianLife(Player payer, int life)
-    {
-        if (life <= 0) return;
-        payer.LoseLife(life);
-        _eventBus?.Publish(new Majik.Core.Events.LifePaidEvent(payer, life, wasCost: true));
-    }
+    /// <summary>CR 107.4f / 119.4 — pay the life for Phyrexian pips.</summary>
+    private void PayPhyrexianLife(Player payer, int life) =>
+        Majik.Core.Primitives.Fx.PayLife(payer, life, _eventBus);
 
     /// <summary>
     /// CR 106.4 — count the units of <paramref name="color"/> that are

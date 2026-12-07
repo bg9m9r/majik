@@ -171,7 +171,7 @@ public static class TheOneRingFactory
                 var burdens = rc.SourceView(ring).Status.Counters.Count(CounterType.Burden);
                 if (burdens > 0)
                 {
-                    controller.LoseLife(burdens);
+                    Fx.LoseLife(controller, burdens);
                 }
             });
 

@@ -121,6 +121,15 @@ public sealed class ReplacementBus
             ? new object[] { ProtectionDamagePrevention.Instance }
             : Array.Empty<object>();
 
+    /// <summary>CR 614.17 — whether a "can't" stops <paramref name="intent"/>
+    /// from happening at all. Nothing is applied: for a rule that asks before
+    /// it acts (a cost that can't be paid, CR 119.8).</summary>
+    public bool Prohibits<TIntent>(TIntent intent) where TIntent : class
+    {
+        ArgumentNullException.ThrowIfNull(intent);
+        return ApplicableNow(intent, Array.Empty<object>()).Any(e => e.IsProhibition);
+    }
+
     /// <summary>
     /// Push an intent through the bus, in the order the affected player picks
     /// when it matters (CR 616.1, <see cref="OrderChooser"/>). Returns the

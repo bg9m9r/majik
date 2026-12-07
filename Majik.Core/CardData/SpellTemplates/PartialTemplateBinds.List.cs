@@ -2395,6 +2395,7 @@ public static partial class PartialTemplateBinds
     {
         [@"Alms of the Vein"] = new(4237, @"and you gain 3 life."),
         [@"Anticipate"] = new(3941, @"in any order."),
+        [@"Ancient Stirrings"] = new(3941, @"colorless … Then … in any order."),
         [@"Atarka's Command"] = new(4233, @"• Your opponents can't gain life this turn … • You may put a land card from your hand onto the battlefield … • Creatures you control get +1/+1 and gain reach until end of turn"),
         [@"Baleful Mastery"] = new(4236, @"You may pay {1}{B} rather than pay this spell's mana cost. If the {1}{B} cost was paid, an opponent draws a card. … or planeswalker."),
         [@"Behold the Multiverse"] = new(3936, @"then draw two cards."),
@@ -2474,7 +2475,6 @@ public static partial class PartialTemplateBinds
     /// item that fixes each and the dropped text.</summary>
     private static readonly Dictionary<string, PartialBind> BuiltInDeck = new(StringComparer.Ordinal)
     {
-        [@"Ancient Stirrings"] = new(3941, @"colorless … Then … in any order."),
         [@"Damnation"] = new(3939, @"They can't be regenerated."),
         [@"Expressive Iteration"] = new(3942, @"You may play the exiled card this turn."),
         [@"Faithful Mending"] = new(3936, @"You gain 2 life, … then discard two cards."),

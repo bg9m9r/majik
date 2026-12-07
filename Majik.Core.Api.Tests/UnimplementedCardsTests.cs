@@ -205,7 +205,7 @@ public class UnimplementedCardsTests
     private static readonly IReadOnlyDictionary<string, int> DeckCardsNotImplemented = new Dictionary<string, int>(StringComparer.Ordinal)
     {
         // PartialTemplateBinds (c): spells bound with part of their text dropped.
-        ["Ancient Stirrings"] = 3941, ["Damnation"] = 3939,
+        ["Damnation"] = 3939,
         ["Expressive Iteration"] = 3942, ["Faithful Mending"] = 3936, ["Faithless Looting"] = 3936,
         ["Galvanic Blast"] = 4232, ["Glimpse the Impossible"] = 3943, ["Kozilek's Return"] = 3944,
         ["Manamorphose"] = 3945, ["March of Wretched Sorrow"] = 4236,

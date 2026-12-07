@@ -12,6 +12,7 @@ using Majik.Core.Services;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -35,17 +36,20 @@ namespace Majik.Core.Tests.CardData.Factories;
 /// (opponent-graveyard count) and the bonus (+3/+0).
 /// </summary>
 [Trait("Color", "B")]
+// Factory calls for Blackbloom Bog: the back face is not in the card data, so it is
+// built by its factory (a game builds it through the front face's MdfcFace).
 public class BlackbloomRogueFactoryTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
-    private static void FillGraveyard(Player owner, int count)
+    private void FillGraveyard(Player owner, int count)
     {
         for (var i = 0; i < count; i++)
         {
             var card = new Instant($"Filler {owner.Name} {i}", "{B}") { Owner = owner };
-            owner.Zones.Graveyard.AddCard(card);
+            _game.Place(owner, card, ZoneType.Graveyard);
         }
     }
 
@@ -56,7 +60,7 @@ public class BlackbloomRogueFactoryTests
     [Fact]
     public void BlackbloomRogue_Identity_CreatureHumanRogue_2_3_Black2B()
     {
-        var rogue = BlackbloomRogueFactory.Create(_alice);
+        var rogue = (Creature)_game.Game.CreateCard(_alice, "Blackbloom Rogue");
 
         rogue.Name.Should().Be("Blackbloom Rogue");
         rogue.HasType(CardType.Creature).Should().BeTrue();
@@ -84,7 +88,7 @@ public class BlackbloomRogueFactoryTests
     [Fact]
     public void BlackbloomRogue_HasMenace_KeywordMarker()
     {
-        var rogue = BlackbloomRogueFactory.Create(_alice);
+        var rogue = (Creature)_game.Game.CreateCard(_alice, "Blackbloom Rogue");
 
         // CR 702.111 — Menace present as a KeywordAbility marker, read by the
         // combat-keyword lookup.
@@ -96,7 +100,7 @@ public class BlackbloomRogueFactoryTests
     [Fact]
     public void BlackbloomRogue_HasMdfcState_WithCastableLandBackFace()
     {
-        var rogue = BlackbloomRogueFactory.Create(_alice);
+        var rogue = (Creature)_game.Game.CreateCard(_alice, "Blackbloom Rogue");
 
         // CR 712.3 — front-face card carries the castable back-face descriptor.
         rogue.MdfcState.Should().NotBeNull();
@@ -112,21 +116,18 @@ public class BlackbloomRogueFactoryTests
     // Front face — graveyard-conditional self-pump (Layer 7c)
     // -----------------------------------------------------------------------
 
-    private Creature NewRogueOnBattlefield(Func<IReadOnlyList<Player>> players)
+    private Creature NewRogueOnBattlefield()
     {
-        var effects = new ContinuousEffectsService();
-        var bus = new EventBus();
-        var zones = new ZoneService(bus);
-        var c = BlackbloomRogueFactory.Create(_alice, players, effects, bus);
+        var zones = _game.Services.Zones;
+        var c = (Creature)_game.Game.CreateCard(_alice, "Blackbloom Rogue");
         zones.MoveCard(c, ZoneType.Library, ZoneType.Battlefield, _alice);
-        c.ActiveEffects = effects;
         return c;
     }
 
     [Fact]
     public void Pump_OpponentGraveyardBelowThreshold_StaysTwoThree()
     {
-        var c = NewRogueOnBattlefield(() => new[] { _alice, _bob });
+        var c = NewRogueOnBattlefield();
         FillGraveyard(_bob, 7); // below 8
 
         c.Power.Should().Be(2, "no opponent has eight or more cards in their graveyard");
@@ -136,7 +137,7 @@ public class BlackbloomRogueFactoryTests
     [Fact]
     public void Pump_OpponentGraveyardAtThreshold_ActivatesBonus_FiveThree()
     {
-        var c = NewRogueOnBattlefield(() => new[] { _alice, _bob });
+        var c = NewRogueOnBattlefield();
         FillGraveyard(_bob, 8); // exactly 8
 
         c.Power.Should().Be(5, "2 + 3 when an opponent has eight cards in their graveyard");
@@ -146,7 +147,7 @@ public class BlackbloomRogueFactoryTests
     [Fact]
     public void Pump_OpponentGraveyardAboveThreshold_ActivatesBonus()
     {
-        var c = NewRogueOnBattlefield(() => new[] { _alice, _bob });
+        var c = NewRogueOnBattlefield();
         FillGraveyard(_bob, 12);
 
         c.Power.Should().Be(5);
@@ -159,7 +160,7 @@ public class BlackbloomRogueFactoryTests
         // CR 102.1 — the controller's own graveyard never satisfies "an
         // opponent has...". Alice (controller) has a full graveyard; Bob does
         // not.
-        var c = NewRogueOnBattlefield(() => new[] { _alice, _bob });
+        var c = NewRogueOnBattlefield();
         FillGraveyard(_alice, 10);
 
         c.Power.Should().Be(2, "the controller's own graveyard does not count as an opponent's");
@@ -169,7 +170,7 @@ public class BlackbloomRogueFactoryTests
     [Fact]
     public void Pump_DynamicallyReevaluates_AsGraveyardFillsAndEmpties()
     {
-        var c = NewRogueOnBattlefield(() => new[] { _alice, _bob });
+        var c = NewRogueOnBattlefield();
 
         // Bob's graveyard starts empty.
         c.Power.Should().Be(2);
@@ -217,6 +218,7 @@ public class BlackbloomRogueFactoryTests
     [Fact]
     public void BlackbloomBog_Identity_Land_TapsForBlack_BackFace()
     {
+        // The back face is not in the card data: no game builds it by name.
         var bog = BlackbloomBogFactory.Create(_alice);
 
         bog.Name.Should().Be("Blackbloom Bog");
@@ -252,7 +254,7 @@ public class BlackbloomRogueFactoryTests
     [Fact]
     public void BlackbloomBog_EntersTapped_ViaReplacementBus()
     {
-        var bus = new ReplacementBus();
+        var bus = _game.Services.Replacements;
         var bog = BlackbloomBogFactory.Create(_alice, bus);
 
         // CR 614.1c — unconditional "this land enters tapped" replacement is

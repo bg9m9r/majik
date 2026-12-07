@@ -3,8 +3,8 @@ using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Costs;
+using Majik.Core.Domain.DomainEvents;
 using Majik.Core.Effects;
-using Majik.Core.Events;
 using Majik.Core.Players;
 
 namespace Majik.Core.CardData.Factories;
@@ -47,23 +47,16 @@ namespace Majik.Core.CardData.Factories;
 ///   speed (CR 602.5a default — no sorcery rider printed). The effect expires
 ///   at end of turn via <see cref="ContinuousEffectsService.ExpireEndOfTurn"/>
 ///   (CR 514.2).
-/// - <b>"Activate only once each turn" (CR 602.5e)</b> — an <c>int[1]{0}</c>
-///   per-turn lock folded into the ability's <c>canActivateCheck</c> gate,
-///   flipped to 1 by the resolve body and reset to 0 by a
-///   <see cref="TurnStartedEvent"/> handler (CR 500.1) when an event bus is
-///   supplied. Same lock shape as <see cref="HiredClawFactory"/>; folded into
-///   the activation gate rather than a cost because the cost here is plain
-///   mana.
+/// - <b>"Activate only once each turn" (CR 602.5b)</b> — a flag in the
+///   ability's <c>canActivateCheck</c> gate, set as the ability is activated and
+///   cleared as each turn starts and when the card changes zones (CR 400.7).
+///   Folded into the activation gate rather than a cost because the cost here is
+///   plain mana.
 ///
-/// ## Wiring overloads
-/// - <see cref="Create(Player)"/> — the <see cref="NamedCardFactory"/> dispatch
-///   target. The pump ability is mounted with the once-per-turn lock active.
-///   Without an event bus the lock is never reset (acceptable for shape /
-///   single-turn scenarios — same posture as <see cref="HiredClawFactory"/> /
-///   <see cref="QuirionRangerFactory"/>).
-/// - <see cref="Create(Player, IEventBus?)"/> — wires the
-///   <see cref="TurnStartedEvent"/> reset so the once-per-turn lock reopens
-///   each turn in a real match.
+/// ## Entry points
+/// - <see cref="Create(CardBuildContext)"/> — what a game builds.
+/// - <see cref="Create(Player)"/> — the same ability with no game to start a new
+///   turn or to see the activation: the flag is set when the pump resolves.
 /// </summary>
 [CardName("Blazing Rootwalla")]
 public static class BlazingRootwallaFactory
@@ -74,21 +67,17 @@ public static class BlazingRootwallaFactory
     public const int PowerBoost = 2;
     public const int ToughnessBoost = 0;
 
-    /// <summary>
-    /// Construct Blazing Rootwalla with no event-bus wiring — the
-    /// <see cref="NamedCardFactory"/> dispatch target. The {R}: +2/+0 pump is
-    /// attached with the once-per-turn lock active; the lock is never reset
-    /// without an event bus (suitable for shape / single-turn scenarios).
-    /// </summary>
-    public static Creature Create(Player owner) => Create(owner, eventBus: null);
+    /// <summary>Blazing Rootwalla as a game builds it.</summary>
+    public static Creature Create(CardBuildContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        return Build(ctx.Owner, ctx);
+    }
 
-    /// <summary>
-    /// Construct Blazing Rootwalla with optional <see cref="TurnStartedEvent"/>
-    /// reset wiring. When <paramref name="eventBus"/> is supplied, the
-    /// once-per-turn activation lock is reset at the start of every turn
-    /// (CR 500.1) — mirrors <see cref="HiredClawFactory"/>.
-    /// </summary>
-    public static Creature Create(Player owner, IEventBus? eventBus)
+    /// <summary>The printed shape and the pump, with no game to watch the turns.</summary>
+    public static Creature Create(Player owner) => Build(owner, ctx: null);
+
+    private static Creature Build(Player owner, CardBuildContext? ctx)
     {
         ArgumentNullException.ThrowIfNull(owner);
 
@@ -98,10 +87,6 @@ public static class BlazingRootwallaFactory
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
 
-        // CR 602.5e — "Activate only once each turn." Closure shared between
-        // the activation gate and the TurnStartedEvent reset handler.
-        var usedThisTurn = new int[] { 0 };
-
         // CR 602 / CR 613.1f Layer 7c — "{R}: This creature gets +2/+0 until
         // end of turn." Plain self-pump activated ability (not a mana ability —
         // produces no mana; uses the stack). On resolution a
@@ -109,15 +94,16 @@ public static class BlazingRootwallaFactory
         // card.ActiveEffects, and the once-per-turn lock is flipped. null
         // ActiveEffects (shape-only path) = silent no-op (same posture as
         // WallOfFireFactory).
+        // CR 602.5b — "Activate only once each turn."
+        var used = ctx?.FlagForThisTurn(card) ?? new TurnFlag();
+
         var pumpEffect = new Effect(
             $"{CardName}: +{PowerBoost}/+{ToughnessBoost} until end of turn ({{R}})",
             () =>
             {
                 card.ActiveEffects?.Register(
                     new PumpUntilEndOfTurnEffect(card, PowerBoost, ToughnessBoost));
-
-                // CR 602.5e — record this turn's single permitted activation.
-                usedThisTurn[0] = 1;
+                used.Set();
             });
 
         card.AddAbility(new ActivatedAbility(
@@ -125,16 +111,14 @@ public static class BlazingRootwallaFactory
             controller: owner,
             costs: new ICost[] { new ManaCostCost(PumpCost) },
             effects: new IEffect[] { pumpEffect },
-            // CR 602.5e — gate closed once already activated this turn.
-            canActivateCheck: () => usedThisTurn[0] == 0));
+            canActivateCheck: () => !used.IsSet));
 
-        // CR 500.1 — reset the per-turn activation lock at the start of each
-        // turn. Without an event bus the lock stays set after the first
-        // activation (acceptable for shape / single-turn tests).
-        if (eventBus != null)
+        // The limit counts activations, not resolutions: it is spent while the
+        // ability is still on the stack.
+        ctx?.Services.EventBus.Subscribe<AbilityActivatedEvent>(e =>
         {
-            eventBus.Subscribe<TurnStartedEvent>(_ => usedThisTurn[0] = 0);
-        }
+            if (e.Ability is ActivatedAbility a && a.Effects.Contains(pumpEffect)) used.Set();
+        });
 
         return card;
     }
