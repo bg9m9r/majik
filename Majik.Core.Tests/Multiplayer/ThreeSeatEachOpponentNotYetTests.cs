@@ -32,25 +32,7 @@ public class ThreeSeatEachOpponentNotYetTests
         for (var i = 0; i < cards; i++) _game.Place(player, "Island", ZoneType.Library);
     }
 
-    // ── "Whenever you gain life": a life change announces nothing (#4617) ──
-
-    [Theory]
-    [InlineData("Cliffhaven Vampire")]
-    [InlineData("Marauding Blight-Priest")]
-    public async Task WhenYouGainLife_EachOpponentLosesOne(string card)
-    {
-        _game.Place(Alice, card);
-        _game.Enter(Alice, "Lone Missionary"); // you gain 4 life
-
-        await _game.ResolveAsync();
-
-        Alice.LifeTotal.Should().Be(24);
-        ExpectedFailure.Because(4617, () =>
-        {
-            Bob.LifeTotal.Should().Be(19);
-            Carol.LifeTotal.Should().Be(19);
-        });
-    }
+    // ── A deck builds Lunar Convocation without its count of life gained (#4788) ──
 
     [Fact]
     public async Task LunarConvocation_AtYourEndStep_IfYouGainedLife_EachOpponentLosesOne()
@@ -62,7 +44,7 @@ public class ThreeSeatEachOpponentNotYetTests
         await _game.BeginStepAsync(StepStateType.End);
 
         Alice.LifeTotal.Should().Be(24);
-        ExpectedFailure.Because(4617, () =>
+        ExpectedFailure.Because(4788, () =>
         {
             Bob.LifeTotal.Should().Be(19);
             Carol.LifeTotal.Should().Be(19);

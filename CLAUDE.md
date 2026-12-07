@@ -151,6 +151,7 @@ xUnit + FluentAssertions + Moq. Tests mirror source folder layout under `Majik.C
 
 - `Majik.Core.Api.Tests/DeckValidation/`: per-deck tables (`*-validation.tsv`) of printed lines, proved by `[Validates("Card", line)]` real-game tests; unproved lines are listed in `UnprovedLines.cs` with an open issue each. See its `README.md`.
 - `Majik.Core.Api.Tests/IndependentReprove/`: probes that replay the decks' lines through wire commands only.
+- `Majik.Core.Tests/Multiplayer/`: the three-seat table `three-seat-proofs.tsv` (#4812), one row per wording (`OpponentWording`: each opponent, target opponent, each player, an opponent, defending player) of every printed line of an implemented card that names opponents, proved by `[ThreeSeatProof]` / `[ThreeSeatCase]` real-game tests at three seats. A new card whose text names opponents makes the table stale: regenerate it with `MAJIK_UPDATE_THREE_SEAT_TABLE=1` (filter `ThreeSeatTableTests`) and add its proof. An unproved "each opponent" line is listed in `UnprovedThreeSeatLines` with an open issue; the other wordings have a ceiling that only falls.
 - `Majik.Bot.Tests/FullGameGate/`: bot-vs-bot full-game gate over every archetype pair (no fault, zone desync or no-change action; known failures allow-listed by signature) and the opt-in deck soak (`MAJIK_DECK_SOAK=1`, `Category=DeckSoak`).
 
 ## Planning docs

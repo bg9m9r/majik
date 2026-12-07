@@ -57,7 +57,7 @@ Cast Out	2	an opponent	-	When this enchantment enters, exile target nonland perm
 Cauldron Familiar	1	each opponent	ThreeSeatEachOpponentTests.WhenItEnters_EachOpponentLosesLife	When this creature enters, each opponent loses 1 life and you gain 1 life.
 Chandra, Torch of Defiance	1	each opponent	ThreeSeatEachOpponentTests.Chandra_IfYouDoNotCastTheCard_DealsTwoToEachOpponent	+1: Exile the top card of your library. You may cast that card. If you don't, Chandra deals 2 damage to each opponent.
 Cindervines	1	an opponent	-	Whenever an opponent casts a noncreature spell, this enchantment deals 1 damage to that player.
-Cliffhaven Vampire	2	each opponent	-	Whenever you gain life, each opponent loses 1 life.
+Cliffhaven Vampire	2	each opponent	ThreeSeatEachOpponentTests.WhenYouGainLife_EachOpponentLosesOne	Whenever you gain life, each opponent loses 1 life.
 Coercion	1	target opponent	-	Target opponent reveals their hand. You choose a card from it. That player discards that card.
 Cogwork Wrestler	2	an opponent	-	When this creature enters, target creature an opponent controls gets -2/-0 until end of turn.
 Collective Brutality	3	target opponent	-	• Target opponent reveals their hand. You choose an instant or sorcery card from it. That player discards that card.
@@ -176,7 +176,7 @@ Lord Skitter, Sewer King	1	an opponent	-	Whenever another Rat you control enters
 Lunar Convocation	1	each opponent	-	At the beginning of your end step, if you gained life this turn, each opponent loses 1 life.
 Magmatic Hellkite	2	an opponent	-	When this creature enters, destroy target nonbasic land an opponent controls. Its controller searches their library for a basic land card, puts it onto the battlefield tapped with a stun counter on it, then shuffles.
 Maha, Its Feathers Night	3	an opponent	-	Creatures your opponents control have base toughness 1.
-Marauding Blight-Priest	1	each opponent	-	Whenever you gain life, each opponent loses 1 life.
+Marauding Blight-Priest	1	each opponent	ThreeSeatEachOpponentTests.WhenYouGainLife_EachOpponentLosesOne	Whenever you gain life, each opponent loses 1 life.
 Massacre Wurm	1	an opponent	-	When this creature enters, creatures your opponents control get -2/-2 until end of turn.
 Massacre Wurm	2	an opponent	-	Whenever a creature an opponent controls dies, that player loses 2 life.
 Merfolk Trickster	2	an opponent	-	When this creature enters, tap target creature an opponent controls. It loses all abilities until end of turn.

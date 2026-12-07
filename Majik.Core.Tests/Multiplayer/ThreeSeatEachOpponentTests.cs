@@ -246,6 +246,22 @@ public class ThreeSeatEachOpponentTests
         BothOpponentsAreAt(18);
     }
 
+    // ── Whenever you gain life ──────────────────────────────────────────
+
+    [Theory]
+    [ThreeSeatCase("Cliffhaven Vampire", 2, Each)]
+    [ThreeSeatCase("Marauding Blight-Priest", 1, Each)]
+    public async Task WhenYouGainLife_EachOpponentLosesOne(string card)
+    {
+        _game.Place(Alice, card);
+        _game.Enter(Alice, "Lone Missionary"); // you gain 4 life
+
+        await _game.ResolveAsync();
+
+        Alice.LifeTotal.Should().Be(24);
+        BothOpponentsAreAt(19);
+    }
+
     // ── Spells ──────────────────────────────────────────────────────────
 
     [Theory]
