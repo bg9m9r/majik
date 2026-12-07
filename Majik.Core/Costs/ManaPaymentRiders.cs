@@ -12,6 +12,8 @@ namespace Majik.Core.Costs;
 /// price: when its ability costs nothing beyond tapping, so a rider that costs
 /// life or an exert (Boseiju, Arena of Glory) stays the player's choice. There
 /// is nothing to ask the player: the effect is only ever to their advantage.
+/// This chooses which abilities and sources make mana; which floating units are
+/// then spent is <see cref="ManaUnitSelection"/>'s choice.
 /// </summary>
 public sealed partial class ManaPaymentResolver
 {
@@ -21,7 +23,8 @@ public sealed partial class ManaPaymentResolver
         spend is { Spell: not null } s
         && ability is ManaAbility { ProvenanceReaction: not null } rider
         && IsFree(ability)
-        && s.Permits(rider.SpendRestriction);
+        && s.Permits(rider.SpendRestriction)
+        && ManaProvenanceSlot.EffectAppliesTo(rider, s.Spell.Card);
 
     /// <summary>
     /// <paramref name="picked"/> changed so that each source with such mana
@@ -44,43 +47,5 @@ public sealed partial class ManaPaymentResolver
             picked = withRider;
         }
         return picked;
-    }
-
-    /// <summary>
-    /// CR 601.2h — the payer chooses which mana to spend: mana with an effect on
-    /// <paramref name="spell"/> goes first. The pool counts by colour, so every
-    /// other unit the cost does not need is set aside while it is paid.
-    /// </summary>
-    private static bool PayRiderManaFirst(Player payer, ManaCost cost, Spells.ISpell? spell)
-    {
-        var riders = spell is null
-            ? Array.Empty<ManaProvenanceSlot>()
-            : payer.ManaProvenance.Where(s => s.OnSpent is not null && s.CanSpendOn(spell)
-                && ((s.Source as ManaAbility)?.ProvenanceAppliesTo?.Invoke(spell.Card) ?? true)).ToArray();
-        if (riders.Length == 0) return payer.PayMana(cost);
-
-        var aside = new int[6];
-        SetAside(0, ManaColor.Colorless, p => p.Colorless);
-        SetAside(1, ManaColor.White, p => p.White);
-        SetAside(2, ManaColor.Blue, p => p.Blue);
-        SetAside(3, ManaColor.Black, p => p.Black);
-        SetAside(4, ManaColor.Red, p => p.Red);
-        SetAside(5, ManaColor.Green, p => p.Green);
-        var paid = payer.PayMana(cost);
-        payer.RestoreColoredMana(aside[1], aside[2], aside[3], aside[4], aside[5], colorless: aside[0]);
-        return paid;
-
-        void SetAside(int index, ManaColor color, Func<ManaPool, int> count)
-        {
-            var keep = riders.Count(s => s.Color == color);
-            var one = new int[6];
-            one[index] = 1;
-            while (count(payer.ManaPool) > keep
-                && payer.ManaPool.RemoveColored(one[1], one[2], one[3], one[4], one[5], colorless: one[0]).CanPay(cost))
-            {
-                payer.WithholdColoredMana(one[1], one[2], one[3], one[4], one[5], colorless: one[0]);
-                aside[index]++;
-            }
-        }
     }
 }
