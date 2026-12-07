@@ -922,6 +922,15 @@ public sealed class SpellCastFlow
         // restriction no-opped on this axis in live games. These three gates
         // mirror ActionValidator.CheckCastZoneGates one-for-one.
         EnforceFromZoneRestrictions(card, caster);
+
+        // CR 601.3 — "can't cast" effects (a named spell, Void Winnower, ...)
+        // bind every way of casting: an offered cast, a command naming no
+        // option, a free cast while an effect resolves (cascade, suspend).
+        // The card reads as the spell being cast here (CR 601.3e).
+        if (Majik.Core.Rules.ActionValidator.WhyCantCast(card, caster) is { } why)
+        {
+            throw new InvalidOperationException(why);
+        }
     }
 
     /// <summary>

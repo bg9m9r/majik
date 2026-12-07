@@ -151,7 +151,7 @@ public static class TheStoneBrainFactory
     private static void AddMatches(List<ICard> sweep, IEnumerable<ICard> source, string name)
     {
         sweep.AddRange(source.Where(
-            c => string.Equals(c.Name, name, StringComparison.OrdinalIgnoreCase)));
+            c => CardNames.Has(c, name)));
     }
 
     /// <summary>
