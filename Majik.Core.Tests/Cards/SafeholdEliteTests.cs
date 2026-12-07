@@ -9,6 +9,7 @@ using Majik.Core.Services;
 using Majik.Core.Zones;
 using Xunit;
 using Creature = Majik.Core.Cards.Creature;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Cards;
 
@@ -26,14 +27,14 @@ namespace Majik.Core.Tests.Cards;
 /// </summary>
 public class SafeholdEliteTests
 {
-    private readonly EventBus _bus = new();
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Majik.Core.Events.IEventBus _bus => _game.Services.EventBus;
+    private Player _alice => _game.Alice;
 
     private Creature MakeElite()
     {
         var elite = SafeholdEliteFactory.Create(_alice);
-        elite.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(elite);
+        _game.Place(_alice, elite);
         return elite;
     }
 
@@ -69,9 +70,9 @@ public class SafeholdEliteTests
     [Fact]
     public void SafeholdElite_DiesWithNoMinusCounters_ReturnsToBattlefieldWithCounter()
     {
-        var stack = new Majik.Core.Stack.Stack(_bus);
-        var triggers = new TriggerManager(stack, _bus);
-        var zones = new ZoneService(_bus);
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
+        var zones = _game.Services.Zones;
 
         var elite = MakeElite();
         triggers.BindCard(elite);
@@ -105,9 +106,9 @@ public class SafeholdEliteTests
     [Fact]
     public void SafeholdElite_DiesWithMinusCounter_StaysInGraveyard()
     {
-        var stack = new Majik.Core.Stack.Stack(_bus);
-        var triggers = new TriggerManager(stack, _bus);
-        var zones = new ZoneService(_bus);
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
+        var zones = _game.Services.Zones;
 
         var elite = MakeElite();
         triggers.BindCard(elite);
@@ -133,9 +134,9 @@ public class SafeholdEliteTests
     [Fact]
     public void SafeholdElite_AfterPersistReturn_SecondDeathDoesNotTrigger()
     {
-        var stack = new Majik.Core.Stack.Stack(_bus);
-        var triggers = new TriggerManager(stack, _bus);
-        var zones = new ZoneService(_bus);
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
+        var zones = _game.Services.Zones;
 
         var elite = MakeElite();
         triggers.BindCard(elite);
