@@ -185,8 +185,7 @@ public static class TargetPolicy
                         .FirstOrDefault(),
                 _ when label.Contains("permanent")
                     => opponent?.Zones.Battlefield.GetCards()
-                        .OrderByDescending(c =>
-                            Majik.Core.ValueObjects.ManaCost.Parse(c.ManaCost ?? "").TotalValue)
+                        .OrderByDescending(ManaValue)
                         .FirstOrDefault(),
                 _ when label.Contains("spell")
                     // #4299 / CR 701.5b: not an uncounterable spell while a counterable opposing one is there.
