@@ -81,6 +81,7 @@ public sealed class RevealNPutOneCreatureOntoBattlefieldTemplate : ISpellTemplat
                 label: "Creature to put onto the battlefield",
                 pickedDestination: ZoneType.Battlefield,
                 restDestination: ZoneType.Library,
+                reveals: true,
                 sourceTag: $"reveal-{n}-put-creature-bf").ConfigureAwait(false);
         }) });
 }

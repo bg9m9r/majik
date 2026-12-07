@@ -86,19 +86,17 @@ public class BloodghastTests
     {
         var effects = _game.Services.Effects;
         var card = (Creature)_game.Game.CreateCard(_alice, "Bloodghast");
+        _game.Place(_alice, card);
 
         var restriction = GetRegisteredEffects(effects)
             .OfType<CombatRestrictionEffect>()
             .SingleOrDefault(r => r.Restriction == CombatRestriction.CannotBlock
                                && ReferenceEquals(r.Target, card));
 
-        ExpectedFailure.Because(4753, () =>
-        {
-            restriction.Should().NotBeNull(
-                "can't block is a permanent restriction on Bloodghast (CR 509.1c)");
-            restriction!.ExpiresAtEndOfTurn.Should().BeFalse(
-                "can't block is not an end-of-turn effect — it is always active");
-        });
+        restriction.Should().NotBeNull(
+            "can't block is a permanent restriction on Bloodghast (CR 509.1c)");
+        restriction!.ExpiresAtEndOfTurn.Should().BeFalse(
+            "can't block is not an end-of-turn effect — it is always active");
     }
 
     // -----------------------------------------------------------------------

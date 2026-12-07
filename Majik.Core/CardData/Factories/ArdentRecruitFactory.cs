@@ -1,7 +1,6 @@
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Effects;
-using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 
@@ -18,8 +17,7 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// - 1/1 Creature — Human Soldier at {W}, owner/controller wired.
 /// - <b>Metalcraft conditional pump (CR 613.7c — Layer 7c)</b>: a
-///   <see cref="MetalcraftSelfPumpStaticEffect"/> registers against the
-///   supplied <see cref="ContinuousEffectsService"/>. On every
+///   <see cref="MetalcraftSelfPumpStaticEffect"/> on the game's layers. On every
 ///   <see cref="ContinuousEffectsService.Compute(Permanent)"/> for Ardent
 ///   Recruit the effect counts the controller's battlefield artifacts and
 ///   applies +2/+2 when the count is ≥3. The condition re-evaluates
@@ -32,23 +30,13 @@ namespace Majik.Core.CardData.Factories;
 /// Compute), but gated on a threshold predicate rather than a continuous
 /// per-type scalar.
 ///
-/// ## Lifecycle
+/// ## Entry points
 ///
-/// ETB/LTB lifecycle mirrors
-/// <see cref="TerritorialKavuFactory"/>: subscribe to
-/// <see cref="CardMovedEvent"/>; register the static effect when Ardent
-/// Recruit enters the battlefield, unregister when it leaves. The
-/// <see cref="MetalcraftSelfPumpStaticEffect.IsActive"/> battlefield
-/// gate is belt-and-braces redundancy if no event bus is supplied.
-///
-/// ## Wiring overloads
-///
-/// - <see cref="Create(Player)"/> — shape only. No layer-7c effect; card
-///   is structurally correct (1/1, Human Soldier, owner/controller) but
-///   the Metalcraft pump doesn't fire without a continuous-effects
-///   service. Suitable for shape / dispatcher tests.
-/// - <see cref="Create(Player, ContinuousEffectsService?, IEventBus?)"/>
-///   — fully wired. The pump registers on ETB and unregisters on LTB.
+/// - <see cref="Create(CardBuildContext)"/> — what a game builds. The pump is
+///   made as Ardent Recruit enters the battlefield and gone as it leaves
+///   (CR 611.3a).
+/// - <see cref="Create(Player)"/> — the printed shape only; the static needs a
+///   game.
 ///
 /// ## Metalcraft semantics (CR 702.91 — historical / oracle)
 ///
@@ -85,30 +73,19 @@ public static class ArdentRecruitFactory
     public const int MetalcraftThreshold = 3;
     public const int MetalcraftBonus = 2;
 
-    /// <summary>
-    /// Construct Ardent Recruit with no live wiring. The Metalcraft
-    /// conditional pump is NOT attached (no continuous-effects service).
-    /// Card shape (name, type, subtype, mana cost, P/T) is fully correct.
-    /// Suitable for shape / dispatcher tests.
-    /// </summary>
-    public static Creature Create(Player owner)
-        => Create(owner, effects: null, eventBus: null);
+    /// <summary>Ardent Recruit as a game builds it.</summary>
+    public static Creature Create(CardBuildContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        var card = Create(ctx.Owner);
+        // Metalcraft — +2/+2 while you control three or more artifacts
+        // (CR 611.3a, 613.4c).
+        ctx.ContinuousEffectWhileOnBattlefield(card, () => new MetalcraftSelfPumpStaticEffect(card));
+        return card;
+    }
 
-    /// <summary>
-    /// Construct Ardent Recruit with optional runtime services. When
-    /// <paramref name="effects"/> is supplied a
-    /// <see cref="MetalcraftSelfPumpStaticEffect"/> registers so the
-    /// +2/+2 conditional pump is evaluated on every
-    /// <see cref="ContinuousEffectsService.Compute"/> invocation. When
-    /// <paramref name="eventBus"/> is also supplied the lifecycle binder
-    /// subscribes to <see cref="CardMovedEvent"/> so the effect
-    /// registers on ETB and unregisters on LTB (mirrors
-    /// <see cref="TerritorialKavuFactory"/>'s lifecycle wiring).
-    /// </summary>
-    public static Creature Create(
-        Player owner,
-        ContinuousEffectsService? effects,
-        IEventBus? eventBus)
+    /// <summary>The printed shape, with no game to hold the static.</summary>
+    public static Creature Create(Player owner)
     {
         ArgumentNullException.ThrowIfNull(owner);
 
@@ -121,12 +98,6 @@ public static class ArdentRecruitFactory
 
         card.SetOwner(owner);
         card.SetController(owner);
-
-        if (effects != null)
-        {
-            var lifecycle = new MetalcraftLifecycle(card, effects, eventBus);
-            lifecycle.Attach();
-        }
 
         return card;
     }
@@ -166,8 +137,7 @@ public static class ArdentRecruitFactory
     /// <see cref="Apply"/> contributes 0 when the predicate is false).
     ///
     /// Active only while Ardent Recruit is on the battlefield
-    /// (<see cref="IsActive"/> gate — belt-and-braces alongside the
-    /// ETB/LTB lifecycle wiring in <see cref="MetalcraftLifecycle"/>).
+    /// (<see cref="IsActive"/> gate).
     /// </summary>
     public sealed class MetalcraftSelfPumpStaticEffect : StaticAbilityEffect
     {
@@ -218,68 +188,5 @@ public static class ArdentRecruitFactory
             => clonedSource is Majik.Core.Cards.Creature clonedCreature
                 ? new MetalcraftSelfPumpStaticEffect(clonedCreature)
                 : null;
-    }
-
-    // -----------------------------------------------------------------------
-    // MetalcraftLifecycle — ETB/LTB wiring for the Metalcraft pump effect.
-    // -----------------------------------------------------------------------
-
-    /// <summary>
-    /// ETB/LTB lifecycle binder for Ardent Recruit's Metalcraft pump.
-    /// Subscribes to <see cref="CardMovedEvent"/>; registers
-    /// <see cref="MetalcraftSelfPumpStaticEffect"/> when Ardent Recruit
-    /// enters the battlefield, unregisters when it leaves. Mirrors
-    /// <see cref="TerritorialKavuFactory"/>'s
-    /// <c>DomainPumpLifecycle</c>.
-    /// </summary>
-    private sealed class MetalcraftLifecycle
-    {
-        private readonly Creature _source;
-        private readonly ContinuousEffectsService _effects;
-        private readonly IEventBus? _eventBus;
-        private readonly Action<CardMovedEvent> _handler;
-        private MetalcraftSelfPumpStaticEffect? _registered;
-        private bool _attached;
-
-        public MetalcraftLifecycle(
-            Creature source,
-            ContinuousEffectsService effects,
-            IEventBus? eventBus)
-        {
-            _source = source;
-            _effects = effects;
-            _eventBus = eventBus;
-            _handler = OnEvent;
-        }
-
-        public void Attach()
-        {
-            if (_attached) return;
-            _attached = true;
-            _eventBus?.Subscribe(_handler);
-            Sync();
-        }
-
-        private void OnEvent(CardMovedEvent e)
-        {
-            var moved = e;
-            if (!ReferenceEquals(moved.Card, _source)) return;
-            Sync();
-        }
-
-        private void Sync()
-        {
-            var shouldBeActive = _source.Zone == ZoneType.Battlefield;
-            if (shouldBeActive && _registered == null)
-            {
-                _registered = new MetalcraftSelfPumpStaticEffect(_source);
-                _effects.Register(_registered);
-            }
-            else if (!shouldBeActive && _registered != null)
-            {
-                _effects.Unregister(_registered);
-                _registered = null;
-            }
-        }
     }
 }

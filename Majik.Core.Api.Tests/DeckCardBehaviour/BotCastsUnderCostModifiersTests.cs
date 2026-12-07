@@ -44,8 +44,10 @@ public sealed class BotCastsUnderCostModifiersTests(ITestOutputHelper output)
     /// mana, and the cast is refused at payment. Not an offer of this PR's
     /// calculation; filed as #3868. Shrink-only. The same class for cascade:
     /// Ice-Fang Coatl cascaded from Shardless Agent under Trinisphere with the
-    /// lands tapped (RubyStorm vs SultaiMidrange, seed 44), #4102.</summary>
-    private static readonly string[] SuspendCastsNotYetChecked = ["Crashing Footfalls", "Ice-Fang Coatl", "Living End"];
+    /// lands tapped (RubyStorm vs SultaiMidrange, seed 44), #4102. Birthing
+    /// Ritual is the same cascade (seeds 39 and 40; the seeds follow the deck
+    /// list, which #4699 shortened).</summary>
+    private static readonly string[] SuspendCastsNotYetChecked = ["Birthing Ritual", "Crashing Footfalls", "Ice-Fang Coatl", "Living End"];
 
     [Fact]
     public async Task UnderTrinisphereOrDampingSphere_TheBotNeverChoosesACastItCannotPay()

@@ -127,11 +127,8 @@ public class CarrionFeederTests
 
         // CR 509.1c — restriction installed by the factory makes Carrion
         // Feeder ineligible to block.
-        ExpectedFailure.Because(4753, () =>
-        {
-            effects.HasRestriction(feeder, CombatRestriction.CannotBlock)
-                .Should().BeTrue();
-        });
+        effects.HasRestriction(feeder, CombatRestriction.CannotBlock)
+            .Should().BeTrue();
     }
 
     [Fact]
