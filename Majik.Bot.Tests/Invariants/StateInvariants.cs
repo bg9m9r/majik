@@ -156,8 +156,10 @@ public sealed class PendingTriggerInvariant : IInvariant
     }
 }
 
-/// <summary>CR 110.5 — only a permanent has a status: nothing outside the
-/// battlefield is tapped, marked with damage or attached.</summary>
+/// <summary>CR 110.5 — only a permanent has a status, so nothing outside the
+/// battlefield is tapped. CR 400.7 / 120.6 / 301.5 — a card that left the
+/// battlefield is a new object: no damage is marked on it and it is attached to
+/// nothing.</summary>
 public sealed class PermanentStatusInvariant : IInvariant
 {
     public string Rule => "110.5";
