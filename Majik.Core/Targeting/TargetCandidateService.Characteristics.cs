@@ -11,7 +11,7 @@ namespace Majik.Core.Targeting;
 public static partial class TargetCandidateService
 {
     private static readonly Regex NounPhraseEnd = new(
-        @"\s+(?:with|without|where|whose|that|equal\s+to|less\s+than|greater\s+than|for\s+each|from|in|to|if|and\s+(?:it|that|its|each|you|then))\b",
+        @"\s+(?:with|without|where|whose|that(?!'s\b|\s+(?:is|are)\b)|equal\s+to|less\s+than|greater\s+than|for\s+each|from|in|to|if|and\s+(?:it|that|its|each|you|then))\b",
         RegexOptions.CultureInvariant);
 
     /// <summary>
@@ -35,7 +35,8 @@ public static partial class TargetCandidateService
     /// <summary>CR 115.4 — "one or two targets", "each of three targets",
     /// "any number of targets" (with no noun) are each any target: a
     /// creature, player, planeswalker or battle.</summary>
-    internal static bool NamesAnyTarget(string d) => d.Contains("any target") || NTargets.IsMatch(d);
+    internal static bool NamesAnyTarget(string d) =>
+        d.Contains("any target") || d.Contains("any other target") || NTargets.IsMatch(d);
 
     private static readonly string[] ColorWords = { "white", "blue", "black", "red", "green" };
 
@@ -107,16 +108,22 @@ public static partial class TargetCandidateService
     }
 
     private static readonly Regex CardManaValue = new(
-        @"\b(?:card|cards|permanent|permanents|creature|creatures|artifact|artifacts|enchantment|enchantments|land|lands|planeswalker|planeswalkers)\s+with\s+mana\s+value\s+(\d+)(?:\s+or\s+(less|greater|more))?",
+        @"\b(?:card|cards|permanent|permanents|creature|creatures|artifact|artifacts|enchantment|enchantments|land|lands|planeswalker|planeswalkers)(?:\s+(?:you|an\s+opponent|opponents)\s+controls?|\s+you\s+don't\s+control)?(?:\s+in\s+(?:your|a|an\s+opponent's)\s+graveyards?)?\s+with\s+(?:different\s+)?mana\s+value\s+(\d+|x)(?:\s+or\s+(less|greater|more))?",
         RegexOptions.CultureInvariant);
 
     /// <summary>CR 202.3 — "creature card with mana value 3 or less",
     /// "permanent with mana value 2 or greater": the card's mana value. Null
-    /// when the description has no such rider (spells: <see cref="SpellRider"/>).</summary>
-    internal static Func<ICard, bool>? CardManaValueRider(string? description)
+    /// when the description has no such rider (spells: <see cref="SpellRider"/>).
+    /// "Mana value X" (Kozilek's Command) reads <paramref name="x"/>, the X
+    /// announced for the spell being cast (CR 601.2b, before its targets,
+    /// 601.2c); with no X known yet the rider is not applied.</summary>
+    internal static Func<ICard, bool>? CardManaValueRider(string? description, int? x = null)
     {
         var m = CardManaValue.Match((description ?? string.Empty).ToLowerInvariant());
-        if (!m.Success || !int.TryParse(m.Groups[1].Value, out var n)) return null;
+        if (!m.Success) return null;
+        int n;
+        if (m.Groups[1].Value == "x") { if (x is not { } known) return null; n = known; }
+        else if (!int.TryParse(m.Groups[1].Value, out n)) return null;
         var cmp = m.Groups[2].Value;
         return c =>
         {
@@ -181,12 +188,15 @@ public static partial class TargetCandidateService
     };
 
     /// <summary>Whether <paramref name="o"/> meets the characteristic and
-    /// mana value riders of <paramref name="description"/>.</summary>
-    internal static bool MeetsCharacteristicRiders(object o, string? description)
+    /// mana value riders of <paramref name="description"/>. <paramref name="x"/>
+    /// is the X announced for the spell being cast, when known.</summary>
+    internal static bool MeetsCharacteristicRiders(object o, string? description, int? x = null)
     {
+        if (!MeetsSingleTargetRider(o, description)) return false;
         if (CardOf(o) is not { } c) return true;
         if (CharacteristicRider(description) is { } chars && !chars(c)) return false;
-        if (o is not Majik.Core.Spells.ISpell && CardManaValueRider(description) is { } mv && !mv(c)) return false;
+        if (!MeetsStateRiders(o, c, description)) return false;
+        if (o is not Majik.Core.Spells.ISpell && CardManaValueRider(description, x) is { } mv && !mv(c)) return false;
         if (o is not Majik.Core.Spells.ISpell && KeywordAbilityRider(description) is { } kw && !kw(c)) return false;
         if (o is not Majik.Core.Spells.ISpell && SubtypeRider(description) is { } sub && !sub(c)) return false;
         if (o is not Majik.Core.Spells.ISpell && PowerToughnessRider(description) is { } pt && !pt(c)) return false;
@@ -215,14 +225,16 @@ public static partial class TargetCandidateService
     }
 
     private static readonly Regex PowerToughnessWith = new(
-        @"\bcreatures?\s+with\s+(power|toughness)\s+(\d+)\s+or\s+(less|greater|more)\b",
+        @"\b(?:creatures?|creature\s+cards?)\s+with\s+(power\s+or\s+toughness|power\s+and\s+toughness|power|toughness)\s+(\d+)\s+or\s+(less|greater|more)\b",
         RegexOptions.CultureInvariant);
     private static readonly Regex PowerSlashToughness = new(
         @"\btarget\s+(\d+)/(\d+)\s+creatures?\b", RegexOptions.CultureInvariant);
 
     /// <summary>CR 208 — "creature with power 2 or less", "toughness 4 or
     /// greater", "target 1/1 creature": the creature's power and toughness
-    /// now, through the layers. Null when the description has no such rider.</summary>
+    /// now, through the layers. "Power or toughness 1 or less" (Warping Wail,
+    /// #4369) needs either; "power and toughness" needs both. Null when the
+    /// description has no such rider.</summary>
     internal static Func<ICard, bool>? PowerToughnessRider(string? description)
     {
         var d = (description ?? string.Empty).ToLowerInvariant();
@@ -232,11 +244,17 @@ public static partial class TargetCandidateService
             return c => PowerAndToughness(c) is { } pt && pt.Power == p && pt.Toughness == t;
         }
         if (PowerToughnessWith.Match(d) is not { Success: true } with) return null;
-        var power = with.Groups[1].Value == "power";
+        var stat = Regex.Replace(with.Groups[1].Value, @"\s+", " ");
         var n = int.Parse(with.Groups[2].Value);
         var less = with.Groups[3].Value == "less";
-        return c => PowerAndToughness(c) is { } pt
-            && (power ? pt.Power : pt.Toughness) is var v && (less ? v <= n : v >= n);
+        bool Meets(int v) => less ? v <= n : v >= n;
+        return c => PowerAndToughness(c) is { } pt && stat switch
+        {
+            "power" => Meets(pt.Power),
+            "toughness" => Meets(pt.Toughness),
+            "power or toughness" => Meets(pt.Power) || Meets(pt.Toughness),
+            _ => Meets(pt.Power) && Meets(pt.Toughness),
+        };
     }
 
     private static (int Power, int Toughness)? PowerAndToughness(ICard c) => c switch

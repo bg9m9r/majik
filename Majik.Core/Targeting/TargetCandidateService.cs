@@ -79,6 +79,10 @@ public static partial class TargetCandidateService
         if (d.Contains("artifact")) return TargetCategory.Artifact;
         if (d.Contains("enchantment")) return TargetCategory.Enchantment;
         if (d.Contains("land")) return TargetCategory.Land;
+        // #4369 — CR 205.3: a target named by its subtype alone ("target
+        // Forest", "another target Elf", "target attacking Assembly-Worker")
+        // is a permanent with that subtype (SubtypeRider).
+        if (SubtypeRider(d) != null) return TargetCategory.Permanent;
         return TargetCategory.None;
     }
 }

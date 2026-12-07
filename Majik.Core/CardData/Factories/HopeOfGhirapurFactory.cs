@@ -269,7 +269,13 @@ public static class HopeOfGhirapurFactory
                     Description: "target player who was dealt combat damage by Hope of Ghirapur this turn",
                     MinTargets: 1,
                     MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>()),
+                    LegalCandidates: Array.Empty<object>(),
+                    // #4369 — CR 115.1 / 602.2b: only a player this Hope
+                    // dealt combat damage to this turn is a legal target.
+                    CandidateGatherer: ctx => ctx.AllPlayers
+                        .Where(p => damagedThisTurn.Contains(p.Id))
+                        .Cast<object>()
+                        .ToList()),
             });
 
         card.AddAbility(sacAbility);

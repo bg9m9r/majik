@@ -177,7 +177,7 @@ public sealed class EldraziTronSideboardSpellsInAGameTests
         wail.Zone.Should().Be(ZoneType.Graveyard);
     }
 
-    [Fact(Skip = "#4369 Warping Wail's target requests carry their printed restriction only as text: any creature is offered")]
+    [Fact]
     [Validates("Warping Wail", 1)]
     [Validates("Warping Wail", 2)]
     public async Task WarpingWail_ExileMode_TargetsOnlyACreatureWithPowerOrToughnessOneOrLess()
@@ -194,7 +194,7 @@ public sealed class EldraziTronSideboardSpellsInAGameTests
         t.Problems.Should().BeEmpty();
         var offered = t.Prompts.Where(p => p.Candidates is { Count: > 0 } && p.ExpectedKinds.Contains(nameof(ChooseTargetsCommand)))
             .SelectMany(p => p.Candidates!).Select(c => c.Name).ToList();
-        offered.Should().Contain("Memnite");
+        offered.Should().Contain("Memnite").And.Contain("Wall of Omens", "0/4: its power is 1 or less");
         offered.Should().NotContain("Hill Giant", "3/3: neither power nor toughness is 1 or less");
         memnite.Zone.Should().Be(ZoneType.Exile, "exiled, not destroyed");
         giant.Zone.Should().Be(ZoneType.Battlefield);
@@ -225,7 +225,7 @@ public sealed class EldraziTronSideboardSpellsInAGameTests
         t.Alice.LifeTotal.Should().Be(20, "Boltwave was countered");
     }
 
-    [Fact(Skip = "#4369 Warping Wail's counter mode is choosable with no sorcery spell to target")]
+    [Fact]
     [Validates("Warping Wail", 1)]
     [Validates("Warping Wail", 3)]
     public async Task WarpingWail_CounterMode_IsNotChoosableAgainstAnInstant()

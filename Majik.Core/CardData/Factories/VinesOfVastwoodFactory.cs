@@ -14,12 +14,11 @@ namespace Majik.Core.CardData.Factories;
 /// <summary>
 /// Named-card factory for Vines of Vastwood (Zendikar, {G}).
 ///
-/// Instant. Oracle text:
+/// Instant. Oracle text (Scryfall, verified):
 ///   "Kicker {G} (You may pay an additional {G} as you cast this spell.)
-///    Choose target creature an opponent doesn't control. That creature
-///    can't be the target of spells or abilities your opponents control
-///    this turn. If this spell was kicked, that creature gets +4/+4 until
-///    end of turn."
+///    Target creature can't be the target of spells or abilities your
+///    opponents control this turn. If this spell was kicked, that creature
+///    gets +4/+4 until end of turn."
 ///
 /// ## Implemented (v1)
 /// - Instant card with printed mana cost {G}. CR 702.33 — Kicker is
@@ -32,7 +31,7 @@ namespace Majik.Core.CardData.Factories;
 /// - "Kicker" keyword marker attached via <see cref="CardDefBuilder.WithKeyword"/>
 ///   for shape observability (same posture as Burst Lightning's kicker shape).
 /// - <see cref="BuildDefinition"/> wires the resolve body:
-///   1..1 "target creature an opponent doesn't control"
+///   1..1 "target creature"
 ///   <see cref="TargetRequest"/>. On resolve:
 ///   1. CR 608.2b — if the target isn't a Creature on the battlefield, the
 ///      whole effect no-ops.
@@ -54,14 +53,9 @@ namespace Majik.Core.CardData.Factories;
 /// opponents' permanents), which is exactly what Vines' "can't be the
 /// target of spells or abilities your opponents control" expresses.</para>
 ///
-/// ## Deferred (v1 gaps)
-/// - <b>Target-selection controller predicate</b>: the
-///   <see cref="TargetRequest.Description"/> conveys "creature an
-///   opponent doesn't control" but the engine's structural target
-///   filtering does not enforce control predicates from the description
-///   string. Callers (tests, bot) supply legal candidates per the
-///   description; the resolve body still no-ops on illegal targets via
-///   the standard CR 608.2b guard.
+/// #4369 — the request said "target creature an opponent doesn't
+/// control", a restriction not on the printed card ("Target creature"):
+/// any creature is a legal target (CR 115.1).
 /// </summary>
 [CardName("Vines of Vastwood")]
 public static class VinesOfVastwoodFactory
@@ -109,7 +103,7 @@ public static class VinesOfVastwoodFactory
 
     /// <summary>
     /// Build the resolve <see cref="SpellDefinition"/>. Single 1..1
-    /// "target creature an opponent doesn't control" request. On
+    /// "target creature" request. On
     /// resolution:
     /// <list type="bullet">
     /// <item>If the target is no longer a <see cref="Creature"/> on the
@@ -139,7 +133,7 @@ public static class VinesOfVastwoodFactory
             TargetRequests: new[]
             {
                 new TargetRequest(
-                    "target creature an opponent doesn't control",
+                    "target creature",
                     MinTargets: 1,
                     MaxTargets: 1,
                     LegalCandidates: Array.Empty<object>()),

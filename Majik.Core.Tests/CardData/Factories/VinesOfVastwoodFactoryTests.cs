@@ -98,7 +98,7 @@ public class VinesOfVastwoodFactoryTests
     [Fact]
     public async Task NotKicked_TargetGainsHexproofEOT_NoPump()
     {
-        // Bob's bear is the target — "creature an opponent doesn't control".
+        // Bob's bear is the target — "target creature" (any creature).
         var bear = BuildBear(_bob);
 
         await CastAndResolve(bear, kicked: false);
