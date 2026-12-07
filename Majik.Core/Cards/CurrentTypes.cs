@@ -1,3 +1,4 @@
+using Majik.Core.Cards.Types;
 using Majik.Core.Zones;
 
 namespace Majik.Core.Cards;
@@ -37,6 +38,26 @@ public static class CurrentTypes
     /// transformed permanent carrying a loyalty body).</summary>
     public static bool IsPlaneswalkerOnBattlefield(object? o) =>
         o is Permanent { Zone: ZoneType.Battlefield } p && p.IsEffectivePlaneswalker();
+
+    /// <summary>CR 205.1b / 613.1d / 604.3 — <paramref name="card"/> has
+    /// <paramref name="type"/> right now: the layer-computed types for a
+    /// permanent on the battlefield, otherwise the card's own (a cast face or an
+    /// off-battlefield ability included). The read to use instead of
+    /// <c>card.HasType</c> (#4467). Off the battlefield no layer-4 effect is
+    /// applied: none is implemented today. One that changes types of cards in
+    /// other zones (CR 611.3, e.g. Conspiracy) belongs here, so every caller
+    /// gets it.</summary>
+    public static bool HasType(ICard card, CardType type) =>
+        card is Permanent { Zone: ZoneType.Battlefield, ActiveEffects: { } effects } p
+            ? effects.EffectiveTypes(p).Contains(type)
+            : card.HasType(type);
+
+    /// <summary>CR 205.1b / 613.1d — the subtype counterpart of
+    /// <see cref="HasType"/>.</summary>
+    public static bool HasSubtype(ICard card, CardSubtype subtype) =>
+        card is Permanent { Zone: ZoneType.Battlefield, ActiveEffects: { } effects } p
+            ? effects.EffectiveSubtypes(p).Contains(subtype)
+            : card.HasSubtype(subtype);
 
     /// <summary>The permanents among <paramref name="cards"/> that are creatures
     /// right now (CR 205.1b, 613.1d). Use in place of
