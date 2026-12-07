@@ -288,6 +288,30 @@ public sealed class NamedSpellBlockInAGameTests
             "CR 715.3a: only the Adventure's characteristics are judged, and it is not a creature spell");
     }
 
+    [Theory]
+    [InlineData("Teferi, Time Raveler", false)]
+    [InlineData("Teferi, Hero of Dominaria", true)]
+    public async Task OnlyAtSorcerySpeed_BindsAnInstantAdventureOfACreatureCard(string walker, bool offered)
+    {
+        var t = LiveTable.Create(
+            new Seat(Hand: [walker], Battlefield: ["Plains", "Island", "Island", "Plains", "Island"]),
+            new Seat(Hand: ["Bonecrusher Giant"], Battlefield: ["Mountain", "Mountain", "Mountain"]));
+        var teferi = t.In(t.Alice, ZoneType.Hand, walker);
+        IReadOnlyList<CastOptionDto>? options = null;
+
+        await t.RunAsync(t.InMain(() => LiveTable.Cast(teferi)), p =>
+        {
+            if (options is null && t.AliceTurn && teferi.Zone == ZoneType.Battlefield && p.LegalActions is { } legal)
+                options = (legal.CastOptions ?? []).ToList();
+            return null;
+        });
+
+        t.Problems.Should().BeEmpty();
+        options.Should().NotBeNull("Bob got priority on Alice's turn");
+        options!.Any(o => o.Id == "adventure").Should().Be(offered,
+            "Stomp is an instant spell: only a sorcery-speed restriction stops it now (CR 601.3e, 715.3a)");
+    }
+
     /// <summary>Guard: every implemented card with more than one face in the
     /// card data is built with names a player can choose, so a chosen name can
     /// match it. Only a split card has two names at once (CR 709.4a).</summary>

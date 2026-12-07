@@ -569,11 +569,10 @@ public static class PriorityLegalActions
         var card = option.Card;
         if (!face.CanCastFor(card, self)) return false;
         if (!face.IsLegalInContext(ctx.ActivePlayer, ctx.CurrentPhase, ctx.Stack.Count == 0, self)) return false;
-        // Casting restrictions other than timing (CR 601.3); the spell's own
-        // timing was checked above.
+        // Casting restrictions (CR 601.3), "only at sorcery speed" among them,
+        // judged on the spell cast (CR 601.3e).
         var action = new CastSpellAction(
-            card, self, face.IsSorcerySpeed ? sorceryWindow : sorceryWindow || !card.HasType(CardType.Instant),
-            option.Zone, targets: null, targetSpec: null, currentStep: ctx.CurrentPhase)
+            card, self, sorceryWindow, option.Zone, targets: null, targetSpec: null, currentStep: ctx.CurrentPhase)
         {
             Face = CastFaces.For(card, face),
         };
