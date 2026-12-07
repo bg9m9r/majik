@@ -356,7 +356,7 @@ public class OracleManaBinderTests
         // CR 614.12 — stamp the "as it enters" colour choice onto the shared
         // holder the dynamic abilities read (the ETB ChooseColorReplacement does
         // this in prod; here we set it directly).
-        OracleManaBinder.GetColorChoice(land)!.Choose(chosen);
+        ColorChoice.Of(land)!.Choose(chosen);
         land.SetZone(Majik.Core.Zones.ZoneType.Battlefield);
         return land;
     }

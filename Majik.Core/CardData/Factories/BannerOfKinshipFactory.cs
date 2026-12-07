@@ -76,15 +76,6 @@ public static class BannerOfKinshipFactory
     public const string CardName = "Banner of Kinship";
     public const string Slug = "banner-of-kinship";
 
-    // Per-card chosen type — same ConditionalWeakTable pattern as
-    // PatchworkBannerFactory. Keyed by the Artifact instance so a flicker
-    // (which produces a new object) chooses again.
-    private static readonly
-        System.Runtime.CompilerServices.ConditionalWeakTable<Artifact, ChoiceBox>
-        _chosenType = new();
-
-    private sealed class ChoiceBox { public CardSubtype Value; }
-
     /// <summary>
     /// Construct Banner of Kinship with no live wiring and no as-enters choice
     /// resolved. Suitable for card-shape / dispatcher tests — the chosen-type
@@ -168,7 +159,7 @@ public static class BannerOfKinshipFactory
         // observationally equivalent in the current ETB pipeline (mirrors
         // Patchwork Banner / Adaptive Automaton / Cavern of Souls).
         var chosen = typeChooser(owner);
-        _chosenType.AddOrUpdate(card, new ChoiceBox { Value = chosen });
+        CreatureTypes.Write(card, chosen);
 
         // CR 614.1d / CR 122 — "This artifact enters with a fellowship counter
         // on it for each creature you control of the chosen type." Dynamic-count
@@ -220,6 +211,6 @@ public static class BannerOfKinshipFactory
     public static CardSubtype? GetChosenType(Artifact bannerOfKinship)
     {
         System.ArgumentNullException.ThrowIfNull(bannerOfKinship);
-        return _chosenType.TryGetValue(bannerOfKinship, out var box) ? box.Value : CreatureTypes.ChosenSubtypeFor(bannerOfKinship);
+        return CreatureTypes.WrittenOn(bannerOfKinship);
     }
 }

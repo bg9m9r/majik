@@ -85,7 +85,11 @@ public static class GameBuilder
         // services (ResolvingGame), never the live game's.
         var game = new Game(state.Players, services, OptionsForACopy(players));
         // CR 608.2h — what the source game remembers of objects that are gone.
-        foreach (var memory in players.Select(p => p.Memory).Distinct()) game.Memory.CopyFrom(memory, state.CardMap);
+        foreach (var memory in players.Select(p => p.Memory).Distinct())
+            game.Memory.CopyFrom(memory, state.CardMap, state.PlayerMap);
+        // CR 607.2a — and what each object has exiled.
+        foreach (var links in players.Select(p => p.ExileLinks).Distinct())
+            game.ExileLinks.CopyFrom(links, state.CardMap);
         CarryLifeGainReplacements(players, services.Replacements);
         return (game, state);
     }

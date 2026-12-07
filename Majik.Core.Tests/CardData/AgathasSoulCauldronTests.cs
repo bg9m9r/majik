@@ -2914,13 +2914,12 @@ public class AgathasSoulCauldronTests
         alice.Zones.Library.AddCard(cauldron);
         zones.MoveCard(cauldron, ZoneType.Library, ZoneType.Battlefield, alice);
 
-        manaDork.ExiledWith.Should().BeNull("not yet exiled with anything");
+        cauldron.CardsExiledWithThis.Should().BeEmpty("nothing is exiled with it yet");
 
         Resolve(TapAbility(cauldron), manaDork);
 
-        manaDork.ExiledWith.Should().Be(cauldron.InstanceId,
-            "the imprinted creature is linked to THIS Cauldron instance so a client " +
-            "renders it under it (CR 702.49)");
+        cauldron.CardsExiledWithThis.Should().Contain(manaDork,
+            "the imprinted creature is exiled with THIS Cauldron (CR 607.2a)");
         cauldron.ImprintedCards.Should().Contain(manaDork);
     }
 
@@ -2952,7 +2951,7 @@ public class AgathasSoulCauldronTests
         Resolve(TapAbility(cauldron), manaDork);
 
         // Sanity: linked + granted while the Cauldron is on the battlefield.
-        manaDork.ExiledWith.Should().Be(cauldron.InstanceId);
+        cauldron.CardsExiledWithThis.Should().Contain(manaDork);
         manaDork.Zone.Should().Be(ZoneType.Exile);
         bearer.Abilities.OfType<IManaAbility>().Where(ProducesGreen).Should().NotBeEmpty();
 
@@ -2964,9 +2963,9 @@ public class AgathasSoulCauldronTests
         manaDork.Zone.Should().Be(ZoneType.Exile,
             "the imprinted card stays in exile when the Cauldron leaves — it does not return");
         alice.Zones.Exile.GetCards().Should().Contain(manaDork);
-        // …but it is now PLAIN exile — the link is cleared.
-        manaDork.ExiledWith.Should().BeNull(
-            "the imprint back-link detaches when the Cauldron leaves the battlefield (CR 702.49)");
+        // …but it is now PLAIN exile — the Cauldron that left is a new object.
+        cauldron.CardsExiledWithThis.Should().BeEmpty(
+            "the link was the departed object's (CR 400.7, 607.2a)");
         // …and the Cauldron's own imprint list is cleared.
         cauldron.ImprintedCards.Should().BeEmpty("the Cauldron's imprint state is reset on leave");
         // …and the grant is gone.
@@ -3005,7 +3004,7 @@ public class AgathasSoulCauldronTests
 
         zones.MoveCard(first, ZoneType.Battlefield, ZoneType.Graveyard, alice);
         effects.Prune();
-        manaDork.ExiledWith.Should().BeNull("detached when the first Cauldron left");
+        first.CardsExiledWithThis.Should().BeEmpty("the first Cauldron left (CR 400.7)");
 
         // A NEW Cauldron enters — a different instance with its own empty imprint
         // list. It must NOT grant the dork's ability (the dork was exiled with
@@ -3016,7 +3015,7 @@ public class AgathasSoulCauldronTests
 
         second.ImprintedCards.Should().BeEmpty(
             "a fresh Cauldron has its own empty imprint list");
-        manaDork.ExiledWith.Should().NotBe(second.InstanceId,
+        second.CardsExiledWithThis.Should().NotContain(manaDork,
             "the dork is not linked to the new Cauldron");
         bearer.Abilities.OfType<IManaAbility>().Where(ProducesGreen).Should().BeEmpty(
             "a new Cauldron does NOT grant abilities from a previous Cauldron's exiles");

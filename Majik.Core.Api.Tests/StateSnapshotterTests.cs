@@ -312,10 +312,9 @@ public class StateSnapshotterTests
 
         // The Cauldron on Alice's battlefield, with the imprint link recorded.
         var cauldron = Majik.Core.CardData.Factories.AgathasSoulCauldronFactory.Create(alice);
-        cauldron.AddImprinted(imprinted);
-        imprinted.SetExiledWith(cauldron.InstanceId);
         alice.Zones.Battlefield.AddCard(cauldron);
         cauldron.SetZone(ZoneType.Battlefield);
+        cauldron.AddImprinted(imprinted);
 
         var dto = StateSnapshotter.Snapshot(
             Guid.NewGuid(), 1, StepStateType.PreCombatMain, alice,
