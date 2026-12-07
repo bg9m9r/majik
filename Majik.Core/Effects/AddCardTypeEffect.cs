@@ -62,4 +62,9 @@ public sealed class AddCardTypeEffect : ContinuousEffect
         // CR 613.1d — ADD unions onto the seeded/Layer-1-copied type set.
         chars.Types.Add(CardType);
     }
+
+    internal override ContinuousEffect? CloneForSim(
+        Permanent clonedSource,
+        System.Func<System.Collections.Generic.IReadOnlyList<Majik.Core.Players.Player>>? clonedPlayers)
+        => new AddCardTypeEffect(clonedSource, CardType, _expiresAtEndOfTurn);
 }

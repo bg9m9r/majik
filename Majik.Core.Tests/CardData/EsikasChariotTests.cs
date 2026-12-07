@@ -2,7 +2,6 @@ using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.CardData;
 using Majik.Core.CardData.Factories;
-using Majik.Core.CardData.Vehicles;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Effects;
@@ -26,9 +25,7 @@ namespace Majik.Core.Tests.CardData;
 /// - Attack trigger creates a token copy of the chosen token creature
 ///   the controller controls (CR 508.1f / 706 — snapshotted copiable
 ///   values).
-/// - Crew 4 — total tap-power ≥ 4 promotes the chariot to a 4/4 creature
-///   until end of turn via <see cref="VehicleCrewEffect"/>
-///   (CR 702.122).
+/// - Crew is proven in real games (CrewInAGameTests).
 /// </summary>
 public class EsikasChariotTests
 {
@@ -47,8 +44,7 @@ public class EsikasChariotTests
         c.HasType(CardType.Artifact).Should().BeTrue(
             "Esika's Chariot is an Artifact (CR 301.1 / 302.1 — Artifact Vehicle)");
         c.HasType(CardType.Creature).Should().BeTrue(
-            "v1 vehicle shell is a Creature so CrewAction can flow P/T through " +
-            "VehicleCrewEffect");
+            "the v1 vehicle shell is a creature (bg9m9r/majik#4056)");
         c.HasSupertype(CardSupertype.Legendary).Should().BeTrue(
             "Esika's Chariot is Legendary");
         c.HasSubtype(CardSubtype.Vehicle).Should().BeTrue(
@@ -245,78 +241,5 @@ public class EsikasChariotTests
         copies[0].BasePower.Should().Be(3);
         copies[0].BaseToughness.Should().Be(3);
         copies[0].HasSubtype(CardSubtype.Beast).Should().BeTrue();
-    }
-
-    // -----------------------------------------------------------------------
-    // Crew 4 (CR 702.122) — drives the existing VehicleCrewEffect machinery.
-    // -----------------------------------------------------------------------
-
-    [Fact]
-    public void EsikasChariot_Crew4_PromotesToCreatureUntilEndOfTurn()
-    {
-        var effects = new ContinuousEffectsService();
-        var chariot = EsikasChariotFactory.Create(_alice);
-        chariot.ActiveEffects = effects;
-        chariot.HasSummoningSickness = false;
-
-        // Two creatures with combined power exactly 4 — the crew cost.
-        var crew1 = new Creature("Bear", "1G", 2, 2)
-        {
-            Owner = _alice,
-            Controller = _alice,
-            HasSummoningSickness = false,
-        };
-        var crew2 = new Creature("Bear", "1G", 2, 2)
-        {
-            Owner = _alice,
-            Controller = _alice,
-            HasSummoningSickness = false,
-        };
-
-        var result = CrewAction.Crew(
-            chariot,
-            crewCost: EsikasChariotFactory.CrewCost,
-            vehiclePower: EsikasChariotFactory.VehiclePower,
-            vehicleToughness: EsikasChariotFactory.VehicleToughness,
-            new[] { crew1, crew2 },
-            effects);
-
-        result.Success.Should().BeTrue(
-            "2 + 2 power is enough to crew 4 (CR 702.122)");
-        crew1.IsTapped.Should().BeTrue("crewmates tap to crew (CR 702.122)");
-        crew2.IsTapped.Should().BeTrue();
-        chariot.Power.Should().Be(4,
-            "VehicleCrewEffect ships base power 4 through Layer 7b");
-        chariot.Toughness.Should().Be(4,
-            "VehicleCrewEffect ships base toughness 4 through Layer 7b");
-    }
-
-    [Fact]
-    public void EsikasChariot_Crew4_InsufficientPower_Fails()
-    {
-        var effects = new ContinuousEffectsService();
-        var chariot = EsikasChariotFactory.Create(_alice);
-        chariot.ActiveEffects = effects;
-
-        // 3 total power < 4 crew cost.
-        var crew1 = new Creature("Bear", "1G", 3, 3)
-        {
-            Owner = _alice,
-            Controller = _alice,
-            HasSummoningSickness = false,
-        };
-
-        var result = CrewAction.Crew(
-            chariot,
-            crewCost: EsikasChariotFactory.CrewCost,
-            vehiclePower: EsikasChariotFactory.VehiclePower,
-            vehicleToughness: EsikasChariotFactory.VehicleToughness,
-            new[] { crew1 },
-            effects);
-
-        result.Success.Should().BeFalse(
-            "3 < 4 — crew cost not met (CR 702.122)");
-        crew1.IsTapped.Should().BeFalse(
-            "failed crew does not tap any creature (atomic cost — CR 117.7a)");
     }
 }
