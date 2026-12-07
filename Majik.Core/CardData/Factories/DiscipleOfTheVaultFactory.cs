@@ -3,6 +3,7 @@ using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Events;
 using Majik.Core.Players;
+using Majik.Core.Primitives;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -136,7 +137,7 @@ public static class DiscipleOfTheVaultFactory
                 // skip players already at <= 0 life (they'll be removed
                 // by SBAs anyway).
                 if (ReferenceEquals(chosen, owner)) return;
-                chosen.LoseLife(1);
+                Fx.LoseLife(chosen, 1);
             });
 
         var trigger = new TriggeredAbility(

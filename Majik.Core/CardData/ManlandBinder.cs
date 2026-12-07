@@ -1,3 +1,4 @@
+using Majik.Core.Primitives;
 using System.Text.RegularExpressions;
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
@@ -1073,9 +1074,9 @@ public static class ManlandBinder
             $"{land.Name}: defending player loses {lose} life; you gain {gain} life (attack trigger)",
             () =>
             {
-                capturedDefender?.LoseLife(lose);
+                if (capturedDefender is not null) Fx.LoseLife(capturedDefender, lose);
                 var ctrl = land.Controller ?? controller;
-                ctrl.GainLife(gain);
+                Fx.GainLife(ctrl, gain);
             });
 
         var trigger = new TriggeredAbility(

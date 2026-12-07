@@ -177,7 +177,7 @@ public class PlaneswalkerRevealEventTests : IDisposable
 
         var jace = JaceTheMindSculptorFactory.Create(
             _alice,
-            targetPlayerResolver: () => new[] { _bob },
+            targetPlayerResolver: () => _bob,
             targetCreatureResolver: null);
         jace.Abilities.OfType<LoyaltyAbility>().Single(a => a.LoyaltyChange == +2).Activate();
 

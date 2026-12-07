@@ -93,7 +93,7 @@ public static class SunbeamSpellbombFactory
             "Sunbeam Spellbomb: gain 5 life + sac self",
             () =>
             {
-                owner.GainLife(LifeGainAmount);
+                Fx.GainLife(owner, LifeGainAmount);
                 SacrificeSelf(spellbomb, owner);
             });
 

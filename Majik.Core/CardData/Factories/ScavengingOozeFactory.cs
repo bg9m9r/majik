@@ -3,6 +3,7 @@ using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Costs;
 using Majik.Core.Players;
+using Majik.Core.Primitives;
 using Majik.Core.Services;
 using Majik.Core.Zones;
 
@@ -143,7 +144,7 @@ public static class ScavengingOozeFactory
                 CountersService.Add(subject, Majik.Core.Counters.CounterType.PlusOnePlusOne, 1);
 
                 // Controller gains 1 life (CR 119.3).
-                controller.GainLife(1);
+                Fx.GainLife(controller, 1);
 
                 return ValueTask.CompletedTask;
             });

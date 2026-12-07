@@ -186,7 +186,7 @@ public static class LunarConvocationFactory
                 var controller = card.Controller ?? owner;
                 foreach (var opp in ContextOpponents.Of(ctx, controller))
                 {
-                    opp.LoseLife(DrainAmount);
+                    Fx.LoseLife(opp, DrainAmount);
                 }
                 return ValueTask.CompletedTask;
             });

@@ -6,6 +6,7 @@ using Majik.Core.Events;
 using Majik.Core.Keywords;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Primitives;
 using Majik.Core.Services;
 using Majik.Core.Zones;
 
@@ -138,7 +139,7 @@ public static class GeralfsMessengerFactory
                 // CR 608.2b — illegal slot type at resolution → clean no-op.
                 if (etbTrigger.ChosenTargets[0][0] is not Player target) return;
 
-                target.LoseLife(LifeLossAmount);
+                Fx.LoseLife(target, LifeLossAmount);
             });
 
         etbTrigger = new TriggeredAbility(

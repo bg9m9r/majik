@@ -3,6 +3,7 @@ using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Players;
+using Majik.Core.Primitives;
 using Majik.Core.Services;
 using Majik.Core.Zones;
 
@@ -192,6 +193,6 @@ public static class MaestrosTheaterFactory
 
         // CR 119.3 — "then shuffle and you gain 1 life." The lifegain is part of
         // the same resolution clause as the (possibly failed) search.
-        player.GainLife(LifeGain);
+        Fx.GainLife(player, LifeGain);
     }
 }

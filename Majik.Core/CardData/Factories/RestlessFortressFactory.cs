@@ -5,6 +5,7 @@ using Majik.Core.Costs;
 using Majik.Core.Domain.DomainEvents;
 using Majik.Core.Effects;
 using Majik.Core.Players;
+using Majik.Core.Primitives;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 
@@ -183,10 +184,10 @@ public static class RestlessFortressFactory
                 // controller, so the drain hits the right player even when the
                 // animated land attacks a planeswalker. CR 119.3 — the
                 // controller's gain applies regardless.
-                victim?.LoseLife(DrainAmount);
+                if (victim is not null) Fx.LoseLife(victim, DrainAmount);
 
                 var controller = land.Controller ?? owner;
-                controller.GainLife(DrainAmount);
+                Fx.GainLife(controller, DrainAmount);
             });
 
         var attackTrigger = new TriggeredAbility(

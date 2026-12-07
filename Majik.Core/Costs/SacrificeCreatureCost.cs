@@ -119,7 +119,7 @@ public sealed class PayLifeAdditionalCost : IAdditionalCost
     public bool Pay(Player caster)
     {
         if (!CanPay(caster)) return false;
-        caster.LoseLife(_amount);
+        Majik.Core.Primitives.Fx.PayLife(caster, _amount);
         return true;
     }
 }

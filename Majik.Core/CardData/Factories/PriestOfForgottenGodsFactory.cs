@@ -225,7 +225,7 @@ public static class PriestOfForgottenGodsFactory
                         {
                             // CR 119.3 — life loss happens regardless of whether
                             // the player controls a creature to sacrifice.
-                            p.LoseLife(2);
+                            Fx.LoseLife(p, 2);
 
                             // CR 701.16 — "sacrifice a creature of their choice".
                             // CR 701.21a — every creature they control, whoever owns

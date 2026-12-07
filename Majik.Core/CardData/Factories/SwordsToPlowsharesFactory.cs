@@ -4,6 +4,7 @@ using Majik.Core.Cards;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Primitives;
 using Majik.Core.Spells;
 using Majik.Core.Zones;
 
@@ -111,7 +112,7 @@ public static class SwordsToPlowsharesFactory
                             // (CR 119.3).
                             if (targetController != null && lifeAmount > 0)
                             {
-                                targetController.GainLife(lifeAmount);
+                                Fx.GainLife(targetController, lifeAmount);
                             }
                         }),
                 };

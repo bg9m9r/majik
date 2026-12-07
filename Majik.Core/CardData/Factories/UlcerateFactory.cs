@@ -5,6 +5,7 @@ using Majik.Core.Effects;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Primitives;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -87,7 +88,7 @@ public static class UlcerateFactory
                             }
 
                             // CR 119.3 — "You lose 3 life."
-                            caster.LoseLife(LifeLoss);
+                            Fx.LoseLife(caster, LifeLoss);
                         }),
                 };
             });

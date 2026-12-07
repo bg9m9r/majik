@@ -340,9 +340,13 @@ public sealed class ChooseCardNameReplacement : IReplacementEffect<ZoneMoveInten
             _zones?.ReportChoiceSkipped(_card, this);
             return intent;
         }
-        // "look at an opponent's hand, then choose any card name": in a
-        // two-player game the opponent is the other player.
-        var opponent = _lookAtHand ? _players().FirstOrDefault(p => !ReferenceEquals(p, chooser)) : null;
+        // "look at an opponent's hand, then choose any card name": the chooser
+        // picks whose hand (CR 102.3).
+        var opponent = _lookAtHand
+            ? await Factories.ContextOpponents.ChooseAsync(
+                _players(), chooser, ctx.AgentFor(chooser), ctx.Game,
+                $"{_card.Name}: choose an opponent whose hand to look at", ct: ctx.Ct).ConfigureAwait(false)
+            : null;
         using var looking = opponent is null
             ? null
             : Majik.Core.CardData.SpellTemplates.Templates.Bespoke.RevealHelper.LookAtHand(
