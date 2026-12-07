@@ -15,9 +15,9 @@ namespace Majik.Core.CardData.Factories;
 /// - The face tracker with the back face's characteristics (CR 712.8e).
 ///
 /// ## Not implemented
-/// - The enters trigger (a Cat Warrior token) and "whenever one or more other
-///   Cats you control die" (exile, then return transformed): #3685. Nothing
-///   transforms this card until then.
+/// - The enters trigger (a Cat Warrior token) and the trigger for other Cats
+///   dying (exile, then return transformed): #3685. Nothing transforms this
+///   card until then.
 /// - The back face's loyalty abilities: #4461.
 /// </summary>
 [CardName("Ajani, Nacatl Pariah")]
