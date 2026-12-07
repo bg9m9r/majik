@@ -52,8 +52,10 @@ public class CommanderGameSetupTests
 
     [Theory]
     [InlineData(2)]
+    [InlineData(2)]
     [InlineData(3)]
     [InlineData(4)]
+    [InlineData(5)]
     [InlineData(5)]
     public void EachSeatStartsAt40Life_WithItsCommanderInTheCommandZone_AndTheRestInTheLibrary(int seats)
     {
@@ -93,14 +95,16 @@ public class CommanderGameSetupTests
 
         // CR 903.4a. Isamaru is white, Ragavan red, Yawgmoth black.
         var commanders = game.Game.Commanders.Commanders;
-        commanders[0].IdentityAtStart.Should().BeEquivalentTo([ManaColor.White]);
-        commanders[1].IdentityAtStart.Should().BeEquivalentTo([ManaColor.Red]);
-        commanders[4].IdentityAtStart.Should().BeEquivalentTo([ManaColor.Black]);
+        commanders[0].IdentityAtStart.Should().Be(ColorSet.White);
+        commanders[1].IdentityAtStart.Should().Be(ColorSet.Red);
+        commanders[4].IdentityAtStart.Should().Be(ColorSet.Black);
     }
 
     [Theory]
+    [InlineData(2)]
     [InlineData(3)]
     [InlineData(4)]
+    [InlineData(5)]
     public void APairOfCommanders_BothStartInTheCommandZone_AndTheLibraryHolds98(int seats)
     {
         // CR 702.124: two commanders. Whether the two may be paired is deck
@@ -109,7 +113,8 @@ public class CommanderGameSetupTests
             Deck: Enumerable.Repeat("Mountain", i == 0 ? 98 : 99).ToArray(),
             Commanders: i == 0 ? ["Isamaru, Hound of Konda", "Yawgmoth, Thran Physician"] : [CommanderNames[i]]);
         using var game = new TestGame(format: GameFormat.Commander,
-            alice: Seat(0), bob: Seat(1), carol: Seat(2), dave: seats > 3 ? Seat(3) : null);
+            alice: Seat(0), bob: Seat(1), carol: seats > 2 ? Seat(2) : null,
+            dave: seats > 3 ? Seat(3) : null, erin: seats > 4 ? Seat(4) : null);
 
         game.Alice.Zones.Command.GetCards().Select(c => c.Name)
             .Should().Equal("Isamaru, Hound of Konda", "Yawgmoth, Thran Physician");
@@ -209,8 +214,10 @@ public class CommanderGameSetupTests
     }
 
     [Theory]
+    [InlineData(2)]
     [InlineData(3)]
     [InlineData(4)]
+    [InlineData(5)]
     public async Task ACommanderThatDies_IsStillACommander_InTheGraveyard(int seats)
     {
         using var game = Table(seats);
@@ -239,8 +246,10 @@ public class CommanderGameSetupTests
     }
 
     [Theory]
+    [InlineData(2)]
     [InlineData(3)]
     [InlineData(4)]
+    [InlineData(5)]
     public async Task ACommanderThatIsExiled_IsStillACommander_InExile(int seats)
     {
         using var game = Table(seats);
@@ -261,8 +270,10 @@ public class CommanderGameSetupTests
     }
 
     [Theory]
+    [InlineData(2)]
     [InlineData(3)]
     [InlineData(4)]
+    [InlineData(5)]
     public void ACommander_IsOneInEveryZone_AfterAnyNumberOfZoneChanges_AndUnderAnyController(int seats)
     {
         using var game = Table(seats);
@@ -291,8 +302,10 @@ public class CommanderGameSetupTests
     }
 
     [Theory]
+    [InlineData(2)]
     [InlineData(3)]
     [InlineData(4)]
+    [InlineData(5)]
     public void AFaceDownCommander_IsStillACommander(int seats)
     {
         using var game = Table(seats);
@@ -335,8 +348,10 @@ public class CommanderGameSetupTests
     // ── A copy of a commander is not a commander (CR 903.3, 707.2) ──────
 
     [Theory]
+    [InlineData(2)]
     [InlineData(3)]
     [InlineData(4)]
+    [InlineData(5)]
     public async Task APermanentThatEntersAsACopyOfACommander_IsNotACommander(int seats)
     {
         using var game = Table(seats);
@@ -360,8 +375,10 @@ public class CommanderGameSetupTests
     }
 
     [Theory]
+    [InlineData(2)]
     [InlineData(3)]
     [InlineData(4)]
+    [InlineData(5)]
     public async Task ATokenThatIsACopyOfACommander_IsNotACommander(int seats)
     {
         using var game = Table(seats);
@@ -384,8 +401,10 @@ public class CommanderGameSetupTests
     // ── A simulated copy of the game (the bot's search) ─────────────────
 
     [Theory]
+    [InlineData(2)]
     [InlineData(3)]
     [InlineData(4)]
+    [InlineData(5)]
     public void ASimulatedCopy_HasTheSameCommanderState_AndItsOwn(int seats)
     {
         using var game = Table(seats, library: 3);

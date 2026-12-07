@@ -5,6 +5,7 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Primitives;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -161,7 +162,7 @@ public static class VraskasContemptFactory
 
                             // CR 119.3 — the caster gains 2 life. Untargeted
                             // clause; resolves independent of the exile.
-                            caster.GainLife(LifeGain);
+                            Fx.GainLife(caster, LifeGain);
                         }),
                 };
             });

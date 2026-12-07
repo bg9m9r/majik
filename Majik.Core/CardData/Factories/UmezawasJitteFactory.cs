@@ -8,6 +8,7 @@ using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Primitives;
 using Majik.Core.Services;
 using Majik.Core.Zones;
 
@@ -234,7 +235,7 @@ public static class UmezawasJitteFactory
         // --------------------------------------------------------------
         var lifeEffect = new Effect(
             $"{CardName}: you gain 2 life",
-            () => owner.GainLife(2));
+            () => Fx.GainLife(owner, 2));
         var lifeAbility = new ActivatedAbility(
             source: card,
             controller: owner,

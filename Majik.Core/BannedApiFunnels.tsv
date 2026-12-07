@@ -18,8 +18,6 @@ Creature.BasePower	Effects/ContinuousEffectsService.cs	the layer system seeds fr
 Creature.BaseToughness	Effects/ContinuousEffectsService.cs	the layer system seeds from printed values (CR 613.1)
 Permanent.MarkDamage(int)	Effects/DamageFunnel.cs	DamageFunnel
 Planeswalker.MarkDamage(int)	Effects/DamageFunnel.cs	DamageFunnel
-Player.GainLife(int)	Effects/DamageFunnel.cs	DamageFunnel: lifelink (CR 702.15b)
-Player.LoseLife(int)	Effects/DamageFunnel.cs	DamageFunnel: damage to a player (CR 120.3a)
 Player.LifeTotal.set	Players/Player.cs	Player.SetLifeTotal, itself banned
 Player.PoisonCounters.set	Players/Player.cs	the player's own counter store and simulation copy
 CounterCollection.Remove(CounterType, int)	Services/CountersService.cs	CountersService.Remove: the counter funnel
@@ -58,3 +56,8 @@ new ReplacementBus	CardData/CardBuildContext.cs	ReplacementsWhileOnBattlefield c
 GameRegistryScope.PushForGame(AttackRestrictionRegistry?)	Game/GameRegistryScope.cs	the parameterless overload of the same class (#4519 deletes both)
 new GameDriver	Game/GameDriver.cs	the driver's own constructors chain to each other
 new PriorityManager	Game/PriorityManager.cs	the class's own constructors chain to each other
+one player of several	Players/Agents/IPlayerAgent.cs	the default answer to a choose-player prompt when an agent returns none of the candidates
+one player of several	Game/GameDriver.cs	a hand-opened game starts on the first seat
+one player of several	Game/TurnManager.cs	the first turn goes to the first seat (CR 103.1: the seats are given in starting order)
+one player of several	Game/SpellSupport.cs	the one seat of a detached game built to read spell definitions
+one player of several	Simulation/GameStateCloner.cs	a per-game value read off any seat

@@ -65,8 +65,10 @@ public sealed class CommanderGameThroughTheFacadeTests
     }
 
     [Theory]
+    [InlineData(2)]
     [InlineData(3)]
     [InlineData(4)]
+    [InlineData(5)]
     public async Task AFullGame_PlaysItsFirstTurns_WithEveryCommanderStillInItsCommandZone(int seats)
     {
         using var facade = GameFacade.Create(Table(seats));
@@ -98,5 +100,49 @@ public sealed class CommanderGameThroughTheFacadeTests
 
         var modern = () => GameFacade.Create(Table(3, GameFormat.Modern));
         modern.Should().Throw<ArgumentException>().WithMessage("*Modern has none*");
+    }
+
+    [Fact]
+    public void ADeckListThatMarksItsCommanders_IsCheckedAndSeated_FromTheOneList()
+    {
+        // The list DeckValidator checks is the list the seat is built from: the
+        // commander is marked once (DeckListEntry.IsCommander, CR 903.3).
+        DeckListEntry[][] lists =
+        [
+            [new("Evie Frye", 1, IsCommander: true), new("Jacob Frye", 1, IsCommander: true), new("Island", 49), new("Swamp", 49)],
+            [new("Isamaru, Hound of Konda", 1, IsCommander: true), new("Plains", 99)],
+            [new("Ragavan, Nimble Pilferer", 1, IsCommander: true), new("Mountain", 99)],
+        ];
+        var cards = EmbeddedCardRepository.Shared;
+        foreach (var list in lists)
+            DeckValidator.Check(list, [], GameFormat.Commander, cards).Should().BeEmpty();
+
+        using var facade = GameFacade.Create(new GameSetup(
+            lists.Select((list, i) => SeatSetup.FromDeckList($"Seat {i + 1}", list, cards)).ToList(),
+            cards, new GameOptions { Format = GameFormat.Commander }));
+
+        facade.Seats[0].Zones.Command.GetCards().Select(c => c.Name).Should().Equal("Evie Frye", "Jacob Frye");
+        facade.Seats[0].Zones.Library.Count.Should().Be(98, "CR 702.124b: both commanders are of the 100");
+        facade.Seats[1].Zones.Command.GetCards().Should().ContainSingle().Which.Name.Should().Be("Isamaru, Hound of Konda");
+        facade.Seats[2].Zones.Library.Count.Should().Be(99);
+        facade.Game.Commanders.Commanders.Should().HaveCount(4);
+        facade.Game.Commanders.Of(facade.Seats[0]).Select(c => c.IdentityAtStart)
+            .Should().Equal(Majik.Core.ValueObjects.ColorSet.Blue, Majik.Core.ValueObjects.ColorSet.Black);
+
+        // A list with no marked commander seats none, which a Commander game refuses.
+        var unmarked = () => GameFacade.Create(new GameSetup(
+            lists.Select((list, i) => SeatSetup.FromDeckList($"Seat {i + 1}",
+                list.Select(e => e with { IsCommander = false }).ToList(), cards)).ToList(),
+            cards, new GameOptions { Format = GameFormat.Commander }));
+        unmarked.Should().Throw<ArgumentException>().WithMessage("*names 0 commanders*");
+    }
+
+    [Fact]
+    public void TheTwoNameCreate_RefusesACommanderGame_WithTheReason()
+    {
+        var twoNames = () => GameFacade.Create("a", "b", [Shell("Mountain")], [Shell("Mountain")],
+            cardRepo: EmbeddedCardRepository.Shared, format: GameFormat.Commander);
+
+        twoNames.Should().Throw<ArgumentException>().WithMessage("*names 0 commanders*CR 903.3*");
     }
 }

@@ -21,9 +21,6 @@ M:Majik.Core.CardData.Battles.BattleState.TakeDamage(System.Int32);Use Fx.DealDa
 M:Majik.Core.Players.Player.GainLife(System.Int32);Use Fx.GainLife
 M:Majik.Core.Players.Player.LoseLife(System.Int32);Use Fx.LoseLife; if it is damage use Fx.DealDamageFrom / Fx.DealDamage (CR 120.3)
 M:Majik.Core.Players.Player.SetLifeTotal(System.Int32);Use Fx.GainLife / Fx.LoseLife (a set life total is a gain or a loss, CR 119.5)
-M:Majik.Core.Services.PlayerService.GainLife(Majik.Core.Players.Player,System.Int32);Use Fx.GainLife (PlayerService skips the replacement bus)
-M:Majik.Core.Services.PlayerService.LoseLife(Majik.Core.Players.Player,System.Int32);Use Fx.LoseLife
-M:Majik.Core.Services.PlayerService.SetLifeTotal(Majik.Core.Players.Player,System.Int32);Use Fx.GainLife / Fx.LoseLife (CR 119.5)
 
 // --- Tap and untap (CR 701.26) -----------------------------------------------
 M:Majik.Core.Cards.Permanent.Tap;Use Fx.Tap

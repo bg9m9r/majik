@@ -135,7 +135,7 @@ public class ScourgeOfTheSkyclavesTests
         scourge.Toughness.Should().Be(0);
 
         // Alice drops to 5, Bob still 20 → highest 20 → still 0/0. Life loss
-        // here pokes Player.LoseLife directly (no PlayerService/event), so
+        // here pokes Player.LoseLife directly (no game, so no event), so
         // invalidate the layer-system cache explicitly via Clear() —
         // production's LifeChangedEvent would do this.
         _alice.LoseLife(15);

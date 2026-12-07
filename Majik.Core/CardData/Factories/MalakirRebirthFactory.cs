@@ -227,7 +227,7 @@ public static class MalakirRebirthFactory
         }
 
         // CR 119.3 — "You lose 2 life."
-        caster.LoseLife(LifeLoss);
+        Fx.LoseLife(caster, LifeLoss);
 
         // CR 514.2 / CR 613.1f — grant the dies-trigger until end of turn.
         var grant = new GrantAbilityEffect(

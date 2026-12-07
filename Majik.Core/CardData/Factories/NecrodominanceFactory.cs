@@ -298,9 +298,9 @@ public static class NecrodominanceFactory
                 // CR 119.4 — clamp to the life the controller can actually
                 // pay; a negative request (mis-behaving agent) pays nothing.
                 var amount = Math.Clamp(requested, 0, controller.LifeTotal);
-                if (amount <= 0) return;
+                if (!Majik.Core.Rules.LifePayment.CanPay(controller, amount) || amount <= 0) return;
 
-                controller.LoseLife(amount);            // CR 119.1c — paying life is losing it.
+                Fx.PayLife(controller, amount);            // CR 119.1c — paying life is losing it.
                 Fx.DrawCards(controller, amount);       // CR 120 — draw that many.
             });
 

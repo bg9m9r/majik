@@ -4,6 +4,7 @@ using Majik.Core.Cards;
 using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Players;
+using Majik.Core.Primitives;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -87,36 +88,26 @@ public static class BloodthirstyConquerorFactory
         // Opponent-loss → controller-gain triggered ability —
         // CR 119.3 / 603.6a.
         //   "Whenever an opponent loses life, you gain that much life."
-        // Captures the loss delta at trigger time (CR 603.2a) via a mutable
-        // holder; the resolved effect reads it and applies the gain to the
-        // controller. Mirror of ExquisiteBloodFactory (per-instance closure,
-        // last-write-wins on batched events — exact for the 1v1 flow).
+        // "That much" is the firing's own TriggeringAmount.
         // ----------------------------------------------------------------
-        var lastLossAmount = new int[1]; // closure-mutable holder
+        TriggeredAbility? trigger = null;
 
         var gainEffect = new Effect(
             $"{CardName}: you gain N life (N = life an opponent just lost)",
             () =>
             {
-                var amount = lastLossAmount[0];
+                var amount = trigger?.TriggeringAmount ?? 0;
                 if (amount <= 0) return;
                 if (card.Controller == null) return;
                 if (card.Controller.HasLost) return; // CR 614 — can't gain after loss
 
-                card.Controller.GainLife(amount);
+                Fx.GainLife(card.Controller, amount);
             });
 
-        var condition = new EventTriggerCondition<LifeChangedEvent>((e, _) =>
-        {
-            // "an opponent loses life" — event player is NOT the controller
-            // (CR 102.2), and the life total strictly decreased.
-            if (ReferenceEquals(e.Player, card.Controller)) return false;
-            if (e.NewLife >= e.PreviousLife) return false;
-            lastLossAmount[0] = e.PreviousLife - e.NewLife;
-            return true;
-        });
+        // "an opponent loses life" (CR 102.2).
+        var condition = Triggers.OnLifeLost(p => !ReferenceEquals(p, card.Controller));
 
-        var trigger = new TriggeredAbility(
+        trigger = new TriggeredAbility(
             source: card,
             controller: owner,
             condition: condition,

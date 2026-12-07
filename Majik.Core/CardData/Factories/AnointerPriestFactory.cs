@@ -3,6 +3,7 @@ using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Events;
 using Majik.Core.Players;
+using Majik.Core.Primitives;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -116,7 +117,7 @@ public static class AnointerPriestFactory
                 // resolving-time controller (CR 603.6d), which for a static
                 // creature ability equals the card's current Controller.
                 var controller = card.Controller ?? owner;
-                controller.GainLife(1);
+                Fx.GainLife(controller, 1);
             });
 
         var lifegainTrigger = new TriggeredAbility(

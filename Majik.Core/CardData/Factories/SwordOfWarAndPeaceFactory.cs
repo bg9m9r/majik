@@ -6,6 +6,7 @@ using Majik.Core.Domain.DomainEvents;
 using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Players;
+using Majik.Core.Primitives;
 using Majik.Core.Services;
 using Majik.Core.Zones;
 
@@ -164,7 +165,7 @@ public static class SwordOfWarAndPeaceFactory
                 var lifeGain = controller.Zones.Hand.GetCards().Count();
                 if (lifeGain > 0)
                 {
-                    controller.GainLife(lifeGain);
+                    Fx.GainLife(controller, lifeGain);
                 }
             });
 

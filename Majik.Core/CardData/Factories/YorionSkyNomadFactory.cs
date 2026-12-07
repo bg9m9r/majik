@@ -294,7 +294,10 @@ internal sealed class YorionCompanionRestriction : ICompanionRestriction
         $"{YorionSkyNomadFactory.ExcessCardThreshold} cards more than the " +
         $"minimum deck size.";
 
-    public bool IsSatisfiedBy(IEnumerable<ICard> startingDeck)
+    public bool IsSatisfiedBy(IEnumerable<ICard> startingDeck) =>
+        IsSatisfiedBy(startingDeck, DeckValidator.ConstructedMinimum);
+
+    public bool IsSatisfiedBy(IEnumerable<ICard> startingDeck, int minimumDeckSize)
     {
         ArgumentNullException.ThrowIfNull(startingDeck);
         var count = 0;
@@ -303,7 +306,6 @@ internal sealed class YorionCompanionRestriction : ICompanionRestriction
             if (card == null) continue;
             count++;
         }
-        return count >= DeckValidator.ConstructedMinimum
-                        + YorionSkyNomadFactory.ExcessCardThreshold;
+        return count >= minimumDeckSize + YorionSkyNomadFactory.ExcessCardThreshold;
     }
 }

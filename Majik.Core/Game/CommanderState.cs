@@ -16,7 +16,7 @@ namespace Majik.Core.Game;
 /// <param name="Owner">The id of the player whose commander it is.</param>
 /// <param name="IdentityAtStart">CR 903.4a — its colour identity, fixed as the
 /// game began.</param>
-public sealed record CommanderInfo(Guid Card, Guid Owner, IReadOnlySet<ManaColor> IdentityAtStart);
+public sealed record CommanderInfo(Guid Card, Guid Owner, ColorSet IdentityAtStart);
 
 /// <summary>
 /// CR 903 — what a game knows about its commanders: which cards they are
@@ -140,24 +140,26 @@ public sealed class CommanderState
     }
 
     /// <summary>
-    /// CR 903.4 — the card's colour identity: the card data's, which counts the
-    /// rules text and every face; for a card the data does not know (a
-    /// hand-made one), the colours of its mana cost and colour indicator.
+    /// CR 903.4 — the card's colour identity: the card data's
+    /// (<see cref="CardEntity.Identity"/>), which counts the rules text and
+    /// every face; for a card the data does not know (a hand-made one), the
+    /// colours of its mana cost and colour indicator.
     /// </summary>
-    private static IReadOnlySet<ManaColor> IdentityOf(Card card, ICardRepository? cards)
+    private static ColorSet IdentityOf(Card card, ICardRepository? cards)
     {
-        if (cards?.GetByName(card.Name) is not { } entity) return CardColors.GetColors(card);
-        var identity = new HashSet<ManaColor>();
-        foreach (var letter in entity.ColorIdentity)
+        if (cards?.GetByName(card.Name) is { } entity) return entity.Identity;
+        var identity = ColorSet.Colorless;
+        foreach (var color in CardColors.GetColors(card))
         {
-            switch (letter)
+            identity |= color switch
             {
-                case 'W': identity.Add(ManaColor.White); break;
-                case 'U': identity.Add(ManaColor.Blue); break;
-                case 'B': identity.Add(ManaColor.Black); break;
-                case 'R': identity.Add(ManaColor.Red); break;
-                case 'G': identity.Add(ManaColor.Green); break;
-            }
+                ManaColor.White => ColorSet.White,
+                ManaColor.Blue => ColorSet.Blue,
+                ManaColor.Black => ColorSet.Black,
+                ManaColor.Red => ColorSet.Red,
+                ManaColor.Green => ColorSet.Green,
+                _ => ColorSet.Colorless,
+            };
         }
         return identity;
     }

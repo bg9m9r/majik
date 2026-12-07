@@ -617,9 +617,26 @@ public class Player
     }
 
     /// <summary>
-    /// Gain life.
+    /// CR 119.3 — gain life: the last step of the life funnel
+    /// (<see cref="Primitives.Fx.GainLife"/>, which card code calls). The
+    /// replacements apply (CR 614, 616.1), the total changes and one
+    /// <see cref="LifeChangedEvent"/> is published (CR 119.9, 603.2).
     /// </summary>
-    public void GainLife(int amount)
+    public void GainLife(int amount) => AnnounceLifeChange(ApplyLifeGain(amount));
+
+    /// <summary>
+    /// CR 119.3 — lose life: the last step of the life funnel
+    /// (<see cref="Primitives.Fx.LoseLife"/>, <see cref="Primitives.Fx.PayLife"/>
+    /// and damage, CR 119.4, 120.3a). The same three steps as
+    /// <see cref="GainLife"/>.
+    /// </summary>
+    public void LoseLife(int amount) => AnnounceLifeChange(ApplyLifeLoss(amount));
+
+    /// <summary><see cref="GainLife"/> without the announcement: the replacements
+    /// and the change. Null when no life was gained. For damage, whose own event
+    /// is published before the life changes it causes
+    /// (<see cref="DamageFunnel"/>).</summary>
+    internal LifeChangedEvent? ApplyLifeGain(int amount)
     {
         if (amount < 0)
         {
@@ -634,32 +651,28 @@ public class Player
         // this backstop keeps a straggling resolution (lifelink damage from
         // a simultaneous-death exchange, a second spell already past the
         // halt) from crashing a live match.
-        if (_hasLost)
+        if (_hasLost || amount == 0)
         {
-            return;
+            return null;
         }
 
-        // CR 614 — when a replacement bus is attached, route the intent
-        // through it so static "players can't gain life" effects (Roiling
-        // Vortex / Sulfuric Vortex / Leyline of Punishment) can rewrite
-        // the gain amount before commit. Players without a bus take the
-        // direct path — every pre-existing caller keeps its semantics.
-        var resolvedAmount = amount;
+        // CR 614, 119.7 — "can't gain life" and gain replacements.
         if (Replacements != null)
         {
             var replaced = Replacements.Apply(new LifeGainIntent(this, amount));
-            if (replaced == null) return; // cancelled entirely
-            resolvedAmount = Math.Max(0, replaced.Amount);
+            if (replaced == null) return null; // cancelled entirely
+            amount = Math.Max(0, replaced.Amount);
         }
 
-        if (resolvedAmount == 0) return;
-        _lifeTotal = _lifeTotal.Add(resolvedAmount);
+        if (amount == 0) return null;
+        var previous = _lifeTotal.Value;
+        _lifeTotal = _lifeTotal.Add(amount);
+        return new LifeChangedEvent(this, previous, _lifeTotal.Value);
     }
 
-    /// <summary>
-    /// Lose life.
-    /// </summary>
-    public void LoseLife(int amount)
+    /// <summary><see cref="LoseLife"/> without the announcement, as
+    /// <see cref="ApplyLifeGain"/>.</summary>
+    internal LifeChangedEvent? ApplyLifeLoss(int amount)
     {
         if (amount < 0)
         {
@@ -672,24 +685,27 @@ public class Player
         // player). The rules-correct primary defence is the game-over halt in
         // PriorityLoop / TurnDriver (CR 104.1 / 104.2a — in a two-player game
         // the game ends immediately when one player loses, so nothing should
-        // resolve at all); this backstop covers any residual caller — 150+
-        // call sites reach LoseLife (burn spells, triggers, drain effects)
-        // and a single unguarded one used to crash a live match ("Cannot
-        // lose life after losing the game").
-        if (_hasLost)
+        // resolve at all); this backstop covers any residual caller.
+        if (_hasLost || amount == 0)
         {
-            return;
+            return null;
         }
 
+        // CR 614, 119.8 — "can't lose life" and loss replacements.
+        if (Replacements != null)
+        {
+            var replaced = Replacements.Apply(new LifeLossIntent(this, amount));
+            if (replaced == null) return null;
+            amount = Math.Max(0, replaced.Amount);
+        }
+
+        if (amount == 0) return null;
+        var previous = _lifeTotal.Value;
         _lifeTotal = _lifeTotal.Subtract(amount);
 
         // CR 119.3 — track life lost this turn for alt-costs/triggers
-        // (Spectacle, Revolt, etc.). amount==0 doesn't count as "losing
-        // life" per CR 119.4, so guard before bumping.
-        if (amount > 0)
-        {
-            LifeLostThisTurn += amount;
-        }
+        // (Spectacle, Revolt, etc.).
+        LifeLostThisTurn += amount;
 
         // CR 704.5a / 104.3a / 119.4 — a player with 0-or-less life loses
         // the game as a STATE-BASED ACTION, not instantaneously inside the
@@ -698,6 +714,18 @@ public class Player
         // or below 0 mid-payment, and the cast/payment must still complete.
         // The loss is applied by PlayerLifeCheck (the SBA loop) the next time
         // SBAs are checked, which keys off the life total — not _hasLost.
+        return new LifeChangedEvent(this, previous, _lifeTotal.Value);
+    }
+
+    /// <summary>The bus this player's events go to: their game's, else the one
+    /// attached or registered for a player seated in no game.</summary>
+    internal IEventBus? Bus => Game?.Services.EventBus ?? AttachedEventBus ?? EventBusRegistry.Get(this);
+
+    /// <summary>Publish a change <see cref="ApplyLifeGain"/> or
+    /// <see cref="ApplyLifeLoss"/> made; nothing for none.</summary>
+    internal void AnnounceLifeChange(LifeChangedEvent? change)
+    {
+        if (change is not null) Bus?.Publish(change);
     }
 
     /// <summary>

@@ -3,6 +3,7 @@ using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Events;
 using Majik.Core.Players;
+using Majik.Core.Primitives;
 using Majik.Core.Services;
 using Majik.Core.StateMachine;
 using Majik.Core.Tokens;
@@ -130,7 +131,7 @@ public static class BitterblossomFactory
                 // CR 119.6 — life loss is mandatory and not prevented by
                 // already being at low life; SBA resolves any resulting
                 // game loss on the next pass.
-                controller.LoseLife(LifeLossPerUpkeep);
+                Fx.LoseLife(controller, LifeLossPerUpkeep);
 
                 CreateFaerieToken(controller, ResolvingGame.Zones(rc, zoneService));
             });

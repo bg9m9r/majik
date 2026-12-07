@@ -112,13 +112,10 @@ public class ArclightPhoenixTests
         triggers.PutPendingTriggersOnStack(_alice);
         stack.Pop()!.Resolve();
 
-        ExpectedFailure.Because(4753, () =>
-        {
-            _alice.Zones.Battlefield.GetCards().Should().Contain(phoenix);
-            _alice.Zones.Graveyard.GetCards().Should().NotContain(phoenix);
-            phoenix.Zone.Should().Be(ZoneType.Battlefield);
-            phoenix.Controller.Should().BeSameAs(_alice);
-        });
+        _alice.Zones.Battlefield.GetCards().Should().Contain(phoenix);
+        _alice.Zones.Graveyard.GetCards().Should().NotContain(phoenix);
+        phoenix.Zone.Should().Be(ZoneType.Battlefield);
+        phoenix.Controller.Should().BeSameAs(_alice);
     }
 
     [Fact]
@@ -243,10 +240,7 @@ public class ArclightPhoenixTests
         triggers.PutPendingTriggersOnStack(_alice);
         stack.Pop()!.Resolve();
 
-        ExpectedFailure.Because(4753, () =>
-        {
-            _alice.Zones.Battlefield.GetCards().Should().Contain(phoenix);
-        });
+        _alice.Zones.Battlefield.GetCards().Should().Contain(phoenix);
     }
 
     [Fact]

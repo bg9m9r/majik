@@ -39,11 +39,53 @@ public sealed record SeatSetup(
     /// <see cref="Deck"/> (the same objects) designated as such (two with a
     /// partner ability, CR 702.124). They start the game face up in the
     /// command zone (CR 903.6). A game whose format has commanders
-    /// (<see cref="FormatRules.HasCommanders"/>) needs at least one per seat;
+    /// (<see cref="DeckRules.HasCommander"/>) needs at least one per seat;
     /// any other format has none. Whether the card may be a commander is deck
     /// construction (<see cref="DeckValidator"/>), not checked here.
     /// </summary>
     public IReadOnlyList<ICard> Commanders { get; init; } = Array.Empty<ICard>();
+
+    /// <summary>
+    /// The seat of a deck list, the same list <see cref="DeckValidator"/>
+    /// checks: one shell per copy, in list order, and the entries the list
+    /// marks (<see cref="DeckListEntry.IsCommander"/>) are the seat's
+    /// <see cref="Commanders"/> (CR 903.3). So a deck's commander is named
+    /// once, in its list. Builds only; whether the deck is legal is the
+    /// validator's.
+    /// </summary>
+    /// <exception cref="ArgumentException">A name is not in the card data.</exception>
+    public static SeatSetup FromDeckList(
+        string name,
+        IReadOnlyList<DeckListEntry> mainboard,
+        ICardRepository cards,
+        IReadOnlyList<DeckListEntry>? sideboard = null,
+        int? life = null)
+    {
+        ArgumentNullException.ThrowIfNull(mainboard);
+        ArgumentNullException.ThrowIfNull(cards);
+        var commanders = new List<ICard>();
+        List<ICard> Shells(IReadOnlyList<DeckListEntry> entries, bool main)
+        {
+            var shells = new List<ICard>();
+            foreach (var entry in entries)
+            {
+                var entity = cards.GetByName(entry.Name)
+                    ?? throw new ArgumentException($"{entry.Name} is not in the card data.", nameof(mainboard));
+                for (var i = 0; i < entry.Count; i++)
+                {
+                    var shell = DeckCardShellBuilder.Build(entity);
+                    shells.Add(shell);
+                    if (main && entry.IsCommander) commanders.Add(shell);
+                }
+            }
+            return shells;
+        }
+        var deck = Shells(mainboard, main: true);
+        return new SeatSetup(name, deck, sideboard is null ? null : Shells(sideboard, main: false), life)
+        {
+            Commanders = commanders,
+        };
+    }
 }
 
 /// <summary>

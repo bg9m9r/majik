@@ -115,10 +115,9 @@ public class DeathsShadowTests
 
         shadow.Power.Should().Be(-7);
 
-        // In production life loss flows through PlayerService, which fires a
-        // LifeChangedEvent that invalidates the memoization cache. This test
-        // pokes Player.LoseLife directly (no service/bus), so publish the
-        // event the production path would emit so the value is re-read.
+        // In a game every life change fires a LifeChangedEvent that invalidates
+        // the memoization cache. This test's player is in no game, so publish
+        // that event so the value is re-read.
         var beforeFirst = _alice.LifeTotal;
         _alice.LoseLife(15); // 20 -> 5
         _bus.Publish(new LifeChangedEvent(_alice, beforeFirst, _alice.LifeTotal));

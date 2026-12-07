@@ -74,11 +74,6 @@ public sealed class PayLifeCost : ICost, IBusAwareCost
         if (!CanPay(player))
             throw new InvalidPlayerActionException(
                 $"Cannot {Description}: {player.Name} has {player.LifeTotal} life.");
-        if (_amount > 0)
-        {
-            player.LoseLife(_amount);
-            // CR 119.4 — paying 0 life is not "paying life" (guarded above).
-            eventBus?.Publish(new LifePaidEvent(player, _amount, wasCost: true));
-        }
+        Majik.Core.Primitives.Fx.PayLife(player, _amount, eventBus);
     }
 }
