@@ -28,6 +28,8 @@
     <ProjectReference Include="..\Majik.Core\Majik.Core.csproj" />
     <!-- The dispatch generator, as a plain assembly: its diagnostics are tested (SourceGen/). -->
     <ProjectReference Include="..\Majik.Core.SourceGen\Majik.Core.SourceGen.csproj" />
+    <!-- The banned-API analyzers, as a plain assembly: tested in Analyzers/. -->
+    <ProjectReference Include="..\Majik.Core.Analyzers\Majik.Core.Analyzers.csproj" />
     <ProjectReference Include="..\Majik.Console\Majik.Console.csproj" />
   </ItemGroup>
 

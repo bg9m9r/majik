@@ -1,0 +1,33 @@
+# #4467 — the funnels and layered reads that must use the raw member: symbol<TAB>file<TAB>reason.
+Creature.BasePower	Cards/Creature.cs	the declaring class: construction and Power with no layer service
+Creature.BaseToughness	Cards/Creature.cs	the declaring class: construction and Toughness with no layer service
+Creature.TakeDamage(int)	Cards/Creature.cs	Creature.MarkDamage override
+ICard.HasSubtype(CardSubtype)	Cards/CurrentTypes.cs	CurrentTypes.HasSubtype
+ICard.HasType(CardType)	Cards/CurrentTypes.cs	CurrentTypes.HasType: a card that is not a permanent on the battlefield
+Card.CardTypes	Cards/Permanent.cs	IsEffectivelyCreature with no layer service
+Card.Subtypes	Cards/Permanent.cs	GetEffectiveSubtypes with no layer service
+CounterCollection.Add(CounterType, int)	Cards/Permanent.cs	status carried to a simulation copy or the face-up card (CR 708.8)
+CounterCollection.Clear()	Cards/Permanent.cs	new object on a zone change and turning face up (CR 400.7, 708.8)
+Permanent.Tap(Player?)	Cards/Permanent.cs	Permanent.Tap() calls Tap(causedBy)
+Permanent.MarkDamage(int)	Cards/Planeswalker.cs	Planeswalker.MarkDamage override calls its base
+Card.CardTypes	Effects/ContinuousEffectsService.cs	the layer system seeds from printed values (CR 613.1)
+Card.Subtypes	Effects/ContinuousEffectsService.cs	the layer system seeds from printed values (CR 613.1)
+Creature.BasePower	Effects/ContinuousEffectsService.cs	the layer system seeds from printed values (CR 613.1)
+Creature.BaseToughness	Effects/ContinuousEffectsService.cs	the layer system seeds from printed values (CR 613.1)
+Permanent.MarkDamage(int)	Effects/DamageFunnel.cs	DamageFunnel
+Planeswalker.MarkDamage(int)	Effects/DamageFunnel.cs	DamageFunnel
+Player.GainLife(int)	Effects/DamageFunnel.cs	DamageFunnel: lifelink (CR 702.15b)
+Player.LoseLife(int)	Effects/DamageFunnel.cs	DamageFunnel: damage to a player (CR 120.3a)
+Player.LifeTotal.set	Players/Player.cs	Player.SetLifeTotal, itself banned
+Player.PoisonCounters.set	Players/Player.cs	the player's own counter store and simulation copy
+CounterCollection.Remove(CounterType, int)	Primitives/Fx.cs	Fx.RemoveCounter
+Permanent.Tap(Player?)	Primitives/Fx.cs	Fx.Tap
+Permanent.Untap()	Primitives/Fx.cs	Fx.Untap
+ICard.HasSubtype(CardSubtype)	Events/CardMovedEvent.cs	CardMovedEvent.LkiHasSubtype: a move with no snapshot
+ICard.HasType(CardType)	Events/CardMovedEvent.cs	CardMovedEvent.LkiHasType: a move with no snapshot
+Player.GainLife(int)	Primitives/Fx.cs	Fx.GainLife
+Player.LoseLife(int)	Primitives/Fx.cs	Fx.LoseLife
+CounterCollection.Add(CounterType, int)	Services/CountersService.cs	CountersService.Add: the counter funnel
+CounterCollection.Add(CounterType, int)	Services/EntryCounters.cs	counters a permanent enters with, replacements applied (CR 614.1c)
+Player.CommitCounters(CounterType, int)	Services/PlayerCountersService.cs	PlayerCountersService.Add: the player counter funnel
+Permanent.EnterTapped()	Services/ZoneService.cs	the zone pipeline (CR 614.1c)

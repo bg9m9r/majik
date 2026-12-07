@@ -24,7 +24,8 @@ public sealed class DiesReadersUseLastKnownInformationGuardTests
     };
 
     private static readonly Regex PostMoveRead = new(
-        @"\b(?<v>e|ev|evt|moved|cm|move)\.Card\.(HasType|HasSubtype|CardTypes|Subtypes)\b", RegexOptions.Compiled);
+        @"\b(?<v>e|ev|evt|moved|cm|move)\.Card\.(HasType|HasSubtype|CardTypes|Subtypes)\b" +
+        @"|\bCurrentTypes\.Has(Type|Subtype)\(\s*(?<v>e|ev|evt|moved|cm|move)\.Card\b", RegexOptions.Compiled);
     private static readonly Regex Battlefield = new(
         @"FromZone\s*(==|is)\s*(ZoneType\.)?Battlefield|FromZone\s*!=\s*(ZoneType\.)?Battlefield|\bdies\b|\bDies\b", RegexOptions.Compiled);
 
