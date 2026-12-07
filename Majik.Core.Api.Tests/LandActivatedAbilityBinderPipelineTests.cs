@@ -1151,7 +1151,9 @@ public class LandActivatedAbilityBinderPipelineTests
 
         // Bob's agent accepts the optional search and picks the basic Swamp
         // (ScriptedAgent.ChooseLibraryPickAsync returns candidates[0]).
-        AgentRegistry.Set(bob, new ScriptedAgent());
+        var bobAgent = new ScriptedAgent();
+        bobAgent.QueueYesNo(true);
+        AgentRegistry.Set(bob, bobAgent);
 
         try
         {
@@ -1190,17 +1192,18 @@ public class LandActivatedAbilityBinderPipelineTests
         bobNonbasic.SetOwner(bob); bobNonbasic.SetController(bob);
         facade.Place(bob, bobNonbasic, ZoneType.Battlefield);
 
-        // Bob's library has NO basic-land-TYPE card to find — the search reveals
-        // no eligible candidate, so nothing is fetched (CR 701.20a — declining /
-        // finding nothing is legal, the library still shuffles). This exercises
-        // the optional half's no-fetch branch without a crash.
+        var bobSwamp = new Land("Swamp", new[] { CardSupertype.Basic }, new[] { CardSubtype.Swamp });
+        bobSwamp.SetOwner(bob);
+        facade.Place(bob, bobSwamp, ZoneType.Library);
+
         var channel = live.Abilities.OfType<ActivatedAbility>()
             .Single(a => a.Costs.OfType<DiscardSelfCost>().Any());
 
-        var bobBattlefieldBefore = bob.Zones.Battlefield.GetCards().Count();
         var libBefore = bob.Zones.Library.GetCards().Count();
 
-        AgentRegistry.Set(bob, new ScriptedAgent());
+        var bobAgent = new ScriptedAgent();
+        bobAgent.QueueYesNo(false);
+        AgentRegistry.Set(bob, bobAgent);
         try
         {
             var aliceAgent = new ScriptedAgent();
@@ -1214,14 +1217,8 @@ public class LandActivatedAbilityBinderPipelineTests
 
         bob.Zones.Graveyard.GetCards().Should().Contain(bobNonbasic,
             "the targeted nonbasic land is still destroyed");
-        // Bob's battlefield gained nothing (the destroyed land left, nothing
-        // fetched) — net effect: no basic-land-type card entered.
-        bob.Zones.Battlefield.GetCards().OfType<Land>()
-            .Count(l => l.HasSupertype(CardSupertype.Basic)).Should().Be(0,
-            "no basic-land-type card was available to fetch");
-        // The library is still shuffled (CR 701.20a) but the count is unchanged
-        // when nothing is fetched.
-        bob.Zones.Library.GetCards().Count().Should().Be(libBefore);
+        bob.Zones.Library.GetCards().Count().Should().Be(libBefore, "Bob declined the search");
+        bob.Zones.Battlefield.GetCards().Should().NotContain(bobSwamp);
     }
 
     // ======================================================================

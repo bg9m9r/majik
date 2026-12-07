@@ -117,11 +117,11 @@ public class DemolitionFieldBinderTests
     }
 
     [Fact]
-    public void Resolve_IllegalTarget_OnlyActivatorTutors()
+    public void Resolve_IllegalTarget_NobodyTutors()
     {
         // Targeting the activator's OWN land is illegal ("an opponent
-        // controls"). The destroy half does nothing → there is no "that land's
-        // controller" tutor. The activator still may tutor a basic.
+        // controls"). With its only target illegal the ability does nothing,
+        // the activator's own search included (CR 608.2b).
         var alicePlains = Basic(_alice, "Plains", CardSubtype.Plains);
         var bobIsland = Basic(_bob, "Island", CardSubtype.Island);
 
@@ -141,7 +141,7 @@ public class DemolitionFieldBinderTests
         ability.Resolve();
 
         ownLand.Zone.Should().Be(ZoneType.Battlefield);
-        alicePlains.Zone.Should().Be(ZoneType.Battlefield);
+        alicePlains.Zone.Should().Be(ZoneType.Library);
         bobIsland.Zone.Should().Be(ZoneType.Library);
     }
 
