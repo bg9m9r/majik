@@ -1117,6 +1117,7 @@ ICard.HasType(CardType)	CardData/Factories/SatyrWayfinderFactory.cs	1
 ICard.HasType(CardType)	CardData/Factories/ScapeshiftFactory.cs	5
 ICard.HasType(CardType)	CardData/Factories/ScavengingOozeFactory.cs	1
 Player.GainLife(int)	CardData/Factories/ScavengingOozeFactory.cs	1
+one player of several	CardData/Factories/ScavengingOozeFactory.cs	1
 ICard.HasType(CardType)	CardData/Factories/ScorchingDragonfireFactory.cs	2
 class test: Creature	CardData/Factories/ScorchingDragonfireFactory.cs	2
 class test: Planeswalker	CardData/Factories/ScorchingDragonfireFactory.cs	1
@@ -1275,7 +1276,6 @@ Card.HasSubtype(CardSubtype)	CardData/Factories/StoneforgeMysticFactory.cs	1
 ICard.HasSubtype(CardSubtype)	CardData/Factories/StoneforgeMysticFactory.cs	1
 ICard.HasType(CardType)	CardData/Factories/StormcarvedCoastFactory.cs	1
 ICard.HasType(CardType)	CardData/Factories/StormcatchMentorFactory.cs	2
-Player.LoseLife(int)	CardData/Factories/StormchasersTalentFactory.cs	1
 Card.Subtypes	CardData/Factories/StormsplitterFactory.cs	1
 Creature.BasePower	CardData/Factories/StormsplitterFactory.cs	1
 Creature.BaseToughness	CardData/Factories/StormsplitterFactory.cs	1
@@ -1596,7 +1596,7 @@ class test: Creature	CardData/OracleSpellBinder.cs	1
 ICard.HasSubtype(CardSubtype)	CardData/OracleTriggeredAbilityBinder.cs	3
 ICard.HasType(CardType)	CardData/OracleTriggeredAbilityBinder.cs	7
 Player.GainLife(int)	CardData/OracleTriggeredAbilityBinder.cs	1
-Player.LoseLife(int)	CardData/OracleTriggeredAbilityBinder.cs	2
+Player.LoseLife(int)	CardData/OracleTriggeredAbilityBinder.cs	1
 class test: Creature	CardData/OracleTriggeredAbilityBinder.cs	8
 class test: Land	CardData/OracleTriggeredAbilityBinder.cs	1
 class test: Creature	CardData/Parsing/KeywordRegistry.cs	1
@@ -1806,6 +1806,7 @@ GetAwaiter().GetResult()	Game/TurnDriver.cs	1
 ICard.HasType(CardType)	Game/TurnDriver.cs	10
 class test: Creature	Game/TurnDriver.cs	3
 new EventBus	Game/TurnDriver.cs	2
+one player of several	Game/TurnDriver.cs	2
 Card.Subtypes	Keywords/AmassAction.cs	1
 class test: Creature	Keywords/AmassAction.cs	1
 Card.HasType(CardType)	Keywords/BestowKeyword.cs	1
@@ -1828,6 +1829,7 @@ ICard.HasType(CardType)	Players/Agents/GraveyardExileCostPolicy.cs	2
 ICard.HasType(CardType)	Players/Agents/HeuristicBotAgent.cs	16
 class test: Creature	Players/Agents/HeuristicBotAgent.cs	9
 class test: Land	Players/Agents/HeuristicBotAgent.cs	1
+one player of several	Players/Agents/HeuristicBotAgent.cs	7
 class test: Land	Players/Agents/PaymentOfferPolicy.cs	1
 Card.HasType(CardType)	Players/Agents/ProliferateActivationPolicy.cs	2
 Card.HasSubtype(CardSubtype)	Players/Agents/SacrificeTradePolicy.cs	2
