@@ -37,6 +37,10 @@ public class WarpingWailTests
         _stack = new Majik.Core.Stack.Stack(_bus);
     }
 
+    private Majik.Core.Game.GameContext Ctx() =>
+        new(_alice, new[] { _alice, _bob }, _alice, 1,
+            Majik.Core.StateMachine.StepStateType.PreCombatMain, _stack);
+
     // -----------------------------------------------------------------------
     // Identity + dispatcher
     // -----------------------------------------------------------------------
@@ -117,10 +121,11 @@ public class WarpingWailTests
             ModeIndex: WarpingWailFactory.ModeExileCreature, X: null, Targets: targets,
             Mana: ManaPayment.Empty, AllPlayers: new[] { _alice, _bob });
 
-        foreach (var e in def.EffectFactory(chosen)) e.Execute();
-
-        bear.Zone.Should().Be(ZoneType.Battlefield,
-            because: "power 2 and toughness 2 — neither stat is 1 or less");
+        // #4403 — CR 608.2b: the spell's resolution recheck judges the rider
+        // against the pool the request reads from its description.
+        Majik.Core.Targeting.TargetCandidateService.StillMeetsTextReadRequest(
+                def.TargetRequests[WarpingWailFactory.ModeExileCreature], bear, Ctx(), _alice, null)
+            .Should().BeFalse(because: "power 2 and toughness 2 — neither stat is 1 or less");
     }
 
     // -----------------------------------------------------------------------
@@ -172,11 +177,9 @@ public class WarpingWailTests
             ModeIndex: WarpingWailFactory.ModeCounterSorcery, X: null, Targets: targets,
             Mana: ManaPayment.Empty, AllPlayers: new[] { _alice, _bob });
 
-        foreach (var e in def.EffectFactory(chosen)) e.Execute();
-
-        bobCard.Zone.Should().NotBe(ZoneType.Graveyard,
-            because: "mode 1 only counters sorcery spells, not instants");
-        _stack.IsEmpty.Should().BeFalse();
+        Majik.Core.Targeting.TargetCandidateService.StillMeetsTextReadRequest(
+                def.TargetRequests[WarpingWailFactory.ModeCounterSorcery], bobSpell, Ctx(), _alice, null)
+            .Should().BeFalse(because: "mode 1 only counters sorcery spells, not instants");
     }
 
     // -----------------------------------------------------------------------

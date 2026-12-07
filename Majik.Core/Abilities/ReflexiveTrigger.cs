@@ -157,7 +157,10 @@ public static class ReflexiveTrigger
     }
 
     /// <summary>CR 608.2b — a target is still legal when its request would
-    /// still offer it. A request with no gatherer is not re-checked.</summary>
+    /// still offer it: its gatherer's pool, or (#4403) for a request read from
+    /// its description, the pool it was chosen from, evaluated now for the
+    /// ability's controller. A request with only a static pool is not
+    /// re-checked.</summary>
     private static bool AnyChosenTargetStillLegal(IReadOnlyList<TargetRequest> requests, ResolutionContext rc)
     {
         var anyChosen = false;
@@ -166,8 +169,14 @@ public static class ReflexiveTrigger
             var chosen = rc.ChosenTargets[i];
             if (chosen.Count == 0) continue;
             anyChosen = true;
-            if (requests[i].CandidateGatherer is not { } gather || rc.Game is null) return true;
-            var legal = gather(rc.Game);
+            if (rc.Game is null) return true;
+            if (requests[i].CandidateGatherer is not { } gather)
+            {
+                if (chosen.Any(c => Majik.Core.Targeting.TargetCandidateService.StillMeetsTextReadRequest(
+                        requests[i], c, rc.Game, rc.Controller, x: null) != false)) return true;
+                continue;
+            }
+            var legal = gather(rc.Game.AsSeenBy(rc.Controller));
             if (chosen.Any(c => legal.Contains(c))) return true;
         }
         return !anyChosen;

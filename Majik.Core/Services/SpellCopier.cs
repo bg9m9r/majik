@@ -151,8 +151,7 @@ public static class SpellCopier
             IsCopy = true,
             TargetLegalityPredicate = spell.TargetLegalityPredicate,
         };
-        foreach (var t in spell.ChosenTargets)
-            copy.ChosenTargets.Add(t);
+        copy.CopyTargetsFrom(spell);
         return copy;
     }
 
@@ -215,8 +214,6 @@ public static class SpellCopier
         for (var i = requests.Count; i < original.Count; i++)
             rebuilt.Add(original[i]);
 
-        copy.ChosenTargets.Clear();
-        foreach (var t in rebuilt)
-            copy.ChosenTargets.Add(t);
+        copy.SetCopyTargets(rebuilt);
     }
 }

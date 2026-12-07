@@ -177,11 +177,10 @@ public static class WarpingWailFactory
                 if (slot.Count == 0) return;
                 if (resolver(slot[0]) is not Permanent creature || !creature.IsEffectivelyCreature()) return;
 
-                // CR 608.2b — resolution-time legality check.
+                // CR 608.2b — a target that left the battlefield or no longer
+                // has power or toughness 1 or less is illegal: the spell's
+                // resolution recheck judges the request's rider (#4403).
                 if (creature.Zone != ZoneType.Battlefield) return;
-                // "power or toughness 1 or less" — current characteristics
-                // (CR 613) at resolution; a single matching stat qualifies.
-                if (creature.GetEffectivePower() > 1 && creature.GetEffectiveToughness() > 1) return;
 
                 // CR 701.20 — exile (not "destroy"); Indestructible does not
                 // protect against exile.
@@ -203,10 +202,9 @@ public static class WarpingWailFactory
                 if (slot.Count == 0) return;
                 if (resolver(slot[0]) is not ISpell spell) return;
 
-                // CR 608.2b — sorcery-spell gate enforced at resolution (the
-                // agent-side target filter does not yet check the spell's
-                // type during targeting).
-                if (!spell.Card.HasType(CardType.Sorcery)) return;
+                // CR 608.2b — "sorcery spell" is the request's rider: the
+                // pool offers only sorcery spells (#4369) and the resolution
+                // recheck judges it again (#4403).
 
                 // CR 701.5 — remove from stack and send the card to its
                 // owner's graveyard (Fx.Counter honours uncounterable spells).
