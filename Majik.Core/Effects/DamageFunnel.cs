@@ -32,6 +32,59 @@ public static class DamageFunnel
     /// marked on a creature outside it went around the funnel.</summary>
     public static bool Dealing => Depth.Value > 0;
 
+    private static readonly AsyncLocal<SimultaneousDamage?> Open = new();
+
+    /// <summary>
+    /// CR 510.2, 119.9, 702.15b — damage dealt at the same time (combat
+    /// damage). While the returned scope is open, the life a lifelink source's
+    /// damage gives is one life-gaining event per source however many
+    /// creatures, planeswalkers and players it damaged; it is gained (as
+    /// replaced) and announced when the scope closes, after the damage events.
+    /// A scope opened inside another one does nothing.
+    /// </summary>
+    public static IDisposable Simultaneously()
+    {
+        if (Open.Value is not null) return SimultaneousDamage.Nested;
+        var scope = new SimultaneousDamage();
+        Open.Value = scope;
+        return scope;
+    }
+
+    private sealed class SimultaneousDamage : IDisposable
+    {
+        public static readonly IDisposable Nested = new NestedScope();
+        private readonly List<(Player Controller, object Source, int Amount)> _gains = new();
+        private bool _closed;
+
+        public void Add(Player controller, object source, int amount)
+        {
+            for (var i = 0; i < _gains.Count; i++)
+            {
+                var (c, s, a) = _gains[i];
+                if (ReferenceEquals(c, controller) && ReferenceEquals(s, source))
+                {
+                    _gains[i] = (c, s, a + amount);
+                    return;
+                }
+            }
+            _gains.Add((controller, source, amount));
+        }
+
+        public void Dispose()
+        {
+            if (_closed) return;
+            _closed = true;
+            Open.Value = null;
+            foreach (var (controller, _, amount) in _gains)
+                controller.AnnounceLifeChange(controller.ApplyLifeGain(amount));
+        }
+
+        private sealed class NestedScope : IDisposable
+        {
+            public void Dispose() { }
+        }
+    }
+
     /// <summary>Deal <paramref name="amount"/> damage to
     /// <paramref name="target"/> (a creature, planeswalker, other permanent or
     /// player).</summary>
@@ -82,7 +135,7 @@ public static class DamageFunnel
         Depth.Value++;
         try
         {
-            dealt = Apply(target, amount, info, lifeChanges);
+            dealt = Apply(target, amount, source, info, lifeChanges);
         }
         finally
         {
@@ -150,7 +203,7 @@ public static class DamageFunnel
         return intent is null ? null : intent with { IsCombatDamage = combat, SourceInfo = info };
     }
 
-    private static int Apply(object target, int amount, DamageSourceInfo? info, List<LifeChangedEvent> lifeChanges)
+    private static int Apply(object target, int amount, object? source, DamageSourceInfo? info, List<LifeChangedEvent> lifeChanges)
     {
         switch (target)
         {
@@ -202,9 +255,15 @@ public static class DamageFunnel
         }
 
         // CR 702.15b — damage dealt by a source with lifelink causes its
-        // controller to gain that much life, combat or not.
-        if (info is { Lifelink: true, Controller: { } controller } && controller.ApplyLifeGain(amount) is { } gained)
-            lifeChanges.Add(gained);
+        // controller to gain that much life, combat or not. Damage dealt at
+        // once by one source is one gain (CR 119.9; see Simultaneously).
+        if (info is { Lifelink: true, Controller: { } controller })
+        {
+            if (Open.Value is { } simultaneous && source is not null)
+                simultaneous.Add(controller, source, amount);
+            else if (controller.ApplyLifeGain(amount) is { } gained)
+                lifeChanges.Add(gained);
+        }
         return amount;
     }
 
