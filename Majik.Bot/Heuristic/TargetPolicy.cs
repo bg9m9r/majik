@@ -54,8 +54,12 @@ public static class TargetPolicy
             .OrderByDescending(s => s.score)
             .ToList();
 
-        var count = Math.Min(request.MaxTargets, scored.Count);
-        var chosen = scored.Take(count).Select(s => s.candidate).ToList();
+        // When the effect is known, an optional target is taken only if it
+        // does something good: no "up to" pump on the opponent's creature.
+        var chosen = scored.Take(request.MaxTargets)
+            .Where((s, i) => i < request.MinTargets || effect.Polarity == TargetPolarity.Unknown || s.score > 0)
+            .Select(s => s.candidate)
+            .ToList();
 
         EmitDecision(ctx, self, request, chosen, scored, sink);
         return chosen;

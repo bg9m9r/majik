@@ -226,6 +226,25 @@ public sealed class BotRetargetsCopiesInAGameTests
         remand.Zone.Should().Be(ZoneType.Graveyard, "the bot's own Remand was not the copy's target");
     }
 
+    /// <summary>The same scoring answers a cast's targets (CR 601.2c): an
+    /// optional target of a spell that helps it is left empty rather than
+    /// given to the opponent.</summary>
+    [Fact]
+    public void CastingAHelpfulSpell_AnOptionalTargetIsNotGivenToTheOpponent()
+    {
+        var g = Table(["Giant Growth"], ["Craw Wurm"], [], []);
+        var wurm = Creature(g, g.T.Alice, "Craw Wurm");
+        var stack = new Majik.Core.Stack.Stack();
+        stack.BeginCast(g.T.In(g.T.Alice, ZoneType.Hand, "Giant Growth"), g.T.Bob, Guid.NewGuid());
+        var ctx = new GameContext(g.T.Bob, [g.T.Bob, g.T.Alice], g.T.Bob, 1, StepStateType.PreCombatMain, stack);
+
+        IReadOnlyList<object> Pick(int min) =>
+            Majik.Bot.Heuristic.TargetPolicy.Pick(ctx, g.T.Bob, new TargetRequest("target creature", min, 1, [wurm]));
+
+        Pick(min: 0).Should().BeEmpty();
+        Pick(min: 1).Should().Equal(wurm);
+    }
+
     /// <summary>The copied Counterspell targets the bot's Bolt; its best new
     /// target is the Counterspell itself, which saves the Bolt.</summary>
     [Fact]
