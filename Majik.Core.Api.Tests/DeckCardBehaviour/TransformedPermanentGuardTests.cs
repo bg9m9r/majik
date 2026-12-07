@@ -3,6 +3,7 @@ using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.CardData;
 using Majik.Core.Cards;
+using Majik.Core.Simulation;
 using Majik.Core.Zones;
 using Xunit;
 
@@ -39,6 +40,12 @@ public sealed class TransformedPermanentGuardTests
             "Tamiyo, Inquisitive Student", "Ral, Monsoon Mage", "Wedding Announcement",
         ]);
 
+        // Only the cards under test stay, so the game can be copied for a
+        // simulation (the data's reversible "Island // Island" rows cannot).
+        foreach (var zone in new[] { t.Alice.Zones.Library, t.Alice.Zones.Hand })
+            foreach (var other in zone.GetCards().Except(transforming).ToList())
+                zone.RemoveCard(other);
+
         foreach (var card in transforming)
         {
             var back = card.MdfcState!.BackFaceCharacteristics!;
@@ -68,6 +75,22 @@ public sealed class TransformedPermanentGuardTests
                 .Should().BeEmpty($"{front.Name}: a front-face ability is not on {back.Name} (AddFrontFaceAbility)");
             back.Keywords.Except(card.Abilities.OfType<KeywordAbility>().Select(k => k.Keyword))
                 .Should().BeEmpty($"{back.Name} has its keywords");
+
+            // CR 701.28, 712.8d — transforming again turns the front face up.
+            var backAbilities = card.Abilities.Select(a => a.GetType().Name).ToList();
+            card.MdfcState.Transform();
+            card.Name.Should().Be(front.Name);
+            card.Abilities.Should().BeEquivalentTo(front.Abilities, front.Name);
+            card.MdfcState.Transform();
+
+            // A simulated copy keeps each of its own abilities on its face.
+            var copy = (Permanent)GameStateCloner.Clone([t.Alice, t.Bob]).CardMap[card.InstanceId];
+            copy.Name.Should().Be(back.Name);
+            copy.Abilities.Select(a => a.GetType().Name).Should().BeEquivalentTo(backAbilities, front.Name);
+            copy.MdfcState!.Transform();
+            copy.Name.Should().Be(front.Name);
+            copy.Abilities.Select(a => a.GetType().Name)
+                .Should().BeEquivalentTo(front.Abilities.Select(a => a.GetType().Name), front.Name);
 
             // CR 712.8a — and its front face again once it leaves.
             t.Facade.Zones.MoveCardTo(card, ZoneType.Graveyard, t.Alice);
