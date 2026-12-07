@@ -256,4 +256,36 @@ public sealed class CrewInAGameTests
         t.Problems.Should().BeEmpty();
         bears.IsTapped.Should().BeTrue();
     }
+    [Fact]
+    public async Task Rule702_122a_ATappedCreatureCantCrew()
+    {
+        var t = LiveTable.Create(new Seat(Battlefield: ["Sky Skiff", "Grizzly Bears"]), new Seat());
+        var skiff = On(t, "Sky Skiff");
+        var bears = On(t, "Grizzly Bears");
+        PromptDto? seen = null;
+
+        await t.RunAsync(InMain(t,
+            _ => { bears.Tap(); return null; },
+            p => { seen = p; return null; }));
+
+        t.Problems.Should().BeEmpty();
+        Offered(seen!, skiff).Should().BeNull("the only creature is tapped");
+    }
+
+    [Fact]
+    public async Task Rule702_122a_ACrewedVehicleCanCrewAnotherVehicle()
+    {
+        var t = LiveTable.Create(new Seat(Battlefield: ["Sky Skiff", "Sky Skiff", "Grizzly Bears"]), new Seat());
+        var skiffs = t.Alice.Zones.Battlefield.GetCards().Where(c => c.Name == "Sky Skiff").Cast<Permanent>().ToList();
+        bool? secondIsCreature = null;
+
+        await t.RunAsync(InMain(t,
+            p => Activate(p, skiffs[0]),
+            p => Activate(p, skiffs[1]),
+            _ => { secondIsCreature = skiffs[1].IsEffectivelyCreature(); return null; }));
+
+        t.Problems.Should().BeEmpty();
+        skiffs[0].IsTapped.Should().BeTrue("the crewed Skiff is a creature that crewed the other");
+        secondIsCreature.Should().BeTrue();
+    }
 }

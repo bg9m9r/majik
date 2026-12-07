@@ -81,7 +81,7 @@ public static class CrewAndSaddle
     /// <summary>CR 702.171b — whether <paramref name="permanent"/> is saddled.</summary>
     public static bool IsSaddled(Permanent permanent) =>
         permanent?.ActiveEffects?.RegisteredEffects.OfType<SaddledEffect>()
-            .Any(e => ReferenceEquals(e.Source, permanent) && e.IsActive()) == true;
+            .Any(e => ReferenceEquals(e.Source, permanent) && e.IsLive()) == true;
 
     // Its crew ability is already on the stack: a second one adds nothing.
     private static bool IsWaiting(GameContext game, Permanent p) =>
