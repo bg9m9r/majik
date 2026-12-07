@@ -28,10 +28,11 @@ namespace Majik.Console.Commands;
 /// <c>firstSet</c> / <c>firstReleased</c> / <c>latestSet</c> are taken over
 /// every printing of the card's Oracle id, not only the winning one; paper
 /// counts before digital. The latest printing is the newest of any product.
-/// The first is the earliest in a core set, expansion, masters or draft set;
-/// failing that in another product; failing that in a promo set. Date alone
-/// would name the wrong release: Scryfall dates preview promos weeks before
-/// their set, and some box products before the sets they reprint.
+/// The first is the earliest in a core set, expansion or draft set; failing
+/// that in another product; failing that in a promo set. Date alone would name
+/// the wrong release: Scryfall dates preview promos weeks before their set,
+/// and some box products before the sets they reprint. A masters set counts as
+/// another product: it only reprints, so it never brings a card.
 ///
 /// ## What gets dropped
 ///
@@ -671,11 +672,12 @@ public static class ExportModernCardsCommand
         Loyalty: TryGetIntFromMaybeString(face, "loyalty"),
         Colors: TryGetStringList(face, "colors"));
 
-    /// <summary>How well a set names a release: a core set, expansion,
-    /// masters or draft set, then another product, then a promo set.</summary>
+    /// <summary>How well a set names a release: a core set, expansion or
+    /// draft set, then another product (a reprint-only masters set among
+    /// them), then a promo set.</summary>
     private static int SetRank(string? setType) => setType switch
     {
-        "core" or "expansion" or "masters" or "draft_innovation" => 0,
+        "core" or "expansion" or "draft_innovation" => 0,
         "promo" => 2,
         _ => 1,
     };

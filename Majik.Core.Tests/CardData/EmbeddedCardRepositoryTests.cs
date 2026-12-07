@@ -360,6 +360,16 @@ public class EmbeddedCardRepositoryTests
         hit.FirstSet.Should().Be("mh3");
     }
 
+    [Theory]
+    [InlineData("Lightning Bolt", "lea")]
+    [InlineData("Flusterstorm", "mh1")]      // not Iconic Masters
+    [InlineData("Imperial Recruiter", "mh2")] // not Masters 25
+    [InlineData("Wrenn and Six", "mh1")]
+    public void Embedded_FirstSet_NamesTheReleaseThatBroughtTheCard(string name, string set)
+    {
+        new EmbeddedCardRepository().GetByName(name)!.FirstSet.Should().Be(set);
+    }
+
     [Fact]
     public void Embedded_LoadsThousandsOfRows()
     {

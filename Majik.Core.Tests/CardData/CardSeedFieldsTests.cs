@@ -84,6 +84,24 @@ public class CardSeedFieldsTests
     }
 
     [Fact]
+    public async Task Export_AMastersReprintDoesNotNameTheFirstRelease()
+    {
+        using var tmp = new TempFiles();
+
+        var rows = await Export(tmp,
+        [
+            Printing("Reprinted Bear", "o-re", "cmd", "2011-06-17", setType: "commander"),
+            Printing("Reprinted Bear", "o-re", "mst", "2017-11-17", setType: "masters"),
+            Printing("Reprinted Bear", "o-re", "mh", "2019-06-14", setType: "draft_innovation"),
+            Printing("Side Bear", "o-side", "cmd", "2011-06-17", setType: "commander"),
+            Printing("Side Bear", "o-side", "mst", "2017-11-17", setType: "masters"),
+        ]);
+
+        rows.Select(r => (r.Name, r.FirstSet)).Should().Equal(
+            ("Reprinted Bear", "mh"), ("Side Bear", "cmd"));
+    }
+
+    [Fact]
     public async Task Export_APromoOnlyCardKeepsItsPromoSet()
     {
         using var tmp = new TempFiles();

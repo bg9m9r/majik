@@ -88,9 +88,9 @@ public sealed class CardEntity
     public string? OracleId { get; set; }
 
     /// <summary>Set code of the release that brought the card: its earliest
-    /// paper printing in a core set, expansion, masters or draft set, else in
-    /// another product. Scryfall rates legality per card, so for a card older
-    /// than the format this is the original set.</summary>
+    /// paper printing in a core set, expansion or draft set, else in another
+    /// product. Scryfall rates legality per card, so for a card older than the
+    /// format this is the original set.</summary>
     public string? FirstSet { get; set; }
 
     /// <summary>Release date of that printing, <c>yyyy-MM-dd</c>.</summary>
