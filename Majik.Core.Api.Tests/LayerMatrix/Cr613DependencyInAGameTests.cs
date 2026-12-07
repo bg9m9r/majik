@@ -93,11 +93,14 @@ public sealed class Cr613DependencyInAGameTests
     /// <summary>Lord of Atlantis is older than Merfolk Trickster's removal, but its
     /// layer 6 grant depends on the removal (applying it takes away the Lord's effect,
     /// CR 613.8a(b)), so the removal applies first and the Lord's effect never starts:
-    /// no islandwalk and no +1/+1.</summary>
+    /// no islandwalk and no +1/+1. The clocks are pinned so the Lord's stamp is the
+    /// older one: timestamp order alone would apply the grant first and keep it, so
+    /// only the dependency gives this answer.</summary>
     [Fact]
     public async Task Rule613_8a_ALordThatLosesItsAbilities_NeverStartsItsEffect()
     {
         var t = LiveTable.Create(new Seat(Battlefield: ["Lord of Atlantis", "Floodpits Drowner"]), BobWithTrickster);
+        GameStampsAreLarger(t);
         var lord = (Permanent)t.In(t.Alice, ZoneType.Battlefield, "Lord of Atlantis");
         var drowner = t.In(t.Alice, ZoneType.Battlefield, "Floodpits Drowner");
         CardSnapshotDto? before = null, after = null;

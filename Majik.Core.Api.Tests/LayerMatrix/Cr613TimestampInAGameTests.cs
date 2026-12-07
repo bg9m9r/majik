@@ -80,6 +80,8 @@ public sealed class Cr613TimestampInAGameTests
 
         t.Problems.Should().BeEmpty();
         BoardMoves.KeywordsOf(before!).Should().Contain(["Vigilance", "Islandwalk"]);
+        drowner.IsTapped.Should().BeTrue("the Trickster's trigger resolved on the Drowner");
+        BoardMoves.KeywordsOf(after!).Should().NotContain("Vigilance", "the Trickster's effect applies");
         (after!.Power, after.Toughness).Should().Be((3, 2), "the Lord keeps its ability, so the 7c bonus stays");
         // The grant is in layer 7c today; once in layer 6 it also needs a live timestamp (#4646).
         ExpectedFailure.Because(LayerIssues.LordKeywordsInLayer7c, () =>
@@ -177,20 +179,23 @@ public sealed class Cr613TimestampInAGameTests
 
     /// <summary>Guide of Souls' attack trigger puts a flying counter (a layer 6 keyword
     /// counter, CR 122.1b) on the attacker. Merfolk Trickster resolves in response, so
-    /// the counter is later than the removal and the attacker flies.</summary>
+    /// the counter is later than the removal and the attacker flies. The attacker has
+    /// vigilance of its own, which shows that the removal applied to it.</summary>
     [Fact]
     public async Task Rule613_7c_AFlyingCounterPutAfterTheAbilityRemoval_GivesFlying()
     {
-        var (t, bears) = GuideOfSoulsAttack();
+        var (t, drowner) = GuideOfSoulsAttack();
         CardSnapshotDto? after = null;
         await t.RunAsync(
-            GuideOfSoulsEnergy(t, () => after = Look.At(t, bears)),
-            BoardMoves.BobTricksters(t, () => bears,
+            GuideOfSoulsEnergy(t, () => after = Look.At(t, drowner)),
+            BoardMoves.BobTricksters(t, () => drowner,
                 () => t.Facade.CurrentPhase == StepStateType.DeclareAttackers, step: StepStateType.DeclareAttackers, stackMayBeBusy: true));
 
         t.Problems.Should().BeEmpty();
         t.Alice.Zones.Battlefield.GetCards().Count(c => c.Name == "Memnite").Should().Be(3, "three creatures entered for three energy");
         after.Should().NotBeNull("combat was reached");
+        drowner.IsTapped.Should().BeTrue("the Trickster's trigger resolved on the Drowner");
+        BoardMoves.KeywordsOf(after!).Should().NotContain("Vigilance", "the Trickster's effect applies");
         ExpectedFailure.Because(LayerIssues.GuideOfSoulsOtherText, () =>
         {
             after!.Counters.Should().ContainKey("flying");
@@ -201,12 +206,12 @@ public sealed class Cr613TimestampInAGameTests
     private static (LiveTable, Permanent) GuideOfSoulsAttack()
     {
         var t = LiveTable.Create(
-            new Seat(Hand: ["Memnite", "Memnite", "Memnite"], Battlefield: ["Guide of Souls", "Grizzly Bears"]),
+            new Seat(Hand: ["Memnite", "Memnite", "Memnite"], Battlefield: ["Guide of Souls", "Floodpits Drowner"]),
             BoardMoves.BobWithTrickster);
-        var bears = (Permanent)t.In(t.Alice, ZoneType.Battlefield, "Grizzly Bears");
-        t.PreferTargets.Add(bears.InstanceId);
-        t.Attack.Add(bears.InstanceId);
-        return (t, bears);
+        var drowner = (Permanent)t.In(t.Alice, ZoneType.Battlefield, "Floodpits Drowner");
+        t.PreferTargets.Add(drowner.InstanceId);
+        t.Attack.Add(drowner.InstanceId);
+        return (t, drowner);
     }
 
     private static Func<PromptDto, GameCommand?> GuideOfSoulsEnergy(LiveTable t, Action inCombat)
@@ -445,9 +450,9 @@ public sealed class Cr613TimestampInAGameTests
             after!.Subtypes.Should().BeEquivalentTo(["Island"], "Alice's Harbinger has the later timestamp (CR 613.7m)"));
     }
 
-    /// <summary>When one player's objects enter at once, the active player chooses
-    /// their relative order. Alice returns Harbinger and Dryad together, so she is
-    /// asked about the two of them.</summary>
+    /// <summary>When the active player's objects enter at once, that player chooses
+    /// their relative order. Alice returns Harbinger and Dryad together on her turn,
+    /// so Alice is asked about the two of them.</summary>
     [Fact]
     public async Task Rule613_7m_TheActivePlayerChoosesTheOrderOfTheirOwnObjects()
     {
