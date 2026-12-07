@@ -17,7 +17,7 @@ public class TargetLegalityTests
     [Fact]
     public void Spec_AnyTarget_AcceptsCreatureAndPlayer()
     {
-        var spec = new TargetSpec("any").AnyCreatureOrPlayer();
+        var spec = new TargetTypeFilter("any").AnyCreatureOrPlayer();
         var bear = NewCreature("Bear", _alice);
 
         TargetLegality.IsLegal(spec, bear, _alice).Should().BeTrue();
@@ -27,14 +27,14 @@ public class TargetLegalityTests
     [Fact]
     public void Spec_Creatures_RejectsPlayer()
     {
-        var spec = new TargetSpec("creature").Creatures();
+        var spec = new TargetTypeFilter("creature").Creatures();
         TargetLegality.IsLegal(spec, _bob, _alice).Should().BeFalse();
     }
 
     [Fact]
     public void Hexproof_RejectsOpponentTarget_AllowsOwnerTarget()
     {
-        var spec = new TargetSpec("creature").Creatures();
+        var spec = new TargetTypeFilter("creature").Creatures();
         var bear = NewCreature("Bear", _bob);
         bear.AddAbility(new KeywordAbility("Hexproof", bear, _bob));
 
@@ -45,7 +45,7 @@ public class TargetLegalityTests
     [Fact]
     public void Shroud_RejectsAllTargets()
     {
-        var spec = new TargetSpec("creature").Creatures();
+        var spec = new TargetTypeFilter("creature").Creatures();
         var bear = NewCreature("Bear", _bob);
         bear.AddAbility(new KeywordAbility("Shroud", bear, _bob));
 
@@ -56,7 +56,7 @@ public class TargetLegalityTests
     [Fact]
     public void ProtectionFromRed_BlocksRedSpell_AllowsNonRed()
     {
-        var spec = new TargetSpec("creature").Creatures();
+        var spec = new TargetTypeFilter("creature").Creatures();
         var bear = NewCreature("Bear", _bob);
         bear.AddAbility(new ProtectionAbility("red"));
 
@@ -74,7 +74,7 @@ public class TargetLegalityTests
         // the target of spells or abilities your OPPONENTS control that match
         // that quality. A red source controlled by an opponent can't target;
         // a blue one can.
-        var spec = new TargetSpec("creature").Creatures();
+        var spec = new TargetTypeFilter("creature").Creatures();
         var bear = NewCreature("Bear", _bob);
         bear.AddAbility(new KeywordAbility("Hexproof from Red", bear, _bob));
 
@@ -88,7 +88,7 @@ public class TargetLegalityTests
         // CR 702.11e — hexproof (colour-qualified or not) only restricts the
         // creature's OPPONENTS; the controller may still target it with a red
         // source.
-        var spec = new TargetSpec("creature").Creatures();
+        var spec = new TargetTypeFilter("creature").Creatures();
         var bear = NewCreature("Bear", _bob);
         bear.AddAbility(new KeywordAbility("Hexproof from Red", bear, _bob));
 
@@ -98,7 +98,7 @@ public class TargetLegalityTests
     [Fact]
     public void Enumerate_FindsAllLegalTargetsOnBattlefield()
     {
-        var spec = new TargetSpec("creature").Creatures();
+        var spec = new TargetTypeFilter("creature").Creatures();
         var bear1 = NewCreature("Bear1", _alice);
         var bear2 = NewCreature("Bear2", _bob);
 
@@ -110,7 +110,7 @@ public class TargetLegalityTests
     [Fact]
     public void Enumerate_AnyCreatureOrPlayer_IncludesBothPlayers()
     {
-        var spec = new TargetSpec("any").AnyCreatureOrPlayer();
+        var spec = new TargetTypeFilter("any").AnyCreatureOrPlayer();
 
         var legal = TargetLegality.EnumerateLegal(spec, _alice, new[] { _alice, _bob }).ToList();
 

@@ -168,7 +168,7 @@ public static class PeltCollectorFactory
         var condition = new EventTriggerCondition<CardMovedEvent>((e, ability) =>
         {
             // "another creature" — must be a different creature object.
-            if (e.Card is not Creature other) return false;
+            if (e.DepartedCard is not Creature other) return false;
             if (ReferenceEquals(other, card)) return false;
 
             // "you control" — the moved creature is controlled by Pelt

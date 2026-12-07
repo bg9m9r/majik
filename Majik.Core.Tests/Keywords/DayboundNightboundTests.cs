@@ -7,6 +7,7 @@ using Majik.Core.Game;
 using Majik.Core.Keywords;
 using Majik.Core.Players;
 using Xunit;
+using Majik.TestSupport;
 
 /// <summary>
 /// Unit tests for <see cref="DayboundNightbound"/> — the daybound/nightbound
@@ -18,7 +19,8 @@ using Xunit;
 /// </summary>
 public class DayboundNightboundTests
 {
-    private static Player NewPlayer() => new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player NewPlayer() => _game.Alice;
 
     /// <summary>
     /// A minimal "Werewolf" transform card: front face daybound, back face

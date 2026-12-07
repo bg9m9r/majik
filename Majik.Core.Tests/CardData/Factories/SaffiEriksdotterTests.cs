@@ -80,8 +80,11 @@ public class SaffiEriksdotterTests
         var saffi = SaffiEriksdotterFactory.Create(_alice);
         var activated = saffi.Abilities.OfType<ActivatedAbility>().Single();
 
-        activated.Costs.Should().BeEmpty(
-            "sacrifice is the entire activation cost; no mana / tap component");
+        // #4601 — the sacrifice is a real cost now (it was paid inside the
+        // effect, so a CR 608.2b fizzle skipped it); still no mana / tap component.
+        activated.Costs.Should().ContainSingle(
+            "sacrifice is the entire activation cost; no mana / tap component")
+            .Which.Should().BeOfType<Majik.Core.Costs.SacrificeSelfCost>();
     }
 
     // -----------------------------------------------------------------------
@@ -102,6 +105,8 @@ public class SaffiEriksdotterTests
         var activated = saffi.Abilities.OfType<ActivatedAbility>().Single();
         activated.SetChosenTargets(new IReadOnlyList<object>[] { new object[] { target } });
 
+        // #4601 — the sacrifice is the activation cost (CR 602.2b), paid on activation.
+        foreach (var c in activated.Costs) c.Pay(_alice);
         foreach (var e in activated.Effects) e.Execute();
 
         saffi.Zone.Should().Be(ZoneType.Graveyard, "Saffi sacrificed herself");
@@ -130,7 +135,9 @@ public class SaffiEriksdotterTests
         var activated = saffi.Abilities.OfType<ActivatedAbility>().Single();
         activated.SetChosenTargets(new IReadOnlyList<object>[] { new object[] { ally } });
 
-        // Resolve the activation: Saffi sacrifices, delayed trigger arms.
+        // Activate (#4601: Saffi is sacrificed as the cost, CR 602.2b), then
+        // resolve: the delayed trigger arms.
+        foreach (var c in activated.Costs) c.Pay(_alice);
         foreach (var e in activated.Effects) e.Execute();
         saffi.Zone.Should().Be(ZoneType.Graveyard);
 

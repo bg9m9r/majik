@@ -7,7 +7,7 @@ using Majik.Core.Players;
 using Majik.Core.Rules;
 using Majik.Core.Services;
 using TargetLegality = Majik.Core.Targeting.TargetLegality;
-using TargetSpec = Majik.Core.Targeting.TargetSpec;
+using TargetTypeFilter = Majik.Core.Targeting.TargetTypeFilter;
 using Majik.Core.Zones;
 using Xunit;
 using Majik.TestSupport;
@@ -232,7 +232,7 @@ public class PlayerHexproofTests : IDisposable
     {
         PlaceSanctity(_alice);
 
-        var spec = new TargetSpec("any").AnyCreatureOrPlayer();
+        var spec = new TargetTypeFilter("any").AnyCreatureOrPlayer();
 
         TargetLegality.IsLegal(spec, _alice, _bob).Should().BeFalse();   // opponent → blocked
         TargetLegality.IsLegal(spec, _alice, _alice).Should().BeTrue();  // self → allowed

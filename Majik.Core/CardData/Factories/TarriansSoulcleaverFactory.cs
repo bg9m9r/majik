@@ -186,7 +186,7 @@ public static class TarriansSoulcleaverFactory
             if (e.FromZone != ZoneType.Battlefield) return false;
             if (e.ToZone != ZoneType.Graveyard) return false;
             // "another" — exclude the Soulcleaver itself (CR 109.5).
-            if (ReferenceEquals(e.Card, card)) return false;
+            if (ReferenceEquals(e.DepartedCard, card)) return false;
             return e.LkiHasType(CardType.Artifact)
                 || e.LkiHasType(CardType.Creature);
         });

@@ -143,7 +143,7 @@ public static class MatterReshaperFactory
         // ----------------------------------------------------------------
         var diesCondition = new EventTriggerCondition<CardMovedEvent>((e, ability) =>
         {
-            if (!ReferenceEquals(e.Card, card) || e.FromZone != ZoneType.Battlefield || e.ToZone != ZoneType.Graveyard)
+            if (!ReferenceEquals(e.DepartedCard, card) || e.FromZone != ZoneType.Battlefield || e.ToZone != ZoneType.Graveyard)
                 return false;
             if (ability is TriggeredAbility ta) ta.SetTriggeringPlayer(e.LkiController ?? owner);
             return true;

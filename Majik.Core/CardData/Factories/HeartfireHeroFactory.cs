@@ -209,7 +209,7 @@ public static class HeartfireHeroFactory
             if (e.FromZone != ZoneType.Battlefield) return false;
             if (e.ToZone != ZoneType.Graveyard) return false;
             // "this creature dies" — the moved card is the hero itself.
-            return ReferenceEquals(e.Card, card);
+            return ReferenceEquals(e.DepartedCard, card);
         });
 
         var damageEffect = new Effect(

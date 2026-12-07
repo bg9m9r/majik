@@ -96,21 +96,21 @@ public sealed class BannedApiBaselineTests
         // 4.12 lower these.
         ["Majik.Core.Tests"] = new()
         {
-            [SetZone] = 10102,
-            ["Card.Zone.set"] = 1251,
-            ["new Player"] = 7179,
-            ["new EventBus"] = 1985,
-            ["new subclass of EventBus"] = 12,
-            ["new ContinuousEffectsService"] = 1803,
-            ["new Stack"] = 1483,
-            ["new TriggerManager"] = 1019,
-            ["new ReplacementBus"] = 1015,
-            ["new ZoneService"] = 972,
-            ["new StackResolver"] = 254,
-            ["new CombatFlow"] = 78,
-            ["new StateBasedActions"] = 69,
-            ["new PriorityManager"] = 58,
-            ["new TurnDriver"] = 32,
+            [SetZone] = 9890,
+            ["Card.Zone.set"] = 1215,
+            ["new Player"] = 6924,
+            ["new EventBus"] = 1935,
+            ["new subclass of EventBus"] = 11,
+            ["new ContinuousEffectsService"] = 1774,
+            ["new Stack"] = 1442,
+            ["new TriggerManager"] = 994,
+            ["new ReplacementBus"] = 1000,
+            ["new ZoneService"] = 943,
+            ["new StackResolver"] = 253,
+            ["new CombatFlow"] = 43,
+            ["new StateBasedActions"] = 54,
+            ["new PriorityManager"] = 57,
+            ["new TurnDriver"] = 31,
             ["new PriorityLoop"] = 16,
             ["new GameDriver"] = 10,
             [PushForGame] = 3,
@@ -240,6 +240,20 @@ public sealed class BannedApiBaselineTests
             .Should().BeEmpty("every card type MJKB03 checks a key against exists in Majik.Core");
         typeof(System.Runtime.CompilerServices.ConditionalWeakTable<,>).FullName
             .Should().Be(Majik.Core.Analyzers.CardKeyedTableAnalyzer.Table);
+    }
+
+    /// <summary>#4458 — MJKB07 finds the move event by metadata name and reports
+    /// nothing when it is missing, so a rename would lift the ban silently.</summary>
+    [Fact]
+    public void DestinationCardAnalyzer_NamesResolve()
+    {
+        var core = typeof(Majik.Core.Cards.Card).Assembly;
+        var moved = core.GetType(Majik.Core.Analyzers.DestinationCardAnalyzer.Event)!;
+
+        new[] { "Card", "ToZone", "ArrivedCard", "DepartedCard" }.Where(p => moved.GetProperty(p) is null)
+            .Should().BeEmpty();
+        core.GetType(Majik.Core.Analyzers.DestinationCardAnalyzer.Zones)!
+            .GetField("Battlefield").Should().NotBeNull();
     }
 
     /// <summary>

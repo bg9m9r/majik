@@ -6,6 +6,7 @@ using Majik.Core.Events;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.SpellTemplates.Templates.Damage;
 
@@ -95,7 +96,7 @@ internal static class DamageSpellFactory
         ReplacementBus? replacements, Player? caster, IEventBus? bus,
         Majik.Core.Stack.Stack? stack = null) => new(
         Modes: Array.Empty<string>(), HasVariableX: false,
-        TargetRequests: new[] { new TargetRequest("any target", 1, 1, Array.Empty<object>()) },
+        TargetRequests: new[] { TargetRequest.For(TargetSpec.AnyTarget()) },
         EffectFactory: p =>
         {
             var target = resolver(p.Targets[0][0]);
@@ -119,7 +120,7 @@ internal static class DamageSpellFactory
         ReplacementBus? replacements, Player? caster, IEventBus? bus,
         Majik.Core.Stack.Stack? stack = null) => new(
         Modes: Array.Empty<string>(), HasVariableX: false,
-        TargetRequests: new[] { new TargetRequest("target player", 1, 1, Array.Empty<object>()) },
+        TargetRequests: new[] { TargetRequest.For(TargetSpec.Player()) },
         EffectFactory: p =>
         {
             var target = resolver(p.Targets[0][0]);
@@ -221,7 +222,7 @@ internal static class DamageSpellFactory
         ReplacementBus? replacements, Player? caster, IEventBus? bus,
         Majik.Core.Stack.Stack? stack = null) => new(
         Modes: Array.Empty<string>(), HasVariableX: false,
-        TargetRequests: new[] { new TargetRequest("target creature", 1, 1, Array.Empty<object>()) },
+        TargetRequests: new[] { TargetRequest.For(TargetSpec.Creature()) },
         EffectFactory: p =>
         {
             var target = resolver(p.Targets[0][0]);
@@ -247,7 +248,7 @@ internal static class DamageSpellFactory
         ReplacementBus? replacements, Player? caster, IEventBus? bus,
         Majik.Core.Stack.Stack? stack = null) => new(
         Modes: Array.Empty<string>(), HasVariableX: true,
-        TargetRequests: new[] { new TargetRequest("any target", 1, 1, Array.Empty<object>()) },
+        TargetRequests: new[] { TargetRequest.For(TargetSpec.AnyTarget()) },
         EffectFactory: p =>
         {
             var target = resolver(p.Targets[0][0]);
@@ -272,7 +273,7 @@ internal static class DamageSpellFactory
         ReplacementBus? replacements, Player? caster, IEventBus? bus,
         Majik.Core.Stack.Stack? stack = null) => new(
         Modes: Array.Empty<string>(), HasVariableX: true,
-        TargetRequests: new[] { new TargetRequest("target creature", 1, 1, Array.Empty<object>()) },
+        TargetRequests: new[] { TargetRequest.For(TargetSpec.Creature()) },
         EffectFactory: p =>
         {
             var target = resolver(p.Targets[0][0]);
@@ -308,7 +309,7 @@ internal static class DamageSpellFactory
         ReplacementBus? replacements, Player? caster, IEventBus? bus,
         Majik.Core.Stack.Stack? stack = null) => new(
         Modes: Array.Empty<string>(), HasVariableX: false,
-        TargetRequests: new[] { new TargetRequest("any target", 1, maxTargets, Array.Empty<object>()) },
+        TargetRequests: new[] { TargetRequest.For(TargetSpec.Target("any target", 1, maxTargets)) },
         // CR 601.2d — declare the divide-damage announcement so SpellCastFlow
         // prompts the caster for the per-target split at cast time and records
         // it on ChosenSpellParams.DamageDivision. The EffectFactory below reads

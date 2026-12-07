@@ -328,8 +328,8 @@ public class ZoneService
     /// CR 708.8 — turning a face-down permanent face up does not make it
     /// enter the battlefield: it is the same permanent, now with the card's
     /// characteristics. The card takes the face-down object's place in the
-    /// same battlefield list and its status (tapped, counters, damage,
-    /// summoning sickness, timestamp); no move is made or announced, no
+    /// same battlefield list and all of its status
+    /// (<see cref="Permanent.TakeOverStatusFrom"/>); no move is made or announced, no
     /// enters ability triggers, and neither object's zone-change count is
     /// bumped. The card's battlefield registrations and abilities are made as
     /// it becomes the permanent (its zone reads battlefield).
@@ -343,12 +343,14 @@ public class ZoneService
             battlefield.RemoveCard(faceDown);
             faceDown.Zone = ZoneType.Exile; // it exists nowhere now (as CommitStandInLeave)
         });
+        // Before the card is placed, so that what its arrival registers sees
+        // the permanent's status.
+        card.TakeOverStatusFrom(faceDown);
         card.KeepIdentityWhile(() =>
         {
             card.HeldBy?.RemoveCard(card);
             battlefield.Place(card, Math.Min(index, battlefield.GetCards().Count()));
         });
-        card.TakeOverStatusFrom(faceDown);
     }
 
     /// <summary>

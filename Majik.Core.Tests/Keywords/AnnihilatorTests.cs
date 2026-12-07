@@ -10,6 +10,7 @@ using Majik.Core.Rules.Sba.Checks;
 using Majik.Core.Tokens;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Keywords;
 
@@ -37,26 +38,25 @@ namespace Majik.Core.Tests.Keywords;
 /// </summary>
 public class AnnihilatorTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
-    private static Creature Bear(string name, Player owner)
+    private Creature Bear(string name, Player owner)
     {
         var c = new Creature(name, "{1}{G}", 2, 2);
         c.SetOwner(owner);
         c.SetController(owner);
-        c.SetZone(ZoneType.Battlefield);
-        owner.Zones.Battlefield.AddCard(c);
+        _game.Place(owner, c);
         return c;
     }
 
-    private static Creature MakeAnnihilator(string name, Player owner, int n, int p = 5, int t = 5)
+    private Creature MakeAnnihilator(string name, Player owner, int n, int p = 5, int t = 5)
     {
         var c = new Creature(name, "{8}", p, t);
         c.SetOwner(owner);
         c.SetController(owner);
-        c.SetZone(ZoneType.Battlefield);
-        owner.Zones.Battlefield.AddCard(c);
+        _game.Place(owner, c);
         return c;
     }
 

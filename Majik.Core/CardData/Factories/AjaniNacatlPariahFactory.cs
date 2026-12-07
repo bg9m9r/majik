@@ -113,7 +113,7 @@ public static class AjaniNacatlPariahFactory
             condition: BatchedTriggerCondition.On<CardMovedEvent>((e, _) =>
                 e.FromZone == ZoneType.Battlefield
                 && e.ToZone == ZoneType.Graveyard
-                && !ReferenceEquals(e.Card, card)
+                && !ReferenceEquals(e.DepartedCard, card)
                 && e.LkiHasType(CardType.Creature)
                 && e.LkiHasSubtype(CardSubtype.Cat)
                 && ReferenceEquals(e.LkiController, card.Controller ?? owner)),

@@ -9,6 +9,7 @@ using Majik.Core.Tests.Helpers;
 using Majik.Core.Tokens;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Combat;
 
@@ -16,9 +17,10 @@ namespace Majik.Core.Tests.Combat;
 /// (CR 506.3, 508.4, 509.4).</summary>
 public sealed class EntersAttackingTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
-    private readonly Player _carol = new("Carol", 20);
+    private readonly TestGame _game = new(carol: new());
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
+    private Player _carol => _game.Carol;
 
     private static readonly TokenFactory.TokenSpec Soldier = new(Name: "Soldier", Power: 1, Toughness: 1);
 
@@ -45,8 +47,7 @@ public sealed class EntersAttackingTests
     private Planeswalker Walker(Player owner)
     {
         var walker = new Planeswalker("Walker", "{3}", 4) { Owner = owner, Controller = owner };
-        walker.SetZone(ZoneType.Battlefield);
-        owner.Zones.Battlefield.AddCard(walker);
+        _game.Place(owner, walker);
         return walker;
     }
 
@@ -107,14 +108,12 @@ public sealed class EntersAttackingTests
     {
         var walker = Walker(_bob);
         AliceAttacks();
-        _bob.Zones.Battlefield.RemoveCard(walker);
-        walker.SetZone(ZoneType.Graveyard);
+        _game.Services.Zones.MoveCard(walker, ZoneType.Battlefield, ZoneType.Graveyard);
         var ninja = new Creature("Ninja", "{1}", 1, 1) { Owner = _alice, Controller = _alice };
 
         await EntersAttacking.PutAsync(Resolving(), ninja, () =>
         {
-            ninja.SetZone(ZoneType.Battlefield);
-            _alice.Zones.Battlefield.AddCard(ninja);
+            _game.Place(_alice, ninja);
         }, defender: walker);
 
         ninja.IsTapped.Should().BeTrue();
@@ -126,8 +125,8 @@ public sealed class EntersAttackingTests
     {
         var attacker = new Creature("Ogre", "{3}", 3, 3) { Owner = _alice, Controller = _alice };
         var blocker = new Creature("Cat", "{1}", 1, 1) { Owner = _bob, Controller = _bob };
-        attacker.SetZone(ZoneType.Battlefield);
-        blocker.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, attacker);
+        _game.Place(_bob, blocker);
         AliceAttacks();
 
         EntersAttacking.Block(blocker, attacker);

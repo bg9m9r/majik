@@ -7,6 +7,7 @@ using Majik.Core.Players;
 using Majik.Core.Random;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Keywords;
 
@@ -18,7 +19,8 @@ namespace Majik.Core.Tests.Keywords;
 /// </summary>
 public class CascadeActionTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     /// <summary>
     /// Put cards on top of Alice's library in given order (index 0 = top).
@@ -29,9 +31,8 @@ public class CascadeActionTests
         // forward order (first card is added first / sits at top of stack).
         foreach (var card in cards)
         {
-            _alice.Zones.Library.AddCard(card);
+            _game.Place(_alice, card, ZoneType.Library);
             card.SetOwner(_alice);
-            card.SetZone(ZoneType.Library);
         }
     }
 

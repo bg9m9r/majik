@@ -4,6 +4,7 @@ using Majik.Core.Players;
 using Xunit;
 using Attacker = Majik.Core.Combat.Attacker;
 using Blocker = Majik.Core.Combat.Blocker;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Combat;
 
@@ -13,12 +14,14 @@ namespace Majik.Core.Tests.Combat;
 /// </summary>
 public class CombatTests
 {
+    private readonly TestGame _game = new();
+
     [Fact]
     public void Constructor_ValidInput_CreatesCombat()
     {
         // Arrange
-        var attackingPlayer = new Player("Alice", 20);
-        var defendingPlayer = new Player("Bob", 20);
+        var attackingPlayer = _game.Alice;
+        var defendingPlayer = _game.Bob;
 
         // Act
         var combat = new Majik.Core.Combat.Combat(attackingPlayer, defendingPlayer);
@@ -36,7 +39,7 @@ public class CombatTests
     public void Constructor_WithPlaneswalker_CreatesCombat()
     {
         // Arrange
-        var attackingPlayer = new Player("Alice", 20);
+        var attackingPlayer = _game.Alice;
         var planeswalker = new Planeswalker("Jace", "2UU", 3);
 
         // Act
@@ -52,7 +55,7 @@ public class CombatTests
     public void Constructor_NullAttackingPlayer_ThrowsException()
     {
         // Arrange
-        var defendingPlayer = new Player("Bob", 20);
+        var defendingPlayer = _game.Bob;
 
         // Act & Assert
         new Action(() => new Majik.Core.Combat.Combat(null!, defendingPlayer))
@@ -63,7 +66,7 @@ public class CombatTests
     public void Constructor_NoTarget_ThrowsException()
     {
         // Arrange
-        var attackingPlayer = new Player("Alice", 20);
+        var attackingPlayer = _game.Alice;
 
         // Act & Assert
         new Action(() => new Majik.Core.Combat.Combat(attackingPlayer, null, null))
@@ -74,8 +77,8 @@ public class CombatTests
     public void AddAttacker_ValidAttacker_AddsToCombat()
     {
         // Arrange
-        var attackingPlayer = new Player("Alice", 20);
-        var defendingPlayer = new Player("Bob", 20);
+        var attackingPlayer = _game.Alice;
+        var defendingPlayer = _game.Bob;
         var combat = new Majik.Core.Combat.Combat(attackingPlayer, defendingPlayer);
         var creature = new Creature("Grizzly Bears", "1G", 2, 2);
         var attacker = new Attacker(creature, defendingPlayer);
@@ -92,8 +95,8 @@ public class CombatTests
     public void AddAttacker_WrongState_ThrowsException()
     {
         // Arrange
-        var attackingPlayer = new Player("Alice", 20);
-        var defendingPlayer = new Player("Bob", 20);
+        var attackingPlayer = _game.Alice;
+        var defendingPlayer = _game.Bob;
         var combat = new Majik.Core.Combat.Combat(attackingPlayer, defendingPlayer);
         combat.TransitionToDeclaringBlockers();
         var creature = new Creature("Grizzly Bears", "1G", 2, 2);
@@ -108,8 +111,8 @@ public class CombatTests
     public void TransitionToDeclaringBlockers_FromDeclaringAttackers_Transitions()
     {
         // Arrange
-        var attackingPlayer = new Player("Alice", 20);
-        var defendingPlayer = new Player("Bob", 20);
+        var attackingPlayer = _game.Alice;
+        var defendingPlayer = _game.Bob;
         var combat = new Majik.Core.Combat.Combat(attackingPlayer, defendingPlayer);
 
         // Act
@@ -123,8 +126,8 @@ public class CombatTests
     public void TransitionToDeclaringBlockers_WrongState_ThrowsException()
     {
         // Arrange
-        var attackingPlayer = new Player("Alice", 20);
-        var defendingPlayer = new Player("Bob", 20);
+        var attackingPlayer = _game.Alice;
+        var defendingPlayer = _game.Bob;
         var combat = new Majik.Core.Combat.Combat(attackingPlayer, defendingPlayer);
         combat.TransitionToDeclaringBlockers();
         combat.TransitionToAssigningDamage();
@@ -138,8 +141,8 @@ public class CombatTests
     public void End_EndsCombat()
     {
         // Arrange
-        var attackingPlayer = new Player("Alice", 20);
-        var defendingPlayer = new Player("Bob", 20);
+        var attackingPlayer = _game.Alice;
+        var defendingPlayer = _game.Bob;
         var combat = new Majik.Core.Combat.Combat(attackingPlayer, defendingPlayer);
 
         // Act
@@ -163,8 +166,8 @@ public class CombatTests
     [Fact]
     public void AttackedDefenders_PlayerAndPlaneswalker_DedupesByController()
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
+        var alice = _game.Alice;
+        var bob = _game.Bob;
         // Combat's single defender is Bob; a token can also attack a
         // planeswalker Bob controls (same defending player).
         var jace = new Planeswalker("Jace", "2UU", 4) { Owner = bob, Controller = bob };
@@ -182,8 +185,8 @@ public class CombatTests
     [Fact]
     public void AttackedDefenders_PlaneswalkerOnlyCombat_YieldsItsController()
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
+        var alice = _game.Alice;
+        var bob = _game.Bob;
         var jace = new Planeswalker("Jace", "2UU", 4) { Owner = bob, Controller = bob };
 
         var combat = new Majik.Core.Combat.Combat(alice, null, jace);
@@ -195,8 +198,8 @@ public class CombatTests
     [Fact]
     public void AddAttackerInProgress_PlaneswalkerControlledByDefendingPlayer_IsAccepted()
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
+        var alice = _game.Alice;
+        var bob = _game.Bob;
         var jace = new Planeswalker("Jace", "2UU", 4) { Owner = bob, Controller = bob };
 
         // Combat targets the player Bob; CR 508.4 lets an effect put a token
@@ -214,8 +217,8 @@ public class CombatTests
     public void GetAllBlockers_ReturnsAllBlockers()
     {
         // Arrange
-        var attackingPlayer = new Player("Alice", 20);
-        var defendingPlayer = new Player("Bob", 20);
+        var attackingPlayer = _game.Alice;
+        var defendingPlayer = _game.Bob;
         var combat = new Majik.Core.Combat.Combat(attackingPlayer, defendingPlayer);
         var attacker1 = new Attacker(new Creature("Grizzly Bears", "1G", 2, 2), defendingPlayer);
         var attacker2 = new Attacker(new Creature("Lightning Bolt", "R", 1, 1), defendingPlayer);

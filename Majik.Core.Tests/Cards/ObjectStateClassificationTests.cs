@@ -280,6 +280,37 @@ public class ObjectStateClassificationTests
         copy.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(2);
     }
 
+    // #4568 / CR 708.8 — turning face up moves the face-down permanent's state
+    // as a whole. This sets every property PermanentState has, by reflection,
+    // so one added later is checked here without an edit.
+    [Fact]
+    public void TurningFaceUp_CarriesEveryPropertyOfTheState()
+    {
+        var card = Bear();
+        card.ChangeOwner(APlayer("Owner"));
+        var faceDown = new ManifestedCreature(card);
+        faceDown.ChangeOwner(card.Owner!);
+        faceDown.SetZone(ZoneType.Hand);
+        faceDown.SetZone(ZoneType.Battlefield);
+        var host = OnTheBattlefield();
+        var worn = OnTheBattlefield();
+        Dirty(faceDown);
+        faceDown.AttachTo(host);
+        worn.AttachTo(faceDown);
+        var had = Values(StateOf(faceDown));
+
+        faceDown.TryTurnFaceUp().Should().BeSameAs(card);
+
+        // Turning face up is what clears the one property that said "face down".
+        had["IsFaceDown"] = false;
+        Values(StateOf(card)).Should().BeEquivalentTo(had);
+        card.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(2);
+        card.AttachedTo.Should().BeSameAs(host);
+        host.Attachments.Should().Equal(card);
+        card.Attachments.Should().Equal(worn);
+        worn.AttachedTo.Should().BeSameAs(card);
+    }
+
     // ---- what a zone change keeps ----------------------------------------
 
     private static readonly Type[] Records =
