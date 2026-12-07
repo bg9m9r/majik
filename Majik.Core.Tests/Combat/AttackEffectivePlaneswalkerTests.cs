@@ -132,7 +132,7 @@ public class AttackEffectivePlaneswalkerTests
             1, StepStateType.DeclareAttackers, new Majik.Core.Stack.Stack());
 
         await flow.RunCombatAsync(_alice, _bob, atk, blk,
-            new[] { bear }, Array.Empty<Creature>(), ctx);
+            new[] { bear }, ctx);
 
         dfc.GetEffectiveLoyalty().Should().Be(2); // 4 - 2
         _bob.LifeTotal.Should().Be(20);
@@ -163,7 +163,7 @@ public class AttackEffectivePlaneswalkerTests
             1, StepStateType.DeclareAttackers, new Majik.Core.Stack.Stack());
 
         await flow.RunCombatAsync(_alice, _bob, atk, blk,
-            new[] { giant }, Array.Empty<Creature>(), ctx);
+            new[] { giant }, ctx);
 
         dfc.Counters.Count(Majik.Core.Counters.CounterType.Loyalty).Should().Be(0);
         dfc.Zone.Should().Be(ZoneType.Graveyard);
@@ -196,7 +196,7 @@ public class AttackEffectivePlaneswalkerTests
             1, StepStateType.DeclareAttackers, new Majik.Core.Stack.Stack());
 
         await flow.RunCombatAsync(_alice, _bob, atk, blk,
-            new[] { bear }, Array.Empty<Creature>(), ctx);
+            new[] { bear }, ctx);
 
         pw.Loyalty.Should().Be(2);
         pw.GetEffectiveLoyalty().Should().Be(2);

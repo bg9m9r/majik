@@ -162,7 +162,6 @@ public class CombatKeywordsTests
         await flow.RunCombatAsync(
             _alice, _bob, atkAgent, blkAgent,
             new[] { attacker },
-            blocker == null ? Array.Empty<Creature>() : new[] { blocker },
             ctx);
     }
 
