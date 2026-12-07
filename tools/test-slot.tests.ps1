@@ -73,6 +73,7 @@ function Get-Waiting([string] $Name) {
 }
 
 try {
+    $env:MAJIK_TEST_SLOTS = '2'   # the cases below are written for two slots, whatever the default
     Write-Host 'Three runs, two slots'
     $a = Start-Holder 'a'
     $b = Start-Holder 'b'
