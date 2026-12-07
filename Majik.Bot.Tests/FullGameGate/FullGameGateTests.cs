@@ -115,7 +115,7 @@ public class FullGameGateTests
         var all = botGames.Concat(chaosGames).ToList();
         foreach (var line in InvariantReport.Lines(all, "GATE ")) _out.WriteLine(line);
         var notes = InvariantReport.AllowListNotes(all);
-        _out.WriteLine($"GATE invariant allow-list entries={InvariantAllowList.Entries.Count} notes={notes.Count} (report-only)");
+        _out.WriteLine($"GATE invariant allow-list entries={InvariantAllowList.Gate.Count} notes={notes.Count} (report-only)");
         InvariantReport.Publish(notes,
             Environment.GetEnvironmentVariable("GITHUB_STEP_SUMMARY"),
             Environment.GetEnvironmentVariable(GateAllowListPolicy.WarningsFileVariable));

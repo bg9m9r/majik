@@ -49,22 +49,22 @@ public static class InvariantReport
     }
 
     private static string Tag(string key) =>
-        InvariantAllowList.Entries.TryGetValue(key, out var issue) ? $"known #{issue}" : "NEW";
+        InvariantAllowList.TryGetIssue(key, out var issue) ? $"known #{issue}" : "NEW";
 
     /// <summary>
     /// Report the gate's invariants against the allow-list: NEW keys become
     /// warnings on the pull request (the step summary and the gate's warnings
-    /// file), and listed keys that did not occur are named so the entry is
+    /// file), and gate keys that did not occur are named so the entry is
     /// removed. Neither fails the gate yet.
     /// </summary>
     public static IReadOnlyList<string> AllowListNotes(IReadOnlyCollection<GateGameResult> results)
     {
         var rows = Rows(results);
-        var notes = rows.Where(r => !InvariantAllowList.Entries.ContainsKey(r.Key))
+        var notes = rows.Where(r => !InvariantAllowList.TryGetIssue(r.Key, out _))
             .Select(r => $"NEW invariant violation {r}").ToList();
-        notes.AddRange(InvariantAllowList.Entries.Keys.Except(rows.Select(r => r.Key))
+        notes.AddRange(InvariantAllowList.Gate.Keys.Except(rows.Select(r => r.Key))
             .OrderBy(k => k, StringComparer.Ordinal)
-            .Select(k => $"GONE invariant {k} (#{InvariantAllowList.Entries[k]}): remove the entry"));
+            .Select(k => $"GONE invariant {k} (#{InvariantAllowList.Gate[k]}): remove the entry"));
         return notes;
     }
 
