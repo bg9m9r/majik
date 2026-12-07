@@ -30,7 +30,7 @@ public static class ExpectedFailure
             return;
         }
         throw new XunitException(
-            $"Expected failure bg9m9r/majik#{issue} now passes: remove the ExpectedFailure marker from this test " +
+            $"Expected failure Majik-Gaming-LLC/majik#{issue} now passes: remove the ExpectedFailure marker from this test " +
             $"(the list only shrinks) and update #{issue}.");
     }
 }

@@ -15,7 +15,7 @@ namespace Majik.Core.Tests.Effects;
 /// the Tower) names the object that was dealt damage. The same card back on
 /// the battlefield (flickered, or returned by undying) is a new object that
 /// dies normally. (In a real game the rider is not registered yet for these
-/// cards: bg9m9r/majik#3979; this pins the replacement itself.)
+/// cards: Majik-Gaming-LLC/majik#3979; this pins the replacement itself.)
 /// </summary>
 public sealed class ExileInsteadNamesTheDamagedObjectTests
 {

@@ -532,7 +532,6 @@ class test: Artifact	CardData/Factories/GoldveinPickFactory.cs	1
 ICard.HasType(CardType)	CardData/Factories/GolgariGraveTrollFactory.cs	1
 Card.ZoneChangeCount	CardData/Factories/GoryosVengeanceFactory.cs	2
 class test: Creature	CardData/Factories/GoryosVengeanceFactory.cs	2
-ICard.HasType(CardType)	CardData/Factories/GrappleWithThePastFactory.cs	2
 Card.HasType(CardType)	CardData/Factories/GraspingDunesFactory.cs	1
 class test: Creature	CardData/Factories/GratuitousViolenceFactory.cs	1
 class test: Creature	CardData/Factories/GraveScrabblerFactory.cs	4
@@ -1441,6 +1440,7 @@ ICard.HasSubtype(CardSubtype)	CardData/SpellTemplates/Templates/Bespoke/Dazzling
 Card.HasType(CardType)	CardData/SpellTemplates/Templates/Bespoke/GleefulDemolitionTemplate.cs	1
 ICard.HasType(CardType)	CardData/SpellTemplates/Templates/Bespoke/GleefulDemolitionTemplate.cs	1
 ICard.HasSubtype(CardSubtype)	CardData/SpellTemplates/Templates/Bespoke/HandChoice.cs	1
+ICard.HasType(CardType)	CardData/SpellTemplates/Templates/Bespoke/GrappleWithThePastPatternTemplate.cs	2
 ICard.HasType(CardType)	CardData/SpellTemplates/Templates/Bespoke/HandChoice.cs	1
 Card.HasType(CardType)	CardData/SpellTemplates/Templates/Bespoke/InquisitionOfKozilekPatternTemplate.cs	1
 ICard.HasType(CardType)	CardData/SpellTemplates/Templates/Bespoke/MalevolentRumblePatternTemplate.cs	5

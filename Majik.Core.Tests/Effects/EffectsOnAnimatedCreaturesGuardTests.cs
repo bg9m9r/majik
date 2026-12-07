@@ -31,7 +31,7 @@ namespace Majik.Core.Tests.Effects;
 /// source scan covers Majik.Core: a resolution site that tests a target by the
 /// class, a battlefield walk that keeps only the class, and a continuous effect
 /// that can only apply to the class. The files that still have one are a
-/// shrink-only list (bg9m9r/majik#4359).</para>
+/// shrink-only list (Majik-Gaming-LLC/majik#4359).</para>
 /// </summary>
 public sealed class EffectsOnAnimatedCreaturesGuardTests(ITestOutputHelper output)
 {
@@ -163,7 +163,7 @@ public sealed class EffectsOnAnimatedCreaturesGuardTests(ITestOutputHelper outpu
     /// test the current types (<see cref="CurrentTypes"/>,
     /// <see cref="Permanent.IsEffectivelyCreature"/>), read P/T through
     /// <see cref="Permanent.GetEffectivePower"/>, and give a continuous effect an
-    /// <c>AppliesTo(Permanent)</c>. Filed as bg9m9r/majik#4359.
+    /// <c>AppliesTo(Permanent)</c>. Filed as Majik-Gaming-LLC/majik#4359.
     /// </summary>
     private static readonly Dictionary<string, int> Known = new(StringComparer.Ordinal)
     {
