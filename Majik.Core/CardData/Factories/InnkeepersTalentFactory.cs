@@ -282,7 +282,11 @@ public static class InnkeepersTalentFactory
                 applies: (intent, _) =>
                     card.Zone == ZoneType.Battlefield
                     && classState.CurrentLevel >= 3
-                    && intent.Amount > 0,
+                    && intent.Amount > 0
+                    // CR 122.6 — a permanent's entry counters are put by its
+                    // controller: "you would put" only for your own.
+                    && (!intent.IsEntering
+                        || ReferenceEquals(intent.EnteringController, card.Controller ?? owner)),
                 replace: (intent, _) => intent with { Amount = intent.Amount * 2 },
                 oneShot: false,
                 tag: card));

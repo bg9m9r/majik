@@ -1493,6 +1493,17 @@ public sealed class RemoteAgent : IPlayerAgent
     }
 
     /// <summary>
+    /// #4425 — CR 616.1: the player orders the replacement effects; the
+    /// orders are offered as the options of a "choose one" prompt (each
+    /// option names the order and its outcome), so no new prompt kind.
+    /// </summary>
+    public Task<int> ChooseReplacementOrderAsync(
+        GameContext ctx,
+        IReadOnlyList<string> orders,
+        CancellationToken ct = default)
+        => ChooseModeAmongAsync(ctx, orders, Array.Empty<string?>(), null, ct);
+
+    /// <summary>
     /// CR 700.2 — "choose one" modal prompt. Ships every mode
     /// (<see cref="PromptDto.ModeOptions"/>, index = the value
     /// <see cref="ChooseModeCommand.ModeIndex"/> accepts) with

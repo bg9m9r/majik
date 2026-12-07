@@ -16,7 +16,10 @@ namespace Majik.Core.Api.Tests.DeckCardBehaviour;
 /// new card joins it without being listed. A permanent is cast in a real game
 /// and must hold a restriction while it is on the battlefield; that it lifts it
 /// again is <c>CardBuildContextGuardTests</c>' job, which every context-built
-/// factory is in. The only other ways in are the two lists below.
+/// factory is in. The only other ways in are the two lists below. #4441: a
+/// simulated copy of the game (the bot's search) holds the same restrictions,
+/// and lifts and makes them as the copy's permanent leaves and returns
+/// (<c>CardBuildContext.RestrictCastingWhileOnBattlefield</c>).
 /// </summary>
 [Trait("Category", "DeckCardBehaviour")]
 public sealed class CastingRestrictionWiringGuardTests
@@ -74,6 +77,8 @@ public sealed class CastingRestrictionWiringGuardTests
             new Seat());
         var card = t.In(t.Alice, ZoneType.Hand, name);
         int? before = null, after = null;
+        (int Held, int Left, int Returned)? inCopy = null;
+        int? liveAfterCopy = null;
 
         await t.RunAsync(_ =>
         {
@@ -83,7 +88,12 @@ public sealed class CastingRestrictionWiringGuardTests
                 before = CastingRestrictions.RegistrationCount;
                 return LiveTable.Cast(card);
             }
-            if (card.Zone == ZoneType.Battlefield) after ??= CastingRestrictions.RegistrationCount;
+            if (card.Zone == ZoneType.Battlefield && after is null)
+            {
+                after = CastingRestrictions.RegistrationCount;
+                inCopy = InACopy(t, card);
+                liveAfterCopy = CastingRestrictions.RegistrationCount;
+            }
             return null;
         });
 
@@ -91,6 +101,27 @@ public sealed class CastingRestrictionWiringGuardTests
         card.Zone.Should().Be(ZoneType.Battlefield, $"{name} was cast; a card of this class that is not a permanent goes in {nameof(AsItResolves)}");
         before.Should().Be(0);
         after.Should().BeGreaterThan(0, $"{name} registers its casting restriction on the build path a game uses");
+        inCopy!.Value.Held.Should().Be(after!.Value, "a copy of the game holds them");
+        inCopy.Value.Left.Should().Be(0, $"{name} registers with RestrictCastingWhileOnBattlefield, so a copy lifts them as it leaves");
+        // Meddling Mage chooses its name as it enters (CR 614.12) and loses it as it leaves: this bare move chooses none.
+        if (name != "Meddling Mage") inCopy.Value.Returned.Should().Be(after.Value, "and makes them as it returns");
+        liveAfterCopy.Should().Be(after, "the copy's moves are the copy's");
+    }
+
+    /// <summary>The restrictions held in a copy of the game: as copied, after
+    /// the copy of <paramref name="card"/> dies, and after it returns.</summary>
+    private static (int Held, int Left, int Returned) InACopy(LiveTable t, Majik.Core.Cards.ICard card)
+    {
+        var sandbox = Majik.Core.Simulation.SandboxGame.From([t.Alice, t.Bob], new Majik.Core.Random.GameRandom(1),
+            _ => Simulation.SimulatedGamesKeepCastingRestrictionsTests.AsksOnce.Make(null));
+        var copy = sandbox.State.CardMap[card.InstanceId];
+        var zones = sandbox.Services.Services.Zones;
+        using var scope = CastingRestrictions.PushScope(sandbox.State.Players[0].SimCastingRestrictions!);
+        var held = CastingRestrictions.RegistrationCount;
+        zones.MoveCardTo(copy, ZoneType.Graveyard);
+        var left = CastingRestrictions.RegistrationCount;
+        zones.MoveCardTo(copy, ZoneType.Battlefield);
+        return (held, left, CastingRestrictions.RegistrationCount);
     }
 
     /// <summary>The names of every factory that registers a restriction.</summary>
