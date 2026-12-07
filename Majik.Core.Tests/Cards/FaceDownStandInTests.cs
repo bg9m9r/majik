@@ -226,6 +226,58 @@ public class FaceDownStandInTests
         game.Alice.Zones.Graveyard.GetCards().Should().NotContain(c => c.Name == "Grizzly Bears");
     }
 
+    // CR 708.8 — summoning sickness is part of the permanent's status, so it
+    // comes with it both ways (CR 302.6).
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task TurnedFaceUp_ItKeepsItsSummoningSickness(bool sick)
+    {
+        var game = WithOnTop("Grizzly Bears");
+        var faceDown = await FaceDownAsync(game, "manifest");
+        if (!sick) faceDown.ClearSummoningSickness();
+
+        await TurnFaceUpAsync(game, faceDown);
+
+        Bears(game).HasSummoningSickness.Should().Be(sick);
+    }
+
+    // CR 708.9, 603.10a — a face-down permanent that leaves is revealed; what
+    // looks back at it sees a nameless 2/2, and the card is what arrives.
+    [Fact]
+    public async Task AFaceDownPermanentThatDies_IsRememberedFaceDown_AndArrivesAsTheCard()
+    {
+        var game = WithOnTop("Hill Giant");
+        var faceDown = await FaceDownAsync(game, "manifest");
+        var taken = faceDown.Ref;
+        var moves = game.Record<Majik.Core.Events.CardMovedEvent>();
+
+        await CastAndResolveAsync(game, "Murder", "1BB", faceDown);
+
+        var known = game.Game.LastKnown(taken)!;
+        known.Power.Should().Be(2);
+        known.Toughness.Should().Be(2);
+        var died = moves.Single(m => m.FromZone == ZoneType.Battlefield && m.ToZone == ZoneType.Graveyard);
+        died.DepartedCard.Name.Should().Be(ManifestedCreature.FaceDownName);
+        died.LkiHasType(Majik.Core.Cards.Types.CardType.Creature).Should().BeTrue();
+        died.ArrivedCard.Name.Should().Be("Hill Giant");
+        game.Alice.Zones.Graveyard.GetCards().Should().Contain(c => c.Name == "Hill Giant");
+    }
+
+    // CR 400.7 — the face-down permanent is a new object, not the library card
+    // it was: a reference to the card in the library does not name it.
+    [Fact]
+    public async Task ARefToTheCardInTheLibrary_DoesNotNameTheFaceDownPermanent()
+    {
+        var game = WithOnTop("Grizzly Bears");
+        var inLibrary = ((Card)game.Alice.Zones.Library.GetCards().First()).Ref;
+
+        var faceDown = await FaceDownAsync(game, "manifest");
+
+        game.Game.TryGet(inLibrary).Should().BeNull();
+        faceDown.Ref.Should().NotBe(inLibrary);
+    }
+
     private static async Task<Card> PlayAgadeemAsLandAsync(TestGame game)
     {
         var awakening = game.Place(game.Alice, "Agadeem's Awakening", ZoneType.Hand);
