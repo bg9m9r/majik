@@ -178,8 +178,8 @@ public class SelfSacrificeTargetTests
         public int PickX(Majik.Core.Game.GameContext ctx, Player self) => _h.PickX(ctx, self);
         public int PickMode(Majik.Core.Game.GameContext ctx, Player self, IReadOnlyList<string> modes) => _h.PickMode(ctx, self, modes);
         public Majik.Core.Players.Agents.ManaPayment PickMana(Majik.Core.Game.GameContext ctx, Player self, Majik.Core.ValueObjects.ManaCost cost) => _h.PickMana(ctx, self, cost);
-        public CombatPlan PickAttackers(Majik.Core.Game.GameContext ctx, Player self, IReadOnlyList<Creature> eligible) => _h.PickAttackers(ctx, self, eligible);
-        public BlockPlan PickBlockers(Majik.Core.Game.GameContext ctx, Player self, IReadOnlyList<Creature> attackers, IReadOnlyList<Creature> eligible) => _h.PickBlockers(ctx, self, attackers, eligible);
+        public CombatPlan PickAttackers(Majik.Core.Game.GameContext ctx, Player self, IReadOnlyList<Permanent> eligible) => _h.PickAttackers(ctx, self, eligible);
+        public BlockPlan PickBlockers(Majik.Core.Game.GameContext ctx, Player self, IReadOnlyList<Permanent> attackers, IReadOnlyList<Permanent> eligible) => _h.PickBlockers(ctx, self, attackers, eligible);
         public IReadOnlyList<ITriggeredAbility> OrderTriggers(Majik.Core.Game.GameContext ctx, IReadOnlyList<ITriggeredAbility> mine) => _h.OrderTriggers(ctx, mine);
         public Majik.Core.Keywords.ScryAction.ScryDecision PickScry(Majik.Core.Game.GameContext? ctx, Player self, IReadOnlyList<ICard> peeked) => _h.PickScry(ctx, self, peeked);
         public Majik.Core.Keywords.SurveilAction.SurveilDecision PickSurveil(Majik.Core.Game.GameContext? ctx, Player self, IReadOnlyList<ICard> peeked) => _h.PickSurveil(ctx, self, peeked);

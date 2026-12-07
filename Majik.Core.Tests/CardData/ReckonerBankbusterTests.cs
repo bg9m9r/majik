@@ -44,11 +44,10 @@ public class ReckonerBankbusterTests
         c.ManaCost.Should().Be("{2}");
         c.HasType(CardType.Artifact).Should().BeTrue(
             "Reckoner Bankbuster is an Artifact (Vehicle)");
-        c.HasType(CardType.Creature).Should().BeTrue(
-            "the v1 vehicle shell is a creature (bg9m9r/majik#4056)");
+        c.HasType(CardType.Creature).Should().BeFalse(
+            "CR 301.7: a Vehicle is not a creature until it is crewed");
         c.HasSubtype(CardSubtype.Vehicle).Should().BeTrue();
-        c.BasePower.Should().Be(0);
-        c.BaseToughness.Should().Be(4);
+        c.PrintedPowerToughness.Should().Be((4, 4));
         c.Owner.Should().BeSameAs(_alice);
         c.Controller.Should().BeSameAs(_alice);
     }
@@ -58,7 +57,7 @@ public class ReckonerBankbusterTests
     {
         var c = NamedCardFactory.Create("Reckoner Bankbuster", _alice);
 
-        c.Should().BeOfType<Creature>();
+        c.Should().BeOfType<Artifact>();
         c.Name.Should().Be("Reckoner Bankbuster");
         c.HasType(CardType.Artifact).Should().BeTrue();
         c.HasSubtype(CardSubtype.Vehicle).Should().BeTrue();

@@ -88,6 +88,13 @@ public sealed class ScryfallCardFactory
 
         card.SetOwner(owner);
 
+        // CR 208.1 / 301.7a — a Vehicle's printed power and toughness.
+        if (card is Permanent permanent && primary != CardType.Creature
+            && (int.TryParse(entity.Power, out _) || int.TryParse(entity.Toughness, out _)))
+        {
+            permanent.SetPrintedPowerToughness(ParseStat(entity.Power), ParseStat(entity.Toughness));
+        }
+
         // CR 205.1b — every printed card type, not only the one that picked
         // the runtime class (Kindred, an artifact creature's Artifact). A row
         // built as its other face (a spell // land card, #3869) takes none.

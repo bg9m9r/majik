@@ -60,6 +60,13 @@ public static class CardDefRuntime
     public static ICard Build(CardDef def, Player owner) =>
         Build(def, owner, replacements: null);
 
+    // CR 301.7a — a Vehicle prints power and toughness it has only as a creature.
+    private static Artifact Printing(Artifact artifact, CardDef def)
+    {
+        if (def.Power is { } power && def.Toughness is { } toughness) artifact.SetPrintedPowerToughness(power, toughness);
+        return artifact;
+    }
+
     /// <summary>
     /// Materialize a card from a <see cref="CardDef"/>, optionally routing
     /// the def's <see cref="CardDef.Abilities"/> +1/+1 counter placements
@@ -104,7 +111,7 @@ public static class CardDefRuntime
                 def.Power ?? throw MissingStat(def.Name, "power"),
                 def.Toughness ?? throw MissingStat(def.Name, "toughness"),
                 supertypes, subtypes),
-            CardType.Artifact => new Artifact(def.Name, def.ManaCost, supertypes, subtypes),
+            CardType.Artifact => Printing(new Artifact(def.Name, def.ManaCost, supertypes, subtypes), def),
             CardType.Enchantment => new Enchantment(def.Name, def.ManaCost, supertypes, subtypes),
             CardType.Land => new Land(def.Name, supertypes, subtypes),
             CardType.Planeswalker => new Planeswalker(

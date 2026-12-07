@@ -133,10 +133,10 @@ public static class EarthquakeFactory
                 // same-step zone-move side effects don't disturb the
                 // enumeration; SBAs run on the next priority pass and move
                 // lethal-damaged creatures to graveyards.
-                var seen = new HashSet<Creature>();
+                var seen = new HashSet<Permanent>();
                 foreach (var pl in allPlayers)
                 {
-                    foreach (var c in pl.Zones.Battlefield.GetCards().OfType<Creature>().ToList())
+                    foreach (var c in pl.Zones.Battlefield.GetCards().Creatures().ToList())
                     {
                         if (!seen.Add(c)) continue;
 

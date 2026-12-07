@@ -19,8 +19,8 @@ namespace Majik.Core.CardData;
 /// <para>Skipped: a composite row ("Front // Back") whose faces the data does
 /// not carry (#3869), and a "*" power or toughness (a characteristic-defining
 /// ability, CR 604.3, which the factory models). The runtime type of the
-/// object the factory built is kept (a Vehicle built as a runtime Creature
-/// stays one, CR 301.7).</para>
+/// object the factory built is kept, so a factory must not build a card as a
+/// class whose type it does not print (a Vehicle is an Artifact, CR 301.7).</para>
 /// </summary>
 public static class PrintedCharacteristics
 {
@@ -69,13 +69,12 @@ public static class PrintedCharacteristics
         }
 
         // Power and toughness (CR 208), when printed as numbers.
-        if (card is Creature creature
+        if (card is Permanent body
             && int.TryParse(entity.Power, out var power) && int.TryParse(entity.Toughness, out var toughness)
-            && (creature.BasePower != power || creature.BaseToughness != toughness))
+            && body.PrintedPowerToughness != (power, toughness))
         {
-            changes.Add($"P/T {creature.BasePower}/{creature.BaseToughness} -> {power}/{toughness}");
-            creature.BasePower = power;
-            creature.BaseToughness = toughness;
+            changes.Add($"P/T {body.PrintedPowerToughness?.Power}/{body.PrintedPowerToughness?.Toughness} -> {power}/{toughness}");
+            body.SetPrintedPowerToughness(power, toughness);
         }
 
         // Starting loyalty (CR 306.5b).

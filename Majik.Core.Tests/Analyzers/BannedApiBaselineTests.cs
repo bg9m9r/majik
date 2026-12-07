@@ -22,10 +22,10 @@ public sealed class BannedApiBaselineTests
     private static readonly Dictionary<string, int> Ceilings = new()
     {
         // Counters
-        ["CounterCollection.Add(CounterType, int)"] = 89,
+        ["CounterCollection.Add(CounterType, int)"] = 81,
         ["CounterCollection.Clear()"] = 3,
         ["CounterCollection.Remove(CounterType, int)"] = 34,
-        ["Fx.PlaceCounter(Permanent, CounterType, int)"] = 28,
+        ["Fx.PlaceCounter(Permanent, CounterType, int)"] = 27,
         // Damage
         ["Permanent.MarkDamage(int)"] = 2,
         // Life
@@ -34,11 +34,11 @@ public sealed class BannedApiBaselineTests
         ["Player.LifeTotal.set"] = 3,
         // Tap and untap: none (#4616). Fx.Tap and Fx.Untap are the funnel.
         // Printed power and toughness
-        ["Creature.BasePower"] = 25,
-        ["Creature.BaseToughness"] = 20,
+        ["Creature.BasePower"] = 21,
+        ["Creature.BaseToughness"] = 16,
         // Printed types
-        ["ICard.HasType(CardType)"] = 1094,
-        ["Card.HasType(CardType)"] = 549,
+        ["ICard.HasType(CardType)"] = 1091,
+        ["Card.HasType(CardType)"] = 547,
         ["ICard.HasSubtype(CardSubtype)"] = 217,
         ["Card.HasSubtype(CardSubtype)"] = 135,
         ["ICard.CardTypes"] = 13,
@@ -48,11 +48,14 @@ public sealed class BannedApiBaselineTests
         ["Card.Subtypes"] = 25,
         ["Card.PrintedSubtypes"] = 6,
         // Class type tests
-        ["class test: Creature"] = 520,
+        ["class test: Creature"] = 480,
         ["class test: Planeswalker"] = 19,
         ["class test: Land"] = 50,
         ["class test: Enchantment"] = 17,
         ["class test: Artifact"] = 10,
+        // Object identity (CR 400.7, #4574): hold an ObjectRef instead
+        ["Card.ZoneChangeCount"] = 25,
+        ["ConditionalWeakTable keyed by a card"] = 34,
     };
 
     [Fact]
@@ -113,6 +116,18 @@ public sealed class BannedApiBaselineTests
             .Should().BeEmpty();
         entries.Where(e => e.Length < 2 || string.IsNullOrWhiteSpace(e[1])).Select(e => e[0])
             .Should().BeEmpty("the message names the funnel or layered read");
+    }
+
+    /// <summary>#4574 — MJKB03 finds its types by metadata name and reports
+    /// nothing when one is missing, so a rename would lift the ban silently.</summary>
+    [Fact]
+    public void CardKeyedTableAnalyzer_TypesResolve()
+    {
+        var core = typeof(Majik.Core.Cards.Card).Assembly;
+        Majik.Core.Analyzers.CardKeyedTableAnalyzer.CardTypes.Where(name => core.GetType(name) is null)
+            .Should().BeEmpty("every card type MJKB03 checks a key against exists in Majik.Core");
+        typeof(System.Runtime.CompilerServices.ConditionalWeakTable<,>).FullName
+            .Should().Be(Majik.Core.Analyzers.CardKeyedTableAnalyzer.Table);
     }
 
     /// <summary>

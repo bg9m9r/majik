@@ -379,36 +379,31 @@ public static class StateSnapshotter
         bool tapped = false;
         bool summoningSickness = false;
 
-        if (card is Creature c)
-        {
-            // Not a creature on its back face (a planeswalker, CR 712.8e): no P/T.
-            if (c.UpBackFace is not { IsCreature: false })
-            {
-                power = c.Power;
-                toughness = c.Toughness;
-            }
-        }
-        // CR 613.1c / 613.7b — an animated land / manland is NOT a Creature
-        // runtime instance (it stays a Land/Artifact), so the branch above
-        // misses its P/T. When such a permanent is effectively a creature via a
-        // Layer-4 type-changing continuous effect, Compute(perm) yields a
-        // CreatureCharacteristics carrying the animated body's P/T (the same
-        // CreatureCharacteristics the combat / SBA paths read). Surface it so
-        // the snapshot reports e.g. an Earthbend'd land as a 1/1, not a P/T-less
-        // land. Real Creatures keep the c.Power/c.Toughness path above (which
-        // already consults the layer system).
+        // CR 208.3 — on the battlefield only a creature has power and
+        // toughness, whatever object class it is: a crewed Vehicle or animated
+        // land does, an uncrewed Vehicle (or a copy of one) does not, and nor
+        // does a planeswalker back face (CR 712.8e).
         // CR 604.3 / 113.6 — a card whose own ability gives it a body off the
         // battlefield (Grist, the Hunger Tide: a 1/1 Insect creature there).
-        else if (card is Card { OffBattlefieldPower: { } offPower, OffBattlefieldToughness: { } offToughness } && (zone ?? card.Zone) != ZoneType.Battlefield)
+        if (card is Card { OffBattlefieldPower: { } offPower, OffBattlefieldToughness: { } offToughness } && (zone ?? card.Zone) != ZoneType.Battlefield)
         {
             power = offPower;
             toughness = offToughness;
         }
-        else if (card is Permanent { ActiveEffects: { } fx } animated
-                 && fx.Compute(animated) is CreatureCharacteristics cc)
+        else if (card is Permanent body)
         {
-            power = cc.Power;
-            toughness = cc.Toughness;
+            if ((zone ?? card.Zone) != ZoneType.Battlefield)
+            {
+                // The card's own: what it prints (a Vehicle card too).
+                (power, toughness) = body.CardPowerAndToughness() is { } printed
+                    ? (printed.Power, printed.Toughness)
+                    : ((int?)null, (int?)null);
+            }
+            else if (body.IsEffectivelyCreature())
+            {
+                power = body.GetEffectivePower();
+                toughness = body.GetEffectiveToughness();
+            }
         }
 
         IReadOnlyDictionary<string, int> counters = EmptyCounters;

@@ -26,7 +26,7 @@ public sealed class CombatPolicy
         _sink = sink ?? NullBotDecisionSink.Instance;
     }
 
-    public CombatPlan PickAttackers(GameContext ctx, Player self, IReadOnlyList<Creature> eligible)
+    public CombatPlan PickAttackers(GameContext ctx, Player self, IReadOnlyList<Permanent> eligible)
     {
         if (eligible.Count == 0) return CombatPlan.None;
         var (plan, _) = CombatSearch.FindBestAttackPlan(ctx, self, eligible, _weights, _workBudget, _sink);
@@ -44,18 +44,18 @@ public sealed class CombatPolicy
     /// </summary>
     public BlockPlan PickBlockers(
         GameContext ctx, Player self,
-        IReadOnlyList<Creature> attackers,
-        IReadOnlyList<Creature> eligible)
+        IReadOnlyList<Permanent> attackers,
+        IReadOnlyList<Permanent> eligible)
     {
         if (attackers.Count == 0 || eligible.Count == 0) return BlockPlan.None;
         var blockers = new List<BlockerDeclaration>();
-        var avail = new List<Creature>(eligible);
-        foreach (var att in attackers.OrderByDescending(c => c.Power))
+        var avail = new List<Permanent>(eligible);
+        foreach (var att in attackers.OrderByDescending(c => c.GetEffectivePower()))
         {
             // CR 509.1b — only legal (blocker, attacker) pairs may block.
             var blocker = avail.Where(b => BlockLegality.CanBlock(b, att, out _)
-                                        && b.Toughness > att.Power)
-                               .OrderByDescending(b => b.Power).FirstOrDefault();
+                                        && b.GetEffectiveToughness() > att.GetEffectivePower())
+                               .OrderByDescending(b => b.GetEffectivePower()).FirstOrDefault();
             if (blocker == null) continue;
             blockers.Add(new BlockerDeclaration(blocker, att));
             avail.Remove(blocker);
@@ -68,8 +68,8 @@ public sealed class CombatPolicy
 
     private void EmitDecision(
         GameContext ctx, Player self,
-        IReadOnlyList<Creature> attackers,
-        IReadOnlyList<Creature> eligible,
+        IReadOnlyList<Permanent> attackers,
+        IReadOnlyList<Permanent> eligible,
         BlockPlan chosen)
     {
         if (ReferenceEquals(_sink, NullBotDecisionSink.Instance)) return;
@@ -87,9 +87,9 @@ public sealed class CombatPolicy
         {
             var alternativeBlocker = eligible
                 .Where(b => !ReferenceEquals(b, decl.Blocker)
-                    && b.Toughness > decl.Attacker.GetEffectivePower()
+                    && b.GetEffectiveToughness() > decl.Attacker.GetEffectivePower()
                     && !chosen.Blockers.Any(d => ReferenceEquals(d.Blocker, b)))
-                .OrderByDescending(b => b.Power)
+                .OrderByDescending(b => b.GetEffectivePower())
                 .FirstOrDefault();
             if (alternativeBlocker != null)
             {
@@ -123,7 +123,7 @@ public sealed class CombatPolicy
             ["eligibleBlockers"] = eligible.Count.ToString(),
             ["blocksAssigned"] = chosen.Blockers.Count.ToString(),
         };
-        var unblockedPower = attackers.Sum(a => a.Power)
+        var unblockedPower = attackers.Sum(a => a.GetEffectivePower())
             - chosen.Blockers.Sum(b => b.Attacker.GetEffectivePower());
         if (unblockedPower >= self.LifeTotal) ctxFlags["lethalIncoming"] = "true";
         if (chosen.Blockers.Count == 0) ctxFlags["takeFullDamage"] = "true";

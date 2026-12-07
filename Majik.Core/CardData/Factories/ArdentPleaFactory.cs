@@ -103,7 +103,7 @@ public static class ArdentPleaFactory
     public static Enchantment Create(
         Player owner,
         TriggerManager? triggers,
-        Func<IReadOnlyList<Creature>>? attackingCreaturesSource,
+        Func<IReadOnlyList<Permanent>>? attackingCreaturesSource,
         Func<ICard, bool>? willCast = null,
         Action<CascadeAction.CascadeResult>? onCascadeResolved = null)
     {

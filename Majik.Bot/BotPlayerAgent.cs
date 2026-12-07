@@ -422,16 +422,18 @@ public sealed class BotPlayerAgent : IPlayerAgent
         && ability.Source is Permanent source
         && (source.IsToken || source is not Creature);
 
-    // Deferral animated-noncreature-as-combatant (4B) — the eligible lists are
-    // now Permanent-typed; IBotStrategy still keys off Creature, so project to
-    // the real-Creature subset (the heuristic strategy doesn't proactively swing
-    // animated manlands in v1 — the live engine still allows it).
+    // Current types, not the object class: a crewed Vehicle attacks and blocks
+    // like any creature (CR 301.7). The strategies do not yet swing or block with
+    // animated lands (the live engine allows it).
+    private static List<Permanent> Fighters(IReadOnlyList<Permanent> eligible) =>
+        eligible.Where(p => p.IsEffectivelyCreature() && !CurrentTypes.HasType(p, Majik.Core.Cards.Types.CardType.Land)).ToList();
+
     public Task<CombatPlan> DeclareAttackersAsync(GameContext ctx, IReadOnlyList<Permanent> eligibleAttackers, CancellationToken ct = default)
-        => WrapAsync(() => _strategy.PickAttackers(ctx, _self, eligibleAttackers.OfType<Creature>().ToList()), ct);
+        => WrapAsync(() => _strategy.PickAttackers(ctx, _self, Fighters(eligibleAttackers)), ct);
 
     public Task<BlockPlan> DeclareBlockersAsync(GameContext ctx, IReadOnlyList<Permanent> attackers, IReadOnlyList<Permanent> eligibleBlockers, CancellationToken ct = default)
         => WrapAsync(() => Majik.Bot.Combat.LegalBlocks.Ensure(
-            _strategy.PickBlockers(ctx, _self, attackers.OfType<Creature>().ToList(), eligibleBlockers.OfType<Creature>().ToList()),
+            _strategy.PickBlockers(ctx, _self, attackers.Creatures().ToList(), Fighters(eligibleBlockers)),
             attackers, eligibleBlockers), ct);
 
     public Task<Majik.Core.Keywords.ScryAction.ScryDecision> ChooseScryDecisionAsync(GameContext? ctx, IReadOnlyList<ICard> peeked, CancellationToken ct = default)

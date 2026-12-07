@@ -1,4 +1,5 @@
 # #4467 — the funnels and layered reads that must use the raw member: symbol<TAB>file<TAB>reason.
+Card.ZoneChangeCount	Cards/Card.cs	the incarnation counter: the zone setter bumps it, Card.Ref and the simulation copy read it (CR 400.7)
 Creature.BasePower	Cards/Creature.cs	the declaring class: construction and Power with no layer service
 Creature.BaseToughness	Cards/Creature.cs	the declaring class: construction and Toughness with no layer service
 Creature.TakeDamage(int)	Cards/Creature.cs	Creature.MarkDamage override

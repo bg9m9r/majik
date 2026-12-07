@@ -20,10 +20,8 @@ namespace Majik.Core.CardData.Factories;
 ///   "Crew 4."
 ///
 /// ## Implemented (v1)
-/// - Shell: <see cref="Creature"/> with <see cref="CardType.Artifact"/>
-///   additively stamped (CR 301.1 / 302.1 — the "Artifact Vehicle"
-///   multi-type pattern; vehicles are modelled as Creature shells with
-///   <c>BasePower</c>/<c>BaseToughness</c> = 4/4).
+/// - An artifact that is not a creature until crewed (CR 301.7); its printed
+///   4/4 applies while it is one.
 ///   Legendary supertype + Vehicle subtype attached.
 /// - <b>ETB trigger</b> (CR 603.1 / 603.6a): "When Esika's Chariot enters,
 ///   create two 2/2 green Cat creature tokens." Wired via
@@ -63,11 +61,6 @@ namespace Majik.Core.CardData.Factories;
 ///   targeted token's characteristics change later (counters, lord
 ///   anthems), the copy does NOT track them — aligns with existing
 ///   <see cref="Majik.Core.Effects.CopyEffect"/> v1 lossiness.
-/// - <b>Vehicle-as-non-creature off the battlefield</b>: the shell is a
-///   <see cref="Creature"/>, so non-battlefield zone inspections see a
-///   "creature card" type that the printed face doesn't have until
-///   crewed. This is the same v1 simplification used by every other
-///   Vehicle modelled today (bg9m9r/majik#4056).
 /// </summary>
 [CardName("Esika's Chariot")]
 public static class EsikasChariotFactory
@@ -86,7 +79,7 @@ public static class EsikasChariotFactory
     /// scoped to the chariot's controller. Suitable for dispatcher / shape
     /// tests.
     /// </summary>
-    public static Creature Create(Player owner) =>
+    public static Artifact Create(Player owner) =>
         Create(owner, zoneService: null, eventBus: null, triggers: null, copyTargetPicker: null);
 
     /// <summary>
@@ -101,7 +94,7 @@ public static class EsikasChariotFactory
     /// attack-trigger resolution to choose which token-creature the
     /// chariot's controller controls becomes the copy target.
     /// </summary>
-    public static Creature Create(
+    public static Artifact Create(
         Player owner,
         ZoneService? zoneService,
         IEventBus? eventBus,
@@ -110,19 +103,14 @@ public static class EsikasChariotFactory
     {
         ArgumentNullException.ThrowIfNull(owner);
 
-        var card = new Creature(
+        // CR 301.7 — a Vehicle is an artifact, not a creature. Its printed power
+        // and toughness apply while something makes it one (crew, CR 702.122a).
+        var card = new Artifact(
             name: CardName,
             manaCost: PrintedManaCost,
-            power: VehiclePower,
-            toughness: VehicleToughness,
             supertypes: new[] { CardSupertype.Legendary },
             subtypes: new[] { CardSubtype.Vehicle });
-
-        // CR 301.1 / 302.1 — Esika's Chariot is an Artifact (Vehicle). The
-        // base Creature constructor only registers CardType.Creature, so
-        // additively flag the Artifact type for HasType-based lookups
-        // (mirrors Wurmcoil Engine's multi-type shape).
-        card.AddCardType(CardType.Artifact);
+        card.SetPrintedPowerToughness(VehiclePower, VehicleToughness);
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -215,7 +203,7 @@ public static class EsikasChariotFactory
     /// still scopes "you control" correctly) and restricted to token
     /// permanents (CR 111.10). MinTargets/MaxTargets = 1.
     /// </summary>
-    private static TargetRequest BuildCopyTargetRequest(Creature card, Player owner)
+    private static TargetRequest BuildCopyTargetRequest(Permanent card, Player owner)
     {
         return new TargetRequest(
             Description: "target token you control",

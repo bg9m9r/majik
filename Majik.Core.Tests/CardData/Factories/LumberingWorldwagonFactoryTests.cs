@@ -23,7 +23,7 @@ namespace Majik.Core.Tests.CardData.Factories;
 ///
 /// Covers the card's UNIQUE behaviour (the contract test already asserts
 /// dispatch + well-formedness):
-///   - One *_Identity assert: Artifact + Creature + Vehicle, {2}{G}, printed
+///   - One *_Identity assert: Artifact Vehicle, {2}{G}, printed
 ///     toughness 4, Crew 4, power seeded 0 (the CDA's "*").
 ///   - Layer 7a CDA: power = lands you control; toughness stays the fixed 4.
 ///   - Ability shape: exactly two TriggeredAbility (enter + attack), no
@@ -49,9 +49,9 @@ public class LumberingWorldwagonFactoryTests
     private Func<IEnumerable<ICard>> AliceBattlefield =>
         () => _alice.Zones.Battlefield.GetCards();
 
-    private Creature WireWagon()
+    private Artifact WireWagon()
     {
-        var wagon = LumberingWorldwagonFactory.Create(_alice).InGame(_effects);
+        var wagon = LumberingWorldwagonFactory.Create(_alice);
         wagon.ActiveEffects = _effects;
         return wagon;
     }
@@ -77,12 +77,11 @@ public class LumberingWorldwagonFactoryTests
         wagon.ManaCost.Should().Be("{2}{G}");
         wagon.HasType(CardType.Artifact).Should().BeTrue(
             "Lumbering Worldwagon is an Artifact (Vehicle) — CR 301.1 / 302.1");
-        wagon.HasType(CardType.Creature).Should().BeTrue(
-            "vehicles are modelled as Creature shells so crew can ship base P/T");
+        wagon.HasType(CardType.Creature).Should().BeFalse(
+            "CR 301.7: a Vehicle is not a creature until it is crewed");
         wagon.HasSubtype(CardSubtype.Vehicle).Should().BeTrue();
         // Printed power is "*" (CDA) — seeded 0 per CR 208.2c; toughness 4.
-        wagon.BasePower.Should().Be(0);
-        wagon.BaseToughness.Should().Be(4);
+        wagon.PrintedPowerToughness.Should().Be((0, 4));
         LumberingWorldwagonFactory.CrewCost.Should().Be(4, "Crew 4 — CR 702.122");
     }
 
@@ -96,9 +95,12 @@ public class LumberingWorldwagonFactoryTests
         var wagon = WireWagon();
         _zones.MoveCard(wagon, ZoneType.Library, ZoneType.Battlefield, _alice);
 
+        // Its power and toughness apply while it is a creature (CR 208.3).
+        _effects.Register(new Majik.Core.Effects.AddCardTypeEffect(wagon, CardType.Creature));
+
         // No lands yet: power 0, toughness 4.
-        wagon.Power.Should().Be(0);
-        wagon.Toughness.Should().Be(4);
+        wagon.GetEffectivePower().Should().Be(0);
+        wagon.GetEffectiveToughness().Should().Be(4);
 
         foreach (var (name, subtype) in new[]
                  {
@@ -124,8 +126,8 @@ public class LumberingWorldwagonFactoryTests
         // it so the CDA re-reads the now-3-land battlefield.
         _effects.BumpGeneration();
 
-        wagon.Power.Should().Be(3, "power = number of lands you control (CR 604.3)");
-        wagon.Toughness.Should().Be(4, "toughness is the fixed printed 4, not a CDA");
+        wagon.GetEffectivePower().Should().Be(3, "power = number of lands you control (CR 604.3)");
+        wagon.GetEffectiveToughness().Should().Be(4, "toughness is the fixed printed 4, not a CDA");
     }
 
     [Fact]

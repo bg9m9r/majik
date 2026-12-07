@@ -24,12 +24,8 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// ## Implementation
 ///
-/// - Shell follows the Vehicle MVP convention (mirrors
-///   <see cref="EsikasChariotFactory"/> / <see cref="SmugglersCopterFactory"/>):
-///   a <see cref="Creature"/> with <see cref="CardType.Artifact"/> additively
-///   stamped (CR 301.1 / 302.1 — the "Artifact Vehicle" multi-type pattern).
-///   Base P/T 3/4.
-///   Not legendary (the printed face has no Legendary supertype).
+/// - An artifact — Vehicle, not a creature until crewed (CR 301.7); its
+///   printed 3/4 applies while it is one. Not legendary.
 /// - <b>Attack-explore trigger</b> (CR 508.1f, CR 603.1, CR 701.40):
 ///   "Whenever this Vehicle attacks, target creature that crewed it this
 ///   turn explores." Wired via <see cref="Triggers.OnAttackSelf"/>; the
@@ -74,7 +70,7 @@ public static class SubterraneanSchoonerFactory
     /// creature pick on the controller's battlefield. Suitable for dispatcher /
     /// structural tests.
     /// </summary>
-    public static Creature Create(Player owner) =>
+    public static Artifact Create(Player owner) =>
         Create(owner, eventBus: null, triggers: null, explorerPicker: null);
 
     /// <summary>
@@ -86,7 +82,7 @@ public static class SubterraneanSchoonerFactory
     /// resolution to choose which creature (a creature that crewed this
     /// Vehicle this turn — CR 702.122e) explores.
     /// </summary>
-    public static Creature Create(
+    public static Artifact Create(
         Player owner,
         IEventBus? eventBus,
         TriggerManager? triggers,
@@ -94,18 +90,13 @@ public static class SubterraneanSchoonerFactory
     {
         ArgumentNullException.ThrowIfNull(owner);
 
-        var card = new Creature(
+        // CR 301.7 — a Vehicle is an artifact, not a creature. Its printed power
+        // and toughness apply while something makes it one (crew, CR 702.122a).
+        var card = new Artifact(
             name: CardName,
             manaCost: PrintedManaCost,
-            power: VehiclePower,
-            toughness: VehicleToughness,
             subtypes: new[] { CardSubtype.Vehicle });
-
-        // CR 301.1 / 302.1 — Subterranean Schooner is an Artifact (Vehicle).
-        // The base Creature constructor only registers CardType.Creature, so
-        // additively flag the Artifact type for HasType-based lookups
-        // (mirrors Esika's Chariot / Smuggler's Copter).
-        card.AddCardType(CardType.Artifact);
+        card.SetPrintedPowerToughness(VehiclePower, VehicleToughness);
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -158,7 +149,7 @@ public static class SubterraneanSchoonerFactory
     /// membership (CR 702.122e); production callers supply
     /// <c>explorerPicker</c> to enforce the crewed-this-turn restriction.
     /// </summary>
-    private static Creature? DefaultPickCrewmate(Player controller, Creature vehicle)
+    private static Creature? DefaultPickCrewmate(Player controller, Permanent vehicle)
     {
         return controller.Zones.Battlefield.GetCards()
             .OfType<Creature>()

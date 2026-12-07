@@ -46,20 +46,17 @@ public static class KeywordBinder
         var label = $"{(crew ? "Crew" : "Saddle")} {needed}";
         if (card.Abilities.OfType<ActivatedAbility>().Any(a => a.Label == label)) return;
 
-        // CR 301.7a — a Vehicle that is not built as a creature takes its
-        // printed power and toughness when it becomes one; one built as a
-        // creature already has them, and they are not set again.
-        var builtAsCreature = CurrentTypes.HasType(card, CardType.Creature);
-        (int, int)? printed =
-            !builtAsCreature
-            && int.TryParse(entity.Power, out var power) && int.TryParse(entity.Toughness, out var toughness)
-                ? (power, toughness)
-                : null;
-        if (crew && !builtAsCreature && printed is null) return;
+        // CR 301.7a — a crewed Vehicle has its printed power and toughness. A
+        // "*" no ability of the card defines would make it a 0/0, so such a
+        // Vehicle is not given a crew ability.
+        if (crew
+            && ((!int.TryParse(entity.Power, out _) && card.CharacteristicPowerToughness?.Power is null)
+                || (!int.TryParse(entity.Toughness, out _) && card.CharacteristicPowerToughness?.Toughness is null)))
+            return;
 
         if (card.Controller == null) card.SetController(controller);
         card.AddAbility(crew
-            ? CrewAndSaddle.Crew(card, controller, needed, printed)
+            ? CrewAndSaddle.Crew(card, controller, needed)
             : CrewAndSaddle.Saddle(card, controller, needed));
     }
 

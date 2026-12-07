@@ -168,14 +168,8 @@ public static class PriorityKinds
         if (!tapsSelf) return true; // no self-tap requirement — usable.
 
         if (source is Majik.Core.Cards.Permanent p && p.IsTapped) return false;
-        if (source is Majik.Core.Cards.Creature cr
-            && cr.HasSummoningSickness
-            && !cr.Abilities.OfType<KeywordAbility>().Any(k =>
-                string.Equals(k.Keyword, "Haste", StringComparison.OrdinalIgnoreCase)))
-        {
-            return false;
-        }
-        return true;
+        // CR 302.6 — the engine's one summoning-sickness gate.
+        return SummoningSicknessTapGate.CanTapForAbility(source);
     }
 
     /// <summary>Card is castable at instant speed: Instant card type, or

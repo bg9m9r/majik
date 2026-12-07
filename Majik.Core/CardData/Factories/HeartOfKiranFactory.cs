@@ -22,11 +22,8 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// ## Implementation
 ///
-/// - Shell follows the Vehicle MVP convention (mirrors
-///   <see cref="EsikasChariotFactory"/> / <see cref="SmugglersCopterFactory"/>):
-///   a <see cref="Creature"/> with <see cref="CardType.Artifact"/>
-///   additively stamped (CR 301.1 / 302.1). Base P/T 4/4. Legendary supertype
-///   + Vehicle subtype.
+/// - A legendary artifact — Vehicle, not a creature until crewed (CR 301.7);
+///   its printed 4/4 applies while it is one.
 /// - <b>Flying</b> (CR 702.9) and <b>Vigilance</b> (CR 702.20): both
 ///   surfaced as <see cref="KeywordAbility"/> markers; combat code
 ///   consumes them via <see cref="Majik.Core.Combat.CombatAbilities"/>.
@@ -44,20 +41,18 @@ public static class HeartOfKiranFactory
     public const int VehicleToughness = 4;
 
     /// <summary>Construct Heart of Kiran.</summary>
-    public static Creature Create(Player owner)
+    public static Artifact Create(Player owner)
     {
         ArgumentNullException.ThrowIfNull(owner);
 
-        var card = new Creature(
+        // CR 301.7 — a Vehicle is an artifact, not a creature. Its printed power
+        // and toughness apply while something makes it one (crew, CR 702.122a).
+        var card = new Artifact(
             name: CardName,
             manaCost: PrintedManaCost,
-            power: VehiclePower,
-            toughness: VehicleToughness,
             supertypes: new[] { CardSupertype.Legendary },
             subtypes: new[] { CardSubtype.Vehicle });
-
-        // CR 301.1 / 302.1 — Heart of Kiran is an Artifact (Vehicle).
-        card.AddCardType(CardType.Artifact);
+        card.SetPrintedPowerToughness(VehiclePower, VehicleToughness);
 
         card.SetOwner(owner);
         card.SetController(owner);

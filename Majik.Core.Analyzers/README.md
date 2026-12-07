@@ -9,6 +9,11 @@ sections 2.2 and 2.3).
 | `RS0030` (`Microsoft.CodeAnalysis.BannedApiAnalyzers`) | raw mutators and printed reads | `BannedSymbols.txt` |
 | `MJKB01` (`ClassTypeTestAnalyzer`) | `is Creature`, `as Land`, `OfType<Planeswalker>()` and type patterns | the analyzer |
 | `MJKB02` (`RawSetterAnalyzer`) | writes to `Player.LifeTotal` / `PoisonCounters` | the analyzer |
+| `MJKB03` (`CardKeyedTableAnalyzer`) | a `ConditionalWeakTable` keyed by `Card`, `ICard` or a card class: per-object state that survives zone changes (CR 400.7, #4574) | the analyzer |
+
+`Card.ZoneChangeCount` is banned outside `Card` (RS0030): hold an `ObjectRef` (`Card.Ref`) and resolve it with
+`Game.TryGet`, which gives null once the card has changed zones (CR 400.7). Structural step 5 lowers both
+baselines to the classified floor.
 
 Each engine project has two tab-separated files, applied by `BannedApiBaselineSuppressor`:
 
