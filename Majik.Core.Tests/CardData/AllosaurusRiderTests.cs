@@ -145,17 +145,14 @@ public class AllosaurusRiderTests
         rider.Power.Should().Be(1);
         rider.Toughness.Should().Be(1);
 
-        // Add a land — CDA re-evaluates immediately. Wire the bystander's
-        // ActiveEffects so its zone entry invalidates the layer-system cache
-        // (as production does for battlefield permanents).
+        // Add a land — CDA re-evaluates immediately. A real entry, not Place:
+        // a starting position announces no move, so the size read above would
+        // stay cached.
         var land = MakeLand(_alice);
-        _game.Place(_alice, land);
+        _game.Enter(_alice, land);
 
-        ExpectedFailure.Because(4161, () =>
-        {
-            rider.Power.Should().Be(2);
-            rider.Toughness.Should().Be(2);
-        });
+        rider.Power.Should().Be(2);
+        rider.Toughness.Should().Be(2);
     }
 
     [Fact]
