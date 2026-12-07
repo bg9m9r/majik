@@ -336,6 +336,10 @@ public sealed class TurnDriver
         // player's next turn").
         _controlRegistry?.ConsumeControlFor(activePlayer, out _);
 
+        // #4415 — this turn's spell counts start at zero and "during your turn"
+        // casting restrictions know whose turn it is.
+        Majik.Core.Rules.CastingRestrictions.BeginTurn(activePlayer);
+
         _eventBus?.Publish(new Majik.Core.Events.TurnStartedEvent(activePlayer, turnNumber));
 
         // CR 305.2 — land drops reset at turn start.
@@ -397,6 +401,7 @@ public sealed class TurnDriver
     {
         _currentTurnNumber = turnNumber;
         _activePlayerForStepEvents = activePlayer;
+        Majik.Core.Rules.CastingRestrictions.SetActivePlayer(activePlayer);
         var defender = _players.First(p => !ReferenceEquals(p, activePlayer));
 
         var resume = NormalizeResumePhase(resumePhase);
@@ -2109,6 +2114,8 @@ public sealed class TurnDriver
 
         // 4. "Until end of turn" continuous effects expire (CR 514.2).
         _continuousEffects?.ExpireEndOfTurn();
+        // #4415 — and "this turn" casting restrictions (Orim's Chant).
+        Majik.Core.Rules.CastingRestrictions.EndTurn();
 
         // 5. Per-turn replacement shields (Fog, "prevent next N damage")
         // expire alongside the continuous-effect layer.

@@ -60,10 +60,33 @@ public static class VoidWinnowerFactory
     public const int Toughness = 9;
 
     /// <summary>
-    /// Construct Void Winnower with no runtime wiring (the dispatcher / shape
-    /// path). Neither printed static is registered — this returns a vanilla
-    /// 11/9 Eldrazi with correct identity. This is the overload
-    /// <see cref="NamedCardFactory"/> dispatches to.
+    /// #4415 — the card as a game builds it: both statics apply while it is on
+    /// the battlefield (CR 611.3a), against its current controller's opponents.
+    /// </summary>
+    public static Creature Create(CardBuildContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        var s = ctx.Services;
+        var card = Create(ctx.Owner);
+        ctx.WhileOnBattlefield(card, () =>
+        {
+            var cast = new EvenManaValueCastRestrictionEffect(card, s.EventBus,
+                () => s.Players().Where(p => !ReferenceEquals(p, CardBuildContext.ControllerOf(card))).ToList());
+            cast.Attach();
+            var block = CannotBlock(card);
+            s.Effects.Register(block);
+            return () =>
+            {
+                cast.Detach();
+                s.Effects.Unregister(block);
+            };
+        });
+        return card;
+    }
+
+    /// <summary>
+    /// Construct Void Winnower with no runtime wiring (shape tests): neither
+    /// printed static is registered.
     /// </summary>
     public static Creature Create(Player owner) =>
         Create(owner, opponentResolver: null, eventBus: null, effects: null);
@@ -80,7 +103,7 @@ public static class VoidWinnowerFactory
     /// <param name="effects">Game-level continuous-effects service for the
     /// can't-block predicate. May be null — the block restriction is then
     /// skipped.</param>
-    public static Creature Create(
+    internal static Creature Create(
         Player owner,
         Func<IReadOnlyList<Player>>? opponentResolver,
         IEventBus? eventBus,
@@ -116,30 +139,29 @@ public static class VoidWinnowerFactory
         // controller whose mana value is even. Recomputed every block-
         // validation pass; gated on Void Winnower staying on the battlefield.
         // --------------------------------------------------------------------
-        if (effects != null)
-        {
-            effects.Register(new CombatRestrictionEffect(
-                restriction: CombatRestriction.CannotBlock,
-                predicate: c =>
-                {
-                    var winnowerController = card.Controller;
-                    if (winnowerController == null) return false;
-                    // "your opponents" — only creatures controlled by a player
-                    // other than Void Winnower's controller (CR 109.5).
-                    if (c.Controller == null
-                        || ReferenceEquals(c.Controller, winnowerController))
-                    {
-                        return false;
-                    }
-                    // CR 202.3 — zero is even. Mana value of a permanent on the
-                    // battlefield is its printed mana value (no X on the stack).
-                    return c.ManaCostValue.TotalValue % 2 == 0;
-                },
-                isActiveGate: () => card.Zone == ZoneType.Battlefield,
-                expiresAtEndOfTurn: false,
-                staticSource: card));
-        }
+        effects?.Register(CannotBlock(card));
 
         return card;
     }
+
+    private static CombatRestrictionEffect CannotBlock(Creature card) => new(
+        restriction: CombatRestriction.CannotBlock,
+        predicate: c =>
+        {
+            var winnowerController = card.Controller;
+            if (winnowerController == null) return false;
+            // "your opponents" — only creatures controlled by a player
+            // other than Void Winnower's controller (CR 109.5).
+            if (c.Controller == null
+                || ReferenceEquals(c.Controller, winnowerController))
+            {
+                return false;
+            }
+            // CR 202.3 — zero is even. Mana value of a permanent on the
+            // battlefield is its printed mana value (no X on the stack).
+            return c.ManaCostValue.TotalValue % 2 == 0;
+        },
+        isActiveGate: () => card.Zone == ZoneType.Battlefield,
+        expiresAtEndOfTurn: false,
+        staticSource: card);
 }

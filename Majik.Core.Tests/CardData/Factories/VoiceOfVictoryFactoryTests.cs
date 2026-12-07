@@ -67,24 +67,26 @@ public class VoiceOfVictoryFactoryTests : IDisposable
     // Static: "Your opponents can't cast spells during your turn."
     // -----------------------------------------------------------------------
 
-    [Fact]
-    public void Static_OpponentCannotCastSpell_DuringControllersTurn()
+    /// <summary>Voice of Victory built as a game builds it, on Alice's side of
+    /// a two-player battlefield.</summary>
+    private static (Player Alice, Player Bob) OnTheBattlefield()
     {
         var alice = new Player("Alice", 20);
         var bob = new Player("Bob", 20);
-        var eventBus = new EventBus();
+        var services = GameServices.Scratch(() => new[] { alice, bob });
+        var card = VoiceOfVictoryFactory.Create(new CardBuildContext(alice, null, services));
+        alice.Zones.Library.AddCard(card);
+        card.SetZone(ZoneType.Library);
+        services.Zones.MoveCard(card, ZoneType.Library, ZoneType.Battlefield, alice);
+        return (alice, bob);
+    }
 
-        var card = VoiceOfVictoryFactory.Create(
-            alice,
-            opponentResolver: () => new[] { bob },
-            eventBus: eventBus,
-            triggers: null,
-            combat: null);
-        alice.Zones.Battlefield.AddCard(card);
-        card.SetZone(ZoneType.Battlefield);
+    [Fact]
+    public void Static_OpponentCannotCastSpell_DuringControllersTurn()
+    {
+        var (alice, bob) = OnTheBattlefield();
 
-        // Alice's turn begins → Bob is restricted.
-        eventBus.Publish(new TurnStartedEvent(alice, 1));
+        CastingRestrictions.BeginTurn(alice);
 
         CastingRestrictions.CannotCastAnySpell(bob).Should().BeTrue(
             "opponents can't cast spells during the controller's turn");
@@ -97,30 +99,16 @@ public class VoiceOfVictoryFactoryTests : IDisposable
             spell, bob, sorcerySpeedAvailable: true, fromZone: ZoneType.Hand);
         validator.ValidateAction(action).IsValid.Should().BeFalse(
             "even a creature spell is blocked by the total cast restriction");
+        CastingRestrictions.CannotCastAnySpell(alice).Should().BeFalse("\"your opponents\"");
     }
 
     [Fact]
     public void Static_OpponentCanCastSpell_OnTheirOwnTurn()
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
-        var eventBus = new EventBus();
+        var (alice, bob) = OnTheBattlefield();
 
-        var card = VoiceOfVictoryFactory.Create(
-            alice,
-            opponentResolver: () => new[] { bob },
-            eventBus: eventBus,
-            triggers: null,
-            combat: null);
-        alice.Zones.Battlefield.AddCard(card);
-        card.SetZone(ZoneType.Battlefield);
-
-        // Alice's turn begins (Bob restricted), then ends (restriction lifts).
-        eventBus.Publish(new TurnStartedEvent(alice, 1));
-        eventBus.Publish(new TurnEndedEvent(alice, 1));
-
-        // Bob's turn begins — restriction must NOT apply to Bob.
-        eventBus.Publish(new TurnStartedEvent(bob, 2));
+        CastingRestrictions.BeginTurn(alice);
+        CastingRestrictions.BeginTurn(bob);
 
         CastingRestrictions.CannotCastAnySpell(bob).Should().BeFalse(
             "the restriction only applies on the controller's turn");
@@ -143,8 +131,6 @@ public class VoiceOfVictoryFactoryTests : IDisposable
 
         var voice = VoiceOfVictoryFactory.Create(
             alice,
-            opponentResolver: null,
-            eventBus: eventBus,
             triggers: triggers,
             combat: combat);
         alice.Zones.Battlefield.AddCard(voice);
@@ -216,8 +202,6 @@ public class VoiceOfVictoryFactoryTests : IDisposable
 
         var voice = VoiceOfVictoryFactory.Create(
             alice,
-            opponentResolver: null,
-            eventBus: eventBus,
             triggers: triggers,
             combat: combat);
         alice.Zones.Battlefield.AddCard(voice);
