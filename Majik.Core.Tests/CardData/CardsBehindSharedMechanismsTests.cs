@@ -335,4 +335,17 @@ public class CardsBehindSharedMechanismsTests
         _game.Services.Triggers.PutPendingTriggersOnStack(Alice);
         await _game.ResolveAsync();
     }
+
+    /// <summary>CR 702.139b — a companion's condition is found through the
+    /// member its factory declares, not a list of names in the rules.</summary>
+    [Theory]
+    [InlineData("Kaheera, the Orphanguard")]
+    [InlineData("Lurrus of the Dream-Den")]
+    [InlineData("Yorion, Sky Nomad")]
+    public void ACompanionsCondition_IsFoundByName(string name)
+    {
+        Majik.Core.Rules.CompanionRestrictions.For(name).Should().NotBeNull();
+        Majik.Core.Rules.CompanionRestrictions.Names.Should().Contain(name);
+        Majik.Core.Rules.CompanionRestrictions.For("Grizzly Bears").Should().BeNull();
+    }
 }
