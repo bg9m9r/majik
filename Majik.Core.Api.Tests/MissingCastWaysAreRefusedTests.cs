@@ -86,6 +86,31 @@ public class MissingCastWaysAreRefusedTests
     }
 
     /// <summary>
+    /// Guard: the card pool's implemented flag is read by name, and the
+    /// flashback rule needs the built card. So every instant or sorcery in
+    /// the pool whose printed flashback cost has a part the engine cannot
+    /// pay must also be refused by name, or a deck list would show as
+    /// implemented a card that no game lets its owner cast. The next such
+    /// card fails here until it is listed (or its cost is payable).
+    /// </summary>
+    [Fact]
+    public void EveryPoolCardWithAFlashbackCostTheEngineCannotPay_IsNotImplementedInTheCardPool()
+    {
+        var reminder = new System.Text.RegularExpressions.Regex(@"\s*\([^)]*\)");
+        var unpayable = Repo.Search(q: null, implementedOnly: false, limit: int.MaxValue)
+            .Where(c => c.TypeLine is { } type && (type.Contains("Instant", StringComparison.Ordinal) || type.Contains("Sorcery", StringComparison.Ordinal)))
+            .Where(c => (c.OracleText ?? "").Split('\n').Any(line =>
+                line.StartsWith("Flashback", StringComparison.Ordinal)
+                && FlashbackOracleParser.TryParse(reminder.Replace(line, "")) is { UnsupportedCost: not null }))
+            .Select(c => c.Name)
+            .ToList();
+
+        unpayable.Should().Contain("Deep Analysis", "the pool has such cards (flashback—{1}{U}, pay 3 life)");
+        unpayable.Where(Repo.IsImplemented).Should().BeEmpty(
+            "a card whose flashback is never offered is refused in a game, so the card pool must not report it as implemented");
+    }
+
+    /// <summary>
     /// Guard: every listed card is refused by name (so the card pool reports
     /// it as not implemented) and as a game builds it (deck validation), and
     /// its reason names the mechanism's item. A card cannot be listed and

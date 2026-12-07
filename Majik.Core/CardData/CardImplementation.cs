@@ -149,7 +149,7 @@ public static class CardImplementation
     public const int FlashbackCostNotPayable = 4170;
 
     /// <summary>
-    /// Every item a refusal or play note can cite, with one place that cites
+    /// Every item a refusal can cite, with one place that cites
     /// it. A reason must point at an open item; a guard (in the full-game gate
     /// step, which can read item states) fails when one is closed.
     /// </summary>
