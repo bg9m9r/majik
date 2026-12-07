@@ -7,6 +7,7 @@ using Majik.Core.Rules;
 using Majik.Core.Targeting;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 using Creature = Majik.Core.Cards.Creature;
 
 namespace Majik.Core.Tests.Rules;
@@ -32,25 +33,18 @@ namespace Majik.Core.Tests.Rules;
 public class ActionValidatorDeclaredTargetTests
 {
     private readonly ActionValidator _validator;
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     public ActionValidatorDeclaredTargetTests()
     {
-        ActivatedAbilityRestrictions.Clear();
         _validator = new ActionValidator();
     }
 
     private Creature BattlefieldBear(Player owner)
     {
-        var bear = new Creature("Grizzly Bears", "1G", 2, 2)
-        {
-            Owner = owner,
-            Controller = owner,
-            Zone = ZoneType.Battlefield,
-        };
-        owner.Zones.Battlefield.AddCard(bear);
-        return bear;
+        return _game.Place(owner, new Creature("Grizzly Bears", "1G", 2, 2));
     }
 
     // ---- Cast path -------------------------------------------------------
@@ -95,12 +89,7 @@ public class ActionValidatorDeclaredTargetTests
         // A creature card in hand (not on the battlefield) is not a legal
         // "target creature" — CR 115.5 / 601.2c, enforced at declaration.
         var bolt = new Sorcery("Forked Bolt", "R") { Owner = _alice };
-        var inHand = new Creature("Grizzly Bears", "1G", 2, 2)
-        {
-            Owner = _bob,
-            Controller = _bob,
-            Zone = ZoneType.Hand,
-        };
+        var inHand = _game.Place(_bob, new Creature("Grizzly Bears", "1G", 2, 2), ZoneType.Hand);
         var spec = new TargetSpec("target creature").Creatures();
 
         var action = new CastSpellAction(

@@ -14,6 +14,7 @@ Solution: `Majik.sln`. Top-level projects:
 - `Majik.Server/` — **legacy** ASP.NET Core host. REST + SignalR `/hubs/match` and `/hubs/notifications` + OpenAPI. Profiles, decks and matches use MongoDB.
 - `Majik.Bot/` — game-playing bot (heuristic and search strategies, decision policies). `BotSeat` is the one construction of a bot seat (default strategy `heuristic`); the desktop client, the full-game gate and the server all build it there.
 - `Majik.Bot.Probes/` — strength-probe heads and ladder panel, run by `Majik.Console probe`.
+- `Majik.TestSupport/` — the harness the engine and bot test projects share (`TestGame`, `ExpectedFailure`). No tests of its own.
 - `Majik.Console/` — diagnostic CLI. Subcommands: `export-modern-cards` (regenerates the embedded card seed), `tune-bot-weights` (offline self-play optimizer for `ArchetypeWeights`) and `probe` (strength probes). Not a gameplay UI.
 - `Majik.*.Tests/` — xUnit + FluentAssertions + Moq: `Majik.Core.Tests` (engine), `Majik.Core.Api.Tests` (real games through the facade, the deck validation suites under `DeckValidation/`, `IndependentReprove/` probes), `Majik.Bot.Tests` (bot, the `FullGameGate/` and the opt-in deck soak), `Majik.Server.Tests` (legacy server). `Majik.Bot.Tests.Integration` is bot-vs-bot and fuzz, mostly skipped — treat it as supplementary.
 
@@ -135,7 +136,7 @@ Per-card behaviour lives in the named factories under `Majik.Core/CardData/Facto
 
 ## Testing
 
-xUnit + FluentAssertions + Moq. Tests mirror source folder layout under `Majik.Core.Tests/`. Shared fixtures: `Majik.Core.Tests/Helpers/TestDataBuilder.cs` + `TestEventBus.cs` — use these instead of hand-rolling setup. Rules-engine tests live under `Majik.Core.Tests/Rules/`.
+xUnit + FluentAssertions + Moq. Tests mirror source folder layout under `Majik.Core.Tests/`. Arrange with `TestGame` (`Majik.TestSupport/`, a real game built by `GameBuilder`): do not construct players or services in a new test. Its `README.md` lists the API and how to rewrite an old arrange step; the folders not migrated yet still use `Majik.Core.Tests/Helpers/`. Rules-engine tests live under `Majik.Core.Tests/Rules/`.
 
 ## Validation suites
 

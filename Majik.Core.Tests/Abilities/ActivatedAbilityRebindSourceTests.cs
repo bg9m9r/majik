@@ -7,6 +7,7 @@ using Majik.Core.Counters;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Abilities;
 
@@ -26,7 +27,8 @@ namespace Majik.Core.Tests.Abilities;
 /// </summary>
 public class ActivatedAbilityRebindSourceTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     /// <summary>Test effect that records the <see cref="ResolutionContext.Source"/>
     /// it was resolved with, proving the ability threads its own source.</summary>
@@ -48,8 +50,7 @@ public class ActivatedAbilityRebindSourceTests
     public async Task ResolveAsync_ExposesAbilitySource_InContext()
     {
         // Arrange — an activated ability whose source is permanent A.
-        var source = new Creature("Grizzly Bears", "1G", 2, 2) { Controller = _alice };
-        source.SetZone(ZoneType.Battlefield);
+        var source = _game.Place(_alice, new Creature("Grizzly Bears", "1G", 2, 2));
         var effect = new SourceCapturingEffect();
         var ability = new ActivatedAbility(
             source: source,
@@ -68,13 +69,9 @@ public class ActivatedAbilityRebindSourceTests
     public void RebindTo_TapCost_PaysWithNewSource_NotOriginal()
     {
         // Arrange — ability on A with a {T} cost capturing A.
-        var a = new Creature("Grizzly Bears", "1G", 2, 2) { Controller = _alice };
-        a.SetZone(ZoneType.Battlefield);
-        a.ClearSummoningSickness();
+        var a = _game.Place(_alice, new Creature("Grizzly Bears", "1G", 2, 2));
 
-        var b = new Creature("Llanowar Elves", "G", 1, 1) { Controller = _alice };
-        b.SetZone(ZoneType.Battlefield);
-        b.ClearSummoningSickness();
+        var b = _game.Place(_alice, new Creature("Llanowar Elves", "G", 1, 1));
 
         var ability = new ActivatedAbility(
             source: a,
@@ -98,17 +95,9 @@ public class ActivatedAbilityRebindSourceTests
     public void RebindTo_SacrificeCost_PaysWithNewSource_NotOriginal()
     {
         // Arrange — ability on A with a sacrifice cost capturing A.
-        var a = new Creature("Grizzly Bears", "1G", 2, 2);
-        a.SetOwner(_alice);
-        a.SetController(_alice);
-        _alice.Zones.Battlefield.AddCard(a);
-        a.SetZone(ZoneType.Battlefield);
+        var a = _game.Place(_alice, new Creature("Grizzly Bears", "1G", 2, 2));
 
-        var b = new Creature("Llanowar Elves", "G", 1, 1);
-        b.SetOwner(_alice);
-        b.SetController(_alice);
-        _alice.Zones.Battlefield.AddCard(b);
-        b.SetZone(ZoneType.Battlefield);
+        var b = _game.Place(_alice, new Creature("Llanowar Elves", "G", 1, 1));
 
         var ability = new ActivatedAbility(
             source: a,
@@ -140,12 +129,10 @@ public class ActivatedAbilityRebindSourceTests
     {
         // Arrange — A and B both carry a +1/+1 counter; the ability's cost
         // removes a +1/+1 counter from A.
-        var a = new Creature("Walking Ballista", "0", 0, 0) { Controller = _alice };
-        a.SetZone(ZoneType.Battlefield);
+        var a = _game.Place(_alice, new Creature("Walking Ballista", "0", 0, 0));
         a.Counters.Add(CounterType.PlusOnePlusOne, 1);
 
-        var b = new Creature("Arcbound Worker", "1", 0, 0) { Controller = _alice };
-        b.SetZone(ZoneType.Battlefield);
+        var b = _game.Place(_alice, new Creature("Arcbound Worker", "1", 0, 0));
         b.Counters.Add(CounterType.PlusOnePlusOne, 1);
 
         var ability = new ActivatedAbility(
@@ -169,12 +156,10 @@ public class ActivatedAbilityRebindSourceTests
     [Fact]
     public void RebindTo_RemoveChargeCounterCost_PaysFromNewSource_NotOriginal()
     {
-        var a = new Artifact("Coretapper", "2") { Controller = _alice };
-        a.SetZone(ZoneType.Battlefield);
+        var a = _game.Place(_alice, new Artifact("Coretapper", "2"));
         a.Counters.Add(CounterType.Charge, 1);
 
-        var b = new Artifact("Pentad Prism", "2") { Controller = _alice };
-        b.SetZone(ZoneType.Battlefield);
+        var b = _game.Place(_alice, new Artifact("Pentad Prism", "2"));
         b.Counters.Add(CounterType.Charge, 1);
 
         var ability = new ActivatedAbility(
@@ -197,11 +182,9 @@ public class ActivatedAbilityRebindSourceTests
     public void RebindTo_AddCounterCost_PutsCounterOnNewSource_NotOriginal()
     {
         // Devoted Druid's "Put a -1/-1 counter on it" untap cost.
-        var a = new Creature("Devoted Druid", "1G", 0, 2) { Controller = _alice };
-        a.SetZone(ZoneType.Battlefield);
+        var a = _game.Place(_alice, new Creature("Devoted Druid", "1G", 0, 2));
 
-        var b = new Creature("Grizzly Bears", "1G", 2, 2) { Controller = _alice };
-        b.SetZone(ZoneType.Battlefield);
+        var b = _game.Place(_alice, new Creature("Grizzly Bears", "1G", 2, 2));
 
         var ability = new ActivatedAbility(
             source: a,
@@ -229,13 +212,10 @@ public class ActivatedAbilityRebindSourceTests
         // A counter cost that captures a THIRD permanent (not the ability's
         // own source) must NOT be re-homed — RebindTo only swaps the cost whose
         // captured source IS the ability's old source.
-        var a = new Creature("Devoted Druid", "1G", 0, 2) { Controller = _alice };
-        a.SetZone(ZoneType.Battlefield);
-        var other = new Creature("Llanowar Elves", "G", 1, 1) { Controller = _alice };
-        other.SetZone(ZoneType.Battlefield);
+        var a = _game.Place(_alice, new Creature("Devoted Druid", "1G", 0, 2));
+        var other = _game.Place(_alice, new Creature("Llanowar Elves", "G", 1, 1));
         other.Counters.Add(CounterType.PlusOnePlusOne, 1);
-        var b = new Creature("Grizzly Bears", "1G", 2, 2) { Controller = _alice };
-        b.SetZone(ZoneType.Battlefield);
+        var b = _game.Place(_alice, new Creature("Grizzly Bears", "1G", 2, 2));
 
         var ability = new ActivatedAbility(
             source: a,
@@ -265,11 +245,9 @@ public class ActivatedAbilityRebindSourceTests
     {
         // Arrange — the real Devoted Druid untap ability, re-homed onto a
         // bearer (as Agatha's Soul Cauldron would grant it).
-        var druid = DevotedDruidFactory.Create(_alice);
-        druid.SetZone(ZoneType.Battlefield);
+        var druid = (Creature)_game.Place(_alice, "Devoted Druid");
 
-        var bearer = new Creature("Grizzly Bears", "1G", 2, 2) { Controller = _alice };
-        bearer.SetZone(ZoneType.Battlefield);
+        var bearer = _game.Place(_alice, new Creature("Grizzly Bears", "1G", 2, 2));
         bearer.Tap(); // tapped so we can observe the untap.
 
         // The untap ability is the non-mana activated ability.
@@ -300,27 +278,17 @@ public class ActivatedAbilityRebindSourceTests
         // the agatha-kalitas-sac-counter-exile-rider-rebind payoff: the
         // sac-another exclusion follows the BEARER and the counters land on
         // the BEARER, never the original Kalitas.
-        var kalitas = KalitasTraitorOfGhetFactory.Create(_alice);
-        _alice.Zones.Battlefield.AddCard(kalitas);
-        kalitas.SetZone(ZoneType.Battlefield);
+        var kalitas = (Creature)_game.Place(_alice, "Kalitas, Traitor of Ghet");
 
         // The bearer is itself a Zombie — so without re-homing the "another"
         // exclusion, it would be wrongly excluded from / wrongly able to pay
         // the cost. After RebindTo, the BEARER is the excluded self.
-        var bearer = new Creature("Walking Corpse", "1B", 2, 2,
-            subtypes: new[] { Majik.Core.Cards.Types.CardSubtype.Zombie })
-        { Controller = _alice };
-        bearer.SetOwner(_alice);
-        _alice.Zones.Battlefield.AddCard(bearer);
-        bearer.SetZone(ZoneType.Battlefield);
+        var bearer = _game.Place(_alice, new Creature("Walking Corpse", "1B", 2, 2,
+            subtypes: new[] { Majik.Core.Cards.Types.CardSubtype.Zombie }));
 
         // A second Zombie to actually sacrifice for the cost.
-        var fodder = new Creature("Diregraf Ghoul", "B", 2, 2,
-            subtypes: new[] { Majik.Core.Cards.Types.CardSubtype.Zombie })
-        { Controller = _alice };
-        fodder.SetOwner(_alice);
-        _alice.Zones.Battlefield.AddCard(fodder);
-        fodder.SetZone(ZoneType.Battlefield);
+        var fodder = _game.Place(_alice, new Creature("Diregraf Ghoul", "B", 2, 2,
+            subtypes: new[] { Majik.Core.Cards.Types.CardSubtype.Zombie }));
 
         var pump = kalitas.Abilities.OfType<ActivatedAbility>().Single();
         pump.RebindSafe.Should().BeTrue(
@@ -359,11 +327,9 @@ public class ActivatedAbilityRebindSourceTests
     {
         // Arrange — the real Spike Feeder lifegain ability, re-homed onto a
         // bearer that carries a +1/+1 counter.
-        var feeder = SpikeFeederFactory.Create(_alice);
-        feeder.SetZone(ZoneType.Battlefield);
+        var feeder = _game.Place(_alice, "Spike Feeder");
 
-        var bearer = new Creature("Grizzly Bears", "1G", 2, 2) { Controller = _alice };
-        bearer.SetZone(ZoneType.Battlefield);
+        var bearer = _game.Place(_alice, new Creature("Grizzly Bears", "1G", 2, 2));
         bearer.Counters.Add(CounterType.PlusOnePlusOne, 1);
 
         // The free lifegain ability: no mana cost, one counter cost, no targets.

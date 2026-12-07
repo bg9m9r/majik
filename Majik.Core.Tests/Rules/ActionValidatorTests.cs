@@ -7,6 +7,7 @@ using Majik.Core.Players;
 using Majik.Core.Rules;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Rules;
 
@@ -23,13 +24,11 @@ namespace Majik.Core.Tests.Rules;
 [Collection(nameof(ActivatedAbilityRestrictionsCollection))]
 public class ActionValidatorTests
 {
+    private readonly TestGame _game = new();
     private readonly ActionValidator _validator;
 
     public ActionValidatorTests()
     {
-        // Defensive — clear the suppression registry so a prior test's
-        // leaked entries can't fail a validator-only assertion.
-        ActivatedAbilityRestrictions.Clear();
         _validator = new ActionValidator();
     }
 
@@ -48,7 +47,7 @@ public class ActionValidatorTests
     public void ValidateAction_CastSpellAction_ReturnsValid()
     {
         // Arrange
-        var player = new Player("Alice", 20);
+        var player = _game.Alice;
         var card = new Instant("Lightning Bolt", "R") { Owner = player };
         var action = new CastSpellAction(card, player);
 
@@ -63,9 +62,8 @@ public class ActionValidatorTests
     public void ValidateAction_ActivateAbilityAction_ReturnsValid()
     {
         // Arrange
-        var player = new Player("Alice", 20);
-        var artifact = new Artifact("Staff", "") { Owner = player, Controller = player };
-        artifact.SetZone(ZoneType.Battlefield);
+        var player = _game.Alice;
+        var artifact = _game.Place(player, new Artifact("Staff", ""));
         var ability = new ActivatedAbility(artifact, player, null, new List<ICost>(), new List<IEffect>());
         var action = new ActivateAbilityAction(ability, player);
 
@@ -80,7 +78,7 @@ public class ActionValidatorTests
     public void ValidateAction_AttackAction_ReturnsValid()
     {
         // Arrange
-        var player = new Player("Alice", 20);
+        var player = _game.Alice;
         var creature = new Creature("Grizzly Bears", "1G", 2, 2) { Owner = player, Controller = player };
         var action = new AttackAction(creature, player);
 
@@ -95,8 +93,8 @@ public class ActionValidatorTests
     public void ValidateAction_BlockAction_ReturnsValid()
     {
         // Arrange
-        var attackingPlayer = new Player("Alice", 20);
-        var defendingPlayer = new Player("Bob", 20);
+        var attackingPlayer = _game.Alice;
+        var defendingPlayer = _game.Bob;
         var attackerCreature = new Creature("Grizzly Bears", "1G", 2, 2) { Controller = attackingPlayer };
         var blockerCreature = new Creature("Lightning Bolt", "R", 1, 1) { Controller = defendingPlayer };
         var attacker = new Attacker(attackerCreature, defendingPlayer);

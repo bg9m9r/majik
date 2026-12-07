@@ -1,7 +1,6 @@
 using Majik.Core.Api.Dtos;
 using Majik.Core.Api.Tests.DeckCardBehaviour;
 using Majik.Core.Zones;
-using Xunit.Sdk;
 
 namespace Majik.Core.Api.Tests.LayerMatrix;
 
@@ -14,35 +13,8 @@ namespace Majik.Core.Api.Tests.LayerMatrix;
 /// wrapped in <see cref="ExpectedFailure.Because"/>, mapped to an issue: the
 /// test passes while the engine is wrong and fails the day it becomes right,
 /// so the list of expected failures only shrinks.
+/// The issues the expected failures map to are below.
 /// </summary>
-internal static class ExpectedFailure
-{
-    /// <summary>
-    /// Runs <paramref name="ruleAnswer"/>, the rules' answer. While it fails
-    /// (issue <paramref name="issue"/> open) the test passes; once it passes,
-    /// the test fails and asks for the marker to be removed.
-    /// </summary>
-    public static void Because(int issue, Action ruleAnswer)
-    {
-        try
-        {
-            ruleAnswer();
-        }
-        catch (XunitException)
-        {
-            // An assertion failed: still wrong today, as recorded in #issue. Only
-            // assertion failures count; anything else (a null snapshot because a
-            // setup step never ran, a bad cast) escapes and fails the test, so a
-            // marker cannot pass vacuously.
-            return;
-        }
-        throw new XunitException(
-            $"Expected failure bg9m9r/majik#{issue} now passes: remove the ExpectedFailure marker from this test " +
-            $"(the list only shrinks) and update #{issue}.");
-    }
-}
-
-/// <summary>The issues the expected failures map to.</summary>
 internal static class LayerIssues
 {
     /// <summary>A factory whose effects overload takes more parameters than the dispatcher calls wires no effect

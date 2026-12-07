@@ -5,6 +5,7 @@ using Majik.Core.Players;
 using Majik.Core.Targeting;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 using Creature = Majik.Core.Cards.Creature;
 
 /// <summary>
@@ -15,22 +16,20 @@ using Creature = Majik.Core.Cards.Creature;
 /// </summary>
 public class ResolutionRecheckTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     [Fact]
     public void TargetLeftBattlefield_NoLongerLegal_AtResolution()
     {
         var spec = new TargetSpec("creature").Creatures();
-        var bear = new Creature("Bear", "1G", 2, 2)
-        {
-            Owner = _bob, Controller = _bob, Zone = ZoneType.Battlefield,
-        };
+        var bear = _game.Place(_bob, new Creature("Bear", "1G", 2, 2));
 
         TargetLegality.IsLegal(spec, bear, _alice).Should().BeTrue();
 
         // Simulate Bear dying / leaving battlefield before spell resolves.
-        bear.SetZone(ZoneType.Graveyard);
+        _game.Services.Zones.MoveCard(bear, ZoneType.Battlefield, ZoneType.Graveyard);
 
         TargetLegality.IsLegal(spec, bear, _alice).Should().BeFalse();
     }
@@ -39,10 +38,7 @@ public class ResolutionRecheckTests
     public void TargetGainsHexproof_BetweenCastAndResolution_BecomesIllegal()
     {
         var spec = new TargetSpec("creature").Creatures();
-        var bear = new Creature("Bear", "1G", 2, 2)
-        {
-            Owner = _bob, Controller = _bob, Zone = ZoneType.Battlefield,
-        };
+        var bear = _game.Place(_bob, new Creature("Bear", "1G", 2, 2));
 
         TargetLegality.IsLegal(spec, bear, _alice).Should().BeTrue();
 
@@ -56,17 +52,14 @@ public class ResolutionRecheckTests
     public void AllTargetsIllegal_SpellShouldBeCountered_Pattern()
     {
         var spec = new TargetSpec("creature").Creatures();
-        var bear = new Creature("Bear", "1G", 2, 2)
-        {
-            Owner = _bob, Controller = _bob, Zone = ZoneType.Battlefield,
-        };
+        var bear = _game.Place(_bob, new Creature("Bear", "1G", 2, 2));
         var chosenTargets = new object[] { bear };
 
         // At cast time — legal
         chosenTargets.All(t => TargetLegality.IsLegal(spec, t, _alice)).Should().BeTrue();
 
         // Bear dies before resolution
-        bear.SetZone(ZoneType.Graveyard);
+        _game.Services.Zones.MoveCard(bear, ZoneType.Battlefield, ZoneType.Graveyard);
 
         // At resolution — all illegal → spell would be countered (CR 608.2b)
         chosenTargets.All(t => TargetLegality.IsLegal(spec, t, _alice)).Should().BeFalse();

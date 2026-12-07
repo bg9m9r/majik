@@ -4,10 +4,10 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
-using Majik.Core.StateMachine;
 using Majik.Core.Targeting;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.TargetingPipeline;
 
@@ -18,30 +18,16 @@ namespace Majik.Core.Tests.TargetingPipeline;
 /// </summary>
 public class SynthesizedTargetPoolTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
-    private readonly Majik.Core.Stack.Stack _stack = new();
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
+    private Majik.Core.Stack.Stack _stack => _game.Services.Stack;
 
-    private GameContext Ctx() =>
-        new(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
+    private GameContext Ctx() => _game.Context();
 
-    private T OnBattlefield<T>(Player p, T card) where T : Card
-    {
-        card.SetOwner(p);
-        card.SetController(p);
-        card.SetZone(ZoneType.Battlefield);
-        p.Zones.Battlefield.AddCard(card);
-        return card;
-    }
+    private T OnBattlefield<T>(Player p, T card) where T : Card => _game.Place(p, card);
 
-    private T InGraveyard<T>(Player p, T card) where T : Card
-    {
-        card.SetOwner(p);
-        card.SetController(p);
-        card.SetZone(ZoneType.Graveyard);
-        p.Zones.Graveyard.AddCard(card);
-        return card;
-    }
+    private T InGraveyard<T>(Player p, T card) where T : Card => _game.Place(p, card, ZoneType.Graveyard);
 
     private IReadOnlyList<object> Pool(string description) =>
         TargetCandidateService.GatherCandidates(description, Ctx(), _alice);

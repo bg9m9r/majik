@@ -8,6 +8,7 @@ using Majik.Core.Stack;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Rules;
 
@@ -17,6 +18,7 @@ namespace Majik.Core.Tests.Rules;
 /// </summary>
 public class RulesEngineTests
 {
+    private readonly TestGame _game = new();
     private readonly RulesEngine _rulesEngine;
 
     public RulesEngineTests()
@@ -28,9 +30,8 @@ public class RulesEngineTests
     public void CanCastSpell_InstantInHand_ReturnsTrue()
     {
         // Arrange
-        var player = new Player("Alice", 20);
-        var instant = new Instant("Lightning Bolt", "R") { Owner = player };
-        instant.SetZone(ZoneType.Hand);
+        var player = _game.Alice;
+        var instant = _game.Place(player, new Instant("Lightning Bolt", "R"), ZoneType.Hand);
 
         // Act
         var result = _rulesEngine.CanCastSpell(instant, player, isMainPhase: false, isStackEmpty: true);
@@ -43,9 +44,8 @@ public class RulesEngineTests
     public void CanCastSpell_SorceryInHandMainPhase_ReturnsTrue()
     {
         // Arrange
-        var player = new Player("Alice", 20);
-        var sorcery = new Sorcery("Fireball", "2RR") { Owner = player };
-        sorcery.SetZone(ZoneType.Hand);
+        var player = _game.Alice;
+        var sorcery = _game.Place(player, new Sorcery("Fireball", "2RR"), ZoneType.Hand);
 
         // Act
         var result = _rulesEngine.CanCastSpell(sorcery, player, isMainPhase: true, isStackEmpty: true);
@@ -58,9 +58,8 @@ public class RulesEngineTests
     public void CanCastSpell_SorceryNotMainPhase_ReturnsFalse()
     {
         // Arrange
-        var player = new Player("Alice", 20);
-        var sorcery = new Sorcery("Fireball", "2RR") { Owner = player };
-        sorcery.SetZone(ZoneType.Hand);
+        var player = _game.Alice;
+        var sorcery = _game.Place(player, new Sorcery("Fireball", "2RR"), ZoneType.Hand);
 
         // Act
         var result = _rulesEngine.CanCastSpell(sorcery, player, isMainPhase: false, isStackEmpty: true);
@@ -73,9 +72,8 @@ public class RulesEngineTests
     public void CanCastSpell_SorceryStackNotEmpty_ReturnsFalse()
     {
         // Arrange
-        var player = new Player("Alice", 20);
-        var sorcery = new Sorcery("Fireball", "2RR") { Owner = player };
-        sorcery.SetZone(ZoneType.Hand);
+        var player = _game.Alice;
+        var sorcery = _game.Place(player, new Sorcery("Fireball", "2RR"), ZoneType.Hand);
 
         // Act
         var result = _rulesEngine.CanCastSpell(sorcery, player, isMainPhase: true, isStackEmpty: false);
@@ -88,9 +86,8 @@ public class RulesEngineTests
     public void CanCastSpell_CardNotInHand_ReturnsFalse()
     {
         // Arrange
-        var player = new Player("Alice", 20);
-        var instant = new Instant("Lightning Bolt", "R") { Owner = player };
-        instant.SetZone(ZoneType.Battlefield); // Not in hand
+        var player = _game.Alice;
+        var instant = _game.Place(player, new Instant("Lightning Bolt", "R"), ZoneType.Battlefield); // Not in hand
 
         // Act
         var result = _rulesEngine.CanCastSpell(instant, player, isMainPhase: false, isStackEmpty: true);
@@ -103,7 +100,7 @@ public class RulesEngineTests
     public void CanPayMana_SufficientMana_ReturnsTrue()
     {
         // Arrange
-        var player = new Player("Alice", 20);
+        var player = _game.Alice;
         player.AddManaToPool(ManaCost.Parse("RR"));
         var cost = ManaCost.Parse("R");
 
@@ -118,7 +115,7 @@ public class RulesEngineTests
     public void CanPayMana_InsufficientMana_ReturnsFalse()
     {
         // Arrange
-        var player = new Player("Alice", 20);
+        var player = _game.Alice;
         player.AddManaToPool(ManaCost.Parse("R"));
         var cost = ManaCost.Parse("RR");
 
@@ -133,9 +130,8 @@ public class RulesEngineTests
     public void CanMoveCard_ValidTransition_ReturnsTrue()
     {
         // Arrange
-        var player = new Player("Alice", 20);
-        var card = new Instant("Lightning Bolt", "R") { Owner = player };
-        card.SetZone(ZoneType.Hand);
+        var player = _game.Alice;
+        var card = _game.Place(player, new Instant("Lightning Bolt", "R"), ZoneType.Hand);
 
         // Act
         var result = _rulesEngine.CanMoveCard(card, ZoneType.Hand, ZoneType.Battlefield);
@@ -148,9 +144,8 @@ public class RulesEngineTests
     public void CanMoveCard_WrongSourceZone_ReturnsFalse()
     {
         // Arrange
-        var player = new Player("Alice", 20);
-        var card = new Instant("Lightning Bolt", "R") { Owner = player };
-        card.SetZone(ZoneType.Hand);
+        var player = _game.Alice;
+        var card = _game.Place(player, new Instant("Lightning Bolt", "R"), ZoneType.Hand);
 
         // Act
         var result = _rulesEngine.CanMoveCard(card, ZoneType.Battlefield, ZoneType.Graveyard);
@@ -202,7 +197,7 @@ public class RulesEngineTests
     public void CanTakeAction_PlayerNotLost_ReturnsTrue()
     {
         // Arrange
-        var player = new Player("Alice", 20);
+        var player = _game.Alice;
 
         // Act
         var result = _rulesEngine.CanTakeAction(player, isStackEmpty: true, allPlayersPassed: true);
@@ -215,7 +210,7 @@ public class RulesEngineTests
     public void CanTakeAction_PlayerHasLost_ReturnsFalse()
     {
         // Arrange
-        var player = new Player("Alice", 20);
+        var player = _game.Alice;
         player.HasLost = true;
 
         // Act

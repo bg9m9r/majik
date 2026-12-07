@@ -5,12 +5,14 @@ using Majik.Core.Players;
 using Majik.Core.Targeting;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 using Creature = Majik.Core.Cards.Creature;
 
 public class TargetLegalityTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     [Fact]
     public void Spec_AnyTarget_AcceptsCreatureAndPlayer()
@@ -99,8 +101,6 @@ public class TargetLegalityTests
         var spec = new TargetSpec("creature").Creatures();
         var bear1 = NewCreature("Bear1", _alice);
         var bear2 = NewCreature("Bear2", _bob);
-        _alice.Zones.Battlefield.AddCard(bear1);
-        _bob.Zones.Battlefield.AddCard(bear2);
 
         var legal = TargetLegality.EnumerateLegal(spec, _alice, new[] { _alice, _bob }).ToList();
 
@@ -117,9 +117,6 @@ public class TargetLegalityTests
         legal.Should().Contain(new object[] { _alice, _bob });
     }
 
-    private static Creature NewCreature(string name, Player owner) =>
-        new(name, "1G", 2, 2)
-        {
-            Owner = owner, Controller = owner, Zone = ZoneType.Battlefield,
-        };
+    private Creature NewCreature(string name, Player owner) =>
+        _game.Place(owner, new Creature(name, "1G", 2, 2));
 }

@@ -7,39 +7,27 @@ using Majik.Core.Rules;
 using Majik.Core.Services;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 using Creature = Majik.Core.Cards.Creature;
 using Enchantment = Majik.Core.Cards.Enchantment;
 
 public class AttachmentSBATests
 {
-    private readonly EventBus _bus = new();
-    private readonly ZoneService _zones;
-    private readonly StateBasedActions _sba;
-    private readonly Player _alice = new("Alice", 20);
-
-    public AttachmentSBATests()
-    {
-        _zones = new ZoneService(_bus);
-        _sba = new StateBasedActions(_bus, _zones);
-    }
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private StateBasedActions _sba => _game.Services.StateBasedActions;
 
     [Fact]
     public void Aura_BearerLeavesBattlefield_GoesToGraveyard()
     {
-        var bear = new Creature("Bear", "1G", 2, 2) { Owner = _alice, Controller = _alice };
-        bear.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(bear);
+        var bear = _game.Place(_alice, new Creature("Bear", "1G", 2, 2));
 
-        var aura = new Enchantment("Holy Strength", "W",
-            subtypes: new[] { CardSubtype.Aura }) { Owner = _alice, Controller = _alice };
-        aura.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(aura);
+        var aura = _game.Place(_alice, new Enchantment("Holy Strength", "W",
+            subtypes: new[] { CardSubtype.Aura }));
         aura.AttachTo(bear);
 
         // Bearer dies.
-        bear.SetZone(ZoneType.Graveyard);
-        _alice.Zones.Battlefield.RemoveCard(bear);
-        _alice.Zones.Graveyard.AddCard(bear);
+        _game.Services.Zones.MoveCard(bear, ZoneType.Battlefield, ZoneType.Graveyard);
 
         _sba.CheckStateBasedActions(new[] { _alice }, new ICard[] { aura, bear });
 
@@ -50,20 +38,14 @@ public class AttachmentSBATests
     [Fact]
     public void Equipment_BearerLeavesBattlefield_UnattachesButStays()
     {
-        var bear = new Creature("Bear", "1G", 2, 2) { Owner = _alice, Controller = _alice };
-        bear.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(bear);
+        var bear = _game.Place(_alice, new Creature("Bear", "1G", 2, 2));
 
-        var sword = new Artifact("Sword", "2",
-            subtypes: new[] { CardSubtype.Equipment }) { Owner = _alice, Controller = _alice };
-        sword.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(sword);
+        var sword = _game.Place(_alice, new Artifact("Sword", "2",
+            subtypes: new[] { CardSubtype.Equipment }));
         sword.AttachTo(bear);
 
         // Bearer dies.
-        bear.SetZone(ZoneType.Graveyard);
-        _alice.Zones.Battlefield.RemoveCard(bear);
-        _alice.Zones.Graveyard.AddCard(bear);
+        _game.Services.Zones.MoveCard(bear, ZoneType.Battlefield, ZoneType.Graveyard);
 
         _sba.CheckStateBasedActions(new[] { _alice }, new ICard[] { sword, bear });
 
@@ -74,14 +56,10 @@ public class AttachmentSBATests
     [Fact]
     public void Aura_StillLegallyAttached_NoSBAAction()
     {
-        var bear = new Creature("Bear", "1G", 2, 2) { Owner = _alice, Controller = _alice };
-        bear.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(bear);
+        var bear = _game.Place(_alice, new Creature("Bear", "1G", 2, 2));
 
-        var aura = new Enchantment("Aura", "W",
-            subtypes: new[] { CardSubtype.Aura }) { Owner = _alice, Controller = _alice };
-        aura.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(aura);
+        var aura = _game.Place(_alice, new Enchantment("Aura", "W",
+            subtypes: new[] { CardSubtype.Aura }));
         aura.AttachTo(bear);
 
         _sba.CheckStateBasedActions(new[] { _alice }, new ICard[] { aura, bear });

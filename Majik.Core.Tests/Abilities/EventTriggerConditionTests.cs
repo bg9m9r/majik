@@ -6,12 +6,14 @@ using Majik.Core.Players;
 using Majik.Core.Zones;
 using Moq;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Abilities;
 
 public class EventTriggerConditionTests
 {
-    private readonly Player _player = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _player => _game.Alice;
     private readonly Mock<ITriggeredAbility> _abilityMock = new();
 
     [Fact]

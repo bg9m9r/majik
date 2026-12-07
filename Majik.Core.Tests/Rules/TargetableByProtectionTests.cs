@@ -6,6 +6,7 @@ using Majik.Core.Players;
 using Majik.Core.Targeting;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Rules;
 
@@ -19,16 +20,11 @@ namespace Majik.Core.Tests.Rules;
 /// </summary>
 public class TargetableByProtectionTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
-    private Creature OnBattlefield(Creature c, Player controller)
-    {
-        c.SetOwner(controller); c.SetController(controller);
-        c.SetZone(ZoneType.Battlefield);
-        controller.Zones.Battlefield.AddCard(c);
-        return c;
-    }
+    private Creature OnBattlefield(Creature c, Player controller) => _game.Place(controller, c);
 
     [Fact]
     public void AnActivatedAbilitysSource_IsReadForProtection()

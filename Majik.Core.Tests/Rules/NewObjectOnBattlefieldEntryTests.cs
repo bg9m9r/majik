@@ -6,6 +6,7 @@ using Majik.Core.Players;
 using Majik.Core.Services;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Rules;
 
@@ -26,19 +27,13 @@ namespace Majik.Core.Tests.Rules;
 /// </summary>
 public class NewObjectOnBattlefieldEntryTests
 {
-    private readonly EventBus _bus = new();
-    private readonly ZoneService _zones;
-    private readonly Player _alice = new("Alice", 20);
-
-    public NewObjectOnBattlefieldEntryTests() => _zones = new ZoneService(_bus);
+    private readonly TestGame _game = new();
+    private ZoneService _zones => _game.Services.Zones;
+    private Player _alice => _game.Alice;
 
     private Creature OnBattlefield(string name = "Bear")
     {
-        var c = new Creature(name, "{1}{G}", 2, 2);
-        c.SetOwner(_alice); c.SetController(_alice);
-        c.SetZone(ZoneType.Hand); _alice.Zones.Hand.AddCard(c);
-        _zones.MoveCard(c, ZoneType.Hand, ZoneType.Battlefield, _alice);
-        return c;
+        return _game.Enter(_alice, new Creature(name, "{1}{G}", 2, 2));
     }
 
     [Theory]
@@ -85,8 +80,7 @@ public class NewObjectOnBattlefieldEntryTests
     public void ASpellResolvingOntoTheBattlefield_KeepsWhatItsCastPaid()
     {
         var c = new Creature("Solitude", "{3}{W}{W}", 3, 2);
-        c.SetOwner(_alice); c.SetController(_alice);
-        c.SetZone(ZoneType.Stack); _alice.Zones.Stack.AddCard(c);
+        _game.Place(_alice, c, ZoneType.Stack);
         c.EvokeWasPaid = true;
 
         _zones.MoveCard(c, ZoneType.Stack, ZoneType.Battlefield, _alice);
@@ -127,10 +121,7 @@ public class NewObjectOnBattlefieldEntryTests
 
     private T Put<T>(T p) where T : Permanent
     {
-        p.SetOwner(_alice); p.SetController(_alice);
-        p.SetZone(ZoneType.Hand); _alice.Zones.Hand.AddCard(p);
-        _zones.MoveCard(p, ZoneType.Hand, ZoneType.Battlefield, _alice);
-        return p;
+        return _game.Enter(_alice, p);
     }
 
     [Fact]
@@ -154,7 +145,7 @@ public class NewObjectOnBattlefieldEntryTests
 
     private void RunSbasTwice()
     {
-        var sba = new Majik.Core.Rules.StateBasedActions(_bus, _zones);
+        var sba = _game.Services.StateBasedActions;
         for (var i = 0; i < 2; i++)
             sba.CheckStateBasedActions(new[] { _alice }, _alice.Zones.Battlefield.GetCards().ToList());
     }
@@ -219,7 +210,7 @@ public class NewObjectOnBattlefieldEntryTests
         // CR 303.4 / 704.5m — a Curse enchants a player, which the engine
         // tracks outside AttachedTo; it is attached to something.
         var curse = Put(Majik.Core.CardData.Factories.TrespassersCurseFactory.Create(_alice));
-        Majik.Core.CardData.Factories.TrespassersCurseFactory.SetEnchantedPlayer(curse, new Player("Bob", 20));
+        Majik.Core.CardData.Factories.TrespassersCurseFactory.SetEnchantedPlayer(curse, _game.Bob);
 
         RunSbasTwice();
 

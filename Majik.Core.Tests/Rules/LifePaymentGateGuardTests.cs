@@ -3,6 +3,7 @@ using FluentAssertions;
 using Majik.Core.Players;
 using Majik.Core.Rules;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Rules;
 
@@ -24,7 +25,7 @@ public sealed class LifePaymentGateGuardTests
     [InlineData(-3, 0, true)]
     public void CanPay_IsLifeAtLeastTheAmount(int life, int amount, bool canPay)
     {
-        var p = new Player("P", startingLife: life);
+        var p = new TestGame(alice: new(Life: life)).Alice;
         LifePayment.CanPay(p, amount).Should().Be(canPay);
     }
 
@@ -34,7 +35,7 @@ public sealed class LifePaymentGateGuardTests
     [InlineData(1, 0, false)]
     public void IsLethal_WhenThePaymentLeavesZeroOrLess(int life, int amount, bool lethal)
     {
-        var p = new Player("P", startingLife: life);
+        var p = new TestGame(alice: new(Life: life)).Alice;
         LifePayment.IsLethal(p, amount).Should().Be(lethal);
     }
 

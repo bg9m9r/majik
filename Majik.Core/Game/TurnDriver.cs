@@ -977,7 +977,43 @@ public sealed class TurnDriver
         }
     }
 
-    private async Task PriorityRound(Player activePlayer, CancellationToken ct)
+    private async Task PriorityRound(Player activePlayer, CancellationToken ct) =>
+        await CreatePriorityLoop(ct).RunUntilRoundEndsAsync(activePlayer, ct);
+
+    // ── One step, one action at a time (GameDriver's SetPosition, ActAsync,
+    //    PriorityRoundAsync): a turn taken apart, not a second rules path ──
+
+    /// <summary>Make it <paramref name="activePlayer"/>'s turn
+    /// <paramref name="turnNumber"/>, in <paramref name="step"/>, announcing
+    /// nothing: a starting position, as <see cref="Game.Place"/> is for cards.</summary>
+    internal void SetPosition(Player activePlayer, int turnNumber, StepStateType step)
+    {
+        _currentTurnNumber = turnNumber;
+        _activePlayerForStepEvents = activePlayer;
+        _currentPhase = step;
+        _stepInProgress = true;
+        Majik.Core.Rules.CastingRestrictions.SetActivePlayer(activePlayer);
+    }
+
+    /// <summary>The step in progress ends and <paramref name="step"/> begins,
+    /// as the turn does it (CR 500.4, 500.6); no turn-based action.</summary>
+    internal void BeginStep(StepStateType step) => SetPhase(step);
+
+    /// <summary>A priority round in the current step (CR 117).</summary>
+    internal Task PriorityRoundAsync(CancellationToken ct) =>
+        PriorityRound(_activePlayerForStepEvents!, ct);
+
+    /// <summary>The context a priority round gives <paramref name="self"/> in the current step.</summary>
+    internal GameContext ContextFor(Player self) =>
+        CreatePriorityLoop(CancellationToken.None).MakeContext(self, _activePlayerForStepEvents!);
+
+    /// <summary>One action by <paramref name="actor"/> with priority in the
+    /// current step, through the dispatchers every priority round uses.</summary>
+    internal Task<bool> ActAsync(Player actor, PriorityAction action, CancellationToken ct) =>
+        CreatePriorityLoop(ct).ActAsync(_activePlayerForStepEvents!, actor, action, ct);
+
+    /// <summary>The priority loop of this turn: its dispatchers and the turn's trackers.</summary>
+    private PriorityLoop CreatePriorityLoop(CancellationToken ct)
     {
         // Use the canonical bus if injected so SpellCastEvent reaches the
         // same subscribers as zone/stack/SBA events. Fallback: local bus
@@ -1921,7 +1957,7 @@ public sealed class TurnDriver
             eventBus: _eventBus,
             castWithoutPayingManaCost: CastWithoutPayingManaCost);
 
-        await loop.RunUntilRoundEndsAsync(activePlayer, ct);
+        return loop;
     }
 
     // CR 601.2c — the definition the cast dispatcher would resolve for a card,

@@ -9,15 +9,14 @@ using Majik.Core.Abilities;
 using Majik.Core.CardData.Factories;
 using Majik.Core.Cards;
 using Majik.Core.Domain.DomainEvents;
-using Majik.Core.Events;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Services;
-using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Services;
 
@@ -31,35 +30,28 @@ namespace Majik.Core.Tests.Services;
 /// </summary>
 public class SpellCopyEffectsTests
 {
-    private readonly EventBus _bus = new();
-    private readonly Majik.Core.Stack.Stack _stack;
+    private readonly TestGame _game = new();
     private readonly SpellCastFlow _flow;
-    private readonly StackResolver _resolver;
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private Majik.Core.Stack.Stack _stack => _game.Services.Stack;
+    private StackResolver _resolver => _game.Services.Resolver;
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     public SpellCopyEffectsTests()
     {
-        _stack = new Majik.Core.Stack.Stack(_bus);
-        var zones = new ZoneService(_bus);
-        _flow = new SpellCastFlow(_stack, zones, _bus);
-        _resolver = new StackResolver(_bus, zones);
+        _flow = new SpellCastFlow(_stack, _game.Services.Zones, _game.Services.EventBus);
     }
 
-    private GameContext Ctx() =>
-        new(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
+    private GameContext Ctx() => _game.Context();
 
     [Fact]
     public async Task StormCopy_OfATextReadTargetSpell_IsOfferedTheLivePool_AndHitsTheNewTarget()
     {
-        var bear = new Creature("Bear", "1G", 1, 1) { Owner = _bob, Controller = _bob, Zone = ZoneType.Battlefield };
-        _bob.Zones.Battlefield.AddCard(bear);
+        var bear = _game.Place(_bob, new Creature("Bear", "1G", 1, 1));
 
         var turn = new TurnState();
         turn.RecordSpellCast(_alice, new HashSet<ManaColor> { ManaColor.Red }); // an earlier spell
-        var grapeshot = GrapeshotFactory.Create(_alice);
-        grapeshot.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(grapeshot);
+        var grapeshot = _game.Place(_alice, "Grapeshot", ZoneType.Hand);
         var storm = Majik.Core.Keywords.StormHelper.Build(grapeshot, _alice, _stack, turn);
 
         var caster = new ScriptedAgent();
@@ -92,9 +84,7 @@ public class SpellCopyEffectsTests
     {
         var turn = new TurnState();
         turn.RecordSpellCast(_alice, new HashSet<ManaColor> { ManaColor.Red });
-        var grapeshot = GrapeshotFactory.Create(_alice);
-        grapeshot.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(grapeshot);
+        var grapeshot = _game.Place(_alice, "Grapeshot", ZoneType.Hand);
         var caster = new ScriptedAgent();
         caster.QueueTargets(new object[] { _bob });
         caster.QueueMana(ManaPayment.Empty);
@@ -115,9 +105,7 @@ public class SpellCopyEffectsTests
     [Fact]
     public async Task CopyRetarget_ThatChangesTheNumberOfTargets_KeepsTheSlot()
     {
-        var grapeshot = GrapeshotFactory.Create(_alice);
-        grapeshot.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(grapeshot);
+        var grapeshot = _game.Place(_alice, "Grapeshot", ZoneType.Hand);
         var caster = new ScriptedAgent();
         caster.QueueTargets(new object[] { _bob });
         caster.QueueMana(ManaPayment.Empty);

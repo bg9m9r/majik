@@ -168,6 +168,25 @@ public sealed class PriorityLoop
         }
     }
 
+    /// <summary>
+    /// One action by <paramref name="actor"/>, taken as a round takes it:
+    /// state-based actions and waiting triggers first (CR 117.5), then the
+    /// action. Returns false when the engine refused it. Nothing resolves.
+    /// </summary>
+    internal async Task<bool> ActAsync(
+        Player activePlayer, Player actor, PriorityAction action, CancellationToken ct)
+    {
+        _activePlayer = activePlayer;
+        _priority.InitializeForPhase(activePlayer);
+        _checkStateBasedActions?.Invoke();
+        if (_asyncTriggerDrain != null)
+        {
+            await _asyncTriggerDrain(activePlayer, MakeContext(activePlayer, activePlayer), ct).ConfigureAwait(false);
+        }
+        _priority.GivePriority(actor);
+        return await ApplyActionAsync(actor, action, MakeContext(actor, activePlayer), ct).ConfigureAwait(false);
+    }
+
     private async Task RunStepAsync(
         Player activePlayer, CancellationToken ct, Func<int> countAction, Action<int> recordDepth)
     {
@@ -640,7 +659,7 @@ public sealed class PriorityLoop
         return true;
     }
 
-    private GameContext MakeContext(Player self, Player activePlayer)
+    internal GameContext MakeContext(Player self, Player activePlayer)
     {
         var phase = _phaseAccessor();
         // CR 305.2 — surface whether `self` can actually play a land right now,

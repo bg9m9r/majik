@@ -9,6 +9,7 @@ using Majik.Core.Services;
 using Majik.Core.Zones;
 using Moq;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Rules;
 
@@ -18,22 +19,23 @@ namespace Majik.Core.Tests.Rules;
 /// </summary>
 public class StateBasedActionsTests
 {
-    private readonly Mock<IEventBus> _eventBusMock;
-    private readonly ZoneService _zoneService;
-    private readonly StateBasedActions _sba;
+    private readonly TestGame _game = new();
+    private readonly Mock<IEventBus> _eventBusMock = new();
+    private ZoneService _zoneService => _game.Services.Zones;
+    private StateBasedActions _sba => _game.Services.StateBasedActions;
 
     public StateBasedActionsTests()
     {
-        _eventBusMock = new Mock<IEventBus>();
-        _zoneService = new ZoneService(_eventBusMock.Object);
-        _sba = new StateBasedActions(_eventBusMock.Object, _zoneService);
+        // The game's own events, mirrored to the mock the tests verify.
+        _game.Services.EventBus.Subscribe<PlayerLostEvent>(_eventBusMock.Object.Publish);
+        _game.Services.EventBus.Subscribe<StateBasedActionExecutedEvent>(_eventBusMock.Object.Publish);
     }
 
     [Fact]
     public void CheckStateBasedActions_PlayerWithZeroLife_SetsHasLost()
     {
         // Arrange
-        var player = new Player("Alice", 20);
+        var player = _game.Alice;
         player.LoseLife(20);
         // CR 704.5a — LoseLife to 0 does NOT set HasLost; loss is the SBA.
         // The player is at 0 life but still in the game until SBAs run below.
@@ -54,7 +56,7 @@ public class StateBasedActionsTests
     public void CheckStateBasedActions_PlayerWithNegativeLife_SetsHasLost()
     {
         // Arrange
-        var player = new Player("Alice", 20);
+        var player = _game.Alice;
         player.LoseLife(25);
         var players = new List<Player> { player };
         var cards = new List<ICard>();
@@ -70,7 +72,7 @@ public class StateBasedActionsTests
     public void CheckStateBasedActions_PlayerWithPositiveLife_DoesNotLose()
     {
         // Arrange
-        var player = new Player("Alice", 20);
+        var player = _game.Alice;
         var players = new List<Player> { player };
         var cards = new List<ICard>();
 
@@ -87,8 +89,8 @@ public class StateBasedActionsTests
         // CR 704.5j — the deferred commander-damage SBA: a player who has
         // accumulated 21+ damage from a single commander loses on the sweep,
         // NOT eagerly at the damage site.
-        var defender = new Player("Alice", 40);
-        var attacker = new Player("Bob", 40);
+        var defender = _game.Alice;
+        var attacker = _game.Bob;
         var commander = new Creature("Krenko", "3R", 5, 5) { Owner = attacker, Controller = attacker };
         defender.AssignCommander(new Majik.Core.Formats.Commander.CommanderState(defender, commander));
         defender.Commander!.TakeCommanderDamage(commander, 21);
@@ -104,8 +106,8 @@ public class StateBasedActionsTests
     [Fact]
     public void CheckStateBasedActions_PlayerWith20CommanderDamage_DoesNotLose()
     {
-        var defender = new Player("Alice", 40);
-        var attacker = new Player("Bob", 40);
+        var defender = _game.Alice;
+        var attacker = _game.Bob;
         var commander = new Creature("Krenko", "3R", 5, 5) { Owner = attacker, Controller = attacker };
         defender.AssignCommander(new Majik.Core.Formats.Commander.CommanderState(defender, commander));
         defender.Commander!.TakeCommanderDamage(commander, 20);
@@ -119,10 +121,9 @@ public class StateBasedActionsTests
     public void CheckStateBasedActions_DeadCreature_MovesToGraveyard()
     {
         // Arrange
-        var player = new Player("Alice", 20);
+        var player = _game.Alice;
         var creature = new Creature("Grizzly Bears", "1G", 2, 2) { Owner = player, Controller = player };
-        creature.SetZone(ZoneType.Battlefield);
-        _zoneService.MoveCardTo(creature, ZoneType.Battlefield, player);
+        _game.Enter(player, creature);
         creature.TakeDamage(2);
         var players = new List<Player> { player };
         var cards = new List<ICard> { creature };
@@ -139,10 +140,9 @@ public class StateBasedActionsTests
     public void CheckStateBasedActions_DeadPlaneswalker_MovesToGraveyard()
     {
         // Arrange
-        var player = new Player("Alice", 20);
+        var player = _game.Alice;
         var planeswalker = new Planeswalker("Jace", "2UU", 3) { Owner = player, Controller = player };
-        planeswalker.SetZone(ZoneType.Battlefield);
-        _zoneService.MoveCardTo(planeswalker, ZoneType.Battlefield, player);
+        _game.Enter(player, planeswalker);
         planeswalker.RemoveLoyalty(3);
         var players = new List<Player> { player };
         var cards = new List<ICard> { planeswalker };
@@ -172,7 +172,7 @@ public class StateBasedActionsTests
     public void CheckStateBasedActions_NullCards_DoesNothing()
     {
         // Arrange
-        var players = new List<Player> { new Player("Alice", 20) };
+        var players = new List<Player> { _game.Alice };
 
         // Act
         _sba.CheckStateBasedActions(players, null!);
@@ -192,23 +192,18 @@ public class StateBasedActionsTests
         // creature on each pass via the shared ctx.Creatures projection.
         // After the gated rebuild, the recorder must observe the post-move
         // zone — proving the shared projection refreshes when a card moved.
-        var alice = new Player("Alice", 20);
-        var doomed = new Creature("Doomed", "1G", 2, 2)
-        {
-            Owner = alice,
-            Controller = alice,
-            Zone = ZoneType.Battlefield,
-        };
+        var alice = _game.Alice;
+        var doomed = _game.Place(alice, new Creature("Doomed", "1G", 2, 2));
 
         // Recorder runs BEFORE the destroyer: it captures battlefield on the
         // first pass, the destroyer then moves the card (returns true → the
         // loop iterates and the coordinator rebuilds the shared projection),
         // and on the second pass the recorder observes the post-move zone.
         var recorder = new ZoneRecorderCheck(doomed);
-        var destroyer = new OneShotMoveCheck(doomed, ZoneType.Graveyard);
+        var destroyer = new OneShotMoveCheck(() => _zoneService.MoveCard(doomed, ZoneType.Battlefield, ZoneType.Graveyard));
 
         var sba = new StateBasedActions(
-            _eventBusMock.Object,
+            _game.Services.EventBus,
             _zoneService,
             checks: new IStateBasedActionCheck[] { recorder, destroyer });
 
@@ -227,17 +222,12 @@ public class StateBasedActionsTests
         // When no check moves a card, the shared projection is reused across
         // the (single) settling pass — the creature object identity returned
         // by ctx.Creatures stays stable.
-        var alice = new Player("Alice", 20);
-        var bear = new Creature("Bear", "1G", 2, 2)
-        {
-            Owner = alice,
-            Controller = alice,
-            Zone = ZoneType.Battlefield,
-        };
+        var alice = _game.Alice;
+        var bear = _game.Place(alice, new Creature("Bear", "1G", 2, 2));
 
         var recorder = new ZoneRecorderCheck(bear);
         var sba = new StateBasedActions(
-            _eventBusMock.Object,
+            _game.Services.EventBus,
             _zoneService,
             checks: new IStateBasedActionCheck[] { recorder });
 
@@ -255,18 +245,17 @@ public class StateBasedActionsTests
     /// (and the coordinator rebuilds the shared projection).</summary>
     private sealed class OneShotMoveCheck : IStateBasedActionCheck
     {
-        private readonly ICard _card;
-        private readonly ZoneType _to;
+        private readonly Action _move;
         private bool _done;
 
-        public OneShotMoveCheck(ICard card, ZoneType to) { _card = card; _to = to; }
+        public OneShotMoveCheck(Action move) { _move = move; }
         public string Name => "OneShotMove";
 
         public bool Execute(SbaContext context)
         {
             if (_done) return false;
             _done = true;
-            _card.SetZone(_to);
+            _move();
             return true;
         }
     }

@@ -4,10 +4,10 @@ using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Game;
 using Majik.Core.Players;
-using Majik.Core.StateMachine;
 using Majik.Core.Targeting;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.TargetingPipeline;
 
@@ -19,29 +19,20 @@ namespace Majik.Core.Tests.TargetingPipeline;
 /// </summary>
 public class TextOnlyTargetRestrictionTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
-    private readonly Majik.Core.Stack.Stack _stack = new();
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
-    private GameContext Ctx() =>
-        new(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
+    private GameContext Ctx() => _game.Context();
 
     private Creature Creature(Player controller, string name, int power, int toughness, params CardSubtype[] subtypes)
     {
-        var c = new Creature(name, "1", power, toughness, subtypes: subtypes)
-        {
-            Owner = controller, Controller = controller, Zone = ZoneType.Battlefield,
-        };
-        controller.Zones.Battlefield.AddCard(c);
-        return c;
+        return _game.Place(controller, new Creature(name, "1", power, toughness, subtypes: subtypes));
     }
 
     private Majik.Core.Spells.Spell Cast(ICard card, Player caster)
     {
-        if (card is Card c) { c.Owner = caster; c.Zone = ZoneType.Stack; }
-        var spell = new Majik.Core.Spells.Spell(card, caster);
-        _stack.Push(spell);
-        return spell;
+        return _game.PushSpell(caster, card);
     }
 
     [Fact]
@@ -135,8 +126,7 @@ public class TextOnlyTargetRestrictionTests
     public void ManaValueAfterAControllerPhrase_IsRead()
     {
         var cheap = Creature(_bob, "Memnite", 1, 1);
-        var dear = new Creature("Big", "7", 7, 7) { Owner = _bob, Controller = _bob, Zone = ZoneType.Battlefield };
-        _bob.Zones.Battlefield.AddCard(dear);
+        var dear = _game.Place(_bob, new Creature("Big", "7", 7, 7));
 
         var pool = TargetCandidateService.GatherCandidates(
             "target creature an opponent controls with mana value 3 or less", Ctx(), _alice);

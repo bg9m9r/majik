@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The test harness the engine and bot test projects share (TestGame). It sees
+       only Majik.Core's public surface, so it cannot compose a game by hand. -->
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Assertion types only (ExpectedFailure): this project holds no tests. -->
+    <PackageReference Include="xunit.assert" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Majik.Core\Majik.Core.csproj" />
+  </ItemGroup>
+
+</Project>

@@ -5,6 +5,7 @@ using Majik.Core.Players;
 using Majik.Core.Rules;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Rules;
 
@@ -13,27 +14,22 @@ namespace Majik.Core.Tests.Rules;
 /// "you may play [filter] from the top of your library" registry
 /// (CR 601.3e / CR 305.6 / CR 715.4).
 /// </summary>
-public class LibraryTopPlayPermissionsTests : IDisposable
+public class LibraryTopPlayPermissionsTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
-
-    public void Dispose() => LibraryTopPlayPermissions.Clear();
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     private Land PutLandOnTop(Player p, string name = "Forest")
     {
         var land = new Land(name, subtypes: new[] { CardSubtype.Forest });
-        land.SetOwner(p);
-        p.Zones.Library.AddCard(land);
-        land.SetZone(ZoneType.Library);
+        _game.Place(p, land, ZoneType.Library);
         return land;
     }
 
     private Card PutCardOnLibrary(Player p, ICard card)
     {
-        p.Zones.Library.AddCard(card);
-        card.SetZone(ZoneType.Library);
-        return (Card)card;
+        return (Card)_game.Place(p, card, ZoneType.Library);
     }
 
     [Fact]
@@ -81,10 +77,8 @@ public class LibraryTopPlayPermissionsTests : IDisposable
         // Add the land FIRST so it is the top, then push an instant in front.
         var land = new Land("Forest", subtypes: new[] { CardSubtype.Forest });
         land.SetOwner(_alice);
-        _alice.Zones.Library.AddCard(topInstant); // top
-        topInstant.SetZone(ZoneType.Library);
-        _alice.Zones.Library.AddCard(land);       // second
-        land.SetZone(ZoneType.Library);
+        _game.Place(_alice, topInstant, ZoneType.Library); // top
+        _game.Place(_alice, land, ZoneType.Library);       // second
 
         LibraryTopPlayPermissions.AddGrant(new object(), _alice, TopPlayFilter.Lands);
 
@@ -176,9 +170,7 @@ public class LibraryTopPlayPermissionsTests : IDisposable
     private Artifact PutArtifactOnTop(Player p, string name = "Ornithopter", string cost = "{0}")
     {
         var artifact = new Artifact(name, cost);
-        artifact.SetOwner(p);
-        p.Zones.Library.AddCard(artifact);
-        artifact.SetZone(ZoneType.Library);
+        _game.Place(p, artifact, ZoneType.Library);
         return artifact;
     }
 
@@ -284,10 +276,8 @@ public class LibraryTopPlayPermissionsTests : IDisposable
         topLand.SetOwner(_alice);
         var art = new Artifact("Ornithopter", "{0}");
         art.SetOwner(_alice);
-        _alice.Zones.Library.AddCard(topLand); // top
-        topLand.SetZone(ZoneType.Library);
-        _alice.Zones.Library.AddCard(art);     // second
-        art.SetZone(ZoneType.Library);
+        _game.Place(_alice, topLand, ZoneType.Library); // top
+        _game.Place(_alice, art, ZoneType.Library);     // second
         LibraryTopPlayPermissions.AddGrant(new object(), _alice, TopPlayFilter.Artifacts);
 
         LibraryTopPlayPermissions.MayCastTopCard(_alice, art).Should().BeFalse(

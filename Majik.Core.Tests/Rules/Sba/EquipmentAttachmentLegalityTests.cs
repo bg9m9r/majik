@@ -7,6 +7,7 @@ using Majik.Core.Rules.Sba;
 using Majik.Core.Rules.Sba.Checks;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Rules.Sba;
 
@@ -17,14 +18,13 @@ namespace Majik.Core.Tests.Rules.Sba;
 /// </summary>
 public sealed class EquipmentAttachmentLegalityTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     private (Permanent Equipment, Creature Bearer) Equipped()
     {
-        var equipment = (Permanent)NamedCardFactory.Create("Bonesplitter", _alice);
-        equipment.Controller = _alice;
-        equipment.Zone = ZoneType.Battlefield;
-        var bearer = new Creature("Grizzly Bears", "{1}{G}", 2, 2) { Owner = _alice, Controller = _alice, Zone = ZoneType.Battlefield };
+        var equipment = (Permanent)_game.Place(_alice, "Bonesplitter");
+        var bearer = _game.Place(_alice, new Creature("Grizzly Bears", "{1}{G}", 2, 2));
         equipment.AttachTo(bearer);
         return (equipment, bearer);
     }

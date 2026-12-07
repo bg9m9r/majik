@@ -8,6 +8,7 @@ using Majik.Core.Players;
 using Majik.Core.Services;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Rules;
 
@@ -21,23 +22,18 @@ namespace Majik.Core.Tests.Rules;
 /// </summary>
 public class ProtectionAttachmentTests
 {
-    private readonly EventBus _bus = new();
-    private readonly ZoneService _zones;
-    private readonly Player _alice = new("Alice", 20);
-
-    public ProtectionAttachmentTests() => _zones = new ZoneService(_bus);
+    private readonly TestGame _game = new();
+    private ZoneService _zones => _game.Services.Zones;
+    private Player _alice => _game.Alice;
 
     private T Put<T>(T p) where T : Permanent
     {
-        p.SetOwner(_alice); p.SetController(_alice);
-        p.SetZone(ZoneType.Hand); _alice.Zones.Hand.AddCard(p);
-        _zones.MoveCard(p, ZoneType.Hand, ZoneType.Battlefield, _alice);
-        return p;
+        return _game.Enter(_alice, p);
     }
 
     private void RunSbas()
     {
-        var sba = new Majik.Core.Rules.StateBasedActions(_bus, _zones);
+        var sba = _game.Services.StateBasedActions;
         for (var i = 0; i < 2; i++)
             sba.CheckStateBasedActions(new[] { _alice }, _alice.Zones.Battlefield.GetCards().ToList());
     }

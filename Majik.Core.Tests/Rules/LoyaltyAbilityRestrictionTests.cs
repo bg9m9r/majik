@@ -7,6 +7,7 @@ using Majik.Core.Players;
 using Majik.Core.Rules;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Rules;
 
@@ -19,16 +20,16 @@ namespace Majik.Core.Tests.Rules;
 /// </summary>
 public sealed class LoyaltyAbilityRestrictionTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     private Planeswalker Walker(Player controller, string name = "Jace") =>
-        new(name, "2UU", 4) { Owner = controller, Controller = controller, Zone = ZoneType.Battlefield };
+        _game.Place(controller, new Planeswalker(name, "2UU", 4));
 
     [Fact]
     public void AStaticWhoseFilterMatchesThePlaneswalker_StopsItsLoyaltyAbility_AndUndoingItRestoresIt()
     {
-        using var scope = ActivatedAbilityRestrictions.PushScope();
         var restrictor = Walker(_alice, "Restrictor");
         var walker = Walker(_bob);
         var plus = new LoyaltyAbility(walker, +1, () => { });
@@ -45,7 +46,6 @@ public sealed class LoyaltyAbilityRestrictionTests
     [Fact]
     public void KarnsFilter_StopsAnOpponentsArtifactPlaneswalker_NotItsControllersOwn()
     {
-        using var scope = ActivatedAbilityRestrictions.PushScope();
         var karn = Walker(_alice, "Karn, the Great Creator");
         var theirs = Walker(_bob);
         var mine = Walker(_alice, "Mine");
@@ -60,7 +60,6 @@ public sealed class LoyaltyAbilityRestrictionTests
     [Fact]
     public void ANameRestriction_StopsTheNamedPlaneswalkersLoyaltyAbility()
     {
-        using var scope = ActivatedAbilityRestrictions.PushScope();
         var walker = Walker(_bob);
         var token = new object();
         ActivatedAbilityRestrictions.AddNameRestriction(token, "Jace");
