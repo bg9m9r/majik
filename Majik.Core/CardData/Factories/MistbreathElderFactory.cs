@@ -138,7 +138,7 @@ public static class MistbreathElderFactory
 
             // "If you do, put a +1/+1 counter on this creature." (CR 122.1c)
             if (card.Zone == ZoneType.Battlefield)
-                card.Counters.Add(CounterType.PlusOnePlusOne);
+                CountersService.Add(card, CounterType.PlusOnePlusOne);
 
             return;
         }

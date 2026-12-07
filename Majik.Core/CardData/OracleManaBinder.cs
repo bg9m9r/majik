@@ -4,6 +4,7 @@ using Majik.Core.CardData;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Players;
+using Majik.Core.Services;
 using Majik.Core.ValueObjects;
 using static Majik.Core.CardData.SpellTemplates.SpellTemplateHelpers;
 
@@ -681,7 +682,7 @@ public static class OracleManaBinder
                     () =>
                     {
                         if (land.Zone != Majik.Core.Zones.ZoneType.Battlefield) return;
-                        land.Counters.Add(Majik.Core.Counters.CounterType.Mining, n);
+                        CountersService.Add(land, Majik.Core.Counters.CounterType.Mining, n);
                     });
 
                 land.AddAbility(new TriggeredAbility(
@@ -719,7 +720,7 @@ public static class OracleManaBinder
     /// </summary>
     private static void RemoveMiningCounterAndMaybeSacrifice(Land land, Player controller)
     {
-        land.Counters.Remove(Majik.Core.Counters.CounterType.Mining, 1);
+        CountersService.Remove(land, Majik.Core.Counters.CounterType.Mining, 1);
 
         if (land.Counters.Count(Majik.Core.Counters.CounterType.Mining) > 0) return;
         if (land.Zone != Majik.Core.Zones.ZoneType.Battlefield) return;

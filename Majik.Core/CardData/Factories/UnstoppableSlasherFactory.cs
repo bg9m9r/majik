@@ -8,6 +8,7 @@ using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Primitives;
+using Majik.Core.Services;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -180,7 +181,7 @@ public static class UnstoppableSlasherFactory
                 // CR 122.1 / CR 122.1g — two stun counters on the returned
                 // permanent. (Honoured by TurnDriver.UntapStep's untap
                 // replacement.)
-                card.Counters.Add(CounterType.Stun, StunCountersOnReturn);
+                CountersService.Add(card, CounterType.Stun, StunCountersOnReturn);
 
                 // "tapped" — CR 701.20a. Tap after re-entering the battlefield.
                 Fx.Tap(card);

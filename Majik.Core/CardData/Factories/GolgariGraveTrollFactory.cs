@@ -6,6 +6,7 @@ using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Keywords;
 using Majik.Core.Players;
+using Majik.Core.Services;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -104,7 +105,7 @@ public static class GolgariGraveTrollFactory
                 var creatureCount = controller.Zones.Graveyard.GetCards()
                     .Count(c => c.HasType(CardType.Creature));
                 if (creatureCount <= 0) return;
-                card.Counters.Add(CounterType.PlusOnePlusOne, creatureCount);
+                CountersService.Add(card, CounterType.PlusOnePlusOne, creatureCount);
             });
 
         var etbTrigger = new TriggeredAbility(

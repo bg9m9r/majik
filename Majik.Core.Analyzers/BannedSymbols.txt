@@ -5,9 +5,8 @@
 
 // --- Counters (CR 122, 614) --------------------------------------------------
 M:Majik.Core.Counters.CounterCollection.Add(Majik.Core.Counters.CounterType,System.Int32);Use CountersService.Add, which applies the replacement bus and announces the counters (CR 614, 122.6)
-M:Majik.Core.Primitives.Fx.PlaceCounter(Majik.Core.Cards.Permanent,Majik.Core.Counters.CounterType,System.Int32);Use CountersService.Add, passing the event bus (PlaceCounter announces no counters, CR 122.6)
-M:Majik.Core.Counters.CounterCollection.Remove(Majik.Core.Counters.CounterType,System.Int32);Use Fx.RemoveCounter
-M:Majik.Core.Counters.CounterCollection.Clear;Use Fx.RemoveCounter for each kind (Clear is the zone pipeline's new-object reset, CR 122.2)
+M:Majik.Core.Counters.CounterCollection.Remove(Majik.Core.Counters.CounterType,System.Int32);Use CountersService.Remove (CR 122.1)
+M:Majik.Core.Counters.CounterCollection.Clear;Use CountersService.RemoveAll (Clear is also the zone pipeline's new-object reset, CR 122.2)
 M:Majik.Core.Players.Player.CommitCounters(Majik.Core.Counters.CounterType,System.Int32);Use PlayerCountersService.Add or Player.AddCounters
 
 // --- Damage (CR 120, 614, 615) -----------------------------------------------

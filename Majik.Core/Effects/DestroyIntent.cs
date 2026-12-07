@@ -10,4 +10,15 @@ namespace Majik.Core.Effects;
 /// (returns null), the destroy is replaced by the regeneration shield's
 /// "tap + remove damage + remove from combat" sub-effect.
 /// </summary>
-public sealed record DestroyIntent(Permanent Target);
+public sealed record DestroyIntent(Permanent Target) : IReplaceableEvent
+{
+    Majik.Core.Players.Player? IReplaceableEvent.AffectedPlayer => Target.Controller ?? Target.Owner;
+
+    string IReplaceableEvent.Outcome => $"{Target.Name} is destroyed";
+
+    string IReplaceableEvent.CancelledOutcome => $"{Target.Name} is not destroyed";
+
+    int IReplaceableEvent.Preference => 0;
+
+    int IReplaceableEvent.CancelledPreference => 1;
+}

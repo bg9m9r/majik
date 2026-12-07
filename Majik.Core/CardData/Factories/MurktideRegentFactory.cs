@@ -4,6 +4,7 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Services;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -140,7 +141,7 @@ public static class MurktideRegentFactory
                 var totalCounters = delveCount + (etbExiled ? 1 : 0);
                 if (totalCounters > 0)
                 {
-                    card.Counters.Add(
+                    CountersService.Add(card,
                         Majik.Core.Counters.CounterType.PlusOnePlusOne,
                         totalCounters);
                 }

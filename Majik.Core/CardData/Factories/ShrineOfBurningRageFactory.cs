@@ -9,6 +9,7 @@ using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
+using Majik.Core.Services;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 
@@ -143,7 +144,7 @@ public static class ShrineOfBurningRageFactory
         void AddChargeCounter()
         {
             if (shrine.Zone != ZoneType.Battlefield) return;
-            shrine.Counters.Add(CounterType.Charge, 1);
+            CountersService.Add(shrine, CounterType.Charge, 1);
         }
 
         // CR 500.4 — "At the beginning of your upkeep".

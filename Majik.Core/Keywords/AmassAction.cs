@@ -51,7 +51,7 @@ public static class AmassAction
         }
 
         // CR 701.49c: put N +1/+1 counters on that creature.
-        army.Counters.Add(CounterType.PlusOnePlusOne, count);
+        CountersService.Add(army, CounterType.PlusOnePlusOne, count);
 
         return army;
     }

@@ -8,6 +8,7 @@ using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
+using Majik.Core.Services;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -125,7 +126,7 @@ public static class SolitarySanctuaryFactory
                 // stun counter. Fx.Tap no-ops if already tapped (CR 701.21a),
                 // which also suppresses the redundant tap event.
                 Fx.Tap(target, causedBy: card.Controller ?? owner);
-                target.Counters.Add(CounterType.Stun, StunCountersPlaced);
+                CountersService.Add(target, CounterType.Stun, StunCountersPlaced);
             });
 
         etbTrigger = new TriggeredAbility(
@@ -191,7 +192,7 @@ public static class SolitarySanctuaryFactory
                 if (!target.HasType(CardType.Creature)) return;
 
                 // CR 122.1 — one +1/+1 counter.
-                target.Counters.Add(CounterType.PlusOnePlusOne, PlusOnePlusOneCountersPlaced);
+                CountersService.Add(target, CounterType.PlusOnePlusOne, PlusOnePlusOneCountersPlaced);
             });
 
         payoffTrigger = new TriggeredAbility(

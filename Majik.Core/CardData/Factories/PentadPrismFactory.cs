@@ -134,6 +134,6 @@ public static class PentadPrismFactory
     private static void RemoveOneChargeCounter(Artifact prism)
     {
         if (prism.Counters.Count(CounterType.Charge) <= 0) return;
-        prism.Counters.Remove(CounterType.Charge, 1);
+        CountersService.Remove(prism, CounterType.Charge, 1);
     }
 }

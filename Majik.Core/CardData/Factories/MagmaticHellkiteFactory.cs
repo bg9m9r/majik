@@ -238,7 +238,7 @@ public static class MagmaticHellkiteFactory
                 // CR 701.18 — onto the battlefield tapped.
                 if (!perm.IsTapped) perm.Tap();
                 // CR 122.1c — with one stun counter on it.
-                perm.Counters.Add(CounterType.Stun, StunCountersPlaced);
+                CountersService.Add(perm, CounterType.Stun, StunCountersPlaced);
             }
         }
 

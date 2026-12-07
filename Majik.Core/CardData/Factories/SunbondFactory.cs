@@ -7,6 +7,7 @@ using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Game;
 using Majik.Core.Players;
+using Majik.Core.Services;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -166,7 +167,7 @@ public static class SunbondFactory
                 if (card.CurrentOrLastKnown.AttachedTo is not Creature enchanted) return;
                 if (enchanted.Zone != ZoneType.Battlefield) return;
 
-                enchanted.Counters.Add(CounterType.PlusOnePlusOne, amount);
+                CountersService.Add(enchanted, CounterType.PlusOnePlusOne, amount);
             });
 
         var lifegainTrigger = new TriggeredAbility(

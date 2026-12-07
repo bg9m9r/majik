@@ -339,6 +339,13 @@ public sealed class NarsetDrawRestrictionEffect
 /// </summary>
 public sealed class NarsetDrawRestrictionReplacement : IReplacementEffect<DrawCardIntent>
 {
+    /// <summary>A "can't" only for a draw past the limit (CR 614.17); below it
+    /// the draw is just counted.</summary>
+    public bool IsProhibition => _drawsThisTurn >= NarsetParterOfVeilsFactory.MaxDrawsPerTurnForOpponents;
+
+    public DrawCardIntent? Preview(DrawCardIntent intent, IReadOnlyList<object> history) =>
+        IsProhibition ? null : intent;
+
     private readonly Player _affected;
     private int _drawsThisTurn;
 

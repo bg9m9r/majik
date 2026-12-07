@@ -22,12 +22,29 @@ namespace Majik.Core.Effects;
 /// soak passes through a reduced-amount copy.
 /// </summary>
 public sealed class PreventNextNDamageToCreatureShield
-    : IDamagePrevention, IEndOfTurnExpirable
+    : IDamagePrevention, IEndOfTurnExpirable, IReplacementSource
 {
+    /// <inheritdoc />
+    public ICard? Source { get; }
+
+    /// <summary>CR 616.1 — two shields that both apply are used up
+    /// differently by each order, so an order says how much of this one it
+    /// uses.</summary>
+    public string? Instead(DamageIntent intent) =>
+        $"{Source?.Name ?? "a shield"} prevents {Math.Min(RemainingPool, intent.Amount)}";
+
+    /// <summary>What the shield would let through; none of it is used up.</summary>
+    public DamageIntent? Preview(DamageIntent intent, IReadOnlyList<object> history)
+    {
+        var remaining = intent.Amount - Math.Min(RemainingPool, intent.Amount);
+        return remaining == 0 ? null : intent with { Amount = remaining };
+    }
+
     private readonly Permanent _protected;
 
-    public PreventNextNDamageToCreatureShield(Permanent protectedCreature, int amount)
+    public PreventNextNDamageToCreatureShield(Permanent protectedCreature, int amount, ICard? source = null)
     {
+        Source = source;
         _protected = protectedCreature ?? throw new ArgumentNullException(nameof(protectedCreature));
         if (amount < 0) throw new ArgumentOutOfRangeException(nameof(amount));
         RemainingPool = amount;

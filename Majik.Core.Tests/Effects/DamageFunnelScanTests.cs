@@ -102,7 +102,6 @@ public sealed class DamageFunnelScanTests
     private static readonly HashSet<string> MayBuildDamageEvent = new(StringComparer.Ordinal)
     {
         "Effects/DamageFunnel.cs",
-        "Combat/CombatDamageAssigner.cs",
     };
 
     [Fact]

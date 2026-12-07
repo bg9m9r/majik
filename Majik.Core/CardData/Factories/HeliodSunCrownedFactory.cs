@@ -7,6 +7,7 @@ using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Services;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -219,7 +220,7 @@ public static class HeliodSunCrownedFactory
                 if (!target.HasType(CardType.Creature)
                     && !target.HasType(CardType.Enchantment)) return;
 
-                target.Counters.Add(CounterType.PlusOnePlusOne, 1);
+                CountersService.Add(target, CounterType.PlusOnePlusOne, 1);
             });
 
         lifegainTrigger = new TriggeredAbility(

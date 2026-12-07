@@ -212,7 +212,7 @@ public static class FelidarRetreatFactory
         foreach (var creature in creatures)
         {
             // CR 122 — put a +1/+1 counter on each.
-            creature.Counters.Add(CounterType.PlusOnePlusOne, 1);
+            CountersService.Add(creature, CounterType.PlusOnePlusOne, 1);
 
             // CR 702.21 / CR 613.1f Layer 6 — grant vigilance until end of turn
             // (CR 514.2 cleanup expiry). Read back by

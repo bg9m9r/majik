@@ -9,6 +9,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.Targeting;
 using Majik.Core.Zones;
 using Majik.Core.Primitives;
+using Majik.Core.Services;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -326,7 +327,7 @@ public static class GlissaSunslayerFactory
             if (remaining <= 0) break;
             var have = permanent.Counters.Count(type);
             var take = Math.Min(have, remaining);
-            permanent.Counters.Remove(type, take);
+            CountersService.Remove(permanent, type, take);
             remaining -= take;
         }
     }

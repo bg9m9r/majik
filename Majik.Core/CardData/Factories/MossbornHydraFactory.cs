@@ -5,6 +5,7 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Counters;
 using Majik.Core.Effects;
 using Majik.Core.Players;
+using Majik.Core.Services;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -136,7 +137,7 @@ public static class MossbornHydraFactory
             {
                 var current = card.Counters.Count(CounterType.PlusOnePlusOne);
                 if (current > 0)
-                    card.Counters.Add(CounterType.PlusOnePlusOne, current);
+                    CountersService.Add(card, CounterType.PlusOnePlusOne, current);
             });
 
         var landfallTrigger = new TriggeredAbility(

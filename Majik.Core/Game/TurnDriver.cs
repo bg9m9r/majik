@@ -842,7 +842,7 @@ public sealed class TurnDriver
                 // CounterCollection); no untap event fires.
                 if (card.Counters.Count(Majik.Core.Counters.CounterType.Stun) > 0)
                 {
-                    card.Counters.Remove(Majik.Core.Counters.CounterType.Stun, 1);
+                    CountersService.Remove(card, Majik.Core.Counters.CounterType.Stun, 1);
                 }
                 else
                 {
@@ -866,7 +866,7 @@ public sealed class TurnDriver
         {
             if (extra.Counters.Count(Majik.Core.Counters.CounterType.Stun) > 0)
             {
-                extra.Counters.Remove(Majik.Core.Counters.CounterType.Stun, 1);
+                CountersService.Remove(extra, Majik.Core.Counters.CounterType.Stun, 1);
             }
             else
             {

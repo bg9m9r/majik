@@ -149,7 +149,7 @@ public static class KrenkoTinStreetKingpinFactory
                 // CR 608.2 — left-to-right. Step 1: put a +1/+1 counter on
                 // Krenko. With ActiveEffects bound this raises power (a 1/2
                 // becomes a 2/3) BEFORE the token count is read.
-                card.Counters.Add(CounterType.PlusOnePlusOne); // CR 122
+                CountersService.Add(card, CounterType.PlusOnePlusOne); // CR 122
 
                 // CR 608.2 — Step 2: "a number of ... tokens equal to
                 // Krenko's power". Read CURRENT power (post-counter), snapshot

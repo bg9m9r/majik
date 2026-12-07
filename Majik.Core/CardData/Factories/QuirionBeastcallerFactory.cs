@@ -5,6 +5,7 @@ using Majik.Core.Counters;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
+using Majik.Core.Services;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -135,7 +136,7 @@ public static class QuirionBeastcallerFactory
                 var n = (card.LastKnown?.Counters ?? card.Counters).Count(CounterType.PlusOnePlusOne);
                 if (n <= 0) return;
 
-                Fx.PlaceCounter(target, CounterType.PlusOnePlusOne, n);
+                CountersService.Add(target, CounterType.PlusOnePlusOne, n);
             });
 
         diesTrigger = new TriggeredAbility(

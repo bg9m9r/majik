@@ -362,7 +362,7 @@ public class AdditionalCost : ICost, IBusAwareCost
                 // routing, unlike the placement side in AddCounterCost).
                 if (_costParameter is Cards.Permanent bearer && _counterType != null)
                 {
-                    bearer.Counters.Remove(_counterType, _counterAmount);
+                    CountersService.Remove(bearer, _counterType, _counterAmount);
                 }
                 break;
         }

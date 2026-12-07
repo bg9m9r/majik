@@ -233,7 +233,7 @@ public static class InsidiousRootsFactory
                      .Where(p => p.Zone == ZoneType.Battlefield
                                  && p.HasSubtype(CardSubtype.Plant)))
         {
-            Fx.PlaceCounter(plant, CounterType.PlusOnePlusOne, 1);
+            CountersService.Add(plant, CounterType.PlusOnePlusOne, 1);
         }
     }
 

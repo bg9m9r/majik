@@ -9,6 +9,7 @@ using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
+using Majik.Core.Services;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -137,7 +138,7 @@ public static class FloodpitsDrownerFactory
 
                 // CR 701.20 — tap. CR 122.1c — put one stun counter on it.
                 Fx.Tap(target);
-                target.Counters.Add(CounterType.Stun, StunCountersPlaced);
+                CountersService.Add(target, CounterType.Stun, StunCountersPlaced);
             });
 
         etbTrigger = new TriggeredAbility(

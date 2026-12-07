@@ -1,6 +1,7 @@
 using Majik.Core.Cards;
 using Majik.Core.Counters;
 using Majik.Core.Players;
+using Majik.Core.Services;
 
 namespace Majik.Core.Costs;
 
@@ -48,6 +49,6 @@ public sealed class RemovePlusOnePlusOneCounterCost : ICost, IRebindableCost
         if (!CanPay(player))
             throw new InvalidOperationException(
                 $"Cannot pay counter cost: {_source.Name} has fewer than {Amount} +1/+1 counters.");
-        _source.Counters.Remove(CounterType.PlusOnePlusOne, Amount);
+        CountersService.Remove(_source, CounterType.PlusOnePlusOne, Amount);
     }
 }

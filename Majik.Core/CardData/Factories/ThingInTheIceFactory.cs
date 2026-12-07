@@ -6,6 +6,7 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Counters;
 using Majik.Core.Domain.DomainEvents;
 using Majik.Core.Players;
+using Majik.Core.Services;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -157,7 +158,7 @@ public static class ThingInTheIceFactory
         // on it." The factory is the materialisation point, so the "enters
         // with" replacement is applied up front by seeding the counter bag
         // (same direct-seed posture as Aether Hub / Gemstone Mine).
-        card.Counters.Add(IceCounter, StartingIceCounters);
+        CountersService.Add(card, IceCounter, StartingIceCounters);
 
         // CR 603.1 — "Whenever you cast an instant or sorcery spell, remove an
         // ice counter from this creature. Then if it has no ice counters on it,
@@ -184,7 +185,7 @@ public static class ThingInTheIceFactory
 
                 // CR 122.3 — remove one ice counter (CounterCollection.Remove
                 // never goes below zero).
-                card.Counters.Remove(IceCounter);
+                CountersService.Remove(card, IceCounter);
 
                 // CR 603.2c — the "Then if …" intervening clause. Transform
                 // only when no ice counters remain (CR 701.28). Flipping the

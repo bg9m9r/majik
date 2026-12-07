@@ -40,7 +40,7 @@ namespace Majik.Core.Services;
 /// <para>
 /// CR 616.1: when two or more replacements apply and the order changes the
 /// result, the controller of the entering permanent chooses the order
-/// (<see cref="CounterReplacementOrders"/>;
+/// (<see cref="ReplacementBus.Choices{TIntent}"/>;
 /// <see cref="Players.Agents.IPlayerAgent.ChooseReplacementOrderAsync"/>).
 /// </para>
 /// </summary>
@@ -63,8 +63,7 @@ public static class EntryCounters
         {
             var add = Intent(permanent, type, amount, controller);
             if (bus == null) { placed.Add((type, amount)); continue; }
-            Keep(placed, CounterReplacementOrders.ApplyChosen(
-                bus, add, type, controller, order => Describe(add, order)));
+            Keep(placed, bus.Apply(add));
         }
         return Resolved(intent, placed);
     }
@@ -85,16 +84,7 @@ public static class EntryCounters
         {
             var add = Intent(permanent, type, amount, controller);
             if (bus == null) { placed.Add((type, amount)); continue; }
-            var options = CounterReplacementOrders.Distinct(bus, add, type);
-            var pick = 0;
-            if (options.Count > 1 && controller != null && ctx.Game != null
-                && ctx.AgentFor(controller) is { } agent)
-            {
-                var labels = options.Select(o => Describe(add, o)).ToList();
-                pick = await agent.ChooseReplacementOrderAsync(ctx.Game, labels, ctx.Ct).ConfigureAwait(false);
-                if (pick < 0 || pick >= options.Count) pick = 0;
-            }
-            Keep(placed, bus.ApplyInOrder(add, options[pick].Effects));
+            Keep(placed, await bus.ApplyAsync(add, ctx).ConfigureAwait(false));
         }
         return Resolved(intent, placed);
     }
@@ -187,8 +177,4 @@ public static class EntryCounters
             EntryCountersReplaced = true,
         };
     }
-
-    private static string Describe(CounterAddIntent add, ReplacementOrder<CounterAddIntent> order) =>
-        CounterReplacementOrders.Describe(order, add,
-            (amount, kind) => $"{add.Target.Name} enters with {amount} {kind} counter{(amount == 1 ? "" : "s")}");
 }

@@ -8,6 +8,7 @@ using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Keywords;
 using Majik.Core.Players;
+using Majik.Core.Services;
 using Majik.Core.Targeting;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
@@ -214,7 +215,7 @@ public static class PawpatchRecruitFactory
                 if (recipient == null) return;
                 if (ReferenceEquals(recipient, thatCreature)) return; // guard: must be "other"
 
-                recipient.Counters.Add(CounterType.PlusOnePlusOne); // CR 122
+                CountersService.Add(recipient, CounterType.PlusOnePlusOne); // CR 122
             });
 
         return new TriggeredAbility(

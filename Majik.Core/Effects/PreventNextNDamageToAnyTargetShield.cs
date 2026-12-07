@@ -18,13 +18,30 @@ namespace Majik.Core.Effects;
 /// order; that's the behavior here.
 /// </summary>
 public sealed class PreventNextNDamageToAnyTargetShield
-    : IDamagePrevention, IEndOfTurnExpirable
+    : IDamagePrevention, IEndOfTurnExpirable, IReplacementSource
 {
+    /// <inheritdoc />
+    public Majik.Core.Cards.ICard? Source { get; }
+
+    /// <summary>CR 616.1 — two shields that both apply are used up
+    /// differently by each order, so an order says how much of this one it
+    /// uses.</summary>
+    public string? Instead(DamageIntent intent) =>
+        $"{Source?.Name ?? "a shield"} prevents {Math.Min(RemainingPool, intent.Amount)}";
+
+    /// <summary>What the shield would let through; none of it is used up.</summary>
+    public DamageIntent? Preview(DamageIntent intent, IReadOnlyList<object> history)
+    {
+        var remaining = intent.Amount - Math.Min(RemainingPool, intent.Amount);
+        return remaining == 0 ? null : intent with { Amount = remaining };
+    }
+
     /// <summary>Damage points still available to prevent.</summary>
     public int RemainingPool { get; private set; }
 
-    public PreventNextNDamageToAnyTargetShield(int amount)
+    public PreventNextNDamageToAnyTargetShield(int amount, Majik.Core.Cards.ICard? source = null)
     {
+        Source = source;
         if (amount < 0) throw new ArgumentOutOfRangeException(nameof(amount));
         RemainingPool = amount;
     }

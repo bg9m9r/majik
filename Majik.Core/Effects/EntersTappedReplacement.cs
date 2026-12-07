@@ -15,8 +15,10 @@ namespace Majik.Core.Effects;
 /// need their own binder/replacement — see <see cref="ShockLandReplacement"/>
 /// for the shock-land variant.
 /// </summary>
-public sealed class EntersTappedReplacement : IReplacementEffect<ZoneMoveIntent>
+public sealed class EntersTappedReplacement : IReplacementEffect<ZoneMoveIntent>, IReplacementSource
 {
+    Majik.Core.Cards.ICard? IReplacementSource.Source => _card;
+
     private readonly ICard _card;
 
     public EntersTappedReplacement(ICard card)

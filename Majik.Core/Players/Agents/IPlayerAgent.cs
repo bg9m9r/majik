@@ -452,13 +452,13 @@ public interface IPlayerAgent
     }
 
     /// <summary>
-    /// #4425 / #4428 — CR 616.1: two or more replacement effects apply to the
-    /// same event affecting this player or a permanent they control (counters
-    /// being put, including those a permanent enters with, CR 122.6), and the
-    /// order changes the result.
+    /// #4425 / #4618 — CR 616.1: two or more replacement effects apply to the
+    /// same event affecting this player or an object they control (damage,
+    /// counters being put, a zone change, life gained, tokens created, ...), and
+    /// the order changes what happens.
     /// <paramref name="orders"/> describes each distinct order and its outcome,
     /// best for this player first; the answer is its index. The default answer
-    /// is that first order, so a bot gets the number best for it; an agent
+    /// is that first order, so a bot gets the result best for it; an agent
     /// that asks a person (<c>RemoteAgent</c>) overrides it.
     /// </summary>
     Task<int> ChooseReplacementOrderAsync(

@@ -175,7 +175,7 @@ public static class ModularFactory
     {
         ArgumentNullException.ThrowIfNull(card);
         if (n <= 0) return;
-        card.Counters.Add(CounterType.PlusOnePlusOne, n);
+        CountersService.Add(card, CounterType.PlusOnePlusOne, n);
     }
 
     private static bool IsArtifactCreatureOnTheBattlefield(Permanent c, Permanent self) =>

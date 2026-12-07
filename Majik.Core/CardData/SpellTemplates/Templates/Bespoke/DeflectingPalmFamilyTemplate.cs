@@ -115,7 +115,7 @@ public sealed class DeflectingPalmFamilyTemplate : ISpellTemplate
             EffectFactory: _ => new IEffect[] { new Effect("deflecting-palm-family", () =>
             {
                 var onPrevent = BuildRider(riderKind, caster, (object?)ctx.Card ?? caster);
-                bus.Register(new PreventNextDamageFromChosenSourceShield(caster, onPrevent));
+                bus.Register(new PreventNextDamageFromChosenSourceShield(caster, onPrevent, ctx.Card));
             }) });
     }
 

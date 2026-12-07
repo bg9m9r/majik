@@ -4,6 +4,7 @@ using Majik.Core.Cards;
 using Majik.Core.Counters;
 using Majik.Core.Game;
 using Majik.Core.Players.Agents;
+using Majik.Core.Services;
 
 namespace Majik.Core.CardData.SpellTemplates.Templates.Bespoke;
 
@@ -59,8 +60,8 @@ public sealed class LoreCounterOnSagaTemplate : ISpellTemplate
                     {
                         if (target is not Permanent { SagaState: { } saga } perm) return;
                         if (!ReferenceEquals(perm.Controller, caster)) return;
-                        if (put) saga.AdvanceAndChapter();
-                        else if (saga.LoreCounters > 0) perm.Counters.Remove(CounterType.Loyalty, 1);
+                        if (put) saga.AdvanceAndChapter(byEffect: true);
+                        else if (saga.LoreCounters > 0) CountersService.Remove(perm, CounterType.Loyalty, 1);
                     }),
                 };
             });

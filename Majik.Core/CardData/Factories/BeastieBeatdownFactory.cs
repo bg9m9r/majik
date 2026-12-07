@@ -8,6 +8,7 @@ using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
+using Majik.Core.Services;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -48,7 +49,7 @@ namespace Majik.Core.CardData.Factories;
 /// <see cref="Cards.Types.CardType"/> values, reused by Tarmogoyf / Unholy Heat
 /// / Shifting Woodland). When active, two <see cref="CounterType.PlusOnePlusOne"/>
 /// counters are placed on the controlled creature via
-/// <see cref="Fx.PlaceCounter"/> BEFORE the damage step — so the boosted power
+/// <see cref="Majik.Core.Services.CountersService.Add"/> BEFORE the damage step — so the boosted power
 /// is what deals damage (CR 122.1 / the printed order: counters, then damage).
 ///
 /// ## One-sided damage (NOT a fight — CR 120 / 701.13)
@@ -178,7 +179,7 @@ public static class BeastieBeatdownFactory
         if (controller != null && UnholyHeatFactory.IsDeliriumActive(controller))
         {
             // CR 122.1 — put two +1/+1 counters on the creature you control.
-            Fx.PlaceCounter(mine, CounterType.PlusOnePlusOne, DeliriumCounters);
+            CountersService.Add(mine, CounterType.PlusOnePlusOne, DeliriumCounters);
         }
 
         // CR 608.2b — the opponent's creature must still be a creature on the

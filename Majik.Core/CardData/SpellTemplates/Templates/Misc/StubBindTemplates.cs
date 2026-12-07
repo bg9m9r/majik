@@ -8,6 +8,7 @@ using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
+using Majik.Core.Services;
 
 namespace Majik.Core.CardData.SpellTemplates.Templates.Misc;
 
@@ -242,7 +243,7 @@ public sealed class PlusOneCounterEachYouControlTemplate : ISpellTemplate
             {
                 foreach (var c in caster.Zones.Battlefield.GetCards().Creatures())
                 {
-                    c.Counters.Add(Majik.Core.Counters.CounterType.PlusOnePlusOne, 1);
+                    CountersService.Add(c, Majik.Core.Counters.CounterType.PlusOnePlusOne, 1);
                 }
             }) });
     }

@@ -133,7 +133,7 @@ public static class TwitchingDollFactory
                 additionalCostPayer: ManaAbilityCosts.Declared(new ManaAbilityCost(Other: "Puts a nest counter on it"), _ =>
                 {
                     if (doll.Zone != ZoneType.Battlefield) return;
-                    doll.Counters.Add(CounterType.Nest, 1); // CR 122
+                    CountersService.Add(doll, CounterType.Nest, 1); // CR 122
                 })));
         }
 

@@ -171,8 +171,10 @@ public static class AngerOfTheGodsFactory
 /// (CR 700.3). EOT-expirable per CR 514.2.
 /// </summary>
 public sealed class AngerOfTheGodsExileInsteadReplacement
-    : IReplacementEffect<ZoneMoveIntent>, IEndOfTurnExpirable
+    : IReplacementEffect<ZoneMoveIntent>, IEndOfTurnExpirable, IReplacementSource
 {
+    string? IReplacementSource.SourceName => "Anger of the Gods";
+
     // CR 400.7 — "that creature" is the object that was dealt damage: each
     // is recorded with its zone-change count, so the same card back on the
     // battlefield (flickered, or returned by undying) is a new object the

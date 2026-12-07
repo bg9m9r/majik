@@ -59,6 +59,15 @@ namespace Majik.Core.Effects;
 /// </summary>
 public sealed class InfectDamageReplacement : IReplacementEffect<DamageIntent>
 {
+    public DamageIntent? Preview(DamageIntent intent, IReadOnlyList<object> history) =>
+        Instead(intent) is null ? intent : null;
+
+    public string? Instead(DamageIntent intent) =>
+        intent.Amount <= 0 ? null
+        : intent.TargetPlayer is not null ? "as poison counters instead"
+        : intent.TargetCreature is not null ? "as -1/-1 counters instead"
+        : null;
+
     /// <summary>The keyword marker scanned on the damage source. Matches
     /// the literal stamped by <see cref="KeywordAbility"/> and the
     /// continuous-effect layer (<c>chars.Keywords.Add("Infect")</c>).</summary>

@@ -140,7 +140,7 @@ public static class UmezawasJitteFactory
             () =>
             {
                 if (card.Zone != ZoneType.Battlefield) return;
-                card.Counters.Add(CounterType.Charge, 2);
+                CountersService.Add(card, CounterType.Charge, 2);
             });
 
         var combatTrigger = new TriggeredAbility(

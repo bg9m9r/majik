@@ -272,8 +272,15 @@ public sealed class VoidwalkerState
 /// <see cref="ReplacementBus"/> and consulted by <see cref="Services.ZoneService"/>
 /// on every move.
 /// </summary>
-public sealed class VoidwalkerExileReplacement : IReplacementEffect<ZoneMoveIntent>
+public sealed class VoidwalkerExileReplacement : IReplacementEffect<ZoneMoveIntent>, IReplacementSource
 {
+    Majik.Core.Cards.ICard? IReplacementSource.Source => _voidwalker;
+
+    public ZoneMoveIntent? Preview(ZoneMoveIntent intent, IReadOnlyList<object> history) =>
+        intent with { ToZone = ZoneType.Exile };
+
+    public string? Instead(ZoneMoveIntent intent) => "with a void counter";
+
     private readonly Card _voidwalker;
     private readonly VoidwalkerState _state;
 
@@ -285,6 +292,9 @@ public sealed class VoidwalkerExileReplacement : IReplacementEffect<ZoneMoveInte
 
     public bool OneShot => false;
     public object? Tag => this;
+
+    /// <summary>The void-counter record this replacement writes.</summary>
+    public VoidwalkerState State => _state;
 
     public bool Applies(ZoneMoveIntent intent, IReadOnlyList<object> history)
     {

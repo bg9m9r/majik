@@ -27,7 +27,7 @@ namespace Majik.Core.CardData.Factories;
 ///   over <see cref="SpellCastEvent"/> fires whenever the controller casts
 ///   an instant/sorcery whose name matches a card in their graveyard. On
 ///   resolve we place one <see cref="CounterType.Quest"/> counter on the
-///   source via <see cref="Majik.Core.Primitives.Fx.PlaceCounter"/>. The
+///   source via <see cref="Majik.Core.Services.CountersService.Add"/>. The
 ///   printed "you may" is taken automatically (no opt-out prompt) — same
 ///   posture as other "you may" tutor / counter-accumulation v1
 ///   implementations (see <see cref="GoblinEngineerFactory"/>'s ETB tutor).
@@ -133,7 +133,7 @@ public static class PyromancerAscensionFactory
             {
                 // The counter goes on this enchantment: none once it has left.
                 if (card.Zone != ZoneType.Battlefield) return;
-                Majik.Core.Primitives.Fx.PlaceCounter(card, CounterType.Quest, 1);
+                Majik.Core.Services.CountersService.Add(card, CounterType.Quest, 1);
             });
 
         var questTrigger = new TriggeredAbility(

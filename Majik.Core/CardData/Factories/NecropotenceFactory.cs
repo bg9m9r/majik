@@ -266,8 +266,10 @@ public sealed record NecropotenceWiring(
 /// hand→graveyard zone-move funnel that the engine uses for discards
 /// (there is no dedicated DiscardEvent in v1).
 /// </summary>
-public sealed class NecropotenceDiscardExileReplacement : IReplacementEffect<ZoneMoveIntent>
+public sealed class NecropotenceDiscardExileReplacement : IReplacementEffect<ZoneMoveIntent>, IReplacementSource
 {
+    Majik.Core.Cards.ICard? IReplacementSource.Source => _necropotence;
+
     private readonly Enchantment _necropotence;
 
     public NecropotenceDiscardExileReplacement(Enchantment necropotence)

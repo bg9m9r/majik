@@ -117,7 +117,7 @@ public static class InquisitorsFlailFactory
                     intent.IsCombatDamage
                     && card.Zone == ZoneType.Battlefield
                     && card.AttachedTo is { } eq
-                    && ReferenceEquals(intent.Source, eq)));
+                    && ReferenceEquals(intent.Source, eq), source: card));
 
             // Target-side: "If a source would deal combat damage to
             // equipped creature, it deals double that damage instead."
@@ -127,7 +127,7 @@ public static class InquisitorsFlailFactory
                     && card.Zone == ZoneType.Battlefield
                     && card.AttachedTo is { } eq
                     && intent.TargetCreature is not null
-                    && ReferenceEquals(intent.TargetCreature, eq)));
+                    && ReferenceEquals(intent.TargetCreature, eq), source: card));
         }
 
         return card;

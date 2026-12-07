@@ -133,6 +133,9 @@ public static class SuperiorSpiderManFactory
     /// </summary>
     private sealed class MindSwapReplacement : IReplacementEffect<ZoneMoveIntent>
     {
+        // What it copies changes the object, not the move.
+        public ZoneMoveIntent? Preview(ZoneMoveIntent intent, IReadOnlyList<object> history) => intent;
+
         private readonly Creature _card;
         private readonly ContinuousEffectsService _effects;
 

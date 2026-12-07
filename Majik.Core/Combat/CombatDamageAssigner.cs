@@ -1,5 +1,5 @@
 using Majik.Core.Cards;
-using Majik.Core.Domain.DomainEvents;
+using Majik.Core.Effects;
 using Majik.Core.Events;
 
 namespace Majik.Core.Combat;
@@ -115,54 +115,29 @@ public sealed class CombatDamageAssigner
     private static int CalculateLethalDamage(Permanent creature, bool hasDeathtouch)
         => hasDeathtouch ? 1 : creature.GetEffectiveToughness();
 
+    // CR 510.2, 120 — every amount goes through the one damage funnel, so
+    // prevention and replacement effects, deathtouch and lifelink apply, and
+    // the funnel announces it.
     private void Resolve(Combat combat, bool isFirstStrike)
     {
+        void Deal(object target, int amount, Permanent source) => DamageFunnel.Deal(
+            target, amount, source: source, combat: true, events: _eventBus, firstStrike: isFirstStrike);
+
         foreach (var attacker in combat.Attackers)
         {
             foreach (var blocker in attacker.Blockers)
             {
-                if (blocker.AssignedDamage > 0)
-                {
-                    blocker.Creature.MarkDamage(blocker.AssignedDamage);
-                    _eventBus?.Publish(new CombatDamageDealtEvent(
-                        attacker.Creature, blocker.Creature, blocker.AssignedDamage, isFirstStrike));
-                }
+                if (blocker.AssignedDamage > 0) Deal(blocker.Creature, blocker.AssignedDamage, attacker.Creature);
             }
 
             int targetDamage = attacker.AssignedDamage - attacker.Blockers.Sum(b => b.AssignedDamage);
-            if (targetDamage > 0)
-            {
-                if (attacker.TargetPlayer != null)
-                {
-                    // CR 120.3 — record damage (Bloodthirst etc.) then life loss.
-                    attacker.TargetPlayer.RecordDamageDealt(targetDamage);
-                    attacker.TargetPlayer.LoseLife(targetDamage);
-                    _eventBus?.Publish(new CombatDamageDealtEvent(
-                        attacker.Creature, attacker.TargetPlayer, targetDamage, isFirstStrike));
-                }
-                else if (attacker.TargetPlaneswalker != null)
-                {
-                    // CR 120.3 / 306.7 — combat damage to a (real or effective)
-                    // planeswalker removes loyalty. RecordDamageDealt stamps the
-                    // "dealt damage this turn" flag; RemoveTransientLoyalty
-                    // routes to the real PW's loyalty field OR the transient
-                    // body of a flipped creature-front DFC (CR 711).
-                    attacker.TargetPlaneswalker.RecordDamageDealt(targetDamage);
-                    attacker.TargetPlaneswalker.RemoveTransientLoyalty(targetDamage);
-                    _eventBus?.Publish(new CombatDamageDealtEvent(
-                        attacker.Creature, attacker.TargetPlaneswalker, targetDamage, isFirstStrike));
-                }
-            }
+            object? attacked = (object?)attacker.TargetPlayer ?? attacker.TargetPlaneswalker;
+            if (targetDamage > 0 && attacked != null) Deal(attacked, targetDamage, attacker.Creature);
 
             foreach (var blocker in attacker.Blockers)
             {
                 var blockerPower = blocker.Creature.GetEffectivePower();
-                if (blockerPower > 0)
-                {
-                    attacker.Creature.MarkDamage(blockerPower);
-                    _eventBus?.Publish(new CombatDamageDealtEvent(
-                        blocker.Creature, attacker.Creature, blockerPower, isFirstStrike));
-                }
+                if (blockerPower > 0) Deal(attacker.Creature, blockerPower, blocker.Creature);
             }
         }
     }

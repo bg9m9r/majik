@@ -136,7 +136,7 @@ public static class RoilingVortexFactory
                     // copy has its own), never one captured at build.
                     var controllerId = ctx.Controller.Id;
                     ResolvingGame.Replacements(ctx)?.Register(
-                        new CantGainLife(p => p.Id != controllerId, untilEndOfTurn: true));
+                        new CantGainLife(p => p.Id != controllerId, untilEndOfTurn: true, source: card));
                     return ValueTask.CompletedTask;
                 }),
             });

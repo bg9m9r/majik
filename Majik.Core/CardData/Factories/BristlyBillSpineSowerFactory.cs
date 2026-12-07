@@ -7,6 +7,7 @@ using Majik.Core.Counters;
 using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Services;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -146,7 +147,7 @@ public static class BristlyBillSpineSowerFactory
                 if (raw is not Permanent target || !target.IsEffectivelyCreature()) return;
                 if (target.Zone != ZoneType.Battlefield) return; // CR 608.2b
 
-                target.Counters.Add(CounterType.PlusOnePlusOne, 1);
+                CountersService.Add(target, CounterType.PlusOnePlusOne, 1);
             });
 
         landfallTrigger = new TriggeredAbility(
@@ -199,7 +200,7 @@ public static class BristlyBillSpineSowerFactory
                 foreach (var (creature, count) in creatures)
                 {
                     if (count > 0)
-                        creature.Counters.Add(CounterType.PlusOnePlusOne, count);
+                        CountersService.Add(creature, CounterType.PlusOnePlusOne, count);
                 }
             });
 

@@ -4,6 +4,7 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Counters;
 using Majik.Core.Events;
 using Majik.Core.Players;
+using Majik.Core.Services;
 using Majik.Core.ValueObjects;
 
 namespace Majik.Core.CardData.Factories;
@@ -141,7 +142,7 @@ public static class WallOfRootsFactory
             canActivateCheck: () => usedThisTurn[0] == 0,
             additionalCostPayer: ManaAbilityCosts.Declared(new ManaAbilityCost(Other: "Puts a -0/-1 counter on it"), _ =>
             {
-                card.Counters.Add(CounterType.MinusZeroMinusOne, 1);
+                CountersService.Add(card, CounterType.MinusZeroMinusOne, 1, byEffect: false); // a cost (CR 614.16)
                 usedThisTurn[0] = 1;
             }),
             tapsAsCost: false));

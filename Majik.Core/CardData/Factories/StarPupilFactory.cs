@@ -7,6 +7,7 @@ using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
+using Majik.Core.Services;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -51,7 +52,7 @@ namespace Majik.Core.CardData.Factories;
 ///   card's <see cref="Card.Counters"/> bag at resolution time
 ///   (last-known-information, CR 608.2g — the counters persist on the card object
 ///   until the next cleanup step per CR 514.2). Each counter type is placed on
-///   the target via <see cref="Fx.PlaceCounter"/>.
+///   the target via <see cref="Majik.Core.Services.CountersService.Add"/>.
 ///
 /// ## Targeting
 /// Single MANDATORY target creature the controller controls (MinTargets = 1,
@@ -145,11 +146,11 @@ public static class StarPupilFactory
                 // CR 608.2g — last-known-information snapshot of the dying card's
                 // counter bag. Move every counter type 1:1 onto the target
                 // (CR 122 / CR 700.4 — "its counters", any kind). Snapshot first:
-                // PlaceCounter mutates target.Counters, not card.Counters, but a
+                // The add changes target.Counters, not card.Counters, but a
                 // defensive copy keeps the enumeration stable.
                 foreach (var (type, amount) in (card.LastKnown?.Counters ?? card.Counters).All.ToList())
                 {
-                    Fx.PlaceCounter(target, type, amount);
+                    CountersService.Add(target, type, amount);
                 }
             });
 

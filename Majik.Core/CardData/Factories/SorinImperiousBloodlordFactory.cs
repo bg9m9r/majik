@@ -7,6 +7,7 @@ using Majik.Core.Counters;
 using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Primitives;
+using Majik.Core.Services;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -45,7 +46,7 @@ namespace Majik.Core.CardData.Factories;
 ///   "Lifelink" (both Layer 6, expiring at cleanup — CR 514.2) against the
 ///   creature's <see cref="Permanent.ActiveEffects"/>. If that creature is a
 ///   Vampire (CR 205.3m), a +1/+1 counter is placed on it via
-///   <see cref="Fx.PlaceCounter"/>. With no resolver wired (or no creature) the
+///   <see cref="Majik.Core.Services.CountersService.Add"/>. With no resolver wired (or no creature) the
 ///   clause no-ops; the loyalty change still applies (CR 606.3). A creature
 ///   with no <see cref="Permanent.ActiveEffects"/> service attached still gets
 ///   the Vampire counter — only the keyword grants need the layer system.
@@ -150,7 +151,7 @@ public static class SorinImperiousBloodlordFactory
 
                 // "If it's a Vampire, put a +1/+1 counter on it." (CR 205.3m).
                 if (creature.HasSubtype(CardSubtype.Vampire))
-                    Fx.PlaceCounter(creature, CounterType.PlusOnePlusOne, VampireCounterAmount);
+                    CountersService.Add(creature, CounterType.PlusOnePlusOne, VampireCounterAmount);
             },
             () => ownCreatureResolver?.Invoke()));
         // -- +1: You may sacrifice a Vampire. When you do, Sorin deals 3 damage

@@ -37,4 +37,15 @@ namespace Majik.Core.Effects;
 /// works unchanged in the unwired posture (the intent is only constructed
 /// when <see cref="Player.Replacements"/> is non-null).</para>
 /// </summary>
-public sealed record DrawCountIntent(Player Player, int Count);
+public sealed record DrawCountIntent(Player Player, int Count) : IReplaceableEvent
+{
+    Player? IReplaceableEvent.AffectedPlayer => Player;
+
+    string IReplaceableEvent.Outcome => Count > 0
+        ? $"{Player.Name} draws {Count} card{(Count == 1 ? "" : "s")}"
+        : $"{Player.Name} draws no cards";
+
+    string IReplaceableEvent.CancelledOutcome => $"{Player.Name} draws no cards";
+
+    int IReplaceableEvent.Preference => Count;
+}

@@ -155,7 +155,7 @@ public static class KrenkoBaronOfTinStreetFactory
 
                 foreach (var goblin in goblins)
                 {
-                    goblin.Counters.Add(CounterType.PlusOnePlusOne); // CR 122
+                    CountersService.Add(goblin, CounterType.PlusOnePlusOne); // CR 122
                 }
             });
 

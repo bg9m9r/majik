@@ -6,6 +6,7 @@ using Majik.Core.Counters;
 using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Services;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -199,7 +200,7 @@ public static class StormbreathDragonFactory
                 if (monstrosity.IsMonstrous) return; // CR 702.95b — self-gate
 
                 // CR 702.95a — place +1/+1 counters and mark monstrous.
-                card.Counters.Add(CounterType.PlusOnePlusOne, MonstrosityCounters);
+                CountersService.Add(card, CounterType.PlusOnePlusOne, MonstrosityCounters);
                 monstrosity.IsMonstrous = true;
 
                 // CR 603.1 — the becomes-monstrous trigger fires. There is no

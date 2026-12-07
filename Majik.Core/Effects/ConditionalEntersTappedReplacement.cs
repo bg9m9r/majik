@@ -15,8 +15,10 @@ namespace Majik.Core.Effects;
 /// (permanent enters untapped). The card itself is excluded from any
 /// "other permanents" tallies via the <c>self</c> parameter.
 /// </summary>
-public sealed class ConditionalEntersTappedReplacement : IReplacementEffect<ZoneMoveIntent>
+public sealed class ConditionalEntersTappedReplacement : IReplacementEffect<ZoneMoveIntent>, IReplacementSource
 {
+    Majik.Core.Cards.ICard? IReplacementSource.Source => _card;
+
     private readonly ICard _card;
     private readonly Func<Player, ICard, bool> _entersUntappedIf;
 

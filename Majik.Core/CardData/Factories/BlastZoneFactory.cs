@@ -8,6 +8,7 @@ using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Primitives;
+using Majik.Core.Services;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 
@@ -179,7 +180,7 @@ public static class BlastZoneFactory
                 // the routed prod build (#2551 land cleanup).
                 var x = ctx.ChosenX ?? 0;
                 if (x <= 0) return ValueTask.CompletedTask;
-                land.Counters.Add(CounterType.Charge, x);
+                CountersService.Add(land, CounterType.Charge, x);
                 return ValueTask.CompletedTask;
             });
 

@@ -1,5 +1,6 @@
 using Majik.Core.Abilities;
 using Majik.Core.Counters;
+using Majik.Core.Services;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Sagas;
@@ -36,6 +37,7 @@ public sealed class SagaState
     private readonly int _finalChapter;
     private readonly Action<int>? _onChapter;
     private readonly TriggerManager? _triggers;
+    private int _chaptersOnStack;
 
     public SagaState(Majik.Core.Cards.Permanent source, int finalChapter,
         Action<int>? onChapter = null, TriggerManager? triggers = null)
@@ -54,28 +56,41 @@ public sealed class SagaState
     /// is still on the stack (or pending). Held from the moment the chapter
     /// ability is enqueued (CR 714.2b) until it resolves; SBA defers the
     /// sacrifice (CR 704.5r) while true.</summary>
-    public bool ChapterTriggerOnStack { get; set; }
+    public bool ChapterTriggerOnStack
+    {
+        get => _chaptersOnStack > 0;
+        set => _chaptersOnStack = value ? 1 : 0;
+    }
 
     /// <summary>CR 714.2 — at beginning of pre-combat main, add a lore counter
     /// and fire the chapter trigger for the new count. When a
     /// <see cref="TriggerManager"/> was supplied the chapter ability is routed
     /// through the stack (CR 714.2b — it can be responded to); otherwise the
-    /// chapter effect runs synchronously.</summary>
-    public int AdvanceAndChapter()
+    /// chapter effect runs synchronously.
+    /// <para><paramref name="byEffect"/> is false for that turn-based action
+    /// (CR 714.3b) and true when an effect puts the counter. Chapters trigger
+    /// for the counters actually put (CR 714.2b): none when something stops
+    /// them, each crossed one when more are put.</para>
+    /// Returns the number of lore counters afterwards.</summary>
+    public int AdvanceAndChapter(bool byEffect = false)
     {
-        _source.Counters.Add(CounterType.Loyalty, 1);
-        var chapter = LoreCounters;
+        var before = LoreCounters;
+        CountersService.Add(_source, CounterType.Loyalty, 1, byEffect: byEffect);
+        var after = LoreCounters;
 
-        if (_triggers != null)
+        for (var chapter = before + 1; chapter <= after; chapter++)
         {
-            EnqueueChapterTrigger(chapter);
-        }
-        else
-        {
-            _onChapter?.Invoke(chapter);
+            if (_triggers != null)
+            {
+                EnqueueChapterTrigger(chapter);
+            }
+            else
+            {
+                _onChapter?.Invoke(chapter);
+            }
         }
 
-        return chapter;
+        return after;
     }
 
     /// <summary>CR 714.2b / 603.3 — build the chapter ability as a triggered
@@ -87,7 +102,7 @@ public sealed class SagaState
     {
         var controller = _source.Controller ?? _source.Owner!;
 
-        ChapterTriggerOnStack = true;
+        _chaptersOnStack++;
 
         var effect = new Effect(
             $"Saga chapter {chapter} ({_source.Name})",
@@ -99,7 +114,7 @@ public sealed class SagaState
                 // transforming Saga the chapter handler already cleared
                 // SagaState, so this assignment lands on a detached state and
                 // is harmless.
-                ChapterTriggerOnStack = false;
+                if (_chaptersOnStack > 0) _chaptersOnStack--;
             });
 
         var ability = new TriggeredAbility(

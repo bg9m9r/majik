@@ -66,7 +66,7 @@ public sealed class PreventNextNDamageToAnyTargetTemplate : ISpellTemplate
                 new Effect("prevent-next-n-any-target", () =>
                 {
                     if (n > 0)
-                        bus.Register(new PreventNextNDamageToAnyTargetShield(n));
+                        bus.Register(new PreventNextNDamageToAnyTargetShield(n, ctx.Card));
                 }),
             });
     }

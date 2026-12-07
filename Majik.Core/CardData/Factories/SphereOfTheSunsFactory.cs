@@ -3,6 +3,7 @@ using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
 using Majik.Core.Counters;
 using Majik.Core.Players;
+using Majik.Core.Services;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 
@@ -137,6 +138,6 @@ public static class SphereOfTheSunsFactory
     private static void RemoveOneChargeCounter(Artifact sphere)
     {
         if (sphere.Counters.Count(CounterType.Charge) <= 0) return;
-        sphere.Counters.Remove(CounterType.Charge, 1);
+        CountersService.Remove(sphere, CounterType.Charge, 1);
     }
 }
