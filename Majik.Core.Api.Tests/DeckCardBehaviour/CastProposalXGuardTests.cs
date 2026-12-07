@@ -75,6 +75,21 @@ public sealed class CastProposalXGuardTests
         wrong.Should().BeEmpty();
     }
 
+    [Theory]
+    [InlineData(1, 1)]
+    [InlineData(2, null)]
+    public void ACostThatDeclaresX_LeavesNoOtherChoice(int declared, int? expected)
+    {
+        // CR 107.3b — a Shoal's pitch cost fixes X; {X}{G}{G} is odd for X = 1.
+        var player = new Player("Bob");
+        using var scope = CastingRestrictions.PushScope();
+        CastingRestrictions.AddEvenManaValueCastBlock(new object(), player);
+        var shoal = NourishingShoalFactory.Create(player);
+        var pitch = NourishingShoalFactory.BuildAlternativeCost(declared, shoal);
+
+        Majik.Core.Costs.CostReduction.LeastAllowedX(shoal, player, pitch).Should().Be(expected);
+    }
+
     [Fact]
     public void EveryManaValueRestriction_IsPartOfTheSearchBound()
     {

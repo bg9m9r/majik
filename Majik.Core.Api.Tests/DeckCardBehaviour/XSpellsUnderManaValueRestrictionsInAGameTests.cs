@@ -42,14 +42,14 @@ public sealed class XSpellsUnderManaValueRestrictionsInAGameTests
     /// asked what he is offered and, with <paramref name="x"/>, casts
     /// <paramref name="name"/> announcing it.</summary>
     private static async Task<Result> BobCasts(
-        string[] pieces, string name, int? x = null, string? number = null, int lands = 7)
+        string[] pieces, string name, int? x = null, string? choice = null, int lands = 7)
     {
         var t = LiveTable.Create(
             new Seat(Hand: pieces, Battlefield: [.. AliceLands, .. AliceLands]),
             new Seat(Hand: [name], Battlefield: Mana.Take(lands).ToArray()));
         var cards = pieces.Select(p => t.In(t.Alice, ZoneType.Hand, p)).ToArray();
         var spell = t.In(t.Bob, ZoneType.Hand, name);
-        if (number is not null) t.PreferNames.Add(number);
+        if (choice is not null) t.PreferNames.Add(choice);
         bool? offered = null;
         PromptDto? xPrompt = null;
         var sent = false;
@@ -96,6 +96,8 @@ public sealed class XSpellsUnderManaValueRestrictionsInAGameTests
     [InlineData("Endless One", 2)]
     [InlineData("Endless One", 0)]
     [InlineData("Hydroid Krasis", 2)]
+    [InlineData("The Meathook Massacre", 0)] // {X}{B}{B}: fixed part 2
+    [InlineData("The Meathook Massacre", 2)]
     public async Task VoidWinnower_AnXThatLeavesTheManaValueEven_IsRefusedAtAnnouncement(string name, int x)
     {
         var r = await BobCasts(["Void Winnower"], name, x);
@@ -153,7 +155,7 @@ public sealed class XSpellsUnderManaValueRestrictionsInAGameTests
     [InlineData("Chalice of the Void", "0", 1, true)]
     public async Task SanctumPrelate_JudgesTheAnnouncedX(string name, string number, int x, bool legal)
     {
-        var r = await BobCasts(["Sanctum Prelate"], name, x, number);
+        var r = await BobCasts(["Sanctum Prelate"], name, x, choice: number);
 
         r.Offered.Should().BeTrue("some X avoids the chosen number");
         (r.Spell.Zone != ZoneType.Hand).Should().Be(legal);
@@ -187,10 +189,36 @@ public sealed class XSpellsUnderManaValueRestrictionsInAGameTests
     {
         // Winnower wants an odd mana value; Prelate (1) forbids noncreature 1.
         // Secure the Wastes {X}{W}: X = 0 is the number, X = 1 is even, X = 2 is legal.
-        var r = await BobCasts(["Void Winnower", "Sanctum Prelate"], "Secure the Wastes", x: 2, number: "1");
+        var r = await BobCasts(["Void Winnower", "Sanctum Prelate"], "Secure the Wastes", x: 2, choice: "1");
 
         r.Offered.Should().BeTrue();
         r.Spell.Zone.Should().Be(ZoneType.Graveyard);
+    }
+
+    // ── a named spell: no X changes the name ────────────────────────────
+
+    [Theory]
+    [InlineData("Endless One", 3)]
+    [InlineData("Hydroid Krasis", 1)]
+    public async Task ANamedXSpell_IsRefusedBeforeXIsAsked(string name, int x)
+    {
+        // Both X values are ones Void Winnower allows: only the name stops it.
+        var r = await BobCasts(["Void Winnower", "Meddling Mage"], name, x, choice: name);
+
+        r.Offered.Should().BeFalse();
+        r.XPrompt.Should().BeNull("a spell that can't be begun asks for nothing (CR 601.3)");
+        r.Spell.Zone.Should().Be(ZoneType.Hand);
+        r.Tapped.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task AnXSpellThatIsNotTheNamedOne_PassesTheNameCheckBeforeX()
+    {
+        var r = await BobCasts(["Void Winnower", "Meddling Mage"], "Endless One", x: 3, choice: "Shock");
+
+        r.Offered.Should().BeTrue();
+        r.Spell.Zone.Should().Be(ZoneType.Battlefield);
+        r.PlusOneCounters.Should().Be(3);
     }
 
     // ── no X to announce: X = 0 (CR 107.3b) ─────────────────────────────
