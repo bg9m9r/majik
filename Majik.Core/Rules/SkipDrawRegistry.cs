@@ -19,7 +19,7 @@ namespace Majik.Core.Rules;
 /// <para>
 /// The backing state is scoped per-game via an
 /// <see cref="AmbientRegistryStore{TStore}"/> /
-/// <see cref="GameRegistryScope.PushForGame"/> (same pattern as
+/// <see cref="Majik.Core.Game.Game.EnterScope"/> (same pattern as
 /// <see cref="CastingRestrictions"/>): concurrent matches see independent
 /// state, and direct-construction tests resolve a process-wide fallback so
 /// the static call sites keep working unchanged.
@@ -41,7 +41,7 @@ public static class SkipDrawRegistry
 
     private static Store Current => _ambient.Current;
 
-    /// <summary>Install a fresh per-game store. See <see cref="GameRegistryScope"/>.</summary>
+    /// <summary>Install a fresh per-game store. See <see cref="Majik.Core.Game.GameRegistries"/>.</summary>
     public static IDisposable PushScope() => _ambient.Push(new Store());
 
     /// <summary>Install a game's own store (<see cref="Majik.Core.Game.GameRegistries"/>).</summary>

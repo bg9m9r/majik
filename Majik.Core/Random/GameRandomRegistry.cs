@@ -17,7 +17,7 @@ namespace Majik.Core.Random;
 /// <para>
 /// The backing map is <b>not</b> a single process-global static. It lives in
 /// an <see cref="AmbientRegistryStore{TStore}"/> scoped per-game via
-/// <see cref="GameRegistryScope.PushForGame"/> (installed at game start in
+/// <see cref="Majik.Core.Game.Game.EnterScope"/> (installed at game start in
 /// <c>GameDriver.RunGameAsync</c>, mirroring <see cref="LogicalClockScope"/>).
 /// Concurrent matches in one process see independent maps + independent
 /// <see cref="Default"/> slots, so a tutor shuffle can never pick up another
@@ -50,7 +50,7 @@ public static class GameRandomRegistry
     /// <summary>
     /// Install a fresh per-game store as the ambient store for the current
     /// async flow until the returned scope is disposed. Used at game start so
-    /// concurrent matches are isolated. See <see cref="GameRegistryScope"/>.
+    /// concurrent matches are isolated. See <see cref="Majik.Core.Game.GameRegistries"/>.
     /// </summary>
     public static IDisposable PushScope() => _ambient.Push(new Store());
 

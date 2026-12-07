@@ -28,12 +28,12 @@ namespace Majik.Core.Rules;
 /// <para>
 /// The backing state is <b>not</b> a single process-global static. It lives
 /// in an <see cref="AmbientRegistryStore{TStore}"/> scoped per-game via
-/// <see cref="GameRegistryScope.PushForGame"/> (installed at game start in
+/// <see cref="Majik.Core.Game.Game.EnterScope"/> (installed at game start in
 /// <c>GameDriver.RunGameAsync</c> / <c>GameFacade</c>, mirroring the four
 /// player-keyed registries and the logical clock). Concurrent matches in one
 /// process see independent restriction state — token-/turn-scoped rails no
 /// longer leak across games — and a finished match's entries are reclaimed
-/// when its scope ends. Outside any game scope (direct-construction unit
+/// with its game. Outside any game scope (direct-construction unit
 /// tests) the static API resolves a process-wide fallback store, so the
 /// existing call sites keep working unchanged.
 /// </para>
@@ -295,7 +295,7 @@ public static class CastingRestrictions
     /// <summary>
     /// Install a fresh per-game store as the ambient store for the current
     /// async flow until the returned scope is disposed. Used at game start so
-    /// concurrent matches are isolated. See <see cref="GameRegistryScope"/>.
+    /// concurrent matches are isolated. See <see cref="Majik.Core.Game.GameRegistries"/>.
     /// </summary>
     public static IDisposable PushScope() => _ambient.Push(new Store());
 

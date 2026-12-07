@@ -216,7 +216,7 @@ public static class BlastZoneFactory
                 // CR 121.2). We pay the cost effectively before reading,
                 // mirroring Engineered Explosives' "sample target then
                 // sac" order.
-                var target = land.Counters.Count(CounterType.Charge);
+                var target = land.CurrentOrLastKnown.Counters.Count(CounterType.Charge);
 
                 // Sacrifice payment is a no-op stub at the engine level —
                 // move Blast Zone to its owner's graveyard here so SBAs +

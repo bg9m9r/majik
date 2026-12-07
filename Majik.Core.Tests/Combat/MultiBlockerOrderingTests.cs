@@ -108,7 +108,7 @@ public class MultiBlockerOrderingTests
 
         await RunCombat(attacker, new[] { blocker });
 
-        blocker.Damage.Should().Be(3);
+        blocker.LastKnown!.MarkedDamage.Should().Be(3);
         _bob.LifeTotal.Should().Be(20);
     }
 

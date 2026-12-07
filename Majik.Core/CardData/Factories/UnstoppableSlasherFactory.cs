@@ -177,11 +177,6 @@ public static class UnstoppableSlasherFactory
                 card.SetZone(ZoneType.Battlefield);
                 card.SetController(cardOwner);
 
-                // CR 121.2 — counters left the battlefield with the permanent;
-                // clear the bag so the intervening-if of a SECOND death reads
-                // an accurate count.
-                card.Counters.Clear();
-
                 // CR 122.1 / CR 122.1g — two stun counters on the returned
                 // permanent. (Honoured by TurnDriver.UntapStep's untap
                 // replacement.)
@@ -196,14 +191,13 @@ public static class UnstoppableSlasherFactory
 
         // interveningIf: "if it had no counters on it" (CR 603.4). ANY counter
         // type suppresses the return — broader than Undying's +1/+1-only check.
-        // Counters survive on the graveyard object, so this accurately reflects
-        // the state at death.
+        // "Had" is last known information (CR 603.10a).
         return new TriggeredAbility(
             source: card,
             controller: owner,
             condition: condition,
             effects: new IEffect[] { returnEffect },
-            interveningIf: () => !card.Counters.HasAny,
+            interveningIf: () => !(card.LastKnown?.Counters ?? card.Counters).HasAny,
             // {Battlefield, Graveyard} so SyncCardRegistration keeps the trigger
             // registered after the move and IsTriggered's zone-guard passes with
             // the creature in the graveyard (same posture as UndyingFactory).

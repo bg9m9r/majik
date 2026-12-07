@@ -1,10 +1,14 @@
 using System.Reflection;
 using FluentAssertions;
 using Majik.Core.CardData;
+using Majik.Core.Api.Tests.Simulation;
 using Majik.Core.Cards;
+using Majik.Core.Effects;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Random;
+using Majik.Core.Simulation;
 using Xunit;
 
 namespace Majik.Core.Api.Tests;
@@ -92,6 +96,81 @@ public class GameBuilderTests
 
         facade.Game.Options.LandsBuiltFromText.Should().BeEquivalentTo("Urza's Tower");
         facade.Game.Options.RouteThroughNamedFactories.Should().BeFalse();
+    }
+
+    private static SandboxGame CopyOf(GameFacade facade) => SandboxGame.From(
+        [facade.Alice, facade.Bob], new GameRandom(1), _ => new ScriptedAgent(), cardRepo: Repo);
+
+    [Fact]
+    public void ACopy_KeepsTheSourceGamesOptions_AndNoneOfItsObservers()
+    {
+        var watcher = new Watcher();
+        GameFacade facade;
+        using (LandsBuiltByDefinition.BuildFromTextFor("Urza's Tower"))
+        {
+            facade = GameFacade.Create(Setup(new GameOptions
+            {
+                RouteThroughNamedFactories = false,
+                Observers = [watcher],
+            }));
+        }
+        var seenByTheLiveGame = watcher.Seen.Count;
+
+        var copy = CopyOf(facade);
+        // A copy of the copy (the bot's frozen positions) inherits the same way.
+        var again = GameStateCloner.Clone(copy.State.Players).Players[0].Game!;
+
+        foreach (var options in new[] { copy.Game.Options, again.Options })
+        {
+            options.RouteThroughNamedFactories.Should().BeFalse();
+            options.Observers.Should().BeEmpty();
+            options.LandsBuiltFromText.Should().BeEquivalentTo("Urza's Tower")
+                .And.NotBeSameAs(facade.Game.Options.LandsBuiltFromText);
+        }
+        watcher.Seen.Should().HaveCount(seenByTheLiveGame);
+    }
+
+    /// <summary>CR 119.7 — "can't gain life" holds in a copy, and in a copy of it.</summary>
+    [Fact]
+    public void ACopyOfACopy_StillCannotGainLife()
+    {
+        var facade = GameFacade.Create(Setup(new GameOptions()));
+        facade.Replacements.Register(new LambdaReplacement<LifeGainIntent>((_, _) => true, (_, _) => null));
+
+        var again = GameStateCloner.Clone(CopyOf(facade).State.Players).Players[0];
+        again.GainLife(3);
+
+        again.LifeTotal.Should().Be(20);
+    }
+
+    [Fact]
+    public void ADetachedGame_IsWiredLikeABuiltOne_AndSeatsOnlyItsOwnPlayers()
+    {
+        var detached = GameBuilder.BuildDetached("Caster", "Other");
+
+        ServiceGraph.ShouldMatch(detached.Services, GameBuilder.Build(Setup(new GameOptions())).Services);
+        detached.Players.Should().OnlyContain(p => ReferenceEquals(p.Game, detached));
+        detached.Services.Players().Should().Equal(detached.Players);
+        detached.Services.Priority.InitializeForPhase(detached.Players[0]);
+        detached.Services.Priority.PassPriority();
+        detached.Services.Priority.CurrentPlayer.Should().BeSameAs(detached.Players[1]);
+
+        var empty = GameBuilder.BuildDetached();
+        empty.Players.Should().BeEmpty();
+        empty.Services.Priority.CurrentPlayer.Should().BeNull();
+        empty.Services.Priority.AllPlayersPassed.Should().BeFalse();
+    }
+
+    [Fact]
+    public void ACopysPriority_PassesBetweenTheCopysPlayers()
+    {
+        var copy = CopyOf(GameFacade.Create(Setup(new GameOptions())));
+        var priority = copy.Game.Services.Priority;
+
+        priority.InitializeForPhase(copy.State.Players[0]);
+        priority.PassPriority();
+
+        priority.CurrentPlayer.Should().BeSameAs(copy.State.Players[1]);
     }
 
     [Fact]

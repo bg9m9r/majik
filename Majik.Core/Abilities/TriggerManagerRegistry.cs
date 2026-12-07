@@ -27,10 +27,10 @@ namespace Majik.Core.Abilities;
 /// <para>
 /// The backing store is <b>not</b> a process-global static. It lives in an
 /// <see cref="AmbientRegistryStore{TStore}"/> scoped per-game via
-/// <see cref="GameRegistryScope.PushForGame"/> (installed at game start in
+/// <see cref="Majik.Core.Game.Game.EnterScope"/> (installed at game start in
 /// <c>GameDriver.RunGameAsync</c>, mirroring <see cref="LogicalClockScope"/>),
 /// so concurrent matches see independent managers and a finished match's
-/// manager is reclaimed when its scope ends. Outside any game scope
+/// manager is reclaimed with its game. Outside any game scope
 /// (direct-construction unit tests) the static API resolves a process-wide
 /// fallback store; tests that need a live delayed-return path register their
 /// own manager via <see cref="Set"/> and clean up with <see cref="Clear"/>.
@@ -52,7 +52,7 @@ public static class TriggerManagerRegistry
     /// <summary>
     /// Install a fresh per-game store as the ambient store for the current
     /// async flow until the returned scope is disposed. Used at game start so
-    /// concurrent matches are isolated. See <see cref="GameRegistryScope"/>.
+    /// concurrent matches are isolated. See <see cref="Majik.Core.Game.GameRegistries"/>.
     /// </summary>
     public static IDisposable PushScope() => _ambient.Push(new Store());
 

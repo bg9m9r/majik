@@ -119,7 +119,7 @@ public static class AdventuringGearFactory
             $"{CardName}: landfall — equipped creature gets +{PumpAmount}/+{PumpAmount} until end of turn",
             () =>
             {
-                if (card.AttachedTo is Creature equipped)
+                if (card.CurrentOrLastKnown.AttachedTo is Creature equipped)
                 {
                     equipped.ActiveEffects?.Register(
                         new PumpUntilEndOfTurnEffect(equipped, PumpAmount, PumpAmount));

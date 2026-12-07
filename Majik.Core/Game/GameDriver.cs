@@ -284,10 +284,9 @@ public sealed class GameDriver
                 Majik.Core.Events.EventBusRegistry.Set(p, _eventBus);
             }
             Majik.Core.Services.ZoneServiceRegistry.Set(p, _zoneService);
-            // CR 720 — take-control effects (Mindslaver's activated ability,
-            // Emrakul's cast trigger) resolve the game's registry here and call
-            // GrantControl on it.
-            Majik.Core.Players.ControlPlayerRegistryProvider.Set(p, _controlPlayers);
+            // CR 720 — ControlPlayerRegistryProvider is left unregistered, so
+            // take-control effects do nothing in a real game, as before: a bot
+            // controller faults once they work (bg9m9r/majik#4569).
             // CR 613.2 — register the live ContinuousEffectsService so effect
             // closures that install a continuous effect at resolution time
             // (Emrakul, the World Anew's cast trigger gaining control of the

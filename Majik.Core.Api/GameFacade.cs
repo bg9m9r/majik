@@ -1101,29 +1101,33 @@ public sealed class GameFacade : IDisposable
         // The driver runs on the game's own services. It resets the land-drop
         // tracker per turn and every PriorityLoop it builds consults it
         // (CR 305.2).
-        var driver = new GameDriver(
-            _game,
-            turnOrder: orderedPlayers,
-            agents: new Dictionary<Player, IPlayerAgent>
-            {
-                [_alice] = _aliceAgentEffective,
-                [_bob] = _bobAgentEffective,
-            },
-            rng: rng,
-            // Slice 5a — auto-pass plumbing forwarded into every per-round
-            // PriorityLoop the TurnDriver builds. PriorityKinds.Build is
-            // the single source of truth for "is this a dead window?".
-            autoPassPrefsProvider: prefsForLoop,
-            isPassOnlyDeadWindow: ctx => PriorityKinds.IsPassOnly(PriorityKinds.Build(ctx)),
-            clock: clock,
-            // Determinism (PLAN 08 prerequisite): forward a caller-supplied
-            // logical clock (replay / determinism harness). Null = the driver
-            // mints a fresh per-game LogicalClock.
-            logicalClock: logicalClock,
-            // PLAN 08 — forward a caller-supplied deterministic id source. Null =
-            // the driver seeds one from the game RNG seed, so replay (rebuilt with
-            // GameSnapshot.Seed) mints the SAME id sequence → id-identical replay.
-            idSource: idSource);
+        GameDriver driver;
+        using (_game.EnterScope())
+        {
+            driver = new GameDriver(
+                _game,
+                turnOrder: orderedPlayers,
+                agents: new Dictionary<Player, IPlayerAgent>
+                {
+                    [_alice] = _aliceAgentEffective,
+                    [_bob] = _bobAgentEffective,
+                },
+                rng: rng,
+                // Slice 5a — auto-pass plumbing forwarded into every per-round
+                // PriorityLoop the TurnDriver builds. PriorityKinds.Build is
+                // the single source of truth for "is this a dead window?".
+                autoPassPrefsProvider: prefsForLoop,
+                isPassOnlyDeadWindow: ctx => PriorityKinds.IsPassOnly(PriorityKinds.Build(ctx)),
+                clock: clock,
+                // Determinism (PLAN 08 prerequisite): forward a caller-supplied
+                // logical clock (replay / determinism harness). Null = the driver
+                // mints a fresh per-game LogicalClock.
+                logicalClock: logicalClock,
+                // PLAN 08 — forward a caller-supplied deterministic id source. Null =
+                // the driver seeds one from the game RNG seed, so replay (rebuilt with
+                // GameSnapshot.Seed) mints the SAME id sequence → id-identical replay.
+                idSource: idSource);
+        }
 
         Driver = driver;
         var settled = _nextPromptSignal.Task;

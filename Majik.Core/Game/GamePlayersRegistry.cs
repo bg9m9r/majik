@@ -23,12 +23,12 @@ namespace Majik.Core.Game;
 ///
 /// <para>
 /// Backed by an <see cref="AmbientRegistryStore{TStore}"/> scoped per-game via
-/// <see cref="GameRegistryScope.PushForGame"/> (installed at game start in
+/// <see cref="Majik.Core.Game.Game.EnterScope"/> (installed at game start in
 /// <c>GameDriver.RunGameAsync</c> / <c>GameFacade</c>, mirroring
 /// <see cref="Majik.Core.Players.Agents.AgentRegistry"/>). The driver/facade
 /// call <see cref="Set"/> with the seated players just after the scope is
 /// installed. Concurrent matches in one process see independent player sets;
-/// a finished match's entry is reclaimed when its scope ends. Outside any game
+/// a finished match's entry is reclaimed with its game. Outside any game
 /// scope (direct-construction unit tests) <see cref="AllPlayers"/> resolves the
 /// process-wide fallback store (empty unless the test installs a scope), so
 /// shape-only mana-ability paths are a safe no-op rather than throwing.
@@ -50,7 +50,7 @@ public static class GamePlayersRegistry
     /// <summary>
     /// Install a fresh per-game store as the ambient store for the current
     /// async flow until the returned scope is disposed. Used at game start so
-    /// concurrent matches are isolated. See <see cref="GameRegistryScope"/>.
+    /// concurrent matches are isolated. See <see cref="Majik.Core.Game.GameRegistries"/>.
     /// </summary>
     public static IDisposable PushScope() => _ambient.Push(new Store());
 

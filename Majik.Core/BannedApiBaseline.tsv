@@ -1593,13 +1593,11 @@ Card.HasSubtype(CardSubtype)	CardData/Factories/UnderworldCookbookFactory.cs	1
 Card.HasType(CardType)	CardData/Factories/UnderworldCookbookFactory.cs	1
 ICard.HasType(CardType)	CardData/Factories/UnderworldCookbookFactory.cs	3
 CounterCollection.Add(CounterType, int)	CardData/Factories/UndyingMaliceFactory.cs	1
-CounterCollection.Remove(CounterType, int)	CardData/Factories/UndyingMaliceFactory.cs	1
 Permanent.Tap()	CardData/Factories/UndyingMaliceFactory.cs	1
 class test: Creature	CardData/Factories/UndyingMaliceFactory.cs	1
 class test: Creature	CardData/Factories/UnearthFactory.cs	1
 Card.HasSubtype(CardSubtype)	CardData/Factories/UnsettledMarinerFactory.cs	1
 CounterCollection.Add(CounterType, int)	CardData/Factories/UnstoppableSlasherFactory.cs	1
-CounterCollection.Clear()	CardData/Factories/UnstoppableSlasherFactory.cs	1
 Player.LoseLife(int)	CardData/Factories/UnstoppableSlasherFactory.cs	1
 class test: Creature	CardData/Factories/UnsubstantiateFactory.cs	1
 class test: Land	CardData/Factories/UrborgTombOfYawgmothFactory.cs	1
@@ -1703,7 +1701,6 @@ ICard.HasType(CardType)	CardData/Factories/WitchEnchanterFactory.cs	2
 Card.HasSubtype(CardSubtype)	CardData/Factories/WitchbaneOrbFactory.cs	1
 Card.HasType(CardType)	CardData/Factories/WitchsCottageFactory.cs	1
 ICard.HasSubtype(CardSubtype)	CardData/Factories/WitchsCottageFactory.cs	1
-Creature.BaseToughness	CardData/Factories/WitchsOvenFactory.cs	1
 class test: Creature	CardData/Factories/WitchsOvenFactory.cs	2
 class test: Creature	CardData/Factories/WitchstalkerFrenzyFactory.cs	1
 Card.HasType(CardType)	CardData/Factories/WitherbloomCharmFactory.cs	1
@@ -1874,7 +1871,6 @@ ICard.HasType(CardType)	CardData/VanillaShellClassifier.cs	2
 ICard.HasType(CardType)	Cards/BasicLand.cs	1
 class test: Planeswalker	Cards/Card.cs	1
 ICard.CardTypes	Cards/CharacteristicPowerToughness.cs	1
-class test: Creature	Cards/Creature.cs	1
 Card.HasSubtype(CardSubtype)	Cards/Enchantment.cs	1
 Permanent.Tap()	Cards/Land.cs	1
 class test: Creature	Cards/ManifestedCreature.cs	1
@@ -2037,13 +2033,10 @@ Card.HasType(CardType)	Keywords/ExilePlayPermission.cs	2
 ICard.HasType(CardType)	Keywords/ExploreAction.cs	1
 Card.HasType(CardType)	Keywords/ModularFactory.cs	1
 CounterCollection.Add(CounterType, int)	Keywords/ModularFactory.cs	1
-CounterCollection.Remove(CounterType, int)	Keywords/ModularFactory.cs	1
 class test: Creature	Keywords/NinjutsuAction.cs	1
 Card.Subtypes	Keywords/OffspringAbility.cs	1
-CounterCollection.Remove(CounterType, int)	Keywords/PersistFactory.cs	1
 ICard.HasType(CardType)	Keywords/ProwessFactory.cs	1
 ICard.HasType(CardType)	Keywords/SunburstFactory.cs	1
-CounterCollection.Remove(CounterType, int)	Keywords/UndyingFactory.cs	1
 ICard.HasSubtype(CardSubtype)	Mana/ManaSpendContext.cs	1
 ICard.HasType(CardType)	Mana/ManaSpendContext.cs	1
 ICard.HasSubtype(CardSubtype)	Mana/PrintedSpendRestriction.cs	1

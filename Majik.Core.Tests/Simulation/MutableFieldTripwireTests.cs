@@ -134,30 +134,39 @@ public sealed class MutableFieldTripwireTests
 
         [typeof(Permanent)] = new HashSet<string>
         {
-            // ── raw backing fields ──────────────────────────────────────────
-            "_attachments",             // COPIED (rebuilt in RelinkReferences pass)
-            "_enteredBattlefieldTimestamp", // COPIED (_enteredBattlefieldTimestamp = src._enteredBattlefieldTimestamp)
             "_faceDownIntrinsicAbilities",  // SKIPPED-DEFER: HashSet<IAbility> — ability refs; face-down ward rarely active; deferred
-            "_hasSummoningSickness",    // COPIED (_hasSummoningSickness = src._hasSummoningSickness)
-            "_imprintedCards",          // SKIPPED-DEFER: List<ICard> ref-bearing — Task 5/6 deferred
-            "_isTapped",                // COPIED (_isTapped = src._isTapped)
-            "_markedDamage",            // COPIED (_markedDamage = src._markedDamage — Permanent-level combat-body marked damage; inert on Creature, which overrides MarkedDamage)
-            "_regenerationShields",     // COPIED (_regenerationShields = src._regenerationShields)
-            "_loyaltyBody",             // COPIED (_loyaltyBody = src._loyaltyBody)
-
-            // ── auto-property backing fields (normalized) ────────────────────
+            "_state",                   // COPIED (a new PermanentState filled in the copy-ctor; links re-made in RelinkReferences)
+            "LastKnown",                // SHARED-THEN-REBOUND (read-only record of the object that left; SimRebinder re-points its cards)
             "ActiveEffects",            // SKIPPED-DEFER: service ref — intentionally null in sim clone (documented in copy-ctor)
             "AdditionalLandPlaysGranted", // COPIED (AdditionalLandPlaysGranted = src.AdditionalLandPlaysGranted)
-            "AttachedTo",               // COPIED (re-linked in RelinkReferences pass)
             "BattleState",              // SKIPPED-DEFER: complex attached tracker — Task 6 deferred (comment in copy-ctor)
             "ClassState",               // SKIPPED-DEFER: complex attached tracker — Task 6 deferred
-            "Counters",                 // COPIED (deep-copied per-type via src.Counters.All loop)
-            "IsFaceDown",               // COPIED (IsFaceDown = src.IsFaceDown)
             "IsToken",                  // COPIED (IsToken = src.IsToken)
-            "LoyaltyAbilityActivatedThisTurn", // COPIED (LoyaltyAbilityActivatedThisTurn = src.LoyaltyAbilityActivatedThisTurn)
-            "MarkedForDestructionByDeathtouch", // COPIED (MarkedForDestructionByDeathtouch = src.MarkedForDestructionByDeathtouch — virtual; Creature overrides with its own backing field)
             "SagaState",                // SKIPPED-DEFER: complex attached tracker — Task 6 deferred
-            "WasDealtDamageThisTurn",   // COPIED (WasDealtDamageThisTurn = src.WasDealtDamageThisTurn)
+        },
+
+        [typeof(PermanentState)] = new HashSet<string>
+        {
+            "Counters",                 // COPIED (deep-copied per type)
+            "IsTapped",                 // COPIED
+            "IsFaceDown",               // COPIED
+            "AttachedTo",               // COPIED (re-linked in RelinkReferences pass)
+            "AttachmentList",           // COPIED (rebuilt in RelinkReferences pass)
+            "ImprintedList",            // SKIPPED-DEFER: List<ICard> ref-bearing — Task 5/6 deferred
+            "MarkedDamage",             // COPIED
+            "DealtDeathtouchDamage",    // COPIED
+            "WasDealtDamageThisTurn",   // COPIED
+            "HasSummoningSickness",     // COPIED
+            "EnteredBattlefieldTimestamp", // COPIED
+            "RegenerationShields",      // COPIED
+            "LoyaltyAbilityActivatedThisTurn", // COPIED
+            "LoyaltyBody",              // COPIED
+            "EvokeWasPaid",             // COPIED
+            "BlitzWasPaid",             // COPIED
+            "CanAttackAsThoughItDidntHaveDefenderThisTurn", // COPIED
+            "IsMonstrous",              // COPIED
+            "Power",                    // SKIPPED: set only on a record of an object that left
+            "Toughness",                // SKIPPED: as Power
         },
 
         [typeof(Creature)] = new HashSet<string>
@@ -165,16 +174,11 @@ public sealed class MutableFieldTripwireTests
             // ── raw backing fields ──────────────────────────────────────────
             "_basePower",               // COPIED (_basePower = src._basePower)
             "_baseToughness",           // COPIED (_baseToughness = src._baseToughness)
-            "_damage",                  // COPIED (_damage = src._damage)
 
             // ── auto-property backing fields (normalized) ────────────────────
-            "BlitzWasPaid",             // COPIED (BlitzWasPaid = src.BlitzWasPaid)
             "_definedPowerToughness",       // SHARED-IMMUT (CR 604.3 definition; its evaluators capture no game state, #4432)
             "_powerToughnessModifier",      // SHARED-IMMUT (CR 613.4c definition; its evaluators capture no game state, #4476)
-            "CanAttackAsThoughItDidntHaveDefenderThisTurn", // COPIED (= src.CanAttackAsThoughItDidntHaveDefenderThisTurn)
-            "EvokeWasPaid",             // COPIED (EvokeWasPaid = src.EvokeWasPaid)
             "IsCommander",              // COPIED (IsCommander = src.IsCommander)
-            "MarkedForDestructionByDeathtouch", // COPIED (MarkedForDestructionByDeathtouch = src.MarkedForDestructionByDeathtouch)
         },
 
         [typeof(Player)] = new HashSet<string>
@@ -240,7 +244,7 @@ public sealed class MutableFieldTripwireTests
     // -----------------------------------------------------------------------
 
     public static IEnumerable<object[]> Types() =>
-        new[] { typeof(Card), typeof(Permanent), typeof(Creature), typeof(Player) }
+        new[] { typeof(Card), typeof(Permanent), typeof(PermanentState), typeof(Creature), typeof(Player) }
             .Select(t => new object[] { t });
 
     [Theory]

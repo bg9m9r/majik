@@ -167,7 +167,7 @@ public static class TheOneRingFactory
             () =>
             {
                 var controller = ring.Controller ?? owner;
-                var burdens = ring.Counters.Count(CounterType.Burden);
+                var burdens = ring.CurrentOrLastKnown.Counters.Count(CounterType.Burden);
                 if (burdens > 0)
                 {
                     controller.LoseLife(burdens);
@@ -202,7 +202,7 @@ public static class TheOneRingFactory
                 ring.Counters.Add(CounterType.Burden);
 
                 var controller = ring.Controller ?? owner;
-                var burdens = ring.Counters.Count(CounterType.Burden);
+                var burdens = ring.CurrentOrLastKnown.Counters.Count(CounterType.Burden);
                 for (var i = 0; i < burdens; i++)
                 {
                     var top = controller.Zones.Library.GetCards().FirstOrDefault();

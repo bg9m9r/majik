@@ -1,27 +1,20 @@
-using Majik.Core.Abilities;
 using Majik.Core.Combat;
-using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Random;
-using Majik.Core.Rules;
-using Majik.Core.Services;
 using Majik.Core.StateMachine;
-using Majik.Core.Zones;
 
 namespace Majik.Core.Simulation;
 
 /// <summary>
-/// A detached, runnable copy of a game for bot search. Clones live state via
-/// <see cref="GameStateCloner"/>, then builds the SAME subsystem stack that
-/// <see cref="Majik.Core.Api.GameFacade"/> builds (mirrors GameFacade's
-/// subsystem-construction block; omits its IO-wiring / SignalR-bridge block)
-/// over the cloned players and a FRESH <see cref="EventBus"/> — deliberately
-/// omitting the IO subscribers GameFacade adds (BridgeEvent / RemoteAgent /
-/// SignalR). Mutations inside the sandbox fire triggers and SBAs (game logic) but
-/// never reach any client, and NEVER touch the original live objects.
+/// A detached, runnable copy of a game for bot search: the game
+/// <see cref="GameBuilder.BuildCopy"/> makes (players and cards copied by
+/// <see cref="GameStateCloner"/>, services wired as a live game's are) and a
+/// driver over it. Nothing a client is wired to exists in it (BridgeEvent /
+/// RemoteAgent): mutations inside the sandbox fire triggers and SBAs (game
+/// logic) but never reach any client, and NEVER touch the original live objects.
 /// </summary>
 /// <remarks>
 /// <para><b>Phase-0 fidelity limitations — things the sandbox does NOT mirror perfectly:</b></para>
@@ -82,20 +75,22 @@ public sealed class SandboxGame
     /// <summary>Always false — by construction this sandbox has no IO bridge.</summary>
     public bool HasIoBridge => false;
 
-    private SandboxGame(EventBus bus, GameDriver driver, ClonedGame state, LandDropTracker landDrops)
+    /// <summary>The copy: a game of its own.</summary>
+    internal Majik.Core.Game.Game Game { get; }
+
+    private SandboxGame(Majik.Core.Game.Game game, GameDriver driver, ClonedGame state)
     {
-        Bus = bus;
+        Game = game;
+        Bus = (EventBus)game.Services.EventBus;
         Driver = driver;
         State = state;
-        LandDrops = landDrops;
+        LandDrops = game.Services.LandDrops;
     }
 
     /// <summary>
-    /// Build a <see cref="SandboxGame"/> from live player state. Clones every
-    /// player and their zones via <see cref="GameStateCloner"/>, wires the SAME
-    /// subsystem stack that <c>GameFacade</c> wires (mirrors GameFacade's
-    /// subsystem-construction block; omits its IO-wiring / SignalR-bridge block),
-    /// and returns a fully constructed, runnable sandbox.
+    /// Build a <see cref="SandboxGame"/> from live player state: a copy of
+    /// their game (<see cref="GameBuilder.BuildCopy"/>), seated agents and a
+    /// driver, ready to run.
     ///
     /// <para>
     /// <paramref name="agentFactory"/> is called once per cloned player to supply
@@ -139,52 +134,7 @@ public sealed class SandboxGame
         Majik.Core.CardData.ICardRepository? cardRepo = null,
         IReadOnlyDictionary<Guid, int>? landDropsUsed = null)
     {
-        // --- Fresh subsystems (mirrors GameFacade's subsystem-construction block) ---
-        // Built BEFORE the clone (#4148): every service the copied cards'
-        // behaviour captured (bus, continuous effects, replacement bus,
-        // triggers, zones, stack) becomes the copy's own, so registrations,
-        // moves and events made in the copy stay in the copy.
-        // A brand-new EventBus: no BridgeEvent subscription, no SignalR wiring.
-        var bus = new EventBus();
-        var replacements = new ReplacementBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
-        var zones = new ZoneService(bus, replacements);
-        stack.ZoneService = zones;
-        var sba = new StateBasedActions(bus, zones, triggers, replacements);
-        // Fresh ContinuousEffectsService scoped to the sandbox players.
-        var continuousEffects = new ContinuousEffectsService(bus);
-        ClonedGame? clonedRef = null;
-        IReadOnlyList<Player> ClonedPlayers() => clonedRef?.Players ?? [];
-        continuousEffects.PlayersProvider = ClonedPlayers;
-        var resolver = new StackResolver(bus, zones, sba);
-        // One attack-restriction registry per copy, as a live game has: the one
-        // its services carry, which the copied behaviour is bound to.
-        var attackRestrictions = new AttackRestrictionRegistry();
-        var combatFlow = new CombatFlow(bus, sba, replacements, attackRestrictions: attackRestrictions,
-            effects: continuousEffects);
-        var landDropTracker = new LandDropTracker();
-        var services = new GameServices(continuousEffects, replacements, triggers, bus, zones, stack,
-            () => ClonedPlayers().ToList(), attackRestrictions, sba, resolver, combatFlow, landDropTracker,
-            new ControlPlayerRegistry(), new ExtraTurnQueue(), cardRepo);
-
-        // --- Clone -----------------------------------------------------------
-        var cloned = GameStateCloner.Clone(livePlayers, liveStack, liveTurnState, new SimServices(services, sba));
-        clonedRef = cloned;
-
-        // #4001 — the sandbox is its own Game and seats its players, so an
-        // effect resolving here reads its services (ResolvingGame), never the
-        // live game's.
-        services.SeatPriority(new PriorityManager(cloned.Players.ToList(), stack, bus, triggers));
-        var game = new Majik.Core.Game.Game(cloned.Players, services, new GameOptions());
-        // The live game's life-gain replacements ("players can't gain life"
-        // from a permanent, "your opponents can't gain life this turn") hold in
-        // the copy too: the copy's permanents don't make their own (their
-        // while-on-battlefield registrations close over the live game), so the
-        // live ones are carried over. They match players by id or cover all.
-        if (livePlayers.Select(p => p.Replacements).FirstOrDefault(b => b is not null) is { } liveBus)
-            foreach (var effect in liveBus.Registered<LifeGainIntent>())
-                replacements.Register(effect);
+        var (game, cloned) = GameBuilder.BuildCopy(livePlayers, liveStack, liveTurnState, cardRepo);
 
         // Build agent map keyed on the CLONED players.
         var agents = new Dictionary<Player, IPlayerAgent>(cloned.Players.Count);
@@ -203,7 +153,7 @@ public sealed class SandboxGame
             {
                 if (landDropsUsed.TryGetValue(clonePlayer.Id, out var used) && used > 0)
                 {
-                    landDropTracker.SeedDropsUsed(clonePlayer, used);
+                    game.Services.LandDrops.SeedDropsUsed(clonePlayer, used);
                 }
             }
         }
@@ -211,11 +161,11 @@ public sealed class SandboxGame
         // --- GameDriver, on the copy's own services --------------------------
         var driver = new GameDriver(game, turnOrder: cloned.Players, agents: agents, rng: rng);
 
-        return new SandboxGame(bus, driver, cloned, landDropTracker) { Services = new SimServices(services, sba) };
+        return new SandboxGame(game, driver, cloned);
     }
 
     /// <summary>The copy's own services (#4148): every service its cards' behaviour reaches is one of these.</summary>
-    internal SimServices Services { get; private init; } = null!;
+    internal SimServices Services => new(Game.Services);
 
     /// <summary>
     /// Resume this sandbox from a cloned mid-game position at

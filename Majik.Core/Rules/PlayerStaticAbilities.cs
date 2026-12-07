@@ -60,7 +60,7 @@ public static class PlayerStaticAbilities
 
     private static Store Current => _ambient.Current;
 
-    /// <summary>Install a fresh per-game store. See <see cref="GameRegistryScope"/>.</summary>
+    /// <summary>Install a fresh per-game store. See <see cref="Majik.Core.Game.GameRegistries"/>.</summary>
     public static IDisposable PushScope() => _ambient.Push(new Store());
 
     /// <summary>Install a game's own store (<see cref="Majik.Core.Game.GameRegistries"/>).</summary>

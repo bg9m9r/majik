@@ -146,10 +146,12 @@ public static class UginsLabyrinthFactory
             $"{CardName}: return the exiled card to its owner's hand",
             () =>
             {
-                if (land.ImprintedCards.Count == 0) return;
+                // CR 608.2h — the Labyrinth may have left in response.
+                var imprints = land.CurrentOrLastKnown.ImprintedCards;
+                if (imprints.Count == 0) return;
 
                 // Snapshot — ClearImprinted mutates the backing list.
-                foreach (var exiled in land.ImprintedCards.ToList())
+                foreach (var exiled in imprints.ToList())
                 {
                     var cardOwner = exiled.Owner;
                     if (cardOwner == null) continue;

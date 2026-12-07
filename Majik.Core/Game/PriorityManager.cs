@@ -13,13 +13,15 @@ namespace Majik.Core.Game;
 /// </summary>
 public class PriorityManager
 {
-    private readonly List<Player> _players;
+    private readonly Func<IReadOnlyList<Player>> _roster;
+    private List<Player>? _seats;
     private readonly Majik.Core.Stack.Stack _stack;
     private readonly IEventBus? _eventBus;
     private readonly TriggerManager? _triggerManager;
     private Player? _activePlayer;
 
-    private PriorityState _state;
+    /// <summary>Null until priority is first given, and after <see cref="Reset"/>.</summary>
+    private PriorityState? _state;
 
     /// <summary>
     /// When <see langword="true"/>, this manager's own SYNCHRONOUS
@@ -49,12 +51,12 @@ public class PriorityManager
     /// <summary>
     /// The player who currently has priority.
     /// </summary>
-    public Player? CurrentPlayer => _state.CurrentPlayer;
+    public Player? CurrentPlayer => _state?.CurrentPlayer;
 
     /// <summary>
     /// Whether all players have passed in succession.
     /// </summary>
-    public bool AllPlayersPassed => _state.AllPlayersPassed;
+    public bool AllPlayersPassed => _state?.AllPlayersPassed ?? false;
 
     /// <summary>
     /// CR 117.1 / 117.5 — the player the engine is waiting on for a priority
@@ -95,17 +97,43 @@ public class PriorityManager
         Majik.Core.Stack.Stack stack,
         IEventBus? eventBus = null,
         TriggerManager? triggerManager = null)
+        : this(() => players, stack, eventBus, triggerManager)
     {
         if (players == null || players.Count < 2)
         {
             throw new ArgumentException("PriorityManager requires at least 2 players", nameof(players));
         }
+    }
 
-        _players = players;
+    /// <summary>
+    /// Priority between the players <paramref name="roster"/> names: the
+    /// roster of a game's services, which a simulated copy fills only after its
+    /// services are composed (<see cref="GameBuilder"/>). It is read when
+    /// priority is first used, and the seating does not change after that.
+    /// </summary>
+    internal PriorityManager(
+        Func<IReadOnlyList<Player>> roster,
+        Majik.Core.Stack.Stack stack,
+        IEventBus? eventBus,
+        TriggerManager? triggerManager)
+    {
+        _roster = roster ?? throw new ArgumentNullException(nameof(roster));
         _stack = stack ?? throw new ArgumentNullException(nameof(stack));
         _eventBus = eventBus;
         _triggerManager = triggerManager;
-        _state = PriorityState.Reset(players.Count);
+    }
+
+    private List<Player> Seats
+    {
+        get
+        {
+            if (_seats is not null) return _seats;
+            var seated = _roster().ToList();
+            // Fewer than two is not a seating yet (a copy still being built, a
+            // detached game): read again next time.
+            if (seated.Count >= 2) _seats = seated;
+            return seated;
+        }
     }
 
     /// <summary>
@@ -119,14 +147,14 @@ public class PriorityManager
             throw new ArgumentNullException(nameof(activePlayer));
         }
 
-        if (!_players.Contains(activePlayer))
+        if (!Seats.Contains(activePlayer))
         {
             throw new InvalidGameStateException($"Player {activePlayer.Name} is not in the game");
         }
 
         _activePlayer = activePlayer;
         DrainPendingTriggers();
-        _state = PriorityState.Initial(activePlayer, _players.Count);
+        _state = PriorityState.Initial(activePlayer, Seats.Count);
 
         _eventBus?.Publish(new PriorityReceivedEvent(activePlayer));
     }
@@ -141,12 +169,12 @@ public class PriorityManager
             throw new ArgumentNullException(nameof(player));
         }
 
-        if (!_players.Contains(player))
+        if (!Seats.Contains(player))
         {
             throw new InvalidGameStateException($"Player {player.Name} is not in the game");
         }
 
-        _state = _state.WithCurrentPlayer(player);
+        _state = (_state ?? PriorityState.Reset(Seats.Count)).WithCurrentPlayer(player);
 
         _eventBus?.Publish(new PriorityReceivedEvent(player));
     }
@@ -156,7 +184,7 @@ public class PriorityManager
     /// </summary>
     public void PassPriority()
     {
-        if (_state.CurrentPlayer == null)
+        if (_state?.CurrentPlayer == null)
         {
             throw new InvalidGameStateException("Cannot pass priority: no current player");
         }
@@ -174,9 +202,10 @@ public class PriorityManager
         }
 
         // Move to next player in turn order (APNAP)
-        var currentIndex = _players.IndexOf(_state.CurrentPlayer!);
-        var nextIndex = (currentIndex + 1) % _players.Count;
-        var nextPlayer = _players[nextIndex];
+        var seats = Seats;
+        var currentIndex = seats.IndexOf(_state.CurrentPlayer!);
+        var nextIndex = (currentIndex + 1) % seats.Count;
+        var nextPlayer = seats[nextIndex];
 
         DrainPendingTriggers();
         _state = _state.WithCurrentPlayerKeepPassCount(nextPlayer);
@@ -209,7 +238,7 @@ public class PriorityManager
     /// </summary>
     public void HoldPriority()
     {
-        if (_state.CurrentPlayer == null)
+        if (_state?.CurrentPlayer == null)
         {
             throw new InvalidGameStateException("Cannot hold priority: no current player");
         }
@@ -224,7 +253,7 @@ public class PriorityManager
     /// </summary>
     public bool CanEndPhase()
     {
-        return _stack.IsEmpty && _state.AllPlayersPassed;
+        return _stack.IsEmpty && AllPlayersPassed;
     }
 
     /// <summary>
@@ -232,14 +261,15 @@ public class PriorityManager
     /// </summary>
     public Player? GetNextPlayer()
     {
-        if (_state.CurrentPlayer == null)
+        if (_state?.CurrentPlayer == null)
         {
-            return _state.ActivePlayer;
+            return _state?.ActivePlayer;
         }
 
-        var currentIndex = _players.IndexOf(_state.CurrentPlayer);
-        var nextIndex = (currentIndex + 1) % _players.Count;
-        return _players[nextIndex];
+        var seats = Seats;
+        var currentIndex = seats.IndexOf(_state.CurrentPlayer);
+        var nextIndex = (currentIndex + 1) % seats.Count;
+        return seats[nextIndex];
     }
 
     /// <summary>
@@ -247,6 +277,6 @@ public class PriorityManager
     /// </summary>
     public void Reset()
     {
-        _state = PriorityState.Reset(_players.Count);
+        _state = null;
     }
 }

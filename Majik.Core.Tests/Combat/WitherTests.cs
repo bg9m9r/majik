@@ -121,7 +121,7 @@ public class WitherTests
 
         await RunCombat(attacker, blocker);
 
-        blocker.Counters.Count(CounterType.MinusOneMinusOne).Should().Be(1);
+        blocker.LastKnown!.Counters.Count(CounterType.MinusOneMinusOne).Should().Be(1);
         blocker.Zone.Should().Be(ZoneType.Graveyard, "deathtouch marks any nonzero damage as lethal (CR 702.2b)");
     }
 

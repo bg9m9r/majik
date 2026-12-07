@@ -132,7 +132,7 @@ public static class QuirionBeastcallerFactory
                 // CR 608.2g — last-known-information. Quirion has already
                 // moved to the graveyard; counters persist on the card
                 // object until the next cleanup step (CR 514.2).
-                var n = card.Counters.Count(CounterType.PlusOnePlusOne);
+                var n = (card.LastKnown?.Counters ?? card.Counters).Count(CounterType.PlusOnePlusOne);
                 if (n <= 0) return;
 
                 Fx.PlaceCounter(target, CounterType.PlusOnePlusOne, n);

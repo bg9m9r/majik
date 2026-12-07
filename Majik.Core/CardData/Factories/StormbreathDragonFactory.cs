@@ -34,9 +34,8 @@ namespace Majik.Core.CardData.Factories;
 ///   in the engine today, so the keyword is modelled as a bespoke
 ///   activated ability "{5}{R}{R}: If this creature isn't monstrous,
 ///   place three +1/+1 counters on Stormbreath Dragon and mark it
-///   monstrous." The marker lives on the returned
-///   <see cref="StormbreathDragonAbility"/> instance
-///   (<see cref="StormbreathDragonAbility.IsMonstrous"/>) — the activated
+///   monstrous." The marker is <see cref="Permanent.IsMonstrous"/> (also read
+///   as <see cref="StormbreathDragonAbility.IsMonstrous"/>) — the activated
 ///   ability self-gates so a second activation no-ops (CR 702.95b — "if
 ///   this creature isn't monstrous"). A future Monstrosity primitive
 ///   PR can lift the marker onto <see cref="Creature"/> and reuse the
@@ -187,9 +186,8 @@ public static class StormbreathDragonFactory
         card.AddAbility(becomesMonstrousTrigger);
 
         // CR 702.95 — Monstrosity 3. Modelled as a bespoke activated
-        // ability since no Monstrosity primitive exists yet. The
-        // ability owns its own "monstrous" flag (see
-        // StormbreathDragonAbility.IsMonstrous) and self-gates: a second
+        // ability since no Monstrosity primitive exists yet. The "monstrous"
+        // flag is the permanent's, and the ability self-gates on it: a second
         // activation no-ops (CR 702.95b — "If this creature isn't
         // monstrous, …").
         StormbreathDragonAbility? monstrosity = null;
@@ -247,8 +245,7 @@ public static class StormbreathDragonFactory
 
 /// <summary>
 /// Bespoke <see cref="ActivatedAbility"/> for Stormbreath Dragon's
-/// Monstrosity 3. Owns the "monstrous" marker (<see cref="IsMonstrous"/>)
-/// since no Monstrosity primitive yet exists in the engine. The
+/// Monstrosity 3, since no Monstrosity primitive yet exists in the engine. The
 /// activated effect self-gates on <see cref="IsMonstrous"/> so a second
 /// activation no-ops (CR 702.95b — "If this creature isn't monstrous,
 /// …"). Exposed publicly so tests / bots can inspect the live
@@ -262,7 +259,14 @@ public sealed class StormbreathDragonAbility : ActivatedAbility
     /// 702.95c — once monstrous, a creature stays monstrous as long
     /// as it remains on the battlefield with that identity).
     /// </summary>
-    public bool IsMonstrous { get; set; }
+    public bool IsMonstrous
+    {
+        get => Source is Permanent { IsMonstrous: true };
+        set
+        {
+            if (Source is Permanent dragon) dragon.IsMonstrous = value;
+        }
+    }
 
     public StormbreathDragonAbility(
         ICard source,

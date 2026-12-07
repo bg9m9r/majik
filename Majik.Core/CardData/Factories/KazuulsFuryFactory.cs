@@ -181,10 +181,8 @@ public static class KazuulsFuryFactory
 
                             // CR 112.7a — last-known information. The creature
                             // has left the battlefield as part of the cost, so
-                            // its last-known power is used. For a vanilla
-                            // creature, Creature.Power off-battlefield returns
-                            // its base power.
-                            var damage = sacrificed?.Power ?? 0;
+                            // its last-known power is used (CR 608.2h).
+                            var damage = sacrificed?.CurrentOrLastKnownPower ?? 0;
                             if (damage <= 0) return; // 0-power sac → no damage.
 
                             if (rawTarget == null) return;

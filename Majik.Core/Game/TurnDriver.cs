@@ -45,7 +45,7 @@ public sealed class TurnDriver
     // Missing Out, Aggravated Assault) that reaches
     // AdditionalCombatRegistryProvider.Current at resolution time enqueues onto
     // the SAME per-game instance the turn loop drains. The TurnDriver is
-    // constructed BEFORE GameRegistryScope.PushForGame installs the per-game
+    // constructed outside the run, before Game.EnterScope installs the per-game
     // store, so a field capture would grab the stale process-wide fallback;
     // reading the AsyncLocal-backed Current per access always yields this
     // game's queue once the scope is active (and is stable within the run).

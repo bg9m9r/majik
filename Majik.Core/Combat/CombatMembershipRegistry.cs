@@ -25,7 +25,7 @@ namespace Majik.Core.Combat;
 /// a faithful live membership at both candidate-gathering and resolution.</para>
 ///
 /// <para>It is a per-game ambient registry, installed by
-/// <see cref="Majik.Core.Game.GameRegistryScope.PushForGame"/> via
+/// <see cref="Majik.Core.Game.Game.EnterScope"/> via
 /// <see cref="CombatMembershipRegistryProvider"/> and mirrored on the
 /// <see cref="AttackRestrictionRegistry"/> / <c>AdditionalCombatQueue</c>
 /// pattern: the orchestrator installs one instance, <see cref="CombatFlow"/>

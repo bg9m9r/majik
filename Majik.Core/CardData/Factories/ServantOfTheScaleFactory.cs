@@ -138,7 +138,7 @@ public static class ServantOfTheScaleFactory
                 if (target.Zone != ZoneType.Battlefield) return;
 
                 // CR 608.2g — last-known-information count off the dying card.
-                var x = card.Counters.Count(CounterType.PlusOnePlusOne);
+                var x = (card.LastKnown?.Counters ?? card.Counters).Count(CounterType.PlusOnePlusOne);
                 if (x <= 0) return;
 
                 Fx.PlaceCounter(target, CounterType.PlusOnePlusOne, x);

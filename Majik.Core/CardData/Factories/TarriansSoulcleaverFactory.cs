@@ -198,7 +198,7 @@ public static class TarriansSoulcleaverFactory
                 // CR 608.2 — read the equipped creature as the ability
                 // resolves. No equipped creature ⇒ nothing happens (safe
                 // no-op while unequipped).
-                if (card.AttachedTo is not Creature equipped) return;
+                if (card.CurrentOrLastKnown.AttachedTo is not Creature equipped) return;
 
                 // CR 614 — route through the replacement bus when supplied
                 // so Hardened Scales / Doubling Season can rewrite the

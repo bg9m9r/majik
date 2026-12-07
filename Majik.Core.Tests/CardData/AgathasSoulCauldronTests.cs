@@ -6818,7 +6818,7 @@ public class AgathasSoulCauldronTests
         var bearerCountersBefore = bearer.Counters.Count(CounterType.PlusOnePlusOne);
         await bounce.ResolveAsync(agent: null, game: null);
 
-        bearer.Counters.Count(CounterType.PlusOnePlusOne)
+        bearer.LastKnown!.Counters.Count(CounterType.PlusOnePlusOne)
             .Should().Be(bearerCountersBefore - 3,
                 "the re-homed bounce removed three +1/+1 counters from the BEARER");
         bearer.Zone.Should().Be(ZoneType.Hand,

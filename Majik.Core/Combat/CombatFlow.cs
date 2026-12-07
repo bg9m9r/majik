@@ -391,7 +391,7 @@ public sealed class CombatFlow
     {
         // Prefer the explicitly-injected registry (tests); otherwise consult
         // the per-game ambient registry that Ghostly-Prison-class enchantments
-        // register their paywalls onto (production via GameRegistryScope).
+        // register their paywalls onto (production via Game.EnterScope).
         var registry = _attackRestrictions ?? AttackRestrictionRegistryProvider.Current;
         if (plan.Attackers.Count == 0)
         {

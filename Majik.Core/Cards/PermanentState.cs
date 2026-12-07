@@ -1,0 +1,83 @@
+using Majik.Core.Counters;
+
+namespace Majik.Core.Cards;
+
+/// <summary>
+/// CR 110.5 / 400.7 — everything that belongs to one object on the battlefield
+/// and not to the card. A <see cref="Permanent"/> holds exactly one of these and
+/// replaces it when it leaves the battlefield, so a field added here is reset
+/// without being listed anywhere. The replaced one is kept as the permanent's
+/// last known information (<see cref="Permanent.LastKnown"/>, CR 603.10a,
+/// 608.2h): "dies" and "leaves the battlefield" abilities, and effects that ask
+/// about the object that left, read it there.
+/// </summary>
+public sealed class PermanentState
+{
+    internal PermanentState(Permanent owner)
+    {
+        // CR 613 — counter mutations gate layered effects; invalidate the
+        // memoization cache whenever the bag changes.
+        Counters.OnMutated = () => owner.ActiveEffects?.BumpGeneration();
+    }
+
+    /// <summary>CR 122 — the counters on it.</summary>
+    public CounterCollection Counters { get; } = new();
+
+    /// <summary>CR 110.5 — tapped or untapped.</summary>
+    public bool IsTapped { get; internal set; }
+
+    /// <summary>CR 708 — face down.</summary>
+    public bool IsFaceDown { get; internal set; }
+
+    /// <summary>CR 301.5 / 303.4 — what it is attached to.</summary>
+    public Permanent? AttachedTo { get; internal set; }
+
+    internal List<Permanent> AttachmentList { get; } = new();
+
+    /// <summary>The permanents attached to it.</summary>
+    public IReadOnlyList<Permanent> Attachments => AttachmentList.AsReadOnly();
+
+    internal List<ICard> ImprintedList { get; } = new();
+
+    /// <summary>CR 607.2a / 702.49 — cards exiled "with" it.</summary>
+    public IReadOnlyList<ICard> ImprintedCards => ImprintedList.AsReadOnly();
+
+    /// <summary>CR 120.6 — damage marked on it.</summary>
+    public int MarkedDamage { get; internal set; }
+
+    /// <summary>CR 704.5h — it was dealt damage by a source with deathtouch.</summary>
+    public bool DealtDeathtouchDamage { get; internal set; }
+
+    /// <summary>CR 120.3 — it was dealt damage this turn.</summary>
+    public bool WasDealtDamageThisTurn { get; internal set; }
+
+    internal bool HasSummoningSickness { get; set; } = true;
+
+    internal DateTime? EnteredBattlefieldTimestamp { get; set; }
+
+    internal int RegenerationShields { get; set; }
+
+    internal bool LoyaltyAbilityActivatedThisTurn { get; set; }
+
+    /// <summary>CR 711 — the printed loyalty of the planeswalker face or copied
+    /// card a non-planeswalker permanent has.</summary>
+    internal int? LoyaltyBody { get; set; }
+
+    /// <summary>CR 702.74a — its evoke cost was paid.</summary>
+    public bool EvokeWasPaid { get; internal set; }
+
+    /// <summary>CR 702.152a — its blitz cost was paid.</summary>
+    public bool BlitzWasPaid { get; internal set; }
+
+    internal bool CanAttackAsThoughItDidntHaveDefenderThisTurn { get; set; }
+
+    /// <summary>CR 701.31 — it is monstrous.</summary>
+    public bool IsMonstrous { get; internal set; }
+
+    /// <summary>Its power as it last existed on the battlefield (CR 608.2h).
+    /// Set as it leaves; null while it is there, and for a noncreature.</summary>
+    public int? Power { get; internal set; }
+
+    /// <summary>Toughness companion to <see cref="Power"/>.</summary>
+    public int? Toughness { get; internal set; }
+}
