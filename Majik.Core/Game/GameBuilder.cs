@@ -40,6 +40,9 @@ public static class GameBuilder
         var services = ComposeServices(() => players.ToArray(), setup.Cards);
         var game = new Game(players, services, setup.Options) { Spectator = spectator };
 
+        // Whatever the host, the observers and the card builds register is this
+        // game's.
+        using var scope = game.EnterScope();
         host?.Invoke(game);
         foreach (var observer in setup.Options.Observers) observer.Attach(game);
 

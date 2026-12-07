@@ -54,6 +54,7 @@ public sealed class GameServices
         ExtraTurns = extraTurns;
         Priority = priority;
         Cards = cards;
+        Registries = new GameRegistries(attackRestrictions);
     }
 
     public ContinuousEffectsService Effects { get; }
@@ -90,6 +91,10 @@ public sealed class GameServices
 
     /// <summary>CR 117 — priority between the game's players.</summary>
     public PriorityManager Priority { get; }
+
+    /// <summary>The game's own stores behind the static registries, installed by
+    /// <see cref="Game.EnterScope"/>.</summary>
+    public GameRegistries Registries { get; }
 
     /// <summary>
     /// For tests that give the services a roster of their own players, who are

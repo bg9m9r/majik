@@ -158,6 +158,7 @@ public static class GameStateCloner
             players.Count > 0 ? players[0].SimCastingRestrictions : null, rebinder);
         foreach (var p in players)
             playerMap[p].SimCastingRestrictions = restrictions;
+        services.Services.Registries.Casting = restrictions;
         // Card-keyed side tables a simulation must see (a chosen creature type).
         foreach (var (instanceId, clonedCard) in cardMap)
             SimSideTables.CarryCard(originalById[instanceId], (Card)clonedCard, rebinder);

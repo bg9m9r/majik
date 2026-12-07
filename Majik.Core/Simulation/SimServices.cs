@@ -42,6 +42,7 @@ internal sealed class SimServices(GameServices services)
         typeof(LandDropTracker),
         typeof(ControlPlayerRegistry),
         typeof(ExtraTurnQueue),
+        typeof(GameRegistries),
     ];
 
     /// <summary>Whether <paramref name="t"/> is a service a copy maps to its own.</summary>
@@ -70,6 +71,7 @@ internal sealed class SimServices(GameServices services)
         LandDropTracker => Services.LandDrops,
         ControlPlayerRegistry => Services.ControlPlayers,
         ExtraTurnQueue => Services.ExtraTurns,
+        GameRegistries => Services.Registries,
         _ => throw new InvalidOperationException($"{service.GetType().Name} is not a service a copy maps"),
     };
 
@@ -79,6 +81,6 @@ internal sealed class SimServices(GameServices services)
         Services.EventBus, Services.Replacements, Services.Effects, Services.Triggers, Services.Zones,
         Services.Stack, Services, Services.AttackRestrictions, Services.StateBasedActions,
         Services.Resolver, Services.Combat, Services.Priority, Services.LandDrops,
-        Services.ControlPlayers, Services.ExtraTurns,
+        Services.ControlPlayers, Services.ExtraTurns, Services.Registries,
     ];
 }

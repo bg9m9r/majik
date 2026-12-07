@@ -48,9 +48,9 @@ namespace Majik.Core.Effects;
 /// Like its sibling <see cref="Majik.Core.Rules.CastingRestrictions"/>, the
 /// backing state is <b>not</b> a single process-global static. It lives in an
 /// <see cref="AmbientRegistryStore{TStore}"/> scoped per-game via
-/// <see cref="GameRegistryScope.PushForGame"/> (installed at game start),
+/// <see cref="Majik.Core.Game.Game.EnterScope"/> (installed at game start),
 /// so concurrent matches see independent untap-skip state and a finished
-/// match's entries are reclaimed when its scope ends. Outside any game scope
+/// match's entries are reclaimed with its game. Outside any game scope
 /// (direct-construction unit tests) the static API resolves a process-wide
 /// fallback store, so the existing call sites keep working unchanged.
 /// </para>
@@ -97,9 +97,12 @@ public static class UntapStepRestrictions
     /// <summary>
     /// Install a fresh per-game store as the ambient store for the current
     /// async flow until the returned scope is disposed. Used at game start so
-    /// concurrent matches are isolated. See <see cref="GameRegistryScope"/>.
+    /// concurrent matches are isolated. See <see cref="Majik.Core.Game.GameRegistries"/>.
     /// </summary>
     public static IDisposable PushScope() => _ambient.Push(new Store());
+
+    /// <summary>Install a game's own store (<see cref="Majik.Core.Game.GameRegistries"/>).</summary>
+    internal static IDisposable PushScope(Store store) => _ambient.Push(store);
 
     /// <summary>
     /// Internal record for a count cap. <see cref="IsActive"/> is consulted

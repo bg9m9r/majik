@@ -70,8 +70,10 @@ internal static class ServiceGraph
                 if (names.TryGetValue(held, out var name)) lines.Add($"{at} -> {name}");
                 else if (foreign.TryGetValue(held, out var theirs)) lines.Add($"{at} -> THE OTHER GAME'S {theirs}");
                 // A helper a service owns (not a card, a player, a list of
-                // registrations or a subscription).
+                // registrations, a registry's store or a subscription: what a
+                // game has registered grows as it runs and is not its wiring).
                 else if (depth < 2 && held is not (Card or Player or Delegate or System.Collections.IEnumerable)
+                         && held.GetType().Name != "Store"
                          && held.GetType() is { IsClass: true } type && type.Assembly == typeof(GameServices).Assembly)
                     Walk(held, at, depth + 1);
             }
