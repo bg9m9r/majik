@@ -55,16 +55,6 @@ public static class EngineeredPlagueFactory
     public const string CardName = "Engineered Plague";
     public const string Cost = "{2}{B}";
 
-    // Per-card chosen type — same ConditionalWeakTable pattern as
-    // PlagueEngineerFactory / CavernOfSoulsFactory. Keyed by the
-    // Enchantment instance so flickers (which produce a new object)
-    // get a fresh choice.
-    private static readonly
-        System.Runtime.CompilerServices.ConditionalWeakTable<Enchantment, ChoiceBox>
-        _chosenType = new();
-
-    private sealed class ChoiceBox { public CardSubtype Value; }
-
     /// <summary>
     /// Construct an Engineered Plague with no live continuous-effects wiring
     /// and no ETB type choice resolved. Suitable for card-shape /
@@ -109,7 +99,7 @@ public static class EngineeredPlagueFactory
             // observationally equivalent in the current ETB pipeline
             // (mirrors Cavern of Souls / Pithing Needle / Plague Engineer).
             var chosen = typeChooser(owner);
-            _chosenType.Add(card, new ChoiceBox { Value = chosen });
+            CreatureTypes.Write(card, chosen);
 
             if (continuousEffects != null)
             {
@@ -144,6 +134,6 @@ public static class EngineeredPlagueFactory
     public static CardSubtype? GetChosenType(Enchantment engineeredPlague)
     {
         ArgumentNullException.ThrowIfNull(engineeredPlague);
-        return _chosenType.TryGetValue(engineeredPlague, out var box) ? box.Value : null;
+        return CreatureTypes.WrittenOn(engineeredPlague);
     }
 }

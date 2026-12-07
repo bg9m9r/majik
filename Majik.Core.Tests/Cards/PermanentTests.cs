@@ -1,6 +1,8 @@
 using FluentAssertions;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Zones;
+using Majik.TestSupport;
 using Xunit;
 
 namespace Majik.Core.Tests.Cards;
@@ -11,6 +13,8 @@ namespace Majik.Core.Tests.Cards;
 /// </summary>
 public class PermanentTests
 {
+    private readonly TestGame _game = new();
+
     [Fact]
     public void Constructor_CreatesUntappedPermanent()
     {
@@ -102,8 +106,8 @@ public class PermanentTests
     [Fact]
     public void Permanent_AddImprinted_StoresCard()
     {
-        var artifact = new Permanent("Test Artifact", "{2}", new[] { CardType.Artifact });
-        var bear = new Creature("Bear", "1G", 2, 2);
+        var artifact = ArtifactInPlay();
+        var bear = _game.Place(_game.Alice, new Creature("Bear", "1G", 2, 2), ZoneType.Exile);
 
         artifact.AddImprinted(bear);
 
@@ -114,7 +118,7 @@ public class PermanentTests
     [Fact]
     public void Permanent_AddImprinted_NullCard_Throws()
     {
-        var artifact = new Permanent("Test Artifact", "{2}", new[] { CardType.Artifact });
+        var artifact = ArtifactInPlay();
 
         artifact.Invoking(p => p.AddImprinted(null!))
             .Should().Throw<ArgumentNullException>();
@@ -123,9 +127,9 @@ public class PermanentTests
     [Fact]
     public void Permanent_AddImprinted_MultipleCards_PreservesOrder()
     {
-        var artifact = new Permanent("Test Artifact", "{2}", new[] { CardType.Artifact });
-        var cardX = new Card("X", "");
-        var cardY = new Card("Y", "");
+        var artifact = ArtifactInPlay();
+        var cardX = _game.Place(_game.Alice, new Card("X", ""), ZoneType.Exile);
+        var cardY = _game.Place(_game.Alice, new Card("Y", ""), ZoneType.Exile);
 
         artifact.AddImprinted(cardX);
         artifact.AddImprinted(cardY);
@@ -136,16 +140,36 @@ public class PermanentTests
     }
 
     [Fact]
-    public void Permanent_ClearImprinted_RemovesAll()
+    public void Permanent_ThatLeftAndReturned_HasNothingImprinted()
     {
-        var artifact = new Permanent("Test Artifact", "{2}", new[] { CardType.Artifact });
-        artifact.AddImprinted(new Card("X", ""));
-        artifact.AddImprinted(new Card("Y", ""));
+        // CR 400.7 / 607.2a — the returned permanent is a new object; nothing
+        // clears the link.
+        var artifact = ArtifactInPlay();
+        artifact.AddImprinted(_game.Place(_game.Alice, new Card("X", ""), ZoneType.Exile));
+        artifact.AddImprinted(_game.Place(_game.Alice, new Card("Y", ""), ZoneType.Exile));
 
-        artifact.ClearImprinted();
+        _game.Services.Zones.MoveCard(artifact, ZoneType.Battlefield, ZoneType.Hand);
+        _game.Services.Zones.MoveCard(artifact, ZoneType.Hand, ZoneType.Battlefield);
 
         artifact.ImprintedCards.Should().BeEmpty();
     }
+
+    [Fact]
+    public void Permanent_ImprintedCardThatLeftExile_IsNoLongerImprinted()
+    {
+        // CR 607.2a — "cards exiled with this" are cards in the exile zone.
+        var artifact = ArtifactInPlay();
+        var cardX = _game.Place(_game.Alice, new Card("X", ""), ZoneType.Exile);
+        artifact.AddImprinted(cardX);
+
+        _game.Services.Zones.MoveCard(cardX, ZoneType.Exile, ZoneType.Graveyard);
+        _game.Services.Zones.MoveCard(cardX, ZoneType.Graveyard, ZoneType.Exile);
+
+        artifact.ImprintedCards.Should().BeEmpty();
+    }
+
+    private Permanent ArtifactInPlay() =>
+        _game.Place(_game.Alice, new Permanent("Test Artifact", "{2}", new[] { CardType.Artifact }));
 
     [Fact]
     public void ConsumeRegenerationShield_RemovesPermanentFromCombat()

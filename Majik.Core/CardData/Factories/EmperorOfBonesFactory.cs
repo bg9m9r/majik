@@ -39,9 +39,8 @@ namespace Majik.Core.CardData.Factories;
 ///   controller's own combat steps (CR 500.4). Resolution honours a
 ///   pre-chosen target on the trigger, or v1 auto-picks the first card
 ///   in any graveyard (deterministic; mirrors Soul-Guide Lantern). The
-///   exiled card is moved to its owner's exile zone AND recorded in the
-///   per-Emperor <see cref="EmperorOfBonesState.ExiledWith"/> ledger so
-///   ability 3 can find it. Activated via <see cref="GetState"/>.</item>
+///   exiled card is moved to its owner's exile zone, exiled with this
+///   Emperor (CR 607.2a) so ability 3 can find it.</item>
 ///
 ///   <item><b>Ability 2 — <c>{1}{B}</c>: Adapt 2</b>: delegates to
 ///   <see cref="AdaptFactory.Build"/> with cost <c>{1}{B}</c>, N=2. The
@@ -53,14 +52,14 @@ namespace Majik.Core.CardData.Factories;
 ///   <item><b>Ability 3 — +1/+1-counter return trigger</b>: subscribes
 ///   to <see cref="CounterAddedEvent"/> matching this Emperor +
 ///   <see cref="CounterType.PlusOnePlusOne"/>. Resolution picks the
-///   first creature card in the Emperor's <c>ExiledWith</c> ledger,
+///   first creature card exiled with the Emperor,
 ///   moves it from exile → battlefield under the Emperor's controller,
 ///   adds a <see cref="CounterType.Finality"/> counter (gating the
 ///   global <see cref="FinalityCounterReplacement"/> die-redirect),
 ///   grants haste via <see cref="GrantKeywordUntilEndOfTurnEffect"/>,
 ///   and registers a one-shot <see cref="DelayedTriggeredAbility"/> for
-///   the "sacrifice at next end step" rider (CR 603.7). When the ledger
-///   has no creature card, the trigger is a silent no-op.</item>
+///   the "sacrifice at next end step" rider (CR 603.7). When the Emperor
+///   has exiled no creature card, the trigger is a silent no-op.</item>
 /// </list>
 ///
 /// <para>
@@ -88,29 +87,6 @@ public static class EmperorOfBonesFactory
     public const int AdaptAmount = 2;
     public const int BasePower = 2;
     public const int BaseToughness = 2;
-
-    /// <summary>
-    /// Per-Emperor state: which exile-resident cards were exiled by this
-    /// Emperor's begin-combat trigger (ability 1). Used by ability 3 to
-    /// pick a creature card to return on the +1/+1-counter trigger.
-    /// Keyed off the Emperor card instance via
-    /// <see cref="System.Runtime.CompilerServices.ConditionalWeakTable{TKey,TValue}"/>
-    /// so multiple Emperors in the same game keep separate ledgers
-    /// (mirrors <see cref="DauthiVoidwalkerFactory"/>).
-    /// </summary>
-    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Card, EmperorOfBonesState>
-        _state = new();
-
-    /// <summary>
-    /// Retrieve the <see cref="EmperorOfBonesState"/> attached to an
-    /// Emperor instance produced by this factory. Returns null when the
-    /// card was not built by this factory.
-    /// </summary>
-    public static EmperorOfBonesState? GetState(Card emperor)
-    {
-        ArgumentNullException.ThrowIfNull(emperor);
-        return _state.TryGetValue(emperor, out var s) ? s : null;
-    }
 
     /// <summary>
     /// Construct Emperor of Bones for the dispatcher / shape-test path:
@@ -176,9 +152,6 @@ public static class EmperorOfBonesFactory
         card.SetOwner(owner);
         card.SetController(owner);
 
-        var state = new EmperorOfBonesState();
-        _state.AddOrUpdate(card, state);
-
         // ----------------------------------------------------------------
         // Finality counter infrastructure — register the global die-
         // redirect on the supplied bus (idempotent). Without this, the
@@ -194,9 +167,9 @@ public static class EmperorOfBonesFactory
         // to one target card from a graveyard." CR 603.6 / CR 500.4.
         // ----------------------------------------------------------------
         TriggeredAbility? combatTrigger = null;
-        var combatEffect = new Effect(
+        var combatEffect = Effect.WithContext(
             $"{CardName}: exile up to one target card from a graveyard",
-            () => ResolveBeginCombatExile(card, owner, state, combatTrigger));
+            rc => ResolveBeginCombatExile(card, owner, rc, combatTrigger));
 
         combatTrigger = new TriggeredAbility(
             source: card,
@@ -241,7 +214,7 @@ public static class EmperorOfBonesFactory
             $"{CardName}: return creature card exiled with this creature " +
             "(finality counter + haste + delayed sac next end step)",
             rc => ResolveCounterReturn(
-                card, owner, state, ResolvingGame.Zones(rc, zoneService), ResolvingGame.Triggers(rc, triggers), ResolvingGame.Replacements(rc, replacements), ResolvingGame.EventBus(rc, eventBus)));
+                card, owner, rc, ResolvingGame.Zones(rc, zoneService), ResolvingGame.Triggers(rc, triggers), ResolvingGame.Replacements(rc, replacements), ResolvingGame.EventBus(rc, eventBus)));
 
         var counterTrigger = new TriggeredAbility(
             source: card,
@@ -266,12 +239,12 @@ public static class EmperorOfBonesFactory
     /// Resolve ability 1's begin-of-combat exile. Pick a target card from
     /// the trigger's chosen-targets list, or v1 auto-pick the first card
     /// in any graveyard (deterministic; mirrors Soul-Guide Lantern). The
-    /// chosen card is moved to its owner's exile zone and recorded in
-    /// the per-Emperor ledger so ability 3 can find it.
+    /// chosen card is moved to its owner's exile zone, exiled with this
+    /// Emperor (CR 607.2a) so ability 3 can find it.
     /// </summary>
     private static void ResolveBeginCombatExile(
         Card emperor, Player controller,
-        EmperorOfBonesState state, TriggeredAbility? trigger)
+        ResolutionContext rc, TriggeredAbility? trigger)
     {
         // CR 113.7a, 603.6a — the ability resolves even if its source has left the battlefield.
 
@@ -303,37 +276,28 @@ public static class EmperorOfBonesFactory
         targetOwner.Zones.Exile.AddCard(target);
         target.SetZone(ZoneType.Exile);
 
-        // Per-Emperor "exiled with this creature" ledger (CR 400.7 — the
-        // exile zone's "exiled with" relationship is bookkeeping the
-        // game tracks for return effects).
-        state.AddExiledWith(target);
+        rc.RecordExiledWith(emperor, target);
     }
 
     /// <summary>
     /// Resolve ability 3's +1/+1-counter return: pick the first creature
-    /// card in the ledger, move it from exile → battlefield under the
+    /// card exiled with it, move it from exile → battlefield under the
     /// Emperor's controller, stamp a finality counter, grant haste, and
     /// register a one-shot delayed end-step sacrifice trigger.
     /// </summary>
     private static void ResolveCounterReturn(
-        Creature emperor, Player controller, EmperorOfBonesState state,
+        Creature emperor, Player controller, ResolutionContext rc,
         ZoneService? zoneService, TriggerManager? triggers,
         ReplacementBus? replacements, IEventBus? eventBus)
     {
         // Emperor must still be on the battlefield to fire ability 3.
         if (emperor.Zone != ZoneType.Battlefield) return;
 
-        // Pick the first creature card in the ledger. Non-creature cards
+        // Pick the first creature card exiled with it. Non-creature cards
         // are skipped (the printed text restricts to "a creature card").
-        var pick = state.ExiledWith
-            .OfType<ICard>()
-            .FirstOrDefault(c => c.HasType(CardType.Creature)
-                && c.Zone == ZoneType.Exile);
+        var pick = rc.ExiledWith(emperor)
+            .FirstOrDefault(c => c.HasType(CardType.Creature));
         if (pick == null) return;
-
-        // Consume from the ledger up front so a retrigger inside this
-        // resolution can't double-pick the same card.
-        state.RemoveExiledWith(pick);
 
         var pickOwner = pick.Owner ?? controller;
 
@@ -435,36 +399,5 @@ public static class EmperorOfBonesFactory
 
             triggers.RegisterDelayed(delayed);
         }
-    }
-}
-
-/// <summary>
-/// Per-Emperor "exiled with this creature" ledger. Tracks the order of
-/// exile so v1 auto-pick (first-in) is deterministic.
-/// </summary>
-public sealed class EmperorOfBonesState
-{
-    private readonly List<ICard> _exiledWith = new();
-
-    /// <summary>All cards currently exiled with this Emperor, in
-    /// insertion order. Includes non-creature cards (ability 3 filters
-    /// to creatures at resolution).</summary>
-    public IReadOnlyList<ICard> ExiledWith => _exiledWith;
-
-    /// <summary>Record <paramref name="card"/> as exiled with this
-    /// Emperor. Idempotent.</summary>
-    public void AddExiledWith(ICard card)
-    {
-        if (card == null) return;
-        if (_exiledWith.Contains(card)) return;
-        _exiledWith.Add(card);
-    }
-
-    /// <summary>Remove <paramref name="card"/> from the ledger. Returns
-    /// true if the card was in the ledger.</summary>
-    public bool RemoveExiledWith(ICard card)
-    {
-        if (card == null) return false;
-        return _exiledWith.Remove(card);
     }
 }

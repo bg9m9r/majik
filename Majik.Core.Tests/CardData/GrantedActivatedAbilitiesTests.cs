@@ -104,8 +104,7 @@ public class GrantedActivatedAbilitiesTests
 
         t.Zones.MoveCard(ballista, ZoneType.Exile, ZoneType.Graveyard, t.Alice);
 
-        ballista.ExiledWith.Should().BeNull("a card leaving exile is a new object (CR 400.7)");
-        t.Cauldron.CardsExiledWithThis.Should().BeEmpty();
+        t.Cauldron.CardsExiledWithThis.Should().BeEmpty("a card leaving exile is a new object (CR 400.7)");
         Granted(t.Bearer).Should().BeEmpty("the Cauldron grants only the abilities of cards exiled with it");
 
         t.Zones.MoveCard(ballista, ZoneType.Graveyard, ZoneType.Exile, t.Alice);

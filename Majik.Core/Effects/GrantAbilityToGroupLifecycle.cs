@@ -33,7 +33,6 @@ public sealed class GrantAbilityToGroupLifecycle
     private readonly Func<Permanent, IReadOnlyList<IAbility>> _abilityFactory;
     private readonly Func<IEnumerable<Permanent>> _membershipProvider;
     private readonly TriggerManager? _triggers;
-    private readonly Action? _onLeaveBattlefield;
     private readonly Func<IReadOnlyList<object>>? _grantedFrom;
     private readonly Action<CardMovedEvent> _handler;
     private readonly Action<ZoneType, ZoneType> _zoneHandler;
@@ -61,13 +60,6 @@ public sealed class GrantAbilityToGroupLifecycle
     /// activated / mana group-grant family (Chromatic Lantern, Cryptolith
     /// Rite), where the granted abilities surface purely through the bearer's
     /// <see cref="Card.Abilities"/> list.</param>
-    /// <param name="onLeaveBattlefield">Optional teardown callback invoked
-    /// exactly when the source LEAVES the battlefield (the registered grant
-    /// transitions from active → revoked). Fires once per leave, after the
-    /// grant is unregistered, and NOT for a source that was never on the
-    /// battlefield. Used by Agatha's Soul Cauldron to detach its imprint
-    /// back-links (CR 702.49): the imprinted cards stay in exile but lose their
-    /// link to the (now-gone) Cauldron — they do NOT return.</param>
     /// <param name="grantedFrom">Optional: the objects whose abilities are
     /// granted; a change re-grants every bearer (see
     /// <see cref="GrantAbilityToGroupStaticEffect"/>).</param>
@@ -79,7 +71,6 @@ public sealed class GrantAbilityToGroupLifecycle
         Func<Permanent, IReadOnlyList<IAbility>> abilityFactory,
         Func<IEnumerable<Permanent>> membershipProvider,
         TriggerManager? triggers = null,
-        Action? onLeaveBattlefield = null,
         Func<IReadOnlyList<object>>? grantedFrom = null)
     {
         _source = source ?? throw new ArgumentNullException(nameof(source));
@@ -89,7 +80,6 @@ public sealed class GrantAbilityToGroupLifecycle
         _abilityFactory = abilityFactory ?? throw new ArgumentNullException(nameof(abilityFactory));
         _membershipProvider = membershipProvider ?? throw new ArgumentNullException(nameof(membershipProvider));
         _triggers = triggers;
-        _onLeaveBattlefield = onLeaveBattlefield;
         _grantedFrom = grantedFrom;
         _handler = OnEvent;
         _zoneHandler = (_, _) => Sync();
@@ -170,11 +160,7 @@ public sealed class GrantAbilityToGroupLifecycle
         else if (!shouldBeActive && _registered != null)
         {
             // The source just LEFT the battlefield (was active, now isn't).
-            // Revoke every bearer, then run the leave-the-battlefield teardown
-            // (e.g. Agatha's imprint-link detach). The order matters only in
-            // that the grant is gone before any client re-snapshots.
             Unregister();
-            _onLeaveBattlefield?.Invoke();
         }
     }
 
