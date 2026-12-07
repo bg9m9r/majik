@@ -821,21 +821,9 @@ public class Player
     /// being paid (<see cref="PayingFor"/>); null otherwise.</summary>
     private Mana.ManaSpendContext? _costSpend;
 
-    /// <summary>
-    /// #4094 — CR 106.4, 106.6, 605.3a: while a mana ability's cost is paid,
-    /// <see cref="PayMana"/> spends only mana that may be spent on an ability
-    /// of <paramref name="source"/>: mana restricted to a spell (Cavern of
-    /// Souls' coloured mana for a creature spell) stays in the pool. Every
-    /// mana ability's cost payer runs inside this scope
-    /// (<see cref="Abilities.ManaAbility.Activate"/>), so no card's payer has
-    /// to know about restrictions.
-    /// </summary>
-    internal IDisposable PayingManaAbilityCost(Cards.ICard? source) =>
-        PayingFor(Mana.ManaSpendContext.ForAbilityCost(source));
-
     /// <summary>Until disposed, <see cref="PayMana"/> pays for
-    /// <paramref name="spend"/>: a mana ability's cost, or the additional costs
-    /// of a spell being cast (CR 601.2h).</summary>
+    /// <paramref name="spend"/>: the additional costs of a spell being cast
+    /// (CR 601.2h).</summary>
     internal IDisposable PayingFor(Mana.ManaSpendContext spend)
     {
         var previous = _costSpend;
