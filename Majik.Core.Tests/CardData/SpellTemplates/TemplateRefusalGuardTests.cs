@@ -30,6 +30,7 @@ public class TemplateRefusalGuardTests
         foreach (var entity in repo.Search(null, implementedOnly: false, limit: 100_000)
                      .Where(e => e.TypeLine.Contains("Instant", StringComparison.Ordinal)
                          || e.TypeLine.Contains("Sorcery", StringComparison.Ordinal))
+                     .Where(e => !RefreshedCards.IsRefused(e))
                      .DistinctBy(e => e.Name, StringComparer.Ordinal))
         {
             var refusals = new List<SpellTemplateRegistry.Refusal>();

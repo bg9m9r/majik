@@ -34,6 +34,12 @@ namespace Majik.Console.Commands;
 /// and some box products before the sets they reprint. A masters set counts as
 /// another product: it only reprints, so it never brings a card.
 ///
+/// ## New rows
+///
+/// A row the previous seed does not have records the date of this run in
+/// <c>joinedPool</c>, and keeps it in later runs; the engine does not play such
+/// a card until it has a card definition (<c>NewCards</c>, #4633).
+///
 /// ## What gets dropped
 ///
 /// <list type="bullet">
@@ -41,6 +47,9 @@ namespace Majik.Console.Commands;
 /// <item>A <c>banned</c> card, unless <see cref="BannedRows"/> says to keep
 /// it: by default it keeps the row it had in the previous seed (#4639).</item>
 /// <item>Tokens / emblems / cards without a printed <c>name</c>.</item>
+/// <item>A new row for a reversible printing ("A // A", no characteristics of
+/// its own) of a card that has an ordinary row. Those the previous seed has
+/// stay until #4642.</item>
 /// </list>
 /// </summary>
 public static class ExportModernCardsCommand
@@ -281,12 +290,46 @@ public static class ExportModernCardsCommand
                  || (row.OracleId is { } id && hadOracleId.Contains(id)),
         };
 
+        var ordinary = pool.ByName.Values
+            .Where(r => r.Card.Layout != ReversibleLayout)
+            .Select(r => r.Card.OracleId)
+            .OfType<string>()
+            .ToHashSet(StringComparer.Ordinal);
+
+        bool NewDuplicate(CardSeedRow row) =>
+            row.Layout == ReversibleLayout && !hadName.Contains(row.Name)
+            && row.OracleId is { } id && ordinary.Contains(id);
+
         return pool.ByName.Values
             .Select(r => r.Card)
-            .Where(Keeps)
+            .Where(r => Keeps(r) && !NewDuplicate(r))
             .OrderBy(r => r.Name, StringComparer.Ordinal)
             .Select(pool.WithHistory)
+            .Select(JoinedPoolFrom(previous))
             .ToList();
+    }
+
+    private const string ReversibleLayout = "reversible_card";
+
+    /// <summary>Stamps <see cref="CardSeedRow.JoinedPool"/>: kept from the
+    /// previous row (matched by name, else by Oracle id, so a renamed card is
+    /// not new), today's date for a card that has none. With no previous seed
+    /// there is nothing to be new against.</summary>
+    private static Func<CardSeedRow, CardSeedRow> JoinedPoolFrom(IReadOnlyList<CardSeedRow>? previous)
+    {
+        if (previous is null) return row => row;
+
+        var byName = previous.ToLookup(r => r.Name, StringComparer.Ordinal);
+        var byOracleId = previous.Where(r => r.OracleId is not null)
+            .ToLookup(r => r.OracleId!, StringComparer.Ordinal);
+        var today = DateTime.UtcNow.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+
+        return row =>
+        {
+            var old = byName[row.Name].FirstOrDefault()
+                      ?? (row.OracleId is { } id ? byOracleId[id].FirstOrDefault() : null);
+            return row with { JoinedPool = old is null ? today : old.JoinedPool };
+        };
     }
 
     /// <summary>The <c>--fields-only</c> rows: <paramref name="baseRows"/>

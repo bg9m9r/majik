@@ -18,6 +18,7 @@ namespace Majik.Core.CardData;
 /// <item><see cref="UnchargedAdditionalCosts"/>: a printed additional cost not charged (#4147);</item>
 /// <item><see cref="UnimplementedCards.Lines"/>: a printed line not run in a real game;</item>
 /// <item>an Aura (#4191: not attached when cast);</item>
+/// <item><see cref="NewCards"/>: a card new to the pool with no card definition (#4633);</item>
 /// <item>a vanilla shell with no factory: rules text and no engine object at all.</item>
 /// </list>
 /// An instant or sorcery with no spell definition is refused by the game's
@@ -85,7 +86,7 @@ public static class CardImplementation
 
     /// <summary>
     /// The name-only part of <see cref="IsPlayable(ICard, out string?)"/>:
-    /// the lists keyed by card name. Used where no built card exists (the
+    /// the rules keyed by card name. Used where no built card exists (the
     /// card pool's implemented flag).
     /// </summary>
     public static bool IsPlayable(string? name, out string? reason)
@@ -111,6 +112,11 @@ public static class CardImplementation
         if (UnimplementedCards.TryGetLine(name, out var gap))
         {
             reason = $"{name} is not implemented in full: \"{gap.Text}\" is not run (#{gap.Issue}).";
+            return false;
+        }
+        if (NewCards.AwaitsDefinition(name))
+        {
+            reason = $"{name} is not implemented yet: it is a new card with no card definition.";
             return false;
         }
         return true;

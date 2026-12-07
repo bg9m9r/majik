@@ -39,12 +39,17 @@ public static class DeckCardShellBuilder
 
         var parsed = TypeLineParser.Parse(entity.TypeLine);
         var manaCost = entity.ManaCost ?? "";
+        // #4697 — Creature rejects a negative printed value (CR 107.1b allows
+        // one). A new card with no definition is not playable, so it is built
+        // with zero rather than fail the whole deck.
+        var floor = NewCards.AwaitsDefinition(entity.Name) ? 0 : int.MinValue;
+        int Stat(string? s) => Math.Max(floor, ParseStat(s));
 
         ICard card = PickPrimaryType(parsed.Types) switch
         {
             CardType.Creature => new Creature(
                 entity.Name, manaCost,
-                ParseStat(entity.Power), ParseStat(entity.Toughness),
+                Stat(entity.Power), Stat(entity.Toughness),
                 parsed.Supertypes, parsed.Subtypes),
             CardType.Land => new Land(entity.Name, parsed.Supertypes, parsed.Subtypes),
             CardType.Instant => new Instant(entity.Name, manaCost, parsed.Supertypes, parsed.Subtypes),

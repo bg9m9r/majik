@@ -32,6 +32,7 @@ public class UnimplementedCardsTests
         "Territorial Kavu",     // UnimplementedCards.Lines (#4353)
         "Utopia Sprawl",        // an Aura (#4191)
         "Abzan Kin-Guard",      // a vanilla shell with no factory
+        "Old Thrush",           // NewCards (#4633): a new card with no definition, though Flying binds
     ];
 
     private const string ShellLand = "Arena";

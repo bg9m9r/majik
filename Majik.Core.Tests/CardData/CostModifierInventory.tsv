@@ -36,6 +36,7 @@ Baron Strucker, HYDRA Overlord	reduction	no	-
 Bartz and Boko	reduction	no	-
 Battlefield Thaumaturge	reduction	no	-
 Bedlam Reveler	reduction	yes	yes
+Bilbo, Thief in the Night	reduction	no	-
 Bite Down on Crime	reduction	no	-
 Bitter Downfall	reduction	no	-
 Bladegraft Aspirant	reduction	no	-
@@ -57,6 +58,7 @@ Bureau Headmaster	reduction	no	-
 Bury in Books	reduction	no	-
 Cactarantula	reduction	no	-
 Callaphe, Beloved of the Sea	increase	no	-
+Cantankerous Keepers	reduction	no	-
 Capricious Hellraiser	reduction	no	-
 Case of the Ransacked Lab	reduction	no	-
 Cemetery Prowler	reduction	no	-
@@ -69,6 +71,7 @@ Chitin Gravestalker	reduction	no	-
 Chromescale Drake	reduction	no	-
 Cinderslash Ravager	reduction	no	-
 Claws Out	reduction	no	-
+Cloak and Phaser	reduction	no	-
 Closing Statement	reduction	no	-
 Cloud Key	reduction	yes	no
 Colossal Heroics	increase	no	-
@@ -111,6 +114,7 @@ Drag to the Roots	reduction	no	-
 Drag to the Underworld	reduction	no	-
 Dragon's Prey	increase	no	-
 Dragonlord's Servant	reduction	yes	yes
+Dreaded Bat-Cloud	reduction	no	-
 Dross Golem	reduction	no	-
 Dusk Feaster	reduction	no	-
 Eddymurk Crab	reduction	no	-
@@ -144,9 +148,12 @@ Gargos, Vicious Watcher	reduction	no	-
 Gate Colossus	reduction	no	-
 Gathering Stone	reduction	no	-
 Gearseeker Serpent	reduction	no	-
+Geist of Saint Thalia	reduction	no	-
 Geist-Fueled Scarecrow	increase	no	-
 Geistlight Snare	reduction	yes	yes
 Geyser Drake	reduction	no	-
+Ghalta the Immovable	reduction	no	-
+Ghalta the Unstoppable	reduction	no	-
 Ghalta, Primal Hunger	reduction	yes	yes
 Ghostfire Slice	reduction	no	-
 Ghoultree	reduction	no	-
@@ -164,6 +171,7 @@ Grand Arbiter Augustin IV	increase,reduction	no	-
 Gravebreaker Lamia	reduction	no	-
 Grounded for Life	reduction	no	-
 Grow Extra Arms	reduction	no	-
+Guidance Failure	reduction	no	-
 Gust of Wind	reduction	no	-
 Gwaihir the Windlord	reduction	no	-
 Hamlet Glutton	reduction	no	-
@@ -233,6 +241,7 @@ Macabre Reconstruction	reduction	no	-
 Machine Over Matter	reduction	no	-
 Maelstrom Muse	reduction	no	-
 Mage Duel	reduction	no	-
+Magnificent End	reduction	no	-
 Marauding Raptor	reduction	no	-
 March of Burgeoning Life	reduction	no	-
 March of Otherworldly Light	reduction	yes	yes (additional cost)
@@ -302,13 +311,16 @@ Quicksand Whirlpool	reduction	no	-
 Quicksilver Behemoth	reduction	no	-
 Qumulox	reduction	no	-
 Racers' Scoreboard	reduction	no	-
+Radagast of Rhosgobel	reduction	no	-
 Ragemonger	reduction	no	-
 Raging Battle Mouse	reduction	no	-
 Rakdos, Lord of Riots	reduction	no	-
 Rally the Monastery	reduction	no	-
+Ravenous Cosmozoan	reduction	no	-
 Razor Golem	reduction	no	-
 Reality Heist	reduction	no	-
 Rebel Salvo	reduction	no	-
+Red Alert!	reduction	no	-
 Refurbished Familiar	reduction	no	-
 Rhonas's Monument	reduction	no	-
 Ride's End	reduction	no	-
@@ -379,6 +391,7 @@ Suspicious Detonation	reduction	no	-
 Swampsnare Trap	reduction	no	-
 Swat Away	reduction	no	-
 Syr Elenora, the Discerning	increase	no	-
+Tam, the Possibility	reduction	no	-
 Tamiyo, Compleated Sage	reduction	no	-
 Tangle Golem	reduction	no	-
 Tax Collector	increase	no	-
@@ -389,6 +402,7 @@ Tentative Connection	reduction	no	-
 Terrific Team-Up	reduction	no	-
 Tezzeret, Master of the Bridge	reduction	no	-
 Thalia, Guardian of Thraben	increase	yes	yes
+Thalia, the Survivor	increase	no	-
 The Balrog, Durin's Bane	reduction	no	-
 The Capitoline Triad	reduction	no	-
 The Cauldron of Eternity	reduction	no	-
@@ -401,6 +415,7 @@ The Fire Crystal	reduction	no	-
 The Great Henge	reduction	no	-
 The Immortal Sun	reduction	no	-
 The Kenriths' Royal Funeral	reduction	no	-
+The Lord of the Eagles	reduction	no	-
 The Magic Mirror	reduction	no	-
 The Pride of Hull Clade	reduction	no	-
 The Scarlet Witch	reduction	no	-
@@ -426,6 +441,7 @@ Torch Breath	reduction	no	-
 Torgaar, Famine Incarnate	reduction	no	-
 Transcendent Envoy	reduction	no	-
 Travel the Overworld	reduction	no	-
+Traxos, Academy Guardian	reduction	no	-
 Trinisphere	minimum	yes	yes
 Truck Toss	reduction	no	-
 Twinflame	increase	no	-
@@ -433,6 +449,7 @@ Ugin, the Ineffable	reduction	no	-
 Umori, the Collector	reduction	no	-
 Uncle Iroh	reduction	no	-
 Undead Warchief	reduction	no	-
+Uneasy Partings	reduction	no	-
 Unesh, Criosphinx Sovereign	reduction	no	-
 Urza's Incubator	reduction	no	-
 Urza, Lord Protector	reduction	no	-
@@ -463,6 +480,8 @@ Witchstalker Frenzy	reduction	no	-
 Witherbloom, the Balancer	reduction	no	-
 Wizard's Lightning	reduction	no	-
 Wizard's Retort	reduction	no	-
+Wrath of the Bloodmane	reduction	no	-
 Writhing Necromass	reduction	no	-
 Yavimaya Sojourner	reduction	no	-
 Zagras, Thief of Heartbeats	reduction	no	-
+Zero, Incorporeal Sensate	increase	no	-

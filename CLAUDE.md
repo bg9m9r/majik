@@ -50,9 +50,10 @@ When this gate fails (or you intentionally change the contract), regenerate `Maj
 
 The engine reads its Modern-legal pool from a gzipped JSON resource embedded in `Majik.Core`:
 
-- **Resource:** `Majik.Core/CardData/Embedded/modern-cards.json.gz` (~22k rows, ~3 MB compressed). The format is `Majik.Core/CardData/CardSeed.cs`, shared by the loader and the exporter: the printed fields, plus `oracleId`, `firstSet`, `firstReleased`, `latestSet`, `layout`, `keywords`, `legality` and, for multi-faced cards, `faces`. The added fields describe the card for tools; no game rule reads them (`CardEntity.ScryfallKeywords` is not `CardEntity.Keywords`).
+- **Resource:** `Majik.Core/CardData/Embedded/modern-cards.json.gz` (~23k rows, ~3 MB compressed). The format is `Majik.Core/CardData/CardSeed.cs`, shared by the loader and the exporter: the printed fields, plus `oracleId`, `firstSet`, `firstReleased`, `latestSet`, `layout`, `keywords`, `legality`, `joinedPool` (the date of the refresh that added the row) and, for multi-faced cards, `faces`. The added fields describe the card for tools; no game rule reads them (`CardEntity.ScryfallKeywords` is not `CardEntity.Keywords`), except the rule for new cards below.
 - **Loader:** `Majik.Core/CardData/EmbeddedCardRepository.cs` — the only `ICardRepository` implementation. Reads the gzipped JSON into an in-memory `Dictionary<string, CardEntity>` once at startup. No database, no HTTP hop.
 - **`IsImplemented` flag:** **computed at load time** from the `[CardName]` factory registry (`Majik.Core/CardData/Factories/ImplementedCardNames.cs`). The seed does not store it. No runtime mutation surface.
+- **New cards are not playable without a definition** (`Majik.Core/CardData/NewCards.cs`, #4633): a card first released after 2026-06-23, or added by a later refresh, is refused by `CardImplementation.IsPlayable` until it has one, however much of its text the binders pick up. Nothing is listed by hand.
 
 Because `IsImplemented` is computed from code, **a card PR that only adds a `[CardName]` factory does NOT need to regenerate `modern-cards.json.gz`** — the flag flips on automatically. This deliberately ends the binary-seed merge-conflict treadmill (every regen used to conflict with every other open card PR). Only regenerate the seed on a **Scryfall data refresh** (new cards / errata).
 
