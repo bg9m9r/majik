@@ -38,6 +38,10 @@ public sealed class Game
     /// <summary>What was chosen for this game when it was built.</summary>
     public GameOptions Options { get; }
 
+    /// <summary>CR 903 — the game's commanders and what is counted for each.
+    /// Empty in a game without commanders.</summary>
+    public CommanderState Commanders { get; internal init; } = new();
+
     /// <summary>CR 603.10a / 608.2h — the last known information of this game.</summary>
     internal LastKnownStore Memory { get; } = new();
 

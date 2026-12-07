@@ -22,14 +22,29 @@ public sealed record GameSetup(
 
 /// <summary>One seat of a <see cref="GameSetup"/>.</summary>
 /// <param name="Name">The player's name.</param>
-/// <param name="Deck">The library's card shells, added in this order.</param>
+/// <param name="Deck">The deck's card shells, built in this order. All of
+/// them go to the library, except the seat's <see cref="Commanders"/>.</param>
 /// <param name="Sideboard">The sideboard's card shells (CR 100.4), if any.</param>
-/// <param name="Life">The starting life total (CR 103.4).</param>
+/// <param name="Life">The starting life total (CR 103.4); null is the
+/// format's (<see cref="FormatRules.StartingLife"/>: 20, or 40 in Commander,
+/// CR 903.7).</param>
 public sealed record SeatSetup(
     string Name,
     IReadOnlyList<ICard> Deck,
     IReadOnlyList<ICard>? Sideboard = null,
-    int Life = 20);
+    int? Life = null)
+{
+    /// <summary>
+    /// CR 903.3 — the seat's commanders: none, or the one or two shells of
+    /// <see cref="Deck"/> (the same objects) designated as such (two with a
+    /// partner ability, CR 702.124). They start the game face up in the
+    /// command zone (CR 903.6). A game whose format has commanders
+    /// (<see cref="FormatRules.HasCommanders"/>) needs at least one per seat;
+    /// any other format has none. Whether the card may be a commander is deck
+    /// construction (<see cref="DeckValidator"/>), not checked here.
+    /// </summary>
+    public IReadOnlyList<ICard> Commanders { get; init; } = Array.Empty<ICard>();
+}
 
 /// <summary>
 /// What is fixed for one game when it is built. A process-wide switch or test
@@ -38,9 +53,9 @@ public sealed record SeatSetup(
 /// </summary>
 public sealed record GameOptions
 {
-    /// <summary>The constructed format the game is played in: the one its
-    /// decks are checked against (<see cref="DeckValidator"/>). No rule of
-    /// play reads it.</summary>
+    /// <summary>The format the game is played in: the one its decks are
+    /// checked against (<see cref="DeckValidator"/>), and whose
+    /// <see cref="GameFormats.Rules"/> say how the game starts.</summary>
     public GameFormat Format { get; init; } = GameFormat.Modern;
 
     /// <summary>Whether factory-backed cards are built by their

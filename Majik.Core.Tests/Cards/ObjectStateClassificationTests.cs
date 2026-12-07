@@ -45,7 +45,7 @@ public class ObjectStateClassificationTests
         "Card._commitDepth", "Card._keepsIdentity",
         "Creature._basePower", "Creature._baseToughness",
         "Permanent._printedPowerToughness", "Permanent._definedPowerToughness", "Permanent._powerToughnessModifier",
-        "Creature.IsCommander", "Planeswalker.StartingLoyalty", "ManifestedCreature.UnderlyingCard",
+        "Planeswalker.StartingLoyalty", "ManifestedCreature.UnderlyingCard",
         "Permanent.IsToken", "Permanent.ActiveEffects", "Permanent.AdditionalLandPlaysGranted",
         "Permanent._faceDownIntrinsicAbilities",
     ];
