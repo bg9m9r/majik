@@ -36,16 +36,12 @@ namespace Majik.Core.Services;
 /// result, the controller of the entering permanent chooses the order. On a
 /// path holding a <see cref="ResolutionContext"/> (<see cref="ResolveAsync"/>)
 /// their agent is asked (<see cref="Players.Agents.IPlayerAgent.ChooseReplacementOrderAsync"/>);
-/// elsewhere, and for a bot, the order best for that player is taken:
-/// the most counters, or the fewest -1/-1 counters.
+/// elsewhere, and for a bot, the order best for that player is taken
+/// (<see cref="CounterReplacementOrders"/>).
 /// </para>
 /// </summary>
 public static class EntryCounters
 {
-    /// <summary>Kinds of counters a permanent's controller wants fewer of.</summary>
-    private static bool Unwanted(CounterType type) =>
-        type == CounterType.MinusOneMinusOne || type == CounterType.MinusZeroMinusOne;
-
     /// <summary>
     /// The entry counters of <paramref name="intent"/> after the
     /// counter-placement replacements, the order chosen by default
@@ -63,8 +59,7 @@ public static class EntryCounters
         {
             var add = Intent(permanent, type, amount, controller);
             if (bus == null) { placed.Add((type, amount)); continue; }
-            var options = Options(bus, add, controller);
-            Keep(placed, bus.ApplyInOrder(add, options[0].Order));
+            Keep(placed, CounterReplacementOrders.ApplyBest(bus, add, type));
         }
         return Resolved(intent, placed);
     }
@@ -86,7 +81,7 @@ public static class EntryCounters
         {
             var add = Intent(permanent, type, amount, controller);
             if (bus == null) { placed.Add((type, amount)); continue; }
-            var options = Options(bus, add, controller);
+            var options = Options(bus, add);
             var pick = 0;
             if (options.Count > 1 && controller != null && ctx.Game != null
                 && ctx.AgentFor(controller) is { } agent)
@@ -173,23 +168,13 @@ public static class EntryCounters
 
     /// <summary>
     /// CR 616.1 — the orders the controller can choose between, one per
-    /// distinct result, best for <paramref name="controller"/> first. A single
-    /// entry when the order does not matter.
+    /// distinct result, best for them first. A single entry when the order
+    /// does not matter.
     /// </summary>
-    internal static IReadOnlyList<Option> Options(ReplacementBus bus, CounterAddIntent add, Player? controller)
-    {
-        var orders = bus.Orders(add);
-        var unwanted = Unwanted(add.Type);
-        var distinct = orders
-            .GroupBy(o => o.Result?.Amount ?? 0)
-            .Select(g => g.First())
-            .OrderBy(o => unwanted ? (o.Result?.Amount ?? 0) : -(o.Result?.Amount ?? 0))
-            .ToList();
-        if (distinct.Count == 0) return [new Option(Array.Empty<IReplacementEffect<CounterAddIntent>>(), add.Amount, "")];
-        return distinct
+    internal static IReadOnlyList<Option> Options(ReplacementBus bus, CounterAddIntent add) =>
+        CounterReplacementOrders.Distinct(bus, add, add.Type)
             .Select(o => new Option(o.Effects, o.Result?.Amount ?? 0, Describe(add, o)))
             .ToList();
-    }
 
     private static string Describe(CounterAddIntent add, ReplacementOrder<CounterAddIntent> order)
     {

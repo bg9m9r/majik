@@ -8,8 +8,9 @@ namespace Majik.Core.Effects;
 /// <summary>
 /// CR 614.1c — "would-place-counters" intent. Effects like Hardened Scales
 /// ("If one or more +1/+1 counters would be put on a creature you control,
-/// that many plus one +1/+1 counters are put on it instead") inspect this
-/// and increase <see cref="Amount"/>. Callers route counter placement
+/// that many plus one +1/+1 counters are put on it instead") are
+/// <see cref="CounterAmountReplacement{TIntent}"/>s over this: they change
+/// <see cref="Amount"/> and nothing else. Callers route counter placement
 /// through <see cref="ReplacementBus"/> first, then commit by adding to
 /// the permanent's <see cref="Permanent.Counters"/>.
 ///
@@ -26,8 +27,11 @@ namespace Majik.Core.Effects;
 public sealed record CounterAddIntent(
     Permanent Target,
     CounterType Type,
-    int Amount)
+    int Amount) : ICounterPlacementIntent<CounterAddIntent>
 {
+    /// <inheritdoc />
+    public CounterAddIntent WithAmount(int amount) => this with { Amount = amount };
+
     /// <summary>CR 122.6 / 614.12 — set when these are the counters
     /// <see cref="Target"/> enters the battlefield with: the player it enters
     /// under the control of. Null for counters put on a permanent already on

@@ -66,7 +66,9 @@ public static class CountersService
 
         if (replacements != null)
         {
-            var replaced = replacements.Apply(intent);
+            // CR 616.1 — the permanent's controller orders them; this path
+            // cannot ask, so the order best for them is taken.
+            var replaced = CounterReplacementOrders.ApplyBest(replacements, intent, type);
             if (replaced == null) return 0;
             intent = replaced;
         }

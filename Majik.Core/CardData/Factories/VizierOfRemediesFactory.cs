@@ -8,65 +8,22 @@ using Majik.Core.Zones;
 namespace Majik.Core.CardData.Factories;
 
 /// <summary>
-/// Named-card factory for Vizier of Remedies (Amonkhet, {W}{W}).
+/// Named-card factory for Vizier of Remedies (Amonkhet, {1}{W}).
 ///
 /// Creature — Human Cleric 2/1. Oracle text:
-///   "If a -1/-1 counter would be put on a creature you control,
-///    prevent that. Instead put no counter on that creature."
+///   "If one or more -1/-1 counters would be put on a creature you control,
+///    that many -1/-1 counters minus one are put on it instead."
 ///
 /// ## Implementation
 ///
-/// CR 614 replacement effect on counter-placement. Vizier intercepts
-/// every <see cref="CounterAddIntent"/> targeting a creature its
-/// controller controls and the intent's counter type is -1/-1; the
-/// replacement rewrites <see cref="CounterAddIntent.Amount"/> to 0 so
-/// <see cref="Majik.Core.Services.CountersService.Add"/> commits no
-/// counters and returns 0.
-///
-/// ## Druid Combo
-///
-/// With Devoted Druid on the battlefield, Vizier of Remedies replaces
-/// the cost-side -1/-1 counter from Devoted Druid's untap activated
-/// ability with no counter at all (CR 614.1, official rulings).
-/// Devoted Druid taps for {G}, pays "put a -1/-1 counter on it" cost
-/// (replaced to zero) to untap, and the loop repeats arbitrarily —
-/// infinite green mana. Pair with Walking Ballista to win on the spot.
-///
-/// ## Caller integration
-///
-/// Callers wanting their -1/-1 counter placement to honour Vizier of
-/// Remedies must route through
-/// <see cref="Majik.Core.Services.CountersService.Add"/> (or
-/// <see cref="Majik.Core.Costs.AddCounterCost"/> wired with a
-/// <see cref="ReplacementBus"/>) instead of mutating
-/// <see cref="Permanent.Counters"/> directly. Devoted Druid is wired
-/// to consult the bus when one is supplied. Other -1/-1 sources
-/// (Hapatra triggers, Wither / Infect damage replacement, Persist
-/// return) are NOT yet retrofitted — that retrofit is a follow-up.
-///
-/// ## Lifecycle
-///
-/// The replacement is gated on Vizier sitting on the battlefield via
-/// the <c>Applies</c> check (<see cref="Permanent.Zone"/>).
-/// Registration happens once at <see cref="Create"/> time when a
-/// <see cref="ReplacementBus"/> is supplied; the gating predicate
-/// short-circuits while Vizier is in any other zone, so blink /
-/// bounce / destroy don't require explicit deregistration (same
-/// posture as <see cref="HardenedScalesFactory"/>).
-///
-/// ## Deferred (v1 gaps)
-///
-/// - <b>Replacement ordering prompt</b>: CR 616.1 — when Vizier
-///   overlaps with another -1/-1 counter replacement (Solemnity, etc.)
-///   the affected player chooses the order. The bus applies in
-///   registration order today (same gap as every other replacement).
-/// - <b>ZoneMoveIntent ETB -1/-1 counters</b>: not currently
-///   intercepted. The engine's ETB-counter intent only tracks +1/+1
-///   counters (<see cref="ZoneMoveIntent.PlusOneCountersOnEnter"/>); a
-///   future "ETB with -1/-1" intent surface would need to be threaded
-///   here. Not currently a coverage gap — Modern's -1/-1 ETB cards
-///   (Black Sun's Zenith resolution, Hapatra triggers, etc.) all use
-///   direct counter placement rather than the ETB intent.
+/// <see cref="VizierOfRemediesReplacement"/>, a
+/// <see cref="CounterAmountReplacement{TIntent}"/> (CR 614.1a): one fewer,
+/// never below zero. It sees every placement offered to the replacement bus:
+/// counters a creature enters with (<see cref="Majik.Core.Services.EntryCounters"/>)
+/// and counters put on one already there
+/// (<see cref="Majik.Core.Services.CountersService.Add"/>: abilities, costs,
+/// persist, wither and infect damage). With Devoted Druid, its one-counter
+/// untap cost puts none, so it untaps as often as its controller likes.
 /// </summary>
 [CardName("Vizier of Remedies")]
 public static class VizierOfRemediesFactory
@@ -94,7 +51,7 @@ public static class VizierOfRemediesFactory
     /// Construct Vizier of Remedies with optional replacement-bus
     /// wiring. When <paramref name="replacements"/> is supplied, a
     /// <see cref="VizierOfRemediesReplacement"/> is registered so the
-    /// printed "-1/-1 → no counter" replacement fires on every matching
+    /// printed "one fewer -1/-1 counter" replacement fires on every matching
     /// <see cref="CounterAddIntent"/> routed via
     /// <see cref="Majik.Core.Services.CountersService.Add"/>.
     /// </summary>
@@ -122,38 +79,22 @@ public static class VizierOfRemediesFactory
 }
 
 /// <summary>
-/// CR 614 replacement: when a <see cref="CounterAddIntent"/> would
-/// put one or more -1/-1 counters on a creature controlled by
-/// Vizier of Remedies' controller, rewrite the amount to 0 so the
-/// placement commits no counters ("instead put no counter on that
-/// creature").
+/// CR 614.1a: "If one or more -1/-1 counters would be put on a creature you
+/// control, that many -1/-1 counters minus one are put on it instead."
 /// </summary>
-public sealed class VizierOfRemediesReplacement : IReplacementEffect<CounterAddIntent>, IReplacementSource
+public sealed class VizierOfRemediesReplacement : CounterAmountReplacement<CounterAddIntent>
 {
-    ICard IReplacementSource.Source => _source;
-
     private readonly Creature _source;
 
     public VizierOfRemediesReplacement(Creature source)
+        : base(source, CounterAmountChange.MinusOne)
     {
-        _source = source ?? throw new ArgumentNullException(nameof(source));
+        _source = source;
     }
 
-    public bool OneShot => false;
-    public object? Tag => this;
-
-    public bool Applies(CounterAddIntent intent, IReadOnlyList<object> history)
-    {
-        // CR 614.6 — replacement is only active while Vizier is on
-        // the battlefield.
-        if (_source.Zone != ZoneType.Battlefield) return false;
-        if (intent.Type != CounterType.MinusOneMinusOne) return false;
-        if (intent.Amount < 1) return false;
-        if (intent.Target is not Creature) return false;
+    protected override bool Covers(CounterAddIntent intent) =>
+        intent.Type == CounterType.MinusOneMinusOne
+        && intent.Target.IsEffectivelyCreature()
         // CR 122.6 / 614.12 — the controller it enters under, when entering.
-        return ReferenceEquals(intent.TargetController, _source.Controller);
-    }
-
-    public CounterAddIntent? Replace(CounterAddIntent intent, IReadOnlyList<object> history) =>
-        intent with { Amount = 0 };
+        && ReferenceEquals(intent.TargetController, _source.Controller);
 }

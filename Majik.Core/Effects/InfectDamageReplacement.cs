@@ -108,7 +108,7 @@ public sealed class InfectDamageReplacement : IReplacementEffect<DamageIntent>
             // CR 702.90c — -1/-1 counters instead of marked damage. Layer 7c
             // applies the P/T mod; CR 704.5q +1/+1 ↔ -1/-1 cancellation
             // SBA pairs them off.
-            creature.Counters.Add(CounterType.MinusOneMinusOne, amount);
+            Services.CountersService.Add(creature, CounterType.MinusOneMinusOne, amount, replacements: null);
             return null;
         }
 

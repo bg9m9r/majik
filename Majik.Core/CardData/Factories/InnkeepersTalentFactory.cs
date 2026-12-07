@@ -278,28 +278,18 @@ public static class InnkeepersTalentFactory
         if (replacements != null)
         {
             // Permanent half (CounterAddIntent) — any kind.
-            replacements.Register<CounterAddIntent>(new LambdaReplacement<CounterAddIntent>(
-                applies: (intent, _) =>
-                    card.Zone == ZoneType.Battlefield
-                    && classState.CurrentLevel >= 3
-                    && intent.Amount > 0
+            replacements.Register<CounterAddIntent>(new ConditionalCounterAmountReplacement<CounterAddIntent>(
+                card,
+                CounterAmountChange.Twice,
+                intent => classState.CurrentLevel >= 3
                     // CR 122.6 — a permanent's entry counters are put by its
                     // controller: "you would put" only for your own.
                     && (!intent.IsEntering
-                        || ReferenceEquals(intent.EnteringController, card.Controller ?? owner)),
-                replace: (intent, _) => intent with { Amount = intent.Amount * 2 },
-                oneShot: false,
-                tag: card));
+                        || ReferenceEquals(intent.EnteringController, card.Controller ?? owner))));
 
             // Player half (PlayerCounterAddIntent) — poison / energy / etc.
-            replacements.Register<PlayerCounterAddIntent>(new LambdaReplacement<PlayerCounterAddIntent>(
-                applies: (intent, _) =>
-                    card.Zone == ZoneType.Battlefield
-                    && classState.CurrentLevel >= 3
-                    && intent.Amount > 0,
-                replace: (intent, _) => intent with { Amount = intent.Amount * 2 },
-                oneShot: false,
-                tag: card));
+            replacements.Register<PlayerCounterAddIntent>(new ConditionalCounterAmountReplacement<PlayerCounterAddIntent>(
+                card, CounterAmountChange.Twice, _ => classState.CurrentLevel >= 3));
         }
 
         return card;

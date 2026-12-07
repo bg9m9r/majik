@@ -76,13 +76,8 @@ public sealed class AddCounterCost : ICost, IRebindableCost
 
     public void Pay(Player player)
     {
-        if (_replacements != null)
-        {
-            CountersService.Add(_source, CounterType, Amount, _replacements);
-        }
-        else
-        {
-            _source.Counters.Add(CounterType, Amount);
-        }
+        // CR 614.1a — counters put on as a cost are replaced too (Vizier of
+        // Remedies); the cost is paid however many that leaves.
+        CountersService.Add(_source, CounterType, Amount, _replacements);
     }
 }

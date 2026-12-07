@@ -45,7 +45,9 @@ public static class PlayerCountersService
 
         if (replacements != null)
         {
-            var replaced = replacements.Apply(intent);
+            // CR 616.1 — the player orders them; this path cannot ask, so the
+            // order best for them is taken.
+            var replaced = CounterReplacementOrders.ApplyBest(replacements, intent, type);
             if (replaced == null) return 0;          // CR 614.1b — cancelled
             intent = replaced;
         }
