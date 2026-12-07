@@ -292,6 +292,19 @@ public class UnimplementedCardsTests
         CardImplementation.RefusesCardsWithMissingCastWays.Should().BeFalse("owner reading (#4156): a missing way to cast is information");
     }
 
+    /// <summary>#4633 — an implemented card whose new Oracle text the factory
+    /// does not run is refused until its item is fixed.</summary>
+    [Theory]
+    [InlineData("Chromatic Sphere", 4695)]
+    [InlineData("Werewolf Pack Leader", 4696)]
+    public void AnImplementedCardTheRefreshChangedAndTheEngineDoesNotFollow_IsRefused(string name, int item)
+    {
+        var refusal = CardPlayability.NotPlayableIn([name], Repo).Should().ContainSingle().Subject;
+        refusal.Reason.Should().Contain($"#{item}");
+        Repo.IsImplemented(name).Should().BeFalse();
+        Repo.GetByName(name)!.OracleText.Should().Contain(UnimplementedCards.Lines[name].Text);
+    }
+
     /// <summary>CR 712.3 — a modal double-faced card is judged by the face it
     /// is cast or played as: the front face is the built card, the back face
     /// is judged by its name, and a land play of a card whose front is not a
