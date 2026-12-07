@@ -9,6 +9,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
 using Majik.Core.Services;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.SpellTemplates.Templates.Misc;
 
@@ -108,7 +109,7 @@ public sealed class TargetCantBeBlockedTemplate : ISpellTemplate
         return new SpellDefinition(
             Modes: Array.Empty<string>(),
             HasVariableX: false,
-            TargetRequests: new[] { new TargetRequest("target creature", 1, 1, Array.Empty<object>()) },
+            TargetRequests: new[] { TargetRequest.For(TargetSpec.Creature()) },
             EffectFactory: p =>
             {
                 var target = resolver(p.Targets[0][0]);
@@ -158,7 +159,7 @@ public sealed class UpToNCantBlockTemplate : ISpellTemplate
         return new SpellDefinition(
             Modes: Array.Empty<string>(),
             HasVariableX: false,
-            TargetRequests: new[] { new TargetRequest("target creature", 0, n, Array.Empty<object>()) },
+            TargetRequests: new[] { TargetRequest.For(TargetSpec.Target("target creature", 0, n)) },
             EffectFactory: p =>
             {
                 // p.Targets[0] is the list of chosen creature targets (0..n).
@@ -274,7 +275,7 @@ public sealed class RegenerateTargetTemplate : ISpellTemplate
     public SpellDefinition Rehydrate(IReadOnlyDictionary<string, string> @params, SpellBindContext ctx) =>
         StubBindHelpers.EmptyEffectSpell(new[]
         {
-            new TargetRequest("target creature", 1, 1, Array.Empty<object>())
+            TargetRequest.For(TargetSpec.Creature())
         });
 }
 
@@ -306,7 +307,7 @@ public sealed class PutTargetOnTopOfLibraryTemplate : ISpellTemplate
         return new SpellDefinition(
             Modes: Array.Empty<string>(),
             HasVariableX: false,
-            TargetRequests: new[] { new TargetRequest("target permanent", 1, 1, Array.Empty<object>()) },
+            TargetRequests: new[] { TargetRequest.For(TargetSpec.Permanent()) },
             EffectFactory: p =>
             {
                 var target = resolver(p.Targets[0][0]);
@@ -352,7 +353,7 @@ public sealed class PutTargetOnBottomOfLibraryTemplate : ISpellTemplate
         return new SpellDefinition(
             Modes: Array.Empty<string>(),
             HasVariableX: false,
-            TargetRequests: new[] { new TargetRequest("target permanent", 1, 1, Array.Empty<object>()) },
+            TargetRequests: new[] { TargetRequest.For(TargetSpec.Permanent()) },
             EffectFactory: p =>
             {
                 var target = resolver(p.Targets[0][0]);
@@ -398,7 +399,7 @@ public sealed class TargetPlayerDrawsXTemplate : ISpellTemplate
         return new SpellDefinition(
             Modes: Array.Empty<string>(),
             HasVariableX: true,
-            TargetRequests: new[] { new TargetRequest("target player", 1, 1, Array.Empty<object>()) },
+            TargetRequests: new[] { TargetRequest.For(TargetSpec.Player()) },
             EffectFactory: p =>
             {
                 var target = resolver(p.Targets[0][0]);
@@ -660,7 +661,7 @@ public sealed class ShuffleGraveyardIntoLibraryTemplate : ISpellTemplate
         return new SpellDefinition(
             Modes: Array.Empty<string>(),
             HasVariableX: false,
-            TargetRequests: new[] { new TargetRequest("target player", 1, 1, Array.Empty<object>()) },
+            TargetRequests: new[] { TargetRequest.For(TargetSpec.Player()) },
             EffectFactory: p =>
             {
                 var target = resolver(p.Targets[0][0]);
@@ -764,7 +765,7 @@ public sealed class TargetPlayerDrawsNTemplate : ISpellTemplate
         return new SpellDefinition(
             Modes: Array.Empty<string>(),
             HasVariableX: false,
-            TargetRequests: new[] { new TargetRequest("target player", 1, 1, Array.Empty<object>()) },
+            TargetRequests: new[] { TargetRequest.For(TargetSpec.Player()) },
             EffectFactory: p =>
             {
                 var target = resolver(p.Targets[0][0]);
@@ -816,7 +817,7 @@ public sealed class MultiTargetCreaturesGainKeywordTemplate : ISpellTemplate
     public SpellDefinition Rehydrate(IReadOnlyDictionary<string, string> @params, SpellBindContext ctx) =>
         StubBindHelpers.EmptyEffectSpell(new[]
         {
-            new TargetRequest("target creature", 0, 3, Array.Empty<object>())
+            TargetRequest.For(TargetSpec.Target("target creature", 0, 3))
         });
 }
 
@@ -846,7 +847,7 @@ public sealed class MultiTargetCreaturesEachGetPumpTemplate : ISpellTemplate
     public SpellDefinition Rehydrate(IReadOnlyDictionary<string, string> @params, SpellBindContext ctx) =>
         StubBindHelpers.EmptyEffectSpell(new[]
         {
-            new TargetRequest("target creature", 0, 5, Array.Empty<object>())
+            TargetRequest.For(TargetSpec.Target("target creature", 0, 5))
         });
 }
 

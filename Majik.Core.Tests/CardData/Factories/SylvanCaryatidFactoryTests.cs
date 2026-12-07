@@ -109,8 +109,8 @@ public class SylvanCaryatidFactoryTests
 
     // ── Hexproof (CR 702.11) — unconditional ────────────────────────────────
 
-    private static TargetSpec CreatureTargetSpec() =>
-        new TargetSpec("target creature").Creatures();
+    private static TargetTypeFilter CreatureTargetSpec() =>
+        new TargetTypeFilter("target creature").Creatures();
 
     [Fact]
     public void SylvanCaryatid_IsHexproofFromOpponents()

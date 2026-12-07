@@ -6,6 +6,7 @@ using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.SpellTemplates.Templates.Bespoke;
 
@@ -64,7 +65,7 @@ public sealed class RevealHandThenDiscardTemplate : ISpellTemplate
         Majik.Core.Events.IEventBus? eventBus,
         Func<ICard, bool> eligible) => new(
         Modes: Array.Empty<string>(), HasVariableX: false,
-        TargetRequests: new[] { new TargetRequest("target opponent", 1, 1, Array.Empty<object>()) },
+        TargetRequests: new[] { TargetRequest.For(TargetSpec.Opponent()) },
         EffectFactory: p =>
         {
             var target = resolver(p.Targets[0][0]);
