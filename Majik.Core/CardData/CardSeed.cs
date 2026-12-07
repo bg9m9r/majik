@@ -65,6 +65,7 @@ internal static class CardSeed
             entity.LatestSet = Share(entity.LatestSet);
             entity.Layout = Share(entity.Layout);
             entity.Legality = Share(entity.Legality);
+            entity.JoinedPool = Share(entity.JoinedPool);
             if (entity.ScryfallKeywords.Count > 0)
                 entity.ScryfallKeywords = entity.ScryfallKeywords.Select(k => Share(k)!).ToArray();
             entities.Add(EmbeddedCardRepository.DeriveImplemented(entity));
@@ -99,6 +100,10 @@ internal sealed record CardSeedRow
     public IReadOnlyList<string>? Keywords { get; init; }
     public string? Legality { get; init; }
 
+    /// <summary>See <see cref="CardEntity.JoinedPool"/>.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? JoinedPool { get; init; }
+
     /// <summary>Present only on a card Scryfall splits into faces.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<CardEntityFace>? Faces { get; init; }
@@ -123,6 +128,7 @@ internal sealed record CardSeedRow
         Layout = Layout,
         ScryfallKeywords = Keywords ?? [],
         Legality = Legality,
+        JoinedPool = JoinedPool,
         Faces = Faces ?? [],
     };
 }

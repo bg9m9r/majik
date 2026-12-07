@@ -1154,13 +1154,13 @@ public static class CardDefRuntime
             if (!e.LkiHasType(CardType.Creature)) return false;
             // "ANOTHER creature" excludes the source unless includeSelf models
             // "this creature OR another creature dies" (CR 603.6c).
-            if (!includeSelf && ReferenceEquals(e.Card, card)) return false;
-            if (nontokenOnly && e.Card is Permanent { IsToken: true }) return false;
+            if (!includeSelf && ReferenceEquals(e.DepartedCard, card)) return false;
+            if (nontokenOnly && e.DepartedCard is Permanent { IsToken: true }) return false;
             if (subtype is not null && !e.LkiHasSubtype(subtype.Value)) return false;
             if (!youControlOnly) return true;
             var controller = card.Controller;
             return controller is not null
-                && ReferenceEquals(e.Card.Controller, controller);
+                && ReferenceEquals(e.DepartedCard.Controller, controller);
         });
     }
 
@@ -1188,13 +1188,13 @@ public static class CardDefRuntime
             if (e.ToZone != ZoneType.Graveyard) return false;
             // "ANOTHER permanent" excludes the source unless includeSelf models
             // "this permanent OR another permanent dies" (CR 603.6c).
-            if (!includeSelf && ReferenceEquals(e.Card, card)) return false;
-            if (nontokenOnly && e.Card is Permanent { IsToken: true }) return false;
+            if (!includeSelf && ReferenceEquals(e.DepartedCard, card)) return false;
+            if (nontokenOnly && e.DepartedCard is Permanent { IsToken: true }) return false;
             if (subtype is not null && !e.LkiHasSubtype(subtype.Value)) return false;
             if (!youControlOnly) return true;
             var controller = card.Controller;
             return controller is not null
-                && ReferenceEquals(e.Card.Controller, controller);
+                && ReferenceEquals(e.DepartedCard.Controller, controller);
         });
     }
 

@@ -143,7 +143,7 @@ public static class BastionOfRemembranceFactory
             if (e.FromZone != ZoneType.Battlefield) return false;
             if (e.ToZone != ZoneType.Graveyard) return false;
             if (!e.LkiHasType(CardType.Creature)) return false;
-            return ReferenceEquals(e.Card.Controller, owner);
+            return ReferenceEquals(e.DepartedCard.Controller, owner);
         });
 
         var drainEffect = new Effect(

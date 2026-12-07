@@ -114,6 +114,61 @@ public class CardSeedFieldsTests
     }
 
     [Fact]
+    public async Task Export_StampsTheRowsARefreshAdds_AndKeepsTheStamp()
+    {
+        using var tmp = new TempFiles();
+        var old = Printing("Old Bear", "o-old", "fst", "2020-01-01");
+
+        // The first seed has nothing to be new against.
+        var first = await Export(tmp, [old]);
+        first.Single().JoinedPool.Should().BeNull();
+
+        var second = await Export(tmp, [old, Printing("Reprint Bear", "o-new", "sec", "1997-01-01")]);
+        var stamp = second.Single(r => r.Name == "Reprint Bear").JoinedPool;
+        stamp.Should().NotBeNull();
+        second.Single(r => r.Name == "Old Bear").JoinedPool.Should().BeNull();
+
+        // A rename keeps what the card had; it is not a new card.
+        var third = await Export(tmp,
+        [
+            Printing("Renamed Bear", "o-old", "fst", "2020-01-01"),
+            Printing("Reprint Bear", "o-new", "sec", "1997-01-01"),
+        ]);
+        third.Select(r => (r.Name, r.JoinedPool)).Should().Equal(
+            ("Renamed Bear", (string?)null), ("Reprint Bear", stamp));
+        CardSeed.ToEntities(third).Single(e => e.Name == "Reprint Bear").JoinedPool.Should().Be(stamp);
+    }
+
+    [Fact]
+    public async Task Export_AddsNoRowForAReversiblePrintingOfACardThatHasOne()
+    {
+        using var tmp = new TempFiles();
+        object Reversible(string name, string oracleId) => new
+        {
+            id = $"{oracleId}-rev",
+            name = $"{name} // {name}",
+            layout = "reversible_card",
+            set = "sld",
+            set_type = "box",
+            released_at = "2024-01-01",
+            legalities = new { modern = "legal" },
+            card_faces = new[] { new { name, oracle_id = oracleId }, new { name, oracle_id = oracleId } },
+        };
+        var bear = Printing("Test Bear", "o-bear", "fst", "2020-01-01");
+
+        var rows = await Export(tmp, [bear, Reversible("Test Bear", "o-bear"), Reversible("Only Bear", "o-only")]);
+
+        rows.Select(r => r.Name).Should().Equal("Only Bear // Only Bear", "Test Bear");
+
+        // One the previous seed has stays (#4642).
+        var previous = tmp.Path("previous.json.gz");
+        CardSeed.WriteFile(previous, [.. rows, rows[1] with { Name = "Test Bear // Test Bear" }]);
+        var again = await Export(tmp, [bear, Reversible("Test Bear", "o-bear")],
+            new ExportModernCardsCommand.Options(DiffAgainst: previous, ReportPath: tmp.Path("report")));
+        again.Select(r => r.Name).Should().Equal("Test Bear", "Test Bear // Test Bear");
+    }
+
+    [Fact]
     public void LoadedScryfallKeywords_DoNotReplaceThePrintedKeywordLines()
     {
         // CardEntity.Keywords overrides the keyword lines of the text in

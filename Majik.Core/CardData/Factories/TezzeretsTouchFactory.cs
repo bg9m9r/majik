@@ -148,13 +148,13 @@ public sealed class TezzeretsTouchFactory
         // Latch the last-known bearer for the resolving effect: the aura is
         // unattached once the artifact has left (CR 603.10a).
         // -----------------------------------------------------------------
-        Permanent? lastBearer = null;
+        ICard? lastBearer = null;
 
         var ltbCondition = new EventTriggerCondition<CardMovedEvent>((e, _) =>
         {
             if (e.FromZone != ZoneType.Battlefield || e.ToZone != ZoneType.Graveyard) return false;
             if (!e.LeftWithAttached(card)) return false;
-            lastBearer = e.Card as Permanent; // latch for the resolving effect
+            lastBearer = e.ArrivedCard; // "return that card" (latched for the resolving effect)
             return true;
         });
 
@@ -202,7 +202,7 @@ public sealed class TezzeretsTouchFactory
     /// graveyard). No-op if the bearer is unknown or no longer in a graveyard
     /// (CR 603.10c — the object may have moved before the return resolves).
     /// </summary>
-    private static void ReturnToOwnersHand(Permanent? bearer, ZoneService? zoneService)
+    private static void ReturnToOwnersHand(ICard? bearer, ZoneService? zoneService)
     {
         if (bearer == null) return;
         if (bearer.Zone != ZoneType.Graveyard) return;

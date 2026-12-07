@@ -135,7 +135,7 @@ public static class TourachDreadCantorFactory
         {
             if (e.FromZone != ZoneType.Hand) return false;
             if (e.ToZone != ZoneType.Graveyard) return false;
-            var discarder = e.Card.Owner;
+            var discarder = e.ArrivedCard.Owner;
             if (discarder == null) return false;
             // "An opponent discards" — the discarder is anyone who is NOT
             // Tourach's controller (CR 102.1 / 109.5).

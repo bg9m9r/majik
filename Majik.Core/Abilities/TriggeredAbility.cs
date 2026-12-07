@@ -309,7 +309,7 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
         }
 
         var left = ActiveZones.Contains(ZoneType.Battlefield) && !ActiveZones.Contains(card.Zone)
-            ? card.Memory?.LatestPermanent(card.InstanceId)
+            ? card.Memory?.LatestPermanent(card.Ref.CardId)
             : null;
         SourceObject = left?.Ref ?? card.Ref;
     }
@@ -629,7 +629,7 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
 
     // The source as it last existed, for an event about it leaving.
     private static PermanentState? LeftAs(GameEvent e, Card source) =>
-        (e as CardMovedEvent)?.LastKnown ?? source.Memory?.LatestPermanent(source.InstanceId)?.Status;
+        (e as CardMovedEvent)?.LastKnown ?? source.Memory?.LatestPermanent(source.Ref.CardId)?.Status;
 
     public bool CanBePutOnStack() => InterveningIf?.Invoke() ?? true;
 

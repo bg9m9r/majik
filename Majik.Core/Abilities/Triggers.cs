@@ -96,7 +96,7 @@ public static class Triggers
         }
 
         return new EventTriggerCondition<CardMovedEvent>(
-            (e, _) => ReferenceEquals(e.Card, source)
+            (e, _) => ReferenceEquals(e.DepartedCard, source)
                       && e.FromZone == ZoneType.Battlefield
                       && e.ToZone == ZoneType.Graveyard);
     }

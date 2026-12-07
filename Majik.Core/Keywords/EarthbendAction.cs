@@ -142,7 +142,7 @@ public static class EarthbendAction
             land,
             owner,
             condition: new EventTriggerCondition<CardMovedEvent>((e, _) =>
-                ReferenceEquals(e.Card, land)
+                ReferenceEquals(e.DepartedCard, land)
                 && e.FromZone == ZoneType.Battlefield
                 && (e.ToZone == ZoneType.Graveyard || e.ToZone == ZoneType.Exile)),
             effects: new IEffect[] { returnEffect });

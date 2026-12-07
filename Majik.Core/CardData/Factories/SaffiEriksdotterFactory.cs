@@ -190,7 +190,7 @@ public static class SaffiEriksdotterFactory
                     source: card,
                     controller: owner,
                     condition: new EventTriggerCondition<CardMovedEvent>(
-                        (e, _) => ReferenceEquals(e.Card, target)
+                        (e, _) => ReferenceEquals(e.DepartedCard, target)
                                   && e.FromZone == ZoneType.Battlefield
                                   && e.ToZone == ZoneType.Graveyard
                                   && e.Timestamp > resolvedAt),

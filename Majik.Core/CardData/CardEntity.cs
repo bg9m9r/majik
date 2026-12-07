@@ -81,7 +81,8 @@ public sealed class CardEntity
     public string? CollectorNumber { get; set; }
 
     // The fields below describe the card for the card-data tools (the refresh
-    // diff, the per-set report). No game rule reads them.
+    // diff, the per-set report). No game rule reads them; whether a new card
+    // is playable reads FirstReleased and JoinedPool (NewCards).
 
     /// <summary>Scryfall Oracle id: the same card across printings, errata
     /// and renames.</summary>
@@ -109,6 +110,10 @@ public sealed class CardEntity
     /// <summary>Modern legality: <c>legal</c>, <c>restricted</c> or
     /// <c>banned</c>. Nothing refuses a card on it yet (#4639).</summary>
     public string? Legality { get; set; }
+
+    /// <summary>Date of the refresh that brought the row into the pool,
+    /// <c>yyyy-MM-dd</c>; null for a card the pool had before 2026-12-07.</summary>
+    public string? JoinedPool { get; set; }
 
     /// <summary>The card's faces; empty for a single-faced card.</summary>
     public IReadOnlyList<CardEntityFace> Faces { get; set; } = [];
