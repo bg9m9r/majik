@@ -99,6 +99,7 @@ public class ChandraTorchOfDefianceFactoryTests
         // PROD ROUTED PATH: single-arg factory, no captured resolver. The
         // each-opponent damage reads the live game off the resolution context.
         var chandra = ChandraTorchOfDefianceFactory.Create(_alice);
+        _alice.Zones.Battlefield.AddCard(chandra);
 
         var plus1Impulse = chandra.Abilities.OfType<LoyaltyAbility>()
             .First(a => a.LoyaltyChange == +1);
@@ -120,6 +121,7 @@ public class ChandraTorchOfDefianceFactoryTests
     public async Task Plus1Impulse_EmptyLibrary_NoOpsButLoyaltyStillApplies()
     {
         var chandra = ChandraTorchOfDefianceFactory.Create(_alice);
+        _alice.Zones.Battlefield.AddCard(chandra);
 
         var impulse = chandra.Abilities.OfType<LoyaltyAbility>().First(a => a.LoyaltyChange == +1);
         await ResolveLoyaltyAsync(impulse, _alice, _bob);
@@ -137,6 +139,7 @@ public class ChandraTorchOfDefianceFactoryTests
     public void Plus1Ritual_AddsTwoRedMana()
     {
         var chandra = ChandraTorchOfDefianceFactory.Create(_alice);
+        _alice.Zones.Battlefield.AddCard(chandra);
 
         // The second +1 is the ritual.
         var ritual = chandra.Abilities.OfType<LoyaltyAbility>()
@@ -163,6 +166,7 @@ public class ChandraTorchOfDefianceFactoryTests
             targetCreatureResolver: () => new[] { bear },
             anyTargetResolver: null,
             triggers: null);
+        _alice.Zones.Battlefield.AddCard(chandra);
 
         chandra.Abilities.OfType<LoyaltyAbility>().Single(a => a.LoyaltyChange == -3).Activate();
 
@@ -186,6 +190,7 @@ public class ChandraTorchOfDefianceFactoryTests
             targetCreatureResolver: null,
             anyTargetResolver: () => _bob, // "any target" — a player here
             triggers: triggers);
+        _alice.Zones.Battlefield.AddCard(chandra);
 
         var ult = chandra.Abilities.OfType<LoyaltyAbility>().Single(a => a.LoyaltyChange == -7);
         ult.CanActivate().Should().BeFalse("4 loyalty is not enough for −7");

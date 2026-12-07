@@ -1,3 +1,4 @@
+using Majik.Core.Counters;
 using Majik.Core.Cards.Types;
 using Majik.Core.Game;
 using Majik.Core.Players;
@@ -446,7 +447,7 @@ public class Permanent : Card
         LoyaltyAbilityActivatedThisTurn = src.LoyaltyAbilityActivatedThisTurn;
         AdditionalLandPlaysGranted = src.AdditionalLandPlaysGranted;
         WasDealtDamageThisTurn = src.WasDealtDamageThisTurn;
-        _transientLoyalty = src._transientLoyalty;
+        _loyaltyBody = src._loyaltyBody;
         // Permanent-level combat-body marked damage (inert on a Creature, which
         // overrides MarkedDamage to read its own Damage field — that field is
         // copied in Creature's own ctor). MarkedForDestructionByDeathtouch is
@@ -590,9 +591,9 @@ public class Permanent : Card
     /// undying, persist, The Ozolith, Unstoppable Slasher), and keeps counters
     /// an effect puts on it in another zone (suspend's time counters) until it
     /// enters. Marked damage is cleared by ClearMarkedDamage at the same point.
-    /// Not reset: the transient loyalty body, which an "enters as a copy"
-    /// replacement (Spark Double copying a flipped planeswalker back, CR
-    /// 706.9b) sets BEFORE the card lands; it is inert on a card whose face is
+    /// Not reset: the loyalty body, which an "enters as a copy"
+    /// replacement (Spark Double copying a planeswalker, CR
+    /// 707.2) sets BEFORE the card lands; it is inert on a card whose face is
     /// not a planeswalker. A card's first placement (ZoneChangeCount 1) is not
     /// reset either: it is not a zone change from an earlier object.
     /// <list type="bullet">
@@ -695,56 +696,65 @@ public class Permanent : Card
     public bool LoyaltyAbilityActivatedThisTurn { get; internal set; }
 
     // -----------------------------------------------------------------------
-    // CR 711 / 306.5b — transient ("effective") loyalty surface.
+    // CR 306.5 / 711 — the loyalty body.
     //
-    // A planeswalker CARD is a <see cref="Planeswalker"/> C# instance carrying
-    // its own <see cref="Planeswalker.Loyalty"/> field. But a transform DFC
-    // whose FRONT face is a creature (Ral, Monsoon Mage; Tamiyo, Compleated
-    // Sage; etc.) is built as a <see cref="Creature"/> instance — flipping to
-    // its planeswalker BACK face cannot re-class the runtime object without
-    // touching zone/identity. Re-classing is the trap the v1-deferral
-    // (#19a, planeswalker-back-and-copy-reclass-loyalty-body) calls out.
-    //
-    // Instead, a non-planeswalker permanent can carry a PARALLEL transient
-    // loyalty body: a nullable loyalty value that the loyalty subsystem
-    // consults through <see cref="GetEffectiveLoyalty"/> /
-    // <see cref="IsEffectivePlaneswalker"/> rather than the concrete
-    // <see cref="Planeswalker"/> subclass — mirroring how
-    // <see cref="GetEffectiveColors"/> / supertypes decoupled those from the
-    // subclass. The back-face Layer-0 seed (BackFaceCharacteristics) already
-    // stamps the Planeswalker TYPE through Compute; this surface gives that
-    // type a working loyalty body so the loyalty=0 death SBA (CR 704.5j) and
-    // loyalty-removing damage (CR 120.3 / 306.7) apply to it.
-    //
-    // <see cref="Planeswalker"/> overrides the accessors to read its own
-    // <see cref="Planeswalker.Loyalty"/>, so a real planeswalker keeps its
-    // authoritative loyalty field and this transient surface is inert on it.
+    // Loyalty is loyalty counters (CR 306.5c): there is one store, the counter
+    // bag, for every permanent that is a planeswalker. A planeswalker CARD is a
+    // <see cref="Planeswalker"/> instance. A transform DFC whose FRONT face is
+    // a creature (Ral, Monsoon Mage) is built as a <see cref="Creature"/>
+    // instance, as is a Spark Double entering as a copy of a planeswalker:
+    // re-classing the runtime object would touch zone/identity, so such a
+    // permanent carries a loyalty BODY instead (the printed loyalty it has as a
+    // planeswalker). The loyalty subsystem asks
+    // <see cref="GetEffectiveLoyalty"/> / <see cref="IsEffectivePlaneswalker"/>
+    // and never the concrete subclass.
     // -----------------------------------------------------------------------
 
-    private int? _transientLoyalty;
+    private int? _loyaltyBody;
 
     /// <summary>
-    /// CR 711 — grant (or clear, with <c>null</c>) a transient planeswalker
-    /// loyalty body to a non-planeswalker permanent. Set on transform to a
-    /// planeswalker back face (seeded from
-    /// <see cref="Majik.Core.CardData.MDFCs.BackFaceCharacteristics.Loyalty"/>);
-    /// cleared on transform back to the front face. No-op semantics for a real
-    /// <see cref="Planeswalker"/> (which holds authoritative loyalty itself).
+    /// CR 306.5a — the printed loyalty of the planeswalker this permanent is
+    /// (or is entering as), else <c>null</c>.
+    /// </summary>
+    internal virtual int? PrintedLoyalty => _loyaltyBody;
+
+    /// <summary>True on a planeswalker card, whose printed loyalty is its own
+    /// (<see cref="Planeswalker.StartingLoyalty"/>), so no loyalty body is
+    /// granted to it.</summary>
+    private protected virtual bool HasOwnLoyaltyBody => false;
+
+    /// <summary>
+    /// CR 711 — grant (or clear, with <c>null</c>) a planeswalker loyalty body
+    /// on a non-planeswalker permanent; <paramref name="startingLoyalty"/> is
+    /// the printed loyalty of the face or copied card. Off the battlefield the
+    /// loyalty counters are put on as it enters
+    /// (<see cref="Services.EntryCounters"/>). A permanent already on the
+    /// battlefield (a transform in place) is given them here, through the
+    /// counter-placement replacements. No-op on a real
+    /// <see cref="Planeswalker"/>, whose body is its own card.
     /// </summary>
     public void SetTransientLoyalty(int? startingLoyalty)
     {
         if (startingLoyalty is < 0)
             throw new ArgumentException("Loyalty cannot be negative", nameof(startingLoyalty));
-        _transientLoyalty = startingLoyalty;
+        if (HasOwnLoyaltyBody) return;
+        var had = _loyaltyBody.HasValue;
+        _loyaltyBody = startingLoyalty;
+        if (Zone != ZoneType.Battlefield) return;
+        if (had) Primitives.Fx.RemoveCounter(this, CounterType.Loyalty, Counters.Count(CounterType.Loyalty));
+        if (startingLoyalty is { } loyalty)
+            Services.CountersService.Add(this, CounterType.Loyalty, loyalty, replacements: null);
     }
 
     /// <summary>
-    /// CR 306.5b — this permanent's current loyalty when it carries a
-    /// planeswalker body, else <c>null</c>. A real <see cref="Planeswalker"/>
-    /// overrides this to return its own loyalty; a creature-front transform DFC
-    /// flipped to a planeswalker back returns the transient value.
+    /// CR 306.5a/c — this permanent's loyalty when it is a planeswalker, else
+    /// <c>null</c>: on the battlefield the number of loyalty counters on it,
+    /// elsewhere the printed loyalty.
     /// </summary>
-    public virtual int? GetEffectiveLoyalty() => _transientLoyalty;
+    public int? GetEffectiveLoyalty() =>
+        PrintedLoyalty is { } printed
+            ? (Zone == ZoneType.Battlefield ? Counters.Count(CounterType.Loyalty) : printed)
+            : null;
 
     /// <summary>
     /// True when this permanent has a working loyalty body — either a real
@@ -915,35 +925,32 @@ public class Permanent : Card
     public bool IsLoyaltyDead() => GetEffectiveLoyalty() is { } loyalty && loyalty <= 0;
 
     /// <summary>
-    /// CR 306.7 / 120.3 — remove <paramref name="amount"/> loyalty from a
-    /// transient loyalty body (damage / loyalty-cost). Floors at 0. No-op when
-    /// this permanent has no transient body (a real <see cref="Planeswalker"/>
-    /// removes from its own field). Returns <c>true</c> if a transient body
-    /// absorbed the removal.
+    /// CR 306.8 / 120.3c — remove <paramref name="amount"/> loyalty counters
+    /// (damage / loyalty cost). Returns <c>false</c> when this permanent is not
+    /// a planeswalker.
     /// </summary>
-    public virtual bool RemoveTransientLoyalty(int amount)
+    public bool RemoveTransientLoyalty(int amount)
     {
         if (amount < 0)
             throw new ArgumentException("Loyalty removal cannot be negative", nameof(amount));
-        if (_transientLoyalty is not { } current) return false;
-        _transientLoyalty = Math.Max(0, current - amount);
+        if (PrintedLoyalty is null) return false;
+        Primitives.Fx.RemoveCounter(this, CounterType.Loyalty, amount);
         return true;
     }
 
     /// <summary>
-    /// CR 606.3/306.5b — add <paramref name="amount"/> loyalty to a transient
-    /// loyalty body (a "+N" loyalty-ability cost on a creature-front DFC
-    /// flipped to its planeswalker back). No-op when this permanent has no
-    /// transient body. A real <see cref="Planeswalker"/> overrides this to add
-    /// to its own authoritative field. Returns <c>true</c> if a transient body
-    /// absorbed the addition.
+    /// CR 606.4 — add <paramref name="amount"/> loyalty counters as a loyalty
+    /// cost (a "+N" ability; not an effect, so no replacement of an effect's
+    /// placement applies). An effect that puts loyalty counters on a permanent
+    /// uses <see cref="Services.CountersService"/>. Returns <c>false</c> when
+    /// this permanent is not a planeswalker.
     /// </summary>
-    public virtual bool AddTransientLoyalty(int amount)
+    public bool AddTransientLoyalty(int amount)
     {
         if (amount < 0)
             throw new ArgumentException("Loyalty addition cannot be negative", nameof(amount));
-        if (_transientLoyalty is not { } current) return false;
-        _transientLoyalty = current + amount;
+        if (PrintedLoyalty is null) return false;
+        Counters.Add(CounterType.Loyalty, amount);
         return true;
     }
 

@@ -107,6 +107,7 @@ public class PermanentWasDealtDamageThisTurnTests
         // must NOT set the damage flag (CR 606.5 vs CR 120.3).
         var alice = new Player("Alice", 20);
         var pw = new Planeswalker("Test Walker", "{4}", 5);
+        pw.SetZone(Majik.Core.Zones.ZoneType.Battlefield);
 
         pw.RemoveLoyalty(1); // simulate a -1 loyalty ability cost
 
