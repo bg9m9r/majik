@@ -67,7 +67,8 @@ public class AjaniNacatlPariahTests
     [Fact]
     public void NamedCardFactory_Dispatches_AjaniNacatlPariah_AsCreatureWithMdfc()
     {
-        var dispatched = NamedCardFactory.Create("Ajani, Nacatl Pariah", _alice);
+        var dispatched = NamedCardFactory.Create(
+            "Ajani, Nacatl Pariah // Ajani, Nacatl Avenger", _alice);
 
         dispatched.Should().BeOfType<Creature>();
         dispatched.Name.Should().Be("Ajani, Nacatl Pariah");
