@@ -34,24 +34,42 @@ public static class CardImplementation
     /// <summary>Whether <paramref name="card"/> may be cast or played; when not, why.</summary>
     public static bool IsPlayable(ICard card, out string? reason)
     {
+        var refusal = RefusalOf(card);
+        reason = refusal?.Reason;
+        return refusal is null;
+    }
+
+    /// <summary>
+    /// Why <paramref name="card"/> may not be cast or played; null when it may.
+    /// The one place a refusal is decided: <see cref="IsPlayable(ICard, out string?)"/>
+    /// reads its <see cref="CardRefusal.Reason"/>.
+    /// </summary>
+    public static CardRefusal? RefusalOf(ICard card)
+    {
         ArgumentNullException.ThrowIfNull(card);
-        if (!IsPlayable(card.Name, out reason)) return false;
+        if (RefusalOf(card.Name) is { } byName) return byName;
         // #4191 — the Aura rule is this one line; #4214 (Auras attach when cast) deletes it.
-        if (card.HasType(Majik.Core.Cards.Types.CardType.Enchantment) && card.HasSubtype(Majik.Core.Cards.Types.CardSubtype.Aura)) { reason = $"{card.Name} is not implemented in full: an Aura cast is not attached to its target (#{UnimplementedCards.AurasAreNotAttached})."; return false; }
+        if (card.HasType(Majik.Core.Cards.Types.CardType.Enchantment) && card.HasSubtype(Majik.Core.Cards.Types.CardSubtype.Aura))
+        {
+            return new(
+                $"{card.Name} is not implemented in full: an Aura cast is not attached to its target (#{UnimplementedCards.AurasAreNotAttached}).",
+                "Auras are not supported yet.");
+        }
         if (card.IsVanillaShell && !ImplementedCardNames.Contains(card.Name))
         {
-            reason = $"{card.Name} is not implemented: the engine does not run its rules text.";
-            return false;
+            return new(
+                $"{card.Name} is not implemented: the engine does not run its rules text.",
+                "Its rules text is not supported yet.");
         }
         // CR 702.34a — a printed flashback cost with a part the engine cannot
         // pay: the cast from the graveyard is never offered (#4825).
         if (card is Card { PrintedFlashback.UnsupportedCost: { } part })
         {
-            reason = $"{card.Name} is not implemented in full: flashback is never offered, because the engine cannot pay \"{part}\" (#{FlashbackCostNotPayable}).";
-            return false;
+            return new(
+                $"{card.Name} is not implemented in full: flashback is never offered, because the engine cannot pay \"{part}\" (#{FlashbackCostNotPayable}).",
+                $"Its flashback cost is not supported yet: \"{part}\".");
         }
-        reason = null;
-        return true;
+        return null;
     }
 
     /// <summary>
@@ -86,41 +104,50 @@ public static class CardImplementation
     /// </summary>
     public static bool IsPlayable(string? name, out string? reason)
     {
-        reason = null;
-        if (string.IsNullOrEmpty(name)) return true;
+        var refusal = RefusalOf(name);
+        reason = refusal?.Reason;
+        return refusal is null;
+    }
+
+    /// <summary>The name-only part of <see cref="RefusalOf(ICard)"/>.</summary>
+    public static CardRefusal? RefusalOf(string? name)
+    {
+        if (string.IsNullOrEmpty(name)) return null;
         if (UnsupportedSpells.Contains(name))
         {
-            reason = $"{name} is not supported yet: the engine has no rules for this spell, so it can't be cast.";
-            return false;
+            return new(
+                $"{name} is not supported yet: the engine has no rules for this spell, so it can't be cast.",
+                CardRefusal.SpellNotSupported);
         }
         if (PartialTemplateBinds.Reason(name) is { } partial && !OnlyAnOfferedWayToCastIsDropped(name))
         {
-            reason = $"{name} is not implemented in full: {partial}.";
-            return false;
+            return new($"{name} is not implemented in full: {partial}.", PartialTemplateBinds.Summary(name));
         }
         // #4147 — a printed additional cost the engine does not charge.
-        if (UnchargedAdditionalCosts.Cards.ContainsKey(name))
+        if (UnchargedAdditionalCosts.Summary(name) is { } uncharged)
         {
-            reason = $"{name} is not implemented in full: {UnchargedAdditionalCosts.Reason(name)}.";
-            return false;
+            return new($"{name} is not implemented in full: {UnchargedAdditionalCosts.Reason(name)}.", uncharged);
         }
         if (UnimplementedCards.TryGetLine(name, out var gap))
         {
-            reason = $"{name} is not implemented in full: \"{gap.Text}\" is not run (#{gap.Issue}).";
-            return false;
+            return new(
+                $"{name} is not implemented in full: \"{gap.Text}\" is not run (#{gap.Issue}).",
+                CardRefusal.TextNotSupported(gap.Text));
         }
         // #4825 — a printed way to cast that is never offered.
         if (UnimplementedCards.CastWays.TryGetValue(name, out var way))
         {
-            reason = $"{name} is not implemented in full: a way to cast it is never offered ({way.Text}, #{way.Issue}).";
-            return false;
+            return new(
+                $"{name} is not implemented in full: a way to cast it is never offered ({way.Text}, #{way.Issue}).",
+                $"{way.Text} is not supported yet.");
         }
         if (NewCards.AwaitsDefinition(name))
         {
-            reason = $"{name} is not implemented yet: it is a new card with no card definition.";
-            return false;
+            return new(
+                $"{name} is not implemented yet: it is a new card with no card definition.",
+                "This card is new and not supported yet.");
         }
-        return true;
+        return null;
     }
 
     /// <summary>

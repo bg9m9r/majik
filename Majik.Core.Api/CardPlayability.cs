@@ -17,20 +17,29 @@ namespace Majik.Core.Api;
 public static class CardPlayability
 {
     /// <summary>A card's playability: playable, or refused with a reason.</summary>
-    public readonly record struct Verdict(bool IsPlayable, string? Reason);
+    /// <param name="Reason">The full reason, naming the card and the item that fixes it; null when playable.</param>
+    /// <param name="Summary">What is missing, in plain words for a player
+    /// (<see cref="CardRefusal.Summary"/>); null when playable.</param>
+    public readonly record struct Verdict(bool IsPlayable, string? Reason, string? Summary = null);
+
+    /// <summary>A card of a deck that a game would refuse (<see cref="RefusedIn"/>).</summary>
+    /// <param name="Reason">The full reason (<see cref="Verdict.Reason"/>).</param>
+    /// <param name="Summary">What is missing, in plain words for a player (<see cref="Verdict.Summary"/>).</param>
+    public sealed record Refused(string Name, string Reason, string Summary);
 
     /// <summary>The verdict for <paramref name="card"/>.</summary>
     public static Verdict Of(ICard card)
     {
         ArgumentNullException.ThrowIfNull(card);
-        if (!CardImplementation.IsPlayable(card, out var reason)) return new(false, reason);
+        if (CardImplementation.RefusalOf(card) is { } refusal) return new(false, refusal.Reason, refusal.Summary);
         // CR 709.3 — a split card is cast as one of its halves (or both,
         // fused): it is not playable when no half has rules (issue 3640).
         if (SplitCards.For(card) is { } split
             && UnsupportedSpells.SplitHalves.Contains(split.Left.Name)
             && UnsupportedSpells.SplitHalves.Contains(split.Right.Name))
         {
-            return new(false, $"{card.Name} is not supported yet: the engine has no rules for either half, so it can't be cast.");
+            return new(false, $"{card.Name} is not supported yet: the engine has no rules for either half, so it can't be cast.",
+                "Neither half of this card is supported yet.");
         }
         // A modal double-faced or split card's definition depends on the face
         // chosen as it is cast (CR 712.3, 709.3): judged per face by the offer.
@@ -39,7 +48,7 @@ public static class CardPlayability
             && (card.HasType(CardType.Instant) || card.HasType(CardType.Sorcery))
             && !SpellSupport.HasADefinitionInAGame(card))
         {
-            return new(false, SpellSupport.NotSupportedMessage(card));
+            return new(false, SpellSupport.NotSupportedMessage(card), CardRefusal.SpellNotSupported);
         }
         return new(true, null);
     }
@@ -52,18 +61,26 @@ public static class CardPlayability
     /// reported as not playable.
     /// </summary>
     public static IReadOnlyList<(string Name, string Reason)> NotPlayableIn(
-        IEnumerable<string> cardNames, ICardRepository repo)
+        IEnumerable<string> cardNames, ICardRepository repo) =>
+        RefusedIn(cardNames, repo).Select(r => (r.Name, r.Reason)).ToList();
+
+    /// <summary>
+    /// <see cref="NotPlayableIn"/> with what each card is missing in plain
+    /// words (<see cref="Refused.Summary"/>), for a client's deck screen
+    /// (majik.client#52).
+    /// </summary>
+    public static IReadOnlyList<Refused> RefusedIn(IEnumerable<string> cardNames, ICardRepository repo)
     {
         ArgumentNullException.ThrowIfNull(cardNames);
         ArgumentNullException.ThrowIfNull(repo);
-        var result = new List<(string Name, string Reason)>();
+        var result = new List<Refused>();
         var shells = new List<ICard>();
         foreach (var name in cardNames.Distinct(StringComparer.Ordinal))
         {
             var entity = repo.GetByName(name);
             if (entity is null)
             {
-                result.Add((name, $"{name} is not in the card data."));
+                result.Add(new(name, $"{name} is not in the card data.", "This card is not in the card data."));
                 continue;
             }
             shells.Add(DeckCardShellBuilder.Build(entity));
@@ -76,7 +93,11 @@ public static class CardPlayability
         {
             if (!seen.Add(card.Name)) continue;
             var verdict = Of(card);
-            if (!verdict.IsPlayable) result.Add((card.Name, verdict.Reason ?? card.Name + " is not playable."));
+            if (!verdict.IsPlayable)
+            {
+                result.Add(new(card.Name, verdict.Reason ?? card.Name + " is not playable.",
+                    verdict.Summary ?? "This card is not supported yet."));
+            }
         }
         return result.OrderBy(r => r.Name, StringComparer.Ordinal).ToList();
     }

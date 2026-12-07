@@ -107,4 +107,18 @@ public static partial class PartialTemplateBinds
             return $"bound by a template that drops \"{b.DroppedText}\" (#{b.Issue})";
         return UnimplementedNames.Contains(name) ? $"bound by a template that drops part of its text (#{TemplateOnlyBoundInPart})" : null;
     }
+
+    /// <summary>
+    /// What a listed spell is missing, in plain words for a player
+    /// (<see cref="CardRefusal.Summary"/>): the same cases as <see cref="Reason"/>.
+    /// </summary>
+    public static string Summary(string name)
+    {
+        if (UnchargedAdditionalCosts.Summary(name) is { } uncharged) return uncharged;
+        // The lists write the card's own name as "~"; a player reads "this spell".
+        return CardRefusal.TextNotSupported(
+            Implemented.TryGetValue(name, out var b) || BuiltInDeck.TryGetValue(name, out b)
+                ? b.DroppedText.Replace("~", "this spell", StringComparison.Ordinal)
+                : null);
+    }
 }

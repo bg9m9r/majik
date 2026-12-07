@@ -165,8 +165,59 @@ public class UnimplementedCardsTests
             var dto = hand.First(c => c.Name == name);
             dto.IsPlayable.Should().BeFalse(name);
             dto.NotPlayableReason.Should().Contain(name).And.Contain("not implemented", name);
+            dto.NotPlayableSummary.Should().Be(PlainWords[name], "the snapshot says what {0} is missing in plain words", name);
         }
-        hand.First(c => c.Name == "Lightning Bolt").Should().Match<CardSnapshotDto>(c => c.IsPlayable && c.NotPlayableReason == null);
+        hand.First(c => c.Name == "Lightning Bolt").Should().Match<CardSnapshotDto>(
+            c => c.IsPlayable && c.NotPlayableReason == null && c.NotPlayableSummary == null);
+    }
+
+    /// <summary>majik.client#52 — what each refused card of <see cref="Refused"/>
+    /// is missing, as a player reads it: one for each source of refusal.</summary>
+    private static readonly Dictionary<string, string> PlainWords = new(StringComparer.Ordinal)
+    {
+        ["Accumulate Wisdom"] = "Part of its text is not supported yet.",
+        ["Night's Whisper"] = "Part of its text is not supported yet: \"" + PartialTemplateBinds.ImplementedCards["Night's Whisper"].DroppedText.Trim() + "\"",
+        ["Faithless Looting"] = "Part of its text is not supported yet: \"" + PartialTemplateBinds.BuiltInDeckCards["Faithless Looting"].DroppedText.Trim() + "\"",
+        ["Territorial Kavu"] = "Part of its text is not supported yet: \"Exile up to one target card from a graveyard.\"",
+        ["Utopia Sprawl"] = "Auras are not supported yet.",
+        ["Abzan Kin-Guard"] = "Its rules text is not supported yet.",
+        ["Old Thrush"] = "This card is new and not supported yet.",
+        ["Ragavan, Nimble Pilferer"] = "Dash is not supported yet.",
+        [ShellLand] = "Its rules text is not supported yet.",
+    };
+
+    /// <summary>
+    /// majik.client#52 — every card of a built-in deck that a game refuses is
+    /// reported with a summary a player can read: a sentence that names
+    /// neither the card (the client shows it beside the card) nor an item
+    /// number, while the full reason still does. A name with no card data is
+    /// reported too.
+    /// </summary>
+    [Fact]
+    public void EveryRefusedBuiltInDeckCard_HasASummaryInPlainWords()
+    {
+        var names = BotDeckCatalog.Archetypes
+            .SelectMany(a => BotDeckCatalog.Get(a).Concat(BotDeckCatalog.GetSideboard(a)))
+            .Distinct(StringComparer.Ordinal).ToList();
+
+        var refused = CardPlayability.RefusedIn(names.Append("No Such Card"), Repo);
+
+        refused.Should().NotBeEmpty();
+        refused.Select(r => (r.Name, r.Reason)).Should().Equal(CardPlayability.NotPlayableIn(names.Append("No Such Card"), Repo),
+            "both lists come from the one check");
+        foreach (var r in refused)
+        {
+            r.Summary.Should().NotBeNullOrWhiteSpace(r.Name);
+            r.Summary.Should().NotContain("#", "{0}'s summary is for a player; the item is in the reason", r.Name);
+            r.Summary.Should().NotContain(r.Name, "the client shows the summary beside the card");
+            r.Summary.Should().NotContain("engine").And.NotContain("template").And.NotContain("factory");
+            r.Summary.Should().NotContain("~", "the lists' stand-in for the card's name is not shown to a player");
+            char.IsUpper(r.Summary[0]).Should().BeTrue(r.Summary);
+        }
+        refused.Single(r => r.Name == "Galvanic Blast").Summary.Should().Be(
+            "Part of its text is not supported yet: \"this spell deals 4 damage instead if you control three or more artifacts.\"");
+        refused.Single(r => r.Name == "No Such Card").Summary.Should().Be("This card is not in the card data.");
+        refused.Single(r => r.Name == "Ragavan, Nimble Pilferer").Summary.Should().Be("Dash is not supported yet.");
     }
 
     /// <summary>
