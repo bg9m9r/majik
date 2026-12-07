@@ -7,6 +7,7 @@ using Majik.Core.Players;
 using Majik.Core.Services;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Cards;
 
@@ -18,28 +19,28 @@ namespace Majik.Core.Tests.Cards;
 /// </summary>
 public class LoyaltyIsCountersTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly ReplacementBus _bus = new();
-    private readonly ContinuousEffectsService _effects = new();
-    private readonly ZoneService _zones;
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private ReplacementBus _bus => _game.Services.Replacements;
+    private ContinuousEffectsService _effects => _game.Services.Effects;
+    private ZoneService _zones => _game.Services.Zones;
 
     public LoyaltyIsCountersTests()
     {
-        _zones = new ZoneService(eventBus: null, replacements: _bus);
         _alice.AttachReplacementBus(_bus);
     }
 
     private Planeswalker Walker(ZoneType zone = ZoneType.Hand)
     {
         var walker = new Planeswalker("Test Walker", "{3}", 4) { Owner = _alice, Controller = _alice };
-        _alice.Zones.GetZone(zone).AddCard(walker);
+        _game.Place(_alice, walker, zone);
         return walker;
     }
 
     private void WithDoublingSeason()
     {
         var season = DoublingSeasonFactory.Create(_alice, _bus);
-        _alice.Zones.Battlefield.AddCard(season);
+        _game.Place(_alice, season);
     }
 
     [Fact]
@@ -73,7 +74,7 @@ public class LoyaltyIsCountersTests
     {
         var ral = RalMonsoonMageFactory.Create(_alice);
         ral.ActiveEffects = _effects;
-        _alice.Zones.Battlefield.AddCard(ral);
+        _game.Place(_alice, ral);
         WithDoublingSeason();
 
         ral.MdfcState!.Transform();
@@ -92,11 +93,11 @@ public class LoyaltyIsCountersTests
     {
         var ral = RalMonsoonMageFactory.Create(_alice);
         ral.ActiveEffects = _effects;
-        _alice.Zones.Battlefield.AddCard(ral);
+        _game.Place(_alice, ral);
         ral.MdfcState!.Transform();
         if (doubled) WithDoublingSeason();
         var copy = SparkDoubleFactory.Create(_alice, replacements: _bus, effects: _effects);
-        _alice.Zones.Hand.AddCard(copy);
+        _game.Place(_alice, copy, ZoneType.Hand);
 
         _zones.MoveCard(copy, ZoneType.Hand, ZoneType.Battlefield, _alice);
 
@@ -111,7 +112,7 @@ public class LoyaltyIsCountersTests
         Walker(ZoneType.Battlefield);
         if (doubled) WithDoublingSeason();
         var copy = SparkDoubleFactory.Create(_alice, replacements: _bus, effects: _effects);
-        _alice.Zones.Hand.AddCard(copy);
+        _game.Place(_alice, copy, ZoneType.Hand);
 
         _zones.MoveCard(copy, ZoneType.Hand, ZoneType.Battlefield, _alice);
 

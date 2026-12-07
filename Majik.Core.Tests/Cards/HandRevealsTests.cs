@@ -3,29 +3,27 @@ using Majik.Core.Cards;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Cards;
 
 /// <summary>CR 701.20 / CR 400.7 — who may see a card in its owner's hand.</summary>
 public class HandRevealsTests
 {
-    private static (Player Owner, Player Other, ICard Card) InHand()
+    private readonly TestGame _game = new(carol: new());
+
+    private (Player Owner, Player Other, ICard Card) InHand()
     {
-        var owner = new Player("Owner", 20);
-        var other = new Player("Other", 20);
+        var owner = _game.Alice;
+        var other = _game.Bob;
         var card = new Instant("Shock", "{R}");
         card.SetOwner(owner);
-        owner.Zones.Hand.AddCard(card);
-        card.SetZone(ZoneType.Hand);
+        _game.Place(owner, card, ZoneType.Hand);
         return (owner, other, card);
     }
 
-    private static void Move(Player owner, ICard card, ZoneType to)
-    {
-        owner.Zones.GetZone(card.Zone).RemoveCard(card);
-        owner.Zones.GetZone(to).AddCard(card);
-        card.SetZone(to);
-    }
+    private void Move(Player owner, ICard card, ZoneType to) =>
+        _game.Services.Zones.MoveCard(card, card.Zone, to, owner);
 
     [Fact]
     public void ARevealLastsUntilItsScopeEnds()
@@ -47,7 +45,7 @@ public class HandRevealsTests
     public void ALookShowsTheCardToTheLookerOnly()
     {
         var (owner, other, card) = InHand();
-        var third = new Player("Third", 20);
+        var third = _game.Carol;
         using var _ = HandReveals.ShowTo(other, new[] { card });
         HandReveals.IsVisibleTo(card, other).Should().BeTrue();
         HandReveals.IsVisibleTo(card, third).Should().BeFalse();

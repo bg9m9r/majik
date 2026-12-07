@@ -13,6 +13,7 @@ using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Cards;
 
@@ -38,8 +39,9 @@ namespace Majik.Core.Tests.Cards;
 /// </summary>
 public class RemandTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     // =========================================================================
     // Remand — identity
@@ -74,8 +76,8 @@ public class RemandTests
     [Fact]
     public void Remand_Resolve_CountersTargetSpell_CardGoesToOwnersHand_CasterDraws()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
 
         // Bob's spell on the stack — the target for Remand.
         var bobBolt = new Instant("Lightning Bolt", "{R}") { Owner = _bob, Controller = _bob };
@@ -84,8 +86,7 @@ public class RemandTests
 
         // Give Alice a card on top of her library so she can draw.
         var libraryCard = new Card("Island", "") { Owner = _alice };
-        libraryCard.SetZone(ZoneType.Library);
-        _alice.Zones.Library.AddCard(libraryCard);
+        _game.Place(_alice, libraryCard, ZoneType.Library);
 
         var def = RemandFactory.BuildDefinition(
             _alice, targetResolver: o => o, stack: stack);
@@ -125,8 +126,8 @@ public class RemandTests
     {
         // CR 608.2b — if the target spell is no longer on the stack at
         // resolution, the entire effect (counter + hand-return + draw) is skipped.
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
 
         // Bob's spell is NOT on the stack — it has already been countered
         // by another spell or resolved before Remand.
@@ -135,8 +136,7 @@ public class RemandTests
         // Deliberately NOT pushing bobSpell to the stack.
 
         var libraryCard = new Card("Island", "") { Owner = _alice };
-        libraryCard.SetZone(ZoneType.Library);
-        _alice.Zones.Library.AddCard(libraryCard);
+        _game.Place(_alice, libraryCard, ZoneType.Library);
 
         var def = RemandFactory.BuildDefinition(
             _alice, targetResolver: o => o, stack: stack);
@@ -193,8 +193,8 @@ public class RemandTests
     [Fact]
     public void ManaLeak_Resolve_ControllerCannotPayThree_SpellCountered()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
 
         // Bob's spell on the stack; Bob has no mana.
         var bobBolt = new Instant("Lightning Bolt", "{R}") { Owner = _bob, Controller = _bob };
@@ -224,8 +224,10 @@ public class RemandTests
     [Fact]
     public void ManaLeak_Resolve_ControllerPaysThree_SpellNotCountered()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
+        AgentRegistry.Remove(_bob); // no agent to ask: the controller pays
+
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
 
         // Bob's spell on the stack; Bob has {3} available to pay.
         var bobBolt = new Instant("Lightning Bolt", "{R}") { Owner = _bob, Controller = _bob };

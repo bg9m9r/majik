@@ -7,6 +7,7 @@ using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Cards;
 
@@ -27,8 +28,9 @@ namespace Majik.Core.Tests.Cards;
 /// </summary>
 public class EngineeredPlagueTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     // -----------------------------------------------------------------------
     // Identity + dispatch
@@ -63,23 +65,22 @@ public class EngineeredPlagueTests
     [Fact]
     public void EngineeredPlague_ChoosesZombie_DebuffsOpponentZombie()
     {
-        var svc = new ContinuousEffectsService();
+        var svc = _game.Services.Effects;
 
         // Bob (opponent) controls a 2/2 Zombie.
-        var oppZombie = new Creature("Zombie Token", "1B", 2, 2,
+        var oppZombie = _game.Place(_bob, new Creature("Zombie Token", "1B", 2, 2,
             subtypes: new[] { CardSubtype.Zombie })
         {
             Owner = _bob,
             Controller = _bob,
-            Zone = ZoneType.Battlefield,
             ActiveEffects = svc,
-        };
+        });
 
         var plague = EngineeredPlagueFactory.Create(
             _alice,
             continuousEffects: svc,
             typeChooser: _ => CardSubtype.Zombie);
-        plague.Zone = ZoneType.Battlefield;
+        _game.Place(_alice, plague);
 
         EngineeredPlagueFactory.GetChosenType(plague).Should().Be(CardSubtype.Zombie,
             "the ETB type choice is captured eagerly at factory time");
@@ -91,25 +92,24 @@ public class EngineeredPlagueTests
     [Fact]
     public void EngineeredPlague_ChoosesZombie_AlsoDebuffsControllersOwnZombie()
     {
-        var svc = new ContinuousEffectsService();
+        var svc = _game.Services.Effects;
 
         // Alice (Plague controller) ALSO controls a 2/2 Zombie.
         // Unlike Plague Engineer (opponentsOnly: true), Engineered Plague
         // says "all creatures of the chosen type" — no "opponents" qualifier.
-        var ownZombie = new Creature("Zombie Token", "1B", 2, 2,
+        var ownZombie = _game.Place(_alice, new Creature("Zombie Token", "1B", 2, 2,
             subtypes: new[] { CardSubtype.Zombie })
         {
             Owner = _alice,
             Controller = _alice,
-            Zone = ZoneType.Battlefield,
             ActiveEffects = svc,
-        };
+        });
 
         var plague = EngineeredPlagueFactory.Create(
             _alice,
             continuousEffects: svc,
             typeChooser: _ => CardSubtype.Zombie);
-        plague.Zone = ZoneType.Battlefield;
+        _game.Place(_alice, plague);
 
         ownZombie.GetPower().Should().Be(1,
             "Engineered Plague debuffs ALL creatures of the chosen type, " +
@@ -120,31 +120,29 @@ public class EngineeredPlagueTests
     [Fact]
     public void EngineeredPlague_ChoosesHuman_HumansDebuffed_ZombiesUnaffected()
     {
-        var svc = new ContinuousEffectsService();
+        var svc = _game.Services.Effects;
 
-        var oppZombie = new Creature("Zombie Token", "1B", 2, 2,
+        var oppZombie = _game.Place(_bob, new Creature("Zombie Token", "1B", 2, 2,
             subtypes: new[] { CardSubtype.Zombie })
         {
             Owner = _bob,
             Controller = _bob,
-            Zone = ZoneType.Battlefield,
             ActiveEffects = svc,
-        };
+        });
 
-        var oppHuman = new Creature("Elite Vanguard", "W", 2, 1,
+        var oppHuman = _game.Place(_bob, new Creature("Elite Vanguard", "W", 2, 1,
             subtypes: new[] { CardSubtype.Human })
         {
             Owner = _bob,
             Controller = _bob,
-            Zone = ZoneType.Battlefield,
             ActiveEffects = svc,
-        };
+        });
 
         var plague = EngineeredPlagueFactory.Create(
             _alice,
             continuousEffects: svc,
             typeChooser: _ => CardSubtype.Human);
-        plague.Zone = ZoneType.Battlefield;
+        _game.Place(_alice, plague);
 
         EngineeredPlagueFactory.GetChosenType(plague).Should().Be(CardSubtype.Human);
 
@@ -158,22 +156,21 @@ public class EngineeredPlagueTests
     [Fact]
     public void EngineeredPlague_LeavesPlay_DebuffLifted()
     {
-        var svc = new ContinuousEffectsService();
+        var svc = _game.Services.Effects;
 
-        var oppZombie = new Creature("Zombie Token", "1B", 2, 2,
+        var oppZombie = _game.Place(_bob, new Creature("Zombie Token", "1B", 2, 2,
             subtypes: new[] { CardSubtype.Zombie })
         {
             Owner = _bob,
             Controller = _bob,
-            Zone = ZoneType.Battlefield,
             ActiveEffects = svc,
-        };
+        });
 
         var plague = EngineeredPlagueFactory.Create(
             _alice,
             continuousEffects: svc,
             typeChooser: _ => CardSubtype.Zombie);
-        plague.Zone = ZoneType.Battlefield;
+        _game.Place(_alice, plague);
 
         // Baseline: debuff is active.
         oppZombie.GetPower().Should().Be(1);
@@ -183,7 +180,7 @@ public class EngineeredPlagueTests
         // LordStaticEffect.IsActive() short-circuits when source isn't on
         // the battlefield (CR 613 — continuous effects from a permanent stop
         // applying when it leaves play).
-        plague.SetZone(ZoneType.Graveyard);
+        _game.Place(_alice, plague, ZoneType.Graveyard);
 
         oppZombie.GetPower().Should().Be(2, "debuff lifts when Engineered Plague leaves play");
         oppZombie.GetToughness().Should().Be(2);

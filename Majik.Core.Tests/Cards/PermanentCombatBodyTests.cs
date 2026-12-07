@@ -10,6 +10,7 @@ using Majik.Core.Services;
 using Majik.Core.Zones;
 using Moq;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Cards;
 
@@ -33,14 +34,15 @@ namespace Majik.Core.Tests.Cards;
 /// </summary>
 public class PermanentCombatBodyTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     private Land AnimatedColonnade(ContinuousEffectsService effects)
     {
         // Celestial Colonnade — "{3}{W}{U}: … becomes a 4/4 white and blue
         // Elemental creature with flying and vigilance until end of turn …".
         var land = CelestialColonnadeFactory.Create(_alice, effects, replacements: null);
-        land.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, land);
         land.ActiveEffects = effects;
         var animate = land.Abilities
             .Where(a => a.GetType() == typeof(Majik.Core.Abilities.ActivatedAbility))
@@ -57,7 +59,7 @@ public class PermanentCombatBodyTests
     [Fact]
     public void AnimatedLand_EffectivePowerToughness_SurfacesThroughPermanent()
     {
-        var effects = new ContinuousEffectsService();
+        var effects = _game.Services.Effects;
         var land = AnimatedColonnade(effects);
 
         land.IsEffectivelyCreature().Should().BeTrue("Layer-4 grant added Creature");
@@ -68,9 +70,9 @@ public class PermanentCombatBodyTests
     [Fact]
     public void NonAnimatedLand_HasZeroEffectivePT_AndIsNotCreature()
     {
-        var effects = new ContinuousEffectsService();
+        var effects = _game.Services.Effects;
         var land = CelestialColonnadeFactory.Create(_alice, effects, replacements: null);
-        land.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, land);
         land.ActiveEffects = effects;
 
         land.IsEffectivelyCreature().Should().BeFalse();
@@ -85,7 +87,7 @@ public class PermanentCombatBodyTests
     [Fact]
     public void AnimatedLand_MarkDamage_AccumulatesAndReportsLethal()
     {
-        var effects = new ContinuousEffectsService();
+        var effects = _game.Services.Effects;
         var land = AnimatedColonnade(effects);
 
         land.MarkedDamage.Should().Be(0);
@@ -104,7 +106,7 @@ public class PermanentCombatBodyTests
     [Fact]
     public void AnimatedLand_DeathtouchFlag_ReportsLethal_EvenBelowToughness()
     {
-        var effects = new ContinuousEffectsService();
+        var effects = _game.Services.Effects;
         var land = AnimatedColonnade(effects);
 
         land.MarkDamage(1);
@@ -115,7 +117,7 @@ public class PermanentCombatBodyTests
     [Fact]
     public void AnimatedLand_ClearMarkedDamage_Resets()
     {
-        var effects = new ContinuousEffectsService();
+        var effects = _game.Services.Effects;
         var land = AnimatedColonnade(effects);
 
         land.MarkDamage(4);
@@ -135,9 +137,9 @@ public class PermanentCombatBodyTests
     [Fact]
     public void Creature_PermanentSurface_DelegatesToAuthoritativeFields()
     {
-        var effects = new ContinuousEffectsService();
+        var effects = _game.Services.Effects;
         var bear = new Creature("Grizzly Bears", "{1}{G}", 2, 2);
-        bear.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, bear);
         bear.ActiveEffects = effects;
 
         bear.GetEffectivePower().Should().Be(bear.Power).And.Be(2);
@@ -163,10 +165,10 @@ public class PermanentCombatBodyTests
     public void CreatureDeathSba_DestroysAnimatedLand_WithLethalMarkedDamage()
     {
         var eventBus = new Mock<IEventBus>();
-        var zoneService = new ZoneService(eventBus.Object);
-        var sba = new StateBasedActions(eventBus.Object, zoneService);
+        var zoneService = _game.Services.Zones;
+        var sba = _game.Services.StateBasedActions;
 
-        var effects = new ContinuousEffectsService();
+        var effects = _game.Services.Effects;
         var land = AnimatedColonnade(effects); // 4/4 animated body
 
         // Below-lethal: the SBA leaves the animated land on the battlefield.
@@ -186,12 +188,12 @@ public class PermanentCombatBodyTests
     public void CreatureDeathSba_LeavesNonAnimatedLandAlone()
     {
         var eventBus = new Mock<IEventBus>();
-        var zoneService = new ZoneService(eventBus.Object);
-        var sba = new StateBasedActions(eventBus.Object, zoneService);
+        var zoneService = _game.Services.Zones;
+        var sba = _game.Services.StateBasedActions;
 
-        var effects = new ContinuousEffectsService();
+        var effects = _game.Services.Effects;
         var land = CelestialColonnadeFactory.Create(_alice, effects, replacements: null);
-        land.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, land);
         land.ActiveEffects = effects;
 
         // A plain (non-animated) land is not effectively a creature, so the
