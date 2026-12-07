@@ -1,3 +1,4 @@
+using Majik.Core.Tests.Helpers;
 using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.CardData;
@@ -63,7 +64,7 @@ public class KarnLegacyReforgedTests
         // entering the battlefield) bumps the layer-cache generation so a
         // board-derived CDA recomputes.
         var effects = new ContinuousEffectsService(bus);
-        var karn = KarnLegacyReforgedFactory.Create(_alice, effects, bus, triggers: null);
+        var karn = KarnLegacyReforgedFactory.Create(_alice).InGame(effects);
         karn.ActiveEffects = effects;
         karn.SetZone(ZoneType.Battlefield);
         _alice.Zones.Battlefield.AddCard(karn);

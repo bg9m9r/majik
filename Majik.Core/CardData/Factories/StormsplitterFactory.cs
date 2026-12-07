@@ -176,6 +176,7 @@ public static class StormsplitterFactory
 
         var spec = new TokenFactory.TokenSpec(
             Name: self.Name,
+            DefinedPowerToughness: self.CharacteristicPowerToughness,
             Power: self.BasePower,
             Toughness: self.BaseToughness,
             Subtypes: self.Subtypes.ToList(),

@@ -1,3 +1,4 @@
+using Majik.Core.Tests.Helpers;
 using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.CardData;
@@ -149,7 +150,7 @@ public class DressDownTests
     [Fact]
     public void DressDown_OverridesTarmogoyfCdaTo_1_1()
     {
-        var goyf = TarmogoyfFactory.Create(_alice, _effects, _bus, AllGraveyards);
+        var goyf = TarmogoyfFactory.Create(_alice).InGame(_effects, _alice, _bob);
         goyf.ActiveEffects = _effects;
         StartInLibrary(goyf, _alice);
         _zones.MoveCard(goyf, ZoneType.Library, ZoneType.Battlefield, _alice);

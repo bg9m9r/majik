@@ -23,10 +23,9 @@ public static class UnimplementedCards
     public static readonly IReadOnlyDictionary<string, Gap> Lines = new Dictionary<string, Gap>(StringComparer.Ordinal)
     {
         // #4161 — power/toughness abilities built by the factory never reach the game's layers.
-        ["Allosaurus Rider"] = new(4161, "Allosaurus Rider's power and toughness are each equal to 1 plus the number of lands you control."),
         ["Krang, Master Mind"] = new(4161, "Krang gets +1/+0 for each other artifact you control."),
-        ["Nishoba Brawler"] = new(4161, "Domain — Nishoba Brawler's power is equal to the number of basic land types among lands you control."),
-        ["Territorial Kavu"] = new(4161, "Domain — Territorial Kavu's power and toughness are each equal to the number of basic land types among lands you control."),
+        // #4353 — the attack trigger's second mode is not built.
+        ["Territorial Kavu"] = new(4353, "Exile up to one target card from a graveyard."),
         // #4354 — "has all activated abilities of" a changing card (CR 613.1f): the grant is not built.
         ["Conspicuous Snoop"] = new(4354, "As long as the top card of your library is a Goblin card, this creature has all activated abilities of that card."),
         // #4021 — a printed "Sacrifice a <kind>" activated ability is not built.

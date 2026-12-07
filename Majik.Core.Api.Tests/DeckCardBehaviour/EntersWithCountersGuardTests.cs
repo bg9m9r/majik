@@ -131,10 +131,15 @@ public sealed class EntersWithCountersGuardTests
     /// <summary>Builds the card as a real game does, stamps its cast and moves it
     /// from the stack onto the battlefield through the game's zone service; returns
     /// its counters of the kind at once (no trigger resolved, no priority).</summary>
-    private static (int Counters, bool Tapped) CountersAsItEnters(Expected e, string[]? battlefield = null)
+    private static (int Counters, bool Tapped) CountersAsItEnters(Expected e, string[]? battlefield = null,
+        List<(CounterType Type, int Amount)>? announced = null)
     {
         var t = LiveTable.Create(new Seat(Hand: [e.Name], Battlefield: battlefield), new Seat());
         var card = (Card)t.In(t.Alice, ZoneType.Hand, e.Name);
+        t.Facade.EventBus.Subscribe<Majik.Core.Events.CounterAddedEvent>(x =>
+        {
+            if (ReferenceEquals(x.Target, card)) announced?.Add((x.CounterType, x.Amount));
+        });
         card.SetPendingCastX(CastX);
         card.SetWasCast(true);
         card.SetWasCastFromHand(true);
@@ -204,6 +209,30 @@ public sealed class EntersWithCountersGuardTests
     }
 
     /// <summary>
+    /// #4429 guard: entry counters are "put" on the permanent (CR 122.6), so
+    /// each card in the inventory announces them with one
+    /// <see cref="Majik.Core.Events.CounterAddedEvent"/> per kind, carrying the
+    /// number it entered with, for "counters are put on" abilities.
+    /// </summary>
+    [Fact]
+    public void EveryCard_ThatEntersWithCounters_AnnouncesThemAsPutOnIt()
+    {
+        var failures = new List<string>();
+        foreach (var (name, m) in Inventory())
+        {
+            if (OtherPermanents.ContainsKey(name) || Conditional.ContainsKey(name)) continue;
+            var e = ExpectedFor(name, m);
+            var announced = new List<(CounterType Type, int Amount)>();
+            try { CountersAsItEnters(e, announced: announced); }
+            catch (Exception ex) { _out.WriteLine($"{name}: threw {ex.GetType().Name}: {ex.Message}"); }
+            var got = string.Join(", ", announced.Select(a => $"{a.Amount} {a.Type.Name}"));
+            var want = e.Count > 0 ? $"{e.Count} {e.Kind.Name}" : "";
+            if (got != want) failures.Add($"{name}: expected [{want}] announced, got [{got}]");
+        }
+        failures.Should().BeEmpty("\"counters are put on\" abilities see entry counters (CR 122.6, 603.2)");
+    }
+
+    /// <summary>
     /// #4425 guard, source side: the amounts an entering permanent carries on
     /// its <see cref="Majik.Core.Effects.ZoneMoveIntent"/> are put on it only by
     /// <c>EntryCounters</c> (through the counter-placement replacements), and
@@ -231,6 +260,30 @@ public sealed class EntersWithCountersGuardTests
         offenders.Should().BeEmpty("entry counters are put on through the counter-placement replacements (CR 122.6, 614.12, 616.1)");
         Code(Path.Combine(core, "Services", "ZoneService.cs")).Should().Contain("EntryCounters.Place(",
             "the commit puts entry counters on through the pipeline");
+    }
+
+    /// <summary>
+    /// #4429 guard, source side: "counters were put on" has two publishers,
+    /// <c>CountersService.Add</c> (counters put on a permanent) and the zone
+    /// service's commit (counters it enters with, which only
+    /// <c>EntryCounters.Place</c> puts there). Any other publisher or caller
+    /// would announce a placement twice or leave one unannounced.
+    /// </summary>
+    [Fact]
+    public void CounterAddedEvent_IsPublishedOnlyByTheTwoPlacementPaths()
+    {
+        var root = RepoRoot();
+        var sources = new[] { "Majik.Core", "Majik.Core.Api" }
+            .SelectMany(p => Directory.EnumerateFiles(Path.Combine(root, p), "*.cs", SearchOption.AllDirectories))
+            .Where(f => !Path.GetRelativePath(root, f).Split(Path.DirectorySeparatorChar).Any(d => d is "bin" or "obj"))
+            .Select(f => (Name: Path.GetFileName(f), Code: string.Join("\n",
+                File.ReadAllLines(f).Where(l => !l.TrimStart().StartsWith("//", StringComparison.Ordinal)))))
+            .ToList();
+        IEnumerable<string> Using(string pattern) =>
+            sources.Where(s => Regex.IsMatch(s.Code, pattern)).Select(s => s.Name);
+
+        Using(@"new\s+(?:[\w.]+\.)?CounterAddedEvent\b").Should().BeEquivalentTo("CountersService.cs", "ZoneService.cs");
+        Using(@"\bEntryCounters\.Place\(").Should().BeEquivalentTo("ZoneService.cs");
     }
 
     /// <summary>Cards still adding their counters in an enters trigger, each

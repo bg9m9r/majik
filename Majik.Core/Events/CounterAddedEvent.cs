@@ -5,7 +5,9 @@ namespace Majik.Core.Events;
 
 /// <summary>
 /// CR 121 / CR 614 — fired by <see cref="Majik.Core.Services.CountersService.Add"/>
-/// after one or more counters have been placed on a permanent. Published
+/// after one or more counters have been placed on a permanent, and by
+/// <see cref="Majik.Core.Services.ZoneService"/> for the counters a permanent
+/// enters with (CR 122.6, #4429), after its move is announced. Published
 /// AFTER all replacement effects (Hardened Scales, Doubling Season, etc.)
 /// have been applied to the original intent, so <see cref="Amount"/>
 /// reflects the actual count committed to the target's

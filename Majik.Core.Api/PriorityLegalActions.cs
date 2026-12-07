@@ -459,15 +459,19 @@ public static class PriorityLegalActions
         // CR 117.1 / 307.1 / 601.3 — timing + registered casting restrictions.
         var action = new CastSpellAction(
             card, self, sorceryWindow, ZoneType.Hand, targets: null, targetSpec: null, currentStep: ctx.CurrentPhase);
-        if (!Validator.ValidateAction(action).IsValid) return false;
+        var legality = Validator.ValidateAction(action);
+        if (!legality.IsValid) return false;
 
-        // CR 601.2f — effective cost after reductions / increases; X chosen as 0.
+        // CR 601.2f — effective cost after reductions / increases, with the
+        // smallest X the spell can be announced with (0 unless a "can't cast"
+        // effect rules it out, CR 601.3a).
         // A printed "or pay {N}" cost paid with mana is in the total (#4014).
         ManaCost cost;
         try
         {
             cost = CostReduction.TotalCost(card, self, ctx.AllPlayers, alternative: null,
-                PrintedCostMana.With(null, ctx.SpellDefinitions?.Invoke(card, self)?.AdditionalCosts));
+                PrintedCostMana.With(null, ctx.SpellDefinitions?.Invoke(card, self)?.AdditionalCosts),
+                xValue: AtLeastX(legality));
         }
         catch (InvalidOperationException)
         {
@@ -511,13 +515,16 @@ public static class PriorityLegalActions
             card, self, sorceryWindow, option.Zone, targets: null, targetSpec: null, currentStep: ctx.CurrentPhase)
         {
             Face = CastFaces.For(card, option.Alternative),
+            AlternativeCost = option.Alternative,
         };
-        if (!Validator.ValidateAction(action).IsValid) return false;
+        var legality = Validator.ValidateAction(action);
+        if (!legality.IsValid) return false;
 
         // A cast from exile may let mana be spent as though it were any colour.
+        var total = AtLeastX(legality) is { } x ? CastOptions.TotalCostOf(option, self, ctx, x) : option.ManaCost;
         var cost = card is Card { RuntimeExileCastSpendAsAnyColor: true } && option.Zone == ZoneType.Exile
-            ? option.ManaCost.WithColoredFoldedToGeneric()
-            : option.ManaCost;
+            ? total.WithColoredFoldedToGeneric()
+            : total;
         if (!CanAfford(card, self, cost, sources)) return false;
         if (option.Additional is { } additional && !additional.All(c => c.CanPay(self))) return false;
         if (!SacrificeLeavesCostPayable(card, self, cost, sources, option.Additional)) return false;
@@ -544,7 +551,10 @@ public static class PriorityLegalActions
         // hand" gate (a card with no mana cost, CR 118.6) does not apply; only
         // the timing does. No source zone is named, so the zone gates are skipped.
         var action = new CastSpellAction(
-            card, self, sorceryWindow, fromZone: null, targets: null, targetSpec: null, currentStep: ctx.CurrentPhase);
+            card, self, sorceryWindow, fromZone: null, targets: null, targetSpec: null, currentStep: ctx.CurrentPhase)
+        {
+            AlternativeCost = suspend,
+        };
         if (!Validator.ValidateAction(action).IsValid) return false;
         // CR 116.2f / 106.4 — the suspend cost is paid as a special action,
         // not for a spell: mana restricted to spells (Cavern of Souls) does
@@ -575,14 +585,17 @@ public static class PriorityLegalActions
             card, self, sorceryWindow, option.Zone, targets: null, targetSpec: null, currentStep: ctx.CurrentPhase)
         {
             Face = CastFaces.For(card, face),
+            AlternativeCost = face,
         };
-        if (!Validator.ValidateAction(action).IsValid) return false;
+        var legality = Validator.ValidateAction(action);
+        if (!legality.IsValid) return false;
         // CR 601.2f — cost increases and reductions apply to the spell cast.
         ManaCost cost;
         try
         {
             cost = CostReduction.TotalCost(card, self, ctx.AllPlayers, face,
-                PrintedCostMana.With(option.Additional, face.Definition(card, self, ctx)?.AdditionalCosts));
+                PrintedCostMana.With(option.Additional, face.Definition(card, self, ctx)?.AdditionalCosts),
+                xValue: AtLeastX(legality));
         }
         catch (InvalidOperationException)
         {
@@ -609,9 +622,16 @@ public static class PriorityLegalActions
         {
             Face = back.SpellFace(self),
         };
-        return sorceryWindow && Validator.ValidateAction(action).IsValid
-            && CanAfford(option.Card, self, option.ManaCost, sources);
+        if (!sorceryWindow) return false;
+        var legality = Validator.ValidateAction(action);
+        return legality.IsValid
+            && CanAfford(option.Card, self,
+                AtLeastX(legality) is { } x ? CastOptions.TotalCostOf(option, self, ctx, x) : option.ManaCost, sources);
     }
+
+    /// <summary>The X to price a cast with: the smallest it can be announced
+    /// with when that is above 0, else none.</summary>
+    private static int? AtLeastX(ValidationResult legality) => legality.MinimumX > 0 ? legality.MinimumX : null;
 
     /// <summary>One untapped permanent's mana capability (each source taps once).</summary>
     private sealed record ManaSource(Permanent Permanent, IReadOnlyList<IManaAbility> Abilities)
