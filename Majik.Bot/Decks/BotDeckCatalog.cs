@@ -29,8 +29,6 @@ public static class BotDeckCatalog
         ["BorosLandDestruction"] = BorosLandDestructionDeck.Cards,
         ["Rhinos"]              = RhinosDeck.Cards,
         ["DomainZoo"]           = DomainZooDeck.Cards,
-        ["GruulBroodscale"]     = GruulBroodscaleDeck.Cards,
-        ["EldraziBroodscale"]   = EldraziBroodscaleDeck.Cards,
         ["AzoriusLotusBelcher"] = AzoriusLotusBelcherDeck.Cards,
     };
 
@@ -89,8 +87,6 @@ public static class BotDeckCatalog
         "BorosLandDestruction" => "Bot — Boros Land Destruction",
         "Rhinos"              => "Bot — Rhinos",
         "DomainZoo"           => "Bot — Domain Zoo",
-        "GruulBroodscale"     => "Bot — Gruul Broodscale",
-        "EldraziBroodscale"   => "Bot — Eldrazi Broodscale",
         "AzoriusLotusBelcher" => "Bot — Azorius Lotus Belcher",
         _ => $"Bot — {archetype}",
     };

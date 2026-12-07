@@ -73,6 +73,7 @@ public sealed class MalevolentRumblePatternTemplate : ISpellTemplate
                 label: "Permanent to put into hand",
                 pickedDestination: ZoneType.Hand,
                 restDestination: ZoneType.Graveyard,
+                reveals: true,
                 sourceTag: "malevolent-rumble").ConfigureAwait(false);
 
             // Token creation is unconditional — not gated on library size.
