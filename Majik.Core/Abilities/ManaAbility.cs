@@ -358,6 +358,10 @@ public class ManaAbility : IManaAbility
         {
             return false;
         }
+        if (ExtraCost?.Energy > Controller.EnergyCounters)
+        {
+            return false;
+        }
 
         if (_canActivateCheck != null)
         {
@@ -382,6 +386,11 @@ public class ManaAbility : IManaAbility
 
         // Generate mana
         var mana = _manaGenerator();
+
+        // #4492 — CR 601.2h, 602.2b, 605.3: the costs that can be refused are
+        // paid before anything else happens. A refusal reverses the
+        // activation (CR 732.1): nothing tapped, sacrificed or added.
+        PayDeclaredCost();
         ManaGenerated = mana;
 
         // Tap the source if it's a permanent AND the printed cost
@@ -394,18 +403,12 @@ public class ManaAbility : IManaAbility
             permanent.Tap();
         }
 
-        // Pay any additional non-mana cost wired in via the
+        // Pay any other cost wired in via the
         // ctor (Horizon Canopy cycle "Pay 1 life", painlands' self-damage,
         // …). Runs after tapping so the failure mode (no-op for legal
         // activations) matches the rules-engine assumption that
         // CanActivate gated legality up front.
-        // #4094 — CR 106.4, 106.6: the cost is paid only with mana that may
-        // be spent on this ability, never with mana restricted to a spell.
-        if (_additionalCostPayer is not null)
-        {
-            using (Controller.PayingManaAbilityCost(Source as Cards.ICard))
-                _additionalCostPayer(Controller);
-        }
+        _additionalCostPayer?.Invoke(Controller);
 
         // CR 120.3 / 605.3 — "this land deals N damage to you" is damage from
         // the ability's source, dealt through the funnel.
@@ -415,5 +418,21 @@ public class ManaAbility : IManaAbility
         }
 
         return mana;
+    }
+
+    /// <summary>The declared mana and energy (<see cref="ManaAbilityCost"/>),
+    /// or a throw with neither paid. #4094 — CR 106.4, 106.6: only mana that
+    /// may be spent on this ability pays, never mana restricted to a
+    /// spell.</summary>
+    private void PayDeclaredCost()
+    {
+        if (ExtraCost is not { } cost) return;
+        if (cost.Energy > Controller.EnergyCounters
+            || (cost.Mana is { IsZero: false } manaCost
+                && !Controller.PayManaUnderSpendContext(manaCost, ManaSpendContext.ForAbilityCost(Source as Cards.ICard)))
+            || !Controller.PayEnergy(cost.Energy))
+        {
+            throw new InvalidOperationException("Cannot pay the mana ability's cost");
+        }
     }
 }
