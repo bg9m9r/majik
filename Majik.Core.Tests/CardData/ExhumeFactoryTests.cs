@@ -5,6 +5,7 @@ using Majik.Core.CardData.Factories;
 using Majik.Core.Cards;
 using Majik.Core.Events;
 using Majik.Core.Players;
+using Majik.Core.Players.Agents;
 using Majik.Core.Services;
 using Majik.Core.Tests.Helpers;
 using Majik.Core.Zones;
@@ -116,6 +117,9 @@ public class ExhumeFactoryTests
         var bear = new Creature("Grizzly Bears", "{1}{G}", 2, 2);
         bear.SetOwner(bob);
         _game.Place(bob, bear, ZoneType.Graveyard);
+        // With no agent, asking Alice to pick from an empty graveyard would
+        // throw; a script would answer it and hide a missing skip.
+        AgentRegistry.Remove(alice);
 
         var act = () => ContextResolve.ResolveEffects(
             ExhumeFactory.BuildResolveEffect(alice), alice, alice, bob);

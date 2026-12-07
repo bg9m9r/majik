@@ -181,8 +181,8 @@ public class FertileGroundTests
         ExpectedFailure.Because(4807, () =>
         {
             _bob.ManaPool.Red.Should().Be(1, "the land's controller gets the bonus");
-            _alice.ManaPool.Red.Should().Be(0, "the Aura's owner does not");
         });
+        _alice.ManaPool.Red.Should().Be(0, "the Aura's owner does not");
     }
 
     /// <summary>
