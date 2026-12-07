@@ -11,6 +11,7 @@ using Majik.Core.Players;
 using Majik.Core.Services;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 using Creature = Majik.Core.Cards.Creature;
 
 namespace Majik.Core.Tests.CardData.Factories;
@@ -39,34 +40,26 @@ namespace Majik.Core.Tests.CardData.Factories;
 [Trait("Color", "M")]
 public class BriaRiptideRogueFactoryTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
-    private readonly EventBus _bus = new();
-    private readonly ContinuousEffectsService _effects;
-    private readonly ZoneService _zones;
-    private readonly Majik.Core.Stack.Stack _stack;
-    private readonly TriggerManager _triggers;
-
-    public BriaRiptideRogueFactoryTests()
-    {
-        _effects = new ContinuousEffectsService(_bus);
-        _zones = new ZoneService(_bus);
-        _stack = new Majik.Core.Stack.Stack(_bus);
-        _triggers = new TriggerManager(_stack, _bus);
-    }
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
+    private IEventBus _bus => _game.Services.EventBus;
+    private ContinuousEffectsService _effects => _game.Services.Effects;
+    private ZoneService _zones => _game.Services.Zones;
+    private Majik.Core.Stack.Stack _stack => _game.Services.Stack;
+    private TriggerManager _triggers => _game.Services.Triggers;
 
     private Creature MakeBear(Player owner, string name = "Grizzly Bears")
     {
         var c = new Creature(name, "{1}{G}", 2, 2);
         c.SetOwner(owner);
         c.SetController(owner);
-        c.ActiveEffects = _effects;
         return c;
     }
 
     private void PutOnBattlefield(ICard card, Player owner)
     {
-        owner.Zones.Library.AddCard(card);
+        _game.Place(owner, card, ZoneType.Library);
         _zones.MoveCard(card, ZoneType.Library, ZoneType.Battlefield, owner);
     }
 
@@ -92,6 +85,7 @@ public class BriaRiptideRogueFactoryTests
     [Fact]
     public void BriaRiptideRogue_Identity()
     {
+        // The factory's typed values are asserted; a game takes the printed ones (#4701).
         var c = BriaRiptideRogueFactory.Create(_alice);
 
         c.Name.Should().Be("Bria, Riptide Rogue");
@@ -112,17 +106,19 @@ public class BriaRiptideRogueFactoryTests
     public void BriaRiptideRogue_OwnProwess_PumpsOnNoncreatureCast()
     {
         // CR 702.108 — Bria has prowess: +1/+1 on a noncreature cast.
-        var bria = BriaRiptideRogueFactory.Create(_alice, _effects, _triggers);
+        var bria = (Creature)_game.Game.CreateCard(_alice, "Bria, Riptide Rogue");
         PutOnBattlefield(bria, _alice);
+        var power = bria.GetPower();
+        var toughness = bria.GetToughness();
 
         CastNoncreatureSpell(_alice);
 
-        bria.GetPower().Should().Be(3, "Bria's own prowess pumps +1/+1.");
-        bria.GetToughness().Should().Be(3);
+        bria.GetPower().Should().Be(power + 1, "Bria's own prowess pumps +1/+1, once.");
+        bria.GetToughness().Should().Be(toughness + 1);
 
         // CR 514.2 — the pump expires at end of turn.
         _effects.ExpireEndOfTurn();
-        bria.GetPower().Should().Be(2);
+        bria.GetPower().Should().Be(power);
     }
 
     // ── "Other creatures you control have prowess" ───────────────────────
@@ -132,7 +128,7 @@ public class BriaRiptideRogueFactoryTests
     {
         // CR 613.1f / 702.108b — another creature Alice controls gains prowess,
         // registered with the live manager so it actually fires.
-        var bria = BriaRiptideRogueFactory.Create(_alice, _effects, _triggers);
+        var bria = (Creature)_game.Game.CreateCard(_alice, "Bria, Riptide Rogue");
         PutOnBattlefield(bria, _alice);
 
         var bear = MakeBear(_alice);
@@ -158,7 +154,7 @@ public class BriaRiptideRogueFactoryTests
     [Fact]
     public void BriaRiptideRogue_DoesNotGrantProwessToOpponentCreature()
     {
-        var bria = BriaRiptideRogueFactory.Create(_alice, _effects, _triggers);
+        var bria = (Creature)_game.Game.CreateCard(_alice, "Bria, Riptide Rogue");
         PutOnBattlefield(bria, _alice);
 
         var bobBear = MakeBear(_bob);
@@ -177,7 +173,7 @@ public class BriaRiptideRogueFactoryTests
     {
         // CR 603.1 / 509.1b — on a noncreature cast, a creature Alice controls
         // can't be blocked this turn.
-        var bria = BriaRiptideRogueFactory.Create(_alice, _effects, _triggers);
+        var bria = (Creature)_game.Game.CreateCard(_alice, "Bria, Riptide Rogue");
         PutOnBattlefield(bria, _alice);
 
         var blocker = MakeBear(_bob, "Bob Blocker");

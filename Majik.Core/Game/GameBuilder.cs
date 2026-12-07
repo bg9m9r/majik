@@ -164,7 +164,7 @@ public static class GameBuilder
 
         return new GameServices(effects, replacements, triggers, bus, zones, stack, players,
             attackRestrictions, sba, resolver, combat, new LandDropTracker(),
-            new ControlPlayerRegistry(), new ExtraTurnQueue(), priority, cards);
+            new ControlPlayerRegistry(), new ExtraTurnQueue(), priority, new TurnState(), cards);
     }
 
     /// <summary>Build each shell for <paramref name="owner"/> into their library.</summary>

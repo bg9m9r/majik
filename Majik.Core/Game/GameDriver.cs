@@ -102,7 +102,7 @@ public sealed class GameDriver
         : this(turnOrder, agents,
             game.Services.Stack, game.Services.Zones, game.Services.Triggers, game.Services.Resolver,
             game.Services.StateBasedActions, game.Services.Priority, game.Services.Combat,
-            game.Services.ControlPlayers, game.Services.ExtraTurns,
+            game.Services.ControlPlayers, game.Services.ExtraTurns, game.Services.TurnState,
             rng, game.Services.EventBus,
             // Without card data there is no resolver, and an instant or sorcery
             // is rotated back into hand instead of cast.
@@ -137,7 +137,7 @@ public sealed class GameDriver
         IDeterministicIdSource? idSource = null)
         : this(players, agents, stack, zoneService, triggerManager, stackResolver, stateBasedActions,
             priorityManager, combatFlow, new Majik.Core.Players.ControlPlayerRegistry(), new ExtraTurnQueue(),
-            rng, eventBus, spellDefinitionResolver, continuousEffects, landDropTracker,
+            new TurnState(), rng, eventBus, spellDefinitionResolver, continuousEffects, landDropTracker,
             autoPassPrefsProvider, isPassOnlyDeadWindow, clock, logicalClock, idSource)
     {
     }
@@ -154,6 +154,7 @@ public sealed class GameDriver
         CombatFlow combatFlow,
         Majik.Core.Players.ControlPlayerRegistry controlPlayers,
         ExtraTurnQueue extraTurns,
+        TurnState turnState,
         Majik.Core.Random.GameRandom? rng,
         Majik.Core.Events.IEventBus? eventBus,
         Func<Majik.Core.Cards.ICard, Player, Majik.Core.Stack.Stack?, SpellDefinition?>? spellDefinitionResolver,
@@ -232,7 +233,8 @@ public sealed class GameDriver
             autoPassPrefsProvider: autoPassPrefsProvider,
             isPassOnlyDeadWindow: isPassOnlyDeadWindow,
             clock: clock,
-            controlRegistry: _controlPlayers);
+            controlRegistry: _controlPlayers,
+            turnState: turnState);
     }
 
     // ── Taking a run apart: what a test or a scenario drives (Game.Drive) ──
