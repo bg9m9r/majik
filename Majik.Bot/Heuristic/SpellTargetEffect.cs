@@ -22,9 +22,11 @@ internal enum TargetPolarity
 /// requests carry none, and "target creature" kinds carry Removal even for a
 /// pump spell). <paramref name="Damage"/> is the printed number of damage dealt
 /// to the target (0 when none or variable); <paramref name="Counters"/> is a
-/// "counter target …" effect.
+/// "counter target …" effect; <paramref name="UnreadDamage"/> is damage whose
+/// amount is not printed (X, "equal to …").
 /// </summary>
-internal readonly record struct TargetEffect(TargetPolarity Polarity, int Damage = 0, bool Counters = false)
+internal readonly record struct TargetEffect(
+    TargetPolarity Polarity, int Damage = 0, bool Counters = false, bool UnreadDamage = false)
 {
     public static TargetEffect Unknown => default;
 
@@ -35,6 +37,9 @@ internal readonly record struct TargetEffect(TargetPolarity Polarity, int Damage
     private static readonly Regex Reminder = Rx(@"\s*\([^)]*\)");
     private static readonly Regex SentenceBreak = Rx(@"(?<=\.)\s+");
     private static readonly Regex TargetWord = Rx(@"\btargets?\b(?! for the cop)");
+    // A flicker whose return is its own sentence (Long Road Home).
+    private static readonly Regex DelayedReturn = Rx(@"\.\s+(?=At the beginning of the next end step, return )");
+    private static readonly Regex DealsDamage = Rx(@"\bdeals? [^.]*\bdamage\b");
     private static readonly Regex PrintedDamage = Rx(@"\b(\d+) damage\b");
     private static readonly Regex Counter = Rx(@"\bcounter (?:up to \w+ )?target\b");
     private static readonly Regex PowerToughness = Rx(@"\bgets? ([+\-−])(\d+|X)/([+\-−])(\d+|X)");
@@ -47,7 +52,8 @@ internal readonly record struct TargetEffect(TargetPolarity Polarity, int Damage
         Rx(@"\bexiles? (?:up to \w+ )?(?:another )?target\b(?![^.]*\breturn (?:it|that card|them|those cards)\b)"),
         Rx(@"\bdeals? [^.]*\bdamage\b[^.]*\btargets?\b"),
         Rx(@"\btarget\b[^.]*\bdeals? damage\b"),
-        Rx(@"\breturn (?:up to \w+ )?(?:another )?target\b[^.]*\bto (?:its|their) owners?['’]?s? hands?\b"),
+        // A bounce. A card leaving a graveyard for its owner's hand is not one.
+        Rx(@"\breturn (?:up to \w+ )?(?:another )?target\b(?![^.]*\bgraveyard\b)[^.]*\bto (?:its|their) owners?['’]?s? hands?\b"),
         Rx(@"(?<!or )\btap (?:up to \w+ )?target\b"),
         Rx(@"-1/-1 counters? on [^.]*\btarget\b"),
         Rx(@"\bgain control of [^.]*\btarget\b"),
@@ -55,7 +61,8 @@ internal readonly record struct TargetEffect(TargetPolarity Polarity, int Damage
         Rx(@"\bcan['’]t (?:block|attack)\b"),
         Rx(@"\bfights?\b"),
         Rx(@"\btarget (?:player|opponent) reveals their hand\b"),
-        Rx(@"\bput (?:up to \w+ )?target\b[^.]*\b(?:of|into) (?:its|their) owners?['’]?s? library\b"),
+        // Not from a graveyard: that can be a rescue or a denial.
+        Rx(@"\bput (?:up to \w+ )?target\b(?![^.]*\bgraveyard\b)[^.]*\b(?:of|into) (?:its|their) owners?['’]?s? library\b"),
     ];
 
     private static readonly Regex[] Help =
@@ -69,6 +76,7 @@ internal readonly record struct TargetEffect(TargetPolarity Polarity, int Damage
         Rx(@"\bprevent\b[^.]*\bdamage\b[^.]*\bwould be dealt to [^.]*\btarget\b"),
         Rx(@"\btarget player\b[^.]*\b(?:draws|gains)\b"),
         Rx(@"\breturn (?:up to \w+ )?target\b[^.]*\bfrom your graveyard\b"),
+        Rx(@"\breturn (?:up to \w+ )?target\b[^.]*\bfrom a graveyard to its owner['’]s hand\b"),
     ];
 
     /// <summary>The text of one card: its bulleted modes, and the sentences
@@ -98,12 +106,14 @@ internal readonly record struct TargetEffect(TargetPolarity Polarity, int Damage
         var help = false;
         var harm = false;
         var counters = false;
+        var deals = false;
         var damage = new List<int>();
         foreach (var clause in clauses)
         {
             help |= Help.Any(r => r.IsMatch(clause));
             harm |= Harm.Any(r => r.IsMatch(clause));
             counters |= Counter.IsMatch(clause);
+            deals |= DealsDamage.IsMatch(clause);
             foreach (Match m in PowerToughness.Matches(clause))
             {
                 var power = Signed(m.Groups[1].Value, m.Groups[2].Value);
@@ -123,7 +133,7 @@ internal readonly record struct TargetEffect(TargetPolarity Polarity, int Damage
         var dealt = damage.Count == 0 ? 0
             : slotCount > 1 && damage.Count == slotCount && slot >= 0 && slot < slotCount ? damage[slot]
             : damage.Min();
-        return new TargetEffect(TargetPolarity.Harmful, dealt, counters);
+        return new TargetEffect(TargetPolarity.Harmful, dealt, counters, deals && damage.Count == 0);
     }
 
     private static int Signed(string sign, string amount)
@@ -135,7 +145,7 @@ internal readonly record struct TargetEffect(TargetPolarity Polarity, int Damage
     private static Text Read(string name)
     {
         var oracle = Majik.Bot.Search.SharedCardData.Repo.GetByName(name)?.OracleText ?? "";
-        var lines = Reminder.Replace(oracle, "").Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        var lines = DelayedReturn.Replace(Reminder.Replace(oracle, ""), ", ").Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         var modes = lines.Where(l => l.StartsWith('•')).ToList();
         var targeting = lines.Where(l => !l.StartsWith('•'))
             .SelectMany(l => SentenceBreak.Split(l))

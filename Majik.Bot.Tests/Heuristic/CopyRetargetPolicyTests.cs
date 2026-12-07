@@ -6,6 +6,8 @@ using Majik.Core.Cards;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Spells;
+using Majik.Core.Stack;
+using Moq;
 using Xunit;
 
 namespace Majik.Bot.Tests.Heuristic;
@@ -163,4 +165,47 @@ public class CopyRetargetPolicyTests
     public void Damage_IsReadPerSlot(int slot, int damage) =>
         TargetEffect.Of(Card("Arc Trail"), new TargetRequest("any target", 1, 1, Array.Empty<object>()), slot, 2)
             .Damage.Should().Be(damage);
+
+    [Fact]
+    public void ReturnFromAGraveyardToItsOwnersHand_KeepsTheBotsCard()
+    {
+        var mine = new Creature("Mine", "{1}", 1, 1);
+        mine.ChangeOwner(_s.Self);
+        var theirs = new Creature("Theirs", "{5}", 5, 5);
+        theirs.ChangeOwner(_s.Opponent);
+
+        Answer(_s, "Pulse of Murasa", [mine], [mine, theirs]).Should().BeEmpty();
+        Answer(_s, "Pulse of Murasa", [theirs], [mine, theirs]).Should().Equal(mine);
+    }
+
+    [Theory]
+    [InlineData("Noxious Revival")]
+    [InlineData("Long Road Home")]
+    [InlineData("Otherworldly Journey")]
+    public void SpellThatCanHelpOrHarm_KeepsItsTarget(string spell)
+    {
+        var mine = _s.AddCreatureToBattlefield(_s.Self, "Bears", 2, 2);
+        var theirs = _s.AddCreatureToBattlefield(_s.Opponent, "Wurm", 6, 6);
+
+        Answer(_s, spell, [mine], [mine, theirs]).Should().BeEmpty();
+    }
+
+    [Fact]
+    public void BurnOfUnreadAmount_StaysOnTheOpponentsFace()
+    {
+        var theirs = _s.AddCreatureToBattlefield(_s.Opponent, "Wurm", 6, 6);
+
+        Answer(_s, "Tribal Flames", [_s.Opponent], [_s.Opponent, theirs]).Should().BeEmpty();
+        Answer(_s, "Tribal Flames", [_s.Self], [_s.Self, _s.Opponent]).Should().Equal(_s.Opponent);
+    }
+
+    [Fact]
+    public void CounterCopy_OnAVanishedTarget_MovesToTheOpponentsAbility()
+    {
+        var ability = new Mock<IStackObject>();
+        ability.SetupGet(a => a.Controller).Returns(_s.Opponent);
+        var gone = SpellOf(_s.Opponent, "Gone", "{1}");
+
+        Answer(_s, "Consign to Memory", [gone], [ability.Object]).Should().Equal(ability.Object);
+    }
 }

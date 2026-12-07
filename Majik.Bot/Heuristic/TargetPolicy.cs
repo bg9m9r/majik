@@ -87,7 +87,14 @@ public static class TargetPolicy
         if (effect.Polarity == TargetPolarity.Unknown) return Array.Empty<object>();
 
         bool Offered(object o) => request.LegalCandidates.Any(c => ReferenceEquals(c, o));
-        double Worth(object o) => Offered(o) ? Score(o, self, effect) : 0;
+        double Worth(object o)
+        {
+            if (!Offered(o)) return 0;
+            var score = Score(o, self, effect);
+            // Damage of an unknown amount: no creature is known to be a better
+            // target than the opponent's face (it may survive, X may be lethal).
+            return effect.UnreadDamage && o is Player && score > 0 ? double.MaxValue : score;
+        }
 
         var scored = request.LegalCandidates
             .Select(c => (candidate: c, score: Score(c, self, effect)))
@@ -253,6 +260,8 @@ public static class TargetPolicy
             ISpell s when effect.Counters && !TargetPoolDefaults.IsCounterable(s) => 0,
             ISpell s => 10 + ManaValue(s.Card),
             ICard c => 1 + ManaValue(c),
+            // An ability on the stack.
+            IStackObject => 10,
             _ => 0,
         };
     }
