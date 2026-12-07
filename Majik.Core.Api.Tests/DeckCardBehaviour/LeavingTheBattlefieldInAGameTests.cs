@@ -225,6 +225,59 @@ public class LeavingTheBattlefieldInAGameTests
     }
 
     [Fact]
+    public async Task Persist_ReadsTheCountersItHadAsItDied()
+    {
+        var t = LiveTable.Create(
+            new Seat(
+                Hand: ["Lightning Bolt", "Lightning Bolt"],
+                Battlefield: ["Kitchen Finks", "Mountain", "Mountain"]),
+            new Seat());
+        var finks = OnBattlefield(t, t.Alice, "Kitchen Finks");
+        var bolts = t.Alice.Zones.Hand.GetCards().Where(c => c.Name == "Lightning Bolt").ToList();
+        t.TargetOrder.Enqueue(finks.InstanceId);
+        t.TargetOrder.Enqueue(finks.InstanceId);
+        var returned = -1;
+
+        await t.RunAsync(t.InMain(
+            () => LiveTable.Cast(bolts[0]),
+            () => { returned = finks.Counters.Count(CounterType.MinusOneMinusOne); return LiveTable.Cast(bolts[1]); },
+            () => null));
+
+        t.Problems.Should().BeEmpty();
+        returned.Should().Be(1, "it returned with a -1/-1 counter (CR 702.79a)");
+        finks.Zone.Should().Be(ZoneType.Graveyard, "it had a -1/-1 counter the second time (CR 603.10a)");
+        finks.Counters.HasAny.Should().BeFalse("the card in the graveyard has none (CR 400.7)");
+        finks.LastKnown!.Counters.Count(CounterType.MinusOneMinusOne).Should().Be(1);
+    }
+
+    [Fact]
+    public async Task ADamagedCreatureFlickered_ReturnsUndamaged()
+    {
+        var t = LiveTable.Create(
+            new Seat(
+                Hand: ["Shock", "Cloudshift"],
+                Battlefield: ["Centaur Courser", "Mountain", "Plains"]),
+            new Seat());
+        var courser = OnBattlefield(t, t.Alice, "Centaur Courser");
+        var shock = t.In(t.Alice, ZoneType.Hand, "Shock");
+        var shift = t.In(t.Alice, ZoneType.Hand, "Cloudshift");
+        t.TargetOrder.Enqueue(courser.InstanceId);
+        t.TargetOrder.Enqueue(courser.InstanceId);
+        var damagedWith = -1;
+
+        await t.RunAsync(t.InMain(
+            () => LiveTable.Cast(shock),
+            () => { damagedWith = courser.MarkedDamage; return LiveTable.Cast(shift); },
+            () => null));
+
+        t.Problems.Should().BeEmpty();
+        damagedWith.Should().Be(2);
+        courser.Zone.Should().Be(ZoneType.Battlefield);
+        courser.MarkedDamage.Should().Be(0, "it is a new object (CR 400.7, 120.6)");
+        courser.LastKnown!.MarkedDamage.Should().Be(2);
+    }
+
+    [Fact]
     public async Task ASacrificedCreaturesPower_IsItsPowerOnTheBattlefield()
     {
         var t = LiveTable.Create(
