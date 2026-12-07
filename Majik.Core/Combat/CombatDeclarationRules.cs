@@ -245,6 +245,18 @@ public static class CombatDeclarationRules
     // Blocks
     // ------------------------------------------------------------------
 
+    /// <summary>CR 509.1a — the creatures <paramref name="defender"/> can block
+    /// with, as the game is now: untapped creatures they control that no effect
+    /// says can't block. Read as the declare blockers step begins
+    /// (<see cref="CombatFlow"/>), never earlier: a creature can arrive, leave,
+    /// tap, untap or stop being a creature in the declare attackers step.</summary>
+    public static IReadOnlyList<Permanent> EligibleBlockers(Player defender, ContinuousEffectsService? effects) =>
+        defender.Zones.Battlefield.GetCards()
+            .OfType<Permanent>()
+            .Where(c => c.IsEffectivelyCreature() && !c.IsTapped
+                && (effects ?? c.ActiveEffects)?.HasRestriction(c, CombatRestriction.CannotBlock) != true)
+            .ToList();
+
     /// <summary>CR 509.1a / 509.1b — for each creature in
     /// <paramref name="eligibleBlockers"/>, the attackers it may block (every
     /// restriction between the two obeyed). A blocker with no legal attacker

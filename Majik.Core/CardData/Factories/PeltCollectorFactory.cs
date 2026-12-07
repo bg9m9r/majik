@@ -187,10 +187,9 @@ public static class PeltCollectorFactory
             if (!enters && !dies) return false;
 
             // "if that creature's power is greater than this creature's"
-            // (CR 603.4 — the intervening-if checked at trigger time). The
-            // dying creature's Power getter returns its last-known power
-            // because the condition runs at the moment the move event fires.
-            if (other.Power <= card.Power) return false;
+            // (CR 603.4 — the intervening-if checked at trigger time). For
+            // the dies half it is the power it last had (CR 603.10a).
+            if (other.CurrentOrLastKnownPower <= card.Power) return false;
 
             // Capture for the resolution-time intervening-if re-check.
             pendingCreature = other;
@@ -216,7 +215,7 @@ public static class PeltCollectorFactory
             // counter is placed only if the captured creature's power still
             // strictly exceeds Pelt Collector's. (Returns false if no
             // creature was captured, which cannot happen on a real fire.)
-            interveningIf: () => pendingCreature is { } pc && pc.Power > card.Power,
+            interveningIf: () => pendingCreature is { } pc && pc.CurrentOrLastKnownPower > card.CurrentOrLastKnownPower,
             // The dies half fires after the ZoneService has stamped the
             // dying creature's Zone = Graveyard; the trigger's own source
             // (Pelt Collector) is on the battlefield, so Battlefield is the

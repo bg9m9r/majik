@@ -19,7 +19,7 @@ Solution: `Majik.sln`. Top-level projects:
 
 ## Common commands
 
-Every local test run goes through `tools/test-slot.sh` (Git Bash) or `tools/test-slot.ps1` (PowerShell): at most 2 run at once on the machine, because parallel testhosts have exhausted its memory. The wrapper waits for a free slot, so do not poll for `testhost` processes first. Waiting can outlast a foreground tool timeout; run long or queued runs in the background. A slot limits runs, not testhosts: `dotnet test` on the solution (also with no project named) starts one testhost per test project at once, so name the project, or add `-m:1`.
+Every local test run goes through `tools/test-slot.sh` (Git Bash) or `tools/test-slot.ps1` (PowerShell): at most 3 run at once on the machine by default (`MAJIK_TEST_SLOTS` overrides it), because parallel testhosts have exhausted its memory; the count was measured on 2026-12-07 after #4556. The wrapper waits for a free slot, so do not poll for `testhost` processes first. Waiting can outlast a foreground tool timeout; run long or queued runs in the background. A slot limits runs, not testhosts: `dotnet test` on the solution (also with no project named) starts one testhost per test project at once, so name the project, or add `-m:1`.
 
 ```bash
 dotnet build Majik.sln
@@ -91,7 +91,7 @@ Phases are pluggable (`Majik.Core/Game/Phases/`). The sequence supports MTG's ex
 
 The live engine is **`Majik.Core.Api.GameFacade`** → **`GameDriver`** → **`TurnDriver`**. `GameFacade.Create` builds the facade + driver; the desktop client calls it directly in-process, and the legacy server reaches it via `ServerGameFactory`/`GameRegistry`. Shared subsystems (`ZoneService`, `StateBasedActions`, `StackResolver`, `CombatManager`, `ContinuousEffectsService`, `GameStateMachine`) are composed into this path. New gameplay surfaces are coordinated through `GameFacade`/`TurnDriver`.
 
-One game is one `Majik.Core.Game.Game` (players, `GameServices`, `GameOptions`), built by `GameBuilder.Build(GameSetup)`: it alone constructs the players and the services, `GameFacade` and `GameDriver` read them from the game, and every seated player reaches it through `Player.Game`. Watchers (`IGameObserver`) are given in `GameOptions.Observers`. The build order (players, services, decks, sideboards) fixes the id sequence of a replay. `SandboxGame` and `GameServices.Scratch` still compose their own (`bg9m9r/majik#4508`).
+One game is one `Majik.Core.Game.Game` (players, `GameServices`, `GameOptions`), built by `GameBuilder` (`Build(GameSetup)` for a live game, `BuildCopy` for the bot search's `SandboxGame` and every `GameStateCloner.Clone`, `BuildDetached` where services are needed outside any game): it alone constructs the players and the services, `GameFacade` and `GameDriver` read them from the game, and every seated player reaches it through `Player.Game`. The game owns the stores behind the static registries (`GameServices.Registries`), and `Game.EnterScope()` installs them: anything that builds, reads or runs a game does so inside it. Watchers (`IGameObserver`) are given in `GameOptions.Observers`. The build order (players, services, decks, sideboards) fixes the id sequence of a replay. A copy keeps its source game's options without the observers; `GameServices.Scratch` is for older tests only (`bg9m9r/majik#4513`).
 
 ### Event bus
 

@@ -28,7 +28,7 @@ public sealed class SimRebinderTests
         var copyPlayer = new Player("Alice");
         var live = new Land("Sunbaked Canyon");
         var copy = (Land)live.CloneForSim();
-        var services = new SimServices(GameServices.Scratch(), null!);
+        var services = new SimServices(GameBuilder.BuildDetached().Services);
         var rebinder = new SimRebinder(
             new Dictionary<Guid, ICard> { [live.InstanceId] = copy },
             new Dictionary<Player, Player> { [livePlayer] = copyPlayer },
@@ -151,7 +151,7 @@ public sealed class SimRebinderTests
         var liveEffects = new Majik.Core.Effects.ContinuousEffectsService(new EventBus());
         var creature = new Creature("Monastery Swiftspear", "{R}", 1, 2) { Controller = livePlayer, Owner = livePlayer };
         var prowess = Majik.Core.Keywords.ProwessFactory.Build(creature, liveEffects);
-        var copyServices = new SimServices(GameServices.Scratch(), null!);
+        var copyServices = new SimServices(GameBuilder.BuildDetached().Services);
         var rebinder2 = new SimRebinder(new Dictionary<Guid, ICard>(), new Dictionary<Player, Player> { [livePlayer] = copyPlayer },
             copyServices);
         var copiedProwess = (TriggeredAbility)rebinder2.Rebind(prowess)!;

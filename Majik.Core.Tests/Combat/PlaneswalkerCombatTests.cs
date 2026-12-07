@@ -57,7 +57,7 @@ public class PlaneswalkerCombatTests
             1, StepStateType.DeclareAttackers, new Majik.Core.Stack.Stack());
 
         await flow.RunCombatAsync(_alice, _bob, atk, blk,
-            new[] { bear }, Array.Empty<Creature>(), ctx);
+            new[] { bear }, ctx);
 
         pw.Loyalty.Should().Be(2); // 4 - 2 from bear
         _bob.LifeTotal.Should().Be(20); // life unchanged
@@ -89,7 +89,7 @@ public class PlaneswalkerCombatTests
             1, StepStateType.DeclareAttackers, new Majik.Core.Stack.Stack());
 
         await flow.RunCombatAsync(_alice, _bob, atk, blk,
-            new[] { giant }, Array.Empty<Creature>(), ctx);
+            new[] { giant }, ctx);
 
         pw.Counters.Count(Majik.Core.Counters.CounterType.Loyalty).Should().Be(0);
         pw.Zone.Should().Be(ZoneType.Graveyard);

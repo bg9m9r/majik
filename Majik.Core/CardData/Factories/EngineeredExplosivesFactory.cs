@@ -135,7 +135,7 @@ public static class EngineeredExplosivesFactory
             ctx =>
             {
                 var eventBusInPlay = ResolvingGame.EventBus(ctx, eventBus);
-                var target = card.Counters.Count(CounterType.Charge);
+                var target = card.CurrentOrLastKnown.Counters.Count(CounterType.Charge);
 
                 // Sacrifice payment is a no-op stub — move EE to graveyard
                 // here so SBAs + visible state line up. When a bus is wired

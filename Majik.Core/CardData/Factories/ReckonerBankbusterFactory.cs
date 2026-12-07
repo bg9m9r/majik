@@ -179,7 +179,7 @@ public static class ReckonerBankbusterFactory
                 // Powerstone token." (CR 605 conditional tail-clause —
                 // check game state at resolution, after the cost has
                 // been paid AND the draw has resolved.)
-                if (source.Counters.Count(CounterType.Charge) == 0)
+                if (source.CurrentOrLastKnown.Counters.Count(CounterType.Charge) == 0)
                 {
                     TokenFactory.CreatePowerstone(controller, ResolvingGame.Zones(ctx, zoneService));
                 }

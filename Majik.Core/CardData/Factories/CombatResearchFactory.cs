@@ -137,7 +137,7 @@ public static class CombatResearchFactory
                 // CR 603.3c — the granted ability's controller is the
                 // controller of the enchanted creature. Fall back to the
                 // aura's controller if (somehow) detached at resolution.
-                var drawFor = card.AttachedTo?.Controller ?? card.Controller ?? owner;
+                var drawFor = card.CurrentOrLastKnown.AttachedTo?.Controller ?? card.Controller ?? owner;
                 DrawOne(drawFor);
             });
 

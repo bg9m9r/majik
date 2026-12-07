@@ -235,7 +235,7 @@ public sealed class FlingLikeTemplate : ISpellTemplate
                 return new IEffect[] { new Effect("fling-like damage", () =>
                 {
                     if (sacrificed == null) return;
-                    var dmg = sacrificed.Power;
+                    var dmg = sacrificed.CurrentOrLastKnownPower;
                     if (dmg <= 0) return;
                     Majik.Core.Primitives.Fx.DealDamageAny(target, dmg);
                     if (lifeGain) caster.GainLife(dmg);
@@ -294,7 +294,7 @@ public sealed class IchorExplosionTemplate : ISpellTemplate
                 return new IEffect[] { new Effect("ichor explosion", () =>
                 {
                     if (sacrificed == null) return;
-                    var x = sacrificed.Power;
+                    var x = sacrificed.CurrentOrLastKnownPower;
                     if (x <= 0) return;
                     foreach (var pl in p.AllPlayers ?? Array.Empty<Player>())
                     {
@@ -363,7 +363,7 @@ public sealed class LifesLegacyTemplate : ISpellTemplate
                 return new IEffect[] { new Effect("life's legacy", () =>
                 {
                     if (sacrificed == null) return;
-                    var n = sacrificed.Power;
+                    var n = sacrificed.CurrentOrLastKnownPower;
                     for (var i = 0; i < n; i++)
                     {
                         var top = caster.Zones.Library.GetCards().FirstOrDefault();
@@ -372,7 +372,7 @@ public sealed class LifesLegacyTemplate : ISpellTemplate
                     }
                     if (drawAndGain)
                     {
-                        var t = sacrificed.Toughness;
+                        var t = sacrificed.CurrentOrLastKnownToughness;
                         if (t > 0) caster.GainLife(t);
                     }
                 }) };
@@ -424,7 +424,7 @@ public sealed class TormentedThoughtsTemplate : ISpellTemplate
                 {
                     if (sacrificed == null) return;
                     if (target is not Player victim) return;
-                    var n = sacrificed.Power;
+                    var n = sacrificed.CurrentOrLastKnownPower;
                     for (var i = 0; i < n; i++)
                     {
                         var hand = victim.Zones.Hand.GetCards().ToList();

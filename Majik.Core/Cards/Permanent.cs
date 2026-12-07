@@ -13,16 +13,48 @@ namespace Majik.Core.Cards;
 /// </summary>
 public class Permanent : Card
 {
-    private bool _isTapped;
-    private bool _hasSummoningSickness;
-    private DateTime? _enteredBattlefieldTimestamp;
-    private readonly List<ICard> _imprintedCards = new();
+    // CR 400.7 — everything that belongs to the object on the battlefield, and
+    // not to the card, lives in this one bag (see PermanentState). A new piece
+    // of per-object state goes there; PermanentStateClassificationTests fails on
+    // a field declared here that is not classified.
+    private PermanentState? _state;
+
+    // Made on first use: Card's copy constructor reaches it (a double-faced
+    // card's loyalty) before this class's constructor body runs.
+    private protected PermanentState State => _state ??= new PermanentState(this);
+
+    /// <summary>CR 603.10a / 608.2h — this permanent as it last existed on the
+    /// battlefield: counters, damage, attachments, status, power and toughness.
+    /// Null until it has left the battlefield. The same record is on the move's
+    /// <see cref="Majik.Core.Events.CardMovedEvent.LastKnown"/>.</summary>
+    public PermanentState? LastKnown { get; private set; }
+
+    /// <summary>CR 608.2h — what an effect that asks about this object reads:
+    /// the live state while it is on the battlefield, otherwise
+    /// <see cref="LastKnown"/>. A card in another zone has no counters, damage
+    /// or attachments of its own to read.</summary>
+    public PermanentState CurrentOrLastKnown =>
+        Zone != ZoneType.Battlefield && LastKnown is { } gone ? gone : State;
+
+    /// <summary>CR 608.2h — its power now, or as it last existed on the
+    /// battlefield once it has left ("damage equal to the sacrificed creature's
+    /// power").</summary>
+    public int CurrentOrLastKnownPower =>
+        Zone != ZoneType.Battlefield && LastKnown?.Power is { } power ? power : GetEffectivePower();
+
+    /// <summary>Toughness companion to <see cref="CurrentOrLastKnownPower"/>.</summary>
+    public int CurrentOrLastKnownToughness =>
+        Zone != ZoneType.Battlefield && LastKnown?.Toughness is { } toughness ? toughness : GetEffectiveToughness();
+
+    /// <summary>It was on the battlefield and is not now: a reference to it is
+    /// to an object that no longer exists (CR 400.7).</summary>
+    internal bool HasLeftTheBattlefield => LastKnown is not null && Zone != ZoneType.Battlefield;
 
     /// <summary>
     /// Counters on this permanent (CR 122). +1/+1 and -1/-1 modify P/T
     /// via the layer system; others are opaque markers.
     /// </summary>
-    public Majik.Core.Counters.CounterCollection Counters { get; } = new();
+    public Majik.Core.Counters.CounterCollection Counters => State.Counters;
 
     /// <summary>
     /// Optional reference to the
@@ -203,7 +235,7 @@ public class Permanent : Card
     /// <see cref="Creature.GetPower"/> / <see cref="Creature.GetToughness"/>
     /// consult this flag.
     /// </summary>
-    public bool IsFaceDown { get; private set; }
+    public bool IsFaceDown => State.IsFaceDown;
 
     /// <summary>
     /// CR 708.2 — flip this permanent to face-down. Native abilities are
@@ -212,7 +244,7 @@ public class Permanent : Card
     /// </summary>
     public void MarkFaceDown()
     {
-        IsFaceDown = true;
+        State.IsFaceDown = true;
         // CR 708.2 — face-down flips the permanent to a 2/2 with no other
         // characteristics. Creature.GetPower/GetToughness short-circuit on
         // IsFaceDown, but the layer pipeline's seed (types/subtypes/keywords/
@@ -229,7 +261,7 @@ public class Permanent : Card
     /// </summary>
     public void TurnFaceUp()
     {
-        IsFaceDown = false;
+        State.IsFaceDown = false;
         // CR 708.6 — restoring native characteristics changes the layer
         // pipeline's seed; invalidate the memoization cache (see MarkFaceDown).
         ActiveEffects?.BumpGeneration();
@@ -289,7 +321,7 @@ public class Permanent : Card
     /// <summary>CR 702.49 — cards exiled "with" this permanent via an
     /// imprint ability. Other abilities (e.g. Isochron Scepter, Chrome Mox,
     /// Agatha's Soul Cauldron) reference these exiled cards.</summary>
-    public IReadOnlyList<ICard> ImprintedCards => _imprintedCards.AsReadOnly();
+    public IReadOnlyList<ICard> ImprintedCards => State.ImprintedCards;
 
     /// <summary>Record <paramref name="card"/> as imprinted on this permanent
     /// (CR 702.49). Called by the exile effect when the imprint keyword or an
@@ -297,7 +329,7 @@ public class Permanent : Card
     public void AddImprinted(ICard card)
     {
         ArgumentNullException.ThrowIfNull(card);
-        _imprintedCards.Add(card);
+        State.ImprintedList.Add(card);
     }
 
     /// <summary>
@@ -308,13 +340,13 @@ public class Permanent : Card
     /// exile later by another effect. Live: read it each time it is needed.
     /// </summary>
     public IReadOnlyList<ICard> CardsExiledWithThis =>
-        _imprintedCards
+        State.ImprintedList
             .Where(c => c.Zone == ZoneType.Exile && c.ExiledWith == InstanceId)
             .ToList();
 
     /// <summary>Remove all imprinted cards from this permanent. Used when the
     /// permanent leaves the battlefield or its imprint state is reset.</summary>
-    public void ClearImprinted() => _imprintedCards.Clear();
+    public void ClearImprinted() => State.ImprintedList.Clear();
 
     /// <summary>Attach a Battle tracker (CR 310) to this permanent.</summary>
     public void AttachBattleState(Majik.Core.CardData.Battles.BattleState state)
@@ -342,13 +374,11 @@ public class Permanent : Card
     /// enchanting its target, Equipment equipped to a creature). Null when
     /// not attached.
     /// </summary>
-    public Permanent? AttachedTo { get; private set; }
-
-    private readonly List<Permanent> _attachments = new();
+    public Permanent? AttachedTo => State.AttachedTo;
 
     /// <summary>Permanents currently attached TO this one (auras, equipment,
     /// fortifications). Mirror of <see cref="AttachedTo"/>.</summary>
-    public IReadOnlyList<Permanent> Attachments => _attachments.AsReadOnly();
+    public IReadOnlyList<Permanent> Attachments => State.Attachments;
 
     /// <summary>Attach this permanent to another. Idempotent if already
     /// attached to the target; throws if asked to attach to itself.</summary>
@@ -358,10 +388,14 @@ public class Permanent : Card
         if (ReferenceEquals(target, this))
             throw new InvalidOperationException("Permanent cannot attach to itself");
         if (ReferenceEquals(AttachedTo, target)) return;
+        // CR 400.7 / 701.3b — an object that has left the battlefield can
+        // neither be attached to nor, unless it is being cast again, be attached
+        // ("equip" resolving after the Equipment or the creature is gone).
+        if (target.HasLeftTheBattlefield || (HasLeftTheBattlefield && Zone != ZoneType.Stack)) return;
 
         Unattach();
-        AttachedTo = target;
-        target._attachments.Add(this);
+        State.AttachedTo = target;
+        target.State.AttachmentList.Add(this);
         // CR 613 — equipment/aura attach changes which permanent a Layer-6
         // grant (Sword of Fire and Ice protection, etc.) reconciles onto. The
         // grant lifecycle runs as a side effect of the Compute pipeline, so a
@@ -376,8 +410,8 @@ public class Permanent : Card
     {
         if (AttachedTo == null) return;
         var formerHost = AttachedTo;
-        AttachedTo._attachments.Remove(this);
-        AttachedTo = null;
+        formerHost.State.AttachmentList.Remove(this);
+        State.AttachedTo = null;
         // CR 613.6e — detach lifts grants the equipment fed onto its host;
         // invalidate so the next Compute re-runs the grant reconciliation.
         ActiveEffects?.BumpGeneration();
@@ -387,45 +421,30 @@ public class Permanent : Card
     /// <summary>
     /// Whether the permanent is tapped.
     /// </summary>
-    public bool IsTapped
-    {
-        get => _isTapped;
-        private set => _isTapped = value;
-    }
+    public bool IsTapped => State.IsTapped;
 
     /// <summary>
     /// Whether this permanent has summoning sickness (CR 302.1).
     /// </summary>
     public bool HasSummoningSickness
     {
-        get => _hasSummoningSickness;
-        internal set => _hasSummoningSickness = value;
+        get => State.HasSummoningSickness;
+        internal set => State.HasSummoningSickness = value;
     }
 
     /// <summary>Clear summoning sickness once this permanent has been
     /// controlled continuously since the controller's most recent untap step.</summary>
-    public void ClearSummoningSickness() => _hasSummoningSickness = false;
+    public void ClearSummoningSickness() => State.HasSummoningSickness = false;
 
     /// <summary>
     /// Timestamp when this permanent entered the battlefield.
     /// Used for Legend rule (Rule 704.5k).
     /// </summary>
-    public DateTime? EnteredBattlefieldTimestamp
-    {
-        get => _enteredBattlefieldTimestamp;
-        private set => _enteredBattlefieldTimestamp = value;
-    }
+    public DateTime? EnteredBattlefieldTimestamp => State.EnteredBattlefieldTimestamp;
 
     public Permanent(string name, string manaCost, IEnumerable<CardType> cardTypes, IEnumerable<CardSupertype>? supertypes = null, IEnumerable<CardSubtype>? subtypes = null)
         : base(name, manaCost, cardTypes, supertypes, subtypes)
     {
-        _isTapped = false;
-        _hasSummoningSickness = true;
-        _enteredBattlefieldTimestamp = null;
-        // CR 613 — counter mutations gate layered effects (counter-threshold
-        // statics, CDAs) as well as the per-Compute P/T arithmetic; invalidate
-        // the memoization cache whenever the bag changes.
-        Counters.OnMutated = () => ActiveEffects?.BumpGeneration();
     }
 
     /// <summary>
@@ -438,38 +457,42 @@ public class Permanent : Card
     /// </summary>
     protected Permanent(Permanent src) : base(src)
     {
+        // CR 208 — the card's printed values and its own abilities about them
+        // (not per-object state, so not in the bag below).
         _printedPowerToughness = src._printedPowerToughness;
         _definedPowerToughness = src._definedPowerToughness;
         _powerToughnessModifier = src._powerToughnessModifier;
-        // permanent runtime state copied here (Task 4 will expand counters/tap)
-        _isTapped = src._isTapped;
-        _hasSummoningSickness = src._hasSummoningSickness;
-        _enteredBattlefieldTimestamp = src._enteredBattlefieldTimestamp;
-        IsToken = src.IsToken;
-        IsFaceDown = src.IsFaceDown;
-        LoyaltyAbilityActivatedThisTurn = src.LoyaltyAbilityActivatedThisTurn;
-        AdditionalLandPlaysGranted = src.AdditionalLandPlaysGranted;
-        WasDealtDamageThisTurn = src.WasDealtDamageThisTurn;
-        _loyaltyBody = src._loyaltyBody;
-        // Permanent-level combat-body marked damage (inert on a Creature, which
-        // overrides MarkedDamage to read its own Damage field — that field is
-        // copied in Creature's own ctor). MarkedForDestructionByDeathtouch is
-        // virtual; the assignment lands on whichever store the runtime type uses
-        // (Creature's ctor sets it again from src, harmlessly).
-        _markedDamage = src._markedDamage;
-        MarkedForDestructionByDeathtouch = src.MarkedForDestructionByDeathtouch;
-        _regenerationShields = src._regenerationShields;
-        // Counters: deep-copy each per-type count from the source bag into this
-        // permanent's own (already-initialised) CounterCollection.
+        _state = new PermanentState(this)
+        {
+            IsTapped = src.State.IsTapped,
+            IsFaceDown = src.State.IsFaceDown,
+            HasSummoningSickness = src.State.HasSummoningSickness,
+            EnteredBattlefieldTimestamp = src.State.EnteredBattlefieldTimestamp,
+            LoyaltyAbilityActivatedThisTurn = src.State.LoyaltyAbilityActivatedThisTurn,
+            WasDealtDamageThisTurn = src.State.WasDealtDamageThisTurn,
+            LoyaltyBody = src.State.LoyaltyBody,
+            MarkedDamage = src.State.MarkedDamage,
+            DealtDeathtouchDamage = src.State.DealtDeathtouchDamage,
+            RegenerationShields = src.State.RegenerationShields,
+            EvokeWasPaid = src.State.EvokeWasPaid,
+            BlitzWasPaid = src.State.BlitzWasPaid,
+            CanAttackAsThoughItDidntHaveDefenderThisTurn = src.State.CanAttackAsThoughItDidntHaveDefenderThisTurn,
+            IsMonstrous = src.State.IsMonstrous,
+        };
+        // Counters: deep-copy each per-type count from the source bag.
         foreach (var (type, n) in src.Counters.All)
         {
             Counters.Add(type, n);
         }
+        // The record of the object that left is read only; the rebinder
+        // re-points the cards it names at the copy's.
+        LastKnown = src.LastKnown;
+        AdditionalLandPlaysGranted = src.AdditionalLandPlaysGranted;
+        IsToken = src.IsToken;
         // ActiveEffects: left null — cloned game does not wire up the layer service.
         // BattleState / SagaState / ClassState: complex attached trackers — skipped for sim v1.
-        // AttachedTo / _attachments: re-linked in a later pass (Task 5).
-        // _imprintedCards: re-linked in a later pass (Task 5).
-        Counters.OnMutated = () => ActiveEffects?.BumpGeneration();
+        // AttachedTo / Attachments: re-linked in a later pass (Task 5).
+        // ImprintedCards: re-linked in a later pass (Task 5).
     }
 
     /// <summary>
@@ -494,17 +517,17 @@ public class Permanent : Card
         // point this clone at the cloned host.
         if (sp.AttachedTo is { } host && cards.TryGetValue(host.InstanceId, out var clonedHost))
         {
-            AttachedTo = (Permanent)clonedHost;
+            State.AttachedTo = (Permanent)clonedHost;
         }
 
-        // Re-link _attachments: rebuild the attachments list by looking up each
-        // source attachment in the card map. preserves: AttachedTo → _attachments mirror.
-        _attachments.Clear();
-        foreach (var attached in sp._attachments)
+        // Re-link the attachments list by looking up each source attachment in
+        // the card map. preserves: AttachedTo → Attachments mirror.
+        State.AttachmentList.Clear();
+        foreach (var attached in sp.Attachments)
         {
             if (cards.TryGetValue(attached.InstanceId, out var clonedAttached))
             {
-                _attachments.Add((Permanent)clonedAttached);
+                State.AttachmentList.Add((Permanent)clonedAttached);
             }
         }
 
@@ -518,13 +541,13 @@ public class Permanent : Card
     /// </summary>
     internal void MarkEnteredBattlefield()
     {
-        if (_enteredBattlefieldTimestamp == null)
+        if (State.EnteredBattlefieldTimestamp == null)
         {
             // Determinism (PLAN 08 prerequisite): the ETB timestamp that
             // breaks the legend rule's default-keep tie (LegendRuleCheck) — a
             // game-decision divergence on replay — comes from the per-game
             // logical clock, not wall-clock. Assigned in ETB order.
-            _enteredBattlefieldTimestamp = LogicalClockScope.Current.NextTimestamp();
+            State.EnteredBattlefieldTimestamp = LogicalClockScope.Current.NextTimestamp();
         }
     }
 
@@ -542,12 +565,12 @@ public class Permanent : Card
     /// </summary>
     public void Tap(Player? causedBy)
     {
-        if (_isTapped)
+        if (State.IsTapped)
         {
             throw new InvalidOperationException("Permanent is already tapped");
         }
 
-        _isTapped = true;
+        State.IsTapped = true;
         // CR 613 — tap state gates some continuous effects (Paradise Druid's
         // "hexproof as long as untapped", vehicles, etc.); invalidate.
         ActiveEffects?.BumpGeneration();
@@ -570,66 +593,32 @@ public class Permanent : Card
     /// </summary>
     internal void EnterTapped()
     {
-        if (_isTapped) return;
-        _isTapped = true;
+        if (State.IsTapped) return;
+        State.IsTapped = true;
         ActiveEffects?.BumpGeneration();
     }
 
     /// <summary>
-    /// CR 400.7 / 613.7 / 614 — a permanent that changes zones becomes a NEW
-    /// object and loses all status it had on the battlefield, including its
-    /// tapped/untapped state. Called by the zone-move pipeline when a
-    /// permanent leaves the battlefield. Clears the tapped flag directly
-    /// (without going through <see cref="Untap"/>, which throws when the
-    /// permanent is already untapped) so it is safe to call blindly on every
-    /// battlefield exit regardless of the prior tap state.
-    /// </summary>
-    /// <summary>
-    /// CR 400.7 — a permanent entering the battlefield from another zone is a
-    /// new object: it keeps none of the status the card had the last time it
-    /// was on the battlefield. Called by the Zone setter on entry, BEFORE any
-    /// "enters with" counters (CR 614.1c) are put on it. Resetting on entry
-    /// rather than on leaving keeps that status readable on the card it left
-    /// behind, which is what its leaves / dies triggers read (CR 603.10:
-    /// undying, persist, The Ozolith, Unstoppable Slasher), and keeps counters
-    /// an effect puts on it in another zone (suspend's time counters) until it
-    /// enters. Marked damage is cleared by ClearMarkedDamage at the same point.
-    /// Not reset: the loyalty body, which an "enters as a copy"
-    /// replacement (Spark Double copying a planeswalker, CR
-    /// 707.2) sets BEFORE the card lands; it is inert on a card whose face is
-    /// not a planeswalker. A card's first placement (ZoneChangeCount 1) is not
-    /// reset either: it is not a zone change from an earlier object.
-    /// <list type="bullet">
-    ///   <item>counters (CR 122.2);</item>
-    ///   <item>summoning sick (CR 302.6) and a new timestamp (CR 613.7d);</item>
-    ///   <item>regeneration shields (CR 701.19), the per-object loyalty
-    ///   activation (CR 606.3), the deathtouch mark (CR 704.5h), "dealt damage
-    ///   this turn", imprinted cards (CR 702.49);</item>
-    ///   <item>Creature: "attack as though it didn't have defender this turn",
-    ///   and evoke / blitz paid unless it is entering from the stack (the cast
-    ///   that paid them, CR 702.74a / 702.152a).</item>
-    /// </list>
-    /// </summary>
-    /// <summary>
     /// CR 708.8 — a face-down permanent turned face up is the same permanent:
     /// the card it represented takes over its status (tapped, counters,
-    /// summoning sickness, timestamp, regeneration shields, the deathtouch
-    /// mark; a creature's marked damage). Called by
+    /// damage, summoning sickness, timestamp, regeneration shields, the
+    /// deathtouch mark). Called by
     /// <see cref="Services.ZoneService.TurnFaceUpInPlace"/> only.
     /// </summary>
-    internal virtual void TakeOverStatusFrom(Permanent faceDown)
+    internal void TakeOverStatusFrom(Permanent faceDown)
     {
-        _isTapped = faceDown._isTapped;
+        State.IsTapped = faceDown.State.IsTapped;
         Counters.Clear();
         foreach (var (type, n) in faceDown.Counters.All)
             if (n > 0) Counters.Add(type, n);
-        _hasSummoningSickness = faceDown._hasSummoningSickness;
-        _enteredBattlefieldTimestamp = faceDown._enteredBattlefieldTimestamp;
-        _regenerationShields = faceDown._regenerationShields;
-        MarkedForDestructionByDeathtouch = faceDown.MarkedForDestructionByDeathtouch;
+        State.HasSummoningSickness = faceDown.State.HasSummoningSickness;
+        State.EnteredBattlefieldTimestamp = faceDown.State.EnteredBattlefieldTimestamp;
+        State.RegenerationShields = faceDown.State.RegenerationShields;
+        State.MarkedDamage = faceDown.State.MarkedDamage;
+        State.DealtDeathtouchDamage = faceDown.State.DealtDeathtouchDamage;
         // Still the same permanent: what was attached to it stays attached
         // (Cryptic Coat on the creature it cloaked), and so does it.
-        foreach (var attached in faceDown._attachments.ToList()) attached.AttachTo(this);
+        foreach (var attached in faceDown.Attachments.ToList()) attached.AttachTo(this);
         if (faceDown.AttachedTo is { } host)
         {
             faceDown.Unattach();
@@ -638,65 +627,124 @@ public class Permanent : Card
         ActiveEffects?.BumpGeneration();
     }
 
-    internal virtual void ResetOnEnterBattlefield(ZoneType from)
+    /// <summary>
+    /// CR 400.7 — a permanent entering the battlefield from another zone is a
+    /// new object: it gets a fresh <see cref="PermanentState"/>, BEFORE any
+    /// "enters with" counters (CR 614.1c) are put on it, so nothing put on the
+    /// card in another zone (suspend's time counters) comes with it. Kept: what
+    /// is set on it before it lands — face down (CR 708.3), tapped, the loyalty
+    /// of an "enters as a copy" planeswalker (CR 707.2), and from the stack the
+    /// Aura's target (CR 303.4a) and the evoke / blitz payment of that cast
+    /// (CR 702.74a / 702.152a). A card's first placement is not a change from an
+    /// earlier object, and the Zone setter does not call this for it.
+    /// </summary>
+    internal void ResetOnEnterBattlefield(ZoneType from)
     {
         if (from == ZoneType.Battlefield) return;
-        Counters.Clear();
-        _hasSummoningSickness = true;
-        _enteredBattlefieldTimestamp = null;
-        _regenerationShields = 0;
-        LoyaltyAbilityActivatedThisTurn = false;
-        MarkedForDestructionByDeathtouch = false;
-        ClearWasDealtDamageThisTurn();
-        _imprintedCards.Clear();
-        // CR 400.7 / 303.4d / 301.5c — attachments belong to the old object.
-        // An Aura or Equipment that returns is attached to nothing (an Aura
-        // put onto the battlefield is attached by the effect that puts it
-        // there, CR 303.4f), and a returning host carries nothing; SBA
-        // 704.5m/n then deal with what is left unattached. Cleared on entry,
-        // not on leaving, so last known information still reads the host
-        // (CR 603.10: "when enchanted creature dies"). An Aura spell is
-        // attached to its target as it resolves (CR 303.4a), before it lands.
-        if (from != ZoneType.Stack) Unattach();
-        foreach (var attached in _attachments.ToList()) attached.Unattach();
+        var fromStack = from == ZoneType.Stack;
+        if (!fromStack) Unattach();
+        foreach (var attached in Attachments.ToList()) attached.Unattach();
+        var before = State;
+        _state = new PermanentState(this)
+        {
+            IsFaceDown = before.IsFaceDown,
+            IsTapped = before.IsTapped,
+            LoyaltyBody = before.LoyaltyBody,
+            AttachedTo = before.AttachedTo,
+            EvokeWasPaid = fromStack && before.EvokeWasPaid,
+            BlitzWasPaid = fromStack && before.BlitzWasPaid,
+        };
         // CR 716.2a — a Class enters as a level-1 Class.
         ClassState?.ResetToLevelOne();
     }
 
-    internal void ResetOnLeaveBattlefield()
+    /// <summary>
+    /// CR 400.7 — the one place a permanent that leaves the battlefield is
+    /// reset. Called by the Zone setter on every battlefield exit (destroy,
+    /// sacrifice, bounce, exile, a direct move). The object's whole
+    /// <see cref="PermanentState"/> becomes <see cref="LastKnown"/> and the card
+    /// starts a fresh one: no counters, damage, tapped or face-down status, and
+    /// no attachment in either direction (CR 301.5c, 303.4; state-based actions
+    /// 704.5m/n then deal with what was attached to it). Done as the zone
+    /// changes, before the move is announced; whatever looks back reads
+    /// <see cref="LastKnown"/> (CR 603.10a).
+    /// </summary>
+    /// <param name="power">Its power on the battlefield, read before the zone changed.</param>
+    /// <param name="toughness">Toughness companion to <paramref name="power"/>.</param>
+    internal void ResetOnLeaveBattlefield(int? power, int? toughness)
     {
-        _isTapped = false;
+        var gone = State;
+        gone.Power = power;
+        gone.Toughness = toughness;
+        var host = gone.AttachedTo;
+        var attached = gone.AttachmentList.ToArray();
+        Unattach();
+        foreach (var attachment in attached) attachment.Unattach();
+        // The record keeps the links as they were.
+        gone.AttachedTo = host;
+        gone.AttachmentList.AddRange(attached);
+        gone.Counters.OnMutated = null;
+        _state = new PermanentState(this);
+        LastKnown = gone;
+        ClassState?.ResetToLevelOne(); // CR 716.2a
+        if (SagaState is { } saga) saga.ChapterTriggerOnStack = false;
         TurnFrontFaceUpAsItLeaves(); // CR 712.8a
-        // CR 506.4a — a permanent that leaves the battlefield (bounced,
-        // destroyed, exiled, sacrificed, …) is removed from combat. Drop it from
-        // the live combat-membership surface so an in-combat target gate (Eiganjo,
-        // Seat of the Empire's channel — "target attacking or blocking creature")
-        // never sees it as a stale attacker/blocker at gather or resolution time.
-        // The whole-combat Clear() only fires at combat END (CR 511.3); this is
-        // the per-creature mid-combat removal route the Zone setter funnels every
-        // battlefield exit through. Mirrors ConsumeRegenerationShield (CR 701.15c).
+        // CR 506.4a — a permanent that leaves the battlefield is removed from
+        // combat, so an in-combat target gate (Eiganjo, Seat of the Empire's
+        // channel) never sees it as a stale attacker or blocker. The
+        // whole-combat Clear() only fires at combat end (CR 511.3).
         Majik.Core.Combat.CombatMembershipRegistryProvider.Current.RemoveFromCombat(this);
     }
+
+    /// <summary>CR 400.7 — a permanent spell that leaves the stack without
+    /// landing (countered, exiled, backed out): an Aura is attached to nothing
+    /// (CR 303.4a), and nothing was paid for the next cast (CR 702.74a,
+    /// 702.152a).</summary>
+    internal void ResetOnLeaveStackUnresolved()
+    {
+        Unattach();
+        State.EvokeWasPaid = false;
+        State.BlitzWasPaid = false;
+    }
+
+    /// <summary>CR 603.10a — the power and toughness to record as it leaves;
+    /// read while it is still on the battlefield.</summary>
+    internal (int? Power, int? Toughness) BodyAsItLeaves() =>
+        IsEffectivelyCreature()
+            ? (GetEffectivePower(), GetEffectiveToughness())
+            : (null, null);
 
     /// <summary>
     /// Untap the permanent.
     /// </summary>
     public void Untap()
     {
-        if (!_isTapped)
+        if (!State.IsTapped)
         {
             throw new InvalidOperationException("Permanent is not tapped");
         }
 
-        _isTapped = false;
+        State.IsTapped = false;
         // CR 613 — see Tap(): tap state gates some continuous effects.
         ActiveEffects?.BumpGeneration();
+    }
+
+    /// <summary>CR 701.31 — it is monstrous. A property of the object on the
+    /// battlefield: a creature that returns is not monstrous.</summary>
+    public bool IsMonstrous
+    {
+        get => State.IsMonstrous;
+        internal set => State.IsMonstrous = value;
     }
 
     /// <summary>True if a loyalty ability (CR 606.5) has been activated
     /// on this permanent during the current turn. Reset by
     /// <see cref="ResetTurnState"/>.</summary>
-    public bool LoyaltyAbilityActivatedThisTurn { get; internal set; }
+    public bool LoyaltyAbilityActivatedThisTurn
+    {
+        get => State.LoyaltyAbilityActivatedThisTurn;
+        internal set => State.LoyaltyAbilityActivatedThisTurn = value;
+    }
 
     // -----------------------------------------------------------------------
     // CR 306.5 / 711 — the loyalty body.
@@ -713,13 +761,11 @@ public class Permanent : Card
     // and never the concrete subclass.
     // -----------------------------------------------------------------------
 
-    private int? _loyaltyBody;
-
     /// <summary>
     /// CR 306.5a — the printed loyalty of the planeswalker this permanent is
     /// (or is entering as), else <c>null</c>.
     /// </summary>
-    internal virtual int? PrintedLoyalty => _loyaltyBody;
+    internal virtual int? PrintedLoyalty => State.LoyaltyBody;
 
     /// <summary>True on a planeswalker card, whose printed loyalty is its own
     /// (<see cref="Planeswalker.StartingLoyalty"/>), so no loyalty body is
@@ -742,7 +788,7 @@ public class Permanent : Card
         if (startingLoyalty is < 0)
             throw new ArgumentException("Loyalty cannot be negative", nameof(startingLoyalty));
         if (HasOwnLoyaltyBody) return;
-        _loyaltyBody = startingLoyalty;
+        State.LoyaltyBody = startingLoyalty;
     }
 
     /// <summary>
@@ -898,8 +944,6 @@ public class Permanent : Card
         ActiveEffects?.BumpGeneration();
     }
 
-    private int _markedDamage;
-
     /// <summary>
     /// CR 613 / 708.2 — this permanent's EFFECTIVE power after the full layer
     /// pipeline. 0 when it is not effectively a creature (no P/T row). A real
@@ -933,7 +977,7 @@ public class Permanent : Card
     /// authoritative <see cref="Creature.Damage"/> (the two are the same store);
     /// a non-Creature effectively-creature permanent reads the parallel field.
     /// </summary>
-    public virtual int MarkedDamage => _markedDamage;
+    public virtual int MarkedDamage => State.MarkedDamage;
 
     /// <summary>
     /// CR 702.2b — set when a deathtouch source deals nonzero damage to this
@@ -942,7 +986,11 @@ public class Permanent : Card
     /// to read/write its own field so a real creature keeps one store. Cleared
     /// by <see cref="ClearMarkedDamage"/> at cleanup (CR 514.2).
     /// </summary>
-    public virtual bool MarkedForDestructionByDeathtouch { get; set; }
+    public bool MarkedForDestructionByDeathtouch
+    {
+        get => State.DealtDeathtouchDamage;
+        set => State.DealtDeathtouchDamage = value;
+    }
 
     /// <summary>
     /// CR 119.3 — mark <paramref name="amount"/> damage on this permanent's
@@ -957,8 +1005,13 @@ public class Permanent : Card
         if (amount < 0)
             throw new ArgumentException("Damage amount cannot be negative", nameof(amount));
         RecordDamageDealt(amount);
-        _markedDamage += amount;
+        AddMarkedDamage(amount);
     }
+
+    /// <summary>The one store of marked damage, for every kind of permanent.</summary>
+    private protected void AddMarkedDamage(int amount) => State.MarkedDamage += amount;
+
+    private protected void SetMarkedDamage(int amount) => State.MarkedDamage = amount;
 
     /// <summary>
     /// CR 514.2 / 701.15c — clear all marked damage (and the deathtouch flag)
@@ -967,7 +1020,7 @@ public class Permanent : Card
     /// </summary>
     public virtual void ClearMarkedDamage()
     {
-        _markedDamage = 0;
+        State.MarkedDamage = 0;
         MarkedForDestructionByDeathtouch = false;
     }
 
@@ -1060,16 +1113,14 @@ public class Permanent : Card
     // destruction and does not (#4045).
     // -----------------------------------------------------------------------
 
-    private int _regenerationShields;
-
     /// <summary>True if this permanent has at least one active regeneration
     /// shield queued up (CR 701.15a).</summary>
-    public bool HasRegenerationShield => _regenerationShields > 0;
+    public bool HasRegenerationShield => State.RegenerationShields > 0;
 
     /// <summary>Number of regeneration shields queued on this permanent
     /// (CR 701.15a — multiple regeneration effects stack as separate
     /// shields, each consumed independently by the next destroy).</summary>
-    public int RegenerationShieldCount => _regenerationShields;
+    public int RegenerationShieldCount => State.RegenerationShields;
 
     /// <summary>
     /// CR 701.15a — add one regeneration shield to this permanent. The
@@ -1078,7 +1129,7 @@ public class Permanent : Card
     /// and removes the shield instead of moving it to the graveyard.
     /// Shields stack and clear during cleanup.
     /// </summary>
-    public void AddRegenerationShield() => _regenerationShields++;
+    public void AddRegenerationShield() => State.RegenerationShields++;
 
     /// <summary>
     /// CR 701.15c — consume one regeneration shield. Taps the permanent
@@ -1088,8 +1139,8 @@ public class Permanent : Card
     /// </summary>
     public bool ConsumeRegenerationShield()
     {
-        if (_regenerationShields <= 0) return false;
-        _regenerationShields--;
+        if (State.RegenerationShields <= 0) return false;
+        State.RegenerationShields--;
         if (!IsTapped) Tap();
         OnRegenerationShieldConsumed();
         // CR 701.15c — consuming a regeneration shield also removes the
@@ -1118,7 +1169,7 @@ public class Permanent : Card
     /// Called by <see cref="Majik.Core.Game.TurnDriver"/> alongside the
     /// damage-clear / continuous-effect / replacement-bus EOT sweep.
     /// </summary>
-    public void ClearRegenerationShields() => _regenerationShields = 0;
+    public void ClearRegenerationShields() => State.RegenerationShields = 0;
 
     /// <summary>
     /// CR 120.3 — true once this permanent has been dealt damage at least
@@ -1135,7 +1186,7 @@ public class Permanent : Card
     /// Cleared during the cleanup step (CR 514.2) alongside marked damage by
     /// <see cref="Majik.Core.Game.TurnDriver"/>.
     /// </summary>
-    public bool WasDealtDamageThisTurn { get; private set; }
+    public bool WasDealtDamageThisTurn => State.WasDealtDamageThisTurn;
 
     /// <summary>
     /// CR 120.3 — record that this permanent was dealt
@@ -1149,14 +1200,14 @@ public class Permanent : Card
     /// </summary>
     public void RecordDamageDealt(int amount)
     {
-        if (amount > 0) WasDealtDamageThisTurn = true;
+        if (amount > 0) State.WasDealtDamageThisTurn = true;
     }
 
     /// <summary>
     /// CR 514.2 — clear the per-turn "was dealt damage this turn" flag during
     /// the cleanup step, alongside the marked-damage sweep.
     /// </summary>
-    public void ClearWasDealtDamageThisTurn() => WasDealtDamageThisTurn = false;
+    public void ClearWasDealtDamageThisTurn() => State.WasDealtDamageThisTurn = false;
 
     /// <summary>
     /// Clear per-turn flags (loyalty-once-per-turn, attacked-this-turn,

@@ -141,7 +141,7 @@ public static class GoldveinHydraFactory
             $"{CardName} dies: create tapped Treasure tokens equal to its power",
             rc =>
             {
-                var power = card.Power;
+                var power = card.CurrentOrLastKnownPower; // CR 603.10a
                 if (power <= 0) return;
 
                 var controller = card.Controller ?? owner;

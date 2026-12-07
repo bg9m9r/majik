@@ -86,7 +86,8 @@ public class InvariantDetectionTests
         // A move that skips the zone setter's reset.
         _facade.Alice.Zones.Battlefield.RemoveCard(card);
         _facade.Alice.Zones.Graveyard.AddCard(card);
-        typeof(Permanent).GetField("_isTapped", BindingFlags.NonPublic | BindingFlags.Instance)!.SetValue(card, true);
+        var state = typeof(Permanent).GetProperty("State", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(card)!;
+        typeof(PermanentState).GetProperty(nameof(PermanentState.IsTapped))!.SetValue(state, true);
 
         Kinds(new PermanentStatusInvariant(), Game()).Should().Equal("tapped|Graveyard");
     }

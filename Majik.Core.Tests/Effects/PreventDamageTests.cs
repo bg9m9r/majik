@@ -74,7 +74,7 @@ public class PreventDamageTests
             1, StepStateType.DeclareAttackers, new Majik.Core.Stack.Stack());
 
         await flow.RunCombatAsync(_alice, _bob, atk, blk,
-            new[] { attacker }, Array.Empty<Creature>(), ctx);
+            new[] { attacker }, ctx);
     }
 
     private static Creature NewCreature(string name, int p, int t, Player owner) =>

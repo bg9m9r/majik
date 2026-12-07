@@ -52,9 +52,8 @@ public static class SpellSupport
 
     private static readonly Lazy<(Func<ICard, Player, Majik.Core.Stack.Stack?, SpellDefinition?>? Resolve, Player Caster)> GameDefinitions = new(() =>
     {
-        var caster = new Player("Caster");
-        var services = GameServices.Scratch(() => new[] { caster });
-        return (Majik.Core.CardData.SpellDefinitionResolverFactory.Create(new Majik.Core.CardData.EmbeddedCardRepository(), services), caster);
+        var game = GameBuilder.BuildDetached("Caster");
+        return (Majik.Core.CardData.SpellDefinitionResolverFactory.Create(new Majik.Core.CardData.EmbeddedCardRepository(), game.Services), game.Players[0]);
     });
 
     /// <summary>

@@ -16,10 +16,10 @@ public class GameRegistryTests
         var registry = new GameRegistry();
         var facade = registry.Create("Alice", "Bob", Array.Empty<ICard>(), Array.Empty<ICard>());
 
-        // GameFacade's ctor registers both seats' agents in the process-wide
-        // fallback AgentRegistry store (used by direct-effect resolution before
-        // a run is started). Pre-fix GameRegistry.Remove only did TryRemove and
-        // never disposed the facade, so these entries leaked forever.
+        // GameFacade's ctor registers both seats' agents in the game's
+        // AgentRegistry store. Pre-fix GameRegistry.Remove only did TryRemove
+        // and never disposed the facade, so the entries stayed.
+        using var scope = facade.Game.EnterScope();
         AgentRegistry.Get(facade.Alice).Should().NotBeNull();
         AgentRegistry.Get(facade.Bob).Should().NotBeNull();
 

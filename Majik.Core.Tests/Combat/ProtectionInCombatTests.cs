@@ -23,6 +23,7 @@ public class ProtectionInCombatTests
         { Owner = _alice, Controller = _alice, Zone = ZoneType.Battlefield };
         var whiteKnight = new Creature("White Knight", "WW", 2, 2)
         { Owner = _bob, Controller = _bob, Zone = ZoneType.Battlefield };
+        _bob.Zones.Battlefield.AddCard(whiteKnight);
         whiteKnight.AddAbility(new ProtectionAbility("red"));
 
         var bus = new EventBus();
@@ -41,7 +42,7 @@ public class ProtectionInCombatTests
         }));
 
         await combat.RunCombatAsync(_alice, _bob, attackerAgent, defenderAgent,
-            new[] { redAttacker }, new[] { whiteKnight },
+            new[] { redAttacker },
             new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, null, new Majik.Core.Stack.Stack()));
 
         // Red attacker's damage prevented; white knight survives and deals back.

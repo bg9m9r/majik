@@ -466,7 +466,7 @@ public static class AgathasSoulCauldronFactory
     /// </summary>
     private static void DetachImprints(Artifact cauldron)
     {
-        foreach (var imprinted in cauldron.ImprintedCards)
+        foreach (var imprinted in cauldron.CurrentOrLastKnown.ImprintedCards)
         {
             imprinted.ClearExiledWith();
         }
@@ -476,7 +476,7 @@ public static class AgathasSoulCauldronFactory
     // Lazily-constructed embedded card pool: building it loads ~22k rows, so do
     // it once and only when a real (non-injected) lookup is actually needed.
     private static readonly Lazy<EmbeddedCardRepository> SharedRepo =
-        new(() => new EmbeddedCardRepository());
+        new(() => EmbeddedCardRepository.Shared);
 
     private static CardEntity? DefaultOracleLookup(string name)
         => SharedRepo.Value.GetByName(name);

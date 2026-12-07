@@ -27,6 +27,7 @@ public class ServerGameFactoryBotRecordingTests
         var facade = factory.Create(
             "Human", "Bot", BuildDeck(), BuildDeck(), botSeatArchetype: "gruul");
 
+        using var scope = facade.Game.EnterScope();
         var agent = AgentRegistry.Get(facade.Bob);
         agent.Should().BeOfType<Majik.Bot.BotPlayerAgent>(
             "persistence off must be byte-identical to today's path — no decorator");
@@ -41,6 +42,7 @@ public class ServerGameFactoryBotRecordingTests
             "Human", "Bot", BuildDeck(), BuildDeck(), botSeatArchetype: "gruul",
             botDecisionRecorder: r => { recorded.Add(r); return Task.CompletedTask; });
 
+        using var scope = facade.Game.EnterScope();
         var agent = AgentRegistry.Get(facade.Bob);
         var recording = agent.Should().BeOfType<RecordingPlayerAgent>().Subject;
         recording.Inner.Should().BeOfType<Majik.Bot.BotPlayerAgent>();
@@ -60,6 +62,7 @@ public class ServerGameFactoryBotRecordingTests
             botReplayScript: script,
             botDecisionRecorder: _ => Task.CompletedTask);
 
+        using var scope = facade.Game.EnterScope();
         var agent = AgentRegistry.Get(facade.Bob);
         var scripted = agent.Should().BeOfType<ScriptedPlayerAgent>().Subject;
         var continuation = scripted.Continuation.Should().BeOfType<RecordingPlayerAgent>().Subject;
@@ -73,6 +76,7 @@ public class ServerGameFactoryBotRecordingTests
         var facade = factory.BuildUnregisteredFacade(
             "Human", "Bot", BuildDeck(), BuildDeck(), botSeatArchetype: "gruul");
 
+        using var scope = facade.Game.EnterScope();
         AgentRegistry.Get(facade.Bob).Should().BeOfType<Majik.Bot.BotPlayerAgent>();
     }
 
@@ -94,6 +98,7 @@ public class ServerGameFactoryBotRecordingTests
             botReplayScript: script,
             botDecisionRecorder: r => { recorded.Add(r); return Task.CompletedTask; });
 
+        using var scope = facade.Game.EnterScope();
         var scripted = (ScriptedPlayerAgent)AgentRegistry.Get(facade.Bob)!;
 
         // Drain the script (two YesNo prompts), then one live prompt.

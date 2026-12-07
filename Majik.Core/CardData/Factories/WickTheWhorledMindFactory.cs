@@ -217,7 +217,7 @@ public static class WickTheWhorledMindFactory
                 // CR 608.2g — the sacrificed Snail's power, captured when the
                 // cost was paid. Null Target / no game context → nothing to do.
                 int power = sacrificeCost.Target is Creature sacrificed
-                    ? sacrificed.Power
+                    ? sacrificed.CurrentOrLastKnownPower
                     : 0;
 
                 if (power > 0 && rc.Game is not null)

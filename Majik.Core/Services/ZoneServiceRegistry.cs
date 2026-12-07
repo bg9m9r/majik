@@ -19,10 +19,10 @@ namespace Majik.Core.Services;
 /// <para>
 /// The backing map is <b>not</b> a single process-global static. It lives in
 /// an <see cref="AmbientRegistryStore{TStore}"/> scoped per-game via
-/// <see cref="GameRegistryScope.PushForGame"/> (installed at game start in
+/// <see cref="Majik.Core.Game.Game.EnterScope"/> (installed at game start in
 /// <c>GameDriver.RunGameAsync</c>, mirroring <see cref="LogicalClockScope"/>),
 /// so concurrent matches see independent services and a finished match's
-/// service is reclaimed when its scope ends. Outside any game scope
+/// service is reclaimed with its game. Outside any game scope
 /// (direct-construction unit tests) the static API resolves a process-wide
 /// fallback store.
 /// </para>
@@ -66,9 +66,12 @@ public static class ZoneServiceRegistry
     /// <summary>
     /// Install a fresh per-game store as the ambient store for the current
     /// async flow until the returned scope is disposed. Used at game start so
-    /// concurrent matches are isolated. See <see cref="GameRegistryScope"/>.
+    /// concurrent matches are isolated. See <see cref="Majik.Core.Game.GameRegistries"/>.
     /// </summary>
     public static IDisposable PushScope() => _ambient.Push(new Store());
+
+    /// <summary>Install a game's own store (<see cref="Majik.Core.Game.GameRegistries"/>).</summary>
+    internal static IDisposable PushScope(Store store) => _ambient.Push(store);
 
     /// <summary>Process-wide fallback service, or <see langword="null"/>
     /// if none has been registered.</summary>

@@ -49,6 +49,33 @@ public class EmbeddedCardRepositoryTests
         });
     }
 
+    // #4542 — the embedded seed is parsed once per process. Every default
+    // instance (and Shared) must read the same row objects, so a test run
+    // or a server holds one ~22k-row pool, not one per repository.
+    [Fact]
+    public void DefaultInstances_ShareOneParsedPool()
+    {
+        var a = new EmbeddedCardRepository();
+        var b = new EmbeddedCardRepository();
+
+        var row = a.GetByName("Island");
+        row.Should().NotBeNull();
+        b.GetByName("Island").Should().BeSameAs(row);
+        EmbeddedCardRepository.Shared.GetByName("Island").Should().BeSameAs(row);
+        a.Search(null, implementedOnly: false, limit: 1).Single()
+            .Should().BeSameAs(b.Search(null, implementedOnly: false, limit: 1).Single());
+    }
+
+    [Fact]
+    public void LoaderSeam_KeepsItsOwnRows()
+    {
+        var own = new CardEntity { Name = "Island", TypeLine = "Basic Land — Island" };
+        var seam = new EmbeddedCardRepository(() => new List<CardEntity> { own });
+
+        seam.GetByName("Island").Should().BeSameAs(own);
+        EmbeddedCardRepository.Shared.GetByName("Island").Should().NotBeSameAs(own);
+    }
+
     [Fact]
     public void GetByName_Found_ReturnsEntity()
     {

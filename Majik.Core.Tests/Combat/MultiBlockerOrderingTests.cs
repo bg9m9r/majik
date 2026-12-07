@@ -108,7 +108,7 @@ public class MultiBlockerOrderingTests
 
         await RunCombat(attacker, new[] { blocker });
 
-        blocker.Damage.Should().Be(3);
+        blocker.LastKnown!.MarkedDamage.Should().Be(3);
         _bob.LifeTotal.Should().Be(20);
     }
 
@@ -166,7 +166,7 @@ public class MultiBlockerOrderingTests
             1, StepStateType.DeclareAttackers, new Majik.Core.Stack.Stack());
 
         await flow.RunCombatAsync(_alice, _bob, atk, blk,
-            new[] { attacker }, blockers, ctx);
+            new[] { attacker }, ctx);
     }
 
     private static Creature Make(string name, int p, int t, Player owner, params string[] keywords)

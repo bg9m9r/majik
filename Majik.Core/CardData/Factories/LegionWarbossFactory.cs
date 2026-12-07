@@ -184,7 +184,7 @@ public static class LegionWarbossFactory
                 if (!stillAttacking) return;
                 if (target.Zone != ZoneType.Battlefield) return;
                 if (!target.HasType(CardType.Creature)) return;
-                if (target.GetEffectivePower() >= card.GetEffectivePower()) return; // strict "lesser power"
+                if (target.GetEffectivePower() >= card.CurrentOrLastKnownPower) return; // strict "lesser power"
 
                 target.Counters.Add(CounterType.PlusOnePlusOne, 1);
             });
