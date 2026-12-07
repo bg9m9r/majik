@@ -99,7 +99,7 @@ public class MistbreathElderFactoryTests
         var elder = OnBattlefield(_alice);
         var other = OtherCreature(_alice, "Grizzly Bears");
 
-        MistbreathElderFactory.ResolveUpkeep(elder, zoneService: null);
+        MistbreathElderFactory.ResolveUpkeepAsync(elder, zoneService: null).Sync();
 
         other.Zone.Should().Be(ZoneType.Hand, "the controlled other creature is returned");
         _alice.Zones.Hand.GetCards().Should().Contain(other);
@@ -122,7 +122,7 @@ public class MistbreathElderFactoryTests
         AgentRegistry.Set(_alice, agent);
         try
         {
-            MistbreathElderFactory.ResolveUpkeep(elder, zoneService: null);
+            MistbreathElderFactory.ResolveUpkeepAsync(elder, zoneService: null).Sync();
         }
         finally { AgentRegistry.Clear(); }
 
@@ -145,7 +145,7 @@ public class MistbreathElderFactoryTests
         AgentRegistry.Set(_alice, agent);
         try
         {
-            MistbreathElderFactory.ResolveUpkeep(elder, zoneService: null);
+            MistbreathElderFactory.ResolveUpkeepAsync(elder, zoneService: null).Sync();
         }
         finally { AgentRegistry.Clear(); }
 
@@ -165,7 +165,7 @@ public class MistbreathElderFactoryTests
         AgentRegistry.Set(_alice, agent);
         try
         {
-            MistbreathElderFactory.ResolveUpkeep(elder, zoneService: null);
+            MistbreathElderFactory.ResolveUpkeepAsync(elder, zoneService: null).Sync();
         }
         finally { AgentRegistry.Clear(); }
 

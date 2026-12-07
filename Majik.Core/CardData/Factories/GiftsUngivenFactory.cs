@@ -142,7 +142,7 @@ public static class GiftsUngivenFactory
                 {
                     new Effect(
                         $"{CardName} — search up to {MaxTutorPicks} distinct-name cards; target opponent splits {OpponentGraveyardPicks}→graveyard, rest→hand",
-                        () => Resolve(controller, resolved as Player)),
+                        _ => ResolveAsync(controller, resolved as Player)),
                 };
             });
     }
@@ -151,7 +151,7 @@ public static class GiftsUngivenFactory
     /// Drive the four-step Gifts Ungiven resolution against live agents.
     /// CR 608.2b — illegal target at resolution: whole effect no-ops.
     /// </summary>
-    internal static void Resolve(Player controller, Player? targetOpponent)
+    internal static async ValueTask ResolveAsync(Player controller, Player? targetOpponent)
     {
         if (targetOpponent == null)
         {
@@ -161,7 +161,7 @@ public static class GiftsUngivenFactory
             return;
         }
 
-        var revealed = TutorDistinctNameCards(controller);
+        var revealed = await TutorDistinctNameCardsAsync(controller).ConfigureAwait(false);
 
         // No legal picks → still shuffle (CR 701.20a, "search happened").
         if (revealed.Count == 0)
@@ -170,7 +170,7 @@ public static class GiftsUngivenFactory
             return;
         }
 
-        var toGraveyard = ChooseOpponentGraveyardPicks(controller, targetOpponent, revealed);
+        var toGraveyard = await ChooseOpponentGraveyardPicksAsync(controller, targetOpponent, revealed).ConfigureAwait(false);
         SplitRevealedPile(controller, revealed, toGraveyard);
 
         // CR 701.20a — shuffle after search.
@@ -178,7 +178,7 @@ public static class GiftsUngivenFactory
     }
 
     // --- Tutor: caster picks up to 4 distinct-name cards (CR 701.19a) ----
-    private static List<ICard> TutorDistinctNameCards(Player controller)
+    private static async ValueTask<List<ICard>> TutorDistinctNameCardsAsync(Player controller)
     {
         var casterAgent = AgentRegistry.Get(controller);
         var revealed = new List<ICard>(MaxTutorPicks);
@@ -191,7 +191,7 @@ public static class GiftsUngivenFactory
                 .ToList();
             if (libSnapshot.Count == 0) break;
 
-            var pick = PickOneFromLibrary(casterAgent, libSnapshot, i);
+            var pick = await PickOneFromLibraryAsync(casterAgent, libSnapshot, i).ConfigureAwait(false);
             if (pick == null) break; // CR 701.19a — caster may decline.
 
             // Defensive: skip dupes / not-in-library agent returns.
@@ -204,17 +204,17 @@ public static class GiftsUngivenFactory
         return revealed;
     }
 
-    private static ICard? PickOneFromLibrary(
+    private static async ValueTask<ICard?> PickOneFromLibraryAsync(
         IPlayerAgent? casterAgent,
         List<ICard> libSnapshot,
         int slotIndex)
     {
         if (casterAgent == null) return libSnapshot[0];
-        return casterAgent.ChooseLibraryPickAsync(
+        return await casterAgent.ChooseLibraryPickAsync(
             ctx: null,
             libSnapshot,
             $"card #{slotIndex + 1} of up to {MaxTutorPicks} with a different name")
-            .GetAwaiter().GetResult();
+            .ConfigureAwait(false);
     }
 
     // --- Opponent picks 2 to graveyard (CR 700.1) -------------------------
@@ -222,15 +222,15 @@ public static class GiftsUngivenFactory
     // the opponent's seat is asked; a bot opponent picks the two cards worth
     // most to the caster, since the picked cards are lost to them. With two
     // or fewer revealed, all go to the graveyard (CR 609.3).
-    private static List<ICard> ChooseOpponentGraveyardPicks(
+    private static async ValueTask<List<ICard>> ChooseOpponentGraveyardPicksAsync(
         Player caster,
         Player targetOpponent,
         List<ICard> revealed) =>
-        PickForAnotherPlayer.PickAsync(
+        (await PickForAnotherPlayer.PickAsync(
                 ctx: null, targetOpponent, caster, revealed, OpponentGraveyardPicks,
                 pickedHelpThem: false,
                 label: $"{OpponentGraveyardPicks} of the revealed cards to put into {caster.Name}'s graveyard")
-            .GetAwaiter().GetResult().ToList();
+            .ConfigureAwait(false)).ToList();
 
     // --- Split pile → graveyard + hand (CR 401.4 / 608.2c) ----------------
     private static void SplitRevealedPile(

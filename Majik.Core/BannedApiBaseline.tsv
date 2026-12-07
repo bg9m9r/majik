@@ -12,6 +12,7 @@ ICard.HasType(CardType)	CardData/AffinityBinder.cs	4
 Card.HasType(CardType)	CardData/AuraEnchantClauseParser.cs	5
 ICard.HasSubtype(CardSubtype)	CardData/CardImplementation.cs	1
 ICard.HasType(CardType)	CardData/CardImplementation.cs	2
+GetAwaiter().GetResult()	CardData/CardNameChoice.cs	1
 ICard.HasType(CardType)	CardData/CardNameChoice.cs	1
 class test: Land	CardData/ChooseColorLandBinder.cs	1
 ICard.HasSubtype(CardSubtype)	CardData/ConditionalEntersTappedBinder.cs	1
@@ -45,6 +46,7 @@ class test: Creature	CardData/Factories/AetherVialFactory.cs	1
 class test: Creature	CardData/Factories/AetherizeFactory.cs	1
 ICard.HasType(CardType)	CardData/Factories/AetherworksMarvelFactory.cs	5
 ICard.HasType(CardType)	CardData/Factories/AftermathAnalystFactory.cs	1
+GetAwaiter().GetResult()	CardData/Factories/AgadeemTheUndercryptFactory.cs	1
 Player.LoseLife(int)	CardData/Factories/AgadeemTheUndercryptFactory.cs	1
 class test: Creature	CardData/Factories/AgadeemsAwakeningFactory.cs	1
 ICard.HasType(CardType)	CardData/Factories/AgathasSoulCauldronFactory.cs	2
@@ -153,6 +155,7 @@ Card.HasType(CardType)	CardData/Factories/BloodthirstyAdversaryFactory.cs	2
 Player.GainLife(int)	CardData/Factories/BloodthirstyConquerorFactory.cs	1
 Card.HasSubtype(CardSubtype)	CardData/Factories/BloodtitheHarvesterFactory.cs	1
 ICard.HasType(CardType)	CardData/Factories/BloomingMarshFactory.cs	1
+GetAwaiter().GetResult()	CardData/Factories/BoggartBogFactory.cs	1
 Player.LoseLife(int)	CardData/Factories/BoggartBogFactory.cs	1
 ICard.HasSubtype(CardSubtype)	CardData/Factories/BoggartHarbingerFactory.cs	1
 Card.HasSubtype(CardSubtype)	CardData/Factories/BoilFactory.cs	1
@@ -242,6 +245,7 @@ Player.GainLife(int)	CardData/Factories/CharmingPrinceFactory.cs	1
 class test: Creature	CardData/Factories/CharmingPrinceFactory.cs	1
 ICard.HasSubtype(CardSubtype)	CardData/Factories/CheckLandCycleFactory.cs	1
 class test: Creature	CardData/Factories/ChillingGraspFactory.cs	1
+GetAwaiter().GetResult()	CardData/Factories/ChokedEstuaryFactory.cs	1
 ICard.HasSubtype(CardSubtype)	CardData/Factories/ChokedEstuaryFactory.cs	2
 ICard.HasType(CardType)	CardData/Factories/ChordOfCallingFactory.cs	1
 class test: Land	CardData/Factories/ChromaticLanternFactory.cs	1
@@ -386,6 +390,7 @@ class test: Creature	CardData/Factories/ElvishReclaimerFactory.cs	1
 Card.HasSubtype(CardSubtype)	CardData/Factories/ElvishWarmasterFactory.cs	2
 class test: Creature	CardData/Factories/ElvishWarmasterFactory.cs	1
 Card.HasType(CardType)	CardData/Factories/EmberethShieldbreakerFactory.cs	1
+GetAwaiter().GetResult()	CardData/Factories/EmeriaShatteredSkyclaveFactory.cs	1
 Player.LoseLife(int)	CardData/Factories/EmeriaShatteredSkyclaveFactory.cs	1
 Card.HasType(CardType)	CardData/Factories/EmeriaTheSkyRuinFactory.cs	1
 ICard.HasSubtype(CardSubtype)	CardData/Factories/EmeriaTheSkyRuinFactory.cs	1
@@ -458,6 +463,7 @@ class test: Creature	CardData/Factories/FearOfTheDarkFactory.cs	1
 Card.HasType(CardType)	CardData/Factories/FeedTheSwarmFactory.cs	2
 ICard.HasType(CardType)	CardData/Factories/FeedTheSwarmFactory.cs	2
 Player.LoseLife(int)	CardData/Factories/FeedTheSwarmFactory.cs	1
+GetAwaiter().GetResult()	CardData/Factories/FellMireFactory.cs	1
 Player.LoseLife(int)	CardData/Factories/FellMireFactory.cs	1
 Card.HasType(CardType)	CardData/Factories/FellTheProfaneFactory.cs	2
 ICard.HasType(CardType)	CardData/Factories/FellTheProfaneFactory.cs	2
@@ -503,6 +509,7 @@ ICard.HasType(CardType)	CardData/Factories/FlusterstormFactory.cs	2
 class test: Creature	CardData/Factories/FootstepsOfTheGoryoFactory.cs	1
 class test: Creature	CardData/Factories/ForceOfDespairFactory.cs	1
 class test: Creature	CardData/Factories/ForkedBoltFactory.cs	1
+GetAwaiter().GetResult()	CardData/Factories/FortifiedVillageFactory.cs	1
 ICard.HasSubtype(CardSubtype)	CardData/Factories/FortifiedVillageFactory.cs	2
 Card.HasType(CardType)	CardData/Factories/FoundationBreakerFactory.cs	2
 ICard.HasType(CardType)	CardData/Factories/FoundryInspectorFactory.cs	1
@@ -510,15 +517,18 @@ ICard.HasType(CardType)	CardData/Factories/FoundryStreetDenizenFactory.cs	1
 Card.HasType(CardType)	CardData/Factories/FranticStrengthFactory.cs	1
 class test: Creature	CardData/Factories/FrenziedGoblinFactory.cs	1
 Player.GainLife(int)	CardData/Factories/FromUnderTheFloorboardsFactory.cs	1
+GetAwaiter().GetResult()	CardData/Factories/FrostboilSnarlFactory.cs	1
 ICard.HasSubtype(CardSubtype)	CardData/Factories/FrostboilSnarlFactory.cs	2
 class test: Creature	CardData/Factories/FrostwalkBastionFactory.cs	2
 ICard.HasType(CardType)	CardData/Factories/FulminatorMageFactory.cs	1
 Player.GainLife(int)	CardData/Factories/FumigateFactory.cs	1
 class test: Creature	CardData/Factories/FuryFactory.cs	1
+GetAwaiter().GetResult()	CardData/Factories/FurycalmSnarlFactory.cs	1
 ICard.HasSubtype(CardSubtype)	CardData/Factories/FurycalmSnarlFactory.cs	2
 Card.HasType(CardType)	CardData/Factories/GalvanicDischargeFactory.cs	4
 ICard.HasType(CardType)	CardData/Factories/GalvanicIterationFactory.cs	2
 ICard.HasType(CardType)	CardData/Factories/GalvanizeFactory.cs	1
+GetAwaiter().GetResult()	CardData/Factories/GameTrailFactory.cs	1
 ICard.HasSubtype(CardSubtype)	CardData/Factories/GameTrailFactory.cs	2
 class test: Creature	CardData/Factories/GarruksUprisingFactory.cs	2
 class test: Creature	CardData/Factories/GavonyTownshipFactory.cs	1
@@ -653,6 +663,7 @@ ICard.HasType(CardType)	CardData/Factories/HorizonSpellbombFactory.cs	1
 new ContinuousEffectsService	CardData/Factories/HorrorOfTheBrokenLandsFactory.cs	1
 Card.HasType(CardType)	CardData/Factories/HurkylsRecallFactory.cs	1
 ICard.HasSubtype(CardSubtype)	CardData/Factories/HushwoodVergeFactory.cs	2
+GetAwaiter().GetResult()	CardData/Factories/HydroelectricLaboratoryFactory.cs	1
 Player.LoseLife(int)	CardData/Factories/HydroelectricLaboratoryFactory.cs	1
 ICard.HasType(CardType)	CardData/Factories/HydroelectricSpecimenFactory.cs	2
 Card.HasType(CardType)	CardData/Factories/IdyllicGrangeFactory.cs	1
@@ -885,6 +896,7 @@ Card.HasType(CardType)	CardData/Factories/MurderousRiderFactory.cs	2
 ICard.HasType(CardType)	CardData/Factories/MurderousRiderFactory.cs	2
 Player.LoseLife(int)	CardData/Factories/MurderousRiderFactory.cs	1
 Card.HasType(CardType)	CardData/Factories/MurktideRegentFactory.cs	2
+GetAwaiter().GetResult()	CardData/Factories/MurmuringBoskFactory.cs	1
 ICard.HasSubtype(CardSubtype)	CardData/Factories/MurmuringBoskFactory.cs	1
 ICard.HasType(CardType)	CardData/Factories/MurmuringMysticFactory.cs	2
 ICard.HasSubtype(CardSubtype)	CardData/Factories/MuxusGoblinGrandeeFactory.cs	2
@@ -904,6 +916,7 @@ ICard.HasType(CardType)	CardData/Factories/NarsetParterOfVeilsFactory.cs	2
 Card.HasType(CardType)	CardData/Factories/NaturesClaimFactory.cs	2
 ICard.HasType(CardType)	CardData/Factories/NaturesClaimFactory.cs	2
 Player.GainLife(int)	CardData/Factories/NaturesClaimFactory.cs	1
+GetAwaiter().GetResult()	CardData/Factories/NecroblossomSnarlFactory.cs	1
 ICard.HasSubtype(CardSubtype)	CardData/Factories/NecroblossomSnarlFactory.cs	2
 Player.LoseLife(int)	CardData/Factories/NecrodominanceFactory.cs	1
 Card.HasType(CardType)	CardData/Factories/NecropedeFactory.cs	1
@@ -1035,6 +1048,7 @@ Card.HasSubtype(CardSubtype)	CardData/Factories/RattlechainsFactory.cs	1
 ICard.HasSubtype(CardSubtype)	CardData/Factories/RattlechainsFactory.cs	1
 class test: Creature	CardData/Factories/RattlechainsFactory.cs	1
 class test: Creature	CardData/Factories/RazorgrassAmbushFactory.cs	1
+GetAwaiter().GetResult()	CardData/Factories/RazorgrassFieldFactory.cs	1
 Player.LoseLife(int)	CardData/Factories/RazorgrassFieldFactory.cs	1
 ICard.HasType(CardType)	CardData/Factories/RazorvergeThicketFactory.cs	1
 class test: Creature	CardData/Factories/ReanimateFactory.cs	1
@@ -1109,6 +1123,7 @@ class test: Planeswalker	CardData/Factories/ScorchingDragonfireFactory.cs	1
 ICard.HasType(CardType)	CardData/Factories/ScrapheapScroungerFactory.cs	1
 class test: Creature	CardData/Factories/ScreamingNemesisFactory.cs	1
 ICard.HasType(CardType)	CardData/Factories/ScuteSwarmFactory.cs	1
+GetAwaiter().GetResult()	CardData/Factories/SeaGateRebornFactory.cs	1
 Player.LoseLife(int)	CardData/Factories/SeaGateRebornFactory.cs	1
 ICard.HasType(CardType)	CardData/Factories/SeaGateStormcallerFactory.cs	2
 ICard.HasType(CardType)	CardData/Factories/SeachromeCoastFactory.cs	1
@@ -1137,6 +1152,7 @@ Card.HasType(CardType)	CardData/Factories/ShacklegeistFactory.cs	1
 ICard.HasSubtype(CardSubtype)	CardData/Factories/ShamanOfThePackFactory.cs	1
 ICard.HasType(CardType)	CardData/Factories/ShatteredSanctumFactory.cs	1
 ICard.HasType(CardType)	CardData/Factories/ShatterskullSmashingFactory.cs	2
+GetAwaiter().GetResult()	CardData/Factories/ShatterskullTheHammerPassFactory.cs	1
 Player.LoseLife(int)	CardData/Factories/ShatterskullTheHammerPassFactory.cs	1
 Card.HasType(CardType)	CardData/Factories/ShelteredByGhostsFactory.cs	1
 Player.GainLife(int)	CardData/Factories/SheoldredTheApocalypseFactory.cs	1
@@ -1144,8 +1160,10 @@ Player.LoseLife(int)	CardData/Factories/SheoldredTheApocalypseFactory.cs	1
 class test: Creature	CardData/Factories/SheoldredWhisperingOneFactory.cs	1
 ICard.HasType(CardType)	CardData/Factories/SheoldredsEdictFactory.cs	1
 ICard.HasSubtype(CardSubtype)	CardData/Factories/ShiftingWoodlandFactory.cs	1
+GetAwaiter().GetResult()	CardData/Factories/ShineshadowSnarlFactory.cs	1
 ICard.HasSubtype(CardSubtype)	CardData/Factories/ShineshadowSnarlFactory.cs	2
 ICard.HasType(CardType)	CardData/Factories/ShipwreckMarshFactory.cs	1
+GetAwaiter().GetResult()	CardData/Factories/ShockLandCycleFactory.cs	1
 Player.LoseLife(int)	CardData/Factories/ShockLandCycleFactory.cs	1
 Card.HasSubtype(CardSubtype)	CardData/Factories/ShootTheSheriffFactory.cs	1
 class test: Creature	CardData/Factories/ShootTheSheriffFactory.cs	2
@@ -1184,6 +1202,7 @@ Card.HasSubtype(CardSubtype)	CardData/Factories/SoaringThoughtThiefFactory.cs	1
 ICard.HasType(CardType)	CardData/Factories/SolemnSimulacrumFactory.cs	1
 Card.HasType(CardType)	CardData/Factories/SolitarySanctuaryFactory.cs	3
 Player.GainLife(int)	CardData/Factories/SolitudeFactory.cs	1
+GetAwaiter().GetResult()	CardData/Factories/SoporificSpringsFactory.cs	1
 Player.LoseLife(int)	CardData/Factories/SoporificSpringsFactory.cs	1
 Card.HasSubtype(CardSubtype)	CardData/Factories/SorinImperiousBloodlordFactory.cs	3
 class test: Creature	CardData/Factories/SorinImperiousBloodlordFactory.cs	1
@@ -1401,6 +1420,7 @@ Card.HasType(CardType)	CardData/Factories/TributeMageFactory.cs	1
 Card.HasType(CardType)	CardData/Factories/TrinketMageFactory.cs	1
 ICard.HasSubtype(CardSubtype)	CardData/Factories/TrollOfKhazadDumFactory.cs	1
 ICard.HasSubtype(CardSubtype)	CardData/Factories/TronLandHelper.cs	1
+GetAwaiter().GetResult()	CardData/Factories/TurntimberSerpentineWoodFactory.cs	1
 Player.LoseLife(int)	CardData/Factories/TurntimberSerpentineWoodFactory.cs	1
 ICard.HasType(CardType)	CardData/Factories/TurntimberSymbiosisFactory.cs	1
 ICard.HasSubtype(CardSubtype)	CardData/Factories/TwistedAbominationFactory.cs	1
@@ -1449,6 +1469,7 @@ ICard.HasType(CardType)	CardData/Factories/VibranceFactory.cs	1
 Player.GainLife(int)	CardData/Factories/VibranceFactory.cs	1
 Card.HasSubtype(CardSubtype)	CardData/Factories/VictimOfNightFactory.cs	6
 ICard.HasType(CardType)	CardData/Factories/VileAggregateFactory.cs	1
+GetAwaiter().GetResult()	CardData/Factories/VineglimmerSnarlFactory.cs	1
 ICard.HasSubtype(CardSubtype)	CardData/Factories/VineglimmerSnarlFactory.cs	2
 ConditionalWeakTable keyed by a card	CardData/Factories/VitoThornOfTheDuskRoseFactory.cs	1
 Player.LoseLife(int)	CardData/Factories/VitoThornOfTheDuskRoseFactory.cs	1
@@ -1458,6 +1479,7 @@ class test: Creature	CardData/Factories/VivienChampionOfTheWildsFactory.cs	1
 Card.HasType(CardType)	CardData/Factories/VivienReidFactory.cs	3
 ICard.HasType(CardType)	CardData/Factories/VivienReidFactory.cs	2
 Card.HasSubtype(CardSubtype)	CardData/Factories/VojaJawsOfTheConclaveFactory.cs	1
+GetAwaiter().GetResult()	CardData/Factories/VolcanicFissureFactory.cs	1
 Player.LoseLife(int)	CardData/Factories/VolcanicFissureFactory.cs	1
 ICard.HasType(CardType)	CardData/Factories/VoraciousGreatsharkFactory.cs	2
 Card.HasType(CardType)	CardData/Factories/VraskasContemptFactory.cs	2
@@ -1501,6 +1523,7 @@ Card.HasType(CardType)	CardData/Factories/WirewoodSymbioteFactory.cs	2
 Card.HasType(CardType)	CardData/Factories/WispmareFactory.cs	1
 Card.HasType(CardType)	CardData/Factories/WistfulnessFactory.cs	2
 ICard.HasType(CardType)	CardData/Factories/WistfulnessFactory.cs	2
+GetAwaiter().GetResult()	CardData/Factories/WitchBlessedMeadowFactory.cs	1
 Player.LoseLife(int)	CardData/Factories/WitchBlessedMeadowFactory.cs	1
 Card.HasType(CardType)	CardData/Factories/WitchEnchanterFactory.cs	4
 ICard.HasType(CardType)	CardData/Factories/WitchEnchanterFactory.cs	2
@@ -1780,6 +1803,7 @@ class test: Creature	Game/SpellCastFlow.cs	1
 ICard.HasType(CardType)	Game/SpellSupport.cs	4
 ConditionalWeakTable keyed by a card	Game/SplitCards.cs	2
 ConditionalWeakTable keyed by a card	Game/TurnDriver.cs	1
+GetAwaiter().GetResult()	Game/TurnDriver.cs	1
 ICard.HasType(CardType)	Game/TurnDriver.cs	10
 class test: Creature	Game/TurnDriver.cs	3
 new EventBus	Game/TurnDriver.cs	2

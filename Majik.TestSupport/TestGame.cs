@@ -9,6 +9,7 @@ using Majik.Core.Random;
 using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
+using Majik.TestSupport.Blocking;
 
 namespace Majik.TestSupport;
 

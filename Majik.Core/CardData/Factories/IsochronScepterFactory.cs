@@ -222,9 +222,9 @@ public static class IsochronScepterFactory
 
         return new IEffect[]
         {
-            Effect.WithContext(
+            new Effect(
                 $"{CardName}: copy the exiled card and cast the copy for free",
-                rc =>
+                async rc =>
                 {
                     if (spellDefinitionLookup == null) return;
 
@@ -250,7 +250,7 @@ public static class IsochronScepterFactory
 
                     foreach (var effect in def.EffectFactory(p))
                     {
-                        effect.Execute();
+                        await effect.ExecuteAsync(ResolutionContext.Legacy).ConfigureAwait(false);
                     }
 
                     // The imprinted card is NOT moved — a copy is cast, and the

@@ -187,7 +187,7 @@ public static class SheoldredsEdictFactory
             _ => ("(unknown)", (Func<ICard, bool>)(_ => false)),
         };
 
-        return Effect.WithContext($"{CardName}: each opponent sacrifices a {label} of their choice", rc =>
+        return new Effect($"{CardName}: each opponent sacrifices a {label} of their choice", async rc =>
         {
             var eventBusInPlay = ResolvingGame.EventBus(rc, eventBus);
             // Prefer the resolution-time player list when the runtime supplies
@@ -216,9 +216,9 @@ public static class SheoldredsEdictFactory
                 ICard pick;
                 if (agent != null)
                 {
-                    var chosen = agent
+                    var chosen = await agent
                         .ChooseFromBattlefieldAsync(pl, candidates, BotIntent.Sacrifice)
-                        .GetAwaiter().GetResult();
+                        .ConfigureAwait(false);
 
                     // Validate the agent pick: must still be on this player's
                     // battlefield and match the mode filter. Invalid →

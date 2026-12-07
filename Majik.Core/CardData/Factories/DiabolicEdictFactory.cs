@@ -113,7 +113,7 @@ public static class DiabolicEdictFactory
                 var raw = resolver(chosen.Targets[0][0]);
                 return new IEffect[]
                 {
-                    new Effect($"{CardName}: target player sacrifices a creature", () =>
+                    new Effect($"{CardName}: target player sacrifices a creature", async _ =>
                     {
                         // CR 608.2b — illegal-target guard. If the resolver
                         // returns something that is not a Player the spell
@@ -139,9 +139,9 @@ public static class DiabolicEdictFactory
                         ICard? pick = null;
                         if (agent != null)
                         {
-                            pick = agent
+                            pick = await agent
                                 .ChooseFromBattlefieldAsync(victim, creatures, BotIntent.Sacrifice)
-                                .GetAwaiter().GetResult();
+                                .ConfigureAwait(false);
 
                             // Validate the agent pick: must be a creature
                             // still on the battlefield and controlled by

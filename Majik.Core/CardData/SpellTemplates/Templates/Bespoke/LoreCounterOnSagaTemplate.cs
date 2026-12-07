@@ -56,11 +56,11 @@ public sealed class LoreCounterOnSagaTemplate : ISpellTemplate
                 var target = ctx.Resolver(p.Targets[0][0]);
                 return new IEffect[]
                 {
-                    new Effect(put ? "put a lore counter on target Saga" : "remove a lore counter from target Saga", () =>
+                    new Effect(put ? "put a lore counter on target Saga" : "remove a lore counter from target Saga", async _ =>
                     {
                         if (target is not Permanent { SagaState: { } saga } perm) return;
                         if (!ReferenceEquals(perm.Controller, caster)) return;
-                        if (put) saga.AdvanceAndChapter(byEffect: true);
+                        if (put) await saga.AdvanceAndChapterAsync(byEffect: true).ConfigureAwait(false);
                         else if (saga.LoreCounters > 0) CountersService.Remove(perm, CounterType.Loyalty, 1);
                     }),
                 };

@@ -1583,11 +1583,10 @@ public static class CardDefRuntime
         var amount = def.Amount;
         return new Effect(
             $"{card.Name}: connive x{amount}",
-            ctx =>
+            async ctx =>
             {
                 var creature = (ctx.Source as Creature) ?? (card as Creature);
-                if (creature != null) Fx.Connive(creature, amount);
-                return ValueTask.CompletedTask;
+                if (creature != null) await Fx.ConniveAsync(creature, amount).ConfigureAwait(false);
             });
     }
 
@@ -1601,7 +1600,7 @@ public static class CardDefRuntime
         // control change since announcement carries here). CR 608.2b — an
         // illegal target at resolution (the chosen creature has left the
         // battlefield, or no longer matches the filter) fizzles cleanly: no
-        // connive. The shared ConniveAction primitive (Fx.Connive) is the SAME
+        // connive. The shared ConniveAction primitive (Fx.ConniveAsync) is the SAME
         // body connive_self runs — the agent-driven discard sink + CountersService
         // counter placement — so the targeted verb is pure schema wiring.
         var amount = def.Amount;
@@ -1610,7 +1609,7 @@ public static class CardDefRuntime
         var label = amountSource is null ? amount.ToString() : $"X ({amountSource})";
         return new Effect(
             $"{card.Name}: target {filter} connives {label}",
-            ctx =>
+            async ctx =>
             {
                 var live = ChosenTargetAt(ctx, targetRequestIndex);
                 if (live is Permanent target && target.IsEffectivelyCreature()
@@ -1620,12 +1619,11 @@ public static class CardDefRuntime
                     // CR 700.6 — dynamic-X connive reads the live per-turn count
                     // off the resolving GameContext.TurnState (Task 3.1 exposed
                     // it) instead of the fixed def.Amount. A null source ⇒ the
-                    // fixed amount; an unknown / unavailable count ⇒ 0 (Fx.Connive
+                    // fixed amount; an unknown / unavailable count ⇒ 0 (Fx.ConniveAsync
                     // no-ops on amount <= 0).
                     var x = ResolveConniveAmount(amountSource, amount, ctx);
-                    Fx.Connive(target, x);
+                    await Fx.ConniveAsync(target, x).ConfigureAwait(false);
                 }
-                return ValueTask.CompletedTask;
             });
     }
 

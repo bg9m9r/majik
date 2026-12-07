@@ -657,13 +657,6 @@ public class Spell : ISpell, IHoldsObjects
     }
 
     /// <summary>
-    /// <see cref="IStackObject.Resolve"/> — synchronous resolution shim over
-    /// <see cref="ResolveAsync"/> for stack objects that have not migrated to
-    /// the async path (CR 608).
-    /// </summary>
-    public void Resolve() => ResolveAsync(null, null).GetAwaiter().GetResult();
-
-    /// <summary>
     /// PLAN 01 — resolve the spell's effects (CR 608) on the async path.
     /// Builds a <see cref="ResolutionContext"/> from this spell's
     /// <see cref="Controller"/> + <see cref="ChosenTargets"/> (wrapped as a

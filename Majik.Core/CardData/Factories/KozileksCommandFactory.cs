@@ -222,7 +222,7 @@ public static class KozileksCommandFactory
         IReadOnlyList<Player>? allPlayers) =>
         Fx.Inline(
             $"{CardName}: target player scries {x}, then draws a card",
-            () =>
+            async _ =>
             {
                 var target = ResolveTargetPlayer(p, ModeScryDraw, resolver, allPlayers, caster);
                 if (target == null) return;
@@ -240,8 +240,8 @@ public static class KozileksCommandFactory
                         if (agent != null)
                         {
                             // TODO: drop sync-over-async once IEffect.Execute becomes async.
-                            decision = agent.ChooseScryDecisionAsync(null, peeked)
-                                .GetAwaiter().GetResult();
+                            decision = await agent.ChooseScryDecisionAsync(null, peeked)
+                                .ConfigureAwait(false);
                         }
                         else
                         {

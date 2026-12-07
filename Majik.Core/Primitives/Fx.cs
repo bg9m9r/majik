@@ -974,13 +974,13 @@ public static class Fx
     /// CR 701.50 — <paramref name="creature"/> connives
     /// <paramref name="amount"/> times (draw then discard; a +1/+1 counter
     /// per nonland discard). No-op for <paramref name="amount"/> ≤ 0.
-    /// Aliases <see cref="ConniveAction.ApplyN"/>.
+    /// Aliases <see cref="ConniveAction.ApplyNAsync"/>.
     /// </summary>
-    public static void Connive(Permanent creature, int amount = 1)
+    public static async ValueTask ConniveAsync(Permanent creature, int amount = 1)
     {
         if (creature is null) throw new ArgumentNullException(nameof(creature));
         if (amount <= 0) return;
-        ConniveAction.ApplyN(creature, amount);
+        await ConniveAction.ApplyNAsync(creature, amount).ConfigureAwait(false);
     }
 
     // ------------------------------------------------------------------

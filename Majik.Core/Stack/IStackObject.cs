@@ -32,24 +32,11 @@ public interface IStackObject
     bool IsResolving { get; }
 
     /// <summary>
-    /// Resolve this stack object.
-    /// </summary>
-    void Resolve();
-
-    /// <summary>
-    /// PLAN 01 — resolve this stack object on the async path (CR 608),
-    /// threading the resolver-supplied agent + live game so effects can
-    /// await player prompts. Default shim calls the synchronous
-    /// <see cref="Resolve"/> so any implementer that has not yet migrated
-    /// keeps working. The concrete spell / activated-ability /
-    /// triggered-ability classes override this with a real async body.
+    /// Resolve this stack object (CR 608), threading the resolver-supplied
+    /// agent + live game so effects can await player prompts.
     /// </summary>
     ValueTask ResolveAsync(
         IPlayerAgent? agent,
         GameContext? game,
-        CancellationToken ct = default)
-    {
-        Resolve();
-        return ValueTask.CompletedTask;
-    }
+        CancellationToken ct = default);
 }

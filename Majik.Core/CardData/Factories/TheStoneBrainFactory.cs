@@ -98,7 +98,7 @@ public static class TheStoneBrainFactory
         // for each card exiled from their hand this way." The target is chosen
         // as it is activated (CR 602.2b), the name as it resolves (CR 608.2d),
         // asked of the controller's seat: any card name (CR 201.3).
-        var effect = Effect.WithContext(
+        var effect = new Effect(
             $"{CardName}: choose a card name; exile up to {ExileCap} with that name from target opponent's graveyard, hand and library",
             async rc =>
             {

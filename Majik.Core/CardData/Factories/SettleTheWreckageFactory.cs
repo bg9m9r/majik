@@ -131,7 +131,7 @@ public static class SettleTheWreckageFactory
                 var raw = resolver(chosen.Targets[0][0]);
                 return new IEffect[]
                 {
-                    new Effect("Settle the Wreckage: exile attackers + basic-land tutor", () =>
+                    new Effect("Settle the Wreckage: exile attackers + basic-land tutor", async _ =>
                     {
                         // CR 608.2b — illegal-target fizzle is handled by
                         // the cast flow; guard defensively.
@@ -166,7 +166,7 @@ public static class SettleTheWreckageFactory
                         var n = attackers.Count;
                         if (n <= 0) return;
 
-                        TutorBasicLandsTapped(victim, n);
+                        await TutorBasicLandsTappedAsync(victim, n).ConfigureAwait(false);
                     }),
                 };
             });
@@ -181,7 +181,7 @@ public static class SettleTheWreckageFactory
     /// to multiple picks. Each picked basic goes to the battlefield
     /// tapped; the library is shuffled once at the end (CR 701.20a).
     /// </summary>
-    private static void TutorBasicLandsTapped(Player player, int count)
+    private static async ValueTask TutorBasicLandsTappedAsync(Player player, int count)
     {
         if (count <= 0) return;
 
@@ -196,8 +196,8 @@ public static class SettleTheWreckageFactory
             if (candidates.Count == 0) break;
 
             ICard? pick = agent != null
-                ? agent.ChooseLibraryPickAsync(ctx: null, candidates, "basic land card")
-                    .GetAwaiter().GetResult()
+                ? await agent.ChooseLibraryPickAsync(ctx: null, candidates, "basic land card")
+                    .ConfigureAwait(false)
                 : candidates[0];
 
             // CR 701.19a — decline is legal mid-search. Stop offering
