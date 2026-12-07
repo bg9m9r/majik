@@ -10,6 +10,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -39,8 +40,9 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class BileBlightTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     // -----------------------------------------------------------------------
     // Identity + dispatch
@@ -49,7 +51,7 @@ public class BileBlightTests
     [Fact]
     public void BileBlight_IsInstant_AtCostBB()
     {
-        var card = BileBlightFactory.Create(_alice);
+        var card = (Instant)_game.Game.CreateCard(_alice, "Bile Blight");
 
         card.Name.Should().Be("Bile Blight");
         card.ManaCost.Should().Be("{B}{B}");
@@ -164,9 +166,7 @@ public class BileBlightTests
         var target = NewControlledCreature(_bob, "Goblin Guide", "{R}", 2, 2);
         var sameNameOnBattlefield = NewControlledCreature(_bob, "Goblin Guide", "{R}", 2, 2);
 
-        _bob.Zones.Battlefield.RemoveCard(target);
-        target.SetZone(ZoneType.Graveyard);
-        _bob.Zones.Graveyard.AddCard(target);
+        _game.Services.Zones.MoveCard(target, ZoneType.Battlefield, ZoneType.Graveyard);
 
         Resolve(target);
 
@@ -183,10 +183,8 @@ public class BileBlightTests
         // Shape-only path: target on battlefield but no ContinuousEffectsService
         // wired. Must silently no-op for that creature.
         var creature = new Creature("Grizzly Bears", "{1}{G}", 2, 2);
-        creature.SetOwner(_bob);
-        creature.SetController(_bob);
-        creature.SetZone(ZoneType.Battlefield);
-        _bob.Zones.Battlefield.AddCard(creature);
+        _game.Place(_bob, creature);
+        creature.ActiveEffects = null; // the premise: no layers on this creature
 
         var act = () => Resolve(creature);
         act.Should().NotThrow();
@@ -217,17 +215,14 @@ public class BileBlightTests
         }
     }
 
-    private static Creature NewControlledCreature(
+    private Creature NewControlledCreature(
         Player owner, string name, string cost, int power, int toughness)
     {
         var c = new Creature(name, cost, power, toughness)
         {
-            ActiveEffects = new ContinuousEffectsService(),
+            ActiveEffects = _game.Services.Effects,
         };
-        c.SetOwner(owner);
-        c.SetController(owner);
-        c.SetZone(ZoneType.Battlefield);
-        owner.Zones.Battlefield.AddCard(c);
+        _game.Place(owner, c);
         return c;
     }
 }

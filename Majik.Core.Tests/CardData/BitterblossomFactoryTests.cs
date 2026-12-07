@@ -12,6 +12,7 @@ using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
 using Creature = Majik.Core.Cards.Creature;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -30,8 +31,9 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class BitterblossomFactoryTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     // -----------------------------------------------------------------------
     // Identity + dispatch
@@ -40,7 +42,7 @@ public class BitterblossomFactoryTests
     [Fact]
     public void Bitterblossom_Identity()
     {
-        var c = BitterblossomFactory.Create(_alice);
+        var c = (Enchantment)_game.Game.CreateCard(_alice, "Bitterblossom");
 
         c.Name.Should().Be("Bitterblossom");
         c.ManaCost.Should().Be("{1}{B}");
@@ -72,12 +74,8 @@ public class BitterblossomFactoryTests
     [Fact]
     public void Bitterblossom_OnUpkeep_LosesLifeAndCreatesFaerieToken()
     {
-        var bus = new EventBus();
-        var zones = new ZoneService(bus);
-
-        var card = BitterblossomFactory.Create(_alice, bus, triggers: null, zones);
-        _alice.Zones.Battlefield.AddCard(card);
-        card.SetZone(ZoneType.Battlefield);
+        var card = (Enchantment)_game.Game.CreateCard(_alice, "Bitterblossom");
+        _game.Place(_alice, card);
 
         var preLife = _alice.LifeTotal;
 
@@ -119,12 +117,11 @@ public class BitterblossomFactoryTests
     [Fact]
     public void Bitterblossom_OnlyFiresOnControllersUpkeep()
     {
-        var card = BitterblossomFactory.Create(_alice);
+        var card = (Enchantment)_game.Game.CreateCard(_alice, "Bitterblossom");
         // Trigger only checks ActiveZones — put Bitterblossom on the
         // battlefield so the zone gate passes and we evaluate the
         // step-condition.
-        _alice.Zones.Battlefield.AddCard(card);
-        card.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, card);
 
         var trigger = card.Abilities.OfType<TriggeredAbility>().Single();
 
@@ -143,7 +140,7 @@ public class BitterblossomFactoryTests
     [Fact]
     public void Bitterblossom_TriggerActiveOnBattlefield()
     {
-        var card = BitterblossomFactory.Create(_alice);
+        var card = (Enchantment)_game.Game.CreateCard(_alice, "Bitterblossom");
         var trigger = card.Abilities.OfType<TriggeredAbility>().Single();
 
         trigger.ActiveZones.Should().BeEquivalentTo(new[] { ZoneType.Battlefield },

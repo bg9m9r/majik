@@ -13,6 +13,7 @@ using Majik.Core.Services;
 using Majik.Core.Zones;
 using Moq;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -36,7 +37,8 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class CrawlingBarrensBinderTests : System.IDisposable
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
     private readonly EmbeddedCardRepository _repo = new();
 
     public CrawlingBarrensBinderTests() => AgentRegistry.Clear();
@@ -49,11 +51,7 @@ public class CrawlingBarrensBinderTests : System.IDisposable
         entity.Should().NotBeNull("Crawling Barrens should exist in the embedded pool");
         var parsed = TypeLineParser.Parse(entity!.TypeLine);
         var land = new Land("Crawling Barrens", parsed.Supertypes, parsed.Subtypes);
-        land.SetOwner(_alice);
-        land.SetController(_alice);
-        land.ActiveEffects = effects;
-        _alice.Zones.Battlefield.AddCard(land);
-        land.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, land);
         LandActivatedAbilityBinder.Bind(land, entity, _alice, effects);
         return land;
     }
@@ -83,7 +81,7 @@ public class CrawlingBarrensBinderTests : System.IDisposable
     [Fact]
     public void CrawlingBarrens_BindsCounterAccumulateConditionalAnimate_NoTap()
     {
-        var effects = new ContinuousEffectsService();
+        var effects = _game.Services.Effects;
         var land = MakeCrawlingBarrens(effects);
 
         var ability = CounterAnimateAbility(land);
@@ -103,7 +101,7 @@ public class CrawlingBarrensBinderTests : System.IDisposable
     [Fact]
     public void Resolve_PutsTwoCounters_ThenAnimatesToElementalZeroZeroBody_WhenAgentSaysYes()
     {
-        var effects = new ContinuousEffectsService();
+        var effects = _game.Services.Effects;
         var land = MakeCrawlingBarrens(effects);
         SetAgentYesNo(true);
 
@@ -129,7 +127,7 @@ public class CrawlingBarrensBinderTests : System.IDisposable
     [Fact]
     public void Resolve_CountersAccumulate_AcrossActivations()
     {
-        var effects = new ContinuousEffectsService();
+        var effects = _game.Services.Effects;
         var land = MakeCrawlingBarrens(effects);
         SetAgentYesNo(true);
 
@@ -145,7 +143,7 @@ public class CrawlingBarrensBinderTests : System.IDisposable
     [Fact]
     public void Resolve_PutsCounters_ButDoesNotAnimate_WhenAgentSaysNo()
     {
-        var effects = new ContinuousEffectsService();
+        var effects = _game.Services.Effects;
         var land = MakeCrawlingBarrens(effects);
         SetAgentYesNo(false);
 
@@ -165,7 +163,7 @@ public class CrawlingBarrensBinderTests : System.IDisposable
     [Fact]
     public void EndOfTurn_LiftsAnimate_ButCountersPersist()
     {
-        var effects = new ContinuousEffectsService();
+        var effects = _game.Services.Effects;
         var land = MakeCrawlingBarrens(effects);
         SetAgentYesNo(true);
 

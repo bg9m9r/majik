@@ -13,6 +13,7 @@ using Majik.Core.Spells;
 using Majik.Core.Zones;
 using Xunit;
 using Creature = Majik.Core.Cards.Creature;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -38,22 +39,21 @@ namespace Majik.Core.Tests.CardData;
 [Trait("Color", "U")]
 public class ArchmageOfRunesTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
-    private static void PutOnBattlefield(Player owner, Card card)
+    private void PutOnBattlefield(Player owner, Card card)
     {
-        owner.Zones.Battlefield.AddCard(card);
-        card.SetZone(ZoneType.Battlefield);
+        _game.Place(owner, card);
     }
 
-    private static void SeedLibrary(Player p, params string[] names)
+    private void SeedLibrary(Player p, params string[] names)
     {
         foreach (var n in names)
         {
             var card = new Instant(n, "1") { Owner = p };
-            p.Zones.Library.AddCard(card);
-            card.SetZone(ZoneType.Library);
+            _game.Place(p, card, ZoneType.Library);
         }
     }
 
@@ -82,7 +82,7 @@ public class ArchmageOfRunesTests
     [Fact]
     public void ArchmageOfRunes_Identity()
     {
-        var c = ArchmageOfRunesFactory.Create(_alice);
+        var c = (Creature)_game.Game.CreateCard(_alice, "Archmage of Runes");
 
         c.Name.Should().Be("Archmage of Runes");
         c.ManaCost.Should().Be("{3}{U}{U}");
@@ -107,7 +107,7 @@ public class ArchmageOfRunesTests
     [Fact]
     public void InstantCast_GenericReducedByOne()
     {
-        var archmage = ArchmageOfRunesFactory.Create(_alice);
+        var archmage = (Creature)_game.Game.CreateCard(_alice, "Archmage of Runes");
         PutOnBattlefield(_alice, archmage);
 
         var cancel = new Instant("Cancel", "{1}{U}{U}");
@@ -124,7 +124,7 @@ public class ArchmageOfRunesTests
     [Fact]
     public void SorceryCast_GenericReducedByOne()
     {
-        var archmage = ArchmageOfRunesFactory.Create(_alice);
+        var archmage = (Creature)_game.Game.CreateCard(_alice, "Archmage of Runes");
         PutOnBattlefield(_alice, archmage);
 
         var sorcery = new Sorcery("Mind Rot", "{2}{B}");
@@ -141,7 +141,7 @@ public class ArchmageOfRunesTests
     [Fact]
     public void CreatureCast_NoReduction()
     {
-        var archmage = ArchmageOfRunesFactory.Create(_alice);
+        var archmage = (Creature)_game.Game.CreateCard(_alice, "Archmage of Runes");
         PutOnBattlefield(_alice, archmage);
 
         var creature = new Creature("Test Beast", "{2}{G}", power: 3, toughness: 3);
@@ -158,9 +158,8 @@ public class ArchmageOfRunesTests
     [Fact]
     public void OffBattlefield_NoReduction()
     {
-        var archmage = ArchmageOfRunesFactory.Create(_alice);
-        _alice.Zones.Hand.AddCard(archmage);
-        archmage.SetZone(ZoneType.Hand);
+        var archmage = (Creature)_game.Game.CreateCard(_alice, "Archmage of Runes");
+        _game.Place(_alice, archmage, ZoneType.Hand);
 
         var sorcery = new Sorcery("Mind Rot", "{2}{B}");
         sorcery.SetOwner(_alice);
@@ -180,11 +179,11 @@ public class ArchmageOfRunesTests
     public void CastInstant_DrawsOne()
     {
         SeedLibrary(_alice, "Top1");
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
 
-        var archmage = ArchmageOfRunesFactory.Create(_alice, bus, triggers);
+        var archmage = (Creature)_game.Game.CreateCard(_alice, "Archmage of Runes");
         PutOnBattlefield(_alice, archmage);
 
         bus.Publish(new SpellCastEvent(NewInstantSpell(_alice)));
@@ -202,11 +201,10 @@ public class ArchmageOfRunesTests
     [Fact]
     public void CastSorcery_TriggerGoesPending()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var triggers = _game.Services.Triggers;
 
-        var archmage = ArchmageOfRunesFactory.Create(_alice, bus, triggers);
+        var archmage = (Creature)_game.Game.CreateCard(_alice, "Archmage of Runes");
         PutOnBattlefield(_alice, archmage);
 
         bus.Publish(new SpellCastEvent(NewSorcerySpell(_alice)));
@@ -218,11 +216,10 @@ public class ArchmageOfRunesTests
     [Fact]
     public void CastCreature_DoesNotTrigger()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var triggers = _game.Services.Triggers;
 
-        var archmage = ArchmageOfRunesFactory.Create(_alice, bus, triggers);
+        var archmage = (Creature)_game.Game.CreateCard(_alice, "Archmage of Runes");
         PutOnBattlefield(_alice, archmage);
 
         bus.Publish(new SpellCastEvent(NewCreatureSpell(_alice)));
@@ -234,11 +231,10 @@ public class ArchmageOfRunesTests
     [Fact]
     public void OpponentCastsInstant_DoesNotTrigger()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var triggers = _game.Services.Triggers;
 
-        var archmage = ArchmageOfRunesFactory.Create(_alice, bus, triggers);
+        var archmage = (Creature)_game.Game.CreateCard(_alice, "Archmage of Runes");
         PutOnBattlefield(_alice, archmage);
 
         bus.Publish(new SpellCastEvent(NewInstantSpell(_bob)));

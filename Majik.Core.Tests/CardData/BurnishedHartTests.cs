@@ -8,6 +8,7 @@ using Majik.Core.Costs;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -29,12 +30,13 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class BurnishedHartTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     [Fact]
     public void BurnishedHart_IsArtifactCreatureElk_AtThree_TwoTwo()
     {
-        var c = BurnishedHartFactory.Create(_alice);
+        var c = (Creature)_game.Game.CreateCard(_alice, "Burnished Hart");
 
         c.Name.Should().Be("Burnished Hart");
         c.ManaCost.Should().Be("{3}");
@@ -56,17 +58,15 @@ public class BurnishedHartTests
         // source-gen routes on the prod GameFacade build threads
         // effects.EventBus so the self-sacrifice publishes
         // PermanentSacrificedEvent (CR 701.16a) — aristocrat-payoff seam.
-        var bus = new global::Majik.Core.Events.EventBus();
-        var effects = new global::Majik.Core.Effects.ContinuousEffectsService(bus);
+        var bus = _game.Services.EventBus;
 
         var captured = new List<global::Majik.Core.Events.PermanentSacrificedEvent>();
         bus.Subscribe<global::Majik.Core.Events.PermanentSacrificedEvent>(captured.Add);
 
-        var built = NamedCardFactory.Create("Burnished Hart", _alice, effects);
+        var built = _game.Game.CreateCard(_alice, "Burnished Hart");
         built.Should().BeOfType<Creature>();
         var hart = (Creature)built;
-        _alice.Zones.Battlefield.AddCard(hart);
-        hart.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, hart);
 
         var sac = hart.Abilities.OfType<ActivatedAbility>().Single();
         sac.Resolve();
@@ -90,7 +90,7 @@ public class BurnishedHartTests
     [Fact]
     public void Hart_HasSingleActivatedAbility_NoManaAbilities()
     {
-        var c = BurnishedHartFactory.Create(_alice);
+        var c = (Creature)_game.Game.CreateCard(_alice, "Burnished Hart");
 
         c.Abilities.OfType<ManaAbility>().Should().BeEmpty();
         c.Abilities.OfType<ActivatedAbility>().Should().HaveCount(1);
@@ -99,7 +99,7 @@ public class BurnishedHartTests
     [Fact]
     public void Ability_HasThreeMana_AndSacrifice_NoTap_NoTargets()
     {
-        var c = BurnishedHartFactory.Create(_alice);
+        var c = (Creature)_game.Game.CreateCard(_alice, "Burnished Hart");
         var ab = c.Abilities.OfType<ActivatedAbility>().Single();
 
         ab.TargetRequests.Should().BeEmpty();
@@ -119,20 +119,15 @@ public class BurnishedHartTests
         var forest = new Land("Forest",
             supertypes: new[] { CardSupertype.Basic },
             subtypes: new[] { CardSubtype.Forest });
-        forest.SetOwner(_alice);
-        _alice.Zones.Library.AddCard(forest);
-        forest.SetZone(ZoneType.Library);
+        _game.Place(_alice, forest, ZoneType.Library);
 
         var island = new Land("Island",
             supertypes: new[] { CardSupertype.Basic },
             subtypes: new[] { CardSubtype.Island });
-        island.SetOwner(_alice);
-        _alice.Zones.Library.AddCard(island);
-        island.SetZone(ZoneType.Library);
+        _game.Place(_alice, island, ZoneType.Library);
 
-        var hart = BurnishedHartFactory.Create(_alice);
-        _alice.Zones.Battlefield.AddCard(hart);
-        hart.SetZone(ZoneType.Battlefield);
+        var hart = (Creature)_game.Game.CreateCard(_alice, "Burnished Hart");
+        _game.Place(_alice, hart);
 
         var ab = hart.Abilities.OfType<ActivatedAbility>().Single();
         ab.Resolve();
@@ -158,13 +153,10 @@ public class BurnishedHartTests
         var forest = new Land("Forest",
             supertypes: new[] { CardSupertype.Basic },
             subtypes: new[] { CardSubtype.Forest });
-        forest.SetOwner(_alice);
-        _alice.Zones.Library.AddCard(forest);
-        forest.SetZone(ZoneType.Library);
+        _game.Place(_alice, forest, ZoneType.Library);
 
-        var hart = BurnishedHartFactory.Create(_alice);
-        _alice.Zones.Battlefield.AddCard(hart);
-        hart.SetZone(ZoneType.Battlefield);
+        var hart = (Creature)_game.Game.CreateCard(_alice, "Burnished Hart");
+        _game.Place(_alice, hart);
 
         var ab = hart.Abilities.OfType<ActivatedAbility>().Single();
         ab.Resolve();
@@ -179,13 +171,10 @@ public class BurnishedHartTests
     {
         // Only a nonbasic in library — must not be picked.
         var bog = new Land("Bojuka Bog");
-        bog.SetOwner(_alice);
-        _alice.Zones.Library.AddCard(bog);
-        bog.SetZone(ZoneType.Library);
+        _game.Place(_alice, bog, ZoneType.Library);
 
-        var hart = BurnishedHartFactory.Create(_alice);
-        _alice.Zones.Battlefield.AddCard(hart);
-        hart.SetZone(ZoneType.Battlefield);
+        var hart = (Creature)_game.Game.CreateCard(_alice, "Burnished Hart");
+        _game.Place(_alice, hart);
 
         var ab = hart.Abilities.OfType<ActivatedAbility>().Single();
         ab.Resolve();
