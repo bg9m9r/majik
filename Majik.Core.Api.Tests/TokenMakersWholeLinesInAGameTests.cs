@@ -119,7 +119,8 @@ public partial class FactorySpellsInAGameTests
     public async Task OrcishBowmasters_AnOpponentsDraws_ExceptTheirFirstInTheirDrawStep()
     {
         var alice = new Seat { Battlefield = ["Orcish Bowmasters"], Hand = ["Opt"], Lands = [CardSubtype.Island] };
-        var bob = new Seat { Hand = ["Opt", "Opt"], Lands = [CardSubtype.Island, CardSubtype.Island] };
+        // Auto-pay taps one land per Opt: mana left over would empty with the step (CR 500.4).
+        var bob = new Seat { Hand = ["Opt", "Opt"], Lands = [CardSubtype.Island, CardSubtype.Island], AutoPay = true };
         var t = Build(alice, bob);
         bool BobsDrawStep() => t.Facade.ActivePlayerId == t.Bob.Id && t.Facade.CurrentPhase == StepStateType.Draw;
         bool BobsMain() => t.Facade.ActivePlayerId == t.Bob.Id && t.Facade.CurrentPhase == StepStateType.PreCombatMain;
