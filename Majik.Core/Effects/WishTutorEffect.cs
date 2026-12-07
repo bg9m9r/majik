@@ -227,7 +227,7 @@ public sealed class WishTutorEffect
         }
 
         // CR 701.20 — shown to every player before it moves.
-        if (Reveals) caster.Game?.EventBus.Publish(new CardRevealedEvent(pick, caster, ZoneType.Sideboard, "wish"));
+        if (Reveals) caster.Game?.Services.EventBus.Publish(new CardRevealedEvent(pick, caster, ZoneType.Sideboard, "wish"));
 
         // Move sideboard → hand. Wishboard cards have no engine event
         // bus subscriber chain to honour (CR 408 — outside the game is

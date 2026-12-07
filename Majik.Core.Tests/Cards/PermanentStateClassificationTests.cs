@@ -38,7 +38,7 @@ public class PermanentStateClassificationTests
         "Card.PrintedKickerCost", "Card.PrintedSpectacleCost", "Card.PrintedSuspend", "Card.MiracleCost",
         "Card.Intensity", "Card._zone", "Card.ZoneChangeCount", "Card.ZoneChanged", "Card.HeldBy",
         "Card._commitDepth", "Card._keepsIdentity",
-        "Creature._basePower", "Creature._baseToughness", "Creature._definedPowerToughness",
+        "Creature._basePower", "Creature._baseToughness", "Creature._definedPowerToughness", "Creature._powerToughnessModifier",
         "Creature.IsCommander", "Planeswalker.StartingLoyalty", "ManifestedCreature.UnderlyingCard",
         "Permanent.IsToken", "Permanent.ActiveEffects", "Permanent.AdditionalLandPlaysGranted",
         "Permanent._faceDownIntrinsicAbilities",

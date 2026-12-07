@@ -33,7 +33,7 @@ public sealed class GameDriver
     private readonly ZoneService _zoneService;
     private readonly TriggerManager _triggerManager;
     private readonly Majik.Core.Effects.ContinuousEffectsService? _continuousEffects;
-    private readonly ExtraTurnQueue _extraTurns = new();
+    private readonly ExtraTurnQueue _extraTurns;
 
     // Determinism (PLAN 08 prerequisite): the per-game monotonic logical clock
     // that assigns ORDER-DETERMINING timestamps (trigger APNAP, layer ordering,
@@ -60,7 +60,7 @@ public sealed class GameDriver
     // TurnDriver consumes a pending grant at the controlled player's
     // turn-start and the ControlAware agent map reroutes that player's
     // decisions to the controller for the turn.
-    private readonly Majik.Core.Players.ControlPlayerRegistry _controlPlayers = new();
+    private readonly Majik.Core.Players.ControlPlayerRegistry _controlPlayers;
 
     /// <summary>Effects that grant an extra turn enqueue here; the loop
     /// consults this before round-robin advancement.</summary>
@@ -82,6 +82,34 @@ public sealed class GameDriver
     /// registry while the game runs; null installs a fresh one.</summary>
     private readonly Majik.Core.Combat.AttackRestrictionRegistry? _attackRestrictions;
 
+    /// <summary>The driver of <paramref name="game"/>: every service is the
+    /// game's own. <paramref name="turnOrder"/> is the game's players, first
+    /// player first.</summary>
+    internal GameDriver(
+        Game game,
+        IReadOnlyList<Player> turnOrder,
+        IReadOnlyDictionary<Player, IPlayerAgent> agents,
+        Majik.Core.Random.GameRandom? rng = null,
+        Func<Player, IAutoPassPrefsView?>? autoPassPrefsProvider = null,
+        Func<GameContext, bool>? isPassOnlyDeadWindow = null,
+        Func<DateTime>? clock = null,
+        ILogicalClock? logicalClock = null,
+        IDeterministicIdSource? idSource = null)
+        : this(turnOrder, agents,
+            game.Services.Stack, game.Services.Zones, game.Services.Triggers, game.Services.Resolver,
+            game.Services.StateBasedActions, game.Services.Priority, game.Services.Combat,
+            game.Services.ControlPlayers, game.Services.ExtraTurns,
+            rng, game.Services.EventBus,
+            // Without card data there is no resolver, and an instant or sorcery
+            // is rotated back into hand instead of cast.
+            Majik.Core.CardData.SpellDefinitionResolverFactory.Create(game.Services.Cards, game.Services),
+            game.Services.Effects, game.Services.LandDrops,
+            autoPassPrefsProvider, isPassOnlyDeadWindow, clock, logicalClock, idSource)
+    {
+    }
+
+    /// <summary>A driver over services assembled by hand (unit harnesses); a
+    /// game is driven through the <see cref="Game"/> constructor.</summary>
     public GameDriver(
         IReadOnlyList<Player> players,
         IReadOnlyDictionary<Player, IPlayerAgent> agents,
@@ -102,7 +130,38 @@ public sealed class GameDriver
         Func<DateTime>? clock = null,
         ILogicalClock? logicalClock = null,
         IDeterministicIdSource? idSource = null)
+        : this(players, agents, stack, zoneService, triggerManager, stackResolver, stateBasedActions,
+            priorityManager, combatFlow, new Majik.Core.Players.ControlPlayerRegistry(), new ExtraTurnQueue(),
+            rng, eventBus, spellDefinitionResolver, continuousEffects, landDropTracker,
+            autoPassPrefsProvider, isPassOnlyDeadWindow, clock, logicalClock, idSource)
     {
+    }
+
+    private GameDriver(
+        IReadOnlyList<Player> players,
+        IReadOnlyDictionary<Player, IPlayerAgent> agents,
+        Majik.Core.Stack.Stack stack,
+        ZoneService zoneService,
+        TriggerManager triggerManager,
+        StackResolver stackResolver,
+        StateBasedActions stateBasedActions,
+        PriorityManager priorityManager,
+        CombatFlow combatFlow,
+        Majik.Core.Players.ControlPlayerRegistry controlPlayers,
+        ExtraTurnQueue extraTurns,
+        Majik.Core.Random.GameRandom? rng,
+        Majik.Core.Events.IEventBus? eventBus,
+        Func<Majik.Core.Cards.ICard, Player, Majik.Core.Stack.Stack?, SpellDefinition?>? spellDefinitionResolver,
+        Majik.Core.Effects.ContinuousEffectsService? continuousEffects,
+        LandDropTracker? landDropTracker,
+        Func<Player, IAutoPassPrefsView?>? autoPassPrefsProvider,
+        Func<GameContext, bool>? isPassOnlyDeadWindow,
+        Func<DateTime>? clock,
+        ILogicalClock? logicalClock,
+        IDeterministicIdSource? idSource)
+    {
+        _controlPlayers = controlPlayers;
+        _extraTurns = extraTurns;
         _players = players ?? throw new ArgumentNullException(nameof(players));
         _attackRestrictions = combatFlow.AttackRestrictions;
         // Determinism (PLAN 08 prerequisite): own a logical clock for the game.

@@ -54,7 +54,7 @@ public class WishRevealTests : IDisposable
     public void ACardFromOutsideTheGame_IsRevealedOnlyWhenThePrintedTextSaysSo(string wish, bool reveals)
     {
         var services = GameServices.Scratch();
-        _alice.AttachGame(services);
+        _ = new Majik.Core.Game.Game([_alice], services, new GameOptions());
         var seen = new List<CardRevealedEvent>();
         services.EventBus.Subscribe<CardRevealedEvent>(seen.Add);
         var card = (Card)Eligible(wish);

@@ -52,11 +52,8 @@ namespace Majik.Core.CardData.Factories;
 ///   graveyard at resolution (CR 603.6d / CR 608.2), then moves it to the
 ///   battlefield, stamps a <see cref="CounterType.PlusOnePlusOne"/> counter
 ///   (CR 614 — "with a +1/+1 counter on it" is part of the same event so the
-///   counter is placed as it enters), and splices it into the in-progress
-///   combat tapped and attacking the current defender via
-///   <see cref="CombatManager.AddTappedAndAttackingToken"/> (CR 508.3 — enters
-///   tapped; CR 508.4 — attacking). Same combat-splice path Kari Zev uses for
-///   Ragavan; here the returned card is a real card rather than a token.
+///   counter is placed as it enters), tapped and attacking
+///   (<see cref="EntersAttacking.PutAsync"/>, CR 508.4).
 ///
 /// ## Deferred (v1 gaps)
 /// - <b>"you may pay {R}{R}"</b> — the optional mana cost is auto-paid at v1
@@ -64,11 +61,6 @@ namespace Majik.Core.CardData.Factories;
 ///   of its "you may return"). The whole ability still no-ops when fewer than
 ///   three creatures attack. A real pay-or-decline prompt arrives with the
 ///   agent-mana-payment surface.
-/// - <b>No-combat fallback</b> — when <paramref name="combat"/> is null
-///   (dispatcher / shape tests) the Chick still returns to the battlefield
-///   with its counter, just untapped and not attacking (the "tapped and
-///   attacking" fidelity requires a live combat to splice into). Same posture
-///   as <see cref="KariZevSkyshipRaiderFactory"/>.
 /// </summary>
 [CardName("Phoenix Chick")]
 public static class PhoenixChickFactory
@@ -88,7 +80,7 @@ public static class PhoenixChickFactory
     /// to.
     /// </summary>
     public static Creature Create(Player owner)
-        => Create(owner, triggers: null, combat: null);
+        => Create(owner, triggers: null);
 
     /// <summary>
     /// Construct Phoenix Chick with optional runtime services.
@@ -97,10 +89,7 @@ public static class PhoenixChickFactory
     /// <param name="triggers">When supplied, the graveyard attack trigger is
     /// registered so an <see cref="AttackersDeclaredEvent"/> for the owner's
     /// 3+-creature attack lands it on the stack automatically.</param>
-    /// <param name="combat">When supplied, the returned Chick is spliced into
-    /// the in-progress combat tapped and attacking
-    /// (<see cref="CombatManager.AddTappedAndAttackingToken"/>).</param>
-    public static Creature Create(Player owner, TriggerManager? triggers, CombatManager? combat)
+    public static Creature Create(Player owner, TriggerManager? triggers)
     {
         ArgumentNullException.ThrowIfNull(owner);
 
@@ -128,7 +117,7 @@ public static class PhoenixChickFactory
         // counter on it." Graveyard-resident attack-declared trigger.
         var returnEffect = new Effect(
             $"{CardName}: return from graveyard tapped & attacking with a +1/+1 counter (CR 508.1f)",
-            () => ResolveReturn(card, owner, combat));
+            ctx => ResolveReturnAsync(ctx, card, owner));
 
         var trigger = new TriggeredAbility(
             source: card,
@@ -178,7 +167,7 @@ public static class PhoenixChickFactory
     /// at resolution (CR 603.6d / CR 608.2) and no-ops if the Chick has moved.
     /// The "you may pay {R}{R}" cost is auto-paid at v1 (see class remarks).
     /// </summary>
-    private static void ResolveReturn(Creature card, Player owner, CombatManager? combat)
+    private static async ValueTask ResolveReturnAsync(ResolutionContext ctx, Creature card, Player owner)
     {
         var controller = card.Controller ?? owner;
 
@@ -187,19 +176,16 @@ public static class PhoenixChickFactory
         if (card.Zone != ZoneType.Graveyard) return;
         if (!owner.Zones.Graveyard.GetCards().Contains(card)) return;
 
-        // Move graveyard → battlefield (the card's owner owns the graveyard;
-        // it enters under its controller).
-        owner.Zones.Graveyard.RemoveCard(card);
-        controller.Zones.Battlefield.AddCard(card);
-        card.SetZone(ZoneType.Battlefield);
-        card.SetController(controller);
+        // Graveyard → battlefield, tapped and attacking (CR 508.4).
+        await EntersAttacking.PutAsync(ctx, card, () =>
+        {
+            owner.Zones.Graveyard.RemoveCard(card);
+            controller.Zones.Battlefield.AddCard(card);
+            card.SetZone(ZoneType.Battlefield);
+            card.SetController(controller);
 
-        // CR 614 — "with a +1/+1 counter on it." Placed as it enters.
-        card.Counters.Add(CounterType.PlusOnePlusOne, 1);
-
-        // CR 508.3 — enters tapped; CR 508.4 — attacking the current defender.
-        // No-combat fallback: when no combat is live the Chick stays on the
-        // battlefield untapped and not attacking.
-        combat?.AddTappedAndAttackingToken(card);
+            // CR 614 — "with a +1/+1 counter on it." Placed as it enters.
+            card.Counters.Add(CounterType.PlusOnePlusOne, 1);
+        }).ConfigureAwait(false);
     }
 }

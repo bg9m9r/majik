@@ -25,7 +25,7 @@ public partial class FactorySpellsInAGameTests
     [Fact]
     public async Task Skullcrack_StopsASpellsLifeGain_ThisTurnOnly()
     {
-        var alice = new Seat { Hand = ["Skullcrack", "Sacred Nectar", "Sacred Nectar"], Lands = [CardSubtype.Mountain, CardSubtype.Mountain, .. Nectar] };
+        var alice = new Seat { Hand = ["Skullcrack", "Sacred Nectar", "Sacred Nectar"], Lands = [CardSubtype.Mountain, CardSubtype.Mountain, .. Nectar], AutoPay = true };
         var bob = new Seat();
         var t = Build(alice, bob);
         await Play(t, alice, bob, 3, 0,

@@ -73,7 +73,6 @@ public sealed class BuildTimeServiceCaptureGuardTests(ITestOutputHelper output)
         ["GoryosVengeanceFactory.cs"] = (2, "Splice delegate (controller => ..) has no resolution context (#4165)"),
         ["InnkeepersTalentFactory.cs"] = (1, "Class level-up callback OnLevelUp(from, to) has no resolution context (#4165)"),
         ["KaldraCompleatFactory.cs"] = (1, "Granted-ability factory (abilityFactory: bearer => ..) has no resolution context (#4165)"),
-        ["KariZevSkyshipRaiderFactory.cs"] = (1, "Helper: receives the service as a parameter at resolution; its handler unsubscribes from the bus it subscribed on (correct; #4165)"),
         ["KeywordBinder.cs"] = (1, "A LINQ predicate run at build in a binder given the live game's services, not an effect body (correct; #4165)"),
         ["MaraudingMakoFactory.cs"] = (2, "Event subscription made at build on the captured bus (#4165)"),
         ["PayUnlessCounterRider.cs"] = (1, "Passes the stack to OracleSpellBinder.LiveStack(stack, ctx, ..), which returns the resolving game's (correct; #4187)"),

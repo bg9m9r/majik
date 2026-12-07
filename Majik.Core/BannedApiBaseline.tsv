@@ -779,7 +779,6 @@ Player.GainLife(int)	CardData/Factories/KambalConsulOfAllocationFactory.cs	1
 Player.LoseLife(int)	CardData/Factories/KambalConsulOfAllocationFactory.cs	1
 ICard.HasType(CardType)	CardData/Factories/KappaCannoneerFactory.cs	1
 ICard.HasType(CardType)	CardData/Factories/KarnLegacyReforgedFactory.cs	3
-Card.HasType(CardType)	CardData/Factories/KarnScionOfUrzaFactory.cs	1
 Card.HasType(CardType)	CardData/Factories/KarnTheGreatCreatorFactory.cs	4
 Card.HasType(CardType)	CardData/Factories/KatakiWarsWageFactory.cs	1
 Player.GainLife(int)	CardData/Factories/KayasGuileFactory.cs	1
@@ -827,7 +826,6 @@ Permanent.Untap()	CardData/Factories/KothOfTheHammerFactory.cs	1
 class test: Land	CardData/Factories/KothOfTheHammerFactory.cs	2
 ICard.HasSubtype(CardSubtype)	CardData/Factories/KozileksReturnFactory.cs	1
 ICard.HasType(CardType)	CardData/Factories/KozileksReturnFactory.cs	1
-ICard.HasType(CardType)	CardData/Factories/KrangMasterMindFactory.cs	1
 ICard.HasType(CardType)	CardData/Factories/KraulHarpoonerFactory.cs	1
 Card.HasSubtype(CardSubtype)	CardData/Factories/KrenkoBaronOfTinStreetFactory.cs	1
 CounterCollection.Add(CounterType, int)	CardData/Factories/KrenkoBaronOfTinStreetFactory.cs	1
@@ -1471,7 +1469,6 @@ ICard.HasType(CardType)	CardData/Factories/SurgicalExtractionFactory.cs	1
 Card.HasType(CardType)	CardData/Factories/SurrakElusiveHunterFactory.cs	1
 ICard.HasType(CardType)	CardData/Factories/SurrakElusiveHunterFactory.cs	1
 class test: Creature	CardData/Factories/SurrakElusiveHunterFactory.cs	2
-ICard.HasType(CardType)	CardData/Factories/SvogthosTheRestlessTombFactory.cs	1
 Card.HasSubtype(CardSubtype)	CardData/Factories/SvyelunOfSeaAndSkyFactory.cs	2
 class test: Creature	CardData/Factories/SvyelunOfSeaAndSkyFactory.cs	2
 ICard.HasType(CardType)	CardData/Factories/SwanSongFactory.cs	3
@@ -1774,7 +1771,7 @@ ICard.CardTypes	CardData/MDFCs/MdfcState.cs	1
 ICard.Subtypes	CardData/MDFCs/MdfcState.cs	1
 Card.HasType(CardType)	CardData/ManlandBinder.cs	1
 CounterCollection.Add(CounterType, int)	CardData/ManlandBinder.cs	2
-ICard.HasType(CardType)	CardData/ManlandBinder.cs	3
+ICard.HasType(CardType)	CardData/ManlandBinder.cs	2
 Permanent.Untap()	CardData/ManlandBinder.cs	1
 Player.GainLife(int)	CardData/ManlandBinder.cs	1
 Player.LoseLife(int)	CardData/ManlandBinder.cs	1
@@ -1897,7 +1894,6 @@ Creature.BaseToughness	CardData/SpellTemplates/Templates/Tokens/PopulateTemplate
 class test: Creature	CardData/SpellTemplates/Templates/Tokens/PopulateTemplate.cs	1
 ICard.HasSubtype(CardSubtype)	CardData/SubtypeEntersTappedBinder.cs	1
 ICard.HasType(CardType)	CardData/VanillaShellClassifier.cs	2
-Permanent.Tap()	CardData/Vehicles/CrewAction.cs	1
 ICard.HasType(CardType)	Cards/BasicLand.cs	1
 class test: Planeswalker	Cards/Card.cs	1
 ICard.CardTypes	Cards/CharacteristicPowerToughness.cs	1
@@ -1954,7 +1950,6 @@ Card.HasSubtype(CardSubtype)	Costs/PrintedAdditionalCosts.cs	1
 Fx.PlaceCounter(Permanent, CounterType, int)	Costs/PrintedAdditionalCosts.cs	1
 ICard.HasSubtype(CardSubtype)	Costs/PrintedAdditionalCosts.cs	1
 ICard.HasType(CardType)	Costs/PrintedAdditionalCosts.cs	2
-Permanent.Tap()	Costs/PrintedAdditionalCosts.cs	1
 class test: Creature	Costs/PrintedAdditionalCosts.cs	1
 CounterCollection.Remove(CounterType, int)	Costs/RemoveChargeCounterCost.cs	1
 CounterCollection.Remove(CounterType, int)	Costs/RemovePlusOnePlusOneCounterCost.cs	1
@@ -1983,25 +1978,15 @@ ICard.HasSubtype(CardSubtype)	Costs/SpliceOntoArcaneCost.cs	2
 CounterCollection.Add(CounterType, int)	Costs/SuspendedCardRegistry.cs	1
 CounterCollection.Remove(CounterType, int)	Costs/SuspendedCardRegistry.cs	1
 Card.HasSubtype(CardSubtype)	Costs/TapAdvisorsYouControlCost.cs	1
-Permanent.Tap()	Costs/TapAdvisorsYouControlCost.cs	1
 class test: Creature	Costs/TapAdvisorsYouControlCost.cs	1
 Card.HasType(CardType)	Costs/TapAnotherUntappedArtifactCost.cs	1
-Permanent.Tap()	Costs/TapAnotherUntappedArtifactCost.cs	1
-class test: Creature	Costs/TapAnotherUntappedArtifactCost.cs	1
-Permanent.Tap()	Costs/TapAnotherUntappedCreatureCost.cs	1
-class test: Creature	Costs/TapAnotherUntappedCreatureCost.cs	2
+class test: Creature	Costs/TapAnotherUntappedCreatureCost.cs	1
 Card.HasSubtype(CardSubtype)	Costs/TapElvesYouControlCost.cs	1
-Permanent.Tap()	Costs/TapElvesYouControlCost.cs	1
 class test: Creature	Costs/TapElvesYouControlCost.cs	1
 Card.HasSubtype(CardSubtype)	Costs/TapSpiritsYouControlCost.cs	1
-Permanent.Tap()	Costs/TapSpiritsYouControlCost.cs	1
 class test: Creature	Costs/TapSpiritsYouControlCost.cs	1
 Card.HasType(CardType)	Costs/TapTwoUntappedArtifactsCost.cs	1
-Permanent.Tap()	Costs/TapTwoUntappedArtifactsCost.cs	1
-Card.HasType(CardType)	Costs/TapUntappedArtifactsOrCreaturesCost.cs	2
-Permanent.Tap()	Costs/TapUntappedArtifactsOrCreaturesCost.cs	1
-Permanent.Tap()	Costs/TapWhiteCreaturesAdditionalCost.cs	1
-class test: Creature	Costs/TapWhiteCreaturesAdditionalCost.cs	2
+Card.HasType(CardType)	Costs/TapUntappedArtifactsOrCreaturesCost.cs	1
 ICard.HasType(CardType)	Effects/ArchonOfEmeriaLandsEnterTappedEffect.cs	1
 ICard.HasType(CardType)	Effects/AuthorityOfTheConsulsEntersTappedEffect.cs	1
 ICard.HasSubtype(CardSubtype)	Effects/ChooseCreatureTypeReplacement.cs	2
@@ -2052,7 +2037,6 @@ ICard.HasType(CardType)	Effects/SpelunkingLandsEnterUntappedEffect.cs	1
 ICard.HasType(CardType)	Effects/StaticActivationRestriction.cs	2
 ICard.HasType(CardType)	Effects/ThaliaHereticCatharEntersTappedEffect.cs	2
 Card.HasSubtype(CardSubtype)	Effects/UntapStepRestrictions.cs	1
-class test: Creature	Effects/VehicleCrewEffect.cs	1
 class test: Creature	Effects/WhileControllersTurnKeywordStaticEffect.cs	1
 ICard.HasType(CardType)	Effects/WishTutorEffect.cs	5
 ICard.HasType(CardType)	Effects/ZeroEquipCostEffect.cs	1

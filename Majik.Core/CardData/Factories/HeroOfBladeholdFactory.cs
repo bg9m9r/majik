@@ -41,41 +41,20 @@ namespace Majik.Core.CardData.Factories;
 ///   <c>ICard.Abilities</c> reflects the printed Battle cry line and Scryfall
 ///   keyword parsing matches.
 /// - <b>"Whenever this creature attacks, create two 1/1 white Soldier
-///   creature tokens that are tapped and attacking" (CR 508.3g)</b> — a
-///   second <see cref="Triggers.OnAttackSelf"/> trigger that creates two
-///   1/1 white Soldier tokens via
-///   <see cref="TokenFactory.CreateOnBattlefield"/> and splices each into
-///   the in-progress combat as a token that is already tapped and attacking
-///   the same defender as Hero, via
-///   <see cref="CombatManager.AddTappedAndAttackingToken"/> (CR 508.3 —
-///   enters tapped; CR 508.4 — attacking the same player / planeswalker).
-///   Because the tokens are "put onto the battlefield attacking" rather than
-///   "declared" as attackers, they do NOT re-trigger Hero's own attack
-///   triggers (CR 508.3g). The two attack triggers are independent (the card
-///   has two separate "whenever this attacks" abilities) — both fire off the
-///   one <see cref="CreatureAttacksEvent"/>.
+///   creature tokens that are tapped and attacking" (CR 508.4)</b> — a
+///   second <see cref="Triggers.OnAttackSelf"/> trigger through
+///   <see cref="EntersAttacking"/>. The tokens were never declared, so they do
+///   not trigger "whenever a creature attacks". Both attack triggers fire off
+///   the one <see cref="CreatureAttacksEvent"/>.
 ///
 /// ## Ordering note (CR 603.3b)
-/// The two attack triggers are independent objects; their controller orders
-/// them on the stack. The printed Soldier tokens are created tapped and
-/// attacking, but the comprehensive-rules interaction (do the new tokens get
-/// the battle-cry +1/+0?) depends on order. In practice the battle-cry pump
-/// reads the attacker snapshot at its own resolution; the two new Soldiers
-/// are "put onto the battlefield attacking" by the token trigger and were
-/// never "declared as attackers". To keep observably-correct semantics and
-/// avoid double-pumping decisions that depend on stack order, the battle-cry
-/// effect pumps every OTHER creature in the live attacker snapshot at its
-/// resolution. Whether the Soldiers are pumped therefore tracks which trigger
-/// resolves first — matching real MTG, where the active player chooses the
-/// order. v1 does not force a particular order.
+/// The controller orders the two triggers. Battle cry pumps the creatures
+/// attacking as it resolves, so the new Soldiers get +1/+0 only when the token
+/// trigger resolves first.
 ///
 /// ## Source closure injection
-/// Same shape as <see cref="GoblinPiledriverFactory"/> — when
-/// <paramref name="attackingCreaturesSource"/> is null the battle-cry pump
-/// is a no-op (the token rider still runs). When <paramref name="combat"/>
-/// is null the tokens still enter the battlefield (untapped, not attacking)
-/// — the "tapped and attacking" fidelity requires a live combat to splice
-/// into (same no-combat fallback as <see cref="VoiceOfVictoryFactory"/>).
+/// <paramref name="attackingCreaturesSource"/> defaults to the game's combat
+/// (<see cref="LiveCombat.AttackingCreatures"/>).
 /// </summary>
 [CardName("Hero of Bladehold")]
 public static class HeroOfBladeholdFactory
@@ -92,12 +71,11 @@ public static class HeroOfBladeholdFactory
 
     /// <summary>
     /// Construct Hero of Bladehold with no live runtime wiring. Both attack
-    /// triggers are attached to the card shape; battle cry is a no-op (no
-    /// attackers source) and the token rider creates plain battlefield tokens
-    /// (no combat splice). Suitable for dispatcher / shape tests.
+    /// triggers are attached to the card shape but not registered. Suitable for
+    /// dispatcher / shape tests.
     /// </summary>
     public static Creature Create(Player owner)
-        => Create(owner, triggers: null, combat: null, attackingCreaturesSource: null);
+        => Create(owner, triggers: null, attackingCreaturesSource: null);
 
     /// <summary>
     /// Construct Hero of Bladehold with optional runtime services.
@@ -106,16 +84,12 @@ public static class HeroOfBladeholdFactory
     /// <param name="triggers">When supplied, both attack triggers are
     /// registered so a <see cref="CreatureAttacksEvent"/> for Hero lands them
     /// on the stack automatically.</param>
-    /// <param name="combat">When supplied, the Soldier tokens are spliced into
-    /// the in-progress combat tapped and attacking
-    /// (<see cref="CombatManager.AddTappedAndAttackingToken"/>).</param>
     /// <param name="attackingCreaturesSource">Closure returning the current
     /// attacker creature list, called at battle-cry resolution. May be null —
-    /// the battle-cry pump is then a no-op.</param>
+    /// null reads the game's combat.</param>
     public static Creature Create(
         Player owner,
         TriggerManager? triggers,
-        CombatManager? combat,
         Func<IReadOnlyList<Creature>>? attackingCreaturesSource)
     {
         // #4218 — attackers are read from the game's combat as the trigger
@@ -173,7 +147,7 @@ public static class HeroOfBladeholdFactory
         // Soldier creature tokens that are tapped and attacking."
         var tokenEffect = new Effect(
             $"{CardName}: create {TokenCount} tapped & attacking 1/1 white Soldiers",
-            () => ResolveTokenRider(card, owner, combat));
+            ctx => ResolveTokenRiderAsync(ctx, card, owner));
 
         var tokenTrigger = new TriggeredAbility(
             source: card,
@@ -188,16 +162,10 @@ public static class HeroOfBladeholdFactory
         return card;
     }
 
-    /// <summary>
-    /// CR 508.3g — create two 1/1 white Soldier tokens and splice each into
-    /// the in-progress combat tapped and attacking the same defender as Hero.
-    /// When no combat is live the tokens enter the battlefield untapped (the
-    /// "tapped and attacking" fidelity requires a combat to splice into).
-    /// </summary>
-    private static void ResolveTokenRider(Creature source, Player owner, CombatManager? combat)
+    /// <summary>"Create two 1/1 white Soldier creature tokens that are tapped
+    /// and attacking" (CR 508.4, through <see cref="EntersAttacking"/>).</summary>
+    private static async ValueTask ResolveTokenRiderAsync(ResolutionContext ctx, Creature source, Player owner)
     {
-        var controller = source.Controller ?? owner;
-
         // CR 111.4 — two 1/1 white Soldier creature tokens.
         var spec = new TokenFactory.TokenSpec(
             Name: "Soldier",
@@ -207,14 +175,7 @@ public static class HeroOfBladeholdFactory
             Keywords: null,
             Colors: new[] { ManaColor.White });
 
-        for (int i = 0; i < TokenCount; i++)
-        {
-            var token = TokenFactory.CreateOnBattlefield(spec, controller);
-
-            // CR 508.3g — splice the token into the in-progress combat as a
-            // tapped and attacking token. When no combat is live the token
-            // stays on the battlefield untapped (no-combat fallback).
-            combat?.AddTappedAndAttackingToken(token);
-        }
+        await EntersAttacking.CreateTokensAsync(ctx, source.Controller ?? owner, spec, TokenCount)
+            .ConfigureAwait(false);
     }
 }

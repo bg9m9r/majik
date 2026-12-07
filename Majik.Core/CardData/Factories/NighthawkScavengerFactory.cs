@@ -74,7 +74,7 @@ public static class NighthawkScavengerFactory
     /// Compute the CDA power: <c>1 + (distinct <see cref="CardType"/> count
     /// across the supplied opponents'-graveyard cards)</c>. Pure helper
     /// exposed for tests; mirrors the closure baked into the live
-    /// <see cref="CdaPowerToughnessEffect"/>.
+    /// <see cref="CharacteristicPowerToughness"/>.
     /// </summary>
     public static int ComputePower(IEnumerable<ICard> opponentGraveyardCards)
     {

@@ -65,6 +65,20 @@ public class Creature : Permanent
         ActiveEffects?.BumpGeneration();
     }
 
+    private PowerToughnessModifier? _powerToughnessModifier;
+
+    /// <summary>CR 613.4c — this creature's own "gets +N/+N" static ability;
+    /// null when it has none, and while a back face is up (CR 712.8e).</summary>
+    public PowerToughnessModifier? PowerToughnessModifier =>
+        UpBackFace is null ? _powerToughnessModifier : null;
+
+    /// <summary>Give this creature its own power and toughness modifying ability.</summary>
+    public void DefinePowerToughnessModifier(PowerToughnessModifier ability)
+    {
+        _powerToughnessModifier = ability ?? throw new ArgumentNullException(nameof(ability));
+        ActiveEffects?.BumpGeneration();
+    }
+
     /// <summary>
     /// The current power of the creature (base + effects).
     /// </summary>
@@ -96,6 +110,7 @@ public class Creature : Permanent
         _basePower = src._basePower;
         _baseToughness = src._baseToughness;
         _definedPowerToughness = src._definedPowerToughness;
+        _powerToughnessModifier = src._powerToughnessModifier;
         IsCommander = src.IsCommander;
     }
 
@@ -114,7 +129,7 @@ public class Creature : Permanent
         if (IsFaceDown) return 2;
         // CR 604.3 — off the battlefield only the card's own ability applies.
         if (CharacteristicPowerToughness is not null && Zone != ZoneType.Battlefield) return DefinedPower();
-        if (ActiveEffects == null) return DefinedPower() + CounterPowerShift();
+        if (ActiveEffects == null) return DefinedPower() + OwnShift(PowerToughnessModifier?.Power) + CounterPowerShift();
         // Hot path — the scalar P/T cache returns an int with ZERO heap
         // allocation on a cache hit (no layered clone, no HashSets). See
         // ContinuousEffectsService.ComputePowerToughness.
@@ -127,7 +142,7 @@ public class Creature : Permanent
     {
         if (IsFaceDown) return 2;
         if (CharacteristicPowerToughness is not null && Zone != ZoneType.Battlefield) return DefinedToughness();
-        if (ActiveEffects == null) return DefinedToughness() + CounterToughnessShift();
+        if (ActiveEffects == null) return DefinedToughness() + OwnShift(PowerToughnessModifier?.Toughness) + CounterToughnessShift();
         // Hot path — see GetPower / ComputePowerToughness (zero-alloc on hit).
         return ActiveEffects.ComputePowerToughness(this).Toughness;
     }
@@ -141,6 +156,13 @@ public class Creature : Permanent
         CharacteristicPowerToughness?.Toughness is { } value && CharacteristicContext.For(this) is { } ctx
             ? value(ctx)
             : BaseToughness;
+
+    // CR 613.4c — with no layer system wired, the own "gets +N/+N" ability
+    // still functions on the battlefield (CR 113.6).
+    private int OwnShift(Func<CharacteristicContext, int>? value) =>
+        value is not null && Zone == ZoneType.Battlefield && CharacteristicContext.For(this) is { } ctx
+            ? value(ctx)
+            : 0;
 
     // CR 613.4c — counters that change power and toughness apply with no
     // layer system wired too (a token created by an effect, such as an

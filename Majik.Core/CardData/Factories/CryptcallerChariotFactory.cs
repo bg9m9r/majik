@@ -40,8 +40,7 @@ namespace Majik.Core.CardData.Factories;
 /// - <b>5/5 Artifact — Vehicle at {3}{B} with Menace.</b> The Vehicle shell
 ///   is a <see cref="Creature"/> with <see cref="CardType.Artifact"/>
 ///   additively stamped (CR 301.1 / 302.1 — the "Artifact Vehicle" pattern,
-///   so <c>BasePower</c>/<c>BaseToughness</c> = 5/5 flow through
-///   <see cref="CardData.Vehicles.CrewAction"/>). Menace (CR 702.111) is a
+///   so <c>BasePower</c>/<c>BaseToughness</c> = 5/5). Menace (CR 702.111) is a
 ///   <see cref="KeywordAbility"/> marker minted by the JSON loader and read
 ///   by <see cref="Combat.CombatAbilities.HasMenace"/> once the vehicle is
 ///   crewed into a creature.
@@ -72,11 +71,9 @@ namespace Majik.Core.CardData.Factories;
 ///   <para><b>Tapped.</b> Each minted Zombie is tapped on entry (CR 111.6 —
 ///   "create that many tapped … tokens") via <see cref="Permanent.Tap()"/>.</para>
 ///
-/// - <b>Crew 2</b> (CR 702.122): surfaced via <see cref="CrewCost"/> so
-///   callers route through <see cref="CardData.Vehicles.CrewAction.Crew"/>
-///   (same structural-data shape as <see cref="EsikasChariotFactory"/> — no
-///   activated-ability surface yet; the engine's <c>CrewAction</c> is
-///   invoked directly by tests / bots).
+/// - <b>Crew 2</b> (CR 702.122): <see cref="CrewCost"/>, paid through the
+///   activated ability <see cref="Majik.Core.Keywords.CrewAndSaddle"/> adds
+///   from the printed keyword line (<c>KeywordBinder</c>).
 ///
 /// ## Wiring overloads
 ///
@@ -101,10 +98,10 @@ public static class CryptcallerChariotFactory
     /// <summary>Crew cost (CR 702.122) — total tapped power ≥ 2 crews it.</summary>
     public const int CrewCost = 2;
 
-    /// <summary>Vehicle base power, shipped through VehicleCrewEffect once crewed.</summary>
+    /// <summary>Vehicle base power.</summary>
     public const int VehiclePower = 5;
 
-    /// <summary>Vehicle base toughness, shipped through VehicleCrewEffect once crewed.</summary>
+    /// <summary>Vehicle base toughness.</summary>
     public const int VehicleToughness = 5;
 
     /// <summary>Each discarded card mints one tapped 2/2 black Zombie (CR 603.1).</summary>

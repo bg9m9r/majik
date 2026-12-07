@@ -45,7 +45,10 @@ public static class TokenFactory
         IReadOnlyList<ManaColor>? Colors = null,
         // CR 111.4 / 604.3 — "with 'This token's power and toughness are each
         // equal to …'", and a copy of an object that has such an ability.
-        CharacteristicPowerToughness? DefinedPowerToughness = null);
+        CharacteristicPowerToughness? DefinedPowerToughness = null,
+        // CR 111.4 / 613.4c — "with 'This token gets +N/+N …'", and a copy of
+        // an object that has such an ability.
+        PowerToughnessModifier? OwnModifier = null);
 
     /// <summary>Create a creature token and put it onto the battlefield under
     /// the given controller. Uses <see cref="ZoneService"/> when supplied so
@@ -76,7 +79,8 @@ public static class TokenFactory
         return Mint(spec, controller, zones);
     }
 
-    private static Creature Mint(TokenSpec spec, Player controller, ZoneService? zones)
+    private static Creature Mint(
+        TokenSpec spec, Player controller, ZoneService? zones, bool entersTapped = false)
     {
         var token = new Creature(
             spec.Name, manaCost: "",
@@ -97,6 +101,7 @@ public static class TokenFactory
 
         // Before it enters, so state-based actions never see its 0/0 seed.
         if (spec.DefinedPowerToughness is { } defined) token.DefinePowerToughness(defined);
+        if (spec.OwnModifier is { } modifier) token.DefinePowerToughnessModifier(modifier);
 
         foreach (var kw in spec.Keywords ?? Array.Empty<string>())
         {
@@ -104,7 +109,7 @@ public static class TokenFactory
         }
 
         // CR 111.1-2 — a token is put onto the battlefield from no zone (#3933).
-        ZoneService.PutNewObjectOntoBattlefield(token, controller, zones);
+        ZoneService.PutNewObjectOntoBattlefield(token, controller, zones, entersTapped: entersTapped);
 
         return token;
     }
@@ -133,7 +138,8 @@ public static class TokenFactory
         Player controller,
         int count,
         ZoneService? zones,
-        ReplacementBus? replacements)
+        ReplacementBus? replacements,
+        bool entersTapped = false)
     {
         if (spec == null) throw new ArgumentNullException(nameof(spec));
         if (controller == null) throw new ArgumentNullException(nameof(controller));
@@ -155,7 +161,7 @@ public static class TokenFactory
         var minted = new List<Creature>(intent.Count);
         for (int i = 0; i < intent.Count; i++)
         {
-            minted.Add(Mint(intent.Spec, intent.Controller, zones));
+            minted.Add(Mint(intent.Spec, intent.Controller, zones, entersTapped));
         }
         return minted;
     }

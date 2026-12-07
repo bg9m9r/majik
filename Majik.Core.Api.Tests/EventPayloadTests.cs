@@ -558,15 +558,9 @@ public class EventPayloadTests
         };
         alice.Zones.Battlefield.AddCard(source);
 
-        var triggers = (Majik.Core.Abilities.TriggerManager)typeof(GameFacade)
-            .GetField("_triggers", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
-            .GetValue(facade)!;
-        var priority = (Majik.Core.Game.PriorityManager)typeof(GameFacade)
-            .GetField("_priority", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
-            .GetValue(facade)!;
-        var bus = (EventBus)typeof(GameFacade)
-            .GetField("_bus", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
-            .GetValue(facade)!;
+        var triggers = facade.Triggers;
+        var priority = facade.Priority;
+        var bus = facade.EventBus;
 
         var ability = new Majik.Core.Abilities.TriggeredAbility(
             source, alice, Majik.Core.Abilities.Triggers.OnEnterBattlefieldSelf(source));

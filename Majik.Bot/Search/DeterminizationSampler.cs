@@ -16,7 +16,7 @@ namespace Majik.Bot.Search;
 ///
 /// <para><b>Card-build path.</b> Each sampled opponent card is built into a live,
 /// castable instance via <see cref="ScryfallCardFactory"/> — the same canonical
-/// shell+bind path the prod match loader uses. <c>GameFacade.BuildDeckCard</c> takes
+/// shell+bind path the prod match loader uses. <c>DeckCardBuilder.BuildFromShell</c> takes
 /// a shell built from a <see cref="CardEntity"/> and runs the binder chain on it;
 /// <see cref="ScryfallCardFactory.Create(string, Player)"/> does both steps in one
 /// call (build the typed shell from <c>GetByName</c>, set the owner, then run the

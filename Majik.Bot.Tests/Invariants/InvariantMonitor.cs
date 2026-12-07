@@ -20,30 +20,39 @@ namespace Majik.Bot.Tests.Invariants;
 /// the end of the game. Read-only: an invariant that throws becomes a
 /// <c>checker</c> violation and never reaches the game.
 /// </summary>
-public sealed class InvariantMonitor
+public sealed class InvariantMonitor : IGameObserver
 {
     /// <summary>One game keeps at most this many instances of one key.</summary>
     private const int PerKeyLimit = 25;
 
     private readonly IReadOnlyList<IInvariant> _invariants;
-    private readonly InvariantContext _game;
+    private readonly Dictionary<Guid, (string, Player)> _startingCards = new();
+    private InvariantContext _game = null!;
+    private bool _sideboardsNoted;
     private readonly Dictionary<(string Key, string Subject), InvariantViolation> _violations = new();
     private readonly Dictionary<string, int> _perKey = new(StringComparer.Ordinal);
     private TakenAction? _pending;
     private int _turn;
 
-    /// <summary>Create after the decks and sideboards are in the game and before it starts.</summary>
-    public InvariantMonitor(GameFacade facade, IReadOnlyList<IInvariant>? invariants = null)
-    {
+    /// <summary>Give it to the game in <see cref="GameOptions.Observers"/>;
+    /// one monitor watches one game.</summary>
+    public InvariantMonitor(IReadOnlyList<IInvariant>? invariants = null) =>
         _invariants = invariants ?? InvariantCatalog.ForOneGame();
-        var players = new[] { facade.Alice, facade.Bob };
-        var cards = new Dictionary<Guid, (string, Player)>();
-        foreach (var p in players)
+
+    /// <summary>The decks are in the game, which has not started.</summary>
+    public void Built(Majik.Core.Game.Game game)
+    {
+        foreach (var p in game.Players)
             foreach (var zone in InvariantContext.Zones)
-                foreach (var card in p.Zones.GetZone(zone).GetCards())
-                    cards[card.InstanceId] = (card.Name, p);
-        _game = new InvariantContext { Facade = facade, Players = players, StartingCards = cards };
-        facade.EventBus.SubscribeAll(OnEvent);
+                Note(p, zone);
+        _game = new InvariantContext { Services = game.Services, Players = game.Players, StartingCards = _startingCards };
+        game.Services.EventBus.SubscribeAll(OnEvent);
+    }
+
+    private void Note(Player player, Majik.Core.Zones.ZoneType zone)
+    {
+        foreach (var card in player.Zones.GetZone(zone).GetCards())
+            _startingCards[card.InstanceId] = (card.Name, player);
     }
 
     /// <summary>Check points run, for tests that must know the checker ran.</summary>
@@ -123,7 +132,7 @@ public sealed class InvariantMonitor
             _ => null,
         };
         if (action is PriorityAction.PassAction) return;
-        var lands = _game.Facade.LandDrops;
+        var lands = _game.Services.LandDrops;
         _pending = new TakenAction
         {
             Actor = ctx.Self,
@@ -145,6 +154,13 @@ public sealed class InvariantMonitor
     private void Run(CheckPoint point)
     {
         ChecksRun++;
+        // A sideboard filled after the build (GameFacade.PopulateSideboard):
+        // no card can leave it before the first check point.
+        if (!_sideboardsNoted)
+        {
+            _sideboardsNoted = true;
+            foreach (var player in _game.Players) Note(player, Majik.Core.Zones.ZoneType.Sideboard);
+        }
         _game.Point = point;
         // A game ended by the action itself has nothing left to judge it by.
         _game.CompletedAction = GameIsOver ? null : _pending;

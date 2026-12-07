@@ -126,9 +126,7 @@ public class EventSeqTests
         var card = new Card("Lightning Bolt", "R");
         card.SetOwner(alice);
 
-        var bus = (Majik.Core.Events.EventBus)typeof(GameFacade)
-            .GetField("_bus", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
-            .GetValue(facade)!;
+        var bus = facade.EventBus;
         bus.Publish(new Majik.Core.Events.CardDrawnEvent(card, alice));
         var after = DateTime.UtcNow;
 
@@ -154,7 +152,7 @@ public class EventSeqTests
         // variants. All variants of one engine event share EventId AND Seq,
         // so the portal's gap-detect on the public seq never produces a
         // cross-seat false gap. We publish the draw through the facade's bus
-        // (the same reflection seam other facade tests use) to force a masked
+        // (the same seam other facade tests use) to force a masked
         // per-player envelope.
         var facade = GameFacade.Create("Alice", "Bob", Array.Empty<ICard>(), Array.Empty<ICard>());
         var envelopes = new List<EventEnvelope>();
@@ -164,9 +162,7 @@ public class EventSeqTests
         var card = new Card("Lightning Bolt", "R");
         card.SetOwner(alice);
 
-        var bus = (Majik.Core.Events.EventBus)typeof(GameFacade)
-            .GetField("_bus", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
-            .GetValue(facade)!;
+        var bus = facade.EventBus;
         bus.Publish(new Majik.Core.Events.CardDrawnEvent(card, alice));
 
         var withVariants = envelopes.Where(env => env.PerPlayer != null).ToList();

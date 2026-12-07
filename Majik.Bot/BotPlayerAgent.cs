@@ -506,6 +506,9 @@ public sealed class BotPlayerAgent : IPlayerAgent
             // CR 701.34 — proliferate: the policy shared with the engine's bot.
             if (ProliferatePolicy.TryChoose(req, out var proliferateAnswer))
                 return proliferateAnswer;
+            // What a tap cost taps: the policy shared by both bots.
+            if (TapCostPolicy.TryChoose(req, out var tapAnswer))
+                return tapAnswer;
             // A card discarded as a cost: the policy shared by both bots.
             if (DiscardCostPolicy.TryChoose(req, out var discardAnswer))
                 return discardAnswer;

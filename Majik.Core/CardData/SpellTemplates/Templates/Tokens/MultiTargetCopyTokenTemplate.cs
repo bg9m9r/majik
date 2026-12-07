@@ -76,6 +76,7 @@ public sealed class MultiTargetCopyTokenTemplate : ISpellTemplate
                     var spec = new TokenFactory.TokenSpec(
                         Name: src.Name,
                         DefinedPowerToughness: src.CharacteristicPowerToughness,
+                        OwnModifier: src.PowerToughnessModifier,
                         Power: src.BasePower,
                         Toughness: src.BaseToughness,
                         Subtypes: (src is Majik.Core.Cards.Card printedSrc ? printedSrc.PrintedSubtypes : src.Subtypes).ToArray(),

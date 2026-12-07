@@ -14,7 +14,6 @@ public static class InvariantAllowList
     {
         ["400.1|in-two-zones|Legion Leadership"] = 4154,
         ["400.1|in-two-zones|Suppression Ray"] = 4154,
-        ["500.4|floating-mana"] = 4497,
         ["506.4|off-battlefield"] = 4499,
         ["601.2|activate|Castle Locthwain"] = 4503,
         ["601.2|activate|Dryad Arbor"] = 4503,

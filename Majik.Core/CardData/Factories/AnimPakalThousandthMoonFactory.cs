@@ -63,20 +63,8 @@ namespace Majik.Core.CardData.Factories;
 ///      stamped <see cref="CardType.Artifact"/> (CR 111.1 — a Gnome artifact
 ///      creature token, same artifact-creature-token shape as
 ///      <see cref="PiaAndKiranNalaarFactory"/>'s Thopters) created via
-///      <see cref="TokenFactory.CreateOnBattlefield"/> and spliced into the
-///      in-progress combat tapped and attacking the same defender as the combat
-///      via <see cref="CombatManager.AddTappedAndAttackingToken"/> (CR 508.3 —
-///      enters tapped; CR 508.4 — attacking the defending player). Because the
-///      Gnomes are "put onto the battlefield attacking" rather than declared,
-///      they do NOT re-trigger this attack trigger (CR 508.3g) and — being
-///      Gnomes — would not satisfy the non-Gnome gate even if they did.
-///
-/// ## No-combat fallback
-/// Same posture as <see cref="HanweirGarrisonFactory"/> /
-/// <see cref="AdelineResplendentCatharFactory"/>: when <paramref name="combat"/>
-/// is null (shape / dispatcher tests) the +1/+1 counter is still placed and the
-/// Gnome tokens still enter the battlefield, just untapped and not attacking —
-/// the "tapped and attacking" fidelity requires a live combat to splice into.
+///      <see cref="EntersAttacking"/>, tapped and attacking (CR 508.4). They
+///      were never declared, so they do not re-trigger this ability.
 /// </summary>
 [CardName("Anim Pakal, Thousandth Moon")]
 public static class AnimPakalThousandthMoonFactory
@@ -96,7 +84,7 @@ public static class AnimPakalThousandthMoonFactory
     /// overload <see cref="NamedCardFactory"/> dispatches to.
     /// </summary>
     public static Creature Create(Player owner)
-        => Create(owner, triggers: null, combat: null, eventBus: null, replacements: null);
+        => Create(owner, triggers: null, eventBus: null, replacements: null);
 
     /// <summary>
     /// Construct Anim Pakal with optional runtime services.
@@ -105,9 +93,6 @@ public static class AnimPakalThousandthMoonFactory
     /// <param name="triggers">When supplied, the attack trigger is registered so
     /// an <see cref="AttackersDeclaredEvent"/> by the controller lands it on the
     /// stack automatically.</param>
-    /// <param name="combat">When supplied, the Gnome tokens are spliced into the
-    /// in-progress combat tapped and attacking
-    /// (<see cref="CombatManager.AddTappedAndAttackingToken"/>).</param>
     /// <param name="eventBus">Event bus the +1/+1 counter placement publishes
     /// <see cref="CounterAddedEvent"/> on (CR 603.6). May be null.</param>
     /// <param name="replacements">Replacement bus the counter placement routes
@@ -116,7 +101,6 @@ public static class AnimPakalThousandthMoonFactory
     public static Creature Create(
         Player owner,
         TriggerManager? triggers,
-        CombatManager? combat,
         IEventBus? eventBus,
         ReplacementBus? replacements)
     {
@@ -128,7 +112,7 @@ public static class AnimPakalThousandthMoonFactory
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
 
-        AddAttackTrigger(card, owner, triggers, combat, eventBus, replacements);
+        AddAttackTrigger(card, owner, triggers, eventBus, replacements);
 
         return card;
     }
@@ -156,7 +140,6 @@ public static class AnimPakalThousandthMoonFactory
         Creature card,
         Player owner,
         TriggerManager? triggers,
-        CombatManager? combat,
         IEventBus? eventBus,
         ReplacementBus? replacements)
     {
@@ -167,9 +150,9 @@ public static class AnimPakalThousandthMoonFactory
             // ... "with one or more non-Gnome creatures" (CR 205.3 subtype gate).
             AttackIncludesNonGnomeCreature(e.Combat));
 
-        var effect = Effect.WithContext(
+        var effect = new Effect(
             $"{CardName}: +1/+1 counter, then create X tapped & attacking 1/1 Gnome artifact creatures",
-            rc => ResolveAttackTrigger(card, owner, combat, ResolvingGame.EventBus(rc, eventBus), ResolvingGame.Replacements(rc, replacements)));
+            rc => ResolveAttackTriggerAsync(rc, card, owner, ResolvingGame.EventBus(rc, eventBus), ResolvingGame.Replacements(rc, replacements)));
 
         var trigger = new TriggeredAbility(
             source: card,
@@ -183,10 +166,10 @@ public static class AnimPakalThousandthMoonFactory
         triggers?.RegisterTriggeredAbility(trigger);
     }
 
-    private static void ResolveAttackTrigger(
+    private static async ValueTask ResolveAttackTriggerAsync(
+        ResolutionContext ctx,
         Creature card,
         Player owner,
-        CombatManager? combat,
         IEventBus? eventBus,
         ReplacementBus? replacements)
     {
@@ -215,21 +198,12 @@ public static class AnimPakalThousandthMoonFactory
             Keywords: null,
             Colors: Array.Empty<ManaColor>());
 
-        for (int i = 0; i < x; i++)
-        {
-            var token = TokenFactory.CreateOnBattlefield(spec, controller);
+        // CR 508.4 — the Gnomes enter tapped and attacking (never declared, so
+        // they do not re-trigger this ability).
+        var tokens = await EntersAttacking.CreateTokensAsync(ctx, controller, spec, x).ConfigureAwait(false);
 
-            // CR 111.1 — additively stamp Artifact so the token reports
-            // Artifact + Creature — Gnome (same artifact-creature-token shape as
-            // Pia and Kiran Nalaar's Thopters).
-            token.AddCardType(CardType.Artifact);
-
-            // CR 508.3g — splice the token into the in-progress combat tapped and
-            // attacking the same defender as Anim Pakal's combat. When no combat
-            // is live the token stays on the battlefield untapped (no-combat
-            // fallback). Gnome tokens never re-trigger this ability (CR 508.3g),
-            // and being Gnomes would fail the non-Gnome gate regardless.
-            combat?.AddTappedAndAttackingToken(token);
-        }
+        // CR 111.1 — additively stamp Artifact so the token reports Artifact +
+        // Creature — Gnome (same shape as Pia and Kiran Nalaar's Thopters).
+        foreach (var token in tokens) token.AddCardType(CardType.Artifact);
     }
 }
