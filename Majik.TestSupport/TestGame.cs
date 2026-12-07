@@ -46,8 +46,10 @@ public sealed class TestGame : IDisposable
     /// <param name="format">The format the game is played in.</param>
     /// <param name="dave">A fourth seat, only after a third.</param>
     /// <param name="erin">A fifth seat, only after a fourth.</param>
+    /// <param name="seatingSeed">Seats the players at random for this seed
+    /// (CR 806.3); null seats them in the order above.</param>
     public TestGame(TestSeat? alice = null, TestSeat? bob = null, TestSeat? carol = null, int seed = 1,
-        GameFormat format = GameFormat.Modern, TestSeat? dave = null, TestSeat? erin = null)
+        GameFormat format = GameFormat.Modern, TestSeat? dave = null, TestSeat? erin = null, int? seatingSeed = null)
     {
         if ((dave is not null && carol is null) || (erin is not null && dave is null))
             throw new ArgumentException("Seats are filled in order: carol, then dave, then erin.");
@@ -55,7 +57,10 @@ public sealed class TestGame : IDisposable
         if (carol is not null) seats.Add(Seat("Carol", carol));
         if (dave is not null) seats.Add(Seat("Dave", dave));
         if (erin is not null) seats.Add(Seat("Erin", erin));
-        Game = GameBuilder.Build(new GameSetup(seats, EmbeddedCardRepository.Shared, new GameOptions { Format = format }));
+        Game = GameBuilder.Build(new GameSetup(seats, EmbeddedCardRepository.Shared, new GameOptions { Format = format })
+        {
+            SeatingSeed = seatingSeed,
+        });
         foreach (var player in Game.Players)
         {
             _agents[player] = _scripts[player] = new ScriptedAgent { PlainAnswers = true };
@@ -79,13 +84,15 @@ public sealed class TestGame : IDisposable
     /// <summary>The game's services, for a test whose subject is a service.</summary>
     public GameServices Services => Game.Services;
 
+    /// <summary>The players in seat order, which turn order follows.</summary>
     public IReadOnlyList<Player> Players => Game.Players;
-    public Player Alice => Game.Players[0];
-    public Player Bob => Game.Players[1];
+    public Player Alice => Game.PlayersAsSetUp[0];
+    public Player Bob => Game.PlayersAsSetUp[1];
     public Player Carol => Game.Players.Count > 2
-        ? Game.Players[2]
+        ? Game.PlayersAsSetUp[2]
         : throw new InvalidOperationException("Carol has no seat: new TestGame(carol: new()).");
-    // A fourth and fifth seat are Players[3] and Players[4].
+    // A fourth and fifth seat are Players[3] and Players[4] (Game.PlayersAsSetUp
+    // when the seating is drawn at random).
 
     // ── Arrange ─────────────────────────────────────────────────────────
 
@@ -237,6 +244,23 @@ public sealed class TestGame : IDisposable
     {
         using var scope = Game.EnterScope();
         await _driver.RunTurnAsync(activePlayer, turn);
+    }
+
+    /// <summary>
+    /// The game from its start (CR 103): libraries are shuffled, each player
+    /// takes their opening hand and mulligans in turn order from
+    /// <paramref name="startingPlayer"/> (Alice by default), opening-hand
+    /// actions follow, then <paramref name="turns"/> turns are played. Give
+    /// every seat a deck, and queue mulligan answers
+    /// (<c>Script(p).QueueMulligan</c>) for a seat that should not keep.
+    /// </summary>
+    public async Task<GameDriver.GameResult> PlayFromStartAsync(Player? startingPlayer = null, int turns = 1)
+    {
+        var first = startingPlayer ?? Alice;
+        var index = Players.ToList().FindIndex(p => ReferenceEquals(p, first));
+        if (index < 0) throw new ArgumentException($"{first.Name} is not seated in this game.", nameof(startingPlayer));
+        using var scope = Game.EnterScope();
+        return await _driver.RunGameAsync(maxTurns: turns, startingPlayerIndex: index);
     }
 
     /// <summary>Check state-based actions (CR 704) until none applies. True when any did.</summary>

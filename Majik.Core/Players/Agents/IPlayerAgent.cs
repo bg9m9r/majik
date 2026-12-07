@@ -20,14 +20,18 @@ public interface IPlayerAgent
         GameContext ctx, CancellationToken ct = default);
 
     /// <summary>
-    /// London mulligan (Rule 103.4) — keep or shuffle and redraw.
+    /// London mulligan (Rule 103.5) — keep or shuffle and redraw.
+    /// <paramref name="mulligansTaken"/> counts the mulligans that cost a
+    /// card, which is how many cards a kept hand loses: a free mulligan
+    /// (CR 103.5c, the first one in a multiplayer game) is not counted.
     /// </summary>
     Task<MulliganDecision> ChooseMulliganAsync(
         GameContext ctx, IReadOnlyList<ICard> hand, int mulligansTaken, CancellationToken ct = default);
 
     /// <summary>
     /// CR 103.4d — after keeping a mulliganed hand, choose which N cards
-    /// to place on the bottom of the library (N = mulligans taken).
+    /// to place on the bottom of the library (N = mulligans taken, less
+    /// the free ones of CR 103.5c).
     /// Implementations must return exactly N cards from the hand.
     /// </summary>
     Task<IReadOnlyList<ICard>> ChooseCardsToBottomAsync(
