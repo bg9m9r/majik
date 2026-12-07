@@ -19,11 +19,8 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// This set is computed once via reflection and cached. It is the
 /// authority for <c>IsImplemented</c> at runtime: <see cref="EmbeddedCardRepository"/>
-/// recomputes the flag from this set when it loads the embedded seed,
-/// rather than trusting whatever was baked into <c>modern-cards.json.gz</c>.
-/// The export tool (<c>ExportModernCardsCommand</c>) reuses the same set so
-/// the committed seed's stored flag stays human-inspectable and in sync —
-/// but the stored value is no longer load-bearing.
+/// computes the flag from this set when it loads the embedded seed;
+/// <c>modern-cards.json.gz</c> stores no such flag.
 ///
 /// Decoupling the flag from the binary seed is deliberate: a card PR that
 /// only adds a <c>[CardName]</c> factory no longer has to regenerate the

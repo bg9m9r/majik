@@ -31,7 +31,7 @@ tools/test-slot.sh -- dotnet test Majik.Core.Tests --filter "FullyQualifiedName=
 # Opt-in deck soak (not in CI): 200 seeded games per validated deck; returns at once without the variable
 MAJIK_DECK_SOAK=1 tools/test-slot.sh -- dotnet test Majik.Bot.Tests -c Release --filter "Category=DeckSoak"
 
-dotnet run --project Majik.Console -- export-modern-cards <path-to-scryfall-all-cards.json>
+dotnet run --project Majik.Console -- export-modern-cards <path-to-scryfall-bulk-file>
 
 # Tests of the wrapper itself (Windows, about half a minute)
 pwsh -NoProfile -File tools/test-slot.tests.ps1
@@ -49,19 +49,20 @@ When this gate fails (or you intentionally change the contract), regenerate `Maj
 
 The engine reads its Modern-legal pool from a gzipped JSON resource embedded in `Majik.Core`:
 
-- **Resource:** `Majik.Core/CardData/Embedded/modern-cards.json.gz` (~22k rows, ~1.8 MB compressed).
+- **Resource:** `Majik.Core/CardData/Embedded/modern-cards.json.gz` (~22k rows, ~3 MB compressed). The format is `Majik.Core/CardData/CardSeed.cs`, shared by the loader and the exporter: the printed fields, plus `oracleId`, `firstSet`, `firstReleased`, `latestSet`, `layout`, `keywords`, `legality` and, for multi-faced cards, `faces`. The added fields describe the card for tools; no game rule reads them (`CardEntity.ScryfallKeywords` is not `CardEntity.Keywords`).
 - **Loader:** `Majik.Core/CardData/EmbeddedCardRepository.cs` — the only `ICardRepository` implementation. Reads the gzipped JSON into an in-memory `Dictionary<string, CardEntity>` once at startup. No database, no HTTP hop.
-- **`IsImplemented` flag:** **derived at load time** from the `[CardName]` factory registry (`Majik.Core/CardData/Factories/ImplementedCardNames.cs`) — `EmbeddedCardRepository` overrides whatever the gz stored. The flag stored in the seed is human-inspectable only, never authoritative. No runtime mutation surface.
+- **`IsImplemented` flag:** **computed at load time** from the `[CardName]` factory registry (`Majik.Core/CardData/Factories/ImplementedCardNames.cs`). The seed does not store it. No runtime mutation surface.
 
-Because `IsImplemented` is recomputed from code, **a card PR that only adds a `[CardName]` factory does NOT need to regenerate `modern-cards.json.gz`** — the flag flips on automatically. This deliberately ends the binary-seed merge-conflict treadmill (every regen used to conflict with every other open card PR). Only regenerate the seed on a **Scryfall data refresh** (new cards / errata).
+Because `IsImplemented` is computed from code, **a card PR that only adds a `[CardName]` factory does NOT need to regenerate `modern-cards.json.gz`** — the flag flips on automatically. This deliberately ends the binary-seed merge-conflict treadmill (every regen used to conflict with every other open card PR). Only regenerate the seed on a **Scryfall data refresh** (new cards / errata).
 
-To refresh from a Scryfall bulk export:
+To refresh from a Scryfall bulk export (`default_cards`; download it outside the repository):
 
 ```bash
-dotnet run --project Majik.Console -- export-modern-cards <path-to-scryfall-all-cards.json>
+dotnet run --project Majik.Console -- export-modern-cards <path-to-bulk-file> \
+  --diff Majik.Core/CardData/Embedded/modern-cards.json.gz --report <path-outside-the-repo>/seed-diff
 ```
 
-`Majik.Console/Commands/ExportModernCardsCommand.cs` filters to Modern legal/restricted, dedupes by name (highest `released_at` wins), stores `IsImplemented` (via the same `ImplementedCardNames` source of truth, for inspection), writes the gzipped JSON, and round-trips through `EmbeddedCardRepository` as a sanity check. Commit the regenerated `.json.gz` (only needed on a data refresh, not per card PR).
+`Majik.Console/Commands/ExportModernCardsCommand.cs` reads JSON Lines or a JSON array (gzipped or not), filters to Modern, dedupes by name (highest `released_at` wins), writes the gzipped JSON, round-trips it through `EmbeddedCardRepository` as a sanity check, and with `--diff` writes the Markdown and TSV report (matched by Oracle id) for the refresh PR. A banned card keeps the row it has (`--banned keep|all|drop`; #4639 is open). Commit the regenerated `.json.gz` (only needed on a data refresh, not per card PR).
 
 ## Adding card behaviour
 
