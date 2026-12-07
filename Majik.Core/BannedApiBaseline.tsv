@@ -3762,7 +3762,6 @@ Card.HasType(CardType)	Keywords/EarthbendAction.cs	1
 Card.HasType(CardType)	Keywords/ExilePlayPermission.cs	2
 ICard.HasType(CardType)	Keywords/ExploreAction.cs	1
 Card.HasType(CardType)	Keywords/ModularFactory.cs	1
-class test: Creature	Keywords/NinjutsuAction.cs	1
 Card.Subtypes	Keywords/OffspringAbility.cs	1
 ICard.HasType(CardType)	Keywords/ProwessFactory.cs	1
 ICard.HasType(CardType)	Keywords/SunburstFactory.cs	1
