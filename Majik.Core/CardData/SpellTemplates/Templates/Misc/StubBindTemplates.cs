@@ -205,7 +205,7 @@ public sealed class UntapAllYourCreaturesTemplate : ISpellTemplate
             {
                 foreach (var p in caster.Zones.Battlefield.GetCards().Creatures())
                 {
-                    if (p.IsTapped) p.Untap();
+                    Majik.Core.Primitives.Fx.Untap(p);
                 }
             }) });
     }

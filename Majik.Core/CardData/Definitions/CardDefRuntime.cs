@@ -1768,8 +1768,8 @@ public static class CardDefRuntime
     /// <see cref="ZoneServiceRegistry"/> service when one is live (so ETB
     /// replacements / CardMovedEvent subscribers fire on a fetched permanent),
     /// falling back to a direct zone move on the pure-shape test path. The
-    /// <c>battlefield_tapped</c> destination applies the printed "tapped" rider
-    /// after the move.
+    /// <c>battlefield_tapped</c> destination puts it onto the battlefield tapped
+    /// (CR 110.5b).
     /// </summary>
     private static void MoveTutoredCard(ICard pick, Player searcher, string destination)
     {
@@ -1780,27 +1780,17 @@ public static class CardDefRuntime
         var zones = ZoneServiceRegistry.Get(searcher);
         if (zones != null)
         {
-            zones.MoveCard(pick, ZoneType.Library, toZone, searcher);
+            zones.MoveCard(pick, ZoneType.Library, toZone, searcher, enterTapped);
+        }
+        else if (toZone == ZoneType.Battlefield)
+        {
+            Majik.Core.Services.ZoneService.PutOntoBattlefieldTapped(pick, searcher, zones: null, tapped: enterTapped);
         }
         else
         {
             searcher.Zones.Library.RemoveCard(pick);
-            if (toZone == ZoneType.Battlefield)
-            {
-                searcher.Zones.Battlefield.AddCard(pick);
-                pick.SetZone(ZoneType.Battlefield);
-                pick.SetController(searcher);
-            }
-            else
-            {
-                searcher.Zones.Hand.AddCard(pick);
-                pick.SetZone(ZoneType.Hand);
-            }
-        }
-
-        if (enterTapped && pick is Permanent perm && !perm.IsTapped)
-        {
-            perm.Tap();
+            searcher.Zones.Hand.AddCard(pick);
+            pick.SetZone(ZoneType.Hand);
         }
     }
 
@@ -2902,7 +2892,7 @@ public static class CardDefRuntime
                 var live = ChosenTargetAt(ctx, targetRequestIndex);
                 if (live is Permanent permanent && permanent.Zone == ZoneType.Battlefield)
                 {
-                    permanent.Untap();
+                    Majik.Core.Primitives.Fx.Untap(permanent);
                 }
                 return ValueTask.CompletedTask;
             });
@@ -3004,9 +2994,9 @@ public static class CardDefRuntime
                 }
 
                 // CR 701.21 — "Untap that permanent."
-                if (untap && permanent.IsTapped)
+                if (untap)
                 {
-                    permanent.Untap();
+                    Majik.Core.Primitives.Fx.Untap(permanent);
                 }
 
                 // "It gains haste until end of turn." (Layer 6 keyword grant,
@@ -3052,7 +3042,7 @@ public static class CardDefRuntime
                     && permanent.Zone == ZoneType.Battlefield
                     && !permanent.IsTapped)
                 {
-                    Fx.Tap(permanent);
+                    Fx.Tap(permanent, ctx.Controller);
                 }
                 return ValueTask.CompletedTask;
             });
@@ -3109,7 +3099,7 @@ public static class CardDefRuntime
                 {
                     if (flyer.Zone == ZoneType.Battlefield && !flyer.IsTapped)
                     {
-                        Fx.Tap(flyer);
+                        Fx.Tap(flyer, controller);
                     }
                 }
 

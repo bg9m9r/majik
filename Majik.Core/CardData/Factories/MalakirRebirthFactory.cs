@@ -281,14 +281,8 @@ public static class MalakirRebirthFactory
                 // CR 701.20 — graveyard → battlefield under its owner's
                 // control. ZoneService-routed when supplied so ETB triggers
                 // fire (CR 603.6a); raw-zone fallback otherwise.
-                Fx.ReturnFromGraveyardToBattlefield(creature, cardOwner, ResolvingGame.Zones(rc, zoneService));
-
-                // "tapped" (CR 701.20). Tap after the move so the permanent is
-                // on the battlefield.
-                if (creature.Zone == ZoneType.Battlefield)
-                {
-                    Fx.Tap(creature);
-                }
+                // "tapped": the status it enters with (CR 110.5b).
+                Fx.ReturnFromGraveyardToBattlefield(creature, cardOwner, ResolvingGame.Zones(rc, zoneService), entersTapped: true);
             });
 
         return new TriggeredAbility(

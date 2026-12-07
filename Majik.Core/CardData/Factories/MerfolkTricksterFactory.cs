@@ -127,10 +127,7 @@ public static class MerfolkTricksterFactory
                 // so guard the call — an already-tapped target still gets
                 // the lose-abilities rider (the printed "tap" half is a
                 // no-op in that case).
-                if (!target.IsTapped)
-                {
-                    target.Tap();
-                }
+                Majik.Core.Primitives.Fx.Tap(target, myController);
 
                 // CR 613.6 / CR 514.2 — Layer 6 ability-removing effect
                 // scoped to the chosen creature, expiring in the cleanup

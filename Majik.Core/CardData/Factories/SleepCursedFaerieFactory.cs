@@ -130,6 +130,6 @@ public static class SleepCursedFaerieFactory
         }
 
         // Untap() throws when already untapped — guard the no-op case.
-        if (card.IsTapped) card.Untap();
+        Majik.Core.Primitives.Fx.Untap(card);
     }
 }

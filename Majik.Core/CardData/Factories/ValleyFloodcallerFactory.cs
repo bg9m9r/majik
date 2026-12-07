@@ -210,7 +210,7 @@ public static class ValleyFloodcallerFactory
 
                     // "Untap them." Untap throws on an already-untapped
                     // permanent, so guard on IsTapped.
-                    if (creature.IsTapped) creature.Untap();
+                    Majik.Core.Primitives.Fx.Untap(creature);
                 }
             });
 

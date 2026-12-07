@@ -343,7 +343,7 @@ public sealed class ProducedMana
         // mana ability's own cost tapped (the creature Springleaf Drum taps).
         foreach (var perm in _untappedBefore)
         {
-            if (perm.Zone == Zones.ZoneType.Battlefield && perm.IsTapped) perm.Untap();
+            if (perm.Zone == Zones.ZoneType.Battlefield) perm.ReverseTap(); // CR 732.1: reversed, not untapped
         }
     }
 }

@@ -50,10 +50,17 @@ public class ZoneService
     /// resolution path) should prefer <see cref="MoveCardAsync"/> so those
     /// replacements <c>await</c> the agent instead of bridging sync-over-async.
     /// </summary>
-    public void MoveCard(ICard card, ZoneType fromZone, ZoneType toZone, Player? controller = null)
+    /// <param name="card">The card to move.</param>
+    /// <param name="fromZone">The zone it is in.</param>
+    /// <param name="toZone">The zone it goes to.</param>
+    /// <param name="controller">Who controls it on the battlefield.</param>
+    /// <param name="entersTapped">CR 110.5b — "put onto the battlefield tapped":
+    /// the status it enters with, which replacements may change (CR 614.1d). It
+    /// never becomes tapped (CR 603.2e).</param>
+    public void MoveCard(ICard card, ZoneType fromZone, ZoneType toZone, Player? controller = null, bool entersTapped = false)
     {
         card = Revealed(card);
-        var intent = BuildIntent(card, fromZone, toZone, controller);
+        var intent = BuildIntent(card, fromZone, toZone, controller) with { EntersTapped = entersTapped };
         if (_replacements != null)
         {
             var replaced = _replacements.Apply(intent);
@@ -96,11 +103,11 @@ public class ZoneService
     /// </summary>
     public async ValueTask MoveCardAsync(
         ICard card, ZoneType fromZone, ZoneType toZone, ResolutionContext ctx,
-        Player? controller = null)
+        Player? controller = null, bool entersTapped = false)
     {
         ArgumentNullException.ThrowIfNull(ctx);
         card = Revealed(card);
-        var intent = BuildIntent(card, fromZone, toZone, controller);
+        var intent = BuildIntent(card, fromZone, toZone, controller) with { EntersTapped = entersTapped };
         if (_replacements != null)
         {
             var replaced = await _replacements.ApplyAsync(intent, ctx).ConfigureAwait(false);
@@ -440,7 +447,41 @@ public class ZoneService
         var set = !permanent.IsTapped;
         if (set) permanent.EnterTapped();
         move();
-        if (set && permanent.Zone != ZoneType.Battlefield && permanent.IsTapped) Majik.Core.Primitives.Fx.Untap(permanent);
+        if (set && permanent.Zone != ZoneType.Battlefield) permanent.ReverseTap();
+    }
+
+    /// <summary>CR 508.4 / 110.5b — the status of a permanent that an effect
+    /// puts onto the battlefield tapped, for a caller whose move is already
+    /// made. Not a tap: nothing is announced.</summary>
+    internal static void GiveEntryTappedStatus(Permanent permanent) => permanent.EnterTapped();
+
+    /// <summary>
+    /// CR 110.5b, 614.1c, 603.2e — "put it onto the battlefield tapped" /
+    /// "return it tapped": tapped is the status the permanent enters with, so it
+    /// is part of the move (replacements and "enters tapped" abilities see it)
+    /// and it never becomes tapped. With no zone service (a card built outside
+    /// a game) the card is moved between the lists. The card leaves the zone it
+    /// is in.
+    /// </summary>
+    public static void PutOntoBattlefieldTapped(ICard card, Player controller, ZoneService? zones, bool tapped = true)
+    {
+        ArgumentNullException.ThrowIfNull(card);
+        ArgumentNullException.ThrowIfNull(controller);
+        if (zones != null)
+        {
+            zones.MoveCard(card, card.Zone, ZoneType.Battlefield, controller, entersTapped: tapped);
+            return;
+        }
+
+        void Place()
+        {
+            if (card.Zone != ZoneType.None) (card.Owner ?? controller).Zones.GetZone(card.Zone).RemoveCard(card);
+            controller.Zones.Battlefield.AddCard(card);
+            card.SetController(controller);
+        }
+
+        if (tapped && card is Permanent permanent) MoveEnteringTapped(permanent, Place);
+        else Place();
     }
 
     /// <summary>Diagnostics (#3929): a replacement that needs a choice met a
@@ -670,9 +711,9 @@ public class ZoneService
     /// <summary>
     /// Move a card to a zone (automatically determines source zone).
     /// </summary>
-    public void MoveCardTo(ICard card, ZoneType toZone, Player? controller = null)
+    public void MoveCardTo(ICard card, ZoneType toZone, Player? controller = null, bool entersTapped = false)
     {
-        MoveCard(card, card.Zone, toZone, controller);
+        MoveCard(card, card.Zone, toZone, controller, entersTapped);
     }
 
     /// <summary>
@@ -681,10 +722,10 @@ public class ZoneService
     /// battlefield-entry replacements await the agent off <paramref name="ctx"/>.
     /// </summary>
     public ValueTask MoveCardToAsync(
-        ICard card, ZoneType toZone, ResolutionContext ctx, Player? controller = null)
+        ICard card, ZoneType toZone, ResolutionContext ctx, Player? controller = null, bool entersTapped = false)
     {
         if (card == null) throw new ArgumentNullException(nameof(card));
-        return MoveCardAsync(card, card.Zone, toZone, ctx, controller);
+        return MoveCardAsync(card, card.Zone, toZone, ctx, controller, entersTapped);
     }
 
     private static bool IsValidZoneTransition(ZoneType from, ZoneType to) => true;

@@ -85,6 +85,8 @@ public sealed class PayLifeOrEntersTappedReplacement : IReplacementEffect<ZoneMo
         // CR 118.8 / 119.4 — the life is paid; publish the payment.
         controller.LoseLife(_life);
         EventBusRegistry.Get(controller)?.Publish(new LifePaidEvent(controller, _life, wasCost: true));
-        return intent with { EntersTapped = false };
+        // Paying only avoids this land's own "enters tapped": an effect that
+        // puts it onto the battlefield tapped, or another replacement, stands.
+        return intent;
     }
 }

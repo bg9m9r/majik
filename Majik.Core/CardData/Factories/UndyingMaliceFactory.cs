@@ -153,21 +153,11 @@ public static class UndyingMaliceFactory
                 if (owner == null) return;
 
                 // Return to the battlefield under its owner's control.
-                owner.Zones.Graveyard.RemoveCard(source);
-                owner.Zones.Battlefield.AddCard(source);
-                source.SetZone(ZoneType.Battlefield);
-                source.SetController(owner);
+                // "tapped": the status it enters with (CR 110.5b).
+                Majik.Core.Services.ZoneService.PutOntoBattlefieldTapped(source, owner, Majik.Core.Services.ZoneServiceRegistry.Get(owner));
 
                 // One +1/+1 counter (the granted ability's text).
                 source.Counters.Add(CounterType.PlusOnePlusOne, 1);
-
-                // "tapped" — return it tapped. Guard against an already-tapped
-                // state (a fresh graveyard object is untapped, but Tap() throws
-                // if already tapped, so stay defensive).
-                if (!source.IsTapped)
-                {
-                    source.Tap();
-                }
 
                 // ETB bookkeeping (re-stamp entry timestamp for the legend rule).
                 source.MarkEnteredBattlefield();

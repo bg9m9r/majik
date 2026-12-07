@@ -755,7 +755,7 @@ public sealed class UntapTargetEffectDef : EffectDefinition
 /// <see cref="UntapTargetEffectDef"/>: at resolution the effect reads the
 /// chosen permanent off
 /// <see cref="Majik.Core.Abilities.ResolutionContext.ChosenTargets"/> and taps
-/// it via <see cref="Majik.Core.Primitives.Fx.Tap(Majik.Core.Cards.Permanent)"/>.
+/// it via <see cref="Majik.Core.Primitives.Fx.Tap(Majik.Core.Cards.Permanent, Majik.Core.Players.Player, bool)"/>.
 /// Tapping an already-tapped permanent is a no-op (CR 701.21b — "taps" with no
 /// effect; <see cref="Majik.Core.Cards.Permanent.Tap"/> is idempotent). CR
 /// 608.2b — an illegal target at resolution (the permanent has left the

@@ -158,7 +158,7 @@ public static class ThermoAlchemistFactory
             $"{CardName}: untap self (whenever you cast an instant or sorcery spell)",
             () =>
             {
-                if (card.IsTapped) card.Untap();
+                Majik.Core.Primitives.Fx.Untap(card);
             });
 
         var untapTrigger = new TriggeredAbility(

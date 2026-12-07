@@ -560,31 +560,17 @@ public sealed class SpellCastFlow
         await AdditionalCostChooserPrompt.PromptForChoicesAsync(
             mergedAdditional, caster, agent, ctx, ct).ConfigureAwait(false);
 
-        // CR 601.2h — pay the non-mana additional costs (discard / sacrifice /
-        // exile / pay-life riders, plus any escalate instances) NOW, after
-        // target collection (CR 601.2c) and total-cost determination
-        // (CR 601.2f). The early pass only pre-checked legality; deferring the
-        // actual irreversible payment to here means a targeting failure (which
-        // throws inside CollectTargetsAsync above) aborts the cast before any
-        // card is discarded / permanent sacrificed (CR 731.1 rewind). This
-        // runs BEFORE EffectFactory below because sacrifice-coupled effects
-        // (e.g. Eldritch Evolution) read the sacrificed permanent off the paid
-        // cost instance eagerly when the factory is invoked.
-        PayAdditionalCosts(mergedAdditional, caster, card);
+        // CR 601.2h — pay the non-mana additional costs (discard / exile /
+        // pay-life riders, tap costs) NOW, after target collection
+        // (CR 601.2c) and total-cost determination (CR 601.2f). The early pass
+        // only pre-checked legality; deferring the actual irreversible payment
+        // to here means a targeting failure (which throws inside
+        // CollectTargetsAsync above) aborts the cast before any card is
+        // discarded (CR 732.1 rewind). A cost that takes a permanent off the
+        // battlefield waits until the mana is paid (below).
+        PayAdditionalCosts(mergedAdditional, caster, card, removingPermanents: false);
 
-        var chosen = new ChosenSpellParams(
-            mode, xValue, collectedTargets, mana, ctx.AllPlayers,
-            ModeIndexes: modeIndexes,
-            AdditionalCostPayments: mergedAdditional.Count > 0 ? mergedAdditional : null,
-            DamageDivision: damageDivision,
-            Caster: caster);
-        var effects = definition.EffectFactory(chosen);
-
-        // CR 702.46 — Splice onto Arcane: fold each spliced rider's effects
-        // into the spell's effect chain in announcement order.
-        effects = ApplySpliceRiders(effects, mergedAdditional, caster);
-
-        // CR 601.2h — pay the mana cost LAST, after targets are chosen
+        // CR 601.2g-h — pay the mana cost, after targets are chosen
         // (CR 601.2c) and the total cost is determined (CR 601.2f). Callers
         // that enforce mana payment (TurnDriver / GameFacade dispatchers)
         // supply this callback; invoking it HERE — after every step that can
@@ -606,6 +592,26 @@ public sealed class SpellCastFlow
         // CR 601.2h / CR 702.121a — the escalate mana, paid after the base
         // cost so it never takes a source chosen for the base cost.
         await PayEscalateManaAsync(mergedAdditional, card, caster, agent, ctx, ct).ConfigureAwait(false);
+
+        // CR 601.2g-h — sacrifices and returns, after the mana abilities: the
+        // permanent may be one that was just tapped for mana (Lava Dart's
+        // flashback under Trinisphere). This runs BEFORE EffectFactory below
+        // because sacrifice-coupled effects (Eldritch Evolution) read the
+        // sacrificed permanent off the paid cost instance when the factory is
+        // invoked.
+        PayAdditionalCosts(mergedAdditional, caster, card, removingPermanents: true);
+
+        var chosen = new ChosenSpellParams(
+            mode, xValue, collectedTargets, mana, ctx.AllPlayers,
+            ModeIndexes: modeIndexes,
+            AdditionalCostPayments: mergedAdditional.Count > 0 ? mergedAdditional : null,
+            DamageDivision: damageDivision,
+            Caster: caster);
+        var effects = definition.EffectFactory(chosen);
+
+        // CR 702.46 — Splice onto Arcane: fold each spliced rider's effects
+        // into the spell's effect chain in announcement order.
+        effects = ApplySpliceRiders(effects, mergedAdditional, caster);
 
         // CR 601.2h — pay the alternative cost's non-mana part now, as the
         // spell is cast (CR 118.9: it is paid "rather than" the mana cost, so
@@ -1104,7 +1110,7 @@ public sealed class SpellCastFlow
     /// the early pre-check already ran, but state may have shifted (e.g. an
     /// escalate discard consuming the last card a later sacrifice needed).</summary>
     private static void PayAdditionalCosts(
-        IReadOnlyList<IAdditionalCost> mergedAdditional, Player caster, ICard card)
+        IReadOnlyList<IAdditionalCost> mergedAdditional, Player caster, ICard card, bool removingPermanents)
     {
         // CR 106.4, 601.2h — a mana part of these costs (buyback, offspring) is
         // paid for this spell.
@@ -1113,6 +1119,7 @@ public sealed class SpellCastFlow
         foreach (var addCost in mergedAdditional)
         {
             if (addCost is EscalateManaAdditionalCost) continue;
+            if (removingPermanents && addCost is not IRemovesPermanentCost) continue; // already paid
             if (!addCost.CanPay(caster))
             {
                 throw new InvalidOperationException(
@@ -1123,6 +1130,7 @@ public sealed class SpellCastFlow
         foreach (var addCost in mergedAdditional)
         {
             if (addCost is EscalateManaAdditionalCost) continue;
+            if (addCost is IRemovesPermanentCost != removingPermanents) continue;
             if (!addCost.Pay(caster))
             {
                 throw new InvalidOperationException(

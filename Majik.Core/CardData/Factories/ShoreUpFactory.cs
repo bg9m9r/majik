@@ -123,6 +123,6 @@ public static class ShoreUpFactory
             new GrantKeywordUntilEndOfTurnEffect(target, GrantedHexproof));
 
         // CR 701.21a — "Untap it." One-shot; no-op if already untapped.
-        if (target.IsTapped) target.Untap();
+        Majik.Core.Primitives.Fx.Untap(target);
     }
 }

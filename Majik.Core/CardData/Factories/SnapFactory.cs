@@ -111,7 +111,7 @@ public static class SnapFactory
                             if (t is not Permanent perm) continue;
                             if (perm.Zone != ZoneType.Battlefield) continue;
                             if (!perm.HasType(CardType.Land)) continue;
-                            if (perm.IsTapped) perm.Untap();
+                            Majik.Core.Primitives.Fx.Untap(perm);
                         }
                     }),
                 };

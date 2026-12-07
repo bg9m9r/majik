@@ -172,18 +172,12 @@ public static class UnstoppableSlasherFactory
                 if (cardOwner == null) return;
 
                 // CR 110.2 — return under its OWNER's control.
-                cardOwner.Zones.Graveyard.RemoveCard(card);
-                cardOwner.Zones.Battlefield.AddCard(card);
-                card.SetZone(ZoneType.Battlefield);
-                card.SetController(cardOwner);
+                // "tapped": the status it enters with (CR 110.5b).
+                Majik.Core.Services.ZoneService.PutOntoBattlefieldTapped(card, cardOwner, Majik.Core.Services.ZoneServiceRegistry.Get(cardOwner));
 
-                // CR 122.1 / CR 122.1g — two stun counters on the returned
-                // permanent. (Honoured by TurnDriver.UntapStep's untap
-                // replacement.)
+                // CR 122.1d — two stun counters on the returned permanent.
+                // (Honoured by Fx.Untap.)
                 card.Counters.Add(CounterType.Stun, StunCountersOnReturn);
-
-                // "tapped" — CR 701.20a. Tap after re-entering the battlefield.
-                Fx.Tap(card);
 
                 // Permanent ETB bookkeeping (new object on the battlefield).
                 card.MarkEnteredBattlefield();

@@ -221,22 +221,11 @@ public static class MagmaticHellkiteFactory
         if (pick != null)
         {
             var zones = ZoneServiceRegistry.Get(player);
-            if (zones != null)
-            {
-                zones.MoveCard(pick, ZoneType.Library, ZoneType.Battlefield, player);
-            }
-            else
-            {
-                player.Zones.Library.RemoveCard(pick);
-                player.Zones.Battlefield.AddCard(pick);
-                pick.SetZone(ZoneType.Battlefield);
-                pick.SetController(player);
-            }
+            // CR 110.5b — onto the battlefield tapped.
+            Majik.Core.Services.ZoneService.PutOntoBattlefieldTapped(pick, player, zones);
 
             if (pick is Permanent perm)
             {
-                // CR 701.18 — onto the battlefield tapped.
-                if (!perm.IsTapped) perm.Tap();
                 // CR 122.1c — with one stun counter on it.
                 perm.Counters.Add(CounterType.Stun, StunCountersPlaced);
             }

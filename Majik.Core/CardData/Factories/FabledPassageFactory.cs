@@ -146,25 +146,7 @@ public static class FabledPassageFactory
         if (pick != null)
         {
             var zones = ZoneServiceRegistry.Get(player);
-            if (zones != null)
-            {
-                zones.MoveCard(pick, ZoneType.Library, ZoneType.Battlefield, player);
-                if (pick is Permanent permTapped && !permTapped.IsTapped)
-                {
-                    permTapped.Tap();
-                }
-            }
-            else
-            {
-                player.Zones.Library.RemoveCard(pick);
-                player.Zones.Battlefield.AddCard(pick);
-                pick.SetZone(ZoneType.Battlefield);
-                pick.SetController(player);
-                if (pick is Permanent perm)
-                {
-                    if (!perm.IsTapped) perm.Tap();
-                }
-            }
+            ZoneService.PutOntoBattlefieldTapped(pick, player, zones);
 
             // Printed rider: "Then if you control four or more lands, untap
             // that land." The just-fetched land is already on the battlefield
@@ -172,9 +154,9 @@ public static class FabledPassageFactory
             // sacrificed and no longer counts.
             var landCount = player.Zones.Battlefield.GetCards()
                 .Count(c => c.HasType(CardType.Land));
-            if (landCount >= UntapLandThreshold && pick is Permanent permUntap && permUntap.IsTapped)
+            if (landCount >= UntapLandThreshold && pick is Permanent permUntap)
             {
-                permUntap.Untap();
+                Majik.Core.Primitives.Fx.Untap(permUntap);
             }
         }
 

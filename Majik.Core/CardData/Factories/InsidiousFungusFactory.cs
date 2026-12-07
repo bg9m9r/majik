@@ -257,13 +257,8 @@ public static class InsidiousFungusFactory
             land = candidates[0];
         }
 
-        // Hand → Battlefield (raw move — no ZoneService in the activated-ability
-        // resolve path). CR 701.18 — apply the printed "tapped" rider after.
-        player.Zones.Hand.RemoveCard(land);
-        player.Zones.Battlefield.AddCard(land);
-        land.SetZone(ZoneType.Battlefield);
-        land.SetController(player);
-        if (land is Permanent perm && !perm.IsTapped) perm.Tap();
+        // Hand → Battlefield tapped (CR 110.5b).
+        Majik.Core.Services.ZoneService.PutOntoBattlefieldTapped(land, player, Majik.Core.Services.ZoneServiceRegistry.Get(player));
     }
 
     /// <summary>

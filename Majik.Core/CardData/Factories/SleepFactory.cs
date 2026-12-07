@@ -116,7 +116,7 @@ public static class SleepFactory
                 {
                     new Effect(
                         $"{CardName}: tap all creatures target player controls; they skip their controller's next untap step",
-                        () => Resolve(raw, eventBus)),
+                        () => Resolve(raw, chosen.Caster ?? caster, eventBus)),
                 };
             });
     }
@@ -125,7 +125,7 @@ public static class SleepFactory
     // Resolution
     // -----------------------------------------------------------------------
 
-    private static void Resolve(object raw, IEventBus? eventBus)
+    private static void Resolve(object raw, Player? caster, IEventBus? eventBus)
     {
         // CR 608.2b — illegal-target check at resolution.
         if (raw is not Player target) return;
@@ -148,10 +148,7 @@ public static class SleepFactory
             // CR 701.20 — tap the creature. Guard against already-tapped
             // state: Permanent.Tap throws if the permanent is already tapped,
             // but the skip-untap rider applies regardless.
-            if (!creature.IsTapped)
-            {
-                creature.Tap();
-            }
+            Majik.Core.Primitives.Fx.Tap(creature, caster);
 
             // CR 502.1 — "doesn't untap during that player's next untap step".
             var skipToken = new object();

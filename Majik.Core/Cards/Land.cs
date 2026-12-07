@@ -32,19 +32,4 @@ public class Land : Permanent
     {
         return !IsTapped;
     }
-
-    /// <summary>
-    /// Tap the land for mana.
-    /// Returns the mana generated (to be implemented with mana abilities).
-    /// </summary>
-    public void TapForMana()
-    {
-        if (!CanTapForMana())
-        {
-            throw new InvalidOperationException("Land cannot be tapped for mana");
-        }
-
-        Tap();
-        // TODO: Generate mana through mana abilities
-    }
 }

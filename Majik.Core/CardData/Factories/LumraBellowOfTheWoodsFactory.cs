@@ -155,12 +155,8 @@ public static class LumraBellowOfTheWoodsFactory
 
         foreach (var land in lands)
         {
-            Fx.ReturnFromGraveyardToBattlefield(land, controller, zones);
-            // CR 701 — the returned permanents enter tapped.
-            if (land is Permanent perm && perm.Zone == ZoneType.Battlefield)
-            {
-                perm.Tap();
-            }
+            // CR 110.5b — the lands enter tapped.
+            Fx.ReturnFromGraveyardToBattlefield(land, controller, zones, entersTapped: true);
         }
     }
 

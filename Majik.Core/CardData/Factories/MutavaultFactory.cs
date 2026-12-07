@@ -177,16 +177,8 @@ public static class MutavaultFactory
 
         // CR 111.1-2 — a new object is put onto the battlefield from no zone,
         // replaced and announced once by the zone service (#3933).
-        ZoneService.PutNewObjectOntoBattlefield(token, controller, zones);
-
-        // CR 614.1c — "create a tapped …": tap after the move so the
-        // CardMovedEvent fired untapped; the resulting permanent state
-        // is tapped, which is what matters for subsequent SBAs / mana
-        // ability legality (Land.CanTapForMana returns false).
-        if (tapped)
-        {
-            token.Tap();
-        }
+        // CR 110.5b — "create a tapped …" is the status it enters with.
+        ZoneService.PutNewObjectOntoBattlefield(token, controller, zones, entersTapped: tapped);
 
         return token;
     }

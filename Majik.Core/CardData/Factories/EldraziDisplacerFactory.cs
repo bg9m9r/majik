@@ -208,21 +208,8 @@ public static class EldraziDisplacerFactory
         // CR 614 — "return it to the battlefield ... under its owner's
         // control". Owner-routed so a control-swapped creature goes back to
         // its true owner (CR 108.3).
-        if (zones != null)
-        {
-            zones.MoveCard(target, ZoneType.Exile, ZoneType.Battlefield, targetOwner);
-        }
-        else
-        {
-            targetOwner.Zones.Exile.RemoveCard(target);
-            targetOwner.Zones.Battlefield.AddCard(target);
-            target.SetZone(ZoneType.Battlefield);
-        }
+        // "tapped": the status it enters with (CR 110.5b).
+        Majik.Core.Services.ZoneService.PutOntoBattlefieldTapped(target, targetOwner, zones);
         target.SetController(targetOwner);
-
-        // "tapped" — the returned permanent enters tapped. Tap() throws if
-        // already tapped, so guard (a freshly-returned object is untapped,
-        // but the ZoneService re-entry posture leaves tap state untouched).
-        if (!target.IsTapped) target.Tap();
     }
 }

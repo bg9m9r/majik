@@ -135,7 +135,7 @@ public static class DeceiverExarchFactory
                 if (!isOpponentsPermanent && !isOwnNoncreaturePermanent) return;
 
                 // CR 701.27 — untap. Idempotent: already-untapped → no-op.
-                if (target.IsTapped) target.Untap();
+                Majik.Core.Primitives.Fx.Untap(target);
             });
 
         etbTrigger = new TriggeredAbility(

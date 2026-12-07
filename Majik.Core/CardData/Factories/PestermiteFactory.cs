@@ -115,8 +115,8 @@ public static class PestermiteFactory
                 // pairing relies on this: the spawned token's ETB
                 // un-taps the original Pestermite so the next Twin
                 // activation can re-tap it.
-                if (target.IsTapped) target.Untap();
-                else target.Tap();
+                if (target.IsTapped) Majik.Core.Primitives.Fx.Untap(target);
+                else Majik.Core.Primitives.Fx.Tap(target, card.Controller ?? owner);
             });
 
         etbTrigger = new TriggeredAbility(

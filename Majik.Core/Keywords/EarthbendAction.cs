@@ -131,24 +131,10 @@ public static class EarthbendAction
             // dropped it from its own set when it fired (CR 603.7a).
             if (returnTrigger != null) land.RemoveAbility(returnTrigger);
 
-            if (land.Zone == ZoneType.Graveyard)
-            {
-                owner.Zones.Graveyard.RemoveCard(land);
-            }
-            else if (land.Zone == ZoneType.Exile)
-            {
-                owner.Zones.Exile.RemoveCard(land);
-            }
-            else
-            {
-                return;
-            }
+            if (land.Zone is not (ZoneType.Graveyard or ZoneType.Exile)) return;
 
-            owner.Zones.Battlefield.AddCard(land);
-            land.SetZone(ZoneType.Battlefield);
-            land.SetController(owner);
-            land.MarkEnteredBattlefield();
-            if (!land.IsTapped) land.Tap(); // returns tapped.
+            // CR 110.5b — it returns tapped.
+            Majik.Core.Services.ZoneService.PutOntoBattlefieldTapped(land, owner, Majik.Core.Services.ZoneServiceRegistry.Get(owner));
         });
 
         returnTrigger = new DelayedTriggeredAbility(

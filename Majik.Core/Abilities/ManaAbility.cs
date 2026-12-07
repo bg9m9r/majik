@@ -400,7 +400,7 @@ public class ManaAbility : IManaAbility
         // multiple cost-counter activations across consecutive turns.
         if (_tapsAsCost && Source is Cards.Permanent permanent)
         {
-            permanent.Tap();
+            Majik.Core.Primitives.Fx.Tap(permanent, Controller, asCost: true);
         }
 
         // Pay any other cost wired in via the

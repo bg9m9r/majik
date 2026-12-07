@@ -218,7 +218,7 @@ public class NahiriTheHarbingerFactoryTests
         tapped.SetOwner(_bob); tapped.SetController(_bob);
         _bob.Zones.Battlefield.AddCard(tapped);
         tapped.SetZone(ZoneType.Battlefield);
-        Fx.Tap(tapped);
+        Fx.Tap(tapped, null);
 
         // Resolver offers the untapped creature first — the filter must skip
         // it and exile the tapped one (and only one).

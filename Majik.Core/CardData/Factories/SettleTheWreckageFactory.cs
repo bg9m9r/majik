@@ -205,14 +205,7 @@ public static class SettleTheWreckageFactory
             // "search for up to N" once they decide to stop).
             if (pick == null) break;
 
-            player.Zones.Library.RemoveCard(pick);
-            player.Zones.Battlefield.AddCard(pick);
-            pick.SetZone(ZoneType.Battlefield);
-            pick.SetController(player);
-            if (pick is Permanent perm)
-            {
-                if (!perm.IsTapped) perm.Tap();
-            }
+            Majik.Core.Services.ZoneService.PutOntoBattlefieldTapped(pick, player, Majik.Core.Services.ZoneServiceRegistry.Get(player));
             picked++;
         }
 

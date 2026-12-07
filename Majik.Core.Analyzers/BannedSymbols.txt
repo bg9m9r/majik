@@ -30,6 +30,7 @@ M:Majik.Core.Services.PlayerService.SetLifeTotal(Majik.Core.Players.Player,Syste
 M:Majik.Core.Cards.Permanent.Tap;Use Fx.Tap
 M:Majik.Core.Cards.Permanent.Tap(Majik.Core.Players.Player);Use Fx.Tap
 M:Majik.Core.Cards.Permanent.Untap;Use Fx.Untap
+M:Majik.Core.Cards.Permanent.ReverseTap;Use Fx.Untap (ReverseTap only reverses a payment or an entry, CR 732.1)
 M:Majik.Core.Cards.Permanent.EnterTapped;Enter tapped through the zone move (CR 614.1c); only the zone pipeline sets the status
 
 // --- Printed power and toughness (CR 613.4) ----------------------------------

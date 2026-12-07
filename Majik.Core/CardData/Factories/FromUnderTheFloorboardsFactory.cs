@@ -175,11 +175,7 @@ public static class FromUnderTheFloorboardsFactory
             // CR 111.4 — printed "2/2 black Zombie creature token".
             Colors: new[] { ManaColor.Black });
 
-        var token = TokenFactory.CreateOnBattlefield(spec, controller, zones);
-
-        // CR 110.5h — a token created "tapped" enters the battlefield tapped.
-        token.Tap();
-
-        return token;
+        // CR 110.5b — a token created "tapped" enters the battlefield tapped.
+        return TokenFactory.CreateOnBattlefield(spec, controller, zones, entersTapped: true);
     }
 }

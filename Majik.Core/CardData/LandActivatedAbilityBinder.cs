@@ -2115,19 +2115,7 @@ public static class LandActivatedAbilityBinder
                 if (pick != null)
                 {
                     var zones = ZoneServiceRegistry.Get(ctrl);
-                    if (zones != null)
-                    {
-                        zones.MoveCard(pick, ZoneType.Library, ZoneType.Battlefield, ctrl);
-                        if (pick is Permanent perm && !perm.IsTapped) perm.Tap();
-                    }
-                    else
-                    {
-                        ctrl.Zones.Library.RemoveCard(pick);
-                        ctrl.Zones.Battlefield.AddCard(pick);
-                        pick.SetZone(ZoneType.Battlefield);
-                        pick.SetController(ctrl);
-                        if (pick is Permanent { IsTapped: false } perm) perm.Tap();
-                    }
+                    ZoneService.PutOntoBattlefieldTapped(pick, ctrl, zones);
                 }
 
                 LibraryShuffle.ShuffleLibrary(ctrl, "panorama-fetch");

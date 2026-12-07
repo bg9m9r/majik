@@ -980,7 +980,7 @@ public static class ManlandBinder
                 if (target.Zone != ZoneType.Battlefield) return;
                 if (ReferenceEquals(target, land)) return; // "another"
                 ResolvingGame.Effects(rc, effects).Register(new PumpUntilEndOfTurnEffect(target, p, t));
-                if (target.IsTapped) target.Untap();
+                Majik.Core.Primitives.Fx.Untap(target);
             });
 
         trigger = new TriggeredAbility(

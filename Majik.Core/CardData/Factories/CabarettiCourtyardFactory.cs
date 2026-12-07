@@ -186,25 +186,7 @@ public static class CabarettiCourtyardFactory
         if (pick != null)
         {
             var zones = ZoneServiceRegistry.Get(player);
-            if (zones != null)
-            {
-                zones.MoveCard(pick, ZoneType.Library, ZoneType.Battlefield, player);
-                if (pick is Permanent permTapped && !permTapped.IsTapped)
-                {
-                    permTapped.Tap();
-                }
-            }
-            else
-            {
-                player.Zones.Library.RemoveCard(pick);
-                player.Zones.Battlefield.AddCard(pick);
-                pick.SetZone(ZoneType.Battlefield);
-                pick.SetController(player);
-                if (pick is Permanent perm)
-                {
-                    if (!perm.IsTapped) perm.Tap();
-                }
-            }
+            ZoneService.PutOntoBattlefieldTapped(pick, player, zones);
         }
 
         // CR 701.20a — shuffle whether or not a card was found.

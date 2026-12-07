@@ -208,7 +208,7 @@ public static class TeferiHeroOfDominariaFactory
                                 foreach (var land in chosenLands)
                                 {
                                     if (land.Zone != ZoneType.Battlefield) continue;
-                                    if (land.IsTapped) land.Untap();
+                                    Majik.Core.Primitives.Fx.Untap(land);
                                 }
                                 return default;
                             });

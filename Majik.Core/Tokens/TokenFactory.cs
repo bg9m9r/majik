@@ -66,17 +66,18 @@ public static class TokenFactory
     public static Creature CreateOnBattlefield(
         TokenSpec spec,
         Player controller,
-        ZoneService? zones = null)
+        ZoneService? zones = null,
+        bool entersTapped = false)
     {
         if (spec == null) throw new ArgumentNullException(nameof(spec));
         if (controller == null) throw new ArgumentNullException(nameof(controller));
         if (controller.Replacements is { } bus && bus.Apply(new TokenCreationIntent(controller, spec, 1)) is { Count: > 1 } more)
         {
-            var first = Mint(more.Spec, more.Controller, zones);
-            for (var i = 1; i < more.Count; i++) Mint(more.Spec, more.Controller, zones);
+            var first = Mint(more.Spec, more.Controller, zones, entersTapped);
+            for (var i = 1; i < more.Count; i++) Mint(more.Spec, more.Controller, zones, entersTapped);
             return first;
         }
-        return Mint(spec, controller, zones);
+        return Mint(spec, controller, zones, entersTapped);
     }
 
     private static Creature Mint(
@@ -204,7 +205,7 @@ public static class TokenFactory
     /// "{T}, Sacrifice this artifact: Add one mana of any color." Bound as
     /// five ManaAbility options so the bot's mana picker can use a
     /// Treasure to satisfy any colour pip.</summary>
-    public static Artifact CreateTreasure(Player controller, ZoneService? zones = null)
+    public static Artifact CreateTreasure(Player controller, ZoneService? zones = null, bool entersTapped = false)
     {
         if (controller == null) throw new ArgumentNullException(nameof(controller));
         var token = new Artifact("Treasure", "",
@@ -249,7 +250,7 @@ public static class TokenFactory
                 // generator still applies the live Goldspan multiplier on tap.
                 printedManaGenerated: ManaCost.Parse(pip)) { CostSacrificesOrDiscards = true, CostSacrificesOnlyItsSource = true });
         }
-        PutOnBattlefield(token, controller, zones);
+        PutOnBattlefield(token, controller, zones, entersTapped);
         return token;
     }
 
@@ -697,7 +698,7 @@ public static class TokenFactory
         Fx.CompleteDraw(player, top);
     }
 
-    private static void PutOnBattlefield(Artifact token, Player controller, ZoneService? zones) =>
+    private static void PutOnBattlefield(Artifact token, Player controller, ZoneService? zones, bool entersTapped = false) =>
         // CR 111.1-2 — a token is put onto the battlefield from no zone (#3933).
-        ZoneService.PutNewObjectOntoBattlefield(token, controller, zones);
+        ZoneService.PutNewObjectOntoBattlefield(token, controller, zones, entersTapped: entersTapped);
 }

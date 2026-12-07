@@ -195,8 +195,8 @@ public static class CryptcallerChariotFactory
     /// <summary>
     /// CR 603.1 / CR 111 — mint one tapped 2/2 black Zombie creature token
     /// under <paramref name="controller"/>'s control. CR 111.6 — the token
-    /// enters tapped, so <see cref="Permanent.Tap()"/> is applied after the
-    /// untapped battlefield entry. Black colour (CR 105) is stamped via
+    /// enters tapped: its status on entry (CR 110.5b), not a tap.
+    /// Black colour (CR 105) is stamped via
     /// <see cref="TokenFactory.TokenSpec.Colors"/>.
     /// </summary>
     private static Creature CreateTappedZombie(Player controller, ZoneService? zones)
@@ -208,8 +208,6 @@ public static class CryptcallerChariotFactory
             Subtypes: new[] { CardSubtype.Zombie },
             Colors: new[] { ManaColor.Black });
 
-        var token = TokenFactory.CreateOnBattlefield(spec, controller, zones);
-        token.Tap();
-        return token;
+        return TokenFactory.CreateOnBattlefield(spec, controller, zones, entersTapped: true);
     }
 }

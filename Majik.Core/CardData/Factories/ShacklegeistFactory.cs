@@ -182,7 +182,7 @@ public sealed class ShacklegeistTapAbility : ActivatedAbility
                 if (ReferenceEquals(target.Controller, controller)) return ValueTask.CompletedTask;
 
                 // CR 701.21 — tap. Idempotent on an already-tapped permanent.
-                Fx.Tap(target);
+                Fx.Tap(target, controller);
                 return ValueTask.CompletedTask;
             });
 }

@@ -177,7 +177,7 @@ public static class CombatCelebrantFactory
                                              .Creatures().ToList())
                                 {
                                     if (ReferenceEquals(c, card)) continue;
-                                    if (c.IsTapped) c.Untap();
+                                    Majik.Core.Primitives.Fx.Untap(c);
                                 }
 
                                 // "and after this phase, there is an additional

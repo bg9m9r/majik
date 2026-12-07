@@ -9,6 +9,7 @@ Card.Subtypes	Cards/Permanent.cs	GetEffectiveSubtypes with no layer service
 CounterCollection.Add(CounterType, int)	Cards/Permanent.cs	status carried to a simulation copy or the face-up card (CR 708.8)
 CounterCollection.Clear()	Cards/Permanent.cs	new object on a zone change and turning face up (CR 400.7, 708.8)
 Permanent.Tap(Player?)	Cards/Permanent.cs	Permanent.Tap() calls Tap(causedBy)
+Permanent.ReverseTap()	Costs/ActivationMana.cs	a reversed mana payment is not an untap (CR 732.1)
 Permanent.MarkDamage(int)	Cards/Planeswalker.cs	Planeswalker.MarkDamage override calls its base
 Card.CardTypes	Effects/ContinuousEffectsService.cs	the layer system seeds from printed values (CR 613.1)
 Card.Subtypes	Effects/ContinuousEffectsService.cs	the layer system seeds from printed values (CR 613.1)
@@ -31,3 +32,4 @@ CounterCollection.Add(CounterType, int)	Services/CountersService.cs	CountersServ
 CounterCollection.Add(CounterType, int)	Services/EntryCounters.cs	counters a permanent enters with, replacements applied (CR 614.1c)
 Player.CommitCounters(CounterType, int)	Services/PlayerCountersService.cs	PlayerCountersService.Add: the player counter funnel
 Permanent.EnterTapped()	Services/ZoneService.cs	the zone pipeline (CR 614.1c)
+Permanent.ReverseTap()	Services/ZoneService.cs	an entry that did not happen leaves no tapped status

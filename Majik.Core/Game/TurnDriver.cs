@@ -829,25 +829,11 @@ public sealed class TurnDriver
 
         foreach (var card in permanents)
         {
-            if (card.IsTapped
-                && !Majik.Core.Effects.UntapStepRestrictions.ShouldSkipUntap(card, active)
+            if (!Majik.Core.Effects.UntapStepRestrictions.ShouldSkipUntap(card, active)
                 && !blockedByCap.Contains(card))
             {
-                // CR 122.1g — stun counters replace untapping. If a permanent
-                // with a stun counter on it would become untapped, instead
-                // remove a stun counter from it (it stays tapped). One untap
-                // consumes exactly one stun counter; a permanent with multiple
-                // stun counters needs that many untap steps to clear them. The
-                // counter mutation is the observable surface (the permanent's
-                // CounterCollection); no untap event fires.
-                if (card.Counters.Count(Majik.Core.Counters.CounterType.Stun) > 0)
-                {
-                    card.Counters.Remove(Majik.Core.Counters.CounterType.Stun, 1);
-                }
-                else
-                {
-                    card.Untap();
-                }
+                // CR 502.3 — stun counters are applied by the funnel (CR 122.1d).
+                Majik.Core.Primitives.Fx.Untap(card);
             }
             // CR 502 — clears summoning sickness, loyalty-once-per-turn,
             // and any other turn-scoped per-permanent flags. Always runs,
@@ -855,23 +841,15 @@ public sealed class TurnDriver
             card.ResetTurnState();
         }
 
-        // CR 502.1 + the printed static — "untap this permanent during each
+        // CR 502.3 + the printed static — "untap this permanent during each
         // OTHER player's untap step" (Endbringer). Permanents controlled by
         // a non-active player that carry the extra-untap rider also untap
         // now. Their ResetTurnState is NOT run here (that belongs to their
-        // own controller's turn-beginning); only the untap fires. Stun
-        // counters still replace the untap (CR 122.1g) as in the main pass.
+        // own controller's turn-beginning); only the untap fires.
         foreach (var extra in Majik.Core.Effects.UntapStepRestrictions
                      .ExtraUntapsDuring(active))
         {
-            if (extra.Counters.Count(Majik.Core.Counters.CounterType.Stun) > 0)
-            {
-                extra.Counters.Remove(Majik.Core.Counters.CounterType.Stun, 1);
-            }
-            else
-            {
-                extra.Untap();
-            }
+            Majik.Core.Primitives.Fx.Untap(extra);
         }
     }
 

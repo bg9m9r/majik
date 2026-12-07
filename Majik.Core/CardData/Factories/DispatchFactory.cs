@@ -121,7 +121,7 @@ public static class DispatchFactory
                         if (target.Zone != ZoneType.Battlefield) return;
 
                         // CR 701.21 — Tap target creature (unconditional).
-                        Fx.Tap(target);
+                        Fx.Tap(target, controller);
 
                         // Metalcraft — CR 702.95. "you" is the spell's
                         // controller (CR 109.5), counted live at resolution

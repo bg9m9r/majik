@@ -18,7 +18,7 @@ internal static class ControlSpellFactory
             var target = resolver(p.Targets[0][0]);
             return new IEffect[] { new Effect("tap target", () =>
             {
-                if (target is Permanent perm && !perm.IsTapped) perm.Tap();
+                if (target is Permanent perm) Majik.Core.Primitives.Fx.Tap(perm, p.Caster);
             }) };
         });
 
@@ -30,7 +30,7 @@ internal static class ControlSpellFactory
             var target = resolver(p.Targets[0][0]);
             return new IEffect[] { new Effect("untap target", () =>
             {
-                if (target is Permanent perm && perm.IsTapped) perm.Untap();
+                if (target is Permanent perm) Majik.Core.Primitives.Fx.Untap(perm);
             }) };
         });
 

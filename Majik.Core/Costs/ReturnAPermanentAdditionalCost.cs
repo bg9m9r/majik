@@ -12,7 +12,7 @@ namespace Majik.Core.Costs;
 /// which; the cast is illegal when they control none (CR 601.2g). Candidates
 /// are offered nonland and cheapest first, lands last.
 /// </summary>
-public sealed class ReturnAPermanentAdditionalCost : IChooseAdditionalCostPayment
+public sealed class ReturnAPermanentAdditionalCost : IChooseAdditionalCostPayment, IRemovesPermanentCost
 {
     public Permanent? Target { get; set; }
 

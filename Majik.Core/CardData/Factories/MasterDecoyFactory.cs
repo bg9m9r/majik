@@ -22,7 +22,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="Majik.Core.Targeting.TargetCollection"/> pipeline prompts the
 ///   activating player's agent (CR 602.2b) for a creature pick, and the effect
 ///   taps the chosen creature via
-///   <see cref="Majik.Core.Primitives.Fx.Tap(Majik.Core.Cards.Permanent, Player?)"/>
+///   <see cref="Majik.Core.Primitives.Fx.Tap(Majik.Core.Cards.Permanent, Majik.Core.Players.Player, bool)"/>
 ///   (CR 608.2b — an illegal target at resolution fizzles cleanly; tapping an
 ///   already-tapped permanent is a no-op per CR 701.21b).
 ///

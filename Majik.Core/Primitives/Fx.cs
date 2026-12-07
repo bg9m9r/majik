@@ -715,16 +715,19 @@ public static class Fx
     public static void ReturnFromGraveyardToBattlefield(
         ICard card,
         Player newController,
-        ZoneService? zones = null)
+        ZoneService? zones = null,
+        bool entersTapped = false)
     {
         if (card is null) throw new ArgumentNullException(nameof(card));
         if (newController is null) throw new ArgumentNullException(nameof(newController));
 
         if (zones is not null)
         {
-            zones.MoveCard(card, ZoneType.Graveyard, ZoneType.Battlefield, newController);
+            zones.MoveCard(card, ZoneType.Graveyard, ZoneType.Battlefield, newController, entersTapped);
             return;
         }
+
+        if (entersTapped) { ZoneService.PutOntoBattlefieldTapped(card, newController, zones: null); return; }
 
         var owner = card.Owner ?? newController;
         owner.Zones.Graveyard.RemoveCard(card);
@@ -864,27 +867,67 @@ public static class Fx
     }
 
     // ------------------------------------------------------------------
-    // Tap / Untap (CR 701.21 / 701.27).
+    // Tap / Untap (CR 701.26) — the one way a permanent becomes tapped or
+    // untapped (#4616). "Put onto the battlefield tapped" is neither: it is the
+    // status the permanent enters with (CR 110.5b), given by the zone move
+    // (ZoneService.PutOntoBattlefieldTapped).
     // ------------------------------------------------------------------
 
-    /// <summary>CR 701.21 — tap <paramref name="permanent"/>. No-op if
-    /// already tapped. <paramref name="causedBy"/> (optional) attributes the
-    /// tap to the player who caused it, so "whenever you tap …" triggers
-    /// (Solitary Sanctuary, CR 603.2) can scope to their own controller.</summary>
-    public static void Tap(Permanent permanent, Player? causedBy = null)
+    /// <summary>
+    /// CR 701.26a — tap <paramref name="permanent"/> and announce it once
+    /// (<see cref="Majik.Core.Domain.DomainEvents.PermanentTappedEvent"/>, the
+    /// "becomes tapped" event, CR 603.2e). Nothing happens to a permanent that
+    /// is already tapped.
+    /// </summary>
+    /// <param name="permanent">The permanent to tap.</param>
+    /// <param name="causedBy">The player who taps it: the controller of the
+    /// spell or ability, the payer of the cost, the attacking player (CR
+    /// 508.1f). "Whenever you tap …" reads it. Null only when no player
+    /// does.</param>
+    /// <param name="asCost">CR 107.5, 118.3 — the tap pays a cost: a permanent
+    /// that can't be tapped throws instead of doing nothing.</param>
+    /// <returns>Whether it became tapped.</returns>
+    public static bool Tap(Permanent permanent, Player? causedBy, bool asCost = false)
     {
-        if (permanent is null) throw new ArgumentNullException(nameof(permanent));
-        if (permanent.IsTapped) return; // CR 701.21a — already tapped: no-op.
+        ArgumentNullException.ThrowIfNull(permanent);
+        if (permanent.IsTapped || !HasTappedStatus(permanent))
+        {
+            if (asCost) throw new InvalidOperationException($"{permanent.Name} can't be tapped to pay a cost");
+            return false;
+        }
         permanent.Tap(causedBy);
+        return true;
     }
 
-    /// <summary>CR 701.27 — untap <paramref name="permanent"/>. No-op if
-    /// already untapped.</summary>
-    public static void Untap(Permanent permanent)
+    /// <summary>
+    /// CR 701.26b — untap <paramref name="permanent"/> and announce it once
+    /// (<see cref="Majik.Core.Domain.DomainEvents.PermanentUntappedEvent"/>).
+    /// Nothing happens to a permanent that is already untapped. CR 122.1d — with
+    /// a stun counter on it, one is removed instead and it stays tapped,
+    /// whatever would untap it. "Doesn't untap during your untap step" (CR
+    /// 502.3) restricts that step only, which asks
+    /// <see cref="Majik.Core.Effects.UntapStepRestrictions"/> before it calls
+    /// this.
+    /// </summary>
+    /// <returns>Whether it became untapped.</returns>
+    public static bool Untap(Permanent permanent)
     {
-        if (permanent is null) throw new ArgumentNullException(nameof(permanent));
+        ArgumentNullException.ThrowIfNull(permanent);
+        if (!permanent.IsTapped || !HasTappedStatus(permanent)) return false;
+        if (permanent.Counters.Count(CounterType.Stun) > 0)
+        {
+            RemoveCounter(permanent, CounterType.Stun);
+            return false;
+        }
         permanent.Untap();
+        return true;
     }
+
+    // CR 110.5d — a card in one of these zones is neither tapped nor untapped.
+    // Library is not listed: it is also the zone of an object never placed.
+    private static bool HasTappedStatus(Permanent permanent) =>
+        permanent.Zone is not (ZoneType.Hand or ZoneType.Graveyard or ZoneType.Exile
+            or ZoneType.Stack or ZoneType.Sideboard);
 
     // ------------------------------------------------------------------
     // Tokens (CR 111) — passthroughs to TokenFactory.

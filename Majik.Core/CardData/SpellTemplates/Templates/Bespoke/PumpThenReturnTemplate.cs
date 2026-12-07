@@ -88,10 +88,8 @@ public sealed class PumpThenReturnTemplate : ISpellTemplate
                     var returnEffect = new Effect("delayed: return to battlefield", () =>
                     {
                         if (c.Zone != ZoneType.Graveyard) return;
-                        controller.Zones.Graveyard.RemoveCard(c);
-                        controller.Zones.Battlefield.AddCard(c);
-                        c.SetZone(ZoneType.Battlefield);
-                        if (tapped) c.Tap();
+                        Majik.Core.Services.ZoneService.PutOntoBattlefieldTapped(
+                            c, controller, Majik.Core.Services.ZoneServiceRegistry.Get(controller), tapped);
                         // The +1/+1 counter rider is captured into params but
                         // the runtime stub doesn't apply it — the engine
                         // doesn't yet have a +1/+1 counter primitive that

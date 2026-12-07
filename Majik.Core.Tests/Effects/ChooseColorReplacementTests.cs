@@ -113,6 +113,7 @@ public class ChooseColorReplacementTests : IDisposable
         var ctx = ResolutionContext.For(alice, agent, game: null, chosenTargets: null);
 
         await bus.ApplyAsync(EtbIntent(land, alice), ctx);
+        land.SetZone(ZoneType.Battlefield); // only a permanent can be tapped (CR 110.5d)
 
         var single = land.Abilities.OfType<ManaAbility>().Single(a => a.ManaGenerated.TotalValue == 1);
         single.Activate().Red.Should().Be(1, "the {T}: Add one mana ability produces the chosen colour (red)");

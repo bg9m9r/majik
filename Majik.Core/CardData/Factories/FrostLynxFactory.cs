@@ -157,7 +157,7 @@ public static class FrostLynxFactory
         if (target.Zone != ZoneType.Battlefield) return;
 
         // CR 701.20 / 701.26a — tap the target creature (no-op if already tapped).
-        Majik.Core.Primitives.Fx.Tap(target);
+        Majik.Core.Primitives.Fx.Tap(target, etbTrigger.Controller);
 
         // CR 502.1 — "doesn't untap during its controller's next untap step".
         var skipToken = new object();

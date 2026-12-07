@@ -94,6 +94,9 @@ public class EventPayloadCoverageTests
         "GainedCitysBlessingEvent",
         "GameStartedEvent",
         "OpeningHandCheckEvent",
+        // #4616 — the untap trigger event; clients read tapped state from
+        // snapshots, and an empty payload keeps the untap step out of the log.
+        "PermanentUntappedEvent",
         "PlayerCounterAddedEvent",
         "StackClearedEvent",
         "StateBasedActionExecutedEvent",

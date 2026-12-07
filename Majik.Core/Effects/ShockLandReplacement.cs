@@ -155,6 +155,8 @@ public sealed class ShockLandReplacement : IReplacementEffect<ZoneMoveIntent>
         EventBusRegistry.Get(controller)?.Publish(
             new LifePaidEvent(controller, 2, wasCost: true));
 
-        return intent with { EntersTapped = false };
+        // Paying only avoids this land's own "enters tapped": an effect that
+        // puts it onto the battlefield tapped, or another replacement, stands.
+        return intent;
     }
 }

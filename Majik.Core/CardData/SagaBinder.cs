@@ -659,20 +659,8 @@ public static class SagaBinder
 
         if (pick is not Permanent perm) return;
 
-        if (zones != null)
-        {
-            zones.MoveCard(pick, ZoneType.Graveyard, ZoneType.Battlefield, controller);
-        }
-        else
-        {
-            controller.Zones.Graveyard.RemoveCard(pick);
-            controller.Zones.Battlefield.AddCard(pick);
-            pick.SetZone(ZoneType.Battlefield);
-            pick.SetController(controller);
-        }
-
-        // CR 110.5 — "returns to the battlefield tapped."
-        if (!perm.IsTapped) perm.Tap();
+        // CR 110.5b — "returns to the battlefield tapped."
+        Majik.Core.Services.ZoneService.PutOntoBattlefieldTapped(pick, controller, zones);
     }
 
     /// <summary>Eiganjo chapter III — CR 714.4 / 712.4. "Exile this Saga, then

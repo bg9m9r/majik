@@ -144,7 +144,7 @@ public static class NettleSentinelFactory
                         // CR 701.20 — "untap an untapped permanent" is a no-op
                         // by intent. Permanent.Untap() throws when not tapped,
                         // so guard with IsTapped before calling.
-                        if (card.IsTapped) card.Untap();
+                        Majik.Core.Primitives.Fx.Untap(card);
                     }),
             },
             activeZones: new[] { ZoneType.Battlefield });

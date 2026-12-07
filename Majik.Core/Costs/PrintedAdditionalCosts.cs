@@ -224,7 +224,7 @@ public sealed class DiscardTypedCardAdditionalCost : IAdditionalCost, IChooseCar
 }
 
 /// <summary>"Return a land you control to its owner's hand" (CR 601.2h).</summary>
-public sealed class ReturnPermanentYouControlAdditionalCost : IAdditionalCost
+public sealed class ReturnPermanentYouControlAdditionalCost : IAdditionalCost, IRemovesPermanentCost
 {
     private readonly Func<Permanent, bool> _eligible;
 
@@ -293,7 +293,7 @@ public sealed class TapUntappedPermanentsAdditionalCost : IAdditionalCost, ITapC
             ? c
             : eligible.Take(Count).ToList();
         _chosen = null;
-        foreach (var p in tapped) Majik.Core.Primitives.Fx.Tap(p, caster);
+        foreach (var p in tapped) Majik.Core.Primitives.Fx.Tap(p, caster, asCost: true);
         return true;
     }
 }
@@ -342,7 +342,7 @@ public interface IAddsManaToTotalCost : IAdditionalCost
 /// (<see cref="ManaOption"/>) is paid only when no other can, and then joins
 /// the total cost (<see cref="IAddsManaToTotalCost"/>).
 /// </summary>
-public sealed class OneOfAdditionalCost : IAddsManaToTotalCost, IChooseCostOption
+public sealed class OneOfAdditionalCost : IAddsManaToTotalCost, IChooseCostOption, IRemovesPermanentCost
 {
     public OneOfAdditionalCost(IReadOnlyList<IAdditionalCost> options, ManaCost? manaOption)
     {

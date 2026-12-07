@@ -24,7 +24,7 @@ namespace Majik.Core.Costs;
 /// <para>A guard (<c>SacrificeChoiceCostGuardTests</c>) fails when a cost
 /// type that sacrifices a chosen permanent does not implement this.</para>
 /// </summary>
-public interface ISacrificeChoiceCost
+public interface ISacrificeChoiceCost : IRemovesPermanentCost
 {
     /// <summary>How many permanents the cost sacrifices.</summary>
     int SacrificeCount => 1;

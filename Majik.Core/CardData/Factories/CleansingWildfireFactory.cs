@@ -204,18 +204,7 @@ public static class CleansingWildfireFactory
         if (pick != null)
         {
             var zones = ZoneServiceRegistry.Get(landController);
-            if (zones != null)
-            {
-                zones.MoveCard(pick, ZoneType.Library, ZoneType.Battlefield, landController);
-                if (pick is Permanent perm && !perm.IsTapped) perm.Tap();
-            }
-            else
-            {
-                landController.Zones.Library.RemoveCard(pick);
-                landController.Zones.Battlefield.AddCard(pick);
-                pick.SetZone(ZoneType.Battlefield);
-                if (pick is Permanent { IsTapped: false } permRaw) permRaw.Tap();
-            }
+            ZoneService.PutOntoBattlefieldTapped(pick, landController, zones);
         }
 
         // CR 701.20a — shuffle after the search, even when no card was picked.

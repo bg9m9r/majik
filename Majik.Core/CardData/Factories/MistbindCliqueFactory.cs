@@ -133,7 +133,7 @@ public static class MistbindCliqueFactory
                     .ToList();
                 foreach (var land in lands)
                 {
-                    if (!land.IsTapped) land.Tap();
+                    Majik.Core.Primitives.Fx.Tap(land, card.Controller ?? owner);
                 }
             });
 

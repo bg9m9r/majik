@@ -586,7 +586,7 @@ public static class OracleTriggeredAbilityBinder
                     var victim = capturedVictim;
                     if (victim == null || eventBusInPlay == null) return;
                     Majik.Core.CardData.Factories.FrostwalkBastionFactory
-                        .ApplyCombatRider(victim, eventBusInPlay);
+                        .ApplyCombatRider(victim, eventBusInPlay, rc.Controller);
                 });
 
             yield return new TriggeredAbility(
