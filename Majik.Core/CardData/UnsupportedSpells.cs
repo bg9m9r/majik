@@ -58,7 +58,6 @@ public static class UnsupportedSpells
         StringComparer.Ordinal,
         new[]
         {
-            "All Is Dust",
             "Call to the Netherworld",
             "Consult the Star Charts",
             "Dead of Winter",
