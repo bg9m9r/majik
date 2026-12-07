@@ -26,20 +26,9 @@ namespace Majik.Core.CardData.Factories;
 /// - 1/3 white Human Bard at {1}{W}, owner / controller wired (CR 105 —
 ///   white from the {W} pip).
 /// - <b>Static "Your opponents can't cast spells during your turn"
-///   (CR 601.3)</b> — the same total-cast-block shape as Grand Abolisher
-///   (minus the activated-ability clause; Voice blocks <i>spells only</i>).
-///   Wired through the new
-///   <see cref="CastingRestrictions.AddCannotCastAnySpell"/> rail: when an
-///   <see cref="IEventBus"/> + opponent resolver are supplied, a
-///   <see cref="TurnStartedEvent"/> handler registers the total-cast block
-///   against every opponent at the start of the controller's turn, and a
-///   <see cref="TurnEndedEvent"/> handler tears it down at end of the
-///   controller's turn (CR 514.2 — the "during your turn" window). The
-///   block is keyed by the card token so multiple sources stack without
-///   trampling, and is consulted by
-///   <see cref="ActionValidator.ValidateCastSpell"/> for every cast
-///   (creature and noncreature alike). Without an event bus the caller
-///   manages the window (matching Ranger-Captain of Eos's posture).
+///   (CR 601.3)</b> — registered while the card is on the battlefield, limited
+///   to its controller's turns
+///   (<see cref="CastingRestrictions.AddCannotCastAnySpell"/>).
 /// - <b>Mobilize 2 (CR 508.3g)</b> — an
 ///   <see cref="Triggers.OnAttackSelf"/> <see cref="TriggeredAbility"/>
 ///   that, on resolution:
@@ -91,6 +80,27 @@ public static class VoiceOfVictoryFactory
     public const int TokenToughness = 1;
 
     /// <summary>
+    /// #4415 — the card as a game builds it: while it is on the battlefield
+    /// (CR 611.3a) its controller's opponents can't cast spells during that
+    /// player's turns, the turn it enters included.
+    /// </summary>
+    public static Creature Create(CardBuildContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        var s = ctx.Services;
+        var card = Create(ctx.Owner);
+        ctx.RestrictCastingWhileOnBattlefield(card, () =>
+        {
+            var token = new object();
+            var me = CardBuildContext.ControllerOf(card);
+            foreach (var opp in s.Players().Where(p => !ReferenceEquals(p, me)))
+                CastingRestrictions.AddCannotCastAnySpell(token, opp, duringTurnOf: me);
+            return () => CastingRestrictions.RemoveCannotCastAnySpell(token);
+        });
+        return card;
+    }
+
+    /// <summary>
     /// Construct Voice of Victory with no live runtime wiring. The Mobilize
     /// trigger is attached to the card shape; its resolution creates plain
     /// battlefield tokens (no combat splice, no delayed sac) and the static
@@ -98,30 +108,20 @@ public static class VoiceOfVictoryFactory
     /// shape tests.
     /// </summary>
     public static Creature Create(Player owner) =>
-        Create(owner, opponentResolver: null, eventBus: null, triggers: null, combat: null);
+        Create(owner, triggers: null, combat: null);
 
     /// <summary>
-    /// Construct Voice of Victory with optional runtime services.
+    /// Construct Voice of Victory with its Mobilize wiring supplied by hand.
+    /// The casting restriction needs a game (<see cref="Create(CardBuildContext)"/>).
     /// </summary>
     /// <param name="owner">Card owner / initial controller.</param>
-    /// <param name="opponentResolver">When supplied alongside an event bus,
-    /// each opponent it returns is barred from casting spells during the
-    /// controller's turn (CR 601.3). Pass <c>null</c> to leave the static
-    /// inert (shape-only).</param>
-    /// <param name="eventBus">When supplied, drives the "during your turn"
-    /// window for the cast-block static via <see cref="TurnStartedEvent"/> /
-    /// <see cref="TurnEndedEvent"/>.</param>
     /// <param name="triggers">When supplied, the Mobilize attack trigger is
-    /// registered so a <see cref="CreatureAttacksEvent"/> for Voice of
-    /// Victory lands it on the stack automatically, and the delayed
-    /// end-step sacrifice is registered.</param>
+    /// registered, as is the delayed end-step sacrifice.</param>
     /// <param name="combat">When supplied, the Mobilize tokens are spliced
     /// into the in-progress combat tapped and attacking
     /// (<see cref="CombatManager.AddTappedAndAttackingToken"/>).</param>
-    public static Creature Create(
+    internal static Creature Create(
         Player owner,
-        Func<IReadOnlyList<Player>>? opponentResolver,
-        IEventBus? eventBus,
         TriggerManager? triggers,
         CombatManager? combat)
     {
@@ -136,33 +136,6 @@ public static class VoiceOfVictoryFactory
 
         card.SetOwner(owner);
         card.SetController(owner);
-
-        // --------------------------------------------------------------------
-        // Static: "Your opponents can't cast spells during your turn."
-        // CR 601.3 — total cast block, scoped to the controller's turn.
-        // Register the block against each opponent when the controller's turn
-        // begins; remove it when the controller's turn ends.
-        // --------------------------------------------------------------------
-        if (eventBus != null && opponentResolver != null)
-        {
-            eventBus.Subscribe<TurnStartedEvent>(e =>
-            {
-                if (!ReferenceEquals(e.Player, card.Controller ?? owner)) return;
-                var opponents = opponentResolver();
-                if (opponents == null) return;
-                foreach (var opp in opponents)
-                {
-                    if (opp == null) continue;
-                    CastingRestrictions.AddCannotCastAnySpell(card, opp);
-                }
-            });
-
-            eventBus.Subscribe<TurnEndedEvent>(e =>
-            {
-                if (!ReferenceEquals(e.Player, card.Controller ?? owner)) return;
-                CastingRestrictions.RemoveCannotCastAnySpell(card);
-            });
-        }
 
         // --------------------------------------------------------------------
         // Mobilize 2 (CR 702.170): "Whenever this creature attacks, create two

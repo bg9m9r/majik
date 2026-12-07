@@ -480,6 +480,15 @@ public sealed class SpellCastFlow
             concretePreX.SetPendingCastX(stampedX);
         }
 
+        // CR 601.2e — a "can't cast" effect that reads the mana value judges
+        // the proposed spell with the X announced for it (Void Winnower,
+        // Sanctum Prelate).
+        if (xValue is { } announcedX
+            && Majik.Core.Rules.ActionValidator.WhyCantCast(card, caster, announcedX: announcedX) is { } whyWithX)
+        {
+            throw new InvalidOperationException(whyWithX);
+        }
+
         // CR 601.2b / 601.2f — an additional cost sized by X ("pay X life")
         // learns X now. One it can't pay makes the cast illegal (CR 601.2h,
         // 119.4), and the cast is rewound before anything is paid.
@@ -708,12 +717,16 @@ public sealed class SpellCastFlow
         // and the resolution recheck reads). The spell can rebuild its effects
         // through this same pipeline when those targets change before it
         // resolves: effects hold the targets they were built with.
-        spell.SetCastTargets(collectedTargets, slots =>
+        // CR 707.10 — a copy rebuilds through this pipeline too, for its own
+        // targets and controller, without the card's lifecycle clean-ups.
+        spell.SetCastTargets(collectedTargets, (slots, controller, forCopy) =>
         {
             var rebuilt = ApplySpliceRiders(
-                definition.EffectFactory(chosen with { Targets = slots }), mergedAdditional, caster);
-            return AppendCleanupEffects(
-                rebuilt, card, caster, alternativeCost, hasKickerPayment, giftRecipient, mergedAdditional);
+                definition.EffectFactory(chosen with { Targets = slots, Caster = controller }), mergedAdditional, controller);
+            return forCopy
+                ? rebuilt
+                : AppendCleanupEffects(
+                    rebuilt, card, caster, alternativeCost, hasKickerPayment, giftRecipient, mergedAdditional);
         });
 
         // Hand over from the in-progress entry to the stack object (same id)

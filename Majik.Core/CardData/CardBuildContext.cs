@@ -100,6 +100,20 @@ public sealed record CardBuildContext(Player Owner, CardEntity? Entity, GameServ
     }
 
     /// <summary>
+    /// #4441 — <see cref="WhileOnBattlefield"/> for a casting restriction
+    /// (CR 601.3). The registration is also carried into a simulated copy of the
+    /// game (the bot's search), so there too the restriction lifts as the source
+    /// leaves the battlefield and is made as one enters. Every static
+    /// restriction on casting goes through here (guard:
+    /// CastingRestrictionWiringGuardTests).
+    /// </summary>
+    public void RestrictCastingWhileOnBattlefield(Majik.Core.Cards.ICard card, Func<Action> register)
+    {
+        ArgumentNullException.ThrowIfNull(card);
+        ((Majik.Core.Cards.Card)card).AddBattlefieldRegistration(register, restrictsCasting: true);
+    }
+
+    /// <summary>
     /// #4006 — a factory whose replacement effects come from a static ability
     /// of the permanent (CR 611.3a, 614: Doubling Season, Worship, Containment
     /// Priest) builds its card with <paramref name="build"/>, which registers

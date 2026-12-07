@@ -107,8 +107,10 @@ public static class BranchingEvolutionFactory
 /// or more +1/+1 counters on a creature controlled by Branching Evolution's
 /// controller, double the amount ("twice that many").
 /// </summary>
-public sealed class BranchingEvolutionReplacement : IReplacementEffect<CounterAddIntent>
+public sealed class BranchingEvolutionReplacement : IReplacementEffect<CounterAddIntent>, IReplacementSource
 {
+    ICard IReplacementSource.Source => _source;
+
     private readonly Enchantment _source;
 
     public BranchingEvolutionReplacement(Enchantment source)
@@ -125,7 +127,8 @@ public sealed class BranchingEvolutionReplacement : IReplacementEffect<CounterAd
         if (intent.Type != CounterType.PlusOnePlusOne) return false;
         if (intent.Amount < 1) return false;
         if (intent.Target is not Creature) return false;
-        return ReferenceEquals(intent.Target.Controller, _source.Controller);
+        // CR 122.6 / 614.12 — the controller it enters under, when entering.
+        return ReferenceEquals(intent.TargetController, _source.Controller);
     }
 
     public CounterAddIntent? Replace(CounterAddIntent intent, IReadOnlyList<object> history) =>

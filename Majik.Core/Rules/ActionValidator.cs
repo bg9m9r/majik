@@ -71,11 +71,12 @@ public class ActionValidator
     /// <summary>#4390 — why an effect says <paramref name="player"/> can't cast
     /// <paramref name="card"/> as <paramref name="face"/> (null: as the card
     /// reads now), or null. The same gates the offer applies, for the cast
-    /// itself (CR 601.3): every way of casting, offered or not.</summary>
-    internal static string? WhyCantCast(ICard card, Player player, SpellFace? face = null)
+    /// itself (CR 601.3): every way of casting, offered or not. Asked again
+    /// with <paramref name="announcedX"/> once X is known (CR 601.2e).</summary>
+    internal static string? WhyCantCast(ICard card, Player player, SpellFace? face = null, int announcedX = 0)
     {
         using var asCast = card is Card concrete && face is not null ? concrete.ReadAsFace(face) : null;
-        return CheckCastRestrictionGates(card, player)?.ErrorMessage;
+        return CheckCastRestrictionGates(card, player, announcedX)?.ErrorMessage;
     }
 
     /// <summary>CR 117.1 / 302.1 / 117.1a — timing-axis cast gates: sorcery-
@@ -166,7 +167,7 @@ public class ActionValidator
     /// block (Meddling Mage), per-player named-card block (Reflector Mage),
     /// total-cast block (Grand Abolisher), and noncreature-spell block
     /// (Ranger-Captain of Eos).</summary>
-    private static ValidationResult? CheckCastRestrictionGates(ICard? card, Player? player)
+    private static ValidationResult? CheckCastRestrictionGates(ICard? card, Player? player, int announcedX = 0)
     {
         // CR 601.3 — named-card cast block (Meddling Mage): any name the spell
         // has (CR 709.4a — a fused split spell has two).
@@ -208,7 +209,7 @@ public class ActionValidator
             && player != null
             && CastingRestrictions.CannotCastEvenManaValueSpell(player))
         {
-            var manaValue = SpellManaValue.Of(evenMvCard);
+            var manaValue = SpellManaValue.With(evenMvCard, announcedX);
             if (manaValue % 2 == 0)
             {
                 return ValidationResult.Invalid(
@@ -238,7 +239,7 @@ public class ActionValidator
         if (card is Card mvCard
             && !mvCard.HasType(Cards.Types.CardType.Creature))
         {
-            var manaValue = SpellManaValue.Of(mvCard);
+            var manaValue = SpellManaValue.With(mvCard, announcedX);
             if (CastingRestrictions.IsNoncreatureManaValueBlocked(manaValue))
             {
                 return ValidationResult.Invalid(

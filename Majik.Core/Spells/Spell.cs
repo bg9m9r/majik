@@ -47,7 +47,7 @@ public class Spell : ISpell
     private int[]? _slotSizes;
     // Rebuilds the effects for a given set of slots (SpellCastFlow's effect
     // pipeline), and the targets the current effects were built for.
-    private Func<IReadOnlyList<IReadOnlyList<object>>, IReadOnlyList<IEffect>>? _rebuildEffects;
+    private SpellEffectBuilder? _rebuildEffects;
     private object[]? _effectsBuiltFor;
     // CR 608.2b / 400.7 — each current target as the spell took it (announced,
     // or put there by a redirect) and a card target's zone-change count at that
@@ -85,11 +85,12 @@ public class Spell : ISpell
     /// CR 601.2c — record the targets announced for this spell: fills
     /// <see cref="ChosenTargets"/> and remembers the slot shape.
     /// <paramref name="rebuildEffects"/> rebuilds the spell's effects for given
-    /// slots. The current effects are taken to be built for these targets.
+    /// slots (and, for a copy, for the copy's controller). The current effects
+    /// are taken to be built for these targets.
     /// </summary>
     internal void SetCastTargets(
         IReadOnlyList<IReadOnlyList<object>> slots,
-        Func<IReadOnlyList<IReadOnlyList<object>>, IReadOnlyList<IEffect>>? rebuildEffects)
+        SpellEffectBuilder? rebuildEffects)
     {
         ChosenTargets.Clear();
         foreach (var slot in slots) foreach (var t in slot) ChosenTargets.Add(t);
@@ -105,7 +106,12 @@ public class Spell : ISpell
     /// <summary>
     /// CR 707.10 — a copy has the original's targets, slot shape and target
     /// requests, so the CR 608.2b recheck judges the copy as it does the
-    /// original. The copy shares the original's effects: they are not rebuilt.
+    /// original. A copy of a spell cast through SpellCastFlow gets its own
+    /// effects, built by the same pipeline as the original's for the copy's
+    /// targets and controller (CR 707.10, 707.10c): new targets chosen for the
+    /// copy are acted on, and a target illegal as the copy resolves is skipped
+    /// (CR 608.2b, through <see cref="SyncEffectsWithTargets"/>). A spell with
+    /// no effect pipeline (a test spell) lends the copy its effect list.
     /// </summary>
     internal void CopyTargetsFrom(Spell original)
     {
@@ -115,11 +121,48 @@ public class Spell : ISpell
         _slotSizes = original._slotSizes?.ToArray();
         _announced = original._announced?.ToArray();
         _announcedZoneChanges = original._announcedZoneChanges?.ToArray();
+        _rebuildEffects = original._rebuildEffects;
+        if (_rebuildEffects is not null && _slotSizes is not null)
+        {
+            _effectsBuiltFor = null;
+            SyncEffectsWithTargets();
+        }
     }
 
-    /// <summary>CR 707.10c — the new targets chosen for a copy. A choice that
-    /// changes the number of targets no longer fits the recorded slots, so the
-    /// slot record is dropped.</summary>
+    /// <summary>
+    /// CR 707.10c — the new targets chosen for a copy, one list per target
+    /// slot of the original. The slot record (and so the copy's own effects,
+    /// rebuilt as it resolves) follows the new choice, which may change the
+    /// number of targets in a slot ("up to" requests).
+    /// </summary>
+    internal void SetCopyTargetSlots(IReadOnlyList<IReadOnlyList<object>> slots)
+    {
+        if (_slotSizes is null || slots.Count != _slotSizes.Length)
+        {
+            SetCopyTargets(slots.SelectMany(s => s).ToList());
+            return;
+        }
+        var flat = slots.SelectMany(s => s).ToList();
+        var previous = ChosenTargets.ToArray();
+        var previousChanges = _announcedZoneChanges;
+        ChosenTargets.Clear();
+        foreach (var t in flat) ChosenTargets.Add(t);
+        _slotSizes = slots.Select(s => s.Count).ToArray();
+        // A kept target keeps the zone-change count it was taken with
+        // (CR 400.7); a new one is taken now.
+        _announced = flat.ToArray();
+        _announcedZoneChanges = flat.Select(t =>
+        {
+            var i = Array.FindIndex(previous, p => ReferenceEquals(p, t));
+            return i >= 0 && previousChanges is not null && i < previousChanges.Length
+                ? previousChanges[i]
+                : ZoneChangesOf(t);
+        }).ToArray();
+    }
+
+    /// <summary>CR 707.10c — the new targets chosen for a copy with no slot
+    /// record. A choice that changes the number of targets no longer fits the
+    /// recorded slots, so the slot record is dropped.</summary>
     internal void SetCopyTargets(IReadOnlyList<object> targets)
     {
         if (targets.Count == ChosenTargets.Count)
@@ -291,7 +334,8 @@ public class Spell : ISpell
     /// <see cref="IllegalTarget.Instance"/> (an object no effect acts on: "the
     /// spell doesn't perform any actions on it", CR 608.2b). A spell whose
     /// every target is illegal never gets here (StackResolver counters it).
-    /// No-op for spells without a rebuild (copies, test spells).
+    /// A copy rebuilds through the original's pipeline for the copy's own
+    /// controller (CR 707.10). No-op for spells without a rebuild (test spells).
     /// </summary>
     private void SyncEffectsWithTargets()
     {
@@ -310,7 +354,7 @@ public class Spell : ISpell
             slots.Add(current.Skip(at).Take(size).ToArray());
             at += size;
         }
-        var rebuilt = _rebuildEffects(slots);
+        var rebuilt = _rebuildEffects(slots, Controller, IsCopy);
         _effects.Clear();
         _effects.AddRange(rebuilt);
         _effectsBuiltFor = current;
@@ -655,6 +699,16 @@ public class Spell : ISpell
     }
 
 }
+
+/// <summary>
+/// Builds a spell's effects for its targets, one list per target slot
+/// (CR 601.2c), acting for <paramref name="controller"/>. A copy
+/// (<paramref name="forCopy"/>, CR 707.10) gets the spell's own effects only:
+/// the card's lifecycle clean-ups (alternative cost, buyback, kicker
+/// sentinels) belong to the original, which is still to resolve.
+/// </summary>
+internal delegate IReadOnlyList<IEffect> SpellEffectBuilder(
+    IReadOnlyList<IReadOnlyList<object>> slots, Player controller, bool forCopy);
 
 /// <summary>
 /// CR 608.2b — stands in for a target that became illegal when a spell's

@@ -84,6 +84,7 @@ public static class CastingRestrictions
         // durations (Ranger-Captain's "this turn", Hope of Ghirapur's "until
         // your next turn", CR 611.2b) each lift only their own entry.
         internal readonly List<Guid> NoncreatureRestrictedPlayers = new();
+        internal readonly List<Guid> NoncreatureRestrictedThisTurn = new();
         // CR 601.3 — "noncreature spells with mana value N can't be cast" rail
         // (Sanctum Prelate: "Noncreature spells with mana value equal to the
         // chosen number can't be cast."). Stored as (token, manaValue) entries;
@@ -103,14 +104,15 @@ public static class CastingRestrictions
         // Hand only); this rail blocklists specific zones for everyone.
         internal readonly List<(object Token, ZoneType Zone)> GlobalCastZoneBlocks = new();
         // CR 601.3 — "<player> can't cast spells" total cast block, keyed by
-        // source token (Voice of Victory / Grand Abolisher: "Your opponents
-        // can't cast spells during your turn."). Same (token, player) shape as
-        // the sorcery-speed list so multiple sources stack without trampling.
-        // The "during your turn" gating is the caller's responsibility — the
-        // source registers an entry per opponent when its controller's turn
-        // begins and removes them (via RemoveCannotCastAnySpell) when the turn
-        // ends, so a registered entry already means the block is active.
-        internal readonly List<(object Token, Player Player)> CannotCastAnySpellEntries = new();
+        // source token. DuringTurnOf limits it to that player's turns (Voice
+        // of Victory: "Your opponents can't cast spells during your turn."),
+        // read against ActivePlayerId when asked.
+        internal readonly List<(object Token, Player Player, Player? DuringTurnOf)> CannotCastAnySpellEntries = new();
+        // CR 514.2 — "<player> can't cast spells this turn" (Orim's Chant,
+        // Render Silent). Ends with the turn (EndTurn).
+        internal readonly List<Guid> CannotCastThisTurn = new();
+        // Whose turn it is, set by the turn driver (BeginTurn).
+        internal Guid? ActivePlayerId;
         // CR 601.3 — "<player> can't cast spells with even mana values"
         // (Void Winnower: "Your opponents can't cast spells with even mana
         // values. (Zero is even.)"). Same (token, player) shape as the
@@ -198,11 +200,75 @@ public static class CastingRestrictions
         internal readonly Dictionary<Guid, int> SpellsCastThisTurn = new();
         internal readonly List<(object Token, Player Player, int Cap)> SpellsPerTurnCapEntries = new();
         internal readonly object Gate = new();
+
+        /// <summary>Restrictions a source or an effect put here (the per-turn
+        /// spell counts are not included). Hold <see cref="Gate"/>.</summary>
+        internal int Registrations =>
+            SorcerySpeed.Count + CastFromHandOnly.Count
+            + NamedCardBlocks.Count + NamedCardBlocksByPlayer.Count
+            + NoncreatureRestrictedPlayers.Count + NoncreatureRestrictedThisTurn.Count
+            + NoncreatureManaValueBlocks.Count + GlobalCastZoneBlocks.Count
+            + CannotCastAnySpellEntries.Count + CannotCastThisTurn.Count
+            + EvenManaValueCastBlocks.Count + NoncreatureManaValueAtLeastBlocks.Count
+            + NoncreatureXCostBlocks.Count + CanonistNonartifactEntries.Count
+            + SpellsPerTurnCapEntries.Count + UncounterableControllers.Count
+            + NextSpellUncounterable.Count + MaxAdditionalSpells.Count;
     }
 
     private static readonly AmbientRegistryStore<Store> _ambient = new();
 
     private static Store Current => _ambient.Current;
+
+    /// <summary>
+    /// #4415 — a turn begins: the per-turn spell counts start again (CR 500.1),
+    /// whether or not anything that reads them is on the battlefield, and
+    /// "during your turn" restrictions read <paramref name="activePlayer"/>.
+    /// Called by the turn driver.
+    /// </summary>
+    public static void BeginTurn(Player activePlayer)
+    {
+        SetActivePlayer(activePlayer);
+        ClearSpellsCastThisTurn();
+        ClearNonartifactSpellsCastThisTurn();
+    }
+
+    /// <summary>Whose turn it is, without resetting any count (a turn resumed
+    /// part-way).</summary>
+    public static void SetActivePlayer(Player activePlayer)
+    {
+        ArgumentNullException.ThrowIfNull(activePlayer);
+        var store = Current;
+        lock (store.Gate) store.ActivePlayerId = activePlayer.Id;
+    }
+
+    /// <summary>
+    /// #4415 — CR 514.2: every "this turn" restriction and rider ends. Called
+    /// by the turn driver in the cleanup step. Restrictions held by a source
+    /// (a permanent on the battlefield, or "until your next turn") stay.
+    /// </summary>
+    public static void EndTurn()
+    {
+        var store = Current;
+        lock (store.Gate)
+        {
+            store.CannotCastThisTurn.Clear();
+            store.NoncreatureRestrictedThisTurn.Clear();
+            store.UncounterableControllers.Clear();
+            store.NextSpellUncounterable.Clear();
+            store.MaxAdditionalSpells.Clear();
+        }
+    }
+
+    /// <summary>Restrictions registered in this game that a source or an effect
+    /// put there (guard tests; the per-turn spell counts are not included).</summary>
+    internal static int RegistrationCount
+    {
+        get
+        {
+            var store = Current;
+            lock (store.Gate) return store.Registrations;
+        }
+    }
 
     /// <summary>
     /// Install a fresh per-game store as the ambient store for the current
@@ -211,17 +277,41 @@ public static class CastingRestrictions
     /// </summary>
     public static IDisposable PushScope() => _ambient.Push(new Store());
 
+    /// <summary>Install a simulated copy's store (<see cref="CopyForSimulation"/>)
+    /// for the current async flow.</summary>
+    internal static IDisposable PushScope(Store store) => _ambient.Push(store);
+
+    /// <summary>
+    /// #4441 — the restrictions a simulated copy of a game starts with: those of
+    /// the game being copied (<paramref name="source"/>; null: the running
+    /// game's), with its players and source tokens replaced by the copy's as
+    /// <paramref name="rebinder"/> replaces them in the copy's cards, so a
+    /// source that leaves the battlefield in the copy lifts its own entry there.
+    /// Only a game's own store is copied: outside a game scope the process-wide
+    /// fallback holds whatever any direct construction left in it.
+    /// </summary>
+    internal static Store CopyForSimulation(Store? source, Majik.Core.Simulation.SimRebinder rebinder)
+    {
+        source ??= Current;
+        if (ReferenceEquals(source, _ambient.Fallback)) return new Store();
+        lock (source.Gate)
+        {
+            // Most positions hold none: nothing to walk (the search copies the
+            // game thousands of times a decision).
+            if (source.Registrations == 0 && source.SpellsCastThisTurn.Count == 0
+                && source.NonartifactSpellsCastThisTurn.Count == 0)
+            {
+                return new Store { ActivePlayerId = source.ActivePlayerId };
+            }
+            return (Store)rebinder.Rebind(source)!;
+        }
+    }
+
     /// <summary>
     /// Register a sorcery-speed restriction on <paramref name="player"/>,
     /// keyed by <paramref name="token"/>. Idempotent for the same (token,
     /// player) pair — re-registering does not add a second entry.
     /// </summary>
-    /// <summary>Sorcery-speed restrictions registered in this game (guard tests).</summary>
-    internal static int SorcerySpeedRestrictionCount
-    {
-        get { var store = Current; lock (store.Gate) return store.SorcerySpeed.Count; }
-    }
-
     public static void AddSorcerySpeedRestriction(object token, Player player)
     {
         ArgumentNullException.ThrowIfNull(token);
@@ -535,15 +625,23 @@ public static class CastingRestrictions
     }
 
     /// <summary>
-    /// Register a turn-scoped "noncreature spells <paramref name="player"/>
-    /// casts are prohibited" rider (CR 601.3 — Ranger-Captain of Eos's
-    /// sacrifice ability: "Your opponents can't cast noncreature spells
-    /// this turn."). Cleared by the caller at end of turn via
-    /// <see cref="ClearNoncreatureRestrictionForTurn"/> (or
-    /// <see cref="Clear"/> in tests). Each call adds one restriction, which
-    /// <see cref="RemoveNoncreatureSpellRestriction"/> lifts.
+    /// <paramref name="player"/> can't cast noncreature spells this turn
+    /// (CR 601.3 — Ranger-Captain of Eos). Ends in the cleanup step
+    /// (<see cref="EndTurn"/>, CR 514.2).
     /// </summary>
     public static void AddNoncreatureSpellRestrictionForTurn(Player player)
+    {
+        ArgumentNullException.ThrowIfNull(player);
+        var store = Current;
+        lock (store.Gate) store.NoncreatureRestrictedThisTurn.Add(player.Id);
+    }
+
+    /// <summary>
+    /// <paramref name="player"/> can't cast noncreature spells until the caller
+    /// lifts it with <see cref="RemoveNoncreatureSpellRestriction"/> (Hope of
+    /// Ghirapur: until your next turn, CR 611.2b). Each call adds one.
+    /// </summary>
+    public static void AddNoncreatureSpellRestriction(Player player)
     {
         ArgumentNullException.ThrowIfNull(player);
         var store = Current;
@@ -551,20 +649,23 @@ public static class CastingRestrictions
     }
 
     /// <summary>
-    /// True if a turn-scoped noncreature-spell restriction is currently
-    /// active against <paramref name="player"/> (CR 601.3 — Ranger-Captain
-    /// of Eos). Consulted by <see cref="ActionValidator.ValidateCastSpell"/>.
+    /// True if a noncreature-spell restriction is active against
+    /// <paramref name="player"/>. Consulted by
+    /// <see cref="ActionValidator.ValidateCastSpell"/>.
     /// </summary>
     public static bool CannotCastNoncreatureSpell(Player player)
     {
         if (player == null) return false;
         var store = Current;
-        lock (store.Gate) return store.NoncreatureRestrictedPlayers.Contains(player.Id);
+        lock (store.Gate)
+        {
+            return store.NoncreatureRestrictedPlayers.Contains(player.Id)
+                || store.NoncreatureRestrictedThisTurn.Contains(player.Id);
+        }
     }
 
-    /// <summary>Lift one noncreature-spell restriction on one player (Hope of Ghirapur: it ends when
-    /// its controller's next turn begins, CR 611.2b; Ranger-Captain of Eos: at end of turn). Another
-    /// source's restriction on the same player stays.</summary>
+    /// <summary>Lift one restriction made by <see cref="AddNoncreatureSpellRestriction"/>.
+    /// Another source's restriction on the same player stays.</summary>
     public static void RemoveNoncreatureSpellRestriction(Player player)
     {
         ArgumentNullException.ThrowIfNull(player);
@@ -572,15 +673,16 @@ public static class CastingRestrictions
         lock (store.Gate) store.NoncreatureRestrictedPlayers.Remove(player.Id);
     }
 
-    /// <summary>
-    /// Clear the turn-scoped noncreature-spell restriction set. Called at
-    /// end of turn / cleanup; tests may also call this directly via
-    /// <see cref="Clear"/>.
-    /// </summary>
+    /// <summary>Clear every noncreature-spell restriction (wiring with no turn
+    /// driver and tests).</summary>
     public static void ClearNoncreatureRestrictionForTurn()
     {
         var store = Current;
-        lock (store.Gate) store.NoncreatureRestrictedPlayers.Clear();
+        lock (store.Gate)
+        {
+            store.NoncreatureRestrictedPlayers.Clear();
+            store.NoncreatureRestrictedThisTurn.Clear();
+        }
     }
 
     /// <summary>
@@ -709,20 +811,13 @@ public static class CastingRestrictions
     }
 
     /// <summary>
-    /// Register a "<paramref name="player"/> can't cast spells at all"
-    /// restriction (CR 601.3 — Voice of Victory / Grand Abolisher's "Your
-    /// opponents can't cast spells during your turn"), keyed by
-    /// <paramref name="token"/>. Idempotent for the same (token, player)
-    /// pair. The "during your turn" window is managed by the caller: the
-    /// source registers each opponent at the start of its controller's turn
-    /// and tears the entries down at end of turn via
-    /// <see cref="RemoveCannotCastAnySpell"/>, so any registered entry is an
-    /// active block. <see cref="ActionValidator.ValidateCastSpell"/> consults
-    /// <see cref="CannotCastAnySpell"/> and rejects every cast — creature and
-    /// noncreature alike (distinct from the noncreature-only Ranger-Captain
-    /// rail above).
+    /// Register a "<paramref name="player"/> can't cast spells" restriction
+    /// (CR 601.3), keyed by <paramref name="token"/> and lifted with
+    /// <see cref="RemoveCannotCastAnySpell"/>. With
+    /// <paramref name="duringTurnOf"/> it applies only during that player's
+    /// turns (Voice of Victory). Idempotent for the same (token, player) pair.
     /// </summary>
-    public static void AddCannotCastAnySpell(object token, Player player)
+    public static void AddCannotCastAnySpell(object token, Player player, Player? duringTurnOf = null)
     {
         ArgumentNullException.ThrowIfNull(token);
         ArgumentNullException.ThrowIfNull(player);
@@ -737,15 +832,26 @@ public static class CastingRestrictions
                     return;
                 }
             }
-            store.CannotCastAnySpellEntries.Add((token, player));
+            store.CannotCastAnySpellEntries.Add((token, player, duringTurnOf));
         }
     }
 
     /// <summary>
+    /// <paramref name="player"/> can't cast spells this turn (Orim's Chant,
+    /// Render Silent). Ends in the cleanup step (<see cref="EndTurn"/>,
+    /// CR 514.2).
+    /// </summary>
+    public static void AddCannotCastAnySpellThisTurn(Player player)
+    {
+        ArgumentNullException.ThrowIfNull(player);
+        var store = Current;
+        lock (store.Gate) store.CannotCastThisTurn.Add(player.Id);
+    }
+
+    /// <summary>
     /// Remove every total cast block registered under
-    /// <paramref name="token"/> (across all players). Called when the
-    /// controller's turn ends (the "during your turn" window closes) or when
-    /// the source leaves the battlefield.
+    /// <paramref name="token"/> (across all players), as the source leaves the
+    /// battlefield.
     /// </summary>
     public static void RemoveCannotCastAnySpell(object token)
     {
@@ -769,9 +875,14 @@ public static class CastingRestrictions
         var store = Current;
         lock (store.Gate)
         {
+            if (store.CannotCastThisTurn.Contains(player.Id)) return true;
             foreach (var entry in store.CannotCastAnySpellEntries)
             {
-                if (ReferenceEquals(entry.Player, player)) return true;
+                if (ReferenceEquals(entry.Player, player)
+                    && (entry.DuringTurnOf is null || entry.DuringTurnOf.Id == store.ActivePlayerId))
+                {
+                    return true;
+                }
             }
             return false;
         }
@@ -1346,6 +1457,9 @@ public static class CastingRestrictions
             store.NamedCardBlocks.Clear();
             store.NamedCardBlocksByPlayer.Clear();
             store.NoncreatureRestrictedPlayers.Clear();
+            store.NoncreatureRestrictedThisTurn.Clear();
+            store.CannotCastThisTurn.Clear();
+            store.ActivePlayerId = null;
             store.NoncreatureManaValueBlocks.Clear();
             store.GlobalCastZoneBlocks.Clear();
             store.CannotCastAnySpellEntries.Clear();

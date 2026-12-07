@@ -300,8 +300,10 @@ public sealed class SuncleanserPlayerLockReplacement : IReplacementEffect<Player
 /// this creature remains on the battlefield." The Solemnity shape, scoped to
 /// a single permanent. Self-gates on Suncleanser's zone (CR 614.6).
 /// </summary>
-public sealed class SuncleanserCreatureLockReplacement : IReplacementEffect<CounterAddIntent>
+public sealed class SuncleanserCreatureLockReplacement : IReplacementEffect<CounterAddIntent>, IReplacementSource
 {
+    ICard IReplacementSource.Source => _source;
+
     private readonly Creature _source;
     private readonly Permanent _lockedCreature;
 
@@ -324,6 +326,8 @@ public sealed class SuncleanserCreatureLockReplacement : IReplacementEffect<Coun
     {
         if (_source.Zone != ZoneType.Battlefield) return false;
         if (!ReferenceEquals(intent.Target, _lockedCreature)) return false;
+        // CR 400.7 — an entering permanent is a new object, not the locked one.
+        if (intent.IsEntering) return false;
         if (intent.Amount <= 0) return false;
         return true;
     }

@@ -302,9 +302,10 @@ public static class CostReduction
     /// <summary>
     /// CR 107.3a / 601.2f — the largest X, from <paramref name="upTo"/> down
     /// to 0, whose TOTAL cost (<see cref="TotalCost"/> with that X: every tax,
-    /// reduction and minimum applied) <paramref name="canPay"/> accepts; null
-    /// when not even X = 0 can be paid. The one way a player who chooses X by
-    /// rule (the bot) sizes it, so the X chosen is never reversed at payment.
+    /// reduction and minimum applied) <paramref name="canPay"/> accepts, among
+    /// the X the spell may be announced with (<see cref="IsXAllowed"/>); null
+    /// when none is. The one way a player who chooses X by rule (the bot) sizes
+    /// it, so the X chosen is never reversed.
     /// </summary>
     public static int? LargestAffordableX(
         ICard card,
@@ -317,8 +318,24 @@ public static class CostReduction
     {
         ArgumentNullException.ThrowIfNull(canPay);
         for (var x = Math.Max(0, upTo); x >= 0; x--)
-            if (canPay(TotalCost(card, caster, allPlayers, alternative, additional, xValue: x))) return x;
+            if (IsXAllowed(card, caster, x, alternative)
+                && canPay(TotalCost(card, caster, allPlayers, alternative, additional, xValue: x))) return x;
         return null;
+    }
+
+    /// <summary>
+    /// CR 601.2e — whether no "can't cast" effect forbids the spell once
+    /// <paramref name="x"/> is announced for it: a mana-value restriction (Void
+    /// Winnower, Sanctum Prelate) reads the X. The test the cast itself applies.
+    /// True for a card with no {X} in its cost: an X asked of it is not part of
+    /// casting it.
+    /// </summary>
+    public static bool IsXAllowed(ICard card, Player caster, int x, IAlternativeCost? alternative = null)
+    {
+        ArgumentNullException.ThrowIfNull(card);
+        ArgumentNullException.ThrowIfNull(caster);
+        return !ManaCost.Parse(card.ManaCost ?? "").HasX
+            || Majik.Core.Rules.ActionValidator.WhyCantCast(card, caster, CastFaces.For(card, alternative), x) is null;
     }
 
     /// <summary>

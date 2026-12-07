@@ -53,7 +53,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <c>_source.Zone == Battlefield</c>, so blink / bounce / destroy
 ///   removes the silencing without needing an explicit deregister
 ///   (same pattern as <see cref="SoulScarMageDamageReplacement"/>,
-///   <see cref="HardenedScalesEtbReplacement"/>).
+///   <see cref="HardenedScalesAddReplacement"/>).
 /// - <b>CR 122 (counters on objects)</b>: Solemnity is type-agnostic —
 ///   every counter type on every permanent kind is silenced (+1/+1,
 ///   -1/-1, charge, loyalty placed on PWs by ETB or activated abilities,
@@ -176,8 +176,10 @@ public static class SolemnityFactory
 /// so "Whenever one or more counters are put on..." trigger riders also
 /// stay silent (CR 603.6 — the event only fires on a successful commit).
 /// </summary>
-public sealed class SolemnityCounterAddReplacement : IReplacementEffect<CounterAddIntent>
+public sealed class SolemnityCounterAddReplacement : IReplacementEffect<CounterAddIntent>, IReplacementSource
 {
+    ICard IReplacementSource.Source => _source;
+
     private readonly Enchantment _source;
 
     public SolemnityCounterAddReplacement(Enchantment source)

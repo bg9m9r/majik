@@ -18,9 +18,11 @@ namespace Majik.Core.Effects;
 /// <see cref="PlusOneCountersOnEnter"/> is the dedicated +1/+1 ETB-counter
 /// channel (CR 614.1d). It is kept separate from the generic
 /// <see cref="CountersOnEnter"/> bag because +1/+1 counters participate in
-/// P/T layering + Hardened Scales' "+1 more" replacement, which reads this
-/// field directly. Non-P/T "enters with N counters" loads (charge counters
+/// P/T layering. Non-P/T "enters with N counters" loads (charge counters
 /// on Everflowing Chalice, etc.) flow through <see cref="CountersOnEnter"/>.
+/// Both are put on the permanent through the counter-placement replacements
+/// (CR 122.6, <see cref="Majik.Core.Services.EntryCounters"/>), not read by
+/// those replacements here.
 ///
 /// <see cref="WasCast"/> is true when the card arrived via a normal
 /// <see cref="Majik.Core.Game.SpellCastFlow"/> cast (CR 114.1a). It is
@@ -50,6 +52,15 @@ public sealed record ZoneMoveIntent(
     /// </summary>
     public ImmutableDictionary<CounterType, int> CountersOnEnter { get; init; } =
         ImmutableDictionary<CounterType, int>.Empty;
+
+    /// <summary>
+    /// #4425 — CR 122.6 / 614.12: true once the entry counters
+    /// (<see cref="PlusOneCountersOnEnter"/>, <see cref="CountersOnEnter"/>)
+    /// have been through the counter-placement replacements
+    /// (<see cref="Majik.Core.Services.EntryCounters"/>); the amounts are then
+    /// the ones put on the permanent. Set only by that pipeline.
+    /// </summary>
+    public bool EntryCountersReplaced { get; init; }
 
     /// <summary>
     /// Returns a copy of this intent with <paramref name="amount"/> more

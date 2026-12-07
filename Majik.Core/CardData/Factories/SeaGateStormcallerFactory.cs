@@ -221,9 +221,10 @@ public static class SeaGateStormcallerFactory
             return true;
         });
 
-        var copyEffect = Effect.WithContext(
+        // CR 707.10c — "You may choose new targets for the copies."
+        var copyEffect = new Effect(
             $"{CardName}: copy captured spell {copyCount}x (CR 707.10)",
-            rc =>
+            async rc =>
             {
                 if (captured is null) return;
 
@@ -232,7 +233,8 @@ public static class SeaGateStormcallerFactory
                 // effects (v1 SpellCopier stub).
                 for (var i = 0; i < copyCount; i++)
                 {
-                    SpellCopier.PushCopyOfTopSpell(ResolvingGame.Stack(rc, stack), captured);
+                    if (ResolvingGame.Stack(rc, stack) is not { } stackInPlay) return;
+                    await SpellCopier.PushCopyAsync(rc, stackInPlay, captured).ConfigureAwait(false);
                 }
             });
 
