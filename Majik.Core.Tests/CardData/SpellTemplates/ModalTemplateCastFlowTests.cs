@@ -143,7 +143,8 @@ public class ModalTemplateCastFlowTests
         var def = bound with { MinModes = 1, MaxModes = 1 };
         var mine = OnBattlefield("Centaur", _alice, 3, 3);
         var theirs = OnBattlefield("Grizzly Bears", _bob, 2, 2);
-        var card = InHand(Named("Dromoka's Command"));
+        // A stand-in name: a game refuses to cast Dromoka's Command itself (#4229).
+        var card = InHand(new Instant("Command Stand-in", "{G}{W}"));
 
         var agent = new ScriptedAgent();
         agent.QueueMode(3);
@@ -165,7 +166,8 @@ public class ModalTemplateCastFlowTests
         (def.MinModes, def.MaxModes).Should().Be((2, 2));
         var mine = OnBattlefield("Centaur", _alice, 2, 2);
         var theirs = OnBattlefield("Grizzly Bears", _bob, 2, 2);
-        var card = InHand(Named("Dromoka's Command"));
+        // A stand-in name: a game refuses to cast Dromoka's Command itself (#4229).
+        var card = InHand(new Instant("Command Stand-in", "{G}{W}"));
 
         var agent = new ScriptedAgent();
         agent.QueueModes(2, 3);

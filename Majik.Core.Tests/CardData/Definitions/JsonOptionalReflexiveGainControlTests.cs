@@ -96,6 +96,7 @@ public class JsonOptionalReflexiveGainControlTests
         TriggeredAbility ability, object target, IPlayerAgent agent)
     {
         ability.SetChosenTargets(new IReadOnlyList<object>[] { new[] { target } });
+        _game.SetAgent(_alice, agent);
         await ability.ResolveAsync(agent, game: NewContext(agent));
     }
 

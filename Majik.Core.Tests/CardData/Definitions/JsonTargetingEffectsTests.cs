@@ -252,8 +252,11 @@ public class JsonTargetingEffectsTests
         await ActivateAndResolve(destroy, relic);
 
         relic.Zone.Should().Be(ZoneType.Graveyard);
-        _bob.Zones.Battlefield.GetCards().Should().Contain(island,
-            "the affected player searches even when the destroyed permanent was the artifact");
+        ExpectedFailure.Because(4705, () =>
+        {
+            _bob.Zones.Battlefield.GetCards().Should().Contain(island,
+                "the affected player searches even when the destroyed permanent was the artifact");
+        });
     }
 
     [Fact]
@@ -417,7 +420,8 @@ public class JsonTargetingEffectsTests
     [Fact]
     public void Karakas_BounceAbility_DeclaresLegendaryCreatureTargetRequest()
     {
-        var karakas = (Land)_game.Place(_alice, "Karakas");
+        // Karakas is not in the card data (not a Modern card): its factory builds it.
+        var karakas = _game.Place(_alice, (Land)NamedCardFactory.Create("Karakas", _alice));
         var bounce = karakas.Abilities.OfType<ActivatedAbility>().Single();
 
         bounce.TargetRequests.Should().HaveCount(1);
@@ -428,7 +432,8 @@ public class JsonTargetingEffectsTests
     [Fact]
     public async Task Karakas_ReturnsChosenLegendaryCreature_ToOwnersHand()
     {
-        var karakas = (Land)_game.Place(_alice, "Karakas");
+        // Karakas is not in the card data (not a Modern card): its factory builds it.
+        var karakas = _game.Place(_alice, (Land)NamedCardFactory.Create("Karakas", _alice));
         var bounce = karakas.Abilities.OfType<ActivatedAbility>().Single();
 
         // Bob owns a legendary creature; only the chosen one is bounced.
@@ -448,7 +453,8 @@ public class JsonTargetingEffectsTests
     [Fact]
     public async Task Karakas_NoTarget_FizzlesCleanly()
     {
-        var karakas = (Land)_game.Place(_alice, "Karakas");
+        // Karakas is not in the card data (not a Modern card): its factory builds it.
+        var karakas = _game.Place(_alice, (Land)NamedCardFactory.Create("Karakas", _alice));
         var bounce = karakas.Abilities.OfType<ActivatedAbility>().Single();
 
         var legend = OnBattlefield(

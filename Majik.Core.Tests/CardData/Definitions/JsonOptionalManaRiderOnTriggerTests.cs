@@ -103,6 +103,7 @@ public class JsonOptionalManaRiderOnTriggerTests
 
     private async Task Resolve(TriggeredAbility ability, IPlayerAgent agent)
     {
+        _game.SetAgent(_alice, agent);
         await ability.ResolveAsync(agent, game: NewContext(agent));
     }
 
@@ -230,6 +231,7 @@ public class JsonOptionalManaRiderOnTriggerTests
 
         ability.SetChosenTargets(new IReadOnlyList<object>[] { new object[] { bear } });
         var agent = YesNo(true);
+        _game.SetAgent(_alice, agent);
         await ability.ResolveAsync(agent, game: NewContext(agent));
 
         bear.Controller.Should().BeSameAs(_alice, "paying runs the gated steal (CR 613.2)");
@@ -248,6 +250,7 @@ public class JsonOptionalManaRiderOnTriggerTests
 
         ability.SetChosenTargets(new IReadOnlyList<object>[] { new object[] { bear } });
         var agent = YesNo(false);
+        _game.SetAgent(_alice, agent);
         await ability.ResolveAsync(agent, game: NewContext(agent));
 
         bear.Controller.Should().BeSameAs(_bob, "declining skips the gated steal");

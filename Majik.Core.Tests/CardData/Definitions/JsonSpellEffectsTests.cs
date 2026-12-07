@@ -519,7 +519,8 @@ public class JsonSpellEffectsTests
         var bear = OnBattlefield(new Creature("Grizzly Bears", "{1}{G}", 2, 2), _bob);
         bear.Tap();
 
-        var card = CastInstant("Act of Treason", "{2}{R}");
+        // A stand-in name: a game refuses to cast Act of Treason itself (#4229).
+        var card = CastInstant("Treason Stand-in", "{2}{R}");
         await CastAndResolve(card, def, bear);
 
         bear.Controller.Should().BeSameAs(_alice, "the caster gains control of the chosen creature (CR 613.2)");
@@ -540,7 +541,8 @@ public class JsonSpellEffectsTests
 
         var bear = OnBattlefield(new Creature("Grizzly Bears", "{1}{G}", 2, 2), _bob);
 
-        var card = CastInstant("Act of Treason", "{2}{R}");
+        // A stand-in name: a game refuses to cast Act of Treason itself (#4229).
+        var card = CastInstant("Treason Stand-in", "{2}{R}");
         await CastAndResolve(card, def, bear);
         bear.Controller.Should().BeSameAs(_alice);
 
@@ -568,7 +570,8 @@ public class JsonSpellEffectsTests
         bear.SetController(_bob);
         _game.Place(_bob, bear, ZoneType.Graveyard);
 
-        var card = CastInstant("Act of Treason", "{2}{R}");
+        // A stand-in name: a game refuses to cast Act of Treason itself (#4229).
+        var card = CastInstant("Treason Stand-in", "{2}{R}");
         // CR 601.2c: the target is already illegal when the spell is cast, so
         // the cast is reversed and nothing happens to the target (#3667).
         var cast = () => CastAndResolve(card, def, bear);
