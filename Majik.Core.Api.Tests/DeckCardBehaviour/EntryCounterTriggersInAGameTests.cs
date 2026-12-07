@@ -1,7 +1,11 @@
+using System.Text.RegularExpressions;
 using FluentAssertions;
 using Majik.Core.Api.Commands;
+using Majik.Core.CardData;
+using Majik.Core.CardData.Factories;
 using Majik.Core.Cards;
 using Majik.Core.Counters;
+using Majik.Core.Domain.DomainEvents;
 using Majik.Core.Events;
 using Majik.Core.Zones;
 using Xunit;
@@ -36,6 +40,67 @@ public sealed class EntryCounterTriggersInAGameTests
 
     private static string[] Wastes(int n, params string[] others) =>
         [.. others, .. Enumerable.Repeat("Wastes", n)];
+
+    /// <summary>A "counters are put on a permanent" trigger condition in
+    /// printed text (a player's energy or other counters are not counters on a
+    /// permanent, and not this event).</summary>
+    private static readonly Regex ListenerCondition = new(
+        @"\bWhen(?:ever)?\b[^,.\n]*?(?:counters? (?:is|are) (?:put|placed) on|\byou put [^,.\n]*counters? on)",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+    /// <summary>Per implemented listener: the creature cast so that counters
+    /// enter on something its condition watches, and its cast X.</summary>
+    private static readonly IReadOnlyDictionary<string, (string Entering, int X)> Listeners =
+        new Dictionary<string, (string, int)>(StringComparer.Ordinal)
+        {
+            ["Animation Module"] = ("Walking Ballista", 2),
+            // "this creature": it enters with Grumgully's additional counter.
+            ["Basking Broodscale"] = ("Basking Broodscale", 0),
+            ["Emperor of Bones"] = ("Emperor of Bones", 0),
+        };
+
+    public static TheoryData<string> ListenerNames() => new(Listeners.Keys);
+
+    /// <summary>The class from the data side: an implemented card that watches
+    /// counters being put on a permanent needs a row here, and so a proof
+    /// below that it sees entry counters.</summary>
+    [Fact]
+    public void EveryImplementedCounterListener_HasAnEntryCounterProof()
+    {
+        var repo = new EmbeddedCardRepository();
+        var found = ImplementedCardNames.All
+            .Where(n => ListenerCondition.IsMatch(repo.GetByName(n)?.OracleText ?? ""))
+            .ToList();
+
+        found.Should().BeEquivalentTo(Listeners.Keys);
+    }
+
+    [Theory]
+    [MemberData(nameof(ListenerNames))]
+    public async Task ImplementedCounterListener_TriggersOnce_OnEntryCounters(string listener)
+    {
+        var (entering, x) = Listeners[listener];
+        var self = entering == listener;
+        var t = LiveTable.Create(
+            new Seat(Hand: [entering],
+                Battlefield: self
+                    ? ["Grumgully, the Generous", "Forest", "Forest", "Swamp", "Swamp"]
+                    : Wastes((2 * x) + 3, listener)),
+            new Seat());
+        var card = (Permanent)t.In(t.Alice, ZoneType.Hand, entering);
+        var watcher = self ? card : (Permanent)t.In(t.Alice, ZoneType.Battlefield, listener);
+        var triggered = new List<CounterAddedEvent>();
+        t.Facade.EventBus.Subscribe<TriggeredAbilityTriggeredEvent>(e =>
+        {
+            if (ReferenceEquals(e.Ability.Source, watcher) && e.TriggeringEvent is CounterAddedEvent put)
+                lock (triggered) triggered.Add(put);
+        });
+
+        await t.RunAsync(t.InMain(() => LiveTable.Cast(card, x)));
+
+        t.Problems.Should().BeEmpty();
+        triggered.Should().ContainSingle().Which.Target.Should().BeSameAs(card);
+    }
 
     [Theory]
     [InlineData(1)]

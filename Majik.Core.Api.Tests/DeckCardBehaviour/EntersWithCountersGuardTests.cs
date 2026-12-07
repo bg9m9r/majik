@@ -262,6 +262,30 @@ public sealed class EntersWithCountersGuardTests
             "the commit puts entry counters on through the pipeline");
     }
 
+    /// <summary>
+    /// #4429 guard, source side: "counters were put on" has two publishers,
+    /// <c>CountersService.Add</c> (counters put on a permanent) and the zone
+    /// service's commit (counters it enters with, which only
+    /// <c>EntryCounters.Place</c> puts there). Any other publisher or caller
+    /// would announce a placement twice or leave one unannounced.
+    /// </summary>
+    [Fact]
+    public void CounterAddedEvent_IsPublishedOnlyByTheTwoPlacementPaths()
+    {
+        var root = RepoRoot();
+        var sources = new[] { "Majik.Core", "Majik.Core.Api" }
+            .SelectMany(p => Directory.EnumerateFiles(Path.Combine(root, p), "*.cs", SearchOption.AllDirectories))
+            .Where(f => !Path.GetRelativePath(root, f).Split(Path.DirectorySeparatorChar).Any(d => d is "bin" or "obj"))
+            .Select(f => (Name: Path.GetFileName(f), Code: string.Join("\n",
+                File.ReadAllLines(f).Where(l => !l.TrimStart().StartsWith("//", StringComparison.Ordinal)))))
+            .ToList();
+        IEnumerable<string> Using(string pattern) =>
+            sources.Where(s => Regex.IsMatch(s.Code, pattern)).Select(s => s.Name);
+
+        Using(@"new\s+(?:[\w.]+\.)?CounterAddedEvent\b").Should().BeEquivalentTo("CountersService.cs", "ZoneService.cs");
+        Using(@"\bEntryCounters\.Place\(").Should().BeEquivalentTo("ZoneService.cs");
+    }
+
     /// <summary>Cards still adding their counters in an enters trigger, each
     /// refused (<see cref="UnimplementedCards.Lines"/>) with the item that fixes
     /// it. Shrink-only: a listed card that no longer does so must leave.</summary>
