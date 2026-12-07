@@ -156,7 +156,7 @@ public static class CabalTherapyFactory
                         // Snapshot hand before mutation so the iteration is
                         // stable (mirrors RevealHelper's snapshot pattern).
                         var matches = victim.Zones.Hand.GetCards()
-                            .Where(c => string.Equals(c.Name, chosenName, StringComparison.Ordinal))
+                            .Where(c => CardNames.Has(c, chosenName))
                             .ToList();
                         foreach (var pick in matches)
                         {
