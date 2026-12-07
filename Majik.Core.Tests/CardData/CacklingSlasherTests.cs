@@ -28,8 +28,7 @@ namespace Majik.Core.Tests.CardData;
 ///   - No creature died → enters vanilla 3/3 (no counter).
 ///   - A creature died this turn (CR 700.4, ANY creature) → enters with one
 ///     +1/+1 counter (a 4/4).
-///   - Null TurnState resolver (shape path) → gate false → no counter.
-///   - Single-arg create (no bus / no resolver) is shape-only.
+///   - Single-arg create (no game) is shape-only.
 /// </summary>
 [Trait("Color", "B")]
 public class CacklingSlasherTests
@@ -107,24 +106,8 @@ public class CacklingSlasherTests
 
         EnterBattlefield(card, _alice, bus);
 
-        ExpectedFailure.Because(4753, () =>
-        {
-            card.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(1,
-                "a creature died this turn → enters with one +1/+1 counter (a 4/4)");
-        });
-    }
-
-    [Fact]
-    public void NullTurnStateResolver_EntersVanilla()
-    {
-        var bus = _game.Services.Replacements;
-
-        // The premise is a factory build whose turn-state resolver returns nothing.
-        var card = CacklingSlasherFactory.Create(_alice, bus, () => null);
-        EnterBattlefield(card, _alice, bus);
-
-        card.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(0,
-            "no TurnState wired → gate false → vanilla 3/3");
+        card.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(1,
+            "a creature died this turn → enters with one +1/+1 counter (a 4/4)");
     }
 
     [Fact]

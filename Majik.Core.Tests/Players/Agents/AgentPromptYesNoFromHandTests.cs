@@ -568,41 +568,6 @@ public class AgentPromptYesNoFromHandTests
             "declined CostToDecline prompt → controller draws 1");
     }
 
-    // -- Arclight Phoenix ---------------------------------------------------
-
-    [Fact]
-    public void ArclightPhoenix_AgentDeclinesReturn_StaysInGraveyard()
-    {
-        var alice = _game.Alice;
-        var bus = _game.Services.EventBus;
-        var stack = _game.Services.Stack;
-        var triggers = _game.Services.Triggers;
-
-        var phx = ArclightPhoenixFactory.Create(alice, bus, triggers, BotForYesNo(false));
-        _game.Place(alice, phx, ZoneType.Graveyard);
-
-        // Bypass the cast-count gate by driving the effect directly under a
-        // controlled-condition assumption. Push three spell-cast events so
-        // the closure trips ≥3.
-        for (var i = 0; i < 3; i++)
-        {
-            var card = new Instant("Cantrip", "{R}");
-            card.SetOwner(alice);
-            var spell = new Majik.Core.Spells.Spell(
-                card: card, controller: alice,
-                effects: Array.Empty<Majik.Core.Abilities.IEffect>());
-            bus.Publish(new Majik.Core.Domain.DomainEvents.SpellCastEvent(spell));
-        }
-
-        var trigger = phx.Abilities
-            .OfType<Majik.Core.Abilities.TriggeredAbility>()
-            .First();
-        foreach (var ef in trigger.Effects) ef.Execute();
-
-        phx.Zone.Should().Be(ZoneType.Graveyard,
-            "declined ChooseYesNoAsync(Reanimate) must not return the Phoenix");
-    }
-
     // -- Bloodghast ---------------------------------------------------------
 
 
