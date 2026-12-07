@@ -182,6 +182,105 @@ public sealed class ReplacementBus
     }
 
     /// <summary>
+    /// #4425 — CR 616.1: the replacements that apply to <paramref name="intent"/>
+    /// right now, in registration order, leaving out those already in
+    /// <paramref name="history"/> (CR 616.1c, each applies once).
+    /// </summary>
+    private List<IReplacementEffect<TIntent>> ApplicableNow<TIntent>(TIntent intent, IReadOnlyList<object> history)
+        where TIntent : class
+    {
+        var unpreventable = intent is DamageIntent damage && CantBePrevented(damage);
+        var result = new List<IReplacementEffect<TIntent>>();
+        foreach (var raw in RuleEffects<TIntent>().Concat(_effects.ToList()))
+        {
+            if (raw is not IReplacementEffect<TIntent> eff) continue;
+            if (history.Contains((object?)eff.Tag ?? eff)) continue;
+            if (unpreventable && eff is IDamagePrevention) continue;
+            if (!eff.Applies(intent, history)) continue;
+            result.Add(eff);
+        }
+        return result;
+    }
+
+    /// <summary>
+    /// #4425 — CR 616.1: every order in which the affected player could apply
+    /// the replacements to <paramref name="intent"/>. After each one is applied
+    /// the applicable set is checked again (CR 616.1e), so an order is a path
+    /// through those choices; each ends in its result (null: the event was
+    /// cancelled). Only the synchronous <see cref="IReplacementEffect{TIntent}.Replace"/>
+    /// is evaluated, and nothing is changed: the caller applies the chosen
+    /// order with <see cref="ApplyInOrder{TIntent}"/>. At most
+    /// <paramref name="maxOrders"/> are listed.
+    /// </summary>
+    public IReadOnlyList<ReplacementOrder<TIntent>> Orders<TIntent>(TIntent intent, int maxOrders = 120)
+        where TIntent : class
+    {
+        ArgumentNullException.ThrowIfNull(intent);
+        var orders = new List<ReplacementOrder<TIntent>>();
+        var path = new List<IReplacementEffect<TIntent>>();
+        var history = new List<object>();
+
+        void Walk(TIntent current)
+        {
+            if (orders.Count >= maxOrders) return;
+            var applicable = ApplicableNow(current, history);
+            if (applicable.Count == 0)
+            {
+                orders.Add(new ReplacementOrder<TIntent>(path.ToList(), current));
+                return;
+            }
+            foreach (var eff in applicable)
+            {
+                if (orders.Count >= maxOrders) return;
+                var next = eff.Replace(current, history);
+                history.Add(eff.Tag ?? eff);
+                path.Add(eff);
+                if (next == null) orders.Add(new ReplacementOrder<TIntent>(path.ToList(), null));
+                else Walk(next);
+                path.RemoveAt(path.Count - 1);
+                history.RemoveAt(history.Count - 1);
+            }
+        }
+
+        Walk(intent);
+        return orders;
+    }
+
+    /// <summary>
+    /// #4425 — CR 616.1: <see cref="Apply{TIntent}"/> with the affected
+    /// player's order. At each step the applicable replacement that comes
+    /// first in <paramref name="order"/> is applied; one the order does not
+    /// name (none of its effects apply any more) falls back to registration
+    /// order, as <see cref="Apply{TIntent}"/> does.
+    /// </summary>
+    public TIntent? ApplyInOrder<TIntent>(TIntent intent, IReadOnlyList<IReplacementEffect<TIntent>> order)
+        where TIntent : class
+    {
+        ArgumentNullException.ThrowIfNull(intent);
+        ArgumentNullException.ThrowIfNull(order);
+        var history = new List<object>();
+        var oneShotFired = new List<object>();
+        var current = intent;
+        while (true)
+        {
+            var applicable = ApplicableNow(current, history);
+            if (applicable.Count == 0) break;
+            var eff = order.FirstOrDefault(o => applicable.Contains(o)) ?? applicable[0];
+            var next = eff.Replace(current, history);
+            history.Add(eff.Tag ?? eff);
+            if (eff.OneShot) oneShotFired.Add(eff);
+            if (next == null)
+            {
+                foreach (var o in oneShotFired) _effects.Remove(o);
+                return null;
+            }
+            current = next;
+        }
+        foreach (var o in oneShotFired) _effects.Remove(o);
+        return current;
+    }
+
+    /// <summary>
     /// PLAN 08 — async twin of <see cref="Apply{TIntent}"/>. Pushes an intent
     /// through the bus, <c>await</c>ing each applicable effect's
     /// <see cref="IReplacementEffect{TIntent}.ReplaceAsync"/> off the live
@@ -240,3 +339,13 @@ public sealed class ReplacementBus
         return current;
     }
 }
+
+/// <summary>
+/// #4425 — CR 616.1: one order in which replacement effects can be applied to
+/// an event, and the event it ends as (null: cancelled). Listed by
+/// <see cref="ReplacementBus.Orders{TIntent}"/>.
+/// </summary>
+public sealed record ReplacementOrder<TIntent>(
+    IReadOnlyList<IReplacementEffect<TIntent>> Effects,
+    TIntent? Result)
+    where TIntent : class;

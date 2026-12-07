@@ -93,8 +93,9 @@ public static class DoublingSeasonFactory
             replacements.Register<CounterAddIntent>(new LambdaReplacement<CounterAddIntent>(
                 applies: (intent, _) =>
                     intent.Amount > 0
-                    && intent.Target.Zone == ZoneType.Battlefield
-                    && ReferenceEquals(intent.Target.Controller, card.Controller ?? owner)
+                    // CR 122.6 / 614.12 — also the counters a permanent enters with.
+                    && intent.TargetOnBattlefield
+                    && ReferenceEquals(intent.TargetController, card.Controller ?? owner)
                     && card.Zone == ZoneType.Battlefield,
                 replace: (intent, _) => intent with { Amount = intent.Amount * 2 },
                 oneShot: false,

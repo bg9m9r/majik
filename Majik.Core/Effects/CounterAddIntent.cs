@@ -1,5 +1,7 @@
 using Majik.Core.Cards;
 using Majik.Core.Counters;
+using Majik.Core.Players;
+using Majik.Core.Zones;
 
 namespace Majik.Core.Effects;
 
@@ -10,8 +12,47 @@ namespace Majik.Core.Effects;
 /// and increase <see cref="Amount"/>. Callers route counter placement
 /// through <see cref="ReplacementBus"/> first, then commit by adding to
 /// the permanent's <see cref="Permanent.Counters"/>.
+///
+/// <para>
+/// CR 122.6 — the counters a permanent enters the battlefield with are also
+/// "put" on it, so they are offered to the same replacements
+/// (<see cref="Majik.Core.Services.EntryCounters"/>). Such an intent carries
+/// <see cref="EnteringController"/>: the permanent is not on the battlefield
+/// yet, and CR 614.12 says to look at it as it would exist there. Replacements
+/// read <see cref="TargetController"/> and <see cref="TargetOnBattlefield"/>
+/// instead of the target's live controller and zone so they see it that way.
+/// </para>
 /// </summary>
 public sealed record CounterAddIntent(
     Permanent Target,
     CounterType Type,
-    int Amount);
+    int Amount)
+{
+    /// <summary>CR 122.6 / 614.12 — set when these are the counters
+    /// <see cref="Target"/> enters the battlefield with: the player it enters
+    /// under the control of. Null for counters put on a permanent already on
+    /// the battlefield.</summary>
+    public Player? EnteringController { get; init; }
+
+    /// <summary>True when these are counters the permanent enters with
+    /// (CR 122.6).</summary>
+    public bool IsEntering => EnteringController != null;
+
+    /// <summary>The controller of the permanent receiving the counters — as it
+    /// will exist on the battlefield when it is entering (CR 614.12).</summary>
+    public Player? TargetController => EnteringController ?? Target.Controller;
+
+    /// <summary>True when the permanent receiving the counters is on the
+    /// battlefield, or is entering it (CR 614.12).</summary>
+    public bool TargetOnBattlefield => IsEntering || Target.Zone == ZoneType.Battlefield;
+}
+
+/// <summary>
+/// The card a replacement effect comes from, for naming it when a player
+/// orders replacements (CR 616.1). Optional: a replacement whose
+/// <see cref="IReplacementEffect{TIntent}.Tag"/> is its card needs nothing.
+/// </summary>
+public interface IReplacementSource
+{
+    ICard Source { get; }
+}

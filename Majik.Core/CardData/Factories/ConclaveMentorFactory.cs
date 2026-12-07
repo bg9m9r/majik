@@ -132,8 +132,10 @@ public static class ConclaveMentorFactory
 /// controller, bump the count by exactly one. Mirrors
 /// <see cref="HardenedScalesAddReplacement"/> but adds +1 rather than doubling.
 /// </summary>
-public sealed class ConclaveMentorAddReplacement : IReplacementEffect<CounterAddIntent>
+public sealed class ConclaveMentorAddReplacement : IReplacementEffect<CounterAddIntent>, IReplacementSource
 {
+    ICard IReplacementSource.Source => _source;
+
     private readonly Creature _source;
 
     public ConclaveMentorAddReplacement(Creature source)
@@ -150,7 +152,8 @@ public sealed class ConclaveMentorAddReplacement : IReplacementEffect<CounterAdd
         if (intent.Type != CounterType.PlusOnePlusOne) return false;
         if (intent.Amount < 1) return false;
         if (intent.Target is not Creature) return false;
-        return ReferenceEquals(intent.Target.Controller, _source.Controller);
+        // CR 122.6 / 614.12 — the controller it enters under, when entering.
+        return ReferenceEquals(intent.TargetController, _source.Controller);
     }
 
     public CounterAddIntent? Replace(CounterAddIntent intent, IReadOnlyList<object> history) =>

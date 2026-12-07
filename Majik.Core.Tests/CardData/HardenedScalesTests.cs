@@ -24,7 +24,7 @@ namespace Majik.Core.Tests.CardData;
 ///
 /// Covers:
 ///   - Identity / dispatch.
-///   - ETB-counter intent (Strangleroot Geist-style) bump: 1 → 2; 2 → 3.
+///   - Entry counters (Strangleroot Geist-style) through EntryCounters (CR 122.6): 1 → 2; 3 → 4.
 ///   - Direct CounterAddIntent bump via CountersService.Add.
 ///   - Stacks across two Hardened Scales (+2 total).
 ///   - Scoping — opponent's creature isn't bumped; -1/-1 counters aren't bumped.
@@ -84,7 +84,7 @@ public class HardenedScalesTests
             Controller: _alice,
             PlusOneCountersOnEnter: 1);
 
-        var result = bus.Apply(intent);
+        var result = EntryCounters.Resolve(intent, bus); // CR 122.6 — entry counters go through CounterAddIntent
 
         result.Should().NotBeNull();
         result!.PlusOneCountersOnEnter.Should().Be(2,
@@ -105,7 +105,7 @@ public class HardenedScalesTests
             triskelion, ZoneType.Hand, ZoneType.Battlefield,
             _alice, PlusOneCountersOnEnter: 3);
 
-        var result = bus.Apply(intent);
+        var result = EntryCounters.Resolve(intent, bus); // CR 122.6 — entry counters go through CounterAddIntent
 
         result!.PlusOneCountersOnEnter.Should().Be(4, "3 + 1 = 4");
     }
@@ -124,7 +124,7 @@ public class HardenedScalesTests
             geist, ZoneType.Hand, ZoneType.Battlefield,
             _alice, PlusOneCountersOnEnter: 1);
 
-        var result = bus.Apply(intent);
+        var result = EntryCounters.Resolve(intent, bus); // CR 122.6 — entry counters go through CounterAddIntent
 
         result!.PlusOneCountersOnEnter.Should().Be(3,
             "1 + 1 (first Scales) + 1 (second Scales) = 3 — CR 616.1c, each fires once");
@@ -144,7 +144,7 @@ public class HardenedScalesTests
             vanilla, ZoneType.Hand, ZoneType.Battlefield,
             _alice, PlusOneCountersOnEnter: 0);
 
-        var result = bus.Apply(intent);
+        var result = EntryCounters.Resolve(intent, bus); // CR 122.6 — entry counters go through CounterAddIntent
 
         result!.PlusOneCountersOnEnter.Should().Be(0,
             "printed text requires 'one or more' counters to fire");
@@ -164,7 +164,7 @@ public class HardenedScalesTests
             bobGeist, ZoneType.Hand, ZoneType.Battlefield,
             _bob, PlusOneCountersOnEnter: 1);
 
-        var result = bus.Apply(intent);
+        var result = EntryCounters.Resolve(intent, bus); // CR 122.6 — entry counters go through CounterAddIntent
 
         result!.PlusOneCountersOnEnter.Should().Be(1,
             "Hardened Scales is one-sided ('a creature you control')");
