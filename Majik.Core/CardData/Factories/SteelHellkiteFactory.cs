@@ -37,16 +37,15 @@ namespace Majik.Core.CardData.Factories;
 ///   Activate only once each turn.</b>
 ///   <list type="bullet">
 ///     <item>Mana cost <c>{X}</c> via <see cref="ManaCostCost"/>; X reads the
-///     per-activation ledger (<see cref="ResolutionContext.ChosenX"/>, GAP 2).
-///     The <c>xValueProvider</c> closure is kept ONLY as a shape/unit-test
-///     override.</item>
+///     per-activation ledger (<see cref="ResolutionContext.ChosenX"/>).</item>
 ///     <item><b>Combat-damage-victim tracking (RE-SOURCE-SAFE)</b>: an
 ///     event-bus subscriber on <see cref="CombatDamageDealtEvent"/>
-///     accumulates the <see cref="Player"/> controllers of every entity
-///     dealt combat damage this turn, KEYED BY THE DAMAGE-SOURCE PERMANENT
-///     (<c>Dictionary&lt;Permanent, HashSet&lt;Player&gt;&gt;</c>). Damage to
-///     a creature / planeswalker contributes its controller; damage to a
-///     player contributes that player. Keying by source — rather than gating
+///     accumulates the players dealt combat damage this turn, keyed by the
+///     damage-source permanent
+///     (<c>Dictionary&lt;Permanent, HashSet&lt;Player&gt;&gt;</c>). Only damage
+///     to a player counts: damage to a creature or planeswalker is not damage
+///     dealt to its controller.
+///     Keying by source — rather than gating
 ///     on a captured Steel Hellkite reference — is what makes the "damaged by
 ///     this creature this turn" linkage RE-SOURCEABLE: the {X} sweep is marked
 ///     <see cref="ActivatedAbility.RebindSafe"/> and reads its victim set off
@@ -58,17 +57,11 @@ namespace Majik.Core.CardData.Factories;
 ///     <see cref="TurnStartedEvent"/> (CR 700.5 — "this turn" memory ends at
 ///     the cleanup step; resetting on the next turn-start is observationally
 ///     identical and discards stale state across turn boundaries).</item>
-///     <item><b>Sorcery-speed-like gate</b> ("Activate only during your
-///     turn") via <see cref="ActivatedAbility"/>'s
-///     <c>sorcerySpeed</c> flag — true here, so
-///     <see cref="Rules.ActionValidator"/> rejects activations on
-///     opponents' turns (CR 117.1a / 307.5). v1 caveat: this flag also
-///     gates the activation to main-phase + empty-stack; the printed
-///     "during your turn" rider is broader (any step of your turn). The
-///     stricter v1 gate is observationally safer (no false-positive
-///     activations) and matches the same posture Steel Hellkite-style
-///     "during your turn" cards take in this repo until a dedicated
-///     "any-phase your-turn-only" rider lands.</item>
+///     <item><b>"Activate only once each turn" (CR 602.5b)</b>, and no timing
+///     restriction beyond that: the ability is usable whenever its controller
+///     has priority, in the combat damage step included. The limit follows this
+///     card; a copy of the ability on another permanent (Agatha's Soul
+///     Cauldron) is not limited.</item>
 ///     <item>Sweep iterates every battlefield read from the live
 ///     <c>ctx.Game.AllPlayers</c> (falls back to controller-only when no live
 ///     game context) and destroys every <b>nonland</b> permanent (Scryfall
@@ -78,36 +71,10 @@ namespace Majik.Core.CardData.Factories;
 ///     is in the tracked victim set for the sweep's live source.</item>
 ///   </list>
 ///
-/// ## Source-closure injection
-/// - <c>xValueProvider</c>: sampled at activation resolution to determine
-///   the destruction mv target. Same shape as
-///   <see cref="EngineeredExplosivesFactory"/> / <see cref="BlastZoneFactory"/>.
-/// - <c>allPlayersResolver</c>: drives the sweep scope. Same shape as
-///   Engineered Explosives / Pernicious Deed / Blast Zone.
-/// - <c>eventBus</c>: when supplied, the combat-damage-victim tracker
-///   subscribes to <see cref="CombatDamageDealtEvent"/> (accumulate) and
-///   <see cref="TurnStartedEvent"/> (clear).
-///
-/// ## Deferred (v1 gaps)
-/// - <b>Sorcery-speed vs "your-turn-only"</b>: see ability-2 comments.
-///   The stricter gate is acceptable until the engine grows a separate
-///   <c>YourTurnOnly</c> activation flag.
-/// - <b>Pre-bus combat damage</b>: if the event bus is wired AFTER Steel
-///   Hellkite has already dealt combat damage this turn, that prior
-///   damage is not tracked. Production callers wire the bus at ETB time
-///   (mirroring the <see cref="UmezawasJitteFactory"/> /
-///   <see cref="BorosReckonerFactory"/> "subscribe-at-construction"
-///   posture).
-/// - <b>Multi-controller damage in one packet</b>: combat damage is
-///   dealt per-(source, target) pair (CR 510.1c), so a single packet
-///   only ever credits one controller. The tracking set is correct by
-///   construction; no merge logic needed.
-/// - <b>Lifetime of subscriptions</b>: when Steel Hellkite leaves the
-///   battlefield (or zone-changes), the subscriptions remain attached
-///   to the event bus. The handlers gate on the activation availability
-///   check (off-battlefield → no activations fire), so stale handlers
-///   are harmless but accumulate. Same posture as the per-instance
-///   subscriptions in <see cref="OmnathLocusOfCreationFactory"/>.
+/// ## Entry points
+/// - <see cref="Create(CardBuildContext)"/> — what a game builds: everything.
+/// - <see cref="Create(Player)"/> — the shape; with no game no combat damage is
+///   seen, so the sweep destroys nothing.
 /// </summary>
 [CardName("Steel Hellkite")]
 public static class SteelHellkiteFactory
@@ -117,33 +84,17 @@ public static class SteelHellkiteFactory
     public const int Power = 5;
     public const int Toughness = 5;
 
-    /// <summary>
-    /// Construct Steel Hellkite with no live runtime wiring. The pump
-    /// activation is wired structurally; the destruction activation
-    /// resolves with X = 0 and an empty victim set (so it destroys
-    /// nothing). Suitable for shape / dispatcher tests.
-    /// </summary>
-    public static Creature Create(Player owner) =>
-        Create(owner,
-            xValueProvider: null,
-            eventBus: null);
+    /// <summary>Steel Hellkite as a game builds it.</summary>
+    public static Creature Create(CardBuildContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        return Build(ctx.Owner, ctx);
+    }
 
-    /// <summary>
-    /// Construct Steel Hellkite. When <paramref name="xValueProvider"/>
-    /// is supplied, the {X} activation samples it at resolution. The sweep
-    /// scans every player's battlefield read from the LIVE resolution context
-    /// (<c>ctx.Game.AllPlayers</c>) at resolution — no captured player
-    /// resolver, so it is correct on the production routed build (mirrors
-    /// #2551); with no live game context it falls back to the controller's
-    /// battlefield. When <paramref name="eventBus"/> is supplied, the
-    /// combat-damage-victim tracker subscribes to
-    /// <see cref="CombatDamageDealtEvent"/> (accumulate) and
-    /// <see cref="TurnStartedEvent"/> (clear).
-    /// </summary>
-    public static Creature Create(
-        Player owner,
-        Func<int>? xValueProvider,
-        IEventBus? eventBus)
+    /// <summary>The printed shape, with no game to see combat damage.</summary>
+    public static Creature Create(Player owner) => Build(owner, ctx: null);
+
+    private static Creature Build(Player owner, CardBuildContext? ctx)
     {
         ArgumentNullException.ThrowIfNull(owner);
 
@@ -200,46 +151,31 @@ public static class SteelHellkiteFactory
         // ----------------------------------------------------------------
         // Combat-damage-victim tracker (RE-SOURCE-SAFE, agatha-rebind…sweep).
         //
-        // Accumulates the controllers of every entity dealt combat damage THIS
-        // turn, keyed BY THE DAMAGE-SOURCE PERMANENT (CR 510.1c). Keying by
-        // source — instead of gating to the single captured Steel Hellkite —
-        // is what makes the "damaged by ~ this turn" linkage RE-SOURCEABLE:
-        // when Agatha's Soul Cauldron re-homes the {X} sweep to a BEARER via
-        // ActivatedAbility.RebindTo, the rebound ability reuses THIS SAME effect
-        // closure (and this same shared map), and the sweep resolves the victim
-        // set for its LIVE source (ResolutionContext.Source = the bearer), so it
-        // destroys permanents whose controller the BEARER damaged — never the
-        // exiled Steel Hellkite's stale linkage. The map subscribes to the live
-        // game's event bus, so the bearer's CombatDamageDealtEvent is captured
-        // exactly the way Steel Hellkite's own is.
+        // The players dealt combat damage THIS turn, keyed BY THE DAMAGE-SOURCE
+        // PERMANENT (CR 510.1c), so that when Agatha's Soul Cauldron re-homes
+        // the {X} sweep to a BEARER (ActivatedAbility.RebindTo), the sweep reads
+        // what the bearer damaged, never the exiled Steel Hellkite.
         //
-        // Reset on TurnStartedEvent (CR 700.5 — "this turn" memory).
+        // Reset as each turn starts ("this turn").
         // ----------------------------------------------------------------
         var combatVictimsBySource = new Dictionary<Permanent, HashSet<Player>>();
 
-        if (eventBus != null)
-        {
-            eventBus.Subscribe<CombatDamageDealtEvent>(e => TrackCombatVictim(e, combatVictimsBySource));
-            eventBus.Subscribe<TurnStartedEvent>(_ => combatVictimsBySource.Clear());
-        }
+        ctx?.Services.EventBus.Subscribe<CombatDamageDealtEvent>(e => TrackCombatVictim(e, combatVictimsBySource));
+        ctx?.Services.EventBus.Subscribe<TurnStartedEvent>(_ => combatVictimsBySource.Clear());
 
         // ----------------------------------------------------------------
         // {X}: Destroy each nonland permanent with mana value X whose
         // controller was dealt combat damage by this creature this turn.
-        // (Scryfall oracle; CR 701.7b destroy.) CR 117.1a / 307.5 —
-        // sorcery-speed-equivalent gate via ActivatedAbility.sorcerySpeed
-        // (see class xmldoc for the v1 caveat on the "once each turn" rider).
+        // Activate only once each turn (CR 602.5b). Destroy: CR 701.7.
         // ----------------------------------------------------------------
+        var used = ctx?.FlagForThisTurn(card) ?? new TurnFlag();
+
         var sweepEffect = new Effect(
             $"{CardName}: destroy each nonland permanent with mv = X whose controller took combat damage from this creature this turn",
             ctx =>
             {
-                // GAP 2 — X comes from the per-activation ledger
-                // (ResolutionContext.ChosenX, threaded by ActivatedAbility.
-                // ResolveAsync). The xValueProvider closure is kept ONLY as an
-                // optional override for shape/unit tests; when supplied it wins,
-                // otherwise prod reads the chosen X (was always 0 before GAP 2).
-                var x = xValueProvider?.Invoke() ?? ctx.ChosenX ?? 0;
+                // CR 107.3 — the X chosen for this activation.
+                var x = ctx.ChosenX ?? 0;
 
                 // RE-SOURCE — "this creature" is the ability's LIVE source
                 // (ResolutionContext.Source: the bearer when re-homed by Agatha,
@@ -260,8 +196,15 @@ public static class SteelHellkiteFactory
             controller: owner,
             costs: new ICost[] { new ManaCostCost("{X}") },
             effects: new IEffect[] { sweepEffect },
-            sorcerySpeed: true,
-            rebindSafe: true));
+            rebindSafe: true,
+            canActivateCheck: () => !used.IsSet));
+
+        // The limit counts activations, so it is spent while the ability is
+        // still on the stack.
+        ctx?.Services.EventBus.Subscribe<AbilityActivatedEvent>(e =>
+        {
+            if (e.Ability is ActivatedAbility a && a.Effects.Contains(sweepEffect) && ReferenceEquals(a.Source, card)) used.Set();
+        });
 
         return card;
     }
@@ -280,23 +223,9 @@ public static class SteelHellkiteFactory
         if (e.Source is null) return;
         if (e.Amount <= 0) return;
 
-        Player? victim = null;
-
-        // Damage to a creature / planeswalker → its controller.
-        // CombatDamageDealtEvent.Target is ICard? (null when the target is
-        // a player — see the dual-ctor on the event).
-        if (e.Target is ICard targetCard)
-        {
-            victim = targetCard.Controller;
-        }
-        // Damage to a player → read TargetPlayer off the base
-        // DamageDealtEvent (set by the Player-target ctor).
-        else if (e.TargetPlayer is { } victimPlayer)
-        {
-            victim = victimPlayer;
-        }
-
-        if (victim == null) return;
+        // CR 120 — only a player who was dealt damage; TargetPlayer is null
+        // when a creature or planeswalker was.
+        if (e.TargetPlayer is not { } victim) return;
 
         if (!combatVictimsBySource.TryGetValue(e.Source, out var set))
         {
@@ -326,10 +255,9 @@ public static class SteelHellkiteFactory
 
     private static void DestroyMatchingPermanents(Player p, int x, HashSet<Player> combatVictims)
     {
-        // Snapshot — we mutate the battlefield list inside the loop.
-        // Mirror Engineered Explosives / Blast Zone pattern.
-        // CR (Scryfall oracle): "each NONLAND permanent" — lands are excluded
-        // (a land's mv is 0, so without this filter X=0 would sweep lands too).
+        // Snapshot — destroying changes the battlefield list.
+        // "each NONLAND permanent" — a land's mana value is 0, so without this
+        // filter X=0 would sweep lands too.
         var victims = p.Zones.Battlefield.GetCards()
             .OfType<Permanent>()
             .Where(c => !c.HasType(CardType.Land))
@@ -339,13 +267,9 @@ public static class SteelHellkiteFactory
 
         foreach (var v in victims)
         {
-            // CR 701.7b — destroyed permanents go to their owner's
-            // graveyard. Fall back to the iterated player when Owner is
-            // null so shape-only tests still surface the destruction.
-            var victimOwner = v.Owner ?? p;
-            p.Zones.Battlefield.RemoveCard(v);
-            victimOwner.Zones.Graveyard.AddCard(v);
-            v.SetZone(ZoneType.Graveyard);
+            // CR 701.7, 702.12b — the destroy funnel: indestructible and
+            // regeneration apply.
+            Majik.Core.Primitives.Fx.MoveToGraveyard(v, ZoneMoveReason.Destroy);
         }
     }
 }

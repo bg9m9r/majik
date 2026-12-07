@@ -60,8 +60,6 @@ public sealed class DeckStrategyCoverageTests
         "BorosLandDestruction",
         "Rhinos",
         "DomainZoo",
-        "GruulBroodscale",
-        "EldraziBroodscale",
     ];
 
     // ── Coverage tripwire ──────────────────────────────────────────────────────

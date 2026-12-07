@@ -225,7 +225,7 @@ public class ChaosAgentTests
         foreach (var game in new[]
                  {
                      new GateGame("Yawg", "Burn", 3, "AB"),
-                     new GateGame("EldraziBroodscale", "EldraziTron", 1, "B"),
+                     new GateGame("EldraziRamp", "EldraziTron", 1, "B"),
                  })
         {
             async Task<string> Play()

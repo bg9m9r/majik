@@ -77,7 +77,7 @@ public class JaceTheMindSculptorFactoryTests
 
         var jace = JaceTheMindSculptorFactory.Create(
             _alice,
-            targetPlayerResolver: () => new[] { _bob },
+            targetPlayerResolver: () => _bob,
             targetCreatureResolver: null);
         _alice.Zones.Battlefield.AddCard(jace);
 
@@ -200,7 +200,7 @@ public class JaceTheMindSculptorFactoryTests
 
         var jace = JaceTheMindSculptorFactory.Create(
             _alice,
-            targetPlayerResolver: () => new[] { _bob },
+            targetPlayerResolver: () => _bob,
             targetCreatureResolver: null);
         _alice.Zones.Battlefield.AddCard(jace);
         jace.AddLoyalty(9); // 3 → 12, -12 legal.
@@ -385,7 +385,7 @@ public class JaceTheMindSculptorFactoryTests
 
             var jace = JaceTheMindSculptorFactory.Create(
                 _alice,
-                targetPlayerResolver: () => new[] { _bob },
+                targetPlayerResolver: () => _bob,
                 targetCreatureResolver: null);
             _alice.Zones.Battlefield.AddCard(jace);
             jace.AddLoyalty(9); // 3 → 12
@@ -433,7 +433,7 @@ public class JaceTheMindSculptorFactoryTests
 
             var jace = JaceTheMindSculptorFactory.Create(
                 _alice,
-                targetPlayerResolver: () => new[] { _bob },
+                targetPlayerResolver: () => _bob,
                 targetCreatureResolver: null);
 
             var plus2 = jace.Abilities.OfType<LoyaltyAbility>().Single(a => a.LoyaltyChange == +2);
@@ -466,7 +466,7 @@ public class JaceTheMindSculptorFactoryTests
 
             var jace = JaceTheMindSculptorFactory.Create(
                 _alice,
-                targetPlayerResolver: () => new[] { _bob },
+                targetPlayerResolver: () => _bob,
                 targetCreatureResolver: null);
             _alice.Zones.Battlefield.AddCard(jace);
             jace.AddLoyalty(9);

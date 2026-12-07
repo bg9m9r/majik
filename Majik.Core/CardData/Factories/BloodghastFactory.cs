@@ -5,7 +5,6 @@ using Majik.Core.Combat;
 using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Players;
-using Majik.Core.Players.Agents;
 using Majik.Core.Services;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
@@ -23,96 +22,58 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// ## Implemented (v1)
 /// - 2/1 Vampire Spirit with mana cost {1}{B}, owner/controller assigned.
-/// - <b>Can't block</b> — registered as a permanent
-///   <see cref="CombatRestrictionEffect"/> (<see cref="CombatRestriction.CannotBlock"/>,
-///   <c>expiresAtEndOfTurn = false</c>) on the supplied
-///   <see cref="ContinuousEffectsService"/>. Without the service (single-arg
-///   dispatcher path), the restriction is not registered — shape tests only.
+/// - <b>Can't block (CR 509.1b)</b> — a
+///   <see cref="CombatRestriction.CannotBlock"/> restriction, made as
+///   Bloodghast enters the battlefield and gone as it leaves (CR 611.3a).
 /// - <b>Landfall trigger (CR 603.6d — graveyard-resident trigger)</b>:
 ///   watches <see cref="CardMovedEvent"/>; fires when a Land card enters
 ///   the battlefield under Bloodghast's controller's control (destination =
 ///   Battlefield, card has type Land, card's Controller is Bloodghast's
 ///   owner). Active only while Bloodghast is in its owner's Graveyard
-///   (<c>activeZones = {Graveyard}</c>). On resolve: if a
-///   <see cref="ZoneService"/> is wired, uses
-///   <see cref="ZoneService.MoveCard"/> so ETB triggers fire; otherwise
-///   performs a raw zone move. "You may" is auto-accepted (same posture as
-///   Arclight Phoenix — v1 simplification).
-/// - <b>Haste conditional (v1 simplification)</b>: when an
-///   <c>opponentLifeProvider</c> <see cref="Func{int}"/> is supplied,
-///   Bloodghast receives a <see cref="KeywordAbility"/> "Haste" marker if
-///   the function returns ≤ 10 at construction time (snapshot). The
-///   condition is not re-evaluated dynamically (no continuous layer check
-///   against live life totals). Single-arg and no-provider paths omit
-///   haste entirely.
+///   (<c>activeZones = {Graveyard}</c>). On resolve it returns to the
+///   battlefield if it is still there; "you may" is asked as the trigger
+///   resolves (OptionalTriggerBinder).
+/// - <b>Conditional haste (CR 611.3a, 702.10)</b> — haste while any opponent has
+///   10 or less life, read on every layer pass, so it comes and goes with the
+///   life totals.
 ///
-/// ## Deferred (v1 gaps)
-/// - Dynamic haste re-evaluation: the oracle text is "has haste as long as
-///   an opponent has 10 or less life", implying the Haste keyword comes and
-///   goes as life totals change mid-game. V1 snapshots the condition once.
-///   A proper continuous effect (Layer 6 keyword grant gated on a live
-///   life-total predicate) is deferred until the conditional-keyword CDA
-///   surface exists.
-/// - "You may" prompt: auto-accepted (same gap as Arclight Phoenix /
-///   Sneak Attack / Tireless Tracker).
-/// - Can't-block enforcement without a ContinuousEffectsService: the
-///   restriction is not registered on the single-arg dispatcher path, so
-///   shape tests that need it should use the full-wiring overload.
+/// ## Entry points
+/// - <see cref="Create(CardBuildContext)"/> — what a game builds: everything.
+/// - <see cref="Create(Player)"/> — the shape and the landfall trigger; the two
+///   statics need a game.
 /// </summary>
 [CardName("Bloodghast")]
 public static class BloodghastFactory
 {
     public const string CardName = "Bloodghast";
 
-    /// <summary>
-    /// Construct Bloodghast with no runtime service wiring. The card has the
-    /// correct shape (name, type, P/T, mana cost, subtypes) and the landfall
-    /// trigger is attached for structural inspection, but the can't-block
-    /// restriction is not registered and the trigger is not enrolled with a
-    /// <see cref="TriggerManager"/>.
-    /// </summary>
-    public static Creature Create(Player owner) =>
-        Create(owner, effects: null, zoneService: null, triggers: null, opponentLifeProvider: null, agent: null);
+    /// <summary>An opponent at this life total or less gives it haste.</summary>
+    public const int HasteLifeThreshold = 10;
 
-    /// <summary>
-    /// Construct Bloodghast with full runtime wiring.
-    /// </summary>
-    /// <param name="owner">Card owner / initial controller.</param>
-    /// <param name="effects">Continuous-effects service for the permanent
-    /// can't-block restriction. May be null — restriction is not enforced
-    /// without it.</param>
-    /// <param name="zoneService">Zone-service used by the landfall trigger
-    /// to move Bloodghast from graveyard to battlefield so ETB triggers
-    /// fire (CR 603.6a). May be null — raw zone move performed instead.</param>
-    /// <param name="triggers">Trigger manager for graveyard-resident trigger
-    /// registration (CR 603.6d). May be null — trigger is attached to the
-    /// card for shape but not registered with the bus.</param>
-    /// <param name="opponentLifeProvider">Func returning the minimum opponent
-    /// life total at snapshot time. When non-null and the result ≤ 10,
-    /// a Haste keyword marker is granted (v1 snapshot — see class xmldoc).
-    /// May be null — haste is omitted.</param>
-    public static Creature Create(
-        Player owner,
-        ContinuousEffectsService? effects,
-        ZoneService? zoneService,
-        TriggerManager? triggers,
-        Func<int>? opponentLifeProvider)
-        => Create(owner, effects, zoneService, triggers, opponentLifeProvider, agent: null);
+    /// <summary>Bloodghast as a game builds it.</summary>
+    public static Creature Create(CardBuildContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        var card = Create(ctx.Owner);
+        var players = ctx.Services.Players;
 
-    /// <summary>
-    /// Construct Bloodghast with the agent-prompt MVP wiring. When
-    /// <paramref name="agent"/> is non-null the landfall "you may return"
-    /// trigger consults <see cref="IPlayerAgent.ChooseYesNoAsync"/>
-    /// (<see cref="BotIntent.Reanimate"/>); false declines the return.
-    /// Null preserves the legacy auto-accept v1 posture.
-    /// </summary>
-    public static Creature Create(
-        Player owner,
-        ContinuousEffectsService? effects,
-        ZoneService? zoneService,
-        TriggerManager? triggers,
-        Func<int>? opponentLifeProvider,
-        IPlayerAgent? agent)
+        // "Bloodghast can't block." CR 509.1b, 611.3a.
+        ctx.ContinuousEffectWhileOnBattlefield(card, () => new CombatRestrictionEffect(
+            CombatRestriction.CannotBlock,
+            target: card,
+            expiresAtEndOfTurn: false));
+
+        // "Bloodghast has haste as long as an opponent has 10 or less life."
+        ctx.ContinuousEffectWhileOnBattlefield(card, () => new ConditionalSelfKeywordEffect(
+            card,
+            "Haste",
+            () => players().Any(p => !ReferenceEquals(p, card.Controller) && p.LifeTotal <= HasteLifeThreshold)));
+        return card;
+    }
+
+    /// <summary>The printed shape and the landfall trigger, with no game to hold
+    /// the statics.</summary>
+    public static Creature Create(Player owner)
     {
         ArgumentNullException.ThrowIfNull(owner);
 
@@ -125,31 +86,6 @@ public static class BloodghastFactory
 
         card.SetOwner(owner);
         card.SetController(owner);
-
-        // ----------------------------------------------------------------
-        // Can't block — CR 509.1c.
-        // Permanent restriction (expiresAtEndOfTurn = false) registered on
-        // the ContinuousEffectsService so CombatValidator.CanBlock returns
-        // false for this creature.
-        // ----------------------------------------------------------------
-        if (effects != null)
-        {
-            effects.Register(new CombatRestrictionEffect(
-                CombatRestriction.CannotBlock,
-                target: card,
-                expiresAtEndOfTurn: false));
-        }
-
-        // ----------------------------------------------------------------
-        // Haste conditional (v1 snapshot, CR 702.10).
-        // "Bloodghast has haste as long as an opponent has 10 or less life."
-        // V1 simplification: check once at construction. A full dynamic
-        // Layer 6 conditional keyword grant is deferred — see class xmldoc.
-        // ----------------------------------------------------------------
-        if (opponentLifeProvider != null && opponentLifeProvider() <= 10)
-        {
-            card.AddAbility(new KeywordAbility("Haste", card, owner));
-        }
 
         // ----------------------------------------------------------------
         // Landfall trigger — CR 603.1 / 603.6d.
@@ -177,7 +113,7 @@ public static class BloodghastFactory
             $"{CardName}: return from graveyard to battlefield (landfall trigger)",
             async ctx =>
             {
-                var zoneServiceInPlay = ResolvingGame.Zones(ctx, zoneService);
+                var zoneServiceInPlay = ResolvingGame.Zones(ctx, null);
                 // CR 603.6d — re-check zone at resolution. CR 603.5 — "you
                 // may" is asked by the trigger itself as it resolves
                 // (OptionalTriggerBinder, #4141); a no never reaches this body.
@@ -217,7 +153,6 @@ public static class BloodghastFactory
             activeZones: new[] { ZoneType.Graveyard });
 
         card.AddAbility(landfallTrigger);
-        triggers?.RegisterTriggeredAbility(landfallTrigger);
 
         return card;
     }

@@ -42,19 +42,12 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="HammerOfNazahnFactory"/>. The boost reads
 ///   <see cref="Permanent.AttachedTo"/> dynamically, so re-equipping
 ///   transfers the +4/+4 without re-registration.
-/// - <b>Vigilance + lifelink grants (CR 702.20 / 702.15, CR 613.1f)</b>:
-///   when a <see cref="ContinuousEffectsService"/> is supplied, two
+/// - <b>Vigilance + lifelink grants (CR 702.20 / 702.15, CR 613.1f)</b>: two
 ///   <see cref="GrantAbilityEffect"/> instances re-project
 ///   <see cref="KeywordAbility"/>("Vigilance") /
-///   <see cref="KeywordAbility"/>("Lifelink") onto the live equipped
-///   creature each layer pass. <see cref="Majik.Core.Combat.CombatAbilities"/>
-///   reads the keyword markers off the bearer for both vigilance (skip
-///   declare-attackers untap) and lifelink (life-gain on damage). The
-///   shape-only constructor (no service) falls back to stamping the
-///   keyword markers on Batterskull itself, mirroring the
-///   <see cref="HammerOfNazahnFactory"/> Indestructible fallback so
-///   factory-shape / dispatch tests still observe the keywords somewhere
-///   on the equipment.
+///   <see cref="KeywordAbility"/>("Lifelink") onto the live equipped creature
+///   each layer pass. The boost and both grants are made as Batterskull enters
+///   the battlefield and gone as it leaves (CR 611.3a).
 /// - <b>{3}: Return Batterskull to its owner's hand</b> (CR 602.1) —
 ///   activated ability (instant-speed). Cost is <c>{3}</c>. On
 ///   resolution, Batterskull moves from the battlefield to its owner's
@@ -70,23 +63,16 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="EquipActivatedAbility"/> with that cost via the standard
 ///   Puresteel zero-cost provider hook.
 ///
-/// ## Lifecycle
+/// ## Entry points
 ///
-/// The single-arg <see cref="Create(Player)"/> overload omits all service
-/// wiring and produces the correct card shape only — suitable for
-/// factory-shape / dispatch tests. The living-weapon ETB trigger is
-/// attached for shape but not registered with a
-/// <see cref="TriggerManager"/>; the static +4/+4 boost is not
-/// registered against any <see cref="ContinuousEffectsService"/>.
+/// - <see cref="Create(CardBuildContext)"/> — what a game builds: everything.
+/// - <see cref="Create(Player)"/> — the shape, living weapon, return and equip;
+///   the static boost and grants need a game.
 ///
 /// ## Deferred
 ///
 /// - <b>Attach-target prompt</b> for Equip — v1 picks the first
 ///   controller-side creature deterministically.
-/// - <b>ETB-event dispatch for the spawned Germ</b> — when no
-///   <see cref="ZoneService"/> is wired, the token enters via a raw
-///   zone insert; downstream ETB-of-creature triggers (Soul Warden,
-///   etc.) won't fire on the shape-only path.
 /// </summary>
 [CardName("Batterskull")]
 public static class BatterskullFactory
@@ -96,33 +82,30 @@ public static class BatterskullFactory
     public const string EquipCost = "{5}";
     public const string ReturnCost = "{3}";
 
-    /// <summary>
-    /// Constructs Batterskull with no live runtime wiring (the shape /
-    /// dispatcher path). The living-weapon ETB trigger is attached but
-    /// not registered with a <see cref="TriggerManager"/>; the static
-    /// +4/+4 boost is not registered against any
-    /// <see cref="ContinuousEffectsService"/>; vigilance + lifelink
-    /// markers are stamped on Batterskull itself for deterministic
-    /// shape-only inspection.
-    /// </summary>
-    public static Artifact Create(Player owner)
-        => Create(owner, continuousEffects: null, triggers: null, zoneService: null);
+    /// <summary>Batterskull as a game builds it.</summary>
+    public static Artifact Create(CardBuildContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        var owner = ctx.Owner;
+        var card = Create(owner);
 
-    /// <summary>
-    /// Constructs Batterskull with optional runtime services. When
-    /// <paramref name="continuousEffects"/> is supplied the +4/+4 boost
-    /// (Layer 7c) and the vigilance + lifelink grants (Layer 6) are
-    /// registered against it. When <paramref name="triggers"/> is
-    /// supplied the living-weapon ETB trigger is registered for
-    /// bus-driven firing. When <paramref name="zoneService"/> is
-    /// supplied the spawned Germ token routes through the service so
-    /// <see cref="CardMovedEvent"/> fires for downstream ETB listeners.
-    /// </summary>
-    public static Artifact Create(
-        Player owner,
-        ContinuousEffectsService? continuousEffects,
-        TriggerManager? triggers,
-        ZoneService? zoneService)
+        // "Equipped creature gets +4/+4 and has vigilance and lifelink."
+        // (CR 611.3a, 613.1f, 613.4c). The effects read card.AttachedTo when
+        // they apply, so re-equipping moves them.
+        ctx.ContinuousEffectWhileOnBattlefield(card, () => new AttachedBoostEffect(card, power: 4, toughness: 4));
+        foreach (var keyword in new[] { "Vigilance", "Lifelink" })
+        {
+            ctx.ContinuousEffectWhileOnBattlefield(card, () => new GrantAbilityEffect(
+                source: card,
+                targetSelector: () => card.AttachedTo,
+                abilityFactory: bearer => new KeywordAbility(keyword, bearer, bearer.Controller ?? owner)));
+        }
+        return card;
+    }
+
+    /// <summary>The printed shape and the card's own abilities, with no game to
+    /// hold the statics.</summary>
+    public static Artifact Create(Player owner)
     {
         ArgumentNullException.ThrowIfNull(owner);
 
@@ -135,61 +118,13 @@ public static class BatterskullFactory
         card.SetController(owner);
 
         // --------------------------------------------------------------
-        // Static continuous effect — "Equipped creature gets +4/+4."
-        // CR 613 Layer 7c. The effect gates on the source being on the
-        // battlefield AND attached (see AttachedBoostEffect.IsActive).
-        // --------------------------------------------------------------
-        if (continuousEffects != null)
-        {
-            continuousEffects.Register(
-                new AttachedBoostEffect(card, power: 4, toughness: 4));
-        }
-
-        // --------------------------------------------------------------
-        // Vigilance + lifelink grants — "Equipped creature has vigilance
-        // and lifelink." (CR 702.20 / CR 702.15, CR 613.1f).
-        //
-        // With a ContinuousEffectsService supplied, two Layer-6
-        // ability-grant effects re-project KeywordAbility("Vigilance") /
-        // KeywordAbility("Lifelink") onto the live equipped creature.
-        // The selectors read card.AttachedTo at sync time, so
-        // re-equipping transfers the grants without re-registration;
-        // LTB / Humility revoke them via the service's grant lifecycle.
-        //
-        // Shape-only path (no service): both keyword markers remain on
-        // Batterskull itself so CombatAbilities.HasVigilance /
-        // HasLifelink return a deterministic answer for factory-shape /
-        // dispatch tests when callers point them at Batterskull (same
-        // posture as Hammer of Nazahn's Indestructible fallback).
-        // --------------------------------------------------------------
-        if (continuousEffects != null)
-        {
-            continuousEffects.Register(new GrantAbilityEffect(
-                source: card,
-                targetSelector: () => card.AttachedTo,
-                abilityFactory: bearer => new KeywordAbility(
-                    "Vigilance", bearer, bearer.Controller ?? owner)));
-            continuousEffects.Register(new GrantAbilityEffect(
-                source: card,
-                targetSelector: () => card.AttachedTo,
-                abilityFactory: bearer => new KeywordAbility(
-                    "Lifelink", bearer, bearer.Controller ?? owner)));
-        }
-        else
-        {
-            card.AddAbility(new KeywordAbility("Vigilance", card, owner));
-            card.AddAbility(new KeywordAbility("Lifelink", card, owner));
-        }
-
-        // --------------------------------------------------------------
         // Living weapon — CR 702.91 / CR 603.6a.
         //   "When Batterskull enters, create a 0/0 black Germ creature
         //    token, then attach Batterskull to it."
         // Wired as an ETB-self trigger that builds the Germ token via
-        // TokenFactory.CreateOnBattlefield (so CardMovedEvent fires
-        // when a ZoneService is wired) and immediately attaches the
-        // equipment. The Germ is 0/0; the Layer-7c boost above brings
-        // it to 4/4 once attached, so it survives SBAs (CR 704.5f).
+        // TokenFactory.CreateOnBattlefield and immediately attaches the
+        // equipment. The Germ is 0/0; the equipped +4/+4 brings it to 4/4
+        // once attached, so it survives SBAs (CR 704.5f).
         // --------------------------------------------------------------
         var livingWeaponEffect = Effect.WithContext(
             $"{CardName}: living weapon — create 0/0 black Germ + attach",
@@ -202,10 +137,10 @@ public static class BatterskullFactory
                     Name: "Germ",
                     Power: 0,
                     Toughness: 0,
-                    Subtypes: new[] { CardSubtype.Germ },
+                    Subtypes: new[] { CardSubtype.Phyrexian, CardSubtype.Germ },
                     Colors: new[] { ManaColor.Black });
 
-                var germ = TokenFactory.CreateOnBattlefield(spec, ctrl, ResolvingGame.Zones(rc, zoneService));
+                var germ = TokenFactory.CreateOnBattlefield(spec, ctrl, ResolvingGame.Zones(rc, null));
                 // CR 702.92a — the Germ is created even if the Equipment has left; it
                 // is attached only if the Equipment is still on the battlefield.
                 if (card.Zone == ZoneType.Battlefield) card.AttachTo(germ);
@@ -219,7 +154,6 @@ public static class BatterskullFactory
             activeZones: new[] { ZoneType.Battlefield });
 
         card.AddAbility(livingWeaponTrigger);
-        triggers?.RegisterTriggeredAbility(livingWeaponTrigger);
 
         // --------------------------------------------------------------
         // Activated ability — "{3}: Return Batterskull to its owner's
