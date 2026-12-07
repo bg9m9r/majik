@@ -86,27 +86,32 @@ public sealed class BannedApiBaselineTests
             // Object identity (CR 400.7, #4574): hold an ObjectRef instead
             ["Card.ZoneChangeCount"] = 21,
             ["ConditionalWeakTable keyed by a card"] = 12,
+            // Blocking on a task (#4614): the choices made inside a synchronous
+            // zone move or replacement (22 enters-tapped lands, the card name
+            // chosen as a permanent enters, the CR 616.1 order). No Result, Wait
+            // or async void is left.
+            ["GetAwaiter().GetResult()"] = 24,
         },
         // Tests: game construction (#4512) and hand-set zones (#4665). 4.8 to
         // 4.12 lower these.
         ["Majik.Core.Tests"] = new()
         {
-            [SetZone] = 10198,
-            ["Card.Zone.set"] = 1279,
-            ["new Player"] = 7312,
-            ["new EventBus"] = 2103,
+            [SetZone] = 10102,
+            ["Card.Zone.set"] = 1251,
+            ["new Player"] = 7179,
+            ["new EventBus"] = 1985,
             ["new subclass of EventBus"] = 12,
-            ["new ContinuousEffectsService"] = 1857,
-            ["new Stack"] = 1605,
-            ["new TriggerManager"] = 1107,
-            ["new ReplacementBus"] = 1035,
-            ["new ZoneService"] = 983,
-            ["new StackResolver"] = 261,
+            ["new ContinuousEffectsService"] = 1803,
+            ["new Stack"] = 1483,
+            ["new TriggerManager"] = 1019,
+            ["new ReplacementBus"] = 1015,
+            ["new ZoneService"] = 972,
+            ["new StackResolver"] = 254,
             ["new CombatFlow"] = 78,
             ["new StateBasedActions"] = 69,
-            ["new PriorityManager"] = 59,
+            ["new PriorityManager"] = 58,
             ["new TurnDriver"] = 32,
-            ["new PriorityLoop"] = 17,
+            ["new PriorityLoop"] = 16,
             ["new GameDriver"] = 10,
             [PushForGame] = 3,
         },

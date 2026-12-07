@@ -109,9 +109,9 @@ public static class FieldOfRuinFactory
         ActivatedAbility? destroyAbility = null;
         var destroyEffect = new Effect(
             $"{CardName}: destroy target nonbasic land an opponent controls; each player tutors a basic to battlefield",
-            ctx =>
+            async ctx =>
             {
-                if (destroyAbility == null) return ValueTask.CompletedTask;
+                if (destroyAbility == null) return;
 
                 // Self-sacrifice — Wasteland posture (AdditionalCost.Sacrifice
                 // is a stub today; the cost was declared at activation, the
@@ -145,14 +145,13 @@ public static class FieldOfRuinFactory
                 // so correct on the routed prod build (#2551 land cleanup).
                 // No live game → tutor half no-ops.
                 var players = ctx.Game?.AllPlayers;
-                if (players == null) return ValueTask.CompletedTask;
+                if (players == null) return;
 
                 foreach (var p in players)
                 {
-                    TutorBasicLandToBattlefield(p);
+                    await TutorBasicLandToBattlefieldAsync(p).ConfigureAwait(false);
                 }
 
-                return ValueTask.CompletedTask;
             });
 
         destroyAbility = new ActivatedAbility(
@@ -186,7 +185,7 @@ public static class FieldOfRuinFactory
     /// fire), then shuffle the library (CR 701.20a). Declined / empty-
     /// candidate searches still trigger the shuffle.
     /// </summary>
-    private static void TutorBasicLandToBattlefield(Player player)
+    private static async ValueTask TutorBasicLandToBattlefieldAsync(Player player)
     {
         if (player == null) return;
 
@@ -207,11 +206,11 @@ public static class FieldOfRuinFactory
             // contract). The basic-land tutor is uniform across picks so
             // LibraryPickPolicy doesn't need board context for scoring.
             pick = agent != null
-                ? agent.ChooseLibraryPickAsync(
+                ? await agent.ChooseLibraryPickAsync(
                         ctx: null,
                         candidates,
                         "basic land card")
-                    .GetAwaiter().GetResult()
+                    .ConfigureAwait(false)
                 : candidates[0];
         }
 

@@ -17,6 +17,7 @@ public interface IStateBasedActionCheck
     string Name { get; }
 
     /// <summary>Execute the check. Returns true if any change was made
-    /// (so the coordinator knows to loop).</summary>
-    bool Execute(SbaContext context);
+    /// (so the coordinator knows to loop). A check can wait for a player's
+    /// choice (CR 704.5j, the legend rule).</summary>
+    ValueTask<bool> ExecuteAsync(SbaContext context);
 }

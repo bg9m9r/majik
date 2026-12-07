@@ -528,7 +528,7 @@ public sealed class TurnDriver
         SetTurnState(PhaseStateType.PreCombatMain);
         SetPhase(StepStateType.PreCombatMain);
         // CR 714.2 — Saga lore-counter tick fires at the precombat main.
-        AdvanceSagas(activePlayer);
+        await AdvanceSagasAsync(activePlayer).ConfigureAwait(false);
         await PriorityRound(activePlayer, ct);
     }
 
@@ -857,22 +857,22 @@ public sealed class TurnDriver
         }
     }
 
-    private void AdvanceSagas(Player active)
+    private async Task AdvanceSagasAsync(Player active)
     {
         // CR 714.2 / 714.2b — at the precombat main, each Saga its controller
         // controls adds a lore counter and triggers the matching chapter
         // ability. When the Saga was bound with a live TriggerManager (the
-        // production path), AdvanceAndChapter ENQUEUES the chapter ability as a
+        // production path), AdvanceAndChapterAsync ENQUEUES the chapter ability as a
         // triggered ability rather than resolving it in-line; the PreCombatMain
         // PriorityRound that runs immediately after this call drains it onto the
         // stack (CR 603.3), so an opponent gets a priority window to respond
         // before the chapter resolves (e.g. before a transforming Saga's
-        // chapter III flips). Sagas bound without a TriggerManager fall back to
-        // synchronous chapter resolution.
+        // chapter III flips). Sagas bound without a TriggerManager resolve the
+        // chapter in-line.
         foreach (var perm in active.Zones.Battlefield.GetCards()
                      .OfType<Permanent>().ToList())
         {
-            perm.SagaState?.AdvanceAndChapter();
+            if (perm.SagaState is { } saga) await saga.AdvanceAndChapterAsync().ConfigureAwait(false);
         }
     }
 
@@ -1953,7 +1953,7 @@ public sealed class TurnDriver
             // Ballista cast with X=0) or a creature reduced to 0 toughness by a
             // noncombat effect lingered on the battlefield until the next turn
             // boundary instead of dying immediately.
-            checkStateBasedActions: () => _sba.CheckStateBasedActions(
+            checkStateBasedActions: () => _sba.CheckStateBasedActionsAsync(
                 _players,
                 _players.SelectMany(p => p.Zones.Battlefield.GetCards()).ToList()),
             spellDefinitions: _spellDefResolver == null ? null : SpellDefinitionFor,
@@ -2086,9 +2086,9 @@ public sealed class TurnDriver
             Cleanup(activePlayer);
             if (GameIsOver()) return;
 
-            var performed = _sba.CheckStateBasedActions(
+            var performed = await _sba.CheckStateBasedActionsAsync(
                 _players,
-                _players.SelectMany(p => p.Zones.Battlefield.GetCards()).ToList());
+                _players.SelectMany(p => p.Zones.Battlefield.GetCards()).ToList()).ConfigureAwait(false);
             if (GameIsOver()) return;
             if (!performed && _triggerManager.PendingCount == 0) return;
 

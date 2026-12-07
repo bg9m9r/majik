@@ -9,6 +9,7 @@ using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.Definitions;
 
@@ -34,24 +35,22 @@ namespace Majik.Core.Tests.CardData.Definitions;
 /// </summary>
 public class JsonGrantKeywordGroupEffectTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
-    private readonly EventBus _bus = new();
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
+    private IEventBus _bus => _game.Services.EventBus;
 
-    private Creature BattlefieldCreature(Player owner, string name, ContinuousEffectsService fx)
+    private Creature BattlefieldCreature(Player owner, string name)
     {
-        var c = new Creature(name, "{G}", 2, 2) { Owner = owner, Controller = owner };
-        c.SetZone(ZoneType.Battlefield);
-        owner.Zones.Battlefield.AddCard(c);
-        c.ActiveEffects = fx;
+        var c = _game.Place(owner, new Creature(name, "{G}", 2, 2));
         return c;
     }
 
-    private static async Task ResolveAsync(EffectDefinition def, ICard host, Player controller)
+    private async Task ResolveAsync(EffectDefinition def, ICard host, Player controller)
     {
         var effect = CardDefRuntime.BuildJsonEffect(
             def, card: host, controller: controller, replacements: null);
-        var ctx = ResolutionContext.For(controller, agent: null, game: null, chosenTargets: null);
+        var ctx = ResolutionContext.For(controller, agent: null, game: _game.Context(controller), chosenTargets: null);
         await effect.ExecuteAsync(ctx);
     }
 
@@ -69,11 +68,10 @@ public class JsonGrantKeywordGroupEffectTests
     [Fact]
     public async Task GroupGrant_GrantsAllKeywords_ToControllerCreaturesOnly_UntilEndOfTurn()
     {
-        var fx = new ContinuousEffectsService(_bus);
-        var mine = BattlefieldCreature(_alice, "Bear", fx);
-        var theirs = BattlefieldCreature(_bob, "Hill Giant", fx);
-        var host = new Land("Vault of the Archangel", supertypes: null, subtypes: null)
-        { Owner = _alice, Controller = _alice };
+        var fx = _game.Services.Effects;
+        var mine = BattlefieldCreature(_alice, "Bear");
+        var theirs = BattlefieldCreature(_bob, "Hill Giant");
+        var host = _game.Place(_alice, new Land("Vault of the Archangel", supertypes: null, subtypes: null));
 
         CombatAbilities.HasDeathtouch(mine).Should().BeFalse();
 
@@ -100,8 +98,7 @@ public class JsonGrantKeywordGroupEffectTests
     [Fact]
     public async Task GroupGrant_NoCreatures_NoOp()
     {
-        var host = new Land("Vault of the Archangel", supertypes: null, subtypes: null)
-        { Owner = _alice, Controller = _alice };
+        var host = _game.Place(_alice, new Land("Vault of the Archangel", supertypes: null, subtypes: null));
 
         // No creatures on the battlefield — must resolve cleanly.
         var act = async () => await ResolveAsync(

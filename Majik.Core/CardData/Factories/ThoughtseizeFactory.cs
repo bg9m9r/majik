@@ -131,7 +131,7 @@ public static class ThoughtseizeFactory
                 var raw = resolver(chosen.Targets[0][0]);
                 return new IEffect[]
                 {
-                    new Effect("Thoughtseize: reveal → caster picks nonland → discard → 2 life", () =>
+                    new Effect("Thoughtseize: reveal → caster picks nonland → discard → 2 life", async _ =>
                     {
                         // CR 608.2b — illegal-target check (target player
                         // left the game, etc.). The cast-flow's own pass
@@ -164,9 +164,9 @@ public static class ThoughtseizeFactory
                         {
                             if (agent != null)
                             {
-                                pick = agent
+                                pick = await agent
                                     .ChooseFromHandAsync(victim, nonland, BotIntent.HandHate)
-                                    .GetAwaiter().GetResult();
+                                    .ConfigureAwait(false);
                                 if (pick == null
                                     || pick.Zone != ZoneType.Hand
                                     || pick.HasType(CardType.Land)

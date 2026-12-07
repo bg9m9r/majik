@@ -221,7 +221,7 @@ public class TypedCyclingFactoryTests
         _alice.Zones.Library.AddCard(forest);
         forest.SetZone(ZoneType.Library);
 
-        var pick = TypedCyclingFactory.TutorTypedCard(
+        var pick = SyncLibrary.TutorTypedCard(
             owner: _alice,
             predicate: c => c.HasSubtype(CardSubtype.Forest),
             kindLabel: "Forest card",
@@ -271,7 +271,7 @@ public class TypedCyclingFactoryTests
     [Fact]
     public void TutorTypedCard_EmptyLibrary_ReturnsNullCleanly()
     {
-        var pick = TypedCyclingFactory.TutorTypedCard(
+        var pick = SyncLibrary.TutorTypedCard(
             owner: _alice,
             predicate: c => c.HasSubtype(CardSubtype.Forest),
             kindLabel: "Forest card",
@@ -288,7 +288,7 @@ public class TypedCyclingFactoryTests
         _alice.Zones.Library.AddCard(noise);
         noise.SetZone(ZoneType.Library);
 
-        var pick = TypedCyclingFactory.TutorTypedCard(
+        var pick = SyncLibrary.TutorTypedCard(
             owner: _alice,
             predicate: c => c.HasSubtype(CardSubtype.Forest),
             kindLabel: "Forest card",

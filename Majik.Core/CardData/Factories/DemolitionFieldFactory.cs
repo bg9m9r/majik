@@ -94,7 +94,7 @@ public static class DemolitionFieldFactory
         ActivatedAbility? destroyAbility = null;
         var destroyEffect = new Effect(
             $"{CardName}: destroy target nonbasic land an opponent controls; that land's controller then you may tutor a basic to battlefield",
-            () =>
+            async _ =>
             {
                 if (destroyAbility == null) return;
 
@@ -128,10 +128,10 @@ public static class DemolitionFieldFactory
                 // "you" (the activator). Each is a separate "may" search.
                 if (destroyedLandController != null)
                 {
-                    TutorBasicLandToBattlefield(destroyedLandController);
+                    await TutorBasicLandToBattlefieldAsync(destroyedLandController).ConfigureAwait(false);
                 }
 
-                TutorBasicLandToBattlefield(land.Controller ?? owner);
+                await TutorBasicLandToBattlefieldAsync(land.Controller ?? owner).ConfigureAwait(false);
             });
 
         destroyAbility = new ActivatedAbility(
@@ -165,7 +165,7 @@ public static class DemolitionFieldFactory
     /// then shuffle the library (CR 701.20a). Declined / empty-candidate
     /// searches still trigger the shuffle.
     /// </summary>
-    private static void TutorBasicLandToBattlefield(Player player)
+    private static async ValueTask TutorBasicLandToBattlefieldAsync(Player player)
     {
         if (player == null) return;
 
@@ -178,11 +178,11 @@ public static class DemolitionFieldFactory
         {
             var agent = AgentRegistry.Get(player);
             pick = agent != null
-                ? agent.ChooseLibraryPickAsync(
+                ? await agent.ChooseLibraryPickAsync(
                         ctx: null,
                         candidates,
                         "basic land card")
-                    .GetAwaiter().GetResult()
+                    .ConfigureAwait(false)
                 : candidates[0];
         }
 

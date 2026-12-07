@@ -179,6 +179,6 @@ public class CannotBeCounteredTests
         public Player Controller { get; } = new("Carol", 20);
         public DateTime Timestamp { get; } = DateTime.UtcNow;
         public bool IsResolving => false;
-        public void Resolve() { }
+        public ValueTask ResolveAsync(Majik.Core.Players.Agents.IPlayerAgent? agent, Majik.Core.Game.GameContext? game, System.Threading.CancellationToken ct = default) => ValueTask.CompletedTask;
     }
 }

@@ -140,7 +140,7 @@ public static class KozileksReturnFactory
 
         var recursionEffect = new Effect(
             $"{CardName}: may exile from graveyard to deal {RecursionDamage} to each creature",
-            ctx =>
+            async ctx =>
             {
                 // "5 damage to each creature" — across every player's
                 // battlefield, read from the LIVE game at resolution
@@ -150,10 +150,9 @@ public static class KozileksReturnFactory
                 var players = ctx.Game?.AllPlayers ?? new[] { owner };
                 foreach (var ef in BuildGraveyardRecursionEffect(card, owner, players))
                 {
-                    ef.Execute();
+                    await ef.ExecuteAsync(ResolutionContext.Legacy).ConfigureAwait(false);
                 }
 
-                return ValueTask.CompletedTask;
             });
 
         var recursionTrigger = new TriggeredAbility(

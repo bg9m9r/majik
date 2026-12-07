@@ -1,0 +1,112 @@
+using System.Diagnostics.CodeAnalysis;
+using Majik.Core.Abilities;
+using Majik.Core.CardData.Sagas;
+using Majik.Core.Cards;
+using Majik.Core.Combat;
+using Majik.Core.Effects;
+using Majik.Core.Keywords;
+using Majik.Core.Players;
+using Majik.Core.Players.Agents;
+using Majik.Core.Rules;
+using Majik.Core.Rules.Sba;
+using Majik.Core.Services;
+using Majik.Core.Stack;
+using Majik.Core.Zones;
+
+namespace Majik.TestSupport.Blocking;
+
+/// <summary>
+/// Synchronous forms of engine calls, for tests only. The engine is async all
+/// the way down and its build bans blocking; a test that drives one rule
+/// directly, with agents that answer at once, may wait here instead of
+/// becoming async.
+/// </summary>
+public static class BlockingCalls
+{
+    public static void Sync(this ValueTask task) => task.AsTask().GetAwaiter().GetResult();
+
+    public static T Sync<T>(this ValueTask<T> task) => task.AsTask().GetAwaiter().GetResult();
+
+    public static void Sync(this Task task) => task.GetAwaiter().GetResult();
+
+    /// <summary>Run an effect with no live game (<see cref="ResolutionContext.Legacy"/>).</summary>
+    public static void Execute(this IEffect effect) => effect.ExecuteAsync(ResolutionContext.Legacy).Sync();
+
+    public static void Resolve(this IStackObject stackObject) =>
+        stackObject.ResolveAsync(agent: null, game: null).Sync();
+
+    public static IStackObject? ResolveTop(this StackResolver resolver, Majik.Core.Stack.Stack stack) =>
+        resolver.ResolveTopAsync(stack).GetAwaiter().GetResult();
+
+    public static void ResolveAll(this StackResolver resolver, Majik.Core.Stack.Stack stack) =>
+        resolver.ResolveAllAsync(stack).Sync();
+
+    public static bool CheckStateBasedActions(
+        this StateBasedActions actions, IEnumerable<Player> players, IEnumerable<ICard> allCards) =>
+        actions.CheckStateBasedActionsAsync(players, allCards).Sync();
+
+    public static bool Execute(this IStateBasedActionCheck check, SbaContext context) =>
+        check.ExecuteAsync(context).Sync();
+
+    /// <summary>Pay a loyalty ability's cost and run its effects, without the stack.</summary>
+    public static void Activate(this LoyaltyAbility ability)
+    {
+        ability.PayLoyaltyCost();
+        foreach (var effect in ability.Effects)
+        {
+            effect.Execute();
+        }
+    }
+
+    public static void AssignCombatDamage(this CombatManager combat) => combat.AssignCombatDamageAsync().Sync();
+
+    public static int AdvanceAndChapter([NotNull] this SagaState? saga, bool byEffect = false)
+    {
+        ArgumentNullException.ThrowIfNull(saga);
+        return saga.AdvanceAndChapterAsync(byEffect).Sync();
+    }
+
+    public static ICard? Resolve(this WishTutorEffect wish, Player caster) =>
+        wish.ResolveAsync(caster, AgentRegistry.Get(caster), game: null).Sync();
+}
+
+/// <summary>
+/// The library searches without a resolving effect: the searcher's registered
+/// agent is asked, with no live game.
+/// </summary>
+public static class SyncLibrary
+{
+    public static ICard? PromptOnly(
+        Player searcher, IReadOnlyList<ICard> candidates, string kindLabel, string? revealReason = null) =>
+        LibrarySearch.PromptOnlyAsync(ContextFor(searcher), searcher, candidates, kindLabel, revealReason).Sync();
+
+    public static ICard? PromptAndShuffle(
+        Player searcher,
+        IReadOnlyList<ICard> candidates,
+        string kindLabel,
+        string shuffleReason,
+        string? revealReason = null) =>
+        LibrarySearch.PromptAndShuffleAsync(
+            ContextFor(searcher), searcher, candidates, kindLabel, shuffleReason, revealReason).Sync();
+
+    public static ICard? RevealTopAndChoose(
+        Player caster,
+        int count,
+        Func<ICard, bool> eligiblePredicate,
+        bool optional,
+        string label,
+        ZoneType pickedDestination,
+        ZoneType restDestination,
+        string sourceTag,
+        IReadOnlyCollection<Player>? pickedFaceDownLookers = null) =>
+        RevealAndChoose.RevealTopAndChooseAsync(
+            ContextFor(caster), caster, count, eligiblePredicate, optional, label,
+            pickedDestination, restDestination, sourceTag, pickedFaceDownLookers).Sync();
+
+    public static ICard? TutorTypedCard(
+        Player owner, Func<ICard, bool> predicate, string kindLabel, string shuffleReason) =>
+        TypedCyclingFactory.TutorTypedCardAsync(ContextFor(owner), owner, predicate, kindLabel, shuffleReason).Sync();
+
+    private static ResolutionContext ContextFor(Player player) =>
+        ResolutionContext.For(player, AgentRegistry.Get(player), game: null, chosenTargets: null);
+}

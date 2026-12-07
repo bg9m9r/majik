@@ -173,10 +173,11 @@ public static class VivienChampionOfTheWildsFactory
         //    down and put the rest on the bottom. For as long as it remains
         //    exiled, you may cast it if it's a creature spell.
         //    (CR 606 + CR 701.15 + CR 601.3e) ----------------------------------
-        vivien.AddAbility(new LoyaltyAbility(vivien, Minus2Loyalty, () =>
+        vivien.AddAbility(new LoyaltyAbility(vivien, Minus2Loyalty, async rc =>
         {
             var controller = vivien.Controller ?? owner;
-            var picked = RevealAndChoose.RevealTopAndChoose(
+            var picked = await RevealAndChoose.RevealTopAndChooseAsync(
+                rc,
                 caster: controller,
                 count: DigCount,
                 eligiblePredicate: _ => true, // exile ANY one of the top three
@@ -187,7 +188,7 @@ public static class VivienChampionOfTheWildsFactory
                 sourceTag: Slug,
                 // CR 406.3 — exiled face down; its controller may look at it
                 // (they may cast it if it's a creature spell).
-                pickedFaceDownLookers: new[] { controller });
+                pickedFaceDownLookers: new[] { controller }).ConfigureAwait(false);
 
             // CR 601.3e — "you may cast it if it's a creature spell." Stamp a
             // runtime exile-cast grant for the printed cost on a creature pick;

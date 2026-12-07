@@ -33,6 +33,7 @@ public class UnimplementedCardsTests
         "Territorial Kavu",     // UnimplementedCards.Lines (#4353)
         "Utopia Sprawl",        // an Aura (#4191)
         "Abzan Kin-Guard",      // a vanilla shell with no factory
+        "Old Thrush",           // NewCards (#4633): a new card with no definition, though Flying binds
     ];
 
     private const string ShellLand = "Arena";
@@ -288,6 +289,19 @@ public class UnimplementedCardsTests
         Repo.IsImplemented("Lightning Bolt").Should().BeTrue();
         Repo.IsImplemented("Ragavan, Nimble Pilferer").Should().BeTrue("only dash is missing");
         CardImplementation.RefusesCardsWithMissingCastWays.Should().BeFalse("owner reading (#4156): a missing way to cast is information");
+    }
+
+    /// <summary>#4633 — an implemented card whose new Oracle text the factory
+    /// does not run is refused until its item is fixed.</summary>
+    [Theory]
+    [InlineData("Chromatic Sphere", 4695)]
+    [InlineData("Werewolf Pack Leader", 4696)]
+    public void AnImplementedCardTheRefreshChangedAndTheEngineDoesNotFollow_IsRefused(string name, int item)
+    {
+        var refusal = CardPlayability.NotPlayableIn([name], Repo).Should().ContainSingle().Subject;
+        refusal.Reason.Should().Contain($"#{item}");
+        Repo.IsImplemented(name).Should().BeFalse();
+        Repo.GetByName(name)!.OracleText.Should().Contain(UnimplementedCards.Lines[name].Text);
     }
 
     /// <summary>CR 712.3 — a modal double-faced card is judged by the face it

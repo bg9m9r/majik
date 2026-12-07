@@ -1,4 +1,6 @@
+using Majik.Core.Game;
 using Majik.Core.Players;
+using Majik.Core.Players.Agents;
 
 namespace Majik.Core.Stack;
 
@@ -29,7 +31,7 @@ public sealed record StackEntry(IStackObject Object, Guid EntryId) : IStackObjec
     public bool IsResolving => Object.IsResolving;
 
     /// <summary>Not supported: a stack entry reference is a target, not an object put on the stack.</summary>
-    public void Resolve() =>
+    public ValueTask ResolveAsync(IPlayerAgent? agent, GameContext? game, CancellationToken ct = default) =>
         throw new InvalidOperationException("A StackEntry is a target reference; the stack resolves its Object.");
 
     /// <summary>The object a target names: the object of a <see cref="StackEntry"/>, otherwise the target itself.</summary>

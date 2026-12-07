@@ -53,6 +53,6 @@ public class SbaStrategyTests
     {
         public string Name => "Marker";
         public int Invocations { get; private set; }
-        public bool Execute(SbaContext ctx) { Invocations++; return false; }
+        public ValueTask<bool> ExecuteAsync(SbaContext ctx) { Invocations++; return ValueTask.FromResult(false); }
     }
 }

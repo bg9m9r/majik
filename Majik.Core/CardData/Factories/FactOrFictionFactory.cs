@@ -139,7 +139,7 @@ public static class FactOrFictionFactory
                 {
                     new Effect(
                         $"{CardName} — reveal top {RevealCount}; opponent splits into two piles, caster keeps one pile (hand) and the other (graveyard)",
-                        () => Resolve(controller, resolved as Player)),
+                        _ => ResolveAsync(controller, resolved as Player)),
                 };
             });
     }
@@ -148,7 +148,7 @@ public static class FactOrFictionFactory
     /// Drive the Fact or Fiction resolution against live agents.
     /// CR 608.2b — illegal opponent at resolution: whole effect no-ops.
     /// </summary>
-    internal static void Resolve(Player controller, Player? opponent)
+    internal static async ValueTask ResolveAsync(Player controller, Player? opponent)
     {
         if (opponent == null)
         {
@@ -168,11 +168,11 @@ public static class FactOrFictionFactory
 
         // CR 700.4 — the opponent separates the revealed cards into two piles
         // (either pile may be empty).
-        var (pileA, pileB) = SplitIntoTwoPiles(opponent, revealed);
+        var (pileA, pileB) = await SplitIntoTwoPilesAsync(opponent, revealed).ConfigureAwait(false);
 
         // CR 700.4 — the CASTER (not the opponent) chooses which pile goes to
         // hand and which to the graveyard.
-        var toHand = ChooseHandPile(controller, pileA, pileB);
+        var toHand = await ChooseHandPileAsync(controller, pileA, pileB).ConfigureAwait(false);
         var toGraveyard = ReferenceEquals(toHand, pileA) ? pileB : pileA;
 
         // CR 401.4 — both halves happen.
@@ -181,7 +181,7 @@ public static class FactOrFictionFactory
     }
 
     // --- Opponent separates the revealed cards into two piles (CR 700.4) -----
-    private static (List<ICard> PileA, List<ICard> PileB) SplitIntoTwoPiles(
+    private static async ValueTask<(List<ICard> PileA, List<ICard> PileB)> SplitIntoTwoPilesAsync(
         Player opponent,
         List<ICard> revealed)
     {
@@ -196,13 +196,13 @@ public static class FactOrFictionFactory
         // count, so it always terminates.
         while (remaining.Count > 0)
         {
-            ICard? pick = opponentAgent?
+            ICard? pick = opponentAgent is null ? null : await opponentAgent
                 .ChooseFromPileAsync(
                     opponent,
                     remaining,
                     $"card to place in pile A (of {revealed.Count} revealed); decline to stop",
                     Majik.Core.Cards.BotIntent.Removal)
-                .GetAwaiter().GetResult();
+                .ConfigureAwait(false);
 
             // No agent → deterministic default: put the first card in pile A
             // then stop (a simple, legal 1/{n-1} split). Decline / out-of-list
@@ -225,7 +225,7 @@ public static class FactOrFictionFactory
     }
 
     // --- Caster chooses which pile goes to hand (CR 700.4) -------------------
-    private static List<ICard> ChooseHandPile(
+    private static async ValueTask<List<ICard>> ChooseHandPileAsync(
         Player controller,
         List<ICard> pileA,
         List<ICard> pileB)
@@ -240,11 +240,11 @@ public static class FactOrFictionFactory
         // BotIntent.CardAdvantage — the caster keeps the pile it values more.
         // The default heuristic returns true (take pile A); smart / remote
         // agents override to pick the better pile.
-        var takePileA = casterAgent
+        var takePileA = await casterAgent
             .ChooseOptionalAsync(
                 $"Put pile A ({pileA.Count} cards) into your hand? (No = pile B into hand instead)",
                 Majik.Core.Cards.BotIntent.CardAdvantage, CardName)
-            .GetAwaiter().GetResult();
+            .ConfigureAwait(false);
 
         return takePileA ? pileA : pileB;
     }

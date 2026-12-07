@@ -15,7 +15,7 @@ namespace Majik.Core.Abilities;
 ///
 /// <para>
 /// <see cref="Agent"/> and <see cref="Game"/> are nullable to support the
-/// legacy context-free synchronous execution path (<see cref="IEffect.Execute"/>
+/// context-free execution path (<see cref="Legacy"/>
 /// and effects built from the legacy <c>Effect(string, Action)</c> ctor that
 /// capture everything in a closure and never read the context). New async
 /// effects that DO need the agent / live game should read them off this
@@ -268,9 +268,9 @@ public sealed record ResolutionContext(
         new Dictionary<int, Player>();
 
     /// <summary>
-    /// Context for the legacy synchronous execution path — no controller,
-    /// agent, game or chosen targets. Used by <see cref="IEffect.Execute"/>
-    /// and any caller that re-runs a self-contained sync effect without a
+    /// Context for execution with no resolution frame — no controller,
+    /// agent, game or chosen targets. Used by tests that run one effect
+    /// and any caller that re-runs a self-contained effect without a
     /// live resolution frame (e.g. spell-copy, nested-effect composition).
     /// Effects built from the legacy <c>Action</c> ctor ignore the context
     /// entirely, so the null fields are never dereferenced on that path.

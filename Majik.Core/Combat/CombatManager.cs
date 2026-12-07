@@ -341,7 +341,7 @@ public class CombatManager
     /// <summary>
     /// Assign combat damage (Rule 510: Combat Damage step).
     /// </summary>
-    public void AssignCombatDamage()
+    public async Task AssignCombatDamageAsync()
     {
         if (_currentCombat == null)
         {
@@ -356,23 +356,24 @@ public class CombatManager
         if (_damageAssigner.HasFirstStrikeDamage(_currentCombat))
         {
             _damageAssigner.AssignAndResolve(_currentCombat, isFirstStrike: true);
-            RunSbaForCombat(_currentCombat);
+            await RunSbaForCombatAsync(_currentCombat).ConfigureAwait(false);
             _damageAssigner.Reset(_currentCombat);
         }
 
         _damageAssigner.AssignAndResolve(_currentCombat, isFirstStrike: false);
-        RunSbaForCombat(_currentCombat);
+        await RunSbaForCombatAsync(_currentCombat).ConfigureAwait(false);
 
         _currentCombat.TransitionToResolvingDamage();
     }
 
-    private void RunSbaForCombat(Combat combat)
+    private async Task RunSbaForCombatAsync(Combat combat)
     {
         if (_stateBasedActions == null || combat.AttackingPlayer == null) return;
         var players = new[] { combat.AttackingPlayer, combat.DefendingPlayer }
             .Where(p => p != null)
             .Cast<Player>();
-        _stateBasedActions.CheckStateBasedActions(players, _damageAssigner.GetCombatCreatures(combat));
+        await _stateBasedActions.CheckStateBasedActionsAsync(players, _damageAssigner.GetCombatCreatures(combat))
+            .ConfigureAwait(false);
     }
 
     /// <summary>

@@ -117,7 +117,7 @@ public class RevealAndChooseTests : IDisposable
         var agent = new RecordingAgent { PickToReturn = null };
         AgentRegistry.Set(_alice, agent);
 
-        var result = RevealAndChoose.RevealTopAndChoose(
+        var result = SyncLibrary.RevealTopAndChoose(
             _alice, count: 4, IsPermanent, optional: true,
             "permanent", ZoneType.Hand, ZoneType.Graveyard,
             sourceTag: "test");
@@ -142,7 +142,7 @@ public class RevealAndChooseTests : IDisposable
         var agent = new RecordingAgent { PickToReturn = null };
         AgentRegistry.Set(_alice, agent);
 
-        var result = RevealAndChoose.RevealTopAndChoose(
+        var result = SyncLibrary.RevealTopAndChoose(
             _alice, count: 4, IsPermanent, optional: true,
             "permanent", ZoneType.Hand, ZoneType.Graveyard,
             sourceTag: "test");
@@ -170,7 +170,7 @@ public class RevealAndChooseTests : IDisposable
         var agent = new RecordingAgent { PickToReturn = bear };
         AgentRegistry.Set(_alice, agent);
 
-        var result = RevealAndChoose.RevealTopAndChoose(
+        var result = SyncLibrary.RevealTopAndChoose(
             _alice, count: 4, IsPermanent, optional: true,
             "permanent", ZoneType.Hand, ZoneType.Graveyard,
             sourceTag: "test");
@@ -222,7 +222,7 @@ public class RevealAndChooseTests : IDisposable
         var agent = new RecordingAgent { PickToReturn = null };
         AgentRegistry.Set(_alice, agent);
 
-        var result = RevealAndChoose.RevealTopAndChoose(
+        var result = SyncLibrary.RevealTopAndChoose(
             _alice, count: 4, IsPermanent, optional: true,
             "permanent", ZoneType.Hand, ZoneType.Graveyard,
             sourceTag: "test");
@@ -244,7 +244,7 @@ public class RevealAndChooseTests : IDisposable
         _alice.Zones.Library.AddCard(bear);
         bear.SetZone(ZoneType.Library);
 
-        var result = RevealAndChoose.RevealTopAndChoose(
+        var result = SyncLibrary.RevealTopAndChoose(
             _alice, count: 4, IsPermanent, optional: true,
             "permanent", ZoneType.Hand, ZoneType.Graveyard,
             sourceTag: "test");
@@ -270,7 +270,7 @@ public class RevealAndChooseTests : IDisposable
         var agent = new RecordingAgent { PickToReturn = bolt };
         AgentRegistry.Set(_alice, agent);
 
-        var result = RevealAndChoose.RevealTopAndChoose(
+        var result = SyncLibrary.RevealTopAndChoose(
             _alice, count: 4, IsPermanent, optional: true,
             "permanent", ZoneType.Hand, ZoneType.Graveyard,
             sourceTag: "test");
@@ -291,7 +291,7 @@ public class RevealAndChooseTests : IDisposable
         var agent = new RecordingAgent { PickToReturn = bear };
         AgentRegistry.Set(_alice, agent);
 
-        var result = RevealAndChoose.RevealTopAndChoose(
+        var result = SyncLibrary.RevealTopAndChoose(
             _alice, count: 4, IsPermanent, optional: true,
             "permanent", ZoneType.Hand, ZoneType.Graveyard,
             sourceTag: "test");
@@ -320,7 +320,7 @@ public class RevealAndChooseTests : IDisposable
         var agent = new RecordingAgent { PickToReturn = bear };
         AgentRegistry.Set(_alice, agent);
 
-        _ = RevealAndChoose.RevealTopAndChoose(
+        _ = SyncLibrary.RevealTopAndChoose(
             _alice, count: 4, IsPermanent, optional: true,
             "permanent", ZoneType.Hand, ZoneType.Graveyard,
             sourceTag: "test");

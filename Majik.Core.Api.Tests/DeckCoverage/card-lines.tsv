@@ -27,7 +27,7 @@ Archon of Cruelty	1	Keyword:Flying	present	on the creature in play	Flying
 Archon of Cruelty	2	Triggered	present	triggered ability	Whenever this creature enters or attacks, target opponent sacrifices a creature or planeswalker of their choice, discards a card, and loses 3 life. You draw a card and gain 3 life.
 Arena of Glory	1	Static	present	entered untapped (the condition holds)	This land enters tapped unless you control a Mountain.
 Arena of Glory	2	Mana	present	mana ability	{T}: Add {R}.
-Arena of Glory	3	Mana	present	mana ability	{R}, {T}, Exert this land: Add {R}{R}. If that mana is spent on a creature spell, it gains haste until end of turn.
+Arena of Glory	3	Mana	present	mana ability	{R}, {T}, Exert this land: Add {R}{R}. If any of that mana is spent on a creature spell, it gains haste until end of turn.
 Arid Mesa	1	Activated	present	activated: resolved and changed the game	{T}, Pay 1 life, Sacrifice this land: Search your library for a Mountain or Plains card, put it onto the battlefield, then shuffle.
 Artist's Talent	1	Triggered	present	triggered ability	Whenever you cast a noncreature spell, you may discard a card. If you do, draw a card.
 Artist's Talent	2	Activated	absent	activated: resolved with no change	{2}{R}: Level 2
@@ -94,8 +94,8 @@ Ceremonious Rejection	1	SpellText	judged by the cast	spell text: judged by the c
 Chalice of the Void	1	Static	cannot tell	no object of its shape; left over: 3 event handlers	This artifact enters with X charge counters on it.
 Chalice of the Void	2	Triggered	present	triggered ability	Whenever a player casts a spell with mana value equal to the number of charge counters on this artifact, counter that spell.
 Chancellor of the Tangle	1	Static	cannot tell	no object of its shape; left over: 2 event handlers	You may reveal this card from your opening hand. If you do, at the beginning of your first main phase of the game, add {G}.
-Chancellor of the Tangle	2	Keyword:Vigilance	present	on the creature in play	Vigilance, reach
-Chancellor of the Tangle	2	Keyword:Reach	present	on the creature in play	Vigilance, reach
+Chancellor of the Tangle	2	Keyword:Reach	present	on the creature in play	Reach, vigilance
+Chancellor of the Tangle	2	Keyword:Vigilance	present	on the creature in play	Reach, vigilance
 Chromatic Star	1	Mana	present	mana ability	{1}, {T}, Sacrifice this artifact: Add one mana of any color.
 Chromatic Star	2	Triggered	present	triggered ability	When this artifact is put into a graveyard from the battlefield, draw a card.
 Claws of Gix	1	Activated	present	activated: resolved and changed the game	{1}, Sacrifice a permanent: You gain 1 life.
@@ -512,12 +512,12 @@ Shifting Woodland	2	Mana	present	mana ability	{T}: Add {G}.
 Shifting Woodland	3	Activated	present	activated: resolved and changed the game	Delirium — {2}{G}{G}: This land becomes a copy of target permanent card in your graveyard until end of turn. Activate only if there are four or more card types among cards in your graveyard.
 Sink into Stupor	1	Static	cannot tell	multi-faced card: the card data has no oracle text for its faces	(no oracle text in the card data)
 Sink into Stupor // Soporific Springs	1	Static	cannot tell	multi-faced card: the card data has no oracle text for its faces	(no oracle text in the card data)
-Sire of Seven Deaths	1	Keyword:First strike	present	on the creature in play	First strike, vigilance
-Sire of Seven Deaths	1	Keyword:Vigilance	present	on the creature in play	First strike, vigilance
-Sire of Seven Deaths	2	Keyword:Menace	present	on the creature in play	Menace, trample
-Sire of Seven Deaths	2	Keyword:Trample	present	on the creature in play	Menace, trample
-Sire of Seven Deaths	3	Keyword:Reach	present	on the creature in play	Reach, lifelink
-Sire of Seven Deaths	3	Keyword:Lifelink	present	on the creature in play	Reach, lifelink
+Sire of Seven Deaths	1	Keyword:Reach	present	on the creature in play	Reach, first strike
+Sire of Seven Deaths	1	Keyword:First strike	present	on the creature in play	Reach, first strike
+Sire of Seven Deaths	2	Keyword:Vigilance	present	on the creature in play	Vigilance, menace
+Sire of Seven Deaths	2	Keyword:Menace	present	on the creature in play	Vigilance, menace
+Sire of Seven Deaths	3	Keyword:Trample	present	on the creature in play	Trample, lifelink
+Sire of Seven Deaths	3	Keyword:Lifelink	present	on the creature in play	Trample, lifelink
 Sire of Seven Deaths	4	Keyword:Ward	cannot tell	keyword marker the factory typed; no proven mechanism enforces it	Ward—Pay 7 life.
 Skateboard	1	Triggered	present	triggered ability	When this Equipment enters, tap target permanent.
 Skateboard	2	Static	cannot tell	no object of its shape; left over: 2 event handlers	Equipped creature gets +1/+0 and has haste.

@@ -47,6 +47,7 @@ public class PartialTemplateBindsTests(ITestOutputHelper output)
         var notCastable = new List<string>();
         foreach (var e in Repo.Search(null, false, int.MaxValue))
         {
+            if (RefreshedCards.IsRefused(e)) continue;
             var types = TypeLineParser.Parse(e.TypeLine).Types;
             if (!types.Contains(CardType.Instant) && !types.Contains(CardType.Sorcery)) continue;
             ScryfallCardFactory.SpellDefinitionSource source;

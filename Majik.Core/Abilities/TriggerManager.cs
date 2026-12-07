@@ -219,7 +219,7 @@ public class TriggerManager
             if (stamped.ResolvesAtOnce)
             {
                 if (_stack.CurrentlyResolving != null) _atOnceAfterResolution.Add(stamped);
-                else stamped.Resolve();
+                else stamped.ResolveAtOnce();
                 return false;
             }
         }
@@ -242,7 +242,7 @@ public class TriggerManager
         {
             var next = _atOnceAfterResolution[0];
             _atOnceAfterResolution.RemoveAt(0);
-            next.Resolve();
+            next.ResolveAtOnce();
         }
     }
 
