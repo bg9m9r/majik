@@ -47,8 +47,8 @@ public static class DeckCardShellBuilder
                 ParseStat(entity.Power), ParseStat(entity.Toughness),
                 parsed.Supertypes, parsed.Subtypes),
             CardType.Land => new Land(entity.Name, parsed.Supertypes, parsed.Subtypes),
-            CardType.Instant => new Instant(entity.Name, manaCost),
-            CardType.Sorcery => new Sorcery(entity.Name, manaCost),
+            CardType.Instant => new Instant(entity.Name, manaCost, parsed.Supertypes, parsed.Subtypes),
+            CardType.Sorcery => new Sorcery(entity.Name, manaCost, parsed.Supertypes, parsed.Subtypes),
             CardType.Enchantment => new Enchantment(entity.Name, manaCost, parsed.Supertypes, parsed.Subtypes),
             CardType.Artifact => new Artifact(entity.Name, manaCost, parsed.Supertypes, parsed.Subtypes),
             CardType.Planeswalker => new Planeswalker(

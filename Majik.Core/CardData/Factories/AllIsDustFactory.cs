@@ -22,9 +22,6 @@ namespace Majik.Core.CardData.Factories;
 /// sacrifice in APNAP order (CR 101.4) the permanents they control as it
 /// begins to resolve. A sacrifice is not destruction: indestructible does not
 /// stop it (CR 701.21a, 702.12b).</para>
-///
-/// <para>The Kindred card type is not modelled (#4410); the Eldrazi subtype
-/// rides on the sorcery.</para>
 /// </summary>
 [CardName("All Is Dust")]
 public static class AllIsDustFactory
@@ -41,6 +38,7 @@ public static class AllIsDustFactory
             name: CardName,
             manaCost: PrintedManaCost,
             subtypes: new[] { CardSubtype.Eldrazi });
+        card.AddCardType(CardType.Kindred);
 
         card.SetOwner(owner);
         card.SetController(owner);

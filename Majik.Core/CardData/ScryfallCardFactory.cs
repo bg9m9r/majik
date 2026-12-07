@@ -70,8 +70,8 @@ public sealed class ScryfallCardFactory
                 ParseStat(entity.Power), ParseStat(entity.Toughness),
                 parsed.Supertypes, parsed.Subtypes),
             CardType.Land => new Land(entity.Name, parsed.Supertypes, parsed.Subtypes),
-            CardType.Instant => new Instant(entity.Name, manaCost),
-            CardType.Sorcery => new Sorcery(entity.Name, manaCost),
+            CardType.Instant => new Instant(entity.Name, manaCost, parsed.Supertypes, parsed.Subtypes),
+            CardType.Sorcery => new Sorcery(entity.Name, manaCost, parsed.Supertypes, parsed.Subtypes),
             CardType.Enchantment => new Enchantment(entity.Name, manaCost, parsed.Supertypes, parsed.Subtypes),
             CardType.Artifact => new Artifact(entity.Name, manaCost, parsed.Supertypes, parsed.Subtypes),
             CardType.Planeswalker => new Planeswalker(
@@ -82,6 +82,13 @@ public sealed class ScryfallCardFactory
         };
 
         card.SetOwner(owner);
+
+        // CR 205.1b — every printed card type, not only the one that picked
+        // the runtime class (Kindred, an artifact creature's Artifact).
+        if (card is Card typed)
+        {
+            foreach (var type in parsed.Types) typed.AddCardType(type);
+        }
 
         // CR 202.2c — when the Scryfall `colors` array carries colors that
         // the mana cost cannot account for (no mana cost at all → Dryad
