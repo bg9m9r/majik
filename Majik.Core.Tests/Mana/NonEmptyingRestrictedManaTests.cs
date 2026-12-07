@@ -118,4 +118,31 @@ public class NonEmptyingRestrictedManaTests
         alice.ManaPool.IsEmpty.Should().BeTrue();
         alice.ManaProvenance.Should().BeEmpty();
     }
+
+    [Fact]
+    public void GenericCost_SpendsManaThatEmptiesBeforeManaThatIsKept()
+    {
+        var alice = new Player("Alice", 20);
+        alice.AddManaToPool(ManaCost.Parse("R"), lasts: ManaDuration.Turn);
+        alice.AddManaToPool(ManaCost.Parse("G"));
+
+        alice.PayMana(ManaCost.Parse("{1}")).Should().BeTrue();
+
+        alice.ManaPool.Red.Should().Be(1, "the kept mana stays; the {G} would have emptied");
+        alice.ManaPool.Green.Should().Be(0);
+    }
+
+    [Fact]
+    public void ColouredCost_StillSpendsKeptManaWhenOnlyItCanPay()
+    {
+        var alice = new Player("Alice", 20);
+        alice.AddManaToPool(ManaCost.Parse("R"), lasts: ManaDuration.Turn);
+        alice.AddManaToPool(ManaCost.Parse("G"));
+
+        alice.PayMana(ManaCost.Parse("R")).Should().BeTrue();
+
+        alice.ManaPool.Red.Should().Be(0);
+        alice.ManaPool.Green.Should().Be(1);
+        alice.ManaProvenance.Should().BeEmpty();
+    }
 }
