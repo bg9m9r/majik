@@ -23,6 +23,15 @@ public static partial class TargetCandidateService
     /// </summary>
     public static IReadOnlyList<object> GatherCandidates(
         string? description, GameContext ctx, Player caster)
+        => GatherCandidates(description, ctx, caster, announcedX: null);
+
+    /// <inheritdoc cref="GatherCandidates(string?, GameContext, Player)"/>
+    /// <param name="announcedX">#4403 — the X of the spell whose target this
+    /// is (CR 601.2b), for a "mana value X" rider; null reads the X of the
+    /// spell <paramref name="caster"/> is casting now. The resolution recheck
+    /// (<see cref="StillMeetsTextReadRequest"/>) passes the resolving spell's.</param>
+    public static IReadOnlyList<object> GatherCandidates(
+        string? description, GameContext ctx, Player caster, int? announcedX)
     {
         ArgumentNullException.ThrowIfNull(ctx);
         ArgumentNullException.ThrowIfNull(caster);
@@ -69,7 +78,7 @@ public static partial class TargetCandidateService
                     ? Spells().Where(s => !(s.Card is Card nc && nc.HasType(not)))
                     : Spells(),
             TargetCategory.SpellOrPermanent => Spells().Cast<object>()
-                .Concat(GatherCandidates(PermanentHalfOfSpellOrPermanent(description), ctx, caster)),
+                .Concat(GatherCandidates(PermanentHalfOfSpellOrPermanent(description), ctx, caster, announcedX)),
             TargetCategory.NoncreatureSpell => Spells().Where(s => !SpellIsCreature(s)),
             TargetCategory.CreatureSpell => Spells().Where(SpellIsCreature),
             TargetCategory.StackObject => ctx.Stack.TargetableEntries().Where(o => IsStackKind(o, description)),
@@ -87,7 +96,7 @@ public static partial class TargetCandidateService
         // "... you don't control") restricts the permanents in the pool. The
         // category alone ignored it and offered every controller's.
         var controlledBy = ControllerQualifier(d0: description);
-        var x = AnnouncedX(ctx, caster);
+        var x = announcedX ?? AnnouncedX(ctx, caster);
         var rider = SpellRider(description, x);
 
         var seen = new HashSet<object>(ReferenceEqualityComparer.Instance);

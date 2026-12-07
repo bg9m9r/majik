@@ -204,6 +204,13 @@ public class Spell : ISpell
     ///   request with a candidate gatherer must still offer it, evaluated for
     ///   the spell's controller ("creature you don't control" after a control
     ///   change). A request with only a static pool is not re-judged.</item>
+    ///   <item>#4403 — CR 608.2b / 115.1: a request with no pool and no
+    ///   gatherer of its own, whose pool is read from its description, must
+    ///   still offer it: the same pool it was chosen from
+    ///   (<see cref="Majik.Core.Targeting.TargetCandidateService.StillMeetsTextReadRequest"/>),
+    ///   evaluated now for the spell's controller, so a rider that stopped
+    ///   holding ("tapped", "power or toughness 1 or less", "nonblack", "you
+    ///   don't control") makes the target illegal.</item>
     /// </list>
     /// The free-text categories are not used: too coarse to decide legality
     /// (Exorcise's "artifact, enchantment, or creature" classifies as Creature).
@@ -232,6 +239,12 @@ public class Spell : ISpell
         {
             if (!request.ResolveCandidates(AsController(game)).Any(c => Majik.Core.Stack.StackEntry.SameTarget(c, target)))
                 return false;
+        }
+        else if (game is not null && RequestForTarget(index) is { } textRead
+            && Majik.Core.Targeting.TargetCandidateService.StillMeetsTextReadRequest(
+                textRead, target, game, Controller, (Card as Majik.Core.Cards.Card)?.PendingCastX) == false)
+        {
+            return false;
         }
         return true;
     }
