@@ -3,6 +3,7 @@ using Majik.Core.Api.Commands;
 using Majik.Core.Cards;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.TestSupport;
 using Xunit;
 
 namespace Majik.Core.Api.Tests;
@@ -17,7 +18,8 @@ namespace Majik.Core.Api.Tests;
 /// </summary>
 public class RemoteAgentAsksTheOptionalChoiceTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     [Theory]
     [InlineData(true)]

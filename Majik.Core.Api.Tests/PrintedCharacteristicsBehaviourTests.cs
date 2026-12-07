@@ -90,12 +90,6 @@ public sealed class PrintedCharacteristicsBehaviourTests
 
     private static void Move(Majik.Core.Players.Player owner, ICard card, ZoneType to)
     {
-        foreach (var zone in new[] { ZoneType.Hand, ZoneType.Library, ZoneType.Battlefield })
-        {
-            var z = owner.Zones.GetZone(zone);
-            if (z.GetCards().Contains(card)) { z.RemoveCard(card); break; }
-        }
-        owner.Zones.GetZone(to).AddCard(card);
-        card.SetZone(to);
+        owner.Game!.Place(owner, card, to);
     }
 }

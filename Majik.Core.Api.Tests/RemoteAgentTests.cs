@@ -7,13 +7,16 @@ using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.StateMachine;
+using Majik.TestSupport;
+using Majik.Core.Zones;
 using Xunit;
 
 namespace Majik.Core.Api.Tests;
 
 public class RemoteAgentTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new(carol: new());
+    private Player _alice => _game.Alice;
 
     [Fact]
     public async Task Priority_AwaitsCommand_CompletesOnSubmit()
@@ -34,7 +37,7 @@ public class RemoteAgentTests
     public async Task PlayLand_Submitted_ResolvesToActionWithCardLookup()
     {
         var land = new Land("Mountain") { Owner = _alice };
-        _alice.Zones.Hand.AddCard(land);
+        _game.Place(_alice, land, ZoneType.Hand);
         var agent = new RemoteAgent(_alice, cardLookup: id => id == land.InstanceId ? land : null);
         var ctx = NewContext();
 
@@ -55,7 +58,7 @@ public class RemoteAgentTests
         // prompt the agent for ChooseTargets / ChooseX / ChooseMode in
         // separate envelopes (CR 601.2b/c/d).
         var bolt = new Instant("Lightning Bolt", "R") { Owner = _alice };
-        _alice.Zones.Hand.AddCard(bolt);
+        _game.Place(_alice, bolt, ZoneType.Hand);
         var agent = new RemoteAgent(_alice, cardLookup: id => id == bolt.InstanceId ? bolt : null);
         var ctx = NewContext();
 
@@ -81,7 +84,7 @@ public class RemoteAgentTests
         // future "smart bot" agents that pre-plan targets aren't blocked.
         var bolt = new Instant("Lightning Bolt", "R") { Owner = _alice };
         var goblin = new Creature("Goblin", "R", 1, 1) { Owner = _alice };
-        _alice.Zones.Hand.AddCard(bolt);
+        _game.Place(_alice, bolt, ZoneType.Hand);
         var agent = new RemoteAgent(_alice, cardLookup: id =>
             id == bolt.InstanceId ? bolt : id == goblin.InstanceId ? goblin : null);
         var ctx = NewContext();
@@ -203,7 +206,7 @@ public class RemoteAgentTests
         // hits the player lookup first and returns the Player as the
         // DefendingPlayerOrPlaneswalker.
         var bear = new Creature("Grizzly Bears", "1G", 2, 2) { Owner = _alice };
-        var bob = new Player("Bob", 20);
+        var bob = _game.Bob;
         var agent = new RemoteAgent(
             _alice,
             cardLookup: id => id == bear.InstanceId ? bear : null,
@@ -423,7 +426,7 @@ public class RemoteAgentTests
         // checked here (engine validates on submit); we just need to keep
         // the option visible to the user.
         var land = new Land("Mountain") { Owner = _alice };
-        _alice.Zones.Hand.AddCard(land);
+        _game.Place(_alice, land, ZoneType.Hand);
         var agent = new RemoteAgent(_alice);
         var ctx = NewContext();
 
@@ -441,11 +444,11 @@ public class RemoteAgentTests
         // upkeep / draw / combat / end with the active player still
         // shouldn't advertise PlayLand even with a land in hand.
         var land = new Land("Mountain") { Owner = _alice };
-        _alice.Zones.Hand.AddCard(land);
+        _game.Place(_alice, land, ZoneType.Hand);
         var agent = new RemoteAgent(_alice);
         var ctx = new GameContext(
             _alice, new[] { _alice }, _alice, 1,
-            StepStateType.Upkeep, new Majik.Core.Stack.Stack());
+            StepStateType.Upkeep, _game.Services.Stack);
 
         _ = agent.ChoosePriorityActionAsync(ctx);
 
@@ -457,9 +460,9 @@ public class RemoteAgentTests
     {
         // CR 305.2 — lands only on your own turn. Even Main phase + empty
         // stack on the opponent's turn must hide PlayLand.
-        var bob = new Player("Bob", 20);
+        var bob = _game.Bob;
         var land = new Land("Mountain") { Owner = _alice };
-        _alice.Zones.Hand.AddCard(land);
+        _game.Place(_alice, land, ZoneType.Hand);
         var agent = new RemoteAgent(_alice);
         var ctx = new GameContext(
             self: _alice,
@@ -467,7 +470,7 @@ public class RemoteAgentTests
             activePlayer: bob,
             turnNumber: 1,
             currentPhase: StepStateType.PreCombatMain,
-            stack: new Majik.Core.Stack.Stack());
+            stack: _game.Services.Stack);
 
         _ = agent.ChoosePriorityActionAsync(ctx);
 
@@ -481,9 +484,9 @@ public class RemoteAgentTests
         // priority. On the opponent's untap-step priority window (no, wait:
         // untap has no priority; use End step) an instant should still be
         // offered.
-        var bob = new Player("Bob", 20);
+        var bob = _game.Bob;
         var bolt = new Instant("Lightning Bolt", "R") { Owner = _alice };
-        _alice.Zones.Hand.AddCard(bolt);
+        _game.Place(_alice, bolt, ZoneType.Hand);
         var agent = new RemoteAgent(_alice);
         var ctx = new GameContext(
             self: _alice,
@@ -491,7 +494,7 @@ public class RemoteAgentTests
             activePlayer: bob,
             turnNumber: 1,
             currentPhase: StepStateType.End,
-            stack: new Majik.Core.Stack.Stack());
+            stack: _game.Services.Stack);
 
         _ = agent.ChoosePriorityActionAsync(ctx);
 
@@ -504,9 +507,9 @@ public class RemoteAgentTests
         // CR 307.1 — sorceries need sorcery speed. On the opponent's end
         // step with only a sorcery in hand, CastSpell should be omitted so
         // the portal auto-passes the dead window.
-        var bob = new Player("Bob", 20);
+        var bob = _game.Bob;
         var sorcery = new Sorcery("Wrath of God", "2WW") { Owner = _alice };
-        _alice.Zones.Hand.AddCard(sorcery);
+        _game.Place(_alice, sorcery, ZoneType.Hand);
         var agent = new RemoteAgent(_alice);
         var ctx = new GameContext(
             self: _alice,
@@ -514,7 +517,7 @@ public class RemoteAgentTests
             activePlayer: bob,
             turnNumber: 1,
             currentPhase: StepStateType.End,
-            stack: new Majik.Core.Stack.Stack());
+            stack: _game.Services.Stack);
 
         _ = agent.ChoosePriorityActionAsync(ctx);
 
@@ -527,7 +530,7 @@ public class RemoteAgentTests
         // Own main phase + empty stack with a sorcery in hand → CastSpell
         // is legal (CR 307.1). Land present too should yield all three.
         var sorcery = new Sorcery("Wrath of God", "2WW") { Owner = _alice };
-        _alice.Zones.Hand.AddCard(sorcery);
+        _game.Place(_alice, sorcery, ZoneType.Hand);
         var agent = new RemoteAgent(_alice);
         var ctx = NewContext();
 
@@ -542,10 +545,10 @@ public class RemoteAgentTests
         // CR 702.8 — Flash lets a creature be cast at instant speed.
         // Conservative narrowing must still surface CastSpell when the
         // only non-land card has Flash, regardless of phase / turn.
-        var bob = new Player("Bob", 20);
+        var bob = _game.Bob;
         var ambusher = new Creature("Vendilion Clique", "1UU", 3, 1) { Owner = _alice };
         ambusher.AddAbility(new Majik.Core.Abilities.KeywordAbility("Flash"));
-        _alice.Zones.Hand.AddCard(ambusher);
+        _game.Place(_alice, ambusher, ZoneType.Hand);
         var agent = new RemoteAgent(_alice);
         var ctx = new GameContext(
             self: _alice,
@@ -553,7 +556,7 @@ public class RemoteAgentTests
             activePlayer: bob,
             turnNumber: 1,
             currentPhase: StepStateType.DeclareAttackers,
-            stack: new Majik.Core.Stack.Stack());
+            stack: _game.Services.Stack);
 
         _ = agent.ChoosePriorityActionAsync(ctx);
 
@@ -566,12 +569,12 @@ public class RemoteAgentTests
         // CR 305.2 — lands require the stack to be empty. With a spell on
         // the stack, even in own main phase, PlayLand must be omitted.
         var land = new Land("Mountain") { Owner = _alice };
-        _alice.Zones.Hand.AddCard(land);
+        _game.Place(_alice, land, ZoneType.Hand);
         var agent = new RemoteAgent(_alice);
-        var stack = new Majik.Core.Stack.Stack();
+        var stack = _game.Services.Stack;
         // We can't easily push a real stack object here without dragging in
         // a full spell; use a stub that satisfies IStackObject.
-        stack.Push(new TestStackObject());
+        stack.Push(new TestStackObject(_game.Bob));
         var ctx = new GameContext(
             _alice, new[] { _alice }, _alice, 1,
             StepStateType.PreCombatMain, stack);
@@ -600,7 +603,7 @@ public class RemoteAgentTests
         mountain.SetOwner(_alice);
         mountain.ChangeController(_alice);
         Majik.Core.CardData.OracleManaBinder.BindBasicLandMana(mountain, _alice);
-        _alice.Zones.Battlefield.AddCard(mountain);
+        _game.Place(_alice, mountain);
 
         var agent = new RemoteAgent(_alice,
             cardLookup: id => id == mountain.InstanceId ? (ICard)mountain : null);
@@ -628,7 +631,7 @@ public class RemoteAgentTests
         mountain.SetOwner(_alice);
         mountain.ChangeController(_alice);
         Majik.Core.CardData.OracleManaBinder.BindBasicLandMana(mountain, _alice);
-        _alice.Zones.Battlefield.AddCard(mountain);
+        _game.Place(_alice, mountain);
 
         var agent = new RemoteAgent(_alice,
             cardLookup: id => id == mountain.InstanceId ? (ICard)mountain : null);
@@ -657,7 +660,7 @@ public class RemoteAgentTests
         dual.ChangeController(_alice);
         dual.AddAbility(new ManaAbility(dual, _alice, Majik.Core.ValueObjects.ManaCost.Parse("B")));
         dual.AddAbility(new ManaAbility(dual, _alice, Majik.Core.ValueObjects.ManaCost.Parse("G")));
-        _alice.Zones.Battlefield.AddCard(dual);
+        _game.Place(_alice, dual);
 
         var agent = new RemoteAgent(_alice,
             cardLookup: id => id == dual.InstanceId ? (ICard)dual : null);
@@ -682,7 +685,7 @@ public class RemoteAgentTests
         dual.ChangeController(_alice);
         dual.AddAbility(new ManaAbility(dual, _alice, Majik.Core.ValueObjects.ManaCost.Parse("B")));
         dual.AddAbility(new ManaAbility(dual, _alice, Majik.Core.ValueObjects.ManaCost.Parse("G")));
-        _alice.Zones.Battlefield.AddCard(dual);
+        _game.Place(_alice, dual);
 
         var agent = new RemoteAgent(_alice,
             cardLookup: id => id == dual.InstanceId ? (ICard)dual : null);
@@ -708,7 +711,7 @@ public class RemoteAgentTests
         // Resolve; otherwise the wrong-kind check fires first. Stage a
         // Forest under Alice (irrelevant to the assertion) and point the
         // command at Bob's Mountain.
-        var bob = new Player("Bob", 20);
+        var bob = _game.Bob;
         var aliceForest = new Land(
             "Forest",
             supertypes: new[] { Majik.Core.Cards.Types.CardSupertype.Basic },
@@ -716,7 +719,7 @@ public class RemoteAgentTests
         aliceForest.SetOwner(_alice);
         aliceForest.ChangeController(_alice);
         Majik.Core.CardData.OracleManaBinder.BindBasicLandMana(aliceForest, _alice);
-        _alice.Zones.Battlefield.AddCard(aliceForest);
+        _game.Place(_alice, aliceForest);
 
         var mountain = new Land(
             "Mountain",
@@ -725,7 +728,7 @@ public class RemoteAgentTests
         mountain.SetOwner(bob);
         mountain.ChangeController(bob);
         Majik.Core.CardData.OracleManaBinder.BindBasicLandMana(mountain, bob);
-        bob.Zones.Battlefield.AddCard(mountain);
+        _game.Place(bob, mountain);
 
         var agent = new RemoteAgent(_alice,
             cardLookup: id => id == mountain.InstanceId ? (ICard)mountain
@@ -755,7 +758,7 @@ public class RemoteAgentTests
         mountain.SetOwner(_alice);
         mountain.ChangeController(_alice);
         Majik.Core.CardData.OracleManaBinder.BindBasicLandMana(mountain, _alice);
-        _alice.Zones.Battlefield.AddCard(mountain);
+        _game.Place(_alice, mountain);
 
         var agent = new RemoteAgent(_alice,
             cardLookup: id => id == mountain.InstanceId ? (ICard)mountain : null);
@@ -783,7 +786,7 @@ public class RemoteAgentTests
         mountain.SetOwner(_alice);
         mountain.ChangeController(_alice);
         Majik.Core.CardData.OracleManaBinder.BindBasicLandMana(mountain, _alice);
-        _alice.Zones.Battlefield.AddCard(mountain);
+        _game.Place(_alice, mountain);
 
         var agent = new RemoteAgent(_alice);
         var ctx = NewContext();
@@ -830,7 +833,7 @@ public class RemoteAgentTests
         fetch.SetOwner(_alice);
         fetch.ChangeController(_alice);
         fetch.AddAbility(new ActivatedAbility(fetch, _alice));
-        _alice.Zones.Battlefield.AddCard(fetch);
+        _game.Place(_alice, fetch);
 
         var agent = new RemoteAgent(_alice);
         var ctx = NewContext();
@@ -854,7 +857,7 @@ public class RemoteAgentTests
         mountain.SetOwner(_alice);
         mountain.ChangeController(_alice);
         Majik.Core.CardData.OracleManaBinder.BindBasicLandMana(mountain, _alice);
-        _alice.Zones.Battlefield.AddCard(mountain);
+        _game.Place(_alice, mountain);
 
         var agent = new RemoteAgent(_alice);
         var ctx = NewContext();
@@ -892,7 +895,7 @@ public class RemoteAgentTests
         fetch.ChangeController(_alice);
         var ability = new ActivatedAbility(fetch, _alice);
         fetch.AddAbility(ability);
-        _alice.Zones.Battlefield.AddCard(fetch);
+        _game.Place(_alice, fetch);
 
         var agent = new RemoteAgent(_alice,
             cardLookup: id => id == fetch.InstanceId ? (ICard)fetch : null);
@@ -922,7 +925,7 @@ public class RemoteAgentTests
         var minus2 = new LoyaltyAbility(grist, -2, () => { });
         grist.AddAbility(plus1);
         grist.AddAbility(minus2);
-        _alice.Zones.Battlefield.AddCard(grist);
+        _game.Place(_alice, grist);
 
         var agent = new RemoteAgent(_alice,
             cardLookup: id => id == grist.InstanceId ? (ICard)grist : null);
@@ -946,7 +949,7 @@ public class RemoteAgentTests
         grist.SetOwner(_alice);
         grist.SetController(_alice);
         grist.AddAbility(new LoyaltyAbility(grist, +1, () => { }));
-        _alice.Zones.Battlefield.AddCard(grist);
+        _game.Place(_alice, grist);
 
         var agent = new RemoteAgent(_alice,
             cardLookup: id => id == grist.InstanceId ? (ICard)grist : null);
@@ -973,7 +976,7 @@ public class RemoteAgentTests
         fetch.SetOwner(_alice);
         fetch.ChangeController(_alice);
         fetch.AddAbility(new ActivatedAbility(fetch, _alice));
-        _alice.Zones.Battlefield.AddCard(fetch);
+        _game.Place(_alice, fetch);
 
         var agent = new RemoteAgent(_alice,
             cardLookup: id => id == fetch.InstanceId ? (ICard)fetch : null);
@@ -998,18 +1001,18 @@ public class RemoteAgentTests
         // ability so the ExpectedCommandKinds gate even lets the command
         // through to Resolve; the wrong-kind check would otherwise fire
         // first and mask the controller assertion under test.
-        var bob = new Player("Bob", 20);
+        var bob = _game.Bob;
         var aliceFetch = new Land("Misty Rainforest");
         aliceFetch.SetOwner(_alice);
         aliceFetch.ChangeController(_alice);
         aliceFetch.AddAbility(new ActivatedAbility(aliceFetch, _alice));
-        _alice.Zones.Battlefield.AddCard(aliceFetch);
+        _game.Place(_alice, aliceFetch);
 
         var bobFetch = new Land("Polluted Delta");
         bobFetch.SetOwner(bob);
         bobFetch.ChangeController(bob);
         bobFetch.AddAbility(new ActivatedAbility(bobFetch, bob));
-        bob.Zones.Battlefield.AddCard(bobFetch);
+        _game.Place(bob, bobFetch);
 
         var agent = new RemoteAgent(_alice,
             cardLookup: id => id == bobFetch.InstanceId ? (ICard)bobFetch
@@ -1458,8 +1461,8 @@ public class RemoteAgentTests
         // the 400 invalid-command bug).
         var c1 = new Creature("Bear", "1G", 2, 2) { Owner = _alice };
         var c2 = new Creature("Elf", "G", 1, 1) { Owner = _alice };
-        _alice.Zones.Hand.AddCard(c1);
-        _alice.Zones.Hand.AddCard(c2);
+        _game.Place(_alice, c1, ZoneType.Hand);
+        _game.Place(_alice, c2, ZoneType.Hand);
         var agent = new RemoteAgent(_alice,
             cardLookup: id => id == c1.InstanceId ? (ICard)c1 : id == c2.InstanceId ? c2 : null);
 
@@ -1484,9 +1487,9 @@ public class RemoteAgentTests
         var c1 = new Creature("Bear", "1G", 2, 2) { Owner = _alice };
         var c2 = new Creature("Elf", "G", 1, 1) { Owner = _alice };
         var c3 = new Creature("Wolf", "2G", 3, 3) { Owner = _alice };
-        _alice.Zones.Hand.AddCard(c1);
-        _alice.Zones.Hand.AddCard(c2);
-        _alice.Zones.Hand.AddCard(c3);
+        _game.Place(_alice, c1, ZoneType.Hand);
+        _game.Place(_alice, c2, ZoneType.Hand);
+        _game.Place(_alice, c3, ZoneType.Hand);
         var agent = new RemoteAgent(_alice,
             cardLookup: id => new ICard[] { c1, c2, c3 }.FirstOrDefault(c => c.InstanceId == id));
 
@@ -1507,8 +1510,8 @@ public class RemoteAgentTests
         // and the prompt stays unsatisfied (game not corrupted).
         var c1 = new Creature("Bear", "1G", 2, 2) { Owner = _alice };
         var c2 = new Creature("Elf", "G", 1, 1) { Owner = _alice };
-        _alice.Zones.Hand.AddCard(c1);
-        _alice.Zones.Hand.AddCard(c2);
+        _game.Place(_alice, c1, ZoneType.Hand);
+        _game.Place(_alice, c2, ZoneType.Hand);
         var agent = new RemoteAgent(_alice,
             cardLookup: id => id == c1.InstanceId ? (ICard)c1 : id == c2.InstanceId ? c2 : null);
 
@@ -1528,7 +1531,7 @@ public class RemoteAgentTests
     {
         // Sending an empty list when 1 is required is likewise rejected.
         var c1 = new Creature("Bear", "1G", 2, 2) { Owner = _alice };
-        _alice.Zones.Hand.AddCard(c1);
+        _game.Place(_alice, c1, ZoneType.Hand);
         var agent = new RemoteAgent(_alice,
             cardLookup: id => id == c1.InstanceId ? (ICard)c1 : null);
 
@@ -1551,7 +1554,7 @@ public class RemoteAgentTests
         // (here: never added to hand) is rejected.
         var inHand = new Creature("Bear", "1G", 2, 2) { Owner = _alice };
         var elsewhere = new Creature("Elf", "G", 1, 1) { Owner = _alice };
-        _alice.Zones.Hand.AddCard(inHand);
+        _game.Place(_alice, inHand, ZoneType.Hand);
         var agent = new RemoteAgent(_alice,
             cardLookup: id => id == inHand.InstanceId ? (ICard)inHand
                 : id == elsewhere.InstanceId ? elsewhere : null);
@@ -1576,8 +1579,8 @@ public class RemoteAgentTests
         // PromptDto.BottomCount.
         var c1 = new Creature("Bear", "1G", 2, 2) { Owner = _alice };
         var c2 = new Creature("Elf", "G", 1, 1) { Owner = _alice };
-        _alice.Zones.Hand.AddCard(c1);
-        _alice.Zones.Hand.AddCard(c2);
+        _game.Place(_alice, c1, ZoneType.Hand);
+        _game.Place(_alice, c2, ZoneType.Hand);
         var agent = new RemoteAgent(_alice);
 
         _ = agent.ChooseCardsToBottomAsync(
@@ -1591,7 +1594,7 @@ public class RemoteAgentTests
     public async Task ChooseCardsToBottom_PromptPayload_ClearedAfterSubmit()
     {
         var c1 = new Creature("Bear", "1G", 2, 2) { Owner = _alice };
-        _alice.Zones.Hand.AddCard(c1);
+        _game.Place(_alice, c1, ZoneType.Hand);
         var agent = new RemoteAgent(_alice,
             cardLookup: id => id == c1.InstanceId ? (ICard)c1 : null);
 
@@ -1613,12 +1616,12 @@ public class RemoteAgentTests
         public Player Controller { get; }
         public DateTime Timestamp { get; } = DateTime.UtcNow;
         public bool IsResolving => false;
-        public TestStackObject() { Controller = new Player("Stub", 20); }
+        public TestStackObject(Player controller) { Controller = controller; }
         public void Resolve() { }
     }
 
     private GameContext NewContext() =>
-        new(_alice, new[] { _alice }, _alice, 1, StepStateType.PreCombatMain, new Majik.Core.Stack.Stack());
+        new(_alice, new[] { _alice }, _alice, 1, StepStateType.PreCombatMain, _game.Services.Stack);
 
     // -----------------------------------------------------------------------
     // PLAN 01 Slice D — the unified ChooseAsync prompts (ChooseFromHand /
@@ -1758,8 +1761,8 @@ public class RemoteAgentTests
         // (CR 701.59) as an optional declarative PickOne over the opponent
         // pool, handed to the single ChooseAsync sink. The human must still be
         // prompted with a real ChoiceCommand (no silent auto-pick).
-        var bob = new Player("Bob", 20);
-        var carol = new Player("Carol", 20);
+        var bob = _game.Bob;
+        var carol = _game.Carol;
         var agent = new RemoteAgent(
             _alice,
             playerLookup: id => id == bob.Id ? bob : id == carol.Id ? carol : null);
@@ -1983,8 +1986,8 @@ public class RemoteAgentTests
         // Arc Lightning analogue: 3 damage divided among Bob + Carol. The
         // human announces 1 on Bob, 2 on Carol — the OPPOSITE of the
         // front-loaded even split (2/1), proving the wire amounts are honored.
-        var bob = new Player("Bob", 20);
-        var carol = new Player("Carol", 20);
+        var bob = _game.Bob;
+        var carol = _game.Carol;
         var source = new Sorcery("Arc Lightning", "{2}{R}") { Owner = _alice };
         var agent = new RemoteAgent(_alice);
 
@@ -2014,7 +2017,7 @@ public class RemoteAgentTests
         // The portal needs the source name, the total to divide, and one
         // labelled row per chosen target (in the slot order the engine handed
         // us) so it can render a numeric input per target gated to sum-to-N.
-        var bob = new Player("Bob", 20);
+        var bob = _game.Bob;
         var bear = new Creature("Grizzly Bears", "1G", 2, 2) { Owner = _bobOwner };
         var source = new Sorcery("Fight with Fire", "{3}{R}{R}") { Owner = _alice };
         var agent = new RemoteAgent(_alice);
@@ -2047,8 +2050,8 @@ public class RemoteAgentTests
         // clamps each to ≥1 + reconciles to the printed total). Here the
         // client sends Carol before Bob and over-allocates; the result stays
         // index-aligned with [Bob, Carol].
-        var bob = new Player("Bob", 20);
-        var carol = new Player("Carol", 20);
+        var bob = _game.Bob;
+        var carol = _game.Carol;
         var source = new Sorcery("Arc Lightning", "{2}{R}") { Owner = _alice };
         var agent = new RemoteAgent(_alice);
 
@@ -2071,8 +2074,8 @@ public class RemoteAgentTests
     [Fact]
     public async Task ChooseDamageDivision_PromptPayload_ClearedAfterSubmit()
     {
-        var bob = new Player("Bob", 20);
-        var carol = new Player("Carol", 20);
+        var bob = _game.Bob;
+        var carol = _game.Carol;
         var source = new Sorcery("Arc Lightning", "{2}{R}") { Owner = _alice };
         var agent = new RemoteAgent(_alice);
 
@@ -2094,5 +2097,5 @@ public class RemoteAgentTests
         agent.HasPending.Should().BeFalse();
     }
 
-    private readonly Player _bobOwner = new("BearOwner", 20);
+    private Player _bobOwner => _game.Bob;
 }

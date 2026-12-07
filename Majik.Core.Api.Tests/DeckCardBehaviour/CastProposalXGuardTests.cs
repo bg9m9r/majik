@@ -6,6 +6,7 @@ using Majik.Core.Cards;
 using Majik.Core.Players;
 using Majik.Core.Rules;
 using Majik.Core.ValueObjects;
+using Majik.TestSupport;
 using Xunit;
 
 namespace Majik.Core.Api.Tests.DeckCardBehaviour;
@@ -55,7 +56,7 @@ public sealed class CastProposalXGuardTests
     {
         var spells = ImplementedXSpells();
         spells.Select(s => s.Name).Should().Contain(["Endless One", "Hydroid Krasis", "Chalice of the Void"]);
-        var player = new Player("Bob");
+        var player = new TestGame().Bob;
         var wrong = new List<string>();
 
         foreach (var (name, register) in Restrictions())
@@ -81,7 +82,7 @@ public sealed class CastProposalXGuardTests
     public void ACostThatDeclaresX_LeavesNoOtherChoice(int declared, int? expected)
     {
         // CR 107.3b — a Shoal's pitch cost fixes X; {X}{G}{G} is odd for X = 1.
-        var player = new Player("Bob");
+        var player = new TestGame().Bob;
         using var scope = CastingRestrictions.PushScope();
         CastingRestrictions.AddEvenManaValueCastBlock(new object(), player);
         var shoal = NourishingShoalFactory.Create(player);
@@ -99,11 +100,12 @@ public sealed class CastProposalXGuardTests
             .ToList();
         adders.Should().NotBeEmpty();
 
+        var bob = new TestGame().Bob;
         foreach (var add in adders)
         {
             using var scope = CastingRestrictions.PushScope();
             add.Invoke(null, add.GetParameters()
-                .Select(p => p.ParameterType == typeof(int) ? 41 : p.ParameterType == typeof(Player) ? new Player("Bob") : new object())
+                .Select(p => p.ParameterType == typeof(int) ? 41 : p.ParameterType == typeof(Player) ? bob : new object())
                 .ToArray());
 
             CastingRestrictions.HighestRestrictedManaValue.Should().Be(41, "{0} names a mana value", add.Name);

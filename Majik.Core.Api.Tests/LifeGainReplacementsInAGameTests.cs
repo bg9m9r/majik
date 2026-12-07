@@ -163,7 +163,7 @@ public partial class FactorySpellsInAGameTests
         var vortex = alice.Zones.Battlefield.GetCards().Single(c => c.Name == "Roiling Vortex");
         var ability = vortex.Abilities.OfType<Majik.Core.Abilities.ActivatedAbility>().Single();
         var game = new Majik.Core.Game.GameContext(alice, players, alice, 1,
-            Majik.Core.StateMachine.StepStateType.PreCombatMain, new Majik.Core.Stack.Stack(new Majik.Core.Events.EventBus()));
+            Majik.Core.StateMachine.StepStateType.PreCombatMain, alice.Game!.Services.Stack);
         await ability.ResolveAsync(null, game);
 
         Registered(t.Facade.Replacements).Should().Be(live, "a simulated activation leaves the live game alone");

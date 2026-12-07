@@ -42,7 +42,7 @@ public class UnsupportedSpellsTests
             Enumerable.Range(0, 40).Select(_ => Wastes()).ToList(), cardRepo: Repo);
         var resolver = SpellDefinitionResolverFactory.Create(
             Repo, facade.Replacements, facade.ContinuousEffects, facade.Triggers, facade.EventBus)!;
-        var stack = new Majik.Core.Stack.Stack();
+        var stack = facade.LiveStack;
 
         var unresolved = new SortedSet<string>(StringComparer.Ordinal);
         foreach (var name in ImplementedCardNames.All)
@@ -80,7 +80,7 @@ public class UnsupportedSpellsTests
             Enumerable.Range(0, 40).Select(_ => Wastes()).ToList(), cardRepo: Repo);
         var resolver = SpellDefinitionResolverFactory.Create(
             Repo, facade.Replacements, facade.ContinuousEffects, facade.Triggers, facade.EventBus)!;
-        var stack = new Majik.Core.Stack.Stack();
+        var stack = facade.LiveStack;
 
         var checkedFaces = 0;
         var unresolved = new SortedSet<string>(StringComparer.Ordinal);
@@ -220,17 +220,14 @@ public class UnsupportedSpellsTests
         foreach (var name in new[] { "Reckless Impulse", "Lightning Bolt" })
         {
             var c = alice.Zones.Library.GetCards().First(x => x.Name == name);
-            alice.Zones.Library.RemoveCard(c);
-            alice.Zones.Hand.AddCard(c);
-            c.SetZone(ZoneType.Hand);
+            f.Place(alice, c, ZoneType.Hand);
         }
         foreach (var _ in Enumerable.Range(0, 2))
         {
             var land = new Land("Mountain", supertypes: new[] { CardSupertype.Basic }, subtypes: new[] { CardSubtype.Mountain });
             land.SetOwner(alice); land.ChangeController(alice);
-            land.SetZone(ZoneType.Battlefield);
             OracleManaBinder.BindBasicLandMana(land, alice);
-            alice.Zones.Battlefield.AddCard(land);
+            f.Place(alice, land, ZoneType.Battlefield);
         }
         var impulse = alice.Zones.Hand.GetCards().First(c => c.Name == "Reckless Impulse");
         var bolt = alice.Zones.Hand.GetCards().First(c => c.Name == "Lightning Bolt");
@@ -307,7 +304,7 @@ public class UnsupportedSpellsTests
             Enumerable.Range(0, 40).Select(_ => Wastes()).ToList(), cardRepo: Repo);
         var resolver = SpellDefinitionResolverFactory.Create(
             Repo, facade.Replacements, facade.ContinuousEffects, facade.Triggers, facade.EventBus)!;
-        var stack = new Majik.Core.Stack.Stack();
+        var stack = facade.LiveStack;
 
         var unresolved = new SortedSet<string>(StringComparer.Ordinal);
         var tableNames = Majik.Core.Game.SplitCards.All.Select(s => s.Name).ToHashSet(StringComparer.Ordinal);
