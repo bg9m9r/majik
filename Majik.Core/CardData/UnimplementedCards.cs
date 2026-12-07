@@ -106,11 +106,13 @@ public static class UnimplementedCards
             && Lines.TryGetValue(name[..i], out gap!));
 
     /// <summary>
-    /// Ways to cast (or, for ninjutsu, to put onto the battlefield) that are
-    /// never offered. The card itself stays playable for its mana cost; the
-    /// reason is shown as information (<see cref="CardImplementation.MissingCastWay"/>),
-    /// and <see cref="CardImplementation.RefusesCardsWithMissingCastWays"/>
-    /// turns it into a refusal. One item per mechanism.
+    /// Cards that are not playable because a printed way to cast them (or,
+    /// for ninjutsu, to put them onto the battlefield) is never offered.
+    /// Owner decision, 2026-12-07 (#4825): such a card is refused like every
+    /// partly working card, by <see cref="CardImplementation.IsPlayable(string?, out string?)"/>;
+    /// it is no longer playable for its mana cost with a notice (the older
+    /// #4156 reading). One item per mechanism. Shrink-only: an entry leaves
+    /// when its way to cast works in a real game.
     /// </summary>
     public static readonly IReadOnlyDictionary<string, Gap> CastWays = new Dictionary<string, Gap>(StringComparer.Ordinal)
     {

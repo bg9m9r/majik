@@ -17,6 +17,9 @@ namespace Majik.Core.CardData;
 /// <item><see cref="PartialTemplateBinds"/>: a spell bound with part of its text dropped;</item>
 /// <item><see cref="UnchargedAdditionalCosts"/>: a printed additional cost not charged (#4147);</item>
 /// <item><see cref="UnimplementedCards.Lines"/>: a printed line not run in a real game;</item>
+/// <item><see cref="UnimplementedCards.CastWays"/>: a printed way to cast that is never offered
+/// (owner decision, 2026-12-07, #4825);</item>
+/// <item>a printed flashback cost the engine cannot pay (CR 702.34a; same decision);</item>
 /// <item>an Aura (#4191: not attached when cast);</item>
 /// <item><see cref="NewCards"/>: a card new to the pool with no card definition (#4633);</item>
 /// <item>a vanilla shell with no factory: rules text and no engine object at all.</item>
@@ -28,14 +31,6 @@ namespace Majik.Core.CardData;
 /// </summary>
 public static class CardImplementation
 {
-    /// <summary>
-    /// Owner reading (#4156): a way to cast the engine never offers (warp,
-    /// dash, a flashback cost it cannot pay) leaves the card playable for its
-    /// mana cost, and the reason is shown as information. True refuses such
-    /// cards outright.
-    /// </summary>
-    public const bool RefusesCardsWithMissingCastWays = false;
-
     /// <summary>Whether <paramref name="card"/> may be cast or played; when not, why.</summary>
     public static bool IsPlayable(ICard card, out string? reason)
     {
@@ -48,13 +43,13 @@ public static class CardImplementation
             reason = $"{card.Name} is not implemented: the engine does not run its rules text.";
             return false;
         }
-#pragma warning disable CS0162 // one line switches the owner's reading (#4156)
-        if (RefusesCardsWithMissingCastWays && MissingCastWay(card) is { } way)
+        // CR 702.34a — a printed flashback cost with a part the engine cannot
+        // pay: the cast from the graveyard is never offered (#4825).
+        if (card is Card { PrintedFlashback.UnsupportedCost: { } part })
         {
-            reason = way;
+            reason = $"{card.Name} is not implemented in full: flashback is never offered, because the engine cannot pay \"{part}\" (#{FlashbackCostNotPayable}).";
             return false;
         }
-#pragma warning restore CS0162
         reason = null;
         return true;
     }
@@ -114,6 +109,12 @@ public static class CardImplementation
             reason = $"{name} is not implemented in full: \"{gap.Text}\" is not run (#{gap.Issue}).";
             return false;
         }
+        // #4825 — a printed way to cast that is never offered.
+        if (UnimplementedCards.CastWays.TryGetValue(name, out var way))
+        {
+            reason = $"{name} is not implemented in full: a way to cast it is never offered ({way.Text}, #{way.Issue}).";
+            return false;
+        }
         if (NewCards.AwaitsDefinition(name))
         {
             reason = $"{name} is not implemented yet: it is a new card with no card definition.";
@@ -142,21 +143,6 @@ public static class CardImplementation
         if (dropped.StartsWith("Suspend", StringComparison.Ordinal))
             return SuspendOracleParser.TryParse(dropped) is not null;
         return false;
-    }
-
-    /// <summary>
-    /// A way to cast <paramref name="card"/> the engine never offers, as
-    /// information for a player ("Dash is not implemented"); null when there
-    /// is none.
-    /// </summary>
-    public static string? MissingCastWay(ICard card)
-    {
-        ArgumentNullException.ThrowIfNull(card);
-        if (UnimplementedCards.CastWays.TryGetValue(card.Name, out var gap))
-            return $"{gap.Text} is not implemented (#{gap.Issue}); the card can be cast for its mana cost.";
-        if (card is Card { PrintedFlashback.UnsupportedCost: { } part })
-            return $"Flashback is not implemented: the engine cannot pay \"{part}\" (#{FlashbackCostNotPayable}); the card can be cast from your hand.";
-        return null;
     }
 
     /// <summary>#4170 — a flashback cost part the engine cannot pay.</summary>

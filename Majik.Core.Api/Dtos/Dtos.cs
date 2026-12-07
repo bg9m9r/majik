@@ -161,10 +161,6 @@ public sealed record CardSnapshotDto(
     // #4156 — why the card is refused ("Faithless Looting is not implemented
     // in full: ..."). Set only when IsPlayable is false; null otherwise.
     string? NotPlayableReason = null,
-    // #4156 — information about a playable card: a way to cast it the engine
-    // does not offer ("Dash is not implemented (#4163); the card can be cast
-    // for its mana cost"). Not a refusal; null when there is nothing to say.
-    string? PlayNote = null,
     // #3983 — the card name chosen as this permanent entered (Pithing Needle,
     // Meddling Mage, CR 614.12). Public: the choice is announced. Null when the
     // permanent chooses none, or off the battlefield.
