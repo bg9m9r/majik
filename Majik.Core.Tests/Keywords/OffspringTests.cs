@@ -17,6 +17,7 @@ using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Keywords;
 
@@ -29,17 +30,16 @@ namespace Majik.Core.Tests.Keywords;
 /// </summary>
 public class OffspringTests
 {
-    private readonly EventBus _bus = new();
-    private readonly Majik.Core.Stack.Stack _stack;
+    private readonly TestGame _game = new();
+    private Majik.Core.Events.IEventBus _bus => _game.Services.EventBus;
+    private Majik.Core.Stack.Stack _stack => _game.Services.Stack;
     private readonly SpellCastFlow _flow;
-    private readonly ZoneService _zones;
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private ZoneService _zones => _game.Services.Zones;
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     public OffspringTests()
     {
-        _stack = new Majik.Core.Stack.Stack(_bus);
-        _zones = new ZoneService(_bus);
         _flow = new SpellCastFlow(_stack, _zones, _bus);
     }
 
@@ -94,9 +94,9 @@ public class OffspringTests
     [Fact]
     public void Etb_OffspringPaid_CreatesOneOneTokenCopy()
     {
-        var triggers = new TriggerManager(_stack, _bus);
+        var triggers = _game.Services.Triggers;
         var mouse = ManifoldMouseFactory.Create(_alice, triggers);
-        mouse.SetZone(ZoneType.Stack); // the payment is the spell's (CR 400.7d)
+        _game.Place(_alice, mouse, ZoneType.Stack); // the payment is the spell's (CR 400.7d)
         mouse.SetWasOffspringPaid(true);
 
         EnterBattlefield(mouse);
@@ -122,7 +122,7 @@ public class OffspringTests
     [Fact]
     public void Etb_OffspringNotPaid_CreatesNoToken()
     {
-        var triggers = new TriggerManager(_stack, _bus);
+        var triggers = _game.Services.Triggers;
         var mouse = ManifoldMouseFactory.Create(_alice, triggers);
         // Offspring declined — sentinel stays false.
 
@@ -137,9 +137,9 @@ public class OffspringTests
     [Fact]
     public void Etb_TokenCopy_CopiesKeywords_AndForcesOneOne_OnPawpatch()
     {
-        var triggers = new TriggerManager(_stack, _bus);
+        var triggers = _game.Services.Triggers;
         var rabbit = PawpatchRecruitFactory.Create(_alice, triggers);
-        rabbit.SetZone(ZoneType.Stack); // the payment is the spell's (CR 400.7d)
+        _game.Place(_alice, rabbit, ZoneType.Stack); // the payment is the spell's (CR 400.7d)
         rabbit.SetWasOffspringPaid(true);
 
         EnterBattlefield(rabbit);
@@ -164,10 +164,9 @@ public class OffspringTests
     [Fact]
     public async System.Threading.Tasks.Task Cast_WithOffspring_SurvivesResolution_ThenEtbMintsCopy()
     {
-        var triggers = new TriggerManager(_stack, _bus);
+        var triggers = _game.Services.Triggers;
         var mouse = ManifoldMouseFactory.Create(_alice, triggers);
-        mouse.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(mouse);
+        _game.Place(_alice, mouse, ZoneType.Hand);
         _alice.AddManaToPool(ManaCost.Parse("{2}")); // Offspring {2}
 
         var (agent, ctx) = ScriptedCast();
@@ -195,10 +194,9 @@ public class OffspringTests
     [Fact]
     public async System.Threading.Tasks.Task Cast_WithoutOffspring_NoToken()
     {
-        var triggers = new TriggerManager(_stack, _bus);
+        var triggers = _game.Services.Triggers;
         var mouse = ManifoldMouseFactory.Create(_alice, triggers);
-        mouse.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(mouse);
+        _game.Place(_alice, mouse, ZoneType.Hand);
 
         var (agent, ctx) = ScriptedCast();
 
@@ -263,16 +261,15 @@ public class OffspringTests
     [Fact]
     public async System.Threading.Tasks.Task BeginCombat_GrantsChosenKeyword_ToTargetMouse()
     {
-        var triggers = new TriggerManager(_stack, _bus);
+        var triggers = _game.Services.Triggers;
         var mouse = ManifoldMouseFactory.Create(_alice, triggers);
         EnterBattlefield(mouse);
 
         // A second Mouse to target, wired to the layer system.
         var ally = new Creature("Ally Mouse", "{R}", 2, 2,
             subtypes: new[] { CardSubtype.Mouse }) { Owner = _alice, Controller = _alice };
-        ally.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(ally);
-        ally.ActiveEffects = new Majik.Core.Effects.ContinuousEffectsService();
+        _game.Place(_alice, ally);
+        ally.ActiveEffects = _game.Services.Effects;
 
         var combatTrigger = mouse.Abilities.OfType<TriggeredAbility>()
             .Single(t => t.IsTriggered(new Majik.Core.Events.StepStartedEvent(
@@ -332,8 +329,7 @@ public class OffspringTests
             return;
         }
 
-        c.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(c);
+        _game.Place(_alice, c, ZoneType.Hand);
         _zones.MoveCard(c, ZoneType.Hand, ZoneType.Battlefield, controller: _alice);
     }
 

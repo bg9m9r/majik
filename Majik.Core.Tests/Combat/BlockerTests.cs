@@ -3,6 +3,7 @@ using Majik.Core.Cards;
 using Majik.Core.Combat;
 using Majik.Core.Players;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Combat;
 
@@ -12,13 +13,15 @@ namespace Majik.Core.Tests.Combat;
 /// </summary>
 public class BlockerTests
 {
+    private readonly TestGame _game = new();
+
     [Fact]
     public void Constructor_ValidInput_CreatesBlocker()
     {
         // Arrange
         var blockerCreature = new Creature("Lightning Bolt", "R", 1, 1);
         var attackerCreature = new Creature("Grizzly Bears", "1G", 2, 2);
-        var targetPlayer = new Player("Bob", 20);
+        var targetPlayer = _game.Bob;
         var attacker = new Attacker(attackerCreature, targetPlayer);
 
         // Act
@@ -36,7 +39,7 @@ public class BlockerTests
         // Arrange
         var blockerCreature = new Creature("Lightning Bolt", "R", 1, 1);
         var attackerCreature = new Creature("Grizzly Bears", "1G", 2, 2);
-        var targetPlayer = new Player("Bob", 20);
+        var targetPlayer = _game.Bob;
         var attacker = new Attacker(attackerCreature, targetPlayer);
 
         // Act
@@ -53,7 +56,7 @@ public class BlockerTests
     {
         // Arrange
         var attackerCreature = new Creature("Grizzly Bears", "1G", 2, 2);
-        var targetPlayer = new Player("Bob", 20);
+        var targetPlayer = _game.Bob;
         var attacker = new Attacker(attackerCreature, targetPlayer);
 
         // Act & Assert
@@ -78,7 +81,7 @@ public class BlockerTests
         // Arrange
         var blockerCreature = new Creature("Lightning Bolt", "R", 1, 1);
         var attackerCreature = new Creature("Grizzly Bears", "1G", 2, 2);
-        var targetPlayer = new Player("Bob", 20);
+        var targetPlayer = _game.Bob;
         var attacker = new Attacker(attackerCreature, targetPlayer);
         var blocker = new Blocker(blockerCreature, attacker);
 
@@ -95,7 +98,7 @@ public class BlockerTests
         // Arrange
         var blockerCreature = new Creature("Lightning Bolt", "R", 1, 1);
         var attackerCreature = new Creature("Grizzly Bears", "1G", 2, 2);
-        var targetPlayer = new Player("Bob", 20);
+        var targetPlayer = _game.Bob;
         var attacker = new Attacker(attackerCreature, targetPlayer);
         var blocker = new Blocker(blockerCreature, attacker);
 
@@ -110,7 +113,7 @@ public class BlockerTests
         // Arrange
         var blockerCreature = new Creature("Lightning Bolt", "R", 1, 1);
         var attackerCreature = new Creature("Grizzly Bears", "1G", 2, 2);
-        var targetPlayer = new Player("Bob", 20);
+        var targetPlayer = _game.Bob;
         var attacker = new Attacker(attackerCreature, targetPlayer);
         var blocker = new Blocker(blockerCreature, attacker);
         blocker.AssignDamage(1);
@@ -128,7 +131,7 @@ public class BlockerTests
         // Arrange
         var blockerCreature = new Creature("Lightning Bolt", "R", 1, 1);
         var attackerCreature = new Creature("Grizzly Bears", "1G", 2, 2);
-        var targetPlayer = new Player("Bob", 20);
+        var targetPlayer = _game.Bob;
         var attacker = new Attacker(attackerCreature, targetPlayer);
         var blocker = new Blocker(blockerCreature, attacker);
 

@@ -10,6 +10,7 @@ using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
 using Creature = Majik.Core.Cards.Creature;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Keywords;
 
@@ -28,7 +29,8 @@ namespace Majik.Core.Tests.Keywords;
 /// </summary>
 public class SunburstTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     private static Creature MakeSunburstCreature(string name, Player owner)
     {

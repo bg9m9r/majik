@@ -10,25 +10,29 @@ using Majik.Core.Rules;
 using Majik.Core.Zones;
 using Xunit;
 using Creature = Majik.Core.Cards.Creature;
+using Majik.TestSupport;
 
 public class ProtectionInCombatTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     [Fact]
     public async Task BlockedByProtectionFromRed_PreventsRedAttackerDamage()
     {
-        var redAttacker = new Creature("Red Bear", "1R", 2, 2)
-        { Owner = _alice, Controller = _alice, Zone = ZoneType.Battlefield };
+        // 3 toughness: it survives the knight's 2 damage (CR 704.5g), which the
+        // test reads off it below.
+        var redAttacker = _game.Place(_alice, new Creature("Red Bear", "1R", 2, 3)
+        { Owner = _alice, Controller = _alice });
         var whiteKnight = new Creature("White Knight", "WW", 2, 2)
-        { Owner = _bob, Controller = _bob, Zone = ZoneType.Battlefield };
-        _bob.Zones.Battlefield.AddCard(whiteKnight);
+        { Owner = _bob, Controller = _bob };
+        _game.Place(_bob, whiteKnight);
         whiteKnight.AddAbility(new ProtectionAbility("red"));
 
-        var bus = new EventBus();
-        var sba = new StateBasedActions(bus);
-        var combat = new CombatFlow(bus, sba, new Majik.Core.Effects.ReplacementBus());
+        var bus = _game.Services.EventBus;
+        var sba = _game.Services.StateBasedActions;
+        var combat = _game.Services.Combat;
 
         var attackerAgent = new ScriptedAgent();
         attackerAgent.QueueAttackers(new CombatPlan(new[]
@@ -43,7 +47,7 @@ public class ProtectionInCombatTests
 
         await combat.RunCombatAsync(_alice, _bob, attackerAgent, defenderAgent,
             new[] { redAttacker },
-            new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, null, new Majik.Core.Stack.Stack()));
+            new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, null, _game.Services.Stack));
 
         // Red attacker's damage prevented; white knight survives and deals back.
         whiteKnight.Damage.Should().Be(0);
