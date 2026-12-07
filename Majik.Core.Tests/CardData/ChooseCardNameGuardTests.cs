@@ -10,6 +10,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -50,12 +51,10 @@ public sealed class ChooseCardNameGuardTests
 
     private static bool AsksAsItEnters(string name)
     {
-        var owner = new Player("Alice");
-        var opponent = new Player("Bob");
-        var services = GameServices.Scratch(() => new[] { owner, opponent });
-        var card = DeckCardBuilder.Build(name, owner, Repo, services.Replacements, services.Effects,
-            services.Triggers, services.Zones, services.EventBus,
-            routeThroughNamedFactories: true, services: services);
+        using var game = new TestGame();
+        var owner = game.Alice;
+        var services = game.Services;
+        var card = game.Game.CreateCard(owner, name);
         return services.Replacements.Registered<ZoneMoveIntent>()
             .OfType<ChooseCardNameReplacement>()
             .Any(r => r.Applies(new ZoneMoveIntent(card, ZoneType.Hand, ZoneType.Battlefield, owner), Array.Empty<object>()));
@@ -107,28 +106,21 @@ public sealed class ChooseCardNameGuardTests
     [Fact]
     public void TheBotNames_ACardItHasSeen_TheRevealedHandFirst()
     {
-        var alice = new Player("Alice");
-        var bob = new Player("Bob");
+        using var table = new TestGame();
+        var alice = table.Alice;
+        var bob = table.Bob;
         Card Put(string name, string cost, ZoneType zone, Majik.Core.Cards.Types.CardType type)
         {
             var c = type == Majik.Core.Cards.Types.CardType.Land ? (Card)new Land(name) : new Instant(name, cost);
             c.SetOwner(bob);
             c.SetController(bob);
-            (zone switch
-            {
-                ZoneType.Hand => bob.Zones.Hand,
-                ZoneType.Graveyard => bob.Zones.Graveyard,
-                _ => (Zone)bob.Zones.Battlefield,
-            }).AddCard(c);
-            c.SetZone(zone);
-            return c;
+            return table.Place(bob, c, zone);
         }
         var inHand = Put("Thoughtseize", "{B}", ZoneType.Hand, Majik.Core.Cards.Types.CardType.Instant);
         Put("Hidden Card", "{5}", ZoneType.Hand, Majik.Core.Cards.Types.CardType.Instant);
         Put("Lightning Bolt", "{R}", ZoneType.Graveyard, Majik.Core.Cards.Types.CardType.Instant);
         Put("Island", "", ZoneType.Battlefield, Majik.Core.Cards.Types.CardType.Land);
-        var game = new Majik.Core.Game.GameContext(alice, new[] { alice, bob }, alice, 1,
-            Majik.Core.StateMachine.StepStateType.PreCombatMain, new Majik.Core.Stack.Stack(new Majik.Core.Events.EventBus()));
+        var game = table.Context(alice);
 
         using (HandReveals.ShowTo(alice, new ICard[] { inHand }))
         {
@@ -142,19 +134,17 @@ public sealed class ChooseCardNameGuardTests
     [Fact]
     public void TheBotDoesNotName_ACardExiledFaceDown()
     {
-        var alice = new Player("Alice");
-        var bob = new Player("Bob");
+        using var table = new TestGame();
+        var alice = table.Alice;
+        var bob = table.Bob;
         var hidden = new Instant("Hidden Exile", "{4}");
         hidden.SetOwner(bob);
-        bob.Zones.Exile.AddCard(hidden);
-        hidden.SetZone(ZoneType.Exile);
+        table.Place(bob, hidden, ZoneType.Exile);
         hidden.MarkExiledFaceDown(new[] { bob });
         var open = new Instant("Lightning Bolt", "{R}");
         open.SetOwner(bob);
-        bob.Zones.Exile.AddCard(open);
-        open.SetZone(ZoneType.Exile);
-        var game = new Majik.Core.Game.GameContext(alice, new[] { alice, bob }, alice, 1,
-            Majik.Core.StateMachine.StepStateType.PreCombatMain, new Majik.Core.Stack.Stack(new Majik.Core.Events.EventBus()));
+        table.Place(bob, open, ZoneType.Exile);
+        var game = table.Context(alice);
 
         CardNameChoice.SuggestNames(game, alice).Should().Equal("Lightning Bolt");
         CardNameChoice.SuggestNames(game, bob).Should().BeEmpty("Bob's own cards are not an opponent's");

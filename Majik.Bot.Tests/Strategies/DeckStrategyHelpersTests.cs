@@ -4,6 +4,7 @@ using Majik.Bot.Tests.Helpers;
 using Majik.Core.Cards;
 using Majik.Core.Players.Agents;
 using Xunit;
+using Majik.Core.Zones;
 
 namespace Majik.Bot.Tests.Strategies;
 
@@ -40,7 +41,7 @@ public sealed class DeckStrategyHelpersTests
         var s = new BotTestScenario();
         var crt = new Creature("Tarmogoyf", manaCost: "{1}{G}", power: 0, toughness: 1);
         crt.ChangeOwner(s.Self);
-        s.Self.Zones.Graveyard.AddCard(crt);
+        s.Self.Game!.Place(s.Self, crt, ZoneType.Graveyard);
         DeckStrategyHelpers.HasInGraveyard(s.Self, "Tarmogoyf").Should().BeTrue();
     }
 

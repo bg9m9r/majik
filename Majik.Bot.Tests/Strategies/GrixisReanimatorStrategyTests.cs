@@ -4,6 +4,7 @@ using Majik.Bot.Tests.Helpers;
 using Majik.Core.Cards;
 using Majik.Core.Players.Agents;
 using Xunit;
+using Majik.Core.Zones;
 
 namespace Majik.Bot.Tests.Strategies;
 
@@ -38,11 +39,11 @@ public sealed class GrixisReanimatorStrategyTests
 
         var emperor = new Creature("Emperor of Bones", manaCost: "{1}{B}", power: 2, toughness: 2);
         emperor.ChangeOwner(s.Self);
-        s.Self.Zones.Graveyard.AddCard(emperor);
+        s.Self.Game!.Place(s.Self, emperor, ZoneType.Graveyard);
 
         var archon = new Creature("Archon of Cruelty", manaCost: "{6}{B}{B}", power: 6, toughness: 6);
         archon.ChangeOwner(s.Self);
-        s.Self.Zones.Graveyard.AddCard(archon);
+        s.Self.Game!.Place(s.Self, archon, ZoneType.Graveyard);
 
         s.AddCardToHand(s.Self, new Sorcery("Persist", manaCost: "{2}{B}"));
         s.AddLandToBattlefield(s.Self, "Swamp1");
@@ -65,11 +66,11 @@ public sealed class GrixisReanimatorStrategyTests
 
         var emperor = new Creature("Emperor of Bones", manaCost: "{1}{B}", power: 2, toughness: 2);
         emperor.ChangeOwner(s.Self);
-        s.Self.Zones.Graveyard.AddCard(emperor);
+        s.Self.Game!.Place(s.Self, emperor, ZoneType.Graveyard);
 
         var archon = new Creature("Archon of Cruelty", manaCost: "{6}{B}{B}", power: 6, toughness: 6);
         archon.ChangeOwner(s.Self);
-        s.Self.Zones.Graveyard.AddCard(archon);
+        s.Self.Game!.Place(s.Self, archon, ZoneType.Graveyard);
 
         s.AddCardToHand(s.Self, new Sorcery("Unearth", manaCost: "{B}"));
         s.AddLandToBattlefield(s.Self, "Swamp");
@@ -88,7 +89,7 @@ public sealed class GrixisReanimatorStrategyTests
 
         var archon = new Creature("Archon of Cruelty", manaCost: "{6}{B}{B}", power: 6, toughness: 6);
         archon.ChangeOwner(s.Self);
-        s.Self.Zones.Graveyard.AddCard(archon);
+        s.Self.Game!.Place(s.Self, archon, ZoneType.Graveyard);
 
         s.AddCardToHand(s.Self, new Sorcery("Persist", manaCost: "{2}{B}"));
         s.AddLandToBattlefield(s.Self, "Swamp1");
@@ -108,11 +109,11 @@ public sealed class GrixisReanimatorStrategyTests
 
         var emperor = new Creature("Emperor of Bones", manaCost: "{1}{B}", power: 2, toughness: 2);
         emperor.ChangeOwner(s.Self);
-        s.Self.Zones.Graveyard.AddCard(emperor);
+        s.Self.Game!.Place(s.Self, emperor, ZoneType.Graveyard);
 
         var archon = new Creature("Archon of Cruelty", manaCost: "{6}{B}{B}", power: 6, toughness: 6);
         archon.ChangeOwner(s.Self);
-        s.Self.Zones.Graveyard.AddCard(archon);
+        s.Self.Game!.Place(s.Self, archon, ZoneType.Graveyard);
 
         s.AddLandToBattlefield(s.Self, "Swamp1");
         s.AddLandToBattlefield(s.Self, "Swamp2");
@@ -131,11 +132,11 @@ public sealed class GrixisReanimatorStrategyTests
 
         var emperor = new Creature("Emperor of Bones", manaCost: "{1}{B}", power: 2, toughness: 2);
         emperor.ChangeOwner(s.Self);
-        s.Self.Zones.Graveyard.AddCard(emperor);
+        s.Self.Game!.Place(s.Self, emperor, ZoneType.Graveyard);
 
         var archon = new Creature("Archon of Cruelty", manaCost: "{6}{B}{B}", power: 6, toughness: 6);
         archon.ChangeOwner(s.Self);
-        s.Self.Zones.Graveyard.AddCard(archon);
+        s.Self.Game!.Place(s.Self, archon, ZoneType.Graveyard);
 
         s.AddCardToHand(s.Self, new Sorcery("Persist", manaCost: "{2}{B}"));
         s.AddLandToBattlefield(s.Self, "Swamp1");
@@ -177,7 +178,7 @@ public sealed class GrixisReanimatorStrategyTests
         // Add Archon to graveyard.
         var archon = new Creature("Archon of Cruelty", manaCost: "{6}{B}{B}", power: 6, toughness: 6);
         archon.ChangeOwner(s.Self);
-        s.Self.Zones.Graveyard.AddCard(archon);
+        s.Self.Game!.Place(s.Self, archon, ZoneType.Graveyard);
 
         var scoreWithArchon = Strategy().StrategicScore(s.Context, s.Self);
 
@@ -208,11 +209,11 @@ public sealed class GrixisReanimatorStrategyTests
 
         var archon = new Creature("Archon of Cruelty", manaCost: "{6}{B}{B}", power: 6, toughness: 6);
         archon.ChangeOwner(s.Self);
-        s.Self.Zones.Graveyard.AddCard(archon);
+        s.Self.Game!.Place(s.Self, archon, ZoneType.Graveyard);
 
         var emperor = new Creature("Emperor of Bones", manaCost: "{1}{B}", power: 2, toughness: 2);
         emperor.ChangeOwner(s.Self);
-        s.Self.Zones.Graveyard.AddCard(emperor);
+        s.Self.Game!.Place(s.Self, emperor, ZoneType.Graveyard);
 
         s.AddCardToHand(s.Self, new Sorcery("Persist", manaCost: "{2}{B}"));
 

@@ -40,8 +40,7 @@ public class InvariantDetectionTests
         var card = new Creature(name, "{1}{G}", 2, toughness);
         card.SetOwner(_facade.Alice);
         card.SetController(_facade.Alice);
-        card.SetZone(zone);
-        _facade.Alice.Zones.GetZone(zone).AddCard(card);
+        _facade.Place(_facade.Alice, card, zone);
         _starting[card.InstanceId] = (name, _facade.Alice);
         return card;
     }
@@ -115,7 +114,7 @@ public class InvariantDetectionTests
     [Fact]
     public void Stack_AnObjectLeftWhenAStepEnds_IsFound()
     {
-        var stack = new Majik.Core.Stack.Stack();
+        var stack = _facade.Alice.Game!.Services.Stack;
         stack.Push(new TriggeredAbility(Put(ZoneType.Battlefield), _facade.Alice,
             new EventTriggerCondition<Majik.Core.Events.TurnStartedEvent>((_, _) => false)));
         var game = Game();

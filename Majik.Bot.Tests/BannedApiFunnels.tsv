@@ -1,1 +1,2 @@
 # #4467 — the funnels and layered reads that must use the raw member: symbol<TAB>file<TAB>reason.
+new PriorityLoop	Search/SandboxLivelockFixTests.cs	subject is PriorityLoop itself, built with a cast dispatcher that always fails

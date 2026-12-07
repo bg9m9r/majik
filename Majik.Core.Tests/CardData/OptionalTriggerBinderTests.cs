@@ -7,6 +7,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -21,11 +22,10 @@ public sealed class OptionalTriggerBinderTests
 
     private static (ICard Card, Player Owner) Build(string name)
     {
-        var owner = new Player("Alice");
-        var services = GameServices.Scratch(() => new[] { owner, new Player("Bob") });
-        var card = DeckCardBuilder.Build(name, owner, Repo, services.Replacements, services.Effects,
-            services.Triggers, services.Zones, services.EventBus,
-            routeThroughNamedFactories: true, services: services);
+        // Not disposed here: the game's scope stays on the calling test.
+        var game = new TestGame();
+        var owner = game.Alice;
+        var card = game.Game.CreateCard(owner, name);
         return (card, owner);
     }
 
@@ -64,8 +64,7 @@ public sealed class OptionalTriggerBinderTests
     public async Task AGraveyardReturn_AsksItsController_AndReturnsOnlyOnYes(string name, bool yes, ZoneType expected)
     {
         var (card, owner) = Build(name);
-        owner.Zones.Graveyard.AddCard(card);
-        card.SetZone(ZoneType.Graveyard);
+        owner.Game!.Place(owner, card, ZoneType.Graveyard);
         var trigger = OnlyTrigger(card);
         var agent = new ScriptedAgent();
         agent.QueueYesNo(yes);

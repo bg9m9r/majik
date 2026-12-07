@@ -7,6 +7,7 @@ using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Bot.Tests.Integration.Fuzz;
 
@@ -29,9 +30,10 @@ public class GameInvariantObserverTests
 
     private static (Player alice, Player bob, EventBus bus) NewGame()
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
-        var bus = new EventBus();
+        var game = new TestGame();
+        var alice = game.Alice;
+        var bob = game.Bob;
+        var bus = (EventBus)game.Services.EventBus; // the observer takes the concrete bus
         return (alice, bob, bus);
     }
 
@@ -44,7 +46,7 @@ public class GameInvariantObserverTests
         // Force a corrupt state: one card object present in two zones.
         var card = new Card("Glitch", "");
         card.SetOwner(alice);
-        alice.Zones.Battlefield.AddCard(card);
+        alice.Game!.Place(alice, card, ZoneType.Battlefield);
         alice.Zones.Graveyard.AddCard(card);
 
         observer.RunFinalChecks(turn: 1, phase: "End");
@@ -60,7 +62,7 @@ public class GameInvariantObserverTests
 
         var card = new Card("Clean", "");
         card.SetOwner(alice);
-        alice.Zones.Battlefield.AddCard(card);
+        alice.Game!.Place(alice, card, ZoneType.Battlefield);
 
         observer.RunFinalChecks(turn: 1, phase: "End");
 
@@ -112,8 +114,7 @@ public class GameInvariantObserverTests
         // A card on the battlefield whose ability matches PingEvent and is live there.
         var card = new Card("Pinger", "");
         card.SetOwner(alice);
-        card.SetZone(ZoneType.Battlefield);
-        alice.Zones.Battlefield.AddCard(card);
+        alice.Game!.Place(alice, card, ZoneType.Battlefield);
         var ability = new TriggeredAbility(
             source: card, controller: alice, condition: new PingCondition(),
             activeZones: new[] { ZoneType.Battlefield });
@@ -135,8 +136,7 @@ public class GameInvariantObserverTests
 
         var card = new Card("Pinger", "");
         card.SetOwner(alice);
-        card.SetZone(ZoneType.Battlefield);
-        alice.Zones.Battlefield.AddCard(card);
+        alice.Game!.Place(alice, card, ZoneType.Battlefield);
         var ability = new TriggeredAbility(
             source: card, controller: alice, condition: new PingCondition(),
             activeZones: new[] { ZoneType.Battlefield });
@@ -198,8 +198,7 @@ public class GameInvariantObserverTests
         // A creature card on the battlefield with an ETB-matching triggered ability.
         var creature = new Creature("Soul Warden", "{W}", power: 1, toughness: 1);
         creature.SetOwner(alice);
-        creature.SetZone(ZoneType.Battlefield);
-        alice.Zones.Battlefield.AddCard(creature);
+        alice.Game!.Place(alice, creature, ZoneType.Battlefield);
 
         var ability = new TriggeredAbility(
             source: creature, controller: alice, condition: new CreatureEtbCondition(),
@@ -232,8 +231,7 @@ public class GameInvariantObserverTests
 
         var creature = new Creature("Soul Warden", "{W}", power: 1, toughness: 1);
         creature.SetOwner(alice);
-        creature.SetZone(ZoneType.Battlefield);
-        alice.Zones.Battlefield.AddCard(creature);
+        alice.Game!.Place(alice, creature, ZoneType.Battlefield);
 
         var ability = new TriggeredAbility(
             source: creature, controller: alice, condition: new CreatureEtbCondition(),

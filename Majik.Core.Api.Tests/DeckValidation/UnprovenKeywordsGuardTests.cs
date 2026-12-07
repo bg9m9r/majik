@@ -132,9 +132,9 @@ public class UnprovenKeywordsGuardTests(ITestOutputHelper output)
     [Fact]
     public void ACastOptionKeyword_ListedAsProven_IsOnASpellTheGameCanCast()
     {
-        var owner = new Player("Alice");
-        var services = GameServices.Scratch(() => new[] { owner, new Player("Bob") });
-        var resolver = SpellDefinitionResolverFactory.Create(Repo, services)!;
+        var detached = GameBuilder.BuildDetached("Alice", "Bob");
+        var owner = detached.Players[0];
+        var resolver = SpellDefinitionResolverFactory.Create(Repo, detached.Services)!;
         var found = new List<string>();
         var wronglyProven = new List<string>();
         using var scope = CastingRestrictions.PushScope();

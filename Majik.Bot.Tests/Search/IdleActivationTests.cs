@@ -9,6 +9,7 @@ using Majik.Core.Players;
 using Majik.Core.StateMachine;
 using Majik.Core.Players.Agents;
 using Xunit;
+using Majik.Core.Zones;
 
 namespace Majik.Bot.Tests.Search;
 
@@ -21,18 +22,8 @@ namespace Majik.Bot.Tests.Search;
 /// </summary>
 public class IdleActivationTests
 {
-    private static readonly EmbeddedCardRepository Repo = new();
-
-    private static Permanent Put(BotTestScenario s, Player p, string name)
-    {
-        var zones = new Majik.Core.Services.ZoneService(s.Bus);
-        var card = DeckCardBuilder.Build(name, p, Repo, new Majik.Core.Effects.ReplacementBus(),
-            new Majik.Core.Effects.ContinuousEffectsService(), triggers: null, zones, s.Bus,
-            routeThroughNamedFactories: true);
-        p.Zones.Library.AddCard(card);
-        zones.MoveCardTo(card, Majik.Core.Zones.ZoneType.Battlefield, p);
-        return (Permanent)card;
-    }
+    private static Permanent Put(BotTestScenario s, Player p, string name) =>
+        (Permanent)s.Game.Place(p, name);
 
     private static IEnumerable<IActivatedAbility> Activations(GameContext ctx, Player self, ICard source) =>
         LegalActionEnumerator.ForPriority(ctx, self)
@@ -117,7 +108,7 @@ public class IdleActivationTests
         var c = new Creature(name, cost, pw, t);
         c.ChangeOwner(p);
         c.ChangeController(p);
-        p.Zones.Battlefield.AddCard(c);
+        p.Game!.Place(p, c, ZoneType.Battlefield);
         if (token) c.MarkAsToken();
         return c;
     }

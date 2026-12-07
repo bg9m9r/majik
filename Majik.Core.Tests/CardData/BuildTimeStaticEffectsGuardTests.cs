@@ -9,6 +9,7 @@ using Majik.Core.Rules;
 using Majik.Core.Zones;
 using Xunit;
 using Xunit.Abstractions;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -46,24 +47,21 @@ public sealed class BuildTimeStaticEffectsGuardTests(ITestOutputHelper output)
         foreach (var name in ImplementedCardNames.All.Order(StringComparer.Ordinal))
         {
             if (Repo.GetByName(name) is null) continue;
-            using var scope = CastingRestrictions.PushScope();
-            using var activation = ActivatedAbilityRestrictions.PushScope();
-            var owner = new Player("Alice");
-            var opponent = new Player("Bob");
-            var s = GameServices.Scratch(() => new[] { owner, opponent });
+            using var game = new TestGame();
+            var owner = game.Alice;
+            var opponent = game.Bob;
+            var s = game.Services;
             ICard card;
             try
             {
-                card = DeckCardBuilder.Build(name, owner, Repo, s.Replacements, s.Effects,
-                    s.Triggers, s.Zones, s.EventBus, routeThroughNamedFactories: true, services: s);
+                card = game.Game.CreateCard(owner, name);
             }
             catch
             {
                 unbuildable++;
                 continue;
             }
-            owner.Zones.Library.AddCard(card);
-            card.SetZone(ZoneType.Library);
+            game.Place(owner, card, ZoneType.Library);
 
             var built = s.Effects.RegisteredEffects.ToList();
             if (built.Count > 0)
@@ -116,8 +114,7 @@ public sealed class BuildTimeStaticEffectsGuardTests(ITestOutputHelper output)
         var bears = new Creature("Grizzly Bears", "{1}{G}", 2, 2);
         bears.SetOwner(owner);
         bears.SetController(owner);
-        owner.Zones.Library.AddCard(bears);
-        bears.SetZone(ZoneType.Library);
+        owner.Game!.Place(owner, bears, ZoneType.Library);
         s.Zones.MoveCard(bears, ZoneType.Library, ZoneType.Battlefield, owner);
         s.Zones.MoveCard(bears, ZoneType.Battlefield, ZoneType.Graveyard, owner);
     }

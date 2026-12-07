@@ -8,6 +8,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.StateMachine;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Bot.Tests.Search;
 
@@ -27,24 +28,25 @@ public class PrioritySearchTests
     [Fact]
     public void SearchStrategy_PlaysLand_WhenItHasOne_ViaSearch()
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
+        var game = new TestGame();
+        var alice = game.Alice;
+        var bob = game.Bob;
 
         // The land we will verify is returned by InstanceId.
         var landInHand = new Land("Forest");
         landInHand.ChangeOwner(alice);
-        alice.Zones.Hand.AddCard(landInHand);
+        game.Place(alice, landInHand, ZoneType.Hand);
 
         // Pad libraries so the sandbox engine does not draw-lose immediately.
         foreach (var _ in Enumerable.Range(0, 15))
         {
             var f = new Land("Forest");
             f.ChangeOwner(alice);
-            alice.Zones.GetZone(ZoneType.Library).AddCard(f);
+            game.Place(alice, f, ZoneType.Library);
 
             var g = new Land("Forest");
             g.ChangeOwner(bob);
-            bob.Zones.GetZone(ZoneType.Library).AddCard(g);
+            game.Place(bob, g, ZoneType.Library);
         }
 
         var ctx = PrioritySearchTestCtx.AtMain(alice, bob);
@@ -67,8 +69,9 @@ public class PrioritySearchTests
     [Fact]
     public void SearchStrategy_PassesWhenNothingToDo_WithoutSearching()
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
+        var game = new TestGame();
+        var alice = game.Alice;
+        var bob = game.Bob;
 
         // Empty hand and board — only Pass is legal.
         // Pad libraries.
@@ -76,11 +79,11 @@ public class PrioritySearchTests
         {
             var f = new Land("Forest");
             f.ChangeOwner(alice);
-            alice.Zones.GetZone(ZoneType.Library).AddCard(f);
+            game.Place(alice, f, ZoneType.Library);
 
             var g = new Land("Forest");
             g.ChangeOwner(bob);
-            bob.Zones.GetZone(ZoneType.Library).AddCard(g);
+            game.Place(bob, g, ZoneType.Library);
         }
 
         var ctx = PrioritySearchTestCtx.AtMain(alice, bob);
@@ -101,8 +104,7 @@ internal static class PrioritySearchTestCtx
 {
     public static GameContext AtMain(Player self, Player opp)
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
+        var stack = self.Game!.Services.Stack;
         return new GameContext(
             self: self,
             allPlayers: new[] { self, opp },

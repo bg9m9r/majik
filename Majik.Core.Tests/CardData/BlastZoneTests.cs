@@ -9,8 +9,8 @@ using Majik.Core.Counters;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Zones;
-using Majik.Core.Tests.Helpers;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -36,8 +36,9 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class BlastZoneTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     [Fact]
     public void SacSelf_OnProdPath_PublishesPermanentSacrificedEvent()
@@ -46,7 +47,7 @@ public class BlastZoneTests
         // (Create(CardBuildContext), #3981) threads the game's event bus so
         // the {3},{T},Sac sweep ability publishes PermanentSacrificedEvent
         // (CR 701.16a).
-        var services = GameServices.Scratch(() => new[] { _alice, _bob });
+        var services = _game.Services;
         var bus = services.EventBus;
 
         var captured = new List<global::Majik.Core.Events.PermanentSacrificedEvent>();
@@ -56,8 +57,7 @@ public class BlastZoneTests
             new global::Majik.Core.CardData.CardBuildContext(_alice, null, services));
         built.Should().BeOfType<Land>();
         var land = (Land)built;
-        _alice.Zones.Battlefield.AddCard(land);
-        land.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, land);
 
         var sac = land.Abilities.OfType<ActivatedAbility>()
             .Single(a => a.Costs.OfType<AdditionalCost>()
@@ -110,7 +110,7 @@ public class BlastZoneTests
     [Fact]
     public void BlastZone_EtbTrigger_AddsOneChargeCounter()
     {
-        var land = EntersWithCountersHarness.Enter(BlastZoneFactory.Create(_alice));
+        var land = (Land)_game.Enter(_alice, "Blast Zone");
 
         land.Counters.Count(CounterType.Charge).Should().Be(1,
             "ETB trigger adds exactly one charge counter (CR 614.1d-style)");
@@ -124,8 +124,7 @@ public class BlastZoneTests
     public void BlastZone_ChargeActivation_AddsXChargeCounters()
     {
         var land = BlastZoneFactory.Create(_alice);
-        _alice.Zones.Battlefield.AddCard(land);
-        land.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, land);
 
         // The first activated ability is the {X}{X}, {T} charge counter add.
         var chargeAbility = land.Abilities.OfType<ActivatedAbility>()
@@ -140,7 +139,7 @@ public class BlastZoneTests
         // X is read off the live ResolutionContext (ctx.ChosenX), threaded from
         // ActivatedAbility.ChosenX set at activation — no captured Func.
         chargeAbility.SetChosenX(3);
-        ResolveWithGame(chargeAbility, _alice, _alice);
+        ResolveWithGame(chargeAbility, _alice);
 
         land.Counters.Count(CounterType.Charge).Should().Be(3,
             "X = 3 → put three charge counters on Blast Zone");
@@ -150,8 +149,7 @@ public class BlastZoneTests
     public void BlastZone_ChargeActivation_WithX0_AddsNoCounters()
     {
         var land = BlastZoneFactory.Create(_alice);
-        _alice.Zones.Battlefield.AddCard(land);
-        land.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, land);
 
         var chargeAbility = land.Abilities.OfType<ActivatedAbility>()
             .First(a => !a.IsSorcerySpeed);
@@ -193,47 +191,40 @@ public class BlastZoneTests
         // Seed Blast Zone with 2 charge counters then sweep — mv-2 targets
         // across both battlefields die; lands + non-matching mv survive.
         var land = BlastZoneFactory.Create(_alice);
-        _alice.Zones.Battlefield.AddCard(land);
-        land.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, land);
         land.Counters.Add(CounterType.Charge, 2);
 
         // Alice: mv-2 bear (destroy), mv-1 artifact (survive), mv-3 giant
         // (survive), Mountain (survive — Land excluded).
         var aliceBear = new Creature("Grizzly Bears", "1G", 2, 2);
         aliceBear.SetOwner(_alice);
-        _alice.Zones.Battlefield.AddCard(aliceBear);
-        aliceBear.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, aliceBear);
 
         var aliceArtifact = new Artifact("Mishra's Bauble", "0");
         aliceArtifact.SetOwner(_alice);
-        _alice.Zones.Battlefield.AddCard(aliceArtifact);
-        aliceArtifact.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, aliceArtifact);
 
         var aliceGiant = new Creature("Hill Giant", "3R", 3, 3);
         aliceGiant.SetOwner(_alice);
-        _alice.Zones.Battlefield.AddCard(aliceGiant);
-        aliceGiant.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, aliceGiant);
 
         var mountain = NamedCardFactory.Create("Mountain", _alice);
-        _alice.Zones.Battlefield.AddCard(mountain);
-        mountain.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, mountain);
 
         // Bob: mv-2 enchantment (destroy), mv-4 enchantment (survive).
         var bobAura = new Enchantment("Some Aura", "1B");
         bobAura.SetOwner(_bob);
-        _bob.Zones.Battlefield.AddCard(bobAura);
-        bobAura.SetZone(ZoneType.Battlefield);
+        _game.Place(_bob, bobAura);
 
         var bobBig = new Enchantment("Big Enchantment", "2BB");
         bobBig.SetOwner(_bob);
-        _bob.Zones.Battlefield.AddCard(bobBig);
-        bobBig.SetZone(ZoneType.Battlefield);
+        _game.Place(_bob, bobBig);
 
         var sweep = land.Abilities.OfType<ActivatedAbility>()
             .Single(a => a.IsSorcerySpeed);
         // The sweep reads every player's battlefield off ctx.Game.AllPlayers —
         // resolve with a live GameContext over both players.
-        ResolveWithGame(sweep, _alice, _alice, _bob);
+        ResolveWithGame(sweep, _alice);
 
         aliceBear.Zone.Should().Be(ZoneType.Graveyard, "mv-2 creature destroyed");
         _alice.Zones.Graveyard.GetCards().Should().Contain(aliceBear);
@@ -255,8 +246,7 @@ public class BlastZoneTests
     public void BlastZone_Sweep_SacrificesBlastZoneItself()
     {
         var land = BlastZoneFactory.Create(_alice);
-        _alice.Zones.Battlefield.AddCard(land);
-        land.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, land);
 
         var sweep = land.Abilities.OfType<ActivatedAbility>()
             .Single(a => a.IsSorcerySpeed);
@@ -268,16 +258,9 @@ public class BlastZoneTests
         _alice.Zones.Battlefield.GetCards().Should().NotContain(land);
     }
 
-    private static void ResolveWithGame(
-        ActivatedAbility ability, Player controller, params Player[] players)
+    private void ResolveWithGame(ActivatedAbility ability, Player controller)
     {
-        var game = new Majik.Core.Game.GameContext(
-            self: controller,
-            allPlayers: players,
-            activePlayer: controller,
-            turnNumber: 1,
-            currentPhase: null,
-            stack: new Majik.Core.Stack.Stack(new Majik.Core.Events.EventBus()));
+        var game = _game.Context(controller);
 
         ability.ResolveAsync(agent: null, game: game).AsTask().GetAwaiter().GetResult();
     }

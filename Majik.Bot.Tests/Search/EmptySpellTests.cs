@@ -10,6 +10,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.StateMachine;
 using Xunit;
+using Majik.Core.Zones;
 
 namespace Majik.Bot.Tests.Search;
 
@@ -24,29 +25,9 @@ namespace Majik.Bot.Tests.Search;
 /// </summary>
 public class EmptySpellTests
 {
-    private static readonly EmbeddedCardRepository Repo = new();
+    private static GameContext Context(BotTestScenario s) => s.Game.Context(s.Self);
 
-    private static GameContext Context(BotTestScenario s)
-    {
-        var resolver = SpellDefinitionResolverFactory.Create(Repo)!;
-        return new GameContext(
-            s.Self, new[] { s.Self, s.Opponent }, activePlayer: s.Self,
-            turnNumber: 1, currentPhase: StepStateType.PreCombatMain,
-            stack: s.Stack, landPlayAvailable: true)
-        {
-            SpellDefinitions = (card, caster) => resolver(card, caster, s.Stack),
-        };
-    }
-
-    private static ICard InHand(BotTestScenario s, string name)
-    {
-        var entity = Repo.GetByName(name)!;
-        var card = DeckCardBuilder.Build(name, s.Self, Repo, new Majik.Core.Effects.ReplacementBus(),
-            new Majik.Core.Effects.ContinuousEffectsService(), triggers: null, zones: null, s.Bus,
-            routeThroughNamedFactories: true);
-        s.Self.Zones.Hand.AddCard(card);
-        return card;
-    }
+    private static ICard InHand(BotTestScenario s, string name) => s.Game.Place(s.Self, name, ZoneType.Hand);
 
     private static void AddBear(BotTestScenario s, Player p) => s.AddCreatureToBattlefield(p, "Bear", 2, 2);
 
@@ -72,7 +53,7 @@ public class EmptySpellTests
         EmptySpellRule.DoesNothing(ctx, s.Self, card, free: free).Should().BeTrue($"{name} has nothing to act on");
 
         if (filler == "graveyard")
-            s.Self.Zones.Graveyard.AddCard(new Majik.Core.Cards.Creature("Bear", "{1}", 2, 2));
+            s.Game.Place(s.Self, new Majik.Core.Cards.Creature("Bear", "{1}", 2, 2), ZoneType.Graveyard);
         else
             AddBear(s, s.Opponent);
         EmptySpellRule.DoesNothing(ctx, s.Self, card, free: free).Should().BeFalse($"{name} has a creature to act on");
@@ -111,8 +92,7 @@ public class EmptySpellTests
         var s = new BotTestScenario();
         var bot = new BotPlayerAgent(s.Self, new BotConfig("Default", Strategy: "heuristic", RandomSeed: 1));
         var livingEnd = InHand(s, "Living End");
-        s.Self.Zones.Hand.RemoveCard(livingEnd);
-        s.Self.Zones.Exile.AddCard(livingEnd);
+        s.Game.Place(s.Self, livingEnd, ZoneType.Exile);
         var ctx = Context(s);
         const string Question = "Cascade: cast Living End without paying its mana cost?";
 
@@ -131,8 +111,7 @@ public class EmptySpellTests
         var s = new BotTestScenario();
         var agent = new HeuristicBotAgent();
         var livingEnd = InHand(s, "Living End");
-        s.Self.Zones.Hand.RemoveCard(livingEnd);
-        s.Self.Zones.Exile.AddCard(livingEnd);
+        s.Game.Place(s.Self, livingEnd, ZoneType.Exile);
         var ctx = Context(s);
         IPlayerAgent asAgent = agent;
 

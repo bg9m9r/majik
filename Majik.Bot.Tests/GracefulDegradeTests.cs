@@ -9,6 +9,8 @@ using Majik.Core.Events;
 using Majik.Core.Game;
 using Majik.Core.Players.Agents;
 using Xunit;
+using Majik.TestSupport;
+using Majik.Core.Zones;
 
 namespace Majik.Bot.Tests;
 
@@ -45,6 +47,14 @@ public class GracefulDegradeTests
         return c;
     }
 
+    /// <summary>The game's position as a bare context, without the game's spell
+    /// definitions and its refusal of unimplemented cards (#4156). With those
+    /// the bot's agent never considers a shell, so the degrade path these tests
+    /// cover is only reached this way.</summary>
+    private static GameContext ShellContext(BotTestScenario s) => new(
+        s.Self, s.Game.Players, s.Self, s.Context.TurnNumber, s.Context.CurrentPhase, s.Stack,
+        landPlayAvailable: true);
+
     [Fact]
     public void PriorityPolicy_DoesNotCrash_WithVanillaShellInHand()
     {
@@ -58,7 +68,7 @@ public class GracefulDegradeTests
         var pol = new PriorityPolicy(ArchetypeWeights.Burn,
             Majik.Bot.Diagnostics.NullBotDecisionSink.Instance, tracker);
 
-        var act = pol.Pick(s.Context, s.Self);
+        var act = pol.Pick(ShellContext(s), s.Self);
 
         // Pass beats vanilla-shell sorcery: the EV penalty (-CMC) sinks
         // it below the Pass baseline, so the policy should hold rather
@@ -82,7 +92,7 @@ public class GracefulDegradeTests
         var pol = new PriorityPolicy(ArchetypeWeights.Burn,
             Majik.Bot.Diagnostics.NullBotDecisionSink.Instance, tracker);
 
-        var act = pol.Pick(s.Context, s.Self);
+        var act = pol.Pick(ShellContext(s), s.Self);
 
         act.Should().BeOfType<PriorityAction.CastSpell>();
         ((PriorityAction.CastSpell)act).Card.Should().Be(implementedCrt);
@@ -91,14 +101,15 @@ public class GracefulDegradeTests
     [Fact]
     public void VanillaShellTracker_WarnsOnce_PerCardName()
     {
-        var bus = new EventBus();
+        var game = new TestGame();
+        var p = game.Alice;
+        var bus = game.Services.EventBus;
         var logs = new List<string>();
         var captured = new List<UnimplementedCardEncounteredEvent>();
         bus.Subscribe<UnimplementedCardEncounteredEvent>(e => captured.Add(e));
 
         var tracker = new VanillaShellTracker(bus, logs.Add);
 
-        var p = new Majik.Core.Players.Player("Bot", 20);
         var shell = MakeVanillaShellSorcery("Hypothetical Spell");
 
         var first = tracker.Notice(shell, p, "test");
@@ -124,12 +135,13 @@ public class GracefulDegradeTests
     [Fact]
     public void VanillaShellTracker_NoOp_ForNonShellCard()
     {
-        var bus = new EventBus();
+        var game = new TestGame();
+        var p = game.Alice;
+        var bus = game.Services.EventBus;
         var logs = new List<string>();
         bus.Subscribe<UnimplementedCardEncounteredEvent>(_ => { });
         var tracker = new VanillaShellTracker(bus, logs.Add);
 
-        var p = new Majik.Core.Players.Player("Bot", 20);
         var normal = new Creature("Goblin Guide", "{R}", 2, 2);
         // NOT marked vanilla shell.
 
@@ -141,10 +153,6 @@ public class GracefulDegradeTests
     public async Task HeuristicBotAgent_DowngradesVanillaShellBid_BelowImplementedBid()
     {
         var s = new BotTestScenario();
-        s.AddLandToBattlefield(s.Self, "Land1");
-        s.AddLandToBattlefield(s.Self, "Land2");
-        s.AddLandToBattlefield(s.Self, "Land3");
-        s.AddLandToBattlefield(s.Self, "Land4");
 
         // Implemented small spell vs vanilla-shell big spell. Without the
         // graceful-degrade penalty, HeuristicBotAgent would prefer the
@@ -155,17 +163,7 @@ public class GracefulDegradeTests
         s.AddCardToHand(s.Self, implemented);
         s.AddCardToHand(s.Self, shell);
 
-        // Give the lands green mana so they can pay both spells. Vanilla
-        // Land doesn't produce mana by default in this harness — but
-        // HeuristicBotAgent's TryPickManaSources only requires the source
-        // to be an untapped Permanent with mana abilities. Use Mountains
-        // tagged with mana production by adding actual basic Forests.
-        // Simplest: replace Land1..Land4 with Basic Forests directly.
-        // Strip the placeholders and rebuild with Basic Forests.
-        foreach (var c in s.Self.Zones.Battlefield.GetCards().ToList())
-        {
-            s.Self.Zones.Battlefield.RemoveCard(c);
-        }
+        // Four Forests that tap for {G} pay either spell.
         for (int i = 0; i < 4; i++)
         {
             var forest = new Majik.Core.Cards.Land(
@@ -182,10 +180,10 @@ public class GracefulDegradeTests
                 source: forest,
                 controller: s.Self,
                 manaGenerated: Majik.Core.ValueObjects.ManaCost.Parse("{G}")));
-            s.Self.Zones.Battlefield.AddCard(forest);
+            s.Game.Place(s.Self, forest);
         }
 
-        var bus = new EventBus();
+        var bus = s.Bus;
         var captured = new List<UnimplementedCardEncounteredEvent>();
         bus.Subscribe<UnimplementedCardEncounteredEvent>(e => captured.Add(e));
         var tracker = new VanillaShellTracker(bus);
@@ -195,7 +193,7 @@ public class GracefulDegradeTests
             cardRepository: null,
             vanillaTracker: tracker);
 
-        var action = await agent.ChoosePriorityActionAsync(s.Context);
+        var action = await agent.ChoosePriorityActionAsync(ShellContext(s));
 
         action.Should().BeOfType<PriorityAction.CastSpell>();
         ((PriorityAction.CastSpell)action).Card.Should().Be(implemented);
@@ -221,7 +219,7 @@ public class GracefulDegradeTests
                 source: forest,
                 controller: s.Self,
                 manaGenerated: Majik.Core.ValueObjects.ManaCost.Parse("{G}")));
-            s.Self.Zones.Battlefield.AddCard(forest);
+            s.Game.Place(s.Self, forest);
         }
 
         // Hand: 5 known-unimplemented vanilla shells.
@@ -231,7 +229,7 @@ public class GracefulDegradeTests
             s.AddCardToHand(s.Self, MakeVanillaShellCreature(n, 2, 2, "{G}"));
         }
 
-        var bus = new EventBus();
+        var bus = s.Bus;
         var captured = new List<UnimplementedCardEncounteredEvent>();
         bus.Subscribe<UnimplementedCardEncounteredEvent>(e => captured.Add(e));
         var tracker = new VanillaShellTracker(bus);
@@ -244,7 +242,7 @@ public class GracefulDegradeTests
         // Should not crash. Action might be cast-shell-anyway (no
         // implemented alternative) or Pass — either is acceptable;
         // the contract is "no exception, terminates".
-        var act = await agent.ChoosePriorityActionAsync(s.Context);
+        var act = await agent.ChoosePriorityActionAsync(ShellContext(s));
         act.Should().NotBeNull();
 
         // Tracker should have noticed every distinct shell name exactly
@@ -260,9 +258,9 @@ public class GracefulDegradeTests
         var shellCreature = MakeVanillaShellCreature("Mystery Beast", 3, 3, "{1}{G}");
         shellCreature.ChangeOwner(s.Opponent);
         shellCreature.ChangeController(s.Opponent);
-        s.Opponent.Zones.Battlefield.AddCard(shellCreature);
+        s.Game.Place(s.Opponent, shellCreature);
 
-        var bus = new EventBus();
+        var bus = s.Bus;
         var captured = new List<UnimplementedCardEncounteredEvent>();
         bus.Subscribe<UnimplementedCardEncounteredEvent>(e => captured.Add(e));
         var tracker = new VanillaShellTracker(bus);

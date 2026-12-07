@@ -3,6 +3,7 @@ using Majik.Bot.Search;
 using Majik.Core.Players;
 using Majik.Core.StateMachine;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Bot.Tests.Search;
 
@@ -17,8 +18,9 @@ public class SimStateDeterminizationTests
 {
     private static SimState BuildRoot(out Player active, out Player searched)
     {
-        active = new Player("Active", 20);
-        searched = new Player("Searched", 20);
+        var game = new TestGame();
+        active = game.Alice;
+        searched = game.Bob;
         var players = new[] { active, searched };
         return SimState.Capture(
             livePlayers: players,

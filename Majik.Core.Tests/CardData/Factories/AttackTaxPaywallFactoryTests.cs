@@ -9,6 +9,7 @@ using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -21,11 +22,10 @@ namespace Majik.Core.Tests.CardData.Factories;
 /// </summary>
 public class AttackTaxPaywallFactoryTests
 {
-    private readonly Player _owner = new("Owner", 20);
-    private readonly Player _attacker = new("Attacker", 20);
-    private readonly GameServices _services;
-
-    public AttackTaxPaywallFactoryTests() => _services = GameServices.Scratch(() => new[] { _owner, _attacker });
+    private readonly TestGame _game = new();
+    private Player _owner => _game.Alice;
+    private Player _attacker => _game.Bob;
+    private GameServices _services => _game.Services;
 
     private CardBuildContext Ctx => new(_owner, null, _services);
 
@@ -33,7 +33,7 @@ public class AttackTaxPaywallFactoryTests
     public void GhostlyPrison_RegistersFlatTwoTaxOnController()
     {
         var prison = GhostlyPrisonFactory.Create(Ctx);
-        prison.SetZone(ZoneType.Battlefield);
+        _game.Place(_owner, prison);
 
         prison.HasType(CardType.Enchantment).Should().BeTrue();
         prison.Controller.Should().Be(_owner);
@@ -50,7 +50,7 @@ public class AttackTaxPaywallFactoryTests
     public void Propaganda_RegistersFlatTwoTaxOnController()
     {
         var prop = PropagandaFactory.Create(Ctx);
-        prop.SetZone(ZoneType.Battlefield);
+        _game.Place(_owner, prop);
 
         var restriction = _services.AttackRestrictions.Active
             .OfType<PayPerAttackerRestriction>().Single();
@@ -62,7 +62,7 @@ public class AttackTaxPaywallFactoryTests
     public void PaywallDeactivatesWhenEnchantmentLeavesBattlefield()
     {
         var prison = GhostlyPrisonFactory.Create(Ctx);
-        prison.SetZone(ZoneType.Battlefield);
+        _game.Place(_owner, prison);
         var restriction = _services.AttackRestrictions.Active
             .OfType<PayPerAttackerRestriction>().Single();
 
@@ -71,7 +71,7 @@ public class AttackTaxPaywallFactoryTests
         // Enchantment leaves the battlefield → the restriction is removed
         // from the game (CR 611.3a: a static ability applies only while its
         // source is on the battlefield).
-        prison.SetZone(ZoneType.Graveyard);
+        _services.Zones.MoveCard(prison, ZoneType.Battlefield, ZoneType.Graveyard, _owner);
         restriction.IsActive.Should().BeFalse();
         _services.AttackRestrictions.Active.Should().BeEmpty();
     }
@@ -80,8 +80,7 @@ public class AttackTaxPaywallFactoryTests
     public void SphereOfSafety_DynamicCost_CountsEnchantmentsAndProtectsPlaneswalkers()
     {
         var sphere = SphereOfSafetyFactory.Create(Ctx);
-        sphere.SetZone(ZoneType.Battlefield);
-        _owner.Zones.Battlefield.AddCard(sphere);
+        _game.Place(_owner, sphere);
 
         var restriction = _services.AttackRestrictions.Active
             .OfType<PayPerAttackerRestriction>().Single();
@@ -93,15 +92,12 @@ public class AttackTaxPaywallFactoryTests
         // Add two more enchantments → X = 3.
         for (var i = 0; i < 2; i++)
         {
-            var aura = new Enchantment($"Aura{i}", "W")
-            { Owner = _owner, Controller = _owner, Zone = ZoneType.Battlefield };
-            _owner.Zones.Battlefield.AddCard(aura);
+            _game.Place(_owner, new Enchantment($"Aura{i}", "W"));
         }
         restriction.CostPerAttacker.TotalValue.Should().Be(3, "X recomputes from the live board");
 
         // Protects the controller's planeswalkers too.
-        var pw = new Planeswalker("Some Walker", "3W", 4)
-        { Owner = _owner, Controller = _owner, Zone = ZoneType.Battlefield };
+        var pw = _game.Place(_owner, new Planeswalker("Some Walker", "3W", 4));
         restriction.Protects(pw).Should().BeTrue();
         restriction.Protects(_owner).Should().BeTrue();
         restriction.Protects(_attacker).Should().BeFalse("the attacking opponent is not protected");

@@ -7,6 +7,7 @@ using Majik.Core.Players;
 using Majik.Core.StateMachine;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Bot.Tests.Search;
 
@@ -76,22 +77,23 @@ public class NoPeekRacePlayTests
     /// </summary>
     private static SimState BuildBoltReachRoot(int baseSeed)
     {
-        var alice = new Player("Alice", 5);
-        var bob = new Player("Bob", 20);
+        var game = new TestGame(alice: new(Life: 5));
+        var alice = game.Alice;
+        var bob = game.Bob;
 
         for (var i = 0; i < 2; i++)
-            alice.Zones.Battlefield.AddCard(Build("Forest", alice));
-        alice.Zones.Hand.AddCard(Build("Grizzly Bears", alice));
+            game.Place(alice, Build("Forest", alice));
+        game.Place(alice, Build("Grizzly Bears", alice), ZoneType.Hand);
 
         // Real hidden zones only set the SIZES the sampler re-draws (4 + 4);
         // their contents are discarded on resample in every seeded world.
         for (var i = 0; i < 4; i++)
-            bob.Zones.Hand.AddCard(Build("Lightning Bolt", bob));
+            game.Place(bob, Build("Lightning Bolt", bob), ZoneType.Hand);
         for (var i = 0; i < 4; i++)
-            bob.Zones.GetZone(ZoneType.Library).AddCard(Build("Lightning Bolt", bob));
+            game.Place(bob, Build("Lightning Bolt", bob), ZoneType.Library);
 
         foreach (var _ in Enumerable.Range(0, 10))
-            alice.Zones.GetZone(ZoneType.Library).AddCard(Build("Forest", alice));
+            game.Place(alice, Build("Forest", alice), ZoneType.Library);
 
         var root = SimState.Capture(
             new[] { alice, bob }, alice, 3, PhaseStateType.PreCombatMain, searchedSeat: alice);
@@ -165,26 +167,27 @@ public class NoPeekRacePlayTests
     /// </summary>
     private static SimState BuildHellriderRaceRoot(int baseSeed)
     {
-        var alice = new Player("Alice", 3);
-        var bob = new Player("Bob", 7);
+        var game = new TestGame(alice: new(Life: 3), bob: new(Life: 7));
+        var alice = game.Alice;
+        var bob = game.Bob;
 
         foreach (var n in new[] { "A", "B" })
         {
             var c = new Creature($"Bear{n}", "{1}{G}", 2, 2);
             c.ChangeOwner(alice);
-            alice.Zones.Battlefield.AddCard(c);
+            game.Place(alice, c);
             c.ClearSummoningSickness();
         }
 
         for (var i = 0; i < 4; i++)
-            bob.Zones.Battlefield.AddCard(Build("Mountain", bob));
+            game.Place(bob, Build("Mountain", bob));
         for (var i = 0; i < 3; i++)
-            bob.Zones.Hand.AddCard(Build("Mountain", bob));
+            game.Place(bob, Build("Mountain", bob), ZoneType.Hand);
         for (var i = 0; i < 5; i++)
-            bob.Zones.GetZone(ZoneType.Library).AddCard(Build("Mountain", bob));
+            game.Place(bob, Build("Mountain", bob), ZoneType.Library);
 
         foreach (var _ in Enumerable.Range(0, 12))
-            alice.Zones.GetZone(ZoneType.Library).AddCard(Build("Forest", alice));
+            game.Place(alice, Build("Forest", alice), ZoneType.Library);
 
         var root = SimState.Capture(
             new[] { alice, bob }, alice, 3, PhaseStateType.Combat, searchedSeat: alice);
@@ -293,15 +296,16 @@ public class NoPeekRacePlayTests
     private static (Majik.Core.Game.GameContext ctx, Player self, IReadOnlyList<Creature> eligible)
         BuildLowLifeCombatBoard(string[] oppRealHand)
     {
-        var alice = new Player("Alice", 5);
-        var bob = new Player("Bob", 3);
+        var game = new TestGame(alice: new(Life: 5), bob: new(Life: 3));
+        var alice = game.Alice;
+        var bob = game.Bob;
 
         var bears = new List<Creature>();
         foreach (var n in new[] { "A", "B" })
         {
             var c = new Creature($"Bear{n}", "{1}{G}", 2, 2);
             c.ChangeOwner(alice);
-            alice.Zones.Battlefield.AddCard(c);
+            game.Place(alice, c);
             c.ClearSummoningSickness();
             bears.Add(c);
         }
@@ -309,23 +313,23 @@ public class NoPeekRacePlayTests
         // Identical opponent public cards (battlefield + graveyard) in both games.
         var revealed = new Creature("Goblin Guide", "{R}", 2, 2);
         revealed.ChangeOwner(bob);
-        bob.Zones.Battlefield.AddCard(revealed);
-        bob.Zones.GetZone(ZoneType.Graveyard).AddCard(Build("Lightning Bolt", bob));
-        bob.Zones.Battlefield.AddCard(Build("Mountain", bob));
-        bob.Zones.Battlefield.AddCard(Build("Mountain", bob));
+        game.Place(bob, revealed);
+        game.Place(bob, Build("Lightning Bolt", bob), ZoneType.Graveyard);
+        game.Place(bob, Build("Mountain", bob));
+        game.Place(bob, Build("Mountain", bob));
 
         // The REAL hidden hand — the ONLY difference between the two games.
         foreach (var n in oppRealHand)
-            bob.Zones.Hand.AddCard(Build(n, bob));
+            game.Place(bob, Build(n, bob), ZoneType.Hand);
 
         foreach (var _ in Enumerable.Range(0, 15))
         {
             var f = new Land("Forest");
             f.ChangeOwner(alice);
-            alice.Zones.GetZone(ZoneType.Library).AddCard(f);
+            game.Place(alice, f, ZoneType.Library);
             var g = new Land("Forest");
             g.ChangeOwner(bob);
-            bob.Zones.GetZone(ZoneType.Library).AddCard(g);
+            game.Place(bob, g, ZoneType.Library);
         }
 
         var ctx = SearchTestCtx.AtCombat(alice, bob);

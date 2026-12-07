@@ -5,6 +5,7 @@ using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -32,12 +33,10 @@ public sealed class ChooseCreatureTypeGuardTests
 
     private static bool AsksInAGame(string name)
     {
-        var owner = new Player("Alice");
-        var opponent = new Player("Bob");
-        var services = GameServices.Scratch(() => new[] { owner, opponent });
-        var card = DeckCardBuilder.Build(name, owner, Repo, services.Replacements, services.Effects,
-            services.Triggers, services.Zones, services.EventBus,
-            routeThroughNamedFactories: true, services: services);
+        using var game = new TestGame();
+        var owner = game.Alice;
+        var services = game.Services;
+        var card = game.Game.CreateCard(owner, name);
         return services.Replacements.Registered<ZoneMoveIntent>()
             .OfType<ChooseCreatureTypeReplacement>()
             .Any(r => r.Applies(new ZoneMoveIntent(card, ZoneType.Hand, ZoneType.Battlefield, owner), Array.Empty<object>()));
@@ -63,15 +62,8 @@ public sealed class ChooseCreatureTypeGuardTests
         CreatureTypes.All.Should().Contain("Mole");
     }
 
-    private static Majik.Core.Cards.ICard Put(Player p, string name, ZoneType zone)
-    {
-        var services = GameServices.Scratch(() => new[] { p });
-        var card = DeckCardBuilder.Build(name, p, Repo, services.Replacements, services.Effects,
-            services.Triggers, services.Zones, services.EventBus, routeThroughNamedFactories: true, services: services);
-        (zone switch { ZoneType.Battlefield => p.Zones.Battlefield, ZoneType.Library => p.Zones.Library, _ => p.Zones.Hand }).AddCard(card);
-        card.SetZone(zone);
-        return card;
-    }
+    private static Majik.Core.Cards.ICard Put(Player p, string name, ZoneType zone) =>
+        p.Game!.Place(p, p.Game.CreateCard(p, name), zone);
 
     // The bot's pick (the first ranked type): for a choice that hurts, the
     // opponents' most common creature type on the battlefield; otherwise the
@@ -79,8 +71,9 @@ public sealed class ChooseCreatureTypeGuardTests
     [Fact]
     public void Ranked_Hostile_PutsTheOpponentsMostCommonTypeFirst_Friendly_TheChoosersOwn()
     {
-        var alice = new Player("Alice");
-        var bob = new Player("Bob");
+        using var game = new TestGame();
+        var alice = game.Alice;
+        var bob = game.Bob;
         Put(alice, "Grizzly Bears", ZoneType.Battlefield);
         Put(alice, "Grizzly Bears", ZoneType.Battlefield);
         Put(alice, "Grizzly Bears", ZoneType.Hand);
@@ -102,8 +95,9 @@ public sealed class ChooseCreatureTypeGuardTests
     [Fact]
     public void Ranked_Friendly_CountsTheChoosersDeck_WhenNoCreatureIsInHandOrPlay()
     {
-        var alice = new Player("Alice");
-        var bob = new Player("Bob");
+        using var game = new TestGame();
+        var alice = game.Alice;
+        var bob = game.Bob;
         Put(alice, "Llanowar Elves", ZoneType.Hand);
         foreach (var _ in Enumerable.Range(0, 3)) Put(alice, "Grizzly Bears", ZoneType.Library);
 

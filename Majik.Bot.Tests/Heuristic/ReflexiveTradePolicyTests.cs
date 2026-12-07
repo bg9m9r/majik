@@ -7,6 +7,7 @@ using Majik.Core.Cards;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.StateMachine;
 using Majik.Core.Zones;
 using Xunit;
 
@@ -40,7 +41,7 @@ public class ReflexiveTradePolicyTests
     {
         card.ChangeOwner(p);
         card.ChangeController(p);
-        p.Zones.Battlefield.AddCard(card);
+        p.Game!.Place(p, card, ZoneType.Battlefield);
         return card;
     }
 
@@ -48,13 +49,17 @@ public class ReflexiveTradePolicyTests
         (Creature)Put(p, new Creature(name, cost, power, toughness));
 
     /// <summary>Resolves Grist's −2 with <paramref name="agent"/> deciding, as
-    /// the stack does, in a game with no trigger manager: the reflexive trigger
-    /// chooses its target and resolves at once.</summary>
+    /// the stack does, then the reflexive trigger that waits after it
+    /// (CR 603.12). In the end step, so the priority round offers the bot no
+    /// sorcery-speed action of its own.</summary>
     private static async Task ResolveMinusTwo(BotTestScenario s, Planeswalker grist, IPlayerAgent agent)
     {
         var minusTwo = grist.Abilities.OfType<LoyaltyAbility>().Single(a => a.LoyaltyChange == -2);
         var onStack = new ActivatedAbility(source: grist, controller: s.Self, costs: null, effects: minusTwo.Effects);
+        s.Game.SetAgent(s.Self, agent);
         await onStack.ResolveAsync(agent, s.Context);
+        s.Game.SetTurn(s.Self, StepStateType.End);
+        await s.Game.ResolveAsync();
     }
 
     private static Planeswalker Grist(BotTestScenario s) => (Planeswalker)Put(s.Self, GristFactory.Create(s.Self));

@@ -4,6 +4,7 @@ using Majik.Core.Combat;
 using Majik.Core.Players;
 using Majik.Core.StateMachine;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Bot.Tests.Search;
 
@@ -18,8 +19,9 @@ public class SimStateRoundTripTests
     [Fact]
     public void CopyHelpers_PreservePreDeclaredAttack()
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
+        var game = new TestGame();
+        var alice = game.Alice;
+        var bob = game.Bob;
         var players = new[] { alice, bob };
         var resume = new CombatResumeState(new[] { Guid.NewGuid() }, Guid.NewGuid());
 
@@ -39,8 +41,9 @@ public class SimStateRoundTripTests
     [Fact]
     public void Capture_DefaultsPreDeclaredAttack_ToNull()
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
+        var game = new TestGame();
+        var alice = game.Alice;
+        var bob = game.Bob;
 
         var root = SimState.Capture(
             new[] { alice, bob }, alice, 5, PhaseStateType.Combat, bob);

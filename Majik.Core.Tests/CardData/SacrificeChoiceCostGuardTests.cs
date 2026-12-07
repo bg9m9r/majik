@@ -8,6 +8,7 @@ using Majik.Core.Players;
 using Majik.Core.Rules;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -170,18 +171,16 @@ public sealed class SacrificeChoiceCostGuardTests
             var kinds = AWording.Matches(text).Select(m => m.Groups[1].Value).ToList();
             if (another && kinds.Count > 0) continue; // mixed wording: not decidable per card
 
-            var owner = new Player("Alice");
-            var opponent = new Player("Bob");
-            var s = GameServices.Scratch(() => new[] { owner, opponent });
+            using var game = new TestGame();
+            var owner = game.Alice;
+            var s = game.Services;
             Majik.Core.Cards.ICard card;
             try
             {
-                card = DeckCardBuilder.Build(name, owner, Repo, s.Replacements, s.Effects,
-                    s.Triggers, s.Zones, s.EventBus, routeThroughNamedFactories: true, services: s);
+                card = game.Game.CreateCard(owner, name);
             }
             catch (Exception) { continue; }
-            owner.Zones.Library.AddCard(card);
-            card.SetZone(ZoneType.Library);
+            game.Place(owner, card, ZoneType.Library);
             s.Zones.MoveCard(card, ZoneType.Library, ZoneType.Battlefield, owner);
             if (card is not Majik.Core.Cards.Permanent source) continue;
 
@@ -215,21 +214,19 @@ public sealed class SacrificeChoiceCostGuardTests
 
     private static bool CarriesASacrificeChoice(string name)
     {
-        var owner = new Player("Alice");
-        var opponent = new Player("Bob");
-        var s = GameServices.Scratch(() => new[] { owner, opponent });
+        using var game = new TestGame();
+        var owner = game.Alice;
+        var s = game.Services;
         Majik.Core.Cards.ICard card;
         try
         {
-            card = DeckCardBuilder.Build(name, owner, Repo, s.Replacements, s.Effects,
-                s.Triggers, s.Zones, s.EventBus, routeThroughNamedFactories: true, services: s);
+            card = game.Game.CreateCard(owner, name);
         }
         catch (Exception)
         {
             return false;
         }
-        owner.Zones.Library.AddCard(card);
-        card.SetZone(ZoneType.Library);
+        game.Place(owner, card, ZoneType.Library);
         if (AsksOnSomeAbility(card)) return true;
         // Some abilities are registered while the card is on the battlefield.
         s.Zones.MoveCard(card, ZoneType.Library, ZoneType.Battlefield, owner);
