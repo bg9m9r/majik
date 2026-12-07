@@ -222,6 +222,24 @@ public sealed class NamedSpellBlockInAGameTests
         shock.Zone.Should().Be(ZoneType.Hand);
     }
 
+    [Theory]
+    [InlineData("Wedding Announcement", ZoneType.Graveyard)]
+    [InlineData("Wedding Festivity", ZoneType.Hand)]
+    public async Task CabalTherapist_ADoubleFacedCardInHand_HasOnlyItsFrontName(string named, ZoneType expected)
+    {
+        const string wedding = "Wedding Announcement // Wedding Festivity"; // built under the data's joined name
+        var t = LiveTable.Create(
+            new Seat(Battlefield: ["Cabal Therapist", "Memnite"]),
+            new Seat(Hand: [wedding]));
+        var card = t.In(t.Bob, ZoneType.Hand, wedding);
+        t.PreferNames.Add(named);
+        t.PreferTargets.Add(t.Bob.Id);
+
+        await t.RunAsync(_ => null);
+
+        card.Zone.Should().Be(expected, "CR 712.8a: outside the battlefield and stack it has its front face only");
+    }
+
     [Fact]
     public async Task AnointedPeacekeeper_NamingTear_TaxesTearAndTheFusedSpell_NotWear()
     {
@@ -329,5 +347,8 @@ public sealed class NamedSpellBlockInAGameTests
 
         names.Should().NotBeEmpty();
         unnameable.Should().BeEmpty();
+        t.Alice.Zones.Library.GetCards().Concat(t.Alice.Zones.Hand.GetCards())
+            .Where(c => Majik.Core.Cards.CardNames.Of(c).Count > 1 && Majik.Core.Game.SplitCards.For(c) is null)
+            .Should().BeEmpty("only a split card has two names");
     }
 }
