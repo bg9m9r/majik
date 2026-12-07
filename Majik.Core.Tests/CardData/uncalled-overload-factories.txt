@@ -949,7 +949,6 @@ SulfuricVortexFactory
 SulfurousMireFactory
 SunTitanFactory
 SunbeamSpellbombFactory
-SunbondFactory
 SuncleanserFactory
 SunderingTitanFactory
 SundownPassFactory
