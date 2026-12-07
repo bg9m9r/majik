@@ -43,7 +43,10 @@ public static class CurrentTypes
     /// <paramref name="type"/> right now: the layer-computed types for a
     /// permanent on the battlefield, otherwise the card's own (a cast face or an
     /// off-battlefield ability included). The read to use instead of
-    /// <c>card.HasType</c> (#4467).</summary>
+    /// <c>card.HasType</c> (#4467). Off the battlefield no layer-4 effect is
+    /// applied: none is implemented today. One that changes types of cards in
+    /// other zones (CR 611.3, e.g. Conspiracy) belongs here, so every caller
+    /// gets it.</summary>
     public static bool HasType(ICard card, CardType type) =>
         card is Permanent { Zone: ZoneType.Battlefield, ActiveEffects: { } effects } p
             ? effects.EffectiveTypes(p).Contains(type)

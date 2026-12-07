@@ -17,6 +17,9 @@ Each engine project has two tab-separated files, applied by `BannedApiBaselineSu
 - `BannedApiFunnels.tsv` — `symbol, file, reason`: the funnels and layered reads themselves. Add a row only
   for code that is the one way through, with the reason.
 
+No `#pragma`, `[SuppressMessage]`, `NoWarn`, editorconfig severity or generated-code marker may silence a
+ban; `BannedApiBaselineTests.NoBanIsSilencedOutsideTheBaseline` fails on any of them.
+
 ## When the build fails
 
 Use the funnel or layered read the error names. For a card that may not be on the battlefield,
