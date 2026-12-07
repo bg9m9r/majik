@@ -21,16 +21,9 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// ## Implemented (v1)
 /// - Artifact {X}{X} with owner/controller wired.
-/// - <b>ETB trigger</b> (CR 603.6a, CR 122.1g): on entering the
-///   battlefield, places <c>X</c> <see cref="CounterType.Charge"/>
-///   counters on Chalice. X is read from
-///   <see cref="Card.PendingCastX"/>, stamped by
-///   <see cref="Majik.Core.Game.SpellCastFlow"/> at cast time right
-///   after the caster's <c>ChooseXAsync</c>. The stamp is consumed
-///   (cleared) so a later non-cast battlefield entry (blink, copy)
-///   doesn't reuse it — such an entry leaves Chalice with zero charge
-///   counters, matching the printed behaviour for a Chalice that
-///   didn't come in via a real X cast.
+/// - #4050 — the counters it enters with are a replacement (CR 122.6, 614.1c)
+///   that EntersWithCountersBinder registers from the oracle text: it enters
+///   with them, and no player gets priority while it has none.
 /// - <b>Counter-spell triggered ability</b> (CR 603.2, CR 701.5):
 ///   on every <see cref="SpellCastEvent"/>, if the cast spell's mana
 ///   value equals the current charge-counter count on Chalice, the
@@ -52,14 +45,6 @@ namespace Majik.Core.CardData.Factories;
 /// <see cref="Majik.Core.ValueObjects.ManaCost.AddGenericCost"/>) and
 /// is what other spell-MV consumers (Up the Beanstalk, Force of
 /// Negation) already see.
-///
-/// ## Deferred (v1 gaps)
-/// - <b>Strict 122.1g timing</b>: counters should be placed as Chalice
-///   enters (122.1g "with") rather than via an ETB trigger that puts an
-///   ability on the stack. The v1 impl uses an ETB-trigger effect for
-///   the same reason Murktide Regent does — no general 122.1g
-///   replacement-effect surface yet — and the observable end state is
-///   identical for the test matrix here.
 /// </summary>
 [CardName("Chalice of the Void")]
 public static class ChaliceOfTheVoidFactory
@@ -96,38 +81,9 @@ public static class ChaliceOfTheVoidFactory
         card.SetOwner(owner);
         card.SetController(owner);
 
-        // ----------------------------------------------------------------
-        // ETB trigger — CR 603.6a, CR 122.1g.
-        //   "Chalice of the Void enters the battlefield with X charge
-        //    counters on it."
-        // v1 folds 122.1g "as it enters with N counters" into the ETB
-        // trigger effect: read PendingCastX (stamped by SpellCastFlow
-        // right after ChooseXAsync), apply that many Charge counters,
-        // then clear the stamp so re-entries (blink, copy) don't reuse
-        // the value. PendingCastX is null for non-cast entries → 0
-        // counters, matching the printed text.
-        // ----------------------------------------------------------------
-        var etbEffect = new Effect(
-            "Chalice of the Void — enters with X charge counters (CR 122.1g)",
-            () =>
-            {
-                var x = card.PendingCastX ?? 0;
-                if (x > 0)
-                {
-                    card.Counters.Add(CounterType.Charge, x);
-                }
-                card.ClearPendingCastX();
-            });
-
-        var etbTrigger = new TriggeredAbility(
-            source: card,
-            controller: owner,
-            condition: Triggers.OnEnterBattlefieldSelf(card),
-            effects: new IEffect[] { etbEffect },
-            activeZones: new[] { ZoneType.Battlefield });
-
-        card.AddAbility(etbTrigger);
-        triggers?.RegisterTriggeredAbility(etbTrigger);
+        // #4050 — "Chalice of the Void enters the battlefield with X charge counters on it." is a replacement (CR 122.6, 614.1c), registered
+        // from the oracle text by EntersWithCountersBinder: it enters with the
+        // counters, no trigger, no window in which it has none.
 
         // ----------------------------------------------------------------
         // Counter-spell trigger — CR 603.2, CR 701.5.

@@ -133,12 +133,12 @@ public class TheGooseMotherFactoryTests
 
         c.SetOwner(_alice);
         c.SetController(_alice);
-        _alice.Zones.Library.AddCard(c);
-        c.SetZone(ZoneType.Library);
+        _alice.Zones.Stack.AddCard(c);
+        c.SetZone(ZoneType.Stack);
         c.SetPendingCastX(4);
 
         var zones = new ZoneService(eventBus: null, replacements: bus);
-        zones.MoveCard(c, ZoneType.Library, ZoneType.Battlefield, _alice);
+        zones.MoveCard(c, ZoneType.Stack, ZoneType.Battlefield, _alice);
 
         c.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(4,
             "The Goose Mother enters WITH X (=4) +1/+1 counters per CR 614.1d");
@@ -155,12 +155,12 @@ public class TheGooseMotherFactoryTests
 
         c.SetOwner(_alice);
         c.SetController(_alice);
-        _alice.Zones.Library.AddCard(c);
-        c.SetZone(ZoneType.Library);
+        _alice.Zones.Stack.AddCard(c);
+        c.SetZone(ZoneType.Stack);
         // No SetPendingCastX → X defaults to 0.
 
         var zones = new ZoneService(eventBus: null, replacements: bus);
-        zones.MoveCard(c, ZoneType.Library, ZoneType.Battlefield, _alice);
+        zones.MoveCard(c, ZoneType.Stack, ZoneType.Battlefield, _alice);
 
         c.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(0,
             "X = 0 → zero counters placed (enters as base 2/2)");

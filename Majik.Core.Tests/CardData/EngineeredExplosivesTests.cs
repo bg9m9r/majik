@@ -7,6 +7,7 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Costs;
 using Majik.Core.Counters;
 using Majik.Core.Players;
+using Majik.Core.ValueObjects;
 using Majik.Core.Tests.Helpers;
 using Majik.Core.Zones;
 using Xunit;
@@ -86,8 +87,8 @@ public class EngineeredExplosivesTests
         card.Should().BeOfType<Artifact>("Engineered Explosives is an Artifact");
         card.Name.Should().Be("Engineered Explosives");
         card.HasType(CardType.Artifact).Should().BeTrue();
-        card.Abilities.OfType<TriggeredAbility>().Should().HaveCount(1,
-            "Sunburst ETB trigger is surfaced for shape");
+        card.Abilities.OfType<TriggeredAbility>().Should().BeEmpty(
+            "#4050: the counters it enters with are a replacement, not an enters trigger (CR 122.6, 614.1c)");
         card.Abilities.OfType<ActivatedAbility>().Should().HaveCount(1,
             "{2}, Sacrifice: sweep is surfaced for shape");
     }
@@ -97,20 +98,14 @@ public class EngineeredExplosivesTests
     // -----------------------------------------------------------------------
 
     [Fact]
-    public void EngineeredExplosives_EtbTrigger_WithXProvider_AddsXChargeCounters()
+    public void EngineeredExplosives_Sunburst_EntersWithAChargeCounterPerColourSpent()
     {
-        var ee = EngineeredExplosivesFactory.Create(
-            _alice, xValueProvider: () => 2);
-        _alice.Zones.Battlefield.AddCard(ee);
-        ee.SetZone(ZoneType.Battlefield);
-
-        ee.Counters.Count(CounterType.Charge).Should().Be(0);
-
-        var trigger = ee.Abilities.OfType<TriggeredAbility>().Single();
-        foreach (var e in trigger.Effects) e.Execute();
+        var ee = EntersWithCountersHarness.Enter(EngineeredExplosivesFactory.Create(_alice),
+            cast: c => c.SetPendingCastColors(new[] { ManaColor.White, ManaColor.Blue }));
 
         ee.Counters.Count(CounterType.Charge).Should().Be(2,
-            "Sunburst applies X charge counters at v1 (X provider = 2)");
+            "Sunburst: a charge counter for each colour of mana spent to cast it, as it enters (CR 702.44a, 614.1c)");
+        ee.Abilities.OfType<TriggeredAbility>().Should().BeEmpty("#4050: no enters trigger");
     }
 
     // -----------------------------------------------------------------------

@@ -8,7 +8,7 @@ BallLightningFactory.cs	1	acts only on itself (counters, transform, tap, sacrifi
 BarbarianRingFactory.cs	1	sacrifices, exiles or moves itself
 BatterskullFactory.cs	1	acts only on itself (counters, transform, tap, sacrifice, exile)
 BerserkFactory.cs	2	checks a target or another object, not the source
-BlastZoneFactory.cs	2	acts only on itself (counters, transform, tap, sacrifice, exile)
+BlastZoneFactory.cs	1	acts only on itself (counters, transform, tap, sacrifice, exile)
 BloodchiefAscensionFactory.cs	1	puts a quest counter on itself
 BottleGnomesFactory.cs	1	sacrifices, exiles or moves itself
 BraveTheElementsFactory.cs	1	checks a target or another object, not the source
@@ -35,13 +35,12 @@ EnduringCuriosityFactory.cs	1	checks that its own return to the battlefield happ
 EnduringInnocenceFactory.cs	1	checks that its own return to the battlefield happened
 EnduringTenacityFactory.cs	1	checks that its own return to the battlefield happened
 EnduringVitalityFactory.cs	1	checks that its own return to the battlefield happened
-EngineeredExplosivesFactory.cs	1	acts only on itself (counters, transform, tap, sacrifice, exile)
 ExpeditionMapFactory.cs	1	sacrifices, exiles or moves itself
 FearOfTheDarkFactory.cs	1	pumps or grants abilities to itself
 FeloniousRageFactory.cs	1	checks a target or another object, not the source
 FoundryStreetDenizenFactory.cs	1	pumps or grants abilities to itself
 GatewayPlazaFactory.cs	1	sacrifices itself unless paid
-GemstoneMineFactory.cs	2	acts only on itself (counters, transform, tap, sacrifice, exile); sacrifices, exiles or moves itself
+GemstoneMineFactory.cs	1	acts only on itself (counters, transform, tap, sacrifice, exile); sacrifices, exiles or moves itself
 GlimmervoidFactory.cs	1	acts only on itself (counters, transform, tap, sacrifice, exile)
 GlintHawkFactory.cs	1	acts only on itself (counters, transform, tap, sacrifice, exile)
 GlissaSunslayerFactory.cs	1	acts only on itself (counters, transform, tap, sacrifice, exile)
@@ -103,18 +102,15 @@ SelflessSpiritFactory.cs	1	sacrifices, exiles or moves itself
 SenseisDiviningTopFactory.cs	1	sacrifices, exiles or moves itself
 ShefetDunesFactory.cs	1	sacrifices, exiles or moves itself
 ShrineOfBurningRageFactory.cs	1	acts only on itself (counters, transform, tap, sacrifice, exile)
-SigilOfDistinctionFactory.cs	1	acts only on itself (counters, transform, tap, sacrifice, exile)
-SleepCursedFaerieFactory.cs	2	acts only on itself (counters, transform, tap, sacrifice, exile)
+SleepCursedFaerieFactory.cs	1	acts only on itself (counters, transform, tap, sacrifice, exile)
 SojournersCompanionFactory.cs	1	sacrifices, exiles or moves itself
 SolitaryConfinementFactory.cs	1	sacrifices itself unless paid
 SoulGuideLanternFactory.cs	1	sacrifices, exiles or moves itself
 SparkElementalFactory.cs	1	acts only on itself (counters, transform, tap, sacrifice, exile)
-SphereOfTheSunsFactory.cs	1	acts only on itself (counters, transform, tap, sacrifice, exile)
 StormsplitterFactory.cs	2	acts only on itself (counters, transform, tap, sacrifice, exile)
 SunbeamSpellbombFactory.cs	1	sacrifices, exiles or moves itself
 SungoldSentinelFactory.cs	1	pumps or grants abilities to itself
 TamiyoInquisitiveStudentFactory.cs	1	acts only on itself (counters, transform, tap, sacrifice, exile)
-TendoIceBridgeFactory.cs	1	acts only on itself (counters, transform, tap, sacrifice, exile)
 TerrarionFactory.cs	1	sacrifices, exiles or moves itself
 TheStoneBrainFactory.cs	1	sacrifices, exiles or moves itself
 TheUnderworldCookbookFactory.cs	1	sacrifices, exiles or moves itself
@@ -126,11 +122,6 @@ UmezawasJitteFactory.cs	1	acts only on itself (counters, transform, tap, sacrifi
 UnderworldBreachFactory.cs	1	acts only on itself (counters, transform, tap, sacrifice, exile)
 UndyingMaliceFactory.cs	1	checks a target or another object, not the source
 UroTitanFactory.cs	1	acts only on itself (counters, transform, tap, sacrifice, exile)
-VividCragFactory.cs	1	acts only on itself (counters, transform, tap, sacrifice, exile)
-VividCreekFactory.cs	1	acts only on itself (counters, transform, tap, sacrifice, exile)
-VividGroveFactory.cs	1	acts only on itself (counters, transform, tap, sacrifice, exile)
-VividMarshFactory.cs	1	acts only on itself (counters, transform, tap, sacrifice, exile)
-VividMeadowFactory.cs	1	acts only on itself (counters, transform, tap, sacrifice, exile)
 WayfarersBaubleFactory.cs	1	sacrifices, exiles or moves itself
 WeddingAnnouncementFactory.cs	1	acts only on itself (counters, transform, tap, sacrifice, exile)
 WeddingInvitationFactory.cs	1	sacrifices, exiles or moves itself

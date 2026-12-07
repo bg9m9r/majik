@@ -72,8 +72,8 @@ public class EtchedOracleTests
         card.Abilities.OfType<KeywordAbility>()
             .Should().ContainSingle(k => k.Keyword == "Sunburst",
                 "Sunburst keyword marker surfaced");
-        card.Abilities.OfType<TriggeredAbility>().Should().HaveCount(1,
-            "Sunburst ETB trigger is surfaced for shape");
+        card.Abilities.OfType<TriggeredAbility>().Should().BeEmpty(
+            "#4050: the counters it enters with are a replacement, not an enters trigger (CR 122.6, 614.1c)");
         card.Abilities.OfType<ActivatedAbility>().Should().HaveCount(1,
             "{1}, remove four +1/+1 counters: target player draws 3 is surfaced");
     }
@@ -110,17 +110,12 @@ public class EtchedOracleTests
     [Fact]
     public void EtchedOracle_EtbWithThreeColorsPaid_AddsThreePlusOnePlusOneCounters()
     {
-        var eo = EtchedOracleFactory.Create(_alice);
-        _alice.Zones.Battlefield.AddCard(eo);
-        eo.SetZone(ZoneType.Battlefield);
-
-        eo.SetPendingCastColors(new[]
+        var eo = EntersWithCountersHarness.Enter(EtchedOracleFactory.Create(_alice),
+            cast: c => c.SetPendingCastColors(new[]
         {
             ManaColor.White, ManaColor.Blue, ManaColor.Red,
-        });
+        }));
 
-        var etb = eo.Abilities.OfType<TriggeredAbility>().Single();
-        foreach (var e in etb.Effects) e.Execute();
 
         eo.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(3,
             "three colors of mana spent → three +1/+1 counters (CR 702.44a)");
@@ -129,13 +124,9 @@ public class EtchedOracleTests
     [Fact]
     public void EtchedOracle_EtbWithZeroColors_AddsNoCounters()
     {
-        var eo = EtchedOracleFactory.Create(_alice);
-        _alice.Zones.Battlefield.AddCard(eo);
-        eo.SetZone(ZoneType.Battlefield);
-        eo.SetPendingCastColors(Array.Empty<ManaColor>());
+        var eo = EntersWithCountersHarness.Enter(EtchedOracleFactory.Create(_alice),
+            cast: c => c.SetPendingCastColors(Array.Empty<ManaColor>()));
 
-        var etb = eo.Abilities.OfType<TriggeredAbility>().Single();
-        foreach (var e in etb.Effects) e.Execute();
 
         eo.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(0);
     }

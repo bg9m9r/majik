@@ -34,14 +34,9 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// ## Enters with two charge counters (CR 122 / CR 614.1d)
 ///
-/// "enters ... with two charge counters on it" is modelled as an ETB
-/// <see cref="TriggeredAbility"/> placing two <see cref="CounterType.Charge"/>
-/// counters at battlefield entry — same shape <see cref="VividCragFactory"/>
-/// / Sphere of the Suns use. The strict CR 614.1d "enters with N counters"
-/// replacement only carries the +1/+1 channel today
-/// (<see cref="Majik.Core.Effects.EntersWithCountersReplacement"/>), so the
-/// trigger-shape is used for charge counters. The trigger registers with a
-/// live <see cref="TriggerManager"/> when one is supplied.
+/// #4050 — the counters it enters with are a replacement (CR 122.6, 614.1c)
+/// that EntersWithCountersBinder registers from the oracle text: it enters
+/// with them, and no player gets priority while it has none.
 ///
 /// ## {T}: Add {G} (CR 605.1)
 ///
@@ -108,29 +103,9 @@ public static class VividGroveFactory
 
         var land = (Land)CardDefinitionFactory.Build(Definition, owner);
 
-        // ----------------------------------------------------------------
-        // ETB — "enters ... with two charge counters on it." (CR 122 /
-        // CR 614.1d.) Modelled as an ETB TriggeredAbility because
-        // EntersWithCountersReplacement only covers +1/+1 today — same
-        // posture as Vivid Crag / Sphere of the Suns / Blast Zone.
-        // ----------------------------------------------------------------
-        var etbEffect = new Effect(
-            $"{CardName}: enter with {StartingChargeCounters} charge counters",
-            () =>
-            {
-                if (land.Zone != ZoneType.Battlefield) return;
-                land.Counters.Add(CounterType.Charge, StartingChargeCounters);
-            });
-
-        var etbTrigger = new TriggeredAbility(
-            source: land,
-            controller: owner,
-            condition: Triggers.OnEnterBattlefieldSelf(land),
-            effects: new IEffect[] { etbEffect },
-            activeZones: new[] { ZoneType.Battlefield });
-
-        land.AddAbility(etbTrigger);
-        triggers?.RegisterTriggeredAbility(etbTrigger);
+        // #4050 — "enters ... with two charge counters on it." is a replacement (CR 122.6, 614.1c), registered
+        // from the oracle text by EntersWithCountersBinder: it enters with the
+        // counters, no trigger, no window in which it has none.
 
         // ----------------------------------------------------------------
         // {T}: Add {G}. (CR 605.1 — mana ability, no stack.)

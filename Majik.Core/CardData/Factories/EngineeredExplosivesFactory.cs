@@ -24,18 +24,13 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// ## Implemented (v1)
 /// - Artifact {X} with owner/controller wired.
-/// - <b>Sunburst ETB (CR 702.43, approximated)</b>: Engineered
-///   Explosives is a non-creature artifact, so Sunburst yields charge
-///   counters (CR 702.43a). The engine has no per-cast mana-provenance
-///   ledger yet — colors-spent is not tracked. v1 approximation: the
-///   factory accepts a <c>Func&lt;int&gt; xValueProvider</c> that
-///   returns the number of charge counters to apply when the ETB
-///   effect fires. Callers wire this to whatever signal they have for
-///   "X" or "colors spent" (in practice the cast-time printed X value
-///   is the upper bound on colors spent for {X} artifacts). The
-///   single-arg dispatcher path returns 0 — Engineered Explosives
-///   enters with no counters in that shape, matching the "cast for
-///   X=0 with no colored mana" line.
+/// - <b>Sunburst (CR 702.44a; #4050)</b>: a non-creature artifact, so it
+///   enters with a charge counter for each colour of mana spent to cast it
+///   (<see cref="Card.PendingCastColors"/>). A replacement the game's card
+///   builder registers from the oracle text
+///   (<see cref="EntersWithCountersBinder"/> via
+///   <see cref="Majik.Core.Keywords.SunburstFactory.Replacement"/>): it enters
+///   with them, never through a trigger.
 /// - <b>Activated ability (CR 602.1)</b>: {2}, Sacrifice this:
 ///   destroy each nonland permanent across every battlefield whose
 ///   mana value equals the charge counter count on Engineered
@@ -50,11 +45,6 @@ namespace Majik.Core.CardData.Factories;
 ///   battlefield.
 ///
 /// ## Deferred (v1 gaps)
-/// - <b>Sunburst colour-provenance</b>: the engine does not track
-///   which colours of mana paid a spell's cost. Use the
-///   <see cref="Create(Player, Func{int}?)"/>
-///   overload to supply an X-value provider; the printed cast-time X
-///   is the natural upper bound when no colour ledger exists.
 /// - <b>"Each nonland permanent" target/regenerate prompts</b>: v1
 ///   destroys every nonland permanent unconditionally (CR 701.7b —
 ///   "can't be regenerated" rider is implicit at v1 since there's no
@@ -90,10 +80,8 @@ public static class EngineeredExplosivesFactory
         Create(owner, xValueProvider: null, eventBus: effects?.EventBus);
 
     /// <summary>
-    /// Construct Engineered Explosives. When <paramref name="xValueProvider"/>
-    /// is supplied, the Sunburst ETB effect adds that many charge counters
-    /// when executed (callers wire this to the cast-time X value or a
-    /// colour-provenance ledger). The activated ability scans every player's
+    /// Construct Engineered Explosives. <paramref name="xValueProvider"/> is
+    /// unused: its Sunburst counters are the enters replacement (#4050). The activated ability scans every player's
     /// battlefield for nonland permanents with mv = charge count, read from the
     /// live resolution context (<c>ctx.Game.AllPlayers</c>) at resolution — no
     /// captured player resolver, so it is correct on both the shape build and
@@ -123,36 +111,9 @@ public static class EngineeredExplosivesFactory
         card.SetOwner(owner);
         card.SetController(owner);
 
-        // ----------------------------------------------------------------
-        // Sunburst ETB (CR 702.43). Engineered Explosives is a non-creature
-        // permanent → charge counters (CR 702.43a). v1: rely on the caller-
-        // supplied X provider; default to 0 when none was wired (shape-only
-        // path) — matches "cast with X=0, no coloured mana spent".
-        // The ETB effect is exposed as a TriggeredAbility so call sites can
-        // surface it for shape inspection; live ETB-trigger registration is
-        // out of scope for v1 (the printed effect is "enters with N
-        // counters", which is a replacement-style application — engine has
-        // no enters-with-counters primitive yet, see Walking Ballista's
-        // matching deferral).
-        // ----------------------------------------------------------------
-        var etbEffect = new Effect(
-            "Engineered Explosives: enter with X charge counters (Sunburst)",
-            () =>
-            {
-                if (card.Zone != ZoneType.Battlefield) return;
-                var x = xValueProvider?.Invoke() ?? 0;
-                if (x <= 0) return;
-                card.Counters.Add(CounterType.Charge, x);
-            });
-
-        var etbTrigger = new TriggeredAbility(
-            source: card,
-            controller: owner,
-            condition: Triggers.OnEnterBattlefieldSelf(card),
-            effects: new IEffect[] { etbEffect },
-            activeZones: new[] { ZoneType.Battlefield });
-
-        card.AddAbility(etbTrigger);
+        // #4050 — "enters with counters" is a replacement (CR 122.6, 614.1c), registered
+        // from the oracle text by EntersWithCountersBinder: it enters with the
+        // counters, no trigger, no window in which it has none.
 
         // ----------------------------------------------------------------
         // Activated ability (CR 602.1): {2}, Sacrifice this: destroy each

@@ -5,37 +5,35 @@ using Majik.Core.Zones;
 namespace Majik.Core.Effects;
 
 /// <summary>
-/// CR 614.1d — "this permanent enters the battlefield with N counters of a
-/// given kind on it" replacement. Watches the card's own ETB
-/// <see cref="ZoneMoveIntent"/> and queues the counters onto the intent so
-/// <see cref="Services.ZoneService"/> places them as the permanent lands —
-/// the permanent enters WITH the counters (no separate trigger / event after
-/// the fact, so there is never a window where it sits on the battlefield with
-/// the wrong count, and other ETB-counter replacements observe it correctly).
+/// CR 122.6, 614.1c — "this permanent enters with N counters of a given kind on
+/// it" replacement. Watches the card's own entry <see cref="ZoneMoveIntent"/>
+/// and queues the counters onto the intent, so
+/// <see cref="Services.ZoneService"/> places them as the permanent lands: it
+/// enters WITH the counters, and no player gets priority while it has none
+/// (#4050 — never an enters trigger; <c>EntersWithCountersBinder</c> registers
+/// one for every card whose oracle text prints the clause).
 ///
 /// <para>
 /// +1/+1 counters route through the dedicated
 /// <see cref="ZoneMoveIntent.PlusOneCountersOnEnter"/> channel so they keep
 /// participating in P/T layering and Hardened Scales' "+1 more" bump. Every
-/// other counter type (charge, mining, page, …) flows through the generic
-/// <see cref="ZoneMoveIntent.CountersOnEnter"/> bag.
+/// other counter type (charge, mining, time, stun, wish, …) flows through the
+/// generic <see cref="ZoneMoveIntent.CountersOnEnter"/> bag.
 /// </para>
 ///
 /// <para>
-/// Covers fixed loads — Strangleroot Geist (one +1/+1), Triskelion (three),
-/// Spike Feeder (two), Modular inheritance — and dynamic loads via the
-/// <see cref="Func{TResult}"/> count overload: Everflowing Chalice enters with
-/// a charge counter for each time it was multikicked (CR 702.32c), reading
-/// <see cref="Card.TimesKicked"/> at entry. Variable-X variants (Walking
-/// Ballista's {X}) thread <c>ChosenSpellParams.X</c> into a similar dynamic
-/// count.
+/// Counts: fixed (Triskelion, Gemstone Mine, Vivid lands), dynamic via a
+/// <see cref="Func{TResult}"/> (Everflowing Chalice's kicks, Avatar of the
+/// Resolute's count of other creatures), or read off the entry itself
+/// (X of the cast and Sunburst only when it enters from the stack,
+/// CR 107.3m, 702.44a).
 /// </para>
 /// </summary>
 public sealed class EntersWithCountersReplacement : IReplacementEffect<ZoneMoveIntent>
 {
     private readonly ICard _card;
-    private readonly CounterType _type;
-    private readonly Func<int> _amount;
+    private readonly Func<ZoneMoveIntent, CounterType> _type;
+    private readonly Func<ZoneMoveIntent, int> _amount;
 
     /// <summary>
     /// Fixed +1/+1 count — the original shape, preserved so existing callers
@@ -61,6 +59,22 @@ public sealed class EntersWithCountersReplacement : IReplacementEffect<ZoneMoveI
     public EntersWithCountersReplacement(ICard card, CounterType type, Func<int> amount)
     {
         _card = card ?? throw new ArgumentNullException(nameof(card));
+        ArgumentNullException.ThrowIfNull(type);
+        ArgumentNullException.ThrowIfNull(amount);
+        _type = _ => type;
+        _amount = _ => amount();
+    }
+
+    /// <summary>
+    /// #4050 — the kind and the count read off the entry itself (CR 614.1c,
+    /// 614.12): a variable count of the cast ("X", Sunburst) applies only to the
+    /// spell entering as it resolves (<see cref="ZoneMoveIntent.FromZone"/> is
+    /// the stack; CR 107.3m, 702.44a), and Sunburst's kind depends on whether
+    /// the permanent enters as a creature.
+    /// </summary>
+    public EntersWithCountersReplacement(ICard card, Func<ZoneMoveIntent, CounterType> type, Func<ZoneMoveIntent, int> amount)
+    {
+        _card = card ?? throw new ArgumentNullException(nameof(card));
         _type = type ?? throw new ArgumentNullException(nameof(type));
         _amount = amount ?? throw new ArgumentNullException(nameof(amount));
     }
@@ -75,15 +89,16 @@ public sealed class EntersWithCountersReplacement : IReplacementEffect<ZoneMoveI
 
     public ZoneMoveIntent? Replace(ZoneMoveIntent intent, IReadOnlyList<object> history)
     {
-        var n = _amount();
+        var n = _amount(intent);
         if (n <= 0) return intent;
+        var type = _type(intent);
 
         // +1/+1 keeps its dedicated channel (P/T layering + Hardened Scales
         // observation); every other type queues onto the generic bag.
         // Additive — a card stacking two ETB-counter sources of the same type
         // accumulates instead of clobbering.
-        return _type == CounterType.PlusOnePlusOne
+        return type == CounterType.PlusOnePlusOne
             ? intent with { PlusOneCountersOnEnter = intent.PlusOneCountersOnEnter + n }
-            : intent.WithExtraCounter(_type, n);
+            : intent.WithExtraCounter(type, n);
     }
 }
