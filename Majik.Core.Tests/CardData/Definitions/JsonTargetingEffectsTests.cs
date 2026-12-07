@@ -160,6 +160,7 @@ public class JsonTargetingEffectsTests
     {
         var boseiju = _game.Place(_alice, "Boseiju, Who Endures", ZoneType.Hand);
         var destroy = boseiju.Abilities.OfType<ActivatedAbility>().Single();
+        _game.Script(_bob).QueueYesNo(true); // "that player may search"
 
         var victim = OnBattlefield(new Artifact("Doomed Relic", "{2}"), _bob);
         var bystander = OnBattlefield(new Artifact("Safe Relic", "{2}"), _bob);
@@ -176,6 +177,7 @@ public class JsonTargetingEffectsTests
     {
         var boseiju = _game.Place(_alice, "Boseiju, Who Endures", ZoneType.Hand);
         var destroy = boseiju.Abilities.OfType<ActivatedAbility>().Single();
+        _game.Script(_bob).QueueYesNo(true); // "that player may search"
 
         // A nonbasic land is a legal target for the artifact/enchantment/
         // nonbasic-land filter.
@@ -221,6 +223,7 @@ public class JsonTargetingEffectsTests
     {
         var boseiju = _game.Place(_alice, "Boseiju, Who Endures", ZoneType.Hand);
         var destroy = boseiju.Abilities.OfType<ActivatedAbility>().Single();
+        _game.Script(_bob).QueueYesNo(true); // "that player may search"
 
         var nonbasic = OnBattlefield(new Land("Mishra's Factory", null, null), _bob);
         // Bob has a basic Forest he can fetch; his plain scripted seat takes the
@@ -245,6 +248,7 @@ public class JsonTargetingEffectsTests
         // ARTIFACT still lets THAT opponent search.
         var boseiju = _game.Place(_alice, "Boseiju, Who Endures", ZoneType.Hand);
         var destroy = boseiju.Abilities.OfType<ActivatedAbility>().Single();
+        _game.Script(_bob).QueueYesNo(true); // "that player may search"
 
         var relic = OnBattlefield(new Artifact("Doomed Relic", "{2}"), _bob);
         var island = BasicInLibrary("Island", CardSubtype.Island, _bob);
@@ -252,11 +256,8 @@ public class JsonTargetingEffectsTests
         await ActivateAndResolve(destroy, relic);
 
         relic.Zone.Should().Be(ZoneType.Graveyard);
-        ExpectedFailure.Because(4705, () =>
-        {
-            _bob.Zones.Battlefield.GetCards().Should().Contain(island,
-                "the affected player searches even when the destroyed permanent was the artifact");
-        });
+        _bob.Zones.Battlefield.GetCards().Should().Contain(island,
+            "the affected player searches even when the destroyed permanent was the artifact");
     }
 
     [Fact]
@@ -267,6 +268,7 @@ public class JsonTargetingEffectsTests
         // filter keys on the basic land-type SUBTYPE, not the Basic supertype.
         var boseiju = _game.Place(_alice, "Boseiju, Who Endures", ZoneType.Hand);
         var destroy = boseiju.Abilities.OfType<ActivatedAbility>().Single();
+        _game.Script(_bob).QueueYesNo(true); // "that player may search"
 
         var nonbasic = OnBattlefield(new Land("Mishra's Factory", null, null), _bob);
         var dual = new Land("Forest Plains Dual", null, new[] { CardSubtype.Forest, CardSubtype.Plains })
@@ -286,6 +288,7 @@ public class JsonTargetingEffectsTests
     {
         var boseiju = _game.Place(_alice, "Boseiju, Who Endures", ZoneType.Hand);
         var destroy = boseiju.Abilities.OfType<ActivatedAbility>().Single();
+        _game.Script(_bob).QueueYesNo(true); // "that player may search"
 
         var nonbasic = OnBattlefield(new Land("Mishra's Factory", null, null), _bob);
         // Bob's library holds only a non-matching card — the search finds

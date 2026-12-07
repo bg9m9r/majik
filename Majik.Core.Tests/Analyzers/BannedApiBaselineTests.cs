@@ -67,14 +67,14 @@ public sealed class BannedApiBaselineTests
             ["Creature.BasePower"] = 21,
             ["Creature.BaseToughness"] = 15,
             // Printed types
-            ["ICard.HasType(CardType)"] = 1091,
+            ["ICard.HasType(CardType)"] = 1080,
             ["Card.HasType(CardType)"] = 547,
             ["ICard.HasSubtype(CardSubtype)"] = 217,
             ["Card.HasSubtype(CardSubtype)"] = 135,
             ["ICard.CardTypes"] = 13,
             ["Card.CardTypes"] = 2,
             ["Card.PrintedCardTypes"] = 3,
-            ["ICard.Subtypes"] = 6,
+            ["ICard.Subtypes"] = 5,
             ["Card.Subtypes"] = 25,
             ["Card.PrintedSubtypes"] = 6,
             // Class type tests
