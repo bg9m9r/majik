@@ -304,7 +304,9 @@ public sealed class GameDriver
     /// </summary>
     private IDisposable EnterRunScope()
     {
-        var idSource = DeterministicIdScope.Current ?? _idSource;
+        // #4757 — a simulated copy mints its own ids, never those of the game
+        // whose flow it is run on.
+        var idSource = _game?.CopyIdSource ?? DeterministicIdScope.Current ?? _idSource;
         if (_game is not null)
         {
             _game.StartWith(idSource);

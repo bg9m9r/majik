@@ -1,4 +1,5 @@
 using System.Reflection;
+using System.Reflection.Emit;
 using FluentAssertions;
 using Majik.Core.CardData;
 using Majik.Core.CardData.Factories;
@@ -155,6 +156,17 @@ public sealed class CastingRestrictionWiringGuardTests
         static Type Outermost(Type t) => t.DeclaringType is { } d ? Outermost(d) : t;
     }
 
+    // A property: the class is scanned by a field initialiser above this line.
+    private static Dictionary<short, OpCode> OpCodesByValue => Il.ByValue;
+
+    private static class Il
+    {
+        public static readonly Dictionary<short, OpCode> ByValue = typeof(OpCodes)
+            .GetFields(BindingFlags.Public | BindingFlags.Static)
+            .Select(f => (OpCode)f.GetValue(null)!)
+            .ToDictionary(o => o.Value);
+    }
+
     private static IEnumerable<MethodBase> Calls(Type type)
     {
         const BindingFlags all = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
@@ -162,13 +174,27 @@ public sealed class CastingRestrictionWiringGuardTests
         {
             var il = method.GetMethodBody()?.GetILAsByteArray();
             if (il is null) continue;
-            for (var i = 0; i + 4 < il.Length; i++)
+            // Instruction by instruction: a byte that only looks like a call (part
+            // of another instruction's operand) resolved to whatever method had
+            // that token, and so changed with every member added to the assembly.
+            for (var i = 0; i < il.Length;)
             {
-                if (il[i] is not (0x28 or 0x6F or 0x73)) continue; // call, callvirt, newobj
+                var code = il[i] == 0xFE ? OpCodesByValue[unchecked((short)(0xFE00 | il[i + 1]))] : OpCodesByValue[il[i]];
+                var operand = i + code.Size;
+                i = operand + code.OperandType switch
+                {
+                    OperandType.InlineNone => 0,
+                    OperandType.ShortInlineBrTarget or OperandType.ShortInlineI or OperandType.ShortInlineVar => 1,
+                    OperandType.InlineVar => 2,
+                    OperandType.InlineI8 or OperandType.InlineR => 8,
+                    OperandType.InlineSwitch => 4 + 4 * BitConverter.ToInt32(il, operand),
+                    _ => 4,
+                };
+                if (code != OpCodes.Call && code != OpCodes.Callvirt && code != OpCodes.Newobj) continue;
                 MethodBase? target = null;
                 try
                 {
-                    target = method.Module.ResolveMethod(BitConverter.ToInt32(il, i + 1),
+                    target = method.Module.ResolveMethod(BitConverter.ToInt32(il, operand),
                         type.IsGenericType ? type.GetGenericArguments() : null,
                         method.IsGenericMethod ? method.GetGenericArguments() : null);
                 }

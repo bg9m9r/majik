@@ -75,22 +75,44 @@ public static class GameBuilder
     {
         ArgumentNullException.ThrowIfNull(players);
 
+        // #4757 — the copy's own id sequence and clock. A copy is made on the
+        // flow of the game it copies (the bot is asked for a decision inside
+        // the live run), where that game's are the ambient ones.
+        var source = players.Select(p => p.Game).FirstOrDefault(g => g is not null);
+        var ids = (source?.IdSource ?? DeterministicIdScope.Current) is DeterministicIdSource theirs
+            ? theirs.ForACopy()
+            : DeterministicIdSource.ForACopyOfNoSource();
+        var clock = (source?.Clock ?? LogicalClockScope.Current) is LogicalClock running
+            ? running.ForACopy()
+            : new LogicalClock();
+
+        // CR 601.3 — the casting restrictions the copy starts from are those of
+        // the game running here, read before the copy's own stores are the
+        // ambient ones (#4441).
+        var casting = Majik.Core.Rules.CastingRestrictions.Running;
+
         // Composed BEFORE the players are copied: every service the copied
         // behaviour captured becomes the copy's own.
         IReadOnlyList<Player> copies = [];
         var services = ComposeServices(() => copies, cards);
-        var state = GameStateCloner.Clone(players, liveStack, liveTurnState, new SimServices(services));
+        // Everything ambient is the copy's while it is made: a copied card
+        // that is given an id, a timestamp or "the game's" service as it is
+        // built or placed takes the copy's, and the source game's id sequence,
+        // clock and layer caches are not touched.
+        using var scope = new CompositeScope(
+            services.Registries.Install(), LogicalClockScope.Push(clock), DeterministicIdScope.Push(ids));
+        var state = GameStateCloner.Clone(players, liveStack, liveTurnState, new SimServices(services), casting);
         copies = state.Players;
         // #4001 — seated, so an effect resolving in the copy reads the copy's
         // services (ResolvingGame), never the live game's.
-        var game = new Game(state.Players, services, OptionsForACopy(players));
+        var game = Game.ForACopy(state.Players, services, OptionsForACopy(players), clock, ids);
         // CR 608.2h — what the source game remembers of objects that are gone.
         foreach (var memory in players.Select(p => p.Memory).Distinct())
-            game.Memory.CopyFrom(memory, state.CardMap, state.PlayerMap);
+            game.Memory.CopyFrom(memory, state.CopyOf, state.PlayerMap);
         // CR 607.2a — and what each object has exiled.
         foreach (var links in players.Select(p => p.ExileLinks).Distinct())
             game.ExileLinks.CopyFrom(links, state.CardMap);
-        CarryLifeReplacements(players, services.Replacements);
+        CarryLifeReplacements(players, services.Replacements, state.Rebinder);
         return (game, state);
     }
 
@@ -125,16 +147,23 @@ public static class GameBuilder
     /// a permanent, "your opponents can't gain life this turn") hold in the
     /// copy too: the copy's permanents don't make their own (their
     /// while-on-battlefield registrations close over the source game), so the
-    /// source's are carried over. They match players by id or cover all.
+    /// source's are carried over, each as the copy's own effect (#4757): its
+    /// source is the copy's permanent and what it reads is the copy's, so it
+    /// ends when that permanent leaves in the copy and never reads or touches
+    /// the source game. They match players by id or cover all.
     /// </summary>
-    private static void CarryLifeReplacements(IReadOnlyList<Player> sources, ReplacementBus copy)
+    private static void CarryLifeReplacements(IReadOnlyList<Player> sources, ReplacementBus copy, SimRebinder rebinder)
     {
         if (sources.Select(p => p.Replacements).FirstOrDefault(b => b is not null) is not { } source)
             return;
-        foreach (var effect in source.Registered<LifeGainIntent>())
-            copy.Register(effect);
-        foreach (var effect in source.Registered<LifeLossIntent>())
-            copy.Register(effect);
+        Carry<LifeGainIntent>();
+        Carry<LifeLossIntent>();
+
+        void Carry<TIntent>() where TIntent : class
+        {
+            foreach (var effect in source.Registered<TIntent>())
+                copy.Register((IReplacementEffect<TIntent>)rebinder.Rebind(effect)!);
+        }
     }
 
     /// <summary>One set of services, wired to each other.</summary>
