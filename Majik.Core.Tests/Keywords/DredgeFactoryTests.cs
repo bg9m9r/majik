@@ -8,6 +8,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Keywords;
 
@@ -32,7 +33,8 @@ namespace Majik.Core.Tests.Keywords;
 /// </summary>
 public class DredgeFactoryTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     // -----------------------------------------------------------------------
     // Shape — KeywordAbility marker
@@ -100,7 +102,7 @@ public class DredgeFactoryTests
     [Fact]
     public async Task Dredge_AgentYes_MillsN_ReturnsSourceToHand_CancelsDraw()
     {
-        var bus = new ReplacementBus();
+        var bus = _game.Services.Replacements;
         _alice.AttachReplacementBus(bus);
 
         var imp = MakeCardInGraveyard("Stinkweed Imp");
@@ -140,7 +142,7 @@ public class DredgeFactoryTests
     [Fact]
     public void Dredge_AgentNo_DrawResolvesNormally()
     {
-        var bus = new ReplacementBus();
+        var bus = _game.Services.Replacements;
         _alice.AttachReplacementBus(bus);
 
         var imp = MakeCardInGraveyard("Stinkweed Imp");
@@ -175,7 +177,7 @@ public class DredgeFactoryTests
     [Fact]
     public void Dredge_LibraryFewerThanN_OfferGated_AgentNotPrompted()
     {
-        var bus = new ReplacementBus();
+        var bus = _game.Services.Replacements;
         _alice.AttachReplacementBus(bus);
 
         var imp = MakeCardInGraveyard("Stinkweed Imp");
@@ -208,7 +210,7 @@ public class DredgeFactoryTests
     [Fact]
     public void Dredge_SourceNotInGraveyard_ReplacementDoesNotApply()
     {
-        var bus = new ReplacementBus();
+        var bus = _game.Services.Replacements;
         _alice.AttachReplacementBus(bus);
 
         var imp = MakeCardInGraveyard("Stinkweed Imp");
@@ -217,9 +219,7 @@ public class DredgeFactoryTests
         FillLibrary(_alice, 8);
 
         // Move the source out of graveyard (e.g. exiled / reanimated).
-        _alice.Zones.Graveyard.RemoveCard(imp);
-        _alice.Zones.Exile.AddCard(imp);
-        imp.SetZone(ZoneType.Exile);
+        _game.Services.Zones.MoveCard(imp, ZoneType.Graveyard, ZoneType.Exile);
 
         var agent = new ScriptedAgent();
         AgentRegistry.Set(_alice, agent);
@@ -246,7 +246,7 @@ public class DredgeFactoryTests
         // passes; the mill empties the library completely. Subsequent
         // draws would fire the empty-library loss flag but Dredge
         // consumed THIS draw so the flag stays clear.
-        var bus = new ReplacementBus();
+        var bus = _game.Services.Replacements;
         _alice.AttachReplacementBus(bus);
 
         var imp = MakeCardInGraveyard("Stinkweed Imp");
@@ -273,7 +273,7 @@ public class DredgeFactoryTests
     [Fact]
     public void Dredge_NoAgent_DefaultsToStraightDraw()
     {
-        var bus = new ReplacementBus();
+        var bus = _game.Services.Replacements;
         _alice.AttachReplacementBus(bus);
 
         var imp = MakeCardInGraveyard("Stinkweed Imp");
@@ -296,7 +296,7 @@ public class DredgeFactoryTests
     [Fact]
     public async Task Dredge_Async_AgentYes_MillsN_ReturnsSourceToHand_CancelsDraw()
     {
-        var bus = new ReplacementBus();
+        var bus = _game.Services.Replacements;
         _alice.AttachReplacementBus(bus);
 
         var imp = MakeCardInGraveyard("Stinkweed Imp");
@@ -317,7 +317,7 @@ public class DredgeFactoryTests
     [Fact]
     public async Task Dredge_Async_GenuinelyAwaitsHuman_NoSyncBridge()
     {
-        var bus = new ReplacementBus();
+        var bus = _game.Services.Replacements;
         _alice.AttachReplacementBus(bus);
 
         var imp = MakeCardInGraveyard("Stinkweed Imp");
@@ -349,20 +349,18 @@ public class DredgeFactoryTests
     {
         var card = new Card(name, "{1}{B}");
         card.SetOwner(_alice);
-        _alice.Zones.Graveyard.AddCard(card);
-        card.SetZone(ZoneType.Graveyard);
+        _game.Place(_alice, card, ZoneType.Graveyard);
         return card;
     }
 
-    private static List<Card> FillLibrary(Player p, int count)
+    private List<Card> FillLibrary(Player p, int count)
     {
         var made = new List<Card>(count);
         for (int i = 0; i < count; i++)
         {
             var c = new Card($"Lib-{i}", "{0}");
             c.SetOwner(p);
-            p.Zones.Library.AddCard(c);
-            c.SetZone(ZoneType.Library);
+            _game.Place(p, c, ZoneType.Library);
             made.Add(c);
         }
         return made;

@@ -9,6 +9,7 @@ using Majik.Core.Players;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Keywords;
 
@@ -35,7 +36,8 @@ namespace Majik.Core.Tests.Keywords;
 /// </summary>
 public class TypedCyclingFactoryTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     // -----------------------------------------------------------------------
     // Shape — KeywordAbility markers + activated-ability cost stack
@@ -94,13 +96,11 @@ public class TypedCyclingFactoryTests
             supertypes: new[] { CardSupertype.Basic },
             subtypes: new[] { CardSubtype.Forest });
         forest.SetOwner(_alice);
-        _alice.Zones.Library.AddCard(forest);
-        forest.SetZone(ZoneType.Library);
+        _game.Place(_alice, forest, ZoneType.Library);
 
         var noise = new Instant("Lightning Bolt", "{R}");
         noise.SetOwner(_alice);
-        _alice.Zones.Library.AddCard(noise);
-        noise.SetZone(ZoneType.Library);
+        _game.Place(_alice, noise, ZoneType.Library);
 
         var card = MakeCardInHand("Generous Ent");
         _alice.AddManaToPool(ManaCost.Parse("G"));
@@ -134,8 +134,7 @@ public class TypedCyclingFactoryTests
         // Library has only a non-Forest card.
         var noise = new Instant("Lightning Bolt", "{R}");
         noise.SetOwner(_alice);
-        _alice.Zones.Library.AddCard(noise);
-        noise.SetZone(ZoneType.Library);
+        _game.Place(_alice, noise, ZoneType.Library);
 
         var card = MakeCardInHand("Generous Ent");
 
@@ -166,13 +165,12 @@ public class TypedCyclingFactoryTests
             supertypes: new[] { CardSupertype.Basic },
             subtypes: new[] { CardSubtype.Forest });
         forest.SetOwner(_alice);
-        _alice.Zones.Library.AddCard(forest);
-        forest.SetZone(ZoneType.Library);
+        _game.Place(_alice, forest, ZoneType.Library);
 
         var card = MakeCardInHand("Generous Ent");
         _alice.AddManaToPool(ManaCost.Parse("G"));
 
-        var bus = new EventBus();
+        var bus = _game.Services.EventBus;
         CardCycledEvent? captured = null;
         bus.Subscribe<CardCycledEvent>(e => captured = e);
 
@@ -218,8 +216,7 @@ public class TypedCyclingFactoryTests
             supertypes: new[] { CardSupertype.Basic },
             subtypes: new[] { CardSubtype.Forest });
         forest.SetOwner(_alice);
-        _alice.Zones.Library.AddCard(forest);
-        forest.SetZone(ZoneType.Library);
+        _game.Place(_alice, forest, ZoneType.Library);
 
         var pick = TypedCyclingFactory.TutorTypedCard(
             owner: _alice,
@@ -247,10 +244,8 @@ public class TypedCyclingFactoryTests
             subtypes: new[] { CardSubtype.Forest });
         forestA.SetOwner(_alice);
         forestB.SetOwner(_alice);
-        _alice.Zones.Library.AddCard(forestA); // first match
-        forestA.SetZone(ZoneType.Library);
-        _alice.Zones.Library.AddCard(forestB); // second match
-        forestB.SetZone(ZoneType.Library);
+        _game.Place(_alice, forestA, ZoneType.Library); // first match
+        _game.Place(_alice, forestB, ZoneType.Library); // second match
 
         var ctxAgent = new ScriptedLibraryPickAgent(forestB); // NON-first
         var ctx = ResolutionContext.For(
@@ -285,8 +280,7 @@ public class TypedCyclingFactoryTests
     {
         var noise = new Instant("Lightning Bolt", "{R}");
         noise.SetOwner(_alice);
-        _alice.Zones.Library.AddCard(noise);
-        noise.SetZone(ZoneType.Library);
+        _game.Place(_alice, noise, ZoneType.Library);
 
         var pick = TypedCyclingFactory.TutorTypedCard(
             owner: _alice,
@@ -379,8 +373,7 @@ public class TypedCyclingFactoryTests
     {
         var card = new Card(name, "{5}{G}");
         card.SetOwner(_alice);
-        _alice.Zones.Hand.AddCard(card);
-        card.SetZone(ZoneType.Hand);
+        _game.Place(_alice, card, ZoneType.Hand);
         return card;
     }
 

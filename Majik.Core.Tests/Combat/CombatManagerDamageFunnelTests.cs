@@ -5,6 +5,7 @@ using Majik.Core.Combat;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Combat;
 
@@ -14,11 +15,13 @@ namespace Majik.Core.Tests.Combat;
 /// </summary>
 public sealed class CombatManagerDamageFunnelTests
 {
+    private readonly TestGame _game = new();
+
     [Fact]
     public void LifelinkAndDeathtouch_ApplyToDamageTheCombatManagerDeals()
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
+        var alice = _game.Alice;
+        var bob = _game.Bob;
         var attacker = Creature("Attacker", alice, 2, 2, "Lifelink", "Deathtouch");
         var blocker = Creature("Blocker", bob, 1, 5);
         var combat = new CombatManager();
@@ -33,12 +36,12 @@ public sealed class CombatManagerDamageFunnelTests
         alice.LifeTotal.Should().Be(22);
     }
 
-    private static Creature Creature(string name, Player owner, int power, int toughness, params string[] keywords)
+    private Creature Creature(string name, Player owner, int power, int toughness, params string[] keywords)
     {
         var creature = new Creature(name, "1", power, toughness);
         creature.SetOwner(owner);
         creature.SetController(owner);
-        creature.SetZone(ZoneType.Battlefield);
+        _game.Place(owner, creature);
         creature.HasSummoningSickness = false;
         foreach (var keyword in keywords) creature.AddAbility(new KeywordAbility(keyword, creature, owner));
         return creature;

@@ -4,16 +4,18 @@ using Majik.Core.Keywords;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 public class MillActionTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     [Fact]
     public void Apply_MillsTopN_LeavingRemainder()
     {
         var cards = new[] { Card("A"), Card("B"), Card("C"), Card("D"), Card("E") };
-        foreach (var c in cards) { _alice.Zones.Library.AddCard(c); c.SetZone(ZoneType.Library); }
+        foreach (var c in cards) { _game.Place(_alice, c, ZoneType.Library); }
 
         var milled = MillAction.Apply(_alice, 3);
 
@@ -26,7 +28,7 @@ public class MillActionTests
     public void Apply_CountExceedsLibrary_MillsAllRemaining()
     {
         var cards = new[] { Card("A"), Card("B") };
-        foreach (var c in cards) { _alice.Zones.Library.AddCard(c); c.SetZone(ZoneType.Library); }
+        foreach (var c in cards) { _game.Place(_alice, c, ZoneType.Library); }
 
         var milled = MillAction.Apply(_alice, 5);
 
@@ -39,7 +41,7 @@ public class MillActionTests
     public void Apply_Zero_IsNoOp()
     {
         var a = Card("A");
-        _alice.Zones.Library.AddCard(a); a.SetZone(ZoneType.Library);
+        _game.Place(_alice, a, ZoneType.Library); 
 
         var milled = MillAction.Apply(_alice, 0);
 
@@ -52,7 +54,7 @@ public class MillActionTests
     public void Apply_Negative_IsNoOp()
     {
         var a = Card("A");
-        _alice.Zones.Library.AddCard(a); a.SetZone(ZoneType.Library);
+        _game.Place(_alice, a, ZoneType.Library); 
 
         var milled = MillAction.Apply(_alice, -3);
 

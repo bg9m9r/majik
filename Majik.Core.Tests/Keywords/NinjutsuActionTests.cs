@@ -5,6 +5,7 @@ using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
 using Creature = Majik.Core.Cards.Creature;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Keywords;
 
@@ -15,16 +16,16 @@ namespace Majik.Core.Tests.Keywords;
 /// </summary>
 public class NinjutsuActionTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     private CombatManager StartCombatWithUnblockedAttacker(Creature attacker)
     {
         attacker.SetOwner(_alice);
         attacker.SetController(_alice);
-        attacker.SetZone(ZoneType.Battlefield);
         attacker.HasSummoningSickness = false;
-        _alice.Zones.Battlefield.AddCard(attacker);
+        _game.Place(_alice, attacker);
 
         var combat = new CombatManager();
         combat.StartCombat(_alice);
@@ -48,8 +49,7 @@ public class NinjutsuActionTests
             Owner = _alice,
             Controller = _alice,
         };
-        ninja.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(ninja);
+        _game.Place(_alice, ninja, ZoneType.Hand);
 
         NinjutsuAction.CanExecute(ninja, _alice, combat).Should().BeTrue();
 
@@ -81,8 +81,7 @@ public class NinjutsuActionTests
         combat.StartCombat(_alice);
 
         var ninja = new Creature("Ninja", "{1}{U}", 2, 2) { Owner = _alice, Controller = _alice };
-        ninja.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(ninja);
+        _game.Place(_alice, ninja, ZoneType.Hand);
 
         NinjutsuAction.CanExecute(ninja, _alice, combat).Should().BeFalse();
         NinjutsuAction.Execute(ninja, _alice, combat).Should().BeNull();
@@ -96,8 +95,7 @@ public class NinjutsuActionTests
         var combat = StartCombatWithUnblockedAttacker(attacker);
 
         var ninja = new Creature("Ninja", "{1}{U}", 2, 2) { Owner = _alice, Controller = _alice };
-        ninja.SetZone(ZoneType.Battlefield); // already on the battlefield, not in hand
-        _alice.Zones.Battlefield.AddCard(ninja);
+        _game.Place(_alice, ninja);
 
         NinjutsuAction.CanExecute(ninja, _alice, combat).Should().BeFalse();
     }
@@ -110,8 +108,7 @@ public class NinjutsuActionTests
 
         // Block the attacker — it is no longer "unblocked".
         var blocker = new Creature("Wall", "{0}", 0, 4) { Owner = _bob, Controller = _bob };
-        blocker.SetZone(ZoneType.Battlefield);
-        _bob.Zones.Battlefield.AddCard(blocker);
+        _game.Place(_bob, blocker);
         var attackerEntry = combat.CurrentCombat!.Attackers
             .Single(a => ReferenceEquals(a.Creature, attacker));
         combat.DeclareBlockers(_bob, new[]
@@ -123,8 +120,7 @@ public class NinjutsuActionTests
             "the only attacker is now blocked");
 
         var ninja = new Creature("Ninja", "{1}{U}", 2, 2) { Owner = _alice, Controller = _alice };
-        ninja.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(ninja);
+        _game.Place(_alice, ninja, ZoneType.Hand);
 
         NinjutsuAction.CanExecute(ninja, _alice, combat).Should().BeFalse();
     }
