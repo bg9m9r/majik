@@ -21,7 +21,8 @@ namespace Majik.Core.Tests.CardData;
 /// search belongs to the target's controller whatever the target's type, and
 /// follows the removal even when the permanent is not destroyed (CR 608.2c).
 /// <see cref="EveryPlayableCardWithTheRider_IsProvedHere"/> keeps the list of
-/// cards complete.
+/// cards complete, and each listed card must shuffle with the reason
+/// <see cref="LandSearchRider"/> gives, so a card with a search of its own fails.
 /// </summary>
 public sealed class RemovedPermanentSearchTests
 {
@@ -76,16 +77,16 @@ public sealed class RemovedPermanentSearchTests
     public void EveryPlayableCardWithTheRider_IsProvedHere()
     {
         using var game = new TestGame();
+        // A double-faced card's text is on its faces; it is built by its front face's name.
         var playable = EmbeddedCardRepository.Shared.Search(null, implementedOnly: false, int.MaxValue)
-            .Where(e => RiderText.IsMatch(e.OracleText ?? ""))
-            .Select(e => e.Name)
+            .Where(e => e.Faces.Select(f => f.OracleText).Prepend(e.OracleText).Any(t => RiderText.IsMatch(t ?? "")))
+            .Select(e => e.Name.Split(" // ")[0])
+            .Distinct(StringComparer.Ordinal)
             .Where(name => CardImplementation.IsPlayable(game.Game.CreateCard(game.Alice, name), out _))
             .Order(StringComparer.Ordinal)
             .ToList();
 
-        // The card data holds no text for a double-faced card, so Sundering
-        // Eruption is proved here but cannot be found by its text.
-        playable.Should().BeEquivalentTo(Cards.Keys.Except(["Sundering Eruption"]).Append("Settle the Wreckage"),
+        playable.Should().BeEquivalentTo(Cards.Keys.Append("Settle the Wreckage"),
             "each playable card with the rider is proved in a game here (Settle the Wreckage: the player is "
             + "its target, not a removed permanent's controller; SettleTheWreckageTests)");
     }
@@ -100,8 +101,12 @@ public sealed class RemovedPermanentSearchTests
         var searcher = Seat(game, game.Bob, accept: true);
         searcher.PaysLife = true; // a found Stomping Ground enters untapped
         var target = game.Place(game.Bob, targetName);
+        var shuffles = game.Record<LibraryShuffledEvent>();
 
         await UseOn(game, cardName, rider, target);
+
+        shuffles.Should().ContainSingle().Which.Reason.Should().Be($"search:{cardName}",
+            "the search is LandSearchRider's, not one of the card's own");
 
         var indestructible = targetName.StartsWith("Darksteel", StringComparison.Ordinal);
         target.Zone.Should().Be(
@@ -131,6 +136,40 @@ public sealed class RemovedPermanentSearchTests
         searcher.Offered.Should().BeEmpty();
         shuffles.Should().BeEmpty("CR 701.24: no search, no shuffle");
         game.Bob.Zones.Library.GetCards().Select(c => c.Name).Should().Equal("Swamp", "Mountain");
+    }
+
+    [Theory]
+    [InlineData(Boseiju)]
+    [InlineData("Magmatic Hellkite")]
+    public async Task ASearcherMayFindNothing_AndStillShuffles(string cardName)
+    {
+        var rider = Cards[cardName];
+        using var game = new TestGame(bob: new(Deck: ["Swamp"]));
+        var searcher = Seat(game, game.Bob, accept: true);
+        searcher.FindsNothing = true;
+        var shuffles = game.Record<LibraryShuffledEvent>();
+
+        await UseOn(game, cardName, rider, game.Place(game.Bob, rider.Targets[0]));
+
+        searcher.Offered.Should().ContainSingle().Which.Should().Equal("Swamp");
+        shuffles.Should().ContainSingle("CR 701.23b: the library was searched, so it is shuffled");
+        game.Bob.Zones.Library.GetCards().Select(c => c.Name).Should().Equal("Swamp");
+    }
+
+    [Fact]
+    public async Task TheController_NotTheOwner_Searches()
+    {
+        using var game = new TestGame(alice: new(Deck: ["Island"]), bob: new(Deck: ["Swamp"]));
+        var searcher = Seat(game, game.Bob, accept: true);
+        // Alice's land under Bob's control: it stays in Alice's battlefield list.
+        var stolen = game.Place(game.Alice, "Underground Mortuary");
+        stolen.ChangeController(game.Bob);
+
+        await UseOn(game, "Ghost Quarter", Cards["Ghost Quarter"], stolen);
+
+        game.Alice.Zones.Graveyard.GetCards().Should().Contain(stolen);
+        searcher.Asked.Should().Be(1, "CR 608.2h: \"its controller\" as it was destroyed, not its owner");
+        game.Bob.Zones.Battlefield.GetCards().Select(c => c.Name).Should().Equal("Swamp");
     }
 
     [Fact]
@@ -226,6 +265,8 @@ public sealed class RemovedPermanentSearchTests
                 ? await game.CastAsync(game.Alice, card)
                 : await game.ActivateAsync(game.Alice, TargetedAbility(card));
             ok.Should().BeTrue();
+            if (rider.Use == Use.Ability)
+                card.Zone.Should().Be(ZoneType.Graveyard, "CR 602.2b: the sacrifice is a cost, paid before it resolves");
         }
 
         await game.ResolveAsync();
@@ -245,6 +286,7 @@ public sealed class RemovedPermanentSearchTests
         public List<string[]> Offered { get; } = [];
         public bool PaysLife { get; set; }
         public ICard? Target { get; set; }
+        public bool FindsNothing { get; set; }
 
         public override Task<IReadOnlyList<object>> ChooseTargetsAsync(
             GameContext ctx, TargetRequest request, CancellationToken ct = default) =>
@@ -262,7 +304,7 @@ public sealed class RemovedPermanentSearchTests
             GameContext? ctx, IReadOnlyList<ICard> candidates, string kindLabel, CancellationToken ct = default)
         {
             Offered.Add(candidates.Select(c => c.Name).ToArray());
-            return Task.FromResult(candidates.Count > 0 ? candidates[0] : null);
+            return Task.FromResult(FindsNothing || candidates.Count == 0 ? null : candidates[0]);
         }
 
         public Task<bool> ChooseYesNoAsync(
