@@ -55,6 +55,12 @@ public sealed class CombatFlow
     /// it its own; null reads the ambient registry.</summary>
     public AttackRestrictionRegistry? AttackRestrictions => _attackRestrictions;
 
+    /// <summary>CR 511.3 — set by a turn that runs its own end of combat step:
+    /// the creatures stay attacking and blocking through that step, and the
+    /// turn removes them from combat as it ends. Unset, combat ends with the
+    /// damage step.</summary>
+    public bool TurnEndsCombat { get; set; }
+
     /// <summary>
     /// CR 508.1 / 509.1 — a seat's declaration the engine received illegal.
     /// A remote seat's declaration is checked before it reaches the engine
@@ -147,6 +153,8 @@ public sealed class CombatFlow
             }
         }
 
+        CombatMembershipRegistryProvider.Current.BeginCombat(attacker, defender, players);
+
         // CR 508.1k / 506.5 — every declared attacker is an attacking creature
         // before any "attacks" trigger is checked, so a trigger that reads the
         // whole declaration (exalted's "attacks alone", battle cry's "each
@@ -170,6 +178,7 @@ public sealed class CombatFlow
 
         if (attackPlan.Attackers.Count == 0)
         {
+            CombatMembershipRegistryProvider.Current.Clear();
             return;
         }
 
@@ -201,10 +210,16 @@ public sealed class CombatFlow
                 .Where(a => a.Attacker.Zone == ZoneType.Battlefield)
                 .ToList();
             attackPlan = new CombatPlan(stillOnBattlefield);
-            if (attackPlan.Attackers.Count == 0)
-            {
-                return;
-            }
+        }
+
+        // CR 508.4, 508.8 — creatures put onto the battlefield attacking in
+        // this step (an attack trigger's tokens) are attacking too, even when
+        // every declared attacker is gone.
+        attackPlan = WithPutAttacking(attackPlan);
+        if (attackPlan.Attackers.Count == 0)
+        {
+            CombatMembershipRegistryProvider.Current.Clear();
+            return;
         }
 
         // CR 508 — record the finalized attacker set (after tax pruning and
@@ -250,6 +265,11 @@ public sealed class CombatFlow
         // attackers so the membership registry is populated on BOTH entry paths
         // (idempotent — the registry is a set).
         var membership = CombatMembershipRegistryProvider.Current;
+        if (membership.Parties is null)
+        {
+            membership.BeginCombat(
+                attacker, defender, ctx.AllPlayers.Count > 0 ? ctx.AllPlayers : new[] { attacker, defender });
+        }
         foreach (var decl in attackPlan.Attackers)
         {
             membership.RecordAttacker(decl.Attacker);
@@ -299,6 +319,11 @@ public sealed class CombatFlow
             await grantStepPriority(Majik.Core.StateMachine.StepStateType.DeclareBlockers, ct);
         }
 
+        // CR 508.4, 509.4 — and those put onto the battlefield attacking or
+        // blocking since: an attacker that arrives now is unblocked.
+        attackPlan = WithPutAttacking(attackPlan);
+        blockPlan = new BlockPlan(blockPlan.Blockers.Concat(membership.PutBlocking()).ToList());
+
         var blockersByAttacker = blockPlan.Blockers
             .GroupBy(b => b.Attacker)
             .ToDictionary(g => g.Key, g => g.ToList());
@@ -324,7 +349,8 @@ public sealed class CombatFlow
         // CR 511.3 — combat is over: drop the combat-state membership so a
         // creature that was attacking / blocking this combat is no longer
         // reported as such in the post-combat main phase (or a later combat).
-        membership.Clear();
+        // A turn with its own end of combat step does it as that step ends.
+        if (!TurnEndsCombat) membership.Clear();
     }
 
     /// <summary>
@@ -440,6 +466,17 @@ public sealed class CombatFlow
         }
 
         return anyDropped ? new CombatPlan(kept) : plan;
+    }
+
+    /// <summary>#4431 — <paramref name="plan"/> with every creature put onto
+    /// the battlefield attacking (<see cref="EntersAttacking"/>) added.</summary>
+    private static CombatPlan WithPutAttacking(CombatPlan plan)
+    {
+        var added = CombatMembershipRegistryProvider.Current.PutAttacking()
+            .Where(a => a.Attacker.Zone == ZoneType.Battlefield
+                && plan.Attackers.All(d => !ReferenceEquals(d.Attacker, a.Attacker)))
+            .ToList();
+        return added.Count == 0 ? plan : new CombatPlan(plan.Attackers.Concat(added).ToList());
     }
 
     private enum DamageStep { SingleStep, FirstStrike, Regular }

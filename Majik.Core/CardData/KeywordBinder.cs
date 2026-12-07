@@ -147,6 +147,13 @@ public static class KeywordBinder
                 if (creature.Controller == null) creature.SetController(controller);
                 card.AddAbility(BattleCry.Build(creature, controller));
             }
+            else if (kw.Name.Equals("Mobilize", StringComparison.OrdinalIgnoreCase) && kw.Arg is { } mobilized)
+            {
+                // #4431 — CR 702.181a, one mechanism for every Mobilize N. A
+                // "Mobilize X" has no number and is not bound.
+                if (creature.Controller == null) creature.SetController(controller);
+                Majik.Core.Keywords.MobilizeHelper.AttachTo(creature, mobilized);
+            }
             else if (kw.Name.Equals("Evoke", StringComparison.OrdinalIgnoreCase))
             {
                 // CR 702.74b — "When this creature enters, if its evoke cost

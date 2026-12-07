@@ -79,7 +79,8 @@ public static class TokenFactory
         return Mint(spec, controller, zones);
     }
 
-    private static Creature Mint(TokenSpec spec, Player controller, ZoneService? zones)
+    private static Creature Mint(
+        TokenSpec spec, Player controller, ZoneService? zones, bool entersTapped = false)
     {
         var token = new Creature(
             spec.Name, manaCost: "",
@@ -108,7 +109,7 @@ public static class TokenFactory
         }
 
         // CR 111.1-2 — a token is put onto the battlefield from no zone (#3933).
-        ZoneService.PutNewObjectOntoBattlefield(token, controller, zones);
+        ZoneService.PutNewObjectOntoBattlefield(token, controller, zones, entersTapped: entersTapped);
 
         return token;
     }
@@ -137,7 +138,8 @@ public static class TokenFactory
         Player controller,
         int count,
         ZoneService? zones,
-        ReplacementBus? replacements)
+        ReplacementBus? replacements,
+        bool entersTapped = false)
     {
         if (spec == null) throw new ArgumentNullException(nameof(spec));
         if (controller == null) throw new ArgumentNullException(nameof(controller));
@@ -159,7 +161,7 @@ public static class TokenFactory
         var minted = new List<Creature>(intent.Count);
         for (int i = 0; i < intent.Count; i++)
         {
-            minted.Add(Mint(intent.Spec, intent.Controller, zones));
+            minted.Add(Mint(intent.Spec, intent.Controller, zones, entersTapped));
         }
         return minted;
     }
