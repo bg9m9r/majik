@@ -628,7 +628,7 @@ public static class LandActivatedAbilityBinder
     // is no longer permissive for a creature removed from combat mid-combat: a
     // regenerated creature (CR 701.15c) and a creature that LEAVES the
     // battlefield (CR 506.4a — bounced / destroyed / exiled, dropped via
-    // Permanent.ResetOnLeaveBattlefield) both stop being legal targets while the
+    // Permanent.OnBecameNewObject) both stop being legal targets while the
     // rest of the combat continues.
     //
     // Takenuma is fully bound (mill 3, then return a creature/planeswalker

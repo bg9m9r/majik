@@ -43,13 +43,6 @@ namespace Majik.Core.CardData.Factories;
 ///   End step; resolution moves the source to its owner's graveyard.
 ///
 /// ## Deferred (v1 gaps)
-/// - <b>Cards entering the graveyard AFTER Underworld Breach resolves</b>:
-///   the static grant is a snapshot at ETB time (same conservative posture
-///   as Dress Down's snapshot pool). A real continuous-effect would
-///   re-stamp newly arriving graveyard cards on every state change. For
-///   the storm-combo use case (mill yourself, then escape) the snapshot
-///   is correct since all the cast targets are already in graveyard at
-///   ETB time.
 /// - <b>"Nonland" filter is checked at ETB time</b>: any nonland card
 ///   already in graveyard is stamped. A land that later becomes a
 ///   non-land via some weird effect wouldn't be picked up.
@@ -134,6 +127,14 @@ public static class UnderworldBreachFactory
             };
             eventBus.Subscribe(etbHandler);
 
+            // CR 400.7 — a card that arrives while Breach is out has escape too,
+            // including one that escaped before: it is a new object there.
+            eventBus.Subscribe<CardMovedEvent>(e =>
+            {
+                if (card.Zone != ZoneType.Battlefield || e.ToZone != ZoneType.Graveyard) return;
+                if (ReferenceEquals(e.Card.Owner, owner)) GrantEscape(e.Card);
+            });
+
             Action<CardMovedEvent>? ltbHandler = null;
             ltbHandler = (e) =>
             {
@@ -187,11 +188,15 @@ public static class UnderworldBreachFactory
         ArgumentNullException.ThrowIfNull(controller);
         foreach (var c in controller.Zones.Graveyard.GetCards().ToList())
         {
-            if (c is not Card concrete) continue;
-            // CR 702.143 only grants escape to nonland cards.
-            if (concrete.HasType(CardType.Land)) continue;
-            concrete.GrantRuntimeEscape(concrete.ManaCostValue, EscapeExileCount);
+            GrantEscape(c);
         }
+    }
+
+    // CR 702.143 only grants escape to nonland cards.
+    private static void GrantEscape(ICard card)
+    {
+        if (card is not Card concrete || concrete.HasType(CardType.Land)) return;
+        concrete.GrantRuntimeEscape(concrete.ManaCostValue, EscapeExileCount);
     }
 
     /// <summary>

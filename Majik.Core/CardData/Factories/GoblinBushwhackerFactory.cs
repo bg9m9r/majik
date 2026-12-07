@@ -66,38 +66,11 @@ namespace Majik.Core.CardData.Factories;
 /// up the pump/haste (the resolution snapshot is one-shot per CR 608.2 —
 /// same caveat as Violent Outburst).
 ///
-/// ## Kicker / WasKicked lifecycle caveat (v1)
-/// <see cref="Majik.Core.Game.SpellCastFlow"/> appends a cleanup effect
-/// that clears <see cref="Card.WasKicked"/> after the spell's printed
-/// body runs. For a Creature spell the "printed body" is empty (the
-/// card just moves to battlefield via the post-resolution zone hook),
-/// so the cleanup runs <em>before</em> the ETB trigger resolves —
-/// meaning the ETB's read of <c>card.WasKicked</c> would see <c>false</c>
-/// in a full SpellCastFlow round-trip. The intervening-if check
-/// (CR 603.4) is evaluated at trigger-announce, which fires off
-/// <see cref="CardMovedEvent"/> immediately after the battlefield move
-/// (which itself happens after the cleanup) — same window.
-///
-/// <para>Bushwhacker tests exercise the kicked branch by pre-stamping
-/// <see cref="Card.SetWasKicked"/> on a hand-built card and either firing
-/// the trigger directly OR driving the card through
-/// <see cref="Services.ZoneService.MoveCard"/> so
-/// <see cref="CardMovedEvent"/> publishes with the flag still set. The
-/// production fix is to mirror the kicker stamp onto a battlefield-exit-
-/// scoped sentinel (same shape as <see cref="Card.WasCastFromHand"/> which
-/// is cleared by <see cref="Services.ZoneService"/> on Battlefield → any
-/// transition, not during spell cleanup). Until that mirror lands, the
-/// kicker cleanup timing is a known v1 gap for creature-with-kicker
-/// (Bushwhacker is the first such factory; Burst Lightning is unaffected
-/// because instant resolution runs the printed body inline before the
-/// cleanup).</para>
-///
-/// ## Deferred (v1 gaps)
-/// - <b>Kicker cleanup timing for creature ETBs</b> — see above.
-/// - <b>Tokens entering after resolution</b>: the pump/haste snapshot is
-///   one-shot per CR 608.2; tokens or creatures that enter the battlefield
-///   after this trigger resolves do NOT pick up the rider. Matches
-///   Violent Outburst's posture.
+/// ## Reading "kicked"
+/// CR 400.7d / 702.33e — the permanent keeps how the spell that became it was
+/// cast (<see cref="ObjectState.CarryOver"/>); the ability reads it through
+/// <see cref="Card.CurrentOrLastKnownCast"/>, so it also resolves if
+/// Bushwhacker has left by then (CR 608.2h).
 /// </summary>
 [CardName("Goblin Bushwhacker")]
 public static class GoblinBushwhackerFactory
@@ -164,7 +137,7 @@ public static class GoblinBushwhackerFactory
                 // CR 603.4 — second-pass intervening-if. Defensive
                 // re-check at resolution mirrors Field of the Dead's
                 // resolution-time re-check pattern.
-                if (card is not Card concrete || !concrete.WasKicked) return;
+                if (card is not Card concrete || !concrete.CurrentOrLastKnownCast.WasKicked) return;
 
                 var controller = card.Controller ?? owner;
                 ApplyPumpAndHaste(controller);
@@ -177,7 +150,7 @@ public static class GoblinBushwhackerFactory
             effects: new IEffect[] { etbEffect },
             // CR 603.4 — queue-time intervening-if. False at announce =
             // the trigger doesn't go on the stack at all.
-            interveningIf: () => card is Card c && c.WasKicked,
+            interveningIf: () => card is Card c && c.CurrentOrLastKnownCast.WasKicked,
             activeZones: new[] { ZoneType.Battlefield });
 
         card.AddAbility(etbTrigger);

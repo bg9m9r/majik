@@ -610,7 +610,7 @@ public class ChannelLandBinderTests
         CombatMembershipRegistryProvider.Current.RecordAttacker(stillAttacking);
 
         // The first attacker leaves the battlefield (e.g. bounced to hand) — the
-        // Zone setter routes through ResetOnLeaveBattlefield, which removes it
+        // Zone setter routes through OnBecameNewObject, which removes it
         // from the ambient combat-membership registry (CR 506.4a).
         attacker.SetZone(ZoneType.Hand);
 

@@ -200,7 +200,7 @@ public static class TheGooseMotherFactory
         int? xAtEntry = null;
         int CaptureX()
         {
-            xAtEntry ??= card.PendingCastX ?? 0;
+            xAtEntry ??= card.CurrentOrLastKnownCast.PendingCastX ?? 0;
             return xAtEntry.Value;
         }
 

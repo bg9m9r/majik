@@ -71,7 +71,7 @@ public static class OffspringAbility
                     return;
                 }
 
-                if (creature.WasOffspringPaid)
+                if (creature.CurrentOrLastKnownCast.WasOffspringPaid)
                 {
                     CreateOneOneTokenCopy(creature);
                 }

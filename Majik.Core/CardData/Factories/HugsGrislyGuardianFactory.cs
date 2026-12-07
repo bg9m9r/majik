@@ -160,7 +160,7 @@ public static class HugsGrislyGuardianFactory
         // X = the value paid for {X} in Hugs's own mana cost, snapshotted at
         // cast time on PendingCastX (Hydroid Krasis seam). Null/0 when not cast
         // via the X-prompt path → exile nothing (clean no-op).
-        var x = card.PendingCastX ?? 0;
+        var x = card.CurrentOrLastKnownCast.PendingCastX ?? 0;
         if (x <= 0) return;
 
         // "exile the top X cards of your library" — CR 701.20.

@@ -156,7 +156,7 @@ public static class SeaGateStormcallerFactory
 
                 // CR 702.33b / CR 707.10 — kicked Stormcaller copies the
                 // spell twice; otherwise once. Snapshot now (ETB resolution).
-                var copyCount = card.WasKicked ? 2 : 1;
+                var copyCount = card.CurrentOrLastKnownCast.WasKicked ? 2 : 1;
 
                 RegisterDelayedCopy(triggersInPlay, stackInPlay, controller, copyCount);
             });

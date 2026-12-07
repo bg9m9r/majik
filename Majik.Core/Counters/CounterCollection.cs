@@ -56,5 +56,14 @@ public sealed class CounterCollection
 
     public IReadOnlyDictionary<CounterType, int> All => _counts;
 
+    /// <summary>The same counts, for a simulated copy of the object: nothing is
+    /// put on anything, so nothing is notified.</summary>
+    internal CounterCollection Copy()
+    {
+        var copy = new CounterCollection();
+        foreach (var (type, n) in _counts) copy._counts[type] = n;
+        return copy;
+    }
+
     public bool HasAny => _counts.Values.Any(n => n > 0);
 }

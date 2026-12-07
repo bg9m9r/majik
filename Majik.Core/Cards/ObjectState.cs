@@ -1,0 +1,188 @@
+using Majik.Core.Players;
+using Majik.Core.ValueObjects;
+using Majik.Core.Zones;
+
+namespace Majik.Core.Cards;
+
+/// <summary>
+/// CR 400.7 — everything that belongs to one object and not to the card. A card
+/// holds one of these, the Zone setter replaces it on every zone change, and
+/// <see cref="CarryOver"/> is the whole list of what the new object has from the
+/// old one. A new piece of per-object state goes in one of these records;
+/// ObjectStateClassificationTests fails on a field of a card that is not
+/// classified, and on a member of a record that a zone change keeps without
+/// being listed there.
+/// </summary>
+internal sealed class ObjectState
+{
+    /// <summary>Its status as a permanent (CR 110.5).</summary>
+    public PermanentState? Permanent;
+
+    /// <summary>How the spell was cast (CR 400.7d).</summary>
+    public CastStamps? Cast;
+
+    /// <summary>What holds only of a spell being cast or on the stack.</summary>
+    public SpellStamps? Spell;
+
+    /// <summary>Permissions to cast or play it from where it is.</summary>
+    public CastPermissions? Permissions;
+
+    /// <summary>What holds of it in exile.</summary>
+    public ExileStatus? Exile;
+
+    /// <summary>
+    /// CR 400.7 — the object a zone change from <paramref name="from"/> to
+    /// <paramref name="to"/> makes has no memory of <paramref name="old"/>
+    /// except these. <paramref name="owner"/> is the card when it is a
+    /// permanent card.
+    /// </summary>
+    public static ObjectState CarryOver(ObjectState old, ZoneType from, ZoneType to, Permanent? owner)
+    {
+        var next = new ObjectState();
+        if (to == ZoneType.Stack)
+        {
+            // CR 400.7g — a permission to cast the card holds for the spell it
+            // becomes.
+            next.Permissions = old.Permissions;
+            // CR 601.2a-b — what the cast has already announced: a cast from a
+            // graveyard, exile or a library names its X, targets and costs
+            // before the card is moved.
+            next.Cast = old.Cast;
+            next.Spell = old.Spell;
+        }
+
+        // CR 400.7d / 107.3m / 702.33e — the permanent knows how the spell that
+        // became it was cast: X, kicker and the other costs paid, the mana
+        // spent, and where it was cast from.
+        if (from == ZoneType.Stack && to == ZoneType.Battlefield) next.Cast = old.Cast;
+
+        // CR 715.3d — an Adventure that resolves is exiled, and may be cast
+        // from there.
+        if (from == ZoneType.Stack && to == ZoneType.Exile) next.Permissions = old.Spell?.PermissionOnceExiled;
+
+        if (owner is not null && old.Permanent is { } was)
+        {
+            next.Permanent = PermanentCarryOver(was, from, to, owner);
+        }
+
+        return next;
+    }
+
+    // What is set on a permanent card before it lands: face down (CR 708.3-4),
+    // tapped (CR 110.5b, 614.1c), the loyalty of the planeswalker it enters as a
+    // copy of (CR 707.2) and, from the stack, the Aura's target (CR 303.4a,
+    // 608.3c) and the evoke and blitz costs of that cast (CR 702.74a, 702.152a).
+    private static PermanentState? PermanentCarryOver(PermanentState was, ZoneType from, ZoneType to, Permanent owner)
+    {
+        if (to == ZoneType.Stack)
+        {
+            return was.IsFaceDown ? new PermanentState(owner) { IsFaceDown = true } : null;
+        }
+
+        if (to != ZoneType.Battlefield) return null;
+
+        var resolved = from == ZoneType.Stack;
+        return new PermanentState(owner)
+        {
+            IsFaceDown = was.IsFaceDown,
+            IsTapped = was.IsTapped,
+            LoyaltyBody = was.LoyaltyBody,
+            AttachedTo = resolved ? was.AttachedTo : null,
+            EvokeWasPaid = resolved && was.EvokeWasPaid,
+            BlitzWasPaid = resolved && was.BlitzWasPaid,
+        };
+    }
+
+    /// <summary>A copy for a simulated game (<paramref name="owner"/> is the
+    /// copied card when it is a permanent card).</summary>
+    public ObjectState CopyFor(Permanent? owner) => new()
+    {
+        Permanent = owner is null ? null : Permanent?.CopyFor(owner),
+        Cast = Cast?.Copy(),
+        Spell = Spell?.Copy(),
+        Permissions = Permissions?.Copy(),
+        Exile = Exile?.Copy(),
+    };
+}
+
+/// <summary>CR 400.7d — how the spell was cast. Each member is documented on the
+/// <see cref="Card"/> property of the same name.</summary>
+internal sealed class CastStamps
+{
+    public int? PendingCastX;
+    public IReadOnlyList<ManaColor>? PendingCastColors;
+    public IReadOnlyDictionary<ManaColor, int>? PendingCastColorCounts;
+    public int TotalManaSpentThisCast;
+    public int? PendingDelveExiledCount;
+    public bool WasKicked;
+    public int TimesKicked;
+    public bool WasBargained;
+    public bool WasOffspringPaid;
+    public bool WasCastForSurge;
+    public bool HasGiftPromised;
+    public bool WasCastForMadnessCost;
+    public int? MadnessCastX;
+    public bool WasCast;
+    public bool WasCastFromHand;
+    public bool WasCastFromLibrary;
+    public bool WasCastFromGraveyard;
+    public bool WasCastForEscape;
+    public bool WasCastFromSuspend;
+    public bool WasPlacedFromLibrary;
+
+    public CastStamps Copy() => (CastStamps)MemberwiseClone();
+}
+
+/// <summary>What holds only of a spell being cast or on the stack.</summary>
+internal sealed class SpellStamps
+{
+    public SpellFace? CastFace;
+    public IReadOnlyList<IReadOnlyList<object>>? PendingCastTargets;
+    public bool PendingCastUncounterable;
+    public bool ReturnToHandOnResolution;
+    public bool ExileOnResolution;
+    public bool ShuffleIntoLibraryOnResolution;
+
+    /// <summary>CR 715.3d — what the card may do once this spell has put it
+    /// into exile.</summary>
+    public CastPermissions? PermissionOnceExiled;
+
+    public SpellStamps Copy()
+    {
+        var copy = (SpellStamps)MemberwiseClone();
+        copy.PermissionOnceExiled = PermissionOnceExiled?.Copy();
+        return copy;
+    }
+}
+
+/// <summary>Permissions to cast or play the card from where it is.</summary>
+internal sealed class CastPermissions
+{
+    public ManaCost? RuntimeFlashbackCost;
+    public ManaCost? RuntimeMiracleCost;
+    public ManaCost? RuntimeGraveyardCastCost;
+    public Player? RuntimeExileCastAllowedCaster;
+    public ManaCost? RuntimeExileCastCost;
+    public bool RuntimeExileCastSpendAsAnyColor;
+    public bool RuntimeExileCastIsMadness;
+    public Player? RuntimeExileLandPlayAllowedPlayer;
+    public Player? RuntimeGraveyardNonOwnerCastAllowedCaster;
+    public ManaCost? RuntimeGraveyardNonOwnerCastCost;
+    public bool RuntimeGraveyardNonOwnerCastAnyTypeMana;
+    public ManaCost? RuntimeEscapeCost;
+    public int? RuntimeEscapeExileCount;
+    public bool MayPlayFromGraveyard;
+
+    public CastPermissions Copy() => (CastPermissions)MemberwiseClone();
+}
+
+/// <summary>What holds of the card in exile (CR 406.3, 607.2a, 702.62b).</summary>
+internal sealed class ExileStatus
+{
+    public bool ExiledFaceDown;
+    public Player[]? FaceDownLookers;
+    public Guid? ExiledWith;
+    public int? SuspendTimeCounters;
+
+    public ExileStatus Copy() => (ExileStatus)MemberwiseClone();
+}

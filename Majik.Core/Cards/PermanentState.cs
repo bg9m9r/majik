@@ -4,10 +4,10 @@ namespace Majik.Core.Cards;
 
 /// <summary>
 /// CR 110.5 / 400.7 — everything that belongs to one object on the battlefield
-/// and not to the card. A <see cref="Permanent"/> holds exactly one of these and
-/// replaces it when it leaves the battlefield, so a field added here is reset
-/// without being listed anywhere. The replaced one is kept as the permanent's
-/// last known information (<see cref="Permanent.LastKnown"/>, CR 603.10a,
+/// and not to the card: the permanent part of the card's
+/// <see cref="ObjectState"/>, replaced with it on every zone change, so a member
+/// added here is reset without being listed anywhere. The one that left the
+/// battlefield is kept as the permanent's last known information (<see cref="Permanent.LastKnown"/>, CR 603.10a,
 /// 608.2h): "dies" and "leaves the battlefield" abilities, and effects that ask
 /// about the object that left, read it there.
 /// </summary>
@@ -21,7 +21,7 @@ public sealed class PermanentState
     }
 
     /// <summary>CR 122 — the counters on it.</summary>
-    public CounterCollection Counters { get; } = new();
+    public CounterCollection Counters { get; private set; } = new();
 
     /// <summary>CR 110.5 — tapped or untapped.</summary>
     public bool IsTapped { get; internal set; }
@@ -32,12 +32,12 @@ public sealed class PermanentState
     /// <summary>CR 301.5 / 303.4 — what it is attached to.</summary>
     public Permanent? AttachedTo { get; internal set; }
 
-    internal List<Permanent> AttachmentList { get; } = new();
+    internal List<Permanent> AttachmentList { get; private set; } = new();
 
     /// <summary>The permanents attached to it.</summary>
     public IReadOnlyList<Permanent> Attachments => AttachmentList.AsReadOnly();
 
-    internal List<ICard> ImprintedList { get; } = new();
+    internal List<ICard> ImprintedList { get; private set; } = new();
 
     /// <summary>CR 607.2a / 702.49 — cards exiled "with" it.</summary>
     public IReadOnlyList<ICard> ImprintedCards => ImprintedList.AsReadOnly();
@@ -80,4 +80,22 @@ public sealed class PermanentState
 
     /// <summary>Toughness companion to <see cref="Power"/>.</summary>
     public int? Toughness { get; internal set; }
+
+    /// <summary>CR 603.10a / 712.8a — a transforming permanent left the
+    /// battlefield back face up. Set as it leaves.</summary>
+    internal bool LeftWithBackFaceUp { get; set; }
+
+    /// <summary>A copy for a simulated game. The attachment links are re-made
+    /// against the copied cards (<see cref="Permanent.RelinkReferences"/>);
+    /// imprinted cards are not carried.</summary>
+    internal PermanentState CopyFor(Permanent owner)
+    {
+        var copy = (PermanentState)MemberwiseClone();
+        copy.Counters = Counters.Copy();
+        copy.Counters.OnMutated = () => owner.ActiveEffects?.BumpGeneration();
+        copy.AttachedTo = null;
+        copy.AttachmentList = new();
+        copy.ImprintedList = new();
+        return copy;
+    }
 }

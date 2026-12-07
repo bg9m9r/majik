@@ -236,4 +236,29 @@ public class UnderworldBreachTests
         bobCard.RuntimeEscapeCost.Should().BeNull(
             "the grant is scoped to the controller's graveyard");
     }
+
+    // CR 400.7 — a card that left the graveyard and came back is a new object;
+    // Breach gives it escape like any other nonland card that arrives.
+    [Fact]
+    public void Breach_ACardThatArrivesInTheGraveyard_HasEscape()
+    {
+        var ub = UnderworldBreachFactory.Create(_alice, _bus, triggers: null);
+        ub.SetZone(ZoneType.Library);
+        _zones.MoveCard(ub, ZoneType.Library, ZoneType.Battlefield, _alice);
+        var bolt = new Instant("Bolt", "{R}") { Owner = _alice };
+        bolt.SetZone(ZoneType.Hand);
+        _alice.Zones.Hand.AddCard(bolt);
+
+        _zones.MoveCard(bolt, ZoneType.Hand, ZoneType.Graveyard);
+        bolt.RuntimeEscapeCost.Should().NotBeNull();
+
+        _zones.MoveCard(bolt, ZoneType.Graveyard, ZoneType.Stack);
+        _zones.MoveCard(bolt, ZoneType.Stack, ZoneType.Graveyard);
+        bolt.RuntimeEscapeCost.Should().NotBeNull("it escaped once and may again");
+
+        _zones.MoveCard(ub, ZoneType.Battlefield, ZoneType.Graveyard);
+        _zones.MoveCard(bolt, ZoneType.Graveyard, ZoneType.Hand);
+        _zones.MoveCard(bolt, ZoneType.Hand, ZoneType.Graveyard);
+        bolt.RuntimeEscapeCost.Should().BeNull("Breach is gone");
+    }
 }

@@ -33,6 +33,8 @@ public sealed class MutableFieldTripwireTests
         {
             // ── raw backing fields ──────────────────────────────────────────
             "_abilities",                           // COPIED (AddRange — shared ability refs, definition)
+            "_object",                              // COPIED (ObjectState.CopyFor, #4575; ObjectStateClassificationTests.ASimulationCopy_*; players re-linked in Card.RelinkReferences)
+            "_lastKnownCast",                       // SHARED-THEN-REBOUND (read-only record of the cast of the object that left)
             "_battlefieldRegistrations",            // COPIED IN PART + REBOUND: casting restrictions only (CarryCastingRestrictionsFrom, #4441). The other while-on-battlefield registrations (#3654 stage 1) are not carried (#3696; the clone's continuous effects are cloned with the effects service)
             "ZoneChanged",                          // NOT COPIED: live-game listeners (the trigger binding of a context-built card); a sim clone has none
             "_abilitiesView",                       // DERIVED-CACHE: lazy AsReadOnly wrapper over _abilities; not copied — clone re-creates lazily over its OWN list
@@ -42,16 +44,12 @@ public sealed class MutableFieldTripwireTests
             "_commitDepth",                         // NOT COPIED: nonzero only inside one ZoneService commit of this card (#3929); a clone is taken between actions, never inside one
             "HeldBy",                               // NOT COPIED: the live zone list holding the card (#3929); GameStateCloner adds each clone to its cloned zone, which sets it
             "_keepsIdentity",                       // NOT COPIED: true only inside one ZoneService face-up swap of this card (CR 708.8, #3929); never between actions
-            "_exiledFaceDown",                      // COPIED (CR 406.3 face-down exile flag; FaceDownExileTests.ASimulationClone_KeepsTheFlag_WithItsLookersRemapped).
-            "_faceDownLookers",                     // COPIED + RELINKED (players remapped in Card.RelinkReferences).
             "_backFaceLoyaltyAbilities",            // COPIED (AddRange — back-face loyalty DETACH LEDGER; sub-refs of _abilities, shared refs so a flip-back in sim detaches exactly these). Pairs with _mdfcState SKIPPED-DEFER.
             "_frontFaceAbilities",                  // COPIED (CopyFaceStateFrom: a new set of the same ability refs; CR 712.8d)
             "_backFaceAbilities",                   // COPIED (CopyFaceStateFrom, as above; CR 712.8e)
-            "_leftWithBackFaceUp",                  // COPIED (CopyFaceStateFrom)
             "_cardTypes",                           // COPIED (AddRange — definition)
             "_controller",                          // COPIED (set null; re-linked via RelinkReferences)
             "_pendingBehaviour",                    // NOT COPIED: set on a copy by GameStateCloner pass 2d (#4148), the copy's own rebinder until first use
-            "_castFace",                          // COPIED (_castFace = src._castFace — immutable SpellFace record, CR 709.3a / 715.3b)
             "BackFaceOf",                         // COPIED, then re-pointed by SimRebinder to the clone of the set-aside card (GameStateCloner clones it; CR 712.8a)
             "_splitCombinedCost",                   // COPIED (immutable value tuple — CR 709.4b combined split cost)
             "_printedManaCost",                     // SHARED-IMMUT (definition string)
@@ -71,65 +69,24 @@ public sealed class MutableFieldTripwireTests
             // ── auto-property backing fields (normalized to PropName) ────────
             "AdventureSpec",                        // COPIED (definition ref — AdventureSpec = src.AdventureSpec)
             "ColorIndicator",                       // COPIED (immutable list ref)
-            "ExiledWith",                           // COPIED (ExiledWith = src.ExiledWith — imprint back-link Guid?)
-            "HasGiftPromised",                      // COPIED (cast sentinel)
             "InstanceId",                           // COPIED (InstanceId = src.InstanceId — stable identity)
             "Intensity",                            // COPIED (Intensity = src.Intensity)
             "IsDevoid",                             // COPIED (IsDevoid = src.IsDevoid)
             "IsVanillaShell",                       // COPIED (IsVanillaShell = src.IsVanillaShell)
             "ManaCost",                             // SHARED-IMMUT (definition string)
             "ManaCostValue",                        // SHARED-IMMUT (immutable value object)
-            "MayPlayFromGraveyard",                 // COPIED (MayPlayFromGraveyard = src.MayPlayFromGraveyard)
             "MiracleCost",                          // COPIED (immutable value-object ref — printed miracle cost, CR 702.94)
             "Name",                                 // SHARED-IMMUT (definition string)
             "OffBattlefieldPower",                  // COPIED (OffBattlefieldPower = src.OffBattlefieldPower — off-battlefield CDA def)
             "OffBattlefieldToughness",              // COPIED (OffBattlefieldToughness = src.OffBattlefieldToughness — off-battlefield CDA def)
             "Owner",                                // COPIED (null initially; re-linked via RelinkReferences)
-            "PendingCastColorCounts",               // COPIED (immutable dict ref)
-            "PendingCastColors",                    // COPIED (immutable list ref)
-            "PendingCastTargets",                   // COPIED (PendingCastTargets = src.PendingCastTargets)
-            "PendingCastUncounterable",             // COPIED (PendingCastUncounterable = src.PendingCastUncounterable — Boseiju pay-time rider)
-            "PendingCastX",                         // COPIED (PendingCastX = src.PendingCastX)
-            "WasCastForMadnessCost",                // COPIED (WasCastForMadnessCost = src.WasCastForMadnessCost — CR 702.35c madness-paid pay-time stamp)
-            "MadnessCastX",                         // COPIED (MadnessCastX = src.MadnessCastX — madness {X} pay-time stamp)
-            "PendingDelveExiledCount",              // COPIED (PendingDelveExiledCount = src.PendingDelveExiledCount)
-            "ReturnToHandOnResolution",             // COPIED (ReturnToHandOnResolution = src.ReturnToHandOnResolution)
-            "ExileOnResolution",                    // COPIED (ExileOnResolution = src.ExileOnResolution)
-            "ShuffleIntoLibraryOnResolution",       // COPIED (ShuffleIntoLibraryOnResolution = src.ShuffleIntoLibraryOnResolution)
             "SelfManagesEntersWithCounters",        // COPIED (SelfManagesEntersWithCounters = src.SelfManagesEntersWithCounters — factory self-manages X counters)
-            "RuntimeEscapeCost",                    // COPIED (immutable value-object ref)
-            "RuntimeEscapeExileCount",              // COPIED (RuntimeEscapeExileCount = src.RuntimeEscapeExileCount)
-            "RuntimeExileCastAllowedCaster",        // COPIED + relinked via RelinkReferences (GrantRuntimeExileCast → cloned player)
-            "RuntimeExileCastCost",                 // COPIED (immutable value-object ref)
-            "RuntimeExileCastSpendAsAnyColor",      // COPIED (scalar bool)
-            "RuntimeExileCastIsMadness",            // COPIED (scalar bool — CR 702.35c madness exile-cast grant flag)
-            "RuntimeExileLandPlayAllowedPlayer",    // COPIED + relinked via RelinkReferences (GrantRuntimeExileLandPlay → cloned player)
-            "RuntimeFlashbackCost",                 // COPIED (immutable value-object ref)
             "PrintedFlashback",                     // COPIED (immutable record — printed flashback, CR 702.34a)
             "PrintedSuspend",                       // COPIED (immutable value — printed suspend, CR 702.62a)
-            "SuspendTimeCounters",                  // COPIED (time counters while suspended, CR 702.62b)
             "PrintedKickerCost",                    // COPIED (immutable value — printed kicker, CR 702.33a)
             "PrintedEvoke",                         // COPIED (immutable record — printed evoke, CR 702.74a)
             "PrintedSpectacleCost",                 // COPIED (immutable value — printed spectacle, CR 702.118a)
-            "RuntimeMiracleCost",                   // COPIED (immutable value-object ref — open miracle window, CR 702.94b)
-            "RuntimeGraveyardCastCost",             // COPIED (immutable value-object ref)
-            "RuntimeGraveyardNonOwnerCastAllowedCaster", // COPIED + relinked via RelinkReferences (GrantRuntimeGraveyardNonOwnerCast → cloned player)
-            "RuntimeGraveyardNonOwnerCastAnyTypeMana",   // COPIED (scalar bool)
-            "RuntimeGraveyardNonOwnerCastCost",          // COPIED (immutable value-object ref)
-            "TimesKicked",                          // COPIED (TimesKicked = src.TimesKicked)
             "TokenColorsOverride",                  // COPIED (immutable list ref)
-            "TotalManaSpentThisCast",               // COPIED (TotalManaSpentThisCast = src.TotalManaSpentThisCast)
-            "WasBargained",                         // COPIED (cast sentinel)
-            "WasCast",                              // COPIED (cast sentinel)
-            "WasCastForEscape",                     // COPIED (cast sentinel)
-            "WasCastForSurge",                      // COPIED (cast sentinel)
-            "WasCastFromHand",                      // COPIED (cast sentinel)
-            "WasCastFromLibrary",                   // COPIED (cast sentinel)
-            "WasCastFromGraveyard",                 // COPIED (cast sentinel, #3929)
-            "WasCastFromSuspend",                   // COPIED (cast sentinel)
-            "WasKicked",                            // COPIED (cast sentinel)
-            "WasOffspringPaid",                     // COPIED (cast sentinel)
-            "WasPlacedFromLibrary",                 // COPIED (cast sentinel)
         },
 
         [typeof(Permanent)] = new HashSet<string>
@@ -138,7 +95,6 @@ public sealed class MutableFieldTripwireTests
             "_printedPowerToughness",       // COPIED (CR 208.1 printed value tuple)
             "_definedPowerToughness",       // SHARED-IMMUT (CR 604.3 definition; its evaluators capture no game state, #4432)
             "_powerToughnessModifier",      // SHARED-IMMUT (CR 613.4c definition; its evaluators capture no game state, #4476)
-            "_state",                   // COPIED (a new PermanentState filled in the copy-ctor; links re-made in RelinkReferences)
             "LastKnown",                // SHARED-THEN-REBOUND (read-only record of the object that left; SimRebinder re-points its cards)
             "ActiveEffects",            // SKIPPED-DEFER: service ref — intentionally null in sim clone (documented in copy-ctor)
             "AdditionalLandPlaysGranted", // COPIED (AdditionalLandPlaysGranted = src.AdditionalLandPlaysGranted)
@@ -170,6 +126,7 @@ public sealed class MutableFieldTripwireTests
             "IsMonstrous",              // COPIED
             "Power",                    // SKIPPED: set only on a record of an object that left
             "Toughness",                // SKIPPED: as Power
+            "LeftWithBackFaceUp",       // SKIPPED: as Power
         },
 
         [typeof(Creature)] = new HashSet<string>

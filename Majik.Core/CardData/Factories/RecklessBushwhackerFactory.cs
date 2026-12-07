@@ -136,7 +136,7 @@ public static class RecklessBushwhackerFactory
                 // resolve-time no-op for stack-churn reduction; matches
                 // the engine convention used by other "if [cost] was
                 // paid" intervening-ifs).
-                if (!card.WasCastForSurge) return;
+                if (!card.CurrentOrLastKnownCast.WasCastForSurge) return;
 
                 // CR 608.2 — snapshot the caster's battlefield creatures
                 // at resolution time and apply the pump+haste rider.

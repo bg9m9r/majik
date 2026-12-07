@@ -139,7 +139,7 @@ public static class TheOneRingFactory
                 // CR 113.5 — intervening-if check. Skip when the Ring
                 // arrived on the battlefield via a non-cast path
                 // (Show and Tell, reanimation, blink, etc.).
-                if (!ring.WasCast) return;
+                if (!ring.CurrentOrLastKnownCast.WasCast) return;
 
                 // Structural-only — no player-scoped protection surface
                 // exists yet. The cast gate is now real; the protection

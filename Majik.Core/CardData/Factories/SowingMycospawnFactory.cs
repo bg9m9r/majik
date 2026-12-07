@@ -208,7 +208,7 @@ public static class SowingMycospawnFactory
             // SpellCastFlow appends the kicker-cleanup effect AFTER the
             // resolution body runs (and this is a trigger ON the cast,
             // not the spell's printed body — see SpellCastFlow ordering).
-            interveningIf: () => card.WasKicked,
+            interveningIf: () => card.CurrentOrLastKnownCast.WasKicked,
             activeZones: new[] { ZoneType.Stack },
             targetRequests: new[]
             {

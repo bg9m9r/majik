@@ -117,7 +117,7 @@ TransguildPromenadeFactory.cs	1	sacrifices itself unless paid
 TravelersAmuletFactory.cs	1	sacrifices, exiles or moves itself
 TwitchingDollFactory.cs	1	acts only on itself (counters, transform, tap, sacrifice, exile)
 UmezawasJitteFactory.cs	1	acts only on itself (counters, transform, tap, sacrifice, exile)
-UnderworldBreachFactory.cs	1	acts only on itself (counters, transform, tap, sacrifice, exile)
+UnderworldBreachFactory.cs	2	acts only on itself (sacrifice); its static escape grant to a card arriving in the graveyard functions only while it is on the battlefield (CR 113.6, 611.3a)
 UndyingMaliceFactory.cs	1	checks a target or another object, not the source
 UroTitanFactory.cs	1	acts only on itself (counters, transform, tap, sacrifice, exile)
 WayfarersBaubleFactory.cs	1	sacrifices, exiles or moves itself

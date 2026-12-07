@@ -255,7 +255,7 @@ public static class MimeoplasmReveredOneFactory
 
         // Cast-time X (CR 614.1c reads the value chosen as the spell was cast).
         // Snapshot then clear so a non-cast re-entry doesn't reuse a stale X.
-        var x = card.PendingCastX ?? 0;
+        var x = card.CurrentOrLastKnownCast.PendingCastX ?? 0;
         card.ClearPendingCastX();
 
         var chosen = await ChooseCreatureCardsToExileAsync(ctx, controller, x)

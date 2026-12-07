@@ -508,9 +508,9 @@ public class SpellCastFlowCostsTests
     }
 
     // -----------------------------------------------------------------
-    // Bargain (CR 702.169) — optional additional sacrifice; the spell is
-    // stamped WasBargained for its "if this was bargained" rider, then the
-    // sentinel clears after resolution.
+    // Bargain (CR 702.166) — optional additional sacrifice; the spell is
+    // stamped WasBargained for its "if this was bargained" rider, and the
+    // card that leaves the stack is a new object without it (CR 400.7).
     // -----------------------------------------------------------------
 
     [Fact]
@@ -542,9 +542,11 @@ public class SpellCastFlowCostsTests
         treasure.Zone.Should().Be(ZoneType.Graveyard, "the bargained artifact is sacrificed");
         spell.WasBargained.Should().BeTrue("stamped at cast time for the rider");
 
-        resolved.Resolve();
+        resolved.Should().NotBeNull();
+        await new StackResolver(_bus, new ZoneService(_bus)).ResolveTopAsync(_stack, agentLookup: _ => agent, game: ctx);
 
         sawBargained.Should().BeTrue("the resolving body saw 'if this spell was bargained' as true");
-        spell.WasBargained.Should().BeFalse("CR 400.7 — the bargain sentinel clears after resolution");
+        spell.Zone.Should().Be(ZoneType.Graveyard);
+        spell.WasBargained.Should().BeFalse("CR 400.7 — the card in the graveyard is a new object");
     }
 }

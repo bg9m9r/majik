@@ -143,7 +143,7 @@ public static class UroTitanFactory
                 if (card.Zone != ZoneType.Battlefield) return;
                 // CR 702.138b — "escaped" gate. Hardcast Uro is sacrificed;
                 // escaped Uro stays.
-                if (card.WasCastForEscape) return;
+                if (card.CurrentOrLastKnownCast.WasCastForEscape) return;
                 // CR 701.16 — sacrifice bypasses Indestructible /
                 // regeneration (CR 702.12b).
                 OracleSpellBinder.MoveToGraveyard(card, Majik.Core.Zones.ZoneMoveReason.Sacrifice);

@@ -96,6 +96,7 @@ public class OffspringTests
     {
         var triggers = new TriggerManager(_stack, _bus);
         var mouse = ManifoldMouseFactory.Create(_alice, triggers);
+        mouse.SetZone(ZoneType.Stack); // the payment is the spell's (CR 400.7d)
         mouse.SetWasOffspringPaid(true);
 
         EnterBattlefield(mouse);
@@ -138,6 +139,7 @@ public class OffspringTests
     {
         var triggers = new TriggerManager(_stack, _bus);
         var rabbit = PawpatchRecruitFactory.Create(_alice, triggers);
+        rabbit.SetZone(ZoneType.Stack); // the payment is the spell's (CR 400.7d)
         rabbit.SetWasOffspringPaid(true);
 
         EnterBattlefield(rabbit);
