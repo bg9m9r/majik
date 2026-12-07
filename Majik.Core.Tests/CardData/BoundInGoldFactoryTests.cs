@@ -8,6 +8,7 @@ using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -31,9 +32,10 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class BoundInGoldFactoryTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
-    private readonly EventBus _bus = new();
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
+    private Majik.Core.Events.IEventBus _bus => _game.Services.EventBus;
 
     // -----------------------------------------------------------------------
     // Identity + dispatch
@@ -42,7 +44,7 @@ public class BoundInGoldFactoryTests
     [Fact]
     public void BoundInGold_IsEnchantmentAura_WithTwoWhitePlusGeneric()
     {
-        var bg = BoundInGoldFactory.Create(_alice);
+        var bg = (Enchantment)_game.Game.CreateCard(_alice, "Bound in Gold");
 
         bg.Name.Should().Be("Bound in Gold");
         bg.HasType(CardType.Enchantment).Should().BeTrue();
@@ -71,18 +73,16 @@ public class BoundInGoldFactoryTests
     [Fact]
     public void Attached_RegistersAllThreeRestrictions_OnEnchantedCreature()
     {
-        var bg = BoundInGoldFactory.Create(_alice, _bus);
-        _alice.Zones.Battlefield.AddCard(bg);
-        bg.SetZone(ZoneType.Battlefield);
+        var bg = (Enchantment)_game.Game.CreateCard(_alice, "Bound in Gold");
+        _game.Place(_alice, bg);
 
         var bear = new Creature("Hill Giant", "{3}{R}", 3, 3)
         {
             Owner = _bob,
             Controller = _bob,
-            Zone = ZoneType.Battlefield,
-            ActiveEffects = new ContinuousEffectsService(),
+            ActiveEffects = _game.Services.Effects,
         };
-        _bob.Zones.Battlefield.AddCard(bear);
+        _game.Place(_bob, bear);
 
         bg.AttachTo(bear);
 
@@ -107,18 +107,16 @@ public class BoundInGoldFactoryTests
     [Fact]
     public void Auras_LTB_RemovesAllRestrictions()
     {
-        var bg = BoundInGoldFactory.Create(_alice, _bus);
-        _alice.Zones.Battlefield.AddCard(bg);
-        bg.SetZone(ZoneType.Battlefield);
+        var bg = (Enchantment)_game.Game.CreateCard(_alice, "Bound in Gold");
+        _game.Place(_alice, bg);
 
         var bear = new Creature("Hill Giant", "{3}{R}", 3, 3)
         {
             Owner = _bob,
             Controller = _bob,
-            Zone = ZoneType.Battlefield,
-            ActiveEffects = new ContinuousEffectsService(),
+            ActiveEffects = _game.Services.Effects,
         };
-        _bob.Zones.Battlefield.AddCard(bear);
+        _game.Place(_bob, bear);
         bg.AttachTo(bear);
 
         var lifecycle = new BoundInGoldLifecycle(bg, _bus);
@@ -127,9 +125,7 @@ public class BoundInGoldFactoryTests
         lifecycle.IsActive.Should().BeTrue();
 
         // Aura LTB — move aura off battlefield to graveyard.
-        _alice.Zones.Battlefield.RemoveCard(bg);
-        _alice.Zones.Graveyard.AddCard(bg);
-        bg.SetZone(ZoneType.Graveyard);
+        _game.Services.Zones.MoveCard(bg, ZoneType.Battlefield, ZoneType.Graveyard);
         lifecycle.Sync();
 
         bear.ActiveEffects!.HasRestriction(bear, CombatRestriction.CannotAttack)
@@ -144,9 +140,8 @@ public class BoundInGoldFactoryTests
     [Fact]
     public void Unattached_NoRestrictions()
     {
-        var bg = BoundInGoldFactory.Create(_alice, _bus);
-        _alice.Zones.Battlefield.AddCard(bg);
-        bg.SetZone(ZoneType.Battlefield);
+        var bg = (Enchantment)_game.Game.CreateCard(_alice, "Bound in Gold");
+        _game.Place(_alice, bg);
 
         var lifecycle = new BoundInGoldLifecycle(bg, _bus);
         lifecycle.Attach();
@@ -164,17 +159,15 @@ public class BoundInGoldFactoryTests
         // ContinuousEffectsService is creature-only, so non-creature
         // bearers silently no-op (documented gap; same posture as
         // LeylineBindingLifecycle).
-        var bg = BoundInGoldFactory.Create(_alice, _bus);
-        _alice.Zones.Battlefield.AddCard(bg);
-        bg.SetZone(ZoneType.Battlefield);
+        var bg = (Enchantment)_game.Game.CreateCard(_alice, "Bound in Gold");
+        _game.Place(_alice, bg);
 
         var artifact = new Artifact("Random artifact", "{0}")
         {
             Owner = _bob,
             Controller = _bob,
-            Zone = ZoneType.Battlefield,
         };
-        _bob.Zones.Battlefield.AddCard(artifact);
+        _game.Place(_bob, artifact);
 
         bg.AttachTo(artifact);
 

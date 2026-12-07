@@ -4,7 +4,9 @@ using Majik.Core.Cards;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -18,13 +20,14 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class CounterspellLightningBoltBindingTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     [Fact]
     public void Counterspell_BindsToCounterTargetSpellTemplate_WithOneTargetSpell()
     {
-        var stack = new Majik.Core.Stack.Stack();
+        var stack = _game.Services.Stack;
 
         var def = OracleSpellBinder.Bind(
             new CardEntity
@@ -42,9 +45,9 @@ public class CounterspellLightningBoltBindingTests
     [Fact]
     public void Counterspell_Resolves_RemovesTargetSpellFromStackToGraveyard()
     {
-        var stack = new Majik.Core.Stack.Stack();
+        var stack = _game.Services.Stack;
         var bolt = new Instant("Lightning Bolt", "R") { Owner = _bob };
-        bolt.SetZone(Majik.Core.Zones.ZoneType.Stack);
+        _game.Place(_bob, bolt, ZoneType.Stack);
         var bobSpell = new Majik.Core.Spells.Spell(bolt, _bob);
         stack.Push(bobSpell);
 
@@ -113,8 +116,7 @@ public class CounterspellLightningBoltBindingTests
     public void LightningBolt_Resolves_Deals3DamageToTargetCreature()
     {
         var grizzly = new Creature("Grizzly Bears", "1G", 2, 2) { Owner = _bob };
-        grizzly.SetZone(Majik.Core.Zones.ZoneType.Battlefield);
-        _bob.Zones.Battlefield.AddCard(grizzly);
+        _game.Place(_bob, grizzly);
 
         var def = OracleSpellBinder.Bind(
             new CardEntity

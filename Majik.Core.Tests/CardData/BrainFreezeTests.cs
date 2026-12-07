@@ -11,6 +11,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -28,10 +29,13 @@ namespace Majik.Core.Tests.CardData;
 /// - Cast as 1st spell this turn (no other spells) → 1x mill 3, no copies.
 /// - Cast as 4th spell this turn → 1x mill 3 + 3 copies = 12 cards milled.
 /// </summary>
+// Brain Freeze is not in the card data, so no game can build it by name: these
+// tests call its factory.
 public class BrainFreezeTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     // ---------------------------------------------------------------
     // Identity / dispatch
@@ -110,9 +114,7 @@ public class BrainFreezeTests
         for (int i = 0; i < 5; i++)
         {
             var c = new Instant($"Junk{i}", "{U}");
-            c.SetOwner(_bob);
-            _bob.Zones.Library.AddCard(c);
-            c.SetZone(ZoneType.Library);
+            _game.Place(_bob, c, ZoneType.Library);
         }
 
         var def = BrainFreezeFactory.BuildDefinition(targetResolver: raw => raw);
@@ -145,13 +147,11 @@ public class BrainFreezeTests
         for (int i = 0; i < 10; i++)
         {
             var c = new Instant($"Junk{i}", "{U}");
-            c.SetOwner(_bob);
-            _bob.Zones.Library.AddCard(c);
-            c.SetZone(ZoneType.Library);
+            _game.Place(_bob, c, ZoneType.Library);
         }
 
         var ts = new TurnState();
-        var stack = new Majik.Core.Stack.Stack();
+        var stack = _game.Services.Stack;
 
         var bf = BrainFreezeFactory.Create(_alice);
         // Construct the spell with the mill-3-target-Bob effect baked in
@@ -163,7 +163,7 @@ public class BrainFreezeTests
             Mana: ManaPayment.Empty));
         var spell = new Majik.Core.Spells.Spell(
             bf, _alice, targets: null, costs: null, effects: spellEffects);
-        bf.SetZone(ZoneType.Stack);
+        _game.Place(_alice, bf, ZoneType.Stack);
 
         // Simulate the TurnState bookkeeping that TurnDriver does on cast
         // (CR 700.6 / 702.40a — the spell being cast is counted as it is
@@ -201,13 +201,11 @@ public class BrainFreezeTests
         for (int i = 0; i < 20; i++)
         {
             var c = new Instant($"Junk{i}", "{U}");
-            c.SetOwner(_bob);
-            _bob.Zones.Library.AddCard(c);
-            c.SetZone(ZoneType.Library);
+            _game.Place(_bob, c, ZoneType.Library);
         }
 
         var ts = new TurnState();
-        var stack = new Majik.Core.Stack.Stack();
+        var stack = _game.Services.Stack;
 
         // Alice already cast three spells before Brain Freeze this turn.
         ts.RecordSpellCast(_alice, new HashSet<ManaColor> { ManaColor.Blue });
@@ -227,7 +225,7 @@ public class BrainFreezeTests
             Mana: ManaPayment.Empty));
         var spell = new Majik.Core.Spells.Spell(
             bf, _alice, targets: null, costs: null, effects: spellEffects);
-        bf.SetZone(ZoneType.Stack);
+        _game.Place(_alice, bf, ZoneType.Stack);
 
         var stormTrigger = Majik.Core.Keywords.StormHelper.Build(bf, _alice, stack, ts);
 
@@ -240,7 +238,7 @@ public class BrainFreezeTests
         // then ceases to exist, CR 707.10c), then resolve the original's
         // effects. Each copy is independent and pinned to Bob.
         foreach (var e in stormTrigger.Effects) e.Execute();
-        new Majik.Core.Services.StackResolver().ResolveAll(stack);
+        _game.Services.Resolver.ResolveAll(stack);
         foreach (var e in spell.Effects) e.Execute();
 
         // 3 copies × mill 3 + original mill 3 = 12.
@@ -261,13 +259,11 @@ public class BrainFreezeTests
         for (int i = 0; i < 5; i++)
         {
             var c = new Instant($"Junk{i}", "{U}");
-            c.SetOwner(_bob);
-            _bob.Zones.Library.AddCard(c);
-            c.SetZone(ZoneType.Library);
+            _game.Place(_bob, c, ZoneType.Library);
         }
 
         var bf = BrainFreezeFactory.Create(_alice);
-        bf.SetZone(ZoneType.Stack);
+        _game.Place(_alice, bf, ZoneType.Stack);
         var stormTrigger = bf.Abilities.OfType<TriggeredAbility>().Single();
 
         var spell = new Majik.Core.Spells.Spell(bf, _alice);

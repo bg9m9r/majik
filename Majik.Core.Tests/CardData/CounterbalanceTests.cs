@@ -10,6 +10,7 @@ using Majik.Core.Players;
 using Majik.Core.Services;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -33,21 +34,14 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class CounterbalanceTests
 {
-    private readonly EventBus _bus = new();
-    private readonly Majik.Core.Stack.Stack _stack;
-    private readonly ZoneService _zones;
-    private readonly TriggerManager _triggers;
-    private readonly StackResolver _resolver;
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
-
-    public CounterbalanceTests()
-    {
-        _stack = new Majik.Core.Stack.Stack(_bus);
-        _zones = new ZoneService(_bus);
-        _triggers = new TriggerManager(_stack, _bus);
-        _resolver = new StackResolver(_bus, _zones);
-    }
+    private readonly TestGame _game = new();
+    private Majik.Core.Events.IEventBus _bus => _game.Services.EventBus;
+    private Majik.Core.Stack.Stack _stack => _game.Services.Stack;
+    private Majik.Core.Services.ZoneService _zones => _game.Services.Zones;
+    private Majik.Core.Abilities.TriggerManager _triggers => _game.Services.Triggers;
+    private Majik.Core.Services.StackResolver _resolver => _game.Services.Resolver;
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     // -----------------------------------------------------------------------
     // Identity + dispatch
@@ -56,7 +50,7 @@ public class CounterbalanceTests
     [Fact]
     public void Counterbalance_Identity()
     {
-        var cb = CounterbalanceFactory.Create(_alice);
+        var cb = (Enchantment)_game.Game.CreateCard(_alice, "Counterbalance");
 
         cb.Name.Should().Be("Counterbalance");
         cb.ManaCost.Should().Be("{U}{U}");
@@ -86,22 +80,18 @@ public class CounterbalanceTests
     [Fact]
     public void Counterbalance_OpponentSpellMatchesRevealedTop_IsCountered()
     {
-        var cb = CounterbalanceFactory.Create(
-            _alice, stack: _stack, eventBus: _bus, triggers: _triggers);
-        _alice.Zones.Battlefield.AddCard(cb);
-        cb.SetZone(ZoneType.Battlefield);
+        var cb = (Enchantment)_game.Game.CreateCard(_alice, "Counterbalance");
+        _game.Place(_alice, cb);
 
         // Top of Alice's library is a mv-2 card.
         var top = new Instant("Lightning Helix", "{R}{W}");
-        top.SetOwner(_alice);
-        _alice.Zones.Library.AddCard(top);
-        top.SetZone(ZoneType.Library);
+        _game.Place(_alice, top, ZoneType.Library);
 
         // Bob casts a mv-2 spell.
         var helix = new Instant("Counterspell", "{U}{U}");
         helix.SetOwner(_bob);
         helix.SetController(_bob);
-        helix.SetZone(ZoneType.Stack);
+        _game.Place(_bob, helix, ZoneType.Stack);
         var spell = new Majik.Core.Spells.Spell(helix, _bob);
         _stack.Push(spell);
         _bus.Publish(new SpellCastEvent(spell));
@@ -110,6 +100,7 @@ public class CounterbalanceTests
             "Counterbalance triggers on an opponent's cast");
 
         _triggers.PutPendingTriggersOnStack(_alice);
+        _game.Script(_alice).QueueYesNo(true);
         _resolver.ResolveTop(_stack);
 
         helix.Zone.Should().Be(ZoneType.Graveyard,
@@ -124,22 +115,18 @@ public class CounterbalanceTests
     [Fact]
     public void Counterbalance_OpponentSpellDoesNotMatchRevealedTop_IsNotCountered()
     {
-        var cb = CounterbalanceFactory.Create(
-            _alice, stack: _stack, eventBus: _bus, triggers: _triggers);
-        _alice.Zones.Battlefield.AddCard(cb);
-        cb.SetZone(ZoneType.Battlefield);
+        var cb = (Enchantment)_game.Game.CreateCard(_alice, "Counterbalance");
+        _game.Place(_alice, cb);
 
         // Top of library is mv 3.
         var top = new Sorcery("Skred", "{2}{R}");
-        top.SetOwner(_alice);
-        _alice.Zones.Library.AddCard(top);
-        top.SetZone(ZoneType.Library);
+        _game.Place(_alice, top, ZoneType.Library);
 
         // Bob casts a mv-2 spell — does NOT match the revealed top (mv 3).
         var spellCard = new Instant("Counterspell", "{U}{U}");
         spellCard.SetOwner(_bob);
         spellCard.SetController(_bob);
-        spellCard.SetZone(ZoneType.Stack);
+        _game.Place(_bob, spellCard, ZoneType.Stack);
         var spell = new Majik.Core.Spells.Spell(spellCard, _bob);
         _stack.Push(spell);
         _bus.Publish(new SpellCastEvent(spell));
@@ -148,6 +135,7 @@ public class CounterbalanceTests
         // reveal doesn't match, so nothing is countered.
         _triggers.PendingCount.Should().Be(1);
         _triggers.PutPendingTriggersOnStack(_alice);
+        _game.Script(_alice).QueueYesNo(true);
         _resolver.ResolveTop(_stack);
 
         spellCard.Zone.Should().Be(ZoneType.Stack,
@@ -158,22 +146,18 @@ public class CounterbalanceTests
     [Fact]
     public void Counterbalance_ControllersOwnCast_DoesNotTrigger()
     {
-        var cb = CounterbalanceFactory.Create(
-            _alice, stack: _stack, eventBus: _bus, triggers: _triggers);
-        _alice.Zones.Battlefield.AddCard(cb);
-        cb.SetZone(ZoneType.Battlefield);
+        var cb = (Enchantment)_game.Game.CreateCard(_alice, "Counterbalance");
+        _game.Place(_alice, cb);
 
         var top = new Instant("Lightning Helix", "{R}{W}");
-        top.SetOwner(_alice);
-        _alice.Zones.Library.AddCard(top);
-        top.SetZone(ZoneType.Library);
+        _game.Place(_alice, top, ZoneType.Library);
 
         // Alice (Counterbalance's controller) casts a mv-2 spell — the
         // ability is asymmetric ("an opponent casts"), so it must NOT fire.
         var own = new Instant("Counterspell", "{U}{U}");
         own.SetOwner(_alice);
         own.SetController(_alice);
-        own.SetZone(ZoneType.Stack);
+        _game.Place(_alice, own, ZoneType.Stack);
         var spell = new Majik.Core.Spells.Spell(own, _alice);
         _stack.Push(spell);
         _bus.Publish(new SpellCastEvent(spell));
@@ -186,22 +170,21 @@ public class CounterbalanceTests
     [Fact]
     public void Counterbalance_EmptyLibrary_NothingCountered()
     {
-        var cb = CounterbalanceFactory.Create(
-            _alice, stack: _stack, eventBus: _bus, triggers: _triggers);
-        _alice.Zones.Battlefield.AddCard(cb);
-        cb.SetZone(ZoneType.Battlefield);
+        var cb = (Enchantment)_game.Game.CreateCard(_alice, "Counterbalance");
+        _game.Place(_alice, cb);
         // Library is empty — no top card to reveal.
 
         var spellCard = new Instant("Counterspell", "{U}{U}");
         spellCard.SetOwner(_bob);
         spellCard.SetController(_bob);
-        spellCard.SetZone(ZoneType.Stack);
+        _game.Place(_bob, spellCard, ZoneType.Stack);
         var spell = new Majik.Core.Spells.Spell(spellCard, _bob);
         _stack.Push(spell);
         _bus.Publish(new SpellCastEvent(spell));
 
         _triggers.PendingCount.Should().Be(1);
         _triggers.PutPendingTriggersOnStack(_alice);
+        _game.Script(_alice).QueueYesNo(true);
         _resolver.ResolveTop(_stack);
 
         spellCard.Zone.Should().Be(ZoneType.Stack,

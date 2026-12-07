@@ -11,6 +11,7 @@ using Majik.Core.Players;
 using Majik.Core.Services;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -30,13 +31,14 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class BorosReckonerTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     [Fact]
     public void BorosReckoner_Is_MinotaurWizard_3_3_AtHybridCost()
     {
-        var rec = BorosReckonerFactory.Create(_alice);
+        var rec = (Creature)_game.Game.CreateCard(_alice, "Boros Reckoner");
 
         rec.Name.Should().Be("Boros Reckoner");
         rec.ManaCost.Should().Be("{R/W}{R/W}{R/W}");
@@ -74,7 +76,7 @@ public class BorosReckonerTests
     [Fact]
     public void BorosReckoner_HasDamageReceivedTrigger_ActiveOnBattlefieldOnly()
     {
-        var rec = BorosReckonerFactory.Create(_alice);
+        var rec = (Creature)_game.Game.CreateCard(_alice, "Boros Reckoner");
 
         var triggers = rec.Abilities.OfType<TriggeredAbility>().ToList();
         triggers.Should().HaveCount(1);
@@ -88,13 +90,12 @@ public class BorosReckonerTests
     [Fact]
     public void BorosReckoner_Takes3Damage_Deals3ToTargetPlayer()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
 
-        var rec = BorosReckonerFactory.Create(_alice, bus, triggers);
-        _alice.Zones.Battlefield.AddCard(rec);
-        rec.SetZone(ZoneType.Battlefield);
+        var rec = (Creature)_game.Game.CreateCard(_alice, "Boros Reckoner");
+        _game.Place(_alice, rec);
 
         // Target Bob with the redirected damage.
         var trig = rec.Abilities.OfType<BorosReckonerTrigger>().Single();
@@ -122,13 +123,12 @@ public class BorosReckonerTests
     [Fact]
     public void BorosReckoner_Takes5Damage_Deals5ToTargetPlayer()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
 
-        var rec = BorosReckonerFactory.Create(_alice, bus, triggers);
-        _alice.Zones.Battlefield.AddCard(rec);
-        rec.SetZone(ZoneType.Battlefield);
+        var rec = (Creature)_game.Game.CreateCard(_alice, "Boros Reckoner");
+        _game.Place(_alice, rec);
 
         var trig = rec.Abilities.OfType<BorosReckonerTrigger>().Single();
         trig.RedirectTarget = _bob;
@@ -152,13 +152,11 @@ public class BorosReckonerTests
     [Fact]
     public void BorosReckoner_ZeroDamage_DoesNotTrigger()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var triggers = _game.Services.Triggers;
 
-        var rec = BorosReckonerFactory.Create(_alice, bus, triggers);
-        _alice.Zones.Battlefield.AddCard(rec);
-        rec.SetZone(ZoneType.Battlefield);
+        var rec = (Creature)_game.Game.CreateCard(_alice, "Boros Reckoner");
+        _game.Place(_alice, rec);
 
         var trig = rec.Abilities.OfType<BorosReckonerTrigger>().Single();
         trig.RedirectTarget = _bob;
@@ -184,13 +182,11 @@ public class BorosReckonerTests
     [Fact]
     public void BorosReckoner_DamageToOtherCreature_DoesNotTrigger()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var triggers = _game.Services.Triggers;
 
-        var rec = BorosReckonerFactory.Create(_alice, bus, triggers);
-        _alice.Zones.Battlefield.AddCard(rec);
-        rec.SetZone(ZoneType.Battlefield);
+        var rec = (Creature)_game.Game.CreateCard(_alice, "Boros Reckoner");
+        _game.Place(_alice, rec);
 
         var trig = rec.Abilities.OfType<BorosReckonerTrigger>().Single();
         trig.RedirectTarget = _bob;
@@ -201,8 +197,7 @@ public class BorosReckonerTests
         {
             Owner = _alice, Controller = _alice,
         };
-        _alice.Zones.Battlefield.AddCard(other);
-        other.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, other);
 
         var blaster = new Creature("Blaster", "{2}{R}", 3, 3) { Owner = _bob, Controller = _bob };
         bus.Publish(new DamageDealtEvent(

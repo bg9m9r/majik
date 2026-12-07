@@ -10,6 +10,7 @@ using Majik.Core.Players;
 using Majik.Core.Random;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -28,7 +29,8 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class AtraxaGrandUnifierTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     // -----------------------------------------------------------------------
     // Identity
@@ -37,7 +39,7 @@ public class AtraxaGrandUnifierTests
     [Fact]
     public void AtraxaGrandUnifier_Identity()
     {
-        var c = AtraxaGrandUnifierFactory.Create(_alice);
+        var c = (Creature)_game.Game.CreateCard(_alice, "Atraxa, Grand Unifier");
 
         c.Name.Should().Be("Atraxa, Grand Unifier");
         c.HasType(CardType.Creature).Should().BeTrue();
@@ -55,7 +57,7 @@ public class AtraxaGrandUnifierTests
     [Fact]
     public void AtraxaGrandUnifier_HasFlyingVigilanceDeathtouchLifelink()
     {
-        var c = AtraxaGrandUnifierFactory.Create(_alice);
+        var c = (Creature)_game.Game.CreateCard(_alice, "Atraxa, Grand Unifier");
 
         var keywords = c.Abilities.OfType<KeywordAbility>()
             .Select(k => k.Keyword).ToList();
@@ -83,7 +85,7 @@ public class AtraxaGrandUnifierTests
     [Fact]
     public void AtraxaGrandUnifier_HasEtbTrigger()
     {
-        var c = AtraxaGrandUnifierFactory.Create(_alice);
+        var c = (Creature)_game.Game.CreateCard(_alice, "Atraxa, Grand Unifier");
 
         var triggers = c.Abilities.OfType<TriggeredAbility>().ToList();
         triggers.Should().HaveCount(1, "Atraxa has a single ETB triggered ability");
@@ -96,7 +98,7 @@ public class AtraxaGrandUnifierTests
     [Fact]
     public void Etb_OneOfEachType_AllTakenToHand()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
 
         var artifact     = new Card("Sol Ring", "", new[] { CardType.Artifact });
         var creature     = new Creature("Grizzly Bears", "1G", 2, 2);
@@ -120,9 +122,7 @@ public class AtraxaGrandUnifierTests
         };
         foreach (var card in topTen)
         {
-            card.SetOwner(alice);
-            alice.Zones.Library.AddCard(card);
-            card.SetZone(ZoneType.Library);
+            _game.Place(alice, card, ZoneType.Library);
         }
 
         AtraxaGrandUnifierFactory.ResolveEtb(alice);
@@ -145,7 +145,7 @@ public class AtraxaGrandUnifierTests
     [Fact]
     public void Etb_DuplicatesCollapse_OneOfEachTypeOnly()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
 
         // Three creatures, two lands, two sorceries, three instants —
         // total 10 cards across four card types only. The picks should
@@ -169,9 +169,7 @@ public class AtraxaGrandUnifierTests
         };
         foreach (var card in topTen)
         {
-            card.SetOwner(alice);
-            alice.Zones.Library.AddCard(card);
-            card.SetZone(ZoneType.Library);
+            _game.Place(alice, card, ZoneType.Library);
         }
 
         AtraxaGrandUnifierFactory.ResolveEtb(alice);
@@ -195,7 +193,7 @@ public class AtraxaGrandUnifierTests
     [Fact]
     public void Etb_FewerThanTenInLibrary_WorksOnWhatsAvailable()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
 
         var artifact = new Card("Sol Ring", "", new[] { CardType.Artifact });
         var creature = new Creature("Grizzly Bears", "1G", 2, 2);
@@ -203,9 +201,7 @@ public class AtraxaGrandUnifierTests
 
         foreach (var card in new ICard[] { artifact, creature, instant })
         {
-            card.SetOwner(alice);
-            alice.Zones.Library.AddCard(card);
-            card.SetZone(ZoneType.Library);
+            _game.Place(alice, card, ZoneType.Library);
         }
 
         AtraxaGrandUnifierFactory.ResolveEtb(alice);
@@ -219,7 +215,7 @@ public class AtraxaGrandUnifierTests
     [Fact]
     public void Etb_EmptyLibrary_IsNoOp()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
 
         AtraxaGrandUnifierFactory.ResolveEtb(alice);
 
@@ -256,23 +252,22 @@ public class AtraxaGrandUnifierTests
     // depends ONLY on this game's RNG, not on another live game's default.
     // -----------------------------------------------------------------------
 
-    private static List<string> ResolveAndGetRemainderOrder(int seed)
+    private List<string> ResolveAndGetRemainderOrder(int seed)
     {
         // 5 same-type instants → SelectOnePerCardType takes exactly one,
         // leaving a 4-card remainder whose re-bottom order the shuffle decides.
-        var player = new Player("P", 20);
+        // A game of its own for each run: its scope holds this run's random stores.
+        using var game = new TestGame();
+        var player = game.Alice;
         var cards = Enumerable.Range(0, 5)
             .Select(i => new Instant($"Ins{i}", "U"))
             .Cast<ICard>()
             .ToList();
         foreach (var c in cards)
         {
-            c.SetOwner(player);
-            player.Zones.Library.AddCard(c);
-            c.SetZone(ZoneType.Library);
+            game.Place(player, c, ZoneType.Library);
         }
 
-        using var _ = GameRegistryScope.PushForGame();
         var rng = new GameRandom(seed);
         GameRandomRegistry.Set(player, rng);
         GameRandomRegistry.SetDefault(rng);
@@ -295,7 +290,7 @@ public class AtraxaGrandUnifierTests
         // .Default leaking from B, game A's order would differ from the
         // reference. With Get(controller) it matches.
         List<string> underConcurrentB;
-        using (GameRegistryScope.PushForGame())
+        using (new TestGame())
         {
             // Game B installs a different default — the cross-game contaminant.
             GameRandomRegistry.SetDefault(new GameRandom(999));
