@@ -662,6 +662,7 @@ public class Permanent : Card
     internal void ResetOnLeaveBattlefield()
     {
         _isTapped = false;
+        TurnFrontFaceUpAsItLeaves(); // CR 712.8a
         // CR 506.4a — a permanent that leaves the battlefield (bounced,
         // destroyed, exiled, sacrificed, …) is removed from combat. Drop it from
         // the live combat-membership surface so an in-combat target gate (Eiganjo,
