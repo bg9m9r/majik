@@ -9,7 +9,7 @@ using Xunit;
 namespace Majik.Core.Api.Tests.DeckCardBehaviour;
 
 /// <summary>
-/// bg9m9r/majik.client#114 — <see cref="LegalActionsDto.UnavailableAbilities"/>
+/// Majik-Gaming-LLC/majik.client#114 — <see cref="LegalActionsDto.UnavailableAbilities"/>
 /// lists every activated and loyalty ability of a permanent the player controls
 /// that is not offered now, with a short reason, so a client can grey it out.
 /// Real games through the facade.

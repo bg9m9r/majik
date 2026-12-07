@@ -109,7 +109,7 @@ ceilings in `BannedApiBaselineTests`.
   the zone service makes the move, so `Zone = ZoneType.Battlefield` and
   `SetZone` are ignored for the battlefield, graveyard, exile and library. A test
   that kept such a line can pass without testing anything. A new one does not
-  compile (`bg9m9r/majik#4665`); one in a file you migrate is still counted in the
+  compile (`Majik-Gaming-LLC/majik#4665`); one in a file you migrate is still counted in the
   baseline, so remove every one, and when a migrated test asserts that something
   did *not* happen, check that the card is in the zone the test thinks it is in.
 - **`Zones.X.AddCard` is a real move** in a game: it announces, replaces and
