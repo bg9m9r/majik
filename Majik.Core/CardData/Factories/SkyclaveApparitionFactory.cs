@@ -16,9 +16,9 @@ namespace Majik.Core.CardData.Factories;
 /// Creature — Kor Spirit 2/2. Oracle text:
 ///   "When Skyclave Apparition enters the battlefield, exile up to one target
 ///    nonland, nontoken permanent an opponent controls with mana value 4 or less.
-///    When Skyclave Apparition leaves the battlefield, that permanent's controller
-///    creates an X/X blue Illusion creature token, where X is the exiled card's
-///    mana value."
+///    When Skyclave Apparition leaves the battlefield, the exiled card's owner
+///    creates an X/X blue Illusion creature token, where X is the mana value of
+///    the exiled card."
 ///
 /// ## Implemented (v1)
 /// - 2/2 Kor Spirit at {1}{W}{W} with correct identity / owner / controller.
@@ -27,21 +27,15 @@ namespace Majik.Core.CardData.Factories;
 ///   opponent's permanent, not a land (CR 305.6), not a token (CR 111.6), mana
 ///   value ≤ 4 (CR 202.3). On resolution: if a target was chosen and still
 ///   passes the CR 608.2b legality check (still on the battlefield, mv ≤ 4,
-///   nonland, nontoken), the permanent is exiled via raw zone move. A reference
-///   to the exiled card is captured in a per-Apparition closure shared with the
-///   LTB ability. If 0 targets were chosen (the "up to one" floor), the effect
+///   nonland, nontoken), the permanent is exiled via raw zone move, exiled with
+///   this object (CR 607.2a) for the LTB ability. If 0 targets were chosen (the "up to one" floor), the effect
 ///   no-ops cleanly.
 /// - <b>LTB triggered ability</b> (CR 603.6c / CR 603.10c): fires whenever the
 ///   Apparition moves out of the battlefield (any destination — "leaves the
 ///   battlefield" covers dies + bounce + flicker, same as Spell Queller). On
 ///   resolution: if an exiled card was captured, X = that card's printed mana
-///   value; creates an X/X blue Illusion creature token under the exiled card's
-///   last controller (CR 111.6). If no card was exiled (0-target ETB), no token
-///   is created.
-/// - Controller of the original permanent receives the token (the oracle says
-///   "that permanent's controller"). v1 captures the controller at exile time
-///   — same reference semantics as Spell Queller capturing the exiled card's
-///   owner for the free-cast callback.
+///   value; the exiled card's owner creates an X/X blue Illusion creature token
+///   (CR 111.6). If no card was exiled (0-target ETB), no token is created.
 ///
 /// ## Deferred (v1 gaps)
 /// - <b>Legality prompt</b>: CR 601.2c — choosing 0 targets requires player
@@ -93,10 +87,6 @@ public static class SkyclaveApparitionFactory
         card.SetOwner(owner);
         card.SetController(owner);
 
-        // Shared closure: ETB writes, LTB reads.
-        // Who controlled each exiled permanent, by the card as it is in exile.
-        var controllers = new Dictionary<ObjectRef, Player>();
-
         // ----------------------------------------------------------------
         // ETB triggered ability — CR 603.6a / CR 701.21 (Exile).
         //   "When Skyclave Apparition enters, exile up to one target nonland,
@@ -128,10 +118,6 @@ public static class SkyclaveApparitionFactory
                 var mv = target.ManaCostValue.TotalValue;
                 if (mv > MaxTargetManaValue) return;
 
-                // Capture controller BEFORE exile so the LTB can create the
-                // token under the correct player.
-                var targetController = target.Controller;
-
                 // CR 701.21 — exile (zone change: Battlefield → Exile).
                 var targetOwner = target.Owner;
                 if (targetOwner != null)
@@ -143,7 +129,6 @@ public static class SkyclaveApparitionFactory
 
                 // CR 607.2a — linked to the leave ability.
                 rc.RecordExiledWith(card, target);
-                if (targetController != null) controllers[target.Ref] = targetController;
             });
 
         etb = new TriggeredAbility(
@@ -178,18 +163,18 @@ public static class SkyclaveApparitionFactory
                       && e.FromZone == ZoneType.Battlefield);
 
         var ltbEffect = Effect.WithContext(
-            "Skyclave Apparition — that permanent's controller creates X/X blue Illusion token (CR 111.6)",
+            "Skyclave Apparition — the exiled card's owner creates an X/X blue Illusion token (CR 111.6)",
             rc =>
             {
                 // CR 607.2a — the card this object exiled, if it is still
                 // there (CR 400.7).
                 var exiled = rc.ExiledWith(card).FirstOrDefault() as Card;
-                if (exiled is null || !controllers.TryGetValue(exiled.Ref, out var exiledController)) return;
+                if (exiled?.Owner is not { } exiledOwner) return;
 
                 // X = exiled card's printed mana value (CR 202.3 / 202.3b).
                 var x = exiled.ManaCostValue.TotalValue;
 
-                // Create X/X blue Illusion token under the permanent's controller.
+                // The exiled card's owner creates the token (Oracle text).
                 // CR 111.6 — tokens are created on the battlefield.
                 // CR 105 / CR 903.4 — blue is stamped via TokenSpec.Colors.
                 var spec = new TokenFactory.TokenSpec(
@@ -201,7 +186,7 @@ public static class SkyclaveApparitionFactory
                     // creature token".
                     Colors: new[] { Majik.Core.ValueObjects.ManaColor.Blue });
 
-                TokenFactory.CreateOnBattlefield(spec, exiledController, zones: null);
+                TokenFactory.CreateOnBattlefield(spec, exiledOwner, zones: null);
             });
 
         var ltb = new TriggeredAbility(

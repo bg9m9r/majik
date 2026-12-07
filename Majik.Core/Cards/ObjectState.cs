@@ -194,6 +194,11 @@ internal sealed class ExileStatus
     public Player[]? FaceDownLookers;
     public int? SuspendTimeCounters;
 
+    /// <summary>CR 122.1 — a void counter (Dauthi Voidwalker). It is on this
+    /// object only; the card that leaves exile is a new object without it
+    /// (CR 400.7, 122.2).</summary>
+    public bool VoidCounter;
+
     public ExileStatus Copy() => (ExileStatus)MemberwiseClone();
 }
 

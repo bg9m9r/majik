@@ -17,7 +17,7 @@ using Creature = Majik.Core.Cards.Creature;
 namespace Majik.Core.Tests.CardData;
 
 /// <summary>
-/// Tests for Dauthi Voidwalker (Modern Horizons 2, {1}{B}).
+/// Tests for Dauthi Voidwalker (Modern Horizons 2, {B}{B}).
 ///
 /// Covers:
 ///  - Card identity + NamedCardFactory dispatch (Dauthi Rogue, 3/2, Shadow).
@@ -25,11 +25,7 @@ namespace Majik.Core.Tests.CardData;
 ///    (not in graveyard).
 ///  - Opponent's hand→graveyard (discard-shape move) → same replacement
 ///    fires (the oracle says "from anywhere").
-///  - Activated ability {2}, {T}, Remove a void counter from an exiled
-///    card: removes the counter; the same card is castable for free via
-///    <see cref="CastFromExileAlternativeCost"/>.
-///  - Post-removal state: exile zone still holds the card; void-counter
-///    pile is empty.
+///  - Activated ability's costs: {T}, Sacrifice this creature.
 ///  - Controller's own card going to graveyard is NOT replaced.
 /// </summary>
 public class DauthiVoidwalkerTests
@@ -107,8 +103,8 @@ public class DauthiVoidwalkerTests
         _bob.Zones.Graveyard.GetCards().Should().NotContain(bobCreature);
         _bob.Zones.Exile.GetCards().Should().Contain(bobCreature);
 
-        dauthi.CardsExiledWithThis.Should().Equal(new ICard[] { bobCreature },
-            "the dying card was stamped with a void counter under Dauthi Voidwalker");
+        bobCreature.HasVoidCounter.Should().BeTrue(
+            "the dying card is exiled with a void counter on it (CR 122.1)");
     }
 
     [Fact]
@@ -133,7 +129,7 @@ public class DauthiVoidwalkerTests
         _bob.Zones.Graveyard.GetCards().Should().NotContain(bobSpell);
         _bob.Zones.Exile.GetCards().Should().Contain(bobSpell);
 
-        dauthi.CardsExiledWithThis.Should().Contain(bobSpell);
+        bobSpell.HasVoidCounter.Should().BeTrue();
     }
 
     [Fact]
@@ -158,82 +154,26 @@ public class DauthiVoidwalkerTests
         _alice.Zones.Graveyard.GetCards().Should().Contain(aliceCreature);
         _alice.Zones.Exile.GetCards().Should().NotContain(aliceCreature);
 
-        dauthi.CardsExiledWithThis.Should().BeEmpty();
+        aliceCreature.HasVoidCounter.Should().BeFalse();
     }
 
     // ── Activated ability shape + behavior ─────────────────────────────────
 
     [Fact]
-    public void ActivatedAbility_HasManaTapAndVoidCounterCosts()
+    public void ActivatedAbility_CostsAreTapAndSacrificeThisCreature()
     {
         var dauthi = DauthiVoidwalkerFactory.Create(_alice);
         var ability = dauthi.Abilities.OfType<ActivatedAbility>().Single();
 
-        ability.Costs.Should().HaveCount(3,
-            "{2} + tap + remove-a-void-counter");
-        ability.Costs.OfType<ManaCostCost>().Should().HaveCount(1);
+        ability.Costs.Should().HaveCount(2, "{T}, Sacrifice this creature");
+        ability.Costs.OfType<ManaCostCost>().Should().BeEmpty();
         ability.Costs.OfType<AdditionalCost>()
             .Should().ContainSingle(c => c.CostType == AdditionalCostType.Tap);
-        ability.Costs.OfType<RemoveVoidCounterCost>().Should().HaveCount(1);
+        ability.Costs.OfType<AdditionalCost>()
+            .Should().ContainSingle(c => c.CostType == AdditionalCostType.Sacrifice);
     }
 
-    [Fact]
-    public void RemoveVoidCounterCost_CanPay_GatesOnPileNonEmpty()
-    {
-        var (dauthi, _) = DauthiVoidwalkerFactory.Create(_alice, new ReplacementBus());
-        var ability = dauthi.Abilities.OfType<ActivatedAbility>().Single();
-        var counterCost = ability.Costs.OfType<RemoveVoidCounterCost>().Single();
-
-        // Empty pile — can't pay.
-        counterCost.CanPay(_alice).Should().BeFalse();
-
-        // Stamp a void counter on a fake exiled card → cost is payable.
-        var exiled = new Sorcery("Doomed Card", "{B}") { Owner = _bob };
-        Put(exiled, _bob, ZoneType.Exile);
-        dauthi.RecordExiledBy(dauthi.Ref, exiled);
-
-        counterCost.CanPay(_alice).Should().BeTrue();
-    }
-
-    [Fact]
-    public void ActivatedAbility_Effect_RemovesVoidCounterFromAutopickedCard()
-    {
-        var bus = new EventBus();
-        var rep = new ReplacementBus();
-        var zones = new ZoneService(bus, rep);
-
-        var (dauthi, _) = DauthiVoidwalkerFactory.Create(_alice, rep);
-        PutOnBattlefield(dauthi, _alice);
-
-        // Bob's instant dies into exile-with-void-counter.
-        var bobBolt = new Instant("Lightning Bolt", "{R}") { Owner = _bob };
-        _bob.Zones.Hand.AddCard(bobBolt);
-        bobBolt.SetZone(ZoneType.Hand);
-        zones.MoveCardTo(bobBolt, ZoneType.Graveyard);
-
-        bobBolt.Zone.Should().Be(ZoneType.Exile);
-        dauthi.CardsExiledWithThis.Should().Contain(bobBolt);
-
-        // Execute the ability's effect — should pull the counter off Bolt.
-        var ability = dauthi.Abilities.OfType<ActivatedAbility>().Single();
-        foreach (var effect in ability.Effects) effect.Execute();
-
-        dauthi.CardsExiledWithThis.Should().NotContain(bobBolt);
-        dauthi.CardsExiledWithThis.Should().BeEmpty();
-
-        // The card stays in exile (the "play it without paying its mana
-        // cost" payoff is a separate cast performed by the caller via
-        // BuildAlternativeCost). The cast-for-free alt cost is ready.
-        bobBolt.Zone.Should().Be(ZoneType.Exile);
-        var altCost = DauthiVoidwalkerFactory.BuildAlternativeCost(bobBolt);
-        altCost.AlternativeManaCost.IsZero.Should().BeTrue(
-            "the play-from-exile permission is free (mana cost = 0)");
-        altCost.CanCastFor(bobBolt, _bob).Should().BeTrue(
-            "Bolt is in exile and owned by Bob, so the alt cost is legal "
-            + "(Voidwalker grants the play permission to ITS controller, but "
-            + "the alt-cost itself reads zone + ownership invariants — "
-            + "controller-redirect would be layered on top in a full flow)");
-    }
+    // The ability in a real game: ObjectChoicesAndExileLinksTests.
 
     // ── Helpers ───────────────────────────────────────────────────────────
 

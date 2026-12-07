@@ -476,7 +476,7 @@ public static class Fx
             var dest = replaced?.ToZone ?? requestedDest;
             player.Zones.Hand.RemoveCard(card);
             AddToZone(player, card, dest);
-            replaced?.RecordExiledWith(card);
+            replaced?.CompleteExile(card);
             landedZone = dest;
         }
         else if (card.Zone == ZoneType.Hand)

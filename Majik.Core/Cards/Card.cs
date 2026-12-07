@@ -34,6 +34,13 @@ public partial class Card : ICard
     /// written.</summary>
     internal ChoiceSlots ChoicesToWrite => CurrentObject.Choices ??= new ChoiceSlots();
 
+    /// <summary>CR 122.1 — this card is in exile with a void counter on it
+    /// (Dauthi Voidwalker).</summary>
+    internal bool HasVoidCounter => _object?.Exile?.VoidCounter ?? false;
+
+    /// <summary>Put a void counter on this card, which is in exile.</summary>
+    internal void PutVoidCounter() => ExileWrite.VoidCounter = true;
+
     /// <summary>The color this card has chosen when no player was asked; null
     /// for a card with no "as this enters, choose a color"
     /// (<see cref="CardData.ColorChoice"/>). Printed data, not the

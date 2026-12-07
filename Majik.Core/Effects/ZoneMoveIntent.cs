@@ -43,11 +43,19 @@ public sealed record ZoneMoveIntent(
     /// own object <c>As</c>. The link is made once the move is.</summary>
     internal (Card Source, ObjectRef As)? ExiledWith { get; init; }
 
-    /// <summary>Record <see cref="ExiledWith"/> for <paramref name="moved"/>,
-    /// if the move put it into exile.</summary>
-    internal void RecordExiledWith(ICard moved)
+    /// <summary>CR 122.1 — set by a replacement that exiles the card "with a
+    /// void counter on it" (Dauthi Voidwalker). The counter is put on once the
+    /// move is.</summary>
+    internal bool WithVoidCounter { get; init; }
+
+    /// <summary>Record <see cref="ExiledWith"/> and put the counter of
+    /// <see cref="WithVoidCounter"/> for <paramref name="moved"/>, if the move
+    /// put it into exile.</summary>
+    internal void CompleteExile(ICard moved)
     {
-        if (ExiledWith is { } link && moved.Zone == ZoneType.Exile) link.Source.RecordExiledBy(link.As, moved);
+        if (moved.Zone != ZoneType.Exile) return;
+        if (ExiledWith is { } link) link.Source.RecordExiledBy(link.As, moved);
+        if (WithVoidCounter && moved is Card card) card.PutVoidCounter();
     }
 
     // CR 616.1 — an entering permanent's controller; else the controller, or

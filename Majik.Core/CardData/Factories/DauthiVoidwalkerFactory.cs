@@ -2,9 +2,10 @@ using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Costs;
-using Majik.Core.Counters;
 using Majik.Core.Effects;
+using Majik.Core.Keywords;
 using Majik.Core.Players;
+using Majik.Core.Players.Agents;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 
@@ -17,68 +18,21 @@ namespace Majik.Core.CardData.Factories;
 ///   "Shadow (This creature can block or be blocked by only creatures
 ///    with shadow.)
 ///    If a card would be put into an opponent's graveyard from anywhere,
-///    exile it with a void counter on it instead.
-///    {2}, {T}, Remove a void counter from a card exiled with Dauthi
-///    Voidwalker: You may play that card this turn without paying its
-///    mana cost."
+///    instead exile it with a void counter on it.
+///    {T}, Sacrifice this creature: Choose an exiled card an opponent owns
+///    with a void counter on it. You may play it this turn without paying
+///    its mana cost."
 ///
-/// ## Implemented (v1)
-/// - 3/2 Creature — Dauthi Rogue at {B}{B}.
-/// - Shadow keyword (<see cref="KeywordAbility"/> marker; full combat
-///   semantics handled by <see cref="Majik.Core.Combat.CombatAbilities"/>
-///   when present, otherwise consumers read the marker directly).
-/// - <b>Replacement effect — opponent-graveyard → exile-with-void-counter</b>
-///   is wired against <see cref="ReplacementBus"/> when the bus-aware
-///   overload is used. The replacement watches every
-///   <see cref="ZoneMoveIntent"/> whose destination is
-///   <see cref="ZoneType.Graveyard"/> and whose card's owner is an
-///   opponent of Voidwalker's controller; it rewrites the destination to
-///   <see cref="ZoneType.Exile"/> and stamps a void counter on the card
-///   via the factory's per-Voidwalker registry. Per the oracle ("from
-///   anywhere"), it applies regardless of the source zone — battlefield,
-///   hand, library, stack, command, exile-to-grave bounces all funnel
-///   through the same <see cref="Services.ZoneService"/> path.
-/// - <b>Activated ability — {2}, {T}, Remove a void counter from a card
-///   exiled with Dauthi Voidwalker</b>. v1 auto-picks the first card
-///   currently carrying a void counter under this Voidwalker. The effect
-///   removes one void counter from the chosen exiled card; callers (or
-///   the supplied <c>onCounterRemoved</c> sink, when wired) then cast it
-///   for free via the <see cref="CastFromExileAlternativeCost"/>
-///   produced by <see cref="BuildAlternativeCost"/>. CR 605 — not a mana
-///   ability, so the ability goes on the stack.
+/// <para>The void counter is a counter on the exiled card (CR 122.1), not a
+/// link to the Voidwalker that put it there: the activated ability of any
+/// Voidwalker may choose any such card an opponent owns. The counter is the
+/// exiled object's; the card that leaves exile is a new object without it
+/// (CR 400.7, 122.2).</para>
 ///
-/// ## Cast-for-free plumbing
-/// The activated ability does NOT itself put the exiled card on the
-/// stack — it only removes the counter, mirroring how Lurrus's static
-/// ability and Snapcaster's ETB grant funnel into the existing
-/// alternative-cost machinery. Callers cast the chosen exile-resident
-/// card via <see cref="Game.SpellCastFlow.CastAsync"/> with a
-/// <see cref="CastFromExileAlternativeCost"/> of <see cref="ManaCost.Zero"/>
-/// (the "without paying its mana cost" clause — CR 118.9). The
-/// alt-cost's <see cref="CastFromExileAlternativeCost.CanCastFor"/>
-/// already checks zone + ownership invariants.
-///
-/// ## Deferred (v1 gaps)
-/// - <b>"This turn" timing</b>: the cast-for-free permission only lasts
-///   "this turn" per the oracle (CR 117 / CR 118.9). v1 does not enforce
-///   a per-turn expiry on the cast permission itself — the void counter
-///   simply records that the card is in Voidwalker's exile pile;
-///   removing it is the ability's payoff but does not stamp a
-///   timer. Wiring an EOT cleanup mirrors the Snapcaster bus-handler
-///   pattern (<see cref="Events.IEventBus"/> + <see cref="StateMachine.StepStateType"/>.Cleanup)
-///   and is deferred until a cast-permission flag is added.
-/// - <b>Target selection on the activated ability</b>: oracle wording
-///   ("Remove a void counter from a card exiled with Dauthi Voidwalker")
-///   is a cost, not a target, so technically no real targeting prompt is
-///   needed — but a player choice IS required at activation. v1
-///   auto-picks the first such card deterministically. Wiring an agent
-///   prompt mirrors the rest of the v1 factories (deferred).
-/// - <b>Voidwalker leaves the battlefield</b>: the replacement effect is
-///   not auto-unregistered when Voidwalker leaves the battlefield. The
-///   bus-aware overload exposes the produced
-///   <see cref="VoidwalkerExileReplacement"/> via the returned tuple so
-///   the caller can <see cref="ReplacementBus.Unregister{TIntent}"/> it
-///   on the Voidwalker's leave-battlefield event.
+/// <para>"You may play it this turn without paying its mana cost" is the
+/// exile play permission (<see cref="ExilePlayPermission"/>) at
+/// <see cref="ManaCost.Zero"/>, revoked at this turn's cleanup (CR 514.2).
+/// A land is played under the same permission (CR 305.2).</para>
 /// </summary>
 [CardName("Dauthi Voidwalker")]
 public static class DauthiVoidwalkerFactory
@@ -103,9 +57,7 @@ public static class DauthiVoidwalkerFactory
     /// <summary>
     /// Construct Dauthi Voidwalker with an optional <see cref="ReplacementBus"/>.
     /// When the bus is supplied, the opponent-graveyard replacement is
-    /// registered on it and surfaced on the returned tuple for the caller
-    /// to <see cref="ReplacementBus.Unregister{TIntent}"/> when Voidwalker
-    /// leaves the battlefield (v1 — automatic leave-cleanup deferred).
+    /// registered on it.
     /// </summary>
     internal static (Creature Card, VoidwalkerExileReplacement? Replacement) Create(
         Player owner,
@@ -123,14 +75,10 @@ public static class DauthiVoidwalkerFactory
         card.SetOwner(owner);
         card.SetController(owner);
 
-        // CR 702.27 — Shadow. Combat ability: can block / be blocked only
-        // by creatures with Shadow.
+        // CR 702.27 — Shadow.
         card.AddAbility(new KeywordAbility("Shadow", card, owner));
 
-        // ----------------------------------------------------------------
-        // Replacement effect — opponent-graveyard → exile w/ void counter.
-        // CR 614 — funnel through ZoneMoveIntent on the ReplacementBus.
-        // ----------------------------------------------------------------
+        // CR 614 — opponent's card to a graveyard → exile with a void counter.
         VoidwalkerExileReplacement? replacement = null;
         if (replacements != null)
         {
@@ -138,34 +86,22 @@ public static class DauthiVoidwalkerFactory
             replacements.Register<ZoneMoveIntent>(replacement);
         }
 
-        // ----------------------------------------------------------------
-        // {2}, {T}, Remove a void counter from a card exiled with Dauthi
-        // Voidwalker: You may play that card this turn without paying its
-        // mana cost.
-        //
-        // CR 605 — not a mana ability. Effect removes one void counter
-        // from the auto-picked exiled card; callers feed the same card
-        // into SpellCastFlow with the CastFromExileAlternativeCost
-        // returned by BuildAlternativeCost.
-        // ----------------------------------------------------------------
-        var activatedEffect = Effect.WithContext(
-            "Dauthi Voidwalker: remove a void counter from an exiled card "
-            + "(caller casts it for free via CastFromExileAlternativeCost)",
-            rc =>
-            {
-                var target = rc.ExiledWith(card).FirstOrDefault();
-                if (target == null) return; // No void-counter exile pile — no-op.
-                rc.ForgetExiledWith(card, target);
-            });
+        // {T}, Sacrifice this creature: choose an exiled card an opponent owns
+        // with a void counter on it. You may play it this turn without paying
+        // its mana cost. CR 605 — not a mana ability; the choice is made on
+        // resolution (CR 608.2d), by the ability's controller.
+        var activatedEffect = new Effect(
+            "Dauthi Voidwalker: choose an exiled card an opponent owns with a void counter on it; "
+            + "you may play it this turn without paying its mana cost",
+            rc => GrantPlayAsync(rc));
 
         var activated = new ActivatedAbility(
             source: card,
             controller: owner,
             costs: new ICost[]
             {
-                new ManaCostCost("{2}"),
                 AdditionalCost.Tap(card),
-                new RemoveVoidCounterCost(card),
+                AdditionalCost.Sacrifice(card),
             },
             effects: new IEffect[] { activatedEffect });
 
@@ -174,26 +110,46 @@ public static class DauthiVoidwalkerFactory
         return (card, replacement);
     }
 
-    /// <summary>
-    /// Convenience builder for the cast-from-exile alt cost used to "play
-    /// that card this turn without paying its mana cost" (CR 118.9). The
-    /// cost is <see cref="ManaCost.Zero"/> — the spell is cast for free.
-    /// </summary>
-    public static CastFromExileAlternativeCost BuildAlternativeCost(ICard exiledCard)
+    /// <summary>The exiled cards <paramref name="player"/>'s opponents own with
+    /// a void counter on them, whichever Voidwalker exiled them.</summary>
+    internal static IReadOnlyList<Card> CardsWithAVoidCounter(Player player, IEnumerable<Player> players) =>
+        players.Where(p => !ReferenceEquals(p, player))
+            .SelectMany(p => p.Zones.Exile.GetCards())
+            .OfType<Card>()
+            .Where(c => c.HasVoidCounter && c.Owner is { } o && !ReferenceEquals(o, player))
+            .ToList();
+
+    private static async ValueTask GrantPlayAsync(ResolutionContext rc)
     {
-        if (exiledCard == null) throw new ArgumentNullException(nameof(exiledCard));
-        return new CastFromExileAlternativeCost(
-            description: $"Dauthi Voidwalker — play {exiledCard.Name} from exile without paying its mana cost",
-            cost: ManaCost.Zero);
+        var you = rc.Controller;
+        var players = you.Game?.Players ?? (IEnumerable<Player>)new[] { you };
+        var candidates = CardsWithAVoidCounter(you, players);
+        if (candidates.Count == 0) return;
+
+        var chosen = candidates[0];
+        if (candidates.Count > 1 && rc.AgentFor(you) is { } agent && rc.Game is { } game)
+        {
+            var picked = await agent.ChooseAsync(game.AsSeenBy(you), new ChoiceRequest(
+                ChoiceKind.PickN,
+                "Dauthi Voidwalker: choose an exiled card with a void counter to play this turn for free",
+                Min: 1,
+                Max: 1,
+                Candidates: candidates.Cast<object>().ToList(),
+                Intent: BotIntent.CardAdvantage), rc.Ct).ConfigureAwait(false);
+            if (picked.OfType<Card>().FirstOrDefault(candidates.Contains) is { } named) chosen = named;
+        }
+
+        // CR 118.9 / 514.2 — free, this turn, for the ability's controller.
+        ExilePlayPermission.GrantUntil(
+            chosen, you, ManaCost.Zero, ExilePlayExpiry.EndOfTurn, ResolvingGame.EventBus(rc, null));
     }
 }
 
 /// <summary>
 /// Replacement effect: when an opponent's card would be put into a
-/// graveyard from anywhere, exile it instead with a void counter. The
-/// engine keeps that as "exiled with" the Voidwalker (CR 607.2a). CR 614 — registered on the
-/// <see cref="ReplacementBus"/> and consulted by <see cref="Services.ZoneService"/>
-/// on every move.
+/// graveyard from anywhere, exile it instead with a void counter on it
+/// (CR 614, 122.1). Registered on the <see cref="ReplacementBus"/> and
+/// consulted by <see cref="Services.ZoneService"/> on every move.
 /// </summary>
 public sealed class VoidwalkerExileReplacement : IReplacementEffect<ZoneMoveIntent>, IReplacementSource
 {
@@ -217,11 +173,7 @@ public sealed class VoidwalkerExileReplacement : IReplacementEffect<ZoneMoveInte
     public bool Applies(ZoneMoveIntent intent, IReadOnlyList<object> history)
     {
         if (intent.ToZone != ZoneType.Graveyard) return false;
-        // Voidwalker only fires its replacement while on the battlefield —
-        // an exiled / hand-bound Voidwalker has no active static ability
-        // (CR 113.6 / 614.12). When Voidwalker leaves the battlefield,
-        // callers Unregister this effect; the zone check below is a belt-
-        // and-braces guard.
+        // CR 113.6 / 614.12 — only while Voidwalker is on the battlefield.
         if (_voidwalker.Zone != ZoneType.Battlefield) return false;
 
         var cardOwner = intent.Card.Owner;
@@ -233,51 +185,8 @@ public sealed class VoidwalkerExileReplacement : IReplacementEffect<ZoneMoveInte
         return !ReferenceEquals(cardOwner, controller);
     }
 
-    public ZoneMoveIntent? Replace(ZoneMoveIntent intent, IReadOnlyList<object> history)
-    {
-        // Rewrite the destination to Exile, with this Voidwalker.
-        return intent with { ToZone = ZoneType.Exile, ExiledWith = (_voidwalker, _voidwalker.Ref) };
-    }
-}
-
-/// <summary>
-/// "Remove a void counter from a card exiled with Dauthi Voidwalker" —
-/// activation cost on Voidwalker's {2}, {T}, Remove a void counter
-/// ability. Implements <see cref="ICost"/> so it composes alongside the
-/// mana + tap costs on the same <see cref="ActivatedAbility"/>.
-///
-/// Note: the actual counter removal is performed by the ability's
-/// effect (so callers can read the chosen target from state for the
-/// follow-up cast). <see cref="CanPay"/> only checks pile non-emptiness;
-/// <see cref="Pay"/> is a no-op. This mirrors Walking Ballista's
-/// <see cref="RemovePlusOnePlusOneCounterCost"/> shape — except the
-/// removal target needs to be visible to the effect, so we defer the
-/// actual mutation to <see cref="ActivatedAbility.Effects"/>.
-/// </summary>
-public sealed class RemoveVoidCounterCost : ICost
-{
-    private readonly Creature _voidwalker;
-
-    public RemoveVoidCounterCost(Creature voidwalker)
-    {
-        _voidwalker = voidwalker ?? throw new ArgumentNullException(nameof(voidwalker));
-    }
-
-    public string Description =>
-        $"Remove a void counter from a card exiled with {_voidwalker.Name}";
-
-    public bool CanPay(Player player) => _voidwalker.CardsExiledWithThis.Count > 0;
-
-    public void Pay(Player player)
-    {
-        // No-op — the ability's effect performs the actual counter
-        // removal so the same target stays accessible to follow-up
-        // bookkeeping (the cast-for-free step). CanPay is the gate.
-        if (!CanPay(player))
-        {
-            throw new InvalidOperationException(
-                $"Cannot pay void-counter cost: no card carries a void counter "
-                + $"under {_voidwalker.Name}.");
-        }
-    }
+    /// <summary>Rewrite the destination to exile; the void counter is put on
+    /// the card once it is there (<see cref="ZoneMoveIntent.WithVoidCounter"/>).</summary>
+    public ZoneMoveIntent? Replace(ZoneMoveIntent intent, IReadOnlyList<object> history) =>
+        intent with { ToZone = ZoneType.Exile, WithVoidCounter = true };
 }

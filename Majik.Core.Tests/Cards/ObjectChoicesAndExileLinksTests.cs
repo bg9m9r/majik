@@ -3,6 +3,7 @@ using Majik.Core.Abilities;
 using Majik.Core.CardData;
 using Majik.Core.CardData.Factories;
 using Majik.Core.Cards;
+using Majik.Core.Costs;
 using Majik.Core.Effects;
 using Majik.Core.Game;
 using Majik.Core.Players;
@@ -120,20 +121,52 @@ public sealed class ObjectChoicesAndExileLinksTests
         bears.Zone.Should().Be(ZoneType.Exile);
     }
 
+    // Dauthi Voidwalker's void counter is a counter on the exiled card
+    // (CR 122.1), not an "exiled with" link: any Voidwalker, including a later
+    // object of the same card, may choose any such card an opponent owns.
     [Fact]
-    public async Task DauthiVoidwalker_Recast_HasNoCardWithAVoidCounter()
+    public async Task DauthiVoidwalker_Recast_MayStillPlayACardWithAVoidCounter()
     {
         var voidwalker = (Creature)_game.Place(Alice, "Dauthi Voidwalker");
-        var bears = Dies(_game.Place(Bob, "Grizzly Bears"));
-        voidwalker.CardsExiledWithThis.Should().Equal(bears);
+        var bears = (Card)Dies(_game.Place(Bob, "Grizzly Bears"));
+        bears.HasVoidCounter.Should().BeTrue();
 
         BounceAndReturn(voidwalker);
+        await SacrificeVoidwalker(voidwalker);
 
-        voidwalker.CardsExiledWithThis.Should().BeEmpty();
-        voidwalker.HasSummoningSickness = false;
-        _game.AddMana(Alice, "2");
-        var activated = await _game.ActivateAsync(Alice, voidwalker.Abilities.OfType<ActivatedAbility>().Single());
-        activated.Should().BeFalse("there is no void counter to remove for this object");
+        _game.SetTurn(Alice, StepStateType.PreCombatMain, turn: 3);
+        (await CastFromExile(bears)).Should().BeTrue("it may be played this turn without paying its mana cost");
+        await _game.ResolveAsync();
+        bears.Zone.Should().Be(ZoneType.Battlefield);
+        bears.Controller.Should().BeSameAs(Alice);
+        bears.HasVoidCounter.Should().BeFalse("the permanent is a new object (CR 400.7, 122.2)");
+    }
+
+    [Fact]
+    public async Task DauthiVoidwalker_ChoosesOnlyCardsAnOpponentOwnsWithAVoidCounter()
+    {
+        var voidwalker = (Creature)_game.Place(Alice, "Dauthi Voidwalker");
+        var plain = (Card)_game.Place(Bob, "Grizzly Bears", ZoneType.Exile);
+
+        await SacrificeVoidwalker(voidwalker);
+
+        plain.HasVoidCounter.Should().BeFalse();
+        _game.SetTurn(Alice, StepStateType.PreCombatMain, turn: 3);
+        plain.RuntimeExileCastAllowedCaster.Should().BeNull("a card exiled without a void counter is not one of them");
+    }
+
+    [Fact]
+    public async Task DauthiVoidwalker_ThePermissionEndsWithTheTurn()
+    {
+        var voidwalker = (Creature)_game.Place(Alice, "Dauthi Voidwalker");
+        var bears = (Card)Dies(_game.Place(Bob, "Grizzly Bears"));
+        await SacrificeVoidwalker(voidwalker);
+        bears.RuntimeExileCastAllowedCaster.Should().BeSameAs(Alice);
+
+        await _game.BeginStepAsync(StepStateType.Cleanup);
+
+        bears.RuntimeExileCastAllowedCaster.Should().BeNull("\"this turn\" ends at cleanup (CR 514.2)");
+        bears.HasVoidCounter.Should().BeTrue("the counter stays; another Voidwalker may still choose it");
     }
 
     [Fact]
@@ -170,19 +203,37 @@ public sealed class ObjectChoicesAndExileLinksTests
     }
 
     [Fact]
+    public async Task SkyclaveApparition_TheExiledCardsOwner_GetsTheToken()
+    {
+        // Oracle: "the exiled card's owner creates" the token, not the player
+        // who controlled the permanent.
+        var bears = (Card)_game.Place(Alice, "Grizzly Bears");
+        bears.ChangeController(Bob);
+        _game.Script(Alice).QueueTargets([bears]);
+        var skyclave = _game.Enter(Alice, "Skyclave Apparition");
+        await _game.ResolveAsync();
+        bears.Zone.Should().Be(ZoneType.Exile);
+
+        await Leaves(skyclave);
+
+        Alice.Zones.Battlefield.GetCards().Should().ContainSingle(c => c.Name == "Illusion");
+        Bob.Zones.Battlefield.GetCards().Should().NotContain(c => c.Name == "Illusion");
+    }
+
+    [Fact]
     public void AReversedCast_FromExile_IsStillExiledWithItsSource()
     {
         // CR 732.1 — the card is back as the object it was, so still linked.
-        var voidwalker = (Creature)_game.Place(Alice, "Dauthi Voidwalker");
+        var valgavoth = (Creature)_game.Place(Alice, "Valgavoth, Terror Eater");
         var bears = Dies(_game.Place(Bob, "Grizzly Bears"));
         var checkpoint = CastCheckpoint.Of(bears);
 
         _game.Services.Zones.MoveCard(bears, ZoneType.Exile, ZoneType.Stack);
-        voidwalker.CardsExiledWithThis.Should().BeEmpty("on the stack it is not an exiled card");
+        valgavoth.CardsExiledWithThis.Should().BeEmpty("on the stack it is not an exiled card");
         _game.Services.Zones.MoveCard(bears, ZoneType.Stack, ZoneType.Exile);
         checkpoint.Reverse();
 
-        voidwalker.CardsExiledWithThis.Should().Equal(bears);
+        valgavoth.CardsExiledWithThis.Should().Equal(bears);
     }
 
     // ---- a simulated copy ------------------------------------------------
@@ -192,25 +243,38 @@ public sealed class ObjectChoicesAndExileLinksTests
     {
         var heart = _game.Place(Alice, "Coldsteel Heart");
         ColorChoice.Of(heart)!.Choose(ManaColor.Green);
-        var voidwalker = (Creature)_game.Place(Alice, "Dauthi Voidwalker");
+        var valgavoth = (Creature)_game.Place(Alice, "Valgavoth, Terror Eater");
         var bears = Dies(_game.Place(Bob, "Grizzly Bears"));
 
         var copy = GameStateCloner.Clone([Alice, Bob]);
 
         var copyOfAlice = copy.Players[0].Zones.Battlefield.GetCards().ToList();
         var copyHeart = copyOfAlice.Single(c => c.Name == "Coldsteel Heart");
-        var copyWalker = (Creature)copyOfAlice.Single(c => c.Name == "Dauthi Voidwalker");
+        var copyValgavoth = (Creature)copyOfAlice.Single(c => c.Name == "Valgavoth, Terror Eater");
         var copyBears = copy.Players[1].Zones.Exile.GetCards().Single();
 
         ColorChoice.Of(copyHeart)!.Chosen.Should().Be(ManaColor.Green);
         copyBears.Should().NotBeSameAs(bears);
-        copyWalker.CardsExiledWithThis.Should().Equal(copyBears);
+        copyValgavoth.CardsExiledWithThis.Should().Equal(copyBears);
 
         ColorChoice.Of(copyHeart)!.Choose(ManaColor.Blue);
-        copyWalker.ForgetExiledBy(copyWalker.Ref, copyBears);
+        copyValgavoth.ForgetExiledBy(copyValgavoth.Ref, copyBears);
 
         ColorChoice.Of(heart)!.Chosen.Should().Be(ManaColor.Green, "a choice in the copy stays in the copy");
-        voidwalker.CardsExiledWithThis.Should().Equal(bears);
+        valgavoth.CardsExiledWithThis.Should().Equal(bears);
+    }
+
+    [Fact]
+    public void ASimulatedCopy_CarriesAVoidCounter()
+    {
+        _game.Place(Alice, "Dauthi Voidwalker");
+        var bears = (Card)Dies(_game.Place(Bob, "Grizzly Bears"));
+
+        var copy = GameStateCloner.Clone([Alice, Bob]);
+
+        var copyBears = (Card)copy.Players[1].Zones.Exile.GetCards().Single();
+        copyBears.Should().NotBeSameAs(bears);
+        copyBears.HasVoidCounter.Should().BeTrue();
     }
 
     // ---- acts ------------------------------------------------------------
@@ -264,6 +328,19 @@ public sealed class ObjectChoicesAndExileLinksTests
         (await _game.ActivateAsync(Alice, courier.Abilities.OfType<ActivatedAbility>().Single())).Should().BeTrue();
         await _game.ResolveAsync();
         courier.Zone.Should().Be(ZoneType.Graveyard);
+    }
+
+    // The cast a player offered the exile permission makes (RuntimeExileCastAltCostProbe).
+    private Task<bool> CastFromExile(Card card) =>
+        _game.ActAsync(Alice, new PriorityAction.CastSpell(card, [],
+            AlternativeCost: new ExileCastAlternativeCost("from exile", card.RuntimeExileCastCost!)));
+
+    private async Task SacrificeVoidwalker(Creature voidwalker)
+    {
+        voidwalker.HasSummoningSickness = false;
+        (await _game.ActivateAsync(Alice, voidwalker.Abilities.OfType<ActivatedAbility>().Single())).Should().BeTrue();
+        await _game.ResolveAsync();
+        voidwalker.Zone.Should().Be(ZoneType.Graveyard, "it was sacrificed to pay the cost");
     }
 
     private async Task<(Creature Emperor, ICard Bears)> EmperorExilesBears()
