@@ -75,7 +75,7 @@ public sealed class BannedApiBaselineTests
             ["Card.Subtypes"] = 20,
             ["Card.PrintedSubtypes"] = 2,
             // Class type tests
-            ["class test: Creature"] = 374,
+            ["class test: Creature"] = 375,
             ["class test: Planeswalker"] = 10,
             ["class test: Land"] = 29,
             ["class test: Enchantment"] = 16,

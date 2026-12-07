@@ -95,6 +95,7 @@ public class Creature : Permanent
     {
         _basePower = src._basePower;
         _baseToughness = src._baseToughness;
+        IsCommander = src.IsCommander;
     }
 
     /// <inheritdoc cref="Card.CloneForSim"/>
@@ -250,4 +251,9 @@ public class Creature : Permanent
         ClearDamage();
         MarkedForDestructionByDeathtouch = false;
     }
+
+    /// <summary>CR 903.3 — flagged if this creature is its controller's
+    /// commander. Combat damage from a commander is tracked per-opponent
+    /// for the 21-damage loss condition (CR 903.10a).</summary>
+    public bool IsCommander { get; set; }
 }

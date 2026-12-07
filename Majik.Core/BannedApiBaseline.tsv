@@ -1436,6 +1436,7 @@ Creature.BaseToughness	CardData/SpellTemplates/Templates/Tokens/PopulateTemplate
 class test: Creature	CardData/SpellTemplates/Templates/Tokens/PopulateTemplate.cs	1
 Card.ZoneChangeCount	Cards/HandReveals.cs	1
 ConditionalWeakTable keyed by a card	Cards/HandReveals.cs	1
+class test: Creature	Combat/CombatFlow.cs	1
 Card.ZoneChangeCount	Effects/ContinuousEffect.cs	7
 ConditionalWeakTable keyed by a card	Effects/ContinuousEffectsService.cs	1
 new Stack	Game/GameDriver.cs	1

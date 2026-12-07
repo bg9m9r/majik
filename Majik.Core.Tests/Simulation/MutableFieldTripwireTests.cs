@@ -101,7 +101,6 @@ public sealed class MutableFieldTripwireTests
             "BattleState",              // SKIPPED-DEFER: complex attached tracker — Task 6 deferred (comment in copy-ctor)
             "ClassState",               // SKIPPED-DEFER: complex attached tracker — Task 6 deferred
             "IsToken",                  // COPIED (IsToken = src.IsToken)
-            "IsCommander",              // COPIED (IsCommander = src.IsCommander)
             "SagaState",                // SKIPPED-DEFER: complex attached tracker — Task 6 deferred
         },
 
@@ -134,6 +133,9 @@ public sealed class MutableFieldTripwireTests
             // ── raw backing fields ──────────────────────────────────────────
             "_basePower",               // COPIED (_basePower = src._basePower)
             "_baseToughness",           // COPIED (_baseToughness = src._baseToughness)
+
+            // ── auto-property backing fields (normalized) ────────────────────
+            "IsCommander",              // COPIED (IsCommander = src.IsCommander)
         },
 
         [typeof(Player)] = new HashSet<string>

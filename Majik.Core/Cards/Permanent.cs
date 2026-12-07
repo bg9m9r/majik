@@ -436,7 +436,6 @@ public class Permanent : Card
         _hasBeenOnTheBattlefield = src._hasBeenOnTheBattlefield;
         AdditionalLandPlaysGranted = src.AdditionalLandPlaysGranted;
         IsToken = src.IsToken;
-        IsCommander = src.IsCommander;
         // ActiveEffects: left null — cloned game does not wire up the layer service.
         // BattleState / SagaState / ClassState: complex attached trackers — skipped for sim v1.
         // AttachedTo / Attachments: re-linked in a later pass (Task 5).
@@ -1149,11 +1148,6 @@ public class Permanent : Card
         LoyaltyAbilityActivatedThisTurn = false;
         HasSummoningSickness = false;
     }
-
-    /// <summary>CR 903.3 — flagged if this permanent is its controller's
-    /// commander. Combat damage from a commander is tracked per-opponent
-    /// for the 21-damage loss condition (CR 903.10a).</summary>
-    public bool IsCommander { get; set; }
 
     /// <summary>
     /// CR 702.74b — set by <see cref="Majik.Core.Costs.EvokeAlternativeCost"/>

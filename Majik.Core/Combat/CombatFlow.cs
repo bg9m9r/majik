@@ -609,7 +609,7 @@ public sealed class CombatFlow
         // at the damage site. Eagerly setting HasLost here was inconsistent
         // with that deferred model (the accumulated total is converted to the
         // loss on the next SBA sweep).
-        if (source.IsCommander && target.Commander != null)
+        if (source is Creature { IsCommander: true } && target.Commander != null)
         {
             target.Commander.TakeCommanderDamage(source, dealt);
         }
