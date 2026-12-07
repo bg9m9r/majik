@@ -1,4 +1,4 @@
-# Banned members (#4467, #4512, #4665)
+# Banned members (#4467, #4512, #4614, #4665)
 
 Stops new code from bypassing the replacement pipeline or the CR 613 layer system (structural review,
 umbrella `docs/superpowers/specs/2026-12-07-engine-structural-review.md`, sections 2.2 and 2.3), and from
@@ -10,6 +10,7 @@ building a game anywhere but `GameBuilder` (structural step 4, umbrella
 | Guard | Applies to | Props file the project imports |
 | --- | --- | --- |
 | Raw mutators and printed reads (`BannedSymbols.txt`; `MJKB01` to `MJKB03`) | `Majik.Core`, `Majik.Core.Api` | `BannedApi.props` |
+| Blocking on a task, `async void` (`MJKB06`) | `Majik.Core`, `Majik.Core.Api` | `BannedApi.props` |
 | Building a game by hand (`CountedBans.GameConstruction.txt`; `MJKB05`, `MJKB04`) | the two above, `Majik.Bot`, the test projects, `Majik.TestSupport` | all three |
 | Hand-set card zones (`CountedBans.Tests.txt`; `MJKB05` on `SetZone`, `MJKB02` on `Card.Zone`) | the four test projects, `Majik.TestSupport` | `BannedApi.Tests.props` |
 
@@ -21,10 +22,15 @@ building a game anywhere but `GameBuilder` (structural step 4, umbrella
 | `MJKB03` (`CardKeyedTableAnalyzer`) | a `ConditionalWeakTable` keyed by `Card`, `ICard` or a card class: per-object state that survives zone changes (CR 400.7, #4574) | the analyzer |
 | `MJKB04` (`ServiceSubclassAnalyzer`) | constructing a subclass of a banned type (a recording bus) | the analyzer |
 | `MJKB05` (`CountedBanAnalyzer`) | the members in `CountedBans.*.txt`, constructors included | `CountedBans.*.txt` (same format as `BannedSymbols.txt`) |
+| `MJKB06` (`BlockingCallAnalyzer`) | `GetAwaiter().GetResult()`, `Task.Result`, `Wait`/`WaitAll`/`WaitAny`, and `async void` methods, local functions and lambdas | the analyzer |
 
 `Card.ZoneChangeCount` is banned outside `Card` (RS0030): hold an `ObjectRef` (`Card.Ref`) and resolve it with
 `Game.TryGet`, which gives null once the card has changed zones (CR 400.7). Structural step 5 lowers both
 baselines to the classified floor.
+
+**Blocking.** The engine waits for players, so it is async all the way down: `await`, and make the callers
+async. A lambda given to an `Action` (`Effect(string, Action)`, `Effect.WithContext`) cannot wait: use the
+`Func<ResolutionContext, ValueTask>` form. Tests may block, with `Majik.TestSupport.Blocking`.
 
 **Game construction.** Only `GameBuilder` constructs players and game services; `TestGame`
 (`Majik.TestSupport/README.md`) is the way in for a test. A hand-set zone is banned in tests because it does

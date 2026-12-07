@@ -116,7 +116,7 @@ public static class HarshScrutinyFactory
                 var raw = resolver(chosen.Targets[0][0]);
                 return new IEffect[]
                 {
-                    new Effect("Harsh Scrutiny: reveal → caster picks creature → discard → scry 1", () =>
+                    new Effect("Harsh Scrutiny: reveal → caster picks creature → discard → scry 1", async _ =>
                     {
                         // CR 608.2b — illegal-target check. The cast flow's
                         // own pass catches most of these; guard defensively.
@@ -142,9 +142,9 @@ public static class HarshScrutinyFactory
                         {
                             if (agent != null)
                             {
-                                pick = agent
+                                pick = await agent
                                     .ChooseFromHandAsync(victim, creatures, BotIntent.HandHate)
-                                    .GetAwaiter().GetResult();
+                                    .ConfigureAwait(false);
                                 if (pick == null
                                     || pick.Zone != ZoneType.Hand
                                     || !pick.HasType(CardType.Creature)
@@ -181,9 +181,9 @@ public static class HarshScrutinyFactory
                             ScryAction.ScryDecision decision;
                             if (agent != null)
                             {
-                                decision = agent
+                                decision = await agent
                                     .ChooseScryDecisionAsync(null, peeked)
-                                    .GetAwaiter().GetResult();
+                                    .ConfigureAwait(false);
                             }
                             else
                             {

@@ -62,7 +62,7 @@ public static class DistressFactory
                 var raw = resolver(chosen.Targets[0][0]);
                 return new IEffect[]
                 {
-                    new Effect("Distress: reveal → caster picks nonland → discard", () =>
+                    new Effect("Distress: reveal → caster picks nonland → discard", async _ =>
                     {
                         if (raw is not Player victim) return;
 
@@ -83,9 +83,9 @@ public static class DistressFactory
                         {
                             if (agent != null)
                             {
-                                pick = agent
+                                pick = await agent
                                     .ChooseFromHandAsync(victim, legal, BotIntent.HandHate)
-                                    .GetAwaiter().GetResult();
+                                    .ConfigureAwait(false);
                                 if (pick == null
                                     || pick.Zone != ZoneType.Hand
                                     || pick.HasType(CardType.Land)

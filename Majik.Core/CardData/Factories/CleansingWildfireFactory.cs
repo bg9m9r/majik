@@ -115,12 +115,12 @@ public static class CleansingWildfireFactory
                 {
                     Fx.Inline(
                         $"{CardName}: destroy target land + compensation search + draw a card",
-                        () => Resolve(caster, resolved)),
+                        _ => ResolveAsync(caster, resolved)),
                 };
             });
     }
 
-    private static void Resolve(Player caster, object resolved)
+    private static async ValueTask ResolveAsync(Player caster, object resolved)
     {
         // Step 1: Destroy target land (CR 701.7b / CR 608.2b).
         Player? destroyedLandController = null;
@@ -136,7 +136,7 @@ public static class CleansingWildfireFactory
         // controller (only when the destroy step actually succeeded).
         if (destroyedLandController != null)
         {
-            OfferCompensationSearch(destroyedLandController);
+            await OfferCompensationSearchAsync(destroyedLandController).ConfigureAwait(false);
         }
 
         // Step 3: Draw a card (CR 608.2e — unconditional, fires regardless of
@@ -151,7 +151,7 @@ public static class CleansingWildfireFactory
     /// Prompt the controller's registered agent; declining or having no agent
     /// is legal (no-op). Mirrors <see cref="SunderingEruptionFactory"/>.
     /// </summary>
-    private static void OfferCompensationSearch(Player landController)
+    private static async ValueTask OfferCompensationSearchAsync(Player landController)
     {
         var agent = AgentRegistry.Get(landController);
         if (agent == null)
@@ -163,11 +163,11 @@ public static class CleansingWildfireFactory
         bool wantsToSearch;
         try
         {
-            wantsToSearch = agent.ChooseOptionalAsync(
+            wantsToSearch = await agent.ChooseOptionalAsync(
                 question: "Search your library for a basic land card and put it onto the battlefield tapped?",
                 intent: BotIntent.Ramp, CardName,
                 ct: default)
-                .GetAwaiter().GetResult();
+                .ConfigureAwait(false);
         }
         catch
         {
@@ -190,11 +190,11 @@ public static class CleansingWildfireFactory
         ICard? pick;
         try
         {
-            pick = agent.ChooseLibraryPickAsync(
+            pick = await agent.ChooseLibraryPickAsync(
                 ctx: null,
                 candidates: candidates,
                 kindLabel: "basic land card")
-                .GetAwaiter().GetResult();
+                .ConfigureAwait(false);
         }
         catch
         {

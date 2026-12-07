@@ -138,20 +138,20 @@ public static class SpymastersVaultFactory
         ActivatedAbility? ability = null;
         var conniveEffect = new Effect(
             $"{CardName}: target creature you control connives X (X = creatures died this turn)",
-            rc =>
+            async rc =>
             {
-                if (ability == null) return System.Threading.Tasks.ValueTask.CompletedTask;
+                if (ability == null) return;
                 var chosen = ability.ChosenTargets;
-                if (chosen.Count == 0 || chosen[0].Count == 0) return System.Threading.Tasks.ValueTask.CompletedTask;
+                if (chosen.Count == 0 || chosen[0].Count == 0) return;
                 // CR 205.1b / 613.1d — a creature by current type (#4348).
-                if (chosen[0][0] is not Permanent target || !target.IsEffectivelyCreature()) return System.Threading.Tasks.ValueTask.CompletedTask;
+                if (chosen[0][0] is not Permanent target || !target.IsEffectivelyCreature()) return;
 
                 // CR 608.2b — resolution-time legality re-check: the target
                 // must still be a creature on the battlefield controlled by
                 // the activating player.
-                if (target.Zone != ZoneType.Battlefield) return System.Threading.Tasks.ValueTask.CompletedTask;
+                if (target.Zone != ZoneType.Battlefield) return;
                 var controller = land.Controller ?? owner;
-                if (!ReferenceEquals(target.Controller, controller)) return System.Threading.Tasks.ValueTask.CompletedTask;
+                if (!ReferenceEquals(target.Controller, controller)) return;
 
                 // X = creatures that died this turn (CR 702.104b), read LIVE off
                 // the resolving GameContext.TurnState (Task 3.1) — NOT a captured
@@ -162,8 +162,7 @@ public static class SpymastersVaultFactory
                 // is used as a fallback only when no live context is available.
                 var x = rc.Game?.TurnState?.CreaturesDiedThisTurn
                     ?? turnState?.CreaturesDiedThisTurn ?? 0;
-                Fx.Connive(target, x);
-                return System.Threading.Tasks.ValueTask.CompletedTask;
+                await Fx.ConniveAsync(target, x).ConfigureAwait(false);
             });
 
         ability = new ActivatedAbility(

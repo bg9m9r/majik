@@ -239,7 +239,7 @@ public static class EsperCharmFactory
         ChosenSpellParams p,
         Func<object, object> resolver,
         IPlayerAgent? discardAgent) =>
-        new Effect($"{CardName} — target player discards two cards", () =>
+        new Effect($"{CardName} — target player discards two cards", async _ =>
         {
             if (p.Targets.Count <= ModeTargetDiscardTwo) return;
             var slot = p.Targets[ModeTargetDiscardTwo];
@@ -262,9 +262,9 @@ public static class EsperCharmFactory
                 ICard? pick;
                 if (discardAgent != null)
                 {
-                    pick = discardAgent
+                    pick = await discardAgent
                         .ChooseFromHandAsync(victim, hand, BotIntent.Discard)
-                        .GetAwaiter().GetResult();
+                        .ConfigureAwait(false);
                     if (pick == null || pick.Zone != ZoneType.Hand)
                         pick = hand[0];
                 }

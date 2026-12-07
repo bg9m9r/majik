@@ -290,6 +290,6 @@ public class UlamogTheCeaselessHungerFactoryTests
         public IReadOnlyList<Majik.Core.Costs.ICost> Costs { get; } =
             Array.Empty<Majik.Core.Costs.ICost>();
         public bool CannotBeCountered => false;
-        public void Resolve() { }
+        public ValueTask ResolveAsync(Majik.Core.Players.Agents.IPlayerAgent? agent, Majik.Core.Game.GameContext? game, System.Threading.CancellationToken ct = default) => ValueTask.CompletedTask;
     }
 }

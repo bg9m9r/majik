@@ -85,10 +85,10 @@ public static class MistbreathElderFactory
 
         var card = (Creature)CardDefinitionFactory.Build(Definition, owner);
 
-        var upkeepEffect = Effect.WithContext(
+        var upkeepEffect = new Effect(
             $"{CardName}: return another creature you control (+1/+1 counter) "
             + "or you may return this creature",
-            rc => ResolveUpkeep(card, ResolvingGame.Zones(rc, zoneService)));
+            rc => ResolveUpkeepAsync(card, ResolvingGame.Zones(rc, zoneService)));
 
         var trigger = new TriggeredAbility(
             source: card,
@@ -107,7 +107,7 @@ public static class MistbreathElderFactory
     /// CR 603.1 — resolve the upkeep trigger. Exposed for tests / bots. See the
     /// class remarks for the full "if you do / otherwise" branch (CR 603.6e).
     /// </summary>
-    public static void ResolveUpkeep(Creature card, ZoneService? zoneService)
+    public static async ValueTask ResolveUpkeepAsync(Creature card, ZoneService? zoneService)
     {
         if (card.Zone != ZoneType.Battlefield) return;
         var controller = card.Controller;
@@ -128,9 +128,9 @@ public static class MistbreathElderFactory
             ICard? chosen = others[0];
             if (agent != null)
             {
-                chosen = agent
+                chosen = await agent
                     .ChooseFromBattlefieldAsync(controller, others, BotIntent.Bounce)
-                    .GetAwaiter().GetResult()
+                    .ConfigureAwait(false)
                     ?? others[0];
             }
 
@@ -149,10 +149,10 @@ public static class MistbreathElderFactory
         bool bounceSelf = true; // deterministic default: bounce self.
         if (agent != null)
         {
-            bounceSelf = agent
+            bounceSelf = await agent
                 .ChooseOptionalAsync(
                     $"{CardName}: return it to your hand?", BotIntent.Bounce, CardName)
-                .GetAwaiter().GetResult();
+                .ConfigureAwait(false);
         }
 
         if (bounceSelf) Fx.BounceToHand(card, zoneService);

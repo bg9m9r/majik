@@ -251,7 +251,9 @@ public class StateBasedActionsTests
         public OneShotMoveCheck(Action move) { _move = move; }
         public string Name => "OneShotMove";
 
-        public bool Execute(SbaContext context)
+        public ValueTask<bool> ExecuteAsync(SbaContext context) => ValueTask.FromResult(Run(context));
+
+        private bool Run(SbaContext context)
         {
             if (_done) return false;
             _done = true;
@@ -271,7 +273,9 @@ public class StateBasedActionsTests
         public ZoneRecorderCheck(Creature tracked) { _tracked = tracked; }
         public string Name => "ZoneRecorder";
 
-        public bool Execute(SbaContext context)
+        public ValueTask<bool> ExecuteAsync(SbaContext context) => ValueTask.FromResult(Run(context));
+
+        private bool Run(SbaContext context)
         {
             foreach (var c in context.Creatures)
             {

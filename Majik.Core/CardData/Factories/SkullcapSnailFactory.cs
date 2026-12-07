@@ -97,7 +97,7 @@ public static class SkullcapSnailFactory
 
         var etbEffect = new Effect(
             $"{CardName}: target opponent exiles a card from their hand",
-            () => ResolveEtb(etbTrigger, targetAgent));
+            _ => ResolveEtbAsync(etbTrigger, targetAgent));
 
         var targetRequest = new TargetRequest(
             Description: "target opponent",
@@ -130,7 +130,7 @@ public static class SkullcapSnailFactory
     /// fallback otherwise). The card moves to the exile zone (CR 406.3 /
     /// 701.10a). An empty hand is a no-op.
     /// </summary>
-    private static void ResolveEtb(TriggeredAbility? trigger, IPlayerAgent? targetAgent)
+    private static async ValueTask ResolveEtbAsync(TriggeredAbility? trigger, IPlayerAgent? targetAgent)
     {
         var opponent = ResolveTargetOpponent(trigger);
         if (opponent is null) return; // no legal target chosen → no-op.
@@ -144,9 +144,9 @@ public static class SkullcapSnailFactory
             // CR 609.2 — the opponent chooses. Discard intent is the closest
             // hand-disruption decision class (same posture as Archon's
             // discard step); the affected player picks what to part with.
-            var pick = targetAgent
+            var pick = await targetAgent
                 .ChooseFromHandAsync(opponent, hand.Cast<ICard>().ToList(), BotIntent.Discard)
-                .GetAwaiter().GetResult();
+                .ConfigureAwait(false);
             exilePick = (pick != null && pick.Zone == ZoneType.Hand) ? pick : hand[0];
         }
         else

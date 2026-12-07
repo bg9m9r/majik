@@ -611,7 +611,7 @@ public class FxTests
         p.Zones.Library.AddCard(spell);
         spell.SetZone(ZoneType.Library);
 
-        Fx.Connive(creature, 1);
+        Fx.ConniveAsync(creature, 1).Sync();
 
         creature.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(1);
     }
@@ -624,7 +624,7 @@ public class FxTests
         creature.SetOwner(p);
         creature.SetController(p);
 
-        Fx.Connive(creature, 0);
+        Fx.ConniveAsync(creature, 0).Sync();
 
         creature.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(0);
     }
@@ -632,7 +632,7 @@ public class FxTests
     [Fact]
     public void Connive_NullCreature_Throws()
     {
-        Action act = () => Fx.Connive(null!, 1);
+        Action act = () => Fx.ConniveAsync(null!, 1).Sync();
         act.Should().Throw<ArgumentNullException>();
     }
 

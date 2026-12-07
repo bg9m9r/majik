@@ -83,7 +83,7 @@ public static class RottingRegisaurFactory
         // ----------------------------------------------------------------
         var upkeepEffect = new Effect(
             $"{CardName}: at the beginning of your upkeep, discard a card",
-            () => ControllerDiscardsOne(card, owner, agent));
+            _ => ControllerDiscardsOneAsync(card, owner, agent));
 
         var trigger = new TriggeredAbility(
             source: card,
@@ -103,7 +103,7 @@ public static class RottingRegisaurFactory
     /// hand → no discard (nothing to discard). Agent-driven when an agent is
     /// supplied, else deterministic first-card-in-hand.
     /// </summary>
-    private static void ControllerDiscardsOne(Creature card, Player owner, IPlayerAgent? agent)
+    private static async ValueTask ControllerDiscardsOneAsync(Creature card, Player owner, IPlayerAgent? agent)
     {
         var controller = card.Controller ?? owner;
 
@@ -113,9 +113,9 @@ public static class RottingRegisaurFactory
         ICard pick;
         if (agent != null)
         {
-            var chosen = agent
+            var chosen = await agent
                 .ChooseFromHandAsync(controller, hand.Cast<ICard>().ToList(), BotIntent.Discard)
-                .GetAwaiter().GetResult();
+                .ConfigureAwait(false);
             pick = (chosen != null && chosen.Zone == ZoneType.Hand) ? chosen : hand[0];
         }
         else

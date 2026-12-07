@@ -202,11 +202,7 @@ public static class KroxaTitanFactory
         IEffect BuildDiscardDrainEffect(string label) =>
             new Effect(
                 $"{CardName}: {label} — each opponent discards a card, then each opponent who didn't discard a nonland card this way loses {LifeLoss} life",
-                ctx =>
-                {
-                    ResolveDiscardDrain(owner, card, ctx, opponentAgent);
-                    return ValueTask.CompletedTask;
-                });
+                ctx => ResolveDiscardDrainAsync(owner, card, ctx, opponentAgent));
 
         // ETB trigger — CR 603.1.
         var etbTrigger = new TriggeredAbility(
@@ -243,7 +239,7 @@ public static class KroxaTitanFactory
     // resolution. We snapshot each opponent's discard result, then apply the
     // life loss in a second pass.
     // -----------------------------------------------------------------------
-    private static void ResolveDiscardDrain(
+    private static async ValueTask ResolveDiscardDrainAsync(
         Player owner,
         Creature card,
         ResolutionContext ctx,
@@ -263,7 +259,7 @@ public static class KroxaTitanFactory
         var discardedNonland = new Dictionary<Player, bool>(targets.Count);
         foreach (var opp in targets)
         {
-            discardedNonland[opp] = OpponentDiscardsOne(opp, opponentAgent);
+            discardedNonland[opp] = await OpponentDiscardsOneAsync(opp, opponentAgent).ConfigureAwait(false);
         }
 
         // Pass 2 — each opponent who didn't discard a nonland card this way
@@ -284,7 +280,7 @@ public static class KroxaTitanFactory
     /// An empty hand → no discard → returns false (they didn't discard a
     /// nonland card this way).
     /// </summary>
-    private static bool OpponentDiscardsOne(Player opponent, IPlayerAgent? opponentAgent)
+    private static async ValueTask<bool> OpponentDiscardsOneAsync(Player opponent, IPlayerAgent? opponentAgent)
     {
         var hand = opponent.Zones.Hand.GetCards().ToList();
         if (hand.Count == 0) return false; // couldn't discard at all.
@@ -292,9 +288,9 @@ public static class KroxaTitanFactory
         ICard pick;
         if (opponentAgent != null)
         {
-            var chosen = opponentAgent
+            var chosen = await opponentAgent
                 .ChooseFromHandAsync(opponent, hand.Cast<ICard>().ToList(), BotIntent.Discard)
-                .GetAwaiter().GetResult();
+                .ConfigureAwait(false);
             pick = (chosen != null && chosen.Zone == ZoneType.Hand) ? chosen : hand[0];
         }
         else
