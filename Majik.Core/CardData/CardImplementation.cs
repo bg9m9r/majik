@@ -20,6 +20,8 @@ namespace Majik.Core.CardData;
 /// <item><see cref="UnimplementedCards.CastWayKeywords"/> and <see cref="UnimplementedCards.CastWays"/>:
 /// a printed way to cast that is never offered, by its keyword read from the card data, or by
 /// name when it has none (owner decision, 2026-12-07, #4825 and #4847);</item>
+/// <item><see cref="UnimplementedCards.AbilityKeywords"/>: a printed keyword ability of the card
+/// in hand or graveyard that is never offered (unearth, embalm; same decision, #4863);</item>
 /// <item>a printed flashback cost the engine cannot pay (CR 702.34a; same decision);</item>
 /// <item>an Aura (#4191: not attached when cast);</item>
 /// <item><see cref="NewCards"/>: a card new to the pool with no card definition (#4633);</item>
@@ -126,7 +128,11 @@ public static class CardImplementation
             : PrintedCastWays.Of(row) ?? UnimplementedCards.CastWays.GetValueOrDefault(name);
         if (way is not null)
         {
-            reason = $"{name} is not implemented in full: a way to cast it is never offered ({way.Text}, #{way.Issue}).";
+            // An ability of the card in hand or graveyard (unearth, embalm)
+            // is not a way to cast it: the reason says which is missing.
+            reason = UnimplementedCards.AbilityKeywords.ContainsKey(way.Text)
+                ? $"{name} is not implemented in full: an ability it prints is never offered ({way.Text}, #{way.Issue})."
+                : $"{name} is not implemented in full: a way to cast it is never offered ({way.Text}, #{way.Issue}).";
             return false;
         }
         if (NewCards.AwaitsDefinition(name))
@@ -177,6 +183,7 @@ public static class CardImplementation
         foreach (var (name, gap) in UnimplementedCards.Lines) Add(gap.Issue, $"UnimplementedCards.Lines: {name}");
         foreach (var (name, gap) in UnimplementedCards.CastWays) Add(gap.Issue, $"UnimplementedCards.CastWays: {name}");
         foreach (var (keyword, issue) in UnimplementedCards.CastWayKeywords) Add(issue, $"UnimplementedCards.CastWayKeywords: {keyword}");
+        foreach (var (keyword, issue) in UnimplementedCards.AbilityKeywords) Add(issue, $"UnimplementedCards.AbilityKeywords: {keyword}");
         Add(UnimplementedCards.AurasAreNotAttached, "the Aura rule");
         Add(UnchargedAdditionalCosts.DecisionIssue, "UnchargedAdditionalCosts");
         Add(FlashbackCostNotPayable, "flashback cost not payable");

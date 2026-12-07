@@ -18,6 +18,11 @@ namespace Majik.Core.Api.Tests;
 /// (<see cref="UnimplementedCards.CastWayKeywords"/>), not by card name;
 /// <see cref="UnimplementedCards.CastWays"/> keeps only the ways to cast
 /// that have no keyword.</para>
+/// <para>Review of #4866: splice joins the keywords (owner decision,
+/// 2026-12-07, #4860; built by #4868), and so do the keyword abilities of a
+/// card in hand or graveyard that no card is built with
+/// (<see cref="UnimplementedCards.AbilityKeywords"/>, #4863). Delve,
+/// improvise and escape stay playable (#4860).</para>
 /// </summary>
 public class MissingCastWaysAreRefusedTests
 {
@@ -69,6 +74,14 @@ public class MissingCastWaysAreRefusedTests
     [InlineData("Whispers of the Muse", "Buyback", 4859)]
     [InlineData("A Little Chat", "Casualty", 4859)]
     [InlineData("Everflowing Chalice", "Multikicker", 4859)]
+    // #4868 — splice, refused until it is built (#4860).
+    [InlineData("Goryo's Vengeance", "Splice", 4868)]
+    // #4863 — abilities of the card in the graveyard or the hand.
+    [InlineData("Hellspark Elemental", "Unearth", 4863)]
+    [InlineData("Sacred Cat", "Embalm", 4863)]
+    [InlineData("Adorned Pouncer", "Eternalize", 4863)]
+    [InlineData("Dreg Mangler", "Scavenge", 4863)]
+    [InlineData("Mosquito Guard", "Reinforce", 4863)]
     public async Task ACardWhoseWayToCastIsNeverOffered_IsRefused_InARealGame(string name, string way, int item, bool targetsOpponent = false)
     {
         var game = new TestGame();
@@ -205,11 +218,13 @@ public class MissingCastWaysAreRefusedTests
     /// <summary>The keyword lines of the listed keywords, found without the
     /// engine's keyword parser: a line that is the keyword alone ("Retrace"),
     /// or starts with it and goes on with its cost ("Dash {1}{R}",
-    /// "Impending 4—{1}{G}{G}", "Casualty 2", "Emerge from artifact {6}{U}").
+    /// "Impending 4—{1}{G}{G}", "Casualty 2", "Emerge from artifact {6}{U}",
+    /// "Splice onto Arcane {1}{R}").
     /// A sentence that gives the keyword to other cards or uses the word
     /// ("it becomes plotted", "Dash costs you pay cost {2} less") is not one.</summary>
     private static readonly System.Text.RegularExpressions.Regex KeywordLine = new(
-        "^(?<keyword>" + string.Join("|", UnimplementedCards.CastWayKeywords.Keys) + @")(?:$| (?:\d+|X)\b| ?—| (?:from \w+ )?\{)",
+        "^(?<keyword>" + string.Join("|", UnimplementedCards.NeverOfferedKeywords.Select(k => k.Key)) + @")(?:$| (?:\d+|X)\b| ?—| (?:from \w+ |onto [^{—
+]+?)?[{—])",
         System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.Multiline);
 
     private static readonly System.Text.RegularExpressions.Regex ReminderText = new(@"[ ]*\([^()]*\)");
@@ -242,7 +257,7 @@ public class MissingCastWaysAreRefusedTests
     {
         var printing = PoolCardsWithAKeywordLine();
         var names = printing.Select(c => c.Name).ToList();
-        foreach (var keyword in UnimplementedCards.CastWayKeywords.Keys)
+        foreach (var (keyword, _) in UnimplementedCards.NeverOfferedKeywords)
             printing.Should().Contain(c => Texts(c).Any(t => KeywordLine.Matches(t).Any(m => m.Groups["keyword"].Value.Equals(keyword, StringComparison.OrdinalIgnoreCase))),
                 $"the pool has cards that print {keyword}; a keyword no card prints is not listed");
 
@@ -257,7 +272,8 @@ public class MissingCastWaysAreRefusedTests
         {
             var name = card.Name;
             UnimplementedCards.TryGetCastWay(name, out var way).Should().BeTrue(name);
-            UnimplementedCards.CastWayKeywords[way.Text].Should().Be(way.Issue, name);
+            UnimplementedCards.TryGetKeywordItem(way.Text, out var item).Should().BeTrue(name);
+            item.Should().Be(way.Issue, name);
             card.ScryfallKeywords.Should().Contain(way.Text, $"the card data lists {way.Text} for {name}");
             CardImplementation.IsPlayable(name, out _).Should().BeFalse(name);
             Repo.IsImplemented(name).Should().BeFalse(name);
@@ -266,6 +282,52 @@ public class MissingCastWaysAreRefusedTests
         // Not a keyword line: the card gives plot to other cards, or plots one.
         foreach (var name in new[] { "Fblthp, Lost on the Range", "Aven Interrupter" })
             UnimplementedCards.TryGetCastWay(name, out _).Should().BeFalse(name);
+        // Owner decision, 2026-12-07 (#4860): delve, improvise and escape are
+        // to be offered to a player, not refused; their deck cards stay playable.
+        foreach (var name in new[] { "Tasigur, the Golden Fang", "Kappa Cannoneer", "Metallic Rebuke", "Whir of Invention", "Cling to Dust" })
+            UnimplementedCards.TryGetCastWay(name, out _).Should().BeFalse(name);
+        foreach (var keyword in new[] { "Delve", "Improvise", "Escape" })
+            UnimplementedCards.TryGetKeywordItem(keyword, out _).Should().BeFalse($"{keyword} is offered, not refused (#4860)");
+        // Transmute is built and offered for some cards (#4863): no keyword rule.
+        UnimplementedCards.TryGetCastWay("Drift of Phantasms", out _).Should().BeFalse();
+    }
+
+    /// <summary>
+    /// Guard (#4863): an ability keyword is listed because no card is built
+    /// with the ability, so a player is never offered it. In a real game, with
+    /// every card of the pool that prints one in the zone its ability works
+    /// from (CR 702.84a, 702.128a, 702.129a, 702.97a: the graveyard;
+    /// CR 702.77a: the hand), mana for all of it and a creature to target,
+    /// no ability of any of them is offered from that zone. The day one is,
+    /// this fails and the keyword leaves the list. Transmute (CR 702.53a) is
+    /// the control: Drift of Phantasms is offered its ability from the hand.
+    /// </summary>
+    [Fact]
+    public void NoListedAbilityKeyword_IsOfferedForAnyCardThatPrintsIt_InARealGame()
+    {
+        using var game = new TestGame();
+        var alice = game.Alice;
+        game.Place(alice, "Grizzly Bears");
+        var zoneOf = new Dictionary<string, ZoneType>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["Unearth"] = ZoneType.Graveyard, ["Embalm"] = ZoneType.Graveyard, ["Eternalize"] = ZoneType.Graveyard,
+            ["Scavenge"] = ZoneType.Graveyard, ["Reinforce"] = ZoneType.Hand,
+        };
+        zoneOf.Keys.Should().BeEquivalentTo(UnimplementedCards.AbilityKeywords.Keys, "each listed ability keyword has its zone here");
+        var placed = new Dictionary<Guid, string>();
+        foreach (var card in PoolCardsWithAKeywordLine())
+            foreach (var keyword in Texts(card).SelectMany(t => KeywordLine.Matches(t)).Select(m => m.Groups["keyword"].Value).Where(zoneOf.ContainsKey).Distinct(StringComparer.OrdinalIgnoreCase))
+                placed[game.Place(alice, BuiltName(card), zoneOf[keyword]).InstanceId] = $"{card.Name} ({keyword})";
+        placed.Count.Should().BeGreaterThan(80);
+        var drift = game.Place(alice, "Drift of Phantasms", ZoneType.Hand);
+        foreach (var colour in new[] { "W", "U", "B", "R", "G" }) game.AddMana(alice, string.Concat(Enumerable.Repeat(colour, 12)));
+        game.SetTurn(alice);
+
+        var offered = PriorityLegalActions.Build(game.Context(alice)).ActivatableAbilities;
+
+        offered.Select(a => a.PermanentInstanceId).Should().Contain(drift.InstanceId, "an ability built for the hand is offered from it (transmute)");
+        offered.Where(a => placed.ContainsKey(a.PermanentInstanceId)).Select(a => placed[a.PermanentInstanceId]).Should().BeEmpty(
+            "no ability of a listed keyword is built, so none is offered from its zone");
     }
 
     /// <summary>
@@ -306,6 +368,13 @@ public class MissingCastWaysAreRefusedTests
                 .Any(text => text is not null && UnimplementedCards.CastWayKeywords.Keys.Any(k => text.Contains(k, StringComparison.OrdinalIgnoreCase))))
             .Select(o => $"{o.Card.Name}: {o.Kind} ({o.Label})").ToList();
         offered.Should().BeEmpty("no way to cast for a listed keyword is built for a player");
+        // A keyword offered under another option's name (jump-start as a
+        // flashback, multikicker as a kicker) would pass the check above:
+        // today the only way built for any of these cards is the cast for its
+        // mana cost. A card that also prints a working keyword (kicker,
+        // evoke) may be named here when the pool gets one.
+        options.Where(o => o.Kind != CastOptions.NormalKind).Select(o => $"{o.Card.Name}: {o.Kind} ({o.Label})").Should().BeEmpty(
+            "the only way to cast built for a card that prints a listed keyword is its mana cost");
     }
 
     /// <summary>
@@ -315,16 +384,34 @@ public class MissingCastWaysAreRefusedTests
     /// decision. Raised once, from none, by the owner's decision of
     /// 2026-12-07 (#4847): the eight keywords of the 44 cards #4825 listed by
     /// name, and the 29 other cast keywords a player is never offered
-    /// (#4859).
+    /// (#4859). Splice added by the owner's decision of the same day (#4860),
+    /// in the review of #4866.
     /// </summary>
     [Fact]
     public void TheKeywordList_OnlyShrinks()
     {
-        const int ceiling = 37;
+        const int ceiling = 38;
         UnimplementedCards.CastWayKeywords.Count.Should().BeLessThanOrEqualTo(ceiling,
             "a keyword is not added without the owner's decision");
         UnimplementedCards.CastWayKeywords.Count.Should().BeGreaterThanOrEqualTo(ceiling,
             "lower the ceiling when a keyword leaves, so the list cannot grow back");
+    }
+
+    /// <summary>
+    /// Shrink-only, as <see cref="TheKeywordList_OnlyShrinks"/>: the ability
+    /// keywords of #4863 (unearth, embalm, eternalize, scavenge, reinforce),
+    /// set once in the review of #4866 under the owner's rule of 2026-12-07.
+    /// </summary>
+    [Fact]
+    public void TheAbilityKeywordList_OnlyShrinks()
+    {
+        const int ceiling = 5;
+        UnimplementedCards.AbilityKeywords.Count.Should().BeLessThanOrEqualTo(ceiling,
+            "a keyword is not added without the owner's decision");
+        UnimplementedCards.AbilityKeywords.Count.Should().BeGreaterThanOrEqualTo(ceiling,
+            "lower the ceiling when a keyword leaves, so the list cannot grow back");
+        UnimplementedCards.AbilityKeywords.Keys.Intersect(UnimplementedCards.CastWayKeywords.Keys, StringComparer.OrdinalIgnoreCase)
+            .Should().BeEmpty("a keyword is listed once");
     }
 
     /// <summary>

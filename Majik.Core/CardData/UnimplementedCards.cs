@@ -137,9 +137,11 @@ public static class UnimplementedCards
     /// <item>ninjutsu (CR 702.49), an ability activated from hand: only
     /// abilities of permanents are offered.</item>
     /// </list>
-    /// Delve, improvise, escape and splice are not offered to a player either
-    /// but are not listed: built-in decks hold cards that print them, so
-    /// refusing those is the owner's decision (#4860).
+    /// Splice (CR 702.47) is listed by the owner's decision of 2026-12-07
+    /// (#4860): refused until it is built (#4868). Delve, improvise and
+    /// escape are not listed, by the same decision: a player is to be offered
+    /// them as the bot already pays them (#4860), so their cards stay
+    /// playable.
     /// </summary>
     public static readonly IReadOnlyDictionary<string, int> CastWayKeywords = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase)
     {
@@ -151,6 +153,7 @@ public static class UnimplementedCards
         ["Replicate"] = 4168,
         ["Plot"] = 3606,
         ["Sneak"] = 4447,
+        ["Splice"] = SpliceNeverOffered,
         // #4859 — alternative costs and casts from another zone.
         ["Aftermath"] = CastKeywordsNeverOffered,
         ["Awaken"] = CastKeywordsNeverOffered,
@@ -184,10 +187,49 @@ public static class UnimplementedCards
         ["Multikicker"] = CastKeywordsNeverOffered,
     };
 
-    /// <summary>The never-offered way to cast the card named
+    /// <summary>#4868 — splice, refused until it is built (owner decision, 2026-12-07, #4860).</summary>
+    public const int SpliceNeverOffered = 4868;
+
+    /// <summary>#4863 — keyword abilities activated from the hand or the graveyard that no card is built with.</summary>
+    public const int HandAndGraveyardAbilitiesNeverOffered = 4863;
+
+    /// <summary>
+    /// Keywords for an ability a card has in its owner's graveyard or hand
+    /// (CR 113.6) that a player is never offered: unearth (CR 702.84),
+    /// embalm (CR 702.128), eternalize (CR 702.129) and scavenge (CR 702.97)
+    /// from the graveyard, reinforce (CR 702.77) from the hand. No card is
+    /// built with the ability, so nothing offers it (the offer reads
+    /// <c>ActivationZone</c>; cycling and channel are built and offered).
+    /// The same decision and the same rule as <see cref="CastWayKeywords"/>:
+    /// a card that prints one on a keyword line is refused, read from the
+    /// card data by <see cref="PrintedCastWays"/>. Shrink-only.
+    /// <para>Transmute (CR 702.53) is not listed: it is built and offered for
+    /// some cards (Drift of Phantasms) and not others, which needs a rule
+    /// finer than the keyword (#4863).</para>
+    /// </summary>
+    public static readonly IReadOnlyDictionary<string, int> AbilityKeywords = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase)
+    {
+        ["Unearth"] = HandAndGraveyardAbilitiesNeverOffered,
+        ["Embalm"] = HandAndGraveyardAbilitiesNeverOffered,
+        ["Eternalize"] = HandAndGraveyardAbilitiesNeverOffered,
+        ["Scavenge"] = HandAndGraveyardAbilitiesNeverOffered,
+        ["Reinforce"] = HandAndGraveyardAbilitiesNeverOffered,
+    };
+
+    /// <summary>Every keyword a card is refused for printing
+    /// (<see cref="CastWayKeywords"/> and <see cref="AbilityKeywords"/>),
+    /// with its item.</summary>
+    public static IEnumerable<KeyValuePair<string, int>> NeverOfferedKeywords => CastWayKeywords.Concat(AbilityKeywords);
+
+    /// <summary>The item of a keyword on <see cref="NeverOfferedKeywords"/>.</summary>
+    public static bool TryGetKeywordItem(string keyword, out int issue) =>
+        CastWayKeywords.TryGetValue(keyword, out issue) || AbilityKeywords.TryGetValue(keyword, out issue);
+
+    /// <summary>The never-offered way to cast (or ability of
+    /// <see cref="AbilityKeywords"/>) the card named
     /// <paramref name="name"/> prints: its keyword
-    /// (<see cref="CastWayKeywords"/>, read from the card data), else its
-    /// entry on <see cref="CastWays"/>.</summary>
+    /// (<see cref="NeverOfferedKeywords"/>, read from the card data), else
+    /// its entry on <see cref="CastWays"/>.</summary>
     public static bool TryGetCastWay(string name, out Gap way)
     {
         if (PrintedCastWays.Of(name) is { } keyword)

@@ -226,11 +226,18 @@ public class UnimplementedCardsTests
             .Distinct(StringComparer.Ordinal).ToList();
         var notPlayable = CardPlayability.NotPlayableIn(names, Repo);
         var all = notPlayable.ToDictionary(r => r.Name, r => r.Reason, StringComparer.Ordinal);
-        foreach (var name in all.Keys)
-            if (UnimplementedCards.TryGetCastWay(name, out var way))
-                all[name].Should().Contain($"#{way.Issue}", $"{name}'s reason names its item");
-        DeckCardsNotImplemented.Keys.Where(n => UnimplementedCards.TryGetCastWay(n, out _)).Should().BeEmpty("a card is listed once");
-        var byName = all.Where(r => !UnimplementedCards.TryGetCastWay(r.Key, out _))
+        // A card an earlier rule refuses (Desperate Ritual: no rules for the
+        // spell, and it prints splice) keeps that rule's reason and its entry
+        // above; the others are refused for the way to cast, with its item.
+        bool ForAWayToCast(string name) => UnimplementedCards.TryGetCastWay(name, out _)
+            && all[name].Contains("never offered", StringComparison.Ordinal);
+        foreach (var name in all.Keys.Where(ForAWayToCast))
+        {
+            UnimplementedCards.TryGetCastWay(name, out var way);
+            all[name].Should().Contain($"#{way.Issue}", $"{name}'s reason names its item");
+        }
+        DeckCardsNotImplemented.Keys.Where(n => all.ContainsKey(n) && ForAWayToCast(n)).Should().BeEmpty("a card is listed once");
+        var byName = all.Where(r => !ForAWayToCast(r.Key))
             .ToDictionary(r => r.Key, r => r.Value, StringComparer.Ordinal);
 
         string.Join("\n", byName.Keys.Except(DeckCardsNotImplemented.Keys).Select(n => $"{n}: {byName[n]}")).Should().BeEmpty(

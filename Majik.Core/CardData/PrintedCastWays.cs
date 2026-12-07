@@ -4,9 +4,11 @@ using Majik.Core.CardData.Parsing;
 namespace Majik.Core.CardData;
 
 /// <summary>
-/// #4847 — the rule behind <see cref="UnimplementedCards.CastWayKeywords"/>:
-/// a card that prints one of those keywords on a keyword line of its own
-/// (CR 702.1) has a way to cast that is never offered, so it is refused
+/// #4847 — the rule behind <see cref="UnimplementedCards.CastWayKeywords"/>
+/// and <see cref="UnimplementedCards.AbilityKeywords"/>: a card that prints
+/// one of those keywords on a keyword line of its own (CR 702.1) has a way
+/// to cast, or an ability in hand or graveyard, that is never offered, so it
+/// is refused
 /// (owner decision, 2026-12-07, #4825 and #4847). Nothing is listed by card
 /// name: the rule reads the card data, so the next card printed with the
 /// keyword is refused the day it joins the pool, and every card of a keyword
@@ -44,7 +46,7 @@ internal static class PrintedCastWays
     // by ...", "Casualty X. The copy isn't legendary ...") or a quality
     // before it ("Emerge from artifact {6}{U}").
     private static readonly Lazy<Regex> LineOpeningWithACost = new(() => new Regex(
-        "^(?<keyword>" + string.Join("|", UnimplementedCards.CastWayKeywords.Keys.Select(Regex.Escape)) + ")"
+        "^(?<keyword>" + string.Join("|", UnimplementedCards.NeverOfferedKeywords.Select(k => Regex.Escape(k.Key))) + ")"
         + @"(?: (?:\d+|X)\b| ?—| (?:from \w+ )?\{)",
         RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.Multiline));
 
@@ -52,13 +54,13 @@ internal static class PrintedCastWays
     {
         if (string.IsNullOrEmpty(oracleText) || !MentionsAKeyword(oracleText)) return null;
         foreach (var keyword in PrintedKeywordLines.Parse(oracleText))
-            if (UnimplementedCards.CastWayKeywords.TryGetValue(keyword.Name, out var issue))
+            if (UnimplementedCards.TryGetKeywordItem(keyword.Name, out var issue))
                 return new UnimplementedCards.Gap(issue, keyword.Name);
         if (LineOpeningWithACost.Value.Match(Reminder.Replace(oracleText, "")) is { Success: true } line)
         {
-            var name = UnimplementedCards.CastWayKeywords.Keys.First(k =>
-                k.Equals(line.Groups["keyword"].Value, StringComparison.OrdinalIgnoreCase));
-            return new UnimplementedCards.Gap(UnimplementedCards.CastWayKeywords[name], name);
+            var (name, item) = UnimplementedCards.NeverOfferedKeywords.First(k =>
+                k.Key.Equals(line.Groups["keyword"].Value, StringComparison.OrdinalIgnoreCase));
+            return new UnimplementedCards.Gap(item, name);
         }
         return null;
     }
@@ -66,7 +68,7 @@ internal static class PrintedCastWays
     // Cheap test before the keyword-line parse: most cards name none of them.
     private static bool MentionsAKeyword(string oracleText)
     {
-        foreach (var keyword in UnimplementedCards.CastWayKeywords.Keys)
+        foreach (var (keyword, _) in UnimplementedCards.NeverOfferedKeywords)
             if (oracleText.Contains(keyword, StringComparison.OrdinalIgnoreCase)) return true;
         return false;
     }
