@@ -31,10 +31,10 @@ namespace Majik.Core.CardData.Factories;
 ///   triggers the dies clause below.
 /// - <b>Dies trigger (CR 603.6c / 700.4)</b> — fires when the creature
 ///   currently attached to Skullclamp moves from Battlefield to
-///   Graveyard. The trigger condition captures the equipped creature
-///   off the source's <see cref="Permanent.AttachedTo"/> at evaluation
-///   time, so re-equipping mid-turn is handled (CR 603.10 — the trigger
-///   fires only if the equipped creature is the one that died). On
+///   Graveyard. The trigger condition looks back at what was attached to
+///   the creature as it left (<see cref="CardMovedEvent.LeftWithAttached"/>),
+///   so re-equipping mid-turn is handled (CR 603.10a — the trigger fires
+///   only if the equipped creature is the one that died). On
 ///   resolution, the controller draws two cards.
 /// - <b>Equip {1}</b> — activated ability (CR 702.6a / 702.6d). Cost is
 ///   <c>{1}</c>. v1 picker is deterministic: the first creature on the
@@ -119,11 +119,10 @@ public static class SkullclampFactory
         // --------------------------------------------------------------
         // Dies trigger — CR 603.6c / 700.4.
         //   "Whenever equipped creature dies, draw two cards."
-        // The trigger evaluates the source's CURRENT AttachedTo at
-        // event time — re-equipping mid-turn shifts which creature's
-        // death matches. The trigger source is Skullclamp itself so
-        // activeZones is the battlefield (Skullclamp stays attached
-        // while the equipped creature dies).
+        // It matches the creature Skullclamp was on as that creature
+        // died (CR 603.10a) — re-equipping mid-turn shifts which death
+        // matches. The trigger source is Skullclamp itself, which stays
+        // on the battlefield, so that is the one active zone.
         // --------------------------------------------------------------
         var diesEffect = new Effect(
             $"{CardName}: equipped creature died — draw 2",
