@@ -1900,7 +1900,6 @@ Creature.BaseToughness	CardData/SpellTemplates/Templates/Tokens/PopulateTemplate
 class test: Creature	CardData/SpellTemplates/Templates/Tokens/PopulateTemplate.cs	1
 ICard.HasSubtype(CardSubtype)	CardData/SubtypeEntersTappedBinder.cs	1
 ICard.HasType(CardType)	CardData/VanillaShellClassifier.cs	2
-Permanent.Tap()	CardData/Vehicles/CrewAction.cs	1
 ICard.HasType(CardType)	Cards/BasicLand.cs	1
 class test: Planeswalker	Cards/Card.cs	1
 ICard.CardTypes	Cards/CharacteristicPowerToughness.cs	1
@@ -1958,7 +1957,6 @@ Card.HasSubtype(CardSubtype)	Costs/PrintedAdditionalCosts.cs	1
 Fx.PlaceCounter(Permanent, CounterType, int)	Costs/PrintedAdditionalCosts.cs	1
 ICard.HasSubtype(CardSubtype)	Costs/PrintedAdditionalCosts.cs	1
 ICard.HasType(CardType)	Costs/PrintedAdditionalCosts.cs	2
-Permanent.Tap()	Costs/PrintedAdditionalCosts.cs	1
 class test: Creature	Costs/PrintedAdditionalCosts.cs	1
 CounterCollection.Remove(CounterType, int)	Costs/RemoveChargeCounterCost.cs	1
 CounterCollection.Remove(CounterType, int)	Costs/RemovePlusOnePlusOneCounterCost.cs	1
@@ -1987,25 +1985,15 @@ ICard.HasSubtype(CardSubtype)	Costs/SpliceOntoArcaneCost.cs	2
 CounterCollection.Add(CounterType, int)	Costs/SuspendedCardRegistry.cs	1
 CounterCollection.Remove(CounterType, int)	Costs/SuspendedCardRegistry.cs	1
 Card.HasSubtype(CardSubtype)	Costs/TapAdvisorsYouControlCost.cs	1
-Permanent.Tap()	Costs/TapAdvisorsYouControlCost.cs	1
 class test: Creature	Costs/TapAdvisorsYouControlCost.cs	1
 Card.HasType(CardType)	Costs/TapAnotherUntappedArtifactCost.cs	1
-Permanent.Tap()	Costs/TapAnotherUntappedArtifactCost.cs	1
-class test: Creature	Costs/TapAnotherUntappedArtifactCost.cs	1
-Permanent.Tap()	Costs/TapAnotherUntappedCreatureCost.cs	1
-class test: Creature	Costs/TapAnotherUntappedCreatureCost.cs	2
+class test: Creature	Costs/TapAnotherUntappedCreatureCost.cs	1
 Card.HasSubtype(CardSubtype)	Costs/TapElvesYouControlCost.cs	1
-Permanent.Tap()	Costs/TapElvesYouControlCost.cs	1
 class test: Creature	Costs/TapElvesYouControlCost.cs	1
 Card.HasSubtype(CardSubtype)	Costs/TapSpiritsYouControlCost.cs	1
-Permanent.Tap()	Costs/TapSpiritsYouControlCost.cs	1
 class test: Creature	Costs/TapSpiritsYouControlCost.cs	1
 Card.HasType(CardType)	Costs/TapTwoUntappedArtifactsCost.cs	1
-Permanent.Tap()	Costs/TapTwoUntappedArtifactsCost.cs	1
-Card.HasType(CardType)	Costs/TapUntappedArtifactsOrCreaturesCost.cs	2
-Permanent.Tap()	Costs/TapUntappedArtifactsOrCreaturesCost.cs	1
-Permanent.Tap()	Costs/TapWhiteCreaturesAdditionalCost.cs	1
-class test: Creature	Costs/TapWhiteCreaturesAdditionalCost.cs	2
+Card.HasType(CardType)	Costs/TapUntappedArtifactsOrCreaturesCost.cs	1
 ICard.HasType(CardType)	Effects/ArchonOfEmeriaLandsEnterTappedEffect.cs	1
 ICard.HasType(CardType)	Effects/AuthorityOfTheConsulsEntersTappedEffect.cs	1
 ICard.HasSubtype(CardSubtype)	Effects/ChooseCreatureTypeReplacement.cs	2
@@ -2013,10 +2001,8 @@ ICard.HasType(CardType)	Effects/ChooseCreatureTypeReplacement.cs	1
 ICard.HasType(CardType)	Effects/ContainmentPriestExileReplacementEffect.cs	1
 class test: Creature	Effects/ContinuousEffect.cs	2
 class test: Creature	Effects/ContinuousEffectsService.cs	7
-Card.CardTypes	Effects/CopyCharacteristicsEffect.cs	1
 Card.PrintedCardTypes	Effects/CopyCharacteristicsEffect.cs	1
 Card.PrintedSubtypes	Effects/CopyCharacteristicsEffect.cs	1
-Card.Subtypes	Effects/CopyCharacteristicsEffect.cs	1
 Creature.BasePower	Effects/CopyCharacteristicsEffect.cs	1
 Creature.BaseToughness	Effects/CopyCharacteristicsEffect.cs	1
 class test: Creature	Effects/CopyCharacteristicsEffect.cs	3
@@ -2033,7 +2019,6 @@ class test: Land	Effects/EffectiveManaAbilities.cs	1
 Card.HasSubtype(CardSubtype)	Effects/EmblemAnthemEffect.cs	1
 Card.HasType(CardType)	Effects/EntersAsCopyReplacement.cs	8
 class test: Creature	Effects/EntersAsCopyReplacement.cs	3
-class test: Planeswalker	Effects/EntersAsCopyReplacement.cs	1
 Card.HasType(CardType)	Effects/FinalityCounterReplacement.cs	1
 ICard.HasType(CardType)	Effects/GrafdiggersCageStaticEffect.cs	1
 ICard.HasType(CardType)	Effects/GraveyardExileReplacement.cs	2
@@ -2059,7 +2044,6 @@ ICard.HasType(CardType)	Effects/SpelunkingLandsEnterUntappedEffect.cs	1
 ICard.HasType(CardType)	Effects/StaticActivationRestriction.cs	2
 ICard.HasType(CardType)	Effects/ThaliaHereticCatharEntersTappedEffect.cs	2
 Card.HasSubtype(CardSubtype)	Effects/UntapStepRestrictions.cs	1
-class test: Creature	Effects/VehicleCrewEffect.cs	1
 class test: Creature	Effects/WhileControllersTurnKeywordStaticEffect.cs	1
 ICard.HasType(CardType)	Effects/WishTutorEffect.cs	5
 ICard.HasType(CardType)	Effects/ZeroEquipCostEffect.cs	1

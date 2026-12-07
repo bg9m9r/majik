@@ -26,6 +26,7 @@ public static class KeywordEnforcement
     public const string CyclingAbility = "cycling";
     public const string EquipAbility = "equip";
     public const string CastOption = "cast option";
+    public const string CrewOrSaddleAbility = "crew or saddle";
 
     /// <summary>The mechanisms, by name, with what each enforces.</summary>
     public static readonly IReadOnlyDictionary<string, string> Mechanisms = new Dictionary<string, string>(StringComparer.Ordinal)
@@ -40,6 +41,7 @@ public static class KeywordEnforcement
         [CyclingAbility] = "an activated ability whose cost discards the card for cycling, offered from the hand (CR 702.29)",
         [EquipAbility] = "an equip activated ability that attaches the Equipment (CR 702.6)",
         [CastOption] = "the printed flashback, suspend or spectacle cost the cast options are built from, on a spell the game can cast (CR 702.34, 702.62, 702.118)",
+        [CrewOrSaddleAbility] = "an activated ability whose cost taps creatures with enough total power (crew CR 702.122, saddle 702.171); what \"saddled\" turns on is each card's own line, proven per card",
     };
 
     /// <summary>
@@ -65,6 +67,7 @@ public static class KeywordEnforcement
         [CyclingAbility] = ["Cycling"],
         [EquipAbility] = ["Equip"],
         [CastOption] = ["Flashback", "Suspend", "Spectacle"],
+        [CrewOrSaddleAbility] = ["Crew", "Saddle"],
     };
 
     private static readonly Dictionary<string, string> RowOf = Rows
@@ -102,6 +105,8 @@ public static class KeywordEnforcement
             ProtectionRule => HasEveryQuality(card, keyword),
             CyclingAbility => card.Abilities.OfType<ActivatedAbility>().Any(a => a.Costs.OfType<DiscardSelfCost>().Any(c => c.Cycling)),
             EquipAbility => card.Abilities.OfType<EquipActivatedAbility>().Any(),
+            CrewOrSaddleAbility => card.Abilities.OfType<ActivatedAbility>()
+                .Any(a => a.Label?.StartsWith(family + " ", StringComparison.OrdinalIgnoreCase) == true),
             // #3963 ruling — a cast option on a spell the game cannot cast
             // (no spell definition, #3836 / #4076) is never offered: not proven.
             CastOption => Majik.Core.Game.SpellSupport.HasADefinitionInAGame(card) && family.ToLowerInvariant() switch

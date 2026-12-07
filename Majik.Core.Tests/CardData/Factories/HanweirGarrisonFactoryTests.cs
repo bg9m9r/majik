@@ -13,6 +13,7 @@ using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
+using Majik.Core.Tests.Helpers;
 using Xunit;
 
 namespace Majik.Core.Tests.CardData.Factories;
@@ -27,7 +28,7 @@ namespace Majik.Core.Tests.CardData.Factories;
 /// Token rider is the same shape as Hero of Bladehold's
 /// (<see cref="HeroOfBladeholdFactory"/>) second attack trigger, minus the
 /// battle-cry line — two tapped &amp; attacking tokens via
-/// <see cref="CombatManager.AddTappedAndAttackingToken"/> (CR 508.3g).
+/// <see cref="EntersAttacking"/> (CR 508.3g).
 /// Differences: red Human tokens (not white Soldier) and 2/3 stats.
 /// The meld half is not modelled (deferred — no meld mechanic in v1).
 /// </summary>
@@ -81,21 +82,15 @@ public class HanweirGarrisonFactoryTests
         var eventBus = new EventBus();
         var stack = new Majik.Core.Stack.Stack(eventBus);
         var triggers = new TriggerManager(stack, eventBus);
-        var combat = new CombatManager(eventBus);
 
         var garrison = HanweirGarrisonFactory.Create(
             alice,
-            triggers: triggers,
-            combat: combat);
+            triggers: triggers);
         alice.Zones.Battlefield.AddCard(garrison);
         garrison.SetZone(ZoneType.Battlefield);
         garrison.ClearSummoningSickness();
 
-        combat.StartCombat(alice);
-        combat.DeclareAttackers(alice, new[]
-        {
-            new AttackerDeclaration(garrison, targetPlayer: bob),
-        });
+        LiveAttack.Declare(alice, bob, garrison);
         eventBus.Publish(new CreatureAttacksEvent(garrison, bob));
 
         ResolveTriggers(triggers, stack, alice);
@@ -114,18 +109,10 @@ public class HanweirGarrisonFactoryTests
             s.IsTapped.Should().BeTrue("tokens enter tapped");
         });
 
-        var attackingCreatures = combat.CurrentCombat!.Attackers
-            .Select(a => a.Creature)
-            .ToList();
         foreach (var h in humans)
         {
-            attackingCreatures.Should().Contain(h, "tokens enter attacking");
+            LiveAttack.DefenderOf(h).Should().BeSameAs(bob, "the token enters attacking");
         }
-        combat.CurrentCombat.Attackers
-            .Where(a => humans.Contains(a.Creature))
-            .Should().AllSatisfy(a =>
-                a.TargetPlayer.Should().BeSameAs(bob,
-                    "tokens attack the same defender as Hanweir Garrison"));
     }
 
     [Fact]

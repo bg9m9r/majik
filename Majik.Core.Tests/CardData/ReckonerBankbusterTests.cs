@@ -45,8 +45,7 @@ public class ReckonerBankbusterTests
         c.HasType(CardType.Artifact).Should().BeTrue(
             "Reckoner Bankbuster is an Artifact (Vehicle)");
         c.HasType(CardType.Creature).Should().BeTrue(
-            "v1 vehicle shell is a Creature so CrewAction flows P/T through " +
-            "VehicleCrewEffect");
+            "the v1 vehicle shell is a creature (bg9m9r/majik#4056)");
         c.HasSubtype(CardSubtype.Vehicle).Should().BeTrue();
         c.BasePower.Should().Be(0);
         c.BaseToughness.Should().Be(4);

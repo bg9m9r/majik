@@ -14,6 +14,7 @@ using Majik.Core.Rules;
 using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
+using Majik.Core.Tests.Helpers;
 using Xunit;
 
 namespace Majik.Core.Tests.CardData.Factories;
@@ -32,7 +33,7 @@ namespace Majik.Core.Tests.CardData.Factories;
 /// - Static: opponents can't cast spells on the controller's turn; they can
 ///   on their own turn.
 /// - Mobilize 2: attacking creates two 1/1 red Warrior tokens that are tapped
-///   AND attacking (spliced into the current combat); they are sacrificed at
+///   AND attacking (put into the game's combat); they are sacrificed at
 ///   the next end step.
 /// </summary>
 [Trait("Color", "W")]
@@ -128,25 +129,18 @@ public class VoiceOfVictoryFactoryTests : IDisposable
         var eventBus = new EventBus();
         var stack = new Majik.Core.Stack.Stack(eventBus);
         var triggers = new TriggerManager(stack, eventBus);
-        var combat = new CombatManager(eventBus);
 
         var voice = VoiceOfVictoryFactory.Create(
             alice,
-            triggers: triggers,
-            combat: combat);
+            triggers: triggers);
         alice.Zones.Battlefield.AddCard(voice);
         voice.SetZone(ZoneType.Battlefield);
         voice.ClearSummoningSickness();
 
         // Start combat and declare Voice of Victory as an attacker against Bob.
-        combat.StartCombat(alice);
-        combat.DeclareAttackers(alice, new[]
-        {
-            new AttackerDeclaration(voice, targetPlayer: bob),
-        });
+        LiveAttack.Declare(alice, bob, voice);
 
-        // The CombatManager publishes AttackersDeclaredEvent on declaration,
-        // but the Mobilize trigger fires on the per-attacker CreatureAttacksEvent.
+        // The Mobilize trigger fires on the per-attacker CreatureAttacksEvent.
         eventBus.Publish(new CreatureAttacksEvent(voice, bob));
 
         // Resolve the Mobilize trigger.
@@ -175,19 +169,10 @@ public class VoiceOfVictoryFactoryTests : IDisposable
             w.IsTapped.Should().BeTrue("tokens enter tapped");
         });
 
-        // Both tokens are in the current combat's attacker set against Bob.
-        var attackingCreatures = combat.CurrentCombat!.Attackers
-            .Select(a => a.Creature)
-            .ToList();
         foreach (var w in warriors)
         {
-            attackingCreatures.Should().Contain(w, "tokens enter attacking");
+            LiveAttack.DefenderOf(w).Should().BeSameAs(bob, "the token enters attacking");
         }
-        combat.CurrentCombat.Attackers
-            .Where(a => warriors.Contains(a.Creature))
-            .Should().AllSatisfy(a =>
-                a.TargetPlayer.Should().BeSameAs(bob,
-                    "tokens attack the same defender as Voice of Victory"));
     }
 
     [Fact]
@@ -199,21 +184,15 @@ public class VoiceOfVictoryFactoryTests : IDisposable
         var eventBus = new EventBus();
         var stack = new Majik.Core.Stack.Stack(eventBus);
         var triggers = new TriggerManager(stack, eventBus);
-        var combat = new CombatManager(eventBus);
 
         var voice = VoiceOfVictoryFactory.Create(
             alice,
-            triggers: triggers,
-            combat: combat);
+            triggers: triggers);
         alice.Zones.Battlefield.AddCard(voice);
         voice.SetZone(ZoneType.Battlefield);
         voice.ClearSummoningSickness();
 
-        combat.StartCombat(alice);
-        combat.DeclareAttackers(alice, new[]
-        {
-            new AttackerDeclaration(voice, targetPlayer: bob),
-        });
+        LiveAttack.Declare(alice, bob, voice);
         eventBus.Publish(new CreatureAttacksEvent(voice, bob));
 
         triggers.PutPendingTriggersOnStack(alice);
