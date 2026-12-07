@@ -146,7 +146,7 @@ public static class KarnLegacyReforgedFactory
                     mana,
                     provenanceSource: card,
                     restriction: ArtifactSpellsOnly,
-                    doesNotEmpty: true);
+                    lasts: Majik.Core.Mana.ManaDuration.Turn);
             });
 
         var trigger = new TriggeredAbility(

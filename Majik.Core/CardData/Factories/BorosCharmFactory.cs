@@ -183,7 +183,7 @@ public static class BorosCharmFactory
 
             // CR 608.2b — only Player and Planeswalker are legal targets for
             // this mode; other types are a no-op.
-            if (resolved is Player || resolved is Planeswalker)
+            if (resolved is Player || resolved is Permanent walker && walker.IsEffectivePlaneswalker())
             {
                 deal(resolved, DamageAmount);
             }

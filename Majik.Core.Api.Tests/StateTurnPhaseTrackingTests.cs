@@ -89,17 +89,12 @@ public class StateTurnPhaseTrackingTests
     }
 }
 
-/// <summary>Test seam — the facade's bus is private. This file-scoped
-/// extension exposes Publish for tests that need to simulate engine
+/// <summary>Test seam: publishes on the facade's bus for tests that need to simulate engine
 /// events without driving the full priority loop.</summary>
 internal static class FacadeTestExtensions
 {
     public static void EventBus_Publish<T>(this GameFacade facade, T e) where T : GameEvent
     {
-        // Use reflection to reach the private _bus field.
-        var field = typeof(GameFacade).GetField("_bus",
-            System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
-        var bus = (IEventBus)field.GetValue(facade)!;
-        bus.Publish(e);
+        facade.EventBus.Publish(e);
     }
 }

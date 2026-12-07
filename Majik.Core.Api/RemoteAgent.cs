@@ -1510,7 +1510,9 @@ public sealed class RemoteAgent : IPlayerAgent
         GameContext ctx,
         IReadOnlyList<string> orders,
         CancellationToken ct = default)
-        => ChooseModeAmongAsync(ctx, orders, Array.Empty<string?>(), null, ct);
+        // Never part of announcing a spell or ability (it comes up as counters
+        // are put: on resolution, damage or paying a cost), so no cancel.
+        => ChooseModeAmongAsync(null!, orders, Array.Empty<string?>(), null, ct);
 
     /// <summary>
     /// CR 700.2 — "choose one" modal prompt. Ships every mode
@@ -1997,7 +1999,7 @@ public sealed class RemoteAgent : IPlayerAgent
 
         // Fall back to planeswalker on the battlefield.
         var card = _cardLookup?.Invoke(defenderId);
-        if (card is Majik.Core.Cards.Planeswalker pw) return pw;
+        if (card is Majik.Core.Cards.Permanent pw && pw.IsEffectivePlaneswalker()) return pw;
 
         throw new InvalidOperationException(
             $"Defender {defenderId} is neither a known player nor a Planeswalker.");

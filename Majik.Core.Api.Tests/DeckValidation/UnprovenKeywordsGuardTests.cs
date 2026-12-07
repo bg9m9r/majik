@@ -18,8 +18,8 @@ namespace Majik.Core.Api.Tests.DeckValidation;
 /// lists them in <see cref="CardSnapshotDto.UnprovenKeywords"/>, never in
 /// <see cref="CardSnapshotDto.Keywords"/>, so the client can tell a working
 /// proven keyword from printed text. Cards are built the way a game builds its deck
-/// cards (<see cref="GameFacade.BuildDeckCard"/>, which also records the
-/// printed flashback, suspend and spectacle costs).
+/// cards (<see cref="GameBuilder"/>, which also records the printed
+/// flashback, suspend and spectacle costs).
 /// </summary>
 public class UnprovenKeywordsGuardTests(ITestOutputHelper output)
 {
@@ -35,12 +35,12 @@ public class UnprovenKeywordsGuardTests(ITestOutputHelper output)
 
     internal static ICard BuildLive(string name)
     {
-        var owner = new Player("Alice");
-        var s = GameServices.Scratch(() => new[] { owner, new Player("Bob") });
         var shell = DeckCardShellBuilder.Build(Repo.GetByName(name)
             ?? throw new InvalidOperationException($"no card named {name}"));
-        return GameFacade.BuildDeckCard(shell, owner, Repo, s.Replacements, s.Effects,
-            routeThroughNamedFactories: true, s.Triggers, s.Zones, s.EventBus, s);
+        var game = GameBuilder.Build(new GameSetup(
+            [new SeatSetup("Alice", [shell]), new SeatSetup("Bob", [])], Repo,
+            new GameOptions { RouteThroughNamedFactories = true }));
+        return game.Players[0].Zones.Library.GetCards().Single();
     }
 
     private static IReadOnlyList<string> UnprovenOf(string name)

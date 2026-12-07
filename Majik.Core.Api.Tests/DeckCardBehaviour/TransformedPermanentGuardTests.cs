@@ -28,8 +28,6 @@ public sealed class TransformedPermanentGuardTests
     {
         var names = new EmbeddedCardRepository().Search(null, implementedOnly: true, limit: int.MaxValue)
             .Select(e => e.Name).Where(n => n.Contains(" // "))
-            // Refused until their back faces are built (#3685, #4461), still in the class.
-            .Concat(["Ajani, Nacatl Pariah", "Tamiyo, Inquisitive Student", "Ral, Monsoon Mage"])
             .ToArray();
         var t = LiveTable.Create(new Seat(Library: names, Wastes: 10), new Seat());
         var built = t.Alice.Zones.Library.GetCards().Concat(t.Alice.Zones.Hand.GetCards()).ToList();

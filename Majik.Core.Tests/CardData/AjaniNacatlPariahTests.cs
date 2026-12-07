@@ -13,8 +13,9 @@ using Xunit;
 namespace Majik.Core.Tests.CardData;
 
 /// <summary>
-/// Ajani, Nacatl Pariah // Ajani, Nacatl Avenger: what the factory implements
-/// (#3685 tracks the front face's printed triggers).
+/// Ajani, Nacatl Pariah // Ajani, Nacatl Avenger: identity, dispatch and what
+/// does not trigger. Both faces are played in real games in
+/// <c>TransformingPlaneswalkersInAGameTests</c> (Majik.Core.Api.Tests).
 /// </summary>
 public class AjaniNacatlPariahTests
 {
@@ -26,7 +27,7 @@ public class AjaniNacatlPariahTests
     // ------------------------------------------------------------------
 
     [Fact]
-    public void AjaniNacatlPariah_IsCreatureCat_AtCost1W_1_1()
+    public void AjaniNacatlPariah_IsCreatureCat_AtCost1W_1_2()
     {
         var ajani = AjaniNacatlPariahFactory.Create(_alice);
 
@@ -43,14 +44,12 @@ public class AjaniNacatlPariahTests
     }
 
     [Fact]
-    public void AjaniNacatlPariah_HasVigilanceKeyword()
+    public void AjaniNacatlPariah_HasNoVigilance()
     {
         var ajani = AjaniNacatlPariahFactory.Create(_alice);
 
-        // CR 702.20 — Vigilance, consumed by CombatAbilities.HasVigilance.
         ajani.Abilities.OfType<KeywordAbility>()
-            .Should().NotContain(k => k.Keyword == "Vigilance",
-                "Ajani, Nacatl Pariah has Vigilance (CR 702.20)");
+            .Should().NotContain(k => k.Keyword == "Vigilance", "the card prints none");
     }
 
     [Fact]
@@ -68,7 +67,8 @@ public class AjaniNacatlPariahTests
     [Fact]
     public void NamedCardFactory_Dispatches_AjaniNacatlPariah_AsCreatureWithMdfc()
     {
-        var dispatched = NamedCardFactory.Create("Ajani, Nacatl Pariah", _alice);
+        var dispatched = NamedCardFactory.Create(
+            "Ajani, Nacatl Pariah // Ajani, Nacatl Avenger", _alice);
 
         dispatched.Should().BeOfType<Creature>();
         dispatched.Name.Should().Be("Ajani, Nacatl Pariah");
@@ -98,6 +98,5 @@ public class AjaniNacatlPariahTests
         _bus.Publish(new StepStartedEvent(StepStateType.End, _alice));
 
         triggers.PendingCount.Should().Be(0);
-        ajani.Abilities.OfType<TriggeredAbility>().Should().BeEmpty();
     }
 }

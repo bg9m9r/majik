@@ -171,7 +171,8 @@ public class TransientLoyaltyBodyTests
         var ral = RalMonsoonMageFactory.Create(_alice);
         Wire(ral);
         ral.SetZone(Majik.Core.Zones.ZoneType.Battlefield);
-        ral.MdfcState!.Transform(); // loyalty 2 PW back
+        ral.MdfcState!.Transform(); // the PW back
+        Majik.Core.Services.CountersService.Add(ral, Majik.Core.Counters.CounterType.Loyalty, 2, replacements: null);
 
         Fx.DealDamageAny(ral, 1);
         ral.GetEffectiveLoyalty().Should().Be(1, "1 damage removes 1 loyalty (CR 306.7)");

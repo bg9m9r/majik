@@ -389,7 +389,8 @@ public class MdfcCastEitherFaceTests : IDisposable
         bob.Zones.Battlefield.AddCard(bobBear);
 
         // Float {1}{U}{U} for Alice so the front cost is payable.
-        alice.AddManaToPool(Majik.Core.ValueObjects.ManaCost.Parse("{1}{U}{U}"));
+        alice.AddManaToPool(Majik.Core.ValueObjects.ManaCost.Parse("{C}{U}{U}"),
+            lasts: Majik.Core.Mana.ManaDuration.Turn); // survives the step ends before it is spent (CR 500.4)
 
         foreach (var p in players)
             for (var i = 0; i < 5; i++)

@@ -22,10 +22,10 @@ public sealed class BannedApiBaselineTests
     private static readonly Dictionary<string, int> Ceilings = new()
     {
         // Counters
-        ["CounterCollection.Add(CounterType, int)"] = 89,
+        ["CounterCollection.Add(CounterType, int)"] = 81,
         ["CounterCollection.Clear()"] = 3,
         ["CounterCollection.Remove(CounterType, int)"] = 34,
-        ["Fx.PlaceCounter(Permanent, CounterType, int)"] = 28,
+        ["Fx.PlaceCounter(Permanent, CounterType, int)"] = 27,
         // Damage
         ["Permanent.MarkDamage(int)"] = 2,
         // Life
@@ -39,8 +39,8 @@ public sealed class BannedApiBaselineTests
         ["Creature.BasePower"] = 21,
         ["Creature.BaseToughness"] = 16,
         // Printed types
-        ["ICard.HasType(CardType)"] = 1098,
-        ["Card.HasType(CardType)"] = 549,
+        ["ICard.HasType(CardType)"] = 1091,
+        ["Card.HasType(CardType)"] = 547,
         ["ICard.HasSubtype(CardSubtype)"] = 217,
         ["Card.HasSubtype(CardSubtype)"] = 135,
         ["ICard.CardTypes"] = 13,
@@ -50,8 +50,8 @@ public sealed class BannedApiBaselineTests
         ["Card.Subtypes"] = 25,
         ["Card.PrintedSubtypes"] = 6,
         // Class type tests
-        ["class test: Creature"] = 484,
-        ["class test: Planeswalker"] = 45,
+        ["class test: Creature"] = 480,
+        ["class test: Planeswalker"] = 23,
         ["class test: Land"] = 50,
         ["class test: Enchantment"] = 17,
         ["class test: Artifact"] = 10,

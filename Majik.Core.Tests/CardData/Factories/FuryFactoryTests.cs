@@ -313,7 +313,8 @@ public class FuryFactoryTests
         ral.SetController(_bob);
         ral.SetZone(ZoneType.Battlefield);
         _bob.Zones.Battlefield.AddCard(ral);
-        ral.MdfcState!.Transform(); // → Ral, Leyline Prodigy, loyalty 2 PW back
+        ral.MdfcState!.Transform(); // → Ral, Leyline Prodigy, a planeswalker
+        Majik.Core.Services.CountersService.Add(ral, Majik.Core.Counters.CounterType.Loyalty, 2, replacements: null);
         ral.IsEffectivePlaneswalker().Should().BeTrue("the back face is an effective planeswalker");
 
         IReadOnlyDictionary<Permanent, int> Distribute(IReadOnlyList<Permanent> ts, int total) =>

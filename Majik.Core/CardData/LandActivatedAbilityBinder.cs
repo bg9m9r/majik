@@ -105,10 +105,9 @@ namespace Majik.Core.CardData;
 ///     attack this turn, create two 1/1 red Warrior creature tokens …" binds via
 ///     <see cref="BindAttackRiderTokens"/> — the activated ability's resolution
 ///     installs a one-turn "whenever you attack" trigger (CR 508.1f) auto-cleaned
-///     at the next end step (CR 603.7). v1 defers only the printed "tapped and
-///     attacking" combat-insertion + per-token EOT sacrifice (same gap as Geist
-///     of Saint Traft / Goblin Rabblemaster — no mid-combat creature insertion
-///     surface).</item>
+///     at the next end step (CR 603.7). The tokens enter tapped
+///     and attacking (<see cref="Combat.EntersAttacking"/>) and each batch is
+///     sacrificed at the next end step.</item>
 ///   <item><b>Desert</b> — "{T}: deal 1 damage to target attacking creature.
 ///     Activate only during the end of combat step" — fully modelled by the
 ///     bespoke <see cref="Factories.DesertFactory"/>: the "end of combat step"
@@ -1732,20 +1731,16 @@ public static class LandActivatedAbilityBinder
     // no TriggerManager is threaded (shape-only build) the activation is an inert
     // no-op — same posture as DalkovanEncampmentFactory.
     //
-    // v1 deferral (mirroring DalkovanEncampmentFactory): the printed tokens enter
-    // "tapped and attacking" — the engine has no surface to insert a creature into
-    // an in-progress combat mid-trigger (same gap as Geist of Saint Traft's Angel /
-    // Goblin Rabblemaster), so the tokens land on the battlefield untapped and not
-    // in an attacker slot. The "Sacrifice them at the beginning of the next end
-    // step" rider IS now wired (CR 603.7): each batch of minted tokens schedules a
-    // DelayedTriggeredAbility that sacrifices exactly those tokens at the next end
-    // step (move to owner's graveyard; SBA 704.5d / CR 111.7 then ceases them).
+    // The tokens enter tapped and attacking through EntersAttacking (CR 508.4).
+    // "Sacrifice them at the beginning of the next end step" (CR 603.7) is the
+    // same delayed sacrifice Mobilize uses, one per batch.
     // ----------------------------------------------------------------------
     private static void BindAttackRiderTokens(
         Land land, Player controller, string cost, TriggerManager? triggers, Match m,
         string effectText, IEventBus? eventBus = null)
     {
         var sacrificeAtEndStep = SacrificeThemNextEndStep.IsMatch(effectText);
+        var attacking = effectText.Contains("tapped and attacking", StringComparison.OrdinalIgnoreCase);
         var costs = BuildCosts(land, cost, out _, eventBus);
         var count = ParseCountWord(m.Groups["count"].Value);
         var power = int.Parse(m.Groups["p"].Value);
@@ -1770,21 +1765,22 @@ public static class LandActivatedAbilityBinder
 
                 var tokenEffect = new Effect(
                     $"{land.Name}: create {count} {power}/{toughness} {color} {subtype} tokens (attack trigger)",
-                    () =>
+                    async ctx =>
                     {
                         var c = land.Controller ?? controller;
-                        var minted = TokenFactory.CreateOnBattlefield(
-                            spec, c, count: count,
-                            zones: ZoneServiceRegistry.Get(c),
-                            replacements: null);
+                        var minted = attacking
+                            ? await Majik.Core.Combat.EntersAttacking
+                                .CreateTokensAsync(ctx, c, spec, count)
+                                .ConfigureAwait(false)
+                            : TokenFactory.CreateOnBattlefield(
+                                spec, c, count: count, zones: ZoneServiceRegistry.Get(c), replacements: null);
 
-                        // CR 603.7 — "Sacrifice them at the beginning of the next
-                        // end step." Schedule a delayed sacrifice of exactly THIS
-                        // batch of tokens (each attack mints + schedules its own).
-                        if (sacrificeAtEndStep && minted.Count > 0)
+                        // CR 603.7 — exactly this batch (each attack mints and
+                        // schedules its own).
+                        if (sacrificeAtEndStep)
                         {
-                            ScheduleEndStepSacrifice(
-                                land, land.Controller ?? controller, triggersInPlay!, minted);
+                            Majik.Core.Keywords.MobilizeHelper.SacrificeAtNextEndStep(
+                                land, c, minted, triggersInPlay!);
                         }
                     });
 
@@ -1818,42 +1814,6 @@ public static class LandActivatedAbilityBinder
 
         land.AddAbility(new ActivatedAbility(
             source: land, controller: controller, costs: costs, effects: new IEffect[] { effect }));
-    }
-
-    // CR 603.7 — register a DelayedTriggeredAbility that, at the start of the next
-    // end step, sacrifices exactly <paramref name="tokens"/> (the batch minted by
-    // one attack). Sacrifice = move each token to its owner's graveyard (CR 701.16);
-    // SBA 704.5d / CR 111.7 then removes the token entirely (it ceases to exist).
-    private static void ScheduleEndStepSacrifice(
-        Land land, Player controller, TriggerManager triggers, IReadOnlyList<Creature> tokens)
-    {
-        var batch = tokens.ToList();
-        var resolvedAt = LogicalClockScope.Current.NextTimestamp();
-
-        var sacrifice = new DelayedTriggeredAbility(
-            source: land,
-            controller: controller,
-            condition: new EventTriggerCondition<StepStartedEvent>(
-                (e, _) => e.StepType == Majik.Core.StateMachine.StepStateType.End
-                          && e.Timestamp > resolvedAt),
-            effects: new IEffect[]
-            {
-                new Effect(
-                    $"{land.Name}: sacrifice {batch.Count} attack-rider token(s) (next end step)",
-                    () =>
-                    {
-                        foreach (var token in batch)
-                        {
-                            var owner = token.Owner ?? controller;
-                            if (token.Zone != ZoneType.Battlefield) continue;
-                            var holder = token.Controller ?? owner;
-                            holder.Zones.Battlefield.RemoveCard(token);
-                            owner.Zones.Graveyard.AddCard(token);
-                            token.SetZone(ZoneType.Graveyard);
-                        }
-                    }),
-            });
-        triggers.RegisterDelayed(sacrifice);
     }
 
     private static int ParseCountWord(string word) =>
@@ -2343,7 +2303,7 @@ public static class LandActivatedAbilityBinder
         {
             result.Add(p);
             foreach (var c in p.Zones.Battlefield.GetCards())
-                if (c is Creature || c is Planeswalker) result.Add(c);
+                if (c is Creature || c is Permanent walker && walker.IsEffectivePlaneswalker()) result.Add(c);
         }
         return result;
     }

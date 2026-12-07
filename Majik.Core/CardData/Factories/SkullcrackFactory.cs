@@ -127,7 +127,7 @@ public static class SkullcrackFactory
 
                         // 3 damage to target player or planeswalker (CR 608.2b:
                         // no-op for creature targets — only these two types are legal).
-                        if (target is Player || target is Planeswalker)
+                        if (target is Player || target is Permanent walker && walker.IsEffectivePlaneswalker())
                         {
                             Majik.Core.CardData.SpellTemplates.Templates.Damage.DamageSpellFactory.Deal(replacements, stack, eventBus, caster, target, Damage);
                         }

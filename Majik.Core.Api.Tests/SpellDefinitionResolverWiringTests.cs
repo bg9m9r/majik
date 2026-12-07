@@ -137,12 +137,8 @@ public class SpellDefinitionResolverWiringTests
 
     private static Func<ICard, Player, Majik.Core.Stack.Stack?, Majik.Core.Game.SpellDefinition?>? InvokeBuildResolver(GameFacade facade)
     {
-        var mi = typeof(GameFacade).GetMethod(
-            "BuildSpellDefinitionResolver",
-            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
-        mi.Should().NotBeNull("BuildSpellDefinitionResolver should exist after wiring fix");
-        return (Func<ICard, Player, Majik.Core.Stack.Stack?, Majik.Core.Game.SpellDefinition?>?)
-            mi!.Invoke(facade, Array.Empty<object>());
+        // The resolver the facade's GameDriver builds from the game's services.
+        return SpellDefinitionResolverFactory.Create(facade.Services.Cards, facade.Services);
     }
 
     private sealed class InMemoryCardRepo : ICardRepository

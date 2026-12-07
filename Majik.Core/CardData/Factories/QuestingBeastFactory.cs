@@ -204,8 +204,8 @@ public static class QuestingBeastFactory
                 // removed from the stack (CR 603.3c) — modeled here as a
                 // no-op.
                 var planeswalker = opponent.Zones.Battlefield.GetCards()
-                    .OfType<Planeswalker>()
-                    .FirstOrDefault();
+                    .OfType<Permanent>()
+                    .FirstOrDefault(c => c.IsEffectivePlaneswalker());
                 if (planeswalker == null) return;
 
                 // CR 120.3 / 306.8 — damage to a planeswalker removes that

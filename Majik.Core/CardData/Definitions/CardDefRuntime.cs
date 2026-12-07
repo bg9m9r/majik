@@ -3263,14 +3263,7 @@ public static class CardDefRuntime
                         && target.Zone == ZoneType.Battlefield
                         && TargetFilters.Matches(filter, target))
                     {
-                        if (counterType == CounterType.PlusOnePlusOne)
-                        {
-                            CountersService.Add(target, counterType, amount, ResolvingGame.Replacements(ctx, replacements));
-                        }
-                        else
-                        {
-                            target.Counters.Add(counterType, amount);
-                        }
+                        CountersService.Add(target, counterType, amount, ResolvingGame.Replacements(ctx, replacements));
                     }
                     return ValueTask.CompletedTask;
                 });
@@ -3286,14 +3279,7 @@ public static class CardDefRuntime
             {
                 if ((ctx.Source ?? card as Permanent) is { } permanent)
                 {
-                    if (counterType == CounterType.PlusOnePlusOne)
-                    {
-                        CountersService.Add(permanent, counterType, amount, ResolvingGame.Replacements(ctx, replacements));
-                    }
-                    else
-                    {
-                        permanent.Counters.Add(counterType, amount);
-                    }
+                    CountersService.Add(permanent, counterType, amount, ResolvingGame.Replacements(ctx, replacements));
                 }
                 return ValueTask.CompletedTask;
             });

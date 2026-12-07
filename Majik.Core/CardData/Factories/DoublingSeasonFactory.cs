@@ -25,13 +25,11 @@ namespace Majik.Core.CardData.Factories;
 ///    on controller-match. Identical wiring to Parallel Lives /
 ///    Anointed Procession; the three doublers stack multiplicatively
 ///    via CR 616.1c per-effect dedup.
-/// 2. <b>Counter half</b> — <see cref="CounterAddIntent"/> doubler
-///    (inline <see cref="LambdaReplacement{T}"/>) gated on
-///    target.Controller == owner. Stacks with Hardened Scales
-///    (CR 616.1c — each fires once per intent, so Doubling Season's
-///    "twice" applies before/after Hardened Scales' "+1" depending
-///    on registration order; the affected-player ordering prompt is
-///    a known v1 gap).
+/// 2. <b>Counter half</b> — a <see cref="CounterAmountReplacement{TIntent}"/>
+///    over <see cref="CounterAddIntent"/> for permanents its controller
+///    controls. Only counters an effect puts (CR 614.16): not a cost, not
+///    damage. With another counter replacement the permanent's controller
+///    orders them (CR 616.1).
 ///
 /// ## Caller integration
 ///
@@ -47,10 +45,8 @@ namespace Majik.Core.CardData.Factories;
 /// - Doubling Season + Anointed Procession + Parallel Lives, ship-1
 ///   → 8 tokens (three independent fires, 1 → 2 → 4 → 8).
 /// - Doubling Season alone, place 1 +1/+1 counter → 2 counters.
-/// - Doubling Season + Hardened Scales, place 1 → 3 counters
-///   (Doubling Season doubles to 2, Hardened Scales adds 1; or
-///   Hardened Scales adds 1 = 2, Doubling Season doubles to 4 —
-///   ordering is the affected-player's choice, deferred to v2).
+/// - Doubling Season + Hardened Scales, place 1 → 4 or 3 counters, as the
+///   creature's controller chooses (CR 616.1).
 /// </summary>
 [CardName("Doubling Season")]
 public static class DoublingSeasonFactory
@@ -90,16 +86,14 @@ public static class DoublingSeasonFactory
             // Counter half — CR 121.2 / "puts twice that many of those
             // counters on that permanent instead". Gated on the target's
             // controller (the permanent receiving the counters).
-            replacements.Register<CounterAddIntent>(new LambdaReplacement<CounterAddIntent>(
-                applies: (intent, _) =>
-                    intent.Amount > 0
-                    // CR 122.6 / 614.12 — also the counters a permanent enters with.
-                    && intent.TargetOnBattlefield
-                    && ReferenceEquals(intent.TargetController, card.Controller ?? owner)
-                    && card.Zone == ZoneType.Battlefield,
-                replace: (intent, _) => intent with { Amount = intent.Amount * 2 },
-                oneShot: false,
-                tag: card));
+            replacements.Register<CounterAddIntent>(new ConditionalCounterAmountReplacement<CounterAddIntent>(
+                card,
+                CounterAmountChange.Twice,
+                // CR 614.16 — "if an effect would put": not a cost or damage.
+                // CR 122.6 / 614.12 — also the counters a permanent enters with.
+                intent => intent.ByEffect
+                          && intent.TargetOnBattlefield
+                          && ReferenceEquals(intent.TargetController, card.Controller ?? owner)));
         }
 
         return card;

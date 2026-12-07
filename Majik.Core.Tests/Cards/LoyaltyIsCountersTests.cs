@@ -69,7 +69,7 @@ public class LoyaltyIsCountersTests
     }
 
     [Fact]
-    public void TransformToAPlaneswalkerInPlace_PutsItsLoyaltyThroughTheReplacements()
+    public void TransformToAPlaneswalkerInPlace_PutsNoLoyaltyCounters()
     {
         var ral = RalMonsoonMageFactory.Create(_alice);
         ral.ActiveEffects = _effects;
@@ -78,8 +78,29 @@ public class LoyaltyIsCountersTests
 
         ral.MdfcState!.Transform();
 
-        ral.GetEffectiveLoyalty().Should().Be(4, "Ral, Leyline Prodigy's 2, doubled");
-        ral.Counters.Count(CounterType.Loyalty).Should().Be(4);
+        // CR 306.5b is an "enters with" effect; a transform is not an entry
+        // (CR 712.18), so it has no counters and loyalty 0 (CR 306.5c).
+        ral.GetEffectiveLoyalty().Should().Be(0);
+        ral.Counters.Count(CounterType.Loyalty).Should().Be(0);
+        ral.IsLoyaltyDead().Should().BeTrue("CR 704.5i puts it into the graveyard");
+    }
+
+    [Theory]
+    [InlineData(false, 3)]  // 2, plus the additional counter
+    [InlineData(true, 6)]
+    public void SparkDouble_CopyingATransformedPlaneswalker_EntersWithItsLoyaltyPlusOne(bool doubled, int expected)
+    {
+        var ral = RalMonsoonMageFactory.Create(_alice);
+        ral.ActiveEffects = _effects;
+        _alice.Zones.Battlefield.AddCard(ral);
+        ral.MdfcState!.Transform();
+        if (doubled) WithDoublingSeason();
+        var copy = SparkDoubleFactory.Create(_alice, replacements: _bus, effects: _effects);
+        _alice.Zones.Hand.AddCard(copy);
+
+        _zones.MoveCard(copy, ZoneType.Hand, ZoneType.Battlefield, _alice);
+
+        copy.GetEffectiveLoyalty().Should().Be(expected, "CR 306.5b, 707.2, 712.8e");
     }
 
     [Theory]

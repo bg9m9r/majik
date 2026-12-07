@@ -131,7 +131,8 @@ public class MdfcPermanentBackTests : IDisposable
         alice.Zones.Hand.AddCard(birgi);
 
         // Float the back-face cost so the cast is payable.
-        alice.AddManaToPool(Majik.Core.ValueObjects.ManaCost.Parse("{4}{R}"));
+        alice.AddManaToPool(Majik.Core.ValueObjects.ManaCost.Parse("{C}{C}{C}{C}{R}"),
+            lasts: Majik.Core.Mana.ManaDuration.Turn); // survives the step ends before it is spent (CR 500.4)
 
         foreach (var p in players)
             for (var i = 0; i < 5; i++)

@@ -152,6 +152,16 @@ public sealed class MdfcState
         OnTransformed?.Invoke();
     }
 
+    /// <summary>CR 712.14a — back face up for a card an effect is about to put
+    /// onto the battlefield transformed. Not a transform (CR 701.27a turns a
+    /// permanent over), so <see cref="OnTransformed"/> does not run.</summary>
+    internal void TurnBackFaceUpToEnter()
+    {
+        if (IsBackFace) return;
+        IsBackFace = true;
+        OnFaceChanged?.Invoke();
+    }
+
     /// <summary>CR 712.8a — front face up again because the permanent left the
     /// battlefield. Not a transform.</summary>
     internal void ReturnToFrontFace()

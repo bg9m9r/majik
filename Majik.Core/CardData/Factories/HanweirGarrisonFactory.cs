@@ -25,24 +25,9 @@ namespace Majik.Core.CardData.Factories;
 /// - <b>"Whenever this creature attacks, create two 1/1 red Human creature
 ///   tokens that are tapped and attacking" (CR 508.3g)</b> — an
 ///   <see cref="Triggers.OnAttackSelf"/> <see cref="TriggeredAbility"/> that,
-///   on resolution, creates two 1/1 red Human tokens via
-///   <see cref="TokenFactory.CreateOnBattlefield"/> and splices each into the
-///   in-progress combat as a token that is already tapped and attacking the
-///   same defender as the Garrison, via
-///   <see cref="CombatManager.AddTappedAndAttackingToken"/> (CR 508.3 —
-///   enters tapped; CR 508.4 — attacking the same player / planeswalker).
-///   Because the tokens are "put onto the battlefield attacking" rather than
-///   "declared" as attackers, they do NOT re-trigger the Garrison's own
-///   attack trigger (CR 508.3g). This is the same token-rider shape as
-///   <see cref="HeroOfBladeholdFactory"/>, minus the Battle cry line and with
-///   red Human tokens (not white Soldier).
-///
-/// ## No-combat fallback
-/// Same posture as <see cref="HeroOfBladeholdFactory"/> /
-/// <see cref="VoiceOfVictoryFactory"/>: when <paramref name="combat"/> is null
-/// (shape / dispatcher tests) the tokens still enter the battlefield, just
-/// untapped and not attacking — the "tapped and attacking" fidelity requires a
-/// live combat to splice into.
+///   on resolution, creates two tapped and attacking 1/1 red Human tokens
+///   (<see cref="EntersAttacking"/>, CR 508.4). They were never declared, so
+///   they do not trigger "whenever a creature attacks".
 ///
 /// ## Deferred (v1 gaps)
 /// - <b>Meld with Hanweir Battlements</b> (CR 712 — meld cards). The reminder
@@ -67,12 +52,11 @@ public static class HanweirGarrisonFactory
 
     /// <summary>
     /// Construct Hanweir Garrison with no live runtime wiring. The attack
-    /// trigger is attached to the card shape; the token rider creates plain
-    /// battlefield tokens (no combat splice). Suitable for dispatcher / shape
-    /// tests.
+    /// trigger is attached to the card shape but not registered. Suitable for
+    /// dispatcher / shape tests.
     /// </summary>
     public static Creature Create(Player owner)
-        => Create(owner, triggers: null, combat: null);
+        => Create(owner, triggers: null);
 
     /// <summary>
     /// Construct Hanweir Garrison with optional runtime services.
@@ -81,13 +65,9 @@ public static class HanweirGarrisonFactory
     /// <param name="triggers">When supplied, the attack trigger is registered
     /// so a <see cref="CreatureAttacksEvent"/> for the Garrison lands it on the
     /// stack automatically.</param>
-    /// <param name="combat">When supplied, the Human tokens are spliced into
-    /// the in-progress combat tapped and attacking
-    /// (<see cref="CombatManager.AddTappedAndAttackingToken"/>).</param>
     public static Creature Create(
         Player owner,
-        TriggerManager? triggers,
-        CombatManager? combat)
+        TriggerManager? triggers)
     {
         ArgumentNullException.ThrowIfNull(owner);
 
@@ -105,7 +85,7 @@ public static class HanweirGarrisonFactory
         // Human creature tokens that are tapped and attacking."
         var tokenEffect = new Effect(
             $"{CardName}: create {TokenCount} tapped & attacking 1/1 red Humans",
-            () => ResolveTokenRider(card, owner, combat));
+            ctx => ResolveTokenRiderAsync(ctx, card, owner));
 
         var tokenTrigger = new TriggeredAbility(
             source: card,
@@ -120,17 +100,10 @@ public static class HanweirGarrisonFactory
         return card;
     }
 
-    /// <summary>
-    /// CR 508.3g — create two 1/1 red Human tokens and splice each into the
-    /// in-progress combat tapped and attacking the same defender as the
-    /// Garrison. When no combat is live the tokens enter the battlefield
-    /// untapped (the "tapped and attacking" fidelity requires a combat to
-    /// splice into).
-    /// </summary>
-    private static void ResolveTokenRider(Creature source, Player owner, CombatManager? combat)
+    /// <summary>"Create two 1/1 red Human creature tokens that are tapped and
+    /// attacking" (CR 508.4, through <see cref="EntersAttacking"/>).</summary>
+    private static async ValueTask ResolveTokenRiderAsync(ResolutionContext ctx, Creature source, Player owner)
     {
-        var controller = source.Controller ?? owner;
-
         // CR 111.4 — two 1/1 red Human creature tokens.
         var spec = new TokenFactory.TokenSpec(
             Name: "Human",
@@ -140,14 +113,7 @@ public static class HanweirGarrisonFactory
             Keywords: null,
             Colors: new[] { ManaColor.Red });
 
-        for (int i = 0; i < TokenCount; i++)
-        {
-            var token = TokenFactory.CreateOnBattlefield(spec, controller);
-
-            // CR 508.3g — splice the token into the in-progress combat as a
-            // tapped and attacking token. When no combat is live the token
-            // stays on the battlefield untapped (no-combat fallback).
-            combat?.AddTappedAndAttackingToken(token);
-        }
+        await EntersAttacking.CreateTokensAsync(ctx, source.Controller ?? owner, spec, TokenCount)
+            .ConfigureAwait(false);
     }
 }
