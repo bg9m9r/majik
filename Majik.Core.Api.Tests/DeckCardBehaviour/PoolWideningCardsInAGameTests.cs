@@ -147,6 +147,17 @@ public sealed class PoolWideningCardsInAGameTests
         g.Alice.ManaPool.Generic.Should().Be(2, "it took none of the mana");
     }
 
+    [Fact]
+    public async Task LotusPetal_SacrificeIsSeen()
+    {
+        var g = new TestGame();
+        var petal = g.Place(g.Alice, "Lotus Petal");
+        var sacrificed = g.Record<PermanentSacrificedEvent>();
+
+        (await Tap(g, g.Alice, petal)).Should().BeTrue();
+        sacrificed.Should().ContainSingle().Which.SacrificedCard.Should().BeSameAs(petal);
+    }
+
     [Fact, Proves("Lotus Petal")]
     public async Task LotusPetal_IsSacrificedForOneManaOfTheChosenColor()
     {
@@ -193,20 +204,6 @@ public sealed class PoolWideningCardsInAGameTests
         ((Permanent)shop).IsTapped.Should().BeTrue();
     }
 
-    [Fact, Proves("Simian Spirit Guide")]
-    public async Task SimianSpiritGuide_IsExiledFromHandForRed()
-    {
-        var g = new TestGame();
-        var guide = g.Place(g.Alice, "Simian Spirit Guide", ZoneType.Hand);
-        var bolt = g.Place(g.Alice, "Lightning Bolt", ZoneType.Hand);
-        var mana = guide.Abilities.OfType<IManaAbility>().Single();
-
-        (await g.ActAsync(g.Alice, new PriorityAction.ActivateManaAbility(guide, mana))).Should().BeTrue();
-        guide.Zone.Should().Be(ZoneType.Exile);
-        g.Alice.ManaPool.Red.Should().Be(1);
-        (await g.CastAsync(g.Alice, bolt, g.Bob)).Should().BeTrue();
-    }
-
     // ── Costs and statics ───────────────────────────────────────────────
 
     [Fact, Proves("Sphere of Resistance")]
@@ -242,103 +239,27 @@ public sealed class PoolWideningCardsInAGameTests
         bears.Zone.Should().Be(ZoneType.Graveyard);
     }
 
-    // ── Cast for the mana cost: the other way to pay is not offered ─────
+    // ── Refused: part of the text cannot be used ────────────────────────
 
-    /// <summary>Daze, Fireblast, Foil and Snuff Out print an alternative cost
-    /// the game does not offer (#4804), and Treasure Cruise's delve cannot be
-    /// used to pay (#3858). Each stays playable for its mana cost, and says so
-    /// (the owner's reading of #4156).</summary>
+    /// <summary>Owner decision, 2026-12-07: a card with a way to pay, or an
+    /// ability, no player can use is refused, with the item that fixes it. The
+    /// deck check and the card a game builds both say so.</summary>
     [Theory]
     [InlineData("Daze", "#4804")]
     [InlineData("Fireblast", "#4804")]
     [InlineData("Foil", "#4804")]
     [InlineData("Snuff Out", "#4804")]
     [InlineData("Treasure Cruise", "#3858")]
-    public void AMissingWayToPay_IsToldToThePlayer(string name, string item)
+    [InlineData("Simian Spirit Guide", "#4824")]
+    public void APartlyWorkingCard_IsRefused(string name, string item)
     {
         var g = new TestGame();
         var card = g.Place(g.Alice, name, ZoneType.Hand);
 
-        CardImplementation.IsPlayable(card, out _).Should().BeTrue();
-        CardImplementation.MissingCastWay(card).Should().Contain(item);
-    }
-
-    [Fact, Proves("Daze")]
-    public async Task Daze_CountersUnlessItsControllerPaysOne()
-    {
-        var g = new TestGame();
-        var daze = g.Place(g.Alice, "Daze", ZoneType.Hand);
-        var spare = g.Place(g.Alice, "Daze", ZoneType.Hand);
-        var (bears, spell) = await BobCasts(g, "Grizzly Bears", "1G");
-        g.AddMana(g.Bob, "1");
-        g.AddMana(g.Alice, "1U");
-        (await g.CastAsync(g.Alice, daze, spell)).Should().BeTrue();
-        g.Script(g.Bob).QueueYesNo(true);
-        await g.ResolveAsync();
-        bears.Zone.Should().Be(ZoneType.Battlefield, "Bob paid");
-        g.Bob.ManaPool.Total.Should().Be(0);
-
-        var (elves, second) = await BobCasts(g, "Llanowar Elves", "G");
-        g.AddMana(g.Alice, "1U");
-        (await g.CastAsync(g.Alice, spare, second)).Should().BeTrue();
-        await g.ResolveAsync();
-        elves.Zone.Should().Be(ZoneType.Graveyard, "Bob had nothing to pay with");
-    }
-
-    [Fact, Proves("Fireblast")]
-    public async Task Fireblast_DealsFourDamage()
-    {
-        var g = new TestGame();
-        var blast = g.Place(g.Alice, "Fireblast", ZoneType.Hand);
-        g.AddMana(g.Alice, "4RR");
-
-        (await g.CastAsync(g.Alice, blast, g.Bob)).Should().BeTrue();
-        await g.ResolveAsync();
-        g.Bob.LifeTotal.Should().Be(16);
-    }
-
-    [Fact, Proves("Foil")]
-    public async Task Foil_CountersASpell()
-    {
-        var g = new TestGame();
-        var foil = g.Place(g.Alice, "Foil", ZoneType.Hand);
-        var (bears, spell) = await BobCasts(g, "Grizzly Bears", "1G");
-        g.AddMana(g.Alice, "2UU");
-
-        (await g.CastAsync(g.Alice, foil, spell)).Should().BeTrue();
-        await g.ResolveAsync();
-        bears.Zone.Should().Be(ZoneType.Graveyard);
-    }
-
-    [Fact, Proves("Snuff Out")]
-    public async Task SnuffOut_DestroysANonblackCreature_ThatCannotRegenerate()
-    {
-        var g = new TestGame();
-        var snuff = g.Place(g.Alice, "Snuff Out", ZoneType.Hand);
-        var other = g.Place(g.Alice, "Snuff Out", ZoneType.Hand);
-        var skeleton = g.Place(g.Bob, "Walking Corpse");
-        var troll = g.Place(g.Bob, "River Boa");
-        g.AddMana(g.Alice, "3B");
-        (await g.CastAsync(g.Alice, other, skeleton)).Should().BeFalse("a black creature is not a legal target");
-        g.AddMana(g.Bob, "G");
-        (await g.ActivateAsync(g.Bob, NonMana(troll))).Should().BeTrue();
-        await g.ResolveAsync();
-
-        (await g.CastAsync(g.Alice, snuff, troll)).Should().BeTrue();
-        await g.ResolveAsync();
-        troll.Zone.Should().Be(ZoneType.Graveyard, "it can't be regenerated (CR 701.19c)");
-    }
-
-    [Fact, Proves("Treasure Cruise")]
-    public async Task TreasureCruise_DrawsThree()
-    {
-        var g = new TestGame(alice: new(Deck: ["Forest", "Island", "Swamp", "Plains"]));
-        var cruise = g.Place(g.Alice, "Treasure Cruise", ZoneType.Hand);
-        g.AddMana(g.Alice, "7U");
-
-        (await g.CastAsync(g.Alice, cruise)).Should().BeTrue();
-        await g.ResolveAsync();
-        g.Alice.Zones.Hand.GetCards().Should().HaveCount(3);
+        CardImplementation.IsPlayable(card, out var reason).Should().BeFalse();
+        reason.Should().Contain(item);
+        DeckCheck.Problems([new(name, 4), new("Forest", 56)], [], Majik.Core.Rules.GameFormat.Legacy, EmbeddedCardRepository.Shared)
+            .Should().ContainSingle().Which.CardName.Should().Be(name);
     }
 
     // ── Counters and removal ────────────────────────────────────────────
@@ -435,6 +356,21 @@ public sealed class PoolWideningCardsInAGameTests
         g.Alice.Zones.Hand.GetCards().Select(c => c.Name).Should().BeEquivalentTo("Forest", "Swamp");
         g.Alice.Zones.Library.GetCards().Select(c => c.Name).Should().Equal("Island", "Mountain", "Plains");
         held.Zone.Should().Be(ZoneType.Library);
+    }
+
+    [Theory]
+    [InlineData("Mystical Tutor", "U")]
+    [InlineData("Worldly Tutor", "G")]
+    public async Task ATutor_ThatFindsNothing_StillShuffles(string tutor, string mana)
+    {
+        var g = new TestGame(alice: new(Deck: ["Forest", "Island"]));
+        var card = g.Place(g.Alice, tutor, ZoneType.Hand);
+        var shuffled = g.Record<LibraryShuffledEvent>();
+        g.AddMana(g.Alice, mana);
+
+        (await g.CastAsync(g.Alice, card)).Should().BeTrue();
+        await g.ResolveAsync();
+        shuffled.Should().ContainSingle();
     }
 
     // ── Tutors and wishes ───────────────────────────────────────────────
@@ -706,6 +642,7 @@ public sealed class PoolWideningCardsInAGameTests
         var sneak = g.Place(g.Alice, "Sneak Attack");
         var bears = g.Place(g.Alice, "Grizzly Bears", ZoneType.Hand);
         var giant = (Creature)g.Place(g.Alice, "Hill Giant", ZoneType.Hand);
+        var sacrificed = g.Record<PermanentSacrificedEvent>();
         g.AddMana(g.Alice, "R");
         g.Script(g.Alice).QueueYesNo(true);
         g.Script(g.Alice).QueueFromHand(giant);
@@ -718,6 +655,8 @@ public sealed class PoolWideningCardsInAGameTests
         await g.RunTurnAsync(g.Alice, turn: 1);
         g.Bob.LifeTotal.Should().Be(17, "haste");
         giant.Zone.Should().Be(ZoneType.Graveyard);
+        sacrificed.Should().ContainSingle("it is sacrificed, not only put into the graveyard")
+            .Which.SacrificedCard.Should().BeSameAs(giant);
     }
 
     [Fact, Proves("Up the Beanstalk")]
@@ -741,6 +680,20 @@ public sealed class PoolWideningCardsInAGameTests
         (await g.CastAsync(g.Alice, bears)).Should().BeTrue();
         await g.ResolveAsync();
         g.Alice.Zones.Library.GetCards().Should().HaveCount(1, "mana value 2");
+    }
+
+    [Fact]
+    public async Task UpTheBeanstalk_CountsTheXOfASpell()
+    {
+        var g = new TestGame(alice: new(Deck: ["Forest", "Island"]));
+        g.Place(g.Alice, "Up the Beanstalk");
+        var ballista = g.Place(g.Alice, "Walking Ballista", ZoneType.Hand);
+        g.AddMana(g.Alice, "6");
+        g.Script(g.Alice).QueueX(3);
+
+        (await g.CastAsync(g.Alice, ballista)).Should().BeTrue();
+        await g.ResolveAsync();
+        g.Alice.Zones.Library.GetCards().Should().HaveCount(1, "{X}{X} with X = 3 is mana value 6 (CR 202.3e)");
     }
 
     [Fact, Proves("Bridge from Below")]

@@ -80,19 +80,23 @@ public static class MysticalTutorFactory
                         c.HasType(CardType.Instant) || c.HasType(CardType.Sorcery);
 
                     var candidates = caster.Zones.Library.GetCards().Where(Pred).ToList();
-                    if (candidates.Count == 0) return;
 
                     // Mirror SearchSpellFactory: agent-driven pick with a
                     // deterministic first-match fallback. The kindLabel is
                     // the prompt string surfaced to the agent so policies
                     // can score / filter by oracle wording.
-                    var agent = ctx.AgentFor(caster);
+                    var agent = candidates.Count > 0 ? ctx.AgentFor(caster) : null;
                     ICard? pick = agent != null
                         ? (await agent.ChooseLibraryPickAsync( ctx: ctx.Game,
                             candidates,
                             "instant or sorcery card").ConfigureAwait(false))
-                        : candidates[0];
-                    if (pick == null) return;
+                        : candidates.FirstOrDefault();
+                    if (pick == null)
+                    {
+                        // The library was searched: it is shuffled all the same.
+                        Majik.Core.Zones.LibraryShuffle.ShuffleLibrary(caster, "mystical-tutor");
+                        return;
+                    }
                     LibrarySearch.PublishRevealIfRequested(caster, pick, CardName);
 
                     caster.Zones.Library.RemoveCard(pick);

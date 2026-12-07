@@ -147,6 +147,16 @@ public static class UnimplementedCards
         ["Sai of the Shinobi"] = new(4798, "Whenever a creature you control enters, you may attach this Equipment to it."),
         ["The One Ring"] = new(4798, "you gain protection from everything until your next turn."),
         ["Urza's Bauble"] = new(4798, "Look at a card at random in target player's hand."),
+        // #4804 — pool widening: the alternative cost is never offered. Refused, not
+        // listed in CastWays (owner decision, 2026-12-07).
+        ["Daze"] = new(4804, "You may return an Island you control to its owner's hand rather than pay this spell's mana cost."),
+        ["Fireblast"] = new(4804, "You may sacrifice two Mountains rather than pay this spell's mana cost."),
+        ["Foil"] = new(4804, "You may discard an Island card and another card rather than pay this spell's mana cost."),
+        ["Snuff Out"] = new(4804, "If you control a Swamp, you may pay 4 life rather than pay this spell's mana cost."),
+        // #3858 — delve cannot be used to pay (same owner decision).
+        ["Treasure Cruise"] = new(3858, "Delve"),
+        // #4824 — a mana ability that works from the hand is never offered to a player.
+        ["Simian Spirit Guide"] = new(4824, "Exile this card from your hand: Add {R}."),
     };
 
     /// <summary>The <see cref="Lines"/> entry for <paramref name="name"/>; a
@@ -215,12 +225,5 @@ public static class UnimplementedCards
         ["Shredder, Unrelenting"] = new(4447, "Sneak"),
         ["Splinter, Hamato Yoshi"] = new(4447, "Sneak"),
         ["The Last Ronin's Technique"] = new(4447, "Sneak"),
-        // #4804 — pool widening: the alternative cost is never offered.
-        ["Daze"] = new(4804, "Its alternative cost (return an Island you control to its owner's hand)"),
-        ["Fireblast"] = new(4804, "Its alternative cost (sacrifice two Mountains)"),
-        ["Foil"] = new(4804, "Its alternative cost (discard an Island card and another card)"),
-        ["Snuff Out"] = new(4804, "Its alternative cost (pay 4 life if you control a Swamp)"),
-        // #3858 — delve cannot be used to pay.
-        ["Treasure Cruise"] = new(3858, "Delve"),
     };
 }

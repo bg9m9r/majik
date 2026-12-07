@@ -67,7 +67,7 @@ public sealed class ResolutionPaymentReachGuardTests
         // Counter-unless spells: Bob counters Alice's spell.
         foreach (var c in new[]
                  {
-                     "Censor", "Daze", "Dazzling Denial", "Flusterstorm", "Geistlight Snare", "Izzet Charm", "Logic Knot",
+                     "Censor", "Dazzling Denial", "Flusterstorm", "Geistlight Snare", "Izzet Charm", "Logic Knot",
                      "Make Disappear", "Mana Leak", "Mana Tithe", "Metallic Rebuke", "Miscalculation", "Mystical Dispute",
                      "No More Lies", "Quench", "Spectral Denial", "Spell Pierce", "Spell Stutter", "Stubborn Denial",
                  })
@@ -222,8 +222,8 @@ public sealed class ResolutionPaymentReachGuardTests
     [Fact]
     public void TheCounterUnlessAmountCheck_CoversEveryFixedAmountSpell()
     {
-        // Sixteen of the eighteen counter-unless spells print a fixed amount.
-        CounterUnlessSpells().Count.Should().Be(18);
+        // Seventeen of the counter-unless spells print a fixed amount.
+        CounterUnlessSpells().Count.Should().Be(17);
     }
 
     private static string Trace(LiveTable t)
