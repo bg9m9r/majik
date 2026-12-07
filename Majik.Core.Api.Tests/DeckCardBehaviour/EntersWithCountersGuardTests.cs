@@ -54,12 +54,12 @@ public sealed class EntersWithCountersGuardTests
     {
         ["Avatar of the Resolute"] = "for each other creature you control with a +1/+1 counter",
         ["Banner of Kinship"] = "for each creature you control of the chosen type (CR 614.12)",
+        ["Murktide Regent"] = "for each instant and sorcery card exiled with it (delve); still a trigger, refused (#4424)",
         ["Bloodrage Vampire"] = "Bloodthirst: only if an opponent was dealt damage this turn (CR 702.54a)",
         ["Gorehorn Minotaurs"] = "Bloodthirst: only if an opponent was dealt damage this turn (CR 702.54a)",
         ["Cackling Slasher"] = "only if a creature died this turn",
         ["Narnam Renegade"] = "Revolt: only if a permanent you controlled left the battlefield this turn",
         ["Everflowing Chalice"] = "for each time it was kicked (CR 702.33d)",
-        ["Murktide Regent"] = "for each instant and sorcery card exiled with it (delve)",
         ["Mimeoplasm, Revered One"] = "three for each creature card exiled as it enters",
         ["Overlord of the Balemurk"] = "Impending: only if cast for its impending cost (CR 702.176a)",
         ["Overlord of the Boilerbilges"] = "Impending: only if cast for its impending cost (CR 702.176a)",
@@ -182,6 +182,7 @@ public sealed class EntersWithCountersGuardTests
     private static readonly IReadOnlyDictionary<string, int> StillATrigger = new Dictionary<string, int>(StringComparer.Ordinal)
     {
         ["Mimeoplasm, Revered One"] = 4411,
+        ["Murktide Regent"] = 4424,
     };
 
     // A trigger condition on the card's own entry, in code (not a comment).
@@ -205,7 +206,7 @@ public sealed class EntersWithCountersGuardTests
             var e = ExpectedFor(name, m);
             var kind = e.Kind == CounterType.PlusOnePlusOne ? "PlusOnePlusOne"
                 : e.Kind == CounterType.MinusOneMinusOne ? "MinusOneMinusOne" : e.Kind.Name;
-            var adds = new Regex(@"(?:\.Counters\.Add\(|CountersService\.Add\(\s*\w+\s*,\s*)CounterType\." + kind + @"\b");
+            var adds = new Regex(@"(?:\.Counters\.Add\(|CountersService\.Add\(\s*\w+\s*,)\s*(?:[\w.]+\.)?CounterType\." + kind + @"\b");
             foreach (var (file, code) in factories.Where(f => f.Code.Contains($"[CardName(\"{name}\")]", StringComparison.Ordinal)
                                                           || f.File.EndsWith("SunburstFactory.cs", StringComparison.Ordinal) && Regex.IsMatch(Repo.GetByName(name)!.OracleText!, @"^Sunburst\b", RegexOptions.Multiline)))
             {
