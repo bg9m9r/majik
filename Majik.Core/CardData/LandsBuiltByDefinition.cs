@@ -111,15 +111,21 @@ public static class LandsBuiltByDefinition
     };
 
     /// <summary>Whether <paramref name="name"/> is a land built through its definition.</summary>
-    public static bool Contains(string? name) =>
-        name is not null && Names.Contains(name) && !(BuiltFromText.Value?.Contains(name) ?? false);
+    public static bool Contains(string? name) => Contains(name, BuiltFromTextOnThisFlow);
+
+    /// <summary><see cref="Contains(string?)"/> for a build whose lands from
+    /// text are <paramref name="builtFromText"/>.</summary>
+    internal static bool Contains(string? name, IReadOnlySet<string> builtFromText) =>
+        name is not null && Names.Contains(name) && !builtFromText.Contains(name);
 
     private static readonly AsyncLocal<IReadOnlySet<string>?> BuiltFromText = new();
+    private static readonly IReadOnlySet<string> None = new HashSet<string>();
 
-    /// <summary>True while a test builds the named land from its text
-    /// (<see cref="BuildFromTextFor"/>), bypassing every definition route,
-    /// the <c>Create(CardBuildContext)</c> one included.</summary>
-    internal static bool IsBuiltFromTextForATest(string name) => BuiltFromText.Value?.Contains(name) ?? false;
+    /// <summary>The lands a test is building from their text right now
+    /// (<see cref="BuildFromTextFor"/>), bypassing every definition route, the
+    /// <c>Create(CardBuildContext)</c> one included. A game reads it once, into
+    /// its <see cref="Majik.Core.Game.GameOptions"/>.</summary>
+    internal static IReadOnlySet<string> BuiltFromTextOnThisFlow => BuiltFromText.Value ?? None;
 
     /// <summary>Test seam: until disposed, the named listed lands are built
     /// from their text on this flow, so a test can show what a real game

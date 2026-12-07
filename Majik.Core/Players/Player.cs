@@ -472,22 +472,23 @@ public class Player
     }
 
     /// <summary>
-    /// #4001 — the services of the game this player is seated in. A card's
+    /// #4001 — the game this player is seated in. A card's
     /// abilities are shared with the bot's simulated copies of the game, so an
     /// effect resolving there finds that copy's services through its players
     /// (<see cref="Majik.Core.Abilities.ResolvingGame"/>), never the services
     /// captured when the card was built. Null outside a game.
     /// Not copied by <see cref="CloneEmpty"/>: the sandbox attaches its own.
     /// </summary>
-    public Majik.Core.CardData.GameServices? Game { get; private set; }
+    public Majik.Core.Game.Game? Game { get; private set; }
 
-    /// <summary>Seat this player in a game: its services, and its
-    /// replacement bus for life and counter intents.</summary>
-    public void AttachGame(Majik.Core.CardData.GameServices services)
+    /// <summary>Seat this player in <paramref name="game"/>, with its
+    /// replacement bus for life and counter intents. The
+    /// <see cref="Majik.Core.Game.Game"/> seats its own players.</summary>
+    internal void AttachGame(Majik.Core.Game.Game game)
     {
-        ArgumentNullException.ThrowIfNull(services);
-        Game = services;
-        AttachReplacementBus(services.Replacements);
+        ArgumentNullException.ThrowIfNull(game);
+        Game = game;
+        AttachReplacementBus(game.Services.Replacements);
     }
 
     /// <summary>#4441 — a simulated copy's casting restrictions

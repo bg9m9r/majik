@@ -1,0 +1,58 @@
+using Majik.Core.CardData;
+using Majik.Core.Cards;
+
+namespace Majik.Core.Game;
+
+/// <summary>What <see cref="GameBuilder.Build(GameSetup)"/> builds a game from.</summary>
+/// <param name="Seats">The players in seat order, at least two.</param>
+/// <param name="Cards">The card data deck cards are built and cast from; null
+/// for a game of hand-made cards.</param>
+/// <param name="Options">Per-game choices and observers.</param>
+public sealed record GameSetup(
+    IReadOnlyList<SeatSetup> Seats,
+    ICardRepository? Cards,
+    GameOptions Options);
+
+/// <summary>One seat of a <see cref="GameSetup"/>.</summary>
+/// <param name="Name">The player's name.</param>
+/// <param name="Deck">The library's card shells, top first.</param>
+/// <param name="Sideboard">The sideboard's card shells (CR 100.4), if any.</param>
+/// <param name="Life">The starting life total (CR 103.4).</param>
+public sealed record SeatSetup(
+    string Name,
+    IReadOnlyList<ICard> Deck,
+    IReadOnlyList<ICard>? Sideboard = null,
+    int Life = 20);
+
+/// <summary>
+/// What is fixed for one game when it is built. A process-wide switch or test
+/// seam is read here once, so every card of the game is built the same way
+/// whatever happens to it later.
+/// </summary>
+public sealed record GameOptions
+{
+    /// <summary>Whether factory-backed cards are built by their
+    /// <c>[CardName]</c> factory (<see cref="FactoryRouting"/>).</summary>
+    public bool RouteThroughNamedFactories { get; init; } = FactoryRouting.RouteThroughNamedFactories;
+
+    /// <summary>Test seam: lands this game builds from their text
+    /// (<see cref="LandsBuiltByDefinition.BuildFromTextFor"/>).</summary>
+    internal IReadOnlySet<string> LandsBuiltFromText { get; init; } = LandsBuiltByDefinition.BuiltFromTextOnThisFlow;
+
+    /// <summary>Watchers attached to the game as it is built.</summary>
+    public IReadOnlyList<IGameObserver> Observers { get; init; } = Array.Empty<IGameObserver>();
+}
+
+/// <summary>
+/// Something that watches one game without being part of its rules (the
+/// invariant checker, #4465). Given to <see cref="GameBuilder"/> in
+/// <see cref="GameOptions.Observers"/>; one instance watches one game.
+/// </summary>
+public interface IGameObserver
+{
+    /// <summary>The services exist and the players are seated; no card is built yet.</summary>
+    void Attach(Game game) { }
+
+    /// <summary>Every card of the setup is in its zone; the game has not started.</summary>
+    void Built(Game game) { }
+}
