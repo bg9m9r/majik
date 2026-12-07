@@ -332,13 +332,8 @@ internal sealed class SimRebinder
     internal void RebindInPlace(object made)
     {
         _memo[made] = made;
-        foreach (var f in Fields(made.GetType()))
-        {
-            var v = f.GetValue(made);
-            if (v is null) continue;
-            var r = Rebind(v);
-            if (!ReferenceEquals(r, v) || f.FieldType.IsValueType) f.SetValue(made, r);
-        }
+        // The same per-type plan that binds a copy Rebind makes itself.
+        FixupPlans.GetOrAdd(made.GetType(), BuildFixup)(made, this);
     }
 
     /// <summary>The copy's card for <paramref name="live"/>: the copied card

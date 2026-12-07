@@ -298,18 +298,17 @@ public class Stack
         Stack src,
         IReadOnlyDictionary<Guid, ICard> cardMap,
         IReadOnlyDictionary<Player, Player> playerMap,
-        Func<object, object>? rebind = null)
+        Func<object, object> rebind)
     {
+        ArgumentNullException.ThrowIfNull(rebind);
         var clone = new Stack(eventBus: null);   // sim stack — no event bus
         // #4757 — nothing of the copied game is carried into the copy. A card
         // in no zone (a copied spell's, CR 707.10) is the copy's own object
         // for it, and so is whatever else a spell targets that is not copied
         // here (an ability on the stack).
         ICard Copied(ICard card) =>
-            cardMap.TryGetValue(card.InstanceId, out var mapped) ? mapped
-            : rebind is not null ? (ICard)rebind(card)
-            : card;
-        object Own(object live) => rebind is not null ? rebind(live) : live;
+            cardMap.TryGetValue(card.InstanceId, out var mapped) ? mapped : (ICard)rebind(card);
+        object Own(object live) => rebind(live);
         // The copied spell for each spell below, for a spell that targets one.
         var spells = new Dictionary<object, object>(ReferenceEqualityComparer.Instance);
 
