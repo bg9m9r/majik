@@ -68,7 +68,7 @@ public sealed class Cr707CopyInAGameTests
 
         t.Problems.Should().BeEmpty();
         // Today the Metamorph stays a 0/0 creature and dies.
-        ExpectedFailure.Because(LayerIssues.CopyOfANoncreature, () =>
+        ExpectedFailure.Because(LayerIssues.CopyExceptions, () =>
         {
             zone.Should().Be(ZoneType.Battlefield, "a copy of a land is not a 0/0 creature");
             copy!.Name.Should().Be("Mutavault");
@@ -99,7 +99,7 @@ public sealed class Cr707CopyInAGameTests
         (copy!.Supertypes ?? []).Should().NotContain("Legendary");
         ExpectedFailure.Because(LayerIssues.CopyNameAndTypes, () => copy.Name.Should().Be("Kataki, War's Wage"));
         // Today the "except it enters with an additional +1/+1 counter" is dropped: 2/1.
-        ExpectedFailure.Because(LayerIssues.CopyOfANoncreature, () =>
+        ExpectedFailure.Because(LayerIssues.CopyExceptions, () =>
             (copy.Power, copy.Toughness).Should().Be((3, 2), "2/1 with one +1/+1 counter"));
     }
 }

@@ -52,13 +52,19 @@ internal static class LayerIssues
     public const int CopyNameAndTypes = 3960;
     /// <summary>"Creature" selectors use the C# class, so animated lands are missed.</summary>
     public const int CreatureByClass = 4317;
-    // Filed by #4466 (numbers set when filed).
-    public const int Dependency = 0;
-    public const int DryadArborBloodMoon = 0;
-    public const int AllCreatureTypesFromAnEffect = 0;
-    public const int SetBaseTimestamp = 0;
-    public const int CopyOfANoncreature = 0;
-    public const int StrippedSetIsCreatureClassOnly = 0;
+    // Filed by #4466.
+    /// <summary>No CR 613.8a dependency order (Blood Moon + Urborg).</summary>
+    public const int Dependency = 4479;
+    /// <summary>Blood Moon misses Dryad Arbor.</summary>
+    public const int DryadArborBloodMoon = 4480;
+    /// <summary>"All creature types" from an effect is not seen by creature-type checks.</summary>
+    public const int AllCreatureTypesFromAnEffect = 4481;
+    /// <summary>A manland's set P/T beats a later set-base effect.</summary>
+    public const int SetBaseTimestamp = 4482;
+    /// <summary>Copy effects keep the copier's creature-ness and drop their exceptions.</summary>
+    public const int CopyExceptions = 4483;
+    /// <summary>"Loses all abilities" misses animated permanents (stripped set is the Creature class).</summary>
+    public const int StrippedSetIsCreatureClassOnly = 4484;
     /// <summary>An uncrewed Vehicle is a creature in a real game.</summary>
     public const int UncrewedVehicleIsACreature = 4056;
 }

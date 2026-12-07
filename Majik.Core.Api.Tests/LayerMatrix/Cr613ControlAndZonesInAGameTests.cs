@@ -149,8 +149,8 @@ public sealed class Cr613ControlAndZonesInAGameTests
     // ---- Row 16: a Vehicle, uncrewed (CR 301.7, 613.1d) ----
 
     /// <summary>An uncrewed Vehicle is an artifact, not a creature (CR 301.7). Crewing is
-    /// not offered at a priority prompt in a real game today (no ability in the legal
-    /// actions for Smuggler's Copter), so the crewed half of the row waits on that.</summary>
+    /// not offered at a priority prompt in a real game today (#4485), so the crewed half
+    /// of the row waits on that.</summary>
     [Fact]
     public async Task Rule301_7_AnUncrewedVehicleIsNotACreature()
     {
