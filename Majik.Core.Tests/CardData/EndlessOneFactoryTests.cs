@@ -121,12 +121,12 @@ public class EndlessOneFactoryTests
 
         eo.SetOwner(_alice);
         eo.SetController(_alice);
-        _alice.Zones.Library.AddCard(eo);
-        eo.SetZone(ZoneType.Library);
+        _alice.Zones.Stack.AddCard(eo);
+        eo.SetZone(ZoneType.Stack);
         eo.SetPendingCastX(3);
 
         var zones = new ZoneService(eventBus: null, replacements: bus);
-        zones.MoveCard(eo, ZoneType.Library, ZoneType.Battlefield, _alice);
+        zones.MoveCard(eo, ZoneType.Stack, ZoneType.Battlefield, _alice);
 
         eo.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(3,
             "Endless One enters WITH X (=3) +1/+1 counters per CR 614.1d → 3/3");
@@ -146,12 +146,12 @@ public class EndlessOneFactoryTests
 
         eo.SetOwner(_alice);
         eo.SetController(_alice);
-        _alice.Zones.Library.AddCard(eo);
-        eo.SetZone(ZoneType.Library);
+        _alice.Zones.Stack.AddCard(eo);
+        eo.SetZone(ZoneType.Stack);
         // No SetPendingCastX → X defaults to 0.
 
         var zones = new ZoneService(eventBus: null, replacements: bus);
-        zones.MoveCard(eo, ZoneType.Library, ZoneType.Battlefield, _alice);
+        zones.MoveCard(eo, ZoneType.Stack, ZoneType.Battlefield, _alice);
 
         eo.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(0,
             "X = 0 → zero counters placed → 0/0 SBA-fodder (CR 704.5f)");
@@ -178,12 +178,12 @@ public class EndlessOneFactoryTests
 
         eo.SetOwner(_alice);
         eo.SetController(_alice);
-        _alice.Zones.Library.AddCard(eo);
-        eo.SetZone(ZoneType.Library);
+        _alice.Zones.Stack.AddCard(eo);
+        eo.SetZone(ZoneType.Stack);
         eo.SetPendingCastX(2);
 
         var zones = new ZoneService(eventBus: null, replacements: bus);
-        zones.MoveCard(eo, ZoneType.Library, ZoneType.Battlefield, _alice);
+        zones.MoveCard(eo, ZoneType.Stack, ZoneType.Battlefield, _alice);
 
         eo.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(3,
             "Hardened Scales (+1 on the ETB +1/+1 intent channel) bumps X (=2) → 3");

@@ -58,11 +58,9 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="EngineeredExplosivesFactory"/> take for their counter /
 ///   sacrifice costs). When that primitive lands, the inline removal can
 ///   be hoisted to the declared cost list so cost-validation scans see it.
-/// - <b>Live ETB-trigger registration</b>: the Sunburst ETB ability is
-///   attached to <see cref="Card.Abilities"/> for shape inspection; the
-///   shared primitive's trigger fires off the centralised ETB event when a
-///   live <see cref="TriggerManager"/> observes it (same wiring path every
-///   other <see cref="SunburstFactory"/> client uses).
+/// - #4050 — the counters it enters with are a replacement (CR 122.6, 614.1c)
+///   that EntersWithCountersBinder registers from the oracle text: it enters
+///   with them, and no player gets priority while it has none.
 /// </summary>
 [CardName("Pentad Prism")]
 public static class PentadPrismFactory
@@ -93,14 +91,10 @@ public static class PentadPrismFactory
         prism.SetOwner(owner);
         prism.SetController(owner);
 
-        // ----------------------------------------------------------------
-        // Sunburst (CR 702.44) — shared primitive. Pentad Prism is a
-        // non-creature artifact, so the ETB effect reads PendingCastColors
-        // at resolve time and lands ONE charge counter per distinct colour
-        // of mana spent (CR 702.44a — non-creature branch). Routes through
-        // CountersService.Add so Hardened Scales bumps the count.
-        // ----------------------------------------------------------------
-        SunburstFactory.Build(prism, replacements);
+        // Sunburst (CR 702.44): the keyword marker. Its counters are the enters
+        // replacement EntersWithCountersBinder registers from the oracle text
+        // (#4050, CR 614.1c) — never an enters trigger.
+        SunburstFactory.Build(prism);
 
         // ----------------------------------------------------------------
         // Remove a charge counter from this artifact: Add one mana of any

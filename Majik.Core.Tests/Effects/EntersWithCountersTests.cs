@@ -27,11 +27,11 @@ public class EntersWithCountersTests
         var owner = new Player("A", 20);
         card.SetOwner(owner);
         card.SetController(owner);
-        owner.Zones.Library.AddCard(card);
-        card.SetZone(ZoneType.Library);
+        owner.Zones.Stack.AddCard(card);
+        card.SetZone(ZoneType.Stack);
 
         var zones = new ZoneService(eventBus: null, replacements: bus);
-        zones.MoveCard(card, ZoneType.Library, ZoneType.Battlefield, owner);
+        zones.MoveCard(card, ZoneType.Stack, ZoneType.Battlefield, owner);
 
         card.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(expected);
     }
@@ -54,14 +54,14 @@ public class EntersWithCountersTests
         var owner = new Player("A", 20);
         card.SetOwner(owner);
         card.SetController(owner);
-        owner.Zones.Library.AddCard(card);
-        card.SetZone(ZoneType.Library);
+        owner.Zones.Stack.AddCard(card);
+        card.SetZone(ZoneType.Stack);
 
         // Cast-time X = 3 (Walking Ballista cast for {3}{3}).
         card.SetPendingCastX(3);
 
         var zones = new ZoneService(eventBus: null, replacements: bus);
-        zones.MoveCard(card, ZoneType.Library, ZoneType.Battlefield, owner);
+        zones.MoveCard(card, ZoneType.Stack, ZoneType.Battlefield, owner);
 
         card.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(3,
             "the permanent enters with X (=3) +1/+1 counters");
@@ -81,12 +81,12 @@ public class EntersWithCountersTests
         var owner = new Player("A", 20);
         card.SetOwner(owner);
         card.SetController(owner);
-        owner.Zones.Library.AddCard(card);
-        card.SetZone(ZoneType.Library);
+        owner.Zones.Stack.AddCard(card);
+        card.SetZone(ZoneType.Stack);
         // No SetPendingCastX → X defaults to 0.
 
         var zones = new ZoneService(eventBus: null, replacements: bus);
-        zones.MoveCard(card, ZoneType.Library, ZoneType.Battlefield, owner);
+        zones.MoveCard(card, ZoneType.Stack, ZoneType.Battlefield, owner);
 
         card.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(0);
     }

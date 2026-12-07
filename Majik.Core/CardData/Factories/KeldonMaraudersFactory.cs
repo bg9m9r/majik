@@ -124,14 +124,10 @@ public static class KeldonMaraudersFactory
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
 
-        // ----------------------------------------------------------------
-        // Vanishing 2 — enters with two time counters (CR 702.63b /
-        // CR 122.1). The on-enter counters are intrinsic to the permanent;
-        // adding them on construction matches the Aether Vial / Chalice ETB
-        // posture and is observationally identical for a card that always
-        // enters from the stack with these counters.
-        // ----------------------------------------------------------------
-        card.Counters.Add(CounterType.Time, VanishingCount);
+        // Vanishing 2 — "This creature enters with two time counters on it" is a
+        // replacement (CR 702.63a, 122.6, 614.1c), registered from the reminder
+        // text by EntersWithCountersBinder: the counters arrive as it enters,
+        // not on the card in its hand or library.
 
         // ----------------------------------------------------------------
         // Vanishing upkeep tick (CR 702.63c): "At the beginning of your

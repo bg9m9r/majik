@@ -33,18 +33,9 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// ## Implemented (v1)
 /// - Plain Land identity (no printed subtypes, no supertype).
-/// - <b>ETB triggered ability (CR 603.6a / CR 614.1d simulated)</b> —
-///   "this land enters with a charge counter on it" is modelled as an
-///   ETB <see cref="TriggeredAbility"/> over <see cref="CardMovedEvent"/>
-///   filtered to (self, ToZone=Battlefield) via
-///   <see cref="Triggers.OnEnterBattlefieldSelf"/>. The effect adds one
-///   <see cref="CounterType.Charge"/> counter. v1 deviation: a true
-///   "enters with N counters" replacement (CR 614.1d) would set the
-///   counter as part of the ETB move so triggers like Hardened Scales
-///   could see it pre-entry, but the engine's
-///   <see cref="Effects.EntersWithCountersReplacement"/> only handles
-///   +1/+1 counters today — the trigger-shape mirrors Engineered
-///   Explosives' Sunburst path (same posture).
+/// - #4050 — the counters it enters with are a replacement (CR 122.6, 614.1c)
+///   that EntersWithCountersBinder registers from the oracle text: it enters
+///   with them, and no player gets priority while it has none.
 /// - <b>{T}: Add {C}</b> — vanilla <see cref="ManaAbility"/> (CR 605.1,
 ///   no stack). {C} is bucketed as +1 generic in
 ///   <see cref="ValueObjects.ManaCost"/> today.
@@ -109,11 +100,15 @@ public static class BlastZoneFactory
         Create(owner, eventBus: null);
 
     /// <summary>#3981 — the build a real game uses (<see cref="CardBuildContext"/>):
-    /// the self-sacrifice and the sweep publish on the game's event bus.</summary>
+    /// the self-sacrifice and the sweep publish on the game's event bus, and
+    /// "This land enters with a charge counter on it" is registered on the
+    /// game's replacement bus (#4050, CR 614.1c).</summary>
     public static Land Create(CardBuildContext ctx)
     {
         ArgumentNullException.ThrowIfNull(ctx);
-        return Create(ctx.Owner, eventBus: ctx.Services.EventBus);
+        var land = Create(ctx.Owner, eventBus: ctx.Services.EventBus);
+        if (ctx.Entity != null) EntersWithCountersBinder.Bind(land, ctx.Entity, ctx.Services.Replacements);
+        return land;
     }
 
     /// <summary>
@@ -156,28 +151,9 @@ public static class BlastZoneFactory
         land.SetOwner(owner);
         land.SetController(owner);
 
-        // ----------------------------------------------------------------
-        // ETB: "This land enters with a charge counter on it."
-        // CR 614.1d in spirit; modelled as an ETB triggered ability on
-        // self (same posture as Engineered Explosives' Sunburst — see
-        // EntersWithCountersReplacement's +1/+1-only limitation).
-        // ----------------------------------------------------------------
-        var etbEffect = new Effect(
-            $"{CardName}: enter with a charge counter",
-            () =>
-            {
-                if (land.Zone != ZoneType.Battlefield) return;
-                land.Counters.Add(CounterType.Charge, 1);
-            });
-
-        var etbTrigger = new TriggeredAbility(
-            source: land,
-            controller: owner,
-            condition: Triggers.OnEnterBattlefieldSelf(land),
-            effects: new IEffect[] { etbEffect },
-            activeZones: new[] { ZoneType.Battlefield });
-
-        land.AddAbility(etbTrigger);
+        // #4050 — "This land enters with a charge counter on it." is a replacement (CR 122.6, 614.1c), registered
+        // from the oracle text by EntersWithCountersBinder: it enters with the
+        // counters, no trigger, no window in which it has none.
 
         // ----------------------------------------------------------------
         // {T}: Add {C}

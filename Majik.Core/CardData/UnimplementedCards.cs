@@ -33,6 +33,12 @@ public static class UnimplementedCards
         ["World Breaker"] = new(4021, "{2}{C}, Sacrifice a land: Return this card from your graveyard to your hand."),
         // #4401 — no factory; its web-slinging keyword alone kept it out of the vanilla-shell refusal.
         ["Arachne, Psionic Weaver"] = new(4401, "As Arachne enters, look at an opponent's hand, then choose a card type other than creature."),
+        // #4411 — "as it enters" exile and its counters run in an enters trigger (CR 614.1c, 614.12).
+        ["Mimeoplasm, Revered One"] = new(4411, "As Mimeoplasm enters, exile up to X creature cards from your graveyard. It enters with three +1/+1 counters on it for each creature card exiled this way."),
+        // #4424 — its enters counters come from a trigger and count every delved card; the leave-graveyard trigger is missing.
+        ["Murktide Regent"] = new(4424, "This creature enters with a +1/+1 counter on it for each instant and sorcery card exiled with it."),
+        // #4412 — the factory implements older wording (pay 3 life, sorcery timing, enters tapped).
+        ["Wishclaw Talisman"] = new(4412, "{1}, {T}, Remove a wish counter from this artifact: Search your library for a card, put it into your hand, then shuffle. An opponent gains control of this artifact. Activate only during your turn."),
     };
 
     /// <summary>

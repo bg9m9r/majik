@@ -8,6 +8,7 @@ using Majik.Core.Costs;
 using Majik.Core.Counters;
 using Majik.Core.Players;
 using Majik.Core.Zones;
+using Majik.Core.Tests.Helpers;
 using Xunit;
 
 namespace Majik.Core.Tests.CardData;
@@ -93,8 +94,8 @@ public class BlastZoneTests
         card.Name.Should().Be("Blast Zone");
         card.HasType(CardType.Land).Should().BeTrue();
 
-        card.Abilities.OfType<TriggeredAbility>().Should().HaveCount(1,
-            "the ETB charge-counter trigger is attached for shape");
+        card.Abilities.OfType<TriggeredAbility>().Should().BeEmpty(
+            "#4050: the counters it enters with are a replacement, not an enters trigger (CR 122.6, 614.1c)");
         card.Abilities.OfType<ManaAbility>().Should().HaveCount(1,
             "{T}: Add {C} is wired");
         card.Abilities.OfType<ActivatedAbility>().Should().HaveCount(2,
@@ -108,15 +109,7 @@ public class BlastZoneTests
     [Fact]
     public void BlastZone_EtbTrigger_AddsOneChargeCounter()
     {
-        var land = BlastZoneFactory.Create(_alice);
-        _alice.Zones.Battlefield.AddCard(land);
-        land.SetZone(ZoneType.Battlefield);
-
-        land.Counters.Count(CounterType.Charge).Should().Be(0,
-            "no counters until the ETB trigger fires");
-
-        var trigger = land.Abilities.OfType<TriggeredAbility>().Single();
-        foreach (var e in trigger.Effects) e.Execute();
+        var land = EntersWithCountersHarness.Enter(BlastZoneFactory.Create(_alice));
 
         land.Counters.Count(CounterType.Charge).Should().Be(1,
             "ETB trigger adds exactly one charge counter (CR 614.1d-style)");

@@ -91,7 +91,7 @@ Celestial Colonnade	2	Mana	present	mana ability	{T}: Add {W} or {U}.
 Celestial Colonnade	3	Activated	present	activated: resolved and changed the game	{3}{W}{U}: Until end of turn, this land becomes a 4/4 white and blue Elemental creature with flying and vigilance. It's still a land.
 Celestial Purge	1	SpellText	judged by the cast	spell text: judged by the cast	Exile target black or red permanent.
 Ceremonious Rejection	1	SpellText	judged by the cast	spell text: judged by the cast	Counter target colorless spell.
-Chalice of the Void	1	Static	cannot tell	no object of its shape; left over: 1 unmatched triggered, 2 event handlers	This artifact enters with X charge counters on it.
+Chalice of the Void	1	Static	cannot tell	no object of its shape; left over: 3 event handlers	This artifact enters with X charge counters on it.
 Chalice of the Void	2	Triggered	present	triggered ability	Whenever a player casts a spell with mana value equal to the number of charge counters on this artifact, counter that spell.
 Chancellor of the Tangle	1	Static	cannot tell	no object of its shape; left over: 2 event handlers	You may reveal this card from your opening hand. If you do, at the beginning of your first main phase of the game, add {G}.
 Chancellor of the Tangle	2	Keyword:Vigilance	present	on the creature in play	Vigilance, reach

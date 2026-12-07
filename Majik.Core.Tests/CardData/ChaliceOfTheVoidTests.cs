@@ -15,6 +15,8 @@ using Majik.Core.Spells;
 using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
+using Majik.Core.Tests.Helpers;
+using Majik.Core.Effects;
 using Xunit;
 
 namespace Majik.Core.Tests.CardData;
@@ -36,6 +38,7 @@ public class ChaliceOfTheVoidTests
     private readonly EventBus _bus = new();
     private readonly Majik.Core.Stack.Stack _stack;
     private readonly ZoneService _zones;
+    private readonly ReplacementBus _replacements = new();
     private readonly TriggerManager _triggers;
     private readonly StackResolver _resolver;
     private readonly SpellCastFlow _flow;
@@ -45,7 +48,7 @@ public class ChaliceOfTheVoidTests
     public ChaliceOfTheVoidTests()
     {
         _stack = new Majik.Core.Stack.Stack(_bus);
-        _zones = new ZoneService(_bus);
+        _zones = new ZoneService(_bus, _replacements);
         _triggers = new TriggerManager(_stack, _bus);
         _resolver = new StackResolver(_bus, _zones);
         _flow = new SpellCastFlow(_stack, _zones, _bus);
@@ -68,7 +71,7 @@ public class ChaliceOfTheVoidTests
         chalice.Controller.Should().BeSameAs(_alice);
 
         // Two triggered abilities: ETB-with-X-counters + cast-MV counter.
-        chalice.Abilities.OfType<TriggeredAbility>().Should().HaveCount(2);
+        chalice.Abilities.OfType<TriggeredAbility>().Should().ContainSingle("the counter-a-spell trigger only; its counters are a replacement (#4050)");
     }
 
     [Fact]
@@ -79,7 +82,7 @@ public class ChaliceOfTheVoidTests
         card.Should().BeOfType<Artifact>("Chalice of the Void is an Artifact");
         card.Name.Should().Be("Chalice of the Void");
         card.HasType(CardType.Artifact).Should().BeTrue();
-        card.Abilities.OfType<TriggeredAbility>().Should().HaveCount(2);
+        card.Abilities.OfType<TriggeredAbility>().Should().ContainSingle("the counter-a-spell trigger only; its counters are a replacement (#4050)");
     }
 
     // -----------------------------------------------------------------------
@@ -89,31 +92,34 @@ public class ChaliceOfTheVoidTests
     [Fact]
     public void ChaliceOfTheVoid_EtbWithXEquals2_GainsTwoChargeCounters()
     {
-        var chalice = ChaliceOfTheVoidFactory.Create(_alice);
-        _alice.Zones.Battlefield.AddCard(chalice);
-        chalice.SetZone(ZoneType.Battlefield);
-
         // SpellCastFlow stamps PendingCastX = X right after ChooseXAsync.
-        // Simulate that here so the ETB effect picks it up.
-        chalice.SetPendingCastX(2);
-
-        chalice.Counters.Count(CounterType.Charge).Should().Be(0);
-
-        var etb = chalice.Abilities.OfType<TriggeredAbility>().First();
-        foreach (var e in etb.Effects) e.Execute();
+        var chalice = EntersWithCountersHarness.Enter(ChaliceOfTheVoidFactory.Create(_alice),
+            cast: c => c.SetPendingCastX(2));
 
         chalice.Counters.Count(CounterType.Charge).Should().Be(2,
-            "Chalice enters with X (=2) charge counters per CR 122.1g");
-        chalice.PendingCastX.Should().BeNull(
-            "PendingCastX stamp is consumed once the ETB effect reads it — re-entries don't double-count");
+            "Chalice enters with X (=2) charge counters (CR 107.3m, 614.1c) — as it enters, no trigger");
+        chalice.Abilities.OfType<TriggeredAbility>().Should().ContainSingle(
+            "only the counter-a-spell trigger; the counters are a replacement (#4050)");
+    }
+
+    [Fact]
+    public void ChaliceOfTheVoid_EnteringOtherThanFromTheStack_HasNoCounters()
+    {
+        // CR 107.3m — X is 0 for an object that isn't entering as the resolving spell.
+        var chalice = EntersWithCountersHarness.Enter(ChaliceOfTheVoidFactory.Create(_alice),
+            cast: c => c.SetPendingCastX(2), from: ZoneType.Graveyard);
+
+        chalice.Counters.Count(CounterType.Charge).Should().Be(0);
     }
 
     [Fact]
     public async Task ChaliceOfTheVoid_CastFlow_StampsPendingCastX_DrivenByETB()
     {
-        // End-to-end via SpellCastFlow: agent picks X=3, Chalice lands
-        // with 3 charge counters once the ETB effect runs.
+        // End-to-end via SpellCastFlow: agent picks X=3, Chalice enters with
+        // 3 charge counters — the replacement the game's card builder
+        // registers from the oracle text (#4050, CR 614.1c).
         var chalice = ChaliceOfTheVoidFactory.Create(_alice);
+        EntersWithCountersBinder.Bind(chalice, new EmbeddedCardRepository().GetByName("Chalice of the Void")!, _replacements);
         chalice.SetZone(ZoneType.Hand);
         _alice.Zones.Hand.AddCard(chalice);
 
@@ -139,13 +145,8 @@ public class ChaliceOfTheVoidTests
         _resolver.ResolveTop(_stack);
         chalice.Zone.Should().Be(ZoneType.Battlefield);
 
-        // Run the ETB trigger effect (would land via TriggerManager in a
-        // full game loop; here we drive it inline for determinism).
-        var etb = chalice.Abilities.OfType<TriggeredAbility>().First();
-        foreach (var e in etb.Effects) e.Execute();
-
         chalice.Counters.Count(CounterType.Charge).Should().Be(3,
-            "X=3 → 3 charge counters");
+            "X=3 → 3 charge counters, already on it as it lands (no trigger to resolve)");
     }
 
     // -----------------------------------------------------------------------
