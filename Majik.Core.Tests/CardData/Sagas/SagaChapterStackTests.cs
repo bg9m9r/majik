@@ -12,6 +12,7 @@ using Majik.Core.Services;
 using Majik.Core.StateMachine;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.Sagas;
 
@@ -25,51 +26,18 @@ namespace Majik.Core.Tests.CardData.Sagas;
 /// </summary>
 public class SagaChapterStackTests
 {
-    private readonly EventBus _bus = new();
-    private readonly Majik.Core.Stack.Stack _stack;
-    private readonly TriggerManager _triggers;
-    private readonly PriorityManager _priority;
-    private readonly StackResolver _resolver;
-    private readonly ZoneService _zones;
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private IEventBus _bus => _game.Services.EventBus;
+    private Majik.Core.Stack.Stack _stack => _game.Services.Stack;
+    private TriggerManager _triggers => _game.Services.Triggers;
+    private StackResolver _resolver => _game.Services.Resolver;
+    private ZoneService _zones => _game.Services.Zones;
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
-    public SagaChapterStackTests()
-    {
-        _stack = new Majik.Core.Stack.Stack(_bus);
-        _triggers = new TriggerManager(_stack, _bus);
-        _priority = new PriorityManager(
-            new List<Player> { _alice, _bob }, _stack, _bus, _triggers);
-        _resolver = new StackResolver(_bus, _zones = new ZoneService(_bus));
-    }
-
-    private Enchantment MakeFableWithStackRouting()
-    {
-        var fable = FableOfTheMirrorBreakerFactory.Create(
-            _alice, _zones, _bus, _triggers);
-        _zones.MoveCard(fable, ZoneType.Library, ZoneType.Battlefield, _alice);
-        // Re-bind so the SagaState carries the live TriggerManager (the factory
-        // already wired triggers into the chapter closures; this exercises the
-        // CR 714.2b stack route).
-        SagaBinder.Bind(fable, MakeEntity(fable.Name), effects: null, zones: _zones,
-            triggers: _triggers, eventBus: _bus);
-        return fable;
-    }
-
-    private static CardEntity MakeEntity(string name) => new()
-    {
-        ScryfallId = Guid.NewGuid().ToString(),
-        Name = name,
-        TypeLine = "Enchantment — Saga",
-        OracleText =
-            "I — Create a 2/2 red Goblin Shaman creature token.\n" +
-            "II — You may discard up to two cards, then draw that many cards.\n" +
-            "III — Exile this Saga, then return it to the battlefield transformed.",
-        Colors = "R",
-        ColorIdentity = "R",
-        Keywords = "",
-        Legalities = "",
-    };
+    // Placed, not entered: no lore counter yet, so the first advance is chapter I.
+    private Enchantment MakeFableWithStackRouting() =>
+        (Enchantment)_game.Place(_alice, "Fable of the Mirror-Breaker");
 
     // -----------------------------------------------------------------------
     // Chapter ability goes on the stack (CR 714.2b) — not resolved synchronously
@@ -154,8 +122,9 @@ public class SagaChapterStackTests
                 fable.Zone == ZoneType.Battlefield && fable.HasSubtype(CardSubtype.Saga));
         });
 
-        var loop = NewLoop(new DeterministicBotAgent(), new DeterministicBotAgent());
-        await loop.RunUntilRoundEndsAsync(_alice);
+        _game.SetAgent(_alice, new DeterministicBotAgent());
+        _game.SetAgent(_bob, new DeterministicBotAgent());
+        await _game.ResolveAsync();
 
         // Bob got priority while the chapter III ability sat on the stack (a
         // real response window), and Fable had NOT yet transformed at that point.
@@ -182,24 +151,5 @@ public class SagaChapterStackTests
     {
         _triggers.PutPendingTriggersOnStack(_alice);
         while (!_stack.IsEmpty) _resolver.ResolveTop(_stack);
-    }
-
-    private PriorityLoop NewLoop(IPlayerAgent aliceAgent, IPlayerAgent bobAgent)
-    {
-        var agents = new Dictionary<Player, IPlayerAgent>
-        {
-            [_alice] = aliceAgent,
-            [_bob] = bobAgent,
-        };
-        return new PriorityLoop(
-            players: new[] { _alice, _bob },
-            priority: _priority,
-            stack: _stack,
-            stackResolver: _resolver,
-            zoneService: _zones,
-            agents: agents,
-            turnNumberAccessor: () => 1,
-            phaseAccessor: () => StepStateType.PreCombatMain,
-            landDropTracker: new LandDropTracker());
     }
 }

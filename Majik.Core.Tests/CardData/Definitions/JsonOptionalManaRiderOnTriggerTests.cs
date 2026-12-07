@@ -11,6 +11,7 @@ using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.Definitions;
 
@@ -39,20 +40,17 @@ namespace Majik.Core.Tests.CardData.Definitions;
 /// </summary>
 public class JsonOptionalManaRiderOnTriggerTests
 {
-    private readonly EventBus _bus = new();
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private IEventBus _bus => _game.Services.EventBus;
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     private GameContext NewContext(IPlayerAgent? agent = null) =>
-        new(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain,
-            new Majik.Core.Stack.Stack(_bus));
+        _game.Context(_alice);
 
-    private static T OnBattlefield<T>(T permanent, Player owner) where T : Permanent
+    private T OnBattlefield<T>(T permanent, Player owner) where T : Permanent
     {
-        permanent.SetOwner(owner);
-        permanent.SetController(owner);
-        owner.Zones.Battlefield.AddCard(permanent);
-        permanent.SetZone(ZoneType.Battlefield);
+        _game.Place(owner, permanent);
         return permanent;
     }
 
@@ -91,7 +89,7 @@ public class JsonOptionalManaRiderOnTriggerTests
             },
         };
 
-        var card = CardDefinitionFactory.Build(def, _alice, replacements: null, continuous: null);
+        var card = CardDefinitionFactory.Build(def, _alice, _game.Services.Replacements, _game.Services.Effects);
         return card.Abilities.OfType<TriggeredAbility>().Single();
     }
 
@@ -99,7 +97,7 @@ public class JsonOptionalManaRiderOnTriggerTests
     {
         for (var i = 0; i < n; i++)
         {
-            _alice.Zones.Library.AddCard(new Creature($"Filler {i}", "{G}", 1, 1));
+            _game.Place(_alice, new Creature($"Filler {i}", "{G}", 1, 1), ZoneType.Library);
         }
     }
 
@@ -213,21 +211,20 @@ public class JsonOptionalManaRiderOnTriggerTests
             },
         };
 
-        var card = CardDefinitionFactory.Build(def, _alice, replacements: null, continuous: continuous);
+        var card = CardDefinitionFactory.Build(def, _alice, _game.Services.Replacements, continuous);
         return card.Abilities.OfType<TriggeredAbility>().Single();
     }
 
     [Fact]
     public async Task OptionalManaRider_GatesTargetedEffect_TargetChosenRegardlessOfPayment()
     {
-        var continuous = new ContinuousEffectsService(_bus);
+        var continuous = _game.Services.Effects;
         var ability = BuildOptionalSteal(continuous);
 
         ability.TargetRequests.Should().HaveCount(1,
             "the gated gain_control still declares its target (chosen as the trigger goes on the stack, CR 603.3d)");
 
         var bear = OnBattlefield(new Creature("Grizzly Bears", "{1}{G}", 2, 2), _bob);
-        bear.ActiveEffects = continuous;
         bear.Tap();
         _alice.AddManaToPool(ManaCost.Parse("{1}{C}"));
 
@@ -243,11 +240,10 @@ public class JsonOptionalManaRiderOnTriggerTests
     [Fact]
     public async Task OptionalManaRider_GatesTargetedEffect_DeclineSkipsSteal()
     {
-        var continuous = new ContinuousEffectsService(_bus);
+        var continuous = _game.Services.Effects;
         var ability = BuildOptionalSteal(continuous);
 
         var bear = OnBattlefield(new Creature("Grizzly Bears", "{1}{G}", 2, 2), _bob);
-        bear.ActiveEffects = continuous;
         _alice.AddManaToPool(ManaCost.Parse("{1}{C}"));
 
         ability.SetChosenTargets(new IReadOnlyList<object>[] { new object[] { bear } });

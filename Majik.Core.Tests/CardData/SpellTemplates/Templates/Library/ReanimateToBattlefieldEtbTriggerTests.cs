@@ -11,6 +11,7 @@ using Majik.Core.Services;
 using Majik.Core.Zones;
 using Xunit;
 using Creature = Majik.Core.Cards.Creature;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.SpellTemplates.Templates.Library;
 
@@ -26,25 +27,22 @@ namespace Majik.Core.Tests.CardData.SpellTemplates.Templates.Library;
 /// </summary>
 public class ReanimateToBattlefieldEtbTriggerTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly EventBus _bus = new();
-    private readonly Majik.Core.Stack.Stack _stack;
-    private readonly TriggerManager _triggers;
-    private readonly ZoneService _zones;
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private IEventBus _bus => _game.Services.EventBus;
+    private Majik.Core.Stack.Stack _stack => _game.Services.Stack;
+    private TriggerManager _triggers => _game.Services.Triggers;
+    private ZoneService _zones => _game.Services.Zones;
 
     public ReanimateToBattlefieldEtbTriggerTests()
     {
-        _stack = new Majik.Core.Stack.Stack(_bus);
-        _triggers = new TriggerManager(_stack, _bus);
-        _zones = new ZoneService(eventBus: _bus);
-
         // Stock the library so an ETB "draw a card" trigger has something
         // to pull. The library content is irrelevant — only the count
         // matters for the assertions.
         for (var i = 0; i < 5; i++)
         {
-            var stock = new Creature($"Stock-{i}", "1", 1, 1) { Owner = _alice, Zone = ZoneType.Library };
-            _alice.Zones.Library.AddCard(stock);
+            var stock = new Creature($"Stock-{i}", "1", 1, 1);
+            _game.Place(_alice, stock, ZoneType.Library);
         }
     }
 
@@ -54,7 +52,7 @@ public class ReanimateToBattlefieldEtbTriggerTests
     /// </summary>
     private Creature BuildEtbDrawerInGraveyard()
     {
-        var card = new Creature("ETB Drawer", "2B", 2, 2) { Owner = _alice, Zone = ZoneType.Graveyard };
+        var card = new Creature("ETB Drawer", "2B", 2, 2);
         var ability = new TriggeredAbility(
             source: card,
             controller: _alice,
@@ -65,16 +63,11 @@ public class ReanimateToBattlefieldEtbTriggerTests
                 {
                     var top = _alice.Zones.Library.GetCards().FirstOrDefault();
                     if (top == null) return;
-                    _alice.Zones.Library.RemoveCard(top);
-                    _alice.Zones.Hand.AddCard(top);
-                    top.SetZone(ZoneType.Hand);
+                    _zones.MoveCard(top, ZoneType.Library, ZoneType.Hand);
                 }),
             });
         card.AddAbility(ability);
-        _alice.Zones.Graveyard.AddCard(card);
-        // BindCard so the manager auto-registers the trigger when the
-        // card enters the battlefield (Rule 603.6a active-zones sync).
-        _triggers.BindCard(card);
+        _game.Place(_alice, card, ZoneType.Graveyard);
         return card;
     }
 
@@ -148,7 +141,7 @@ public class ReanimateToBattlefieldEtbTriggerTests
         // Regression: the same ETB ability fires when the creature
         // enters from the canonical hand→battlefield path, so we can
         // confirm both paths produce the same observable result.
-        var card = new Creature("ETB Drawer", "2B", 2, 2) { Owner = _alice, Zone = ZoneType.Hand };
+        var card = new Creature("ETB Drawer", "2B", 2, 2);
         var ability = new TriggeredAbility(
             source: card,
             controller: _alice,
@@ -159,14 +152,11 @@ public class ReanimateToBattlefieldEtbTriggerTests
                 {
                     var top = _alice.Zones.Library.GetCards().FirstOrDefault();
                     if (top == null) return;
-                    _alice.Zones.Library.RemoveCard(top);
-                    _alice.Zones.Hand.AddCard(top);
-                    top.SetZone(ZoneType.Hand);
+                    _zones.MoveCard(top, ZoneType.Library, ZoneType.Hand);
                 }),
             });
         card.AddAbility(ability);
-        _alice.Zones.Hand.AddCard(card);
-        _triggers.BindCard(card);
+        _game.Place(_alice, card, ZoneType.Hand);
 
         var handBefore = _alice.Zones.Hand.Count;
 

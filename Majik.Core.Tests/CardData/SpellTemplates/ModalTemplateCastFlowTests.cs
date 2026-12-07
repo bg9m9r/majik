@@ -9,6 +9,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.StateMachine;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.SpellTemplates;
 
@@ -21,36 +22,35 @@ namespace Majik.Core.Tests.CardData.SpellTemplates;
 /// </summary>
 public class ModalTemplateCastFlowTests
 {
+    private readonly TestGame _game = new();
     private static readonly EmbeddedCardRepository Repo = new();
-    private readonly EventBus _bus = new();
-    private readonly Majik.Core.Stack.Stack _stack;
+    private IEventBus _bus => _game.Services.EventBus;
+    private Majik.Core.Stack.Stack _stack => _game.Services.Stack;
     private readonly SpellCastFlow _flow;
-    private readonly Majik.Core.Services.StackResolver _resolver;
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private Majik.Core.Services.StackResolver _resolver => _game.Services.Resolver;
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     public ModalTemplateCastFlowTests()
     {
-        _stack = new Majik.Core.Stack.Stack(_bus);
-        var zones = new Majik.Core.Services.ZoneService(_bus);
-        _flow = new SpellCastFlow(_stack, zones, _bus);
-        _resolver = new Majik.Core.Services.StackResolver(_bus, zones);
+        _flow = new SpellCastFlow(_stack, _game.Services.Zones, _bus);
     }
 
-    private GameContext Ctx => new(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
+    private GameContext Ctx => _game.Context(_alice);
 
     private Creature OnBattlefield(string name, Player owner, int power, int toughness, string cost = "{1}")
     {
         var c = new Creature(name, cost, power, toughness);
-        c.SetOwner(owner); c.SetController(owner);
-        owner.Zones.Battlefield.AddCard(c); c.SetZone(ZoneType.Battlefield);
+        _game.Place(owner, c);
         return c;
     }
 
+    private Card Named(string name) => (Card)_game.Game.CreateCard(_alice, name);
+
     private T InHand<T>(T card) where T : Card
     {
-        card.SetOwner(_alice); card.SetController(_alice);
-        _alice.Zones.Hand.AddCard(card); card.SetZone(ZoneType.Hand);
+        _game.Place(_alice, card, ZoneType.Hand);
+        card.SetController(_alice);
         return card;
     }
 
@@ -73,10 +73,10 @@ public class ModalTemplateCastFlowTests
         destroy.Should().Be(1);
         for (var i = 0; i < 3; i++)
         {
-            var g = new Land("Forest"); g.SetOwner(_bob); _bob.Zones.Graveyard.AddCard(g); g.SetZone(ZoneType.Graveyard);
+            _game.Place(_bob, new Land("Forest"), ZoneType.Graveyard);
         }
         var bear = OnBattlefield("Grizzly Bears", _bob, 2, 2, "{1}{G}");
-        var card = InHand(new Instant("Drown in the Loch", "{U}{B}"));
+        var card = InHand(Named("Drown in the Loch"));
 
         var agent = new ScriptedAgent();
         agent.QueueMode(destroy);
@@ -117,7 +117,7 @@ public class ModalTemplateCastFlowTests
         fight.Should().Be(1);
         var mine = OnBattlefield("Centaur", _alice, 3, 3);
         var theirs = OnBattlefield("Grizzly Bears", _bob, 2, 2);
-        var card = InHand(new Sorcery("Bushwhack", "{G}"));
+        var card = InHand(Named("Bushwhack"));
 
         var agent = new ScriptedAgent();
         agent.QueueMode(fight);
@@ -143,7 +143,7 @@ public class ModalTemplateCastFlowTests
         var def = bound with { MinModes = 1, MaxModes = 1 };
         var mine = OnBattlefield("Centaur", _alice, 3, 3);
         var theirs = OnBattlefield("Grizzly Bears", _bob, 2, 2);
-        var card = InHand(new Instant("Dromoka's Command", "{G}{W}"));
+        var card = InHand(Named("Dromoka's Command"));
 
         var agent = new ScriptedAgent();
         agent.QueueMode(3);
@@ -165,7 +165,7 @@ public class ModalTemplateCastFlowTests
         (def.MinModes, def.MaxModes).Should().Be((2, 2));
         var mine = OnBattlefield("Centaur", _alice, 2, 2);
         var theirs = OnBattlefield("Grizzly Bears", _bob, 2, 2);
-        var card = InHand(new Instant("Dromoka's Command", "{G}{W}"));
+        var card = InHand(Named("Dromoka's Command"));
 
         var agent = new ScriptedAgent();
         agent.QueueModes(2, 3);

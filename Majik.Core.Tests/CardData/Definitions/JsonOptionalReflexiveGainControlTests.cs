@@ -2,6 +2,7 @@ using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
+using Majik.Core.Cards.Types;
 using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Game;
@@ -11,6 +12,7 @@ using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.Definitions;
 
@@ -36,20 +38,17 @@ namespace Majik.Core.Tests.CardData.Definitions;
 /// </summary>
 public class JsonOptionalReflexiveGainControlTests
 {
-    private readonly EventBus _bus = new();
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private IEventBus _bus => _game.Services.EventBus;
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     private GameContext NewContext(IPlayerAgent? agent = null) =>
-        new(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain,
-            new Majik.Core.Stack.Stack(_bus));
+        _game.Context(_alice);
 
-    private static T OnBattlefield<T>(T permanent, Player owner) where T : Permanent
+    private T OnBattlefield<T>(T permanent, Player owner) where T : Permanent
     {
-        permanent.SetOwner(owner);
-        permanent.SetController(owner);
-        owner.Zones.Battlefield.AddCard(permanent);
-        permanent.SetZone(ZoneType.Battlefield);
+        _game.Place(owner, permanent);
         return permanent;
     }
 
@@ -89,7 +88,7 @@ public class JsonOptionalReflexiveGainControlTests
         };
 
         var card = CardDefinitionFactory.Build(
-            def, _alice, replacements: null, continuous: continuous);
+            def, _alice, _game.Services.Replacements, continuous);
         return card.Abilities.OfType<TriggeredAbility>().Single();
     }
 
@@ -110,7 +109,7 @@ public class JsonOptionalReflexiveGainControlTests
     [Fact]
     public void CastSelfTrigger_FiresOnOwnSpellCast_OnStack()
     {
-        var continuous = new ContinuousEffectsService(_bus);
+        var continuous = _game.Services.Effects;
         var ability = BuildObligator(continuous);
 
         // CR 603.2.1 — the cast trigger lives in the Stack zone (the spell is
@@ -122,11 +121,10 @@ public class JsonOptionalReflexiveGainControlTests
     [Fact]
     public async Task OptionalPay_AgentDeclines_NoControlChange_NoManaSpent()
     {
-        var continuous = new ContinuousEffectsService(_bus);
+        var continuous = _game.Services.Effects;
         var ability = BuildObligator(continuous);
 
         var bear = OnBattlefield(new Creature("Grizzly Bears", "{1}{G}", 2, 2), _bob);
-        bear.ActiveEffects = continuous;
         bear.Tap();
 
         // Float {1}{C} (== 2 generic in v1's pool model) so payment WOULD be
@@ -144,11 +142,10 @@ public class JsonOptionalReflexiveGainControlTests
     [Fact]
     public async Task OptionalPay_AgentAcceptsAndPays_StealsUntapsGrantsHaste()
     {
-        var continuous = new ContinuousEffectsService(_bus);
+        var continuous = _game.Services.Effects;
         var ability = BuildObligator(continuous);
 
         var bear = OnBattlefield(new Creature("Grizzly Bears", "{1}{G}", 2, 2), _bob);
-        bear.ActiveEffects = continuous;
         bear.Tap();
 
         _alice.AddManaToPool(ManaCost.Parse("{1}{C}"));
@@ -169,11 +166,10 @@ public class JsonOptionalReflexiveGainControlTests
     [Fact]
     public async Task OptionalPay_AcceptsButCannotAfford_NoControlChange()
     {
-        var continuous = new ContinuousEffectsService(_bus);
+        var continuous = _game.Services.Effects;
         var ability = BuildObligator(continuous);
 
         var bear = OnBattlefield(new Creature("Grizzly Bears", "{1}{G}", 2, 2), _bob);
-        bear.ActiveEffects = continuous;
 
         // Empty pool — the agent says yes but cannot actually pay {1}{C}.
         await ResolveWith(ability, bear, YesNo(true));
@@ -190,11 +186,10 @@ public class JsonOptionalReflexiveGainControlTests
         // mana source (CR 107.4c). Two PLAIN generic mana cover the {1} but not
         // the {C}, so the optional payment fails and the steal is skipped — even
         // though the agent said yes and the total mana value is "enough".
-        var continuous = new ContinuousEffectsService(_bus);
+        var continuous = _game.Services.Effects;
         var ability = BuildObligator(continuous);
 
         var bear = OnBattlefield(new Creature("Grizzly Bears", "{1}{G}", 2, 2), _bob);
-        bear.ActiveEffects = continuous;
         bear.Tap();
 
         // Float two RED mana (a colored source) — covers {1} but the {C} pip
@@ -213,11 +208,10 @@ public class JsonOptionalReflexiveGainControlTests
     public async Task OptionalPay_ColorlessSource_PaysTheColorlessPip()
     {
         // The complement: a real colorless source ({1} + {C}) DOES pay {1}{C}.
-        var continuous = new ContinuousEffectsService(_bus);
+        var continuous = _game.Services.Effects;
         var ability = BuildObligator(continuous);
 
         var bear = OnBattlefield(new Creature("Grizzly Bears", "{1}{G}", 2, 2), _bob);
-        bear.ActiveEffects = continuous;
         bear.Tap();
 
         // One generic + one colorless — exactly {1}{C}.
@@ -235,9 +229,8 @@ public class JsonOptionalReflexiveGainControlTests
     [Fact]
     public async Task EldraziObligator_Factory_BuildsCastTriggerOptionalSteal()
     {
-        var continuous = new ContinuousEffectsService(_bus);
-        var obligator = Majik.Core.CardData.Factories.EldraziObligatorFactory
-            .Create(_alice, continuous);
+        var continuous = _game.Services.Effects;
+        var obligator = (Creature)_game.Game.CreateCard(_alice, "Eldrazi Obligator");
 
         obligator.Name.Should().Be("Eldrazi Obligator");
         obligator.Power.Should().Be(3);
@@ -248,7 +241,6 @@ public class JsonOptionalReflexiveGainControlTests
         ability.TargetRequests.Should().HaveCount(1);
 
         var bear = OnBattlefield(new Creature("Grizzly Bears", "{1}{G}", 2, 2), _bob);
-        bear.ActiveEffects = continuous;
         bear.Tap();
         _alice.AddManaToPool(ManaCost.Parse("{1}{C}"));
 
@@ -263,6 +255,7 @@ public class JsonOptionalReflexiveGainControlTests
     [Fact]
     public void EldraziObligator_Factory_PureShape_NoServiceNoThrow()
     {
+        // The subject is the overload that is given no service.
         var obligator = Majik.Core.CardData.Factories.EldraziObligatorFactory.Create(_alice);
         obligator.Should().NotBeNull();
         obligator.Abilities.OfType<TriggeredAbility>().Should().ContainSingle();

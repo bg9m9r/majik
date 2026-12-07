@@ -9,20 +9,22 @@ using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.SpellTemplates.Templates.Damage;
 
 public class DirectDamageBusRoutingTests
 {
-    private static SpellBindContext Ctx(string oracle, Player caster, ReplacementBus bus)
+    private readonly TestGame _game = new();
+    private SpellBindContext Ctx(string oracle, Player caster, ReplacementBus bus)
         => new(new CardEntity { Name = "X", OracleText = oracle },
             caster, _ => _, Effects: null, Stack: null, Replacements: bus);
 
     [Fact]
     public void DamageCreatureTemplate_RoutesThroughReplacementBus()
     {
-        var caster = new Player("Caster", 20);
-        var bus = new ReplacementBus();
+        var caster = _game.Alice;
+        var bus = _game.Services.Replacements;
 
         // Register a redirect-style effect that zeros damage to creatures.
         var fired = false;
@@ -34,7 +36,7 @@ public class DirectDamageBusRoutingTests
             "It deals 3 damage to target creature.", caster, bus));
         spell.Should().NotBeNull();
 
-        var target = new Creature("victim", "", 4, 4);
+        var target = _game.Place(_game.Bob, new Creature("victim", "", 4, 4));
         var ctxResolver = (object o) => (object)target;
 
         // Synthesize ChosenSpellParams targeting the creature.
@@ -54,9 +56,9 @@ public class DirectDamageBusRoutingTests
     [Fact]
     public void DamagePlayerTemplate_RoutesThroughBus_CancelDropsLifeLoss()
     {
-        var caster = new Player("Caster", 20);
-        var victim = new Player("Victim", 20);
-        var bus = new ReplacementBus();
+        var caster = _game.Alice;
+        var victim = _game.Bob;
+        var bus = _game.Services.Replacements;
 
         // Full cancellation — the intent vanishes.
         bus.Register(new LambdaReplacement<DamageIntent>(
@@ -78,7 +80,7 @@ public class DirectDamageBusRoutingTests
     {
         // Backwards-compat: the no-bus overload still works for tests + the
         // many call sites that haven't been threaded through yet.
-        var target = new Creature("victim", "", 4, 4);
+        var target = _game.Place(_game.Bob, new Creature("victim", "", 4, 4));
         var spell = DamageSpellFactory.DamageCreatureSpell(2, _ => target);
         var p = new ChosenSpellParams(
             ModeIndex: null, X: null,

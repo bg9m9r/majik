@@ -9,14 +9,16 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.SpellTemplates.Templates.Bespoke;
 
 public class UntapUpToTwoAndPumpTemplateTests
 {
-    private static SpellBindContext Ctx(string text) =>
+    private readonly TestGame _game = new();
+    private SpellBindContext Ctx(string text) =>
         new(new CardEntity { Name = "X", OracleText = text },
-            new Player("A", 20),
+            _game.Alice,
             _ => _,
             Effects: null,
             Stack: null);
@@ -72,19 +74,10 @@ public class UntapUpToTwoAndPumpTemplateTests
     [Fact]
     public void Effect_UntapsBothTargets_AndAppliesPump()
     {
-        var caster = new Player("A", 20);
-        var effects = new ContinuousEffectsService();
+        var caster = _game.Alice;
 
-        var c1 = new Creature("Bear1", "1G", 2, 2)
-        {
-            Owner = caster, Controller = caster, Zone = ZoneType.Battlefield,
-            ActiveEffects = effects,
-        };
-        var c2 = new Creature("Bear2", "1G", 1, 1)
-        {
-            Owner = caster, Controller = caster, Zone = ZoneType.Battlefield,
-            ActiveEffects = effects,
-        };
+        var c1 = _game.Place(caster, new Creature("Bear1", "1G", 2, 2));
+        var c2 = _game.Place(caster, new Creature("Bear2", "1G", 1, 1));
         c1.Tap();
         c2.Tap();
 

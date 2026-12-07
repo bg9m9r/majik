@@ -10,6 +10,7 @@ using Xunit;
 using Creature = Majik.Core.Cards.Creature;
 using Instant = Majik.Core.Cards.Instant;
 using Land = Majik.Core.Cards.Land;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.SpellTemplates.Templates.Bespoke;
 
@@ -21,23 +22,24 @@ namespace Majik.Core.Tests.CardData.SpellTemplates.Templates.Bespoke;
 /// </summary>
 public class CardRevealedEventEmissionTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     private (Instant bolt, Land forest, Creature bear) SeedBobHand()
     {
-        var forest = new Land("Forest") { Owner = _bob, Zone = ZoneType.Hand };
-        var bolt = new Instant("Lightning Bolt", "{R}") { Owner = _bob, Zone = ZoneType.Hand };
-        var bear = new Creature("Bear", "{1}{G}", 2, 2) { Owner = _bob, Zone = ZoneType.Hand };
-        _bob.Zones.Hand.AddCard(forest);
-        _bob.Zones.Hand.AddCard(bolt);
-        _bob.Zones.Hand.AddCard(bear);
+        var forest = new Land("Forest");
+        var bolt = new Instant("Lightning Bolt", "{R}");
+        var bear = new Creature("Bear", "{1}{G}", 2, 2);
+        _game.Place(_bob, forest, ZoneType.Hand);
+        _game.Place(_bob, bolt, ZoneType.Hand);
+        _game.Place(_bob, bear, ZoneType.Hand);
         return (bolt, forest, bear);
     }
 
-    private (EventBus bus, List<CardRevealedEvent> captured) NewBus()
+    private (IEventBus bus, List<CardRevealedEvent> captured) NewBus()
     {
-        var bus = new EventBus();
+        var bus = _game.Services.EventBus;
         var captured = new List<CardRevealedEvent>();
         bus.Subscribe<CardRevealedEvent>(captured.Add);
         return (bus, captured);

@@ -15,6 +15,7 @@ using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
 using Creature = Majik.Core.Cards.Creature;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.Classes;
 
@@ -43,9 +44,10 @@ namespace Majik.Core.Tests.CardData.Classes;
 /// </summary>
 public class ClassLevelingTests
 {
-    private readonly EventBus _bus = new();
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private IEventBus _bus => _game.Services.EventBus;
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     private static Majik.Core.Spells.Spell NewInstantSpell(Player controller, string name = "Bolt")
     {
@@ -62,19 +64,9 @@ public class ClassLevelingTests
     private (Enchantment Card, ClassState State, Majik.Core.Stack.Stack Stack, TriggerManager Triggers)
         WireStormchasersTalent()
     {
-        var stack = new Majik.Core.Stack.Stack(_bus);
-        var triggers = new TriggerManager(stack, _bus);
-        var zones = new ZoneService(_bus);
-
-        var card = StormchasersTalentFactory.Create(
-            _alice,
-            zoneService: zones,
-            triggers: triggers,
-            eventBus: _bus);
-
-        card.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(card);
-        triggers.BindCard(card);
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
+        var card = (Enchantment)_game.Place(_alice, "Stormchaser's Talent");
 
         var state = ((Permanent)card).ClassState!;
         state.Should().NotBeNull();
@@ -190,7 +182,7 @@ public class ClassLevelingTests
     // -------------------------------------------------------------------
 
     [Fact]
-    public void Level2CastTrigger_FiresAfterLevelUp_DealsOneToOpponent()
+    public async Task Level2CastTrigger_FiresAfterLevelUp_DealsOneToOpponent()
     {
         var (card, state, stack, triggers) = WireStormchasersTalent();
 
@@ -218,7 +210,7 @@ public class ClassLevelingTests
         while (stack.Pop() is { } obj)
         {
             if (obj is TriggeredAbility ta)
-                Majik.Core.Tests.Helpers.ContextResolve.Resolve(ta, _alice, _alice, _bob);
+                await ta.ResolveAsync(agent: null, game: _game.Context(_alice));
             else
                 obj.Resolve();
         }
@@ -287,14 +279,10 @@ public class ClassLevelingTests
         // Seed library with one card so the draw resolves; seed hand with
         // a discardable card so the loot's discard step has a victim.
         var libCard = new Card("LibraryCard", "");
-        libCard.SetOwner(_alice);
-        _alice.Zones.Library.AddCard(libCard);
-        libCard.SetZone(ZoneType.Library);
+        _game.Place(_alice, libCard, ZoneType.Library);
 
         var handCard = new Card("HandCard", "");
-        handCard.SetOwner(_alice);
-        _alice.Zones.Hand.AddCard(handCard);
-        handCard.SetZone(ZoneType.Hand);
+        _game.Place(_alice, handCard, ZoneType.Hand);
 
         _bus.Publish(new SpellCastEvent(NewInstantSpell(_alice, "Bolt")));
 

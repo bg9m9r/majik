@@ -9,6 +9,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.Services;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.Definitions;
 
@@ -20,23 +21,16 @@ namespace Majik.Core.Tests.CardData.Definitions;
 /// target read off <see cref="ResolutionContext.ChosenTargets"/>, mirroring the
 /// other targeted verbs (destroy_target / exile_target).
 /// </summary>
-public class ExploreTargetEffectDefTests : IDisposable
+public class ExploreTargetEffectDefTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly EventBus _bus = new();
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private IEventBus _bus => _game.Services.EventBus;
     private readonly List<CreatureExploredEvent> _explored = new();
 
     public ExploreTargetEffectDefTests()
     {
-        EventBusRegistry.Set(_alice, _bus);
         _bus.Subscribe<CreatureExploredEvent>(e => _explored.Add(e));
-    }
-
-    public void Dispose()
-    {
-        AgentRegistry.Clear();
-        EventBusRegistry.Clear();
-        ZoneServiceRegistry.Clear();
     }
 
     private static readonly ExploreTargetEffectDef Def = new();
@@ -56,7 +50,7 @@ public class ExploreTargetEffectDefTests : IDisposable
         var effect = CardDefRuntime.BuildJsonEffect(
             Def, card: host, controller: _alice, replacements: null, targetRequestIndex: 0);
         var ctx = ResolutionContext.For(
-            _alice, agent, game: null,
+            _alice, agent, game: _game.Context(_alice),
             chosenTargets: new[] { new object[] { target } });
         await effect.ExecuteAsync(ctx);
     }
@@ -65,11 +59,9 @@ public class ExploreTargetEffectDefTests : IDisposable
     public async Task ExploreTarget_LandOnTop_GoesToHand_NoCounter()
     {
         var land = new Land("Forest");
-        _alice.Zones.Library.AddCard(land);
+        _game.Place(_alice, land, ZoneType.Library);
 
-        var target = new Creature("Scout", "{G}", 1, 1) { Owner = _alice, Controller = _alice };
-        target.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(target);
+        var target = _game.Place(_alice, new Creature("Scout", "{G}", 1, 1));
 
         await ExploreTargetAsync(host: target, target: target);
 
@@ -84,15 +76,13 @@ public class ExploreTargetEffectDefTests : IDisposable
     public async Task ExploreTarget_NonLandOnTop_CounterOnTarget_KeepOnTop()
     {
         var spell = new Creature("Big", "{G}", 3, 3);
-        _alice.Zones.Library.AddCard(spell);
+        _game.Place(_alice, spell, ZoneType.Library);
 
         var agent = new ScriptedAgent();
         agent.QueueExploreKeepOnTop(true);
 
         var host = new Creature("Map source", "", 0, 0) { Owner = _alice, Controller = _alice };
-        var target = new Creature("Scout", "{G}", 1, 1) { Owner = _alice, Controller = _alice };
-        target.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(target);
+        var target = _game.Place(_alice, new Creature("Scout", "{G}", 1, 1));
 
         await ExploreTargetAsync(host: host, target: target, agent: agent);
 
@@ -105,10 +95,10 @@ public class ExploreTargetEffectDefTests : IDisposable
     public async Task ExploreTarget_TargetOffBattlefield_Fizzles_NoExplore()
     {
         var spell = new Creature("Big", "{G}", 3, 3);
-        _alice.Zones.Library.AddCard(spell);
+        _game.Place(_alice, spell, ZoneType.Library);
 
         var target = new Creature("Scout", "{G}", 1, 1) { Owner = _alice, Controller = _alice };
-        target.SetZone(ZoneType.Graveyard); // not on the battlefield
+        _game.Place(_alice, target, ZoneType.Graveyard); // not on the battlefield
 
         await ExploreTargetAsync(host: target, target: target);
 

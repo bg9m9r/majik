@@ -7,6 +7,7 @@ using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.Definitions;
 
@@ -23,15 +24,13 @@ namespace Majik.Core.Tests.CardData.Definitions;
 /// </summary>
 public class JsonPumpSelfEffectTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly EventBus _bus = new();
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private IEventBus _bus => _game.Services.EventBus;
 
-    private Creature BattlefieldCreature(string name, int p, int t, ContinuousEffectsService fx)
+    private Creature BattlefieldCreature(string name, int p, int t)
     {
-        var c = new Creature(name, "{1}{R}", p, t) { Owner = _alice, Controller = _alice };
-        c.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(c);
-        c.ActiveEffects = fx;
+        var c = _game.Place(_alice, new Creature(name, "{1}{R}", p, t));
         return c;
     }
 
@@ -39,7 +38,7 @@ public class JsonPumpSelfEffectTests
     {
         var effect = CardDefRuntime.BuildJsonEffect(
             def, card: host, controller: _alice, replacements: null);
-        var ctx = ResolutionContext.For(_alice, agent: null, game: null, chosenTargets: null);
+        var ctx = ResolutionContext.For(_alice, agent: null, game: _game.Context(_alice), chosenTargets: null);
         await effect.ExecuteAsync(ctx);
     }
 
@@ -54,8 +53,8 @@ public class JsonPumpSelfEffectTests
     [Fact]
     public async Task PumpSelf_GrantsPlusTwoPlusTwo_UntilEndOfTurn()
     {
-        var fx = new ContinuousEffectsService(_bus);
-        var atog = BattlefieldCreature("Atog", 1, 2, fx);
+        var fx = _game.Services.Effects;
+        var atog = BattlefieldCreature("Atog", 1, 2);
 
         await ResolveAsync(new PumpSelfEffectDef { Power = 2, Toughness = 2 }, atog);
 
@@ -70,8 +69,8 @@ public class JsonPumpSelfEffectTests
     [Fact]
     public async Task PumpSelf_Stacks_PerActivation()
     {
-        var fx = new ContinuousEffectsService(_bus);
-        var atog = BattlefieldCreature("Atog", 1, 2, fx);
+        var fx = _game.Services.Effects;
+        var atog = BattlefieldCreature("Atog", 1, 2);
 
         await ResolveAsync(new PumpSelfEffectDef { Power = 2, Toughness = 2 }, atog);
         await ResolveAsync(new PumpSelfEffectDef { Power = 2, Toughness = 2 }, atog);
@@ -83,8 +82,8 @@ public class JsonPumpSelfEffectTests
     [Fact]
     public async Task PumpSelf_SignedNegative_GivesMinusXMinusX()
     {
-        var fx = new ContinuousEffectsService(_bus);
-        var c = BattlefieldCreature("Selfish", 3, 3, fx);
+        var fx = _game.Services.Effects;
+        var c = BattlefieldCreature("Selfish", 3, 3);
 
         await ResolveAsync(new PumpSelfEffectDef { Power = -1, Toughness = -2 }, c);
 
@@ -95,10 +94,9 @@ public class JsonPumpSelfEffectTests
     [Fact]
     public async Task PumpSelf_NotOnBattlefield_NoOps()
     {
-        var fx = new ContinuousEffectsService(_bus);
+        var fx = _game.Services.Effects;
         var c = new Creature("Atog", "{1}{R}", 1, 2) { Owner = _alice, Controller = _alice };
-        c.SetZone(ZoneType.Graveyard); // left the battlefield
-        c.ActiveEffects = fx;
+        _game.Place(_alice, c, ZoneType.Graveyard); // left the battlefield
 
         await ResolveAsync(new PumpSelfEffectDef { Power = 2, Toughness = 2 }, c);
 

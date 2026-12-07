@@ -5,11 +5,13 @@ using Majik.Core.CardData.SpellTemplates.Templates.Bespoke;
 using Majik.Core.Effects;
 using Majik.Core.Players;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.SpellTemplates.Templates.Bespoke;
 
 public class ConvokeTemplateTests
 {
+    private readonly TestGame _game = new();
     // Real Scryfall reminder text — Convoke spells lead with this exact
     // parenthetical block; the OracleTextNormalizer strips it before the
     // post-strip effect templates see ctx.Text.
@@ -31,8 +33,8 @@ public class ConvokeTemplateTests
         var def = OracleSpellBinder.Bind(
             Entity("Pause for Reflection",
                    "Prevent all combat damage that would be dealt this turn."),
-            new Player("A", 20), o => o,
-            effects: new ContinuousEffectsService(),
+            _game.Alice, o => o,
+            effects: _game.Services.Effects,
             stack: null);
         def.Should().NotBeNull("Pause for Reflection's Fog body should bind through ConvokeTemplate's recursive rebind");
     }
@@ -42,8 +44,8 @@ public class ConvokeTemplateTests
     {
         var def = OracleSpellBinder.Bind(
             Entity("Gather Courage", "Target creature gets +2/+2 until end of turn.", "{G}"),
-            new Player("A", 20), o => o,
-            effects: new ContinuousEffectsService(),
+            _game.Alice, o => o,
+            effects: _game.Services.Effects,
             stack: null);
         def.Should().NotBeNull("Gather Courage's pump body should bind through the registry");
         def!.TargetRequests.Should().NotBeEmpty();
@@ -59,8 +61,8 @@ public class ConvokeTemplateTests
         // per the partial-PR contract).
         var def = OracleSpellBinder.Bind(
             Entity("Cut Short", "Destroy target planeswalker that was activated this turn or tapped creature."),
-            new Player("A", 20), o => o,
-            effects: new ContinuousEffectsService(),
+            _game.Alice, o => o,
+            effects: _game.Services.Effects,
             stack: null);
         def.Should().NotBeNull();
     }
@@ -74,7 +76,7 @@ public class ConvokeTemplateTests
         var bare = new ConvokeTemplate();
         var ctx = new SpellBindContext(
             new CardEntity { Name = "X", OracleText = Reminder + " Target creature gets +1/+1 until end of turn." },
-            new Player("A", 20), o => o, new ContinuousEffectsService(), null);
+            _game.Alice, o => o, _game.Services.Effects, null);
         bare.CanBind(ctx).Should().BeFalse();
         bare.TryBind(ctx).Should().BeNull();
     }
@@ -87,7 +89,7 @@ public class ConvokeTemplateTests
         // ctx.Text (which is already stripped).
         var ctx = new SpellBindContext(
             new CardEntity { Name = "Vanilla Fog", OracleText = "Prevent all combat damage that would be dealt this turn." },
-            new Player("A", 20), o => o, new ContinuousEffectsService(), null);
+            _game.Alice, o => o, _game.Services.Effects, null);
         // The template is registered, so we instantiate ours via the
         // registry instance (with its SetRegistry already called by the
         // static constructor of OracleSpellBinder.Registry).
@@ -130,8 +132,8 @@ public class ConvokeTemplateTests
             TypeLine = "Instant",
         };
         var def = OracleSpellBinder.Bind(
-            entity, new Player("A", 20), o => o,
-            effects: new ContinuousEffectsService(),
+            entity, _game.Alice, o => o,
+            effects: _game.Services.Effects,
             stack: null);
         def.Should().NotBeNull($"{name} should bind through the live registry (ConvokeTemplate fallback ensures non-null)");
     }

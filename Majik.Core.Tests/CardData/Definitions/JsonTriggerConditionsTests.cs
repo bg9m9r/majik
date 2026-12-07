@@ -9,6 +9,7 @@ using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.Definitions;
 
@@ -46,16 +47,16 @@ namespace Majik.Core.Tests.CardData.Definitions;
 /// </summary>
 public class JsonTriggerConditionsTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     private (TriggeredAbility ability, Permanent card) BuildAndRegister(
         string json, TriggerManager triggers)
     {
         var def = CardDefinitionLoader.FromJson(json);
-        var card = (Permanent)CardDefinitionFactory.Build(def, _alice);
-        _alice.Zones.Battlefield.AddCard(card);
-        card.SetZone(ZoneType.Battlefield);
+        var card = (Permanent)CardDefinitionFactory.Build(def, _alice, _game.Services.Replacements, _game.Services.Effects);
+        _game.Place(_alice, card);
         var ability = card.Abilities.OfType<TriggeredAbility>().Single();
         triggers.RegisterTriggeredAbility(ability);
         return (ability, card);
@@ -95,9 +96,9 @@ public class JsonTriggerConditionsTests
     [Fact]
     public void WheneverYouGainLife_FiresForController_AddsCounter()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
         var (_, card) = BuildAndRegister(GainLifeCounterJson, triggers);
 
         // Controller gains life (CR 119.3 — strict NewLife > PreviousLife).
@@ -114,9 +115,9 @@ public class JsonTriggerConditionsTests
     [Fact]
     public void WheneverYouGainLife_DoesNotFireForOpponentGain()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
         BuildAndRegister(GainLifeCounterJson, triggers);
 
         bus.Publish(new LifeChangedEvent(_bob, 20, 25));
@@ -127,9 +128,9 @@ public class JsonTriggerConditionsTests
     [Fact]
     public void WheneverYouGainLife_DoesNotFireForLifeLoss()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
         BuildAndRegister(GainLifeCounterJson, triggers);
 
         // Life LOSS (NewLife < PreviousLife) — not a gain.
@@ -174,9 +175,9 @@ public class JsonTriggerConditionsTests
     [Fact]
     public void WheneverYouCastNoncreature_Fires_AddsCounter()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
         var (_, card) = BuildAndRegister(NoncreatureCastJson, triggers);
 
         bus.Publish(NoncreatureCast(_alice));
@@ -191,9 +192,9 @@ public class JsonTriggerConditionsTests
     [Fact]
     public void WheneverYouCastNoncreature_DoesNotFireForCreatureSpell()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
         BuildAndRegister(NoncreatureCastJson, triggers);
 
         bus.Publish(CreatureCast(_alice));
@@ -204,9 +205,9 @@ public class JsonTriggerConditionsTests
     [Fact]
     public void WheneverYouCastNoncreature_DoesNotFireForOpponentCast()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
         BuildAndRegister(NoncreatureCastJson, triggers);
 
         bus.Publish(NoncreatureCast(_bob));
@@ -234,9 +235,9 @@ public class JsonTriggerConditionsTests
     [Fact]
     public void WheneverYouCastSpell_NoFilter_FiresForCreatureSpellToo()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
         BuildAndRegister(AnyCastJson, triggers);
 
         bus.Publish(CreatureCast(_alice));
@@ -264,9 +265,9 @@ public class JsonTriggerConditionsTests
     [Fact]
     public void WheneverYouCastTypedSpell_Fires_OnlyForMatchingType()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
         BuildAndRegister(EnchantmentCastJson, triggers);
 
         // An instant — not an enchantment — must not fire.
@@ -311,12 +312,11 @@ public class JsonTriggerConditionsTests
         string json, TriggerManager triggers)
     {
         var def = CardDefinitionLoader.FromJson(json);
-        var card = (Permanent)CardDefinitionFactory.Build(def, _alice);
+        var card = (Permanent)CardDefinitionFactory.Build(def, _alice, _game.Services.Replacements, _game.Services.Effects);
         // The spell is on the Stack as it is cast (CR 601.2a) — the cast_self
         // trigger overrides ActiveZones to include the Stack so it stays
         // observable there.
-        _alice.Zones.Stack.AddCard(card);
-        card.SetZone(ZoneType.Stack);
+        _game.Place(_alice, card, ZoneType.Stack);
         var ability = card.Abilities.OfType<TriggeredAbility>().Single();
         triggers.RegisterTriggeredAbility(ability);
         return (ability, card);
@@ -325,18 +325,16 @@ public class JsonTriggerConditionsTests
     [Fact]
     public void CastSelf_Fires_WhenThisSpellIsCast_DrawsCards()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
         var (_, card) = BuildAndRegisterOnStack(CastSelfDrawJson, triggers);
 
         // Seed two cards to draw.
         var top1 = new Instant("Counterspell", "UU") { Owner = _alice };
         var top2 = new Instant("Opt", "U") { Owner = _alice };
-        _alice.Zones.Library.AddCard(top1);
-        _alice.Zones.Library.AddCard(top2);
-        top1.SetZone(ZoneType.Library);
-        top2.SetZone(ZoneType.Library);
+        _game.Place(_alice, top1, ZoneType.Library);
+        _game.Place(_alice, top2, ZoneType.Library);
 
         // "When you cast THIS spell" — the SpellCastEvent for this very card.
         bus.Publish(new SpellCastEvent(new Majik.Core.Spells.Spell(card, _alice)));
@@ -353,9 +351,9 @@ public class JsonTriggerConditionsTests
     [Fact]
     public void CastSelf_DoesNotFire_ForAnotherSpellYouCast()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
         BuildAndRegisterOnStack(CastSelfDrawJson, triggers);
 
         // A DIFFERENT spell the same player casts must not fire it — this is
@@ -369,9 +367,9 @@ public class JsonTriggerConditionsTests
     [Fact]
     public void CastSelf_DoesNotFire_WhenOnBattlefield()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
         var (ability, card) = BuildAndRegisterOnStack(CastSelfDrawJson, triggers);
 
         // After the spell resolves the permanent is on the battlefield. The
@@ -380,7 +378,8 @@ public class JsonTriggerConditionsTests
         // not "casting THIS spell" again — the ReferenceEquals guard still
         // matches the same card object, so we assert the ability self-excludes
         // by NOT re-firing for an unrelated cast while the source is elsewhere.
-        card.SetZone(ZoneType.Battlefield);
+        _game.Services.Zones.MoveCard(card, ZoneType.Stack, ZoneType.Battlefield, _alice);
+        triggers.RegisterTriggeredAbility(ability);
 
         bus.Publish(NoncreatureCast(_alice));
 
@@ -414,9 +413,9 @@ public class JsonTriggerConditionsTests
     [Fact]
     public void AttacksSelf_Fires_WhenThisAttacks_AddsCounter()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
         var (_, card) = BuildAndRegister(AttacksCounterJson, triggers);
 
         bus.Publish(new CreatureAttacksEvent((Creature)card, _bob));
@@ -431,9 +430,9 @@ public class JsonTriggerConditionsTests
     [Fact]
     public void AttacksSelf_DoesNotFire_WhenAnotherCreatureAttacks()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
         BuildAndRegister(AttacksCounterJson, triggers);
 
         var other = new Creature("Other Attacker", "1R", 2, 2) { Owner = _alice };
@@ -466,16 +465,15 @@ public class JsonTriggerConditionsTests
     [Fact]
     public void DiesSelf_Fires_OnBattlefieldToGraveyard_GainsLife()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
         var (_, card) = BuildAndRegister(DiesGainLifeJson, triggers);
 
         // "Dies" = Battlefield → Graveyard (CR 700.4). ZoneService stamps the
         // card's zone to Graveyard before publishing, so the ability must stay
         // active in the Graveyard to be observable.
-        card.SetZone(ZoneType.Graveyard);
-        bus.Publish(new CardMovedEvent(card, ZoneType.Battlefield, ZoneType.Graveyard));
+        _game.Services.Zones.MoveCard(card, ZoneType.Battlefield, ZoneType.Graveyard);
 
         triggers.PendingCount.Should().Be(1, "a Battlefield → Graveyard self-move is a death (CR 700.4)");
         triggers.PutPendingTriggersOnStack(_alice);
@@ -487,14 +485,13 @@ public class JsonTriggerConditionsTests
     [Fact]
     public void DiesSelf_DoesNotFire_OnBounceToHand()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
         var (_, card) = BuildAndRegister(DiesGainLifeJson, triggers);
 
         // Battlefield → Hand is NOT a death.
-        card.SetZone(ZoneType.Hand);
-        bus.Publish(new CardMovedEvent(card, ZoneType.Battlefield, ZoneType.Hand));
+        _game.Services.Zones.MoveCard(card, ZoneType.Battlefield, ZoneType.Hand);
 
         triggers.PendingCount.Should().Be(0, "returning to hand is not dying (CR 700.4)");
     }
@@ -524,15 +521,14 @@ public class JsonTriggerConditionsTests
     [Fact]
     public void AtBeginningOfYourUpkeep_FiresForController_DrawsAndLosesLife()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
         var (_, _) = BuildAndRegister(UpkeepDrawLoseLifeJson, triggers);
 
         // Seed a card to draw so the draw clause has something to move.
         var top = new Instant("Lightning Bolt", "R") { Owner = _alice };
-        _alice.Zones.Library.AddCard(top);
-        top.SetZone(ZoneType.Library);
+        _game.Place(_alice, top, ZoneType.Library);
 
         bus.Publish(new StepStartedEvent(
             Majik.Core.StateMachine.StepStateType.Upkeep, _alice));
@@ -549,9 +545,9 @@ public class JsonTriggerConditionsTests
     [Fact]
     public void AtBeginningOfYourUpkeep_DoesNotFireForOpponentUpkeep()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
         BuildAndRegister(UpkeepDrawLoseLifeJson, triggers);
 
         bus.Publish(new StepStartedEvent(
@@ -563,9 +559,9 @@ public class JsonTriggerConditionsTests
     [Fact]
     public void AtBeginningOfYourUpkeep_DoesNotFireForOtherStep()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
         BuildAndRegister(UpkeepDrawLoseLifeJson, triggers);
 
         bus.Publish(new StepStartedEvent(
@@ -598,9 +594,9 @@ public class JsonTriggerConditionsTests
     [Fact]
     public void AtBeginningOfYourEndStep_FiresForController_AddsCounter()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
         var (_, card) = BuildAndRegister(EndStepCounterJson, triggers);
 
         bus.Publish(new StepStartedEvent(
@@ -617,9 +613,9 @@ public class JsonTriggerConditionsTests
     [Fact]
     public void AtBeginningOfYourEndStep_DoesNotFireForUpkeep()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
         BuildAndRegister(EndStepCounterJson, triggers);
 
         bus.Publish(new StepStartedEvent(
@@ -654,16 +650,13 @@ public class JsonTriggerConditionsTests
     [Fact]
     public void AnotherCreatureEnters_Fires_OnOtherCreature_GainsLife()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
         BuildAndRegister(AnotherCreatureEntersJson, triggers);
 
         var other = new Creature("Bear", "1G", 2, 2) { Owner = _alice };
-        other.SetController(_alice);
-        _alice.Zones.Battlefield.AddCard(other);
-        other.SetZone(ZoneType.Battlefield);
-        bus.Publish(new CardMovedEvent(other, ZoneType.Hand, ZoneType.Battlefield));
+        _game.Enter(_alice, other);
 
         triggers.PendingCount.Should().Be(1,
             "another creature entering fires the trigger (CR 603.6e)");
@@ -676,9 +669,9 @@ public class JsonTriggerConditionsTests
     [Fact]
     public void AnotherCreatureEnters_DoesNotFire_ForSelf()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
         var (_, card) = BuildAndRegister(AnotherCreatureEntersJson, triggers);
 
         // The permanent's OWN entry must not fire its "another creature" trigger.
@@ -690,16 +683,13 @@ public class JsonTriggerConditionsTests
     [Fact]
     public void AnotherCreatureEnters_Default_Fires_ForOpponentCreature()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
         BuildAndRegister(AnotherCreatureEntersJson, triggers);
 
         var enemy = new Creature("Enemy Bear", "1G", 2, 2) { Owner = _bob };
-        enemy.SetController(_bob);
-        _bob.Zones.Battlefield.AddCard(enemy);
-        enemy.SetZone(ZoneType.Battlefield);
-        bus.Publish(new CardMovedEvent(enemy, ZoneType.Hand, ZoneType.Battlefield));
+        _game.Enter(_bob, enemy);
 
         triggers.PendingCount.Should().Be(1,
             "the default (un-scoped) 'another creature enters' fires for ANY creature (Soul Warden)");
@@ -708,14 +698,13 @@ public class JsonTriggerConditionsTests
     [Fact]
     public void AnotherCreatureEnters_DoesNotFire_ForNoncreature()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
         BuildAndRegister(AnotherCreatureEntersJson, triggers);
 
         var land = new Land("Forest") { Owner = _alice };
-        land.SetController(_alice);
-        bus.Publish(new CardMovedEvent(land, ZoneType.Hand, ZoneType.Battlefield));
+        _game.Enter(_alice, land);
 
         triggers.PendingCount.Should().Be(0, "a land entering is not 'another creature'");
     }
@@ -739,16 +728,13 @@ public class JsonTriggerConditionsTests
     [Fact]
     public void AnotherCreatureEnters_YouControlOnly_DoesNotFire_ForOpponentCreature()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
         BuildAndRegister(AnotherCreatureYouControlEntersJson, triggers);
 
         var enemy = new Creature("Enemy Bear", "1G", 2, 2) { Owner = _bob };
-        enemy.SetController(_bob);
-        _bob.Zones.Battlefield.AddCard(enemy);
-        enemy.SetZone(ZoneType.Battlefield);
-        bus.Publish(new CardMovedEvent(enemy, ZoneType.Hand, ZoneType.Battlefield));
+        _game.Enter(_bob, enemy);
 
         triggers.PendingCount.Should().Be(0,
             "youControlOnly scope excludes opponents' creatures (CR 109.5)");
@@ -757,16 +743,13 @@ public class JsonTriggerConditionsTests
     [Fact]
     public void AnotherCreatureEnters_YouControlOnly_Fires_ForOwnCreature()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
         BuildAndRegister(AnotherCreatureYouControlEntersJson, triggers);
 
         var own = new Creature("Bear", "1G", 2, 2) { Owner = _alice };
-        own.SetController(_alice);
-        _alice.Zones.Battlefield.AddCard(own);
-        own.SetZone(ZoneType.Battlefield);
-        bus.Publish(new CardMovedEvent(own, ZoneType.Hand, ZoneType.Battlefield));
+        _game.Enter(_alice, own);
 
         triggers.PendingCount.Should().Be(1, "youControlOnly scope fires for the controller's own creature");
     }
@@ -796,14 +779,13 @@ public class JsonTriggerConditionsTests
     [Fact]
     public void DealsCombatDamageToPlayer_Fires_DrawsCard()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
         var (_, card) = BuildAndRegister(CombatDamageDrawJson, triggers);
 
         var top = new Instant("Counterspell", "UU") { Owner = _alice };
-        _alice.Zones.Library.AddCard(top);
-        top.SetZone(ZoneType.Library);
+        _game.Place(_alice, top, ZoneType.Library);
 
         bus.Publish(new CombatDamageDealtEvent((Creature)card, _bob, 1));
 
@@ -818,9 +800,9 @@ public class JsonTriggerConditionsTests
     [Fact]
     public void DealsCombatDamageToPlayer_DoesNotFire_OnDamageToCreature()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
         var (_, card) = BuildAndRegister(CombatDamageDrawJson, triggers);
 
         // Combat damage to a CREATURE (a blocker), not a player.
@@ -833,9 +815,9 @@ public class JsonTriggerConditionsTests
     [Fact]
     public void DealsCombatDamageToPlayer_DoesNotFire_ForAnotherSource()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
         BuildAndRegister(CombatDamageDrawJson, triggers);
 
         // A DIFFERENT creature dealing combat damage to a player.
@@ -873,14 +855,14 @@ public class JsonTriggerConditionsTests
     [Fact]
     public void AnotherCreatureDies_Fires_OnOtherCreature_GainsLife()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
         BuildAndRegister(AnotherCreatureDiesJson, triggers);
 
         var other = new Creature("Bear", "1G", 2, 2) { Owner = _alice };
-        other.SetController(_alice);
-        bus.Publish(new CardMovedEvent(other, ZoneType.Battlefield, ZoneType.Graveyard));
+                _game.Place(_alice, other);
+        _game.Services.Zones.MoveCard(other, ZoneType.Battlefield, ZoneType.Graveyard);
 
         triggers.PendingCount.Should().Be(1,
             "another creature dying fires the trigger (CR 603.6e / 700.4)");
@@ -893,13 +875,13 @@ public class JsonTriggerConditionsTests
     [Fact]
     public void AnotherCreatureDies_DoesNotFire_ForSelf()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
         var (_, card) = BuildAndRegister(AnotherCreatureDiesJson, triggers);
 
         // The permanent's OWN death must not fire its "another creature" trigger.
-        bus.Publish(new CardMovedEvent(card, ZoneType.Battlefield, ZoneType.Graveyard));
+        _game.Services.Zones.MoveCard(card, ZoneType.Battlefield, ZoneType.Graveyard);
 
         triggers.PendingCount.Should().Be(0, "'ANOTHER creature' excludes the source itself (CR 603.6e)");
     }
@@ -907,13 +889,13 @@ public class JsonTriggerConditionsTests
     [Fact]
     public void AnotherCreatureDies_DoesNotFire_OnBounceToHand()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
         BuildAndRegister(AnotherCreatureDiesJson, triggers);
 
         var other = new Creature("Bear", "1G", 2, 2) { Owner = _alice };
-        other.SetController(_alice);
+        _game.Place(_alice, other);
         // Battlefield → Hand is not a death (CR 700.4 — dies = to graveyard).
         bus.Publish(new CardMovedEvent(other, ZoneType.Battlefield, ZoneType.Hand));
 
@@ -923,14 +905,14 @@ public class JsonTriggerConditionsTests
     [Fact]
     public void AnotherCreatureDies_DoesNotFire_ForNoncreature()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
         BuildAndRegister(AnotherCreatureDiesJson, triggers);
 
         var land = new Land("Forest") { Owner = _alice };
-        land.SetController(_alice);
-        bus.Publish(new CardMovedEvent(land, ZoneType.Battlefield, ZoneType.Graveyard));
+                _game.Place(_alice, land);
+        _game.Services.Zones.MoveCard(land, ZoneType.Battlefield, ZoneType.Graveyard);
 
         triggers.PendingCount.Should().Be(0, "a land going to the graveyard is not 'another creature' dying");
     }
@@ -938,14 +920,14 @@ public class JsonTriggerConditionsTests
     [Fact]
     public void AnotherCreatureDies_Default_Fires_ForOpponentCreature()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
         BuildAndRegister(AnotherCreatureDiesJson, triggers);
 
         var enemy = new Creature("Enemy Bear", "1G", 2, 2) { Owner = _bob };
-        enemy.SetController(_bob);
-        bus.Publish(new CardMovedEvent(enemy, ZoneType.Battlefield, ZoneType.Graveyard));
+                _game.Place(_bob, enemy);
+        _game.Services.Zones.MoveCard(enemy, ZoneType.Battlefield, ZoneType.Graveyard);
 
         triggers.PendingCount.Should().Be(1,
             "the default (un-scoped) 'another creature dies' fires for ANY creature (Blood Artist)");
@@ -972,14 +954,14 @@ public class JsonTriggerConditionsTests
     [Fact]
     public void AnotherCreatureDies_YouControlOnly_DoesNotFire_ForOpponentCreature()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
         BuildAndRegister(AnotherCreatureYouControlDiesJson, triggers);
 
         var enemy = new Creature("Enemy Bear", "1G", 2, 2) { Owner = _bob };
-        enemy.SetController(_bob);
-        bus.Publish(new CardMovedEvent(enemy, ZoneType.Battlefield, ZoneType.Graveyard));
+                _game.Place(_bob, enemy);
+        _game.Services.Zones.MoveCard(enemy, ZoneType.Battlefield, ZoneType.Graveyard);
 
         triggers.PendingCount.Should().Be(0,
             "youControlOnly scope excludes opponents' creatures dying (CR 109.5)");
@@ -988,14 +970,14 @@ public class JsonTriggerConditionsTests
     [Fact]
     public void AnotherCreatureDies_YouControlOnly_Fires_ForOwnCreature()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
         BuildAndRegister(AnotherCreatureYouControlDiesJson, triggers);
 
         var own = new Creature("Bear", "1G", 2, 2) { Owner = _alice };
-        own.SetController(_alice);
-        bus.Publish(new CardMovedEvent(own, ZoneType.Battlefield, ZoneType.Graveyard));
+                _game.Place(_alice, own);
+        _game.Services.Zones.MoveCard(own, ZoneType.Battlefield, ZoneType.Graveyard);
 
         triggers.PendingCount.Should().Be(1, "youControlOnly scope fires for the controller's own creature dying");
     }
@@ -1021,15 +1003,15 @@ public class JsonTriggerConditionsTests
     [Fact]
     public void AnotherCreatureDies_NontokenOnly_DoesNotFire_ForToken()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
         BuildAndRegister(NontokenCreatureYouControlDiesJson, triggers);
 
         var token = new Creature("Zombie", "", 2, 2) { Owner = _alice };
-        token.SetController(_alice);
-        token.MarkAsToken();
-        bus.Publish(new CardMovedEvent(token, ZoneType.Battlefield, ZoneType.Graveyard));
+                token.MarkAsToken();
+        _game.Place(_alice, token);
+        _game.Services.Zones.MoveCard(token, ZoneType.Battlefield, ZoneType.Graveyard);
 
         triggers.PendingCount.Should().Be(0,
             "nontokenOnly excludes a token creature dying (Midnight Reaper, CR 111)");
@@ -1038,14 +1020,14 @@ public class JsonTriggerConditionsTests
     [Fact]
     public void AnotherCreatureDies_NontokenOnly_Fires_ForNontoken()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
         BuildAndRegister(NontokenCreatureYouControlDiesJson, triggers);
 
         var nontoken = new Creature("Bear", "1G", 2, 2) { Owner = _alice };
-        nontoken.SetController(_alice);
-        bus.Publish(new CardMovedEvent(nontoken, ZoneType.Battlefield, ZoneType.Graveyard));
+                _game.Place(_alice, nontoken);
+        _game.Services.Zones.MoveCard(nontoken, ZoneType.Battlefield, ZoneType.Graveyard);
 
         triggers.PendingCount.Should().Be(1, "a nontoken creature you control dying fires it");
     }
@@ -1074,14 +1056,14 @@ public class JsonTriggerConditionsTests
     [Fact]
     public void AnotherCreatureDies_SubtypeFilter_Fires_ForMatchingSubtype()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
         BuildAndRegister(AnotherVampireDiesJson, triggers);
 
         var vampire = new Creature("Vampire Token", "1B", 2, 2, subtypes: new[] { CardSubtype.Vampire }) { Owner = _alice };
-        vampire.SetController(_alice);
-        bus.Publish(new CardMovedEvent(vampire, ZoneType.Battlefield, ZoneType.Graveyard));
+                _game.Place(_alice, vampire);
+        _game.Services.Zones.MoveCard(vampire, ZoneType.Battlefield, ZoneType.Graveyard);
 
         triggers.PendingCount.Should().Be(1, "a Vampire dying fires the subtype-gated death trigger (CR 205.3)");
     }
@@ -1089,14 +1071,14 @@ public class JsonTriggerConditionsTests
     [Fact]
     public void AnotherCreatureDies_SubtypeFilter_DoesNotFire_ForNonMatchingSubtype()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
         BuildAndRegister(AnotherVampireDiesJson, triggers);
 
         var bear = new Creature("Bear", "1G", 2, 2, subtypes: new[] { CardSubtype.Bear }) { Owner = _alice };
-        bear.SetController(_alice);
-        bus.Publish(new CardMovedEvent(bear, ZoneType.Battlefield, ZoneType.Graveyard));
+                _game.Place(_alice, bear);
+        _game.Services.Zones.MoveCard(bear, ZoneType.Battlefield, ZoneType.Graveyard);
 
         triggers.PendingCount.Should().Be(0, "a non-Vampire creature dying does not fire the subtype-gated trigger");
     }
@@ -1125,15 +1107,15 @@ public class JsonTriggerConditionsTests
     [Fact]
     public void AnotherCreatureDies_IncludeSelf_Fires_ForOwnDeath()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
         var (_, card) = BuildAndRegister(ThisOrAnotherCreatureDiesJson, triggers);
 
         // includeSelf → the source's OWN death fires it ("this creature OR
         // another creature dies", CR 603.6c). The ActiveZones override keeps the
         // ability observable from the Graveyard after the death stamp.
-        bus.Publish(new CardMovedEvent(card, ZoneType.Battlefield, ZoneType.Graveyard));
+        _game.Services.Zones.MoveCard(card, ZoneType.Battlefield, ZoneType.Graveyard);
 
         triggers.PendingCount.Should().Be(1,
             "includeSelf lets the source's own death fire ('this creature or another creature dies', Cordial Vampire)");
@@ -1142,14 +1124,14 @@ public class JsonTriggerConditionsTests
     [Fact]
     public void AnotherCreatureDies_IncludeSelf_AlsoFires_ForOtherCreature()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
         BuildAndRegister(ThisOrAnotherCreatureDiesJson, triggers);
 
         var other = new Creature("Bear", "1G", 2, 2) { Owner = _bob };
-        other.SetController(_bob);
-        bus.Publish(new CardMovedEvent(other, ZoneType.Battlefield, ZoneType.Graveyard));
+                _game.Place(_bob, other);
+        _game.Services.Zones.MoveCard(other, ZoneType.Battlefield, ZoneType.Graveyard);
 
         triggers.PendingCount.Should().Be(1,
             "includeSelf still fires for ANOTHER creature dying — 'this creature OR another' is a union");
@@ -1183,14 +1165,13 @@ public class JsonTriggerConditionsTests
     [Fact]
     public void AnotherCreatureEnters_SubtypeFilter_Fires_ForMatchingSubtype()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
         BuildAndRegister(AnotherWarriorEntersJson, triggers);
 
         var warrior = new Creature("Goblin Warrior", "R", 2, 2, subtypes: new[] { CardSubtype.Goblin, CardSubtype.Warrior }) { Owner = _alice };
-        warrior.SetController(_alice);
-        bus.Publish(new CardMovedEvent(warrior, ZoneType.Hand, ZoneType.Battlefield));
+        _game.Enter(_alice, warrior);
 
         triggers.PendingCount.Should().Be(1, "a Warrior you control entering fires the subtype-gated trigger");
     }
@@ -1198,14 +1179,13 @@ public class JsonTriggerConditionsTests
     [Fact]
     public void AnotherCreatureEnters_SubtypeFilter_DoesNotFire_ForNonMatchingSubtype()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
         BuildAndRegister(AnotherWarriorEntersJson, triggers);
 
         var nonWarrior = new Creature("Bear", "1G", 2, 2, subtypes: new[] { CardSubtype.Bear }) { Owner = _alice };
-        nonWarrior.SetController(_alice);
-        bus.Publish(new CardMovedEvent(nonWarrior, ZoneType.Hand, ZoneType.Battlefield));
+        _game.Enter(_alice, nonWarrior);
 
         triggers.PendingCount.Should().Be(0, "a non-Warrior creature does not fire the subtype-gated trigger");
     }
@@ -1213,9 +1193,9 @@ public class JsonTriggerConditionsTests
     [Fact]
     public void AnotherCreatureEnters_IncludeSelf_Fires_ForOwnEntry()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
         var (_, card) = BuildAndRegister(AnotherWarriorEntersJson, triggers);
 
         // includeSelf + the source is itself a Warrior → its own entry fires it
@@ -1261,16 +1241,16 @@ public class JsonTriggerConditionsTests
     [Fact]
     public void CreatureYouControlExplores_FiresForController_AddsCounterAndGainsLife()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
         var (_, card) = BuildAndRegister(ExplorePayoffJson, triggers);
 
         // A creature the controller controls explores (CR 701.40e). The
         // exploring creature is distinct from the payoff source; the trigger
         // gates purely on the explore event's Controller (CR 109.5).
         var explorer = new Creature("Scout", "G", 1, 1) { Owner = _alice };
-        explorer.SetController(_alice);
+        _game.Place(_alice, explorer);
         bus.Publish(new CreatureExploredEvent(
             explorer, _alice, revealedCard: null, revealedLand: false));
 
@@ -1288,15 +1268,15 @@ public class JsonTriggerConditionsTests
     [Fact]
     public void CreatureYouControlExplores_DoesNotFire_ForOpponentExplore()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
         BuildAndRegister(ExplorePayoffJson, triggers);
 
         // An opponent's creature exploring is NOT "a creature you control"
         // (CR 109.5) — the explore event's Controller is Bob.
         var enemyScout = new Creature("Enemy Scout", "G", 1, 1) { Owner = _bob };
-        enemyScout.SetController(_bob);
+        _game.Place(_bob, enemyScout);
         bus.Publish(new CreatureExploredEvent(
             enemyScout, _bob, revealedCard: null, revealedLand: false));
 
@@ -1307,9 +1287,9 @@ public class JsonTriggerConditionsTests
     [Fact]
     public void CreatureYouControlExplores_Fires_WhenSourceItselfExplores()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
         var (_, card) = BuildAndRegister(ExplorePayoffJson, triggers);
 
         // The source IS "a creature you control" — its own explore fires it
@@ -1350,14 +1330,14 @@ public class JsonTriggerConditionsTests
     [Fact]
     public void AnotherPermanentDies_Fires_OnOtherCreature()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
         BuildAndRegister(AnotherPermanentDiesJson, triggers);
 
         var other = new Creature("Bear", "1G", 2, 2) { Owner = _alice };
-        other.SetController(_alice);
-        bus.Publish(new CardMovedEvent(other, ZoneType.Battlefield, ZoneType.Graveyard));
+                _game.Place(_alice, other);
+        _game.Services.Zones.MoveCard(other, ZoneType.Battlefield, ZoneType.Graveyard);
 
         triggers.PendingCount.Should().Be(1,
             "a creature is a permanent, so its death fires 'another permanent dies' (CR 700.4)");
@@ -1366,21 +1346,21 @@ public class JsonTriggerConditionsTests
     [Fact]
     public void AnotherPermanentDies_Fires_OnNoncreaturePermanent()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
         BuildAndRegister(AnotherPermanentDiesJson, triggers);
 
         // The distinguishing case from whenever_another_creature_dies: a
         // NONCREATURE permanent (an artifact, a land, an enchantment) dying
         // ALSO fires this trigger — there is no creature gate (CR 700.4).
         var artifact = new Artifact("Bauble", "0") { Owner = _alice };
-        artifact.SetController(_alice);
-        bus.Publish(new CardMovedEvent(artifact, ZoneType.Battlefield, ZoneType.Graveyard));
+                _game.Place(_alice, artifact);
+        _game.Services.Zones.MoveCard(artifact, ZoneType.Battlefield, ZoneType.Graveyard);
 
         var land = new Land("Forest") { Owner = _bob };
-        land.SetController(_bob);
-        bus.Publish(new CardMovedEvent(land, ZoneType.Battlefield, ZoneType.Graveyard));
+                _game.Place(_bob, land);
+        _game.Services.Zones.MoveCard(land, ZoneType.Battlefield, ZoneType.Graveyard);
 
         triggers.PendingCount.Should().Be(2,
             "noncreature permanents (artifact, land) dying fire 'another permanent dies' too (CR 700.4)");
@@ -1389,12 +1369,12 @@ public class JsonTriggerConditionsTests
     [Fact]
     public void AnotherPermanentDies_DoesNotFire_ForSelf()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
         var (_, card) = BuildAndRegister(AnotherPermanentDiesJson, triggers);
 
-        bus.Publish(new CardMovedEvent(card, ZoneType.Battlefield, ZoneType.Graveyard));
+        _game.Services.Zones.MoveCard(card, ZoneType.Battlefield, ZoneType.Graveyard);
 
         triggers.PendingCount.Should().Be(0,
             "'ANOTHER permanent' excludes the source itself (CR 603.6e)");
@@ -1403,14 +1383,14 @@ public class JsonTriggerConditionsTests
     [Fact]
     public void AnotherPermanentDies_DoesNotFire_OnBounceToHand()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
         BuildAndRegister(AnotherPermanentDiesJson, triggers);
 
         var other = new Creature("Bear", "1G", 2, 2) { Owner = _alice };
-        other.SetController(_alice);
-        bus.Publish(new CardMovedEvent(other, ZoneType.Battlefield, ZoneType.Hand));
+                _game.Place(_alice, other);
+        _game.Services.Zones.MoveCard(other, ZoneType.Battlefield, ZoneType.Hand);
 
         triggers.PendingCount.Should().Be(0, "leaving the battlefield to hand is not a death (CR 700.4)");
     }
@@ -1436,14 +1416,14 @@ public class JsonTriggerConditionsTests
     [Fact]
     public void AnotherPermanentDies_YouControlOnly_DoesNotFire_ForOpponentPermanent()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
         BuildAndRegister(AnotherNontokenPermanentYouControlDiesJson, triggers);
 
         var enemyArtifact = new Artifact("Enemy Bauble", "0") { Owner = _bob };
-        enemyArtifact.SetController(_bob);
-        bus.Publish(new CardMovedEvent(enemyArtifact, ZoneType.Battlefield, ZoneType.Graveyard));
+                _game.Place(_bob, enemyArtifact);
+        _game.Services.Zones.MoveCard(enemyArtifact, ZoneType.Battlefield, ZoneType.Graveyard);
 
         triggers.PendingCount.Should().Be(0,
             "youControlOnly scope excludes opponents' permanents dying (CR 109.5)");
@@ -1452,15 +1432,15 @@ public class JsonTriggerConditionsTests
     [Fact]
     public void AnotherPermanentDies_NontokenOnly_DoesNotFire_ForToken()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
         BuildAndRegister(AnotherNontokenPermanentYouControlDiesJson, triggers);
 
         var token = new Creature("Servo", "", 1, 1) { Owner = _alice };
-        token.SetController(_alice);
-        token.MarkAsToken();
-        bus.Publish(new CardMovedEvent(token, ZoneType.Battlefield, ZoneType.Graveyard));
+                token.MarkAsToken();
+        _game.Place(_alice, token);
+        _game.Services.Zones.MoveCard(token, ZoneType.Battlefield, ZoneType.Graveyard);
 
         triggers.PendingCount.Should().Be(0,
             "nontokenOnly excludes a token permanent dying (CR 111.7)");
@@ -1469,14 +1449,14 @@ public class JsonTriggerConditionsTests
     [Fact]
     public void AnotherPermanentDies_YouControlOnly_Fires_ForOwnNontokenPermanent()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
         BuildAndRegister(AnotherNontokenPermanentYouControlDiesJson, triggers);
 
         var ownEnchantment = new Enchantment("Aura", "1W") { Owner = _alice };
-        ownEnchantment.SetController(_alice);
-        bus.Publish(new CardMovedEvent(ownEnchantment, ZoneType.Battlefield, ZoneType.Graveyard));
+                _game.Place(_alice, ownEnchantment);
+        _game.Services.Zones.MoveCard(ownEnchantment, ZoneType.Battlefield, ZoneType.Graveyard);
 
         triggers.PendingCount.Should().Be(1,
             "a nontoken permanent you control dying fires the youControlOnly trigger (CR 109.5)");
@@ -1502,13 +1482,13 @@ public class JsonTriggerConditionsTests
     [Fact]
     public void AnotherPermanentDies_IncludeSelf_Fires_ForOwnDeath()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
         var (_, card) = BuildAndRegister(ThisOrAnotherPermanentDiesJson, triggers);
 
         // includeSelf → the source permanent's OWN death fires it (CR 603.6c).
-        bus.Publish(new CardMovedEvent(card, ZoneType.Battlefield, ZoneType.Graveyard));
+        _game.Services.Zones.MoveCard(card, ZoneType.Battlefield, ZoneType.Graveyard);
 
         triggers.PendingCount.Should().Be(1,
             "includeSelf lets the source permanent's own death fire ('this permanent or another permanent dies')");
@@ -1517,14 +1497,14 @@ public class JsonTriggerConditionsTests
     [Fact]
     public void AnotherPermanentDies_Default_DoesNotFire_ForOwnDeath()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
         var (_, card) = BuildAndRegister(AnotherPermanentDiesJson, triggers);
 
         // Default (no includeSelf) excludes the source's own death — the
         // 'ANOTHER permanent' self-exclusion (CR 603.6c).
-        bus.Publish(new CardMovedEvent(card, ZoneType.Battlefield, ZoneType.Graveyard));
+        _game.Services.Zones.MoveCard(card, ZoneType.Battlefield, ZoneType.Graveyard);
 
         triggers.PendingCount.Should().Be(0,
             "'ANOTHER permanent' excludes the source's own death without includeSelf");
@@ -1556,9 +1536,9 @@ public class JsonTriggerConditionsTests
     [Fact]
     public void OpponentGainsLife_Fires_ForOpponentGain_AddsCounter()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
         var (_, card) = BuildAndRegister(OpponentGainsLifeJson, triggers);
 
         // Bob (an opponent of Alice, the controller) gains life — CR 109.5.
@@ -1575,9 +1555,9 @@ public class JsonTriggerConditionsTests
     [Fact]
     public void OpponentGainsLife_DoesNotFire_ForControllerGain()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
         BuildAndRegister(OpponentGainsLifeJson, triggers);
 
         // The controller's OWN life gain must NOT fire an "an opponent gains
@@ -1591,9 +1571,9 @@ public class JsonTriggerConditionsTests
     [Fact]
     public void OpponentGainsLife_DoesNotFire_ForOpponentLifeLoss()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
         BuildAndRegister(OpponentGainsLifeJson, triggers);
 
         // A non-positive delta (life LOSS) is not a gain (CR 119.3).
@@ -1627,9 +1607,9 @@ public class JsonTriggerConditionsTests
     [Fact]
     public void WheneverYouPayLife_FiresForController_AddsCounter()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
         var (_, card) = BuildAndRegister(YouPayLifeCounterJson, triggers);
 
         // Controller pays life as a cost (CR 118.8 — WasCost = true).
@@ -1646,9 +1626,9 @@ public class JsonTriggerConditionsTests
     [Fact]
     public void WheneverYouPayLife_DoesNotFire_ForOpponentPayment()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
         BuildAndRegister(YouPayLifeCounterJson, triggers);
 
         bus.Publish(new LifePaidEvent(_bob, 2, wasCost: true));
@@ -1659,9 +1639,9 @@ public class JsonTriggerConditionsTests
     [Fact]
     public void WheneverYouPayLife_DoesNotFire_ForPlainLifeLoss()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
         BuildAndRegister(YouPayLifeCounterJson, triggers);
 
         // A raw life DECREASE (burn / drain / "lose N life") is NOT a life
@@ -1697,9 +1677,9 @@ public class JsonTriggerConditionsTests
     [Fact]
     public void WheneverAPlayerPaysLife_FiresForOpponentPayment_DamagesThatPlayer()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
         BuildAndRegister(AnyPlayerPaysLifePunishJson, triggers);
 
         // An opponent pays life — the any-player trigger fires and STAMPS the
@@ -1718,9 +1698,9 @@ public class JsonTriggerConditionsTests
     [Fact]
     public void WheneverAPlayerPaysLife_FiresForControllerPayment_Too()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
         BuildAndRegister(AnyPlayerPaysLifePunishJson, triggers);
 
         // CR 700.6 — "a player" is unrestricted; the controller's OWN payment
@@ -1734,9 +1714,9 @@ public class JsonTriggerConditionsTests
     [Fact]
     public void WheneverAPlayerPaysLife_DoesNotFire_ForPlainLifeLoss()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
         BuildAndRegister(AnyPlayerPaysLifePunishJson, triggers);
 
         // Raw life loss never publishes a LifePaidEvent — no fire.

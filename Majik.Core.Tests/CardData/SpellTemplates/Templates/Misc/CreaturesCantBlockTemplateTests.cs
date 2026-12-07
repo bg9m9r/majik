@@ -8,17 +8,19 @@ using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.SpellTemplates.Templates.Misc;
 
 public class CreaturesCantBlockTemplateTests
 {
+    private readonly TestGame _game = new();
     // CanBind on the cant-block templates now requires a non-null
     // ContinuousEffectsService — installing a real CombatRestrictionEffect
     // needs somewhere to register it.
-    private static SpellBindContext Ctx(string text) =>
+    private SpellBindContext Ctx(string text) =>
         new(new CardEntity { Name = "X", OracleText = text },
-            new Player("A", 20), _ => _, new ContinuousEffectsService(), null);
+            _game.Alice, _ => _, _game.Services.Effects, null);
 
     [Theory]
     [InlineData("Creatures can't block this turn.")]
@@ -43,10 +45,10 @@ public class CreaturesCantBlockTemplateTests
     [Fact]
     public void Rehydrate_RegistersMassCannotBlockOnResolve()
     {
-        var effects = new ContinuousEffectsService();
+        var effects = _game.Services.Effects;
         var ctx = new SpellBindContext(
             new CardEntity { Name = "X", OracleText = "Creatures can't block this turn." },
-            new Player("A", 20), _ => _, effects, null);
+            _game.Alice, _ => _, effects, null);
 
         var spell = new CreaturesCantBlockTemplate().TryBind(ctx);
         spell.Should().NotBeNull();
@@ -71,7 +73,7 @@ public class CreaturesCantBlockTemplateTests
     {
         var ctx = new SpellBindContext(
             new CardEntity { Name = "X", OracleText = "Creatures can't block this turn." },
-            new Player("A", 20), _ => _, Effects: null, Stack: null);
+            _game.Alice, _ => _, Effects: null, Stack: null);
 
         new CreaturesCantBlockTemplate().TryBind(ctx).Should().BeNull();
     }

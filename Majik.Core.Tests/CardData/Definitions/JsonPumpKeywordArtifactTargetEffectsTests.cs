@@ -9,6 +9,7 @@ using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.Definitions;
 
@@ -36,25 +37,23 @@ namespace Majik.Core.Tests.CardData.Definitions;
 /// </summary>
 public class JsonPumpKeywordArtifactTargetEffectsTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly EventBus _bus = new();
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private IEventBus _bus => _game.Services.EventBus;
 
-    private Creature BattlefieldCreature(string name, int p, int t, ContinuousEffectsService fx)
+    private Creature BattlefieldCreature(string name, int p, int t)
     {
-        var c = new Creature(name, "{G}", p, t) { Owner = _alice, Controller = _alice };
-        c.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(c);
-        c.ActiveEffects = fx;
+        var c = _game.Place(_alice, new Creature(name, "{G}", p, t));
         return c;
     }
 
-    private static async Task ResolveAsync(
+    private async Task ResolveAsync(
         EffectDefinition def, ICard host, Player controller, object target)
     {
         var effect = CardDefRuntime.BuildJsonEffect(
             def, card: host, controller: controller, replacements: null, targetRequestIndex: 0);
         var ctx = ResolutionContext.For(
-            controller, agent: null, game: null,
+            controller, agent: null, game: _game.Context(controller),
             chosenTargets: new[] { new object[] { target } });
         await effect.ExecuteAsync(ctx);
     }
@@ -73,8 +72,8 @@ public class JsonPumpKeywordArtifactTargetEffectsTests
     [Fact]
     public async Task PumpTarget_GrantsPlusOnePlusOne_UntilEndOfTurn()
     {
-        var fx = new ContinuousEffectsService(_bus);
-        var target = BattlefieldCreature("Bear", 2, 2, fx);
+        var fx = _game.Services.Effects;
+        var target = BattlefieldCreature("Bear", 2, 2);
 
         await ResolveAsync(
             new PumpTargetEffectDef { Power = 1, Toughness = 1, TargetFilter = "creature" },
@@ -91,8 +90,8 @@ public class JsonPumpKeywordArtifactTargetEffectsTests
     [Fact]
     public async Task PumpTarget_SignedNegative_GivesMinusXMinusX()
     {
-        var fx = new ContinuousEffectsService(_bus);
-        var target = BattlefieldCreature("Bear", 3, 3, fx);
+        var fx = _game.Services.Effects;
+        var target = BattlefieldCreature("Bear", 3, 3);
 
         await ResolveAsync(
             new PumpTargetEffectDef { Power = -2, Toughness = -1, TargetFilter = "creature" },
@@ -105,10 +104,9 @@ public class JsonPumpKeywordArtifactTargetEffectsTests
     [Fact]
     public async Task PumpTarget_IllegalTarget_FizzlesCleanly()
     {
-        var fx = new ContinuousEffectsService(_bus);
+        var fx = _game.Services.Effects;
         var target = new Creature("Bear", "{G}", 2, 2) { Owner = _alice, Controller = _alice };
-        target.SetZone(ZoneType.Graveyard); // not on the battlefield
-        target.ActiveEffects = fx;
+        _game.Place(_alice, target, ZoneType.Graveyard); // not on the battlefield
 
         await ResolveAsync(
             new PumpTargetEffectDef { Power = 1, Toughness = 1, TargetFilter = "creature" },
@@ -123,8 +121,8 @@ public class JsonPumpKeywordArtifactTargetEffectsTests
     [Fact]
     public async Task GrantKeyword_GrantsFlying_UntilEndOfTurn()
     {
-        var fx = new ContinuousEffectsService(_bus);
-        var target = BattlefieldCreature("Ground Pounder", 2, 2, fx);
+        var fx = _game.Services.Effects;
+        var target = BattlefieldCreature("Ground Pounder", 2, 2);
         CombatAbilities.HasFlying(target).Should().BeFalse();
 
         await ResolveAsync(
@@ -140,8 +138,8 @@ public class JsonPumpKeywordArtifactTargetEffectsTests
     [Fact]
     public async Task GrantKeyword_GrantsDoubleStrike()
     {
-        var fx = new ContinuousEffectsService(_bus);
-        var target = BattlefieldCreature("Legionnaire", 2, 2, fx);
+        var fx = _game.Services.Effects;
+        var target = BattlefieldCreature("Legionnaire", 2, 2);
 
         await ResolveAsync(
             new GrantKeywordUntilEotTargetEffectDef { Keyword = "Double strike", TargetFilter = "creature" },
@@ -153,10 +151,9 @@ public class JsonPumpKeywordArtifactTargetEffectsTests
     [Fact]
     public async Task GrantKeyword_IllegalTarget_FizzlesCleanly()
     {
-        var fx = new ContinuousEffectsService(_bus);
+        var fx = _game.Services.Effects;
         var target = new Creature("Ground Pounder", "{G}", 2, 2) { Owner = _alice, Controller = _alice };
-        target.SetZone(ZoneType.Graveyard);
-        target.ActiveEffects = fx;
+        _game.Place(_alice, target, ZoneType.Graveyard);
 
         await ResolveAsync(
             new GrantKeywordUntilEotTargetEffectDef { Keyword = "Flying", TargetFilter = "creature" },
@@ -170,8 +167,8 @@ public class JsonPumpKeywordArtifactTargetEffectsTests
     [Fact]
     public async Task BecomesArtifact_AddsArtifactType_UntilEndOfTurn()
     {
-        var fx = new ContinuousEffectsService(_bus);
-        var target = BattlefieldCreature("Bear", 2, 2, fx);
+        var fx = _game.Services.Effects;
+        var target = BattlefieldCreature("Bear", 2, 2);
         fx.Compute(target).Types.Should().NotContain(CardType.Artifact);
 
         await ResolveAsync(
@@ -191,11 +188,8 @@ public class JsonPumpKeywordArtifactTargetEffectsTests
     [Fact]
     public async Task BecomesArtifact_NonlandPermanentFilter_FizzlesOnLand()
     {
-        var fx = new ContinuousEffectsService(_bus);
-        var land = new Land("Forest") { Owner = _alice, Controller = _alice };
-        land.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(land);
-        land.ActiveEffects = fx;
+        var fx = _game.Services.Effects;
+        var land = _game.Place(_alice, new Land("Forest"));
 
         await ResolveAsync(
             new BecomesArtifactTargetEffectDef { TargetFilter = "nonland_permanent" },

@@ -6,6 +6,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.SpellTemplates;
 
@@ -18,8 +19,9 @@ namespace Majik.Core.Tests.CardData.SpellTemplates;
 /// </summary>
 public class ModalChooseOneTargetSlotTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     /// <summary>The slot layout SpellCastFlow.CollectTargetsAsync builds for
     /// the chosen <paramref name="mode"/>: keyed by ModeIndex when every request
@@ -53,8 +55,7 @@ public class ModalChooseOneTargetSlotTests
     private Creature OnBattlefield(string name, Player owner)
     {
         var c = new Creature(name, "{1}", 1, 1);
-        c.SetOwner(owner); c.SetController(owner);
-        owner.Zones.Battlefield.AddCard(c); c.SetZone(ZoneType.Battlefield);
+        _game.Place(owner, c);
         return c;
     }
 
@@ -62,7 +63,7 @@ public class ModalChooseOneTargetSlotTests
     public void DrownInTheLoch_DestroyMode_ReadsItsOwnSlot()
     {
         var entity = new EmbeddedCardRepository().GetByName("Drown in the Loch")!;
-        var def = OracleSpellBinder.Bind(entity, _alice, raw => raw, new Majik.Core.Stack.Stack())!;
+        var def = OracleSpellBinder.Bind(entity, _alice, raw => raw, _game.Services.Stack)!;
         def.Modes.Should().HaveCount(2);
         var destroyMode = def.Modes.ToList().FindIndex(m => m.StartsWith("Destroy", StringComparison.OrdinalIgnoreCase));
         destroyMode.Should().Be(1);

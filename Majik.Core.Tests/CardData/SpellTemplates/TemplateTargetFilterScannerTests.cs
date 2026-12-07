@@ -8,6 +8,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Xunit;
 using Xunit.Abstractions;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.SpellTemplates;
 
@@ -99,15 +100,15 @@ public class TemplateTargetFilterScannerTests
 
     private sealed class Board
     {
-        public readonly Player You = new("You", 20);
-        public readonly Player Opp = new("Opp", 20);
-        public readonly Majik.Core.Stack.Stack Stack;
+        private readonly TestGame _game = new();
+        public readonly Player You;
+        public readonly Player Opp;
         public readonly Majik.Core.Game.GameContext Ctx;
 
         public Board()
         {
-            var bus = new Majik.Core.Events.EventBus();
-            Stack = new Majik.Core.Stack.Stack(bus);
+            You = _game.Alice;
+            Opp = _game.Bob;
             foreach (var p in new[] { You, Opp })
             {
                 Put(p, new Creature($"{p.Name} Bear", "{1}{G}", 2, 2));
@@ -121,18 +122,12 @@ public class TemplateTargetFilterScannerTests
             }
             foreach (var spell in new Card[] { new Instant("Opp Bolt", "{R}"), new Creature("Opp Bear Spell", "{1}{G}", 2, 2) })
             {
-                spell.SetOwner(Opp); spell.SetController(Opp); spell.SetZone(Majik.Core.Zones.ZoneType.Stack);
-                Stack.Push(new Majik.Core.Spells.Spell(spell, Opp));
+                _game.PushSpell(Opp, spell);
             }
-            Ctx = new Majik.Core.Game.GameContext(You, new[] { You, Opp }, You, 1,
-                Majik.Core.StateMachine.StepStateType.PreCombatMain, Stack);
+            Ctx = _game.Context(You);
         }
 
-        private static void Put(Player p, Card c)
-        {
-            c.SetOwner(p); c.SetController(p);
-            p.Zones.Battlefield.AddCard(c); c.SetZone(Majik.Core.Zones.ZoneType.Battlefield);
-        }
+        private void Put(Player p, Card c) => _game.Place(p, c);
     }
 
     private static ICard? AsCard(object o) => o switch

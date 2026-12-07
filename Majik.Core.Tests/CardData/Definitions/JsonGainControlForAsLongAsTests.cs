@@ -9,6 +9,7 @@ using Majik.Core.Players;
 using Majik.Core.StateMachine;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.Definitions;
 
@@ -29,22 +30,18 @@ namespace Majik.Core.Tests.CardData.Definitions;
 /// </summary>
 public class JsonGainControlForAsLongAsTests
 {
-    private readonly EventBus _bus = new();
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private IEventBus _bus => _game.Services.EventBus;
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     private GameContext NewContext() =>
-        new(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain,
-            new Majik.Core.Stack.Stack(_bus));
+        _game.Context(_alice);
 
-    private static T OnBattlefield<T>(T permanent, Player owner, ContinuousEffectsService ces)
+    private T OnBattlefield<T>(T permanent, Player owner)
         where T : Permanent
     {
-        permanent.SetOwner(owner);
-        permanent.SetController(owner);
-        owner.Zones.Battlefield.AddCard(permanent);
-        permanent.SetZone(ZoneType.Battlefield);
-        permanent.ActiveEffects = ces;
+        _game.Place(owner, permanent);
         return permanent;
     }
 
@@ -84,7 +81,7 @@ public class JsonGainControlForAsLongAsTests
         };
 
         var card = (Creature)CardDefinitionFactory.Build(
-            def, _alice, replacements: null, continuous: continuous);
+            def, _alice, _game.Services.Replacements, continuous);
         return (card, card.Abilities.OfType<TriggeredAbility>().Single());
     }
 
@@ -98,8 +95,8 @@ public class JsonGainControlForAsLongAsTests
     public void TemporaryControlChangeEffect_WithUntilPredicate_DoesNotExpireAtEndOfTurn()
     {
         // Unit-level: the until-condition flips the EOT-expiry posture off.
-        var ces = new ContinuousEffectsService(_bus);
-        var bear = OnBattlefield(new Creature("Grizzly Bears", "{1}{G}", 2, 2), _bob, ces);
+        var ces = _game.Services.Effects;
+        var bear = OnBattlefield(new Creature("Grizzly Bears", "{1}{G}", 2, 2), _bob);
         var sourceOnBattlefield = true;
 
         var eot = new TemporaryControlChangeEffect(bear, _alice);
@@ -117,11 +114,11 @@ public class JsonGainControlForAsLongAsTests
     [Fact]
     public async Task ForAsLongAs_StealsChosenCreature()
     {
-        var continuous = new ContinuousEffectsService(_bus);
+        var continuous = _game.Services.Effects;
         var (sower, ability) = BuildSower(continuous);
-        OnBattlefield(sower, _alice, continuous);
+        OnBattlefield(sower, _alice);
 
-        var bear = OnBattlefield(new Creature("Grizzly Bears", "{1}{G}", 2, 2), _bob, continuous);
+        var bear = OnBattlefield(new Creature("Grizzly Bears", "{1}{G}", 2, 2), _bob);
 
         await ResolveWith(ability, bear);
 
@@ -132,11 +129,11 @@ public class JsonGainControlForAsLongAsTests
     [Fact]
     public async Task ForAsLongAs_DoesNotRevertAtEndOfTurnCleanup()
     {
-        var continuous = new ContinuousEffectsService(_bus);
+        var continuous = _game.Services.Effects;
         var (sower, ability) = BuildSower(continuous);
-        OnBattlefield(sower, _alice, continuous);
+        OnBattlefield(sower, _alice);
 
-        var bear = OnBattlefield(new Creature("Grizzly Bears", "{1}{G}", 2, 2), _bob, continuous);
+        var bear = OnBattlefield(new Creature("Grizzly Bears", "{1}{G}", 2, 2), _bob);
         await ResolveWith(ability, bear);
         bear.Controller.Should().BeSameAs(_alice);
 
@@ -152,21 +149,18 @@ public class JsonGainControlForAsLongAsTests
     [Fact]
     public async Task ForAsLongAs_RevertsWhenSourceLeavesBattlefield()
     {
-        var continuous = new ContinuousEffectsService(_bus);
+        var continuous = _game.Services.Effects;
         var (sower, ability) = BuildSower(continuous);
-        OnBattlefield(sower, _alice, continuous);
+        OnBattlefield(sower, _alice);
 
-        var bear = OnBattlefield(new Creature("Grizzly Bears", "{1}{G}", 2, 2), _bob, continuous);
+        var bear = OnBattlefield(new Creature("Grizzly Bears", "{1}{G}", 2, 2), _bob);
         await ResolveWith(ability, bear);
         bear.Controller.Should().BeSameAs(_alice);
 
         // Sower dies: move it off the battlefield and announce the departure.
         // The service prunes the now-inactive steal (its until-predicate reads
         // Sower's zone) and OnExpired restores the prior controller (CR 611.2b).
-        _alice.Zones.Battlefield.RemoveCard(sower);
-        _alice.Zones.Graveyard.AddCard(sower);
-        sower.SetZone(ZoneType.Graveyard);
-        _bus.Publish(new CardMovedEvent(sower, ZoneType.Battlefield, ZoneType.Graveyard));
+        _game.Services.Zones.MoveCard(sower, ZoneType.Battlefield, ZoneType.Graveyard);
 
         bear.Controller.Should().BeSameAs(_bob,
             "control reverts to the prior controller when the source leaves the battlefield (CR 611.2b)");
@@ -175,21 +169,20 @@ public class JsonGainControlForAsLongAsTests
     [Fact]
     public async Task SowerFactory_BuildsEtbForAsLongAsSteal_RevertsOnLeave()
     {
-        var continuous = new ContinuousEffectsService(_bus);
-        var sower = Majik.Core.CardData.Factories.SowerOfTemptationFactory
-            .Create(_alice, continuous);
+        var continuous = _game.Services.Effects;
+        var sower = (Creature)_game.Game.CreateCard(_alice, "Sower of Temptation");
 
         sower.Name.Should().Be("Sower of Temptation");
         sower.Power.Should().Be(2);
         sower.Toughness.Should().Be(2);
-        OnBattlefield(sower, _alice, continuous);
+        OnBattlefield(sower, _alice);
 
         var ability = sower.Abilities.OfType<TriggeredAbility>().Single();
         ability.TargetRequests.Should().HaveCount(1);
         ability.TargetRequests[0].MinTargets.Should().Be(1);
         ability.TargetRequests[0].MaxTargets.Should().Be(1);
 
-        var bear = OnBattlefield(new Creature("Grizzly Bears", "{1}{G}", 2, 2), _bob, continuous);
+        var bear = OnBattlefield(new Creature("Grizzly Bears", "{1}{G}", 2, 2), _bob);
         await ResolveWith(ability, bear);
         bear.Controller.Should().BeSameAs(_alice,
             "Sower of Temptation steals the chosen creature (CR 613.2)");
@@ -200,10 +193,7 @@ public class JsonGainControlForAsLongAsTests
             "the steal persists for as long as Sower remains on the battlefield (CR 611.2b)");
 
         // ...and reverts when Sower leaves play.
-        _alice.Zones.Battlefield.RemoveCard(sower);
-        _alice.Zones.Graveyard.AddCard(sower);
-        sower.SetZone(ZoneType.Graveyard);
-        _bus.Publish(new CardMovedEvent(sower, ZoneType.Battlefield, ZoneType.Graveyard));
+        _game.Services.Zones.MoveCard(sower, ZoneType.Battlefield, ZoneType.Graveyard);
         bear.Controller.Should().BeSameAs(_bob,
             "control reverts when Sower leaves the battlefield (CR 611.2b)");
     }
@@ -211,6 +201,7 @@ public class JsonGainControlForAsLongAsTests
     [Fact]
     public void SowerFactory_PureShape_NoServiceNoThrow()
     {
+        // The subject is the overload that is given no service.
         var sower = Majik.Core.CardData.Factories.SowerOfTemptationFactory.Create(_alice);
         sower.Should().NotBeNull();
         sower.Abilities.OfType<TriggeredAbility>().Should().ContainSingle();

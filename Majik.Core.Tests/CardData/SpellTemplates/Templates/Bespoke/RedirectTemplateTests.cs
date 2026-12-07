@@ -13,17 +13,19 @@ using Majik.Core.StateMachine;
 using Majik.Core.Zones;
 using Xunit;
 using Spell = Majik.Core.Spells.Spell;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.SpellTemplates.Templates.Bespoke;
 
 public class RedirectTemplateTests
 {
-    private static SpellBindContext Ctx(string text, Majik.Core.Stack.Stack? stack = null) =>
+    private readonly TestGame _game = new();
+    private SpellBindContext Ctx(string text, Majik.Core.Stack.Stack? stack = null) =>
         new(new CardEntity { Name = "X", OracleText = text },
-            new Player("A", 20),
+            _game.Alice,
             _ => _,
             Effects: null,
-            Stack: stack ?? new Majik.Core.Stack.Stack());
+            Stack: stack ?? _game.Services.Stack);
 
     // The four oracle texts the family is supposed to bind. Deflection,
     // Shunt, and Swerve share the exact "Change the target of target spell
@@ -73,7 +75,7 @@ public class RedirectTemplateTests
         // No Stack — must not bind.
         var ctxNoStack = new SpellBindContext(
             new CardEntity { Name = "X", OracleText = oracle },
-            new Player("A", 20),
+            _game.Alice,
             _ => _,
             Effects: null,
             Stack: null);
@@ -113,29 +115,22 @@ public class RedirectTemplateTests
     [Fact]
     public async Task Integration_RedirectRewritesOriginalSpellsChosenTarget()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var alice = _game.Alice;
+        var bob = _game.Bob;
 
         // Alice's two creatures — the original target and the redirected target.
-        var originalTarget = new Creature("OriginalBear", "1G", 2, 2)
-        {
-            Owner = alice, Controller = alice, Zone = ZoneType.Battlefield,
-        };
-        var redirectedTarget = new Creature("DecoyBear", "1G", 2, 2)
-        {
-            Owner = alice, Controller = alice, Zone = ZoneType.Battlefield,
-        };
+        var originalTarget = _game.Place(alice, new Creature("OriginalBear", "1G", 2, 2));
+        var redirectedTarget = _game.Place(alice, new Creature("DecoyBear", "1G", 2, 2));
 
         // Bob casts Bolt → originalTarget. Mirror what SpellCastFlow does for
         // a single-target spell: push a Spell with one ChosenTargets entry.
-        var bolt = new Instant("Bolt", "R") { Owner = bob, Zone = ZoneType.Stack };
-        var boltSpell = new Spell(
-            bolt, bob,
-            effects: new[] { new Effect("dmg", () => originalTarget.TakeDamage(3)) });
+        var bolt = new Instant("Bolt", "R");
+        var boltSpell = _game.PushSpell(
+            bob, bolt,
+            new Effect("dmg", () => originalTarget.TakeDamage(3)));
         boltSpell.ChosenTargets.Add(originalTarget);
-        stack.Push(boltSpell);
 
         // Alice casts Deflection on Bob's Bolt: Deflection TARGETS the Bolt
         // (CR 115.1), and the new target is chosen as it resolves (CR 115.7).
@@ -154,7 +149,8 @@ public class RedirectTemplateTests
         // Run Deflection's effect; Alice picks the new target.
         var aliceAgent = new ScriptedAgent();
         aliceAgent.QueueTargets(new object[] { redirectedTarget });
-        var game = new GameContext(alice, new[] { alice, bob }, bob, 1, StepStateType.PreCombatMain, stack);
+        _game.SetTurn(bob);
+        var game = _game.Context(alice);
         var rc = Majik.Core.Abilities.ResolutionContext.For(alice, aliceAgent, game, chosenTargets: null, default);
         foreach (var e in effects) await e.ExecuteAsync(rc);
 
@@ -167,8 +163,8 @@ public class RedirectTemplateTests
     [Fact]
     public void Integration_NoEligibleSpell_ReturnsFalse_NoCrash()
     {
-        var stack = new Majik.Core.Stack.Stack();
-        var bob = new Player("Bob", 20);
+        var stack = _game.Services.Stack;
+        var bob = _game.Bob;
 
         // Stack is empty — redirector cannot find anything to redirect.
         SpellRedirector.RedirectTopSpellSingleTarget(stack, bob).Should().BeFalse();
@@ -177,28 +173,21 @@ public class RedirectTemplateTests
     [Fact]
     public void SpellRedirector_PicksMostRecentSingleTargetSpell()
     {
-        var stack = new Majik.Core.Stack.Stack();
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
+        var stack = _game.Services.Stack;
+        var alice = _game.Alice;
+        var bob = _game.Bob;
 
-        var bear1 = new Creature("B1", "1G", 1, 1) { Owner = alice, Controller = alice, Zone = ZoneType.Battlefield };
-        var bear2 = new Creature("B2", "1G", 1, 1) { Owner = alice, Controller = alice, Zone = ZoneType.Battlefield };
-        var newTarget = new Creature("B3", "1G", 1, 1) { Owner = bob, Controller = bob, Zone = ZoneType.Battlefield };
+        var bear1 = _game.Place(alice, new Creature("B1", "1G", 1, 1));
+        var bear2 = _game.Place(alice, new Creature("B2", "1G", 1, 1));
+        var newTarget = _game.Place(bob, new Creature("B3", "1G", 1, 1));
 
         // Two single-target spells stacked; the second one (most recent / top)
         // is the one that should be retargeted.
-        var older = new Spell(
-            new Instant("Older", "R") { Owner = alice, Zone = ZoneType.Stack }, alice,
-            effects: Array.Empty<IEffect>());
+        var older = _game.PushSpell(alice, new Instant("Older", "R"));
         older.ChosenTargets.Add(bear1);
 
-        var newer = new Spell(
-            new Instant("Newer", "R") { Owner = alice, Zone = ZoneType.Stack }, alice,
-            effects: Array.Empty<IEffect>());
+        var newer = _game.PushSpell(alice, new Instant("Newer", "R"));
         newer.ChosenTargets.Add(bear2);
-
-        stack.Push(older);
-        stack.Push(newer);
 
         SpellRedirector.RedirectTopSpellSingleTarget(stack, newTarget).Should().BeTrue();
 
@@ -210,30 +199,23 @@ public class RedirectTemplateTests
     [Fact]
     public void SpellRedirector_SkipsMultiTargetSpells()
     {
-        var stack = new Majik.Core.Stack.Stack();
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
+        var stack = _game.Services.Stack;
+        var alice = _game.Alice;
+        var bob = _game.Bob;
 
-        var bear1 = new Creature("B1", "1G", 1, 1) { Owner = alice, Controller = alice, Zone = ZoneType.Battlefield };
-        var bear2 = new Creature("B2", "1G", 1, 1) { Owner = alice, Controller = alice, Zone = ZoneType.Battlefield };
-        var single = new Creature("B3", "1G", 1, 1) { Owner = alice, Controller = alice, Zone = ZoneType.Battlefield };
-        var newTarget = new Creature("B4", "1G", 1, 1) { Owner = bob, Controller = bob, Zone = ZoneType.Battlefield };
-
-        // Most recent has two targets — must be skipped.
-        var multi = new Spell(
-            new Instant("Multi", "RR") { Owner = alice, Zone = ZoneType.Stack }, alice,
-            effects: Array.Empty<IEffect>());
-        multi.ChosenTargets.Add(bear1);
-        multi.ChosenTargets.Add(bear2);
-
-        var singleSpell = new Spell(
-            new Instant("Single", "R") { Owner = alice, Zone = ZoneType.Stack }, alice,
-            effects: Array.Empty<IEffect>());
-        singleSpell.ChosenTargets.Add(single);
+        var bear1 = _game.Place(alice, new Creature("B1", "1G", 1, 1));
+        var bear2 = _game.Place(alice, new Creature("B2", "1G", 1, 1));
+        var single = _game.Place(alice, new Creature("B3", "1G", 1, 1));
+        var newTarget = _game.Place(bob, new Creature("B4", "1G", 1, 1));
 
         // Order: single (bottom), multi (top).
-        stack.Push(singleSpell);
-        stack.Push(multi);
+        var singleSpell = _game.PushSpell(alice, new Instant("Single", "R"));
+        singleSpell.ChosenTargets.Add(single);
+
+        // Most recent has two targets — must be skipped.
+        var multi = _game.PushSpell(alice, new Instant("Multi", "RR"));
+        multi.ChosenTargets.Add(bear1);
+        multi.ChosenTargets.Add(bear2);
 
         SpellRedirector.RedirectTopSpellSingleTarget(stack, newTarget).Should().BeTrue();
 
