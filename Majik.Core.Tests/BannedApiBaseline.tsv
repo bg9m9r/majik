@@ -1796,9 +1796,9 @@ new EventBus	CardData/Factories/EnduringInnocenceFactoryTests.cs	1
 new Player	CardData/Factories/EnduringInnocenceFactoryTests.cs	3
 new Stack	CardData/Factories/EnduringInnocenceFactoryTests.cs	1
 new TriggerManager	CardData/Factories/EnduringInnocenceFactoryTests.cs	1
-CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/Factories/EnduringTenacityFactoryTests.cs	8
+CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/Factories/EnduringTenacityFactoryTests.cs	7
 new ContinuousEffectsService	CardData/Factories/EnduringTenacityFactoryTests.cs	3
-new EventBus	CardData/Factories/EnduringTenacityFactoryTests.cs	2
+new EventBus	CardData/Factories/EnduringTenacityFactoryTests.cs	1
 new Player	CardData/Factories/EnduringTenacityFactoryTests.cs	2
 new Stack	CardData/Factories/EnduringTenacityFactoryTests.cs	1
 CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/Factories/EnduringVitalityFactoryTests.cs	4
@@ -7898,8 +7898,8 @@ CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/VisceraSeerTests.cs	5
 new Player	CardData/VisceraSeerTests.cs	1
 CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/VisionsOfBeyondTests.cs	2
 new Player	CardData/VisionsOfBeyondTests.cs	2
-CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/VitoThornOfTheDuskRoseTests.cs	4
-new EventBus	CardData/VitoThornOfTheDuskRoseTests.cs	2
+CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/VitoThornOfTheDuskRoseTests.cs	3
+new EventBus	CardData/VitoThornOfTheDuskRoseTests.cs	1
 new Player	CardData/VitoThornOfTheDuskRoseTests.cs	2
 new Stack	CardData/VitoThornOfTheDuskRoseTests.cs	1
 CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/VividCragTests.cs	5

@@ -38,11 +38,9 @@ namespace Majik.Core.CardData.Factories;
 ///   over <see cref="LifeChangedEvent"/> filtered (via
 ///   <see cref="Triggers.OnLifeGainedByPlayer"/>) to the controller AND
 ///   strictly-positive deltas (NewLife &gt; PreviousLife — life *gain*, not
-///   life loss). The "that much" amount (CR 603.7 — snapshotted when the
-///   trigger queues) is captured by an <see cref="IEventBus"/> subscription
-///   that records the most recent <c>NewLife - PreviousLife</c> delta into a
-///   closure-shared mutable slot; the trigger Effect reads + clears the slot
-///   on resolution. The one targeted opponent loses that much life
+///   life loss). The trigger condition records the "that much" amount
+///   (<c>NewLife - PreviousLife</c>) as the trigger matches, and the one
+///   targeted opponent loses that much life
 ///   (<see cref="ContextOpponents.Target"/>), as for
 ///   <see cref="VitoThornOfTheDuskRoseFactory"/>.
 ///
@@ -63,14 +61,6 @@ namespace Majik.Core.CardData.Factories;
 ///   creature.)" — exactly the machinery <see cref="EnduringCuriosityFactory"/>
 ///   uses. Once returned, a subsequent death finds the intervening-if false
 ///   (it's no longer a creature) so it stays in the graveyard.
-///
-/// ## Deferred (v1 gaps)
-///
-/// - <b>Shape-only path</b>: without an <see cref="IEventBus"/> wiring the
-///   amount slot is never stamped, so the drain clause no-ops on hand-executed
-///   Effects. Tests assert the drain shape either by wiring a bus or via the
-///   <see cref="SetPendingGainAmount(Creature, int)"/> test hook (the live
-///   engine wire-up site always passes a bus).
 /// </summary>
 [CardName("Enduring Tenacity")]
 public static class EnduringTenacityFactory
@@ -79,9 +69,9 @@ public static class EnduringTenacityFactory
     public const string CardName = "Enduring Tenacity";
     public const string Slug = "enduring-tenacity";
 
-    // Identity-keyed slot for the "that much" amount snapshot. Stamped by the
-    // event-bus subscription (or via the test hook) and consumed + cleared by
-    // the trigger Effect at resolution. Mirrors VitoThornOfTheDuskRoseFactory.
+    // Identity-keyed slot for the "that much" amount snapshot. Written by the
+    // trigger condition (or the test hook) and read by the trigger Effect at
+    // resolution. Mirrors VitoThornOfTheDuskRoseFactory.
     private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Creature, AmountSlot>
         _pendingAmounts = new();
 
@@ -254,7 +244,7 @@ public static class EnduringTenacityFactory
     /// <summary>
     /// Test hook — stamp the pending "that much" amount on
     /// <paramref name="tenacity"/> directly. Shape-only tests use this to assert
-    /// the drain body without wiring an <see cref="IEventBus"/>.
+    /// the drain body without publishing a <see cref="LifeChangedEvent"/>.
     /// </summary>
     public static void SetPendingGainAmount(Creature tenacity, int amount)
     {

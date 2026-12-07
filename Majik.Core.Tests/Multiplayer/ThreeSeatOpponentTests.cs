@@ -189,9 +189,4 @@ public class ThreeSeatOpponentTests
         theirs.IsTapped.Should().BeTrue();
         Alice.LifeTotal.Should().Be(21);
     }
-
-    private static void Stock(TestGame game, Player player)
-    {
-        for (var i = 0; i < 4; i++) game.Place(player, "Island", ZoneType.Library);
-    }
 }
