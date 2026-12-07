@@ -62,14 +62,21 @@ public sealed class SweeperInventoryInAGameTests
         "Mountain", "Mountain", "Mountain", "Forest", "Forest", "Forest", "Wastes", "Wastes",
     ];
 
-    public static IEnumerable<string> Sweepers()
+    public static IEnumerable<string> Sweepers() => SweepersMatching(qualifiedToo: false);
+
+    /// <summary>Every implemented instant or sorcery sweeper, including the
+    /// ones scoped to a player's creatures (the transformed-planeswalker guard
+    /// places one on each side, so either scope finds one).</summary>
+    public static IEnumerable<string> AnySweepers() => SweepersMatching(qualifiedToo: true);
+
+    private static IEnumerable<string> SweepersMatching(bool qualifiedToo)
     {
         var repo = new EmbeddedCardRepository();
         return repo.Search(null, implementedOnly: true, limit: 100_000)
             .Where(e => (e.TypeLine.Contains("Instant", StringComparison.Ordinal) || e.TypeLine.Contains("Sorcery", StringComparison.Ordinal))
                 && !e.TypeLine.Contains("//", StringComparison.Ordinal)
                 && e.OracleText is { } text
-                && Sentences(text).Any(s => Sweep.IsMatch(s) && !Qualified.IsMatch(s)))
+                && Sentences(text).Any(s => Sweep.IsMatch(s) && (qualifiedToo || !Qualified.IsMatch(s))))
             .Select(e => e.Name)
             .Distinct(StringComparer.Ordinal)
             .OrderBy(n => n, StringComparer.Ordinal);
@@ -156,7 +163,7 @@ public sealed class SweeperInventoryInAGameTests
     {
         var repo = new EmbeddedCardRepository();
         var touched = new List<string>();
-        foreach (var name in Sweepers())
+        foreach (var name in AnySweepers())
         {
             var text = repo.GetByName(name)!.OracleText!;
             if (Regex.IsMatch(text, @"planeswalker|(?:destroy|exile)\s+all\s+(?:nonland\s+)?permanents", RegexOptions.IgnoreCase))
