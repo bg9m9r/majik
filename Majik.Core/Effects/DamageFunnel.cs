@@ -127,11 +127,9 @@ public static class DamageFunnel
         info ??= DamageSourceInfo.Of(source);
         DamageIntent? intent = target switch
         {
-            // CR 712.8e — a creature card transformed into a planeswalker is
-            // not a creature.
-            Permanent p when p.IsEffectivePlaneswalker() && !p.IsEffectivelyCreature()
-                => new DamageIntent(source, amount, TargetPlaneswalker: p),
-            Creature c => new DamageIntent(source, amount, TargetCreature: c),
+            // CR 712 — a Creature instance with its planeswalker back face up.
+            Creature c when !c.IsEffectivePlaneswalker() || c.IsEffectivelyCreature()
+                => new DamageIntent(source, amount, TargetCreature: c),
             Planeswalker pw => new DamageIntent(source, amount, TargetPlaneswalker: pw),
             Permanent p when p.IsEffectivePlaneswalker() => new DamageIntent(source, amount, TargetPlaneswalker: p),
             // #4352 — a land animated into a creature (CR 120.3e).

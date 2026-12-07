@@ -2343,7 +2343,7 @@ public static class LandActivatedAbilityBinder
         {
             result.Add(p);
             foreach (var c in p.Zones.Battlefield.GetCards())
-                if (c is Creature || c is Planeswalker) result.Add(c);
+                if (c is Creature || c is Permanent walker && walker.IsEffectivePlaneswalker()) result.Add(c);
         }
         return result;
     }
