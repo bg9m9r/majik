@@ -359,7 +359,7 @@ EldraziRamp	main	Verdant Catacombs	2	works
 EldraziRamp	main	Wooded Foothills	3	works	
 EldraziRamp	main	World Breaker	2	cannot be cast	not playable: World Breaker is not implemented in full: "{2}{C}, Sacrifice a land: Return this card from your graveyard to your hand." is not run (#4021).
 EldraziRamp	main	Writhing Chrysalis	4	works	
-EldraziRamp	sideboard	All Is Dust	1	cannot be cast	not playable: All Is Dust is not supported yet: the engine has no rules for this spell, so it can't be cast.
+EldraziRamp	sideboard	All Is Dust	1	works	
 EldraziRamp	sideboard	Boseiju, Who Endures	1	works	
 EldraziRamp	sideboard	Ceremonious Rejection	2	works	
 EldraziRamp	sideboard	Dismember	2	works	
@@ -386,7 +386,7 @@ EldraziTron	main	Urza's Power Plant	4	works
 EldraziTron	main	Urza's Tower	4	works	
 EldraziTron	main	Walking Ballista	2	cannot tell	line 1 This creature enters with X +1/+1 counters on it.
 EldraziTron	main	Wastes	4	works	
-EldraziTron	sideboard	All Is Dust	1	cannot be cast	not playable: All Is Dust is not supported yet: the engine has no rules for this spell, so it can't be cast.
+EldraziTron	sideboard	All Is Dust	1	works	
 EldraziTron	sideboard	Ceremonious Rejection	2	works	
 EldraziTron	sideboard	Cursed Totem	1	cannot tell	line 1 Activated abilities of creatures can't be activated.
 EldraziTron	sideboard	Dismember	2	works	

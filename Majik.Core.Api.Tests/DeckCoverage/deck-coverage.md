@@ -30,8 +30,8 @@ Per-card details: `deck-coverage.tsv`; per-line details: `card-lines.tsv`.
 | Dimir Midrange | 32 | 23 | 5 | 4 | no |
 | Domain Zoo | 32 | 24 | 5 | 3 | no |
 | Eldrazi Broodscale | 26 | 18 | 1 | 7 | no |
-| Eldrazi Ramp | 33 | 21 | 6 | 6 | no |
-| Eldrazi Tron | 29 | 19 | 1 | 9 | no |
+| Eldrazi Ramp | 33 | 22 | 5 | 6 | no |
+| Eldrazi Tron | 29 | 20 | 0 | 9 | no |
 | Esper Blink | 30 | 21 | 3 | 6 | no |
 | Goryo's Vengeance | 31 | 27 | 3 | 1 | no |
 | Grixis Reanimator | 28 | 24 | 2 | 2 | no |
