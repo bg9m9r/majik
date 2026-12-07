@@ -2,6 +2,7 @@ using Majik.Core.Abilities;
 using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
 using Majik.Core.Players;
+using Majik.Core.Primitives;
 using Majik.Core.ValueObjects;
 
 namespace Majik.Core.CardData.Factories;
@@ -135,7 +136,7 @@ public static class GroveOfTheBurnwillowsFactory
                 {
                     // CR 102.4 — the controller is not its own opponent.
                     if (ReferenceEquals(opp, controller)) continue;
-                    opp.GainLife(LifeGainPerOpponent);
+                    Fx.GainLife(opp, LifeGainPerOpponent);
                 }
             })));
     }

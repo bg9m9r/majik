@@ -5,6 +5,7 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Primitives;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -159,7 +160,7 @@ public static class WitheringTormentFactory
 
                             // CR 119.3 — "You lose 2 life." Fixed amount applied
                             // to the caster.
-                            caster.LoseLife(LifeLoss);
+                            Fx.LoseLife(caster, LifeLoss);
                         }),
                 };
             });

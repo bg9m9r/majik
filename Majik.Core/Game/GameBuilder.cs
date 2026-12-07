@@ -90,7 +90,7 @@ public static class GameBuilder
         // CR 607.2a — and what each object has exiled.
         foreach (var links in players.Select(p => p.ExileLinks).Distinct())
             game.ExileLinks.CopyFrom(links, state.CardMap);
-        CarryLifeGainReplacements(players, services.Replacements);
+        CarryLifeReplacements(players, services.Replacements);
         return (game, state);
     }
 
@@ -121,17 +121,20 @@ public static class GameBuilder
             : new GameOptions();
 
     /// <summary>
-    /// The source game's life-gain replacements ("players can't gain life" from
+    /// The source game's life replacements ("players can't gain life" from
     /// a permanent, "your opponents can't gain life this turn") hold in the
     /// copy too: the copy's permanents don't make their own (their
     /// while-on-battlefield registrations close over the source game), so the
     /// source's are carried over. They match players by id or cover all.
     /// </summary>
-    private static void CarryLifeGainReplacements(IReadOnlyList<Player> sources, ReplacementBus copy)
+    private static void CarryLifeReplacements(IReadOnlyList<Player> sources, ReplacementBus copy)
     {
-        if (sources.Select(p => p.Replacements).FirstOrDefault(b => b is not null) is { } source)
-            foreach (var effect in source.Registered<LifeGainIntent>())
-                copy.Register(effect);
+        if (sources.Select(p => p.Replacements).FirstOrDefault(b => b is not null) is not { } source)
+            return;
+        foreach (var effect in source.Registered<LifeGainIntent>())
+            copy.Register(effect);
+        foreach (var effect in source.Registered<LifeLossIntent>())
+            copy.Register(effect);
     }
 
     /// <summary>One set of services, wired to each other.</summary>

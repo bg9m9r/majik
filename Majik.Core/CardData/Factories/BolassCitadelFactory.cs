@@ -5,6 +5,7 @@ using Majik.Core.Costs;
 using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Players;
+using Majik.Core.Primitives;
 using Majik.Core.Rules;
 using Majik.Core.Zones;
 
@@ -148,7 +149,7 @@ public static class BolassCitadelFactory
                 var controller = citadel.Controller ?? owner;
                 foreach (var opponent in ContextOpponents.Of(ctx, controller))
                 {
-                    opponent.LoseLife(LifeLossPerOpponent);
+                    Fx.LoseLife(opponent, LifeLossPerOpponent);
                 }
                 return ValueTask.CompletedTask;
             });

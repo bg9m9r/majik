@@ -190,7 +190,7 @@ public static class ClingToDustFactory
                 : 0;
 
             OracleSpellBinder.MoveToExile(card);
-            caster.GainLife(manaValue);
+            Fx.GainLife(caster, manaValue);
         });
 
     private static IEffect BuildExileDrawLoseEffect(
@@ -227,6 +227,6 @@ public static class ClingToDustFactory
             // Lose 1 life — runs regardless of whether the draw was
             // successful (the printed text doesn't gate the loss on
             // the draw resolving).
-            caster.LoseLife(1);
+            Fx.LoseLife(caster, 1);
         });
 }

@@ -326,6 +326,6 @@ public static class KayasGuileFactory
     private static IEffect BuildGainLifeEffect(Player caster) =>
         new Effect($"{CardName}: you gain {LifeGain} life", () =>
         {
-            caster.GainLife(LifeGain);
+            Fx.GainLife(caster, LifeGain);
         });
 }

@@ -529,6 +529,9 @@ public sealed class CombatFlow
         var assigned = await CombatDamageAssignment.AssignAsync(
             attackers, c => CreatureDealsDamageThisStep(c, step), attackingChooses, defendingChooses, ct).ConfigureAwait(false);
 
+        // CR 510.2 — all combat damage of the step is dealt at once: one
+        // lifelink gain per source (CR 119.9, 702.15b).
+        using var simultaneous = Majik.Core.Effects.DamageFunnel.Simultaneously();
         foreach (var damage in assigned)
         {
             switch (damage.Target)

@@ -7438,7 +7438,6 @@ CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/SunbeamSpellbombTests.c
 new Player	CardData/SunbeamSpellbombTests.cs	1
 new Player	CardData/SunbillowVergeTests.cs	1
 CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/SunbondTests.cs	2
-new EventBus	CardData/SunbondTests.cs	5
 new Player	CardData/SunbondTests.cs	2
 CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/SunderingTitanTests.cs	9
 new Player	CardData/SunderingTitanTests.cs	2
@@ -8210,10 +8209,10 @@ new Player	Effects/ContinuousEffectEventsTests.cs	1
 new subclass of EventBus	Effects/ContinuousEffectEventsTests.cs	5
 Card.Zone.set	Effects/ContinuousEffectsServiceMemoizationTests.cs	12
 CardInternalExtensions.SetZone(ICard, ZoneType)	Effects/ContinuousEffectsServiceMemoizationTests.cs	1
-new ContinuousEffectsService	Effects/ContinuousEffectsServiceMemoizationTests.cs	22
-new EventBus	Effects/ContinuousEffectsServiceMemoizationTests.cs	5
+new ContinuousEffectsService	Effects/ContinuousEffectsServiceMemoizationTests.cs	19
+new EventBus	Effects/ContinuousEffectsServiceMemoizationTests.cs	2
 new Player	Effects/ContinuousEffectsServiceMemoizationTests.cs	2
-new ZoneService	Effects/ContinuousEffectsServiceMemoizationTests.cs	5
+new ZoneService	Effects/ContinuousEffectsServiceMemoizationTests.cs	2
 new Player	Effects/ContinuousEffectsServiceTests.cs	1
 Card.Zone.set	Effects/CopyCharacteristicsEffectTests.cs	15
 new ContinuousEffectsService	Effects/CopyCharacteristicsEffectTests.cs	22

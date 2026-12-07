@@ -3,6 +3,7 @@ using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
 using Majik.Core.Effects;
 using Majik.Core.Players;
+using Majik.Core.Primitives;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 
@@ -146,13 +147,13 @@ public static class GrayMerchantOfAsphodelFactory
                 var lifeLost = 0;
                 foreach (var opp in ContextOpponents.Of(ctx, controller))
                 {
-                    opp.LoseLife(x);
+                    Fx.LoseLife(opp, x);
                     lifeLost += x;
                 }
 
                 // CR 119.3 — "you gain life equal to the life lost this way" is
                 // a separate life-change event from the losses.
-                if (lifeLost > 0) controller.GainLife(lifeLost);
+                if (lifeLost > 0) Fx.GainLife(controller, lifeLost);
                 return ValueTask.CompletedTask;
             });
 

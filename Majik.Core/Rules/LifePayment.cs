@@ -4,7 +4,8 @@ namespace Majik.Core.Rules;
 
 /// <summary>
 /// CR 119.4 — the one rule for paying life: a player can pay N life exactly
-/// when their life total is N or more. Paying life equal to your life total is
+/// when their life total is N or more and nothing says they can't lose life
+/// (CR 119.8). Paying life equal to your life total is
 /// allowed, and you lose the game as a state-based action (CR 704.5a). Paying
 /// 0 life is always allowed (CR 119.4, 107.1b). Every cost and "you may pay N
 /// life" gate in the engine asks this rule; <c>LifePaymentGateGuardTests</c>
@@ -16,7 +17,9 @@ public static class LifePayment
     /// The rule only: who is seated never changes the answer (a bot's refusal
     /// of a lethal payment is policy, <see cref="Players.Agents.BotLifePolicy"/>).</summary>
     public static bool CanPay(Player? player, int amount) =>
-        player is not null && (amount <= 0 || player.LifeTotal >= amount);
+        player is not null && (amount <= 0
+            || (player.LifeTotal >= amount
+                && player.Replacements?.Prohibits(new Effects.LifeLossIntent(player, amount)) != true));
 
     /// <summary>
     /// True when paying <paramref name="amount"/> life leaves

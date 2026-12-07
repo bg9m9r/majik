@@ -5,6 +5,7 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Primitives;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 
@@ -116,7 +117,7 @@ public static class GrimTutorFactory
                     // fires whether or not the tutor found a card (CR
                     // 701.19a allows declining, but the life loss is a
                     // separate resolve instruction).
-                    caster.LoseLife(3);
+                    Fx.LoseLife(caster, 3);
                 }),
             });
     }
