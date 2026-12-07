@@ -50,18 +50,15 @@ public sealed class BannedApiBaselineTests
             // ContinuousEffectsService fallbacks in six factories and RingState;
             // TurnDriver's two bus fallbacks; the empty stacks of two contexts
             // (GameDriver mulligan, SearchSpellFactory); CardDefRuntime's two
-            // stand-in controllers and PlayerService.CreatePlayer; the one read of
-            // a registry fallback (CastingRestrictions, with #4519).
+            // stand-in controllers; the one read of a registry fallback (CastingRestrictions, with #4519).
             ["new ContinuousEffectsService"] = 10,
             ["new EventBus"] = 2,
             ["new Stack"] = 2,
-            ["new Player"] = 3,
+            ["new Player"] = 2,
             ["AmbientRegistryStore<TStore>.Fallback"] = 1,
             // Counters and damage have no raw uses left (#4618).
-            // Life
-            ["Player.GainLife(int)"] = 80,
-            ["Player.LoseLife(int)"] = 101,
-            ["Player.LifeTotal.set"] = 3,
+            // Life: none (#4617). Fx.GainLife, Fx.LoseLife, Fx.PayLife and
+            // DamageFunnel are the funnel.
             // Tap and untap: none (#4616). Fx.Tap and Fx.Untap are the funnel.
             // Printed power and toughness
             ["Creature.BasePower"] = 21,
@@ -85,27 +82,31 @@ public sealed class BannedApiBaselineTests
             ["class test: Artifact"] = 10,
             // Object identity (CR 400.7, #4574): hold an ObjectRef instead
             ["Card.ZoneChangeCount"] = 21,
-            ["ConditionalWeakTable keyed by a card"] = 12,
+            ["ConditionalWeakTable keyed by a card"] = 9,
             // Blocking on a task (#4614): the choices made inside a synchronous
             // zone move or replacement (22 enters-tapped lands, the card name
             // chosen as a permanent enters, the CR 616.1 order). No Result, Wait
             // or async void is left.
             ["GetAwaiter().GetResult()"] = 24,
+            // One player of several (#4782): the bot's seven "the opponent"
+            // reads (#4784), the one defender of the turn driver and of the
+            // attack prompt (#4781) and Scavenging Ooze's graveyard pick (#4818).
+            ["one player of several"] = 11,
         },
         // Tests: game construction (#4512) and hand-set zones (#4665). 4.8 to
         // 4.12 lower these.
         ["Majik.Core.Tests"] = new()
         {
-            [SetZone] = 9117,
+            [SetZone] = 9081,
             ["Card.Zone.set"] = 1037,
-            ["new Player"] = 6261,
-            ["new EventBus"] = 1605,
+            ["new Player"] = 6240,
+            ["new EventBus"] = 1576,
             ["new subclass of EventBus"] = 11,
-            ["new ContinuousEffectsService"] = 1577,
-            ["new Stack"] = 1266,
-            ["new TriggerManager"] = 906,
-            ["new ReplacementBus"] = 957,
-            ["new ZoneService"] = 690,
+            ["new ContinuousEffectsService"] = 1551,
+            ["new Stack"] = 1262,
+            ["new TriggerManager"] = 902,
+            ["new ReplacementBus"] = 956,
+            ["new ZoneService"] = 684,
             ["new StackResolver"] = 191,
             ["new CombatFlow"] = 12,
             ["new StateBasedActions"] = 18,
@@ -239,6 +240,15 @@ public sealed class BannedApiBaselineTests
             .Should().BeEmpty("every card type MJKB03 checks a key against exists in Majik.Core");
         typeof(System.Runtime.CompilerServices.ConditionalWeakTable<,>).FullName
             .Should().Be(Majik.Core.Analyzers.CardKeyedTableAnalyzer.Table);
+    }
+
+    /// <summary>#4782 — the ban finds the player type by metadata name and
+    /// reports nothing when it is missing, so a rename would lift it silently.</summary>
+    [Fact]
+    public void OnePlayerPickAnalyzer_PlayerTypeResolves()
+    {
+        typeof(Majik.Core.Cards.Card).Assembly.GetType(Majik.Core.Analyzers.OnePlayerPickAnalyzer.PlayerType)
+            .Should().Be(typeof(Majik.Core.Players.Player));
     }
 
     /// <summary>#4458 — MJKB07 finds the move event by metadata name and reports

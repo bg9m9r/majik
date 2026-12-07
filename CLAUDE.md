@@ -70,6 +70,8 @@ dotnet run --project Majik.Console -- export-modern-cards <path-to-bulk-file> \
 
 Each row carries Scryfall's `legalities` per format (`CardEntity.Legalities`; read it through `LegalityIn(GameFormat)`). A game has a format (`GameOptions.Format`, `GameFacade.Format`; Modern by default). Legality is deck construction: `Majik.Core.Rules.DeckValidator` checks it and `Majik.Core.Api.DeckCheck`, which a client runs before building a game, adds the cards the engine cannot play. `GameFacade.Create` checks no deck and no rule of play refuses a card for its legality.
 
+How a deck of a format is built is data too: `GameFormat.DeckRules()` (`DeckRules`: size, copy limit, whether the deck has a commander), which `DeckValidator` reads. Commander (`GameFormat.Commander`, CR 903.3 to 903.5, 702.124) is one such set: a deck list marks its commander or partner pair (`DeckListEntry.IsCommander`), and the check holds every card to their colour identity. Colour identity is card data, `CardEntity.Identity`, read once from the seed's `colorIdentity`; `ColorIdentityByRuleTests` recomputes it by rule over the pool. Banned cards are the seed's `commander` legality. Do not add a second deck check for a format: add its `DeckRules`.
+
 ## Adding card behaviour
 
 - **Named factory:** create a class under `Majik.Core/CardData/Factories/` with `[CardName("Card Name")]`. `Majik.Core.SourceGen.NamedCardFactoryGenerator` wires it into the dispatch table at build time — no manual registration.
@@ -79,7 +81,7 @@ Adding a factory flips `IsImplemented` automatically — it is derived from the 
 
 ## Banned members (raw mutators, printed reads, hand-built games)
 
-The build fails on a new raw state mutation (counters, damage, life, tap) or printed-characteristic read (`HasType`, `BasePower`, `is Creature`) in `Majik.Core` / `Majik.Core.Api`; on a player, game service, driver or priority loop constructed outside `GameBuilder` there, in `Majik.Bot` or in a test project; and on a card zone set by hand in a test. The error names what to use. Do not add rows to `BannedApiBaseline.tsv`; after removing uses, lower it with `python scripts/banned-api-baseline.py --update`. See `Majik.Core.Analyzers/README.md`.
+The build fails on a new raw state mutation (counters, damage, life, tap) or printed-characteristic read (`HasType`, `BasePower`, `is Creature`) in `Majik.Core` / `Majik.Core.Api`; on one player taken from several there (`players.First(p => p != me)`: use `ContextOpponents`, three to five players are legal); on a player, game service, driver or priority loop constructed outside `GameBuilder` there, in `Majik.Bot` or in a test project; and on a card zone set by hand in a test. The error names what to use. Do not add rows to `BannedApiBaseline.tsv`; after removing uses, lower it with `python scripts/banned-api-baseline.py --update`. See `Majik.Core.Analyzers/README.md`.
 
 ## Rules authority
 
@@ -97,6 +99,8 @@ Phases are pluggable (`Majik.Core/Game/Phases/`). The sequence supports MTG's ex
 ### Engine entry point
 
 The live engine is **`Majik.Core.Api.GameFacade`** → **`GameDriver`** → **`TurnDriver`**. `GameFacade.Create` builds the facade + driver; the desktop client calls it directly in-process, and the legacy server reaches it via `ServerGameFactory`/`GameRegistry`. Shared subsystems (`ZoneService`, `StateBasedActions`, `StackResolver`, `CombatManager`, `ContinuousEffectsService`, `GameStateMachine`) are composed into this path. New gameplay surfaces are coordinated through `GameFacade`/`TurnDriver`.
+
+A facade seats 2 to 5 players: `GameFacade.Seats` is the list in seat order and every per-player member takes a player id (`ReplaceAgent`, `PopulateSideboard`, `GetStateFor`, `ConcedeAsync`, `SubmitAsync`). Do not add a field or member for "the opponent" or for one of two players. `Alice`, `Bob`, `ReplaceAliceAgent`, `ReplaceBobAgent` and the two-name `Create` are two-seat conveniences for the client and the tests, in `GameFacade.TwoSeats.cs` until `bg9m9r/majik.client#188`; engine, server and bot code does not use them.
 
 One game is one `Majik.Core.Game.Game` (players, `GameServices`, `GameOptions`), built by `GameBuilder` (`Build(GameSetup)` for a live game, `BuildCopy` for the bot search's `SandboxGame` and every `GameStateCloner.Clone`, `BuildDetached` where services are needed outside any game): it alone constructs the players and the services, `GameFacade` and `GameDriver` read them from the game, and every seated player reaches it through `Player.Game`. The game owns the stores behind the static registries (`GameServices.Registries`), and `Game.EnterScope()` installs them: anything that builds, reads or runs a game does so inside it. The game also owns its logical clock from build (`GameSetup.Clock` supplies one). A starting position (a test's or a scenario's) is `Game.Place` / `GameFacade.Place`: the card as if it had got there on an earlier turn, with no move event, replacement or trigger. Watchers (`IGameObserver`) are given in `GameOptions.Observers`. The build order (players, services, decks, sideboards) fixes the id sequence of a replay. A copy keeps its source game's options without the observers.
 

@@ -46,31 +46,14 @@ namespace Majik.Core.CardData.Factories;
 ///     whose player is the enchanted creature's controller AND whose delta is
 ///     strictly positive (a life *gain*, not a loss — CR 119.3). Gated on the
 ///     aura being attached: while unattached the condition can never match.
-///   - <b>"that many" (CR 603.7 — snapshot at trigger queueing)</b>: the gained
-///     amount (<c>NewLife - PreviousLife</c>) is captured by an
-///     <see cref="IEventBus"/> subscription into a closure-shared mutable slot
-///     the moment the event fires — before the trigger queues / resolves. The
-///     trigger Effect reads + clears the slot on resolution and places that
-///     many <see cref="CounterType.PlusOnePlusOne"/> counters.
+///   - <b>"that many"</b>: the firing's own
+///     <see cref="TriggeredAbility.TriggeringAmount"/>; that many
+///     <see cref="CounterType.PlusOnePlusOne"/> counters are placed.
 ///   - <b>"this creature"</b> — the counters go on the enchanted creature
 ///     (<see cref="Permanent.AttachedTo"/>), rechecked at resolution
 ///     (CR 608.2 — still attached, still on the battlefield) before placement
 ///     via <see cref="CounterCollection.Add"/> (same counter-placement shape
 ///     as Heliod, Sun-Crowned).
-///
-/// ## Lifecycle
-/// - The single-arg <see cref="Create(Player)"/> dispatcher overload attaches
-///   the trigger for shape / condition inspection but wires no
-///   <see cref="IEventBus"/>; without a bus the amount slot is never stamped,
-///   so the placement clause no-ops on hand-executed Effects (same shape-only
-///   posture as Vito). The <c>(owner, eventBus)</c> overload wires the
-///   amount-snapshot subscription so a bus-fired life gain stamps the slot
-///   before the trigger resolves.
-///
-/// ## Deferred (v1 gaps)
-/// - <b>Shape-only path</b>: without an <see cref="IEventBus"/>, the slot is
-///   never stamped so the counter clause no-ops — identical to Vito's
-///   shape-only posture. The engine wire-up site should always pass a bus.
 /// </summary>
 [CardName("Sunbond")]
 public static class SunbondFactory
@@ -90,33 +73,16 @@ public static class SunbondFactory
         CardDefinitionLoader.FromEmbeddedResource(Slug);
 
     /// <summary>
-    /// Construct Sunbond with the granted lifegain trigger attached but no
-    /// live <see cref="IEventBus"/> wiring. Suitable for shape / dispatcher /
-    /// trigger-condition tests; the "that many" amount slot is never stamped
-    /// so the counter clause no-ops on hand-executed Effects. This is the
-    /// overload <see cref="NamedCardFactory"/> dispatches to.
+    /// Construct Sunbond with the granted lifegain trigger attached to the
+    /// aura's <see cref="Card.Abilities"/>.
     /// </summary>
-    public static Enchantment Create(Player owner) => Create(owner, eventBus: null);
-
-    /// <summary>
-    /// Construct Sunbond. When <paramref name="eventBus"/> is supplied, the
-    /// aura subscribes to <see cref="LifeChangedEvent"/> so the "that many"
-    /// amount slot is stamped (the controller's <c>NewLife - PreviousLife</c>
-    /// delta) before the granted trigger resolves. The granted trigger is
-    /// always attached to the aura's <see cref="Card.Abilities"/>.
-    /// </summary>
-    public static Enchantment Create(Player owner, IEventBus? eventBus)
+    public static Enchantment Create(Player owner)
     {
         ArgumentNullException.ThrowIfNull(owner);
 
         var card = (Enchantment)CardDefinitionFactory.Build(Definition, owner);
         card.SetOwner(owner);
         card.SetController(owner);
-
-        // The "that many" amount snapshot (CR 603.7). Captured by the bus
-        // subscription the moment a qualifying life gain fires; read + cleared
-        // by the trigger Effect at resolution.
-        var slot = new AmountSlot { Amount = 0 };
 
         // ----------------------------------------------------------------
         // "you" = the enchanted creature's controller (CR 603.3c). Read
@@ -127,39 +93,21 @@ public static class SunbondFactory
         Player? EnchantedController() => card.AttachedTo?.Controller;
 
         // ----------------------------------------------------------------
-        // Amount snapshot — stamp the "that many" slot BEFORE the trigger
-        // queues / resolves. Filtered to the enchanted creature's controller
-        // and to strictly-positive deltas (a life gain — CR 119.3).
-        // ----------------------------------------------------------------
-        if (eventBus != null)
-        {
-            eventBus.Subscribe<LifeChangedEvent>(e =>
-            {
-                var controller = EnchantedController();
-                if (controller == null) return;
-                if (!ReferenceEquals(e.Player, controller)) return;
-                var delta = e.NewLife - e.PreviousLife;
-                if (delta <= 0) return;
-                slot.Amount = delta;
-            });
-        }
-
-        // ----------------------------------------------------------------
         // Granted lifegain trigger — CR 603.1 / 119.3 / 603.7.
         //   "Whenever you gain life, put that many +1/+1 counters on this
         //    creature."
         // Condition: LifeChangedEvent.Player == enchanted creature's
-        // controller AND NewLife > PreviousLife. Resolution: place slot.Amount
-        // +1/+1 counters on the enchanted creature ("this creature"), rechecked
-        // still-attached + still on the battlefield (CR 608.2). The slot is
-        // reset to 0 after placement so a stale value can't replay.
+        // controller AND NewLife > PreviousLife. Resolution: place this firing's
+        // amount of +1/+1 counters on the enchanted creature ("this creature"),
+        // rechecked still-attached + still on the battlefield (CR 608.2).
         // ----------------------------------------------------------------
+        TriggeredAbility? lifegainTrigger = null;
+
         var counterEffect = Effect.WithContext(
             $"{CardName}: put that many +1/+1 counters on the enchanted creature",
             rc =>
             {
-                var amount = slot.Amount;
-                slot.Amount = 0;
+                var amount = lifegainTrigger?.TriggeringAmount ?? 0;
                 if (amount <= 0) return;
 
                 // "this creature" — the enchanted creature. Recheck it is still
@@ -170,16 +118,10 @@ public static class SunbondFactory
                 CountersService.Add(enchanted, CounterType.PlusOnePlusOne, amount);
             });
 
-        var lifegainTrigger = new TriggeredAbility(
+        lifegainTrigger = new TriggeredAbility(
             source: card,
             controller: owner,
-            condition: new EventTriggerCondition<LifeChangedEvent>((e, _) =>
-            {
-                var controller = EnchantedController();
-                if (controller == null) return false;
-                return ReferenceEquals(e.Player, controller)
-                    && e.NewLife > e.PreviousLife;
-            }),
+            condition: Triggers.OnLifeGained(p => p is not null && ReferenceEquals(p, EnchantedController())),
             effects: new IEffect[] { counterEffect },
             activeZones: new[] { ZoneType.Battlefield });
 
@@ -207,15 +149,5 @@ public static class SunbondFactory
             targetDescription: "target creature",
             battlefield: battlefield,
             predicate: p => p != null && p.HasType(CardType.Creature));
-    }
-
-    /// <summary>
-    /// Closure-shared mutable cell for the "that many" amount snapshot
-    /// (CR 603.7). Stamped by the bus subscription and consumed + cleared by
-    /// the trigger Effect at resolution.
-    /// </summary>
-    private sealed class AmountSlot
-    {
-        public int Amount;
     }
 }

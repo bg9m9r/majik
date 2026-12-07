@@ -176,7 +176,7 @@ public static class MazemindTomeFactory
                 // actually happened (it could have left the battlefield first).
                 if (exiled)
                 {
-                    controller.GainLife(4);
+                    Fx.GainLife(controller, 4);
                 }
             });
 

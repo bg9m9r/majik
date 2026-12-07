@@ -3,6 +3,7 @@ using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Players;
+using Majik.Core.Primitives;
 using Majik.Core.Services;
 using Majik.Core.Zones;
 
@@ -194,6 +195,6 @@ public static class CabarettiCourtyardFactory
 
         // CR 119.3 — "and you gain 1 life." Unconditional once the reflexive
         // clause resolves (independent of whether a basic was found).
-        player.GainLife(LifeGain);
+        Fx.GainLife(player, LifeGain);
     }
 }

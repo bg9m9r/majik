@@ -314,8 +314,8 @@ public class RejectedAnswerKeepsPromptTests
         // Keep every following mulligan decision until Alice is asked to bottom.
         // Read the pending seat off the agents (the prompt observers may run a
         // moment after SubmitAsync returns).
-        var alice = Seat(facade, "_aliceAgent");
-        var bob = Seat(facade, "_bobAgent");
+        var alice = facade.AliceAgent();
+        var bob = facade.BobAgent();
         for (var i = 0; i < 6 && !(alice.ExpectedCommandKinds?.Contains(typeof(ChooseCardsToBottomCommand)) ?? false); i++)
         {
             var seat = alice.HasPending ? facade.Alice : facade.Bob;
@@ -339,9 +339,4 @@ public class RejectedAnswerKeepsPromptTests
         facade.Alice.Zones.Library.ContainsCard(hand[0]).Should().BeTrue("CR 103.4 — it went to the library bottom");
         facade.FullGameTask!.IsFaulted.Should().BeFalse();
     }
-
-    private static RemoteAgent Seat(GameFacade facade, string field) =>
-        (RemoteAgent)typeof(GameFacade)
-            .GetField(field, System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
-            .GetValue(facade)!;
 }

@@ -173,17 +173,9 @@ public static class DeckCardBuilder
             // A test that builds a land from its text (LandsBuiltByDefinition.BuildFromTextFor).
             && !(shell.HasType(Majik.Core.Cards.Types.CardType.Land) && landsBuiltFromText.Contains(shell.Name)))
         {
-            var contextEntity = cardRepo?.GetByName(shell.Name);
-            var replacementsBefore = services.Replacements.Count;
-            var contextBuilt = Majik.Core.CardData.NamedCardFactory.TryCreate(
-                shell.Name, new CardBuildContext(owner, contextEntity, services));
-            if (contextBuilt != null)
+            if (TryBuildFromContext(shell.Name, cardRepo?.GetByName(shell.Name), owner, services) is { } contextBuilt)
             {
-                var finished = FinishRoutedBuild(contextBuilt, contextEntity, owner, services.Replacements, services.Effects,
-                    services.Triggers, services.Zones, services.EventBus,
-                    factoryRegisteredReplacements: services.Replacements.Count > replacementsBefore);
-                BindTriggersToZone(finished, services.Triggers);
-                return finished;
+                return contextBuilt;
             }
         }
 
@@ -215,6 +207,16 @@ public static class DeckCardBuilder
                     .Types.Contains(Majik.Core.Cards.Types.CardType.Land);
             if (!frontIsLand)
             {
+                // #4729 — the front face's factory may declare the context entry
+                // point, which is registered under the face name: without this the
+                // composite name never reaches it and the card is built without
+                // the text that needs the game's services.
+                if (services != null
+                    && TryBuildFromContext(mdfcFrontName, frontEntity, owner, services) is { } contextFront)
+                {
+                    return contextFront;
+                }
+
                 // CR 613.7c — route through the effects-aware overload so a
                 // front-face factory that registers a continuous
                 // LordStaticEffect / AttachedBoostEffect (lord / anthem /
@@ -286,6 +288,23 @@ public static class DeckCardBuilder
         }
 
         return shell;
+    }
+
+    /// <summary>
+    /// The card <paramref name="name"/>'s <c>Create(CardBuildContext)</c> entry
+    /// point builds against the game's services, finished and with its triggers
+    /// bound; null when no factory declares one under that name.
+    /// </summary>
+    private static ICard? TryBuildFromContext(string name, CardEntity? entity, Player owner, GameServices services)
+    {
+        var replacementsBefore = services.Replacements.Count;
+        var built = Majik.Core.CardData.NamedCardFactory.TryCreate(name, new CardBuildContext(owner, entity, services));
+        if (built == null) return null;
+        var finished = FinishRoutedBuild(built, entity, owner, services.Replacements, services.Effects,
+            services.Triggers, services.Zones, services.EventBus,
+            factoryRegisteredReplacements: services.Replacements.Count > replacementsBefore);
+        BindTriggersToZone(finished, services.Triggers);
+        return finished;
     }
 
     /// <summary>

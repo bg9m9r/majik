@@ -73,11 +73,9 @@ public class BendersWaterskinFactoryTests
 
         // CR 502.1 + the printed static: during Bob's (the OTHER player's)
         // untap step, the Waterskin is an extra untap...
-        ExpectedFailure.Because(4753, () =>
-        {
-            UntapStepRestrictions.ExtraUntapsDuring(_bob).Should().Contain(skin,
-                "the Waterskin untaps during each other player's untap step");
-        });
+        UntapStepRestrictions.ExtraUntapsDuring(_bob).Should().Contain(skin,
+            "the Waterskin untaps during each other player's untap step");
+
 
         // ...but NOT during its own controller's untap step (that is the
         // normal pass, already handled by the standard untap rule).
@@ -92,10 +90,8 @@ public class BendersWaterskinFactoryTests
         _game.Enter(_alice, skin);
         skin.Tap();
 
-        ExpectedFailure.Because(4753, () =>
-        {
-            UntapStepRestrictions.ExtraUntapsDuring(_bob).Should().Contain(skin);
-        });
+        UntapStepRestrictions.ExtraUntapsDuring(_bob).Should().Contain(skin);
+
 
         // Leave the battlefield — the rider must lift (CR 603.6e analogue for
         // statics: the effect only applies while the source is on the field).

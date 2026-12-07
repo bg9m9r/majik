@@ -123,6 +123,9 @@ public sealed class CombatDamageAssigner
         void Deal(object target, int amount, Permanent source) => DamageFunnel.Deal(
             target, amount, source: source, combat: true, events: _eventBus, firstStrike: isFirstStrike);
 
+        // CR 510.2 — dealt at once: one lifelink gain per source (CR 119.9).
+        using var simultaneous = DamageFunnel.Simultaneously();
+
         foreach (var attacker in combat.Attackers)
         {
             foreach (var blocker in attacker.Blockers)

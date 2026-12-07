@@ -439,10 +439,7 @@ public class PriorityLegalActionsTests
         return card;
     }
 
-    internal static RemoteAgent AliceAgent(GameFacade facade) =>
-        (RemoteAgent)typeof(GameFacade)
-            .GetField("_aliceAgent", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
-            .GetValue(facade)!;
+    internal static RemoteAgent AliceAgent(GameFacade facade) => facade.AliceAgent();
 
     // ---- CR 601.2c / 602.2b: a cast or activation is offered only when its
     // required targets exist (same pools the cast flow prompts with).

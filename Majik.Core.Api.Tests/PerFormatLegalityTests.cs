@@ -137,10 +137,10 @@ public class PerFormatLegalityTests
         problems.Should().ContainSingle().Which.Kind.Should().Be(DeckProblemKind.TooManyCopies);
     }
 
-    /// <summary>The built-in decks a Modern deck check refuses for legality,
-    /// and why. A seed refresh that bans a card of another deck fails here.</summary>
+    /// <summary>Every built-in deck is legal in Modern (#4699). A seed refresh
+    /// that bans a card of one of them fails here, naming the deck and card.</summary>
     [Fact]
-    public void BuiltInDecks_TheOnesIllegalInModernAreKnown()
+    public void BuiltInDecks_AreAllLegalInModern()
     {
         var illegal =
             from archetype in BotDeckCatalog.Archetypes
@@ -150,13 +150,7 @@ public class PerFormatLegalityTests
             where problem.Kind is DeckProblemKind.Banned or DeckProblemKind.NotLegal
             select $"{archetype}: {problem.Message}";
 
-        illegal.Should().BeEquivalentTo(
-            "Yawg: Malevolent Rumble: banned in Modern",
-            "EldraziRamp: Malevolent Rumble: banned in Modern",
-            "EldraziBroodscale: Basking Broodscale: banned in Modern",
-            "EldraziBroodscale: Malevolent Rumble: banned in Modern",
-            "GruulBroodscale: Basking Broodscale: banned in Modern",
-            "GruulBroodscale: Malevolent Rumble: banned in Modern");
+        illegal.Should().BeEmpty();
 
         static DeckListEntry[] Entries(IReadOnlyList<string> names) =>
             names.GroupBy(n => n, StringComparer.Ordinal).Select(g => new DeckListEntry(g.Key, g.Count())).ToArray();

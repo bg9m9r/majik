@@ -1,16 +1,34 @@
 using System.Collections.Generic;
 using System.Linq;
 using Majik.Core.Abilities;
+using Majik.Core.Cards;
+using Majik.Core.Game;
 using Majik.Core.Players;
+using Majik.Core.Players.Agents;
 
 namespace Majik.Core.CardData.Factories;
 
 /// <summary>
-/// Shared helper for the "each opponent" / "each player" resolver-null bug
-/// class. Reads the relevant players from the LIVE resolution context
+/// How card code names opponents at a table of any size (CR 102.2, 102.3,
+/// #4782). A game may have two to five players, so "the opponent" does not
+/// exist:
+/// <list type="bullet">
+/// <item>"each opponent", "your opponents", "an opponent controls" —
+/// <see cref="Of"/>: every one of them.</item>
+/// <item>"target opponent" — declare a "target opponent" target request and read
+/// <see cref="Target"/>. No target means the part does nothing (CR 608.2b).</item>
+/// <item>"an opponent" that is not targeted — <c>ChooseAsync</c>: the
+/// effect's controller chooses.</item>
+/// <item>"that player", "they" — the player of the triggering event.</item>
+/// </list>
+/// Taking the first other player is refused by the build.
+///
+/// <para>
+/// Also the fix for the "each opponent" resolver-null bug class: it reads the relevant players from the LIVE resolution context
 /// (<see cref="ResolutionContext.Game"/> → <c>GameContext.AllPlayers</c>) at
 /// RESOLUTION instead of from a <see cref="Func{T}"/> resolver captured at
 /// factory-build time.
+/// </para>
 ///
 /// <para>
 /// The production routed build
@@ -57,15 +75,16 @@ public static class ContextOpponents
             return game.Opponents;
         }
 
-        return Filtered(game.AllPlayers, controller);
+        return Of(game.AllPlayers, controller);
     }
 
     /// <summary>
-    /// Slow path — <paramref name="controller"/> is not the context's Self (e.g.
-    /// an opponent's triggered ability resolving), so the memoized Self-keyed
-    /// list can't be reused. Filters live off AllPlayers per CR 102.1 / 800.4a.
+    /// Every opponent of <paramref name="controller"/> among
+    /// <paramref name="players"/> that is still in the game (CR 102.2, 800.4a),
+    /// for code that holds the players but no resolution context (a target
+    /// request's candidates).
     /// </summary>
-    private static IEnumerable<Player> Filtered(IReadOnlyList<Player> players, Player controller)
+    public static IEnumerable<Player> Of(IReadOnlyList<Player> players, Player controller)
     {
         foreach (var p in players)
         {
@@ -77,4 +96,52 @@ public static class ContextOpponents
             yield return p;
         }
     }
+
+    /// <summary>
+    /// "An opponent", not targeted: <paramref name="controller"/> chooses one as
+    /// the effect resolves. With one opponent there is nothing to ask. Null when
+    /// no opponent is left, or when there are several and no one to ask.
+    /// </summary>
+    public static Task<Player?> ChooseAsync(
+        ResolutionContext ctx, Player controller, string label, BotIntent intent = BotIntent.None)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        return ChooseAsync(
+            ctx.Game?.AllPlayers, controller, ctx.AgentFor(controller), ctx.Game, label, intent, ctx.Ct);
+    }
+
+    /// <inheritdoc cref="ChooseAsync(ResolutionContext, Player, string, BotIntent)"/>
+    /// <remarks>For a choice made outside a resolution (a replacement effect, an
+    /// "as this enters" choice), from the players of the game.</remarks>
+    public static async Task<Player?> ChooseAsync(
+        IReadOnlyList<Player>? players,
+        Player controller,
+        IPlayerAgent? agent,
+        GameContext? game,
+        string label,
+        BotIntent intent = BotIntent.None,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(controller);
+        if (players is null) return null;
+
+        var opponents = Of(players, controller).ToList();
+        if (opponents.Count == 1) return opponents[0];
+        if (opponents.Count == 0 || agent is null) return null;
+        return await agent.ChoosePlayerAsync(game, opponents, label, intent, ct).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// "Target opponent": the player chosen for the first target slot, if they
+    /// are still an opponent of <paramref name="controller"/> (CR 608.2b). Null
+    /// otherwise: no other player stands in for the target.
+    /// </summary>
+    public static Player? Target(IReadOnlyList<IReadOnlyList<object>>? chosenTargets, Player controller) =>
+        chosenTargets is { Count: > 0 }
+        && chosenTargets[0] is { Count: > 0 } slot
+        && slot[0] is Player player
+        && !ReferenceEquals(player, controller)
+        && !player.HasLost
+            ? player
+            : null;
 }

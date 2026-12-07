@@ -103,7 +103,7 @@ public class KavuPredatorFactoryTests
         _alice.Zones.Battlefield.AddCard(c);
         c.SetZone(ZoneType.Battlefield);
 
-        // Without a bus the amount slot is empty — stamp manually (shape path).
+        // No life change here — stamp the amount manually (shape path).
         KavuPredatorFactory.SetPendingGainAmount(c, 3);
 
         var trigger = c.Abilities.OfType<TriggeredAbility>().Single();
@@ -122,10 +122,9 @@ public class KavuPredatorFactoryTests
         _alice.Zones.Battlefield.AddCard(c);
         c.SetZone(ZoneType.Battlefield);
 
-        // An opponent gains 5 — Kavu Predator's subscription stamps the slot.
-        bus.Publish(new LifeChangedEvent(_bob, 20, 25));
-
+        // An opponent gains 5 — the trigger condition takes the amount.
         var trigger = c.Abilities.OfType<TriggeredAbility>().Single();
+        trigger.Condition.Matches(new LifeChangedEvent(_bob, 20, 25), trigger);
         foreach (var e in trigger.Effects) e.Execute();
 
         c.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(5,
@@ -141,10 +140,9 @@ public class KavuPredatorFactoryTests
         _alice.Zones.Battlefield.AddCard(c);
         c.SetZone(ZoneType.Battlefield);
 
-        // The CONTROLLER gaining life must not stamp the slot (CR 109.5).
-        bus.Publish(new LifeChangedEvent(_alice, 20, 25));
-
+        // The CONTROLLER gaining life must not set the amount (CR 109.5).
         var trigger = c.Abilities.OfType<TriggeredAbility>().Single();
+        trigger.Condition.Matches(new LifeChangedEvent(_alice, 20, 25), trigger);
         foreach (var e in trigger.Effects) e.Execute();
 
         c.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(0,

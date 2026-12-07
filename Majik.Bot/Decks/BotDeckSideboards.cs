@@ -330,32 +330,6 @@ internal static class BotDeckSideboards
                 "Tear Asunder",
             },
 
-            // Gruul Broodscale (RG combo) — artifact/enchantment hate + dig protection.
-            ["GruulBroodscale"] = new[]
-            {
-                "Force of Vigor", "Force of Vigor",
-                "Nature's Claim", "Nature's Claim",
-                "Abrade", "Abrade",
-                "Veil of Summer", "Veil of Summer",
-                "Endurance", "Endurance",
-                "Pick Your Poison", "Pick Your Poison",
-                "Boseiju, Who Endures", "Boseiju, Who Endures",
-                "Blood Moon",
-            },
-
-            // Eldrazi Broodscale (colorless combo) — colorless answers + hate.
-            ["EldraziBroodscale"] = new[]
-            {
-                "Warping Wail", "Warping Wail",
-                "Dismember", "Dismember",
-                "Ceremonious Rejection", "Ceremonious Rejection",
-                "Walking Ballista",
-                "Haywire Mite", "Haywire Mite",
-                "Soul-Guide Lantern", "Soul-Guide Lantern",
-                "Pithing Needle", "Pithing Needle",
-                "Chalice of the Void", "Chalice of the Void",
-            },
-
             // Azorius Lotus Belcher (WU artifact-combo control) — extra free /
             // cheap counters to protect the combo, plus sweepers, graveyard +
             // artifact hate, and a Boseiju for must-answer permanents.

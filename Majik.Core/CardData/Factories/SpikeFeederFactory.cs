@@ -7,6 +7,7 @@ using Majik.Core.Effects;
 using Majik.Core.Keywords;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Primitives;
 using Majik.Core.Services;
 using Majik.Core.Zones;
 
@@ -188,7 +189,7 @@ public static class SpikeFeederFactory
             $"{CardName}: gain {LifeGained} life",
             ctx =>
             {
-                ctx.Controller.GainLife(LifeGained);
+                Fx.GainLife(ctx.Controller, LifeGained);
                 return ValueTask.CompletedTask;
             });
 

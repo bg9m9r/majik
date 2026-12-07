@@ -150,7 +150,7 @@ public static class TezzeretAgentOfBolasFactory
     public static Planeswalker Create(
         Player owner,
         Func<IReadOnlyList<Permanent>>? targetArtifactResolver,
-        Func<IReadOnlyList<Player>>? targetPlayerResolver,
+        Func<Player?>? targetPlayerResolver,
         ContinuousEffectsService? effects)
     {
         ArgumentNullException.ThrowIfNull(owner);
@@ -294,7 +294,7 @@ public static class TezzeretAgentOfBolasFactory
                     var target = (rc.ChosenTargets.Count > 0 && rc.ChosenTargets[0].Count > 0
                         ? rc.ChosenTargets[0][0] as Player
                         : null)
-                        ?? targetPlayerResolver?.Invoke()?.FirstOrDefault();
+                        ?? targetPlayerResolver?.Invoke();
                     if (target == null) return default;
 
                     var x = Minus4ArtifactMultiplier * ArtifactCount(controller);

@@ -4,6 +4,7 @@ using Majik.Core.Cards;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Primitives;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 
@@ -134,7 +135,7 @@ public static class VendettaFactory
 
                             // CR 119.3 — "You lose life equal to that
                             // creature's toughness." Applied to the caster.
-                            caster.LoseLife(toughness);
+                            Fx.LoseLife(caster, toughness);
                         }),
                 };
             });

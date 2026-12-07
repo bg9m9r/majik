@@ -44,14 +44,8 @@ namespace Majik.Core.Api.Tests;
 /// </summary>
 public sealed class DivideDamageLivePromptTests
 {
-    private static (RemoteAgent alice, RemoteAgent bob) Agents(GameFacade facade)
-    {
-        const System.Reflection.BindingFlags Flags =
-            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
-        var alice = (RemoteAgent)typeof(GameFacade).GetField("_aliceAgent", Flags)!.GetValue(facade)!;
-        var bob = (RemoteAgent)typeof(GameFacade).GetField("_bobAgent", Flags)!.GetValue(facade)!;
-        return (alice, bob);
-    }
+    private static (RemoteAgent alice, RemoteAgent bob) Agents(GameFacade facade) =>
+        (facade.AliceAgent(), facade.BobAgent());
 
     private static GameContext Context(GameFacade facade) => new(
         facade.Alice,

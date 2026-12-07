@@ -76,7 +76,7 @@ public static class PayXLifeSpellsFactory
                 new Effect($"{BondOfAgony}: each other player loses {x} life", () =>
                 {
                     if (x <= 0) return;
-                    foreach (var pl in players.Where(pl => !ReferenceEquals(pl, ctx.Caster))) pl.LoseLife(x);
+                    foreach (var pl in players.Where(pl => !ReferenceEquals(pl, ctx.Caster))) Fx.LoseLife(pl, x);
                 }),
             },
             FixWhatsBroken => new IEffect[]

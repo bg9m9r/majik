@@ -4,6 +4,7 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Primitives;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 
@@ -240,7 +241,7 @@ public static class ShockLandCycleFactory
 
         // CR 118.8 — pay 2 life. Run-through Player.LoseLife so combat
         // / SBA listeners observe the life change.
-        controller.LoseLife(2);
+        Fx.PayLife(controller, 2);
         return true;
     }
 

@@ -1,3 +1,4 @@
+using Majik.Core.Primitives;
 using System;
 using System.Linq;
 using Majik.Core.Abilities;
@@ -83,7 +84,7 @@ public static class TombOfTheSpiritDragonFactory
                 var n = CountColorlessCreatures(controller);
                 if (n > 0)
                 {
-                    controller.GainLife(n);
+                    Fx.GainLife(controller, n);
                 }
             });
 
