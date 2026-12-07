@@ -67,16 +67,6 @@ public static class UnclaimedTerritoryFactory
     public const string CardName = "Unclaimed Territory";
     public const string Slug = "unclaimed-territory";
 
-    // Per-card chosen type stored alongside the land. CR 614.12-shaped ETB
-    // choice captured at factory-build time (see class doc). Retrieval via
-    // the static GetChosenType so the choice doesn't leak as a public
-    // mutable property on Land — same pattern as Cavern of Souls.
-    private static readonly
-        System.Runtime.CompilerServices.ConditionalWeakTable<Land, ChoiceBox>
-        _chosenType = new();
-
-    private sealed class ChoiceBox { public CardSubtype Value; }
-
     /// <summary>
     /// Construct an Unclaimed Territory with no ETB type choice resolved.
     /// Suitable for card-shape / dispatcher tests; the chosen-type slot is
@@ -101,8 +91,8 @@ public static class UnclaimedTerritoryFactory
     }
 
     private static bool IsOfChosenType(ICard card, Land land) =>
-        _chosenType.TryGetValue(land, out var box)
-            ? card.HasSubtype(box.Value)
+        Majik.Core.Effects.CreatureTypes.WrittenOn(land) is { } written
+            ? card.HasSubtype(written)
             : Majik.Core.Effects.CreatureTypes.IsOfChosenType(card, land);
 
     /// <summary>
@@ -134,7 +124,7 @@ public static class UnclaimedTerritoryFactory
             // sequencing for "as ~ enters, choose ..." lands, this can move
             // into a replacement effect that fires from the ETB event (same
             // migration path Cavern of Souls / Pithing Needle have queued).
-            _chosenType.Add(land, new ChoiceBox { Value = typeChooser(owner) });
+            Majik.Core.Effects.CreatureTypes.Write(land, typeChooser(owner));
         }
 
         // ----------------------------------------------------------------
@@ -178,6 +168,6 @@ public static class UnclaimedTerritoryFactory
     public static CardSubtype? GetChosenType(Land territory)
     {
         ArgumentNullException.ThrowIfNull(territory);
-        return _chosenType.TryGetValue(territory, out var box) ? box.Value : Majik.Core.Effects.CreatureTypes.ChosenSubtypeFor(territory);
+        return Majik.Core.Effects.CreatureTypes.WrittenOn(territory);
     }
 }

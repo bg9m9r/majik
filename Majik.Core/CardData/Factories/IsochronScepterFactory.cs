@@ -179,8 +179,8 @@ public static class IsochronScepterFactory
                 controller.Zones.Exile.AddCard(pick);
                 pick.SetZone(ZoneType.Exile);
 
-                // CR 702.49 — record the card as "exiled with" the artifact.
-                scepter.AddImprinted(pick);
+                // CR 607.2a — the card is exiled with this Scepter.
+                ctx.RecordExiledWith(scepter, pick, imprinted: true);
             });
 
         var etbTrigger = new TriggeredAbility(
@@ -231,7 +231,7 @@ public static class IsochronScepterFactory
                     // "the exiled card" — the card imprinted with this artifact
                     // (CR 702.49). v1 picks the first (Isochron Scepter only ever
                     // holds one).
-                    var imprinted = rc.SourceView(scepter).Status.ImprintedCards.FirstOrDefault();
+                    var imprinted = rc.ExiledWith(scepter).FirstOrDefault();
                     if (imprinted == null) return; // nothing imprinted — no-op
 
                     var def = spellDefinitionLookup(imprinted);

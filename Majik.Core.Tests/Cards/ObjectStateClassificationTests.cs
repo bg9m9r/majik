@@ -41,7 +41,7 @@ public class ObjectStateClassificationTests
         "Card._castTimingRestriction", "Card._restrictedCastZones", "Card.IsVanillaShell",
         "Card.SelfManagesEntersWithCounters", "Card.PrintedEvoke", "Card.PrintedFlashback",
         "Card.PrintedKickerCost", "Card.PrintedSpectacleCost", "Card.PrintedSuspend", "Card.MiracleCost",
-        "Card.Intensity", "Card._zone", "Card.ZoneChangeCount", "Card.ZoneChanged", "Card.HeldBy",
+        "Card.Intensity", "Card.DefaultChosenColor", "Card._zone", "Card.ZoneChangeCount", "Card.ZoneChanged", "Card.HeldBy",
         "Card._commitDepth", "Card._keepsIdentity",
         "Creature._basePower", "Creature._baseToughness",
         "Permanent._printedPowerToughness", "Permanent._definedPowerToughness", "Permanent._powerToughnessModifier",
@@ -58,30 +58,40 @@ public class ObjectStateClassificationTests
         "Permanent.SagaState", "Permanent.ClassState", "Permanent.BattleState",
     ];
 
-    /// <summary>Side tables keyed by a card or ability. A choice made "as it
-    /// enters" is written again by the next entry; the rest is wiring, caches or
-    /// a trigger's scratch value.</summary>
+    /// <summary>Side tables keyed by a card or ability: wiring, caches and a
+    /// trigger's scratch value only. What an object chose or exiled is not one
+    /// of them: choices are <see cref="ChoiceSlots"/>, "exiled with" is
+    /// <see cref="ExileLinks"/>. Shrink-only.</summary>
     private static readonly string[] SideTables =
     [
-        // as-enters choices
-        "CardNameChoice._chosen", "ColorChoiceRegistry._choices", "CreatureTypes._choices",
-        "AdaptiveAutomatonFactory._chosenType", "BannerOfKinshipFactory._chosenType",
-        "CavernOfSoulsFactory._chosenType", "CloudKeyFactory._chosenType", "DauntlessBodyguardFactory._chosen",
-        "EngineeredPlagueFactory._chosenType", "MetallicMimicFactory._chosenType",
-        "OracleManaBinder._chosenColors", "PatchworkBannerFactory._chosenType",
-        "PlagueEngineerFactory._chosenType", "PlagueEngineerFactory._liveChoice",
-        "SecludedCourtyardFactory._chosenType", "ThreeTreeCityFactory._chosenType",
-        "TrespassersCurseFactory._enchanted", "UnclaimedTerritoryFactory._chosenType",
-        // "exiled with it" links held by a factory
-        "BomatCourierFactory._state", "DauthiVoidwalkerFactory._state", "EmperorOfBonesFactory._state",
-        "ValgavothTerrorEaterFactory._state",
-        // wiring, caches, trigger scratch
-        "ContinuousEffectsService.ReportedReentry", "EnduringTenacityFactory._pendingAmounts",
-        "FestivalOfEmbersFactory._gates", "GraveyardExileBinder.Bound", "HandReveals.Lists",
-        "KavuPredatorFactory._pendingAmounts", "LurrusOfTheDreamDenFactory._gates",
-        "ManaAbilityCosts.Declarations", "ProwessFactory.BoundServices",
-        "SplinterTwinLifecycleAccessor._lifecycles", "SplitCards.Halves", "SplitCards.References",
-        "TurnDriver._definitionMemo", "VitoThornOfTheDuskRoseFactory._pendingAmounts",
+        // cache: which re-entries have already been reported, so each is reported once
+        "ContinuousEffectsService.ReportedReentry",
+        // trigger scratch: the life amount a trigger saw, until it resolves
+        "EnduringTenacityFactory._pendingAmounts",
+        // wiring: the card's graveyard-cast permission registration
+        "FestivalOfEmbersFactory._gates",
+        // wiring: which cards already have their graveyard-exile ability bound
+        "GraveyardExileBinder.Bound",
+        // wiring: a hand's reveal list, kept per player
+        "HandReveals.Lists",
+        // trigger scratch: the damage amount a trigger saw, until it resolves
+        "KavuPredatorFactory._pendingAmounts",
+        // wiring: the card's graveyard-cast permission registration
+        "LurrusOfTheDreamDenFactory._gates",
+        // cache: the cost declaration of a mana ability object
+        "ManaAbilityCosts.Declarations",
+        // wiring: which services a prowess ability is already subscribed to
+        "ProwessFactory.BoundServices",
+        // wiring: the lifecycle that grants the enchanted creature its ability
+        "SplinterTwinLifecycleAccessor._lifecycles",
+        // cache: the two halves built for a split card (printed data)
+        "SplitCards.Halves",
+        // cache: from a half back to the split card it was built from
+        "SplitCards.References",
+        // cache: the card definition looked up for a card
+        "TurnDriver._definitionMemo",
+        // trigger scratch: the life amount a trigger saw, until it resolves
+        "VitoThornOfTheDuskRoseFactory._pendingAmounts",
     ];
 
     private static string Name(Type type, FieldInfo field)
@@ -125,7 +135,7 @@ public class ObjectStateClassificationTests
     private static readonly string[] SetAsItLeaves = ["Power", "Toughness", "LeftWithBackFaceUp"];
 
     /// <summary>Links and collections, checked by name below.</summary>
-    private static readonly string[] Links = ["AttachedTo", "Counters", "AttachmentList", "ImprintedList"];
+    private static readonly string[] Links = ["AttachedTo", "Counters", "AttachmentList"];
 
     private static PermanentState StateOf(Permanent permanent) =>
         (PermanentState)typeof(Permanent).GetProperty("State", DeclaredInstance)!.GetValue(permanent)!;
@@ -177,7 +187,10 @@ public class ObjectStateClassificationTests
         Dirty(bear);
         bear.AttachTo(host);
         worn.AttachTo(bear);
-        bear.AddImprinted(Bear());
+        var exiled = Bear();
+        exiled.SetZone(ZoneType.Exile);
+        bear.AddImprinted(exiled);
+        var asAPermanent = bear.Ref;
         var had = Values(StateOf(bear));
 
         bear.SetZone(ZoneType.Graveyard);
@@ -185,7 +198,7 @@ public class ObjectStateClassificationTests
         var now = StateOf(bear);
         Values(now).Should().BeEquivalentTo(Values(StateOf(Bear())), "a card has none of it (CR 400.7)");
         now.Counters.HasAny.Should().BeFalse();
-        now.ImprintedCards.Should().BeEmpty();
+        bear.ImprintedCards.Should().BeEmpty();
         bear.AttachedTo.Should().BeNull();
         bear.Attachments.Should().BeEmpty();
         host.Attachments.Should().BeEmpty("the former host no longer lists it");
@@ -197,7 +210,8 @@ public class ObjectStateClassificationTests
         gone.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(2);
         gone.AttachedTo.Should().BeSameAs(host);
         gone.Attachments.Should().Equal(worn);
-        gone.ImprintedCards.Should().ContainSingle();
+        bear.ExiledBy(asAPermanent, imprintedOnly: true).Should().ContainSingle(
+            "the object that left still names what it exiled (CR 607.2a, 608.2h)");
         ObjectViews.Of(bear, null).Status.Should().BeSameAs(gone);
     }
 
@@ -269,7 +283,7 @@ public class ObjectStateClassificationTests
     // ---- what a zone change keeps ----------------------------------------
 
     private static readonly Type[] Records =
-        [typeof(CastStamps), typeof(SpellStamps), typeof(CastPermissions), typeof(ExileStatus)];
+        [typeof(CastStamps), typeof(SpellStamps), typeof(CastPermissions), typeof(ExileStatus), typeof(ChoiceSlots)];
 
     private static FieldInfo[] FieldsOf(Type record) => record.GetFields(DeclaredInstance);
 
@@ -283,6 +297,10 @@ public class ObjectStateClassificationTests
             object value = type == typeof(bool) ? true
                 : type == typeof(int) ? 3
                 : type == typeof(Guid) ? Guid.NewGuid()
+                : type == typeof(string) ? "Goblin"
+                : type == typeof(ManaColor) ? ManaColor.Red
+                : type == typeof(CardType) ? CardType.Artifact
+                : type == typeof(ObjectRef) ? new ObjectRef(Guid.NewGuid(), 1)
                 : type == typeof(ManaCost) ? ManaCost.Parse("{1}")
                 : type == typeof(Player) ? APlayer("Alice")
                 : type == typeof(Player[]) ? new[] { APlayer("Alice") }
@@ -308,6 +326,7 @@ public class ObjectStateClassificationTests
             Spell = (SpellStamps)Filled(typeof(SpellStamps)),
             Permissions = (CastPermissions)Filled(typeof(CastPermissions)),
             Exile = (ExileStatus)Filled(typeof(ExileStatus)),
+            Choices = (ChoiceSlots)Filled(typeof(ChoiceSlots)),
         };
     }
 
@@ -340,6 +359,9 @@ public class ObjectStateClassificationTests
             : from == ZoneType.Stack && to == ZoneType.Exile ? old.Spell!.PermissionOnceExiled
             : null);
         next.Exile.Should().BeNull("what held in exile never comes along (CR 400.7, 406.3, 607.2a)");
+        // CR 614.12 — a choice made as it enters is written before or as the
+        // move onto the battlefield commits; no other move keeps one.
+        next.Choices.Should().BeSameAs(to == ZoneType.Battlefield ? old.Choices : null);
 
         string[] kept = to switch
         {
@@ -414,8 +436,8 @@ public class ObjectStateClassificationTests
 
         var copy = source.CopyFor(Bear());
 
-        object[] had = [source.Cast!, source.Spell!, source.Permissions!, source.Exile!];
-        object[] has = [copy.Cast!, copy.Spell!, copy.Permissions!, copy.Exile!];
+        object[] had = [source.Cast!, source.Spell!, source.Permissions!, source.Exile!, source.Choices!];
+        object[] has = [copy.Cast!, copy.Spell!, copy.Permissions!, copy.Exile!, copy.Choices!];
         for (var i = 0; i < Records.Length; i++)
         {
             has[i].Should().NotBeSameAs(had[i]);

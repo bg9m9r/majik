@@ -522,6 +522,12 @@ public class Player
     /// the game's, or the player's own for one seated in no game.</summary>
     internal Cards.LastKnownStore Memory => Game?.Memory ?? (_detachedMemory ??= new Cards.LastKnownStore());
 
+    private Cards.ExileLinks? _detachedExileLinks;
+
+    /// <summary>CR 607.2a — what objects of this player's cards have exiled:
+    /// the game's relation, or the player's own for one seated in no game.</summary>
+    internal Cards.ExileLinks ExileLinks => Game?.ExileLinks ?? (_detachedExileLinks ??= new Cards.ExileLinks());
+
     /// <summary>Seat this player in <paramref name="game"/>, with its
     /// replacement bus for life and counter intents. The
     /// <see cref="Majik.Core.Game.Game"/> seats its own players.</summary>

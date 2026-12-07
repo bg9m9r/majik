@@ -117,10 +117,6 @@ public static class LeoninRelicWarderFactory
         Player owner,
         TriggerManager? triggers)
     {
-        // Shared closure: ETB writes, LTB reads.
-        ICard? exiled = null;
-        Player? exiledOwner = null;
-
         // ----------------------------------------------------------------
         // ETB triggered ability — CR 603.6a / CR 701.21.
         //   "When this creature enters, you may exile target artifact or
@@ -129,9 +125,9 @@ public static class LeoninRelicWarderFactory
         TriggeredAbility? etbTrigger = null;
         var etbCondition = Triggers.OnEnterBattlefieldSelf(card);
 
-        var etbEffect = new Effect(
+        var etbEffect = Effect.WithContext(
             $"{card.Name}: exile target artifact or enchantment (CR 701.21)",
-            () =>
+            rc =>
             {
                 if (etbTrigger == null) return;
                 var chosen = etbTrigger.ChosenTargets;
@@ -158,8 +154,8 @@ public static class LeoninRelicWarderFactory
                 }
                 target.SetZone(ZoneType.Exile);
 
-                exiled = target;
-                exiledOwner = targetOwner;
+                // CR 607.2a — linked to the leave ability.
+                rc.RecordExiledWith(card, target);
             });
 
         etbTrigger = new TriggeredAbility(
@@ -198,13 +194,14 @@ public static class LeoninRelicWarderFactory
             (e, _) => ReferenceEquals(e.Card, card)
                       && e.FromZone == ZoneType.Battlefield);
 
-        var ltbEffect = new Effect(
+        var ltbEffect = Effect.WithContext(
             $"{card.Name}: return the exiled card to the battlefield under its owner's control",
-            () =>
+            rc =>
             {
-                if (exiled == null || exiledOwner == null) return;
-                // CR 400.7 — if the exiled card has since left exile, skip.
-                if (exiled.Zone != ZoneType.Exile) return;
+                // CR 607.2a — the card this object exiled, if it is still
+                // there (CR 400.7).
+                var exiled = rc.ExiledWith(card).FirstOrDefault();
+                if (exiled?.Owner is not { } exiledOwner) return;
 
                 exiledOwner.Zones.Exile.RemoveCard(exiled);
                 exiledOwner.Zones.Battlefield.AddCard(exiled);

@@ -24,7 +24,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="ColorChoice"/> holder (seeded to a deterministic White default
 ///   until the agent's pick is stamped), a dynamic-output
 ///   <see cref="ManaAbility"/> reading the holder (CR 605.1a), and the
-///   per-card holder stashed in <see cref="ColorChoiceRegistry"/> so the
+///   choice declared on the card so the
 ///   routed-build overlay (<see cref="ChooseColorPermanentBinder"/>) can
 ///   register the agent-prompting <see cref="ChooseColorReplacement"/> — "as
 ///   this artifact enters, choose a color" (CR 614.12).</item>
@@ -70,8 +70,7 @@ public static class HeraldicBannerFactory
     /// Production single-arg path (the overload the routed factory build
     /// invokes — <see cref="FactoryRouting"/>). Attaches a DYNAMIC-output
     /// <see cref="ManaAbility"/> reading a shared <see cref="ColorChoice"/>
-    /// holder (seeded White) and stashes the holder in
-    /// <see cref="ColorChoiceRegistry"/> so the routed-build overlay
+    /// declared on the card (White until chosen) so the routed-build overlay
     /// (<see cref="ChooseColorPermanentBinder"/>) can register the
     /// agent-prompting <see cref="ChooseColorReplacement"/> — "as this artifact
     /// enters, choose a color" (CR 614.12). No anthem is registered here (no
@@ -101,8 +100,7 @@ public static class HeraldicBannerFactory
         // deterministic default (White), so a pre-ETB / no-agent activation
         // produces exactly ONE colour. The overlay ChooseColorReplacement
         // stamps the agent's real pick as the artifact enters.
-        var choice = new ColorChoice(ManaColor.White);
-        ColorChoiceRegistry.Set(artifact, choice);
+        var choice = ColorChoice.Declare(artifact, ManaColor.White);
 
         // "{T}: Add one mana of the chosen color." — a single dynamic-output
         // ManaAbility reading the holder (CR 605.1a / 614.12).

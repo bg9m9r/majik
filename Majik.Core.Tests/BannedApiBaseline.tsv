@@ -613,11 +613,11 @@ CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/DarksteelIngotTests.cs	
 new Player	CardData/DarksteelIngotTests.cs	1
 CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/DarksteelReactorTests.cs	1
 new Player	CardData/DarksteelReactorTests.cs	3
-CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/DauthiVoidwalkerTests.cs	3
-new EventBus	CardData/DauthiVoidwalkerTests.cs	4
+CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/DauthiVoidwalkerTests.cs	2
+new EventBus	CardData/DauthiVoidwalkerTests.cs	3
 new Player	CardData/DauthiVoidwalkerTests.cs	2
-new ReplacementBus	CardData/DauthiVoidwalkerTests.cs	5
-new ZoneService	CardData/DauthiVoidwalkerTests.cs	4
+new ReplacementBus	CardData/DauthiVoidwalkerTests.cs	3
+new ZoneService	CardData/DauthiVoidwalkerTests.cs	3
 CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/DayOfJudgmentTests.cs	4
 new Player	CardData/DayOfJudgmentTests.cs	2
 CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/DaybreakCoronetTests.cs	4

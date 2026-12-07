@@ -104,10 +104,6 @@ public static class SeverancePriestFactory
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
 
-        // Shared closure: ETB writes (the exiled card + its owner), LTB reads.
-        ICard? exiled = null;
-        Player? exiledOwner = null;
-
         // ----------------------------------------------------------------
         // ETB triggered ability — CR 603.6a / CR 701.16 / CR 701.21.
         //   "When this creature enters, target opponent reveals their hand.
@@ -156,8 +152,8 @@ public static class SeverancePriestFactory
                     pick.SetZone(ZoneType.Exile);
                 }
 
-                exiled = pick;
-                exiledOwner = targetOpponent;
+                // CR 607.2a — linked to the leave ability.
+                ctx.RecordExiledWith(card, pick);
             });
 
         etbTrigger = new TriggeredAbility(
@@ -196,7 +192,10 @@ public static class SeverancePriestFactory
             $"{CardName}: exiled card's owner creates an X/X white Spirit token",
             rc =>
             {
-                if (exiled == null || exiledOwner == null) return;
+                // CR 607.2a — the card this object exiled, while it is in
+                // exile: nothing left there means no token.
+                var exiled = rc.ExiledWith(card).FirstOrDefault();
+                if (exiled?.Owner is not { } exiledOwner) return;
 
                 // CR 202.3 — X is the mana value of the exiled card. The card
                 // sits in exile, so its printed converted-mana-value is stable;

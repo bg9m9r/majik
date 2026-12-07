@@ -32,7 +32,7 @@ public class ChooseColorReplacementTests : IDisposable
     {
         var alice = new Player("Alice", 20);
         var land = new Land("Sunken Citadel") { Owner = alice, Zone = ZoneType.Hand };
-        var choice = new ColorChoice(ManaColor.White);
+        var choice = ColorChoice.Declare(land, ManaColor.White);
         var bus = new ReplacementBus();
         bus.Register(new ChooseColorReplacement(land, choice));
         return (alice, land, choice, bus);

@@ -37,6 +37,17 @@ internal sealed class LastKnownStore
 
     public ObjectSnapshot? LatestCast(Guid cardId) => _latestCast.GetValueOrDefault(cardId);
 
+    /// <summary>CR 732.1 — drop what was recorded of the card from
+    /// <paramref name="present"/> on: the objects a reversed attempt to cast
+    /// made, which never were.</summary>
+    public void ForgetFrom(ObjectRef present)
+    {
+        var made = _snapshots.Keys
+            .Where(r => r.CardId == present.CardId && r.Incarnation >= present.Incarnation)
+            .ToList();
+        foreach (var reference in made) _snapshots.Remove(reference);
+    }
+
     /// <summary>CR 732.1 — a reversed attempt to cast left no object behind.</summary>
     public void RestoreLatestCast(Guid cardId, ObjectSnapshot? latest)
     {
@@ -63,13 +74,16 @@ internal sealed class LastKnownStore
     /// <summary>The records of <paramref name="source"/> for a simulated copy of
     /// its game. A card the copy does not have (a token that has ceased to
     /// exist) has none.</summary>
-    public void CopyFrom(LastKnownStore source, IReadOnlyDictionary<Guid, ICard> cards)
+    public void CopyFrom(
+        LastKnownStore source,
+        IReadOnlyDictionary<Guid, ICard> cards,
+        IReadOnlyDictionary<Players.Player, Players.Player> players)
     {
         var copies = new Dictionary<ObjectSnapshot, ObjectSnapshot>(ReferenceEqualityComparer.Instance);
         foreach (var snapshot in source._snapshots.Values)
         {
             if (!cards.ContainsKey(snapshot.Ref.CardId)) continue;
-            var copy = snapshot.CopyFor(cards);
+            var copy = snapshot.CopyFor(cards, players);
             copies[snapshot] = copy;
             _snapshots[copy.Ref] = copy;
         }

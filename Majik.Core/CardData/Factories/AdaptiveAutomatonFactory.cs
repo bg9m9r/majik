@@ -73,15 +73,6 @@ public static class AdaptiveAutomatonFactory
     public const string CardName = "Adaptive Automaton";
     public const string Slug = "adaptive-automaton";
 
-    // Per-card chosen type — same ConditionalWeakTable pattern as
-    // MetallicMimicFactory / PlagueEngineerFactory. Keyed by the Creature
-    // instance so a flicker (which produces a new object) chooses again.
-    private static readonly
-        System.Runtime.CompilerServices.ConditionalWeakTable<Creature, ChoiceBox>
-        _chosenType = new();
-
-    private sealed class ChoiceBox { public CardSubtype Value; }
-
     /// <summary>
     /// Construct Adaptive Automaton with no live wiring and no as-enters choice
     /// resolved. Suitable for card-shape / dispatcher tests — the chosen-type
@@ -157,7 +148,7 @@ public static class AdaptiveAutomatonFactory
             // observationally equivalent in the current ETB pipeline (mirrors
             // Metallic Mimic / Engineered Plague / Cavern of Souls).
             var chosen = typeChooser(owner);
-            _chosenType.AddOrUpdate(card, new ChoiceBox { Value = chosen });
+            CreatureTypes.Write(card, chosen);
 
             if (continuousEffects != null)
             {
@@ -192,6 +183,6 @@ public static class AdaptiveAutomatonFactory
     public static CardSubtype? GetChosenType(Creature adaptiveAutomaton)
     {
         ArgumentNullException.ThrowIfNull(adaptiveAutomaton);
-        return _chosenType.TryGetValue(adaptiveAutomaton, out var box) ? box.Value : CreatureTypes.ChosenSubtypeFor(adaptiveAutomaton);
+        return CreatureTypes.WrittenOn(adaptiveAutomaton);
     }
 }

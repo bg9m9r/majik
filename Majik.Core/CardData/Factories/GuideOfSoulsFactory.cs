@@ -43,7 +43,7 @@ namespace Majik.Core.CardData.Factories;
 /// - <b>{E}{E} activated pump</b> (CR 602): a single
 ///   <see cref="ActivatedAbility"/> with one cost (the new
 ///   <see cref="PayEnergyCost"/> for 2 energy — sibling of
-///   <see cref="RemoveVoidCounterCost"/> and
+///   <see cref="SacrificeAClueCost"/>-style costs and
 ///   <see cref="SacrificeAClueCost"/>; private to this factory
 ///   because Aether Hub's mana-ability path uses
 ///   <see cref="ManaAbility"/>'s <c>additionalCostPayer</c> hook
@@ -174,7 +174,7 @@ public static class GuideOfSoulsFactory
         //   "Pay {E}{E}: Target creature gains flying and gets +1/+1
         //    until end of turn."
         //
-        // Cost: PayEnergyCost(2) — sibling of RemoveVoidCounterCost /
+        // Cost: PayEnergyCost(2) — sibling of
         // SacrificeAClueCost. Resolution-side body reads the chosen
         // target, validates it's still on the battlefield (CR 608.2b),
         // and registers two EOT-scoped continuous effects against the
@@ -242,7 +242,7 @@ public static class GuideOfSoulsFactory
 /// <summary>
 /// Activation cost that spends N energy from the activating player's
 /// player-scoped <see cref="Player.EnergyCounters"/> ledger (CR 106.13).
-/// Sibling of <see cref="RemoveVoidCounterCost"/> /
+/// Sibling of
 /// <see cref="SacrificeAClueCost"/> — kept private-to-Guide for now
 /// because Aether Hub's mana ability uses
 /// <see cref="ManaAbility"/>'s inline <c>additionalCostPayer</c> rather

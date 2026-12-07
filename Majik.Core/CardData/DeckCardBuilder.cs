@@ -438,11 +438,11 @@ public static class DeckCardBuilder
 
         // CR 614.12 — "as this enters, choose a color" for the NON-LAND members
         // of the family (Coldsteel Heart's artifact, Utopia Sprawl's Aura). Their
-        // [CardName] factory stashed a ColorChoice holder in ColorChoiceRegistry;
+        // [CardName] factory declared a ColorChoice;
         // register the agent-prompting ChooseColorReplacement so the controller
         // picks a colour as the permanent enters and the dynamic mana ability /
         // trigger reads that pick (the land members use ChooseColorLandBinder from
-        // the binder chain). No-op when no holder was stashed.
+        // the binder chain). No-op when none was declared.
         ChooseColorPermanentBinder.Bind(card, replacements);
 
         // CR 614.1a — "If a(n) ... would be put into a graveyard ..., exile it

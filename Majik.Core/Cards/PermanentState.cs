@@ -39,11 +39,6 @@ public sealed class PermanentState
     /// <summary>The permanents attached to it.</summary>
     public IReadOnlyList<Permanent> Attachments => AttachmentList.AsReadOnly();
 
-    internal List<ICard> ImprintedList { get; private set; } = new();
-
-    /// <summary>CR 607.2a / 702.49 — cards exiled "with" it.</summary>
-    public IReadOnlyList<ICard> ImprintedCards => ImprintedList.AsReadOnly();
-
     /// <summary>CR 120.6 — damage marked on it.</summary>
     public int MarkedDamage { get; internal set; }
 
@@ -88,8 +83,7 @@ public sealed class PermanentState
     internal bool LeftWithBackFaceUp { get; set; }
 
     /// <summary>A copy for a simulated game. The attachment links are re-made
-    /// against the copied cards (<see cref="Permanent.RelinkReferences"/>);
-    /// imprinted cards are not carried.</summary>
+    /// against the copied cards (<see cref="Permanent.RelinkReferences"/>).</summary>
     internal PermanentState CopyFor(Permanent? owner)
     {
         var copy = (PermanentState)MemberwiseClone();
@@ -97,7 +91,6 @@ public sealed class PermanentState
         copy.Counters.OnMutated = () => owner?.ActiveEffects?.BumpGeneration();
         copy.AttachedTo = null;
         copy.AttachmentList = new();
-        copy.ImprintedList = new();
         return copy;
     }
 
@@ -111,11 +104,6 @@ public sealed class PermanentState
         foreach (var attached in source.AttachmentList)
         {
             if (cards.TryGetValue(attached.InstanceId, out var card)) AttachmentList.Add((Permanent)card);
-        }
-
-        foreach (var imprinted in source.ImprintedList)
-        {
-            if (cards.TryGetValue(imprinted.InstanceId, out var card)) ImprintedList.Add(card);
         }
     }
 }

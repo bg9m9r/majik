@@ -560,7 +560,7 @@ LivingEnd	sideboard	Mystic Snake	1	works
 LivingEnd	sideboard	Subtlety	2	works	
 MonoBlackMidrange	main	Boggart Trawler	4	cannot tell	line 1 (no oracle text in the card data)
 MonoBlackMidrange	main	Castle Locthwain	3	works	
-MonoBlackMidrange	main	Dauthi Voidwalker	2	cannot tell	line 1 Shadow; line 2 If a card would be put into an opponent's graveyard from ...; line 3 {T}, Sacrifice this creature: Choose an exiled card an op...
+MonoBlackMidrange	main	Dauthi Voidwalker	2	missing ability	line 3 {T}, Sacrifice this creature: Choose an exiled card an op...
 MonoBlackMidrange	main	Fatal Push	4	works	
 MonoBlackMidrange	main	Fell the Profane	4	cannot tell	line 1 (no oracle text in the card data)
 MonoBlackMidrange	main	Force of Despair	3	cast changes nothing	resolved with no change to the game

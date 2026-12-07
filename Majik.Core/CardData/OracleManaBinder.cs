@@ -30,30 +30,6 @@ public static class OracleManaBinder
     private static IReadOnlyDictionary<CardSubtype, string> BasicLandColors
         => BasicLandManaColors.Map;
 
-    // CR 614.12 — per-land "as it enters, choose a color" holder. Keyed off
-    // the land so the synthesized chosen-colour ManaAbility (which reads the
-    // holder at activation) and the ETB ChooseColorReplacement (which stamps
-    // it as the land enters) share one instance without a public mutable
-    // property on Land. ConditionalWeakTable mirrors UnclaimedTerritory's
-    // chosen-creature-type idiom; entries are GC'd with the land.
-    private static readonly
-        System.Runtime.CompilerServices.ConditionalWeakTable<Land, ColorChoice>
-        _chosenColors = new();
-
-    /// <summary>
-    /// CR 614.12 — the <see cref="ColorChoice"/> a "choose a color" land
-    /// (Sunken Citadel, Temple of the Dragon Queen) created when its mana
-    /// abilities were bound, or <c>null</c> for any other land. The
-    /// binder-chain ETB choose-color replacement (registered in
-    /// <see cref="ScryfallCardFactory"/>) looks this up to wire the agent
-    /// prompt that stamps the chosen colour.
-    /// </summary>
-    public static ColorChoice? GetColorChoice(Land land)
-    {
-        ArgumentNullException.ThrowIfNull(land);
-        return _chosenColors.TryGetValue(land, out var choice) ? choice : null;
-    }
-
     // A quoted ability a card GRANTS to OTHER objects via an anthem: the
     // grammar is "<other objects> have \"…\"" (CR 613.1f / 702.49), e.g. Joraga
     // Treespeaker's LEVEL 5+ "Elves you control have \"{T}: Add {G}{G}.\"". The
@@ -792,8 +768,8 @@ public static class OracleManaBinder
     /// <summary>
     /// Wire the "{T}: Add one mana of the chosen color" cycle (Sunken Citadel /
     /// Temple of the Dragon Queen — CR 614.12). Creates one shared
-    /// <see cref="ColorChoice"/> holder (retrievable via
-    /// <see cref="GetColorChoice"/>) and a single dynamic-output
+    /// <see cref="ColorChoice"/> on the card (<see cref="ColorChoice.Of"/>)
+    /// and a single dynamic-output
     /// <see cref="ManaAbility"/> whose generator reads it, so exactly the SINGLE
     /// chosen colour is producible — the printed restriction, not the old
     /// over-permissive five-WUBRG binding. The colour is decided "as it enters"
@@ -808,14 +784,11 @@ public static class OracleManaBinder
     /// </summary>
     private static void BindChosenColorLand(Land land, string text, Player controller)
     {
-        // CR 614.12 — one shared per-land choice holder. Seeded to a
-        // deterministic default (White) so a pre-ETB / no-agent activation
-        // produces exactly ONE colour (strictly narrower than the old
-        // over-permissive five-WUBRG binding); the ETB ChooseColorReplacement
-        // (registered in ScryfallCardFactory) stamps the agent's real pick as
+        // CR 614.12 — a deterministic default (White) so a no-agent activation
+        // produces exactly ONE colour; the ETB ChooseColorReplacement
+        // (registered in ScryfallCardFactory) writes the agent's real pick as
         // the land enters, and these dynamic abilities then produce it.
-        var choice = new ColorChoice(ManaColor.White);
-        _chosenColors.AddOrUpdate(land, choice);
+        var choice = ColorChoice.Declare(land, ManaColor.White);
 
         // "{T}: Add one mana of the chosen color." — a single dynamic-output
         // ManaAbility reading the holder (CR 605.1a). The printed seed (the

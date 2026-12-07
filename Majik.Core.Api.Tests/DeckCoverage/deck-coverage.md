@@ -37,7 +37,7 @@ Per-card details: `deck-coverage.tsv`; per-line details: `card-lines.tsv`.
 | Grixis Reanimator | 28 | 24 | 2 | 2 | no |
 | Gruul Broodscale | 28 | 21 | 2 | 5 | no |
 | Living End | 31 | 26 | 1 | 4 | no |
-| Mono-Black Midrange | 21 | 10 | 3 | 8 | no |
+| Mono-Black Midrange | 21 | 10 | 4 | 7 | no |
 | Neobrand | 28 | 18 | 4 | 6 | no |
 | Prowess | 28 | 20 | 5 | 3 | no |
 | Rhinos | 31 | 25 | 2 | 4 | no |

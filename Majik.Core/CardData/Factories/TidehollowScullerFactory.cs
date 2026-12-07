@@ -107,10 +107,6 @@ public static class TidehollowScullerFactory
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
 
-        // Shared closure: ETB writes (the exiled card + its owner), LTB reads.
-        ICard? exiled = null;
-        Player? exiledOwner = null;
-
         // ----------------------------------------------------------------
         // ETB triggered ability — CR 603.6a / CR 701.16 / CR 701.21.
         //   "When this creature enters, target opponent reveals their hand
@@ -159,8 +155,8 @@ public static class TidehollowScullerFactory
                     pick.SetZone(ZoneType.Exile);
                 }
 
-                exiled = pick;
-                exiledOwner = targetOpponent;
+                // CR 607.2a — linked to the leave ability.
+                ctx.RecordExiledWith(card, pick);
             });
 
         etbTrigger = new TriggeredAbility(
@@ -194,13 +190,14 @@ public static class TidehollowScullerFactory
             (e, _) => ReferenceEquals(e.Card, card)
                       && e.FromZone == ZoneType.Battlefield);
 
-        var ltbEffect = new Effect(
+        var ltbEffect = Effect.WithContext(
             $"{CardName}: return the exiled card to its owner's hand",
-            () =>
+            rc =>
             {
-                if (exiled == null || exiledOwner == null) return;
-                // CR 400.7 — if the exiled card has since left exile, skip.
-                if (exiled.Zone != ZoneType.Exile) return;
+                // CR 607.2a — the card this object exiled, if it is still
+                // there (CR 400.7).
+                var exiled = rc.ExiledWith(card).FirstOrDefault();
+                if (exiled?.Owner is not { } exiledOwner) return;
 
                 exiledOwner.Zones.Exile.RemoveCard(exiled);
                 exiledOwner.Zones.Hand.AddCard(exiled);

@@ -41,6 +41,9 @@ public sealed class Game
     /// <summary>CR 603.10a / 608.2h — the last known information of this game.</summary>
     internal LastKnownStore Memory { get; } = new();
 
+    /// <summary>CR 607.2a — which cards each object of this game has exiled.</summary>
+    internal ExileLinks ExileLinks { get; } = new();
+
     private IDeterministicIdSource? _idSource;
     private bool _hasStartingPosition;
 
@@ -250,6 +253,13 @@ public sealed class Game
         TryGet(reference) is { } card ? new CurrentObjectView(card) : LastKnown(reference);
 
     /// <summary>
+    /// CR 607.2a — the cards exiled with the object <paramref name="source"/>
+    /// names that are still there. They stay linked to that object, never to a
+    /// later object of the same card (CR 400.7).
+    /// </summary>
+    public IReadOnlyList<ICard> ExiledWith(ObjectRef source) => ExileLinks.Of(source);
+
+    /// <summary>
     /// CR 608.2h — drop the last known information nothing can ask for any more:
     /// of every object that no spell or ability on the stack, trigger waiting for
     /// it, delayed trigger or continuous effect refers to. Done as a turn begins,
@@ -261,7 +271,10 @@ public sealed class Game
             .Concat(Services.Triggers.WaitingOrDelayed)
             .Concat(Services.Effects.RegisteredEffects)
             .OfType<IHoldsObjects>();
-        Memory.KeepOnly(holders.SelectMany(h => h.HeldObjects).ToHashSet());
+        var held = holders.SelectMany(h => h.HeldObjects).ToHashSet();
+        Memory.KeepOnly(held);
+        // A link nothing can read any more goes with it.
+        ExileLinks.Prune(source => held.Contains(source) || TryGet(source) is not null);
     }
 
     /// <summary>How many objects' last known information is being kept.</summary>

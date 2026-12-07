@@ -26,6 +26,9 @@ public interface IObjectView
     /// <summary>CR 400.7d — how the spell was cast that the object is, or came
     /// from.</summary>
     internal CastStamps Cast { get; }
+
+    /// <summary>CR 614.12 — what was chosen as it entered.</summary>
+    internal ChoiceSlots Choices { get; }
 }
 
 /// <summary>
@@ -38,8 +41,9 @@ public sealed class ObjectSnapshot : IObjectView
 {
     private readonly Card _card;
     private readonly CastStamps _cast;
+    private readonly ChoiceSlots _choices;
 
-    internal ObjectSnapshot(ObjectRef reference, Card card, ZoneType zone, ZoneType to, PermanentState? status, CastStamps? cast)
+    internal ObjectSnapshot(ObjectRef reference, Card card, ZoneType zone, ZoneType to, PermanentState? status, CastStamps? cast, ChoiceSlots? choices)
     {
         Ref = reference;
         _card = card;
@@ -47,6 +51,7 @@ public sealed class ObjectSnapshot : IObjectView
         MovedTo = to;
         Status = status ?? new PermanentState(owner: null);
         _cast = cast ?? new CastStamps();
+        _choices = choices ?? new ChoiceSlots();
     }
 
     /// <summary>The object this is the information of.</summary>
@@ -65,14 +70,19 @@ public sealed class ObjectSnapshot : IObjectView
 
     CastStamps IObjectView.Cast => _cast;
 
+    ChoiceSlots IObjectView.Choices => _choices;
+
     /// <summary>The same record for a simulated copy of the game, its cards
     /// those of the copy.</summary>
-    internal ObjectSnapshot CopyFor(IReadOnlyDictionary<Guid, ICard> cards)
+    internal ObjectSnapshot CopyFor(
+        IReadOnlyDictionary<Guid, ICard> cards, IReadOnlyDictionary<Players.Player, Players.Player> players)
     {
         var card = (Card)cards[Ref.CardId];
         var status = Status.CopyFor(card as Permanent);
         status.RelinkFrom(Status, cards);
-        return new ObjectSnapshot(Ref, card, Zone, MovedTo, status, _cast.Copy());
+        var choices = _choices.Copy();
+        if (choices.Player is { } chosen && players.TryGetValue(chosen, out var cloned)) choices.Player = cloned;
+        return new ObjectSnapshot(Ref, card, Zone, MovedTo, status, _cast.Copy(), choices);
     }
 }
 
@@ -86,6 +96,8 @@ internal sealed class CurrentObjectView(Card card) : IObjectView
     public int Toughness => ToughnessOf(card);
 
     CastStamps IObjectView.Cast => card.CastOfThisObject;
+
+    ChoiceSlots IObjectView.Choices => card.ChoicesMade ?? new ChoiceSlots();
 
     internal static int PowerOf(Card card) => card is Permanent p ? p.GetEffectivePower() : 0;
 
@@ -113,6 +125,9 @@ internal sealed class UnnamedObjectView(Card card) : IObjectView
             ? null
             : (card.Memory?.LatestCast(card.InstanceId) as IObjectView)?.Cast)
         ?? card.CastOfThisObject;
+
+    ChoiceSlots IObjectView.Choices =>
+        (Permanent as IObjectView)?.Choices ?? card.ChoicesMade ?? new ChoiceSlots();
 }
 
 internal static class ObjectViews

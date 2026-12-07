@@ -65,7 +65,7 @@ public class DiamondMareFactoryTests
 
         // CR 614.12 — the choose-a-color holder must be discoverable by
         // ChooseColorPermanentBinder so the routed build can prompt the agent.
-        ColorChoiceRegistry.Get(mare).Should().NotBeNull();
+        ColorChoice.Of(mare).Should().NotBeNull();
     }
 
     [Fact]
@@ -141,7 +141,7 @@ public class DiamondMareFactoryTests
 
         // Seed Red, then the ETB overlay stamps Green (the agent's real pick).
         var mare = DiamondMareFactory.Create(_alice, ManaColor.Red, triggers);
-        ColorChoiceRegistry.Get(mare)!.Choose(ManaColor.Green);
+        ColorChoice.Of(mare)!.Choose(ManaColor.Green);
         _alice.Zones.Battlefield.AddCard(mare);
         mare.SetZone(ZoneType.Battlefield);
 

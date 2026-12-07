@@ -125,9 +125,7 @@ public class BomatCourierFactoryTests
         top.Zone.Should().Be(ZoneType.Exile);
         _alice.Zones.Exile.GetCards().Should().Contain(top);
 
-        var state = BomatCourierFactory.GetState(rig.Courier);
-        state.Should().NotBeNull();
-        state!.ExiledWith.Should().Contain(top);
+        rig.Courier.CardsExiledWithThis.Should().Contain(top);
     }
 
     [Fact]
@@ -145,7 +143,7 @@ public class BomatCourierFactoryTests
 
         rig.Stack.IsEmpty.Should().BeTrue();
         top.Zone.Should().Be(ZoneType.Library);
-        BomatCourierFactory.GetState(rig.Courier)!.ExiledWith.Should().BeEmpty();
+        rig.Courier.CardsExiledWithThis.Should().BeEmpty();
     }
 
     [Fact]
@@ -158,8 +156,9 @@ public class BomatCourierFactoryTests
         _game.Place(_alice, c1, ZoneType.Exile);
         var c2 = new Artifact("Exiled Two", "{0}") { Owner = _alice, Controller = _alice };
         _game.Place(_alice, c2, ZoneType.Exile);
-        BomatCourierFactory.GetState(rig.Courier)!.AddExiledWith(c1);
-        BomatCourierFactory.GetState(rig.Courier)!.AddExiledWith(c2);
+        var courierOnTheBattlefield = rig.Courier.Ref;
+        rig.Courier.RecordExiledBy(courierOnTheBattlefield, c1);
+        rig.Courier.RecordExiledBy(courierOnTheBattlefield, c2);
 
         // A card in hand that the discard cost should toss.
         var handCard = new Artifact("Hand Card", "{0}") { Owner = _alice, Controller = _alice };
@@ -191,8 +190,8 @@ public class BomatCourierFactoryTests
         _alice.Zones.Hand.GetCards().Should().Contain(c1);
         _alice.Zones.Hand.GetCards().Should().Contain(c2);
 
-        // Ledger consumed.
-        BomatCourierFactory.GetState(rig.Courier)!.ExiledWith.Should().BeEmpty();
+        // Nothing is left exiled with the sacrificed Courier.
+        rig.Courier.ExiledBy(courierOnTheBattlefield).Should().BeEmpty();
     }
 
     [Fact]
@@ -203,7 +202,7 @@ public class BomatCourierFactoryTests
         // A card owned by Bob exiled with Alice's Courier returns to Bob.
         var bobsCard = new Artifact("Bob's Thing", "{0}") { Owner = _bob, Controller = _bob };
         _game.Place(_bob, bobsCard, ZoneType.Exile);
-        BomatCourierFactory.GetState(rig.Courier)!.AddExiledWith(bobsCard);
+        rig.Courier.RecordExiledBy(rig.Courier.Ref, bobsCard);
 
         var ability = rig.Courier.Abilities.OfType<ActivatedAbility>().Single();
         foreach (var eff in ability.Effects) eff.Execute();

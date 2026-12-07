@@ -66,15 +66,6 @@ public static class PatchworkBannerFactory
     public const string CardName = "Patchwork Banner";
     public const string Slug = "patchwork-banner";
 
-    // Per-card chosen type — same ConditionalWeakTable pattern as
-    // AdaptiveAutomatonFactory. Keyed by the Artifact instance so a flicker
-    // (which produces a new object) chooses again.
-    private static readonly
-        System.Runtime.CompilerServices.ConditionalWeakTable<Artifact, ChoiceBox>
-        _chosenType = new();
-
-    private sealed class ChoiceBox { public CardSubtype Value; }
-
     /// <summary>
     /// Construct Patchwork Banner with no live wiring and no as-enters choice
     /// resolved. Suitable for card-shape / dispatcher tests — the chosen-type
@@ -142,7 +133,7 @@ public static class PatchworkBannerFactory
             // observationally equivalent in the current ETB pipeline (mirrors
             // Adaptive Automaton / Cavern of Souls / Metallic Mimic).
             var chosen = typeChooser(owner);
-            _chosenType.AddOrUpdate(card, new ChoiceBox { Value = chosen });
+            CreatureTypes.Write(card, chosen);
 
             if (continuousEffects != null)
             {
@@ -174,6 +165,6 @@ public static class PatchworkBannerFactory
     public static CardSubtype? GetChosenType(Artifact patchworkBanner)
     {
         ArgumentNullException.ThrowIfNull(patchworkBanner);
-        return _chosenType.TryGetValue(patchworkBanner, out var box) ? box.Value : CreatureTypes.ChosenSubtypeFor(patchworkBanner);
+        return CreatureTypes.WrittenOn(patchworkBanner);
     }
 }

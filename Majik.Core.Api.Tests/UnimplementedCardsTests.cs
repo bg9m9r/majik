@@ -250,6 +250,7 @@ public class UnimplementedCardsTests
     private static readonly string[] CoverageCannotSeeTheEffect =
     [
         "Artist's Talent",       // class levels: the probe does not read a level (#3689)
+        "Dauthi Voidwalker",     // plays an exiled card with a void counter: none in the position (real game: ObjectChoicesAndExileLinksTests)
         "Dalkovan Encampment",   // a delayed "whenever you attack this turn" trigger: no attack in the position
         "Force of Despair",      // destroys creatures that entered this turn: none did in the position
         "Isochron Scepter",      // copies the imprinted card: nothing imprinted in the position

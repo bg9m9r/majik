@@ -29,8 +29,8 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// "As this creature enters, choose a color." (CR 614.12) selects the colour
 /// the cast trigger keys off. The choice isn't known when the card is built, so
-/// the factory stashes a shared <see cref="ColorChoice"/> holder in
-/// <see cref="ColorChoiceRegistry"/> (seeded White) and the cast trigger reads
+/// the factory declares a <see cref="ColorChoice"/> on the card (White until
+/// chosen) and the cast trigger reads
 /// it LIVE at trigger time. On the routed production build the overlay
 /// <see cref="ChooseColorPermanentBinder"/> finds that holder and registers an
 /// agent-prompting <see cref="Majik.Core.Effects.ChooseColorReplacement"/> that
@@ -115,8 +115,7 @@ public static class DiamondMareFactory
         // colour. The cast trigger reads it LIVE, and the overlay
         // ChooseColorReplacement stamps the agent's pick onto it as the creature
         // enters. Stashed so ChooseColorPermanentBinder can find it.
-        var choice = new ColorChoice(chosenColor);
-        ColorChoiceRegistry.Set(card, choice);
+        var choice = ColorChoice.Declare(card, chosenColor);
 
         // ----------------------------------------------------------------
         // "Whenever you cast a spell of the chosen color, you gain 1 life."

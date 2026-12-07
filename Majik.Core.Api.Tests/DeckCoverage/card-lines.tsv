@@ -132,9 +132,9 @@ Damping Sphere	1	Static	cannot tell	no object of its shape; left over: 1 other, 
 Damping Sphere	2	Static	cannot tell	no object of its shape; left over: 1 other, 2 event handlers	Each spell a player casts costs {1} more to cast for each other spell that player has cast this turn.
 Darkslick Shores	1	Static	present	entered tapped (Alice has many lands)	This land enters tapped unless you control two or fewer other lands.
 Darkslick Shores	2	Mana	present	mana ability	{T}: Add {U} or {B}.
-Dauthi Voidwalker	1	Static	cannot tell	no object of its shape; left over: 3 event handlers	Shadow
-Dauthi Voidwalker	2	Static	cannot tell	no object of its shape; left over: 3 event handlers	If a card would be put into an opponent's graveyard from anywhere, instead exile it with a void counter on it.
-Dauthi Voidwalker	3	Activated	cannot tell	activated: not offered, even with mana for its cost in Alice's pool	{T}, Sacrifice this creature: Choose an exiled card an opponent owns with a void counter on it. You may play it this turn without paying its mana cost.
+Dauthi Voidwalker	1	Static	cannot tell	no object of its shape; left over: 2 event handlers	Shadow
+Dauthi Voidwalker	2	Static	cannot tell	no object of its shape; left over: 2 event handlers	If a card would be put into an opponent's graveyard from anywhere, instead exile it with a void counter on it.
+Dauthi Voidwalker	3	Activated	absent	activated: resolved with no change	{T}, Sacrifice this creature: Choose an exiled card an opponent owns with a void counter on it. You may play it this turn without paying its mana cost.
 Deflecting Palm	1	SpellText	judged by the cast	spell text: judged by the cast	The next time a source of your choice would deal damage to you this turn, prevent that damage. If damage is prevented this way, Deflecting Palm deals that much damage to that source's controller.
 Delighted Halfling	1	Mana	present	mana ability	{T}: Add {C}.
 Delighted Halfling	2	Mana	present	mana ability	{T}: Add one mana of any color. Spend this mana only to cast a legendary spell, and that spell can't be countered.
