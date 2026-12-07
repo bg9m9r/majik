@@ -73,6 +73,7 @@ public class KarnScionOfUrzaTests
         _alice.Zones.Library.AddCard(filler);     // index 2 — bottom
 
         var karn = KarnScionOfUrzaFactory.Create(_alice);
+        _alice.Zones.Battlefield.AddCard(karn);
         var plus1 = karn.Abilities.OfType<LoyaltyAbility>()
             .Single(a => a.LoyaltyChange == +1);
         plus1.Activate();
@@ -100,6 +101,7 @@ public class KarnScionOfUrzaTests
         _alice.Zones.Library.AddCard(loneCard);
 
         var karn = KarnScionOfUrzaFactory.Create(_alice);
+        _alice.Zones.Battlefield.AddCard(karn);
         var plus1 = karn.Abilities.OfType<LoyaltyAbility>()
             .Single(a => a.LoyaltyChange == +1);
         plus1.Activate();
@@ -113,6 +115,7 @@ public class KarnScionOfUrzaTests
     public void KarnScionOfUrza_Minus2_SpawnsConstructArtifactCreatureToken()
     {
         var karn = KarnScionOfUrzaFactory.Create(_alice);
+        _alice.Zones.Battlefield.AddCard(karn);
         var minus2 = karn.Abilities.OfType<LoyaltyAbility>()
             .Single(a => a.LoyaltyChange == -2);
         minus2.Activate();

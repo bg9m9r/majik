@@ -450,13 +450,9 @@ public static class StateSnapshotter
     {
         var all = perm.Counters.All;
 
-        // CR 306.5b — a planeswalker's loyalty lives in a dedicated field
-        // (Planeswalker.Loyalty / Permanent.GetEffectiveLoyalty), NOT in the
-        // generic Counters collection. The portal renders a "Loyalty" pip from
-        // this counters map, so project the effective loyalty into it under the
-        // "Loyalty" key. Positive loyalty only (a 0-loyalty walker is about to
-        // die to the SBA; a negative value is impossible). This is purely a
-        // client surface — the authoritative loyalty stays on the field.
+        // CR 306.5c — loyalty is the loyalty counters, so it is already in the
+        // bag; the effective loyalty is written under the "Loyalty" key too so
+        // the client's pip reads one value for every planeswalker shape.
         var effectiveLoyalty = perm.IsEffectivePlaneswalker()
             ? perm.GetEffectiveLoyalty()
             : null;
