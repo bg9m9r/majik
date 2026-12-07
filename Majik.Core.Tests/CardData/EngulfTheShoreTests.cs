@@ -6,6 +6,7 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -44,8 +45,9 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class EngulfTheShoreTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     // -----------------------------------------------------------------------
     // Identity + dispatch
@@ -54,7 +56,7 @@ public class EngulfTheShoreTests
     [Fact]
     public void EngulfTheShore_IsInstant_AtCost3U()
     {
-        var card = EngulfTheShoreFactory.Create(_alice);
+        var card = (Instant)_game.Game.CreateCard(_alice, "Engulf the Shore");
 
         card.Name.Should().Be("Engulf the Shore");
         card.ManaCost.Should().Be("{3}{U}");
@@ -134,14 +136,12 @@ public class EngulfTheShoreTests
         var artifact = new Artifact("Sol Ring", "{1}");
         artifact.SetOwner(_bob);
         artifact.SetController(_bob);
-        _bob.Zones.Battlefield.AddCard(artifact);
-        artifact.SetZone(ZoneType.Battlefield);
+        _game.Place(_bob, artifact);
 
         var land = new Land("Forest", subtypes: new[] { CardSubtype.Forest });
         land.SetOwner(_bob);
         land.SetController(_bob);
-        _bob.Zones.Battlefield.AddCard(land);
-        land.SetZone(ZoneType.Battlefield);
+        _game.Place(_bob, land);
 
         Resolve(caster: _alice);
 
@@ -177,26 +177,24 @@ public class EngulfTheShoreTests
         foreach (var fx in effects) fx.Execute();
     }
 
-    private static void AddIslands(Player owner, int count)
+    private void AddIslands(Player owner, int count)
     {
         for (var i = 0; i < count; i++)
         {
             var island = new Land("Island", subtypes: new[] { CardSubtype.Island });
             island.SetOwner(owner);
             island.SetController(owner);
-            owner.Zones.Battlefield.AddCard(island);
-            island.SetZone(ZoneType.Battlefield);
+            _game.Place(owner, island);
         }
     }
 
-    private static Creature NewCreature(
+    private Creature NewCreature(
         Player owner, string name, string cost, int power, int toughness)
     {
         var c = new Creature(name, cost, power, toughness);
         c.SetOwner(owner);
         c.SetController(owner);
-        owner.Zones.Battlefield.AddCard(c);
-        c.SetZone(ZoneType.Battlefield);
+        _game.Place(owner, c);
         return c;
     }
 }

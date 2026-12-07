@@ -72,18 +72,18 @@ internal sealed class LastKnownStore
     }
 
     /// <summary>The records of <paramref name="source"/> for a simulated copy of
-    /// its game. A card the copy does not have (a token that has ceased to
-    /// exist) has none.</summary>
+    /// its game, each of the copy's own object (<paramref name="copyOf"/>): a
+    /// record of an object in no zone (a face-down permanent that died, a token
+    /// that has ceased to exist) is of the copy's object for it.</summary>
     public void CopyFrom(
         LastKnownStore source,
-        IReadOnlyDictionary<Guid, ICard> cards,
+        Func<Card, Card> copyOf,
         IReadOnlyDictionary<Players.Player, Players.Player> players)
     {
         var copies = new Dictionary<ObjectSnapshot, ObjectSnapshot>(ReferenceEqualityComparer.Instance);
         foreach (var snapshot in source._snapshots.Values)
         {
-            if (!cards.ContainsKey(snapshot.Ref.CardId)) continue;
-            var copy = snapshot.CopyFor(cards, players);
+            var copy = snapshot.CopyFor(copyOf, players);
             copies[snapshot] = copy;
             _snapshots[copy.Ref] = copy;
         }

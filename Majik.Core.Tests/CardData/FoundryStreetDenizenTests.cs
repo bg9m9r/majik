@@ -10,6 +10,7 @@ using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
 using Creature = Majik.Core.Cards.Creature;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -33,8 +34,9 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class FoundryStreetDenizenTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     // -----------------------------------------------------------------------
     // Identity + dispatch
@@ -43,7 +45,7 @@ public class FoundryStreetDenizenTests
     [Fact]
     public void FoundryStreetDenizen_Identity()
     {
-        var d = FoundryStreetDenizenFactory.Create(_alice);
+        var d = (Creature)_game.Game.CreateCard(_alice, "Foundry Street Denizen");
 
         d.Name.Should().Be("Foundry Street Denizen");
         d.ManaCost.Should().Be("{R}");
@@ -73,7 +75,7 @@ public class FoundryStreetDenizenTests
     [Fact]
     public void FoundryStreetDenizen_Trigger_HasBattlefieldActiveZone()
     {
-        var d = FoundryStreetDenizenFactory.Create(_alice);
+        var d = (Creature)_game.Game.CreateCard(_alice, "Foundry Street Denizen");
         var t = d.Abilities.OfType<TriggeredAbility>().Single();
 
         t.ActiveZones.Should().Contain(ZoneType.Battlefield,
@@ -87,9 +89,8 @@ public class FoundryStreetDenizenTests
     [Fact]
     public void Trigger_AnotherRedCreatureEntersUnderControl_Matches()
     {
-        var d = FoundryStreetDenizenFactory.Create(_alice);
-        _alice.Zones.Battlefield.AddCard(d);
-        d.SetZone(ZoneType.Battlefield);
+        var d = (Creature)_game.Game.CreateCard(_alice, "Foundry Street Denizen");
+        _game.Place(_alice, d);
 
         var goblin = new Creature("Mogg Fanatic", "{R}", 1, 1,
             subtypes: new[] { CardSubtype.Goblin });
@@ -110,7 +111,7 @@ public class FoundryStreetDenizenTests
     {
         // "Another" — Denizen's own ETB doesn't fire its own trigger
         // (CR 109.5).
-        var d = FoundryStreetDenizenFactory.Create(_alice);
+        var d = (Creature)_game.Game.CreateCard(_alice, "Foundry Street Denizen");
 
         var trigger = d.Abilities.OfType<TriggeredAbility>().Single();
         var evt = new CardMovedEvent(
@@ -125,9 +126,8 @@ public class FoundryStreetDenizenTests
     [Fact]
     public void Trigger_NonRedCreatureEnters_DoesNotMatch()
     {
-        var d = FoundryStreetDenizenFactory.Create(_alice);
-        _alice.Zones.Battlefield.AddCard(d);
-        d.SetZone(ZoneType.Battlefield);
+        var d = (Creature)_game.Game.CreateCard(_alice, "Foundry Street Denizen");
+        _game.Place(_alice, d);
 
         var bear = new Creature("Grizzly Bears", "{1}{G}", 2, 2);
         bear.SetOwner(_alice);
@@ -149,9 +149,8 @@ public class FoundryStreetDenizenTests
         // A non-creature red permanent (e.g. red artifact / enchantment in
         // theory) shouldn't fire the trigger — it requires the entering
         // card to be a creature.
-        var d = FoundryStreetDenizenFactory.Create(_alice);
-        _alice.Zones.Battlefield.AddCard(d);
-        d.SetZone(ZoneType.Battlefield);
+        var d = (Creature)_game.Game.CreateCard(_alice, "Foundry Street Denizen");
+        _game.Place(_alice, d);
 
         var redArtifact = new Artifact("Red Trinket", "{R}");
         redArtifact.SetOwner(_alice);
@@ -170,9 +169,8 @@ public class FoundryStreetDenizenTests
     [Fact]
     public void Trigger_OpponentRedCreatureEnters_DoesNotMatch()
     {
-        var d = FoundryStreetDenizenFactory.Create(_alice);
-        _alice.Zones.Battlefield.AddCard(d);
-        d.SetZone(ZoneType.Battlefield);
+        var d = (Creature)_game.Game.CreateCard(_alice, "Foundry Street Denizen");
+        _game.Place(_alice, d);
 
         var oppGoblin = new Creature("Mogg Fanatic", "{R}", 1, 1,
             subtypes: new[] { CardSubtype.Goblin });
@@ -194,13 +192,10 @@ public class FoundryStreetDenizenTests
     // -----------------------------------------------------------------------
 
     [Fact]
-    public void TriggerEffect_RegistersPumpUntilEndOfTurn_BumpsPower()
+    public async Task TriggerEffect_RegistersPumpUntilEndOfTurn_BumpsPower()
     {
-        var effects = new ContinuousEffectsService();
-        var d = FoundryStreetDenizenFactory.Create(
-            _alice, eventBus: null, triggers: null, effects: effects);
-        _alice.Zones.Battlefield.AddCard(d);
-        d.SetZone(ZoneType.Battlefield);
+        var d = (Creature)_game.Game.CreateCard(_alice, "Foundry Street Denizen");
+        _game.Place(_alice, d);
 
         // Base 1/1 before the pump resolves — Power read goes through
         // ActiveEffects which has no pumps yet.
@@ -208,7 +203,7 @@ public class FoundryStreetDenizenTests
         d.Toughness.Should().Be(1);
 
         var trigger = d.Abilities.OfType<TriggeredAbility>().Single();
-        foreach (var e in trigger.Effects) e.Execute();
+        await trigger.ResolveAsync(agent: null, game: _game.Context(_alice));
 
         // CR 613.1f Layer 7c — +1/+0 layered onto base power.
         d.Power.Should().Be(2, "Denizen is 2/1 after one red-creature ETB pump");
@@ -220,9 +215,10 @@ public class FoundryStreetDenizenTests
     {
         // Shape-only path — pump silently skipped, no exception, no
         // mutation. Power read falls back to BasePower (no ActiveEffects).
+        // The premise is a build with no effects service.
         var d = FoundryStreetDenizenFactory.Create(_alice);
-        _alice.Zones.Battlefield.AddCard(d);
-        d.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, d);
+        d.ActiveEffects = null;
 
         var trigger = d.Abilities.OfType<TriggeredAbility>().Single();
         var act = () => { foreach (var e in trigger.Effects) e.Execute(); };

@@ -6,7 +6,7 @@ using Xunit.Abstractions;
 namespace Majik.Bot.Tests.FullGameGate;
 
 /// <summary>
-/// #4156 review — a refusal reason (or a play note) a player sees names the
+/// #4156 review — a refusal reason a player sees names the
 /// item that tracks the gap. That item must be open: a closed item leaves the
 /// player pointed at finished work. Runs in the full-game gate step, which
 /// has the token to read item states (as the gate's allow-list lookup,

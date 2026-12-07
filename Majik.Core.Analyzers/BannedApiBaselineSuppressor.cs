@@ -12,7 +12,7 @@ namespace Majik.Core.Analyzers;
 
 /// <summary>
 /// Applies the project's counted baseline (<see cref="Baseline"/>) to RS0030
-/// (BannedApiAnalyzers), MJKB01 to MJKB06 and MJKB08. Two additional files in the project folder:
+/// (BannedApiAnalyzers), MJKB01 to MJKB06, MJKB08 and MJKB09. Two additional files in the project folder:
 /// <list type="bullet">
 /// <item><c>BannedApiBaseline.tsv</c> (<c>symbol, file, count</c>): existing
 /// debt. A file's uses of a symbol are silenced while there are no more of them
@@ -56,11 +56,14 @@ public sealed class BannedApiBaselineSuppressor : DiagnosticSuppressor
 
     private static readonly SuppressionDescriptor OnePlayerPick = new(
         "MJKSUP08", OnePlayerPickAnalyzer.DiagnosticId, "Listed in BannedApiBaseline.tsv or BannedApiFunnels.tsv");
+    // As MJKSUP06: only a report build gives it anything to suppress.
+    private static readonly SuppressionDescriptor CardLambda = new(
+        "MJKSUP09", CardLambdaAnalyzer.DiagnosticId, "Listed in BannedApiBaseline.tsv or BannedApiFunnels.tsv");
 
     public override ImmutableArray<SuppressionDescriptor> SupportedSuppressions =>
         ImmutableArray.Create(
             BannedSymbol, ClassTest, RawSetter, CardKeyedTable, ServiceSubclass, CountedBan, BlockingCall,
-            OnePlayerPick);
+            OnePlayerPick, CardLambda);
 
     public override void ReportSuppressions(SuppressionAnalysisContext context)
     {
@@ -84,8 +87,8 @@ public sealed class BannedApiBaselineSuppressor : DiagnosticSuppressor
         }
     }
 
-    /// <summary>The first quoted part of the message: RS0030, MJKB01 to
-    /// MJKB06 and MJKB08 all name the banned symbol there.</summary>
+    /// <summary>The first quoted part of the message: RS0030, MJKB01 to MJKB06,
+    /// MJKB08 and MJKB09 all name the banned symbol there.</summary>
     private static string SymbolOf(Diagnostic diagnostic)
     {
         var message = diagnostic.GetMessage(CultureInfo.InvariantCulture);

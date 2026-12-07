@@ -95,6 +95,34 @@ public static class UnimplementedCards
         ["Zareth San, the Trickster"] = new(4446, "{2}{U}{B}, Return an unblocked attacking Rogue you control to its owner's hand: Put this card from your hand onto the battlefield tapped and attacking."),
         ["Zurgo's Vanguard"] = new(4446, "Zurgo's Vanguard's power is equal to the number of creatures you control."),
         ["Zurgo, Thunder's Decree"] = new(4446, "During your end step, Warrior tokens you control have \"This token can't be sacrificed.\""),
+        // #4858 — a ninjutsu card (CR 702.49) with another printed line that has no engine object, or runs
+        // wrong; the bound keyword alone keeps it out of the vanilla-shell refusal (as #4401 did).
+        ["Azra Smokeshaper"] = new(4858, "When this creature enters, target creature you control gains indestructible until end of turn."),
+        ["Biting-Palm Ninja"] = new(4858, "This creature enters with a menace counter on it."),
+        ["Coiling Stalker"] = new(4858, "Whenever this creature deals combat damage to a player, put a +1/+1 counter on target creature you control that doesn't have a +1/+1 counter on it."),
+        ["Covert Technician"] = new(4858, "Whenever this creature deals combat damage to a player, you may put an artifact card with mana value less than or equal to that damage from your hand onto the battlefield."),
+        ["Dokuchi Silencer"] = new(4858, "Whenever this creature deals combat damage to a player, you may discard a creature card. When you do, destroy target creature or planeswalker that player controls."),
+        ["Higure, the Still Wind"] = new(4858, "Whenever Higure deals combat damage to a player, you may search your library for a Ninja card, reveal it, put it into your hand, then shuffle."),
+        ["Ingenious Infiltrator"] = new(4858, "Whenever a Ninja you control deals combat damage to a player, draw a card."),
+        ["Ink-Eyes, Servant of Oni"] = new(4858, "Whenever Ink-Eyes deals combat damage to a player, you may put target creature card from that player's graveyard onto the battlefield under your control."),
+        ["Kappa Tech-Wrecker"] = new(4858, "This creature enters with a deathtouch counter on it."),
+        ["Mist-Syndicate Naga"] = new(4858, "Whenever this creature deals combat damage to a player, create a token that's a copy of this creature."),
+        ["Mistblade Shinobi"] = new(4858, "Whenever this creature deals combat damage to a player, you may return target creature that player controls to its owner's hand."),
+        ["Moon-Circuit Hacker"] = new(4858, "If you do, discard a card unless this creature entered this turn."),
+        ["Moonblade Shinobi"] = new(4858, "Whenever this creature deals combat damage to a player, create a 1/1 blue Illusion creature token with flying."),
+        ["Moonsnare Specialist"] = new(4858, "When this creature enters, return up to one target creature to its owner's hand."),
+        ["Nashi, Moon Sage's Scion"] = new(4858, "Whenever Nashi deals combat damage to a player, exile the top card of each player's library. Until end of turn, you may play one of those cards. If you cast a spell this way, pay life equal to its mana value rather than paying its mana cost."),
+        ["Nezumi Prowler"] = new(4858, "When this creature enters, target creature you control gains deathtouch and lifelink until end of turn."),
+        ["Okiba-Gang Shinobi"] = new(4858, "Whenever this creature deals combat damage to a player, that player discards two cards."),
+        ["Prosperous Thief"] = new(4858, "Whenever one or more Ninja or Rogue creatures you control deal combat damage to a player, create a Treasure token."),
+        ["Silver-Fur Master"] = new(4858, "Ninjutsu abilities you activate cost {1} less to activate."),
+        ["Skullsnatcher"] = new(4858, "Whenever this creature deals combat damage to a player, exile up to two target cards from that player's graveyard."),
+        ["Spring-Leaf Avenger"] = new(4858, "Whenever this creature deals combat damage to a player, return target permanent card from your graveyard to your hand."),
+        ["Thousand-Faced Shadow"] = new(4858, "When this creature enters from your hand, if it's attacking, create a token that's a copy of another target attacking creature. The token enters tapped and attacking."),
+        ["Throat Slitter"] = new(4858, "Whenever this creature deals combat damage to a player, destroy target nonblack creature that player controls."),
+        ["Walker of Secret Ways"] = new(4858, "Whenever this creature deals combat damage to a player, look at that player's hand."),
+        // #4495 — a card the player may play from an opponent's exile is never offered (ninjutsu itself runs).
+        ["Fallen Shinobi"] = new(4495, "Until end of turn, you may play those cards without paying their mana costs."),
     };
 
     /// <summary>The <see cref="Lines"/> entry for <paramref name="name"/>; a
@@ -106,11 +134,13 @@ public static class UnimplementedCards
             && Lines.TryGetValue(name[..i], out gap!));
 
     /// <summary>
-    /// Ways to cast (or, for ninjutsu, to put onto the battlefield) that are
-    /// never offered. The card itself stays playable for its mana cost; the
-    /// reason is shown as information (<see cref="CardImplementation.MissingCastWay"/>),
-    /// and <see cref="CardImplementation.RefusesCardsWithMissingCastWays"/>
-    /// turns it into a refusal. One item per mechanism.
+    /// Cards that are not playable because a printed way to cast them is
+    /// never offered.
+    /// Owner decision, 2026-12-07 (#4825): such a card is refused like every
+    /// partly working card, by <see cref="CardImplementation.IsPlayable(string?, out string?)"/>;
+    /// it is no longer playable for its mana cost with a notice (the older
+    /// #4156 reading). One item per mechanism. Shrink-only: an entry leaves
+    /// when its way to cast works in a real game.
     /// </summary>
     public static readonly IReadOnlyDictionary<string, Gap> CastWays = new Dictionary<string, Gap>(StringComparer.Ordinal)
     {
@@ -118,44 +148,12 @@ public static class UnimplementedCards
         ["Quantum Riddler"] = new(4162, "Warp"),
         ["Ragavan, Nimble Pilferer"] = new(4163, "Dash"),
         ["Thundertrap Trainer"] = new(4164, "Offspring"),
-        ["Kaito, Bane of Nightmares"] = new(4166, "Ninjutsu"),
         ["Overlord of the Balemurk"] = new(4167, "Impending"),
         ["Consign to Memory"] = new(4168, "Replicate"),
         ["Disrupting Shoal"] = new(4169, "Its alternative cost (exile a blue card with mana value X from your hand)"),
         ["Nourishing Shoal"] = new(4169, "Its alternative cost (exile a green card with mana value X from your hand)"),
         ["Allosaurus Rider"] = new(4169, "Its alternative cost (exile two green cards from your hand)"),
         ["Slickshot Show-Off"] = new(3606, "Plot"),
-        // #4166 — ninjutsu, the only way these put themselves attacking (#4431 guard).
-        ["Azra Smokeshaper"] = new(4166, "Ninjutsu"),
-        ["Biting-Palm Ninja"] = new(4166, "Ninjutsu"),
-        ["Blade-Blizzard Kitsune"] = new(4166, "Ninjutsu"),
-        ["Coiling Stalker"] = new(4166, "Ninjutsu"),
-        ["Covert Technician"] = new(4166, "Ninjutsu"),
-        ["Dokuchi Shadow-Walker"] = new(4166, "Ninjutsu"),
-        ["Dokuchi Silencer"] = new(4166, "Ninjutsu"),
-        ["Fallen Shinobi"] = new(4166, "Ninjutsu"),
-        ["Higure, the Still Wind"] = new(4166, "Ninjutsu"),
-        ["Ingenious Infiltrator"] = new(4166, "Ninjutsu"),
-        ["Ink-Eyes, Servant of Oni"] = new(4166, "Ninjutsu"),
-        ["Kappa Tech-Wrecker"] = new(4166, "Ninjutsu"),
-        ["Mist-Syndicate Naga"] = new(4166, "Ninjutsu"),
-        ["Mistblade Shinobi"] = new(4166, "Ninjutsu"),
-        ["Moon-Circuit Hacker"] = new(4166, "Ninjutsu"),
-        ["Moonblade Shinobi"] = new(4166, "Ninjutsu"),
-        ["Moonsnare Specialist"] = new(4166, "Ninjutsu"),
-        ["Mukotai Ambusher"] = new(4166, "Ninjutsu"),
-        ["Nashi, Moon Sage's Scion"] = new(4166, "Ninjutsu"),
-        ["Nezumi Prowler"] = new(4166, "Ninjutsu"),
-        ["Ninja of the Deep Hours"] = new(4166, "Ninjutsu"),
-        ["Ninja of the New Moon"] = new(4166, "Ninjutsu"),
-        ["Okiba-Gang Shinobi"] = new(4166, "Ninjutsu"),
-        ["Prosperous Thief"] = new(4166, "Ninjutsu"),
-        ["Silver-Fur Master"] = new(4166, "Ninjutsu"),
-        ["Skullsnatcher"] = new(4166, "Ninjutsu"),
-        ["Spring-Leaf Avenger"] = new(4166, "Ninjutsu"),
-        ["Thousand-Faced Shadow"] = new(4166, "Ninjutsu"),
-        ["Throat Slitter"] = new(4166, "Ninjutsu"),
-        ["Walker of Secret Ways"] = new(4166, "Ninjutsu"),
         // #4447 — sneak.
         ["Foot Ninjas"] = new(4447, "Sneak"),
         ["Leonardo, Cutting Edge"] = new(4447, "Sneak"),

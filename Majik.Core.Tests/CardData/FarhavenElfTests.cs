@@ -7,6 +7,7 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -26,12 +27,13 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class FarhavenElfTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     [Fact]
     public void FarhavenElf_IsElfDruid_AtTwoG_OneOne()
     {
-        var c = FarhavenElfFactory.Create(_alice);
+        var c = (Creature)_game.Game.CreateCard(_alice, "Farhaven Elf");
 
         c.Name.Should().Be("Farhaven Elf");
         c.ManaCost.Should().Be("{2}{G}");
@@ -57,7 +59,7 @@ public class FarhavenElfTests
     [Fact]
     public void Farhaven_HasOneEtbTrigger_NoActivatedOrManaAbilities()
     {
-        var c = FarhavenElfFactory.Create(_alice);
+        var c = (Creature)_game.Game.CreateCard(_alice, "Farhaven Elf");
 
         c.Abilities.OfType<ManaAbility>().Should().BeEmpty();
         c.Abilities.OfType<ActivatedAbility>().Should().BeEmpty();
@@ -67,7 +69,7 @@ public class FarhavenElfTests
     [Fact]
     public void EtbTrigger_HasNoTargetRequests()
     {
-        var c = FarhavenElfFactory.Create(_alice);
+        var c = (Creature)_game.Game.CreateCard(_alice, "Farhaven Elf");
 
         var trig = c.Abilities.OfType<TriggeredAbility>().Single();
         trig.TargetRequests.Should().BeEmpty();
@@ -80,8 +82,7 @@ public class FarhavenElfTests
             supertypes: new[] { CardSupertype.Basic },
             subtypes: new[] { CardSubtype.Forest });
         forest.SetOwner(_alice);
-        _alice.Zones.Library.AddCard(forest);
-        forest.SetZone(ZoneType.Library);
+        _game.Place(_alice, forest, ZoneType.Library);
 
         // A second basic so we exercise the "search for A basic" (singular)
         // path — only ONE should be moved.
@@ -89,12 +90,12 @@ public class FarhavenElfTests
             supertypes: new[] { CardSupertype.Basic },
             subtypes: new[] { CardSubtype.Island });
         island.SetOwner(_alice);
-        _alice.Zones.Library.AddCard(island);
-        island.SetZone(ZoneType.Library);
+        _game.Place(_alice, island, ZoneType.Library);
 
-        var elf = FarhavenElfFactory.Create(_alice);
+        var elf = (Creature)_game.Game.CreateCard(_alice, "Farhaven Elf");
 
         var etb = elf.Abilities.OfType<TriggeredAbility>().Single();
+        _game.Script(_alice).QueueYesNo(true);
         etb.Resolve();
 
         var battlefield = _alice.Zones.Battlefield.GetCards();
@@ -112,11 +113,11 @@ public class FarhavenElfTests
     {
         var bog = new Land("Bojuka Bog"); // nonbasic
         bog.SetOwner(_alice);
-        _alice.Zones.Library.AddCard(bog);
-        bog.SetZone(ZoneType.Library);
+        _game.Place(_alice, bog, ZoneType.Library);
 
-        var elf = FarhavenElfFactory.Create(_alice);
+        var elf = (Creature)_game.Game.CreateCard(_alice, "Farhaven Elf");
         var etb = elf.Abilities.OfType<TriggeredAbility>().Single();
+        _game.Script(_alice).QueueYesNo(true);
         etb.Resolve();
 
         _alice.Zones.Battlefield.GetCards().Should().NotContain(bog);

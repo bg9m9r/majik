@@ -9,6 +9,7 @@ using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -28,8 +29,9 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class EidolonOfTheGreatRevelTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     private static Majik.Core.Spells.Spell NewSpell(Player controller, string name, string manaCost)
     {
@@ -37,10 +39,9 @@ public class EidolonOfTheGreatRevelTests
         return new Majik.Core.Spells.Spell(c, controller);
     }
 
-    private static void PlaceOnBattlefield(Player controller, Creature card)
+    private void PlaceOnBattlefield(Player controller, Creature card)
     {
-        controller.Zones.Battlefield.AddCard(card);
-        card.SetZone(ZoneType.Battlefield);
+        _game.Place(controller, card);
     }
 
     // -------------------------------------------------------------------
@@ -50,7 +51,7 @@ public class EidolonOfTheGreatRevelTests
     [Fact]
     public void Eidolon_Identity_Spirit_2_2_AtCostRR()
     {
-        var card = EidolonOfTheGreatRevelFactory.Create(_alice);
+        var card = (Creature)_game.Game.CreateCard(_alice, "Eidolon of the Great Revel");
 
         card.Name.Should().Be("Eidolon of the Great Revel");
         card.ManaCost.Should().Be("{R}{R}");
@@ -75,7 +76,7 @@ public class EidolonOfTheGreatRevelTests
     [Fact]
     public void Eidolon_HasSingleTriggeredAbility()
     {
-        var card = EidolonOfTheGreatRevelFactory.Create(_alice);
+        var card = (Creature)_game.Game.CreateCard(_alice, "Eidolon of the Great Revel");
         card.Abilities.OfType<TriggeredAbility>().Should().HaveCount(1);
     }
 
@@ -86,11 +87,11 @@ public class EidolonOfTheGreatRevelTests
     [Fact]
     public void OpponentCastsMv3Spell_TriggersAndDeals2ToOpponent()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
 
-        var eidolon = EidolonOfTheGreatRevelFactory.Create(_alice, triggers);
+        var eidolon = (Creature)_game.Game.CreateCard(_alice, "Eidolon of the Great Revel");
         PlaceOnBattlefield(_alice, eidolon);
 
         // Bob casts a 3-MV spell ({1}{R}{R}).
@@ -109,11 +110,11 @@ public class EidolonOfTheGreatRevelTests
     {
         // Eidolon's oracle is "a player" — no controller exclusion. Its
         // controller's own cheap spells also bounce the damage back.
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
 
-        var eidolon = EidolonOfTheGreatRevelFactory.Create(_alice, triggers);
+        var eidolon = (Creature)_game.Game.CreateCard(_alice, "Eidolon of the Great Revel");
         PlaceOnBattlefield(_alice, eidolon);
 
         // Alice casts Lightning Bolt ({R}).
@@ -129,11 +130,10 @@ public class EidolonOfTheGreatRevelTests
     [Fact]
     public void ExpensiveSpell_DoesNotTrigger()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var triggers = _game.Services.Triggers;
 
-        var eidolon = EidolonOfTheGreatRevelFactory.Create(_alice, triggers);
+        var eidolon = (Creature)_game.Game.CreateCard(_alice, "Eidolon of the Great Revel");
         PlaceOnBattlefield(_alice, eidolon);
 
         // Bob casts a 4-MV spell ({2}{R}{R}).
@@ -147,11 +147,11 @@ public class EidolonOfTheGreatRevelTests
     {
         // Zero-cost spells (e.g. {0} cantrips like Mishra's Bauble) are
         // still "mana value 3 or less".
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
 
-        var eidolon = EidolonOfTheGreatRevelFactory.Create(_alice, triggers);
+        var eidolon = (Creature)_game.Game.CreateCard(_alice, "Eidolon of the Great Revel");
         PlaceOnBattlefield(_alice, eidolon);
 
         bus.Publish(new SpellCastEvent(NewSpell(_bob, "Mishra's Bauble", "{0}")));
@@ -165,7 +165,7 @@ public class EidolonOfTheGreatRevelTests
     [Fact]
     public void Trigger_OnlyActiveOnBattlefield()
     {
-        var card = EidolonOfTheGreatRevelFactory.Create(_alice);
+        var card = (Creature)_game.Game.CreateCard(_alice, "Eidolon of the Great Revel");
         var trigger = card.Abilities.OfType<TriggeredAbility>().Single();
 
         trigger.ActiveZones.Should().Contain(ZoneType.Battlefield);

@@ -13,6 +13,7 @@ using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
 using Creature = Majik.Core.Cards.Creature;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -30,15 +31,16 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class DauthiVoidwalkerTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     // ── Card identity + dispatch ──────────────────────────────────────────
 
     [Fact]
     public void DauthiVoidwalker_IsCreature_DauthiRogue_3_2_AtCost1B()
     {
-        var dauthi = DauthiVoidwalkerFactory.Create(_alice);
+        var dauthi = (Creature)_game.Game.CreateCard(_alice, "Dauthi Voidwalker");
 
         dauthi.Name.Should().Be("Dauthi Voidwalker");
         dauthi.ManaCost.Should().Be("{B}{B}");
@@ -52,7 +54,7 @@ public class DauthiVoidwalkerTests
     [Fact]
     public void DauthiVoidwalker_HasShadow()
     {
-        var dauthi = DauthiVoidwalkerFactory.Create(_alice);
+        var dauthi = (Creature)_game.Game.CreateCard(_alice, "Dauthi Voidwalker");
 
         var keywords = dauthi.Abilities.OfType<KeywordAbility>()
             .Select(k => k.Keyword).ToList();
@@ -83,11 +85,9 @@ public class DauthiVoidwalkerTests
     [Fact]
     public void OpponentsCreatureDying_IsExiledWithVoidCounterInsteadOfGraveyard()
     {
-        var bus = new EventBus();
-        var rep = new ReplacementBus();
-        var zones = new ZoneService(bus, rep);
+        var zones = _game.Services.Zones;
 
-        var (dauthi, _) = DauthiVoidwalkerFactory.Create(_alice, rep);
+        var dauthi = (Creature)_game.Game.CreateCard(_alice, "Dauthi Voidwalker");
         PutOnBattlefield(dauthi, _alice);
 
         // Bob's creature on the battlefield → moved to graveyard (mimics
@@ -112,16 +112,13 @@ public class DauthiVoidwalkerTests
     {
         // Oracle says "from ANYWHERE" — hand → graveyard (e.g. discard
         // from Thoughtseize / Liliana) should also fire the replacement.
-        var bus = new EventBus();
-        var rep = new ReplacementBus();
-        var zones = new ZoneService(bus, rep);
+        var zones = _game.Services.Zones;
 
-        var (dauthi, _) = DauthiVoidwalkerFactory.Create(_alice, rep);
+        var dauthi = (Creature)_game.Game.CreateCard(_alice, "Dauthi Voidwalker");
         PutOnBattlefield(dauthi, _alice);
 
         var bobSpell = new Sorcery("Thoughtseize", "{B}") { Owner = _bob };
-        _bob.Zones.Hand.AddCard(bobSpell);
-        bobSpell.SetZone(ZoneType.Hand);
+        _game.Place(_bob, bobSpell, ZoneType.Hand);
 
         zones.MoveCardTo(bobSpell, ZoneType.Graveyard);
 
@@ -137,11 +134,9 @@ public class DauthiVoidwalkerTests
     {
         // Replacement is opponent-only — Alice's own card going to her
         // graveyard should NOT be exiled.
-        var bus = new EventBus();
-        var rep = new ReplacementBus();
-        var zones = new ZoneService(bus, rep);
+        var zones = _game.Services.Zones;
 
-        var (dauthi, _) = DauthiVoidwalkerFactory.Create(_alice, rep);
+        var dauthi = (Creature)_game.Game.CreateCard(_alice, "Dauthi Voidwalker");
         PutOnBattlefield(dauthi, _alice);
 
         var aliceCreature = new Creature("Grizzly Bears", "{1}{G}", 2, 2);
@@ -162,7 +157,7 @@ public class DauthiVoidwalkerTests
     [Fact]
     public void ActivatedAbility_CostsAreTapAndSacrificeThisCreature()
     {
-        var dauthi = DauthiVoidwalkerFactory.Create(_alice);
+        var dauthi = (Creature)_game.Game.CreateCard(_alice, "Dauthi Voidwalker");
         var ability = dauthi.Abilities.OfType<ActivatedAbility>().Single();
 
         ability.Costs.Should().HaveCount(2, "{T}, Sacrifice this creature");
@@ -177,15 +172,5 @@ public class DauthiVoidwalkerTests
 
     // ── Helpers ───────────────────────────────────────────────────────────
 
-    private static void PutOnBattlefield(ICard card, Player controller) =>
-        Put(card, controller, ZoneType.Battlefield);
-
-    private static void Put(ICard card, Player controller, ZoneType zone)
-    {
-        card.SetOwner(card.Owner ?? controller);
-        card.SetController(controller);
-        if (zone == ZoneType.Exile) controller.Zones.Exile.AddCard(card);
-        else controller.Zones.Battlefield.AddCard(card);
-        card.SetZone(zone);
-    }
+    private void PutOnBattlefield(ICard card, Player controller) => _game.Place(controller, card);
 }

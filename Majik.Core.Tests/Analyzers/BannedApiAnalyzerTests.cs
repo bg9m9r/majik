@@ -10,10 +10,10 @@ using Xunit;
 namespace Majik.Core.Tests.Analyzers;
 
 /// <summary>
-/// #4467 / #4512 / #4614 / #4458 / #4619 — MJKB01 to MJKB08, MJKB10 and the baseline suppressor on a small
+/// #4467 / #4512 / #4614 / #4458 / #4624 / #4619 — MJKB01 to MJKB10 and the baseline suppressor on a small
 /// compilation with stand-in engine types.
 /// </summary>
-public sealed class BannedApiAnalyzerTests
+public sealed partial class BannedApiAnalyzerTests
 {
     private const string Engine = """
         namespace Majik.Core.Cards
@@ -556,7 +556,8 @@ public sealed class BannedApiAnalyzerTests
                 ImmutableArray.Create<DiagnosticAnalyzer>(
                     new ClassTypeTestAnalyzer(), new RawSetterAnalyzer(), new CardKeyedTableAnalyzer(),
                     new ServiceSubclassAnalyzer(), new CountedBanAnalyzer(), new BlockingCallAnalyzer(),
-                    new DestinationCardAnalyzer(), new OnePlayerPickAnalyzer(), new CardFactoryReferenceAnalyzer(),
+                    new DestinationCardAnalyzer(), new OnePlayerPickAnalyzer(), new CardLambdaAnalyzer(),
+                    new CardFactoryReferenceAnalyzer(),
                     new BannedApiBaselineSuppressor()),
                 options)
             .GetAllDiagnosticsAsync();

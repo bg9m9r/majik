@@ -110,9 +110,10 @@ public static class PriorityKinds
         // costs other than mana can be paid (the discard / exile cost checks
         // the zone); the mana is paid as for any activation (ActivationMana).
         hasActivatedAbility = hasActivatedAbility
-            || ctx.Self.Zones.Hand.GetCards().Concat(ctx.Self.Zones.Graveyard.GetCards()).Any(c =>
+            || ctx.Self.Zones.Hand.GetCards().Concat(ctx.Self.Zones.Graveyard.GetCards())
+                .Concat(ctx.Self.Zones.Command.GetCards()).Any(c =>
                 c.Abilities.OfType<IActivatedAbility>()
-                    .Where(a => a is not IManaAbility && ActivationZone.Of(a) == c.Zone)
+                    .Where(a => a is not IManaAbility && ActivationZone.WorksFrom(a, c.Zone))
                     .Any(a => Majik.Core.Costs.ActivationMana.NonMana(a.Costs).All(cost => cost.CanPay(ctx.Self))));
         if (hasActivatedAbility)
         {

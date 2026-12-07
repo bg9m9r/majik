@@ -12,6 +12,7 @@ using Majik.Core.Players;
 using Majik.Core.Spells;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -33,15 +34,15 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class DragonsRageChannelerTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
-    private static Card NewCardInLibrary(Player owner, string name)
+    private Card NewCardInLibrary(Player owner, string name)
     {
         var c = new Card(name, "");
         c.SetOwner(owner);
-        owner.Zones.Library.AddCard(c);
-        c.SetZone(ZoneType.Library);
+        _game.Place(owner, c, ZoneType.Library);
         return c;
     }
 
@@ -57,14 +58,14 @@ public class DragonsRageChannelerTests
         return new Majik.Core.Spells.Spell(creature, controller);
     }
 
-    private static void SeedGraveyard(Player owner, params CardType[][] typeBundles)
+    private void SeedGraveyard(Player owner, params CardType[][] typeBundles)
     {
         var i = 0;
         foreach (var types in typeBundles)
         {
             var card = new Card($"Seed{i++}", "0", types);
             card.SetOwner(owner);
-            owner.Zones.Graveyard.AddCard(card);
+            _game.Place(owner, card, ZoneType.Graveyard);
         }
     }
 
@@ -75,7 +76,7 @@ public class DragonsRageChannelerTests
     [Fact]
     public void DragonsRageChanneler_Identity_HumanShaman_1_1_AtCostR()
     {
-        var drc = DragonsRageChannelerFactory.Create(_alice);
+        var drc = (Creature)_game.Game.CreateCard(_alice, "Dragon's Rage Channeler");
 
         drc.Name.Should().Be("Dragon's Rage Channeler");
         drc.ManaCost.Should().Be("{R}");
@@ -106,12 +107,12 @@ public class DragonsRageChannelerTests
     [Fact]
     public void NoncreatureSpellCast_TriggersSurveilOne()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
 
-        var drc = DragonsRageChannelerFactory.Create(_alice, bus, triggers, effects: null);
-        drc.SetZone(ZoneType.Battlefield);
+        var drc = (Creature)_game.Game.CreateCard(_alice, "Dragon's Rage Channeler");
+        _game.Place(_alice, drc);
 
         var top = NewCardInLibrary(_alice, "Top");
         var next = NewCardInLibrary(_alice, "Next");
@@ -130,12 +131,11 @@ public class DragonsRageChannelerTests
     [Fact]
     public void CreatureSpellCast_DoesNotTriggerSurveil()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var triggers = _game.Services.Triggers;
 
-        var drc = DragonsRageChannelerFactory.Create(_alice, bus, triggers, effects: null);
-        drc.SetZone(ZoneType.Battlefield);
+        var drc = (Creature)_game.Game.CreateCard(_alice, "Dragon's Rage Channeler");
+        _game.Place(_alice, drc);
 
         NewCardInLibrary(_alice, "Top");
 
@@ -148,12 +148,11 @@ public class DragonsRageChannelerTests
     [Fact]
     public void OpponentNoncreatureCast_DoesNotTrigger()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var triggers = _game.Services.Triggers;
 
-        var drc = DragonsRageChannelerFactory.Create(_alice, bus, triggers, effects: null);
-        drc.SetZone(ZoneType.Battlefield);
+        var drc = (Creature)_game.Game.CreateCard(_alice, "Dragon's Rage Channeler");
+        _game.Place(_alice, drc);
 
         bus.Publish(new SpellCastEvent(NewInstantSpell(_bob, "BobBolt")));
 
@@ -168,19 +167,18 @@ public class DragonsRageChannelerTests
     /// Helper: build DRC, route it through CardMovedEvent → battlefield so
     /// the delirium lifecycle's Sync registers the +2/+2 / Flying effects.
     /// </summary>
-    private Creature CreateAndMoveToBattlefield(EventBus bus, ContinuousEffectsService effects)
+    private Creature CreateAndMoveToBattlefield(IEventBus bus, ContinuousEffectsService effects)
     {
-        var drc = DragonsRageChannelerFactory.Create(_alice, bus, triggers: null, effects: effects);
-        drc.SetZone(ZoneType.Battlefield);
-        bus.Publish(new CardMovedEvent(drc, ZoneType.Hand, ZoneType.Battlefield));
+        var drc = (Creature)_game.Game.CreateCard(_alice, "Dragon's Rage Channeler");
+        _game.Enter(_alice, drc);
         return drc;
     }
 
     [Fact]
     public void DeliriumInactive_ThreeTypes_DRC_Is_1_1_NoFlying()
     {
-        var bus = new EventBus();
-        var effects = new ContinuousEffectsService();
+        var bus = _game.Services.EventBus;
+        var effects = _game.Services.Effects;
         var drc = CreateAndMoveToBattlefield(bus, effects);
 
         // 3 distinct card types — below the 4-type threshold.
@@ -199,8 +197,8 @@ public class DragonsRageChannelerTests
     [Fact]
     public void DeliriumActive_FourTypes_DRC_Is_3_3_WithFlying()
     {
-        var bus = new EventBus();
-        var effects = new ContinuousEffectsService();
+        var bus = _game.Services.EventBus;
+        var effects = _game.Services.Effects;
         var drc = CreateAndMoveToBattlefield(bus, effects);
 
         // Exactly 4 distinct types — delirium satisfied (CR 702.105).
@@ -220,15 +218,12 @@ public class DragonsRageChannelerTests
     [Fact]
     public void DeliriumDynamic_GainingFourthType_LightsUpStatic()
     {
-        var bus = new EventBus();
-        var effects = new ContinuousEffectsService();
+        var effects = _game.Services.Effects;
 
-        var drc = DragonsRageChannelerFactory.Create(_alice, bus, triggers: null, effects: effects);
-        // Move DRC onto the battlefield via the bus so the lifecycle's
-        // CardMovedEvent handler registers the effects.
-        var moved = new CardMovedEvent(drc, ZoneType.Hand, ZoneType.Battlefield);
-        drc.SetZone(ZoneType.Battlefield);
-        bus.Publish(moved);
+        var drc = (Creature)_game.Game.CreateCard(_alice, "Dragon's Rage Channeler");
+        // Move DRC onto the battlefield so the lifecycle's CardMovedEvent
+        // handler registers the effects.
+        _game.Enter(_alice, drc);
 
         SeedGraveyard(_alice,
             new[] { CardType.Creature },
@@ -244,7 +239,7 @@ public class DragonsRageChannelerTests
         // Clear() — production's CardMovedEvent would do this.
         var enchant = new Card("Holy Aura", "1W", new[] { CardType.Enchantment });
         enchant.SetOwner(_alice);
-        _alice.Zones.Graveyard.AddCard(enchant);
+        _game.Place(_alice, enchant, ZoneType.Graveyard);
         effects.Clear();
 
         drc.Power.Should().Be(3);

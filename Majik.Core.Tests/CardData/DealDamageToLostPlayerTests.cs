@@ -1,6 +1,7 @@
 using FluentAssertions;
 using Majik.Core.CardData;
 using Majik.Core.Players;
+using Majik.TestSupport;
 using Xunit;
 
 namespace Majik.Core.Tests.CardData;
@@ -20,7 +21,7 @@ public class DealDamageToLostPlayerTests
     [Fact]
     public void DealDamage_ToLostPlayer_DoesNotThrow_AndIsNoOp()
     {
-        var victim = new Player("Victim", 0);
+        var victim = new TestGame(alice: new(Life: 0)).Alice;
         victim.MarkLost();
         victim.HasLost.Should().BeTrue();
 
@@ -33,7 +34,7 @@ public class DealDamageToLostPlayerTests
     [Fact]
     public void DealDamage_ToLivePlayer_StillAppliesLifeLoss()
     {
-        var target = new Player("Target", 20);
+        var target = new TestGame().Alice;
 
         OracleSpellBinder.DealDamage(target, 3);
 

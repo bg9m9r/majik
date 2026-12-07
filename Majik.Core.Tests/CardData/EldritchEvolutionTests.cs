@@ -14,6 +14,7 @@ using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -40,6 +41,8 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class EldritchEvolutionTests
 {
+    private readonly TestGame _game = new();
+
     // -----------------------------------------------------------------------
     // Test helpers
     // -----------------------------------------------------------------------
@@ -54,15 +57,15 @@ public class EldritchEvolutionTests
             ModeIndexes: null,
             AdditionalCostPayments: new IAdditionalCost[] { paidCost });
 
-    private static SacrificeACreatureAdditionalCost PaySacrificeOf(Player caster, Creature toSac)
+    private SacrificeACreatureAdditionalCost PaySacrificeOf(Player caster, Creature toSac)
     {
         // Mirror SpellCastFlow's CR 601.2f payment order: the cost picks
         // the first eligible creature on the battlefield, so wire the
         // battlefield such that `toSac` is the first match.
-        caster.Zones.Battlefield.AddCard(toSac);
+        _game.Place(caster, toSac);
         toSac.SetOwner(caster);
         toSac.SetController(caster);
-        toSac.SetZone(ZoneType.Battlefield);
+        _game.Place(caster, toSac);
 
         var cost = new SacrificeACreatureAdditionalCost();
         cost.CanPay(caster).Should().BeTrue();
@@ -88,8 +91,8 @@ public class EldritchEvolutionTests
     [Fact]
     public void Identity_NameTypeAndManaCost()
     {
-        var owner = new Player("Alice", 20);
-        var card = EldritchEvolutionFactory.Create(owner);
+        var owner = _game.Alice;
+        var card = (Sorcery)_game.Game.CreateCard(owner, "Eldritch Evolution");
 
         card.Name.Should().Be("Eldritch Evolution");
         card.ManaCost.Should().Be("{1}{G}{G}");
@@ -101,7 +104,7 @@ public class EldritchEvolutionTests
     [Fact]
     public void NamedCardFactory_Dispatches_EldritchEvolution()
     {
-        var owner = new Player("Alice", 20);
+        var owner = _game.Alice;
         var card = NamedCardFactory.Create("Eldritch Evolution", owner);
 
         card.Should().BeOfType<Sorcery>();
@@ -113,8 +116,8 @@ public class EldritchEvolutionTests
     [Fact]
     public void SpellDefinition_DeclaresSacrificeACreatureAdditionalCost()
     {
-        var caster = new Player("Alice", 20);
-        var card = EldritchEvolutionFactory.Create(caster);
+        var caster = _game.Alice;
+        var card = (Sorcery)_game.Game.CreateCard(caster, "Eldritch Evolution");
 
         var def = EldritchEvolutionFactory.BuildSpellDefinition(caster, card);
 
@@ -139,21 +142,20 @@ public class EldritchEvolutionTests
         // eligible candidate; the cap predicate accepts both mv-2 and
         // mv-4 entries but excludes the mv-5 one. Wire the library so the
         // mv-4 Hill Giant is first to prove the predicate accepts it.
-        var caster = new Player("Alice", 20);
-        var card = EldritchEvolutionFactory.Create(caster);
-        caster.Zones.Hand.AddCard(card);
-        card.SetZone(ZoneType.Hand);
+        var caster = _game.Alice;
+        var card = (Sorcery)_game.Game.CreateCard(caster, "Eldritch Evolution");
+        _game.Place(caster, card, ZoneType.Hand);
 
         var bearOnBattlefield = MakeCreature("Sac Bear", "1G", 2, 2, caster);
 
         var hillGiant = MakeCreature("Hill Giant", "3R", 3, 3, caster);
         var libBear = MakeCreature("Lib Bear", "1G", 2, 2, caster);
         var serraAngel = MakeCreature("Serra Angel", "3WW", 4, 4, caster);
-        caster.Zones.Library.AddCard(hillGiant);
-        caster.Zones.Library.AddCard(libBear);
-        caster.Zones.Library.AddCard(serraAngel);
+        _game.Place(caster, hillGiant, ZoneType.Library);
+        _game.Place(caster, libBear, ZoneType.Library);
+        _game.Place(caster, serraAngel, ZoneType.Library);
 
-        AgentRegistry.Set(caster, new DeterministicBotAgent());
+        _game.SetAgent(caster, new DeterministicBotAgent());
 
         var paid = PaySacrificeOf(caster, bearOnBattlefield);
         var def = EldritchEvolutionFactory.BuildSpellDefinition(caster, card);
@@ -177,19 +179,18 @@ public class EldritchEvolutionTests
         // Giant (mv 4 — excluded) and Grizzly Bears (mv 2 — eligible).
         // The mv-4 candidate is wired first to prove the predicate REJECTS
         // it (the engine then falls through to the mv-2 Bears).
-        var caster = new Player("Alice", 20);
-        var card = EldritchEvolutionFactory.Create(caster);
-        caster.Zones.Hand.AddCard(card);
-        card.SetZone(ZoneType.Hand);
+        var caster = _game.Alice;
+        var card = (Sorcery)_game.Game.CreateCard(caster, "Eldritch Evolution");
+        _game.Place(caster, card, ZoneType.Hand);
 
         var llanowar = MakeCreature("Llanowar Elves", "G", 1, 1, caster);
 
         var hillGiant = MakeCreature("Hill Giant", "3R", 3, 3, caster);
         var grizzly = MakeCreature("Grizzly Bears", "1G", 2, 2, caster);
-        caster.Zones.Library.AddCard(hillGiant);
-        caster.Zones.Library.AddCard(grizzly);
+        _game.Place(caster, hillGiant, ZoneType.Library);
+        _game.Place(caster, grizzly, ZoneType.Library);
 
-        AgentRegistry.Set(caster, new DeterministicBotAgent());
+        _game.SetAgent(caster, new DeterministicBotAgent());
 
         var paid = PaySacrificeOf(caster, llanowar);
         var def = EldritchEvolutionFactory.BuildSpellDefinition(caster, card);
@@ -215,21 +216,20 @@ public class EldritchEvolutionTests
         // stack. Note the SacrificeACreatureAdditionalCost is required
         // at cast time even if the library has no candidates: the cost
         // predicate is independent of the resolve effect.
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var flow = new SpellCastFlow(stack, new ZoneService(bus), bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var flow = new SpellCastFlow(stack, _game.Services.Zones, bus);
 
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
+        var alice = _game.Alice;
+        var bob = _game.Bob;
 
-        var card = EldritchEvolutionFactory.Create(alice);
-        alice.Zones.Hand.AddCard(card);
-        card.SetZone(ZoneType.Hand);
+        var card = (Sorcery)_game.Game.CreateCard(alice, "Eldritch Evolution");
+        _game.Place(alice, card, ZoneType.Hand);
 
         // Library has a tutor target, but Alice controls no creatures —
         // the additional cost can't be paid.
         var libCreature = MakeCreature("Some Bear", "1G", 2, 2, alice);
-        alice.Zones.Library.AddCard(libCreature);
+        _game.Place(alice, libCreature, ZoneType.Library);
 
         var agent = new ScriptedAgent();
         agent.QueueMana(ManaPayment.Empty);
@@ -262,24 +262,22 @@ public class EldritchEvolutionTests
         // tutored creature's library→battlefield move through
         // ZoneService so any ETB triggers on the picked creature fire.
         // The card itself also moves to exile via the same service.
-        var bus = new EventBus();
-        var zones = new ZoneService(eventBus: bus);
+        var bus = _game.Services.EventBus;
+        var zones = _game.Services.Zones;
 
         var movedEvents = new List<CardMovedEvent>();
         bus.Subscribe<CardMovedEvent>(movedEvents.Add);
 
-        var caster = new Player("Alice", 20);
-        var card = EldritchEvolutionFactory.Create(caster);
-        caster.Zones.Hand.AddCard(card);
-        card.SetZone(ZoneType.Hand);
+        var caster = _game.Alice;
+        var card = (Sorcery)_game.Game.CreateCard(caster, "Eldritch Evolution");
+        _game.Place(caster, card, ZoneType.Hand);
 
         var sacBear = MakeCreature("Sac Bear", "1G", 2, 2, caster);
 
         var tutored = MakeCreature("Hill Giant", "3R", 3, 3, caster);
-        caster.Zones.Library.AddCard(tutored);
-        tutored.SetZone(ZoneType.Library);
+        _game.Place(caster, tutored, ZoneType.Library);
 
-        AgentRegistry.Set(caster, new DeterministicBotAgent());
+        _game.SetAgent(caster, new DeterministicBotAgent());
 
         var paid = PaySacrificeOf(caster, sacBear);
         var def = EldritchEvolutionFactory.BuildSpellDefinition(caster, card, zones);

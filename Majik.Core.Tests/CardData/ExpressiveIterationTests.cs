@@ -5,6 +5,7 @@ using Majik.Core.Cards;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -19,7 +20,8 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class ExpressiveIterationTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     private const string OracleText =
         "Look at the top three cards of your library. Put one of them into your hand, "
@@ -76,8 +78,7 @@ public class ExpressiveIterationTests
         // other templates in this codebase that use GetCards().Take(N)).
         foreach (var c in new[] { c1, c2, c3, c4 })
         {
-            _alice.Zones.Library.AddCard(c);
-            c.SetZone(ZoneType.Library);
+            _game.Place(_alice, c, ZoneType.Library);
         }
 
         var spell = OracleSpellBinder.Bind(BuildEntity(), _alice, o => o, stack: null);
@@ -128,8 +129,7 @@ public class ExpressiveIterationTests
     public void Resolve_OneCardLibrary_GoesToHandOnly()
     {
         var only = new Card("Only", "");
-        _alice.Zones.Library.AddCard(only);
-        only.SetZone(ZoneType.Library);
+        _game.Place(_alice, only, ZoneType.Library);
 
         var spell = OracleSpellBinder.Bind(BuildEntity(), _alice, o => o, stack: null);
         var effects = spell!.EffectFactory(new Majik.Core.Game.ChosenSpellParams(
@@ -148,8 +148,8 @@ public class ExpressiveIterationTests
     {
         var c1 = new Card("c1", "");
         var c2 = new Card("c2", "");
-        _alice.Zones.Library.AddCard(c1); c1.SetZone(ZoneType.Library);
-        _alice.Zones.Library.AddCard(c2); c2.SetZone(ZoneType.Library);
+        _game.Place(_alice, c1, ZoneType.Library);
+        _game.Place(_alice, c2, ZoneType.Library);
 
         var spell = OracleSpellBinder.Bind(BuildEntity(), _alice, o => o, stack: null);
         var effects = spell!.EffectFactory(new Majik.Core.Game.ChosenSpellParams(
