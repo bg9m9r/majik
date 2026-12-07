@@ -133,4 +133,33 @@ public class KindredCardTypeTests
         Protection.IsProtectedFrom(bear, NamedCardFactory.Create("Tarfire", alice)).Should().BeTrue();
         Protection.IsProtectedFrom(bear, NamedCardFactory.Create("Shock", alice)).Should().BeFalse();
     }
+
+    [Theory]
+    [InlineData("kindred")]
+    [InlineData("nonkindred")]
+    public void AHandCardFilter_ReadsKindred(string word)
+    {
+        var tarfire = NamedCardFactory.Create("Tarfire", new Player("Alice", 20));
+
+        var filter = Majik.Core.CardData.SpellTemplates.Templates.Bespoke.HandCardFilter.Parse(word);
+
+        filter.Should().NotBeNull();
+        filter!(tarfire).Should().Be(word == "kindred");
+    }
+
+    [Theory]
+    // CR 712.8a: a double-faced card's other face adds no type. A row this
+    // factory builds as its back face keeps only that type (#3869).
+    [InlineData("Beyeen Veil // Beyeen Coast", CardType.Land)]
+    [InlineData("Azor's Gateway // Sanctum of the Sun", CardType.Land)]
+    [InlineData("Westvale Abbey // Ormendahl, Profane Prince", CardType.Land)]
+    // A printed land creature is a creature object, as in the deck builder.
+    [InlineData("Dryad Arbor", CardType.Land, CardType.Creature)]
+    public void ScryfallFactory_AddsNoTypeFromAnotherFace(string name, params CardType[] types)
+    {
+        var card = new ScryfallCardFactory(Repo).Create(name, new Player("Alice", 20));
+
+        card.CardTypes.Should().BeEquivalentTo(types);
+        if (types.Contains(CardType.Creature)) card.Should().BeOfType<Creature>();
+    }
 }
