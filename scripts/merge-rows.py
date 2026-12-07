@@ -23,6 +23,8 @@ driver installed that merge needs no hand work.
 """
 
 import fnmatch
+import glob
+import os
 import subprocess
 import sys
 
@@ -263,6 +265,15 @@ def self_test():
     assert table_of("Majik.Core/BannedApiBaseline.tsv") == (2, True)
     assert table_of("Majik.Core.Api.Tests\\DeckValidation\\yawg-validation.tsv") == (2, False)
     assert table_of("README.md") is None
+    # .gitattributes and TABLES name the same files, and each names a file that exists
+    # (a table renamed in one place only would silently fall back to git's text merge).
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    with open(os.path.join(root, ".gitattributes"), encoding="utf-8") as f:
+        attributed = {line.split()[0] for line in f if "merge=majik-rows" in line.split()[1:]}
+    listed = {pattern for pattern, _, _ in TABLES}
+    assert attributed == listed, f".gitattributes and TABLES differ: {sorted(attributed ^ listed)}"
+    missing = sorted(pattern for pattern in listed if not glob.glob(os.path.join(root, pattern)))
+    assert not missing, f"no such table: {missing}"
     print("merge-rows: self-test passed")
     return 0
 

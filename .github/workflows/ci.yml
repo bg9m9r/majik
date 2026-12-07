@@ -18,6 +18,9 @@ concurrency:
 # onto, not with a checked-in number: HEAD^1 is main's tip under a pull
 # request's merge commit, the entry ahead in the merge queue, and the commit
 # before on main. Every checkout below fetches two commits for it.
+# This holds while the merge queue squashes (one commit per pull request, ruleset
+# 28968594): under a rebase queue HEAD^1 could be the pull request's own earlier
+# commit, and the base would have to be github.event.merge_group.base_sha.
 env:
   MAJIK_RATCHET_BASE: HEAD^1
 
