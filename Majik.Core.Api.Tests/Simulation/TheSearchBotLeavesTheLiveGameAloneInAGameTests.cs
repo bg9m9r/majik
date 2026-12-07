@@ -68,7 +68,7 @@ public sealed class TheSearchBotLeavesTheLiveGameAloneInAGameTests(ITestOutputHe
             try
             {
                 await f.StartFullGameAsync(firstPlayerSlot: Majik.Bot.BotSeat.FirstPlayerSlot(seed), maxTurns: 4,
-                    ct: cts.Token, rng: new GameRandom(seed), logicalClock: StartingPosition.ClockFor(f));
+                    ct: cts.Token, rng: new GameRandom(seed));
                 await f.FullGameTask!;
             }
             catch (OperationCanceledException) { }

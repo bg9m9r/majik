@@ -108,7 +108,7 @@ public sealed class GameDriver
             // is rotated back into hand instead of cast.
             Majik.Core.CardData.SpellDefinitionResolverFactory.Create(game.Services.Cards, game.Services),
             game.Services.Effects, game.Services.LandDrops,
-            autoPassPrefsProvider, isPassOnlyDeadWindow, clock, logicalClock, idSource)
+            autoPassPrefsProvider, isPassOnlyDeadWindow, clock, game.UseClock(logicalClock), idSource)
     {
         _game = game;
     }
@@ -251,7 +251,7 @@ public sealed class GameDriver
         var idSource = DeterministicIdScope.Current ?? _idSource;
         if (_game is not null)
         {
-            _game.StartWith(_logicalClock, idSource);
+            _game.StartWith(idSource);
             return _game.EnterScope();
         }
 
@@ -276,35 +276,20 @@ public sealed class GameDriver
     /// </summary>
     private void RegisterAmbientRegistries()
     {
+        // The event bus, zone service, layers, seats and trigger manager: what a
+        // starting position is placed with too (Game.Place).
+        Game.RegisterSeatServices(_players, _eventBus, _zoneService, _continuousEffects, _triggerManager);
+
+        // CR 701.20 — the run's random source.
         foreach (var p in _players)
         {
             Majik.Core.Random.GameRandomRegistry.Set(p, _rng);
-            if (_eventBus is not null)
-            {
-                Majik.Core.Events.EventBusRegistry.Set(p, _eventBus);
-            }
-            Majik.Core.Services.ZoneServiceRegistry.Set(p, _zoneService);
-            // CR 720 — ControlPlayerRegistryProvider is left unregistered, so
-            // take-control effects do nothing in a real game, as before: a bot
-            // controller faults once they work (bg9m9r/majik#4569).
-            // CR 613.2 — register the live ContinuousEffectsService so effect
-            // closures that install a continuous effect at resolution time
-            // (Emrakul, the World Anew's cast trigger gaining control of the
-            // target player's creatures) can resolve it without a parameter
-            // seam. Keyed per resolving player, same posture as the registries
-            // above. Null when no CES is wired (older single-round paths).
-            if (_continuousEffects is not null)
-            {
-                Majik.Core.Effects.ContinuousEffectsServiceProvider.Set(p, _continuousEffects);
-            }
         }
+        Majik.Core.Random.GameRandomRegistry.SetDefault(_rng);
 
-        // CR 102.4 — register the live seated players so mana-ability riders
-        // that read "each opponent" (Grove of the Burnwillows' "Each opponent
-        // gains 1 life") can resolve the opponent set at activation. Mana
-        // abilities resolve immediately with no ResolutionContext (CR 605.3),
-        // so this ambient registry is their analogue of ContextOpponents.
-        GamePlayersRegistry.Set(_players);
+        // CR 720 — ControlPlayerRegistryProvider is left unregistered, so
+        // take-control effects do nothing in a real game, as before: a bot
+        // controller faults once they work (bg9m9r/majik#4569).
 
         // Seed the per-game AgentRegistry store from the driver's own agent
         // map (the real per-seat agents — control rerouting only affects the
@@ -319,28 +304,6 @@ public sealed class GameDriver
         {
             Majik.Core.Players.Agents.AgentRegistry.Set(kvp.Key, kvp.Value);
         }
-
-        // CR 603.7 — the live game's TriggerManager, so declarative spell verbs
-        // that schedule a one-shot delayed return (exile_with_return) can reach
-        // it at resolution without a parameter seam (mirrors the EventBus /
-        // ZoneService ambient registries above).
-        Majik.Core.Abilities.TriggerManagerRegistry.Set(_triggerManager);
-
-        Majik.Core.Random.GameRandomRegistry.SetDefault(_rng);
-        if (_eventBus is not null)
-        {
-            Majik.Core.Events.EventBusRegistry.SetDefault(_eventBus);
-        }
-        if (_continuousEffects is not null)
-        {
-            Majik.Core.Effects.ContinuousEffectsServiceProvider.SetDefault(_continuousEffects);
-        }
-        // NB: deliberately no ZoneServiceRegistry.SetDefault() — per-player
-        // registration above is sufficient for tutor closures (they look up by
-        // the resolving player's id). With per-game ambient stores there is no
-        // longer a cross-test stale-ZoneService hazard, but keeping the default
-        // unset preserves the prior behaviour (Get returns null for unrelated
-        // players rather than a foreign service).
     }
 
     public async Task<GameResult> RunGameAsync(

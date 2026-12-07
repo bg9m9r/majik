@@ -1,5 +1,9 @@
+using Majik.Core.Abilities;
 using Majik.Core.Cards;
+using Majik.Core.Effects;
+using Majik.Core.Events;
 using Majik.Core.Players;
+using Majik.Core.Services;
 using Majik.Core.Zones;
 
 namespace Majik.Core.Game;
@@ -12,11 +16,12 @@ namespace Majik.Core.Game;
 public sealed class Game
 {
     /// <summary>Seats <paramref name="players"/> in the game.</summary>
-    internal Game(IReadOnlyList<Player> players, GameServices services, GameOptions options)
+    internal Game(IReadOnlyList<Player> players, GameServices services, GameOptions options, ILogicalClock? clock = null)
     {
         Players = players;
         Services = services;
         Options = options;
+        Clock = clock ?? new LogicalClock();
         // #3887 — every player's life gain and counters consult the game's
         // replacement bus (CR 614.1); #4001 — and every effect resolving in
         // this game finds its services through its players (ResolvingGame).
@@ -32,22 +37,98 @@ public sealed class Game
     /// <summary>What was chosen for this game when it was built.</summary>
     public GameOptions Options { get; }
 
-    private ILogicalClock? _clock;
     private IDeterministicIdSource? _idSource;
+    private bool _hasStartingPosition;
+
+    /// <summary>
+    /// CR 613.7 — the game's logical clock, owned from build
+    /// (<see cref="GameSetup.Clock"/>): what is built, placed and run in this
+    /// game is stamped by it, so a starting position is older than anything
+    /// that enters in the game.
+    /// </summary>
+    public ILogicalClock Clock { get; private set; }
 
     /// <summary>
     /// Make this game the current async flow's game until disposed: the static
     /// registries resolve this game's stores
-    /// (<see cref="GameServices.Registries"/>), and once the game has been
-    /// started its logical clock and id source are the ambient ones. Whatever
-    /// builds, changes or runs the game does it inside this scope. Scopes nest:
-    /// a simulated copy entered on a live game's flow restores the live game's
-    /// on dispose.
+    /// (<see cref="GameServices.Registries"/>), its <see cref="Clock"/> is the
+    /// ambient one and, once the game has been started, so is its id source.
+    /// Whatever builds, changes or runs the game does it inside this scope.
+    /// Scopes nest: a simulated copy entered on a live game's flow restores the
+    /// live game's on dispose.
     /// </summary>
     public IDisposable EnterScope() => new CompositeScope(
         EnterRegistryScope(),
-        _clock is { } clock ? LogicalClockScope.Push(clock) : null,
+        LogicalClockScope.Push(Clock),
         _idSource is { } ids ? DeterministicIdScope.Push(ids) : null);
+
+    /// <summary>
+    /// Put <paramref name="card"/> into <paramref name="player"/>'s
+    /// <paramref name="zone"/> as part of a starting position: the card as it
+    /// would be had it got there on an earlier turn. It leaves whatever zone
+    /// list holds it. On the battlefield it is under <paramref name="player"/>'s
+    /// control, what it registers while there is made in this game's services
+    /// (CR 611.3a), it is in the game's layers (CR 613), stamped by the game's
+    /// <see cref="Clock"/> (CR 613.7d), a planeswalker has its printed loyalty
+    /// (CR 306.5b) and it has no summoning sickness (CR 302.6). In every zone its
+    /// triggered abilities are bound for that zone. A card that changes zone
+    /// this way is a new object, as after any zone change (CR 400.7): an
+    /// <see cref="ObjectRef"/> taken before no longer names it.
+    ///
+    /// <para>Nothing of an entry happens: no move is announced, so nothing
+    /// triggers on it (CR 603.6a) or counts it as having entered, no
+    /// replacement applies (enters tapped, enters with counters, "as enters"
+    /// choices, CR 614.1c-e) and nothing is attached. A caller that needs those
+    /// moves the card through the game.</para>
+    /// </summary>
+    /// <returns><paramref name="card"/>.</returns>
+    public ICard Place(Player player, ICard card, ZoneType zone)
+    {
+        ArgumentNullException.ThrowIfNull(player);
+        ArgumentNullException.ThrowIfNull(card);
+        if (!Players.Any(seated => ReferenceEquals(seated, player)))
+            throw new ArgumentException($"{player.Name} is not seated in this game.", nameof(player));
+
+        using var scope = EnterScope();
+        // What the card registers as it arrives goes into the game's stores. The
+        // seats' services, which that looks up, are lent for the placement only:
+        // registering them is the run's (RegisterSeatServices).
+        using var seats = GameRegistries.InstallSeatLookups();
+        RegisterSeatServices(Players, Services.EventBus, Services.Zones, Services.Effects, Services.Triggers);
+        Services.Zones.CommitStartingPosition((Card)card, (Zone)player.Zones.GetZone(zone));
+        // No move is announced, which is what binds a card's abilities otherwise.
+        Services.Triggers.BindCard(card);
+        _hasStartingPosition = true;
+        return card;
+    }
+
+    /// <summary>
+    /// Register a game's services for its seats in the current registry stores
+    /// (<see cref="GameRegistries.InstallSeatLookups"/> lists those), which is
+    /// how card behaviour finds them (CR 603.6a, 614, 613): a run does this as
+    /// it starts, and <see cref="Place"/> for as long as it places. The one list
+    /// of what a seat is given; the run adds its random source and agents.
+    /// </summary>
+    /// <param name="turnOrder">The seated players; "each opponent" reads them in this order (CR 102.4).</param>
+    internal static void RegisterSeatServices(
+        IReadOnlyList<Player> turnOrder,
+        IEventBus? eventBus,
+        ZoneService zones,
+        ContinuousEffectsService? effects,
+        TriggerManager triggers)
+    {
+        foreach (var p in turnOrder)
+        {
+            if (eventBus is not null) EventBusRegistry.Set(p, eventBus);
+            ZoneServiceRegistry.Set(p, zones);
+            if (effects is not null) ContinuousEffectsServiceProvider.Set(p, effects);
+        }
+        GamePlayersRegistry.Set(turnOrder);
+        TriggerManagerRegistry.Set(triggers);
+        if (eventBus is not null) EventBusRegistry.SetDefault(eventBus);
+        if (effects is not null) ContinuousEffectsServiceProvider.SetDefault(effects);
+        // No ZoneServiceRegistry default: a player of no seat finds no zone service.
+    }
 
     /// <summary>This game's registry stores only, for work off the run's flow
     /// that may happen at any time (a snapshot for a client, a concession): the
@@ -55,14 +136,26 @@ public sealed class Game
     /// replay depends on.</summary>
     internal IDisposable EnterRegistryScope() => Services.Registries.Install();
 
-    /// <summary>The clock and id source the game is started with. Before that
-    /// (the deck build) the caller's ambient ones apply, which is what fixes a
-    /// replay's ids.</summary>
-    internal void StartWith(ILogicalClock clock, IDeterministicIdSource idSource)
+    /// <summary>The clock a run of this game uses: <see cref="Clock"/>, unless
+    /// the start supplies its own, which becomes the game's. A game with a
+    /// starting position refuses another clock: its permanents are already
+    /// stamped by this one.</summary>
+    internal ILogicalClock UseClock(ILogicalClock? supplied)
     {
-        ArgumentNullException.ThrowIfNull(clock);
+        if (supplied is null || ReferenceEquals(supplied, Clock)) return Clock;
+        if (_hasStartingPosition)
+            throw new InvalidOperationException(
+                "This game has a starting position stamped by its own clock (CR 613.7d): "
+                + "give the clock when the game is built (GameSetup.Clock), not when it is started.");
+        return Clock = supplied;
+    }
+
+    /// <summary>The id source the game is started with. Before that (the deck
+    /// build) the caller's ambient one applies, which is what fixes a replay's
+    /// ids.</summary>
+    internal void StartWith(IDeterministicIdSource idSource)
+    {
         ArgumentNullException.ThrowIfNull(idSource);
-        _clock = clock;
         _idSource = idSource;
     }
 
