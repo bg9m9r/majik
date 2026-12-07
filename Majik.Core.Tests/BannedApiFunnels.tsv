@@ -5,6 +5,8 @@ new EventBus	Events/EventBusIsolationTests.cs	subject is EventBus itself: a thro
 new ReplacementBus	Effects/ReplacementBusTests.cs	subject is ReplacementBus itself
 new ReplacementBus	Effects/ReplacementBusAsyncTests.cs	subject is ReplacementBus itself: ApplyAsync
 new ContinuousEffectsService	Effects/ContinuousEffectsServiceTests.cs	subject is ContinuousEffectsService itself, with no game around it
+new ContinuousEffectsService	Effects/ContinuousEffectsServiceMemoizationTests.cs	subject is the service's own cache bumps: a service with no event bus, so a bus announcement cannot refresh the cache for them
+new ContinuousEffectsService	Effects/ContinuousEffectEventsTests.cs	subject is the constructor's optional event bus: a service built without one
 new Stack	Stack/StackTests.cs	subject is Stack itself, its constructor included
 new Player	Players/PlayerTests.cs	subject is Player itself, its constructor included
 new PriorityManager	Game/PriorityManagerTests.cs	subject is PriorityManager itself, its constructor included

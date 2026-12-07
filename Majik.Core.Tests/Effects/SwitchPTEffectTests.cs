@@ -4,18 +4,19 @@ using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 using Creature = Majik.Core.Cards.Creature;
 
 public class SwitchPTEffectTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     [Fact]
     public void Switch_Swaps3_4_To_4_3()
     {
-        var svc = new ContinuousEffectsService();
-        var dino = new Creature("Dino", "3G", 3, 4)
-        { Owner = _alice, Controller = _alice, Zone = ZoneType.Battlefield, ActiveEffects = svc };
+        var svc = _game.Services.Effects;
+        var dino = _game.Place(_alice, new Creature("Dino", "3G", 3, 4));
         svc.Register(new SwitchPTEffect(dino));
 
         dino.Power.Should().Be(4);
@@ -25,9 +26,8 @@ public class SwitchPTEffectTests
     [Fact]
     public void Switch_AppliesAfterPump()
     {
-        var svc = new ContinuousEffectsService();
-        var dino = new Creature("Dino", "3G", 3, 4)
-        { Owner = _alice, Controller = _alice, Zone = ZoneType.Battlefield, ActiveEffects = svc };
+        var svc = _game.Services.Effects;
+        var dino = _game.Place(_alice, new Creature("Dino", "3G", 3, 4));
         svc.Register(new SwitchPTEffect(dino));
         svc.Register(new SimplePump(dino, 1, 1));
 

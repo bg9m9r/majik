@@ -4,6 +4,7 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Effects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Effects;
 
@@ -15,6 +16,8 @@ namespace Majik.Core.Tests.Effects;
 /// </summary>
 public class SetSubtypesEffectTests
 {
+    private readonly TestGame _game = new();
+
     private static readonly IReadOnlySet<CardSubtype> MountainOnly =
         new HashSet<CardSubtype> { CardSubtype.Mountain };
 
@@ -25,21 +28,15 @@ public class SetSubtypesEffectTests
     [Fact]
     public void Replaces_LandSubtypeWithMountain()
     {
-        var svc = new ContinuousEffectsService();
-        var bayou = new Land("Bayou",
-            subtypes: new[] { CardSubtype.Forest, CardSubtype.Swamp })
-        {
-            Zone = ZoneType.Battlefield,
-        };
+        var svc = _game.Services.Effects;
+        var bayou = _game.Place(_game.Alice, new Land("Bayou",
+            subtypes: new[] { CardSubtype.Forest, CardSubtype.Swamp }));
         // Source stand-in: a battlefield permanent (acts as the
         // Blood-Moon-equivalent enchantment hosting the effect). The
         // effect only requires its Source to be on the battlefield to
         // be active; it doesn't care about Source's type here.
-        var source = new Land("Source",
-            subtypes: new[] { CardSubtype.Plains })
-        {
-            Zone = ZoneType.Battlefield,
-        };
+        var source = _game.Place(_game.Alice, new Land("Source",
+            subtypes: new[] { CardSubtype.Plains }));
 
         svc.Register(new SetSubtypesEffect(
             source,
@@ -70,16 +67,13 @@ public class SetSubtypesEffectTests
     [Fact]
     public void Preserves_OutOfCategorySubtypes()
     {
-        var svc = new ContinuousEffectsService();
-        var dryadArbor = new Permanent(
+        var svc = _game.Services.Effects;
+        var dryadArbor = _game.Place(_game.Alice, new Permanent(
             "Dryad Arbor",
             manaCost: "",
             cardTypes: new[] { CardType.Creature, CardType.Land },
-            subtypes: new[] { CardSubtype.Dryad, CardSubtype.Forest })
-        {
-            Zone = ZoneType.Battlefield,
-        };
-        var source = new Land("Source") { Zone = ZoneType.Battlefield };
+            subtypes: new[] { CardSubtype.Dryad, CardSubtype.Forest }));
+        var source = _game.Place(_game.Alice, new Land("Source"));
 
         svc.Register(new SetSubtypesEffect(
             source,
@@ -104,13 +98,10 @@ public class SetSubtypesEffectTests
     [Fact]
     public void OutOfScope_LandIsUntouched()
     {
-        var svc = new ContinuousEffectsService();
-        var forest = new Land("Forest",
-            subtypes: new[] { CardSubtype.Forest })
-        {
-            Zone = ZoneType.Battlefield,
-        };
-        var source = new Land("Source") { Zone = ZoneType.Battlefield };
+        var svc = _game.Services.Effects;
+        var forest = _game.Place(_game.Alice, new Land("Forest",
+            subtypes: new[] { CardSubtype.Forest }));
+        var source = _game.Place(_game.Alice, new Land("Source"));
 
         svc.Register(new SetSubtypesEffect(
             source,

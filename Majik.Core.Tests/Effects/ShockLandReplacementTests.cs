@@ -9,6 +9,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 using Land = Majik.Core.Cards.Land;
 
 namespace Majik.Core.Tests.Effects;
@@ -22,23 +23,14 @@ namespace Majik.Core.Tests.Effects;
 /// "auto-pay when life &gt; 2" posture silently spent the player's life with
 /// no prompt — that was the reported live-play bug.)
 /// </summary>
-public class ShockLandReplacementTests : IDisposable
+public class ShockLandReplacementTests
 {
-    public ShockLandReplacementTests()
-    {
-        // Tests register agents into the global AgentRegistry — clear in
-        // ctor + Dispose so we never inherit a stale registration from
-        // a neighbour test in the same class.
-        AgentRegistry.Clear();
-    }
-
-    public void Dispose() => AgentRegistry.Clear();
-
     private static (Player alice, Land land, ReplacementBus bus) MakeWorld(int life = 20)
     {
-        var alice = new Player("Alice", life);
-        var land = new Land("Overgrown Tomb") { Owner = alice, Zone = ZoneType.Hand };
-        var bus = new ReplacementBus();
+        var game = new TestGame(alice: new(Life: life));
+        var alice = game.Alice;
+        var land = game.Place(alice, new Land("Overgrown Tomb"), ZoneType.Hand);
+        var bus = game.Services.Replacements;
         bus.Register(new ShockLandReplacement(land));
         return (alice, land, bus);
     }
@@ -54,7 +46,7 @@ public class ShockLandReplacementTests : IDisposable
     public void NoAgent_HighLife_DeclinesPayment_EntersTapped()
     {
         var (alice, land, bus) = MakeWorld(life: 20);
-        // No AgentRegistry.Set — explicit no-agent fallback.
+        AgentRegistry.Remove(alice); // explicit no-agent fallback
 
         var after = bus.Apply(EtbIntent(land, alice));
 
@@ -70,7 +62,7 @@ public class ShockLandReplacementTests : IDisposable
     public void NoAgent_LowLife_EntersTapped_NoLifePaid()
     {
         var (alice, land, bus) = MakeWorld(life: 2);
-        // No AgentRegistry.Set.
+        AgentRegistry.Remove(alice);
 
         var after = bus.Apply(EtbIntent(land, alice));
 
