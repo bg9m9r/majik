@@ -38,6 +38,8 @@ public sealed class ClassTypeTestAnalyzer : DiagnosticAnalyzer
         context.EnableConcurrentExecution();
         context.RegisterCompilationStartAction(start =>
         {
+            if (!GuardLists.Has(start.Options, GuardLists.Engine)) return;
+
             var classes = ImmutableHashSet.CreateBuilder<ISymbol>(SymbolEqualityComparer.Default);
             foreach (var name in CardClasses)
             {

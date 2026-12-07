@@ -7,68 +7,177 @@ using Xunit;
 namespace Majik.Core.Tests.Analyzers;
 
 /// <summary>
-/// #4467 — the ratchet. The build already fails when a file uses a banned member
-/// more often than its project's BannedApiBaseline.tsv allows; these tests fail
-/// when the baseline itself grows, and when a ban stops naming a real member.
+/// #4467 / #4512 — the ratchet. The build already fails when a file uses a banned
+/// member more often than its project's BannedApiBaseline.tsv allows; these
+/// tests fail when a baseline itself grows, when a ban stops naming a real member
+/// and when a guarded project stops being guarded.
 /// </summary>
 public sealed class BannedApiBaselineTests
 {
-    private static readonly string[] Projects = { "Majik.Core", "Majik.Core.Api" };
+    /// <summary>Every project with the guard, and the props file it imports.</summary>
+    public static TheoryData<string, string> Guarded => new()
+    {
+        { "Majik.Core", "BannedApi.props" },
+        { "Majik.Core.Api", "BannedApi.props" },
+        { "Majik.Bot", "BannedApi.GameConstruction.props" },
+        { "Majik.TestSupport", "BannedApi.Tests.props" },
+        { "Majik.Core.Tests", "BannedApi.Tests.props" },
+        { "Majik.Core.Api.Tests", "BannedApi.Tests.props" },
+        { "Majik.Bot.Tests", "BannedApi.Tests.props" },
+        { "Majik.Bot.Tests.Integration", "BannedApi.Tests.props" },
+    };
+
+    /// <summary>The engine and the bot share one set of ceilings; each test
+    /// project has its own.</summary>
+    private const string Production = "production";
+
+    private static string CeilingGroup(string project) =>
+        project is "Majik.Core" or "Majik.Core.Api" or "Majik.Bot" ? Production : project;
+
+    private const string SetZone = "CardInternalExtensions.SetZone(ICard, ZoneType)";
+    private const string Scratch = "GameServices.Scratch(Func<IReadOnlyList<Player>>?)";
+    private const string PushForGame = "GameRegistryScope.PushForGame()";
 
     /// <summary>
-    /// Uses per banned symbol across the engine projects. Lower a number when a
-    /// change removes uses; never raise one. A newly banned member adds a line.
+    /// Uses per banned symbol. Lower a number when a change removes uses; never
+    /// raise one. A newly banned member adds a line. A group or symbol with no
+    /// line allows none.
     /// </summary>
-    private static readonly Dictionary<string, int> Ceilings = new()
+    private static readonly Dictionary<string, Dictionary<string, int>> Ceilings = new()
     {
-        // Counters and damage have no raw uses left (#4618).
-        // Life
-        ["Player.GainLife(int)"] = 80,
-        ["Player.LoseLife(int)"] = 101,
-        ["Player.LifeTotal.set"] = 3,
-        // Tap and untap: none (#4616). Fx.Tap and Fx.Untap are the funnel.
-        // Printed power and toughness
-        ["Creature.BasePower"] = 21,
-        ["Creature.BaseToughness"] = 16,
-        // Printed types
-        ["ICard.HasType(CardType)"] = 1091,
-        ["Card.HasType(CardType)"] = 547,
-        ["ICard.HasSubtype(CardSubtype)"] = 217,
-        ["Card.HasSubtype(CardSubtype)"] = 135,
-        ["ICard.CardTypes"] = 13,
-        ["Card.CardTypes"] = 2,
-        ["Card.PrintedCardTypes"] = 3,
-        ["ICard.Subtypes"] = 6,
-        ["Card.Subtypes"] = 25,
-        ["Card.PrintedSubtypes"] = 6,
-        // Class type tests
-        ["class test: Creature"] = 480,
-        ["class test: Planeswalker"] = 19,
-        ["class test: Land"] = 50,
-        ["class test: Enchantment"] = 17,
-        ["class test: Artifact"] = 10,
-        // Object identity (CR 400.7, #4574): hold an ObjectRef instead
-        ["Card.ZoneChangeCount"] = 25,
-        ["ConditionalWeakTable keyed by a card"] = 34,
+        [Production] = new()
+        {
+            // Game construction (#4512). All in Majik.Core, all removed by #4669:
+            // ContinuousEffectsService fallbacks in six factories and RingState;
+            // TurnDriver's two bus fallbacks; the empty stacks of two contexts
+            // (GameDriver mulligan, SearchSpellFactory); CardDefRuntime's two
+            // stand-in controllers and PlayerService.CreatePlayer; the one read of
+            // a registry fallback (CastingRestrictions, with #4519).
+            ["new ContinuousEffectsService"] = 10,
+            ["new EventBus"] = 2,
+            ["new Stack"] = 2,
+            ["new Player"] = 3,
+            ["AmbientRegistryStore<TStore>.Fallback"] = 1,
+            // Counters and damage have no raw uses left (#4618).
+            // Life
+            ["Player.GainLife(int)"] = 80,
+            ["Player.LoseLife(int)"] = 101,
+            ["Player.LifeTotal.set"] = 3,
+            // Tap and untap: none (#4616). Fx.Tap and Fx.Untap are the funnel.
+            // Printed power and toughness
+            ["Creature.BasePower"] = 21,
+            ["Creature.BaseToughness"] = 15,
+            // Printed types
+            ["ICard.HasType(CardType)"] = 1091,
+            ["Card.HasType(CardType)"] = 547,
+            ["ICard.HasSubtype(CardSubtype)"] = 217,
+            ["Card.HasSubtype(CardSubtype)"] = 135,
+            ["ICard.CardTypes"] = 13,
+            ["Card.CardTypes"] = 2,
+            ["Card.PrintedCardTypes"] = 3,
+            ["ICard.Subtypes"] = 6,
+            ["Card.Subtypes"] = 25,
+            ["Card.PrintedSubtypes"] = 6,
+            // Class type tests
+            ["class test: Creature"] = 479,
+            ["class test: Planeswalker"] = 19,
+            ["class test: Land"] = 50,
+            ["class test: Enchantment"] = 17,
+            ["class test: Artifact"] = 10,
+            // Object identity (CR 400.7, #4574): hold an ObjectRef instead
+            ["Card.ZoneChangeCount"] = 25,
+            ["ConditionalWeakTable keyed by a card"] = 34,
+        },
+        // Tests: game construction (#4512) and hand-set zones (#4665). 4.8 to
+        // 4.12 lower these.
+        ["Majik.Core.Tests"] = new()
+        {
+            [SetZone] = 10378,
+            ["Card.Zone.set"] = 1335,
+            ["new Player"] = 7567,
+            ["new EventBus"] = 2158,
+            ["new subclass of EventBus"] = 12,
+            ["new ContinuousEffectsService"] = 1891,
+            ["new Stack"] = 1690,
+            ["new TriggerManager"] = 1133,
+            ["new ReplacementBus"] = 1046,
+            ["new ZoneService"] = 1013,
+            ["new StackResolver"] = 264,
+            ["new CombatFlow"] = 80,
+            ["new StateBasedActions"] = 76,
+            ["new PriorityManager"] = 61,
+            ["new TurnDriver"] = 34,
+            ["new PriorityLoop"] = 17,
+            ["new GameDriver"] = 10,
+            [Scratch] = 30,
+            [PushForGame] = 3,
+        },
+        // 4.7 lowers the three below.
+        ["Majik.Core.Api.Tests"] = new()
+        {
+            [SetZone] = 187,
+            ["Card.Zone.set"] = 19,
+            ["new Player"] = 190,
+            ["new Stack"] = 90,
+            ["new EventBus"] = 29,
+            ["new ZoneService"] = 19,
+            ["new ContinuousEffectsService"] = 2,
+            ["new StateBasedActions"] = 2,
+            ["new CombatFlow"] = 1,
+            ["new GameDriver"] = 1,
+            ["new PriorityManager"] = 1,
+            ["new StackResolver"] = 1,
+            ["new TriggerManager"] = 1,
+            ["new TurnDriver"] = 1,
+            [Scratch] = 1,
+            [PushForGame] = 2,
+        },
+        ["Majik.Bot.Tests"] = new()
+        {
+            [SetZone] = 1,
+            ["new Player"] = 233,
+            ["new Stack"] = 27,
+            ["new EventBus"] = 23,
+            ["new ContinuousEffectsService"] = 11,
+            ["new ZoneService"] = 4,
+            ["new ReplacementBus"] = 3,
+            ["new PriorityLoop"] = 1,
+            ["new PriorityManager"] = 1,
+            ["new StackResolver"] = 1,
+            ["new TriggerManager"] = 1,
+        },
+        ["Majik.Bot.Tests.Integration"] = new()
+        {
+            [SetZone] = 5,
+            ["new EventBus"] = 5,
+            ["new Player"] = 2,
+            ["new Stack"] = 2,
+            ["new ContinuousEffectsService"] = 1,
+            ["new ReplacementBus"] = 1,
+        },
     };
 
     [Fact]
     public void Baseline_NeverGrows()
     {
-        var grown = Projects
-            .SelectMany(p => Rows(p, "BannedApiBaseline.tsv"))
-            .GroupBy(r => r[0])
-            .Select(g => (Symbol: g.Key, Uses: g.Sum(r => int.Parse(r[2]))))
-            .Where(s => s.Uses > Ceilings.GetValueOrDefault(s.Symbol))
-            .Select(s => $"{s.Symbol}: {s.Uses} uses, ceiling {Ceilings.GetValueOrDefault(s.Symbol)}");
+        var grown = Projects()
+            .GroupBy(CeilingGroup)
+            .SelectMany(group => group
+                .SelectMany(p => Rows(p, "BannedApiBaseline.tsv"))
+                .GroupBy(r => r[0])
+                .Select(g => (
+                    Symbol: g.Key,
+                    Uses: g.Sum(r => int.Parse(r[2])),
+                    Ceiling: Ceilings.GetValueOrDefault(group.Key)?.GetValueOrDefault(g.Key) ?? 0))
+                .Where(s => s.Uses > s.Ceiling)
+                .Select(s => $"{group.Key}: {s.Symbol}: {s.Uses} uses, ceiling {s.Ceiling}"));
 
-        grown.Should().BeEmpty("the baseline only shrinks: use the replacement that BannedSymbols.txt names");
+        grown.Should().BeEmpty("the baseline only shrinks: use the replacement that the build error names");
     }
 
     [Theory]
-    [InlineData("Majik.Core")]
-    [InlineData("Majik.Core.Api")]
-    public void BaselineAndFunnelRows_NameRealFiles_OncePerSymbol(string project)
+    [MemberData(nameof(Guarded))]
+    public void BaselineAndFunnelRows_NameRealFiles_OncePerSymbol(string project, string props)
     {
         var baseline = Rows(project, "BannedApiBaseline.tsv").ToList();
         var funnels = Rows(project, "BannedApiFunnels.tsv").ToList();
@@ -80,36 +189,86 @@ public sealed class BannedApiBaselineTests
             .Should().BeEmpty("a symbol and file are listed once: baseline or funnel, not both");
         baseline.Where(r => int.Parse(r[2]) <= 0).Should().BeEmpty();
         funnels.Where(r => string.IsNullOrWhiteSpace(r[2])).Should().BeEmpty("a funnel says why");
+        File.ReadAllText(Path.Combine(RepoRoot(), project, project + ".csproj"))
+            .Should().Contain($"Majik.Core.Analyzers\\{props}", "{0} keeps its guard", project);
+    }
+
+    [Theory]
+    [InlineData("BannedApi.props", "BannedSymbols.txt", "BannedApi.GameConstruction.props")]
+    [InlineData("BannedApi.Tests.props", "BannedSymbols.Tests.txt", "BannedApi.GameConstruction.props")]
+    [InlineData("BannedApi.GameConstruction.props", "BannedSymbols.GameConstruction.txt", "BannedApiBaseline.tsv")]
+    public void EachGuardProps_CarriesItsLists(string props, string list, string other)
+    {
+        File.ReadAllText(Path.Combine(RepoRoot(), "Majik.Core.Analyzers", props))
+            .Should().Contain(list).And.Contain(other);
     }
 
     /// <summary>BannedApiAnalyzers ignores an id that resolves to nothing, so a
     /// typo or a rename would lift the ban silently.</summary>
-    [Fact]
-    public void EveryBannedSymbol_ResolvesToAMember_AndSaysWhatToUse()
+    [Theory]
+    [InlineData("BannedSymbols.txt")]
+    [InlineData("BannedSymbols.GameConstruction.txt")]
+    [InlineData("BannedSymbols.Tests.txt")]
+    public void EveryBannedSymbol_ResolvesToAMember_AndSaysWhatToUse(string list)
     {
-        var core = MetadataReference.CreateFromFile(typeof(Majik.Core.Cards.Card).Assembly.Location);
-        var references = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!)
-            .Split(Path.PathSeparator)
-            .Where(p => !p.EndsWith("Majik.Core.dll", StringComparison.OrdinalIgnoreCase))
-            .Select(p => (MetadataReference)MetadataReference.CreateFromFile(p))
-            .Append(core);
-        var compilation = CSharpCompilation.Create(
-            "ZzBannedSymbols",
-            references: references,
-            options: new CSharpCompilationOptions(
-                OutputKind.DynamicallyLinkedLibrary, metadataImportOptions: MetadataImportOptions.All));
-
-        var entries = File.ReadAllLines(Path.Combine(RepoRoot(), "Majik.Core.Analyzers", "BannedSymbols.txt"))
-            .Where(l => l.Length > 0 && !l.StartsWith("//", StringComparison.Ordinal))
-            .Select(l => l.Split(';', 2))
-            .ToList();
+        var compilation = CoreMetadata();
+        var entries = Entries(list);
 
         entries.Should().NotBeEmpty();
-        entries.Where(e => DocumentationCommentId.GetSymbolsForDeclarationId(e[0], compilation).Length != 1)
-            .Select(e => e[0])
+        entries.Where(e => DocumentationCommentId.GetSymbolsForDeclarationId(e.Id, compilation).Length != 1)
+            .Select(e => e.Id)
             .Should().BeEmpty();
-        entries.Where(e => e.Length < 2 || string.IsNullOrWhiteSpace(e[1])).Select(e => e[0])
+        entries.Where(e => string.IsNullOrWhiteSpace(e.Message)).Select(e => e.Id)
             .Should().BeEmpty("the message names the funnel or layered read");
+        if (list != "BannedSymbols.txt")
+        {
+            entries.Where(e => !e.Message.Contains("GameBuilder") && !e.Message.Contains("TestGame")).Select(e => e.Id)
+                .Should().BeEmpty("the message names the entry point to use instead");
+        }
+    }
+
+    /// <summary>#4512 — an overload added to a banned type or method must be
+    /// banned with it.</summary>
+    [Fact]
+    public void EveryWayToBuildAGameByHand_IsBanned()
+    {
+        var compilation = CoreMetadata();
+        var banned = Entries("BannedSymbols.GameConstruction.txt").Select(e => e.Id).ToHashSet();
+
+        var constructors = Majik.Core.Analyzers.ServiceSubclassAnalyzer.GameTypes.SelectMany(name =>
+            compilation.GetTypeByMetadataName(name)?.InstanceConstructors.AsEnumerable()
+            ?? throw new InvalidOperationException($"{name} is not a type of Majik.Core"));
+        var members = new[]
+            {
+                ("Majik.Core.Game.GameServices", "Scratch"),
+                ("Majik.Core.Game.GameRegistryScope", "PushForGame"),
+                ("Majik.Core.Players.Player", "AttachGame"),
+                ("Majik.Core.Game.AmbientRegistryStore`1", "Fallback"),
+            }
+            .SelectMany(m =>
+            {
+                var found = compilation.GetTypeByMetadataName(m.Item1)!.GetMembers(m.Item2);
+                found.Should().NotBeEmpty("{0}.{1} exists, or its line here and in the list goes", m.Item1, m.Item2);
+                return found;
+            });
+
+        constructors.Cast<ISymbol>().Concat(members)
+            .Select(s => s.GetDocumentationCommentId()!)
+            .Where(id => !banned.Contains(id))
+            .Should().BeEmpty("add the line to BannedSymbols.GameConstruction.txt");
+    }
+
+    /// <summary>MJKB02 finds its setters by name and reports nothing when one is
+    /// gone, so a rename would lift the ban silently.</summary>
+    [Fact]
+    public void RawSetterAnalyzer_SettersResolve()
+    {
+        var core = typeof(Majik.Core.Cards.Card).Assembly;
+
+        Majik.Core.Analyzers.RawSetterAnalyzer.Setters
+            .Where(s => core.GetType(s.Type)?.GetProperty(s.Property) is null)
+            .Select(s => $"{s.Type}.{s.Property}")
+            .Should().BeEmpty();
     }
 
     /// <summary>#4574 — MJKB03 finds its types by metadata name and reports
@@ -142,7 +301,7 @@ public sealed class BannedApiBaselineTests
             @"<(RunAnalyzers|RunAnalyzersDuringBuild|TreatWarningsAsErrors)>\s*false|<WarningsNotAsErrors>|<NoWarn>[^<]*(RS0030|MJKB)",
             RegexOptions.IgnoreCase);
 
-        var engineFiles = Projects
+        var guardedFiles = Projects()
             .SelectMany(p => Directory.EnumerateFiles(Path.Combine(root, p), "*", SearchOption.AllDirectories))
             .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}")
                         && !f.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}"))
@@ -152,7 +311,7 @@ public sealed class BannedApiBaselineTests
                         || f.EndsWith(".globalconfig", StringComparison.OrdinalIgnoreCase));
 
         var offenders = new List<string>();
-        foreach (var file in engineFiles.Concat(rootConfig))
+        foreach (var file in guardedFiles.Concat(rootConfig))
         {
             var name = Path.GetFileName(file);
             var relative = Path.GetRelativePath(root, file).Replace('\\', '/');
@@ -171,16 +330,42 @@ public sealed class BannedApiBaselineTests
             }
 
             var text = File.ReadAllText(file);
-            if (ids.IsMatch(text)) offenders.Add($"{relative}: names a banned-API diagnostic id");
-            if (name.EndsWith(".cs", StringComparison.Ordinal) && bareDisable.IsMatch(text))
+            // The two files that test the guard name the ids they test.
+            var testsTheGuard = relative.StartsWith("Majik.Core.Tests/Analyzers/BannedApi", StringComparison.Ordinal);
+            if (!testsTheGuard && ids.IsMatch(text)) offenders.Add($"{relative}: names a banned-API diagnostic id");
+            if (!testsTheGuard && name.EndsWith(".cs", StringComparison.Ordinal) && bareDisable.IsMatch(text))
                 offenders.Add($"{relative}: #pragma warning disable with no id");
-            if (name.EndsWith(".cs", StringComparison.Ordinal) && generated.IsMatch(text))
+            if (!testsTheGuard && name.EndsWith(".cs", StringComparison.Ordinal) && generated.IsMatch(text))
                 offenders.Add($"{relative}: marked <auto-generated> (not analysed)");
-            if (switchedOff.IsMatch(text)) offenders.Add($"{relative}: turns analyzers or warnings-as-errors off");
+            if (!testsTheGuard && switchedOff.IsMatch(text)) offenders.Add($"{relative}: turns analyzers or warnings-as-errors off");
         }
 
         offenders.Should().BeEmpty(
             "a banned use is allowed only by a row in BannedApiBaseline.tsv or BannedApiFunnels.tsv; use the replacement the error names");
+    }
+
+    private static IEnumerable<string> Projects() => Guarded.Select(row => (string)row[0]);
+
+    private static List<(string Id, string Message)> Entries(string list) =>
+        File.ReadAllLines(Path.Combine(RepoRoot(), "Majik.Core.Analyzers", list))
+            .Where(l => l.Length > 0 && !l.StartsWith("//", StringComparison.Ordinal))
+            .Select(l => l.Split(';', 2))
+            .Select(e => (e[0], e.Length > 1 ? e[1] : string.Empty))
+            .ToList();
+
+    private static CSharpCompilation CoreMetadata()
+    {
+        var core = MetadataReference.CreateFromFile(typeof(Majik.Core.Cards.Card).Assembly.Location);
+        var references = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!)
+            .Split(Path.PathSeparator)
+            .Where(p => !p.EndsWith("Majik.Core.dll", StringComparison.OrdinalIgnoreCase))
+            .Select(p => (MetadataReference)MetadataReference.CreateFromFile(p))
+            .Append(core);
+        return CSharpCompilation.Create(
+            "ZzBannedSymbols",
+            references: references,
+            options: new CSharpCompilationOptions(
+                OutputKind.DynamicallyLinkedLibrary, metadataImportOptions: MetadataImportOptions.All));
     }
 
     private static IEnumerable<string[]> Rows(string project, string file) =>

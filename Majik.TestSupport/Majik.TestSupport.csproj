@@ -15,4 +15,6 @@
     <ProjectReference Include="..\Majik.Core\Majik.Core.csproj" />
   </ItemGroup>
 
+  <Import Project="..\Majik.Core.Analyzers\BannedApi.Tests.props" />
+
 </Project>

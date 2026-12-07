@@ -1,0 +1,17 @@
+# #4467 — the funnels and layered reads that must use the raw member: symbol<TAB>file<TAB>reason.
+new EventBus	Events/EventBusTests.cs	subject is EventBus itself
+new EventBus	Events/EventBusCopyOnWriteTests.cs	subject is EventBus itself: subscribing during a publish
+new EventBus	Events/EventBusIsolationTests.cs	subject is EventBus itself: a throwing or async handler
+new ReplacementBus	Effects/ReplacementBusTests.cs	subject is ReplacementBus itself
+new ReplacementBus	Effects/ReplacementBusAsyncTests.cs	subject is ReplacementBus itself: ApplyAsync
+new ContinuousEffectsService	Effects/ContinuousEffectsServiceTests.cs	subject is ContinuousEffectsService itself, with no game around it
+new Stack	Stack/StackTests.cs	subject is Stack itself, its constructor included
+new Player	Players/PlayerTests.cs	subject is Player itself, its constructor included
+new PriorityManager	Game/PriorityManagerTests.cs	subject is PriorityManager itself, its constructor included
+new StateBasedActions	Rules/SbaStrategyTests.cs	subject is the check loop: a replaced check list is a constructor argument
+new StateBasedActions	Rules/StateBasedActionsTests.cs	subject is the check loop: a replaced check list is a constructor argument
+GameRegistryScope.PushForGame()	Game/GameRegistryScopeTests.cs	subject is PushForGame itself (#4519 deletes both)
+CardInternalExtensions.SetZone(ICard, ZoneType)	Cards/CardTests.cs	subject is the zone setter itself (Zone_CanBeSet)
+CardInternalExtensions.SetZone(ICard, ZoneType)	Zones/ZoneFunnelTests.cs	subject is the zone setter in a game: a caller's SetZone before or after an add is not a move (#3929)
+CardInternalExtensions.SetZone(ICard, ZoneType)	Zones/LibraryFunnelTests.cs	subject is the zone setter in a game: a caller's SetZone to a library is not a move (#3933)
+CardInternalExtensions.SetZone(ICard, ZoneType)	Cards/ObjectStateClassificationTests.cs	subject is what a zone change through the setter forgets, move by move (CR 400.7, #4575)

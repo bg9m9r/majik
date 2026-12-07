@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Banned-API baseline (#4467). See Majik.Core.Analyzers/README.md.
 
---update   rebuild the engine projects and rewrite each BannedApiBaseline.tsv
+--update   rebuild the solution and rewrite each BannedApiBaseline.tsv
            from what the analyzers report. Refuses to raise the total of any
            symbol (a moved or renamed file keeps the total, so it passes);
            --allow-growth overrides, for a newly banned member.
@@ -21,12 +21,22 @@ from urllib.parse import urlparse
 from urllib.request import url2pathname
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-PROJECTS = ["Majik.Core", "Majik.Core.Api"]
-RULES = {"RS0030", "MJKB01", "MJKB02", "MJKB03"}
+PROJECTS = [
+    "Majik.Core", "Majik.Core.Api", "Majik.Bot", "Majik.TestSupport",
+    "Majik.Core.Tests", "Majik.Core.Api.Tests", "Majik.Bot.Tests", "Majik.Bot.Tests.Integration",
+]
+RULES = {"RS0030", "MJKB01", "MJKB02", "MJKB03", "MJKB04"}
 HEADER = (
     "# #4467 — existing uses of banned members: symbol<TAB>file<TAB>count. Counts only go down.\n"
     "# Regenerate with: python scripts/banned-api-baseline.py --update\n"
 )
+
+
+def key_of(symbol):
+    """A constructor, named with its whole parameter list, is counted as "new Type"
+    (as BannedApiBaselineSuppressor does)."""
+    constructor = re.match(r"^(\w+)\.\1\(", symbol)
+    return "new " + constructor.group(1) if constructor else symbol
 
 
 def path_of(project, name):
@@ -57,7 +67,7 @@ def reported(project):
         for result in run["results"]:
             if result["ruleId"] not in RULES:
                 continue
-            symbol = re.search(r"'([^']*)'", result["message"]["text"]).group(1)
+            symbol = key_of(re.search(r"'([^']*)'", result["message"]["text"]).group(1))
             uri = result["locations"][0]["physicalLocation"]["artifactLocation"]["uri"]
             source = url2pathname(urlparse(uri).path)
             file = os.path.relpath(source, os.path.join(ROOT, project)).replace(os.sep, "/")
@@ -80,7 +90,7 @@ def update(allow_growth):
             os.remove(report)
 
     subprocess.run(
-        ["dotnet", "build", os.path.join(ROOT, "Majik.Core.Api", "Majik.Core.Api.csproj"),
+        ["dotnet", "build", os.path.join(ROOT, "Majik.sln"),
          "--no-incremental", "-p:BannedApiReport=true", "-p:TreatWarningsAsErrors=false",
          "--verbosity", "quiet", "-clp:ErrorsOnly"],
         check=True)

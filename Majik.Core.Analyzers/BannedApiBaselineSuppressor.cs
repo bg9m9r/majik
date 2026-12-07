@@ -4,6 +4,7 @@ using System.Collections.Immutable;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Text.RegularExpressions;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Diagnostics;
 
@@ -11,7 +12,7 @@ namespace Majik.Core.Analyzers;
 
 /// <summary>
 /// Applies the project's counted baseline to RS0030 (BannedApiAnalyzers),
-/// MJKB01, MJKB02 and MJKB03. Two additional files in the project folder:
+/// MJKB01 to MJKB04. Two additional files in the project folder:
 /// <list type="bullet">
 /// <item><c>BannedApiBaseline.tsv</c> (<c>symbol, file, count</c>): existing
 /// debt. A file's uses of a symbol are silenced while there are no more of them
@@ -42,8 +43,11 @@ public sealed class BannedApiBaselineSuppressor : DiagnosticSuppressor
     private static readonly SuppressionDescriptor CardKeyedTable = new(
         "MJKSUP04", CardKeyedTableAnalyzer.DiagnosticId, "Listed in BannedApiBaseline.tsv or BannedApiFunnels.tsv");
 
+    private static readonly SuppressionDescriptor ServiceSubclass = new(
+        "MJKSUP05", ServiceSubclassAnalyzer.DiagnosticId, "Listed in BannedApiBaseline.tsv or BannedApiFunnels.tsv");
+
     public override ImmutableArray<SuppressionDescriptor> SupportedSuppressions =>
-        ImmutableArray.Create(BannedSymbol, ClassTest, RawSetter, CardKeyedTable);
+        ImmutableArray.Create(BannedSymbol, ClassTest, RawSetter, CardKeyedTable, ServiceSubclass);
 
     public override void ReportSuppressions(SuppressionAnalysisContext context)
     {
@@ -92,14 +96,27 @@ public sealed class BannedApiBaselineSuppressor : DiagnosticSuppressor
     }
 
     /// <summary>The first quoted part of the message: RS0030 and MJKB01 to
-    /// MJKB03 all name the banned symbol there.</summary>
+    /// MJKB04 all name the banned symbol there.</summary>
     private static string SymbolOf(Diagnostic diagnostic)
     {
         var message = diagnostic.GetMessage(CultureInfo.InvariantCulture);
         var start = message.IndexOf('\'') + 1;
         var end = start > 0 ? message.IndexOf('\'', start) : -1;
-        return end > start ? message.Substring(start, end - start) : message;
+        return KeyOf(end > start ? message.Substring(start, end - start) : message);
     }
+
+    /// <summary>The baseline key of a symbol as a message names it. A
+    /// constructor, which RS0030 names with its whole parameter list, is counted
+    /// as <c>new Type</c>: one number per type, whatever the overload or its
+    /// signature. <c>scripts/banned-api-baseline.py</c> does the same.</summary>
+    public static string KeyOf(string symbol)
+    {
+        var constructor = Constructor.Match(symbol);
+        return constructor.Success ? "new " + constructor.Groups[1].Value : symbol;
+    }
+
+    /// <summary><c>Type.Type(</c>: no other member may share its type's name.</summary>
+    private static readonly Regex Constructor = new(@"^(\w+)\.\1\(", RegexOptions.CultureInvariant);
 
     private static string Normalize(string path) => path.Replace('\\', '/').TrimEnd('/');
 

@@ -10,8 +10,8 @@ using Xunit;
 namespace Majik.Core.Tests.Analyzers;
 
 /// <summary>
-/// #4467 — MJKB01, MJKB02 and the baseline suppressor on a small compilation
-/// with stand-in engine types.
+/// #4467 / #4512 — MJKB01 to MJKB04 and the baseline suppressor on a small
+/// compilation with stand-in engine types.
 /// </summary>
 public sealed class BannedApiAnalyzerTests
 {
@@ -19,9 +19,17 @@ public sealed class BannedApiAnalyzerTests
         namespace Majik.Core.Cards
         {
             public interface ICard { }
-            public class Card : ICard { }
+            public class Card : ICard { public Majik.Core.Zones.ZoneType Zone { get; set; } }
             public class Permanent : Card { }
             public class Creature : Permanent { }
+        }
+        namespace Majik.Core.Zones
+        {
+            public enum ZoneType { Hand, Battlefield }
+        }
+        namespace Majik.Core.Events
+        {
+            public class EventBus { }
         }
         namespace Majik.Core.Players
         {
@@ -134,6 +142,62 @@ public sealed class BannedApiAnalyzerTests
         diagnostics.Should().HaveCount(2).And.OnlyContain(d => !d.IsSuppressed);
     }
 
+    [Theory]
+    [InlineData("void M(Card c) => c.Zone = ZoneType.Battlefield;", 1)]
+    [InlineData("object M() => new Creature { Zone = ZoneType.Hand };", 1)]
+    [InlineData("void M(Creature a, Card b) => (a.Zone, b.Zone) = (ZoneType.Hand, ZoneType.Hand);", 2)]
+    [InlineData("bool M(Card c) => c.Zone == ZoneType.Battlefield;", 0)]
+    public async Task HandSetZone_InTests(string member, int expected)
+    {
+        var diagnostics = await Run(
+            $"using Majik.Core.Cards; using Majik.Core.Zones; class Zz {{ {member} }}", list: GuardLists.Tests);
+
+        diagnostics.Where(d => d.Id == "MJKB02").Should().HaveCount(expected)
+            .And.OnlyContain(d => d.GetMessage(null).Contains("'Card.Zone.set'"));
+    }
+
+    /// <summary>The engine sets a card's zone before an add on purpose; the
+    /// tests may write life totals and test classes.</summary>
+    [Theory]
+    [InlineData(GuardLists.Engine, "void M(Card c) => c.Zone = ZoneType.Hand;")]
+    [InlineData(GuardLists.Tests, "void M(Player p) => p.LifeTotal = 3;")]
+    [InlineData(GuardLists.Tests, "bool M(Card c) => c is Creature;")]
+    [InlineData(null, "void M(Card c, Player p) { c.Zone = ZoneType.Hand; p.LifeTotal = 3; var x = c is Creature; }")]
+    public async Task EachRule_RunsOnlyWhereItsListIs(string? list, string member)
+    {
+        var diagnostics = await Run(
+            $"using Majik.Core.Cards; using Majik.Core.Players; using Majik.Core.Zones; class Zz {{ {member} }}",
+            list: list);
+
+        diagnostics.Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData("object M() => new Recording();", 1)]
+    [InlineData("void M() { Recording bus = new(); }", 1)]
+    [InlineData("object M() => new Deeper();", 1)]
+    // The type itself is RS0030's, by constructor id.
+    [InlineData("object M() => new EventBus();", 0)]
+    [InlineData("object M() => new object();", 0)]
+    public async Task ServiceSubclass(string member, int expected)
+    {
+        var diagnostics = await Run(
+            "using Majik.Core.Events; class Recording : EventBus { } class Deeper : Recording { } " +
+            $"class Zz {{ {member} }}");
+
+        diagnostics.Where(d => d.Id == "MJKB04").Should().HaveCount(expected)
+            .And.OnlyContain(d => d.GetMessage(null).Contains("'new subclass of EventBus'"));
+    }
+
+    [Theory]
+    [InlineData("ZoneService.ZoneService(IEventBus?, ReplacementBus?)", "new ZoneService")]
+    [InlineData("EventBus.EventBus()", "new EventBus")]
+    [InlineData("ICard.HasType(CardType)", "ICard.HasType(CardType)")]
+    [InlineData("GameRegistryScope.PushForGame()", "GameRegistryScope.PushForGame()")]
+    [InlineData("class test: Creature", "class test: Creature")]
+    public void AConstructor_IsCountedByItsType(string symbol, string key) =>
+        BannedApiBaselineSuppressor.KeyOf(symbol).Should().Be(key);
+
     [Fact]
     public async Task Funnel_IsNotCounted()
     {
@@ -142,7 +206,10 @@ public sealed class BannedApiAnalyzerTests
         diagnostics.Should().HaveCount(2).And.OnlyContain(d => d.IsSuppressed);
     }
 
-    private static async Task<ImmutableArray<Diagnostic>> Run(string source, string baseline = "", string funnels = "")
+    /// <param name="list">The ban list the project is given, which decides the
+    /// rules that run.</param>
+    private static async Task<ImmutableArray<Diagnostic>> Run(
+        string source, string baseline = "", string funnels = "", string? list = GuardLists.Engine)
     {
         var references = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!)
             .Split(Path.PathSeparator)
@@ -159,10 +226,12 @@ public sealed class BannedApiAnalyzerTests
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable));
         compilation.GetDiagnostics().Where(d => d.Severity == DiagnosticSeverity.Error).Should().BeEmpty();
 
+        var files = ImmutableArray.Create<AdditionalText>(
+            new Text("C:/zz/Project/" + BannedApiBaselineSuppressor.BaselineFile, baseline),
+            new Text("C:/zz/Project/" + BannedApiBaselineSuppressor.FunnelsFile, funnels));
+        if (list is not null) files = files.Add(new Text("C:/zz/Analyzers/" + list, ""));
         var options = new CompilationWithAnalyzersOptions(
-            new AnalyzerOptions(ImmutableArray.Create<AdditionalText>(
-                new Text("C:/zz/Project/" + BannedApiBaselineSuppressor.BaselineFile, baseline),
-                new Text("C:/zz/Project/" + BannedApiBaselineSuppressor.FunnelsFile, funnels))),
+            new AnalyzerOptions(files),
             onAnalyzerException: null,
             concurrentAnalysis: true,
             logAnalyzerExecutionTime: false,
@@ -172,7 +241,7 @@ public sealed class BannedApiAnalyzerTests
             .WithAnalyzers(
                 ImmutableArray.Create<DiagnosticAnalyzer>(
                     new ClassTypeTestAnalyzer(), new RawSetterAnalyzer(), new CardKeyedTableAnalyzer(),
-                    new BannedApiBaselineSuppressor()),
+                    new ServiceSubclassAnalyzer(), new BannedApiBaselineSuppressor()),
                 options)
             .GetAllDiagnosticsAsync();
 

@@ -37,4 +37,7 @@
   <ItemGroup>
     <None Include="CardData/SpellTemplates/NotCastableSpells.txt" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
+
+  <Import Project="..\Majik.Core.Analyzers\BannedApi.Tests.props" />
+
 </Project>
