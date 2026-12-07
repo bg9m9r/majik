@@ -36,14 +36,10 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="Creature"/> with <see cref="CardType.Artifact"/> stamped
 ///   (CR 301.1 / 302.1 — the "Artifact Vehicle" multi-type pattern; the
 ///   printed power is <c>*</c>, seeded 0 per CR 208.2c and overwritten by the
-///   Layer-7a CDA, toughness is the fixed printed 4). <see cref="CrewCost"/>
-///   surfaces Crew 4 so callers route through
-///   <see cref="CardData.Vehicles.CrewAction.Crew"/> — the same structural
-///   crew posture as <see cref="EsikasChariotFactory"/> /
-///   <see cref="CryptcallerChariotFactory"/> (no activated-ability surface
-///   yet; the engine's <c>CrewAction</c> is invoked directly by tests / bots,
-///   and once crewed the 4 base toughness ships through
-///   <see cref="VehicleCrewEffect"/>).
+///   Layer-7a CDA, toughness is the fixed printed 4). Crew 4
+///   (<see cref="CrewCost"/>) is the
+///   activated ability <see cref="Majik.Core.Keywords.CrewAndSaddle"/> adds
+///   from the printed keyword line (<c>KeywordBinder</c>).
 ///
 /// CR 604.3 — the characteristic-defining ability is the card's own
 /// (<see cref="CharacteristicPowerToughness"/>), declared in <c>Create</c>: it
@@ -69,7 +65,7 @@ public static class LumberingWorldwagonFactory
     /// <summary>Crew cost (CR 702.122) — total tapped power ≥ 4 crews it.</summary>
     public const int CrewCost = 4;
 
-    /// <summary>Vehicle base toughness, shipped through VehicleCrewEffect once crewed.</summary>
+    /// <summary>Vehicle base toughness.</summary>
     public const int VehicleToughness = 4;
 
     private static readonly CardDefinition Definition =
