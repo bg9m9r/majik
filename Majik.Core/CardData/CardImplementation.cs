@@ -108,7 +108,7 @@ public static class CardImplementation
             reason = $"{name} is not implemented in full: {UnchargedAdditionalCosts.Reason(name)}.";
             return false;
         }
-        if (UnimplementedCards.Lines.TryGetValue(name, out var gap))
+        if (UnimplementedCards.TryGetLine(name, out var gap))
         {
             reason = $"{name} is not implemented in full: \"{gap.Text}\" is not run (#{gap.Issue}).";
             return false;

@@ -60,9 +60,10 @@ public class BrutalCatharFactoryTests
     {
         var c = BrutalCatharFactory.Create(_alice);
 
-        // CR 702.145 — both daybound (front) and nightbound (back) markers.
+        // CR 702.145, 712.8d — daybound is on the front face, nightbound on
+        // the back: each is there while its face is up.
         DayboundNightbound.HasDaybound(c).Should().BeTrue();
-        DayboundNightbound.HasNightbound(c).Should().BeTrue();
+        DayboundNightbound.HasNightbound(c).Should().BeFalse();
 
         // CR 711 — transform DFC face tracker with back-face Moonrage Brute.
         c.MdfcState.Should().NotBeNull();
@@ -76,6 +77,11 @@ public class BrutalCatharFactoryTests
         back.Toughness.Should().Be(3);
         back.Keywords.Should().Contain("First strike");
         back.Colors.Should().Contain(ManaColor.Red);
+
+        c.MdfcState.Transform();
+
+        DayboundNightbound.HasDaybound(c).Should().BeFalse();
+        DayboundNightbound.HasNightbound(c).Should().BeTrue();
     }
 
     [Fact]
@@ -216,8 +222,11 @@ public class BrutalCatharFactoryTests
         var ward = BrutalCatharFactory.BuildWardEffect(cathar);
         ward.Should().NotBeNull("Moonrage Brute carries Ward—Pay 3 life (CR 702.21c)");
 
-        // Marker keyword present on the discovery surface.
+        // Ward is the back face's alone (CR 712.8d-e).
         cathar.Abilities.OfType<KeywordAbility>()
-            .Any(k => k.Keyword == "Ward").Should().BeTrue();
+            .Any(k => k.Keyword == "Ward").Should().BeFalse();
+        cathar.MdfcState!.Transform();
+        cathar.Abilities.OfType<KeywordAbility>()
+            .Select(k => k.Keyword).Should().Contain(["Ward", "First strike"]);
     }
 }

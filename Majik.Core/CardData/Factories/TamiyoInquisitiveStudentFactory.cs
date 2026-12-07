@@ -115,11 +115,21 @@ public static class TamiyoInquisitiveStudentFactory
 
         // CR 711 — DFC face tracker. Starts on the front face (Tamiyo,
         // Inquisitive Student); the draw-third trigger flips IsBackFace.
-        card.MdfcState = new MdfcState(FrontName, BackName);
+        card.MdfcState = new MdfcState(FrontName, BackName,
+            new BackFaceCharacteristics(
+                name: BackName,
+                isCreature: false,
+                power: 0,
+                toughness: 0,
+                types: new[] { CardType.Planeswalker },
+                subtypes: new[] { CardSubtype.Tamiyo },
+                supertypes: new[] { CardSupertype.Legendary },
+                colors: new[] { Majik.Core.ValueObjects.ManaColor.Green, Majik.Core.ValueObjects.ManaColor.Blue },
+                loyalty: 2));
 
         // CR 702.9 — Flying. KeywordAbility marker consumed by the combat
         // subsystem (CombatAbilities.HasFlying / blocking legality).
-        card.AddAbility(new KeywordAbility("Flying", card, owner));
+        card.AddFrontFaceAbility(new KeywordAbility("Flying", card, owner));
 
         AttachAttackInvestigateTrigger(card, owner, zoneService, triggers);
         AttachDrawThirdTransformTrigger(card, owner, triggers, eventBus);
@@ -152,7 +162,7 @@ public static class TamiyoInquisitiveStudentFactory
             effects: new IEffect[] { investigateEffect },
             activeZones: new[] { ZoneType.Battlefield });
 
-        card.AddAbility(trigger);
+        card.AddFrontFaceAbility(trigger);
         triggers?.RegisterTriggeredAbility(trigger);
     }
 
@@ -233,7 +243,7 @@ public static class TamiyoInquisitiveStudentFactory
             effects: new IEffect[] { transformEffect },
             activeZones: new[] { ZoneType.Battlefield });
 
-        card.AddAbility(trigger);
+        card.AddFrontFaceAbility(trigger);
         triggers?.RegisterTriggeredAbility(trigger);
     }
 }

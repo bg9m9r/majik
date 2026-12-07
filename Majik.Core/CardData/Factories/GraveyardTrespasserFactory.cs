@@ -141,20 +141,17 @@ public static class GraveyardTrespasserFactory
         // CR 702.145 — Daybound (front) + Nightbound (back) markers consumed
         // by DayboundNightbound. The Werewolf carries both; the transform
         // logic gates on the current face.
-        card.AddAbility(new KeywordAbility(DayboundNightbound.DayboundKeyword, card, owner));
-        card.AddAbility(new KeywordAbility(DayboundNightbound.NightboundKeyword, card, owner));
+        card.AddFrontFaceAbility(new KeywordAbility(DayboundNightbound.DayboundKeyword, card, owner));
+        card.AddBackFaceAbility(new KeywordAbility(DayboundNightbound.NightboundKeyword, card, owner));
 
         // CR 603.1 / 508.1f — "Whenever this creature enters or attacks, …"
-        // Both FACES' riders attach; an ActiveWhen face gate (CR 711.3) lets
-        // only the active face's pair fire — no register/unregister churn on
-        // the day/night flip. The two triggers per face share one effect body.
+        // Each face's pair is that face's abilities only (CR 712.8d-e), so only
+        // the face that is up triggers. The two triggers per face share one
+        // effect body.
         //   FRONT (Graveyard Trespasser): exile up to ONE; drain ONCE if any
         //     creature card was exiled.
         //   BACK  (Graveyard Glutton):    exile up to TWO; drain PER creature
         //     card exiled.
-        bool OnFrontFace() => card.MdfcState is { IsBackFace: false };
-        bool OnBackFace() => card.MdfcState is { IsBackFace: true };
-
         IEffect BuildEffect(string face, string label, int maxCards, bool perCreatureDrain) =>
             new Effect(
                 $"{face}: {label} — exile up to {(maxCards == 1 ? "one" : "two")} target card(s) from a graveyard; "
@@ -163,16 +160,15 @@ public static class GraveyardTrespasserFactory
                     : "if a creature card was exiled, each opponent loses 1 / you gain 1"),
                 () => ResolveExileAndDrain(card, owner, players, maxCards, perCreatureDrain));
 
-        void AttachPair(string face, int maxCards, bool perCreatureDrain, Func<bool> activeWhen)
+        void AttachPair(string face, int maxCards, bool perCreatureDrain, Action<IAbility> attach)
         {
             var etbTrigger = new TriggeredAbility(
                 source: card,
                 controller: owner,
                 condition: Triggers.OnEnterBattlefieldSelf(card),
                 effects: new IEffect[] { BuildEffect(face, "ETB", maxCards, perCreatureDrain) },
-                activeZones: new[] { ZoneType.Battlefield },
-                activeWhen: activeWhen);
-            card.AddAbility(etbTrigger);
+                activeZones: new[] { ZoneType.Battlefield });
+            attach(etbTrigger);
             triggers?.RegisterTriggeredAbility(etbTrigger);
 
             var attackTrigger = new TriggeredAbility(
@@ -180,14 +176,13 @@ public static class GraveyardTrespasserFactory
                 controller: owner,
                 condition: Triggers.OnAttackSelf(card),
                 effects: new IEffect[] { BuildEffect(face, "attack", maxCards, perCreatureDrain) },
-                activeZones: new[] { ZoneType.Battlefield },
-                activeWhen: activeWhen);
-            card.AddAbility(attackTrigger);
+                activeZones: new[] { ZoneType.Battlefield });
+            attach(attackTrigger);
             triggers?.RegisterTriggeredAbility(attackTrigger);
         }
 
-        AttachPair(FrontName, maxCards: 1, perCreatureDrain: false, OnFrontFace);
-        AttachPair(BackName, maxCards: 2, perCreatureDrain: true, OnBackFace);
+        AttachPair(FrontName, maxCards: 1, perCreatureDrain: false, card.AddFrontFaceAbility);
+        AttachPair(BackName, maxCards: 2, perCreatureDrain: true, card.AddBackFaceAbility);
 
         return card;
     }

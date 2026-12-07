@@ -202,5 +202,10 @@ internal static class DeterminizationSampler
         => opp.Zones.Battlefield.GetCards()
             .Concat(opp.Zones.Graveyard.GetCards())
             .Concat(opp.Zones.GetZone(ZoneType.Exile).GetCards())
-            .Select(c => c.Name);
+            .Select(DecklistName);
+
+    /// <summary>The name a decklist has <paramref name="card"/> under: a
+    /// transforming card is named after the face that is up (CR 712.8d-e).</summary>
+    internal static string DecklistName(ICard card) =>
+        card is Card { MdfcState.BackFaceCharacteristics: not null } transforming ? transforming.PrintedName : card.Name;
 }
