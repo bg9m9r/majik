@@ -89,12 +89,16 @@ public static class GrafdiggersCageFactory
     public static Artifact Create(CardBuildContext ctx)
     {
         ArgumentNullException.ThrowIfNull(ctx);
-        return ctx.ReplacementsWhileOnBattlefield(bus =>
+        var cage = Create(ctx.Owner, replacementBus: null, eventBus: null);
+        // #4415 — both lines (CR 611.3a): the lifecycle holds the creature
+        // replacement and the "can't cast from graveyards or libraries" block.
+        ctx.WhileOnBattlefield(cage, () =>
         {
-            var card = Create(ctx.Owner, replacementBus: null, eventBus: null);
-            bus.Register(new GrafdiggersCageStaticEffect(card, bus, eventBus: null).Replacement);
-            return card;
+            var lifecycle = new GrafdiggersCageStaticEffect(cage, ctx.Services.Replacements, ctx.Services.EventBus);
+            lifecycle.Attach();
+            return lifecycle.Detach;
         });
+        return cage;
     }
 
     /// <summary>

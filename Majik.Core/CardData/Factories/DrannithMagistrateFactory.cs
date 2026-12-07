@@ -63,6 +63,25 @@ public static class DrannithMagistrateFactory
         Create(owner, opponentResolver: null, eventBus: null);
 
     /// <summary>
+    /// #4415 — the card as a game builds it: while it is on the battlefield
+    /// (CR 611.3a) its controller's opponents cast only from their hands.
+    /// </summary>
+    public static Creature Create(CardBuildContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        var s = ctx.Services;
+        var card = Create(ctx.Owner);
+        ctx.WhileOnBattlefield(card, () =>
+        {
+            var restriction = new CastFromHandOnlyRestrictionEffect(card, s.EventBus,
+                () => s.Players().Where(p => !ReferenceEquals(p, CardBuildContext.ControllerOf(card))).ToList());
+            restriction.Attach();
+            return restriction.Detach;
+        });
+        return card;
+    }
+
+    /// <summary>
     /// Construct Drannith Magistrate with the printed-static lifecycle
     /// wired against <paramref name="eventBus"/> and the opponent set
     /// supplied by <paramref name="opponentResolver"/>.
@@ -74,7 +93,7 @@ public static class DrannithMagistrateFactory
     /// simply won't activate.</param>
     /// <param name="eventBus">Event bus for ETB/LTB tracking. May be
     /// null — the lifecycle will still sync once on Attach.</param>
-    public static Creature Create(
+    internal static Creature Create(
         Player owner,
         Func<IReadOnlyList<Player>>? opponentResolver,
         IEventBus? eventBus)

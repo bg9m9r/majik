@@ -147,7 +147,7 @@ public static TheoryData<string, ZoneType> ContextNamesByDestination()
         Effects = s.Effects.EffectCount,
         AttackRestrictions = s.AttackRestrictions.Active.Count,
         Handlers = ((EventBus)s.EventBus).HandlerCount,
-        SorcerySpeed = CastingRestrictions.SorcerySpeedRestrictionCount,
+        Casting = CastingRestrictions.RegistrationCount,
         Activation = ActivatedAbilityRestrictions.RestrictionCount,
         TriggerSuppressions = s.Triggers.SourceSuppressionCount,
         Battlefield = ((Card)card).ActiveBattlefieldRegistrations,
