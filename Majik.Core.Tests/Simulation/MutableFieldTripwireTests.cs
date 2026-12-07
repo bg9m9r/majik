@@ -133,9 +133,6 @@ public sealed class MutableFieldTripwireTests
             // ── raw backing fields ──────────────────────────────────────────
             "_basePower",               // COPIED (_basePower = src._basePower)
             "_baseToughness",           // COPIED (_baseToughness = src._baseToughness)
-
-            // ── auto-property backing fields (normalized) ────────────────────
-            "IsCommander",              // COPIED (IsCommander = src.IsCommander)
         },
 
         [typeof(Player)] = new HashSet<string>
@@ -156,7 +153,6 @@ public sealed class MutableFieldTripwireTests
             // ── auto-property backing fields (normalized) ────────────────────
             "AutoPayKeepsLastLife",     // COPIED (clone.AutoPayKeepsLastLife = AutoPayKeepsLastLife, #4023)
             "NeverPaysLastLifeForMana", // COPIED (clone.NeverPaysLastLifeForMana = NeverPaysLastLifeForMana, #4115)
-            "Commander",                // SKIPPED-DEFER: CommanderState ref — commander format deferred for sim
             "CompanionUsedThisGame",    // COPIED (clone.CompanionUsedThisGame = CompanionUsedThisGame)
             "EnergyCounters",           // COPIED (clone.EnergyCounters = EnergyCounters)
             "Game",                     // SET BY THE SANDBOX: SandboxGame seats each cloned player in its own services (#4001)

@@ -31,7 +31,11 @@ public sealed partial class GameFacade
     public void ReplaceBobAgent(IPlayerAgent agent) => ReplaceAgent(Seats[1].Id, agent);
 
     /// <summary>A two-seat game: <see cref="Create(GameSetup)"/> with these two
-    /// decks.</summary>
+    /// decks. It names no commanders, so a format that has them
+    /// (<see cref="GameFormat.Commander"/>) is refused: build that game with
+    /// <see cref="Create(GameSetup)"/> and <see cref="SeatSetup.Commanders"/>.</summary>
+    /// <exception cref="ArgumentException">The format has commanders
+    /// (CR 903.3).</exception>
     public static GameFacade Create(
         string aliceName,
         string bobName,
