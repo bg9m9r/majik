@@ -10,7 +10,7 @@ using Xunit;
 namespace Majik.Core.Tests.Analyzers;
 
 /// <summary>
-/// #4467 / #4512 / #4614 / #4458 / #4624 — MJKB01 to MJKB08 and the baseline suppressor on a small
+/// #4467 / #4512 / #4614 / #4458 / #4624 — MJKB01 to MJKB09 and the baseline suppressor on a small
 /// compilation with stand-in engine types.
 /// </summary>
 public sealed partial class BannedApiAnalyzerTests
@@ -46,6 +46,9 @@ public sealed partial class BannedApiAnalyzerTests
             {
                 public int LifeTotal { get; set; }
                 public int PoisonCounters { get; set; }
+                public int Id { get; }
+                public bool HasLost { get; }
+                public System.Collections.Generic.List<Majik.Core.Cards.Card> Hand { get; } = new();
             }
         }
         """;
@@ -388,6 +391,69 @@ public sealed partial class BannedApiAnalyzerTests
         diagnostics.Should().BeEmpty();
     }
 
+    private const string PlayerUsings =
+        "using System; using System.Linq; using System.Collections.Generic; using Majik.Core.Players; using Majik.Core.Cards; ";
+
+    /// <summary>#4782 — one player taken from several without saying which.</summary>
+    [Theory]
+    [InlineData("Player M(IReadOnlyList<Player> all, Player me) => all.First(p => p != me);")]
+    [InlineData("Player? M(IReadOnlyList<Player> all, Player me) => all.FirstOrDefault(p => !ReferenceEquals(p, me));")]
+    [InlineData("Player? M(IEnumerable<Player> opponents) => opponents.FirstOrDefault();")]
+    [InlineData("Player M(IEnumerable<Player> opponents) => opponents.Single(p => !p.HasLost);")]
+    [InlineData("Player? M(List<Player> all, Player me) => all.Find(p => p != me);")]
+    [InlineData("Player M(IReadOnlyList<Player> opponents) => opponents[0];")]
+    [InlineData("Player M(Player[] players) => players[1];")]
+    [InlineData("Player? M(IReadOnlyList<Player> all, Player me) { foreach (var p in all) if (p != me) return p; return null; }")]
+    [InlineData("Player? M(IReadOnlyList<Player> all, Player me) { Player? found = null; foreach (var p in all) if (p != me) { found = p; break; } return found; }")]
+    public async Task OnePlayerPick(string member)
+    {
+        var diagnostics = await Run(PlayerUsings + $"class Zz {{ {member} }}");
+
+        diagnostics.Should().ContainSingle(d => d.Id == "MJKB08")
+            .Which.GetMessage(null).Should().Contain($"'{OnePlayerPickAnalyzer.Symbol}'");
+    }
+
+    [Theory]
+    // It says which player it means.
+    [InlineData("Player M(IReadOnlyList<Player> all, int id) => all.First(p => p.Id == id);")]
+    [InlineData("Player M(IReadOnlyList<Player> all, Player me) => all.First(p => ReferenceEquals(p, me));")]
+    [InlineData("Player M(IReadOnlyList<Player> all, Card card) => all.First(p => p.Hand.Contains(card));")]
+    [InlineData("Player? M(IReadOnlyList<Player> all, Player me) { foreach (var p in all) if (p == me) return p; return null; }")]
+    [InlineData("Player M(IReadOnlyList<Player> seats, int turn) => seats[turn % seats.Count];")]
+    // There is only the one.
+    [InlineData("Player? M(IReadOnlyList<Player> left) => left.Count == 1 ? left[0] : null;")]
+    [InlineData("Player? M() { var held = new Player?[] { null }; return held[0]; }")]
+    // Every one of them, or a write.
+    [InlineData("int M(IReadOnlyList<Player> all, Player me) => all.Where(p => p != me).Count();")]
+    [InlineData("void M(Player[] seats, Player p) => seats[0] = p;")]
+    [InlineData("Card? M(Player p) => p.Hand.FirstOrDefault();")]
+    public async Task OnePlayerPick_LeavesAPickThatSaysWhich(string member)
+    {
+        var diagnostics = await Run(PlayerUsings + $"class Zz {{ {member} }}");
+
+        diagnostics.Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData("one player of several	Zz/Probe.cs	1", true)]
+    [InlineData("one player of several	Other.cs	1", false)]
+    public async Task OnePlayerPick_IsCountedInTheBaseline(string row, bool suppressed)
+    {
+        var diagnostics = await Run(
+            PlayerUsings + "class Zz { Player M(IReadOnlyList<Player> o) => o[0]; }", baseline: row);
+
+        diagnostics.Should().ContainSingle().Which.IsSuppressed.Should().Be(suppressed);
+    }
+
+    [Fact]
+    public async Task OnePlayerPick_IsTheEnginesRule()
+    {
+        var diagnostics = await Run(
+            PlayerUsings + "class Zz { Player M(IReadOnlyList<Player> o) => o[0]; }", list: GuardLists.Tests);
+
+        diagnostics.Should().BeEmpty();
+    }
+
     /// <param name="list">The ban list the project is given, which decides the
     /// rules that run.</param>
     /// <param name="counted">A CountedBans list, for MJKB05.</param>
@@ -428,7 +494,8 @@ public sealed partial class BannedApiAnalyzerTests
                 ImmutableArray.Create<DiagnosticAnalyzer>(
                     new ClassTypeTestAnalyzer(), new RawSetterAnalyzer(), new CardKeyedTableAnalyzer(),
                     new ServiceSubclassAnalyzer(), new CountedBanAnalyzer(), new BlockingCallAnalyzer(),
-                    new DestinationCardAnalyzer(), new CardLambdaAnalyzer(), new BannedApiBaselineSuppressor()),
+                    new DestinationCardAnalyzer(), new OnePlayerPickAnalyzer(), new CardLambdaAnalyzer(),
+                    new BannedApiBaselineSuppressor()),
                 options)
             .GetAllDiagnosticsAsync();
 

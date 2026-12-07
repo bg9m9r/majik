@@ -59,7 +59,6 @@ public sealed class BuildTimeServiceCaptureGuardTests(ITestOutputHelper output)
         ["BloodthirstyAdversaryFactory.cs"] = (1, "Helper: receives the service as a parameter at resolution; its handler unsubscribes from the bus it subscribed on (correct; #4165)"),
         ["BontusLastReckoningFactory.cs"] = (1, "Helper: receives the service as a parameter at resolution; its handler unsubscribes from the bus it subscribed on (correct; #4165)"),
         ["BlockLegality.cs"] = (1, "Combat rules, not an effect body: a LINQ predicate reading the game's layers service at declaration (correct; #4187)"),
-        ["BriaRiptideRogueFactory.cs"] = (1, "Granted-ability factory (abilityFactory: bearer => ..) has no resolution context (#4165)"),
         ["CaretakersTalentFactory.cs"] = (3, "Class level-up callback OnLevelUp(from, to) has no resolution context (#4165)"),
         ["ChillingGraspFactory.cs"] = (1, "Helper: receives the service as a parameter at resolution; its handler unsubscribes from the bus it subscribed on (correct; #4165)"),
         ["CombatCelebrantFactory.cs"] = (1, "Helper: receives the service as a parameter at resolution; its handler unsubscribes from the bus it subscribed on (correct; #4165)"),

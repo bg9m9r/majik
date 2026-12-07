@@ -206,27 +206,21 @@ public static class StormchasersTalentFactory
         // (CR 603.4 — trigger won't queue if the gate fails on event
         // delivery). "The Mercenary" referent reads mercenaryHolder; if
         // the token is no longer on the battlefield, the trigger no-ops
-        // (CR 608.2b — illegal target → fizzle). Any-target picker is v1
-        // deterministic: first opponent.
+        // (CR 608.2b — illegal target → fizzle). Any-target picker is v1: an
+        // opponent the controller chooses.
         // ----------------------------------------------------------------
         var level2Effect = new Effect(
             $"{CardName}: Level 2 — the Mercenary deals 1 damage to any target",
-            ctx =>
+            async ctx =>
             {
                 var token = mercenaryHolder[0];
-                if (token == null) return ValueTask.CompletedTask;
-                if (token.Zone != ZoneType.Battlefield) return ValueTask.CompletedTask;
+                if (token == null) return;
+                if (token.Zone != ZoneType.Battlefield) return;
 
-                // v1 any-target picker: the first opponent, read from the LIVE
-                // resolution context — NOT a captured resolver, which was null
-                // on the routed prod build and made the damage step INERT in
-                // real games (resolver-null bug class; mirrors Stormbreath
-                // #2540 / Grist #2549).
                 var controller = card.Controller ?? owner;
-                var opponent = ContextOpponents.Of(ctx, controller).FirstOrDefault();
-                if (opponent == null) return ValueTask.CompletedTask;
-                opponent.LoseLife(1);
-                return ValueTask.CompletedTask;
+                var opponent = await ContextOpponents.ChooseAsync(
+                    ctx, controller, $"{CardName}: choose an opponent to damage").ConfigureAwait(false);
+                if (opponent != null) Majik.Core.Primitives.Fx.DealDamageFrom(token, opponent, 1); // CR 120
             });
 
         var level2Trigger = new TriggeredAbility(

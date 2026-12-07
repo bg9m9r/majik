@@ -97,9 +97,8 @@ public class BoundLandTriggerBinderTests
         trig.TargetRequests.Should().ContainSingle()
             .Which.Description.Should().Be("target opponent");
 
-        // No agent / no chosen target → first-opponent fallback (the
-        // non-interactive posture): Bob takes the damage.
-        foreach (var e in trig.Effects) e.Execute();
+        trig.SetChosenTargets([[_bob]]);
+        trig.Resolve();
         _bob.LifeTotal.Should().Be(19, "the opponent takes 1 damage on ETB (CR 119.1d)");
         _alice.LifeTotal.Should().Be(20, "the controller is unaffected");
     }

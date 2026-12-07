@@ -4,7 +4,6 @@ using Majik.Core.Cards;
 using Majik.Core.Counters;
 using Majik.Core.Domain.DomainEvents;
 using Majik.Core.Effects;
-using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Services;
 using Majik.Core.Zones;
@@ -40,12 +39,8 @@ namespace Majik.Core.CardData.Factories;
 ///     <item>the spell's controller is Brineborn Cutthroat's controller —
 ///     "you cast a spell" (CR 603.1, controller-scoped); AND</item>
 ///     <item>the active player is NOT Brineborn Cutthroat's controller —
-///     "during an opponent's turn" (CR 109.5 / CR 500.1), detected via the
-///     optional <see cref="TurnManager"/> supplied at construction
-///     (<see cref="TurnManager.ActivePlayer"/>). This is the mirror image
-///     of <see cref="VoiceOfResurgenceFactory"/>'s "opponent casts during
-///     YOUR turn" gate — there the active player must equal the controller;
-///     here it must differ.</item>
+///     "during an opponent's turn" (CR 109.5 / CR 500.1), read from the game's
+///     <see cref="ContinuousEffectsService.ActivePlayer"/>.</item>
 ///   </list>
 ///   On resolution the effect drops a single
 ///   <see cref="CounterType.PlusOnePlusOne"/> counter on Brineborn Cutthroat
@@ -62,21 +57,10 @@ namespace Majik.Core.CardData.Factories;
 ///   resolved onto the battlefield (CR 603.6a — same posture as Sprite
 ///   Dragon / Voice of Resurgence).
 ///
-/// ## Wiring overloads
-/// - <see cref="Create(Player)"/> — shape only. The cast trigger is attached
-///   to the card for shape inspection; not registered with a
-///   <see cref="TriggerManager"/>, and the active-player gate is loose (no
-///   <see cref="TurnManager"/>). Suitable for dispatcher / structural tests.
-/// - <see cref="Create(Player, TriggerManager?, TurnManager?, ReplacementBus?)"/>
-///   — fully wired. When <paramref name="triggers"/> is supplied the cast
-///   trigger registers so a matching <see cref="SpellCastEvent"/> queues the
-///   ability. When <paramref name="turnManager"/> is supplied the
-///   "during an opponent's turn" half is enforced precisely; when null it is
-///   loose (any controller-cast spell satisfies the gate — shape posture
-///   matching <see cref="VoiceOfResurgenceFactory"/>'s deferred-services
-///   default). When <paramref name="replacements"/> is supplied the counter
-///   placement routes through <see cref="CountersService.Add"/> so Hardened
-///   Scales / Doubling Season can rewrite the count (CR 614).
+/// ## Entry points
+/// - <see cref="Create(CardBuildContext)"/> — what a game builds: everything.
+/// - <see cref="Create(Player)"/> — the shape; with no game there is no turn to
+///   be an opponent's, so the trigger never matches.
 ///
 /// ## Deferred (v1 gaps)
 /// - <b>Continuous P/T recomputation</b> — effective P/T is derived from
@@ -92,32 +76,18 @@ public static class BrineborneCutthroatFactory
     private static readonly CardDefinition Definition =
         CardDefinitionLoader.FromEmbeddedResource("brineborn-cutthroat");
 
-    /// <summary>
-    /// Construct Brineborn Cutthroat with no live wiring. The cast trigger
-    /// is attached to the card for shape inspection; not registered with any
-    /// <see cref="TriggerManager"/>, and the active-player gate is loose
-    /// (no <see cref="TurnManager"/>). Suitable for dispatcher / structural
-    /// tests.
-    /// </summary>
-    public static Creature Create(Player owner) =>
-        Create(owner, triggers: null, turnManager: null, replacements: null);
+    /// <summary>Brineborn Cutthroat as a game builds it.</summary>
+    public static Creature Create(CardBuildContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        var effects = ctx.Services.Effects;
+        return Build(ctx.Owner, () => effects.ActivePlayer);
+    }
 
-    /// <summary>
-    /// Construct Brineborn Cutthroat with optional runtime services. When
-    /// <paramref name="triggers"/> is supplied the cast trigger is registered
-    /// so a matching <see cref="SpellCastEvent"/> (controller casts a spell
-    /// during an opponent's turn) automatically queues the ability. When
-    /// <paramref name="turnManager"/> is supplied the "during an opponent's
-    /// turn" gate is enforced via <see cref="TurnManager.ActivePlayer"/>;
-    /// when null the gate is loose. When <paramref name="replacements"/> is
-    /// supplied the +1/+1 counter placement routes through
-    /// <see cref="CountersService.Add"/> for replacement rewrites (CR 614).
-    /// </summary>
-    public static Creature Create(
-        Player owner,
-        TriggerManager? triggers,
-        TurnManager? turnManager,
-        ReplacementBus? replacements = null)
+    /// <summary>The printed shape, with no game to tell whose turn it is.</summary>
+    public static Creature Create(Player owner) => Build(owner, static () => null);
+
+    private static Creature Build(Player owner, Func<Player?> activePlayer)
     {
         ArgumentNullException.ThrowIfNull(owner);
 
@@ -141,18 +111,14 @@ public static class BrineborneCutthroatFactory
         //   (1) spell controller == Brineborn Cutthroat's controller
         //       ("you cast a spell" — CR 603.1, controller-scoped); AND
         //   (2) active player != controller ("during an opponent's turn" —
-        //       CR 109.5 / CR 500.1), via TurnManager.ActivePlayer. Loose
-        //       when turnManager is null (the active-turn half collapses to
-        //       "matched"), matching Voice of Resurgence's deferred-service
-        //       posture. This is the mirror of Voice's gate (there active
-        //       player must EQUAL the controller).
+        //       CR 102.1 / 500.1).
         //
         // Effect: one +1/+1 counter (CR 122.1c), identical body to Sprite
         // Dragon's cast-noncreature accumulator.
         // ----------------------------------------------------------------
         var counterEffect = Effect.WithContext(
             $"{CardName}: put a +1/+1 counter on it (cast a spell during an opponent's turn)",
-            rc => CountersService.Add(card, CounterType.PlusOnePlusOne, 1, ResolvingGame.Replacements(rc, replacements)));
+            rc => CountersService.Add(card, CounterType.PlusOnePlusOne, 1, ResolvingGame.Replacements(rc, null), ResolvingGame.EventBus(rc, null)));
 
         var trigger = new TriggeredAbility(
             source: card,
@@ -164,21 +130,13 @@ public static class BrineborneCutthroatFactory
                 // (1) "you cast a spell" — controller-scoped (CR 603.1).
                 if (!ReferenceEquals(e.Spell.Controller, controller)) return false;
 
-                // (2) "during an opponent's turn" — active player is anyone
-                //     other than the controller (CR 109.5 / CR 500.1). Loose
-                //     when no TurnManager is wired.
-                var duringOpponentsTurn =
-                    turnManager == null
-                    || (turnManager.ActivePlayer != null
-                        && !ReferenceEquals(turnManager.ActivePlayer, controller));
-
-                return duringOpponentsTurn;
+                // (2) "during an opponent's turn" (CR 102.1 / 500.1).
+                return activePlayer() is { } active && !ReferenceEquals(active, controller);
             }),
             effects: new IEffect[] { counterEffect },
             activeZones: new[] { ZoneType.Battlefield });
 
         card.AddAbility(trigger);
-        triggers?.RegisterTriggeredAbility(trigger);
 
         return card;
     }

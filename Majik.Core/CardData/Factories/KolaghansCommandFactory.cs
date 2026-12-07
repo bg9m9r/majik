@@ -224,12 +224,8 @@ public static class KolaghansCommandFactory
                 }
             }
 
-            // v1 fallback: the caster's first opponent (#4286: AllPlayers is in seat order, so its first entry may be the caster).
-            if (target == null && p.AllPlayers is { Count: > 0 })
-            {
-                target = p.AllPlayers.FirstOrDefault(pl => !ReferenceEquals(pl, p.Caster));
-            }
-
+            // CR 608.2b — a chosen mode needs its target (CR 601.2c); without
+            // one the mode does nothing.
             if (target == null) return;
 
             // v1 deterministic first-card-in-hand pick (matches Liliana of the Veil).

@@ -12,7 +12,7 @@ using Microsoft.CodeAnalysis.Operations;
 namespace Majik.Core.Analyzers;
 
 /// <summary>
-/// MJKB08 — in card code (the <c>Majik.Core.CardData</c> namespaces), a
+/// MJKB09 — in card code (the <c>Majik.Core.CardData</c> namespaces), a
 /// non-<c>static</c> lambda that an ability, effect or definition keeps (#4624,
 /// structural step 9.3). Such a lambda can capture the card, a player or a
 /// service of the game it was built in, so a copied game must rebuild it and a
@@ -39,7 +39,7 @@ namespace Majik.Core.Analyzers;
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
 public sealed class CardLambdaAnalyzer : DiagnosticAnalyzer
 {
-    public const string DiagnosticId = "MJKB08";
+    public const string DiagnosticId = "MJKB09";
 
     /// <summary>The baseline key: the quoted part of the message.</summary>
     public const string Symbol = "non-static card lambda";

@@ -60,7 +60,7 @@ public sealed class BannedApiBaselineTests
             // Counters and damage have no raw uses left (#4618).
             // Life
             ["Player.GainLife(int)"] = 80,
-            ["Player.LoseLife(int)"] = 101,
+            ["Player.LoseLife(int)"] = 99,
             ["Player.LifeTotal.set"] = 3,
             // Tap and untap: none (#4616). Fx.Tap and Fx.Untap are the funnel.
             // Printed power and toughness
@@ -91,25 +91,29 @@ public sealed class BannedApiBaselineTests
             // chosen as a permanent enters, the CR 616.1 order). No Result, Wait
             // or async void is left.
             ["GetAwaiter().GetResult()"] = 24,
-            // Card behaviour that can capture a game (#4624): 4,721 in
+            // One player of several (#4782): the bot's seven "the opponent"
+            // reads (#4784), the one defender of the turn driver and of the
+            // attack prompt (#4781) and Scavenging Ooze's graveyard pick (#4818).
+            ["one player of several"] = 11,
+            // Card behaviour that can capture a game (#4624): 4,736 in
             // CardData/Factories, the rest in the binders, spell templates and
             // definitions. 9.6 to 9.9 lower this.
-            ["non-static card lambda"] = 5579,
+            ["non-static card lambda"] = 5597,
         },
         // Tests: game construction (#4512) and hand-set zones (#4665). 4.8 to
         // 4.12 lower these.
         ["Majik.Core.Tests"] = new()
         {
-            [SetZone] = 9269,
+            [SetZone] = 9235,
             ["Card.Zone.set"] = 1160,
-            ["new Player"] = 6509,
-            ["new EventBus"] = 1694,
+            ["new Player"] = 6488,
+            ["new EventBus"] = 1675,
             ["new subclass of EventBus"] = 11,
-            ["new ContinuousEffectsService"] = 1585,
-            ["new Stack"] = 1360,
-            ["new TriggerManager"] = 950,
-            ["new ReplacementBus"] = 967,
-            ["new ZoneService"] = 768,
+            ["new ContinuousEffectsService"] = 1562,
+            ["new Stack"] = 1356,
+            ["new TriggerManager"] = 946,
+            ["new ReplacementBus"] = 966,
+            ["new ZoneService"] = 765,
             ["new StackResolver"] = 240,
             ["new CombatFlow"] = 43,
             ["new StateBasedActions"] = 54,
@@ -246,6 +250,15 @@ public sealed class BannedApiBaselineTests
             .Should().Be(Majik.Core.Analyzers.CardKeyedTableAnalyzer.Table);
     }
 
+    /// <summary>#4782 — the ban finds the player type by metadata name and
+    /// reports nothing when it is missing, so a rename would lift it silently.</summary>
+    [Fact]
+    public void OnePlayerPickAnalyzer_PlayerTypeResolves()
+    {
+        typeof(Majik.Core.Cards.Card).Assembly.GetType(Majik.Core.Analyzers.OnePlayerPickAnalyzer.PlayerType)
+            .Should().Be(typeof(Majik.Core.Players.Player));
+    }
+
     /// <summary>#4458 — MJKB07 finds the move event by metadata name and reports
     /// nothing when it is missing, so a rename would lift the ban silently.</summary>
     [Fact]
@@ -260,7 +273,7 @@ public sealed class BannedApiBaselineTests
             .GetField("Battlefield").Should().NotBeNull();
     }
 
-    /// <summary>#4624 — MJKB08 finds card code by namespace and the types it
+    /// <summary>#4624 — MJKB09 finds card code by namespace and the types it
     /// treats specially by name, so a rename or a factory elsewhere would lift
     /// the ban silently.</summary>
     [Fact]

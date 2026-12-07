@@ -5,7 +5,7 @@ using Xunit;
 namespace Majik.Core.Tests.Analyzers;
 
 /// <summary>
-/// #4624 — MJKB08: in card code, a lambda that an ability, effect or definition
+/// #4624 — MJKB09: in card code, a lambda that an ability, effect or definition
 /// keeps is <c>static</c>.
 /// </summary>
 public sealed partial class BannedApiAnalyzerTests

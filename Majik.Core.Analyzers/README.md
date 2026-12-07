@@ -14,7 +14,8 @@ in card behaviour (structural step 9, umbrella
 | Raw mutators and printed reads (`BannedSymbols.txt`; `MJKB01` to `MJKB03`) | `Majik.Core`, `Majik.Core.Api` | `BannedApi.props` |
 | Blocking on a task, `async void` (`MJKB06`) | `Majik.Core`, `Majik.Core.Api` | `BannedApi.props` |
 | The move event's `Card` where the destination is asked about (`MJKB07`) | `Majik.Core`, `Majik.Core.Api` | `BannedApi.props` |
-| Non-static lambdas in card behaviour (`MJKB08`) | the `Majik.Core.CardData` namespaces | `BannedApi.props` |
+| One player taken from several (`MJKB08`) | `Majik.Core`, `Majik.Core.Api` | `BannedApi.props` |
+| Non-static lambdas in card behaviour (`MJKB09`) | the `Majik.Core.CardData` namespaces | `BannedApi.props` |
 | Building a game by hand (`CountedBans.GameConstruction.txt`; `MJKB05`, `MJKB04`) | the two above, `Majik.Bot`, the test projects, `Majik.TestSupport` | all three |
 | Hand-set card zones (`CountedBans.Tests.txt`; `MJKB05` on `SetZone`, `MJKB02` on `Card.Zone`) | the four test projects, `Majik.TestSupport` | `BannedApi.Tests.props` |
 
@@ -28,7 +29,8 @@ in card behaviour (structural step 9, umbrella
 | `MJKB05` (`CountedBanAnalyzer`) | the members in `CountedBans.*.txt`, constructors included | `CountedBans.*.txt` (same format as `BannedSymbols.txt`) |
 | `MJKB06` (`BlockingCallAnalyzer`) | `GetAwaiter().GetResult()`, `Task.Result`, `Wait`/`WaitAll`/`WaitAny`, and `async void` methods, local functions and lambdas | the analyzer |
 | `MJKB07` (`DestinationCardAnalyzer`) | `CardMovedEvent.Card` read by code that tests `ToZone` against anything but the battlefield: use `ArrivedCard` or `DepartedCard` (CR 708.9, 712.8a, #4458). No baseline | the analyzer |
-| `MJKB08` (`CardLambdaAnalyzer`) | in card code, a non-`static` lambda or bound method group that an ability, effect or definition keeps (#4624) | the analyzer |
+| `MJKB08` (`OnePlayerPickAnalyzer`) | one player taken from several without saying which: `First`/`Single`/`Find` and the like over players without an identity test, a fixed index (`opponents[0]`), a loop that leaves with the first player. At three or more seats it is nobody's choice (CR 102.2, 102.3, #4782): use `ContextOpponents.Of` (each), the chosen target, or `ContextOpponents.ChooseAsync` (an opponent) | the analyzer |
+| `MJKB09` (`CardLambdaAnalyzer`) | in card code, a non-`static` lambda or bound method group that an ability, effect or definition keeps (#4624) | the analyzer |
 
 `Card.ZoneChangeCount` is banned outside `Card` (RS0030): hold an `ObjectRef` (`Card.Ref`) and resolve it with
 `Game.TryGet`, which gives null once the card has changed zones (CR 400.7). Structural step 5 lowers both
@@ -70,7 +72,7 @@ A constructor is listed as `new Type` (all overloads counted together).
 silences the counted ones. That costs the compiler time that grows faster than the number of uses: with the tests' 28,800
 uses it made a clean compile of `Majik.Core.Tests` four times slower (#4671). `MJKB05` counts a file's uses
 against the same two files itself and reports only a file and symbol over its count, so the large test lists
-cost nothing while they shrink. `MJKB08`, with thousands of card lambdas, counts the same way. In a report build (`-p:BannedApiReport=true`, used by the script and CI) it
+cost nothing while they shrink. `MJKB09`, with thousands of card lambdas, counts the same way. In a report build (`-p:BannedApiReport=true`, used by the script and CI) it
 reports every use and the suppressor marks the allowed ones, so the report and `--check` see them all.
 
 No `#pragma`, `[SuppressMessage]`, `NoWarn`, editorconfig severity or generated-code marker may silence a
@@ -78,7 +80,7 @@ ban; `BannedApiBaselineTests.NoBanIsSilencedOutsideTheBaseline` fails on any of 
 
 ## When the build fails
 
-Use the funnel, layered read or entry point the error names. For `MJKB08`, every non-static card lambda in
+Use the funnel, layered read or entry point the error names. For `MJKB09`, every non-static card lambda in
 the file is listed once the file is over its count: make the new one `static`. For a card that may not be on the battlefield,
 `CurrentTypes.HasType` / `HasSubtype` read the layers on the battlefield and the card's own types elsewhere
 (cast face and CR 604.3 off-battlefield characteristics included).

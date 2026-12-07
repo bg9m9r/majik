@@ -10,6 +10,7 @@ using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 using Creature = Majik.Core.Cards.Creature;
 
 namespace Majik.Core.Tests.CardData.Factories;
@@ -36,22 +37,23 @@ namespace Majik.Core.Tests.CardData.Factories;
 [Trait("Color", "W")]
 public class AbzanFalconerFactoryTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
-    private static Creature MakeCreature(Player owner, string name = "Grizzly Bears")
+    private Creature MakeCreature(Player owner, string name = "Grizzly Bears")
     {
         var c = new Creature(name, "{1}{G}", 2, 2);
         c.SetOwner(owner);
         c.SetController(owner);
-        c.SetZone(ZoneType.Battlefield);
+        _game.Place(owner, c);
         return c;
     }
 
     [Fact]
     public void AbzanFalconer_Identity()
     {
-        var c = AbzanFalconerFactory.Create(_alice);
+        var c = (Creature)_game.Game.CreateCard(_alice, "Abzan Falconer");
 
         c.Name.Should().Be("Abzan Falconer");
         c.ManaCost.Should().Be("{2}{W}");
@@ -79,15 +81,13 @@ public class AbzanFalconerFactoryTests
     [Fact]
     public void GrantsFlying_ToControllerCreatureWithPlusOneCounter()
     {
-        var svc = new ContinuousEffectsService();
+        var svc = _game.Services.Effects;
 
         var ally = MakeCreature(_alice, "Grizzly Bears");
-        ally.ActiveEffects = svc;
         ally.Counters.Add(CounterType.PlusOnePlusOne, 1);
 
-        var falconer = AbzanFalconerFactory.Create(_alice, svc);
-        falconer.SetZone(ZoneType.Battlefield);
-        falconer.ActiveEffects = svc;
+        var falconer = (Creature)_game.Game.CreateCard(_alice, "Abzan Falconer");
+        _game.Place(_alice, falconer);
 
         ally.HasEffectiveKeyword("Flying").Should().BeTrue(
             "a creature you control with a +1/+1 counter on it has flying.");
@@ -96,11 +96,10 @@ public class AbzanFalconerFactoryTests
     [Fact]
     public void GrantsFlying_ToItself_WhenItHasAPlusOneCounter()
     {
-        var svc = new ContinuousEffectsService();
+        var svc = _game.Services.Effects;
 
-        var falconer = AbzanFalconerFactory.Create(_alice, svc);
-        falconer.SetZone(ZoneType.Battlefield);
-        falconer.ActiveEffects = svc;
+        var falconer = (Creature)_game.Game.CreateCard(_alice, "Abzan Falconer");
+        _game.Place(_alice, falconer);
         falconer.Counters.Add(CounterType.PlusOnePlusOne, 1);
 
         falconer.HasEffectiveKeyword("Flying").Should().BeTrue(
@@ -110,15 +109,13 @@ public class AbzanFalconerFactoryTests
     [Fact]
     public void DoesNotGrantFlying_WithoutAPlusOneCounter()
     {
-        var svc = new ContinuousEffectsService();
+        var svc = _game.Services.Effects;
 
         var ally = MakeCreature(_alice, "Grizzly Bears");
-        ally.ActiveEffects = svc;
         // No +1/+1 counter added.
 
-        var falconer = AbzanFalconerFactory.Create(_alice, svc);
-        falconer.SetZone(ZoneType.Battlefield);
-        falconer.ActiveEffects = svc;
+        var falconer = (Creature)_game.Game.CreateCard(_alice, "Abzan Falconer");
+        _game.Place(_alice, falconer);
 
         ally.HasEffectiveKeyword("Flying").Should().BeFalse(
             "no +1/+1 counter → the creature does not gain flying.");
@@ -129,15 +126,13 @@ public class AbzanFalconerFactoryTests
     [Fact]
     public void DoesNotGrantFlying_ToOpponentCreatureWithCounter()
     {
-        var svc = new ContinuousEffectsService();
+        var svc = _game.Services.Effects;
 
         var bobCreature = MakeCreature(_bob, "Bear Cub");
-        bobCreature.ActiveEffects = svc;
         bobCreature.Counters.Add(CounterType.PlusOnePlusOne, 1);
 
-        var falconer = AbzanFalconerFactory.Create(_alice, svc);
-        falconer.SetZone(ZoneType.Battlefield);
-        falconer.ActiveEffects = svc;
+        var falconer = (Creature)_game.Game.CreateCard(_alice, "Abzan Falconer");
+        _game.Place(_alice, falconer);
 
         bobCreature.HasEffectiveKeyword("Flying").Should().BeFalse(
             "the static is scoped to 'each creature you control' — opponents' " +
@@ -147,15 +142,13 @@ public class AbzanFalconerFactoryTests
     [Fact]
     public void FlyingLifts_WhenCountersRemoved()
     {
-        var svc = new ContinuousEffectsService();
+        var svc = _game.Services.Effects;
 
         var ally = MakeCreature(_alice, "Grizzly Bears");
-        ally.ActiveEffects = svc;
         ally.Counters.Add(CounterType.PlusOnePlusOne, 1);
 
-        var falconer = AbzanFalconerFactory.Create(_alice, svc);
-        falconer.SetZone(ZoneType.Battlefield);
-        falconer.ActiveEffects = svc;
+        var falconer = (Creature)_game.Game.CreateCard(_alice, "Abzan Falconer");
+        _game.Place(_alice, falconer);
 
         ally.HasEffectiveKeyword("Flying").Should().BeTrue();
 
@@ -169,7 +162,7 @@ public class AbzanFalconerFactoryTests
     [Fact]
     public void HasOutlastActivatedAbility_SorcerySpeed()
     {
-        var falconer = AbzanFalconerFactory.Create(_alice);
+        var falconer = (Creature)_game.Game.CreateCard(_alice, "Abzan Falconer");
 
         var outlast = falconer.Abilities.OfType<ActivatedAbility>().ToList();
         outlast.Should().HaveCount(1,
@@ -181,8 +174,8 @@ public class AbzanFalconerFactoryTests
     [Fact]
     public void OutlastResolution_PutsPlusOneCounterOnSelf()
     {
-        var falconer = AbzanFalconerFactory.Create(_alice);
-        falconer.SetZone(ZoneType.Battlefield);
+        var falconer = (Creature)_game.Game.CreateCard(_alice, "Abzan Falconer");
+        _game.Place(_alice, falconer);
 
         var outlast = falconer.Abilities.OfType<ActivatedAbility>().Single();
 

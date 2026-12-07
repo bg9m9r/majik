@@ -117,15 +117,12 @@ public class BatterskullTests
         _game.Place(_alice, skull);
         skull.AttachTo(bear);
 
-        ExpectedFailure.Because(4753, () =>
-        {
-            bear.GetPower().Should().Be(6, "+4 power from Batterskull");
-            bear.GetToughness().Should().Be(6, "+4 toughness from Batterskull");
-            CombatAbilities.HasVigilance(bear).Should().BeTrue(
-                "Batterskull grants vigilance to the equipped creature");
-            CombatAbilities.HasLifelink(bear).Should().BeTrue(
-                "Batterskull grants lifelink to the equipped creature");
-        });
+        bear.GetPower().Should().Be(6, "+4 power from Batterskull");
+        bear.GetToughness().Should().Be(6, "+4 toughness from Batterskull");
+        CombatAbilities.HasVigilance(bear).Should().BeTrue(
+            "Batterskull grants vigilance to the equipped creature");
+        CombatAbilities.HasLifelink(bear).Should().BeTrue(
+            "Batterskull grants lifelink to the equipped creature");
     }
 
     [Fact]
@@ -145,11 +142,9 @@ public class BatterskullTests
         skull.AttachTo(bear);
 
         // Sanity
-        ExpectedFailure.Because(4753, () =>
-        {
-            bear.GetPower().Should().Be(6);
-            CombatAbilities.HasLifelink(bear).Should().BeTrue();
-        });
+        bear.GetPower().Should().Be(6);
+        CombatAbilities.HasLifelink(bear).Should().BeTrue();
+
 
         skull.Unattach();
 
@@ -161,25 +156,13 @@ public class BatterskullTests
     }
 
     [Fact]
-    public void Batterskull_ShapeOnly_CarriesVigilanceAndLifelinkMarkers()
+    public void Batterskull_ItselfHasNeitherVigilanceNorLifelink()
     {
-        // The premise is the shape-only (single-argument) factory.
-        var b = BatterskullFactory.Create(_alice);
+        // "Equipped creature … has vigilance and lifelink", not the Equipment.
+        var b = _game.Place(_alice, "Batterskull");
 
-        // Shape-only path (no ContinuousEffectsService): keyword markers
-        // live on Batterskull itself so factory-shape tests observe the
-        // keywords somewhere on the equipment. The live path projects
-        // them onto the equipped creature instead.
-        var keywords = b.Abilities.OfType<KeywordAbility>()
-            .Select(k => k.Keyword)
-            .ToList();
-
-        keywords.Should().Contain(
-            k => string.Equals(k, "Vigilance", System.StringComparison.OrdinalIgnoreCase),
-            "shape-only path stamps Vigilance on Batterskull");
-        keywords.Should().Contain(
-            k => string.Equals(k, "Lifelink", System.StringComparison.OrdinalIgnoreCase),
-            "shape-only path stamps Lifelink on Batterskull");
+        b.Abilities.OfType<KeywordAbility>().Select(k => k.Keyword.ToLowerInvariant())
+            .Should().NotContain(new[] { "vigilance", "lifelink" });
     }
 
     // -----------------------------------------------------------------------
@@ -241,12 +224,9 @@ public class BatterskullTests
         // of the v1 token shape). Tack the service on for the assertion.
         germ.ActiveEffects = svc;
 
-        ExpectedFailure.Because(4753, () =>
-        {
-            germ.GetPower().Should().Be(4, "+4/+4 boost brings the Germ to 4/4");
-            germ.GetToughness().Should().Be(4,
-                "the boost is what keeps the Germ alive past SBAs");
-        });
+        germ.GetPower().Should().Be(4, "+4/+4 boost brings the Germ to 4/4");
+        germ.GetToughness().Should().Be(4,
+            "the boost is what keeps the Germ alive past SBAs");
     }
 
     // -----------------------------------------------------------------------
