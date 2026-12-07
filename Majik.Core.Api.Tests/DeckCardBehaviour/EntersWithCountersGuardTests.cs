@@ -259,6 +259,10 @@ public sealed class EntersWithCountersGuardTests
             var e = new Expected(name, CounterType.Loyalty, printed, Tapped: false);
             int got;
             var announced = new List<(CounterType Type, int Amount)>();
+            // Each walker's game gets its own registries: one left on the
+            // battlefield (Karn, the Great Creator's artifact lock) must not
+            // reach the next test's game.
+            using var registries = Majik.Core.Game.GameRegistryScope.PushForGame();
             try { (got, _) = CountersAsItEnters(e, doubled ? ["Doubling Season"] : null, announced); }
             catch (Exception ex) { got = -1; _out.WriteLine($"{name}: threw {ex.GetType().Name}: {ex.Message}"); }
             if (got != printed) failures.Add($"{name}: expected {printed} loyalty counter(s) as it enters, had {got}");
