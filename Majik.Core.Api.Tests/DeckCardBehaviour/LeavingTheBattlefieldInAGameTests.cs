@@ -246,4 +246,24 @@ public class LeavingTheBattlefieldInAGameTests
         courser.Zone.Should().Be(ZoneType.Graveyard);
         t.Bob.LifeTotal.Should().Be(16, "4 power as it last existed (CR 608.2h)");
     }
+
+    [Fact]
+    public async Task APingAtItself_AfterItDiedPayingTheCost_MarksNoDamage()
+    {
+        var t = LiveTable.Create(
+            new Seat(Hand: ["Walking Ballista"], Battlefield: ["Wastes", "Wastes"]),
+            new Seat());
+        var ballista = (Permanent)t.In(t.Alice, ZoneType.Hand, "Walking Ballista");
+        t.TargetOrder.Enqueue(ballista.InstanceId);
+
+        await t.RunAsync(t.InMain(
+            () => LiveTable.Cast(ballista, x: 1),
+            () => new ActivateAbilityCommand(ballista.InstanceId, ballista.Abilities
+                .OfType<ActivatedAbility>().Last().Id), // the second printed ability: the ping
+            () => null));
+
+        t.Problems.Should().BeEmpty();
+        ballista.Zone.Should().Be(ZoneType.Graveyard, "its last counter paid the cost (CR 704.5f)");
+        ballista.MarkedDamage.Should().Be(0);
+    }
 }

@@ -48,7 +48,7 @@ public class Permanent : Card
 
     /// <summary>It was on the battlefield and is not now: a reference to it is
     /// to an object that no longer exists (CR 400.7).</summary>
-    private bool HasLeftTheBattlefield => LastKnown is not null && Zone != ZoneType.Battlefield;
+    internal bool HasLeftTheBattlefield => LastKnown is not null && Zone != ZoneType.Battlefield;
 
     /// <summary>
     /// Counters on this permanent (CR 122). +1/+1 and -1/-1 modify P/T
