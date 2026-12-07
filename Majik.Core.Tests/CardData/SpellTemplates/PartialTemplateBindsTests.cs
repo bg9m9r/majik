@@ -23,7 +23,9 @@ public class PartialTemplateBindsTests(ITestOutputHelper output)
     private static readonly EmbeddedCardRepository Repo = new();
 
     // Shrink-only: lower these as spells leave the list; never raise them.
-    private const int UnimplementedCount = 2368;
+    // #4730: 32 pump and keyword-grant spells are bound fully now that the
+    // templates read "you control" and "and gains <keywords>" (-32).
+    private const int UnimplementedCount = 2336;
     // #4006: Elspeth's Smite, Lava Coil, Magma Spray, Pillar of Flame,
     // Scorching Dragonfire and Torch the Tower declare their definition (their
     // exile rider on the game's bus); their damage takes #3991's funnel (-6).
