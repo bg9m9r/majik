@@ -24,7 +24,8 @@ public sealed class ClonedGame
     public Majik.Core.Stack.Stack? Stack { get; init; }
 
     /// <summary>
-    /// Cloned per-turn tally, or null if no live TurnState was provided.
+    /// Cloned per-turn tally (the copy's own <c>GameServices.TurnState</c>),
+    /// or null if no live TurnState was provided.
     /// </summary>
     public TurnState? TurnState { get; init; }
 
