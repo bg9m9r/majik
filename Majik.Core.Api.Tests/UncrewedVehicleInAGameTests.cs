@@ -310,6 +310,22 @@ public sealed class UncrewedVehicleInAGameTests
         (crewed!.Power, crewed.Toughness).Should().Be((power, toughness));
     }
 
+    [Fact]
+    public async Task Rule604_3_ACrewedWorldwagonsPowerIsItsControllersLandCount()
+    {
+        var t = LiveTable.Create(
+            new Seat(Battlefield: ["Lumbering Worldwagon", "Colossal Dreadmaw", "Forest", "Forest", "Forest"]), new Seat());
+        var wagon = On(t, t.Alice, "Lumbering Worldwagon");
+        CardSnapshotDto? crewed = null;
+
+        await t.RunAsync(Look.InMain(t,
+            () => Crew(wagon),
+            () => { crewed = Look.At(t, wagon); return null; }));
+
+        t.Problems.Should().BeEmpty();
+        (crewed!.Power, crewed.Toughness).Should().Be((3, 4));
+    }
+
     /// <summary>
     /// The copy effect is applied directly: no deck-built card copies a
     /// noncreature artifact yet (the enter-as-copy binder copies creatures only).
