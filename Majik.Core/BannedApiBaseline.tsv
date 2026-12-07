@@ -1031,7 +1031,6 @@ class test: Creature	CardData/Factories/NightshadeAssassinFactory.cs	3
 class test: Creature	CardData/Factories/NikoLightOfHopeFactory.cs	1
 class test: Enchantment	CardData/Factories/NikoLightOfHopeFactory.cs	1
 ICard.HasSubtype(CardSubtype)	CardData/Factories/NimbusMazeFactory.cs	1
-Creature.BaseToughness	CardData/Factories/NishobaBrawlerFactory.cs	1
 ICard.HasType(CardType)	CardData/Factories/NivixCyclopsFactory.cs	2
 Card.HasSubtype(CardSubtype)	CardData/Factories/NurturingPixieFactory.cs	2
 Card.HasType(CardType)	CardData/Factories/NurturingPixieFactory.cs	2
@@ -1211,7 +1210,6 @@ class test: Creature	CardData/Factories/RestlessRidgelineFactory.cs	1
 class test: Creature	CardData/Factories/RestlessVinestalkFactory.cs	1
 Card.HasSubtype(CardSubtype)	CardData/Factories/RestorationAngelFactory.cs	2
 class test: Creature	CardData/Factories/RestorationAngelFactory.cs	1
-Creature.BasePower	CardData/Factories/ReveillarkFactory.cs	2
 class test: Creature	CardData/Factories/ReveillarkFactory.cs	2
 ICard.HasType(CardType)	CardData/Factories/RevolutionistFactory.cs	2
 Card.HasType(CardType)	CardData/Factories/RipApartFactory.cs	2
@@ -1524,7 +1522,6 @@ Player.GainLife(int)	CardData/Factories/TendrilsOfAgonyFactory.cs	1
 Player.LoseLife(int)	CardData/Factories/TendrilsOfAgonyFactory.cs	1
 ICard.HasType(CardType)	CardData/Factories/TerramorphicExpanseFactory.cs	1
 Permanent.Tap()	CardData/Factories/TerramorphicExpanseFactory.cs	2
-class test: Creature	CardData/Factories/TerritorialKavuFactory.cs	1
 Card.HasType(CardType)	CardData/Factories/TerrorFactory.cs	2
 Card.HasType(CardType)	CardData/Factories/TezzeretAgentOfBolasFactory.cs	5
 Card.HasType(CardType)	CardData/Factories/TezzeretsTouchFactory.cs	1
@@ -1655,7 +1652,6 @@ Player.LoseLife(int)	CardData/Factories/VendettaFactory.cs	1
 ICard.HasType(CardType)	CardData/Factories/VendilionCliqueFactory.cs	1
 class test: Creature	CardData/Factories/VengefulTrackerFactory.cs	1
 ICard.HasType(CardType)	CardData/Factories/VengevineFactory.cs	1
-Creature.BasePower	CardData/Factories/VesperlarkFactory.cs	2
 class test: Creature	CardData/Factories/VesperlarkFactory.cs	2
 class test: Planeswalker	CardData/Factories/ViashinoPyromancerFactory.cs	2
 ICard.HasType(CardType)	CardData/Factories/VibranceFactory.cs	1
@@ -1675,7 +1671,6 @@ class test: Creature	CardData/Factories/VivienChampionOfTheWildsFactory.cs	1
 Card.HasType(CardType)	CardData/Factories/VivienReidFactory.cs	3
 ICard.HasType(CardType)	CardData/Factories/VivienReidFactory.cs	2
 class test: Creature	CardData/Factories/VizierOfRemediesFactory.cs	1
-ICard.HasType(CardType)	CardData/Factories/VoiceOfResurgenceFactory.cs	1
 Card.HasSubtype(CardSubtype)	CardData/Factories/VojaJawsOfTheConclaveFactory.cs	1
 Player.LoseLife(int)	CardData/Factories/VolcanicFissureFactory.cs	1
 ICard.HasType(CardType)	CardData/Factories/VoraciousGreatsharkFactory.cs	2
@@ -1908,6 +1903,7 @@ ICard.HasType(CardType)	CardData/VanillaShellClassifier.cs	2
 Permanent.Tap()	CardData/Vehicles/CrewAction.cs	1
 ICard.HasType(CardType)	Cards/BasicLand.cs	1
 class test: Planeswalker	Cards/Card.cs	1
+ICard.CardTypes	Cards/CharacteristicPowerToughness.cs	1
 class test: Creature	Cards/Creature.cs	1
 Card.HasSubtype(CardSubtype)	Cards/Enchantment.cs	1
 Permanent.Tap()	Cards/Land.cs	1
@@ -2023,7 +2019,7 @@ Card.PrintedSubtypes	Effects/CopyCharacteristicsEffect.cs	1
 Card.Subtypes	Effects/CopyCharacteristicsEffect.cs	1
 Creature.BasePower	Effects/CopyCharacteristicsEffect.cs	1
 Creature.BaseToughness	Effects/CopyCharacteristicsEffect.cs	1
-class test: Creature	Effects/CopyCharacteristicsEffect.cs	2
+class test: Creature	Effects/CopyCharacteristicsEffect.cs	3
 class test: Planeswalker	Effects/CopyCharacteristicsEffect.cs	2
 Creature.BasePower	Effects/CopyEffect.cs	1
 Creature.BaseToughness	Effects/CopyEffect.cs	1
