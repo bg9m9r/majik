@@ -292,8 +292,8 @@ public class ManaUnitSelectionTests
     [Fact]
     public void ManaLeavesThePoolUnspent_OnlyWhenItExpiresOrIsReversed()
     {
+        // Expiry is Player.EmptyManaPool's, by ManaDuration (CR 500.4).
         EngineFilesWith(new Regex(@"\.WithholdColoredMana\(")).Should().Equal(
-            "CardData/Factories/AvatarRokuFactory.cs", // firebending mana ends with combat (CR 500.4)
-            "Costs/ActivationMana.cs");                // a reversed mana ability (CR 732.1)
+            "Costs/ActivationMana.cs"); // a reversed mana ability (CR 732.1)
     }
 }

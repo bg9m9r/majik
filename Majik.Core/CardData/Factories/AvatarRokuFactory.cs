@@ -35,29 +35,18 @@ namespace Majik.Core.CardData.Factories;
 ///   this permanent when the Saga transforms.
 /// - <b>Firebending 4</b> — a NEW attack-triggered keyword (CR 508.1f). When
 ///   this creature attacks it adds {R}{R}{R}{R} to its controller's pool. The
-///   "this mana lasts until end of combat" rider is modelled as a one-shot
-///   <see cref="EndOfCombat"/> <see cref="StepStartedEvent"/> subscription
-///   that removes up to that many red mana still floating (the engine empties
-///   the pool only at Cleanup, so without this hook the firebending mana would
-///   incorrectly survive into the postcombat main / end step). See
+///   "this mana lasts until end of combat" rider is the mana's
+///   <see cref="Majik.Core.Mana.ManaDuration.Combat"/> duration (CR 500.4). See
 ///   <see cref="AttachFirebending"/>.
 /// - <b>{8}: create a 4/4 red Dragon token with flying + firebending 4</b> —
 ///   an <see cref="ActivatedAbility"/> (CR 602) that mints a 4/4 red Dragon
 ///   token (<see cref="TokenFactory"/>) with Flying and the same firebending-4
 ///   attack trigger attached.
 ///
-/// ## Provenance (CR 106.4)
-/// The firebending mana is slot-tagged with a fresh per-fire token (deferral
-/// #1), so the end-of-combat expiry removes EXACTLY the firebending {R} that
-/// is still floating — any pip spent during combat already had its slot
-/// consumed by the <see cref="Majik.Core.Costs.ManaPaymentResolver"/>, so it
-/// is not double-counted, and unrelated red the player floated is untouched.
-///
 /// ## Deferred (v1 gaps)
 /// - <b>Mana spent constraint</b>: real firebending mana can only be spent
-///   during combat; v1 simply expires the unspent remainder at end of combat
-///   (a strict superset of the printed timing — it does not forbid spending
-///   the mana outside combat before then).
+///   during combat. It is only in the pool during combat, since it empties as
+///   the combat phase ends.
 /// </summary>
 [CardName("Avatar Roku")]
 public static class AvatarRokuFactory
@@ -72,8 +61,7 @@ public static class AvatarRokuFactory
     /// <summary>Construct Avatar Roku with no live runtime wiring. The
     /// firebending attack trigger and the {8} activated ability are attached
     /// structurally for shape tests; without a trigger manager the firebending
-    /// trigger is not registered and without a bus the firebending mana is not
-    /// auto-expired.</summary>
+    /// trigger is not registered.</summary>
     public static Creature Create(Player owner)
         => Create(owner, zoneService: null, eventBus: null, triggers: null);
 
@@ -81,9 +69,7 @@ public static class AvatarRokuFactory
     /// <param name="owner">Card owner / initial controller.</param>
     /// <param name="zoneService">Optional zone service — routes the {8}
     /// Dragon-token ETB through <see cref="ZoneService"/>.</param>
-    /// <param name="eventBus">Optional event bus — drives the firebending
-    /// "until end of combat" mana expiry on the controller's
-    /// <see cref="StepStateType.EndOfCombat"/> step.</param>
+    /// <param name="eventBus">Not used; part of the factory shape.</param>
     /// <param name="triggers">Optional trigger manager — registers the
     /// firebending attack trigger (and the Dragon token's firebending
     /// trigger).</param>
@@ -116,10 +102,10 @@ public static class AvatarRokuFactory
         if (!card.MdfcState.IsBackFace) card.MdfcState.Transform();
 
         // Firebending 4 — attack trigger adding {R}{R}{R}{R} until end of combat.
-        AttachFirebending(card, owner, FirebendingAmount, eventBus, triggers);
+        AttachFirebending(card, owner, FirebendingAmount, triggers);
 
         // {8}: create a 4/4 red Dragon token with flying + firebending 4.
-        AddDragonTokenAbility(card, owner, zoneService, eventBus, triggers);
+        AddDragonTokenAbility(card, owner, zoneService, triggers);
 
         return card;
     }
@@ -130,20 +116,14 @@ public static class AvatarRokuFactory
     /// This mana lasts until end of combat." (CR 508.1f / CR 106.1).
     ///
     /// The mana is added to the controller's pool when the attack trigger
-    /// resolves. The "lasts until end of combat" rider is modelled with a
-    /// one-shot <see cref="StepStateType.EndOfCombat"/> subscription that
-    /// removes up to N red mana still floating in the pool (clamped to what's
-    /// present so only the unspent firebending mana is removed). This is the
-    /// minimal correct end-of-combat mana duration — the engine otherwise
-    /// empties the pool only at Cleanup (CR 500.4), so without this the mana
-    /// would survive past combat. Shares the one-shot subscribe/unsubscribe
-    /// shape used by Arena of Glory and Light Up the Stage.
+    /// resolves, and lasts until end of combat
+    /// (<see cref="Majik.Core.Mana.ManaDuration.Combat"/>): the turn structure
+    /// empties it as the combat phase ends (CR 500.4).
     /// </summary>
     public static void AttachFirebending(
         Creature creature,
         Player owner,
         int amount,
-        IEventBus? eventBus,
         TriggerManager? triggers)
     {
         ArgumentNullException.ThrowIfNull(creature);
@@ -155,41 +135,8 @@ public static class AvatarRokuFactory
             $"Firebending {amount}: add {amount} red mana until end of combat",
             rc =>
             {
-                var eventBusInPlay = ResolvingGame.EventBus(rc, eventBus);
                 var controller = creature.Controller ?? owner;
-
-                // CR 106.4 — slot-level provenance (deferral #1). Tag each {R}
-                // this firebending adds with a fresh per-fire token so the
-                // end-of-combat expiry removes EXACTLY the firebending mana
-                // that is still floating — any pip spent during combat already
-                // had its slot consumed by the payment resolver, so it isn't
-                // double-counted. No OnSpent reaction (firebending grants no
-                // rider when spent; the provenance is bookkeeping only).
-                var fireToken = new object();
-                controller.AddManaToPool(redMana, provenanceSource: fireToken);
-
-                if (eventBusInPlay == null || amount <= 0) return;
-
-                // CR 500.4 — "this mana lasts until end of combat." When the
-                // controller's end-of-combat step begins, drop the remaining
-                // firebending slots and remove that many red from the pool
-                // (one-shot). RemoveProvenanceSlots returns how many of THIS
-                // fire's slots survived — exactly the unspent firebending mana.
-                Action<StepStartedEvent>? handler = null;
-                handler = e =>
-                {
-                    if (e.StepType != StepStateType.EndOfCombat) return;
-                    if (!ReferenceEquals(e.Player, controller)) return;
-
-                    var unspent = controller.RemoveProvenanceSlots(
-                        fireToken, ManaColor.Red, amount);
-                    var removable = Math.Min(unspent, controller.ManaPool.Red);
-                    // The mana expires; it is not spent.
-                    controller.WithholdColoredMana(0, 0, 0, removable, 0);
-
-                    if (handler != null) eventBusInPlay.Unsubscribe(handler);
-                };
-                eventBusInPlay.Subscribe(handler);
+                controller.AddManaToPool(redMana, lasts: Majik.Core.Mana.ManaDuration.Combat);
             });
 
         var attackTrigger = new TriggeredAbility(
@@ -213,7 +160,6 @@ public static class AvatarRokuFactory
         Creature card,
         Player owner,
         ZoneService? zoneService,
-        IEventBus? eventBus,
         TriggerManager? triggers)
     {
         ArgumentNullException.ThrowIfNull(card);
@@ -236,7 +182,7 @@ public static class AvatarRokuFactory
                     ResolvingGame.Zones(rc, zoneService));
 
                 // The token also has firebending 4.
-                AttachFirebending(dragon, controller, FirebendingAmount, ResolvingGame.EventBus(rc, eventBus), ResolvingGame.Triggers(rc, triggers));
+                AttachFirebending(dragon, controller, FirebendingAmount, ResolvingGame.Triggers(rc, triggers));
             });
 
         var ability = new ActivatedAbility(
