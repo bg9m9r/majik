@@ -94,13 +94,10 @@ public sealed class EmblemAnthemEffect : ContinuousEffect
         // (its layer-4 types, CR 613.8).
         if (!IsCreatureForLaterLayer(creature)) return false;
         if (_subtype == null) return true;
-        // CR 613.7c — membership reads the PRINTED subtype (via HasSubtype),
-        // mirroring LordStaticEffect's subtype gate. The effective-subtype
-        // read (GetEffectiveSubtypes → Compute) is deliberately NOT used here:
-        // it would re-enter Compute mid-pass and recurse (the same Layer-7c
-        // anthem-membership re-entrancy LordStaticEffect avoids by reading
-        // printed subtypes). Animated/copied-subtype membership is the same
-        // boundary as LordStaticEffect — a follow-up if a card needs it.
+        // CR 613.1d — membership reads the subtype after the copy and type
+        // layers (CurrentTypes stops at layer 4, so this layer-7c effect does
+        // not re-enter its own pass): an animated land or a creature given the
+        // type is a member, one that lost it is not. As LordStaticEffect.
         return CurrentTypes.HasSubtype(creature, _subtype.Value);
     }
 

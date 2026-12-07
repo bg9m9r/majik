@@ -38,11 +38,8 @@ public sealed class Cr613PowerToughnessInAGameTests
 
         t.Problems.Should().BeEmpty();
         during!.Types.Should().Contain("Creature");
-        ExpectedFailure.Because(LayerIssues.AllCreatureTypesFromAnEffect, () =>
-        {
-            (during.Power, during.Toughness).Should().Be((3, 3));
-            (during.Keywords ?? []).Concat(during.UnprovenKeywords ?? []).Should().Contain("Islandwalk");
-        });
+        (during.Power, during.Toughness).Should().Be((3, 3));
+        (during.Keywords ?? []).Concat(during.UnprovenKeywords ?? []).Should().Contain("Islandwalk");
     }
 
     /// <summary>Steel Overseer puts a +1/+1 counter on animated Inkmoth Nexus (an
