@@ -206,7 +206,7 @@ public sealed class EntersAsCopyReplacement : IReplacementEffect<ZoneMoveIntent>
         // CR 707.2 / 306.5b — loyalty is a copiable value: a copy of a
         // planeswalker enters with that many loyalty counters. (A copy of a
         // flipped planeswalker back got its body from RegisterCopy above.)
-        if (source is Planeswalker walker) target.SetTransientLoyalty(walker.StartingLoyalty);
+        if (source.PrintedLoyalty is { } loyalty) target.SetTransientLoyalty(loyalty);
 
         // CR 707.9 — "an additional loyalty counter if it's a planeswalker"
         // (a real one, or a DFC flipped to its planeswalker back, CR 712.4):
