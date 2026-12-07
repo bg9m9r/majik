@@ -131,7 +131,7 @@ public class PlayerLevelProtectionTests : IDisposable
         bus.Apply(toBob).Should().NotBeNull();
 
         // Source off the battlefield → no prevention (CR 614.6).
-        _game.Place(_alice, source, ZoneType.Graveyard);
+        _game.Services.Zones.MoveCard(source, ZoneType.Battlefield, ZoneType.Graveyard);
         bus.Apply(new DamageIntent(attacker, 3, TargetPlayer: _alice)).Should().NotBeNull();
     }
 

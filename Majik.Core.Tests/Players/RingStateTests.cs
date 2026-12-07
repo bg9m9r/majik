@@ -96,7 +96,7 @@ public class RingStateTests
         var bear = MakeCreature(alice, "Grizzly Bears");
         alice.TheRingTemptsYou(bear);
 
-        _game.Place(alice, bear, ZoneType.Graveyard);
+        _game.Services.Zones.MoveCard(bear, ZoneType.Battlefield, ZoneType.Graveyard);
 
         alice.Ring!.IsRingBearer(bear).Should().BeFalse(
             "CR 701.54e — 'is your Ring-bearer' requires it be on the battlefield under your control");

@@ -180,7 +180,7 @@ public class EngineeredPlagueTests
         // LordStaticEffect.IsActive() short-circuits when source isn't on
         // the battlefield (CR 613 — continuous effects from a permanent stop
         // applying when it leaves play).
-        _game.Place(_alice, plague, ZoneType.Graveyard);
+        _game.Services.Zones.MoveCard(plague, ZoneType.Battlefield, ZoneType.Graveyard);
 
         oppZombie.GetPower().Should().Be(2, "debuff lifts when Engineered Plague leaves play");
         oppZombie.GetToughness().Should().Be(2);

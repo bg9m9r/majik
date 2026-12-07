@@ -139,7 +139,7 @@ public class LordOfAtlantisTests
 
         aliceMerfolk.GetPower().Should().Be(2);
 
-        _game.Place(_alice, lord, ZoneType.Graveyard);
+        _game.Services.Zones.MoveCard(lord, ZoneType.Battlefield, ZoneType.Graveyard);
 
         aliceMerfolk.GetPower().Should().Be(1, "bonus lifts when Lord leaves the battlefield.");
         aliceMerfolk.GetToughness().Should().Be(1);
@@ -251,7 +251,7 @@ public class LordOfAtlantisTests
 
         aliceMerfolk.GetPower().Should().Be(2);
 
-        _game.Place(_alice, master, ZoneType.Graveyard);
+        _game.Services.Zones.MoveCard(master, ZoneType.Battlefield, ZoneType.Graveyard);
 
         aliceMerfolk.GetPower().Should().Be(1, "bonus lifts when Master leaves the battlefield.");
         aliceMerfolk.GetToughness().Should().Be(1);

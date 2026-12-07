@@ -170,7 +170,7 @@ public class DeathBaronTests
 
         zombie.GetPower().Should().Be(3);
 
-        _game.Place(_alice, baron, ZoneType.Graveyard);
+        _game.Services.Zones.MoveCard(baron, ZoneType.Battlefield, ZoneType.Graveyard);
 
         zombie.GetPower().Should().Be(2, "bonus lifts when Death Baron leaves the battlefield.");
         zombie.GetToughness().Should().Be(2);

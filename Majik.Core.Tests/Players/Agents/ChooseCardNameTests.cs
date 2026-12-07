@@ -235,6 +235,8 @@ public class ChooseCardNameTests : IDisposable
     public void PithingNeedle_ProductionBuild_NoAgent_StaysInert()
     {
         var bus = _game.Services.EventBus;
+        // A TestGame registers a script for each seat; this test has none.
+        AgentRegistry.Remove(_alice);
         // No agent registered, no game → empty suggestion pool, empty name.
         var needle = PithingNeedleFactory.Create(_alice);
         _game.Enter(_alice, needle);
