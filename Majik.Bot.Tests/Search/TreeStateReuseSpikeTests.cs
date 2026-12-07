@@ -11,6 +11,7 @@ using Majik.Core.StateMachine;
 using Majik.Core.Zones;
 using Xunit;
 using Xunit.Abstractions;
+using Majik.TestSupport;
 
 namespace Majik.Bot.Tests.Search;
 
@@ -82,9 +83,7 @@ public sealed class TreeStateReuseSpikeTests
     {
         for (var i = 0; i < count; i++)
         {
-            var m = (Land)NamedCardFactory.Create("Mountain", p);
-            m.ChangeController(p);
-            p.Zones.Battlefield.AddCard(m);
+            p.Game!.Place(p, p.Game.CreateCard(p, "Mountain"), ZoneType.Battlefield);
         }
     }
 
@@ -94,7 +93,7 @@ public sealed class TreeStateReuseSpikeTests
         {
             var l = new Land("Forest");
             l.ChangeOwner(p);
-            p.Zones.GetZone(ZoneType.Library).AddCard(l);
+            p.Game!.Place(p, l, ZoneType.Library);
         }
     }
 
@@ -110,7 +109,7 @@ public sealed class TreeStateReuseSpikeTests
         {
             var c = new Creature("Craw Wurm", "{4}{G}{G}", 6, 4);
             c.ChangeOwner(p);
-            p.Zones.GetZone(ZoneType.Library).AddCard(c);
+            p.Game!.Place(p, c, ZoneType.Library);
         }
     }
 
@@ -118,21 +117,19 @@ public sealed class TreeStateReuseSpikeTests
     {
         var c = new Creature(name, cost, power, toughness);
         c.ChangeOwner(p);
-        p.Zones.Battlefield.AddCard(c);
+        p.Game!.Place(p, c, ZoneType.Battlefield);
         c.ClearSummoningSickness();
         return c;
     }
 
     private static void AddToHand(Player p, string repoCardName)
     {
-        var card = new ScryfallCardFactory(Repo).Create(repoCardName, p);
-        p.Zones.Hand.AddCard(card);
+        p.Game!.Place(p, p.Game.CreateCard(p, repoCardName), ZoneType.Hand);
     }
 
     private static void AddLandToHand(Player p, string name = "Mountain")
     {
-        var land = (Land)NamedCardFactory.Create(name, p);
-        p.Zones.Hand.AddCard(land);
+        p.Game!.Place(p, p.Game.CreateCard(p, name), ZoneType.Hand);
     }
 
     // ════════════════════════════════════════════════════════════════════════
@@ -245,8 +242,9 @@ public sealed class TreeStateReuseSpikeTests
         // Alice: 2 Mountains; hand Bolt (instant) + Lava Spike (sorcery). The
         // sorcery is NOT castable while the bolt is on the stack, so the first
         // post-cast pause happens AFTER the bolt resolves: mid-phase, empty stack.
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 30);
+        var game = new TestGame(bob: new(Life: 30));
+        var alice = game.Alice;
+        var bob = game.Bob;
         AddMountains(alice, 2);
         AddToHand(alice, "Lightning Bolt");
         AddToHand(alice, "Lava Spike");
@@ -301,8 +299,9 @@ public sealed class TreeStateReuseSpikeTests
         // 1 Mountain on board; hand: Mountain + Bolt. Path plays the land,
         // suffix casts the bolt — both windows are sorcery-speed, empty-stack,
         // so script consumption aligns with the captured decisions.
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 30);
+        var game = new TestGame(bob: new(Life: 30));
+        var alice = game.Alice;
+        var bob = game.Bob;
         AddMountains(alice, 1);
         AddLandToHand(alice);
         AddToHand(alice, "Lightning Bolt");
@@ -355,8 +354,9 @@ public sealed class TreeStateReuseSpikeTests
     {
         await Task.Yield();
 
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 30);
+        var game = new TestGame(bob: new(Life: 30));
+        var alice = game.Alice;
+        var bob = game.Bob;
         AddMountains(alice, 2);
         AddToHand(alice, "Lightning Bolt");
         AddToHand(alice, "Lava Spike");
@@ -408,8 +408,9 @@ public sealed class TreeStateReuseSpikeTests
         // Alice: a ready bear + exactly one land in hand (played on the path —
         // hand is empty after it, so the forgotten-land-drop class can't skew
         // this board). Bob: empty board.
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 30);
+        var game = new TestGame(bob: new(Life: 30));
+        var alice = game.Alice;
+        var bob = game.Bob;
         AddReadyCreature(alice, "Grizzly Bears", "{1}{G}", 2, 2);
         AddLandToHand(alice);
         PadLibrary(alice);
@@ -460,8 +461,9 @@ public sealed class TreeStateReuseSpikeTests
     {
         await Task.Yield();
 
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 30);
+        var game = new TestGame(bob: new(Life: 30));
+        var alice = game.Alice;
+        var bob = game.Bob;
         AddMountains(alice, 1);
         AddLandToHand(alice);
         AddToHand(alice, "Lightning Bolt");
@@ -529,8 +531,9 @@ public sealed class TreeStateReuseSpikeTests
 
         // Two bolts: the second is castable while the first is on the stack,
         // so N1 pauses with a NON-empty stack.
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 30);
+        var game = new TestGame(bob: new(Life: 30));
+        var alice = game.Alice;
+        var bob = game.Bob;
         AddMountains(alice, 2);
         AddToHand(alice, "Lightning Bolt");
         AddToHand(alice, "Lightning Bolt");
@@ -592,8 +595,9 @@ public sealed class TreeStateReuseSpikeTests
 
         // Hand: TWO mountains + a bolt. Path plays mountain #1; at N1 the land
         // drop is used so mountain #2 is NOT offered. The restore forgets that.
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 30);
+        var game = new TestGame(bob: new(Life: 30));
+        var alice = game.Alice;
+        var bob = game.Bob;
         AddMountains(alice, 1);
         AddLandToHand(alice);
         AddLandToHand(alice);
@@ -643,8 +647,9 @@ public sealed class TreeStateReuseSpikeTests
         // Alice: a ready bear (potential blocker), nothing castable.
         // Bob: a big ready attacker. Path: Alice declines her own attack; the
         // drive crosses into Bob's turn where his 5/5 attacks → blocks decision.
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 30);
+        var game = new TestGame(bob: new(Life: 30));
+        var alice = game.Alice;
+        var bob = game.Bob;
         AddReadyCreature(alice, "Grizzly Bears", "{1}{G}", 2, 2);
         AddReadyCreature(bob, "Craw Wurm", "{4}{G}{G}", 5, 5);
         PadLibrary(alice);
@@ -698,8 +703,9 @@ public sealed class TreeStateReuseSpikeTests
         // tree builds paths — because beyond a pass-only window today's replay
         // misconsumes scripted priority moves (BREAK #4); the engine still
         // drives the same game span, which is what the cost gate measures.
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 30);
+        var game = new TestGame(bob: new(Life: 30));
+        var alice = game.Alice;
+        var bob = game.Bob;
         AddReadyCreature(alice, "Grizzly Bears", "{1}{G}", 2, 2);
         AddMountains(alice, 1);
         AddLandToHand(alice);

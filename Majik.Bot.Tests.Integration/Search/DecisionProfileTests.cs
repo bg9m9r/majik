@@ -319,8 +319,7 @@ public sealed class DecisionProfileTests
 
         // ── 6. BoardEval.Score (leaf cost) ─────────────────────────────────────
         {
-            var bus = new EventBus();
-            var stack = new Majik.Core.Stack.Stack(bus);
+            var stack = facade.Alice.Game!.Services.Stack;
             var evalCtx = new GameContext(
                 self: facade.Alice, allPlayers: players, activePlayer: facade.Alice,
                 turnNumber: rootTurn, currentPhase: StepStateType.PreCombatMain, stack: stack);
@@ -334,8 +333,7 @@ public sealed class DecisionProfileTests
         // constructed inside RolloutCoreUnsafe), so per the measurement-only rule we
         // time the policy's two big pieces standalone on the live board instead.
         {
-            var bus = new EventBus();
-            var stack = new Majik.Core.Stack.Stack(bus);
+            var stack = facade.Alice.Game!.Services.Stack;
             var ctx = new GameContext(
                 self: facade.Alice, allPlayers: players, activePlayer: facade.Alice,
                 turnNumber: rootTurn, currentPhase: StepStateType.PreCombatMain, stack: stack,
@@ -480,11 +478,15 @@ public sealed class DecisionProfileTests
                 DeterminizationSampler.Resample(
                     worldBase.Players, root.SearchedSeatId, burnDeck, worldSeed: matSeed++,
                     observedPublic: null,
-                    buildCard: (name, owner) => DeckCardBuilder.Build(
-                        name, owner, SharedCardData.Repo,
-                        new ReplacementBus(), new ContinuousEffectsService(),
-                        triggers: null, zones: null, eventBus: null,
-                        routeThroughNamedFactories: true));
+                    buildCard: (name, owner) =>
+                    {
+                        var services = Majik.Core.Game.GameBuilder.BuildDetached().Services;
+                        return DeckCardBuilder.Build(
+                            name, owner, SharedCardData.Repo,
+                            services.Replacements, services.Effects,
+                            triggers: null, zones: null, eventBus: null,
+                            routeThroughNamedFactories: true);
+                    });
             });
             Log($"[PROF] worldMaterialize n=10 cloneOnly={cloneMs:F2}ms cloneAndResample={matMs:F2}ms " +
                 $"resampleDelta={matMs - cloneMs:F2}ms alloc={Mb(matBytes)}");

@@ -82,7 +82,7 @@ public sealed class SideTablesFollowTheCopyTests(ITestOutputHelper output)
     [Fact]
     public void AChosenCreatureType_IsCarriedToACopy_AsTheCopysOwnChoice()
     {
-        var game = new TestGame();
+        using var game = new TestGame();
         var engineer = (Creature)game.Place(game.Alice, "Plague Engineer");
         new CreatureTypeChoice(engineer).Choose("Goblin");
 

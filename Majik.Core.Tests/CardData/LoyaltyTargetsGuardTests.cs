@@ -9,6 +9,7 @@ using Majik.Core.Players;
 using Majik.Core.Rules;
 using Xunit;
 using Xunit.Abstractions;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -50,12 +51,9 @@ public class LoyaltyTargetsGuardTests(ITestOutputHelper output)
             var lines = LoyaltyLine.Matches(front).ToList();
             if (lines.Count == 0 || !(entity!.TypeLine.Split("//")[0].Contains("Planeswalker"))) continue;
 
-            using var scope = CastingRestrictions.PushScope();
-            using var activation = ActivatedAbilityRestrictions.PushScope();
-            var owner = new Player("Alice");
-            var s = GameServices.Scratch(() => new[] { owner, new Player("Bob") });
-            var card = DeckCardBuilder.Build(name, owner, Repo, s.Replacements, s.Effects,
-                s.Triggers, s.Zones, s.EventBus, routeThroughNamedFactories: true, services: s);
+            using var game = new TestGame();
+            var owner = game.Alice;
+            var card = game.Game.CreateCard(owner, name);
             var abilities = ((Permanent)card).EffectiveAbilities.OfType<LoyaltyAbility>().ToList();
             for (var i = 0; i < lines.Count; i++)
             {

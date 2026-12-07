@@ -10,6 +10,7 @@ using Majik.Core.Game;
 using Majik.Core.Players.Agents;
 using Majik.Core.StateMachine;
 using Xunit;
+using Majik.Core.Zones;
 
 namespace Majik.Bot.Tests;
 
@@ -60,7 +61,7 @@ public class ActivatedAbilityPolicyTests
 
         var source = new Artifact("Pump Source", manaCost: "{1}");
         source.ChangeOwner(s.Self);
-        s.Self.Zones.Battlefield.AddCard(source);
+        s.Self.Game!.Place(s.Self, source, ZoneType.Battlefield);
 
         var ability = new ActivatedAbility(
             source: source, controller: s.Self,
@@ -85,7 +86,7 @@ public class ActivatedAbilityPolicyTests
 
         var source = new Artifact("Removal Source", manaCost: "{2}");
         source.ChangeOwner(s.Self);
-        s.Self.Zones.Battlefield.AddCard(source);
+        s.Self.Game!.Place(s.Self, source, ZoneType.Battlefield);
 
         var ability = new ActivatedAbility(
             source: source, controller: s.Self,
@@ -108,7 +109,7 @@ public class ActivatedAbilityPolicyTests
         var s = new BotTestScenario();
         var bigCrt = new Creature("Big Sac", manaCost: string.Empty, power: 5, toughness: 5);
         bigCrt.ChangeOwner(s.Self);
-        s.Self.Zones.Battlefield.AddCard(bigCrt);
+        s.Self.Game!.Place(s.Self, bigCrt, ZoneType.Battlefield);
 
         var ability = new ActivatedAbility(
             source: bigCrt, controller: s.Self,
@@ -132,7 +133,7 @@ public class ActivatedAbilityPolicyTests
         var s = new BotTestScenario();
         var source = new Artifact("Bauble", manaCost: "{0}");
         source.ChangeOwner(s.Self);
-        s.Self.Zones.Battlefield.AddCard(source);
+        s.Self.Game!.Place(s.Self, source, ZoneType.Battlefield);
 
         var withLife = new ActivatedAbility(
             source: source, controller: s.Self,
@@ -158,7 +159,7 @@ public class ActivatedAbilityPolicyTests
         var s = new BotTestScenario();
         var source = new Artifact("Bolt Source", manaCost: "{1}");
         source.ChangeOwner(s.Self);
-        s.Self.Zones.Battlefield.AddCard(source);
+        s.Self.Game!.Place(s.Self, source, ZoneType.Battlefield);
 
         var ability = new ActivatedAbility(
             source: source, controller: s.Self,
@@ -180,7 +181,7 @@ public class ActivatedAbilityPolicyTests
         var s = new BotTestScenario();
         var source = new Artifact("Drawer", manaCost: "{1}");
         source.ChangeOwner(s.Self);
-        s.Self.Zones.Battlefield.AddCard(source);
+        s.Self.Game!.Place(s.Self, source, ZoneType.Battlefield);
 
         var ability = new ActivatedAbility(
             source: source, controller: s.Self,
@@ -207,7 +208,7 @@ public class ActivatedAbilityPolicyTests
         var s = new BotTestScenario();
         var source = new Artifact("Pump Granter", manaCost: "{0}");
         source.ChangeOwner(s.Self);
-        s.Self.Zones.Battlefield.AddCard(source);
+        s.Self.Game!.Place(s.Self, source, ZoneType.Battlefield);
         source.AddAbility(new ActivatedAbility(
             source: source, controller: s.Self,
             effects: new IEffect[]
@@ -230,7 +231,7 @@ public class ActivatedAbilityPolicyTests
 
         var source = new Artifact("Removal Engine", manaCost: "{2}");
         source.ChangeOwner(s.Self);
-        s.Self.Zones.Battlefield.AddCard(source);
+        s.Self.Game!.Place(s.Self, source, ZoneType.Battlefield);
         var removalAbility = new ActivatedAbility(
             source: source, controller: s.Self,
             effects: new IEffect[]
@@ -253,7 +254,7 @@ public class ActivatedAbilityPolicyTests
         var s = new BotTestScenario();
         var bigCrt = new Creature("Champion", manaCost: string.Empty, power: 5, toughness: 5);
         bigCrt.ChangeOwner(s.Self);
-        s.Self.Zones.Battlefield.AddCard(bigCrt);
+        s.Self.Game!.Place(s.Self, bigCrt, ZoneType.Battlefield);
         bigCrt.AddAbility(new ActivatedAbility(
             source: bigCrt, controller: s.Self,
             costs: new ICost[] { AdditionalCost.Sacrifice(bigCrt) },
@@ -280,7 +281,7 @@ public class ActivatedAbilityPolicyTests
 
         var source = new Artifact("Removal Engine", manaCost: "{2}");
         source.ChangeOwner(s.Self);
-        s.Self.Zones.Battlefield.AddCard(source);
+        s.Self.Game!.Place(s.Self, source, ZoneType.Battlefield);
         source.AddAbility(new ActivatedAbility(
             source: source, controller: s.Self,
             effects: new IEffect[]
@@ -307,7 +308,7 @@ public class ActivatedAbilityPolicyTests
 
         var source = new Artifact("Removal Engine", manaCost: "{0}");
         source.ChangeOwner(s.Self);
-        s.Self.Zones.Battlefield.AddCard(source);
+        s.Self.Game!.Place(s.Self, source, ZoneType.Battlefield);
         var ability = new ActivatedAbility(
             source: source, controller: s.Self,
             effects: new IEffect[]
@@ -341,7 +342,7 @@ public class ActivatedAbilityPolicyTests
     {
         var fetch = Majik.Core.CardData.Factories.FetchLandCycleFactory.Create(
             s.Self, new[] { name, a, b });
-        s.Self.Zones.Battlefield.AddCard(fetch);
+        s.Self.Game!.Place(s.Self, fetch, ZoneType.Battlefield);
         return fetch;
     }
 
@@ -351,7 +352,7 @@ public class ActivatedAbilityPolicyTests
             supertypes: new[] { CardSupertype.Basic },
             subtypes: new[] { subtype });
         basic.ChangeOwner(s.Self);
-        s.Self.Zones.Library.AddCard(basic);
+        s.Self.Game!.Place(s.Self, basic, ZoneType.Library);
     }
 
     [Fact]

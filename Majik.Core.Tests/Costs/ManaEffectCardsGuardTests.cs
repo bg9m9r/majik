@@ -7,6 +7,7 @@ using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Rules;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Costs;
 
@@ -42,12 +43,9 @@ public sealed class ManaEffectCardsGuardTests
         {
             if (Repo.GetByName(name) is not { } row || !Wording.IsMatch(row.OracleText ?? "")) continue;
             withWording.Add(name);
-            using var scope = CastingRestrictions.PushScope();
-            using var activation = ActivatedAbilityRestrictions.PushScope();
-            var owner = new Player("Alice");
-            var s = GameServices.Scratch(() => new[] { owner });
-            var card = DeckCardBuilder.Build(name, owner, Repo, s.Replacements, s.Effects,
-                s.Triggers, s.Zones, s.EventBus, routeThroughNamedFactories: true, services: s);
+            using var game = new TestGame();
+            var owner = game.Alice;
+            var card = game.Game.CreateCard(owner, name);
 
             var effects = card.Abilities.OfType<ManaAbility>().Where(a => a.ProvenanceReaction is not null).ToList();
             if (effects.Count == 0) noEffect.Add(name);

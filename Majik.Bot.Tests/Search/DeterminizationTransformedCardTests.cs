@@ -5,6 +5,7 @@ using Majik.Core.CardData.Factories;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Bot.Tests.Search;
 
@@ -15,13 +16,14 @@ public class DeterminizationTransformedCardTests
     [Fact]
     public void Resample_ATransformedPermanent_CountsAsItsDecklistCard()
     {
-        var self = new Player("Self", 20);
-        var opp = new Player("Opp", 20);
+        var game = new TestGame();
+        var self = game.Alice;
+        var opp = game.Bob;
         var delver = DelverOfSecretsFactory.Create(opp);
-        opp.Zones.Battlefield.AddCard(delver);
+        game.Place(opp, delver);
         delver.MdfcState!.Transform();
         var factory = new ScryfallCardFactory(new EmbeddedCardRepository());
-        opp.Zones.Hand.AddCard(factory.Create("Island", opp));
+        game.Place(opp, factory.Create("Island", opp), ZoneType.Hand);
 
         DeterminizationSampler.Resample(new[] { self, opp }, self.Id,
             new[] { "Delver of Secrets", "Island" }, worldSeed: 1);

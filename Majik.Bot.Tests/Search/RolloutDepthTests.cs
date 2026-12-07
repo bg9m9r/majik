@@ -8,6 +8,7 @@ using Majik.Core.Players;
 using Majik.Core.StateMachine;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Bot.Tests.Search;
 
@@ -43,7 +44,7 @@ public sealed class RolloutDepthTests
             {
                 var l = new Land("Forest");
                 l.ChangeOwner(p);
-                p.Zones.GetZone(ZoneType.Library).AddCard(l);
+                p.Game!.Place(p, l, ZoneType.Library);
             }
         }
     }
@@ -52,7 +53,7 @@ public sealed class RolloutDepthTests
     {
         var c = new Creature(name, "{2}{G}{G}", power, toughness);
         c.ChangeOwner(owner);
-        owner.Zones.Battlefield.AddCard(c);
+        owner.Game!.Place(owner, c, ZoneType.Battlefield);
         c.ClearSummoningSickness();
         return c;
     }
@@ -66,8 +67,9 @@ public sealed class RolloutDepthTests
     /// </summary>
     private static (Player alice, Player bob) BuildLethalSwingBoard()
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 3);
+        var game = new TestGame(bob: new(Life: 3));
+        var alice = game.Alice;
+        var bob = game.Bob;
         ReadyCreature("Ox", 4, 4, alice);
         PadLibraries(alice, bob);
         return (alice, bob);
@@ -82,8 +84,9 @@ public sealed class RolloutDepthTests
     /// </summary>
     private static (Player alice, Player bob) BuildNextTurnKillBoard(int aliceLife)
     {
-        var alice = new Player("Alice", aliceLife);
-        var bob = new Player("Bob", 20);
+        var game = new TestGame(alice: new(Life: aliceLife));
+        var alice = game.Alice;
+        var bob = game.Bob;
         ReadyCreature("Ox", 4, 4, bob);
         PadLibraries(alice, bob);
         return (alice, bob);
@@ -104,8 +107,7 @@ public sealed class RolloutDepthTests
     /// </summary>
     private static double DirectLeafEval(Player self, params Player[] all)
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
+        var stack = self.Game!.Services.Stack;
         var ctx = new GameContext(
             self: self,
             allPlayers: all,
@@ -208,8 +210,9 @@ public sealed class RolloutDepthTests
     public void Mcts_ThreadsConfiguredRolloutDepth_ToSimulator()
     {
         var sim = new RecordingSim();
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
+        var game = new TestGame();
+        var alice = game.Alice;
+        var bob = game.Bob;
         var root = SimState.Capture(
             new[] { alice, bob }, alice, 3, PhaseStateType.Combat, searchedSeat: alice);
 

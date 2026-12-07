@@ -50,8 +50,6 @@ new EventBus	DeckCardBehaviour/UpToTargetsGuardTests.cs	1
 new Stack	DeckCardBehaviour/UpToTargetsGuardTests.cs	1
 CardInternalExtensions.SetZone(ICard, ZoneType)	DeckCardBehaviour/YawgmothRemainingLinesInAGameTests.cs	2
 CardInternalExtensions.SetZone(ICard, ZoneType)	DeckCoverage/RealGameProbe.cs	2
-GameServices.Scratch(Func<IReadOnlyList<Player>>?)	DeckValidation/UnprovenKeywordsGuardTests.cs	1
-new Player	DeckValidation/UnprovenKeywordsGuardTests.cs	2
 CardInternalExtensions.SetZone(ICard, ZoneType)	DeterminismReplayTests.cs	2
 CardInternalExtensions.SetZone(ICard, ZoneType)	DivideDamageLivePromptTests.cs	1
 new Player	DivideDamageLivePromptTests.cs	2

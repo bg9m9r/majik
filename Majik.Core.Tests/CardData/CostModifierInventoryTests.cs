@@ -11,6 +11,7 @@ using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -155,12 +156,9 @@ public sealed class CostModifierInventoryTests
     {
         try
         {
-            var owner = new Player("Alice");
-            var opponent = new Player("Bob");
-            var services = GameServices.Scratch(() => new[] { owner, opponent });
-            var card = DeckCardBuilder.Build(name, owner, Repo, services.Replacements, services.Effects,
-                services.Triggers, services.Zones, services.EventBus,
-                routeThroughNamedFactories: true, services: services);
+            using var game = new TestGame();
+            var owner = game.Alice;
+            var card = game.Game.CreateCard(owner, name);
             if (card.Abilities.Any(a => a is CostReductionAbility or SpellCostIncreaseAbility
                     or SpellCostReductionAbility or SpellCostMinimumAbility))
                 return "yes";

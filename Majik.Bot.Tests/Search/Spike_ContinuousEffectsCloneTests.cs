@@ -6,6 +6,7 @@ using Majik.Core.Players;
 using Majik.Core.Simulation;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Bot.Tests.Search;
 
@@ -42,14 +43,14 @@ public sealed class Spike_ContinuousEffectsCloneTests
     [Fact]
     public void Spike_ClonedAnthem_DropsBuffInSandbox()
     {
-        var (alice, _, chieftain, goblinWarrior, liveCes) = BuildLiveAnthemBoard();
+        var (alice, bob, chieftain, goblinWarrior, liveCes) = BuildLiveAnthemBoard();
 
         // LIVE check — the anthem must apply before cloning.
         goblinWarrior.Power.Should().Be(3, "live: Goblin Warrior 2/2 + Chieftain's +1/+1 = 3/3");
         goblinWarrior.Toughness.Should().Be(3);
 
         // Clone — Pass 5 now re-registers the lord effect.
-        var cloned = GameStateCloner.Clone(new[] { alice, new Player("Bob", 20) });
+        var cloned = GameStateCloner.Clone(new[] { alice, bob });
         var clonedGoblinWarrior = (Creature)cloned.CardMap[goblinWarrior.InstanceId];
 
         // FIXED: anthem re-applies → clone evaluates as buffed 3/3.
@@ -71,13 +72,13 @@ public sealed class Spike_ContinuousEffectsCloneTests
     [Fact]
     public void Spike_ClonedAnthem_BuffsCreaturesInSandbox()
     {
-        var (alice, _, chieftain, goblinWarrior, liveCes) = BuildLiveAnthemBoard();
+        var (alice, bob, chieftain, goblinWarrior, liveCes) = BuildLiveAnthemBoard();
 
         // Sanity: live board is correct.
         goblinWarrior.Power.Should().Be(3, "live: 2/2 + Chieftain +1/+1");
 
         // Clone — no manual RebuildLordEffectsForClone needed; cloner does it.
-        var cloned = GameStateCloner.Clone(new[] { alice, new Player("Bob", 20) });
+        var cloned = GameStateCloner.Clone(new[] { alice, bob });
         var clonedChieftain = (Creature)cloned.CardMap[chieftain.InstanceId];
         var clonedGoblinWarrior = (Creature)cloned.CardMap[goblinWarrior.InstanceId];
 
@@ -98,19 +99,16 @@ public sealed class Spike_ContinuousEffectsCloneTests
     private static (Player alice, Player bob, Creature chieftain, Creature goblinWarrior, ContinuousEffectsService ces)
         BuildLiveAnthemBoard()
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
+        var game = new TestGame();
+        var alice = game.Alice;
+        var bob = game.Bob;
 
         // Shared ContinuousEffectsService — the "live" game's layer system.
-        var ces = new ContinuousEffectsService();
+        var ces = game.Services.Effects;
 
         // Goblin Chieftain: 2/2 Goblin Warrior — registers a LordStaticEffect:
         // "Other Goblin creatures you control have haste and get +1/+1."
-        var chieftain = GoblinChieftainFactory.Create(alice, ces);
-        chieftain.ChangeOwner(alice);
-        chieftain.ChangeController(alice);
-        alice.Zones.Battlefield.AddCard(chieftain);   // sets Zone = Battlefield
-        chieftain.ActiveEffects = ces;                // wire so lord IsActive() works
+        var chieftain = (Creature)game.Place(alice, "Goblin Chieftain");
 
         // A plain Goblin Warrior (2/2) that will be buffed by the Chieftain lord.
         // We construct inline so no factory dispatch is involved.
@@ -118,8 +116,7 @@ public sealed class Spike_ContinuousEffectsCloneTests
             subtypes: new[] { Majik.Core.Cards.Types.CardSubtype.Goblin, Majik.Core.Cards.Types.CardSubtype.Warrior });
         goblinWarrior.ChangeOwner(alice);
         goblinWarrior.ChangeController(alice);
-        alice.Zones.Battlefield.AddCard(goblinWarrior); // sets Zone = Battlefield
-        goblinWarrior.ActiveEffects = ces;              // wire so Compute sees the CES
+        game.Place(alice, goblinWarrior);
 
         return (alice, bob, chieftain, goblinWarrior, ces);
     }

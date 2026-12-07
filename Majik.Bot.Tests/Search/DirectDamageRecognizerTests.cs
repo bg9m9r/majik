@@ -4,6 +4,7 @@ using Majik.Core.CardData;
 using Majik.Core.Cards;
 using Majik.Core.Players;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Bot.Tests.Search;
 
@@ -28,10 +29,9 @@ namespace Majik.Bot.Tests.Search;
 /// </summary>
 public class DirectDamageRecognizerTests
 {
-    private static readonly EmbeddedCardRepository Repo = new();
-    private static readonly ScryfallCardFactory Factory = new(Repo);
+    private readonly TestGame _game = new();
 
-    private static ICard Build(string name) => Factory.Create(name, new Player("Owner", 20));
+    private ICard Build(string name) => _game.Game.CreateCard(_game.Alice, name);
 
     [Theory]
     [InlineData("Lightning Bolt", 3)]   // "deals 3 damage to any target"

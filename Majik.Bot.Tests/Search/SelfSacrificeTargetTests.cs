@@ -9,6 +9,7 @@ using Majik.Core.Cards;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Xunit;
+using Majik.Core.Zones;
 
 namespace Majik.Bot.Tests.Search;
 
@@ -21,19 +22,8 @@ namespace Majik.Bot.Tests.Search;
 /// </summary>
 public class SelfSacrificeTargetTests
 {
-    private static readonly EmbeddedCardRepository Repo = new();
-
-    private static ICard Put(BotTestScenario s, Player p, string name)
-    {
-        // Built the way a real game builds a deck card.
-        var zones = new Majik.Core.Services.ZoneService(s.Bus);
-        var card = DeckCardBuilder.Build(name, p, Repo, new Majik.Core.Effects.ReplacementBus(),
-            new Majik.Core.Effects.ContinuousEffectsService(), triggers: null, zones, s.Bus,
-            routeThroughNamedFactories: true);
-        p.Zones.Library.AddCard(card);
-        zones.MoveCardTo(card, Majik.Core.Zones.ZoneType.Battlefield, p);
-        return card;
-    }
+    // Built the way a real game builds a deck card.
+    private static ICard Put(BotTestScenario s, Player p, string name) => s.Game.Place(p, name);
 
     private static IEnumerable<IActivatedAbility> Activations(BotTestScenario s, ICard source) =>
         LegalActionEnumerator.ForPriority(s.Context, s.Self)
@@ -114,7 +104,7 @@ public class SelfSacrificeTargetTests
         var s = new BotTestScenario();
         Put(s, s.Self, "Ghost Quarter");
 
-        var action = await new HeuristicBotAgent(cardRepository: Repo).ChoosePriorityActionAsync(s.Context);
+        var action = await new HeuristicBotAgent(cardRepository: EmbeddedCardRepository.Shared).ChoosePriorityActionAsync(s.Context);
 
         action.Should().NotBeOfType<PriorityAction.ActivateAbility>();
     }
@@ -125,7 +115,7 @@ public class SelfSacrificeTargetTests
         var s = new BotTestScenario();
         var quarter = Put(s, s.Self, "Ghost Quarter");
         var theirs = Put(s, s.Opponent, "Ghost Quarter");
-        var agent = new HeuristicBotAgent(cardRepository: Repo);
+        var agent = new HeuristicBotAgent(cardRepository: EmbeddedCardRepository.Shared);
 
         var action = await agent.ChoosePriorityActionAsync(s.Context);
         var activate = action.Should().BeOfType<PriorityAction.ActivateAbility>().Subject;
@@ -143,7 +133,7 @@ public class SelfSacrificeTargetTests
         var s = new BotTestScenario();
         var jar = Put(s, s.Self, "Welding Jar");
         var other = Put(s, s.Self, "Welding Jar");
-        var agent = new HeuristicBotAgent(cardRepository: Repo);
+        var agent = new HeuristicBotAgent(cardRepository: EmbeddedCardRepository.Shared);
 
         var action = await agent.ChoosePriorityActionAsync(s.Context);
         var activate = action.Should().BeOfType<PriorityAction.ActivateAbility>().Subject;

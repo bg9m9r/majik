@@ -6,6 +6,7 @@ using Majik.Core.Game;
 using Majik.Core.Players;
 using Xunit;
 using Xunit.Abstractions;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -37,11 +38,9 @@ public sealed class OptionalTriggerGuardTests(ITestOutputHelper output)
 
     private static int Prompts(string name)
     {
-        var owner = new Player("Alice");
-        var services = GameServices.Scratch(() => new[] { owner, new Player("Bob") });
-        var card = DeckCardBuilder.Build(name, owner, Repo, services.Replacements, services.Effects,
-            services.Triggers, services.Zones, services.EventBus,
-            routeThroughNamedFactories: true, services: services);
+        using var game = new TestGame();
+        var owner = game.Alice;
+        var card = game.Game.CreateCard(owner, name);
         return card.Abilities.OfType<TriggeredAbility>().Count(t => t.OptionalPrompt is not null);
     }
 
@@ -61,11 +60,9 @@ public sealed class OptionalTriggerGuardTests(ITestOutputHelper output)
 
     private static IReadOnlyList<TriggeredAbility> Triggers(string name)
     {
-        var owner = new Player("Alice");
-        var services = GameServices.Scratch(() => new[] { owner, new Player("Bob") });
-        return DeckCardBuilder.Build(name, owner, Repo, services.Replacements, services.Effects,
-                services.Triggers, services.Zones, services.EventBus,
-                routeThroughNamedFactories: true, services: services)
+        using var game = new TestGame();
+        var owner = game.Alice;
+        return game.Game.CreateCard(owner, name)
             .Abilities.OfType<TriggeredAbility>().ToList();
     }
 

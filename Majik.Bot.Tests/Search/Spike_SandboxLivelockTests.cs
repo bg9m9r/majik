@@ -7,6 +7,8 @@ using Majik.Core.StateMachine;
 using System.Diagnostics;
 using Xunit;
 using Xunit.Abstractions;
+using Majik.TestSupport;
+using Majik.Core.Zones;
 
 namespace Majik.Bot.Tests.Search;
 
@@ -175,8 +177,9 @@ public sealed class Spike_SandboxLivelockTests
     /// </summary>
     private static (Player alice, Player bob) BuildBoard(bool spelledHands)
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
+        var game = new TestGame();
+        var alice = game.Alice;
+        var bob = game.Bob;
 
         SetupPlayer(alice, spelledHands);
         SetupPlayer(bob, spelledHands);
@@ -196,7 +199,7 @@ public sealed class Spike_SandboxLivelockTests
             var land = new Land("Forest");
             land.ChangeOwner(p);
             land.ChangeController(p);
-            p.Zones.Battlefield.AddCard(land);
+            p.Game!.Place(p, land, ZoneType.Battlefield);
             // Leave untapped so the bot can cast from hand
         }
 
@@ -205,7 +208,7 @@ public sealed class Spike_SandboxLivelockTests
             var bear = new Creature($"Grizzly Bears {i}", "{1}{G}", 2, 2);
             bear.ChangeOwner(p);
             bear.ChangeController(p);
-            p.Zones.Battlefield.AddCard(bear);
+            p.Game!.Place(p, bear, ZoneType.Battlefield);
             bear.ClearSummoningSickness();
         }
 
@@ -214,7 +217,7 @@ public sealed class Spike_SandboxLivelockTests
         {
             var land = new Land("Forest");
             land.ChangeOwner(p);
-            p.Zones.Hand.AddCard(land);
+            p.Game!.Place(p, land, ZoneType.Hand);
         }
 
         if (spelledHands)
@@ -224,7 +227,7 @@ public sealed class Spike_SandboxLivelockTests
             {
                 var bear = new Creature($"Grizzly Bears Hand {i}", "{1}{G}", 2, 2);
                 bear.ChangeOwner(p);
-                p.Zones.Hand.AddCard(bear);
+                p.Game!.Place(p, bear, ZoneType.Hand);
             }
         }
 
@@ -233,7 +236,7 @@ public sealed class Spike_SandboxLivelockTests
         {
             var land = new Land("Forest");
             land.ChangeOwner(p);
-            p.Zones.Library.AddCard(land);
+            p.Game!.Place(p, land, ZoneType.Library);
         }
     }
 }

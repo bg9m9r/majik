@@ -7,6 +7,7 @@ using Majik.Core.Players;
 using Majik.Core.StateMachine;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Bot.Tests.Search;
 
@@ -43,23 +44,24 @@ public class DeterminizedSearchTests
     /// </summary>
     private static SimState BuildDominantMoveDeterminizedRoot(int baseSeed)
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 3);
+        var game = new TestGame(bob: new(Life: 3));
+        var alice = game.Alice;
+        var bob = game.Bob;
         foreach (var n in new[] { "A", "B" })
         {
             var c = new Creature($"Bear{n}", "{1}{G}", 2, 2);
             c.ChangeOwner(alice);
-            alice.Zones.Battlefield.AddCard(c);
+            game.Place(alice, c);
             c.ClearSummoningSickness();
         }
         foreach (var _ in Enumerable.Range(0, 15))
         {
             var f = new Land("Forest");
             f.ChangeOwner(alice);
-            alice.Zones.GetZone(ZoneType.Library).AddCard(f);
+            game.Place(alice, f, ZoneType.Library);
             var g = new Land("Forest");
             g.ChangeOwner(bob);
-            bob.Zones.GetZone(ZoneType.Library).AddCard(g);
+            game.Place(bob, g, ZoneType.Library);
         }
 
         var root = SimState.Capture(
@@ -85,21 +87,22 @@ public class DeterminizedSearchTests
     /// </summary>
     private static SimState BuildForcedDeterminizedRoot(int baseSeed)
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
+        var game = new TestGame();
+        var alice = game.Alice;
+        var bob = game.Bob;
         // Bob attacks with one creature; Alice has none to block with → one move.
         var attacker = new Creature("BobBear", "{1}{G}", 2, 2);
         attacker.ChangeOwner(bob);
-        bob.Zones.Battlefield.AddCard(attacker);
+        game.Place(bob, attacker);
         attacker.ClearSummoningSickness();
         foreach (var _ in Enumerable.Range(0, 15))
         {
             var f = new Land("Forest");
             f.ChangeOwner(alice);
-            alice.Zones.GetZone(ZoneType.Library).AddCard(f);
+            game.Place(alice, f, ZoneType.Library);
             var g = new Land("Forest");
             g.ChangeOwner(bob);
-            bob.Zones.GetZone(ZoneType.Library).AddCard(g);
+            game.Place(bob, g, ZoneType.Library);
         }
 
         // Bob is the active player (turn order: bob first), so the searched seat
@@ -150,8 +153,9 @@ public class DeterminizedSearchTests
     public void Run_OnPerfectInfoRoot_Throws()
     {
         // A perfect-info root (no WorldSeed / OpponentDecklist) must not come here.
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
+        var game = new TestGame();
+        var alice = game.Alice;
+        var bob = game.Bob;
         var root = SimState.Capture(
             new[] { alice, bob },
             alice,
@@ -171,8 +175,9 @@ public class DeterminizedSearchTests
         // OpponentDecklist null. WithWorldSeed on a perfect-info root sets the seed
         // while leaving the decklist null (it merely preserves the existing null),
         // so the root is "seeded but not determinized" — Run must still reject it.
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
+        var game = new TestGame();
+        var alice = game.Alice;
+        var bob = game.Bob;
         var root = SimState.Capture(
             new[] { alice, bob },
             alice,

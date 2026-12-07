@@ -35,7 +35,6 @@ public sealed class BannedApiBaselineTests
         project is "Majik.Core" or "Majik.Core.Api" or "Majik.Bot" ? Production : project;
 
     private const string SetZone = "CardInternalExtensions.SetZone(ICard, ZoneType)";
-    private const string Scratch = "GameServices.Scratch(Func<IReadOnlyList<Player>>?)";
     private const string PushForGame = "GameRegistryScope.PushForGame()";
 
     /// <summary>
@@ -92,14 +91,14 @@ public sealed class BannedApiBaselineTests
         // 4.12 lower these.
         ["Majik.Core.Tests"] = new()
         {
-            [SetZone] = 10378,
-            ["Card.Zone.set"] = 1335,
-            ["new Player"] = 7564,
-            ["new EventBus"] = 2158,
+            [SetZone] = 10341,
+            ["Card.Zone.set"] = 1333,
+            ["new Player"] = 7497,
+            ["new EventBus"] = 2153,
             ["new subclass of EventBus"] = 12,
             ["new ContinuousEffectsService"] = 1891,
-            ["new Stack"] = 1690,
-            ["new TriggerManager"] = 1133,
+            ["new Stack"] = 1685,
+            ["new TriggerManager"] = 1131,
             ["new ReplacementBus"] = 1046,
             ["new ZoneService"] = 1013,
             ["new StackResolver"] = 264,
@@ -109,15 +108,14 @@ public sealed class BannedApiBaselineTests
             ["new TurnDriver"] = 34,
             ["new PriorityLoop"] = 17,
             ["new GameDriver"] = 10,
-            [Scratch] = 29,
             [PushForGame] = 3,
         },
-        // 4.7 lowers the three below.
+        // #4679 removes these.
         ["Majik.Core.Api.Tests"] = new()
         {
             [SetZone] = 187,
             ["Card.Zone.set"] = 19,
-            ["new Player"] = 190,
+            ["new Player"] = 188,
             ["new Stack"] = 90,
             ["new EventBus"] = 29,
             ["new ZoneService"] = 19,
@@ -129,31 +127,7 @@ public sealed class BannedApiBaselineTests
             ["new StackResolver"] = 1,
             ["new TriggerManager"] = 1,
             ["new TurnDriver"] = 1,
-            [Scratch] = 1,
             [PushForGame] = 2,
-        },
-        ["Majik.Bot.Tests"] = new()
-        {
-            [SetZone] = 1,
-            ["new Player"] = 233,
-            ["new Stack"] = 27,
-            ["new EventBus"] = 23,
-            ["new ContinuousEffectsService"] = 11,
-            ["new ZoneService"] = 4,
-            ["new ReplacementBus"] = 3,
-            ["new PriorityLoop"] = 1,
-            ["new PriorityManager"] = 1,
-            ["new StackResolver"] = 1,
-            ["new TriggerManager"] = 1,
-        },
-        ["Majik.Bot.Tests.Integration"] = new()
-        {
-            [SetZone] = 5,
-            ["new EventBus"] = 5,
-            ["new Player"] = 2,
-            ["new Stack"] = 2,
-            ["new ContinuousEffectsService"] = 1,
-            ["new ReplacementBus"] = 1,
         },
     };
 
@@ -240,7 +214,6 @@ public sealed class BannedApiBaselineTests
             ?? throw new InvalidOperationException($"{name} is not a type of Majik.Core"));
         var members = new[]
             {
-                ("Majik.Core.Game.GameServices", "Scratch"),
                 ("Majik.Core.Game.GameRegistryScope", "PushForGame"),
                 ("Majik.Core.Players.Player", "AttachGame"),
                 ("Majik.Core.Game.AmbientRegistryStore`1", "Fallback"),

@@ -1,5 +1,6 @@
 using FluentAssertions;
 using Majik.Core.Players;
+using Majik.TestSupport;
 using Xunit;
 
 namespace Majik.Bot.Tests.Frozen;
@@ -13,7 +14,9 @@ namespace Majik.Bot.Tests.Frozen;
 /// </summary>
 public class FrozenStrategyWiringTests
 {
-    private static Player NewPlayer() => new("Bot", 20);
+    private readonly TestGame _game = new();
+
+    private Player NewPlayer() => _game.Alice;
 
     [Fact]
     public void FrozenFb1_Strategy_Constructs_And_Installs_FB1_HeuristicStrategy()

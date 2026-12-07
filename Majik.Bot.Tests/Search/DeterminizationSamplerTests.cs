@@ -5,6 +5,7 @@ using Majik.Core.Cards;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Bot.Tests.Search;
 
@@ -44,12 +45,13 @@ public class DeterminizationSamplerTests
     /// </summary>
     private static (Player self, Player opp) BuildFixture()
     {
-        var self = new Player("Self", 20);
-        var opp = new Player("Opp", 20);
+        var game = new TestGame();
+        var self = game.Alice;
+        var opp = game.Bob;
 
         // self HAND (known): 3 cards.
         foreach (var n in new[] { "Mountain", "Lightning Bolt", "Goblin Guide" })
-            self.Zones.Hand.AddCard(Build(n, self));
+            game.Place(self, Build(n, self), ZoneType.Hand);
 
         // self LIBRARY (order hidden): 10 cards.
         var selfLib = new[]
@@ -59,22 +61,22 @@ public class DeterminizationSamplerTests
             "Monastery Swiftspear",
         };
         foreach (var n in selfLib)
-            self.Zones.GetZone(ZoneType.Library).AddCard(Build(n, self));
+            game.Place(self, Build(n, self), ZoneType.Library);
 
         // opp HAND (hidden): 4 placeholder cards — the sampler clears + refills.
         for (var i = 0; i < 4; i++)
-            opp.Zones.Hand.AddCard(Build("Mountain", opp));
+            game.Place(opp, Build("Mountain", opp), ZoneType.Hand);
 
         // opp LIBRARY (hidden): 6 placeholder cards.
         for (var i = 0; i < 6; i++)
-            opp.Zones.GetZone(ZoneType.Library).AddCard(Build("Mountain", opp));
+            game.Place(opp, Build("Mountain", opp), ZoneType.Library);
 
         // opp BATTLEFIELD (VISIBLE): one Goblin Guide — must be subtracted from
         // the unknown multiset (4 in decklist → at most 3 unknown).
-        opp.Zones.Battlefield.AddCard(Build("Goblin Guide", opp));
+        game.Place(opp, Build("Goblin Guide", opp));
 
         // opp GRAVEYARD (VISIBLE): one Mountain — also subtracted.
-        opp.Zones.Graveyard.AddCard(Build("Mountain", opp));
+        game.Place(opp, Build("Mountain", opp), ZoneType.Graveyard);
 
         return (self, opp);
     }

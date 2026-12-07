@@ -12,6 +12,7 @@ using Majik.Core.Simulation;
 using Majik.Core.StateMachine;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Bot.Tests.Search;
 
@@ -30,7 +31,7 @@ public sealed class WorldMaterializationTests
     private static readonly EmbeddedCardRepository Repo = new();
     private static readonly ScryfallCardFactory Factory = new(Repo);
 
-    private static ICard Build(string name, Player owner) => Factory.Create(name, owner);
+    private static ICard Build(string name, Player owner) => owner.Game!.CreateCard(owner, name);
 
     private static EngineSimulator NewSim() => new(ArchetypeWeights.Default);
 
@@ -41,18 +42,19 @@ public sealed class WorldMaterializationTests
     /// </summary>
     private static SimState BuildRoot(out Player self, out Player opp, int? worldSeed = null)
     {
-        self = new Player("Self", 20);
-        opp = new Player("Opp", 20);
+        var game = new TestGame();
+        self = game.Alice;
+        opp = game.Bob;
 
         foreach (var n in new[] { "Mountain", "Lightning Bolt" })
-            self.Zones.Hand.AddCard(Build(n, self));
+            game.Place(self, Build(n, self), ZoneType.Hand);
         foreach (var n in new[] { "Mountain", "Mountain", "Goblin Guide", "Lightning Bolt" })
-            self.Zones.GetZone(ZoneType.Library).AddCard(Build(n, self));
+            game.Place(self, Build(n, self), ZoneType.Library);
 
         foreach (var n in new[] { "Island", "Counterspell", "Llanowar Elves" })
-            opp.Zones.Hand.AddCard(Build(n, opp));
+            game.Place(opp, Build(n, opp), ZoneType.Hand);
         foreach (var n in new[] { "Island", "Island", "Counterspell" })
-            opp.Zones.GetZone(ZoneType.Library).AddCard(Build(n, opp));
+            game.Place(opp, Build(n, opp), ZoneType.Library);
 
         var players = new[] { self, opp };
         var root = SimState.Capture(
@@ -132,20 +134,19 @@ public sealed class WorldMaterializationTests
     [Fact(Timeout = 60_000)]
     public async Task SampledCard_IsCastableInSim()
     {
-        var alice = new Player("Alice", 20); // searched seat
-        var bob = new Player("Bob", 20);     // opponent — will cast the GUESSED bolt
+        var game = new TestGame();
+        var alice = game.Alice; // searched seat
+        var bob = game.Bob;     // opponent — will cast the GUESSED bolt
 
         // Bob: one wired untapped Mountain to pay {R}; a 1-card real hand whose
         // content is resampled away; library content likewise replaced.
-        var mountain = (Land)NamedCardFactory.Create("Mountain", bob);
-        mountain.ChangeController(bob);
-        bob.Zones.Battlefield.AddCard(mountain);
-        bob.Zones.Hand.AddCard(Build("Island", bob));
+        game.Place(bob, "Mountain");
+        game.Place(bob, Build("Island", bob), ZoneType.Hand);
         foreach (var _ in Enumerable.Range(0, 3))
-            bob.Zones.GetZone(ZoneType.Library).AddCard(Build("Island", bob));
+            game.Place(bob, Build("Island", bob), ZoneType.Library);
 
         foreach (var _ in Enumerable.Range(0, 20))
-            alice.Zones.GetZone(ZoneType.Library).AddCard(Build("Forest", alice));
+            game.Place(alice, Build("Forest", alice), ZoneType.Library);
 
         // Bolt-only decklist → the 1-card sampled hand is GUARANTEED a bolt.
         var deck = Enumerable.Repeat("Lightning Bolt", 8).ToList();
@@ -274,16 +275,17 @@ public sealed class WorldMaterializationTests
         // ~30 hidden cards to build: opp hand 3 + opp library replaced from a
         // Burn decklist pool minus visible (decklist 60, pool dealt = 3 hand +
         // rest library). To keep the build count ~30, use a 30-card slice.
-        var self = new Player("Self", 20);
-        var opp = new Player("Opp", 20);
+        var game = new TestGame();
+        var self = game.Alice;
+        var opp = game.Bob;
         foreach (var n in new[] { "Mountain", "Lightning Bolt" })
-            self.Zones.Hand.AddCard(Build(n, self));
+            game.Place(self, Build(n, self), ZoneType.Hand);
         foreach (var _ in Enumerable.Range(0, 10))
-            self.Zones.GetZone(ZoneType.Library).AddCard(Build("Mountain", self));
+            game.Place(self, Build("Mountain", self), ZoneType.Library);
         foreach (var _ in Enumerable.Range(0, 3))
-            opp.Zones.Hand.AddCard(Build("Island", opp));
+            game.Place(opp, Build("Island", opp), ZoneType.Hand);
         foreach (var _ in Enumerable.Range(0, 10))
-            opp.Zones.GetZone(ZoneType.Library).AddCard(Build("Island", opp));
+            game.Place(opp, Build("Island", opp), ZoneType.Library);
 
         var deck30 = BotDeckCatalog.Get("Burn").Take(30).ToList();
         var root = SimState.Capture(

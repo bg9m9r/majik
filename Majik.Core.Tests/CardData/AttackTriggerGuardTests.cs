@@ -7,6 +7,7 @@ using Majik.Core.Game;
 using Majik.Core.Players;
 using Xunit;
 using Xunit.Abstractions;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -67,11 +68,9 @@ public sealed class AttackTriggerGuardTests(ITestOutputHelper output)
     /// <summary>The keyword names of the card's triggers, built as a game builds it.</summary>
     private static IReadOnlyList<string> KeywordTriggers(string name)
     {
-        var owner = new Player("Alice");
-        var services = GameServices.Scratch(() => new[] { owner, new Player("Bob") });
-        return DeckCardBuilder.Build(name, owner, Repo, services.Replacements, services.Effects,
-                services.Triggers, services.Zones, services.EventBus,
-                routeThroughNamedFactories: true, services: services)
+        using var game = new TestGame();
+        var owner = game.Alice;
+        return game.Game.CreateCard(owner, name)
             .Abilities.OfType<TriggeredAbility>().Select(t => t.KeywordName).OfType<string>().ToList();
     }
 

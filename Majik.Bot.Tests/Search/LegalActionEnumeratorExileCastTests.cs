@@ -6,6 +6,7 @@ using Majik.Core.Costs;
 using Majik.Core.Players.Agents;
 using Majik.Core.ValueObjects;
 using Xunit;
+using Majik.Core.Zones;
 
 namespace Majik.Bot.Tests.Search;
 
@@ -28,7 +29,7 @@ public class LegalActionEnumeratorExileCastTests
         // Fiery Temper discarded to madness — exiled, granted {B}{R}.
         var temper = new Instant("Fiery Temper", "1RR");
         temper.ChangeOwner(s.Self);
-        s.Self.Zones.Exile.AddCard(temper);
+        s.Self.Game!.Place(s.Self, temper, ZoneType.Exile);
         temper.GrantRuntimeExileCast(s.Self, ManaCost.Parse("{B}{R}"));
 
         // Two lands for {B}{R} (colour-blind affordability, 2 mana).
@@ -52,7 +53,7 @@ public class LegalActionEnumeratorExileCastTests
 
         var temper = new Instant("Fiery Temper", "1RR");
         temper.ChangeOwner(s.Self);
-        s.Self.Zones.Exile.AddCard(temper);
+        s.Self.Game!.Place(s.Self, temper, ZoneType.Exile);
         // Deliberately NO grant.
 
         s.AddLandToBattlefield(s.Self, "Mountain");
@@ -72,7 +73,7 @@ public class LegalActionEnumeratorExileCastTests
 
         var temper = new Instant("Fiery Temper", "1RR");
         temper.ChangeOwner(s.Self);
-        s.Self.Zones.Exile.AddCard(temper);
+        s.Self.Game!.Place(s.Self, temper, ZoneType.Exile);
         // Grant is for the opponent, not self.
         temper.GrantRuntimeExileCast(s.Opponent, ManaCost.Parse("{B}{R}"));
 
@@ -93,7 +94,7 @@ public class LegalActionEnumeratorExileCastTests
 
         var temper = new Instant("Fiery Temper", "1RR");
         temper.ChangeOwner(s.Self);
-        s.Self.Zones.Exile.AddCard(temper);
+        s.Self.Game!.Place(s.Self, temper, ZoneType.Exile);
         temper.GrantRuntimeExileCast(s.Self, ManaCost.Parse("{B}{R}"));
 
         // Only one land — {B}{R} (2 mana) is unaffordable.
