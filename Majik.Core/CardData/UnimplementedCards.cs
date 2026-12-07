@@ -121,6 +121,8 @@ public static class UnimplementedCards
         ["Thousand-Faced Shadow"] = new(4858, "When this creature enters from your hand, if it's attacking, create a token that's a copy of another target attacking creature. The token enters tapped and attacking."),
         ["Throat Slitter"] = new(4858, "Whenever this creature deals combat damage to a player, destroy target nonblack creature that player controls."),
         ["Walker of Secret Ways"] = new(4858, "Whenever this creature deals combat damage to a player, look at that player's hand."),
+        // #4495 — a card the player may play from an opponent's exile is never offered (ninjutsu itself runs).
+        ["Fallen Shinobi"] = new(4495, "Until end of turn, you may play those cards without paying their mana costs."),
     };
 
     /// <summary>The <see cref="Lines"/> entry for <paramref name="name"/>; a

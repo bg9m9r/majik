@@ -67,6 +67,7 @@ public sealed class NinjutsuInAGameTests
         script.QueueAttackers(Attack(bob, memnite));
         var offeredBeforeBlocks = true;
         var offeredAfterBlocks = false;
+        var stopsAtBlocks = false;
         var onTheStack = (StackCount: 0, NinjaZone: ZoneType.None, MemniteZone: ZoneType.None, MemniteAttacking: true);
         var resolved = (Attacking: new List<Permanent>(), Tapped: false, Attacked: (object?)null, Unblocked: false);
         script.QueuePriorityAt(StepStateType.DeclareAttackers, ctx =>
@@ -77,6 +78,7 @@ public sealed class NinjutsuInAGameTests
         script.QueuePriorityAt(StepStateType.DeclareBlockers, ctx =>
         {
             offeredAfterBlocks = Offered(ctx, ninja);
+            stopsAtBlocks = PriorityKinds.Build(ctx).Contains(typeof(Majik.Core.Api.Commands.ActivateAbilityCommand));
             return Activate(ninja);
         });
         script.QueuePriorityAt(StepStateType.DeclareBlockers, ctx =>
@@ -97,6 +99,7 @@ public sealed class NinjutsuInAGameTests
 
         offeredBeforeBlocks.Should().BeFalse("no attacking creature is unblocked before blockers are declared (CR 509.1h)");
         offeredAfterBlocks.Should().BeTrue("Memnite is an unblocked attacking creature");
+        stopsAtBlocks.Should().BeTrue("the declare blockers step of her own turn is not a pass-only window: a seat with auto-pass on is asked");
         onTheStack.Should().Be((1, ZoneType.Hand, ZoneType.Hand, false),
             "the ability is on the stack with its costs paid: the Ninja is still in the hand, Memnite is back in it and out of combat (CR 506.4)");
         resolved.Attacking.Should().Equal([ninja], "the Ninja took Memnite's place in combat");
@@ -291,16 +294,25 @@ public sealed class NinjutsuInAGameTests
     }
 
     // CR 702.49d — commander ninjutsu is the same ability, and also works
-    // while the card is in the command zone. No card in the pool prints it,
-    // so the ability is put on a Ninja here as the binder would.
+    // while the card is in the command zone: a real Commander game, the card
+    // the seat's commander where the game's setup put it (CR 903.6). It is
+    // not cast, so no cast from the command zone is counted (CR 903.8), and
+    // the combat damage it deals is a commander's (CR 903.10a). No card in
+    // the pool prints the ability, so it is put on the commander here as the
+    // binder would.
     [Fact]
-    public async Task CommanderNinjutsu_WorksFromTheCommandZone()
+    public async Task CommanderNinjutsu_WorksFromTheCommandZone_InACommanderGame()
     {
-        using var game = NewGame();
+        using var game = new TestGame(
+            alice: new(Deck: ["Island", "Island", "Island", "Island"], Commanders: ["Grizzly Bears"]),
+            bob: new(Deck: ["Island", "Island"], Commanders: ["Craw Wurm"]),
+            format: Majik.Core.Rules.GameFormat.Commander);
         var (alice, bob) = (game.Alice, game.Bob);
-        var memnite = (Permanent)game.Place(alice, "Memnite");
-        var commander = (Permanent)game.Place(alice, "Grizzly Bears", ZoneType.Command);
+        var commander = (Permanent)game.CommandersOf(alice).Single();
+        commander.Zone.Should().Be(ZoneType.Command);
+        game.Game.Commanders.IsCommander(commander).Should().BeTrue();
         commander.AddAbility(Ninjutsu.Build(commander, alice, ManaCost.Parse("{U}"), commander: true));
+        var memnite = (Permanent)game.Place(alice, "Memnite");
         var plain = (Permanent)game.Place(alice, Ninja, ZoneType.Command);
         Lands(game, alice, "Island", 3);
         var script = game.Script(alice);
@@ -318,7 +330,154 @@ public sealed class NinjutsuInAGameTests
         commander.Zone.Should().Be(ZoneType.Battlefield);
         plain.Zone.Should().Be(ZoneType.Command);
         memnite.Zone.Should().Be(ZoneType.Hand);
-        bob.LifeTotal.Should().Be(18, "the commander's 2 damage");
+        bob.LifeTotal.Should().Be(38, "the commander's 2 damage, from 40 (CR 903.7)");
+        var commanders = game.Game.Commanders;
+        commanders.CastsFromCommandZone(commander.Ref.CardId, alice.Id).Should().Be(0, "it was put onto the battlefield, not cast (CR 903.8)");
+        commanders.CombatDamageDealt(commander.Ref.CardId, bob.Id).Should().Be(2, "combat damage dealt by a commander (CR 903.10a)");
+    }
+
+    // CR 702.49d — the binder reads "Commander ninjutsu [cost]" as the variant
+    // that also works from the command zone, and "Ninjutsu [cost]" as the one
+    // that does not.
+    [Theory]
+    [InlineData("Commander ninjutsu {U}{B}", true)]
+    [InlineData("Ninjutsu {U}{B}", false)]
+    public void TheBinder_ReadsCommanderNinjutsu_AsTheCommandZoneVariant(string line, bool fromCommandZone)
+    {
+        using var game = NewGame();
+        var card = (Permanent)game.Place(game.Alice, "Grizzly Bears", ZoneType.Hand);
+        var entity = new Majik.Core.CardData.CardEntity
+        {
+            Name = "Grizzly Bears", TypeLine = "Creature — Bear", ManaCost = "{1}{G}", OracleText = line,
+        };
+
+        Majik.Core.CardData.KeywordBinder.Bind(card, entity, game.Alice);
+
+        var ability = Ninjutsu.Of(card);
+        ability.Should().NotBeNull();
+        ActivationZone.WorksFrom(ability!, ZoneType.Hand).Should().BeTrue();
+        ActivationZone.WorksFrom(ability!, ZoneType.Command).Should().Be(fromCommandZone);
+        ActivationZone.WorksFrom(ability!, ZoneType.Battlefield).Should().BeFalse();
+    }
+
+    // CR 602.2, 117.3c — the ability uses the stack: Bob gets priority with it
+    // there (the cost is paid, the Ninja still in Alice's hand) and responds;
+    // his spell resolves first, then the Ninja enters and deals its damage.
+    [Fact]
+    public async Task AnOpponentCanRespondToNinjutsu_AndItResolvesAfterTheResponse()
+    {
+        using var game = NewGame();
+        var (alice, bob) = (game.Alice, game.Bob);
+        var memnite = (Permanent)game.Place(alice, "Memnite");
+        var ninja = (Permanent)game.Place(alice, Ninja, ZoneType.Hand);
+        Lands(game, alice, "Island", 2);
+        game.Place(bob, "Mountain");
+        var bolt = game.Place(bob, "Lightning Bolt", ZoneType.Hand);
+        var script = game.Script(alice);
+        script.QueueAttackers(Attack(bob, memnite));
+        script.QueuePriorityAt(StepStateType.DeclareBlockers, _ => Activate(ninja));
+        script.QueueYesNo(false);
+        var whenBobResponds = (Stack: 0, Ninja: ZoneType.None, Memnite: ZoneType.None);
+        var bobScript = game.Script(bob);
+        bobScript.QueuePriorityAt(StepStateType.DeclareBlockers, ctx =>
+        {
+            whenBobResponds = (ctx.Stack.Count, ninja.Zone, memnite.Zone);
+            return new PriorityAction.CastSpell(bolt, [alice]);
+        });
+        bobScript.QueueTargets([alice]);
+        var whenTheBoltHasResolved = (Stack: 0, Life: 0, Ninja: ZoneType.None);
+        script.QueuePriorityAt(StepStateType.DeclareBlockers, _ => PriorityAction.Pass); // the ability is on the stack
+        script.QueuePriorityAt(StepStateType.DeclareBlockers, _ => PriorityAction.Pass); // so is Bob's Bolt
+        script.QueuePriorityAt(StepStateType.DeclareBlockers, ctx =>
+        {
+            whenTheBoltHasResolved = (ctx.Stack.Count, alice.LifeTotal, ninja.Zone);
+            return PriorityAction.Pass;
+        });
+
+        await game.RunTurnAsync(alice);
+
+        whenBobResponds.Should().Be((1, ZoneType.Hand, ZoneType.Hand), "Bob has priority with the ability on the stack and its cost paid");
+        whenTheBoltHasResolved.Should().Be((1, 17, ZoneType.Hand), "the response resolved first; the ability is still waiting");
+        ninja.Zone.Should().Be(ZoneType.Battlefield);
+        bob.LifeTotal.Should().Be(18, "the Ninja entered attacking and dealt its 2");
+        bolt.Zone.Should().Be(ZoneType.Graveyard);
+    }
+
+    // CR 608.2b, 400.7 — the attacker is returned as a cost, so a spell that
+    // targets it on the stack below the ability has no legal target when it
+    // would resolve: Memnite is safe in the hand and the Ninja still enters.
+    [Fact]
+    public async Task ReturningAnAttackerThatASpellTargets_SavesIt_AndTheSpellDoesNotResolve()
+    {
+        using var game = NewGame();
+        var (alice, bob) = (game.Alice, game.Bob);
+        var memnite = (Permanent)game.Place(alice, "Memnite");
+        var ninja = (Permanent)game.Place(alice, Ninja, ZoneType.Hand);
+        Lands(game, alice, "Island", 2);
+        game.Place(bob, "Mountain");
+        var bolt = game.Place(bob, "Lightning Bolt", ZoneType.Hand);
+        var script = game.Script(alice);
+        script.QueueAttackers(Attack(bob, memnite));
+        script.QueuePriorityAt(StepStateType.DeclareBlockers, _ => PriorityAction.Pass);
+        var bobScript = game.Script(bob);
+        bobScript.QueuePriorityAt(StepStateType.DeclareBlockers, _ => new PriorityAction.CastSpell(bolt, [memnite]));
+        bobScript.QueueTargets([memnite]);
+        var inResponse = (Stack: 0, Offered: false);
+        script.QueuePriorityAt(StepStateType.DeclareBlockers, ctx =>
+        {
+            inResponse = (ctx.Stack.Count, Offered(ctx, ninja));
+            return Activate(ninja);
+        });
+        script.QueueYesNo(false);
+
+        await game.RunTurnAsync(alice);
+
+        inResponse.Should().Be((1, true), "Alice answers the Bolt with ninjutsu");
+        memnite.Zone.Should().Be(ZoneType.Hand, "it left the battlefield as a cost; the Bolt's only target is gone (CR 608.2b)");
+        bolt.Zone.Should().Be(ZoneType.Graveyard);
+        ninja.Zone.Should().Be(ZoneType.Battlefield);
+        ninja.MarkedDamage.Should().Be(0, "the Bolt was aimed at Memnite, not at the creature that took its place");
+        bob.LifeTotal.Should().Be(18);
+        alice.LifeTotal.Should().Be(20);
+    }
+
+    // The wire: a seat answered by commands (a client) gets the ability in the
+    // legal actions of its declare blockers prompt, activates it with the
+    // usual ActivateAbilityCommand naming the hand card, and picks the
+    // attacker to return at the choice prompt.
+    [Fact]
+    public async Task ASeatAnsweredByCommands_ActivatesNinjutsuFromItsHand_AndPicksTheAttackerAtTheChoicePrompt()
+    {
+        var t = DeckCardBehaviour.LiveTable.Create(
+            new DeckCardBehaviour.Seat(Hand: [Ninja], Battlefield: ["Memnite", "Grizzly Bears", "Island", "Island"]),
+            new DeckCardBehaviour.Seat());
+        var ninja = t.In(t.Alice, ZoneType.Hand, Ninja);
+        var memnite = t.In(t.Alice, ZoneType.Battlefield, "Memnite");
+        var bears = t.In(t.Alice, ZoneType.Battlefield, "Grizzly Bears");
+        t.Attack.Add(memnite.InstanceId);
+        t.Attack.Add(bears.InstanceId);
+        t.PreferTargets.Add(bears.InstanceId);
+        t.YesNoAnswer = false; // "you may draw a card"
+        Majik.Core.Api.Dtos.PromptDto? atBlocks = null;
+        var activate = t.InStep(StepStateType.DeclareBlockers,
+            () => new Majik.Core.Api.Commands.ActivateAbilityCommand(ninja.InstanceId, Ninjutsu.Of(ninja)!.Id));
+
+        await t.RunAsync(p =>
+        {
+            var command = activate(p);
+            if (command is not null) atBlocks = p;
+            return command;
+        });
+
+        t.Problems.Should().BeEmpty();
+        atBlocks.Should().NotBeNull("Alice is asked in the declare blockers step of her own turn");
+        atBlocks!.LegalActions!.ActivatableAbilities.Should().Contain(
+            a => a.PermanentInstanceId == ninja.InstanceId && a.AbilityId == Ninjutsu.Of(ninja)!.Id,
+            "the hand card's ninjutsu is listed with the abilities she can activate");
+        bears.Zone.Should().Be(ZoneType.Hand, "the attacker she picked");
+        memnite.Zone.Should().Be(ZoneType.Battlefield);
+        ninja.Zone.Should().Be(ZoneType.Battlefield);
+        t.Bob.LifeTotal.Should().Be(17, "Memnite 1 and the Ninja 2");
     }
 
     // CR 506.4, 702.49c — legal after combat damage (the creature is an

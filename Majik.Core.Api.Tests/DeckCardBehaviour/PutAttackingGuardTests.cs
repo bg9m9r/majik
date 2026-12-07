@@ -46,7 +46,6 @@ public sealed class PutAttackingGuardTests
         "Den of the Bugbear",
         "Dokuchi Shadow-Walker",
         "Dragonback Lancer",
-        "Fallen Shinobi",
         "Geist of Saint Traft",
         "Hanweir Garrison",
         "Hero of Bladehold",
