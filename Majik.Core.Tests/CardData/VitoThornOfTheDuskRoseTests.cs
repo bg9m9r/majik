@@ -21,7 +21,7 @@ namespace Majik.Core.Tests.CardData;
 /// - Identity (name, type Creature, supertype Legendary, subtypes
 ///   Vampire + Knight, P/T 1/3, mana cost, owner/controller).
 /// - NamedCardFactory dispatch.
-/// - Lifelink keyword marker (CR 702.15) — direct + via CombatAbilities.
+/// - No printed lifelink; the {3}{B}{B} ability grants it (CR 702.15).
 /// - Lifegain trigger (CR 119.3 / 603.6a / 603.7): condition matches
 ///   controller's strictly-positive deltas only.
 /// - Resolution drains "that much" life from the targeted opponent — amount
@@ -67,20 +67,30 @@ public class VitoThornOfTheDuskRoseTests
     }
 
     // -----------------------------------------------------------------------
-    // Lifelink (CR 702.15)
+    // No printed lifelink; {3}{B}{B} grants it (CR 702.15)
     // -----------------------------------------------------------------------
 
     [Fact]
-    public void Vito_HasLifelinkKeyword()
+    public void Vito_HasNoLifelinkOfItsOwn()
     {
         var c = VitoThornOfTheDuskRoseFactory.Create(_alice);
 
-        var keywords = c.Abilities.OfType<KeywordAbility>()
-            .Select(k => k.Keyword).ToList();
-        keywords.Should().Contain("Lifelink",
-            "CR 702.15 — Lifelink is printed on Vito");
+        c.Abilities.OfType<KeywordAbility>().Select(k => k.Keyword)
+            .Should().NotContain("Lifelink", "Vito's text has no lifelink of its own");
+        CombatAbilities.HasLifelink(c).Should().BeFalse();
+    }
 
-        CombatAbilities.HasLifelink(c).Should().BeTrue();
+    [Fact]
+    public void Vito_HasTheThreeBBLifelinkGrantAbility_AndTargetOpponentTrigger()
+    {
+        var c = VitoThornOfTheDuskRoseFactory.Create(_alice);
+
+        var activated = c.Abilities.OfType<ActivatedAbility>().Should().ContainSingle().Subject;
+        activated.Costs.OfType<Majik.Core.Costs.ManaCostCost>().Should().ContainSingle()
+            .Which.Description.Should().Contain("3").And.Contain("B");
+
+        var trigger = c.Abilities.OfType<TriggeredAbility>().Single();
+        trigger.TargetRequests.Should().ContainSingle().Which.Description.Should().Be("target opponent");
     }
 
     // -----------------------------------------------------------------------

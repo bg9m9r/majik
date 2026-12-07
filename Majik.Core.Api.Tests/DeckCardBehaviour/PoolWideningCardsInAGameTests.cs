@@ -263,6 +263,19 @@ public sealed class PoolWideningCardsInAGameTests
             .Which.CardName.Should().Be(name);
     }
 
+    // CR 903.4b: a deck list cannot yet carry the colour chosen for these
+    // commanders (#4829). None has a definition, so no game starts with one.
+    [Theory]
+    [InlineData("The Prismatic Piper")]
+    [InlineData("Faceless One")]
+    [InlineData("Clara Oswald")]
+    public void ACommanderWhoseColourIsChosenBeforeTheGame_IsRefused(string name)
+    {
+        DeckCheck.Problems([new(name, 1, IsCommander: true), new("Wastes", 99)], [], Majik.Core.Rules.GameFormat.Commander, EmbeddedCardRepository.Shared)
+            .Should().ContainSingle(p => p.Kind == Majik.Core.Rules.DeckProblemKind.NotImplemented)
+            .Which.CardName.Should().Be(name);
+    }
+
     // ── Counters and removal ────────────────────────────────────────────
 
     [Fact, Proves("Miscalculation")]

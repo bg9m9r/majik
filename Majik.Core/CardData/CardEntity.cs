@@ -1,4 +1,5 @@
 using Majik.Core.Rules;
+using Majik.Core.ValueObjects;
 
 namespace Majik.Core.CardData;
 
@@ -50,7 +51,25 @@ public sealed class CardEntity
     public string Colors { get; set; } = "[]";
 
     /// <summary>Color identity as JSON array string.</summary>
-    public string ColorIdentity { get; set; } = "[]";
+    public string ColorIdentity
+    {
+        get => _colorIdentity;
+        set
+        {
+            _colorIdentity = value;
+            Identity = ColorSets.Parse(value);
+        }
+    }
+
+    private string _colorIdentity = "[]";
+
+    /// <summary>CR 903.4: the card's colour identity, read once from
+    /// <see cref="ColorIdentity"/> when the row is loaded. It is the card
+    /// data's value (Scryfall's); <c>ColorIdentityByRuleTests</c> recomputes it
+    /// by rule over the whole pool. Deck construction reads it
+    /// (<see cref="DeckValidator"/>); no rule of play does.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public ColorSet Identity { get; private set; }
 
     /// <summary>Keywords as JSON array string, consumed by
     /// <see cref="KeywordBinder"/> in place of the keyword lines of the

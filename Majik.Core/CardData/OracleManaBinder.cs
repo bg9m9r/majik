@@ -1,3 +1,4 @@
+using Majik.Core.Primitives;
 using System.Text.RegularExpressions;
 using Majik.Core.Abilities;
 using Majik.Core.CardData;
@@ -619,7 +620,7 @@ public static class OracleManaBinder
                 // to the payer (`activator`) IS the ability's controller.
                 foreach (var opp in Majik.Core.Game.GamePlayersRegistry.OpponentsOf(activator))
                 {
-                    opp.GainLife(lifeGainPerOpponent);
+                    Fx.GainLife(opp, lifeGainPerOpponent);
                 }
             })));
     }

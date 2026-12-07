@@ -914,7 +914,7 @@ public static class OracleTriggeredAbilityBinder
         if (m.Success)
         {
             var n = WordToInt(m.Groups["n"].Value);
-            yield return new Effect($"gain {n} life", () => controller.GainLife(n));
+            yield return new Effect($"gain {n} life", () => Fx.GainLife(controller, n));
         }
 
         m = DrawCards.Match(effectText);
@@ -1171,7 +1171,7 @@ public static class OracleTriggeredAbilityBinder
             var n = WordToInt(m.Groups["n"].Value);
             yield return new Effect($"target player loses {n} life", ctx =>
             {
-                (ChosenObject(ctx) as Player)?.LoseLife(n);
+                if (ChosenObject(ctx) is Player target) Fx.LoseLife(target, n);
                 return ValueTask.CompletedTask;
             });
         }

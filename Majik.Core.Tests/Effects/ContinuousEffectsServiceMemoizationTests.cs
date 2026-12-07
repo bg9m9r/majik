@@ -7,8 +7,10 @@ using Majik.Core.Counters;
 using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Players;
+using Majik.Core.Primitives;
 using Majik.Core.Services;
 using Majik.Core.Zones;
+using Majik.TestSupport;
 using Xunit;
 using Creature = Majik.Core.Cards.Creature;
 
@@ -195,18 +197,11 @@ public class ContinuousEffectsServiceMemoizationTests
     {
         // The scalar cache must invalidate on the same out-of-band CDA surface
         // the layered cache does (Death's Shadow reads life via LifeChanged).
-        var bus = new EventBus();
-        var effects = new ContinuousEffectsService(bus);
-        var zones = new ZoneService(bus);
-        var players = new PlayerService(bus);
-
-        _alice.LifeTotal = 10;
-        var shadow = DeathsShadowFactory.Create(_alice);
-        shadow.ActiveEffects = effects;
-        zones.MoveCard(shadow, ZoneType.Library, ZoneType.Battlefield, _alice);
+        var game = new TestGame(alice: new(Life: 10));
+        var shadow = (Creature)game.Place(game.Alice, "Death's Shadow");
 
         shadow.GetPower().Should().Be(3, "13 - 10 (warms the scalar cache)");
-        players.LoseLife(_alice, 5); // 10 → 5
+        Fx.LoseLife(game.Alice, 5); // 10 → 5
         shadow.GetPower().Should().Be(8, "scalar cache must refresh after the LifeChangedEvent bump");
         shadow.GetToughness().Should().Be(8);
     }
@@ -313,7 +308,7 @@ public class ContinuousEffectsServiceMemoizationTests
     // (7) CDA freshness via the engine event bus — Tarmogoyf (CardMovedEvent),
     //     Death's Shadow (LifeChangedEvent), Master of Etherium (artifact ETB).
     //     The service is wired to the bus, and state changes are routed through
-    //     the production event paths (ZoneService / PlayerService).
+    //     the production event paths (ZoneService / the life funnel).
     // ----------------------------------------------------------------------
 
     [Fact]
@@ -346,20 +341,13 @@ public class ContinuousEffectsServiceMemoizationTests
     [Fact]
     public void Cda_DeathsShadow_FreshAfterLifeChange_ViaLifeChangedEvent()
     {
-        var bus = new EventBus();
-        var effects = new ContinuousEffectsService(bus);
-        var zones = new ZoneService(bus);
-        var players = new PlayerService(bus);
-
-        _alice.LifeTotal = 20;
-        var shadow = DeathsShadowFactory.Create(_alice);
-        shadow.ActiveEffects = effects;
-        zones.MoveCard(shadow, ZoneType.Library, ZoneType.Battlefield, _alice);
+        var game = new TestGame(alice: new(Life: 20));
+        var shadow = (Creature)game.Place(game.Alice, "Death's Shadow");
 
         shadow.Power.Should().Be(-7, "13/13 gets -20/-20");
 
-        // Life loss through PlayerService fires a LifeChangedEvent → bump.
-        players.LoseLife(_alice, 15); // 20 → 5
+        // Life loss through the funnel fires a LifeChangedEvent → bump.
+        Fx.LoseLife(game.Alice, 15); // 20 → 5
         shadow.Power.Should().Be(8, "13 - 5 = 8");
         shadow.Toughness.Should().Be(8);
     }
@@ -461,18 +449,11 @@ public class ContinuousEffectsServiceMemoizationTests
     [Fact]
     public void Surface_CdaInput_LifeChangeViaEvent_Invalidates()
     {
-        var bus = new EventBus();
-        var effects = new ContinuousEffectsService(bus);
-        var zones = new ZoneService(bus);
-        var players = new PlayerService(bus);
-
-        _alice.LifeTotal = 10;
-        var shadow = DeathsShadowFactory.Create(_alice);
-        shadow.ActiveEffects = effects;
-        zones.MoveCard(shadow, ZoneType.Library, ZoneType.Battlefield, _alice);
+        var game = new TestGame(alice: new(Life: 10));
+        var shadow = (Creature)game.Place(game.Alice, "Death's Shadow");
 
         shadow.Power.Should().Be(3, "13 - 10");
-        players.LoseLife(_alice, 5); // 10 → 5
+        Fx.LoseLife(game.Alice, 5); // 10 → 5
         shadow.Power.Should().Be(8, "CDA input change via LifeChangedEvent must invalidate");
     }
 

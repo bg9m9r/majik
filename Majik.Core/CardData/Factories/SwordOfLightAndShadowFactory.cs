@@ -7,6 +7,7 @@ using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Primitives;
 using Majik.Core.Services;
 using Majik.Core.Zones;
 
@@ -168,7 +169,7 @@ public static class SwordOfLightAndShadowFactory
                 var controller = card.Controller ?? owner;
 
                 // 1) Gain 3 life (CR 119.3). Mandatory half.
-                controller.GainLife(LifeGain);
+                Fx.GainLife(controller, LifeGain);
 
                 // 2) Return up to one target creature card from
                 //    controller's graveyard to hand (CR 608.2b "do as

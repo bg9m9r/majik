@@ -4,6 +4,7 @@ using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Events;
 using Majik.Core.Players;
+using Majik.Core.Primitives;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -131,9 +132,9 @@ public static class FalkenrathNobleFactory
                 var target = targetResolver?.Invoke();
                 if (target == null && diesTrigger is { ChosenTargets: [[Player chosen, ..], ..] })
                     target = chosen;
-                target?.LoseLife(DrainAmount);
+                if (target is not null) Fx.LoseLife(target, DrainAmount);
                 // CR 109.5 — "you" is the ability's controller.
-                (card.Controller ?? owner).GainLife(GainAmount);
+                Fx.GainLife(card.Controller ?? owner, GainAmount);
             });
 
         diesTrigger = new TriggeredAbility(

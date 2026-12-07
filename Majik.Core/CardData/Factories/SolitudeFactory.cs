@@ -6,6 +6,7 @@ using Majik.Core.Events;
 using Majik.Core.Keywords;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Primitives;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -125,7 +126,7 @@ public static class SolitudeFactory
                 // Lifegain to the exiled creature's controller (CR 119.3).
                 if (targetController != null && snapshotPower > 0)
                 {
-                    targetController.GainLife(snapshotPower);
+                    Fx.GainLife(targetController, snapshotPower);
                 }
             });
 

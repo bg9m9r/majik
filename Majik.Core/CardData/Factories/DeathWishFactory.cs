@@ -4,6 +4,7 @@ using Majik.Core.Effects;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Primitives;
 using Majik.Core.ValueObjects;
 
 namespace Majik.Core.CardData.Factories;
@@ -93,7 +94,7 @@ public static class DeathWishFactory
                     // (CR 704.5a) is responsible for the actual loss.
                     var loss = (int)Math.Ceiling(caster.LifeTotal / 2.0);
                     if (loss <= 0) return;
-                    caster.LoseLife(loss);
+                    Fx.LoseLife(caster, loss);
                 }),
                 WishTutorEffect.ExileThisSpell(card),
             });
