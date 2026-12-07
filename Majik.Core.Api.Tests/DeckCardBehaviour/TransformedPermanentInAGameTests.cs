@@ -162,19 +162,21 @@ public sealed class TransformedPermanentInAGameTests
     public async Task LegendRule_ReadsTheFaceThatIsUp()
     {
         var t = LiveTable.Create(
-            new Seat(Hand: [Student, Student, "Concentrate", "Concentrate"],
-                Battlefield: Enumerable.Repeat("Island", 10).ToArray()),
+            new Seat(Hand: [Student, "Concentrate", "Concentrate"],
+                Battlefield: [Student, .. Enumerable.Repeat("Island", 10)]),
             new Seat());
-        var students = t.Alice.Zones.Hand.GetCards().Where(c => c.Name == Student).ToList();
+        // Tamiyo is refused as a cast until her back face is built (#4461), so
+        // the second one is put onto the battlefield, as an effect would.
+        var students = t.Alice.Zones.Battlefield.GetCards().Concat(t.Alice.Zones.Hand.GetCards())
+            .Where(c => c.Name == Student).ToList();
         var draws = t.Alice.Zones.Hand.GetCards().Where(c => c.Name == "Concentrate").ToList();
         (string, string)? bothInPlay = null;
 
         await t.RunAsync(t.InMain(
-            () => LiveTable.Cast(students[0]),
             () => LiveTable.Cast(draws[0]),   // the third card drawn: transform
-            () => LiveTable.Cast(students[1]),
             () =>
             {
+                t.Facade.Zones.MoveCardTo(students[1], ZoneType.Battlefield, t.Alice);
                 // CR 704.5j — different names, so both stay.
                 if (students.All(s => s.Zone == ZoneType.Battlefield))
                     bothInPlay = (students[0].Name, students[1].Name);
