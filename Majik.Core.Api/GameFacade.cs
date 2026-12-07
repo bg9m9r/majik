@@ -259,6 +259,12 @@ public sealed partial class GameFacade : IDisposable
     /// takes one's <see cref="Player.Id"/>.</summary>
     public IReadOnlyList<Player> Seats => _game.Players;
 
+    /// <summary>The players in the order the setup listed their seats, for a
+    /// host that needs to know which player each of its seats became. The same
+    /// as <see cref="Seats"/> unless the setup asked for a random seating
+    /// (<see cref="GameSetup.SeatingSeed"/>, CR 806.3).</summary>
+    public IReadOnlyList<Player> SeatsAsSetUp => _game.PlayersAsSetUp;
+
     /// <summary>
     /// Test-only: the live spell stack for this facade. Exposed as internal so
     /// simulation tests (SandboxParityTests) can pass it to
