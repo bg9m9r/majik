@@ -6,6 +6,7 @@ using Majik.Core.Cards;
 using Majik.Core.Players;
 using Spell = Majik.Core.Spells.Spell;
 using Majik.Core.Zones;
+using Majik.TestSupport;
 using Xunit;
 
 namespace Majik.Core.Api.Tests;
@@ -18,13 +19,14 @@ namespace Majik.Core.Api.Tests;
 /// </summary>
 public class StackObjectTargetsTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     private T Put<T>(T card, Player owner, ZoneType zone) where T : Card
     {
         card.SetOwner(owner); card.SetController(owner);
-        owner.Zones.GetZone(zone).AddCard(card); card.SetZone(zone);
+        _game.Place(owner, card, zone);
         return card;
     }
 
@@ -34,7 +36,7 @@ public class StackObjectTargetsTests
     [Fact]
     public void SpellAndAbilityTargets_AreListedInOrder_AsCardPlayerAndSpellRefs()
     {
-        var stack = new Majik.Core.Stack.Stack();
+        var stack = _game.Services.Stack;
         var bear = Put(new Creature("Grizzly Bears", "{1}{G}", 2, 2), _bob, ZoneType.Battlefield);
         var charm = Put(new Instant("Test Charm", "{R}"), _alice, ZoneType.Stack);
         var spell = new Spell(charm, _alice);
@@ -63,7 +65,7 @@ public class StackObjectTargetsTests
     [Fact]
     public void ATargetCardInAZoneHiddenFromTheViewer_HasAnEmptyId()
     {
-        var stack = new Majik.Core.Stack.Stack();
+        var stack = _game.Services.Stack;
         var secret = Put(new Instant("Secret", "{U}"), _bob, ZoneType.Hand);
         var card = Put(new Sorcery("Peek", "{U}"), _alice, ZoneType.Stack);
         var spell = new Spell(card, _alice);
@@ -83,7 +85,7 @@ public class StackObjectTargetsTests
         // the one list of a spell's current targets: a live-cast spell
         // (announced targets) and a copy (ChosenTargets set directly) are
         // both redirected, and the snapshot shows the new target.
-        var stack = new Majik.Core.Stack.Stack();
+        var stack = _game.Services.Stack;
         var bear = Put(new Creature("Grizzly Bears", "{1}{G}", 2, 2), _bob, ZoneType.Battlefield);
         var skite = Put(new Creature("Spellskite", "{2}", 0, 4), _bob, ZoneType.Battlefield);
 
@@ -106,7 +108,7 @@ public class StackObjectTargetsTests
     {
         // CR 115.1d / 701.5 — Stifle targets an activated or triggered ability
         // on the stack. The ref names that stack object's id, Kind "Spell".
-        var stack = new Majik.Core.Stack.Stack();
+        var stack = _game.Services.Stack;
         var source = Put(new Creature("Pinger", "{R}", 1, 1), _bob, ZoneType.Battlefield);
         var trigger = new TriggeredAbility(source, _bob, Triggers.OnEnterBattlefieldSelf(source));
         stack.Push(trigger);
@@ -125,7 +127,7 @@ public class StackObjectTargetsTests
         // ids, never the bare ability id. The engine's target is the shared
         // ability object and a counter removes every firing of it
         // (OracleSpellBinder.RemoveFromStack), so the ref lists each firing.
-        var stack = new Majik.Core.Stack.Stack();
+        var stack = _game.Services.Stack;
         var source = Put(new Creature("Pinger", "{R}", 1, 1), _bob, ZoneType.Battlefield);
         var trigger = new TriggeredAbility(source, _bob, Triggers.OnEnterBattlefieldSelf(source));
         stack.Push(trigger);

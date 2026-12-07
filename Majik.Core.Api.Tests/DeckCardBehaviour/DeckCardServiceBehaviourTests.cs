@@ -409,7 +409,6 @@ public sealed class DeckCardServiceBehaviourTests(ITestOutputHelper output)
             {
                 t.Alice.Zones.Library.RemoveCard(c);
                 t.Alice.Zones.Exile.AddCard(c);
-                c.SetZone(ZoneType.Exile);
             }
         }), () => LiveTable.Cast(lab), CastNamed(t, "Opt")));
         if (lab.Zone != ZoneType.Battlefield) return $"was not cast{Why(t)}";

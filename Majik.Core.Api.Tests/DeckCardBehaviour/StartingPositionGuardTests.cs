@@ -21,25 +21,6 @@ public sealed class StartingPositionGuardTests
     private static readonly Dictionary<string, int> Remaining = new()
     {
         ["Majik.Core.Api.Tests/ActivateLoyaltyAbilityFacadeTests.cs"] = 1,
-        ["Majik.Core.Api.Tests/ActivateManaAbilityFacadeTests.cs"] = 5,
-        ["Majik.Core.Api.Tests/CardMovedToStackEntryIdTests.cs"] = 2,
-        ["Majik.Core.Api.Tests/CastAutoTapSourcesTests.cs"] = 6,
-        ["Majik.Core.Api.Tests/CastOptionsInAGameTests.cs"] = 1,
-        ["Majik.Core.Api.Tests/CastPoolFirstAndCancelTests.cs"] = 2,
-        ["Majik.Core.Api.Tests/CastPromptDeadEndTests.cs"] = 2,
-        ["Majik.Core.Api.Tests/CounterFactoriesInAGameTests.cs"] = 1,
-        ["Majik.Core.Api.Tests/DeterminismReplayTests.cs"] = 2,
-        ["Majik.Core.Api.Tests/GameFacadeTests.cs"] = 4,
-        ["Majik.Core.Api.Tests/GameStateSnapshotThreadSafetyTests.cs"] = 1,
-        ["Majik.Core.Api.Tests/LegalActionsTargetFeasibilityFacadeTests.cs"] = 1,
-        ["Majik.Core.Api.Tests/PriorityAfterCastTests.cs"] = 1,
-        ["Majik.Core.Api.Tests/PriorityLegalActionsTests.cs"] = 1,
-        ["Majik.Core.Api.Tests/PriorityPlayerIdTests.cs"] = 1,
-        ["Majik.Core.Api.Tests/RehydrateTests.cs"] = 2,
-        ["Majik.Core.Api.Tests/RejectedAnswerKeepsPromptTests.cs"] = 1,
-        ["Majik.Core.Api.Tests/SnapshotReplayTests.cs"] = 2,
-        ["Majik.Core.Api.Tests/SpellBeingCastSnapshotTests.cs"] = 1,
-        ["Majik.Core.Api.Tests/UnsupportedSpellsTests.cs"] = 1,
     };
 
     [Fact]

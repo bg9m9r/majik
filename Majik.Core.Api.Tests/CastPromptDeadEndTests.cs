@@ -6,6 +6,7 @@ using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Random;
 using Majik.Core.Zones;
+using Majik.TestSupport;
 using Xunit;
 
 namespace Majik.Core.Api.Tests;
@@ -38,17 +39,14 @@ public class CastPromptDeadEndTests
         {
             var land = new Land(name, supertypes: new[] { CardSupertype.Basic }, subtypes: new[] { sub });
             land.SetOwner(facade.Alice); land.ChangeController(facade.Alice);
-            land.SetZone(ZoneType.Battlefield);
             OracleManaBinder.BindBasicLandMana(land, facade.Alice);
-            facade.Alice.Zones.Battlefield.AddCard(land);
+            facade.Place(facade.Alice, land, ZoneType.Battlefield);
             map[$"{name}{n++}"] = land;
         }
         foreach (var name in realCards)
         {
             var built = facade.Alice.Zones.Library.GetCards().First(c => c.Name == name);
-            facade.Alice.Zones.Library.RemoveCard(built);
-            facade.Alice.Zones.Hand.AddCard(built);
-            built.SetZone(ZoneType.Hand);
+            facade.Place(facade.Alice, built, ZoneType.Hand);
         }
         return (facade, map);
     }
@@ -56,7 +54,7 @@ public class CastPromptDeadEndTests
     private static Card InHand(GameFacade facade, Card c)
     {
         c.SetOwner(facade.Alice); c.SetController(facade.Alice);
-        facade.Alice.Zones.Hand.AddCard(c); c.SetZone(ZoneType.Hand);
+        facade.Place(facade.Alice, c, ZoneType.Hand);
         return c;
     }
 
@@ -170,12 +168,11 @@ public class CastPromptDeadEndTests
         var (facade, _) = Game();
         var mountain = new Land("Mountain", supertypes: new[] { CardSupertype.Basic }, subtypes: new[] { CardSubtype.Mountain });
         mountain.SetOwner(facade.Bob); mountain.ChangeController(facade.Bob);
-        mountain.SetZone(ZoneType.Battlefield);
         OracleManaBinder.BindBasicLandMana(mountain, facade.Bob);
-        facade.Bob.Zones.Battlefield.AddCard(mountain);
+        facade.Place(facade.Bob, mountain, ZoneType.Battlefield);
         var bolt = new Instant("Lightning Bolt", "{R}");
         bolt.SetOwner(facade.Bob); bolt.SetController(facade.Bob);
-        facade.Bob.Zones.Hand.AddCard(bolt); bolt.SetZone(ZoneType.Hand);
+        facade.Place(facade.Bob, bolt, ZoneType.Hand);
 
         var order = new List<(bool Bob, IReadOnlyList<string> Kinds)>();
         var cast = false;
@@ -281,13 +278,14 @@ public class CastPromptDeadEndTests
     [Fact]
     public async Task ATargetRequestWithTooFewCandidates_RewindsWithoutPromptingAPoolOnlyAgent()
     {
-        var alice = new Majik.Core.Players.Player("Alice", 20);
-        var bob = new Majik.Core.Players.Player("Bob", 20);
+        var game = new TestGame();
+        var alice = game.Alice;
+        var bob = game.Bob;
         var agent = new RemoteAgent(alice);
         var raised = 0;
         agent.PromptRequested += _ => raised++;
         var ctx = new Majik.Core.Game.GameContext(alice, new[] { alice, bob }, alice, 1,
-            Majik.Core.StateMachine.StepStateType.PreCombatMain, new Majik.Core.Stack.Stack(new Majik.Core.Events.EventBus()));
+            Majik.Core.StateMachine.StepStateType.PreCombatMain, game.Services.Stack);
         var request = new Majik.Core.Players.Agents.TargetRequest("two target creatures", 2, 2,
             new object[] { new Creature("Lonely Bear", "{1}{G}", 2, 2) });
 

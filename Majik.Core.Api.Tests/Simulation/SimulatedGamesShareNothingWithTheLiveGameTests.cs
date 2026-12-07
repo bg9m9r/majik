@@ -58,9 +58,9 @@ public sealed class SimulatedGamesShareNothingWithTheLiveGameTests(ITestOutputHe
 
     private void Check(string deck, Func<List<ICard>> cards, string botDeck)
     {
-        // A game's own registries, as in a running game: what Lay registers is this game's.
-        using var scope = Majik.Core.Game.GameRegistryScope.PushForGame();
         var f = GameFacade.Create("Alice", "Bob", cards(), cards(), cardRepo: Repo);
+        // The game's own registries, as in a running game.
+        using var scope = f.Game.EnterScope();
         foreach (var p in new[] { f.Alice, f.Bob }) Lay(f, p);
         var live = new[] { f.Alice, f.Bob };
 

@@ -28,7 +28,7 @@ public class ActivateManaAbilityFacadeTests
             Array.Empty<ICard>(), Array.Empty<ICard>());
 
         var mountain = BuildBasicLand("Mountain", CardSubtype.Mountain, facade.Alice);
-        facade.Alice.Zones.Battlefield.AddCard(mountain);
+        facade.Place(facade.Alice, mountain, ZoneType.Battlefield);
 
         var manaEvents = 0;
         using (var _ = facade.Subscribe(e =>
@@ -68,7 +68,7 @@ public class ActivateManaAbilityFacadeTests
 
         var mountain = BuildBasicLand("Mountain", CardSubtype.Mountain, facade.Alice);
         mountain.Tap();
-        facade.Alice.Zones.Battlefield.AddCard(mountain);
+        facade.Place(facade.Alice, mountain, ZoneType.Battlefield);
 
         await facade.StartAsync();
 
@@ -103,7 +103,7 @@ public class ActivateManaAbilityFacadeTests
             Array.Empty<ICard>(), Array.Empty<ICard>());
 
         var mountain = BuildBasicLand("Mountain", CardSubtype.Mountain, facade.Alice);
-        facade.Alice.Zones.Battlefield.AddCard(mountain);
+        facade.Place(facade.Alice, mountain, ZoneType.Battlefield);
 
         var state = facade.GetState();
         var dto = state.Players.Single(p => p.Id == facade.Alice.Id)
@@ -127,7 +127,7 @@ public class ActivateManaAbilityFacadeTests
         dual.ChangeController(facade.Alice);
         dual.AddAbility(new ManaAbility(dual, facade.Alice, ManaCost.Parse("B")));
         dual.AddAbility(new ManaAbility(dual, facade.Alice, ManaCost.Parse("G")));
-        facade.Alice.Zones.Battlefield.AddCard(dual);
+        facade.Place(facade.Alice, dual, ZoneType.Battlefield);
 
         var state = facade.GetState();
         var dto = state.Players.Single(p => p.Id == facade.Alice.Id)
@@ -145,7 +145,7 @@ public class ActivateManaAbilityFacadeTests
         var bear = new Creature("Grizzly Bears", "1G", 2, 2);
         bear.SetOwner(facade.Alice);
         bear.ChangeController(facade.Alice);
-        facade.Alice.Zones.Battlefield.AddCard(bear);
+        facade.Place(facade.Alice, bear, ZoneType.Battlefield);
 
         var state = facade.GetState();
         var dto = state.Players.Single(p => p.Id == facade.Alice.Id)
@@ -162,7 +162,6 @@ public class ActivateManaAbilityFacadeTests
             subtypes: new[] { subtype });
         land.SetOwner(controller);
         land.ChangeController(controller);
-        land.SetZone(ZoneType.Battlefield);
         OracleManaBinder.BindBasicLandMana(land, controller);
         return land;
     }

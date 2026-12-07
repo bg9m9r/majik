@@ -6,6 +6,7 @@ using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Services;
 using Majik.Core.Zones;
+using Majik.TestSupport;
 using Xunit;
 
 namespace Majik.Core.Api.Tests;
@@ -16,14 +17,15 @@ namespace Majik.Core.Api.Tests;
 /// </summary>
 public class FaceDownLeavesBattlefieldPayloadTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     [Fact]
     public void ADeadManifest_IsRevealed_InTheMoveAndTheGraveyard()
     {
-        var bus = new EventBus();
-        var zones = new ZoneService(bus);
+        var bus = _game.Services.EventBus;
+        var zones = _game.Services.Zones;
         var bear = new Creature("Grizzly Bears", "{1}{G}", 2, 2);
         bear.SetOwner(_alice);
         var wrapper = ManifestEffect.ManifestCard(_alice, bear, zones);
@@ -39,7 +41,7 @@ public class FaceDownLeavesBattlefieldPayloadTests
         payload.GetProperty("cardName").GetString().Should().Be("Grizzly Bears");
         payload.TryGetProperty("isFaceDown", out _).Should().BeFalse();
 
-        var grave = StateSnapshotter.Snapshot(Guid.Empty, 1, null, _alice, new[] { _alice, _bob }, new Majik.Core.Stack.Stack(), _bob)
+        var grave = StateSnapshotter.Snapshot(Guid.Empty, 1, null, _alice, new[] { _alice, _bob }, _game.Services.Stack, _bob)
             .Players[0].Graveyard.Cards.Should().ContainSingle().Subject;
         grave.Name.Should().Be("Grizzly Bears");
         grave.IsFaceDown.Should().BeFalse();
