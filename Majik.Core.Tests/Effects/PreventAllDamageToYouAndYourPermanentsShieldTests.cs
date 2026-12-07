@@ -3,16 +3,19 @@ using Majik.Core.Cards;
 using Majik.Core.Effects;
 using Majik.Core.Players;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Effects;
 
 public class PreventAllDamageToYouAndYourPermanentsShieldTests
 {
+    private readonly TestGame _game = new();
+
     [Fact]
     public void BlocksDamageToBeneficiaryPlayer()
     {
-        var alice = new Player("A", 20);
-        var bus = new ReplacementBus();
+        var alice = _game.Alice;
+        var bus = _game.Services.Replacements;
         bus.Register<DamageIntent>(new PreventAllDamageToYouAndYourPermanentsShield(alice));
 
         var src = new Creature("src", "", 3, 3);
@@ -23,8 +26,8 @@ public class PreventAllDamageToYouAndYourPermanentsShieldTests
     [Fact]
     public void BlocksDamageToCreatureBeneficiaryControls()
     {
-        var alice = new Player("A", 20);
-        var bus = new ReplacementBus();
+        var alice = _game.Alice;
+        var bus = _game.Services.Replacements;
         bus.Register<DamageIntent>(new PreventAllDamageToYouAndYourPermanentsShield(alice));
 
         var myCreature = new Creature("mine", "", 2, 2) { Owner = alice, Controller = alice };
@@ -36,9 +39,9 @@ public class PreventAllDamageToYouAndYourPermanentsShieldTests
     [Fact]
     public void DoesNotBlockDamageToOpponentOrTheirPermanents()
     {
-        var alice = new Player("A", 20);
-        var bob = new Player("B", 20);
-        var bus = new ReplacementBus();
+        var alice = _game.Alice;
+        var bob = _game.Bob;
+        var bus = _game.Services.Replacements;
         bus.Register<DamageIntent>(new PreventAllDamageToYouAndYourPermanentsShield(alice));
 
         var src = new Creature("src", "", 3, 3);
@@ -58,8 +61,8 @@ public class PreventAllDamageToYouAndYourPermanentsShieldTests
     [Fact]
     public void BlocksDamageToBeneficiaryPlaneswalker()
     {
-        var alice = new Player("A", 20);
-        var bus = new ReplacementBus();
+        var alice = _game.Alice;
+        var bus = _game.Services.Replacements;
         bus.Register<DamageIntent>(new PreventAllDamageToYouAndYourPermanentsShield(alice));
 
         var pw = new Planeswalker("Pw", "", 4) { Owner = alice, Controller = alice };
@@ -71,8 +74,8 @@ public class PreventAllDamageToYouAndYourPermanentsShieldTests
     [Fact]
     public void DropsAtEndOfTurn()
     {
-        var alice = new Player("A", 20);
-        var bus = new ReplacementBus();
+        var alice = _game.Alice;
+        var bus = _game.Services.Replacements;
         bus.Register<DamageIntent>(new PreventAllDamageToYouAndYourPermanentsShield(alice));
         bus.ExpireEndOfTurn();
 

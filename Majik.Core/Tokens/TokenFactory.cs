@@ -698,6 +698,58 @@ public static class TokenFactory
         Fx.CompleteDraw(player, top);
     }
 
+    /// <summary>"This token gets +1/+1 for each artifact you control."</summary>
+    private static readonly PowerToughnessModifier PerArtifactYouControl =
+        PowerToughnessModifier.Each(ctx => ctx.PermanentsYouControl(CardType.Artifact).Count());
+
+    /// <summary>Construct (CR 111): a 0/0 colorless Construct artifact creature
+    /// token with "This token gets +1/+1 for each artifact you control."
+    /// (Urza's Saga, Karn, Scion of Urza and the cards that make the same
+    /// token).</summary>
+    public static Creature CreateConstruct(
+        Player controller, ZoneService? zones = null, ContinuousEffectsService? effects = null)
+    {
+        if (controller == null) throw new ArgumentNullException(nameof(controller));
+
+        var spec = new TokenSpec(
+            Name: "Construct",
+            Power: 0,
+            Toughness: 0,
+            Subtypes: new[] { CardSubtype.Construct },
+            // CR 105.2c / CR 111.4 — printed "0/0 colorless Construct
+            // artifact creature token". Empty Colors = explicit colourless.
+            Colors: Array.Empty<ManaColor>(),
+            OwnModifier: PerArtifactYouControl);
+
+        var token = CreateOnBattlefield(spec, controller, zones);
+
+        // CR 301.1 / 302.1 — an artifact creature: the Creature constructor
+        // stamps CardType.Creature only, so Artifact is added.
+        token.AddCardType(CardType.Artifact);
+
+        // The token reads its characteristics from the layer system.
+        if (effects != null) token.ActiveEffects = effects;
+
+        return token;
+    }
+
+    /// <summary>Plant (CR 111 / 111.4): a 0/1 green Plant creature token
+    /// (Khalni Garden and the lands that read the same).</summary>
+    public static Creature CreatePlant(Player controller)
+    {
+        ArgumentNullException.ThrowIfNull(controller);
+
+        return CreateOnBattlefield(
+            new TokenSpec(
+                Name: "Plant",
+                Power: 0,
+                Toughness: 1,
+                Subtypes: new[] { CardSubtype.Plant },
+                Keywords: null,
+                Colors: new[] { ManaColor.Green }),
+            controller);
+    }
+
     private static void PutOnBattlefield(Artifact token, Player controller, ZoneService? zones, bool entersTapped = false) =>
         // CR 111.1-2 — a token is put onto the battlefield from no zone (#3933).
         ZoneService.PutNewObjectOntoBattlefield(token, controller, zones, entersTapped: entersTapped);

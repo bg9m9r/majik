@@ -3,6 +3,7 @@ using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 using Creature = Majik.Core.Cards.Creature;
 
 namespace Majik.Core.Tests.Effects;
@@ -13,13 +14,11 @@ namespace Majik.Core.Tests.Effects;
 /// </summary>
 public class SuspendHasteEffectTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
-    private Creature OnBattlefield() => new("Keldon Halberdier", "4R", 4, 1)
-    {
-        Owner = _alice, Controller = _alice, Zone = ZoneType.Battlefield,
-    };
+    private Creature OnBattlefield() => _game.Place(_alice, new Creature("Keldon Halberdier", "4R", 4, 1));
 
     [Fact]
     public void Haste_AppliesWhileTheCasterControlsIt()
@@ -51,7 +50,7 @@ public class SuspendHasteEffectTests
         var creature = OnBattlefield();
         var haste = new SuspendHasteEffect(creature, _alice);
 
-        creature.Zone = ZoneType.Graveyard;
+        _game.Services.Zones.MoveCard(creature, ZoneType.Battlefield, ZoneType.Graveyard);
         haste.IsActive().Should().BeFalse();
     }
 }

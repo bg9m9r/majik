@@ -69,7 +69,7 @@ public static class DeckCardBuilder
     /// run <see cref="BindCardAbilities"/> on it — historical behaviour.</para>
     ///
     /// <para>Routed path (<see cref="Majik.Core.Api.GameFacade.RouteThroughNamedFactories"/> on AND
-    /// <see cref="Majik.Core.CardData.Factories.ImplementedCardNames.HasRealFactory"/>
+    /// <see cref="Majik.Core.CardData.ImplementedCardNames.HasRealFactory"/>
     /// AND the card is NOT a Land): build a fresh instance via the card's
     /// <c>[CardName]</c> factory so its bespoke abilities (closures that
     /// capture the factory's own card as <c>source</c>) function in prod. The
@@ -193,7 +193,7 @@ public static class DeckCardBuilder
         // the oracle binder + IsImplemented derivation are unaffected.
         if (routeThroughNamedFactories
             && TrySplitMdfcFrontFace(shell.Name, out var mdfcFrontName)
-            && Majik.Core.CardData.Factories.ImplementedCardNames.HasRealFactory(mdfcFrontName))
+            && Majik.Core.CardData.ImplementedCardNames.HasRealFactory(mdfcFrontName))
         {
             var frontEntity = cardRepo?.GetByName(mdfcFrontName);
             // The composite entity's TypeLine is "Front // Back" (e.g.
@@ -247,7 +247,7 @@ public static class DeckCardBuilder
             // unless its text alone would leave a printed line unbound: then its
             // definition builds it (LandsBuiltByDefinition).
             && (!CurrentTypes.HasType(shell, Majik.Core.Cards.Types.CardType.Land) || LandsBuiltByDefinition.Contains(shell.Name, landsBuiltFromText))
-            && Majik.Core.CardData.Factories.ImplementedCardNames.HasRealFactory(shell.Name))
+            && Majik.Core.CardData.ImplementedCardNames.HasRealFactory(shell.Name))
         {
             // APPROACH B — instance swap. Build the card through its factory
             // (owner == controller, matching what GameFacade already assigns).

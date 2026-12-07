@@ -1,7 +1,6 @@
 using System.Text.RegularExpressions;
 using Majik.Core.Abilities;
 using Majik.Core.CardData;
-using Majik.Core.CardData.Factories;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Domain.DomainEvents;
@@ -579,8 +578,7 @@ public static class OracleTriggeredAbilityBinder
                     var eventBusInPlay = ResolvingGame.EventBus(rc, eventBus);
                     var victim = capturedVictim;
                     if (victim == null || eventBusInPlay == null) return;
-                    Majik.Core.CardData.Factories.FrostwalkBastionFactory
-                        .ApplyCombatRider(victim, eventBusInPlay, rc.Controller);
+                    Majik.Core.Effects.UntapStepRestrictions.TapAndSkipNextUntapStep(victim, eventBusInPlay, rc.Controller);
                 });
 
             yield return new TriggeredAbility(
@@ -1154,13 +1152,12 @@ public static class OracleTriggeredAbilityBinder
         // ------------------------------------------------------------------
 
         // Khalni Garden — "create a 0/1 green Plant creature token." Mints one
-        // 0/1 green Plant under the controller (CR 111 / 111.4). Reuses the
-        // named factory's public token spec so the token shape stays single-
-        // sourced.
+        // 0/1 green Plant under the controller (CR 111 / 111.4), the token
+        // TokenFactory defines.
         if (CreatePlantToken.IsMatch(effectText))
         {
             yield return new Effect("create a 0/1 green Plant creature token", () =>
-                Majik.Core.CardData.Factories.KhalniGardenFactory.CreatePlantToken(controller));
+                Majik.Core.Tokens.TokenFactory.CreatePlant(controller));
         }
 
         // Piranha Marsh — "target player loses N life." Life loss (CR 119.3),
@@ -1375,8 +1372,7 @@ public static class OracleTriggeredAbilityBinder
         {
             yield return new Effect("add one mana of any color", () =>
                 controller.AddManaToPool(
-                    Majik.Core.CardData.Factories.LotusCobraFactory.BuildOneManaOfColor(
-                        Majik.Core.ValueObjects.ManaColor.Green)));
+                    Majik.Core.ValueObjects.ManaCost.OneOf(Majik.Core.ValueObjects.ManaColor.Green)));
         }
     }
 

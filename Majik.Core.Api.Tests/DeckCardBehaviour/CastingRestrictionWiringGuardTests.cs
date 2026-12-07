@@ -1,4 +1,5 @@
 using System.Reflection;
+using System.Reflection.Emit;
 using FluentAssertions;
 using Majik.Core.CardData;
 using Majik.Core.CardData.Factories;
@@ -162,13 +163,19 @@ public sealed class CastingRestrictionWiringGuardTests
         {
             var il = method.GetMethodBody()?.GetILAsByteArray();
             if (il is null) continue;
-            for (var i = 0; i + 4 < il.Length; i++)
+            // Instruction by instruction: a byte that only looks like a call
+            // (inside another operand, a method token included) is not one.
+            for (var i = 0; i < il.Length;)
             {
-                if (il[i] is not (0x28 or 0x6F or 0x73)) continue; // call, callvirt, newobj
+                var code = il[i] == 0xFE && i + 1 < il.Length ? Il.TwoByte[il[i + 1]] : Il.OneByte[il[i]];
+                if (code is not { } op) break; // not an instruction: stop reading this body
+                var operand = i + op.Size;
+                i = operand + OperandSize(op, il, operand);
+                if (op != OpCodes.Call && op != OpCodes.Callvirt && op != OpCodes.Newobj) continue;
                 MethodBase? target = null;
                 try
                 {
-                    target = method.Module.ResolveMethod(BitConverter.ToInt32(il, i + 1),
+                    target = method.Module.ResolveMethod(BitConverter.ToInt32(il, operand),
                         type.IsGenericType ? type.GetGenericArguments() : null,
                         method.IsGenericMethod ? method.GetGenericArguments() : null);
                 }
@@ -178,4 +185,33 @@ public sealed class CastingRestrictionWiringGuardTests
             }
         }
     }
+
+    /// <summary>The instruction tables, in a class of their own so they exist
+    /// before the scan a static field of the test class starts.</summary>
+    private static class Il
+    {
+        public static readonly OpCode?[] OneByte = CodeTable(twoByte: false);
+        public static readonly OpCode?[] TwoByte = CodeTable(twoByte: true);
+    }
+
+    private static OpCode?[] CodeTable(bool twoByte)
+    {
+        var table = new OpCode?[256];
+        foreach (var field in typeof(OpCodes).GetFields(BindingFlags.Public | BindingFlags.Static))
+        {
+            if (field.GetValue(null) is not OpCode op || (op.Size == 2) != twoByte) continue;
+            table[(byte)op.Value] = op;
+        }
+        return table;
+    }
+
+    private static int OperandSize(OpCode op, byte[] il, int operand) => op.OperandType switch
+    {
+        OperandType.InlineNone => 0,
+        OperandType.ShortInlineBrTarget or OperandType.ShortInlineI or OperandType.ShortInlineVar => 1,
+        OperandType.InlineVar => 2,
+        OperandType.InlineI8 or OperandType.InlineR => 8,
+        OperandType.InlineSwitch => 4 + 4 * BitConverter.ToInt32(il, operand),
+        _ => 4,
+    };
 }

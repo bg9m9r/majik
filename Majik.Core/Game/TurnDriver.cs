@@ -115,6 +115,9 @@ public sealed class TurnDriver
     // then simply never active.
     private readonly Majik.Core.Players.ControlPlayerRegistry? _controlRegistry;
 
+    /// <summary>The rules of the game's start (<see cref="Game.Start"/>).</summary>
+    private readonly StartRules _startRules;
+
     public TurnDriver(
         IReadOnlyList<Player> players,
         IReadOnlyDictionary<Player, IPlayerAgent> agents,
@@ -134,9 +137,13 @@ public sealed class TurnDriver
         Func<GameContext, bool>? isPassOnlyDeadWindow = null,
         Func<DateTime>? clock = null,
         Majik.Core.Players.ControlPlayerRegistry? controlRegistry = null,
-        TurnState? turnState = null)
+        TurnState? turnState = null,
+        StartRules? startRules = null)
     {
         TurnState = turnState ?? new TurnState();
+        // The game's own (Game.Start); a driver over services assembled by
+        // hand has no game, so the rules follow its player list.
+        _startRules = startRules ?? StartRules.For(players.Count);
         _controlRegistry = controlRegistry;
         _autoPassPrefsProvider = autoPassPrefsProvider;
         _isPassOnlyDeadWindow = isPassOnlyDeadWindow;
@@ -509,11 +516,15 @@ public sealed class TurnDriver
         if (GameIsOver()) return;
 
         SetPhase(StepStateType.Draw);
+        // CR 103.8a — in a two-player game the player who plays first skips
+        // the draw step of their first turn, which is turn 1. CR 103.8c — in
+        // a multiplayer game nobody does. Which applies is the game's start
+        // rules, not a player count taken here.
+        var skippedAtStart = turnNumber == 1 && _startRules.StartingPlayerSkipsFirstDraw;
         // CR 117.5 / 614.12 — "Skip your draw step" replacement effects
         // (Necropotence, Yawgmoth's Bargain, etc.) are consulted via
-        // SkipDrawRegistry. Turn 1 already skips by convention; on any
-        // later turn we honour an active skip-draw predicate.
-        if (turnNumber > 1 && !SkipDrawRegistry.ShouldSkipDraw(activePlayer))
+        // SkipDrawRegistry.
+        if (!skippedAtStart && !SkipDrawRegistry.ShouldSkipDraw(activePlayer))
         {
             await DrawStepDrawAsync(activePlayer, ct);
         }

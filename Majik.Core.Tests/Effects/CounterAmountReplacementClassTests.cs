@@ -8,6 +8,7 @@ using Majik.Core.Players;
 using Majik.Core.Services;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Effects;
 
@@ -18,6 +19,8 @@ namespace Majik.Core.Tests.Effects;
 /// </summary>
 public sealed class CounterAmountReplacementClassTests
 {
+    private readonly TestGame _game = new();
+
     /// <summary>Implemented cards whose text changes a number of counters, and
     /// the factory that registers each one's replacement.</summary>
     private static readonly Dictionary<string, string> Inventory = new(StringComparer.Ordinal)
@@ -86,9 +89,10 @@ public sealed class CounterAmountReplacementClassTests
     [InlineData(1, 3)]    // 1 * 2 + 1
     public void PlayerCounters_TheAffectedPlayerOrdersTheReplacements(int? answer, int expected)
     {
-        var alice = new Player("Alice", 20);
-        var bus = new ReplacementBus();
+        var alice = _game.Alice;
+        var bus = _game.Services.Replacements;
         var asked = new List<(Player Player, IReadOnlyList<string> Orders)>();
+        bus.OrderChooser = null; // the null case has no chooser at all
         if (answer is { } pick) bus.OrderChooser = (p, orders) => { asked.Add((p, orders)); return pick; };
         var source = OnBattlefield(alice);
         bus.Register<PlayerCounterAddIntent>(new ConditionalCounterAmountReplacement<PlayerCounterAddIntent>(
@@ -115,8 +119,8 @@ public sealed class CounterAmountReplacementClassTests
     [Fact]
     public void ManyReplacements_StillListEveryDistinctResult()
     {
-        var alice = new Player("Alice", 20);
-        var bus = new ReplacementBus();
+        var alice = _game.Alice;
+        var bus = _game.Services.Replacements;
         var source = OnBattlefield(alice);
         foreach (var change in Enumerable.Repeat(CounterAmountChange.PlusOne, 4)
                      .Concat(Enumerable.Repeat(CounterAmountChange.Twice, 3)))
@@ -132,14 +136,8 @@ public sealed class CounterAmountReplacementClassTests
         results.Min().Should().Be(12, "1 * 8 + 4: every doubling first");
     }
 
-    private static ICard OnBattlefield(Player owner)
-    {
-        var card = new Majik.Core.Cards.Enchantment("Source", "{0}");
-        card.SetOwner(owner);
-        card.SetController(owner);
-        card.SetZone(ZoneType.Battlefield);
-        return card;
-    }
+    private ICard OnBattlefield(Player owner) =>
+        _game.Place(owner, new Majik.Core.Cards.Enchantment("Source", "{0}"));
 
     private static bool DerivesFromTheSharedShape(Type type)
     {

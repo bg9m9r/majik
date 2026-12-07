@@ -3,6 +3,7 @@ using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 using Creature = Majik.Core.Cards.Creature;
 
 namespace Majik.Core.Tests.Effects;
@@ -17,16 +18,12 @@ namespace Majik.Core.Tests.Effects;
 /// </summary>
 public class KeywordGatedAnthemEffectTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
-    private Creature Creature(string name, int p, int t, Player ctrl, ContinuousEffectsService svc)
-    {
-        var c = new Creature(name, "1G", p, t) { Owner = ctrl, Controller = ctrl, ActiveEffects = svc };
-        c.SetZone(ZoneType.Battlefield);
-        ctrl.Zones.Battlefield.AddCard(c);
-        return c;
-    }
+    private Creature Creature(string name, int p, int t, Player ctrl) =>
+        _game.Place(ctrl, new Creature(name, "1G", p, t));
 
     private static LordStaticEffect FlyingAnthem(Creature source) =>
         new(source: source, matchingKeyword: "Flying", power: 1, toughness: 1,
@@ -35,14 +32,14 @@ public class KeywordGatedAnthemEffectTests
     [Fact]
     public void PumpsControllerFlyer_NotGroundCreature()
     {
-        var svc = new ContinuousEffectsService();
-        var lord = Creature("Lord", 2, 2, _alice, svc);
+        var svc = _game.Services.Effects;
+        var lord = Creature("Lord", 2, 2, _alice);
         lord.AddAbility(new Majik.Core.Abilities.KeywordAbility("Flying", lord, _alice));
 
-        var flyer = Creature("Flyer", 1, 1, _alice, svc);
+        var flyer = Creature("Flyer", 1, 1, _alice);
         flyer.AddAbility(new Majik.Core.Abilities.KeywordAbility("Flying", flyer, _alice));
 
-        var grounder = Creature("Grounder", 1, 1, _alice, svc);
+        var grounder = Creature("Grounder", 1, 1, _alice);
 
         svc.Register(FlyingAnthem(lord));
 
@@ -55,11 +52,11 @@ public class KeywordGatedAnthemEffectTests
     [Fact]
     public void DoesNotPumpOpponentFlyer()
     {
-        var svc = new ContinuousEffectsService();
-        var lord = Creature("Lord", 2, 2, _alice, svc);
+        var svc = _game.Services.Effects;
+        var lord = Creature("Lord", 2, 2, _alice);
         lord.AddAbility(new Majik.Core.Abilities.KeywordAbility("Flying", lord, _alice));
 
-        var bobFlyer = Creature("BobFlyer", 1, 1, _bob, svc);
+        var bobFlyer = Creature("BobFlyer", 1, 1, _bob);
         bobFlyer.AddAbility(new Majik.Core.Abilities.KeywordAbility("Flying", bobFlyer, _bob));
 
         svc.Register(FlyingAnthem(lord));
@@ -71,11 +68,11 @@ public class KeywordGatedAnthemEffectTests
     [Fact]
     public void GrantingFlyingToGroundCreature_StartsPumpingIt_LiveReevaluation()
     {
-        var svc = new ContinuousEffectsService();
-        var lord = Creature("Lord", 2, 2, _alice, svc);
+        var svc = _game.Services.Effects;
+        var lord = Creature("Lord", 2, 2, _alice);
         lord.AddAbility(new Majik.Core.Abilities.KeywordAbility("Flying", lord, _alice));
 
-        var grounder = Creature("Grounder", 1, 1, _alice, svc);
+        var grounder = Creature("Grounder", 1, 1, _alice);
         svc.Register(FlyingAnthem(lord));
 
         // Initially grounded → not pumped.
@@ -92,8 +89,8 @@ public class KeywordGatedAnthemEffectTests
     [Fact]
     public void OtherClause_LordDoesNotPumpItselfViaOwnEffect()
     {
-        var svc = new ContinuousEffectsService();
-        var lord = Creature("Lord", 2, 2, _alice, svc);
+        var svc = _game.Services.Effects;
+        var lord = Creature("Lord", 2, 2, _alice);
         lord.AddAbility(new Majik.Core.Abilities.KeywordAbility("Flying", lord, _alice));
 
         svc.Register(FlyingAnthem(lord));
@@ -106,10 +103,10 @@ public class KeywordGatedAnthemEffectTests
     [Fact]
     public void TwoFlyingLords_EachPumpsTheOther_NeitherPumpsItself()
     {
-        var svc = new ContinuousEffectsService();
-        var lordA = Creature("LordA", 2, 2, _alice, svc);
+        var svc = _game.Services.Effects;
+        var lordA = Creature("LordA", 2, 2, _alice);
         lordA.AddAbility(new Majik.Core.Abilities.KeywordAbility("Flying", lordA, _alice));
-        var lordB = Creature("LordB", 2, 2, _alice, svc);
+        var lordB = Creature("LordB", 2, 2, _alice);
         lordB.AddAbility(new Majik.Core.Abilities.KeywordAbility("Flying", lordB, _alice));
 
         svc.Register(FlyingAnthem(lordA));
@@ -125,16 +122,16 @@ public class KeywordGatedAnthemEffectTests
     [Fact]
     public void LiftsWhenSourceLeavesBattlefield()
     {
-        var svc = new ContinuousEffectsService();
-        var lord = Creature("Lord", 2, 2, _alice, svc);
+        var svc = _game.Services.Effects;
+        var lord = Creature("Lord", 2, 2, _alice);
         lord.AddAbility(new Majik.Core.Abilities.KeywordAbility("Flying", lord, _alice));
-        var flyer = Creature("Flyer", 1, 1, _alice, svc);
+        var flyer = Creature("Flyer", 1, 1, _alice);
         flyer.AddAbility(new Majik.Core.Abilities.KeywordAbility("Flying", flyer, _alice));
 
         svc.Register(FlyingAnthem(lord));
         flyer.Power.Should().Be(2);
 
-        lord.SetZone(ZoneType.Graveyard);
+        _game.Services.Zones.MoveCard(lord, ZoneType.Battlefield, ZoneType.Graveyard);
         flyer.Power.Should().Be(1);
         flyer.Toughness.Should().Be(1);
     }

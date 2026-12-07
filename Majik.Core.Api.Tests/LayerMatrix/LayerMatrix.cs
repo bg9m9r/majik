@@ -50,8 +50,6 @@ internal static class LayerIssues
     public const int LiveTimestamps = 4646;
     /// <summary>Colossus Hammer gives +10/+0, not the printed +10/+10.</summary>
     public const int ColossusHammerToughness = 4647;
-    /// <summary>Malevolent Whispers grants no haste.</summary>
-    public const int WhispersNoHaste = 4648;
 }
 
 internal static class Look

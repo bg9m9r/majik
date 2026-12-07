@@ -5,6 +5,7 @@ using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Effects;
 
@@ -17,25 +18,19 @@ namespace Majik.Core.Tests.Effects;
 [Trait("Color", "M")]
 public class EmblemAnthemEffectTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
-    private Creature MakeNinja(Player controller, ContinuousEffectsService svc)
-    {
-        var ninja = new Creature("Ninja Bear", "{1}{U}", 2, 2,
-            subtypes: new[] { CardSubtype.Ninja });
-        ninja.SetOwner(controller); ninja.SetController(controller);
-        ninja.SetZone(ZoneType.Battlefield);
-        controller.Zones.Battlefield.AddCard(ninja);
-        ninja.ActiveEffects = svc;
-        return ninja;
-    }
+    private Creature MakeNinja(Player controller) =>
+        _game.Place(controller, new Creature("Ninja Bear", "{1}{U}", 2, 2,
+            subtypes: new[] { CardSubtype.Ninja }));
 
     [Fact]
     public void NinjaAnthem_BoostsControllersNinjas_ByOnePlusOne()
     {
-        var svc = new ContinuousEffectsService();
-        var ninja = MakeNinja(_alice, svc);
+        var svc = _game.Services.Effects;
+        var ninja = MakeNinja(_alice);
 
         ninja.GetPower().Should().Be(2);
         ninja.GetToughness().Should().Be(2);
@@ -59,9 +54,9 @@ public class EmblemAnthemEffectTests
     [Fact]
     public void NinjaAnthem_DoesNotBoostOpponentsNinjas()
     {
-        var svc = new ContinuousEffectsService();
-        var aliceNinja = MakeNinja(_alice, svc);
-        var bobNinja = MakeNinja(_bob, svc);
+        var svc = _game.Services.Effects;
+        var aliceNinja = MakeNinja(_alice);
+        var bobNinja = MakeNinja(_bob);
 
         svc.Register(new EmblemAnthemEffect(_alice, CardSubtype.Ninja, 1, 1));
 
@@ -72,12 +67,8 @@ public class EmblemAnthemEffectTests
     [Fact]
     public void NinjaAnthem_DoesNotBoostNonNinjaCreatures()
     {
-        var svc = new ContinuousEffectsService();
-        var bear = new Creature("Plain Bear", "{1}{G}", 2, 2);
-        bear.SetOwner(_alice); bear.SetController(_alice);
-        bear.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(bear);
-        bear.ActiveEffects = svc;
+        var svc = _game.Services.Effects;
+        var bear = _game.Place(_alice, new Creature("Plain Bear", "{1}{G}", 2, 2));
 
         svc.Register(new EmblemAnthemEffect(_alice, CardSubtype.Ninja, 1, 1));
 
@@ -87,8 +78,8 @@ public class EmblemAnthemEffectTests
     [Fact]
     public void NinjaAnthem_StacksWithMultipleEmblems()
     {
-        var svc = new ContinuousEffectsService();
-        var ninja = MakeNinja(_alice, svc);
+        var svc = _game.Services.Effects;
+        var ninja = MakeNinja(_alice);
 
         // Two +1 activations ⇒ two emblems ⇒ two anthems ⇒ +2/+2.
         svc.Register(new EmblemAnthemEffect(_alice, CardSubtype.Ninja, 1, 1));

@@ -87,8 +87,9 @@ public static class SpellTemplateCoverage
         if (full is null) return "";
         var words = WordSpan.Matches(text).Select(m => (m.Index, m.Length, m.Value)).ToArray();
         var n = words.Length;
-        string Join(int from, int to, int skip = -1) =>
-            string.Join(' ', Enumerable.Range(from, to - from).Where(i => i != skip).Select(i => words[i].Value));
+        // The words [from, to) without the run [skipFrom, skipTo).
+        string Join(int from, int to, int skipFrom = -1, int skipTo = -1) =>
+            string.Join(' ', Enumerable.Range(from, to - from).Where(i => i < skipFrom || i >= skipTo).Select(i => words[i].Value));
         bool Keeps(string candidate)
         {
             IReadOnlyDictionary<string, string>? p;
@@ -106,12 +107,23 @@ public static class SpellTemplateCoverage
 
         var accounted = new bool[n];
         for (var i = lo; i < hi; i++) accounted[i] = true;
-        // Inside the span, a word the template matches without using (an
-        // optional group it does not read: PumpCreature's "and gains flying")
-        // is dropped text too. Words whose removal leaves the parameters
-        // unchanged are not accounted for.
+        // Inside the span, words the template matches without using (an
+        // optional group it does not read) are dropped text too: a run of
+        // words whose removal leaves the parameters unchanged is not accounted
+        // for. Runs, longest first, and not single words only: an optional
+        // group of several words ("and gains hexproof", "you control",
+        // "up to two") cannot be found one word at a time, because the
+        // pattern needs all of its words or none (#4730: Blossoming Defense
+        // bound as a +2/+2 pump with no hexproof and no "you control").
         for (var i = lo + 1; i < hi - 1; i++)
-            if (!Filler.IsMatch(words[i].Value) && Keeps(Join(lo, hi, skip: i))) accounted[i] = false;
+            for (var j = hi - 1; j > i; j--)
+            {
+                if (Enumerable.Range(i, j - i).All(k => Filler.IsMatch(words[k].Value))) continue;
+                if (!Keeps(Join(lo, hi, i, j))) continue;
+                for (var k = i; k < j; k++) accounted[k] = false;
+                i = j - 1;
+                break;
+            }
 
         // Text the cast path binds by itself, labels, and text the template
         // implements without matching it.
@@ -148,10 +160,20 @@ public static class SpellTemplateCoverage
     private static readonly Regex AbilityWordLabel = new(
         @"(?:^|(?<=[.)]\s))[A-Z][a-z]+(?:\s[a-z]+)?\s—", RegexOptions.Compiled);
 
+    /// <summary>
+    /// "sacrifices a creature of their choice": wording with no rules meaning
+    /// of its own. The player who sacrifices is the one who chooses what
+    /// (CR 701.21a: a player sacrifices a permanent they control), with or
+    /// without these words.
+    /// </summary>
+    private static readonly Regex OfTheirChoice = new(
+        @"(?<=\bsacrifices?\s+(?:a|an|\w+)\s+[\w\s-]+?)\bof\s+their\s+choice\b", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
     private static IEnumerable<Regex> Exempt(ISpellTemplate template)
     {
         yield return KeywordLine;
         yield return AbilityWordLabel;
+        yield return OfTheirChoice;
         foreach (var r in template.ImpliedText) yield return r;
     }
 }

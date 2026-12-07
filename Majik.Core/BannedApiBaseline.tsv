@@ -518,7 +518,6 @@ class test: Artifact	CardData/Factories/GoldveinPickFactory.cs	1
 ICard.HasType(CardType)	CardData/Factories/GolgariGraveTrollFactory.cs	1
 Card.ZoneChangeCount	CardData/Factories/GoryosVengeanceFactory.cs	2
 class test: Creature	CardData/Factories/GoryosVengeanceFactory.cs	2
-ICard.HasType(CardType)	CardData/Factories/GrappleWithThePastFactory.cs	2
 Card.HasType(CardType)	CardData/Factories/GraspingDunesFactory.cs	1
 class test: Creature	CardData/Factories/GratuitousViolenceFactory.cs	1
 class test: Creature	CardData/Factories/GraveScrabblerFactory.cs	4
@@ -1392,6 +1391,7 @@ Card.HasType(CardType)	CardData/SpellTemplates/Templates/Bespoke/ConvergeExileTe
 ICard.HasSubtype(CardSubtype)	CardData/SpellTemplates/Templates/Bespoke/DazzlingDenialTemplate.cs	1
 Card.HasType(CardType)	CardData/SpellTemplates/Templates/Bespoke/GleefulDemolitionTemplate.cs	1
 ICard.HasType(CardType)	CardData/SpellTemplates/Templates/Bespoke/GleefulDemolitionTemplate.cs	1
+ICard.HasType(CardType)	CardData/SpellTemplates/Templates/Bespoke/GrappleWithThePastPatternTemplate.cs	2
 ICard.HasSubtype(CardSubtype)	CardData/SpellTemplates/Templates/Bespoke/HandChoice.cs	1
 ICard.HasType(CardType)	CardData/SpellTemplates/Templates/Bespoke/HandChoice.cs	1
 Card.HasType(CardType)	CardData/SpellTemplates/Templates/Bespoke/InquisitionOfKozilekPatternTemplate.cs	1
@@ -1436,7 +1436,6 @@ Creature.BaseToughness	CardData/SpellTemplates/Templates/Tokens/PopulateTemplate
 class test: Creature	CardData/SpellTemplates/Templates/Tokens/PopulateTemplate.cs	1
 Card.ZoneChangeCount	Cards/HandReveals.cs	1
 ConditionalWeakTable keyed by a card	Cards/HandReveals.cs	1
-class test: Creature	Combat/CombatFlow.cs	1
 Card.ZoneChangeCount	Effects/ContinuousEffect.cs	7
 ConditionalWeakTable keyed by a card	Effects/ContinuousEffectsService.cs	1
 new Stack	Game/GameDriver.cs	1

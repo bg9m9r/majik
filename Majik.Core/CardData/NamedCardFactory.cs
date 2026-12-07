@@ -20,7 +20,7 @@ namespace Majik.Core.CardData;
 ///
 /// The bulk of the dispatch table is generated at compile time by
 /// <c>Majik.Core.SourceGen.NamedCardFactoryGenerator</c>, which scans
-/// every class annotated with <see cref="Factories.CardNameAttribute"/>
+/// every class annotated with <see cref="CardNameAttribute"/>
 /// and emits a partial <c>CreateGenerated</c> method on this class.
 /// Adding a new named-card factory is therefore "drop a file with
 /// <c>[CardName("...")]</c>" — no edits to this file required.

@@ -1,11 +1,12 @@
 using System.Text.RegularExpressions;
 using Majik.Core.Abilities;
-using Majik.Core.CardData.Factories;
 using Majik.Core.CardData.SpellTemplates;
 using Majik.Core.Cards;
+using Majik.Core.Cards.Types;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.SpellTemplates.Templates.Bespoke;
 
@@ -60,7 +61,77 @@ public sealed class GrappleWithThePastPatternTemplate : ISpellTemplate
                 "or land card from your graveyard to your hand.",
                 // The registered agent drives the "you may" decision via
                 // ChooseFromPileAsync (no test selector at the live cast).
-                ctx => GrappleWithThePastFactory.MillThreeThenMayReturnAsync(
-                    caster, returnSelector: null, ctx)),
+                ctx => MillThenMayReturnAsync(caster, MillCount, returnSelector: null, ctx)),
         });
+
+    /// <summary>Cards the pattern mills (its printed "mill three").</summary>
+    public const int MillCount = 3;
+
+    /// <summary>
+    /// Mill <paramref name="millCount"/> cards from <paramref name="controller"/>'s
+    /// library, then the controller may return one creature card or land card
+    /// from the whole graveyard (the milled cards included) to hand. A
+    /// <paramref name="returnSelector"/> decides when given; otherwise the
+    /// controller's seat is asked. Null is a legal decline.
+    /// </summary>
+    public static async ValueTask MillThenMayReturnAsync(
+        Player controller,
+        int millCount,
+        Func<IReadOnlyList<ICard>, ICard?>? returnSelector,
+        ResolutionContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(controller);
+
+        // CR 701.13 — mill (put the top cards of your library into your
+        // graveyard). Fewer than that → mill whatever is there; no loss is
+        // triggered directly (the empty-library loss is the CR 704.5b
+        // draw-step SBA, not a mill).
+        Majik.Core.Keywords.MillAction.Apply(controller, millCount);
+
+        // CR 110.1 — "a creature or land card": only the Creature and Land card
+        // types are eligible from the whole graveyard (a creature land
+        // qualifies via either type). The just-milled cards are now in the
+        // graveyard and are themselves eligible.
+        var candidates = controller.Zones.Graveyard.GetCards()
+            .Where(IsEligibleReturn)
+            .ToList();
+        if (candidates.Count == 0) return;
+
+        // "you may" (CR 117.x) — selector override (tests) or the registered
+        // agent. The upside Reanimate intent makes the default agent accept
+        // and pick the first candidate; an agentless path mirrors that.
+        ICard? pick;
+        if (returnSelector != null)
+        {
+            pick = returnSelector(candidates);
+        }
+        else
+        {
+            var agent = ctx.AgentFor(controller);
+            pick = agent != null
+                ? await agent.ChooseFromPileAsync(
+                    chooser: controller,
+                    candidates: candidates,
+                    pileLabel: "a creature or land card in your graveyard",
+                    intent: BotIntent.Reanimate)
+                    .ConfigureAwait(false)
+                : candidates[0];
+        }
+
+        // Decline (null) or an out-of-set pick → no-op (CR 117.x).
+        if (pick == null) return;
+        if (!candidates.Contains(pick)) return;
+
+        // Graveyard → hand. Direct-zone mutation mirrors the Overlord of the
+        // Balemurk graveyard→hand return idiom at this resolution path.
+        controller.Zones.Graveyard.RemoveCard(pick);
+        controller.Zones.Hand.AddCard(pick);
+        pick.SetZone(ZoneType.Hand);
+    }
+
+    /// <summary>A creature card or a land card (CR 110.1): what the pattern may
+    /// return.</summary>
+    public static bool IsEligibleReturn(ICard card) =>
+        card != null &&
+        (card.HasType(CardType.Creature) || card.HasType(CardType.Land));
 }
