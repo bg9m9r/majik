@@ -743,9 +743,9 @@ public class Player
     /// <summary>
     /// Slot-level mana provenance — one entry per colored floating unit a
     /// provenance-stamped source added (CR 106.4). Read-only view; mirrors the
-    /// colored buckets of <see cref="ManaPool"/>. Consumed FIFO-by-color by
-    /// <see cref="Majik.Core.Costs.ManaPaymentResolver"/> on spend; cleared
-    /// when the pool empties (CR 500.4).
+    /// colored buckets of <see cref="ManaPool"/>. Consumed on spend by
+    /// <see cref="PayManaUnderSpendContext"/>; cleared when the pool empties
+    /// (CR 500.4).
     /// </summary>
     public IReadOnlyList<Mana.ManaProvenanceSlot> ManaProvenance => _manaProvenance;
 
@@ -777,57 +777,9 @@ public class Player
         return removed;
     }
 
-    /// <summary>
-    /// Consume up to <paramref name="count"/> provenance slots of
-    /// <paramref name="color"/> (FIFO, any source), firing each slot's
-    /// <see cref="Mana.ManaProvenanceSlot.OnSpent"/> reaction with
-    /// <paramref name="spentOn"/>. Called by
-    /// <see cref="Majik.Core.Costs.ManaPaymentResolver"/> after a payment to
-    /// report exactly which tagged units paid the cost (CR 106.4 / 702.10).
-    /// Returns the number of slots consumed.
-    /// </summary>
-    public int ConsumeProvenanceSlotsOnSpend(
-        ValueObjects.ManaColor color,
-        int count,
-        Cards.ICard? spentOn)
-    {
-        // CR 106.4 — a restricted slot may only be CONSUMED to pay a spend its
-        // restriction permits. The resolver's payment gate already guaranteed
-        // the cost is payable from the satisfying mana, so here we skip
-        // restricted slots that don't match the spent-on object and consume the
-        // satisfying ones (unrestricted slots always match). This keeps a
-        // creature-only green floating when an instant was paid from an
-        // unrestricted green in the same colored bucket.
-        var spell = spentOn != null ? new Majik.Core.Spells.Spell(spentOn, this) : null;
-
-        var consumed = 0;
-        // Slots with a reaction first (#4384 — CR 106.6: Cavern of Souls' unit
-        // before another source's of the same colour), then the rest; FIFO in
-        // each. Skip slots whose restriction the spend doesn't satisfy (they
-        // stay floating).
-        foreach (var withReaction in new[] { true, false })
-        {
-            for (var i = 0; i < _manaProvenance.Count && consumed < count;)
-            {
-                var slot = _manaProvenance[i];
-                if (slot.Color == color && slot.OnSpent is not null == withReaction && slot.CanSpendOn(spell))
-                {
-                    _manaProvenance.RemoveAt(i);
-                    slot.OnSpent?.Invoke(spentOn);
-                    consumed++;
-                }
-                else
-                {
-                    i++;
-                }
-            }
-        }
-        return consumed;
-    }
-
-    /// <summary>The spend a mana ability's cost is paid under while it is
-    /// being paid (<see cref="PayingManaAbilityCost"/>); null otherwise.</summary>
-    private Mana.ManaSpendContext? _manaAbilityCostSpend;
+    /// <summary>The spend <see cref="PayMana"/> pays under while a cost is
+    /// being paid (<see cref="PayingFor"/>); null otherwise.</summary>
+    private Mana.ManaSpendContext? _costSpend;
 
     /// <summary>
     /// #4094 — CR 106.4, 106.6, 605.3a: while a mana ability's cost is paid,
@@ -838,48 +790,31 @@ public class Player
     /// (<see cref="Abilities.ManaAbility.Activate"/>), so no card's payer has
     /// to know about restrictions.
     /// </summary>
-    internal IDisposable PayingManaAbilityCost(Cards.ICard? source)
+    internal IDisposable PayingManaAbilityCost(Cards.ICard? source) =>
+        PayingFor(Mana.ManaSpendContext.ForAbilityCost(source));
+
+    /// <summary>Until disposed, <see cref="PayMana"/> pays for
+    /// <paramref name="spend"/>: a mana ability's cost, or the additional costs
+    /// of a spell being cast (CR 601.2h).</summary>
+    internal IDisposable PayingFor(Mana.ManaSpendContext spend)
     {
-        var previous = _manaAbilityCostSpend;
-        _manaAbilityCostSpend = Mana.ManaSpendContext.ForAbilityCost(source);
-        return new RestoreManaAbilityCostSpend(this, previous);
+        var previous = _costSpend;
+        _costSpend = spend;
+        return new RestoreCostSpend(this, previous);
     }
 
-    private sealed class RestoreManaAbilityCostSpend(Player player, Mana.ManaSpendContext? previous) : IDisposable
+    private sealed class RestoreCostSpend(Player player, Mana.ManaSpendContext? previous) : IDisposable
     {
-        public void Dispose() => player._manaAbilityCostSpend = previous;
+        public void Dispose() => player._costSpend = previous;
     }
 
     /// <summary>
-    /// Pay mana from the player's mana pool. While a mana ability's cost is
-    /// paid (<see cref="PayingManaAbilityCost"/>), only mana that may be spent
-    /// on that ability pays (CR 106.4).
+    /// Pay mana from the player's mana pool, for the spend of the cost being
+    /// paid (<see cref="PayingFor"/>). Outside one it pays for neither a spell
+    /// nor an ability, so restricted mana does not pay it (CR 106.4, 106.6).
     /// </summary>
-    public bool PayMana(ValueObjects.ManaCost cost)
-    {
-        if (cost == null)
-        {
-            throw new ArgumentNullException(nameof(cost));
-        }
-
-        if (_hasLost)
-        {
-            return false;
-        }
-
-        if (_manaAbilityCostSpend is { } abilitySpend)
-        {
-            return PayManaUnderSpendContext(cost, abilitySpend);
-        }
-
-        var (newPool, success) = _manaPool.Pay(cost);
-        if (success)
-        {
-            _manaPool = newPool;
-        }
-
-        return success;
-    }
+    public bool PayMana(ValueObjects.ManaCost cost) =>
+        PayManaUnderSpendContext(cost, _costSpend ?? Mana.ManaSpendContext.None);
 
     /// <summary>
     /// CR 106.4 — count the floating provenance slots of <paramref name="color"/>
@@ -941,119 +876,43 @@ public class Player
             colorless: CountBlockedSlots(ValueObjects.ManaColor.Colorless, context));
 
     /// <summary>
-    /// CR 106.4 — pay <paramref name="cost"/> honouring spend restrictions under
-    /// <paramref name="context"/>: floating restricted mana the context doesn't
-    /// permit is withheld across the bucketed spend so it can't pay a
-    /// non-matching pip, then restored (still floating, slots intact). After a
-    /// successful spend the satisfying provenance slots are consumed FIFO,
-    /// firing their <see cref="Mana.ManaProvenanceSlot.OnSpent"/> reactions.
-    /// Returns <c>false</c> (and pays nothing) when the spendable remainder
-    /// can't cover the cost. This is the ability-cost analogue of the
-    /// resolver's spell-cast gate.
+    /// CR 106.4, 106.6, 601.2h — pay <paramref name="cost"/> from the pool under
+    /// <paramref name="context"/>. The one place floating mana is spent: which
+    /// units pay is <see cref="Mana.ManaUnitSelection"/>'s choice, and each
+    /// tracked unit spent fires its
+    /// <see cref="Mana.ManaProvenanceSlot.OnSpent"/> reaction with the spell
+    /// being cast (null for any other spend). Returns <c>false</c> (and pays
+    /// nothing) when the mana the context permits can't cover the cost.
     /// </summary>
     public bool PayManaUnderSpendContext(ValueObjects.ManaCost cost, Mana.ManaSpendContext context)
     {
         if (cost == null) throw new ArgumentNullException(nameof(cost));
         if (_hasLost) return false;
 
-        var blockedW = CountBlockedSlots(ValueObjects.ManaColor.White, context);
-        var blockedU = CountBlockedSlots(ValueObjects.ManaColor.Blue, context);
-        var blockedB = CountBlockedSlots(ValueObjects.ManaColor.Black, context);
-        var blockedR = CountBlockedSlots(ValueObjects.ManaColor.Red, context);
-        var blockedG = CountBlockedSlots(ValueObjects.ManaColor.Green, context);
-        var blockedC = CountBlockedSlots(ValueObjects.ManaColor.Colorless, context);
-        var hasBlocked = blockedW + blockedU + blockedB + blockedR + blockedG + blockedC > 0;
-
-        // Snapshot the pre-spend pool so we can derive per-color spent counts
-        // (the multiplicity of each color consumed) to consume matching slots.
-        var poolBefore = _manaPool;
-
-        if (hasBlocked)
-        {
-            WithholdColoredMana(blockedW, blockedU, blockedB, blockedR, blockedG, colorless: blockedC);
-        }
-        var (newPool, success) = _manaPool.Pay(cost);
-        if (success)
-        {
-            _manaPool = newPool;
-        }
-        if (hasBlocked)
-        {
-            RestoreColoredMana(blockedW, blockedU, blockedB, blockedR, blockedG, colorless: blockedC);
-        }
-        if (!success)
+        if (Mana.ManaUnitSelection.Select(_manaPool, _manaProvenance, cost, context) is not { } selection)
         {
             return false;
         }
 
-        // CR 106.4 — consume the satisfying provenance slots by the per-color
-        // delta (colored pips + colored mana spent on generic). The withheld
-        // restricted mana was held back across the spend, so the delta only ever
-        // covers spendable mana; a satisfying restricted slot whose unit paid the
-        // cost fires its OnSpent reaction here.
-        ConsumeSlotsForSpend(ValueObjects.ManaColor.White, poolBefore.White - _manaPool.White, context);
-        ConsumeSlotsForSpend(ValueObjects.ManaColor.Blue, poolBefore.Blue - _manaPool.Blue, context);
-        ConsumeSlotsForSpend(ValueObjects.ManaColor.Black, poolBefore.Black - _manaPool.Black, context);
-        ConsumeSlotsForSpend(ValueObjects.ManaColor.Red, poolBefore.Red - _manaPool.Red, context);
-        ConsumeSlotsForSpend(ValueObjects.ManaColor.Green, poolBefore.Green - _manaPool.Green, context);
-        ConsumeSlotsForSpend(ValueObjects.ManaColor.Colorless, poolBefore.Colorless - _manaPool.Colorless, context);
-
+        _manaPool = selection.Pool;
+        foreach (var slot in selection.Spent)
+        {
+            _manaProvenance.Remove(slot);
+            slot.OnSpent?.Invoke(context.Spell?.Card);
+        }
         return true;
     }
 
     /// <summary>
-    /// CR 106.4 — consume up to <paramref name="count"/> provenance slots of
-    /// <paramref name="color"/> (FIFO) that the <paramref name="context"/>
-    /// permits, firing each slot's <see cref="Mana.ManaProvenanceSlot.OnSpent"/>
-    /// reaction with the spent-on card (the ability source for an ability spend,
-    /// the cast card for a spell spend). Restricted slots the context doesn't
-    /// permit are skipped (they stay floating). No-op for a non-positive count.
-    /// </summary>
-    private void ConsumeSlotsForSpend(ValueObjects.ManaColor color, int count, Mana.ManaSpendContext context)
-    {
-        if (count <= 0) return;
-        var spentOn = context.IsAbilitySpend ? context.AbilitySource : context.Spell?.Card;
-        var consumed = 0;
-        for (var i = 0; i < _manaProvenance.Count && consumed < count;)
-        {
-            var slot = _manaProvenance[i];
-            if (slot.Color == color && slot.CanSpendOn(context))
-            {
-                _manaProvenance.RemoveAt(i);
-                slot.OnSpent?.Invoke(spentOn);
-                consumed++;
-            }
-            else
-            {
-                i++;
-            }
-        }
-    }
-
-    /// <summary>
-    /// CR 106.4 — temporarily remove the given colored mana from the pool
-    /// WITHOUT touching the provenance ledger, so the
-    /// <see cref="Majik.Core.Costs.ManaPaymentResolver"/> can hold back
-    /// spend-restricted mana across a bucketed payment (the pool has no
-    /// per-slot view and would otherwise greedily spend a restricted unit on a
-    /// generic pip). Pair with <see cref="RestoreColoredMana"/> — the withheld
-    /// mana stays floating with its restriction slots intact. Clamped at zero.
+    /// Take mana out of the pool without spending it and without touching the
+    /// provenance ledger: mana that expires or is reversed (CR 500.4, 732.1),
+    /// whose slots the caller removes
+    /// (<see cref="RemoveProvenanceSlots"/>). A payment goes through
+    /// <see cref="PayMana"/>. Clamped at zero.
     /// </summary>
     public void WithholdColoredMana(int white, int blue, int black, int red, int green, int colorless = 0)
     {
         _manaPool = _manaPool.RemoveColored(white, blue, black, red, green, colorless: colorless);
-    }
-
-    /// <summary>
-    /// CR 106.4 — restore mana previously held back by
-    /// <see cref="WithholdColoredMana"/> after a payment, again without
-    /// touching the provenance ledger (the slots were never removed). The
-    /// <paramref name="colorless"/> count restores withheld colorless ({C})
-    /// restricted mana into the Generic bucket (Karn, Legacy Reforged).
-    /// </summary>
-    public void RestoreColoredMana(int white, int blue, int black, int red, int green, int colorless = 0)
-    {
-        _manaPool = _manaPool.AddColored(white, blue, black, red, green, colorless: colorless);
     }
 
     /// <summary>
