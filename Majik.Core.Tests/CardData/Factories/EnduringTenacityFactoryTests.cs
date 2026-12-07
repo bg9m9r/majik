@@ -31,8 +31,8 @@ namespace Majik.Core.Tests.CardData.Factories;
 /// - Identity ({2}{B}{B} Enchantment Creature — Snake Glimmer, 4/3, mono-B).
 /// - Lifegain-drain trigger condition (CR 119.3 / 603.6a): controller's
 ///   strictly-positive deltas only.
-/// - Resolution drains "that much" life from the opponent — amount captured via
-///   the SetPendingGainAmount test hook and via an EventBus subscription.
+/// - Resolution drains "that much" life from the targeted opponent — amount
+///   recorded by the trigger condition, or the SetPendingGainAmount hook.
 /// - Dies → return-to-battlefield + Layer-4 type-strip (CR 603.6c / 701.20 /
 ///   613.1d): after the return it's an enchantment but no longer a creature;
 ///   a subsequent death does not re-return it.
@@ -112,6 +112,7 @@ public class EnduringTenacityFactoryTests : IDisposable
         c.SetZone(ZoneType.Battlefield);
 
         EnduringTenacityFactory.SetPendingGainAmount(c, 3);
+        LifegainTrigger(c).SetChosenTargets([[_bob]]);
 
         ResolveWithGame(LifegainTrigger(c), _alice, _alice, _bob);
 
@@ -125,30 +126,14 @@ public class EnduringTenacityFactoryTests : IDisposable
         _alice.Zones.Battlefield.AddCard(c);
         c.SetZone(ZoneType.Battlefield);
 
-        EnduringTenacityFactory.SetPendingGainAmount(c, 4);
+        var trigger = LifegainTrigger(c);
+        trigger.Condition.Matches(new LifeChangedEvent(_alice, 20, 24), trigger).Should().BeTrue();
+        trigger.SetChosenTargets([[_bob]]);
 
         ResolveWithGame(LifegainTrigger(c), _alice, _alice, _bob);
 
         _bob.LifeTotal.Should().Be(16,
-            "the prod-built lifegain trigger reads opponents from the live context (not inert)");
-    }
-
-    [Fact]
-    public void BusWiring_StampsAmountAutomatically()
-    {
-        var c = EnduringTenacityFactory.Create(
-            _alice, triggers: null, continuousEffects: null, zoneService: null);
-        _alice.Zones.Battlefield.AddCard(c);
-        c.SetZone(ZoneType.Battlefield);
-
-        // The trigger condition takes the "that much" amount from the event it
-        // matches (NewLife - PreviousLife = 5).
-        var lifegain = LifegainTrigger(c);
-        lifegain.Condition.Matches(new LifeChangedEvent(_alice, 20, 25), lifegain);
-
-        ResolveWithGame(LifegainTrigger(c), _alice, _alice, _bob);
-
-        _bob.LifeTotal.Should().Be(15, "target opponent loses 5 — controller gained 5 life");
+            "the prod-built lifegain trigger records the amount (not inert)");
     }
 
     [Fact]
@@ -251,12 +236,6 @@ public class EnduringTenacityFactoryTests : IDisposable
     private static void ResolveWithGame(
         TriggeredAbility trigger, Player controller, params Player[] players)
     {
-        // "Target opponent" (CR 603.3d): the chosen opponent is the first other player.
-        trigger.SetChosenTargets(new object[][]
-        {
-            new object[] { players.First(pl => !ReferenceEquals(pl, controller)) },
-        });
-
         var game = new GameContext(
             self: controller,
             allPlayers: players,

@@ -88,6 +88,10 @@ public sealed class BannedApiBaselineTests
             // chosen as a permanent enters, the CR 616.1 order). No Result, Wait
             // or async void is left.
             ["GetAwaiter().GetResult()"] = 24,
+            // One player of several (#4782): the bot's seven "the opponent"
+            // reads (#4784), the one defender of the turn driver and of the
+            // attack prompt (#4781) and Scavenging Ooze's graveyard pick (#4818).
+            ["one player of several"] = 11,
         },
         // Tests: game construction (#4512) and hand-set zones (#4665). 4.8 to
         // 4.12 lower these.
@@ -237,6 +241,15 @@ public sealed class BannedApiBaselineTests
             .Should().BeEmpty("every card type MJKB03 checks a key against exists in Majik.Core");
         typeof(System.Runtime.CompilerServices.ConditionalWeakTable<,>).FullName
             .Should().Be(Majik.Core.Analyzers.CardKeyedTableAnalyzer.Table);
+    }
+
+    /// <summary>#4782 — the ban finds the player type by metadata name and
+    /// reports nothing when it is missing, so a rename would lift it silently.</summary>
+    [Fact]
+    public void OnePlayerPickAnalyzer_PlayerTypeResolves()
+    {
+        typeof(Majik.Core.Cards.Card).Assembly.GetType(Majik.Core.Analyzers.OnePlayerPickAnalyzer.PlayerType)
+            .Should().Be(typeof(Majik.Core.Players.Player));
     }
 
     /// <summary>#4458 — MJKB07 finds the move event by metadata name and reports

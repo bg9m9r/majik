@@ -21,12 +21,11 @@ namespace Majik.Core.Tests.CardData;
 /// - Identity (name, type Creature, supertype Legendary, subtypes
 ///   Vampire + Knight, P/T 1/3, mana cost, owner/controller).
 /// - NamedCardFactory dispatch.
-/// - Lifelink keyword marker (CR 702.15) — direct + via CombatAbilities.
+/// - No printed lifelink; the {3}{B}{B} ability grants it (CR 702.15).
 /// - Lifegain trigger (CR 119.3 / 603.6a / 603.7): condition matches
 ///   controller's strictly-positive deltas only.
-/// - Resolution drains "that much" life from each opponent — amount
-///   captured via SetPendingGainAmount test hook.
-/// - Event-bus subscription stamps the amount automatically when wired.
+/// - Resolution drains "that much" life from the targeted opponent — amount
+///   recorded by the trigger condition, or the SetPendingGainAmount hook.
 /// - Trigger active only on the battlefield (CR 113.6).
 /// </summary>
 public class VitoThornOfTheDuskRoseTests
@@ -67,7 +66,8 @@ public class VitoThornOfTheDuskRoseTests
         c.HasSubtype(CardSubtype.Cleric).Should().BeTrue();
     }
 
-    // No printed lifelink — Vito only grants it (CR 702.15)
+    // -----------------------------------------------------------------------
+    // No printed lifelink; {3}{B}{B} grants it (CR 702.15)
     // -----------------------------------------------------------------------
 
     [Fact]
@@ -114,62 +114,42 @@ public class VitoThornOfTheDuskRoseTests
     // -----------------------------------------------------------------------
 
     [Fact]
-    public void Vito_ControllerGainsThree_EachOpponentLosesThree()
+    public void Vito_ControllerGainsThree_TargetedOpponentLosesThree()
     {
         var c = VitoThornOfTheDuskRoseFactory.Create(_alice);
 
         _alice.Zones.Battlefield.AddCard(c);
         c.SetZone(ZoneType.Battlefield);
 
-        // Without a bus the amount slot is empty — stamp manually via the
-        // test hook.
+        // The trigger is not fired here — stamp via the test hook.
         VitoThornOfTheDuskRoseFactory.SetPendingGainAmount(c, 3);
 
         var trigger = c.Abilities.OfType<TriggeredAbility>().Single();
+        trigger.SetChosenTargets([[_bob]]);
         ResolveWithGame(trigger, _alice, _alice, _bob);
 
-        _bob.LifeTotal.Should().Be(17, "each opponent loses 3 — 'that much'");
+        _bob.LifeTotal.Should().Be(17, "the targeted opponent loses 3 — 'that much'");
     }
 
     /// <summary>
-    /// PROD-PATH guard (resolver-null bug class) — the routed
-    /// <see cref="NamedCardFactory.Create(string, Player)"/> build drains each
-    /// opponent read off the live <see cref="GameContext"/>. The amount slot is
-    /// stamped via the test hook (the live engine stamps it via the event bus
-    /// it wires when Vito enters).
+    /// The routed <see cref="NamedCardFactory.Create(string, Player)"/> build
+    /// records the amount as its trigger condition matches.
     /// </summary>
     [Fact]
-    public void Vito_DrainsEachOpponent_OnProdBuild()
+    public void Vito_DrainsTheTargetedOpponent_OnProdBuild()
     {
         var c = (Creature)NamedCardFactory.Create("Vito, Thorn of the Dusk Rose", _alice);
 
         _alice.Zones.Battlefield.AddCard(c);
         c.SetZone(ZoneType.Battlefield);
 
-        VitoThornOfTheDuskRoseFactory.SetPendingGainAmount(c, 4);
-
         var trigger = c.Abilities.OfType<TriggeredAbility>().Single();
+        trigger.Condition.Matches(new LifeChangedEvent(_alice, 20, 24), trigger).Should().BeTrue();
+        trigger.SetChosenTargets([[_bob]]);
         ResolveWithGame(trigger, _alice, _alice, _bob);
 
         _bob.LifeTotal.Should().Be(16,
-            "the prod-built lifegain trigger reads opponents from the live context (not inert)");
-    }
-
-    [Fact]
-    public void Vito_BusWiring_StampsAmountAutomatically()
-    {
-        var c = VitoThornOfTheDuskRoseFactory.Create(_alice, triggers: null);
-
-        _alice.Zones.Battlefield.AddCard(c);
-        c.SetZone(ZoneType.Battlefield);
-
-        // The trigger condition takes the "that much" amount from the event it
-        // matches (NewLife - PreviousLife = 5).
-        var trigger = c.Abilities.OfType<TriggeredAbility>().Single();
-        trigger.Condition.Matches(new LifeChangedEvent(_alice, 20, 25), trigger);
-        ResolveWithGame(trigger, _alice, _alice, _bob);
-
-        _bob.LifeTotal.Should().Be(15, "opponent loses 5 — controller gained 5 life");
+            "the prod-built lifegain trigger records the amount (not inert)");
     }
 
     [Fact]
@@ -202,12 +182,6 @@ public class VitoThornOfTheDuskRoseTests
     private static void ResolveWithGame(
         TriggeredAbility trigger, Player controller, params Player[] players)
     {
-        // "Target opponent" (CR 603.3d): the chosen opponent is the first other player.
-        trigger.SetChosenTargets(new object[][]
-        {
-            new object[] { players.First(pl => !ReferenceEquals(pl, controller)) },
-        });
-
         var game = new GameContext(
             self: controller,
             allPlayers: players,
