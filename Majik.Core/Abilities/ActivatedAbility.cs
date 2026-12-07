@@ -73,6 +73,21 @@ public class ActivatedAbility : IActivatedAbility
         return this;
     }
 
+    /// <summary>
+    /// The ability's printed name where it has one ("Crew 2"), for showing it to
+    /// a player. Null: described by whoever shows it. Display only.
+    /// </summary>
+    public string? Label { get; init; }
+
+    /// <summary>
+    /// CR 400.7 — for the object an activation put on the stack, the zone-change
+    /// count its source had once the costs were paid, so an effect on "this
+    /// permanent" can tell the object that activated it from a later one.
+    /// </summary>
+    public int? SourceZoneChangesWhenActivated { get; private set; }
+
+    internal void SetSourceZoneChangesWhenActivated(int? count) => SourceZoneChangesWhenActivated = count;
+
     public Player Controller { get; }
     public DateTime Timestamp { get; }
     public object Source { get; }
@@ -408,6 +423,7 @@ public class ActivatedAbility : IActivatedAbility
             // declarative SPEC carries over (not the per-activation _chosenDamageDivision).
             damageDivision: DamageDivision)
         {
+            Label = Label,
             WouldChangeSourceSomething = WouldChangeSourceSomething,
             RaisedLoyaltyAsCost = RaisedLoyaltyAsCost,
         };
@@ -479,6 +495,7 @@ public class ActivatedAbility : IActivatedAbility
                 // ResolutionContext.DamageDivision instead of an even-split
                 // fallback. Null on a non-divided ability / no-agent path.
                 DamageDivision = _chosenDamageDivision,
+                SourceZoneChangesWhenActivated = SourceZoneChangesWhenActivated,
             };
 
         // Attribute any counter performed during this ability's resolution to

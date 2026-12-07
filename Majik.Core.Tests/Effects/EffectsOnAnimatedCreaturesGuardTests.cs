@@ -291,7 +291,6 @@ public sealed class EffectsOnAnimatedCreaturesGuardTests(ITestOutputHelper outpu
         ["TyvarThePummelerFactory.cs"] = 1,
         ["UndyingMaliceFactory.cs"] = 1,
         ["ValleyFloodcallerFactory.cs"] = 1,
-        ["VehicleCrewEffect.cs"] = 1,
         ["VesperlarkFactory.cs"] = 1,
         ["WarScreecherFactory.cs"] = 2,
         ["WeddingAnnouncementFactory.cs"] = 1,

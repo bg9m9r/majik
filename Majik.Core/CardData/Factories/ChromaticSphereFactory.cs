@@ -88,8 +88,8 @@ public static class ChromaticSphereFactory
         //   (1) Chromatic Sphere is untapped,
         //   (2) Chromatic Sphere is still on the battlefield, AND
         //   (3) the controller can pay {1} from their mana pool.
-        // The additionalCostPayer pays {1} (CR 601.2g-h cost payment),
-        // sacrifices the sphere (CR 701.16), and draws a card — the
+        // The ability pays the declared {1} (CR 601.2g-h cost payment);
+        // the additionalCostPayer then sacrifices the sphere (CR 701.16), and draws a card — the
         // cantrip resolves with the mana ability (CR 605.3, no stack).
         // ----------------------------------------------------------------
         var oneGeneric = ManaCost.Parse("1");
@@ -103,29 +103,24 @@ public static class ChromaticSphereFactory
                 canActivateCheck: () => !sphere.IsTapped
                                         && sphere.Zone == ZoneType.Battlefield
                                         && owner.ManaPool.CanPay(oneGeneric),
-                additionalCostPayer: ManaAbilityCosts.Declared(new ManaAbilityCost(Mana: oneGeneric), payer => PayActivationCostAndCantrip(sphere, owner, payer, oneGeneric))) { CostSacrificesOrDiscards = true, CostSacrificesOnlyItsSource = true });
+                additionalCostPayer: ManaAbilityCosts.Declared(new ManaAbilityCost(Mana: oneGeneric), _ => SacrificeAndCantrip(sphere, owner))) { CostSacrificesOrDiscards = true, CostSacrificesOnlyItsSource = true });
         }
 
         return sphere;
     }
 
     /// <summary>
-    /// Pay the non-{T} portion of the activation cost and resolve the
-    /// cantrip, atomically with mana generation:
+    /// The rest of the activation cost once the ability has paid the {1}, and
+    /// the cantrip, atomically with mana generation:
     /// <list type="number">
-    ///   <item>Pay {1} from the activator's mana pool (CR 601.2h).</item>
     ///   <item>Sacrifice the sphere — battlefield → owner's graveyard
     ///     (CR 701.16). Idempotent against double-execution.</item>
     ///   <item>Draw a card (CR 605.3 — the mana ability's "Draw a card"
     ///     rider resolves immediately, off-stack).</item>
     /// </list>
     /// </summary>
-    private static void PayActivationCostAndCantrip(
-        Artifact sphere, Player owner, Player payer, ManaCost oneGeneric)
+    private static void SacrificeAndCantrip(Artifact sphere, Player owner)
     {
-        // CR 601.2h — pay the {1} activation cost.
-        payer.PayMana(oneGeneric);
-
         // CR 701.16 — sacrifice: controller moves the sphere from the
         // battlefield to its owner's graveyard. Idempotent (the
         // canActivateCheck gate makes a second entry unreachable in

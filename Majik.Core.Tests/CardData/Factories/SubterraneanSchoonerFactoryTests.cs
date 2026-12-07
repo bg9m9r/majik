@@ -2,7 +2,6 @@ using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.CardData;
 using Majik.Core.CardData.Factories;
-using Majik.Core.CardData.Vehicles;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Counters;
@@ -27,7 +26,7 @@ namespace Majik.Core.Tests.CardData.Factories;
 /// - Attack-explore trigger (CR 508.1f / 603.1 / 701.40): the chosen
 ///   creature (the injected crewmate) explores — land → hand (no counter),
 ///   non-land → +1/+1 counter on the CHOSEN creature (not the Vehicle).
-/// - Crew 1 (CR 702.122) drives the existing VehicleCrewEffect machinery.
+/// - Crew is proven in real games (CrewInAGameTests).
 /// </summary>
 public class SubterraneanSchoonerFactoryTests : IDisposable
 {
@@ -52,8 +51,7 @@ public class SubterraneanSchoonerFactoryTests : IDisposable
         c.HasType(CardType.Artifact).Should().BeTrue(
             "Subterranean Schooner is an Artifact (CR 301.1 / 302.1 — Artifact Vehicle)");
         c.HasType(CardType.Creature).Should().BeTrue(
-            "v1 vehicle shell is a Creature so CrewAction can flow P/T through " +
-            "VehicleCrewEffect");
+            "the v1 vehicle shell is a creature (bg9m9r/majik#4056)");
         c.HasSupertype(CardSupertype.Legendary).Should().BeFalse(
             "Subterranean Schooner is not legendary");
         c.HasSubtype(CardSubtype.Vehicle).Should().BeTrue(
@@ -175,70 +173,6 @@ public class SubterraneanSchoonerFactoryTests : IDisposable
         crewmate.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(1);
         _alice.Zones.Graveyard.GetCards().Should().Contain(spell,
             "the agent put the revealed card into the graveyard (CR 701.40c)");
-    }
-
-    // -----------------------------------------------------------------------
-    // Crew 1 (CR 702.122) — drives the existing VehicleCrewEffect machinery.
-    // -----------------------------------------------------------------------
-
-    [Fact]
-    public void SubterraneanSchooner_Crew1_PromotesToCreatureUntilEndOfTurn()
-    {
-        var effects = new ContinuousEffectsService();
-        var schooner = SubterraneanSchoonerFactory.Create(_alice);
-        schooner.ActiveEffects = effects;
-        schooner.HasSummoningSickness = false;
-
-        var crewmate = new Creature("Bird", "{U}", 1, 1)
-        {
-            Owner = _alice,
-            Controller = _alice,
-            HasSummoningSickness = false,
-        };
-
-        var result = CrewAction.Crew(
-            schooner,
-            crewCost: SubterraneanSchoonerFactory.CrewCost,
-            vehiclePower: SubterraneanSchoonerFactory.VehiclePower,
-            vehicleToughness: SubterraneanSchoonerFactory.VehicleToughness,
-            new[] { crewmate },
-            effects);
-
-        result.Success.Should().BeTrue(
-            "1 power is enough to crew 1 (CR 702.122)");
-        crewmate.IsTapped.Should().BeTrue("crewmates tap to crew (CR 702.122)");
-        schooner.Power.Should().Be(3,
-            "VehicleCrewEffect ships base power 3 through Layer 7b");
-        schooner.Toughness.Should().Be(4,
-            "VehicleCrewEffect ships base toughness 4 through Layer 7b");
-    }
-
-    [Fact]
-    public void SubterraneanSchooner_Crew1_InsufficientPower_Fails()
-    {
-        var effects = new ContinuousEffectsService();
-        var schooner = SubterraneanSchoonerFactory.Create(_alice);
-        schooner.ActiveEffects = effects;
-
-        var crewmate = new Creature("Wall", "{U}", 0, 4)
-        {
-            Owner = _alice,
-            Controller = _alice,
-            HasSummoningSickness = false,
-        };
-
-        var result = CrewAction.Crew(
-            schooner,
-            crewCost: SubterraneanSchoonerFactory.CrewCost,
-            vehiclePower: SubterraneanSchoonerFactory.VehiclePower,
-            vehicleToughness: SubterraneanSchoonerFactory.VehicleToughness,
-            new[] { crewmate },
-            effects);
-
-        result.Success.Should().BeFalse(
-            "0 < 1 — crew cost not met (CR 702.122)");
-        crewmate.IsTapped.Should().BeFalse(
-            "failed crew does not tap any creature (atomic cost — CR 117.7a)");
     }
 
     private static void ExecuteAttack(Creature schooner)

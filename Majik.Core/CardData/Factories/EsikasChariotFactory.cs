@@ -23,9 +23,7 @@ namespace Majik.Core.CardData.Factories;
 /// - Shell: <see cref="Creature"/> with <see cref="CardType.Artifact"/>
 ///   additively stamped (CR 301.1 / 302.1 — the "Artifact Vehicle"
 ///   multi-type pattern; vehicles are modelled as Creature shells with
-///   <c>BasePower</c>/<c>BaseToughness</c> = 4/4 so <see cref="CardData.Vehicles.CrewAction"/>
-///   can register a one-turn <see cref="Majik.Core.Effects.VehicleCrewEffect"/>
-///   that ships the 4/4 into the working <see cref="Majik.Core.Effects.CreatureCharacteristics"/>).
+///   <c>BasePower</c>/<c>BaseToughness</c> = 4/4).
 ///   Legendary supertype + Vehicle subtype attached.
 /// - <b>ETB trigger</b> (CR 603.1 / 603.6a): "When Esika's Chariot enters,
 ///   create two 2/2 green Cat creature tokens." Wired via
@@ -43,11 +41,9 @@ namespace Majik.Core.CardData.Factories;
 ///   (deterministic auto-pick on the single-arg dispatcher path; production
 ///   callers supply a <c>Func&lt;Player, Creature?&gt;</c> picker to scope
 ///   to "target token you control").
-/// - <b>Crew 4</b> (CR 702.122): surfaced via <see cref="CrewCost"/> so
-///   callers route through <see cref="CardData.Vehicles.CrewAction.Crew"/>.
-///   Crew is structural data on this factory (no activated ability surface
-///   yet — the engine's <c>CrewAction</c> is invoked directly by tests /
-///   bots, same shape as the rest of the vehicle MVP).
+/// - <b>Crew 4</b> (CR 702.122): <see cref="CrewCost"/>, paid through the
+///   activated ability <see cref="Majik.Core.Keywords.CrewAndSaddle"/> adds
+///   from the printed keyword line (<c>KeywordBinder</c>).
 ///
 /// ## Targeting (CR 115.1)
 /// - <b>"copy of TARGET token you control"</b>: the attack trigger declares
@@ -71,7 +67,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="Creature"/>, so non-battlefield zone inspections see a
 ///   "creature card" type that the printed face doesn't have until
 ///   crewed. This is the same v1 simplification used by every other
-///   Vehicle modelled today (see <see cref="CardData.Vehicles.CrewActionTests"/>).
+///   Vehicle modelled today (bg9m9r/majik#4056).
 /// </summary>
 [CardName("Esika's Chariot")]
 public static class EsikasChariotFactory
@@ -294,6 +290,7 @@ public static class EsikasChariotFactory
         var spec = new TokenFactory.TokenSpec(
             Name: target.Name,
             DefinedPowerToughness: target.CharacteristicPowerToughness,
+            OwnModifier: target.PowerToughnessModifier,
             Power: target.BasePower,
             Toughness: target.BaseToughness,
             Subtypes: target.Subtypes.ToList(),

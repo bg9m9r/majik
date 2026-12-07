@@ -170,6 +170,7 @@ public sealed class MutableFieldTripwireTests
             // ── auto-property backing fields (normalized) ────────────────────
             "BlitzWasPaid",             // COPIED (BlitzWasPaid = src.BlitzWasPaid)
             "_definedPowerToughness",       // SHARED-IMMUT (CR 604.3 definition; its evaluators capture no game state, #4432)
+            "_powerToughnessModifier",      // SHARED-IMMUT (CR 613.4c definition; its evaluators capture no game state, #4476)
             "CanAttackAsThoughItDidntHaveDefenderThisTurn", // COPIED (= src.CanAttackAsThoughItDidntHaveDefenderThisTurn)
             "EvokeWasPaid",             // COPIED (EvokeWasPaid = src.EvokeWasPaid)
             "IsCommander",              // COPIED (IsCommander = src.IsCommander)

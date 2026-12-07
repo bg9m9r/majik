@@ -33,14 +33,14 @@ public sealed class BannedApiBaselineTests
         ["Player.LoseLife(int)"] = 102,
         ["Player.LifeTotal.set"] = 3,
         // Tap and untap
-        ["Permanent.Tap()"] = 121,
+        ["Permanent.Tap()"] = 111,
         ["Permanent.Untap()"] = 35,
         // Printed power and toughness
         ["Creature.BasePower"] = 25,
         ["Creature.BaseToughness"] = 20,
         // Printed types
-        ["ICard.HasType(CardType)"] = 1097,
-        ["Card.HasType(CardType)"] = 551,
+        ["ICard.HasType(CardType)"] = 1094,
+        ["Card.HasType(CardType)"] = 549,
         ["ICard.HasSubtype(CardSubtype)"] = 217,
         ["Card.HasSubtype(CardSubtype)"] = 135,
         ["ICard.CardTypes"] = 13,
@@ -50,7 +50,7 @@ public sealed class BannedApiBaselineTests
         ["Card.Subtypes"] = 25,
         ["Card.PrintedSubtypes"] = 6,
         // Class type tests
-        ["class test: Creature"] = 525,
+        ["class test: Creature"] = 520,
         ["class test: Planeswalker"] = 23,
         ["class test: Land"] = 50,
         ["class test: Enchantment"] = 17,
