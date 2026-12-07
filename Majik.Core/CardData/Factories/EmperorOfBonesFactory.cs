@@ -234,8 +234,8 @@ public static class EmperorOfBonesFactory
         // of the next end step."
         //
         // Wired as a TriggeredAbility over a self-scoped
-        // CounterAddedEvent — fires on every CountersService.Add call
-        // targeting this Emperor with +1/+1 counters.
+        // CounterAddedEvent — fires on every placement of +1/+1 counters
+        // on this Emperor, the ones it enters with included (CR 122.6).
         // ----------------------------------------------------------------
         var returnEffect = Effect.WithContext(
             $"{CardName}: return creature card exiled with this creature " +
