@@ -37,6 +37,16 @@ public sealed class ManaAbilityCostRefusedInAGameTests
         (int Pool, int Hand, int Life) before = default, after = default;
         bool? listedAsManaSource = null;
 
+        // Read at the first prompt after the attempt, in the same step: the
+        // pool empties as the step ends (CR 500.4). That prompt is Alice's again,
+        // or Bob's when the refused command made the table pass.
+        void ReadAfter()
+        {
+            if (stage != feeders.Count + 1) return;
+            stage++;
+            after = (t.Alice.ManaPool.Total, t.Alice.Zones.Hand.GetCards().Count(), t.Alice.LifeTotal);
+        }
+
         await t.RunAsync(p =>
         {
             if (!t.AliceTurn || !t.IsMain || t.StackCount > 0) return null;
@@ -49,13 +59,9 @@ public sealed class ManaAbilityCostRefusedInAGameTests
                     .Any(a => a.PermanentInstanceId == permanent.InstanceId && a.Kind == PriorityLegalActions.ManaKind);
                 return new ActivateManaAbilityCommand(permanent.InstanceId, colour);
             }
-            if (stage == feeders.Count + 1)
-            {
-                stage++;
-                after = (t.Alice.ManaPool.Total, t.Alice.Zones.Hand.GetCards().Count(), t.Alice.LifeTotal);
-            }
+            ReadAfter();
             return null;
-        }, maxTurns: 1);
+        }, bob: _ => { ReadAfter(); return null; }, maxTurns: 1);
 
         before.Pool.Should().Be(caverns, "Cavern's creature-spell mana is floating");
         after.Should().Be(before, "a cost that cannot be paid reverses the activation (CR 732.1)");
