@@ -258,8 +258,8 @@ public class ArcboundRavagerTests
         var modular = ravager.Abilities.OfType<TriggeredAbility>().Single();
         Majik.Core.Tests.Keywords.ModularTests.ResolveOnFirstArtifactCreature(modular);
 
-        ravager.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(1,
-            "no target — counters remain on the graveyard object");
+        ravager.LastKnown!.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(1,
+            "no target — nothing moved");
     }
 
     [Fact]

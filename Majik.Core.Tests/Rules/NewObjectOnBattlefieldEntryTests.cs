@@ -18,12 +18,11 @@ namespace Majik.Core.Tests.Rules;
 /// damage this turn", no imprinted cards, no evoke / blitz paid unless it was
 /// just cast (CR 702.74, 702.152).
 ///
-/// The reset is on ENTRY, so a card that just left still carries what its
-/// leaves-the-battlefield and dies triggers read (CR 603.10 last known
-/// information: undying, persist, The Ozolith, Unstoppable Slasher), and
-/// counters an effect puts on a card in another zone stay there (suspend's
-/// time counters, CR 702.62a). "Enters with" counters (CR 614.1c) land after
-/// the reset.
+/// A card that has left has none of it either (#4498); what its leaves and dies
+/// triggers read is its last known information (CR 603.10a: undying, persist,
+/// The Ozolith, Unstoppable Slasher). Counters an effect puts on a card in
+/// another zone stay there (suspend's time counters, CR 702.62a). "Enters with"
+/// counters (CR 614.1c) land on the new object.
 /// </summary>
 public class NewObjectOnBattlefieldEntryTests
 {
@@ -65,7 +64,8 @@ public class NewObjectOnBattlefieldEntryTests
         var firstTimestamp = bear.EnteredBattlefieldTimestamp;
 
         _zones.MoveCard(bear, ZoneType.Battlefield, via);
-        bear.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(2, "still on the card it left behind (last known information)");
+        bear.Counters.HasAny.Should().BeFalse("the card it left behind has none (CR 400.7)");
+        bear.LastKnown!.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(2, "last known information");
         _zones.MoveCard(bear, via, ZoneType.Battlefield, _alice);
 
         bear.Counters.HasAny.Should().BeFalse("counters don't stay with an object that changes zones (CR 122.2)");
@@ -100,7 +100,7 @@ public class NewObjectOnBattlefieldEntryTests
         var bear = OnBattlefield();
         bear.Counters.Add(CounterType.PlusOnePlusOne, 3);
         _zones.MoveCard(bear, ZoneType.Battlefield, ZoneType.Graveyard);
-        bear.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(3);
+        bear.LastKnown!.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(3);
 
         // Undying's shape: return it, then put one +1/+1 counter on it.
         _zones.MoveCard(bear, ZoneType.Graveyard, ZoneType.Battlefield, _alice);
@@ -234,7 +234,9 @@ public class NewObjectOnBattlefieldEntryTests
         aura.AttachTo(bear);
 
         _zones.MoveCard(aura, ZoneType.Battlefield, ZoneType.Exile);
-        aura.AttachedTo.Should().BeSameAs(bear, "last known information still reads its host (CR 603.10)");
+        aura.AttachedTo.Should().BeNull();
+        bear.Attachments.Should().BeEmpty("the former host no longer lists it");
+        aura.LastKnown!.AttachedTo.Should().BeSameAs(bear, "last known information (CR 603.10a)");
         _zones.MoveCard(aura, ZoneType.Exile, ZoneType.Battlefield, _alice);
 
         aura.AttachedTo.Should().BeNull("an Aura entering not cast is attached by the effect that returns it (CR 303.4f)");
@@ -251,7 +253,7 @@ public class NewObjectOnBattlefieldEntryTests
         jace.LoyaltyAbilityActivatedThisTurn = true;
 
         _zones.MoveCard(jace, ZoneType.Battlefield, ZoneType.Exile);
-        jace.Counters.Count(Majik.Core.Counters.CounterType.Loyalty).Should().Be(7, "last known information");
+        jace.LastKnown!.Counters.Count(Majik.Core.Counters.CounterType.Loyalty).Should().Be(7, "last known information");
         jace.Loyalty.Should().Be(3, "a card off the battlefield has its printed loyalty (CR 306.5a)");
         _zones.MoveCard(jace, ZoneType.Exile, ZoneType.Battlefield, _alice);
 
@@ -271,7 +273,7 @@ public class NewObjectOnBattlefieldEntryTests
         talent.ClassState!.LevelUp().Should().BeTrue();
 
         _zones.MoveCard(talent, ZoneType.Battlefield, ZoneType.Hand);
-        talent.ClassState!.CurrentLevel.Should().Be(3, "last known information");
+        talent.ClassState!.CurrentLevel.Should().Be(1, "the card in a hand is not a level-3 Class");
         _zones.MoveCard(talent, ZoneType.Hand, ZoneType.Battlefield, _alice);
 
         talent.ClassState!.CurrentLevel.Should().Be(1);

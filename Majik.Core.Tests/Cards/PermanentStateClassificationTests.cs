@@ -141,7 +141,7 @@ public class PermanentStateClassificationTests
     private static readonly string[] SetAsItLeaves = ["Power", "Toughness"];
 
     private static PermanentState StateOf(Permanent permanent) =>
-        (PermanentState)typeof(Permanent).GetField("_state", DeclaredInstance)!.GetValue(permanent)!;
+        (PermanentState)typeof(Permanent).GetProperty("State", DeclaredInstance)!.GetValue(permanent)!;
 
     private static PropertyInfo[] Properties() => typeof(PermanentState).GetProperties(DeclaredInstance);
 

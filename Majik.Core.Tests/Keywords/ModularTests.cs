@@ -226,8 +226,8 @@ public class ModularTests
         var modular = beast.Abilities.OfType<TriggeredAbility>().Single();
         ResolveOnFirstArtifactCreature(modular);
 
-        beast.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(1,
-            "no target → counters stay on the graveyard object");
+        beast.LastKnown!.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(1,
+            "no target → nothing moved");
     }
 
     // -------------------------------------------------------------------------
@@ -278,8 +278,8 @@ public class ModularTests
 
         bestowee.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(0,
             "agent declined — bestowee unchanged");
-        beast.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(1,
-            "agent declined — counter stays on the graveyard object");
+        beast.LastKnown!.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(1,
+            "agent declined — nothing moved");
     }
 
     [Fact]
