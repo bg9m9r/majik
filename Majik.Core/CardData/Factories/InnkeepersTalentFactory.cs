@@ -98,11 +98,6 @@ namespace Majik.Core.CardData.Factories;
 /// - <b>Ward {1} spell-resolution enforcement</b>: keyword-surface marker only;
 ///   forcing the targeting opponent to pay {1} awaits the shared Ward-trigger
 ///   primitive (same deferral as Svyelun / Kappa Cannoneer).
-/// - <b>CR 616 replacement ordering</b>: when the Level-3 doubler overlaps
-///   other counter replacements (Hardened Scales, Doubling Season) the affected
-///   player chooses the order (CR 616.1); the bus applies in registration order
-///   today — the same affected-player ordering prompt gap noted on Doubling
-///   Season / Branching Evolution.
 /// </summary>
 [CardName("Innkeeper's Talent")]
 public static class InnkeepersTalentFactory
@@ -278,28 +273,18 @@ public static class InnkeepersTalentFactory
         if (replacements != null)
         {
             // Permanent half (CounterAddIntent) — any kind.
-            replacements.Register<CounterAddIntent>(new LambdaReplacement<CounterAddIntent>(
-                applies: (intent, _) =>
-                    card.Zone == ZoneType.Battlefield
-                    && classState.CurrentLevel >= 3
-                    && intent.Amount > 0
+            replacements.Register<CounterAddIntent>(new ConditionalCounterAmountReplacement<CounterAddIntent>(
+                card,
+                CounterAmountChange.Twice,
+                intent => classState.CurrentLevel >= 3
                     // CR 122.6 — a permanent's entry counters are put by its
                     // controller: "you would put" only for your own.
                     && (!intent.IsEntering
-                        || ReferenceEquals(intent.EnteringController, card.Controller ?? owner)),
-                replace: (intent, _) => intent with { Amount = intent.Amount * 2 },
-                oneShot: false,
-                tag: card));
+                        || ReferenceEquals(intent.EnteringController, card.Controller ?? owner))));
 
             // Player half (PlayerCounterAddIntent) — poison / energy / etc.
-            replacements.Register<PlayerCounterAddIntent>(new LambdaReplacement<PlayerCounterAddIntent>(
-                applies: (intent, _) =>
-                    card.Zone == ZoneType.Battlefield
-                    && classState.CurrentLevel >= 3
-                    && intent.Amount > 0,
-                replace: (intent, _) => intent with { Amount = intent.Amount * 2 },
-                oneShot: false,
-                tag: card));
+            replacements.Register<PlayerCounterAddIntent>(new ConditionalCounterAmountReplacement<PlayerCounterAddIntent>(
+                card, CounterAmountChange.Twice, _ => classState.CurrentLevel >= 3));
         }
 
         return card;

@@ -55,6 +55,8 @@ public sealed class TurnDriver
     // True from SetPhase until that step or phase ends (EndStep).
     private bool _stepInProgress;
     private int _currentTurnNumber;
+    // The running turn's token, for the one prompt raised from synchronous code.
+    private CancellationToken _turnCancellation;
 
     // CR 505 — the phase value itself distinguishes PreCombatMain from
     // PostCombatMain (Slice 3), so phase/step labels are unambiguous. We
@@ -143,6 +145,9 @@ public sealed class TurnDriver
         // (GameDriver); a unit harness without one falls back to the zone
         // service's, so the driver never holds a second, disconnected bus.
         _replacements = replacements ?? zoneService?.Replacements;
+        // CR 616.1 — a simulated copy has its own bus, so its choices reach
+        // only its own agents.
+        if (_replacements is not null) _replacements.OrderChooser = ChooseReplacementOrder;
         // CR 305.2 — PriorityLoop requires a non-null LandDropTracker. Callers
         // that don't supply one get a fresh per-driver instance; the rule is
         // enforced uniformly regardless.
@@ -168,6 +173,17 @@ public sealed class TurnDriver
         _eventBus?.Subscribe<CardCycledEvent>(OnCardCycled);
         _eventBus?.Subscribe<Majik.Core.Domain.DomainEvents.AttackersDeclaredEvent>(OnAttackersDeclared);
     }
+
+    // CR 616.1 — counters are put from synchronous code (effects, costs,
+    // damage), so the engine's thread waits here for the answer.
+    private int ChooseReplacementOrder(Player affected, IReadOnlyList<string> orders) =>
+        _agents.TryGetValue(affected, out var agent)
+            ? agent.ChooseReplacementOrderAsync(
+                    new GameContext(affected, _players, _activePlayerForStepEvents ?? affected,
+                        _currentTurnNumber, _currentPhase, _stack),
+                    orders, _turnCancellation)
+                .GetAwaiter().GetResult()
+            : 0;
 
     // -----------------------------------------------------------------
     // TurnState event handlers
@@ -326,6 +342,7 @@ public sealed class TurnDriver
         if (activePlayer == null) throw new ArgumentNullException(nameof(activePlayer));
 
         _currentTurnNumber = turnNumber;
+        _turnCancellation = ct;
         _activePlayerForStepEvents = activePlayer;
 
         // CR 720.1 — if another player was granted control of this turn's
@@ -404,6 +421,7 @@ public sealed class TurnDriver
     internal async Task RunTurnFromPhaseAsync(Player activePlayer, int turnNumber, PhaseStateType resumePhase, CancellationToken ct = default, Majik.Core.Combat.CombatResumeState? combatResume = null)
     {
         _currentTurnNumber = turnNumber;
+        _turnCancellation = ct;
         _activePlayerForStepEvents = activePlayer;
         Majik.Core.Rules.CastingRestrictions.SetActivePlayer(activePlayer);
         var defender = _players.First(p => !ReferenceEquals(p, activePlayer));

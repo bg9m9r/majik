@@ -281,9 +281,7 @@ public sealed class EntersWithCountersGuardTests
     private static readonly IReadOnlyDictionary<string, string> LoyaltyOrDefenseAddedElsewhere =
         new Dictionary<string, string>(StringComparer.Ordinal)
         {
-            ["Permanent.cs"] = "the loyalty-cost primitive (CR 606.4: a cost, not an effect)",
             ["LoyaltyAbility.cs"] = "pays a +N loyalty cost",
-            ["GristFactory.cs"] = "an effect's placement after it is on the battlefield; not through the replacements (#4033)",
             ["SagaState.cs"] = "lore counters, kept under the loyalty name: the turn-based action (CR 714.3b)",
             ["BattleState.cs"] = "defense counters of a state no game attaches (#3976)",
         };

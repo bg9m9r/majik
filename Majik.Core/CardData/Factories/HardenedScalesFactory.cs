@@ -29,16 +29,9 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// ## Caller integration
 ///
-/// Callers wanting their +1/+1 counter placement to honour Hardened
-/// Scales must route through <see cref="CountersService.Add"/> instead
-/// of mutating <see cref="Permanent.Counters"/> directly. The new
-/// helper pushes a <see cref="CounterAddIntent"/> through the supplied
-/// <see cref="ReplacementBus"/> first, then commits the final amount
-/// to the target. Existing direct <c>Counters.Add</c> call sites
-/// (Champion of the Parish, Arcbound Ravager's modular self-bump,
-/// etc.) are NOT yet routed — that retrofit is a follow-up. The ETB
-/// pathway is wired automatically because <see cref="ZoneService"/>
-/// already pumps every ETB through the bus.
+/// Counters are put with <see cref="CountersService.Add"/>, which offers them
+/// to the replacements. Direct <see cref="Permanent.Counters"/> writes that
+/// remain are listed in <c>BannedApiBaseline.tsv</c> (#4033).
 ///
 /// ## Lifecycle
 ///
@@ -48,15 +41,6 @@ namespace Majik.Core.CardData.Factories;
 /// <see cref="ReplacementBus"/> is supplied; the gating predicate
 /// short-circuits while the enchantment is in any other zone, so
 /// blink / bounce / destroy don't require explicit deregistration.
-///
-/// ## Deferred (v1 gaps)
-///
-/// - <b>Direct-add retrofit</b>: existing factories that call
-///   <c>Counters.Add(CounterType.PlusOnePlusOne, n)</c> directly
-///   (Champion of the Parish, Arcbound Ravager modular, Walking
-///   Ballista activations, etc.) won't see Hardened Scales' bump
-///   until they route through <see cref="CountersService.Add"/>.
-///   Tracked as a separate cleanup PR.
 /// </summary>
 [CardName("Hardened Scales")]
 public static class HardenedScalesFactory
@@ -121,34 +105,22 @@ public static class HardenedScalesFactory
 }
 
 /// <summary>
-/// CR 614 replacement: when a direct +1/+1 counter placement intent
-/// would put one or more +1/+1 counters on a creature controlled by
-/// Hardened Scales' controller, bump the count by 1.
+/// CR 614.1a: "If one or more +1/+1 counters would be put on a creature you
+/// control, that many plus one +1/+1 counters are put on it instead."
 /// </summary>
-public sealed class HardenedScalesAddReplacement : IReplacementEffect<CounterAddIntent>, IReplacementSource
+public sealed class HardenedScalesAddReplacement : CounterAmountReplacement<CounterAddIntent>
 {
-    ICard IReplacementSource.Source => _source;
-
     private readonly Enchantment _source;
 
     public HardenedScalesAddReplacement(Enchantment source)
+        : base(source, CounterAmountChange.PlusOne)
     {
-        _source = source ?? throw new ArgumentNullException(nameof(source));
+        _source = source;
     }
 
-    public bool OneShot => false;
-    public object? Tag => this;
-
-    public bool Applies(CounterAddIntent intent, IReadOnlyList<object> history)
-    {
-        if (_source.Zone != ZoneType.Battlefield) return false;
-        if (intent.Type != CounterType.PlusOnePlusOne) return false;
-        if (intent.Amount < 1) return false;
-        if (intent.Target is not Creature) return false;
+    protected override bool Covers(CounterAddIntent intent) =>
+        intent.Type == CounterType.PlusOnePlusOne
+        && intent.Target.IsEffectivelyCreature()
         // CR 122.6 / 614.12 — the controller it enters under, when entering.
-        return ReferenceEquals(intent.TargetController, _source.Controller);
-    }
-
-    public CounterAddIntent? Replace(CounterAddIntent intent, IReadOnlyList<object> history) =>
-        intent with { Amount = intent.Amount + 1 };
+        && ReferenceEquals(intent.TargetController, _source.Controller);
 }

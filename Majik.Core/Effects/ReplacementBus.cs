@@ -20,6 +20,14 @@ public sealed class ReplacementBus
 
     /// <summary>CR 615.12 — register a "damage can't be prevented" effect.
     /// While it covers a damage event, prevention effects are skipped for it.</summary>
+    /// <summary>
+    /// CR 616.1 — asks the affected player which of several replacement orders
+    /// with different results to apply: the player, and one description per
+    /// order, best for them first; the answer is its index. The game running
+    /// this bus sets it. Null (no game): the first order is taken.
+    /// </summary>
+    public Func<Majik.Core.Players.Player, IReadOnlyList<string>, int>? OrderChooser { get; set; }
+
     public void RegisterSuppressor(IDamagePreventionSuppressor suppressor)
     {
         ArgumentNullException.ThrowIfNull(suppressor);
@@ -209,7 +217,10 @@ public sealed class ReplacementBus
     /// through those choices; each ends in its result (null: the event was
     /// cancelled). Only the synchronous <see cref="IReplacementEffect{TIntent}.Replace"/>
     /// is evaluated, and nothing is changed: the caller applies the chosen
-    /// order with <see cref="ApplyInOrder{TIntent}"/>. At most
+    /// order with <see cref="ApplyInOrder{TIntent}"/>. Orders that reach the
+    /// same event with the same replacements used continue identically, so
+    /// only the first is followed (#4428): every distinct result is still
+    /// listed, however many replacements apply. At most
     /// <paramref name="maxOrders"/> are listed.
     /// </summary>
     public IReadOnlyList<ReplacementOrder<TIntent>> Orders<TIntent>(TIntent intent, int maxOrders = 120)
@@ -219,10 +230,15 @@ public sealed class ReplacementBus
         var orders = new List<ReplacementOrder<TIntent>>();
         var path = new List<IReplacementEffect<TIntent>>();
         var history = new List<object>();
+        var used = new List<object>();
+        var reached = new HashSet<(string Used, TIntent Event)>();
+
+        string UsedKey() => string.Join(',', history.Select(h => used.IndexOf(h)).Order());
 
         void Walk(TIntent current)
         {
             if (orders.Count >= maxOrders) return;
+            if (!reached.Add((UsedKey(), current))) return;
             var applicable = ApplicableNow(current, history);
             if (applicable.Count == 0)
             {
@@ -233,7 +249,9 @@ public sealed class ReplacementBus
             {
                 if (orders.Count >= maxOrders) return;
                 var next = eff.Replace(current, history);
-                history.Add(eff.Tag ?? eff);
+                var tag = eff.Tag ?? eff;
+                if (!used.Contains(tag)) used.Add(tag);
+                history.Add(tag);
                 path.Add(eff);
                 if (next == null) orders.Add(new ReplacementOrder<TIntent>(path.ToList(), null));
                 else Walk(next);

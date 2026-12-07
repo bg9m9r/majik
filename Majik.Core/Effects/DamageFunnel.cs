@@ -174,7 +174,10 @@ public static class DamageFunnel
                 if (info?.MinusCountersToCreatures == true)
                 {
                     p.RecordDamageDealt(amount);
-                    p.Counters.Add(Counters.CounterType.MinusOneMinusOne, amount);
+                    // The counters are put on it, so they can be replaced
+                    // (CR 614.1a); the damage was dealt either way.
+                    Services.CountersService.Add(
+                        p, Counters.CounterType.MinusOneMinusOne, amount, replacements: null, byEffect: false);
                 }
                 else
                 {
