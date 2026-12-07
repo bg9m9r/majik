@@ -150,7 +150,8 @@ public static class ArenaOfGloryFactory
         // {R}, {T}, Exert this land: Add {R}{R}.
         //   - canActivateCheck: untapped land AND ≥1 {R} in the pool for the
         //     printed {R} portion of the cost.
-        //   - additionalCostPayer (after the {T} tap): pay {R} and mark the
+        //   - additionalCostPayer (after the {T} tap; the ability has paid
+        //     the declared {R}): mark the
         //     land "doesn't untap during your next untap step" (Exert, CR
         //     502.1).
         //   - ProvenanceReaction (CR 702.10 / 106.4): the {R}{R} this ability
@@ -172,9 +173,7 @@ public static class ArenaOfGloryFactory
             },
             additionalCostPayer: ManaAbilityCosts.Declared(new ManaAbilityCost(Mana: ManaCost.Parse("R"), Other: "Costs {R} from your mana pool; exerts it"), controller =>
             {
-                // CR 601.2g — pay the printed {R} portion of the cost.
-                controller.PayMana(ManaCost.Parse("R"));
-
+                // The printed {R} is the declared mana, paid by the ability.
                 // CR 502.1 / CR 702.10 — Exert: "this land won't untap during
                 // your next untap step." One-shot per-permanent skip, keyed by
                 // a fresh token so repeat exerts stack cleanly; lifts on the

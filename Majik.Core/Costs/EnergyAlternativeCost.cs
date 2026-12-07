@@ -88,7 +88,11 @@ public sealed class EnergyAlternativeCost : IAlternativeCost
     public void PayAtCast(ICard card, Player caster)
     {
         if (caster == null) return;
-        caster.PayEnergy(EnergyAmount);
+        // #4492 — a refused payment makes the cast illegal (CR 732.1).
+        if (!caster.PayEnergy(EnergyAmount))
+        {
+            throw new InvalidOperationException($"Cannot cast {card.Name}: not enough energy (CR 601.2h).");
+        }
     }
 
     /// <summary>Nothing to do on resolution: the cost was paid at cast (<see cref="PayAtCast"/>).</summary>
