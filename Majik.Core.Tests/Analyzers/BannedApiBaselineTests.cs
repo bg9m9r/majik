@@ -92,30 +92,30 @@ public sealed class BannedApiBaselineTests
             // reads (#4784), the one defender of the turn driver and of the
             // attack prompt (#4781) and Scavenging Ooze's graveyard pick (#4818).
             ["one player of several"] = 11,
-            // Card behaviour that can capture a game (#4624): 4,733 in
+            // Card behaviour that can capture a game (#4624): 4,727 in
             // CardData/Factories, the rest in the binders, spell templates and
             // definitions. 9.6 to 9.9 lower this.
-            ["non-static card lambda"] = 5594,
+            ["non-static card lambda"] = 5592,
         },
         // Tests: game construction (#4512) and hand-set zones (#4665). 4.8 to
         // 4.12 lower these.
         ["Majik.Core.Tests"] = new()
         {
-            [SetZone] = 9235,
-            ["Card.Zone.set"] = 1160,
-            ["new Player"] = 6488,
-            ["new EventBus"] = 1665,
-            ["new subclass of EventBus"] = 11,
-            ["new ContinuousEffectsService"] = 1559,
-            ["new Stack"] = 1356,
-            ["new TriggerManager"] = 946,
-            ["new ReplacementBus"] = 966,
-            ["new ZoneService"] = 765,
-            ["new StackResolver"] = 240,
-            ["new CombatFlow"] = 43,
-            ["new StateBasedActions"] = 54,
-            ["new PriorityManager"] = 57,
-            ["new TurnDriver"] = 31,
+            [SetZone] = 9181,
+            ["Card.Zone.set"] = 996,
+            ["new Player"] = 6352,
+            ["new EventBus"] = 1648,
+            ["new subclass of EventBus"] = 6,
+            ["new ContinuousEffectsService"] = 1404,
+            ["new Stack"] = 1350,
+            ["new TriggerManager"] = 941,
+            ["new ReplacementBus"] = 872,
+            ["new ZoneService"] = 739,
+            ["new StackResolver"] = 235,
+            ["new CombatFlow"] = 38,
+            ["new StateBasedActions"] = 46,
+            ["new PriorityManager"] = 53,
+            ["new TurnDriver"] = 27,
             ["new PriorityLoop"] = 16,
             ["new GameDriver"] = 10,
             [PushForGame] = 1,

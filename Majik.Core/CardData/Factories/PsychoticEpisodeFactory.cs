@@ -118,47 +118,6 @@ public static class PsychoticEpisodeFactory
     /// the cross-player choice over the target player's revealed cards, asked
     /// of the controller's seat (#3795).
     /// </summary>
-    internal static async ValueTask ResolveAsync(object? target, ResolutionContext ctx, Player? chooser, IEventBus? eventBus)
-    {
-        // CR 608.2b — a single illegal target → the spell does nothing.
-        if (target is not Player victim) return;
-
-        // CR 701.16 — "Target player reveals their hand and the top card of
-        // their library." Reveal the whole hand…
-        using var revealedHand = RevealHelper.RevealHand(eventBus, victim, CardName);
-
-        // …and the top card of the library (library index 0 is the top).
-        var top = victim.Zones.Library.GetCards().FirstOrDefault();
-        if (top is not null)
-        {
-            eventBus?.Publish(new CardRevealedEvent(top, victim, ZoneType.Library, CardName));
-        }
-
-        // CR 700.2 — "You choose a card revealed this way." The candidate pile
-        // is the hand ∪ {top of library}; any card qualifies (no filter).
-        var candidates = victim.Zones.Hand.GetCards().ToList();
-        if (top is not null) candidates.Add(top);
-        if (candidates.Count == 0) return;
-
-        // CR 608.2g — "you" = the spell's CONTROLLER (the target player's
-        // opponent): the controller's seat is shown every revealed card and
-        // chooses one (the shared hand choice; a pick outside them takes the
-        // first, hand order then the library top).
-        var pick = await RevealAndChoose.ChooseAmongRevealedAsync(ctx, chooser ?? ctx.Controller, candidates, candidates,
-            optional: false, $"{CardName}: choose a revealed card to put on the bottom of its owner's library").ConfigureAwait(false);
-        if (pick is null) return;
-
-        // CR 701.21 — "That player puts the chosen card on the bottom of their
-        // library." Pull it from wherever it was revealed (hand or library
-        // top) and append to the library (AddCard appends = bottom).
-        if (pick.Zone == ZoneType.Hand)
-        {
-            victim.Zones.Hand.RemoveCard(pick);
-        }
-        else
-        {
-            victim.Zones.Library.RemoveCard(pick);
-        }
-        victim.Zones.Library.AddCard(pick);
-    }
+    internal static ValueTask ResolveAsync(object? target, ResolutionContext ctx, Player? chooser, IEventBus? eventBus) =>
+        RevealHandTopBottomChosenTemplate.ResolveAsync(target, ctx, chooser, eventBus, CardName);
 }

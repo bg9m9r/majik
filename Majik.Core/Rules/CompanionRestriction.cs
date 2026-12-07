@@ -1,3 +1,5 @@
+using System.Reflection;
+using Majik.Core.CardData;
 using Majik.Core.Cards;
 
 namespace Majik.Core.Rules;
@@ -49,16 +51,42 @@ public interface ICompanionRestriction
     bool IsSatisfiedBy(IEnumerable<ICard> startingDeck, int minimumDeckSize) => IsSatisfiedBy(startingDeck);
 }
 
-/// <summary>The companion conditions the engine knows, by card name.</summary>
+/// <summary>
+/// The companion conditions the engine knows, by card name. A card supplies
+/// its condition by declaring, on its <c>[CardName]</c> factory, a public
+/// static <c>CompanionRestriction</c> property of this interface; nothing is
+/// listed here by hand.
+/// </summary>
 public static class CompanionRestrictions
 {
+    private const string MemberName = "CompanionRestriction";
+
+    private static readonly Lazy<IReadOnlyDictionary<string, ICompanionRestriction>> ByName =
+        new(Collect, LazyThreadSafetyMode.ExecutionAndPublication);
+
     /// <summary>The condition of the companion named <paramref name="cardName"/>;
     /// null when the engine has none for it.</summary>
-    public static ICompanionRestriction? For(string cardName) => cardName switch
+    public static ICompanionRestriction? For(string cardName) =>
+        cardName is not null && ByName.Value.TryGetValue(cardName, out var restriction) ? restriction : null;
+
+    /// <summary>The names of the companions whose condition is known.</summary>
+    public static IReadOnlyCollection<string> Names => (IReadOnlyCollection<string>)ByName.Value.Keys;
+
+    private static IReadOnlyDictionary<string, ICompanionRestriction> Collect()
     {
-        "Kaheera, the Orphanguard" => CardData.Factories.KaheeraTheOrphanguardFactory.CompanionRestriction,
-        "Lurrus of the Dream-Den" => CardData.Factories.LurrusOfTheDreamDenFactory.CompanionRestriction,
-        "Yorion, Sky Nomad" => CardData.Factories.YorionSkyNomadFactory.CompanionRestriction,
-        _ => null,
-    };
+        var found = new Dictionary<string, ICompanionRestriction>(StringComparer.Ordinal);
+        Type[] types;
+        try { types = typeof(CardNameAttribute).Assembly.GetTypes(); }
+        catch (ReflectionTypeLoadException e) { types = e.Types.Where(t => t is not null).ToArray()!; }
+
+        foreach (var type in types)
+        {
+            var property = type.GetProperty(MemberName, BindingFlags.Public | BindingFlags.Static);
+            if (property is null || !typeof(ICompanionRestriction).IsAssignableFrom(property.PropertyType)) continue;
+            if (property.GetValue(null) is not ICompanionRestriction restriction) continue;
+            foreach (var name in type.GetCustomAttributes<CardNameAttribute>(inherit: false))
+                found[name.Name] = restriction;
+        }
+        return found;
+    }
 }

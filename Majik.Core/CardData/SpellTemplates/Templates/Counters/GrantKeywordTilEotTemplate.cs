@@ -7,13 +7,11 @@ namespace Majik.Core.CardData.SpellTemplates.Templates.Counters;
 
 public sealed class GrantKeywordTilEotTemplate : ISpellTemplate
 {
-    // Accepts optional control qualifier after "creature" — "target creature
-    // you control", "target creature an opponent controls", etc. Runtime stub
-    // ignores the qualifier (target legality is enforced earlier in the cast
-    // flow). Also accepts hexproof + shroud — keywords recognised as markers
-    // even when their full semantics aren't wired.
+    // "Target creature [you control] gains <keyword> until end of turn". The
+    // controller restriction is part of the target (#4730: it was matched and
+    // dropped, so Without Weakness could target an opponent's creature).
     private static readonly Regex Pattern = new(
-        @"target\s+creature(?:\s+(?:you\s+control|an\s+opponent\s+controls|you\s+don'?t\s+control))?\s+gains?\s+(?<kw>flying|trample|first\s+strike|double\s+strike|deathtouch|lifelink|vigilance|haste|reach|menace|indestructible|hexproof|shroud)\s+until\s+end\s+of\s+turn",
+        @"target\s+creature" + CreatureGrantPhrase.Who + @"\s+gains?\s+(?<kw>flying|trample|first\s+strike|double\s+strike|deathtouch|lifelink|vigilance|haste|reach|menace|indestructible|hexproof|shroud)\s+until\s+end\s+of\s+turn",
         RegexOptions.IgnoreCase);
 
     public int Priority => 50;
@@ -26,12 +24,16 @@ public sealed class GrantKeywordTilEotTemplate : ISpellTemplate
     public IReadOnlyDictionary<string, string>? TryExtractParams(string oracleText)
     {
         var m = Pattern.Match(oracleText);
-        return m.Success
-            ? new Dictionary<string, string> { ["kw"] = m.Groups["kw"].Value }
-            : null;
+        if (!m.Success) return null;
+        // One keyword, kept in the spelling the text has (Rehydrate
+        // normalises it), with the controller restriction when there is one.
+        var @params = new Dictionary<string, string> { ["kw"] = m.Groups["kw"].Value };
+        CreatureGrantPhrase.AddTarget(m, @params);
+        return @params;
     }
 
     public SpellDefinition Rehydrate(IReadOnlyDictionary<string, string> @params, SpellBindContext ctx) =>
         CountersSpellFactory.GrantKeywordSpell(
-            CountersSpellFactory.NormaliseKeyword(@params["kw"]), ctx.Resolver);
+            CountersSpellFactory.NormaliseKeyword(Regex.Replace(@params["kw"], @"\s+", " ")), ctx.Resolver,
+            CreatureGrantPhrase.TargetPhrase(@params));
 }

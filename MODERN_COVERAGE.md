@@ -16,7 +16,7 @@
 > The card pool itself ships embedded in `Majik.Core` as
 > `CardData/Embedded/modern-cards.json.gz`. **Card factory PRs do NOT
 > regenerate this file** — `IsImplemented` is derived at load time from
-> the `[CardName]` registry (`Majik.Core/CardData/Factories/ImplementedCardNames.cs`),
+> the `[CardName]` registry (`Majik.Core/CardData/ImplementedCardNames.cs`),
 > so adding a factory flips the flag automatically. Only regenerate the
 > seed on a Scryfall data refresh (new cards / errata) via
 > `dotnet run --project Majik.Console -- export-modern-cards <scryfall.json>`.

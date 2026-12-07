@@ -16,6 +16,7 @@ in card behaviour (structural step 9, umbrella
 | The move event's `Card` where the destination is asked about (`MJKB07`) | `Majik.Core`, `Majik.Core.Api` | `BannedApi.props` |
 | One player taken from several (`MJKB08`) | `Majik.Core`, `Majik.Core.Api` | `BannedApi.props` |
 | Non-static lambdas in card behaviour (`MJKB09`) | the `Majik.Core.CardData` namespaces | `BannedApi.props` |
+| A card factory named by engine code (`MJKB10`) | `Majik.Core`, `Majik.Core.Api` | `BannedApi.props` |
 | Building a game by hand (`CountedBans.GameConstruction.txt`; `MJKB05`, `MJKB04`) | the two above, `Majik.Bot`, the test projects, `Majik.TestSupport` | all three |
 | Hand-set card zones (`CountedBans.Tests.txt`; `MJKB05` on `SetZone`, `MJKB02` on `Card.Zone`) | the four test projects, `Majik.TestSupport` | `BannedApi.Tests.props` |
 
@@ -31,10 +32,18 @@ in card behaviour (structural step 9, umbrella
 | `MJKB07` (`DestinationCardAnalyzer`) | `CardMovedEvent.Card` read by code that tests `ToZone` against anything but the battlefield: use `ArrivedCard` or `DepartedCard` (CR 708.9, 712.8a, #4458). No baseline | the analyzer |
 | `MJKB08` (`OnePlayerPickAnalyzer`) | one player taken from several without saying which: `First`/`Single`/`Find` and the like over players without an identity test, a fixed index (`opponents[0]`), a loop that leaves with the first player. At three or more seats it is nobody's choice (CR 102.2, 102.3, #4782): use `ContextOpponents.Of` (each), the chosen target, or `ContextOpponents.ChooseAsync` (an opponent) | the analyzer |
 | `MJKB09` (`CardLambdaAnalyzer`) | in card code, a non-`static` lambda or bound method group that an ability, effect or definition keeps (#4624) | the analyzer |
+| `MJKB10` (`CardFactoryReferenceAnalyzer`) | a type of `Majik.Core.CardData.Factories`, or a `using` of that namespace, in a file outside it (#4619). No baseline: the count is zero | the analyzer |
 
 `Card.ZoneChangeCount` is banned outside `Card` (RS0030): hold an `ObjectRef` (`Card.Ref`) and resolve it with
 `Game.TryGet`, which gives null once the card has changed zones (CR 400.7). Structural step 5 lowers both
 baselines to the classified floor.
+
+**Card factories.** The engine does not name a card. It builds one by name (`NamedCardFactory`, and for a spell's
+definition `NamedSpellDefinitions`: a factory opts in with `Create(CardBuildContext)` or `Definition(SpellBindContext)`),
+reads what a card prints from the card (`Card.PrintedDiscardedThisTurnCost` and the other printed cast options), and
+owns any helper two cards share (`TokenFactory`, `Devotion`, `UntapStepRestrictions`). Code under
+`Majik.Core/CardData/Factories` may name the engine and other cards. The namespace is the folder
+(`CardFactoryBoundaryTests`); structural step 8.11 makes it an assembly and this rule the compiler's.
 
 **Blocking.** The engine waits for players, so it is async all the way down: `await`, and make the callers
 async. A lambda given to an `Action` (`Effect(string, Action)`, `Effect.WithContext`) cannot wait: use the

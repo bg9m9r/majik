@@ -4,6 +4,7 @@ using Majik.Core.Counters;
 using Majik.Core.Effects;
 using Majik.Core.Players;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Effects;
 
@@ -14,15 +15,17 @@ namespace Majik.Core.Tests.Effects;
 /// </summary>
 public class ReplacementOrderTests
 {
-    private static (ReplacementBus Bus, IReplacementEffect<CounterAddIntent> PlusOne, IReplacementEffect<CounterAddIntent> Double, CounterAddIntent Intent) Setup()
+    private readonly TestGame _game = new();
+
+    private (ReplacementBus Bus, IReplacementEffect<CounterAddIntent> PlusOne, IReplacementEffect<CounterAddIntent> Double, CounterAddIntent Intent) Setup()
     {
-        var bus = new ReplacementBus();
+        var bus = _game.Services.Replacements;
         var plusOne = new LambdaReplacement<CounterAddIntent>((i, _) => i.Amount > 0, (i, _) => i with { Amount = i.Amount + 1 });
         var twice = new LambdaReplacement<CounterAddIntent>((i, _) => i.Amount > 0, (i, _) => i with { Amount = i.Amount * 2 });
         bus.Register(plusOne);
         bus.Register(twice);
         var bear = new Creature("Bear", "{1}{G}", 2, 2);
-        bear.SetOwner(new Player("Alice", 20));
+        bear.SetOwner(_game.Alice);
         return (bus, plusOne, twice, new CounterAddIntent(bear, CounterType.PlusOnePlusOne, 1));
     }
 

@@ -165,7 +165,7 @@ public sealed class ScriptedAgent : IPlayerAgent
         => Task.FromResult(PopOr(_priorityActions, "priority", () => PriorityAction.Pass));
 
     public Task<MulliganDecision> ChooseMulliganAsync(GameContext ctx, IReadOnlyList<ICard> hand, int mulligansTaken, CancellationToken ct = default)
-        => Task.FromResult(Pop(_mulligans, "mulligan"));
+        => Task.FromResult(PopOr(_mulligans, "mulligan", () => MulliganDecision.Keep));
 
     public Task<IReadOnlyList<ICard>> ChooseCardsToBottomAsync(GameContext ctx, IReadOnlyList<ICard> hand, int countToBottom, CancellationToken ct = default)
     {

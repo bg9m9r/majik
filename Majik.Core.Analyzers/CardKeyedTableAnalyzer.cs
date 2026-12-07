@@ -13,7 +13,7 @@ namespace Majik.Core.Analyzers;
 /// state belongs to the object; a link to another object is an
 /// <c>ObjectRef</c>. Counted in the same baseline as RS0030
 /// (structural review, umbrella <c>docs/superpowers/specs/2026-12-07-engine-structural-review.md</c>,
-/// section 2.4; <c>bg9m9r/majik#4574</c>).
+/// section 2.4; <c>Majik-Gaming-LLC/majik#4574</c>).
 /// </summary>
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
 public sealed class CardKeyedTableAnalyzer : DiagnosticAnalyzer

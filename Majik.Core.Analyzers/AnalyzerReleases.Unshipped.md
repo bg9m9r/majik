@@ -14,3 +14,4 @@ MJKB06 | ApiDesign | Warning  | Blocking on a task, or async void
 MJKB07 | ApiDesign | Warning  | Move event's Card read where the destination zone is asked about
 MJKB08 | ApiDesign | Warning  | One player picked from several
 MJKB09 | ApiDesign | Warning  | Card behaviour captured in a non-static lambda
+MJKB10 | ApiDesign | Warning  | Engine code names a card factory

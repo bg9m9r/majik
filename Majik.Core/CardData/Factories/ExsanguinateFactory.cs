@@ -1,3 +1,4 @@
+using Majik.Core.CardData.SpellTemplates;
 using Majik.Core.Abilities;
 using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
@@ -70,6 +71,13 @@ public static class ExsanguinateFactory
         ArgumentNullException.ThrowIfNull(owner);
         var def = CardDefinitionLoader.FromEmbeddedResource(Slug);
         return (Sorcery)CardDefinitionFactory.Build(def, owner);
+    }
+
+    /// <summary>The spell in a game (CR 608.2).</summary>
+    public static SpellDefinition Definition(SpellBindContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        return BuildSpellDefinition(ctx.Caster);
     }
 
     /// <summary>

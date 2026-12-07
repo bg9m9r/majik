@@ -84,7 +84,7 @@ public class DeckValidationTableTests(ITestOutputHelper output)
         var closed = new List<int>();
         foreach (var n in issues)
         {
-            var psi = new System.Diagnostics.ProcessStartInfo("gh", $"issue view {n} -R bg9m9r/majik --json state --jq .state")
+            var psi = new System.Diagnostics.ProcessStartInfo("gh", $"issue view {n} -R Majik-Gaming-LLC/majik --json state --jq .state")
             { RedirectStandardOutput = true, UseShellExecute = false };
             using var p = System.Diagnostics.Process.Start(psi)!;
             var state = p.StandardOutput.ReadToEnd().Trim();

@@ -49,7 +49,6 @@ hand-add	CardData/Factories/GlintNestCraneFactory.cs	1
 hand-add	CardData/Factories/GoblinGuideFactory.cs	1
 hand-add	CardData/Factories/GoblinMatronFactory.cs	1
 hand-add	CardData/Factories/GoblinRingleaderFactory.cs	1
-hand-add	CardData/Factories/GrappleWithThePastFactory.cs	1
 hand-add	CardData/Factories/GravediggerFactory.cs	1
 hand-add	CardData/Factories/GrimTutorFactory.cs	1
 hand-add	CardData/Factories/HardEvidenceFactory.cs	1
@@ -157,6 +156,7 @@ hand-add	CardData/OracleActivatedAbilityBinder.cs	1
 hand-add	CardData/OracleTriggeredAbilityBinder.cs	2
 hand-add	CardData/SagaBinder.cs	2
 hand-add	CardData/SpellTemplates/Templates/Bespoke/ExpressiveIterationTemplate.cs	1
+hand-add	CardData/SpellTemplates/Templates/Bespoke/GrappleWithThePastPatternTemplate.cs	1
 hand-add	CardData/SpellTemplates/Templates/Bespoke/RevealNPutAnyNumberOntoBattlefieldTemplate.cs	1
 hand-add	CardData/SpellTemplates/Templates/Bespoke/RevealUntilNonlandToHandTemplate.cs	1
 hand-add	CardData/SpellTemplates/Templates/Bespoke/SacrificeCostTemplates.cs	1

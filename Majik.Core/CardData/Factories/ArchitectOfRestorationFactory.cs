@@ -52,8 +52,10 @@ public static class ArchitectOfRestorationFactory
     /// The Vigilance keyword and the attacks-or-blocks trigger are attached
     /// structurally for shape tests; without a trigger manager the trigger is
     /// not registered.</summary>
+    /// <para>Wired to the owner's game when the owner is seated in one
+    /// (the Saga that returns transformed builds this face by name).</para>
     public static Creature Create(Player owner)
-        => Create(owner, zoneService: null, triggers: null);
+        => Create(owner, owner.Game?.Services.Zones, owner.Game?.Services.Triggers);
 
     /// <summary>Construct Architect of Restoration with optional runtime
     /// services.</summary>

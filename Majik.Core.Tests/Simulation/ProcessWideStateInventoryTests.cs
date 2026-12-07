@@ -32,8 +32,8 @@ public sealed class ProcessWideStateInventoryTests(ITestOutputHelper output)
     /// <summary>Field (Type.Field) → category. Regenerate the list from the test output.</summary>
     private static readonly Dictionary<string, string> Known = new(StringComparer.Ordinal)
     {
-        ["Majik.Core.CardData.Definitions.CardDefRuntime._fallbackController"] = "Shared: a placeholder Player for a card built with no controller; one per process (bg9m9r/majik#4181)",
-        ["Majik.Core.CardData.Factories.KlothysGodOfDestinyFactory.<LandManaColor>k__BackingField"] = "Shared: Klothys's land mana colour, one per process instead of a choice per resolution (bg9m9r/majik#4181)",
+        ["Majik.Core.CardData.Definitions.CardDefRuntime._fallbackController"] = "Shared: a placeholder Player for a card built with no controller; one per process (Majik-Gaming-LLC/majik#4181)",
+        ["Majik.Core.CardData.Factories.KlothysGodOfDestinyFactory.<LandManaColor>k__BackingField"] = "Shared: Klothys's land mana colour, one per process instead of a choice per resolution (Majik-Gaming-LLC/majik#4181)",
         ["Majik.Core.CardData.FactoryRouting.<RouteThroughNamedFactories>k__BackingField"] = "Cache: build-routing switch set at start-up",
         ["Majik.Core.CardData.Parsing.KeywordRegistry._initialized"] = "Cache: keyword catalogue loaded once",
         ["Majik.Core.CardData.SpellTemplates.PartialTemplateBinds._unimplemented"] = "Cache: derived from card data",
