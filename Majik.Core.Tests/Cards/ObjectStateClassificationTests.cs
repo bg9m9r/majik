@@ -155,11 +155,14 @@ public class ObjectStateClassificationTests
 
     private static Creature Bear() => new("Grizzly Bears", "{1}{G}", 2, 2);
 
+    // A player in no game, for a card that needs an owner or a field that holds one.
+    private static Player APlayer(string name) => new(name);
+
     private static Creature OnTheBattlefield()
     {
         var bear = Bear();
         // Its owner keeps the last known information of what it was.
-        bear.ChangeOwner(new Majik.Core.Players.Player("Owner"));
+        bear.ChangeOwner(APlayer("Owner"));
         bear.SetZone(ZoneType.Hand);
         bear.SetZone(ZoneType.Battlefield);
         return bear;
@@ -281,8 +284,8 @@ public class ObjectStateClassificationTests
                 : type == typeof(int) ? 3
                 : type == typeof(Guid) ? Guid.NewGuid()
                 : type == typeof(ManaCost) ? ManaCost.Parse("{1}")
-                : type == typeof(Player) ? new Player("Alice")
-                : type == typeof(Player[]) ? new[] { new Player("Alice") }
+                : type == typeof(Player) ? APlayer("Alice")
+                : type == typeof(Player[]) ? new[] { APlayer("Alice") }
                 : type == typeof(SpellFace) ? new SpellFace("Face", ManaCost.Parse("{R}"), [CardType.Instant], [])
                 : type == typeof(CastPermissions) ? new CastPermissions { RuntimeExileCastCost = ManaCost.Parse("{1}") }
                 : type == typeof(IReadOnlyList<ManaColor>) ? new[] { ManaColor.Red }
@@ -377,7 +380,7 @@ public class ObjectStateClassificationTests
     [Fact]
     public void AReversedCast_GivesBackTheExiledObject()
     {
-        var alice = new Player("Alice");
+        var alice = APlayer("Alice");
         var bear = Bear();
         bear.SetOwner(alice);
         alice.Zones.Exile.AddCard(bear);
