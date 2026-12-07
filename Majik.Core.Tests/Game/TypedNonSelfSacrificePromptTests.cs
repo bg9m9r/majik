@@ -15,6 +15,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.StateMachine;
 using Majik.Core.Tests.Helpers;
 using Majik.Core.Zones;
+using Majik.TestSupport;
 using Xunit;
 
 namespace Majik.Core.Tests.Game;
@@ -56,22 +57,13 @@ public class TypedNonSelfSacrificePromptTests
         }
     }
 
-    private static GameContext Ctx(Player p)
-    {
-        var stack = new Majik.Core.Stack.Stack(new EventBus());
-        return new GameContext(p, new[] { p }, p, 1, StepStateType.PreCombatMain, stack);
-    }
+    private readonly TestGame _game = new();
 
-    private static Land DesertLand(string name, Player owner)
-    {
-        var l = new Land(name, subtypes: new[] { CardSubtype.Desert })
-        {
-            Owner = owner,
-            Controller = owner,
-        };
-        owner.Zones.Battlefield.AddCard(l);
-        return l;
-    }
+    private GameContext Ctx(Player p) =>
+        new(p, new[] { p }, p, 1, StepStateType.PreCombatMain, _game.Services.Stack);
+
+    private Land DesertLand(string name, Player owner) =>
+        _game.Place(owner, new Land(name, subtypes: new[] { CardSubtype.Desert }));
 
     private static (ActivatedAbility ability, SacrificeFilteredCost sac) RamunapAbility(
         Land source, Player controller, IEventBus? bus)
@@ -88,7 +80,7 @@ public class TypedNonSelfSacrificePromptTests
     [Fact]
     public async Task TypedSac_WithMultipleDeserts_PromptsControllerAndStampsChoice()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         var ruins = DesertLand("Ramunap Ruins", alice);
         var sunscorched = DesertLand("Sunscorched Desert", alice);
         var (ability, sac) = RamunapAbility(ruins, alice, bus: null);
@@ -106,7 +98,7 @@ public class TypedNonSelfSacrificePromptTests
     [Fact]
     public async Task TypedSac_WithSingleDesert_DoesNotPrompt_AndStampsTheOnlyChoice()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         var ruins = DesertLand("Ramunap Ruins", alice);
         var (ability, sac) = RamunapAbility(ruins, alice, bus: null);
 
@@ -122,7 +114,7 @@ public class TypedNonSelfSacrificePromptTests
     public async Task TypedSac_ChosenDesert_IsTheOneSacrificedOnPay()
     {
         var (bus, seen) = WiredBus();
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         var ruins = DesertLand("Ramunap Ruins", alice);
         var sunscorched = DesertLand("Sunscorched Desert", alice);
         var (ability, sac) = RamunapAbility(ruins, alice, bus);
@@ -138,11 +130,6 @@ public class TypedNonSelfSacrificePromptTests
             "CR 701.16a — paying the sacrifice cost publishes PermanentSacrificedEvent crediting the payer");
     }
 
-    private static (EventBus bus, List<PermanentSacrificedEvent> seen) WiredBus()
-    {
-        var bus = new EventBus();
-        var seen = new List<PermanentSacrificedEvent>();
-        bus.Subscribe<PermanentSacrificedEvent>(seen.Add);
-        return (bus, seen);
-    }
+    private (IEventBus bus, List<PermanentSacrificedEvent> seen) WiredBus() =>
+        (_game.Services.EventBus, _game.Record<PermanentSacrificedEvent>());
 }

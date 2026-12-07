@@ -274,7 +274,10 @@ public sealed class EmbeddedCardRepository : ICardRepository
             // #4156 — a card on a list of text the engine does not run
             // (UnsupportedSpells, PartialTemplateBinds, UnimplementedCards)
             // is not playable, so it is not implemented.
-            && CardImplementation.IsPlayable(entity.Name, out _);
+            // A rule that reads the card data (a keyword for a way to cast
+            // that is never offered, #4847) reads this row: the pool is
+            // still loading.
+            && CardImplementation.IsPlayable(entity, out _);
         return entity;
     }
 

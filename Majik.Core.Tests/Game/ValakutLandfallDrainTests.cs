@@ -1,17 +1,15 @@
 using FluentAssertions;
 using Majik.Core.Abilities;
-using Majik.Core.CardData;
 using Majik.Core.Cards;
-using Majik.Core.Cards.Types;
-using Majik.Core.Combat;
 using Majik.Core.Events;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
-using Majik.Core.Rules;
+
 using Majik.Core.Services;
 using Majik.Core.StateMachine;
 using Majik.Core.Zones;
+using Majik.TestSupport;
 using Xunit;
 
 namespace Majik.Core.Tests.Game;
@@ -45,26 +43,12 @@ namespace Majik.Core.Tests.Game;
 /// </summary>
 public class ValakutLandfallDrainTests
 {
-    private readonly EventBus _bus = new();
-    private readonly Majik.Core.Stack.Stack _stack;
-    private readonly ZoneService _zones;
-    private readonly TriggerManager _triggers;
-    private readonly StackResolver _resolver;
-    private readonly StateBasedActions _sba;
-    private readonly PriorityManager _priority;
-    private readonly EmbeddedCardRepository _repo = new();
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
-
-    public ValakutLandfallDrainTests()
-    {
-        _stack = new Majik.Core.Stack.Stack(_bus);
-        _zones = new ZoneService(_bus);
-        _triggers = new TriggerManager(_stack, _bus);
-        _resolver = new StackResolver(_bus, _zones);
-        _sba = new StateBasedActions(_bus, _zones, _triggers);
-        _priority = new PriorityManager(new List<Player> { _alice, _bob }, _stack, _bus, _triggers);
-    }
+    private readonly TestGame _game = new();
+    private IEventBus _bus => _game.Services.EventBus;
+    private Majik.Core.Stack.Stack _stack => _game.Services.Stack;
+    private ZoneService _zones => _game.Services.Zones;
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     [Fact]
     public async Task MountainEnters_PromptsAgentForAnyTarget_AndDeals3ToTheChosenTarget()
@@ -82,14 +66,14 @@ public class ValakutLandfallDrainTests
 
         SeedLibrary(_alice, 3);
         SeedLibrary(_bob, 3);
-        var driver = NewDriver(aliceAgent, new ValakutPickingAgent(_ => Array.Empty<object>()));
+        SetAgents(aliceAgent, new ValakutPickingAgent(_ => Array.Empty<object>()));
 
         // During Alice's upkeep, a sixth Mountain enters under her control —
         // this fires Valakut (5 OTHER Mountains already present → intervening-if
         // satisfied) and the live priority loop drains it on the async path.
         QueueMountainEntersAtUpkeep();
 
-        await driver.RunTurnAsync(_alice, turnNumber: 2);
+        await _game.RunTurnAsync(_alice);
 
         aliceAgent.ChooseTargetsCalls.Should().BeGreaterThan(0,
             because: "Valakut's landfall trigger must prompt the controller for the 'any target' (CR 603.3)");
@@ -111,11 +95,11 @@ public class ValakutLandfallDrainTests
 
         SeedLibrary(_alice, 3);
         SeedLibrary(_bob, 3);
-        var driver = NewDriver(aliceAgent, new ValakutPickingAgent(_ => Array.Empty<object>()));
+        SetAgents(aliceAgent, new ValakutPickingAgent(_ => Array.Empty<object>()));
 
         QueueMountainEntersAtUpkeep();
 
-        await driver.RunTurnAsync(_alice, turnNumber: 2);
+        await _game.RunTurnAsync(_alice);
 
         _bob.LifeTotal.Should().Be(20, because: "the controller declined the 'you may' → no damage dealt");
         _alice.LifeTotal.Should().Be(20);
@@ -128,32 +112,17 @@ public class ValakutLandfallDrainTests
 
     /// <summary>
     /// Put a prod-bound Valakut plus exactly five OTHER Mountains under Alice's
-    /// control. The Valakut trigger is bound from real oracle text via the
-    /// binder chain (its only prod path) and registered with the live
-    /// TriggerManager so the bus drives it.
+    /// control. The game builds the card by the route a deck card takes, which
+    /// binds the trigger from real oracle text and registers it.
     /// </summary>
     private void SetUpValakutWithFiveOtherMountains()
     {
-        var entity = _repo.GetByName("Valakut, the Molten Pinnacle")!;
-        var parsed = TypeLineParser.Parse(entity.TypeLine);
-        var valakut = new Land("Valakut, the Molten Pinnacle", parsed.Supertypes, parsed.Subtypes);
-        valakut.SetOwner(_alice);
-        valakut.SetController(_alice);
-        _alice.Zones.Battlefield.AddCard(valakut);
-        valakut.SetZone(ZoneType.Battlefield);
-
-        foreach (var trig in OracleTriggeredAbilityBinder.Bind(
-                     valakut, entity, _alice, new[] { _alice, _bob }))
-        {
-            _triggers.RegisterTriggeredAbility(trig);
-        }
+        // By name: the game binds the trigger from oracle text, as in a match.
+        _game.Place(_alice, "Valakut, the Molten Pinnacle");
 
         for (var i = 0; i < 5; i++)
         {
-            var mtn = new Land("Mountain", new[] { CardSupertype.Basic }, new[] { CardSubtype.Mountain })
-            { Owner = _alice, Controller = _alice };
-            _alice.Zones.Battlefield.AddCard(mtn);
-            mtn.SetZone(ZoneType.Battlefield);
+            _game.Place(_alice, "Mountain");
         }
     }
 
@@ -165,10 +134,7 @@ public class ValakutLandfallDrainTests
     /// </summary>
     private void QueueMountainEntersAtUpkeep()
     {
-        var entering = new Land("Mountain", new[] { CardSupertype.Basic }, new[] { CardSubtype.Mountain })
-        { Owner = _alice, Controller = _alice };
-        _alice.Zones.Library.AddCard(entering);
-        entering.SetZone(ZoneType.Library);
+        var entering = _game.Place(_alice, "Mountain", ZoneType.Library);
 
         var fired = false;
         _bus.Subscribe<StepStartedEvent>(e =>
@@ -183,30 +149,17 @@ public class ValakutLandfallDrainTests
         });
     }
 
-    private TurnDriver NewDriver(IPlayerAgent aliceAgent, IPlayerAgent bobAgent) =>
-        new TurnDriver(
-            players: new[] { _alice, _bob },
-            agents: new Dictionary<Player, IPlayerAgent>
-            {
-                [_alice] = aliceAgent,
-                [_bob] = bobAgent,
-            },
-            stack: _stack,
-            zoneService: _zones,
-            triggerManager: _triggers,
-            stackResolver: _resolver,
-            stateBasedActions: _sba,
-            priorityManager: _priority,
-            combatFlow: new CombatFlow(_bus, _sba),
-            eventBus: _bus);
+    private void SetAgents(IPlayerAgent aliceAgent, IPlayerAgent bobAgent)
+    {
+        _game.SetAgent(_alice, aliceAgent);
+        _game.SetAgent(_bob, bobAgent);
+    }
 
-    private static void SeedLibrary(Player p, int n)
+    private void SeedLibrary(Player p, int n)
     {
         for (var i = 0; i < n; i++)
         {
-            var c = NamedCardFactory.Create("Mountain", p);
-            p.Zones.Library.AddCard(c);
-            c.SetZone(ZoneType.Library);
+            _game.Place(p, "Mountain", ZoneType.Library);
         }
     }
 

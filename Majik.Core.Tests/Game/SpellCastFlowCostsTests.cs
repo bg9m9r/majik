@@ -3,8 +3,7 @@ using Majik.Core.Abilities;
 using Majik.Core.CardData;
 using Majik.Core.Cards;
 using Majik.Core.Costs;
-using Majik.Core.Effects;
-using Majik.Core.Events;
+
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
@@ -12,32 +11,29 @@ using Majik.Core.Services;
 using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
+using Majik.TestSupport;
 using Xunit;
 using Creature = Majik.Core.Cards.Creature;
 
 public class SpellCastFlowCostsTests
 {
-    private readonly EventBus _bus = new();
-    private readonly Majik.Core.Stack.Stack _stack;
+    private readonly TestGame _game = new();
     private readonly SpellCastFlow _flow;
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private Majik.Core.Stack.Stack _stack => _game.Services.Stack;
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     public SpellCastFlowCostsTests()
     {
-        _stack = new Majik.Core.Stack.Stack(_bus);
-        _flow = new SpellCastFlow(_stack, new ZoneService(_bus), _bus);
+        _flow = new SpellCastFlow(_stack, _game.Services.Zones, _game.Services.EventBus);
     }
 
     [Fact]
     public async Task AdditionalCost_Sacrifice_PaidBeforeSpellHitsStack()
     {
-        var bear = new Creature("Bear", "1G", 2, 2)
-        { Owner = _alice, Controller = _alice, Zone = ZoneType.Battlefield };
-        _alice.Zones.Battlefield.AddCard(bear);
+        var bear = _game.Place(_alice, new Creature("Bear", "1G", 2, 2));
 
-        var spell = new Instant("Carnage Charm", "B") { Owner = _alice, Zone = ZoneType.Hand };
-        _alice.Zones.Hand.AddCard(spell);
+        var spell = _game.Place(_alice, new Instant("Carnage Charm", "B"), ZoneType.Hand);
 
         var agent = new ScriptedAgent();
         agent.QueueMana(ManaPayment.Empty);
@@ -57,8 +53,7 @@ public class SpellCastFlowCostsTests
     [Fact]
     public async Task FlashbackCost_CastsFromGraveyard_ExilesOnResolve()
     {
-        var firebolt = new Instant("Firebolt", "R") { Owner = _alice, Zone = ZoneType.Graveyard };
-        _alice.Zones.Graveyard.AddCard(firebolt);
+        var firebolt = _game.Place(_alice, new Instant("Firebolt", "R"), ZoneType.Graveyard);
 
         var agent = new ScriptedAgent();
         agent.QueueMana(ManaPayment.Empty);
@@ -91,8 +86,7 @@ public class SpellCastFlowCostsTests
         // CR 601.2 / CR 113.5 — a Graveyard → Stack cast stamps the
         // "cast from a graveyard" sentinel so graveyard-cast punisher triggers
         // (Ash Zealot) can read it off the live spell at cast time.
-        var firebolt = new Instant("Firebolt", "R") { Owner = _alice, Zone = ZoneType.Graveyard };
-        _alice.Zones.Graveyard.AddCard(firebolt);
+        var firebolt = _game.Place(_alice, new Instant("Firebolt", "R"), ZoneType.Graveyard);
 
         var agent = new ScriptedAgent();
         agent.QueueMana(ManaPayment.Empty);
@@ -128,15 +122,12 @@ public class SpellCastFlowCostsTests
     [Fact]
     public async Task CallerSacrificeCost_NotPaidWhenTargetingFails_CR731Rewind()
     {
-        var bear = new Creature("Bear", "1G", 2, 2)
-        { Owner = _alice, Controller = _alice, Zone = ZoneType.Battlefield };
-        _alice.Zones.Battlefield.AddCard(bear);
+        var bear = _game.Place(_alice, new Creature("Bear", "1G", 2, 2));
 
         // An edict-style spell with a required target and NO legal candidate:
         // target collection throws (CR 601.2c) — the sacrifice rider must not
         // have been paid yet (CR 601.2h ordering).
-        var spell = new Instant("Sac Edict", "B") { Owner = _alice, Zone = ZoneType.Hand };
-        _alice.Zones.Hand.AddCard(spell);
+        var spell = _game.Place(_alice, new Instant("Sac Edict", "B"), ZoneType.Hand);
 
         var agent = new ScriptedAgent();
         agent.QueueTargets(System.Array.Empty<object>()); // no legal target to pick
@@ -166,11 +157,9 @@ public class SpellCastFlowCostsTests
     [Fact]
     public async Task DefinitionDiscardCost_NotPaidWhenTargetingFails_CR731Rewind()
     {
-        var heldCard = new Instant("Held Card", "1") { Owner = _alice, Zone = ZoneType.Hand };
-        _alice.Zones.Hand.AddCard(heldCard);
+        var heldCard = _game.Place(_alice, new Instant("Held Card", "1"), ZoneType.Hand);
 
-        var spell = new Sorcery("Discard Rider Spell", "B") { Owner = _alice, Zone = ZoneType.Hand };
-        _alice.Zones.Hand.AddCard(spell);
+        var spell = _game.Place(_alice, new Sorcery("Discard Rider Spell", "B"), ZoneType.Hand);
 
         var agent = new ScriptedAgent();
         agent.QueueTargets(System.Array.Empty<object>()); // no legal target to pick
@@ -207,12 +196,9 @@ public class SpellCastFlowCostsTests
     [Fact]
     public async Task DefinitionAdditionalCost_PaidAlongsideCallerCosts()
     {
-        var bear = new Creature("Bear", "1G", 2, 2)
-        { Owner = _alice, Controller = _alice, Zone = ZoneType.Battlefield };
-        _alice.Zones.Battlefield.AddCard(bear);
+        var bear = _game.Place(_alice, new Creature("Bear", "1G", 2, 2));
 
-        var spell = new Sorcery("Stub Spell", "B") { Owner = _alice, Zone = ZoneType.Hand };
-        _alice.Zones.Hand.AddCard(spell);
+        var spell = _game.Place(_alice, new Sorcery("Stub Spell", "B"), ZoneType.Hand);
 
         var agent = new ScriptedAgent();
         agent.QueueMana(ManaPayment.Empty);
@@ -238,8 +224,7 @@ public class SpellCastFlowCostsTests
         // No creatures on battlefield → SacrificeACreatureAdditionalCost
         // can't pay. SpellCastFlow must throw before the card hits the
         // stack and before the (already-paid) mana is consumed.
-        var spell = new Sorcery("Stub Spell", "B") { Owner = _alice, Zone = ZoneType.Hand };
-        _alice.Zones.Hand.AddCard(spell);
+        var spell = _game.Place(_alice, new Sorcery("Stub Spell", "B"), ZoneType.Hand);
 
         var agent = new ScriptedAgent();
         agent.QueueMana(ManaPayment.Empty);
@@ -266,12 +251,9 @@ public class SpellCastFlowCostsTests
         // Fling-style: effect resolves against the sacrificed creature's
         // power. The cost object's Sacrificed reference must be available
         // via ChosenSpellParams.AdditionalCostPayments inside EffectFactory.
-        var bigCreature = new Creature("Giant", "4G", 5, 5)
-        { Owner = _alice, Controller = _alice, Zone = ZoneType.Battlefield };
-        _alice.Zones.Battlefield.AddCard(bigCreature);
+        var bigCreature = _game.Place(_alice, new Creature("Giant", "4G", 5, 5));
 
-        var fling = new Instant("Fling", "1R") { Owner = _alice, Zone = ZoneType.Hand };
-        _alice.Zones.Hand.AddCard(fling);
+        var fling = _game.Place(_alice, new Instant("Fling", "1R"), ZoneType.Hand);
 
         var agent = new ScriptedAgent();
         agent.QueueTargets(new object[] { _bob });
@@ -318,12 +300,9 @@ public class SpellCastFlowCostsTests
         // Cast Fling through the real OracleSpellBinder registry, paying
         // its template-declared sacrifice cost and verifying the
         // sacrificed creature's power feeds the damage effect.
-        var bear = new Creature("Bear", "1G", 4, 2)
-        { Owner = _alice, Controller = _alice, Zone = ZoneType.Battlefield };
-        _alice.Zones.Battlefield.AddCard(bear);
+        var bear = _game.Place(_alice, new Creature("Bear", "1G", 4, 2));
 
-        var fling = new Instant("Fling", "1R") { Owner = _alice, Zone = ZoneType.Hand };
-        _alice.Zones.Hand.AddCard(fling);
+        var fling = _game.Place(_alice, new Instant("Fling", "1R"), ZoneType.Hand);
 
         var entity = new CardEntity
         {
@@ -334,7 +313,7 @@ public class SpellCastFlowCostsTests
 
         var def = OracleSpellBinder.Bind(
             entity, _alice, o => o,
-            effects: new ContinuousEffectsService(),
+            effects: _game.Services.Effects,
             stack: _stack);
         def.Should().NotBeNull("Fling oracle text should bind through FlingLikeTemplate");
         def!.AdditionalCostsOrEmpty.Should().HaveCount(1);
@@ -365,9 +344,7 @@ public class SpellCastFlowCostsTests
     [Fact]
     public async Task EscapeCost_FromGraveyard_PaysExileRider_StampsEscapedFlag()
     {
-        var phlage = new Creature("Phlage, Titan of Fire's Fury", "{2}{R}{W}", 4, 4)
-        { Owner = _alice, Zone = ZoneType.Graveyard };
-        _alice.Zones.Graveyard.AddCard(phlage);
+        var phlage = _game.Place(_alice, new Creature("Phlage, Titan of Fire's Fury", "{2}{R}{W}", 4, 4), ZoneType.Graveyard);
 
         // Three OTHER cards in the graveyard for Phlage's escape rider.
         var fillers = new[]
@@ -378,9 +355,7 @@ public class SpellCastFlowCostsTests
         };
         foreach (var f in fillers)
         {
-            f.SetOwner(_alice);
-            f.SetZone(ZoneType.Graveyard);
-            _alice.Zones.Graveyard.AddCard(f);
+            _game.Place(_alice, f, ZoneType.Graveyard);
         }
 
         var agent = new ScriptedAgent();
@@ -415,13 +390,10 @@ public class SpellCastFlowCostsTests
     [Fact]
     public async Task EscapeCost_InsufficientOthers_ThrowsBeforeStack()
     {
-        var phlage = new Creature("Phlage, Titan of Fire's Fury", "{2}{R}{W}", 4, 4)
-        { Owner = _alice, Zone = ZoneType.Graveyard };
-        _alice.Zones.Graveyard.AddCard(phlage);
+        var phlage = _game.Place(_alice, new Creature("Phlage, Titan of Fire's Fury", "{2}{R}{W}", 4, 4), ZoneType.Graveyard);
 
         // Only one other card — escape rider needs 3.
-        var only = new Instant("Only", "{1}") { Owner = _alice, Zone = ZoneType.Graveyard };
-        _alice.Zones.Graveyard.AddCard(only);
+        var only = _game.Place(_alice, new Instant("Only", "{1}"), ZoneType.Graveyard);
 
         var agent = new ScriptedAgent();
         agent.QueueMana(ManaPayment.Empty);
@@ -448,14 +420,11 @@ public class SpellCastFlowCostsTests
     {
         // Phlage in hand → EscapeAlternativeCost.CanCastFor returns
         // false → SpellCastFlow's CR 118.9 legality guard throws.
-        var phlage = new Creature("Phlage, Titan of Fire's Fury", "{2}{R}{W}", 4, 4)
-        { Owner = _alice, Zone = ZoneType.Hand };
-        _alice.Zones.Hand.AddCard(phlage);
+        var phlage = _game.Place(_alice, new Creature("Phlage, Titan of Fire's Fury", "{2}{R}{W}", 4, 4), ZoneType.Hand);
         // Plenty of graveyard padding to rule out the candidate-pool guard.
         for (int i = 0; i < 5; i++)
         {
-            var f = new Instant($"F{i}", "{1}") { Owner = _alice, Zone = ZoneType.Graveyard };
-            _alice.Zones.Graveyard.AddCard(f);
+            var f = _game.Place(_alice, new Instant($"F{i}", "{1}"), ZoneType.Graveyard);
         }
 
         var agent = new ScriptedAgent();
@@ -480,8 +449,7 @@ public class SpellCastFlowCostsTests
     [Fact]
     public async Task Buyback_Kicked_ReturnsSpellToHandOnResolve()
     {
-        var capsize = new Instant("Capsize", "1U") { Owner = _alice, Zone = ZoneType.Hand };
-        _alice.Zones.Hand.AddCard(capsize);
+        var capsize = _game.Place(_alice, new Instant("Capsize", "1U"), ZoneType.Hand);
         _alice.AddManaToPool(ManaCost.Parse("3")); // buyback {3}
 
         var agent = new ScriptedAgent();
@@ -516,11 +484,9 @@ public class SpellCastFlowCostsTests
     [Fact]
     public async Task Bargain_SacrificesAndStampsThenClearsAfterResolve()
     {
-        var treasure = new Artifact("Treasure", "") { Owner = _alice, Controller = _alice, Zone = ZoneType.Battlefield };
-        _alice.Zones.Battlefield.AddCard(treasure);
+        var treasure = _game.Place(_alice, new Artifact("Treasure", ""));
 
-        var spell = new Sorcery("Pitiless Carnage", "3B") { Owner = _alice, Zone = ZoneType.Hand };
-        _alice.Zones.Hand.AddCard(spell);
+        var spell = _game.Place(_alice, new Sorcery("Pitiless Carnage", "3B"), ZoneType.Hand);
 
         var agent = new ScriptedAgent();
         agent.QueueMana(ManaPayment.Empty);
@@ -543,7 +509,7 @@ public class SpellCastFlowCostsTests
         spell.WasBargained.Should().BeTrue("stamped at cast time for the rider");
 
         resolved.Should().NotBeNull();
-        await new StackResolver(_bus, new ZoneService(_bus)).ResolveTopAsync(_stack, agentLookup: _ => agent, game: ctx);
+        await _game.Services.Resolver.ResolveTopAsync(_stack, agentLookup: _ => agent, game: ctx);
 
         sawBargained.Should().BeTrue("the resolving body saw 'if this spell was bargained' as true");
         spell.Zone.Should().Be(ZoneType.Graveyard);

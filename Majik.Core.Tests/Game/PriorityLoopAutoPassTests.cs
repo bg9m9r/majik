@@ -1,13 +1,12 @@
 using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.Domain.DomainEvents;
-using Majik.Core.Events;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Services;
 using Majik.Core.StateMachine;
-using Majik.Core.Zones;
+using Majik.TestSupport;
 using Xunit;
 
 namespace Majik.Core.Tests.Game;
@@ -75,21 +74,10 @@ public class PriorityLoopAutoPassTests
             => _inner.ChooseSurveilDecisionAsync(ctx, peeked, ct);
     }
 
-    private readonly EventBus _bus = new();
-    private readonly Majik.Core.Stack.Stack _stack;
-    private readonly TriggerManager _triggers;
-    private readonly PriorityManager _priority;
-    private readonly StackResolver _resolver;
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
-
-    public PriorityLoopAutoPassTests()
-    {
-        _stack = new Majik.Core.Stack.Stack(_bus);
-        _triggers = new TriggerManager(_stack, _bus);
-        _priority = new PriorityManager(new System.Collections.Generic.List<Player> { _alice, _bob }, _stack, _bus, _triggers);
-        _resolver = new StackResolver(_bus);
-    }
+    private readonly TestGame _game = new();
+    private Majik.Core.Stack.Stack _stack => _game.Services.Stack;
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     private PriorityLoop NewLoop(
         CountingAgent aliceAgent, CountingAgent bobAgent,
@@ -104,14 +92,14 @@ public class PriorityLoopAutoPassTests
         };
         return new PriorityLoop(
             players: new[] { _alice, _bob },
-            priority: _priority,
+            priority: _game.Services.Priority,
             stack: _stack,
-            stackResolver: _resolver,
-            zoneService: new ZoneService(_bus),
+            stackResolver: _game.Services.Resolver,
+            zoneService: _game.Services.Zones,
             agents: agents,
             turnNumberAccessor: () => 1,
             phaseAccessor: () => phase,
-            landDropTracker: new LandDropTracker(),
+            landDropTracker: _game.Services.LandDrops,
             autoPassPrefsProvider: prefs,
             isPassOnlyDeadWindow: deadWindow);
     }
@@ -315,12 +303,12 @@ public class PriorityLoopAutoPassTests
         // dead window auto-passes regardless. (No bus is wired into the loop
         // any more; this publish is a no-op for it and merely documents the
         // "fresh mutation" intent.)
-        var permanent = new Majik.Core.Cards.Creature("Goblin", "R", 1, 1) { Owner = _alice, Zone = ZoneType.Battlefield };
+        var permanent = _game.Place(_alice, new Majik.Core.Cards.Creature("Goblin", "R", 1, 1));
         var trig = new Majik.Core.Abilities.TriggeredAbility(
             permanent, _alice,
             Majik.Core.Abilities.Triggers.OnEnterBattlefieldSelf(permanent),
             effects: System.Array.Empty<Majik.Core.Abilities.IEffect>());
-        _bus.Publish(new StackObjectAddedEvent(trig));
+        _game.Services.EventBus.Publish(new StackObjectAddedEvent(trig));
 
         await loop.RunUntilRoundEndsAsync(_alice);
 
@@ -345,12 +333,12 @@ public class PriorityLoopAutoPassTests
             deadWindow: _ => true,
             phase: StepStateType.PreCombatMain);
 
-        var permanent = new Majik.Core.Cards.Creature("Goblin", "R", 1, 1) { Owner = _alice, Zone = ZoneType.Battlefield };
+        var permanent = _game.Place(_alice, new Majik.Core.Cards.Creature("Goblin", "R", 1, 1));
         var trig = new Majik.Core.Abilities.TriggeredAbility(
             permanent, _alice,
             Majik.Core.Abilities.Triggers.OnEnterBattlefieldSelf(permanent),
             effects: System.Array.Empty<Majik.Core.Abilities.IEffect>());
-        _bus.Publish(new StackObjectResolvedEvent(trig));
+        _game.Services.EventBus.Publish(new StackObjectResolvedEvent(trig));
 
         await loop.RunUntilRoundEndsAsync(_alice);
 
@@ -425,11 +413,7 @@ public class PriorityLoopAutoPassTests
     /// </summary>
     private void PushOwnedStackObject(Player controller)
     {
-        var permanent = new Majik.Core.Cards.Creature("Goblin", "R", 1, 1)
-        {
-            Owner = controller,
-            Zone = ZoneType.Battlefield,
-        };
+        var permanent = _game.Place(controller, new Majik.Core.Cards.Creature("Goblin", "R", 1, 1));
         var trig = new Majik.Core.Abilities.TriggeredAbility(
             permanent, controller,
             Majik.Core.Abilities.Triggers.OnEnterBattlefieldSelf(permanent),

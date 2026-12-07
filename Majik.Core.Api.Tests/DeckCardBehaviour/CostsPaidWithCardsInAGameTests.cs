@@ -563,10 +563,14 @@ public sealed class CostsPaidWithCardsInAGameTests
 
     /// <summary>Goryo's Vengeance: "Return target legendary creature card from
     /// your graveyard to the battlefield. That creature gains haste. Exile it
-    /// at the beginning of the next end step." Its splice line is not offered
-    /// (#4847).</summary>
+    /// at the beginning of the next end step." Its splice line is not offered,
+    /// so the card is refused until splice is built (#4868, owner decision
+    /// 2026-12-07); the test runs as written once it is.</summary>
     [Fact]
-    public async Task GoryosVengeance_ReturnsALegendaryCreatureWithHasteAndExilesItAtTheEndStep()
+    public Task GoryosVengeance_ReturnsALegendaryCreatureWithHasteAndExilesItAtTheEndStep() =>
+        Majik.TestSupport.RefusedCard.WhileRefusedAsync("Goryo's Vengeance", GoryosVengeance_WhenCast);
+
+    private static async Task GoryosVengeance_WhenCast()
     {
         var t = LiveTable.Create(
             new Seat(Hand: new[] { "Goryo's Vengeance" }, Battlefield: new[] { "Swamp", "Swamp" },

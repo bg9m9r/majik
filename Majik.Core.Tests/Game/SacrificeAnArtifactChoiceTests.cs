@@ -3,13 +3,14 @@ using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Costs;
 using Majik.Core.Effects;
-using Majik.Core.Events;
+
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.StateMachine;
 using Majik.Core.Tests.Helpers;
 using Majik.Core.Zones;
+using Majik.TestSupport;
 using Xunit;
 
 namespace Majik.Core.Tests.Game;
@@ -38,18 +39,13 @@ public class SacrificeAnArtifactChoiceTests
         }
     }
 
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
-    private static GameContext Ctx(Player p) =>
-        new(p, new[] { p }, p, 1, StepStateType.PreCombatMain, new Majik.Core.Stack.Stack(new EventBus()));
+    private GameContext Ctx(Player p) =>
+        new(p, new[] { p }, p, 1, StepStateType.PreCombatMain, _game.Services.Stack);
 
-    private T OnBattlefield<T>(T p) where T : Permanent
-    {
-        p.SetOwner(_alice); p.SetController(_alice);
-        p.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(p);
-        return p;
-    }
+    private T OnBattlefield<T>(T p) where T : Permanent => _game.Place(_alice, p);
 
     private (ActivatedAbility Ability, SacrificeAnArtifactCost Cost, Artifact Ravager, Artifact Plating, Artifact Bauble) Ravager()
     {

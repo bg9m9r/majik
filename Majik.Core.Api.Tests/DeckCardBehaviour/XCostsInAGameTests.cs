@@ -152,8 +152,12 @@ public sealed class XCostsInAGameTests
         ((Permanent)card).Counters.Count(CounterType.Charge).Should().Be(1, "it enters with X charge counters");
     }
 
+    // Refused while miracle is never offered (#4859); runs as written once it is.
     [Fact]
-    public async Task XX_Sorcery_BonfireOfTheDamned_PaysTwoManaPerX()
+    public Task XX_Sorcery_BonfireOfTheDamned_PaysTwoManaPerX() =>
+        Majik.TestSupport.RefusedCard.WhileRefusedAsync("Bonfire of the Damned", XX_Sorcery_BonfireOfTheDamned_PaysTwoManaPerX_WhenCast);
+
+    private async Task XX_Sorcery_BonfireOfTheDamned_PaysTwoManaPerX_WhenCast()
     {
         var (t, _, option) = await CastWithX("Bonfire of the Damned", 1, ["Mountain", "Wastes", "Wastes", "Wastes"],
             new Seat(Battlefield: ["Memnite", "Grizzly Bears"]));
