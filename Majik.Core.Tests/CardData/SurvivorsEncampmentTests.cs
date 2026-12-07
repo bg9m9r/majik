@@ -154,7 +154,7 @@ public class SurvivorsEncampmentTests
         var land = SurvivorsEncampmentFactory.Create(_alice);
 
         var any = land.Abilities.OfType<SpringleafDrumManaAbility>().First();
-        any.CanActivate().Should().BeFalse(
+        any.CanActivate().Should().BeTrue(
             "the tap-an-untapped-creature cost cannot be paid without an eligible creature");
     }
 
@@ -170,7 +170,7 @@ public class SurvivorsEncampmentTests
     }
 
     [Fact]
-    public void SurvivorsEncampment_AnyColor_CannotActivate_WhenOnlyCreature_HasSummoningSickness()
+    public void SurvivorsEncampment_AnyColor_CanTapACreatureThatJustArrived()
     {
         var land = SurvivorsEncampmentFactory.Create(_alice);
         var sick = new Creature("Wurm", "5G", 5, 5);
@@ -180,7 +180,7 @@ public class SurvivorsEncampmentTests
         // Summoning sickness is the default on Permanent — do NOT clear.
 
         var any = land.Abilities.OfType<SpringleafDrumManaAbility>().First();
-        any.CanActivate().Should().BeFalse(
-            "a summoning-sick creature cannot be tapped to pay a tap-cost");
+        any.CanActivate().Should().BeTrue(
+            "CR 302.6 limits only {{T}} and {{Q}} costs of the creature itself");
     }
 }

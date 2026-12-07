@@ -142,11 +142,27 @@ public sealed class Cr613ControlAndZonesInAGameTests
         (land.Colors ?? []).Should().BeEmpty();
     }
 
-    // ---- Row 16: a Vehicle, uncrewed (CR 301.7, 613.1d) ----
+    // ---- Row 16: a Vehicle, uncrewed and crewed (CR 301.7, 702.122a, 613.1d) ----
 
-    /// <summary>An uncrewed Vehicle is an artifact, not a creature (CR 301.7). Crewing is
-    /// not offered at a priority prompt in a real game today (#4485), so the crewed half
-    /// of the row waits on that.</summary>
+    /// <summary>A crewed Vehicle is an artifact creature with its printed power and
+    /// toughness (CR 301.7b).</summary>
+    [Fact]
+    public async Task Rule702_122a_ACrewedVehicleIsAnArtifactCreature()
+    {
+        var t = LiveTable.Create(new Seat(Battlefield: ["Smuggler's Copter", "Grizzly Bears"]), new Seat());
+        var copter = (Permanent)t.In(t.Alice, ZoneType.Battlefield, "Smuggler's Copter");
+        var crew = copter.Abilities.OfType<Majik.Core.Abilities.ActivatedAbility>().Single();
+        CardSnapshotDto? crewed = null;
+        await t.RunAsync(Look.InMain(t,
+            () => new ActivateAbilityCommand(copter.InstanceId, crew.Id),
+            () => { crewed = Look.At(t, copter); return null; }));
+
+        t.Problems.Should().BeEmpty();
+        crewed!.Types.Should().BeEquivalentTo(["Artifact", "Creature"]);
+        (crewed.Power, crewed.Toughness).Should().Be((3, 3));
+    }
+
+    /// <summary>An uncrewed Vehicle is an artifact, not a creature (CR 301.7).</summary>
     [Fact]
     public async Task Rule301_7_AnUncrewedVehicleIsNotACreature()
     {

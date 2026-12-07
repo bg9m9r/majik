@@ -116,6 +116,7 @@ public sealed class LandRouteClassTests(ITestOutputHelper output)
     private static readonly Regex TargetPhrase = new(
         @"\b(?:any target|[Tt]arget [^.,:]*?(?:creature|player|opponent|land|permanent|artifact|enchantment|planeswalker|spell|card)s?(?: (?:you|an opponent) controls?| without flying| with (?:power|toughness|mana value) \d+ or (?:less|greater))?)(?=[ .,]|$)",
         RegexOptions.CultureInvariant);
+    private static readonly Regex TapsAnother = new(@"[Tt]ap (?:an?|another|two|three) untapped[^:]*:", RegexOptions.CultureInvariant);
     private static readonly Regex Cycling = new(@"^(?:\w+ )?\w*cycling\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
     /// <summary>The restricted targets an activated line prints.</summary>
@@ -134,6 +135,11 @@ public sealed class LandRouteClassTests(ITestOutputHelper output)
         var triggered = card.Abilities.OfType<ITriggeredAbility>().Count();
         var missing = new List<string>();
         if (kinds.Contains(LineKind.Mana) && mana == 0) missing.Add("no mana ability");
+        // #4485 — "{T}, Tap an untapped creature you control: Add ..." is its own
+        // mana ability: another mana line on the same land does not stand for it.
+        if (lines.Any(l => KindOf(l) == LineKind.Mana && TapsAnother.IsMatch(l))
+            && !card.Abilities.OfType<ManaAbility>().Any(a => a.ExtraCost?.Other?.StartsWith("Taps", StringComparison.Ordinal) == true))
+            missing.Add("no mana ability with the tap-another-permanent cost");
         var act = kinds.Count(k => k == LineKind.Activated);
         // A cycling keyword is an activated ability from the hand (CR 702.29a).
         var fromKeywords = lines.Count(l => KindOf(l) == LineKind.Keyword && Cycling.IsMatch(AbilityWord.Replace(l, "")));

@@ -1,9 +1,12 @@
 using FluentAssertions;
 using Xunit;
+using Majik.Core.Abilities;
 using Majik.Core.Api.Commands;
 using Majik.Core.Api.Dtos;
 using Majik.Core.Api.Tests.DeckCardBehaviour;
+using Majik.Core.Api.Tests.DeckValidation;
 using Majik.Core.Cards;
+using Majik.Core.Keywords;
 using Majik.Core.StateMachine;
 using Majik.Core.Zones;
 
@@ -41,6 +44,7 @@ public sealed class CrewInAGameTests
     }
 
     [Fact]
+    [ProvesKeywordMechanism(KeywordEnforcement.CrewOrSaddleAbility, "Smuggler's Copter", "Crew")]
     public async Task Rule702_122_SmugglersCopter_IsCrewedAtPriority_AttacksAndLoots()
     {
         var t = LiveTable.Create(new Seat(Battlefield: ["Smuggler's Copter", "Grizzly Bears"]), new Seat());
@@ -157,5 +161,99 @@ public sealed class CrewInAGameTests
         t.Problems.Should().BeEmpty();
         On(t, "Grizzly Bears").IsTapped.Should().BeFalse();
         On(t, "Hill Giant").IsTapped.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task Rule301_7a_AVehicleWithNoFactoryIsCrewedWithItsPrintedPowerAndAttacks()
+    {
+        var t = LiveTable.Create(new Seat(Battlefield: ["Sky Skiff", "Grizzly Bears"]), new Seat());
+        var skiff = On(t, "Sky Skiff");
+        t.Attack.Add(skiff.InstanceId);
+        var creatureBefore = true;
+
+        await t.RunAsync(InMain(t, p =>
+        {
+            creatureBefore = skiff.IsEffectivelyCreature();
+            return Activate(p, skiff);
+        }));
+
+        t.Problems.Should().BeEmpty();
+        creatureBefore.Should().BeFalse("an uncrewed Vehicle is not a creature (CR 301.7)");
+        t.Bob.LifeTotal.Should().Be(18, "the crewed 2/3 attacked");
+        skiff.IsEffectivelyCreature().Should().BeFalse("crewing lasts until end of turn (CR 514.2)");
+    }
+
+    [Fact]
+    public async Task HeartOfKiran_MayBeCrewedByRemovingALoyaltyCounterInstead()
+    {
+        var t = LiveTable.Create(new Seat(Battlefield: ["Heart of Kiran", "Liliana of the Veil"]), new Seat());
+        var heart = On(t, "Heart of Kiran");
+        var liliana = (Planeswalker)t.In(t.Alice, ZoneType.Battlefield, "Liliana of the Veil");
+        var loyalty = liliana.Loyalty;
+        t.Attack.Add(heart.InstanceId);
+
+        await t.RunAsync(InMain(t, p => Activate(p, heart)));
+
+        t.Problems.Should().BeEmpty();
+        liliana.Loyalty.Should().Be(loyalty - 1);
+        t.Bob.LifeTotal.Should().Be(16);
+    }
+
+    [Fact]
+    [ProvesKeywordMechanism(KeywordEnforcement.CrewOrSaddleAbility, "Quilled Charger", "Saddle")]
+    public async Task Rule702_171a_SaddleIsActivatedOnlyAsASorcery_AndSaddlesUntilEndOfTurn()
+    {
+        var t = LiveTable.Create(new Seat(Battlefield: ["Quilled Charger", "Grizzly Bears", "Hill Giant"]), new Seat());
+        var mount = On(t, "Quilled Charger");
+        var offeredOutsideMain = false;
+        bool? saddled = null;
+        var main = InMain(t,
+            p => Activate(p, mount),
+            _ => { saddled = CrewAndSaddle.IsSaddled(mount); return null; });
+
+        await t.RunAsync(p =>
+        {
+            if (!(t.AliceTurn && t.IsMain)) offeredOutsideMain |= Offered(p, mount) is not null;
+            return main(p);
+        });
+
+        t.Problems.Should().BeEmpty();
+        saddled.Should().BeTrue();
+        offeredOutsideMain.Should().BeFalse();
+        CrewAndSaddle.IsSaddled(mount).Should().BeFalse("saddled ends with the turn (CR 702.171b)");
+    }
+
+    [Fact]
+    public async Task Rule602_2b_ThePlayerChoosesWhichArtifactsATapCostTaps()
+    {
+        var t = LiveTable.Create(
+            new Seat(Battlefield: ["Whirler Rogue", "Memnite", "Ornithopter", "Springleaf Drum", "Grizzly Bears"]), new Seat());
+        var rogue = On(t, "Whirler Rogue");
+        var drum = On(t, "Springleaf Drum");
+        var ornithopter = On(t, "Ornithopter");
+        t.PreferTargets.Add(On(t, "Grizzly Bears").InstanceId);
+        t.ChoiceTake = 2;
+        t.ChoiceAnswer = p => new ChoiceCommand(p.ChoiceView!.Kind, [drum.InstanceId, ornithopter.InstanceId]);
+
+        await t.RunAsync(InMain(t, p => Activate(p, rogue)));
+
+        t.Problems.Should().BeEmpty();
+        drum.IsTapped.Should().BeTrue();
+        ornithopter.IsTapped.Should().BeTrue();
+        On(t, "Memnite").IsTapped.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task Rule302_6_ACreatureThatJustArrivedCanPayATapAnotherCreatureCost()
+    {
+        var t = LiveTable.Create(
+            new Seat(Hand: ["Grizzly Bears"], Battlefield: ["Tyvar, the Pummeler", "Forest", "Forest"]), new Seat());
+        var tyvar = On(t, "Tyvar, the Pummeler");
+        var bears = (Permanent)t.In(t.Alice, ZoneType.Hand, "Grizzly Bears");
+
+        await t.RunAsync(InMain(t, _ => LiveTable.Cast(bears), p => Activate(p, tyvar)));
+
+        t.Problems.Should().BeEmpty();
+        bears.IsTapped.Should().BeTrue();
     }
 }
