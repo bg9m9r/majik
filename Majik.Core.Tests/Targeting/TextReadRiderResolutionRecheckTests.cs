@@ -138,6 +138,25 @@ public class TextReadRiderResolutionRecheckTests
     }
 
     [Fact]
+    public async Task ACopyOfTheSpell_IsRecheckedToo()
+    {
+        var small = Creature(_bob, "Small One", 1, 1);
+        var actedOn = new List<object>();
+        var def = new SpellDefinition(
+            Modes: Array.Empty<string>(),
+            HasVariableX: false,
+            TargetRequests: new[] { new TargetRequest("target creature with power 2 or less", 1, 1, Array.Empty<object>()) },
+            EffectFactory: p => new IEffect[] { Fx.Inline("record", () => actedOn.AddRange(p.Targets.SelectMany(s => s).OfType<Permanent>())) });
+        var spell = await CastAsync(def, small);
+        SpellCopier.PushCopyOfTopSpell(_stack, spell);
+
+        small.BasePower = 3;
+        await _resolver.ResolveTopAsync(_stack, game: Ctx());
+
+        actedOn.Should().BeEmpty("CR 608.2b / 707.10: the copy's only target no longer meets its rider");
+    }
+
+    [Fact]
     public void ARequestWithItsOwnPoolOrGatherer_IsNotJudgedByTheDescription()
     {
         var c = Creature(_bob, "Any", 3, 3);

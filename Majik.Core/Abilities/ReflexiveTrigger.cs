@@ -176,7 +176,7 @@ public static class ReflexiveTrigger
                         requests[i], c, rc.Game, rc.Controller, x: null) != false)) return true;
                 continue;
             }
-            var legal = gather(rc.Game);
+            var legal = gather(rc.Game.AsSeenBy(rc.Controller));
             if (chosen.Any(c => legal.Contains(c))) return true;
         }
         return !anyChosen;

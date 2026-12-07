@@ -103,6 +103,39 @@ public class Spell : ISpell
     private static int? ZoneChangesOf(object target) => target is Card c ? c.ZoneChangeCount : null;
 
     /// <summary>
+    /// CR 707.10 — a copy has the original's targets, slot shape and target
+    /// requests, so the CR 608.2b recheck judges the copy as it does the
+    /// original. The copy shares the original's effects: they are not rebuilt.
+    /// </summary>
+    internal void CopyTargetsFrom(Spell original)
+    {
+        RetargetRequests = original.RetargetRequests;
+        ChosenTargets.Clear();
+        foreach (var t in original.ChosenTargets) ChosenTargets.Add(t);
+        _slotSizes = original._slotSizes?.ToArray();
+        _announced = original._announced?.ToArray();
+        _announcedZoneChanges = original._announcedZoneChanges?.ToArray();
+    }
+
+    /// <summary>CR 707.10c — the new targets chosen for a copy. A choice that
+    /// changes the number of targets no longer fits the recorded slots, so the
+    /// slot record is dropped.</summary>
+    internal void SetCopyTargets(IReadOnlyList<object> targets)
+    {
+        if (targets.Count == ChosenTargets.Count)
+        {
+            for (var i = 0; i < targets.Count; i++)
+                if (!ReferenceEquals(targets[i], ChosenTargets[i])) RedirectTarget(i, targets[i]);
+            return;
+        }
+        ChosenTargets.Clear();
+        foreach (var t in targets) ChosenTargets.Add(t);
+        _slotSizes = null;
+        _announced = null;
+        _announcedZoneChanges = null;
+    }
+
+    /// <summary>
     /// CR 115.7 — a redirect changes the target at <paramref name="index"/> to
     /// <paramref name="newTarget"/>. The new target is held to the same rules
     /// as an announced one from here on (CR 608.2b): the same object, still

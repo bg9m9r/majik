@@ -113,6 +113,33 @@ public sealed class TextReadRiderResolutionRecheckInAGameTests
         seal.Zone.Should().Be(ZoneType.Battlefield);
     }
 
+    // CR 603.3d / 109.5 — "an opponent" is read for the trigger's controller,
+    // not for the active player the trigger drain's context is built for.
+    [Fact]
+    public async Task SealAway_FlashedInOnTheOpponentsTurn_TargetsTheirCreatureNotItsControllers()
+    {
+        var t = LiveTable.Create(
+            new Seat(Battlefield: ["Grizzly Bears"]),
+            new Seat(Hand: ["Seal Away"], Battlefield: ["Hill Giant", "Plains", "Plains"]));
+        var seal = t.In(t.Bob, ZoneType.Hand, "Seal Away");
+        var bears = t.In(t.Alice, ZoneType.Battlefield, "Grizzly Bears");
+        var giant = t.In(t.Bob, ZoneType.Battlefield, "Hill Giant");
+        var cast = false;
+        GameCommand? Bob(Majik.Core.Api.Dtos.PromptDto p)
+        {
+            if (cast || !t.AliceTurn || !t.IsMain || t.StackCount > 0) return null;
+            cast = true;
+            ((Permanent)bears).Tap();
+            ((Permanent)giant).Tap();
+            return LiveTable.Cast(seal);
+        }
+        await t.RunAsync(_ => null, Bob);
+        t.Problems.Should().BeEmpty();
+        cast.Should().BeTrue();
+        giant.Zone.Should().Be(ZoneType.Battlefield, "it is Seal Away's controller's own creature");
+        bears.Zone.Should().Be(ZoneType.Exile, "the Bears are a tapped creature an opponent of Seal Away's controller controls");
+    }
+
     [Fact]
     public async Task SealAway_TheTargetStaysTapped_ItIsExiled()
     {

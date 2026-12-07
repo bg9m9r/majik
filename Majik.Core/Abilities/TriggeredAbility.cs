@@ -464,7 +464,7 @@ public class TriggeredAbility : ITriggeredAbility
                     && card.ZoneChangeCount != zc) continue;
                 if (gather != null && game != null && t is Majik.Core.Cards.ICard)
                 {
-                    legal ??= gather(game);
+                    legal ??= gather(game.AsSeenBy(Controller));
                     if (!legal.Contains(t)) continue;
                 }
                 if (request != null && game != null
