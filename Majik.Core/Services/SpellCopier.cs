@@ -209,9 +209,10 @@ public static class SpellCopier
             // that took no target ("up to") has nothing to change.
             var count = slots[slot].Count;
             if (count == 0) continue;
-            IReadOnlyList<object> candidates = TargetCollection.TargetableOnly(
-                TargetCollection.ResolveLivePool(request, asController, synthesizeWhenEmpty: true),
-                copy.Controller, copy.Card);
+            // #4601 — the copy's candidates: the requirement's spec evaluated for
+            // the copy's controller (TargetEvaluator, CR 115.4).
+            IReadOnlyList<object> candidates = TargetEvaluator.Candidates(
+                request.Spec, asController, new TargetChooser(copy.Controller, copy.Card));
             // CR 601.2c — "another target": not one chosen for the slot it differs from.
             if (request.DistinctFromRequest is { } other && other >= 0 && other < slots.Count)
                 candidates = candidates.Where(c => !slots[other].Any(t => ReferenceEquals(t, c))).ToList();

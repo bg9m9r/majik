@@ -1870,7 +1870,7 @@ Card.HasType(CardType)	Targeting/TargetCandidateService.Predicate.cs	6
 ICard.HasType(CardType)	Targeting/TargetCandidateService.Riders.cs	1
 ICard.HasSubtype(CardSubtype)	Targeting/TargetCandidateService.State.cs	1
 ICard.HasType(CardType)	Targeting/TargetCandidateService.State.cs	1
-ICard.HasType(CardType)	Targeting/TargetSpec.cs	5
+ICard.HasType(CardType)	Targeting/TargetTypeFilter.cs	5
 Card.HasType(CardType)	Targeting/TargetValidator.cs	2
 ICard.HasType(CardType)	Tokens/TokenFactory.cs	1
 Player.GainLife(int)	Tokens/TokenFactory.cs	1

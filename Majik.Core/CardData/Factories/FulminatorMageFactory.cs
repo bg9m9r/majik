@@ -100,10 +100,9 @@ public static class FulminatorMageFactory
             {
                 if (destroyAbility == null) return;
 
-                // Self-sacrifice happens as part of the activated ability's
-                // resolution (the cost was paid on activation; visible state
-                // catches up here while AdditionalCost.Sacrifice is a stub).
-                SacrificeToOwnersGraveyard(card);
+                // #4601 — the sacrifice is a cost paid on activation (SacrificeSelfCost,
+                // CR 602.2b / 601.2h), so it is paid even when the target becomes
+                // illegal and the ability does not resolve (CR 608.2b).
 
                 if (destroyAbility.ChosenTargets.Count == 0) return;
                 if (destroyAbility.ChosenTargets[0].Count == 0) return;
@@ -121,7 +120,7 @@ public static class FulminatorMageFactory
         destroyAbility = new ActivatedAbility(
             source: card,
             controller: owner,
-            costs: System.Array.Empty<ICost>(),
+            costs: new ICost[] { new SacrificeSelfCost(card) },
             effects: new IEffect[] { destroyEffect },
             targetRequests: new[]
             {
@@ -135,23 +134,6 @@ public static class FulminatorMageFactory
         card.AddAbility(destroyAbility);
 
         return card;
-    }
-
-    /// <summary>
-    /// Move <paramref name="self"/> from the battlefield to its owner's
-    /// graveyard as the sacrifice payment for the activated ability.
-    /// Mirrors <see cref="WastelandFactory"/>'s self-sac helper.
-    /// </summary>
-    private static void SacrificeToOwnersGraveyard(Creature self)
-    {
-        var ownerOfSelf = self.Owner;
-        if (ownerOfSelf == null) return;
-        if (self.Zone != ZoneType.Battlefield) return;
-
-        var holder = self.Controller ?? ownerOfSelf;
-        holder.Zones.Battlefield.RemoveCard(self);
-        ownerOfSelf.Zones.Graveyard.AddCard(self);
-        self.SetZone(ZoneType.Graveyard);
     }
 
     /// <summary>

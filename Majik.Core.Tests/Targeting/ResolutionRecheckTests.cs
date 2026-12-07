@@ -23,7 +23,7 @@ public class ResolutionRecheckTests
     [Fact]
     public void TargetLeftBattlefield_NoLongerLegal_AtResolution()
     {
-        var spec = new TargetSpec("creature").Creatures();
+        var spec = new TargetTypeFilter("creature").Creatures();
         var bear = _game.Place(_bob, new Creature("Bear", "1G", 2, 2));
 
         TargetLegality.IsLegal(spec, bear, _alice).Should().BeTrue();
@@ -37,7 +37,7 @@ public class ResolutionRecheckTests
     [Fact]
     public void TargetGainsHexproof_BetweenCastAndResolution_BecomesIllegal()
     {
-        var spec = new TargetSpec("creature").Creatures();
+        var spec = new TargetTypeFilter("creature").Creatures();
         var bear = _game.Place(_bob, new Creature("Bear", "1G", 2, 2));
 
         TargetLegality.IsLegal(spec, bear, _alice).Should().BeTrue();
@@ -51,7 +51,7 @@ public class ResolutionRecheckTests
     [Fact]
     public void AllTargetsIllegal_SpellShouldBeCountered_Pattern()
     {
-        var spec = new TargetSpec("creature").Creatures();
+        var spec = new TargetTypeFilter("creature").Creatures();
         var bear = _game.Place(_bob, new Creature("Bear", "1G", 2, 2));
         var chosenTargets = new object[] { bear };
 

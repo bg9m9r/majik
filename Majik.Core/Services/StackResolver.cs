@@ -81,8 +81,10 @@ public class StackResolver
 
             // CR 608.2b — spell with at least one chosen target: if every
             // target is now illegal, the spell is countered on resolution.
+            // #4601 — always: every target is judged by its requirement's
+            // TargetSpec (Spell.IsTargetLegal), with no opt-in.
             // SYNCHRONOUS — runs before the resolution await.
-            if (top is Majik.Core.Spells.Spell spellRecheck && spellRecheck.HasTargetLegalityRules)
+            if (top is Majik.Core.Spells.Spell spellRecheck && spellRecheck.ChosenTargets.Count > 0)
             {
                 var anyLegal = Enumerable.Range(0, spellRecheck.ChosenTargets.Count)
                     .Any(i => spellRecheck.IsTargetLegal(i, game));

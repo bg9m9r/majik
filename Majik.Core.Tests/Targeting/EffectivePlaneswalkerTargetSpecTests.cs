@@ -44,9 +44,9 @@ public class EffectivePlaneswalkerTargetSpecTests
     {
         var ral = FlippedRal(_alice);
 
-        new TargetSpec("planeswalker").Planeswalkers().Matches(ral)
+        new TargetTypeFilter("planeswalker").Planeswalkers().Matches(ral)
             .Should().BeTrue("the back face carries an effective loyalty body (CR 711 / 306.5b)");
-        new TargetSpec("creature").Creatures().Matches(ral)
+        new TargetTypeFilter("creature").Creatures().Matches(ral)
             .Should().BeFalse("a planeswalker back face is no longer effectively a creature (CR 711)");
     }
 
@@ -55,7 +55,7 @@ public class EffectivePlaneswalkerTargetSpecTests
     {
         var ral = FlippedRal(_alice);
 
-        new TargetSpec("any").AnyTarget().Matches(ral)
+        new TargetTypeFilter("any").AnyTarget().Matches(ral)
             .Should().BeTrue("an effective planeswalker is a legal 'any target' (CR 115.4)");
     }
 
@@ -64,7 +64,7 @@ public class EffectivePlaneswalkerTargetSpecTests
     {
         var ral = FlippedRal(_alice);
 
-        var spec = new TargetSpec("planeswalker").Planeswalkers();
+        var spec = new TargetTypeFilter("planeswalker").Planeswalkers();
         TargetLegality.IsLegal(spec, ral, _alice).Should().BeTrue();
         TargetLegality.EnumerateLegal(spec, _alice, new[] { _alice })
             .Should().Contain(ral, "a flipped effective planeswalker is enumerated as a planeswalker candidate");
@@ -76,8 +76,8 @@ public class EffectivePlaneswalkerTargetSpecTests
         var ral = (Creature)_game.Place(_alice, "Ral, Monsoon Mage");
         // not flipped — still the creature front face
 
-        new TargetSpec("creature").Creatures().Matches(ral).Should().BeTrue();
-        new TargetSpec("planeswalker").Planeswalkers().Matches(ral).Should().BeFalse();
+        new TargetTypeFilter("creature").Creatures().Matches(ral).Should().BeTrue();
+        new TargetTypeFilter("planeswalker").Planeswalkers().Matches(ral).Should().BeFalse();
     }
 
     [Fact]
@@ -85,8 +85,8 @@ public class EffectivePlaneswalkerTargetSpecTests
     {
         var jace = _game.Place(_alice, new Planeswalker("Jace", "{2}{U}{U}", 3));
 
-        new TargetSpec("planeswalker").Planeswalkers().Matches(jace).Should().BeTrue();
-        new TargetSpec("creature").Creatures().Matches(jace).Should().BeFalse();
+        new TargetTypeFilter("planeswalker").Planeswalkers().Matches(jace).Should().BeTrue();
+        new TargetTypeFilter("creature").Creatures().Matches(jace).Should().BeFalse();
     }
 
     [Fact]
@@ -94,7 +94,7 @@ public class EffectivePlaneswalkerTargetSpecTests
     {
         var bear = _game.Place(_alice, new Creature("Bear", "{1}{G}", 2, 2));
 
-        new TargetSpec("creature").Creatures().Matches(bear).Should().BeTrue();
-        new TargetSpec("planeswalker").Planeswalkers().Matches(bear).Should().BeFalse();
+        new TargetTypeFilter("creature").Creatures().Matches(bear).Should().BeTrue();
+        new TargetTypeFilter("planeswalker").Planeswalkers().Matches(bear).Should().BeFalse();
     }
 }

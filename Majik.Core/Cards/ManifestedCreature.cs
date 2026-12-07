@@ -42,6 +42,10 @@ public sealed class ManifestedCreature : Creature
     /// </summary>
     public ICard UnderlyingCard { get; }
 
+    // CR 708.2, 708.8 — this permanent is that card, face down: one object,
+    // one ObjectRef, whichever of the two C# objects holds it.
+    private protected override Card Identity => UnderlyingCard as Card ?? this;
+
     /// <summary>
     /// Construct a face-down 2/2 manifested creature wrapping
     /// <paramref name="underlying"/>. The wrapper starts face-down.

@@ -5,6 +5,7 @@ using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.SpellTemplates.Templates.Control;
 
@@ -12,7 +13,7 @@ internal static class ControlSpellFactory
 {
     internal static SpellDefinition TapTargetSpell(Func<object, object> resolver, string label) => new(
         Modes: Array.Empty<string>(), HasVariableX: false,
-        TargetRequests: new[] { new TargetRequest(label, 1, 1, Array.Empty<object>()) },
+        TargetRequests: new[] { TargetRequest.For(TargetSpec.Target(label, 1, 1)) },
         EffectFactory: p =>
         {
             var target = resolver(p.Targets[0][0]);
@@ -24,7 +25,7 @@ internal static class ControlSpellFactory
 
     internal static SpellDefinition UntapTargetSpell(Func<object, object> resolver, string label) => new(
         Modes: Array.Empty<string>(), HasVariableX: false,
-        TargetRequests: new[] { new TargetRequest(label, 1, 1, Array.Empty<object>()) },
+        TargetRequests: new[] { TargetRequest.For(TargetSpec.Target(label, 1, 1)) },
         EffectFactory: p =>
         {
             var target = resolver(p.Targets[0][0]);
@@ -37,7 +38,7 @@ internal static class ControlSpellFactory
     internal static SpellDefinition BounceTargetSpell(
         Func<object, object> resolver, string label) => new(
         Modes: Array.Empty<string>(), HasVariableX: false,
-        TargetRequests: new[] { new TargetRequest(label, 1, 1, Array.Empty<object>()) },
+        TargetRequests: new[] { TargetRequest.For(TargetSpec.Target(label, 1, 1)) },
         EffectFactory: p =>
         {
             var target = resolver(p.Targets[0][0]);
@@ -49,7 +50,7 @@ internal static class ControlSpellFactory
 
     internal static SpellDefinition ExileTargetSpell(Func<object, object> resolver, string label) => new(
         Modes: Array.Empty<string>(), HasVariableX: false,
-        TargetRequests: new[] { new TargetRequest(label, 1, 1, Array.Empty<object>()) },
+        TargetRequests: new[] { TargetRequest.For(TargetSpec.Target(label, 1, 1)) },
         EffectFactory: p =>
         {
             var target = resolver(p.Targets[0][0]);
@@ -63,7 +64,7 @@ internal static class ControlSpellFactory
         Func<object, object> resolver, Player caster,
         ContinuousEffectsService effects) => new(
         Modes: Array.Empty<string>(), HasVariableX: false,
-        TargetRequests: new[] { new TargetRequest("target creature", 1, 1, Array.Empty<object>()) },
+        TargetRequests: new[] { TargetRequest.For(TargetSpec.Creature()) },
         EffectFactory: p =>
         {
             var target = resolver(p.Targets[0][0]);

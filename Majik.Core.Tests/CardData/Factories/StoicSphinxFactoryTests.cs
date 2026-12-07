@@ -70,8 +70,8 @@ public class StoicSphinxFactoryTests
 
     // ── Conditional hexproof (CR 702.11) — flag-driven (shape path) ─────────
 
-    private static TargetSpec CreatureTargetSpec() =>
-        new TargetSpec("target creature").Creatures();
+    private static TargetTypeFilter CreatureTargetSpec() =>
+        new TargetTypeFilter("target creature").Creatures();
 
     private static HexproofWhileYouHaventCastSpellEffect HexproofEffectOn(Creature sphinx) =>
         GetRegisteredEffects(sphinx.ActiveEffects!)

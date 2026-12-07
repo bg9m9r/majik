@@ -10,7 +10,7 @@ using Xunit;
 namespace Majik.Core.Tests.Analyzers;
 
 /// <summary>
-/// #4467 / #4512 / #4614 — MJKB01 to MJKB06 and the baseline suppressor on a small
+/// #4467 / #4512 / #4614 / #4458 — MJKB01 to MJKB07 and the baseline suppressor on a small
 /// compilation with stand-in engine types.
 /// </summary>
 public sealed class BannedApiAnalyzerTests
@@ -26,11 +26,19 @@ public sealed class BannedApiAnalyzerTests
         }
         namespace Majik.Core.Zones
         {
-            public enum ZoneType { Hand, Battlefield }
+            public enum ZoneType { Hand, Battlefield, Graveyard, Exile }
         }
         namespace Majik.Core.Events
         {
             public class EventBus { public EventBus() { } public EventBus(int capacity) { } }
+            public class CardMovedEvent
+            {
+                public Majik.Core.Cards.ICard Card { get; } = null!;
+                public Majik.Core.Cards.ICard ArrivedCard => Card;
+                public Majik.Core.Cards.ICard DepartedCard => Card;
+                public Majik.Core.Zones.ZoneType FromZone { get; }
+                public Majik.Core.Zones.ZoneType ToZone { get; }
+            }
         }
         namespace Majik.Core.Players
         {
@@ -171,6 +179,36 @@ public sealed class BannedApiAnalyzerTests
             list: list);
 
         diagnostics.Should().BeEmpty();
+    }
+
+    // #4458 / CR 708.9, 712.8a — code that asks where a card went must say
+    // which card it means: the one that arrived or the object that left.
+    [Theory]
+    [InlineData("bool M(CardMovedEvent e) => e.ToZone == ZoneType.Graveyard && e.Card != null;", 1)]
+    [InlineData("bool M(CardMovedEvent e) => e.Card != null && ZoneType.Exile != e.ToZone;", 1)]
+    [InlineData("object? M(CardMovedEvent e) => e.ToZone is ZoneType.Graveyard or ZoneType.Exile ? e.Card : null;", 1)]
+    [InlineData("object? M(CardMovedEvent e) => e is { ToZone: ZoneType.Graveyard } ? e.Card : null;", 1)]
+    [InlineData("object M(CardMovedEvent e) => e.ToZone switch { ZoneType.Exile => e.Card, _ => e.Card };", 2)]
+    [InlineData("void M(CardMovedEvent e) { switch (e.ToZone) { case ZoneType.Exile: var c = e.Card; break; } }", 1)]
+    [InlineData("bool M(CardMovedEvent e, ZoneType to) => e.ToZone == to && e.Card != null;", 1)]
+    [InlineData("void M(CardMovedEvent e) { if (e.ToZone != ZoneType.Hand) return; var c = e.Card; }", 1)]
+    // A handler's closures are part of it.
+    [InlineData("object? M(CardMovedEvent e) { if (e.ToZone != ZoneType.Hand) return null; Func<object> f = () => e.Card; return f(); }", 1)]
+    // Entering the battlefield, leaving it, or no question about the destination.
+    [InlineData("bool M(CardMovedEvent e) => e.ToZone == ZoneType.Battlefield && e.Card != null;", 0)]
+    [InlineData("bool M(CardMovedEvent e) => e.ToZone != ZoneType.Battlefield && e.Card != null;", 0)]
+    [InlineData("bool M(CardMovedEvent e) => e.ToZone is not ZoneType.Battlefield && e.Card != null;", 0)]
+    [InlineData("bool M(CardMovedEvent e) => e.FromZone == ZoneType.Graveyard && e.Card != null;", 0)]
+    // The two accessors that say which card is meant.
+    [InlineData("bool M(CardMovedEvent e) => e.ToZone == ZoneType.Graveyard && e.ArrivedCard != e.DepartedCard;", 0)]
+    // One handler's question is not another's.
+    [InlineData("void M(CardMovedEvent e) { Func<bool> a = () => e.ToZone == ZoneType.Exile; Func<object> b = () => e.Card; }", 0)]
+    public async Task DestinationCard(string member, int expected)
+    {
+        var diagnostics = await Run(
+            $"using System; using Majik.Core.Events; using Majik.Core.Zones; class Zz {{ {member} }}");
+
+        diagnostics.Where(d => d.Id == "MJKB07").Should().HaveCount(expected);
     }
 
     [Theory]
@@ -390,7 +428,7 @@ public sealed class BannedApiAnalyzerTests
                 ImmutableArray.Create<DiagnosticAnalyzer>(
                     new ClassTypeTestAnalyzer(), new RawSetterAnalyzer(), new CardKeyedTableAnalyzer(),
                     new ServiceSubclassAnalyzer(), new CountedBanAnalyzer(), new BlockingCallAnalyzer(),
-                    new BannedApiBaselineSuppressor()),
+                    new DestinationCardAnalyzer(), new BannedApiBaselineSuppressor()),
                 options)
             .GetAllDiagnosticsAsync();
 

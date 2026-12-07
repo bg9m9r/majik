@@ -66,8 +66,8 @@ public partial class Card : ICard
     /// </summary>
     internal ObjectRef ExilingObject(ObjectRef? named)
     {
-        if (named is { } reference && reference.CardId == InstanceId) return reference;
-        return Zone == ZoneType.Battlefield ? Ref : Memory?.LatestPermanent(InstanceId)?.Ref ?? Ref;
+        if (named is { } reference && reference.CardId == Ref.CardId) return reference;
+        return Zone == ZoneType.Battlefield ? Ref : Memory?.LatestPermanent(Ref.CardId)?.Ref ?? Ref;
     }
 
     /// <summary>The cards exiled with <paramref name="self"/>, an object of
@@ -93,12 +93,20 @@ public partial class Card : ICard
         _object = _object is { } old ? ObjectState.CarryOver(old, from, to, this as Permanent) : null;
     }
 
+    /// <summary>CR 708.8 — <paramref name="other"/> and this are one object
+    /// that is now this one: everything that belongs to it moves here as a
+    /// whole, and <paramref name="other"/> keeps none of it.</summary>
+    private protected void TakeObjectOf(Card other)
+    {
+        _object = other._object;
+        other._object = null;
+    }
+
     /// <summary>CR 603.10a / 608.2h — keep the object that has just left the
     /// battlefield or the stack, under its own <see cref="ObjectRef"/>.</summary>
-    private void Remember(ZoneType from, ZoneType to, PermanentState? status, CastStamps? cast, ChoiceSlots? choices)
+    private void Remember(ObjectRef departed, ZoneType from, ZoneType to, PermanentState? status, CastStamps? cast, ChoiceSlots? choices)
     {
         if (from is not (ZoneType.Battlefield or ZoneType.Stack) || Memory is not { } memory) return;
-        var departed = new ObjectRef(InstanceId, ZoneChangeCount - 1);
         memory.Record(new ObjectSnapshot(departed, this, from, to, status, cast?.Copy(), choices?.Copy()));
     }
     private Player? _controller;
@@ -435,9 +443,15 @@ public partial class Card : ICard
     /// <summary>
     /// CR 400.7 — this object: the card as the incarnation it is now. A
     /// reference held past a zone change resolves to null through
-    /// <see cref="Majik.Core.Game.Game.TryGet(ObjectRef)"/>.
+    /// <see cref="Majik.Core.Game.Game.TryGet(ObjectRef)"/>. A face-down
+    /// permanent is named by the card it represents, so the reference still
+    /// holds once it is turned face up (CR 708.8).
     /// </summary>
-    public ObjectRef Ref => new(InstanceId, ZoneChangeCount);
+    public ObjectRef Ref => new(Identity.InstanceId, Identity.ZoneChangeCount);
+
+    /// <summary>The card whose object this is: itself, except for a face-down
+    /// permanent (<see cref="ManifestedCreature"/>).</summary>
+    private protected virtual Card Identity => this;
 
     public ZoneType Zone
     {
@@ -476,6 +490,7 @@ public partial class Card : ICard
             // the backing field, so a copy keeps its state.
             if (previousZone != value && !_keepsIdentity)
             {
+                var departed = Ref;
                 ZoneChangeCount++;
                 if (ZoneChangeCount > 1)
                 {
@@ -484,7 +499,7 @@ public partial class Card : ICard
                     var choices = _object?.Choices;
                     BecomeNewObject(previousZone, value);
                     var gone = (this as Permanent)?.OnBecameNewObject(previousZone, value, was, body.Power, body.Toughness);
-                    Remember(previousZone, value, gone, cast, choices);
+                    Remember(departed, previousZone, value, gone, cast, choices);
                 }
             }
             // CR 400.7 / 120.6 — a permanent that enters the battlefield is a
