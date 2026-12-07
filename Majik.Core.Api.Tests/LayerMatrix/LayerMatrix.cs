@@ -67,8 +67,6 @@ internal static class LayerIssues
     public const int CopyExceptions = 4483;
     /// <summary>"Loses all abilities" misses animated permanents (stripped set is the Creature class).</summary>
     public const int StrippedSetIsCreatureClassOnly = 4484;
-    /// <summary>An uncrewed Vehicle is a creature in a real game.</summary>
-    public const int UncrewedVehicleIsACreature = 4056;
 }
 
 internal static class Look

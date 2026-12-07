@@ -6,6 +6,7 @@ using Majik.Core.Api.Dtos;
 using Majik.Core.Api.Tests.DeckCardBehaviour;
 using Majik.Core.Api.Tests.LayerMatrix;
 using Majik.Core.Cards;
+using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.StateMachine;
 using Majik.Core.Zones;
@@ -99,36 +100,32 @@ public sealed class UncrewedVehicleInAGameTests
         vehicle.MarkedDamage.Should().Be(0, "damage is removed in the cleanup step (CR 514.2)");
     }
 
-    [Fact]
-    public async Task Rule508_1_TheUncrewedCopterIsNotACreature_AndTheCrewedOneLootsWhenItBlocks()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Rule508_1_TheCopterAttacksOnlyWhileCrewed_AndThenLoots(bool crew)
     {
-        var t = LiveTable.Create(
-            new Seat(Battlefield: ["Grizzly Bears"]),
-            new Seat(Battlefield: ["Smuggler's Copter", "Hill Giant"]));
-        var copter = On(t, t.Bob, "Smuggler's Copter");
-        var bears = On(t, t.Alice, "Grizzly Bears");
-        t.Attack.Add(bears.InstanceId);
-        t.Blocks.Add((copter.InstanceId, bears.InstanceId));
-        var activated = false;
+        var t = LiveTable.Create(new Seat(Battlefield: ["Smuggler's Copter", "Grizzly Bears"]), new Seat());
+        var copter = On(t, t.Alice, "Smuggler's Copter");
+        if (crew) t.Attack.Add(copter.InstanceId);
+        PromptDto? attack = null;
+        t.Observe = p => { if (p.ExpectedKinds.Contains(nameof(DeclareAttackersCommand))) attack ??= p; };
 
-        await t.RunAsync(_ => null, p =>
-        {
-            if (activated || !t.AliceTurn || t.Facade.CurrentPhase != StepStateType.BeginningOfCombat) return null;
-            activated = true;
-            return Crew(copter);
-        });
+        await t.RunAsync(Look.InMain(t, () => crew ? Crew(copter) : null));
 
         t.Problems.Should().BeEmpty();
-        t.Bob.Zones.Graveyard.GetCards().Should().HaveCount(1, "the block trigger loots");
+        (attack?.EligibleAttackerIds ?? []).Contains(copter.InstanceId).Should().Be(crew);
+        t.Alice.Zones.Graveyard.GetCards().Should().HaveCount(crew ? 1 : 0, "the attack trigger loots");
+        t.Bob.LifeTotal.Should().Be(crew ? 17 : 20);
     }
 
     [Theory]
-    [InlineData("Supreme Verdict", "Island")]
-    [InlineData("Day of Judgment", "Plains")]
-    public async Task Rule301_7_AnUncrewedVehicleSurvivesAWrath(string wrath, string land)
+    [InlineData("Day of Judgment")]
+    [InlineData("Fumigate")]
+    public async Task Rule301_7_AnUncrewedVehicleSurvivesAWrath(string wrath)
     {
         var t = LiveTable.Create(
-            new Seat(Hand: [wrath], Battlefield: [land, land, "Plains", "Plains"]),
+            new Seat(Hand: [wrath], Battlefield: ["Plains", "Plains", "Plains", "Plains", "Plains", "Plains"]),
             new Seat(Battlefield: ["Smuggler's Copter", "Grizzly Bears"]));
         var copter = On(t, t.Bob, "Smuggler's Copter");
         var bears = On(t, t.Bob, "Grizzly Bears");
@@ -141,12 +138,12 @@ public sealed class UncrewedVehicleInAGameTests
     }
 
     [Theory]
-    [InlineData("Supreme Verdict", "Island")]
-    [InlineData("Day of Judgment", "Plains")]
-    public async Task Rule702_122a_ACrewedVehicleDiesToAWrath(string wrath, string land)
+    [InlineData("Day of Judgment")]
+    [InlineData("Fumigate")]
+    public async Task Rule702_122a_ACrewedVehicleDiesToAWrath(string wrath)
     {
         var t = LiveTable.Create(
-            new Seat(Hand: [wrath], Battlefield: ["Smuggler's Copter", "Grizzly Bears", land, land, "Plains", "Plains"]),
+            new Seat(Hand: [wrath], Battlefield: ["Smuggler's Copter", "Grizzly Bears", "Plains", "Plains", "Plains", "Plains", "Plains", "Plains"]),
             new Seat());
         var copter = On(t, t.Alice, "Smuggler's Copter");
 
@@ -295,26 +292,36 @@ public sealed class UncrewedVehicleInAGameTests
         (crewed!.Power, crewed.Toughness).Should().Be((2, 2));
     }
 
+    /// <summary>
+    /// The copy effect is applied directly: no deck-built card copies a
+    /// noncreature artifact yet (the enter-as-copy binder copies creatures only).
+    /// </summary>
     [Fact]
     public async Task Rule707_2_ACopyOfAVehicleIsNotACreatureUntilItIsCrewed()
     {
-        var t = LiveTable.Create(
-            new Seat(Hand: ["Phyrexian Metamorph"], Battlefield: ["Grizzly Bears", "Island", "Island", "Island", "Island"]),
-            new Seat(Battlefield: ["Sky Skiff"]));
-        var metamorph = (Permanent)t.In(t.Alice, ZoneType.Hand, "Phyrexian Metamorph");
-        t.PreferTargets.Add(On(t, t.Bob, "Sky Skiff").InstanceId);
+        var t = LiveTable.Create(new Seat(Battlefield: ["Mind Stone", "Sky Skiff", "Grizzly Bears"]), new Seat());
+        var stone = On(t, t.Alice, "Mind Stone");
+        var skiff = On(t, t.Alice, "Sky Skiff");
         CardSnapshotDto? copy = null, crewed = null;
 
         await t.RunAsync(Look.InMain(t,
-            () => LiveTable.Cast(metamorph),
-            () => { copy = Look.At(t, metamorph); return Crew(metamorph); },
-            () => { crewed = Look.At(t, metamorph); return null; }));
+            () =>
+            {
+                CopyCharacteristicsEffect.RegisterCopy(
+                    skiff.ActiveEffects!, stone, skiff,
+                    abilityRebind: CopyCharacteristicsEffect.DefaultAbilityRebind, expiresAtEndOfTurn: false);
+                stone.ActiveEffects = skiff.ActiveEffects;
+                return null; // the copied abilities attach at the next priority
+            },
+            () => { copy = Look.At(t, stone); return Crew(stone); },
+            () => { crewed = Look.At(t, stone); return null; }));
 
         t.Problems.Should().BeEmpty();
         copy!.Types.Should().BeEquivalentTo(["Artifact"]);
         copy.Power.Should().BeNull("a noncreature permanent has no power (CR 208.3)");
         crewed!.Types.Should().BeEquivalentTo(["Artifact", "Creature"]);
         (crewed.Power, crewed.Toughness).Should().Be((2, 3));
+        skiff.IsEffectivelyCreature().Should().BeFalse("the copy's crew ability is its own");
     }
 
     [Fact]

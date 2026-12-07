@@ -177,10 +177,8 @@ public sealed class Cr613ControlAndZonesInAGameTests
         t.Problems.Should().BeEmpty();
         uncrewed.Should().NotBeNull("the Copter was cast and resolved");
         copter.Zone.Should().Be(ZoneType.Battlefield);
-        ExpectedFailure.Because(LayerIssues.UncrewedVehicleIsACreature, () =>
-        {
-            uncrewed!.Types.Should().BeEquivalentTo(["Artifact"]);
-            creature.Should().BeFalse();
-        });
+        uncrewed!.Types.Should().BeEquivalentTo(["Artifact"]);
+        (uncrewed.Power, uncrewed.Toughness).Should().Be((null, null), "CR 208.3");
+        creature.Should().BeFalse();
     }
 }
