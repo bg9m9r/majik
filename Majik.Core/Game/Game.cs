@@ -1,4 +1,6 @@
+using Majik.Core.Cards;
 using Majik.Core.Players;
+using Majik.Core.Zones;
 
 namespace Majik.Core.Game;
 
@@ -34,4 +36,33 @@ public sealed class Game
     /// look at no hidden card (CR 706, 708.2). Never in the game. Null in a
     /// game nobody is shown (a simulated copy).</summary>
     internal Player? Spectator { get; init; }
+
+    private static readonly ZoneType[] ZoneTypes =
+        Enum.GetValues<ZoneType>().Where(z => z != ZoneType.None).ToArray();
+
+    /// <summary>
+    /// CR 400.7 — the card <paramref name="reference"/> names, if it is still
+    /// that object: in one of this game's zones and with no zone change since
+    /// the reference was taken. Null once it has changed zones (it is a new
+    /// object then, and this never gives the new one) and once it has left the
+    /// game (a token that ceased to exist, CR 111.7). The only code that
+    /// compares incarnations.
+    /// </summary>
+    public Card? TryGet(ObjectRef reference)
+    {
+        foreach (var player in Players)
+        {
+            foreach (var zone in ZoneTypes)
+            {
+                var cards = player.Zones.GetZone(zone).CardsView;
+                for (var i = 0; i < cards.Count; i++)
+                {
+                    if (cards[i] is Card card && card.InstanceId == reference.CardId)
+                        return card.Ref == reference ? card : null;
+                }
+            }
+        }
+
+        return null;
+    }
 }
