@@ -267,7 +267,9 @@ public class EventPayloadTests
         var game = new TestGame();
         var alice = game.Alice;
         var bear = new Creature("Grizzly Bears", "1G", 2, 2) { Owner = alice };
-        game.Place(alice, bear);
+        // Enter, not Place: the bear is summoning sick, so the parity check on
+        // that field compares a set flag rather than two defaults.
+        game.Enter(alice, bear);
 
         var e = new CardMovedEvent(bear, ZoneType.Hand, ZoneType.Battlefield);
         var eventPayload = EventPayloadBuilder.Build(e, viewer: null);
