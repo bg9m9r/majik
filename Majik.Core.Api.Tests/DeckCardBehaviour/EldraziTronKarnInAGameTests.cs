@@ -6,6 +6,7 @@ using Majik.Core.Api.Tests.DeckValidation;
 using Majik.Core.CardData;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
@@ -276,6 +277,83 @@ public sealed class EldraziTronKarnInAGameTests
         dismember.Zone.Should().Be(ZoneType.Exile);
         needle.Zone.Should().Be(ZoneType.Exile);
         map.Zone.Should().Be(ZoneType.Exile);
+    }
+
+    // ── -2: the choice as a client sees it (#4396) ──
+
+    private static (LiveTable Table, Planeswalker Karn, ICard Wurmcoil, ICard Stone) KarnWithBothPiles()
+    {
+        var t = LiveTable.Create(new Seat(Battlefield: ["Karn, the Great Creator"], Graveyard: ["Mind Stone"]), new Seat());
+        Sideboard(t, "Wurmcoil Engine");
+        var karn = (Planeswalker)t.In(t.Alice, ZoneType.Battlefield, "Karn, the Great Creator");
+        return (t, karn, t.In(t.Alice, ZoneType.Sideboard, "Wurmcoil Engine"), Exile(t, t.Alice, "Mind Stone"));
+    }
+
+    private static List<CardRevealedEvent> Reveals(LiveTable t)
+    {
+        var seen = new List<CardRevealedEvent>();
+        t.Facade.EventBus.Subscribe<CardRevealedEvent>(e => { lock (seen) seen.Add(e); });
+        return seen;
+    }
+
+    [Fact]
+    public async Task Karn_MinusTwo_TheChoiceSaysWhichZoneAndOwnerEachCardHas()
+    {
+        var (t, karn, wurmcoil, stone) = KarnWithBothPiles();
+        await t.RunAsync(t.InMain(() => Loyalty(karn, -2)));
+        t.Problems.Should().BeEmpty();
+        var choice = t.Prompts.Single(p => p.PlayerId == t.Alice.Id && p.ChoiceView is not null);
+        choice.Candidates!.Select(c => (c.InstanceId, c.Zone, c.OwnerId)).Should().BeEquivalentTo(
+            [(wurmcoil.InstanceId, "Sideboard", (Guid?)t.Alice.Id), (stone.InstanceId, "Exile", (Guid?)t.Alice.Id)],
+            "the client shows the two sources as two piles");
+    }
+
+    [Fact]
+    public async Task Karn_MinusTwo_CanBeDeclined_AndThenNothingMovesOrIsRevealed()
+    {
+        var (t, karn, wurmcoil, stone) = KarnWithBothPiles();
+        var reveals = Reveals(t);
+        int? min = null;
+        t.ChoiceAnswer = p =>
+        {
+            min = p.ChoiceView!.Min;
+            return new ChoiceCommand(p.ChoiceView.Kind, Array.Empty<Guid>());
+        };
+        await t.RunAsync(t.InMain(() => Loyalty(karn, -2)));
+        t.Problems.Should().BeEmpty();
+        min.Should().Be(0, "\"You may\": a client offers to take nothing only when the choice's minimum is 0");
+        wurmcoil.Zone.Should().Be(ZoneType.Sideboard);
+        stone.Zone.Should().Be(ZoneType.Exile);
+        reveals.Should().BeEmpty();
+        karn.Loyalty.Should().Be(3, "the cost was paid (CR 606.3)");
+    }
+
+    [Fact]
+    public async Task Karn_MinusTwo_ACardTakenFromOutsideTheGame_IsRevealedToEveryPlayer()
+    {
+        var (t, karn, wurmcoil, _) = KarnWithBothPiles();
+        var reveals = Reveals(t);
+        t.PreferTargets.Add(wurmcoil.InstanceId);
+        await t.RunAsync(t.InMain(() => Loyalty(karn, -2)));
+        t.Problems.Should().BeEmpty();
+        wurmcoil.Zone.Should().Be(ZoneType.Hand);
+        var reveal = reveals.Should().ContainSingle("\"reveal an artifact card you own from outside the game\" (CR 701.20)").Subject;
+        reveal.Card.Should().BeSameAs(wurmcoil);
+        reveal.From.Should().Be(ZoneType.Sideboard);
+        reveal.Player.Should().BeSameAs(t.Alice);
+        reveal.Viewers.Should().BeNull("a reveal is public");
+    }
+
+    [Fact]
+    public async Task Karn_MinusTwo_ACardTakenFromExile_IsNotRevealed()
+    {
+        var (t, karn, _, stone) = KarnWithBothPiles();
+        var reveals = Reveals(t);
+        t.PreferTargets.Add(stone.InstanceId);
+        await t.RunAsync(t.InMain(() => Loyalty(karn, -2)));
+        t.Problems.Should().BeEmpty();
+        stone.Zone.Should().Be(ZoneType.Hand);
+        reveals.Should().BeEmpty("it was already face up (CR 406.3): the text only chooses it");
     }
 
     private static ICard Exile(LiveTable t, Player owner, string name)

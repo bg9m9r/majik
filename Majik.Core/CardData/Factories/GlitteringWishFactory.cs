@@ -72,7 +72,8 @@ public static class GlitteringWishFactory
                 new WishTutorEffect(
                     predicate: WishTutorEffect.Predicates.MulticoloredCard,
                     pileLabel: "a multicolored card you own from outside the game",
-                    intent: BotIntent.Tutor)
+                    intent: BotIntent.Tutor,
+                    reveals: true)
                     .AsEffect(caster),
                 // "Exile Glittering Wish."
                 WishTutorEffect.ExileThisSpell(card),

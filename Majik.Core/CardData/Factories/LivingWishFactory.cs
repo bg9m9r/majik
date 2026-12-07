@@ -65,7 +65,8 @@ public static class LivingWishFactory
                 new WishTutorEffect(
                     predicate: WishTutorEffect.Predicates.CreatureOrLandCard,
                     pileLabel: "a creature or land card you own from outside the game",
-                    intent: BotIntent.Tutor)
+                    intent: BotIntent.Tutor,
+                    reveals: true)
                     .AsEffect(caster),
             });
     }

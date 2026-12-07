@@ -5,6 +5,7 @@ using Majik.Core.Cards;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Zones;
 using Majik.Core.ValueObjects;
 
 namespace Majik.Bot;
@@ -545,6 +546,19 @@ public sealed class BotPlayerAgent : IPlayerAgent
                 // Bot always accepts (mirrors the wire Yes/No posture above).
                 return candidates.Count > 0 ? new[] { candidates[0] } : new object[] { true };
             }
+            // A wish that also reaches face-up exile (CR 400.11b, 406.3): weigh both piles as a
+            // tutor does. The sideboard is listed first, so "first candidate" would never take the
+            // exiled card. A sideboard-only wish keeps the deck's authored order below.
+            if (req.Kind == ChoiceKind.PickOne
+                && req.Intent.HasAny(BotIntent.Tutor)
+                && candidates.All(c => c is ICard { Zone: ZoneType.Sideboard or ZoneType.Exile })
+                && candidates.Any(c => c is ICard { Zone: ZoneType.Exile }))
+            {
+                var pile = candidates.Cast<ICard>().ToList();
+                if (_strategy.PickLibraryCard(ctx, _self, pile, req.Description) is { } best)
+                    return new object[] { best };
+            }
+
             if (req.Optional && candidates.Count == 0)
                 return Array.Empty<object>();
             var take = Math.Max(req.Min, candidates.Count > 0 ? 1 : 0);

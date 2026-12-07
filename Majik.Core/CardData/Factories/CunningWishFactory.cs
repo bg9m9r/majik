@@ -66,7 +66,8 @@ public static class CunningWishFactory
                 new WishTutorEffect(
                     predicate: WishTutorEffect.Predicates.InstantCard,
                     pileLabel: "an instant card you own from outside the game",
-                    intent: BotIntent.Tutor)
+                    intent: BotIntent.Tutor,
+                    reveals: true)
                     .AsEffect(caster),
             });
     }
