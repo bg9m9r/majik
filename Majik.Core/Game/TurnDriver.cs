@@ -156,6 +156,8 @@ public sealed class TurnDriver
         _sba = stateBasedActions ?? throw new ArgumentNullException(nameof(stateBasedActions));
         _priorityManager = priorityManager ?? throw new ArgumentNullException(nameof(priorityManager));
         _combatFlow = combatFlow ?? throw new ArgumentNullException(nameof(combatFlow));
+        // CR 511.3 — creatures stay in combat through the end of combat step.
+        _combatFlow.TurnEndsCombat = true;
 
         // Subscribe to zone-move and draw events to keep TurnState current.
         _eventBus?.Subscribe<CardMovedEvent>(OnCardMoved);
@@ -584,6 +586,8 @@ public sealed class TurnDriver
     {
         SetPhase(StepStateType.EndOfCombat);
         if (_triggerManager.PendingCount > 0 && !GameIsOver()) await PriorityRound(activePlayer, ct);
+        // CR 511.3 — as the step ends, every creature is removed from combat.
+        Majik.Core.Combat.CombatMembershipRegistryProvider.Current.Clear();
     }
 
     /// <summary>

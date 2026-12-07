@@ -270,4 +270,28 @@ public sealed class PutAttackingInAGameTests
         angelsAtSecondCombat.Should().Be(0);
         steps.Count(s => s == StepStateType.EndOfCombat).Should().Be(2, "one for each of the two combats");
     }
+
+    // CR 511.3 — creatures stay in combat through the end of combat step and
+    // leave it as the step ends: during Kari Zev's "exile at end of combat"
+    // window Kari Zev is still attacking; in the main phase after, nothing is.
+    [Fact]
+    public async Task CreaturesStayInCombatUntilTheEndOfCombatStepEnds()
+    {
+        var t = LiveTable.Create(new Seat(Battlefield: ["Kari Zev, Skyship Raider"]), new Seat());
+        t.Attack.Add(t.In(t.Alice, ZoneType.Battlefield, "Kari Zev, Skyship Raider").InstanceId);
+        List<string>? atEndOfCombat = null;
+        List<string>? afterCombat = null;
+        t.Observe = p =>
+        {
+            if (!t.AliceTurn || !p.ExpectedKinds.Contains(nameof(PassPriorityCommand))) return;
+            var attacking = CombatMembershipRegistryProvider.Current.Attacking().Select(c => c.Name).ToList();
+            if (atEndOfCombat is null && t.Facade.CurrentPhase == StepStateType.EndOfCombat) atEndOfCombat = attacking;
+            if (afterCombat is null && t.Facade.CurrentPhase == StepStateType.PostCombatMain) afterCombat = attacking;
+        };
+        await t.RunAsync(_ => null, maxTurns: 1);
+        t.Problems.Should().BeEmpty();
+        atEndOfCombat.Should().NotBeNull("the exile trigger gives priority in the end of combat step")
+            .And.Contain("Kari Zev, Skyship Raider");
+        afterCombat.Should().NotBeNull().And.BeEmpty();
+    }
 }

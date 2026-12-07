@@ -55,6 +55,12 @@ public sealed class CombatFlow
     /// it its own; null reads the ambient registry.</summary>
     public AttackRestrictionRegistry? AttackRestrictions => _attackRestrictions;
 
+    /// <summary>CR 511.3 — set by a turn that runs its own end of combat step:
+    /// the creatures stay attacking and blocking through that step, and the
+    /// turn removes them from combat as it ends. Unset, combat ends with the
+    /// damage step.</summary>
+    public bool TurnEndsCombat { get; set; }
+
     /// <summary>
     /// CR 508.1 / 509.1 — a seat's declaration the engine received illegal.
     /// A remote seat's declaration is checked before it reaches the engine
@@ -343,7 +349,8 @@ public sealed class CombatFlow
         // CR 511.3 — combat is over: drop the combat-state membership so a
         // creature that was attacking / blocking this combat is no longer
         // reported as such in the post-combat main phase (or a later combat).
-        membership.Clear();
+        // A turn with its own end of combat step does it as that step ends.
+        if (!TurnEndsCombat) membership.Clear();
     }
 
     /// <summary>
