@@ -1,5 +1,6 @@
 using Majik.Core.Api.Dtos;
 using Majik.Core.Api.Tests.DeckCardBehaviour;
+using Majik.Core.Zones;
 using Xunit.Sdk;
 
 namespace Majik.Core.Api.Tests.LayerMatrix;
@@ -44,8 +45,9 @@ internal static class ExpectedFailure
 /// <summary>The issues the expected failures map to.</summary>
 internal static class LayerIssues
 {
-    /// <summary>Deck-built Magus of the Moon / Leyline of the Guildpact wire no effect (not migrated to the build context).</summary>
-    public const int MagusAndLeylineNotWired = 3654;
+    /// <summary>A factory whose effects overload takes more parameters than the dispatcher calls wires no effect
+    /// (Magus of the Moon, Leyline of the Guildpact, Harbinger of the Seas, Dryad of the Ilysian Grove, Garruk's Uprising).</summary>
+    public const int LongerOverloadNotDispatched = 3654;
     /// <summary>Dress Down does nothing in a real game.</summary>
     public const int DressDownDoesNothing = 3773;
     /// <summary>Triggered abilities granted by a static ability never fire (Kataki).</summary>
@@ -69,6 +71,19 @@ internal static class LayerIssues
     public const int StrippedSetIsCreatureClassOnly = 4484;
     /// <summary>An uncrewed Vehicle is a creature in a real game.</summary>
     public const int UncrewedVehicleIsACreature = 4056;
+    // Filed or reused by #4583.
+    /// <summary>Guide of Souls implements other text: no flying counter in the engine.</summary>
+    public const int GuideOfSoulsOtherText = 3954;
+    /// <summary>A copy of a context-built card lacks its factory registrations (Shifting Woodland as Blood Moon).</summary>
+    public const int CopyLacksRegistrations = 3703;
+    /// <summary>A lord's granted keywords apply in layer 7c, after any layer 6 removal.</summary>
+    public const int LordKeywordsInLayer7c = 4645;
+    /// <summary>Live timestamps: effects stamped when the card is built; no APNAP or active-player order for simultaneous entries.</summary>
+    public const int LiveTimestamps = 4646;
+    /// <summary>Colossus Hammer gives +10/+0, not the printed +10/+10.</summary>
+    public const int ColossusHammerToughness = 4647;
+    /// <summary>Malevolent Whispers grants no haste.</summary>
+    public const int WhispersNoHaste = 4648;
 }
 
 internal static class Look
@@ -99,4 +114,79 @@ internal static class Look
     public static string[] Wastes(int n) => Enumerable.Repeat("Wastes", n).ToArray();
 
     public static string[] Of(string name, int n) => Enumerable.Repeat(name, n).ToArray();
+}
+
+/// <summary>Board scripts the matrix's cells share.</summary>
+internal static class BoardMoves
+{
+    /// <summary>Bob holds Merfolk Trickster (flash; "it loses all abilities until end of
+    /// turn"), the working "loses all abilities" effect of a resolved ability.</summary>
+    public static readonly Seat BobWithTrickster = new(Hand: ["Merfolk Trickster"], Battlefield: ["Grizzly Bears", "Island", "Island"]);
+
+    /// <summary>Bob flashes in Merfolk Trickster targeting <paramref name="target"/> once
+    /// <paramref name="ready"/> holds, in <paramref name="step"/> of Alice's turn (her main
+    /// phases by default), with an empty stack unless <paramref name="stackMayBeBusy"/>.</summary>
+    public static Func<PromptDto, Majik.Core.Api.Commands.GameCommand?> BobTricksters(
+        LiveTable t, Func<ICard> target, Func<bool> ready,
+        Majik.Core.StateMachine.StepStateType? step = null, bool stackMayBeBusy = false)
+    {
+        var sent = false;
+        return p =>
+        {
+            if (sent || !t.AliceTurn || (step is { } s ? t.Facade.CurrentPhase != s : !t.IsMain)
+                || (!stackMayBeBusy && t.StackCount > 0) || !Look.Ready(t, p) || !ready()) return null;
+            sent = true;
+            t.TargetOrder.Enqueue(target().InstanceId);
+            return LiveTable.Cast(t.In(t.Bob, ZoneType.Hand, "Merfolk Trickster"));
+        };
+    }
+
+    // A card built for a deck can register its effect while the game is created,
+    // before any game clock exists, and is then stamped from the process-wide clock
+    // (#4646). Whether that stamp is above or below one made during the game would
+    // depend on what the process ran before. A cell that orders such an effect
+    // against an in-game one pins the clocks to the order that is wrong for it, so
+    // the answer it reads is the engine's, the same on every run.
+
+    private const long ClockLead = 1_000_000;
+
+    /// <summary>Call before <see cref="LiveTable.Create"/>: every stamp taken while the
+    /// deck is built is above every stamp the game will take.</summary>
+    public static void DeckBuiltStampsAreLarger()
+    {
+        for (var i = 0L; i < ClockLead; i++) Majik.Core.Game.LogicalClockScope.Current.NextOrder();
+    }
+
+    /// <summary>Call after <see cref="LiveTable.Create"/>: every stamp the game takes from
+    /// now is above every stamp taken while the deck was built.</summary>
+    public static void GameStampsAreLarger(LiveTable t)
+    {
+        var built = Majik.Core.Game.LogicalClockScope.Current.NextOrder();
+        var game = StartingPosition.ClockFor(t.Facade);
+        while (game.NextOrder() <= built) { }
+    }
+
+    public static IEnumerable<string> KeywordsOf(CardSnapshotDto d) => (d.Keywords ?? []).Concat(d.UnprovenKeywords ?? []);
+
+    /// <summary>Arrange the library mid-game so the next card looked at is <paramref name="name"/>.</summary>
+    public static void PutOnTopOfLibrary(LiveTable t, Majik.Core.Players.Player p, string name)
+    {
+        var card = t.In(p, ZoneType.Library, name);
+        var library = (Zone)p.Zones.Library;
+        library.RemoveCard(card);
+        library.InsertCardAt(0, card);
+    }
+
+    /// <summary>The face-down permanent on <paramref name="p"/>'s battlefield, or null.</summary>
+    public static Permanent? FaceDown(Majik.Core.Players.Player p) =>
+        p.Zones.Battlefield.GetCards().OfType<ManifestedCreature>().SingleOrDefault();
+
+    /// <summary>Whether the prompt offers every one of <paramref name="ids"/> as something to choose among.</summary>
+    public static bool Offers(PromptDto p, IReadOnlySet<Guid> ids)
+    {
+        var offered = (p.Candidates ?? []).Select(c => c.InstanceId)
+            .Concat((p.ChoiceOptions ?? []).Select(o => o.Id))
+            .ToHashSet();
+        return ids.All(offered.Contains);
+    }
 }
