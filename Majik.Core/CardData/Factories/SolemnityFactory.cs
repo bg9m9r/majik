@@ -103,9 +103,9 @@ public sealed class SolemnityCounterAddReplacement : CounterAmountReplacement<Co
 
     protected override bool Covers(CounterAddIntent intent) =>
         intent.Target.IsEffectivelyCreature()
-        || intent.Target.HasType(CardType.Artifact)
-        || intent.Target.HasType(CardType.Enchantment)
-        || intent.Target.HasType(CardType.Land);
+        || CurrentTypes.HasType(intent.Target, CardType.Artifact)
+        || CurrentTypes.HasType(intent.Target, CardType.Enchantment)
+        || CurrentTypes.HasType(intent.Target, CardType.Land);
 }
 
 /// <summary>

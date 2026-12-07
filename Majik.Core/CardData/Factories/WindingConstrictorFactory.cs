@@ -129,7 +129,7 @@ public sealed class WindingConstrictorAddReplacement : CounterAmountReplacement<
     }
 
     protected override bool Covers(CounterAddIntent intent) =>
-        (intent.Target.HasType(CardType.Artifact) || intent.Target.IsEffectivelyCreature())
+        (CurrentTypes.HasType(intent.Target, CardType.Artifact) || intent.Target.IsEffectivelyCreature())
         // CR 122.6 / 614.12 — the controller it enters under, when entering.
         && ReferenceEquals(intent.TargetController, _source.Controller);
 }
