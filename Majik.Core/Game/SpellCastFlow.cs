@@ -570,7 +570,7 @@ public sealed class SpellCastFlow
         // runs BEFORE EffectFactory below because sacrifice-coupled effects
         // (e.g. Eldritch Evolution) read the sacrificed permanent off the paid
         // cost instance eagerly when the factory is invoked.
-        PayAdditionalCosts(mergedAdditional, caster);
+        PayAdditionalCosts(mergedAdditional, caster, card);
 
         var chosen = new ChosenSpellParams(
             mode, xValue, collectedTargets, mana, ctx.AllPlayers,
@@ -1104,8 +1104,11 @@ public sealed class SpellCastFlow
     /// the early pre-check already ran, but state may have shifted (e.g. an
     /// escalate discard consuming the last card a later sacrifice needed).</summary>
     private static void PayAdditionalCosts(
-        IReadOnlyList<IAdditionalCost> mergedAdditional, Player caster)
+        IReadOnlyList<IAdditionalCost> mergedAdditional, Player caster, ICard card)
     {
+        // CR 106.4, 601.2h — a mana part of these costs (buyback, offspring) is
+        // paid for this spell.
+        using var spending = caster.PayingFor(Majik.Core.Mana.ManaSpendContext.ForProspectiveCast(card, caster));
         // Escalate mana is paid with the mana cost (PayEscalateMana).
         foreach (var addCost in mergedAdditional)
         {
@@ -1334,8 +1337,9 @@ public sealed class SpellCastFlow
         if (total.IsZero) return;
 
         var resolver = ManaResolverFor(caster, _eventBus);
+        // CR 601.2f — part of this spell's total cost, so the mana is spent on it.
         var paid = await Majik.Core.Costs.ActivationMana.PayNowAsync(caster, total, card, agent, ctx, resolver,
-            payment => resolver.Pay(caster, total, payment), ct).ConfigureAwait(false);
+            payment => resolver.Pay(caster, total, payment, spentOn: card, out _, out _), ct).ConfigureAwait(false);
         if (!paid)
         {
             throw new InvalidOperationException(
