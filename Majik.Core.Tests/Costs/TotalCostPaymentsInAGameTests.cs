@@ -123,6 +123,26 @@ public sealed class TotalCostPaymentsInAGameTests
         game.Carol.Zones.Graveyard.GetCards().Should().HaveCount(5);
     }
 
+    /// <summary>CR 601.2f — a cost increase is part of the total cost, which
+    /// is locked in before delve pays for its generic mana (CR 702.66a-b).</summary>
+    [Fact]
+    public async Task Delve_ACostIncreaseIsPartOfTheTotal_AndDelveCanPayForIt()
+    {
+        using var game = new TestGame();
+        game.Place(game.Bob, "Sphere of Resistance");
+        var cruise = game.Place(game.Alice, "Treasure Cruise", ZoneType.Hand);
+        Graveyard(game, game.Alice, "Opt", "Opt", "Opt", "Opt", "Opt", "Shock", "Shock", "Shock", "Shock", "Forest");
+        game.AddMana(game.Alice, "{U}");
+        IReadOnlyList<object>? offered = null;
+        game.Script(game.Alice).QueueChoice(o => offered = o);
+
+        (await game.CastAsync(game.Alice, cruise)).Should().BeTrue("{7}{U} costs {8}{U}: eight cards and {U} pay it");
+
+        offered.Should().HaveCount(8, "the total has eight generic mana");
+        game.Alice.Zones.Exile.GetCards().Should().HaveCount(8);
+        game.Alice.ManaPool.Total.Should().Be(0);
+    }
+
     // ── Improvise ───────────────────────────────────────────────────────
 
     [Fact]
@@ -233,6 +253,25 @@ public sealed class TotalCostPaymentsInAGameTests
         phoenix.Zone.Should().Be(ZoneType.Graveyard);
         game.Alice.Zones.Graveyard.GetCards().Should().HaveCount(3);
         game.Alice.ManaPool.Total.Should().Be(4);
+    }
+
+    /// <summary>CR 702.138a, 601.2f — escape is an alternative cost: a cost
+    /// increase is paid on top of it.</summary>
+    [Theory]
+    [InlineData("{2}{R}{R}", false)]
+    [InlineData("{3}{R}{R}", true)]
+    public async Task Escape_ACostIncreaseIsPaidOnTopOfTheEscapeCost(string mana, bool cast)
+    {
+        using var game = new TestGame();
+        game.Place(game.Bob, "Sphere of Resistance");
+        var phoenix = game.Place(game.Alice, "Phoenix of Ash", ZoneType.Graveyard);
+        Graveyard(game, game.Alice, "Opt", "Shock", "Forest");
+        game.AddMana(game.Alice, mana);
+
+        (await game.ActAsync(game.Alice, Escape(phoenix))).Should().Be(cast, "{2}{R}{R} costs {3}{R}{R}");
+
+        game.Alice.Zones.Exile.GetCards().Should().HaveCount(cast ? 3 : 0, "CR 732.1: a reversed cast exiles nothing");
+        phoenix.Zone.Should().Be(cast ? ZoneType.Stack : ZoneType.Graveyard);
     }
 
     /// <summary>Three seats: the third seat escapes on its own turn and exiles

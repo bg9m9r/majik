@@ -4,7 +4,7 @@ using Majik.Core.Players;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 // Improvise selects "artifacts you control" by card-type predicate
-// (CR 109.5 + 702.127 — controller-side artifact type membership),
+// (CR 109.5 + 702.126 — controller-side artifact type membership),
 // NOT by the C# <see cref="Artifact"/> class — an Artifact Creature
 // (e.g. Kappa Cannoneer itself) is a <see cref="Creature"/> instance
 // with CardType.Artifact additively flagged via AddCardType. Selecting
@@ -13,14 +13,14 @@ using Majik.Core.Zones;
 namespace Majik.Core.Costs;
 
 /// <summary>
-/// CR 702.127 — Improvise. "Your artifacts can help cast this spell. Each
+/// CR 702.126 — Improvise. "Your artifacts can help cast this spell. Each
 /// artifact you tap after you're done activating mana abilities pays for {1}."
 ///
 /// <para>Improvise is the artifact analogue of Convoke (CR 702.51 — uses
 /// creatures). It is technically a cost-modifier rather than a true
 /// alternative cost: the COLOURED pips of the printed cost still have to be
 /// paid normally; only the GENERIC portion may be substituted by tapping
-/// artifacts the caster controls (one tap → {1}). CR 702.127a / CR 601.2g —
+/// artifacts the caster controls (one tap → {1}). CR 702.126a / CR 601.2g —
 /// the tap is paid AFTER mana abilities resolve (a tapped artifact can't
 /// also have been tapped for mana this cast).</para>
 ///
@@ -49,7 +49,7 @@ namespace Majik.Core.Costs;
 /// locked in. A chosen artifact is not also tapped for mana for the same
 /// spell (<see cref="Majik.Core.Mana.ManaSpendContext.Withholding"/>).</para>
 ///
-/// <para>CR rule references: 702.127 (Improvise), 702.51 (Convoke
+/// <para>CR rule references: 702.126 (Improvise), 702.51 (Convoke
 /// analogue), 605.1 (mana abilities resolve first), 117.7c (cost-reduction
 /// floor), 601.2f (additional-cost timing).</para>
 /// </summary>
@@ -61,7 +61,7 @@ public sealed class ImproviseAdditionalCost : IPaysPartOfTotal
     /// <summary>
     /// The artifacts the caster has selected to tap as Improvise
     /// contributions. Each contributes {1} of generic-mana reduction
-    /// (CR 702.127). Order is preserved for diagnostics + future
+    /// (CR 702.126). Order is preserved for diagnostics + future
     /// downstream effects that count "artifacts tapped for improvise".
     /// </summary>
     public IReadOnlyList<Permanent> Chosen { get; }
@@ -91,7 +91,7 @@ public sealed class ImproviseAdditionalCost : IPaysPartOfTotal
     }
 
     /// <summary>
-    /// CR 702.127a — legality check. Each chosen artifact must be on the
+    /// CR 702.126a — legality check. Each chosen artifact must be on the
     /// battlefield, controlled by the caster, untapped, and of card type
     /// <see cref="CardType.Artifact"/>. Duplicates are rejected (tapping
     /// the same permanent twice is nonsense; CR 605.1 / 118.12 — each cost
@@ -116,7 +116,7 @@ public sealed class ImproviseAdditionalCost : IPaysPartOfTotal
     }
 
     /// <summary>
-    /// CR 702.127a + CR 605.1 — tap each chosen artifact. The cast flow
+    /// CR 702.126a + CR 605.1 — tap each chosen artifact. The cast flow
     /// has already settled mana-ability activations (the agent's
     /// ChooseManaSources prompt fires AFTER the additional-cost loop),
     /// so tapping here happens strictly after any tap-for-mana on the
@@ -143,7 +143,7 @@ public sealed class ImproviseAdditionalCost : IPaysPartOfTotal
     /// Compute the post-improvise mana cost: reduce generic by
     /// <see cref="ReductionAmount"/>, floored at 0 (CR 117.7c). Other mana
     /// components (coloured, hybrid, phyrexian, X) are preserved verbatim —
-    /// only generic pips can be paid by improvise per CR 702.127.
+    /// only generic pips can be paid by improvise per CR 702.126.
     /// </summary>
     public ManaCost ApplyTo(ManaCost printedCost)
     {
@@ -161,7 +161,7 @@ public sealed class ImproviseAdditionalCost : IPaysPartOfTotal
     public static IReadOnlyList<Permanent> AvailableArtifacts(Player caster)
     {
         if (caster == null) throw new ArgumentNullException(nameof(caster));
-        // CR 702.127 + 109.5 — "your artifacts" = battlefield permanents
+        // CR 702.126 + 109.5 — "your artifacts" = battlefield permanents
         // the caster controls with CardType.Artifact. Covers pure
         // Artifacts AND Artifact Creatures (Kappa Cannoneer is a
         // Creature with CardType.Artifact additively flagged).

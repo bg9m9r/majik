@@ -12,7 +12,7 @@ namespace Majik.Core.Costs;
 /// that creature's color."
 ///
 /// <para>Convoke is the creature analogue of <see cref="ImproviseAdditionalCost"/>
-/// (CR 702.127 — artifacts). It is technically a cost-modifier rather than a
+/// (CR 702.126 — artifacts). It is technically a cost-modifier rather than a
 /// true alternative cost: the caster announces the spell at its printed mana
 /// cost, then for each untapped creature they control that they choose to tap
 /// during cost payment, the cost is reduced by either {1} (one generic pip)
@@ -31,7 +31,7 @@ namespace Majik.Core.Costs;
 /// before prompting the agent for the remaining mana payment.</para>
 ///
 /// <para>Mirror of <see cref="ImproviseAdditionalCost"/>'s shape. Difference:
-/// Improvise reduces only GENERIC pips per CR 702.127; Convoke reduces
+/// Improvise reduces only GENERIC pips per CR 702.126; Convoke reduces
 /// generic OR a coloured pip matching any of the creature's colours
 /// per CR 702.51. The reduction strategy implemented here is the same one
 /// pinned by <see cref="ConvokeAlternativeCost.ReduceCost"/>: greedy generic
@@ -46,7 +46,7 @@ namespace Majik.Core.Costs;
 /// flow consumes Convoke through the additional-cost rail only — the
 /// alt-cost shim exists for the bot's probe surface.</para>
 ///
-/// <para>CR rule references: 702.51 (Convoke), 702.127 (Improvise analogue),
+/// <para>CR rule references: 702.51 (Convoke), 702.126 (Improvise analogue),
 /// 605.1 (mana abilities resolve first), 117.7c (cost-reduction floor),
 /// 601.2f (additional-cost timing).</para>
 /// </summary>
