@@ -147,11 +147,6 @@ public static class EncroachingWastesFactory
     }
 
     /// <summary>
-    /// Move <paramref name="self"/> from the battlefield to its owner's
-    /// graveyard as the sacrifice payment for the activated ability.
-    /// </summary>
-
-    /// <summary>
     /// Move the destroyed target <paramref name="card"/> from the battlefield
     /// to its owner's graveyard. Mirrors Wasteland's destroy primitive.
     /// </summary>

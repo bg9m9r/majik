@@ -137,12 +137,6 @@ public static class FulminatorMageFactory
     }
 
     /// <summary>
-    /// Move <paramref name="self"/> from the battlefield to its owner's
-    /// graveyard as the sacrifice payment for the activated ability.
-    /// Mirrors <see cref="WastelandFactory"/>'s self-sac helper.
-    /// </summary>
-
-    /// <summary>
     /// Move the destroyed target <paramref name="card"/> from the
     /// battlefield to its owner's graveyard. Mirrors the destroy
     /// primitive used by <see cref="WastelandFactory"/> / Boseiju's

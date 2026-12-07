@@ -182,11 +182,6 @@ public static class GhostQuarterFactory
     }
 
     /// <summary>
-    /// Move <paramref name="self"/> from the battlefield to its owner's
-    /// graveyard as the sacrifice payment (CR 701.16).
-    /// </summary>
-
-    /// <summary>
     /// Move the destroyed target <paramref name="card"/> from the
     /// battlefield to its owner's graveyard (CR 701.7b).
     /// </summary>

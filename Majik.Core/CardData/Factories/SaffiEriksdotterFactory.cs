@@ -214,11 +214,4 @@ public static class SaffiEriksdotterFactory
 
         return card;
     }
-
-    /// <summary>
-    /// Move <paramref name="self"/> from the battlefield to its owner's
-    /// graveyard as the sacrifice payment for the activated ability.
-    /// Mirrors Fulminator Mage's self-sac helper while the shared
-    /// <see cref="AdditionalCost.Sacrifice"/> primitive remains a stub.
-    /// </summary>
 }

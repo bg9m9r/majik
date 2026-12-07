@@ -180,11 +180,4 @@ public static class BuriedRuinFactory
 
         return land;
     }
-
-    /// <summary>
-    /// Move <paramref name="self"/> from the battlefield to its owner's
-    /// graveyard as the sacrifice payment for the activated ability
-    /// (CR 701.16 — to sacrifice a permanent is to move it to its owner's
-    /// graveyard from the battlefield).
-    /// </summary>
 }
