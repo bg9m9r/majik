@@ -56,7 +56,6 @@ Rules code without a corresponding test in `Majik.Core.Tests/Rules/` will not be
 - Cite rule numbers in code comments and PR descriptions for rules-engine changes.
 - Keep PRs small and focused — one card / one rule / one bug per PR is ideal.
 - CI must be green before merge.
-- `main` has a merge queue: a pull request is not merged directly. "Merge when ready" (or `gh pr merge --squash --auto`) adds it to the queue once its checks pass; the queue runs CI again on the pull request merged with everything ahead of it, then squash-merges it. If that run fails, the pull request is removed from the queue: fix it and queue it again.
 
 ## Sign your commits (DCO)
 

@@ -20,11 +20,12 @@ jobs:
         # Dependabot does not add a Signed-off-by trailer to its commits. Skip
         # the check for it so its version-update PRs can satisfy the required
         # `dco` status check (the job still runs and reports success).
-        # Pull requests only. In the merge queue (`merge_group`) there is no
-        # pull request base or head, and the commits are the squash commits
-        # GitHub builds; every pull request in the group passed this check
-        # before it could be queued. The step below reports that, so the
-        # required `dco` check is still reported on the queue's commit.
+        # Pull requests only. In a merge queue (`merge_group`) there is no pull
+        # request base or head (the range was empty and git's error was
+        # swallowed), and the commits are the squash commits GitHub builds;
+        # every pull request in the group passed this check before it could
+        # be queued. The step below reports that, so the required `dco` check
+        # is still reported on the queue's commit.
         if: ${{ github.event_name == 'pull_request' && github.actor != 'dependabot[bot]' }}
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
