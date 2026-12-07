@@ -95,13 +95,8 @@ public class BounceLandCycleTests
     {
         var bus = _game.Services.Replacements;
         var alice = _game.Alice;
-        var land = BounceLandCycleFactory.Create(
-            alice,
-            new[] { cardName, a, b },
-            zoneService: null,
-            eventBus: null,
-            triggers: null,
-            replacements: bus);
+        _ = (a, b); // shared theory data; a game builds the land by name
+        var land = (Land)_game.Game.CreateCard(alice, cardName);
 
         var intent = new ZoneMoveIntent(
             Card: land,

@@ -206,6 +206,7 @@ public class BloodbraidMarauderFactoryTests
         _game.Place(_alice, memnite, ZoneType.Library);
 
         CascadeAction.CascadeResult? captured = null;
+        // Overload: only its callback reports the cascade result.
         var card = BloodbraidMarauderFactory.Create(
             _alice,
             effects: null,
@@ -233,6 +234,7 @@ public class BloodbraidMarauderFactoryTests
         _game.Place(_alice, mountain, ZoneType.Library);
 
         CascadeAction.CascadeResult? captured = null;
+        // Overload: only its callback reports the cascade result.
         var card = BloodbraidMarauderFactory.Create(
             _alice,
             effects: null,

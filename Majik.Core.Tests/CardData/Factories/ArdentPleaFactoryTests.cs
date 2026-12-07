@@ -111,6 +111,7 @@ public class ArdentPleaFactoryTests
 
         var attackers = new List<Creature> { attacker };
 
+        // Overload: the attacker list stands in for a live combat.
         var card = ArdentPleaFactory.Create(
             _alice,
             triggers: null,
@@ -139,6 +140,7 @@ public class ArdentPleaFactoryTests
 
         var attackers = new List<Creature> { attacker1, attacker2 };
 
+        // Overload: the attacker list stands in for a live combat.
         var card = ArdentPleaFactory.Create(
             _alice,
             triggers: null,
@@ -178,6 +180,7 @@ public class ArdentPleaFactoryTests
         _game.Place(_alice, helix, ZoneType.Library);
 
         CascadeAction.CascadeResult? captured = null;
+        // Overload: only its callback reports the cascade result.
         var card = ArdentPleaFactory.Create(
             _alice,
             triggers: null,

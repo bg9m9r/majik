@@ -92,9 +92,7 @@ public class BoromirWardenOfTheTowerFactoryTests
         var bus = _game.Services.EventBus;
         var stack = _game.Services.Stack;
         var triggers = _game.Services.Triggers;
-        var boromir = BoromirWardenOfTheTowerFactory.Create(
-            _alice, bus, triggers, continuousEffects: null, stack: stack,
-            allPlayersResolver: () => new[] { _alice, _bob }, ringBearerChooser: null);
+        var boromir = (Creature)_game.Game.CreateCard(_alice, "Boromir, Warden of the Tower");
         _game.Place(_alice, boromir);
         return (bus, stack, triggers, boromir);
     }
@@ -168,9 +166,7 @@ public class BoromirWardenOfTheTowerFactoryTests
         var triggers = _game.Services.Triggers;
         var continuous = _game.Services.Effects;
 
-        var boromir = BoromirWardenOfTheTowerFactory.Create(
-            _alice, bus, triggers, continuous, stack,
-            allPlayersResolver: () => new[] { _alice, _bob }, ringBearerChooser: null);
+        var boromir = (Creature)_game.Game.CreateCard(_alice, "Boromir, Warden of the Tower");
         _game.Place(_alice, boromir);
 
         // Another creature to be the Ring-bearer + receive indestructible.

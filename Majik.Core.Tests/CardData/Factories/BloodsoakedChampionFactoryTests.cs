@@ -212,6 +212,7 @@ public class BloodsoakedChampionFactoryTests
     public void BloodsoakedChampion_RaidGate_UsesFallbackPredicateWithoutBus()
     {
         var attacked = new[] { false };
+        // The overload's fallback predicate is the subject.
         var c = BloodsoakedChampionFactory.Create(
             _alice, effects: null, zoneService: null, eventBus: null,
             attackedThisTurn: () => attacked[0]);

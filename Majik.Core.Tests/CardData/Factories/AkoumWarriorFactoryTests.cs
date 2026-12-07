@@ -31,6 +31,8 @@ namespace Majik.Core.Tests.CardData.Factories;
 /// <see cref="Majik.Core.CardData.MDFCs.MdfcFace.Land"/> back-face descriptor).
 /// </summary>
 [Trait("Color", "R")]
+// Factory calls for Akoum Teeth: the back face is not in the card data, so it is
+// built by its factory (a game builds it through the front face's MdfcFace).
 public class AkoumWarriorFactoryTests
 {
     private readonly TestGame _game = new();

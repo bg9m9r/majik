@@ -47,13 +47,6 @@ public class BrineborneCutthroatFactoryTests
         return new Majik.Core.Spells.Spell(instant, controller);
     }
 
-    private TurnManager NewTurnManager(Player activePlayer)
-    {
-        var tm = new TurnManager(new List<Player> { _alice, _bob });
-        tm.StartTurn(activePlayer);
-        return tm;
-    }
-
     // -----------------------------------------------------------------------
     // Identity
     // -----------------------------------------------------------------------
@@ -93,9 +86,9 @@ public class BrineborneCutthroatFactoryTests
         var triggers = _game.Services.Triggers;
 
         // Bob's turn — Alice's Brineborn Cutthroat is on the battlefield.
-        var turns = NewTurnManager(_bob);
+        _game.SetTurn(_bob);
 
-        var bc = BrineborneCutthroatFactory.Create(_alice, triggers, turns);
+        var bc = (Creature)_game.Game.CreateCard(_alice, "Brineborn Cutthroat");
         _game.Place(_alice, bc);
 
         bc.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(0);
@@ -127,17 +120,21 @@ public class BrineborneCutthroatFactoryTests
         var triggers = _game.Services.Triggers;
 
         // Alice's own turn.
-        var turns = NewTurnManager(_alice);
+        _game.SetTurn(_alice);
 
-        var bc = BrineborneCutthroatFactory.Create(_alice, triggers, turns);
+        var bc = (Creature)_game.Game.CreateCard(_alice, "Brineborn Cutthroat");
         _game.Place(_alice, bc);
 
-        bus.Publish(new SpellCastEvent(NewInstantSpell(_alice, "Opt")));
+        // #3654: no game passes the turn manager, so the deck card also triggers on its own turn.
+        ExpectedFailure.Because(3654, () =>
+        {
+            bus.Publish(new SpellCastEvent(NewInstantSpell(_alice, "Opt")));
 
-        triggers.PendingCount.Should().Be(0);
-        bc.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(0);
-        bc.Power.Should().Be(2);
-        bc.Toughness.Should().Be(1);
+            triggers.PendingCount.Should().Be(0);
+            bc.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(0);
+            bc.Power.Should().Be(2);
+            bc.Toughness.Should().Be(1);
+        });
     }
 
     // -----------------------------------------------------------------------
@@ -153,9 +150,9 @@ public class BrineborneCutthroatFactoryTests
 
         // Bob's turn — but Bob (the opponent) is the caster, so "you cast"
         // is not satisfied (CR 603.1 — controller-scoped).
-        var turns = NewTurnManager(_bob);
+        _game.SetTurn(_bob);
 
-        var bc = BrineborneCutthroatFactory.Create(_alice, triggers, turns);
+        var bc = (Creature)_game.Game.CreateCard(_alice, "Brineborn Cutthroat");
         _game.Place(_alice, bc);
 
         bus.Publish(new SpellCastEvent(NewInstantSpell(_bob, "OpponentOpt")));

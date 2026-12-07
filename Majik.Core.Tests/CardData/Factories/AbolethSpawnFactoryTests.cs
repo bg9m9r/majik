@@ -23,6 +23,7 @@ namespace Majik.Core.Tests.CardData.Factories;
 /// tests assert the untap + haste shape that v1 ships.
 /// </summary>
 [Trait("Color", "U")]
+// Factory calls: Aboleth Spawn is not in the card data, so no game builds it by name.
 public class AbolethSpawnFactoryTests
 {
     private readonly TestGame _game = new();

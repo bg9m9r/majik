@@ -135,6 +135,7 @@ public class AtarkaWorldRenderFactoryTests
         var svc = _game.Services.Effects;
         var attackers = new List<Creature>();
 
+        // Overload: the attacker list stands in for a live combat.
         var atarka = AtarkaWorldRenderFactory.Create(
             _alice,
             triggers: null,

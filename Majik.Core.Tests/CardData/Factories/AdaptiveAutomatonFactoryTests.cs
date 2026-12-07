@@ -1,3 +1,4 @@
+using Majik.Core.Abilities;
 using FluentAssertions;
 using Majik.Core.CardData;
 using Majik.Core.CardData.Factories;
@@ -42,8 +43,6 @@ public class AdaptiveAutomatonFactoryTests
     private Player _bob => _game.Bob;
     private ContinuousEffectsService _effects => _game.Services.Effects;
 
-    private static Func<Player, CardSubtype> Choose(CardSubtype t) => _ => t;
-
     private Creature OwnCreature(string name, CardSubtype subtype, int p = 2, int t = 2)
     {
         var c = new Creature(name, "{1}{G}", p, t, subtypes: new[] { subtype }) { Owner = _alice, Controller = _alice };
@@ -51,10 +50,15 @@ public class AdaptiveAutomatonFactoryTests
         return c;
     }
 
-    private Creature AutomatonOnBattlefield(CardSubtype chosen)
+    private async Task<Creature> AutomatonOnBattlefield(CardSubtype chosen)
     {
-        var auto = AdaptiveAutomatonFactory.Create(_alice, _effects, Choose(chosen));
-        _game.Place(auto.Owner!, auto);
+        var auto = (Creature)_game.Game.CreateCard(_alice, "Adaptive Automaton");
+        _game.Script(_alice).QueueChoice(options =>
+            [options.Cast<CreatureTypeOption>().Single(o => o.Name == chosen.ToString())]);
+        // The async move is the one that asks the choice made as it enters.
+        _game.Place(_alice, auto, ZoneType.Hand);
+        var context = ResolutionContext.For(_alice, _game.Script(_alice), _game.Context(_alice), chosenTargets: null);
+        await _game.Services.Zones.MoveCardAsync(auto, ZoneType.Hand, ZoneType.Battlefield, context, _alice);
         return auto;
     }
 
@@ -91,17 +95,17 @@ public class AdaptiveAutomatonFactoryTests
     // -----------------------------------------------------------------------
 
     [Fact]
-    public void AdaptiveAutomaton_StoresChosenType()
+    public async Task AdaptiveAutomaton_StoresChosenType()
     {
-        var c = AdaptiveAutomatonFactory.Create(_alice, _effects, Choose(CardSubtype.Goblin));
+        var c = await AutomatonOnBattlefield(CardSubtype.Goblin);
 
         AdaptiveAutomatonFactory.GetChosenType(c).Should().Be(CardSubtype.Goblin);
     }
 
     [Fact]
-    public void AdaptiveAutomaton_IsChosenType_InAdditionToConstruct()
+    public async Task AdaptiveAutomaton_IsChosenType_InAdditionToConstruct()
     {
-        var c = AutomatonOnBattlefield(CardSubtype.Goblin);
+        var c = await AutomatonOnBattlefield(CardSubtype.Goblin);
 
         var chars = _effects.Compute((Permanent)c);
         chars.Subtypes.Should().Contain(CardSubtype.Goblin,
@@ -115,9 +119,9 @@ public class AdaptiveAutomatonFactoryTests
     // -----------------------------------------------------------------------
 
     [Fact]
-    public void OtherCreatureOfChosenType_YouControl_GetsPlusOnePlusOne()
+    public async Task OtherCreatureOfChosenType_YouControl_GetsPlusOnePlusOne()
     {
-        AutomatonOnBattlefield(CardSubtype.Goblin);
+        await AutomatonOnBattlefield(CardSubtype.Goblin);
 
         var goblin = OwnCreature("Goblin Piker", CardSubtype.Goblin);
 
@@ -126,9 +130,9 @@ public class AdaptiveAutomatonFactoryTests
     }
 
     [Fact]
-    public void CreatureOfDifferentType_IsUnaffected()
+    public async Task CreatureOfDifferentType_IsUnaffected()
     {
-        AutomatonOnBattlefield(CardSubtype.Goblin);
+        await AutomatonOnBattlefield(CardSubtype.Goblin);
 
         var bear = OwnCreature("Grizzly Bears", CardSubtype.Bear);
 
@@ -137,9 +141,9 @@ public class AdaptiveAutomatonFactoryTests
     }
 
     [Fact]
-    public void OpponentCreatureOfChosenType_IsUnaffected()
+    public async Task OpponentCreatureOfChosenType_IsUnaffected()
     {
-        AutomatonOnBattlefield(CardSubtype.Goblin);
+        await AutomatonOnBattlefield(CardSubtype.Goblin);
 
         var oppGoblin = new Creature("Goblin Piker", "{1}{R}", 2, 2,
             subtypes: new[] { CardSubtype.Goblin }) { Owner = _bob, Controller = _bob };
@@ -151,11 +155,11 @@ public class AdaptiveAutomatonFactoryTests
     }
 
     [Fact]
-    public void AdaptiveAutomaton_DoesNotBuffItself()
+    public async Task AdaptiveAutomaton_DoesNotBuffItself()
     {
         // Choose Construct — the Automaton itself IS a Construct, but "Other
         // creatures" excludes the source (CR 109.5).
-        var auto = AutomatonOnBattlefield(CardSubtype.Construct);
+        var auto = await AutomatonOnBattlefield(CardSubtype.Construct);
 
         auto.GetPower().Should().Be(2,
             "Adaptive Automaton does not buff ITSELF ('Other creatures', CR 109.5)");
@@ -163,9 +167,9 @@ public class AdaptiveAutomatonFactoryTests
     }
 
     [Fact]
-    public void AutomatonLeavesBattlefield_BuffLifts()
+    public async Task AutomatonLeavesBattlefield_BuffLifts()
     {
-        var auto = AutomatonOnBattlefield(CardSubtype.Goblin);
+        var auto = await AutomatonOnBattlefield(CardSubtype.Goblin);
         var goblin = OwnCreature("Goblin Piker", CardSubtype.Goblin);
 
         // Baseline: buff active.

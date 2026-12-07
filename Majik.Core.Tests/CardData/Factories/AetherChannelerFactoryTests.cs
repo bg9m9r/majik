@@ -105,13 +105,14 @@ public class AetherChannelerFactoryTests
     // -----------------------------------------------------------------------
 
     [Fact]
-    public void AetherChanneler_Mode0_CreatesWhiteFlyingBirdToken()
+    public async Task AetherChanneler_Mode0_CreatesWhiteFlyingBirdToken()
     {
         var alice = _game.Alice;
-        var channeler = AetherChannelerFactory.Create(alice, mode: 0);
+        var channeler = (Creature)_game.Game.CreateCard(alice, "Aether Channeler");
 
         var etb = channeler.Abilities.OfType<TriggeredAbility>().Single();
-        foreach (var effect in etb.Effects) effect.Execute();
+        _game.Script(alice).QueueMode(0);
+        await etb.ResolveAsync(_game.Script(alice), _game.Context(alice));
 
         var bird = alice.Zones.Battlefield.GetCards()
             .OfType<Creature>()
@@ -134,9 +135,9 @@ public class AetherChannelerFactoryTests
     // -----------------------------------------------------------------------
 
     [Fact]
-    public void AetherChanneler_Mode1_BouncesNonlandPermanent_ToOwnersHand()
+    public async Task AetherChanneler_Mode1_BouncesNonlandPermanent_ToOwnersHand()
     {
-        var channeler = AetherChannelerFactory.Create(_alice, mode: 1);
+        var channeler = (Creature)_game.Game.CreateCard(_alice, "Aether Channeler");
 
         // Bob's creature — a legal "another nonland permanent" target.
         var grizzly = new Creature("Grizzly Bears", "{1}{G}", 2, 2);
@@ -149,7 +150,8 @@ public class AetherChannelerFactoryTests
         {
             new object[] { grizzly },
         });
-        foreach (var effect in etb.Effects) effect.Execute();
+        _game.Script(_alice).QueueMode(1);
+        await etb.ResolveAsync(_game.Script(_alice), _game.Context(_alice));
 
         grizzly.Zone.Should().Be(ZoneType.Hand,
             "mode 1 returns the target nonland permanent to its owner's hand (CR 701.20)");
@@ -159,10 +161,10 @@ public class AetherChannelerFactoryTests
     }
 
     [Fact]
-    public void AetherChanneler_Mode1_LandTarget_IsNotBounced()
+    public async Task AetherChanneler_Mode1_LandTarget_IsNotBounced()
     {
         // "nonland permanent" — a land target is illegal (CR 608.2b re-check).
-        var channeler = AetherChannelerFactory.Create(_alice, mode: 1);
+        var channeler = (Creature)_game.Game.CreateCard(_alice, "Aether Channeler");
 
         var island = new Land("Island", subtypes: new[] { CardSubtype.Island });
         island.SetOwner(_bob);
@@ -174,7 +176,8 @@ public class AetherChannelerFactoryTests
         {
             new object[] { island },
         });
-        foreach (var effect in etb.Effects) effect.Execute();
+        _game.Script(_alice).QueueMode(1);
+        await etb.ResolveAsync(_game.Script(_alice), _game.Context(_alice));
 
         island.Zone.Should().Be(ZoneType.Battlefield,
             "a land is not a legal 'nonland permanent' target — no-op (CR 608.2b)");
@@ -182,10 +185,10 @@ public class AetherChannelerFactoryTests
     }
 
     [Fact]
-    public void AetherChanneler_Mode1_SelfTarget_IsNotBounced()
+    public async Task AetherChanneler_Mode1_SelfTarget_IsNotBounced()
     {
         // "another" — Aether Channeler cannot bounce itself.
-        var channeler = AetherChannelerFactory.Create(_alice, mode: 1);
+        var channeler = (Creature)_game.Game.CreateCard(_alice, "Aether Channeler");
         _game.Place(_alice, channeler);
 
         var etb = channeler.Abilities.OfType<TriggeredAbility>().Single();
@@ -193,7 +196,8 @@ public class AetherChannelerFactoryTests
         {
             new object[] { channeler },
         });
-        foreach (var effect in etb.Effects) effect.Execute();
+        _game.Script(_alice).QueueMode(1);
+        await etb.ResolveAsync(_game.Script(_alice), _game.Context(_alice));
 
         channeler.Zone.Should().Be(ZoneType.Battlefield,
             "'another' excludes the source itself — no-op (CR 115.5b)");
@@ -204,7 +208,7 @@ public class AetherChannelerFactoryTests
     // -----------------------------------------------------------------------
 
     [Fact]
-    public void AetherChanneler_Mode2_DrawsTopCard()
+    public async Task AetherChanneler_Mode2_DrawsTopCard()
     {
         var alice = _game.Alice;
 
@@ -212,10 +216,11 @@ public class AetherChannelerFactoryTests
         topCard.SetOwner(alice);
         _game.Place(alice, topCard, ZoneType.Library);
 
-        var channeler = AetherChannelerFactory.Create(alice, mode: 2);
+        var channeler = (Creature)_game.Game.CreateCard(alice, "Aether Channeler");
 
         var etb = channeler.Abilities.OfType<TriggeredAbility>().Single();
-        foreach (var effect in etb.Effects) effect.Execute();
+        _game.Script(alice).QueueMode(2);
+        await etb.ResolveAsync(_game.Script(alice), _game.Context(alice));
 
         alice.Zones.Hand.GetCards().Should().Contain(topCard,
             "mode 2 draws the top card of the library (CR 121.1)");
@@ -238,7 +243,7 @@ public class AetherChannelerFactoryTests
         topCard.SetOwner(alice);
         _game.Place(alice, topCard, ZoneType.Library);
 
-        var channeler = AetherChannelerFactory.Create(alice, mode: 2, triggers: triggerManager);
+        var channeler = (Creature)_game.Game.CreateCard(alice, "Aether Channeler");
         _game.Place(channeler.Owner!, channeler);
 
         var moveEvent = new CardMovedEvent(channeler, ZoneType.Hand, ZoneType.Battlefield);

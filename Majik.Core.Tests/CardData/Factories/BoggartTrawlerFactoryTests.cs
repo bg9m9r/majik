@@ -43,6 +43,8 @@ namespace Majik.Core.Tests.CardData.Factories;
 ///   agent → enters tapped; {T}: Add {B}.
 /// </summary>
 [Trait("Color", "B")]
+// Factory calls for Boggart Bog: the back face is not in the card data, so it is
+// built by its factory (a game builds it through the front face's MdfcFace).
 public class BoggartTrawlerFactoryTests
 {
     private readonly TestGame _game = new();

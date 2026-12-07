@@ -43,6 +43,8 @@ namespace Majik.Core.Tests.CardData.Factories;
 /// - Back — enters tapped replacement fires when bus is wired; no bus → none.
 /// </summary>
 [Trait("Color", "G")]
+// Factory calls for Bala Ged Sanctuary: the back face is not in the card data, so it is
+// built by its factory (a game builds it through the front face's MdfcFace).
 public class BalaGedRecoveryFactoryTests
 {
     private readonly TestGame _game = new();

@@ -49,6 +49,8 @@ namespace Majik.Core.Tests.CardData.Factories;
 /// - Back: no agent → enters tapped.
 /// </summary>
 [Trait("Color", "B")]
+// Factory calls for Agadeem, the Undercrypt: the back face is not in the card data, so it is
+// built by its factory (a game builds it through the front face's MdfcFace).
 public class AgadeemsAwakeningFactoryTests
 {
     private readonly TestGame _game = new();

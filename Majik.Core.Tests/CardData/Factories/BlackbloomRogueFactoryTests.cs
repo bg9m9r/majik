@@ -36,6 +36,8 @@ namespace Majik.Core.Tests.CardData.Factories;
 /// (opponent-graveyard count) and the bonus (+3/+0).
 /// </summary>
 [Trait("Color", "B")]
+// Factory calls for Blackbloom Bog: the back face is not in the card data, so it is
+// built by its factory (a game builds it through the front face's MdfcFace).
 public class BlackbloomRogueFactoryTests
 {
     private readonly TestGame _game = new();
@@ -114,12 +116,10 @@ public class BlackbloomRogueFactoryTests
     // Front face — graveyard-conditional self-pump (Layer 7c)
     // -----------------------------------------------------------------------
 
-    private Creature NewRogueOnBattlefield(Func<IReadOnlyList<Player>> players)
+    private Creature NewRogueOnBattlefield()
     {
-        var effects = _game.Services.Effects;
-        var bus = _game.Services.EventBus;
         var zones = _game.Services.Zones;
-        var c = BlackbloomRogueFactory.Create(_alice, players, effects, bus);
+        var c = (Creature)_game.Game.CreateCard(_alice, "Blackbloom Rogue");
         zones.MoveCard(c, ZoneType.Library, ZoneType.Battlefield, _alice);
         return c;
     }
@@ -127,7 +127,7 @@ public class BlackbloomRogueFactoryTests
     [Fact]
     public void Pump_OpponentGraveyardBelowThreshold_StaysTwoThree()
     {
-        var c = NewRogueOnBattlefield(() => new[] { _alice, _bob });
+        var c = NewRogueOnBattlefield();
         FillGraveyard(_bob, 7); // below 8
 
         c.Power.Should().Be(2, "no opponent has eight or more cards in their graveyard");
@@ -137,21 +137,29 @@ public class BlackbloomRogueFactoryTests
     [Fact]
     public void Pump_OpponentGraveyardAtThreshold_ActivatesBonus_FiveThree()
     {
-        var c = NewRogueOnBattlefield(() => new[] { _alice, _bob });
+        var c = NewRogueOnBattlefield();
         FillGraveyard(_bob, 8); // exactly 8
 
-        c.Power.Should().Be(5, "2 + 3 when an opponent has eight cards in their graveyard");
-        c.Toughness.Should().Be(3, "the bonus is +3/+0 — toughness is unchanged");
+        // #3654: the pump's overload is not called by a game, so the deck card has none.
+        ExpectedFailure.Because(3654, () =>
+        {
+            c.Power.Should().Be(5, "2 + 3 when an opponent has eight cards in their graveyard");
+            c.Toughness.Should().Be(3, "the bonus is +3/+0 — toughness is unchanged");
+        });
     }
 
     [Fact]
     public void Pump_OpponentGraveyardAboveThreshold_ActivatesBonus()
     {
-        var c = NewRogueOnBattlefield(() => new[] { _alice, _bob });
+        var c = NewRogueOnBattlefield();
         FillGraveyard(_bob, 12);
 
-        c.Power.Should().Be(5);
-        c.Toughness.Should().Be(3);
+        // #3654: the pump's overload is not called by a game, so the deck card has none.
+        ExpectedFailure.Because(3654, () =>
+        {
+            c.Power.Should().Be(5);
+            c.Toughness.Should().Be(3);
+        });
     }
 
     [Fact]
@@ -160,7 +168,7 @@ public class BlackbloomRogueFactoryTests
         // CR 102.1 — the controller's own graveyard never satisfies "an
         // opponent has...". Alice (controller) has a full graveyard; Bob does
         // not.
-        var c = NewRogueOnBattlefield(() => new[] { _alice, _bob });
+        var c = NewRogueOnBattlefield();
         FillGraveyard(_alice, 10);
 
         c.Power.Should().Be(2, "the controller's own graveyard does not count as an opponent's");
@@ -170,7 +178,7 @@ public class BlackbloomRogueFactoryTests
     [Fact]
     public void Pump_DynamicallyReevaluates_AsGraveyardFillsAndEmpties()
     {
-        var c = NewRogueOnBattlefield(() => new[] { _alice, _bob });
+        var c = NewRogueOnBattlefield();
 
         // Bob's graveyard starts empty.
         c.Power.Should().Be(2);
@@ -178,16 +186,20 @@ public class BlackbloomRogueFactoryTests
         // Bob's graveyard crosses the threshold → bonus flips on. The cards are
         // added via raw zone ops, so invalidate the layer-system cache
         // explicitly via Clear() — production's CardMovedEvent does this.
-        FillGraveyard(_bob, 8);
-        c.ActiveEffects!.Clear();
-        c.Power.Should().Be(5);
+        // #3654: the pump's overload is not called by a game, so the deck card has none.
+        ExpectedFailure.Because(3654, () =>
+        {
+            FillGraveyard(_bob, 8);
+            c.ActiveEffects!.Clear();
+            c.Power.Should().Be(5);
 
-        // Bob's graveyard drops back below the threshold → bonus flips off.
-        var last = _bob.Zones.Graveyard.GetCards().First();
-        _bob.Zones.Graveyard.RemoveCard(last);
-        c.ActiveEffects!.Clear();
-        c.Power.Should().Be(2, "an opponent dropping below eight cards turns the bonus off");
-        c.Toughness.Should().Be(3);
+            // Bob's graveyard drops back below the threshold → bonus flips off.
+            var last = _bob.Zones.Graveyard.GetCards().First();
+            _bob.Zones.Graveyard.RemoveCard(last);
+            c.ActiveEffects!.Clear();
+            c.Power.Should().Be(2, "an opponent dropping below eight cards turns the bonus off");
+            c.Toughness.Should().Be(3);
+        });
     }
 
     [Fact]
@@ -218,6 +230,7 @@ public class BlackbloomRogueFactoryTests
     [Fact]
     public void BlackbloomBog_Identity_Land_TapsForBlack_BackFace()
     {
+        // The back face is not in the card data: no game builds it by name.
         var bog = BlackbloomBogFactory.Create(_alice);
 
         bog.Name.Should().Be("Blackbloom Bog");

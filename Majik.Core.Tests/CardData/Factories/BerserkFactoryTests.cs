@@ -47,6 +47,7 @@ namespace Majik.Core.Tests.CardData.Factories;
 ///   hook on instant cast-flow yet).
 /// </summary>
 [Trait("Color", "G")]
+// Factory calls: Berserk is not in the card data, so no game builds it by name.
 public class BerserkFactoryTests
 {
     private readonly TestGame _game = new();

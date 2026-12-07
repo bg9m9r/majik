@@ -93,6 +93,7 @@ public class AjaniCallerOfThePrideFactoryTests
         bear.SetOwner(_alice); bear.SetController(_alice);
         _game.Place(_alice, bear);
 
+        // Overload: LoyaltyAbility.Activate() takes its target from this resolver.
         var ajani = AjaniCallerOfThePrideFactory.Create(
             _alice,
             plusOneTargetResolver: () => bear,
@@ -110,11 +111,7 @@ public class AjaniCallerOfThePrideFactoryTests
     public void Plus1_WithNoTarget_NoOps_ButLoyaltyStillApplies()
     {
         // "up to one target creature" — zero is a legal choice (CR 115.1b).
-        var ajani = AjaniCallerOfThePrideFactory.Create(
-            _alice,
-            plusOneTargetResolver: () => null,
-            minusThreeTargetResolver: null,
-            zones: null);
+        var ajani = (Planeswalker)_game.Game.CreateCard(_alice, "Ajani, Caller of the Pride");
         _game.Place(_alice, ajani);
 
         ajani.Abilities.OfType<LoyaltyAbility>().Single(a => a.LoyaltyChange == +1).Activate();
@@ -133,6 +130,7 @@ public class AjaniCallerOfThePrideFactoryTests
         var bear = new Creature("Grizzly Bears", "{1}{G}", 2, 2) { Owner = _alice, Controller = _alice };
         _game.Place(_alice, bear);
 
+        // Overload: LoyaltyAbility.Activate() takes its target from this resolver.
         var ajani = AjaniCallerOfThePrideFactory.Create(
             _alice,
             plusOneTargetResolver: null,
@@ -154,11 +152,7 @@ public class AjaniCallerOfThePrideFactoryTests
     [Fact]
     public void Minus3_WithNoTarget_NoOps()
     {
-        var ajani = AjaniCallerOfThePrideFactory.Create(
-            _alice,
-            plusOneTargetResolver: null,
-            minusThreeTargetResolver: () => null,
-            zones: null);
+        var ajani = (Planeswalker)_game.Game.CreateCard(_alice, "Ajani, Caller of the Pride");
 
         ajani.AddLoyalty(3); // 7
         var act = () => ajani.Abilities.OfType<LoyaltyAbility>()

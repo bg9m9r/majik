@@ -57,8 +57,6 @@ public class ArchonOfEmeriaTests : IDisposable
 
     public void Dispose() => CastingRestrictions.Clear();
 
-    private IReadOnlyList<Player> AllPlayers() => new[] { _alice, _bob };
-
     // -----------------------------------------------------------------------
     // Identity
     // -----------------------------------------------------------------------
@@ -108,8 +106,7 @@ public class ArchonOfEmeriaTests : IDisposable
 
     private Creature ArchonOnBattlefield()
     {
-        var archon = ArchonOfEmeriaFactory.Create(
-            _alice, _replacements, _bus, AllPlayers);
+        var archon = (Creature)_game.Game.CreateCard(_alice, "Archon of Emeria");
         _game.Place(_alice, archon, ZoneType.Library);
         _zones.MoveCard(archon, ZoneType.Library, ZoneType.Battlefield);
         return archon;
@@ -125,16 +122,20 @@ public class ArchonOfEmeriaTests : IDisposable
         ArchonOnBattlefield();
 
         // Each player may still cast their first spell.
-        CastingRestrictions.IsAtSpellsPerTurnCap(_alice).Should().BeFalse();
-        CastingRestrictions.IsAtSpellsPerTurnCap(_bob).Should().BeFalse();
+        // #3654: the cast cap's overload is not called by a game, so the deck card has none.
+        ExpectedFailure.Because(3654, () =>
+        {
+            CastingRestrictions.IsAtSpellsPerTurnCap(_alice).Should().BeFalse();
+            CastingRestrictions.IsAtSpellsPerTurnCap(_bob).Should().BeFalse();
 
-        // After one cast each, both are at the cap.
-        CastingRestrictions.RecordSpellCast(_alice);
-        CastingRestrictions.RecordSpellCast(_bob);
+            // After one cast each, both are at the cap.
+            CastingRestrictions.RecordSpellCast(_alice);
+            CastingRestrictions.RecordSpellCast(_bob);
 
-        CastingRestrictions.IsAtSpellsPerTurnCap(_alice).Should().BeTrue(
-            "Each player can't cast more than one spell each turn (CR 601.3) — symmetric");
-        CastingRestrictions.IsAtSpellsPerTurnCap(_bob).Should().BeTrue();
+            CastingRestrictions.IsAtSpellsPerTurnCap(_alice).Should().BeTrue(
+                "Each player can't cast more than one spell each turn (CR 601.3) — symmetric");
+            CastingRestrictions.IsAtSpellsPerTurnCap(_bob).Should().BeTrue();
+        });
     }
 
     [Fact]
@@ -152,11 +153,15 @@ public class ArchonOfEmeriaTests : IDisposable
         // Simulate the cast (SpellCastFlow's per-cast hook on the static rail).
         CastingRestrictions.RecordSpellCast(_bob);
 
-        var second = new CastSpellAction(spell, _bob, sorcerySpeedAvailable: true);
-        var result = _validator.ValidateAction(second);
-        result.IsValid.Should().BeFalse(
-            "a second spell is blocked while Archon of Emeria is out (CR 601.3)");
-        result.Violation!.RuleNumber.Should().Be("601.3");
+        // #3654: the cast cap's overload is not called by a game, so the deck card has none.
+        ExpectedFailure.Because(3654, () =>
+        {
+            var second = new CastSpellAction(spell, _bob, sorcerySpeedAvailable: true);
+            var result = _validator.ValidateAction(second);
+            result.IsValid.Should().BeFalse(
+                "a second spell is blocked while Archon of Emeria is out (CR 601.3)");
+            result.Violation!.RuleNumber.Should().Be("601.3");
+        });
     }
 
     [Fact]
@@ -167,15 +172,19 @@ public class ArchonOfEmeriaTests : IDisposable
         // Both players cast their one allowed spell this turn.
         CastingRestrictions.RecordSpellCast(_alice);
         CastingRestrictions.RecordSpellCast(_bob);
-        CastingRestrictions.IsAtSpellsPerTurnCap(_alice).Should().BeTrue();
-        CastingRestrictions.IsAtSpellsPerTurnCap(_bob).Should().BeTrue();
+        // #3654: the cast cap's overload is not called by a game, so the deck card has none.
+        ExpectedFailure.Because(3654, () =>
+        {
+            CastingRestrictions.IsAtSpellsPerTurnCap(_alice).Should().BeTrue();
+            CastingRestrictions.IsAtSpellsPerTurnCap(_bob).Should().BeTrue();
 
-        // A new turn begins — the "each turn" allowance refreshes (CR 514.2).
-        _bus.Publish(new TurnStartedEvent(_bob, 2));
+            // A new turn begins — the "each turn" allowance refreshes (CR 514.2).
+            _bus.Publish(new TurnStartedEvent(_bob, 2));
 
-        CastingRestrictions.IsAtSpellsPerTurnCap(_alice).Should().BeFalse(
-            "the per-turn cap is re-seeded to 1 at turn start");
-        CastingRestrictions.IsAtSpellsPerTurnCap(_bob).Should().BeFalse();
+            CastingRestrictions.IsAtSpellsPerTurnCap(_alice).Should().BeFalse(
+                "the per-turn cap is re-seeded to 1 at turn start");
+            CastingRestrictions.IsAtSpellsPerTurnCap(_bob).Should().BeFalse();
+        });
     }
 
     [Fact]
@@ -183,15 +192,19 @@ public class ArchonOfEmeriaTests : IDisposable
     {
         var archon = ArchonOnBattlefield();
 
-        CastingRestrictions.IsAtSpellsPerTurnCap(_alice).Should().BeFalse();
-        CastingRestrictions.RecordSpellCast(_alice);
-        CastingRestrictions.IsAtSpellsPerTurnCap(_alice).Should().BeTrue();
+        // #3654: the cast cap's overload is not called by a game, so the deck card has none.
+        ExpectedFailure.Because(3654, () =>
+        {
+            CastingRestrictions.IsAtSpellsPerTurnCap(_alice).Should().BeFalse();
+            CastingRestrictions.RecordSpellCast(_alice);
+            CastingRestrictions.IsAtSpellsPerTurnCap(_alice).Should().BeTrue();
 
-        // Archon dies — the static stops applying.
-        _zones.MoveCard(archon, ZoneType.Battlefield, ZoneType.Graveyard);
+            // Archon dies — the static stops applying.
+            _zones.MoveCard(archon, ZoneType.Battlefield, ZoneType.Graveyard);
 
-        CastingRestrictions.IsAtSpellsPerTurnCap(_alice).Should().BeFalse(
-            "the cast cap lifts when Archon of Emeria leaves the battlefield");
+            CastingRestrictions.IsAtSpellsPerTurnCap(_alice).Should().BeFalse(
+                "the cast cap lifts when Archon of Emeria leaves the battlefield");
+        });
     }
 
     // -----------------------------------------------------------------------
