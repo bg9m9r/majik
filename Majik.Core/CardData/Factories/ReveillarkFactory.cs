@@ -205,7 +205,7 @@ public static class ReveillarkFactory
     private static IReadOnlyList<Creature> LegalTargets(Player controller) =>
         controller.Zones.Graveyard.GetCards()
             .OfType<Creature>()
-            .Where(c => c.BasePower <= MaxReturnedPower)
+            .Where(c => c.Power <= MaxReturnedPower)
             .ToList();
 
     /// <summary>
@@ -261,7 +261,7 @@ public static class ReveillarkFactory
             //   (b) still a creature card with power 2 or less.
             if (pick.Zone != ZoneType.Graveyard) continue;
             if (!controller.Zones.Graveyard.GetCards().Contains(pick)) continue;
-            if (pick.BasePower > MaxReturnedPower) continue;
+            if (pick.Power > MaxReturnedPower) continue;
 
             // CR 701.20 — graveyard → battlefield under the controller's
             // control. ZoneService path fires the reanimated creature's ETB

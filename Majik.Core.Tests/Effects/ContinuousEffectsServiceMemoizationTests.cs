@@ -1,3 +1,4 @@
+using Majik.Core.Tests.Helpers;
 using FluentAssertions;
 using Majik.Core.CardData.Factories;
 using Majik.Core.Cards;
@@ -325,7 +326,7 @@ public class ContinuousEffectsServiceMemoizationTests
         Func<IEnumerable<ICard>> grave = () =>
             _alice.Zones.Graveyard.GetCards().Concat(_bob.Zones.Graveyard.GetCards());
 
-        var goyf = TarmogoyfFactory.Create(_alice, effects, bus, grave);
+        var goyf = TarmogoyfFactory.Create(_alice).InGame(effects, _alice, _bob);
         goyf.ActiveEffects = effects;
         zones.MoveCard(goyf, ZoneType.Library, ZoneType.Battlefield, _alice);
 
@@ -370,7 +371,7 @@ public class ContinuousEffectsServiceMemoizationTests
         var effects = new ContinuousEffectsService(bus);
         var zones = new ZoneService(bus);
 
-        var master = MasterOfEtheriumFactory.Create(_alice, effects, bus);
+        var master = MasterOfEtheriumFactory.Create(_alice, effects).InGame(effects, _alice, _bob);
         master.ActiveEffects = effects;
         _alice.Zones.Library.AddCard(master);
         zones.MoveCard(master, ZoneType.Library, ZoneType.Battlefield, _alice);

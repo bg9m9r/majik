@@ -131,6 +131,7 @@ public static class CacklingCounterpartFactory
 
                         var spec = new TokenFactory.TokenSpec(
                             Name: src.Name,
+                            DefinedPowerToughness: src.CharacteristicPowerToughness,
                             Power: src.BasePower,
                             Toughness: src.BaseToughness,
                             Subtypes: src.Subtypes.ToArray(),
