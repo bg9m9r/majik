@@ -44,12 +44,8 @@ namespace Majik.Core.CardData.Factories;
 ///   - the target is a creature controlled by Branching Evolution's controller
 ///     ("a creature you control").
 ///
-/// Multiple doublers / Hardened Scales each fire once per intent (CR 616.1c).
-/// When Branching Evolution overlaps another counter replacement (Doubling
-/// Season, Hardened Scales, Vorinclex) the affected player chooses the order
-/// (CR 616.1); the bus applies in registration order today — the same
-/// affected-player ordering prompt gap noted on Doubling Season / Hardened
-/// Scales, deferred to v2.
+/// With another counter replacement (Doubling Season, Hardened Scales) the
+/// creature's controller orders them (CR 616.1).
 ///
 /// ## Caller integration
 ///
@@ -103,34 +99,22 @@ public static class BranchingEvolutionFactory
 }
 
 /// <summary>
-/// CR 614 / CR 121.2 replacement: when a counter-placement intent would put one
-/// or more +1/+1 counters on a creature controlled by Branching Evolution's
-/// controller, double the amount ("twice that many").
+/// CR 614.1a: "If one or more +1/+1 counters would be put on a creature you
+/// control, twice that many +1/+1 counters are put on that creature instead."
 /// </summary>
-public sealed class BranchingEvolutionReplacement : IReplacementEffect<CounterAddIntent>, IReplacementSource
+public sealed class BranchingEvolutionReplacement : CounterAmountReplacement<CounterAddIntent>
 {
-    ICard IReplacementSource.Source => _source;
-
     private readonly Enchantment _source;
 
     public BranchingEvolutionReplacement(Enchantment source)
+        : base(source, CounterAmountChange.Twice)
     {
-        _source = source ?? throw new ArgumentNullException(nameof(source));
+        _source = source;
     }
 
-    public bool OneShot => false;
-    public object? Tag => this;
-
-    public bool Applies(CounterAddIntent intent, IReadOnlyList<object> history)
-    {
-        if (_source.Zone != ZoneType.Battlefield) return false;
-        if (intent.Type != CounterType.PlusOnePlusOne) return false;
-        if (intent.Amount < 1) return false;
-        if (intent.Target is not Creature) return false;
+    protected override bool Covers(CounterAddIntent intent) =>
+        intent.Type == CounterType.PlusOnePlusOne
+        && intent.Target.IsEffectivelyCreature()
         // CR 122.6 / 614.12 — the controller it enters under, when entering.
-        return ReferenceEquals(intent.TargetController, _source.Controller);
-    }
-
-    public CounterAddIntent? Replace(CounterAddIntent intent, IReadOnlyList<object> history) =>
-        intent with { Amount = intent.Amount * 2 };
+        && ReferenceEquals(intent.TargetController, _source.Controller);
 }

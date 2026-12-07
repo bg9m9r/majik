@@ -121,10 +121,9 @@ public class BranchingEvolutionTests
 
         var placed = CountersService.Add(bear, CounterType.PlusOnePlusOne, 1, bus);
 
-        // Applied in registration order: Branching Evolution doubles 1 → 2,
-        // then Hardened Scales adds 1 → 3. (The affected-player ordering prompt
-        // — CR 616.1 — is a known v1 gap; the bus applies in registration order.)
-        placed.Should().Be(3, "1 ×2 (Branching Evolution) +1 (Hardened Scales) = 3 in registration order");
+        // CR 616.1 — the creature's controller orders them; with no game to
+        // ask, the order best for them: (1 + 1) * 2, not 1 * 2 + 1.
+        placed.Should().Be(4);
     }
 
     // -----------------------------------------------------------------------

@@ -39,6 +39,13 @@ public sealed class LiveTable
     /// <summary>Ids tried first when a targets or choice prompt offers them.</summary>
     public List<Guid> PreferTargets { get; } = new();
 
+    /// <summary>The seed of the game's random source (coin flips, shuffles).</summary>
+    public int Seed { get; set; } = 1;
+
+    /// <summary>Asked first at a target prompt (more than one target for one
+    /// slot); null leaves the default answer.</summary>
+    public Func<PromptDto, GameCommand?>? TargetAnswer { get; set; }
+
     /// <summary>Targets answered in order, one per target prompt, before
     /// <see cref="PreferTargets"/> (for a spell with two target slots that
     /// must name different objects).</summary>
@@ -310,7 +317,7 @@ public sealed class LiveTable
                     _ = Facade.SubmitAsync(new CancelCastCommand { PlayerId = p.PlayerId }).ContinueWith(_ => { });
             }, TaskContinuationOptions.OnlyOnFaulted);
         });
-        await Facade.StartFullGameAsync(firstPlayerSlot: 0, maxTurns: maxTurns, rng: new GameRandom(1), logicalClock: StartingPosition.ClockFor(Facade));
+        await Facade.StartFullGameAsync(firstPlayerSlot: 0, maxTurns: maxTurns, rng: new GameRandom(Seed), logicalClock: StartingPosition.ClockFor(Facade));
         var game = Facade.FullGameTask!;
         if (await Task.WhenAny(game, Task.Delay(TimeSpan.FromSeconds(20))) != game)
         {
@@ -342,6 +349,7 @@ public sealed class LiveTable
         }
         if (Expects(nameof(ChooseTargetsCommand)))
         {
+            if (TargetAnswer?.Invoke(p) is { } targeted) return targeted;
             if (DeclineTargets) return new ChooseTargetsCommand(Array.Empty<Guid>());
             var ids = (p.Candidates ?? Array.Empty<CardSnapshotDto>()).Select(c => c.InstanceId)
                 .Concat((p.PlayerCandidates ?? Array.Empty<PlayerCandidateDto>()).Select(c => c.Id))

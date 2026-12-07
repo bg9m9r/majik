@@ -227,6 +227,22 @@ public class TriggeredAbility : ITriggeredAbility
     public void SetTriggeringPlayer(Player? player) => TriggeringPlayer = player;
 
     /// <summary>
+    /// CR 603.3 — the "it" / "that creature" the trigger event named, stamped
+    /// by the condition as it matches and read at resolution off
+    /// <see cref="ResolutionContext.TriggeringObject"/>. Kept per firing like
+    /// <see cref="TriggeringPlayer"/>, so two creatures attacking at once each
+    /// get their own.
+    /// </summary>
+    public TriggeringObject? TriggeringObject { get; private set; }
+
+    /// <summary>Stamp the object the trigger event named (CR 603.3), as it
+    /// currently is (CR 400.7).</summary>
+    public void SetTriggeringObject(Cards.Card card) =>
+        TriggeringObject = new TriggeringObject(card, card.ZoneChangeCount);
+
+    internal void RestoreTriggeringObject(TriggeringObject? value) => TriggeringObject = value;
+
+    /// <summary>
     /// CR 400.7 — the zone-change count of the ability's source card at the
     /// moment the ability triggered (stamped by
     /// <see cref="TriggerManager.EvaluateTriggers"/>). A source that has left
@@ -570,6 +586,7 @@ public class TriggeredAbility : ITriggeredAbility
             with
             {
                 TriggeringPlayer = TriggeringPlayer,
+                TriggeringObject = TriggeringObject,
                 SourceZoneChangesWhenTriggered = SourceZoneChangesWhenTriggered,
                 ChosenModes = _chosenModes,
                 DamageDivision = _chosenDamageDivision,
@@ -618,7 +635,7 @@ public class TriggeredAbility : ITriggeredAbility
         // #4130 — a second firing lends its choices to the registered ability
         // while it resolves (see NewFiring), and takes the registered ability's
         // own back afterwards.
-        var lent = _firingOf?.Lend(_chosenTargets, _chosenModes, _chosenDamageDivision, TriggeringPlayer, SourceZoneChangesWhenTriggered);
+        var lent = _firingOf?.Lend(_chosenTargets, _chosenModes, _chosenDamageDivision, TriggeringPlayer, TriggeringObject, SourceZoneChangesWhenTriggered);
         var outer = Resolving.Value;
         Resolving.Value = this;
         try
@@ -632,7 +649,7 @@ public class TriggeredAbility : ITriggeredAbility
         {
             if (stack is not null) stack.CurrentResolutionController = previousResolutionController;
             Resolving.Value = outer;
-            if (lent is { } back) _firingOf!.Lend(back.Targets, back.Modes, back.Division, back.Player, back.Stamp);
+            if (lent is { } back) _firingOf!.Lend(back.Targets, back.Modes, back.Division, back.Player, back.Object, back.Stamp);
         }
 
         _resolutionState = ResolutionState.Resolved(DateTime.UtcNow);
@@ -652,18 +669,19 @@ public class TriggeredAbility : ITriggeredAbility
     }
 
     private (IReadOnlyList<IReadOnlyList<object>> Targets, IReadOnlyList<int>? Modes,
-        IReadOnlyList<Game.DamageAllocation>? Division, Player? Player, int? Stamp) Lend(
+        IReadOnlyList<Game.DamageAllocation>? Division, Player? Player, TriggeringObject? Object, int? Stamp) Lend(
         IReadOnlyList<IReadOnlyList<object>> targets, IReadOnlyList<int>? modes,
-        IReadOnlyList<Game.DamageAllocation>? division, Player? player, int? stamp)
+        IReadOnlyList<Game.DamageAllocation>? division, Player? player, TriggeringObject? triggering, int? stamp)
     {
         // The source stamp too (#4179): an effect that reads the registered
         // ability (ExileUntilSourceLeaves.CanExile) sees the resolving firing's.
-        var mine = (_chosenTargets, _chosenModes, _chosenDamageDivision, TriggeringPlayer, SourceZoneChangesWhenTriggered);
+        var mine = (_chosenTargets, _chosenModes, _chosenDamageDivision, TriggeringPlayer, TriggeringObject, SourceZoneChangesWhenTriggered);
         SourceZoneChangesWhenTriggered = stamp;
         _chosenTargets = targets;
         _chosenModes = modes;
         _chosenDamageDivision = division;
         TriggeringPlayer = player;
+        TriggeringObject = triggering;
         return mine;
     }
 }

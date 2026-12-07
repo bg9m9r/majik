@@ -39,8 +39,8 @@ public sealed class BannedApiBaselineTests
         ["Creature.BasePower"] = 25,
         ["Creature.BaseToughness"] = 20,
         // Printed types
-        ["ICard.HasType(CardType)"] = 1101,
-        ["Card.HasType(CardType)"] = 550,
+        ["ICard.HasType(CardType)"] = 1094,
+        ["Card.HasType(CardType)"] = 549,
         ["ICard.HasSubtype(CardSubtype)"] = 217,
         ["Card.HasSubtype(CardSubtype)"] = 135,
         ["ICard.CardTypes"] = 13,
@@ -51,7 +51,7 @@ public sealed class BannedApiBaselineTests
         ["Card.PrintedSubtypes"] = 6,
         // Class type tests
         ["class test: Creature"] = 520,
-        ["class test: Planeswalker"] = 45,
+        ["class test: Planeswalker"] = 23,
         ["class test: Land"] = 50,
         ["class test: Enchantment"] = 17,
         ["class test: Artifact"] = 10,

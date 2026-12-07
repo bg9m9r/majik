@@ -208,6 +208,9 @@ public sealed class MutableFieldTripwireTests
             "PoisonCounters",           // COPIED (clone.PoisonCounters = PoisonCounters)
             "SimCastingRestrictions",   // SET BY THE CLONER: the copy's own casting restrictions (#4441)
             "SpellsCastThisTurn",       // COPIED (clone.SpellsCastThisTurn = SpellsCastThisTurn)
+            "InstantAndSorcerySpellsCastThisTurn", // COPIED
+            "CardsDrawnThisTurn",       // COPIED
+            "_spellCostReductions",     // COPIED (AddRange of immutable ability refs)
             "Replacements",             // SET BY THE SANDBOX: SandboxGame attaches its own bus to each cloned player
             "Ring",                     // SKIPPED-DEFER: RingState ref-bearing — deferred per CloneEmpty comment
             "TriedToDrawFromEmptyLibrary", // COPIED (clone.TriedToDrawFromEmptyLibrary = TriedToDrawFromEmptyLibrary)

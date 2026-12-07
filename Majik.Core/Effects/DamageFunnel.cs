@@ -131,7 +131,9 @@ public static class DamageFunnel
         info ??= DamageSourceInfo.Of(source);
         DamageIntent? intent = target switch
         {
-            Creature c => new DamageIntent(source, amount, TargetCreature: c),
+            // CR 712 — a Creature instance with its planeswalker back face up.
+            Creature c when !c.IsEffectivePlaneswalker() || c.IsEffectivelyCreature()
+                => new DamageIntent(source, amount, TargetCreature: c),
             Planeswalker pw => new DamageIntent(source, amount, TargetPlaneswalker: pw),
             Permanent p when p.IsEffectivePlaneswalker() => new DamageIntent(source, amount, TargetPlaneswalker: p),
             // #4352 — a land animated into a creature (CR 120.3e).
@@ -178,7 +180,10 @@ public static class DamageFunnel
                 if (info?.MinusCountersToCreatures == true)
                 {
                     p.RecordDamageDealt(amount);
-                    p.Counters.Add(Counters.CounterType.MinusOneMinusOne, amount);
+                    // The counters are put on it, so they can be replaced
+                    // (CR 614.1a); the damage was dealt either way.
+                    Services.CountersService.Add(
+                        p, Counters.CounterType.MinusOneMinusOne, amount, replacements: null, byEffect: false);
                 }
                 else
                 {

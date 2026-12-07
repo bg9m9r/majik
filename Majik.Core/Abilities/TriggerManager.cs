@@ -168,12 +168,13 @@ public class TriggerManager
     /// </summary>
     public void ExpireTurnScopedDelayedTriggers()
     {
-        foreach (var ability in _abilities.OfType<RepeatingDelayedTriggeredAbility>().ToList())
+        foreach (var ability in _abilities.OfType<RepeatingDelayedTriggeredAbility>()
+            .Where(a => a.ExpiresAtCleanup).ToList())
         {
             RemoveAbility(ability);
         }
 
-        _pending.RemoveAll(t => t is RepeatingDelayedTriggeredAbility);
+        _pending.RemoveAll(t => t is RepeatingDelayedTriggeredAbility { ExpiresAtCleanup: true });
     }
 
     /// <summary>
@@ -304,9 +305,17 @@ public class TriggerManager
             var busy = ability is TriggeredAbility registered && IsUnresolved(registered)
                 ? (TriggeredAbility)ability : null;
             var earlierPlayer = busy?.TriggeringPlayer;
-            if (!ability.IsTriggered(gameEvent))
+            var earlierObject = busy?.TriggeringObject;
+            // The earlier firing's "that player" / "it", put back when this
+            // event does not become a firing of the registered object.
+            void RestoreEarlier()
             {
                 busy?.SetTriggeringPlayer(earlierPlayer);
+                busy?.RestoreTriggeringObject(earlierObject);
+            }
+            if (!ability.IsTriggered(gameEvent))
+            {
+                RestoreEarlier();
                 continue;
             }
 
@@ -336,7 +345,7 @@ public class TriggerManager
                 && batched.Condition is IBatchedTriggerCondition
                 && _pending.Any(p => p is TriggeredAbility pf && pf.IsFiringOf(batched)))
             {
-                busy?.SetTriggeringPlayer(earlierPlayer);
+                RestoreEarlier();
                 continue;
             }
 
@@ -344,7 +353,7 @@ public class TriggerManager
             if (busy is not null)
             {
                 var copy = busy.NewFiring();
-                busy.SetTriggeringPlayer(earlierPlayer);
+                RestoreEarlier();
                 firing = copy;
             }
             if (!Queue(firing)) continue;
