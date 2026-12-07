@@ -361,7 +361,7 @@ public sealed class ManlandGraveyardCreaturesPTEffect : ContinuousEffect
     public override void Apply(CreatureCharacteristics chars)
     {
         var you = _target.Controller ?? _target.Owner;
-        var creatureCards = you?.Zones.Graveyard.GetCards().Count(c => c.HasType(CardType.Creature)) ?? 0;
+        var creatureCards = you?.Zones.Graveyard.GetCards().Count(c => CurrentTypes.HasType(c, CardType.Creature)) ?? 0;
         chars.Power = creatureCards;
         chars.Toughness = creatureCards;
     }
