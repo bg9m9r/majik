@@ -67,7 +67,46 @@ public sealed class DeterministicIdSource : IDeterministicIdSource
     public Guid NextId()
     {
         var n = Interlocked.Increment(ref _counter);
-        return Compose(_seed, n);
+        return _forCopies ? ComposeForACopy(_seed, n) : Compose(_seed, n);
+    }
+
+    // #4757 — the ids of a simulated copy of a game: their own sequence, so a
+    // copy never advances the sequence its source game's replay depends on,
+    // and never mints an id the source game has minted or will mint.
+    private readonly bool _forCopies;
+
+    private DeterministicIdSource(int seed, long counter)
+    {
+        _seed = seed;
+        _counter = counter;
+        _forCopies = true;
+    }
+
+    /// <summary>
+    /// The id source of a simulated copy of the game this one serves: the
+    /// same seed in a sequence of its own. A copy of a copy continues from
+    /// where the copy it is made from has got to (the objects that copy made
+    /// keep their ids in it), without advancing it.
+    /// </summary>
+    internal DeterministicIdSource ForACopy() =>
+        new(_seed, _forCopies ? Interlocked.Read(ref _counter) : 0);
+
+    /// <summary>The id source of a copy of a game that has none.</summary>
+    internal static DeterministicIdSource ForACopyOfNoSource() => new(seed: 0, counter: 0);
+
+    private static Guid ComposeForACopy(int seed, long counter)
+    {
+        // One byte longer than Compose's input: no id of the two sequences is
+        // the hash of the same bytes.
+        Span<byte> input = stackalloc byte[13];
+        BinaryPrimitives.WriteInt32LittleEndian(input[..4], seed);
+        BinaryPrimitives.WriteInt64LittleEndian(input[4..12], counter);
+        input[12] = 1;
+
+        Span<byte> digest = stackalloc byte[32];
+        SHA256.HashData(input, digest);
+
+        return new Guid(digest[..16]);
     }
 
     /// <summary>

@@ -9,6 +9,7 @@ using Majik.Core.Players;
 using Majik.Core.Services;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -33,7 +34,8 @@ namespace Majik.Core.Tests.CardData;
 [Trait("Color", "G")]
 public class FranticStrengthTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     // -----------------------------------------------------------------------
     // Identity
@@ -42,7 +44,7 @@ public class FranticStrengthTests
     [Fact]
     public void FranticStrength_Identity()
     {
-        var c = FranticStrengthFactory.Create(_alice);
+        var c = (Enchantment)_game.Game.CreateCard(_alice, "Frantic Strength");
 
         c.Name.Should().Be("Frantic Strength");
         c.ManaCost.Should().Be("{2}{G}");
@@ -57,7 +59,7 @@ public class FranticStrengthTests
     [Fact]
     public void FranticStrength_HasFlashKeyword()
     {
-        var c = FranticStrengthFactory.Create(_alice);
+        var c = (Enchantment)_game.Game.CreateCard(_alice, "Frantic Strength");
 
         c.Abilities.OfType<KeywordAbility>()
             .Any(k => string.Equals(k.Keyword, "Flash", System.StringComparison.OrdinalIgnoreCase))
@@ -71,8 +73,8 @@ public class FranticStrengthTests
     [Fact]
     public void Static_Boost_PumpsPlus2Plus2_AndGrantsTrample()
     {
-        var effects = new ContinuousEffectsService();
-        var aura = FranticStrengthFactory.Create(_alice, effects);
+        var effects = _game.Services.Effects;
+        var aura = (Enchantment)_game.Game.CreateCard(_alice, "Frantic Strength");
         PlaceOnBattlefield(aura, _alice);
 
         var bear = NewCreatureOnBattlefield("Bear");
@@ -87,8 +89,8 @@ public class FranticStrengthTests
     [Fact]
     public void Static_Inert_WhileUnattached()
     {
-        var effects = new ContinuousEffectsService();
-        var aura = FranticStrengthFactory.Create(_alice, effects);
+        var effects = _game.Services.Effects;
+        var aura = (Enchantment)_game.Game.CreateCard(_alice, "Frantic Strength");
         PlaceOnBattlefield(aura, _alice);
 
         var bear = NewCreatureOnBattlefield("Bear");
@@ -107,7 +109,7 @@ public class FranticStrengthTests
     [Fact]
     public void BuildSpellDefinition_FiltersToCreatures()
     {
-        var aura = FranticStrengthFactory.Create(_alice);
+        var aura = (Enchantment)_game.Game.CreateCard(_alice, "Frantic Strength");
 
         var bear = NewCreatureOnBattlefield("Bear");
         var land = new Land("Forest");
@@ -134,14 +136,12 @@ public class FranticStrengthTests
         var c = new Creature(name, "{1}{G}", 2, 2);
         c.SetOwner(_alice);
         c.SetController(_alice);
-        _alice.Zones.Battlefield.AddCard(c);
-        c.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, c);
         return c;
     }
 
-    private static void PlaceOnBattlefield(Enchantment aura, Player owner)
+    private void PlaceOnBattlefield(Enchantment aura, Player owner)
     {
-        owner.Zones.Battlefield.AddCard(aura);
-        aura.SetZone(ZoneType.Battlefield);
+        _game.Place(owner, aura);
     }
 }

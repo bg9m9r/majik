@@ -132,6 +132,7 @@ public static class EyeOfUginFactory
                     return;
                 }
 
+                Majik.Core.Zones.LibrarySearch.PublishRevealIfRequested(owner, pick, CardName);
                 owner.Zones.Library.RemoveCard(pick);
                 owner.Zones.Hand.AddCard(pick);
                 pick.SetZone(ZoneType.Hand);

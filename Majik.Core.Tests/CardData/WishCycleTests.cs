@@ -102,7 +102,7 @@ public class WishCycleTests : IDisposable
 
         var def = BurningWishFactory.BuildDefinition(_alice);
         var effects = def.EffectFactory(Empty(new[] { _alice, _bob }));
-        effects.Should().HaveCount(1);
+        effects.Should().HaveCount(2, "the tutor, then \"Exile Burning Wish.\"");
         foreach (var e in effects) e.Execute();
 
         _alice.Zones.Hand.GetCards().Should().Contain(bigRed,
@@ -300,15 +300,15 @@ public class WishCycleTests : IDisposable
     }
 
     [Fact]
-    public void DeathWish_BuildDefinition_Shape_TwoEffects()
+    public void DeathWish_BuildDefinition_Shape_ThreeEffects()
     {
         var def = DeathWishFactory.BuildDefinition(_alice);
 
         def.Modes.Should().BeEmpty();
         def.HasVariableX.Should().BeFalse();
         def.TargetRequests.Should().BeEmpty();
-        // Tutor + half-life-loss = 2 IEffect entries.
-        def.EffectFactory(Empty(new[] { _alice, _bob })).Should().HaveCount(2);
+        // Tutor, half-life loss, then "Exile Death Wish."
+        def.EffectFactory(Empty(new[] { _alice, _bob })).Should().HaveCount(3);
     }
 
     [Fact]

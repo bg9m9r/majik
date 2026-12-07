@@ -13,6 +13,7 @@ using Majik.Core.Targeting;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -39,22 +40,18 @@ namespace Majik.Core.Tests.CardData;
 ///   - Empty library: no-op; no throws.
 /// </summary>
 [Collection(nameof(StaticRegistryCollection))]
-public class ExpressiveIterationFactoryTests : IDisposable
+public class ExpressiveIterationFactoryTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
-
-    public void Dispose()
-    {
-        AgentRegistry.Clear();
-    }
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     // ── Identity ──────────────────────────────────────────────────────────
 
     [Fact]
     public void ExpressiveIteration_HasExpectedShape()
     {
-        var card = ExpressiveIterationFactory.Create(_alice);
+        var card = (Sorcery)_game.Game.CreateCard(_alice, "Expressive Iteration");
 
         card.Name.Should().Be("Expressive Iteration");
         card.ManaCost.Should().Be("{U}{R}");
@@ -125,7 +122,7 @@ public class ExpressiveIterationFactoryTests : IDisposable
         var extra = SeedLibraryCard("Extra");
 
         // Agent picks: hand=Y, bottom=X, exile=Z (third slot gets remainder).
-        AgentRegistry.Set(_alice, new ScriptedPickAgent(
+        _game.SetAgent(_alice, new ScriptedPickAgent(
             handPick: "Y",
             bottomPick: "X"));
 
@@ -192,8 +189,7 @@ public class ExpressiveIterationFactoryTests : IDisposable
     {
         var c = new Card(name, cost);
         c.SetOwner(_alice);
-        _alice.Zones.Library.AddCard(c);
-        c.SetZone(ZoneType.Library);
+        _game.Place(_alice, c, ZoneType.Library);
         return c;
     }
 

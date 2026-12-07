@@ -12,6 +12,7 @@ using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -25,26 +26,24 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class DispelTests
 {
-    private readonly EventBus _bus = new();
-    private readonly Majik.Core.Stack.Stack _stack;
+    private IEventBus _bus => _game.Services.EventBus;
+    private Majik.Core.Stack.Stack _stack => _game.Services.Stack;
     private readonly SpellCastFlow _flow;
-    private readonly ZoneService _zones;
-    private readonly StackResolver _resolver;
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private ZoneService _zones => _game.Services.Zones;
+    private StackResolver _resolver => _game.Services.Resolver;
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     public DispelTests()
     {
-        _stack = new Majik.Core.Stack.Stack(_bus);
-        _zones = new ZoneService(_bus);
         _flow = new SpellCastFlow(_stack, _zones, _bus);
-        _resolver = new StackResolver(_bus, _zones);
     }
 
     [Fact]
     public void Create_HasInstantShape_Blue()
     {
-        var card = DispelFactory.Create(_alice);
+        var card = (Instant)_game.Game.CreateCard(_alice, "Dispel");
 
         card.Name.Should().Be("Dispel");
         card.HasType(CardType.Instant).Should().BeTrue();
@@ -78,9 +77,8 @@ public class DispelTests
     [Fact]
     public async Task CountersInstantSpell()
     {
-        var card = DispelFactory.Create(_alice);
-        card.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(card);
+        var card = (Instant)_game.Game.CreateCard(_alice, "Dispel");
+        _game.Place(_alice, card, ZoneType.Hand);
 
         var bobBolt = new Instant("Lightning Bolt", "{R}") { Owner = _bob, Controller = _bob };
         var bobSpell = new Majik.Core.Spells.Spell(bobBolt, _bob);
@@ -105,9 +103,8 @@ public class DispelTests
     [Fact]
     public async Task SorcerySpell_IsRefusedAtCast()
     {
-        var card = DispelFactory.Create(_alice);
-        card.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(card);
+        var card = (Instant)_game.Game.CreateCard(_alice, "Dispel");
+        _game.Place(_alice, card, ZoneType.Hand);
 
         var bobSorcery = new Sorcery("Demolish", "{2}{R}") { Owner = _bob, Controller = _bob };
         var bobSpell = new Majik.Core.Spells.Spell(bobSorcery, _bob);

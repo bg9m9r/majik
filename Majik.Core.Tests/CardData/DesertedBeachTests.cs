@@ -8,6 +8,7 @@ using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -24,20 +25,20 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class DesertedBeachTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
-    private static Land MakeWithBus(Player owner, ReplacementBus bus) =>
-        DesertedBeachFactory.Create(owner, bus);
+    private Land MakeWithBus(Player owner, ReplacementBus bus) =>
+        (Land)_game.Game.CreateCard(owner, "Deserted Beach");
 
-    private static void SeedLands(Player controller, int count)
+    private void SeedLands(Player controller, int count)
     {
         // Seed `count` controller-owned generic lands (use basics so they
         // are real Land permanents the predicate will tally).
         for (var i = 0; i < count; i++)
         {
             var land = (Land)NamedCardFactory.Create("Plains", controller);
-            controller.Zones.Battlefield.AddCard(land);
-            land.SetZone(ZoneType.Battlefield);
+            _game.Place(controller, land);
         }
     }
 
@@ -150,7 +151,7 @@ public class DesertedBeachTests
     [Fact]
     public void DesertedBeach_EntersTapped_WhenControllerHasZeroOtherLands()
     {
-        var bus = new ReplacementBus();
+        var bus = _game.Services.Replacements;
         var land = MakeWithBus(_alice, bus);
 
         var after = bus.Apply(new ZoneMoveIntent(
@@ -165,7 +166,7 @@ public class DesertedBeachTests
     [Fact]
     public void DesertedBeach_EntersTapped_WhenControllerHasOneOtherLand()
     {
-        var bus = new ReplacementBus();
+        var bus = _game.Services.Replacements;
         SeedLands(_alice, 1);
         var land = MakeWithBus(_alice, bus);
 
@@ -181,7 +182,7 @@ public class DesertedBeachTests
     [Fact]
     public void DesertedBeach_EntersUntapped_WhenControllerHasTwoOtherLands()
     {
-        var bus = new ReplacementBus();
+        var bus = _game.Services.Replacements;
         SeedLands(_alice, 2);
         var land = MakeWithBus(_alice, bus);
 
@@ -197,7 +198,7 @@ public class DesertedBeachTests
     [Fact]
     public void DesertedBeach_EntersUntapped_WhenControllerHasThreeOtherLands()
     {
-        var bus = new ReplacementBus();
+        var bus = _game.Services.Replacements;
         SeedLands(_alice, 3);
         var land = MakeWithBus(_alice, bus);
 
@@ -216,11 +217,10 @@ public class DesertedBeachTests
         // "two or more OTHER lands" — the slow land must not count itself.
         // Seed exactly 1 other land, then place the slow land on the
         // battlefield too; the count must stay 1 (< 2 ⇒ tapped).
-        var bus = new ReplacementBus();
+        var bus = _game.Services.Replacements;
         SeedLands(_alice, 1);
         var land = MakeWithBus(_alice, bus);
-        _alice.Zones.Battlefield.AddCard(land);
-        land.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, land);
 
         var after = bus.Apply(new ZoneMoveIntent(
             Card: land, FromZone: ZoneType.Hand,
@@ -235,8 +235,8 @@ public class DesertedBeachTests
     public void DesertedBeach_EntersTapped_WhenOnlyOpponentHasManyLands()
     {
         // "you control" — opponent's lands are irrelevant to the predicate.
-        var bus = new ReplacementBus();
-        var bob = new Player("Bob", 20);
+        var bus = _game.Services.Replacements;
+        var bob = _game.Bob;
         SeedLands(bob, 5);
 
         var land = MakeWithBus(_alice, bus);

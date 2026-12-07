@@ -16,6 +16,7 @@ using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -44,21 +45,18 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class EverflowingChaliceTests
 {
-    private readonly EventBus _bus = new();
-    private readonly ReplacementBus _replacements = new();
-    private readonly Majik.Core.Stack.Stack _stack;
+    private IEventBus _bus => _game.Services.EventBus;
+    private Majik.Core.Stack.Stack _stack => _game.Services.Stack;
     private readonly SpellCastFlow _flow;
-    private readonly ZoneService _zones;
-    private readonly StackResolver _resolver;
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private ZoneService _zones => _game.Services.Zones;
+    private StackResolver _resolver => _game.Services.Resolver;
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     public EverflowingChaliceTests()
     {
-        _stack = new Majik.Core.Stack.Stack(_bus);
-        _zones = new ZoneService(_bus, _replacements);
         _flow = new SpellCastFlow(_stack, _zones, _bus);
-        _resolver = new StackResolver(_bus, _zones);
     }
 
     // -----------------------------------------------------------------------
@@ -68,7 +66,7 @@ public class EverflowingChaliceTests
     [Fact]
     public void EverflowingChalice_IsArtifact_ZeroCost()
     {
-        var chalice = EverflowingChaliceFactory.Create(_alice);
+        var chalice = (Artifact)_game.Game.CreateCard(_alice, "Everflowing Chalice");
 
         chalice.Name.Should().Be("Everflowing Chalice");
         chalice.HasType(CardType.Artifact).Should().BeTrue();
@@ -94,7 +92,7 @@ public class EverflowingChaliceTests
         // CR 614.1d — the "enters with charge counters" clause is a
         // replacement effect, not a triggered ability, so the chalice carries
         // exactly one (mana) ability and no ETB trigger.
-        var chalice = EverflowingChaliceFactory.Create(_alice);
+        var chalice = (Artifact)_game.Game.CreateCard(_alice, "Everflowing Chalice");
 
         chalice.Abilities.OfType<ManaAbility>().Should().HaveCount(1);
         chalice.Abilities.OfType<TriggeredAbility>().Should().BeEmpty();
@@ -107,9 +105,8 @@ public class EverflowingChaliceTests
     [Fact]
     public void Etb_KickedTwice_EntersWithTwoChargeCounters()
     {
-        var chalice = EverflowingChaliceFactory.Create(_alice, _replacements);
-        chalice.SetZone(ZoneType.Stack);
-        _alice.Zones.Stack.AddCard(chalice);
+        var chalice = (Artifact)_game.Game.CreateCard(_alice, "Everflowing Chalice");
+        _game.Place(_alice, chalice, ZoneType.Stack);
         // Simulate a multikicker ×2 cast having stamped the count.
         chalice.SetTimesKicked(2);
 
@@ -122,9 +119,8 @@ public class EverflowingChaliceTests
     [Fact]
     public void Etb_NotKicked_EntersWithZeroChargeCounters()
     {
-        var chalice = EverflowingChaliceFactory.Create(_alice, _replacements);
-        chalice.SetZone(ZoneType.Stack);
-        _alice.Zones.Stack.AddCard(chalice);
+        var chalice = (Artifact)_game.Game.CreateCard(_alice, "Everflowing Chalice");
+        _game.Place(_alice, chalice, ZoneType.Stack);
         // TimesKicked defaults to 0 (cast without paying the multikicker).
 
         _zones.MoveCard(chalice, ZoneType.Stack, ZoneType.Battlefield, controller: _alice);
@@ -140,9 +136,8 @@ public class EverflowingChaliceTests
         // shape there is no window where the chalice is on the battlefield with
         // the wrong count. We assert the counters are present the instant the
         // CardMovedEvent fires (i.e. during ETB observation), not afterwards.
-        var chalice = EverflowingChaliceFactory.Create(_alice, _replacements);
-        chalice.SetZone(ZoneType.Stack);
-        _alice.Zones.Stack.AddCard(chalice);
+        var chalice = (Artifact)_game.Game.CreateCard(_alice, "Everflowing Chalice");
+        _game.Place(_alice, chalice, ZoneType.Stack);
         chalice.SetTimesKicked(3);
 
         int observedAtEtb = -1;
@@ -167,9 +162,8 @@ public class EverflowingChaliceTests
     [Fact]
     public void Tap_WithTwoChargeCounters_ProducesTwoColorless()
     {
-        var chalice = EverflowingChaliceFactory.Create(_alice);
-        _alice.Zones.Battlefield.AddCard(chalice);
-        chalice.SetZone(ZoneType.Battlefield);
+        var chalice = (Artifact)_game.Game.CreateCard(_alice, "Everflowing Chalice");
+        _game.Place(_alice, chalice);
         chalice.Counters.Add(CounterType.Charge, 2);
 
         var mana = chalice.Abilities.OfType<ManaAbility>().Single();
@@ -185,9 +179,8 @@ public class EverflowingChaliceTests
     [Fact]
     public void Tap_WithZeroChargeCounters_ProducesNothing()
     {
-        var chalice = EverflowingChaliceFactory.Create(_alice);
-        _alice.Zones.Battlefield.AddCard(chalice);
-        chalice.SetZone(ZoneType.Battlefield);
+        var chalice = (Artifact)_game.Game.CreateCard(_alice, "Everflowing Chalice");
+        _game.Place(_alice, chalice);
         // No charge counters.
 
         var mana = chalice.Abilities.OfType<ManaAbility>().Single();
@@ -204,9 +197,8 @@ public class EverflowingChaliceTests
     [Fact]
     public async Task Cast_MultikickedTwice_StampsTimesKicked2_AndDrainsFourMana()
     {
-        var chalice = EverflowingChaliceFactory.Create(_alice, _replacements);
-        chalice.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(chalice);
+        var chalice = (Artifact)_game.Game.CreateCard(_alice, "Everflowing Chalice");
+        _game.Place(_alice, chalice, ZoneType.Hand);
 
         // Two kicks of {2} = {4} in the pool.
         _alice.AddManaToPool(ManaCost.Parse("{4}"));
@@ -230,9 +222,8 @@ public class EverflowingChaliceTests
     [Fact]
     public async Task Cast_MultikickedTwice_EntersWithTwoChargeCounters_TapsForTwoColorless()
     {
-        var chalice = EverflowingChaliceFactory.Create(_alice, _replacements);
-        chalice.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(chalice);
+        var chalice = (Artifact)_game.Game.CreateCard(_alice, "Everflowing Chalice");
+        _game.Place(_alice, chalice, ZoneType.Hand);
         _alice.AddManaToPool(ManaCost.Parse("{4}"));
 
         var (agent, ctx) = ScriptedCast();
@@ -256,9 +247,8 @@ public class EverflowingChaliceTests
     [Fact]
     public async Task Cast_NotKicked_EntersWithZeroChargeCounters_TapsForNothing()
     {
-        var chalice = EverflowingChaliceFactory.Create(_alice, _replacements);
-        chalice.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(chalice);
+        var chalice = (Artifact)_game.Game.CreateCard(_alice, "Everflowing Chalice");
+        _game.Place(_alice, chalice, ZoneType.Hand);
         // No mana — but multikicker ×0 needs none.
 
         var (agent, ctx) = ScriptedCast();
@@ -279,9 +269,8 @@ public class EverflowingChaliceTests
     [Fact]
     public async Task Cast_MultikickedThrice_RequiresSixMana_FailsWhenShort()
     {
-        var chalice = EverflowingChaliceFactory.Create(_alice, _replacements);
-        chalice.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(chalice);
+        var chalice = (Artifact)_game.Game.CreateCard(_alice, "Everflowing Chalice");
+        _game.Place(_alice, chalice, ZoneType.Hand);
 
         // Three kicks need {6}; only {4} available.
         _alice.AddManaToPool(ManaCost.Parse("{4}"));
@@ -302,9 +291,8 @@ public class EverflowingChaliceTests
     [Fact]
     public async Task Cast_MultikickedTwice_ThenBlinked_EntersWithZero()
     {
-        var chalice = EverflowingChaliceFactory.Create(_alice, _replacements);
-        chalice.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(chalice);
+        var chalice = (Artifact)_game.Game.CreateCard(_alice, "Everflowing Chalice");
+        _game.Place(_alice, chalice, ZoneType.Hand);
         _alice.AddManaToPool(ManaCost.Parse("{4}"));
 
         var (agent, ctx) = ScriptedCast();

@@ -9,6 +9,7 @@ using Majik.Core.Primitives;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -28,7 +29,8 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class DarksteelIngotTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     // --------------------------------------------------------------
     // Card identity + dispatch
@@ -37,7 +39,7 @@ public class DarksteelIngotTests
     [Fact]
     public void DarksteelIngot_IsArtifact_ThreeCost()
     {
-        var ingot = DarksteelIngotFactory.Create(_alice);
+        var ingot = (Artifact)_game.Game.CreateCard(_alice, "Darksteel Ingot");
 
         ingot.Name.Should().Be("Darksteel Ingot");
         ingot.HasType(CardType.Artifact).Should().BeTrue();
@@ -64,7 +66,7 @@ public class DarksteelIngotTests
     [Fact]
     public void DarksteelIngot_HasIndestructibleMarker()
     {
-        var ingot = DarksteelIngotFactory.Create(_alice);
+        var ingot = (Artifact)_game.Game.CreateCard(_alice, "Darksteel Ingot");
 
         ingot.Abilities.OfType<KeywordAbility>()
             .Should().ContainSingle(k => k.Keyword == "Indestructible");
@@ -73,9 +75,8 @@ public class DarksteelIngotTests
     [Fact]
     public void DarksteelIngot_SurvivesDestroyEffect()
     {
-        var ingot = DarksteelIngotFactory.Create(_alice);
-        _alice.Zones.Battlefield.AddCard(ingot);
-        ingot.SetZone(ZoneType.Battlefield);
+        var ingot = (Artifact)_game.Game.CreateCard(_alice, "Darksteel Ingot");
+        _game.Place(_alice, ingot);
 
         // CR 702.12b — a "destroy" effect can't destroy an indestructible
         // permanent. The destroy gate in OracleSpellBinder.MoveToGraveyard
@@ -95,7 +96,7 @@ public class DarksteelIngotTests
     [Fact]
     public void DarksteelIngot_HasFiveManaAbilities_OnePerColor()
     {
-        var ingot = DarksteelIngotFactory.Create(_alice);
+        var ingot = (Artifact)_game.Game.CreateCard(_alice, "Darksteel Ingot");
 
         var manaAbilities = ingot.Abilities.OfType<ManaAbility>().ToList();
         manaAbilities.Should().HaveCount(5);

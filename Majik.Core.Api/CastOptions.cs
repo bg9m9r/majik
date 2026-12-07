@@ -266,6 +266,12 @@ internal static class CastOptions
                 if (land is null) payable = false;
                 else additional.Add(new SacrificeBasicLandCost(land, subtype));
             }
+            if (printed.SacrificeACreature)
+            {
+                var sacrifice = new SacrificeACreatureAdditionalCost(self.Game?.Services.EventBus);
+                if (!sacrifice.CanPay(self)) payable = false;
+                else additional.Add(sacrifice);
+            }
             if (printed.TapUntappedWhiteCreatures > 0)
             {
                 additional.Add(new TapWhiteCreaturesAdditionalCost(printed.TapUntappedWhiteCreatures));

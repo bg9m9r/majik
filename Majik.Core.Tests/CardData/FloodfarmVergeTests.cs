@@ -6,6 +6,7 @@ using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Players;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -41,7 +42,8 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class FloodfarmVergeTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     // -----------------------------------------------------------------------
     // Card identity
@@ -50,7 +52,7 @@ public class FloodfarmVergeTests
     [Fact]
     public void FloodfarmVerge_IsLand()
     {
-        var land = FloodfarmVergeFactory.Create(_alice);
+        var land = (Land)_game.Game.CreateCard(_alice, "Floodfarm Verge");
 
         land.HasType(CardType.Land).Should().BeTrue();
     }
@@ -58,7 +60,7 @@ public class FloodfarmVergeTests
     [Fact]
     public void FloodfarmVerge_NameIsCorrect()
     {
-        var land = FloodfarmVergeFactory.Create(_alice);
+        var land = (Land)_game.Game.CreateCard(_alice, "Floodfarm Verge");
 
         land.Name.Should().Be("Floodfarm Verge");
     }
@@ -66,7 +68,7 @@ public class FloodfarmVergeTests
     [Fact]
     public void FloodfarmVerge_IsNotLegendary()
     {
-        var land = FloodfarmVergeFactory.Create(_alice);
+        var land = (Land)_game.Game.CreateCard(_alice, "Floodfarm Verge");
 
         land.HasSupertype(CardSupertype.Legendary).Should().BeFalse();
     }
@@ -74,7 +76,7 @@ public class FloodfarmVergeTests
     [Fact]
     public void FloodfarmVerge_OwnerAndControllerAreSet()
     {
-        var land = FloodfarmVergeFactory.Create(_alice);
+        var land = (Land)_game.Place(_alice, "Floodfarm Verge");
 
         land.Owner.Should().BeSameAs(_alice);
         land.Controller.Should().BeSameAs(_alice);
@@ -87,7 +89,7 @@ public class FloodfarmVergeTests
     [Fact]
     public void FloodfarmVerge_HasExactlyTwoManaAbilities()
     {
-        var land = FloodfarmVergeFactory.Create(_alice);
+        var land = (Land)_game.Game.CreateCard(_alice, "Floodfarm Verge");
 
         land.Abilities.OfType<ManaAbility>().Should().HaveCount(2,
             "one for {W} and one for {U}");
@@ -96,7 +98,7 @@ public class FloodfarmVergeTests
     [Fact]
     public void FloodfarmVerge_HasWhiteManaAbility()
     {
-        var land = FloodfarmVergeFactory.Create(_alice);
+        var land = (Land)_game.Game.CreateCard(_alice, "Floodfarm Verge");
 
         land.Abilities.OfType<ManaAbility>()
             .Should().ContainSingle(m => m.ManaGenerated.White == 1 && m.ManaGenerated.Blue == 0,
@@ -106,7 +108,7 @@ public class FloodfarmVergeTests
     [Fact]
     public void FloodfarmVerge_HasBlueManaAbility()
     {
-        var land = FloodfarmVergeFactory.Create(_alice);
+        var land = (Land)_game.Game.CreateCard(_alice, "Floodfarm Verge");
 
         land.Abilities.OfType<ManaAbility>()
             .Should().ContainSingle(m => m.ManaGenerated.Blue == 1 && m.ManaGenerated.White == 0,
@@ -116,7 +118,7 @@ public class FloodfarmVergeTests
     [Fact]
     public void FloodfarmVerge_WhiteManaAbility_ProducesOnlyWhite()
     {
-        var land = FloodfarmVergeFactory.Create(_alice);
+        var land = (Land)_game.Game.CreateCard(_alice, "Floodfarm Verge");
         var white = land.Abilities.OfType<ManaAbility>().Single(m => m.ManaGenerated.White == 1);
 
         white.ManaGenerated.Generic.Should().Be(0);
@@ -129,7 +131,7 @@ public class FloodfarmVergeTests
     [Fact]
     public void FloodfarmVerge_BlueManaAbility_ProducesOnlyBlue()
     {
-        var land = FloodfarmVergeFactory.Create(_alice);
+        var land = (Land)_game.Game.CreateCard(_alice, "Floodfarm Verge");
         var blue = land.Abilities.OfType<ManaAbility>().Single(m => m.ManaGenerated.Blue == 1);
 
         blue.ManaGenerated.Generic.Should().Be(0);
@@ -142,7 +144,7 @@ public class FloodfarmVergeTests
     [Fact]
     public void FloodfarmVerge_HasNoTriggeredAbilities()
     {
-        var land = FloodfarmVergeFactory.Create(_alice);
+        var land = (Land)_game.Game.CreateCard(_alice, "Floodfarm Verge");
 
         land.Abilities.OfType<TriggeredAbility>().Should().BeEmpty(
             "Floodfarm Verge has no triggered abilities");
@@ -151,7 +153,7 @@ public class FloodfarmVergeTests
     [Fact]
     public void FloodfarmVerge_HasNoNonManaActivatedAbilities()
     {
-        var land = FloodfarmVergeFactory.Create(_alice);
+        var land = (Land)_game.Game.CreateCard(_alice, "Floodfarm Verge");
 
         land.Abilities.OfType<ActivatedAbility>().Should().BeEmpty(
             "Floodfarm Verge has no non-mana activated abilities");
@@ -164,7 +166,7 @@ public class FloodfarmVergeTests
     [Fact]
     public void FloodfarmVerge_WhiteAbility_CanActivate_WhenUntapped_NoPlainsOrIsland()
     {
-        var land = FloodfarmVergeFactory.Create(_alice);
+        var land = (Land)_game.Game.CreateCard(_alice, "Floodfarm Verge");
         // No Plains or Island on battlefield — {W} is still legal.
         var white = land.Abilities.OfType<ManaAbility>().Single(m => m.ManaGenerated.White == 1);
 
@@ -175,11 +177,11 @@ public class FloodfarmVergeTests
     [Fact]
     public void FloodfarmVerge_WhiteAbility_CanActivate_WhenUntapped_WithPlains()
     {
-        var land = FloodfarmVergeFactory.Create(_alice);
+        var land = (Land)_game.Game.CreateCard(_alice, "Floodfarm Verge");
         var plains = new Land("Plains", subtypes: new[] { CardSubtype.Plains });
         plains.SetOwner(_alice);
         plains.SetController(_alice);
-        _alice.Zones.Battlefield.AddCard(plains);
+        _game.Place(_alice, plains);
 
         var white = land.Abilities.OfType<ManaAbility>().Single(m => m.ManaGenerated.White == 1);
 
@@ -193,7 +195,7 @@ public class FloodfarmVergeTests
     [Fact]
     public void FloodfarmVerge_BlueAbility_CannotActivate_WhenNoPlainsOrIsland()
     {
-        var land = FloodfarmVergeFactory.Create(_alice);
+        var land = (Land)_game.Game.CreateCard(_alice, "Floodfarm Verge");
         // Controller controls no Plains or Island — {U} is blocked.
         var blue = land.Abilities.OfType<ManaAbility>().Single(m => m.ManaGenerated.Blue == 1);
 
@@ -204,11 +206,11 @@ public class FloodfarmVergeTests
     [Fact]
     public void FloodfarmVerge_BlueAbility_CanActivate_WhenControllerHasPlains()
     {
-        var land = FloodfarmVergeFactory.Create(_alice);
+        var land = (Land)_game.Game.CreateCard(_alice, "Floodfarm Verge");
         var plains = new Land("Plains", subtypes: new[] { CardSubtype.Plains });
         plains.SetOwner(_alice);
         plains.SetController(_alice);
-        _alice.Zones.Battlefield.AddCard(plains);
+        _game.Place(_alice, plains);
 
         var blue = land.Abilities.OfType<ManaAbility>().Single(m => m.ManaGenerated.Blue == 1);
 
@@ -219,11 +221,11 @@ public class FloodfarmVergeTests
     [Fact]
     public void FloodfarmVerge_BlueAbility_CanActivate_WhenControllerHasIsland()
     {
-        var land = FloodfarmVergeFactory.Create(_alice);
+        var land = (Land)_game.Game.CreateCard(_alice, "Floodfarm Verge");
         var island = new Land("Island", subtypes: new[] { CardSubtype.Island });
         island.SetOwner(_alice);
         island.SetController(_alice);
-        _alice.Zones.Battlefield.AddCard(island);
+        _game.Place(_alice, island);
 
         var blue = land.Abilities.OfType<ManaAbility>().Single(m => m.ManaGenerated.Blue == 1);
 
@@ -234,11 +236,11 @@ public class FloodfarmVergeTests
     [Fact]
     public void FloodfarmVerge_BlueAbility_CannotActivate_WhenForestOnBattlefield_NotPlainsOrIsland()
     {
-        var land = FloodfarmVergeFactory.Create(_alice);
+        var land = (Land)_game.Game.CreateCard(_alice, "Floodfarm Verge");
         var forest = new Land("Forest", subtypes: new[] { CardSubtype.Forest });
         forest.SetOwner(_alice);
         forest.SetController(_alice);
-        _alice.Zones.Battlefield.AddCard(forest);
+        _game.Place(_alice, forest);
 
         var blue = land.Abilities.OfType<ManaAbility>().Single(m => m.ManaGenerated.Blue == 1);
 
@@ -253,12 +255,12 @@ public class FloodfarmVergeTests
     [Fact]
     public void FloodfarmVerge_AfterActivatingWhiteAbility_BlueAbilityCannotActivate()
     {
-        var land = FloodfarmVergeFactory.Create(_alice);
+        var land = (Land)_game.Game.CreateCard(_alice, "Floodfarm Verge");
         // Put an Island on the battlefield so {U} would otherwise be legal.
         var island = new Land("Island", subtypes: new[] { CardSubtype.Island });
         island.SetOwner(_alice);
         island.SetController(_alice);
-        _alice.Zones.Battlefield.AddCard(island);
+        _game.Place(_alice, island);
 
         var white = land.Abilities.OfType<ManaAbility>().Single(m => m.ManaGenerated.White == 1);
         var blue  = land.Abilities.OfType<ManaAbility>().Single(m => m.ManaGenerated.Blue  == 1);
@@ -274,11 +276,11 @@ public class FloodfarmVergeTests
     [Fact]
     public void FloodfarmVerge_AfterActivatingBlueAbility_WhiteAbilityCannotActivate()
     {
-        var land = FloodfarmVergeFactory.Create(_alice);
+        var land = (Land)_game.Game.CreateCard(_alice, "Floodfarm Verge");
         var plains = new Land("Plains", subtypes: new[] { CardSubtype.Plains });
         plains.SetOwner(_alice);
         plains.SetController(_alice);
-        _alice.Zones.Battlefield.AddCard(plains);
+        _game.Place(_alice, plains);
 
         var white = land.Abilities.OfType<ManaAbility>().Single(m => m.ManaGenerated.White == 1);
         var blue  = land.Abilities.OfType<ManaAbility>().Single(m => m.ManaGenerated.Blue  == 1);

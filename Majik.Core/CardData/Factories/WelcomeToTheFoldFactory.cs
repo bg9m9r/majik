@@ -113,7 +113,7 @@ public static class WelcomeToTheFoldFactory
         ArgumentNullException.ThrowIfNull(resolver);
         ArgumentNullException.ThrowIfNull(effects);
 
-        return Build(caster, resolver, _ => effects);
+        return Build(caster, resolver, effects);
     }
 
     /// <summary>
@@ -123,13 +123,13 @@ public static class WelcomeToTheFoldFactory
     public static SpellDefinition Definition(SpellBindContext ctx)
     {
         ArgumentNullException.ThrowIfNull(ctx);
-        return Build(ctx.Caster, ctx.Resolver, rc => ResolvingGame.Effects(rc, ctx.Effects));
+        return Build(ctx.Caster, ctx.Resolver, ctx.Effects);
     }
 
     private static SpellDefinition Build(
         Player caster,
         Func<object, object> resolver,
-        Func<ResolutionContext, ContinuousEffectsService?> effectsOf)
+        ContinuousEffectsService? built)
     {
         return new SpellDefinition(
             Modes: Array.Empty<string>(),
@@ -151,7 +151,7 @@ public static class WelcomeToTheFoldFactory
                     {
                         // Outside a game there is nothing to register the
                         // control change on.
-                        if (effectsOf(rc) is { } effects)
+                        if (ResolvingGame.Effects(rc, built) is { } effects)
                             ResolveFromContext(caster, chosen, resolver, effects, rc);
                         return ValueTask.CompletedTask;
                     }),

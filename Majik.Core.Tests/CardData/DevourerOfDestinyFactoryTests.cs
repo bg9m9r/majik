@@ -16,6 +16,7 @@ using Majik.Core.StateMachine;
 using Majik.Core.Targeting;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -49,8 +50,9 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class DevourerOfDestinyFactoryTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     // -----------------------------------------------------------------------
     // Identity
@@ -59,7 +61,7 @@ public class DevourerOfDestinyFactoryTests
     [Fact]
     public void Devourer_Identity()
     {
-        var devourer = DevourerOfDestinyFactory.Create(_alice);
+        var devourer = (Creature)_game.Game.CreateCard(_alice, "Devourer of Destiny");
 
         devourer.Name.Should().Be("Devourer of Destiny");
         devourer.ManaCost.Should().Be("{5}{C}{C}");
@@ -79,7 +81,7 @@ public class DevourerOfDestinyFactoryTests
         // CR 105.2a — {C} pips are colorless mana; they don't make the
         // card a color. Devourer's cost is {5}{C}{C} — only generic and
         // colorless pips, no W/U/B/R/G — so the card is colorless.
-        var devourer = DevourerOfDestinyFactory.Create(_alice);
+        var devourer = (Creature)_game.Game.CreateCard(_alice, "Devourer of Destiny");
 
         CardColors.GetColors(devourer).Should().BeEmpty(
             "{5}{C}{C} has no colored pips — Devourer is colorless");
@@ -105,7 +107,7 @@ public class DevourerOfDestinyFactoryTests
     [Fact]
     public void Devourer_CarriesOpeningHandRevealKeywordMarker()
     {
-        var devourer = DevourerOfDestinyFactory.Create(_alice);
+        var devourer = (Creature)_game.Game.CreateCard(_alice, "Devourer of Destiny");
 
         devourer.Abilities.OfType<KeywordAbility>()
             .Should().Contain(k => k.Keyword ==
@@ -121,7 +123,7 @@ public class DevourerOfDestinyFactoryTests
     [Fact]
     public async Task RevealSubscriber_AcceptedPrompt_RegistersDelayedFirstUpkeepTrigger()
     {
-        var devourer = DevourerOfDestinyFactory.Create(_alice);
+        var devourer = (Creature)_game.Game.CreateCard(_alice, "Devourer of Destiny");
         PlaceInHand(devourer, _alice);
 
         var (subscriber, triggers, bus, stack) =
@@ -140,7 +142,7 @@ public class DevourerOfDestinyFactoryTests
     [Fact]
     public async Task RevealSubscriber_DeclinedPrompt_RegistersNothing()
     {
-        var devourer = DevourerOfDestinyFactory.Create(_alice);
+        var devourer = (Creature)_game.Game.CreateCard(_alice, "Devourer of Destiny");
         PlaceInHand(devourer, _alice);
 
         var (subscriber, triggers, bus, _) =
@@ -156,7 +158,7 @@ public class DevourerOfDestinyFactoryTests
     [Fact]
     public async Task RevealSubscriber_DelayedTrigger_OnlyFires_OnRevealersOwnUpkeep()
     {
-        var devourer = DevourerOfDestinyFactory.Create(_alice);
+        var devourer = (Creature)_game.Game.CreateCard(_alice, "Devourer of Destiny");
         PlaceInHand(devourer, _alice);
 
         var (subscriber, triggers, bus, _) =
@@ -183,7 +185,7 @@ public class DevourerOfDestinyFactoryTests
     [Fact]
     public async Task RevealSubscriber_DelayedTrigger_FiresOnce_ExilesThreeAndKeepsOne()
     {
-        var devourer = DevourerOfDestinyFactory.Create(_alice);
+        var devourer = (Creature)_game.Game.CreateCard(_alice, "Devourer of Destiny");
         PlaceInHand(devourer, _alice);
 
         // Seed Alice's library top-down with four distinct cards.
@@ -192,15 +194,13 @@ public class DevourerOfDestinyFactoryTests
         {
             var c = new Creature($"Bear{i}", "{1}{G}", 2, 2);
             c.SetOwner(_alice);
-            c.SetZone(ZoneType.Library);
-            _alice.Zones.Library.AddCard(c);
+            _game.Place(_alice, c, ZoneType.Library);
             top4.Add(c);
         }
         // And a fifth card BELOW the top 4 — must not be touched.
         var below = new Creature("Untouched", "{1}{G}", 2, 2);
         below.SetOwner(_alice);
-        below.SetZone(ZoneType.Library);
-        _alice.Zones.Library.AddCard(below);
+        _game.Place(_alice, below, ZoneType.Library);
 
         // Agent picks index 2 of the peeked list to keep on top.
         var pickAgent = new PickIndexAgent(yesNo: true, pickIndex: 2);
@@ -237,7 +237,7 @@ public class DevourerOfDestinyFactoryTests
     [Fact]
     public async Task RevealSubscriber_DelayedTrigger_NullPick_ExilesAllFour()
     {
-        var devourer = DevourerOfDestinyFactory.Create(_alice);
+        var devourer = (Creature)_game.Game.CreateCard(_alice, "Devourer of Destiny");
         PlaceInHand(devourer, _alice);
 
         var top4 = new List<ICard>();
@@ -245,8 +245,7 @@ public class DevourerOfDestinyFactoryTests
         {
             var c = new Creature($"Bear{i}", "{1}{G}", 2, 2);
             c.SetOwner(_alice);
-            c.SetZone(ZoneType.Library);
-            _alice.Zones.Library.AddCard(c);
+            _game.Place(_alice, c, ZoneType.Library);
             top4.Add(c);
         }
 
@@ -274,7 +273,7 @@ public class DevourerOfDestinyFactoryTests
     [Fact]
     public void Devourer_CastTrigger_Matches_OnSelfCast()
     {
-        var devourer = DevourerOfDestinyFactory.Create(_alice);
+        var devourer = (Creature)_game.Game.CreateCard(_alice, "Devourer of Destiny");
         var castTrigger = GetCastTrigger(devourer);
 
         var spell = new StubSpell(devourer, _alice);
@@ -286,7 +285,7 @@ public class DevourerOfDestinyFactoryTests
     [Fact]
     public void Devourer_CastTrigger_DoesNotMatch_OnOtherSpellCast()
     {
-        var devourer = DevourerOfDestinyFactory.Create(_alice);
+        var devourer = (Creature)_game.Game.CreateCard(_alice, "Devourer of Destiny");
         var castTrigger = GetCastTrigger(devourer);
 
         var other = new Creature("Grizzly Bears", "{1}{G}", 2, 2);
@@ -300,7 +299,7 @@ public class DevourerOfDestinyFactoryTests
     [Fact]
     public void Devourer_CastTrigger_RequestsOneTarget_ActiveOnStack()
     {
-        var devourer = DevourerOfDestinyFactory.Create(_alice);
+        var devourer = (Creature)_game.Game.CreateCard(_alice, "Devourer of Destiny");
         var castTrigger = GetCastTrigger(devourer);
 
         castTrigger.ActiveZones.Should().Contain(ZoneType.Stack);
@@ -314,28 +313,25 @@ public class DevourerOfDestinyFactoryTests
     [Fact]
     public void Devourer_CastTrigger_CandidateGatherer_OnlyColoredPermanents()
     {
-        var devourer = DevourerOfDestinyFactory.Create(_alice);
+        var devourer = (Creature)_game.Game.CreateCard(_alice, "Devourer of Destiny");
         var castTrigger = GetCastTrigger(devourer);
 
         // Bob has a colored creature, a colorless artifact, and a colored land.
         var coloredCreature = new Creature("Grizzly Bears", "{1}{G}", 2, 2);
         coloredCreature.SetOwner(_bob);
         coloredCreature.SetController(_bob);
-        coloredCreature.SetZone(ZoneType.Battlefield);
-        _bob.Zones.Battlefield.AddCard(coloredCreature);
+        _game.Place(_bob, coloredCreature);
 
         var colorlessArtifact = new Artifact("Sol Ring", "{1}");
         colorlessArtifact.SetOwner(_bob);
         colorlessArtifact.SetController(_bob);
-        colorlessArtifact.SetZone(ZoneType.Battlefield);
-        _bob.Zones.Battlefield.AddCard(colorlessArtifact);
+        _game.Place(_bob, colorlessArtifact);
 
         var colorlessEldrazi = new Creature("Endless One", "{X}", 0, 0,
             subtypes: new[] { CardSubtype.Eldrazi });
         colorlessEldrazi.SetOwner(_bob);
         colorlessEldrazi.SetController(_bob);
-        colorlessEldrazi.SetZone(ZoneType.Battlefield);
-        _bob.Zones.Battlefield.AddCard(colorlessEldrazi);
+        _game.Place(_bob, colorlessEldrazi);
 
         // Build a GameContext to drive the gatherer.
         var ctx = new GameContext(
@@ -344,7 +340,7 @@ public class DevourerOfDestinyFactoryTests
             _alice,
             turnNumber: 0,
             currentPhase: StepStateType.PreCombatMain,
-            stack: new Majik.Core.Stack.Stack());
+            stack: _game.Services.Stack);
 
         var pool = castTrigger.TargetRequests[0].ResolveCandidates(ctx);
 
@@ -359,14 +355,13 @@ public class DevourerOfDestinyFactoryTests
     [Fact]
     public void Devourer_CastTriggerEffect_ExilesChosenColoredPermanent()
     {
-        var devourer = DevourerOfDestinyFactory.Create(_alice);
+        var devourer = (Creature)_game.Game.CreateCard(_alice, "Devourer of Destiny");
         var castTrigger = GetCastTrigger(devourer);
 
         var coloredCreature = new Creature("Grizzly Bears", "{1}{G}", 2, 2);
         coloredCreature.SetOwner(_bob);
         coloredCreature.SetController(_bob);
-        coloredCreature.SetZone(ZoneType.Battlefield);
-        _bob.Zones.Battlefield.AddCard(coloredCreature);
+        _game.Place(_bob, coloredCreature);
 
         castTrigger.SetChosenTargets(new IReadOnlyList<object>[]
         {
@@ -387,15 +382,14 @@ public class DevourerOfDestinyFactoryTests
         // lost its colors before resolution (e.g. via a Mutavault-style
         // type-changing effect or a colour-stripping aura), the exile
         // should fizzle silently rather than exile a colorless permanent.
-        var devourer = DevourerOfDestinyFactory.Create(_alice);
+        var devourer = (Creature)_game.Game.CreateCard(_alice, "Devourer of Destiny");
         var castTrigger = GetCastTrigger(devourer);
 
         // A "colorless permanent" target — colors set is empty.
         var colorless = new Artifact("Sol Ring", "{1}");
         colorless.SetOwner(_bob);
         colorless.SetController(_bob);
-        colorless.SetZone(ZoneType.Battlefield);
-        _bob.Zones.Battlefield.AddCard(colorless);
+        _game.Place(_bob, colorless);
 
         castTrigger.SetChosenTargets(new IReadOnlyList<object>[]
         {
@@ -419,13 +413,13 @@ public class DevourerOfDestinyFactoryTests
 
     private (OpeningHandRevealLook4Trigger Subscriber,
              TriggerManager Triggers,
-             EventBus Bus,
+             IEventBus Bus,
              Majik.Core.Stack.Stack Stack)
         BuildRevealSubscriber(Player player, IPlayerAgent agent)
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
         var agents = new Dictionary<Player, IPlayerAgent> { [player] = agent };
         return (new OpeningHandRevealLook4Trigger(agents, triggers), triggers, bus, stack);
     }
@@ -444,10 +438,9 @@ public class DevourerOfDestinyFactoryTests
         return a;
     }
 
-    private static void PlaceInHand(ICard card, Player owner)
+    private void PlaceInHand(ICard card, Player owner)
     {
-        owner.Zones.Hand.AddCard(card);
-        card.SetZone(ZoneType.Hand);
+        _game.Place(owner, card, ZoneType.Hand);
     }
 
     /// <summary>Minimal agent that always answers <paramref name="yesNo"/>

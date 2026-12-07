@@ -8,6 +8,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -34,9 +35,10 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class ForkedBoltFactoryTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
-    private readonly Player _carol = new("Carol", 20);
+    private readonly TestGame _game = new(carol: new());
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
+    private Player _carol => _game.Carol;
 
     // -----------------------------------------------------------------------
     // Identity + dispatch
@@ -45,7 +47,7 @@ public class ForkedBoltFactoryTests
     [Fact]
     public void ForkedBolt_Identity()
     {
-        var fb = ForkedBoltFactory.Create(_alice);
+        var fb = (Sorcery)_game.Game.CreateCard(_alice, "Forked Bolt");
 
         fb.Name.Should().Be("Forked Bolt");
         fb.ManaCost.Should().Be("{R}");
@@ -134,8 +136,7 @@ public class ForkedBoltFactoryTests
         var bear = new Creature("Grizzly Bears", "{1}{G}", 3, 3);
         bear.SetOwner(_bob);
         bear.SetController(_bob);
-        _bob.Zones.Battlefield.AddCard(bear);
-        bear.SetZone(ZoneType.Battlefield);
+        _game.Place(_bob, bear);
 
         var def = ForkedBoltFactory.BuildSpellDefinition(o => o!);
         var effects = def.EffectFactory(MakeChosen(bear));

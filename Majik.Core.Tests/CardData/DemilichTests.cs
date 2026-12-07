@@ -9,6 +9,7 @@ using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
 using Creature = Majik.Core.Cards.Creature;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -35,12 +36,13 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class DemilichTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     [Fact]
     public void Demilich_IsSkeletonWizard_4_3_WithFlying_At_UUUU()
     {
-        var demi = DemilichFactory.Create(_alice);
+        var demi = (Creature)_game.Game.CreateCard(_alice, "Demilich");
 
         demi.Name.Should().Be("Demilich");
         demi.ManaCost.Should().Be("{U}{U}{U}{U}");
@@ -80,7 +82,7 @@ public class DemilichTests
     {
         // Printed cost {U}{U}{U}{U} has no generic pip. Empty graveyard
         // → no reduction either way. Pays {U}{U}{U}{U}: generic = 0, U pips = 4.
-        var demi = DemilichFactory.Create(_alice);
+        var demi = (Creature)_game.Game.CreateCard(_alice, "Demilich");
 
         var effective = CostReduction.GetEffectiveCost(demi, _alice);
 
@@ -94,7 +96,7 @@ public class DemilichTests
         // 3 instants / sorceries in graveyard → reduction of up to 3
         // generic, but the printed {U}{U}{U}{U} cost has no generic to
         // reduce (CR 117.7c — coloured pips untouched). Pays {U}{U}{U}{U}.
-        var demi = DemilichFactory.Create(_alice);
+        var demi = (Creature)_game.Game.CreateCard(_alice, "Demilich");
         SeedGraveyardWithSpells(_alice, instants: 2, sorceries: 1);
 
         var effective = CostReduction.GetEffectiveCost(demi, _alice);
@@ -109,7 +111,7 @@ public class DemilichTests
         // 5 instants/sorceries → reduction of up to 5 generic. Printed
         // {U}{U}{U}{U} has no generic; reduction floors at 0. Coloured
         // pips untouched (CR 117.7c) — still pays {U}{U}{U}{U}.
-        var demi = DemilichFactory.Create(_alice);
+        var demi = (Creature)_game.Game.CreateCard(_alice, "Demilich");
         SeedGraveyardWithSpells(_alice, instants: 3, sorceries: 2);
 
         var effective = CostReduction.GetEffectiveCost(demi, _alice);
@@ -123,7 +125,7 @@ public class DemilichTests
     {
         // Two creatures + a land in graveyard — none should count toward
         // the reduction.
-        var demi = DemilichFactory.Create(_alice);
+        var demi = (Creature)_game.Game.CreateCard(_alice, "Demilich");
         AddToGraveyard(_alice, new Creature("Bear A", "1G", 2, 2));
         AddToGraveyard(_alice, new Creature("Bear B", "1G", 2, 2));
         AddToGraveyard(_alice, new Land("Plains", new[] { CardSupertype.Basic }, new[] { CardSubtype.Plains }));
@@ -137,7 +139,7 @@ public class DemilichTests
     [Fact]
     public void Demilich_OnCastTrigger_HasStackActiveZone()
     {
-        var demi = DemilichFactory.Create(_alice);
+        var demi = (Creature)_game.Game.CreateCard(_alice, "Demilich");
 
         var triggers = demi.Abilities.OfType<TriggeredAbility>().ToList();
         triggers.Should().HaveCount(1);
@@ -153,7 +155,7 @@ public class DemilichTests
         // Seed graveyard with 3 instants / sorceries + 1 creature. With no
         // agent registered, the deterministic fallback should pick the
         // first two eligible cards and exile them.
-        var demi = DemilichFactory.Create(_alice);
+        var demi = (Creature)_game.Game.CreateCard(_alice, "Demilich");
 
         var bolt = new Instant("Lightning Bolt", "{R}");
         var ponder = new Instant("Ponder", "{U}");
@@ -188,7 +190,7 @@ public class DemilichTests
     {
         // Only a creature in graveyard → no instants/sorceries → effect
         // exits cleanly without exiling anything.
-        var demi = DemilichFactory.Create(_alice);
+        var demi = (Creature)_game.Game.CreateCard(_alice, "Demilich");
         var bear = new Creature("Grizzly Bears", "{1}{G}", 2, 2);
         AddToGraveyard(_alice, bear);
 
@@ -207,7 +209,7 @@ public class DemilichTests
     {
         // Only one eligible card in graveyard → loop short-circuits after
         // the first pick exhausts the candidate list.
-        var demi = DemilichFactory.Create(_alice);
+        var demi = (Creature)_game.Game.CreateCard(_alice, "Demilich");
         var bolt = new Instant("Lightning Bolt", "{R}");
         AddToGraveyard(_alice, bolt);
 
@@ -223,17 +225,16 @@ public class DemilichTests
 
     // ── Helpers ───────────────────────────────────────────────────────────────
 
-    private static void AddToGraveyard(Player p, ICard card)
+    private void AddToGraveyard(Player p, ICard card)
     {
         if (card is Card concrete)
         {
             concrete.SetOwner(p);
-            concrete.SetZone(ZoneType.Graveyard);
         }
-        p.Zones.Graveyard.AddCard(card);
+        _game.Place(p, card, ZoneType.Graveyard);
     }
 
-    private static void SeedGraveyardWithSpells(Player p, int instants, int sorceries)
+    private void SeedGraveyardWithSpells(Player p, int instants, int sorceries)
     {
         for (var i = 0; i < instants; i++)
         {
