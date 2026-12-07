@@ -28,6 +28,7 @@ public class DeckServiceTests : IClassFixture<TestMongoFixture>
         {
             Cards[name] = new CardEntity
             {
+                Legalities = new Dictionary<string, string> { ["modern"] = "legal" },
                 Name = name, ScryfallId = Guid.NewGuid().ToString(), ManaCost = "",
                 TypeLine = typeLine, Set = "TST", CollectorNumber = "1", IsImplemented = true,
             };

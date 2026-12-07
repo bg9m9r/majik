@@ -1,5 +1,6 @@
 using FluentAssertions;
 using Majik.Core.CardData;
+using Majik.Core.Rules;
 using Xunit;
 
 namespace Majik.Core.Tests.CardData;
@@ -330,7 +331,8 @@ public class EmbeddedCardRepositoryTests
         rows.Should().OnlyContain(r =>
             r.OracleId != null && r.FirstSet != null && r.FirstReleased != null
             && r.LatestSet != null && r.Layout != null
-            && (r.Legality == "legal" || r.Legality == "restricted" || r.Legality == "banned"));
+            // The pool is the cards Modern has, banned ones included.
+            && r.LegalityIn(GameFormat.Modern) != CardLegality.NotLegal);
         // Scryfall's list stays out of the property KeywordBinder reads.
         rows.Should().OnlyContain(r => r.Keywords == "[]");
     }
@@ -355,8 +357,9 @@ public class EmbeddedCardRepositoryTests
     {
         var hit = new EmbeddedCardRepository().GetByName("Malevolent Rumble");
 
-        hit.Should().NotBeNull("banned cards stay in the pool until #4639 decides");
-        hit!.Legality.Should().Be("banned");
+        hit.Should().NotBeNull("banned cards stay in the pool (#4639)");
+        hit!.LegalityIn(GameFormat.Modern).Should().Be(CardLegality.Banned);
+        hit.LegalityIn(GameFormat.Legacy).Should().Be(CardLegality.Legal);
         hit.FirstSet.Should().Be("mh3");
     }
 

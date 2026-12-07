@@ -37,7 +37,6 @@ public class SagaBinderNamedCardsTests
             Colors = "",
             ColorIdentity = "",
             Keywords = "",
-            Legalities = "",
         };
 
     [Fact]
