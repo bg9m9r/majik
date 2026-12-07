@@ -122,7 +122,7 @@ public sealed class PrintedCharacteristicsInPlayTests(ITestOutputHelper output)
             var has = cc.Supertypes.Any(x => x.ToString() == s);
             if (printed != has) yield return ("supertype", printed ? $"not {s}" : $"is {s} but does not print it");
         }
-        foreach (var t in Types.Where(t => t != "Kindred"))
+        foreach (var t in Types)
         {
             var printed = frontWords.Contains(t);
             var has = cc.Types.Any(x => x.ToString() == t);

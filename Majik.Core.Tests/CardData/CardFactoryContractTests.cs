@@ -21,7 +21,7 @@ namespace Majik.Core.Tests.CardData;
 /// asserted here: the embedded Modern seed is a point-in-time Scryfall snapshot
 /// that legitimately diverges from the engine's runtime model for a real slice
 /// of cards (MDFC/split front-face-only rows, Vehicles modeled as runtime
-/// Creatures, "Tribal" vs Scryfall's renamed "Kindred", characteristic-defining
+/// Creatures, characteristic-defining
 /// bodies like Grist, plus a few stale rows). Those asserts stay with the
 /// per-card factory tests, which verify against live Scryfall at authoring
 /// time.</para>
@@ -61,7 +61,7 @@ public class CardFactoryContractTests
         // time Scryfall snapshot whose Cmc/Colors/TypeLine legitimately diverge
         // from the engine's runtime model for a real slice of cards: MDFC/split
         // (front-face-only seed), Vehicles (modeled as runtime Creatures),
-        // "Tribal" vs Scryfall's renamed "Kindred", characteristic-defining
+        // characteristic-defining
         // bodies (e.g. Grist), and a few stale seed rows. Those value-level
         // asserts stay with the per-card factory tests, which verify against
         // live Scryfall at authoring time. This contract owns only the uniform

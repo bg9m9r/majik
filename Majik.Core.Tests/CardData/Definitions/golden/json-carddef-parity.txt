@@ -38027,7 +38027,8 @@
   "manaCost": "{1}{B}",
   "primaryType": "Instant",
   "cardTypes": [
-    "Instant"
+    "Instant",
+    "Kindred"
   ],
   "supertypes": [],
   "subtypes": [
@@ -57976,7 +57977,8 @@
   "manaCost": "{R}",
   "primaryType": "Instant",
   "cardTypes": [
-    "Instant"
+    "Instant",
+    "Kindred"
   ],
   "supertypes": [],
   "subtypes": [
