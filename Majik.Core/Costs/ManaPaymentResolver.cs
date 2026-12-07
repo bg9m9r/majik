@@ -1110,12 +1110,10 @@ public sealed partial class ManaPaymentResolver
 
     /// <summary>
     /// Slot-level mana-provenance overload (CR 106.4 — deferral #1). Identical
-    /// to the count-reporting overload, but additionally consumes the payer's
-    /// per-color <see cref="Majik.Core.Mana.ManaProvenanceSlot"/> ledger by the
-    /// same per-color spent counts and fires each consumed slot's
-    /// <see cref="Majik.Core.Mana.ManaProvenanceSlot.OnSpent"/> reaction with
-    /// <paramref name="spentOn"/> — the object the mana was spent on (the cast
-    /// card for a spell, or <c>null</c> for an ability-activation context).
+    /// to the count-reporting overload, but names <paramref name="spentOn"/>, the
+    /// card being cast (null: not a spell), so each tracked unit spent fires its
+    /// <see cref="Majik.Core.Mana.ManaProvenanceSlot.OnSpent"/> reaction with it
+    /// (<see cref="Player.PayManaUnderSpendContext"/>).
     /// This is the "if THAT mana (from this specific source) is spent on THIS
     /// spell" mechanism: a card stamps its produced mana with a reaction
     /// (Arena of Glory's exert → grant haste to a creature spell), and the
@@ -1247,20 +1245,9 @@ public sealed partial class ManaPaymentResolver
             produced[i] = Services.ManaAbilityActivator.Produce(abilities[i], payer, _eventBus);
         }
 
-        // CR 106.4 — withhold the blocked restricted colored mana from the pool
-        // across the actual payment so the bucketed ManaPool.Pay (which has no
-        // per-slot view and would otherwise greedily spend a restricted unit on
-        // a generic pip) can only consume SPENDABLE mana. The withheld mana is
-        // restored afterward and stays floating, its provenance slots intact.
-        if (hasBlocked)
-        {
-            payer.WithholdColoredMana(blockedW, blockedU, blockedB, blockedR, blockedG, colorless: blockedC);
-        }
-        var ok = PayRiderManaFirst(payer, matchCost, spellContext);
-        if (hasBlocked)
-        {
-            payer.RestoreColoredMana(blockedW, blockedU, blockedB, blockedR, blockedG, colorless: blockedC);
-        }
+        // CR 106.4, 106.6, 601.2h — which units pay, and their reactions
+        // (Arena of Glory's haste), are the pool's one policy.
+        var ok = payer.PayManaUnderSpendContext(matchCost, spend);
         // Failure AFTER production (a dynamic ability produced less, or other,
         // than its preview): nothing is spent (PayMana is all-or-nothing), the
         // sources stay tapped, their mana and the earlier floating mana stay in
@@ -1304,30 +1291,6 @@ public sealed partial class ManaPaymentResolver
         if (deltaG > 0) { spent.Add(ValueObjects.ManaColor.Green); counts[ValueObjects.ManaColor.Green] = deltaG; }
         colorsSpent = spent;
         colorCounts = counts;
-
-        // CR 106.4 — slot-level provenance (deferral #1). Consume the payer's
-        // provenance ledger by exactly the per-color spent counts, firing each
-        // tagged slot's OnSpent reaction with what the mana was spent on. The
-        // pool delta is the multiplicity of mana spent of that color, so we
-        // pop that many matching slots FIFO — untagged spends pop nothing, and
-        // a slot's reaction (e.g. Arena of Glory's haste grant) fires only
-        // when one of its units actually paid.
-        if (deltaW > 0) payer.ConsumeProvenanceSlotsOnSpend(ValueObjects.ManaColor.White, deltaW, spentOn);
-        if (deltaU > 0) payer.ConsumeProvenanceSlotsOnSpend(ValueObjects.ManaColor.Blue,  deltaU, spentOn);
-        if (deltaB > 0) payer.ConsumeProvenanceSlotsOnSpend(ValueObjects.ManaColor.Black, deltaB, spentOn);
-        if (deltaR > 0) payer.ConsumeProvenanceSlotsOnSpend(ValueObjects.ManaColor.Red,   deltaR, spentOn);
-        if (deltaG > 0) payer.ConsumeProvenanceSlotsOnSpend(ValueObjects.ManaColor.Green, deltaG, spentOn);
-
-        // CR 107.4c — colorless ({C}) mana now lives in its own pool bucket and
-        // its provenance slots (Karn, Legacy Reforged) track it. The colorless
-        // delta is the number of colorless-bucket units the payment consumed;
-        // pop that many Colorless slots FIFO that the spend satisfies, firing
-        // their reactions. Untagged colorless spends pop nothing (no slots). The
-        // withheld restricted colorless (blockedC) was held back across PayMana,
-        // so a nonartifact spell never consumes Karn's {C} here.
-        var availableColorless = poolBefore.Colorless + produced.Sum(p => p.Colorless);
-        var deltaC = availableColorless - poolAfter.Colorless;
-        if (deltaC > 0) payer.ConsumeProvenanceSlotsOnSpend(ValueObjects.ManaColor.Colorless, deltaC, spentOn);
 
         return true;
     }
