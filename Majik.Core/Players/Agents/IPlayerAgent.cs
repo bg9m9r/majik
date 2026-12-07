@@ -1328,6 +1328,20 @@ public interface IPlayerAgent
     }
 
     /// <summary>
+    /// <see cref="ChooseFromPileAsync"/> for a pick the text lets the player skip ("You may reveal an
+    /// artifact card you own from outside the game...", CR 608.2d): returning null is a choice, not a
+    /// failure to find. A seat that renders the prompt for a person must say that taking nothing is
+    /// allowed. Default: the same pick as <see cref="ChooseFromPileAsync"/>.
+    /// </summary>
+    Task<ICard?> ChooseOptionalFromPileAsync(
+        Player chooser,
+        IReadOnlyList<ICard> candidates,
+        string pileLabel,
+        BotIntent intent,
+        CancellationToken ct = default)
+        => ChooseFromPileAsync(chooser, candidates, pileLabel, intent, ct);
+
+    /// <summary>
     /// CR 701.15 — "reveal top N, you may put one matching card into [zone],
     /// rest go to [zone]" prompt (Malevolent Rumble, Impulse, Sleight of
     /// Hand, See the Unwritten and friends). Distinct from

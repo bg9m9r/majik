@@ -237,7 +237,7 @@ public class WishTutorEffectTests : IDisposable
 
         IReadOnlyList<ICard>? observed = null;
         var agent = new Mock<IPlayerAgent>();
-        agent.Setup(a => a.ChooseFromPileAsync(
+        agent.Setup(a => a.ChooseOptionalFromPileAsync(
                 _alice, It.IsAny<IReadOnlyList<ICard>>(), It.IsAny<string>(),
                 It.IsAny<BotIntent>(), It.IsAny<CancellationToken>()))
             .Returns((Player _, IReadOnlyList<ICard> cands, string _, BotIntent _, CancellationToken _) =>
@@ -252,7 +252,7 @@ public class WishTutorEffectTests : IDisposable
         picked.Should().BeSameAs(wurmcoil, "the agent's pick must be honoured, not candidates[0]");
         observed.Should().HaveCount(2);
         _alice.Zones.Hand.GetCards().Should().Contain(wurmcoil);
-        agent.Verify(a => a.ChooseFromPileAsync(
+        agent.Verify(a => a.ChooseOptionalFromPileAsync(
             _alice, It.IsAny<IReadOnlyList<ICard>>(), It.IsAny<string>(),
             BotIntent.Tutor, It.IsAny<CancellationToken>()), Times.Once);
     }

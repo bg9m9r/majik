@@ -73,7 +73,8 @@ public static class BurningWishFactory
                 new WishTutorEffect(
                     predicate: WishTutorEffect.Predicates.SorceryCard,
                     pileLabel: "a sorcery card you own from outside the game",
-                    intent: BotIntent.Tutor)
+                    intent: BotIntent.Tutor,
+                    reveals: true)
                     .AsEffect(caster),
             });
     }

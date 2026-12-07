@@ -467,6 +467,26 @@ public class KarnTheGreatCreatorTests : IDisposable
         _alice.Wishboard.GetCards().Should().Contain(bolt);
     }
 
+    [Fact]
+    public async Task Minus2_YouIsTheAbilitysController_NotKarnsOwner()
+    {
+        // CR 109.5: Bob controls Alice's Karn, so the -2 reaches Bob's outside-the-game cards.
+        var bob = new Player("Bob", 20);
+        var alices = new Artifact("Sol Ring", "{1}") { Owner = _alice };
+        var bobs = new Artifact("Mind Stone", "{2}") { Owner = bob };
+        _alice.Wishboard.AddCard(alices);
+        bob.Wishboard.AddCard(bobs);
+        var karn = KarnTheGreatCreatorFactory.Create(_alice);
+        karn.SetController(bob);
+        var minus2 = karn.Abilities.OfType<LoyaltyAbility>().Single(a => a.LoyaltyChange == -2);
+
+        await minus2.Effects.Single().ExecuteAsync(ResolutionContext.For(bob, agent: null, game: null, chosenTargets: null));
+
+        bob.Zones.Hand.GetCards().Should().Contain(bobs);
+        _alice.Zones.Hand.GetCards().Should().BeEmpty();
+        _alice.Wishboard.GetCards().Should().Contain(alices);
+    }
+
     // -----------------------------------------------------------------------
     // Helpers
     // -----------------------------------------------------------------------
