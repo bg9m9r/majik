@@ -1,0 +1,213 @@
+using FluentAssertions;
+using Majik.Core.Api.Commands;
+using Majik.Core.Api.Dtos;
+using Majik.Core.Cards;
+using Majik.Core.Counters;
+using Majik.Core.Events;
+using Majik.Core.StateMachine;
+using Majik.Core.Zones;
+using Xunit;
+
+namespace Majik.Core.Api.Tests.DeckCardBehaviour;
+
+/// <summary>
+/// #4428 — counter-amount replacements ("that many plus one", "twice that
+/// many", "that many minus one") each change the number that would be put
+/// (CR 614.1a), so they compose, and the affected permanent's controller
+/// orders them (CR 616.1). Every way of putting -1/-1 counters is offered to
+/// them: entering, persist, an ability, a cost and wither damage. Real games,
+/// deck-built cards, through the facade.
+/// </summary>
+[Trait("Category", "DeckCardBehaviour")]
+public sealed class CounterAmountReplacementsInAGameTests
+{
+    private static readonly string[] Plains = ["Plains", "Plains", "Plains"];
+
+    [Theory]
+    [InlineData(false, 2)]
+    [InlineData(true, 1)] // Vizier of Remedies: one fewer, not none
+    public async Task PatchedPlaything_CastFromHand_EntersWithOneFewer_UnderVizier(bool vizier, int expected)
+    {
+        var (t, plaything, put) = PlaythingTable(vizier ? ["Vizier of Remedies"] : []);
+
+        await t.RunAsync(t.InMain(() => LiveTable.Cast(plaything)));
+
+        t.Problems.Should().BeEmpty();
+        plaything.Zone.Should().Be(ZoneType.Battlefield);
+        put.Should().Equal(expected);
+        plaything.Counters.Count(CounterType.MinusOneMinusOne).Should().Be(expected);
+        OrderPrompts(t).Should().BeEmpty("at most one replacement applies");
+    }
+
+    [Theory]
+    [InlineData(0, 2, ZoneType.Battlefield)] // Vizier first: (2 - 1) * 2
+    [InlineData(1, 3, ZoneType.Graveyard)]   // Doubling Season first: 2 * 2 - 1; 4/3 dies (CR 704.5f)
+    public async Task PatchedPlaything_UnderVizierAndDoublingSeason_ControllerChoosesTheOrder(
+        int answer, int expected, ZoneType endsIn)
+    {
+        var (t, plaything, put) = PlaythingTable(["Vizier of Remedies", "Doubling Season"]);
+        t.ModeAnswer = answer;
+
+        await t.RunAsync(t.InMain(() => LiveTable.Cast(plaything)));
+
+        t.Problems.Should().BeEmpty();
+        var order = OrderPrompts(t).Should().ContainSingle(
+            "two replacements apply and the order changes the result (CR 616.1)").Subject;
+        order.PlayerId.Should().Be(t.Alice.Id);
+        order.ModeOptions!.Select(o => o.Text).Should().Equal(
+            "Vizier of Remedies, then Doubling Season: Patched Plaything enters with 2 -1/-1 counters",
+            "Doubling Season, then Vizier of Remedies: Patched Plaything enters with 3 -1/-1 counters");
+        put.Should().Equal(expected);
+        plaything.Zone.Should().Be(endsIn);
+    }
+
+    [Fact]
+    public async Task PatchedPlaything_UnderVizierAndWindingConstrictor_GetsTwo_EitherOrder()
+    {
+        var (t, plaything, put) = PlaythingTable(["Vizier of Remedies", "Winding Constrictor"]);
+
+        await t.RunAsync(t.InMain(() => LiveTable.Cast(plaything)));
+
+        t.Problems.Should().BeEmpty();
+        put.Should().Equal([2], "(2 - 1) + 1 and (2 + 1) - 1");
+        OrderPrompts(t).Should().BeEmpty("both orders give the same result: nothing to choose");
+    }
+
+    [Theory]
+    [InlineData(new string[0], 1)]
+    [InlineData(new[] { "Vizier of Remedies" }, 0)]
+    // Vizier first gives none, and Winding Constrictor then has nothing to add to.
+    [InlineData(new[] { "Winding Constrictor", "Vizier of Remedies" }, 0)]
+    public async Task KitchenFinks_Persisting_GetsItsCounterReduced(string[] others, int expected)
+    {
+        var t = LiveTable.Create(
+            new Seat(Battlefield: ["Kitchen Finks", "Viscera Seer", .. others]),
+            new Seat());
+        var finks = (Permanent)t.In(t.Alice, ZoneType.Battlefield, "Kitchen Finks");
+        var seer = t.In(t.Alice, ZoneType.Battlefield, "Viscera Seer");
+        t.PreferTargets.Add(finks.InstanceId);
+
+        await t.RunAsync(Activate(t, seer));
+
+        t.Problems.Should().BeEmpty();
+        t.Alice.LifeTotal.Should().Be(22, "persist returned it and it gained 2 again (CR 702.79a)");
+        finks.Zone.Should().Be(ZoneType.Battlefield);
+        finks.Counters.Count(CounterType.MinusOneMinusOne).Should().Be(expected);
+    }
+
+    [Theory]
+    [InlineData(true, 0)]  // Yawgmoth's controller's own creature, under their Vizier
+    [InlineData(false, 1)] // the opponent's creature: "a creature you control"
+    public async Task Yawgmoth_PutsItsCounterThroughVizier(bool ownCreature, int expected)
+    {
+        var t = LiveTable.Create(
+            new Seat(Battlefield: ["Yawgmoth, Thran Physician", "Viscera Seer", "Colossal Dreadmaw", "Vizier of Remedies"]),
+            new Seat(Battlefield: ["Craw Wurm"]));
+        var yawgmoth = t.In(t.Alice, ZoneType.Battlefield, "Yawgmoth, Thran Physician");
+        var fodder = t.In(t.Alice, ZoneType.Battlefield, "Viscera Seer");
+        var target = (Permanent)(ownCreature
+            ? t.In(t.Alice, ZoneType.Battlefield, "Colossal Dreadmaw")
+            : t.In(t.Bob, ZoneType.Battlefield, "Craw Wurm"));
+        t.PreferTargets.Add(target.InstanceId);
+        t.PreferTargets.Add(fodder.InstanceId);
+
+        await t.RunAsync(Activate(t, yawgmoth));
+
+        t.Problems.Should().BeEmpty();
+        fodder.Zone.Should().Be(ZoneType.Graveyard);
+        t.Alice.LifeTotal.Should().Be(19);
+        target.Counters.Count(CounterType.MinusOneMinusOne).Should().Be(expected);
+    }
+
+    [Fact]
+    public async Task DevotedDruid_UnderVizier_PaysItsUntapCost_WithNoCounter_AgainAndAgain()
+    {
+        var t = LiveTable.Create(
+            new Seat(Battlefield: ["Devoted Druid", "Vizier of Remedies"]),
+            new Seat());
+        var druid = (Permanent)t.In(t.Alice, ZoneType.Battlefield, "Devoted Druid");
+
+        await t.RunAsync(Activate(t, druid, times: 3));
+
+        t.Problems.Should().BeEmpty();
+        druid.Zone.Should().Be(ZoneType.Battlefield, "a 0/2 with two -1/-1 counters would have died");
+        druid.Counters.Count(CounterType.MinusOneMinusOne).Should().Be(0);
+    }
+
+    [Theory]
+    [InlineData(new string[0], 3)]
+    [InlineData(new[] { "Vizier of Remedies" }, 2)]
+    // Counters put on a permanent already there: the order best for its
+    // controller is taken, (3 - 1) * 2 rather than 3 * 2 - 1.
+    [InlineData(new[] { "Doubling Season", "Vizier of Remedies" }, 4)]
+    public async Task WitherDamage_PutsItsCountersThroughTheReplacements(string[] others, int expected)
+    {
+        var t = LiveTable.Create(
+            new Seat(Battlefield: ["Boggart Ram-Gang"]),
+            new Seat(Battlefield: ["Colossal Dreadmaw", .. others]));
+        var gang = t.In(t.Alice, ZoneType.Battlefield, "Boggart Ram-Gang");
+        var dreadmaw = (Permanent)t.In(t.Bob, ZoneType.Battlefield, "Colossal Dreadmaw");
+        t.Attack.Add(gang.InstanceId);
+        t.Blocks.Add((dreadmaw.InstanceId, gang.InstanceId));
+
+        await t.RunAsync(_ => null);
+
+        t.Problems.Should().BeEmpty();
+        t.StepsSeen.Should().Contain(StepStateType.PostCombatMain);
+        dreadmaw.Zone.Should().Be(ZoneType.Battlefield);
+        dreadmaw.Counters.Count(CounterType.MinusOneMinusOne).Should().Be(expected);
+    }
+
+    [Theory]
+    [InlineData(new string[0], 1)]
+    [InlineData(new[] { "Winding Constrictor" }, 2)]
+    public async Task WindingConstrictor_AlsoAddsOneToTheCountersItsControllerGets(string[] others, int expected)
+    {
+        var t = LiveTable.Create(
+            new Seat(Battlefield: ["Glistener Elf"]),
+            new Seat(Battlefield: others));
+        t.Attack.Add(t.In(t.Alice, ZoneType.Battlefield, "Glistener Elf").InstanceId);
+
+        await t.RunAsync(_ => null);
+
+        t.Problems.Should().BeEmpty();
+        t.Bob.PoisonCounters.Should().Be(expected, "\"If you would get one or more counters\"");
+    }
+
+    private static (LiveTable Table, Permanent Plaything, List<int> Put) PlaythingTable(string[] others)
+    {
+        var t = LiveTable.Create(
+            new Seat(Hand: ["Patched Plaything"], Battlefield: [.. Plains, .. others]),
+            new Seat());
+        var plaything = (Permanent)t.In(t.Alice, ZoneType.Hand, "Patched Plaything");
+        var put = new List<int>();
+        t.Facade.EventBus.Subscribe<CounterAddedEvent>(e =>
+        {
+            if (ReferenceEquals(e.Target, plaything)) put.Add(e.Amount);
+        });
+        return (t, plaything, put);
+    }
+
+    /// <summary>Alice activates <paramref name="source"/>'s non-mana ability
+    /// <paramref name="times"/> times in her main phase.</summary>
+    private static Func<PromptDto, GameCommand?> Activate(LiveTable t, ICard source, int times = 1)
+    {
+        var sent = 0;
+        return p =>
+        {
+            if (sent >= times || !t.AliceTurn || !t.IsMain || t.StackCount > 0) return null;
+            var ability = p.LegalActions?.ActivatableAbilities?
+                .FirstOrDefault(a => a.PermanentInstanceId == source.InstanceId && a.Kind == "Activated");
+            if (ability is null) return null;
+            sent++;
+            return new ActivateAbilityCommand(source.InstanceId, ability.AbilityId);
+        };
+    }
+
+    private static List<PromptDto> OrderPrompts(LiveTable t)
+    {
+        lock (t.Prompts)
+            return t.Prompts.Where(p => p.ModeOptions is { Count: > 0 } m && m.Any(o => o.Text.Contains(", then ")))
+                .ToList();
+    }
+}
