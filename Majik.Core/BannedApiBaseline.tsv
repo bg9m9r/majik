@@ -2067,8 +2067,6 @@ class test: Creature	Effects/VehicleCrewEffect.cs	1
 class test: Creature	Effects/WhileControllersTurnKeywordStaticEffect.cs	1
 ICard.HasType(CardType)	Effects/WishTutorEffect.cs	5
 ICard.HasType(CardType)	Effects/ZeroEquipCostEffect.cs	1
-ICard.HasSubtype(CardSubtype)	Events/CardMovedEvent.cs	1
-ICard.HasType(CardType)	Events/CardMovedEvent.cs	1
 ICard.HasType(CardType)	Game/CastingPermission.cs	2
 Card.HasType(CardType)	Game/SacrificeCostPrompt.cs	1
 ICard.CardTypes	Game/SpellCastFlow.cs	1

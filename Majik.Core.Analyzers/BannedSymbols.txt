@@ -37,13 +37,13 @@ P:Majik.Core.Cards.Creature.BasePower;Read Creature.Power / Permanent.GetEffecti
 P:Majik.Core.Cards.Creature.BaseToughness;Read Creature.Toughness / Permanent.GetEffectiveToughness(); to change it register a layer 7 continuous effect (CR 613.4)
 
 // --- Printed types (CR 613.1d, 604.3) ----------------------------------------
-M:Majik.Core.Cards.Card.HasType(Majik.Core.Cards.Types.CardType);Use CurrentTypes.HasType(card, type), or Permanent.IsEffectivelyCreature()
-M:Majik.Core.Cards.ICard.HasType(Majik.Core.Cards.Types.CardType);Use CurrentTypes.HasType(card, type), or Permanent.IsEffectivelyCreature()
+M:Majik.Core.Cards.Card.HasType(Majik.Core.Cards.Types.CardType);Use CurrentTypes.HasType(card, type) or Permanent.IsEffectivelyCreature(); in a dies/leaves ability e.LkiHasType (CR 603.10a)
+M:Majik.Core.Cards.ICard.HasType(Majik.Core.Cards.Types.CardType);Use CurrentTypes.HasType(card, type) or Permanent.IsEffectivelyCreature(); in a dies/leaves ability e.LkiHasType (CR 603.10a)
 P:Majik.Core.Cards.Card.CardTypes;Use CurrentTypes.HasType(card, type), or ContinuousEffectsService.EffectiveTypes(permanent)
 P:Majik.Core.Cards.ICard.CardTypes;Use CurrentTypes.HasType(card, type), or ContinuousEffectsService.EffectiveTypes(permanent)
 P:Majik.Core.Cards.Card.PrintedCardTypes;Use CurrentTypes.HasType(card, type); printed types are for copiable values only (CR 707.2)
-M:Majik.Core.Cards.Card.HasSubtype(Majik.Core.Cards.Types.CardSubtype);Use CurrentTypes.HasSubtype(card, subtype), or Permanent.GetEffectiveSubtypes()
-M:Majik.Core.Cards.ICard.HasSubtype(Majik.Core.Cards.Types.CardSubtype);Use CurrentTypes.HasSubtype(card, subtype), or Permanent.GetEffectiveSubtypes()
+M:Majik.Core.Cards.Card.HasSubtype(Majik.Core.Cards.Types.CardSubtype);Use CurrentTypes.HasSubtype(card, subtype) or Permanent.GetEffectiveSubtypes(); in a dies/leaves ability e.LkiHasSubtype (CR 603.10a)
+M:Majik.Core.Cards.ICard.HasSubtype(Majik.Core.Cards.Types.CardSubtype);Use CurrentTypes.HasSubtype(card, subtype) or Permanent.GetEffectiveSubtypes(); in a dies/leaves ability e.LkiHasSubtype (CR 603.10a)
 P:Majik.Core.Cards.Card.Subtypes;Use CurrentTypes.HasSubtype(card, subtype), or Permanent.GetEffectiveSubtypes()
 P:Majik.Core.Cards.ICard.Subtypes;Use CurrentTypes.HasSubtype(card, subtype), or Permanent.GetEffectiveSubtypes()
 P:Majik.Core.Cards.Card.PrintedSubtypes;Use CurrentTypes.HasSubtype(card, subtype); printed subtypes are for copiable values only (CR 707.2)
