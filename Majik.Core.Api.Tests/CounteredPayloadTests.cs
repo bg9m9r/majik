@@ -5,6 +5,7 @@ using Majik.Core.Cards;
 using Majik.Core.Domain.DomainEvents;
 using Majik.Core.Players;
 using Majik.Core.Zones;
+using Majik.TestSupport;
 using Xunit;
 using Spell = Majik.Core.Spells.Spell;
 
@@ -17,11 +18,12 @@ namespace Majik.Core.Api.Tests;
 /// </summary>
 public class CounteredPayloadTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     private Spell NewSpell(string name, Player owner) =>
-        new(new Instant(name, "U") { Owner = owner, Controller = owner, Zone = ZoneType.Stack }, owner);
+        new(_game.Place(owner, new Instant(name, "U") { Owner = owner, Controller = owner }, ZoneType.Stack), owner);
 
     [Fact]
     public void CounteredByASpell_NamesThatSpellsStackEntry()
@@ -59,7 +61,7 @@ public class CounteredPayloadTests
     {
         var goyf = new Creature("Tarmogoyf", "{1}{G}", 0, 1);
         goyf.SetOwner(_alice); goyf.SetController(_alice);
-        _alice.Zones.Library.AddCard(goyf); goyf.SetZone(ZoneType.Library);
+        _game.Place(_alice, goyf, ZoneType.Library);
         var wrapper = Majik.Core.Effects.ManifestEffect.Resolve(_alice)!;
         var ability = new ActivatedAbility(wrapper, _alice);
         var e = new SpellCounteredEvent(NewSpell("Lightning Bolt", _bob), _alice)
@@ -75,7 +77,7 @@ public class CounteredPayloadTests
     [Fact]
     public void ARemovedTriggerFiring_IsNamedByItsEntryId()
     {
-        var source = new Creature("Pinger", "R", 1, 1) { Owner = _bob, Controller = _bob, Zone = ZoneType.Battlefield };
+        var source = _game.Place(_bob, new Creature("Pinger", "R", 1, 1));
         var trigger = new TriggeredAbility(source, _bob, Triggers.OnEnterBattlefieldSelf(source));
         var entry = Guid.NewGuid();
         var e = new TriggeredAbilityCounteredEvent(trigger, TriggeredAbilityCounteredEvent.InterveningIfFailed) { EntryId = entry };

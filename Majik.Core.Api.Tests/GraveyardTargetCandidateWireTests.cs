@@ -8,6 +8,7 @@ using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Players;
 using Majik.Core.Zones;
+using Majik.TestSupport;
 using Xunit;
 
 namespace Majik.Core.Api.Tests;
@@ -25,7 +26,8 @@ public sealed class GraveyardTargetCandidateWireTests
     [Fact]
     public void TargetsPrompt_with_graveyard_card_rides_Candidates_unchanged()
     {
-        var alice = new Player("Alice", 20);
+        var game = new TestGame();
+        var alice = game.Alice;
 
         // A creature sitting in Alice's graveyard (Raise Dead "target creature
         // card in a graveyard"). It is an ICard, so it rides Candidates.
@@ -33,7 +35,7 @@ public sealed class GraveyardTargetCandidateWireTests
         {
             Owner = alice, Controller = alice,
         };
-        bear.SetZone(ZoneType.Graveyard);
+        game.Place(alice, bear, ZoneType.Graveyard);
 
         var lookup = new Dictionary<Guid, ICard> { [bear.InstanceId] = bear };
         var players = new Dictionary<Guid, Player> { [alice.Id] = alice };
@@ -47,7 +49,7 @@ public sealed class GraveyardTargetCandidateWireTests
             MinTargets: 1, MaxTargets: 1,
             LegalCandidates: new object[] { bear });
 
-        var stack = new Majik.Core.Stack.Stack(new Majik.Core.Events.EventBus());
+        var stack = game.Services.Stack;
         var ctx = new Majik.Core.Game.GameContext(
             alice, new[] { alice }, alice, 1,
             Majik.Core.StateMachine.StepStateType.PreCombatMain, stack);
@@ -72,13 +74,14 @@ public sealed class GraveyardTargetCandidateWireTests
     [Fact]
     public async Task TargetsPrompt_accepts_graveyard_card_instanceId_inbound()
     {
-        var alice = new Player("Alice", 20);
+        var game = new TestGame();
+        var alice = game.Alice;
 
         var bear = new Creature("Grizzly Bears", "1G", 2, 2)
         {
             Owner = alice, Controller = alice,
         };
-        bear.SetZone(ZoneType.Graveyard);
+        game.Place(alice, bear, ZoneType.Graveyard);
 
         var lookup = new Dictionary<Guid, ICard> { [bear.InstanceId] = bear };
         var players = new Dictionary<Guid, Player> { [alice.Id] = alice };
@@ -92,7 +95,7 @@ public sealed class GraveyardTargetCandidateWireTests
             MinTargets: 1, MaxTargets: 1,
             LegalCandidates: new object[] { bear });
 
-        var stack = new Majik.Core.Stack.Stack(new Majik.Core.Events.EventBus());
+        var stack = game.Services.Stack;
         var ctx = new Majik.Core.Game.GameContext(
             alice, new[] { alice }, alice, 1,
             Majik.Core.StateMachine.StepStateType.PreCombatMain, stack);

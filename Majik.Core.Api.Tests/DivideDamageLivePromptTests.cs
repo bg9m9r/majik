@@ -10,6 +10,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.StateMachine;
 using Majik.Core.Zones;
+using Majik.TestSupport;
 using Xunit;
 
 namespace Majik.Core.Api.Tests;
@@ -162,14 +163,15 @@ public sealed class DivideDamageLivePromptTests
         // The even-split remains the bot/disconnected default (the deferral's
         // explicit invariant): the base IPlayerAgent default does NOT raise a
         // numeric prompt. ScriptedAgent (bot) takes the interface default.
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
+        var game = new TestGame();
+        var alice = game.Alice;
+        var bob = game.Bob;
         var bear = BattlefieldBear(bob);
         var titan = InfernoTitanFactory.Create(alice);
 
         IPlayerAgent botAgent = new ScriptedAgent();
         var ctx = new GameContext(alice, new[] { alice, bob }, alice, 1,
-            StepStateType.PreCombatMain, new Majik.Core.Stack.Stack());
+            StepStateType.PreCombatMain, game.Services.Stack);
 
         var division = await DamageDivisionDefaults.PromptAsync(
             botAgent, ctx, titan, InfernoTitanFactory.DamageTotal, new object[] { bob, bear });
@@ -187,7 +189,7 @@ public sealed class DivideDamageLivePromptTests
         var bear = new Creature("Grizzly Bears", "{1}{G}", 2, 2);
         bear.SetOwner(controller);
         bear.SetController(controller);
-        ((ICard)bear).SetZone(ZoneType.Battlefield);
+        controller.Game!.Place(controller, bear, ZoneType.Battlefield);
         return bear;
     }
 }

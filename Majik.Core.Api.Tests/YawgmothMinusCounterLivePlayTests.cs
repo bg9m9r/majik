@@ -90,8 +90,7 @@ public sealed class YawgmothMinusCounterLivePlayTests
 
         var libraryCard = new Creature("Llanowar Elves", "{G}", 1, 1);
         libraryCard.SetOwner(alice);
-        alice.Zones.Library.AddCard(libraryCard);
-        libraryCard.SetZone(ZoneType.Library);
+        facade.Place(alice, libraryCard, ZoneType.Library);
 
         var ability = yawgmoth.Abilities.OfType<ActivatedAbility>().First();
         return (facade, yawgmoth, ability, fodder, victim,

@@ -7,6 +7,7 @@ using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Zones;
+using Majik.TestSupport;
 using Xunit;
 
 namespace Majik.Core.Api.Tests;
@@ -76,8 +77,9 @@ public class EventPayloadTests
     public void CardMovedEvent_MaskingMatrix_RevealsWhenEitherZoneIsPublic(
         ZoneType from, ZoneType to, bool opponentSeesCardName)
     {
-        var alice = new Player("Alice");
-        var bob = new Player("Bob");
+        var game = new TestGame();
+        var alice = game.Alice;
+        var bob = game.Bob;
         var card = new Card("Secret", "R");
         card.SetOwner(alice);
         var e = new CardMovedEvent(card, from, to);
@@ -114,7 +116,8 @@ public class EventPayloadTests
     [Fact]
     public void CardDrawnEvent_Owner_SeesCardIdentity()
     {
-        var alice = new Player("Alice");
+        var game = new TestGame();
+        var alice = game.Alice;
         var card = new Card("Lightning Bolt", "R");
         card.SetOwner(alice);
         var e = new CardDrawnEvent(card, alice);
@@ -132,8 +135,9 @@ public class EventPayloadTests
     {
         // Library → Hand: always both-hidden. Non-owner viewer sees only
         // the draw count signal — never the card name or instance id.
-        var alice = new Player("Alice");
-        var bob = new Player("Bob");
+        var game = new TestGame();
+        var alice = game.Alice;
+        var bob = game.Bob;
         var card = new Card("Lightning Bolt", "R");
         card.SetOwner(alice);
         var e = new CardDrawnEvent(card, alice);
@@ -149,7 +153,8 @@ public class EventPayloadTests
     [Fact]
     public void CardDrawnEvent_Spectator_SeesFullIdentity()
     {
-        var alice = new Player("Alice");
+        var game = new TestGame();
+        var alice = game.Alice;
         var card = new Card("Lightning Bolt", "R");
         card.SetOwner(alice);
         var e = new CardDrawnEvent(card, alice);
@@ -162,7 +167,8 @@ public class EventPayloadTests
     [Fact]
     public void RequiresPerViewerMasking_FlagsDrawAndHiddenMoves_NotPublicMoves()
     {
-        var alice = new Player("Alice");
+        var game = new TestGame();
+        var alice = game.Alice;
         var card = new Card("X", "");
         card.SetOwner(alice);
 
@@ -195,8 +201,9 @@ public class EventPayloadTests
         // A Hand→Battlefield move always touches a public zone → revealed
         // branch. The portal reducer applies the ETB in place from these
         // enriched fields instead of forcing a full GET /state.
-        var alice = new Player("Alice");
-        var bob = new Player("Bob");
+        var game = new TestGame();
+        var alice = game.Alice;
+        var bob = game.Bob;
         var bear = new Creature("Grizzly Bears", "1G", 2, 2) { Owner = alice };
         var e = new CardMovedEvent(bear, ZoneType.Hand, ZoneType.Battlefield);
 
@@ -222,7 +229,8 @@ public class EventPayloadTests
     {
         // Enriched ETB carries the live counter map (e.g. a creature that
         // enters with +1/+1 counters), matching the snapshot's Counters.
-        var alice = new Player("Alice");
+        var game = new TestGame();
+        var alice = game.Alice;
         var hydra = new Creature("Counter Hydra", "2GG", 0, 0) { Owner = alice };
         hydra.Counters.Add(Majik.Core.Counters.CounterType.PlusOnePlusOne, 3);
         var e = new CardMovedEvent(hydra, ZoneType.Hand, ZoneType.Battlefield);
@@ -238,7 +246,8 @@ public class EventPayloadTests
     {
         // CR 122.2 / 400.7 — a creature that dies with counters arrives in the
         // graveyard as a new object with none.
-        var alice = new Player("Alice");
+        var game = new TestGame();
+        var alice = game.Alice;
         var hydra = new Creature("Counter Hydra", "2GG", 0, 0) { Owner = alice };
         hydra.Counters.Add(Majik.Core.Counters.CounterType.PlusOnePlusOne, 3);
         var e = new CardMovedEvent(hydra, ZoneType.Battlefield, ZoneType.Graveyard);
@@ -255,16 +264,17 @@ public class EventPayloadTests
         // This is the parity guarantee the portal reducer relies on. We
         // compare against the public Snapshot zone path (the same shape a
         // GET /state returns).
-        var alice = new Player("Alice");
+        var game = new TestGame();
+        var alice = game.Alice;
         var bear = new Creature("Grizzly Bears", "1G", 2, 2) { Owner = alice };
-        alice.Zones.Battlefield.AddCard(bear);
+        game.Place(alice, bear);
 
         var e = new CardMovedEvent(bear, ZoneType.Hand, ZoneType.Battlefield);
         var eventPayload = EventPayloadBuilder.Build(e, viewer: null);
 
         var snapshot = StateSnapshotter.Snapshot(
             Guid.NewGuid(), 1, Majik.Core.StateMachine.StepStateType.PreCombatMain,
-            alice, new[] { alice }, new Majik.Core.Stack.Stack(new EventBus()));
+            alice, new[] { alice }, game.Services.Stack);
         var snap = snapshot.Players.Single(p => p.Id == alice.Id)
                            .Battlefield.Cards.Single(c => c.InstanceId == bear.InstanceId);
 
@@ -282,8 +292,9 @@ public class EventPayloadTests
         // so the opponent's variant must carry ONLY {ownerId, from, to,
         // hidden}. None of the enriched permanent fields (power, toughness,
         // tapped, abilities, counters, …) and no card identity may leak.
-        var alice = new Player("Alice");
-        var bob = new Player("Bob");
+        var game = new TestGame();
+        var alice = game.Alice;
+        var bob = game.Bob;
         var secret = new Creature("Tarmogoyf", "1G", 4, 5) { Owner = alice };
         secret.Counters.Add(Majik.Core.Counters.CounterType.PlusOnePlusOne, 2);
         var e = new CardMovedEvent(secret, ZoneType.Hand, ZoneType.Library);
@@ -312,13 +323,9 @@ public class EventPayloadTests
     [Fact]
     public void CounterAddedEvent_PayloadCarriesTargetTypeAmountController()
     {
-        var alice = new Player("Alice");
-        var creature = new Creature("Walking Ballista", "0", 0, 0)
-        {
-            Owner = alice,
-            Controller = alice,
-            Zone = ZoneType.Battlefield,
-        };
+        var game = new TestGame();
+        var alice = game.Alice;
+        var creature = game.Place(alice, new Creature("Walking Ballista", "0", 0, 0));
         var e = new CounterAddedEvent(creature, Majik.Core.Counters.CounterType.PlusOnePlusOne, 2);
 
         var payload = EventPayloadBuilder.Build(e);
@@ -333,13 +340,9 @@ public class EventPayloadTests
     public void CounterAddedEvent_NotPerViewerMasked()
     {
         // Counter placement on a battlefield permanent is public info.
-        var alice = new Player("Alice");
-        var creature = new Creature("Walking Ballista", "0", 0, 0)
-        {
-            Owner = alice,
-            Controller = alice,
-            Zone = ZoneType.Battlefield,
-        };
+        var game = new TestGame();
+        var alice = game.Alice;
+        var creature = game.Place(alice, new Creature("Walking Ballista", "0", 0, 0));
         var e = new CounterAddedEvent(creature, Majik.Core.Counters.CounterType.Charge, 1);
 
         EventPayloadBuilder.RequiresPerViewerMasking(e).Should().BeFalse();
@@ -350,13 +353,9 @@ public class EventPayloadTests
     [Fact]
     public void ContinuousEffectAddedEvent_PayloadCarriesSourceLayerAndDescription()
     {
-        var alice = new Player("Alice");
-        var source = new Creature("Goblin Chieftain", "1RR", 2, 2)
-        {
-            Owner = alice,
-            Controller = alice,
-            Zone = ZoneType.Battlefield,
-        };
+        var game = new TestGame();
+        var alice = game.Alice;
+        var source = game.Place(alice, new Creature("Goblin Chieftain", "1RR", 2, 2));
         var effect = new TestContinuousEffect(source);
         var e = new ContinuousEffectAddedEvent(effect);
 
@@ -371,13 +370,9 @@ public class EventPayloadTests
     [Fact]
     public void ContinuousEffectRemovedEvent_PayloadCarriesSourceLayerAndDescription()
     {
-        var alice = new Player("Alice");
-        var source = new Creature("Goblin Chieftain", "1RR", 2, 2)
-        {
-            Owner = alice,
-            Controller = alice,
-            Zone = ZoneType.Battlefield,
-        };
+        var game = new TestGame();
+        var alice = game.Alice;
+        var source = game.Place(alice, new Creature("Goblin Chieftain", "1RR", 2, 2));
         var effect = new TestContinuousEffect(source);
         var e = new ContinuousEffectRemovedEvent(effect);
 
@@ -429,7 +424,8 @@ public class EventPayloadTests
     [Fact]
     public void LifeChangedEvent_PayloadCarriesPreviousAndCurrent()
     {
-        var alice = new Player("Alice");
+        var game = new TestGame();
+        var alice = game.Alice;
         var e = new LifeChangedEvent(alice, 20, 17);
 
         var payload = EventPayloadBuilder.Build(e);
@@ -445,7 +441,8 @@ public class EventPayloadTests
         // Spell payload must carry enough for the frontend to append a
         // StackItem entry to its snapshot without refetching: stack id,
         // controller, kind discriminator + display description.
-        var alice = new Player("Alice");
+        var game = new TestGame();
+        var alice = game.Alice;
         var bolt = new Instant("Lightning Bolt", "R") { Owner = alice };
         var spell = new Majik.Core.Spells.Spell(bolt, alice);
         var e = new SpellCastEvent(spell);
@@ -466,7 +463,8 @@ public class EventPayloadTests
         // The payload `kind` + `description` strings must match
         // StateSnapshotter.SnapshotStackObject so the portal can patch
         // state.stack directly from the event delta.
-        var alice = new Player("Alice");
+        var game = new TestGame();
+        var alice = game.Alice;
         var bolt = new Instant("Bolt", "R") { Owner = alice };
         var spell = new Majik.Core.Spells.Spell(bolt, alice);
         var e = new StackObjectAddedEvent(spell);
@@ -482,7 +480,8 @@ public class EventPayloadTests
     [Fact]
     public void StackObjectResolvedEvent_SpellPayloadMirrorsStackObjectDto()
     {
-        var alice = new Player("Alice");
+        var game = new TestGame();
+        var alice = game.Alice;
         var bolt = new Instant("Bolt", "R") { Owner = alice };
         var spell = new Majik.Core.Spells.Spell(bolt, alice);
         var e = new StackObjectResolvedEvent(spell);
@@ -507,12 +506,9 @@ public class EventPayloadTests
         // mirror StateSnapshotter.SnapshotStackObject so the patched stack
         // item matches what a fresh /state fetch would return — otherwise
         // the portal's optimistic stack render diverges from the snapshot.
-        var alice = new Player("Alice");
-        var source = new Majik.Core.Cards.Creature("Dredger's Insight", "2U", 1, 3)
-        {
-            Owner = alice,
-            Zone = ZoneType.Battlefield,
-        };
+        var game = new TestGame();
+        var alice = game.Alice;
+        var source = game.Place(alice, new Majik.Core.Cards.Creature("Dredger's Insight", "2U", 1, 3));
         var ability = new Majik.Core.Abilities.TriggeredAbility(
             source,
             alice,
@@ -551,12 +547,8 @@ public class EventPayloadTests
         using var _ = facade.SubscribeEnvelopes(envelopes.Add);
 
         var alice = facade.Alice;
-        var source = new Creature("Dredger's Insight", "2U", 1, 3)
-        {
-            Owner = alice,
-            Zone = ZoneType.Battlefield,
-        };
-        alice.Zones.Battlefield.AddCard(source);
+        var source = new Creature("Dredger's Insight", "2U", 1, 3) { Owner = alice };
+        facade.Place(alice, source, ZoneType.Battlefield);
 
         var triggers = facade.Triggers;
         var priority = facade.Priority;
@@ -593,12 +585,9 @@ public class EventPayloadTests
         // description as the corresponding added event so the portal can
         // unconditionally remove the matching stack item by id without
         // having to re-classify the object.
-        var alice = new Player("Alice");
-        var source = new Majik.Core.Cards.Creature("Dredger's Insight", "2U", 1, 3)
-        {
-            Owner = alice,
-            Zone = ZoneType.Battlefield,
-        };
+        var game = new TestGame();
+        var alice = game.Alice;
+        var source = game.Place(alice, new Majik.Core.Cards.Creature("Dredger's Insight", "2U", 1, 3));
         var ability = new Majik.Core.Abilities.TriggeredAbility(
             source,
             alice,
@@ -620,7 +609,8 @@ public class EventPayloadTests
         // card briefly: cardId for animation continuity, cardName for the
         // tooltip, playerId so the right hand is highlighted, from so the
         // client can sanity-check the source zone, reason for UI affordance.
-        var bob = new Player("Bob");
+        var game = new TestGame();
+        var bob = game.Bob;
         var bolt = new Instant("Lightning Bolt", "R") { Owner = bob };
         var e = new CardRevealedEvent(bolt, bob, ZoneType.Hand, "Thoughtseize");
 
@@ -656,7 +646,7 @@ public class EventPayloadTests
     public void CombatDamageDealtEvent_PlayerTarget_PayloadFlagsPlayer()
     {
         var attacker = new Creature("Bear", "1G", 2, 2);
-        var victim = new Player("Victim");
+        var victim = new TestGame().Bob;
         var e = new CombatDamageDealtEvent(attacker, victim, 2);
 
         var payload = EventPayloadBuilder.Build(e);
@@ -671,7 +661,7 @@ public class EventPayloadTests
     [Fact]
     public void DamageDealtEvent_SpellDamage_SerializesSpellDamageType()
     {
-        var caster = new Player("Caster");
+        var caster = new TestGame().Alice;
         var target = new Creature("Victim", "1", 3, 3);
         var e = new DamageDealtEvent(
             sourceCard: null, sourcePlayer: caster,
@@ -697,7 +687,8 @@ public class EventPayloadTests
         // fell through to the empty-payload arm. ControllerId + SourceInstanceId
         // + SourceName give the portal enough to render the log entry and stack
         // annotation without refetching /state.
-        var alice = new Player("Alice");
+        var game = new TestGame();
+        var alice = game.Alice;
         var mire = new Land("Bloodstained Mire") { Owner = alice };
         var ability = new Majik.Core.Abilities.ActivatedAbility(source: mire, controller: alice);
         var e = new AbilityActivatedEvent(ability);
@@ -715,7 +706,8 @@ public class EventPayloadTests
         // A small number of abilities have non-card sources (e.g. player
         // abilities). The payload must still be well-formed with sentinel
         // values rather than throwing.
-        var alice = new Player("Alice");
+        var game = new TestGame();
+        var alice = game.Alice;
         var nonCardSource = new object();
         var ability = new Majik.Core.Abilities.ActivatedAbility(source: nonCardSource, controller: alice);
         var e = new AbilityActivatedEvent(ability);
@@ -745,7 +737,8 @@ public class EventPayloadTests
     [Fact]
     public void StepStartedEvent_PreCombatMain_EmitsPreCombatMain()
     {
-        var alice = new Player("Alice");
+        var game = new TestGame();
+        var alice = game.Alice;
         var e = new StepStartedEvent(Majik.Core.StateMachine.StepStateType.PreCombatMain, alice);
 
         var payload = EventPayloadBuilder.Build(e, viewer: null,
@@ -757,7 +750,8 @@ public class EventPayloadTests
     [Fact]
     public void StepStartedEvent_PostCombatMain_EmitsPostCombatMain_IndependentOfTurnState()
     {
-        var alice = new Player("Alice");
+        var game = new TestGame();
+        var alice = game.Alice;
         var e = new StepStartedEvent(Majik.Core.StateMachine.StepStateType.PostCombatMain, alice);
 
         // Turn-state deliberately left at PreCombatMain to prove the label is
@@ -771,7 +765,8 @@ public class EventPayloadTests
     [Fact]
     public void StepStartedEvent_NonMain_IgnoresTurnState()
     {
-        var alice = new Player("Alice");
+        var game = new TestGame();
+        var alice = game.Alice;
         var e = new StepStartedEvent(Majik.Core.StateMachine.StepStateType.Upkeep, alice);
 
         var payload = EventPayloadBuilder.Build(e, viewer: null,
@@ -785,7 +780,8 @@ public class EventPayloadTests
     {
         // Callers that don't supply a PhaseStateType now still get the
         // first-class label, since the phase value is authoritative.
-        var alice = new Player("Alice");
+        var game = new TestGame();
+        var alice = game.Alice;
         var e = new StepStartedEvent(Majik.Core.StateMachine.StepStateType.PreCombatMain, alice);
 
         var payload = EventPayloadBuilder.Build(e);
@@ -829,7 +825,8 @@ public class EventPayloadTests
         var facade = GameFacade.Create("Alice", "Bob", Array.Empty<ICard>(), Array.Empty<ICard>());
         var envelopes = new List<Majik.Core.Api.Dtos.EventEnvelope>();
         using var _ = facade.SubscribeEnvelopes(envelopes.Add);
-        var bolt = new Instant("Lightning Bolt", "{R}") { Owner = facade.Alice, Zone = ZoneType.Hand };
+        var bolt = new Instant("Lightning Bolt", "{R}") { Owner = facade.Alice };
+        facade.Place(facade.Alice, bolt, ZoneType.Hand);
 
         facade.EventBus.Publish(new CardDrawnEvent(bolt, facade.Alice));
 

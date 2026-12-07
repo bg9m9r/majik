@@ -8,6 +8,7 @@ using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
+using Majik.TestSupport;
 using Xunit;
 
 namespace Majik.Core.Api.Tests;
@@ -97,10 +98,9 @@ public class BadgermoleCubProdPathTests
             .Single(t => t.TargetRequests.Count > 0);
         var req = etb.TargetRequests[0];
 
-        var stack = new Majik.Core.Stack.Stack(new Majik.Core.Events.EventBus());
         var ctx = new Majik.Core.Game.GameContext(
             alice, new[] { alice, bob }, alice, 1,
-            Majik.Core.StateMachine.StepStateType.PreCombatMain, stack);
+            Majik.Core.StateMachine.StepStateType.PreCombatMain, facade.LiveStack);
 
         var candidates = req.ResolveCandidates(ctx);
 
@@ -140,10 +140,9 @@ public class BadgermoleCubProdPathTests
             .Single(t => t.TargetRequests.Count > 0);
         var req = etb.TargetRequests[0];
 
-        var stack = new Majik.Core.Stack.Stack(new Majik.Core.Events.EventBus());
         var ctx = new Majik.Core.Game.GameContext(
             alice, new[] { alice, bob }, alice, 1,
-            Majik.Core.StateMachine.StepStateType.PreCombatMain, stack);
+            Majik.Core.StateMachine.StepStateType.PreCombatMain, facade.LiveStack);
 
         var candidates = req.ResolveCandidates(ctx);
 
@@ -165,9 +164,7 @@ public class BadgermoleCubProdPathTests
         var dryad = MoveToBattlefieldAny(alice, alice, "Dryad Arbor");
 
         var cub = BuildCubThroughProd(facade);
-        ((Card)cub).SetController(alice);
-        ((Card)cub).SetZone(ZoneType.Battlefield);
-        alice.Zones.Battlefield.AddCard(cub);
+        facade.Place(alice, cub, ZoneType.Battlefield);
 
         var etb = cub.Abilities.OfType<TriggeredAbility>()
             .Single(t => t.TargetRequests.Count > 0);
@@ -194,9 +191,7 @@ public class BadgermoleCubProdPathTests
 
         var cub = BuildCubThroughProd(facade);
         // Mirror the live battlefield: the cub itself is on the battlefield.
-        ((Card)cub).SetController(alice);
-        ((Card)cub).SetZone(ZoneType.Battlefield);
-        alice.Zones.Battlefield.AddCard(cub);
+        facade.Place(alice, cub, ZoneType.Battlefield);
 
         var etb = cub.Abilities.OfType<TriggeredAbility>()
             .Single(t => t.TargetRequests.Count > 0);
@@ -240,13 +235,12 @@ public class BadgermoleCubProdPathTests
     [Fact]
     public async Task RemoteAgent_RejectsIllegalTarget_NotInOfferedPool_PromptStaysPending()
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
+        var game = new TestGame();
+        var alice = game.Alice;
+        var bob = game.Bob;
 
-        var myLand = new Land("Forest") { Owner = alice, Controller = alice, Zone = ZoneType.Battlefield };
-        var oppLand = new Land("Forest") { Owner = bob, Controller = bob, Zone = ZoneType.Battlefield };
-        alice.Zones.Battlefield.AddCard(myLand);
-        bob.Zones.Battlefield.AddCard(oppLand);
+        var myLand = game.Place(alice, new Land("Forest"));
+        var oppLand = game.Place(bob, new Land("Forest"));
 
         var lookup = new Dictionary<Guid, ICard> { [myLand.InstanceId] = myLand, [oppLand.InstanceId] = oppLand };
         var agent = new RemoteAgent(alice, id => lookup.GetValueOrDefault(id));
@@ -258,10 +252,7 @@ public class BadgermoleCubProdPathTests
             LegalCandidates: new object[] { myLand },
             Intent: Majik.Core.Cards.BotIntent.None);
 
-        var stack = new Majik.Core.Stack.Stack(new Majik.Core.Events.EventBus());
-        var ctx = new Majik.Core.Game.GameContext(
-            alice, new[] { alice, bob }, alice, 1,
-            Majik.Core.StateMachine.StepStateType.PreCombatMain, stack);
+        var ctx = game.Context(alice);
 
         var task = agent.ChooseTargetsAsync(ctx, req);
 
@@ -281,11 +272,11 @@ public class BadgermoleCubProdPathTests
     [Fact]
     public async Task RemoteAgent_KeepsLegalTarget_InOfferedPool()
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
+        var game = new TestGame();
+        var alice = game.Alice;
+        var bob = game.Bob;
 
-        var myLand = new Land("Forest") { Owner = alice, Controller = alice, Zone = ZoneType.Battlefield };
-        alice.Zones.Battlefield.AddCard(myLand);
+        var myLand = game.Place(alice, new Land("Forest"));
 
         var lookup = new Dictionary<Guid, ICard> { [myLand.InstanceId] = myLand };
         var agent = new RemoteAgent(alice, id => lookup.GetValueOrDefault(id));
@@ -296,10 +287,7 @@ public class BadgermoleCubProdPathTests
             LegalCandidates: new object[] { myLand },
             Intent: Majik.Core.Cards.BotIntent.None);
 
-        var stack = new Majik.Core.Stack.Stack(new Majik.Core.Events.EventBus());
-        var ctx = new Majik.Core.Game.GameContext(
-            alice, new[] { alice, bob }, alice, 1,
-            Majik.Core.StateMachine.StepStateType.PreCombatMain, stack);
+        var ctx = game.Context(alice);
 
         var task = agent.ChooseTargetsAsync(ctx, req);
         agent.Submit(new Majik.Core.Api.Commands.ChooseTargetsCommand(
@@ -313,11 +301,11 @@ public class BadgermoleCubProdPathTests
     [Fact]
     public async Task RemoteAgent_ShipsCandidatePayload_ForRestrictedTargetPrompt()
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
+        var game = new TestGame();
+        var alice = game.Alice;
+        var bob = game.Bob;
 
-        var myLand = new Land("Forest") { Owner = alice, Controller = alice, Zone = ZoneType.Battlefield };
-        alice.Zones.Battlefield.AddCard(myLand);
+        var myLand = game.Place(alice, new Land("Forest"));
 
         var agent = new RemoteAgent(alice, _ => myLand);
         PromptPayload? payloadAtPromptTime = null;
@@ -329,10 +317,7 @@ public class BadgermoleCubProdPathTests
             LegalCandidates: new object[] { myLand },
             Intent: Majik.Core.Cards.BotIntent.None);
 
-        var stack = new Majik.Core.Stack.Stack(new Majik.Core.Events.EventBus());
-        var ctx = new Majik.Core.Game.GameContext(
-            alice, new[] { alice, bob }, alice, 1,
-            Majik.Core.StateMachine.StepStateType.PreCombatMain, stack);
+        var ctx = game.Context(alice);
 
         var task = agent.ChooseTargetsAsync(ctx, req);
 
@@ -350,10 +335,7 @@ public class BadgermoleCubProdPathTests
     {
         var lib = owner.Zones.GetZone(ZoneType.Library);
         var land = (Land)lib.GetCards().First(c => c.Name == name);
-        lib.RemoveCard(land);
-        land.SetController(controller);
-        land.SetZone(ZoneType.Battlefield);
-        controller.Zones.Battlefield.AddCard(land);
+        controller.Game!.Place(controller, land, ZoneType.Battlefield);
         return land;
     }
 
@@ -365,10 +347,7 @@ public class BadgermoleCubProdPathTests
     {
         var lib = owner.Zones.GetZone(ZoneType.Library);
         var perm = (Permanent)lib.GetCards().First(c => c.Name == name);
-        lib.RemoveCard(perm);
-        perm.SetController(controller);
-        perm.SetZone(ZoneType.Battlefield);
-        controller.Zones.Battlefield.AddCard(perm);
+        controller.Game!.Place(controller, perm, ZoneType.Battlefield);
         return perm;
     }
 }

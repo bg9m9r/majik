@@ -8,6 +8,7 @@ using Majik.Core.Domain.DomainEvents;
 using Majik.Core.Game;
 using Majik.Core.Players.Agents;
 using Majik.Core.Random;
+using Majik.Core.Zones;
 using Xunit;
 
 namespace Majik.Core.Api.Tests;
@@ -151,7 +152,7 @@ public sealed class PriorityPlayerIdTests
         var facade = GameFacade.Create("Alice", "Bob", deck, deck.ToList());
         var source = new Creature("Pinger", "{R}", 1, 1);
         source.SetOwner(facade.Bob); source.SetController(facade.Bob);
-        facade.Bob.Zones.Battlefield.AddCard(source); source.SetZone(Majik.Core.Zones.ZoneType.Battlefield);
+        facade.Place(facade.Bob, source, ZoneType.Battlefield);
         var trigger = new Majik.Core.Abilities.TriggeredAbility(source, facade.Bob,
             Majik.Core.Abilities.Triggers.OnEnterBattlefieldSelf(source),
             targetRequests: new[] { new TargetRequest("target player", 1, 1, new object[] { facade.Alice, facade.Bob }) });

@@ -3,6 +3,7 @@ using Majik.Core.Api;
 using Majik.Core.Api.Commands;
 using Majik.Core.Api.Dtos;
 using Majik.Core.Cards;
+using Majik.Core.Zones;
 using Xunit;
 
 namespace Majik.Core.Api.Tests;
@@ -28,7 +29,7 @@ public class PromptFanOutTests
         var facade = GameFacade.Create("Alice", "Bob", deck, deck.Select(_ => (ICard)new Land("Mountain")).ToList());
         var land = new Land("Forest");
         land.SetOwner(facade.Alice); land.SetController(facade.Alice);
-        facade.Alice.Zones.Hand.AddCard(land); land.SetZone(Majik.Core.Zones.ZoneType.Hand);
+        facade.Place(facade.Alice, land, ZoneType.Hand);
         var alice = Seat(facade, "_aliceAgent");
 
         var answered = 0;

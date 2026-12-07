@@ -11,6 +11,7 @@ using Majik.Core.Players;
 using Majik.Core.Targeting;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
+using Majik.TestSupport;
 using Xunit;
 using Spell = Majik.Core.Spells.Spell;
 
@@ -25,13 +26,14 @@ namespace Majik.Core.Api.Tests;
 /// </summary>
 public class EventPayloadLongTailTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     private T Put<T>(T card, Player owner, ZoneType zone) where T : Card
     {
         card.SetOwner(owner); card.SetController(owner);
-        owner.Zones.GetZone(zone).AddCard(card); card.SetZone(zone);
+        _game.Place(owner, card, zone);
         return card;
     }
 

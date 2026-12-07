@@ -6,6 +6,7 @@ using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Players;
 using Majik.Core.Zones;
+using Majik.TestSupport;
 using Xunit;
 
 namespace Majik.Core.Api.Tests;
@@ -40,8 +41,9 @@ public class SpellDefinitionResolverWiringTests
         });
 
         var bolt = new Instant("Lightning Bolt", "{R}");
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
+        var game = new TestGame();
+        var alice = game.Alice;
+        var bob = game.Bob;
         bolt.SetOwner(alice);
 
         var facade = GameFacade.Create(
@@ -64,7 +66,8 @@ public class SpellDefinitionResolverWiringTests
         // so TurnDriver.DispatchCast falls through to its non-permanent skip
         // branch exactly as it did before this change.
         var bolt = new Instant("Lightning Bolt", "{R}");
-        var alice = new Player("Alice", 20);
+        var game = new TestGame();
+        var alice = game.Alice;
         bolt.SetOwner(alice);
 
         var facade = GameFacade.Create(

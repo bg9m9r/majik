@@ -45,17 +45,14 @@ public class CounterFactoriesInAGameTests
             foreach (var name in hand)
             {
                 var built = p.Zones.Library.GetCards().First(c => c.Name == name);
-                p.Zones.Library.RemoveCard(built);
-                p.Zones.Hand.AddCard(built);
-                built.SetZone(ZoneType.Hand);
+                facade.Place(p, built, ZoneType.Hand);
             }
             foreach (var sub in lands)
             {
                 var land = new Land(sub.ToString(), supertypes: new[] { CardSupertype.Basic }, subtypes: new[] { sub });
                 land.SetOwner(p); land.ChangeController(p);
-                land.SetZone(ZoneType.Battlefield);
                 OracleManaBinder.BindBasicLandMana(land, p);
-                p.Zones.Battlefield.AddCard(land);
+                facade.Place(p, land, ZoneType.Battlefield);
             }
         }
         Seat(facade.Alice, aliceHand, aliceLands);

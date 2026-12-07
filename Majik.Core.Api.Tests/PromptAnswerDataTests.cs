@@ -41,9 +41,7 @@ public class PromptAnswerDataTests
     {
         card.SetOwner(Alice);
         card.SetController(Alice);
-        if (zone == ZoneType.Hand) Alice.Zones.Hand.AddCard(card);
-        else Alice.Zones.Battlefield.AddCard(card);
-        card.SetZone(zone);
+        _facade.Place(Alice, card, zone);
         return card;
     }
 

@@ -208,7 +208,6 @@ public partial class FactorySpellsInAGameTests
                     ?? p.Zones.Hand.GetCards().First(x => (x.Name == name || Majik.Core.Game.SplitCards.PrintedName(x) == name));
                 p.Zones.GetZone(c.Zone).RemoveCard(c);
                 library.InsertCardAt(0, c);
-                c.SetZone(ZoneType.Library);
                 placed.Add(c);
             }
         }
@@ -848,8 +847,7 @@ public partial class FactorySpellsInAGameTests
         }).ToList();
         var sphinx = new Creature("Quad Pip Sphinx", "{W}{W}{U}{U}", 4, 4);
         sphinx.SetOwner(t.Alice); sphinx.SetController(t.Alice);
-        sphinx.SetZone(ZoneType.Hand);
-        t.Alice.Zones.Hand.AddCard(sphinx);
+        t.Facade.Place(t.Alice, sphinx, ZoneType.Hand);
 
         var cast = new Step(true, "Quad Pip Sphinx", () => true) { Expected = false };
         HashSet<Step> done;

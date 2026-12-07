@@ -11,6 +11,7 @@ using Majik.Core.Players;
 using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
+using Majik.TestSupport;
 using Xunit;
 
 namespace Majik.Core.Api.Tests;
@@ -25,15 +26,10 @@ namespace Majik.Core.Api.Tests;
 /// </summary>
 public class PriorityLegalActionsTests
 {
-    private readonly EventBus _bus = new();
-    private readonly Majik.Core.Stack.Stack _stack;
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
-
-    public PriorityLegalActionsTests()
-    {
-        _stack = new Majik.Core.Stack.Stack(_bus);
-    }
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
+    private Majik.Core.Stack.Stack _stack => _game.Services.Stack;
 
     private GameContext Ctx(Player active, StepStateType phase, bool landPlayAvailable) =>
         new(_alice, new[] { _alice, _bob }, activePlayer: active,
@@ -43,8 +39,7 @@ public class PriorityLegalActionsTests
     {
         card.SetOwner(_alice);
         card.SetController(_alice);
-        _alice.Zones.Hand.AddCard(card);
-        card.SetZone(ZoneType.Hand);
+        _game.Place(_alice, card, ZoneType.Hand);
         return card;
     }
 
@@ -52,8 +47,7 @@ public class PriorityLegalActionsTests
     {
         permanent.SetOwner(_alice);
         permanent.SetController(_alice);
-        _alice.Zones.Battlefield.AddCard(permanent);
-        permanent.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, permanent);
         return permanent;
     }
 
@@ -441,8 +435,7 @@ public class PriorityLegalActionsTests
     {
         card.SetOwner(player);
         card.SetController(player);
-        card.SetZone(ZoneType.Hand);
-        player.Zones.Hand.AddCard(card);
+        player.Game!.Place(player, card, ZoneType.Hand);
         return card;
     }
 

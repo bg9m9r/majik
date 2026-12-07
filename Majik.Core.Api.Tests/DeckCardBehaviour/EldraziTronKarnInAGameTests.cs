@@ -242,9 +242,7 @@ public sealed class EldraziTronKarnInAGameTests
         var t = LiveTable.Create(new Seat(Battlefield: ["Karn, the Great Creator"], Graveyard: ["Mind Stone"]), new Seat());
         var karn = (Planeswalker)t.In(t.Alice, ZoneType.Battlefield, "Karn, the Great Creator");
         var stone = t.In(t.Alice, ZoneType.Graveyard, "Mind Stone");
-        t.Alice.Zones.Graveyard.RemoveCard(stone);
-        t.Alice.Zones.Exile.AddCard(stone);
-        stone.SetZone(ZoneType.Exile);
+        t.Facade.Place(t.Alice, stone, ZoneType.Exile);
         await t.RunAsync(t.InMain(() => Loyalty(karn, -2)));
         t.Problems.Should().BeEmpty();
         stone.Zone.Should().Be(ZoneType.Hand, "CR 400.11b: a face-up artifact card the controller owns in exile");
@@ -359,9 +357,7 @@ public sealed class EldraziTronKarnInAGameTests
     private static ICard Exile(LiveTable t, Player owner, string name)
     {
         var card = t.In(owner, ZoneType.Graveyard, name);
-        owner.Zones.Graveyard.RemoveCard(card);
-        owner.Zones.Exile.AddCard(card);
-        card.SetZone(ZoneType.Exile);
+        t.Facade.Place(owner, card, ZoneType.Exile);
         return card;
     }
 

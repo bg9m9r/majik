@@ -9,6 +9,7 @@ using Majik.Core.Random;
 using Majik.Core.Simulation;
 using Majik.Core.StateMachine;
 using Majik.Core.Zones;
+using Majik.TestSupport;
 using Xunit;
 
 namespace Majik.Core.Api.Tests.Simulation;
@@ -27,7 +28,8 @@ public sealed class SandboxDeterminismTests
         // Build the board once, outside Run(), so both runs clone from the same
         // original objects. Cloning is non-mutating, so run-1 leaves the
         // originals byte-identical for run-2.
-        var (alice, bob) = BuildBoard();
+        var game = new TestGame();
+        var (alice, bob) = BuildBoard(game);
 
         async Task<string> Run(int seed)
         {
@@ -43,11 +45,11 @@ public sealed class SandboxDeterminismTests
 
             var s = sandbox.State;
             // Need a Stack for StateSnapshotter (it may be empty post-sim since the
-            // sandbox used its own internal stack). Supply a fresh empty stack so
+            // sandbox used its own internal stack). Supply an empty stack so
             // the snapshot call is valid. The interesting determinism surface is the
             // player/zone state, not the stack contents (which are always empty
             // mid-cleanup after the bot passes all priority).
-            var emptyStack = new Majik.Core.Stack.Stack();
+            var emptyStack = game.Services.Stack;
 
             var dto = StateSnapshotter.Snapshot(
                 gameId: Guid.Empty,
@@ -73,41 +75,31 @@ public sealed class SandboxDeterminismTests
     /// empty library. All cards are set up on the battlefield or in the library
     /// outside Run() so both clone runs start from identical state.
     /// </summary>
-    private static (Player alice, Player bob) BuildBoard()
+    private static (Player alice, Player bob) BuildBoard(TestGame game)
     {
-        var alice = new Player("Alice", 20);
-        var bob   = new Player("Bob",   20);
+        var alice = game.Alice;
+        var bob   = game.Bob;
 
         // Put lands on the battlefield so the bot can untap them.
         for (var i = 0; i < 3; i++)
         {
-            var forest = new Land("Forest");
-            forest.ChangeOwner(alice);
-            forest.ChangeController(alice);
-            alice.Zones.Battlefield.AddCard(forest);
+            game.Place(alice, new Land("Forest"));
         }
 
         for (var i = 0; i < 3; i++)
         {
-            var mountain = new Land("Mountain");
-            mountain.ChangeOwner(bob);
-            mountain.ChangeController(bob);
-            bob.Zones.Battlefield.AddCard(mountain);
+            game.Place(bob, new Land("Mountain"));
         }
 
         // Small libraries so there is no empty-library loss during 5 turns.
         for (var i = 0; i < 15; i++)
         {
-            var card = new Land("Forest");
-            card.ChangeOwner(alice);
-            alice.Zones.Library.AddCard(card);
+            game.Place(alice, new Land("Forest"), ZoneType.Library);
         }
 
         for (var i = 0; i < 15; i++)
         {
-            var card = new Land("Mountain");
-            card.ChangeOwner(bob);
-            bob.Zones.Library.AddCard(card);
+            game.Place(bob, new Land("Mountain"), ZoneType.Library);
         }
 
         return (alice, bob);

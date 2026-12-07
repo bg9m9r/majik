@@ -142,8 +142,7 @@ public class SnapshotReplayTests
 
         await facade.StartFullGameAsync(
             maxTurns: 2,
-            rng: new GameRandom(Seed),
-            logicalClock: new LogicalClock());
+            rng: new GameRandom(Seed));
 
         var game = facade.FullGameTask!;
 
@@ -234,9 +233,7 @@ public class SnapshotReplayTests
         var land = new Land(name);
         land.Owner = p;
         land.Controller = p;
-        p.Zones.Battlefield.AddCard(land);
-        land.SetZone(ZoneType.Battlefield);
-        land.MarkEnteredBattlefield();
+        p.Game!.Place(p, land, ZoneType.Battlefield);
     }
 
     private static Creature SeedBattlefieldCreature(
@@ -245,10 +242,7 @@ public class SnapshotReplayTests
         var supertypes = legendary ? new[] { CardSupertype.Legendary } : null;
         var c = new Creature(name, "1", power, toughness, supertypes: supertypes)
         { Owner = p, Controller = p };
-        p.Zones.Battlefield.AddCard(c);
-        c.SetZone(ZoneType.Battlefield);
-        c.MarkEnteredBattlefield();
-        c.ClearSummoningSickness();
+        p.Game!.Place(p, c, ZoneType.Battlefield);
         return c;
     }
 

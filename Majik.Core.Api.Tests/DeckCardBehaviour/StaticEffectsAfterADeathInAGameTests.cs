@@ -200,9 +200,7 @@ public class StaticEffectsAfterADeathInAGameTests
         var clonedDrc = (Creature)clone.CardMap[drc.InstanceId];
         var clonedThopter = clone.CardMap[thopter.InstanceId];
         var clonedAlice = clone.PlayerMap[t.Alice];
-        clonedAlice.Zones.Library.RemoveCard(clonedThopter);
-        clonedAlice.Zones.Graveyard.AddCard(clonedThopter);
-        clonedThopter.SetZone(ZoneType.Graveyard);
+        clonedAlice.Game!.Place(clonedAlice, clonedThopter, ZoneType.Graveyard);
 
         clonedDrc.GetPower().Should().Be(3, "the clone kept the static ability whose condition was false");
         clonedDrc.HasEffectiveKeyword("Flying").Should().BeTrue();

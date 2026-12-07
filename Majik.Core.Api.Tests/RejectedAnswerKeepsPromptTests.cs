@@ -10,6 +10,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
+using Majik.TestSupport;
 using Xunit;
 
 namespace Majik.Core.Api.Tests;
@@ -27,8 +28,9 @@ namespace Majik.Core.Api.Tests;
 /// </summary>
 public class RejectedAnswerKeepsPromptTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
     private readonly Dictionary<Guid, ICard> _cards = new();
     private readonly RemoteAgent _agent;
     private int _promptsRaised;
@@ -43,19 +45,13 @@ public class RejectedAnswerKeepsPromptTests
     }
 
     private GameContext Ctx() =>
-        new(_alice, new[] { _alice, _bob }, _alice, 2, StepStateType.PreCombatMain, new Majik.Core.Stack.Stack());
+        new(_alice, new[] { _alice, _bob }, _alice, 2, StepStateType.PreCombatMain, _game.Services.Stack);
 
     private T Put<T>(T card, Player owner, ZoneType zone) where T : Card
     {
         card.SetOwner(owner);
         card.SetController(owner);
-        switch (zone)
-        {
-            case ZoneType.Hand: owner.Zones.Hand.AddCard(card); break;
-            case ZoneType.Battlefield: owner.Zones.Battlefield.AddCard(card); break;
-            case ZoneType.Library: owner.Zones.Library.AddCard(card); break;
-        }
-        card.SetZone(zone);
+        _game.Place(owner, card, zone);
         _cards[card.InstanceId] = card;
         return card;
     }

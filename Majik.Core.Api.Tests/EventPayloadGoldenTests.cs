@@ -6,6 +6,7 @@ using Majik.Core.Domain.DomainEvents;
 using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Zones;
+using Majik.TestSupport;
 using Xunit;
 
 namespace Majik.Core.Api.Tests;
@@ -26,7 +27,8 @@ public class EventPayloadGoldenTests
     [Fact]
     public void LifeChangedPayload_Golden()
     {
-        var alice = new Player("Alice");
+        var game = new TestGame();
+        var alice = game.Alice;
         var payload = EventPayloadBuilder.Build(new LifeChangedEvent(alice, 20, 17));
 
         Keys(payload).Should().BeEquivalentTo(new[] { "playerId", "previous", "current" });
@@ -38,7 +40,8 @@ public class EventPayloadGoldenTests
     [Fact]
     public void CardRevealedPayload_Golden()
     {
-        var alice = new Player("Alice");
+        var game = new TestGame();
+        var alice = game.Alice;
         var card = new Card("Lightning Bolt", "R") { Owner = alice };
         var payload = EventPayloadBuilder.Build(
             new CardRevealedEvent(card, alice, ZoneType.Hand, "reveal-effect"));
@@ -55,9 +58,10 @@ public class EventPayloadGoldenTests
     [Fact]
     public void CardRevealedPayload_ALook_IsMaskedForAnyoneButItsViewerAndTheOwner()
     {
-        var alice = new Player("Alice");
-        var bob = new Player("Bob");
-        var carol = new Player("Carol");
+        var game = new TestGame(carol: new());
+        var alice = game.Alice;
+        var bob = game.Bob;
+        var carol = game.Carol;
         var card = new Card("Lightning Bolt", "R") { Owner = bob };
         var look = new CardRevealedEvent(card, bob, ZoneType.Hand, "look", new[] { alice });
 
@@ -78,7 +82,8 @@ public class EventPayloadGoldenTests
     [Fact]
     public void StepStartedPayload_Golden()
     {
-        var alice = new Player("Alice");
+        var game = new TestGame();
+        var alice = game.Alice;
         var payload = EventPayloadBuilder.Build(
             new StepStartedEvent(Majik.Core.StateMachine.StepStateType.Upkeep, alice));
 
@@ -113,7 +118,8 @@ public class EventPayloadGoldenTests
     [Fact]
     public void TurnStartedPayload_Golden()
     {
-        var alice = new Player("Alice");
+        var game = new TestGame();
+        var alice = game.Alice;
         var payload = EventPayloadBuilder.Build(new TurnStartedEvent(alice, 3));
 
         Keys(payload).Should().BeEquivalentTo(new[] { "playerId", "turn" });
@@ -124,7 +130,8 @@ public class EventPayloadGoldenTests
     [Fact]
     public void TurnEndedPayload_Golden()
     {
-        var alice = new Player("Alice");
+        var game = new TestGame();
+        var alice = game.Alice;
         var payload = EventPayloadBuilder.Build(new TurnEndedEvent(alice, 3));
 
         Keys(payload).Should().BeEquivalentTo(new[] { "playerId", "turn" });
@@ -143,7 +150,8 @@ public class EventPayloadGoldenTests
     [Fact]
     public void PlayerLostPayload_Golden()
     {
-        var alice = new Player("Alice");
+        var game = new TestGame();
+        var alice = game.Alice;
         var payload = EventPayloadBuilder.Build(new PlayerLostEvent(alice));
 
         Keys(payload).Should().BeEquivalentTo(new[] { "playerId" });
@@ -153,7 +161,8 @@ public class EventPayloadGoldenTests
     [Fact]
     public void StackObjectPayload_SpellCast_Golden()
     {
-        var alice = new Player("Alice");
+        var game = new TestGame();
+        var alice = game.Alice;
         var bolt = new Instant("Lightning Bolt", "R") { Owner = alice };
         var spell = new Majik.Core.Spells.Spell(bolt, alice);
         var payload = EventPayloadBuilder.Build(new SpellCastEvent(spell));
@@ -172,7 +181,8 @@ public class EventPayloadGoldenTests
     {
         // StackObjectAdded/Resolved deliberately omit card identity even for
         // a spell — the null CardId/CardName drop out (legacy wire parity).
-        var alice = new Player("Alice");
+        var game = new TestGame();
+        var alice = game.Alice;
         var bolt = new Instant("Bolt", "R") { Owner = alice };
         var spell = new Majik.Core.Spells.Spell(bolt, alice);
         var payload = EventPayloadBuilder.Build(new StackObjectAddedEvent(spell));
@@ -186,8 +196,9 @@ public class EventPayloadGoldenTests
     [Fact]
     public void DamageDealtPayload_Golden()
     {
-        var caster = new Player("Caster");
-        var victim = new Player("Victim");
+        var game = new TestGame();
+        var caster = game.Alice;
+        var victim = game.Bob;
         var e = new DamageDealtEvent(
             sourceCard: null, sourcePlayer: caster,
             targetCard: null, targetPlayer: victim,
@@ -209,13 +220,9 @@ public class EventPayloadGoldenTests
     [Fact]
     public void CounterAddedPayload_Golden()
     {
-        var alice = new Player("Alice");
-        var bear = new Creature("Grizzly Bears", "1G", 2, 2)
-        {
-            Owner = alice,
-            Controller = alice,
-            Zone = ZoneType.Battlefield,
-        };
+        var game = new TestGame();
+        var alice = game.Alice;
+        var bear = game.Place(alice, new Creature("Grizzly Bears", "1G", 2, 2));
         var e = new CounterAddedEvent(bear, Majik.Core.Counters.CounterType.PlusOnePlusOne, 2);
         var payload = EventPayloadBuilder.Build(e);
 
@@ -233,8 +240,9 @@ public class EventPayloadGoldenTests
     [Fact]
     public void CardMovedPayload_MaskedGolden_ExactlyFourKeys()
     {
-        var alice = new Player("Alice");
-        var bob = new Player("Bob");
+        var game = new TestGame();
+        var alice = game.Alice;
+        var bob = game.Bob;
         var card = new Creature("Tarmogoyf", "1G", 4, 5) { Owner = alice };
         var payload = EventPayloadBuilder.Build(
             new CardMovedEvent(card, ZoneType.Hand, ZoneType.Library), bob);
@@ -246,7 +254,8 @@ public class EventPayloadGoldenTests
     [Fact]
     public void CardMovedPayload_RevealedGolden_NoHiddenKey()
     {
-        var alice = new Player("Alice");
+        var game = new TestGame();
+        var alice = game.Alice;
         var bear = new Creature("Grizzly Bears", "1G", 2, 2) { Owner = alice };
         var payload = EventPayloadBuilder.Build(
             new CardMovedEvent(bear, ZoneType.Hand, ZoneType.Battlefield), viewer: null);
@@ -265,7 +274,8 @@ public class EventPayloadGoldenTests
     {
         // A non-creature (no P/T) revealed move drops power/toughness via
         // null-omitting serialization — the portal reads them defensively.
-        var alice = new Player("Alice");
+        var game = new TestGame();
+        var alice = game.Alice;
         var land = new Card("Forest", "") { Owner = alice };
         var payload = EventPayloadBuilder.Build(
             new CardMovedEvent(land, ZoneType.Hand, ZoneType.Graveyard), viewer: null);
@@ -278,8 +288,9 @@ public class EventPayloadGoldenTests
     [Fact]
     public void CardDrawnPayload_MaskedGolden_ExactlyTwoKeys()
     {
-        var alice = new Player("Alice");
-        var bob = new Player("Bob");
+        var game = new TestGame();
+        var alice = game.Alice;
+        var bob = game.Bob;
         var card = new Card("Island", "") { Owner = alice };
         var payload = EventPayloadBuilder.Build(new CardDrawnEvent(card, alice), bob);
 
@@ -290,7 +301,8 @@ public class EventPayloadGoldenTests
     [Fact]
     public void CardDrawnPayload_RevealedGolden_NoHiddenKey()
     {
-        var alice = new Player("Alice");
+        var game = new TestGame();
+        var alice = game.Alice;
         var card = new Card("Lightning Bolt", "R") { Owner = alice };
         var payload = EventPayloadBuilder.Build(new CardDrawnEvent(card, alice), viewer: null);
 

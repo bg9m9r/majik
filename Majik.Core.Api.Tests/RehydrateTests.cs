@@ -142,7 +142,7 @@ public class RehydrateTests
         using var sub = facade.SubscribePrompts(p => channel.Writer.TryWrite(p));
 
         await facade.StartFullGameAsync(
-            maxTurns: 2, rng: new GameRandom(Seed), logicalClock: new LogicalClock());
+            maxTurns: 2, rng: new GameRandom(Seed));
 
         var game = facade.FullGameTask!;
         for (var step = 0; step < 1000; step++)
@@ -174,7 +174,7 @@ public class RehydrateTests
         using var sub = facade.SubscribePrompts(p => channel.Writer.TryWrite(p));
 
         await facade.StartFullGameAsync(
-            maxTurns: 2, rng: new GameRandom(Seed), logicalClock: new LogicalClock());
+            maxTurns: 2, rng: new GameRandom(Seed));
 
         var game = facade.FullGameTask!;
         GameSnapshot? checkpoint = null;
@@ -266,9 +266,7 @@ public class RehydrateTests
     private static void SeedBattlefieldLand(Player p, string name)
     {
         var land = new Land(name) { Owner = p, Controller = p };
-        p.Zones.Battlefield.AddCard(land);
-        land.SetZone(ZoneType.Battlefield);
-        land.MarkEnteredBattlefield();
+        p.Game!.Place(p, land, ZoneType.Battlefield);
     }
 
     private static Creature SeedBattlefieldCreature(
@@ -277,10 +275,7 @@ public class RehydrateTests
         var supertypes = legendary ? new[] { CardSupertype.Legendary } : null;
         var c = new Creature(name, "1", power, toughness, supertypes: supertypes)
         { Owner = p, Controller = p };
-        p.Zones.Battlefield.AddCard(c);
-        c.SetZone(ZoneType.Battlefield);
-        c.MarkEnteredBattlefield();
-        c.ClearSummoningSickness();
+        p.Game!.Place(p, c, ZoneType.Battlefield);
         return c;
     }
 

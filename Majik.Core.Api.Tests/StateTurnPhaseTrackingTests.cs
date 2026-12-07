@@ -30,7 +30,7 @@ public class StateTurnPhaseTrackingTests
         var facade = GameFacade.Create("Alice", "Bob", Array.Empty<ICard>(), Array.Empty<ICard>());
         var bob = facade.GetState().Players[1];
 
-        facade.EventBus_Publish(new TurnStartedEvent(new Player(bob.Name), turnNumber: 7));
+        facade.EventBus_Publish(new TurnStartedEvent(facade.Bob, turnNumber: 7));
 
         facade.GetState().TurnNumber.Should().Be(7);
     }
@@ -39,7 +39,7 @@ public class StateTurnPhaseTrackingTests
     public void GetState_Phase_PicksUpStepStartedEvent()
     {
         var facade = GameFacade.Create("Alice", "Bob", Array.Empty<ICard>(), Array.Empty<ICard>());
-        var alice = new Player("Alice");
+        var alice = facade.Alice;
 
         facade.EventBus_Publish(new StepStartedEvent(StepStateType.DeclareAttackers, alice));
 
@@ -54,7 +54,7 @@ public class StateTurnPhaseTrackingTests
     public void GetState_Phase_PreCombatMain_LabelsPreCombatMain()
     {
         var facade = GameFacade.Create("Alice", "Bob", Array.Empty<ICard>(), Array.Empty<ICard>());
-        var alice = new Player("Alice");
+        var alice = facade.Alice;
 
         facade.EventBus_Publish(new PhaseStateChangedEvent(PhaseStateType.TurnBeginning, PhaseStateType.PreCombatMain));
         facade.EventBus_Publish(new StepStartedEvent(StepStateType.PreCombatMain, alice));
@@ -66,7 +66,7 @@ public class StateTurnPhaseTrackingTests
     public void GetState_Phase_PostCombatMain_LabelsPostCombatMain_IndependentOfTurnState()
     {
         var facade = GameFacade.Create("Alice", "Bob", Array.Empty<ICard>(), Array.Empty<ICard>());
-        var alice = new Player("Alice");
+        var alice = facade.Alice;
 
         // Even with the turn-state left at PreCombatMain, the postcombat phase
         // value alone produces the PostCombatMain label.
@@ -80,7 +80,7 @@ public class StateTurnPhaseTrackingTests
     public void GetState_Phase_NonMain_IgnoresTurnState()
     {
         var facade = GameFacade.Create("Alice", "Bob", Array.Empty<ICard>(), Array.Empty<ICard>());
-        var alice = new Player("Alice");
+        var alice = facade.Alice;
 
         facade.EventBus_Publish(new PhaseStateChangedEvent(PhaseStateType.TurnBeginning, PhaseStateType.PreCombatMain));
         facade.EventBus_Publish(new StepStartedEvent(StepStateType.Upkeep, alice));

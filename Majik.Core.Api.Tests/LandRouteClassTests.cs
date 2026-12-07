@@ -8,6 +8,7 @@ using Majik.Core.CardData.Factories;
 using Majik.Core.Cards;
 using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
+using Majik.TestSupport;
 using Xunit;
 using Xunit.Abstractions;
 
@@ -534,7 +535,8 @@ public sealed class LandRouteClassTests(ITestOutputHelper output)
 
     private static Land Mutant(params IAbility[] abilities)
     {
-        var owner = new Majik.Core.Players.Player("Alice");
+        var game = new TestGame();
+        var owner = game.Alice;
         var land = new Land("Mutant");
         land.SetOwner(owner);
         land.SetController(owner);
@@ -607,15 +609,14 @@ public sealed class LandRouteClassTests(ITestOutputHelper output)
             yes = new Creature("Worker", "", 2, 2, null, new[] { Majik.Core.Cards.Types.CardSubtype.AssemblyWorker });
             yes.SetOwner(t.Bob);
             yes.SetController(t.Bob);
-            t.Bob.Zones.Battlefield.AddCard(yes);
-            yes.SetZone(ZoneType.Battlefield);
+            t.Facade.Place(t.Bob, yes, ZoneType.Battlefield);
         }
         else yes = (Creature)t.In(t.Bob, ZoneType.Battlefield, meets);
         var no = t.In(t.Bob, ZoneType.Battlefield, fails);
         var request = card.Abilities.OfType<ActivatedAbility>().SelectMany(a => a.TargetRequests)
             .Single(r => r.Description.Contains(restriction[7..], StringComparison.OrdinalIgnoreCase));
         var ctx = new Majik.Core.Game.GameContext(t.Alice, [t.Alice, t.Bob], t.Alice, 1,
-            Majik.Core.StateMachine.StepStateType.PreCombatMain, new Majik.Core.Stack.Stack());
+            Majik.Core.StateMachine.StepStateType.PreCombatMain, t.Facade.LiveStack);
         var pool = Majik.Core.Targeting.TargetCollection.ResolveLivePool(request, ctx, synthesizeWhenEmpty: true);
         pool.Should().Contain(yes, $"{yes.Name} meets \"{restriction}\"");
         pool.Should().NotContain(no, $"{no.Name} does not meet \"{restriction}\"");

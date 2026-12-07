@@ -5,6 +5,7 @@ using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Services;
 using Majik.Core.Zones;
+using Majik.TestSupport;
 using Xunit;
 
 namespace Majik.Core.Api.Tests;
@@ -17,24 +18,22 @@ namespace Majik.Core.Api.Tests;
 /// </summary>
 public class FaceDownExileMaskingTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
-    private readonly EventBus _bus = new();
-    private readonly ZoneService _zones;
-
-    public FaceDownExileMaskingTests() => _zones = new ZoneService(_bus);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
+    private IEventBus _bus => _game.Services.EventBus;
+    private ZoneService _zones => _game.Services.Zones;
 
     private Creature InLibrary()
     {
         var c = new Creature("Goblin Bear", "{2}{R}", 2, 2);
         c.SetOwner(_alice);
-        c.SetZone(ZoneType.Library);
-        _alice.Zones.Library.AddCard(c);
+        _game.Place(_alice, c, ZoneType.Library);
         return c;
     }
 
     private static Majik.Core.Api.Dtos.CardSnapshotDto ExiledAs(Player owner, Player? viewer) =>
-        StateSnapshotter.Snapshot(Guid.Empty, 1, null, owner, new[] { owner }, new Majik.Core.Stack.Stack(), viewer)
+        StateSnapshotter.Snapshot(Guid.Empty, 1, null, owner, new[] { owner }, owner.Game!.Services.Stack, viewer)
             .Players.Single().Exile.Cards.Single();
 
     [Fact]

@@ -8,6 +8,7 @@ using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Random;
 using Majik.Core.Zones;
+using Majik.TestSupport;
 using Xunit;
 
 namespace Majik.Core.Api.Tests;
@@ -57,9 +58,7 @@ public class UnimplementedCardsTests
         foreach (var name in inHand)
         {
             var c = alice.Zones.Library.GetCards().First(x => x.Name == name);
-            alice.Zones.Library.RemoveCard(c);
-            alice.Zones.Hand.AddCard(c);
-            c.SetZone(ZoneType.Hand);
+            f.Place(alice, c, ZoneType.Hand);
         }
         foreach (var (name, subtype) in new[]
                  {
@@ -182,11 +181,11 @@ public class UnimplementedCardsTests
     [Fact]
     public async Task TheSpellCastFlow_RefusesAnUnimplementedCard_InARealGameContext()
     {
-        var player = new Majik.Core.Players.Player("Alice");
+        var game = new TestGame();
+        var player = game.Alice;
         var looting = DeckCardShellBuilder.Build(Repo.GetByName("Faithless Looting")!);
-        var bus = new Majik.Core.Events.EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var flow = new Majik.Core.Game.SpellCastFlow(stack, new Majik.Core.Services.ZoneService(bus), bus);
+        var stack = game.Services.Stack;
+        var flow = new Majik.Core.Game.SpellCastFlow(stack, game.Services.Zones, game.Services.EventBus);
         var ctx = new Majik.Core.Game.GameContext(player, new[] { player }, player, 1,
             Majik.Core.StateMachine.StepStateType.PreCombatMain, stack) { RefusesUnimplementedCards = true };
         var act = () => flow.CastAsync(player, looting,

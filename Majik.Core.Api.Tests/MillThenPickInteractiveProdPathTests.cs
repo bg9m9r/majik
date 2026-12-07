@@ -8,6 +8,7 @@ using Majik.Core.Cards;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
+using Majik.TestSupport;
 using Xunit;
 
 namespace Majik.Core.Api.Tests;
@@ -32,7 +33,8 @@ namespace Majik.Core.Api.Tests;
 /// </summary>
 public class MillThenPickInteractiveProdPathTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     private static Enchantment BuildDredgersInsight(Player owner) =>
         (Enchantment)NamedCardFactory.Create("Dredger's Insight", owner);
@@ -53,8 +55,7 @@ public class MillThenPickInteractiveProdPathTests
         var plains = new Land("Plains") { Owner = _alice };
         foreach (var c in new ICard[] { bolt, bear, forest, plains })
         {
-            _alice.Zones.Library.AddCard(c);
-            c.SetZone(ZoneType.Library);
+            _game.Place(_alice, c, ZoneType.Library);
         }
 
         var agent = new RemoteAgent(_alice);
@@ -98,8 +99,7 @@ public class MillThenPickInteractiveProdPathTests
         var bolt = new Instant("Bolt", "R") { Owner = _alice };
         foreach (var c in new ICard[] { bear, forest, sol, bolt })
         {
-            _alice.Zones.Library.AddCard(c);
-            c.SetZone(ZoneType.Library);
+            _game.Place(_alice, c, ZoneType.Library);
         }
 
         var agent = new RemoteAgent(_alice);

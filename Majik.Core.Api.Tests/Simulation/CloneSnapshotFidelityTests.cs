@@ -8,6 +8,8 @@ using Majik.Core.Simulation;
 using Majik.Core.StateMachine;
 using Majik.Core.Targeting;
 using Majik.Core.ValueObjects;
+using Majik.Core.Zones;
+using Majik.TestSupport;
 using Xunit;
 
 namespace Majik.Core.Api.Tests.Simulation;
@@ -65,8 +67,9 @@ public sealed class CloneSnapshotFidelityTests
     private static (Player alice, Player bob, Majik.Core.Stack.Stack stack)
         BuildMixedMidGameBoard()
     {
-        var alice = new Player("Alice", 20);
-        var bob   = new Player("Bob",   20);
+        var game = new TestGame();
+        var alice = game.Alice;
+        var bob   = game.Bob;
 
         // Bob takes 6 damage → 14 life.
         bob.LoseLife(6);
@@ -80,74 +83,39 @@ public sealed class CloneSnapshotFidelityTests
 
         // ── Alice battlefield ──────────────────────────────────────────────
 
-        // 1. Tapped creature (fresh; has summoning sickness by default).
-        var tapBear = new Creature("Grizzly Bears", "{1}{G}", 2, 2);
-        tapBear.ChangeOwner(alice);
-        tapBear.ChangeController(alice);
-        alice.Zones.Battlefield.AddCard(tapBear);
+        // 1. Tapped creature (fresh; has summoning sickness).
+        var tapBear = game.Enter(alice, new Creature("Grizzly Bears", "{1}{G}", 2, 2));
         tapBear.Tap();
 
         // 2. Untapped creature with 1 marked combat damage.
-        var damagedBear = new Creature("Hill Giant", "{3}{R}", 3, 3);
-        damagedBear.ChangeOwner(alice);
-        damagedBear.ChangeController(alice);
-        alice.Zones.Battlefield.AddCard(damagedBear);
+        var damagedBear = game.Enter(alice, new Creature("Hill Giant", "{3}{R}", 3, 3));
         damagedBear.TakeDamage(1);
 
         // 3. Creature with a +1/+1 counter; no summoning sickness.
-        var pumped = new Creature("Llanowar Elves", "{G}", 1, 1);
-        pumped.ChangeOwner(alice);
-        pumped.ChangeController(alice);
-        alice.Zones.Battlefield.AddCard(pumped);
-        pumped.ClearSummoningSickness();
+        var pumped = game.Place(alice, new Creature("Llanowar Elves", "{G}", 1, 1));
         pumped.Counters.Add(CounterType.PlusOnePlusOne, 1);
 
         // 4. A tapped land and an untapped land.
-        var tappedForest = new Land("Forest");
-        tappedForest.ChangeOwner(alice);
-        tappedForest.ChangeController(alice);
-        alice.Zones.Battlefield.AddCard(tappedForest);
+        var tappedForest = game.Place(alice, new Land("Forest"));
         tappedForest.Tap();
 
-        var untappedForest = new Land("Forest");
-        untappedForest.ChangeOwner(alice);
-        untappedForest.ChangeController(alice);
-        alice.Zones.Battlefield.AddCard(untappedForest);
+        game.Place(alice, new Land("Forest"));
 
         // ── Alice non-battlefield zones ────────────────────────────────────
 
-        var handCard = new Instant("Counterspell", "{U}{U}");
-        handCard.ChangeOwner(alice);
-        alice.Zones.Hand.AddCard(handCard);
-
-        var gyCard = new Sorcery("Divination", "{2}{U}");
-        gyCard.ChangeOwner(alice);
-        alice.Zones.Graveyard.AddCard(gyCard);
-
-        var exileCard = new Instant("Path to Exile", "{W}");
-        exileCard.ChangeOwner(alice);
-        alice.Zones.Exile.AddCard(exileCard);
+        game.Place(alice, new Instant("Counterspell", "{U}{U}"), ZoneType.Hand);
+        game.Place(alice, new Sorcery("Divination", "{2}{U}"), ZoneType.Graveyard);
+        game.Place(alice, new Instant("Path to Exile", "{W}"), ZoneType.Exile);
 
         // ── Bob battlefield ────────────────────────────────────────────────
 
-        var bobCreature = new Creature("Goblin Guide", "{R}", 2, 2);
-        bobCreature.ChangeOwner(bob);
-        bobCreature.ChangeController(bob);
-        bob.Zones.Battlefield.AddCard(bobCreature);
-
-        var bobLand = new Land("Mountain");
-        bobLand.ChangeOwner(bob);
-        bobLand.ChangeController(bob);
-        bob.Zones.Battlefield.AddCard(bobLand);
+        game.Enter(bob, new Creature("Goblin Guide", "{R}", 2, 2));
+        game.Place(bob, new Land("Mountain"));
 
         // ── Stack: Lightning Bolt targeting Bob ────────────────────────────
 
-        var bolt = new Instant("Lightning Bolt", "{R}");
-        bolt.ChangeOwner(alice);
-        alice.Zones.Hand.AddCard(bolt);
-
-        var bus   = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
+        var bolt = game.Place(alice, new Instant("Lightning Bolt", "{R}"), ZoneType.Stack);
+        var stack = game.Services.Stack;
 
         var spell = new Majik.Core.Spells.Spell(
             card: bolt,

@@ -55,8 +55,7 @@ public class GameBuilderTests
         facade.LandDrops.Should().BeSameAs(game.Services.LandDrops);
         facade.EventBus.Should().BeSameAs(game.Services.EventBus);
 
-        var driver = new GameDriver(game, game.Players,
-            game.Players.ToDictionary(p => p, p => (IPlayerAgent)new ScriptedAgent()));
+        var driver = game.Drive(game.Players.ToDictionary(p => p, p => (IPlayerAgent)new ScriptedAgent()));
         driver.ControlPlayers.Should().BeSameAs(game.Services.ControlPlayers);
         driver.ExtraTurns.Should().BeSameAs(game.Services.ExtraTurns);
     }

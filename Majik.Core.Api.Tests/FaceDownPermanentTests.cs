@@ -7,6 +7,7 @@ using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Zones;
+using Majik.TestSupport;
 using Xunit;
 
 namespace Majik.Core.Api.Tests;
@@ -21,11 +22,12 @@ namespace Majik.Core.Api.Tests;
 /// </summary>
 public class FaceDownPermanentTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     private GameStateDto Snap(Player? viewer) =>
-        StateSnapshotter.Snapshot(Guid.NewGuid(), 1, null, _alice, new[] { _alice, _bob }, new Majik.Core.Stack.Stack(), viewer);
+        StateSnapshotter.Snapshot(Guid.NewGuid(), 1, null, _alice, new[] { _alice, _bob }, _game.Services.Stack, viewer);
 
     /// <summary>Bob manifests the top card of his library: a creature with an
     /// activated ability, so the wrapper also gets "turn face up".</summary>
@@ -35,7 +37,7 @@ public class FaceDownPermanentTests
         goyf.SetOwner(_bob); goyf.SetController(_bob);
         goyf.AddAbility(new ActivatedAbility(goyf, _bob,
             effects: new IEffect[] { new Effect("Pump.", () => { }) }));
-        _bob.Zones.Library.AddCard(goyf); goyf.SetZone(ZoneType.Library);
+        _game.Place(_bob, goyf, ZoneType.Library);
         return ManifestEffect.Resolve(_bob)!;
     }
 
@@ -84,7 +86,7 @@ public class FaceDownPermanentTests
     {
         var bear = new Creature("Grizzly Bears", "{1}{G}", 2, 2);
         bear.SetOwner(_bob); bear.SetController(_bob);
-        _bob.Zones.Battlefield.AddCard(bear); bear.SetZone(ZoneType.Battlefield);
+        _game.Place(_bob, bear);
 
         var dto = Battlefield(Snap(_alice), _bob);
         dto.IsFaceDown.Should().BeFalse();
@@ -97,7 +99,7 @@ public class FaceDownPermanentTests
     {
         var land = new Land("Secret Land");
         land.SetOwner(_bob); land.SetController(_bob);
-        _bob.Zones.Battlefield.AddCard(land); land.SetZone(ZoneType.Battlefield);
+        _game.Place(_bob, land);
         land.MarkFaceDown();
 
         var dto = Battlefield(Snap(_alice), _bob);
@@ -113,7 +115,7 @@ public class FaceDownPermanentTests
     {
         var wrapper = ManifestForBob();
         var turnFaceUp = wrapper.Abilities.OfType<FaceDownActivatedAbility>().Single();
-        var stack = new Majik.Core.Stack.Stack();
+        var stack = _game.Services.Stack;
         stack.Push(turnFaceUp);
 
         StateSnapshotter.Snapshot(Guid.NewGuid(), 1, null, _alice, new[] { _alice, _bob }, stack, _alice)
@@ -161,7 +163,7 @@ public class FaceDownPermanentTests
     public void AnOpponentsFaceDownPermanent_IsMaskedOnTargetAndChoicePrompts()
     {
         var wrapper = ManifestForBob();
-        var stack = new Majik.Core.Stack.Stack(new EventBus());
+        var stack = _game.Services.Stack;
         var ctx = new Majik.Core.Game.GameContext(_alice, new[] { _alice, _bob }, _alice, 1,
             Majik.Core.StateMachine.StepStateType.PreCombatMain, stack);
 

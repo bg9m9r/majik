@@ -9,6 +9,7 @@ using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Players;
 using Majik.Core.Spells;
+using Majik.TestSupport;
 using Xunit;
 using Spell = Majik.Core.Spells.Spell;
 
@@ -30,8 +31,9 @@ public sealed class StackTargetCandidateWireTests
     [Fact]
     public void TargetsPrompt_with_stack_spell_ships_StackCandidates()
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 17);
+        var game = new TestGame(bob: new(Life: 17));
+        var alice = game.Alice;
+        var bob = game.Bob;
 
         // Bob's Lightning Bolt on the stack; Alice is casting a counterspell.
         var bolt = new Instant("Lightning Bolt", "R") { Owner = bob, Controller = bob };
@@ -49,7 +51,7 @@ public sealed class StackTargetCandidateWireTests
             MinTargets: 1, MaxTargets: 1,
             LegalCandidates: new object[] { spell });
 
-        var stack = new Majik.Core.Stack.Stack(new Majik.Core.Events.EventBus());
+        var stack = game.Services.Stack;
         var ctx = new Majik.Core.Game.GameContext(
             alice, new[] { alice, bob }, alice, 1,
             Majik.Core.StateMachine.StepStateType.PreCombatMain, stack);
@@ -78,8 +80,9 @@ public sealed class StackTargetCandidateWireTests
     [Fact]
     public async Task TargetsPrompt_accepts_spell_id_inbound()
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 17);
+        var game = new TestGame(bob: new(Life: 17));
+        var alice = game.Alice;
+        var bob = game.Bob;
 
         var bolt = new Instant("Lightning Bolt", "R") { Owner = bob, Controller = bob };
         var spell = new Spell(bolt, bob);
@@ -96,7 +99,7 @@ public sealed class StackTargetCandidateWireTests
             MinTargets: 1, MaxTargets: 1,
             LegalCandidates: new object[] { spell });
 
-        var stack = new Majik.Core.Stack.Stack(new Majik.Core.Events.EventBus());
+        var stack = game.Services.Stack;
         var ctx = new Majik.Core.Game.GameContext(
             alice, new[] { alice, bob }, alice, 1,
             Majik.Core.StateMachine.StepStateType.PreCombatMain, stack);

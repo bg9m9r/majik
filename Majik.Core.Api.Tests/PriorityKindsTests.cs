@@ -9,6 +9,7 @@ using Majik.Core.Players;
 using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
+using Majik.TestSupport;
 using Xunit;
 
 namespace Majik.Core.Api.Tests;
@@ -29,15 +30,10 @@ namespace Majik.Core.Api.Tests;
 /// </summary>
 public class PriorityKindsTests
 {
-    private readonly EventBus _bus = new();
-    private readonly Majik.Core.Stack.Stack _stack;
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
-
-    public PriorityKindsTests()
-    {
-        _stack = new Majik.Core.Stack.Stack(_bus);
-    }
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
+    private Majik.Core.Stack.Stack _stack => _game.Services.Stack;
 
     private GameContext Ctx(StepStateType phase = StepStateType.Upkeep) =>
         new(_alice, new[] { _alice, _bob }, _alice, turnNumber: 1, phase, _stack);
@@ -47,7 +43,7 @@ public class PriorityKindsTests
     {
         var land = new Land("Forest");
         land.SetOwner(_alice); land.SetController(_alice);
-        _alice.Zones.Hand.AddCard(land); land.SetZone(ZoneType.Hand);
+        _game.Place(_alice, land, ZoneType.Hand);
 
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, activePlayer: _alice,
             turnNumber: 1, StepStateType.PreCombatMain, _stack, landPlayAvailable: true);
@@ -68,7 +64,7 @@ public class PriorityKindsTests
         // the over-include at the source.
         var land = new Land("Forest");
         land.SetOwner(_alice); land.SetController(_alice);
-        _alice.Zones.Hand.AddCard(land); land.SetZone(ZoneType.Hand);
+        _game.Place(_alice, land, ZoneType.Hand);
 
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, activePlayer: _alice,
             turnNumber: 1, StepStateType.PreCombatMain, _stack, landPlayAvailable: false);
@@ -97,8 +93,7 @@ public class PriorityKindsTests
         var halfling = new Creature("Delighted Halfling", "{G}", 1, 2);
         halfling.SetOwner(_alice);
         halfling.SetController(_alice);
-        _alice.Zones.Battlefield.AddCard(halfling);
-        halfling.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, halfling);
         // Sick by default for a freshly-entered creature — but the test is
         // explicit to document the precondition.
         halfling.HasSummoningSickness = true;
@@ -121,8 +116,7 @@ public class PriorityKindsTests
         var halfling = new Creature("Delighted Halfling", "{G}", 1, 2);
         halfling.SetOwner(_alice);
         halfling.SetController(_alice);
-        _alice.Zones.Battlefield.AddCard(halfling);
-        halfling.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, halfling);
         halfling.HasSummoningSickness = false;
         halfling.AddAbility(new ManaAbility(halfling, _alice, ManaCost.Parse("G")));
 
@@ -140,8 +134,7 @@ public class PriorityKindsTests
         var forest = new Land("Forest");
         forest.SetOwner(_alice);
         forest.SetController(_alice);
-        _alice.Zones.Battlefield.AddCard(forest);
-        forest.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, forest);
         forest.AddAbility(new ManaAbility(forest, _alice, ManaCost.Parse("G")));
         forest.Tap();
 
@@ -160,8 +153,7 @@ public class PriorityKindsTests
         {
             grist.AddAbility(new LoyaltyAbility(grist, change, () => { }));
         }
-        _alice.Zones.Battlefield.AddCard(grist);
-        grist.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, grist);
         return grist;
     }
 
@@ -251,8 +243,7 @@ public class PriorityKindsTests
         var forest = new Land("Forest");
         forest.SetOwner(_alice);
         forest.SetController(_alice);
-        _alice.Zones.Battlefield.AddCard(forest);
-        forest.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, forest);
         forest.AddAbility(new ManaAbility(forest, _alice, ManaCost.Parse("G")));
 
         var kinds = PriorityKinds.Build(Ctx());

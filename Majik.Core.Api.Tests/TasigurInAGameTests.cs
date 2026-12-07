@@ -92,9 +92,7 @@ public sealed class TasigurInAGameTests
         // The milled cards must not change the choice: mill lands only.
         foreach (var c in alice.Zones.Library.GetCards().Where(c => c.Name != "Wastes").ToList())
         {
-            alice.Zones.Library.RemoveCard(c);
-            alice.Zones.Exile.AddCard(c);
-            c.SetZone(ZoneType.Exile);
+            facade.Place(alice, c, ZoneType.Exile);
         }
 
         await facade.StartAsync();
@@ -125,14 +123,7 @@ public sealed class TasigurInAGameTests
             var z = owner.Zones.GetZone(zone);
             if (z.GetCards().FirstOrDefault(c => c.Name == name) is Card card)
             {
-                z.RemoveCard(card);
-                owner.Zones.GetZone(to).AddCard(card);
-                card.SetZone(to);
-                if (card is Permanent p && to == ZoneType.Battlefield)
-                {
-                    p.ChangeController(owner);
-                    if (p is Creature c) c.ClearSummoningSickness();
-                }
+                owner.Game!.Place(owner, card, to);
                 return card;
             }
         }

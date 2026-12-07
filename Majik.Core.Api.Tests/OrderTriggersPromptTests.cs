@@ -32,8 +32,7 @@ public class OrderTriggersPromptTests
         var chancellor = new Creature("Chancellor of the Tangle", "{4}{G}{G}{G}", 6, 7);
         chancellor.SetOwner(facade.Alice);
         chancellor.SetController(facade.Alice);
-        facade.Alice.Zones.Battlefield.AddCard(chancellor);
-        chancellor.SetZone(ZoneType.Battlefield);
+        facade.Place(facade.Alice, chancellor, ZoneType.Battlefield);
         var first = new TriggeredAbility(chancellor, facade.Alice, Triggers.OnEnterBattlefieldSelf(chancellor),
             effects: new IEffect[] { new Effect("Add {G}.", () => { }) });
         var second = new TriggeredAbility(chancellor, facade.Alice, Triggers.OnEnterBattlefieldSelf(chancellor));
@@ -81,8 +80,7 @@ public class OrderTriggersPromptTests
         var blade = new Creature("Blade of the Bloodchief", "{1}", 0, 0);
         blade.SetOwner(facade.Alice);
         blade.SetController(facade.Alice);
-        facade.Alice.Zones.Battlefield.AddCard(blade);
-        blade.SetZone(ZoneType.Battlefield);
+        facade.Place(facade.Alice, blade, ZoneType.Battlefield);
         var dies = new TriggeredAbility(blade, facade.Alice, Triggers.OnEnterBattlefieldSelf(blade),
             effects: new IEffect[] { new Effect("Put a +1/+1 counter on equipped creature.", () => { }) });
         var other = new TriggeredAbility(blade, facade.Alice, Triggers.OnEnterBattlefieldSelf(blade));
@@ -112,8 +110,7 @@ public class OrderTriggersPromptTests
         var blade = new Creature("Blade of the Bloodchief", "{1}", 0, 0);
         blade.SetOwner(facade.Alice);
         blade.SetController(facade.Alice);
-        facade.Alice.Zones.Battlefield.AddCard(blade);
-        blade.SetZone(ZoneType.Battlefield);
+        facade.Place(facade.Alice, blade, ZoneType.Battlefield);
         var dies = new TriggeredAbility(blade, facade.Alice, Triggers.OnEnterBattlefieldSelf(blade));
         facade.Triggers.EnqueuePending(dies);
         facade.Triggers.EnqueuePending(dies);
@@ -121,7 +118,7 @@ public class OrderTriggersPromptTests
         using var sub = facade.SubscribePrompts(prompts.Add);
         var agent = AliceAgent(facade);
         var ctx = new Majik.Core.Game.GameContext(facade.Alice, new[] { facade.Alice, facade.Bob }, facade.Alice, 1,
-            Majik.Core.StateMachine.StepStateType.PreCombatMain, new Majik.Core.Stack.Stack());
+            Majik.Core.StateMachine.StepStateType.PreCombatMain, facade.LiveStack);
 
         var drain = facade.Triggers.PutPendingTriggersOnStackAsync(facade.Alice,
             new Dictionary<Majik.Core.Players.Player, Majik.Core.Players.Agents.IPlayerAgent> { [facade.Alice] = agent }, ctx);

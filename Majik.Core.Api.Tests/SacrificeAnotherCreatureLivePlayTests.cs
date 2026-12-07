@@ -88,8 +88,7 @@ public sealed class SacrificeAnotherCreatureLivePlayTests
         // A card in library so the draw is observable.
         var libraryCard = new Creature("Grizzly Bears", "{1}{G}", 2, 2);
         libraryCard.SetOwner(alice);
-        alice.Zones.Library.AddCard(libraryCard);
-        libraryCard.SetZone(ZoneType.Library);
+        facade.Place(alice, libraryCard, ZoneType.Library);
 
         var ability = yawgmoth.Abilities.OfType<ActivatedAbility>().First();
         var startingLife = alice.LifeTotal;

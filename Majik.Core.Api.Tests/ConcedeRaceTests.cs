@@ -5,6 +5,7 @@ using Majik.Core.Api.Dtos;
 using Majik.Core.Cards;
 using Majik.Core.Events;
 using Majik.Core.Random;
+using Majik.Core.Zones;
 using Xunit;
 
 namespace Majik.Core.Api.Tests;
@@ -33,7 +34,7 @@ public class ConcedeRaceTests
             var facade = GameFacade.Create("Alice", "Bob", deck, deck.ToList());
             var land = new Land("Forest");
             land.SetOwner(facade.Alice); land.SetController(facade.Alice);
-            facade.Alice.Zones.Hand.AddCard(land); land.SetZone(Majik.Core.Zones.ZoneType.Hand);
+            facade.Place(facade.Alice, land, ZoneType.Hand);
             var landEntered = false;
             facade.EventBus.Subscribe<CardMovedEvent>(e =>
             {
@@ -90,7 +91,7 @@ public class ConcedeRaceTests
         var facade = GameFacade.Create("Alice", "Bob", deck, deck.ToList());
         var land = new Land("Forest");
         land.SetOwner(facade.Alice); land.SetController(facade.Alice);
-        facade.Alice.Zones.Hand.AddCard(land); land.SetZone(Majik.Core.Zones.ZoneType.Hand);
+        facade.Place(facade.Alice, land, ZoneType.Hand);
         var landEntered = false;
         facade.EventBus.Subscribe<CardMovedEvent>(e =>
         {

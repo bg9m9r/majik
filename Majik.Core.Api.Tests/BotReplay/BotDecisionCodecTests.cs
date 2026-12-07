@@ -10,6 +10,7 @@ using Majik.Core.Simulation;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Moq;
+using Majik.TestSupport;
 using Xunit;
 using Creature = Majik.Core.Cards.Creature;
 
@@ -367,26 +368,25 @@ public class BotDecisionCodecTests
     // Helpers
     // -------------------------------------------------------------------
 
-    private static (Player Self, Player Opp) BuildPlayers()
-        => (new Player("Bob", 20), new Player("Alice", 20));
+    private readonly TestGame _game = new();
+
+    private (Player Self, Player Opp) BuildPlayers() => (_game.Bob, _game.Alice);
 
     private static GameContext Ctx(Player self, Player opp) => new(
         self, new[] { self, opp }, activePlayer: self, turnNumber: 1,
-        currentPhase: null, stack: new Majik.Core.Stack.Stack());
+        currentPhase: null, stack: self.Game!.Services.Stack);
 
     private static Creature SeedCreature(Player p, string name, int power, int toughness)
     {
         var c = new Creature(name, "1", power, toughness) { Owner = p, Controller = p };
-        p.Zones.Battlefield.AddCard(c);
-        c.SetZone(ZoneType.Battlefield);
+        p.Game!.Place(p, c, ZoneType.Battlefield);
         return c;
     }
 
     private static Land SeedLand(Player p, string name)
     {
         var land = new Land(name) { Owner = p, Controller = p };
-        p.Zones.Battlefield.AddCard(land);
-        land.SetZone(ZoneType.Battlefield);
+        p.Game!.Place(p, land, ZoneType.Battlefield);
         return land;
     }
 
@@ -395,8 +395,7 @@ public class BotDecisionCodecTests
         ICard card = land
             ? new Land(name) { Owner = p, Controller = p }
             : new Creature(name, "1", 2, 2) { Owner = p, Controller = p };
-        p.Zones.Hand.AddCard(card);
-        card.SetZone(ZoneType.Hand);
+        p.Game!.Place(p, card, ZoneType.Hand);
         return card;
     }
 
@@ -405,16 +404,14 @@ public class BotDecisionCodecTests
         ICard card = land
             ? new Land(name) { Owner = p, Controller = p }
             : new Creature(name, "1", 2, 2) { Owner = p, Controller = p };
-        p.Zones.Library.AddCard(card);
-        card.SetZone(ZoneType.Library);
+        p.Game!.Place(p, card, ZoneType.Library);
         return card;
     }
 
     private static ICard SeedExiled(Player p, string name)
     {
         ICard card = new Creature(name, "1", 2, 2) { Owner = p, Controller = p };
-        p.Zones.GetZone(ZoneType.Exile).AddCard(card);
-        card.SetZone(ZoneType.Exile);
+        p.Game!.Place(p, card, ZoneType.Exile);
         return card;
     }
 

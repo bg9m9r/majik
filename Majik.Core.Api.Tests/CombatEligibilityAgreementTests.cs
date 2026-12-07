@@ -5,6 +5,7 @@ using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Game;
 using Majik.Core.Players;
+using Majik.TestSupport;
 using Xunit;
 
 namespace Majik.Core.Api.Tests;
@@ -19,8 +20,9 @@ namespace Majik.Core.Api.Tests;
 /// </summary>
 public class CombatEligibilityAgreementTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     private Land AnimatedLand(Player owner)
     {
@@ -35,7 +37,7 @@ public class CombatEligibilityAgreementTests
         cardLookup: id => cards.FirstOrDefault(c => c.InstanceId == id),
         playerLookup: id => id == _bob.Id ? _bob : id == _alice.Id ? _alice : null);
 
-    private GameContext Ctx() => new(_alice, new[] { _alice, _bob }, _alice, 1, Majik.Core.StateMachine.StepStateType.DeclareAttackers, new Majik.Core.Stack.Stack());
+    private GameContext Ctx() => new(_alice, new[] { _alice, _bob }, _alice, 1, Majik.Core.StateMachine.StepStateType.DeclareAttackers, _game.Services.Stack);
 
     [Fact]
     public async Task AnOfferedAttackerThatIsEffectivelyACreature_IsAccepted()

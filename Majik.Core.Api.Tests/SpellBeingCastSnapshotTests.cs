@@ -29,12 +29,11 @@ public class SpellBeingCastSnapshotTests
         var facade = GameFacade.Create("Alice", "Bob", aliceDeck, bobDeck, cardRepo: Repo);
         var bolt = new Instant("Lightning Bolt", "{R}");
         bolt.SetOwner(facade.Alice); bolt.SetController(facade.Alice);
-        facade.Alice.Zones.Hand.AddCard(bolt); bolt.SetZone(ZoneType.Hand);
+        facade.Place(facade.Alice, bolt, ZoneType.Hand);
         var mountain = new Land("Mountain", supertypes: new[] { CardSupertype.Basic }, subtypes: new[] { CardSubtype.Mountain });
         mountain.SetOwner(facade.Alice); mountain.ChangeController(facade.Alice);
-        mountain.SetZone(ZoneType.Battlefield);
         OracleManaBinder.BindBasicLandMana(mountain, facade.Alice);
-        facade.Alice.Zones.Battlefield.AddCard(mountain);
+        facade.Place(facade.Alice, mountain, ZoneType.Battlefield);
 
         GameStateDto? aliceView = null, bobView = null;
         GameStateDto? afterCast = null;

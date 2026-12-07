@@ -345,7 +345,6 @@ public sealed class YawgmothRemainingLinesInAGameTests
             {
                 t.Alice.Zones.Library.RemoveCard(memnite);
                 t.Alice.Zones.Graveyard.AddCard(memnite);
-                memnite.SetZone(ZoneType.Graveyard);
                 return new PlayLandCommand(bog.InstanceId);
             }));
 
@@ -618,7 +617,8 @@ public sealed class YawgmothRemainingLinesInAGameTests
         t.Facade.ContinuousEffects.Compute(bears);
         bears.EffectiveAbilities.OfType<IManaAbility>().Should().BeEmpty("without its counter the creature no longer has it (CR 613.6e)");
 
-        cauldron.SetZone(ZoneType.Graveyard);
+        using (t.Facade.Game.EnterScope())
+            t.Facade.Game.Services.Zones.MoveCard(cauldron, ZoneType.Battlefield, ZoneType.Graveyard);
         giant.EffectiveAbilities.OfType<IManaAbility>().Should().BeEmpty("the grant ends when the Cauldron leaves the battlefield");
     }
 

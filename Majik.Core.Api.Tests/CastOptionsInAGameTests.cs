@@ -79,18 +79,15 @@ public class CastOptionsInAGameTests
             foreach (var (name, zone) in cards)
             {
                 var built = p.Zones.Library.GetCards().First(c => c.Name == name && c.Zone == ZoneType.Library);
-                p.Zones.Library.RemoveCard(built);
-                p.Zones.GetZone(zone).AddCard(built);
-                built.SetZone(zone);
+                facade.Place(p, built, zone);
                 if (zone == ZoneType.Battlefield && built is Card onBattlefield) onBattlefield.ChangeController(p);
             }
             foreach (var sub in lands)
             {
                 var land = new Land(sub.ToString(), supertypes: new[] { CardSupertype.Basic }, subtypes: new[] { sub });
                 land.SetOwner(p); land.ChangeController(p);
-                land.SetZone(ZoneType.Battlefield);
                 OracleManaBinder.BindBasicLandMana(land, p);
-                p.Zones.Battlefield.AddCard(land);
+                facade.Place(p, land, ZoneType.Battlefield);
             }
         }
         Seat(facade.Alice, alice, aliceLands);
