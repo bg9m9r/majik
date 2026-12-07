@@ -382,4 +382,27 @@ public sealed class BlockersAtDeclareBlockersInAGameTests
         blocker.Zone.Should().Be(ZoneType.Battlefield, "and takes none");
         t.Bob.LifeTotal.Should().Be(20, "the attacker remains blocked (CR 509.1h)");
     }
+
+    [Fact]
+    public async Task ABlockerRegeneratedInTheFirstStrikeStep_DealsNoRegularDamage()
+    {
+        var t = LiveTable.Create(
+            new Seat(Battlefield: ["White Knight"]),
+            new Seat(Battlefield: ["River Boa", "Forest"]));
+        var attacker = On(t, t.Alice, "White Knight");
+        var boa = On(t, t.Bob, "River Boa");
+        var regenerate = boa.Abilities.OfType<ActivatedAbility>().Single();
+        t.Attack.Add(attacker.InstanceId);
+        t.Blocks.Add((boa.InstanceId, attacker.InstanceId));
+
+        await t.RunAsync(_ => null,
+            Once(t, StepStateType.DeclareBlockers, () => new ActivateAbilityCommand(boa.InstanceId, regenerate.Id)));
+
+        t.Problems.Should().BeEmpty();
+        boa.Zone.Should().Be(ZoneType.Battlefield, "the shield replaced its destruction by first-strike damage");
+        boa.IsTapped.Should().BeTrue("regenerating taps it (CR 701.15b)");
+        attacker.Zone.Should().Be(ZoneType.Battlefield,
+            "a regenerated blocker is removed from combat (CR 701.15b, 506.4) and deals no regular combat damage");
+        t.Bob.LifeTotal.Should().Be(20, "the attacker remains blocked (CR 509.1h)");
+    }
 }
