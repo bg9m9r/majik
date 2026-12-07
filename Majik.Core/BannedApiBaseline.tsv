@@ -119,7 +119,6 @@ Card.HasType(CardType)	CardData/Factories/BalefulMasteryFactory.cs	2
 ICard.HasType(CardType)	CardData/Factories/BalefulMasteryFactory.cs	2
 ICard.HasType(CardType)	CardData/Factories/BanditsTalentFactory.cs	1
 Player.LoseLife(int)	CardData/Factories/BanditsTalentFactory.cs	1
-class test: Planeswalker	CardData/Factories/BaneOfBalaGedFactory.cs	1
 class test: Enchantment	CardData/Factories/BanishingLightFactory.cs	1
 Card.HasSubtype(CardSubtype)	CardData/Factories/BannerOfKinshipFactory.cs	2
 Card.HasType(CardType)	CardData/Factories/BantCharmFactory.cs	1
@@ -2005,7 +2004,6 @@ class test: Creature	Game/TurnDriver.cs	3
 Card.Subtypes	Keywords/AmassAction.cs	1
 CounterCollection.Add(CounterType, int)	Keywords/AmassAction.cs	1
 class test: Creature	Keywords/AmassAction.cs	1
-class test: Planeswalker	Keywords/AnnihilatorFactory.cs	1
 Card.HasType(CardType)	Keywords/BestowKeyword.cs	1
 ICard.HasType(CardType)	Keywords/CascadeAction.cs	1
 ICard.HasType(CardType)	Keywords/ConniveAction.cs	1
@@ -2037,7 +2035,6 @@ Card.HasType(CardType)	Players/Agents/ProliferateActivationPolicy.cs	2
 Card.HasSubtype(CardSubtype)	Players/Agents/SacrificeTradePolicy.cs	2
 Card.HasType(CardType)	Players/Agents/SacrificeTradePolicy.cs	3
 class test: Creature	Players/Agents/SacrificeTradePolicy.cs	1
-class test: Planeswalker	Players/Agents/SacrificeTradePolicy.cs	1
 Player.LoseLife(int)	Players/RingState.cs	1
 class test: Creature	Players/RingState.cs	3
 ICard.HasSubtype(CardSubtype)	Primitives/ExileUntilSourceLeaves.cs	1
@@ -2054,7 +2051,6 @@ Card.HasSubtype(CardSubtype)	Rules/Sba/Checks/AttachmentLegalityCheck.cs	3
 Card.HasType(CardType)	Rules/Sba/Checks/AttachmentLegalityCheck.cs	1
 CounterCollection.Remove(CounterType, int)	Rules/Sba/Checks/CounterCancellationCheck.cs	2
 class test: Creature	Rules/Sba/Checks/CreatureDeathCheck.cs	1
-class test: Planeswalker	Rules/Sba/Checks/LegendRuleCheck.cs	1
 class test: Creature	Rules/Sba/SbaContext.cs	1
 ICard.HasType(CardType)	Rules/TimingRules.cs	1
 Player.LifeTotal.set	Services/PlayerService.cs	3

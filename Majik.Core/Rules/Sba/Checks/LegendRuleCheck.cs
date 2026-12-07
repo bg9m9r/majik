@@ -94,7 +94,7 @@ public sealed class LegendRuleCheck : IStateBasedActionCheck
             if (type == CounterType.Loyalty) continue;
             score += type == CounterType.MinusOneMinusOne || type == CounterType.MinusZeroMinusOne ? -n : n;
         }
-        if (p is Planeswalker pw) score += pw.Loyalty;
+        score += p.GetEffectiveLoyalty() ?? 0;
         return score;
     }
 

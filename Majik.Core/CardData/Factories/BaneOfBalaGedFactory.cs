@@ -123,7 +123,7 @@ public static class BaneOfBalaGedFactory
                 capturedDefender = e.DefendingPlayerOrPlaneswalker switch
                 {
                     Player p => p,
-                    Planeswalker pw => pw.Controller,
+                    Permanent walker => walker.Controller,
                     _ => null,
                 };
                 return capturedDefender != null;

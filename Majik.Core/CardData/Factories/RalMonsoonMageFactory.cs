@@ -188,11 +188,11 @@ public static class RalMonsoonMageFactory
                         ?? DividedDamage / chosen.Count;
                     Fx.DealDamageFrom(card, chosen[i], share);
                 }
-                var you = rc.Controller;
-                if (you.Zones.Battlefield.GetCards().OfType<Permanent>()
+                // CR 108.4 — "if you control": whoever owns it.
+                if (SacrificeChoice.Controlled(rc.Controller)
                     .Any(p => !ReferenceEquals(p, card) && p.GetEffectiveColors().Contains(ManaColor.Blue)))
                 {
-                    Fx.DrawCards(you, 1);
+                    Fx.DrawCards(rc.Controller, 1);
                 }
                 return ValueTask.CompletedTask;
             },
