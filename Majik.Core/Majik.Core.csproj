@@ -35,4 +35,6 @@
                       ReferenceOutputAssembly="false" />
   </ItemGroup>
 
+  <Import Project="..\Majik.Core.Analyzers\BannedApi.props" />
+
 </Project>
