@@ -11,23 +11,18 @@ namespace Majik.Core.Effects;
 
 /// <summary>
 /// #4142 — the creature type chosen for one permanent "as it enters" (CR 614.12,
-/// 205.3m). A new object each time the permanent enters (CR 400.7), so the
-/// choice is made again.
+/// 205.3m). It is the permanent object's (<see cref="ChoiceSlots"/>): a card that
+/// leaves and comes back is a new object (CR 400.7) and chooses again.
 /// </summary>
 public sealed class CreatureTypeChoice
 {
-    private readonly ICard _card;
-    private string? _chosen;
-    private int _entry = -1;
+    private readonly Card _card;
 
-    public CreatureTypeChoice(ICard card) => _card = card ?? throw new ArgumentNullException(nameof(card));
+    public CreatureTypeChoice(ICard card) => _card = (Card)(card ?? throw new ArgumentNullException(nameof(card)));
 
     /// <summary>The chosen type's printed name ("Elf", "Assembly-Worker"), or
-    /// null: none chosen for the object on the battlefield now. A choice made
-    /// for an earlier object of the card (before it left and came back, CR
-    /// 400.7) is never the current one.</summary>
-    public string? Chosen => _chosen is not null && _card.Zone == ZoneType.Battlefield
-        && (ZoneChanges() == _entry || ZoneChanges() == _entry + 1) ? _chosen : null;
+    /// null: none chosen for the object on the battlefield now.</summary>
+    public string? Chosen => CreatureTypes.ChosenFor(_card);
 
     /// <summary>The chosen type as a <see cref="CardSubtype"/>, or null when
     /// none is chosen or the type has no enum value yet (#4128: those types
@@ -36,20 +31,13 @@ public sealed class CreatureTypeChoice
 
     /// <summary>Record <paramref name="name"/> for the object now entering
     /// (asked by the entering replacement, before or as the move commits).</summary>
-    public void Choose(string name)
-    {
-        _chosen = name;
-        _entry = ZoneChanges();
-    }
+    public void Choose(string name) => _card.ChoicesToWrite.CreatureType = name;
 
     /// <summary>The entering object gets no type (it could not be asked).</summary>
     public void Clear()
     {
-        _chosen = null;
-        _entry = -1;
+        if (_card.ChoicesMade is { } made) made.CreatureType = null;
     }
-
-    private int ZoneChanges() => (_card as Card)?.ZoneChangeCount ?? 0;
 
     /// <summary>
     /// #4160 — "As this enters, choose a creature type" for a card built for a
@@ -99,13 +87,11 @@ public static class CreatureTypes
 {
     private static readonly Lazy<IReadOnlyList<string>> _all = new(Load);
 
-    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<ICard, CreatureTypeChoice> _choices = new();
-
     /// <summary>The type chosen for <paramref name="card"/> as it entered, or
     /// null when it chooses none or has not chosen yet (what a client shows on
     /// the permanent).</summary>
     public static string? ChosenFor(ICard card) =>
-        _choices.TryGetValue(card, out var c) ? c.Chosen : null;
+        card is Card { Zone: ZoneType.Battlefield } permanent ? permanent.ChoicesMade?.CreatureType : null;
 
     /// <summary>#4160 — <see cref="ChosenFor"/> as a <see cref="CardSubtype"/>,
     /// or null (none chosen, or a type with no enum value, #4128).</summary>
@@ -126,15 +112,13 @@ public static class CreatureTypes
         return ToSubtype(name) is { } subtype && card.HasSubtype(subtype);
     }
 
-    internal static void Track(ICard card, CreatureTypeChoice choice) => _choices.AddOrUpdate(card, choice);
+    /// <summary>The type written on the object <paramref name="card"/> is,
+    /// entering or on the battlefield, as a <see cref="CardSubtype"/>.</summary>
+    internal static CardSubtype? WrittenOn(Card card) =>
+        card.ChoicesMade?.CreatureType is { } name ? ToSubtype(name) : null;
 
-    /// <summary>#4148 — a simulated copy of <paramref name="original"/> sees its
-    /// chosen type: the copy's own choice object (rebound to the copy's card).</summary>
-    internal static void CarryOver(Card original, Card copy, Majik.Core.Simulation.SimRebinder rebinder)
-    {
-        if (_choices.TryGetValue(original, out var choice))
-            _choices.AddOrUpdate(copy, (CreatureTypeChoice)rebinder.Rebind(choice)!);
-    }
+    /// <summary>CR 614.12 — write <paramref name="chosen"/> on that object.</summary>
+    internal static void Write(Card card, CardSubtype chosen) => card.ChoicesToWrite.CreatureType = chosen.ToString();
 
     /// <summary>
     /// Every creature type printed in the card pool: the subtypes on the type
@@ -303,7 +287,6 @@ public sealed class ChooseCreatureTypeReplacement : IReplacementEffect<ZoneMoveI
         _againstOpponents = againstOpponents;
         _zones = zones;
         _asItEnters = asItEnters;
-        CreatureTypes.Track(card, choice);
     }
 
     public bool OneShot => false;

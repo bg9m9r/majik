@@ -211,7 +211,7 @@ public class BoundLandBinderTests
         var land = MakeLandShell("Sunken Citadel");
         OracleManaBinder.Bind(land, _repo.GetByName("Sunken Citadel")!, _alice);
 
-        var choice = OracleManaBinder.GetColorChoice(land);
+        var choice = ColorChoice.Of(land);
         choice.Should().NotBeNull("a chosen-colour land seeds a ColorChoice holder");
 
         var single = land.Abilities.OfType<ManaAbility>().Single(a => a.ManaGenerated.TotalValue == 1);

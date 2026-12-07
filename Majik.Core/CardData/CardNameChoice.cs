@@ -184,19 +184,10 @@ public static class CardNameChoice
         return Nameable(name, nonlandOnly);
     }
 
-    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<ICard, ChosenCardName> _chosen = new();
-
     /// <summary>The name chosen for <paramref name="card"/> as it entered, or null
     /// (public: what a client shows on the permanent).</summary>
     public static string? ChosenFor(ICard card) =>
-        _chosen.TryGetValue(card, out var c) ? c.Name : null;
-
-    /// <summary>A simulated copy of a card keeps the name chosen for it.</summary>
-    internal static void CarryOver(Card original, Card copy, Majik.Core.Simulation.SimRebinder rebinder)
-    {
-        if (_chosen.TryGetValue(original, out var choice))
-            _chosen.AddOrUpdate(copy, (ChosenCardName)rebinder.Rebind(choice)!);
-    }
+        card is Card { Zone: Majik.Core.Zones.ZoneType.Battlefield } permanent ? permanent.ChoicesMade?.CardName : null;
 
     /// <summary>
     /// #3983 — "As this enters, [look at an opponent's hand, then] choose a [nonland]
@@ -209,7 +200,6 @@ public static class CardNameChoice
         ArgumentNullException.ThrowIfNull(ctx);
         ArgumentNullException.ThrowIfNull(card);
         var choice = new ChosenCardName(card);
-        _chosen.AddOrUpdate(card, choice);
         ctx.Services.Replacements.Register(new ChooseCardNameReplacement(card, choice, nonlandOnly, lookAtAnOpponentsHand,
             ctx.Services.Players, ctx.Services.Zones));
         return choice;
@@ -276,34 +266,25 @@ public static class CardNameChoice
 }
 
 /// <summary>
-/// #3983 — the card name chosen for one permanent as it entered (CR 614.12). A
-/// new object each time it enters (CR 400.7), so the choice is made again.
+/// #3983 — the card name chosen for one permanent as it entered (CR 614.12). It
+/// is the permanent object's (<see cref="ChoiceSlots"/>): a card that leaves and
+/// comes back is a new object (CR 400.7) and chooses again.
 /// </summary>
 public sealed class ChosenCardName
 {
-    private readonly ICard _card;
-    private string? _name;
-    private int _entry = -1;
+    private readonly Card _card;
 
-    public ChosenCardName(ICard card) => _card = card ?? throw new ArgumentNullException(nameof(card));
+    public ChosenCardName(ICard card) => _card = (Card)(card ?? throw new ArgumentNullException(nameof(card)));
 
     /// <summary>The name chosen for the object on the battlefield now, or null.</summary>
-    public string? Name => _name is not null && _card.Zone == ZoneType.Battlefield
-        && (ZoneChanges() == _entry || ZoneChanges() == _entry + 1) ? _name : null;
+    public string? Name => CardNameChoice.ChosenFor(_card);
 
-    internal void Choose(string name)
-    {
-        _name = name;
-        _entry = ZoneChanges();
-    }
+    internal void Choose(string name) => _card.ChoicesToWrite.CardName = name;
 
     internal void Clear()
     {
-        _name = null;
-        _entry = -1;
+        if (_card.ChoicesMade is { } made) made.CardName = null;
     }
-
-    private int ZoneChanges() => (_card as Card)?.ZoneChangeCount ?? 0;
 }
 
 /// <summary>

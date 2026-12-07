@@ -295,38 +295,26 @@ public class Permanent : Card
             : Abilities;
 
     // -----------------------------------------------------------------------
-    // CR 702.49 — Imprint
+    // CR 607.2a — cards exiled with this permanent (imprint among them)
     // -----------------------------------------------------------------------
 
-    /// <summary>CR 702.49 — cards exiled "with" this permanent via an
-    /// imprint ability. Other abilities (e.g. Isochron Scepter, Chrome Mox,
-    /// Agatha's Soul Cauldron) reference these exiled cards.</summary>
-    public IReadOnlyList<ICard> ImprintedCards => State.ImprintedCards;
+    /// <summary>The cards imprinted on this permanent that are still in exile:
+    /// those exiled with it that are shown under it (Isochron Scepter, Chrome
+    /// Mox, Agatha's Soul Cauldron).</summary>
+    public IReadOnlyList<ICard> ImprintedCards => ExiledBy(Ref, imprintedOnly: true);
 
-    /// <summary>Record <paramref name="card"/> as imprinted on this permanent
-    /// (CR 702.49). Called by the exile effect when the imprint keyword or an
-    /// equivalent ability moves a card to exile "with" this permanent.</summary>
-    public void AddImprinted(ICard card)
-    {
-        ArgumentNullException.ThrowIfNull(card);
-        State.ImprintedList.Add(card);
-    }
+    /// <summary>Record <paramref name="card"/>, already in exile, as imprinted
+    /// on this permanent.</summary>
+    public void AddImprinted(ICard card) => RecordExiledBy(Ref, card, imprinted: true);
 
     /// <summary>
-    /// CR 607.2a / 400.7 — the cards currently "exiled with" this permanent:
-    /// those it recorded (<see cref="AddImprinted"/>) that are still in exile
-    /// and still linked to it (<see cref="ICard.ExiledWith"/>). A card that
-    /// left exile is a new object and drops out, even if it comes back to
-    /// exile later by another effect. Live: read it each time it is needed.
+    /// CR 607.2a / 400.7 — the cards currently "exiled with" this permanent. A
+    /// card that left exile is a new object and drops out, even if it comes
+    /// back to exile later by another effect, and this permanent has none that
+    /// an earlier object of the same card exiled. Live: read it each time it is
+    /// needed.
     /// </summary>
-    public IReadOnlyList<ICard> CardsExiledWithThis =>
-        State.ImprintedList
-            .Where(c => c.Zone == ZoneType.Exile && c.ExiledWith == InstanceId)
-            .ToList();
-
-    /// <summary>Remove all imprinted cards from this permanent. Used when the
-    /// permanent leaves the battlefield or its imprint state is reset.</summary>
-    public void ClearImprinted() => State.ImprintedList.Clear();
+    public IReadOnlyList<ICard> CardsExiledWithThis => ExiledBy(Ref);
 
     /// <summary>Attach a Battle tracker (CR 310) to this permanent.</summary>
     public void AttachBattleState(Majik.Core.CardData.Battles.BattleState state)
@@ -451,7 +439,6 @@ public class Permanent : Card
         // ActiveEffects: left null — cloned game does not wire up the layer service.
         // BattleState / SagaState / ClassState: complex attached trackers — skipped for sim v1.
         // AttachedTo / Attachments: re-linked in a later pass (Task 5).
-        // ImprintedCards: re-linked in a later pass (Task 5).
     }
 
     /// <summary>

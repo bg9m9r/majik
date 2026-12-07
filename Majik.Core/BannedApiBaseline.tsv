@@ -12,11 +12,8 @@ ICard.HasType(CardType)	CardData/AffinityBinder.cs	4
 Card.HasType(CardType)	CardData/AuraEnchantClauseParser.cs	5
 ICard.HasSubtype(CardSubtype)	CardData/CardImplementation.cs	1
 ICard.HasType(CardType)	CardData/CardImplementation.cs	2
-Card.ZoneChangeCount	CardData/CardNameChoice.cs	1
-ConditionalWeakTable keyed by a card	CardData/CardNameChoice.cs	1
 ICard.HasType(CardType)	CardData/CardNameChoice.cs	1
 class test: Land	CardData/ChooseColorLandBinder.cs	1
-ConditionalWeakTable keyed by a card	CardData/ColorChoiceRegistry.cs	1
 ICard.HasSubtype(CardSubtype)	CardData/ConditionalEntersTappedBinder.cs	1
 ICard.HasType(CardType)	CardData/ConditionalEntersTappedBinder.cs	1
 ICard.HasType(CardType)	CardData/DeckCardBuilder.cs	2
@@ -40,7 +37,6 @@ class test: Creature	CardData/Factories/AbueloAncestralEchoFactory.cs	2
 ICard.HasType(CardType)	CardData/Factories/AbundantHarvestFactory.cs	1
 Card.HasType(CardType)	CardData/Factories/AcademyRuinsFactory.cs	1
 ICard.HasType(CardType)	CardData/Factories/AcidicSlimeFactory.cs	3
-ConditionalWeakTable keyed by a card	CardData/Factories/AdaptiveAutomatonFactory.cs	1
 ICard.HasType(CardType)	CardData/Factories/AdelineResplendentCatharFactory.cs	1
 class test: Creature	CardData/Factories/AdventuringGearFactory.cs	1
 Card.HasType(CardType)	CardData/Factories/AetherChannelerFactory.cs	2
@@ -115,7 +111,6 @@ ICard.HasType(CardType)	CardData/Factories/BanditsTalentFactory.cs	1
 Player.LoseLife(int)	CardData/Factories/BanditsTalentFactory.cs	1
 class test: Enchantment	CardData/Factories/BanishingLightFactory.cs	1
 Card.HasSubtype(CardSubtype)	CardData/Factories/BannerOfKinshipFactory.cs	2
-ConditionalWeakTable keyed by a card	CardData/Factories/BannerOfKinshipFactory.cs	1
 Card.HasType(CardType)	CardData/Factories/BantCharmFactory.cs	1
 ICard.HasType(CardType)	CardData/Factories/BantCharmFactory.cs	3
 ICard.HasType(CardType)	CardData/Factories/BaralChiefOfComplianceFactory.cs	2
@@ -162,7 +157,6 @@ Player.LoseLife(int)	CardData/Factories/BoggartBogFactory.cs	1
 ICard.HasSubtype(CardSubtype)	CardData/Factories/BoggartHarbingerFactory.cs	1
 Card.HasSubtype(CardSubtype)	CardData/Factories/BoilFactory.cs	1
 Player.LoseLife(int)	CardData/Factories/BolassCitadelFactory.cs	1
-ConditionalWeakTable keyed by a card	CardData/Factories/BomatCourierFactory.cs	1
 class test: Creature	CardData/Factories/BombardFactory.cs	1
 class test: Creature	CardData/Factories/BondersEnclaveFactory.cs	1
 Card.HasType(CardType)	CardData/Factories/BoneShardsFactory.cs	2
@@ -239,7 +233,6 @@ class test: Creature	CardData/Factories/CausticCaterpillarFactory.cs	1
 Card.HasType(CardType)	CardData/Factories/CaveOfTemptationFactory.cs	1
 ICard.HasType(CardType)	CardData/Factories/CaveOfTheFrostDragonFactory.cs	1
 Card.HasType(CardType)	CardData/Factories/CavernOfSoulsFactory.cs	1
-ConditionalWeakTable keyed by a card	CardData/Factories/CavernOfSoulsFactory.cs	1
 ICard.HasSubtype(CardSubtype)	CardData/Factories/CavernOfSoulsFactory.cs	1
 ICard.HasType(CardType)	CardData/Factories/CavernOfSoulsFactory.cs	1
 ICard.HasSubtype(CardSubtype)	CardData/Factories/ChampionOfTheParishFactory.cs	1
@@ -264,7 +257,6 @@ ICard.HasType(CardType)	CardData/Factories/CleansingWildfireFactory.cs	1
 Player.LoseLife(int)	CardData/Factories/CliffhavenVampireFactory.cs	1
 Player.GainLife(int)	CardData/Factories/ClingToDustFactory.cs	1
 Player.LoseLife(int)	CardData/Factories/ClingToDustFactory.cs	1
-ConditionalWeakTable keyed by a card	CardData/Factories/CloudKeyFactory.cs	1
 ICard.HasType(CardType)	CardData/Factories/CloudKeyFactory.cs	1
 class test: Creature	CardData/Factories/CogworkWrestlerFactory.cs	1
 ICard.HasType(CardType)	CardData/Factories/CoilingOracleFactory.cs	1
@@ -324,8 +316,6 @@ class test: Creature	CardData/Factories/DaringWaveriderFactory.cs	1
 Player.LoseLife(int)	CardData/Factories/DarkConfidantFactory.cs	1
 ICard.HasType(CardType)	CardData/Factories/DarkslickShoresFactory.cs	1
 ICard.HasType(CardType)	CardData/Factories/DarksteelForgeFactory.cs	1
-ConditionalWeakTable keyed by a card	CardData/Factories/DauntlessBodyguardFactory.cs	1
-ConditionalWeakTable keyed by a card	CardData/Factories/DauthiVoidwalkerFactory.cs	1
 Card.HasSubtype(CardSubtype)	CardData/Factories/DaybreakCoronetFactory.cs	1
 Card.HasType(CardType)	CardData/Factories/DaybreakCoronetFactory.cs	1
 Card.HasType(CardType)	CardData/Factories/DeadWeightFactory.cs	1
@@ -400,7 +390,6 @@ Player.LoseLife(int)	CardData/Factories/EmeriaShatteredSkyclaveFactory.cs	1
 Card.HasType(CardType)	CardData/Factories/EmeriaTheSkyRuinFactory.cs	1
 ICard.HasSubtype(CardSubtype)	CardData/Factories/EmeriaTheSkyRuinFactory.cs	1
 Card.HasSubtype(CardSubtype)	CardData/Factories/EmeriasCallFactory.cs	1
-ConditionalWeakTable keyed by a card	CardData/Factories/EmperorOfBonesFactory.cs	1
 ICard.HasType(CardType)	CardData/Factories/EmperorOfBonesFactory.cs	1
 ICard.HasType(CardType)	CardData/Factories/EmrakulThePromisedEndFactory.cs	1
 class test: Creature	CardData/Factories/EmrakulTheWorldAnewFactory.cs	1
@@ -416,7 +405,6 @@ ConditionalWeakTable keyed by a card	CardData/Factories/EnduringTenacityFactory.
 Player.LoseLife(int)	CardData/Factories/EnduringTenacityFactory.cs	1
 class test: Creature	CardData/Factories/EnduringVitalityFactory.cs	1
 Card.HasType(CardType)	CardData/Factories/EngineeredExplosivesFactory.cs	1
-ConditionalWeakTable keyed by a card	CardData/Factories/EngineeredPlagueFactory.cs	1
 Card.HasSubtype(CardSubtype)	CardData/Factories/EngulfTheShoreFactory.cs	1
 class test: Creature	CardData/Factories/EngulfTheShoreFactory.cs	1
 ICard.HasType(CardType)	CardData/Factories/EnigmaDrakeFactory.cs	2
@@ -855,7 +843,6 @@ ICard.HasType(CardType)	CardData/Factories/MentorOfTheMeekFactory.cs	1
 class test: Creature	CardData/Factories/MentorOfTheMeekFactory.cs	1
 class test: Creature	CardData/Factories/MerfolkTricksterFactory.cs	1
 ICard.HasSubtype(CardSubtype)	CardData/Factories/MerrowReejereyFactory.cs	1
-ConditionalWeakTable keyed by a card	CardData/Factories/MetallicMimicFactory.cs	1
 ICard.HasType(CardType)	CardData/Factories/MetalworkColossusFactory.cs	2
 Card.HasType(CardType)	CardData/Factories/MeteorGolemFactory.cs	2
 class test: Creature	CardData/Factories/MidnightReaperFactory.cs	1
@@ -969,7 +956,6 @@ Player.LoseLife(int)	CardData/Factories/PainfulQuandaryFactory.cs	1
 ICard.HasSubtype(CardSubtype)	CardData/Factories/PaleRecluseFactory.cs	2
 Card.HasType(CardType)	CardData/Factories/PastInFlamesFactory.cs	2
 ICard.HasType(CardType)	CardData/Factories/PatchworkAutomatonFactory.cs	1
-ConditionalWeakTable keyed by a card	CardData/Factories/PatchworkBannerFactory.cs	1
 ICard.HasType(CardType)	CardData/Factories/PatientNaturalistFactory.cs	1
 Card.HasType(CardType)	CardData/Factories/PawpatchRecruitFactory.cs	1
 class test: Creature	CardData/Factories/PawpatchRecruitFactory.cs	1
@@ -998,8 +984,6 @@ class test: Creature	CardData/Factories/PillarOfFlameFactory.cs	1
 ICard.HasType(CardType)	CardData/Factories/PinnacleEmissaryFactory.cs	1
 Card.HasType(CardType)	CardData/Factories/PinnacleMonkFactory.cs	2
 Player.LoseLife(int)	CardData/Factories/PiranhaMarshFactory.cs	1
-ConditionalWeakTable keyed by a card	CardData/Factories/PlagueEngineerFactory.cs	2
-class test: Creature	CardData/Factories/PlagueEngineerFactory.cs	2
 class test: Creature	CardData/Factories/PlazaOfHeroesFactory.cs	1
 class test: Creature	CardData/Factories/PlumecreedEscortFactory.cs	1
 Card.HasType(CardType)	CardData/Factories/PortableHoleFactory.cs	1
@@ -1132,7 +1116,6 @@ Card.HasType(CardType)	CardData/Factories/SealOfCleansingFactory.cs	2
 ICard.HasType(CardType)	CardData/Factories/SealOfCleansingFactory.cs	2
 class test: Enchantment	CardData/Factories/SealOfCleansingFactory.cs	1
 ICard.HasType(CardType)	CardData/Factories/SeasonedPyromancerFactory.cs	1
-ConditionalWeakTable keyed by a card	CardData/Factories/SecludedCourtyardFactory.cs	1
 ICard.HasSubtype(CardSubtype)	CardData/Factories/SecludedCourtyardFactory.cs	1
 ICard.HasType(CardType)	CardData/Factories/SecludedCourtyardFactory.cs	2
 ICard.HasType(CardType)	CardData/Factories/SedgemoorWitchFactory.cs	2
@@ -1384,7 +1367,6 @@ ICard.HasType(CardType)	CardData/Factories/ThrabenCharmFactory.cs	1
 Player.GainLife(int)	CardData/Factories/ThragtuskFactory.cs	1
 Card.HasSubtype(CardSubtype)	CardData/Factories/ThreeTreeCityFactory.cs	1
 Card.HasType(CardType)	CardData/Factories/ThreeTreeCityFactory.cs	1
-ConditionalWeakTable keyed by a card	CardData/Factories/ThreeTreeCityFactory.cs	1
 Card.HasSubtype(CardSubtype)	CardData/Factories/ThreeTreeMascotFactory.cs	1
 class test: Creature	CardData/Factories/ThroughTheBreachFactory.cs	2
 ICard.HasType(CardType)	CardData/Factories/ThundertrapTrainerFactory.cs	2
@@ -1412,7 +1394,6 @@ Card.HasType(CardType)	CardData/Factories/TouchTheSpiritRealmFactory.cs	4
 ICard.HasType(CardType)	CardData/Factories/TouchTheSpiritRealmFactory.cs	4
 ICard.HasType(CardType)	CardData/Factories/TrashForTreasureFactory.cs	1
 ICard.HasType(CardType)	CardData/Factories/TravelersAmuletFactory.cs	1
-ConditionalWeakTable keyed by a card	CardData/Factories/TrespassersCurseFactory.cs	1
 ICard.HasType(CardType)	CardData/Factories/TrespassersCurseFactory.cs	1
 Player.GainLife(int)	CardData/Factories/TrespassersCurseFactory.cs	1
 Player.LoseLife(int)	CardData/Factories/TrespassersCurseFactory.cs	1
@@ -1431,7 +1412,6 @@ ICard.HasType(CardType)	CardData/Factories/UginTheSpiritDragonFactory.cs	5
 Player.LoseLife(int)	CardData/Factories/UlcerateFactory.cs	1
 Player.GainLife(int)	CardData/Factories/UmezawasJitteFactory.cs	1
 class test: Creature	CardData/Factories/UnburialRitesFactory.cs	1
-ConditionalWeakTable keyed by a card	CardData/Factories/UnclaimedTerritoryFactory.cs	1
 ICard.HasSubtype(CardSubtype)	CardData/Factories/UnclaimedTerritoryFactory.cs	1
 ICard.HasType(CardType)	CardData/Factories/UnclaimedTerritoryFactory.cs	1
 Card.HasType(CardType)	CardData/Factories/UnderworldBreachFactory.cs	1
@@ -1449,7 +1429,6 @@ Player.GainLife(int)	CardData/Factories/UroTitanFactory.cs	1
 Card.HasSubtype(CardSubtype)	CardData/Factories/UtopiaSprawlFactory.cs	1
 Card.HasType(CardType)	CardData/Factories/UtopiaSprawlFactory.cs	1
 ICard.HasSubtype(CardSubtype)	CardData/Factories/ValakutTheMoltenPinnacleFactory.cs	2
-ConditionalWeakTable keyed by a card	CardData/Factories/ValgavothTerrorEaterFactory.cs	1
 Card.HasSubtype(CardSubtype)	CardData/Factories/ValleyFloodcallerFactory.cs	1
 ICard.HasType(CardType)	CardData/Factories/ValleyFloodcallerFactory.cs	2
 class test: Creature	CardData/Factories/ValleyFloodcallerFactory.cs	1
@@ -1587,7 +1566,6 @@ Player.GainLife(int)	CardData/OracleLoyaltyAbilityBinder.cs	1
 class test: Creature	CardData/OracleLoyaltyAbilityBinder.cs	1
 class test: Planeswalker	CardData/OracleLoyaltyAbilityBinder.cs	1
 Card.HasType(CardType)	CardData/OracleManaBinder.cs	3
-ConditionalWeakTable keyed by a card	CardData/OracleManaBinder.cs	1
 ICard.HasSubtype(CardSubtype)	CardData/OracleManaBinder.cs	2
 ICard.HasType(CardType)	CardData/OracleManaBinder.cs	2
 Player.GainLife(int)	CardData/OracleManaBinder.cs	1
@@ -1746,8 +1724,6 @@ Card.HasType(CardType)	Costs/TapTwoUntappedArtifactsCost.cs	1
 Card.HasType(CardType)	Costs/TapUntappedArtifactsOrCreaturesCost.cs	1
 ICard.HasType(CardType)	Effects/ArchonOfEmeriaLandsEnterTappedEffect.cs	1
 ICard.HasType(CardType)	Effects/AuthorityOfTheConsulsEntersTappedEffect.cs	1
-Card.ZoneChangeCount	Effects/ChooseCreatureTypeReplacement.cs	1
-ConditionalWeakTable keyed by a card	Effects/ChooseCreatureTypeReplacement.cs	1
 ICard.HasSubtype(CardSubtype)	Effects/ChooseCreatureTypeReplacement.cs	2
 ICard.HasType(CardType)	Effects/ChooseCreatureTypeReplacement.cs	1
 ICard.HasType(CardType)	Effects/ContainmentPriestExileReplacementEffect.cs	1

@@ -26,6 +26,27 @@ public partial class Card : ICard
     private CastPermissions PermissionWrite => CurrentObject.Permissions ??= new CastPermissions();
     private ExileStatus ExileWrite => CurrentObject.Exile ??= new ExileStatus();
 
+    /// <summary>CR 614.12 — what this object chose as it entered; null when it
+    /// has chosen nothing.</summary>
+    internal ChoiceSlots? ChoicesMade => _object?.Choices;
+
+    /// <summary>CR 614.12 — where a choice made as this object enters is
+    /// written.</summary>
+    internal ChoiceSlots ChoicesToWrite => CurrentObject.Choices ??= new ChoiceSlots();
+
+    /// <summary>CR 122.1 — this card is in exile with a void counter on it
+    /// (Dauthi Voidwalker).</summary>
+    internal bool HasVoidCounter => _object?.Exile?.VoidCounter ?? false;
+
+    /// <summary>Put a void counter on this card, which is in exile.</summary>
+    internal void PutVoidCounter() => ExileWrite.VoidCounter = true;
+
+    /// <summary>The color this card has chosen when no player was asked; null
+    /// for a card with no "as this enters, choose a color"
+    /// (<see cref="CardData.ColorChoice"/>). Printed data, not the
+    /// object's.</summary>
+    internal ManaColor? DefaultChosenColor { get; set; }
+
     /// <summary>CR 400.7d — how this object was cast. Read only; an ability or
     /// effect that can ask after the object has gone reads it from an
     /// <see cref="IObjectView"/>.</summary>
@@ -35,6 +56,38 @@ public partial class Card : ICard
     /// (<see cref="Players.Player.Memory"/>); null for a card nobody owns.</summary>
     internal LastKnownStore? Memory => (Owner ?? Controller)?.Memory;
 
+    private ExileLinks? Links => (Owner ?? Controller)?.ExileLinks;
+
+    /// <summary>
+    /// CR 607.2a / 608.2h — the object of this card that "exiled with this"
+    /// refers to for a resolution about <paramref name="named"/>. A reference
+    /// to no object of this card means the permanent it is, or the one that
+    /// left the battlefield last.
+    /// </summary>
+    internal ObjectRef ExilingObject(ObjectRef? named)
+    {
+        if (named is { } reference && reference.CardId == InstanceId) return reference;
+        return Zone == ZoneType.Battlefield ? Ref : Memory?.LatestPermanent(InstanceId)?.Ref ?? Ref;
+    }
+
+    /// <summary>The cards exiled with <paramref name="self"/>, an object of
+    /// this card, that are still there.</summary>
+    internal IReadOnlyList<ICard> ExiledBy(ObjectRef self, bool imprintedOnly = false) =>
+        Links?.Of(self, imprintedOnly) ?? System.Array.Empty<ICard>();
+
+    /// <summary>CR 607.2a — <paramref name="self"/>, an object of this card,
+    /// exiled <paramref name="exiled"/>.</summary>
+    internal void RecordExiledBy(ObjectRef self, ICard exiled, bool imprinted = false)
+    {
+        var links = Links ?? throw new System.InvalidOperationException(
+            $"{Name} has no owner, so it is in no game that could remember what it exiled.");
+        links.Add(self, exiled, imprinted);
+    }
+
+    /// <summary>Take <paramref name="exiled"/> off what <paramref name="self"/>
+    /// has exiled.</summary>
+    internal void ForgetExiledBy(ObjectRef self, ICard exiled) => Links?.Remove(self, exiled);
+
     private void BecomeNewObject(ZoneType from, ZoneType to)
     {
         _object = _object is { } old ? ObjectState.CarryOver(old, from, to, this as Permanent) : null;
@@ -42,11 +95,11 @@ public partial class Card : ICard
 
     /// <summary>CR 603.10a / 608.2h — keep the object that has just left the
     /// battlefield or the stack, under its own <see cref="ObjectRef"/>.</summary>
-    private void Remember(ZoneType from, ZoneType to, PermanentState? status, CastStamps? cast)
+    private void Remember(ZoneType from, ZoneType to, PermanentState? status, CastStamps? cast, ChoiceSlots? choices)
     {
         if (from is not (ZoneType.Battlefield or ZoneType.Stack) || Memory is not { } memory) return;
         var departed = new ObjectRef(InstanceId, ZoneChangeCount - 1);
-        memory.Record(new ObjectSnapshot(departed, this, from, to, status, cast?.Copy()));
+        memory.Record(new ObjectSnapshot(departed, this, from, to, status, cast?.Copy(), choices?.Copy()));
     }
     private Player? _controller;
     private readonly List<CardType> _cardTypes = new();
@@ -319,6 +372,10 @@ public partial class Card : ICard
             ExileWrite.FaceDownLookers = System.Array.ConvertAll(src.Lookers,
                 p => players.TryGetValue(p, out var cp) ? cp : p);
 
+        // CR 614.12 — a chosen player, as the cloned player.
+        if (src.ChoicesMade?.Player is { } chosen && players.TryGetValue(chosen, out var cloned))
+            ChoicesToWrite.Player = cloned;
+
         // Relink exile-cast grant: the copy-ctor copies the player ref as-is; here
         // we remap it to the cloned player so ReferenceEquals checks in
         // ExileCastAlternativeCost succeed against the cloned caster, not the original.
@@ -424,9 +481,10 @@ public partial class Card : ICard
                 {
                     var was = _object?.Permanent;
                     var cast = _object?.Cast;
+                    var choices = _object?.Choices;
                     BecomeNewObject(previousZone, value);
                     var gone = (this as Permanent)?.OnBecameNewObject(previousZone, value, was, body.Power, body.Toughness);
-                    Remember(previousZone, value, gone, cast);
+                    Remember(previousZone, value, gone, cast, choices);
                 }
             }
             // CR 400.7 / 120.6 — a permanent that enters the battlefield is a
@@ -496,20 +554,30 @@ public partial class Card : ICard
 
     /// <summary>CR 732.1 — what a reversed attempt to cast or play the card
     /// gives back.</summary>
-    internal sealed record BeforeCast(CastPermissions? Permissions, ExileStatus? Exile, ObjectSnapshot? LatestCast);
+    internal sealed record BeforeCast(
+        CastPermissions? Permissions, ExileStatus? Exile, ObjectSnapshot? LatestCast, ObjectRef Object);
 
     /// <summary>What the card has before an attempt to cast it begins.</summary>
     internal BeforeCast RememberBeforeCast() =>
-        new(_object?.Permissions?.Copy(), _object?.Exile?.Copy(), Memory?.LatestCast(InstanceId));
+        new(_object?.Permissions?.Copy(), _object?.Exile?.Copy(), Memory?.LatestCast(InstanceId), Ref);
 
     /// <summary>
     /// CR 732.1 — the attempt is reversed: nothing it announced or paid stays on
     /// the card (X, targets, kicker, the colours spent, madness, "can't be
-    /// countered"), and the card, back where it was, has the permissions and the
-    /// exile status it had there.
+    /// countered"), and the card, back where it was, is the object it was
+    /// there, with the permissions and the exile status it had: what refers to
+    /// it, such as the permanent it was exiled with (CR 607.2a), still does.
     /// </summary>
     internal void ForgetReversedCast(BeforeCast before)
     {
+        // A cast from a back-face object is reversed onto the card it stood
+        // for (CR 712.8a), which is another object.
+        if (before.Object.CardId == InstanceId)
+        {
+            ZoneChangeCount = before.Object.Incarnation;
+            Memory?.ForgetFrom(before.Object);
+        }
+
         Memory?.RestoreLatestCast(InstanceId, before.LatestCast);
         if (_object is null && before.Permissions is null && before.Exile is null) return;
         CurrentObject.Cast = null;
@@ -1677,46 +1745,6 @@ public partial class Card : ICard
     }
 
     /// <summary>
-    /// CR 702.49 — the <see cref="InstanceId"/> of the permanent this card was
-    /// exiled "with" (imprinted on), or <c>null</c> when the card is not linked
-    /// to any permanent's imprint. Set when an imprint effect (e.g. Agatha's
-    /// Soul Cauldron's <c>{T}</c> exile ability) moves this card to exile "with"
-    /// that permanent; cleared when that permanent leaves the battlefield (the
-    /// card stays in exile but becomes plain exile — it does NOT return).
-    ///
-    /// <para>This is a CLIENT-facing back-link: the snapshotter surfaces the
-    /// linked cards under the permanent (<c>CardSnapshotDto.ImprintedCards</c>)
-    /// so a client can render where the granted abilities come from. It is the
-    /// card-side mirror of <see cref="Permanent.ImprintedCards"/>; the two are
-    /// maintained together by the imprint effect and its leave-the-battlefield
-    /// teardown.</para>
-    ///
-    /// <para>Defaults to <c>null</c>.</para>
-    /// </summary>
-    public Guid? ExiledWith
-    {
-        get => _object?.Exile?.ExiledWith;
-        private set => ExileWrite.ExiledWith = value;
-    }
-
-    /// <summary>Link this card to the permanent (by its
-    /// <see cref="InstanceId"/>) it was exiled "with" (CR 702.49). Called by an
-    /// imprint effect alongside <see cref="Permanent.AddImprinted"/>.</summary>
-    public void SetExiledWith(Guid? permanentId)
-    {
-        ExiledWith = permanentId;
-    }
-
-    /// <summary>Clear the imprint back-link (CR 702.49) — the card stays in
-    /// whatever zone it is in (typically exile) but is no longer linked to any
-    /// permanent. Called when the imprinting permanent leaves the battlefield.
-    /// Idempotent.</summary>
-    public void ClearExiledWith()
-    {
-        ExiledWith = null;
-    }
-
-    /// <summary>
     /// CR 702.138b — "escaped" runtime sentinel propagated from the
     /// resolving <see cref="Majik.Core.Spells.Spell.WasCastForEscape"/>
     /// onto the card itself, so battlefield-resident triggers
@@ -2462,6 +2490,7 @@ public partial class Card : ICard
         PrintedFlashback = src.PrintedFlashback;        // printed flashback (CR 702.34a)
         PrintedSuspend = src.PrintedSuspend;            // printed suspend (CR 702.62a)
         PrintedKickerCost = src.PrintedKickerCost;      // printed kicker (CR 702.33a)
+        DefaultChosenColor = src.DefaultChosenColor;
         PrintedEvoke = src.PrintedEvoke;                // printed evoke (CR 702.74a)
         PrintedSpectacleCost = src.PrintedSpectacleCost; // printed spectacle (CR 702.118a)
         MiracleCost = src.MiracleCost;                  // printed miracle cost (CR 702.94)

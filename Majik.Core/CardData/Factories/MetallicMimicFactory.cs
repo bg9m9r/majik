@@ -74,15 +74,6 @@ public static class MetallicMimicFactory
     public const string CardName = "Metallic Mimic";
     public const string Slug = "metallic-mimic";
 
-    // Per-card chosen type — same ConditionalWeakTable pattern as
-    // EngineeredPlagueFactory / PlagueEngineerFactory. Keyed by the Creature
-    // instance so a flicker (which produces a new object) chooses again.
-    private static readonly
-        System.Runtime.CompilerServices.ConditionalWeakTable<Creature, ChoiceBox>
-        _chosenType = new();
-
-    private sealed class ChoiceBox { public CardSubtype Value; }
-
     /// <summary>
     /// Construct Metallic Mimic with no live wiring and no as-enters choice
     /// resolved. Suitable for card-shape / dispatcher tests — the
@@ -168,7 +159,7 @@ public static class MetallicMimicFactory
             // (mirrors Engineered Plague / Cavern of Souls / Pillar of
             // Origins).
             var chosen = typeChooser(owner);
-            _chosenType.AddOrUpdate(card, new ChoiceBox { Value = chosen });
+            CreatureTypes.Write(card, chosen);
 
             // CR 613.1d — "This creature is the chosen type in addition to
             // its other types." Additive Layer 4 type-add; keeps the printed
@@ -202,6 +193,6 @@ public static class MetallicMimicFactory
     public static CardSubtype? GetChosenType(Creature metallicMimic)
     {
         ArgumentNullException.ThrowIfNull(metallicMimic);
-        return _chosenType.TryGetValue(metallicMimic, out var box) ? box.Value : CreatureTypes.ChosenSubtypeFor(metallicMimic);
+        return CreatureTypes.WrittenOn(metallicMimic);
     }
 }

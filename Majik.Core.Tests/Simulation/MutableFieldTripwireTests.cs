@@ -54,6 +54,7 @@ public sealed class MutableFieldTripwireTests
             "_printedManaCost",                     // SHARED-IMMUT (definition string)
             "_printedManaCostValue",                // SHARED-IMMUT (immutable value object)
             "PrintedName",                          // SHARED-IMMUT (definition string)
+            "DefaultChosenColor",                   // COPIED (definition: the color a "choose a color" card has until one is chosen, #4577)
             "SplitSpec",                            // COPIED (immutable SplitCardSpec record)
             "_mdfcState",                           // SKIPPED-DEFER: complex, has lambda callbacks — see Task 8 concern
             "_offBattlefieldTypes",                 // SHARED-IMMUT (off-battlefield CDA def — shared by ref in copy-ctor)
@@ -110,7 +111,6 @@ public sealed class MutableFieldTripwireTests
             "IsFaceDown",               // COPIED
             "AttachedTo",               // COPIED (re-linked in RelinkReferences pass)
             "AttachmentList",           // COPIED (rebuilt in RelinkReferences pass)
-            "ImprintedList",            // SKIPPED-DEFER: List<ICard> ref-bearing — Task 5/6 deferred
             "MarkedDamage",             // COPIED
             "DealtDeathtouchDamage",    // COPIED
             "WasDealtDamageThisTurn",   // COPIED
@@ -142,6 +142,7 @@ public sealed class MutableFieldTripwireTests
         {
             // ── raw backing fields ──────────────────────────────────────────
             "_detachedMemory",          // NOT COPIED: for a player seated in no game; BuildCopy carries the records into the copy's game (#4576)
+            "_detachedExileLinks",      // NOT COPIED: as _detachedMemory; BuildCopy carries the "exiled with" links into the copy's game (#4577)
             "_citysBlessingBus",        // SKIPPED-DEFER: IEventBus ref — not needed in sim clone (sim doesn't use event bus)
             "_emblems",                 // COPIED (_emblems.AddRange(src._emblems) — immutable emblem refs)
             "_hasCitysBlessing",        // COPIED (clone._hasCitysBlessing = _hasCitysBlessing)

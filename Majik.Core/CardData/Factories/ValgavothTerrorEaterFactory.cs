@@ -87,27 +87,6 @@ public static class ValgavothTerrorEaterFactory
     public const int WardSacrificeCount = 3;
 
     /// <summary>
-    /// Per-Valgavoth state: which exile-resident cards were exiled with this
-    /// Valgavoth (playable during its controller's turn). Keyed off the
-    /// Valgavoth instance via a
-    /// <see cref="System.Runtime.CompilerServices.ConditionalWeakTable{TKey,TValue}"/>
-    /// so multiple Valgavoths keep separate piles.
-    /// </summary>
-    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Card, ValgavothState>
-        _state = new();
-
-    /// <summary>
-    /// Retrieve the <see cref="ValgavothState"/> attached to a Valgavoth
-    /// instance produced by this factory. Returns null when the card was not
-    /// built by this factory.
-    /// </summary>
-    public static ValgavothState? GetState(Card valgavoth)
-    {
-        ArgumentNullException.ThrowIfNull(valgavoth);
-        return _state.TryGetValue(valgavoth, out var s) ? s : null;
-    }
-
-    /// <summary>
     /// CR 702.21 — Valgavoth's printed "Ward—Sacrifice three nonland
     /// permanents" effect, bound to the supplied <paramref name="card"/>. The
     /// ward cost is a non-mana <see cref="SacrificeNNonlandPermanentsCost"/>(3)
@@ -179,16 +158,13 @@ public static class ValgavothTerrorEaterFactory
         card.AddAbility(new KeywordAbility("Ward", card, owner));
         WardTriggerWiring.Attach(BuildWardEffect(card), owner);
 
-        var state = new ValgavothState(card);
-        _state.AddOrUpdate(card, state);
-
         // CR 614 — "If a card you didn't control would be put into an opponent's
         // graveyard from anywhere, exile it instead." Funnel through
         // ZoneMoveIntent on the ReplacementBus (mirrors Dauthi Voidwalker).
         ValgavothExileReplacement? replacement = null;
         if (replacements != null)
         {
-            replacement = new ValgavothExileReplacement(card, state);
+            replacement = new ValgavothExileReplacement(card);
             replacements.Register<ZoneMoveIntent>(replacement);
         }
 
@@ -197,55 +173,13 @@ public static class ValgavothTerrorEaterFactory
 }
 
 /// <summary>
-/// Per-Valgavoth runtime state. Tracks which exile-resident cards were exiled
-/// with this Valgavoth — the pool its controller "may play during their turn"
-/// (CR 117).
-/// </summary>
-public sealed class ValgavothState
-{
-    private readonly Card _valgavoth;
-    private readonly HashSet<ICard> _exiled = new(ReferenceEqualityComparer.Instance);
-
-    public ValgavothState(Card valgavoth)
-    {
-        _valgavoth = valgavoth ?? throw new ArgumentNullException(nameof(valgavoth));
-    }
-
-    /// <summary>The Valgavoth instance this state belongs to.</summary>
-    public Card Valgavoth => _valgavoth;
-
-    /// <summary>Cards currently exiled with this Valgavoth (playable during its
-    /// controller's turn).</summary>
-    public IEnumerable<ICard> ExiledCards => _exiled;
-
-    /// <summary>Number of cards exiled with this Valgavoth.</summary>
-    public int ExiledCount => _exiled.Count;
-
-    /// <summary>True if <paramref name="card"/> was exiled with this
-    /// Valgavoth.</summary>
-    public bool HasExiled(ICard card) => card != null && _exiled.Contains(card);
-
-    /// <summary>Record <paramref name="card"/> as exiled with this Valgavoth.
-    /// Idempotent.</summary>
-    public void AddExiled(ICard card)
-    {
-        if (card == null) return;
-        _exiled.Add(card);
-    }
-
-    /// <summary>Drop <paramref name="card"/> from the exile pile (e.g. once it
-    /// has been played). Returns true if it was present.</summary>
-    public bool RemoveExiled(ICard card) => card != null && _exiled.Remove(card);
-}
-
-/// <summary>
 /// Replacement effect: "If a card you didn't control would be put into an
 /// opponent's graveyard from anywhere, exile it instead." CR 614 — registered
 /// on the <see cref="ReplacementBus"/> and consulted by
 /// <see cref="Services.ZoneService"/> on every move. Mirrors Dauthi
 /// Voidwalker's <see cref="VoidwalkerExileReplacement"/> but without the void
-/// counter — Valgavoth simply tracks the exiled card for its play-from-exile
-/// grant.
+/// counter — the card is exiled with Valgavoth (CR 607.2a), for its
+/// play-from-exile grant.
 /// </summary>
 public sealed class ValgavothExileReplacement : IReplacementEffect<ZoneMoveIntent>, IReplacementSource
 {
@@ -257,12 +191,10 @@ public sealed class ValgavothExileReplacement : IReplacementEffect<ZoneMoveInten
     public string? Instead(ZoneMoveIntent intent) => $"exiled with {_valgavoth.Name}";
 
     private readonly Card _valgavoth;
-    private readonly ValgavothState _state;
 
-    public ValgavothExileReplacement(Card valgavoth, ValgavothState state)
+    public ValgavothExileReplacement(Card valgavoth)
     {
         _valgavoth = valgavoth ?? throw new ArgumentNullException(nameof(valgavoth));
-        _state = state ?? throw new ArgumentNullException(nameof(state));
     }
 
     public bool OneShot => false;
@@ -299,9 +231,7 @@ public sealed class ValgavothExileReplacement : IReplacementEffect<ZoneMoveInten
 
     public ZoneMoveIntent? Replace(ZoneMoveIntent intent, IReadOnlyList<object> history)
     {
-        // Record the card as exiled-with-Valgavoth, and rewrite the destination
-        // to Exile.
-        _state.AddExiled(intent.Card);
-        return intent with { ToZone = ZoneType.Exile };
+        // Rewrite the destination to Exile, with this Valgavoth.
+        return intent with { ToZone = ZoneType.Exile, ExiledWith = (_valgavoth, _valgavoth.Ref) };
     }
 }

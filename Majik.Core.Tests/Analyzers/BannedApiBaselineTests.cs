@@ -78,14 +78,14 @@ public sealed class BannedApiBaselineTests
             ["Card.Subtypes"] = 25,
             ["Card.PrintedSubtypes"] = 6,
             // Class type tests
-            ["class test: Creature"] = 479,
+            ["class test: Creature"] = 476,
             ["class test: Planeswalker"] = 19,
             ["class test: Land"] = 50,
             ["class test: Enchantment"] = 17,
             ["class test: Artifact"] = 10,
             // Object identity (CR 400.7, #4574): hold an ObjectRef instead
-            ["Card.ZoneChangeCount"] = 25,
-            ["ConditionalWeakTable keyed by a card"] = 34,
+            ["Card.ZoneChangeCount"] = 21,
+            ["ConditionalWeakTable keyed by a card"] = 12,
         },
         // Tests: game construction (#4512) and hand-set zones (#4665). 4.8 to
         // 4.12 lower these.

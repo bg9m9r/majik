@@ -39,7 +39,8 @@ public class IdleActivationTests
 
         Activations(s.Context, s.Self, labyrinth).Should().BeEmpty("there is no exiled card to return");
 
-        labyrinth.AddImprinted(new Creature("Kozilek, Butcher of Truth", "{10}", 12, 12));
+        // CR 607.2a — a card is exiled with the land only while it is in exile.
+        labyrinth.AddImprinted(s.Game.Place(s.Self, "Kozilek, Butcher of Truth", Majik.Core.Zones.ZoneType.Exile));
         Activations(s.Context, s.Self, labyrinth).Should().ContainSingle("the exiled card would return to hand");
     }
 

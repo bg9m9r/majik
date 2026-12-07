@@ -79,19 +79,6 @@ public static class CavernOfSoulsFactory
 {
     public const string CardName = "Cavern of Souls";
 
-    // Per-card chosen type stored alongside the land. CR 614.12-shaped
-    // ETB choice: the value is set as part of the ETB replacement;
-    // engine-side we capture it at factory-build time. The retrieval API
-    // is the static GetChosenType so the choice doesn't leak as a public
-    // mutable property on Land (this is the only card with the concept
-    // today; if more "choose a creature type" cards land — Coat of Arms,
-    // Door of Destinies — extract into a shared Component).
-    private static readonly
-        System.Runtime.CompilerServices.ConditionalWeakTable<Land, ChoiceBox>
-        _chosenType = new();
-
-    private sealed class ChoiceBox { public CardSubtype Value; }
-
     /// <summary>
     /// Construct a Cavern of Souls with no ETB type choice resolved.
     /// Suitable for card-shape / dispatcher tests; the chosen-type slot
@@ -115,8 +102,8 @@ public static class CavernOfSoulsFactory
     }
 
     private static bool IsOfChosenType(ICard card, Land land) =>
-        _chosenType.TryGetValue(land, out var box)
-            ? card.HasSubtype(box.Value)
+        Majik.Core.Effects.CreatureTypes.WrittenOn(land) is { } written
+            ? card.HasSubtype(written)
             : Majik.Core.Effects.CreatureTypes.IsOfChosenType(card, land);
 
     /// <summary>
@@ -145,7 +132,7 @@ public static class CavernOfSoulsFactory
             // sequencing for "as ~ enters, choose ..." lands, this can
             // move into a replacement effect that fires from the ETB
             // event (same migration path Pithing Needle has queued).
-            _chosenType.Add(land, new ChoiceBox { Value = typeChooser(owner) });
+            Majik.Core.Effects.CreatureTypes.Write(land, typeChooser(owner));
         }
 
         // ----------------------------------------------------------------
@@ -232,6 +219,6 @@ public static class CavernOfSoulsFactory
     public static CardSubtype? GetChosenType(Land cavern)
     {
         ArgumentNullException.ThrowIfNull(cavern);
-        return _chosenType.TryGetValue(cavern, out var box) ? box.Value : Majik.Core.Effects.CreatureTypes.ChosenSubtypeFor(cavern);
+        return Majik.Core.Effects.CreatureTypes.WrittenOn(cavern);
     }
 }
