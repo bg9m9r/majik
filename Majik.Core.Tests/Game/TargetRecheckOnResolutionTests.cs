@@ -105,6 +105,22 @@ public class TargetRecheckOnResolutionTests
     }
 
     [Fact]
+    public async Task ATwoTargetSpell_WithHexproofOnOneTarget_ResolvesForTheOther()
+    {
+        // Hexproof prevents no damage, so only the recheck spares the bear. In
+        // the test above the game also prevents it (CR 702.16e).
+        await Cast("Arc Trail", ArcTrailFactory.BuildSpellDefinition(o => o!),
+            new object[] { _bear }, new object[] { _elk });
+        _bear.AddAbility(new KeywordAbility("Hexproof", _bear, _bob));
+
+        await _resolver.ResolveTopAsync(_stack, null, Ctx);
+
+        _countered.Should().BeEmpty("one target is still legal (CR 608.2b)");
+        _bear.Damage.Should().Be(0, "an illegal target is not affected (CR 608.2b)");
+        _elk.Damage.Should().Be(1);
+    }
+
+    [Fact]
     public async Task ATargetWhoseControllerChanged_NoLongerMeetsItsRequest()
     {
         // "Target creature you don't control": the caster gains control of
