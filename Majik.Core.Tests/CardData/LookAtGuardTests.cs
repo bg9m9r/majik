@@ -54,6 +54,42 @@ public sealed class LookAtGuardTests
         offenders.Should().BeEmpty("a look must publish what the player saw through LookAt (#4391)");
     }
 
+    /// <summary>#4394 — a viewer-scoped reveal is a look, and only
+    /// <c>LookAt</c> publishes one. A second publisher is a second path.</summary>
+    [Fact]
+    public void OnlyLookAtPublishesAViewerScopedReveal()
+    {
+        var offenders = Sources()
+            .Where(f => Path.GetFileName(f) != "LookAt.cs")
+            .Where(f => ArgumentCounts(File.ReadAllText(f), "new CardRevealedEvent(").Any(n => n > 4))
+            .Select(Path.GetFileName)
+            .ToList();
+
+        offenders.Should().BeEmpty("a look is published through LookAt.Publish");
+    }
+
+    /// <summary>The number of top-level arguments of each call that starts with
+    /// <paramref name="call"/>.</summary>
+    private static IEnumerable<int> ArgumentCounts(string source, string call)
+    {
+        for (var at = source.IndexOf(call, StringComparison.Ordinal); at >= 0;
+             at = source.IndexOf(call, at + call.Length, StringComparison.Ordinal))
+        {
+            int depth = 0, arguments = 1;
+            for (var i = at + call.Length; i < source.Length; i++)
+            {
+                if (source[i] is '(' or '[' or '{') depth++;
+                else if (source[i] is ')' or ']' or '}')
+                {
+                    if (depth == 0) break;
+                    depth--;
+                }
+                else if (source[i] == ',' && depth == 0) arguments++;
+            }
+            yield return arguments;
+        }
+    }
+
     [Fact]
     public void EveryPureLookEffectPublishesThroughLookAt()
     {

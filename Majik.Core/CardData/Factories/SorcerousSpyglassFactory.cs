@@ -43,28 +43,16 @@ namespace Majik.Core.CardData.Factories;
 ///   bypasses <see cref="Majik.Core.Rules.ActionValidator"/>, so they
 ///   activate normally even on a named source.
 ///
-/// ## Deferred (v1 gaps)
-/// - <b>"Look at an opponent's hand" rider</b>: a pure-information ETB
-///   action (CR 701.16 look semantics). It reveals the opponent's hand to
-///   the Spyglass's controller but changes no game state — the same class
-///   of gap as the unemitted reveal events on every tutor-to-hand factory
-///   (e.g. <see cref="RenegadeMapFactory"/>). The selector closure is the
-///   natural home for surfacing that information to the agent when the
-///   ChooseCardName prompt lands; this factory's static is observationally
-///   complete without it.
-/// - <b>"As ~ enters" choice timing</b>: CR 614.12 — the choice is
-///   technically made as part of the ETB replacement, not after. The
-///   effect treats the resolution point of the ETB as the prompt moment,
-///   which is observationally equivalent in the engine's current ETB
-///   pipeline. Same wrinkle as Pithing Needle / Phyrexian Revoker.
-/// - <b>Agent-prompt integration</b>: paid down by the
-///   <c>choose-card-name-agent-surface</c> work — the production single-arg
-///   <see cref="Create(Player)"/> (and the
-///   <see cref="Create(Player, Majik.Core.Game.GameContext?, IEventBus?)"/>
-///   overload) install an agent-prompting selector that resolves the name via
-///   <see cref="Majik.Core.Players.Agents.IPlayerAgent.ChooseCardNameAsync"/> /
-///   <see cref="Majik.Core.CardData.CardNameChoice"/>. The
-///   <c>Func&lt;Player, string&gt;</c> selector overload remains for tests.
+/// - <b>"As ~ enters, look at an opponent's hand, then choose"</b> (CR 614.12),
+///   in a game (<see cref="Create(CardBuildContext)"/>): the replacement
+///   <see cref="Majik.Core.CardData.ChooseCardNameReplacement"/> shows the hand
+///   to the controller alone through <see cref="Majik.Core.Events.LookAt"/>
+///   (CR 400.2), keeps it in view while they choose, then records the name.
+///
+/// ## Overloads without a game
+/// The overloads that take no <see cref="CardBuildContext"/> (tests, shape
+/// dispatch) do not look at a hand; they resolve the name at the enters event
+/// through the <c>nameSelector</c> or the controller's agent.
 /// </summary>
 [CardName("Sorcerous Spyglass")]
 public static class SorcerousSpyglassFactory
@@ -153,10 +141,7 @@ public static class SorcerousSpyglassFactory
         {
             // Reuse PithingNeedleStaticEffect — identical CR 602.5c
             // suppression semantics, same name-restriction registry, same
-            // LTB cleanup via CardMovedEvent. The "look at an opponent's
-            // hand" rider is information-only and carries no game-state
-            // change in the current engine (see class xmldoc), so the
-            // static is the entirety of the observable behaviour.
+            // LTB cleanup via CardMovedEvent.
             var lifecycle = new PithingNeedleStaticEffect(
                 source: spyglass,
                 controller: owner,

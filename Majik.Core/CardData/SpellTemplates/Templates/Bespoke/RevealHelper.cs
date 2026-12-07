@@ -27,20 +27,15 @@ internal static class RevealHelper
         return scope;
     }
 
-    /// <summary>"Look at target player's hand": the hand is shown to
-    /// <paramref name="viewer"/> only, for as long as the returned scope is
-    /// alive. The events name the viewer so no one else is told the cards.</summary>
+    /// <summary>"Look at target player's hand", for an effect that then has the
+    /// looker choose: the hand stays shown to <paramref name="viewer"/> only, for
+    /// as long as the returned scope is alive. The look itself is published by
+    /// <see cref="LookAt.Hand"/>, the one path for a look (#4391, #4394).</summary>
     public static IDisposable LookAtHand(IEventBus? eventBus, Player viewer, Player player, string reason)
     {
-        var hand = player.Zones.Hand.GetCards().ToList();
-        var scope = HandReveals.ShowTo(viewer, hand);
-        if (eventBus is not null)
-        {
-            foreach (var card in hand)
-            {
-                eventBus.Publish(new CardRevealedEvent(card, player, ZoneType.Hand, reason, new[] { viewer }));
-            }
-        }
+        // Shown before it is announced, so a client reading state on the event sees the cards.
+        var scope = HandReveals.ShowTo(viewer, player.Zones.Hand.GetCards().ToList());
+        LookAt.Hand(eventBus, viewer, player, reason);
         return scope;
     }
 }
