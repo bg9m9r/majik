@@ -4,6 +4,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Spells;
 using Majik.Core.Stack;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.Services;
 
@@ -26,10 +27,12 @@ namespace Majik.Core.Services;
 ///     and <see cref="Majik.Core.Stack.Stack.Count"/>);
 ///   - snapshots the original's copiable characteristics — it shares the
 ///     original's <see cref="ICard"/> (the card's printed characteristics are
-///     the snapshot, CR 707.2) plus the same effect list, and is controlled by
-///     the original's controller (CR 707.10);
-///   - reuses the original's chosen targets verbatim (CR 707.10a — the
-///     "you may choose new targets" rider is the residual deferral; see below);
+///     the snapshot, CR 707.2) and copies its choices and targets
+///     (CR 707.10), and is controlled by the copying effect's controller;
+///   - has its OWN effects, built by the original cast's effect pipeline for
+///     the copy's targets and controller (#4435): new targets are acted on
+///     (CR 707.10c) and a target illegal as the copy resolves is skipped
+///     (CR 608.2b);
 ///   - resolves FIRST (LIFO, on top), then CEASES TO EXIST without moving any
 ///     card to a zone (CR 707.10c / CR 110.5g — a copy on the stack ceases to
 ///     exist as a state-based action). <see cref="Majik.Core.Services.StackResolver"/>
@@ -41,18 +44,14 @@ namespace Majik.Core.Services;
 /// the separate cast-from-graveyard path (CR 702.34 flashback grant), not this
 /// copier — they cast the real card, they don't copy a spell.
 ///
-/// ## Choosing new targets for the copy (CR 707.10a)
-/// <see cref="PushCopyOfTopSpellAsync"/> honours "you may choose new targets for
-/// the copy": it reads the original spell's retained per-slot
-/// <see cref="TargetRequest"/>s (<see cref="Spell.RetargetRequests"/>, stamped
-/// by <see cref="Majik.Core.Game.SpellCastFlow"/> from the resolved
-/// <c>SpellDefinition.TargetRequests</c>) and prompts the copier's controller's
-/// agent for new targets, held to the same candidate pool / CandidateGatherer
-/// the original cast used. A declined slot (empty pick) keeps the original
-/// target verbatim, so partial retargeting is supported. The synchronous
-/// <see cref="PushCopyOfTopSpell"/> (no agent) keeps the verbatim-reuse
-/// behaviour for the Storm / Pyromancer-Ascension family where there is no
-/// "may choose new targets" rider.
+/// ## Choosing new targets for the copy (CR 707.10c)
+/// Every copy source goes through <see cref="PushCopyAsync"/> (guarded by
+/// <c>SpellCopyEffectsTests</c>): the copy's controller is asked, per target
+/// slot, for new targets from the live pool a cast would offer
+/// (<see cref="TargetCollection"/>, including requests read from their
+/// description); choosing none keeps the slot's targets.
+/// <see cref="PushCopyOfTopSpell"/> (no agent) keeps the targets and is for
+/// tests only.
 /// </summary>
 public static class SpellCopier
 {
@@ -156,13 +155,34 @@ public static class SpellCopier
     }
 
     /// <summary>
-    /// CR 707.10a — prompt the copy's controller, per retained request slot, to
-    /// choose new targets for the copy. The copy's <see cref="Spell.ChosenTargets"/>
-    /// is a flat list (CR 601.2c) aligned slot-for-slot with
-    /// <paramref name="requests"/>; a slot whose agent pick is non-empty replaces
-    /// the original target(s) for that slot, an empty pick keeps them. New picks
-    /// are held to the same candidate pool / CandidateGatherer the original cast
-    /// used (the request is unchanged), so a retargeted copy stays legal.
+    /// CR 707.10 / 707.10c — the one entry point for an effect that copies a
+    /// spell while resolving (Twincast / Reverberate, storm, Galvanic
+    /// Iteration, Doublecast, Pyromancer Ascension, Sea Gate Stormcaller,
+    /// Leyline of Resonance, Mirrorpool …). The copy is controlled by
+    /// <paramref name="copyController"/> (default: the original's controller),
+    /// whose own seat (<see cref="ResolutionContext.AgentFor"/>) may choose new
+    /// targets for it.
+    /// </summary>
+    public static System.Threading.Tasks.ValueTask PushCopyAsync(
+        ResolutionContext rc,
+        Majik.Core.Stack.Stack stack,
+        IStackObject originalSpell,
+        Player? copyController = null)
+    {
+        ArgumentNullException.ThrowIfNull(rc);
+        var controller = copyController ?? (originalSpell as Spell)?.Controller;
+        var agent = controller is null ? rc.Agent : rc.AgentFor(controller);
+        return PushCopyOfTopSpellAsync(stack, originalSpell, agent, rc.Game, copyController, rc.Ct);
+    }
+
+    /// <summary>
+    /// CR 707.10c — prompt the copy's controller, per target slot of the
+    /// original, to choose new targets for the copy. The prompt offers the
+    /// live pool a cast would (<see cref="TargetCollection"/>'s pool for the
+    /// slot's request, including a request read from its description), as the
+    /// copy's controller sees it, and only objects the copy can target. An
+    /// empty pick keeps the slot's targets. The copy's effects are rebuilt for
+    /// its targets as it resolves (<see cref="Spell.SetCopyTargetSlots"/>).
     /// </summary>
     private static async System.Threading.Tasks.ValueTask RetargetCopyAsync(
         Spell copy,
@@ -171,49 +191,47 @@ public static class SpellCopier
         GameContext game,
         CancellationToken ct)
     {
-        // Rebuild the flat chosen-target list slot by slot. The copy starts with
-        // the original's targets in declaration order (one entry per slot for the
-        // single-target requests this path serves today); replace per slot.
+        // The slots as the original announced them; a spell with no slot
+        // record (a test spell) has one target per request.
         var original = copy.ChosenTargets.ToList();
-        var rebuilt = new List<object>(original.Count);
+        var slots = copy.AnnouncedTargets is { } announced && announced.Count == requests.Count
+            ? announced.Select(s => s.ToList()).ToList()
+            : requests.Select((_, i) => i < original.Count ? new List<object> { original[i] } : new List<object>()).ToList();
 
+        var asController = game.AsSeenBy(copy.Controller);
         for (var slot = 0; slot < requests.Count; slot++)
         {
             var request = requests[slot];
-            // #3982 — new targets for the copy must be targetable (CR 707.10c, 115.4).
-            var candidates = Majik.Core.Targeting.TargetCollection.TargetableOnly(
-                request.ResolveCandidates(game), copy.Controller, copy.Card);
-            // Materialize candidates for the prompt (CandidateGatherer ⇒ live pool).
-            var promptRequest = candidates == request.LegalCandidates && request.CandidateGatherer is null
-                ? request
-                : request.OfferOnly(candidates);
+            IReadOnlyList<object> candidates = TargetCollection.TargetableOnly(
+                TargetCollection.ResolveLivePool(request, asController, synthesizeWhenEmpty: true),
+                copy.Controller, copy.Card);
+            // CR 601.2c — "another target": not one chosen for the slot it differs from.
+            if (request.DistinctFromRequest is { } other && other >= 0 && other < slots.Count)
+                candidates = candidates.Where(c => !slots[other].Any(t => ReferenceEquals(t, c))).ToList();
+            if (candidates.Count == 0) continue;
 
-            var picks = await agent
-                .ChooseTargetsAsync(game, promptRequest, ct)
-                .ConfigureAwait(false);
+            var current = string.Join(", ", slots[slot].Select(DescribeTarget));
+            var prompt = request.OfferOnly(candidates) with
+            {
+                MinTargets = 0,
+                Description = $"{copy.Card.Name} (copy): new target for \"{request.Description}\""
+                    + (current.Length > 0 ? $" — choose none to keep {current}" : ""),
+            };
 
-            if (picks is { Count: > 0 })
-            {
-                // New legal targets for this slot (CR 707.10a). Each pick must be
-                // among the resolved candidates (legality recheck).
-                foreach (var p in picks)
-                {
-                    if (candidates.Any(c => ReferenceEquals(c, p)))
-                        rebuilt.Add(p);
-                }
-            }
-            else if (slot < original.Count)
-            {
-                // Declined ⇒ keep the original target for this slot verbatim.
-                rebuilt.Add(original[slot]);
-            }
+            var picks = await agent.ChooseTargetsAsync(game, prompt, ct).ConfigureAwait(false);
+            var legal = picks?.Where(p => candidates.Any(c => ReferenceEquals(c, p))).Distinct().ToList();
+            if (legal is { Count: > 0 })
+                slots[slot] = legal.Take(Math.Max(1, request.MaxTargets)).ToList();
         }
 
-        // Carry over any trailing original targets the requests didn't cover
-        // (defensive: requests should align with the chosen targets).
-        for (var i = requests.Count; i < original.Count; i++)
-            rebuilt.Add(original[i]);
-
-        copy.SetCopyTargets(rebuilt);
+        copy.SetCopyTargetSlots(slots);
     }
+
+    private static string DescribeTarget(object target) => target switch
+    {
+        Player p => p.Name,
+        Majik.Core.Cards.ICard c => c.Name,
+        ISpell s => s.Card?.Name ?? "a spell",
+        _ => target.ToString() ?? "",
+    };
 }

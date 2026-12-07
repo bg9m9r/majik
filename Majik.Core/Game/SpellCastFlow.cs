@@ -708,12 +708,16 @@ public sealed class SpellCastFlow
         // and the resolution recheck reads). The spell can rebuild its effects
         // through this same pipeline when those targets change before it
         // resolves: effects hold the targets they were built with.
-        spell.SetCastTargets(collectedTargets, slots =>
+        // CR 707.10 — a copy rebuilds through this pipeline too, for its own
+        // targets and controller, without the card's lifecycle clean-ups.
+        spell.SetCastTargets(collectedTargets, (slots, controller, forCopy) =>
         {
             var rebuilt = ApplySpliceRiders(
-                definition.EffectFactory(chosen with { Targets = slots }), mergedAdditional, caster);
-            return AppendCleanupEffects(
-                rebuilt, card, caster, alternativeCost, hasKickerPayment, giftRecipient, mergedAdditional);
+                definition.EffectFactory(chosen with { Targets = slots, Caster = controller }), mergedAdditional, controller);
+            return forCopy
+                ? rebuilt
+                : AppendCleanupEffects(
+                    rebuilt, card, caster, alternativeCost, hasKickerPayment, giftRecipient, mergedAdditional);
         });
 
         // Hand over from the in-progress entry to the stack object (same id)
