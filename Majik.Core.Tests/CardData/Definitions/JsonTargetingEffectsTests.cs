@@ -223,8 +223,8 @@ public class JsonTargetingEffectsTests
         var destroy = boseiju.Abilities.OfType<ActivatedAbility>().Single();
 
         var nonbasic = OnBattlefield(new Land("Mishra's Factory", null, null), _bob);
-        // Bob has a basic Forest he can fetch (no agent registered for Bob →
-        // deterministic first-candidate pick).
+        // Bob has a basic Forest he can fetch; his plain scripted seat takes the
+        // first candidate.
         var forest = BasicInLibrary("Forest", CardSubtype.Forest, _bob);
 
         await ActivateAndResolve(destroy, nonbasic);

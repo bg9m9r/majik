@@ -97,6 +97,9 @@ public class JsonPumpSelfEffectTests
         var fx = _game.Services.Effects;
         var c = new Creature("Atog", "{1}{R}", 1, 2) { Owner = _alice, Controller = _alice };
         _game.Place(_alice, c, ZoneType.Graveyard); // left the battlefield
+        // Wired by hand: Place leaves a graveyard card without the service, and then
+        // the verb's null guard, not its zone check, would stop the effect.
+        c.ActiveEffects = fx;
 
         await ResolveAsync(new PumpSelfEffectDef { Power = 2, Toughness = 2 }, c);
 

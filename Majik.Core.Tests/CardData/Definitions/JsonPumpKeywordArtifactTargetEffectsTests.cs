@@ -107,6 +107,9 @@ public class JsonPumpKeywordArtifactTargetEffectsTests
         var fx = _game.Services.Effects;
         var target = new Creature("Bear", "{G}", 2, 2) { Owner = _alice, Controller = _alice };
         _game.Place(_alice, target, ZoneType.Graveyard); // not on the battlefield
+        // Wired by hand: Place leaves a graveyard card without the service, and then
+        // the verb's null guard, not its zone check, would stop the effect.
+        target.ActiveEffects = fx;
 
         await ResolveAsync(
             new PumpTargetEffectDef { Power = 1, Toughness = 1, TargetFilter = "creature" },
@@ -154,6 +157,9 @@ public class JsonPumpKeywordArtifactTargetEffectsTests
         var fx = _game.Services.Effects;
         var target = new Creature("Ground Pounder", "{G}", 2, 2) { Owner = _alice, Controller = _alice };
         _game.Place(_alice, target, ZoneType.Graveyard);
+        // Wired by hand: Place leaves a graveyard card without the service, and then
+        // the verb's null guard, not its zone check, would stop the effect.
+        target.ActiveEffects = fx;
 
         await ResolveAsync(
             new GrantKeywordUntilEotTargetEffectDef { Keyword = "Flying", TargetFilter = "creature" },
