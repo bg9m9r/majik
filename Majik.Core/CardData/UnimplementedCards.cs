@@ -31,6 +31,8 @@ public static class UnimplementedCards
         ["Conspicuous Snoop"] = new(4354, "As long as the top card of your library is a Goblin card, this creature has all activated abilities of that card."),
         // #4021 — a printed "Sacrifice a <kind>" activated ability is not built.
         ["World Breaker"] = new(4021, "{2}{C}, Sacrifice a land: Return this card from your graveyard to your hand."),
+        // #4401 — no factory; its web-slinging keyword alone kept it out of the vanilla-shell refusal.
+        ["Arachne, Psionic Weaver"] = new(4401, "As Arachne enters, look at an opponent's hand, then choose a card type other than creature."),
     };
 
     /// <summary>
