@@ -126,7 +126,7 @@ public static class FumigateFactory
                     {
                         if (pl == null) continue;
                         creatures.AddRange(
-                            pl.Zones.Battlefield.GetCards().OfType<Creature>());
+                            pl.Zones.Battlefield.GetCards().OfType<Creature>().Where(c => c.IsEffectivelyCreature()));
                     }
 
                     // CR 701.7 — plain Destroy (no "can't be regenerated"
