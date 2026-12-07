@@ -28,6 +28,13 @@ public static class ActivationZone
         return ZoneType.Battlefield;
     }
 
+    /// <summary>CR 113.6 — whether <paramref name="ability"/> can be activated
+    /// while its card is in <paramref name="zone"/>: the zone it is activated
+    /// from, or the second one an ability names (commander ninjutsu: the hand
+    /// and the command zone, CR 702.49d).</summary>
+    public static bool WorksFrom(IActivatedAbility ability, ZoneType zone) =>
+        Of(ability) == zone || (ability is ActivatedAbility { AlsoActivatedFrom: { } also } && also == zone);
+
     /// <summary>True when <paramref name="ability"/> is activated from the hand or a graveyard.</summary>
     public static bool IsOffBattlefield(IActivatedAbility ability) => Of(ability) != ZoneType.Battlefield;
 }

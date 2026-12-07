@@ -63,6 +63,7 @@ public static class OfferedPriorityActions
         var objects = self.Zones.Hand.GetCards()
             .Concat(self.Zones.Graveyard.GetCards())
             .Concat(self.Zones.Exile.GetCards())
+            .Concat(self.Zones.Command.GetCards())
             .Concat(ctx.AllPlayers.SelectMany(p => p.Zones.Battlefield.GetCards()))
             .GroupBy(c => c.InstanceId).ToDictionary(g => g.Key, g => g.First());
         foreach (var reference in dto.ActivatableAbilities)

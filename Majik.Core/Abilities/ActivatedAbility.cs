@@ -100,6 +100,10 @@ public class ActivatedAbility : IActivatedAbility, IHoldsObjects
     /// <summary>What this activation's cost sacrificed.</summary>
     internal Majik.Core.Costs.SacrificeRecord? CostSacrifice { get; set; }
 
+    /// <summary>The attacking creature this activation's cost returned to its
+    /// owner's hand (ninjutsu, CR 702.49c).</summary>
+    internal Majik.Core.Costs.ReturnedAttacker? CostReturn { get; set; }
+
     IEnumerable<ObjectRef> IHoldsObjects.HeldObjects
     {
         get
@@ -280,6 +284,14 @@ public class ActivatedAbility : IActivatedAbility, IHoldsObjects
     public Majik.Core.Zones.ZoneType? ActivatedFrom { get; init; }
 
     /// <summary>
+    /// CR 113.6 — a second zone the ability works from, beside
+    /// <see cref="ActivatedFrom"/>: commander ninjutsu works from the hand and
+    /// from the command zone (CR 702.49d). Null: one zone only
+    /// (<see cref="ActivationZone.WorksFrom"/>).
+    /// </summary>
+    public Majik.Core.Zones.ZoneType? AlsoActivatedFrom { get; init; }
+
+    /// <summary>
     /// #3981 — what the ability's resolution acts on, for a player choosing
     /// whether to activate it: false when resolving it now would change
     /// nothing (Ugin's Labyrinth's "return the exiled card" with nothing
@@ -445,6 +457,8 @@ public class ActivatedAbility : IActivatedAbility, IHoldsObjects
             damageDivision: DamageDivision)
         {
             Label = Label,
+            ActivatedFrom = ActivatedFrom,
+            AlsoActivatedFrom = AlsoActivatedFrom,
             WouldChangeSourceSomething = WouldChangeSourceSomething,
             RaisedLoyaltyAsCost = RaisedLoyaltyAsCost,
         };
@@ -544,6 +558,7 @@ public class ActivatedAbility : IActivatedAbility, IHoldsObjects
                 SourceZoneChangesWhenActivated = SourceZoneChangesWhenActivated,
                 SourceObject = SourceObject,
                 CostSacrifice = CostSacrifice,
+                CostReturn = CostReturn,
             };
 
         // CR 608.2b (#4601) — every target illegal: the ability does not

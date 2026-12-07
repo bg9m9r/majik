@@ -170,7 +170,6 @@ hand-add	Costs/BuybackAdditionalCost.cs	1
 hand-add	Effects/WishTutorEffect.cs	1
 hand-add	Game/MulliganController.cs	1
 hand-add	Keywords/DredgeFactory.cs	1
-hand-add	Keywords/NinjutsuAction.cs	1
 hand-add	Keywords/TypedCyclingFactory.cs	1
 hand-add	Primitives/Fx.cs	4
 set-after-add	CardData/Adventures/AdventureState.cs	1
@@ -550,7 +549,6 @@ set-after-add	Keywords/CyclingAbility.cs	1
 set-after-add	Keywords/EchoFactory.cs	1
 set-after-add	Keywords/EvokeFactory.cs	1
 set-after-add	Keywords/MadnessHelper.cs	1
-set-after-add	Keywords/NinjutsuAction.cs	1
 set-after-add	Keywords/PersistFactory.cs	1
 set-after-add	Keywords/SurveilAction.cs	1
 set-after-add	Keywords/UndyingFactory.cs	1
