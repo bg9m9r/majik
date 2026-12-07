@@ -86,7 +86,7 @@ public static class EsikasChariotFactory
     /// scoped to the chariot's controller. Suitable for dispatcher / shape
     /// tests.
     /// </summary>
-    public static Creature Create(Player owner) =>
+    public static Artifact Create(Player owner) =>
         Create(owner, zoneService: null, eventBus: null, triggers: null, copyTargetPicker: null);
 
     /// <summary>
@@ -101,7 +101,7 @@ public static class EsikasChariotFactory
     /// attack-trigger resolution to choose which token-creature the
     /// chariot's controller controls becomes the copy target.
     /// </summary>
-    public static Creature Create(
+    public static Artifact Create(
         Player owner,
         ZoneService? zoneService,
         IEventBus? eventBus,
@@ -110,19 +110,14 @@ public static class EsikasChariotFactory
     {
         ArgumentNullException.ThrowIfNull(owner);
 
-        var card = new Creature(
+        // CR 301.7 — a Vehicle is an artifact, not a creature. Its printed power
+        // and toughness apply while something makes it one (crew, CR 702.122a).
+        var card = new Artifact(
             name: CardName,
             manaCost: PrintedManaCost,
-            power: VehiclePower,
-            toughness: VehicleToughness,
             supertypes: new[] { CardSupertype.Legendary },
             subtypes: new[] { CardSubtype.Vehicle });
-
-        // CR 301.1 / 302.1 — Esika's Chariot is an Artifact (Vehicle). The
-        // base Creature constructor only registers CardType.Creature, so
-        // additively flag the Artifact type for HasType-based lookups
-        // (mirrors Wurmcoil Engine's multi-type shape).
-        card.AddCardType(CardType.Artifact);
+        card.SetPrintedPowerToughness(VehiclePower, VehicleToughness);
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -215,7 +210,7 @@ public static class EsikasChariotFactory
     /// still scopes "you control" correctly) and restricted to token
     /// permanents (CR 111.10). MinTargets/MaxTargets = 1.
     /// </summary>
-    private static TargetRequest BuildCopyTargetRequest(Creature card, Player owner)
+    private static TargetRequest BuildCopyTargetRequest(Permanent card, Player owner)
     {
         return new TargetRequest(
             Description: "target token you control",

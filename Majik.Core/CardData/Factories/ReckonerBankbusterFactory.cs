@@ -77,7 +77,7 @@ public static class ReckonerBankbusterFactory
     public const string CardName = "Reckoner Bankbuster";
     public const string PrintedManaCost = "{2}";
     public const int CrewCost = 2;
-    public const int VehiclePower = 0;
+    public const int VehiclePower = 4;
     public const int VehicleToughness = 4;
     public const int StartingChargeCounters = 3;
 
@@ -87,7 +87,7 @@ public static class ReckonerBankbusterFactory
     /// the card shape; no <see cref="TriggerManager"/> registration.
     /// Suitable for dispatcher / structural tests.
     /// </summary>
-    public static Creature Create(Player owner) =>
+    public static Artifact Create(Player owner) =>
         Create(owner, zoneService: null, eventBus: null, triggers: null);
 
     /// <summary>
@@ -100,7 +100,7 @@ public static class ReckonerBankbusterFactory
     /// <see cref="CardMovedEvent"/> fires (downstream ETB listeners see
     /// the token's arrival).
     /// </summary>
-    public static Creature Create(
+    public static Artifact Create(
         Player owner,
         ZoneService? zoneService,
         IEventBus? eventBus,
@@ -108,18 +108,13 @@ public static class ReckonerBankbusterFactory
     {
         ArgumentNullException.ThrowIfNull(owner);
 
-        var card = new Creature(
+        // CR 301.7 — a Vehicle is an artifact, not a creature. Its printed power
+        // and toughness apply while something makes it one (crew, CR 702.122a).
+        var card = new Artifact(
             name: CardName,
             manaCost: PrintedManaCost,
-            power: VehiclePower,
-            toughness: VehicleToughness,
             subtypes: new[] { CardSubtype.Vehicle });
-
-        // CR 301.1 / 302.1 — Bankbuster is an Artifact (Vehicle). Stamp
-        // the Artifact card type on top of the Creature shell so
-        // HasType-based lookups see it (mirrors Esika's Chariot,
-        // Smuggler's Copter).
-        card.AddCardType(CardType.Artifact);
+        card.SetPrintedPowerToughness(VehiclePower, VehicleToughness);
 
         card.SetOwner(owner);
         card.SetController(owner);

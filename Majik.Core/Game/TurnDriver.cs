@@ -605,7 +605,7 @@ public sealed class TurnDriver
         if (plan is null) return; // no attacker survived the clone — combat fizzles
 
         var eligibleBlockers = defender.Zones.Battlefield.GetCards()
-            .OfType<Creature>()
+            .Creatures()
             .Where(c => !c.IsTapped && !CannotBlock(c))
             .ToList();
 
@@ -2099,9 +2099,11 @@ public sealed class TurnDriver
         //    once.
         foreach (var permanent in _players.SelectMany(p => p.Zones.Battlefield.GetCards().OfType<Permanent>()))
         {
+            // CR 514.2 — damage is removed from every permanent, a creature
+            // by class or only while crewed or animated.
+            permanent.ClearMarkedDamage();
             if (permanent is Creature creature)
             {
-                creature.ClearDamage();
                 // CR 514.2 — "attack as though it didn't have defender this
                 // turn" grants (Nivix Cyclops) expire at cleanup.
                 creature.CanAttackAsThoughItDidntHaveDefenderThisTurn = false;

@@ -20,7 +20,7 @@ namespace Majik.Core.Abilities;
 /// <para>The restriction is creature-only: lands (and other non-creature
 /// permanents) tap for their abilities the turn they enter. This helper
 /// therefore returns "allowed" for anything that is not a
-/// summoning-sick, hasteless <see cref="Creature"/>.</para>
+/// summoning-sick, hasteless creature.</para>
 ///
 /// <para>Both activation paths route through here so the rule lives in one
 /// place: <see cref="ManaAbility.CanActivate"/> (mana abilities) and
@@ -38,9 +38,10 @@ public static class SummoningSicknessTapGate
     /// </summary>
     public static bool CanTapForAbility(object source)
     {
-        if (source is not Creature creature)
+        // CR 302.6 gates creatures only, by what the permanent is now: an
+        // uncrewed Vehicle is not one, a crewed one or an animated land is.
+        if (source is not Permanent creature || !creature.IsEffectivelyCreature())
         {
-            // CR 302.6 gates creatures only.
             return true;
         }
 

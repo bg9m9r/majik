@@ -18,20 +18,18 @@ public static class CrewAndSaddle
 {
     /// <summary>
     /// CR 702.122a — "Crew N": this permanent becomes an artifact creature
-    /// until end of turn. It has its printed power and toughness (CR 301.7b);
-    /// <paramref name="printed"/> supplies them for a Vehicle the engine did not
-    /// build as a creature, and is null for one it did.
+    /// until end of turn. That is a layer-4 type change and nothing else: its
+    /// power and toughness are the printed ones (CR 301.7a), which the layer
+    /// system reads, so an effect that set them keeps applying (CR 613.4b).
     /// </summary>
-    public static ActivatedAbility Crew(
-        Permanent vehicle, Player controller, int power, (int Power, int Toughness)? printed = null) =>
-        CrewFor(vehicle, controller, new TapCreaturesWithTotalPowerCost(vehicle, power), $"Crew {power}", printed);
+    public static ActivatedAbility Crew(Permanent vehicle, Player controller, int power) =>
+        CrewFor(vehicle, controller, new TapCreaturesWithTotalPowerCost(vehicle, power), $"Crew {power}");
 
     /// <summary>
     /// A crew ability paid with <paramref name="cost"/>: the printed cost, or
     /// one a card lets its controller pay instead (Heart of Kiran).
     /// </summary>
-    public static ActivatedAbility CrewFor(
-        Permanent vehicle, Player controller, ICost cost, string label, (int Power, int Toughness)? printed = null)
+    public static ActivatedAbility CrewFor(Permanent vehicle, Player controller, ICost cost, string label)
     {
         ArgumentNullException.ThrowIfNull(vehicle);
         var becomes = new Effect($"{label}: becomes an artifact creature until end of turn", ctx =>
@@ -40,8 +38,6 @@ public static class CrewAndSaddle
             if (ResolvingGame.Effects(ctx, source.ActiveEffects) is not { } effects) return ValueTask.CompletedTask;
             effects.Register(new AddCardTypeEffect(source, CardType.Artifact, expiresAtEndOfTurn: true));
             effects.Register(new AddCardTypeEffect(source, CardType.Creature, expiresAtEndOfTurn: true));
-            if (printed is { } pt)
-                effects.Register(new AnimateLandSetPTEffect(source, pt.Power, pt.Toughness, expiresAtEndOfTurn: true));
             return ValueTask.CompletedTask;
         });
         return new ActivatedAbility(
@@ -101,7 +97,9 @@ public static class CrewAndSaddle
     {
         if (p.IsTapped || game.CurrentPhase is not { } step) return false;
         return ReferenceEquals(game.ActivePlayer, p.Controller)
-            ? step is StepStateType.PreCombatMain or StepStateType.BeginningOfCombat
+            // CR 302.6 — one that just arrived could not attack anyway.
+            ? (!p.HasSummoningSickness || p.HasEffectiveKeyword("Haste"))
+                && step is StepStateType.PreCombatMain or StepStateType.BeginningOfCombat
             : step is StepStateType.BeginningOfCombat or StepStateType.DeclareAttackers;
     }
 }

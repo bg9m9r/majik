@@ -143,10 +143,10 @@ public static class SlagstormFactory
             // same-step zone-move side effects don't disturb enumeration;
             // SBAs (CR 704.5f) move lethal-damaged creatures to graveyards
             // on the next priority pass.
-            var seen = new HashSet<Creature>();
+            var seen = new HashSet<Permanent>();
             foreach (var pl in allPlayers)
             {
-                foreach (var c in pl.Zones.Battlefield.GetCards().OfType<Creature>().ToList())
+                foreach (var c in pl.Zones.Battlefield.GetCards().Creatures().ToList())
                 {
                     if (seen.Add(c)) Majik.Core.Primitives.Fx.DealDamage(c, Damage);
                 }

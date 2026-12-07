@@ -52,6 +52,6 @@ public static class EveryBattlefield
     }
 
     /// <summary>The creatures among <see cref="Permanents"/>.</summary>
-    public static List<Creature> Creatures(Player caster, ChosenSpellParams? chosen) =>
-        Permanents(caster, chosen).OfType<Creature>().ToList();
+    public static List<Permanent> Creatures(Player caster, ChosenSpellParams? chosen) =>
+        Permanents(caster, chosen).Creatures().ToList();
 }

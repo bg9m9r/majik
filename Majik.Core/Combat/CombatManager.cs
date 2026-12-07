@@ -312,7 +312,7 @@ public class CombatManager
         var blocks = declarationList.Select(d => (d.Creature, d.Attacker)).ToList();
         var availableBlockers = defendingPlayer.Zones.Battlefield
             .GetCards()
-            .OfType<Creature>()
+            .Creatures()
             .ToList();
         if (!_validator.IsValidBlockDeclaration(
                 blocks, defendingPlayer, _currentCombat.Attackers, availableBlockers))

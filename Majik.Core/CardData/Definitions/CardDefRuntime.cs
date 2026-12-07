@@ -126,6 +126,12 @@ public static class CardDefRuntime
         card.SetOwner(owner);
         card.SetController(owner);
 
+        // CR 208.1 / 301.7a — printed power and toughness of a noncreature card.
+        if (card is Permanent vehicle && def.PrimaryType != CardType.Creature && def.Power is { } printedPower && def.Toughness is { } printedToughness)
+        {
+            vehicle.SetPrintedPowerToughness(printedPower, printedToughness);
+        }
+
         // CR 202.2c — printed colour indicator. Stamped on the concrete Card
         // so CardColors.GetColors honours it (Dryad Arbor: no mana cost,
         // indicator says green). Skipped when the def lists no indicator

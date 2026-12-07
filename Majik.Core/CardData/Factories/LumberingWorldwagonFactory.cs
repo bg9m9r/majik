@@ -73,13 +73,13 @@ public static class LumberingWorldwagonFactory
 
     /// <summary>Build the card, with its characteristic-defining ability. The
     /// triggered abilities register with the supplied services when given.</summary>
-    public static Creature Create(
+    public static Artifact Create(
         Player owner,
         TriggerManager? triggers = null)
     {
         ArgumentNullException.ThrowIfNull(owner);
 
-        var card = (Creature)CardDefinitionFactory.Build(Definition, owner);
+        var card = (Artifact)CardDefinitionFactory.Build(Definition, owner);
         card.SetOwner(owner);
         card.SetController(owner);
 

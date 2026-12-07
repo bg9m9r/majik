@@ -117,7 +117,7 @@ public static class CryptcallerChariotFactory
     /// but its watcher is NOT subscribed, so no Zombie tokens mint. Suitable
     /// for factory-shape / dispatcher / crew tests.
     /// </summary>
-    public static Creature Create(Player owner)
+    public static Artifact Create(Player owner)
         => Create(owner, eventBus: null, zoneService: null);
 
     /// <summary>
@@ -128,11 +128,11 @@ public static class CryptcallerChariotFactory
     /// tokens route through it so each publishes <see cref="CardMovedEvent"/>
     /// on battlefield entry (downstream ETB listeners fire).
     /// </summary>
-    public static Creature Create(Player owner, IEventBus? eventBus, ZoneService? zoneService = null)
+    public static Artifact Create(Player owner, IEventBus? eventBus, ZoneService? zoneService = null)
     {
         ArgumentNullException.ThrowIfNull(owner);
 
-        var card = (Creature)CardDefinitionFactory.Build(Definition, owner);
+        var card = (Artifact)CardDefinitionFactory.Build(Definition, owner);
         card.SetOwner(owner);
         card.SetController(owner);
 

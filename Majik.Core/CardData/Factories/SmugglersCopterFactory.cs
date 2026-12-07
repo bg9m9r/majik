@@ -64,7 +64,7 @@ public static class SmugglersCopterFactory
     /// is attached to the card shape; not registered with a trigger
     /// manager. Suitable for dispatcher / structural tests.
     /// </summary>
-    public static Creature Create(Player owner) =>
+    public static Artifact Create(Player owner) =>
         Create(owner, eventBus: null, triggers: null);
 
     /// <summary>
@@ -73,24 +73,20 @@ public static class SmugglersCopterFactory
     /// registered so bus-driven attack / block events place it on the
     /// stack automatically.
     /// </summary>
-    public static Creature Create(
+    public static Artifact Create(
         Player owner,
         IEventBus? eventBus,
         TriggerManager? triggers)
     {
         ArgumentNullException.ThrowIfNull(owner);
 
-        var card = new Creature(
+        // CR 301.7 — a Vehicle is an artifact, not a creature. Its printed power
+        // and toughness apply while something makes it one (crew, CR 702.122a).
+        var card = new Artifact(
             name: CardName,
             manaCost: PrintedManaCost,
-            power: VehiclePower,
-            toughness: VehicleToughness,
             subtypes: new[] { CardSubtype.Vehicle });
-
-        // CR 301.1 / 302.1 — Smuggler's Copter is an Artifact (Vehicle).
-        // Stamp the Artifact card type on top of the Creature shell so
-        // HasType-based lookups see it (mirrors Esika's Chariot).
-        card.AddCardType(CardType.Artifact);
+        card.SetPrintedPowerToughness(VehiclePower, VehicleToughness);
 
         card.SetOwner(owner);
         card.SetController(owner);

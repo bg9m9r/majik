@@ -121,12 +121,12 @@ public static class FumigateFactory
                     // Snapshot every battlefield up front — MoveToGraveyard
                     // mutates the source zone in place (collection-modified
                     // guard).
-                    var creatures = new List<Creature>();
+                    var creatures = new List<Permanent>();
                     foreach (var pl in allPlayers)
                     {
                         if (pl == null) continue;
                         creatures.AddRange(
-                            pl.Zones.Battlefield.GetCards().OfType<Creature>());
+                            pl.Zones.Battlefield.GetCards().Creatures());
                     }
 
                     // CR 701.7 — plain Destroy (no "can't be regenerated"

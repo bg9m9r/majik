@@ -93,7 +93,7 @@ public static class GoblinPiledriverFactory
     public static Creature Create(
         Player owner,
         TriggerManager? triggers,
-        Func<IReadOnlyList<Creature>>? attackingCreaturesSource)
+        Func<IReadOnlyList<Permanent>>? attackingCreaturesSource)
     {
         // #4218 — attackers are read from the game's combat as the trigger
         // resolves (CR 508.1); the dispatcher builds the card with no source.

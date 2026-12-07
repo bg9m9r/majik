@@ -438,6 +438,9 @@ public class Permanent : Card
     /// </summary>
     protected Permanent(Permanent src) : base(src)
     {
+        _printedPowerToughness = src._printedPowerToughness;
+        _definedPowerToughness = src._definedPowerToughness;
+        _powerToughnessModifier = src._powerToughnessModifier;
         // permanent runtime state copied here (Task 4 will expand counters/tap)
         _isTapped = src._isTapped;
         _hasSummoningSickness = src._hasSummoningSickness;
@@ -828,6 +831,76 @@ public class Permanent : Card
     // system and marks damage in a parallel field that only matters while the
     // permanent is effectively a creature.
     // -----------------------------------------------------------------------
+
+    // -----------------------------------------------------------------------
+    // CR 208 — the power and toughness a card prints, and its own abilities
+    // about them. A creature always has them; a Vehicle (CR 301.7) prints them
+    // but has them only while something makes it a creature, so they live
+    // here and the layer system seeds from them (CR 613.1).
+    // -----------------------------------------------------------------------
+
+    private (int Power, int Toughness)? _printedPowerToughness;
+
+    /// <summary>
+    /// CR 208.1 / 208.3 / 301.7a — the power and toughness printed on this
+    /// card (or on its back face while that is up), or null when it prints
+    /// none. A copiable value (CR 707.2). It is not the current power and
+    /// toughness: a noncreature permanent has none (CR 208.3). For those read
+    /// <see cref="GetEffectivePower"/>.
+    /// </summary>
+    public virtual (int Power, int Toughness)? PrintedPowerToughness =>
+        UpBackFace is null ? _printedPowerToughness
+        : UpBackFace is { IsCreature: true } back ? (back.Power, back.Toughness)
+        : null;
+
+    /// <summary>
+    /// CR 208.3 / 604.3 — the power and toughness this card has as a card,
+    /// off the battlefield: the printed ones with its own defining ability
+    /// applied. Null when it prints none.
+    /// </summary>
+    public virtual (int Power, int Toughness)? CardPowerAndToughness()
+    {
+        if (PrintedPowerToughness is not { } printed) return null;
+        if (CharacteristicPowerToughness is not { } defined || CharacteristicContext.For(this) is not { } ctx)
+            return printed;
+        return (defined.Power?.Invoke(ctx) ?? printed.Power, defined.Toughness?.Invoke(ctx) ?? printed.Toughness);
+    }
+
+    /// <summary>Record the power and toughness the card prints (CR 208.1).</summary>
+    public virtual void SetPrintedPowerToughness(int power, int toughness)
+    {
+        _printedPowerToughness = (power, toughness);
+        ActiveEffects?.BumpGeneration();
+    }
+
+    private CharacteristicPowerToughness? _definedPowerToughness;
+
+    /// <summary>CR 604.3 — this card's own ability that sets its power
+    /// and/or toughness; null for a printed number, and while a back face is
+    /// up (CR 712.8e: the front face's abilities are not the permanent's).</summary>
+    public CharacteristicPowerToughness? CharacteristicPowerToughness =>
+        UpBackFace is null ? _definedPowerToughness : null;
+
+    /// <summary>Give this card its characteristic-defining ability (CR 604.3).</summary>
+    public void DefinePowerToughness(CharacteristicPowerToughness ability)
+    {
+        _definedPowerToughness = ability ?? throw new ArgumentNullException(nameof(ability));
+        ActiveEffects?.BumpGeneration();
+    }
+
+    private PowerToughnessModifier? _powerToughnessModifier;
+
+    /// <summary>CR 613.4c — this card's own "gets +N/+N" static ability;
+    /// null when it has none, and while a back face is up (CR 712.8e).</summary>
+    public PowerToughnessModifier? PowerToughnessModifier =>
+        UpBackFace is null ? _powerToughnessModifier : null;
+
+    /// <summary>Give this card its own power and toughness modifying ability.</summary>
+    public void DefinePowerToughnessModifier(PowerToughnessModifier ability)
+    {
+        _powerToughnessModifier = ability ?? throw new ArgumentNullException(nameof(ability));
+        ActiveEffects?.BumpGeneration();
+    }
 
     private int _markedDamage;
 
