@@ -130,6 +130,9 @@ public class ExploreActionTests
         var spell = new Creature("Spell", "{G}", 2, 2);
         _game.Place(_alice, spell, ZoneType.Library);
 
+        // A TestGame registers a script for each seat; this test has none.
+        AgentRegistry.Remove(_alice);
+
         var explorer = Explorer();
         await ExploreAsync(explorer, agent: null);
 
