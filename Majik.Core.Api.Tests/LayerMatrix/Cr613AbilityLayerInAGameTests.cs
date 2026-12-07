@@ -5,6 +5,7 @@ using Majik.Core.Api.Dtos;
 using Majik.Core.Api.Tests.DeckCardBehaviour;
 using Majik.Core.Zones;
 using Xunit;
+using static Majik.Core.Api.Tests.LayerMatrix.BoardMoves;
 
 namespace Majik.Core.Api.Tests.LayerMatrix;
 
@@ -20,7 +21,7 @@ namespace Majik.Core.Api.Tests.LayerMatrix;
 [Trait("Category", "LayerMatrix")]
 public sealed class Cr613AbilityLayerInAGameTests
 {
-    private static IEnumerable<string> Keywords(CardSnapshotDto d) => (d.Keywords ?? []).Concat(d.UnprovenKeywords ?? []);
+    private static IEnumerable<string> Keywords(CardSnapshotDto d) => KeywordsOf(d);
 
     // ---- Row 3: Dress Down + a lord, Tarmogoyf, Death's Shadow, counters (CR 613.1f, 613.4, 604.3) ----
 
@@ -189,22 +190,6 @@ public sealed class Cr613AbilityLayerInAGameTests
     // Dress Down does nothing in a real game (#3773) and Oko is not in the Modern pool, so these use
     // Bob's Merfolk Trickster (flash; "it loses all abilities until end of turn"), which registers the
     // engine's LoseAllAbilitiesEffect, the effect the "stripped set" is built from.
-
-    /// <summary>Bob flashes in Merfolk Trickster targeting <paramref name="target"/> once
-    /// <paramref name="ready"/> holds, in Alice's main phase with an empty stack.</summary>
-    private static Func<Majik.Core.Api.Dtos.PromptDto, GameCommand?> BobTricksters(LiveTable t, Func<ICard> target, Func<bool> ready)
-    {
-        var sent = false;
-        return p =>
-        {
-            if (sent || !t.AliceTurn || !t.IsMain || t.StackCount > 0 || !Look.Ready(t, p) || !ready()) return null;
-            sent = true;
-            t.TargetOrder.Enqueue(target().InstanceId);
-            return LiveTable.Cast(t.In(t.Bob, ZoneType.Hand, "Merfolk Trickster"));
-        };
-    }
-
-    private static readonly Seat BobWithTrickster = new(Hand: ["Merfolk Trickster"], Battlefield: ["Grizzly Bears", "Island", "Island"]);
 
     /// <summary>Claim 1, layer 2. Zealous Conscripts' trigger resolved and made a
     /// control effect. Merfolk Trickster then makes the Conscripts lose all

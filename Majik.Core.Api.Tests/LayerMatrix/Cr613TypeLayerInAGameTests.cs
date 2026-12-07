@@ -150,7 +150,7 @@ public sealed class Cr613TypeLayerInAGameTests
         t.Problems.Should().BeEmpty();
         dressZone.Should().Be(ZoneType.Battlefield, "read before Dress Down's end-step sacrifice");
         // Today the deck-built Magus wires no effect at all (#3654), so neither read is a Mountain.
-        ExpectedFailure.Because(LayerIssues.MagusAndLeylineNotWired, () =>
+        ExpectedFailure.Because(LayerIssues.LongerOverloadNotDispatched, () =>
         {
             underMagus!.Subtypes.Should().BeEquivalentTo(["Mountain"]);
             underBoth!.Subtypes.Should().BeEquivalentTo(["Mountain"], "layer 4 applied before layer 6 removed Magus's ability (CR 613.6)");
@@ -176,7 +176,7 @@ public sealed class Cr613TypeLayerInAGameTests
         t.Problems.Should().BeEmpty();
         magus.Zone.Should().Be(ZoneType.Battlefield);
         underBoth.Should().NotBeNull("the read step ran");
-        ExpectedFailure.Because(LayerIssues.MagusAndLeylineNotWired, () =>
+        ExpectedFailure.Because(LayerIssues.LongerOverloadNotDispatched, () =>
             underBoth!.Subtypes.Should().BeEquivalentTo(["Mountain"], "CR 613.6: subtype effects apply before ability removal, in either order"));
     }
 
@@ -208,7 +208,7 @@ public sealed class Cr613TypeLayerInAGameTests
         t.Problems.Should().BeEmpty();
         underBoth!.Subtypes.Should().BeEquivalentTo(["Mountain"], "Blood Moon has the later timestamp (CR 613.7)");
         // Today the deck-built Leyline wires no effect (#3654).
-        ExpectedFailure.Because(LayerIssues.MagusAndLeylineNotWired, () =>
+        ExpectedFailure.Because(LayerIssues.LongerOverloadNotDispatched, () =>
             underLeyline!.Subtypes.Should().Contain(["Plains", "Island", "Swamp", "Mountain", "Forest"]));
     }
 }
