@@ -726,24 +726,20 @@ public class Permanent : Card
     /// <summary>
     /// CR 711 — grant (or clear, with <c>null</c>) a planeswalker loyalty body
     /// on a non-planeswalker permanent; <paramref name="startingLoyalty"/> is
-    /// the printed loyalty of the face or copied card. Off the battlefield the
-    /// loyalty counters are put on as it enters
-    /// (<see cref="Services.EntryCounters"/>). A permanent already on the
-    /// battlefield (a transform in place) is given them here, through the
-    /// counter-placement replacements. No-op on a real
-    /// <see cref="Planeswalker"/>, whose body is its own card.
+    /// the printed loyalty of the face or copied card. It places no counters:
+    /// they are put on only as a permanent enters the battlefield
+    /// (CR 306.5b, <see cref="Services.EntryCounters"/>). A permanent that
+    /// transforms into a planeswalker, or becomes a copy of one, while it is
+    /// already on the battlefield gets none, so it has loyalty 0 and goes to
+    /// the graveyard (CR 306.5c, 704.5i); counters already on it stay.
+    /// No-op on a real <see cref="Planeswalker"/>, whose body is its own card.
     /// </summary>
     public void SetTransientLoyalty(int? startingLoyalty)
     {
         if (startingLoyalty is < 0)
             throw new ArgumentException("Loyalty cannot be negative", nameof(startingLoyalty));
         if (HasOwnLoyaltyBody) return;
-        var had = _loyaltyBody.HasValue;
         _loyaltyBody = startingLoyalty;
-        if (Zone != ZoneType.Battlefield) return;
-        if (had) Primitives.Fx.RemoveCounter(this, CounterType.Loyalty, Counters.Count(CounterType.Loyalty));
-        if (startingLoyalty is { } loyalty)
-            Services.CountersService.Add(this, CounterType.Loyalty, loyalty, replacements: null);
     }
 
     /// <summary>
@@ -940,17 +936,17 @@ public class Permanent : Card
 
     /// <summary>
     /// CR 606.4 — add <paramref name="amount"/> loyalty counters as a loyalty
-    /// cost (a "+N" ability; not an effect, so no replacement of an effect's
-    /// placement applies). An effect that puts loyalty counters on a permanent
-    /// uses <see cref="Services.CountersService"/>. Returns <c>false</c> when
-    /// this permanent is not a planeswalker.
+    /// cost (a "+N" ability). A cost is not an effect (CR 614.16), but the
+    /// other counter replacements still apply. An effect that puts loyalty
+    /// counters on a permanent uses <see cref="Services.CountersService"/>.
+    /// Returns <c>false</c> when this permanent is not a planeswalker.
     /// </summary>
     public bool AddTransientLoyalty(int amount)
     {
         if (amount < 0)
             throw new ArgumentException("Loyalty addition cannot be negative", nameof(amount));
         if (PrintedLoyalty is null) return false;
-        Counters.Add(CounterType.Loyalty, amount);
+        Services.CountersService.Add(this, CounterType.Loyalty, amount, replacements: null, byEffect: false);
         return true;
     }
 

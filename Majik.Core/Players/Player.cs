@@ -144,6 +144,8 @@ public class Player
         LifeLostThisTurn = 0;
         WasDealtDamageThisTurn = false;
         SpellsCastThisTurn = 0;
+        InstantAndSorcerySpellsCastThisTurn = 0;
+        CardsDrawnThisTurn = 0;
     }
 
     /// <summary>
@@ -159,6 +161,39 @@ public class Player
 
     /// <summary>Count one spell cast by this player this turn.</summary>
     public void RecordSpellCast() => SpellsCastThisTurn++;
+
+    /// <summary>The instant and sorcery spells this player has cast this turn
+    /// (CR 601.2i), countered ones included. Read as a permanent enters (Ral,
+    /// Leyline Prodigy), where no game context is threaded.</summary>
+    public int InstantAndSorcerySpellsCastThisTurn { get; private set; }
+
+    /// <summary>Count one instant or sorcery spell cast this turn.</summary>
+    internal void RecordInstantOrSorceryCast() => InstantAndSorcerySpellsCastThisTurn++;
+
+    /// <summary>The cards this player has drawn this turn (CR 121.1), counted
+    /// before a draw's triggered abilities are checked, so "your third card in
+    /// a turn" reads it as the card is drawn.</summary>
+    public int CardsDrawnThisTurn { get; private set; }
+
+    /// <summary>Count one card drawn this turn.</summary>
+    internal void RecordCardDrawn() => CardsDrawnThisTurn++;
+
+    // ── Floating cost reductions (CR 601.2f, 611.2) ────────────────────────
+
+    private readonly List<Majik.Core.Costs.SpellCostReductionAbility> _spellCostReductions = new();
+
+    /// <summary>"Spells you cast cost {N} less" from a resolved spell or
+    /// ability, for its duration: no permanent has the ability, so
+    /// <see cref="Majik.Core.Costs.CostReduction"/> reads it here.</summary>
+    public IReadOnlyList<Majik.Core.Costs.SpellCostReductionAbility> SpellCostReductions => _spellCostReductions;
+
+    /// <summary>Add a floating reduction; run the result when its duration ends.</summary>
+    internal Action AddSpellCostReduction(Majik.Core.Costs.SpellCostReductionAbility reduction)
+    {
+        ArgumentNullException.ThrowIfNull(reduction);
+        _spellCostReductions.Add(reduction);
+        return () => _spellCostReductions.Remove(reduction);
+    }
 
     /// <summary>
     /// CR 702.11 — player-hexproof query. True iff at least one active
@@ -472,22 +507,23 @@ public class Player
     }
 
     /// <summary>
-    /// #4001 — the services of the game this player is seated in. A card's
+    /// #4001 — the game this player is seated in. A card's
     /// abilities are shared with the bot's simulated copies of the game, so an
     /// effect resolving there finds that copy's services through its players
     /// (<see cref="Majik.Core.Abilities.ResolvingGame"/>), never the services
     /// captured when the card was built. Null outside a game.
     /// Not copied by <see cref="CloneEmpty"/>: the sandbox attaches its own.
     /// </summary>
-    public Majik.Core.CardData.GameServices? Game { get; private set; }
+    public Majik.Core.Game.Game? Game { get; private set; }
 
-    /// <summary>Seat this player in a game: its services, and its
-    /// replacement bus for life and counter intents.</summary>
-    public void AttachGame(Majik.Core.CardData.GameServices services)
+    /// <summary>Seat this player in <paramref name="game"/>, with its
+    /// replacement bus for life and counter intents. The
+    /// <see cref="Majik.Core.Game.Game"/> seats its own players.</summary>
+    internal void AttachGame(Majik.Core.Game.Game game)
     {
-        ArgumentNullException.ThrowIfNull(services);
-        Game = services;
-        AttachReplacementBus(services.Replacements);
+        ArgumentNullException.ThrowIfNull(game);
+        Game = game;
+        AttachReplacementBus(game.Services.Replacements);
     }
 
     /// <summary>#4441 — a simulated copy's casting restrictions
@@ -982,6 +1018,10 @@ public class Player
         clone.TriedToDrawFromEmptyLibrary = TriedToDrawFromEmptyLibrary;
         clone.LifeLostThisTurn = LifeLostThisTurn;
         clone.SpellsCastThisTurn = SpellsCastThisTurn;
+        clone.InstantAndSorcerySpellsCastThisTurn = InstantAndSorcerySpellsCastThisTurn;
+        clone.CardsDrawnThisTurn = CardsDrawnThisTurn;
+        // The reductions read only the card and caster they are asked about.
+        clone._spellCostReductions.AddRange(_spellCostReductions);
         clone.WasDealtDamageThisTurn = WasDealtDamageThisTurn;
         clone.CompanionUsedThisGame = CompanionUsedThisGame;
         clone.AutoPayKeepsLastLife = AutoPayKeepsLastLife;

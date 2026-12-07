@@ -9,8 +9,9 @@ namespace Majik.Core.CardData;
 /// <see cref="ICardRepository"/> backed by a gzipped JSON resource
 /// embedded in the <c>Majik.Core</c> assembly (one row per Modern-legal
 /// card name, ~22k rows, ~1.9 MB gzipped). The seed is loaded lazily on
-/// first access into an in-memory dictionary keyed by <c>Name</c>
-/// (case-insensitive); subsequent lookups are O(1).
+/// first access, once per process, into an in-memory dictionary keyed by
+/// <c>Name</c> (case-insensitive) that every default-constructed instance
+/// shares; subsequent lookups are O(1).
 ///
 /// Replaces the previous <c>DbCardRepository</c> / <c>HttpCardRepository</c>
 /// chain — no SQLite, no out-of-process HTTP hop. The <c>IsImplemented</c>
@@ -30,17 +31,47 @@ public sealed class EmbeddedCardRepository : ICardRepository
     internal const string DefaultResourceName =
         "Majik.Core.CardData.Embedded.modern-cards.json.gz";
 
+    // #4542 — ONE parsed copy of the embedded pool per process. Every
+    // default-constructed repository (the server's singleton, the bot's
+    // SharedCardData, the static Lazy holders in card binders, and the ~100
+    // test classes that `new` one) reads these two shared, load-once tables
+    // instead of inflating its own ~22k-row copy (~20 MB of CardEntity
+    // strings each). Before this, a Majik.Core.Tests run kept ~50 copies
+    // alive at once (≈1.1 GB live) and re-parsed the seed for every short-
+    // lived instance. The rows are read-only by contract (SetImplemented
+    // throws; callers that need an edited row copy it first), so sharing
+    // them across instances changes no lookup result.
+    private static readonly Lazy<IReadOnlyList<CardEntity>> SharedOrdered =
+        new(LoadFromEmbeddedResource, LazyThreadSafetyMode.ExecutionAndPublication);
+
+    private static readonly Lazy<IReadOnlyDictionary<string, CardEntity>> SharedByName =
+        new(() => BuildIndex(SharedOrdered.Value), LazyThreadSafetyMode.ExecutionAndPublication);
+
+    private static readonly Lazy<EmbeddedCardRepository> SharedInstance =
+        new(() => new EmbeddedCardRepository(), LazyThreadSafetyMode.ExecutionAndPublication);
+
+    /// <summary>The process-wide repository over the embedded seed. Prefer
+    /// this to <c>new EmbeddedCardRepository()</c>; both read the same
+    /// load-once tables (#4542).</summary>
+    public static EmbeddedCardRepository Shared => SharedInstance.Value;
+
     private readonly Lazy<IReadOnlyDictionary<string, CardEntity>> _byName;
     private readonly Lazy<IReadOnlyList<CardEntity>> _ordered;
     private readonly ILogSink _log;
 
-    public EmbeddedCardRepository() : this(LoadFromEmbeddedResource, NullLog.Instance)
+    /// <summary>A repository over the embedded seed. Cheap: it shares the
+    /// process-wide parsed pool (see <see cref="Shared"/>), so the seed is
+    /// decompressed and parsed at most once per process.</summary>
+    public EmbeddedCardRepository()
     {
+        _log = NullLog.Instance;
+        _ordered = SharedOrdered;
+        _byName = SharedByName;
     }
 
-    /// <summary>Test seam — pass a custom dictionary or a custom
-    /// log sink. Used by unit tests to avoid loading the full 22k
-    /// embedded pool.</summary>
+    /// <summary>Test seam — pass a custom loader or a custom log sink.
+    /// The rows it returns are this instance's own, not the shared
+    /// pool.</summary>
     internal EmbeddedCardRepository(
         Func<IReadOnlyList<CardEntity>> loader,
         ILogSink? log = null)

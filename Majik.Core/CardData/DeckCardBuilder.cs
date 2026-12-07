@@ -2,6 +2,7 @@ using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Effects;
 using Majik.Core.Events;
+using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Services;
 
@@ -91,9 +92,39 @@ public static class DeckCardBuilder
         ZoneService? zones = null,
         IEventBus? eventBus = null,
         GameServices? services = null)
+        => BuildFromShell(shell, owner, cardRepo, replacements, effects, routeThroughNamedFactories,
+            triggers, zones, eventBus, services, LandsBuiltByDefinition.BuiltFromTextOnThisFlow);
+
+    /// <summary>
+    /// The card <paramref name="game"/> plays with: <see cref="BuildFromShell"/>
+    /// on the game's services and options, plus the printed casting costs its
+    /// priority prompt offers.
+    /// </summary>
+    internal static ICard BuildForGame(ICard shell, Player owner, Majik.Core.Game.Game game)
+    {
+        var services = game.Services;
+        var built = BuildFromShell(shell, owner, services.Cards, services.Replacements, services.Effects,
+            game.Options.RouteThroughNamedFactories, services.Triggers, services.Zones, services.EventBus,
+            services, game.Options.LandsBuiltFromText);
+        PrintedCastOptions.Record(built, shell.Name, services.Cards);
+        return built;
+    }
+
+    private static ICard BuildFromShell(
+        ICard shell,
+        Player owner,
+        ICardRepository? cardRepo,
+        ReplacementBus replacements,
+        ContinuousEffectsService effects,
+        bool routeThroughNamedFactories,
+        TriggerManager? triggers,
+        ZoneService? zones,
+        IEventBus? eventBus,
+        GameServices? services,
+        IReadOnlySet<string> landsBuiltFromText)
     {
         var built = BuildFromShellCore(shell, owner, cardRepo, replacements, effects,
-            routeThroughNamedFactories, triggers, zones, eventBus, services);
+            routeThroughNamedFactories, triggers, zones, eventBus, services, landsBuiltFromText);
         AddNoMaximumHandSize(built, cardRepo);
         // CR 709.4b — a split card's mana cost off the stack is both halves'
         // combined (so its mana value and colours are too).
@@ -131,7 +162,8 @@ public static class DeckCardBuilder
         TriggerManager? triggers,
         ZoneService? zones,
         IEventBus? eventBus,
-        GameServices? services)
+        GameServices? services,
+        IReadOnlySet<string> landsBuiltFromText)
     {
         // #3654 stage 1 — one build path for every card type, lands included:
         // a factory that declares Create(CardBuildContext) builds its card
@@ -139,7 +171,7 @@ public static class DeckCardBuilder
         // oracle binders run only as the dedupe-guarded additive overlay.
         if (routeThroughNamedFactories && services != null
             // A test that builds a land from its text (LandsBuiltByDefinition.BuildFromTextFor).
-            && !(shell.HasType(Majik.Core.Cards.Types.CardType.Land) && LandsBuiltByDefinition.IsBuiltFromTextForATest(shell.Name)))
+            && !(shell.HasType(Majik.Core.Cards.Types.CardType.Land) && landsBuiltFromText.Contains(shell.Name)))
         {
             var contextEntity = cardRepo?.GetByName(shell.Name);
             var replacementsBefore = services.Replacements.Count;
@@ -212,7 +244,7 @@ public static class DeckCardBuilder
             // #3981 — a land is built from its text by the binder chain below,
             // unless its text alone would leave a printed line unbound: then its
             // definition builds it (LandsBuiltByDefinition).
-            && (!shell.HasType(Majik.Core.Cards.Types.CardType.Land) || LandsBuiltByDefinition.Contains(shell.Name))
+            && (!shell.HasType(Majik.Core.Cards.Types.CardType.Land) || LandsBuiltByDefinition.Contains(shell.Name, landsBuiltFromText))
             && Majik.Core.CardData.Factories.ImplementedCardNames.HasRealFactory(shell.Name))
         {
             // APPROACH B — instance swap. Build the card through its factory

@@ -261,7 +261,7 @@ public static class JeskaiCharmFactory
             // including the caster themself — are a no-op.
             switch (resolved)
             {
-                case Planeswalker:
+                case Permanent walker when walker.IsEffectivePlaneswalker():
                     Fx.DealDamageAny(resolved, DamageAmount);
                     break;
                 case Player player when !ReferenceEquals(player, caster):

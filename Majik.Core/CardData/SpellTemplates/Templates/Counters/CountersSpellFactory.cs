@@ -32,7 +32,7 @@ internal static class CountersSpellFactory
             return new IEffect[] { new Effect($"-{n} counters", () =>
             {
                 if (target is Permanent perm)
-                    perm.Counters.Add(CounterType.MinusOneMinusOne, n);
+                    Majik.Core.Services.CountersService.Add(perm, CounterType.MinusOneMinusOne, n, replacements: null);
             }) };
         });
 

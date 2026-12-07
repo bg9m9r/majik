@@ -150,7 +150,7 @@ public sealed class PendingTriggerInvariant : IInvariant
 
     public IEnumerable<Finding> Check(InvariantContext game)
     {
-        var waiting = game.Facade.Triggers.PendingCount;
+        var waiting = game.Services.Triggers.PendingCount;
         if (waiting == 0) yield break;
         yield return new("trigger-waiting", game.Where, $"{waiting} triggered abilities waiting at priority");
     }

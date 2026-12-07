@@ -42,14 +42,16 @@ public static class CountersService
     ///
     /// Returns the actual amount placed (which may differ from
     /// <paramref name="amount"/> after replacements fire); 0 when the
-    /// placement was cancelled.
+    /// placement was cancelled. <paramref name="byEffect"/> is
+    /// <see cref="CounterAddIntent.ByEffect"/>: false for a cost or damage.
     /// </summary>
     public static int Add(
         Permanent target,
         CounterType type,
         int amount,
         ReplacementBus? replacements,
-        IEventBus? eventBus = null)
+        IEventBus? eventBus = null,
+        bool byEffect = true)
     {
         ArgumentNullException.ThrowIfNull(target);
         if (amount <= 0) return 0;
@@ -62,11 +64,15 @@ public static class CountersService
         // then see every placement (CR 614, 122.6).
         replacements ??= (target.Controller ?? target.Owner)?.Replacements;
 
-        var intent = new CounterAddIntent(target, type, amount);
+        var intent = new CounterAddIntent(target, type, amount) { ByEffect = byEffect };
 
         if (replacements != null)
         {
-            var replaced = replacements.Apply(intent);
+            // CR 616.1 — the permanent's controller orders them.
+            var replaced = CounterReplacementOrders.ApplyChosen(
+                replacements, intent, type, intent.TargetController ?? target.Owner,
+                order => CounterReplacementOrders.Describe(order, intent,
+                    (amount, kind) => $"{amount} {kind} {Counters(amount)} put on {target.Name}"));
             if (replaced == null) return 0;
             intent = replaced;
         }
@@ -83,4 +89,22 @@ public static class CountersService
 
         return intent.Amount;
     }
+
+    /// <summary>
+    /// False while something says counters of this kind can't be put on
+    /// <paramref name="target"/> (Solemnity, Suncleanser): a cost that puts one
+    /// there can't be paid. A replacement that only lowers the number (Vizier
+    /// of Remedies) leaves the cost payable.
+    /// </summary>
+    public static bool CanPut(Permanent target, CounterType type, ReplacementBus? replacements = null)
+    {
+        ArgumentNullException.ThrowIfNull(target);
+        replacements ??= (target.Controller ?? target.Owner)?.Replacements;
+        var intent = new CounterAddIntent(target, type, 1) { ByEffect = false };
+        return replacements?.Registered<CounterAddIntent>()
+            .OfType<CounterAmountReplacement<CounterAddIntent>>()
+            .Any(r => r.Change == CounterAmountChange.None && r.Applies(intent, Array.Empty<object>())) != true;
+    }
+
+    private static string Counters(int amount) => amount == 1 ? "counter is" : "counters are";
 }

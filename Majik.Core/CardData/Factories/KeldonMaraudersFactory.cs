@@ -220,7 +220,7 @@ public static class KeldonMaraudersFactory
                 // CR 608.2b — only Player and Planeswalker are legal; no-op
                 // for any other resolved type. Fx.DealDamageAny routes
                 // planeswalker damage as loyalty removal (CR 306.8).
-                if (target is Player || target is Planeswalker)
+                if (target is Player || target is Permanent walker && walker.IsEffectivePlaneswalker())
                 {
                     Fx.DealDamageAny(target, DamageAmount);
                 }
@@ -247,7 +247,7 @@ public static class KeldonMaraudersFactory
                         var candidates = new List<object>(ctx.AllPlayers);
                         candidates.AddRange(ctx.AllPlayers
                             .SelectMany(p => p.Zones.Battlefield.GetCards())
-                            .OfType<Planeswalker>());
+                            .OfType<Permanent>().Where(c => c.IsEffectivePlaneswalker()));
                         return candidates;
                     }),
             });

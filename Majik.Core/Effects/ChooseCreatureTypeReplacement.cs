@@ -152,7 +152,7 @@ public static class CreatureTypes
         // enchantment types (CR 205.3).
         var onCreatures = new SortedSet<string>(StringComparer.Ordinal);
         var elsewhere = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var e in new EmbeddedCardRepository().Search(null, implementedOnly: false, limit: int.MaxValue))
+        foreach (var e in EmbeddedCardRepository.Shared.Search(null, implementedOnly: false, limit: int.MaxValue))
         {
             foreach (var face in e.TypeLine.Split(" // "))
             {
@@ -223,7 +223,7 @@ public static class CreatureTypes
     private static readonly Lazy<HashSet<CardSubtype>> _printed = new(() =>
     {
         var set = new HashSet<CardSubtype>();
-        foreach (var e in new EmbeddedCardRepository().Search(null, implementedOnly: false, limit: int.MaxValue))
+        foreach (var e in EmbeddedCardRepository.Shared.Search(null, implementedOnly: false, limit: int.MaxValue))
             foreach (var face in e.TypeLine.Split(" // "))
             {
                 var dash = face.IndexOf('—');

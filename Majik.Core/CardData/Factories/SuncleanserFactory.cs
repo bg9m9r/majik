@@ -259,38 +259,18 @@ public static class SuncleanserFactory
 /// Suncleanser's zone (CR 614.6) so it auto-revokes when Suncleanser leaves;
 /// scoped by target identity so only the chosen player is locked.
 /// </summary>
-public sealed class SuncleanserPlayerLockReplacement : IReplacementEffect<PlayerCounterAddIntent>
+public sealed class SuncleanserPlayerLockReplacement : CounterAmountReplacement<PlayerCounterAddIntent>
 {
-    private readonly Creature _source;
     private readonly Player _lockedPlayer;
 
     public SuncleanserPlayerLockReplacement(Creature source, Player lockedPlayer)
+        : base(source, CounterAmountChange.None)
     {
-        _source = source ?? throw new ArgumentNullException(nameof(source));
         _lockedPlayer = lockedPlayer ?? throw new ArgumentNullException(nameof(lockedPlayer));
     }
 
-    public bool OneShot => false;
-    public object? Tag => this;
-
-    /// <summary>The Suncleanser instance this lock is keyed to.</summary>
-    public Creature Source => _source;
-
-    /// <summary>The player whose counter-gain is locked.</summary>
-    public Player LockedPlayer => _lockedPlayer;
-
-    public bool Applies(PlayerCounterAddIntent intent, IReadOnlyList<object> history)
-    {
-        // CR 614.6 — only active while Suncleanser is on the battlefield.
-        if (_source.Zone != ZoneType.Battlefield) return false;
-        // Only the chosen player is locked (CR 614.1 — affects the named target).
-        if (!ReferenceEquals(intent.Target, _lockedPlayer)) return false;
-        if (intent.Amount <= 0) return false;
-        return true;
-    }
-
-    public PlayerCounterAddIntent? Replace(PlayerCounterAddIntent intent, IReadOnlyList<object> history) =>
-        intent with { Amount = 0 };
+    protected override bool Covers(PlayerCounterAddIntent intent) =>
+        ReferenceEquals(intent.Target, _lockedPlayer);
 }
 
 /// <summary>
@@ -300,38 +280,18 @@ public sealed class SuncleanserPlayerLockReplacement : IReplacementEffect<Player
 /// this creature remains on the battlefield." The Solemnity shape, scoped to
 /// a single permanent. Self-gates on Suncleanser's zone (CR 614.6).
 /// </summary>
-public sealed class SuncleanserCreatureLockReplacement : IReplacementEffect<CounterAddIntent>, IReplacementSource
+public sealed class SuncleanserCreatureLockReplacement : CounterAmountReplacement<CounterAddIntent>
 {
-    ICard IReplacementSource.Source => _source;
-
-    private readonly Creature _source;
     private readonly Permanent _lockedCreature;
 
     public SuncleanserCreatureLockReplacement(Creature source, Permanent lockedCreature)
+        : base(source, CounterAmountChange.None)
     {
-        _source = source ?? throw new ArgumentNullException(nameof(source));
         _lockedCreature = lockedCreature ?? throw new ArgumentNullException(nameof(lockedCreature));
     }
 
-    public bool OneShot => false;
-    public object? Tag => this;
-
-    /// <summary>The Suncleanser instance this lock is keyed to.</summary>
-    public Creature Source => _source;
-
-    /// <summary>The creature whose counter-placement is locked.</summary>
-    public Permanent LockedCreature => _lockedCreature;
-
-    public bool Applies(CounterAddIntent intent, IReadOnlyList<object> history)
-    {
-        if (_source.Zone != ZoneType.Battlefield) return false;
-        if (!ReferenceEquals(intent.Target, _lockedCreature)) return false;
+    protected override bool Covers(CounterAddIntent intent) =>
+        ReferenceEquals(intent.Target, _lockedCreature)
         // CR 400.7 — an entering permanent is a new object, not the locked one.
-        if (intent.IsEntering) return false;
-        if (intent.Amount <= 0) return false;
-        return true;
-    }
-
-    public CounterAddIntent? Replace(CounterAddIntent intent, IReadOnlyList<object> history) =>
-        intent with { Amount = 0 };
+        && !intent.IsEntering;
 }

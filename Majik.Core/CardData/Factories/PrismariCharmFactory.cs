@@ -240,7 +240,7 @@ public static class PrismariCharmFactory
 
     /// <summary>"Any target" — Player / Creature / Planeswalker.</summary>
     private static bool IsLegalAnyTarget(object live) =>
-        live is Player || live is Creature || live is Planeswalker;
+        live is Player || live is Creature || live is Permanent walker && walker.IsEffectivePlaneswalker();
 
     // -----------------------------------------------------------------------
     // Mode 2: return target nonland permanent to its owner's hand

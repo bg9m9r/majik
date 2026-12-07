@@ -119,7 +119,7 @@ public static class CardNameChoice
     private static readonly Lazy<IReadOnlyDictionary<string, bool>> _names = new(() =>
     {
         var names = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
-        foreach (var e in new EmbeddedCardRepository().Search(null, implementedOnly: false, limit: int.MaxValue))
+        foreach (var e in EmbeddedCardRepository.Shared.Search(null, implementedOnly: false, limit: int.MaxValue))
         {
             var faces = e.Name.Split(" // ");
             var lines = (e.TypeLine ?? string.Empty).Split(" // ");

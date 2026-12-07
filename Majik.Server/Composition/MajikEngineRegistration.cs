@@ -28,7 +28,7 @@ public static class MajikEngineRegistration
     {
         services.AddSingleton<GameRegistry>();
 
-        services.AddSingleton<ICardRepository>(_ => new EmbeddedCardRepository());
+        services.AddSingleton<ICardRepository>(_ => EmbeddedCardRepository.Shared);
 
         // Optional decision-logging sink for the bot. Default off in prod
         // (zero overhead — BotConfig falls back to NullBotDecisionSink).

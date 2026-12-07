@@ -7,6 +7,7 @@ using Majik.Core.CardData;
 using Majik.Core.CardData.Factories;
 using Majik.Core.Cards;
 using Majik.Core.Costs;
+using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
@@ -104,6 +105,7 @@ public sealed class CostModifierInventoryTests
         // #3989: the inventory reads one face's text; these are double-faced.
         ["Ghalta, Primal Hunger // Ghalta, Primal Hunger"] = "double-faced: the wording is on a face (#3989)",
         ["Hagra Mauling // Hagra Broodpit"] = "double-faced: the wording is on a face (#3989)",
+        ["Ral, Monsoon Mage // Ral, Leyline Prodigy"] = "double-faced: the wording is on a face (#3989)",
         // #3989: keyword-only affinity ("Affinity for artifacts") has no "costs less" wording.
         ["Sojourner's Companion"] = "affinity keyword (#3989)",
         ["Vault Skirge"] = "affinity keyword (#3989)",

@@ -3,6 +3,7 @@ using Majik.Core.CardData;
 using Majik.Core.CardData.Parsing;
 using Majik.Core.CardData.SpellTemplates;
 using Majik.Core.Cards.Types;
+using Majik.Core.Game;
 using Majik.Core.Players;
 using Xunit;
 using Xunit.Abstractions;
