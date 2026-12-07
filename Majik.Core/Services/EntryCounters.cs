@@ -32,6 +32,12 @@ namespace Majik.Core.Services;
 /// see them).
 /// </para>
 /// <para>
+/// #4427 — CR 306.5b: a planeswalker's intrinsic "enters with loyalty counters
+/// equal to its printed loyalty" is added here, to whatever else it enters
+/// with, so every path onto the battlefield gives it and the replacements see
+/// it.
+/// </para>
+/// <para>
 /// CR 616.1: when two or more replacements apply and the order changes the
 /// result, the controller of the entering permanent chooses the order
 /// (<see cref="CounterReplacementOrders"/>;
@@ -53,7 +59,7 @@ public static class EntryCounters
         var controller = EnteringController(intent, permanent);
         bus ??= controller?.Replacements;
         var placed = new List<(CounterType Type, int Amount)>();
-        foreach (var (type, amount) in Requested(intent))
+        foreach (var (type, amount) in Requested(WithIntrinsic(intent, permanent)))
         {
             var add = Intent(permanent, type, amount, controller);
             if (bus == null) { placed.Add((type, amount)); continue; }
@@ -75,7 +81,7 @@ public static class EntryCounters
         var controller = EnteringController(intent, permanent);
         bus ??= controller?.Replacements;
         var placed = new List<(CounterType Type, int Amount)>();
-        foreach (var (type, amount) in Requested(intent))
+        foreach (var (type, amount) in Requested(WithIntrinsic(intent, permanent)))
         {
             var add = Intent(permanent, type, amount, controller);
             if (bus == null) { placed.Add((type, amount)); continue; }
@@ -116,7 +122,28 @@ public static class EntryCounters
         if (intent.EntryCountersReplaced || intent.ToZone != ZoneType.Battlefield) return false;
         if (intent.Card is not Permanent p) return false;
         permanent = p;
-        return intent.PlusOneCountersOnEnter > 0 || intent.CountersOnEnter.Values.Any(n => n > 0);
+        return intent.PlusOneCountersOnEnter > 0 || intent.CountersOnEnter.Values.Any(n => n > 0)
+            || IntrinsicLoyalty(intent, permanent) > 0;
+    }
+
+    /// <summary>CR 306.5b — the loyalty counters the permanent's own printed
+    /// loyalty gives it as it enters.</summary>
+    private static int IntrinsicLoyalty(ZoneMoveIntent intent, Permanent permanent) =>
+        intent.FromZone == ZoneType.Battlefield ? 0 : permanent.PrintedLoyalty ?? 0;
+
+    private static ZoneMoveIntent WithIntrinsic(ZoneMoveIntent intent, Permanent permanent) =>
+        intent.WithExtraCounter(CounterType.Loyalty, IntrinsicLoyalty(intent, permanent));
+
+    /// <summary>
+    /// A permanent put on a battlefield that is being set up, not moved onto it
+    /// (a board built by hand outside a game, a test's starting position): it
+    /// has its printed loyalty (CR 306.5b). There is no entry, so nothing is
+    /// replaced.
+    /// </summary>
+    internal static void PlaceOnSetUpBoard(Permanent permanent)
+    {
+        if (permanent.PrintedLoyalty is { } loyalty && permanent.Counters.Count(CounterType.Loyalty) == 0)
+            permanent.Counters.Add(CounterType.Loyalty, loyalty);
     }
 
     private static Player? EnteringController(ZoneMoveIntent intent, Permanent permanent) =>

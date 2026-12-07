@@ -101,9 +101,10 @@ public sealed class SolemnityCounterAddReplacement : CounterAmountReplacement<Co
     {
     }
 
+    // CR 613.1d — current types on the battlefield; printed as it enters.
     protected override bool Covers(CounterAddIntent intent) =>
-        intent.Target.IsEffectivelyCreature()
-        || CurrentTypes.HasType(intent.Target, CardType.Artifact)
+        CurrentTypes.HasType(intent.Target, CardType.Artifact)
+        || CurrentTypes.HasType(intent.Target, CardType.Creature)
         || CurrentTypes.HasType(intent.Target, CardType.Enchantment)
         || CurrentTypes.HasType(intent.Target, CardType.Land);
 }

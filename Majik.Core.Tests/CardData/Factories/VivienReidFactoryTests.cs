@@ -94,6 +94,7 @@ public class VivienReidFactoryTests
         }
 
         var vivien = VivienReidFactory.Create(_alice);
+        _alice.Zones.Battlefield.AddCard(vivien);
         vivien.Abilities.OfType<LoyaltyAbility>().Single(a => a.LoyaltyChange == +1).Activate();
 
         vivien.Loyalty.Should().Be(6); // 5 + 1
@@ -122,6 +123,7 @@ public class VivienReidFactoryTests
         }
 
         var vivien = VivienReidFactory.Create(_alice);
+        _alice.Zones.Battlefield.AddCard(vivien);
         vivien.Abilities.OfType<LoyaltyAbility>().Single(a => a.LoyaltyChange == +1).Activate();
 
         vivien.Loyalty.Should().Be(6);
@@ -141,6 +143,7 @@ public class VivienReidFactoryTests
 
         var vivien = VivienReidFactory.Create(
             _alice, targetResolver: () => new[] { (Permanent)artifact }, triggers: null);
+        _alice.Zones.Battlefield.AddCard(vivien);
 
         vivien.Abilities.OfType<LoyaltyAbility>().Single(a => a.LoyaltyChange == -3).Activate();
 
@@ -184,6 +187,7 @@ public class VivienReidFactoryTests
     public void Minus8_RequiresEightLoyalty_AndMintsEmblem()
     {
         var vivien = VivienReidFactory.Create(_alice);
+        _alice.Zones.Battlefield.AddCard(vivien);
 
         var ult = vivien.Abilities.OfType<LoyaltyAbility>().Single(a => a.LoyaltyChange == -8);
         ult.CanActivate().Should().BeFalse("5 loyalty is not enough for −8");
