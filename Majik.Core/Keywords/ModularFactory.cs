@@ -118,7 +118,7 @@ public static class ModularFactory
             ctx =>
             {
                 // CR 608.2h — "its +1/+1 counters": what it had as it died.
-                var counters = (source.LastKnown?.Counters ?? source.Counters).Count(CounterType.PlusOnePlusOne);
+                var counters = ctx.SourceView(source).Status.Counters.Count(CounterType.PlusOnePlusOne);
                 if (counters <= 0) return ValueTask.CompletedTask;
 
                 // CR 608.2b — the target must still be an artifact creature on

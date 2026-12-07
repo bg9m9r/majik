@@ -165,9 +165,9 @@ public static class LegionWarbossFactory
                 : Majik.Core.Combat.CombatMembershipRegistryProvider.Current.Attacking();
 
         TriggeredAbility? mentorTrigger = null;
-        var mentorEffect = new Effect(
+        var mentorEffect = Effect.WithContext(
             $"{CardName} (Mentor): put a +1/+1 counter on target attacking creature with lesser power",
-            () =>
+            rc =>
             {
                 if (mentorTrigger == null) return;
                 if (mentorTrigger.ChosenTargets.Count == 0) return;
@@ -184,7 +184,7 @@ public static class LegionWarbossFactory
                 if (!stillAttacking) return;
                 if (target.Zone != ZoneType.Battlefield) return;
                 if (!target.HasType(CardType.Creature)) return;
-                if (target.GetEffectivePower() >= card.CurrentOrLastKnownPower) return; // strict "lesser power"
+                if (target.GetEffectivePower() >= rc.SourceView(card).Power) return; // strict "lesser power"
 
                 CountersService.Add(target, CounterType.PlusOnePlusOne, 1);
             });

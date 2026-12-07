@@ -100,12 +100,12 @@ public static class ConclaveMentorFactory
         // Battlefield + Graveyard: ZoneService stamps the zone before
         // publishing the CardMovedEvent (mirrors Filigree Familiar).
         // ----------------------------------------------------------------
-        var diesEffect = new Effect(
+        var diesEffect = Effect.WithContext(
             $"{CardName} dies: gain life equal to its power",
-            () =>
+            rc =>
             {
                 var controller = card.Controller ?? owner;
-                var power = card.CurrentOrLastKnownPower; // CR 603.10a
+                var power = rc.SourceView(card).Power; // CR 603.10a
                 if (power > 0)
                 {
                     Fx.GainLife(controller, power); // CR 119.3

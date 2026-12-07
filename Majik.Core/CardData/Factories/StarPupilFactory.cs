@@ -126,9 +126,9 @@ public static class StarPupilFactory
         // ----------------------------------------------------------------
         TriggeredAbility? diesTrigger = null;
 
-        var diesEffect = new Effect(
+        var diesEffect = Effect.WithContext(
             $"{CardName}: put its counters on target creature you control",
-            () =>
+            rc =>
             {
                 if (diesTrigger == null) return;
                 if (diesTrigger.ChosenTargets.Count == 0
@@ -148,7 +148,7 @@ public static class StarPupilFactory
                 // (CR 122 / CR 700.4 — "its counters", any kind). Snapshot first:
                 // The add changes target.Counters, not card.Counters, but a
                 // defensive copy keeps the enumeration stable.
-                foreach (var (type, amount) in (card.LastKnown?.Counters ?? card.Counters).All.ToList())
+                foreach (var (type, amount) in rc.SourceView(card).Status.Counters.All.ToList())
                 {
                     CountersService.Add(target, type, amount);
                 }

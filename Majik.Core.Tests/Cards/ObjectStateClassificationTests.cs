@@ -9,6 +9,7 @@ using Majik.Core.Players;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Cards;
 
@@ -53,7 +54,7 @@ public class ObjectStateClassificationTests
     /// and the trackers reset by Permanent.OnBecameNewObject.</summary>
     private static readonly string[] PerObject =
     [
-        "Card._object", "Card._lastKnownCast", "Permanent.LastKnown",
+        "Card._object", "Permanent._hasBeenOnTheBattlefield",
         "Permanent.SagaState", "Permanent.ClassState", "Permanent.BattleState",
     ];
 
@@ -157,6 +158,8 @@ public class ObjectStateClassificationTests
     private static Creature OnTheBattlefield()
     {
         var bear = Bear();
+        // Its owner keeps the last known information of what it was.
+        bear.ChangeOwner(new Majik.Core.Players.Player("Owner"));
         bear.SetZone(ZoneType.Hand);
         bear.SetZone(ZoneType.Battlefield);
         return bear;
@@ -185,14 +188,14 @@ public class ObjectStateClassificationTests
         host.Attachments.Should().BeEmpty("the former host no longer lists it");
         worn.AttachedTo.Should().BeNull();
 
-        var gone = bear.LastKnown!;
+        var gone = bear.AsItLeft()!;
         Values(gone).Where(kv => !SetAsItLeaves.Contains(kv.Key))
             .Should().BeEquivalentTo(had.Where(kv => !SetAsItLeaves.Contains(kv.Key)));
         gone.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(2);
         gone.AttachedTo.Should().BeSameAs(host);
         gone.Attachments.Should().Equal(worn);
         gone.ImprintedCards.Should().ContainSingle();
-        bear.CurrentOrLastKnown.Should().BeSameAs(gone);
+        ObjectViews.Of(bear, null).Status.Should().BeSameAs(gone);
     }
 
     [Fact]
@@ -204,8 +207,8 @@ public class ObjectStateClassificationTests
         bear.SetZone(ZoneType.Graveyard);
 
         bear.Power.Should().Be(2, "the card in the graveyard has its printed power");
-        bear.CurrentOrLastKnownPower.Should().Be(4, "CR 603.10a / 608.2h");
-        bear.CurrentOrLastKnownToughness.Should().Be(4);
+        ObjectViews.Of(bear, null).Power.Should().Be(4, "CR 603.10a / 608.2h");
+        ObjectViews.Of(bear, null).Toughness.Should().Be(4);
     }
 
     [Theory]
@@ -396,7 +399,7 @@ public class ObjectStateClassificationTests
         bear.RuntimeExileCastAllowedCaster.Should().BeSameAs(alice);
         bear.PendingCastX.Should().BeNull();
         bear.WasKicked.Should().BeFalse();
-        bear.CurrentOrLastKnownCast.WasKicked.Should().BeFalse("the attempt never happened");
+        ObjectViews.Of(bear, null).Cast.WasKicked.Should().BeFalse("the attempt never happened");
     }
 
     [Fact]

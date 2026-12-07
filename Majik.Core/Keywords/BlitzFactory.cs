@@ -66,7 +66,7 @@ public static class BlitzFactory
             condition: Triggers.OnDies(source),
             effects: new[] { diesEffect },
             // CR 603.10a — the permanent that died had its blitz cost paid.
-            interveningIf: () => source.LastKnown?.BlitzWasPaid ?? source.BlitzWasPaid,
+            interveningIfFor: firing => firing.SourceView(source).Status.BlitzWasPaid,
             // Battlefield + Graveyard: zone is stamped to Graveyard before the
             // CardMovedEvent fires, so the trigger must be active in both zones.
             activeZones: new[] { ZoneType.Battlefield, ZoneType.Graveyard }) { KeywordName = "Blitz" };

@@ -111,9 +111,9 @@ public static class QuirionBeastcallerFactory
         // ----------------------------------------------------------------
         TriggeredAbility? diesTrigger = null;
 
-        var diesEffect = new Effect(
+        var diesEffect = Effect.WithContext(
             $"{CardName}: distribute N +1/+1 counters on chosen creature (single-target collapse)",
-            () =>
+            rc =>
             {
                 if (diesTrigger == null) return;
                 if (diesTrigger.ChosenTargets.Count == 0
@@ -133,7 +133,7 @@ public static class QuirionBeastcallerFactory
                 // CR 608.2g — last-known-information. Quirion has already
                 // moved to the graveyard; counters persist on the card
                 // object until the next cleanup step (CR 514.2).
-                var n = (card.LastKnown?.Counters ?? card.Counters).Count(CounterType.PlusOnePlusOne);
+                var n = rc.SourceView(card).Status.Counters.Count(CounterType.PlusOnePlusOne);
                 if (n <= 0) return;
 
                 CountersService.Add(target, CounterType.PlusOnePlusOne, n);

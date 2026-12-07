@@ -75,8 +75,9 @@ public partial class Card
 
     /// <summary>As <see cref="IsOnUpFace"/>, for the face that was up as the
     /// card left the battlefield.</summary>
-    internal bool WasOnFaceAsItLeft(IAbility ability) =>
-        ((this as Permanent)?.LastKnown?.LeftWithBackFaceUp == true ? _frontFaceAbilities : _backFaceAbilities)
+    /// <param name="gone">The permanent that left, as it last existed.</param>
+    internal bool WasOnFaceAsItLeft(IAbility ability, PermanentState? gone) =>
+        (gone?.LeftWithBackFaceUp == true ? _frontFaceAbilities : _backFaceAbilities)
             ?.Contains(ability) != true;
 
     /// <summary>CR 712.8a, 400.7 — a transforming permanent that leaves the

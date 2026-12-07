@@ -201,7 +201,7 @@ public static class ShrineOfBurningRageFactory
                 var eventBusInPlay = ResolvingGame.EventBus(rc, eventBus);
                 // Snapshot BEFORE the sacrifice — once the Shrine is in the
                 // graveyard its Counters bag is gone (CR 121.2).
-                var damage = shrine.CurrentOrLastKnown.Counters.Count(CounterType.Charge);
+                var damage = rc.SourceView(shrine).Status.Counters.Count(CounterType.Charge);
 
                 // Resolve the chosen target before moving the Shrine.
                 object? target = null;
@@ -216,7 +216,7 @@ public static class ShrineOfBurningRageFactory
                 // (CR 701.16). Route through Fx.Sacrifice when a bus is wired so
                 // the resolve-only path publishes PermanentSacrificedEvent
                 // (CR 701.16a); otherwise do the raw zone move.
-                if (shrine.Zone == ZoneType.Battlefield)
+                if (shrine.Zone == ZoneType.Battlefield && !rc.SourceHasLeft(shrine))
                 {
                     if (eventBusInPlay != null)
                     {

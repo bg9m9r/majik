@@ -195,6 +195,7 @@ public class TriggerManager
             throw new ArgumentNullException(nameof(ability));
         }
 
+        (ability as TriggeredAbility)?.NameSourceObject(null);
         Queue(ability);
     }
 
@@ -225,6 +226,11 @@ public class TriggerManager
         _pending.Add(ability);
         return true;
     }
+
+    /// <summary>The abilities that have triggered and are not on the stack yet,
+    /// and the delayed ones still to trigger.</summary>
+    internal IEnumerable<ITriggeredAbility> WaitingOrDelayed =>
+        _pending.Concat(_atOnceAfterResolution).Concat(_abilities.OfType<DelayedTriggeredAbility>());
 
     // CR 610.3 — "until" returns whose event happened during a resolution;
     // made once that object has finished resolving.
@@ -306,12 +312,14 @@ public class TriggerManager
                 ? (TriggeredAbility)ability : null;
             var earlierPlayer = busy?.TriggeringPlayer;
             var earlierObject = busy?.TriggeringObject;
-            // The earlier firing's "that player" / "it", put back when this
-            // event does not become a firing of the registered object.
+            var earlierSource = busy?.SourceObject;
+            // The earlier firing's "that player" / "it" / source object, put back
+            // when this event does not become a firing of the registered object.
             void RestoreEarlier()
             {
                 busy?.SetTriggeringPlayer(earlierPlayer);
                 busy?.RestoreTriggeringObject(earlierObject);
+                busy?.RestoreSourceObject(earlierSource);
             }
             if (!ability.IsTriggered(gameEvent))
             {
@@ -327,15 +335,19 @@ public class TriggerManager
                 && moved.ToZone == ZoneType.Battlefield
                 && moved.Card.HasType(CardType.Creature))
             {
+                RestoreEarlier();
                 continue;
             }
 
             if (_sourceSuppressions.Count > 0 && _sourceSuppressions.Any(s => s.Suppressed(ability.Source)))
             {
+                RestoreEarlier();
                 continue;
             }
+            (ability as TriggeredAbility)?.NameSourceObject(gameEvent);
             if (!ability.CanBePutOnStack())
             {
+                RestoreEarlier();
                 continue;
             }
 
@@ -428,6 +440,7 @@ public class TriggerManager
             {
                 continue;
             }
+            (ability as TriggeredAbility)?.NameSourceObject(null);
             if (!ability.CanBePutOnStack())
             {
                 continue;

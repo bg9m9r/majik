@@ -63,12 +63,12 @@ internal static class SacrificeCostHelpers
     /// such cost was paid (e.g. the spell was cast via a code path that
     /// bypassed the binder).
     /// </summary>
-    public static Creature? SacrificedCreature(ChosenSpellParams p)
+    public static SacrificeRecord? SacrificedCreature(ChosenSpellParams p)
     {
         foreach (var cost in p.AdditionalCostPaymentsOrEmpty)
         {
-            if (cost is SacrificeACreatureAdditionalCost sac && sac.Sacrificed is Creature c)
-                return c;
+            if (cost is SacrificeACreatureAdditionalCost { Sacrificed: not null, Record: { } record })
+                return record;
         }
         return null;
     }
@@ -235,7 +235,7 @@ public sealed class FlingLikeTemplate : ISpellTemplate
                 return new IEffect[] { new Effect("fling-like damage", () =>
                 {
                     if (sacrificed == null) return;
-                    var dmg = sacrificed.CurrentOrLastKnownPower;
+                    var dmg = sacrificed.View.Power;
                     if (dmg <= 0) return;
                     Majik.Core.Primitives.Fx.DealDamageAny(target, dmg);
                     if (lifeGain) caster.GainLife(dmg);
@@ -294,7 +294,7 @@ public sealed class IchorExplosionTemplate : ISpellTemplate
                 return new IEffect[] { new Effect("ichor explosion", () =>
                 {
                     if (sacrificed == null) return;
-                    var x = sacrificed.CurrentOrLastKnownPower;
+                    var x = sacrificed.View.Power;
                     if (x <= 0) return;
                     foreach (var pl in p.AllPlayers ?? Array.Empty<Player>())
                     {
@@ -363,7 +363,7 @@ public sealed class LifesLegacyTemplate : ISpellTemplate
                 return new IEffect[] { new Effect("life's legacy", () =>
                 {
                     if (sacrificed == null) return;
-                    var n = sacrificed.CurrentOrLastKnownPower;
+                    var n = sacrificed.View.Power;
                     for (var i = 0; i < n; i++)
                     {
                         var top = caster.Zones.Library.GetCards().FirstOrDefault();
@@ -372,7 +372,7 @@ public sealed class LifesLegacyTemplate : ISpellTemplate
                     }
                     if (drawAndGain)
                     {
-                        var t = sacrificed.CurrentOrLastKnownToughness;
+                        var t = sacrificed.View.Toughness;
                         if (t > 0) caster.GainLife(t);
                     }
                 }) };
@@ -424,7 +424,7 @@ public sealed class TormentedThoughtsTemplate : ISpellTemplate
                 {
                     if (sacrificed == null) return;
                     if (target is not Player victim) return;
-                    var n = sacrificed.CurrentOrLastKnownPower;
+                    var n = sacrificed.View.Power;
                     for (var i = 0; i < n; i++)
                     {
                         var hand = victim.Zones.Hand.GetCards().ToList();

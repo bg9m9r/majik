@@ -6,6 +6,7 @@ using Majik.Core.Abilities;
 using Majik.Core.CardData.Factories;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Api.Tests.DeckCardBehaviour;
 
@@ -79,7 +80,7 @@ public class LeavingTheBattlefieldInAGameTests
         clamp.Zone.Should().Be(ZoneType.Battlefield, "an Equipment stays (CR 301.5c, 704.5n)");
         clamp.AttachedTo.Should().BeNull();
         elves.Attachments.Should().BeEmpty();
-        elves.LastKnown!.Attachments.Should().Equal(clamp);
+        elves.AsItLeft()!.Attachments.Should().Equal(clamp);
         elves.MarkedDamage.Should().Be(0);
     }
 
@@ -219,8 +220,8 @@ public class LeavingTheBattlefieldInAGameTests
         returned.Should().Be(1);
         wolf.Zone.Should().Be(ZoneType.Graveyard, "it had a +1/+1 counter the second time");
         wolf.Counters.HasAny.Should().BeFalse("the card in the graveyard has none");
-        wolf.LastKnown!.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(1);
-        wolf.LastKnown.MarkedDamage.Should().Be(2, "what looks back sees the damage that killed it");
+        wolf.AsItLeft()!.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(1);
+        wolf.AsItLeft()!.MarkedDamage.Should().Be(2, "what looks back sees the damage that killed it");
         wolf.MarkedDamage.Should().Be(0);
     }
 
@@ -247,7 +248,7 @@ public class LeavingTheBattlefieldInAGameTests
         returned.Should().Be(1, "it returned with a -1/-1 counter (CR 702.79a)");
         finks.Zone.Should().Be(ZoneType.Graveyard, "it had a -1/-1 counter the second time (CR 603.10a)");
         finks.Counters.HasAny.Should().BeFalse("the card in the graveyard has none (CR 400.7)");
-        finks.LastKnown!.Counters.Count(CounterType.MinusOneMinusOne).Should().Be(1);
+        finks.AsItLeft()!.Counters.Count(CounterType.MinusOneMinusOne).Should().Be(1);
     }
 
     [Fact]
@@ -274,7 +275,7 @@ public class LeavingTheBattlefieldInAGameTests
         damagedWith.Should().Be(2);
         courser.Zone.Should().Be(ZoneType.Battlefield);
         courser.MarkedDamage.Should().Be(0, "it is a new object (CR 400.7, 120.6)");
-        courser.LastKnown!.MarkedDamage.Should().Be(2);
+        courser.AsItLeft()!.MarkedDamage.Should().Be(2);
     }
 
     [Fact]

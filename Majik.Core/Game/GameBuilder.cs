@@ -84,6 +84,8 @@ public static class GameBuilder
         // #4001 — seated, so an effect resolving in the copy reads the copy's
         // services (ResolvingGame), never the live game's.
         var game = new Game(state.Players, services, OptionsForACopy(players));
+        // CR 608.2h — what the source game remembers of objects that are gone.
+        foreach (var memory in players.Select(p => p.Memory).Distinct()) game.Memory.CopyFrom(memory, state.CardMap);
         CarryLifeGainReplacements(players, services.Replacements);
         return (game, state);
     }

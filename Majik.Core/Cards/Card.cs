@@ -20,36 +20,33 @@ public partial class Card : ICard
     // (ObjectState.CarryOver); nothing here is reset anywhere else.
     private ObjectState? _object;
 
-    // CR 603.10a / 608.2h — how the spell was cast that the object which last
-    // left the stack or the battlefield was, or came from.
-    private CastStamps? _lastKnownCast;
-
     private protected ObjectState CurrentObject => _object ??= new ObjectState();
     private CastStamps CastWrite => CurrentObject.Cast ??= new CastStamps();
     private SpellStamps SpellWrite => CurrentObject.Spell ??= new SpellStamps();
     private CastPermissions PermissionWrite => CurrentObject.Permissions ??= new CastPermissions();
     private ExileStatus ExileWrite => CurrentObject.Exile ??= new ExileStatus();
 
-    /// <summary>
-    /// CR 400.7d / 608.2h — how this object was cast, for an ability or effect
-    /// that can ask after it has left the stack or the battlefield ("when it
-    /// enters, if it was kicked" resolving once the creature has died): its own
-    /// while it is a spell or a permanent, otherwise that of the one that left.
-    /// Read only.
-    /// </summary>
-    internal CastStamps CurrentOrLastKnownCast =>
-        (_zone is not (ZoneType.Stack or ZoneType.Battlefield) ? _lastKnownCast : null)
-        ?? _object?.Cast ?? new CastStamps();
+    /// <summary>CR 400.7d — how this object was cast. Read only; an ability or
+    /// effect that can ask after the object has gone reads it from an
+    /// <see cref="IObjectView"/>.</summary>
+    internal CastStamps CastOfThisObject => _object?.Cast ?? new CastStamps();
+
+    /// <summary>The last known information of this card's game
+    /// (<see cref="Players.Player.Memory"/>); null for a card nobody owns.</summary>
+    internal LastKnownStore? Memory => (Owner ?? Controller)?.Memory;
 
     private void BecomeNewObject(ZoneType from, ZoneType to)
     {
-        var old = _object;
-        if (from == ZoneType.Battlefield || (from == ZoneType.Stack && to != ZoneType.Battlefield))
-        {
-            _lastKnownCast = old?.Cast;
-        }
+        _object = _object is { } old ? ObjectState.CarryOver(old, from, to, this as Permanent) : null;
+    }
 
-        _object = old is null ? null : ObjectState.CarryOver(old, from, to, this as Permanent);
+    /// <summary>CR 603.10a / 608.2h — keep the object that has just left the
+    /// battlefield or the stack, under its own <see cref="ObjectRef"/>.</summary>
+    private void Remember(ZoneType from, ZoneType to, PermanentState? status, CastStamps? cast)
+    {
+        if (from is not (ZoneType.Battlefield or ZoneType.Stack) || Memory is not { } memory) return;
+        var departed = new ObjectRef(InstanceId, ZoneChangeCount - 1);
+        memory.Record(new ObjectSnapshot(departed, this, from, to, status, cast?.Copy()));
     }
     private Player? _controller;
     private readonly List<CardType> _cardTypes = new();
@@ -426,8 +423,10 @@ public partial class Card : ICard
                 if (ZoneChangeCount > 1)
                 {
                     var was = _object?.Permanent;
+                    var cast = _object?.Cast;
                     BecomeNewObject(previousZone, value);
-                    (this as Permanent)?.OnBecameNewObject(previousZone, value, was, body.Power, body.Toughness);
+                    var gone = (this as Permanent)?.OnBecameNewObject(previousZone, value, was, body.Power, body.Toughness);
+                    Remember(previousZone, value, gone, cast);
                 }
             }
             // CR 400.7 / 120.6 — a permanent that enters the battlefield is a
@@ -497,11 +496,11 @@ public partial class Card : ICard
 
     /// <summary>CR 732.1 — what a reversed attempt to cast or play the card
     /// gives back.</summary>
-    internal sealed record BeforeCast(CastPermissions? Permissions, ExileStatus? Exile, CastStamps? LastKnownCast);
+    internal sealed record BeforeCast(CastPermissions? Permissions, ExileStatus? Exile, ObjectSnapshot? LatestCast);
 
     /// <summary>What the card has before an attempt to cast it begins.</summary>
     internal BeforeCast RememberBeforeCast() =>
-        new(_object?.Permissions?.Copy(), _object?.Exile?.Copy(), _lastKnownCast);
+        new(_object?.Permissions?.Copy(), _object?.Exile?.Copy(), Memory?.LatestCast(InstanceId));
 
     /// <summary>
     /// CR 732.1 — the attempt is reversed: nothing it announced or paid stays on
@@ -511,7 +510,7 @@ public partial class Card : ICard
     /// </summary>
     internal void ForgetReversedCast(BeforeCast before)
     {
-        _lastKnownCast = before.LastKnownCast;
+        Memory?.RestoreLatestCast(InstanceId, before.LatestCast);
         if (_object is null && before.Permissions is null && before.Exile is null) return;
         CurrentObject.Cast = null;
         CurrentObject.Spell = null;
@@ -1544,9 +1543,7 @@ public partial class Card : ICard
             throw new ArgumentOutOfRangeException(
                 nameof(count), count, "count must be ≥ 1.");
 
-        var ledger = CurrentOrLastKnownCast.PendingCastColorCounts;
-        if (ledger == null) return false;
-        return ledger.TryGetValue(color, out var spent) && spent >= count;
+        return ObjectViews.Of(this, null).SpentAtLeast(color, count);
     }
 
     /// <summary>Canonical WUBRG color iteration order used to derive the
@@ -1626,7 +1623,7 @@ public partial class Card : ICard
             throw new ArgumentOutOfRangeException(
                 nameof(amount), amount, "amount must be ≥ 1.");
 
-        return CurrentOrLastKnownCast.TotalManaSpentThisCast >= amount;
+        return ObjectViews.Of(this, null).Cast.TotalManaSpentThisCast >= amount;
     }
 
     /// <summary>
@@ -2397,7 +2394,6 @@ public partial class Card : ICard
         // CR 400.7 — the whole of the current object. Before MdfcState: its
         // setter writes to it.
         _object = src._object?.CopyFor(this as Permanent);
-        _lastKnownCast = src._lastKnownCast;
         // CR 712.8a — a sim clone of a back-face object stands for the clone of
         // its card (GameStateCloner clones it; the rebinder re-points this).
         BackFaceOf = src.BackFaceOf;

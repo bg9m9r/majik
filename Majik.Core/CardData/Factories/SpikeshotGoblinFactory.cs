@@ -135,7 +135,7 @@ public static class SpikeshotGoblinFactory
                 // the live context (the re-homed source) so a granted copy
                 // scales with the bearer; falls back to the authored card on
                 // the context-less sync path.
-                var amount = (ctx.Source as Creature ?? card).CurrentOrLastKnownPower;
+                var amount = ctx.SourceView(ctx.Source as Creature ?? card).Power;
                 if (amount <= 0)
                 {
                     return ValueTask.CompletedTask; // 0 (or floored) power deals no damage.

@@ -186,7 +186,7 @@ public static class TourachDreadCantorFactory
             effects: new IEffect[] { etbEffect },
             // CR 603.4 — queue-time intervening-if. Not kicked = the trigger
             // doesn't go on the stack at all.
-            interveningIf: () => card.CurrentOrLastKnownCast.WasKicked,
+            interveningIfFor: firing => firing.SourceView(card).Cast.WasKicked,
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[] { targetRequest });
 
@@ -221,7 +221,7 @@ public static class TourachDreadCantorFactory
         // CR 603.4 — defensive re-check at resolution (mirrors Scourge /
         // Goblin Bushwhacker). A trigger that lost its kicked state between
         // queue and resolution does nothing.
-        if (!card.CurrentOrLastKnownCast.WasKicked) return;
+        if (!ObjectViews.Of(card, trigger?.SourceObject).Cast.WasKicked) return;
 
         var opponent = ResolveTargetOpponent(trigger);
         if (opponent is null) return; // no legal target chosen → no-op.

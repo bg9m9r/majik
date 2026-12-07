@@ -217,7 +217,7 @@ public static class BlastZoneFactory
                 // CR 121.2). We pay the cost effectively before reading,
                 // mirroring Engineered Explosives' "sample target then
                 // sac" order.
-                var target = land.CurrentOrLastKnown.Counters.Count(CounterType.Charge);
+                var target = ctx.SourceView(land).Status.Counters.Count(CounterType.Charge);
 
                 // Sacrifice payment is a no-op stub at the engine level —
                 // move Blast Zone to its owner's graveyard here so SBAs +
@@ -227,7 +227,7 @@ public static class BlastZoneFactory
                 // PermanentSacrificedEvent (CR 701.16a); the live activation
                 // path already moved + published via the sac cost, so this
                 // no-ops there (single publish either way).
-                if (land.Zone == ZoneType.Battlefield)
+                if (land.Zone == ZoneType.Battlefield && !ctx.SourceHasLeft(land))
                 {
                     if (eventBusInPlay != null)
                     {

@@ -47,7 +47,7 @@ namespace Majik.Core.Costs;
 /// deterministic posture, used by factory-direct tests / bot convenience
 /// wiring).</para>
 /// </summary>
-public class SacrificeFilteredCost : ICost, IChoosePermanentToSacrificeCost, IRebindableCost
+public class SacrificeFilteredCost : ICost, IChoosePermanentToSacrificeCost, IRebindableCost, IRecordsSacrifice
 {
     private readonly Func<Permanent, bool> _filter;
     private readonly IEventBus? _eventBus;
@@ -192,11 +192,16 @@ public class SacrificeFilteredCost : ICost, IChoosePermanentToSacrificeCost, IRe
             throw new InvalidOperationException(
                 $"Cannot pay {Description}: no eligible permanent to sacrifice.");
 
+        var record = new SacrificeRecord(pick, pick.Ref);
         SacrificeCostHelper.Sacrifice(player, pick, _eventBus);
+        Record = record;
         Target = pick;
         Sacrificed = pick;
     }
 
     /// <summary>The permanent this cost sacrificed, once paid.</summary>
     public Permanent? Sacrificed { get; private set; }
+
+    /// <inheritdoc/>
+    public SacrificeRecord? Record { get; private set; }
 }

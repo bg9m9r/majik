@@ -281,9 +281,10 @@ public static class MausoleumWandererFactory
 
         // CR 202.3b — capture X = the source's power BEFORE the sac fires so
         // any prior Spirit-ETB pumps still apply.
-        int x = subject is Creature creature ? creature.CurrentOrLastKnownPower : 0;
+        int x = subject is Creature creature ? ctx.SourceView(creature).Power : 0;
 
-        SacrificeSelf(subject, owner, eventBus);
+        // CR 400.7 — a Wanderer that came back is not the one sacrificed.
+        if (!ctx.SourceHasLeft(subject)) SacrificeSelf(subject, owner, eventBus);
 
         // Game-global stack: prefer the live context's stack, fall back to the
         // captured stack on the legacy sync path.

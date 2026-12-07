@@ -142,12 +142,12 @@ public static class UginsLabyrinthFactory
         // Exile → owner's Hand and clear the imprint so the mana ability
         // reverts to {C}.
         // ----------------------------------------------------------------
-        var returnEffect = new Effect(
+        var returnEffect = Effect.WithContext(
             $"{CardName}: return the exiled card to its owner's hand",
-            () =>
+            rc =>
             {
                 // CR 608.2h — the Labyrinth may have left in response.
-                var imprints = land.CurrentOrLastKnown.ImprintedCards;
+                var imprints = rc.SourceView(land).Status.ImprintedCards;
                 if (imprints.Count == 0) return;
 
                 // Snapshot — ClearImprinted mutates the backing list.
@@ -166,7 +166,8 @@ public static class UginsLabyrinthFactory
                     exiled.SetZone(ZoneType.Hand);
                 }
 
-                land.ClearImprinted();
+                // CR 400.7 — a Labyrinth that came back keeps its own imprint.
+                if (!rc.SourceHasLeft(land)) land.ClearImprinted();
             });
 
         land.AddAbility(new ActivatedAbility(

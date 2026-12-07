@@ -115,11 +115,11 @@ public static class AdventuringGearFactory
         // the resolve is a no-op (CR 608.2b: no equipped creature => nothing
         // to pump).
         // ----------------------------------------------------------------
-        var pumpEffect = new Effect(
+        var pumpEffect = Effect.WithContext(
             $"{CardName}: landfall — equipped creature gets +{PumpAmount}/+{PumpAmount} until end of turn",
-            () =>
+            rc =>
             {
-                if (card.CurrentOrLastKnown.AttachedTo is Creature equipped)
+                if (rc.SourceView(card).Status.AttachedTo is Creature equipped)
                 {
                     equipped.ActiveEffects?.Register(
                         new PumpUntilEndOfTurnEffect(equipped, PumpAmount, PumpAmount));

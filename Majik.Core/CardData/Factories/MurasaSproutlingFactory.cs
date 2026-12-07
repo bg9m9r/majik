@@ -196,7 +196,7 @@ public static class MurasaSproutlingFactory
     {
         // CR 603.4 / 702.33b — intervening-if "if it was kicked", sampled at
         // resolution. Not kicked → the trigger does nothing.
-        if (!sproutling.CurrentOrLastKnownCast.WasKicked) return;
+        if (!ObjectViews.Of(sproutling, etb?.SourceObject).Cast.WasKicked) return;
 
         // CR 110.2 — "your graveyard" is the controller's graveyard.
         var controller = sproutling.Controller ?? owner;

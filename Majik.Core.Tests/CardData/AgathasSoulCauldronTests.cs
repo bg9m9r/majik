@@ -8,6 +8,7 @@ using Majik.Core.Counters;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -6819,7 +6820,7 @@ public class AgathasSoulCauldronTests
         var bearerCountersBefore = bearer.Counters.Count(CounterType.PlusOnePlusOne);
         await bounce.ResolveAsync(agent: null, game: null);
 
-        bearer.LastKnown!.Counters.Count(CounterType.PlusOnePlusOne)
+        bearer.AsItLeft()!.Counters.Count(CounterType.PlusOnePlusOne)
             .Should().Be(bearerCountersBefore - 3,
                 "the re-homed bounce removed three +1/+1 counters from the BEARER");
         bearer.Zone.Should().Be(ZoneType.Hand,

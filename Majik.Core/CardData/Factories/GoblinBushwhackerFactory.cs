@@ -69,7 +69,7 @@ namespace Majik.Core.CardData.Factories;
 /// ## Reading "kicked"
 /// CR 400.7d / 702.33e — the permanent keeps how the spell that became it was
 /// cast (<see cref="ObjectState.CarryOver"/>); the ability reads it through
-/// <see cref="Card.CurrentOrLastKnownCast"/>, so it also resolves if
+/// <see cref="ResolutionContext.SourceView"/>, so it also resolves if
 /// Bushwhacker has left by then (CR 608.2h).
 /// </summary>
 [CardName("Goblin Bushwhacker")]
@@ -130,14 +130,14 @@ public static class GoblinBushwhackerFactory
         var etbCondition = new EventTriggerCondition<CardMovedEvent>(
             (e, _) => ReferenceEquals(e.Card, card) && e.ToZone == ZoneType.Battlefield);
 
-        var etbEffect = new Effect(
+        var etbEffect = Effect.WithContext(
             $"{CardName}: creatures you control get +{PumpPower}/+{PumpToughness} and gain {GrantedKeyword} until end of turn",
-            () =>
+            rc =>
             {
                 // CR 603.4 — second-pass intervening-if. Defensive
                 // re-check at resolution mirrors Field of the Dead's
                 // resolution-time re-check pattern.
-                if (card is not Card concrete || !concrete.CurrentOrLastKnownCast.WasKicked) return;
+                if (card is not Card concrete || !rc.SourceView(concrete).Cast.WasKicked) return;
 
                 var controller = card.Controller ?? owner;
                 ApplyPumpAndHaste(controller);
@@ -150,7 +150,7 @@ public static class GoblinBushwhackerFactory
             effects: new IEffect[] { etbEffect },
             // CR 603.4 — queue-time intervening-if. False at announce =
             // the trigger doesn't go on the stack at all.
-            interveningIf: () => card is Card c && c.CurrentOrLastKnownCast.WasKicked,
+            interveningIfFor: firing => card is Card c && firing.SourceView(c).Cast.WasKicked,
             activeZones: new[] { ZoneType.Battlefield });
 
         card.AddAbility(etbTrigger);

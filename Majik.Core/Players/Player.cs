@@ -516,6 +516,12 @@ public class Player
     /// </summary>
     public Majik.Core.Game.Game? Game { get; private set; }
 
+    private Cards.LastKnownStore? _detachedMemory;
+
+    /// <summary>CR 608.2h — the last known information of this player's cards:
+    /// the game's, or the player's own for one seated in no game.</summary>
+    internal Cards.LastKnownStore Memory => Game?.Memory ?? (_detachedMemory ??= new Cards.LastKnownStore());
+
     /// <summary>Seat this player in <paramref name="game"/>, with its
     /// replacement bus for life and counter intents. The
     /// <see cref="Majik.Core.Game.Game"/> seats its own players.</summary>

@@ -133,7 +133,22 @@ public class Stack
         // CR 400.7 / 603.3 — a triggered ability's per-firing source stamp
         // follows its stack entry (TriggeredAbility.SourceZoneChangesWhenTriggered).
         (stackObject as Majik.Core.Abilities.TriggeredAbility)?.OnPutOnStack(entryId);
+        NameSourceObject(stackObject);
         _eventBus?.Publish(new StackObjectAddedEvent(stackObject) { EntryId = entryId });
+    }
+
+    // CR 112.1 / 113.7a — the object a spell is, and the permanent an ability
+    // that was not named when it was activated (a loyalty ability) comes from.
+    private static void NameSourceObject(IStackObject stackObject)
+    {
+        if (stackObject is Majik.Core.Spells.Spell { Card: Card { Zone: Zones.ZoneType.Stack } card } spell)
+        {
+            spell.SourceObject ??= card.Ref;
+        }
+        else if (stackObject is Majik.Core.Abilities.ActivatedAbility { Source: Card { Zone: Zones.ZoneType.Battlefield } source } ability)
+        {
+            ability.SourceObject ??= source.Ref;
+        }
     }
 
     /// <summary>
@@ -322,6 +337,8 @@ public class Stack
                 card: clonedCard,
                 controller: clonedController,
                 targets: remappedTargets);
+
+            clonedSpell.SourceObject = spell.SourceObject;
 
             // Preserve the original Spell.Id so snapshot equality holds:
             // the stack DTO emits spell.Id as the stack-object key.

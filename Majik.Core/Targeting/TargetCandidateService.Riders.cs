@@ -169,5 +169,8 @@ public static partial class TargetCandidateService
     // CR 707.10 — a copy has the X of the spell it copies, which may have left
     // the stack.
     private static int SpellManaValue(ISpell spell) => Majik.Core.Rules.SpellManaValue.With(
-        spell.Card, (spell.Card as Majik.Core.Cards.Card)?.CurrentOrLastKnownCast.PendingCastX ?? 0);
+        spell.Card,
+        spell.Card is Majik.Core.Cards.Card card
+            ? Majik.Core.Cards.ObjectViews.Of(card, (spell as Majik.Core.Spells.Spell)?.SourceObject).Cast.PendingCastX ?? 0
+            : 0);
 }

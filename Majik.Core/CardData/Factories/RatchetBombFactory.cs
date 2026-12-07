@@ -149,7 +149,7 @@ public static class RatchetBombFactory
                 var eventBusInPlay = ResolvingGame.EventBus(ctx, eventBus);
                 // Snapshot before the sacrifice — once Ratchet Bomb is in
                 // the graveyard its Counters bag is gone (CR 121.2).
-                var target = bomb.CurrentOrLastKnown.Counters.Count(CounterType.Charge);
+                var target = ctx.SourceView(bomb).Status.Counters.Count(CounterType.Charge);
 
                 // Sacrifice payment is a no-op stub at the engine level —
                 // move Ratchet Bomb to its owner's graveyard here so SBAs +
@@ -159,7 +159,7 @@ public static class RatchetBombFactory
                 // PermanentSacrificedEvent (CR 701.16a); the live activation
                 // path already moved + published via the sac cost, so this
                 // no-ops there (single publish either way).
-                if (bomb.Zone == ZoneType.Battlefield)
+                if (bomb.Zone == ZoneType.Battlefield && !ctx.SourceHasLeft(bomb))
                 {
                     if (eventBusInPlay != null)
                     {

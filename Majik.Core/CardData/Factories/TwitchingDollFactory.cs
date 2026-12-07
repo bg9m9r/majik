@@ -152,16 +152,16 @@ public static class TwitchingDollFactory
         // through Fx.Sacrifice when a bus is wired so the resolve-only path
         // publishes PermanentSacrificedEvent (CR 701.16a) exactly once.
         // ----------------------------------------------------------------
-        var sacEffect = new Effect(
+        var sacEffect = Effect.WithContext(
             $"{CardName}: create a 2/2 green Spider token with reach for each counter",
-            () =>
+            rc =>
             {
                 var controller = doll.Controller ?? owner;
 
                 // Snapshot before the sacrifice (CR 121.2).
-                var count = doll.CurrentOrLastKnown.Counters.All.Values.Sum();
+                var count = rc.SourceView(doll).Status.Counters.All.Values.Sum();
 
-                if (doll.Zone == ZoneType.Battlefield)
+                if (doll.Zone == ZoneType.Battlefield && !rc.SourceHasLeft(doll))
                 {
                     if (eventBus != null)
                     {

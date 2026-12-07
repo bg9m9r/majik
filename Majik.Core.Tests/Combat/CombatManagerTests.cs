@@ -10,6 +10,7 @@ using Majik.Core.Services;
 using Majik.Core.Zones;
 using Moq;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Combat;
 
@@ -211,7 +212,7 @@ public class CombatManagerTests
         _combatManager.AssignCombatDamage();
 
         // Assert
-        blockerCreature.LastKnown!.MarkedDamage.Should().Be(2); // Takes 2 damage from attacker, and dies of it
+        blockerCreature.AsItLeft()!.MarkedDamage.Should().Be(2); // Takes 2 damage from attacker, and dies of it
         attackerCreature.Damage.Should().Be(1); // Takes 1 damage from blocker
         _eventBusMock.Verify(x => x.Publish(It.Is<CombatDamageDealtEvent>(e => 
             e.Source == attackerCreature && e.Target == blockerCreature)), Times.Once);
@@ -289,7 +290,7 @@ public class CombatManagerTests
 
         // Assert
         blockerCreature.Zone.Should().Be(ZoneType.Graveyard); // 1 toughness, 2 damage
-        blockerCreature.LastKnown!.MarkedDamage.Should().Be(2);
+        blockerCreature.AsItLeft()!.MarkedDamage.Should().Be(2);
         _eventBusMock.Verify(x => x.Publish(It.IsAny<StateBasedActionExecutedEvent>()), Times.AtLeastOnce);
     }
 

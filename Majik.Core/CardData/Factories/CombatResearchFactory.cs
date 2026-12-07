@@ -130,14 +130,14 @@ public static class CombatResearchFactory
         // creature AND TargetPlayer != null. On resolution, draw one card for
         // the enchanted creature's controller (CR 603.3c).
         // ----------------------------------------------------------------
-        var drawEffect = new Effect(
+        var drawEffect = Effect.WithContext(
             $"{CardName}: enchanted creature dealt combat damage to a player — draw a card",
-            () =>
+            rc =>
             {
                 // CR 603.3c — the granted ability's controller is the
                 // controller of the enchanted creature. Fall back to the
                 // aura's controller if (somehow) detached at resolution.
-                var drawFor = card.CurrentOrLastKnown.AttachedTo?.Controller ?? card.Controller ?? owner;
+                var drawFor = rc.SourceView(card).Status.AttachedTo?.Controller ?? card.Controller ?? owner;
                 DrawOne(drawFor);
             });
 

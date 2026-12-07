@@ -149,6 +149,7 @@ public static class SpellCopier
         {
             IsCopy = true,
             TargetLegalityPredicate = spell.TargetLegalityPredicate,
+            SourceObject = spell.SourceObject,
         };
         copy.CopyTargetsFrom(spell);
         return copy;

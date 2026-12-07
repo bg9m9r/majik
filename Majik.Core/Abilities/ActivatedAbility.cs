@@ -1,3 +1,4 @@
+using Majik.Core.Cards;
 using Majik.Core.Costs;
 using Majik.Core.Domain.ValueObjects;
 using Majik.Core.Game;
@@ -11,7 +12,7 @@ namespace Majik.Core.Abilities;
 /// <summary>
 /// Represents an activated ability on the stack.
 /// </summary>
-public class ActivatedAbility : IActivatedAbility
+public class ActivatedAbility : IActivatedAbility, IHoldsObjects
 {
     private ResolutionState _resolutionState;
     private readonly List<ITarget> _targets = new();
@@ -87,6 +88,26 @@ public class ActivatedAbility : IActivatedAbility
     public int? SourceZoneChangesWhenActivated { get; private set; }
 
     internal void SetSourceZoneChangesWhenActivated(int? count) => SourceZoneChangesWhenActivated = count;
+
+    /// <summary>
+    /// CR 113.7a / 602.2 — the object of the source card whose ability was
+    /// activated, taken before the costs: a source sacrificed to pay for it is
+    /// still the object the ability is about, read through
+    /// <see cref="ResolutionContext.SourceView"/>.
+    /// </summary>
+    public ObjectRef? SourceObject { get; internal set; }
+
+    /// <summary>What this activation's cost sacrificed.</summary>
+    internal Majik.Core.Costs.SacrificeRecord? CostSacrifice { get; set; }
+
+    IEnumerable<ObjectRef> IHoldsObjects.HeldObjects
+    {
+        get
+        {
+            if (SourceObject is { } source) yield return source;
+            if (CostSacrifice is { } sacrificed) yield return sacrificed.Object;
+        }
+    }
 
     public Player Controller { get; }
     public DateTime Timestamp { get; }
@@ -496,6 +517,8 @@ public class ActivatedAbility : IActivatedAbility
                 // fallback. Null on a non-divided ability / no-agent path.
                 DamageDivision = _chosenDamageDivision,
                 SourceZoneChangesWhenActivated = SourceZoneChangesWhenActivated,
+                SourceObject = SourceObject,
+                CostSacrifice = CostSacrifice,
             };
 
         // Attribute any counter performed during this ability's resolution to

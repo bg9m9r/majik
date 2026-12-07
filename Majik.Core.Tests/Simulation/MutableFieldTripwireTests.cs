@@ -34,7 +34,6 @@ public sealed class MutableFieldTripwireTests
             // ── raw backing fields ──────────────────────────────────────────
             "_abilities",                           // COPIED (AddRange — shared ability refs, definition)
             "_object",                              // COPIED (ObjectState.CopyFor, #4575; ObjectStateClassificationTests.ASimulationCopy_*; players re-linked in Card.RelinkReferences)
-            "_lastKnownCast",                       // SHARED-THEN-REBOUND (read-only record of the cast of the object that left)
             "_battlefieldRegistrations",            // COPIED IN PART + REBOUND: casting restrictions only (CarryCastingRestrictionsFrom, #4441). The other while-on-battlefield registrations (#3654 stage 1) are not carried (#3696; the clone's continuous effects are cloned with the effects service)
             "ZoneChanged",                          // NOT COPIED: live-game listeners (the trigger binding of a context-built card); a sim clone has none
             "_abilitiesView",                       // DERIVED-CACHE: lazy AsReadOnly wrapper over _abilities; not copied — clone re-creates lazily over its OWN list
@@ -95,7 +94,7 @@ public sealed class MutableFieldTripwireTests
             "_printedPowerToughness",       // COPIED (CR 208.1 printed value tuple)
             "_definedPowerToughness",       // SHARED-IMMUT (CR 604.3 definition; its evaluators capture no game state, #4432)
             "_powerToughnessModifier",      // SHARED-IMMUT (CR 613.4c definition; its evaluators capture no game state, #4476)
-            "LastKnown",                // SHARED-THEN-REBOUND (read-only record of the object that left; SimRebinder re-points its cards)
+            "_hasBeenOnTheBattlefield", // COPIED (_hasBeenOnTheBattlefield = src._hasBeenOnTheBattlefield)
             "ActiveEffects",            // SKIPPED-DEFER: service ref — intentionally null in sim clone (documented in copy-ctor)
             "AdditionalLandPlaysGranted", // COPIED (AdditionalLandPlaysGranted = src.AdditionalLandPlaysGranted)
             "BattleState",              // SKIPPED-DEFER: complex attached tracker — Task 6 deferred (comment in copy-ctor)
@@ -142,6 +141,7 @@ public sealed class MutableFieldTripwireTests
         [typeof(Player)] = new HashSet<string>
         {
             // ── raw backing fields ──────────────────────────────────────────
+            "_detachedMemory",          // NOT COPIED: for a player seated in no game; BuildCopy carries the records into the copy's game (#4576)
             "_citysBlessingBus",        // SKIPPED-DEFER: IEventBus ref — not needed in sim clone (sim doesn't use event bus)
             "_emblems",                 // COPIED (_emblems.AddRange(src._emblems) — immutable emblem refs)
             "_hasCitysBlessing",        // COPIED (clone._hasCitysBlessing = _hasCitysBlessing)

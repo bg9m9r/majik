@@ -12,7 +12,7 @@ namespace Majik.Core.Abilities;
 /// <summary>
 /// Represents a triggered ability on the stack.
 /// </summary>
-public class TriggeredAbility : ITriggeredAbility
+public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
 {
     private static readonly IReadOnlySet<ZoneType> DefaultActiveZones =
         new HashSet<ZoneType> { ZoneType.Battlefield };
@@ -60,7 +60,11 @@ public class TriggeredAbility : ITriggeredAbility
     public IReadOnlyList<IEffect> Effects => _effects.AsReadOnly();
     public bool IsResolving => _resolutionState.IsResolving;
     public ITriggerCondition Condition { get; }
-    public Func<bool>? InterveningIf { get; }
+    public Func<bool>? InterveningIf { get; private set; }
+
+    // CR 603.4 — an intervening "if" that asks about its own firing.
+    private readonly Func<TriggeredAbility, bool>? _interveningIfFor;
+
     public IReadOnlySet<ZoneType> ActiveZones { get; }
 
     /// <summary>
@@ -237,8 +241,12 @@ public class TriggeredAbility : ITriggeredAbility
 
     /// <summary>Stamp the object the trigger event named (CR 603.3), as it
     /// currently is (CR 400.7).</summary>
-    public void SetTriggeringObject(Cards.Card card) =>
-        TriggeringObject = new TriggeringObject(card, card.ZoneChangeCount);
+    public void SetTriggeringObject(Cards.Card card) => SetTriggeringObject(card, card.Ref);
+
+    /// <summary>Stamp an object of <paramref name="card"/> that the trigger event
+    /// named and that may be gone already (the permanent that left).</summary>
+    public void SetTriggeringObject(Cards.Card card, ObjectRef named) =>
+        TriggeringObject = new TriggeringObject(card, named);
 
     internal void RestoreTriggeringObject(TriggeringObject? value) => TriggeringObject = value;
 
@@ -260,9 +268,70 @@ public class TriggeredAbility : ITriggeredAbility
     /// </summary>
     public int? SourceZoneChangesWhenTriggered { get; private set; }
 
+    /// <summary>
+    /// CR 603.10a / 113.7a — the object of the source card this firing is about:
+    /// for an ability that looks back at its source leaving the battlefield the
+    /// permanent that left, otherwise the object the source is as it triggers.
+    /// Effects read it through <see cref="ResolutionContext.SourceView"/>. Kept
+    /// per firing like <see cref="SourceZoneChangesWhenTriggered"/>. Null when
+    /// the source is not a card or the ability did not trigger.
+    /// </summary>
+    public ObjectRef? SourceObject { get; private set; }
+
+    /// <summary>Set <see cref="SourceObject"/> for a firing on
+    /// <paramref name="e"/> (null for a trigger no event matched), before the
+    /// intervening "if" is asked.</summary>
+    internal void NameSourceObject(GameEvent? e)
+    {
+        if (Source is not Card card)
+        {
+            SourceObject = null;
+            return;
+        }
+
+        if (e is CardMovedEvent { FromZone: ZoneType.Battlefield } moved && moved.ToZone != ZoneType.Battlefield
+            && ReferenceEquals(moved.Card, card))
+        {
+            SourceObject = moved.ObjectThatLeft ?? card.Ref;
+            return;
+        }
+
+        var left = ActiveZones.Contains(ZoneType.Battlefield) && !ActiveZones.Contains(card.Zone)
+            ? card.Memory?.LatestPermanent(card.InstanceId)
+            : null;
+        SourceObject = left?.Ref ?? card.Ref;
+    }
+
+    internal void RestoreSourceObject(ObjectRef? value) => SourceObject = value;
+
+    /// <summary>As <see cref="ResolutionContext.SourceView"/>, for the
+    /// intervening "if", which is asked outside a resolution.</summary>
+    internal IObjectView SourceView(Card card) => ObjectViews.Of(card, SourceObject);
+
     // Not readonly: each firing copy (NewFiring) gets its own (#4130).
-    private Queue<int?> _firingStamps = new();
-    private Dictionary<Guid, int?> _entryStamps = new();
+    private Queue<(int? Zones, ObjectRef? Object)> _firingStamps = new();
+    private Dictionary<Guid, (int? Zones, ObjectRef? Object)> _entryStamps = new();
+
+    // The objects this ability and its firings waiting for the stack, or on it,
+    // refer to.
+    IEnumerable<ObjectRef> IHoldsObjects.HeldObjects
+    {
+        get
+        {
+            var held = new List<ObjectRef>();
+            if (SourceObject is { } current) held.Add(current);
+            if (TriggeringObject is { } named) held.Add(named.Object);
+            lock (_firingStamps)
+            {
+                foreach (var stamp in _firingStamps.Concat(_entryStamps.Values))
+                {
+                    if (stamp.Object is { } waiting) held.Add(waiting);
+                }
+            }
+
+            return held;
+        }
+    }
 
     /// <summary>Stamp <see cref="SourceZoneChangesWhenTriggered"/> as the
     /// ability triggers; <paramref name="waitsForTheStack"/> when this firing
@@ -270,7 +339,7 @@ public class TriggeredAbility : ITriggeredAbility
     internal void NoteSourceWhenTriggered(bool waitsForTheStack)
     {
         SourceZoneChangesWhenTriggered = (Source as Cards.Card)?.ZoneChangeCount;
-        if (waitsForTheStack) lock (_firingStamps) _firingStamps.Enqueue(SourceZoneChangesWhenTriggered);
+        if (waitsForTheStack) lock (_firingStamps) _firingStamps.Enqueue((SourceZoneChangesWhenTriggered, SourceObject));
     }
 
     /// <summary>The queued firings were dropped without reaching the stack.</summary>
@@ -301,7 +370,7 @@ public class TriggeredAbility : ITriggeredAbility
     {
         lock (_firingStamps)
         {
-            if (_entryStamps.Remove(entryId, out var stamp)) SourceZoneChangesWhenTriggered = stamp;
+            if (_entryStamps.Remove(entryId, out var stamp)) (SourceZoneChangesWhenTriggered, SourceObject) = stamp;
         }
     }
 
@@ -327,7 +396,8 @@ public class TriggeredAbility : ITriggeredAbility
         Func<bool>? activeWhen = null,
         ModeRequest? modeRequest = null,
         Game.DamageDivisionSpec? damageDivision = null,
-        OptionalTriggerPrompt? optionalPrompt = null)
+        OptionalTriggerPrompt? optionalPrompt = null,
+        Func<TriggeredAbility, bool>? interveningIfFor = null)
     {
         Source = source ?? throw new ArgumentNullException(nameof(source));
         Controller = controller ?? throw new ArgumentNullException(nameof(controller));
@@ -346,7 +416,8 @@ public class TriggeredAbility : ITriggeredAbility
         // but now reproducible on replay.
         Timestamp = LogicalClockScope.Current.NextTimestamp();
         _resolutionState = ResolutionState.NotResolving();
-        InterveningIf = interveningIf;
+        _interveningIfFor = interveningIfFor;
+        InterveningIf = interveningIfFor is null ? interveningIf : () => interveningIfFor(this);
         ActiveZones = activeZones is null
             ? DefaultActiveZones
             : new HashSet<ZoneType>(activeZones);
@@ -392,13 +463,14 @@ public class TriggeredAbility : ITriggeredAbility
             condition: Condition,
             targets: _targets.Count > 0 ? _targets : null,
             effects: _effects.Count > 0 ? _effects : null,
-            interveningIf: InterveningIf,
+            interveningIf: _interveningIfFor is null ? InterveningIf : null,
             activeZones: ActiveZones,
             targetRequests: TargetRequests.Count > 0 ? TargetRequests : null,
             activeWhen: ActiveWhen,
             modeRequest: ModeRequest,
             damageDivision: DamageDivision,
-            optionalPrompt: OptionalPrompt) { IsReflexive = IsReflexive, ResolvesAtOnce = ResolvesAtOnce };
+            optionalPrompt: OptionalPrompt,
+            interveningIfFor: _interveningIfFor) { IsReflexive = IsReflexive, ResolvesAtOnce = ResolvesAtOnce };
 
     // #4130 — the registered ability this firing was copied from, when the
     // ability triggered again while an earlier firing was still pending or on
@@ -431,6 +503,7 @@ public class TriggeredAbility : ITriggeredAbility
         // ability's per-firing stamps (#4179).
         copy._firingStamps = new();
         copy._entryStamps = new();
+        if (_interveningIfFor is { } ask) copy.InterveningIf = () => ask(copy);
         return copy;
     }
 
@@ -533,7 +606,7 @@ public class TriggeredAbility : ITriggeredAbility
         // A leaves-the-battlefield ability looks back at the face that was up
         // as its source left (CR 603.10a).
         if (looksBack && Source is Card left
-                ? !((ActiveWhen?.Invoke() ?? true) && left.WasOnFaceAsItLeft(this))
+                ? !((ActiveWhen?.Invoke() ?? true) && left.WasOnFaceAsItLeft(this, LeftAs(e, left)))
                 : !IsActiveFace())
         {
             return false;
@@ -541,6 +614,10 @@ public class TriggeredAbility : ITriggeredAbility
 
         return Condition.Matches(e, this);
     }
+
+    // The source as it last existed, for an event about it leaving.
+    private static PermanentState? LeftAs(GameEvent e, Card source) =>
+        (e as CardMovedEvent)?.LastKnown ?? source.Memory?.LatestPermanent(source.InstanceId)?.Status;
 
     public bool CanBePutOnStack() => InterveningIf?.Invoke() ?? true;
 
@@ -588,6 +665,7 @@ public class TriggeredAbility : ITriggeredAbility
                 TriggeringPlayer = TriggeringPlayer,
                 TriggeringObject = TriggeringObject,
                 SourceZoneChangesWhenTriggered = SourceZoneChangesWhenTriggered,
+                SourceObject = SourceObject,
                 ChosenModes = _chosenModes,
                 DamageDivision = _chosenDamageDivision,
             };
@@ -635,7 +713,8 @@ public class TriggeredAbility : ITriggeredAbility
         // #4130 — a second firing lends its choices to the registered ability
         // while it resolves (see NewFiring), and takes the registered ability's
         // own back afterwards.
-        var lent = _firingOf?.Lend(_chosenTargets, _chosenModes, _chosenDamageDivision, TriggeringPlayer, TriggeringObject, SourceZoneChangesWhenTriggered);
+        var lent = _firingOf?.Lend(_chosenTargets, _chosenModes, _chosenDamageDivision, TriggeringPlayer, TriggeringObject,
+            (SourceZoneChangesWhenTriggered, SourceObject));
         var outer = Resolving.Value;
         Resolving.Value = this;
         try
@@ -669,14 +748,17 @@ public class TriggeredAbility : ITriggeredAbility
     }
 
     private (IReadOnlyList<IReadOnlyList<object>> Targets, IReadOnlyList<int>? Modes,
-        IReadOnlyList<Game.DamageAllocation>? Division, Player? Player, TriggeringObject? Object, int? Stamp) Lend(
+        IReadOnlyList<Game.DamageAllocation>? Division, Player? Player, TriggeringObject? Object,
+        (int? Zones, ObjectRef? Object) Stamp) Lend(
         IReadOnlyList<IReadOnlyList<object>> targets, IReadOnlyList<int>? modes,
-        IReadOnlyList<Game.DamageAllocation>? division, Player? player, TriggeringObject? triggering, int? stamp)
+        IReadOnlyList<Game.DamageAllocation>? division, Player? player, TriggeringObject? triggering,
+        (int? Zones, ObjectRef? Object) stamp)
     {
         // The source stamp too (#4179): an effect that reads the registered
         // ability (ExileUntilSourceLeaves.CanExile) sees the resolving firing's.
-        var mine = (_chosenTargets, _chosenModes, _chosenDamageDivision, TriggeringPlayer, TriggeringObject, SourceZoneChangesWhenTriggered);
-        SourceZoneChangesWhenTriggered = stamp;
+        var mine = (_chosenTargets, _chosenModes, _chosenDamageDivision, TriggeringPlayer, TriggeringObject,
+            (SourceZoneChangesWhenTriggered, SourceObject));
+        (SourceZoneChangesWhenTriggered, SourceObject) = stamp;
         _chosenTargets = targets;
         _chosenModes = modes;
         _chosenDamageDivision = division;

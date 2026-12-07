@@ -106,9 +106,9 @@ public static class CuriosityFactory
         // TargetPlayer who is not the enchanted creature's controller —
         // CR 109.1).
         // ----------------------------------------------------------------
-        var drawEffect = new Effect(
+        var drawEffect = Effect.WithContext(
             $"{CardName}: enchanted creature dealt damage to an opponent — you may draw a card",
-            () =>
+            rc =>
             {
                 // CR 603.5 — optional draw. Default to drawing when no choice
                 // closure is wired (unattended / test runs).
@@ -117,7 +117,7 @@ public static class CuriosityFactory
                 // CR 603.3c — the granted ability's controller is the
                 // controller of the enchanted creature. Fall back to the
                 // aura's controller if (somehow) detached at resolution.
-                var drawFor = card.CurrentOrLastKnown.AttachedTo?.Controller ?? card.Controller ?? owner;
+                var drawFor = rc.SourceView(card).Status.AttachedTo?.Controller ?? card.Controller ?? owner;
                 DrawOne(drawFor);
             });
 

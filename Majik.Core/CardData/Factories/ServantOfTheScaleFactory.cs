@@ -121,9 +121,9 @@ public static class ServantOfTheScaleFactory
         // ----------------------------------------------------------------
         TriggeredAbility? diesTrigger = null;
 
-        var diesEffect = new Effect(
+        var diesEffect = Effect.WithContext(
             $"{CardName}: put X +1/+1 counters on target creature you control",
-            () =>
+            rc =>
             {
                 if (diesTrigger == null) return;
                 if (diesTrigger.ChosenTargets.Count == 0
@@ -139,7 +139,7 @@ public static class ServantOfTheScaleFactory
                 if (target.Zone != ZoneType.Battlefield) return;
 
                 // CR 608.2g — last-known-information count off the dying card.
-                var x = (card.LastKnown?.Counters ?? card.Counters).Count(CounterType.PlusOnePlusOne);
+                var x = rc.SourceView(card).Status.Counters.Count(CounterType.PlusOnePlusOne);
                 if (x <= 0) return;
 
                 CountersService.Add(target, CounterType.PlusOnePlusOne, x);

@@ -105,6 +105,13 @@ public sealed class AbilityActivationFlow
         // so the non-mana-cost settlement is left to the production path on
         // purpose; this flow stays a targets-only MVP harness.
 
+        // CR 113.7a — the object whose ability is activated. This flow pushes the
+        // card's own ability, so it is named anew for every activation.
+        if (ability is Majik.Core.Abilities.ActivatedAbility activated)
+        {
+            activated.SourceObject = (activated.Source as Majik.Core.Cards.Card)?.Ref;
+        }
+
         _stack.Push(ability);
         _bus.Publish(new AbilityActivatedEvent(ability));
         return ability;

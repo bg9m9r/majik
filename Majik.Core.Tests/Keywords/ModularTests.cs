@@ -11,6 +11,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.Services;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 using Creature = Majik.Core.Cards.Creature;
 
 namespace Majik.Core.Tests.Keywords;
@@ -226,7 +227,7 @@ public class ModularTests
         var modular = beast.Abilities.OfType<TriggeredAbility>().Single();
         ResolveOnFirstArtifactCreature(modular);
 
-        beast.LastKnown!.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(1,
+        beast.AsItLeft()!.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(1,
             "no target → nothing moved");
     }
 
@@ -278,7 +279,7 @@ public class ModularTests
 
         bestowee.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(0,
             "agent declined — bestowee unchanged");
-        beast.LastKnown!.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(1,
+        beast.AsItLeft()!.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(1,
             "agent declined — nothing moved");
     }
 
