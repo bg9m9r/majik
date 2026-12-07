@@ -1,0 +1,111 @@
+using Majik.Core.Abilities;
+using Majik.Core.CardData.MDFCs;
+
+namespace Majik.Core.Cards;
+
+/// <summary>
+/// #4417 — the one place that says which face of a transforming double-faced
+/// card is up. With its back face up a permanent has only the back face's
+/// characteristics (CR 712.8e): <see cref="Name"/>, the type line, the colours
+/// (<see cref="CardColors.GetColors"/>), power and toughness and
+/// <see cref="Abilities"/> all read it here. Its mana value is still the front
+/// face's. Anywhere but the battlefield it is its front face (CR 712.8a).
+/// </summary>
+public partial class Card
+{
+    // The abilities printed on one face only; every other ability (printed on
+    // both, or granted by an effect) is there whichever face is up.
+    private HashSet<IAbility>? _frontFaceAbilities;
+    private HashSet<IAbility>? _backFaceAbilities;
+
+    // CR 603.10a — the face that was up as the card last left the battlefield.
+    private bool _leftWithBackFaceUp;
+
+    /// <summary>The back face while it is up, else null.</summary>
+    public BackFaceCharacteristics? UpBackFace =>
+        _mdfcState is { IsBackFace: true } state ? state.BackFaceCharacteristics : null;
+
+    // CR 712.8a, 712.8d-e — one face's name, never the two joined (a card may
+    // be built under the card data's "Front // Back" name).
+    private string? TransformingFaceName =>
+        _mdfcState is { BackFaceCharacteristics: not null } state ? state.ActiveFaceName : null;
+
+    // CR 712.8e, 202.3b — a back face has no mana cost, but a transforming
+    // permanent's mana value is its front face's: all generic, so it adds
+    // nothing to devotion or colour.
+    private (string Text, ValueObjects.ManaCost Value)? BackFaceUpCost
+    {
+        get
+        {
+            if (UpBackFace is null) return null;
+            var text = $"{{{(_splitCombinedCost?.Value ?? _printedManaCostValue).TotalValue}}}";
+            return (text, ValueObjects.ManaCost.Parse(text));
+        }
+    }
+
+    /// <summary>Attach an ability printed on the front face only.</summary>
+    public void AddFrontFaceAbility(IAbility ability)
+    {
+        (_frontFaceAbilities ??= new()).Add(ability);
+        AddAbility(ability);
+    }
+
+    /// <summary>Attach an ability printed on the back face only.</summary>
+    public void AddBackFaceAbility(IAbility ability)
+    {
+        (_backFaceAbilities ??= new()).Add(ability);
+        AddAbility(ability);
+    }
+
+    private HashSet<IAbility>? HiddenFaceAbilities =>
+        _mdfcState is { IsBackFace: true } ? _frontFaceAbilities : _backFaceAbilities;
+
+    /// <summary>The abilities of both faces, for wiring that must outlive a
+    /// transform (trigger registration). Game rules read
+    /// <see cref="Abilities"/>.</summary>
+    internal IReadOnlyList<IAbility> AbilitiesOfEveryFace
+    {
+        get
+        {
+            if (_pendingBehaviour is not null) MaterializeBehaviour();
+            return _abilitiesView ??= _abilities.AsReadOnly();
+        }
+    }
+
+    /// <summary>False when <paramref name="ability"/> is printed on the face
+    /// that is not up.</summary>
+    internal bool IsOnUpFace(IAbility ability) => HiddenFaceAbilities?.Contains(ability) != true;
+
+    /// <summary>As <see cref="IsOnUpFace"/>, for the face that was up as the
+    /// card left the battlefield.</summary>
+    internal bool WasOnFaceAsItLeft(IAbility ability) =>
+        (_leftWithBackFaceUp ? _frontFaceAbilities : _backFaceAbilities)?.Contains(ability) != true;
+
+    /// <summary>CR 712.8a, 400.7 — a transforming permanent that leaves the
+    /// battlefield is its front face again.</summary>
+    internal void TurnFrontFaceUpAsItLeaves()
+    {
+        _leftWithBackFaceUp = UpBackFace is not null;
+        if (_leftWithBackFaceUp) _mdfcState!.ReturnToFrontFace();
+    }
+
+    // The back face's printed keywords are abilities it has while that face is up.
+    private void AttachBackFaceKeywords(MdfcState state)
+    {
+        if (state.BackFaceCharacteristics is not { Keywords.Count: > 0 } back) return;
+        if ((Controller ?? Owner) is not { } controller) return;
+        foreach (var keyword in back.Keywords)
+        {
+            if (_backFaceAbilities?.OfType<KeywordAbility>().Any(k => k.Keyword == keyword) == true) continue;
+            AddBackFaceAbility(new KeywordAbility(keyword, this, controller));
+        }
+    }
+
+    // A simulated copy shares the ability objects, so it shares their faces.
+    private void CopyFaceStateFrom(Card source)
+    {
+        if (source._frontFaceAbilities is { } front) _frontFaceAbilities = new(front);
+        if (source._backFaceAbilities is { } back) _backFaceAbilities = new(back);
+        _leftWithBackFaceUp = source._leftWithBackFaceUp;
+    }
+}

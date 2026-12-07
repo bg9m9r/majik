@@ -74,6 +74,11 @@ public class GraveyardTrespasserTests
 
         // CR 702.145 — daybound on the front face, nightbound on the back.
         DayboundNightbound.HasDaybound(gt).Should().BeTrue();
+        DayboundNightbound.HasNightbound(gt).Should().BeFalse();
+
+        gt.MdfcState!.Transform();
+
+        DayboundNightbound.HasDaybound(gt).Should().BeFalse();
         DayboundNightbound.HasNightbound(gt).Should().BeTrue();
     }
 
@@ -84,10 +89,14 @@ public class GraveyardTrespasserTests
 
         // CR 711.3 — both faces' enters/attacks pairs attach (front + back = 4);
         // only the active (front) face's pair is live via ActiveWhen.
-        gt.Abilities.OfType<TriggeredAbility>().Should().HaveCount(4,
-            "front + back enters/attacks pairs (CR 603.1 / 508.1f / 711.3)");
-        gt.Abilities.OfType<TriggeredAbility>().Where(t => t.IsActiveFace())
-            .Should().HaveCount(2, "only the active front face's ETB + attack triggers fire");
+        var front = gt.Abilities.OfType<TriggeredAbility>().ToList();
+        front.Should().HaveCount(2, "the front face's enters + attacks triggers (CR 712.8d)");
+        front.Should().OnlyContain(t => t.IsActiveFace());
+
+        gt.MdfcState!.Transform();
+
+        gt.Abilities.OfType<TriggeredAbility>().Should().HaveCount(2, "the back face's own pair (CR 712.8e)")
+            .And.NotIntersectWith(front);
     }
 
     [Fact]

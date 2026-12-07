@@ -19,7 +19,7 @@ public class Creature : Permanent
     /// </summary>
     public int BasePower
     {
-        get => _basePower;
+        get => UpBackFace is { IsCreature: true } back ? back.Power : _basePower; // CR 712.8e
         set
         {
             if (value < 0)
@@ -38,7 +38,7 @@ public class Creature : Permanent
     /// </summary>
     public int BaseToughness
     {
-        get => _baseToughness;
+        get => UpBackFace is { IsCreature: true } back ? back.Toughness : _baseToughness;
         set
         {
             if (value < 0)
@@ -51,25 +51,32 @@ public class Creature : Permanent
         }
     }
 
+    private CharacteristicPowerToughness? _definedPowerToughness;
+
     /// <summary>CR 604.3 — this creature's own ability that sets its power
-    /// and/or toughness; null for a printed number.</summary>
-    public CharacteristicPowerToughness? CharacteristicPowerToughness { get; private set; }
+    /// and/or toughness; null for a printed number, and while a back face is
+    /// up (CR 712.8e: the front face's abilities are not the permanent's).</summary>
+    public CharacteristicPowerToughness? CharacteristicPowerToughness =>
+        UpBackFace is null ? _definedPowerToughness : null;
 
     /// <summary>Give this creature its characteristic-defining ability (CR 604.3).</summary>
     public void DefinePowerToughness(CharacteristicPowerToughness ability)
     {
-        CharacteristicPowerToughness = ability ?? throw new ArgumentNullException(nameof(ability));
+        _definedPowerToughness = ability ?? throw new ArgumentNullException(nameof(ability));
         ActiveEffects?.BumpGeneration();
     }
 
+    private PowerToughnessModifier? _powerToughnessModifier;
+
     /// <summary>CR 613.4c — this creature's own "gets +N/+N" static ability;
-    /// null when it has none.</summary>
-    public PowerToughnessModifier? PowerToughnessModifier { get; private set; }
+    /// null when it has none, and while a back face is up (CR 712.8e).</summary>
+    public PowerToughnessModifier? PowerToughnessModifier =>
+        UpBackFace is null ? _powerToughnessModifier : null;
 
     /// <summary>Give this creature its own power and toughness modifying ability.</summary>
     public void DefinePowerToughnessModifier(PowerToughnessModifier ability)
     {
-        PowerToughnessModifier = ability ?? throw new ArgumentNullException(nameof(ability));
+        _powerToughnessModifier = ability ?? throw new ArgumentNullException(nameof(ability));
         ActiveEffects?.BumpGeneration();
     }
 
@@ -122,8 +129,8 @@ public class Creature : Permanent
     {
         _basePower = src._basePower;
         _baseToughness = src._baseToughness;
-        CharacteristicPowerToughness = src.CharacteristicPowerToughness;
-        PowerToughnessModifier = src.PowerToughnessModifier;
+        _definedPowerToughness = src._definedPowerToughness;
+        _powerToughnessModifier = src._powerToughnessModifier;
         _damage = src._damage;
         MarkedForDestructionByDeathtouch = src.MarkedForDestructionByDeathtouch;
         IsCommander = src.IsCommander;

@@ -165,8 +165,8 @@ public class AttackEffectivePlaneswalkerTests
         await flow.RunCombatAsync(_alice, _bob, atk, blk,
             new[] { giant }, Array.Empty<Creature>(), ctx);
 
-        dfc.GetEffectiveLoyalty().Should().Be(0);
         dfc.Zone.Should().Be(ZoneType.Graveyard);
+        dfc.GetEffectiveLoyalty().Should().BeNull("CR 712.8a: in the graveyard it is its creature front face");
     }
 
     [Fact]

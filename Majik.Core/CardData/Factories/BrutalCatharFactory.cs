@@ -145,18 +145,13 @@ public static class BrutalCatharFactory
         // CR 702.21 — back-face Ward—Pay 3 life. Marker keyword for discovery;
         // the functional non-mana ward rider is exposed via BuildWardEffect /
         // WardEffect.Resolve (charges PayLifeCost(3)).
-        card.AddAbility(new KeywordAbility("Ward", card, owner));
-
-        // CR 702.7 — First strike marker (back face). Kept on the card for the
-        // discovery surface; gameplay reads it from BackFaceCharacteristics
-        // while back-face up.
-        card.AddAbility(new KeywordAbility("First strike", card, owner));
+        card.AddBackFaceAbility(new KeywordAbility("Ward", card, owner));
 
         // CR 702.145 — Daybound (front) + Nightbound (back) markers consumed
         // by DayboundNightbound. The Werewolf carries both; the transform
         // logic gates on the current face.
-        card.AddAbility(new KeywordAbility(DayboundNightbound.DayboundKeyword, card, owner));
-        card.AddAbility(new KeywordAbility(DayboundNightbound.NightboundKeyword, card, owner));
+        card.AddFrontFaceAbility(new KeywordAbility(DayboundNightbound.DayboundKeyword, card, owner));
+        card.AddBackFaceAbility(new KeywordAbility(DayboundNightbound.NightboundKeyword, card, owner));
 
         WireExileUntilLeavesTriggers(card, owner, triggers);
 
@@ -228,7 +223,7 @@ public static class BrutalCatharFactory
                     Intent: BotIntent.Removal),
             });
 
-        card.AddAbility(etbTrigger);
+        card.AddFrontFaceAbility(etbTrigger);
         triggers?.RegisterTriggeredAbility(etbTrigger);
     }
 }
