@@ -71,14 +71,6 @@ public static class ThreeTreeCityFactory
 
     private static readonly ManaCost TapAdditionalCost = ManaCost.Parse("2");
 
-    // Per-card chosen creature type. CR 614.12-shaped ETB choice captured at
-    // factory-build time (engine has no ChooseSubtype prompt yet — same posture
-    // as Cavern of Souls). Stored off the public surface so the choice doesn't
-    // leak as a mutable property on Land.
-    private static readonly ConditionalWeakTable<Land, ChoiceBox> _chosenType = new();
-
-    private sealed class ChoiceBox { public CardSubtype Value; }
-
     /// <summary>
     /// Construct Three Tree City owned and controlled by <paramref name="owner"/>
     /// with no ETB creature-type choice resolved (shape-only path — only the
@@ -120,7 +112,7 @@ public static class ThreeTreeCityFactory
     {
         ArgumentNullException.ThrowIfNull(owner);
         var land = Create(owner);
-        _chosenType.AddOrUpdate(land, new ChoiceBox { Value = chosenCreatureType });
+        Majik.Core.Effects.CreatureTypes.Write(land, chosenCreatureType);
         return land;
     }
 
@@ -226,6 +218,6 @@ public static class ThreeTreeCityFactory
     public static CardSubtype? GetChosenType(Land threeTreeCity)
     {
         ArgumentNullException.ThrowIfNull(threeTreeCity);
-        return _chosenType.TryGetValue(threeTreeCity, out var box) ? box.Value : Majik.Core.Effects.CreatureTypes.ChosenSubtypeFor(threeTreeCity);
+        return Majik.Core.Effects.CreatureTypes.WrittenOn(threeTreeCity);
     }
 }

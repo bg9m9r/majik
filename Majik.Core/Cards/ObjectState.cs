@@ -1,3 +1,4 @@
+using Majik.Core.Cards.Types;
 using Majik.Core.Players;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
@@ -30,6 +31,9 @@ internal sealed class ObjectState
     /// <summary>What holds of it in exile.</summary>
     public ExileStatus? Exile;
 
+    /// <summary>CR 614.12 — what was chosen as it entered the battlefield.</summary>
+    public ChoiceSlots? Choices;
+
     /// <summary>
     /// CR 400.7 — the object a zone change from <paramref name="from"/> to
     /// <paramref name="to"/> makes has no memory of <paramref name="old"/>
@@ -59,6 +63,10 @@ internal sealed class ObjectState
         // CR 715.3d — an Adventure that resolves is exiled, and may be cast
         // from there.
         if (from == ZoneType.Stack && to == ZoneType.Exile) next.Permissions = old.Spell?.PermissionOnceExiled;
+
+        // CR 614.12 — a choice made as the object enters is made before it
+        // lands, and is the permanent's. It ends with the permanent.
+        if (to == ZoneType.Battlefield) next.Choices = old.Choices;
 
         if (owner is not null && old.Permanent is { } was)
         {
@@ -102,6 +110,7 @@ internal sealed class ObjectState
         Spell = Spell?.Copy(),
         Permissions = Permissions?.Copy(),
         Exile = Exile?.Copy(),
+        Choices = Choices?.Copy(),
     };
 }
 
@@ -176,13 +185,39 @@ internal sealed class CastPermissions
     public CastPermissions Copy() => (CastPermissions)MemberwiseClone();
 }
 
-/// <summary>What holds of the card in exile (CR 406.3, 607.2a, 702.62b).</summary>
+/// <summary>What holds of the card in exile (CR 406.3, 702.62b). What it was
+/// exiled with is a link between two objects and is the game's
+/// (<see cref="ExileLinks"/>).</summary>
 internal sealed class ExileStatus
 {
     public bool ExiledFaceDown;
     public Player[]? FaceDownLookers;
-    public Guid? ExiledWith;
     public int? SuspendTimeCounters;
 
     public ExileStatus Copy() => (ExileStatus)MemberwiseClone();
+}
+
+/// <summary>CR 614.12 — the choices a permanent can have made as it entered, one
+/// typed slot for each kind.</summary>
+internal sealed class ChoiceSlots
+{
+    /// <summary>A creature type (CR 205.3m): Cavern of Souls, Plague Engineer.</summary>
+    public string? CreatureType;
+
+    /// <summary>A card name (CR 201.3): Pithing Needle, Meddling Mage.</summary>
+    public string? CardName;
+
+    /// <summary>A color (CR 105.1): Coldsteel Heart, Utopia Sprawl.</summary>
+    public ManaColor? Color;
+
+    /// <summary>A card type (CR 205.2a): Cloud Key.</summary>
+    public CardType? CardType;
+
+    /// <summary>Another creature: Dauntless Bodyguard.</summary>
+    public ObjectRef? Creature;
+
+    /// <summary>A player: Trespasser's Curse.</summary>
+    public Player? Player;
+
+    public ChoiceSlots Copy() => (ChoiceSlots)MemberwiseClone();
 }

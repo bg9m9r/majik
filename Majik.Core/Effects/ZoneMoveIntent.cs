@@ -39,6 +39,17 @@ public sealed record ZoneMoveIntent(
     int PlusOneCountersOnEnter = 0,
     bool WasCast = false) : IReplaceableEvent
 {
+    /// <summary>CR 607.2a — set by a replacement that exiles the card with its
+    /// own object <c>As</c>. The link is made once the move is.</summary>
+    internal (Card Source, ObjectRef As)? ExiledWith { get; init; }
+
+    /// <summary>Record <see cref="ExiledWith"/> for <paramref name="moved"/>,
+    /// if the move put it into exile.</summary>
+    internal void RecordExiledWith(ICard moved)
+    {
+        if (ExiledWith is { } link && moved.Zone == ZoneType.Exile) link.Source.RecordExiledBy(link.As, moved);
+    }
+
     // CR 616.1 — an entering permanent's controller; else the controller, or
     // the owner where there is none.
     Player? IReplaceableEvent.AffectedPlayer =>

@@ -265,6 +265,7 @@ public class ZoneService
         if (direct is { } d && d.Zone.Type == to) d.Zone.Place(card, d.Index);
         else owner?.Zones.GetZone(to).AddCard(card);
 
+        intent.RecordExiledWith(card);
         commit.End();
         _eventBus?.Publish(new CardMovedEvent(standIn, fromZone, to, lkiController)
         {
@@ -684,6 +685,7 @@ public class ZoneService
             card.Owner.Zones.MoveCard(card, fromZone, finalToZone);
         }
 
+        intent.RecordExiledWith(card);
         commit.End();
         _eventBus?.Publish(new CardMovedEvent(card, fromZone, finalToZone, lkiController, leftFaceDownExile)
         {

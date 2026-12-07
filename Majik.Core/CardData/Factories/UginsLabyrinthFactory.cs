@@ -50,9 +50,8 @@ namespace Majik.Core.CardData.Factories;
 /// - <b>{T}: Return the exiled card to its owner's hand</b> —
 ///   an <see cref="ActivatedAbility"/> (CR 605 — not a mana ability; uses
 ///   the stack) with a {T} cost. On resolve it moves every imprinted card
-///   from Exile to its owner's Hand and clears the imprint
-///   (<see cref="Permanent.ClearImprinted"/>), so the mana ability reverts
-///   to {C}.
+///   from Exile to its owner's Hand; a card that has left exile is no longer
+///   exiled with the land (CR 607.2a), so the mana ability reverts to {C}.
 ///
 /// ## Wiring overloads
 /// - <see cref="Create(Player)"/> — shape only. ETB trigger attached, not
@@ -139,35 +138,25 @@ public static class UginsLabyrinthFactory
         //
         // CR 605 — NOT a mana ability (it doesn't add mana); uses the
         // stack. {T} is the only cost. On resolve, move each imprinted card
-        // Exile → owner's Hand and clear the imprint so the mana ability
-        // reverts to {C}.
+        // Exile → owner's Hand.
         // ----------------------------------------------------------------
         var returnEffect = Effect.WithContext(
             $"{CardName}: return the exiled card to its owner's hand",
             rc =>
             {
-                // CR 608.2h — the Labyrinth may have left in response.
-                var imprints = rc.SourceView(land).Status.ImprintedCards;
-                if (imprints.Count == 0) return;
-
-                // Snapshot — ClearImprinted mutates the backing list.
-                foreach (var exiled in imprints.ToList())
+                // CR 607.2a / 608.2h — the cards exiled with the Labyrinth
+                // whose ability this is, which may have left in response.
+                foreach (var exiled in rc.ExiledWith(land))
                 {
                     var cardOwner = exiled.Owner;
                     if (cardOwner == null) continue;
 
-                    // Move from wherever it sits (Exile) to owner's hand.
-                    // CR 400.7 — only act if the card is still in exile;
-                    // guards against the card having been moved by another
-                    // effect since it was imprinted.
-                    if (exiled.Zone != ZoneType.Exile) continue;
+                    // A card that leaves exile is no longer one of them
+                    // (CR 400.7), so the mana ability reverts to {C} by itself.
                     cardOwner.Zones.Exile.RemoveCard(exiled);
                     cardOwner.Zones.Hand.AddCard(exiled);
                     exiled.SetZone(ZoneType.Hand);
                 }
-
-                // CR 400.7 — a Labyrinth that came back keeps its own imprint.
-                if (!rc.SourceHasLeft(land)) land.ClearImprinted();
             });
 
         land.AddAbility(new ActivatedAbility(
@@ -226,8 +215,8 @@ public static class UginsLabyrinthFactory
                 controller.Zones.Exile.AddCard(pick);
                 pick.SetZone(ZoneType.Exile);
 
-                // CR 702.49 — record the card as "exiled with" the land.
-                land.AddImprinted(pick);
+                // CR 607.2a — the card is exiled with this Labyrinth.
+                ctx.RecordExiledWith(land, pick, imprinted: true);
             });
 
         var etbTrigger = new TriggeredAbility(

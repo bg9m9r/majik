@@ -8786,7 +8786,7 @@ new Player	Cards/MurderousRedcapTests.cs	2
 new Stack	Cards/MurderousRedcapTests.cs	2
 new TriggerManager	Cards/MurderousRedcapTests.cs	2
 new ZoneService	Cards/MurderousRedcapTests.cs	2
-new Player	Cards/ObjectStateClassificationTests.cs	3
+new Player	Cards/ObjectStateClassificationTests.cs	1
 CardInternalExtensions.SetZone(ICard, ZoneType)	Cards/PermanentCombatBodyTests.cs	4
 new ContinuousEffectsService	Cards/PermanentCombatBodyTests.cs	8
 new Player	Cards/PermanentCombatBodyTests.cs	1
@@ -10257,8 +10257,6 @@ CardInternalExtensions.SetZone(ICard, ZoneType)	Simulation/SandboxPerfTests.cs	1
 new Player	Simulation/SandboxPerfTests.cs	2
 CardInternalExtensions.SetZone(ICard, ZoneType)	Simulation/SandboxResumeTests.cs	3
 new Player	Simulation/SandboxResumeTests.cs	2
-GameServices.Scratch(Func<IReadOnlyList<Player>>?)	Simulation/SideTablesFollowTheCopyTests.cs	1
-new Player	Simulation/SideTablesFollowTheCopyTests.cs	1
 new ContinuousEffectsService	Simulation/SimRebinderTests.cs	1
 new EventBus	Simulation/SimRebinderTests.cs	2
 new Player	Simulation/SimRebinderTests.cs	4

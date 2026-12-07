@@ -72,15 +72,6 @@ public static class TrespassersCurseFactory
     public const string PrintedManaCost = "{1}{B}";
     public const int LifeSwing = 1;
 
-    // Side-channel storage for the enchanted player. Keyed by the Curse
-    // instance so each cast has its own enchanted-player slot without
-    // bleeding across copies. ConditionalWeakTable lets the Curse be GC'd
-    // normally when it leaves play permanently.
-    private static readonly ConditionalWeakTable<Enchantment, PlayerHolder> _enchanted =
-        new();
-
-    private sealed class PlayerHolder { public Player? Player; }
-
     /// <summary>
     /// Returns the player this Curse is enchanting (CR 303.4 — "Enchant
     /// player"). Returns null if no enchanted player has been stamped
@@ -89,7 +80,7 @@ public static class TrespassersCurseFactory
     public static Player? GetEnchantedPlayer(Enchantment curse)
     {
         ArgumentNullException.ThrowIfNull(curse);
-        return _enchanted.TryGetValue(curse, out var holder) ? holder.Player : null;
+        return curse.ChoicesMade?.Player;
     }
 
     /// <summary>
@@ -101,8 +92,7 @@ public static class TrespassersCurseFactory
     {
         ArgumentNullException.ThrowIfNull(curse);
         ArgumentNullException.ThrowIfNull(player);
-        var holder = _enchanted.GetValue(curse, _ => new PlayerHolder());
-        holder.Player = player;
+        curse.ChoicesToWrite.Player = player;
     }
 
     /// <summary>
@@ -135,13 +125,14 @@ public static class TrespassersCurseFactory
         //   "Whenever a creature enters under enchanted player's control,
         //    that player loses 1 life and you gain 1 life."
         // Fires on CardMovedEvent → Battlefield, moved card is a Creature,
-        // controller equals the side-channel enchanted player.
+        // controller equals the enchanted player.
         // ----------------------------------------------------------------
-        var drainEffect = new Effect(
+        var drainEffect = Effect.WithContext(
             $"{CardName}: enchanted player loses {LifeSwing}, controller gains {LifeSwing}",
-            () =>
+            rc =>
             {
-                var enchanted = GetEnchantedPlayer(card);
+                // CR 608.2h — the player it enchanted, if it has left since.
+                var enchanted = rc.SourceView(card).Choices.Player;
                 if (enchanted == null) return;
                 if (card.Controller == null) return;
 

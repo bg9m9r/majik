@@ -2480,16 +2480,6 @@ public static class CardDefRuntime
     private static IEffect BuildExileUntilLeavesEffect(
         ExileUntilLeavesEffectDef def, ICard card, Player controller, int targetRequestIndex)
     {
-        // ----------------------------------------------------------------
-        // Shared per-instance closure: ETB writes, LTB reads. The single-target
-        // Banishing Light / Oblivion Ring shape only ever captures one card per
-        // ETB resolution (the printed "target" is singular); the same-name
-        // Detention Sphere variant captures the whole sweep list. Both use the
-        // SAME list so the LTB return is uniform. A fresh ICard identity on
-        // re-entry (CR 400.7) starts its own closure.
-        // ----------------------------------------------------------------
-        var exiled = new List<(ICard Card, Player Owner)>();
-
         var filter = def.TargetFilter;
         var opponentOnly = def.OpponentControlsOnly;
         var excludeSelf = def.ExcludeSelf;
@@ -2565,16 +2555,17 @@ public static class CardDefRuntime
             (e, _) => ReferenceEquals(e.Card, card)
                       && e.FromZone == ZoneType.Battlefield);
 
-        var ltbEffect = new Effect(
+        var source = (Card)card;
+        var ltbEffect = Effect.WithContext(
             $"{card.Name}: return the exiled card(s) to the battlefield under their owner's control (CR 610.3)",
-            () =>
+            rc =>
             {
-                foreach (var (returnedCard, returnedOwner) in exiled)
+                // CR 607.2a — what this object exiled and is still there: a
+                // card that has left exile, or that an earlier object of the
+                // same card exiled, is not one of them (CR 400.7).
+                foreach (var returnedCard in rc.ExiledWith(source))
                 {
-                    // CR 603.6e / CR 400.7 — if a captured card has since left
-                    // exile (extraction, processed by Eldrazi, etc.), the linked
-                    // return finds nothing for it; skip.
-                    if (returnedCard.Zone != ZoneType.Exile) continue;
+                    if (returnedCard.Owner is not { } returnedOwner) continue;
 
                     returnedOwner.Zones.Exile.RemoveCard(returnedCard);
                     returnedOwner.Zones.Battlefield.AddCard(returnedCard);
@@ -2583,10 +2574,6 @@ public static class CardDefRuntime
                     // Owner on the way back.
                     if (returnedCard is Card returned) returned.ChangeController(returnedOwner);
                 }
-
-                // CR 603.6e — the "until" return happens once; clear so a
-                // subsequent LTB of the same instance no-ops.
-                exiled.Clear();
             });
 
         var ltbTrigger = new TriggeredAbility(
@@ -2603,8 +2590,8 @@ public static class CardDefRuntime
 
         // ----------------------------------------------------------------
         // ETB effect — CR 603.6a / CR 701.21. Exile the chosen target (and, for
-        // the same-name variant, every permanent sharing its name) and record
-        // each card + its owner for the linked LTB return.
+        // the same-name variant, every permanent sharing its name) and link each
+        // to the LTB return (CR 607.2a).
         // ----------------------------------------------------------------
         return new Effect(
             def.BuildEffectDescription(card.Name),
@@ -2620,9 +2607,8 @@ public static class CardDefRuntime
 
                 if (!sameNameGroup)
                 {
-                    var targetOwner = target.Owner;
                     Fx.MoveToExile(target);
-                    if (targetOwner != null) exiled.Add((target, targetOwner));
+                    ctx.RecordExiledWith(source, target);
                     return ValueTask.CompletedTask;
                 }
 
@@ -2639,11 +2625,10 @@ public static class CardDefRuntime
                     // CR 608.2b — a prior same-step move may have already pulled
                     // this permanent off the battlefield.
                     if (perm.Zone != ZoneType.Battlefield) continue;
-                    var permOwner = perm.Owner;
-                    if (permOwner == null) continue;
+                    if (perm.Owner == null) continue;
 
                     Fx.MoveToExile(perm);
-                    exiled.Add((perm, permOwner));
+                    ctx.RecordExiledWith(source, perm);
                 }
                 return ValueTask.CompletedTask;
             });

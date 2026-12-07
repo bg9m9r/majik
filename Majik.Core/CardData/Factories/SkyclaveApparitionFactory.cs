@@ -94,8 +94,8 @@ public static class SkyclaveApparitionFactory
         card.SetController(owner);
 
         // Shared closure: ETB writes, LTB reads.
-        ICard? exiled = null;
-        Player? exiledController = null;
+        // Who controlled each exiled permanent, by the card as it is in exile.
+        var controllers = new Dictionary<ObjectRef, Player>();
 
         // ----------------------------------------------------------------
         // ETB triggered ability — CR 603.6a / CR 701.21 (Exile).
@@ -107,9 +107,9 @@ public static class SkyclaveApparitionFactory
         TriggeredAbility? etb = null;
         var etbCondition = Triggers.OnEnterBattlefieldSelf(card);
 
-        var etbEffect = new Effect(
+        var etbEffect = Effect.WithContext(
             "Skyclave Apparition — exile up to one target nonland nontoken permanent mv ≤ 4 (CR 701.21)",
-            () =>
+            rc =>
             {
                 if (etb == null) return;
                 var chosen = etb.ChosenTargets;
@@ -130,7 +130,7 @@ public static class SkyclaveApparitionFactory
 
                 // Capture controller BEFORE exile so the LTB can create the
                 // token under the correct player.
-                exiledController = target.Controller;
+                var targetController = target.Controller;
 
                 // CR 701.21 — exile (zone change: Battlefield → Exile).
                 var targetOwner = target.Owner;
@@ -141,7 +141,9 @@ public static class SkyclaveApparitionFactory
                 }
                 target.SetZone(ZoneType.Exile);
 
-                exiled = target;
+                // CR 607.2a — linked to the leave ability.
+                rc.RecordExiledWith(card, target);
+                if (targetController != null) controllers[target.Ref] = targetController;
             });
 
         etb = new TriggeredAbility(
@@ -175,21 +177,17 @@ public static class SkyclaveApparitionFactory
             (e, _) => ReferenceEquals(e.Card, card)
                       && e.FromZone == ZoneType.Battlefield);
 
-        var ltbEffect = new Effect(
+        var ltbEffect = Effect.WithContext(
             "Skyclave Apparition — that permanent's controller creates X/X blue Illusion token (CR 111.6)",
-            () =>
+            rc =>
             {
-                if (exiled == null || exiledController == null) return;
-                // CR 400.7 — if the exiled card has since left exile, skip
-                // (e.g. extraction effects). This mirrors Spell Queller's LTB check.
-                if (exiled.Zone != ZoneType.Exile) return;
+                // CR 607.2a — the card this object exiled, if it is still
+                // there (CR 400.7).
+                var exiled = rc.ExiledWith(card).FirstOrDefault() as Card;
+                if (exiled is null || !controllers.TryGetValue(exiled.Ref, out var exiledController)) return;
 
                 // X = exiled card's printed mana value (CR 202.3 / 202.3b).
-                // ManaCostValue lives on Card (not ICard); all named-factory
-                // permanents are Card subclasses, so the cast is safe here.
-                var x = exiled is Card exiledCard
-                    ? exiledCard.ManaCostValue.TotalValue
-                    : 0;
+                var x = exiled.ManaCostValue.TotalValue;
 
                 // Create X/X blue Illusion token under the permanent's controller.
                 // CR 111.6 — tokens are created on the battlefield.

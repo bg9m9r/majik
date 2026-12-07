@@ -128,6 +128,22 @@ public sealed record ResolutionContext(
         SourceObject is { } named && named.CardId == card.InstanceId && named != card.Ref;
 
     /// <summary>
+    /// CR 607.2a — the cards exiled with the object of <paramref name="source"/>
+    /// this resolution is about, that are still in exile. Not those of a later
+    /// object of the same card (CR 400.7).
+    /// </summary>
+    public IReadOnlyList<ICard> ExiledWith(Card source) => source.ExiledBy(source.ExilingObject(SourceObject));
+
+    /// <summary>CR 607.2a — that object of <paramref name="source"/> exiled
+    /// <paramref name="exiled"/>, which is in exile now.</summary>
+    public void RecordExiledWith(Card source, ICard exiled, bool imprinted = false) =>
+        source.RecordExiledBy(source.ExilingObject(SourceObject), exiled, imprinted);
+
+    /// <summary><paramref name="exiled"/> is no longer on that object's list.</summary>
+    internal void ForgetExiledWith(Card source, ICard exiled) =>
+        source.ForgetExiledBy(source.ExilingObject(SourceObject), exiled);
+
+    /// <summary>
     /// CR 400.7 / 610.3c — whether <paramref name="source"/> is still the
     /// object the resolving ability triggered for: on the battlefield, and not
     /// moved since (a permanent flickered in response is back as a new object).

@@ -159,9 +159,6 @@ public static class GameStateCloner
         foreach (var p in players)
             playerMap[p].SimCastingRestrictions = restrictions;
         services.Services.Registries.Casting = restrictions;
-        // Card-keyed side tables a simulation must see (a chosen creature type).
-        foreach (var (instanceId, clonedCard) in cardMap)
-            SimSideTables.CarryCard(originalById[instanceId], (Card)clonedCard, rebinder);
 
         // Pass 3 (optional): clone the stack (Spell objects only).
         Majik.Core.Stack.Stack? clonedStack = null;

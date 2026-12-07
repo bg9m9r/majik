@@ -86,29 +86,8 @@ public static class DauthiVoidwalkerFactory
     public const string CardName = "Dauthi Voidwalker";
 
     /// <summary>
-    /// Per-Voidwalker state: which exile-resident cards currently carry a
-    /// void counter stamped by this Voidwalker. Keyed off the Voidwalker
-    /// card instance via a <see cref="System.Runtime.CompilerServices.ConditionalWeakTable{TKey,TValue}"/>
-    /// so multiple Voidwalkers in the same game keep separate piles.
-    /// </summary>
-    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Card, VoidwalkerState>
-        _state = new();
-
-    /// <summary>
-    /// Retrieve the <see cref="VoidwalkerState"/> attached to a Voidwalker
-    /// instance produced by this factory. Returns null when the card was
-    /// not built by this factory.
-    /// </summary>
-    public static VoidwalkerState? GetState(Card voidwalker)
-    {
-        if (voidwalker == null) throw new ArgumentNullException(nameof(voidwalker));
-        return _state.TryGetValue(voidwalker, out var s) ? s : null;
-    }
-
-    /// <summary>
     /// Construct Dauthi Voidwalker with no replacement-bus wiring. The
-    /// Shadow keyword + activated ability are wired against the
-    /// per-instance state, but the opponent-graveyard replacement does
+    /// Shadow keyword + activated ability are wired, but the opponent-graveyard replacement does
     /// not fire because nothing is consulting the bus. Suitable for shape
     /// tests / dispatcher use.
     /// </summary>
@@ -148,9 +127,6 @@ public static class DauthiVoidwalkerFactory
         // by creatures with Shadow.
         card.AddAbility(new KeywordAbility("Shadow", card, owner));
 
-        var state = new VoidwalkerState(card);
-        _state.AddOrUpdate(card, state);
-
         // ----------------------------------------------------------------
         // Replacement effect — opponent-graveyard → exile w/ void counter.
         // CR 614 — funnel through ZoneMoveIntent on the ReplacementBus.
@@ -158,7 +134,7 @@ public static class DauthiVoidwalkerFactory
         VoidwalkerExileReplacement? replacement = null;
         if (replacements != null)
         {
-            replacement = new VoidwalkerExileReplacement(card, state);
+            replacement = new VoidwalkerExileReplacement(card);
             replacements.Register<ZoneMoveIntent>(replacement);
         }
 
@@ -172,14 +148,14 @@ public static class DauthiVoidwalkerFactory
         // into SpellCastFlow with the CastFromExileAlternativeCost
         // returned by BuildAlternativeCost.
         // ----------------------------------------------------------------
-        var activatedEffect = new Effect(
+        var activatedEffect = Effect.WithContext(
             "Dauthi Voidwalker: remove a void counter from an exiled card "
             + "(caller casts it for free via CastFromExileAlternativeCost)",
-            () =>
+            rc =>
             {
-                var target = state.FirstVoidCounteredCard();
+                var target = rc.ExiledWith(card).FirstOrDefault();
                 if (target == null) return; // No void-counter exile pile — no-op.
-                state.RemoveVoidCounter(target);
+                rc.ForgetExiledWith(card, target);
             });
 
         var activated = new ActivatedAbility(
@@ -189,7 +165,7 @@ public static class DauthiVoidwalkerFactory
             {
                 new ManaCostCost("{2}"),
                 AdditionalCost.Tap(card),
-                new RemoveVoidCounterCost(state),
+                new RemoveVoidCounterCost(card),
             },
             effects: new IEffect[] { activatedEffect });
 
@@ -213,62 +189,9 @@ public static class DauthiVoidwalkerFactory
 }
 
 /// <summary>
-/// Per-Voidwalker runtime state. Tracks which exile-resident cards
-/// currently carry a void counter stamped by this Voidwalker, so the
-/// activated ability can locate and decrement them.
-/// </summary>
-public sealed class VoidwalkerState
-{
-    private readonly Card _voidwalker;
-    private readonly HashSet<ICard> _exiledWithVoidCounter = new(ReferenceEqualityComparer.Instance);
-
-    public VoidwalkerState(Card voidwalker)
-    {
-        _voidwalker = voidwalker ?? throw new ArgumentNullException(nameof(voidwalker));
-    }
-
-    /// <summary>The Voidwalker instance this state belongs to.</summary>
-    public Card Voidwalker => _voidwalker;
-
-    /// <summary>Snapshot of cards currently exiled with a void counter
-    /// under this Voidwalker. Stable iteration order matters for the v1
-    /// "auto-pick first" semantics of the activated ability.</summary>
-    public IEnumerable<ICard> VoidCounteredCards => _exiledWithVoidCounter;
-
-    /// <summary>Number of cards in this Voidwalker's void-counter pile.</summary>
-    public int VoidCounterCount => _exiledWithVoidCounter.Count;
-
-    /// <summary>True if <paramref name="card"/> currently has a void
-    /// counter stamped by this Voidwalker.</summary>
-    public bool HasVoidCounter(ICard card) =>
-        card != null && _exiledWithVoidCounter.Contains(card);
-
-    /// <summary>Mark <paramref name="card"/> as exiled with a void counter
-    /// under this Voidwalker. Idempotent.</summary>
-    public void AddVoidCounter(ICard card)
-    {
-        if (card == null) return;
-        _exiledWithVoidCounter.Add(card);
-    }
-
-    /// <summary>Remove the void counter from <paramref name="card"/>.
-    /// Returns true if a counter was actually removed.</summary>
-    public bool RemoveVoidCounter(ICard card)
-    {
-        if (card == null) return false;
-        return _exiledWithVoidCounter.Remove(card);
-    }
-
-    /// <summary>v1 auto-pick — return the first card carrying a void
-    /// counter under this Voidwalker, or null if the pile is empty.</summary>
-    public ICard? FirstVoidCounteredCard() =>
-        _exiledWithVoidCounter.FirstOrDefault();
-}
-
-/// <summary>
 /// Replacement effect: when an opponent's card would be put into a
-/// graveyard from anywhere, exile it instead and stamp a void counter
-/// on it under the owning Voidwalker. CR 614 — registered on the
+/// graveyard from anywhere, exile it instead with a void counter. The
+/// engine keeps that as "exiled with" the Voidwalker (CR 607.2a). CR 614 — registered on the
 /// <see cref="ReplacementBus"/> and consulted by <see cref="Services.ZoneService"/>
 /// on every move.
 /// </summary>
@@ -282,19 +205,14 @@ public sealed class VoidwalkerExileReplacement : IReplacementEffect<ZoneMoveInte
     public string? Instead(ZoneMoveIntent intent) => "with a void counter";
 
     private readonly Card _voidwalker;
-    private readonly VoidwalkerState _state;
 
-    public VoidwalkerExileReplacement(Card voidwalker, VoidwalkerState state)
+    public VoidwalkerExileReplacement(Card voidwalker)
     {
         _voidwalker = voidwalker ?? throw new ArgumentNullException(nameof(voidwalker));
-        _state = state ?? throw new ArgumentNullException(nameof(state));
     }
 
     public bool OneShot => false;
     public object? Tag => this;
-
-    /// <summary>The void-counter record this replacement writes.</summary>
-    public VoidwalkerState State => _state;
 
     public bool Applies(ZoneMoveIntent intent, IReadOnlyList<object> history)
     {
@@ -317,10 +235,8 @@ public sealed class VoidwalkerExileReplacement : IReplacementEffect<ZoneMoveInte
 
     public ZoneMoveIntent? Replace(ZoneMoveIntent intent, IReadOnlyList<object> history)
     {
-        // Stamp the void counter on the exile-bound card under this
-        // Voidwalker, and rewrite the destination to Exile.
-        _state.AddVoidCounter(intent.Card);
-        return intent with { ToZone = ZoneType.Exile };
+        // Rewrite the destination to Exile, with this Voidwalker.
+        return intent with { ToZone = ZoneType.Exile, ExiledWith = (_voidwalker, _voidwalker.Ref) };
     }
 }
 
@@ -340,17 +256,17 @@ public sealed class VoidwalkerExileReplacement : IReplacementEffect<ZoneMoveInte
 /// </summary>
 public sealed class RemoveVoidCounterCost : ICost
 {
-    private readonly VoidwalkerState _state;
+    private readonly Creature _voidwalker;
 
-    public RemoveVoidCounterCost(VoidwalkerState state)
+    public RemoveVoidCounterCost(Creature voidwalker)
     {
-        _state = state ?? throw new ArgumentNullException(nameof(state));
+        _voidwalker = voidwalker ?? throw new ArgumentNullException(nameof(voidwalker));
     }
 
     public string Description =>
-        $"Remove a void counter from a card exiled with {_state.Voidwalker.Name}";
+        $"Remove a void counter from a card exiled with {_voidwalker.Name}";
 
-    public bool CanPay(Player player) => _state.VoidCounterCount > 0;
+    public bool CanPay(Player player) => _voidwalker.CardsExiledWithThis.Count > 0;
 
     public void Pay(Player player)
     {
@@ -361,7 +277,7 @@ public sealed class RemoveVoidCounterCost : ICost
         {
             throw new InvalidOperationException(
                 $"Cannot pay void-counter cost: no card carries a void counter "
-                + $"under {_state.Voidwalker.Name}.");
+                + $"under {_voidwalker.Name}.");
         }
     }
 }

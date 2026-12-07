@@ -107,11 +107,8 @@ public class DauthiVoidwalkerTests
         _bob.Zones.Graveyard.GetCards().Should().NotContain(bobCreature);
         _bob.Zones.Exile.GetCards().Should().Contain(bobCreature);
 
-        var state = DauthiVoidwalkerFactory.GetState(dauthi);
-        state.Should().NotBeNull();
-        state!.HasVoidCounter(bobCreature).Should().BeTrue(
+        dauthi.CardsExiledWithThis.Should().Equal(new ICard[] { bobCreature },
             "the dying card was stamped with a void counter under Dauthi Voidwalker");
-        state.VoidCounterCount.Should().Be(1);
     }
 
     [Fact]
@@ -136,8 +133,7 @@ public class DauthiVoidwalkerTests
         _bob.Zones.Graveyard.GetCards().Should().NotContain(bobSpell);
         _bob.Zones.Exile.GetCards().Should().Contain(bobSpell);
 
-        var state = DauthiVoidwalkerFactory.GetState(dauthi);
-        state!.HasVoidCounter(bobSpell).Should().BeTrue();
+        dauthi.CardsExiledWithThis.Should().Contain(bobSpell);
     }
 
     [Fact]
@@ -162,7 +158,7 @@ public class DauthiVoidwalkerTests
         _alice.Zones.Graveyard.GetCards().Should().Contain(aliceCreature);
         _alice.Zones.Exile.GetCards().Should().NotContain(aliceCreature);
 
-        DauthiVoidwalkerFactory.GetState(dauthi)!.VoidCounterCount.Should().Be(0);
+        dauthi.CardsExiledWithThis.Should().BeEmpty();
     }
 
     // ── Activated ability shape + behavior ─────────────────────────────────
@@ -192,9 +188,9 @@ public class DauthiVoidwalkerTests
         counterCost.CanPay(_alice).Should().BeFalse();
 
         // Stamp a void counter on a fake exiled card → cost is payable.
-        var state = DauthiVoidwalkerFactory.GetState(dauthi)!;
         var exiled = new Sorcery("Doomed Card", "{B}") { Owner = _bob };
-        state.AddVoidCounter(exiled);
+        Put(exiled, _bob, ZoneType.Exile);
+        dauthi.RecordExiledBy(dauthi.Ref, exiled);
 
         counterCost.CanPay(_alice).Should().BeTrue();
     }
@@ -216,15 +212,14 @@ public class DauthiVoidwalkerTests
         zones.MoveCardTo(bobBolt, ZoneType.Graveyard);
 
         bobBolt.Zone.Should().Be(ZoneType.Exile);
-        var state = DauthiVoidwalkerFactory.GetState(dauthi)!;
-        state.HasVoidCounter(bobBolt).Should().BeTrue();
+        dauthi.CardsExiledWithThis.Should().Contain(bobBolt);
 
         // Execute the ability's effect — should pull the counter off Bolt.
         var ability = dauthi.Abilities.OfType<ActivatedAbility>().Single();
         foreach (var effect in ability.Effects) effect.Execute();
 
-        state.HasVoidCounter(bobBolt).Should().BeFalse();
-        state.VoidCounterCount.Should().Be(0);
+        dauthi.CardsExiledWithThis.Should().NotContain(bobBolt);
+        dauthi.CardsExiledWithThis.Should().BeEmpty();
 
         // The card stays in exile (the "play it without paying its mana
         // cost" payoff is a separate cast performed by the caller via
@@ -242,11 +237,15 @@ public class DauthiVoidwalkerTests
 
     // ── Helpers ───────────────────────────────────────────────────────────
 
-    private static void PutOnBattlefield(ICard card, Player controller)
+    private static void PutOnBattlefield(ICard card, Player controller) =>
+        Put(card, controller, ZoneType.Battlefield);
+
+    private static void Put(ICard card, Player controller, ZoneType zone)
     {
         card.SetOwner(card.Owner ?? controller);
         card.SetController(controller);
-        controller.Zones.Battlefield.AddCard(card);
-        card.SetZone(ZoneType.Battlefield);
+        if (zone == ZoneType.Exile) controller.Zones.Exile.AddCard(card);
+        else controller.Zones.Battlefield.AddCard(card);
+        card.SetZone(zone);
     }
 }

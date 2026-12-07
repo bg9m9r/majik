@@ -79,14 +79,14 @@ public sealed class BannedApiBaselineTests
             ["Card.Subtypes"] = 25,
             ["Card.PrintedSubtypes"] = 6,
             // Class type tests
-            ["class test: Creature"] = 479,
+            ["class test: Creature"] = 476,
             ["class test: Planeswalker"] = 19,
             ["class test: Land"] = 50,
             ["class test: Enchantment"] = 17,
             ["class test: Artifact"] = 10,
             // Object identity (CR 400.7, #4574): hold an ObjectRef instead
-            ["Card.ZoneChangeCount"] = 25,
-            ["ConditionalWeakTable keyed by a card"] = 34,
+            ["Card.ZoneChangeCount"] = 21,
+            ["ConditionalWeakTable keyed by a card"] = 12,
         },
         // Tests: game construction (#4512) and hand-set zones (#4665). 4.8 to
         // 4.12 lower these.
@@ -94,7 +94,7 @@ public sealed class BannedApiBaselineTests
         {
             [SetZone] = 10378,
             ["Card.Zone.set"] = 1335,
-            ["new Player"] = 7567,
+            ["new Player"] = 7564,
             ["new EventBus"] = 2158,
             ["new subclass of EventBus"] = 12,
             ["new ContinuousEffectsService"] = 1891,
@@ -109,7 +109,7 @@ public sealed class BannedApiBaselineTests
             ["new TurnDriver"] = 34,
             ["new PriorityLoop"] = 17,
             ["new GameDriver"] = 10,
-            [Scratch] = 30,
+            [Scratch] = 29,
             [PushForGame] = 3,
         },
         // 4.7 lowers the three below.

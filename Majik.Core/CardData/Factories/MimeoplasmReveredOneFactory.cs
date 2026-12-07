@@ -45,8 +45,8 @@ namespace Majik.Core.CardData.Factories;
 ///   prompts the controller's <see cref="IPlayerAgent"/> to exile up to X
 ///   creature cards from their own graveyard (a
 ///   <see cref="ChoiceKind.PickN"/> 0..X choice), links each exiled card to
-///   this Mimeoplasm via <see cref="ICard.SetExiledWith"/> (so the copy ability
-///   below can find "a creature card exiled with it" — CR 400.7), and places
+///   this Mimeoplasm (<see cref="ResolutionContext.RecordExiledWith"/>, so the copy
+///   ability below can find "a creature card exiled with it" — CR 607.2a), and places
 ///   <c>3 × count</c> +1/+1 counters via <see cref="CountersService.Add"/> (so
 ///   Hardened Scales / Doubling Season rewrite the amount — CR 614). The
 ///   cast-time X stamp is cleared once consumed so a non-cast re-entry
@@ -67,9 +67,8 @@ namespace Majik.Core.CardData.Factories;
 ///   except 0/0 (CR 707.2 / CR 613.2)</b> — an <see cref="ActivatedAbility"/>
 ///   (CR 602, uses the stack) whose target is "a creature card exiled with
 ///   this permanent". The candidate pool is gathered live via
-///   <see cref="TargetRequest.CandidateGatherer"/>: exile-zone cards whose
-///   <see cref="ICard.ExiledWith"/> equals this Mimeoplasm's
-///   <see cref="ICard.InstanceId"/> AND which are creature cards. Resolution
+///   <see cref="TargetRequest.CandidateGatherer"/>: the creature cards in
+///   <see cref="Permanent.CardsExiledWithThis"/>. Resolution
 ///   registers a permanent <see cref="CopyCharacteristicsEffect"/>
 ///   (<c>expiresAtEndOfTurn: false</c> — the copy lasts while Mimeoplasm stays
 ///   on the battlefield) seeding the full copiable characteristics (name,
@@ -262,8 +261,7 @@ public static class MimeoplasmReveredOneFactory
             .ConfigureAwait(false);
 
         // Exile each chosen creature card and link it to this Mimeoplasm so the
-        // {2} copy ability's candidate gatherer can find it (CR 400.7 — the
-        // exile zone's "exiled with" relationship is game-tracked bookkeeping).
+        // {2} copy ability's candidate gatherer can find it (CR 607.2a).
         var exiledCount = 0;
         foreach (var pick in chosen)
         {
@@ -272,7 +270,7 @@ public static class MimeoplasmReveredOneFactory
             pickOwner.Zones.Graveyard.RemoveCard(pick);
             pickOwner.Zones.Exile.AddCard(pick);
             pick.SetZone(ZoneType.Exile);
-            pick.SetExiledWith(card.InstanceId);
+            ctx.RecordExiledWith(card, pick);
             exiledCount++;
         }
 
@@ -334,27 +332,13 @@ public static class MimeoplasmReveredOneFactory
     }
 
     /// <summary>
-    /// CR 400.7 — the creature cards currently exiled with this Mimeoplasm
-    /// (exile-zone cards whose <see cref="ICard.ExiledWith"/> matches this
-    /// permanent's <see cref="ICard.InstanceId"/>). Exposed for the copy
-    /// ability's target-candidate gatherer and tests.
+    /// CR 607.2a — the creature cards currently exiled with this Mimeoplasm.
+    /// Exposed for the copy ability's target-candidate gatherer and tests.
     /// </summary>
     public static IReadOnlyList<object> ExiledWithThis(Creature mimeoplasm)
     {
         ArgumentNullException.ThrowIfNull(mimeoplasm);
-        var owner = mimeoplasm.Owner;
-        if (owner == null) return Array.Empty<object>();
-
-        // The exiled cards may be owned by any player — scan every reachable
-        // exile zone. In the no-Game shape posture only the owner's exile is
-        // visible (no Game reference is threaded through the factory); a card
-        // Mimeoplasm exiled is removed from its OWNER's graveyard into that
-        // owner's exile, so the owner's exile holds them in the common case.
-        return owner.Zones.Exile.GetCards()
-            .OfType<Creature>()
-            .Where(c => IsExiledWithThis(mimeoplasm, c))
-            .Cast<object>()
-            .ToList();
+        return mimeoplasm.CardsExiledWithThis.OfType<Creature>().Cast<object>().ToList();
     }
 
     /// <summary>
@@ -362,6 +346,5 @@ public static class MimeoplasmReveredOneFactory
     /// to <paramref name="mimeoplasm"/> via the exiled-with relationship.
     /// </summary>
     private static bool IsExiledWithThis(Creature mimeoplasm, Creature candidate) =>
-        candidate.Zone == ZoneType.Exile
-        && candidate.ExiledWith == mimeoplasm.InstanceId;
+        mimeoplasm.CardsExiledWithThis.Contains(candidate);
 }

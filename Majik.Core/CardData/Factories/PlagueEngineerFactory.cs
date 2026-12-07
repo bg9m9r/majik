@@ -70,28 +70,6 @@ public static class PlagueEngineerFactory
     public const int Power = 2;
     public const int Toughness = 2;
 
-    // Per-card chosen type — same ConditionalWeakTable pattern as
-    // CavernOfSoulsFactory. Keyed by the Creature instance so flickers
-    // (which produce a new object) get a fresh choice.
-    private static readonly
-        System.Runtime.CompilerServices.ConditionalWeakTable<Creature, ChoiceBox>
-        _chosenType = new();
-
-    private sealed class ChoiceBox { public CardSubtype Value; }
-
-    // #4142 — the live game's choice, made as the card enters.
-    private static readonly
-        System.Runtime.CompilerServices.ConditionalWeakTable<Creature, CreatureTypeChoice>
-        _liveChoice = new();
-
-    /// <summary>#4148 — a simulated copy of a Plague Engineer knows the type it
-    /// named: the copy's own choice object (rebound to the copy's card).</summary>
-    internal static void CarryOver(Card original, Card copy, Majik.Core.Simulation.SimRebinder rebinder)
-    {
-        if (original is Creature o && copy is Creature c && _liveChoice.TryGetValue(o, out var choice))
-            _liveChoice.AddOrUpdate(c, (CreatureTypeChoice)rebinder.Rebind(choice)!);
-    }
-
     /// <summary>
     /// #4142 — the live game's Plague Engineer. CR 614.12: as it enters, its
     /// controller is asked for a creature type
@@ -107,7 +85,6 @@ public static class PlagueEngineerFactory
         var s = ctx.Services;
         var card = Create(ctx.Owner, continuousEffects: null, typeChooser: null);
         var choice = new CreatureTypeChoice(card);
-        _liveChoice.Add(card, choice);
         s.Replacements.Register(new ChooseCreatureTypeReplacement(card, choice, s.Players, againstOpponents: true, s.Zones));
         ctx.WhileOnBattlefield(card, () =>
         {
@@ -175,7 +152,7 @@ public static class PlagueEngineerFactory
             // observationally equivalent in the current ETB pipeline
             // (mirrors Cavern of Souls / Pithing Needle).
             var chosen = typeChooser(owner);
-            _chosenType.Add(card, new ChoiceBox { Value = chosen });
+            CreatureTypes.Write(card, chosen);
 
             if (continuousEffects != null)
             {
@@ -207,7 +184,6 @@ public static class PlagueEngineerFactory
     public static CardSubtype? GetChosenType(Creature plagueEngineer)
     {
         ArgumentNullException.ThrowIfNull(plagueEngineer);
-        if (_liveChoice.TryGetValue(plagueEngineer, out var live)) return live.Subtype;
-        return _chosenType.TryGetValue(plagueEngineer, out var box) ? box.Value : null;
+        return CreatureTypes.WrittenOn(plagueEngineer);
     }
 }

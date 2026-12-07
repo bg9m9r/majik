@@ -134,8 +134,8 @@ public sealed class ReplacementOrderPerActionInAGameTests
             "Rest in Peace: Grizzly Bears goes to exile",
             "Dauthi Voidwalker: Grizzly Bears goes to exile (with a void counter)");
         bears.Zone.Should().Be(ZoneType.Exile);
-        t.Facade.Replacements.Registered<ZoneMoveIntent>().OfType<VoidwalkerExileReplacement>()
-            .Single().State.HasVoidCounter(bears).Should().Be(voidCounter);
+        ((Permanent)t.In(t.Alice, ZoneType.Battlefield, "Dauthi Voidwalker"))
+            .CardsExiledWithThis.Contains(bears).Should().Be(voidCounter);
     }
 
     // Grafdigger's Cage says the card can't enter, so Containment Priest has no
