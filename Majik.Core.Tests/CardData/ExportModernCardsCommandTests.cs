@@ -1,6 +1,5 @@
 using System.IO.Compression;
 using System.Text;
-using System.Text.Json;
 using FluentAssertions;
 using Majik.Console.Commands;
 using Majik.Core.CardData;
@@ -32,6 +31,9 @@ public class ExportModernCardsCommandTests
         [
           {
             "id": "id-bolt",
+            "oracle_id": "o-bolt",
+            "set": "tst",
+            "layout": "normal",
             "name": "Lightning Bolt",
             "mana_cost": "{R}",
             "type_line": "Instant",
@@ -44,6 +46,9 @@ public class ExportModernCardsCommandTests
           },
           {
             "id": "id-bolt-older",
+            "oracle_id": "o-bolt",
+            "set": "tst",
+            "layout": "normal",
             "name": "Lightning Bolt",
             "mana_cost": "{R}",
             "type_line": "Instant",
@@ -56,6 +61,9 @@ public class ExportModernCardsCommandTests
           },
           {
             "id": "id-path",
+            "oracle_id": "o-path",
+            "set": "tst",
+            "layout": "normal",
             "name": "Path to Exile",
             "mana_cost": "{W}",
             "type_line": "Instant",
@@ -68,6 +76,9 @@ public class ExportModernCardsCommandTests
           },
           {
             "id": "id-recall",
+            "oracle_id": "o-recall",
+            "set": "tst",
+            "layout": "normal",
             "name": "Ancestral Recall",
             "mana_cost": "{U}",
             "type_line": "Instant",
@@ -80,6 +91,9 @@ public class ExportModernCardsCommandTests
           },
           {
             "id": "id-bridge",
+            "oracle_id": "o-bridge",
+            "set": "tst",
+            "layout": "normal",
             "name": "Bridge from Below",
             "mana_cost": "{B}{B}",
             "type_line": "Enchantment",
@@ -135,7 +149,7 @@ public class ExportModernCardsCommandTests
     }
 
     [Fact]
-    public async Task Run_FlagsImplementedNamesFromRegistry()
+    public async Task Run_StoresNoImplementedFlag_LoadingComputesItFromTheRegistry()
     {
         using var tmp = new TempFiles();
         var inputPath = tmp.WriteText("scryfall.json", SyntheticScryfallJson);
@@ -146,11 +160,12 @@ public class ExportModernCardsCommandTests
             inputPath, outputPath, log, BoltOnlySanityCheck);
         exit.Should().Be(0, log.ToString());
 
-        var rows = ReadGzippedSeed(outputPath);
+        ReadGzippedText(outputPath).Should().NotContainEquivalentOf("isImplemented");
+        var entities = CardSeed.ToEntities(ReadGzippedSeed(outputPath));
         // Both have [CardName] factories in Majik.Core (PathToExile,
         // LightningBolt) and so must come back implemented.
-        rows.Single(r => r.Name == "Path to Exile").IsImplemented.Should().BeTrue();
-        rows.Single(r => r.Name == "Lightning Bolt").IsImplemented.Should().BeTrue();
+        entities.Single(r => r.Name == "Path to Exile").IsImplemented.Should().BeTrue();
+        entities.Single(r => r.Name == "Lightning Bolt").IsImplemented.Should().BeTrue();
     }
 
     [Fact]
@@ -216,28 +231,15 @@ public class ExportModernCardsCommandTests
 
     // ----- helpers -----
 
-    private static List<SeedRow> ReadGzippedSeed(string path)
+    private static List<CardSeedRow> ReadGzippedSeed(string path) => CardSeed.ReadFile(path);
+
+    private static string ReadGzippedText(string path)
     {
         using var fs = File.OpenRead(path);
         using var gz = new GZipStream(fs, CompressionMode.Decompress);
-        return JsonSerializer.Deserialize<List<SeedRow>>(
-            gz,
-            new JsonSerializerOptions { PropertyNameCaseInsensitive = true })!;
+        using var reader = new StreamReader(gz);
+        return reader.ReadToEnd();
     }
-
-    private sealed record SeedRow(
-        string Name,
-        string? ManaCost,
-        string? TypeLine,
-        string? OracleText,
-        string? Power,
-        string? Toughness,
-        int? Loyalty,
-        string? Colors,
-        string? ColorIdentity,
-        int? Cmc,
-        bool IsImplemented,
-        string? ScryfallId);
 
     private static string AppendCards(string json, IEnumerable<string> additions)
     {
@@ -255,6 +257,9 @@ public class ExportModernCardsCommandTests
     private static string BasicLandJson(string name, string color, string oracle) => $$"""
         {
           "id": "id-{{name.ToLowerInvariant()}}",
+          "oracle_id": "o-{{name.ToLowerInvariant()}}",
+          "set": "tst",
+          "layout": "normal",
           "name": "{{name}}",
           "type_line": "Basic Land — {{name}}",
           "oracle_text": "{{oracle}}",
@@ -266,7 +271,7 @@ public class ExportModernCardsCommandTests
         }
         """;
 
-    private sealed class TempFiles : IDisposable
+    internal sealed class TempFiles : IDisposable
     {
         private readonly string _dir =
             System.IO.Path.Combine(

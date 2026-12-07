@@ -40,8 +40,8 @@ public interface ICardRepository
     bool IsImplemented(string name);
 
     /// <summary>
-    /// Legacy mutator. The implemented flag is now build-time
-    /// (baked into the embedded JSON), so the production repository
+    /// Legacy mutator. The implemented flag is computed from the card
+    /// registry, so the production repository
     /// throws <see cref="NotSupportedException"/>. Kept on the
     /// interface for test fixtures that still call it.
     /// </summary>

@@ -323,6 +323,44 @@ public class EmbeddedCardRepositoryTests
     // ----- smoke: real embedded resource -----
 
     [Fact]
+    public void Embedded_EveryRow_HasTheDescriptiveFields()
+    {
+        var rows = new EmbeddedCardRepository().Search(null, implementedOnly: false, limit: int.MaxValue);
+
+        rows.Should().OnlyContain(r =>
+            r.OracleId != null && r.FirstSet != null && r.FirstReleased != null
+            && r.LatestSet != null && r.Layout != null
+            && (r.Legality == "legal" || r.Legality == "restricted" || r.Legality == "banned"));
+        // Scryfall's list stays out of the property KeywordBinder reads.
+        rows.Should().OnlyContain(r => r.Keywords == "[]");
+    }
+
+    [Fact]
+    public void Embedded_MultiFacedCards_HaveTheirFaces()
+    {
+        var repo = new EmbeddedCardRepository();
+
+        repo.GetByName("Delver of Secrets")!.Faces.Select(f => f.Name)
+            .Should().Equal("Delver of Secrets", "Insectile Aberration");
+        var multiFaced = repo.Search(null, implementedOnly: false, limit: int.MaxValue)
+            .Where(r => r.Layout is "transform" or "modal_dfc" or "split" or "adventure" or "flip" or "prepare")
+            .ToList();
+        multiFaced.Should().OnlyContain(r => r.Faces.Count >= 2);
+        // The face text is data only: the joined text the binders read stays empty.
+        multiFaced.Should().OnlyContain(r => r.OracleText == null);
+    }
+
+    [Fact]
+    public void Embedded_ABannedCardKeepsItsRow()
+    {
+        var hit = new EmbeddedCardRepository().GetByName("Malevolent Rumble");
+
+        hit.Should().NotBeNull("banned cards stay in the pool until #4639 decides");
+        hit!.Legality.Should().Be("banned");
+        hit.FirstSet.Should().Be("mh3");
+    }
+
+    [Fact]
     public void Embedded_LoadsThousandsOfRows()
     {
         var repo = new EmbeddedCardRepository();

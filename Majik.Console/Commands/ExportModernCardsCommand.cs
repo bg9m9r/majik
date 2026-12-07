@@ -1,6 +1,5 @@
 using System.Globalization;
 using System.IO.Compression;
-using System.Reflection;
 using System.Text.Json;
 using Majik.Core.CardData;
 using Majik.Core.CardData.Factories;
@@ -8,16 +7,12 @@ using Majik.Core.CardData.Factories;
 namespace Majik.Console.Commands;
 
 /// <summary>
-/// Streams the Scryfall <c>all-cards.json</c> bulk export, filters down to
-/// Modern-legal printings, dedupes by card name, marks the
-/// engine-implemented subset via the <c>[CardName]</c> source-gen registry,
-/// and writes the canonical <c>Majik.Core/CardData/Embedded/modern-cards.json.gz</c>
-/// seed file consumed by <see cref="EmbeddedCardRepository"/>.
-///
-/// Replaces the one-shot SQLite-dumped seed shipped in PR #511 with a
-/// repeatable CLI step so updating the card pool is just:
-/// <c>dotnet run --project Majik.Console -- export-modern-cards &lt;path&gt;</c>
-/// followed by committing the regenerated <c>.gz</c>.
+/// Streams a Scryfall bulk card export (JSON Lines or a JSON array, gzipped or
+/// not), filters down to Modern-legal printings, dedupes by card name, and
+/// writes the canonical <c>Majik.Core/CardData/Embedded/modern-cards.json.gz</c>
+/// seed consumed by <see cref="EmbeddedCardRepository"/> (format:
+/// <see cref="CardSeed"/>). With <c>--diff</c> it also reports what changed
+/// against an older seed (<see cref="SeedDiff"/>).
 ///
 /// ## Dedupe rule
 ///
@@ -28,17 +23,24 @@ namespace Majik.Console.Commands;
 /// (errata + templating updates). Documented here + in the CLI help so the
 /// next regeneration matches.
 ///
+/// ## Set history
+///
+/// <c>firstSet</c> / <c>firstReleased</c> / <c>latestSet</c> are taken over
+/// every printing of the card's Oracle id, not only the winning one; paper
+/// counts before digital. The latest printing is the newest of any product.
+/// The first is the earliest in a core set, expansion, masters or draft set;
+/// failing that in another product; failing that in a promo set. Date alone
+/// would name the wrong release: Scryfall dates preview promos weeks before
+/// their set, and some box products before the sets they reprint.
+///
 /// ## What gets dropped
 ///
 /// <list type="bullet">
-/// <item><c>legalities.modern</c> not in <c>{legal, restricted}</c>
-/// (so <c>banned</c> and <c>not_legal</c> are both filtered out).</item>
+/// <item><c>legalities.modern</c> = <c>not_legal</c>.</item>
+/// <item>A <c>banned</c> card, unless <see cref="BannedRows"/> says to keep
+/// it: by default it keeps the row it had in the previous seed (#4639).</item>
 /// <item>Tokens / emblems / cards without a printed <c>name</c>.</item>
 /// </list>
-///
-/// Set-level metadata (<c>set</c>, <c>collector_number</c>, etc.) is not
-/// projected — the embedded seed is keyed by name and gameplay never
-/// looks at the originating printing.
 /// </summary>
 public static class ExportModernCardsCommand
 {
@@ -46,6 +48,34 @@ public static class ExportModernCardsCommand
     /// EmbeddedResource <c>Include</c> in <c>Majik.Core.csproj</c>.</summary>
     public const string DefaultOutputPath =
         "Majik.Core/CardData/Embedded/modern-cards.json.gz";
+
+    /// <summary>Where <c>--diff</c> writes, without the <c>.md</c> / <c>.tsv</c> extension.</summary>
+    public const string DefaultReportPath = "seed-diff";
+
+    /// <summary>Which banned cards get a row. The owner's decision is open
+    /// (#4639); the default drops nothing the pool already has.</summary>
+    internal enum BannedRows
+    {
+        /// <summary>A banned card keeps its row if the previous seed has one.</summary>
+        Keep,
+
+        /// <summary>Every banned card gets a row.</summary>
+        All,
+
+        /// <summary>No banned card gets a row.</summary>
+        Drop,
+    }
+
+    /// <param name="DiffAgainst">Older seed to report changes against.</param>
+    /// <param name="ReportPath">Report path without extension.</param>
+    /// <param name="Banned">Which banned cards get a row.</param>
+    /// <param name="FieldsOnly">Seed whose cards and printed fields are kept
+    /// as they are; only the descriptive fields come from the bulk file.</param>
+    internal sealed record Options(
+        string? DiffAgainst = null,
+        string ReportPath = DefaultReportPath,
+        BannedRows Banned = BannedRows.Keep,
+        string? FieldsOnly = null);
 
     /// <summary>Cards the verification step asserts a fragment of oracle
     /// text for. Defaults guard the canonical Modern pool — overridable
@@ -59,110 +89,138 @@ public static class ExportModernCardsCommand
             ("Mountain",       "{R}"),
         };
 
+    /// <summary>The command line after <c>export-modern-cards</c>.</summary>
+    public static Task<int> RunAsync(string[] args, TextWriter? log = null)
+    {
+        log ??= System.Console.Out;
+        var positional = new List<string>();
+        var options = new Options();
+        for (int i = 0; i < args.Length; i++)
+        {
+            var arg = args[i];
+            if (!arg.StartsWith("--", StringComparison.Ordinal))
+            {
+                positional.Add(arg);
+                continue;
+            }
+
+            var value = i + 1 < args.Length ? args[++i] : null;
+            Options? next = (arg, value) switch
+            {
+                (_, null) => null,
+                ("--diff", _) => options with { DiffAgainst = value },
+                ("--report", _) => options with { ReportPath = value },
+                ("--fields-only", _) => options with { FieldsOnly = value },
+                ("--banned", "keep") => options with { Banned = BannedRows.Keep },
+                ("--banned", "all") => options with { Banned = BannedRows.All },
+                ("--banned", "drop") => options with { Banned = BannedRows.Drop },
+                _ => null,
+            };
+            if (next is null)
+            {
+                log.WriteLine($"error: bad option: {arg} {value}");
+                return Task.FromResult(1);
+            }
+            options = next;
+        }
+
+        if (positional.Count is < 1 or > 2)
+        {
+            log.WriteLine(HelpText);
+            return Task.FromResult(1);
+        }
+
+        return RunAsync(
+            positional[0], positional.ElementAtOrDefault(1), log,
+            DefaultCanonicalSanityChecks, options);
+    }
+
     public static Task<int> RunAsync(
         string scryfallBulkPath,
         string? outputPath = null,
         TextWriter? log = null)
         => RunAsync(scryfallBulkPath, outputPath, log, DefaultCanonicalSanityChecks);
 
-    internal static async Task<int> RunAsync(
+    internal static Task<int> RunAsync(
         string scryfallBulkPath,
         string? outputPath,
         TextWriter? log,
-        IReadOnlyList<(string Name, string MustContain)> canonicalSanityChecks)
-    {
-        log ??= System.Console.Out;
-        outputPath ??= DefaultOutputPath;
+        IReadOnlyList<(string Name, string MustContain)> canonicalSanityChecks,
+        Options? options = null)
+        => Task.FromResult(Run(
+            scryfallBulkPath, outputPath ?? DefaultOutputPath, log ?? System.Console.Out,
+            canonicalSanityChecks, options ?? new Options()));
 
-        if (!File.Exists(scryfallBulkPath))
+    private static int Run(
+        string scryfallBulkPath,
+        string outputPath,
+        TextWriter log,
+        IReadOnlyList<(string Name, string MustContain)> canonicalSanityChecks,
+        Options options)
+    {
+        foreach (var input in new[] { scryfallBulkPath, options.DiffAgainst, options.FieldsOnly })
         {
-            log.WriteLine($"error: input not found: {scryfallBulkPath}");
+            if (input is null || File.Exists(input)) continue;
+            log.WriteLine($"error: input not found: {input}");
             return 1;
         }
+
+        // Read the old seeds before anything is written: the output path is
+        // usually the very seed being compared against.
+        var diffRows = options.DiffAgainst is { } d ? CardSeed.ReadFile(d) : null;
+        var baseRows = options.FieldsOnly is { } f ? CardSeed.ReadFile(f) : null;
+        var previous = diffRows ?? baseRows
+            ?? (File.Exists(outputPath) ? CardSeed.ReadFile(outputPath) : null);
 
         long inputBytes = new FileInfo(scryfallBulkPath).Length;
         log.WriteLine(
             $"reading {scryfallBulkPath} ({inputBytes / (1024 * 1024)} MB)...");
 
-        var implementedNames = LoadImplementedNames();
-        log.WriteLine($"  {implementedNames.Count} implemented names from [CardName] registry");
-
         var stats = new ExportStats();
-        var byName = new Dictionary<string, ExportRow>(StringComparer.Ordinal);
+        var pool = Collect(
+            scryfallBulkPath,
+            baseRows?.Select(r => r.ScryfallId ?? "").ToHashSet(StringComparer.Ordinal),
+            stats);
 
-        await using (var fs = File.OpenRead(scryfallBulkPath))
-        {
-            foreach (var row in StreamModernRows(fs, stats))
-            {
-                stats.ModernKept++;
-                if (byName.TryGetValue(row.Name, out var existing))
-                {
-                    if (PrefersReplacement(existing.ReleasedAt, row.ReleasedAt))
-                    {
-                        byName[row.Name] = row;
-                        stats.DuplicateReplacements++;
-                    }
-                    else
-                    {
-                        stats.DuplicateSkipped++;
-                    }
-                }
-                else
-                {
-                    byName[row.Name] = row;
-                }
-            }
-        }
-
-        log.WriteLine($"  {stats.TotalSeen} cards seen, {stats.ModernKept} Modern-legal kept");
+        log.WriteLine($"  {stats.TotalSeen} cards seen, {stats.ModernKept} Modern printings kept");
         log.WriteLine($"  {stats.DuplicateReplacements} dedupe replacements, {stats.DuplicateSkipped} dedupe skips");
-        log.WriteLine($"  {byName.Count} distinct names retained");
+        log.WriteLine($"  {pool.ByName.Count} distinct names");
 
-        int implementedCount = 0;
-        var emitted = new List<EmbeddedRow>(byName.Count);
-        foreach (var row in byName.Values.OrderBy(r => r.Name, StringComparer.Ordinal))
+        var problems = new List<string>();
+        var rows = baseRows is null
+            ? SelectRows(pool, options.Banned, previous)
+            : AddFields(baseRows, pool, problems);
+
+        // Checked before writing, so bad input never replaces the seed.
+        foreach (var row in rows)
         {
-            bool isImpl = implementedNames.Contains(row.Name);
-            if (isImpl) implementedCount++;
-            emitted.Add(row.ToEmbeddedRow(isImpl));
+            if (row.OracleId is null || row.FirstSet is null || row.FirstReleased is null
+                || row.LatestSet is null || row.Layout is null || row.Legality is null)
+                problems.Add($"{row.Name}: no oracle id, set, release date, layout or legality in the input");
         }
-        log.WriteLine($"  {implementedCount} marked isImplemented = true");
+        if (problems.Count > 0) return Fail(log, problems);
+
+        log.WriteLine($"  {rows.Count} rows, {rows.Count(r => r.Legality == "banned")} banned, " +
+            $"{rows.Count(r => EmbeddedCardRepository.HasFactory(r.Name))} with a card definition");
 
         var outDir = Path.GetDirectoryName(outputPath);
         if (!string.IsNullOrEmpty(outDir)) Directory.CreateDirectory(outDir);
 
-        long preGzipBytes;
-        using (var raw = new MemoryStream())
-        {
-            await JsonSerializer.SerializeAsync(raw, emitted, WriteOptions);
-            preGzipBytes = raw.Length;
-
-            raw.Position = 0;
-            await using var outStream = File.Create(outputPath);
-            await using var gz = new GZipStream(outStream, CompressionLevel.SmallestSize);
-            await raw.CopyToAsync(gz);
-        }
-
+        long oldBytes = File.Exists(outputPath) ? new FileInfo(outputPath).Length : 0;
+        long preGzipBytes = CardSeed.WriteFile(outputPath, rows);
         long postGzipBytes = new FileInfo(outputPath).Length;
         log.WriteLine(
             $"wrote {outputPath} — {preGzipBytes:N0} B JSON → {postGzipBytes:N0} B gzipped " +
-            $"({(double)postGzipBytes / preGzipBytes:P1} ratio)");
+            $"({(double)postGzipBytes / preGzipBytes:P1} ratio" +
+            (oldBytes > 0 ? $"; was {oldBytes:N0} B gzipped)" : ")"));
 
         // ---------- verification ----------
         log.WriteLine("verifying round-trip via EmbeddedCardRepository...");
-        var repo = LoadRepoFromFile(outputPath);
-        var problems = new List<string>();
+        var written = CardSeed.ToEntities(CardSeed.ReadFile(outputPath));
+        var repo = new EmbeddedCardRepository(() => written);
 
-        if (repo.Count != byName.Count)
-            problems.Add($"repo.Count={repo.Count}, expected {byName.Count}");
-
-        int reloadedImpl = 0;
-        foreach (var name in implementedNames)
-            if (repo.IsImplemented(name)) reloadedImpl++;
-        if (reloadedImpl != implementedCount)
-            problems.Add(
-                $"implemented reload mismatch: {reloadedImpl} flagged, " +
-                $"expected {implementedCount}");
+        if (repo.Count != rows.Count)
+            problems.Add($"repo.Count={repo.Count}, expected {rows.Count}");
 
         foreach (var (name, mustContain) in canonicalSanityChecks)
         {
@@ -181,37 +239,164 @@ public static class ExportModernCardsCommand
             }
         }
 
-        if (problems.Count > 0)
+        if (problems.Count > 0) return Fail(log, problems);
+        log.WriteLine("verification OK.");
+
+        if (diffRows is not null)
         {
-            log.WriteLine("verification FAILED:");
-            foreach (var p in problems) log.WriteLine("  - " + p);
-            return 1;
+            var diff = SeedDiff.Compare(diffRows, rows, EmbeddedCardRepository.HasFactory);
+            var reportDir = Path.GetDirectoryName(options.ReportPath);
+            if (!string.IsNullOrEmpty(reportDir)) Directory.CreateDirectory(reportDir);
+            File.WriteAllText(options.ReportPath + ".md", diff.ToMarkdown());
+            File.WriteAllText(options.ReportPath + ".tsv", diff.ToTsv());
+            log.WriteLine($"{diff.Summary}");
+            log.WriteLine($"wrote {options.ReportPath}.md and {options.ReportPath}.tsv");
         }
 
-        log.WriteLine("verification OK.");
         return 0;
+    }
+
+    private static int Fail(TextWriter log, List<string> problems)
+    {
+        log.WriteLine($"verification FAILED ({problems.Count}):");
+        foreach (var p in problems.Take(50)) log.WriteLine("  - " + p);
+        return 1;
+    }
+
+    // ----- rows -----
+
+    private static List<CardSeedRow> SelectRows(
+        ScryfallPool pool, BannedRows banned, IReadOnlyList<CardSeedRow>? previous)
+    {
+        var hadName = (previous ?? []).Select(r => r.Name).ToHashSet(StringComparer.Ordinal);
+        var hadOracleId = (previous ?? []).Select(r => r.OracleId).OfType<string>()
+            .ToHashSet(StringComparer.Ordinal);
+
+        bool Keeps(CardSeedRow row) => row.Legality != "banned" || banned switch
+        {
+            BannedRows.All => true,
+            BannedRows.Drop => false,
+            _ => hadName.Contains(row.Name)
+                 || (row.OracleId is { } id && hadOracleId.Contains(id)),
+        };
+
+        return pool.ByName.Values
+            .Select(r => r.Card)
+            .Where(Keeps)
+            .OrderBy(r => r.Name, StringComparer.Ordinal)
+            .Select(pool.WithHistory)
+            .ToList();
+    }
+
+    /// <summary>The <c>--fields-only</c> rows: <paramref name="baseRows"/>
+    /// unchanged but for the descriptive fields, taken from the same printing
+    /// (or, if it is gone, the same name).</summary>
+    private static List<CardSeedRow> AddFields(
+        IReadOnlyList<CardSeedRow> baseRows, ScryfallPool pool, List<string> problems)
+    {
+        var rows = new List<CardSeedRow>(baseRows.Count);
+        foreach (var row in baseRows)
+        {
+            var source = pool.ById.GetValueOrDefault(row.ScryfallId ?? "")
+                         ?? pool.ByName.GetValueOrDefault(row.Name);
+            if (source is null)
+            {
+                problems.Add($"{row.Name}: not in the input");
+                continue;
+            }
+            rows.Add(pool.WithHistory(row with
+            {
+                OracleId = source.Card.OracleId,
+                Layout = source.Card.Layout,
+                Keywords = source.Card.Keywords,
+                Legality = source.Card.Legality,
+                Faces = source.Card.Faces,
+            }));
+        }
+        return rows;
     }
 
     // ----- streaming -----
 
-    /// <summary>Walk the top-level Scryfall bulk array one card at a time
-    /// using <see cref="Utf8JsonReader"/> over a refillable buffer so peak
-    /// memory stays bounded (~few MB) even for the full ~500 MB bulk file.
-    /// Each card object is materialized into a <see cref="JsonDocument"/>
-    /// just long enough to project an <see cref="ExportRow"/> from it.</summary>
-    internal static IEnumerable<ExportRow> StreamModernRows(
-        Stream input, ExportStats stats)
+    private static ScryfallPool Collect(
+        string path, IReadOnlySet<string>? wantedIds, ExportStats stats)
     {
-        var pump = new ScryfallObjectPump(input);
-        while (pump.TryReadNextCardObject(out var cardJsonOwner))
+        var pool = new ScryfallPool();
+        foreach (var row in StreamModernRows(path, stats))
         {
-            using (cardJsonOwner)
+            stats.ModernKept++;
+            pool.AddPrinting(row);
+            if (row.Card.ScryfallId is { } id && wantedIds?.Contains(id) == true)
+                pool.ById[id] = row;
+
+            if (!pool.ByName.TryGetValue(row.Card.Name, out var existing))
+            {
+                pool.ByName[row.Card.Name] = row;
+            }
+            else if (PrefersReplacement(existing.Printing.Released, row.Printing.Released))
+            {
+                pool.ByName[row.Card.Name] = row;
+                stats.DuplicateReplacements++;
+            }
+            else
+            {
+                stats.DuplicateSkipped++;
+            }
+        }
+        return pool;
+    }
+
+    private static IEnumerable<ExportRow> StreamModernRows(string path, ExportStats stats)
+    {
+        foreach (var handle in StreamCards(path))
+        {
+            using (handle)
             {
                 stats.TotalSeen++;
-                var row = ProjectIfModernLegal(cardJsonOwner.Document.RootElement);
+                var row = ProjectIfInModernPool(handle.Document.RootElement);
                 if (row != null) yield return row;
             }
         }
+    }
+
+    /// <summary>The card objects of a bulk file. Scryfall publishes JSON Lines
+    /// (one card per line); older downloads are one JSON array. Either may be
+    /// gzipped.</summary>
+    private static IEnumerable<CardDocumentHandle> StreamCards(string path)
+    {
+        if (StartsWithArray(path))
+        {
+            using var input = OpenInput(path);
+            var pump = new ScryfallObjectPump(input);
+            while (pump.TryReadNextCardObject(out var handle)) yield return handle;
+            yield break;
+        }
+
+        using var reader = new StreamReader(OpenInput(path));
+        while (reader.ReadLine() is { } line)
+        {
+            if (string.IsNullOrWhiteSpace(line)) continue;
+            yield return new CardDocumentHandle(JsonDocument.Parse(line));
+        }
+    }
+
+    private static Stream OpenInput(string path)
+    {
+        var file = File.OpenRead(path);
+        Span<byte> magic = stackalloc byte[2];
+        bool gzipped = file.ReadAtLeast(magic, 2, throwOnEndOfStream: false) == 2
+                       && magic[0] == 0x1f && magic[1] == 0x8b;
+        file.Position = 0;
+        return gzipped ? new GZipStream(file, CompressionMode.Decompress) : file;
+    }
+
+    private static bool StartsWithArray(string path)
+    {
+        using var input = OpenInput(path);
+        int next;
+        do next = input.ReadByte();
+        while (next is ' ' or '\t' or '\r' or '\n');
+        return next == '[';
     }
 
     /// <summary>Stream-decoder for a Scryfall <c>all-cards.json</c> array.
@@ -433,34 +618,70 @@ public static class ExportModernCardsCommand
         return results;
     }
 
-    internal static ExportRow? ProjectIfModernLegal(JsonElement card)
+    internal static ExportRow? ProjectIfInModernPool(JsonElement card)
     {
-        if (!card.TryGetProperty("name", out var nameEl)
-            || nameEl.ValueKind != JsonValueKind.String) return null;
-        var name = nameEl.GetString();
+        var name = TryGetString(card, "name");
         if (string.IsNullOrWhiteSpace(name)) return null;
 
         if (!card.TryGetProperty("legalities", out var legalities)
             || legalities.ValueKind != JsonValueKind.Object) return null;
-        if (!legalities.TryGetProperty("modern", out var modernEl)
-            || modernEl.ValueKind != JsonValueKind.String) return null;
-        var modern = modernEl.GetString();
-        if (modern != "legal" && modern != "restricted") return null;
+        var modern = TryGetString(legalities, "modern");
+        if (modern is not ("legal" or "restricted" or "banned")) return null;
 
-        return new ExportRow(
-            Name: name,
-            ManaCost: TryGetString(card, "mana_cost"),
-            TypeLine: TryGetString(card, "type_line"),
-            OracleText: TryGetString(card, "oracle_text"),
-            Power: TryGetString(card, "power"),
-            Toughness: TryGetString(card, "toughness"),
-            Loyalty: TryGetIntFromMaybeString(card, "loyalty"),
-            Colors: TryGetStringArrayAsJson(card, "colors"),
-            ColorIdentity: TryGetStringArrayAsJson(card, "color_identity"),
-            Cmc: TryGetIntFromNumber(card, "cmc"),
-            ScryfallId: TryGetString(card, "id"),
-            ReleasedAt: TryGetString(card, "released_at") ?? "");
+        var faces = card.TryGetProperty("card_faces", out var f) && f.ValueKind == JsonValueKind.Array
+            ? f.EnumerateArray().ToList()
+            : null;
+
+        var row = new CardSeedRow
+        {
+            Name = name,
+            ManaCost = TryGetString(card, "mana_cost"),
+            TypeLine = TryGetString(card, "type_line"),
+            OracleText = TryGetString(card, "oracle_text"),
+            Power = TryGetString(card, "power"),
+            Toughness = TryGetString(card, "toughness"),
+            Loyalty = TryGetIntFromMaybeString(card, "loyalty"),
+            Colors = TryGetStringArrayAsJson(card, "colors"),
+            ColorIdentity = TryGetStringArrayAsJson(card, "color_identity"),
+            Cmc = TryGetIntFromNumber(card, "cmc"),
+            ScryfallId = TryGetString(card, "id"),
+            // A reversible card carries its Oracle id on the faces.
+            OracleId = TryGetString(card, "oracle_id")
+                       ?? (faces is [var first, ..] ? TryGetString(first, "oracle_id") : null),
+            Layout = TryGetString(card, "layout"),
+            Keywords = TryGetStringList(card, "keywords") ?? [],
+            Legality = modern,
+            Faces = faces is { Count: > 1 } ? faces.Select(ProjectFace).ToList() : null,
+        };
+
+        return new ExportRow(row, new Printing(
+            Set: TryGetString(card, "set"),
+            Released: TryGetString(card, "released_at") ?? "",
+            Digital: IsTrue(card, "digital"),
+            SetRank: SetRank(TryGetString(card, "set_type"))));
     }
+
+    private static CardEntityFace ProjectFace(JsonElement face) => new(
+        Name: TryGetString(face, "name") ?? "",
+        ManaCost: TryGetString(face, "mana_cost") is { Length: > 0 } cost ? cost : null,
+        TypeLine: TryGetString(face, "type_line"),
+        OracleText: TryGetString(face, "oracle_text"),
+        Power: TryGetString(face, "power"),
+        Toughness: TryGetString(face, "toughness"),
+        Loyalty: TryGetIntFromMaybeString(face, "loyalty"),
+        Colors: TryGetStringList(face, "colors"));
+
+    /// <summary>How well a set names a release: a core set, expansion,
+    /// masters or draft set, then another product, then a promo set.</summary>
+    private static int SetRank(string? setType) => setType switch
+    {
+        "core" or "expansion" or "masters" or "draft_innovation" => 0,
+        "promo" => 2,
+        _ => 1,
+    };
+
+    private static bool IsTrue(JsonElement el, string prop) =>
+        el.TryGetProperty(prop, out var v) && v.ValueKind == JsonValueKind.True;
 
     private static string? TryGetString(JsonElement el, string prop) =>
         el.TryGetProperty(prop, out var v) && v.ValueKind == JsonValueKind.String
@@ -493,7 +714,7 @@ public static class ExportModernCardsCommand
         };
     }
 
-    private static string? TryGetStringArrayAsJson(JsonElement el, string prop)
+    private static List<string>? TryGetStringList(JsonElement el, string prop)
     {
         if (!el.TryGetProperty(prop, out var v)
             || v.ValueKind != JsonValueKind.Array) return null;
@@ -501,8 +722,11 @@ public static class ExportModernCardsCommand
         foreach (var item in v.EnumerateArray())
             if (item.ValueKind == JsonValueKind.String)
                 items.Add(item.GetString()!);
-        return JsonSerializer.Serialize(items);
+        return items;
     }
+
+    private static string? TryGetStringArrayAsJson(JsonElement el, string prop) =>
+        TryGetStringList(el, prop) is { } items ? JsonSerializer.Serialize(items) : null;
 
     /// <summary>Newer release date wins. Empty / missing dates lose to any
     /// dated row; otherwise lexicographic ISO compare is correct.</summary>
@@ -516,60 +740,12 @@ public static class ExportModernCardsCommand
     // ----- implemented-name registry -----
 
     /// <summary>The set of printed names backed by a <c>[CardName]</c>
-    /// factory (plus the inline basic-land + vanilla fallbacks). Delegates
-    /// to <see cref="ImplementedCardNames"/> in <c>Majik.Core</c> — the
-    /// single source of truth shared with the runtime
-    /// <see cref="EmbeddedCardRepository"/>, which derives the same flag at
-    /// load time. The exported seed keeps a stored <c>isImplemented</c>
-    /// column for human inspection, but it is no longer authoritative:
-    /// adding a factory flips the runtime flag without regenerating the
-    /// gzipped seed.</summary>
+    /// factory (plus the inline basic-land + vanilla fallbacks):
+    /// <see cref="ImplementedCardNames"/>, from which the runtime
+    /// <see cref="EmbeddedCardRepository"/> computes its flag. The seed does
+    /// not store it.</summary>
     internal static HashSet<string> LoadImplementedNames() =>
         ImplementedCardNames.All.ToHashSet(StringComparer.Ordinal);
-
-    // ----- output -----
-
-    private static readonly JsonSerializerOptions WriteOptions = new()
-    {
-        WriteIndented = false,
-        // Match the camelCase the embedded loader accepts (it is
-        // case-insensitive, but emitting camelCase keeps the seed's wire
-        // shape readable + close to Scryfall's own field names).
-        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-    };
-
-    private static EmbeddedCardRepository LoadRepoFromFile(string gzipPath)
-    {
-        // Reuse EmbeddedCardRepository's internal loader-delegate ctor so
-        // verification exercises the same deserialization path production
-        // takes. Reflection here is the cheapest way to avoid widening the
-        // public surface for a one-shot CLI verification step.
-        var ctor = typeof(EmbeddedCardRepository).GetConstructor(
-            BindingFlags.NonPublic | BindingFlags.Instance,
-            new[]
-            {
-                typeof(Func<IReadOnlyList<CardEntity>>),
-                typeof(EmbeddedCardRepository).GetNestedType(
-                    "ILogSink", BindingFlags.NonPublic)!,
-            })
-            ?? throw new InvalidOperationException(
-                "EmbeddedCardRepository internal ctor signature changed; " +
-                "update ExportModernCardsCommand.LoadRepoFromFile.");
-
-        IReadOnlyList<CardEntity> Load()
-        {
-            using var fs = File.OpenRead(gzipPath);
-            using var gz = new GZipStream(fs, CompressionMode.Decompress);
-            var rows = JsonSerializer.Deserialize<List<EmbeddedRow>>(
-                gz,
-                new JsonSerializerOptions { PropertyNameCaseInsensitive = true })
-                ?? throw new InvalidOperationException("seed deserialized to null");
-            return rows.Select(r => r.ToEntity()).ToList();
-        }
-
-        return (EmbeddedCardRepository)ctor.Invoke(
-            new object?[] { (Func<IReadOnlyList<CardEntity>>)Load, null });
-    }
 
     private static string Truncate(string? s, int max)
     {
@@ -579,92 +755,102 @@ public static class ExportModernCardsCommand
 
     public static string HelpText =>
         """
-        export-modern-cards <scryfall-all-cards.json> [output-path]
+        export-modern-cards <scryfall-bulk-file> [output-path]
+            [--diff <old-seed.json.gz>] [--report <path>]
+            [--banned keep|all|drop] [--fields-only <seed.json.gz>]
 
-          Stream-parses the Scryfall bulk export, keeps printings with
-          legalities.modern in {legal, restricted}, dedupes by card name
-          (preferring the printing with the highest released_at), marks
-          rows backed by a [CardName] factory as isImplemented = true,
-          and writes Majik.Core/CardData/Embedded/modern-cards.json.gz
-          (or the supplied output-path) in the schema consumed by
-          EmbeddedCardRepository.
+          Stream-parses a Scryfall bulk card export (JSON Lines or a JSON
+          array, gzipped or not), keeps printings with legalities.modern in
+          {legal, restricted, banned}, dedupes by card name (preferring the
+          printing with the highest released_at), and writes
+          Majik.Core/CardData/Embedded/modern-cards.json.gz (or the supplied
+          output-path) in the schema consumed by EmbeddedCardRepository.
+
+          --diff    also write <report>.md and <report>.tsv: cards added (by
+                    first set) and removed, changed text, type line, cost,
+                    power, toughness, loyalty, layout and legality. Cards
+                    are matched by Oracle id. <report> is seed-diff by default.
+          --banned  which banned cards get a row. keep (default): those the
+                    previous seed has (the --diff seed, else the file at
+                    output-path). all: every one. drop: none.
+          --fields-only
+                    keep that seed's cards and printed fields as they are and
+                    take only oracleId, sets, release date, layout, keywords,
+                    legality and faces from the bulk file.
 
           After writing, the seed is round-tripped through
-          EmbeddedCardRepository and sanity-checked (Lightning Bolt,
-          Forest, Mountain present; implemented count matches). Exits 1
-          on any verification failure.
+          EmbeddedCardRepository and sanity-checked (Lightning Bolt, Forest,
+          Mountain present). Exits 1 on any verification failure.
 
-          Workflow:
-            curl -o /tmp/scryfall.json \
-              $(curl -s https://api.scryfall.com/bulk-data \
-                | jq -r '.data[] | select(.type=="all_cards") | .download_uri')
-            dotnet run --project Majik.Console -- export-modern-cards /tmp/scryfall.json
-            git add Majik.Core/CardData/Embedded/modern-cards.json.gz
+          Workflow (the bulk file stays outside the repository; send a
+          generic User-Agent):
+            uri=$(curl -s -A card-data-fetch/1.0 -H 'Accept: application/json' \
+              https://api.scryfall.com/bulk-data \
+              | jq -r '.data[] | select(.type=="default_cards") | .jsonl_download_uri')
+            curl -A card-data-fetch/1.0 -o /tmp/scryfall.jsonl.gz "$uri"
+            seed=Majik.Core/CardData/Embedded/modern-cards.json.gz
+            dotnet run --project Majik.Console -- export-modern-cards \
+              /tmp/scryfall.jsonl.gz --diff $seed --report /tmp/seed-diff
+            git add $seed
         """;
 
     // ----- internal record shapes -----
 
-    internal sealed record ExportRow(
-        string Name,
-        string? ManaCost,
-        string? TypeLine,
-        string? OracleText,
-        string? Power,
-        string? Toughness,
-        int? Loyalty,
-        string? Colors,
-        string? ColorIdentity,
-        int? Cmc,
-        string? ScryfallId,
-        string ReleasedAt)
-    {
-        public EmbeddedRow ToEmbeddedRow(bool isImplemented) => new(
-            Name: Name,
-            ManaCost: ManaCost,
-            TypeLine: TypeLine,
-            OracleText: OracleText,
-            Power: Power,
-            Toughness: Toughness,
-            Loyalty: Loyalty,
-            Colors: Colors,
-            ColorIdentity: ColorIdentity,
-            Cmc: Cmc,
-            IsImplemented: isImplemented,
-            ScryfallId: ScryfallId);
-    }
+    /// <summary>One printing from the bulk file: the row it would make, and
+    /// what its set history needs.</summary>
+    internal sealed record ExportRow(CardSeedRow Card, Printing Printing);
 
-    /// <summary>Wire shape mirroring <c>EmbeddedCardRepository.EmbeddedRow</c>
-    /// (which is private). Field order + names must match the loader's
-    /// case-insensitive deserialization there.</summary>
-    internal sealed record EmbeddedRow(
-        string Name,
-        string? ManaCost,
-        string? TypeLine,
-        string? OracleText,
-        string? Power,
-        string? Toughness,
-        int? Loyalty,
-        string? Colors,
-        string? ColorIdentity,
-        int? Cmc,
-        bool IsImplemented,
-        string? ScryfallId)
+    internal sealed record Printing(string? Set, string Released, bool Digital, int SetRank);
+
+    private sealed class ScryfallPool
     {
-        public CardEntity ToEntity() => new()
+        public Dictionary<string, ExportRow> ByName { get; } = new(StringComparer.Ordinal);
+
+        /// <summary>Only the printings <c>--fields-only</c> asks for.</summary>
+        public Dictionary<string, ExportRow> ById { get; } = new(StringComparer.Ordinal);
+
+        private readonly Dictionary<string, (Printing First, Printing Latest)> _history =
+            new(StringComparer.Ordinal);
+
+        public void AddPrinting(ExportRow row)
         {
-            ScryfallId = ScryfallId ?? "",
-            Name = Name,
-            ManaCost = string.IsNullOrEmpty(ManaCost) ? null : ManaCost,
-            Cmc = Cmc,
-            TypeLine = TypeLine ?? "",
-            OracleText = OracleText,
-            Power = Power,
-            Toughness = Toughness,
-            Loyalty = Loyalty,
-            Colors = string.IsNullOrEmpty(Colors) ? "[]" : Colors,
-            ColorIdentity = string.IsNullOrEmpty(ColorIdentity) ? "[]" : ColorIdentity,
-            IsImplemented = IsImplemented,
-        };
+            var p = row.Printing;
+            if (row.Card.OracleId is not { } id || p.Set is null || p.Released.Length == 0) return;
+            if (!_history.TryGetValue(id, out var h))
+            {
+                _history[id] = (p, p);
+                return;
+            }
+            _history[id] = (
+                Compare(p, h.First, newestWins: false) < 0 ? p : h.First,
+                Compare(p, h.Latest, newestWins: true) < 0 ? p : h.Latest);
+        }
+
+        public CardSeedRow WithHistory(CardSeedRow row) =>
+            row.OracleId is { } id && _history.TryGetValue(id, out var h)
+                ? row with
+                {
+                    FirstSet = h.First.Set,
+                    FirstReleased = h.First.Released,
+                    LatestSet = h.Latest.Set,
+                }
+                : row;
+
+        // Negative when a is the better choice. The first printing goes by set
+        // rank and then date, the latest by date and then rank. The set code
+        // last, so the result does not depend on the order of the file.
+        private static int Compare(Printing a, Printing b, bool newestWins)
+        {
+            int c = a.Digital.CompareTo(b.Digital);
+            if (c != 0) return c;
+            int byRank = a.SetRank.CompareTo(b.SetRank);
+            int byDate = newestWins
+                ? string.CompareOrdinal(b.Released, a.Released)
+                : string.CompareOrdinal(a.Released, b.Released);
+            var (major, minor) = newestWins ? (byDate, byRank) : (byRank, byDate);
+            if (major != 0) return major;
+            return minor != 0 ? minor : string.CompareOrdinal(a.Set, b.Set);
+        }
     }
 
     internal sealed class ExportStats

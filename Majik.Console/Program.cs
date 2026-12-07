@@ -38,13 +38,7 @@ class Program
         if (args.Length > 0 &&
             args[0].Equals("export-modern-cards", StringComparison.OrdinalIgnoreCase))
         {
-            if (args.Length < 2)
-            {
-                System.Console.WriteLine(ExportModernCardsCommand.HelpText);
-                return 1;
-            }
-            var output = args.Length >= 3 ? args[2] : null;
-            return await ExportModernCardsCommand.RunAsync(args[1], output);
+            return await ExportModernCardsCommand.RunAsync(args[1..]);
         }
 
         if (args.Length > 0 &&
@@ -60,7 +54,7 @@ class Program
         }
 
         System.Console.WriteLine("Usage:");
-        System.Console.WriteLine("  Majik.Console export-modern-cards <scryfall-all-cards.json> [output-path]");
+        System.Console.WriteLine("  Majik.Console export-modern-cards <scryfall-bulk-file> [output-path] [--diff <old-seed>]");
         System.Console.WriteLine("  Majik.Console tune-bot-weights <archetype> [--games N] [--rounds R] [--strategy heuristic|mcts] [--step V] [--bad-start]");
         System.Console.WriteLine("  Majik.Console probe panel|<headName> [--n N] [--out DIR] [--concurrency C]");
         System.Console.WriteLine();
