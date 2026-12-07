@@ -344,6 +344,84 @@ public sealed class CastingRestrictionsInAGameTests
         boltOffered.Should().Be(piece == "Ethersworn Canonist");
     }
 
+    /// <summary>The count is the whole turn's: a spell cast before the Canonist
+    /// entered counts (the Canonist itself, an artifact spell, does not).</summary>
+    [Fact]
+    public async Task EtherswornCanonist_CountsASpellCastEarlierThisTurn_BeforeItEntered()
+    {
+        var t = LiveTable.Create(
+            new Seat(Hand: ["Ethersworn Canonist", "Shock", "Lightning Bolt"], Battlefield: AliceLands),
+            new Seat(Battlefield: BobLands));
+        var canonist = t.In(t.Alice, ZoneType.Hand, "Ethersworn Canonist");
+        var shock = t.In(t.Alice, ZoneType.Hand, "Shock");
+        var bolt = t.In(t.Alice, ZoneType.Hand, "Lightning Bolt");
+        bool? boltOffered = null;
+
+        await t.RunAsync(p =>
+        {
+            if (t.StackCount > 0 || !t.AliceTurn || !t.IsMain) return null;
+            if (shock.Zone == ZoneType.Hand) return LiveTable.Cast(shock);
+            if (canonist.Zone == ZoneType.Hand) return LiveTable.Cast(canonist);
+            boltOffered ??= p.LegalActions!.CastableCardIds.Contains(bolt.InstanceId);
+            return null;
+        });
+
+        t.Problems.Should().BeEmpty();
+        canonist.Zone.Should().Be(ZoneType.Battlefield);
+        boltOffered.Should().BeFalse("Shock was her nonartifact spell this turn");
+    }
+
+    // ── Grafdigger's Cage: the other line; Drannith: exile ──────────────
+
+    [Fact]
+    public async Task GrafdiggersCage_ACreatureCardInAGraveyardDoesNotEnterTheBattlefield()
+    {
+        var t = LiveTable.Create(
+            new Seat(Hand: ["Grafdigger's Cage", "Persist"], Battlefield: [.. AliceLands, "Swamp"], Graveyard: ["Craw Wurm"]),
+            new Seat());
+        var cage = t.In(t.Alice, ZoneType.Hand, "Grafdigger's Cage");
+        var persist = t.In(t.Alice, ZoneType.Hand, "Persist");
+        var wurm = t.In(t.Alice, ZoneType.Graveyard, "Craw Wurm");
+        t.PreferTargets.Add(wurm.InstanceId);
+
+        await t.RunAsync(t.InMain(() => LiveTable.Cast(cage), () => LiveTable.Cast(persist)));
+
+        t.Problems.Should().BeEmpty();
+        cage.Zone.Should().Be(ZoneType.Battlefield);
+        persist.Zone.Should().Be(ZoneType.Graveyard, "Persist was cast and resolved");
+        wurm.Zone.Should().Be(ZoneType.Graveyard, "it can't enter the battlefield");
+    }
+
+    [Theory]
+    [InlineData("Drannith Magistrate", false)]
+    [InlineData("Memnite", true)] // no restriction: the creature is offered
+    public async Task DrannithMagistrate_StopsTheCreatureCastOfAnAdventureFromExile(string piece, bool offered)
+    {
+        var t = LiveTable.Create(
+            new Seat(Hand: [piece], Battlefield: AliceLands),
+            new Seat(Hand: ["Bonecrusher Giant"], Battlefield: BobLands));
+        var card = t.In(t.Alice, ZoneType.Hand, piece);
+        var giant = t.In(t.Bob, ZoneType.Hand, "Bonecrusher Giant");
+        t.PreferTargets.Add(t.Alice.Id);
+        var sent = false;
+        bool? after = null;
+
+        await t.RunAsync(t.InMain(() => LiveTable.Cast(card)), p =>
+        {
+            if (t.AliceTurn || !t.IsMain || t.StackCount > 0) return null;
+            if (!sent) { sent = true; return new CastSpellCommand(giant.InstanceId, Array.Empty<Guid>(), null, null, "adventure"); }
+            if (giant.Zone == ZoneType.Exile)
+            {
+                after ??= p.LegalActions!.CastableCardIds.Contains(giant.InstanceId)
+                    || (p.LegalActions.CastOptions ?? []).Any(o => o.CardInstanceId == giant.InstanceId);
+            }
+            return null;
+        }, maxTurns: 2);
+
+        t.Problems.Should().BeEmpty();
+        after.Should().Be(offered, "casting it from exile is not casting from hand");
+    }
+
     // ── Voice of Victory ────────────────────────────────────────────────
 
     [Fact]
