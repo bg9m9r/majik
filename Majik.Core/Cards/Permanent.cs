@@ -936,17 +936,17 @@ public class Permanent : Card
 
     /// <summary>
     /// CR 606.4 — add <paramref name="amount"/> loyalty counters as a loyalty
-    /// cost (a "+N" ability; not an effect, so no replacement of an effect's
-    /// placement applies). An effect that puts loyalty counters on a permanent
-    /// uses <see cref="Services.CountersService"/>. Returns <c>false</c> when
-    /// this permanent is not a planeswalker.
+    /// cost (a "+N" ability). A cost is not an effect (CR 614.16), but the
+    /// other counter replacements still apply. An effect that puts loyalty
+    /// counters on a permanent uses <see cref="Services.CountersService"/>.
+    /// Returns <c>false</c> when this permanent is not a planeswalker.
     /// </summary>
     public bool AddTransientLoyalty(int amount)
     {
         if (amount < 0)
             throw new ArgumentException("Loyalty addition cannot be negative", nameof(amount));
         if (PrintedLoyalty is null) return false;
-        Counters.Add(CounterType.Loyalty, amount);
+        Services.CountersService.Add(this, CounterType.Loyalty, amount, replacements: null, byEffect: false);
         return true;
     }
 

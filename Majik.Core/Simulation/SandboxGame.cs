@@ -157,17 +157,26 @@ public sealed class SandboxGame
         ClonedGame? clonedRef = null;
         IReadOnlyList<Player> ClonedPlayers() => clonedRef?.Players ?? [];
         continuousEffects.PlayersProvider = ClonedPlayers;
-        var services = new Majik.Core.CardData.GameServices(continuousEffects, replacements, triggers, bus, zones, stack,
-            () => ClonedPlayers().ToList());
+        var resolver = new StackResolver(bus, zones, sba);
+        // One attack-restriction registry per copy, as a live game has: the one
+        // its services carry, which the copied behaviour is bound to.
+        var attackRestrictions = new AttackRestrictionRegistry();
+        var combatFlow = new CombatFlow(bus, sba, replacements, attackRestrictions: attackRestrictions,
+            effects: continuousEffects);
+        var landDropTracker = new LandDropTracker();
+        var services = new GameServices(continuousEffects, replacements, triggers, bus, zones, stack,
+            () => ClonedPlayers().ToList(), attackRestrictions, sba, resolver, combatFlow, landDropTracker,
+            new ControlPlayerRegistry(), new ExtraTurnQueue(), cardRepo);
 
         // --- Clone -----------------------------------------------------------
         var cloned = GameStateCloner.Clone(livePlayers, liveStack, liveTurnState, new SimServices(services, sba));
         clonedRef = cloned;
 
-        // #4001 — the sandbox's players are seated in the sandbox's services
-        // (one GameServices per game), so an effect resolving here reads them
-        // (ResolvingGame), never the live game's.
-        foreach (var clonePlayer in cloned.Players) clonePlayer.AttachGame(services);
+        // #4001 — the sandbox is its own Game and seats its players, so an
+        // effect resolving here reads its services (ResolvingGame), never the
+        // live game's.
+        services.SeatPriority(new PriorityManager(cloned.Players.ToList(), stack, bus, triggers));
+        var game = new Majik.Core.Game.Game(cloned.Players, services, new GameOptions());
         // The live game's life-gain replacements ("players can't gain life"
         // from a permanent, "your opponents can't gain life this turn") hold in
         // the copy too: the copy's permanents don't make their own (their
@@ -176,13 +185,6 @@ public sealed class SandboxGame
         if (livePlayers.Select(p => p.Replacements).FirstOrDefault(b => b is not null) is { } liveBus)
             foreach (var effect in liveBus.Registered<LifeGainIntent>())
                 replacements.Register(effect);
-
-        var resolver = new StackResolver(bus, zones, sba);
-        var priority = new PriorityManager(cloned.Players.ToList(), stack, bus, triggers);
-        // One attack-restriction registry per copy, as GameFacade has: the one
-        // its services carry, which the copied behaviour is bound to.
-        var combatFlow = new CombatFlow(bus, sba, replacements, attackRestrictions: services.AttackRestrictions,
-            effects: continuousEffects);
 
         // Build agent map keyed on the CLONED players.
         var agents = new Dictionary<Player, IPlayerAgent>(cloned.Players.Count);
@@ -195,7 +197,6 @@ public sealed class SandboxGame
         // per-seat drops already used in the resumed (snapshot) turn, keyed by
         // stable Player.Id onto the CLONED players. Default (null) = fresh
         // tally, byte-identical to before.
-        var landDropTracker = new LandDropTracker();
         if (landDropsUsed != null)
         {
             foreach (var clonePlayer in cloned.Players)
@@ -207,28 +208,8 @@ public sealed class SandboxGame
             }
         }
 
-        // --- GameDriver (mirrors GameFacade's game-driver construction block) ------
-        var driver = new GameDriver(
-            players: cloned.Players,
-            agents: agents,
-            stack: stack,
-            zoneService: zones,
-            triggerManager: triggers,
-            stackResolver: resolver,
-            stateBasedActions: sba,
-            priorityManager: priority,
-            combatFlow: combatFlow,
-            rng: rng,
-            eventBus: bus,
-            // Cast-time spell-definition resolver — same shared factory
-            // GameFacade.BuildSpellDefinitionResolver delegates to, built over
-            // the SANDBOX's own subsystems so bound definitions register
-            // their effects against this sandbox, never the live game.
-            // Null cardRepo → null resolver → pre-existing rotate-in-hand
-            // behaviour for instants/sorceries.
-            spellDefinitionResolver: Majik.Core.CardData.SpellDefinitionResolverFactory.Create(cardRepo, services),
-            continuousEffects: continuousEffects,
-            landDropTracker: landDropTracker);
+        // --- GameDriver, on the copy's own services --------------------------
+        var driver = new GameDriver(game, turnOrder: cloned.Players, agents: agents, rng: rng);
 
         return new SandboxGame(bus, driver, cloned, landDropTracker) { Services = new SimServices(services, sba) };
     }

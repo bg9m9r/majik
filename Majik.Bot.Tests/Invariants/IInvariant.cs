@@ -1,5 +1,6 @@
 using Majik.Core.Api;
 using Majik.Core.Cards;
+using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.StateMachine;
@@ -115,7 +116,8 @@ public sealed class TakenAction
 /// <summary>What an invariant may read at a check point.</summary>
 public sealed class InvariantContext
 {
-    public required GameFacade Facade { get; init; }
+    /// <summary>The game's own services.</summary>
+    public required GameServices Services { get; init; }
     public required IReadOnlyList<Player> Players { get; init; }
 
     /// <summary>The cards each game started with (deck and sideboard), by

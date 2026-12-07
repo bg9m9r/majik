@@ -12,16 +12,11 @@ namespace Majik.Core.Costs;
 /// permanent (e.g. Devoted Druid's "Put a -1/-1 counter on Devoted
 /// Druid: Untap Devoted Druid", charge-counter pump abilities).
 ///
-/// CR 614.1 — counter placement caused by costs (CR 118.3) IS still a
-/// "counter would be put on" event for replacement-effect purposes
-/// (rulings on Vizier of Remedies + Devoted Druid confirm Vizier
-/// replaces the cost-side -1/-1 counter). When a
-/// <see cref="ReplacementBus"/> is supplied, the placement routes
-/// through <see cref="CountersService.Add"/> so Vizier of Remedies /
-/// Hardened Scales / Doubling Season can rewrite or cancel the cost
-/// payload. When no bus is supplied the placement falls through to a
-/// direct <see cref="Permanent.Counters"/> add — same posture as the
-/// legacy direct-add factories.
+/// CR 614.1a — counters put on as a cost are still "would be put on", so
+/// Vizier of Remedies or Hardened Scales changes how many, and the cost is
+/// paid whatever that leaves. A cost is not an effect, so Doubling Season
+/// does not (CR 614.16). While counters can't be put on the source
+/// (Solemnity) the cost can't be paid (<see cref="CountersService.CanPut"/>).
 ///
 /// Implements <see cref="ICost"/> so it can be attached directly to an
 /// <see cref="Majik.Core.Abilities.ActivatedAbility"/> alongside mana /
@@ -66,23 +61,16 @@ public sealed class AddCounterCost : ICost, IRebindableCost
             : $"Put {Amount} {CounterType.Name} counters on {_source.Name}";
 
     /// <summary>
-    /// Counter-placement costs are always payable on the source. The
+    /// Payable unless counters of this kind can't be put on the source. The
     /// permanent's zone is NOT gated here — callers (ActionValidator,
     /// AbilityActivator) already gate activation on the source being on
     /// the battlefield via <see cref="Majik.Core.Abilities.ActivatedAbility"/>'s
     /// active-zones plumbing.
     /// </summary>
-    public bool CanPay(Player player) => true;
+    public bool CanPay(Player player) => CountersService.CanPut(_source, CounterType, _replacements);
 
     public void Pay(Player player)
     {
-        if (_replacements != null)
-        {
-            CountersService.Add(_source, CounterType, Amount, _replacements);
-        }
-        else
-        {
-            _source.Counters.Add(CounterType, Amount);
-        }
+        CountersService.Add(_source, CounterType, Amount, _replacements, byEffect: false);
     }
 }

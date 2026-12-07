@@ -52,7 +52,11 @@ public sealed class TurnDriver
     private AdditionalCombatQueue _additionalCombats
         => AdditionalCombatRegistryProvider.Current;
     private StepStateType _currentPhase;
+    // True from SetPhase until that step or phase ends (EndStep).
+    private bool _stepInProgress;
     private int _currentTurnNumber;
+    // The running turn's token, for the one prompt raised from synchronous code.
+    private CancellationToken _turnCancellation;
 
     // CR 505 — the phase value itself distinguishes PreCombatMain from
     // PostCombatMain (Slice 3), so phase/step labels are unambiguous. We
@@ -141,6 +145,9 @@ public sealed class TurnDriver
         // (GameDriver); a unit harness without one falls back to the zone
         // service's, so the driver never holds a second, disconnected bus.
         _replacements = replacements ?? zoneService?.Replacements;
+        // CR 616.1 — a simulated copy has its own bus, so its choices reach
+        // only its own agents.
+        if (_replacements is not null) _replacements.OrderChooser = ChooseReplacementOrder;
         // CR 305.2 — PriorityLoop requires a non-null LandDropTracker. Callers
         // that don't supply one get a fresh per-driver instance; the rule is
         // enforced uniformly regardless.
@@ -166,6 +173,17 @@ public sealed class TurnDriver
         _eventBus?.Subscribe<CardCycledEvent>(OnCardCycled);
         _eventBus?.Subscribe<Majik.Core.Domain.DomainEvents.AttackersDeclaredEvent>(OnAttackersDeclared);
     }
+
+    // CR 616.1 — counters are put from synchronous code (effects, costs,
+    // damage), so the engine's thread waits here for the answer.
+    private int ChooseReplacementOrder(Player affected, IReadOnlyList<string> orders) =>
+        _agents.TryGetValue(affected, out var agent)
+            ? agent.ChooseReplacementOrderAsync(
+                    new GameContext(affected, _players, _activePlayerForStepEvents ?? affected,
+                        _currentTurnNumber, _currentPhase, _stack),
+                    orders, _turnCancellation)
+                .GetAwaiter().GetResult()
+            : 0;
 
     // -----------------------------------------------------------------
     // TurnState event handlers
@@ -327,6 +345,7 @@ public sealed class TurnDriver
         if (activePlayer == null) throw new ArgumentNullException(nameof(activePlayer));
 
         _currentTurnNumber = turnNumber;
+        _turnCancellation = ct;
         _activePlayerForStepEvents = activePlayer;
 
         // CR 720.1 — if another player was granted control of this turn's
@@ -405,6 +424,7 @@ public sealed class TurnDriver
     internal async Task RunTurnFromPhaseAsync(Player activePlayer, int turnNumber, PhaseStateType resumePhase, CancellationToken ct = default, Majik.Core.Combat.CombatResumeState? combatResume = null)
     {
         _currentTurnNumber = turnNumber;
+        _turnCancellation = ct;
         _activePlayerForStepEvents = activePlayer;
         Majik.Core.Rules.CastingRestrictions.SetActivePlayer(activePlayer);
         var defender = _players.First(p => !ReferenceEquals(p, activePlayer));
@@ -509,61 +529,26 @@ public sealed class TurnDriver
     }
 
     /// <summary>
-    /// Full combat phase (CR 506-511): BeginningOfCombat priority → DeclareAttackers →
-    /// additional-combats drain loop → EndOfCombat.
-    /// Preserves: additional combat queue drain, per-combat EndOfCombat step.
+    /// The turn's combat phase (CR 506-511) and every additional combat phase
+    /// granted during it.
     /// </summary>
     private async Task RunCombatPhaseAsync(Player activePlayer, Player defender, CancellationToken ct)
     {
-        // Combat (CR 506-511).
-        SetTurnState(PhaseStateType.Combat);
-        // CR 508.1 — reset the per-combat attacker tally so current-combat X
-        // effects (Raffine, Scheming Seer) count THIS combat's attackers, not
-        // the turn sum (matters on extra-combat turns).
-        TurnState.BeginCombat();
-        SetPhase(StepStateType.BeginningOfCombat);
-        await PriorityRound(activePlayer, ct);
-
-        // CR 104.1 / 104.2a — a beginning-of-combat window can end the game
-        // (instant-speed burn). Don't declare attackers in a finished game.
+        await RunOneCombatPhaseAsync(activePlayer, defender, ct);
+        // CR 104.1 / 104.2a — combat is the most common game-ender;
+        // GameDriver finalizes the result from the survivor count.
         if (GameIsOver()) return;
-
-        SetPhase(StepStateType.DeclareAttackers);
-        await RunCombat(activePlayer, defender, ct);
-
-        // CR 104.1 / 104.2a — combat damage is the most common game-ender.
-        // Skip the additional-combat drain + end-of-combat step machinery
-        // when the defender (or attacker, via Eidolon-style triggers) has
-        // lost; GameDriver finalizes the result from the survivor count.
-        if (GameIsOver()) return;
-
-        // CR 511 — every combat phase has its own end of combat step, so "at"
-        // and "until end of combat" happen in the combat that made them, with
-        // an additional one still to come.
-        await RunEndOfCombatStepAsync(activePlayer, ct);
 
         // CR 506.4 / CR 505.1b — additional combat phases drain the queue.
-        // Each grant re-enters the full combat sequence; grants created by
-        // "additional combat phase followed by an additional main phase"
-        // effects (Relentless Assault, World at War) ALSO insert an extra
-        // postcombat main phase before the next grant / the turn's real
-        // postcombat main. Combat-only grants (Combat Celebrant, Fear of
-        // Missing Out) do not.
+        // Each grant is a full combat phase; grants created by "additional
+        // combat phase followed by an additional main phase" effects
+        // (Relentless Assault, World at War) ALSO insert an extra postcombat
+        // main phase before the next grant / the turn's real postcombat main.
+        // Combat-only grants (Combat Celebrant, Fear of Missing Out) do not.
         while (_additionalCombats.TryConsume(out var followedByMainPhase))
         {
-            SetTurnState(PhaseStateType.Combat);
-            // CR 508.1 — reset the per-combat attacker tally for THIS extra
-            // combat so current-combat X effects don't carry over the prior
-            // combat's attackers.
-            TurnState.BeginCombat();
-            SetPhase(StepStateType.BeginningOfCombat);
-            await PriorityRound(activePlayer, ct);
-            if (GameIsOver()) return; // CR 104.1 — same halt as the first combat
-            SetPhase(StepStateType.DeclareAttackers);
-            await RunCombat(activePlayer, defender, ct);
-            if (GameIsOver()) return; // CR 104.1 — extra combat ended the game
-
-            await RunEndOfCombatStepAsync(activePlayer, ct);
+            await RunOneCombatPhaseAsync(activePlayer, defender, ct);
+            if (GameIsOver()) return;
 
             if (followedByMainPhase)
             {
@@ -574,10 +559,39 @@ public sealed class TurnDriver
                 SetTurnState(PhaseStateType.PostCombatMain);
                 SetPhase(StepStateType.PostCombatMain);
                 await PriorityRound(activePlayer, ct);
+                if (GameIsOver()) return;
             }
         }
         // Per-turn reset so the queue doesn't bleed into the next turn.
         _additionalCombats.Reset();
+    }
+
+    /// <summary>
+    /// One combat phase (CR 506.1): beginning of combat, declare attackers,
+    /// (declare blockers, combat damage,) end of combat. Stops where the game
+    /// ends (CR 104.1).
+    /// </summary>
+    private async Task RunOneCombatPhaseAsync(Player activePlayer, Player defender, CancellationToken ct)
+    {
+        SetTurnState(PhaseStateType.Combat);
+        // CR 508.1 — reset the per-combat attacker tally so current-combat X
+        // effects (Raffine, Scheming Seer) count THIS combat's attackers, not
+        // the turn sum (matters on extra-combat turns).
+        TurnState.BeginCombat();
+        SetPhase(StepStateType.BeginningOfCombat);
+        await PriorityRound(activePlayer, ct);
+
+        // A beginning-of-combat window can end the game (instant-speed burn).
+        if (GameIsOver()) return;
+
+        SetPhase(StepStateType.DeclareAttackers);
+        await RunCombat(activePlayer, defender, ct);
+        if (GameIsOver()) return;
+
+        // CR 511 — every combat phase has its own end of combat step, so "at"
+        // and "until end of combat" happen in the combat that made them, with
+        // an additional one still to come.
+        await RunEndOfCombatStepAsync(activePlayer, ct);
     }
 
     /// <summary>
@@ -597,14 +611,12 @@ public sealed class TurnDriver
     /// Sim-only (root block search): enter combat PAST the declaration with a
     /// rebound attack plan. The declaration half already ran LIVE before the
     /// clone (attackers tapped, CR 508.1f triggers fired, the declare-attackers
-    /// priority round completed), so this method must not re-publish
-    /// BeginningOfCombat/DeclareAttackers step events or re-run that half —
-    /// it assigns the backing phase fields directly instead of
+    /// priority round completed, the declare blockers step entered), so this
+    /// method must not re-publish those step events or re-run that half — it
+    /// assigns the backing phase fields directly instead of
     /// <see cref="SetTurnState"/>/<see cref="SetPhase"/> (which publish), then
     /// hands the plan to <see cref="CombatFlow.RunCombatFromBlocksAsync"/> with
-    /// the SAME grantStepPriority lambda <see cref="RunCombat"/> uses (the
-    /// DeclareBlockers transition inside it is a real, not-yet-happened step
-    /// and fires normally).
+    /// the same priority and step callbacks <see cref="RunCombat"/> uses.
     /// No additional-combat drain: extra-combat grants belong to the live
     /// game's queue, not the resumed clone.
     /// </summary>
@@ -613,9 +625,10 @@ public sealed class TurnDriver
     {
         // SetTurnState/SetPhase field writes WITHOUT their event publications:
         // the live game already emitted PhaseStateChangedEvent(Combat) and the
-        // BeginningOfCombat/DeclareAttackers StepStartedEvents before the clone.
+        // StepStartedEvents up to declare blockers (CR 509.1) before the clone.
         _currentTurnState = PhaseStateType.Combat;
-        _currentPhase = StepStateType.DeclareAttackers;
+        _currentPhase = StepStateType.DeclareBlockers;
+        _stepInProgress = true;
 
         var plan = combatResume.Rebind(_players);
         if (plan is null) return; // no attacker survived the clone — combat fizzles
@@ -630,18 +643,10 @@ public sealed class TurnDriver
 
         await _combatFlow.RunCombatFromBlocksAsync(
             activePlayer, defender, _agents[defender], plan, eligibleBlockers, ctx, ct,
-            // CR 509.4 — same in-step priority machinery RunCombat supplies;
-            // only the DeclareBlockers transition (a real, not-yet-happened
-            // step on this resume) actually changes the phase here.
-            grantStepPriority: (step, roundCt) =>
-            {
-                if (_currentPhase != step)
-                {
-                    SetPhase(step);
-                }
-                return PriorityRound(activePlayer, roundCt);
-            },
-            attackerAgent: _agents[activePlayer]);
+            // CR 509.4 — same in-step priority machinery RunCombat supplies.
+            grantStepPriority: (_, roundCt) => PriorityRound(activePlayer, roundCt),
+            attackerAgent: _agents[activePlayer],
+            enterStep: EnterStep);
 
         if (GameIsOver()) return;
 
@@ -649,7 +654,7 @@ public sealed class TurnDriver
         await PriorityRound(activePlayer, ct);
         if (GameIsOver()) return;
 
-        // CR 511 — end of combat step (mirrors RunCombatPhaseAsync's tail).
+        // CR 511 — end of combat step (mirrors RunOneCombatPhaseAsync's tail).
         await RunEndOfCombatStepAsync(activePlayer, ct);
     }
 
@@ -676,6 +681,7 @@ public sealed class TurnDriver
         await PriorityRound(activePlayer, ct);
 
         await RunCleanupStepsAsync(activePlayer, ct);
+        EndStep(); // the turn's last step ends with the turn
 
         // CR 502.2 / 730.2 — remember this turn's active player so the NEXT
         // turn's untap-step day/night check can read how many spells they
@@ -738,12 +744,50 @@ public sealed class TurnDriver
 
     private void SetPhase(StepStateType phase)
     {
+        EndStep();
         _currentPhase = phase;
+        _stepInProgress = true;
         // CR 500 — emit StepStartedEvent so binders for "at the beginning
         // of your upkeep / end step / draw step" triggers can fire.
         if (_activePlayerForStepEvents != null)
         {
             _eventBus?.Publish(new Majik.Core.Events.StepStartedEvent(phase, _activePlayerForStepEvents));
+        }
+    }
+
+    /// <summary>
+    /// CR 500.4, 106.4 — the step or phase in progress ends: unused mana empties
+    /// from every pool, except mana that lasts longer
+    /// (<see cref="Majik.Core.Mana.ManaDuration"/>). The one place the turn
+    /// structure empties pools: every step and every main phase is entered
+    /// through <see cref="SetPhase"/>, which ends the one before.
+    /// </summary>
+    private void EndStep()
+    {
+        if (!_stepInProgress) return;
+        _stepInProgress = false;
+
+        var ending = _currentPhase switch
+        {
+            // The combat phase ends with it (CR 511.2).
+            StepStateType.EndOfCombat => Majik.Core.Mana.ManaDuration.Combat,
+            // "Until end of turn" has ended (CR 514.2).
+            StepStateType.Cleanup => Majik.Core.Mana.ManaDuration.Turn,
+            _ => Majik.Core.Mana.ManaDuration.Step,
+        };
+        foreach (var p in _players)
+        {
+            p.EmptyManaPool(ending);
+        }
+    }
+
+    /// <summary>Enter a step combat reaches, unless already in it (SetPhase
+    /// re-emits StepStartedEvent).</summary>
+    private void EnterStep(StepStateType step)
+    {
+        if (_currentPhase != step)
+        {
+            SetPhase(step);
         }
     }
 
@@ -2004,20 +2048,10 @@ public sealed class TurnDriver
             // lets both players respond — BEFORE combat moves on. Without this,
             // attack/block triggers (Goblin Guide and every "whenever ~ attacks/
             // blocks/becomes blocked" ability) only resolved after combat damage.
-            grantStepPriority: (step, roundCt) =>
-            {
-                // Advance to the proper combat step (DeclareAttackers is already
-                // current from the caller; DeclareBlockers is a real transition)
-                // so step-aware triggers + clients see the correct step before
-                // this step's priority round. SetPhase re-emits StepStartedEvent,
-                // so only fire it on an ACTUAL step change to avoid double-firing
-                // "at the beginning of declare attackers" triggers.
-                if (_currentPhase != step)
-                {
-                    SetPhase(step);
-                }
-                return PriorityRound(attacker, roundCt);
-            });
+            grantStepPriority: (_, roundCt) => PriorityRound(attacker, roundCt),
+            // CR 509.1 / 510.1 — the declare-blockers and combat damage steps
+            // begin before their turn-based actions.
+            enterStep: EnterStep);
 
         // Priority round after combat damage (CR 510.4 — players get priority).
         await PriorityRound(attacker, ct);
@@ -2128,11 +2162,7 @@ public sealed class TurnDriver
             permanent.ClearRegenerationShields();
         }
 
-        // 3. Empty mana pools.
-        foreach (var p in _players)
-        {
-            p.EmptyManaPool();
-        }
+        // 3. Mana pools empty as the step ends (CR 500.4, EndStep).
 
         // 4. "Until end of turn" continuous effects expire (CR 514.2).
         _continuousEffects?.ExpireEndOfTurn();

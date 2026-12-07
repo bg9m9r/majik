@@ -86,7 +86,7 @@ Phases are pluggable (`Majik.Core/Game/Phases/`). The sequence supports MTG's ex
 
 The live engine is **`Majik.Core.Api.GameFacade`** → **`GameDriver`** → **`TurnDriver`**. `GameFacade.Create` builds the facade + driver; the desktop client calls it directly in-process, and the legacy server reaches it via `ServerGameFactory`/`GameRegistry`. Shared subsystems (`ZoneService`, `StateBasedActions`, `StackResolver`, `CombatManager`, `ContinuousEffectsService`, `GameStateMachine`) are composed into this path. New gameplay surfaces are coordinated through `GameFacade`/`TurnDriver`.
 
-(There is no `Game` aggregate root — an earlier `Domain.Aggregates.Game` + `PhaseManager` parallel design was vestigial and removed; the engine has only the facade/driver path above.)
+One game is one `Majik.Core.Game.Game` (players, `GameServices`, `GameOptions`), built by `GameBuilder.Build(GameSetup)`: it alone constructs the players and the services, `GameFacade` and `GameDriver` read them from the game, and every seated player reaches it through `Player.Game`. Watchers (`IGameObserver`) are given in `GameOptions.Observers`. The build order (players, services, decks, sideboards) fixes the id sequence of a replay. `SandboxGame` and `GameServices.Scratch` still compose their own (`bg9m9r/majik#4508`).
 
 ### Event bus
 

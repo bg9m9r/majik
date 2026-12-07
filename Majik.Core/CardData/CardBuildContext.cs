@@ -1,50 +1,9 @@
 using Majik.Core.Abilities;
 using Majik.Core.Effects;
-using Majik.Core.Events;
+using Majik.Core.Game;
 using Majik.Core.Players;
-using Majik.Core.Services;
 
 namespace Majik.Core.CardData;
-
-/// <summary>
-/// The live services of one game: the single bundle both the card-build path
-/// (<see cref="CardBuildContext"/>) and the cast path
-/// (<see cref="SpellTemplates.SpellBindContext.For"/>) are made from, so a
-/// card built for a game and a spell cast in it see the same services.
-/// <c>GameFacade</c> builds one per game once its subsystems exist;
-/// <c>SandboxGame</c> builds its own the same way.
-/// </summary>
-public sealed record GameServices(
-    ContinuousEffectsService Effects,
-    ReplacementBus Replacements,
-    TriggerManager Triggers,
-    IEventBus EventBus,
-    ZoneService Zones,
-    Majik.Core.Stack.Stack Stack,
-    Func<IReadOnlyList<Player>> Players)
-{
-    /// <summary>The game's attack restrictions ("can't attack you unless its
-    /// controller pays …", CR 508.1d, 508.1g): what combat reads, and what the
-    /// game installs as the ambient registry while it runs.</summary>
-    public Majik.Core.Combat.AttackRestrictionRegistry AttackRestrictions { get; init; } = new();
-
-    /// <summary>
-    /// A self-contained set of fresh services for building a card outside a
-    /// running game (the bot's determinization sampler). Nothing registered
-    /// on them reaches a live game.
-    /// </summary>
-    public static GameServices Scratch(Func<IReadOnlyList<Player>>? players = null)
-    {
-        var bus = new EventBus();
-        var replacements = new ReplacementBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var zones = new ZoneService(bus, replacements);
-        stack.ZoneService = zones;
-        var list = players ?? (() => Array.Empty<Player>());
-        var effects = new ContinuousEffectsService(bus) { PlayersProvider = () => list() };
-        return new GameServices(effects, replacements, new TriggerManager(stack, bus), bus, zones, stack, list);
-    }
-}
 
 /// <summary>
 /// What a factory receives when a live game builds its card: the owner, the

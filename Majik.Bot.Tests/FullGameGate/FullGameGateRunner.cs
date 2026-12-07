@@ -168,14 +168,18 @@ public static class FullGameGateRunner
         try
         {
             using var ids = DeterministicIdScope.Push(new DeterministicIdSource(game.Seed));
-            var facade = GameFacade.Create(
-                $"{game.DeckA}-A", $"{game.DeckB}-B",
-                Deck(game.DeckA), Deck(game.DeckB), cardRepo: Repo);
+            invariants = new InvariantMonitor();
+            var facade = GameFacade.Create(new GameSetup(
+                [
+                    new SeatSetup($"{game.DeckA}-A", Deck(game.DeckA)),
+                    new SeatSetup($"{game.DeckB}-B", Deck(game.DeckB)),
+                ],
+                Repo,
+                new GameOptions { Observers = [invariants] }));
             // As the desktop client starts a game: each seat's sideboard
             // (wishboard) is filled from its deck list.
             facade.PopulateSideboard(facade.Alice, Cards(Majik.Bot.Decks.BotDeckCatalog.GetSideboard(game.DeckA)));
             facade.PopulateSideboard(facade.Bob, Cards(Majik.Bot.Decks.BotDeckCatalog.GetSideboard(game.DeckB)));
-            invariants = new InvariantMonitor(facade);
             IPlayerAgent Seat(Majik.Core.Players.Player player, string deck, char seat) => invariants.Watch(
                 game.Chaos.Contains(seat)
                     ? new ChaosAgent(facade, player, unchecked(game.Seed * 31 + seat))

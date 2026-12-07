@@ -27,4 +27,8 @@ namespace Majik.Core.Effects;
 public sealed record PlayerCounterAddIntent(
     Player Target,
     CounterType Type,
-    int Amount);
+    int Amount) : ICounterPlacementIntent<PlayerCounterAddIntent>
+{
+    /// <inheritdoc />
+    public PlayerCounterAddIntent WithAmount(int amount) => this with { Amount = amount };
+}

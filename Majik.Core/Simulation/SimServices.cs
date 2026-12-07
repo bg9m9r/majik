@@ -3,6 +3,7 @@ using Majik.Core.CardData;
 using Majik.Core.Combat;
 using Majik.Core.Effects;
 using Majik.Core.Events;
+using Majik.Core.Game;
 using Majik.Core.Rules;
 using Majik.Core.Services;
 
