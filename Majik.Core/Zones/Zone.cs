@@ -69,6 +69,13 @@ public class Zone : IZone
     internal static bool IsFunnelled(ZoneType type) =>
         type is ZoneType.Graveyard or ZoneType.Exile or ZoneType.Battlefield or ZoneType.Library;
 
+    /// <summary><see cref="IsFunnelled(ZoneType)"/> for this card. A back-face
+    /// object exists only on the stack and the battlefield (CR 712.8a), so a
+    /// direct add of one to a hand too is the zone service's move, which puts
+    /// the double-faced card there instead.</summary>
+    internal static bool IsFunnelled(ZoneType type, Card card) =>
+        IsFunnelled(type) || (card.BackFaceOf is not null && type == ZoneType.Hand);
+
     public void AddCard(ICard card)
     {
         if (card == null)
@@ -155,8 +162,8 @@ public class Zone : IZone
     /// live.</summary>
     private bool TryFunnel(ICard card, int? index)
     {
-        if (_player is null || !IsFunnelled(Type)) return false;
-        if (card is not Card moving || moving.IsCommitting) return false;
+        if (_player is null || card is not Card moving || !IsFunnelled(Type, moving)) return false;
+        if (moving.IsCommitting) return false;
         if (moving.Zone == Type || _cards.Contains(card)) return false;
         var zones = ZoneServiceRegistry.Get(_player);
         if (zones is null) return false;
