@@ -250,7 +250,7 @@ DimirMidrange	main	Force of Despair	2	cast changes nothing	resolved with no chan
 DimirMidrange	main	Force of Negation	3	works	
 DimirMidrange	main	Gloomlake Verge	1	works	
 DimirMidrange	main	Island	2	works	
-DimirMidrange	main	Kaito, Bane of Nightmares	1	cannot be cast	not playable: Kaito, Bane of Nightmares is not implemented in full: a way to cast it is never offered (Ninjutsu, #4166).
+DimirMidrange	main	Kaito, Bane of Nightmares	1	works	
 DimirMidrange	main	Marsh Flats	2	works	
 DimirMidrange	main	Orcish Bowmasters	3	works	
 DimirMidrange	main	Polluted Delta	4	works	

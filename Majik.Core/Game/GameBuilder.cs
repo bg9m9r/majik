@@ -36,12 +36,21 @@ public static class GameBuilder
 
         var rules = setup.Options.Format.Rules();
         RequireCommanders(setup, rules);
-        var players = setup.Seats
+        // CR 806.3 — the seating: as listed, or drawn for the setup's seed.
+        // Everything below is built in seating order, so a replay of the same
+        // setup mints the same ids, and a seat's life, deck, commanders and
+        // sideboard go to the player the seat became.
+        var seats = Seating(setup);
+        var players = seats
             .Select(seat => new Player(seat.Name, seat.Life ?? rules.StartingLife)).ToArray();
         var spectator = new Player("spectator", 0);
 
         var services = ComposeServices(() => players.ToArray(), setup.Cards);
-        var game = new Game(players, services, setup.Options, setup.Clock) { Spectator = spectator };
+        var game = new Game(players, services, setup.Options, setup.Clock)
+        {
+            Spectator = spectator,
+            PlayersAsSetUp = setup.Seats.Select(seat => players[IndexOfSeat(seats, seat)]).ToArray(),
+        };
 
         // Whatever the host, the observers and the card builds register is this
         // game's.
@@ -49,14 +58,35 @@ public static class GameBuilder
         host?.Invoke(game);
         foreach (var observer in setup.Options.Observers) observer.Attach(game);
 
-        for (var i = 0; i < players.Length; i++) AddDeck(game, players[i], setup.Seats[i]);
+        for (var i = 0; i < players.Length; i++) AddDeck(game, players[i], seats[i]);
         for (var i = 0; i < players.Length; i++)
         {
-            if (setup.Seats[i].Sideboard is { } sideboard) AddToSideboard(game, players[i], sideboard);
+            if (seats[i].Sideboard is { } sideboard) AddToSideboard(game, players[i], sideboard);
         }
 
         foreach (var observer in setup.Options.Observers) observer.Built(game);
         return game;
+    }
+
+    /// <summary>CR 806.3 — the setup's seats in seating order: as listed, or
+    /// shuffled by the setup's seating seed.</summary>
+    private static IReadOnlyList<SeatSetup> Seating(GameSetup setup)
+    {
+        if (setup.SeatingSeed is not { } seed) return setup.Seats;
+        var seats = setup.Seats.ToList();
+        new Majik.Core.Random.GameRandom(seed).Shuffle(seats);
+        return seats;
+    }
+
+    /// <summary>Where the seat object <paramref name="seat"/> sits. By
+    /// reference: two seats of a setup may be equal in every field.</summary>
+    private static int IndexOfSeat(IReadOnlyList<SeatSetup> seats, SeatSetup seat)
+    {
+        for (var i = 0; i < seats.Count; i++)
+        {
+            if (ReferenceEquals(seats[i], seat)) return i;
+        }
+        throw new InvalidOperationException("The seat is not in the seating.");
     }
 
     /// <summary>
@@ -124,6 +154,9 @@ public static class GameBuilder
             ? source with
             {
                 Observers = Array.Empty<IGameObserver>(),
+                // CR 800.1 — the rules of the source game's start, whoever is
+                // in the copy.
+                StartRules = sourceGame.Start,
                 // The copy's own set: it shares no collection with its source (#4148).
                 LandsBuiltFromText = new HashSet<string>(source.LandsBuiltFromText, StringComparer.Ordinal),
             }

@@ -21,7 +21,7 @@ public static class KeywordNames
         "Shadow", "Cycling", "Echo", "Horsemanship", "Fading", "Kicker", "Multikicker",
         "Flashback", "Madness", "Fear", "Morph", "Megamorph", "Amplify", "Provoke", "Storm",
         "Affinity", "Entwine", "Modular", "Sunburst", "Bushido", "Soulshift", "Splice",
-        "Offering", "Ninjutsu", "Epic", "Convoke", "Dredge", "Transmute", "Bloodthirst",
+        "Offering", "Ninjutsu", "Commander ninjutsu", "Epic", "Convoke", "Dredge", "Transmute", "Bloodthirst",
         "Haunt", "Replicate", "Forecast", "Graft", "Recover", "Ripple", "Split second",
         "Suspend", "Vanishing", "Absorb", "Aura swap", "Delve", "Fortify", "Frenzy",
         "Gravestorm", "Poisonous", "Transfigure", "Champion", "Changeling", "Evoke",

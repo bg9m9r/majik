@@ -42,7 +42,6 @@ public class MissingCastWaysAreRefusedTests
     [InlineData("Starfield Vocalist", "Warp", 4162)]
     [InlineData("Zurgo Bellstriker", "Dash", 4163)]
     [InlineData("Manifold Mouse", "Offspring", 4164)]
-    [InlineData("Ninja of the Deep Hours", "Ninjutsu", 4166)]
     [InlineData("Overlord of the Hauntwoods", "Impending", 4167)]
     [InlineData("Train of Thought", "Replicate", 4168)]
     [InlineData("Slickshot Lockpicker", "Plot", 3606)]
@@ -385,12 +384,12 @@ public class MissingCastWaysAreRefusedTests
     /// 2026-12-07 (#4847): the eight keywords of the 44 cards #4825 listed by
     /// name, and the 29 other cast keywords a player is never offered
     /// (#4859). Splice added by the owner's decision of the same day (#4860),
-    /// in the review of #4866.
+    /// in the review of #4866; ninjutsu left when it was built (#4865): 37.
     /// </summary>
     [Fact]
     public void TheKeywordList_OnlyShrinks()
     {
-        const int ceiling = 38;
+        const int ceiling = 37;
         UnimplementedCards.CastWayKeywords.Count.Should().BeLessThanOrEqualTo(ceiling,
             "a keyword is not added without the owner's decision");
         UnimplementedCards.CastWayKeywords.Count.Should().BeGreaterThanOrEqualTo(ceiling,

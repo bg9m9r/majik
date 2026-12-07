@@ -18,6 +18,14 @@ public sealed record GameSetup(
     /// caller that supplies one; null gives the game its own. One clock serves
     /// one game, so it is not an option a simulated copy inherits.</summary>
     public ILogicalClock? Clock { get; init; }
+
+    /// <summary>CR 806.3 — null seats the players as <see cref="Seats"/> lists
+    /// them (the setup fixes the seating). A seed seats them at random for that
+    /// seed: <see cref="Game.Players"/> is then the drawn seating, which turn
+    /// order follows (CR 103.1), and <see cref="Game.PlayersAsSetUp"/> still
+    /// answers in the order of <see cref="Seats"/>. Who plays first is chosen
+    /// separately, when the game is started.</summary>
+    public int? SeatingSeed { get; init; }
 }
 
 /// <summary>One seat of a <see cref="GameSetup"/>.</summary>
@@ -99,6 +107,13 @@ public sealed record GameOptions
     /// checked against (<see cref="DeckValidator"/>), and whose
     /// <see cref="GameFormats.Rules"/> say how the game starts.</summary>
     public GameFormat Format { get; init; } = GameFormat.Modern;
+
+    /// <summary>The rules of the game's start that depend on how many players
+    /// begin it (first draw, free mulligan). Null takes them from the number
+    /// of seats (<see cref="Majik.Core.Game.StartRules.For"/>, CR 800.1); a
+    /// variant with its own (Brawl's free mulligan with two players,
+    /// CR 903.12) sets them. Read through <see cref="Game.Start"/>.</summary>
+    public StartRules? StartRules { get; init; }
 
     /// <summary>Whether factory-backed cards are built by their
     /// <c>[CardName]</c> factory (<see cref="FactoryRouting"/>).</summary>

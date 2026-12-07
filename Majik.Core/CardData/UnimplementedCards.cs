@@ -95,6 +95,34 @@ public static class UnimplementedCards
         ["Zareth San, the Trickster"] = new(4446, "{2}{U}{B}, Return an unblocked attacking Rogue you control to its owner's hand: Put this card from your hand onto the battlefield tapped and attacking."),
         ["Zurgo's Vanguard"] = new(4446, "Zurgo's Vanguard's power is equal to the number of creatures you control."),
         ["Zurgo, Thunder's Decree"] = new(4446, "During your end step, Warrior tokens you control have \"This token can't be sacrificed.\""),
+        // #4858 — a ninjutsu card (CR 702.49) with another printed line that has no engine object, or runs
+        // wrong; the bound keyword alone keeps it out of the vanilla-shell refusal (as #4401 did).
+        ["Azra Smokeshaper"] = new(4858, "When this creature enters, target creature you control gains indestructible until end of turn."),
+        ["Biting-Palm Ninja"] = new(4858, "This creature enters with a menace counter on it."),
+        ["Coiling Stalker"] = new(4858, "Whenever this creature deals combat damage to a player, put a +1/+1 counter on target creature you control that doesn't have a +1/+1 counter on it."),
+        ["Covert Technician"] = new(4858, "Whenever this creature deals combat damage to a player, you may put an artifact card with mana value less than or equal to that damage from your hand onto the battlefield."),
+        ["Dokuchi Silencer"] = new(4858, "Whenever this creature deals combat damage to a player, you may discard a creature card. When you do, destroy target creature or planeswalker that player controls."),
+        ["Higure, the Still Wind"] = new(4858, "Whenever Higure deals combat damage to a player, you may search your library for a Ninja card, reveal it, put it into your hand, then shuffle."),
+        ["Ingenious Infiltrator"] = new(4858, "Whenever a Ninja you control deals combat damage to a player, draw a card."),
+        ["Ink-Eyes, Servant of Oni"] = new(4858, "Whenever Ink-Eyes deals combat damage to a player, you may put target creature card from that player's graveyard onto the battlefield under your control."),
+        ["Kappa Tech-Wrecker"] = new(4858, "This creature enters with a deathtouch counter on it."),
+        ["Mist-Syndicate Naga"] = new(4858, "Whenever this creature deals combat damage to a player, create a token that's a copy of this creature."),
+        ["Mistblade Shinobi"] = new(4858, "Whenever this creature deals combat damage to a player, you may return target creature that player controls to its owner's hand."),
+        ["Moon-Circuit Hacker"] = new(4858, "If you do, discard a card unless this creature entered this turn."),
+        ["Moonblade Shinobi"] = new(4858, "Whenever this creature deals combat damage to a player, create a 1/1 blue Illusion creature token with flying."),
+        ["Moonsnare Specialist"] = new(4858, "When this creature enters, return up to one target creature to its owner's hand."),
+        ["Nashi, Moon Sage's Scion"] = new(4858, "Whenever Nashi deals combat damage to a player, exile the top card of each player's library. Until end of turn, you may play one of those cards. If you cast a spell this way, pay life equal to its mana value rather than paying its mana cost."),
+        ["Nezumi Prowler"] = new(4858, "When this creature enters, target creature you control gains deathtouch and lifelink until end of turn."),
+        ["Okiba-Gang Shinobi"] = new(4858, "Whenever this creature deals combat damage to a player, that player discards two cards."),
+        ["Prosperous Thief"] = new(4858, "Whenever one or more Ninja or Rogue creatures you control deal combat damage to a player, create a Treasure token."),
+        ["Silver-Fur Master"] = new(4858, "Ninjutsu abilities you activate cost {1} less to activate."),
+        ["Skullsnatcher"] = new(4858, "Whenever this creature deals combat damage to a player, exile up to two target cards from that player's graveyard."),
+        ["Spring-Leaf Avenger"] = new(4858, "Whenever this creature deals combat damage to a player, return target permanent card from your graveyard to your hand."),
+        ["Thousand-Faced Shadow"] = new(4858, "When this creature enters from your hand, if it's attacking, create a token that's a copy of another target attacking creature. The token enters tapped and attacking."),
+        ["Throat Slitter"] = new(4858, "Whenever this creature deals combat damage to a player, destroy target nonblack creature that player controls."),
+        ["Walker of Secret Ways"] = new(4858, "Whenever this creature deals combat damage to a player, look at that player's hand."),
+        // #4495 — a card the player may play from an opponent's exile is never offered (ninjutsu itself runs).
+        ["Fallen Shinobi"] = new(4495, "Until end of turn, you may play those cards without paying their mana costs."),
     };
 
     /// <summary>The <see cref="Lines"/> entry for <paramref name="name"/>; a
@@ -109,9 +137,8 @@ public static class UnimplementedCards
     public const int CastKeywordsNeverOffered = 4859;
 
     /// <summary>
-    /// Keywords for a way to cast a card (or, for ninjutsu, to put it onto
-    /// the battlefield from hand) that a player is never offered, each with
-    /// the item that builds it. Owner decision, 2026-12-07 (#4825 and #4847):
+    /// Keywords for a way to cast a card that a player is never offered, each
+    /// with the item that builds it. Owner decision, 2026-12-07 (#4825 and #4847):
     /// a card that prints one is refused like every partly working card, by
     /// <see cref="CardImplementation.IsPlayable(string?, out string?)"/>; it
     /// is not playable for its mana cost with the keyword missing. The cards
@@ -133,10 +160,9 @@ public static class UnimplementedCards
     /// <item>an optional additional cost no cast option carries (replicate,
     /// CR 702.56; multikicker, CR 702.33c; buyback, CR 702.27; offspring,
     /// CR 702.175), though a factory may build the cost and its effect for a
-    /// caller that never adds it;</item>
-    /// <item>ninjutsu (CR 702.49), an ability activated from hand: only
-    /// abilities of permanents are offered.</item>
+    /// caller that never adds it.</item>
     /// </list>
+    /// Ninjutsu (CR 702.49) left the list when it was built (#4166, #4865).
     /// Splice (CR 702.47) is listed by the owner's decision of 2026-12-07
     /// (#4860): refused until it is built (#4868). Delve, improvise and
     /// escape are not listed, by the same decision: a player is to be offered
@@ -148,7 +174,6 @@ public static class UnimplementedCards
         ["Warp"] = 4162,
         ["Dash"] = 4163,
         ["Offspring"] = 4164,
-        ["Ninjutsu"] = 4166,
         ["Impending"] = 4167,
         ["Replicate"] = 4168,
         ["Plot"] = 3606,
