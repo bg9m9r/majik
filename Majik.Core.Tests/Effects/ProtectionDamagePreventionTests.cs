@@ -6,6 +6,7 @@ using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Rules;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Effects;
 
@@ -18,6 +19,8 @@ namespace Majik.Core.Tests.Effects;
 /// </summary>
 public class ProtectionDamagePreventionTests
 {
+    private readonly TestGame _game = new();
+
     private static Creature RedSource() => new("Goblin Guide", "{R}", 2, 2);
     private static Creature GreenSource() => new("Grizzly Bears", "{1}{G}", 2, 2);
 
@@ -28,7 +31,7 @@ public class ProtectionDamagePreventionTests
     {
         var target = new Creature("Kor Firewalker", "{W}{W}", 2, 2);
         target.AddAbility(new ProtectionAbility("red"));
-        var bus = new ReplacementBus();
+        var bus = _game.Services.Replacements;
 
         var result = bus.Apply(new DamageIntent(red ? RedSource() : GreenSource(), 5, TargetCreature: target));
 
@@ -41,7 +44,7 @@ public class ProtectionDamagePreventionTests
     {
         var walker = new Planeswalker("Test Walker", "{2}{W}", 4);
         walker.AddAbility(new ProtectionAbility("red"));
-        var bus = new ReplacementBus();
+        var bus = _game.Services.Replacements;
 
         bus.Apply(new DamageIntent(RedSource(), 3, TargetPlaneswalker: walker)).Should().BeNull();
         bus.Apply(new DamageIntent(GreenSource(), 3, TargetPlaneswalker: walker))!.Amount.Should().Be(3);
@@ -50,12 +53,12 @@ public class ProtectionDamagePreventionTests
     [Fact]
     public void DamageToAPlayerWithProtectionFromCreatures_IsPrevented()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         var token = new object();
         PlayerStaticAbilities.AddProtectionFromCardType(token, alice, CardType.Creature);
         try
         {
-            var bus = new ReplacementBus();
+            var bus = _game.Services.Replacements;
             bus.Apply(new DamageIntent(RedSource(), 2, TargetPlayer: alice)).Should().BeNull();
             bus.Apply(new DamageIntent(new Instant("Lightning Bolt", "{R}"), 3, TargetPlayer: alice))!.Amount.Should().Be(3);
         }
@@ -73,7 +76,7 @@ public class ProtectionDamagePreventionTests
         var unprotected = new Creature("Grizzly Bears", "{1}{G}", 2, 2);
         var protectedOne = new Creature("Kor Firewalker", "{W}{W}", 2, 2);
         protectedOne.AddAbility(new ProtectionAbility("red"));
-        var bus = new ReplacementBus();
+        var bus = _game.Services.Replacements;
         bus.Register(new RedirectTo(unprotected, protectedOne));
 
         bus.Apply(new DamageIntent(RedSource(), 4, TargetCreature: unprotected)).Should().BeNull();

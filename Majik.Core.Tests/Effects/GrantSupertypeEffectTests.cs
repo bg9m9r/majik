@@ -4,6 +4,7 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Effects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Effects;
 
@@ -17,12 +18,14 @@ namespace Majik.Core.Tests.Effects;
 /// </summary>
 public class GrantSupertypeEffectTests
 {
+    private readonly TestGame _game = new();
+
     [Fact]
     public void Compute_NoGrant_SeedsPrintedSupertypes()
     {
-        var svc = new ContinuousEffectsService();
-        var legend = new Creature("Isamaru", "W", 2, 2,
-            supertypes: new[] { CardSupertype.Legendary }) { Zone = ZoneType.Battlefield };
+        var svc = _game.Services.Effects;
+        var legend = _game.Place(_game.Alice, new Creature("Isamaru", "W", 2, 2,
+            supertypes: new[] { CardSupertype.Legendary }));
 
         var chars = svc.Compute((Permanent)legend);
 
@@ -32,10 +35,9 @@ public class GrantSupertypeEffectTests
     [Fact]
     public void Compute_GrantSupertype_UnionsOntoPrintedSupertypes()
     {
-        var svc = new ContinuousEffectsService();
+        var svc = _game.Services.Effects;
         // Printed non-legendary creature.
-        var bear = new Creature("Grizzly Bears", "1G", 2, 2) { Zone = ZoneType.Battlefield };
-        bear.ActiveEffects = svc;
+        var bear = _game.Place(_game.Alice, new Creature("Grizzly Bears", "1G", 2, 2));
 
         bear.HasEffectiveSupertype(CardSupertype.Legendary).Should().BeFalse();
 
@@ -49,15 +51,14 @@ public class GrantSupertypeEffectTests
     [Fact]
     public void Grant_Inactive_WhenSourceLeavesBattlefield()
     {
-        var svc = new ContinuousEffectsService();
-        var bear = new Creature("Grizzly Bears", "1G", 2, 2) { Zone = ZoneType.Battlefield };
-        bear.ActiveEffects = svc;
+        var svc = _game.Services.Effects;
+        var bear = _game.Place(_game.Alice, new Creature("Grizzly Bears", "1G", 2, 2));
         svc.Register(GrantSupertypeEffect.ForPermanent(bear, CardSupertype.Legendary));
 
         bear.HasEffectiveSupertype(CardSupertype.Legendary).Should().BeTrue();
 
         // Source leaves the battlefield → IsActive() false → grant drops out.
-        bear.Zone = ZoneType.Graveyard;
+        _game.Services.Zones.MoveCard(bear, ZoneType.Battlefield, ZoneType.Graveyard);
 
         bear.HasEffectiveSupertype(CardSupertype.Legendary).Should().BeFalse(
             "the grant is anchored to the source's battlefield presence (CR 613)");
@@ -68,7 +69,7 @@ public class GrantSupertypeEffectTests
     {
         // No ActiveEffects wired → printed supertypes are returned directly.
         var legend = new Creature("Isamaru", "W", 2, 2,
-            supertypes: new[] { CardSupertype.Legendary }) { Zone = ZoneType.Battlefield };
+            supertypes: new[] { CardSupertype.Legendary });
 
         legend.HasEffectiveSupertype(CardSupertype.Legendary).Should().BeTrue();
         legend.HasEffectiveSupertype(CardSupertype.Snow).Should().BeFalse();

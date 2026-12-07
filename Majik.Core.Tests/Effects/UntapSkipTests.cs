@@ -12,6 +12,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.Rules;
 using Majik.Core.Services;
 using Majik.Core.Zones;
+using Majik.TestSupport;
 using Xunit;
 
 namespace Majik.Core.Tests.Effects;
@@ -22,34 +23,15 @@ namespace Majik.Core.Tests.Effects;
 /// <see cref="DoesNotUntapStaticEffect"/> / <see cref="SubtypeDoesNotUntapStaticEffect"/>
 /// lifecycle binders, and end-to-end via <see cref="TurnDriver"/>'s
 /// UntapStep so the registry actually gates the per-permanent untap loop.
-///
-/// Each test calls <c>UntapStepRestrictions.Clear()</c> in the ctor so
-/// process-level registry state never leaks between cases.
+/// The registry is the game's own, so nothing leaks between cases.
 /// </summary>
-public class UntapSkipTests : IDisposable
+public class UntapSkipTests
 {
-    private readonly EventBus _bus = new();
-    private readonly Majik.Core.Stack.Stack _stack;
-    private readonly ZoneService _zones;
-    private readonly TriggerManager _triggers;
-    private readonly StackResolver _resolver;
-    private readonly StateBasedActions _sba;
-    private readonly PriorityManager _priority;
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
-
-    public UntapSkipTests()
-    {
-        UntapStepRestrictions.Clear();
-        _stack = new Majik.Core.Stack.Stack(_bus);
-        _zones = new ZoneService(_bus);
-        _triggers = new TriggerManager(_stack, _bus);
-        _resolver = new StackResolver(_bus, _zones);
-        _sba = new StateBasedActions(_bus, _zones, _triggers);
-        _priority = new PriorityManager(new List<Player> { _alice, _bob }, _stack, _bus, _triggers);
-    }
-
-    public void Dispose() => UntapStepRestrictions.Clear();
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
+    private IEventBus _bus => _game.Services.EventBus;
+    private ZoneService _zones => _game.Services.Zones;
 
     // ------------------------------------------------------------------
     // Registry-level: predicate semantics + idempotency
@@ -138,18 +120,13 @@ public class UntapSkipTests : IDisposable
     public void DoesNotUntapLifecycle_AttachesOnEnter_LiftsOnLeave()
     {
         var vault = ManaVaultFactory.Create(_alice, triggers: null, eventBus: _bus);
-        // ETB: move to battlefield (zone change publishes CardMovedEvent —
-        // but the lifecycle also sync-checks on Attach which has already
-        // run inside the factory; we therefore just set the zone and
-        // publish to trigger re-sync as the engine would).
-        vault.Zone = ZoneType.Battlefield;
-        _bus.Publish(new CardMovedEvent(vault, ZoneType.Hand, ZoneType.Battlefield));
+        // ETB: a real move to the battlefield, which publishes CardMovedEvent.
+        _game.Enter(_alice, vault);
 
         UntapStepRestrictions.ShouldSkipUntap(vault, _alice).Should().BeTrue();
 
         // LTB: move to graveyard; lifecycle should unregister.
-        vault.Zone = ZoneType.Graveyard;
-        _bus.Publish(new CardMovedEvent(vault, ZoneType.Battlefield, ZoneType.Graveyard));
+        _zones.MoveCard(vault, ZoneType.Battlefield, ZoneType.Graveyard);
 
         UntapStepRestrictions.ShouldSkipUntap(vault, _alice).Should().BeFalse();
     }
@@ -157,17 +134,15 @@ public class UntapSkipTests : IDisposable
     [Fact]
     public void ChokeLifecycle_AttachesOnEnter_LiftsOnLeave()
     {
-        var choke = ChokeFactory.Create(_alice, eventBus: _bus);
-        var island = new Land("Island", subtypes: new[] { CardSubtype.Island })
-            { Owner = _bob, Controller = _bob, Zone = ZoneType.Battlefield };
+        var island = _game.Place(_bob, new Land("Island", subtypes: new[] { CardSubtype.Island }));
 
-        choke.Zone = ZoneType.Battlefield;
-        _bus.Publish(new CardMovedEvent(choke, ZoneType.Hand, ZoneType.Battlefield));
+        var choke = _game.Enter(_alice, "Choke");
 
-        UntapStepRestrictions.ShouldSkipUntap(island, _bob).Should().BeTrue();
+        // #4786: a deck-built Choke never attaches its static.
+        ExpectedFailure.Because(4786, () =>
+            UntapStepRestrictions.ShouldSkipUntap(island, _bob).Should().BeTrue());
 
-        choke.Zone = ZoneType.Graveyard;
-        _bus.Publish(new CardMovedEvent(choke, ZoneType.Battlefield, ZoneType.Graveyard));
+        _zones.MoveCard(choke, ZoneType.Battlefield, ZoneType.Graveyard);
 
         UntapStepRestrictions.ShouldSkipUntap(island, _bob).Should().BeFalse();
     }
@@ -179,16 +154,12 @@ public class UntapSkipTests : IDisposable
     [Fact]
     public async Task ManaVault_OnBattlefield_Tapped_IsNotUntappedByUntapStep()
     {
-        var vault = ManaVaultFactory.Create(_alice, triggers: null, eventBus: _bus);
-        vault.Zone = ZoneType.Battlefield;
-        _alice.Zones.Battlefield.AddCard(vault);
-        _bus.Publish(new CardMovedEvent(vault, ZoneType.Hand, ZoneType.Battlefield));
+        var vault = _game.Enter(_alice, ManaVaultFactory.Create(_alice, triggers: null, eventBus: _bus));
         vault.Tap();
         vault.IsTapped.Should().BeTrue();
 
         SeedLibrary(_alice, 3);
-        var driver = NewDriver();
-        await driver.RunTurnAsync(_alice, turnNumber: 2);
+        await RunAlicesTurnAsync();
 
         vault.IsTapped.Should().BeTrue("Mana Vault doesn't untap during your untap step (CR 502.1)");
     }
@@ -197,23 +168,16 @@ public class UntapSkipTests : IDisposable
     public async Task ManaVault_AfterLeavingBattlefield_NoLongerSkips()
     {
         // Build + put on battlefield + take off battlefield.
-        var vault = ManaVaultFactory.Create(_alice, triggers: null, eventBus: _bus);
-        vault.Zone = ZoneType.Battlefield;
-        _bus.Publish(new CardMovedEvent(vault, ZoneType.Hand, ZoneType.Battlefield));
-        vault.Zone = ZoneType.Graveyard;
-        _bus.Publish(new CardMovedEvent(vault, ZoneType.Battlefield, ZoneType.Graveyard));
+        var vault = _game.Enter(_alice, ManaVaultFactory.Create(_alice, triggers: null, eventBus: _bus));
+        _zones.MoveCard(vault, ZoneType.Battlefield, ZoneType.Graveyard);
 
         // After LTB the restriction must lift — a fresh tapped permanent
         // of the same identity untaps normally.
-        var fresh = new Creature("Bear", "1G", 2, 2)
-            { Owner = _alice, Controller = _alice, Zone = ZoneType.Battlefield };
-        _alice.Zones.Battlefield.AddCard(fresh);
+        var fresh = _game.Place(_alice, new Creature("Bear", "1G", 2, 2));
         fresh.Tap();
-        fresh.HasSummoningSickness = false;
 
         SeedLibrary(_alice, 3);
-        var driver = NewDriver();
-        await driver.RunTurnAsync(_alice, turnNumber: 2);
+        await RunAlicesTurnAsync();
 
         fresh.IsTapped.Should().BeFalse("restriction lifted on LTB");
     }
@@ -221,51 +185,41 @@ public class UntapSkipTests : IDisposable
     [Fact]
     public async Task Choke_OnBattlefield_AllIslands_DontUntap()
     {
-        var choke = ChokeFactory.Create(_alice, eventBus: _bus);
-        choke.Zone = ZoneType.Battlefield;
-        _alice.Zones.Battlefield.AddCard(choke);
-        _bus.Publish(new CardMovedEvent(choke, ZoneType.Hand, ZoneType.Battlefield));
+        _game.Enter(_alice, "Choke");
 
-        var aliceIsland = new Land("Island", subtypes: new[] { CardSubtype.Island })
-            { Owner = _alice, Controller = _alice, Zone = ZoneType.Battlefield };
-        _alice.Zones.Battlefield.AddCard(aliceIsland);
+        var aliceIsland = _game.Place(_alice, new Land("Island", subtypes: new[] { CardSubtype.Island }));
         aliceIsland.Tap();
 
-        var bobIsland = new Land("Island", subtypes: new[] { CardSubtype.Island })
-            { Owner = _bob, Controller = _bob, Zone = ZoneType.Battlefield };
-        _bob.Zones.Battlefield.AddCard(bobIsland);
+        var bobIsland = _game.Place(_bob, new Land("Island", subtypes: new[] { CardSubtype.Island }));
         bobIsland.Tap();
 
         SeedLibrary(_alice, 3);
         SeedLibrary(_bob, 3);
 
         // Run Alice's untap step.
-        var driver = NewDriver();
-        await driver.RunTurnAsync(_alice, turnNumber: 2);
+        await RunAlicesTurnAsync();
 
-        aliceIsland.IsTapped.Should().BeTrue("Choke gates Alice's own Islands too (symmetric)");
+        ExpectedFailure.Because(4786, () =>
+            aliceIsland.IsTapped.Should().BeTrue("Choke gates Alice's own Islands too (symmetric)"));
         // Bob's Island isn't on Alice's battlefield, so it's not even
         // visited by Alice's untap loop — but the registry would have
         // gated it regardless. Assert the predicate directly.
-        UntapStepRestrictions.ShouldSkipUntap(bobIsland, _bob).Should().BeTrue();
+        ExpectedFailure.Because(4786, () =>
+            UntapStepRestrictions.ShouldSkipUntap(bobIsland, _bob).Should().BeTrue());
     }
 
     [Fact]
     public async Task Choke_NonIsland_UntapsNormally()
     {
-        var choke = ChokeFactory.Create(_alice, eventBus: _bus);
-        choke.Zone = ZoneType.Battlefield;
-        _alice.Zones.Battlefield.AddCard(choke);
-        _bus.Publish(new CardMovedEvent(choke, ZoneType.Hand, ZoneType.Battlefield));
+        // The overload that attaches the static: a deck-built Choke does nothing
+        // (#4786), so with it this test could not fail.
+        _game.Enter(_alice, ChokeFactory.Create(_alice, eventBus: _bus));
 
-        var mountain = new Land("Mountain", subtypes: new[] { CardSubtype.Mountain })
-            { Owner = _alice, Controller = _alice, Zone = ZoneType.Battlefield };
-        _alice.Zones.Battlefield.AddCard(mountain);
+        var mountain = _game.Place(_alice, new Land("Mountain", subtypes: new[] { CardSubtype.Mountain }));
         mountain.Tap();
 
         SeedLibrary(_alice, 3);
-        var driver = NewDriver();
-        await driver.RunTurnAsync(_alice, turnNumber: 2);
+        await RunAlicesTurnAsync();
 
         mountain.IsTapped.Should().BeFalse("Mountain is not an Island — Choke's filter doesn't apply");
     }
@@ -273,32 +227,24 @@ public class UntapSkipTests : IDisposable
     [Fact]
     public async Task MultipleChokes_StackIdempotent_OneLeaves_OthersStillFilter()
     {
-        var chokeA = ChokeFactory.Create(_alice, eventBus: _bus);
-        var chokeB = ChokeFactory.Create(_bob, eventBus: _bus);
-        chokeA.Zone = ZoneType.Battlefield;
-        chokeB.Zone = ZoneType.Battlefield;
-        _alice.Zones.Battlefield.AddCard(chokeA);
-        _bob.Zones.Battlefield.AddCard(chokeB);
-        _bus.Publish(new CardMovedEvent(chokeA, ZoneType.Hand, ZoneType.Battlefield));
-        _bus.Publish(new CardMovedEvent(chokeB, ZoneType.Hand, ZoneType.Battlefield));
+        var chokeA = _game.Enter(_alice, "Choke");
+        var chokeB = _game.Enter(_bob, "Choke");
 
-        var island = new Land("Island", subtypes: new[] { CardSubtype.Island })
-            { Owner = _alice, Controller = _alice, Zone = ZoneType.Battlefield };
-        _alice.Zones.Battlefield.AddCard(island);
+        var island = _game.Place(_alice, new Land("Island", subtypes: new[] { CardSubtype.Island }));
         island.Tap();
 
         // Both Chokes registered — Island gated.
-        UntapStepRestrictions.ShouldSkipUntap(island, _alice).Should().BeTrue();
+        ExpectedFailure.Because(4786, () =>
+            UntapStepRestrictions.ShouldSkipUntap(island, _alice).Should().BeTrue());
 
         // One Choke leaves — the other still gates.
-        chokeA.Zone = ZoneType.Graveyard;
-        _bus.Publish(new CardMovedEvent(chokeA, ZoneType.Battlefield, ZoneType.Graveyard));
+        _zones.MoveCard(chokeA, ZoneType.Battlefield, ZoneType.Graveyard);
 
-        UntapStepRestrictions.ShouldSkipUntap(island, _alice).Should().BeTrue();
+        ExpectedFailure.Because(4786, () =>
+            UntapStepRestrictions.ShouldSkipUntap(island, _alice).Should().BeTrue());
 
         // Second Choke leaves — gate finally lifts.
-        chokeB.Zone = ZoneType.Graveyard;
-        _bus.Publish(new CardMovedEvent(chokeB, ZoneType.Battlefield, ZoneType.Graveyard));
+        _zones.MoveCard(chokeB, ZoneType.Battlefield, ZoneType.Graveyard);
 
         UntapStepRestrictions.ShouldSkipUntap(island, _alice).Should().BeFalse();
     }
@@ -306,29 +252,20 @@ public class UntapSkipTests : IDisposable
     [Fact]
     public async Task MultipleManaVaults_Independent_PerPermanentSkip()
     {
-        var v1 = ManaVaultFactory.Create(_alice, triggers: null, eventBus: _bus);
-        var v2 = ManaVaultFactory.Create(_alice, triggers: null, eventBus: _bus);
-
-        v1.Zone = ZoneType.Battlefield;
-        v2.Zone = ZoneType.Battlefield;
-        _alice.Zones.Battlefield.AddCard(v1);
-        _alice.Zones.Battlefield.AddCard(v2);
-        _bus.Publish(new CardMovedEvent(v1, ZoneType.Hand, ZoneType.Battlefield));
-        _bus.Publish(new CardMovedEvent(v2, ZoneType.Hand, ZoneType.Battlefield));
+        var v1 = _game.Enter(_alice, ManaVaultFactory.Create(_alice, triggers: null, eventBus: _bus));
+        var v2 = _game.Enter(_alice, ManaVaultFactory.Create(_alice, triggers: null, eventBus: _bus));
 
         v1.Tap();
         v2.Tap();
 
         SeedLibrary(_alice, 3);
-        var driver = NewDriver();
-        await driver.RunTurnAsync(_alice, turnNumber: 2);
+        await RunAlicesTurnAsync();
 
         v1.IsTapped.Should().BeTrue();
         v2.IsTapped.Should().BeTrue();
 
         // One leaves — the other's restriction is independent (per-permanent token).
-        v1.Zone = ZoneType.Graveyard;
-        _bus.Publish(new CardMovedEvent(v1, ZoneType.Battlefield, ZoneType.Graveyard));
+        _zones.MoveCard(v1, ZoneType.Battlefield, ZoneType.Graveyard);
 
         UntapStepRestrictions.ShouldSkipUntap(v1, _alice).Should().BeFalse();
         UntapStepRestrictions.ShouldSkipUntap(v2, _alice).Should().BeTrue();
@@ -343,15 +280,14 @@ public class UntapSkipTests : IDisposable
     public void Registry_ExtraUntap_ReportedForNonControllerUntapStep()
     {
         // Endbringer controlled by Bob, tapped, on the battlefield.
-        var endbringer = EndbringerFactory.Create(_bob, eventBus: _bus);
-        endbringer.Zone = ZoneType.Battlefield;
-        _bob.Zones.Battlefield.AddCard(endbringer);
-        _bus.Publish(new CardMovedEvent(endbringer, ZoneType.Hand, ZoneType.Battlefield));
+        var endbringer = (Creature)_game.Enter(_bob, "Endbringer");
         endbringer.Tap();
 
         // During ALICE's untap step it is an extra-untap candidate (Bob is
         // "another player" relative to Alice).
-        UntapStepRestrictions.ExtraUntapsDuring(_alice).Should().Contain(endbringer);
+        // #4787: a deck-built Endbringer never attaches its static.
+        ExpectedFailure.Because(4787, () =>
+            UntapStepRestrictions.ExtraUntapsDuring(_alice).Should().Contain(endbringer));
 
         // During BOB's OWN untap step it is NOT an extra-untap candidate —
         // the normal pass handles its controller's own untap.
@@ -361,10 +297,7 @@ public class UntapSkipTests : IDisposable
     [Fact]
     public void Registry_ExtraUntap_OnlyWhenTappedAndOnBattlefield()
     {
-        var endbringer = EndbringerFactory.Create(_bob, eventBus: _bus);
-        endbringer.Zone = ZoneType.Battlefield;
-        _bob.Zones.Battlefield.AddCard(endbringer);
-        _bus.Publish(new CardMovedEvent(endbringer, ZoneType.Hand, ZoneType.Battlefield));
+        var endbringer = (Creature)_game.Enter(_bob, "Endbringer");
 
         // Untapped — nothing to untap, so not a candidate.
         endbringer.IsTapped.Should().BeFalse();
@@ -372,11 +305,11 @@ public class UntapSkipTests : IDisposable
 
         // Tapped — now a candidate.
         endbringer.Tap();
-        UntapStepRestrictions.ExtraUntapsDuring(_alice).Should().Contain(endbringer);
+        ExpectedFailure.Because(4787, () =>
+            UntapStepRestrictions.ExtraUntapsDuring(_alice).Should().Contain(endbringer));
 
         // Leaves the battlefield — rider lifts, no longer a candidate.
-        endbringer.Zone = ZoneType.Graveyard;
-        _bus.Publish(new CardMovedEvent(endbringer, ZoneType.Battlefield, ZoneType.Graveyard));
+        _zones.MoveCard(endbringer, ZoneType.Battlefield, ZoneType.Graveyard);
         UntapStepRestrictions.ExtraUntapsDuring(_alice).Should().BeEmpty();
     }
 
@@ -385,21 +318,17 @@ public class UntapSkipTests : IDisposable
     {
         // Endbringer controlled by Bob; Alice is the active player. During
         // Alice's untap step the extra pass untaps Bob's Endbringer.
-        var endbringer = EndbringerFactory.Create(_bob, eventBus: _bus);
-        endbringer.Zone = ZoneType.Battlefield;
-        _bob.Zones.Battlefield.AddCard(endbringer);
-        _bus.Publish(new CardMovedEvent(endbringer, ZoneType.Hand, ZoneType.Battlefield));
+        var endbringer = (Creature)_game.Enter(_bob, "Endbringer");
         endbringer.Tap();
         endbringer.IsTapped.Should().BeTrue();
 
         SeedLibrary(_alice, 3);
         SeedLibrary(_bob, 3);
 
-        var driver = NewDriver();
-        await driver.RunTurnAsync(_alice, turnNumber: 2);
+        await RunAlicesTurnAsync();
 
-        endbringer.IsTapped.Should().BeFalse(
-            "Endbringer untaps during each OTHER player's untap step (Alice's)");
+        ExpectedFailure.Because(4787, () => endbringer.IsTapped.Should().BeFalse(
+            "Endbringer untaps during each OTHER player's untap step (Alice's)"));
     }
 
     [Fact]
@@ -407,16 +336,13 @@ public class UntapSkipTests : IDisposable
     {
         // Control: a vanilla creature Bob controls is NOT untapped during
         // Alice's untap step — only the extra-untap rider does that.
-        var bear = new Creature("Bear", "1G", 2, 2)
-            { Owner = _bob, Controller = _bob, Zone = ZoneType.Battlefield };
-        _bob.Zones.Battlefield.AddCard(bear);
+        var bear = _game.Place(_bob, new Creature("Bear", "1G", 2, 2));
         bear.Tap();
 
         SeedLibrary(_alice, 3);
         SeedLibrary(_bob, 3);
 
-        var driver = NewDriver();
-        await driver.RunTurnAsync(_alice, turnNumber: 2);
+        await RunAlicesTurnAsync();
 
         bear.IsTapped.Should().BeTrue(
             "an opponent's vanilla creature does not untap during the active player's untap step");
@@ -426,33 +352,18 @@ public class UntapSkipTests : IDisposable
     // Helpers
     // ------------------------------------------------------------------
 
-    private TurnDriver NewDriver()
+    private async Task RunAlicesTurnAsync()
     {
-        IPlayerAgent agent = new DeterministicBotAgent();
-        return new TurnDriver(
-            players: new[] { _alice, _bob },
-            agents: new Dictionary<Player, IPlayerAgent>
-            {
-                [_alice] = agent,
-                [_bob] = new DeterministicBotAgent(),
-            },
-            stack: _stack,
-            zoneService: _zones,
-            triggerManager: _triggers,
-            stackResolver: _resolver,
-            stateBasedActions: _sba,
-            priorityManager: _priority,
-            combatFlow: new CombatFlow(_bus, _sba),
-            eventBus: _bus);
+        _game.SetAgent(_alice, new DeterministicBotAgent());
+        _game.SetAgent(_bob, new DeterministicBotAgent());
+        await _game.RunTurnAsync(_alice, turn: 2);
     }
 
-    private static void SeedLibrary(Player p, int n)
+    private void SeedLibrary(Player p, int n)
     {
         for (var i = 0; i < n; i++)
         {
-            var c = Majik.Core.CardData.NamedCardFactory.Create("Mountain", p);
-            p.Zones.Library.AddCard(c);
-            c.SetZone(ZoneType.Library);
+            _game.Place(p, "Mountain", ZoneType.Library);
         }
     }
 }

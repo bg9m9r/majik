@@ -14,6 +14,7 @@ using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Xunit;
 using Xunit.Abstractions;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Effects;
 
@@ -34,21 +35,21 @@ namespace Majik.Core.Tests.Effects;
 /// </summary>
 public sealed class EffectsOnAnimatedCreaturesGuardTests(ITestOutputHelper output)
 {
+    private readonly TestGame _game = new();
+
     // ── Behavioural guard over the shared mechanisms ────────────────────
 
     private const string LandName = "Guard Mortuary 4352";
 
     private sealed record World(Player Alice, Player Bob, ContinuousEffectsService Svc, Land Animated, Creature Bear);
 
-    private static World Build(string source)
+    private World Build(string source)
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
-        var svc = new ContinuousEffectsService();
-        var land = new Land(LandName) { Owner = alice, Controller = alice, Zone = ZoneType.Battlefield, ActiveEffects = svc };
-        alice.Zones.Battlefield.AddCard(land);
-        var bear = new Creature("Grizzly Bears", "1G", 2, 2) { Owner = bob, Controller = bob, Zone = ZoneType.Battlefield, ActiveEffects = svc };
-        bob.Zones.Battlefield.AddCard(bear);
+        var alice = _game.Alice;
+        var bob = _game.Bob;
+        var svc = _game.Services.Effects;
+        var land = _game.Place(alice, new Land(LandName));
+        var bear = _game.Place(bob, new Creature("Grizzly Bears", "1G", 2, 2));
         switch (source)
         {
             case "earthbend": EarthbendAction.Apply(land, alice, 1, svc); break; // 0/0 + counter = 1/1
@@ -79,16 +80,13 @@ public sealed class EffectsOnAnimatedCreaturesGuardTests(ITestOutputHelper outpu
     public void AnAnthem_AndAnEquipmentBoost_ApplyToTheAnimatedLand_AndNotToAPlainLand(string source)
     {
         var w = Build(source);
-        var lord = new Enchantment("Glorious Anthem", "1WW") { Owner = w.Alice, Controller = w.Alice, Zone = ZoneType.Battlefield, ActiveEffects = w.Svc };
-        w.Alice.Zones.Battlefield.AddCard(lord);
-        var plain = new Land("Forest") { Owner = w.Alice, Controller = w.Alice, Zone = ZoneType.Battlefield, ActiveEffects = w.Svc };
-        w.Alice.Zones.Battlefield.AddCard(plain);
+        var lord = _game.Place(w.Alice, new Enchantment("Glorious Anthem", "1WW"));
+        var plain = _game.Place(w.Alice, new Land("Forest"));
         w.Svc.Register(new LordStaticEffect(lord, matchingSubtype: (CardSubtype?)null, matchingKeyword: null, power: 1, toughness: 1));
         w.Animated.GetEffectivePower().Should().Be(2, "\"creatures you control get +1/+1\": an animated land is a creature (CR 613.8)");
         w.Svc.Compute(plain).Should().NotBeOfType<CreatureCharacteristics>("a land that is not animated is not a creature");
 
-        var sword = new Artifact("Bonesplitter", "1") { Owner = w.Alice, Controller = w.Alice, Zone = ZoneType.Battlefield, ActiveEffects = w.Svc };
-        w.Alice.Zones.Battlefield.AddCard(sword);
+        var sword = _game.Place(w.Alice, new Artifact("Bonesplitter", "1"));
         sword.AttachTo(w.Animated);
         w.Svc.Register(new AttachedBoostEffect(sword, 2, 0));
         w.Animated.GetEffectivePower().Should().Be(4, "an equipment's boost applies to the animated land it is attached to (CR 301.5c)");
