@@ -6,6 +6,7 @@ using Majik.Core.Players;
 using Majik.Core.Tokens;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Effects;
 
@@ -17,7 +18,8 @@ namespace Majik.Core.Tests.Effects;
 /// </summary>
 public sealed class ReplacementOrderingTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     // Two rewrites of a number, "twice" and "plus one", for each kind of event
     // that carries one. The better order for the affected player is listed first.
@@ -28,7 +30,7 @@ public sealed class ReplacementOrderingTests
     [InlineData(1, 7)]    // 3 * 2 + 1
     public void LifeGain_TheAffectedPlayerOrders(int? answer, int expected)
     {
-        var bus = new ReplacementBus();
+        var bus = _game.Services.Replacements;
         var asked = Ask(bus, answer);
         bus.Register(Rewrite<LifeGainIntent>(i => i with { Amount = i.Amount * 2 }));
         bus.Register(Rewrite<LifeGainIntent>(i => i with { Amount = i.Amount + 1 }));
@@ -44,7 +46,7 @@ public sealed class ReplacementOrderingTests
     [InlineData(1, 8)]
     public void Damage_TheAffectedPlayerOrders(int? answer, int expected)
     {
-        var bus = new ReplacementBus();
+        var bus = _game.Services.Replacements;
         var asked = Ask(bus, answer);
         bus.Register(Rewrite<DamageIntent>(i => i with { Amount = i.Amount + 1 }));
         bus.Register(Rewrite<DamageIntent>(i => i with { Amount = i.Amount * 2 }));
@@ -59,7 +61,7 @@ public sealed class ReplacementOrderingTests
     [InlineData(1, 7)]
     public void TokenCreation_TheAffectedPlayerOrders(int? answer, int expected)
     {
-        var bus = new ReplacementBus();
+        var bus = _game.Services.Replacements;
         var asked = Ask(bus, answer);
         bus.Register(Rewrite<TokenCreationIntent>(i => i with { Count = i.Count * 2 }));
         bus.Register(Rewrite<TokenCreationIntent>(i => i with { Count = i.Count + 1 }));
@@ -75,7 +77,7 @@ public sealed class ReplacementOrderingTests
     [InlineData(1, 7)]
     public void DrawCount_TheAffectedPlayerOrders(int? answer, int expected)
     {
-        var bus = new ReplacementBus();
+        var bus = _game.Services.Replacements;
         var asked = Ask(bus, answer);
         bus.Register(Rewrite<DrawCountIntent>(i => i with { Count = i.Count * 2 }));
         bus.Register(Rewrite<DrawCountIntent>(i => i with { Count = i.Count + 1 }));
@@ -88,7 +90,7 @@ public sealed class ReplacementOrderingTests
     [Fact]
     public void AMoveThatCannotAsk_TakesTheOrderBestForTheAffectedPlayer()
     {
-        var bus = new ReplacementBus();
+        var bus = _game.Services.Replacements;
         var asked = Ask(bus, 1);
         bus.Register(Rewrite<LifeGainIntent>(i => i with { Amount = i.Amount * 2 }));
         bus.Register(Rewrite<LifeGainIntent>(i => i with { Amount = i.Amount + 1 }));
@@ -101,7 +103,7 @@ public sealed class ReplacementOrderingTests
     [Fact]
     public void TryingTheOrders_UsesUpNoPreventionShield()
     {
-        var bus = new ReplacementBus();
+        var bus = _game.Services.Replacements;
         var creature = OnBattlefield(new Creature("Bear", "1G", 2, 2));
         var shield = new PreventNextNDamageToCreatureShield(creature, 3);
         bus.Register<DamageIntent>(Rewrite<DamageIntent>(i => i with { Amount = i.Amount * 2 }));
@@ -120,7 +122,7 @@ public sealed class ReplacementOrderingTests
     {
         // CR 616.1 — both orders prevent all of it, but use up a different
         // shield, so they are different orders and the controller chooses.
-        var bus = new ReplacementBus();
+        var bus = _game.Services.Replacements;
         var asked = Ask(bus, answer);
         var creature = OnBattlefield(new Creature("Bear", "1G", 2, 2));
         var first = new PreventNextNDamageToCreatureShield(creature, 3, new Creature("Salve", "W", 1, 1));
@@ -141,7 +143,7 @@ public sealed class ReplacementOrderingTests
     [Fact]
     public void ACant_ComesFirst_AndIsNotAChoice()
     {
-        var bus = new ReplacementBus();
+        var bus = _game.Services.Replacements;
         var asked = Ask(bus, 1);
         bus.Register(Rewrite<LifeGainIntent>(i => i with { Amount = i.Amount + 1 }));
         bus.Register(new CantGainLife(_ => true));
@@ -154,7 +156,7 @@ public sealed class ReplacementOrderingTests
     [Fact]
     public void AReplacementThatAsks_IsNeverTriedBeforeItIsApplied()
     {
-        var bus = new ReplacementBus();
+        var bus = _game.Services.Replacements;
         var asked = Ask(bus, 1);
         var ran = 0;
         bus.Register<LifeGainIntent>(new LambdaReplacement<LifeGainIntent>(
@@ -251,6 +253,7 @@ public sealed class ReplacementOrderingTests
     private static List<(Player Player, IReadOnlyList<string> Orders)> Ask(ReplacementBus bus, int? answer)
     {
         var asked = new List<(Player, IReadOnlyList<string>)>();
+        bus.OrderChooser = null; // the null case has no chooser at all
         if (answer is { } pick) bus.OrderChooser = (p, orders) => { asked.Add((p, orders)); return pick; };
         return asked;
     }
@@ -265,9 +268,6 @@ public sealed class ReplacementOrderingTests
 
     private Creature OnBattlefield(Creature card)
     {
-        card.SetOwner(_alice);
-        card.SetController(_alice);
-        card.SetZone(ZoneType.Battlefield);
-        return card;
+        return _game.Place(_alice, card);
     }
 }

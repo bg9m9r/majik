@@ -10,7 +10,7 @@ using Xunit;
 namespace Majik.Core.Tests.Analyzers;
 
 /// <summary>
-/// #4467 / #4512 / #4614 / #4458 — MJKB01 to MJKB08 and the baseline suppressor on a small
+/// #4467 / #4512 / #4614 / #4458 / #4619 — MJKB01 to MJKB08, MJKB10 and the baseline suppressor on a small
 /// compilation with stand-in engine types.
 /// </summary>
 public sealed class BannedApiAnalyzerTests
@@ -50,6 +50,21 @@ public sealed class BannedApiAnalyzerTests
                 public bool HasLost { get; }
                 public System.Collections.Generic.List<Majik.Core.Cards.Card> Hand { get; } = new();
             }
+        }
+        """;
+
+    // The stand-in cards: a file that declares the factories' namespace is card code.
+    private const string Cards = """
+        namespace Majik.Core.CardData.Factories
+        {
+            public static class ZzFactory
+            {
+                public const string CardName = "Zz";
+                public static object Create() => new ZzEffect();
+                public sealed class Nested { }
+            }
+            public sealed class ZzEffect { }
+            public sealed class ZzOf<T> { }
         }
         """;
 
@@ -212,6 +227,52 @@ public sealed class BannedApiAnalyzerTests
             $"using System; using Majik.Core.Events; using Majik.Core.Zones; class Zz {{ {member} }}");
 
         diagnostics.Where(d => d.Id == "MJKB07").Should().HaveCount(expected);
+    }
+
+    /// <summary>#4619 — engine code may not name a type of the card factories'
+    /// namespace: not by a call, a constant, a constructor, a type argument, an
+    /// alias or a <c>using</c>.</summary>
+    [Theory]
+    [InlineData("class Zz { object M() => Majik.Core.CardData.Factories.ZzFactory.Create(); }", 1)]
+    [InlineData("class Zz { string M() => Majik.Core.CardData.Factories.ZzFactory.CardName; }", 1)]
+    [InlineData("class Zz { object M() => new Majik.Core.CardData.Factories.ZzEffect(); }", 1)]
+    [InlineData("class Zz { Majik.Core.CardData.Factories.ZzEffect? F; }", 1)]
+    [InlineData("class Zz { object M() => typeof(Majik.Core.CardData.Factories.ZzFactory.Nested); }", 1)]
+    [InlineData("class Zz { object M() => new Majik.Core.CardData.Factories.ZzOf<int>(); }", 1)]
+    [InlineData("class Zz { string M() => nameof(Majik.Core.CardData.Factories.ZzFactory); }", 1)]
+    [InlineData("using Z = Majik.Core.CardData.Factories.ZzFactory; class Zz { object M() => Z.Create(); }", 1)]
+    [InlineData("using static Majik.Core.CardData.Factories.ZzFactory; class Zz { object M() => Create(); }", 1)]
+    // The using alone, and each use under it.
+    [InlineData("using Majik.Core.CardData.Factories; class Zz { }", 1)]
+    [InlineData("using Majik.Core.CardData.Factories; class Zz { object M() => ZzFactory.Create(); }", 2)]
+    // Documentation is not a dependency, and a name is not the type.
+    [InlineData("/// <summary><see cref=\"Majik.Core.CardData.Factories.ZzFactory\"/></summary>\nclass Zz { }", 0)]
+    [InlineData("class Zz { int ZzFactory = 1; int M() => ZzFactory; }", 0)]
+    [InlineData("class Zz { string M() => \"ZzFactory\"; }", 0)]
+    // Card code names the engine and other cards freely.
+    [InlineData("namespace Majik.Core.CardData.Factories { class Other { object M() => ZzFactory.Create(); } }", 0)]
+    [InlineData("namespace Majik.Core.CardData.Factories; class Other { object M() => new ZzEffect(); }", 0)]
+    // A global using reaches the whole project, so card code may not declare one either.
+    [InlineData("global using ZzA = Majik.Core.CardData.Factories.ZzFactory; namespace Majik.Core.CardData.Factories { class Other { } }", 1)]
+    [InlineData("global using static Majik.Core.CardData.Factories.ZzFactory; namespace Majik.Core.CardData.Factories { class Other { } }", 1)]
+    [InlineData("global using Majik.Core.CardData.Factories; namespace Majik.Core.CardData.Factories { class Other { } }", 1)]
+    [InlineData("global using ZzA = Majik.Core.CardData.Factories.ZzFactory; class Zz { object M() => ZzA.Create(); }", 1)]
+    public async Task CardFactoryReference(string source, int expected)
+    {
+        var diagnostics = await Run(source);
+
+        diagnostics.Where(d => d.Id == "MJKB10").Should().HaveCount(expected);
+    }
+
+    /// <summary>The rule is the engine's: a project without the engine list
+    /// (a test project, the bot) is not checked.</summary>
+    [Fact]
+    public async Task CardFactoryReference_IsTheEnginesRule()
+    {
+        var diagnostics = await Run(
+            "class Zz { object M() => Majik.Core.CardData.Factories.ZzFactory.Create(); }", list: null);
+
+        diagnostics.Where(d => d.Id == "MJKB10").Should().BeEmpty();
     }
 
     [Theory]
@@ -471,6 +532,7 @@ public sealed class BannedApiAnalyzerTests
             new[]
             {
                 CSharpSyntaxTree.ParseText(Engine, path: "C:/zz/Project/Engine.cs"),
+                CSharpSyntaxTree.ParseText(Cards, path: "C:/zz/Project/CardData/Factories/ZzFactory.cs"),
                 CSharpSyntaxTree.ParseText(source, path: File),
             },
             references,
@@ -494,7 +556,8 @@ public sealed class BannedApiAnalyzerTests
                 ImmutableArray.Create<DiagnosticAnalyzer>(
                     new ClassTypeTestAnalyzer(), new RawSetterAnalyzer(), new CardKeyedTableAnalyzer(),
                     new ServiceSubclassAnalyzer(), new CountedBanAnalyzer(), new BlockingCallAnalyzer(),
-                    new DestinationCardAnalyzer(), new OnePlayerPickAnalyzer(), new BannedApiBaselineSuppressor()),
+                    new DestinationCardAnalyzer(), new OnePlayerPickAnalyzer(), new CardFactoryReferenceAnalyzer(),
+                    new BannedApiBaselineSuppressor()),
                 options)
             .GetAllDiagnosticsAsync();
 

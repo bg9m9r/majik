@@ -36,7 +36,7 @@ public sealed class TextOnlyTargetRestrictionGuardTests(ITestOutputHelper output
     /// cannot express yet, each with its open issue. Shrink-only.</summary>
     private static readonly Dictionary<string, string> KnownUnread = new(StringComparer.Ordinal)
     {
-        ["Misdirection|new target"] = "bg9m9r/majik#4797",
+        ["Misdirection|new target"] = "Majik-Gaming-LLC/majik#4797",
     };
 
     private static readonly Lazy<IReadOnlyDictionary<string, ICard>> Cards = new(() =>

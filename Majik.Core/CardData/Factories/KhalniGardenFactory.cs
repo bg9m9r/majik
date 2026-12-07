@@ -137,14 +137,6 @@ public static class KhalniGardenFactory
     {
         ArgumentNullException.ThrowIfNull(controller);
 
-        var spec = new TokenFactory.TokenSpec(
-            Name: "Plant",
-            Power: TokenPower,
-            Toughness: TokenToughness,
-            Subtypes: new[] { CardSubtype.Plant },
-            Keywords: null,
-            Colors: new[] { ManaColor.Green });
-
-        return TokenFactory.CreateOnBattlefield(spec, controller);
+        return TokenFactory.CreatePlant(controller);
     }
 }

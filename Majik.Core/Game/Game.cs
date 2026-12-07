@@ -22,6 +22,8 @@ public sealed class Game
         Players = players;
         Services = services;
         Options = options;
+        PlayersAsSetUp = players;
+        Start = options.StartRules ?? StartRules.For(players.Count);
         Clock = clock ?? new LogicalClock();
         // #3887 — every player's life gain and counters consult the game's
         // replacement bus (CR 614.1); #4001 — and every effect resolving in
@@ -32,11 +34,29 @@ public sealed class Game
     /// <summary>The seated players, in seat order (not turn order).</summary>
     public IReadOnlyList<Player> Players { get; }
 
+    /// <summary>The players in the order the setup listed their seats: the
+    /// same as <see cref="Players"/> unless the seating was drawn at random
+    /// (<see cref="GameSetup.SeatingSeed"/>, CR 806.3).</summary>
+    public IReadOnlyList<Player> PlayersAsSetUp { get; internal init; }
+
+    /// <summary>
+    /// The rules of this game's start, fixed by the number of players that
+    /// began it (CR 800.1) or by <see cref="GameOptions.StartRules"/>: whether
+    /// the starting player skips their first draw (CR 103.8a, 103.8c) and how
+    /// many mulligans are free (CR 103.5c). A player leaving the game does not
+    /// change them, and a simulated copy has its source's.
+    /// </summary>
+    public StartRules Start { get; }
+
     /// <summary>The game's services, composed once and never replaced.</summary>
     public GameServices Services { get; }
 
     /// <summary>What was chosen for this game when it was built.</summary>
     public GameOptions Options { get; }
+
+    /// <summary>CR 903 — the game's commanders and what is counted for each.
+    /// Empty in a game without commanders.</summary>
+    public CommanderState Commanders { get; internal init; } = new();
 
     /// <summary>CR 603.10a / 608.2h — the last known information of this game.</summary>
     internal LastKnownStore Memory { get; } = new();

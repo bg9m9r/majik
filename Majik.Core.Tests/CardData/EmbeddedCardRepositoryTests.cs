@@ -174,7 +174,7 @@ public class EmbeddedCardRepositoryTests
         // the seed stored false; a card with no factory comes back
         // unimplemented even if the seed stored true. The gzipped seed's
         // stored flag is no longer authoritative — the [CardName] registry
-        // (Majik.Core.CardData.Factories.ImplementedCardNames) is.
+        // (Majik.Core.CardData.ImplementedCardNames) is.
         var hasFactory = new CardEntity
         {
             Name = "Lightning Bolt", IsImplemented = false,

@@ -1,7 +1,6 @@
 using System.Text.RegularExpressions;
 using Majik.Core.Abilities;
 using Majik.Core.CardData;
-using Majik.Core.CardData.Factories;
 using Majik.Core.CardData.Sagas;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
@@ -44,7 +43,7 @@ namespace Majik.Core.CardData;
 ///     (CR 701.7 — the controller's agent picks which cards to discard, or
 ///     declines to honour the "you may"; the supplied chooser overrides it);
 ///     III → exile this Saga and return it transformed into Reflection of
-///     Kiki-Jiki (CR 714.4 / 712.4) via ReflectionOfKikiJikiFactory, then
+///     Kiki-Jiki (CR 714.4 / 712.4) by name (Reflection of Kiki-Jiki), then
 ///     clear SagaState so the sacrifice SBA does not fire.
 ///   - The Legend of Roku (// Avatar Roku): I → exile top 3 of library and
 ///     grant a runtime exile-cast on each (Card.GrantRuntimeExileCast) so the
@@ -53,7 +52,7 @@ namespace Majik.Core.CardData;
 ///     Cleanup-counting shape as Light Up the Stage). II → add one mana of any
 ///     color (chosen via the supplied color chooser; default {R}). III →
 ///     exile this Saga and return it transformed into Avatar Roku
-///     (CR 714.4 / 712.4) via AvatarRokuFactory, then clear SagaState so the
+///     (CR 714.4 / 712.4) by name (Avatar Roku), then clear SagaState so the
 ///     sacrifice SBA does not fire.
 ///   - All other Sagas: chapter callback is a no-op (per-card effect
 ///     parsing is a future cut). The state still ticks so SBA
@@ -133,7 +132,7 @@ public static class SagaBinder
     /// <c>SagaSacrificedCheck</c>; CR 714.5 / 704.5r).
     ///
     /// Construct shape is delegated to
-    /// <see cref="KarnScionOfUrzaFactory.CreateConstructToken"/> — same
+    /// <see cref="Majik.Core.Tokens.TokenFactory.CreateConstruct"/> — same
     /// 0/0 colourless Construct artifact-creature token + CDA "+1/+1
     /// per artifact you control" rider already in use by Karn, Scion of
     /// Urza's -2.
@@ -154,7 +153,7 @@ public static class SagaBinder
         {
             case 1:
             case 2:
-                KarnScionOfUrzaFactory.CreateConstructToken(controller, zones, effects);
+                Majik.Core.Tokens.TokenFactory.CreateConstruct(controller, zones, effects);
                 break;
             case 3:
                 UrzasSagaTutorArtifact(controller, zones);
@@ -213,7 +212,7 @@ public static class SagaBinder
     ///     Kiki-Jiki, CR 714.4 / 712.4). Modelled by exiling the Fable
     ///     Enchantment and minting the Reflection-of-Kiki-Jiki Enchantment
     ///     Creature (back face) on the battlefield under the same
-    ///     controller via <see cref="ReflectionOfKikiJikiFactory"/>. The
+    ///     controller via the name registry (Reflection of Kiki-Jiki). The
     ///     <see cref="SagaState"/> is cleared so the generic Saga-sacrifice
     ///     SBA (CR 704.5r) does not fire on the transformed permanent.
     /// </summary>
@@ -403,8 +402,7 @@ public static class SagaBinder
 
         // Return it transformed — Reflection of Kiki-Jiki (back face) onto
         // the battlefield under the same controller.
-        var reflection = ReflectionOfKikiJikiFactory.Create(
-            controller, zones, triggers);
+        var reflection = BackFace("Reflection of Kiki-Jiki", controller);
 
         ZoneService.PutNewObjectOntoBattlefield(reflection, controller, zones);
     }
@@ -421,7 +419,7 @@ public static class SagaBinder
     /// II — Add one mana of any color (CR 106.1). Color chosen via
     ///     <paramref name="colorChoice"/>; default {R}.
     /// III — Exile this Saga, then return it transformed (Avatar Roku,
-    ///     CR 714.4 / 712.4) via <see cref="AvatarRokuFactory"/>; the
+    ///     CR 714.4 / 712.4) via the name registry (Avatar Roku); the
     ///     <see cref="SagaState"/> is cleared so the generic Saga-sacrifice SBA
     ///     (CR 704.5r) does not fire on the transformed creature.
     /// </summary>
@@ -498,7 +496,7 @@ public static class SagaBinder
     /// return it transformed." Exile the Roku Saga front face, flip the
     /// <see cref="MdfcState"/>, and mint Avatar Roku (back face) on the
     /// battlefield under the same controller via
-    /// <see cref="AvatarRokuFactory"/>. Mirrors
+    /// the name registry (Avatar Roku). Mirrors
     /// <see cref="FableTransform"/>.</summary>
     private static void RokuTransform(
         Permanent perm,
@@ -525,7 +523,7 @@ public static class SagaBinder
 
         // Return it transformed — Avatar Roku (back face) onto the battlefield
         // under the same controller.
-        var avatar = AvatarRokuFactory.Create(controller, zones, eventBus, triggers);
+        var avatar = BackFace("Avatar Roku", controller);
 
         ZoneService.PutNewObjectOntoBattlefield(avatar, controller, zones);
     }
@@ -541,7 +539,7 @@ public static class SagaBinder
     ///     reanimation never fires.
     /// III — Exile this Saga, then return it transformed (Architect of
     ///     Restoration, CR 714.4 / 712.4) via
-    ///     <see cref="ArchitectOfRestorationFactory"/>; the
+    ///     the name registry (Architect of Restoration); the
     ///     <see cref="SagaState"/> is cleared so the generic Saga-sacrifice SBA
     ///     (CR 704.5r) does not fire on the transformed creature.
     /// </summary>
@@ -667,7 +665,7 @@ public static class SagaBinder
     /// return it transformed." Exile the Restoration front face, flip the
     /// <see cref="MdfcState"/>, and mint Architect of Restoration (back face)
     /// on the battlefield under the same controller via
-    /// <see cref="ArchitectOfRestorationFactory"/>. Mirrors
+    /// the name registry (Architect of Restoration). Mirrors
     /// <see cref="RokuTransform"/>.</summary>
     private static void EiganjoTransform(
         Permanent perm,
@@ -694,7 +692,7 @@ public static class SagaBinder
 
         // Return it transformed — Architect of Restoration (back face) onto the
         // battlefield under the same controller.
-        var architect = ArchitectOfRestorationFactory.Create(controller, zones, triggers);
+        var architect = BackFace("Architect of Restoration", controller);
 
         ZoneService.PutNewObjectOntoBattlefield(architect, controller, zones);
     }
@@ -860,6 +858,15 @@ public static class SagaBinder
             effects.Register(new GrantKeywordUntilEndOfTurnEffect(creature, "Trample"));
         }
     }
+
+    /// <summary>
+    /// CR 712.8 / 714.4 — the other face of a Saga that returns transformed,
+    /// built by name through the card registry. The face wires itself to its
+    /// owner's game (zones, events, triggers), as it does for any other
+    /// effect that puts it onto the battlefield.
+    /// </summary>
+    private static Card BackFace(string name, Player controller)
+        => (Card)NamedCardFactory.Create(name, controller);
 
     /// <summary>Single-pip mana letter for <paramref name="color"/>
     /// (CR 106.1b) — used by Roku chapter II's "add one mana of any

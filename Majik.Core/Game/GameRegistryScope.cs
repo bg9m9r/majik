@@ -7,7 +7,7 @@ namespace Majik.Core.Game;
 /// effects and cards with no <see cref="Game"/>. A game never uses it: its
 /// stores are its own (<see cref="GameServices.Registries"/>) and are installed
 /// by <see cref="Game.EnterScope"/>. Removed with the fallback stores
-/// (bg9m9r/majik#4519).
+/// (Majik-Gaming-LLC/majik#4519).
 /// </summary>
 public static class GameRegistryScope
 {

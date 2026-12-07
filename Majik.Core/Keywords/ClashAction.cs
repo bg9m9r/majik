@@ -122,7 +122,7 @@ public static class ClashAction
         ArgumentNullException.ThrowIfNull(initiator);
         ArgumentNullException.ThrowIfNull(ctx);
 
-        var opponent = await Majik.Core.CardData.Factories.ContextOpponents
+        var opponent = await Majik.Core.CardData.ContextOpponents
             .ChooseAsync(ctx, initiator, label).ConfigureAwait(false);
         if (opponent is null) return null;
 

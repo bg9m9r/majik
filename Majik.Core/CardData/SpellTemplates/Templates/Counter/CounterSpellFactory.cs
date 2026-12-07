@@ -281,7 +281,7 @@ internal static class CounterSpellFactory
         {
             new Effect($"counter target spell unless its controller pays {{X}}, where X is your devotion to {color.ToString().ToLowerInvariant()}", async ctx =>
             {
-                var devotion = Majik.Core.CardData.Factories.NykthosShrineToNyxFactory.ComputeDevotionToColor(ctx.Controller ?? caster, color);
+                var devotion = Majik.Core.Game.Devotion.To(ctx.Controller ?? caster, color);
                 if (devotion <= 0) return;
                 foreach (var e in CounterTargetSpellUnlessPay(resolver, stack, devotion, destination: destination).EffectFactory(p))
                     await e.ExecuteAsync(ctx).ConfigureAwait(false);

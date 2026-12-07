@@ -31,6 +31,8 @@ public sealed class TokenMakersInventoryTests(ITestOutputHelper output)
         ["TokenFactory.CreateMap"] = "same funnel (noncreature artifact token)",
         ["TokenFactory.CreateBlood"] = "same funnel (noncreature artifact token)",
         ["TokenFactory.CreatePowerstone"] = "same funnel (noncreature artifact token)",
+        ["TokenFactory.CreateConstruct"] = "same funnel (builds the token through CreateOnBattlefield); CardsBehindSharedMechanismsTests: Urza's Saga",
+        ["TokenFactory.CreatePlant"] = "same funnel (builds the token through CreateOnBattlefield); CardsBehindSharedMechanismsTests: Khalni Garden",
         ["CreateCopyTokenTemplate"] = "GameMadeTokensInAGameTests.CacklingCounterpart_TheTokenCopy_IsPumpedByGiantGrowth",
         ["CreateTokenCopyOfTarget"] = "same funnel (a copy built by a factory)",
         ["IsToken = true"] = "same funnel (a token built by its factory: a copy or a bespoke token)",

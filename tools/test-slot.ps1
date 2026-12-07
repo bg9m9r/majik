@@ -1,7 +1,7 @@
 <#
 Runs a command under a machine-wide limit on concurrent local test runs
 (default 3). Since #4556 a testhost peaks at about 3 GB (Core.Tests); before it,
-5-8 GB, and too many at once crashed the machine (bg9m9r/majik#4541). Measured
+5-8 GB, and too many at once crashed the machine (Majik-Gaming-LLC/majik#4541). Measured
 2026-12-07: 4 full suites at once add about 5 GB and finish 2.4x faster than in
 sequence; 3 stays safe even for a checkout that predates #4556.
 

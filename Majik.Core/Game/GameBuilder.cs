@@ -34,11 +34,23 @@ public static class GameBuilder
     {
         ArgumentNullException.ThrowIfNull(setup);
 
-        var players = setup.Seats.Select(seat => new Player(seat.Name, seat.Life)).ToArray();
+        var rules = setup.Options.Format.Rules();
+        RequireCommanders(setup, rules);
+        // CR 806.3 — the seating: as listed, or drawn for the setup's seed.
+        // Everything below is built in seating order, so a replay of the same
+        // setup mints the same ids, and a seat's life, deck, commanders and
+        // sideboard go to the player the seat became.
+        var seats = Seating(setup);
+        var players = seats
+            .Select(seat => new Player(seat.Name, seat.Life ?? rules.StartingLife)).ToArray();
         var spectator = new Player("spectator", 0);
 
         var services = ComposeServices(() => players.ToArray(), setup.Cards);
-        var game = new Game(players, services, setup.Options, setup.Clock) { Spectator = spectator };
+        var game = new Game(players, services, setup.Options, setup.Clock)
+        {
+            Spectator = spectator,
+            PlayersAsSetUp = setup.Seats.Select(seat => players[IndexOfSeat(seats, seat)]).ToArray(),
+        };
 
         // Whatever the host, the observers and the card builds register is this
         // game's.
@@ -46,14 +58,35 @@ public static class GameBuilder
         host?.Invoke(game);
         foreach (var observer in setup.Options.Observers) observer.Attach(game);
 
-        for (var i = 0; i < players.Length; i++) AddToLibrary(game, players[i], setup.Seats[i].Deck);
+        for (var i = 0; i < players.Length; i++) AddDeck(game, players[i], seats[i]);
         for (var i = 0; i < players.Length; i++)
         {
-            if (setup.Seats[i].Sideboard is { } sideboard) AddToSideboard(game, players[i], sideboard);
+            if (seats[i].Sideboard is { } sideboard) AddToSideboard(game, players[i], sideboard);
         }
 
         foreach (var observer in setup.Options.Observers) observer.Built(game);
         return game;
+    }
+
+    /// <summary>CR 806.3 — the setup's seats in seating order: as listed, or
+    /// shuffled by the setup's seating seed.</summary>
+    private static IReadOnlyList<SeatSetup> Seating(GameSetup setup)
+    {
+        if (setup.SeatingSeed is not { } seed) return setup.Seats;
+        var seats = setup.Seats.ToList();
+        new Majik.Core.Random.GameRandom(seed).Shuffle(seats);
+        return seats;
+    }
+
+    /// <summary>Where the seat object <paramref name="seat"/> sits. By
+    /// reference: two seats of a setup may be equal in every field.</summary>
+    private static int IndexOfSeat(IReadOnlyList<SeatSetup> seats, SeatSetup seat)
+    {
+        for (var i = 0; i < seats.Count; i++)
+        {
+            if (ReferenceEquals(seats[i], seat)) return i;
+        }
+        throw new InvalidOperationException("The seat is not in the seating.");
     }
 
     /// <summary>
@@ -83,7 +116,13 @@ public static class GameBuilder
         copies = state.Players;
         // #4001 — seated, so an effect resolving in the copy reads the copy's
         // services (ResolvingGame), never the live game's.
-        var game = new Game(state.Players, services, OptionsForACopy(players));
+        var source = players.Select(p => p.Game).FirstOrDefault(g => g is not null);
+        var game = new Game(state.Players, services, OptionsForACopy(source))
+        {
+            // CR 903.3 — the copy's cards and players have their source's ids,
+            // so the same cards are its commanders.
+            Commanders = source?.Commanders.Copy() ?? new CommanderState(),
+        };
         // CR 608.2h — what the source game remembers of objects that are gone.
         foreach (var memory in players.Select(p => p.Memory).Distinct())
             game.Memory.CopyFrom(memory, state.CardMap, state.PlayerMap);
@@ -110,11 +149,14 @@ public static class GameBuilder
         return new Game(players, ComposeServices(() => players.ToArray(), cards: null), new GameOptions());
     }
 
-    private static GameOptions OptionsForACopy(IReadOnlyList<Player> players) =>
-        players.Select(p => p.Game).FirstOrDefault(g => g is not null)?.Options is { } source
+    private static GameOptions OptionsForACopy(Game? sourceGame) =>
+        sourceGame?.Options is { } source
             ? source with
             {
                 Observers = Array.Empty<IGameObserver>(),
+                // CR 800.1 — the rules of the source game's start, whoever is
+                // in the copy.
+                StartRules = sourceGame.Start,
                 // The copy's own set: it shares no collection with its source (#4148).
                 LandsBuiltFromText = new HashSet<string>(source.LandsBuiltFromText, StringComparer.Ordinal),
             }
@@ -170,13 +212,59 @@ public static class GameBuilder
             new ControlPlayerRegistry(), new ExtraTurnQueue(), priority, new TurnState(), cards);
     }
 
-    /// <summary>Build each shell for <paramref name="owner"/> into their library.</summary>
-    private static void AddToLibrary(Game game, Player owner, IReadOnlyList<ICard> shells)
+    /// <summary>
+    /// CR 903.3 / 702.124g — a format with commanders has one or two per seat,
+    /// each one of the seat's deck shells; any other format has none.
+    /// </summary>
+    private static void RequireCommanders(GameSetup setup, FormatRules rules)
     {
-        foreach (var shell in shells)
+        foreach (var seat in setup.Seats)
+        {
+            var commanders = seat.Commanders;
+            if (!rules.Deck.HasCommander)
+            {
+                if (commanders.Count > 0)
+                    throw new ArgumentException(
+                        $"{seat.Name} names a commander, but {setup.Options.Format} has none (CR 903.3).", nameof(setup));
+                continue;
+            }
+            if (commanders.Count is < 1 or > 2)
+                throw new ArgumentException(
+                    $"{seat.Name} names {commanders.Count} commanders; a {setup.Options.Format} deck has one, "
+                    + "or two with a partner ability (CR 903.3, 702.124g).", nameof(setup));
+            for (var i = 0; i < commanders.Count; i++)
+            {
+                if (!seat.Deck.Any(shell => ReferenceEquals(shell, commanders[i])))
+                    throw new ArgumentException(
+                        $"{seat.Name}'s commander {commanders[i].Name} is not one of the shells of the seat's deck.",
+                        nameof(setup));
+                if (i > 0 && ReferenceEquals(commanders[0], commanders[i]))
+                    throw new ArgumentException($"{seat.Name} names the same card as a commander twice.", nameof(setup));
+            }
+        }
+    }
+
+    /// <summary>
+    /// Build each shell of the seat's deck for <paramref name="owner"/>, in
+    /// deck order: into their library, or, for a commander, face up into their
+    /// command zone (CR 103.2c, 903.6), as that card is designated (CR 903.3).
+    /// Nothing is announced: the game has not begun.
+    /// </summary>
+    private static void AddDeck(Game game, Player owner, SeatSetup seat)
+    {
+        foreach (var shell in seat.Deck)
         {
             var card = DeckCardBuilder.BuildForGame(shell, owner, game);
-            owner.Zones.GetZone(ZoneType.Library).AddCard(card);
+            if (seat.Commanders.Count > 0 && seat.Commanders.Any(c => ReferenceEquals(c, shell)))
+            {
+                card.SetZone(ZoneType.Command);
+                owner.Zones.Command.AddCard(card);
+                game.Commanders.Designate((Card)card, owner, game.Services.Cards);
+            }
+            else
+            {
+                owner.Zones.GetZone(ZoneType.Library).AddCard(card);
+            }
         }
     }
 
