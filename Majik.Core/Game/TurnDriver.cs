@@ -53,6 +53,8 @@ public sealed class TurnDriver
         => AdditionalCombatRegistryProvider.Current;
     private StepStateType _currentPhase;
     private int _currentTurnNumber;
+    // The running turn's token, for the one prompt raised from synchronous code.
+    private CancellationToken _turnCancellation;
 
     // CR 505 — the phase value itself distinguishes PreCombatMain from
     // PostCombatMain (Slice 3), so phase/step labels are unambiguous. We
@@ -175,7 +177,7 @@ public sealed class TurnDriver
             ? agent.ChooseReplacementOrderAsync(
                     new GameContext(affected, _players, _activePlayerForStepEvents ?? affected,
                         _currentTurnNumber, _currentPhase, _stack),
-                    orders)
+                    orders, _turnCancellation)
                 .GetAwaiter().GetResult()
             : 0;
 
@@ -336,6 +338,7 @@ public sealed class TurnDriver
         if (activePlayer == null) throw new ArgumentNullException(nameof(activePlayer));
 
         _currentTurnNumber = turnNumber;
+        _turnCancellation = ct;
         _activePlayerForStepEvents = activePlayer;
 
         // CR 720.1 — if another player was granted control of this turn's
@@ -414,6 +417,7 @@ public sealed class TurnDriver
     internal async Task RunTurnFromPhaseAsync(Player activePlayer, int turnNumber, PhaseStateType resumePhase, CancellationToken ct = default, Majik.Core.Combat.CombatResumeState? combatResume = null)
     {
         _currentTurnNumber = turnNumber;
+        _turnCancellation = ct;
         _activePlayerForStepEvents = activePlayer;
         Majik.Core.Rules.CastingRestrictions.SetActivePlayer(activePlayer);
         var defender = _players.First(p => !ReferenceEquals(p, activePlayer));

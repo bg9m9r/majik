@@ -29,16 +29,9 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// ## Caller integration
 ///
-/// Callers wanting their +1/+1 counter placement to honour Hardened
-/// Scales must route through <see cref="CountersService.Add"/> instead
-/// of mutating <see cref="Permanent.Counters"/> directly. The new
-/// helper pushes a <see cref="CounterAddIntent"/> through the supplied
-/// <see cref="ReplacementBus"/> first, then commits the final amount
-/// to the target. Existing direct <c>Counters.Add</c> call sites
-/// (Champion of the Parish, Arcbound Ravager's modular self-bump,
-/// etc.) are NOT yet routed — that retrofit is a follow-up. The ETB
-/// pathway is wired automatically because <see cref="ZoneService"/>
-/// already pumps every ETB through the bus.
+/// Counters are put with <see cref="CountersService.Add"/>, which offers them
+/// to the replacements. Direct <see cref="Permanent.Counters"/> writes that
+/// remain are listed in <c>BannedApiBaseline.tsv</c> (#4033).
 ///
 /// ## Lifecycle
 ///
@@ -48,15 +41,6 @@ namespace Majik.Core.CardData.Factories;
 /// <see cref="ReplacementBus"/> is supplied; the gating predicate
 /// short-circuits while the enchantment is in any other zone, so
 /// blink / bounce / destroy don't require explicit deregistration.
-///
-/// ## Deferred (v1 gaps)
-///
-/// - <b>Direct-add retrofit</b>: existing factories that call
-///   <c>Counters.Add(CounterType.PlusOnePlusOne, n)</c> directly
-///   (Champion of the Parish, Arcbound Ravager modular, Walking
-///   Ballista activations, etc.) won't see Hardened Scales' bump
-///   until they route through <see cref="CountersService.Add"/>.
-///   Tracked as a separate cleanup PR.
 /// </summary>
 [CardName("Hardened Scales")]
 public static class HardenedScalesFactory

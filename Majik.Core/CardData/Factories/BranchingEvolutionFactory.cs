@@ -44,12 +44,8 @@ namespace Majik.Core.CardData.Factories;
 ///   - the target is a creature controlled by Branching Evolution's controller
 ///     ("a creature you control").
 ///
-/// Multiple doublers / Hardened Scales each fire once per intent (CR 616.1c).
-/// When Branching Evolution overlaps another counter replacement (Doubling
-/// Season, Hardened Scales, Vorinclex) the affected player chooses the order
-/// (CR 616.1); the bus applies in registration order today — the same
-/// affected-player ordering prompt gap noted on Doubling Season / Hardened
-/// Scales, deferred to v2.
+/// With another counter replacement (Doubling Season, Hardened Scales) the
+/// creature's controller orders them (CR 616.1).
 ///
 /// ## Caller integration
 ///

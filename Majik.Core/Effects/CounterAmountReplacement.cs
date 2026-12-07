@@ -63,7 +63,7 @@ public sealed class CounterAmountChange
 /// A card chooses only which placements it covers and how the number changes;
 /// it cannot rewrite the event any other way.
 /// <para>Once a placement reaches zero nothing further applies to it: "if one
-/// or more counters would be put" no longer holds (CR 616.1e).</para>
+/// or more counters would be put" no longer holds (CR 616.1f).</para>
 /// </summary>
 public abstract class CounterAmountReplacement<TIntent> : IReplacementEffect<TIntent>, IReplacementSource
     where TIntent : class, ICounterPlacementIntent<TIntent>

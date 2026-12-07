@@ -98,11 +98,6 @@ namespace Majik.Core.CardData.Factories;
 /// - <b>Ward {1} spell-resolution enforcement</b>: keyword-surface marker only;
 ///   forcing the targeting opponent to pay {1} awaits the shared Ward-trigger
 ///   primitive (same deferral as Svyelun / Kappa Cannoneer).
-/// - <b>CR 616 replacement ordering</b>: when the Level-3 doubler overlaps
-///   other counter replacements (Hardened Scales, Doubling Season) the affected
-///   player chooses the order (CR 616.1); the bus applies in registration order
-///   today — the same affected-player ordering prompt gap noted on Doubling
-///   Season / Branching Evolution.
 /// </summary>
 [CardName("Innkeeper's Talent")]
 public static class InnkeepersTalentFactory
