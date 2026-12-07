@@ -112,6 +112,31 @@ public class SpellCopyEffectsTests
         _bob.LifeTotal.Should().Be(19, "declining keeps the original's target");
     }
 
+    [Fact]
+    public async Task CopyRetarget_ThatChangesTheNumberOfTargets_KeepsTheSlot()
+    {
+        var grapeshot = GrapeshotFactory.Create(_alice);
+        grapeshot.SetZone(ZoneType.Hand);
+        _alice.Zones.Hand.AddCard(grapeshot);
+        var caster = new ScriptedAgent();
+        caster.QueueTargets(new object[] { _bob });
+        caster.QueueMana(ManaPayment.Empty);
+        await _flow.CastAsync(_alice, grapeshot, GrapeshotFactory.BuildSpellDefinition(x => x), caster, Ctx(), alternativeCost: null);
+        var original = _stack.GetAll().OfType<Majik.Core.Spells.Spell>().Single();
+
+        // CR 707.10 / 115.7 — the number of targets is copied; two picks for a
+        // one-target slot are not a legal new choice, so the slot is kept.
+        var greedy = new ScriptedAgent();
+        greedy.QueueTargets(new object[] { _alice, _bob });
+        await SpellCopier.PushCopyOfTopSpellAsync(_stack, original, greedy, Ctx());
+        var copy = (Majik.Core.Spells.Spell)_stack.Top!;
+
+        copy.ChosenTargets.Should().Equal(_bob);
+        await _resolver.ResolveTopAsync(_stack, game: Ctx());
+        _bob.LifeTotal.Should().Be(19);
+        _alice.LifeTotal.Should().Be(20);
+    }
+
     /// <summary>
     /// Guard over every copy source: an effect that copies a spell goes
     /// through <see cref="SpellCopier.PushCopyAsync"/>, so its copy's

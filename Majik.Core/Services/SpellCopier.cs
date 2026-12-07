@@ -181,7 +181,8 @@ public static class SpellCopier
     /// live pool a cast would (<see cref="TargetCollection"/>'s pool for the
     /// slot's request, including a request read from its description), as the
     /// copy's controller sees it, and only objects the copy can target. An
-    /// empty pick keeps the slot's targets. The copy's effects are rebuilt for
+    /// empty pick keeps the slot's targets; a pick must name as many targets
+    /// as the slot has (CR 707.10, 115.7), otherwise the slot is kept. The copy's effects are rebuilt for
     /// its targets as it resolves (<see cref="Spell.SetCopyTargetSlots"/>).
     /// </summary>
     private static async System.Threading.Tasks.ValueTask RetargetCopyAsync(
@@ -202,6 +203,11 @@ public static class SpellCopier
         for (var slot = 0; slot < requests.Count; slot++)
         {
             var request = requests[slot];
+            // CR 707.10 / 115.7 — the number of targets is a choice copied from
+            // the original; only which objects are targeted may change. A slot
+            // that took no target ("up to") has nothing to change.
+            var count = slots[slot].Count;
+            if (count == 0) continue;
             IReadOnlyList<object> candidates = TargetCollection.TargetableOnly(
                 TargetCollection.ResolveLivePool(request, asController, synthesizeWhenEmpty: true),
                 copy.Controller, copy.Card);
@@ -214,14 +220,15 @@ public static class SpellCopier
             var prompt = request.OfferOnly(candidates) with
             {
                 MinTargets = 0,
+                MaxTargets = count,
                 Description = $"{copy.Card.Name} (copy): new target for \"{request.Description}\""
                     + (current.Length > 0 ? $" — choose none to keep {current}" : ""),
             };
 
             var picks = await agent.ChooseTargetsAsync(game, prompt, ct).ConfigureAwait(false);
             var legal = picks?.Where(p => candidates.Any(c => ReferenceEquals(c, p))).Distinct().ToList();
-            if (legal is { Count: > 0 })
-                slots[slot] = legal.Take(Math.Max(1, request.MaxTargets)).ToList();
+            if (legal is { Count: > 0 } && legal.Count == count)
+                slots[slot] = legal;
         }
 
         copy.SetCopyTargetSlots(slots);
