@@ -89,7 +89,7 @@ public static class PyroclasmFactory
                 var seen = new HashSet<Creature>();
                 foreach (var pl in allPlayers)
                 {
-                    foreach (var c in pl.Zones.Battlefield.GetCards().OfType<Creature>().ToList())
+                    foreach (var c in pl.Zones.Battlefield.GetCards().OfType<Creature>().Where(c => c.IsEffectivelyCreature()).ToList())
                     {
                         if (seen.Add(c)) Majik.Core.Primitives.Fx.DealDamage(c, Damage);
                     }

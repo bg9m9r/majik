@@ -347,18 +347,24 @@ public sealed class AjaniNacatlPariahInAGameTests
     }
 
     [Fact]
-    public async Task Avenger_IsNotACreature_ToDamageSweepersOrCreatureRemoval()
+    public async Task Avenger_IsNotACreature_ToADamageSweeper()
     {
-        var (t, ajani) = await AsAvenger(
-            aliceBoard: ["Mountain", "Mountain", "Swamp"],
-            setUp: t => { },
-            then: (_, _) => null);
-        var intent = Majik.Core.Effects.DamageFunnel.IntentFor(ajani, 1, ajani, combat: false);
+        var t = LiveTable.Create(
+            new Seat(Hand: [Ajani, Bolt, "Pyroclasm"], Battlefield: Lands("Mountain", "Mountain")),
+            new Seat());
+        var ajani = t.In(t.Alice, ZoneType.Hand, Ajani);
+        var bolt = t.In(t.Alice, ZoneType.Hand, Bolt);
+        var clasm = t.In(t.Alice, ZoneType.Hand, "Pyroclasm");
+
+        await t.RunAsync(t.InMain(
+            () => LiveTable.Cast(ajani),
+            () => { t.TargetOrder.Enqueue(Cats(t.Alice)[0].InstanceId); return LiveTable.Cast(bolt); },
+            () => LiveTable.Cast(clasm)));
 
         t.Problems.Should().BeEmpty();
-        intent!.TargetPlaneswalker.Should().BeSameAs(ajani);
-        intent.TargetCreature.Should().BeNull();
-        ((Permanent)ajani).IsEffectivelyCreature().Should().BeFalse();
+        clasm.Zone.Should().Be(ZoneType.Graveyard);
+        ajani.Zone.Should().Be(ZoneType.Battlefield);
+        ((Permanent)ajani).GetEffectiveLoyalty().Should().Be(3);
     }
 
     [Fact]

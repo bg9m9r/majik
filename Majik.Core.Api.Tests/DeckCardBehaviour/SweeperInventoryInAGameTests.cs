@@ -145,6 +145,49 @@ public sealed class SweeperInventoryInAGameTests
             "the checked-in inventory is what the cards do (regenerate with MAJIK_UPDATE_SWEEPER_INVENTORY=1)");
     }
 
+    /// <summary>
+    /// #3685 — a creature card with its planeswalker back face up is not a
+    /// creature (CR 712.8e), though its object is the front face's class. No
+    /// sweeper may touch it unless its text names planeswalkers or every
+    /// (nonland) permanent.
+    /// </summary>
+    [Fact]
+    public async Task EverySweeper_LeavesATransformedPlaneswalker_UnlessItNamesOne()
+    {
+        var repo = new EmbeddedCardRepository();
+        var touched = new List<string>();
+        foreach (var name in Sweepers())
+        {
+            var text = repo.GetByName(name)!.OracleText!;
+            if (Regex.IsMatch(text, @"planeswalker|(?:destroy|exile)\s+all\s+(?:nonland\s+)?permanents", RegexOptions.IgnoreCase))
+                continue;
+            var t = LiveTable.Create(
+                new Seat(Hand: [name], Battlefield: Lands, Library: ["Ajani, Nacatl Pariah"]),
+                new Seat(Battlefield: Lands, Library: ["Ajani, Nacatl Pariah"]));
+            var walkers = new[] { t.Alice, t.Bob }.Select(p =>
+            {
+                var card = (Card)t.In(p, ZoneType.Library, "Ajani, Nacatl Pariah");
+                p.Zones.Library.RemoveCard(card);
+                card.MdfcState!.TurnBackFaceUpToEnter();
+                StartingPosition.Put(t.Facade, p, card, ZoneType.Battlefield);
+                return (Permanent)card;
+            }).ToList();
+            var spell = t.In(t.Alice, ZoneType.Hand, name);
+            t.XAnswer = 2;
+            var after = "";
+
+            string Now() => string.Join(" ", walkers.Select(w => $"{w.Zone}:{w.GetEffectiveLoyalty()}"));
+            await t.RunAsync(t.InMain(
+                () => LiveTable.Cast(spell, x: 2),
+                () => { after = Now(); return null; }));
+            if (after.Length == 0) after = Now();
+
+            if (after != "Battlefield:3 Battlefield:3") touched.Add($"{name}: {after}");
+        }
+
+        touched.Should().BeEmpty("a planeswalker that is not a creature is not one of \"each creature\"");
+    }
+
     private static string TestsRoot()
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);

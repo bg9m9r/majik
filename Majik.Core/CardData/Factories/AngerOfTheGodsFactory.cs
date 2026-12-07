@@ -104,7 +104,7 @@ public static class AngerOfTheGodsFactory
             p => BuildResolveEffect(Majik.Core.CardData.SpellTemplates.EveryBattlefield.Players(ctx.Caster, p), ctx.Replacements))
         {
             // #4318 — 3 damage to each creature, with no creature on the battlefield.
-            WouldChangeSomething = probe => probe.Ctx.AllPlayers.Any(pl => pl.Zones.Battlefield.GetCards().OfType<Creature>().Any()),
+            WouldChangeSomething = probe => probe.Ctx.AllPlayers.Any(pl => pl.Zones.Battlefield.GetCards().OfType<Creature>().Any(c => c.IsEffectivelyCreature())),
         };
 
     /// <summary>
@@ -141,7 +141,7 @@ public static class AngerOfTheGodsFactory
                     var damaged = new HashSet<Creature>();
                     foreach (var pl in allPlayers)
                     {
-                        foreach (var c in pl.Zones.Battlefield.GetCards().OfType<Creature>().ToList())
+                        foreach (var c in pl.Zones.Battlefield.GetCards().OfType<Creature>().Where(c => c.IsEffectivelyCreature()).ToList())
                         {
                             if (damaged.Add(c)) Majik.Core.Primitives.Fx.DealDamage(c, Damage);
                         }
