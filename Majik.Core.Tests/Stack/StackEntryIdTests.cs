@@ -7,6 +7,7 @@ using Majik.Core.Players;
 using Majik.Core.Stack;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Stack;
 
@@ -18,15 +19,17 @@ namespace Majik.Core.Tests.Stack;
 /// </summary>
 public class StackEntryIdTests
 {
+    private readonly TestGame _game = new();
+
     [Fact]
     public void ARepeatPushOfOneTrigger_GetsItsOwnEntryId_AndTheEventsCarryIt()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var alice = new Player("Alice", 20);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var alice = _game.Alice;
         var source = new Creature("Writhing Chrysalis", "{2}{B}{G}", 2, 3);
         source.SetOwner(alice); source.SetController(alice);
-        alice.Zones.Battlefield.AddCard(source); source.SetZone(ZoneType.Battlefield);
+        _game.Place(alice, source); 
         var resolved = 0;
         var trigger = new TriggeredAbility(source, alice, Triggers.OnEnterBattlefieldSelf(source),
             effects: new IEffect[] { new Effect("Create a 0/1 Eldrazi Spawn.", () => resolved++) });
@@ -43,7 +46,7 @@ public class StackEntryIdTests
         added.Should().Equal(ids.Cast<Guid?>());
         stack.TopEntryId.Should().Be(ids[1]);
 
-        var resolver = new Majik.Core.Services.StackResolver(bus);
+        var resolver = _game.Services.Resolver;
         resolver.ResolveTop(stack);
         resolver.ResolveTop(stack);
         resolvedIds.Should().Equal(ids[1], ids[0]);
@@ -51,13 +54,13 @@ public class StackEntryIdTests
         stack.GetEntryIds().Should().BeEmpty();
     }
 
-    private static (Majik.Core.Stack.Stack Stack, TriggeredAbility Trigger, Func<int> Resolved) TwoFirings()
+    private (Majik.Core.Stack.Stack Stack, TriggeredAbility Trigger, Func<int> Resolved) TwoFirings()
     {
-        var stack = new Majik.Core.Stack.Stack(new EventBus());
-        var alice = new Player("Alice", 20);
+        var stack = _game.Services.Stack;
+        var alice = _game.Alice;
         var source = new Creature("Writhing Chrysalis", "{2}{B}{G}", 2, 3);
         source.SetOwner(alice); source.SetController(alice);
-        alice.Zones.Battlefield.AddCard(source); source.SetZone(ZoneType.Battlefield);
+        _game.Place(alice, source); 
         var resolved = 0;
         var trigger = new TriggeredAbility(source, alice, Triggers.OnEnterBattlefieldSelf(source),
             effects: new IEffect[] { new Effect("Create a 0/1 Eldrazi Spawn.", () => resolved++) });
@@ -84,7 +87,7 @@ public class StackEntryIdTests
         stack.Contains(entries[1]).Should().BeFalse();
         stack.Contains(entries[0]).Should().BeTrue();
         stack.Remove(entries[1]).Should().BeFalse("that entry is gone");
-        new Majik.Core.Services.StackResolver(new EventBus()).ResolveTop(stack);
+        _game.Services.Resolver.ResolveTop(stack);
         resolved().Should().Be(1, "the other firing still resolves");
     }
 

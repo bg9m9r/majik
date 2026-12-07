@@ -5,16 +5,18 @@ using Majik.Core.Players;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 public class MoreAltCostTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     [Fact]
     public void Madness_CanCastFromExile_OwnedBySelf()
     {
-        var c = new Instant("Fiery Temper", "1BR") { Owner = _alice, Zone = ZoneType.Exile };
+        var c = _game.Place(_alice, new Instant("Fiery Temper", "1BR") { Owner = _alice }, ZoneType.Exile);
         var madness = new MadnessAlternativeCost(ManaCost.Parse("R"));
 
         madness.CanCastFor(c, _alice).Should().BeTrue();
@@ -24,7 +26,7 @@ public class MoreAltCostTests
     [Fact]
     public void Madness_NotInExile_No()
     {
-        var c = new Instant("Fiery Temper", "1BR") { Owner = _alice, Zone = ZoneType.Hand };
+        var c = _game.Place(_alice, new Instant("Fiery Temper", "1BR") { Owner = _alice }, ZoneType.Hand);
         var madness = new MadnessAlternativeCost(ManaCost.Parse("R"));
 
         madness.CanCastFor(c, _alice).Should().BeFalse();
@@ -33,7 +35,7 @@ public class MoreAltCostTests
     [Fact]
     public void Madness_OpponentOwnsCard_No()
     {
-        var c = new Instant("Fiery Temper", "1BR") { Owner = _bob, Zone = ZoneType.Exile };
+        var c = _game.Place(_bob, new Instant("Fiery Temper", "1BR") { Owner = _bob }, ZoneType.Exile);
         var madness = new MadnessAlternativeCost(ManaCost.Parse("R"));
 
         madness.CanCastFor(c, _alice).Should().BeFalse();
@@ -51,7 +53,7 @@ public class MoreAltCostTests
     public void CastFromExile_GraveyardCard_No()
     {
         var alt = new CastFromExileAlternativeCost("Cascade", ManaCost.Parse("0"));
-        var c = new Instant("X", "1") { Owner = _alice, Zone = ZoneType.Graveyard };
+        var c = _game.Place(_alice, new Instant("X", "1") { Owner = _alice }, ZoneType.Graveyard);
         alt.CanCastFor(c, _alice).Should().BeFalse();
     }
 }

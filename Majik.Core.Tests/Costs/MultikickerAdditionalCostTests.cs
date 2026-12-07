@@ -4,6 +4,7 @@ using Majik.Core.Costs;
 using Majik.Core.Players;
 using Majik.Core.ValueObjects;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Costs;
 
@@ -17,7 +18,8 @@ namespace Majik.Core.Tests.Costs;
 /// </summary>
 public class MultikickerAdditionalCostTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     private static ManaCost Two => ManaCost.Parse("{2}");
 

@@ -1,3 +1,4 @@
+using Majik.Core.Zones;
 using System.Text.RegularExpressions;
 using FluentAssertions;
 using Majik.Core.Cards;
@@ -6,6 +7,7 @@ using Majik.Core.Domain.Exceptions;
 using Majik.Core.Players;
 using Xunit;
 using Xunit.Abstractions;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Costs;
 
@@ -18,6 +20,7 @@ namespace Majik.Core.Tests.Costs;
 /// </summary>
 public sealed class DiscardCostChoiceGuardTests(ITestOutputHelper output)
 {
+    private readonly TestGame _game = new();
     /// <summary>Cost classes that discard without asking the player to pick
     /// one card, each with its reason. Exact, both ways.</summary>
     private static readonly IReadOnlyDictionary<string, string> NotAsked = new Dictionary<string, string>
@@ -100,14 +103,14 @@ public sealed class DiscardCostChoiceGuardTests(ITestOutputHelper output)
     [InlineData(typeof(SacrificeCreatureOrDiscardCardAdditionalCost), "Grizzly Bears", "Forest")]
     public void AnAskingCost_NeverTakesTheFirstCard(Type costType, string first, string second)
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         ICard Make(string name) => name is "Forest" or "Swamp" ? new Land(name) : new Creature(name, "{1}{G}", 2, 2);
         var a = Make(first);
         var b = Make(second);
         var spell = new Card("Lightning Bolt", "{R}");
-        alice.Zones.Hand.AddCard(a);
-        alice.Zones.Hand.AddCard(spell);
-        alice.Zones.Hand.AddCard(b);
+        _game.Place(alice, a, ZoneType.Hand);
+        _game.Place(alice, spell, ZoneType.Hand);
+        _game.Place(alice, b, ZoneType.Hand);
         var cost = (IChooseCardToDiscardCost)(costType == typeof(EscalateDiscardAdditionalCost)
             ? new EscalateDiscardAdditionalCost(spell)
             : Activator.CreateInstance(costType)!);

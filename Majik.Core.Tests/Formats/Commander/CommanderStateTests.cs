@@ -3,11 +3,13 @@ using Majik.Core.Cards;
 using Majik.Core.Formats.Commander;
 using Majik.Core.Players;
 using Xunit;
+using Majik.TestSupport;
 
 public class CommanderStateTests
 {
-    private readonly Player _alice = new("Alice", 40);
-    private readonly Player _bob = new("Bob", 40);
+    private readonly TestGame _game = new(alice: new(Life: 40), bob: new(Life: 40));
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     [Fact]
     public void CommanderTax_StartsAtZero_IncrementsBy2PerCast()

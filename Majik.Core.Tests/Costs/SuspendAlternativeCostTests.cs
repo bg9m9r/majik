@@ -9,6 +9,7 @@ using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Costs;
 
@@ -20,16 +21,16 @@ namespace Majik.Core.Tests.Costs;
 /// </summary>
 public class SuspendAlternativeCostTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     [Fact]
     public void CanCastFor_CardInOwnersHand_ReturnsTrue()
     {
         var bolt = new Sorcery("Rift Bolt", "{2}{R}");
         bolt.SetOwner(_alice);
-        bolt.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(bolt);
+        _game.Place(_alice, bolt, ZoneType.Hand);
 
         var suspend = new SuspendAlternativeCost(1, ManaCost.Parse("R"));
 
@@ -41,7 +42,7 @@ public class SuspendAlternativeCostTests
     {
         var bolt = new Sorcery("Rift Bolt", "{2}{R}");
         bolt.SetOwner(_alice);
-        bolt.SetZone(ZoneType.Graveyard);
+        _game.Place(_alice, bolt, ZoneType.Graveyard);
 
         var suspend = new SuspendAlternativeCost(1, ManaCost.Parse("R"));
 
@@ -54,7 +55,7 @@ public class SuspendAlternativeCostTests
     {
         var bolt = new Sorcery("Rift Bolt", "{2}{R}");
         bolt.SetOwner(_alice);
-        bolt.SetZone(ZoneType.Hand);
+        _game.Place(_alice, bolt, ZoneType.Hand);
 
         var suspend = new SuspendAlternativeCost(1, ManaCost.Parse("R"));
 
@@ -83,8 +84,7 @@ public class SuspendAlternativeCostTests
     {
         var bolt = new Sorcery("Rift Bolt", "{2}{R}");
         bolt.SetOwner(_alice);
-        bolt.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(bolt);
+        _game.Place(_alice, bolt, ZoneType.Hand);
 
         var registry = new SuspendedCardRegistry((_, _) => { /* no-op ready */ });
         var suspend = new SuspendAlternativeCost(1, ManaCost.Parse("R"));
@@ -104,7 +104,7 @@ public class SuspendAlternativeCostTests
     {
         var bolt = new Sorcery("Rift Bolt", "{2}{R}");
         bolt.SetOwner(_alice);
-        bolt.SetZone(ZoneType.Exile); // already suspended? not legal to re-suspend
+        _game.Place(_alice, bolt, ZoneType.Exile); // already suspended? not legal to re-suspend
 
         var registry = new SuspendedCardRegistry((_, _) => { });
         var suspend = new SuspendAlternativeCost(2, ManaCost.Parse("R"));
@@ -118,8 +118,7 @@ public class SuspendAlternativeCostTests
     {
         var bolt = new Sorcery("Rift Bolt", "{2}{R}");
         bolt.SetOwner(_alice);
-        bolt.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(bolt);
+        _game.Place(_alice, bolt, ZoneType.Hand);
 
         var fired = 0;
         var registry = new SuspendedCardRegistry((_, _) => fired++);
@@ -149,8 +148,7 @@ public class SuspendAlternativeCostTests
     {
         var bolt = new Sorcery("Rift Bolt", "{2}{R}");
         bolt.SetOwner(_alice);
-        bolt.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(bolt);
+        _game.Place(_alice, bolt, ZoneType.Hand);
 
         var fired = 0;
         var registry = new SuspendedCardRegistry((_, _) => fired++);
@@ -169,11 +167,10 @@ public class SuspendAlternativeCostTests
     [Fact]
     public void Registry_SubscribesToBus_AutoTicksOnUpkeepEvent()
     {
-        var bus = new EventBus();
+        var bus = _game.Services.EventBus;
         var bolt = new Sorcery("Rift Bolt", "{2}{R}");
         bolt.SetOwner(_alice);
-        bolt.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(bolt);
+        _game.Place(_alice, bolt, ZoneType.Hand);
 
         var fired = 0;
         var registry = new SuspendedCardRegistry(bus, (_, _) => fired++);
@@ -210,11 +207,10 @@ public class SuspendAlternativeCostTests
         // CR 702.62d — when the last time counter is removed, the registry
         // publishes a SuspendCounterDrainedEvent BEFORE firing the ready
         // callback. Diagnostic hook independent of the cast pipeline.
-        var bus = new EventBus();
+        var bus = _game.Services.EventBus;
         var bolt = new Sorcery("Rift Bolt", "{2}{R}");
         bolt.SetOwner(_alice);
-        bolt.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(bolt);
+        _game.Place(_alice, bolt, ZoneType.Hand);
 
         SuspendCounterDrainedEvent? captured = null;
         bus.Subscribe<SuspendCounterDrainedEvent>(e => captured = e);
@@ -235,11 +231,10 @@ public class SuspendAlternativeCostTests
     [Fact]
     public void TickUpkeep_DoesNotPublishDrainEvent_WhileCountersRemain()
     {
-        var bus = new EventBus();
+        var bus = _game.Services.EventBus;
         var bolt = new Sorcery("Rift Bolt", "{2}{R}");
         bolt.SetOwner(_alice);
-        bolt.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(bolt);
+        _game.Place(_alice, bolt, ZoneType.Hand);
 
         var drained = 0;
         bus.Subscribe<SuspendCounterDrainedEvent>(_ => drained++);
@@ -281,9 +276,9 @@ public class SuspendAlternativeCostTests
         var grizzly = new Creature("Grizzly Bears", "{1}{G}", 2, 2);
         grizzly.SetOwner(_alice);
         grizzly.SetController(_alice);
-        grizzly.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, grizzly);
 
-        var effects = new ContinuousEffectsService();
+        var effects = _game.Services.Effects;
         grizzly.ActiveEffects = effects;
         effects.Register(new SuspendHasteEffect(grizzly));
 
@@ -298,9 +293,9 @@ public class SuspendAlternativeCostTests
         var grizzly = new Creature("Grizzly Bears", "{1}{G}", 2, 2);
         grizzly.SetOwner(_alice);
         grizzly.SetController(_alice);
-        grizzly.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, grizzly);
 
-        var effects = new ContinuousEffectsService();
+        var effects = _game.Services.Effects;
         grizzly.ActiveEffects = effects;
         var haste = new SuspendHasteEffect(grizzly);
         effects.Register(haste);
@@ -309,7 +304,7 @@ public class SuspendAlternativeCostTests
 
         // Creature dies → goes to graveyard. The effect self-deactivates
         // via IsActive(); Prune drops it.
-        grizzly.SetZone(ZoneType.Graveyard);
+        _game.Place(_alice, grizzly, ZoneType.Graveyard);
         haste.IsActive().Should().BeFalse();
 
         effects.Prune();
@@ -324,7 +319,7 @@ public class SuspendAlternativeCostTests
         var grizzly = new Creature("Grizzly Bears", "{1}{G}", 2, 2);
         grizzly.SetOwner(_alice);
         grizzly.SetController(_alice);
-        grizzly.SetZone(ZoneType.Stack);
+        _game.Place(_alice, grizzly, ZoneType.Stack);
 
         var haste = new SuspendHasteEffect(grizzly);
         haste.IsActive().Should().BeTrue("the grant rides from the spell into the permanent (CR 702.62g).");

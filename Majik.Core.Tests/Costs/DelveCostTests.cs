@@ -5,6 +5,7 @@ using Majik.Core.Players;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Costs;
 
@@ -17,8 +18,9 @@ namespace Majik.Core.Tests.Costs;
 /// </summary>
 public class DelveCostTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob   = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     private Sorcery TreasureCruise()
     {
@@ -32,8 +34,7 @@ public class DelveCostTests
     {
         var c = new Card(name, "");
         c.SetOwner(owner);
-        c.SetZone(ZoneType.Graveyard);
-        owner.Zones.Graveyard.AddCard(c);
+        _game.Place(owner, c, ZoneType.Graveyard);
         return c;
     }
 
@@ -81,9 +82,7 @@ public class DelveCostTests
         var src = TreasureCruise();
         var a = CardInGraveyard("Brainstorm", _alice);
         // Move a out of the graveyard mid-test.
-        _alice.Zones.Graveyard.RemoveCard(a);
-        a.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(a);
+        _game.Services.Zones.MoveCard(a, ZoneType.Graveyard, ZoneType.Hand);
 
         var cost = new DelveCost(src, new ICard[] { a });
 

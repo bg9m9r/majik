@@ -1,3 +1,4 @@
+using Majik.Core.Zones;
 using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.CardData;
@@ -8,6 +9,7 @@ using Majik.Core.Players;
 using Majik.Core.Rules;
 using Majik.Core.Simulation;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Simulation;
 
@@ -20,12 +22,14 @@ namespace Majik.Core.Tests.Simulation;
 /// </summary>
 public sealed class SimRebinderTests
 {
+    private readonly TestGame _game = new();
+
     private sealed record Seen(ICard Card, Player Player, IEventBus Bus, int Count);
 
-    private static (Land Live, Land Copy, Player LivePlayer, Player CopyPlayer, SimServices Services, SimRebinder Rebinder) World()
+    private (Land Live, Land Copy, Player LivePlayer, Player CopyPlayer, SimServices Services, SimRebinder Rebinder) World()
     {
-        var livePlayer = new Player("Alice");
-        var copyPlayer = new Player("Alice");
+        var livePlayer = _game.Alice;
+        var copyPlayer = _game.Bob;
         var live = new Land("Sunbaked Canyon");
         var copy = (Land)live.CloneForSim();
         var services = new SimServices(GameBuilder.BuildDetached().Services);
@@ -40,7 +44,7 @@ public sealed class SimRebinderTests
     public void AClosure_IsRebound_ToTheCopysCardPlayerAndService_AndItsLocalIsCopiedNotShared()
     {
         var (live, copy, livePlayer, copyPlayer, services, rebinder) = World();
-        IEventBus liveBus = new EventBus();
+        var liveBus = _game.Services.EventBus;
         var counter = 0;
         Func<Seen> body = () => new Seen(live, livePlayer, liveBus, ++counter);
         body(); // the live game used it once: counter is 1
@@ -100,11 +104,11 @@ public sealed class SimRebinderTests
     [InlineData("copied again")]
     public void ALibraryCardsCopy_IsBoundBeforeAnythingCanReachItsBehaviour(string when)
     {
-        var alice = new Player("Alice");
+        var alice = _game.Alice;
         var land = new Land("Sunbaked Canyon");
         land.AddAbility(new ManaAbility(land, alice, Majik.Core.ValueObjects.ManaCost.Parse("{R}"),
             canActivateCheck: () => !land.IsTapped, additionalCostPayer: p => p.LoseLife(1)));
-        alice.Zones.Library.AddCard(land);
+        _game.Place(alice, land, ZoneType.Library);
 
         var copy = GameStateCloner.Clone([alice]);
         var copyAlice = copy.Players.Single();
@@ -150,7 +154,7 @@ public sealed class SimRebinderTests
         ManaAbilityCosts.DeclaredFor(copiedPay).Should().NotBeNull("the copy's payer declares the life it costs");
         ManaAbilityCosts.DeclaredFor(copiedPay)!.Life.Should().Be(2);
 
-        var liveEffects = new Majik.Core.Effects.ContinuousEffectsService(new EventBus());
+        var liveEffects = _game.Services.Effects;
         var creature = new Creature("Monastery Swiftspear", "{R}", 1, 2) { Controller = livePlayer, Owner = livePlayer };
         var prowess = Majik.Core.Keywords.ProwessFactory.Build(creature, liveEffects);
         var copyServices = new SimServices(GameBuilder.BuildDetached().Services);
@@ -166,9 +170,9 @@ public sealed class SimRebinderTests
     [Fact]
     public void AZone_IsTheCopyPlayersZone_NeverADuplicate()
     {
-        var alice = new Player("Alice");
+        var alice = _game.Alice;
         var land = new Land("Sunbaked Canyon");
-        alice.Zones.Battlefield.AddCard(land);
+        _game.Place(alice, land);
         var liveHand = alice.Zones.Hand;
         land.AddAbility(new ManaAbility(land, alice, Majik.Core.ValueObjects.ManaCost.Parse("{R}"),
             canActivateCheck: () => liveHand.GetCards().Count() >= 0));

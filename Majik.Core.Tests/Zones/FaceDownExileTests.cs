@@ -10,6 +10,7 @@ using Majik.Core.Services;
 using Majik.Core.Simulation;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Zones;
 
@@ -21,23 +22,23 @@ namespace Majik.Core.Tests.Zones;
 /// </summary>
 public class FaceDownExileTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     private Card InLibrary(string name)
     {
         var c = new Artifact(name, "{0}");
         c.SetOwner(_alice);
-        c.SetZone(ZoneType.Library);
-        _alice.Zones.Library.AddCard(c);
+        _game.Place(_alice, c, ZoneType.Library);
         return c;
     }
 
     [Fact]
     public void ExileFaceDown_FlagsTheCard_ForItsLookersOnly_AndTheMoveEventSeesIt()
     {
-        var bus = new EventBus();
-        var zones = new ZoneService(bus);
+        var bus = _game.Services.EventBus;
+        var zones = _game.Services.Zones;
         var card = InLibrary("Secret");
         bool flaggedAtPublish = false;
         bus.Subscribe<CardMovedEvent>(e => flaggedAtPublish = ((Card)e.Card).IsExiledFaceDown);
@@ -55,8 +56,8 @@ public class FaceDownExileTests
     [Fact]
     public void LeavingExile_ClearsTheFlag_AndTheMoveEventRemembersWhoMayLook()
     {
-        var bus = new EventBus();
-        var zones = new ZoneService(bus);
+        var bus = _game.Services.EventBus;
+        var zones = _game.Services.Zones;
         var card = InLibrary("Secret");
         zones.ExileFaceDown(card, ZoneType.Library, Array.Empty<Player>(), _alice);
         CardMovedEvent? leaving = null;
@@ -72,7 +73,7 @@ public class FaceDownExileTests
     [Fact]
     public void AnOrdinaryExile_IsFaceUp()
     {
-        var zones = new ZoneService(new EventBus());
+        var zones = _game.Services.Zones;
         var card = InLibrary("Open");
         zones.MoveCard(card, ZoneType.Library, ZoneType.Exile, _alice);
         card.IsExiledFaceDown.Should().BeFalse();
@@ -82,7 +83,7 @@ public class FaceDownExileTests
     [Fact]
     public void ASimulationClone_KeepsTheFlag_WithItsLookersRemapped()
     {
-        var zones = new ZoneService(new EventBus());
+        var zones = _game.Services.Zones;
         var card = InLibrary("Secret");
         zones.ExileFaceDown(card, ZoneType.Library, new[] { _alice }, _alice);
 
@@ -98,13 +99,12 @@ public class FaceDownExileTests
     public void BomatCourier_ExilesFaceDown_AndNobodyMayLook()
     {
         // "exile the top card of your library face down. (You can't look at it.)"
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var zones = new ZoneService(bus, new ReplacementBus());
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var zones = _game.Services.Zones;
+        var triggers = _game.Services.Triggers;
         var courier = BomatCourierFactory.Create(_alice, bus, triggers, zones);
-        courier.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(courier);
+        _game.Place(_alice, courier);
         triggers.BindCard(courier);
         var top = InLibrary("Secret");
 
@@ -126,8 +126,7 @@ public class FaceDownExileTests
         vivien.SetController(_alice);
         var creature = new Creature("Goblin Bear", "{2}{R}", 2, 2);
         creature.SetOwner(_alice);
-        _alice.Zones.Library.AddCard(creature);
-        creature.SetZone(ZoneType.Library);
+        _game.Place(_alice, creature, ZoneType.Library);
 
         vivien.Abilities.OfType<LoyaltyAbility>().First(a => a.LoyaltyChange == -2).Activate();
 
@@ -142,8 +141,7 @@ public class FaceDownExileTests
     {
         // "Pay 1 life: Exile the top card of your library face down."
         var necro = NecropotenceFactory.Create(_alice);
-        necro.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(necro);
+        _game.Place(_alice, necro);
         var top = InLibrary("Secret");
 
         var ability = necro.Abilities.OfType<ActivatedAbility>().Single();

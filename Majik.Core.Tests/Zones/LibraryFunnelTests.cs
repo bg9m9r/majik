@@ -1,3 +1,4 @@
+using Majik.TestSupport;
 using FluentAssertions;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
@@ -25,16 +26,16 @@ namespace Majik.Core.Tests.Zones;
 public sealed class LibraryFunnelTests : IDisposable
 {
     private readonly IDisposable _scope = ZoneServiceRegistry.PushScope();
-    private readonly EventBus _bus = new();
-    private readonly ReplacementBus _replacements = new();
-    private readonly ZoneService _zones;
+    private readonly TestGame _game = new();
+    private IEventBus _bus => _game.Services.EventBus;
+    private ReplacementBus _replacements => _game.Services.Replacements;
+    private ZoneService _zones => _game.Services.Zones;
     private readonly List<CardMovedEvent> _moves = new();
     private readonly List<(ICard Card, ZoneType From, ZoneType To)> _outside = new();
-    private readonly Player _alice = new("Alice", 20);
+    private Player _alice => _game.Alice;
 
     public LibraryFunnelTests()
     {
-        _zones = new ZoneService(_bus, _replacements);
         ZoneServiceRegistry.Set(_alice, _zones);
         _bus.Subscribe<CardMovedEvent>(_moves.Add);
         _zones.ZoneChangedOutsideCommit += (c, f, t) => _outside.Add((c, f, t));

@@ -1,3 +1,4 @@
+using Majik.TestSupport;
 using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
@@ -17,6 +18,8 @@ namespace Majik.Core.Tests.Stack;
 /// </summary>
 public class StackTests
 {
+    private readonly TestGame _game = new();
+
     [Fact]
     public void Constructor_CreatesEmptyStack()
     {
@@ -34,7 +37,7 @@ public class StackTests
     {
         // Arrange
         var stack = new Majik.Core.Stack.Stack();
-        var player = new Player("Alice", 20);
+        var player = _game.Alice;
         var card = new Instant("Lightning Bolt", "R") { Owner = player };
         var spell = new Spell(card, player);
 
@@ -63,7 +66,7 @@ public class StackTests
     {
         // Arrange
         var stack = new Majik.Core.Stack.Stack();
-        var player = new Player("Alice", 20);
+        var player = _game.Alice;
         var card1 = new Instant("Lightning Bolt", "R") { Owner = player };
         var card2 = new Instant("Fireball", "2RR") { Owner = player };
         var spell1 = new Spell(card1, player);
@@ -96,7 +99,7 @@ public class StackTests
     {
         // Arrange
         var stack = new Majik.Core.Stack.Stack();
-        var player = new Player("Alice", 20);
+        var player = _game.Alice;
         var card1 = new Instant("Lightning Bolt", "R") { Owner = player };
         var card2 = new Instant("Fireball", "2RR") { Owner = player };
         var spell1 = new Spell(card1, player);
@@ -118,7 +121,7 @@ public class StackTests
     {
         // Arrange
         var stack = new Majik.Core.Stack.Stack();
-        var player = new Player("Alice", 20);
+        var player = _game.Alice;
         var card1 = new Instant("Lightning Bolt", "R") { Owner = player };
         var card2 = new Instant("Fireball", "2RR") { Owner = player };
         var spell1 = new Spell(card1, player);
@@ -147,7 +150,7 @@ public class StackTests
     {
         // Arrange
         var stack = new Majik.Core.Stack.Stack();
-        var player = new Player("Alice", 20);
+        var player = _game.Alice;
         var card = new Instant("Lightning Bolt", "R") { Owner = player };
         var spell = new Spell(card, player);
         stack.Push(spell);
@@ -166,7 +169,7 @@ public class StackTests
         // Arrange
         var eventBusMock = new Mock<IEventBus>();
         var stack = new Majik.Core.Stack.Stack(eventBusMock.Object);
-        var player = new Player("Alice", 20);
+        var player = _game.Alice;
         var card = new Instant("Lightning Bolt", "R") { Owner = player };
         var spell = new Spell(card, player);
 
@@ -183,7 +186,7 @@ public class StackTests
         // Arrange
         var eventBusMock = new Mock<IEventBus>();
         var stack = new Majik.Core.Stack.Stack(eventBusMock.Object);
-        var player = new Player("Alice", 20);
+        var player = _game.Alice;
         var card = new Instant("Lightning Bolt", "R") { Owner = player };
         var spell = new Spell(card, player);
         stack.Push(spell);

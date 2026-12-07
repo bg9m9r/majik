@@ -4,6 +4,7 @@ using Majik.Core.Costs;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Costs;
 
@@ -14,13 +15,13 @@ namespace Majik.Core.Tests.Costs;
 /// </summary>
 public class BargainAdditionalCostTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
-    private static Artifact Artifact(Player owner, string name = "Treasure")
+    private Artifact Artifact(Player owner, string name = "Treasure")
     {
         var a = new Artifact(name, "") { Owner = owner, Controller = owner };
-        owner.Zones.Battlefield.AddCard(a);
-        a.SetZone(ZoneType.Battlefield);
+        _game.Place(owner, a);
         return a;
     }
 
@@ -28,7 +29,7 @@ public class BargainAdditionalCostTests
     public void CanPay_True_WhenControllingAnArtifact()
     {
         Artifact(_alice);
-        var spell = new Sorcery("Pitiless Carnage", "3B") { Owner = _alice, Zone = ZoneType.Stack };
+        var spell = _game.Place(_alice, new Sorcery("Pitiless Carnage", "3B") { Owner = _alice }, ZoneType.Stack);
         var cost = new BargainAdditionalCost(spell);
 
         cost.CanPay(_alice).Should().BeTrue();
@@ -38,10 +39,9 @@ public class BargainAdditionalCostTests
     public void CanPay_True_WhenControllingAnEnchantment()
     {
         var ench = new Enchantment("Aura", "") { Owner = _alice, Controller = _alice };
-        _alice.Zones.Battlefield.AddCard(ench);
-        ench.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, ench);
 
-        var spell = new Sorcery("Back for Seconds", "2B") { Owner = _alice, Zone = ZoneType.Stack };
+        var spell = _game.Place(_alice, new Sorcery("Back for Seconds", "2B") { Owner = _alice }, ZoneType.Stack);
         var cost = new BargainAdditionalCost(spell);
 
         cost.CanPay(_alice).Should().BeTrue();
@@ -51,10 +51,9 @@ public class BargainAdditionalCostTests
     public void CanPay_True_WhenControllingAToken()
     {
         var token = new Creature("Goblin", "", 1, 1) { Owner = _alice, Controller = _alice, IsToken = true };
-        _alice.Zones.Battlefield.AddCard(token);
-        token.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, token);
 
-        var spell = new Sorcery("Thunderous Debut", "6GG") { Owner = _alice, Zone = ZoneType.Stack };
+        var spell = _game.Place(_alice, new Sorcery("Thunderous Debut", "6GG") { Owner = _alice }, ZoneType.Stack);
         var cost = new BargainAdditionalCost(spell);
 
         cost.CanPay(_alice).Should().BeTrue("a token is bargainable even if it's a creature token");
@@ -65,10 +64,9 @@ public class BargainAdditionalCostTests
     {
         // A nontoken creature is NOT bargainable (only artifact/enchantment/token).
         var bear = new Creature("Bear", "1G", 2, 2) { Owner = _alice, Controller = _alice };
-        _alice.Zones.Battlefield.AddCard(bear);
-        bear.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, bear);
 
-        var spell = new Sorcery("Pitiless Carnage", "3B") { Owner = _alice, Zone = ZoneType.Stack };
+        var spell = _game.Place(_alice, new Sorcery("Pitiless Carnage", "3B") { Owner = _alice }, ZoneType.Stack);
         var cost = new BargainAdditionalCost(spell);
 
         cost.CanPay(_alice).Should().BeFalse();
@@ -78,7 +76,7 @@ public class BargainAdditionalCostTests
     public void Pay_SacrificesAndStampsBargained()
     {
         var artifact = Artifact(_alice);
-        var spell = new Sorcery("Pitiless Carnage", "3B") { Owner = _alice, Zone = ZoneType.Stack };
+        var spell = _game.Place(_alice, new Sorcery("Pitiless Carnage", "3B") { Owner = _alice }, ZoneType.Stack);
         var cost = new BargainAdditionalCost(spell);
 
         spell.WasBargained.Should().BeFalse();
@@ -93,7 +91,7 @@ public class BargainAdditionalCostTests
     [Fact]
     public void Pay_False_WhenNothingToSacrifice_DoesNotStamp()
     {
-        var spell = new Sorcery("Pitiless Carnage", "3B") { Owner = _alice, Zone = ZoneType.Stack };
+        var spell = _game.Place(_alice, new Sorcery("Pitiless Carnage", "3B") { Owner = _alice }, ZoneType.Stack);
         var cost = new BargainAdditionalCost(spell);
 
         cost.Pay(_alice).Should().BeFalse();

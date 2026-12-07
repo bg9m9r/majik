@@ -4,6 +4,7 @@ using Majik.Core.Costs;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Costs;
 
@@ -18,21 +19,18 @@ namespace Majik.Core.Tests.Costs;
 /// </summary>
 public class StaleCostTargetTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     private T OnBattlefield<T>(T card) where T : Card
     {
         card.SetOwner(_alice); card.SetController(_alice);
-        _alice.Zones.Battlefield.AddCard(card); card.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, card); 
         return card;
     }
 
-    private void Move(Card card, ZoneType from, ZoneType to)
-    {
-        _alice.Zones.GetZone(from).RemoveCard(card);
-        _alice.Zones.GetZone(to).AddCard(card);
-        card.SetZone(to);
-    }
+    private void Move(Card card, ZoneType from, ZoneType to) =>
+        _game.Services.Zones.MoveCard(card, from, to);
 
     [Fact]
     public void SacrificeAnArtifact_PaidAgain_DoesNotReuseTheArtifactItSacrificedLastTime()
@@ -73,7 +71,7 @@ public class StaleCostTargetTests
     {
         var opal = new Artifact("Mox Opal", "{0}");
         opal.SetOwner(_alice); opal.SetController(_alice);
-        _alice.Zones.Library.AddCard(opal); opal.SetZone(ZoneType.Library);
+        _game.Place(_alice, opal, ZoneType.Library); 
         var cost = new SacrificeAnArtifactCost { Target = opal };
 
         var act = () => cost.Pay(_alice);
@@ -86,7 +84,7 @@ public class StaleCostTargetTests
     private T InZone<T>(T card, ZoneType zone) where T : Card
     {
         card.SetOwner(_alice); card.SetController(_alice);
-        _alice.Zones.GetZone(zone).AddCard(card); card.SetZone(zone);
+        _game.Place(_alice, card, zone); 
         return card;
     }
 

@@ -9,6 +9,7 @@ using Majik.Core.Spells;
 using Majik.Core.Zones;
 using Xunit;
 using Spell = Majik.Core.Spells.Spell;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Spells;
 
@@ -25,17 +26,17 @@ namespace Majik.Core.Tests.Spells;
 /// </summary>
 public class SpellStackExitTests
 {
-    private readonly EventBus _bus = new();
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Majik.Core.Events.IEventBus _bus => _game.Services.EventBus;
+    private Player _alice => _game.Alice;
 
     private (Majik.Core.Stack.Stack Stack, Spell Spell, Instant Card) OnStack(Action<Spell>? stamp = null, Action<Instant>? setup = null)
     {
-        var stack = new Majik.Core.Stack.Stack(_bus) { ZoneService = new ZoneService(_bus) };
+        var stack = _game.Services.Stack;
         var card = new Instant("Think Twice", "{1}{U}") { Owner = _alice };
         card.SetController(_alice);
         setup?.Invoke(card);
-        card.SetZone(ZoneType.Stack);
-        _alice.Zones.Stack.AddCard(card);
+        _game.Place(_alice, card, ZoneType.Stack);
         var spell = new Spell(card, _alice);
         stamp?.Invoke(spell);
         stack.Push(spell);
@@ -155,7 +156,7 @@ public class SpellStackExitTests
     {
         var (stack, _, card) = OnStack(s => s.ExileWhenLeavesStack = true);
 
-        await new StackResolver(_bus, stack.ZoneService).ResolveTopAsync(stack);
+        await _game.Services.Resolver.ResolveTopAsync(stack);
 
         ShouldBeOnlyIn(card, ZoneType.Exile);
     }
@@ -165,7 +166,7 @@ public class SpellStackExitTests
     {
         var (stack, _, card) = OnStack(s => s.ReturnToHandOnResolution = true);
 
-        await new StackResolver(_bus, stack.ZoneService).ResolveTopAsync(stack);
+        await _game.Services.Resolver.ResolveTopAsync(stack);
 
         ShouldBeOnlyIn(card, ZoneType.Hand);
     }
@@ -177,7 +178,7 @@ public class SpellStackExitTests
         spell.ChosenTargets.Add(new object());
         spell.TargetLegalityPredicate = _ => false;
 
-        await new StackResolver(_bus, stack.ZoneService).ResolveTopAsync(stack);
+        await _game.Services.Resolver.ResolveTopAsync(stack);
 
         ShouldBeOnlyIn(card, ZoneType.Exile);
     }
@@ -186,13 +187,12 @@ public class SpellStackExitTests
     public async Task ASpellCastWithFlashback_ThenCountered_IsExiled()
     {
         // The cast stamps the rule (SpellCastFlow), so every exit applies it.
-        var stack = new Majik.Core.Stack.Stack(_bus);
-        var zones = new ZoneService(_bus);
+        var stack = _game.Services.Stack;
+        var zones = _game.Services.Zones;
         stack.ZoneService = zones;
         var flow = new Majik.Core.Game.SpellCastFlow(stack, zones, _bus);
         var card = new Instant("Think Twice", "{1}{U}") { Owner = _alice };
-        card.SetZone(ZoneType.Graveyard);
-        _alice.Zones.Graveyard.AddCard(card);
+        _game.Place(_alice, card, ZoneType.Graveyard);
         var def = new Majik.Core.Game.SpellDefinition(
             Modes: Array.Empty<string>(), HasVariableX: false,
             TargetRequests: Array.Empty<Majik.Core.Players.Agents.TargetRequest>(),

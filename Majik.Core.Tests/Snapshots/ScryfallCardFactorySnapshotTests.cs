@@ -5,6 +5,7 @@ using Majik.Core.Effects;
 using Majik.Core.Players;
 using Xunit;
 using Xunit.Abstractions;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Snapshots;
 
@@ -22,6 +23,7 @@ namespace Majik.Core.Tests.Snapshots;
 /// </summary>
 public class ScryfallCardFactorySnapshotTests
 {
+    private readonly TestGame _game = new();
     private const string RecordEnvVar = "SNAPSHOT_RECORD";
 
     private readonly ITestOutputHelper _output;
@@ -183,7 +185,7 @@ public class ScryfallCardFactorySnapshotTests
     /// so the binders that push replacements (ETB-tapped, ETB-with-counters,
     /// enters-as-copy) actually fire — and so the snapshot can introspect them.
     /// </summary>
-    private static (Majik.Core.Cards.ICard card, ReplacementBus bus) BuildCard(
+    private (Majik.Core.Cards.ICard card, ReplacementBus bus) BuildCard(
         string cardName, string dataPath)
     {
         if (!File.Exists(dataPath))
@@ -205,10 +207,10 @@ public class ScryfallCardFactorySnapshotTests
         }
 
         var repo = new FixtureCardRepository(new[] { entity });
-        var bus = new ReplacementBus();
-        var effects = new ContinuousEffectsService();
+        var bus = _game.Services.Replacements;
+        var effects = _game.Services.Effects;
         var factory = new ScryfallCardFactory(repo, replacements: bus, effects: effects);
-        var owner = new Player("Snapshot Owner", 20);
+        var owner = _game.Alice;
         var card = factory.Create(cardName, owner);
         return (card, bus);
     }
