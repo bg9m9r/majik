@@ -50,6 +50,33 @@ public sealed class AttackKeywordTriggersInAGameTests
         t.Bob.LifeTotal.Should().Be(18, "battle cry gives each other attacker +1/+0 (CR 702.91a)");
     }
 
+    // #4369 review — CR 702.134a: Legion Warboss (2/2) attacks with Memnite
+    // (1/1) and its own Goblin token (1/1, haste, must attack). Mentor's
+    // target pool is the game's attackers with lesser power, so one 1-power
+    // attacker gets a +1/+1 counter: Bob takes 2 + 1 + 1 + 1 = 5.
+    [Fact]
+    public async Task LegionWarboss_Mentor_PutsACounterOnALesserPowerAttacker()
+    {
+        var t = LiveTable.Create(new Seat(Battlefield: ["Legion Warboss", "Memnite"]), new Seat());
+        t.Attack.Add(t.In(t.Alice, ZoneType.Battlefield, "Legion Warboss").InstanceId);
+        t.Attack.Add(t.In(t.Alice, ZoneType.Battlefield, "Memnite").InstanceId);
+        // The beginning-of-combat Goblin token must attack (CR 508.1d): add it
+        // once it exists.
+        t.Observe = _ =>
+        {
+            foreach (var token in t.Alice.Zones.Battlefield.GetCards().Where(c => c.Name.Contains("Goblin") && !t.Attack.Contains(c.InstanceId)))
+                t.Attack.Add(token.InstanceId);
+        };
+        await t.RunAsync(_ => null, maxTurns: 1);
+        t.Problems.Should().BeEmpty();
+        var creatures = t.Alice.Zones.Battlefield.GetCards().OfType<Majik.Core.Cards.Creature>().ToList();
+        creatures.Sum(c => c.Counters.Count(Majik.Core.Counters.CounterType.PlusOnePlusOne))
+            .Should().Be(1, "mentor puts one +1/+1 counter on an attacker with lesser power");
+        creatures.Single(c => c.Name == "Legion Warboss").Counters.Count(Majik.Core.Counters.CounterType.PlusOnePlusOne)
+            .Should().Be(0, "Warboss's power is not less than its own");
+        t.Bob.LifeTotal.Should().Be(15);
+    }
+
     /// <summary>The inventory: each card's attack trigger, with Memnite (1/1)
     /// beside it, and Bob's life after the attack. Exalted cards stay home
     /// and Memnite attacks alone; battle cry cards attack with Memnite.</summary>

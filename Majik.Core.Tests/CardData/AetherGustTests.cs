@@ -159,14 +159,14 @@ public class AetherGustTests
     }
 
     [Fact]
-    public async Task TargetingBlueSpellOnStack_IsNoOp_AtResolution()
+    public async Task TargetingBlueSpellOnStack_IsRefusedAtCast()
     {
         var gust = AetherGustFactory.Create(_alice);
         gust.SetZone(ZoneType.Hand);
         _alice.Zones.Hand.AddCard(gust);
 
         // Bob casts Counterspell {U}{U} — a blue spell. Aether Gust requires
-        // a red OR green target; blue is illegal at resolution time.
+        // a red OR green target; blue is not a legal target (CR 601.2c).
         var bobCounterspell = new Instant("Counterspell", "{U}{U}") { Owner = _bob, Controller = _bob };
         bobCounterspell.SetZone(ZoneType.Stack);
         var bobSpell = new Majik.Core.Spells.Spell(bobCounterspell, _bob);
@@ -177,23 +177,23 @@ public class AetherGustTests
         agent.QueueMana(ManaPayment.Empty);
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
 
-        await _flow.CastAsync(
+        // #4369 — CR 115.1 / 601.2c: the colour rider is read into the
+        // candidate pool, so the illegal target makes the cast illegal.
+        var cast = () => _flow.CastAsync(
             _alice, gust,
             AetherGustFactory.BuildDefinition(o => o, _stack, topChooser: _ => false),
             agent, ctx,
             alternativeCost: null);
+        await cast.Should().ThrowAsync<InvalidOperationException>();
 
-        _resolver.ResolveTop(_stack);
-
-        // CR 608.2b — illegal target (blue, not red/green) → effect does
-        // nothing. The Counterspell remains where it was; Aether Gust does
+        // The Counterspell remains where it was; Aether Gust does
         // NOT move it to Bob's library.
         bobCounterspell.Zone.Should().NotBe(ZoneType.Library);
         _bob.Zones.Library.ContainsCard(bobCounterspell).Should().BeFalse();
     }
 
     [Fact]
-    public async Task TargetingWhitePermanent_IsNoOp_AtResolution()
+    public async Task TargetingWhitePermanent_IsRefusedAtCast()
     {
         var gust = AetherGustFactory.Create(_alice);
         gust.SetZone(ZoneType.Hand);
@@ -201,7 +201,7 @@ public class AetherGustTests
 
         // Bob controls a white non-creature, non-spell permanent (an
         // enchantment): Sigil of the Empty Throne {3}{W}{W}. White is
-        // neither red nor green — illegal target at resolution.
+        // neither red nor green — not a legal target (CR 601.2c).
         var sigil = new Enchantment("Sigil of the Empty Throne", "{3}{W}{W}");
         sigil.SetOwner(_bob);
         sigil.SetController(_bob);
@@ -213,13 +213,14 @@ public class AetherGustTests
         agent.QueueMana(ManaPayment.Empty);
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
 
-        await _flow.CastAsync(
+        // #4369 — CR 115.1 / 601.2c: the colour rider is read into the
+        // candidate pool, so the illegal target makes the cast illegal.
+        var cast = () => _flow.CastAsync(
             _alice, gust,
             AetherGustFactory.BuildDefinition(o => o, _stack, topChooser: _ => true),
             agent, ctx,
             alternativeCost: null);
-
-        _resolver.ResolveTop(_stack);
+        await cast.Should().ThrowAsync<InvalidOperationException>();
 
         // Sigil stays on the battlefield; nothing in Bob's library.
         _bob.Zones.Battlefield.ContainsCard(sigil).Should().BeTrue();

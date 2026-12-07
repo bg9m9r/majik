@@ -35,18 +35,23 @@ public static partial class TargetCandidateService
     }
 
     private static readonly Regex ManaValueRider = new(
-        @"spell with mana value (\d+)(?: or (less|greater|more))?",
+        @"spell with mana value (\d+|x)(?: or (less|greater|more))?",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
     /// <summary>CR 202.3 / 105.2c — riders a description puts on a spell
     /// target: "with mana value N [or less / or greater]" and "colorless
-    /// spell". Null when there are none.</summary>
-    internal static Func<ISpell, bool>? SpellRider(string? description)
+    /// spell". "Mana value X" (Disrupting Shoal) reads <paramref name="x"/>,
+    /// the X announced for the spell being cast (CR 601.2b); unknown, it is
+    /// not applied. Null when there are none.</summary>
+    internal static Func<ISpell, bool>? SpellRider(string? description, int? x = null)
     {
         var d = (description ?? string.Empty).ToLowerInvariant();
         Func<ISpell, bool>? rider = null;
         var m = ManaValueRider.Match(d);
-        if (m.Success && int.TryParse(m.Groups[1].Value, out var n))
+        int? value = !m.Success ? null
+            : m.Groups[1].Value == "x" ? x
+            : int.TryParse(m.Groups[1].Value, out var literal) ? literal : null;
+        if (value is { } n)
         {
             var cmp = m.Groups[2].Value;
             rider = s => cmp switch
@@ -65,13 +70,13 @@ public static partial class TargetCandidateService
     }
 
     private static readonly Regex SpellTypeList = new(
-        @"\b((?:(?:artifact|creature|enchantment|instant|sorcery|planeswalker|battle|kindred)(?:,\s*|\s+or\s+|,\s+or\s+))+(?:artifact|creature|enchantment|instant|sorcery|planeswalker|battle|kindred))\s+spell",
+        @"(?<!non-)\b((?:(?:artifact|creature|enchantment|instant|sorcery|planeswalker|battle|kindred)(?:,\s*|\s+or\s+|,\s+or\s+))+(?:artifact|creature|enchantment|instant|sorcery|planeswalker|battle|kindred)|(?:artifact|creature|enchantment|instant|sorcery|planeswalker))\s+spell",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
-    /// <summary>CR 205.2a — a list of card types on a spell target
-    /// ("artifact or creature spell", "instant or sorcery spell"): the spell
-    /// must have one of them. Null for a single type or none (the single-type
-    /// forms have their own categories).</summary>
+    /// <summary>CR 205.2a — the card types on a spell target ("artifact or
+    /// creature spell", "instant or sorcery spell", and since #4369 a single
+    /// type: "sorcery spell", "artifact spell"): the spell must have one of
+    /// them. Null for none, and for "creature spell" alone (its own category).</summary>
     internal static IReadOnlyList<CardType>? SpellTypes(string? description)
     {
         var m = SpellTypeList.Match((description ?? string.Empty).ToLowerInvariant());
@@ -84,7 +89,7 @@ public static partial class TargetCandidateService
             .ToList();
         // "creature or battle spell": the engine has no battle type, so no
         // battle spell can exist and the list is its known types.
-        return types.Count > 1 || (types.Count == 1 && words.Count > 1) ? types : null;
+        return types.Count > 1 || (types.Count == 1 && (words.Count > 1 || types[0] != CardType.Creature)) ? types : null;
     }
 
     private static readonly Regex NonSpellTypeRx = new(

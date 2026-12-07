@@ -291,6 +291,21 @@ public static class TargetCollection
                 }
             }
 
+            // #4369 — CR 601.2c: a rider on the targets together ("with
+            // different mana value"): a repeat makes the action illegal; on a
+            // trigger the repeat is dropped.
+            if (TargetCandidateService.WithoutSetRiderRepeats(picked, req.Description) is var distinct
+                && !ReferenceEquals(distinct, picked))
+            {
+                if (throwOnInsufficient)
+                {
+                    throw new InvalidOperationException(
+                        $"Cannot {verb} {SourceName(card, labelSource)}: the targets for '{req.Description}' " +
+                        $"break its rider on the targets together ({Rule(verb)}).");
+                }
+                picked = distinct;
+            }
+
             if (throwOnInsufficient && picked.Count < req.MinTargets)
             {
                 throw new InvalidOperationException(

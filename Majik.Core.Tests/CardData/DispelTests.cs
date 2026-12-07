@@ -103,7 +103,7 @@ public class DispelTests
     }
 
     [Fact]
-    public async Task DoesNotCounterSorcerySpell()
+    public async Task SorcerySpell_IsRefusedAtCast()
     {
         var card = DispelFactory.Create(_alice);
         card.SetZone(ZoneType.Hand);
@@ -118,12 +118,14 @@ public class DispelTests
         agent.QueueMana(ManaPayment.Empty);
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
 
-        await _flow.CastAsync(
+        // #4369 — CR 115.1 / 601.2c: "target instant spell" is read into the
+        // candidate pool, so a sorcery is not a legal target and the cast is
+        // illegal.
+        var cast = () => _flow.CastAsync(
             _alice, card,
             DispelFactory.BuildSpellDefinition(o => o, _stack),
             agent, ctx, alternativeCost: null);
-
-        _resolver.ResolveTop(_stack);
+        await cast.Should().ThrowAsync<InvalidOperationException>();
 
         bobSorcery.Zone.Should().NotBe(ZoneType.Graveyard,
             because: "Dispel does not counter sorcery spells");

@@ -87,7 +87,8 @@ public static partial class TargetCandidateService
         // "... you don't control") restricts the permanents in the pool. The
         // category alone ignored it and offered every controller's.
         var controlledBy = ControllerQualifier(d0: description);
-        var rider = SpellRider(description);
+        var x = AnnouncedX(ctx, caster);
+        var rider = SpellRider(description, x);
 
         var seen = new HashSet<object>(ReferenceEqualityComparer.Instance);
         var result = new List<object>();
@@ -104,7 +105,7 @@ public static partial class TargetCandidateService
             // CR 105.2 / 202.3 / 205 — the target's own colour, type and
             // mana value words ("nonblack creature", "creature card with
             // mana value 3 or less").
-            if (!MeetsCharacteristicRiders(o, description)) continue;
+            if (!MeetsCharacteristicRiders(o, description, x)) continue;
             // Battlefield untargetability only: a card in a graveyard has no
             // hexproof or shroud to check (CR 115.5, 702.11, 702.18).
             if (IsTargetableBy(o, caster, null)) result.Add(o);
@@ -158,7 +159,7 @@ public static partial class TargetCandidateService
                     && ReferenceEquals(player, chooser)) return false;
                 return IsTargetableBy(player, chooser, null);
             default:
-                if (!NamesPermanentOrCard(d)) return false;
+                if (!NamesPermanentOrCard(d) && SubtypeRider(description) is null) return false;
                 return IsTargetableBy(o, chooser, null);
         }
     }
