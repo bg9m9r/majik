@@ -423,7 +423,7 @@ public class MissingCastWaysAreRefusedTests
     [Fact]
     public void TheList_OnlyShrinks()
     {
-        const int ceiling = 3;
+        const int ceiling = 0;
         UnimplementedCards.CastWays.Count.Should().BeLessThanOrEqualTo(ceiling,
             "a card with a way to cast that is never offered is not added without the owner's decision");
         UnimplementedCards.CastWays.Count.Should().BeGreaterThanOrEqualTo(ceiling,

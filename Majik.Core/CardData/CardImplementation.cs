@@ -23,6 +23,7 @@ namespace Majik.Core.CardData;
 /// <item><see cref="UnimplementedCards.AbilityKeywords"/>: a printed keyword ability of the card
 /// in hand or graveyard that is never offered (unearth, embalm; same decision, #4863);</item>
 /// <item>a printed flashback cost the engine cannot pay (CR 702.34a; same decision);</item>
+/// <item>a printed alternative cost the engine does not read whole (CR 118.9, #4877; same decision);</item>
 /// <item>an Aura (#4191: not attached when cast);</item>
 /// <item><see cref="NewCards"/>: a card new to the pool with no card definition (#4633);</item>
 /// <item>a vanilla shell with no factory: rules text and no engine object at all.</item>
@@ -51,6 +52,13 @@ public static class CardImplementation
         if (card is Card { PrintedFlashback.UnsupportedCost: { } part })
         {
             reason = $"{card.Name} is not implemented in full: flashback is never offered, because the engine cannot pay \"{part}\" (#{FlashbackCostNotPayable}).";
+            return false;
+        }
+        // CR 118.9 — a printed "You may [cost] rather than pay this spell's
+        // mana cost" the engine does not read whole: it is never offered (#4877).
+        if (card is Card { UnreadAlternativeCost: { } unread })
+        {
+            reason = $"{card.Name} is not implemented in full: its alternative cost is never offered ('{unread}', #{AlternativeCostNotRead}).";
             return false;
         }
         reason = null;
@@ -165,6 +173,10 @@ public static class CardImplementation
         return false;
     }
 
+    /// <summary>#4877 — a printed alternative cost (CR 118.9) with a part or
+    /// a condition <see cref="Majik.Core.Costs.PrintedAlternativeCostParser"/> does not read.</summary>
+    public const int AlternativeCostNotRead = 4877;
+
     /// <summary>#4170 — a flashback cost part the engine cannot pay.</summary>
     public const int FlashbackCostNotPayable = 4170;
 
@@ -187,6 +199,7 @@ public static class CardImplementation
         Add(UnimplementedCards.AurasAreNotAttached, "the Aura rule");
         Add(UnchargedAdditionalCosts.DecisionIssue, "UnchargedAdditionalCosts");
         Add(FlashbackCostNotPayable, "flashback cost not payable");
+        Add(AlternativeCostNotRead, "alternative cost not read");
         return cited;
     }
 }

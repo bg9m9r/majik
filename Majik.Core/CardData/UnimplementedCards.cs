@@ -338,8 +338,5 @@ public static class UnimplementedCards
     /// </summary>
     public static readonly IReadOnlyDictionary<string, Gap> CastWays = new Dictionary<string, Gap>(StringComparer.Ordinal)
     {
-        ["Disrupting Shoal"] = new(4169, "Its alternative cost (exile a blue card with mana value X from your hand)"),
-        ["Nourishing Shoal"] = new(4169, "Its alternative cost (exile a green card with mana value X from your hand)"),
-        ["Allosaurus Rider"] = new(4169, "Its alternative cost (exile two green cards from your hand)"),
     };
 }

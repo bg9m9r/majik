@@ -513,6 +513,7 @@ public static class PriorityLegalActions
         {
             if (!alternative.CanCastFor(card, self)) return false;
             if (alternative is PitchAlternativeCost pitch && !pitch.IsLegalInContext(ctx.ActivePlayer)) return false;
+            if (alternative is PrintedAlternativeCost printed && !printed.IsLegalOnTurnOf(ctx.ActivePlayer, self)) return false;
         }
 
         var action = new CastSpellAction(

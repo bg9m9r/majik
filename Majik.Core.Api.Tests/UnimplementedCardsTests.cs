@@ -261,6 +261,7 @@ public class UnimplementedCardsTests
         "Artist's Talent",       // class levels: the probe does not read a level (#3689)
         "Dauthi Voidwalker",     // plays an exiled card with a void counter: none in the position (real game: ObjectChoicesAndExileLinksTests)
         "Dalkovan Encampment",   // a delayed "whenever you attack this turn" trigger: no attack in the position
+        "Disrupting Shoal",      // counters only a spell whose mana value is X: the probe announces 2 whatever it aims at (real game: CastOptionsInAGameTests)
         "Force of Despair",      // destroys creatures that entered this turn: none did in the position
         "Isochron Scepter",      // copies the imprinted card: nothing imprinted in the position
         "Mishra's Bauble",       // the draw is at the next upkeep, after the one-turn position

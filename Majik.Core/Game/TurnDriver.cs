@@ -1297,6 +1297,25 @@ public sealed class TurnDriver
             // reuses it (no double prompt) and threads it into the resolving
             // effect (ChosenSpellParams.X) and the entering permanent
             // (PendingCastX, CR 107.3m).
+            // CR 601.2b / 601.2h — a printed "You may [cost] rather than pay
+            // this spell's mana cost": the player chooses what it takes (the
+            // cards exiled or discarded, the permanents returned or
+            // sacrificed) now, before X (CR 107.3b: a Shoal's exiled card
+            // defines X) and before the mana prompt. Nothing is moved or paid
+            // yet, so Cancel is a no-op like the X announcement below.
+            if (cast.AlternativeCost is Majik.Core.Costs.PrintedAlternativeCost printedAlternative)
+            {
+                if (!printedAlternative.IsLegalOnTurnOf(ctx.ActivePlayer, actor)
+                    || !printedAlternative.CanCastFor(castCard, actor))
+                {
+                    _agents[actor].NotifyActionReversed(
+                        $"Cannot cast {castCard.Name}: {printedAlternative.Description} can't be paid now (CR 118.9).");
+                    return false;
+                }
+                await Majik.Core.Game.AlternativeCostChoice.ChooseAsync(
+                    printedAlternative, actor, castCard, _agents[actor], ctx, reask: true, ct);
+            }
+
             int? chosenX = Majik.Core.Game.SpellX.Unannounced(def, castCard, cast.AlternativeCost);
             if (Majik.Core.Game.SpellX.IsAnnounced(def, cost))
             {

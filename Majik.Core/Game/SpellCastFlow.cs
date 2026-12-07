@@ -443,6 +443,13 @@ public sealed class SpellCastFlow
         // CR 107.3 / 107.3m — one rule for every spell (SpellX): X is asked
         // when the cost being paid has {X}, permanents included, and the
         // value is stamped on the card so the permanent knows X as it enters.
+        // CR 601.2b / 107.3b — a printed alternative cost's objects (the cards
+        // exiled or discarded, the permanents returned or sacrificed) are
+        // chosen before X is read: a Shoal's exiled card defines X. Already
+        // chosen when the dispatcher asked. Nothing is paid yet (Cancel rewinds).
+        await AlternativeCostChoice.ChooseAsync(alternativeCost, caster, card, agent, ctx, reask: false, ct)
+            .ConfigureAwait(false);
+
         int? xValue = preChosenX
             ?? await PromptForXAsync(definition, card, caster, ctx, agent, alternativeCost, mergedAdditional, ct);
         if (xValue is { } stampedX && card is Card concretePreX)
@@ -861,6 +868,15 @@ public sealed class SpellCastFlow
         {
             throw new InvalidOperationException(
                 $"Cannot cast {card.Name} via pitch: it is the caster's own turn (CR 118.9 timing gate).");
+        }
+
+        // CR 118.9 — a printed alternative cost's own turn condition ("If
+        // it's not your turn", "If it's your turn").
+        if (alternativeCost is PrintedAlternativeCost printed
+            && !printed.IsLegalOnTurnOf(ctx.ActivePlayer, caster))
+        {
+            throw new InvalidOperationException(
+                $"Cannot cast {card.Name}: {printed.Description} is not allowed on this turn (CR 118.9).");
         }
 
         // CR 702.115a — Surge alt-cost. Gated on "you or a teammate has

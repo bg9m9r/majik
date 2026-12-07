@@ -134,7 +134,12 @@ internal static class LegalActionEnumerator
     /// </summary>
     private static bool IsEmptyCast(GameContext ctx, Player self, PriorityAction.CastSpell cast) =>
         cast.AlternativeCost is not Majik.Core.Costs.SuspendAlternativeCost
-        && EmptySpellRule.DoesNothing(ctx, self, cast.Card, free: cast.AlternativeCost is not null);
+        && EmptySpellRule.DoesNothing(ctx, self, cast.Card, free: cast.AlternativeCost is not null,
+            // CR 107.3b — an alternative cost whose exiled card defines X (a Shoal).
+            freeX: cast.AlternativeCost is Majik.Core.Costs.PrintedAlternativeCost printed
+                ? Majik.Core.Players.Agents.AlternativeCostXPolicy.XFor(
+                    printed, cast.Card, ctx.SpellDefinitions?.Invoke(cast.Card, self), ctx, self)
+                : null);
 
     /// <summary>The card an evoke or pitch cost exiles from hand, if any.</summary>
     private static ICard? GivenUp(PriorityAction.CastSpell cast) => cast.AlternativeCost switch
