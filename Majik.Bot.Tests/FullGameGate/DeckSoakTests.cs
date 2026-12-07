@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Text;
+using Majik.Bot.Tests.Invariants;
 using Xunit;
 using Xunit.Abstractions;
 
@@ -31,6 +32,12 @@ namespace Majik.Bot.Tests.FullGameGate;
 /// deck's own when its controller is the seat playing it; the opponents'
 /// allow-listed no-change actions are listed for information only, as their own
 /// board items track them.</para>
+///
+/// <para>#4465: every soak game is checked against the invariants, and each deck
+/// plays further games with a <see cref="ChaosAgent"/> seat
+/// (<see cref="ChaosGamesFor"/>, MAJIK_DECK_SOAK_CHAOS games, default 40). The
+/// violations and the chaos games' faults are reported in the summary and do not
+/// fail the test.</para>
 /// </summary>
 [Trait("Category", "DeckSoak")]
 [Collection(HandlerHookCollection.Name)]
@@ -58,6 +65,13 @@ public class DeckSoakTests
         return games;
     }
 
+    /// <summary>The deck against each other archetype in turn, the chaos seat
+    /// alternating between the deck's own and the opponent's.</summary>
+    public static IReadOnlyList<GateGame> ChaosGamesFor(string deck, int count) =>
+        GamesFor(deck, (count + 1) / 2)
+            .Select((g, i) => g with { Chaos = i % 2 == 0 ? "A" : "B" })
+            .ToList();
+
     private static string Kind(string signature)
     {
         if (signature.StartsWith("Timeout|") || signature.StartsWith("Draw|LoopSafetyNet")) return "stall";
@@ -78,6 +92,7 @@ public class DeckSoakTests
         var wall = Stopwatch.StartNew();
         Line($"DECK SOAK perSeat={perSeat} shards={Shards} turnCap={MaxTurns} timeout={GameTimeout.TotalSeconds:F0}s");
         var peak = 0L;
+        int chaosPerDeck = int.TryParse(Env("MAJIK_DECK_SOAK_CHAOS"), out var c) && c >= 0 ? c : 40;
 
         foreach (var deck in decks)
         {
@@ -133,6 +148,19 @@ public class DeckSoakTests
                 Line($"  [no-change, any seat] {g.Sum(x => x.N)}x in {g.Select(x => x.Game).Distinct().Count()} games {g.Key} ({tag}); " +
                      $"first: {g.First().Game}; all: {string.Join("; ", g.Select(x => $"{x.Game} x{x.N}"))}");
             }
+
+            // #4465 — report-only: the invariants, with chaos games added.
+            var chaos = new ConcurrentBag<GateGameResult>();
+            using (FullGameGateRunner.CaptureHandlerFaults())
+            {
+                await Parallel.ForEachAsync(ChaosGamesFor(deck, chaosPerDeck), new ParallelOptions { MaxDegreeOfParallelism = Shards },
+                    async (g, _) => chaos.Add(await FullGameGateRunner.RunAsync(g, MaxTurns, GameTimeout)));
+            }
+            foreach (var x in chaos.SelectMany(r => r.Signatures.Select(s => (r.Game, s.Key, s.Value)))
+                         .OrderBy(x => x.Game.ToString(), StringComparer.Ordinal))
+                Line($"  [chaos, report-only] {x.Game} :: {x.Key} :: {x.Value}");
+            foreach (var line in InvariantReport.Lines(results.Concat(chaos).ToList(), "  "))
+                Line(line);
         }
         wall.Stop();
         Line("");
