@@ -165,8 +165,7 @@ public sealed class TransformedPermanentInAGameTests
             new Seat(Hand: [Student, "Concentrate", "Concentrate"],
                 Battlefield: [Student, .. Enumerable.Repeat("Island", 10)]),
             new Seat());
-        // Tamiyo is refused as a cast until her back face is built (#4461), so
-        // the second one is put onto the battlefield, as an effect would.
+        // The second one is put onto the battlefield, as an effect would.
         var students = t.Alice.Zones.Battlefield.GetCards().Concat(t.Alice.Zones.Hand.GetCards())
             .Where(c => c.Name == Student).ToList();
         var draws = t.Alice.Zones.Hand.GetCards().Where(c => c.Name == "Concentrate").ToList();

@@ -214,7 +214,6 @@ public class UnimplementedCardsTests
         ["Tear Asunder"] = 3946, ["Thraben Charm"] = 4233, ["Veil of Summer"] = 3947, ["Wrath of God"] = 3939,
         // UnimplementedCards.Lines.
         ["Territorial Kavu"] = 4353, ["World Breaker"] = 4021,
-        ["Ajani, Nacatl Pariah"] = 3685, ["Tamiyo, Inquisitive Student"] = 4461, ["Ral, Monsoon Mage"] = 4461,
         // Auras are not attached when cast.
         ["Utopia Sprawl"] = 4191,
         // UnsupportedSpells and split cards with no half supported: no rules at all (#3617).
@@ -287,7 +286,7 @@ public class UnimplementedCardsTests
     {
         Repo.IsImplemented("Faithless Looting").Should().BeFalse("bound in part (PartialTemplateBinds)");
         Repo.IsImplemented("World Breaker").Should().BeFalse("a printed line is not run (#4021)");
-        Repo.IsImplemented("Tamiyo, Inquisitive Student // Tamiyo, Seasoned Scholar").Should().BeFalse("a transforming card is refused by its front face (#4461)");
+        Repo.IsImplemented("Ajani, Nacatl Pariah // Ajani, Nacatl Avenger").Should().BeTrue("every printed line of both faces is run (#3685)");
         Repo.IsImplemented("Lightning Bolt").Should().BeTrue();
         Repo.IsImplemented("Ragavan, Nimble Pilferer").Should().BeTrue("only dash is missing");
         CardImplementation.RefusesCardsWithMissingCastWays.Should().BeFalse("owner reading (#4156): a missing way to cast is information");
