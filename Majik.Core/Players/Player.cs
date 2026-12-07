@@ -490,6 +490,11 @@ public class Player
         AttachReplacementBus(services.Replacements);
     }
 
+    /// <summary>#4441 — a simulated copy's casting restrictions
+    /// (<see cref="Simulation.GameStateCloner"/>): its run installs them and a
+    /// copy of it starts from them. Null in a live game.</summary>
+    internal Rules.CastingRestrictions.Store? SimCastingRestrictions { get; set; }
+
     // ── CR 702.131 — Ascend / city's blessing ───────────────────────────────
 
     private bool _hasCitysBlessing;

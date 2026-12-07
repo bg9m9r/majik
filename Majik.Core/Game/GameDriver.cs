@@ -517,6 +517,11 @@ public sealed class GameDriver
         using var idScope = DeterministicIdScope.Push(effectiveIdSource);
 
         using var registryScope = GameRegistryScope.PushForGame(_attackRestrictions);
+        // #4441 — a simulated copy resumes under the casting restrictions it
+        // was copied with.
+        using var restrictionsScope = _players[0].SimCastingRestrictions is { } restrictions
+            ? Majik.Core.Rules.CastingRestrictions.PushScope(restrictions)
+            : null;
         RegisterAmbientRegistries();
 
         // Check terminal condition before doing any work.

@@ -200,6 +200,19 @@ public static class CastingRestrictions
         internal readonly Dictionary<Guid, int> SpellsCastThisTurn = new();
         internal readonly List<(object Token, Player Player, int Cap)> SpellsPerTurnCapEntries = new();
         internal readonly object Gate = new();
+
+        /// <summary>Restrictions a source or an effect put here (the per-turn
+        /// spell counts are not included). Hold <see cref="Gate"/>.</summary>
+        internal int Registrations =>
+            SorcerySpeed.Count + CastFromHandOnly.Count
+            + NamedCardBlocks.Count + NamedCardBlocksByPlayer.Count
+            + NoncreatureRestrictedPlayers.Count + NoncreatureRestrictedThisTurn.Count
+            + NoncreatureManaValueBlocks.Count + GlobalCastZoneBlocks.Count
+            + CannotCastAnySpellEntries.Count + CannotCastThisTurn.Count
+            + EvenManaValueCastBlocks.Count + NoncreatureManaValueAtLeastBlocks.Count
+            + NoncreatureXCostBlocks.Count + CanonistNonartifactEntries.Count
+            + SpellsPerTurnCapEntries.Count + UncounterableControllers.Count
+            + NextSpellUncounterable.Count + MaxAdditionalSpells.Count;
     }
 
     private static readonly AmbientRegistryStore<Store> _ambient = new();
@@ -253,18 +266,7 @@ public static class CastingRestrictions
         get
         {
             var store = Current;
-            lock (store.Gate)
-            {
-                return store.SorcerySpeed.Count + store.CastFromHandOnly.Count
-                    + store.NamedCardBlocks.Count + store.NamedCardBlocksByPlayer.Count
-                    + store.NoncreatureRestrictedPlayers.Count + store.NoncreatureRestrictedThisTurn.Count
-                    + store.NoncreatureManaValueBlocks.Count + store.GlobalCastZoneBlocks.Count
-                    + store.CannotCastAnySpellEntries.Count + store.CannotCastThisTurn.Count
-                    + store.EvenManaValueCastBlocks.Count + store.NoncreatureManaValueAtLeastBlocks.Count
-                    + store.NoncreatureXCostBlocks.Count + store.CanonistNonartifactEntries.Count
-                    + store.SpellsPerTurnCapEntries.Count + store.UncounterableControllers.Count
-                    + store.NextSpellUncounterable.Count + store.MaxAdditionalSpells.Count;
-            }
+            lock (store.Gate) return store.Registrations;
         }
     }
 
@@ -274,6 +276,36 @@ public static class CastingRestrictions
     /// concurrent matches are isolated. See <see cref="GameRegistryScope"/>.
     /// </summary>
     public static IDisposable PushScope() => _ambient.Push(new Store());
+
+    /// <summary>Install a simulated copy's store (<see cref="CopyForSimulation"/>)
+    /// for the current async flow.</summary>
+    internal static IDisposable PushScope(Store store) => _ambient.Push(store);
+
+    /// <summary>
+    /// #4441 — the restrictions a simulated copy of a game starts with: those of
+    /// the game being copied (<paramref name="source"/>; null: the running
+    /// game's), with its players and source tokens replaced by the copy's as
+    /// <paramref name="rebinder"/> replaces them in the copy's cards, so a
+    /// source that leaves the battlefield in the copy lifts its own entry there.
+    /// Only a game's own store is copied: outside a game scope the process-wide
+    /// fallback holds whatever any direct construction left in it.
+    /// </summary>
+    internal static Store CopyForSimulation(Store? source, Majik.Core.Simulation.SimRebinder rebinder)
+    {
+        source ??= Current;
+        if (ReferenceEquals(source, _ambient.Fallback)) return new Store();
+        lock (source.Gate)
+        {
+            // Most positions hold none: nothing to walk (the search copies the
+            // game thousands of times a decision).
+            if (source.Registrations == 0 && source.SpellsCastThisTurn.Count == 0
+                && source.NonartifactSpellsCastThisTurn.Count == 0)
+            {
+                return new Store { ActivePlayerId = source.ActivePlayerId };
+            }
+            return (Store)rebinder.Rebind(source)!;
+        }
+    }
 
     /// <summary>
     /// Register a sorcery-speed restriction on <paramref name="player"/>,

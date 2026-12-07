@@ -44,14 +44,28 @@ public sealed class SimulatedGamesShareNothingWithTheLiveGameTests(ITestOutputHe
 
     [Theory]
     [MemberData(nameof(Decks))]
-    public void ACopyOfTheGame_ReachesNoLiveCardPlayerOrBehaviourObject(string deck)
+    public void ACopyOfTheGame_ReachesNoLiveCardPlayerOrBehaviourObject(string deck) =>
+        Check(deck, () => Cards(deck), deck);
+
+    /// <summary>#4441: the copy's casting restrictions are the copy's own too.</summary>
+    [Fact]
+    public void ACopyOfAGameUnderCastingRestrictions_ReachesNoLiveCardPlayerOrBehaviourObject() =>
+        Check("casting restrictions", () => new[]
+        {
+            "Drannith Magistrate", "Eidolon of Rhetoric", "Ethersworn Canonist", "Gaddock Teeg", "Grafdigger's Cage",
+            "Meddling Mage", "Sanctum Prelate", "Teferi, Time Raveler", "Voice of Victory", "Void Winnower",
+        }.Select(Shell).ToList(), "Burn");
+
+    private void Check(string deck, Func<List<ICard>> cards, string botDeck)
     {
-        var f = GameFacade.Create("Alice", "Bob", Cards(deck), Cards(deck), cardRepo: Repo);
+        // A game's own registries, as in a running game: what Lay registers is this game's.
+        using var scope = Majik.Core.Game.GameRegistryScope.PushForGame();
+        var f = GameFacade.Create("Alice", "Bob", cards(), cards(), cardRepo: Repo);
         foreach (var p in new[] { f.Alice, f.Bob }) Lay(f, p);
         var live = new[] { f.Alice, f.Bob };
 
         var sandbox = SandboxGame.From(live, new GameRandom(1),
-            p => new Majik.Bot.BotPlayerAgent(p, new Majik.Bot.BotConfig(deck, RandomSeed: 1)), cardRepo: Repo);
+            p => new Majik.Bot.BotPlayerAgent(p, new Majik.Bot.BotConfig(botDeck, RandomSeed: 1)), cardRepo: Repo);
         var copy = sandbox.State.Players;
         // A library card is bound when first needed (Card.RebindBehaviourWhenNeeded);
         // bind them all, as the copy would on first use, and check the result.
@@ -113,7 +127,9 @@ public sealed class SimulatedGamesShareNothingWithTheLiveGameTests(ITestOutputHe
     private static string Shape(string leak) => leak[(leak.IndexOf(':') + 1)..].Trim();
 
     private static List<ICard> Cards(string deck) =>
-        Majik.Bot.Decks.BotDeckCatalog.Get(deck).Select(n => DeckCardShellBuilder.Build(Repo.GetByName(n)!)).ToList();
+        Majik.Bot.Decks.BotDeckCatalog.Get(deck).Select(Shell).ToList();
+
+    private static ICard Shell(string name) => DeckCardShellBuilder.Build(Repo.GetByName(name)!);
 
     /// <summary>One of each permanent on the battlefield, one of each other card in hand.</summary>
     private static void Lay(GameFacade f, Player p)
