@@ -154,7 +154,7 @@ public class SurvivorsEncampmentTests
         var land = SurvivorsEncampmentFactory.Create(_alice);
 
         var any = land.Abilities.OfType<SpringleafDrumManaAbility>().First();
-        any.CanActivate().Should().BeTrue(
+        any.CanActivate().Should().BeFalse(
             "the tap-an-untapped-creature cost cannot be paid without an eligible creature");
     }
 

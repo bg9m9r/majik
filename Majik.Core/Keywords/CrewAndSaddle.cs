@@ -36,7 +36,7 @@ public static class CrewAndSaddle
         ArgumentNullException.ThrowIfNull(vehicle);
         var becomes = new Effect($"{label}: becomes an artifact creature until end of turn", ctx =>
         {
-            if (SourceOnStillTheBattlefield(ctx) is not { } source) return ValueTask.CompletedTask;
+            if (SourceStillOnTheBattlefield(ctx) is not { } source) return ValueTask.CompletedTask;
             if (ResolvingGame.Effects(ctx, source.ActiveEffects) is not { } effects) return ValueTask.CompletedTask;
             effects.Register(new AddCardTypeEffect(source, CardType.Artifact, expiresAtEndOfTurn: true));
             effects.Register(new AddCardTypeEffect(source, CardType.Creature, expiresAtEndOfTurn: true));
@@ -50,7 +50,7 @@ public static class CrewAndSaddle
             Label = label,
             // A bot crews only for an attack or a block it would not otherwise have.
             WouldChangeSourceSomething = (game, source) =>
-                source is Permanent p && !p.IsEffectivelyCreature() && CanStillFight(game, p),
+                source is Permanent p && !p.IsEffectivelyCreature() && CanStillFight(game, p) && !IsWaiting(game, p),
         };
     }
 
@@ -64,7 +64,7 @@ public static class CrewAndSaddle
         var label = $"Saddle {power}";
         var saddles = new Effect($"{label}: becomes saddled until end of turn", ctx =>
         {
-            if (SourceOnStillTheBattlefield(ctx) is { } source
+            if (SourceStillOnTheBattlefield(ctx) is { } source
                 && ResolvingGame.Effects(ctx, source.ActiveEffects) is { } effects)
                 effects.Register(new SaddledEffect(source));
             return ValueTask.CompletedTask;
@@ -83,8 +83,12 @@ public static class CrewAndSaddle
         permanent?.ActiveEffects?.RegisteredEffects.OfType<SaddledEffect>()
             .Any(e => ReferenceEquals(e.Source, permanent) && e.IsActive()) == true;
 
+    // Its crew ability is already on the stack: a second one adds nothing.
+    private static bool IsWaiting(GameContext game, Permanent p) =>
+        game.Stack.GetAll().Any(o => o is ActivatedAbility { Label: not null } a && ReferenceEquals(a.Source, p));
+
     // CR 400.7 — the permanent that left and came back is a new object.
-    private static Permanent? SourceOnStillTheBattlefield(ResolutionContext ctx) =>
+    private static Permanent? SourceStillOnTheBattlefield(ResolutionContext ctx) =>
         ctx.Source is { } source
         && Majik.Core.Primitives.ExileUntilSourceLeaves.IsSameObjectOnTheBattlefield(
             source, ctx.SourceZoneChangesWhenActivated)

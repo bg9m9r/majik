@@ -937,9 +937,9 @@ public sealed class RemoteAgent : IPlayerAgent
                         if (p is int modeIdx) RejectUnavailableMode(modeIdx, modeUnavailable);
                     }
                     // CR 601.2h — a tap cost paid in part is not paid.
-                    if (_pendingChoiceTap?.Refusal(picked.OfType<Permanent>().ToList()) is { } short_)
+                    if (_pendingChoiceTap?.Refusal(picked.OfType<Permanent>().ToList()) is { } refusal)
                     {
-                        throw new InvalidOperationException(short_);
+                        throw new InvalidOperationException(refusal);
                     }
                     result = picked;
                 }

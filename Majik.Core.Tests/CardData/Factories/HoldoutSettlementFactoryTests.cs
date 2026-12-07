@@ -182,7 +182,7 @@ public class HoldoutSettlementFactoryTests
         var land = HoldoutSettlementFactory.Create(_alice);
 
         var any = land.Abilities.OfType<HoldoutSettlementManaAbility>().First();
-        any.CanActivate().Should().BeTrue(
+        any.CanActivate().Should().BeFalse(
             "the tap-an-untapped-creature cost cannot be paid without an eligible creature");
     }
 
