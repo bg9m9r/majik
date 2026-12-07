@@ -17,9 +17,26 @@ public sealed class PermanentState
     /// state of an object that was never one.</param>
     internal PermanentState(Permanent? owner)
     {
-        // CR 613 — counter mutations gate layered effects; invalidate the
-        // memoization cache whenever the bag changes.
+        BelongsTo(owner);
+    }
+
+    // CR 613 — counter mutations gate layered effects; invalidate the
+    // memoization cache whenever the bag changes.
+    private void BelongsTo(Permanent? owner) =>
         Counters.OnMutated = () => owner?.ActiveEffects?.BumpGeneration();
+
+    /// <summary>CR 708.8 — this state was <paramref name="from"/>'s and is
+    /// <paramref name="to"/>'s now, one permanent: what is attached to it and
+    /// what it is attached to name the new object.</summary>
+    internal void MoveLinks(Permanent from, Permanent to)
+    {
+        BelongsTo(to);
+        foreach (var attached in AttachmentList) attached.LiveState.AttachedTo = to;
+        if (AttachedTo?.LiveState.AttachmentList is { } onHost)
+        {
+            var index = onHost.IndexOf(from);
+            if (index >= 0) onHost[index] = to;
+        }
     }
 
     /// <summary>CR 122 — the counters on it.</summary>
@@ -88,7 +105,7 @@ public sealed class PermanentState
     {
         var copy = (PermanentState)MemberwiseClone();
         copy.Counters = Counters.Copy();
-        copy.Counters.OnMutated = () => owner?.ActiveEffects?.BumpGeneration();
+        copy.BelongsTo(owner);
         copy.AttachedTo = null;
         copy.AttachmentList = new();
         return copy;

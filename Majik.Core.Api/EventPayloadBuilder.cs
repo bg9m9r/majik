@@ -382,7 +382,7 @@ public static class EventPayloadBuilder
 
     // CR 406.3 — a card put into exile face down.
     private static bool IntoFaceDownExile(CardMovedEvent x) =>
-        x.ToZone == ZoneType.Exile && StateSnapshotter.IsExiledFaceDown(x.Card);
+        x.ToZone == ZoneType.Exile && StateSnapshotter.IsExiledFaceDown(x.ArrivedCard);
 
     private static object TargetObject(Majik.Core.Targeting.ITarget t)
         => t is Majik.Core.Targeting.Target { TargetObject: { } o } ? o : t;
@@ -442,7 +442,7 @@ public static class EventPayloadBuilder
 
     private static JsonElement BuildCardMoved(CardMovedEvent x, Player? viewer, Majik.Core.Stack.Stack? stack)
     {
-        var ownerId = x.Card.Owner?.Id;
+        var ownerId = x.DepartedCard.Owner?.Id;
         bool mask = ShouldMaskCardForViewer(viewer, ownerId, x.FromZone, x.ToZone)
             // CR 406.3 / 706 — from face-down exile into a hidden zone: a
             // non-owner never saw the card and still may not.
@@ -482,7 +482,7 @@ public static class EventPayloadBuilder
                 From: x.FromZone.ToString(),
                 To: x.ToZone.ToString(),
                 OwnerId: revealed.Owner?.Id ?? ownerId,
-                CardId: x.Card.InstanceId,
+                CardId: x.DepartedCard.InstanceId,
                 CardName: revealed.Name,
                 ManaCost: WireMana.Cost(revealed),
                 Types: revealed.CardTypes.Select(t => t.ToString()).ToList(),
@@ -496,19 +496,22 @@ public static class EventPayloadBuilder
                 RevealedCardId: revealed.InstanceId));
         }
 
+        // Nothing stood for another card here: what left is what arrived.
+        var card = x.ArrivedCard;
+
         if (IntoFaceDownExile(x))
         {
             // CR 406.3 — the face-down exile shape the snapshot gives this
             // viewer: a looker sees the card, everyone else only that it is
             // a face-down card.
-            var looks = ((Card)x.Card).MayLookAtFaceDownExile(viewer);
+            var looks = ((Card)card).MayLookAtFaceDownExile(viewer);
             if (!looks)
             {
                 return SerializeCard(new CardMovedPayload(
                     From: x.FromZone.ToString(),
                     To: x.ToZone.ToString(),
                     OwnerId: ownerId,
-                    CardId: x.Card.InstanceId,
+                    CardId: card.InstanceId,
                     CardName: FaceDownExileName,
                     IsFaceDown: true));
             }
@@ -516,17 +519,17 @@ public static class EventPayloadBuilder
                 From: x.FromZone.ToString(),
                 To: x.ToZone.ToString(),
                 OwnerId: ownerId,
-                CardId: x.Card.InstanceId,
-                CardName: x.Card.Name,
-                ManaCost: WireMana.Cost(x.Card),
-                Types: x.Card.CardTypes.Select(t => t.ToString()).ToList(),
+                CardId: card.InstanceId,
+                CardName: card.Name,
+                ManaCost: WireMana.Cost(card),
+                Types: card.CardTypes.Select(t => t.ToString()).ToList(),
                 IsFaceDown: true));
         }
 
         if (EntersFaceDown(x))
         {
             // CR 708.2 — the same face-down view the snapshot gives this viewer.
-            var fd = StateSnapshotter.SnapshotCard(x.Card, viewer);
+            var fd = StateSnapshotter.SnapshotCard(card, viewer);
             return SerializeCard(new CardMovedPayload(
                 From: x.FromZone.ToString(),
                 To: x.ToZone.ToString(),
@@ -545,15 +548,15 @@ public static class EventPayloadBuilder
                 IsFaceDown: true));
         }
 
-        var f = StateSnapshotter.BuildPermanentFields(x.Card, x.ToZone);
+        var f = StateSnapshotter.BuildPermanentFields(card, x.ToZone);
         return SerializeCard(new CardMovedPayload(
             From: x.FromZone.ToString(),
             To: x.ToZone.ToString(),
             OwnerId: ownerId,
-            CardId: x.Card.InstanceId,
-            CardName: x.Card.Name,
-            ManaCost: WireMana.Cost(x.Card),
-            Types: x.Card.CardTypes.Select(t => t.ToString()).ToList(),
+            CardId: card.InstanceId,
+            CardName: card.Name,
+            ManaCost: WireMana.Cost(card),
+            Types: card.CardTypes.Select(t => t.ToString()).ToList(),
             Power: f.Power,
             Toughness: f.Toughness,
             Tapped: f.Tapped,
@@ -561,7 +564,7 @@ public static class EventPayloadBuilder
             Abilities: f.Abilities,
             ProducedManaColors: f.ProducedManaColors,
             Counters: f.Counters,
-            StackEntryId: x.ToZone == ZoneType.Stack ? StackEntryOf(x.Card, stack) : null));
+            StackEntryId: x.ToZone == ZoneType.Stack ? StackEntryOf(card, stack) : null));
     }
 
     /// <summary>CR 601.2a — the stack entry a card moved to the stack became: the

@@ -146,8 +146,8 @@ public static class SlogurkTheOverslimeFactory
             controller: owner,
             condition: new EventTriggerCondition<CardMovedEvent>((e, _) =>
                 e.ToZone == ZoneType.Graveyard
-                && e.Card.HasType(CardType.Land)
-                && ReferenceEquals(e.Card.Owner, owner)),
+                && e.ArrivedCard.HasType(CardType.Land)
+                && ReferenceEquals(e.ArrivedCard.Owner, owner)),
             effects: new IEffect[] { counterEffect },
             activeZones: new[] { ZoneType.Battlefield });
 

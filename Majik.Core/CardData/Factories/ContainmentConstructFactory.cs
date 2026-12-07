@@ -157,13 +157,13 @@ public static class ContainmentConstructFactory
             // "Nonland card" — CR 109.3 / 305. Multi-type cards that
             // include Land (artifact lands etc.) are still lands per
             // CR 305.7 and do NOT fire this trigger.
-            if (e.Card.HasType(CardType.Land)) return false;
+            if (e.ArrivedCard.HasType(CardType.Land)) return false;
             // "You discard" — gate to Construct's controller (CR 109.5).
             // The discarded card's owner is the discarder.
-            if (!ReferenceEquals(e.Card.Owner, card.Controller ?? owner))
+            if (!ReferenceEquals(e.ArrivedCard.Owner, card.Controller ?? owner))
                 return false;
 
-            capturedDiscard = e.Card;
+            capturedDiscard = e.ArrivedCard;
             return true;
         });
 

@@ -157,7 +157,7 @@ public static class WorldspineWurmFactory
         // Doomed Traveler / Young Wolf).
         // ----------------------------------------------------------------
         var diesCondition = new EventTriggerCondition<CardMovedEvent>(
-            (e, _) => ReferenceEquals(e.Card, card)
+            (e, _) => ReferenceEquals(e.DepartedCard, card)
                       && e.FromZone == ZoneType.Battlefield
                       && e.ToZone == ZoneType.Graveyard);
 
@@ -206,7 +206,7 @@ public static class WorldspineWurmFactory
         // only the Wurm itself into the OWNER's library.
         // ----------------------------------------------------------------
         var shuffleCondition = new EventTriggerCondition<CardMovedEvent>(
-            (e, _) => ReferenceEquals(e.Card, card)
+            (e, _) => ReferenceEquals(e.ArrivedCard, card)
                       && e.ToZone == ZoneType.Graveyard);
 
         var shuffleEffect = new Effect(
