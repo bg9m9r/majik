@@ -55,7 +55,8 @@ public sealed partial class ManaPaymentResolver
     {
         var riders = spell is null
             ? Array.Empty<ManaProvenanceSlot>()
-            : payer.ManaProvenance.Where(s => s.OnSpent is not null && s.CanSpendOn(spell)).ToArray();
+            : payer.ManaProvenance.Where(s => s.OnSpent is not null && s.CanSpendOn(spell)
+                && ((s.Source as ManaAbility)?.ProvenanceAppliesTo?.Invoke(spell.Card) ?? true)).ToArray();
         if (riders.Length == 0) return payer.PayMana(cost);
 
         var aside = new int[6];

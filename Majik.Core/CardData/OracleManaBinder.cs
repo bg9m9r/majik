@@ -447,6 +447,8 @@ public static class OracleManaBinder
                     },
                     additionalCostPayer: ManaAbilityCosts.PayLife(2));
                 boseiju.ProvenanceReaction = MarkUncounterableIfInstantOrSorcery;
+                boseiju.ProvenanceAppliesTo = spell => spell.HasType(Majik.Core.Cards.Types.CardType.Instant)
+                    || spell.HasType(Majik.Core.Cards.Types.CardType.Sorcery);
                 payLifeLand.AddAbility(boseiju);
                 return;
             }

@@ -90,4 +90,26 @@ public class RiderManaPaymentTests
         eldrazi.PendingCastUncounterable.Should().BeTrue();
         _alice.ManaPool.Colorless.Should().Be(1, "the floating {C} is what stays");
     }
+
+    [Theory]
+    [InlineData(false, 2, 0)] // the haste does nothing for an instant: the {W} pays, as before
+    [InlineData(true, 1, 1)]  // for a creature spell the exert mana pays (CR 106.6)
+    public void FloatingExertMana_IsSpentFirst_OnlyOnASpellItsEffectApplies(bool creatureSpell, int redLeft, int whiteLeft)
+    {
+        var arena = OnBattlefield(ArenaOfGloryFactory.Create(_alice));
+        _alice.AddManaToPool(ManaCost.Parse("R"));
+        new Majik.Core.Services.ManaAbilityActivator().ActivateManaAbility(
+            arena.Abilities.OfType<Majik.Core.Abilities.ManaAbility>().Single(a => a.ProvenanceReaction is not null),
+            _alice);
+        _alice.AddManaToPool(ManaCost.Parse("W"));
+        ICard spell = creatureSpell
+            ? new Creature("Test Creature", manaCost: "1", power: 1, toughness: 1)
+            : new Instant("Test Instant", manaCost: "1");
+
+        new ManaPaymentResolver().Pay(_alice, ManaCost.Parse("{1}"), ManaPayment.Empty, spentOn: spell, out _, out _)
+            .Should().BeTrue();
+
+        _alice.ManaPool.Red.Should().Be(redLeft);
+        _alice.ManaPool.White.Should().Be(whiteLeft);
+    }
 }

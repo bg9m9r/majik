@@ -117,6 +117,12 @@ public class ManaAbility : IManaAbility
     /// </summary>
     public Action<Cards.ICard?>? ProvenanceReaction { get; set; }
 
+    /// <summary>#4384 — which spells <see cref="ProvenanceReaction"/> does
+    /// something to, for mana with no spend restriction (Arena of Glory,
+    /// Boseiju): a payment spends it ahead of other mana only for these.
+    /// <c>null</c> ⇒ every spell the mana may be spent on.</summary>
+    public Func<Cards.ICard, bool>? ProvenanceAppliesTo { get; set; }
+
     public ManaAbility(object source, Player controller, ManaCost manaGenerated, Func<bool>? canActivateCheck = null)
         : this(source, controller, manaGenerated, canActivateCheck, spendRestriction: null)
     {
