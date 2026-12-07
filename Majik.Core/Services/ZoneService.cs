@@ -395,6 +395,11 @@ public class ZoneService
     private void CommitMove(ICard card, ZoneType fromZone, ZoneMoveIntent intent,
         IReadOnlyCollection<Player>? faceDownLookers = null, (Zone Zone, int? Index)? direct = null)
     {
+        // #4425 — CR 614.12: entry counters are checked against the
+        // counter-placement replacements before the permanent is on the
+        // battlefield, so its own (Winding Constrictor, Conclave Mentor) do not
+        // apply to them. A no-op when MoveCardAsync already resolved them.
+        intent = EntryCounters.Resolve(intent, _replacements);
         var commit = new CommitScope(card);
         try
         {
