@@ -42,7 +42,10 @@ public static class TokenFactory
         int Toughness,
         IReadOnlyList<CardSubtype>? Subtypes = null,
         IReadOnlyList<string>? Keywords = null,
-        IReadOnlyList<ManaColor>? Colors = null);
+        IReadOnlyList<ManaColor>? Colors = null,
+        // CR 111.4 / 604.3 — "with 'This token's power and toughness are each
+        // equal to …'", and a copy of an object that has such an ability.
+        CharacteristicPowerToughness? DefinedPowerToughness = null);
 
     /// <summary>Create a creature token and put it onto the battlefield under
     /// the given controller. Uses <see cref="ZoneService"/> when supplied so
@@ -91,6 +94,9 @@ public static class TokenFactory
         // override declares "colourless") so CardColors.GetColors stops
         // probing the empty mana cost and returns the authoritative set.
         token.SetTokenColors(spec.Colors ?? Array.Empty<ManaColor>());
+
+        // Before it enters, so state-based actions never see its 0/0 seed.
+        if (spec.DefinedPowerToughness is { } defined) token.DefinePowerToughness(defined);
 
         foreach (var kw in spec.Keywords ?? Array.Empty<string>())
         {

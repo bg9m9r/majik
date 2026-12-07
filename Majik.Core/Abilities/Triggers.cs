@@ -430,9 +430,10 @@ public static class Triggers
     /// <paramref name="type"/>. Used by Animation Module's "may pay {1} →
     /// Servo token" rider (CR 603.1) and the broader counters-matter
     /// payoff family (Conclave Mentor, Winding Constrictor's symmetric
-    /// rider). Fires once per <see cref="Majik.Core.Services.CountersService.Add"/>
-    /// call regardless of count — the printed "one or more" floor is
-    /// implicit (the service only publishes the event when amount &gt; 0).
+    /// rider). Fires once per <see cref="CounterAddedEvent"/> regardless of
+    /// count — one per <see cref="Majik.Core.Services.CountersService.Add"/>
+    /// call, and one per kind a permanent enters with (CR 122.6). The printed
+    /// "one or more" floor is implicit (published only when amount &gt; 0).
     /// </summary>
     public static ITriggerCondition OnCounterAddedToPermanentYouControl(
         Player controller, Majik.Core.Counters.CounterType type)

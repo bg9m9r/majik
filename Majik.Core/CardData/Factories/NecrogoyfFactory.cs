@@ -32,16 +32,10 @@ namespace Majik.Core.CardData.Factories;
 /// - <b>*/4 Creature — Lhurgoyf at {3}{B}{B}.</b> Toughness is a FIXED printed
 ///   4; only the power is characteristic-defined.
 ///
-/// - <b>"Necrogoyf's power is equal to the number of creature cards in all
-///   graveyards" (CR 604.3 / CR 613.2 — Layer 7a CDA).</b> Implemented via a
-///   <see cref="CdaPowerToughnessEffect"/> whose <c>powerOf</c> counts creature
-///   cards across every graveyard in the game and whose <c>toughnessOf</c>
-///   returns the constant 4 (the CDA SETS both in Layer 7a; the toughness
-///   value is just the printed 4). Power-counting shape is shared with
-///   <see cref="MortivoreFactory.CountCreatureCards"/> — the difference from
-///   Mortivore is purely the fixed toughness. Printed P/T = 0/4 placeholder
-///   (CR 208.2c — Layer 7a overwrites the power on every
-///   <see cref="ContinuousEffectsService.Compute(Permanent)"/>).
+/// CR 604.3 — the characteristic-defining ability is the card's own
+/// (<see cref="CharacteristicPowerToughness"/>), declared in <c>Create</c>: it
+/// works in every zone, and on the battlefield applies in layer 7a
+/// (CR 613.4a).
 ///
 /// - <b>"At the beginning of each player's upkeep, that player discards a
 ///   card" (CR 603.1 / CR 500.4).</b> Symmetric upkeep trigger (fires on EVERY
@@ -56,16 +50,6 @@ namespace Majik.Core.CardData.Factories;
 /// via <see cref="Majik.Core.Keywords.MadnessCatalog"/> consulted by the
 /// central discard funnel <see cref="Fx.DiscardCard"/>; "Necrogoyf" is
 /// catalogued at {1}{B}{B}, so the madness line needs no factory code.
-///
-/// ## Lifecycle
-///
-/// Mirrors <see cref="MortivoreFactory"/> — the single-argument
-/// <see cref="Create(Player)"/> overload produces a shape-correct card with
-/// the upkeep trigger attached (auto-registered by the engine's
-/// <see cref="TriggerManager"/> on battlefield entry) but no live CDA. The
-/// wiring overload
-/// <see cref="Create(Player, ContinuousEffectsService, IEventBus?, Func{IEnumerable{ICard}})"/>
-/// attaches the live Layer 7a CDA + registers the upkeep trigger.
 /// </summary>
 [CardName("Necrogoyf")]
 public static class NecrogoyfFactory
@@ -78,34 +62,8 @@ public static class NecrogoyfFactory
     /// <summary>Fixed printed toughness (CR 208.2c — only power is CDA).</summary>
     public const int FixedToughness = 4;
 
-    /// <summary>
-    /// Creates a Necrogoyf with correct card identity + the upkeep discard
-    /// trigger attached (auto-registered on battlefield entry), but no live
-    /// Layer 7a CDA. Suitable for factory-shape / dispatch tests.
-    /// </summary>
+    /// <summary>Build the card, with its characteristic-defining ability.</summary>
     public static Creature Create(Player owner)
-        => Create(owner, effects: null, eventBus: null, graveyardSource: null);
-
-    /// <summary>
-    /// Creates a fully-wired Necrogoyf. When <paramref name="effects"/> and
-    /// <paramref name="graveyardSource"/> are supplied, a
-    /// <see cref="CdaPowerToughnessEffect"/> is attached so the Layer 7a CDA
-    /// power registers/unregisters as Necrogoyf enters/leaves the battlefield
-    /// via <see cref="CardMovedEvent"/> on <paramref name="eventBus"/>. The
-    /// each-player's-upkeep discard trigger is always attached.
-    /// </summary>
-    /// <param name="owner">Card's owner / initial controller.</param>
-    /// <param name="effects">Continuous-effects service to register the CDA
-    /// against. Pass null for shape-only.</param>
-    /// <param name="eventBus">Event bus for ETB / LTB tracking. May be null.</param>
-    /// <param name="graveyardSource">Closure returning every card in every
-    /// graveyard in the game. Read fresh on every Compute. Pass null for
-    /// shape-only.</param>
-    public static Creature Create(
-        Player owner,
-        ContinuousEffectsService? effects,
-        IEventBus? eventBus,
-        Func<IEnumerable<ICard>>? graveyardSource)
     {
         ArgumentNullException.ThrowIfNull(owner);
 
@@ -152,83 +110,11 @@ public static class NecrogoyfFactory
 
         card.AddAbility(upkeepTrigger);
 
-        // ----------------------------------------------------------------
-        // Layer 7a CDA power lifecycle wiring (toughness is the fixed 4).
-        // ----------------------------------------------------------------
-        if (effects != null && graveyardSource != null)
-        {
-            var lifecycle = new NecrogoyfCdaLifecycle(
-                card,
-                effects,
-                eventBus,
-                graveyardSource);
-            lifecycle.Attach();
-        }
+        // CR 604.3 — characteristic-defining ability: the card's own, in every zone.
+        card.DefinePowerToughness(new CharacteristicPowerToughness(
+            Power: ctx => MortivoreFactory.CountCreatureCards(ctx.AllGraveyards)));
 
         return card;
     }
 
-    /// <summary>
-    /// ETB/LTB lifecycle binder for Necrogoyf's CDA. Subscribes to
-    /// <see cref="CardMovedEvent"/>; registers a
-    /// <see cref="CdaPowerToughnessEffect"/> (power = creature-card count
-    /// across all graveyards, toughness = the constant 4) when Necrogoyf
-    /// enters the battlefield, unregisters when it leaves. Mirrors Mortivore's
-    /// lifecycle — only the toughness evaluator differs (constant vs. count).
-    /// </summary>
-    private sealed class NecrogoyfCdaLifecycle
-    {
-        private readonly Creature _source;
-        private readonly ContinuousEffectsService _effects;
-        private readonly IEventBus? _eventBus;
-        private readonly Func<IEnumerable<ICard>> _graveyardSource;
-        private readonly Action<CardMovedEvent> _handler;
-        private CdaPowerToughnessEffect? _registered;
-        private bool _attached;
-
-        public NecrogoyfCdaLifecycle(
-            Creature source,
-            ContinuousEffectsService effects,
-            IEventBus? eventBus,
-            Func<IEnumerable<ICard>> graveyardSource)
-        {
-            _source = source;
-            _effects = effects;
-            _eventBus = eventBus;
-            _graveyardSource = graveyardSource;
-            _handler = OnEvent;
-        }
-
-        public void Attach()
-        {
-            if (_attached) return;
-            _attached = true;
-            _eventBus?.Subscribe(_handler);
-            Sync();
-        }
-
-        private void OnEvent(CardMovedEvent e)
-        {
-            if (!ReferenceEquals(e.Card, _source)) return;
-            Sync();
-        }
-
-        private void Sync()
-        {
-            var shouldBeActive = _source.Zone == ZoneType.Battlefield;
-            if (shouldBeActive && _registered == null)
-            {
-                _registered = new CdaPowerToughnessEffect(
-                    _source,
-                    powerOf: _ => MortivoreFactory.CountCreatureCards(_graveyardSource()),
-                    toughnessOf: _ => FixedToughness);
-                _effects.Register(_registered);
-            }
-            else if (!shouldBeActive && _registered != null)
-            {
-                _effects.Unregister(_registered);
-                _registered = null;
-            }
-        }
-    }
 }

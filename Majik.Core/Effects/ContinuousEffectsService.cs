@@ -461,6 +461,7 @@ public sealed class ContinuousEffectsService
         if (_effects.Count == 0)
         {
             var printed = SeedPrintedCharacteristics(permanent);
+            ApplyCharacteristicDefiningPowerToughness(printed, permanent);
             _cache[permanent] = (genAtEntry, printed);
             var result = CloneLayered(printed, permanent);
             ApplyCounterPostlude(result, permanent);
@@ -520,13 +521,22 @@ public sealed class ContinuousEffectsService
             .GroupBy(e => (int)e.Layer)
             .OrderBy(g => g.Key);
 
+        // CR 613.4a — the object's own characteristic-defining P/T applies in
+        // layer 7a: after layers 1-6, before every other layer-7 effect.
+        var defined = false;
         foreach (var group in byLayer)
         {
+            if (!defined && group.Key >= (int)Layer.PT_Cda)
+            {
+                ApplyCharacteristicDefiningPowerToughness(chars, permanent);
+                defined = true;
+            }
             foreach (var effect in TopoSortByDependencies(group.ToList()))
             {
                 effect.Apply(chars);
             }
         }
+        if (!defined) ApplyCharacteristicDefiningPowerToughness(chars, permanent);
 
         // Cache the LAYERED result against the generation we SEEDED from
         // (genAtEntry), not the possibly-bumped current value — see the
@@ -616,6 +626,8 @@ public sealed class ContinuousEffectsService
             {
                 Power = creature.BasePower,
                 Toughness = creature.BaseToughness,
+                // CR 708.2 — a face-down permanent has none of its card's abilities.
+                CharacteristicPowerToughness = creature.IsFaceDown ? null : creature.CharacteristicPowerToughness,
             };
         }
         else
@@ -774,6 +786,14 @@ public sealed class ContinuousEffectsService
         foreach (var kw in src.Keywords) dst.Keywords.Add(kw);
         foreach (var c in src.Colors) dst.Colors.Add(c);
         return dst;
+    }
+
+    private void ApplyCharacteristicDefiningPowerToughness(PermanentCharacteristics chars, Permanent permanent)
+    {
+        if (chars is not CreatureCharacteristics { CharacteristicPowerToughness: { } ability } cc) return;
+        if (Majik.Core.Cards.CharacteristicContext.For(permanent, this) is not { } ctx) return;
+        if (ability.Power is { } power) cc.Power = power(ctx);
+        if (ability.Toughness is { } toughness) cc.Toughness = toughness(ctx);
     }
 
     /// <summary>
