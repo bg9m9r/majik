@@ -51,7 +51,6 @@ public sealed class PrintedCostsGuardTests(ITestOutputHelper output)
     internal static readonly Dictionary<string, string> Unchecked = new(StringComparer.Ordinal)
     {
         ["Agadeem's Awakening // Agadeem, the Undercrypt"] = NoFaceCosts,
-        ["Ajani, Nacatl Pariah // Ajani, Nacatl Avenger"] = NoFaceCosts,
         ["Akoum Warrior // Akoum Teeth"] = NoFaceCosts,
         ["Anointed Procession // Anointed Procession"] = SameNameFaces,
         ["Bala Ged Recovery // Bala Ged Sanctuary"] = NoFaceCosts,
@@ -91,7 +90,6 @@ public sealed class PrintedCostsGuardTests(ITestOutputHelper output)
         ["Pinnacle Monk // Mystic Peak"] = NoFaceCosts,
         ["Plains // Plains"] = SameNameFaces,
         ["Propaganda // Propaganda"] = SameNameFaces,
-        ["Ral, Monsoon Mage // Ral, Leyline Prodigy"] = NoFaceCosts,
         ["Razorgrass Ambush // Razorgrass Field"] = NoFaceCosts,
         ["Reckoner Bankbuster // Reckoner Bankbuster"] = SameNameFaces,
         ["Sea Gate Restoration // Sea Gate, Reborn"] = NoFaceCosts,
@@ -107,7 +105,6 @@ public sealed class PrintedCostsGuardTests(ITestOutputHelper output)
         ["Sundering Eruption // Volcanic Fissure"] = NoFaceCosts,
         ["Suppression Ray // Orderly Plaza"] = NoFaceCosts,
         ["Swamp // Swamp"] = SameNameFaces,
-        ["Tamiyo, Inquisitive Student // Tamiyo, Seasoned Scholar"] = NoFaceCosts,
         ["Temple Garden // Temple Garden"] = SameNameFaces,
         ["Terror // Terror"] = SameNameFaces,
         ["The Legend of Roku // Avatar Roku"] = NoFaceCosts,

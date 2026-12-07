@@ -13,24 +13,12 @@ using Xunit;
 namespace Majik.Core.Tests.CardData;
 
 /// <summary>
-/// End-to-end tests for Ajani, Nacatl Pariah (MH3 DFC front face) —
-/// Creature — Cat {1}{W} 1/1, Vigilance.
-///   "At the beginning of your end step, you may sacrifice another
-///    creature. If you do, transform Ajani, Nacatl Pariah."
-///
-/// Validates:
-///   * Card identity + dispatch + Vigilance keyword.
-///   * MdfcState attached with correct front / back face names.
-///   * CR 500.4 / CR 603.1 — end-step trigger fires on controller's End step
-///     and resolves by sacrificing another creature + flipping MdfcState.
-///   * CR 117 — when no other creature exists, the "may" effect no-ops
-///     (the source remains on the front face).
-///   * The trigger only fires on the controller's End step.
+/// Ajani, Nacatl Pariah // Ajani, Nacatl Avenger: what the factory implements
+/// (#3685 tracks the front face's printed triggers).
 /// </summary>
 public class AjaniNacatlPariahTests
 {
     private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
     private readonly EventBus _bus = new();
 
     // ------------------------------------------------------------------
@@ -93,116 +81,23 @@ public class AjaniNacatlPariahTests
     }
 
     // ------------------------------------------------------------------
-    // CR 500.4 / CR 603.1 + CR 701.28 — end-step transform trigger
+    // The card prints no end-step ability
     // ------------------------------------------------------------------
 
-    /// <summary>
-    /// On the controller's End step, with another creature available to
-    /// sacrifice, the trigger fires and resolves by sending that creature
-    /// to the graveyard and flipping the MdfcState to its back face.
-    /// </summary>
     [Fact]
-    public void AjaniNacatlPariah_AtControllersEndStep_SacrificesAnotherCreature_AndTransforms()
+    public void AjaniNacatlPariah_AtControllersEndStep_NothingTriggers()
     {
         var stack = new Majik.Core.Stack.Stack(_bus);
         var triggers = new TriggerManager(stack, _bus);
 
-        var ajani = AjaniNacatlPariahFactory.Create(_alice, triggers);
+        var ajani = AjaniNacatlPariahFactory.Create(_alice);
         ajani.SetZone(ZoneType.Battlefield);
         _alice.Zones.Battlefield.AddCard(ajani);
+        triggers.BindCard(ajani);
 
-        // Another creature on the controller's battlefield to feed the
-        // sacrifice cost.
-        var bears = new Creature("Grizzly Bears", "{1}{G}", 2, 2);
-        bears.SetOwner(_alice);
-        bears.SetController(_alice);
-        bears.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(bears);
-
-        // Fire the End step on the controller's turn — the trigger should
-        // queue and resolve to sacrifice + transform.
         _bus.Publish(new StepStartedEvent(StepStateType.End, _alice));
 
-        triggers.PendingCount.Should().Be(1,
-            "the end-step transform trigger fires at the start of the controller's End step");
-
-        triggers.PutPendingTriggersOnStack(_alice);
-        stack.Count.Should().Be(1);
-        stack.Pop()!.Resolve();
-
-        bears.Zone.Should().Be(ZoneType.Graveyard,
-            "the sacrificed creature moves to its owner's graveyard (CR 701.16)");
-        _alice.Zones.Graveyard.GetCards().Should().Contain(bears);
-        _alice.Zones.Battlefield.GetCards().Should().NotContain(bears);
-
-        ajani.Zone.Should().Be(ZoneType.Battlefield,
-            "Ajani is not sacrificed — only flipped (CR 701.28)");
-        ajani.MdfcState!.IsBackFace.Should().BeTrue(
-            "CR 701.28 — transform flips the MdfcState to the back face");
-        ajani.MdfcState.ActiveFaceName.Should().Be("Ajani, Nacatl Avenger");
-    }
-
-    /// <summary>
-    /// CR 117 — a "you may" effect with no valid candidate resolves as a
-    /// no-op. With no other creature on the controller's battlefield, the
-    /// trigger still fires (it's an "at the beginning of your end step"
-    /// shape) but resolves without flipping the MdfcState.
-    /// </summary>
-    [Fact]
-    public void AjaniNacatlPariah_AtControllersEndStep_WithNoOtherCreature_DoesNotTransform()
-    {
-        var stack = new Majik.Core.Stack.Stack(_bus);
-        var triggers = new TriggerManager(stack, _bus);
-
-        var ajani = AjaniNacatlPariahFactory.Create(_alice, triggers);
-        ajani.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(ajani);
-
-        _bus.Publish(new StepStartedEvent(StepStateType.End, _alice));
-        triggers.PutPendingTriggersOnStack(_alice);
-        if (stack.Count > 0) stack.Pop()!.Resolve();
-
-        ajani.MdfcState!.IsBackFace.Should().BeFalse(
-            "no candidate to sacrifice → no flip (CR 117 no-op)");
-        ajani.MdfcState.ActiveFaceName.Should().Be("Ajani, Nacatl Pariah");
-        ajani.Zone.Should().Be(ZoneType.Battlefield);
-    }
-
-    /// <summary>
-    /// End step on the OPPONENT's turn must not fire the trigger
-    /// (Triggers.OnStepBegin filters on controller). Other steps on the
-    /// controller's turn must also not fire.
-    /// </summary>
-    [Fact]
-    public void AjaniNacatlPariah_EndStepOnOpponentsTurn_DoesNotTransform()
-    {
-        var stack = new Majik.Core.Stack.Stack(_bus);
-        var triggers = new TriggerManager(stack, _bus);
-
-        var ajani = AjaniNacatlPariahFactory.Create(_alice, triggers);
-        ajani.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(ajani);
-
-        // Plenty of sacrifice fodder on the controller's battlefield —
-        // proves the gate is the controller filter, not target availability.
-        var bears = new Creature("Grizzly Bears", "{1}{G}", 2, 2);
-        bears.SetOwner(_alice);
-        bears.SetController(_alice);
-        bears.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(bears);
-
-        // Opponent's end step + controller's non-end steps — none of these
-        // should fire the trigger.
-        _bus.Publish(new StepStartedEvent(StepStateType.End, _bob));
-        _bus.Publish(new StepStartedEvent(StepStateType.Upkeep, _alice));
-        _bus.Publish(new StepStartedEvent(StepStateType.PreCombatMain, _alice));
-        _bus.Publish(new StepStartedEvent(StepStateType.Cleanup, _alice));
-
-        triggers.PendingCount.Should().Be(0,
-            "the trigger only fires on the controller's End step");
-        ajani.MdfcState!.IsBackFace.Should().BeFalse(
-            "no End-step-on-controller-turn → no flip");
-        bears.Zone.Should().Be(ZoneType.Battlefield,
-            "no trigger fired → no sacrifice");
+        triggers.PendingCount.Should().Be(0);
+        ajani.Abilities.OfType<TriggeredAbility>().Should().BeEmpty();
     }
 }
