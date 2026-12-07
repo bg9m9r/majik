@@ -124,8 +124,12 @@ public sealed class EffectsEndWhenTheObjectChangesZonesInAGameTests
         after.Should().Be(0, "damage is marked on an object; the returned Giant is a new one (CR 120.3, 400.7)");
     }
 
+    // Refused while eternalize is never offered (#4863); runs as written once it is.
     [Fact]
-    public async Task CantBlockThisTurn_ThenEphemerate_TheReturnedCreatureCanBlock()
+    public Task CantBlockThisTurn_ThenEphemerate_TheReturnedCreatureCanBlock() =>
+        Majik.TestSupport.RefusedCard.WhileRefusedAsync("Earthshaker Khenra", CantBlockThisTurn_ThenEphemerate_TheReturnedCreatureCanBlock_WhenCast);
+
+    private async Task CantBlockThisTurn_ThenEphemerate_TheReturnedCreatureCanBlock_WhenCast()
     {
         var t = LiveTable.Create(
             new Seat(Hand: ["Earthshaker Khenra", "Ephemerate"], Battlefield: ["Grizzly Bears", "Mountain", "Mountain", "Plains"]),
