@@ -121,6 +121,7 @@ public class OverlordOfTheBoilerbilgesTests
     {
         var overlord = OverlordOfTheBoilerbilgesFactory.Create(_alice);
         var walker = new Planeswalker("Planey", "{2}{B}", 6);
+        walker.SetZone(Majik.Core.Zones.ZoneType.Battlefield);
 
         ResolveFirstTriggerAt(overlord, walker);
 

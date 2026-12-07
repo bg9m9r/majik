@@ -49,6 +49,7 @@ public class FxTests
         // loyalty. #3991: DealDamage goes through the damage funnel, which
         // applies the result for every kind of target.
         var pw = new Planeswalker("Liliana", "{1}{B}{B}", startingLoyalty: 3);
+        pw.SetZone(Majik.Core.Zones.ZoneType.Battlefield);
         Fx.DealDamage(pw, 2);
         pw.Loyalty.Should().Be(1);
     }
@@ -57,6 +58,7 @@ public class FxTests
     public void DealDamageAny_ToPlaneswalker_RemovesLoyalty()
     {
         var pw = new Planeswalker("Liliana", "{1}{B}{B}", startingLoyalty: 3);
+        pw.SetZone(Majik.Core.Zones.ZoneType.Battlefield);
         Fx.DealDamageAny(pw, 2);
         pw.Loyalty.Should().Be(1);
     }

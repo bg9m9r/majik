@@ -119,6 +119,7 @@ public class SorinImperiousBloodlordFactoryTests
             sacrificeVampireResolver: null,
             anyTargetResolver: null,
             handVampireResolver: null);
+        _alice.Zones.Battlefield.AddCard(sorin);
 
         CombatAbilities.HasDeathtouch(vamp).Should().BeFalse();
         CombatAbilities.HasLifelink(vamp).Should().BeFalse();
@@ -184,6 +185,7 @@ public class SorinImperiousBloodlordFactoryTests
             sacrificeVampireResolver: () => fodder,
             anyTargetResolver: () => _bob, // "any target" — a player here
             handVampireResolver: null);
+        _alice.Zones.Battlefield.AddCard(sorin);
 
         // The second +1 is the sacrifice ability.
         var sacAbility = sorin.Abilities.OfType<LoyaltyAbility>()
@@ -209,6 +211,7 @@ public class SorinImperiousBloodlordFactoryTests
             sacrificeVampireResolver: () => null, // declined
             anyTargetResolver: () => _bob,
             handVampireResolver: null);
+        _alice.Zones.Battlefield.AddCard(sorin);
 
         sorin.Abilities.OfType<LoyaltyAbility>()
             .Where(a => a.LoyaltyChange == +1).ElementAt(1).Activate();
@@ -236,6 +239,7 @@ public class SorinImperiousBloodlordFactoryTests
             sacrificeVampireResolver: null,
             anyTargetResolver: null,
             handVampireResolver: () => vamp);
+        _alice.Zones.Battlefield.AddCard(sorin);
 
         sorin.Abilities.OfType<LoyaltyAbility>().Single(a => a.LoyaltyChange == -3).Activate();
 
@@ -255,6 +259,7 @@ public class SorinImperiousBloodlordFactoryTests
             sacrificeVampireResolver: null,
             anyTargetResolver: null,
             handVampireResolver: () => null);
+        _alice.Zones.Battlefield.AddCard(sorin);
 
         sorin.Abilities.OfType<LoyaltyAbility>().Single(a => a.LoyaltyChange == -3).Activate();
 

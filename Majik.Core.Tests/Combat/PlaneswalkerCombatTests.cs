@@ -67,6 +67,7 @@ public class PlaneswalkerCombatTests
     public async Task AttackPlaneswalker_LethalDamage_PutsItInGraveyard()
     {
         var pw = new Planeswalker("Jace", "2UU", startingLoyalty: 3) { Owner = _bob, Controller = _bob };
+        _bob.Zones.Battlefield.AddCard(pw);
         pw.SetZone(ZoneType.Battlefield);
         _bob.Zones.Battlefield.AddCard(pw);
 
@@ -90,7 +91,7 @@ public class PlaneswalkerCombatTests
         await flow.RunCombatAsync(_alice, _bob, atk, blk,
             new[] { giant }, Array.Empty<Creature>(), ctx);
 
-        pw.Loyalty.Should().Be(0);
+        pw.Counters.Count(Majik.Core.Counters.CounterType.Loyalty).Should().Be(0);
         pw.Zone.Should().Be(ZoneType.Graveyard);
     }
 

@@ -95,6 +95,7 @@ public class LilianaTheLastHopeFactoryTests
     public void Liliana_Plus1_NoResolver_IsLegalNoOp()
     {
         var liliana = LilianaTheLastHopeFactory.Create(_alice);
+        _alice.Zones.Battlefield.AddCard(liliana);
 
         var plus1 = liliana.Abilities.OfType<LoyaltyAbility>()
             .Single(a => a.LoyaltyChange == +1);
@@ -112,6 +113,7 @@ public class LilianaTheLastHopeFactoryTests
             targetCreatureResolver: () => Array.Empty<Creature>(),
             effects: effects,
             endStepTrigger: null);
+        _alice.Zones.Battlefield.AddCard(liliana);
 
         var plus1 = liliana.Abilities.OfType<LoyaltyAbility>()
             .Single(a => a.LoyaltyChange == +1);
@@ -139,6 +141,7 @@ public class LilianaTheLastHopeFactoryTests
         c3.SetZone(ZoneType.Graveyard);
 
         var liliana = LilianaTheLastHopeFactory.Create(_alice);
+        _alice.Zones.Battlefield.AddCard(liliana);
         liliana.AddLoyalty(1); // 3 → 4 so -2 is legal.
 
         var minus2 = liliana.Abilities.OfType<LoyaltyAbility>()
@@ -181,6 +184,7 @@ public class LilianaTheLastHopeFactoryTests
     public void Liliana_Minus2_EmptyGraveyardIsLegalNoOp()
     {
         var liliana = LilianaTheLastHopeFactory.Create(_alice);
+        _alice.Zones.Battlefield.AddCard(liliana);
         liliana.AddLoyalty(1); // 3 → 4 so -2 is legal.
 
         var minus2 = liliana.Abilities.OfType<LoyaltyAbility>()
@@ -195,6 +199,7 @@ public class LilianaTheLastHopeFactoryTests
     public void Liliana_Minus7_AddsEmblemToControllerCommandZone_Structural()
     {
         var liliana = LilianaTheLastHopeFactory.Create(_alice);
+        _alice.Zones.Battlefield.AddCard(liliana);
         liliana.AddLoyalty(5); // 3 → 8 so -7 is legal.
 
         var ultimate = liliana.Abilities.OfType<LoyaltyAbility>()
@@ -220,6 +225,7 @@ public class LilianaTheLastHopeFactoryTests
             targetCreatureResolver: null,
             effects: null,
             endStepTrigger: triggers);
+        _alice.Zones.Battlefield.AddCard(liliana);
         liliana.AddLoyalty(5); // 3 → 8 so -7 is legal.
 
         var ultimate = liliana.Abilities.OfType<LoyaltyAbility>()
@@ -266,6 +272,7 @@ public class LilianaTheLastHopeFactoryTests
             targetCreatureResolver: null,
             effects: null,
             endStepTrigger: triggers);
+        _alice.Zones.Battlefield.AddCard(liliana);
         liliana.AddLoyalty(5);
 
         var ultimate = liliana.Abilities.OfType<LoyaltyAbility>()

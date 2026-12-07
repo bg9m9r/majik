@@ -431,7 +431,7 @@ internal sealed class SearchStrategy : IBotStrategy
         return opp.Zones.Battlefield.GetCards()
             .Concat(opp.Zones.Graveyard.GetCards())
             .Concat(opp.Zones.Exile.GetCards())
-            .Select(c => c.Name)
+            .Select(DeterminizationSampler.DecklistName)
             .ToList();
     }
 
