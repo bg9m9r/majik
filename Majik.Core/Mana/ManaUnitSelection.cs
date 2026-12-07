@@ -10,8 +10,9 @@ namespace Majik.Core.Mana;
 /// <item>mana whose effect applies to the spell being paid for (Cavern of
 /// Souls for its creature type, Arena of Glory's exert mana for a creature);</item>
 /// <item>mana with no effect: restricted mana that may pay this goes before
-/// flexible mana of any colour, and tracked units (a restriction, an expiry)
-/// before plain ones of the same colour;</item>
+/// flexible mana of any colour, and restricted units before plain ones of the
+/// same colour. Unrestricted mana that outlasts the step (Birgi's, firebending)
+/// goes after mana that empties as the step ends (CR 500.4);</item>
 /// <item>mana whose effect does nothing here (the exert mana for an instant or
 /// an ability), only when nothing else can pay.</item>
 /// </list>
@@ -44,10 +45,13 @@ internal static class ManaUnitSelection
         if (!offered.CanPay(cost)) return null;
 
         // Hold back what the cost does not need, the least wanted first: mana
-        // whose effect would be wasted, then flexible mana, then restricted mana.
+        // whose effect would be wasted, then mana that would be kept anyway,
+        // then flexible mana, then restricted mana.
+        var lasting = permitted.Where(s => s.OnSpent is null && s.Restriction is null && s.DoesNotEmpty).ToList();
         var restricted = permitted.Where(s => s.OnSpent is null && s.Restriction is not null);
         var free = offered;
         foreach (var kind in Kinds) HoldBack(kind, unwanted.Count(s => s.Color == kind));
+        foreach (var kind in Kinds) HoldBack(kind, lasting.Count(s => s.Color == kind));
         UseFirst(wanted.Concat(restricted).ToList());
         UseFirst(wanted);
 
@@ -62,8 +66,9 @@ internal static class ManaUnitSelection
 
             var plain = Math.Max(0, Count(offered, kind) - permitted.Count(s => s.Color == kind));
             count -= Take(wanted.Where(s => s.Color == kind), count);
-            count -= Take(permitted.Where(s => s.Color == kind && s.OnSpent is null), count);
+            count -= Take(permitted.Where(s => s.Color == kind && s.OnSpent is null && !lasting.Contains(s)), count);
             count -= Math.Min(plain, count);
+            count -= Take(lasting.Where(s => s.Color == kind), count);
             Take(unwanted.Where(s => s.Color == kind), count);
         }
         return (left, spent);

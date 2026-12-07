@@ -18,7 +18,6 @@ public static class InvariantAllowList
         ["110.5|damage|Hand"] = 4498,
         ["400.1|in-two-zones|Legion Leadership"] = 4154,
         ["400.1|in-two-zones|Suppression Ray"] = 4154,
-        ["500.4|floating-mana"] = 4497,
         ["601.2|activate|Castle Locthwain"] = 4503,
         ["601.2|activate|Dryad Arbor"] = 4503,
         ["601.2|activate|Tameshi, Reality Architect"] = 4503,

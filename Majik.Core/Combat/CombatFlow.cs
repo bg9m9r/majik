@@ -328,6 +328,10 @@ public sealed class CombatFlow
         attackPlan = WithPutAttacking(attackPlan);
         blockPlan = new BlockPlan(blockPlan.Blockers.Concat(membership.PutBlocking()).ToList());
 
+        // CR 510.1 — the combat damage step begins; its first action is to
+        // assign and deal the damage.
+        enterStep?.Invoke(Majik.Core.StateMachine.StepStateType.CombatDamage);
+
         var blockersByAttacker = blockPlan.Blockers
             .GroupBy(b => b.Attacker)
             .ToDictionary(g => g.Key, g => g.ToList());

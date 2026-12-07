@@ -103,7 +103,7 @@ public class InvariantDetectionTests
     [Fact]
     public void ManaPools_ManaLeftAfterAStep_IsFound_UnlessItDoesNotEmpty()
     {
-        _facade.Alice.AddManaToPool(ManaCost.Parse("{G}"), doesNotEmpty: true);
+        _facade.Alice.AddManaToPool(ManaCost.Parse("{G}"), lasts: Majik.Core.Mana.ManaDuration.Turn);
         Kinds(new ManaPoolEmptiesInvariant(), Game()).Should().BeEmpty();
 
         _facade.Alice.AddManaToPool(ManaCost.Parse("{G}"));
