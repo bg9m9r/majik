@@ -140,8 +140,8 @@ public class BlackbloomRogueFactoryTests
         var c = NewRogueOnBattlefield();
         FillGraveyard(_bob, 8); // exactly 8
 
-        // #3654: the pump's overload is not called by a game, so the deck card has none.
-        ExpectedFailure.Because(3654, () =>
+        // #4729: the pump's overload is not called by a game, so the deck card has none.
+        ExpectedFailure.Because(4729, () =>
         {
             c.Power.Should().Be(5, "2 + 3 when an opponent has eight cards in their graveyard");
             c.Toughness.Should().Be(3, "the bonus is +3/+0 — toughness is unchanged");
@@ -154,8 +154,8 @@ public class BlackbloomRogueFactoryTests
         var c = NewRogueOnBattlefield();
         FillGraveyard(_bob, 12);
 
-        // #3654: the pump's overload is not called by a game, so the deck card has none.
-        ExpectedFailure.Because(3654, () =>
+        // #4729: the pump's overload is not called by a game, so the deck card has none.
+        ExpectedFailure.Because(4729, () =>
         {
             c.Power.Should().Be(5);
             c.Toughness.Should().Be(3);
@@ -186,8 +186,8 @@ public class BlackbloomRogueFactoryTests
         // Bob's graveyard crosses the threshold → bonus flips on. The cards are
         // added via raw zone ops, so invalidate the layer-system cache
         // explicitly via Clear() — production's CardMovedEvent does this.
-        // #3654: the pump's overload is not called by a game, so the deck card has none.
-        ExpectedFailure.Because(3654, () =>
+        // #4729: the pump's overload is not called by a game, so the deck card has none.
+        ExpectedFailure.Because(4729, () =>
         {
             FillGraveyard(_bob, 8);
             c.ActiveEffects!.Clear();

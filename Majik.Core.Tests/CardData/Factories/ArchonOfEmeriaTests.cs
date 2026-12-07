@@ -122,8 +122,8 @@ public class ArchonOfEmeriaTests : IDisposable
         ArchonOnBattlefield();
 
         // Each player may still cast their first spell.
-        // #3654: the cast cap's overload is not called by a game, so the deck card has none.
-        ExpectedFailure.Because(3654, () =>
+        // #4108: the cast cap's overload is not called by a game, so the deck card has none.
+        ExpectedFailure.Because(4108, () =>
         {
             CastingRestrictions.IsAtSpellsPerTurnCap(_alice).Should().BeFalse();
             CastingRestrictions.IsAtSpellsPerTurnCap(_bob).Should().BeFalse();
@@ -153,8 +153,8 @@ public class ArchonOfEmeriaTests : IDisposable
         // Simulate the cast (SpellCastFlow's per-cast hook on the static rail).
         CastingRestrictions.RecordSpellCast(_bob);
 
-        // #3654: the cast cap's overload is not called by a game, so the deck card has none.
-        ExpectedFailure.Because(3654, () =>
+        // #4108: the cast cap's overload is not called by a game, so the deck card has none.
+        ExpectedFailure.Because(4108, () =>
         {
             var second = new CastSpellAction(spell, _bob, sorcerySpeedAvailable: true);
             var result = _validator.ValidateAction(second);
@@ -172,8 +172,8 @@ public class ArchonOfEmeriaTests : IDisposable
         // Both players cast their one allowed spell this turn.
         CastingRestrictions.RecordSpellCast(_alice);
         CastingRestrictions.RecordSpellCast(_bob);
-        // #3654: the cast cap's overload is not called by a game, so the deck card has none.
-        ExpectedFailure.Because(3654, () =>
+        // #4108: the cast cap's overload is not called by a game, so the deck card has none.
+        ExpectedFailure.Because(4108, () =>
         {
             CastingRestrictions.IsAtSpellsPerTurnCap(_alice).Should().BeTrue();
             CastingRestrictions.IsAtSpellsPerTurnCap(_bob).Should().BeTrue();
@@ -192,8 +192,8 @@ public class ArchonOfEmeriaTests : IDisposable
     {
         var archon = ArchonOnBattlefield();
 
-        // #3654: the cast cap's overload is not called by a game, so the deck card has none.
-        ExpectedFailure.Because(3654, () =>
+        // #4108: the cast cap's overload is not called by a game, so the deck card has none.
+        ExpectedFailure.Because(4108, () =>
         {
             CastingRestrictions.IsAtSpellsPerTurnCap(_alice).Should().BeFalse();
             CastingRestrictions.RecordSpellCast(_alice);

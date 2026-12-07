@@ -88,8 +88,8 @@ public class AdantoVanguardFactoryTests
             new AttackerDeclaration(c, targetPlayer: _bob),
         });
 
-        // #3654: the pump's overload is not called by a game, so the deck card has none.
-        ExpectedFailure.Because(3654, () =>
+        // #4729: the pump's overload is not called by a game, so the deck card has none.
+        ExpectedFailure.Because(4729, () =>
         {
             var chars = svc.Compute(c);
             chars.Power.Should().Be(3, "attacking it gets +2/+0");

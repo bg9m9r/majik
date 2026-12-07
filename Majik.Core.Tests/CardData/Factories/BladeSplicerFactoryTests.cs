@@ -134,7 +134,7 @@ public class BladeSplicerFactoryTests
 
         var chars = continuous.Compute(golem);
 
-        ExpectedFailure.Because(3654, () =>
+        ExpectedFailure.Because(4729, () =>
         {
             chars.Keywords.Should().Contain("First strike",
                 "CR 613.1f — Blade Splicer's static grants first strike to Golems you control");

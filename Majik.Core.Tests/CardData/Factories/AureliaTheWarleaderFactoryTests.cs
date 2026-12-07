@@ -139,7 +139,7 @@ public class AureliaTheWarleaderFactoryTests
         bus.Publish(new TurnStartedEvent(_alice, turnNumber: 3));
 
         Fire(aurelia, AttackWith(aurelia));
-        ExpectedFailure.Because(3654, () =>
+        ExpectedFailure.Because(4729, () =>
         {
             AdditionalCombatRegistryProvider.Current.Pending.Should().Be(2,
                 "the first-attack-each-turn gate reset on the new turn");

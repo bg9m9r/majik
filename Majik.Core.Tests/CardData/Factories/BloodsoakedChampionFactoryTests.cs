@@ -90,7 +90,7 @@ public class BloodsoakedChampionFactoryTests
         var effects = _game.Services.Effects;
         var c = (Creature)_game.Game.CreateCard(_alice, "Bloodsoaked Champion");
 
-        ExpectedFailure.Because(3654, () =>
+        ExpectedFailure.Because(4729, () =>
         {
             effects.HasRestriction(c, CombatRestriction.CannotBlock).Should().BeTrue(
                 "CR 509.1c — Bloodsoaked Champion's static 'can't block' rider is " +
@@ -107,7 +107,7 @@ public class BloodsoakedChampionFactoryTests
         effects.ExpireEndOfTurn();
         effects.Prune();
 
-        ExpectedFailure.Because(3654, () =>
+        ExpectedFailure.Because(4729, () =>
         {
             effects.HasRestriction(c, CombatRestriction.CannotBlock).Should().BeTrue(
                 "the can't-block is a permanent static — it does NOT expire at end of turn");
@@ -160,7 +160,7 @@ public class BloodsoakedChampionFactoryTests
         bus.Publish(new CreatureAttacksEvent(attacker, _bob));
 
         var ability = c.Abilities.OfType<ActivatedAbility>().Single();
-        ExpectedFailure.Because(3654, () =>
+        ExpectedFailure.Because(4729, () =>
         {
             ability.CanActivateNow().Should().BeTrue(
                 "Raid — the owner attacked this turn, so the return is activatable");
@@ -196,7 +196,7 @@ public class BloodsoakedChampionFactoryTests
         bus.Publish(new CreatureAttacksEvent(attacker, _bob));
 
         var ability = c.Abilities.OfType<ActivatedAbility>().Single();
-        ExpectedFailure.Because(3654, () =>
+        ExpectedFailure.Because(4729, () =>
         {
             ability.CanActivateNow().Should().BeTrue();
 

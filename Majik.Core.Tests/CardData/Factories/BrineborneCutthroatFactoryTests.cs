@@ -125,8 +125,8 @@ public class BrineborneCutthroatFactoryTests
         var bc = (Creature)_game.Game.CreateCard(_alice, "Brineborn Cutthroat");
         _game.Place(_alice, bc);
 
-        // #3654: no game passes the turn manager, so the deck card also triggers on its own turn.
-        ExpectedFailure.Because(3654, () =>
+        // #4729: no game passes the turn manager, so the deck card also triggers on its own turn.
+        ExpectedFailure.Because(4729, () =>
         {
             bus.Publish(new SpellCastEvent(NewInstantSpell(_alice, "Opt")));
 

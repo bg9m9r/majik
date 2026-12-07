@@ -139,7 +139,7 @@ public class BriaRiptideRogueFactoryTests
         var granted = bear.Abilities.OfType<ITriggeredAbility>()
             .Where(t => t.Condition is EventTriggerCondition<SpellCastEvent>)
             .ToList();
-        ExpectedFailure.Because(3654, () =>
+        ExpectedFailure.Because(4729, () =>
         {
             granted.Should().HaveCount(1,
                 "Bria grants prowess to another creature Alice controls.");

@@ -97,7 +97,7 @@ public class ArdentRecruitFactoryTests
         NewArtifact(_alice, "A2");
         NewArtifact(_alice, "A3");
 
-        ExpectedFailure.Because(3654, () =>
+        ExpectedFailure.Because(4729, () =>
         {
             ar.Power.Should().Be(3, "1 + 2 Metalcraft bonus");
             ar.Toughness.Should().Be(3);
@@ -110,7 +110,7 @@ public class ArdentRecruitFactoryTests
         var (ar, _) = NewRecruitOnBattlefield();
         for (int i = 0; i < 5; i++) NewArtifact(_alice, $"A{i}");
 
-        ExpectedFailure.Because(3654, () =>
+        ExpectedFailure.Because(4729, () =>
         {
             ar.Power.Should().Be(3, "+2 is a flat bonus, not per-artifact");
             ar.Toughness.Should().Be(3);
@@ -127,7 +127,7 @@ public class ArdentRecruitFactoryTests
         // Below threshold.
         ar.Power.Should().Be(1);
 
-        ExpectedFailure.Because(3654, () =>
+        ExpectedFailure.Because(4729, () =>
         {
             // Third artifact arrives → Metalcraft flips on. Bystander artifacts
             // are added via raw zone ops (no ActiveEffects wired); invalidate the
