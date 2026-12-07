@@ -5,6 +5,7 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Players;
+using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
 using Majik.Core.Services;
 using Majik.Core.Zones;
@@ -39,12 +40,8 @@ namespace Majik.Core.CardData.Factories;
 ///   strictly-positive deltas (NewLife &gt; PreviousLife — life *gain*, not
 ///   life loss). The "that much" amount is the firing's own
 ///   <see cref="TriggeredAbility.TriggeringAmount"/>. The "target opponent"
-///   clause drains that amount from the live resolution context's opponents
-///   (<see cref="ContextOpponents"/>) —
-///   the same posture as <see cref="CliffhavenVampireFactory"/> /
-///   <see cref="VitoThornOfTheDuskRoseFactory"/> (in a two-player game the
-///   chosen target is the sole opponent; multiplayer target-choice is a v1 gap
-///   — see below).
+///   clause is a 1..1 target request (CR 603.3d / 115.1) like Sanguine Bond;
+///   the drain hits only the chosen opponent.
 ///
 /// - <b>Dies → return as an enchantment (CR 603.6c / CR 701.20 / CR 205.2 /
 ///   613.1d)</b>: a <see cref="TriggeredAbility"/> over
@@ -63,13 +60,6 @@ namespace Majik.Core.CardData.Factories;
 ///   creature.)" — exactly the machinery <see cref="EnduringCuriosityFactory"/>
 ///   uses. Once returned, a subsequent death finds the intervening-if false
 ///   (it's no longer a creature) so it stays in the graveyard.
-///
-/// ## Deferred (v1 gaps)
-///
-/// - <b>Multiplayer "target opponent" choice</b>: the engine models the drain
-///   as the live opponent set (correct + unambiguous in two-player). Explicit
-///   single-target selection in 3+-player games is the shared
-///   target-opponent-loses-life gap (Cliffhaven Vampire / Vito).
 /// </summary>
 [CardName("Enduring Tenacity")]
 public static class EnduringTenacityFactory
@@ -119,25 +109,27 @@ public static class EnduringTenacityFactory
         //   CR 119.3 / 603.6a / 603.7.
         // Triggers.OnLifeGainedByPlayer filters LifeChangedEvent to the
         // controller AND NewLife > PreviousLife (strictly-positive delta).
-        // Resolution: drain this firing's amount from the resolution context's
-        // opponents (ContextOpponents), not from a captured resolver (mirrors
-        // Vito #2543 / Cliffhaven).
+        // The opponent is a chosen target (CR 603.3d / 115.1); the drain is this
+        // firing's own amount (mirrors Sanguine Bond).
         // ----------------------------------------------------------------
         TriggeredAbility? lifegainTrigger = null;
 
         var drainEffect = new Effect(
             $"{CardName}: target opponent loses that much life",
-            ctx =>
+            () =>
             {
-                var amount = lifegainTrigger?.TriggeringAmount ?? 0;
-                if (amount <= 0) return ValueTask.CompletedTask;
+                if (lifegainTrigger == null) return;
+                var amount = lifegainTrigger.TriggeringAmount ?? 0;
+                if (amount <= 0) return;
 
-                var controller = card.Controller ?? owner;
-                foreach (var opp in ContextOpponents.Of(ctx, controller))
-                {
-                    Fx.LoseLife(opp, amount);
-                }
-                return ValueTask.CompletedTask;
+                var chosen = lifegainTrigger.ChosenTargets;
+                if (chosen.Count == 0 || chosen[0].Count == 0) return;
+
+                if (chosen[0][0] is not Player target) return;
+                if (ReferenceEquals(target, card.Controller ?? owner)) return; // opponent only
+                if (target.HasLost) return; // CR 608.2b
+
+                Fx.LoseLife(target, amount);
             });
 
         lifegainTrigger = new TriggeredAbility(
@@ -145,7 +137,16 @@ public static class EnduringTenacityFactory
             controller: owner,
             condition: Triggers.OnLifeGainedByPlayer(owner),
             effects: new IEffect[] { drainEffect },
-            activeZones: new[] { ZoneType.Battlefield });
+            activeZones: new[] { ZoneType.Battlefield },
+            targetRequests: new[]
+            {
+                new TargetRequest(
+                    Description: "target opponent",
+                    MinTargets: 1,
+                    MaxTargets: 1,
+                    LegalCandidates: Array.Empty<object>(),
+                    Intent: BotIntent.Burn),
+            });
         card.AddAbility(lifegainTrigger);
         triggers?.RegisterTriggeredAbility(lifegainTrigger);
 

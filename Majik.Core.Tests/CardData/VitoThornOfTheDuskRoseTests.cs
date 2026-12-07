@@ -67,21 +67,30 @@ public class VitoThornOfTheDuskRoseTests
         c.HasSubtype(CardSubtype.Cleric).Should().BeTrue();
     }
 
-    // -----------------------------------------------------------------------
-    // Lifelink (CR 702.15)
+    // No printed lifelink — Vito only grants it (CR 702.15)
     // -----------------------------------------------------------------------
 
     [Fact]
-    public void Vito_HasLifelinkKeyword()
+    public void Vito_HasNoLifelinkOfItsOwn()
     {
         var c = VitoThornOfTheDuskRoseFactory.Create(_alice);
 
-        var keywords = c.Abilities.OfType<KeywordAbility>()
-            .Select(k => k.Keyword).ToList();
-        keywords.Should().Contain("Lifelink",
-            "CR 702.15 — Lifelink is printed on Vito");
+        c.Abilities.OfType<KeywordAbility>().Select(k => k.Keyword)
+            .Should().NotContain("Lifelink", "Vito's text has no lifelink of its own");
+        CombatAbilities.HasLifelink(c).Should().BeFalse();
+    }
 
-        CombatAbilities.HasLifelink(c).Should().BeTrue();
+    [Fact]
+    public void Vito_HasTheThreeBBLifelinkGrantAbility_AndTargetOpponentTrigger()
+    {
+        var c = VitoThornOfTheDuskRoseFactory.Create(_alice);
+
+        var activated = c.Abilities.OfType<ActivatedAbility>().Should().ContainSingle().Subject;
+        activated.Costs.OfType<Majik.Core.Costs.ManaCostCost>().Should().ContainSingle()
+            .Which.Description.Should().Contain("3").And.Contain("B");
+
+        var trigger = c.Abilities.OfType<TriggeredAbility>().Single();
+        trigger.TargetRequests.Should().ContainSingle().Which.Description.Should().Be("target opponent");
     }
 
     // -----------------------------------------------------------------------
@@ -193,6 +202,12 @@ public class VitoThornOfTheDuskRoseTests
     private static void ResolveWithGame(
         TriggeredAbility trigger, Player controller, params Player[] players)
     {
+        // "Target opponent" (CR 603.3d): the chosen opponent is the first other player.
+        trigger.SetChosenTargets(new object[][]
+        {
+            new object[] { players.First(pl => !ReferenceEquals(pl, controller)) },
+        });
+
         var game = new GameContext(
             self: controller,
             allPlayers: players,

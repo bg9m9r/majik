@@ -251,6 +251,12 @@ public class EnduringTenacityFactoryTests : IDisposable
     private static void ResolveWithGame(
         TriggeredAbility trigger, Player controller, params Player[] players)
     {
+        // "Target opponent" (CR 603.3d): the chosen opponent is the first other player.
+        trigger.SetChosenTargets(new object[][]
+        {
+            new object[] { players.First(pl => !ReferenceEquals(pl, controller)) },
+        });
+
         var game = new GameContext(
             self: controller,
             allPlayers: players,
