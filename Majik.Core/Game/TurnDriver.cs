@@ -156,6 +156,8 @@ public sealed class TurnDriver
         _sba = stateBasedActions ?? throw new ArgumentNullException(nameof(stateBasedActions));
         _priorityManager = priorityManager ?? throw new ArgumentNullException(nameof(priorityManager));
         _combatFlow = combatFlow ?? throw new ArgumentNullException(nameof(combatFlow));
+        // CR 511.3 — creatures stay in combat through the end of combat step.
+        _combatFlow.TurnEndsCombat = true;
 
         // Subscribe to zone-move and draw events to keep TurnState current.
         _eventBus?.Subscribe<CardMovedEvent>(OnCardMoved);
@@ -532,6 +534,11 @@ public sealed class TurnDriver
         // lost; GameDriver finalizes the result from the survivor count.
         if (GameIsOver()) return;
 
+        // CR 511 — every combat phase has its own end of combat step, so "at"
+        // and "until end of combat" happen in the combat that made them, with
+        // an additional one still to come.
+        await RunEndOfCombatStepAsync(activePlayer, ct);
+
         // CR 506.4 / CR 505.1b — additional combat phases drain the queue.
         // Each grant re-enters the full combat sequence; grants created by
         // "additional combat phase followed by an additional main phase"
@@ -553,9 +560,7 @@ public sealed class TurnDriver
             await RunCombat(activePlayer, defender, ct);
             if (GameIsOver()) return; // CR 104.1 — extra combat ended the game
 
-            // CR 511 — every combat phase has its own end-of-combat step, so
-            // "until end of combat" durations expire per extra combat too.
-            SetPhase(StepStateType.EndOfCombat);
+            await RunEndOfCombatStepAsync(activePlayer, ct);
 
             if (followedByMainPhase)
             {
@@ -570,11 +575,19 @@ public sealed class TurnDriver
         }
         // Per-turn reset so the queue doesn't bleed into the next turn.
         _additionalCombats.Reset();
+    }
 
-        // CR 511 — end of combat step. Emit the step event so "until end of
-        // combat" durations (e.g. Firebending mana) can expire before the
-        // postcombat main begins.
+    /// <summary>
+    /// CR 511.1-2 — the end of combat step. "At end of combat" abilities
+    /// (#4431: "exile that token at end of combat") trigger as it begins and go
+    /// on the stack here. With nothing waiting, no priority round is run.
+    /// </summary>
+    private async Task RunEndOfCombatStepAsync(Player activePlayer, CancellationToken ct)
+    {
         SetPhase(StepStateType.EndOfCombat);
+        if (_triggerManager.PendingCount > 0 && !GameIsOver()) await PriorityRound(activePlayer, ct);
+        // CR 511.3 — as the step ends, every creature is removed from combat.
+        Majik.Core.Combat.CombatMembershipRegistryProvider.Current.Clear();
     }
 
     /// <summary>
@@ -634,7 +647,7 @@ public sealed class TurnDriver
         if (GameIsOver()) return;
 
         // CR 511 — end of combat step (mirrors RunCombatPhaseAsync's tail).
-        SetPhase(StepStateType.EndOfCombat);
+        await RunEndOfCombatStepAsync(activePlayer, ct);
     }
 
     /// <summary>

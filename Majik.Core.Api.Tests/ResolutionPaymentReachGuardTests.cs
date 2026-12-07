@@ -32,7 +32,6 @@ public sealed class ResolutionPaymentReachGuardTests
         ["Cackling Prowler"] = "ward is printed but no ward trigger is built (#3967)",
         ["Spinewoods Armadillo"] = "ward is printed but no ward trigger is built (#3967)",
         ["Conspiracy Theorist"] = "its attack trigger (pay {1} and discard, draw) is not built (#3968)",
-        ["Phoenix Chick"] = "its graveyard trigger (pay {R}{R}, return attacking) is not built (#3968)",
         ["Asmoranomardicadaistinaculdacar"] = "the wording is an alternative cost of casting it, not a payment during resolution",
         ["Leonin Arbiter"] = "a special action any player may take (CR 116.2), not a payment during resolution",
         ["Necrodominance"] = "pays any amount of life (the player chooses the amount), not a fixed cost (#3992)",
