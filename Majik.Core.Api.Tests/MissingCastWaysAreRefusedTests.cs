@@ -441,5 +441,4 @@ public class MissingCastWaysAreRefusedTests
     /// <summary>What rose in a list against main (no number is checked in).</summary>
     private static IReadOnlyList<string> Rises(string key, string list) =>
         Ratchet.Rises("unimplemented-cast-ways", tree => new Dictionary<string, int> { [key] = Entries(tree, list) });
-    }
 }
