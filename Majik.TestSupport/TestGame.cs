@@ -44,11 +44,17 @@ public sealed class TestGame : IDisposable
     /// <param name="carol">A third seat, only when given.</param>
     /// <param name="seed">Seeds the game's random source.</param>
     /// <param name="format">The format the game is played in.</param>
+    /// <param name="dave">A fourth seat, only after a third.</param>
+    /// <param name="erin">A fifth seat, only after a fourth.</param>
     public TestGame(TestSeat? alice = null, TestSeat? bob = null, TestSeat? carol = null, int seed = 1,
-        GameFormat format = GameFormat.Modern)
+        GameFormat format = GameFormat.Modern, TestSeat? dave = null, TestSeat? erin = null)
     {
+        if ((dave is not null && carol is null) || (erin is not null && dave is null))
+            throw new ArgumentException("Seats are filled in order: carol, then dave, then erin.");
         var seats = new List<SeatSetup> { Seat("Alice", alice), Seat("Bob", bob) };
         if (carol is not null) seats.Add(Seat("Carol", carol));
+        if (dave is not null) seats.Add(Seat("Dave", dave));
+        if (erin is not null) seats.Add(Seat("Erin", erin));
         Game = GameBuilder.Build(new GameSetup(seats, EmbeddedCardRepository.Shared, new GameOptions { Format = format }));
         foreach (var player in Game.Players)
         {
@@ -79,6 +85,7 @@ public sealed class TestGame : IDisposable
     public Player Carol => Game.Players.Count > 2
         ? Game.Players[2]
         : throw new InvalidOperationException("Carol has no seat: new TestGame(carol: new()).");
+    // A fourth and fifth seat are Players[3] and Players[4].
 
     // ── Arrange ─────────────────────────────────────────────────────────
 

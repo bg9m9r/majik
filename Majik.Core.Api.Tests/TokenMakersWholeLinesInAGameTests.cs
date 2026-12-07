@@ -241,7 +241,6 @@ public partial class FactorySpellsInAGameTests
     // Reveal the top four; the player may put a permanent card from among them
     // into their hand; the rest go to the graveyard; then a Spawn.
     [Fact]
-    [Validates("Malevolent Rumble", 1)]
     public async Task MalevolentRumble_RevealsFour_APermanentToHand_TheRestToTheGraveyard_AndASpawn()
     {
         var alice = new Seat
@@ -274,7 +273,6 @@ public partial class FactorySpellsInAGameTests
 
     // No permanent card among the four: nothing to hand, all four to the graveyard.
     [Fact]
-    [Validates("Malevolent Rumble", 1)]
     public async Task MalevolentRumble_NoPermanentAmongTheFour_AllGoToTheGraveyard()
     {
         var alice = new Seat
@@ -295,7 +293,6 @@ public partial class FactorySpellsInAGameTests
 
     // "You may": declined, the permanent card goes to the graveyard too.
     [Fact]
-    [Validates("Malevolent Rumble", 1)]
     public async Task MalevolentRumble_Declined_ThePermanentGoesToTheGraveyardToo()
     {
         var alice = new Seat

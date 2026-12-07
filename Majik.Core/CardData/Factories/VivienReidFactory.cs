@@ -148,6 +148,7 @@ public static class VivienReidFactory
                 label: "Creature or land to put into your hand",
                 pickedDestination: ZoneType.Hand,
                 restDestination: ZoneType.Library,
+                reveals: false,
                 sourceTag: Slug).ConfigureAwait(false);
         }));
 

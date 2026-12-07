@@ -285,6 +285,7 @@ internal static class LibrarySpellFactory
                 label: "Card to put into your hand",
                 pickedDestination: ZoneType.Hand,
                 restDestination: restDestination,
+                reveals: false,
                 sourceTag: $"impulse-{n}").ConfigureAwait(false);
         }) });
 

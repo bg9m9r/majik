@@ -69,9 +69,11 @@ public static class CardPlayability
             }
             shells.Add(DeckCardShellBuilder.Build(entity));
         }
-        using var facade = GameFacade.Create("deck check", "opponent", shells, Array.Empty<ICard>(), cardRepo: repo);
+        using var facade = GameFacade.Create(new GameSetup(
+            [new SeatSetup("deck check", shells), new SeatSetup("opponent", Array.Empty<ICard>())],
+            repo, new GameOptions()));
         var seen = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var card in facade.Alice.Zones.GetZone(ZoneType.Library).GetCards())
+        foreach (var card in facade.Seats[0].Zones.GetZone(ZoneType.Library).GetCards())
         {
             if (!seen.Add(card.Name)) continue;
             var verdict = Of(card);

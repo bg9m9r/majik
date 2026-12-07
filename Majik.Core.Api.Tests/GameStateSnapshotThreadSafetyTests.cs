@@ -224,11 +224,6 @@ public sealed class GameStateSnapshotThreadSafetyTests
         publicCalls.Should().BeGreaterThan(0);
         publicOnFlow.Should().Be(0);
     }
-    private static RemoteAgent Seat(GameFacade facade, string field) =>
-        (RemoteAgent)typeof(GameFacade)
-            .GetField(field, System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
-            .GetValue(facade)!;
-
     [Fact]
     public async Task SnapshotReadOnAPrompt_ReflectsTheStateThePromptWasRaisedIn()
     {
@@ -256,7 +251,7 @@ public sealed class GameStateSnapshotThreadSafetyTests
         await facade.StartAsync();
 
         await facade.SubmitAsync(new CastSpellCommand(bear.InstanceId, Array.Empty<Guid>(), null, null) { PlayerId = facade.Alice.Id });
-        if (Seat(facade, "_aliceAgent").ExpectedCommandKinds?.Contains(typeof(ChooseManaCommand)) == true)
+        if (facade.AliceAgent().ExpectedCommandKinds?.Contains(typeof(ChooseManaCommand)) == true)
         {
             await facade.SubmitAsync(new ChooseManaCommand(Array.Empty<Guid>()) { PlayerId = facade.Alice.Id });
         }
