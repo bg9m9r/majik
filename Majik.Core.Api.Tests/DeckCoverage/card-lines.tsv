@@ -317,8 +317,8 @@ Kozilek's Return	1	Keyword:Devoid	present	colourless	Devoid
 Kozilek's Return	2	SpellText	judged by the cast	spell text: judged by the cast	Kozilek's Return deals 2 damage to each creature.
 Kozilek's Return	3	Triggered	present	triggered ability	Whenever you cast an Eldrazi creature spell with mana value 7 or greater, you may exile this card from your graveyard. If you do, this card deals 5 damage to each creature.
 Krang, Master Mind	1	Keyword:Affinity	present	keyword enforced by cost reduction	Affinity for artifacts
-Krang, Master Mind	2	Triggered	cannot tell	the permanent never reached the battlefield	When Krang enters, if you have fewer than four cards in hand, draw cards equal to the difference.
-Krang, Master Mind	3	Static	cannot tell	the permanent never reached the battlefield	Krang gets +1/+0 for each other artifact you control.
+Krang, Master Mind	2	Triggered	present	triggered ability	When Krang enters, if you have fewer than four cards in hand, draw cards equal to the difference.
+Krang, Master Mind	3	Static	present	applied (2/4)	Krang gets +1/+0 for each other artifact you control.
 Laboratory Maniac	1	Static	cannot tell	no object of its shape; left over: 3 event handlers	If you would draw a card while your library has no cards in it, you win the game instead.
 Lava Dart	1	SpellText	judged by the cast	spell text: judged by the cast	Lava Dart deals 1 damage to any target.
 Lava Dart	2	Keyword:Flashback	present	flashback cast option	Flashback—Sacrifice a Mountain.
