@@ -339,6 +339,43 @@ public static class CostReduction
     }
 
     /// <summary>
+    /// #4437 — CR 601.3a: the smallest X the cast may be announced with, or null
+    /// when no X passes and it can't be begun. A "can't cast" effect does not
+    /// stop a proposal that a choice made in it could satisfy: here X
+    /// (CR 601.2b), part of the mana value on the stack (CR 202.3e). The card is
+    /// read as it reads now, which is the spell being cast. Each X is asked of
+    /// the same gate the cast applies once it is announced (CR 601.2e).
+    /// </summary>
+    internal static int? LeastAllowedX(ICard card, Player caster, IAlternativeCost? alternative = null)
+    {
+        ArgumentNullException.ThrowIfNull(card);
+        ArgumentNullException.ThrowIfNull(caster);
+        bool Allows(int x) => Majik.Core.Rules.ActionValidator.WhyCantCast(card, caster, face: null, x) is null;
+
+        // CR 107.3b — a cost may declare X itself (a Shoal): no other choice.
+        if (alternative is IAlternativeCostWithX declared) return Allows(declared.X) ? declared.X : null;
+        if (Allows(0)) return 0;
+
+        // Another X changes nothing unless the mana cost has {X} (202.3e) and
+        // the cost being paid lets the caster choose it (107.3a/b). Suspending
+        // asks whether the card could be cast from hand (CR 702.62a).
+        if (card is not Card { ManaCostValue.XSymbols: > 0 } spell
+            || !Majik.Core.Game.SpellX.IsAnnounced(definition: null, TotalCost(
+                spell, caster, allPlayers: null,
+                alternative is SuspendAlternativeCost ? null : alternative, face: spell.CastFace)))
+        {
+            return null;
+        }
+
+        // Two past the highest value any effect names, only parity still varies
+        // with X, so no larger X can be the first allowed one.
+        var highest = Majik.Core.Rules.CastingRestrictions.HighestRestrictedManaValue + 2;
+        for (var x = 1; x <= highest; x++)
+            if (Allows(x)) return x;
+        return null;
+    }
+
+    /// <summary>
     /// CR 601.2f — the total cost of one way of casting <paramref name="card"/>,
     /// the single calculation every cast path uses (the offer, the mana
     /// prompt, the refusal of a named answer and the payment):

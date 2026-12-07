@@ -1082,7 +1082,7 @@ public sealed class TurnDriver
 
                     // CR 601.3e — a face an effect says can't be cast is
                     // refused before the card in hand is swapped for it.
-                    if (Majik.Core.Rules.ActionValidator.WhyCantCast(castCard, actor, chosenFace.SpellFace(actor)) is { } whyBack)
+                    if (Majik.Core.Rules.ActionValidator.WhyCantBeginToCast(castCard, actor, chosenFace.SpellFace(actor)) is { } whyBack)
                     {
                         _agents[actor].NotifyActionReversed(whyBack);
                         return false;
@@ -1144,8 +1144,9 @@ public sealed class TurnDriver
 
             // CR 601.3 — a cast an effect forbids is refused before any choice
             // or mana prompt; suspend needs a castable card too (CR 702.62a).
-            if (Majik.Core.Rules.ActionValidator.WhyCantCast(
-                    castCard, actor, Majik.Core.Costs.CastFaces.For(castCard, cast.AlternativeCost)) is { } why)
+            // One an X still to be announced could allow goes on (CR 601.3a).
+            if (Majik.Core.Rules.ActionValidator.WhyCantBeginToCast(
+                    castCard, actor, Majik.Core.Costs.CastFaces.For(castCard, cast.AlternativeCost), cast.AlternativeCost) is { } why)
             {
                 _agents[actor].NotifyActionReversed(why);
                 return false;
@@ -1219,9 +1220,8 @@ public sealed class TurnDriver
 
             // CR 601.2e — the X just announced can make the spell one an effect
             // forbids: refused before the mana prompt.
-            if (chosenX is { } announcedX
-                && Majik.Core.Rules.ActionValidator.WhyCantCast(
-                    castCard, actor, Majik.Core.Costs.CastFaces.For(castCard, cast.AlternativeCost), announcedX) is { } whyWithX)
+            if (Majik.Core.Rules.ActionValidator.WhyCantCast(
+                    castCard, actor, Majik.Core.Costs.CastFaces.For(castCard, cast.AlternativeCost), chosenX ?? 0) is { } whyWithX)
             {
                 _agents[actor].NotifyActionReversed(whyWithX);
                 return false;
