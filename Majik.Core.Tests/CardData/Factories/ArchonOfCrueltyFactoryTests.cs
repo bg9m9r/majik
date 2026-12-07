@@ -9,6 +9,7 @@ using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -36,8 +37,9 @@ namespace Majik.Core.Tests.CardData.Factories;
 [Trait("Color", "B")]
 public class ArchonOfCrueltyFactoryTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     // -----------------------------------------------------------------------
     // Identity
@@ -46,7 +48,7 @@ public class ArchonOfCrueltyFactoryTests
     [Fact]
     public void ArchonOfCruelty_Identity()
     {
-        var c = ArchonOfCrueltyFactory.Create(_alice);
+        var c = (Creature)_game.Game.CreateCard(_alice, "Archon of Cruelty");
 
         c.Name.Should().Be("Archon of Cruelty");
         c.ManaCost.Should().Be("{6}{B}{B}");
@@ -61,7 +63,7 @@ public class ArchonOfCrueltyFactoryTests
     [Fact]
     public void ArchonOfCruelty_ManaValue_IsEight()
     {
-        var c = ArchonOfCrueltyFactory.Create(_alice);
+        var c = (Creature)_game.Game.CreateCard(_alice, "Archon of Cruelty");
         // {6}{B}{B} = MV 8 (CR 202.3).
         c.ManaCostValue.TotalValue.Should().Be(8, "CR 202.3 — {6}{B}{B} has mana value 8");
     }
@@ -69,7 +71,7 @@ public class ArchonOfCrueltyFactoryTests
     [Fact]
     public void ArchonOfCruelty_IsBlack()
     {
-        var c = ArchonOfCrueltyFactory.Create(_alice);
+        var c = (Creature)_game.Game.CreateCard(_alice, "Archon of Cruelty");
         var colors = Majik.Core.Cards.CardColors.GetColors(c);
         colors.Should().Contain(Majik.Core.ValueObjects.ManaColor.Black,
             "Archon of Cruelty has {B}{B} pips");
@@ -82,7 +84,7 @@ public class ArchonOfCrueltyFactoryTests
     [Fact]
     public void ArchonOfCruelty_HasFlyingKeyword()
     {
-        var c = ArchonOfCrueltyFactory.Create(_alice);
+        var c = (Creature)_game.Game.CreateCard(_alice, "Archon of Cruelty");
 
         c.Abilities.OfType<KeywordAbility>()
             .Should().Contain(k => k.Keyword == "Flying",
@@ -99,7 +101,7 @@ public class ArchonOfCrueltyFactoryTests
     [Fact]
     public void ArchonOfCruelty_HasExactlyTwoTriggeredAbilities_BothBattlefieldActive()
     {
-        var c = ArchonOfCrueltyFactory.Create(_alice);
+        var c = (Creature)_game.Game.CreateCard(_alice, "Archon of Cruelty");
 
         var triggers = c.Abilities.OfType<TriggeredAbility>().ToList();
         triggers.Should().HaveCount(2, "ETB trigger + attack trigger");
@@ -114,12 +116,12 @@ public class ArchonOfCrueltyFactoryTests
     [Fact]
     public void ArchonOfCruelty_EtbTrigger_ConditionMatchesCardMovedToBattlefield()
     {
-        var c = ArchonOfCrueltyFactory.Create(_alice);
+        var c = (Creature)_game.Game.CreateCard(_alice, "Archon of Cruelty");
         c.SetOwner(_alice);
         c.SetController(_alice);
         // Zone must be Battlefield for IsTriggered's active-zone guard to pass
         // (CR 603.6a — trigger fires once the card is on the battlefield).
-        c.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, c);
 
         // The ETB trigger is the one keyed on a CardMovedEvent condition.
         // It is the trigger whose condition does NOT match CreatureAttacksEvent —
@@ -142,8 +144,8 @@ public class ArchonOfCrueltyFactoryTests
     [Fact]
     public void ArchonOfCruelty_AttackTrigger_ConditionMatchesCreatureAttacksEvent()
     {
-        var c = ArchonOfCrueltyFactory.Create(_alice);
-        c.SetZone(ZoneType.Battlefield);
+        var c = (Creature)_game.Game.CreateCard(_alice, "Archon of Cruelty");
+        _game.Place(_alice, c);
 
         var attackTrigger = c.Abilities.OfType<TriggeredAbility>()
             .First(t => t.Condition is EventTriggerCondition<Majik.Core.Domain.DomainEvents.CreatureAttacksEvent>);
@@ -156,7 +158,7 @@ public class ArchonOfCrueltyFactoryTests
         var other = new Creature("Other", "{1}{G}", 2, 2);
         other.SetOwner(_alice);
         other.SetController(_alice);
-        other.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, other);
         attackTrigger.IsTriggered(new CreatureAttacksEvent(other, _bob)).Should().BeFalse(
             "attack trigger only fires for this specific creature");
     }
@@ -165,8 +167,8 @@ public class ArchonOfCrueltyFactoryTests
     // Full resolution — ETB trigger (representative)
     // -----------------------------------------------------------------------
 
-    private static Creature SetupArchon(Player alice) =>
-        ArchonOfCrueltyFactory.Create(alice);
+    private Creature SetupArchon(Player alice) =>
+        (Creature)_game.Game.CreateCard(alice, "Archon of Cruelty");
 
     private static TriggeredAbility GetEtbTrigger(Creature c) =>
         c.Abilities.OfType<TriggeredAbility>()
@@ -179,20 +181,18 @@ public class ArchonOfCrueltyFactoryTests
     [Fact]
     public void EtbTrigger_OpponentHasCreature_CreatureIsSacrificed()
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
+        var alice = _game.Alice;
+        var bob = _game.Bob;
 
         var bobBear = new Creature("Grizzly Bears", "{1}{G}", 2, 2);
         bobBear.SetOwner(bob);
         bobBear.SetController(bob);
-        bob.Zones.Battlefield.AddCard(bobBear);
-        bobBear.SetZone(ZoneType.Battlefield);
+        _game.Place(bob, bobBear);
 
         // Seed bob's hand so discard step doesn't no-op.
         var bobCard = new Card("Some Card", "");
         bobCard.SetOwner(bob);
-        bob.Zones.Hand.AddCard(bobCard);
-        bobCard.SetZone(ZoneType.Hand);
+        _game.Place(bob, bobCard, ZoneType.Hand);
 
         var archon = SetupArchon(alice);
         var etb = GetEtbTrigger(archon);
@@ -207,20 +207,18 @@ public class ArchonOfCrueltyFactoryTests
     [Fact]
     public void EtbTrigger_OpponentHasPlaneswalkerOnly_PlaneswalkerIsSacrificed()
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
+        var alice = _game.Alice;
+        var bob = _game.Bob;
 
         // Put a Planeswalker on Bob's battlefield (no creature).
         var pw = new Majik.Core.Cards.Planeswalker("Liliana of the Veil", "{1}{B}{B}", 3);
         pw.SetOwner(bob);
         pw.SetController(bob);
-        bob.Zones.Battlefield.AddCard(pw);
-        pw.SetZone(ZoneType.Battlefield);
+        _game.Place(bob, pw);
 
         var bobCard = new Card("Some Card", "");
         bobCard.SetOwner(bob);
-        bob.Zones.Hand.AddCard(bobCard);
-        bobCard.SetZone(ZoneType.Hand);
+        _game.Place(bob, bobCard, ZoneType.Hand);
 
         var archon = SetupArchon(alice);
         var etb = GetEtbTrigger(archon);
@@ -234,14 +232,13 @@ public class ArchonOfCrueltyFactoryTests
     [Fact]
     public void EtbTrigger_OpponentHasNoCreatureOrPlaneswalker_SkipsSacStep_RestStillExecutes()
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
+        var alice = _game.Alice;
+        var bob = _game.Bob;
 
         // Bob has no creature or planeswalker on the battlefield.
         var bobCard = new Card("Some Card", "");
         bobCard.SetOwner(bob);
-        bob.Zones.Hand.AddCard(bobCard);
-        bobCard.SetZone(ZoneType.Hand);
+        _game.Place(bob, bobCard, ZoneType.Hand);
 
         var archon = SetupArchon(alice);
         var etb = GetEtbTrigger(archon);
@@ -250,8 +247,7 @@ public class ArchonOfCrueltyFactoryTests
         // Seed alice's library so draw works.
         var libCard = new Card("Library Card", "");
         libCard.SetOwner(alice);
-        alice.Zones.Library.AddCard(libCard);
-        libCard.SetZone(ZoneType.Library);
+        _game.Place(alice, libCard, ZoneType.Library);
 
         var aliceLifeBefore = alice.LifeTotal;
         var bobLifeBefore = bob.LifeTotal;
@@ -282,14 +278,13 @@ public class ArchonOfCrueltyFactoryTests
     [Fact]
     public void EtbTrigger_OpponentDiscardsSingleCard()
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
+        var alice = _game.Alice;
+        var bob = _game.Bob;
 
         // One card in Bob's hand.
         var bobCard = new Card("Discard Target", "");
         bobCard.SetOwner(bob);
-        bob.Zones.Hand.AddCard(bobCard);
-        bobCard.SetZone(ZoneType.Hand);
+        _game.Place(bob, bobCard, ZoneType.Hand);
 
         var archon = SetupArchon(alice);
         var etb = GetEtbTrigger(archon);
@@ -305,8 +300,8 @@ public class ArchonOfCrueltyFactoryTests
     [Fact]
     public void EtbTrigger_OpponentLosesThreeLife()
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
+        var alice = _game.Alice;
+        var bob = _game.Bob;
 
         var archon = SetupArchon(alice);
         var etb = GetEtbTrigger(archon);
@@ -319,14 +314,13 @@ public class ArchonOfCrueltyFactoryTests
     [Fact]
     public void EtbTrigger_ControllerDrawsOneCard()
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
+        var alice = _game.Alice;
+        var bob = _game.Bob;
 
         // Seed Alice's library.
         var libCard = new Card("Library Card", "");
         libCard.SetOwner(alice);
-        alice.Zones.Library.AddCard(libCard);
-        libCard.SetZone(ZoneType.Library);
+        _game.Place(alice, libCard, ZoneType.Library);
 
         var archon = SetupArchon(alice);
         var etb = GetEtbTrigger(archon);
@@ -342,8 +336,8 @@ public class ArchonOfCrueltyFactoryTests
     [Fact]
     public void EtbTrigger_ControllerGainsThreeLife()
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
+        var alice = _game.Alice;
+        var bob = _game.Bob;
 
         var archon = SetupArchon(alice);
         var etb = GetEtbTrigger(archon);
@@ -356,7 +350,7 @@ public class ArchonOfCrueltyFactoryTests
     [Fact]
     public void EtbTrigger_NoChosenTarget_CleanNoOp()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         var archon = SetupArchon(alice);
         var etb = GetEtbTrigger(archon);
         // No SetChosenTargets call — ChosenTargets is empty.
@@ -377,8 +371,8 @@ public class ArchonOfCrueltyFactoryTests
     [Fact]
     public void AttackTrigger_FiresSameFullEffect()
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
+        var alice = _game.Alice;
+        var bob = _game.Bob;
 
         var archon = SetupArchon(alice);
         var attackTrig = GetAttackTrigger(archon);
@@ -398,26 +392,23 @@ public class ArchonOfCrueltyFactoryTests
     [Fact]
     public void EtbTrigger_OpponentHasBothCreatureAndPlaneswalker_SacrificesFirst()
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
+        var alice = _game.Alice;
+        var bob = _game.Bob;
 
         // Place a creature first (deterministic pick with no agent = first).
         var bobBear = new Creature("Grizzly Bears", "{1}{G}", 2, 2);
         bobBear.SetOwner(bob);
         bobBear.SetController(bob);
-        bob.Zones.Battlefield.AddCard(bobBear);
-        bobBear.SetZone(ZoneType.Battlefield);
+        _game.Place(bob, bobBear);
 
         var pw = new Majik.Core.Cards.Planeswalker("Liliana", "{1}{B}{B}", 3);
         pw.SetOwner(bob);
         pw.SetController(bob);
-        bob.Zones.Battlefield.AddCard(pw);
-        pw.SetZone(ZoneType.Battlefield);
+        _game.Place(bob, pw);
 
         var bobCard = new Card("Some Card", "");
         bobCard.SetOwner(bob);
-        bob.Zones.Hand.AddCard(bobCard);
-        bobCard.SetZone(ZoneType.Hand);
+        _game.Place(bob, bobCard, ZoneType.Hand);
 
         var archon = SetupArchon(alice);
         var etb = GetEtbTrigger(archon);
@@ -441,29 +432,28 @@ public class ArchonOfCrueltyFactoryTests
     // -----------------------------------------------------------------------
 
     [Fact]
-    public void EtbTrigger_WithEventBus_PublishesPermanentSacrificedEvent_WithOpponentAsSacrificingPlayer()
+    public async Task EtbTrigger_WithEventBus_PublishesPermanentSacrificedEvent_WithOpponentAsSacrificingPlayer()
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
-        var bus = new EventBus();
+        var alice = _game.Alice;
+        var bob = _game.Bob;
+        var bus = _game.Services.EventBus;
 
         var bobBear = new Creature("Grizzly Bears", "{1}{G}", 2, 2);
         bobBear.SetOwner(bob);
         bobBear.SetController(bob);
-        bob.Zones.Battlefield.AddCard(bobBear);
-        bobBear.SetZone(ZoneType.Battlefield);
+        _game.Place(bob, bobBear);
 
         var sacrificed = new List<PermanentSacrificedEvent>();
         bus.Subscribe<PermanentSacrificedEvent>(ev => sacrificed.Add(ev));
 
         // Archon constructed WITH the bus so its sacrifice routes through the
         // bus-aware Fx.Sacrifice overload.
-        var archon = ArchonOfCrueltyFactory.Create(alice, eventBus: bus, triggers: null, targetAgent: null);
+        var archon = (Creature)_game.Game.CreateCard(alice, "Archon of Cruelty");
         var etb = archon.Abilities.OfType<TriggeredAbility>()
             .First(t => !(t.Condition is EventTriggerCondition<CreatureAttacksEvent>));
         etb.SetChosenTargets(new IReadOnlyList<object>[] { new object[] { bob } });
 
-        foreach (var e in etb.Effects) e.Execute();
+        await etb.ResolveAsync(_game.Script(alice), _game.Context(alice));
 
         bobBear.Zone.Should().Be(ZoneType.Graveyard, "the creature was sacrificed (CR 701.16)");
         sacrificed.Should().ContainSingle()
@@ -480,14 +470,13 @@ public class ArchonOfCrueltyFactoryTests
         // Legacy posture: the bus-less Create overload still sacrifices via the
         // bare Fx.Sacrifice(permanent) overload (no event), preserving prior
         // behaviour for callers that supply no bus.
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
+        var alice = _game.Alice;
+        var bob = _game.Bob;
 
         var bobBear = new Creature("Grizzly Bears", "{1}{G}", 2, 2);
         bobBear.SetOwner(bob);
         bobBear.SetController(bob);
-        bob.Zones.Battlefield.AddCard(bobBear);
-        bobBear.SetZone(ZoneType.Battlefield);
+        _game.Place(bob, bobBear);
 
         var archon = SetupArchon(alice); // bus-less
         var etb = GetEtbTrigger(archon);

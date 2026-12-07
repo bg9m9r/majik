@@ -9,6 +9,7 @@ using Majik.Core.Players;
 using Majik.Core.Services;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 using Creature = Majik.Core.Cards.Creature;
 
 namespace Majik.Core.Tests.CardData.Factories;
@@ -30,16 +31,16 @@ namespace Majik.Core.Tests.CardData.Factories;
 [Trait("Color", "U")]
 public class AvenFisherFactoryTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
-    private static void StackLibrary(Player owner, int count)
+    private void StackLibrary(Player owner, int count)
     {
         for (var i = 0; i < count; i++)
         {
             var c = new Creature($"Pile {i}", "{0}", 1, 1);
             c.SetOwner(owner);
-            owner.Zones.Library.AddCard(c);
-            c.SetZone(ZoneType.Library);
+            _game.Place(owner, c, ZoneType.Library);
         }
     }
 
@@ -50,7 +51,7 @@ public class AvenFisherFactoryTests
     [Fact]
     public void AvenFisher_IsCorrect_Identity()
     {
-        var card = AvenFisherFactory.Create(_alice);
+        var card = (Creature)_game.Game.CreateCard(_alice, "Aven Fisher");
 
         card.Name.Should().Be("Aven Fisher");
         card.ManaCost.Should().Be("{3}{U}");
@@ -67,7 +68,7 @@ public class AvenFisherFactoryTests
     [Fact]
     public void AvenFisher_HasFlying_Keyword()
     {
-        var card = AvenFisherFactory.Create(_alice);
+        var card = (Creature)_game.Game.CreateCard(_alice, "Aven Fisher");
 
         card.Abilities
             .OfType<KeywordAbility>()
@@ -88,7 +89,7 @@ public class AvenFisherFactoryTests
         // The dies trigger must include Graveyard in its active zones because
         // ZoneService stamps card.Zone = Graveyard BEFORE publishing the
         // CardMovedEvent (same pattern as Stitcher's Supplier / Young Wolf).
-        var card = AvenFisherFactory.Create(_alice);
+        var card = (Creature)_game.Game.CreateCard(_alice, "Aven Fisher");
 
         var trigger = card.Abilities.OfType<TriggeredAbility>().Single();
         trigger.ActiveZones.Should().Contain(ZoneType.Graveyard,
@@ -103,19 +104,19 @@ public class AvenFisherFactoryTests
     [Fact]
     public void AvenFisher_Dies_DrawsOneCard()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
-        var zones = new ZoneService(bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
+        var zones = _game.Services.Zones;
 
         // Stock the library with 5 cards so the draw has something to take.
         StackLibrary(_alice, 5);
         _alice.Zones.Library.GetCards().Should().HaveCount(5);
 
-        var fisher = AvenFisherFactory.Create(_alice, triggers);
-        fisher.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(fisher);
+        var fisher = (Creature)_game.Game.CreateCard(_alice, "Aven Fisher");
+        _game.Place(_alice, fisher);
 
+        _game.Script(_alice).QueueYesNo(true);
         // Kill it: Battlefield → Graveyard via ZoneService.
         zones.MoveCard(fisher, ZoneType.Battlefield, ZoneType.Graveyard, _alice);
 
@@ -139,14 +140,13 @@ public class AvenFisherFactoryTests
     [Fact]
     public void AvenFisher_BouncedToHand_DoesNotTrigger()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
-        var zones = new ZoneService(bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
+        var zones = _game.Services.Zones;
 
-        var fisher = AvenFisherFactory.Create(_alice, triggers);
-        fisher.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(fisher);
+        var fisher = (Creature)_game.Game.CreateCard(_alice, "Aven Fisher");
+        _game.Place(_alice, fisher);
 
         // Bounce: battlefield → hand (NOT graveyard).
         zones.MoveCard(fisher, ZoneType.Battlefield, ZoneType.Hand, _alice);
@@ -158,14 +158,13 @@ public class AvenFisherFactoryTests
     [Fact]
     public void AvenFisher_ExiledFromBattlefield_DoesNotTrigger()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
-        var zones = new ZoneService(bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
+        var zones = _game.Services.Zones;
 
-        var fisher = AvenFisherFactory.Create(_alice, triggers);
-        fisher.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(fisher);
+        var fisher = (Creature)_game.Game.CreateCard(_alice, "Aven Fisher");
+        _game.Place(_alice, fisher);
 
         // Exile: battlefield → exile (skips graveyard, not a death per CR 700.4).
         zones.MoveCard(fisher, ZoneType.Battlefield, ZoneType.Exile, _alice);

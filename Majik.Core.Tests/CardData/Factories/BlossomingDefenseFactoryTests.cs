@@ -14,6 +14,7 @@ using Majik.Core.Targeting;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -41,20 +42,19 @@ namespace Majik.Core.Tests.CardData.Factories;
 [Trait("Color", "G")]
 public class BlossomingDefenseFactoryTests
 {
-    private readonly EventBus _bus = new();
-    private readonly Majik.Core.Stack.Stack _stack;
+    private readonly TestGame _game = new();
+    private IEventBus _bus => _game.Services.EventBus;
+    private Majik.Core.Stack.Stack _stack => _game.Services.Stack;
+    private ZoneService _zones => _game.Services.Zones;
+    private StackResolver _resolver => _game.Services.Resolver;
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
+
     private readonly SpellCastFlow _flow;
-    private readonly ZoneService _zones;
-    private readonly StackResolver _resolver;
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
 
     public BlossomingDefenseFactoryTests()
     {
-        _stack = new Majik.Core.Stack.Stack(_bus);
-        _zones = new ZoneService(_bus);
         _flow = new SpellCastFlow(_stack, _zones, _bus);
-        _resolver = new StackResolver(_bus, _zones);
     }
 
     // ── Identity ──────────────────────────────────────────────────────────────
@@ -62,7 +62,7 @@ public class BlossomingDefenseFactoryTests
     [Fact]
     public void Create_HasInstantShape_Green_AtCostG()
     {
-        var bd = BlossomingDefenseFactory.Create(_alice);
+        var bd = (Instant)_game.Game.CreateCard(_alice, "Blossoming Defense");
 
         bd.Name.Should().Be("Blossoming Defense");
         bd.ManaCost.Should().Be("{G}");
@@ -142,10 +142,9 @@ public class BlossomingDefenseFactoryTests
     public async Task TargetNotOnBattlefield_IsNoOp()
     {
         // CR 608.2b — illegal target at resolution → no-op.
-        var dead = new Creature("Grizzly Bears", "{1}{G}", 2, 2)
-        { Owner = _alice, Controller = _alice, ActiveEffects = new ContinuousEffectsService() };
-        dead.SetZone(ZoneType.Graveyard);
-        _alice.Zones.Graveyard.AddCard(dead);
+        var dead = new Creature("Grizzly Bears", "{1}{G}", 2, 2) { Owner = _alice, Controller = _alice };
+        _game.Place(_alice, dead, ZoneType.Graveyard);
+        dead.ActiveEffects = _game.Services.Effects;
 
         // CR 601.2c: the target is already illegal when the spell is cast, so
         // the cast is reversed and nothing happens to the target (#3667).
@@ -161,18 +160,15 @@ public class BlossomingDefenseFactoryTests
 
     private Creature BuildBear(Player owner)
     {
-        var bear = new Creature("Grizzly Bears", "{1}{G}", 2, 2)
-        { Owner = owner, Controller = owner, ActiveEffects = new ContinuousEffectsService() };
-        bear.SetZone(ZoneType.Battlefield);
-        owner.Zones.Battlefield.AddCard(bear);
+        var bear = new Creature("Grizzly Bears", "{1}{G}", 2, 2) { Owner = owner, Controller = owner };
+        _game.Place(owner, bear);
         return bear;
     }
 
     private async Task CastAndResolve(object target)
     {
-        var bd = BlossomingDefenseFactory.Create(_alice);
-        bd.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(bd);
+        var bd = (Instant)_game.Game.CreateCard(_alice, "Blossoming Defense");
+        _game.Place(_alice, bd, ZoneType.Hand);
 
         var agent = new ScriptedAgent();
         agent.QueueTargets(new[] { target });

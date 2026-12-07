@@ -10,6 +10,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
 using ManaColor = Majik.Core.ValueObjects.ManaColor;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -37,8 +38,9 @@ namespace Majik.Core.Tests.CardData.Factories;
 [Trait("Color", "M")]
 public class BeastieBeatdownFactoryTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     // =========================================================================
     // Identity
@@ -47,7 +49,7 @@ public class BeastieBeatdownFactoryTests
     [Fact]
     public void BeastieBeatdown_Identity_RedGreen_Sorcery_ManaValueTwo()
     {
-        var card = BeastieBeatdownFactory.Create(_alice);
+        var card = (Sorcery)_game.Game.CreateCard(_alice, "Beastie Beatdown");
 
         card.Name.Should().Be("Beastie Beatdown");
         card.ManaCost.Should().Be("{R}{G}");
@@ -128,9 +130,8 @@ public class BeastieBeatdownFactoryTests
 
         // Wire a ContinuousEffectsService so +1/+1 counters reflect in Power
         // (the layer system computes P/T from counters).
-        var effects = new ContinuousEffectsService();
+        var effects = _game.Services.Effects;
         var mine = MakeCreature("Mine", power: 2, toughness: 2, controller: _alice);
-        mine.ActiveEffects = effects;
         var theirs = MakeCreature("Theirs", power: 5, toughness: 9, controller: _bob);
 
         ExecuteResolve(mine, theirs);
@@ -204,8 +205,7 @@ public class BeastieBeatdownFactoryTests
         var c = new Creature(name, "{G}", power: power, toughness: toughness);
         c.SetOwner(controller);
         c.SetController(controller);
-        c.SetZone(ZoneType.Battlefield);
-        controller.Zones.Battlefield.AddCard(c);
+        _game.Place(controller, c);
         return c;
     }
 
@@ -223,7 +223,6 @@ public class BeastieBeatdownFactoryTests
     {
         card.SetOwner(player);
         card.SetController(player);
-        card.SetZone(ZoneType.Graveyard);
-        player.Zones.Graveyard.AddCard(card);
+        _game.Place(player, card, ZoneType.Graveyard);
     }
 }

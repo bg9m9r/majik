@@ -7,6 +7,7 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Effects;
 using Majik.Core.Players;
 using Xunit;
+using Majik.TestSupport;
 using Creature = Majik.Core.Cards.Creature;
 
 namespace Majik.Core.Tests.CardData.Factories;
@@ -36,7 +37,8 @@ namespace Majik.Core.Tests.CardData.Factories;
 [Trait("Color", "U")]
 public class BlightedAgentFactoryTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     // -------------------------------------------------------------------------
     // Identity + dispatch
@@ -45,7 +47,7 @@ public class BlightedAgentFactoryTests
     [Fact]
     public void BlightedAgent_Identity()
     {
-        var c = BlightedAgentFactory.Create(_alice);
+        var c = (Creature)_game.Game.CreateCard(_alice, "Blighted Agent");
 
         c.Name.Should().Be("Blighted Agent");
         c.ManaCost.Should().Be("{1}{U}");
@@ -79,7 +81,7 @@ public class BlightedAgentFactoryTests
     [Fact]
     public void BlightedAgent_ShapeOnly_DoesNotRegisterCombatRestriction()
     {
-        var effects = new ContinuousEffectsService();
+        var effects = _game.Services.Effects;
         // Shape-only path — pass no service. A standalone service
         // observer should see no registered restriction.
         var c = BlightedAgentFactory.Create(_alice);
@@ -99,8 +101,8 @@ public class BlightedAgentFactoryTests
     [Fact]
     public void BlightedAgent_WithEffectsService_RegistersCannotBeBlockedRestriction()
     {
-        var effects = new ContinuousEffectsService();
-        var agent = BlightedAgentFactory.Create(_alice, effects);
+        var effects = _game.Services.Effects;
+        var agent = (Creature)_game.Game.CreateCard(_alice, "Blighted Agent");
 
         effects.HasRestriction(agent, CombatRestriction.CannotBeBlocked).Should().BeTrue(
             "CR 702.x / CR 509.1c — Blighted Agent's static unblockable rider " +
@@ -110,8 +112,8 @@ public class BlightedAgentFactoryTests
     [Fact]
     public void BlightedAgent_RestrictionIsScopedToAgent_OtherCreatureUnaffected()
     {
-        var effects = new ContinuousEffectsService();
-        var agent = BlightedAgentFactory.Create(_alice, effects);
+        var effects = _game.Services.Effects;
+        var agent = (Creature)_game.Game.CreateCard(_alice, "Blighted Agent");
 
         var bystander = new Creature("Bystander", "{1}", 1, 1);
         bystander.SetOwner(_alice);
@@ -127,8 +129,8 @@ public class BlightedAgentFactoryTests
     [Fact]
     public void BlightedAgent_Restriction_DoesNotExpireAtEndOfTurn()
     {
-        var effects = new ContinuousEffectsService();
-        var agent = BlightedAgentFactory.Create(_alice, effects);
+        var effects = _game.Services.Effects;
+        var agent = (Creature)_game.Game.CreateCard(_alice, "Blighted Agent");
 
         // The unblockable is permanent (static) — Prune of expired effects
         // should leave it in place.

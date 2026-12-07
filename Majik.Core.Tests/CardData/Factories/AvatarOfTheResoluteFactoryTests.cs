@@ -11,6 +11,7 @@ using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -32,8 +33,9 @@ namespace Majik.Core.Tests.CardData.Factories;
 /// </summary>
 public class AvatarOfTheResoluteFactoryTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     // -----------------------------------------------------------------------
     // Identity + dispatch
@@ -42,7 +44,7 @@ public class AvatarOfTheResoluteFactoryTests
     [Fact]
     public void Avatar_Identity()
     {
-        var c = AvatarOfTheResoluteFactory.Create(_alice);
+        var c = (Creature)_game.Game.CreateCard(_alice, "Avatar of the Resolute");
 
         c.Name.Should().Be("Avatar of the Resolute");
         c.ManaCost.Should().Be("{G}{G}");
@@ -57,7 +59,7 @@ public class AvatarOfTheResoluteFactoryTests
     [Fact]
     public void NamedCardFactory_Dispatches_Avatar()
     {
-        var card = NamedCardFactory.Create("Avatar of the Resolute", _alice);
+        var card = _game.Game.CreateCard(_alice, "Avatar of the Resolute");
 
         card.Should().BeOfType<Creature>();
         card.Name.Should().Be("Avatar of the Resolute");
@@ -69,7 +71,7 @@ public class AvatarOfTheResoluteFactoryTests
     [Fact]
     public void Avatar_HasReachAndTrampleMarkers()
     {
-        var c = AvatarOfTheResoluteFactory.Create(_alice);
+        var c = (Creature)_game.Game.CreateCard(_alice, "Avatar of the Resolute");
 
         var keywords = c.Abilities.OfType<KeywordAbility>().ToList();
         keywords.Any(k => string.Equals(k.Keyword, "Reach", System.StringComparison.OrdinalIgnoreCase))
@@ -81,7 +83,7 @@ public class AvatarOfTheResoluteFactoryTests
     [Fact]
     public void Avatar_HasNoEntersTrigger()
     {
-        var c = AvatarOfTheResoluteFactory.Create(_alice);
+        var c = (Creature)_game.Game.CreateCard(_alice, "Avatar of the Resolute");
 
         c.Abilities.OfType<TriggeredAbility>().Should().BeEmpty(
             "#4050: \"enters with ... counters\" is a replacement, not a trigger (CR 122.6, 614.1c)");
@@ -96,8 +98,7 @@ public class AvatarOfTheResoluteFactoryTests
         var c = new Creature(name, "{1}{G}", power: 2, toughness: 2);
         c.SetOwner(controller);
         c.SetController(controller);
-        controller.Zones.Battlefield.AddCard(c);
-        c.SetZone(ZoneType.Battlefield);
+        _game.Place(controller, c);
         if (plusOneCounters > 0)
             c.Counters.Add(CounterType.PlusOnePlusOne, plusOneCounters);
         return c;
@@ -107,11 +108,10 @@ public class AvatarOfTheResoluteFactoryTests
     /// zone service carrying its replacement.</summary>
     private Creature Enter()
     {
-        var bus = new ReplacementBus();
-        var avatar = AvatarOfTheResoluteFactory.Create(_alice, bus);
-        _alice.Zones.Stack.AddCard(avatar);
-        avatar.SetZone(ZoneType.Stack);
-        new ZoneService(eventBus: null, replacements: bus).MoveCard(avatar, ZoneType.Stack, ZoneType.Battlefield, _alice);
+        var bus = _game.Services.Replacements;
+        var avatar = (Creature)_game.Game.CreateCard(_alice, "Avatar of the Resolute");
+        _game.Place(_alice, avatar, ZoneType.Stack);
+        _game.Services.Zones.MoveCard(avatar, ZoneType.Stack, ZoneType.Battlefield, _alice);
         avatar.Zone.Should().Be(ZoneType.Battlefield);
         return avatar;
     }

@@ -9,6 +9,7 @@ using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 using Creature = Majik.Core.Cards.Creature;
 
 namespace Majik.Core.Tests.CardData.Factories;
@@ -23,12 +24,13 @@ namespace Majik.Core.Tests.CardData.Factories;
 [Trait("Color", "C")]
 public class BoneSawFactoryTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     [Fact]
     public void BoneSaw_Identity()
     {
-        var c = BoneSawFactory.Create(_alice);
+        var c = (Artifact)_game.Game.CreateCard(_alice, "Bone Saw");
 
         c.Name.Should().Be("Bone Saw");
         c.ManaCost.Should().Be("{0}");
@@ -41,7 +43,7 @@ public class BoneSawFactoryTests
     [Fact]
     public void BoneSaw_EquipAbility_HasGenericTwoCost()
     {
-        var c = BoneSawFactory.Create(_alice);
+        var c = (Artifact)_game.Game.CreateCard(_alice, "Bone Saw");
 
         var ability = c.Abilities.OfType<ActivatedAbility>().Single();
         var mana = ability.Costs.OfType<ManaCostCost>().Single();
@@ -53,16 +55,11 @@ public class BoneSawFactoryTests
     [Fact]
     public void BoneSaw_Equipped_Bear_Becomes_3_2()
     {
-        var svc = new ContinuousEffectsService();
-        var bear = new Creature("Bear", "1G", 2, 2)
-        {
-            Owner = _alice,
-            Controller = _alice,
-            Zone = ZoneType.Battlefield,
-            ActiveEffects = svc,
-        };
-        var saw = BoneSawFactory.Create(_alice, svc);
-        saw.Zone = ZoneType.Battlefield;
+        var svc = _game.Services.Effects;
+        var bear = new Creature("Bear", "1G", 2, 2) { Owner = _alice, Controller = _alice };
+        _game.Place(_alice, bear);
+        var saw = (Artifact)_game.Game.CreateCard(_alice, "Bone Saw");
+        _game.Place(_alice, saw);
 
         saw.AttachTo(bear);
 
@@ -73,16 +70,11 @@ public class BoneSawFactoryTests
     [Fact]
     public void BoneSaw_Detach_RestoresPT()
     {
-        var svc = new ContinuousEffectsService();
-        var bear = new Creature("Bear", "1G", 2, 2)
-        {
-            Owner = _alice,
-            Controller = _alice,
-            Zone = ZoneType.Battlefield,
-            ActiveEffects = svc,
-        };
-        var saw = BoneSawFactory.Create(_alice, svc);
-        saw.Zone = ZoneType.Battlefield;
+        var svc = _game.Services.Effects;
+        var bear = new Creature("Bear", "1G", 2, 2) { Owner = _alice, Controller = _alice };
+        _game.Place(_alice, bear);
+        var saw = (Artifact)_game.Game.CreateCard(_alice, "Bone Saw");
+        _game.Place(_alice, saw);
         saw.AttachTo(bear);
 
         bear.GetPower().Should().Be(3);
@@ -97,16 +89,11 @@ public class BoneSawFactoryTests
     [Fact]
     public void BoneSaw_Unattached_DoesNothing()
     {
-        var svc = new ContinuousEffectsService();
-        var bear = new Creature("Bear", "1G", 2, 2)
-        {
-            Owner = _alice,
-            Controller = _alice,
-            Zone = ZoneType.Battlefield,
-            ActiveEffects = svc,
-        };
-        var saw = BoneSawFactory.Create(_alice, svc);
-        saw.Zone = ZoneType.Battlefield;
+        var svc = _game.Services.Effects;
+        var bear = new Creature("Bear", "1G", 2, 2) { Owner = _alice, Controller = _alice };
+        _game.Place(_alice, bear);
+        var saw = (Artifact)_game.Game.CreateCard(_alice, "Bone Saw");
+        _game.Place(_alice, saw);
         // intentionally not equipped
 
         bear.GetPower().Should().Be(2,

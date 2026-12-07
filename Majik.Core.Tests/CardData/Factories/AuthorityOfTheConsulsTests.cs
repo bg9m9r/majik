@@ -10,6 +10,7 @@ using Majik.Core.Players;
 using Majik.Core.Services;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -37,16 +38,12 @@ namespace Majik.Core.Tests.CardData.Factories;
 [Trait("Color", "W")]
 public class AuthorityOfTheConsulsTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
-    private readonly EventBus _bus = new();
-    private readonly ReplacementBus _replacements = new();
-    private readonly ZoneService _zones;
-
-    public AuthorityOfTheConsulsTests()
-    {
-        _zones = new ZoneService(_bus, _replacements);
-    }
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
+    private IEventBus _bus => _game.Services.EventBus;
+    private ReplacementBus _replacements => _game.Services.Replacements;
+    private ZoneService _zones => _game.Services.Zones;
 
     // -----------------------------------------------------------------------
     // Identity
@@ -55,7 +52,7 @@ public class AuthorityOfTheConsulsTests
     [Fact]
     public void Authority_Identity()
     {
-        var c = AuthorityOfTheConsulsFactory.Create(_alice);
+        var c = (Enchantment)_game.Game.CreateCard(_alice, "Authority of the Consuls");
 
         c.Name.Should().Be("Authority of the Consuls");
         c.ManaCost.Should().Be("{W}");
@@ -71,10 +68,8 @@ public class AuthorityOfTheConsulsTests
 
     private Enchantment AuthorityOnBattlefield()
     {
-        var authority = AuthorityOfTheConsulsFactory.Create(
-            _alice, _replacements, _bus, triggers: null);
-        _alice.Zones.Library.AddCard(authority);
-        authority.SetZone(ZoneType.Library);
+        var authority = (Enchantment)_game.Game.CreateCard(_alice, "Authority of the Consuls");
+        _game.Place(_alice, authority, ZoneType.Library);
         _zones.MoveCard(authority, ZoneType.Library, ZoneType.Battlefield);
         return authority;
     }
@@ -87,8 +82,7 @@ public class AuthorityOfTheConsulsTests
         var goblin = new Creature("Goblin Guide", "{R}", 2, 2);
         goblin.SetOwner(_bob);
         goblin.SetController(_bob);
-        _bob.Zones.Hand.AddCard(goblin);
-        goblin.SetZone(ZoneType.Hand);
+        _game.Place(_bob, goblin, ZoneType.Hand);
 
         _zones.MoveCard(goblin, ZoneType.Hand, ZoneType.Battlefield, _bob);
 
@@ -104,8 +98,7 @@ public class AuthorityOfTheConsulsTests
         var bear = new Creature("Grizzly Bears", "{1}{G}", 2, 2);
         bear.SetOwner(_alice);
         bear.SetController(_alice);
-        _alice.Zones.Hand.AddCard(bear);
-        bear.SetZone(ZoneType.Hand);
+        _game.Place(_alice, bear, ZoneType.Hand);
 
         _zones.MoveCard(bear, ZoneType.Hand, ZoneType.Battlefield, _alice);
 
@@ -124,8 +117,7 @@ public class AuthorityOfTheConsulsTests
         var nonbasic = new Land("Steam Vents");
         nonbasic.SetOwner(_bob);
         nonbasic.SetController(_bob);
-        _bob.Zones.Hand.AddCard(nonbasic);
-        nonbasic.SetZone(ZoneType.Hand);
+        _game.Place(_bob, nonbasic, ZoneType.Hand);
 
         _zones.MoveCard(nonbasic, ZoneType.Hand, ZoneType.Battlefield, _bob);
 
@@ -141,8 +133,7 @@ public class AuthorityOfTheConsulsTests
         var goblinBefore = new Creature("Goblin Guide", "{R}", 2, 2);
         goblinBefore.SetOwner(_bob);
         goblinBefore.SetController(_bob);
-        _bob.Zones.Hand.AddCard(goblinBefore);
-        goblinBefore.SetZone(ZoneType.Hand);
+        _game.Place(_bob, goblinBefore, ZoneType.Hand);
         _zones.MoveCard(goblinBefore, ZoneType.Hand, ZoneType.Battlefield, _bob);
         goblinBefore.IsTapped.Should().BeTrue();
 
@@ -151,8 +142,7 @@ public class AuthorityOfTheConsulsTests
         var goblinAfter = new Creature("Goblin Guide", "{R}", 2, 2);
         goblinAfter.SetOwner(_bob);
         goblinAfter.SetController(_bob);
-        _bob.Zones.Hand.AddCard(goblinAfter);
-        goblinAfter.SetZone(ZoneType.Hand);
+        _game.Place(_bob, goblinAfter, ZoneType.Hand);
         _zones.MoveCard(goblinAfter, ZoneType.Hand, ZoneType.Battlefield, _bob);
 
         goblinAfter.IsTapped.Should().BeFalse(
@@ -168,7 +158,7 @@ public class AuthorityOfTheConsulsTests
         var intent = new ZoneMoveIntent(
             goblin, ZoneType.Hand, ZoneType.Battlefield, Controller: _bob);
 
-        var emptyBus = new ReplacementBus();
+        var emptyBus = _game.Services.Replacements;
         emptyBus.Apply(intent)!.EntersTapped.Should().BeFalse(
             "no replacement is registered on the single-arg path");
     }
@@ -180,8 +170,8 @@ public class AuthorityOfTheConsulsTests
     [Fact]
     public void Lifegain_OpponentCreatureEnters_TriggerMatches()
     {
-        var authority = AuthorityOfTheConsulsFactory.Create(_alice);
-        authority.SetZone(ZoneType.Battlefield);
+        var authority = (Enchantment)_game.Game.CreateCard(_alice, "Authority of the Consuls");
+        _game.Place(_alice, authority);
 
         var oppCreature = new Creature("Bob's Bear", "{1}{G}", 2, 2);
         oppCreature.SetOwner(_bob);
@@ -198,8 +188,8 @@ public class AuthorityOfTheConsulsTests
     [Fact]
     public void Lifegain_OwnCreatureEnters_DoesNotMatch()
     {
-        var authority = AuthorityOfTheConsulsFactory.Create(_alice);
-        authority.SetZone(ZoneType.Battlefield);
+        var authority = (Enchantment)_game.Game.CreateCard(_alice, "Authority of the Consuls");
+        _game.Place(_alice, authority);
 
         var ownCreature = new Creature("Grizzly Bears", "{1}{G}", 2, 2);
         ownCreature.SetOwner(_alice);
@@ -217,8 +207,8 @@ public class AuthorityOfTheConsulsTests
     [Fact]
     public void Lifegain_OpponentNonCreatureEnters_DoesNotMatch()
     {
-        var authority = AuthorityOfTheConsulsFactory.Create(_alice);
-        authority.SetZone(ZoneType.Battlefield);
+        var authority = (Enchantment)_game.Game.CreateCard(_alice, "Authority of the Consuls");
+        _game.Place(_alice, authority);
 
         var artifact = new Artifact("Mox Pearl", "{0}");
         artifact.SetOwner(_bob);
@@ -235,8 +225,8 @@ public class AuthorityOfTheConsulsTests
     [Fact]
     public void Lifegain_OnResolve_ControllerGainsOneLife()
     {
-        var authority = AuthorityOfTheConsulsFactory.Create(_alice);
-        authority.SetZone(ZoneType.Battlefield);
+        var authority = (Enchantment)_game.Game.CreateCard(_alice, "Authority of the Consuls");
+        _game.Place(_alice, authority);
 
         var trigger = authority.Abilities.OfType<TriggeredAbility>().Single();
         foreach (var effect in trigger.Effects) effect.Execute();

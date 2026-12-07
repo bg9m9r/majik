@@ -12,6 +12,7 @@ using Majik.Core.Players;
 using Majik.Core.Services;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -39,8 +40,9 @@ namespace Majik.Core.Tests.CardData.Factories;
 /// </summary>
 public class BristlyBillSpineSowerFactoryTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     // -----------------------------------------------------------------------
     // Identity + dispatch
@@ -49,7 +51,7 @@ public class BristlyBillSpineSowerFactoryTests
     [Fact]
     public void Identity_LegendaryPlantDruid_22_At1G()
     {
-        var bill = BristlyBillSpineSowerFactory.Create(_alice);
+        var bill = (Creature)_game.Game.CreateCard(_alice, "Bristly Bill, Spine Sower");
 
         bill.Name.Should().Be("Bristly Bill, Spine Sower");
         bill.ManaCost.Should().Be("{1}{G}");
@@ -90,22 +92,19 @@ public class BristlyBillSpineSowerFactoryTests
     {
         var (zones, stack, triggers) = BuildEngine();
 
-        var bill = BristlyBillSpineSowerFactory.Create(_alice, triggers);
-        bill.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(bill);
+        var bill = (Creature)_game.Game.CreateCard(_alice, "Bristly Bill, Spine Sower");
+        _game.Place(_alice, bill);
 
         // A separate creature to receive the counter.
         var bear = new Creature("Grizzly Bears", "1G", 2, 2);
         bear.SetOwner(_alice);
         bear.SetController(_alice);
-        bear.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(bear);
+        _game.Place(_alice, bear);
 
         // Play a Forest under Alice's control via ZoneService.
         var forest = new Land("Forest", new[] { CardSupertype.Basic }, new[] { CardSubtype.Forest });
         forest.SetOwner(_alice);
-        _alice.Zones.Hand.AddCard(forest);
-        forest.SetZone(ZoneType.Hand);
+        _game.Place(_alice, forest, ZoneType.Hand);
 
         zones.MoveCardTo(forest, ZoneType.Battlefield, controller: _alice);
 
@@ -127,14 +126,12 @@ public class BristlyBillSpineSowerFactoryTests
     {
         var (zones, _, triggers) = BuildEngine();
 
-        var bill = BristlyBillSpineSowerFactory.Create(_alice, triggers);
-        bill.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(bill);
+        var bill = (Creature)_game.Game.CreateCard(_alice, "Bristly Bill, Spine Sower");
+        _game.Place(_alice, bill);
 
         var bear = new Creature("Grizzly Bears", "1G", 2, 2);
         bear.SetOwner(_alice);
-        _alice.Zones.Hand.AddCard(bear);
-        bear.SetZone(ZoneType.Hand);
+        _game.Place(_alice, bear, ZoneType.Hand);
 
         zones.MoveCardTo(bear, ZoneType.Battlefield, controller: _alice);
 
@@ -147,14 +144,12 @@ public class BristlyBillSpineSowerFactoryTests
     {
         var (zones, _, triggers) = BuildEngine();
 
-        var bill = BristlyBillSpineSowerFactory.Create(_alice, triggers);
-        bill.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(bill);
+        var bill = (Creature)_game.Game.CreateCard(_alice, "Bristly Bill, Spine Sower");
+        _game.Place(_alice, bill);
 
         var bobForest = new Land("Forest", new[] { CardSupertype.Basic }, new[] { CardSubtype.Forest });
         bobForest.SetOwner(_bob);
-        _bob.Zones.Hand.AddCard(bobForest);
-        bobForest.SetZone(ZoneType.Hand);
+        _game.Place(_bob, bobForest, ZoneType.Hand);
 
         zones.MoveCardTo(bobForest, ZoneType.Battlefield, controller: _bob);
 
@@ -169,33 +164,29 @@ public class BristlyBillSpineSowerFactoryTests
     [Fact]
     public void DoubleCounters_DoublesPlusOnePlusOneOnControlledCreatures_Only()
     {
-        var bill = BristlyBillSpineSowerFactory.Create(_alice);
-        bill.SetZone(ZoneType.Battlefield);
+        var bill = (Creature)_game.Game.CreateCard(_alice, "Bristly Bill, Spine Sower");
+        _game.Place(_alice, bill);
         bill.SetController(_alice);
-        _alice.Zones.Battlefield.AddCard(bill);
 
         // Alice's creature with 2 +1/+1 counters → should become 4.
         var withCounters = new Creature("Counter Bear", "1G", 2, 2);
         withCounters.SetOwner(_alice);
         withCounters.SetController(_alice);
-        withCounters.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, withCounters);
         withCounters.Counters.Add(CounterType.PlusOnePlusOne, 2);
-        _alice.Zones.Battlefield.AddCard(withCounters);
 
         // Alice's creature with no counters → stays at 0.
         var noCounters = new Creature("Plain Bear", "1G", 2, 2);
         noCounters.SetOwner(_alice);
         noCounters.SetController(_alice);
-        noCounters.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(noCounters);
+        _game.Place(_alice, noCounters);
 
         // Bob's creature with counters → must NOT be doubled ("you control").
         var bobCreature = new Creature("Bob Bear", "1G", 2, 2);
         bobCreature.SetOwner(_bob);
         bobCreature.SetController(_bob);
-        bobCreature.SetZone(ZoneType.Battlefield);
+        _game.Place(_bob, bobCreature);
         bobCreature.Counters.Add(CounterType.PlusOnePlusOne, 3);
-        _bob.Zones.Battlefield.AddCard(bobCreature);
 
         var ability = bill.Abilities.OfType<ActivatedAbility>().Single();
         ability.Costs.OfType<ManaCostCost>().Single().Cost
@@ -218,13 +209,13 @@ public class BristlyBillSpineSowerFactoryTests
     // Helpers
     // -----------------------------------------------------------------------
 
-    private static (ZoneService zones, Majik.Core.Stack.Stack stack, TriggerManager triggers) BuildEngine()
+    private (ZoneService zones, Majik.Core.Stack.Stack stack, TriggerManager triggers) BuildEngine()
     {
-        var bus = new EventBus();
-        var rep = new ReplacementBus();
-        var zones = new ZoneService(bus, rep);
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var rep = _game.Services.Replacements;
+        var zones = _game.Services.Zones;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
         return (zones, stack, triggers);
     }
 }

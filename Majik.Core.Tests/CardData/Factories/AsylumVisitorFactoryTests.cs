@@ -10,6 +10,7 @@ using Majik.Core.Players;
 using Majik.Core.StateMachine;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -37,8 +38,9 @@ namespace Majik.Core.Tests.CardData.Factories;
 [Trait("Color", "B")]
 public class AsylumVisitorFactoryTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     // -------------------------------------------------------------------------
     // Identity / dispatch
@@ -47,7 +49,7 @@ public class AsylumVisitorFactoryTests
     [Fact]
     public void Create_HasCreatureShape_VampireWizard_3_1_AtOneB()
     {
-        var visitor = AsylumVisitorFactory.Create(_alice);
+        var visitor = (Creature)_game.Game.CreateCard(_alice, "Asylum Visitor");
 
         visitor.Should().BeOfType<Creature>();
         visitor.Name.Should().Be("Asylum Visitor");
@@ -64,7 +66,7 @@ public class AsylumVisitorFactoryTests
     [Fact]
     public void NamedCardFactory_Dispatches_AsylumVisitor()
     {
-        var card = NamedCardFactory.Create("Asylum Visitor", _alice);
+        var card = _game.Game.CreateCard(_alice, "Asylum Visitor");
 
         card.Should().BeOfType<Creature>();
         card.Name.Should().Be("Asylum Visitor");
@@ -77,7 +79,7 @@ public class AsylumVisitorFactoryTests
     [Fact]
     public void Create_HasUpkeepTrigger_OnlyOnBattlefield()
     {
-        var visitor = AsylumVisitorFactory.Create(_alice);
+        var visitor = (Creature)_game.Game.CreateCard(_alice, "Asylum Visitor");
 
         var trigger = visitor.Abilities.OfType<TriggeredAbility>().Single();
         trigger.ActiveZones.Should().Contain(ZoneType.Battlefield);
@@ -91,13 +93,12 @@ public class AsylumVisitorFactoryTests
     [Fact]
     public void UpkeepTrigger_ControllerHasEmptyHand_Queues()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
 
-        var visitor = AsylumVisitorFactory.Create(_alice, triggers);
-        visitor.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(visitor);
+        var visitor = (Creature)_game.Game.CreateCard(_alice, "Asylum Visitor");
+        _game.Place(_alice, visitor);
 
         // Alice (the upkeep player) has no cards in hand → intervening-if holds.
         _alice.Zones.Hand.GetCards().Should().BeEmpty();
@@ -110,18 +111,16 @@ public class AsylumVisitorFactoryTests
     [Fact]
     public void UpkeepTrigger_UpkeepPlayerHasCards_DoesNotQueue()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
 
-        var visitor = AsylumVisitorFactory.Create(_alice, triggers);
-        visitor.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(visitor);
+        var visitor = (Creature)_game.Game.CreateCard(_alice, "Asylum Visitor");
+        _game.Place(_alice, visitor);
 
         // Bob (the upkeep player) holds a card → intervening-if fails.
         var grip = new Instant("Lightning Bolt", "R") { Owner = _bob };
-        _bob.Zones.Hand.AddCard(grip);
-        grip.SetZone(ZoneType.Hand);
+        _game.Place(_bob, grip, ZoneType.Hand);
 
         bus.Publish(new StepStartedEvent(StepStateType.Upkeep, _bob));
         triggers.PendingCount.Should().Be(0,
@@ -131,19 +130,17 @@ public class AsylumVisitorFactoryTests
     [Fact]
     public void UpkeepTrigger_OpponentEmptyHand_Queues_AndControllerDrawsLosesLife()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
 
         // Alice controls the Visitor; put a card on top of her library so the
         // controller-draw is observable.
         var topCard = new Instant("Lightning Bolt", "R") { Owner = _alice };
-        _alice.Zones.Library.AddCard(topCard);
-        topCard.SetZone(ZoneType.Library);
+        _game.Place(_alice, topCard, ZoneType.Library);
 
-        var visitor = AsylumVisitorFactory.Create(_alice, triggers);
-        visitor.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(visitor);
+        var visitor = (Creature)_game.Game.CreateCard(_alice, "Asylum Visitor");
+        _game.Place(_alice, visitor);
 
         // Bob's upkeep, Bob has no cards in hand → each-player trigger queues.
         _bob.Zones.Hand.GetCards().Should().BeEmpty();
@@ -168,13 +165,12 @@ public class AsylumVisitorFactoryTests
     [Fact]
     public void UpkeepTrigger_DoesNotFireOnNonUpkeepSteps()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
 
-        var visitor = AsylumVisitorFactory.Create(_alice, triggers);
-        visitor.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(visitor);
+        var visitor = (Creature)_game.Game.CreateCard(_alice, "Asylum Visitor");
+        _game.Place(_alice, visitor);
 
         bus.Publish(new StepStartedEvent(StepStateType.Draw, _alice));
         bus.Publish(new StepStartedEvent(StepStateType.End, _alice));
@@ -189,12 +185,11 @@ public class AsylumVisitorFactoryTests
     [Fact]
     public void Madness_DiscardRedirectsToExile_WhenBusSupplied()
     {
-        var replacements = new ReplacementBus();
-        _alice.AttachReplacementBus(replacements);
-
+        var replacements = _game.Services.Replacements;
+        // The overload that registers on a bus is the subject: a game discards through
+        // Fx.DiscardCard, which applies madness itself.
         var visitor = AsylumVisitorFactory.Create(_alice, triggers: null, replacements: replacements);
-        _alice.Zones.Hand.AddCard(visitor);
-        visitor.SetZone(ZoneType.Hand);
+        _game.Place(_alice, visitor, ZoneType.Hand);
 
         // Discard funnel = Hand → Graveyard ZoneMoveIntent; Madness replacement
         // redirects it to Exile (castable for {1}{B}).

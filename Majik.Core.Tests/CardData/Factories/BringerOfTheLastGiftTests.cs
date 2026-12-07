@@ -8,6 +8,7 @@ using Majik.Core.Players;
 using Majik.Core.Services;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -26,28 +27,24 @@ namespace Majik.Core.Tests.CardData.Factories;
 [Trait("Color", "B")]
 public class BringerOfTheLastGiftTests
 {
-    private readonly EventBus _bus = new();
-    private readonly ZoneService _zones;
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private IEventBus _bus => _game.Services.EventBus;
+    private ZoneService _zones => _game.Services.Zones;
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
-    public BringerOfTheLastGiftTests()
+    private Creature GraveyardCreature(string name, Player owner)
     {
-        _zones = new ZoneService(eventBus: _bus);
-    }
-
-    private static Creature GraveyardCreature(string name, Player owner)
-    {
-        var c = new Creature(name, "2", 2, 2) { Owner = owner, Zone = ZoneType.Graveyard };
-        owner.Zones.Graveyard.AddCard(c);
+        var c = new Creature(name, "2", 2, 2) { Owner = owner };
+        _game.Place(owner, c, ZoneType.Graveyard);
         return c;
     }
 
-    private static Creature BattlefieldCreature(string name, Player controller)
+    private Creature BattlefieldCreature(string name, Player controller)
     {
-        var c = new Creature(name, "2", 2, 2) { Owner = controller, Zone = ZoneType.Battlefield };
+        var c = new Creature(name, "2", 2, 2) { Owner = controller };
+        _game.Place(controller, c);
         c.SetController(controller);
-        controller.Zones.Battlefield.AddCard(c);
         return c;
     }
 
@@ -58,7 +55,7 @@ public class BringerOfTheLastGiftTests
     [Fact]
     public void Bringer_Identity()
     {
-        var c = BringerOfTheLastGiftFactory.Create(_alice);
+        var c = (Creature)_game.Game.CreateCard(_alice, "Bringer of the Last Gift");
 
         c.Name.Should().Be("Bringer of the Last Gift");
         c.ManaCost.Should().Be("{6}{B}{B}");
@@ -76,7 +73,7 @@ public class BringerOfTheLastGiftTests
     [Fact]
     public void Bringer_PrintsOneEtbTriggeredAbility()
     {
-        var c = BringerOfTheLastGiftFactory.Create(_alice);
+        var c = (Creature)_game.Game.CreateCard(_alice, "Bringer of the Last Gift");
 
         c.Abilities.OfType<TriggeredAbility>().Should().HaveCount(1,
             "Bringer prints one triggered ability — the ETB sac+return.");
@@ -130,12 +127,8 @@ public class BringerOfTheLastGiftTests
     {
         var bringer = BattlefieldCreature("Bringer", _alice);
         var yardCreature = GraveyardCreature("Yard-Creature", _alice);
-        var yardSpell = new Sorcery("Random Sorcery", "{B}")
-        {
-            Owner = _alice,
-            Zone = ZoneType.Graveyard,
-        };
-        _alice.Zones.Graveyard.AddCard(yardSpell);
+        var yardSpell = new Sorcery("Random Sorcery", "{B}") { Owner = _alice };
+        _game.Place(_alice, yardSpell, ZoneType.Graveyard);
 
         BringerOfTheLastGiftFactory
             .BuildEtbEffect(bringer, new[] { _alice }, _zones)
@@ -195,10 +188,9 @@ public class BringerOfTheLastGiftTests
     {
         // Bringer entered the battlefield via a non-cast path (WasCast=false,
         // the default). The wired ETB trigger's effect must short-circuit.
-        var bringer = BringerOfTheLastGiftFactory.Create(_alice);
+        var bringer = (Creature)_game.Game.CreateCard(_alice, "Bringer of the Last Gift");
         bringer.SetController(_alice);
-        bringer.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(bringer);
+        _game.Place(_alice, bringer);
 
         var aliceOther = BattlefieldCreature("Alice-Other", _alice);
         var aliceYard = GraveyardCreature("Alice-Yard", _alice);
@@ -217,11 +209,10 @@ public class BringerOfTheLastGiftTests
         // Bringer was cast (WasCast=true). The wired ETB trigger's effect
         // applies — but with no live GameContext it falls back to the
         // controller alone, which is enough to observe the gate opening.
-        var bringer = BringerOfTheLastGiftFactory.Create(_alice);
+        var bringer = (Creature)_game.Game.CreateCard(_alice, "Bringer of the Last Gift");
         bringer.SetController(_alice);
-        bringer.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, bringer);
         bringer.SetWasCast(true);
-        _alice.Zones.Battlefield.AddCard(bringer);
 
         var aliceOther = BattlefieldCreature("Alice-Other", _alice);
         var aliceYard = GraveyardCreature("Alice-Yard", _alice);

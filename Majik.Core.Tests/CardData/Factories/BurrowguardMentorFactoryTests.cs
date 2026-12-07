@@ -13,6 +13,7 @@ using Majik.Core.Players;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -40,8 +41,9 @@ namespace Majik.Core.Tests.CardData.Factories;
 [Trait("Color", "M")]
 public class BurrowguardMentorFactoryTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     private static Creature NewCreature(Player controller, string name)
     {
@@ -58,7 +60,7 @@ public class BurrowguardMentorFactoryTests
     [Fact]
     public void BurrowguardMentor_Identity_GreenWhiteRabbitSoldier_AtCostGW()
     {
-        var card = BurrowguardMentorFactory.Create(_alice);
+        var card = (Creature)_game.Game.CreateCard(_alice, "Burrowguard Mentor");
 
         card.Should().BeOfType<Creature>();
         card.Name.Should().Be("Burrowguard Mentor");
@@ -82,7 +84,7 @@ public class BurrowguardMentorFactoryTests
     [Fact]
     public void BurrowguardMentor_HasTrampleKeywordMarker()
     {
-        var card = BurrowguardMentorFactory.Create(_alice);
+        var card = (Creature)_game.Game.CreateCard(_alice, "Burrowguard Mentor");
 
         card.Abilities.OfType<KeywordAbility>()
             .Any(k => string.Equals(k.Keyword, "Trample", StringComparison.OrdinalIgnoreCase))
@@ -97,17 +99,15 @@ public class BurrowguardMentorFactoryTests
     [Fact]
     public void BurrowguardMentor_PowerAndToughness_EachEqualCreaturesYouControl()
     {
-        var bus = new EventBus();
+        var bus = _game.Services.EventBus;
         // Wire the effects service to the bus so its CR-613 memoization cache
         // invalidates on game events (matches live ContinuousEffectsService).
-        var effects = new ContinuousEffectsService(bus);
+        var effects = _game.Services.Effects;
 
         Func<IEnumerable<ICard>> mine = () => _alice.Zones.Battlefield.GetCards();
 
-        var card = BurrowguardMentorFactory.Create(_alice).InGame(effects, _alice, _bob);
-        card.ActiveEffects = effects;
-        _alice.Zones.Battlefield.AddCard(card);
-        card.SetZone(ZoneType.Battlefield);
+        var card = ((Creature)_game.Game.CreateCard(_alice, "Burrowguard Mentor"));
+        _game.Place(_alice, card);
         // ETB fires the CDA lifecycle (register the Layer-7a CDA) — same
         // CardMovedEvent path real zone moves take.
         bus.Publish(new CardMovedEvent(card, ZoneType.Hand, ZoneType.Battlefield));
@@ -118,16 +118,13 @@ public class BurrowguardMentorFactoryTests
 
         // Add two more creatures under Alice's control.
         var bear = NewCreature(_alice, "Bear");
-        _alice.Zones.Battlefield.AddCard(bear);
-        bear.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, bear);
         var wolf = NewCreature(_alice, "Wolf");
-        _alice.Zones.Battlefield.AddCard(wolf);
-        wolf.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, wolf);
 
         // An opponent's creature does NOT count toward "you control".
         var bobBear = NewCreature(_bob, "BobBear");
-        _bob.Zones.Battlefield.AddCard(bobBear);
-        bobBear.SetZone(ZoneType.Battlefield);
+        _game.Place(_bob, bobBear);
 
         // Raw AddCard moves don't fire events; nudge the layer-pipeline
         // memoization cache the way real zone moves would (CardMovedEvent).

@@ -7,6 +7,7 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Effects;
 using Majik.Core.Players;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -27,7 +28,8 @@ namespace Majik.Core.Tests.CardData.Factories;
 [Trait("Color", "C")]
 public class ArcticFlatsFactoryTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     // -----------------------------------------------------------------------
     // Identity
@@ -35,7 +37,7 @@ public class ArcticFlatsFactoryTests
     [Fact]
     public void ArcticFlats_IsSnowLand_Nonbasic()
     {
-        var land = (Land)NamedCardFactory.Create("Arctic Flats", _alice);
+        var land = (Land)_game.Place(_alice, "Arctic Flats");
 
         land.Name.Should().Be("Arctic Flats");
         land.HasType(CardType.Land).Should().BeTrue();
@@ -51,7 +53,7 @@ public class ArcticFlatsFactoryTests
     [Fact]
     public void ArcticFlats_HasTwoManaAbilities_ProducingGreenAndWhite()
     {
-        var land = (Land)NamedCardFactory.Create("Arctic Flats", _alice);
+        var land = (Land)_game.Game.CreateCard(_alice, "Arctic Flats");
         var manaAbilities = land.Abilities.OfType<ManaAbility>().ToList();
 
         manaAbilities.Should().HaveCount(2, "{T}: Add {G} or {W}");
@@ -62,7 +64,7 @@ public class ArcticFlatsFactoryTests
     [Fact]
     public void ArcticFlats_HasNoExtraActivatedOrTriggeredAbility()
     {
-        var land = (Land)NamedCardFactory.Create("Arctic Flats", _alice);
+        var land = (Land)_game.Game.CreateCard(_alice, "Arctic Flats");
 
         // The plain snow tapland has no rider — only the two mana abilities.
         land.Abilities.OfType<ActivatedAbility>().Should().BeEmpty();
@@ -75,8 +77,8 @@ public class ArcticFlatsFactoryTests
     [Fact]
     public void ArcticFlats_RegistersEntersTappedReplacement_WhenBusSupplied()
     {
-        var replacements = new ReplacementBus();
-        var land = ArcticFlatsFactory.Create(_alice, replacements: replacements);
+        var replacements = _game.Services.Replacements;
+        var land = (Land)_game.Game.CreateCard(_alice, "Arctic Flats");
 
         land.Should().NotBeNull();
         // The replacement is registered on the supplied bus (CR 614.1c); the

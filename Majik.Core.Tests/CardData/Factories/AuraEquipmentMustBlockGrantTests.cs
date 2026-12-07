@@ -10,6 +10,7 @@ using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 using Creature = Majik.Core.Cards.Creature;
 
 namespace Majik.Core.Tests.CardData.Factories;
@@ -27,18 +28,13 @@ namespace Majik.Core.Tests.CardData.Factories;
 /// </summary>
 public class AuraEquipmentMustBlockGrantTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     private const string MustBlockKeyword = "MustBeBlockedByAllAble";
 
-    private Creature BearOn(ContinuousEffectsService svc) => new("Bear", "1G", 2, 2)
-    {
-        Owner = _alice,
-        Controller = _alice,
-        Zone = ZoneType.Battlefield,
-        ActiveEffects = svc,
-    };
+    private Creature BearOn() => _game.Place(_alice, new Creature("Bear", "1G", 2, 2));
 
     // -----------------------------------------------------------------------
     // Lure — Enchantment — Aura {1}{G}{G}
@@ -47,7 +43,7 @@ public class AuraEquipmentMustBlockGrantTests
     [Fact]
     public void Lure_Identity()
     {
-        var c = LureFactory.Create(_alice);
+        var c = (Enchantment)_game.Game.CreateCard(_alice, "Lure");
 
         c.Name.Should().Be("Lure");
         c.ManaCost.Should().Be("{1}{G}{G}");
@@ -60,7 +56,7 @@ public class AuraEquipmentMustBlockGrantTests
     [Fact]
     public void Lure_DispatchesViaNamedCardFactory()
     {
-        var card = NamedCardFactory.Create("Lure", _alice);
+        var card = _game.Game.CreateCard(_alice, "Lure");
 
         card.Should().BeOfType<Enchantment>("Lure is an Enchantment — Aura");
         card.Name.Should().Be("Lure");
@@ -70,14 +66,14 @@ public class AuraEquipmentMustBlockGrantTests
     [Fact]
     public void Lure_GrantsMustBlockMarker_ToEnchantedCreature()
     {
-        var svc = new ContinuousEffectsService();
-        var bear = BearOn(svc);
+        var svc = _game.Services.Effects;
+        var bear = BearOn();
 
         CombatAbilities.MustBeBlockedByAllAble(bear).Should().BeFalse(
             "the bear has no printed must-block marker");
 
-        var lure = LureFactory.Create(_alice, svc);
-        lure.Zone = ZoneType.Battlefield;
+        var lure = (Enchantment)_game.Game.CreateCard(_alice, "Lure");
+        _game.Place(_alice, lure);
         lure.AttachTo(bear);
 
         // CR 613 — a continuous keyword grant settles on the following Compute;
@@ -92,11 +88,11 @@ public class AuraEquipmentMustBlockGrantTests
     [Fact]
     public void Lure_Detach_RevokesMustBlockMarker()
     {
-        var svc = new ContinuousEffectsService();
-        var bear = BearOn(svc);
+        var svc = _game.Services.Effects;
+        var bear = BearOn();
 
-        var lure = LureFactory.Create(_alice, svc);
-        lure.Zone = ZoneType.Battlefield;
+        var lure = (Enchantment)_game.Game.CreateCard(_alice, "Lure");
+        _game.Place(_alice, lure);
         lure.AttachTo(bear);
         svc.Compute(bear);
         CombatAbilities.MustBeBlockedByAllAble(bear).Should().BeTrue();
@@ -111,11 +107,11 @@ public class AuraEquipmentMustBlockGrantTests
     [Fact]
     public void Lure_Unattached_GrantsNothing()
     {
-        var svc = new ContinuousEffectsService();
-        var bear = BearOn(svc);
+        var svc = _game.Services.Effects;
+        var bear = BearOn();
 
-        var lure = LureFactory.Create(_alice, svc);
-        lure.Zone = ZoneType.Battlefield;
+        var lure = (Enchantment)_game.Game.CreateCard(_alice, "Lure");
+        _game.Place(_alice, lure);
         // intentionally not attached
 
         svc.Compute(bear).Keywords.Should().NotContain(MustBlockKeyword,
@@ -129,7 +125,7 @@ public class AuraEquipmentMustBlockGrantTests
     [Fact]
     public void NemesisMask_Identity()
     {
-        var c = NemesisMaskFactory.Create(_alice);
+        var c = (Artifact)_game.Game.CreateCard(_alice, "Nemesis Mask");
 
         c.Name.Should().Be("Nemesis Mask");
         c.ManaCost.Should().Be("{3}");
@@ -142,7 +138,7 @@ public class AuraEquipmentMustBlockGrantTests
     [Fact]
     public void NemesisMask_DispatchesViaNamedCardFactory()
     {
-        var card = NamedCardFactory.Create("Nemesis Mask", _alice);
+        var card = _game.Game.CreateCard(_alice, "Nemesis Mask");
 
         card.Should().BeOfType<Artifact>("Nemesis Mask is an Artifact — Equipment");
         card.Name.Should().Be("Nemesis Mask");
@@ -152,7 +148,7 @@ public class AuraEquipmentMustBlockGrantTests
     [Fact]
     public void NemesisMask_EquipAbility_HasCostThree()
     {
-        var c = NemesisMaskFactory.Create(_alice);
+        var c = (Artifact)_game.Game.CreateCard(_alice, "Nemesis Mask");
 
         var ability = c.Abilities.OfType<ActivatedAbility>().Single();
         var mana = ability.Costs.OfType<ManaCostCost>().Single();
@@ -163,13 +159,13 @@ public class AuraEquipmentMustBlockGrantTests
     [Fact]
     public void NemesisMask_GrantsMustBlockMarker_ToEquippedCreature()
     {
-        var svc = new ContinuousEffectsService();
-        var bear = BearOn(svc);
+        var svc = _game.Services.Effects;
+        var bear = BearOn();
 
         CombatAbilities.MustBeBlockedByAllAble(bear).Should().BeFalse();
 
-        var mask = NemesisMaskFactory.Create(_alice, svc);
-        mask.Zone = ZoneType.Battlefield;
+        var mask = (Artifact)_game.Game.CreateCard(_alice, "Nemesis Mask");
+        _game.Place(_alice, mask);
         mask.AttachTo(bear);
 
         svc.Compute(bear);
@@ -182,11 +178,11 @@ public class AuraEquipmentMustBlockGrantTests
     [Fact]
     public void NemesisMask_Detach_RevokesMustBlockMarker()
     {
-        var svc = new ContinuousEffectsService();
-        var bear = BearOn(svc);
+        var svc = _game.Services.Effects;
+        var bear = BearOn();
 
-        var mask = NemesisMaskFactory.Create(_alice, svc);
-        mask.Zone = ZoneType.Battlefield;
+        var mask = (Artifact)_game.Game.CreateCard(_alice, "Nemesis Mask");
+        _game.Place(_alice, mask);
         mask.AttachTo(bear);
         svc.Compute(bear);
         CombatAbilities.MustBeBlockedByAllAble(bear).Should().BeTrue();
@@ -204,26 +200,17 @@ public class AuraEquipmentMustBlockGrantTests
         // End-to-end: a Nemesis Mask'd attacker is treated as a must-block
         // attacker by the combat validator (the rail feeds the same
         // MustBeBlockedByAllAble enforcement Breaker of Armies uses).
-        var svc = new ContinuousEffectsService();
-        var attacker = new Creature("Goblin", "1R", 2, 2)
-        {
-            Owner = _alice,
-            Controller = _alice,
-            Zone = ZoneType.Battlefield,
-            ActiveEffects = svc,
-        };
-        var mask = NemesisMaskFactory.Create(_alice, svc);
-        mask.Zone = ZoneType.Battlefield;
+        var svc = _game.Services.Effects;
+        var attacker = new Creature("Goblin", "1R", 2, 2) { Owner = _alice, Controller = _alice };
+        _game.Place(_alice, attacker);
+        var mask = (Artifact)_game.Game.CreateCard(_alice, "Nemesis Mask");
+        _game.Place(_alice, mask);
         mask.AttachTo(attacker);
         svc.Compute(attacker);
 
         var atk = new Attacker(attacker, _bob);
-        var defender = new Creature("Bear", "1G", 2, 2)
-        {
-            Owner = _bob,
-            Controller = _bob,
-            Zone = ZoneType.Battlefield,
-        };
+        var defender = new Creature("Bear", "1G", 2, 2) { Owner = _bob, Controller = _bob };
+        _game.Place(_bob, defender);
 
         var validator = new CombatValidator();
 

@@ -12,6 +12,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 using Creature = Majik.Core.Cards.Creature;
 
 namespace Majik.Core.Tests.CardData.Factories;
@@ -45,7 +46,8 @@ namespace Majik.Core.Tests.CardData.Factories;
 [Trait("Color", "R")]
 public class BloodbraidMarauderFactoryTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     private static TriggeredAbility GetCascadeTrigger(Creature c) =>
         c.Abilities.OfType<TriggeredAbility>()
@@ -55,7 +57,7 @@ public class BloodbraidMarauderFactoryTests
     /// Seed <paramref name="owner"/>'s graveyard with cards spanning four
     /// distinct card types so delirium (CR 702.105) is satisfied.
     /// </summary>
-    private static void SeedDelirium(Player owner)
+    private void SeedDelirium(Player owner)
     {
         var creature = new Creature("Grizzly Bears", "{1}{G}", 2, 2);
         var instant = new Instant("Lightning Bolt", "{R}");
@@ -64,8 +66,7 @@ public class BloodbraidMarauderFactoryTests
         foreach (var card in new ICard[] { creature, instant, sorcery, artifact })
         {
             card.SetOwner(owner);
-            owner.Zones.Graveyard.AddCard(card);
-            card.SetZone(ZoneType.Graveyard);
+            _game.Place(owner, card, ZoneType.Graveyard);
         }
 
         DragonsRageChannelerFactory.IsDeliriumActive(owner).Should().BeTrue(
@@ -77,7 +78,7 @@ public class BloodbraidMarauderFactoryTests
     [Fact]
     public void Identity_NameTypeSubtypesCostBody()
     {
-        var card = BloodbraidMarauderFactory.Create(_alice);
+        var card = (Creature)_game.Game.CreateCard(_alice, "Bloodbraid Marauder");
 
         card.Name.Should().Be("Bloodbraid Marauder");
         card.ManaCost.Should().Be("{1}{R}");
@@ -99,9 +100,9 @@ public class BloodbraidMarauderFactoryTests
     {
         // CR 509.1c — a non-expiring CannotBlock restriction scoped to this
         // creature; CombatValidator consults it directly.
-        var svc = new ContinuousEffectsService();
-        var card = BloodbraidMarauderFactory.Create(_alice, svc);
-        card.SetZone(ZoneType.Battlefield);
+        var svc = _game.Services.Effects;
+        var card = (Creature)_game.Game.CreateCard(_alice, "Bloodbraid Marauder");
+        _game.Place(_alice, card);
 
         svc.HasRestriction(card, CombatRestriction.CannotBlock).Should().BeTrue(
             "Bloodbraid Marauder can't block (CR 509.1c).");
@@ -121,7 +122,7 @@ public class BloodbraidMarauderFactoryTests
     [Fact]
     public void HasSingleCascadeTriggeredAbility()
     {
-        var card = BloodbraidMarauderFactory.Create(_alice);
+        var card = (Creature)_game.Game.CreateCard(_alice, "Bloodbraid Marauder");
 
         card.Abilities.OfType<TriggeredAbility>().Should().HaveCount(1,
             "Bloodbraid Marauder prints one triggered ability — the "
@@ -132,7 +133,7 @@ public class BloodbraidMarauderFactoryTests
     public void CascadeTrigger_ActiveZones_IncludesStack()
     {
         // Cascade fires while the cascading spell is on the stack.
-        var card = BloodbraidMarauderFactory.Create(_alice);
+        var card = (Creature)_game.Game.CreateCard(_alice, "Bloodbraid Marauder");
         var trigger = GetCascadeTrigger(card);
 
         trigger.ActiveZones.Should().Contain(ZoneType.Stack);
@@ -145,7 +146,7 @@ public class BloodbraidMarauderFactoryTests
     {
         // CR 702.105 — with fewer than 4 card types in the graveyard the
         // spell has no cascade; the trigger must NOT match its own cast.
-        var card = BloodbraidMarauderFactory.Create(_alice);
+        var card = (Creature)_game.Game.CreateCard(_alice, "Bloodbraid Marauder");
         var trigger = GetCascadeTrigger(card);
 
         var spell = new Majik.Core.Spells.Spell(card, _alice);
@@ -162,7 +163,7 @@ public class BloodbraidMarauderFactoryTests
         // cascade; the trigger matches its own cast.
         SeedDelirium(_alice);
 
-        var card = BloodbraidMarauderFactory.Create(_alice);
+        var card = (Creature)_game.Game.CreateCard(_alice, "Bloodbraid Marauder");
         var trigger = GetCascadeTrigger(card);
 
         var spell = new Majik.Core.Spells.Spell(card, _alice);
@@ -177,7 +178,7 @@ public class BloodbraidMarauderFactoryTests
     {
         SeedDelirium(_alice);
 
-        var card = BloodbraidMarauderFactory.Create(_alice);
+        var card = (Creature)_game.Game.CreateCard(_alice, "Bloodbraid Marauder");
         var trigger = GetCascadeTrigger(card);
 
         var other = new Sorcery("Other Spell", "{R}");
@@ -197,14 +198,12 @@ public class BloodbraidMarauderFactoryTests
         // MV 0, eligible — strictly < 2).
         SeedDelirium(_alice);
 
-        var mountain = NamedCardFactory.Create("Mountain", _alice);
+        var mountain = _game.Game.CreateCard(_alice, "Mountain");
         var memnite = new Creature("Memnite", "{0}", 1, 1);
         memnite.SetOwner(_alice);
 
-        _alice.Zones.Library.AddCard(mountain);
-        mountain.SetZone(ZoneType.Library);
-        _alice.Zones.Library.AddCard(memnite);
-        memnite.SetZone(ZoneType.Library);
+        _game.Place(_alice, mountain, ZoneType.Library);
+        _game.Place(_alice, memnite, ZoneType.Library);
 
         CascadeAction.CascadeResult? captured = null;
         var card = BloodbraidMarauderFactory.Create(
@@ -230,9 +229,8 @@ public class BloodbraidMarauderFactoryTests
     public void Cascade_DeliriumOff_OnCast_DoesNotCascade()
     {
         // Delirium off — even if the effect body runs, no cascade happens.
-        var mountain = NamedCardFactory.Create("Mountain", _alice);
-        _alice.Zones.Library.AddCard(mountain);
-        mountain.SetZone(ZoneType.Library);
+        var mountain = _game.Game.CreateCard(_alice, "Mountain");
+        _game.Place(_alice, mountain, ZoneType.Library);
 
         CascadeAction.CascadeResult? captured = null;
         var card = BloodbraidMarauderFactory.Create(
@@ -256,7 +254,7 @@ public class BloodbraidMarauderFactoryTests
     [Fact]
     public void CascadeDiscovery_DefaultProbeRecognizes_BloodbraidMarauder()
     {
-        var card = BloodbraidMarauderFactory.Create(_alice);
+        var card = (Creature)_game.Game.CreateCard(_alice, "Bloodbraid Marauder");
 
         CascadeAltCostProbe.DefaultIsCascadeCard(card).Should().BeTrue(
             "Bloodbraid Marauder is registered in the cascade ship list "

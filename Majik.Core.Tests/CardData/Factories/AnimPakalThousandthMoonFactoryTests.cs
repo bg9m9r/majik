@@ -14,6 +14,7 @@ using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Majik.Core.Tests.Helpers;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -37,6 +38,8 @@ namespace Majik.Core.Tests.CardData.Factories;
 [Trait("Color", "M")]
 public class AnimPakalThousandthMoonFactoryTests
 {
+    private readonly TestGame _game = new();
+
     // -----------------------------------------------------------------------
     // Identity — {1}{R}{W} Legendary Human Soldier 1/2, R/W.
     // -----------------------------------------------------------------------
@@ -44,8 +47,8 @@ public class AnimPakalThousandthMoonFactoryTests
     [Fact]
     public void AnimPakal_Identity_IsLegendaryRedWhiteHumanSoldier_1_2_ManaValue3()
     {
-        var alice = new Player("Alice", 20);
-        var card = AnimPakalThousandthMoonFactory.Create(alice);
+        var alice = _game.Alice;
+        var card = (Creature)_game.Game.CreateCard(alice, "Anim Pakal, Thousandth Moon");
 
         card.Should().BeOfType<Creature>();
         card.HasType(CardType.Creature).Should().BeTrue();
@@ -66,8 +69,8 @@ public class AnimPakalThousandthMoonFactoryTests
     [Fact]
     public void AnimPakal_HasExactlyOneAttackTrigger()
     {
-        var alice = new Player("Alice", 20);
-        var card = AnimPakalThousandthMoonFactory.Create(alice);
+        var alice = _game.Alice;
+        var card = (Creature)_game.Game.CreateCard(alice, "Anim Pakal, Thousandth Moon");
 
         card.Abilities.OfType<TriggeredAbility>()
             .Count(t => t.Condition is EventTriggerCondition<AttackersDeclaredEvent>)
@@ -81,12 +84,12 @@ public class AnimPakalThousandthMoonFactoryTests
     [Fact]
     public void NonGnomeGate_TrueWhenAttackerIsNonGnome()
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
-        var combat = new CombatManager(new EventBus());
+        var alice = _game.Alice;
+        var bob = _game.Bob;
+        var combat = new CombatManager(_game.Services.EventBus);
 
-        var anim = AnimPakalThousandthMoonFactory.Create(alice);
-        anim.SetZone(ZoneType.Battlefield);
+        var anim = (Creature)_game.Game.CreateCard(alice, "Anim Pakal, Thousandth Moon");
+        _game.Place(alice, anim);
         anim.ClearSummoningSickness();
 
         combat.StartCombat(alice);
@@ -100,14 +103,14 @@ public class AnimPakalThousandthMoonFactoryTests
     [Fact]
     public void NonGnomeGate_FalseWhenAllAttackersAreGnomes()
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
-        var combat = new CombatManager(new EventBus());
+        var alice = _game.Alice;
+        var bob = _game.Bob;
+        var combat = new CombatManager(_game.Services.EventBus);
 
         var gnomeOnly = new Creature("Gnome", "", 1, 1, subtypes: new[] { CardSubtype.Gnome });
         gnomeOnly.SetOwner(alice);
         gnomeOnly.SetController(alice);
-        gnomeOnly.SetZone(ZoneType.Battlefield);
+        _game.Place(alice, gnomeOnly);
         gnomeOnly.ClearSummoningSickness();
 
         combat.StartCombat(alice);
@@ -125,18 +128,16 @@ public class AnimPakalThousandthMoonFactoryTests
     [Fact]
     public void OnFirstAttack_PutsOneCounter_AndCreatesOneTappedAttackingGnomeArtifactCreature()
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
+        var alice = _game.Alice;
+        var bob = _game.Bob;
 
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
         var combat = new CombatManager(bus);
 
-        var anim = AnimPakalThousandthMoonFactory.Create(
-            alice, triggers: triggers, eventBus: bus, replacements: null);
-        alice.Zones.Battlefield.AddCard(anim);
-        anim.SetZone(ZoneType.Battlefield);
+        var anim = (Creature)_game.Game.CreateCard(alice, "Anim Pakal, Thousandth Moon");
+        _game.Place(alice, anim);
         anim.ClearSummoningSickness();
 
         AttackWith(combat, triggers, stack, alice, bob, anim);
@@ -166,18 +167,16 @@ public class AnimPakalThousandthMoonFactoryTests
     [Fact]
     public void CounterAccumulates_SecondAttackCreatesTwoGnomes()
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
+        var alice = _game.Alice;
+        var bob = _game.Bob;
 
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
         var combat = new CombatManager(bus);
 
-        var anim = AnimPakalThousandthMoonFactory.Create(
-            alice, triggers: triggers, eventBus: bus, replacements: null);
-        alice.Zones.Battlefield.AddCard(anim);
-        anim.SetZone(ZoneType.Battlefield);
+        var anim = (Creature)_game.Game.CreateCard(alice, "Anim Pakal, Thousandth Moon");
+        _game.Place(alice, anim);
         anim.ClearSummoningSickness();
 
         // First attack: +1 counter -> 1 Gnome.
@@ -194,26 +193,23 @@ public class AnimPakalThousandthMoonFactoryTests
     [Fact]
     public void AllGnomeAttack_DoesNotTrigger_NoCounterNoTokens()
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
+        var alice = _game.Alice;
+        var bob = _game.Bob;
 
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
         var combat = new CombatManager(bus);
 
-        var anim = AnimPakalThousandthMoonFactory.Create(
-            alice, triggers: triggers, eventBus: bus, replacements: null);
-        alice.Zones.Battlefield.AddCard(anim);
-        anim.SetZone(ZoneType.Battlefield);
+        var anim = (Creature)_game.Game.CreateCard(alice, "Anim Pakal, Thousandth Moon");
+        _game.Place(alice, anim);
 
         // Attack with a Gnome ONLY (Anim Pakal stays back). Gate must fail.
         var gnome = new Creature("Gnome", "", 1, 1, subtypes: new[] { CardSubtype.Gnome });
         gnome.SetOwner(alice);
         gnome.SetController(alice);
-        gnome.SetZone(ZoneType.Battlefield);
+        _game.Place(alice, gnome);
         gnome.ClearSummoningSickness();
-        alice.Zones.Battlefield.AddCard(gnome);
 
         AttackWith(combat, triggers, stack, alice, bob, gnome);
 

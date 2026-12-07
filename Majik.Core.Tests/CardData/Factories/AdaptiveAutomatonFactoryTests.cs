@@ -7,6 +7,7 @@ using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -36,29 +37,24 @@ namespace Majik.Core.Tests.CardData.Factories;
 [Trait("Color", "C")]
 public class AdaptiveAutomatonFactoryTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
-    private readonly ContinuousEffectsService _effects = new();
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
+    private ContinuousEffectsService _effects => _game.Services.Effects;
 
     private static Func<Player, CardSubtype> Choose(CardSubtype t) => _ => t;
 
     private Creature OwnCreature(string name, CardSubtype subtype, int p = 2, int t = 2)
     {
-        var c = new Creature(name, "{1}{G}", p, t, subtypes: new[] { subtype })
-        {
-            Owner = _alice,
-            Controller = _alice,
-            Zone = ZoneType.Battlefield,
-            ActiveEffects = _effects,
-        };
+        var c = new Creature(name, "{1}{G}", p, t, subtypes: new[] { subtype }) { Owner = _alice, Controller = _alice };
+        _game.Place(_alice, c);
         return c;
     }
 
     private Creature AutomatonOnBattlefield(CardSubtype chosen)
     {
         var auto = AdaptiveAutomatonFactory.Create(_alice, _effects, Choose(chosen));
-        auto.ActiveEffects = _effects;
-        auto.SetZone(ZoneType.Battlefield);
+        _game.Place(auto.Owner!, auto);
         return auto;
     }
 
@@ -69,7 +65,7 @@ public class AdaptiveAutomatonFactoryTests
     [Fact]
     public void AdaptiveAutomaton_IsArtifactCreatureConstruct_2_2_AtCost3()
     {
-        var c = AdaptiveAutomatonFactory.Create(_alice);
+        var c = (Creature)_game.Game.CreateCard(_alice, "Adaptive Automaton");
 
         c.Name.Should().Be("Adaptive Automaton");
         c.ManaCost.Should().Be("{3}");
@@ -146,13 +142,8 @@ public class AdaptiveAutomatonFactoryTests
         AutomatonOnBattlefield(CardSubtype.Goblin);
 
         var oppGoblin = new Creature("Goblin Piker", "{1}{R}", 2, 2,
-            subtypes: new[] { CardSubtype.Goblin })
-        {
-            Owner = _bob,
-            Controller = _bob,
-            Zone = ZoneType.Battlefield,
-            ActiveEffects = _effects,
-        };
+            subtypes: new[] { CardSubtype.Goblin }) { Owner = _bob, Controller = _bob };
+        _game.Place(_bob, oppGoblin);
 
         oppGoblin.GetPower().Should().Be(2,
             "'creatures YOU control' is controller-scoped (CR 109.5)");
@@ -184,7 +175,7 @@ public class AdaptiveAutomatonFactoryTests
         // Adaptive Automaton dies — LordStaticEffect.IsActive() short-circuits
         // when the source isn't on the battlefield (CR 613 — continuous
         // effects from a permanent stop applying when it leaves play).
-        auto.SetZone(ZoneType.Graveyard);
+        _game.Place(auto.Owner!, auto, ZoneType.Graveyard);
 
         goblin.GetPower().Should().Be(2, "buff lifts on LTB");
         goblin.GetToughness().Should().Be(2);

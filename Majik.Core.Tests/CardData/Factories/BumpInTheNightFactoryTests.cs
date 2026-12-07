@@ -14,6 +14,7 @@ using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -38,8 +39,9 @@ namespace Majik.Core.Tests.CardData.Factories;
 [Trait("Color", "B")]
 public class BumpInTheNightFactoryTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     // -----------------------------------------------------------------------
     // Identity + dispatch
@@ -48,7 +50,7 @@ public class BumpInTheNightFactoryTests
     [Fact]
     public void BumpInTheNight_Identity_SorceryAtB()
     {
-        var bump = BumpInTheNightFactory.Create(_alice);
+        var bump = (Sorcery)_game.Game.CreateCard(_alice, "Bump in the Night");
 
         bump.Name.Should().Be("Bump in the Night");
         bump.HasType(CardType.Sorcery).Should().BeTrue();
@@ -129,14 +131,13 @@ public class BumpInTheNightFactoryTests
     [Fact]
     public async Task BumpInTheNight_FlashbackCast_FullPath_OpponentLosesThree_ThenExiled()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var flow = new SpellCastFlow(stack, new ZoneService(bus), bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var flow = new SpellCastFlow(stack, _game.Services.Zones, bus);
 
         // Bump in the Night in Alice's graveyard.
-        var bump = BumpInTheNightFactory.Create(_alice);
-        bump.SetZone(ZoneType.Graveyard);
-        _alice.Zones.Graveyard.AddCard(bump);
+        var bump = (Sorcery)_game.Game.CreateCard(_alice, "Bump in the Night");
+        _game.Place(_alice, bump, ZoneType.Graveyard);
 
         var def = BumpInTheNightFactory.BuildSpellDefinition(resolver: x => x);
         var altCost = BumpInTheNightFactory.BuildFlashbackCost();

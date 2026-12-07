@@ -10,6 +10,7 @@ using Majik.Core.Players;
 using Majik.Core.Services;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -29,8 +30,9 @@ namespace Majik.Core.Tests.CardData.Factories;
 [Trait("Color", "C")]
 public class BojukaBogFactoryTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     // -----------------------------------------------------------------------
     // Identity + dispatch
@@ -39,7 +41,7 @@ public class BojukaBogFactoryTests
     [Fact]
     public void BojukaBog_Identity_LandWithNoSubtype()
     {
-        var bog = BojukaBogFactory.Create(_alice);
+        var bog = (Land)_game.Game.CreateCard(_alice, "Bojuka Bog");
 
         bog.Name.Should().Be("Bojuka Bog");
         bog.HasType(CardType.Land).Should().BeTrue();
@@ -66,9 +68,8 @@ public class BojukaBogFactoryTests
     {
         var (zones, _, triggers, rep) = BuildEngine();
 
-        var bog = BojukaBogFactory.Create(_alice, eventBus: null, triggers, rep);
-        bog.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(bog);
+        var bog = (Land)_game.Game.CreateCard(_alice, "Bojuka Bog");
+        _game.Place(_alice, bog, ZoneType.Hand);
         triggers.BindCard(bog);
 
         zones.MoveCardTo(bog, ZoneType.Battlefield, controller: _alice);
@@ -81,12 +82,11 @@ public class BojukaBogFactoryTests
     [Fact]
     public void BojukaBog_EntersUntapped_OnShapeOnlyPath()
     {
-        var bus = new EventBus();
-        var zones = new ZoneService(bus);
+        var bus = _game.Services.EventBus;
+        var zones = _game.Services.Zones;
 
         var bog = BojukaBogFactory.Create(_alice);
-        bog.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(bog);
+        _game.Place(_alice, bog, ZoneType.Hand);
 
         zones.MoveCardTo(bog, ZoneType.Battlefield, controller: _alice);
 
@@ -101,7 +101,7 @@ public class BojukaBogFactoryTests
     [Fact]
     public void BojukaBog_HasTapAddBlackManaAbility()
     {
-        var bog = BojukaBogFactory.Create(_alice);
+        var bog = (Land)_game.Game.CreateCard(_alice, "Bojuka Bog");
 
         var mana = bog.Abilities.OfType<ManaAbility>().Should().ContainSingle().Subject;
         mana.ManaGenerated.TotalValue.Should().Be(1,
@@ -129,13 +129,11 @@ public class BojukaBogFactoryTests
         foreach (var c in new ICard[] { goyf, bolt, swamp })
         {
             c.SetOwner(_bob);
-            _bob.Zones.Graveyard.AddCard(c);
-            c.SetZone(ZoneType.Graveyard);
+            _game.Place(_bob, c, ZoneType.Graveyard);
         }
 
-        var bog = BojukaBogFactory.Create(_alice, eventBus: null, triggers, rep);
-        bog.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(bog);
+        var bog = (Land)_game.Game.CreateCard(_alice, "Bojuka Bog");
+        _game.Place(_alice, bog, ZoneType.Hand);
         triggers.BindCard(bog);
 
         zones.MoveCardTo(bog, ZoneType.Battlefield, controller: _alice);
@@ -169,9 +167,8 @@ public class BojukaBogFactoryTests
     {
         var (zones, stack, triggers, rep) = BuildEngine();
 
-        var bog = BojukaBogFactory.Create(_alice, eventBus: null, triggers, rep);
-        bog.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(bog);
+        var bog = (Land)_game.Game.CreateCard(_alice, "Bojuka Bog");
+        _game.Place(_alice, bog, ZoneType.Hand);
         triggers.BindCard(bog);
 
         zones.MoveCardTo(bog, ZoneType.Battlefield, controller: _alice);
@@ -202,12 +199,10 @@ public class BojukaBogFactoryTests
         // Alice's own graveyard.
         var ponder = new Instant("Ponder", "{U}");
         ponder.SetOwner(_alice);
-        _alice.Zones.Graveyard.AddCard(ponder);
-        ponder.SetZone(ZoneType.Graveyard);
+        _game.Place(_alice, ponder, ZoneType.Graveyard);
 
-        var bog = BojukaBogFactory.Create(_alice, eventBus: null, triggers, rep);
-        bog.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(bog);
+        var bog = (Land)_game.Game.CreateCard(_alice, "Bojuka Bog");
+        _game.Place(_alice, bog, ZoneType.Hand);
         triggers.BindCard(bog);
 
         zones.MoveCardTo(bog, ZoneType.Battlefield, controller: _alice);
@@ -225,13 +220,13 @@ public class BojukaBogFactoryTests
     // Helpers
     // -----------------------------------------------------------------------
 
-    private static (ZoneService zones, Majik.Core.Stack.Stack stack, TriggerManager triggers, ReplacementBus replacements) BuildEngine()
+    private (ZoneService zones, Majik.Core.Stack.Stack stack, TriggerManager triggers, ReplacementBus replacements) BuildEngine()
     {
-        var bus = new EventBus();
-        var rep = new ReplacementBus();
-        var zones = new ZoneService(bus, rep);
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var rep = _game.Services.Replacements;
+        var zones = _game.Services.Zones;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
         return (zones, stack, triggers, rep);
     }
 }

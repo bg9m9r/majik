@@ -9,6 +9,7 @@ using Majik.Core.Players;
 using Majik.Core.Services;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -36,30 +37,20 @@ namespace Majik.Core.Tests.CardData.Factories;
 [Trait("Color", "C")]
 public class BannerOfKinshipFactoryTests
 {
-    private readonly EventBus _bus = new();
-    private readonly ReplacementBus _replacements = new();
-    private readonly ZoneService _zones;
-    private readonly ContinuousEffectsService _effects = new();
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
-
-    public BannerOfKinshipFactoryTests()
-    {
-        _zones = new ZoneService(_bus, _replacements);
-    }
+    private readonly TestGame _game = new();
+    private IEventBus _bus => _game.Services.EventBus;
+    private ReplacementBus _replacements => _game.Services.Replacements;
+    private ZoneService _zones => _game.Services.Zones;
+    private ContinuousEffectsService _effects => _game.Services.Effects;
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     private static System.Func<Player, CardSubtype> Choose(CardSubtype t) => _ => t;
 
     private Creature CreatureFor(Player owner, string name, CardSubtype subtype, int p = 2, int t = 2)
     {
-        var c = new Creature(name, "{1}{G}", p, t, subtypes: new[] { subtype })
-        {
-            Owner = owner,
-            Controller = owner,
-            ActiveEffects = _effects,
-        };
-        owner.Zones.Battlefield.AddCard(c);
-        c.SetZone(ZoneType.Battlefield);
+        var c = new Creature(name, "{1}{G}", p, t, subtypes: new[] { subtype }) { Owner = owner, Controller = owner };
+        _game.Place(owner, c);
         return c;
     }
 
@@ -70,9 +61,7 @@ public class BannerOfKinshipFactoryTests
     private Artifact ResolveBanner(CardSubtype chosen)
     {
         var banner = BannerOfKinshipFactory.Create(_alice, _replacements, _effects, Choose(chosen));
-        banner.ActiveEffects = _effects;
-        banner.SetZone(ZoneType.Stack);
-        _alice.Zones.Stack.AddCard(banner);
+        _game.Place(_alice, banner, ZoneType.Stack);
         _zones.MoveCard(banner, ZoneType.Stack, ZoneType.Battlefield, controller: _alice);
         return banner;
     }
@@ -84,7 +73,7 @@ public class BannerOfKinshipFactoryTests
     [Fact]
     public void BannerOfKinship_IsArtifact_AtCost5()
     {
-        var c = BannerOfKinshipFactory.Create(_alice);
+        var c = (Artifact)_game.Game.CreateCard(_alice, "Banner of Kinship");
 
         c.Name.Should().Be("Banner of Kinship");
         c.ManaCost.Should().Be("{5}");
@@ -214,7 +203,7 @@ public class BannerOfKinshipFactoryTests
 
         // CR 613 — the lord's continuous effect stops applying when its source
         // leaves the battlefield (LordStaticEffect.IsActive gate).
-        banner.SetZone(ZoneType.Graveyard);
+        _game.Place(banner.Owner!, banner, ZoneType.Graveyard);
 
         goblin.GetPower().Should().Be(2, "buff lifts on LTB");
         goblin.GetToughness().Should().Be(2);

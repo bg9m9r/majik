@@ -11,6 +11,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 using Creature = Majik.Core.Cards.Creature;
 
 namespace Majik.Core.Tests.CardData.Factories;
@@ -41,15 +42,16 @@ namespace Majik.Core.Tests.CardData.Factories;
 [Trait("Color", "M")]
 public class ArdentPleaFactoryTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
-    private static Creature MakeCreature(Player owner, string name = "Grizzly Bears")
+    private Creature MakeCreature(Player owner, string name = "Grizzly Bears")
     {
         var c = new Creature(name, "1G", 2, 2);
         c.SetOwner(owner);
         c.SetController(owner);
-        c.SetZone(ZoneType.Battlefield);
+        _game.Place(owner, c);
         return c;
     }
 
@@ -66,7 +68,7 @@ public class ArdentPleaFactoryTests
     [Fact]
     public void Identity_NameTypeCost()
     {
-        var card = ArdentPleaFactory.Create(_alice);
+        var card = (Enchantment)_game.Game.CreateCard(_alice, "Ardent Plea");
 
         card.Name.Should().Be("Ardent Plea");
         card.ManaCost.Should().Be("{1}{W}{U}");
@@ -80,7 +82,7 @@ public class ArdentPleaFactoryTests
     [Fact]
     public void HasExaltedKeywordMarker()
     {
-        var card = ArdentPleaFactory.Create(_alice);
+        var card = (Enchantment)_game.Game.CreateCard(_alice, "Ardent Plea");
 
         var exalted = card.Abilities.OfType<KeywordAbility>()
             .FirstOrDefault(k => k.Keyword == "Exalted");
@@ -91,7 +93,7 @@ public class ArdentPleaFactoryTests
     [Fact]
     public void HasTwoTriggeredAbilities_ExaltedAndCascade()
     {
-        var card = ArdentPleaFactory.Create(_alice);
+        var card = (Enchantment)_game.Game.CreateCard(_alice, "Ardent Plea");
 
         card.Abilities.OfType<TriggeredAbility>().Should().HaveCount(2,
             "Ardent Plea prints two triggered abilities — Exalted and Cascade.");
@@ -103,10 +105,9 @@ public class ArdentPleaFactoryTests
     public void Exalted_SoloAttacker_GetsPumped()
     {
         // CR 702.90 — attacker attacks alone; should get +1/+1 EOT.
-        var svc = new ContinuousEffectsService();
+        var svc = _game.Services.Effects;
 
         var attacker = MakeCreature(_alice, "Grizzly Bears");
-        attacker.ActiveEffects = svc;
 
         var attackers = new List<Creature> { attacker };
 
@@ -114,7 +115,7 @@ public class ArdentPleaFactoryTests
             _alice,
             triggers: null,
             attackingCreaturesSource: () => attackers);
-        card.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, card);
 
         var trigger = GetExaltedTrigger(card);
         trigger.IsTriggered(new CreatureAttacksEvent(attacker, _bob)).Should().BeTrue(
@@ -131,12 +132,10 @@ public class ArdentPleaFactoryTests
     public void Exalted_TwoAttackers_NoPump()
     {
         // CR 702.90b — "attacks alone" requires no other controlled attackers.
-        var svc = new ContinuousEffectsService();
+        var svc = _game.Services.Effects;
 
         var attacker1 = MakeCreature(_alice, "Bear Alpha");
         var attacker2 = MakeCreature(_alice, "Bear Beta");
-        attacker1.ActiveEffects = svc;
-        attacker2.ActiveEffects = svc;
 
         var attackers = new List<Creature> { attacker1, attacker2 };
 
@@ -144,7 +143,7 @@ public class ArdentPleaFactoryTests
             _alice,
             triggers: null,
             attackingCreaturesSource: () => attackers);
-        card.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, card);
 
         var trigger = GetExaltedTrigger(card);
         foreach (var e in trigger.Effects) e.Execute();
@@ -160,7 +159,7 @@ public class ArdentPleaFactoryTests
     {
         // Cascade fires while the cascading spell (an enchantment) is on the
         // stack — same posture as Violent Outburst / Crashing Footfalls.
-        var card = ArdentPleaFactory.Create(_alice);
+        var card = (Enchantment)_game.Game.CreateCard(_alice, "Ardent Plea");
         var trigger = GetCascadeTrigger(card);
 
         trigger.ActiveZones.Should().Contain(ZoneType.Stack);
@@ -171,14 +170,12 @@ public class ArdentPleaFactoryTests
     {
         // CR 702.85 — cascade is type-agnostic. Library: Plains (land,
         // bottomed) then Lightning Helix (MV 2, eligible — strictly < 3).
-        var plains = NamedCardFactory.Create("Plains", _alice);
+        var plains = _game.Game.CreateCard(_alice, "Plains");
         var helix = new Sorcery("Lightning Helix", "{R}{W}");
         helix.SetOwner(_alice);
 
-        _alice.Zones.Library.AddCard(plains);
-        plains.SetZone(ZoneType.Library);
-        _alice.Zones.Library.AddCard(helix);
-        helix.SetZone(ZoneType.Library);
+        _game.Place(_alice, plains, ZoneType.Library);
+        _game.Place(_alice, helix, ZoneType.Library);
 
         CascadeAction.CascadeResult? captured = null;
         var card = ArdentPleaFactory.Create(
@@ -203,7 +200,7 @@ public class ArdentPleaFactoryTests
     [Fact]
     public void CascadeTrigger_Condition_MatchesOnlyThisCardsSpellCastEvent()
     {
-        var card = ArdentPleaFactory.Create(_alice);
+        var card = (Enchantment)_game.Game.CreateCard(_alice, "Ardent Plea");
         var trigger = GetCascadeTrigger(card);
 
         var other = new Sorcery("Other Spell", "{R}");
@@ -221,7 +218,7 @@ public class ArdentPleaFactoryTests
     [Fact]
     public void CascadeDiscovery_DefaultProbeRecognizes_ArdentPlea()
     {
-        var card = ArdentPleaFactory.Create(_alice);
+        var card = (Enchantment)_game.Game.CreateCard(_alice, "Ardent Plea");
 
         CascadeAltCostProbe.DefaultIsCascadeCard(card).Should().BeTrue(
             "Ardent Plea is registered in the cascade ship list.");

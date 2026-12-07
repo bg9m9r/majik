@@ -11,6 +11,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -38,7 +39,8 @@ namespace Majik.Core.Tests.CardData.Factories;
 [Trait("Color", "G")]
 public class BoonSatyrFactoryTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     // -----------------------------------------------------------------------
     // Identity + dispatch
@@ -47,7 +49,7 @@ public class BoonSatyrFactoryTests
     [Fact]
     public void BoonSatyr_Identity()
     {
-        var c = BoonSatyrFactory.Create(_alice);
+        var c = (Creature)_game.Game.CreateCard(_alice, "Boon Satyr");
 
         c.Name.Should().Be("Boon Satyr");
         c.ManaCost.Should().Be("{1}{G}{G}");
@@ -61,7 +63,7 @@ public class BoonSatyrFactoryTests
     [Fact]
     public void NamedCardFactory_Dispatches_BoonSatyr()
     {
-        var card = NamedCardFactory.Create("Boon Satyr", _alice);
+        var card = _game.Game.CreateCard(_alice, "Boon Satyr");
 
         card.Should().BeOfType<Creature>();
         card.Name.Should().Be("Boon Satyr");
@@ -71,7 +73,7 @@ public class BoonSatyrFactoryTests
     [Fact]
     public void BoonSatyr_HasFlash()
     {
-        var c = BoonSatyrFactory.Create(_alice);
+        var c = (Creature)_game.Game.CreateCard(_alice, "Boon Satyr");
 
         c.Abilities.OfType<KeywordAbility>()
             .Should().ContainSingle(k => k.Keyword == "Flash");
@@ -84,8 +86,8 @@ public class BoonSatyrFactoryTests
     [Fact]
     public void Bestow_Boost_PumpsPlus4Plus2_WhileAttached()
     {
-        var effects = new ContinuousEffectsService();
-        var satyr = BoonSatyrFactory.Create(_alice, effects);
+        var effects = _game.Services.Effects;
+        var satyr = (Creature)_game.Game.CreateCard(_alice, "Boon Satyr");
         PlaceOnBattlefield(satyr, _alice);
 
         var bear = NewCreatureOnBattlefield("Bear");
@@ -99,8 +101,8 @@ public class BoonSatyrFactoryTests
     [Fact]
     public void Bestow_Boost_Inert_WhileUnattached()
     {
-        var effects = new ContinuousEffectsService();
-        var satyr = BoonSatyrFactory.Create(_alice, effects);
+        var effects = _game.Services.Effects;
+        var satyr = (Creature)_game.Game.CreateCard(_alice, "Boon Satyr");
         PlaceOnBattlefield(satyr, _alice);
 
         var bear = NewCreatureOnBattlefield("Bear");
@@ -120,8 +122,8 @@ public class BoonSatyrFactoryTests
     {
         // CR 702.103e — while attached as an Aura, the bestow card is NOT a
         // creature; it is only an Aura.
-        var effects = new ContinuousEffectsService();
-        var satyr = BoonSatyrFactory.Create(_alice, effects);
+        var effects = _game.Services.Effects;
+        var satyr = (Creature)_game.Game.CreateCard(_alice, "Boon Satyr");
         PlaceOnBattlefield(satyr, _alice);
 
         var bear = NewCreatureOnBattlefield("Bear");
@@ -139,8 +141,8 @@ public class BoonSatyrFactoryTests
     {
         // CR 702.103f — if a permanent with bestow stops being attached to a
         // permanent, it becomes a creature.
-        var effects = new ContinuousEffectsService();
-        var satyr = BoonSatyrFactory.Create(_alice, effects);
+        var effects = _game.Services.Effects;
+        var satyr = (Creature)_game.Game.CreateCard(_alice, "Boon Satyr");
         PlaceOnBattlefield(satyr, _alice);
 
         var bear = NewCreatureOnBattlefield("Bear");
@@ -161,8 +163,8 @@ public class BoonSatyrFactoryTests
     public void Bestow_IsACreature_WhenCastNormally()
     {
         // Cast normally (never attached) → it is a creature the whole time.
-        var effects = new ContinuousEffectsService();
-        var satyr = BoonSatyrFactory.Create(_alice, effects);
+        var effects = _game.Services.Effects;
+        var satyr = (Creature)_game.Game.CreateCard(_alice, "Boon Satyr");
         PlaceOnBattlefield(satyr, _alice);
 
         var chars = effects.Compute(satyr);
@@ -177,7 +179,7 @@ public class BoonSatyrFactoryTests
     [Fact]
     public void BuildBestowSpellDefinition_FiltersToCreatures()
     {
-        var satyr = BoonSatyrFactory.Create(_alice);
+        var satyr = (Creature)_game.Game.CreateCard(_alice, "Boon Satyr");
 
         var bear = NewCreatureOnBattlefield("Bear");
         var land = new Land("Forest");
@@ -198,8 +200,8 @@ public class BoonSatyrFactoryTests
     [Fact]
     public void BestowSpell_AttachesToChosenTarget_OnResolution()
     {
-        var effects = new ContinuousEffectsService();
-        var satyr = BoonSatyrFactory.Create(_alice, effects);
+        var effects = _game.Services.Effects;
+        var satyr = (Creature)_game.Game.CreateCard(_alice, "Boon Satyr");
         var bear = NewCreatureOnBattlefield("Bear");
 
         var def = BoonSatyrFactory.BuildBestowSpellDefinition(
@@ -231,14 +233,12 @@ public class BoonSatyrFactoryTests
         var c = new Creature(name, "{1}{G}", 2, 2);
         c.SetOwner(_alice);
         c.SetController(_alice);
-        _alice.Zones.Battlefield.AddCard(c);
-        c.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, c);
         return c;
     }
 
-    private static void PlaceOnBattlefield(Creature card, Player owner)
+    private void PlaceOnBattlefield(Creature card, Player owner)
     {
-        owner.Zones.Battlefield.AddCard(card);
-        card.SetZone(ZoneType.Battlefield);
+        _game.Place(owner, card);
     }
 }

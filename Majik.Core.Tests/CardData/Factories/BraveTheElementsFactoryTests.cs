@@ -12,6 +12,7 @@ using Majik.Core.Rules;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -39,8 +40,9 @@ namespace Majik.Core.Tests.CardData.Factories;
 [Trait("Color", "W")]
 public class BraveTheElementsFactoryTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     // -----------------------------------------------------------------------
     // Identity + dispatch
@@ -49,7 +51,7 @@ public class BraveTheElementsFactoryTests
     [Fact]
     public void Create_HasInstantShape_White_AtCostW()
     {
-        var card = BraveTheElementsFactory.Create(_alice);
+        var card = (Instant)_game.Game.CreateCard(_alice, "Brave the Elements");
 
         card.Name.Should().Be("Brave the Elements");
         card.ManaCost.Should().Be("{W}");
@@ -62,7 +64,7 @@ public class BraveTheElementsFactoryTests
     [Fact]
     public void NamedCardFactory_Dispatches_BraveTheElements()
     {
-        var card = NamedCardFactory.Create("Brave the Elements", _alice);
+        var card = _game.Game.CreateCard(_alice, "Brave the Elements");
 
         card.Name.Should().Be("Brave the Elements");
         card.HasType(CardType.Instant).Should().BeTrue(
@@ -171,16 +173,10 @@ public class BraveTheElementsFactoryTests
     // Helpers
     // -----------------------------------------------------------------------
 
-    private static Creature BuildCreature(string name, string manaCost, Player owner)
+    private Creature BuildCreature(string name, string manaCost, Player owner)
     {
-        var c = new Creature(name, manaCost, 2, 2)
-        {
-            Owner = owner,
-            Controller = owner,
-            ActiveEffects = new ContinuousEffectsService(),
-        };
-        c.SetZone(ZoneType.Battlefield);
-        owner.Zones.Battlefield.AddCard(c);
+        var c = new Creature(name, manaCost, 2, 2) { Owner = owner, Controller = owner };
+        _game.Place(owner, c);
         return c;
     }
 }

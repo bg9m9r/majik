@@ -12,6 +12,7 @@ using Majik.Core.Services;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -37,15 +38,16 @@ namespace Majik.Core.Tests.CardData.Factories;
 [Trait("Color", "B")]
 public class BlackbloomRogueFactoryTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
-    private static void FillGraveyard(Player owner, int count)
+    private void FillGraveyard(Player owner, int count)
     {
         for (var i = 0; i < count; i++)
         {
             var card = new Instant($"Filler {owner.Name} {i}", "{B}") { Owner = owner };
-            owner.Zones.Graveyard.AddCard(card);
+            _game.Place(owner, card, ZoneType.Graveyard);
         }
     }
 
@@ -56,7 +58,7 @@ public class BlackbloomRogueFactoryTests
     [Fact]
     public void BlackbloomRogue_Identity_CreatureHumanRogue_2_3_Black2B()
     {
-        var rogue = BlackbloomRogueFactory.Create(_alice);
+        var rogue = (Creature)_game.Game.CreateCard(_alice, "Blackbloom Rogue");
 
         rogue.Name.Should().Be("Blackbloom Rogue");
         rogue.HasType(CardType.Creature).Should().BeTrue();
@@ -75,7 +77,7 @@ public class BlackbloomRogueFactoryTests
     [Fact]
     public void BlackbloomRogue_NamedCardFactory_Dispatch_ProducesCreature()
     {
-        var card = NamedCardFactory.Create("Blackbloom Rogue", _alice);
+        var card = _game.Game.CreateCard(_alice, "Blackbloom Rogue");
 
         card.Should().BeOfType<Creature>();
         card.Name.Should().Be("Blackbloom Rogue");
@@ -84,7 +86,7 @@ public class BlackbloomRogueFactoryTests
     [Fact]
     public void BlackbloomRogue_HasMenace_KeywordMarker()
     {
-        var rogue = BlackbloomRogueFactory.Create(_alice);
+        var rogue = (Creature)_game.Game.CreateCard(_alice, "Blackbloom Rogue");
 
         // CR 702.111 — Menace present as a KeywordAbility marker, read by the
         // combat-keyword lookup.
@@ -96,7 +98,7 @@ public class BlackbloomRogueFactoryTests
     [Fact]
     public void BlackbloomRogue_HasMdfcState_WithCastableLandBackFace()
     {
-        var rogue = BlackbloomRogueFactory.Create(_alice);
+        var rogue = (Creature)_game.Game.CreateCard(_alice, "Blackbloom Rogue");
 
         // CR 712.3 — front-face card carries the castable back-face descriptor.
         rogue.MdfcState.Should().NotBeNull();
@@ -114,12 +116,11 @@ public class BlackbloomRogueFactoryTests
 
     private Creature NewRogueOnBattlefield(Func<IReadOnlyList<Player>> players)
     {
-        var effects = new ContinuousEffectsService();
-        var bus = new EventBus();
-        var zones = new ZoneService(bus);
+        var effects = _game.Services.Effects;
+        var bus = _game.Services.EventBus;
+        var zones = _game.Services.Zones;
         var c = BlackbloomRogueFactory.Create(_alice, players, effects, bus);
         zones.MoveCard(c, ZoneType.Library, ZoneType.Battlefield, _alice);
-        c.ActiveEffects = effects;
         return c;
     }
 
@@ -252,7 +253,7 @@ public class BlackbloomRogueFactoryTests
     [Fact]
     public void BlackbloomBog_EntersTapped_ViaReplacementBus()
     {
-        var bus = new ReplacementBus();
+        var bus = _game.Services.Replacements;
         var bog = BlackbloomBogFactory.Create(_alice, bus);
 
         // CR 614.1c — unconditional "this land enters tapped" replacement is

@@ -8,6 +8,7 @@ using Majik.Core.Players;
 using Majik.Core.Services;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 using Creature = Majik.Core.Cards.Creature;
 
 namespace Majik.Core.Tests.CardData.Factories;
@@ -34,23 +35,23 @@ namespace Majik.Core.Tests.CardData.Factories;
 [Trait("Color", "G")]
 public class AftermathAnalystFactoryTests
 {
-    private static void StackLibrary(Player owner, int count)
+    private readonly TestGame _game = new();
+
+    private void StackLibrary(Player owner, int count)
     {
         for (var i = 0; i < count; i++)
         {
             var c = new Creature($"Pile {i}", "{0}", 1, 1);
             c.SetOwner(owner);
-            owner.Zones.Library.AddCard(c);
-            c.SetZone(ZoneType.Library);
+            _game.Place(owner, c, ZoneType.Library);
         }
     }
 
-    private static Land MakeLandInGraveyard(Player owner, string name)
+    private Land MakeLandInGraveyard(Player owner, string name)
     {
         var land = new Land(name);
         land.SetOwner(owner);
-        owner.Zones.Graveyard.AddCard(land);
-        land.SetZone(ZoneType.Graveyard);
+        _game.Place(owner, land, ZoneType.Graveyard);
         return land;
     }
 
@@ -61,7 +62,8 @@ public class AftermathAnalystFactoryTests
     [Fact]
     public void AftermathAnalyst_Identity()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
+        // The factory's typed values are asserted; a game takes the printed ones (#4701).
         var c = AftermathAnalystFactory.Create(alice);
 
         c.Name.Should().Be("Aftermath Analyst");
@@ -82,17 +84,16 @@ public class AftermathAnalystFactoryTests
     [Fact]
     public void AftermathAnalyst_EntersBattlefield_MillsThree()
     {
-        var alice = new Player("Alice", 20);
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
-        var zones = new ZoneService(bus);
+        var alice = _game.Alice;
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
+        var zones = _game.Services.Zones;
 
         StackLibrary(alice, 10);
 
-        var c = AftermathAnalystFactory.Create(alice, triggers);
-        c.SetZone(ZoneType.Hand);
-        alice.Zones.Hand.AddCard(c);
+        var c = (Creature)_game.Game.CreateCard(alice, "Aftermath Analyst");
+        _game.Place(alice, c, ZoneType.Hand);
 
         zones.MoveCard(c, ZoneType.Hand, ZoneType.Battlefield, alice);
 
@@ -113,8 +114,8 @@ public class AftermathAnalystFactoryTests
     [Fact]
     public void AftermathAnalyst_SacAbility_CostsThreeGreenAndSacrificesSelf()
     {
-        var alice = new Player("Alice", 20);
-        var c = AftermathAnalystFactory.Create(alice);
+        var alice = _game.Alice;
+        var c = (Creature)_game.Game.CreateCard(alice, "Aftermath Analyst");
 
         var activated = c.Abilities.OfType<ActivatedAbility>().ToList();
         activated.Should().HaveCount(1, "Aftermath Analyst has exactly one activated ability");
@@ -136,9 +137,9 @@ public class AftermathAnalystFactoryTests
     [Fact]
     public void AftermathAnalyst_ReturnAllLands_ReturnsEveryLandTapped_LeavesNonlands()
     {
-        var alice = new Player("Alice", 20);
-        var bus = new EventBus();
-        var zones = new ZoneService(bus);
+        var alice = _game.Alice;
+        var bus = _game.Services.EventBus;
+        var zones = _game.Services.Zones;
         ZoneServiceRegistry.Set(alice, zones);
         try
         {
@@ -149,8 +150,7 @@ public class AftermathAnalystFactoryTests
 
             var spell = new Creature("Bog Witch", "{B}", 2, 2);
             spell.SetOwner(alice);
-            alice.Zones.Graveyard.AddCard(spell);
-            spell.SetZone(ZoneType.Graveyard);
+            _game.Place(alice, spell, ZoneType.Graveyard);
 
             AftermathAnalystFactory.ReturnAllLands(alice);
 

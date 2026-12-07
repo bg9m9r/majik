@@ -12,6 +12,7 @@ using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -36,8 +37,9 @@ namespace Majik.Core.Tests.CardData.Factories;
 [Trait("Color", "M")]
 public class AbueloAncestralEchoFactoryTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     // -----------------------------------------------------------------------
     // Identity
@@ -46,7 +48,7 @@ public class AbueloAncestralEchoFactoryTests
     [Fact]
     public void Abuelo_Identity()
     {
-        var c = AbueloAncestralEchoFactory.Create(_alice);
+        var c = (Creature)_game.Game.CreateCard(_alice, "Abuelo, Ancestral Echo");
 
         c.Name.Should().Be("Abuelo, Ancestral Echo");
         c.HasType(CardType.Creature).Should().BeTrue();
@@ -70,7 +72,7 @@ public class AbueloAncestralEchoFactoryTests
     [Fact]
     public void Abuelo_HasFlyingAndWard()
     {
-        var c = AbueloAncestralEchoFactory.Create(_alice);
+        var c = (Creature)_game.Game.CreateCard(_alice, "Abuelo, Ancestral Echo");
 
         var keywords = c.Abilities.OfType<KeywordAbility>().Select(k => k.Keyword).ToList();
         keywords.Should().Contain("Flying", "CR 702.9 — Abuelo has Flying");
@@ -84,7 +86,7 @@ public class AbueloAncestralEchoFactoryTests
     [Fact]
     public void Abuelo_ActivatedAbility_HasManaCostAndSingleTarget()
     {
-        var c = AbueloAncestralEchoFactory.Create(_alice);
+        var c = (Creature)_game.Game.CreateCard(_alice, "Abuelo, Ancestral Echo");
 
         var ability = c.Abilities.OfType<ActivatedAbility>().Single();
 
@@ -113,15 +115,14 @@ public class AbueloAncestralEchoFactoryTests
         var myEnchant = MakeBattlefield(new Enchantment("Pacifism", "{1}{W}"), _alice);
         var oppCreature = MakeBattlefield(new Creature("Bob's Bear", "{1}{G}", 2, 2), _bob);
 
-        var abuelo = AbueloAncestralEchoFactory.Create(_alice);
-        abuelo.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(abuelo);
+        var abuelo = (Creature)_game.Game.CreateCard(_alice, "Abuelo, Ancestral Echo");
+        _game.Place(_alice, abuelo);
 
         var ability = abuelo.Abilities.OfType<ActivatedAbility>().Single();
         var request = ability.TargetRequests.Single();
 
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, stack);
         var candidates = request.CandidateGatherer!(ctx).OfType<Permanent>().ToList();
 
@@ -142,7 +143,7 @@ public class AbueloAncestralEchoFactoryTests
     {
         var grizzly = MakeBattlefield(new Creature("Grizzly Bears", "{1}{G}", 2, 2), _alice);
 
-        var abuelo = AbueloAncestralEchoFactory.Create(_alice);
+        var abuelo = (Creature)_game.Game.CreateCard(_alice, "Abuelo, Ancestral Echo");
         var ability = abuelo.Abilities.OfType<ActivatedAbility>().Single();
         ability.SetChosenTargets(new IReadOnlyList<object>[] { new object[] { grizzly } });
 
@@ -158,19 +159,19 @@ public class AbueloAncestralEchoFactoryTests
     // -----------------------------------------------------------------------
 
     [Fact]
-    public void Abuelo_Blink_ReturnsToOwnersBattlefield_AtNextEndStep()
+    public async Task Abuelo_Blink_ReturnsToOwnersBattlefield_AtNextEndStep()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
 
         var grizzly = MakeBattlefield(new Creature("Grizzly Bears", "{1}{G}", 2, 2), _alice);
 
-        var abuelo = AbueloAncestralEchoFactory.Create(_alice, eventBus: bus, triggers: triggers);
+        var abuelo = (Creature)_game.Game.CreateCard(_alice, "Abuelo, Ancestral Echo");
         var ability = abuelo.Abilities.OfType<ActivatedAbility>().Single();
         ability.SetChosenTargets(new IReadOnlyList<object>[] { new object[] { grizzly } });
 
-        foreach (var effect in ability.Effects) effect.Execute();
+        await ability.ResolveAsync(_game.Script(_alice), _game.Context(_alice));
 
         grizzly.Zone.Should().Be(ZoneType.Exile, "exiled immediately on resolution");
 
@@ -193,8 +194,7 @@ public class AbueloAncestralEchoFactoryTests
     {
         perm.SetOwner(owner);
         perm.SetController(owner);
-        perm.SetZone(ZoneType.Battlefield);
-        owner.Zones.Battlefield.AddCard(perm);
+        _game.Place(owner, perm);
         return perm;
     }
 }

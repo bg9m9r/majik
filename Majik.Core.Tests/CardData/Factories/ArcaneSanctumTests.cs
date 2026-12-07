@@ -7,6 +7,7 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Effects;
 using Majik.Core.Players;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -38,12 +39,13 @@ namespace Majik.Core.Tests.CardData.Factories;
 [Trait("Color", "C")]
 public class ArcaneSanctumTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     [Fact]
     public void ArcaneSanctum_IsLand_WithCorrectName()
     {
-        var land = (Land)NamedCardFactory.Create("Arcane Sanctum", _alice);
+        var land = (Land)_game.Place(_alice, "Arcane Sanctum");
 
         land.Name.Should().Be("Arcane Sanctum");
         land.HasType(CardType.Land).Should().BeTrue();
@@ -56,7 +58,7 @@ public class ArcaneSanctumTests
     [Fact]
     public void ArcaneSanctum_HasThreeManaAbilities_ProducingWhiteBlueBlack()
     {
-        var land = (Land)NamedCardFactory.Create("Arcane Sanctum", _alice);
+        var land = (Land)_game.Game.CreateCard(_alice, "Arcane Sanctum");
         var manaAbilities = land.Abilities.OfType<ManaAbility>().ToList();
 
         manaAbilities.Should().HaveCount(3, "{T}: Add {W}, {U}, or {B}");
@@ -70,7 +72,7 @@ public class ArcaneSanctumTests
     {
         // Arcane Sanctum has no ETB life-gain or cycling — only the tapped
         // entry (handled by the binder) and the three mana abilities.
-        var land = (Land)NamedCardFactory.Create("Arcane Sanctum", _alice);
+        var land = (Land)_game.Game.CreateCard(_alice, "Arcane Sanctum");
 
         land.Abilities.OfType<TriggeredAbility>().Should().BeEmpty();
         land.Abilities.OfType<ActivatedAbility>().Should().BeEmpty();
@@ -81,8 +83,8 @@ public class ArcaneSanctumTests
     {
         // CR 614.1c — unconditional "This land enters tapped." The two-arg
         // path registers the replacement on the supplied bus; build succeeds.
-        var replacements = new ReplacementBus();
-        var land = ArcaneSanctumFactory.Create(_alice, replacements);
+        var replacements = _game.Services.Replacements;
+        var land = (Land)_game.Game.CreateCard(_alice, "Arcane Sanctum");
 
         land.Should().NotBeNull();
         land.Name.Should().Be("Arcane Sanctum");

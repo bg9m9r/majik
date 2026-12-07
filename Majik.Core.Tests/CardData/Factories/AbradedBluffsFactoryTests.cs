@@ -10,6 +10,7 @@ using Majik.Core.Players;
 using Majik.Core.Services;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -40,8 +41,9 @@ namespace Majik.Core.Tests.CardData.Factories;
 [Trait("Color", "C")]
 public class AbradedBluffsFactoryTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     // -----------------------------------------------------------------------
     // Identity + dispatch
@@ -50,7 +52,7 @@ public class AbradedBluffsFactoryTests
     [Fact]
     public void AbradedBluffs_Identity_LandWithDesertSubtype()
     {
-        var land = AbradedBluffsFactory.Create(_alice);
+        var land = (Land)_game.Place(_alice, "Abraded Bluffs");
 
         land.Name.Should().Be("Abraded Bluffs");
         land.HasType(CardType.Land).Should().BeTrue();
@@ -71,7 +73,7 @@ public class AbradedBluffsFactoryTests
     [Fact]
     public void AbradedBluffs_HasManaAbility_ForRed()
     {
-        var land = AbradedBluffsFactory.Create(_alice);
+        var land = (Land)_game.Game.CreateCard(_alice, "Abraded Bluffs");
 
         land.Abilities.OfType<ManaAbility>()
             .Should().ContainSingle(m => m.ManaGenerated.Red == 1 && m.ManaGenerated.White == 0);
@@ -80,7 +82,7 @@ public class AbradedBluffsFactoryTests
     [Fact]
     public void AbradedBluffs_HasManaAbility_ForWhite()
     {
-        var land = AbradedBluffsFactory.Create(_alice);
+        var land = (Land)_game.Game.CreateCard(_alice, "Abraded Bluffs");
 
         land.Abilities.OfType<ManaAbility>()
             .Should().ContainSingle(m => m.ManaGenerated.White == 1 && m.ManaGenerated.Red == 0);
@@ -102,10 +104,9 @@ public class AbradedBluffsFactoryTests
     {
         var (zones, _, triggers, rep) = BuildEngine();
 
-        var land = AbradedBluffsFactory.Create(_alice, triggers);
+        var land = (Land)_game.Game.CreateCard(_alice, "Abraded Bluffs");
         rep.Register(new EntersTappedReplacement(land));
-        land.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(land);
+        _game.Place(_alice, land, ZoneType.Hand);
         triggers.BindCard(land);
 
         zones.MoveCardTo(land, ZoneType.Battlefield, controller: _alice);
@@ -117,12 +118,11 @@ public class AbradedBluffsFactoryTests
     [Fact]
     public void AbradedBluffs_EntersUntapped_OnShapeOnlyPath()
     {
-        var bus = new EventBus();
-        var zones = new ZoneService(bus);
+        var bus = _game.Services.EventBus;
+        var zones = _game.Services.Zones;
 
         var land = AbradedBluffsFactory.Create(_alice);
-        land.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(land);
+        _game.Place(_alice, land, ZoneType.Hand);
 
         zones.MoveCardTo(land, ZoneType.Battlefield, controller: _alice);
 
@@ -137,7 +137,7 @@ public class AbradedBluffsFactoryTests
     [Fact]
     public void AbradedBluffs_EtbTrigger_IsBattlefieldActive()
     {
-        var land = AbradedBluffsFactory.Create(_alice);
+        var land = (Land)_game.Game.CreateCard(_alice, "Abraded Bluffs");
         var trigger = land.Abilities.OfType<TriggeredAbility>().Single();
 
         trigger.ActiveZones.Should().Contain(ZoneType.Battlefield);
@@ -154,9 +154,8 @@ public class AbradedBluffsFactoryTests
     {
         var (zones, stack, triggers, _) = BuildEngine();
 
-        var land = AbradedBluffsFactory.Create(_alice, triggers);
-        land.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(land);
+        var land = (Land)_game.Game.CreateCard(_alice, "Abraded Bluffs");
+        _game.Place(_alice, land, ZoneType.Hand);
         triggers.BindCard(land);
 
         var bobLifeBefore = _bob.LifeTotal;
@@ -188,9 +187,8 @@ public class AbradedBluffsFactoryTests
     {
         var (zones, stack, triggers, _) = BuildEngine();
 
-        var land = AbradedBluffsFactory.Create(_alice, triggers);
-        land.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(land);
+        var land = (Land)_game.Game.CreateCard(_alice, "Abraded Bluffs");
+        _game.Place(_alice, land, ZoneType.Hand);
         triggers.BindCard(land);
 
         var aliceLifeBefore = _alice.LifeTotal;
@@ -213,13 +211,13 @@ public class AbradedBluffsFactoryTests
     // Helpers
     // -----------------------------------------------------------------------
 
-    private static (ZoneService zones, Majik.Core.Stack.Stack stack, TriggerManager triggers, ReplacementBus replacements) BuildEngine()
+    private (ZoneService zones, Majik.Core.Stack.Stack stack, TriggerManager triggers, ReplacementBus replacements) BuildEngine()
     {
-        var bus = new EventBus();
-        var rep = new ReplacementBus();
-        var zones = new ZoneService(bus, rep);
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var rep = _game.Services.Replacements;
+        var zones = _game.Services.Zones;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
         return (zones, stack, triggers, rep);
     }
 }

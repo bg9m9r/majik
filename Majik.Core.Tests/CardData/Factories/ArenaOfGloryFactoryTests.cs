@@ -17,6 +17,7 @@ using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -47,7 +48,8 @@ namespace Majik.Core.Tests.CardData.Factories;
 [Trait("Color", "C")]
 public class ArenaOfGloryFactoryTests : IDisposable
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     public void Dispose() => UntapStepRestrictions.Clear();
 
@@ -66,21 +68,21 @@ public class ArenaOfGloryFactoryTests : IDisposable
     [Fact]
     public void ArenaOfGlory_IsLand()
     {
-        var land = ArenaOfGloryFactory.Create(_alice);
+        var land = (Land)_game.Game.CreateCard(_alice, "Arena of Glory");
         land.HasType(CardType.Land).Should().BeTrue();
     }
 
     [Fact]
     public void ArenaOfGlory_NameIsCorrect()
     {
-        var land = ArenaOfGloryFactory.Create(_alice);
+        var land = (Land)_game.Game.CreateCard(_alice, "Arena of Glory");
         land.Name.Should().Be("Arena of Glory");
     }
 
     [Fact]
     public void ArenaOfGlory_OwnerAndControllerAreSet()
     {
-        var land = ArenaOfGloryFactory.Create(_alice);
+        var land = (Land)_game.Game.CreateCard(_alice, "Arena of Glory");
         land.Owner.Should().BeSameAs(_alice);
         land.Controller.Should().BeSameAs(_alice);
     }
@@ -88,14 +90,14 @@ public class ArenaOfGloryFactoryTests : IDisposable
     [Fact]
     public void ArenaOfGlory_IsNotLegendary()
     {
-        var land = ArenaOfGloryFactory.Create(_alice);
+        var land = (Land)_game.Game.CreateCard(_alice, "Arena of Glory");
         land.HasSupertype(CardSupertype.Legendary).Should().BeFalse();
     }
 
     [Fact]
     public void ArenaOfGlory_NamedCardFactory_ResolvesShape()
     {
-        var card = NamedCardFactory.Create("Arena of Glory", _alice);
+        var card = _game.Game.CreateCard(_alice, "Arena of Glory");
 
         card.Should().NotBeNull();
         card!.Name.Should().Be("Arena of Glory");
@@ -111,9 +113,9 @@ public class ArenaOfGloryFactoryTests : IDisposable
     [Fact]
     public void ArenaOfGlory_EntersTapped_WhenNoMountainControlled()
     {
-        var bus = new ReplacementBus();
-        var alice = new Player("Alice", 20);
-        var land = ArenaOfGloryFactory.Create(alice, replacements: bus);
+        var bus = _game.Services.Replacements;
+        var alice = _game.Alice;
+        var land = (Land)_game.Game.CreateCard(alice, "Arena of Glory");
 
         var intent = new ZoneMoveIntent(
             Card: land,
@@ -130,13 +132,12 @@ public class ArenaOfGloryFactoryTests : IDisposable
     [Fact]
     public void ArenaOfGlory_EntersUntapped_WhenControllerHasMountain()
     {
-        var bus = new ReplacementBus();
-        var alice = new Player("Alice", 20);
-        var mountain = (Land)NamedCardFactory.Create("Mountain", alice);
-        alice.Zones.Battlefield.AddCard(mountain);
-        mountain.SetZone(ZoneType.Battlefield);
+        var bus = _game.Services.Replacements;
+        var alice = _game.Alice;
+        var mountain = (Land)_game.Game.CreateCard(alice, "Mountain");
+        _game.Place(alice, mountain);
 
-        var land = ArenaOfGloryFactory.Create(alice, replacements: bus);
+        var land = (Land)_game.Game.CreateCard(alice, "Arena of Glory");
 
         var intent = new ZoneMoveIntent(
             Card: land,
@@ -153,14 +154,13 @@ public class ArenaOfGloryFactoryTests : IDisposable
     [Fact]
     public void ArenaOfGlory_EntersTapped_WhenOnlyOpponentHasMountain()
     {
-        var bus = new ReplacementBus();
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
-        var mountain = (Land)NamedCardFactory.Create("Mountain", bob);
-        bob.Zones.Battlefield.AddCard(mountain);
-        mountain.SetZone(ZoneType.Battlefield);
+        var bus = _game.Services.Replacements;
+        var alice = _game.Alice;
+        var bob = _game.Bob;
+        var mountain = (Land)_game.Game.CreateCard(bob, "Mountain");
+        _game.Place(bob, mountain);
 
-        var land = ArenaOfGloryFactory.Create(alice, replacements: bus);
+        var land = (Land)_game.Game.CreateCard(alice, "Arena of Glory");
 
         var intent = new ZoneMoveIntent(
             Card: land,
@@ -180,7 +180,7 @@ public class ArenaOfGloryFactoryTests : IDisposable
     [Fact]
     public void ArenaOfGlory_HasSimpleRedTapAbility()
     {
-        var land = ArenaOfGloryFactory.Create(_alice);
+        var land = (Land)_game.Game.CreateCard(_alice, "Arena of Glory");
         var tap = SimpleRedTap(land);
         tap.ManaGenerated.Red.Should().Be(1);
         tap.ManaGenerated.TotalValue.Should().Be(1);
@@ -189,8 +189,8 @@ public class ArenaOfGloryFactoryTests : IDisposable
     [Fact]
     public void ArenaOfGlory_SimpleRedTap_TapsLandAndAddsRed()
     {
-        var alice = new Player("Alice", 20);
-        var land = ArenaOfGloryFactory.Create(alice);
+        var alice = _game.Alice;
+        var land = (Land)_game.Game.CreateCard(alice, "Arena of Glory");
         var produced = SimpleRedTap(land).Activate();
 
         produced.Red.Should().Be(1);
@@ -204,15 +204,15 @@ public class ArenaOfGloryFactoryTests : IDisposable
     [Fact]
     public void ArenaOfGlory_ExertAbility_ProducesDoubleRed()
     {
-        var land = ArenaOfGloryFactory.Create(_alice);
+        var land = (Land)_game.Game.CreateCard(_alice, "Arena of Glory");
         ExertDoubleRed(land).ManaGenerated.Red.Should().Be(2);
     }
 
     [Fact]
     public void ArenaOfGlory_ExertAbility_CannotActivateWithoutRedInPool()
     {
-        var alice = new Player("Alice", 20);
-        var land = ArenaOfGloryFactory.Create(alice);
+        var alice = _game.Alice;
+        var land = (Land)_game.Game.CreateCard(alice, "Arena of Glory");
 
         ExertDoubleRed(land).CanActivate().Should().BeFalse(
             "the {R} portion of the cost must be in the pool to activate");
@@ -221,9 +221,9 @@ public class ArenaOfGloryFactoryTests : IDisposable
     [Fact]
     public void ArenaOfGlory_ExertAbility_CannotActivateWhenTapped()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         alice.AddManaToPool(ManaCost.Parse("R"));
-        var land = ArenaOfGloryFactory.Create(alice);
+        var land = (Land)_game.Game.CreateCard(alice, "Arena of Glory");
         land.Tap();
 
         ExertDoubleRed(land).CanActivate().Should().BeFalse(
@@ -233,9 +233,9 @@ public class ArenaOfGloryFactoryTests : IDisposable
     [Fact]
     public void ArenaOfGlory_ExertAbility_PaysRedAndTapsAndAddsDoubleRed()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         alice.AddManaToPool(ManaCost.Parse("R"));
-        var land = ArenaOfGloryFactory.Create(alice);
+        var land = (Land)_game.Game.CreateCard(alice, "Arena of Glory");
         var activator = new ManaAbilityActivator();
 
         var produced = activator.ActivateManaAbility(ExertDoubleRed(land), alice);
@@ -250,9 +250,9 @@ public class ArenaOfGloryFactoryTests : IDisposable
     [Fact]
     public void ArenaOfGlory_ExertAbility_MarksLandDoesNotUntapNextUntapStep()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         alice.AddManaToPool(ManaCost.Parse("R"));
-        var land = ArenaOfGloryFactory.Create(alice);
+        var land = (Land)_game.Game.CreateCard(alice, "Arena of Glory");
 
         UntapStepRestrictions.ShouldSkipUntap(land, alice).Should().BeFalse(
             "no exert yet");
@@ -266,10 +266,10 @@ public class ArenaOfGloryFactoryTests : IDisposable
     [Fact]
     public void ArenaOfGlory_ExertCleanup_RemovesSkipAfterNextUntapStep()
     {
-        var bus = new EventBus();
-        var alice = new Player("Alice", 20);
+        var bus = _game.Services.EventBus;
+        var alice = _game.Alice;
         alice.AddManaToPool(ManaCost.Parse("R"));
-        var land = ArenaOfGloryFactory.Create(alice, eventBus: bus, replacements: null);
+        var land = (Land)_game.Game.CreateCard(alice, "Arena of Glory");
 
         ExertDoubleRed(land).Activate();
         UntapStepRestrictions.ShouldSkipUntap(land, alice).Should().BeTrue();
@@ -289,9 +289,9 @@ public class ArenaOfGloryFactoryTests : IDisposable
     [Fact]
     public void ArenaOfGlory_ExertActivation_TagsManaWithSlotProvenance()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         alice.AddManaToPool(ManaCost.Parse("R"));
-        var land = ArenaOfGloryFactory.Create(alice);
+        var land = (Land)_game.Game.CreateCard(alice, "Arena of Glory");
         var exert = ExertDoubleRed(land);
 
         alice.ManaProvenance.Should().BeEmpty();
@@ -309,16 +309,17 @@ public class ArenaOfGloryFactoryTests : IDisposable
     [Fact]
     public void ArenaOfGlory_CreatureSpellPaidWithExertMana_GainsHaste()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         alice.AddManaToPool(ManaCost.Parse("R"));
-        var land = ArenaOfGloryFactory.Create(alice);
+        var land = (Land)_game.Game.CreateCard(alice, "Arena of Glory");
 
         // Exert: produces {R}{R} provenance-tagged for haste.
         new ManaAbilityActivator().ActivateManaAbility(ExertDoubleRed(land), alice);
 
         // Pay {R} for a creature spell from the exert-tagged floating pool —
         // the realistic flow the engine drives in TurnDriver.DispatchCast.
-        var goblin = new Creature("Goblin", "R", 1, 1) { Owner = alice, Zone = ZoneType.Hand };
+        var goblin = new Creature("Goblin", "R", 1, 1) { Owner = alice, ActiveEffects = _game.Services.Effects };
+        _game.Place(alice, goblin, ZoneType.Hand);
         var resolver = new ManaPaymentResolver();
         resolver.Pay(alice, ManaCost.Parse("R"), ManaPayment.Empty, spentOn: goblin, out _, out _)
             .Should().BeTrue();
@@ -331,12 +332,13 @@ CombatAbilities.HasHaste(goblin).Should().BeTrue(
     [Fact]
     public void ArenaOfGlory_NoncreatureSpellPaidWithExertMana_GetsNoHaste()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         alice.AddManaToPool(ManaCost.Parse("R"));
-        var land = ArenaOfGloryFactory.Create(alice);
+        var land = (Land)_game.Game.CreateCard(alice, "Arena of Glory");
         new ManaAbilityActivator().ActivateManaAbility(ExertDoubleRed(land), alice);
 
-        var bolt = new Instant("Bolt", "R") { Owner = alice, Zone = ZoneType.Hand };
+        var bolt = new Instant("Bolt", "R") { Owner = alice };
+        _game.Place(alice, bolt, ZoneType.Hand);
         var resolver = new ManaPaymentResolver();
         resolver.Pay(alice, ManaCost.Parse("R"), ManaPayment.Empty, spentOn: bolt, out _, out _)
             .Should().BeTrue();
@@ -350,11 +352,12 @@ CombatAbilities.HasHaste(goblin).Should().BeTrue(
     [Fact]
     public void ArenaOfGlory_CreatureSpellWithoutExertMana_GetsNoHaste()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         // No exert — just plain (untagged) red mana in the pool.
         alice.AddManaToPool(ManaCost.Parse("RR"));
 
-        var goblin = new Creature("Goblin", "R", 1, 1) { Owner = alice, Zone = ZoneType.Hand };
+        var goblin = new Creature("Goblin", "R", 1, 1) { Owner = alice, ActiveEffects = _game.Services.Effects };
+        _game.Place(alice, goblin, ZoneType.Hand);
         var resolver = new ManaPaymentResolver();
         resolver.Pay(alice, ManaCost.Parse("R"), ManaPayment.Empty, spentOn: goblin, out _, out _)
             .Should().BeTrue();
@@ -372,26 +375,28 @@ CombatAbilities.HasHaste(goblin).Should().BeFalse(
         // actually paid for. With slot-level provenance, the exert {R}{R} that
         // fully pays creature1 leaves NO tagged mana for a later creature2 paid
         // with fresh untapped lands.
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         alice.AddManaToPool(ManaCost.Parse("R"));
-        var land = ArenaOfGloryFactory.Create(alice);
+        var land = (Land)_game.Game.CreateCard(alice, "Arena of Glory");
         new ManaAbilityActivator().ActivateManaAbility(ExertDoubleRed(land), alice);
 
         var resolver = new ManaPaymentResolver();
 
         // creature1 spends both exert {R}{R}.
-        var creature1 = new Creature("First", "RR", 2, 2) { Owner = alice, Zone = ZoneType.Hand };
+        var creature1 = new Creature("First", "RR", 2, 2) { Owner = alice, ActiveEffects = _game.Services.Effects };
+        _game.Place(alice, creature1, ZoneType.Hand);
         resolver.Pay(alice, ManaCost.Parse("RR"), ManaPayment.Empty, spentOn: creature1, out _, out _)
             .Should().BeTrue();
         Resolve(creature1);
 CombatAbilities.HasHaste(creature1).Should().BeTrue("creature1 was paid with the exert mana");
 
         // creature2 is paid with fresh (untagged) mountains — no exert mana left.
-        var m1 = NamedCardFactory.Create("Mountain", alice);
-        var m2 = NamedCardFactory.Create("Mountain", alice);
-        m1.SetZone(ZoneType.Battlefield);
-        m2.SetZone(ZoneType.Battlefield);
-        var creature2 = new Creature("Second", "RR", 2, 2) { Owner = alice, Zone = ZoneType.Hand };
+        var m1 = _game.Game.CreateCard(alice, "Mountain");
+        var m2 = _game.Game.CreateCard(alice, "Mountain");
+        _game.Place(alice, m1);
+        _game.Place(alice, m2);
+        var creature2 = new Creature("Second", "RR", 2, 2) { Owner = alice, ActiveEffects = _game.Services.Effects };
+        _game.Place(alice, creature2, ZoneType.Hand);
         resolver.Pay(alice, ManaCost.Parse("RR"),
             new ManaPayment(new ICard[] { m1, m2 }), spentOn: creature2, out _, out _)
             .Should().BeTrue();
@@ -407,8 +412,8 @@ CombatAbilities.HasHaste(creature2).Should().BeFalse(
         // Mana from source A (tagged with a reaction) spent on a spell fires
         // the reaction; mana from source B (untagged) spent on the same spell
         // does not. Strict per-source provenance.
-        var alice = new Player("Alice", 20);
-        var land = ArenaOfGloryFactory.Create(alice);
+        var alice = _game.Alice;
+        var land = (Land)_game.Game.CreateCard(alice, "Arena of Glory");
         alice.AddManaToPool(ManaCost.Parse("R")); // for the exert's {R} cost
         new ManaAbilityActivator().ActivateManaAbility(ExertDoubleRed(land), alice);
         // Now pool = {R}{R} both tagged by the exert (source A).
@@ -420,7 +425,8 @@ CombatAbilities.HasHaste(creature2).Should().BeFalse(
 
         // Spend exactly {R} on a creature — FIFO consumes one source-A slot,
         // firing its haste reaction.
-        var goblin = new Creature("Goblin", "R", 1, 1) { Owner = alice, Zone = ZoneType.Hand };
+        var goblin = new Creature("Goblin", "R", 1, 1) { Owner = alice, ActiveEffects = _game.Services.Effects };
+        _game.Place(alice, goblin, ZoneType.Hand);
         var resolver = new ManaPaymentResolver();
         resolver.Pay(alice, ManaCost.Parse("R"), ManaPayment.Empty, spentOn: goblin, out _, out _)
             .Should().BeTrue();
@@ -435,9 +441,9 @@ CombatAbilities.HasHaste(goblin).Should().BeTrue(
     [Fact]
     public void Player_EmptyManaPool_ClearsSlotProvenance()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         alice.AddManaToPool(ManaCost.Parse("R"));
-        var land = ArenaOfGloryFactory.Create(alice);
+        var land = (Land)_game.Game.CreateCard(alice, "Arena of Glory");
         new ManaAbilityActivator().ActivateManaAbility(ExertDoubleRed(land), alice);
         alice.ManaProvenance.Should().HaveCount(2);
 
@@ -449,9 +455,9 @@ CombatAbilities.HasHaste(goblin).Should().BeTrue(
 
     /// <summary>The spell resolves: the haste applies to the permanent the
     /// creature spell becomes (CR 611.2, 400.7), via the stack.</summary>
-    private static void Resolve(Creature spell)
+    private void Resolve(Creature spell)
     {
-        spell.Zone = ZoneType.Stack;
-        spell.Zone = ZoneType.Battlefield;
+        _game.Services.Zones.MoveCard(spell, ZoneType.Hand, ZoneType.Stack, spell.Owner!);
+        _game.Services.Zones.MoveCard(spell, ZoneType.Stack, ZoneType.Battlefield, spell.Owner!);
     }
 }

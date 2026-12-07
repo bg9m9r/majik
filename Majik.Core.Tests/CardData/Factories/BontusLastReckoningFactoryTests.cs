@@ -10,6 +10,7 @@ using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 using Land = Majik.Core.Cards.Land;
 
 namespace Majik.Core.Tests.CardData.Factories;
@@ -36,9 +37,10 @@ namespace Majik.Core.Tests.CardData.Factories;
 [Trait("Color", "B")]
 public class BontusLastReckoningFactoryTests : IDisposable
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
-    private readonly EventBus _bus = new();
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
+    private IEventBus _bus => _game.Services.EventBus;
 
     public void Dispose() => UntapStepRestrictions.Clear();
 
@@ -49,7 +51,7 @@ public class BontusLastReckoningFactoryTests : IDisposable
     [Fact]
     public void BontusLastReckoning_Identity()
     {
-        var card = BontusLastReckoningFactory.Create(_alice);
+        var card = (Sorcery)_game.Game.CreateCard(_alice, "Bontu's Last Reckoning");
 
         card.Name.Should().Be("Bontu's Last Reckoning");
         card.HasType(CardType.Sorcery).Should().BeTrue();
@@ -112,8 +114,7 @@ public class BontusLastReckoningFactoryTests : IDisposable
         var myArtifact = new Artifact("Mox", "{0}");
         myArtifact.SetOwner(_alice);
         myArtifact.SetController(_alice);
-        myArtifact.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(myArtifact);
+        _game.Place(_alice, myArtifact);
 
         var effects = BontusLastReckoningFactory.BuildResolveEffect(
             _alice, new[] { _alice, _bob }, eventBus: null);
@@ -165,23 +166,21 @@ public class BontusLastReckoningFactoryTests : IDisposable
     // Helpers
     // -----------------------------------------------------------------------
 
-    private static Creature NewCreature(Player owner, string name)
+    private Creature NewCreature(Player owner, string name)
     {
         var c = new Creature(name, "{1}{G}", 2, 2);
         c.SetOwner(owner);
         c.SetController(owner);
-        c.SetZone(ZoneType.Battlefield);
-        owner.Zones.Battlefield.AddCard(c);
+        _game.Place(owner, c);
         return c;
     }
 
-    private static Land NewLand(Player owner)
+    private Land NewLand(Player owner)
     {
         var land = new Land("Swamp", new[] { CardSupertype.Basic }, new[] { CardSubtype.Swamp });
         land.SetOwner(owner);
         land.SetController(owner);
-        land.SetZone(ZoneType.Battlefield);
-        owner.Zones.Battlefield.AddCard(land);
+        _game.Place(owner, land);
         return land;
     }
 }

@@ -10,6 +10,7 @@ using Majik.Core.Players;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -33,7 +34,8 @@ namespace Majik.Core.Tests.CardData.Factories;
 [Trait("Color", "C")]
 public class AgnaQelaFactoryTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     // -----------------------------------------------------------------------
     // Helpers
@@ -41,9 +43,8 @@ public class AgnaQelaFactoryTests
 
     private Land PlaceOnBattlefield()
     {
-        var land = AgnaQelaFactory.Create(_alice);
-        land.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(land);
+        var land = (Land)_game.Game.CreateCard(_alice, "Agna Qel'a");
+        _game.Place(_alice, land);
         return land;
     }
 
@@ -55,8 +56,7 @@ public class AgnaQelaFactoryTests
             subtypes: new[] { CardSubtype.Island });
         island.SetOwner(controller);
         island.SetController(controller);
-        island.SetZone(ZoneType.Battlefield);
-        controller.Zones.Battlefield.AddCard(island);
+        _game.Place(controller, island);
         return island;
     }
 
@@ -68,8 +68,7 @@ public class AgnaQelaFactoryTests
             subtypes: new[] { CardSubtype.Plains });
         plains.SetOwner(controller);
         plains.SetController(controller);
-        plains.SetZone(ZoneType.Battlefield);
-        controller.Zones.Battlefield.AddCard(plains);
+        _game.Place(controller, plains);
         return plains;
     }
 
@@ -92,7 +91,7 @@ public class AgnaQelaFactoryTests
     [Fact]
     public void AgnaQela_IsLand_WithCorrectName()
     {
-        var land = AgnaQelaFactory.Create(_alice);
+        var land = (Land)_game.Game.CreateCard(_alice, "Agna Qel'a");
 
         land.Should().BeOfType<Land>();
         land.HasType(CardType.Land).Should().BeTrue();
@@ -104,7 +103,7 @@ public class AgnaQelaFactoryTests
     [Fact]
     public void AgnaQela_IsNotBasic_NotLegendary()
     {
-        var land = AgnaQelaFactory.Create(_alice);
+        var land = (Land)_game.Game.CreateCard(_alice, "Agna Qel'a");
 
         land.HasSupertype(CardSupertype.Basic).Should().BeFalse(
             "Agna Qel'a is a nonbasic land");
@@ -121,7 +120,7 @@ public class AgnaQelaFactoryTests
     [Fact]
     public void AgnaQela_HasExactlyOneManaAbility_ProducingBlue()
     {
-        var land = AgnaQelaFactory.Create(_alice);
+        var land = (Land)_game.Game.CreateCard(_alice, "Agna Qel'a");
 
         var manaAbilities = land.Abilities.OfType<ManaAbility>().ToList();
         manaAbilities.Should().HaveCount(1, "exactly one basic mana ability: {T}: Add {U}");
@@ -140,7 +139,7 @@ public class AgnaQelaFactoryTests
     [Fact]
     public void AgnaQela_HasExactlyOneActivatedAbility_WithCorrectCosts()
     {
-        var land = AgnaQelaFactory.Create(_alice);
+        var land = (Land)_game.Game.CreateCard(_alice, "Agna Qel'a");
 
         var activated = land.Abilities.OfType<ActivatedAbility>().ToList();
         activated.Should().HaveCount(1,
@@ -160,13 +159,11 @@ public class AgnaQelaFactoryTests
 
         // Seed library with one card to draw.
         var libTop = MakeLibraryCard(_alice, "Top of Library");
-        _alice.Zones.Library.AddCard(libTop);
-        libTop.SetZone(ZoneType.Library);
+        _game.Place(_alice, libTop, ZoneType.Library);
 
         // Seed hand with one card to discard.
         var handCard = MakeHandCard(_alice, "Hand Card");
-        _alice.Zones.Hand.AddCard(handCard);
-        handCard.SetZone(ZoneType.Hand);
+        _game.Place(_alice, handCard, ZoneType.Hand);
 
         var ability = land.Abilities.OfType<ActivatedAbility>().Single();
 
@@ -194,8 +191,7 @@ public class AgnaQelaFactoryTests
         var land = PlaceOnBattlefield();
 
         var handCard = MakeHandCard(_alice, "Hand Card");
-        _alice.Zones.Hand.AddCard(handCard);
-        handCard.SetZone(ZoneType.Hand);
+        _game.Place(_alice, handCard, ZoneType.Hand);
 
         var ability = land.Abilities.OfType<ActivatedAbility>().Single();
 
@@ -217,8 +213,8 @@ public class AgnaQelaFactoryTests
     [Fact]
     public void AgnaQela_EntersTapped_WhenControllerHasNoBasicLand()
     {
-        var bus = new ReplacementBus();
-        var land = AgnaQelaFactory.Create(_alice, bus);
+        var bus = _game.Services.Replacements;
+        var land = (Land)_game.Game.CreateCard(_alice, "Agna Qel'a");
 
         var intent = new ZoneMoveIntent(
             Card: land,
@@ -236,10 +232,10 @@ public class AgnaQelaFactoryTests
     [Fact]
     public void AgnaQela_EntersUntapped_WhenControllerHasBasicIsland()
     {
-        var bus = new ReplacementBus();
+        var bus = _game.Services.Replacements;
         AddBasicIsland(_alice);
 
-        var land = AgnaQelaFactory.Create(_alice, bus);
+        var land = (Land)_game.Game.CreateCard(_alice, "Agna Qel'a");
 
         var intent = new ZoneMoveIntent(
             Card: land,
@@ -257,10 +253,10 @@ public class AgnaQelaFactoryTests
     [Fact]
     public void AgnaQela_EntersUntapped_WhenControllerHasAnyBasicLand()
     {
-        var bus = new ReplacementBus();
+        var bus = _game.Services.Replacements;
         AddBasicPlains(_alice);
 
-        var land = AgnaQelaFactory.Create(_alice, bus);
+        var land = (Land)_game.Game.CreateCard(_alice, "Agna Qel'a");
 
         var intent = new ZoneMoveIntent(
             Card: land,
@@ -278,11 +274,11 @@ public class AgnaQelaFactoryTests
     [Fact]
     public void AgnaQela_EntersTapped_WhenOnlyOpponentControlsBasicLand()
     {
-        var bus = new ReplacementBus();
-        var bob = new Player("Bob", 20);
+        var bus = _game.Services.Replacements;
+        var bob = _game.Bob;
         AddBasicIsland(bob); // Bob's land — Alice controls none.
 
-        var land = AgnaQelaFactory.Create(_alice, bus);
+        var land = (Land)_game.Game.CreateCard(_alice, "Agna Qel'a");
 
         var intent = new ZoneMoveIntent(
             Card: land,

@@ -14,6 +14,7 @@ using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using ManaColor = Majik.Core.ValueObjects.ManaColor;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -44,7 +45,8 @@ namespace Majik.Core.Tests.CardData.Factories;
 [Trait("Color", "G")]
 public class BalaGedRecoveryFactoryTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     // =========================================================================
     // Front face — identity + dispatch
@@ -53,7 +55,7 @@ public class BalaGedRecoveryFactoryTests
     [Fact]
     public void BalaGedRecovery_Identity_Green_Sorcery_ManaValueThree()
     {
-        var card = BalaGedRecoveryFactory.Create(_alice);
+        var card = (Sorcery)_game.Game.CreateCard(_alice, "Bala Ged Recovery");
 
         card.Name.Should().Be("Bala Ged Recovery");
         card.ManaCost.Should().Be("{2}{G}");
@@ -68,7 +70,7 @@ public class BalaGedRecoveryFactoryTests
     [Fact]
     public void BalaGedRecovery_IsGreen()
     {
-        var card = BalaGedRecoveryFactory.Create(_alice);
+        var card = (Sorcery)_game.Game.CreateCard(_alice, "Bala Ged Recovery");
 
         var colors = CardColors.GetColors(card);
         colors.Should().Contain(ManaColor.Green);
@@ -80,7 +82,7 @@ public class BalaGedRecoveryFactoryTests
     [Fact]
     public void BalaGedRecovery_CarriesMdfcState_FrontFace()
     {
-        var card = BalaGedRecoveryFactory.Create(_alice);
+        var card = (Sorcery)_game.Game.CreateCard(_alice, "Bala Ged Recovery");
 
         card.MdfcState.Should().NotBeNull(
             "Bala Ged Recovery is the front face of an MDFC and must carry a face tracker");
@@ -182,8 +184,7 @@ public class BalaGedRecoveryFactoryTests
         // CR 608.2b — a chosen card that has left the graveyard by
         // resolution fizzles the return.
         var bolt = MakeInstantInGraveyard("Lightning Bolt", "{R}");
-        _alice.Zones.Graveyard.RemoveCard(bolt);
-        bolt.SetZone(ZoneType.Exile);
+        _game.Place(bolt.Owner!, bolt, ZoneType.Exile);
 
         ExecuteResolve(target: bolt);
 
@@ -194,8 +195,8 @@ public class BalaGedRecoveryFactoryTests
     [Fact]
     public void BalaGedRecovery_Resolve_RoutesThroughZoneService_WhenSupplied()
     {
-        var bus = new TestEventBus();
-        var zones = new ZoneService(bus);
+        var bus = _game.Services.EventBus;
+        var zones = _game.Services.Zones;
         var rampant = MakeSorceryInGraveyard("Rampant Growth", "{1}{G}");
 
         var def = BalaGedRecoveryFactory.BuildDefinition(_alice, o => o, zones);
@@ -281,7 +282,7 @@ public class BalaGedRecoveryFactoryTests
     [Fact]
     public void BalaGedSanctuary_EntersTapped_WhenReplacementBusIsWired()
     {
-        var bus = new ReplacementBus();
+        var bus = _game.Services.Replacements;
         var land = BalaGedSanctuaryFactory.Create(_alice, replacements: bus);
 
         var intent = new ZoneMoveIntent(
@@ -330,8 +331,7 @@ public class BalaGedRecoveryFactoryTests
     {
         var card = new Instant(name, manaCost);
         card.SetOwner(_alice);
-        card.SetZone(ZoneType.Graveyard);
-        _alice.Zones.Graveyard.AddCard(card);
+        _game.Place(_alice, card, ZoneType.Graveyard);
         return card;
     }
 
@@ -339,8 +339,7 @@ public class BalaGedRecoveryFactoryTests
     {
         var card = new Sorcery(name, manaCost);
         card.SetOwner(_alice);
-        card.SetZone(ZoneType.Graveyard);
-        _alice.Zones.Graveyard.AddCard(card);
+        _game.Place(_alice, card, ZoneType.Graveyard);
         return card;
     }
 
@@ -348,8 +347,7 @@ public class BalaGedRecoveryFactoryTests
     {
         var card = new Creature(name, manaCost, power: 1, toughness: 1);
         card.SetOwner(_alice);
-        card.SetZone(ZoneType.Graveyard);
-        _alice.Zones.Graveyard.AddCard(card);
+        _game.Place(_alice, card, ZoneType.Graveyard);
         return card;
     }
 
@@ -357,8 +355,7 @@ public class BalaGedRecoveryFactoryTests
     {
         var card = new Land(name);
         card.SetOwner(_alice);
-        card.SetZone(ZoneType.Graveyard);
-        _alice.Zones.Graveyard.AddCard(card);
+        _game.Place(_alice, card, ZoneType.Graveyard);
         return card;
     }
 }

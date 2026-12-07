@@ -7,6 +7,7 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -32,7 +33,8 @@ namespace Majik.Core.Tests.CardData.Factories;
 /// </summary>
 public class AugurOfAutumnFactoryTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     private static Creature MakeCreature(Player owner, string name, int power)
     {
@@ -45,7 +47,7 @@ public class AugurOfAutumnFactoryTests
     [Fact]
     public void AugurOfAutumn_Is_HumanDruidCreature_2_3_AtCost1GG()
     {
-        var augur = AugurOfAutumnFactory.Create(_alice);
+        var augur = (Creature)_game.Game.CreateCard(_alice, "Augur of Autumn");
 
         augur.Name.Should().Be("Augur of Autumn");
         augur.ManaCost.Should().Be("{1}{G}{G}");
@@ -61,7 +63,7 @@ public class AugurOfAutumnFactoryTests
     [Fact]
     public void NamedCardFactory_Dispatches_AugurOfAutumn()
     {
-        var card = NamedCardFactory.Create("Augur of Autumn", _alice);
+        var card = _game.Game.CreateCard(_alice, "Augur of Autumn");
 
         card.Should().BeOfType<Creature>();
         card.Name.Should().Be("Augur of Autumn");
@@ -76,7 +78,7 @@ public class AugurOfAutumnFactoryTests
     [Fact]
     public void AugurOfAutumn_HasThree_StaticRiders_WithPrintedDescriptions()
     {
-        var augur = AugurOfAutumnFactory.Create(_alice);
+        var augur = (Creature)_game.Game.CreateCard(_alice, "Augur of Autumn");
 
         var statics = augur.Abilities.OfType<StaticAbility>().ToList();
         statics.Should().HaveCount(3);
@@ -92,24 +94,22 @@ public class AugurOfAutumnFactoryTests
     [Fact]
     public void LookAtTopOfLibrary_EmptyLibrary_ReturnsNull()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         AugurOfAutumnFactory.LookAtTopOfLibrary(alice).Should().BeNull();
     }
 
     [Fact]
     public void LookAtTopOfLibrary_ReturnsFirstCardInLibrary()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
 
         var forest = new Card("Forest", "");
         forest.SetOwner(alice);
-        alice.Zones.Library.AddCard(forest);
-        forest.SetZone(ZoneType.Library);
+        _game.Place(alice, forest, ZoneType.Library);
 
         var bait = new Card("Random Card", "");
         bait.SetOwner(alice);
-        alice.Zones.Library.AddCard(bait);
-        bait.SetZone(ZoneType.Library);
+        _game.Place(alice, bait, ZoneType.Library);
 
         AugurOfAutumnFactory.LookAtTopOfLibrary(alice).Should().BeSameAs(forest,
             "first card added is the top of the library");
@@ -118,13 +118,12 @@ public class AugurOfAutumnFactoryTests
     [Fact]
     public void HasCoven_TrueWith_ThreeCreatures_DifferentPowers()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
 
         foreach (var (name, pow) in new[] { ("A", 1), ("B", 2), ("C", 3) })
         {
             var c = MakeCreature(alice, name, pow);
-            alice.Zones.Battlefield.AddCard(c);
-            c.SetZone(ZoneType.Battlefield);
+            _game.Place(alice, c);
         }
 
         AugurOfAutumnFactory.HasCoven(alice).Should().BeTrue(
@@ -134,14 +133,13 @@ public class AugurOfAutumnFactoryTests
     [Fact]
     public void HasCoven_FalseWith_ThreeCreatures_SomeSharedPowers()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
 
         // Three creatures but only two distinct powers (2, 2, 5).
         foreach (var (name, pow) in new[] { ("A", 2), ("B", 2), ("C", 5) })
         {
             var c = MakeCreature(alice, name, pow);
-            alice.Zones.Battlefield.AddCard(c);
-            c.SetZone(ZoneType.Battlefield);
+            _game.Place(alice, c);
         }
 
         AugurOfAutumnFactory.HasCoven(alice).Should().BeFalse(
@@ -151,13 +149,12 @@ public class AugurOfAutumnFactoryTests
     [Fact]
     public void HasCoven_FalseWith_TwoCreatures()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
 
         foreach (var (name, pow) in new[] { ("A", 1), ("B", 4) })
         {
             var c = MakeCreature(alice, name, pow);
-            alice.Zones.Battlefield.AddCard(c);
-            c.SetZone(ZoneType.Battlefield);
+            _game.Place(alice, c);
         }
 
         AugurOfAutumnFactory.HasCoven(alice).Should().BeFalse(
@@ -167,7 +164,7 @@ public class AugurOfAutumnFactoryTests
     [Fact]
     public void HasCoven_FalseWith_NoCreatures()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         AugurOfAutumnFactory.HasCoven(alice).Should().BeFalse();
     }
 
@@ -181,20 +178,17 @@ public class AugurOfAutumnFactoryTests
     [Fact]
     public void Coven_Active_TopCreature_IsCastableFromTop()
     {
-        using var _ = Majik.Core.Rules.LibraryTopPlayPermissions.PushScope();
-        var bus = new Majik.Core.Events.EventBus();
-        var alice = new Player("Alice", 20);
+        var bus = _game.Services.EventBus;
+        var alice = _game.Alice;
 
-        var augur = AugurOfAutumnFactory.Create(alice, bus);
-        augur.SetZone(ZoneType.Battlefield);
-        alice.Zones.Battlefield.AddCard(augur);
+        var augur = (Creature)_game.Game.CreateCard(alice, "Augur of Autumn");
+        _game.Place(alice, augur);
         bus.Publish(new Majik.Core.Events.CardMovedEvent(augur, ZoneType.Hand, ZoneType.Battlefield));
 
         // No Coven yet — a top creature is NOT castable.
         var topCreature = new Creature("Hill Giant", "{3}{R}", 3, 3);
         topCreature.SetOwner(alice);
-        alice.Zones.Library.AddCard(topCreature);
-        topCreature.SetZone(ZoneType.Library);
+        _game.Place(alice, topCreature, ZoneType.Library);
         Majik.Core.Rules.LibraryTopPlayPermissions.MayCastTopCard(alice, topCreature)
             .Should().BeFalse("Coven is not yet active");
 
@@ -203,8 +197,7 @@ public class AugurOfAutumnFactoryTests
         foreach (var (name, pow) in new[] { ("Four", 4), ("Five", 5) })
         {
             var c = MakeCreature(alice, name, pow);
-            alice.Zones.Battlefield.AddCard(c);
-            c.SetZone(ZoneType.Battlefield);
+            _game.Place(alice, c);
             bus.Publish(new Majik.Core.Events.CardMovedEvent(c, ZoneType.Hand, ZoneType.Battlefield));
         }
 

@@ -9,6 +9,7 @@ using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 using Creature = Majik.Core.Cards.Creature;
 
 namespace Majik.Core.Tests.CardData.Factories;
@@ -23,19 +24,19 @@ namespace Majik.Core.Tests.CardData.Factories;
 [Trait("Color", "C")]
 public class ArcboundWorkerTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
-    private static void PutOnBattlefield(Player owner, Permanent perm)
+    private void PutOnBattlefield(Player owner, Permanent perm)
     {
-        owner.Zones.Battlefield.AddCard(perm);
-        perm.SetZone(ZoneType.Battlefield);
+        _game.Place(owner, perm);
         perm.SetController(owner);
     }
 
     [Fact]
     public void ArcboundWorker_Identity()
     {
-        var c = ArcboundWorkerFactory.Create(_alice);
+        var c = (Creature)_game.Game.CreateCard(_alice, "Arcbound Worker");
 
         c.Name.Should().Be("Arcbound Worker");
         c.ManaCost.Should().Be("{1}");
@@ -50,8 +51,8 @@ public class ArcboundWorkerTests
     [Fact]
     public void Modular_ReplacementBus_StampsEtbCounterIntent()
     {
-        var bus = new ReplacementBus();
-        var worker = ArcboundWorkerFactory.Create(_alice, replacements: bus, triggers: null);
+        var bus = _game.Services.Replacements;
+        var worker = (Creature)_game.Game.CreateCard(_alice, "Arcbound Worker");
 
         var intent = new ZoneMoveIntent(
             Card: worker, FromZone: ZoneType.Hand, ToZone: ZoneType.Battlefield,
@@ -67,7 +68,7 @@ public class ArcboundWorkerTests
     [Fact]
     public void ModularDeathTrigger_MovesCounterToArtifactCreature()
     {
-        var worker = ArcboundWorkerFactory.Create(_alice);
+        var worker = (Creature)_game.Game.CreateCard(_alice, "Arcbound Worker");
         PutOnBattlefield(_alice, worker);
         ArcboundWorkerFactory.MarkEntersWithCounter(worker);
 
@@ -76,10 +77,9 @@ public class ArcboundWorkerTests
         bestowee.AddCardType(CardType.Artifact);
         PutOnBattlefield(_alice, bestowee);
 
-        _alice.Zones.Battlefield.RemoveCard(worker);
-        _alice.Zones.Graveyard.AddCard(worker);
-        worker.SetZone(ZoneType.Graveyard);
+        _game.Place(_alice, worker, ZoneType.Graveyard);
 
+        _game.Script(_alice).QueueYesNo(true);
         var modular = worker.Abilities.OfType<TriggeredAbility>().Single();
         Majik.Core.Tests.Keywords.ModularTests.ResolveOnFirstArtifactCreature(modular);
 

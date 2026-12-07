@@ -6,6 +6,7 @@ using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 using Creature = Majik.Core.Cards.Creature;
 
 namespace Majik.Core.Tests.CardData.Factories;
@@ -29,13 +30,14 @@ namespace Majik.Core.Tests.CardData.Factories;
 [Trait("Color", "M")]
 public class AnthemOfChampionsFactoryTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     [Fact]
     public void AnthemOfChampions_IsEnchantment_AtCostGW()
     {
-        var c = AnthemOfChampionsFactory.Create(_alice);
+        var c = (Enchantment)_game.Game.CreateCard(_alice, "Anthem of Champions");
 
         c.Name.Should().Be("Anthem of Champions");
         c.ManaCost.Should().Be("{G}{W}");
@@ -47,17 +49,15 @@ public class AnthemOfChampionsFactoryTests
     [Fact]
     public void AnthemOfChampions_BuffsAllControllersCreatures_RegardlessOfColor()
     {
-        var svc = new ContinuousEffectsService();
+        var svc = _game.Services.Effects;
 
         // A non-white creature must still be buffed — unlike Honor of the Pure,
         // there is no colour gate.
         var greenBear = MakeCreature("Bear", _alice, svc, 2, 2, "G");
         var redGoblin = MakeCreature("Goblin", _alice, svc, 1, 1, "R");
 
-        var anthem = AnthemOfChampionsFactory.Create(_alice, svc);
-        anthem.SetZone(ZoneType.Battlefield);
-        anthem.ActiveEffects = svc;
-        _alice.Zones.Battlefield.AddCard(anthem);
+        var anthem = (Enchantment)_game.Game.CreateCard(_alice, "Anthem of Champions");
+        _game.Place(_alice, anthem);
 
         greenBear.GetPower().Should().Be(3,
             "Anthem of Champions grants +1/+1 to every creature the controller controls");
@@ -69,14 +69,12 @@ public class AnthemOfChampionsFactoryTests
     [Fact]
     public void AnthemOfChampions_DoesNotBuffOpponentCreatures()
     {
-        var svc = new ContinuousEffectsService();
+        var svc = _game.Services.Effects;
 
         var bobBear = MakeCreature("Bob's Bear", _bob, svc, 2, 2, "G");
 
-        var anthem = AnthemOfChampionsFactory.Create(_alice, svc);
-        anthem.SetZone(ZoneType.Battlefield);
-        anthem.ActiveEffects = svc;
-        _alice.Zones.Battlefield.AddCard(anthem);
+        var anthem = (Enchantment)_game.Game.CreateCard(_alice, "Anthem of Champions");
+        _game.Place(_alice, anthem);
 
         bobBear.GetPower().Should().Be(2,
             "Anthem of Champions keys on 'you control' — opponent's creatures are unaffected");
@@ -86,21 +84,17 @@ public class AnthemOfChampionsFactoryTests
     [Fact]
     public void AnthemOfChampions_LeavingBattlefield_LiftsBonus()
     {
-        var svc = new ContinuousEffectsService();
+        var svc = _game.Services.Effects;
 
         var bear = MakeCreature("Bear", _alice, svc, 2, 2, "G");
 
-        var anthem = AnthemOfChampionsFactory.Create(_alice, svc);
-        anthem.SetZone(ZoneType.Battlefield);
-        anthem.ActiveEffects = svc;
-        _alice.Zones.Battlefield.AddCard(anthem);
+        var anthem = (Enchantment)_game.Game.CreateCard(_alice, "Anthem of Champions");
+        _game.Place(_alice, anthem);
 
         bear.GetPower().Should().Be(3);
 
         // Anthem of Champions leaves the battlefield — IsActive gate flips false.
-        anthem.SetZone(ZoneType.Graveyard);
-        _alice.Zones.Battlefield.RemoveCard(anthem);
-        _alice.Zones.Graveyard.AddCard(anthem);
+        _game.Place(_alice, anthem, ZoneType.Graveyard);
 
         bear.GetPower().Should().Be(2,
             "the anthem's IsActive gates on the source being on the battlefield");
@@ -109,15 +103,13 @@ public class AnthemOfChampionsFactoryTests
 
     // ─── Helpers ────────────────────────────────────────────────────────────
 
-    private static Creature MakeCreature(string name, Player owner,
+    private Creature MakeCreature(string name, Player owner,
         ContinuousEffectsService svc, int p, int t, string manaColorPip)
     {
         var c = new Creature(name, $"{{{manaColorPip}}}", p, t);
         c.SetOwner(owner);
         c.SetController(owner);
-        c.SetZone(ZoneType.Battlefield);
-        owner.Zones.Battlefield.AddCard(c);
-        c.ActiveEffects = svc;
+        _game.Place(owner, c);
         return c;
     }
 }

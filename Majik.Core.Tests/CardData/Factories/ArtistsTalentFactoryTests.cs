@@ -14,6 +14,7 @@ using Majik.Core.Services;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 using Creature = Majik.Core.Cards.Creature;
 
 namespace Majik.Core.Tests.CardData.Factories;
@@ -52,9 +53,10 @@ namespace Majik.Core.Tests.CardData.Factories;
 [Trait("Color", "R")]
 public class ArtistsTalentFactoryTests
 {
-    private readonly EventBus _bus = new();
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private IEventBus _bus => _game.Services.EventBus;
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     // -----------------------------------------------------------------------
     // Card identity
@@ -63,14 +65,14 @@ public class ArtistsTalentFactoryTests
     [Fact]
     public void ArtistsTalent_NameIsCorrect()
     {
-        var c = ArtistsTalentFactory.Create(_alice);
+        var c = (Enchantment)_game.Game.CreateCard(_alice, "Artist's Talent");
         c.Name.Should().Be("Artist's Talent");
     }
 
     [Fact]
     public void ArtistsTalent_IsEnchantmentClass()
     {
-        var c = ArtistsTalentFactory.Create(_alice);
+        var c = (Enchantment)_game.Game.CreateCard(_alice, "Artist's Talent");
         c.HasType(CardType.Enchantment).Should().BeTrue("printed oracle is Enchantment — Class");
         c.HasSubtype(CardSubtype.Class).Should().BeTrue(
             "CR 205.3h — Class is an enchantment subtype (CR 716)");
@@ -79,7 +81,7 @@ public class ArtistsTalentFactoryTests
     [Fact]
     public void ArtistsTalent_HasPrintedManaCost()
     {
-        var c = ArtistsTalentFactory.Create(_alice);
+        var c = (Enchantment)_game.Game.CreateCard(_alice, "Artist's Talent");
         var parsed = ManaCost.Parse(ArtistsTalentFactory.PrintedManaCost);
         parsed.Generic.Should().Be(1, "the printed cost is {1}{R}");
         parsed.Red.Should().Be(1);
@@ -90,7 +92,7 @@ public class ArtistsTalentFactoryTests
     [Fact]
     public void ArtistsTalent_OwnerAndControllerAreSet()
     {
-        var c = ArtistsTalentFactory.Create(_alice);
+        var c = (Enchantment)_game.Game.CreateCard(_alice, "Artist's Talent");
         c.Owner.Should().BeSameAs(_alice);
         c.Controller.Should().BeSameAs(_alice);
     }
@@ -102,7 +104,7 @@ public class ArtistsTalentFactoryTests
     [Fact]
     public void ArtistsTalent_HasOneCastTrigger_TheLevelOneRummage()
     {
-        var c = ArtistsTalentFactory.Create(_alice);
+        var c = (Enchantment)_game.Game.CreateCard(_alice, "Artist's Talent");
         c.Abilities.OfType<TriggeredAbility>().Should().HaveCount(1,
             "only the Level-1 'whenever you cast a noncreature spell, rummage' trigger " +
             "is a triggered ability; Levels 2 and 3 are a static + a replacement");
@@ -111,7 +113,7 @@ public class ArtistsTalentFactoryTests
     [Fact]
     public void ArtistsTalent_HasTwoLevelUpActivatedAbilities_BothSorcerySpeed()
     {
-        var c = ArtistsTalentFactory.Create(_alice);
+        var c = (Enchantment)_game.Game.CreateCard(_alice, "Artist's Talent");
         var levelUps = c.Abilities.OfType<ActivatedAbility>().ToList();
         levelUps.Should().HaveCount(2,
             "CR 716 — one level-up activated ability per level above 1 ({2}{R}: Level 2 / Level 3)");
@@ -122,7 +124,7 @@ public class ArtistsTalentFactoryTests
     [Fact]
     public void ArtistsTalent_ClassStateAttached_LevelOne_MaxThree()
     {
-        var c = ArtistsTalentFactory.Create(_alice);
+        var c = (Enchantment)_game.Game.CreateCard(_alice, "Artist's Talent");
         var state = ((Permanent)c).ClassState;
         state.Should().NotBeNull("CR 716 — Class enchantments carry a leveling tracker");
         state!.CurrentLevel.Should().Be(1);
@@ -148,13 +150,12 @@ public class ArtistsTalentFactoryTests
 
         // Hand: one card to pitch. Library: one card to draw.
         var inHand = new Instant("Shock", "R") { Owner = _alice };
-        inHand.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(inHand);
+        _game.Place(_alice, inHand, ZoneType.Hand);
 
         var inLibrary = new Instant("Opt", "U") { Owner = _alice };
-        inLibrary.SetZone(ZoneType.Library);
-        _alice.Zones.Library.AddCard(inLibrary);
+        _game.Place(_alice, inLibrary, ZoneType.Library);
 
+        _game.Script(_alice).QueueYesNo(true);
         // Cast a noncreature spell.
         var spell = new Majik.Core.Spells.Spell(new Instant("Bolt", "R") { Owner = _alice }, _alice);
         _bus.Publish(new Majik.Core.Domain.DomainEvents.SpellCastEvent(spell));
@@ -220,7 +221,7 @@ public class ArtistsTalentFactoryTests
     public void ArtistsTalent_LevelThree_AddsTwoToNoncombatDamageToOpponent()
     {
         var (card, state, _, _) = Wire();
-        var replacements = new ReplacementBus();
+        var replacements = _game.Services.Replacements;
         ArtistsTalentFactory.RegisterLevelThreeDamage(card, state, replacements);
 
         var source = new Instant("Bolt", "R") { Owner = _alice };
@@ -242,7 +243,7 @@ public class ArtistsTalentFactoryTests
     public void ArtistsTalent_LevelThree_DoesNotIncreaseCombatDamage()
     {
         var (card, state, _, _) = Wire();
-        var replacements = new ReplacementBus();
+        var replacements = _game.Services.Replacements;
         ArtistsTalentFactory.RegisterLevelThreeDamage(card, state, replacements);
         state.LevelUpTo(2);
         state.LevelUpTo(3);
@@ -259,7 +260,7 @@ public class ArtistsTalentFactoryTests
     public void ArtistsTalent_LevelThree_DoesNotIncreaseDamageToController()
     {
         var (card, state, _, _) = Wire();
-        var replacements = new ReplacementBus();
+        var replacements = _game.Services.Replacements;
         ArtistsTalentFactory.RegisterLevelThreeDamage(card, state, replacements);
         state.LevelUpTo(2);
         state.LevelUpTo(3);
@@ -281,12 +282,11 @@ public class ArtistsTalentFactoryTests
 
     private (Enchantment Card, ClassState State, Majik.Core.Stack.Stack Stack, TriggerManager Triggers) Wire()
     {
-        var stack = new Majik.Core.Stack.Stack(_bus);
-        var triggers = new TriggerManager(stack, _bus);
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
 
-        var card = ArtistsTalentFactory.Create(_alice, triggers, _bus);
-        card.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(card);
+        var card = (Enchantment)_game.Game.CreateCard(_alice, "Artist's Talent");
+        _game.Place(_alice, card);
         triggers.BindCard(card);
 
         var state = ((Permanent)card).ClassState!;

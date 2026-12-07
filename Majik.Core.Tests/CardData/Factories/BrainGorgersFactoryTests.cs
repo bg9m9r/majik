@@ -11,6 +11,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 using Creature = Majik.Core.Cards.Creature;
 
 namespace Majik.Core.Tests.CardData.Factories;
@@ -41,16 +42,16 @@ namespace Majik.Core.Tests.CardData.Factories;
 [Trait("Color", "B")]
 public class BrainGorgersFactoryTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
-    private static Creature MakeCreature(Player owner, string name = "Grizzly Bears")
+    private Creature MakeCreature(Player owner, string name = "Grizzly Bears")
     {
         var c = new Creature(name, "{1}{G}", 2, 2);
         c.SetOwner(owner);
         c.SetController(owner);
-        owner.Zones.Battlefield.AddCard(c);
-        c.SetZone(ZoneType.Battlefield);
+        _game.Place(owner, c);
         return c;
     }
 
@@ -62,7 +63,7 @@ public class BrainGorgersFactoryTests
     [Fact]
     public void BrainGorgers_Identity()
     {
-        var c = BrainGorgersFactory.Create(_alice);
+        var c = (Creature)_game.Game.CreateCard(_alice, "Brain Gorgers");
 
         c.Name.Should().Be("Brain Gorgers");
         c.HasType(CardType.Creature).Should().BeTrue();
@@ -81,7 +82,7 @@ public class BrainGorgersFactoryTests
     [Fact]
     public void BrainGorgers_HasStructuralCastTrigger()
     {
-        var card = BrainGorgersFactory.Create(_alice);
+        var card = (Creature)_game.Game.CreateCard(_alice, "Brain Gorgers");
 
         var triggers = card.Abilities.OfType<TriggeredAbility>().ToList();
         triggers.Should().HaveCount(1, "Brain Gorgers prints one triggered ability — the cast trigger.");
@@ -97,7 +98,7 @@ public class BrainGorgersFactoryTests
     [Fact]
     public void CastTrigger_Condition_MatchesOnlyThisCardsSpellCastEvent()
     {
-        var card = BrainGorgersFactory.Create(_alice);
+        var card = (Creature)_game.Game.CreateCard(_alice, "Brain Gorgers");
         var trigger = card.Abilities.OfType<TriggeredAbility>().Single();
 
         var other = new Creature("Other Zombie", "{B}", 1, 1, subtypes: new[] { CardSubtype.Zombie });
@@ -115,9 +116,7 @@ public class BrainGorgersFactoryTests
     [Fact]
     public async Task Resolve_PlayerSacrifices_CountersBrainGorgers()
     {
-        var stack = new Majik.Core.Stack.Stack();
-        using var scope = AgentRegistry.PushScope();
-
+        var stack = _game.Services.Stack;
         var aliceCreature = MakeCreature(_alice);
         var aliceAgent = new ScriptedAgent();
         aliceAgent.QueueYesNo(false);                                  // Alice declines the "may"
@@ -127,13 +126,13 @@ public class BrainGorgersFactoryTests
         bobAgent.QueueYesNo(true);                                     // Bob accepts the "may"
         bobAgent.QueueFromBattlefield(c => c.Count > 0 ? c[0] : null); // … and picks his creature
 
-        AgentRegistry.Set(_alice, aliceAgent);
-        AgentRegistry.Set(_bob, bobAgent);
+        _game.SetAgent(_alice, aliceAgent);
+        _game.SetAgent(_bob, bobAgent);
 
-        var card = BrainGorgersFactory.Create(_alice);
+        var card = (Creature)_game.Game.CreateCard(_alice, "Brain Gorgers");
         var spell = new Majik.Core.Spells.Spell(card, _alice);
         stack.Push(spell);
-        card.SetZone(ZoneType.Stack);
+        _game.Place(_alice, card, ZoneType.Stack);
 
         var trigger = card.Abilities.OfType<TriggeredAbility>().Single();
         var cond = (EventTriggerCondition<SpellCastEvent>)trigger.Condition;
@@ -155,9 +154,7 @@ public class BrainGorgersFactoryTests
     [Fact]
     public async Task Resolve_NoPlayerSacrifices_DoesNotCounter()
     {
-        var stack = new Majik.Core.Stack.Stack();
-        using var scope = AgentRegistry.PushScope();
-
+        var stack = _game.Services.Stack;
         var aliceAgent = new ScriptedAgent();
         aliceAgent.QueueYesNo(false);
         var bobAgent = new ScriptedAgent();
@@ -166,13 +163,13 @@ public class BrainGorgersFactoryTests
         var aliceCreature = MakeCreature(_alice);
         var bobCreature = MakeCreature(_bob);
 
-        AgentRegistry.Set(_alice, aliceAgent);
-        AgentRegistry.Set(_bob, bobAgent);
+        _game.SetAgent(_alice, aliceAgent);
+        _game.SetAgent(_bob, bobAgent);
 
-        var card = BrainGorgersFactory.Create(_alice);
+        var card = (Creature)_game.Game.CreateCard(_alice, "Brain Gorgers");
         var spell = new Majik.Core.Spells.Spell(card, _alice);
         stack.Push(spell);
-        card.SetZone(ZoneType.Stack);
+        _game.Place(_alice, card, ZoneType.Stack);
 
         var trigger = card.Abilities.OfType<TriggeredAbility>().Single();
 

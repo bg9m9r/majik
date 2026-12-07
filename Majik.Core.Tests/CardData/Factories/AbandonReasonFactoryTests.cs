@@ -12,6 +12,7 @@ using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using ManaColor = Majik.Core.ValueObjects.ManaColor;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -36,11 +37,9 @@ namespace Majik.Core.Tests.CardData.Factories;
 /// - Resolve: target off the battlefield dropped (CR 608.2b).
 /// </summary>
 [Trait("Color", "R")]
-public class AbandonReasonFactoryTests : IDisposable
+public class AbandonReasonFactoryTests
 {
-    public AbandonReasonFactoryTests() => AgentRegistry.Clear();
-
-    public void Dispose() => AgentRegistry.Clear();
+    private readonly TestGame _game = new();
 
     // =========================================================================
     // Identity
@@ -49,8 +48,8 @@ public class AbandonReasonFactoryTests : IDisposable
     [Fact]
     public void AbandonReason_Identity_RedInstant_ManaValueThree()
     {
-        var alice = new Player("Alice", 20);
-        var card = AbandonReasonFactory.Create(alice);
+        var alice = _game.Alice;
+        var card = (Instant)_game.Game.CreateCard(alice, "Abandon Reason");
 
         card.Name.Should().Be("Abandon Reason");
         card.ManaCost.Should().Be("{2}{R}");
@@ -93,8 +92,8 @@ public class AbandonReasonFactoryTests : IDisposable
     [Fact]
     public void AbandonReason_Resolve_TwoTargets_EachGetPlusOneZero_AndFirstStrike()
     {
-        var alice = new Player("Alice", 20);
-        var continuous = new ContinuousEffectsService();
+        var alice = _game.Alice;
+        var continuous = _game.Services.Effects;
         var a = BuildCreature(continuous, alice, power: 2, toughness: 2);
         var b = BuildCreature(continuous, alice, power: 3, toughness: 1);
 
@@ -111,8 +110,8 @@ public class AbandonReasonFactoryTests : IDisposable
     [Fact]
     public void AbandonReason_Resolve_EndOfTurnCleanup_RemovesPumpAndFirstStrike()
     {
-        var alice = new Player("Alice", 20);
-        var continuous = new ContinuousEffectsService();
+        var alice = _game.Alice;
+        var continuous = _game.Services.Effects;
         var a = BuildCreature(continuous, alice, power: 2, toughness: 2);
 
         ExecuteResolve(a);
@@ -143,8 +142,8 @@ public class AbandonReasonFactoryTests : IDisposable
     [Fact]
     public void AbandonReason_Resolve_NonCreatureTargetDropped_LegalTargetStillResolves()
     {
-        var alice = new Player("Alice", 20);
-        var continuous = new ContinuousEffectsService();
+        var alice = _game.Alice;
+        var continuous = _game.Services.Effects;
         var creature = BuildCreature(continuous, alice, power: 2, toughness: 2);
         var nonCreature = new Card("Some Land", "");
 
@@ -164,16 +163,10 @@ public class AbandonReasonFactoryTests : IDisposable
     [Fact]
     public void AbandonReason_Resolve_TargetNotOnBattlefield_IsNoOp()
     {
-        var alice = new Player("Alice", 20);
-        var continuous = new ContinuousEffectsService();
-        var target = new Creature("Bears", "{1}{G}", 2, 2)
-        {
-            Owner = alice,
-            Controller = alice,
-            Zone = ZoneType.Graveyard,
-            ActiveEffects = continuous,
-        };
-        alice.Zones.Graveyard.AddCard(target);
+        var alice = _game.Alice;
+        var continuous = _game.Services.Effects;
+        var target = new Creature("Bears", "{1}{G}", 2, 2) { Owner = alice, Controller = alice };
+        _game.Place(alice, target, ZoneType.Graveyard);
 
         ExecuteResolve(target);
 
@@ -196,20 +189,14 @@ public class AbandonReasonFactoryTests : IDisposable
         foreach (var e in def.EffectFactory(chosen)) e.Execute();
     }
 
-    private static Creature BuildCreature(
+    private Creature BuildCreature(
         ContinuousEffectsService continuous,
         Player controller,
         int power,
         int toughness)
     {
-        var c = new Creature($"{power}/{toughness} Creature", "{R}", power, toughness)
-        {
-            Owner = controller,
-            Controller = controller,
-            Zone = ZoneType.Battlefield,
-            ActiveEffects = continuous,
-        };
-        controller.Zones.Battlefield.AddCard(c);
+        var c = new Creature($"{power}/{toughness} Creature", "{R}", power, toughness) { Owner = controller, Controller = controller };
+        _game.Place(controller, c);
         return c;
     }
 }

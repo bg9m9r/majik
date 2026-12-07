@@ -15,6 +15,7 @@ using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -36,17 +37,17 @@ namespace Majik.Core.Tests.CardData.Factories;
 [Trait("Color", "G")]
 public class BecomeImmenseFactoryTests
 {
-    private readonly EventBus _bus = new();
-    private readonly Majik.Core.Stack.Stack _stack;
+    private readonly TestGame _game = new();
+    private IEventBus _bus => _game.Services.EventBus;
+    private Majik.Core.Stack.Stack _stack => _game.Services.Stack;
+    private ZoneService _zones => _game.Services.Zones;
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
+
     private readonly SpellCastFlow _flow;
-    private readonly ZoneService _zones;
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
 
     public BecomeImmenseFactoryTests()
     {
-        _stack = new Majik.Core.Stack.Stack(_bus);
-        _zones = new ZoneService(_bus);
         _flow = new SpellCastFlow(_stack, _zones, _bus);
     }
 
@@ -55,7 +56,7 @@ public class BecomeImmenseFactoryTests
     [Fact]
     public void Create_HasInstantShape_Green_AtCost5G()
     {
-        var bi = BecomeImmenseFactory.Create(_alice);
+        var bi = (Instant)_game.Game.CreateCard(_alice, "Become Immense");
 
         bi.Name.Should().Be("Become Immense");
         bi.HasType(CardType.Instant).Should().BeTrue();
@@ -68,7 +69,7 @@ public class BecomeImmenseFactoryTests
     [Fact]
     public void Create_AttachesDelveKeywordMarker()
     {
-        var bi = BecomeImmenseFactory.Create(_alice);
+        var bi = (Instant)_game.Game.CreateCard(_alice, "Become Immense");
 
         bi.Abilities.OfType<KeywordAbility>().Select(k => k.Keyword)
             .Should().Contain("Delve", because: "Become Immense is a Delve card (CR 702.66)");
@@ -93,15 +94,9 @@ public class BecomeImmenseFactoryTests
     [Fact]
     public void EffectFactory_TargetCreature_GetsPlusSixPlusSix()
     {
-        var continuous = new ContinuousEffectsService();
-        var bear = new Creature("Grizzly Bears", "{1}{G}", 2, 2)
-        {
-            Owner = _alice,
-            Controller = _alice,
-            Zone = ZoneType.Battlefield,
-            ActiveEffects = continuous,
-        };
-        _alice.Zones.Battlefield.AddCard(bear);
+        var continuous = _game.Services.Effects;
+        var bear = new Creature("Grizzly Bears", "{1}{G}", 2, 2) { Owner = _alice, Controller = _alice };
+        _game.Place(_alice, bear);
 
         ExecuteResolve(bear);
 
@@ -112,15 +107,9 @@ public class BecomeImmenseFactoryTests
     [Fact]
     public void PumpEffect_ExpiresAtEndOfTurn()
     {
-        var continuous = new ContinuousEffectsService();
-        var bear = new Creature("Grizzly Bears", "{1}{G}", 2, 2)
-        {
-            Owner = _alice,
-            Controller = _alice,
-            Zone = ZoneType.Battlefield,
-            ActiveEffects = continuous,
-        };
-        _alice.Zones.Battlefield.AddCard(bear);
+        var continuous = _game.Services.Effects;
+        var bear = new Creature("Grizzly Bears", "{1}{G}", 2, 2) { Owner = _alice, Controller = _alice };
+        _game.Place(_alice, bear);
 
         ExecuteResolve(bear);
         bear.GetPower().Should().Be(8);
@@ -135,15 +124,9 @@ public class BecomeImmenseFactoryTests
     [Fact]
     public void EffectFactory_TargetNotOnBattlefield_IsNoOp()
     {
-        var continuous = new ContinuousEffectsService();
-        var bear = new Creature("Grizzly Bears", "{1}{G}", 2, 2)
-        {
-            Owner = _bob,
-            Controller = _bob,
-            Zone = ZoneType.Graveyard,
-            ActiveEffects = continuous,
-        };
-        _bob.Zones.Graveyard.AddCard(bear);
+        var continuous = _game.Services.Effects;
+        var bear = new Creature("Grizzly Bears", "{1}{G}", 2, 2) { Owner = _bob, Controller = _bob };
+        _game.Place(_bob, bear, ZoneType.Graveyard);
 
         ExecuteResolve(bear);
 
@@ -179,19 +162,12 @@ public class BecomeImmenseFactoryTests
         // — delve all 5 generic, pay {G}.
         var fodder = SeedGraveyard(_alice, 5);
 
-        var continuous = new ContinuousEffectsService();
-        var bear = new Creature("Grizzly Bears", "{1}{G}", 2, 2)
-        {
-            Owner = _alice,
-            Controller = _alice,
-            Zone = ZoneType.Battlefield,
-            ActiveEffects = continuous,
-        };
-        _alice.Zones.Battlefield.AddCard(bear);
+        var continuous = _game.Services.Effects;
+        var bear = new Creature("Grizzly Bears", "{1}{G}", 2, 2) { Owner = _alice, Controller = _alice };
+        _game.Place(_alice, bear);
 
-        var bi = BecomeImmenseFactory.Create(_alice);
-        bi.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(bi);
+        var bi = (Instant)_game.Game.CreateCard(_alice, "Become Immense");
+        _game.Place(_alice, bi, ZoneType.Hand);
 
         var delve = new DelveCost(bi, fodder);
 
@@ -233,15 +209,14 @@ public class BecomeImmenseFactoryTests
         foreach (var e in def.EffectFactory(chosen)) e.Execute();
     }
 
-    private static IReadOnlyList<ICard> SeedGraveyard(Player p, int count)
+    private IReadOnlyList<ICard> SeedGraveyard(Player p, int count)
     {
         var list = new List<ICard>(count);
         for (var i = 0; i < count; i++)
         {
             var c = new Card($"Yard{i}", "");
             c.SetOwner(p);
-            c.SetZone(ZoneType.Graveyard);
-            p.Zones.Graveyard.AddCard(c);
+            _game.Place(p, c, ZoneType.Graveyard);
             list.Add(c);
         }
         return list;

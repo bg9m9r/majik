@@ -11,6 +11,7 @@ using Majik.Core.Rules;
 using Majik.Core.Services;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -40,16 +41,17 @@ namespace Majik.Core.Tests.CardData.Factories;
 [Trait("Color", "W")]
 public class ArchonOfEmeriaTests : IDisposable
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
-    private readonly EventBus _bus = new();
-    private readonly ReplacementBus _replacements = new();
-    private readonly ZoneService _zones;
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
+    private IEventBus _bus => _game.Services.EventBus;
+    private ReplacementBus _replacements => _game.Services.Replacements;
+    private ZoneService _zones => _game.Services.Zones;
+
     private readonly ActionValidator _validator = new();
 
     public ArchonOfEmeriaTests()
     {
-        _zones = new ZoneService(_bus, _replacements);
         CastingRestrictions.Clear();
     }
 
@@ -64,7 +66,7 @@ public class ArchonOfEmeriaTests : IDisposable
     [Fact]
     public void Create_HasCorrectCardShape()
     {
-        var archon = ArchonOfEmeriaFactory.Create(_alice);
+        var archon = (Creature)_game.Game.CreateCard(_alice, "Archon of Emeria");
 
         archon.Name.Should().Be("Archon of Emeria");
         archon.HasType(CardType.Creature).Should().BeTrue();
@@ -81,7 +83,7 @@ public class ArchonOfEmeriaTests : IDisposable
     [Fact]
     public void Create_HasFlyingKeyword()
     {
-        var archon = ArchonOfEmeriaFactory.Create(_alice);
+        var archon = (Creature)_game.Game.CreateCard(_alice, "Archon of Emeria");
 
         archon.Abilities.OfType<KeywordAbility>()
             .Should().ContainSingle(k =>
@@ -92,7 +94,7 @@ public class ArchonOfEmeriaTests : IDisposable
     [Fact]
     public void Dispatch_ByName_ProducesArchon()
     {
-        var card = NamedCardFactory.Create("Archon of Emeria", _alice);
+        var card = _game.Game.CreateCard(_alice, "Archon of Emeria");
 
         card.Should().NotBeNull();
         card.Name.Should().Be("Archon of Emeria");
@@ -108,8 +110,7 @@ public class ArchonOfEmeriaTests : IDisposable
     {
         var archon = ArchonOfEmeriaFactory.Create(
             _alice, _replacements, _bus, AllPlayers);
-        _alice.Zones.Library.AddCard(archon);
-        archon.SetZone(ZoneType.Library);
+        _game.Place(_alice, archon, ZoneType.Library);
         _zones.MoveCard(archon, ZoneType.Library, ZoneType.Battlefield);
         return archon;
     }
@@ -141,7 +142,7 @@ public class ArchonOfEmeriaTests : IDisposable
     {
         ArchonOnBattlefield();
 
-        var spell = ArchonOfEmeriaFactory.Create(_bob);
+        var spell = (Creature)_game.Game.CreateCard(_bob, "Archon of Emeria");
 
         // First spell allowed.
         var first = new CastSpellAction(spell, _bob, sorcerySpeedAvailable: true);
@@ -205,8 +206,7 @@ public class ArchonOfEmeriaTests : IDisposable
         var nonbasic = new Land("Steam Vents");
         nonbasic.SetOwner(_bob);
         nonbasic.SetController(_bob);
-        _bob.Zones.Hand.AddCard(nonbasic);
-        nonbasic.SetZone(ZoneType.Hand);
+        _game.Place(_bob, nonbasic, ZoneType.Hand);
 
         _zones.MoveCard(nonbasic, ZoneType.Hand, ZoneType.Battlefield, _bob);
 
@@ -222,8 +222,7 @@ public class ArchonOfEmeriaTests : IDisposable
         var island = new Land("Island", supertypes: new[] { CardSupertype.Basic });
         island.SetOwner(_bob);
         island.SetController(_bob);
-        _bob.Zones.Hand.AddCard(island);
-        island.SetZone(ZoneType.Hand);
+        _game.Place(_bob, island, ZoneType.Hand);
 
         _zones.MoveCard(island, ZoneType.Hand, ZoneType.Battlefield, _bob);
 
@@ -239,8 +238,7 @@ public class ArchonOfEmeriaTests : IDisposable
         var ownNonbasic = new Land("Steam Vents");
         ownNonbasic.SetOwner(_alice);
         ownNonbasic.SetController(_alice);
-        _alice.Zones.Hand.AddCard(ownNonbasic);
-        ownNonbasic.SetZone(ZoneType.Hand);
+        _game.Place(_alice, ownNonbasic, ZoneType.Hand);
 
         _zones.MoveCard(ownNonbasic, ZoneType.Hand, ZoneType.Battlefield, _alice);
 
@@ -257,8 +255,7 @@ public class ArchonOfEmeriaTests : IDisposable
         var goblin = new Creature("Goblin Guide", "{R}", 2, 2);
         goblin.SetOwner(_bob);
         goblin.SetController(_bob);
-        _bob.Zones.Hand.AddCard(goblin);
-        goblin.SetZone(ZoneType.Hand);
+        _game.Place(_bob, goblin, ZoneType.Hand);
 
         _zones.MoveCard(goblin, ZoneType.Hand, ZoneType.Battlefield, _bob);
 
@@ -274,8 +271,7 @@ public class ArchonOfEmeriaTests : IDisposable
         var landBefore = new Land("Steam Vents");
         landBefore.SetOwner(_bob);
         landBefore.SetController(_bob);
-        _bob.Zones.Hand.AddCard(landBefore);
-        landBefore.SetZone(ZoneType.Hand);
+        _game.Place(_bob, landBefore, ZoneType.Hand);
         _zones.MoveCard(landBefore, ZoneType.Hand, ZoneType.Battlefield, _bob);
         landBefore.IsTapped.Should().BeTrue();
 
@@ -284,8 +280,7 @@ public class ArchonOfEmeriaTests : IDisposable
         var landAfter = new Land("Steam Vents");
         landAfter.SetOwner(_bob);
         landAfter.SetController(_bob);
-        _bob.Zones.Hand.AddCard(landAfter);
-        landAfter.SetZone(ZoneType.Hand);
+        _game.Place(_bob, landAfter, ZoneType.Hand);
         _zones.MoveCard(landAfter, ZoneType.Hand, ZoneType.Battlefield, _bob);
 
         landAfter.IsTapped.Should().BeFalse(
@@ -306,7 +301,7 @@ public class ArchonOfEmeriaTests : IDisposable
         var land = new Land("Steam Vents");
         var intent = new ZoneMoveIntent(
             land, ZoneType.Hand, ZoneType.Battlefield, Controller: _bob);
-        var emptyBus = new ReplacementBus();
+        var emptyBus = _game.Services.Replacements;
         emptyBus.Apply(intent)!.EntersTapped.Should().BeFalse(
             "no enters-tapped replacement is registered on the single-arg path");
 

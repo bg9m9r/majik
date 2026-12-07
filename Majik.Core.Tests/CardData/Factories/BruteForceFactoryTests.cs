@@ -13,6 +13,7 @@ using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -30,26 +31,25 @@ namespace Majik.Core.Tests.CardData.Factories;
 [Trait("Color", "R")]
 public class BruteForceFactoryTests
 {
-    private readonly EventBus _bus = new();
-    private readonly Majik.Core.Stack.Stack _stack;
+    private readonly TestGame _game = new();
+    private IEventBus _bus => _game.Services.EventBus;
+    private Majik.Core.Stack.Stack _stack => _game.Services.Stack;
+    private ZoneService _zones => _game.Services.Zones;
+    private StackResolver _resolver => _game.Services.Resolver;
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
+
     private readonly SpellCastFlow _flow;
-    private readonly ZoneService _zones;
-    private readonly StackResolver _resolver;
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
 
     public BruteForceFactoryTests()
     {
-        _stack = new Majik.Core.Stack.Stack(_bus);
-        _zones = new ZoneService(_bus);
         _flow = new SpellCastFlow(_stack, _zones, _bus);
-        _resolver = new StackResolver(_bus, _zones);
     }
 
     [Fact]
     public void Create_HasInstantShape_Red_AtCostR()
     {
-        var bf = BruteForceFactory.Create(_alice);
+        var bf = (Instant)_game.Game.CreateCard(_alice, "Brute Force");
 
         bf.Name.Should().Be("Brute Force");
         bf.ManaCost.Should().Be("{R}");
@@ -76,9 +76,8 @@ public class BruteForceFactoryTests
     {
         var bear = BuildBear(_alice);
 
-        var bf = BruteForceFactory.Create(_alice);
-        bf.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(bf);
+        var bf = (Instant)_game.Game.CreateCard(_alice, "Brute Force");
+        _game.Place(_alice, bf, ZoneType.Hand);
 
         var agent = new ScriptedAgent();
         agent.QueueTargets(new object[] { bear });
@@ -98,9 +97,8 @@ public class BruteForceFactoryTests
         var bear = BuildBear(_alice);
         var svc = bear.ActiveEffects!;
 
-        var bf = BruteForceFactory.Create(_alice);
-        bf.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(bf);
+        var bf = (Instant)_game.Game.CreateCard(_alice, "Brute Force");
+        _game.Place(_alice, bf, ZoneType.Hand);
 
         var agent = new ScriptedAgent();
         agent.QueueTargets(new object[] { bear });
@@ -123,14 +121,11 @@ public class BruteForceFactoryTests
     public async Task TargetNotOnBattlefield_IsNoOp()
     {
         // Bob's creature is in the graveyard at resolution (CR 608.2b).
-        var dead = new Creature("Grizzly Bears", "{1}{G}", 2, 2)
-        { Owner = _bob, Controller = _bob, ActiveEffects = new ContinuousEffectsService() };
-        dead.SetZone(ZoneType.Graveyard);
-        _bob.Zones.Graveyard.AddCard(dead);
+        var dead = new Creature("Grizzly Bears", "{1}{G}", 2, 2) { Owner = _bob, Controller = _bob };
+        _game.Place(_bob, dead, ZoneType.Graveyard);
 
-        var bf = BruteForceFactory.Create(_alice);
-        bf.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(bf);
+        var bf = (Instant)_game.Game.CreateCard(_alice, "Brute Force");
+        _game.Place(_alice, bf, ZoneType.Hand);
 
         var agent = new ScriptedAgent();
         agent.QueueTargets(new object[] { dead });
@@ -148,10 +143,8 @@ public class BruteForceFactoryTests
 
     private Creature BuildBear(Player owner)
     {
-        var bear = new Creature("Grizzly Bears", "{1}{G}", 2, 2)
-        { Owner = owner, Controller = owner, ActiveEffects = new ContinuousEffectsService() };
-        bear.SetZone(ZoneType.Battlefield);
-        owner.Zones.Battlefield.AddCard(bear);
+        var bear = new Creature("Grizzly Bears", "{1}{G}", 2, 2) { Owner = owner, Controller = owner };
+        _game.Place(owner, bear);
         return bear;
     }
 }

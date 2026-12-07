@@ -9,6 +9,7 @@ using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -24,8 +25,9 @@ namespace Majik.Core.Tests.CardData.Factories;
 [Trait("Color", "U")]
 public class AbolethSpawnFactoryTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     [Fact]
     public void AbolethSpawn_Identity()
@@ -74,21 +76,18 @@ public class AbolethSpawnFactoryTests
     public void AbolethSpawn_Etb_UntapsAndGrantsHasteToOpponentCreature()
     {
         var spawn = AbolethSpawnFactory.Create(_alice);
-        spawn.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(spawn);
+        _game.Place(_alice, spawn);
 
         // Bob controls a tapped creature; Aboleth Spawn steals (in v1 just
         // untaps + grants haste — the control-grant half is deferred).
         var goyf = new Creature("Tarmogoyf", "{1}{G}", 3, 4);
         goyf.SetOwner(_bob);
         goyf.SetController(_bob);
-        goyf.SetZone(ZoneType.Battlefield);
-        _bob.Zones.Battlefield.AddCard(goyf);
+        _game.Place(_bob, goyf);
         goyf.Tap();
         goyf.IsTapped.Should().BeTrue();
 
         // Wire ActiveEffects so the haste-EOT grant can register.
-        goyf.ActiveEffects = new ContinuousEffectsService();
 
         var etb = spawn.Abilities.OfType<TriggeredAbility>().Single();
         etb.SetChosenTargets(new IReadOnlyList<object>[]
@@ -112,16 +111,13 @@ public class AbolethSpawnFactoryTests
         // target (e.g. the target was opponent-controlled at trigger time
         // but control changed), the effect no-ops cleanly.
         var spawn = AbolethSpawnFactory.Create(_alice);
-        spawn.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(spawn);
+        _game.Place(_alice, spawn);
 
         var llanowar = new Creature("Llanowar Elves", "{G}", 1, 1);
         llanowar.SetOwner(_alice);
         llanowar.SetController(_alice);
-        llanowar.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(llanowar);
+        _game.Place(_alice, llanowar);
         llanowar.Tap();
-        llanowar.ActiveEffects = new ContinuousEffectsService();
 
         var etb = spawn.Abilities.OfType<TriggeredAbility>().Single();
         etb.SetChosenTargets(new IReadOnlyList<object>[]

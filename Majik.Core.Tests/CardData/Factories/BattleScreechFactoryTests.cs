@@ -11,6 +11,7 @@ using Majik.Core.Services;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 using Creature = Majik.Core.Cards.Creature;
 
 namespace Majik.Core.Tests.CardData.Factories;
@@ -31,15 +32,15 @@ namespace Majik.Core.Tests.CardData.Factories;
 /// </summary>
 public class BattleScreechFactoryTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     private Creature WhiteCreature(string name = "Soldier")
     {
         var c = new Creature(name, "W", 1, 1);
         c.SetOwner(_alice);
         c.SetController(_alice);
-        _alice.Zones.Battlefield.AddCard(c);
-        c.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, c);
         return c;
     }
 
@@ -50,7 +51,7 @@ public class BattleScreechFactoryTests
     [Fact]
     public void BattleScreech_Identity()
     {
-        var c = BattleScreechFactory.Create(_alice);
+        var c = (Sorcery)_game.Game.CreateCard(_alice, "Battle Screech");
 
         c.Name.Should().Be("Battle Screech");
         c.ManaCost.Should().Be("{2}{W}{W}");
@@ -62,7 +63,7 @@ public class BattleScreechFactoryTests
     [Fact]
     public void BattleScreech_DispatchesViaNamedCardFactory()
     {
-        var c = NamedCardFactory.Create("Battle Screech", _alice);
+        var c = _game.Game.CreateCard(_alice, "Battle Screech");
 
         c.Should().BeOfType<Sorcery>();
         c.Name.Should().Be("Battle Screech");
@@ -75,8 +76,8 @@ public class BattleScreechFactoryTests
     [Fact]
     public void BattleScreech_Resolve_CreatesTwoWhiteBirdTokensWithFlying()
     {
-        var bus = new EventBus();
-        var zones = new ZoneService(bus);
+        var bus = _game.Services.EventBus;
+        var zones = _game.Services.Zones;
 
         var effects = BattleScreechFactory.BuildResolveEffects(_alice, zones);
         effects.Should().ContainSingle("Battle Screech resolves with one effect (create two tokens)");
@@ -112,27 +113,25 @@ public class BattleScreechFactoryTests
     [Fact]
     public void FlashbackCost_IsManaZero_AndCastableOnlyFromGraveyard()
     {
-        var bs = BattleScreechFactory.Create(_alice);
+        var bs = (Sorcery)_game.Game.CreateCard(_alice, "Battle Screech");
 
         var fb = BattleScreechFactory.BuildFlashbackCost();
         fb.AlternativeManaCost.Should().Be(ManaCost.Zero);
         fb.Description.Should().Contain("Flashback");
 
         // CR 702.34 — flashback is only castable from graveyard.
-        bs.SetZone(ZoneType.Hand);
+        _game.Place(_alice, bs, ZoneType.Hand);
         fb.CanCastFor(bs, _alice).Should().BeFalse();
 
-        _alice.Zones.Graveyard.AddCard(bs);
-        bs.SetZone(ZoneType.Graveyard);
+        _game.Place(_alice, bs, ZoneType.Graveyard);
         fb.CanCastFor(bs, _alice).Should().BeTrue();
     }
 
     [Fact]
     public void FlashbackTapRider_TapsThreeWhiteCreatures_AndExilesOnResolve()
     {
-        var bs = BattleScreechFactory.Create(_alice);
-        _alice.Zones.Graveyard.AddCard(bs);
-        bs.SetZone(ZoneType.Graveyard);
+        var bs = (Sorcery)_game.Game.CreateCard(_alice, "Battle Screech");
+        _game.Place(_alice, bs, ZoneType.Graveyard);
 
         var w1 = WhiteCreature("Bird");
         var w2 = WhiteCreature("Bird");
@@ -181,8 +180,7 @@ public class BattleScreechFactoryTests
         var green = new Creature("Bear", "1G", 2, 2);
         green.SetOwner(_alice);
         green.SetController(_alice);
-        _alice.Zones.Battlefield.AddCard(green);
-        green.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, green);
 
         var tapped = WhiteCreature();
         tapped.Tap();

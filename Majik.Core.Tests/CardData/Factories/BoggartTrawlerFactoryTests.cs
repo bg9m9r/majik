@@ -13,6 +13,7 @@ using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using ManaColorEnum = Majik.Core.ValueObjects.ManaColor;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -42,20 +43,11 @@ namespace Majik.Core.Tests.CardData.Factories;
 ///   agent → enters tapped; {T}: Add {B}.
 /// </summary>
 [Trait("Color", "B")]
-public class BoggartTrawlerFactoryTests : IDisposable
+public class BoggartTrawlerFactoryTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
-
-    public BoggartTrawlerFactoryTests()
-    {
-        AgentRegistry.Clear();
-    }
-
-    public void Dispose()
-    {
-        AgentRegistry.Clear();
-    }
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     // =========================================================================
     // Front face — identity + dispatch
@@ -64,7 +56,7 @@ public class BoggartTrawlerFactoryTests : IDisposable
     [Fact]
     public void BoggartTrawler_Identity()
     {
-        var card = BoggartTrawlerFactory.Create(_alice);
+        var card = (Creature)_game.Game.CreateCard(_alice, "Boggart Trawler");
 
         card.Name.Should().Be("Boggart Trawler");
         card.ManaCost.Should().Be("{2}{B}");
@@ -77,7 +69,7 @@ public class BoggartTrawlerFactoryTests : IDisposable
     [Fact]
     public void BoggartTrawler_IsBlack_ManaValueThree()
     {
-        var card = BoggartTrawlerFactory.Create(_alice);
+        var card = (Creature)_game.Game.CreateCard(_alice, "Boggart Trawler");
 
         var colors = CardColors.GetColors(card);
         colors.Should().Contain(ManaColorEnum.Black);
@@ -88,7 +80,7 @@ public class BoggartTrawlerFactoryTests : IDisposable
     [Fact]
     public void BoggartTrawler_IsGoblinCreature_ThreeOneStats()
     {
-        var card = BoggartTrawlerFactory.Create(_alice);
+        var card = (Creature)_game.Game.CreateCard(_alice, "Boggart Trawler");
 
         card.Should().BeOfType<Creature>();
         var creature = (Creature)card;
@@ -103,7 +95,7 @@ public class BoggartTrawlerFactoryTests : IDisposable
     [Fact]
     public void BoggartTrawler_CarriesMdfcState_FrontNameAndBackName()
     {
-        var card = BoggartTrawlerFactory.Create(_alice);
+        var card = (Creature)_game.Game.CreateCard(_alice, "Boggart Trawler");
 
         card.MdfcState.Should().NotBeNull(
             "Boggart Trawler is the front face of an MDFC and must carry a face tracker");
@@ -121,7 +113,7 @@ public class BoggartTrawlerFactoryTests : IDisposable
     [Fact]
     public void BoggartTrawler_HasSingleEtbTriggeredAbility()
     {
-        var card = BoggartTrawlerFactory.Create(_alice);
+        var card = (Creature)_game.Game.CreateCard(_alice, "Boggart Trawler");
 
         var etbTriggers = card.Abilities.OfType<TriggeredAbility>().ToList();
         etbTriggers.Should().HaveCount(1, "exactly one ETB exile-graveyard triggered ability");
@@ -142,13 +134,11 @@ public class BoggartTrawlerFactoryTests : IDisposable
         foreach (var c in new ICard[] { goyf, bolt })
         {
             c.SetOwner(_bob);
-            _bob.Zones.Graveyard.AddCard(c);
-            c.SetZone(ZoneType.Graveyard);
+            _game.Place(_bob, c, ZoneType.Graveyard);
         }
 
-        var card = BoggartTrawlerFactory.Create(_alice, eventBus: null, triggers);
-        card.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(card);
+        var card = (Creature)_game.Game.CreateCard(_alice, "Boggart Trawler");
+        _game.Place(_alice, card, ZoneType.Hand);
         triggers.BindCard(card);
 
         zones.MoveCardTo(card, ZoneType.Battlefield, controller: _alice);
@@ -177,9 +167,8 @@ public class BoggartTrawlerFactoryTests : IDisposable
     {
         var (zones, stack, triggers, _) = BuildEngine();
 
-        var card = BoggartTrawlerFactory.Create(_alice, eventBus: null, triggers);
-        card.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(card);
+        var card = (Creature)_game.Game.CreateCard(_alice, "Boggart Trawler");
+        _game.Place(_alice, card, ZoneType.Hand);
         triggers.BindCard(card);
 
         zones.MoveCardTo(card, ZoneType.Battlefield, controller: _alice);
@@ -204,12 +193,10 @@ public class BoggartTrawlerFactoryTests : IDisposable
 
         var ponder = new Instant("Ponder", "{U}");
         ponder.SetOwner(_alice);
-        _alice.Zones.Graveyard.AddCard(ponder);
-        ponder.SetZone(ZoneType.Graveyard);
+        _game.Place(_alice, ponder, ZoneType.Graveyard);
 
-        var card = BoggartTrawlerFactory.Create(_alice, eventBus: null, triggers);
-        card.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(card);
+        var card = (Creature)_game.Game.CreateCard(_alice, "Boggart Trawler");
+        _game.Place(_alice, card, ZoneType.Hand);
         triggers.BindCard(card);
 
         zones.MoveCardTo(card, ZoneType.Battlefield, controller: _alice);
@@ -287,10 +274,10 @@ public class BoggartTrawlerFactoryTests : IDisposable
     [Fact]
     public void BoggartBog_EntersUntapped_WhenAgentPaysThreeLife()
     {
-        var bus = new ReplacementBus();
+        var bus = _game.Services.Replacements;
         var agent = new ScriptedAgent();
         agent.QueueYesNo(true);
-        AgentRegistry.Set(_alice, agent);
+        _game.SetAgent(_alice, agent);
 
         var land = BoggartBogFactory.Create(_alice, replacements: bus);
 
@@ -310,10 +297,10 @@ public class BoggartTrawlerFactoryTests : IDisposable
     [Fact]
     public void BoggartBog_EntersTapped_WhenAgentDeclines()
     {
-        var bus = new ReplacementBus();
+        var bus = _game.Services.Replacements;
         var agent = new ScriptedAgent();
         agent.QueueYesNo(false);
-        AgentRegistry.Set(_alice, agent);
+        _game.SetAgent(_alice, agent);
 
         var land = BoggartBogFactory.Create(_alice, replacements: bus);
 
@@ -335,12 +322,12 @@ public class BoggartTrawlerFactoryTests : IDisposable
     {
         // CR 119.4 — you can't pay life you don't have. Below 3 life the
         // agent is never prompted; land enters tapped.
-        var bus = new ReplacementBus();
+        var bus = _game.Services.Replacements;
         _alice.LoseLife(18); // life = 2
         var agent = new ScriptedAgent();
         // No QueueYesNo — if the predicate (incorrectly) prompted, the
         // ScriptedAgent would throw and the test would fail.
-        AgentRegistry.Set(_alice, agent);
+        _game.SetAgent(_alice, agent);
 
         var land = BoggartBogFactory.Create(_alice, replacements: bus);
 
@@ -362,11 +349,11 @@ public class BoggartTrawlerFactoryTests : IDisposable
     {
         // CR 119.4 carve-out — payments may bring you to 0. At exactly 3
         // life paying is legal: drop to 0; SBAs handle loss-of-game.
-        var bus = new ReplacementBus();
+        var bus = _game.Services.Replacements;
         _alice.LoseLife(17); // life = 3
         var agent = new ScriptedAgent();
         agent.QueueYesNo(true);
-        AgentRegistry.Set(_alice, agent);
+        _game.SetAgent(_alice, agent);
 
         var land = BoggartBogFactory.Create(_alice, replacements: bus);
 
@@ -389,7 +376,7 @@ public class BoggartTrawlerFactoryTests : IDisposable
     {
         // No AgentRegistry.Set — the predicate's no-agent branch should
         // default to declining.
-        var bus = new ReplacementBus();
+        var bus = _game.Services.Replacements;
 
         var land = BoggartBogFactory.Create(_alice, replacements: bus);
 
@@ -410,13 +397,13 @@ public class BoggartTrawlerFactoryTests : IDisposable
     // Helpers
     // =========================================================================
 
-    private static (ZoneService zones, Majik.Core.Stack.Stack stack, TriggerManager triggers, ReplacementBus replacements) BuildEngine()
+    private (ZoneService zones, Majik.Core.Stack.Stack stack, TriggerManager triggers, ReplacementBus replacements) BuildEngine()
     {
-        var bus = new EventBus();
-        var rep = new ReplacementBus();
-        var zones = new ZoneService(bus, rep);
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var rep = _game.Services.Replacements;
+        var zones = _game.Services.Zones;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
         return (zones, stack, triggers, rep);
     }
 }

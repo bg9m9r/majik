@@ -12,6 +12,7 @@ using Majik.Core.Rules;
 using Majik.Core.Services;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -22,38 +23,37 @@ namespace Majik.Core.Tests.CardData.Factories;
 /// </summary>
 public class BolassCitadelFactoryTests : IDisposable
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     public void Dispose() => LibraryTopPlayPermissions.Clear();
 
-    private static (ZoneService zones, ContinuousEffectsService effects) BuildEngine()
+    private (ZoneService zones, ContinuousEffectsService effects) BuildEngine()
     {
-        var bus = new EventBus();
-        var zones = new ZoneService(bus);
-        var effects = new ContinuousEffectsService(bus);
+        var bus = _game.Services.EventBus;
+        var zones = _game.Services.Zones;
+        var effects = _game.Services.Effects;
         return (zones, effects);
     }
 
-    private static void EnterBattlefield(ZoneService zones, Player owner, ICard card)
+    private void EnterBattlefield(ZoneService zones, Player owner, ICard card)
     {
-        owner.Zones.Hand.AddCard(card);
-        card.SetZone(ZoneType.Hand);
+        _game.Place(owner, card, ZoneType.Hand);
         zones.MoveCardTo(card, ZoneType.Battlefield, controller: owner);
     }
 
     private T PutOnTop<T>(T card) where T : ICard
     {
         card.SetOwner(_alice);
-        _alice.Zones.Library.AddCard(card);
-        card.SetZone(ZoneType.Library);
+        _game.Place(_alice, card, ZoneType.Library);
         return card;
     }
 
     [Fact]
     public void Identity_LegendaryArtifact_At3BBB()
     {
-        var citadel = BolassCitadelFactory.Create(_alice);
+        var citadel = (Artifact)_game.Game.CreateCard(_alice, "Bolas's Citadel");
 
         citadel.Name.Should().Be("Bolas's Citadel");
         citadel.ManaCost.Should().Be("{3}{B}{B}{B}");
@@ -64,7 +64,7 @@ public class BolassCitadelFactoryTests : IDisposable
     [Fact]
     public void NamedCardFactory_Dispatches_BolassCitadel()
     {
-        var card = NamedCardFactory.Create("Bolas's Citadel", _alice);
+        var card = _game.Game.CreateCard(_alice, "Bolas's Citadel");
         card.Should().BeOfType<Artifact>();
         card.Name.Should().Be("Bolas's Citadel");
     }
@@ -72,7 +72,7 @@ public class BolassCitadelFactoryTests : IDisposable
     [Fact]
     public void SacrificeAbility_TapAndSacTen()
     {
-        var citadel = BolassCitadelFactory.Create(_alice);
+        var citadel = (Artifact)_game.Game.CreateCard(_alice, "Bolas's Citadel");
         var ability = citadel.Abilities.OfType<ActivatedAbility>().Should().ContainSingle().Subject;
         ability.Costs.OfType<SacrificeNNonlandPermanentsCost>().Should()
             .ContainSingle(c => c.Count == BolassCitadelFactory.SacrificeCount);
@@ -82,7 +82,7 @@ public class BolassCitadelFactoryTests : IDisposable
     public void OnBattlefield_TopNonland_IsCastable_WithMandatoryPayLifeAltCost()
     {
         var (zones, effects) = BuildEngine();
-        var citadel = BolassCitadelFactory.Create(_alice, effects);
+        var citadel = (Artifact)_game.Game.CreateCard(_alice, "Bolas's Citadel");
         var creature = PutOnTop(new Creature("Goblin Bear", "{2}{R}", 2, 2));
 
         // Not yet on the battlefield — no grant.
@@ -103,7 +103,7 @@ public class BolassCitadelFactoryTests : IDisposable
     public void OnBattlefield_TopLand_IsPlayable_NoAltCost()
     {
         var (zones, effects) = BuildEngine();
-        var citadel = BolassCitadelFactory.Create(_alice, effects);
+        var citadel = (Artifact)_game.Game.CreateCard(_alice, "Bolas's Citadel");
         var land = PutOnTop(new Land("Forest", subtypes: new[] { CardSubtype.Forest }));
 
         EnterBattlefield(zones, _alice, citadel);
@@ -118,7 +118,7 @@ public class BolassCitadelFactoryTests : IDisposable
     public void LeavesBattlefield_GrantRevoked()
     {
         var (zones, effects) = BuildEngine();
-        var citadel = BolassCitadelFactory.Create(_alice, effects);
+        var citadel = (Artifact)_game.Game.CreateCard(_alice, "Bolas's Citadel");
         var creature = PutOnTop(new Creature("Goblin Bear", "{2}{R}", 2, 2));
 
         EnterBattlefield(zones, _alice, citadel);
@@ -132,8 +132,7 @@ public class BolassCitadelFactoryTests : IDisposable
     [Fact]
     public void DrainAbility_ResolverProvided_EachOpponentLoses10()
     {
-        var citadel = BolassCitadelFactory.Create(
-            _alice, continuousEffects: null);
+        var citadel = (Artifact)_game.Game.CreateCard(_alice, "Bolas's Citadel");
         var ability = citadel.Abilities.OfType<ActivatedAbility>().Single();
 
         Majik.Core.Tests.Helpers.ContextResolve.Resolve(ability, _alice, _alice, _bob);

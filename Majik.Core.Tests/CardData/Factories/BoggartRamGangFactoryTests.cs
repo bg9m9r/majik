@@ -10,6 +10,7 @@ using Majik.Core.Primitives;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 using Creature = Majik.Core.Cards.Creature;
 
 namespace Majik.Core.Tests.CardData.Factories;
@@ -21,13 +22,14 @@ namespace Majik.Core.Tests.CardData.Factories;
 [Trait("Color", "RG")]
 public class BoggartRamGangFactoryTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     [Fact]
     public void BoggartRamGang_HasCreatureShape_GoblinWarrior_3_3_AtThreeHybrid()
     {
-        var card = BoggartRamGangFactory.Create(_alice);
+        var card = (Creature)_game.Game.CreateCard(_alice, "Boggart Ram-Gang");
 
         card.Name.Should().Be("Boggart Ram-Gang");
         card.ManaCost.Should().Be("{R/G}{R/G}{R/G}");
@@ -44,7 +46,7 @@ public class BoggartRamGangFactoryTests
     [Fact]
     public void BoggartRamGang_HasHasteAndWither()
     {
-        var card = BoggartRamGangFactory.Create(_alice);
+        var card = (Creature)_game.Game.CreateCard(_alice, "Boggart Ram-Gang");
 
         CombatAbilities.HasHaste(card).Should().BeTrue();
         CombatAbilities.HasWither(card).Should().BeTrue();
@@ -54,16 +56,12 @@ public class BoggartRamGangFactoryTests
     [Fact]
     public void BoggartRamGang_FightDamageToCreature_LandsAsMinusOneMinusOneCounters()
     {
-        var svc = new ContinuousEffectsService();
-        var ramGang = BoggartRamGangFactory.Create(_alice);
-        ramGang.ActiveEffects = svc;
-        ramGang.SetZone(ZoneType.Battlefield);
+        var svc = _game.Services.Effects;
+        var ramGang = (Creature)_game.Game.CreateCard(_alice, "Boggart Ram-Gang");
+        _game.Place(_alice, ramGang);
 
-        var foe = new Creature("Bear", "1G", 4, 4)
-        {
-            Owner = _bob, Controller = _bob, Zone = ZoneType.Battlefield,
-            ActiveEffects = svc,
-        };
+        var foe = new Creature("Bear", "1G", 4, 4) { Owner = _bob, Controller = _bob };
+        _game.Place(_bob, foe);
 
         Fx.Fight(ramGang, foe);
 

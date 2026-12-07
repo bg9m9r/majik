@@ -13,6 +13,7 @@ using Majik.Core.Players;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -37,8 +38,9 @@ namespace Majik.Core.Tests.CardData.Factories;
 [Trait("Color", "W")]
 public class BoromirWardenOfTheTowerFactoryTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     // -----------------------------------------------------------------------
     // Identity / dispatch
@@ -47,7 +49,7 @@ public class BoromirWardenOfTheTowerFactoryTests
     [Fact]
     public void Create_HasBoromirShape()
     {
-        var boromir = BoromirWardenOfTheTowerFactory.Create(_alice);
+        var boromir = (Creature)_game.Game.CreateCard(_alice, "Boromir, Warden of the Tower");
 
         boromir.Should().BeOfType<Creature>();
         boromir.Name.Should().Be("Boromir, Warden of the Tower");
@@ -65,7 +67,7 @@ public class BoromirWardenOfTheTowerFactoryTests
     [Fact]
     public void Create_HasVigilanceMarker_CounterTrigger_AndSacAbility()
     {
-        var boromir = BoromirWardenOfTheTowerFactory.Create(_alice);
+        var boromir = (Creature)_game.Game.CreateCard(_alice, "Boromir, Warden of the Tower");
 
         boromir.Abilities.OfType<KeywordAbility>()
             .Should().ContainSingle(k => k.Keyword == "Vigilance");
@@ -75,7 +77,7 @@ public class BoromirWardenOfTheTowerFactoryTests
     [Fact]
     public void SacAbility_CostIsSacrificeSelf()
     {
-        var boromir = BoromirWardenOfTheTowerFactory.Create(_alice);
+        var boromir = (Creature)_game.Game.CreateCard(_alice, "Boromir, Warden of the Tower");
         var sac = boromir.Abilities.OfType<ActivatedAbility>().Single();
         sac.Costs.Should().ContainSingle().Which.Should().BeOfType<SacrificeSelfCost>();
     }
@@ -84,17 +86,16 @@ public class BoromirWardenOfTheTowerFactoryTests
     // Free-spell counter
     // -----------------------------------------------------------------------
 
-    private (EventBus bus, Majik.Core.Stack.Stack stack, TriggerManager triggers, Creature boromir)
+    private (IEventBus bus, Majik.Core.Stack.Stack stack, TriggerManager triggers, Creature boromir)
         WireBoromirOnBattlefield()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
         var boromir = BoromirWardenOfTheTowerFactory.Create(
             _alice, bus, triggers, continuousEffects: null, stack: stack,
             allPlayersResolver: () => new[] { _alice, _bob }, ringBearerChooser: null);
-        boromir.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(boromir);
+        _game.Place(_alice, boromir);
         return (bus, stack, triggers, boromir);
     }
 
@@ -106,7 +107,7 @@ public class BoromirWardenOfTheTowerFactoryTests
         // Bob (opponent) casts a 0-mana spell.
         var memnite = new Card("Memnite", "{0}");
         memnite.SetOwner(_bob);
-        memnite.SetZone(ZoneType.Stack);
+        _game.Place(_bob, memnite, ZoneType.Stack);
         var freeSpell = new Majik.Core.Spells.Spell(memnite, _bob) { WasFreeCast = true };
         stack.Push(freeSpell);
 
@@ -162,24 +163,21 @@ public class BoromirWardenOfTheTowerFactoryTests
     [Fact]
     public void SacAbility_GrantsIndestructible_AndTemptsController()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
-        var continuous = new ContinuousEffectsService();
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
+        var continuous = _game.Services.Effects;
 
         var boromir = BoromirWardenOfTheTowerFactory.Create(
             _alice, bus, triggers, continuous, stack,
             allPlayersResolver: () => new[] { _alice, _bob }, ringBearerChooser: null);
-        boromir.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(boromir);
+        _game.Place(_alice, boromir);
 
         // Another creature to be the Ring-bearer + receive indestructible.
         var soldier = new Creature("Soldier", "{W}", 1, 1);
         soldier.SetOwner(_alice);
         soldier.SetController(_alice);
-        soldier.SetZone(ZoneType.Battlefield);
-        soldier.ActiveEffects = continuous;
-        _alice.Zones.Battlefield.AddCard(soldier);
+        _game.Place(_alice, soldier);
 
         _alice.Ring.Should().BeNull();
 

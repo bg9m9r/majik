@@ -11,6 +11,7 @@ using Majik.Core.Keywords;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 using Creature = Majik.Core.Cards.Creature;
 
 namespace Majik.Core.Tests.CardData.Factories;
@@ -33,24 +34,25 @@ namespace Majik.Core.Tests.CardData.Factories;
 [Trait("Color", "R")]
 public class AtarkaWorldRenderFactoryTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
-    private static Creature MakeDragon(Player owner, string name = "Shivan Dragon")
+    private Creature MakeDragon(Player owner, string name = "Shivan Dragon")
     {
         var c = new Creature(name, "{4}{R}{R}", 5, 5, subtypes: new[] { CardSubtype.Dragon });
         c.SetOwner(owner);
         c.SetController(owner);
-        c.SetZone(ZoneType.Battlefield);
+        _game.Place(owner, c);
         return c;
     }
 
-    private static Creature MakeNonDragon(Player owner, string name = "Grizzly Bears")
+    private Creature MakeNonDragon(Player owner, string name = "Grizzly Bears")
     {
         var c = new Creature(name, "{1}{G}", 2, 2, subtypes: new[] { CardSubtype.Bear });
         c.SetOwner(owner);
         c.SetController(owner);
-        c.SetZone(ZoneType.Battlefield);
+        _game.Place(owner, c);
         return c;
     }
 
@@ -61,7 +63,7 @@ public class AtarkaWorldRenderFactoryTests
     [Fact]
     public void Identity_NameTypeCostPT()
     {
-        var c = AtarkaWorldRenderFactory.Create(_alice);
+        var c = (Creature)_game.Game.CreateCard(_alice, "Atarka, World Render");
 
         c.Name.Should().Be("Atarka, World Render");
         c.ManaCost.Should().Be("{5}{R}{G}");
@@ -77,7 +79,7 @@ public class AtarkaWorldRenderFactoryTests
     [Fact]
     public void HasFlyingAndTrampleKeywords()
     {
-        var c = AtarkaWorldRenderFactory.Create(_alice);
+        var c = (Creature)_game.Game.CreateCard(_alice, "Atarka, World Render");
         var keywords = c.Abilities.OfType<KeywordAbility>().Select(k => k.Keyword).ToList();
         keywords.Should().Contain("Flying");
         keywords.Should().Contain("Trample");
@@ -86,8 +88,8 @@ public class AtarkaWorldRenderFactoryTests
     [Fact]
     public void AttackTrigger_MatchesDragonControllerYouControl()
     {
-        var atarka = AtarkaWorldRenderFactory.Create(_alice);
-        atarka.SetZone(ZoneType.Battlefield);
+        var atarka = (Creature)_game.Game.CreateCard(_alice, "Atarka, World Render");
+        _game.Place(_alice, atarka);
 
         var trigger = GetAttackTrigger(atarka);
 
@@ -104,8 +106,8 @@ public class AtarkaWorldRenderFactoryTests
     [Fact]
     public void AttackTrigger_DoesNotMatchNonDragonAttacker()
     {
-        var atarka = AtarkaWorldRenderFactory.Create(_alice);
-        atarka.SetZone(ZoneType.Battlefield);
+        var atarka = (Creature)_game.Game.CreateCard(_alice, "Atarka, World Render");
+        _game.Place(_alice, atarka);
 
         var trigger = GetAttackTrigger(atarka);
 
@@ -117,8 +119,8 @@ public class AtarkaWorldRenderFactoryTests
     [Fact]
     public void AttackTrigger_DoesNotMatchOpponentControlledDragon()
     {
-        var atarka = AtarkaWorldRenderFactory.Create(_alice);
-        atarka.SetZone(ZoneType.Battlefield);
+        var atarka = (Creature)_game.Game.CreateCard(_alice, "Atarka, World Render");
+        _game.Place(_alice, atarka);
 
         var trigger = GetAttackTrigger(atarka);
 
@@ -130,24 +132,20 @@ public class AtarkaWorldRenderFactoryTests
     [Fact]
     public void Resolution_GrantsDoubleStrikeToAttackingDragonsYouControl()
     {
-        var svc = new ContinuousEffectsService();
+        var svc = _game.Services.Effects;
         var attackers = new List<Creature>();
 
         var atarka = AtarkaWorldRenderFactory.Create(
             _alice,
             triggers: null,
             attackingCreaturesSource: () => attackers);
-        atarka.SetZone(ZoneType.Battlefield);
-        atarka.ActiveEffects = svc;
+        _game.Place(_alice, atarka);
 
         var alliedDragon = MakeDragon(_alice);
-        alliedDragon.ActiveEffects = svc;
 
         var alliedBear = MakeNonDragon(_alice);
-        alliedBear.ActiveEffects = svc;
 
         var oppDragon = MakeDragon(_bob);
-        oppDragon.ActiveEffects = svc;
 
         attackers.AddRange(new[] { atarka, alliedDragon, alliedBear, oppDragon });
 
@@ -167,10 +165,9 @@ public class AtarkaWorldRenderFactoryTests
     [Fact]
     public void Resolution_IsNoOp_WhenNoAttackersSourceWired()
     {
-        var svc = new ContinuousEffectsService();
-        var atarka = AtarkaWorldRenderFactory.Create(_alice);
-        atarka.SetZone(ZoneType.Battlefield);
-        atarka.ActiveEffects = svc;
+        var svc = _game.Services.Effects;
+        var atarka = (Creature)_game.Game.CreateCard(_alice, "Atarka, World Render");
+        _game.Place(_alice, atarka);
 
         var trigger = GetAttackTrigger(atarka);
 

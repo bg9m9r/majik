@@ -9,6 +9,7 @@ using Majik.Core.Players;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -31,7 +32,8 @@ namespace Majik.Core.Tests.CardData.Factories;
 [Trait("Color", "C")]
 public class BounceLandCycleTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     // -----------------------------------------------------------------------
     // Cycle membership — 10 lands dispatched through NamedCardFactory
@@ -56,7 +58,7 @@ public class BounceLandCycleTests
     public void BounceLand_HasManaAbility_ProducingColourPair(
         string cardName, string colourA, string colourB)
     {
-        var land = (Land)NamedCardFactory.Create(cardName, _alice);
+        var land = (Land)_game.Game.CreateCard(_alice, cardName);
 
         var manaAbilities = land.Abilities.OfType<ManaAbility>().ToList();
         manaAbilities.Should().HaveCount(1, "single {T}: Add {A}{B} ability");
@@ -76,7 +78,7 @@ public class BounceLandCycleTests
     {
         _ = _a; _ = _b;
 
-        var land = (Land)NamedCardFactory.Create(cardName, _alice);
+        var land = (Land)_game.Game.CreateCard(_alice, cardName);
 
         land.Abilities.OfType<TriggeredAbility>().Should().HaveCount(1,
             "single ETB bounce trigger");
@@ -91,8 +93,8 @@ public class BounceLandCycleTests
     public void BounceLand_RegistersUnconditionalEtbTappedReplacement_WhenBusWired(
         string cardName, string a, string b)
     {
-        var bus = new ReplacementBus();
-        var alice = new Player("Alice", 20);
+        var bus = _game.Services.Replacements;
+        var alice = _game.Alice;
         var land = BounceLandCycleFactory.Create(
             alice,
             new[] { cardName, a, b },
@@ -119,12 +121,12 @@ public class BounceLandCycleTests
     [Fact]
     public void Etb_Bounce_ReturnsAnotherLandControllerControls_ToOwnersHand()
     {
-        var chancery = (Land)NamedCardFactory.Create("Azorius Chancery", _alice);
-        var island = (Land)NamedCardFactory.Create("Island", _alice);
-        _alice.Zones.Battlefield.AddCard(chancery);
-        chancery.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(island);
-        island.SetZone(ZoneType.Battlefield);
+        var chancery = (Land)_game.Game.CreateCard(_alice, "Azorius Chancery");
+        var island = (Land)_game.Game.CreateCard(_alice, "Island");
+        _game.Place(_alice, chancery);
+        _game.Place(_alice, island);
+
+        _game.Script(_alice).QueueFromBattlefield(island);
 
         var etb = chancery.Abilities.OfType<TriggeredAbility>().Single();
         etb.Resolve();
@@ -141,9 +143,10 @@ public class BounceLandCycleTests
     public void Etb_Bounce_WithNoOtherLands_IsNoOp()
     {
         // CR 608.2b — no legal pick → effect does nothing.
+        // The factory's own trigger is the subject. A game builds this land from its
+        // text, where it may return itself (#4701).
         var aqueduct = (Land)NamedCardFactory.Create("Dimir Aqueduct", _alice);
-        _alice.Zones.Battlefield.AddCard(aqueduct);
-        aqueduct.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, aqueduct);
 
         var etb = aqueduct.Abilities.OfType<TriggeredAbility>().Single();
         etb.Resolve();
@@ -160,9 +163,10 @@ public class BounceLandCycleTests
         // The bounce land is on the battlefield when its own ETB resolves;
         // v1 filters self out of the candidate list to match the standard
         // "return another land" reading.
+        // The factory's own trigger is the subject. A game builds this land from its
+        // text, where it may return itself (#4701).
         var growth = (Land)NamedCardFactory.Create("Simic Growth Chamber", _alice);
-        _alice.Zones.Battlefield.AddCard(growth);
-        growth.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, growth);
 
         var etb = growth.Abilities.OfType<TriggeredAbility>().Single();
         etb.Resolve();
@@ -176,13 +180,11 @@ public class BounceLandCycleTests
     public void Etb_Bounce_DoesNotBounceOpponentsLand()
     {
         // "Return a land you control" — opponent's lands aren't candidates.
-        var bob = new Player("Bob", 20);
-        var rotFarm = (Land)NamedCardFactory.Create("Golgari Rot Farm", _alice);
-        var bobForest = (Land)NamedCardFactory.Create("Forest", bob);
-        _alice.Zones.Battlefield.AddCard(rotFarm);
-        rotFarm.SetZone(ZoneType.Battlefield);
-        bob.Zones.Battlefield.AddCard(bobForest);
-        bobForest.SetZone(ZoneType.Battlefield);
+        var bob = _game.Bob;
+        var rotFarm = (Land)_game.Game.CreateCard(_alice, "Golgari Rot Farm");
+        var bobForest = (Land)_game.Game.CreateCard(bob, "Forest");
+        _game.Place(_alice, rotFarm);
+        _game.Place(bob, bobForest);
 
         var etb = rotFarm.Abilities.OfType<TriggeredAbility>().Single();
         etb.Resolve();
@@ -199,14 +201,14 @@ public class BounceLandCycleTests
     {
         _ = a; _ = b;
 
-        var alice = new Player("Alice", 20);
-        var bounceLand = (Land)NamedCardFactory.Create(cardName, alice);
-        var basic = (Land)NamedCardFactory.Create("Plains", alice);
+        var alice = _game.Alice;
+        var bounceLand = (Land)_game.Game.CreateCard(alice, cardName);
+        var basic = (Land)_game.Game.CreateCard(alice, "Plains");
 
-        alice.Zones.Battlefield.AddCard(bounceLand);
-        bounceLand.SetZone(ZoneType.Battlefield);
-        alice.Zones.Battlefield.AddCard(basic);
-        basic.SetZone(ZoneType.Battlefield);
+        _game.Place(alice, bounceLand);
+        _game.Place(alice, basic);
+
+        _game.Script(alice).QueueFromBattlefield(basic);
 
         var etb = bounceLand.Abilities.OfType<TriggeredAbility>().Single();
         etb.Resolve();

@@ -12,6 +12,7 @@ using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -36,8 +37,9 @@ namespace Majik.Core.Tests.CardData.Factories;
 [Trait("Color", "U")]
 public class BrineborneCutthroatFactoryTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     private static Majik.Core.Spells.Spell NewInstantSpell(Player controller, string name = "Spark")
     {
@@ -59,7 +61,7 @@ public class BrineborneCutthroatFactoryTests
     [Fact]
     public void BrineborneCutthroat_Identity_MerfolkPirate_2_1_AtCost1U()
     {
-        var bc = BrineborneCutthroatFactory.Create(_alice);
+        var bc = (Creature)_game.Game.CreateCard(_alice, "Brineborn Cutthroat");
 
         bc.Name.Should().Be("Brineborn Cutthroat");
         bc.ManaCost.Should().Be("{1}{U}");
@@ -86,16 +88,15 @@ public class BrineborneCutthroatFactoryTests
     [Fact]
     public void SpellCastByController_DuringOpponentsTurn_AddsPlusOnePlusOneCounter()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
 
         // Bob's turn — Alice's Brineborn Cutthroat is on the battlefield.
         var turns = NewTurnManager(_bob);
 
         var bc = BrineborneCutthroatFactory.Create(_alice, triggers, turns);
-        bc.SetZone(ZoneType.Battlefield);
-        bc.ActiveEffects = new ContinuousEffectsService();
+        _game.Place(_alice, bc);
 
         bc.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(0);
         bc.Power.Should().Be(2);
@@ -121,16 +122,15 @@ public class BrineborneCutthroatFactoryTests
     [Fact]
     public void SpellCastByController_DuringOwnTurn_DoesNotTrigger()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
 
         // Alice's own turn.
         var turns = NewTurnManager(_alice);
 
         var bc = BrineborneCutthroatFactory.Create(_alice, triggers, turns);
-        bc.SetZone(ZoneType.Battlefield);
-        bc.ActiveEffects = new ContinuousEffectsService();
+        _game.Place(_alice, bc);
 
         bus.Publish(new SpellCastEvent(NewInstantSpell(_alice, "Opt")));
 
@@ -147,17 +147,16 @@ public class BrineborneCutthroatFactoryTests
     [Fact]
     public void SpellCastByOpponent_DoesNotTrigger()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
 
         // Bob's turn — but Bob (the opponent) is the caster, so "you cast"
         // is not satisfied (CR 603.1 — controller-scoped).
         var turns = NewTurnManager(_bob);
 
         var bc = BrineborneCutthroatFactory.Create(_alice, triggers, turns);
-        bc.SetZone(ZoneType.Battlefield);
-        bc.ActiveEffects = new ContinuousEffectsService();
+        _game.Place(_alice, bc);
 
         bus.Publish(new SpellCastEvent(NewInstantSpell(_bob, "OpponentOpt")));
 

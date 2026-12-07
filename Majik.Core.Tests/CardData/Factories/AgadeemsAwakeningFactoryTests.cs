@@ -12,6 +12,7 @@ using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using ManaColor = Majik.Core.ValueObjects.ManaColor;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -48,26 +49,16 @@ namespace Majik.Core.Tests.CardData.Factories;
 /// - Back: no agent → enters tapped.
 /// </summary>
 [Trait("Color", "B")]
-public class AgadeemsAwakeningFactoryTests : IDisposable
+public class AgadeemsAwakeningFactoryTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
-    public AgadeemsAwakeningFactoryTests()
-    {
-        AgentRegistry.Clear();
-    }
-
-    public void Dispose()
-    {
-        AgentRegistry.Clear();
-    }
-
-    private static void PutInGraveyard(Player owner, Card card)
+    private void PutInGraveyard(Player owner, Card card)
     {
         card.SetOwner(owner);
-        owner.Zones.Graveyard.AddCard(card);
-        card.SetZone(ZoneType.Graveyard);
+        _game.Place(owner, card, ZoneType.Graveyard);
     }
 
     private static ChosenSpellParams MakeChosen(int x, params object[] targets) =>
@@ -84,7 +75,7 @@ public class AgadeemsAwakeningFactoryTests : IDisposable
     [Fact]
     public void AgadeemsAwakening_Identity_XBBB_Sorcery()
     {
-        var card = AgadeemsAwakeningFactory.Create(_alice);
+        var card = (Sorcery)_game.Game.CreateCard(_alice, "Agadeem's Awakening");
 
         card.Should().BeOfType<Sorcery>();
         card.Name.Should().Be("Agadeem's Awakening");
@@ -97,7 +88,7 @@ public class AgadeemsAwakeningFactoryTests : IDisposable
     [Fact]
     public void AgadeemsAwakening_IsBlack()
     {
-        var card = AgadeemsAwakeningFactory.Create(_alice);
+        var card = (Sorcery)_game.Game.CreateCard(_alice, "Agadeem's Awakening");
 
         var colors = CardColors.GetColors(card);
         colors.Should().Contain(ManaColor.Black, "three {B} pips make it black");
@@ -114,7 +105,7 @@ public class AgadeemsAwakeningFactoryTests : IDisposable
     [Fact]
     public void AgadeemsAwakening_CarriesMdfcState_FrontFace()
     {
-        var card = AgadeemsAwakeningFactory.Create(_alice);
+        var card = (Sorcery)_game.Game.CreateCard(_alice, "Agadeem's Awakening");
 
         card.MdfcState.Should().NotBeNull(
             "Agadeem's Awakening is the front face of an MDFC");
@@ -337,10 +328,10 @@ public class AgadeemsAwakeningFactoryTests : IDisposable
     [Fact]
     public void AgadeemUndercrypt_EntersUntapped_WhenAgentPaysThreeLife()
     {
-        var bus = new ReplacementBus();
+        var bus = _game.Services.Replacements;
         var agent = new ScriptedAgent();
         agent.QueueYesNo(true);
-        AgentRegistry.Set(_alice, agent);
+        _game.SetAgent(_alice, agent);
 
         var land = AgadeemTheUndercryptFactory.Create(_alice, replacements: bus);
 
@@ -360,10 +351,10 @@ public class AgadeemsAwakeningFactoryTests : IDisposable
     [Fact]
     public void AgadeemUndercrypt_EntersTapped_WhenAgentDeclines()
     {
-        var bus = new ReplacementBus();
+        var bus = _game.Services.Replacements;
         var agent = new ScriptedAgent();
         agent.QueueYesNo(false);
-        AgentRegistry.Set(_alice, agent);
+        _game.SetAgent(_alice, agent);
 
         var land = AgadeemTheUndercryptFactory.Create(_alice, replacements: bus);
 
@@ -383,11 +374,11 @@ public class AgadeemsAwakeningFactoryTests : IDisposable
     public void AgadeemUndercrypt_EntersTapped_WhenLifeBelowThree()
     {
         // CR 119.4 — can't pay life you don't have.
-        var bus = new ReplacementBus();
+        var bus = _game.Services.Replacements;
         _alice.LoseLife(18); // life = 2
         var agent = new ScriptedAgent();
         // No QueueYesNo — if prompted, ScriptedAgent would throw.
-        AgentRegistry.Set(_alice, agent);
+        _game.SetAgent(_alice, agent);
 
         var land = AgadeemTheUndercryptFactory.Create(_alice, replacements: bus);
 
@@ -406,7 +397,7 @@ public class AgadeemsAwakeningFactoryTests : IDisposable
     [Fact]
     public void AgadeemUndercrypt_EntersTapped_WhenNoAgentRegistered()
     {
-        var bus = new ReplacementBus();
+        var bus = _game.Services.Replacements;
         // No AgentRegistry.Set — no agent at all.
 
         var land = AgadeemTheUndercryptFactory.Create(_alice, replacements: bus);

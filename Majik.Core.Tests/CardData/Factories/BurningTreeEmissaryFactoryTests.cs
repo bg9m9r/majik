@@ -10,6 +10,7 @@ using Majik.Core.Services;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -30,12 +31,13 @@ namespace Majik.Core.Tests.CardData.Factories;
 [Trait("Color", "M")]
 public class BurningTreeEmissaryFactoryTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     [Fact]
     public void BurningTreeEmissary_IsHumanShaman_2_2_AtHybridCost()
     {
-        var bte = BurningTreeEmissaryFactory.Create(_alice);
+        var bte = (Creature)_game.Game.CreateCard(_alice, "Burning-Tree Emissary");
 
         bte.Name.Should().Be("Burning-Tree Emissary");
         bte.ManaCost.Should().Be("{R/G}{R/G}");
@@ -52,7 +54,7 @@ public class BurningTreeEmissaryFactoryTests
     [Fact]
     public void BurningTreeEmissary_HybridCost_ParsesIntoTwoRGPips()
     {
-        var bte = BurningTreeEmissaryFactory.Create(_alice);
+        var bte = (Creature)_game.Game.CreateCard(_alice, "Burning-Tree Emissary");
 
         // CR 107.4e — {R/G}{R/G} = two HybridPip(R, G), no generic.
         bte.ManaCostValue.Generic.Should().Be(0);
@@ -67,7 +69,7 @@ public class BurningTreeEmissaryFactoryTests
     [Fact]
     public void BurningTreeEmissary_HasSingleEtbTrigger_NoTargets()
     {
-        var bte = BurningTreeEmissaryFactory.Create(_alice);
+        var bte = (Creature)_game.Game.CreateCard(_alice, "Burning-Tree Emissary");
 
         var triggers = bte.Abilities.OfType<TriggeredAbility>().ToList();
         triggers.Should().HaveCount(1);
@@ -82,7 +84,7 @@ public class BurningTreeEmissaryFactoryTests
     [Fact]
     public void BurningTreeEmissary_Etb_AddsRedAndGreenManaToControllerPool()
     {
-        var bte = BurningTreeEmissaryFactory.Create(_alice);
+        var bte = (Creature)_game.Game.CreateCard(_alice, "Burning-Tree Emissary");
 
         _alice.ManaPool.Total.Should().Be(0,
             because: "sanity check — pool starts empty");
@@ -98,17 +100,17 @@ public class BurningTreeEmissaryFactoryTests
     [Fact]
     public void BurningTreeEmissary_BusDrivenEtbFires_AndPoolGainsRG()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
-        var bte = BurningTreeEmissaryFactory.Create(_alice);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
+        var bte = (Creature)_game.Game.CreateCard(_alice, "Burning-Tree Emissary");
 
         var etb = bte.Abilities.OfType<TriggeredAbility>().Single();
         triggers.RegisterTriggeredAbility(etb);
 
         // Move BTE onto the battlefield — the OnEnterBattlefieldSelf
         // condition matches the resulting CardMovedEvent.
-        bte.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, bte);
         var enterEvt = new CardMovedEvent(bte, ZoneType.Hand, ZoneType.Battlefield);
         bus.Publish(enterEvt);
 

@@ -14,6 +14,7 @@ using Majik.Core.Players;
 using Majik.Core.Services;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -38,42 +39,41 @@ namespace Majik.Core.Tests.CardData.Factories;
 [Trait("Color", "C")]
 public class BomatCourierFactoryTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     private record CourierRig(
         Creature Courier,
         TriggerManager Triggers,
         Majik.Core.Stack.Stack Stack,
         ZoneService Zones,
-        EventBus Bus);
+        IEventBus Bus);
 
     private CourierRig MakeCourier()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var reps = new ReplacementBus();
-        var zones = new ZoneService(bus, reps);
-        var triggers = new TriggerManager(stack, bus);
-        var courier = BomatCourierFactory.Create(_alice, bus, triggers, zones);
-        courier.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(courier);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var reps = _game.Services.Replacements;
+        var zones = _game.Services.Zones;
+        var triggers = _game.Services.Triggers;
+        var courier = (Creature)_game.Game.CreateCard(_alice, "Bomat Courier");
+        _game.Place(_alice, courier);
         triggers.BindCard(courier);
         return new CourierRig(courier, triggers, stack, zones, bus);
     }
 
-    private static Card TopLibraryCard(string name, Player owner)
+    private Card TopLibraryCard(string name, Player owner)
     {
         var c = new Artifact(name, "{0}") { Owner = owner, Controller = owner };
-        c.SetZone(ZoneType.Library);
-        owner.Zones.Library.AddCard(c);
+        _game.Place(owner, c, ZoneType.Library);
         return c;
     }
 
     [Fact]
     public void BomatCourier_Identity()
     {
-        var courier = BomatCourierFactory.Create(_alice);
+        var courier = (Creature)_game.Game.CreateCard(_alice, "Bomat Courier");
 
         courier.Name.Should().Be("Bomat Courier");
         courier.ManaCost.Should().Be("{1}");
@@ -88,7 +88,7 @@ public class BomatCourierFactoryTests
     [Fact]
     public void BomatCourier_HasHasteMarker()
     {
-        var courier = BomatCourierFactory.Create(_alice);
+        var courier = (Creature)_game.Game.CreateCard(_alice, "Bomat Courier");
 
         courier.Abilities.OfType<KeywordAbility>()
             .Select(k => k.Keyword)
@@ -98,7 +98,7 @@ public class BomatCourierFactoryTests
     [Fact]
     public void BomatCourier_AbilityShape()
     {
-        var courier = BomatCourierFactory.Create(_alice);
+        var courier = (Creature)_game.Game.CreateCard(_alice, "Bomat Courier");
 
         // One attacks trigger.
         courier.Abilities.OfType<TriggeredAbility>().Should().HaveCount(1);
@@ -138,7 +138,7 @@ public class BomatCourierFactoryTests
 
         var other = new Creature("Grizzly Bears", "{1}{G}", 2, 2)
         { Owner = _alice, Controller = _alice };
-        other.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, other);
 
         rig.Bus.Publish(new CreatureAttacksEvent(other, _bob));
         rig.Triggers.PutPendingTriggersOnStack(_alice);
@@ -155,18 +155,15 @@ public class BomatCourierFactoryTests
 
         // Two cards exiled with the Courier across two attacks.
         var c1 = new Artifact("Exiled One", "{0}") { Owner = _alice, Controller = _alice };
-        c1.SetZone(ZoneType.Exile);
-        _alice.Zones.Exile.AddCard(c1);
+        _game.Place(_alice, c1, ZoneType.Exile);
         var c2 = new Artifact("Exiled Two", "{0}") { Owner = _alice, Controller = _alice };
-        c2.SetZone(ZoneType.Exile);
-        _alice.Zones.Exile.AddCard(c2);
+        _game.Place(_alice, c2, ZoneType.Exile);
         BomatCourierFactory.GetState(rig.Courier)!.AddExiledWith(c1);
         BomatCourierFactory.GetState(rig.Courier)!.AddExiledWith(c2);
 
         // A card in hand that the discard cost should toss.
         var handCard = new Artifact("Hand Card", "{0}") { Owner = _alice, Controller = _alice };
-        handCard.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(handCard);
+        _game.Place(_alice, handCard, ZoneType.Hand);
 
         var ability = rig.Courier.Abilities.OfType<ActivatedAbility>().Single();
 
@@ -205,8 +202,7 @@ public class BomatCourierFactoryTests
 
         // A card owned by Bob exiled with Alice's Courier returns to Bob.
         var bobsCard = new Artifact("Bob's Thing", "{0}") { Owner = _bob, Controller = _bob };
-        bobsCard.SetZone(ZoneType.Exile);
-        _bob.Zones.Exile.AddCard(bobsCard);
+        _game.Place(_bob, bobsCard, ZoneType.Exile);
         BomatCourierFactory.GetState(rig.Courier)!.AddExiledWith(bobsCard);
 
         var ability = rig.Courier.Abilities.OfType<ActivatedAbility>().Single();

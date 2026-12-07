@@ -10,6 +10,7 @@ using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 using Land = Majik.Core.Cards.Land;
 
 namespace Majik.Core.Tests.CardData.Factories;
@@ -45,8 +46,9 @@ namespace Majik.Core.Tests.CardData.Factories;
 [Trait("Color", "R")]
 public class BoomBustFactoryTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     // -----------------------------------------------------------------------
     // Identity / dispatch
@@ -55,6 +57,8 @@ public class BoomBustFactoryTests
     [Fact]
     public void BoomBust_IsSorcery_WithBoomFrontFaceCost()
     {
+        // The factory's front-face cost is the subject: a game gives a split card both
+        // halves' cost off the stack (CR 709.4b).
         var card = BoomBustFactory.Create(_alice);
 
         card.Name.Should().Be("Boom // Bust");
@@ -67,7 +71,7 @@ public class BoomBustFactoryTests
     [Fact]
     public void BoomBust_IsRed()
     {
-        var card = BoomBustFactory.Create(_alice);
+        var card = (Sorcery)_game.Game.CreateCard(_alice, "Boom // Bust");
         CardColors.GetColors(card).Should().Contain(ManaColor.Red);
     }
 
@@ -118,9 +122,8 @@ public class BoomBustFactoryTests
     [Fact]
     public void Boom_NonLandTarget_DoesNothing()
     {
-        var bear = new Creature("Bear", "1G", 2, 2)
-        { Owner = _alice, Controller = _alice, Zone = ZoneType.Battlefield };
-        _alice.Zones.Battlefield.AddCard(bear);
+        var bear = new Creature("Bear", "1G", 2, 2) { Owner = _alice, Controller = _alice };
+        _game.Place(_alice, bear);
         var theirs = NewLand(_bob);
 
         var def = BoomBustFactory.BuildBoomDefinition(_alice, raw => raw);
@@ -139,9 +142,8 @@ public class BoomBustFactoryTests
     {
         var mine = NewLand(_alice);
         var theirs = NewLand(_bob);
-        var myBear = new Creature("Bear", "1G", 2, 2)
-        { Owner = _alice, Controller = _alice, Zone = ZoneType.Battlefield };
-        _alice.Zones.Battlefield.AddCard(myBear);
+        var myBear = new Creature("Bear", "1G", 2, 2) { Owner = _alice, Controller = _alice };
+        _game.Place(_alice, myBear);
 
         var def = BoomBustFactory.BuildBoomDefinition(_alice, raw => raw);
         var ctx = new GameContext(
@@ -150,7 +152,7 @@ public class BoomBustFactoryTests
             activePlayer: _alice,
             turnNumber: 1,
             currentPhase: StepStateType.PreCombatMain,
-            stack: new Majik.Core.Stack.Stack(new Majik.Core.Events.EventBus()));
+            stack: _game.Services.Stack);
 
         var youControl = def.TargetRequests[0].ResolveCandidates(ctx);
         var youDontControl = def.TargetRequests[1].ResolveCandidates(ctx);
@@ -173,9 +175,8 @@ public class BoomBustFactoryTests
         var aLand1 = NewLand(_alice);
         var aLand2 = NewLand(_alice);
         var bLand = NewLand(_bob);
-        var aBear = new Creature("Bear", "1G", 2, 2)
-        { Owner = _alice, Controller = _alice, Zone = ZoneType.Battlefield };
-        _alice.Zones.Battlefield.AddCard(aBear);
+        var aBear = new Creature("Bear", "1G", 2, 2) { Owner = _alice, Controller = _alice };
+        _game.Place(_alice, aBear);
 
         var effects = BoomBustFactory.BuildBustResolveEffect(new[] { _alice, _bob });
         foreach (var e in effects) e.Execute();
@@ -190,11 +191,10 @@ public class BoomBustFactoryTests
     // helpers
     // -----------------------------------------------------------------------
 
-    private static Land NewLand(Player owner)
+    private Land NewLand(Player owner)
     {
-        var land = new Land("Mountain", new[] { CardSupertype.Basic }, new[] { CardSubtype.Mountain })
-        { Owner = owner, Controller = owner, Zone = ZoneType.Battlefield };
-        owner.Zones.Battlefield.AddCard(land);
+        var land = new Land("Mountain", new[] { CardSupertype.Basic }, new[] { CardSubtype.Mountain }) { Owner = owner, Controller = owner };
+        _game.Place(owner, land);
         return land;
     }
 

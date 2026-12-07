@@ -11,6 +11,7 @@ using Majik.Core.Services;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -37,8 +38,9 @@ namespace Majik.Core.Tests.CardData.Factories;
 [Trait("Color", "R")]
 public class AkoumHellhoundFactoryTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     // -----------------------------------------------------------------------
     // Identity + dispatch
@@ -47,7 +49,7 @@ public class AkoumHellhoundFactoryTests
     [Fact]
     public void AkoumHellhound_Identity_CreatureElementalDog_0_1_RedR()
     {
-        var hound = AkoumHellhoundFactory.Create(_alice);
+        var hound = (Creature)_game.Game.CreateCard(_alice, "Akoum Hellhound");
 
         hound.Name.Should().Be("Akoum Hellhound");
         hound.HasType(CardType.Creature).Should().BeTrue();
@@ -65,7 +67,7 @@ public class AkoumHellhoundFactoryTests
     [Fact]
     public void AkoumHellhound_DispatchesThroughNamedCardFactory()
     {
-        var card = NamedCardFactory.Create("Akoum Hellhound", _alice);
+        var card = _game.Game.CreateCard(_alice, "Akoum Hellhound");
 
         card.Should().BeOfType<Creature>();
         card.Name.Should().Be("Akoum Hellhound");
@@ -74,7 +76,7 @@ public class AkoumHellhoundFactoryTests
     [Fact]
     public void AkoumHellhound_LandfallTrigger_IsSelfAffecting_NoTargets()
     {
-        var hound = AkoumHellhoundFactory.Create(_alice);
+        var hound = (Creature)_game.Game.CreateCard(_alice, "Akoum Hellhound");
 
         var trigger = hound.Abilities.OfType<TriggeredAbility>().Should().ContainSingle().Subject;
         trigger.Source.Should().BeSameAs(hound);
@@ -93,17 +95,14 @@ public class AkoumHellhoundFactoryTests
     {
         var (zones, stack, triggers) = BuildEngine();
 
-        var hound = AkoumHellhoundFactory.Create(_alice, triggers);
-        hound.ActiveEffects = new ContinuousEffectsService();
-        _alice.Zones.Battlefield.AddCard(hound);
-        hound.SetZone(ZoneType.Battlefield);
+        var hound = (Creature)_game.Game.CreateCard(_alice, "Akoum Hellhound");
+        _game.Place(_alice, hound);
         triggers.BindCard(hound);
 
         // Drop a land under Alice's control.
         var mountain = new Land("Mountain");
         mountain.SetOwner(_alice);
-        mountain.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(mountain);
+        _game.Place(_alice, mountain, ZoneType.Hand);
 
         zones.MoveCardTo(mountain, ZoneType.Battlefield, controller: _alice);
 
@@ -122,17 +121,14 @@ public class AkoumHellhoundFactoryTests
     {
         var (zones, stack, triggers) = BuildEngine();
 
-        var hound = AkoumHellhoundFactory.Create(_alice, triggers);
-        var svc = new ContinuousEffectsService();
-        hound.ActiveEffects = svc;
-        _alice.Zones.Battlefield.AddCard(hound);
-        hound.SetZone(ZoneType.Battlefield);
+        var hound = (Creature)_game.Game.CreateCard(_alice, "Akoum Hellhound");
+        var svc = _game.Services.Effects;
+        _game.Place(_alice, hound);
         triggers.BindCard(hound);
 
         var mountain = new Land("Mountain");
         mountain.SetOwner(_alice);
-        mountain.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(mountain);
+        _game.Place(_alice, mountain, ZoneType.Hand);
 
         zones.MoveCardTo(mountain, ZoneType.Battlefield, controller: _alice);
         triggers.PutPendingTriggersOnStack(_alice);
@@ -152,17 +148,14 @@ public class AkoumHellhoundFactoryTests
     {
         var (zones, _, triggers) = BuildEngine();
 
-        var hound = AkoumHellhoundFactory.Create(_alice, triggers);
-        hound.ActiveEffects = new ContinuousEffectsService();
-        _alice.Zones.Battlefield.AddCard(hound);
-        hound.SetZone(ZoneType.Battlefield);
+        var hound = (Creature)_game.Game.CreateCard(_alice, "Akoum Hellhound");
+        _game.Place(_alice, hound);
         triggers.BindCard(hound);
 
         // Bob plays a land — should NOT fire Alice's landfall (CR 603.6a).
         var swamp = new Land("Swamp");
         swamp.SetOwner(_bob);
-        swamp.SetZone(ZoneType.Hand);
-        _bob.Zones.Hand.AddCard(swamp);
+        _game.Place(_bob, swamp, ZoneType.Hand);
 
         zones.MoveCardTo(swamp, ZoneType.Battlefield, controller: _bob);
 
@@ -174,12 +167,12 @@ public class AkoumHellhoundFactoryTests
     // Helpers
     // -----------------------------------------------------------------------
 
-    private static (ZoneService zones, Majik.Core.Stack.Stack stack, TriggerManager triggers) BuildEngine()
+    private (ZoneService zones, Majik.Core.Stack.Stack stack, TriggerManager triggers) BuildEngine()
     {
-        var bus = new EventBus();
-        var zones = new ZoneService(bus);
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var zones = _game.Services.Zones;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
         return (zones, stack, triggers);
     }
 }

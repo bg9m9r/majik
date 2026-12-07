@@ -8,6 +8,7 @@ using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -32,7 +33,8 @@ namespace Majik.Core.Tests.CardData.Factories;
 [Trait("Color", "RW")]
 public class AncientAmphitheaterFactoryTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     // -----------------------------------------------------------------------
     // Identity + dispatch
@@ -40,7 +42,7 @@ public class AncientAmphitheaterFactoryTests
     [Fact]
     public void AncientAmphitheater_IsNotBasic()
     {
-        var land = AncientAmphitheaterFactory.Create(_alice);
+        var land = (Land)_game.Game.CreateCard(_alice, "Ancient Amphitheater");
         land.HasSupertype(CardSupertype.Basic).Should().BeFalse(
             "tribal-reveal dual lands are nonbasic");
     }
@@ -48,7 +50,7 @@ public class AncientAmphitheaterFactoryTests
     [Fact]
     public void AncientAmphitheater_HasTwoManaAbilities_ProducingRW()
     {
-        var land = (Land)NamedCardFactory.Create("Ancient Amphitheater", _alice);
+        var land = (Land)_game.Game.CreateCard(_alice, "Ancient Amphitheater");
         var mana = land.Abilities.OfType<ManaAbility>().ToList();
 
         mana.Should().HaveCount(2, "Ancient Amphitheater taps for {R} or {W}");
@@ -59,7 +61,7 @@ public class AncientAmphitheaterFactoryTests
     [Fact]
     public void AncientAmphitheater_HasNoActivatedOrTriggeredAbilities()
     {
-        var land = AncientAmphitheaterFactory.Create(_alice);
+        var land = (Land)_game.Game.CreateCard(_alice, "Ancient Amphitheater");
 
         land.Abilities.OfType<ActivatedAbility>().Should().BeEmpty(
             "tribal-reveal lands have no non-mana activated abilities");
@@ -74,8 +76,8 @@ public class AncientAmphitheaterFactoryTests
     [Fact]
     public async Task AncientAmphitheater_EntersTapped_WhenHandHasNoGiant()
     {
-        var bus = new ReplacementBus();
-        var land = AncientAmphitheaterFactory.Create(_alice, replacements: bus);
+        var bus = _game.Services.Replacements;
+        var land = (Land)_game.Game.CreateCard(_alice, "Ancient Amphitheater");
 
         var after = await ApplyEtbAsync(bus, land, _alice, reveal: true);
 
@@ -87,9 +89,9 @@ public class AncientAmphitheaterFactoryTests
     public async Task AncientAmphitheater_EntersUntapped_WhenHandHasGiant()
     {
         // Primeval Titan is a Creature — Giant, so it satisfies "a Giant card".
-        var bus = new ReplacementBus();
+        var bus = _game.Services.Replacements;
         SeedHand("Primeval Titan", _alice);
-        var land = AncientAmphitheaterFactory.Create(_alice, replacements: bus);
+        var land = (Land)_game.Game.CreateCard(_alice, "Ancient Amphitheater");
 
         var after = await ApplyEtbAsync(bus, land, _alice, reveal: true);
 
@@ -101,9 +103,9 @@ public class AncientAmphitheaterFactoryTests
     public async Task AncientAmphitheater_EntersTapped_WhenHandHasOnlyNonGiant()
     {
         // A Plains is not a Giant card, so nothing is revealable -> tapped.
-        var bus = new ReplacementBus();
+        var bus = _game.Services.Replacements;
         SeedHand("Plains", _alice);
-        var land = AncientAmphitheaterFactory.Create(_alice, replacements: bus);
+        var land = (Land)_game.Game.CreateCard(_alice, "Ancient Amphitheater");
 
         var after = await ApplyEtbAsync(bus, land, _alice, reveal: true);
 
@@ -115,11 +117,11 @@ public class AncientAmphitheaterFactoryTests
     public async Task AncientAmphitheater_EntersTapped_WhenOnlyOpponentHasGiant()
     {
         // "from your hand" — opponent's hand doesn't satisfy the predicate.
-        var bus = new ReplacementBus();
-        var bob = new Player("Bob", 20);
+        var bus = _game.Services.Replacements;
+        var bob = _game.Bob;
         SeedHand("Primeval Titan", bob);
 
-        var land = AncientAmphitheaterFactory.Create(_alice, replacements: bus);
+        var land = (Land)_game.Game.CreateCard(_alice, "Ancient Amphitheater");
         var after = await ApplyEtbAsync(bus, land, _alice, reveal: true);
 
         after.EntersTapped.Should().BeTrue(
@@ -132,10 +134,9 @@ public class AncientAmphitheaterFactoryTests
         // On a normal play the entering land is in hand at predicate time. It
         // is not a Giant card and is excluded by reference, so an otherwise-
         // empty hand still enters tapped.
-        var bus = new ReplacementBus();
-        var land = AncientAmphitheaterFactory.Create(_alice, replacements: bus);
-        _alice.Zones.Hand.AddCard(land);
-        land.SetZone(ZoneType.Hand);
+        var bus = _game.Services.Replacements;
+        var land = (Land)_game.Game.CreateCard(_alice, "Ancient Amphitheater");
+        _game.Place(_alice, land, ZoneType.Hand);
 
         var after = await ApplyEtbAsync(bus, land, _alice, reveal: true);
 
@@ -147,9 +148,9 @@ public class AncientAmphitheaterFactoryTests
     public async Task AncientAmphitheater_EntersTapped_WhenHandHasGiant_ButTheRevealIsDeclined()
     {
         // CR 614.10: "you may reveal" is the player's choice, not the engine's.
-        var bus = new ReplacementBus();
+        var bus = _game.Services.Replacements;
         SeedHand("Primeval Titan", _alice);
-        var land = AncientAmphitheaterFactory.Create(_alice, replacements: bus);
+        var land = (Land)_game.Game.CreateCard(_alice, "Ancient Amphitheater");
 
         var after = await ApplyEtbAsync(bus, land, _alice, reveal: false);
 
@@ -160,9 +161,9 @@ public class AncientAmphitheaterFactoryTests
     public async Task AncientAmphitheater_ARevealCountsOnlyForTheEntryItWasMadeFor()
     {
         // CR 400.7: entering again is a new object; last entry's reveal does not carry over.
-        var bus = new ReplacementBus();
+        var bus = _game.Services.Replacements;
         SeedHand("Primeval Titan", _alice);
-        var land = AncientAmphitheaterFactory.Create(_alice, replacements: bus);
+        var land = (Land)_game.Game.CreateCard(_alice, "Ancient Amphitheater");
 
         (await ApplyEtbAsync(bus, land, _alice, reveal: true)).EntersTapped.Should().BeFalse();
         (await ApplyEtbAsync(bus, land, _alice, reveal: false)).EntersTapped.Should().BeTrue(
@@ -184,11 +185,10 @@ public class AncientAmphitheaterFactoryTests
     // Helpers
     // -----------------------------------------------------------------------
 
-    private static void SeedHand(string name, Player owner)
+    private void SeedHand(string name, Player owner)
     {
-        var card = NamedCardFactory.Create(name, owner);
-        owner.Zones.Hand.AddCard(card);
-        card.SetZone(ZoneType.Hand);
+        var card = _game.Game.CreateCard(owner, name);
+        _game.Place(owner, card, ZoneType.Hand);
     }
 
     /// <summary>The land enters from hand through the async path a real game

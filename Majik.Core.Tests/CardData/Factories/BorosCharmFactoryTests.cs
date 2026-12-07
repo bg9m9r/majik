@@ -12,6 +12,7 @@ using Majik.Core.Rules;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -38,8 +39,9 @@ namespace Majik.Core.Tests.CardData.Factories;
 [Trait("Color", "M")]
 public class BorosCharmFactoryTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob   = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     // -----------------------------------------------------------------------
     // Identity + dispatch
@@ -48,7 +50,7 @@ public class BorosCharmFactoryTests
     [Fact]
     public void BorosCharm_Create_HasInstantShape_RedWhite()
     {
-        var card = BorosCharmFactory.Create(_alice);
+        var card = (Instant)_game.Game.CreateCard(_alice, "Boros Charm");
 
         card.Name.Should().Be("Boros Charm");
         card.HasType(CardType.Instant).Should().BeTrue();
@@ -118,23 +120,19 @@ public class BorosCharmFactoryTests
     [Fact]
     public void BorosCharm_Mode1_GrantsIndestructibleToControllersCreatures()
     {
-        var svc = new ContinuousEffectsService();
+        var svc = _game.Services.Effects;
 
         // Alice controls a 2/2 creature.
         var ally = new Creature("Bear", "{1}{G}", 2, 2);
         ally.SetOwner(_alice);
         ally.SetController(_alice);
-        ally.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(ally);
-        ally.ActiveEffects = svc;
+        _game.Place(_alice, ally);
 
         // Bob controls a creature that should NOT get indestructible.
         var enemy = new Creature("Goblin", "{R}", 1, 1);
         enemy.SetOwner(_bob);
         enemy.SetController(_bob);
-        enemy.SetZone(ZoneType.Battlefield);
-        _bob.Zones.Battlefield.AddCard(enemy);
-        enemy.ActiveEffects = svc;
+        _game.Place(_bob, enemy);
 
         var def = BorosCharmFactory.BuildDefinition(_alice, o => o, new[] { _alice, _bob }, svc);
 
@@ -168,14 +166,12 @@ public class BorosCharmFactoryTests
     [Fact]
     public void BorosCharm_Mode1_IndestructibleExpires_EndOfTurn()
     {
-        var svc = new ContinuousEffectsService();
+        var svc = _game.Services.Effects;
 
         var ally = new Creature("Bear", "{1}{G}", 2, 2);
         ally.SetOwner(_alice);
         ally.SetController(_alice);
-        ally.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(ally);
-        ally.ActiveEffects = svc;
+        _game.Place(_alice, ally);
 
         var def = BorosCharmFactory.BuildDefinition(_alice, o => o, new[] { _alice, _bob }, svc);
 
@@ -208,13 +204,11 @@ public class BorosCharmFactoryTests
     [Fact]
     public void BorosCharm_Mode2_GrantsDoubleStrikeToTargetCreature()
     {
-        var svc = new ContinuousEffectsService();
+        var svc = _game.Services.Effects;
         var target = new Creature("Bear", "{1}{G}", 2, 2);
         target.SetOwner(_alice);
         target.SetController(_alice);
-        target.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(target);
-        target.ActiveEffects = svc;
+        _game.Place(_alice, target);
 
         CombatAbilities.HasDoubleStrike(target).Should().BeFalse();
 
@@ -245,13 +239,11 @@ public class BorosCharmFactoryTests
     [Fact]
     public void BorosCharm_Mode2_DoubleStrikeExpires_EndOfTurn()
     {
-        var svc = new ContinuousEffectsService();
+        var svc = _game.Services.Effects;
         var target = new Creature("Bear", "{1}{G}", 2, 2);
         target.SetOwner(_alice);
         target.SetController(_alice);
-        target.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(target);
-        target.ActiveEffects = svc;
+        _game.Place(_alice, target);
 
         var def = BorosCharmFactory.BuildDefinition(_alice, o => o, new[] { _alice, _bob });
 
