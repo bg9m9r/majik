@@ -16,8 +16,7 @@ namespace Majik.Core.Api;
 /// </summary>
 public static class CardPlayability
 {
-    /// <summary>A card's playability: refused with a reason, or playable with
-    /// optional information about a way to cast that is not offered.</summary>
+    /// <summary>A card's playability: playable, or refused with a reason.</summary>
     public readonly record struct Verdict(bool IsPlayable, string? Reason);
 
     /// <summary>The verdict for <paramref name="card"/>.</summary>
@@ -42,7 +41,7 @@ public static class CardPlayability
         {
             return new(false, SpellSupport.NotSupportedMessage(card));
         }
-        return new(true, CardImplementation.MissingCastWay(card));
+        return new(true, null);
     }
 
     /// <summary>

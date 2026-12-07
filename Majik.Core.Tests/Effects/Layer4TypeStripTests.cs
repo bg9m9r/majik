@@ -5,6 +5,7 @@ using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Effects;
 
@@ -16,27 +17,23 @@ namespace Majik.Core.Tests.Effects;
 /// </summary>
 public class Layer4TypeStripTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
-    private static Creature SeedHeliodLike(Player owner, ContinuousEffectsService service)
+    private Creature SeedHeliodLike(Player owner)
     {
         var c = new Creature("God-Test", "{1}{W}{W}", 5, 5,
             supertypes: new[] { CardSupertype.Legendary },
             subtypes: new[] { CardSubtype.God });
         c.AddCardType(CardType.Enchantment);
-        c.SetOwner(owner);
-        c.SetController(owner);
-        owner.Zones.Battlefield.AddCard(c);
-        c.SetZone(ZoneType.Battlefield);
-        c.ActiveEffects = service;
-        return c;
+        return _game.Place(owner, c);
     }
 
     [Fact]
     public void StripEffect_WhilePredicateTrue_RemovesCreatureType()
     {
-        var service = new ContinuousEffectsService();
-        var target = SeedHeliodLike(_alice, service);
+        var service = _game.Services.Effects;
+        var target = SeedHeliodLike(_alice);
 
         service.Register(new Layer4TypeStripEffect(target, predicate: () => true));
 
@@ -50,8 +47,8 @@ public class Layer4TypeStripTests
     [Fact]
     public void StripEffect_WhilePredicateFalse_LeavesCreatureType()
     {
-        var service = new ContinuousEffectsService();
-        var target = SeedHeliodLike(_alice, service);
+        var service = _game.Services.Effects;
+        var target = SeedHeliodLike(_alice);
 
         service.Register(new Layer4TypeStripEffect(target, predicate: () => false));
 
@@ -67,8 +64,8 @@ public class Layer4TypeStripTests
         // Live predicate — predicate flickers true → false → true across
         // three Compute passes. The effect should reflect the latest read
         // each time without re-registering.
-        var service = new ContinuousEffectsService();
-        var target = SeedHeliodLike(_alice, service);
+        var service = _game.Services.Effects;
+        var target = SeedHeliodLike(_alice);
 
         var gate = true;
         service.Register(new Layer4TypeStripEffect(target, predicate: () => gate));
@@ -94,15 +91,10 @@ public class Layer4TypeStripTests
         // CR 613 — the strip is scoped to its source permanent; other
         // permanents (even creatures controlled by the same player) are
         // not affected.
-        var service = new ContinuousEffectsService();
-        var target = SeedHeliodLike(_alice, service);
+        var service = _game.Services.Effects;
+        var target = SeedHeliodLike(_alice);
 
-        var bystander = new Creature("Grizzly Bears", "{1}{G}", 2, 2);
-        bystander.SetOwner(_alice);
-        bystander.SetController(_alice);
-        _alice.Zones.Battlefield.AddCard(bystander);
-        bystander.SetZone(ZoneType.Battlefield);
-        bystander.ActiveEffects = service;
+        var bystander = _game.Place(_alice, new Creature("Grizzly Bears", "{1}{G}", 2, 2));
 
         service.Register(new Layer4TypeStripEffect(target, predicate: () => true));
 
@@ -113,8 +105,8 @@ public class Layer4TypeStripTests
     [Fact]
     public void StripEffect_EndsWhenSourceLeavesBattlefield()
     {
-        var service = new ContinuousEffectsService();
-        var target = SeedHeliodLike(_alice, service);
+        var service = _game.Services.Effects;
+        var target = SeedHeliodLike(_alice);
 
         var effect = new Layer4TypeStripEffect(target, predicate: () => true);
         service.Register(effect);
@@ -124,7 +116,7 @@ public class Layer4TypeStripTests
         service.Compute((Permanent)target).Types.Should().NotContain(CardType.Creature);
 
         // LTB → effect inactive; Prune drops it.
-        target.SetZone(ZoneType.Graveyard);
+        _game.Services.Zones.MoveCard(target, ZoneType.Battlefield, ZoneType.Graveyard);
         effect.IsActive().Should().BeFalse();
 
         service.Prune();
@@ -133,7 +125,7 @@ public class Layer4TypeStripTests
         // After Prune, the effect is gone — even if the source re-entered
         // the battlefield with the same identity, the strip is no longer
         // registered.
-        target.SetZone(ZoneType.Battlefield);
+        _game.Services.Zones.MoveCard(target, ZoneType.Graveyard, ZoneType.Battlefield);
         service.Compute((Permanent)target).Types.Should().Contain(CardType.Creature);
     }
 
@@ -145,8 +137,8 @@ public class Layer4TypeStripTests
         // target should coexist: the subtype is added even while the
         // creature-type is stripped (the subtype slot is independent of
         // the type slot at Layer 4).
-        var service = new ContinuousEffectsService();
-        var target = SeedHeliodLike(_alice, service);
+        var service = _game.Services.Effects;
+        var target = SeedHeliodLike(_alice);
 
         service.Register(new Layer4TypeStripEffect(target, predicate: () => true));
         service.Register(new AddSubtypeEffect(target, CardSubtype.Soldier));
@@ -167,8 +159,8 @@ public class Layer4TypeStripTests
         // timestamp order. Latest-timestamp wins because the type set is
         // mutated in place and the later Apply observes / overwrites the
         // earlier one's state.
-        var service = new ContinuousEffectsService();
-        var target = SeedHeliodLike(_alice, service);
+        var service = _game.Services.Effects;
+        var target = SeedHeliodLike(_alice);
 
         // Strip first (earlier timestamp).
         var strip = new Layer4TypeStripEffect(target, predicate: () => true);
@@ -195,8 +187,7 @@ public class Layer4TypeStripTests
             new Layer4TypeStripEffect(source: null!, predicate: () => true))
             .Should().Throw<ArgumentNullException>();
 
-        var service = new ContinuousEffectsService();
-        var target = SeedHeliodLike(_alice, service);
+        var target = SeedHeliodLike(_alice);
 
         FluentActions.Invoking(() =>
             new Layer4TypeStripEffect(source: target, predicate: null!))

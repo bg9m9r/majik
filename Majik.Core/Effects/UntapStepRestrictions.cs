@@ -393,4 +393,45 @@ public static class UntapStepRestrictions
             store.ExtraUntaps.Clear();
         }
     }
+
+    /// <summary>
+    /// "Tap that creature. It doesn't untap during its controller's next untap
+    /// step." Taps <paramref name="victim"/> (CR 701.21a; nothing happens to one
+    /// already tapped) and keeps it from untapping in the next untap step of the
+    /// player who controls it now (CR 502.3). The restriction lasts through that
+    /// step and ends as the step after it begins (CR 611.2b): the step-started
+    /// event of the untap step comes before its untap, so ending there would
+    /// end the restriction before it had applied. Nothing happens to a creature
+    /// that has left the battlefield.
+    /// </summary>
+    public static void TapAndSkipNextUntapStep(
+        Creature victim, Majik.Core.Events.IEventBus eventBus, Majik.Core.Players.Player? causedBy = null)
+    {
+        ArgumentNullException.ThrowIfNull(victim);
+        ArgumentNullException.ThrowIfNull(eventBus);
+        if (victim.Zone != Majik.Core.Zones.ZoneType.Battlefield) return;
+
+        Majik.Core.Primitives.Fx.Tap(victim, causedBy);
+
+        var skipToken = new object();
+        MarkPermanentDoesNotUntap(skipToken, victim);
+
+        var targetController = victim.Controller;
+        var inThatUntapStep = false;
+        Action<Majik.Core.Events.StepStartedEvent>? cleanup = null;
+        cleanup = step =>
+        {
+            if (!inThatUntapStep)
+            {
+                inThatUntapStep = step.StepType == Majik.Core.StateMachine.StepStateType.Untap
+                    && ReferenceEquals(step.Player, targetController);
+                return;
+            }
+
+            // The untap step it was kept tapped through is over.
+            RemoveAll(skipToken);
+            if (cleanup != null) eventBus.Unsubscribe(cleanup);
+        };
+        eventBus.Subscribe(cleanup);
+    }
 }

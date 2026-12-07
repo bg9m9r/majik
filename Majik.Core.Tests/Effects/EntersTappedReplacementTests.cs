@@ -7,20 +7,20 @@ using Majik.Core.Players;
 using Majik.Core.Services;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 public class EntersTappedReplacementTests
 {
+    private readonly TestGame _game = new();
+
     [Fact]
     public void Land_WithEntersTappedReplacement_EntersTapped()
     {
-        var bus = new EventBus();
-        var rep = new ReplacementBus();
-        var zones = new ZoneService(bus, rep);
+        var rep = _game.Services.Replacements;
+        var zones = _game.Services.Zones;
 
-        var alice = new Player("Alice", 20);
-        var land = NamedCardFactory.Create("Mountain", alice);
-        alice.Zones.Hand.AddCard(land);
-        land.SetZone(ZoneType.Hand);
+        var alice = _game.Alice;
+        var land = _game.Place(alice, NamedCardFactory.Create("Mountain", alice), ZoneType.Hand);
 
         // Register: "if Mountain would enter the battlefield, it enters tapped"
         rep.Register<ZoneMoveIntent>(new LambdaReplacement<ZoneMoveIntent>(
@@ -36,14 +36,10 @@ public class EntersTappedReplacementTests
     [Fact]
     public void Land_NoReplacement_EntersUntapped()
     {
-        var bus = new EventBus();
-        var rep = new ReplacementBus();
-        var zones = new ZoneService(bus, rep);
+        var zones = _game.Services.Zones;
 
-        var alice = new Player("Alice", 20);
-        var land = NamedCardFactory.Create("Forest", alice);
-        alice.Zones.Hand.AddCard(land);
-        land.SetZone(ZoneType.Hand);
+        var alice = _game.Alice;
+        var land = _game.Place(alice, NamedCardFactory.Create("Forest", alice), ZoneType.Hand);
 
         zones.MoveCardTo(land, ZoneType.Battlefield, controller: alice);
 
@@ -53,14 +49,11 @@ public class EntersTappedReplacementTests
     [Fact]
     public void ReplacementCancelled_CardDoesNotMove()
     {
-        var bus = new EventBus();
-        var rep = new ReplacementBus();
-        var zones = new ZoneService(bus, rep);
+        var rep = _game.Services.Replacements;
+        var zones = _game.Services.Zones;
 
-        var alice = new Player("Alice", 20);
-        var land = NamedCardFactory.Create("Mountain", alice);
-        alice.Zones.Hand.AddCard(land);
-        land.SetZone(ZoneType.Hand);
+        var alice = _game.Alice;
+        var land = _game.Place(alice, NamedCardFactory.Create("Mountain", alice), ZoneType.Hand);
 
         // "Cards can't enter the battlefield" — silly hypothetical, just tests cancellation.
         rep.Register<ZoneMoveIntent>(new LambdaReplacement<ZoneMoveIntent>(

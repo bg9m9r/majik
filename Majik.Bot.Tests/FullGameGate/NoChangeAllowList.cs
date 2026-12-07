@@ -40,7 +40,6 @@ public static class NoChangeAllowList
         ["NoChange|Activation|Skateboard"] = Defect(3895, "the bot re-equips the Equipment to the creature already wearing it (CR 701.3b)"),
         ["NoChange|Activation|Tameshi, Reality Architect"] = Undiagnosed(), // seen once #4286 changed which seat a cantrip draws for (new game paths)
         ["NoChange|Activation|Umezawa's Jitte"] = Defect(3895, "the bot re-equips the Equipment to the creature already wearing it (CR 701.3b)"),
-        ["NoChange|Cast|Disrupting Shoal"] = Defect(3899, "cast with X = 0 or no target, so it does nothing; to diagnose"),
         ["NoChange|Cast|Fatal Push"] = Defect(3899, "the bot aims it at a creature with mana value above the limit (its own Archon of Cruelty), so it does nothing on resolution (CR 608.2b)"),
         ["NoChange|Cast|Flashback"] = Defect(3899, "cast with X = 0 or no target, so it does nothing; to diagnose"),
         ["NoChange|Cast|Force of Despair"] = Undiagnosed(),
@@ -49,7 +48,6 @@ public static class NoChangeAllowList
         ["NoChange|Cast|Kozilek's Command"] = Defect(3899, "X too small for the modes and targets the bot chooses, so they do nothing; to diagnose"),
         ["NoChange|Cast|March of Otherworldly Light"] = Defect(3899, "X chosen below the target's mana value, so it does nothing on resolution (CR 608.2b)"),
         ["NoChange|Cast|March of Reckless Joy"] = Defect(3899, "cast with X = 0 or no target, so it does nothing; to diagnose"),
-        ["NoChange|Cast|Nourishing Shoal"] = Undiagnosed(),
         ["NoChange|Cast|Prismatic Ending"] = Undiagnosed(),
         ["NoChange|Cast|Pyroclasm"] = Defect(3899, "the bot casts it with no creature on the battlefield, so it deals no damage"),
         ["NoChange|Cast|Shatterskull Smashing"] = Defect(3899, "X is above 0 and a creature is on the board, but the bot's target pick for the 'up to two' request is empty (TargetPolicy picks nothing for a minimum of 0 over an empty candidate pool, #3900), so it does nothing"),

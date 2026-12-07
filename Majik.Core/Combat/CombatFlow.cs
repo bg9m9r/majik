@@ -163,7 +163,7 @@ public sealed class CombatFlow
         // other attacking creature") sees all of it from the first event on.
         foreach (var decl in attackPlan.Attackers)
         {
-            CombatMembershipRegistryProvider.Current.RecordAttacker(decl.Attacker);
+            CombatMembershipRegistryProvider.Current.RecordAttacker(decl);
         }
 
         foreach (var decl in attackPlan.Attackers)
@@ -230,7 +230,7 @@ public sealed class CombatFlow
         var membership = CombatMembershipRegistryProvider.Current;
         foreach (var decl in attackPlan.Attackers)
         {
-            membership.RecordAttacker(decl.Attacker);
+            membership.RecordAttacker(decl);
         }
 
         await RunCombatFromBlocksAsync(
@@ -270,7 +270,7 @@ public sealed class CombatFlow
         }
         foreach (var decl in attackPlan.Attackers)
         {
-            membership.RecordAttacker(decl.Attacker);
+            membership.RecordAttacker(decl);
         }
 
         // CR 509.1 — declaring blockers is the first thing the declare blockers
@@ -300,8 +300,11 @@ public sealed class CombatFlow
         // membership (Eiganjo's "target attacking or blocking creature" gate).
         foreach (var b in blockPlan.Blockers)
         {
-            membership.RecordBlocker(b.Blocker);
+            membership.RecordBlock(b);
         }
+        // CR 509.1h — from here each attacker is blocked or unblocked, which
+        // an ability used in this step reads (ninjutsu, CR 702.49).
+        membership.MarkBlockersDeclared();
 
         // CR 509.1h — per-blocker "blocks" event so "Whenever ~ blocks a
         // creature, …" triggers (Brimaz, King of Oreskos) can fire on
@@ -353,6 +356,8 @@ public sealed class CombatFlow
             await AssignAndDealDamage(attackPlan, blockersByAttacker, defender, DamageStep.SingleStep, attackerAgent, defenderAgent, ctx, ct);
             await CleanupAfterDamageAsync(attacker, defender);
         }
+
+        membership.MarkCombatDamageDealt();
 
         // CR 511.3 — combat is over: drop the combat-state membership so a
         // creature that was attacking / blocking this combat is no longer
@@ -602,16 +607,14 @@ public sealed class CombatFlow
             target.AddPoisonCounters(toxic);
         }
 
-        // CR 903.10a — track commander damage per-attacker on the defender.
-        // The loss itself is NOT flipped here: it is a DEFERRED state-based
-        // action (CR 704.5j) handled by CommanderDamageCheck, consistent with
-        // how CR 704.5a life-loss is a deferred SBA rather than an eager flip
-        // at the damage site. Eagerly setting HasLost here was inconsistent
-        // with that deferred model (the accumulated total is converted to the
-        // loss on the next SBA sweep).
-        if (source is Creature { IsCommander: true } && target.Commander != null)
+        // CR 903.10a — combat damage a commander deals to a player is counted
+        // by the game, per commander card and player. Being a commander is the
+        // card's (CR 903.3), whatever kind of permanent it is now. The loss is
+        // a state-based action (CR 704.6c, CommanderDamageCheck), not flipped
+        // here.
+        if (target.Game?.Commanders is { } commanders && commanders.IsCommander(source))
         {
-            target.Commander.TakeCommanderDamage(source, dealt);
+            commanders.NoteCombatDamage(source, target, dealt);
         }
 
     }

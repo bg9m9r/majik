@@ -265,7 +265,7 @@ public partial class FactorySpellsInAGameTests
     {
         var facade = GameFacade.Create("Alice", "Bob", [], [], cardRepo: Repo);
         var names = new SortedSet<string>(StringComparer.Ordinal);
-        foreach (var name in Majik.Core.CardData.Factories.ImplementedCardNames.All)
+        foreach (var name in Majik.Core.CardData.ImplementedCardNames.All)
         {
             if (Repo.GetByName(name) is not { TypeLine: { } typeLine } entity || !typeLine.Contains("//")) continue;
             if (BuiltAsInADeck(facade, entity) is Card { MdfcState.CanCastEitherFace: true } card) names.Add(card.Name);

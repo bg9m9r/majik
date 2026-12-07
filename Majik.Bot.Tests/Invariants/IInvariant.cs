@@ -120,6 +120,10 @@ public sealed class InvariantContext
     public required GameServices Services { get; init; }
     public required IReadOnlyList<Player> Players { get; init; }
 
+    /// <summary>CR 903 — the game's Commander state; null reads as a game
+    /// without commanders.</summary>
+    public CommanderState? Commanders { get; init; }
+
     /// <summary>The cards each game started with (deck and sideboard), by
     /// instance id: CR 400.1 conservation.</summary>
     public required IReadOnlyDictionary<Guid, (string Name, Player Owner)> StartingCards { get; init; }

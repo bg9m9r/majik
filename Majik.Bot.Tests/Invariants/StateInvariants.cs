@@ -70,6 +70,55 @@ public sealed class CardZoneInvariant : IInvariant
 }
 
 /// <summary>
+/// CR 903.3 — being a commander is the card's: every commander card is in
+/// exactly one zone (a face-down or back-face object counts as the card it
+/// stands for), is still its owner's, and the game's Commander state counts
+/// casts and combat damage only for commander cards and seated players.
+/// Nothing to check in a game without commanders.
+/// </summary>
+public sealed class CommanderInvariant : IInvariant
+{
+    public string Rule => "903.3";
+    public string Description => "Each commander card is in one zone, and the Commander state names only commanders";
+    public CheckPoint When => CheckPoint.All;
+
+    public IEnumerable<Finding> Check(InvariantContext game)
+    {
+        var findings = new List<Finding>();
+        if (game.Commanders is not { } state) return findings;
+
+        var zonesOf = state.Commanders.ToDictionary(c => c.Card, _ => new List<ZoneType>());
+        foreach (var (_, zone, card) in game.CardsInZones())
+        {
+            if (state.Of(card) is not { } info) continue;
+            zonesOf[info.Card].Add(zone);
+            var owner = (Majik.Core.Services.ZoneService.StandsFor(card) ?? card).Owner;
+            if (owner?.Id != info.Owner)
+                findings.Add(new("commander-owner-changed", $"{info.Card}", $"{card.Name} is {owner?.Name}'s, not its owner's"));
+        }
+        foreach (var (id, zones) in zonesOf)
+        {
+            if (zones.Count != 1)
+                findings.Add(new(zones.Count == 0 ? "commander-in-no-zone" : "commander-in-two-zones", $"{id}",
+                    $"commander {id} is in {(zones.Count == 0 ? "no zone" : string.Join(" and ", zones))}"));
+        }
+
+        var players = game.Players.Select(p => p.Id).ToHashSet();
+        foreach (var info in state.Commanders)
+            if (!players.Contains(info.Owner))
+                findings.Add(new("commander-of-nobody", $"{info.Card}", $"commander {info.Card} belongs to no seated player"));
+        foreach (var (commander, player) in state.CountedPairs)
+        {
+            if (!state.IsCommander(commander))
+                findings.Add(new("counted-for-a-non-commander", $"{commander}", $"a count is kept for {commander}, which is not a commander"));
+            if (!players.Contains(player))
+                findings.Add(new("counted-for-nobody", $"{commander}:{player}", $"a count is kept for {player}, who is not seated"));
+        }
+        return findings;
+    }
+}
+
+/// <summary>
 /// CR 704.3 / 704.5 — when a player has priority no state-based action is
 /// pending. The conditions are restated here from the rules on purpose, so the
 /// check does not agree with the engine by construction.
