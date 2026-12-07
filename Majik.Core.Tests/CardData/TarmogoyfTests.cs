@@ -1,3 +1,4 @@
+using Majik.Core.Tests.Helpers;
 using FluentAssertions;
 using Majik.Core.CardData;
 using Majik.Core.CardData.Factories;
@@ -49,7 +50,7 @@ public class TarmogoyfTests
 
     private Creature WireTarmogoyf(Player owner)
     {
-        var goyf = TarmogoyfFactory.Create(owner, _effects, _bus, AllGraveyards);
+        var goyf = TarmogoyfFactory.Create(owner).InGame(_effects, _alice, _bob);
         goyf.ActiveEffects = _effects;
         return goyf;
     }

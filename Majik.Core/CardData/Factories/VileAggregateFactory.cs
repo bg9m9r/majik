@@ -39,19 +39,10 @@ namespace Majik.Core.CardData.Factories;
 ///   pip, plus a <see cref="KeywordAbility"/> marker. Same shape as
 ///   <see cref="NettleDroneFactory"/>. Note Vile Aggregate is itself
 ///   colorless, so it counts toward its own power.
-/// - <b>Power CDA (CR 604.3 / 613.2)</b> — "Vile Aggregate's power is equal to
-///   the number of colorless creatures you control." Modeled as a Layer 7a
-///   <see cref="CdaPowerToughnessEffect"/> whose power evaluator counts the
-///   colorless creatures the controller controls (CR 105.2c — a colorless
-///   object has no color; <see cref="CardColors.GetColors"/> returns an empty
-///   set). Its toughness evaluator returns the printed 5 — only power is
-///   characteristic-defined, so the 7a write restores the printed toughness
-///   each Compute while Layer 7c pumps / counters (CR 613.7) stack on top.
-///   The controlled-creatures snapshot is supplied as a
-///   <see cref="Func{TResult}"/> closure read fresh on every Compute (same
-///   live-read posture as <see cref="TarmogoyfFactory"/>'s graveyard source).
-///   ETB/LTB lifecycle mirrors <see cref="TarmogoyfFactory"/> /
-///   <see cref="DeathsShadowFactory"/>.
+/// CR 604.3 — the characteristic-defining ability is the card's own
+/// (<see cref="CharacteristicPowerToughness"/>), declared in <c>Create</c>: it
+/// works in every zone, and on the battlefield applies in layer 7a
+/// (CR 613.4a).
 /// - <b>Trample (CR 702.19)</b> — <see cref="KeywordAbility"/> marker read by
 ///   <see cref="Majik.Core.Combat.CombatAbilities.HasTrample"/> for the
 ///   excess-combat-damage rule. Same posture as
@@ -65,14 +56,6 @@ namespace Majik.Core.CardData.Factories;
 ///   CR 120.3, the loss-condition is an SBA, not this effect). Same
 ///   combat-damage-to-a-player shape as <see cref="RagavanNimblePilfererFactory"/>
 ///   minus the Treasure / may-cast grant.
-///
-/// ## Wiring overloads
-/// - <see cref="Create(Player)"/> — shape only (Devoid + Trample + Ingest
-///   trigger attached, no live CDA, trigger unregistered). Suitable for
-///   shape / dispatcher tests.
-/// - <see cref="Create(Player, ContinuousEffectsService?, IEventBus?, TriggerManager?, ZoneService?, Func{IEnumerable{ICard}})"/>
-///   — fully wired: the power CDA registers/unregisters on ETB/LTB and the
-///   Ingest trigger registers so a combat-damage event queues it.
 /// </summary>
 [CardName("Vile Aggregate")]
 public static class VileAggregateFactory
@@ -85,38 +68,12 @@ public static class VileAggregateFactory
     public const string TrampleKeyword = "Trample";
     public const string IngestKeyword = "Ingest";
 
-    /// <summary>
-    /// Construct Vile Aggregate with no live wiring. Devoid + Trample + the
-    /// Ingest trigger are attached structurally; the trigger is NOT registered
-    /// and no live power CDA is attached (power reads its printed seed 0). This
-    /// is the overload <see cref="NamedCardFactory"/> dispatches to.
-    /// </summary>
-    public static Creature Create(Player owner)
-        => Create(owner, effects: null, eventBus: null, triggers: null, zoneService: null, controlledCreaturesSource: null);
-
-    /// <summary>
-    /// Construct a fully-wired Vile Aggregate.
-    /// </summary>
-    /// <param name="owner">Card owner / initial controller.</param>
-    /// <param name="effects">Continuous-effects service to register the power
-    /// CDA against. Pass null for shape-only.</param>
-    /// <param name="eventBus">Event bus for the CDA's ETB/LTB lifecycle.</param>
-    /// <param name="triggers">Trigger manager — when supplied the Ingest
-    /// trigger registers so a <see cref="CombatDamageDealtEvent"/> queues it
-    /// (CR 603.3).</param>
-    /// <param name="zoneService">When supplied the Ingest exile move publishes
-    /// a <see cref="CardMovedEvent"/>.</param>
-    /// <param name="controlledCreaturesSource">Closure returning every creature
-    /// the controller controls (typically
-    /// <c>() =&gt; owner.Zones.Battlefield.GetCards()</c>). Read fresh on every
-    /// Compute. Pass null for shape-only (the CDA is then skipped).</param>
+    /// <summary>Build the card, with its characteristic-defining ability. The
+    /// triggered abilities register with the supplied services when given.</summary>
     public static Creature Create(
         Player owner,
-        ContinuousEffectsService? effects,
-        IEventBus? eventBus,
-        TriggerManager? triggers,
-        ZoneService? zoneService,
-        Func<IEnumerable<ICard>>? controlledCreaturesSource)
+        TriggerManager? triggers = null,
+        ZoneService? zoneService = null)
     {
         ArgumentNullException.ThrowIfNull(owner);
 
@@ -137,21 +94,9 @@ public static class VileAggregateFactory
         // for the excess-combat-damage assignment rule.
         card.AddAbility(new KeywordAbility(TrampleKeyword, card, owner));
 
-        // ----------------------------------------------------------------
-        // Power CDA — CR 604.3 / 613.2 (Layer 7a).
-        //   "Vile Aggregate's power is equal to the number of colorless
-        //    creatures you control."
-        // Power = count of colorless creatures the controller controls
-        // (CR 105.2c — colorless == empty color set). Toughness restores the
-        // printed 5 (only power is characteristic-defined). Registered on ETB,
-        // unregistered on LTB; same lifecycle as Tarmogoyf / Death's Shadow.
-        // ----------------------------------------------------------------
-        if (effects != null && controlledCreaturesSource != null)
-        {
-            var lifecycle = new VileAggregateCdaLifecycle(
-                card, effects, eventBus, controlledCreaturesSource);
-            lifecycle.Attach();
-        }
+        // CR 604.3 — characteristic-defining ability: the card's own, in every zone.
+        card.DefinePowerToughness(new CharacteristicPowerToughness(
+            Power: ctx => ctx.PermanentsYouControl(CardType.Creature).Count(CharacteristicContext.IsColorless)));
 
         // ----------------------------------------------------------------
         // Ingest — CR 702.115 / CR 510 / CR 603.1.
@@ -223,66 +168,4 @@ public static class VileAggregateFactory
         return count;
     }
 
-    /// <summary>
-    /// ETB/LTB lifecycle binder for Vile Aggregate's power CDA. Subscribes to
-    /// <see cref="CardMovedEvent"/>; registers a
-    /// <see cref="CdaPowerToughnessEffect"/> when Vile Aggregate enters the
-    /// battlefield, unregisters when it leaves. Mirrors
-    /// <see cref="TarmogoyfFactory"/>'s lifecycle binder.
-    /// </summary>
-    private sealed class VileAggregateCdaLifecycle
-    {
-        private readonly Creature _source;
-        private readonly ContinuousEffectsService _effects;
-        private readonly IEventBus? _eventBus;
-        private readonly Func<IEnumerable<ICard>> _controlledSource;
-        private readonly Action<CardMovedEvent> _handler;
-        private CdaPowerToughnessEffect? _registered;
-        private bool _attached;
-
-        public VileAggregateCdaLifecycle(
-            Creature source,
-            ContinuousEffectsService effects,
-            IEventBus? eventBus,
-            Func<IEnumerable<ICard>> controlledSource)
-        {
-            _source = source;
-            _effects = effects;
-            _eventBus = eventBus;
-            _controlledSource = controlledSource;
-            _handler = OnEvent;
-        }
-
-        public void Attach()
-        {
-            if (_attached) return;
-            _attached = true;
-            _eventBus?.Subscribe(_handler);
-            Sync();
-        }
-
-        private void OnEvent(CardMovedEvent e)
-        {
-            if (!ReferenceEquals(e.Card, _source)) return;
-            Sync();
-        }
-
-        private void Sync()
-        {
-            var shouldBeActive = _source.Zone == ZoneType.Battlefield;
-            if (shouldBeActive && _registered == null)
-            {
-                _registered = new CdaPowerToughnessEffect(
-                    _source,
-                    powerOf: _ => CountColorlessCreatures(_controlledSource()),
-                    toughnessOf: _ => PrintedToughness);
-                _effects.Register(_registered);
-            }
-            else if (!shouldBeActive && _registered != null)
-            {
-                _effects.Unregister(_registered);
-                _registered = null;
-            }
-        }
-    }
 }

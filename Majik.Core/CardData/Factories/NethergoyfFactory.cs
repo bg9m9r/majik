@@ -21,12 +21,10 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// ## Implementation
 ///
-/// CR 604.3 / 613.2 — a characteristic-defining ability that sets P/T in
-/// Layer 7a. Implemented via <see cref="CdaPowerToughnessEffect"/> whose
-/// power evaluator counts the distinct <see cref="CardType"/> values
-/// across the cards in <em>Nethergoyf's controller's</em> graveyard
-/// (narrower than <see cref="TarmogoyfFactory"/>'s "all graveyards"
-/// scan), and whose toughness evaluator returns that count plus 1.
+/// CR 604.3 — the characteristic-defining ability is the card's own
+/// (<see cref="CharacteristicPowerToughness"/>), declared in <c>Create</c>: it
+/// works in every zone, and on the battlefield applies in layer 7a
+/// (CR 613.4a).
 ///
 /// Shape closely mirrors <see cref="TarmogoyfFactory"/> — the only
 /// behavioural delta is the graveyard source closure, which is bound to
@@ -39,14 +37,6 @@ namespace Majik.Core.CardData.Factories;
 /// BaseToughness=1</c> as harmless seed values, since Layer 7a will
 /// overwrite them on every
 /// <see cref="ContinuousEffectsService.Compute(Permanent)"/>).
-///
-/// Lifecycle (register on ETB / unregister on LTB) mirrors
-/// <see cref="TarmogoyfFactory"/>'s <c>TarmogoyfCdaLifecycle</c>:
-/// subscribe to <see cref="CardMovedEvent"/> on the supplied
-/// <see cref="IEventBus"/>; register the CDA when Nethergoyf enters the
-/// battlefield, unregister when it leaves. The
-/// <see cref="CdaPowerToughnessEffect.IsActive"/> battlefield gate is a
-/// belt-and-braces redundancy if no event bus is supplied.
 ///
 /// ## Escape (CR 702.138) — wired via <see cref="EscapeAlternativeCost"/>
 ///
@@ -71,13 +61,6 @@ namespace Majik.Core.CardData.Factories;
 ///   that collectively reach the 4-type threshold. Blocked on the same
 ///   agent-driven exile-subset prompt that Cabal Therapy / Tasigur's
 ///   "any number" graveyard surfaces need.
-///
-/// Callers wiring real gameplay should use
-/// <see cref="Create(Player, ContinuousEffectsService, IEventBus?)"/>
-/// so the CDA is attached to the game's continuous-effects service. The
-/// single-argument <see cref="Create(Player)"/> overload produces a card
-/// with correct identity but no live CDA — suitable for pure card-shape
-/// tests.
 /// </summary>
 [CardName("Nethergoyf")]
 public static class NethergoyfFactory
@@ -105,32 +88,8 @@ public static class NethergoyfFactory
     public static EscapeAlternativeCost BuildAlternativeCost() =>
         new(ManaCost.Parse(EscapeManaCost), EscapeExileCount);
 
-    /// <summary>
-    /// Creates a Nethergoyf with correct card identity only (no live
-    /// Layer 7a CDA). Suitable for factory-shape / naming tests.
-    /// </summary>
+    /// <summary>Build the card, with its characteristic-defining ability.</summary>
     public static Creature Create(Player owner)
-        => Create(owner, effects: null, eventBus: null);
-
-    /// <summary>
-    /// Creates a fully-wired Nethergoyf. When <paramref name="effects"/>
-    /// is supplied, a <see cref="CdaPowerToughnessEffect"/> is attached
-    /// so the Layer 7a CDA registers/unregisters as Nethergoyf enters /
-    /// leaves the battlefield via <see cref="CardMovedEvent"/> on
-    /// <paramref name="eventBus"/>. The CDA scans only the controller's
-    /// graveyard (re-read live on every Compute via
-    /// <see cref="Card.Controller"/>).
-    /// </summary>
-    /// <param name="owner">Card's owner / initial controller.</param>
-    /// <param name="effects">Continuous-effects service to register the
-    /// CDA against. Pass null for shape-only.</param>
-    /// <param name="eventBus">Event bus for ETB / LTB tracking. May be
-    /// null — the CDA's <see cref="CdaPowerToughnessEffect.IsActive"/>
-    /// gate covers correctness, but no explicit unregister will fire.</param>
-    public static Creature Create(
-        Player owner,
-        ContinuousEffectsService? effects,
-        IEventBus? eventBus)
     {
         ArgumentNullException.ThrowIfNull(owner);
 
@@ -144,11 +103,10 @@ public static class NethergoyfFactory
         card.SetOwner(owner);
         card.SetController(owner);
 
-        if (effects != null)
-        {
-            var lifecycle = new NethergoyfCdaLifecycle(card, effects, eventBus);
-            lifecycle.Attach();
-        }
+        // CR 604.3 — characteristic-defining ability: the card's own, in every zone.
+        card.DefinePowerToughness(new CharacteristicPowerToughness(
+            Power: ctx => TarmogoyfFactory.CountDistinctCardTypes(ctx.YourGraveyard),
+            Toughness: ctx => TarmogoyfFactory.CountDistinctCardTypes(ctx.YourGraveyard) + 1));
 
         return card;
     }
@@ -167,77 +125,4 @@ public static class NethergoyfFactory
             controller.Zones.Graveyard.GetCards());
     }
 
-    /// <summary>
-    /// ETB/LTB lifecycle binder for Nethergoyf's CDA. Subscribes to
-    /// <see cref="CardMovedEvent"/>; registers a
-    /// <see cref="CdaPowerToughnessEffect"/> when Nethergoyf enters the
-    /// battlefield, unregisters when it leaves. Mirrors the structure of
-    /// <c>TarmogoyfCdaLifecycle</c> — only the graveyard-source closure
-    /// differs (live controller's graveyard, re-read each Compute).
-    /// </summary>
-    private sealed class NethergoyfCdaLifecycle
-    {
-        private readonly Creature _source;
-        private readonly ContinuousEffectsService _effects;
-        private readonly IEventBus? _eventBus;
-        private readonly Action<CardMovedEvent> _handler;
-        private CdaPowerToughnessEffect? _registered;
-        private bool _attached;
-
-        public NethergoyfCdaLifecycle(
-            Creature source,
-            ContinuousEffectsService effects,
-            IEventBus? eventBus)
-        {
-            _source = source;
-            _effects = effects;
-            _eventBus = eventBus;
-            _handler = OnEvent;
-        }
-
-        public void Attach()
-        {
-            if (_attached) return;
-            _attached = true;
-            _eventBus?.Subscribe(_handler);
-            Sync();
-        }
-
-        private void OnEvent(CardMovedEvent e)
-        {
-            var moved = e;
-            if (!ReferenceEquals(moved.Card, _source)) return;
-            Sync();
-        }
-
-        private int CountForLiveController()
-        {
-            // CR 614.6 — controller is assessed on the live battlefield
-            // state at evaluate time. Fall back to Owner when Controller
-            // is not yet set (defensive — Nethergoyf is always wired with
-            // SetController on construction, but the CDA may briefly
-            // sample mid-zone-move).
-            var controller = _source.Controller ?? _source.Owner;
-            if (controller is null) return 0;
-            return CountDistinctCardTypesInControllerGraveyard(controller);
-        }
-
-        private void Sync()
-        {
-            var shouldBeActive = _source.Zone == ZoneType.Battlefield;
-            if (shouldBeActive && _registered == null)
-            {
-                _registered = new CdaPowerToughnessEffect(
-                    _source,
-                    powerOf: _ => CountForLiveController(),
-                    toughnessOf: _ => CountForLiveController() + 1);
-                _effects.Register(_registered);
-            }
-            else if (!shouldBeActive && _registered != null)
-            {
-                _effects.Unregister(_registered);
-                _registered = null;
-            }
-        }
-    }
 }

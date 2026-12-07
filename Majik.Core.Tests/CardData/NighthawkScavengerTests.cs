@@ -1,3 +1,4 @@
+using Majik.Core.Tests.Helpers;
 using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.CardData;
@@ -51,7 +52,7 @@ public class NighthawkScavengerTests
 
     private Creature WireScavenger(Player owner)
     {
-        var c = NighthawkScavengerFactory.Create(owner, _effects, _bus, BobGraveyard);
+        var c = NighthawkScavengerFactory.Create(owner).InGame(_effects, _alice, _bob);
         c.ActiveEffects = _effects;
         return c;
     }

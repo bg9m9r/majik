@@ -285,6 +285,7 @@ public static class MirrorpoolFactory
 
         var spec = new TokenFactory.TokenSpec(
             Name: original.Name,
+            DefinedPowerToughness: original.CharacteristicPowerToughness,
             Power: original.BasePower,
             Toughness: original.BaseToughness,
             Subtypes: original.Subtypes.ToList(),

@@ -1,3 +1,4 @@
+using Majik.Core.Tests.Helpers;
 using FluentAssertions;
 using Majik.Core.CardData;
 using Majik.Core.CardData.Factories;
@@ -78,7 +79,7 @@ public class MasterOfEtheriumFactoryTests
         var svc = new ContinuousEffectsService(bus);
         var zones = new ZoneService(bus);
 
-        var master = MasterOfEtheriumFactory.Create(_alice, svc, bus);
+        var master = MasterOfEtheriumFactory.Create(_alice, svc).InGame(svc, _alice, _bob);
         master.ActiveEffects = svc;
         _alice.Zones.Library.AddCard(master);
 
@@ -110,13 +111,13 @@ public class MasterOfEtheriumFactoryTests
     }
 
     [Fact]
-    public void MasterOfEtherium_LeavingBattlefield_LiftsCda()
+    public void MasterOfEtherium_InTheGraveyard_StillCountsArtifacts()
     {
-        var svc = new ContinuousEffectsService();
         var bus = new EventBus();
+        var svc = new ContinuousEffectsService(bus);
         var zones = new ZoneService(bus);
 
-        var master = MasterOfEtheriumFactory.Create(_alice, svc, bus);
+        var master = MasterOfEtheriumFactory.Create(_alice, svc).InGame(svc, _alice, _bob);
         master.ActiveEffects = svc;
         _alice.Zones.Library.AddCard(master);
 
@@ -127,21 +128,18 @@ public class MasterOfEtheriumFactoryTests
         zones.MoveCard(master, ZoneType.Library, ZoneType.Battlefield, _alice);
         master.GetPower().Should().Be(2);
 
-        // Master dies — Sync should unregister the CDA.
         zones.MoveCard(master, ZoneType.Battlefield, ZoneType.Graveyard, _alice);
 
-        // Off-battlefield: CdaPowerToughnessEffect.IsActive returns false,
-        // so the layers service stops applying it. The base printed P/T
-        // is 0/0 (the */* placeholder).
-        master.GetPower().Should().Be(0);
-        master.GetToughness().Should().Be(0);
+        // CR 604.3 — in the graveyard it still reads the artifacts you control.
+        master.GetPower().Should().Be(1);
+        master.GetToughness().Should().Be(1);
     }
 
     [Fact]
     public void MasterOfEtherium_BuffsOtherArtifactCreaturesControllerControls()
     {
-        var svc = new ContinuousEffectsService();
         var bus = new EventBus();
+        var svc = new ContinuousEffectsService(bus);
         var zones = new ZoneService(bus);
 
         // Another artifact creature the master controls.
@@ -153,7 +151,7 @@ public class MasterOfEtheriumFactoryTests
         _alice.Zones.Battlefield.AddCard(memnite);
         memnite.ActiveEffects = svc;
 
-        var master = MasterOfEtheriumFactory.Create(_alice, svc, bus);
+        var master = MasterOfEtheriumFactory.Create(_alice, svc).InGame(svc, _alice, _bob);
         master.ActiveEffects = svc;
         _alice.Zones.Library.AddCard(master);
         zones.MoveCard(master, ZoneType.Library, ZoneType.Battlefield, _alice);
@@ -166,11 +164,11 @@ public class MasterOfEtheriumFactoryTests
     [Fact]
     public void MasterOfEtherium_DoesNotBuffSelf_OnlyOthers()
     {
-        var svc = new ContinuousEffectsService();
         var bus = new EventBus();
+        var svc = new ContinuousEffectsService(bus);
         var zones = new ZoneService(bus);
 
-        var master = MasterOfEtheriumFactory.Create(_alice, svc, bus);
+        var master = MasterOfEtheriumFactory.Create(_alice, svc).InGame(svc, _alice, _bob);
         master.ActiveEffects = svc;
         _alice.Zones.Library.AddCard(master);
         zones.MoveCard(master, ZoneType.Library, ZoneType.Battlefield, _alice);
@@ -185,8 +183,8 @@ public class MasterOfEtheriumFactoryTests
     [Fact]
     public void MasterOfEtherium_DoesNotBuffNonArtifactCreatures()
     {
-        var svc = new ContinuousEffectsService();
         var bus = new EventBus();
+        var svc = new ContinuousEffectsService(bus);
         var zones = new ZoneService(bus);
 
         // A vanilla (non-artifact) creature.
@@ -196,7 +194,7 @@ public class MasterOfEtheriumFactoryTests
         _alice.Zones.Battlefield.AddCard(bear);
         bear.ActiveEffects = svc;
 
-        var master = MasterOfEtheriumFactory.Create(_alice, svc, bus);
+        var master = MasterOfEtheriumFactory.Create(_alice, svc).InGame(svc, _alice, _bob);
         master.ActiveEffects = svc;
         _alice.Zones.Library.AddCard(master);
         zones.MoveCard(master, ZoneType.Library, ZoneType.Battlefield, _alice);
@@ -209,8 +207,8 @@ public class MasterOfEtheriumFactoryTests
     [Fact]
     public void MasterOfEtherium_DoesNotBuffOpponentsArtifactCreatures()
     {
-        var svc = new ContinuousEffectsService();
         var bus = new EventBus();
+        var svc = new ContinuousEffectsService(bus);
         var zones = new ZoneService(bus);
 
         // Bob's artifact creature.
@@ -222,7 +220,7 @@ public class MasterOfEtheriumFactoryTests
         _bob.Zones.Battlefield.AddCard(bobMemnite);
         bobMemnite.ActiveEffects = svc;
 
-        var master = MasterOfEtheriumFactory.Create(_alice, svc, bus);
+        var master = MasterOfEtheriumFactory.Create(_alice, svc).InGame(svc, _alice, _bob);
         master.ActiveEffects = svc;
         _alice.Zones.Library.AddCard(master);
         zones.MoveCard(master, ZoneType.Library, ZoneType.Battlefield, _alice);
@@ -235,8 +233,8 @@ public class MasterOfEtheriumFactoryTests
     [Fact]
     public void MasterOfEtherium_LeavingBattlefield_LiftsAnthem()
     {
-        var svc = new ContinuousEffectsService();
         var bus = new EventBus();
+        var svc = new ContinuousEffectsService(bus);
         var zones = new ZoneService(bus);
 
         var memnite = new Creature("Memnite", "0", 1, 1,
@@ -247,7 +245,7 @@ public class MasterOfEtheriumFactoryTests
         _alice.Zones.Battlefield.AddCard(memnite);
         memnite.ActiveEffects = svc;
 
-        var master = MasterOfEtheriumFactory.Create(_alice, svc, bus);
+        var master = MasterOfEtheriumFactory.Create(_alice, svc).InGame(svc, _alice, _bob);
         master.ActiveEffects = svc;
         _alice.Zones.Library.AddCard(master);
         zones.MoveCard(master, ZoneType.Library, ZoneType.Battlefield, _alice);
