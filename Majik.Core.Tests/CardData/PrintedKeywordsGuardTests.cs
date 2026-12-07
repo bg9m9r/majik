@@ -4,6 +4,7 @@ using Majik.Core.CardData;
 using Majik.Core.CardData.Factories;
 using Majik.Core.CardData.Parsing;
 using Majik.Core.Cards;
+using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Rules;
 using Xunit;

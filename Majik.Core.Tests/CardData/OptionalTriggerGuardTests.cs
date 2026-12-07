@@ -2,6 +2,7 @@ using System.Runtime.CompilerServices;
 using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.CardData;
+using Majik.Core.Game;
 using Majik.Core.Players;
 using Xunit;
 using Xunit.Abstractions;

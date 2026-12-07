@@ -6,6 +6,7 @@ using Majik.Core.Api;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Combat;
+using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.StateMachine;
@@ -27,7 +28,7 @@ public class InvariantDetectionTests
 
     private InvariantContext Game(StepStateType step = StepStateType.PreCombatMain) => new()
     {
-        Facade = _facade,
+        Services = _facade.Alice.Game!.Services,
         Players = new[] { _facade.Alice, _facade.Bob },
         StartingCards = _starting,
         Step = step,
@@ -179,7 +180,9 @@ public class InvariantDetectionTests
     [Fact]
     public void AnInvariantThatThrows_IsReported_AndDoesNotReachTheGame()
     {
-        var monitor = new InvariantMonitor(_facade, new IInvariant[] { new Throws() });
+        var monitor = new InvariantMonitor(new IInvariant[] { new Throws() });
+        _ = GameFacade.Create(new GameSetup([new SeatSetup("A", []), new SeatSetup("B", [])], Cards: null,
+            new GameOptions { Observers = [monitor] }));
 
         monitor.GameEnded();
 

@@ -1,0 +1,68 @@
+using System.Text.RegularExpressions;
+using Majik.Core.Cards;
+using Majik.Core.Cards.Types;
+
+namespace Majik.Core.CardData;
+
+/// <summary>
+/// Records on a deck card the casting costs its text prints, so the priority
+/// prompt can offer them (<c>CastOptions</c>).
+/// </summary>
+internal static class PrintedCastOptions
+{
+    private static readonly Regex ReminderText = new(@"\s*\([^)]*\)");
+
+    private static readonly Regex PrintedFlashbackLine = new(
+        @"^Flashback(?:[ —\-–]).*$", RegexOptions.Multiline);
+
+    /// <param name="built">The card.</param>
+    /// <param name="printedName">The name its card data is filed under.</param>
+    /// <param name="cardRepo">The card data; nothing is recorded without it.</param>
+    public static void Record(ICard built, string printedName, ICardRepository? cardRepo)
+    {
+        // CR 702.34a — record printed flashback so the priority prompt can
+        // offer a cast from the graveyard. Only a keyword line
+        // ("Flashback {2}{R}") on an instant or sorcery counts; text that
+        // grants flashback to other cards (Snapcaster Mage) does not.
+        if (built is Card concrete
+            && (CurrentTypes.HasType(built, CardType.Instant) || CurrentTypes.HasType(built, CardType.Sorcery))
+            && cardRepo?.GetByName(printedName)?.OracleText is { } oracle
+            && PrintedFlashbackLine.Match(oracle) is { Success: true } line
+            // Reminder text ("(You may cast this card from your graveyard
+            // ...)") is not part of the cost.
+            && FlashbackOracleParser.TryParse(ReminderText.Replace(line.Value, "")) is { } flashback)
+        {
+            concrete.SetPrintedFlashback(flashback);
+            if (flashback.UnsupportedCost is { } unsupported)
+            {
+                // Never silent: the card keeps its flashback text, but no
+                // cast option is offered for a cost the engine cannot charge.
+                Majik.Core.Game.EngineDiagnostics.Report(
+                    new NotSupportedException($"Flashback cost part not supported: {unsupported}"),
+                    $"{concrete.Name}: flashback is not offered; its cost \"{flashback.RawCostText}\" has a part the engine cannot pay ({unsupported})");
+            }
+        }
+        // CR 702.62a — record printed suspend ("Suspend 3—{2}{B}{B}") so the
+        // priority prompt can offer suspending the card from hand.
+        if (built is Card suspendable && suspendable.PrintedSuspend is null
+            && cardRepo?.GetByName(printedName)?.OracleText is { } suspendOracle
+            && SuspendOracleParser.TryParse(suspendOracle) is { } suspend)
+        {
+            suspendable.SetPrintedSuspend(suspend);
+        }
+
+        // CR 702.33a / 702.74a — record printed kicker and evoke so the
+        // priority prompt can offer a kicked cast and an evoked cast. Evoke is
+        // a creature keyword.
+        if (built is Card withCosts && cardRepo?.GetByName(printedName)?.OracleText is { } costText)
+        {
+            withCosts.SetPrintedCastCosts(
+                PrintedCastCostParser.Kicker(costText),
+                CurrentTypes.HasType(built, CardType.Creature)
+                    ? PrintedCastCostParser.Evoke(costText)
+                    : null,
+                // CR 702.118a — spectacle, on any card type that prints it.
+                PrintedCastCostParser.Spectacle(costText));
+        }
+    }
+}
