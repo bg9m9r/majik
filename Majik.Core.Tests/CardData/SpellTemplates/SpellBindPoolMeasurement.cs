@@ -44,11 +44,14 @@ public class SpellBindPoolMeasurement(ITestOutputHelper output)
         if (string.IsNullOrEmpty(directory)) return;
         Directory.CreateDirectory(directory);
 
-        // The seed is read on the first lookup.
+        // The seed is read once per process, and a test host has read it
+        // before any test runs: read it again for the time.
+        var read = typeof(EmbeddedCardRepository).GetMethod("LoadFromEmbeddedResource",
+            System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!;
         var loading = Stopwatch.StartNew();
-        var repo = new EmbeddedCardRepository();
-        _ = repo.GetByName("Lightning Bolt");
+        read.Invoke(null, null);
         var seedLoadMs = loading.Elapsed.TotalMilliseconds;
+        var repo = new EmbeddedCardRepository();
         using var game = new TestGame();
         var caster = game.Alice;
         var services = game.Services;
