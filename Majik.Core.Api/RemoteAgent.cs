@@ -79,6 +79,8 @@ public sealed class RemoteAgent : IPlayerAgent
     private ChoiceKind? _pendingChoiceKind;
     // ChoiceRequest bounds for the pending ChoiceCommand: (Optional ? 0 : Min, Max).
     private (int Min, int Max)? _pendingChoiceBounds;
+    // ChoiceRequest.Tap: what a tap cost's picks must add up to (CR 702.122a).
+    private Majik.Core.Costs.TapRequirement? _pendingChoiceTap;
     // CR 115.4 / 608.2b — engine-resolved legal candidate pool for the most
     // recent ChooseTargetsAsync prompt. The TargetRequest handed to us by the
     // shared targeting pipeline (TargetCollection.CollectAsync) already has its
@@ -934,6 +936,11 @@ public sealed class RemoteAgent : IPlayerAgent
                     {
                         if (p is int modeIdx) RejectUnavailableMode(modeIdx, modeUnavailable);
                     }
+                    // CR 601.2h — a tap cost paid in part is not paid.
+                    if (_pendingChoiceTap?.Refusal(picked.OfType<Permanent>().ToList()) is { } short_)
+                    {
+                        throw new InvalidOperationException(short_);
+                    }
                     result = picked;
                 }
                 complete = Done<IReadOnlyList<object>>(tcs, result);
@@ -1384,6 +1391,7 @@ public sealed class RemoteAgent : IPlayerAgent
         _pendingChoiceCandidates = live;
         _pendingChoiceKind = req.Kind;
         _pendingChoiceBounds = (req.Optional ? 0 : req.Min, req.Max);
+        _pendingChoiceTap = req.Tap;
 
         // Ship the candidate cards + the choice descriptor onto the wire
         // payload (mirrors ChooseTargetsAsync). Without these the portal had
@@ -1426,6 +1434,7 @@ public sealed class RemoteAgent : IPlayerAgent
             _pendingChoiceCandidates = null;
             _pendingChoiceKind = null;
             _pendingChoiceBounds = null;
+            _pendingChoiceTap = null;
             _pendingPayload = null;
             throw;
         }
@@ -2619,6 +2628,7 @@ public sealed class RemoteAgent : IPlayerAgent
         _pendingChoiceCandidates = null;
         _pendingChoiceKind = null;
         _pendingChoiceBounds = null;
+        _pendingChoiceTap = null;
         _pendingTargetCandidates = null;
         _pendingTargetMax = null;
         _pendingDamageDivisionTargets = null;

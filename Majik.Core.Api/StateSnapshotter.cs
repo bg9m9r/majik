@@ -581,6 +581,7 @@ public static class StateSnapshotter
             GrantedFromCardName: g.FromCardName,
             GrantedFromCardId: g.FromCardId,
             GrantedByCardId: g.GrantedById),
+        ActivatedAbility { Label: { } label } a => new AbilityDto("Activated", label, a.Id),
         IActivatedAbility a => new AbilityDto("Activated", a.GetType().Name, a.Id),
         // CR 606 — loyalty abilities are their own shape (not IActivatedAbility).
         // Surface them with a distinct "Loyalty" kind, the signed cost as the

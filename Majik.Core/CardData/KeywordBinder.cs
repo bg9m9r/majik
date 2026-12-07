@@ -37,6 +37,28 @@ public static class KeywordBinder
         }
     }
 
+    private static void BindCrewOrSaddle(
+        Permanent card, CardEntity entity, Player controller, string keyword, int needed)
+    {
+        var crew = keyword.Equals("Crew", StringComparison.OrdinalIgnoreCase);
+        if (!crew && !keyword.Equals("Saddle", StringComparison.OrdinalIgnoreCase)) return;
+        var label = $"{(crew ? "Crew" : "Saddle")} {needed}";
+        if (card.Abilities.OfType<ActivatedAbility>().Any(a => a.Label == label)) return;
+
+        // CR 301.7a — a Vehicle that is not built as a creature takes its
+        // printed power and toughness when it becomes one.
+        (int, int)? printed =
+            int.TryParse(entity.Power, out var power) && int.TryParse(entity.Toughness, out var toughness)
+                ? (power, toughness)
+                : null;
+        if (crew && card is not Creature && printed is null) return;
+
+        if (card.Controller == null) card.SetController(controller);
+        card.AddAbility(crew
+            ? CrewAndSaddle.Crew(card, controller, needed, printed)
+            : CrewAndSaddle.Saddle(card, controller, needed));
+    }
+
     /// <summary>The keywords <paramref name="entity"/> prints.</summary>
     public static IReadOnlyList<PrintedKeyword> PrintedKeywords(CardEntity entity)
     {
@@ -94,6 +116,11 @@ public static class KeywordBinder
                 if (exaltedSource.Controller == null) exaltedSource.SetController(controller);
                 card.AddAbility(Exalted.Build(exaltedSource, controller));
             }
+
+            // #4485 — CR 702.122a / 702.171a: crew and saddle are activated
+            // abilities, bound for every card that prints them.
+            if (card is Permanent crewed && kw.Arg is { } needed)
+                BindCrewOrSaddle(crewed, entity, controller, kw.Name, needed);
 
             if (card is not Creature creature) continue;
             RemoveDeadKeywordTriggers(card, kw.Name, effects);
