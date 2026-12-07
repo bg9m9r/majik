@@ -1,14 +1,13 @@
-using Majik.Core.Tests.Helpers;
 using FluentAssertions;
-using Majik.Core.CardData.Factories;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Counters;
 using Majik.Core.Effects;
-using Majik.Core.Events;
 using Majik.Core.Players;
+using Majik.Core.Primitives;
 using Majik.Core.Services;
 using Majik.Core.Zones;
+using Majik.TestSupport;
 using Xunit;
 using Creature = Majik.Core.Cards.Creature;
 
@@ -30,8 +29,8 @@ namespace Majik.Core.Tests.Effects;
 /// </summary>
 public class ContinuousEffectsServiceMemoizationTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     // ----------------------------------------------------------------------
     // (1) Fast-path equivalence — counters + printed keywords + printed
@@ -44,24 +43,21 @@ public class ContinuousEffectsServiceMemoizationTests
         // Full-path reference: a service with a no-op effect registered so
         // _effects.Count > 0 (forces the full pipeline). Both services see the
         // same printed seed + counter postlude, so results must be identical.
-        var fastSvc = new ContinuousEffectsService();
-        var fullSvc = new ContinuousEffectsService();
+        var other = new TestGame();
+        var fastSvc = _game.Services.Effects;
+        var fullSvc = other.Services.Effects;
 
-        Creature MakeBear(ContinuousEffectsService svc)
+        Creature MakeBear(TestGame game)
         {
-            var bear = new Creature("Air Bear", "1G", 2, 2,
-                subtypes: new[] { CardSubtype.Bear })
-            {
-                Owner = _alice, Controller = _alice, Zone = ZoneType.Battlefield,
-                ActiveEffects = svc,
-            };
-            bear.AddAbility(new Majik.Core.Abilities.KeywordAbility("Flying", bear, _alice));
+            var bear = game.Place(game.Alice, new Creature("Air Bear", "1G", 2, 2,
+                subtypes: new[] { CardSubtype.Bear }));
+            bear.AddAbility(new Majik.Core.Abilities.KeywordAbility("Flying", bear, game.Alice));
             bear.Counters.Add(CounterType.PlusOnePlusOne, 2);
             return bear;
         }
 
-        var fastBear = MakeBear(fastSvc); // _effects empty → fast path
-        var fullBear = MakeBear(fullSvc);
+        var fastBear = MakeBear(_game); // _effects empty → fast path
+        var fullBear = MakeBear(other);
         // Register an effect that does not match the bear, so the full path
         // runs but produces the same printed+counter result.
         fullSvc.Register(new NoMatchEffect());
@@ -81,11 +77,8 @@ public class ContinuousEffectsServiceMemoizationTests
     [Fact]
     public void FastPath_ReturnsFreshClone_NotSharedMutableState()
     {
-        var svc = new ContinuousEffectsService();
-        var bear = new Creature("Bear", "1G", 2, 2)
-        {
-            Owner = _alice, Controller = _alice, Zone = ZoneType.Battlefield, ActiveEffects = svc,
-        };
+        var svc = _game.Services.Effects;
+        var bear = OnBattlefield(new Creature("Bear", "1G", 2, 2), svc);
 
         var first = (CreatureCharacteristics)svc.Compute(bear);
         first.Power = 999;                 // caller read-mutates the working set
@@ -109,14 +102,11 @@ public class ContinuousEffectsServiceMemoizationTests
         // fresh generation must serve cached ints WITHOUT cloning the layered
         // working set (which would allocate a PermanentCharacteristics + four
         // HashSets per read).
-        var svc = new ContinuousEffectsService();
+        var svc = _game.Services.Effects;
         var board = new List<Creature>();
         for (var i = 0; i < 30; i++)
         {
-            var c = new Creature($"C{i}", "1G", 2, 2)
-            {
-                Owner = _alice, Controller = _alice, Zone = ZoneType.Battlefield, ActiveEffects = svc,
-            };
+            var c = OnBattlefield(new Creature($"C{i}", "1G", 2, 2), svc);
             c.Counters.Add(CounterType.PlusOnePlusOne);
             board.Add(c);
         }
@@ -153,11 +143,8 @@ public class ContinuousEffectsServiceMemoizationTests
     [Fact]
     public void ScalarPt_MatchesLayeredCompute_AcrossCounterAndAnthemAndStrip()
     {
-        var svc = new ContinuousEffectsService();
-        var bear = new Creature("Bear", "1G", 2, 2)
-        {
-            Owner = _alice, Controller = _alice, Zone = ZoneType.Battlefield, ActiveEffects = svc,
-        };
+        var svc = _game.Services.Effects;
+        var bear = OnBattlefield(new Creature("Bear", "1G", 2, 2), svc);
 
         void AssertParity(string because)
         {
@@ -181,10 +168,7 @@ public class ContinuousEffectsServiceMemoizationTests
         bear.Counters.Add(CounterType.MinusOneMinusOne, 1);
         AssertParity("after -1/-1 counter");
 
-        var source = new Enchantment("Humility", "2WW")
-        {
-            Owner = _alice, Controller = _alice, Zone = ZoneType.Battlefield, ActiveEffects = svc,
-        };
+        var source = OnBattlefield(new Enchantment("Humility", "2WW"), svc);
         var strip = new LoseAllAbilitiesEffect(source, new[] { bear });
         svc.Register(strip);
         AssertParity("after strip");
@@ -195,18 +179,11 @@ public class ContinuousEffectsServiceMemoizationTests
     {
         // The scalar cache must invalidate on the same out-of-band CDA surface
         // the layered cache does (Death's Shadow reads life via LifeChanged).
-        var bus = new EventBus();
-        var effects = new ContinuousEffectsService(bus);
-        var zones = new ZoneService(bus);
-        var players = new PlayerService(bus);
-
-        _alice.LifeTotal = 10;
-        var shadow = DeathsShadowFactory.Create(_alice);
-        shadow.ActiveEffects = effects;
-        zones.MoveCard(shadow, ZoneType.Library, ZoneType.Battlefield, _alice);
+        var game = new TestGame(alice: new(Life: 10));
+        var shadow = (Creature)game.Place(game.Alice, "Death's Shadow");
 
         shadow.GetPower().Should().Be(3, "13 - 10 (warms the scalar cache)");
-        players.LoseLife(_alice, 5); // 10 → 5
+        Fx.LoseLife(game.Alice, 5); // 10 → 5
         shadow.GetPower().Should().Be(8, "scalar cache must refresh after the LifeChangedEvent bump");
         shadow.GetToughness().Should().Be(8);
     }
@@ -219,11 +196,8 @@ public class ContinuousEffectsServiceMemoizationTests
     [Fact]
     public void Anthem_SecondRegister_BumpsGeneration_AndChangesPower()
     {
-        var svc = new ContinuousEffectsService();
-        var bear = new Creature("Bear", "1G", 2, 2)
-        {
-            Owner = _alice, Controller = _alice, Zone = ZoneType.Battlefield, ActiveEffects = svc,
-        };
+        var svc = BuslessService();
+        var bear = OnBattlefield(new Creature("Bear", "1G", 2, 2), svc);
 
         svc.Register(new FlatPump(bear, 1, 1));
         bear.Power.Should().Be(3);
@@ -240,11 +214,8 @@ public class ContinuousEffectsServiceMemoizationTests
     [Fact]
     public void Counters_AddedAfterRead_ReflectImmediately()
     {
-        var svc = new ContinuousEffectsService();
-        var bear = new Creature("Bear", "1G", 2, 2)
-        {
-            Owner = _alice, Controller = _alice, Zone = ZoneType.Battlefield, ActiveEffects = svc,
-        };
+        var svc = _game.Services.Effects;
+        var bear = OnBattlefield(new Creature("Bear", "1G", 2, 2), svc);
 
         bear.Power.Should().Be(2);
 
@@ -264,19 +235,13 @@ public class ContinuousEffectsServiceMemoizationTests
     [Fact]
     public void Strip_RegisterThenUnregister_RestoresKeywords()
     {
-        var svc = new ContinuousEffectsService();
-        var bear = new Creature("Bear", "1G", 2, 2)
-        {
-            Owner = _alice, Controller = _alice, Zone = ZoneType.Battlefield, ActiveEffects = svc,
-        };
+        var svc = BuslessService();
+        var bear = OnBattlefield(new Creature("Bear", "1G", 2, 2), svc);
         bear.AddAbility(new Majik.Core.Abilities.KeywordAbility("Flying", bear, _alice));
 
         ((CreatureCharacteristics)svc.Compute(bear)).Keywords.Should().Contain("Flying");
 
-        var source = new Enchantment("Humility", "2WW")
-        {
-            Owner = _alice, Controller = _alice, Zone = ZoneType.Battlefield, ActiveEffects = svc,
-        };
+        var source = OnBattlefield(new Enchantment("Humility", "2WW"), svc);
         var strip = new LoseAllAbilitiesEffect(source, new[] { bear });
         svc.Register(strip);
 
@@ -295,11 +260,8 @@ public class ContinuousEffectsServiceMemoizationTests
     [Fact]
     public void EndOfTurnExpiry_LiftsBoost()
     {
-        var svc = new ContinuousEffectsService();
-        var bear = new Creature("Bear", "1G", 2, 2)
-        {
-            Owner = _alice, Controller = _alice, Zone = ZoneType.Battlefield, ActiveEffects = svc,
-        };
+        var svc = BuslessService();
+        var bear = OnBattlefield(new Creature("Bear", "1G", 2, 2), svc);
 
         svc.Register(new FlatPump(bear, 3, 3, expiresAtEndOfTurn: true));
         bear.Power.Should().Be(5);
@@ -313,30 +275,22 @@ public class ContinuousEffectsServiceMemoizationTests
     // (7) CDA freshness via the engine event bus — Tarmogoyf (CardMovedEvent),
     //     Death's Shadow (LifeChangedEvent), Master of Etherium (artifact ETB).
     //     The service is wired to the bus, and state changes are routed through
-    //     the production event paths (ZoneService / PlayerService).
+    //     the production event paths (ZoneService / the life funnel).
     // ----------------------------------------------------------------------
 
     [Fact]
     public void Cda_Tarmogoyf_FreshAfterCardEntersGraveyard_ViaCardMovedEvent()
     {
-        var bus = new EventBus();
-        var effects = new ContinuousEffectsService(bus);
-        var zones = new ZoneService(bus);
+        var zones = _game.Services.Zones;
 
-        Func<IEnumerable<ICard>> grave = () =>
-            _alice.Zones.Graveyard.GetCards().Concat(_bob.Zones.Graveyard.GetCards());
-
-        var goyf = TarmogoyfFactory.Create(_alice).InGame(effects, _alice, _bob);
-        goyf.ActiveEffects = effects;
+        var goyf = (Creature)_game.Place(_alice, "Tarmogoyf", ZoneType.Library);
         zones.MoveCard(goyf, ZoneType.Library, ZoneType.Battlefield, _alice);
 
         goyf.Power.Should().Be(0, "empty graveyards → 0 card types");
 
         // Bolt dies → enters the graveyard via the zone service (CardMovedEvent
         // bumps the generation through the service's bus subscription).
-        var bolt = new Creature("Goblin", "R", 1, 1) { Owner = _alice };
-        _alice.Zones.Battlefield.AddCard(bolt);
-        bolt.SetZone(ZoneType.Battlefield);
+        var bolt = _game.Place(_alice, new Creature("Goblin", "R", 1, 1));
         zones.MoveCard(bolt, ZoneType.Battlefield, ZoneType.Graveyard, _alice);
 
         goyf.Power.Should().Be(1, "one card type (Creature) in a graveyard");
@@ -346,20 +300,13 @@ public class ContinuousEffectsServiceMemoizationTests
     [Fact]
     public void Cda_DeathsShadow_FreshAfterLifeChange_ViaLifeChangedEvent()
     {
-        var bus = new EventBus();
-        var effects = new ContinuousEffectsService(bus);
-        var zones = new ZoneService(bus);
-        var players = new PlayerService(bus);
-
-        _alice.LifeTotal = 20;
-        var shadow = DeathsShadowFactory.Create(_alice);
-        shadow.ActiveEffects = effects;
-        zones.MoveCard(shadow, ZoneType.Library, ZoneType.Battlefield, _alice);
+        var game = new TestGame(alice: new(Life: 20));
+        var shadow = (Creature)game.Place(game.Alice, "Death's Shadow");
 
         shadow.Power.Should().Be(-7, "13/13 gets -20/-20");
 
-        // Life loss through PlayerService fires a LifeChangedEvent → bump.
-        players.LoseLife(_alice, 15); // 20 → 5
+        // Life loss through the funnel fires a LifeChangedEvent → bump.
+        Fx.LoseLife(game.Alice, 15); // 20 → 5
         shadow.Power.Should().Be(8, "13 - 5 = 8");
         shadow.Toughness.Should().Be(8);
     }
@@ -367,20 +314,15 @@ public class ContinuousEffectsServiceMemoizationTests
     [Fact]
     public void Cda_MasterOfEtherium_FreshAfterArtifactEtb_ViaCardMovedEvent()
     {
-        var bus = new EventBus();
-        var effects = new ContinuousEffectsService(bus);
-        var zones = new ZoneService(bus);
+        var zones = _game.Services.Zones;
 
-        var master = MasterOfEtheriumFactory.Create(_alice, effects).InGame(effects, _alice, _bob);
-        master.ActiveEffects = effects;
-        _alice.Zones.Library.AddCard(master);
+        var master = (Creature)_game.Place(_alice, "Master of Etherium", ZoneType.Library);
         zones.MoveCard(master, ZoneType.Library, ZoneType.Battlefield, _alice);
 
         master.GetPower().Should().Be(1, "the master itself is an artifact");
 
         // Artifact ETB through the zone service → CardMovedEvent → bump.
-        var memnite = new Artifact("Memnite", "0") { Owner = _alice, Controller = _alice };
-        _alice.Zones.Library.AddCard(memnite);
+        var memnite = _game.Place(_alice, new Artifact("Memnite", "0"), ZoneType.Library);
         zones.MoveCard(memnite, ZoneType.Library, ZoneType.Battlefield, _alice);
 
         master.GetPower().Should().Be(2, "master + memnite = 2 artifacts");
@@ -395,7 +337,7 @@ public class ContinuousEffectsServiceMemoizationTests
     [Fact]
     public void Surface_Counter_Invalidates()
     {
-        var svc = new ContinuousEffectsService();
+        var svc = _game.Services.Effects;
         var bear = NewBear(svc);
         bear.Power.Should().Be(2);
         bear.Counters.Add(CounterType.PlusOnePlusOne);
@@ -405,7 +347,7 @@ public class ContinuousEffectsServiceMemoizationTests
     [Fact]
     public void Surface_BasePowerSetter_Invalidates()
     {
-        var svc = new ContinuousEffectsService();
+        var svc = _game.Services.Effects;
         var bear = NewBear(svc);
         bear.Power.Should().Be(2);
         bear.BasePower = 5;
@@ -415,7 +357,7 @@ public class ContinuousEffectsServiceMemoizationTests
     [Fact]
     public void Surface_Register_Invalidates()
     {
-        var svc = new ContinuousEffectsService();
+        var svc = BuslessService();
         var bear = NewBear(svc);
         bear.Power.Should().Be(2);
         svc.Register(new FlatPump(bear, 4, 4));
@@ -425,7 +367,7 @@ public class ContinuousEffectsServiceMemoizationTests
     [Fact]
     public void Surface_Unregister_Invalidates()
     {
-        var svc = new ContinuousEffectsService();
+        var svc = BuslessService();
         var bear = NewBear(svc);
         var pump = new FlatPump(bear, 4, 4);
         svc.Register(pump);
@@ -437,7 +379,7 @@ public class ContinuousEffectsServiceMemoizationTests
     [Fact]
     public void Surface_ExpireEndOfTurn_Invalidates()
     {
-        var svc = new ContinuousEffectsService();
+        var svc = BuslessService();
         var bear = NewBear(svc);
         svc.Register(new FlatPump(bear, 4, 4, expiresAtEndOfTurn: true));
         bear.Power.Should().Be(6);
@@ -448,7 +390,7 @@ public class ContinuousEffectsServiceMemoizationTests
     [Fact]
     public void Surface_FaceDownToggle_Invalidates()
     {
-        var svc = new ContinuousEffectsService();
+        var svc = _game.Services.Effects;
         var bear = NewBear(svc);
         bear.Power.Should().Be(2);
         bear.MarkFaceDown();
@@ -461,18 +403,11 @@ public class ContinuousEffectsServiceMemoizationTests
     [Fact]
     public void Surface_CdaInput_LifeChangeViaEvent_Invalidates()
     {
-        var bus = new EventBus();
-        var effects = new ContinuousEffectsService(bus);
-        var zones = new ZoneService(bus);
-        var players = new PlayerService(bus);
-
-        _alice.LifeTotal = 10;
-        var shadow = DeathsShadowFactory.Create(_alice);
-        shadow.ActiveEffects = effects;
-        zones.MoveCard(shadow, ZoneType.Library, ZoneType.Battlefield, _alice);
+        var game = new TestGame(alice: new(Life: 10));
+        var shadow = (Creature)game.Place(game.Alice, "Death's Shadow");
 
         shadow.Power.Should().Be(3, "13 - 10");
-        players.LoseLife(_alice, 5); // 10 → 5
+        Fx.LoseLife(game.Alice, 5); // 10 → 5
         shadow.Power.Should().Be(8, "CDA input change via LifeChangedEvent must invalidate");
     }
 
@@ -481,7 +416,7 @@ public class ContinuousEffectsServiceMemoizationTests
     {
         // A predicate reading out-of-band state with no event hook; Clear() is
         // the documented invalidate-all path.
-        var svc = new ContinuousEffectsService();
+        var svc = _game.Services.Effects;
         var bear = NewBear(svc);
         var gate = false;
         svc.Register(new GatedPump(bear, () => gate, 3, 3));
@@ -504,14 +439,11 @@ public class ContinuousEffectsServiceMemoizationTests
     [Fact(Skip = "perf evidence only; not a correctness gate")]
     public void Perf_GetPowerHammer_30Creatures_FewAnthems()
     {
-        var svc = new ContinuousEffectsService();
+        var svc = _game.Services.Effects;
         var board = new List<Creature>();
         for (var i = 0; i < 30; i++)
         {
-            var c = new Creature($"C{i}", "1G", 2, 2)
-            {
-                Owner = _alice, Controller = _alice, Zone = ZoneType.Battlefield, ActiveEffects = svc,
-            };
+            var c = OnBattlefield(new Creature($"C{i}", "1G", 2, 2), svc);
             c.Counters.Add(CounterType.PlusOnePlusOne);
             board.Add(c);
         }
@@ -534,10 +466,23 @@ public class ContinuousEffectsServiceMemoizationTests
     // Helpers + test doubles
     // ----------------------------------------------------------------------
 
-    private Creature NewBear(ContinuousEffectsService svc) => new("Bear", "1G", 2, 2)
+    /// <summary>A service with no event bus. In a game, Register, Unregister and
+    /// ExpireEndOfTurn also announce on the bus, which refreshes the cache by
+    /// itself and would hide a missing generation bump.</summary>
+    private static ContinuousEffectsService BuslessService() => new();
+
+    /// <summary>On Alice's battlefield, reading its characteristics from
+    /// <paramref name="svc"/>.</summary>
+    private T OnBattlefield<T>(T card, ContinuousEffectsService svc)
+        where T : Permanent
     {
-        Owner = _alice, Controller = _alice, Zone = ZoneType.Battlefield, ActiveEffects = svc,
-    };
+        _game.Place(_alice, card);
+        card.ActiveEffects = svc;
+        return card;
+    }
+
+    private Creature NewBear(ContinuousEffectsService svc) =>
+        OnBattlefield(new Creature("Bear", "1G", 2, 2), svc);
 
     /// <summary>Flat Layer-7c +P/+T pump scoped to one creature.</summary>
     private sealed class FlatPump : ContinuousEffect

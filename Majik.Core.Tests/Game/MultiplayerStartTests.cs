@@ -254,6 +254,37 @@ public class MultiplayerStartTests
         turns.Select(t => t.Player.Name).Should().Equal(game.Players.Select(p => p.Name), "CR 103.1: turn order follows the seats");
     }
 
+    [Fact]
+    public void ADrawnSeating_KeepsEachSeatsCommanderAndLife_InACommanderGame()
+    {
+        // CR 903.6, 903.7 — the commander and the life total are the seat's:
+        // they go wherever the seating puts the player.
+        string[] commanders =
+            ["Isamaru, Hound of Konda", "Ragavan, Nimble Pilferer", "Thalia, Guardian of Thraben", "Kari Zev, Skyship Raider"];
+        TestGame Seated(int? seed) => new(
+            format: Majik.Core.Rules.GameFormat.Commander,
+            alice: new(Life: 25, Deck: ["Plains"], Commanders: [commanders[0]]),
+            bob: new(Deck: ["Island"], Commanders: [commanders[1]]),
+            carol: new(Deck: ["Swamp"], Commanders: [commanders[2]]),
+            dave: new(Deck: ["Mountain"], Commanders: [commanders[3]]),
+            seatingSeed: seed);
+        string Order(int seed)
+        {
+            using var drawn = Seated(seed);
+            return string.Join(',', drawn.Players.Select(p => p.Name));
+        }
+        var seed = Enumerable.Range(0, 24).First(s => Order(s) != "Alice,Bob,Carol,Dave");
+        using var game = Seated(seed);
+
+        for (var seat = 0; seat < 4; seat++)
+        {
+            var player = game.Game.PlayersAsSetUp[seat];
+            game.CommandersOf(player).Select(c => c.Name).Should().Equal(commanders[seat]);
+            player.Zones.Library.GetCards().Select(c => c.Name).Should().Equal(Lands[seat]);
+            player.LifeTotal.Should().Be(seat == 0 ? 25 : 40);
+        }
+    }
+
     // ── The rules live on the game (CR 800.1) ───────────────────────────
 
     [Theory]

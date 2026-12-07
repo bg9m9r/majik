@@ -15,10 +15,14 @@ using Majik.TestSupport.Blocking;
 namespace Majik.TestSupport;
 
 /// <summary>One seat of a <see cref="TestGame"/>.</summary>
-/// <param name="Life">The starting life total.</param>
+/// <param name="Life">The starting life total; null is the format's (20, or 40 in Commander).</param>
 /// <param name="Deck">Card names, built into the library in this order (first = top).</param>
 /// <param name="Sideboard">Card names, built into the sideboard.</param>
-public sealed record TestSeat(int Life = 20, string[]? Deck = null, string[]? Sideboard = null);
+/// <param name="Commanders">Card names, in addition to <paramref name="Deck"/>:
+/// the seat's commanders (CR 903.3), which start in the command zone. A
+/// Commander game needs one or two per seat.</param>
+public sealed record TestSeat(
+    int? Life = null, string[]? Deck = null, string[]? Sideboard = null, string[]? Commanders = null);
 
 /// <summary>
 /// A real game for a test: built by <see cref="GameBuilder"/> with the embedded
@@ -36,6 +40,7 @@ public sealed class TestGame : IDisposable
 {
     private readonly Dictionary<Player, IPlayerAgent> _agents = new();
     private readonly Dictionary<Player, ScriptedAgent> _scripts = new();
+    private readonly Dictionary<Player, IReadOnlyList<Card>> _commanders = new();
     private readonly GameDriver _driver;
     private readonly IDisposable _scope;
 
@@ -64,14 +69,27 @@ public sealed class TestGame : IDisposable
         foreach (var player in Game.Players)
         {
             _agents[player] = _scripts[player] = new ScriptedAgent { PlainAnswers = true };
+            // CR 903.6 — a seat's commanders are what starts in its command zone.
+            _commanders[player] = player.Zones.Command.GetCards().Cast<Card>().ToList();
         }
 
         _driver = Game.Drive(_agents, new GameRandom(seed));
         _scope = _driver.Open();
     }
 
-    private static SeatSetup Seat(string name, TestSeat? seat) =>
-        new(name, Shells(seat?.Deck), seat?.Sideboard is { } side ? Shells(side) : null, seat?.Life ?? 20);
+    private static SeatSetup Seat(string name, TestSeat? seat)
+    {
+        // CR 903.5a — the commanders are cards of the deck: built first, then the rest.
+        var commanders = Shells(seat?.Commanders);
+        return new(name, [.. commanders, .. Shells(seat?.Deck)], seat?.Sideboard is { } side ? Shells(side) : null, seat?.Life)
+        {
+            Commanders = commanders,
+        };
+    }
+
+    /// <summary>CR 903.3 — <paramref name="player"/>'s commanders, in the
+    /// order the seat named them, wherever they are now.</summary>
+    public IReadOnlyList<Card> CommandersOf(Player player) => _commanders[player];
 
     private static ICard[] Shells(string[]? names) => (names ?? []).Select(name => DeckCardShellBuilder.Build(
         EmbeddedCardRepository.Shared.GetByName(name)

@@ -5,6 +5,7 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Primitives;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -153,7 +154,7 @@ public static class NaturesClaimFactory
                             // unconditionally as part of the same resolution,
                             // independent of whether the destroy removed the
                             // permanent (CR 608.2).
-                            controller?.GainLife(LifeGain);
+                            if (controller is not null) Fx.GainLife(controller, LifeGain);
                         }),
                 };
             });

@@ -529,6 +529,9 @@ public sealed class CombatFlow
         var assigned = await CombatDamageAssignment.AssignAsync(
             attackers, c => CreatureDealsDamageThisStep(c, step), attackingChooses, defendingChooses, ct).ConfigureAwait(false);
 
+        // CR 510.2 — all combat damage of the step is dealt at once: one
+        // lifelink gain per source (CR 119.9, 702.15b).
+        using var simultaneous = Majik.Core.Effects.DamageFunnel.Simultaneously();
         foreach (var damage in assigned)
         {
             switch (damage.Target)
@@ -599,16 +602,14 @@ public sealed class CombatFlow
             target.AddPoisonCounters(toxic);
         }
 
-        // CR 903.10a — track commander damage per-attacker on the defender.
-        // The loss itself is NOT flipped here: it is a DEFERRED state-based
-        // action (CR 704.5j) handled by CommanderDamageCheck, consistent with
-        // how CR 704.5a life-loss is a deferred SBA rather than an eager flip
-        // at the damage site. Eagerly setting HasLost here was inconsistent
-        // with that deferred model (the accumulated total is converted to the
-        // loss on the next SBA sweep).
-        if (source is Creature { IsCommander: true } && target.Commander != null)
+        // CR 903.10a — combat damage a commander deals to a player is counted
+        // by the game, per commander card and player. Being a commander is the
+        // card's (CR 903.3), whatever kind of permanent it is now. The loss is
+        // a state-based action (CR 704.6c, CommanderDamageCheck), not flipped
+        // here.
+        if (target.Game?.Commanders is { } commanders && commanders.IsCommander(source))
         {
-            target.Commander.TakeCommanderDamage(source, dealt);
+            commanders.NoteCombatDamage(source, target, dealt);
         }
 
     }

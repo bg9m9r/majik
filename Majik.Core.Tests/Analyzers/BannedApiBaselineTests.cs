@@ -50,18 +50,15 @@ public sealed class BannedApiBaselineTests
             // ContinuousEffectsService fallbacks in six factories and RingState;
             // TurnDriver's two bus fallbacks; the empty stacks of two contexts
             // (GameDriver mulligan, SearchSpellFactory); CardDefRuntime's two
-            // stand-in controllers and PlayerService.CreatePlayer; the one read of
-            // a registry fallback (CastingRestrictions, with #4519).
+            // stand-in controllers; the one read of a registry fallback (CastingRestrictions, with #4519).
             ["new ContinuousEffectsService"] = 10,
             ["new EventBus"] = 2,
             ["new Stack"] = 2,
-            ["new Player"] = 3,
+            ["new Player"] = 2,
             ["AmbientRegistryStore<TStore>.Fallback"] = 1,
             // Counters and damage have no raw uses left (#4618).
-            // Life
-            ["Player.GainLife(int)"] = 80,
-            ["Player.LoseLife(int)"] = 99,
-            ["Player.LifeTotal.set"] = 3,
+            // Life: none (#4617). Fx.GainLife, Fx.LoseLife, Fx.PayLife and
+            // DamageFunnel are the funnel.
             // Tap and untap: none (#4616). Fx.Tap and Fx.Untap are the funnel.
             // Printed power and toughness
             ["Creature.BasePower"] = 21,
@@ -85,7 +82,7 @@ public sealed class BannedApiBaselineTests
             ["class test: Artifact"] = 10,
             // Object identity (CR 400.7, #4574): hold an ObjectRef instead
             ["Card.ZoneChangeCount"] = 21,
-            ["ConditionalWeakTable keyed by a card"] = 12,
+            ["ConditionalWeakTable keyed by a card"] = 9,
             // Blocking on a task (#4614): the choices made inside a synchronous
             // zone move or replacement (22 enters-tapped lands, the card name
             // chosen as a permanent enters, the CR 616.1 order). No Result, Wait
@@ -100,21 +97,21 @@ public sealed class BannedApiBaselineTests
         // 4.12 lower these.
         ["Majik.Core.Tests"] = new()
         {
-            [SetZone] = 9235,
-            ["Card.Zone.set"] = 1160,
-            ["new Player"] = 6488,
-            ["new EventBus"] = 1675,
-            ["new subclass of EventBus"] = 11,
-            ["new ContinuousEffectsService"] = 1562,
-            ["new Stack"] = 1356,
-            ["new TriggerManager"] = 946,
-            ["new ReplacementBus"] = 966,
-            ["new ZoneService"] = 765,
-            ["new StackResolver"] = 240,
-            ["new CombatFlow"] = 43,
-            ["new StateBasedActions"] = 54,
-            ["new PriorityManager"] = 57,
-            ["new TurnDriver"] = 31,
+            [SetZone] = 9181,
+            ["Card.Zone.set"] = 996,
+            ["new Player"] = 6352,
+            ["new EventBus"] = 1648,
+            ["new subclass of EventBus"] = 6,
+            ["new ContinuousEffectsService"] = 1404,
+            ["new Stack"] = 1350,
+            ["new TriggerManager"] = 941,
+            ["new ReplacementBus"] = 872,
+            ["new ZoneService"] = 739,
+            ["new StackResolver"] = 235,
+            ["new CombatFlow"] = 38,
+            ["new StateBasedActions"] = 46,
+            ["new PriorityManager"] = 53,
+            ["new TurnDriver"] = 27,
             ["new PriorityLoop"] = 16,
             ["new GameDriver"] = 10,
             [PushForGame] = 1,

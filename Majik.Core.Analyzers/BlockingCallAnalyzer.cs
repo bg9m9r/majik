@@ -12,7 +12,7 @@ namespace Majik.Core.Analyzers;
 /// answer, which deadlocks where the continuation needs that thread; the caller
 /// of an <c>async void</c> goes on before the work is done and never sees its
 /// exception. Counted in the same baseline as RS0030
-/// (<c>bg9m9r/majik#4614</c>).
+/// (<c>Majik-Gaming-LLC/majik#4614</c>).
 /// </summary>
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
 public sealed class BlockingCallAnalyzer : DiagnosticAnalyzer

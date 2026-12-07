@@ -7,6 +7,7 @@ using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Primitives;
 using Majik.Core.Services;
 using Majik.Core.Tokens;
 using Majik.Core.ValueObjects;
@@ -293,8 +294,8 @@ public sealed class SlingGangLieutenantAbility : ActivatedAbility
 
                         // CR 119.3 — life loss and life gain are discrete
                         // events.
-                        target.LoseLife(SlingGangLieutenantFactory.DrainAmount);
-                        controller.GainLife(SlingGangLieutenantFactory.GainAmount);
+                        Fx.LoseLife(target, SlingGangLieutenantFactory.DrainAmount);
+                        Fx.GainLife(controller, SlingGangLieutenantFactory.GainAmount);
                     }),
             },
             targetRequests: new[]

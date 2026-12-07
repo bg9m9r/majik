@@ -3,6 +3,7 @@ using Majik.Core.Cards;
 using Majik.Core.Effects;
 using Majik.Core.Players;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Effects;
 
@@ -14,13 +15,14 @@ namespace Majik.Core.Tests.Effects;
 /// </summary>
 public class PreventNextNDamageToCreatureShieldTests
 {
-    private readonly Player _alice = new("A", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     [Fact]
     public void PreventsUpToPool_OnTheProtectedCreature()
     {
         var hero = new Creature("Hero", "", 1, 2) { Owner = _alice, Controller = _alice };
-        var bus = new ReplacementBus();
+        var bus = _game.Services.Replacements;
         bus.Register<DamageIntent>(new PreventNextNDamageToCreatureShield(hero, 2));
 
         var src = new Creature("src", "", 5, 5);
@@ -33,7 +35,7 @@ public class PreventNextNDamageToCreatureShieldTests
     public void FullySoaks_WhenIntentWithinPool()
     {
         var hero = new Creature("Hero", "", 1, 2) { Owner = _alice, Controller = _alice };
-        var bus = new ReplacementBus();
+        var bus = _game.Services.Replacements;
         bus.Register<DamageIntent>(new PreventNextNDamageToCreatureShield(hero, 2));
 
         var src = new Creature("src", "", 2, 2);
@@ -45,7 +47,7 @@ public class PreventNextNDamageToCreatureShieldTests
     public void PoolDepletesAcrossIntents_ThenStopsApplying()
     {
         var hero = new Creature("Hero", "", 1, 2) { Owner = _alice, Controller = _alice };
-        var bus = new ReplacementBus();
+        var bus = _game.Services.Replacements;
         bus.Register<DamageIntent>(new PreventNextNDamageToCreatureShield(hero, 2));
 
         var src = new Creature("src", "", 1, 1);
@@ -61,7 +63,7 @@ public class PreventNextNDamageToCreatureShieldTests
     {
         var hero = new Creature("Hero", "", 1, 2) { Owner = _alice, Controller = _alice };
         var other = new Creature("Other", "", 2, 2) { Owner = _alice, Controller = _alice };
-        var bus = new ReplacementBus();
+        var bus = _game.Services.Replacements;
         bus.Register<DamageIntent>(new PreventNextNDamageToCreatureShield(hero, 2));
 
         var src = new Creature("src", "", 2, 2);

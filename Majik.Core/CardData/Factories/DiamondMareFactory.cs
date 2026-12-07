@@ -4,6 +4,7 @@ using Majik.Core.Cards;
 using Majik.Core.Domain.DomainEvents;
 using Majik.Core.Events;
 using Majik.Core.Players;
+using Majik.Core.Primitives;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Creature = Majik.Core.Cards.Creature;
@@ -145,7 +146,7 @@ public static class DiamondMareFactory
             () =>
             {
                 var controller = card.Controller ?? owner;
-                controller.GainLife(LifeGain);
+                Fx.GainLife(controller, LifeGain);
             });
 
         var castTrigger = new TriggeredAbility(

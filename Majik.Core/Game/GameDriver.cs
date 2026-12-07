@@ -354,7 +354,7 @@ public sealed class GameDriver
 
         // CR 720 — ControlPlayerRegistryProvider is left unregistered, so
         // take-control effects do nothing in a real game, as before: a bot
-        // controller faults once they work (bg9m9r/majik#4569).
+        // controller faults once they work (Majik-Gaming-LLC/majik#4569).
 
         // Seed the per-game AgentRegistry store from the driver's own agent
         // map (the real per-seat agents — control rerouting only affects the

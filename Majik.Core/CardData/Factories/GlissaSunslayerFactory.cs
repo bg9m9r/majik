@@ -265,7 +265,7 @@ public static class GlissaSunslayerFactory
             controller.MarkTriedToDrawFromEmptyLibrary();
         }
 
-        controller.LoseLife(LifeLoss);
+        Fx.LoseLife(controller, LifeLoss);
     }
 
     // ------------------------------------------------------------------

@@ -116,12 +116,7 @@ public sealed class PitchAlternativeCost : IAlternativeCost
             caster.Zones.Exile.AddCard(ExiledCard);
             ExiledCard.SetZone(ZoneType.Exile);
         }
-        if (LifeCost > 0)
-        {
-            caster.LoseLife(LifeCost);
-            Majik.Core.Events.EventBusRegistry.Get(caster)?.Publish(
-                new Majik.Core.Events.LifePaidEvent(caster, LifeCost, wasCost: true));
-        }
+        Majik.Core.Primitives.Fx.PayLife(caster, LifeCost);
     }
 
     /// <summary>Nothing to do on resolution: the cost was paid at cast.</summary>

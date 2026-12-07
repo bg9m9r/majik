@@ -1284,7 +1284,7 @@ public sealed partial class GameFacade : IDisposable
     /// <exception cref="ArgumentException"><paramref name="playerId"/> is not a seat of this game.</exception>
     /// <exception cref="NotSupportedException">Two or more other players would
     /// be left: a game that goes on without a player (CR 800.4) is
-    /// bg9m9r/majik#4778. Nothing changes.</exception>
+    /// Majik-Gaming-LLC/majik#4778. Nothing changes.</exception>
     public async Task ConcedeAsync(Guid playerId)
     {
         Player? player = RequireSeat(playerId, nameof(playerId)).Player;
@@ -1322,7 +1322,7 @@ public sealed partial class GameFacade : IDisposable
                 {
                     throw new NotSupportedException(
                         "Conceding a game that two or more other players would stay in is not supported yet "
-                        + "(CR 800.4, bg9m9r/majik#4778).");
+                        + "(CR 800.4, Majik-Gaming-LLC/majik#4778).");
                 }
                 _concedingPlayer = conceder;
                 RemoteAgent.CloseAll(_seats.Select(s => s.Remote).ToList(), () => conceder.MarkLost());

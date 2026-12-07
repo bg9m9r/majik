@@ -1,0 +1,104 @@
+using System.Runtime.CompilerServices;
+using FluentAssertions;
+using Majik.Core.CardData;
+using Xunit;
+using Xunit.Abstractions;
+
+namespace Majik.Core.Tests.Multiplayer;
+
+/// <summary>
+/// Guard for the three-seat table (#4812). It fails when
+/// <c>three-seat-proofs.tsv</c> no longer matches the card data, the
+/// implemented names and the proofs: a newly implemented card whose text names
+/// opponents is a row the file does not have. Regenerate with
+/// <c>MAJIK_UPDATE_THREE_SEAT_TABLE=1</c> and review the diff. It also fails
+/// when a proof names a line the table does not have, and when the unproved
+/// rows differ from <see cref="UnprovedThreeSeatLines"/>.
+/// </summary>
+public class ThreeSeatTableTests(ITestOutputHelper output)
+{
+    private static string Here([CallerFilePath] string path = "") => Path.GetDirectoryName(path)!;
+
+    [Fact]
+    public void TheTable_IsCurrent()
+    {
+        var rows = ThreeSeatTable.Rows();
+        foreach (var w in OpponentWording.All)
+        {
+            var of = rows.Where(r => r.Wording == w).ToList();
+            output.WriteLine($"THREE SEATS {OpponentWording.Name(w)}: {of.Select(r => r.Card).Distinct().Count()} cards, " +
+                $"{of.Count} lines, {of.Count(r => r.Tests.Count > 0)} proved");
+        }
+        output.WriteLine($"THREE SEATS all: {rows.Select(r => r.Card).Distinct().Count()} cards");
+
+        var text = ThreeSeatTable.Text(rows);
+        var path = Path.Combine(Here(), ThreeSeatTable.FileName);
+        if (Environment.GetEnvironmentVariable("MAJIK_UPDATE_THREE_SEAT_TABLE") == "1")
+        {
+            File.WriteAllText(path, text);
+            return;
+        }
+        var expected = File.Exists(path) ? File.ReadAllText(path).ReplaceLineEndings("\n") : "";
+        var gone = expected.Split('\n').Except(text.Split('\n')).ToList();
+        var added = text.Split('\n').Except(expected.Split('\n')).ToList();
+        foreach (var l in gone.Take(40)) output.WriteLine($"expected: {l}");
+        foreach (var l in added.Take(40)) output.WriteLine($"actual:   {l}");
+        (gone.Count + added.Count).Should().Be(0,
+            $"{ThreeSeatTable.FileName} must match the card data, the implemented names and the three-seat proofs; " +
+            "regenerate with MAJIK_UPDATE_THREE_SEAT_TABLE=1 and review the diff");
+    }
+
+    [Fact]
+    public void EveryProof_NamesARowOfTheTable()
+    {
+        var known = ThreeSeatTable.Rows().Select(r => (r.Card, r.Line, r.Wording)).ToHashSet();
+        ThreeSeatTable.Proofs().Select(g => g.Key).Where(k => !known.Contains(k))
+            .Select(k => $"{k.Card} line {k.Line} ({OpponentWording.Name(k.Wording)})")
+            .Should().BeEmpty("a three-seat proof must name a line of an implemented card and the wording that line uses");
+    }
+
+    [Fact]
+    public void EveryEachOpponentLine_IsProved_OrListedWithAnIssue()
+    {
+        var unproved = ThreeSeatTable.Rows()
+            .Where(r => r.Wording == OpponentWordings.EachOpponent && r.Tests.Count == 0)
+            .Select(r => r.Key).ToList();
+        var listed = UnprovedThreeSeatLines.EachOpponent.Keys.ToList();
+
+        unproved.Except(listed).Should().BeEmpty(
+            "an \"each opponent\" line with no three-seat proof must be listed in UnprovedThreeSeatLines with the open issue that says why (Card|Line)");
+        listed.Except(unproved).Should().BeEmpty(
+            "these lines are proved (or do not exist) now: remove them from UnprovedThreeSeatLines, it only shrinks");
+        listed.Should().Equal(listed.OrderBy(k => k, StringComparer.Ordinal), "one entry per line, sorted, so parallel edits merge");
+        UnprovedThreeSeatLines.EachOpponent.Where(e => e.Value <= 0).Select(e => e.Key)
+            .Should().BeEmpty("every unproved line names its issue");
+    }
+
+    [Theory]
+    [InlineData(OpponentWordings.TargetOpponent)]
+    [InlineData(OpponentWordings.EachPlayer)]
+    [InlineData(OpponentWordings.AnOpponent)]
+    [InlineData(OpponentWordings.DefendingPlayer)]
+    public void TheUnprovedCount_IsItsCeiling(OpponentWordings wording)
+    {
+        var unproved = ThreeSeatTable.Rows().Count(r => r.Wording == wording && r.Tests.Count == 0);
+
+        unproved.Should().Be(UnprovedThreeSeatLines.Ceilings[wording],
+            $"the unproved \"{OpponentWording.Name(wording)}\" rows are a ceiling that only falls: " +
+            "a new card that names opponents needs its three-seat proof, and a new proof lowers the ceiling");
+    }
+
+    [Theory]
+    [InlineData("Whenever you gain life, each opponent loses 1 life.", OpponentWordings.EachOpponent)]
+    [InlineData("At the beginning of each opponent's upkeep, that player sacrifices a creature.", OpponentWordings.EachOpponent)]
+    [InlineData("Target opponent discards a card.", OpponentWordings.TargetOpponent)]
+    [InlineData("Each player draws a card.", OpponentWordings.EachPlayer)]
+    [InlineData("Exile all opponents' graveyards.", OpponentWordings.AnOpponent)]
+    [InlineData("Destroy target creature an opponent controls.", OpponentWordings.AnOpponent)]
+    [InlineData("Each opponent loses 1 life for each creature your opponents control.", OpponentWordings.EachOpponent | OpponentWordings.AnOpponent)]
+    [InlineData("This creature can't be blocked as long as defending player controls an Island.", OpponentWordings.DefendingPlayer)]
+    [InlineData("Swampwalk (This creature can't be blocked as long as defending player controls a Swamp.)", OpponentWordings.None)]
+    [InlineData("Draw a card.", OpponentWordings.None)]
+    public void ALine_IsClassifiedByItsWording(string line, OpponentWordings expected) =>
+        OpponentWording.Of(line).Should().Be(expected);
+}

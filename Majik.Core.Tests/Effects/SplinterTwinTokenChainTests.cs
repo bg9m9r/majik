@@ -8,6 +8,7 @@ using Majik.Core.Services;
 using Majik.Core.StateMachine;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Effects;
 
@@ -29,14 +30,10 @@ namespace Majik.Core.Tests.Effects;
 /// </summary>
 public class SplinterTwinTokenChainTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly EventBus _bus = new();
-    private readonly ZoneService _zones;
-
-    public SplinterTwinTokenChainTests()
-    {
-        _zones = new ZoneService(_bus);
-    }
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private IEventBus _bus => _game.Services.EventBus;
+    private ZoneService _zones => _game.Services.Zones;
 
     private Creature AttachedBearerOnBattlefield(string name = "Pestermite")
     {
@@ -49,6 +46,7 @@ public class SplinterTwinTokenChainTests
         bearer.SetOwner(_alice);
         bearer.SetController(_alice);
         bearer.AddAbility(new KeywordAbility("Flying", bearer, _alice));
+        _game.Place(_alice, bearer, ZoneType.Library);
         _zones.MoveCard(bearer, ZoneType.Library, ZoneType.Battlefield, _alice);
         bearer.HasSummoningSickness = false;
         return bearer;
@@ -59,6 +57,7 @@ public class SplinterTwinTokenChainTests
         TriggerManager? triggers = null)
     {
         var st = SplinterTwinFactory.Create(_alice, _bus, _zones, triggers);
+        _game.Place(_alice, st, ZoneType.Library);
         st.AttachTo(bearer);
         _zones.MoveCard(st, ZoneType.Library, ZoneType.Battlefield, _alice);
         return st;
@@ -148,8 +147,8 @@ public class SplinterTwinTokenChainTests
     public void EndOfTurn_ExilesEverySpawnedTokenInTheChain()
     {
         var bearer = AttachedBearerOnBattlefield();
-        var stack = new Majik.Core.Stack.Stack(_bus);
-        var triggers = new TriggerManager(stack, _bus);
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
         AttachSplinterTwin(bearer, triggers);
 
         // First activation — token #1.
@@ -168,7 +167,7 @@ public class SplinterTwinTokenChainTests
         _bus.Publish(new StepStartedEvent(StepStateType.End, _alice));
         triggers.PutPendingTriggersOnStack(_alice);
 
-        var resolver = new StackResolver(_bus, _zones);
+        var resolver = _game.Services.Resolver;
         while (!stack.IsEmpty)
         {
             resolver.ResolveTop(stack);

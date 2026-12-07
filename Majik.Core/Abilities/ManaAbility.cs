@@ -362,6 +362,13 @@ public class ManaAbility : IManaAbility
         {
             return false;
         }
+        // CR 119.4, 119.8 — life is paid only by a player who has it and can
+        // lose it. A painland's damage is not a payment.
+        if (ExtraCost is { Life: > 0, DamageToController: 0 } paid
+            && !Majik.Core.Rules.LifePayment.CanPay(Controller, paid.Life))
+        {
+            return false;
+        }
 
         if (_canActivateCheck != null)
         {
