@@ -50,6 +50,20 @@ public class ThreeSeatOpponentTests
         Alice.LifeTotal.Should().Be(24, "the life lost this way is Bob's and Carol's");
     }
 
+    [Fact]
+    public async Task GrayMerchant_SkipsAnOpponentWhoHasLeft()
+    {
+        // CR 800.4a — a player who has left the game is no longer an opponent.
+        Bob.MarkLost();
+        _game.Enter(Alice, "Gray Merchant of Asphodel");
+
+        await _game.ResolveAsync();
+
+        Bob.LifeTotal.Should().Be(20, "Bob has left the game");
+        Carol.LifeTotal.Should().Be(18);
+        Alice.LifeTotal.Should().Be(22, "only Carol's life was lost");
+    }
+
     // ── "target opponent" ───────────────────────────────────────────────
 
     [Theory]
@@ -80,6 +94,27 @@ public class ThreeSeatOpponentTests
         Carol.LifeTotal.Should().Be(19);
         Bob.LifeTotal.Should().Be(20);
         Alice.LifeTotal.Should().Be(20);
+    }
+
+    [Fact]
+    public async Task AbradedBluffs_DoesNotOfferAnOpponentWithHexproof()
+    {
+        // CR 702.11b / 115.4 — a player with hexproof (Leyline of Sanctity) can't
+        // be the target of Alice's abilities, so Bob is the only opponent
+        // offered. The grant is made directly: the card built by name does not
+        // grant it yet (#3908).
+        using (_game.Game.EnterScope())
+            Majik.Core.Rules.PlayerStaticAbilities.AddHexproof(new object(), Carol);
+        Carol.HasHexproof.Should().BeTrue();
+        _game.Script(Alice).QueueTargets([Bob]);
+        _game.Enter(Alice, "Abraded Bluffs");
+
+        await _game.ResolveAsync();
+
+        _game.Script(Alice).TargetRequestsSeen.Should().ContainSingle()
+            .Which.LegalCandidates.Should().Equal(Bob);
+        Bob.LifeTotal.Should().Be(19);
+        Carol.LifeTotal.Should().Be(20);
     }
 
     [Fact]
