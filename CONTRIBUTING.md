@@ -22,7 +22,7 @@ dotnet test  Majik.sln
 dotnet run --project Majik.Server
 ```
 
-The Modern card pool is embedded at `Majik.Core/CardData/Embedded/modern-cards.json.gz`; no seed step required.
+The card pool (Modern, Legacy and Vintage) is embedded at `Majik.Core/CardData/Embedded/modern-cards.json.gz`; no seed step required.
 
 ## Adding card behaviour
 

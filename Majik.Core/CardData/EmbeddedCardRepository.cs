@@ -32,7 +32,7 @@ public sealed class EmbeddedCardRepository : ICardRepository
     // default-constructed repository (the server's singleton, the bot's
     // SharedCardData, the static Lazy holders in card binders, and the ~100
     // test classes that `new` one) reads these two shared, load-once tables
-    // instead of inflating its own ~22k-row copy (~20 MB of CardEntity
+    // instead of inflating its own ~33k-row copy (~35 MB of CardEntity
     // strings each). Before this, a Majik.Core.Tests run kept ~50 copies
     // alive at once (≈1.1 GB live) and re-parsed the seed for every short-
     // lived instance. The rows are read-only by contract (SetImplemented
@@ -113,7 +113,7 @@ public sealed class EmbeddedCardRepository : ICardRepository
         // Double-faced cards (CR 712) are stored as "Front // Back".
         // Walk the ordered list once to find any "lookup // ..." entry.
         // Linear scan is acceptable: the embedded pool is bounded
-        // (~22k rows) and this branch only fires on a primary-name miss.
+        // (~33k rows) and this branch only fires on a primary-name miss.
         var prefix = lookup + " // ";
         foreach (var row in _ordered.Value)
         {

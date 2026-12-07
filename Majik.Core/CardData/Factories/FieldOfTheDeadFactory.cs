@@ -71,6 +71,14 @@ public static class FieldOfTheDeadFactory
     /// <summary>Distinct-name threshold for the trigger (CR rules text).</summary>
     public const int DistinctNameThreshold = 7;
 
+    /// <summary>The deck-build entry point (#4700). The build route registers the
+    /// card's triggers itself, so none is passed here.</summary>
+    public static Land Create(CardBuildContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        return ctx.ReplacementsForTheGame(bus => Create(ctx.Owner, bus, triggers: null, ctx.Services.Zones));
+    }
+
     /// <summary>
     /// Construct Field of the Dead with no live wiring. The land-ETB trigger
     /// is attached for shape but is not registered with a
@@ -90,7 +98,7 @@ public static class FieldOfTheDeadFactory
     /// to the battlefield via <see cref="ZoneService"/> so downstream
     /// ETB listeners (Soul Warden etc.) fire.
     /// </summary>
-    public static Land Create(
+    internal static Land Create(
         Player owner,
         ReplacementBus? replacements,
         TriggerManager? triggers,

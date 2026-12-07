@@ -67,8 +67,8 @@ public sealed class ResolutionPaymentReachGuardTests
         // Counter-unless spells: Bob counters Alice's spell.
         foreach (var c in new[]
                  {
-                     "Censor", "Dazzling Denial", "Flusterstorm", "Geistlight Snare", "Izzet Charm", "Logic Knot",
-                     "Make Disappear", "Mana Leak", "Mana Tithe", "Metallic Rebuke", "Mystical Dispute",
+                     "Censor", "Daze", "Dazzling Denial", "Flusterstorm", "Geistlight Snare", "Izzet Charm", "Logic Knot",
+                     "Make Disappear", "Mana Leak", "Mana Tithe", "Metallic Rebuke", "Miscalculation", "Mystical Dispute",
                      "No More Lies", "Quench", "Spectral Denial", "Spell Pierce", "Spell Stutter", "Stubborn Denial",
                  })
             s[c] = () => CounterSpell(c, "Shock");
@@ -111,6 +111,7 @@ public sealed class ResolutionPaymentReachGuardTests
             };
 
         // May-pay triggers.
+        s["Lightning Rift"] = () => AliceCycles(battlefield: ["Lightning Rift"]);
         s["Bloodthirsty Adversary"] = () => AliceCasts("Bloodthirsty Adversary", battlefield: ["Mountain", "Mountain", "Mountain"]);
         s["Eldrazi Obligator"] = () => AliceCasts("Eldrazi Obligator", bob: new Seat(Battlefield: ["Grizzly Bears"]));
         s["Frenzied Goblin"] = () => Play(
@@ -222,7 +223,7 @@ public sealed class ResolutionPaymentReachGuardTests
     public void TheCounterUnlessAmountCheck_CoversEveryFixedAmountSpell()
     {
         // Sixteen of the eighteen counter-unless spells print a fixed amount.
-        CounterUnlessSpells().Count.Should().Be(16);
+        CounterUnlessSpells().Count.Should().Be(18);
     }
 
     private static string Trace(LiveTable t)
@@ -371,6 +372,23 @@ public sealed class ResolutionPaymentReachGuardTests
                 return LiveTable.Cast(t.In(t.Alice, ZoneType.Hand, spell));
             },
             maxTurns: maxTurns);
+    }
+
+    private static Task<(LiveTable, Func<PromptDto, bool>?)> AliceCycles(string[] battlefield)
+    {
+        var cycled = false;
+        return Play(
+            new Seat(Hand: ["Remote Isle"], Battlefield: [.. battlefield, .. AliceLands]),
+            new Seat(),
+            t => _ =>
+            {
+                if (cycled || !t.AliceTurn || !t.IsMain || t.StackCount > 0) return null;
+                cycled = true;
+                var isle = t.In(t.Alice, ZoneType.Hand, "Remote Isle");
+                var cycling = isle.Abilities.OfType<Majik.Core.Abilities.ActivatedAbility>()
+                    .Single(a => a is not Majik.Core.Abilities.IManaAbility);
+                return new ActivateAbilityCommand(isle.InstanceId, cycling.Id);
+            });
     }
 
     private static Task<(LiveTable, Func<PromptDto, bool>?)> AlicePlaysLand(string land, string[] battlefield)

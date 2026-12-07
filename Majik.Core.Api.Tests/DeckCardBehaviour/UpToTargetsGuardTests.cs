@@ -41,6 +41,8 @@ public sealed class UpToTargetsGuardTests(ITestOutputHelper output)
     private static readonly Dictionary<string, string> KnownGaps = new(StringComparer.Ordinal)
     {
         // Requirement built with a minimum of 1 (or below the printed maximum).
+        ["Brago, King Eternal"] = "bg9m9r/majik#4797",
+        ["Pyrokinesis"] = "bg9m9r/majik#4797",
         ["Conjurer's Bauble"] = "bg9m9r/majik#4353",
         ["Life from the Loam"] = "bg9m9r/majik#4353",
         ["Phelia, Exuberant Shepherd"] = "bg9m9r/majik#4353",

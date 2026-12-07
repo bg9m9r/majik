@@ -93,6 +93,7 @@ public static class MysticalTutorFactory
                             "instant or sorcery card").ConfigureAwait(false))
                         : candidates[0];
                     if (pick == null) return;
+                    LibrarySearch.PublishRevealIfRequested(caster, pick, CardName);
 
                     caster.Zones.Library.RemoveCard(pick);
                     // CR 701.20a — shuffle the library AFTER the search.
