@@ -70,6 +70,8 @@ dotnet run --project Majik.Console -- export-modern-cards <path-to-bulk-file> \
 
 Each row carries Scryfall's `legalities` per format (`CardEntity.Legalities`; read it through `LegalityIn(GameFormat)`). A game has a format (`GameOptions.Format`, `GameFacade.Format`; Modern by default). Legality is deck construction: `Majik.Core.Rules.DeckValidator` checks it and `Majik.Core.Api.DeckCheck`, which a client runs before building a game, adds the cards the engine cannot play. `GameFacade.Create` checks no deck and no rule of play refuses a card for its legality.
 
+How a deck of a format is built is data too: `GameFormat.DeckRules()` (`DeckRules`: size, copy limit, whether the deck has a commander), which `DeckValidator` reads. Commander (`GameFormat.Commander`, CR 903.3 to 903.5, 702.124) is one such set: a deck list marks its commander or partner pair (`DeckListEntry.IsCommander`), and the check holds every card to their colour identity. Colour identity is card data, `CardEntity.Identity`, read once from the seed's `colorIdentity`; `ColorIdentityByRuleTests` recomputes it by rule over the pool. Banned cards are the seed's `commander` legality. Do not add a second deck check for a format: add its `DeckRules`.
+
 ## Adding card behaviour
 
 - **Named factory:** create a class under `Majik.Core/CardData/Factories/` with `[CardName("Card Name")]`. `Majik.Core.SourceGen.NamedCardFactoryGenerator` wires it into the dispatch table at build time — no manual registration.
