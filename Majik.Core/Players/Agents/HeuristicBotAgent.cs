@@ -1621,11 +1621,12 @@ public sealed class HeuristicBotAgent : IPlayerAgent
             return Task.FromResult(againstThem);
         if (req.Kind == ChoiceKind.YesNo)
         {
-            var yes = ChooseYesNoAsync(req.Description, req.Intent, ct).GetAwaiter().GetResult();
-            IReadOnlyList<object> r = yes
-                ? (candidates.Count > 0 ? new[] { candidates[0] } : new object[] { true })
-                : Array.Empty<object>();
-            return Task.FromResult(r);
+            return YesNoAsync();
+
+            async Task<IReadOnlyList<object>> YesNoAsync() =>
+                await ChooseYesNoAsync(req.Description, req.Intent, ct).ConfigureAwait(false)
+                    ? (candidates.Count > 0 ? new[] { candidates[0] } : new object[] { true })
+                    : Array.Empty<object>();
         }
         // CR 514.1 — a discard of exactly N cards (the cleanup discard): the
         // same highest-mana-value posture as ChooseFromHandAsync's discard.

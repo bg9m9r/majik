@@ -123,10 +123,9 @@ public static class BlasphemousEdictFactory
             {
                 Fx.Inline(
                     $"{CardName}: each player sacrifices {SacrificeCount} creatures of their choice",
-                    ctx =>
+                    async ctx =>
                     {
-                        Resolve(ctx.Game?.AllPlayers, agentSelector);
-                        return ValueTask.CompletedTask;
+                        await ResolveAsync(ctx.Game?.AllPlayers, agentSelector).ConfigureAwait(false);
                     }),
             });
     }
@@ -135,7 +134,7 @@ public static class BlasphemousEdictFactory
     // Resolution body — CR 608.2 / CR 701.16. For each player, in order, that
     // player sacrifices up to SacrificeCount creatures of their choice.
     // -----------------------------------------------------------------------
-    private static void Resolve(
+    private static async ValueTask ResolveAsync(
         IReadOnlyList<Player>? players,
         Func<Player, IPlayerAgent?>? agentSelector)
     {
@@ -150,7 +149,7 @@ public static class BlasphemousEdictFactory
             // CR 608.2 — fewer than thirteen → sacrifice all of them.
             for (int i = 0; i < SacrificeCount; i++)
             {
-                if (!SacrificeOneCreatureOfTheirChoice(pl, agent)) break;
+                if (!await SacrificeOneCreatureOfTheirChoiceAsync(pl, agent).ConfigureAwait(false)) break;
             }
         }
     }
@@ -162,7 +161,7 @@ public static class BlasphemousEdictFactory
     /// (<see cref="BotIntent.Removal"/>) with a deterministic first-creature
     /// fallback.
     /// </summary>
-    private static bool SacrificeOneCreatureOfTheirChoice(Player player, IPlayerAgent? agent)
+    private static async ValueTask<bool> SacrificeOneCreatureOfTheirChoiceAsync(Player player, IPlayerAgent? agent)
     {
         // CR 701.21a — every creature the player controls, whoever owns it.
         var eligible = SacrificeChoice.Eligible(player, SacrificeChoice.IsCreature)
@@ -173,9 +172,9 @@ public static class BlasphemousEdictFactory
         ICard pick;
         if (agent != null)
         {
-            var chosen = agent
+            var chosen = await agent
                 .ChooseFromBattlefieldAsync(player, eligible, BotIntent.Sacrifice)
-                .GetAwaiter().GetResult();
+                .ConfigureAwait(false);
             pick = (chosen != null
                     && chosen.Zone == ZoneType.Battlefield
                     && ReferenceEquals(chosen.Controller, player)

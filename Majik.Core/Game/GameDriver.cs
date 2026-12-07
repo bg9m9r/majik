@@ -485,9 +485,9 @@ public sealed class GameDriver
         var activeIndex = startingActiveIndex;
         while (turnNumber < maxTurns)
         {
-            _sba.CheckStateBasedActions(
+            await _sba.CheckStateBasedActionsAsync(
                 _players,
-                _players.SelectMany(p => p.Zones.Battlefield.GetCards()).ToList());
+                _players.SelectMany(p => p.Zones.Battlefield.GetCards()).ToList()).ConfigureAwait(false);
 
             if (TryFinalizeOnSurvivorCount(turnNumber, startingPlayer) is { } early)
                 return early;
@@ -508,9 +508,9 @@ public sealed class GameDriver
             await _turnDriver.RunTurnAsync(active, turnNumber, ct);
         }
 
-        _sba.CheckStateBasedActions(
+        await _sba.CheckStateBasedActionsAsync(
             _players,
-            _players.SelectMany(p => p.Zones.Battlefield.GetCards()).ToList());
+            _players.SelectMany(p => p.Zones.Battlefield.GetCards()).ToList()).ConfigureAwait(false);
         var stillAlive = _players.Where(p => !p.HasLost).ToList();
         return new GameResult(
             turnNumber, stillAlive.Count == 1 ? stillAlive[0] : null, startingPlayer);

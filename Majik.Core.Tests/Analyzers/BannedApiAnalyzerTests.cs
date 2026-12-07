@@ -10,7 +10,7 @@ using Xunit;
 namespace Majik.Core.Tests.Analyzers;
 
 /// <summary>
-/// #4467 / #4512 — MJKB01 to MJKB04 and the baseline suppressor on a small
+/// #4467 / #4512 / #4614 — MJKB01 to MJKB06 and the baseline suppressor on a small
 /// compilation with stand-in engine types.
 /// </summary>
 public sealed class BannedApiAnalyzerTests
@@ -294,6 +294,62 @@ public sealed class BannedApiAnalyzerTests
         diagnostics.Should().HaveCount(2).And.OnlyContain(d => d.Id == "MJKB05" && d.IsSuppressed == suppressed);
     }
 
+    private const string TaskUsings = "using System; using System.Threading; using System.Threading.Tasks; ";
+
+    [Theory]
+    [InlineData("void M(Task t) => t.GetAwaiter().GetResult();", BlockingCallAnalyzer.GetResultSymbol)]
+    [InlineData("int M(Task<int> t) => t.GetAwaiter().GetResult();", BlockingCallAnalyzer.GetResultSymbol)]
+    [InlineData("void M(ValueTask t) => t.GetAwaiter().GetResult();", BlockingCallAnalyzer.GetResultSymbol)]
+    [InlineData("void M(Task t) => t.ConfigureAwait(false).GetAwaiter().GetResult();", BlockingCallAnalyzer.GetResultSymbol)]
+    [InlineData("int M(ValueTask<int> t) => t.ConfigureAwait(false).GetAwaiter().GetResult();", BlockingCallAnalyzer.GetResultSymbol)]
+    [InlineData("int M(Task<int> t) => t.Result;", BlockingCallAnalyzer.ResultSymbol)]
+    [InlineData("int M(ValueTask<int> t) => t.Result;", BlockingCallAnalyzer.ResultSymbol)]
+    [InlineData("void M(Task t) => t.Wait();", BlockingCallAnalyzer.WaitSymbol)]
+    [InlineData("void M(Task t) => Task.WaitAll(t);", BlockingCallAnalyzer.WaitSymbol)]
+    [InlineData("void M(Task t) => Task.WaitAny(t);", BlockingCallAnalyzer.WaitSymbol)]
+    [InlineData("async void M() => await Task.Yield();", BlockingCallAnalyzer.AsyncVoidSymbol)]
+    [InlineData("void M() { async void L() => await Task.Yield(); L(); }", BlockingCallAnalyzer.AsyncVoidSymbol)]
+    [InlineData("Action M() => async () => await Task.Yield();", BlockingCallAnalyzer.AsyncVoidSymbol)]
+    public async Task BlockingCall(string member, string key)
+    {
+        var diagnostics = await Run(TaskUsings + $"class Zz {{ {member} }}");
+
+        diagnostics.Should().ContainSingle(d => d.Id == "MJKB06")
+            .Which.GetMessage(null).Should().Contain($"'{key}'");
+    }
+
+    [Theory]
+    [InlineData("async Task M(Task t) => await t;")]
+    [InlineData("Func<Task> M() => async () => await Task.Yield();")]
+    [InlineData("string Result => \"\"; string M() => Result;")]
+    [InlineData("void M(SemaphoreSlim gate) => gate.Wait();")]
+    public async Task BlockingCall_LeavesAwaitedAndUnrelatedMembers(string member)
+    {
+        var diagnostics = await Run(TaskUsings + $"class Zz {{ {member} }}");
+
+        diagnostics.Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData("GetAwaiter().GetResult()\tZz/Probe.cs\t1", true)]
+    [InlineData("GetAwaiter().GetResult()\tOther.cs\t1", false)]
+    public async Task BlockingCall_IsCountedInTheBaseline(string row, bool suppressed)
+    {
+        var diagnostics = await Run(
+            TaskUsings + "class Zz { void M(Task t) => t.GetAwaiter().GetResult(); }", baseline: row);
+
+        diagnostics.Should().ContainSingle().Which.IsSuppressed.Should().Be(suppressed);
+    }
+
+    [Fact]
+    public async Task BlockingCall_IsTheEnginesRule()
+    {
+        var diagnostics = await Run(
+            TaskUsings + "class Zz { void M(Task t) => t.Wait(); }", list: GuardLists.Tests);
+
+        diagnostics.Should().BeEmpty();
+    }
+
     /// <param name="list">The ban list the project is given, which decides the
     /// rules that run.</param>
     /// <param name="counted">A CountedBans list, for MJKB05.</param>
@@ -333,7 +389,8 @@ public sealed class BannedApiAnalyzerTests
             .WithAnalyzers(
                 ImmutableArray.Create<DiagnosticAnalyzer>(
                     new ClassTypeTestAnalyzer(), new RawSetterAnalyzer(), new CardKeyedTableAnalyzer(),
-                    new ServiceSubclassAnalyzer(), new CountedBanAnalyzer(), new BannedApiBaselineSuppressor()),
+                    new ServiceSubclassAnalyzer(), new CountedBanAnalyzer(), new BlockingCallAnalyzer(),
+                    new BannedApiBaselineSuppressor()),
                 options)
             .GetAllDiagnosticsAsync();
 

@@ -172,12 +172,11 @@ public static class VexingDevilFactory
                     // for the chooser (lose 4 life), so the default heuristic
                     // agent declines (BotIntent.LoseLife | CostToDecline).
                     var agent = ctx.AgentFor(opp);
-                    var accepts = agent?
+                    var accepts = agent is not null && await agent
                         .ChooseOptionalAsync(
                             $"Have {CardName} deal {EtbDamageAmount} damage to you?",
                             BotIntent.LoseLife | BotIntent.CostToDecline, CardName)
-                        .GetAwaiter().GetResult()
-                        ?? false; // No agent → decline (keep the 4/3).
+                        .ConfigureAwait(false); // No agent → decline (keep the 4/3).
 
                     if (!accepts) continue;
 

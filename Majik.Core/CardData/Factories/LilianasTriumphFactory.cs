@@ -128,7 +128,7 @@ public static class LilianasTriumphFactory
             {
                 new Effect(
                     $"{CardName}: each opponent sacrifices a creature; if you control a Liliana planeswalker, each also discards a card",
-                    () =>
+                    async _ =>
                     {
                         // Prefer the resolution-time player list when the runtime
                         // supplies it; otherwise use the cast-time list.
@@ -151,9 +151,9 @@ public static class LilianasTriumphFactory
                             ICard pick;
                             if (agent != null)
                             {
-                                var chosen = agent
+                                var chosen = await agent
                                     .ChooseFromBattlefieldAsync(pl, creatures, BotIntent.Sacrifice)
-                                    .GetAwaiter().GetResult();
+                                    .ConfigureAwait(false);
 
                                 // Validate the agent pick — still on this player's
                                 // battlefield, still a creature, still theirs.
@@ -193,9 +193,9 @@ public static class LilianasTriumphFactory
                             ICard discardPick;
                             if (agent != null)
                             {
-                                var chosen = agent
+                                var chosen = await agent
                                     .ChooseFromHandAsync(pl, hand, BotIntent.Discard)
-                                    .GetAwaiter().GetResult();
+                                    .ConfigureAwait(false);
                                 discardPick = (chosen != null
                                                && chosen.Zone == ZoneType.Hand
                                                && ReferenceEquals(chosen.Owner, pl))

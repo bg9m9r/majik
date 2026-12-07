@@ -60,7 +60,7 @@ public static class CoercionFactory
                 var raw = resolver(chosen.Targets[0][0]);
                 return new IEffect[]
                 {
-                    new Effect("Coercion: reveal → caster picks any card → discard", () =>
+                    new Effect("Coercion: reveal → caster picks any card → discard", async _ =>
                     {
                         if (raw is not Player victim) return;
 
@@ -76,9 +76,9 @@ public static class CoercionFactory
                         {
                             if (agent != null)
                             {
-                                pick = agent
+                                pick = await agent
                                     .ChooseFromHandAsync(victim, candidates, BotIntent.HandHate)
-                                    .GetAwaiter().GetResult();
+                                    .ConfigureAwait(false);
                                 // Validate the agent's pick: must be in hand,
                                 // owned by victim; fall back to first if invalid.
                                 if (pick == null

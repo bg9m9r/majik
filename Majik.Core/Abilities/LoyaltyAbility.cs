@@ -133,6 +133,16 @@ public sealed class LoyaltyAbility : IAbility
     {
     }
 
+    /// <summary>As the <see cref="Action"/> constructor, for a body that can
+    /// wait for a player's choice.</summary>
+    public LoyaltyAbility(Permanent source, int loyaltyChange, Func<ResolutionContext, ValueTask> effect)
+        : this(
+            source,
+            loyaltyChange,
+            new[] { Fx.Inline($"Loyalty {SignedDescription(loyaltyChange)}", effect ?? throw new ArgumentNullException(nameof(effect))) })
+    {
+    }
+
     /// <summary>
     /// A non-targeted <paramref name="effect"/> that reads the resolution
     /// context: the game it resolves in (#4001, <see cref="ResolvingGame"/>).
@@ -224,20 +234,5 @@ public sealed class LoyaltyAbility : IAbility
         else if (LoyaltyChange < 0) Source.RemoveTransientLoyalty(-LoyaltyChange);
 
         Source.LoyaltyAbilityActivatedThisTurn = true;
-    }
-
-    /// <summary>
-    /// Legacy synchronous activation — pays the loyalty cost and runs the
-    /// effects immediately (bypassing the stack). Retained for the direct-
-    /// activation tests that predate the priority-loop gameplay path; real
-    /// matches go through the priority loop / dispatch path instead.
-    /// </summary>
-    public void Activate()
-    {
-        PayLoyaltyCost();
-        foreach (var effect in _effects)
-        {
-            effect.Execute();
-        }
     }
 }

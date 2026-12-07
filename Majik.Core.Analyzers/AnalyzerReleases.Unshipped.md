@@ -10,3 +10,4 @@ MJKB02 | ApiDesign | Warning  | Raw write of a life total, poison count or card 
 MJKB03 | ApiDesign | Warning  | Side table keyed by a card
 MJKB04 | ApiDesign | Warning  | Construction of a subclass of a game service
 MJKB05 | ApiDesign | Warning  | Use of a member banned with a counted baseline
+MJKB06 | ApiDesign | Warning  | Blocking on a task, or async void

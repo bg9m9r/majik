@@ -164,7 +164,7 @@ public static class SmallpoxFactory
             Fx.LoseLife(pl, LifeLoss);
 
             // 2. CR 701.8 — discards a card of their choice.
-            DiscardOfTheirChoice(pl, agent);
+            await DiscardOfTheirChoiceAsync(pl, agent).ConfigureAwait(false);
 
             // 3. CR 701.16 — sacrifices a creature of their choice.
             await SacrificeOfTheirChoiceAsync(rc, pl, CardType.Creature, agentSelector?.Invoke(pl)).ConfigureAwait(false);
@@ -181,7 +181,7 @@ public static class SmallpoxFactory
     /// (<see cref="BotIntent.Discard"/>) with a deterministic first-card
     /// fallback.
     /// </summary>
-    private static void DiscardOfTheirChoice(Player player, IPlayerAgent? agent)
+    private static async ValueTask DiscardOfTheirChoiceAsync(Player player, IPlayerAgent? agent)
     {
         var hand = player.Zones.Hand.GetCards().ToList();
         if (hand.Count == 0) return;
@@ -189,9 +189,9 @@ public static class SmallpoxFactory
         ICard pick;
         if (agent != null)
         {
-            var chosen = agent
+            var chosen = await agent
                 .ChooseFromHandAsync(player, hand.Cast<ICard>().ToList(), BotIntent.Discard)
-                .GetAwaiter().GetResult();
+                .ConfigureAwait(false);
             pick = (chosen != null && chosen.Zone == ZoneType.Hand) ? chosen : hand[0];
         }
         else

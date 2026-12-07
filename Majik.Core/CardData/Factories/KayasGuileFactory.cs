@@ -222,7 +222,7 @@ public static class KayasGuileFactory
         IPlayerAgent? agent,
         ChosenSpellParams p,
         IEventBus? eventBus) =>
-        Effect.WithContext($"{CardName}: each opponent sacrifices a creature of their choice", rc =>
+        new Effect($"{CardName}: each opponent sacrifices a creature of their choice", async rc =>
         {
             var eventBusInPlay = ResolvingGame.EventBus(rc, eventBus);
             var players = p.AllPlayers is { Count: > 0 } fresh ? fresh : allPlayers;
@@ -248,9 +248,9 @@ public static class KayasGuileFactory
                 ICard pick;
                 if (agent != null)
                 {
-                    var chosen = agent
+                    var chosen = await agent
                         .ChooseFromBattlefieldAsync(pl, candidates, BotIntent.Sacrifice)
-                        .GetAwaiter().GetResult();
+                        .ConfigureAwait(false);
 
                     pick = (chosen != null
                             && chosen.Zone == ZoneType.Battlefield

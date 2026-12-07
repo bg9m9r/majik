@@ -9,7 +9,9 @@ public sealed class SagaSacrificedCheck : IStateBasedActionCheck
 {
     public string Name => "SagaSacrificed";
 
-    public bool Execute(SbaContext ctx)
+    public ValueTask<bool> ExecuteAsync(SbaContext ctx) => ValueTask.FromResult(Execute(ctx));
+
+    private static bool Execute(SbaContext ctx)
     {
         var anyExecuted = false;
         foreach (var perm in ctx.Permanents)

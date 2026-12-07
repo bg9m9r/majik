@@ -95,7 +95,7 @@ public class PriorityLoopSbaTests
             // live engine (main's PriorityLoop takes an Action delegate, not the
             // StateBasedActions service directly): sweep loss/death before each
             // priority grant.
-            checkStateBasedActions: () => sba.CheckStateBasedActions(
+            checkStateBasedActions: () => sba.CheckStateBasedActionsAsync(
                 new[] { alice, bob },
                 System.Linq.Enumerable.ToList(
                     System.Linq.Enumerable.SelectMany(
@@ -145,7 +145,7 @@ public class PriorityLoopSbaTests
             () => 1, () => StepStateType.PreCombatMain,
             new LandDropTracker(),
             // CR 704.4 — same Action-delegate wiring as TurnDriver / main.
-            checkStateBasedActions: () => sba.CheckStateBasedActions(
+            checkStateBasedActions: () => sba.CheckStateBasedActionsAsync(
                 players,
                 System.Linq.Enumerable.ToList(
                     System.Linq.Enumerable.SelectMany(

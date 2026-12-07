@@ -2,7 +2,8 @@
 
   <!-- Imported by the engine projects: raw state mutators and printed
        characteristic reads (#4467; BannedSymbols.txt also switches on MJKB01 to
-       MJKB03), and the game-construction guard. -->
+       MJKB03 and MJKB06, the ban on blocking on a task, #4614), and the
+       game-construction guard. -->
 
   <Import Project="BannedApi.GameConstruction.props" />
 
