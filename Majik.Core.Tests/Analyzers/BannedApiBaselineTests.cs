@@ -268,9 +268,12 @@ public sealed class BannedApiBaselineTests
     {
         var core = typeof(Majik.Core.Cards.Card).Assembly;
 
-        Majik.Core.Analyzers.CardLambdaAnalyzer.AsyncKeepers
-            .Concat(Majik.Core.Analyzers.CardLambdaAnalyzer.BehaviourInterfaces)
+        Majik.Core.Analyzers.CardLambdaAnalyzer.BehaviourInterfaces
             .Where(name => core.GetType(name) is null)
+            .Should().BeEmpty();
+        Majik.Core.Analyzers.CardLambdaAnalyzer.ValueReturningKeepers
+            .Where(name => core.GetType(name[..name.LastIndexOf('.')])
+                ?.GetMethods().Any(m => m.Name == name[(name.LastIndexOf('.') + 1)..]) != true)
             .Should().BeEmpty();
 
         var factories = core.GetTypes()

@@ -94,6 +94,18 @@ public sealed partial class BannedApiAnalyzerTests
     [InlineData("object M(List<int> seen) => new Effect(seen.Clear);")]
     // Inside a static lambda, a new effect still may not capture.
     [InlineData("object M() => new Effect(static i => { var y = i; var e = new Effect(() => Console.Write(y)); return true; });")]
+    // Carried on inside a collection, a pair or a copy of one.
+    [InlineData("object M(int x) => new Effect(new Action[] { () => Console.Write(x) }.ToArray());")]
+    [InlineData("object M(int x) { var held = new Action[] { () => Console.Write(x) }; var copy = held.ToArray(); return new Effect(copy); }")]
+    [InlineData("object M(int x) => new Effect(Enumerable.Repeat((Action)(() => Console.Write(x)), 1).ToArray());")]
+    [InlineData("object M(int x) => new List<Action>(new Action[] { () => Console.Write(x) });")]
+    [InlineData("object M(int x) => new KeyValuePair<string, Action>(null!, () => Console.Write(x));")]
+    [InlineData("void M(List<Action> all, int x) => all.AddRange(new Action[] { () => Console.Write(x) });")]
+    // Handed to a delegate that returns nothing, combined, forgiven or yielded.
+    [InlineData("void M(Action<Action> register, int x) => register(() => Console.Write(x));")]
+    [InlineData("object M(int x, Action first) => new Effect(first + (() => Console.Write(x)));")]
+    [InlineData("void Run() { } object M() => new Effect(Run!);")]
+    [InlineData("void Run() { } IEnumerable<Action> M() { yield return Run; }")]
     public async Task CardLambda_Kept(string member)
     {
         var diagnostics = await Run(CardCode(member));
@@ -121,11 +133,30 @@ public sealed partial class BannedApiAnalyzerTests
     [InlineData("void Run() { } string M() => nameof(Run);")]
     // So a static body may use them on what it read from its argument.
     [InlineData("object M(int[] all) => new Spec(static i => { var y = i; return new[] { i }.Any(j => j == y); });")]
+    // What Select returns holds what the lambda made, not the lambda.
+    [InlineData("static bool T() => true; object M(int[] all) => all.Select(i => (Func<bool>)T).ToArray();")]
+    [InlineData("bool M(Func<Func<int, bool>, bool> ask, int x) => ask(i => i == x);")]
     public async Task CardLambda_StaticOrNotKept(string member)
     {
         var diagnostics = await Run(CardCode(member));
 
         diagnostics.Should().BeEmpty();
+    }
+
+    /// <summary>It returns a bool, as a query would, and keeps the lambda.</summary>
+    [Fact]
+    public async Task CardLambda_GivenToAKeeperThatReturnsAValue_Kept()
+    {
+        var diagnostics = await Run(CardCode("bool M(int x) => Majik.Core.CardData.SagaBinder.Bind(() => x);") + """
+
+            namespace Majik.Core.CardData
+            {
+                public static class SagaBinder { public static bool Bind(System.Func<int> choice) => true; }
+            }
+            """);
+
+        diagnostics.Should().ContainSingle()
+            .Which.Id.Should().Be(CardLambdaAnalyzer.DiagnosticId);
     }
 
     [Theory]

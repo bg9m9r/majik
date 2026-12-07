@@ -23,8 +23,9 @@ namespace Majik.Core.Analyzers;
 /// method that returns nothing, a delegate or an engine object (a builder, a
 /// factory, a registration); a value stored in a field, property, event or
 /// collection, or returned; and a local or parameter that goes on to any of
-/// these. A lambda that is only run and forgotten (LINQ, a query that returns a
-/// value, a choice that is awaited) is not reported, so it may read the locals
+/// these, also inside a collection, a pair or a copy of one. A lambda that is
+/// only run and forgotten (LINQ, a query that returns a value, a choice that is
+/// awaited) is not reported (<see cref="ValueReturningKeepers"/> excepted), so it may read the locals
 /// of the static lambda around it. A method group on an instance, or on a local
 /// function that is not <c>static</c>, is a capture by another name and counts
 /// the same.
@@ -45,10 +46,12 @@ public sealed class CardLambdaAnalyzer : DiagnosticAnalyzer
 
     public const string CardNamespace = "Majik.Core.CardData";
 
-    /// <summary>Engine types whose async methods keep a lambda after they
-    /// return (a reflexive trigger goes on the stack).</summary>
-    public static readonly ImmutableArray<string> AsyncKeepers =
-        ImmutableArray.Create("Majik.Core.Abilities.ReflexiveTrigger");
+    /// <summary>Engine methods (<c>Type.Method</c>) that return a value or a
+    /// task and still keep a lambda after they return: a reflexive trigger goes
+    /// on the stack, a Saga's chapter ability holds its choices.</summary>
+    public static readonly ImmutableArray<string> ValueReturningKeepers = ImmutableArray.Create(
+        "Majik.Core.Abilities.ReflexiveTrigger.WhenYouDoAsync",
+        "Majik.Core.CardData.SagaBinder.Bind");
 
     /// <summary>What an ability or an effect is, for a method that returns a
     /// list of them.</summary>
@@ -135,9 +138,11 @@ public sealed class CardLambdaAnalyzer : DiagnosticAnalyzer
         {
             ArgumentSyntax or EqualsValueClauseSyntax or ReturnStatementSyntax or ArrowExpressionClauseSyntax
                 or InitializerExpressionSyntax or CastExpressionSyntax or ParenthesizedExpressionSyntax
-                or ConditionalExpressionSyntax or SwitchExpressionArmSyntax or ExpressionElementSyntax => true,
+                or ConditionalExpressionSyntax or SwitchExpressionArmSyntax or ExpressionElementSyntax
+                or PostfixUnaryExpressionSyntax or YieldStatementSyntax => true,
             AssignmentExpressionSyntax assignment => assignment.Right == name,
-            BinaryExpressionSyntax binary => binary.IsKind(SyntaxKind.CoalesceExpression),
+            BinaryExpressionSyntax binary => binary.IsKind(SyntaxKind.CoalesceExpression)
+                                             || binary.IsKind(SyntaxKind.AddExpression),
             AnonymousFunctionExpressionSyntax function => function.Body == name,
             _ => false,
         };
@@ -168,8 +173,16 @@ public sealed class CardLambdaAnalyzer : DiagnosticAnalyzer
                     continue;
                 case IConditionalOperation conditional when conditional.Condition != child:
                     continue;
+                // Combined with another delegate.
+                case IBinaryOperation { Type.TypeKind: TypeKind.Delegate }:
+                    continue;
+                // A copy of a held collection of delegates holds them too.
+                case IInvocationOperation call when call.Instance == child
+                    && call.TargetMethod.MethodKind != MethodKind.DelegateInvoke
+                    && Carries(call.Instance.Type, call.TargetMethod.ReturnType):
+                    continue;
                 case IArgumentOperation argument:
-                    return Takes(argument.Parent);
+                    return Takes(argument, followed);
                 case IAssignmentOperation assignment when assignment.Value == child:
                     return Stores(assignment.Target, followed);
                 case IEventAssignmentOperation assignment:
@@ -213,34 +226,65 @@ public sealed class CardLambdaAnalyzer : DiagnosticAnalyzer
 
     /// <summary>Whether the member given the delegate as an argument holds on to
     /// it.</summary>
-    private static bool Takes(IOperation? call)
+    private static bool Takes(IArgumentOperation argument, HashSet<ISymbol> followed)
     {
+        var call = argument.Parent;
         var method = call switch
         {
             IObjectCreationOperation creation => creation.Constructor,
             IInvocationOperation invocation => invocation.TargetMethod,
             _ => null,
         };
-        if (method?.ContainingType is not { } type || method.MethodKind == MethodKind.DelegateInvoke) return false;
+        if (method?.ContainingType is not { } type) return false;
+
+        // A delegate handed to a delegate: the same test as a method's, by what
+        // comes back.
+        if (method.MethodKind == MethodKind.DelegateInvoke)
+            return method.ReturnsVoid || IsBehaviour(method.ReturnType);
 
         if (!IsEngine(type))
         {
-            // A collection keeps what is added to it; the rest of the framework
-            // (LINQ, List.Find) runs it and lets it go.
-            return method.Name is "Add" or "Insert" or "TryAdd" or "Enqueue" or "Push"
-                   && type.ContainingNamespace?.ToDisplayString().StartsWith("System.Collections", StringComparison.Ordinal) == true;
+            // A collection keeps what is added to it. A wrapper (ToArray, a
+            // pair, a copy of a list) carries it on in its result. The rest of
+            // the framework (LINQ, List.Find) runs it and lets it go: what
+            // Select returns holds what the lambda made, not the lambda.
+            if (method.Name is "Add" or "AddRange" or "Insert" or "InsertRange" or "TryAdd" or "Enqueue" or "Push"
+                && type.ContainingNamespace?.ToDisplayString().StartsWith("System.Collections", StringComparison.Ordinal) == true)
+            {
+                return true;
+            }
+
+            var carried = method.MethodKind == MethodKind.Constructor ? type : method.ReturnType;
+            return Carries(argument.Value.Type, carried) && IsKept(call!, followed);
         }
 
         if (method.MethodKind == MethodKind.Constructor || method.ReturnsVoid) return true;
+        if (ValueReturningKeepers.Contains(type.ToDisplayString() + "." + method.Name)) return true;
 
         var result = method.ReturnType;
         if (result is INamedTypeSymbol { Name: "Task" or "ValueTask" } task
             && task.ContainingNamespace?.ToDisplayString() == "System.Threading.Tasks")
         {
-            return AsyncKeepers.Contains(type.ToDisplayString());
+            return false;
         }
 
         return IsBehaviour(result);
+    }
+
+    /// <summary>Whether a delegate held by <paramref name="given"/> is of a
+    /// type that <paramref name="result"/> holds too.</summary>
+    private static bool Carries(ITypeSymbol? given, ITypeSymbol result) =>
+        given is not null && DelegatesIn(given).Intersect(DelegatesIn(result), SymbolEqualityComparer.Default).Any();
+
+    /// <summary>A delegate type, or those a collection, pair or tuple type is
+    /// built over.</summary>
+    private static IEnumerable<ISymbol> DelegatesIn(ITypeSymbol type)
+    {
+        if (type.TypeKind == TypeKind.Delegate) return new ISymbol[] { type };
+        if (type is IArrayTypeSymbol array) return DelegatesIn(array.ElementType);
+        return type is INamedTypeSymbol named
+            ? named.TypeArguments.SelectMany(DelegatesIn)
+            : Enumerable.Empty<ISymbol>();
     }
 
     /// <summary>A delegate, an engine object, a tuple holding one, or a list of

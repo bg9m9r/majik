@@ -43,9 +43,14 @@ game must rebuild it and a granted ability takes the captures with it. Write `st
 argument: `ResolutionContext` (`Controller`, `SourceCard`, `ChosenTargets`) in an effect, the ability in a
 trigger condition. Counted: a lambda given to an engine constructor, or to an engine method that returns
 nothing, a delegate or an engine object; one stored in a field, property, event or collection, or returned;
-and a local that goes on to any of these. The same holds for a method group on an instance or on a local
-function that is not `static`. Not counted: a lambda that is run and forgotten (LINQ, a query that returns a
-value or a list of cards, an awaited choice), so a static body may filter by what it read.
+and a local that goes on to any of these, also inside a collection, a pair or a copy of one. The same holds for a
+method group on an instance or on a local function that is not `static`. Not counted: a lambda that is run and
+forgotten (LINQ, a query that returns a value or a list of cards, an awaited choice), so a static body may
+filter by what it read.
+
+An engine method that returns a value or a task **and keeps** the lambda looks like a query: add it to
+`CardLambdaAnalyzer.ValueReturningKeepers`. A LINQ query counts as run even before it is enumerated, so do not
+write an engine type that stores a lazy sequence it was given.
 
 **Game construction.** Only `GameBuilder` constructs players and game services; `TestGame`
 (`Majik.TestSupport/README.md`) is the way in for a test. A hand-set zone is banned in tests because it does
