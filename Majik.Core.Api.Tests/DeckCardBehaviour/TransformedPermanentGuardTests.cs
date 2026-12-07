@@ -32,7 +32,12 @@ public sealed class TransformedPermanentGuardTests
             .Concat(["Ajani, Nacatl Pariah", "Tamiyo, Inquisitive Student", "Ral, Monsoon Mage"])
             .ToArray();
         var t = LiveTable.Create(new Seat(Library: names, Wastes: 10), new Seat());
-        var transforming = t.Alice.Zones.Library.GetCards().Concat(t.Alice.Zones.Hand.GetCards())
+        var built = t.Alice.Zones.Library.GetCards().Concat(t.Alice.Zones.Hand.GetCards()).ToList();
+        // Daybound cards transform in place through DayboundNightbound (CR 702.145).
+        built.OfType<Card>().Where(Majik.Core.Keywords.DayboundNightbound.HasDaybound)
+            .Where(c => c.MdfcState?.BackFaceCharacteristics is null).Select(c => c.Name)
+            .Should().BeEmpty("a daybound card supplies its back face's characteristics (#4417)");
+        var transforming = built
             .OfType<Permanent>()
             .Where(c => c.MdfcState?.BackFaceCharacteristics is not null)
             .ToList();
