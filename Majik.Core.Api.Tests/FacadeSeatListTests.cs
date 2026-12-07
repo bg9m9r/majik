@@ -292,7 +292,7 @@ public sealed class FacadeSeatListTests
 
     /// <summary>
     /// The API names two players only in the two-seat conveniences of
-    /// <c>GameFacade.TwoSeats.cs</c> (until bg9m9r/majik.client#188) and in the
+    /// <c>GameFacade.TwoSeats.cs</c> (until Majik-Gaming-LLC/majik.client#188) and in the
     /// two fields an old snapshot is read from. Everything else takes a player id.
     /// </summary>
     [Fact]

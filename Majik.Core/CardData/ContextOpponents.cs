@@ -6,7 +6,7 @@ using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 
-namespace Majik.Core.CardData.Factories;
+namespace Majik.Core.CardData;
 
 /// <summary>
 /// How card code names opponents at a table of any size (CR 102.2, 102.3,

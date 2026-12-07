@@ -865,7 +865,7 @@ public sealed record TriggerOptionDto(Guid TriggerId, Guid? SourceInstanceId, st
 /// each castable card now (zone and cost): the printed cost, flashback, a pitch
 /// cost, a cast from exile, and so on. A client shows the labels and echoes
 /// the chosen <see cref="CastOptionDto.Id"/> in <c>CastSpellCommand.CastOptionId</c>.</param>
-/// <param name="UnavailableAbilities">bg9m9r/majik.client#114 — the activated and
+/// <param name="UnavailableAbilities">Majik-Gaming-LLC/majik.client#114 — the activated and
 /// loyalty abilities of permanents the player controls that are NOT in
 /// <paramref name="ActivatableAbilities"/> now, each with a short reason, so a
 /// client can show them greyed out. Mana abilities are left out. Display only:
@@ -879,7 +879,7 @@ public sealed record LegalActionsDto(
     IReadOnlyList<UnavailableAbilityDto>? UnavailableAbilities = null);
 
 /// <summary>
-/// bg9m9r/majik.client#114 — one ability of a permanent the player controls
+/// Majik-Gaming-LLC/majik.client#114 — one ability of a permanent the player controls
 /// that can't be activated now, on <see cref="LegalActionsDto.UnavailableAbilities"/>.
 /// </summary>
 /// <param name="PermanentInstanceId">The permanent that has the ability.</param>

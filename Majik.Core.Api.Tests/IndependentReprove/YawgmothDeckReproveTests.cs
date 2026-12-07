@@ -8,7 +8,7 @@ namespace Majik.Core.Api.Tests.IndependentReprove;
 
 /// <summary>
 /// Independent re-proof of a sample of printed lines of every card in the
-/// Yawgmoth deck (bg9m9r/majik#3825). Expectations are formed from each
+/// Yawgmoth deck (Majik-Gaming-LLC/majik#3825). Expectations are formed from each
 /// card's Oracle text and the Comprehensive Rules (2025-11-14), not from the
 /// deck's validation suite.
 /// </summary>

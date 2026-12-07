@@ -42,9 +42,9 @@ public class TargetSpecRealGameTests
 
     /// <summary><paramref name="creature"/> gains hexproof until end of turn
     /// while the spell or ability is on the stack, as if Bob had answered with a
-    /// hexproof spell. The grant is registered directly: a cast hexproof grant
-    /// (Blossoming Defense, Vines of Vastwood) does not reach the computed
-    /// keywords in a real game today (#4730).</summary>
+    /// hexproof spell. The grant is registered directly here; the same answer
+    /// cast as a spell (Blossoming Defense, Vines of Vastwood) is proved in
+    /// <see cref="GrantedUntargetabilityRealGameTests"/> (#4730).</summary>
     private static void GainsHexproofInResponse(Card creature) =>
         ((Creature)creature).ActiveEffects!.Register(new GrantKeywordUntilEndOfTurnEffect((Permanent)creature, "Hexproof"));
 

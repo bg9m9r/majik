@@ -8,6 +8,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 using Land = Majik.Core.Cards.Land;
 
 namespace Majik.Core.Tests.Effects;
@@ -23,17 +24,16 @@ namespace Majik.Core.Tests.Effects;
 /// <see cref="ShockLandReplacementTests"/>'s "prompt only on the async path"
 /// posture.
 /// </summary>
-public class ChooseColorReplacementTests : IDisposable
+public class ChooseColorReplacementTests
 {
-    public ChooseColorReplacementTests() => AgentRegistry.Clear();
-    public void Dispose() => AgentRegistry.Clear();
+    private readonly TestGame _game = new();
 
-    private static (Player alice, Land land, ColorChoice choice, ReplacementBus bus) MakeWorld()
+    private (Player alice, Land land, ColorChoice choice, ReplacementBus bus) MakeWorld()
     {
-        var alice = new Player("Alice", 20);
-        var land = new Land("Sunken Citadel") { Owner = alice, Zone = ZoneType.Hand };
+        var alice = _game.Alice;
+        var land = _game.Place(alice, new Land("Sunken Citadel"), ZoneType.Hand);
         var choice = ColorChoice.Declare(land, ManaColor.White);
-        var bus = new ReplacementBus();
+        var bus = _game.Services.Replacements;
         bus.Register(new ChooseColorReplacement(land, choice));
         return (alice, land, choice, bus);
     }
@@ -47,7 +47,7 @@ public class ChooseColorReplacementTests : IDisposable
         var (alice, land, choice, bus) = MakeWorld();
         // Even with an agent registered, the sync path never prompts.
         var agent = new ScriptedAgent();
-        AgentRegistry.Set(alice, agent);
+        _game.SetAgent(alice, agent);
 
         var after = bus.Apply(EtbIntent(land, alice));
 
@@ -78,6 +78,7 @@ public class ChooseColorReplacementTests : IDisposable
     {
         var (alice, land, choice, bus) = MakeWorld();
         // No agent registered, none on the context.
+        AgentRegistry.Remove(alice);
         var ctx = ResolutionContext.For(alice, agent: null, game: null, chosenTargets: null);
 
         var after = await bus.ApplyAsync(EtbIntent(land, alice), ctx);
@@ -93,7 +94,7 @@ public class ChooseColorReplacementTests : IDisposable
         // chosen-colour abilities + stashes the holder; the ETB replacement
         // (what ChooseColorLandBinder registers in prod) stamps the agent's
         // pick; the bound mana ability then produces that colour.
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         var repo = new EmbeddedCardRepository();
         var entity = repo.GetByName("Sunken Citadel");
         entity.Should().NotBeNull();
@@ -101,10 +102,10 @@ public class ChooseColorReplacementTests : IDisposable
         var land = new Land("Sunken Citadel", parsed.Supertypes, parsed.Subtypes);
         land.SetOwner(alice);
         land.SetController(alice);
-        land.SetZone(ZoneType.Hand);
+        _game.Place(alice, land, ZoneType.Hand);
 
         OracleManaBinder.Bind(land, entity, alice);
-        var bus = new ReplacementBus();
+        var bus = _game.Services.Replacements;
         ChooseColorLandBinder.Bind(land, bus).Should().BeTrue(
             "Sunken Citadel is a chosen-colour land");
 
@@ -113,7 +114,7 @@ public class ChooseColorReplacementTests : IDisposable
         var ctx = ResolutionContext.For(alice, agent, game: null, chosenTargets: null);
 
         await bus.ApplyAsync(EtbIntent(land, alice), ctx);
-        land.SetZone(ZoneType.Battlefield); // only a permanent can be tapped (CR 110.5d)
+        _game.Place(alice, land); // only a permanent can be tapped (CR 110.5d)
 
         var single = land.Abilities.OfType<ManaAbility>().Single(a => a.ManaGenerated.TotalValue == 1);
         single.Activate().Red.Should().Be(1, "the {T}: Add one mana ability produces the chosen colour (red)");

@@ -1,20 +1,16 @@
 using Majik.Core.Domain.DomainEvents;
 using Majik.Core.Events;
+using Majik.Core.Game;
 
 namespace Majik.Core.Rules.Sba.Checks;
 
 /// <summary>
-/// CR 704.5j — in the Commander variant, a player who has been dealt 21 or more
-/// combat damage by the same commander over the course of the game loses the
-/// game. The per-source accumulation is tracked on each player's
-/// <see cref="Majik.Core.Formats.Commander.CommanderState"/> as combat damage is
-/// dealt (<c>CommandFlow.TakeCommanderDamage</c>); this state-based action
-/// converts that accumulated total into the actual loss, as a DEFERRED SBA
-/// sweep — mirroring how <see cref="PlayerLifeCheck"/> defers the CR 704.5a
-/// life-loss check rather than flipping <c>HasLost</c> eagerly at the damage
-/// site. (Before this check existed, <c>CombatFlow</c> set <c>HasLost</c>
-/// eagerly the moment the 21st point landed, inconsistent with the deferred
-/// life-loss model.)
+/// CR 704.6c / 903.10a — in a Commander game, a player who has been dealt 21 or
+/// more combat damage by the same commander over the course of the game loses
+/// the game. The game counts the damage per commander card and player
+/// (<see cref="CommanderState"/>) as it is dealt; this state-based action turns
+/// the total into the loss, as <see cref="PlayerLifeCheck"/> does for CR 704.5a.
+/// A game without commanders counts nothing, so nobody loses here.
 /// </summary>
 public sealed class CommanderDamageCheck : IStateBasedActionCheck
 {
@@ -28,12 +24,12 @@ public sealed class CommanderDamageCheck : IStateBasedActionCheck
         foreach (var player in ctx.Players)
         {
             if (player.HasLost) continue;
-            if (player.Commander?.HasLostToCommanderDamage() != true) continue;
+            if (player.Game?.Commanders.HasTakenLethalCombatDamage(player) != true) continue;
 
             player.MarkLost();
             ctx.EventBus?.Publish(new PlayerLostEvent(player));
             ctx.EventBus?.Publish(new StateBasedActionExecutedEvent(
-                $"{player.Name} lost: 21+ commander damage from one source (CR 704.5j)"));
+                $"{player.Name} lost: {CommanderState.LethalCombatDamage}+ combat damage from one commander (CR 704.6c)"));
             anyExecuted = true;
         }
         return anyExecuted;

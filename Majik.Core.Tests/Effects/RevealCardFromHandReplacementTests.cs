@@ -9,6 +9,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 using Land = Majik.Core.Cards.Land;
 
 namespace Majik.Core.Tests.Effects;
@@ -23,27 +24,22 @@ namespace Majik.Core.Tests.Effects;
 /// <see cref="ChooseColorReplacementTests"/>'s "prompt only on the async path"
 /// posture.
 /// </summary>
-public class RevealCardFromHandReplacementTests : IDisposable
+public class RevealCardFromHandReplacementTests
 {
-    public RevealCardFromHandReplacementTests() => AgentRegistry.Clear();
-    public void Dispose() => AgentRegistry.Clear();
+    private readonly TestGame _game = new();
 
-    private static Creature DragonCard(Player owner)
+    private Creature DragonCard(Player owner)
     {
-        var dragon = new Creature("Atarka, World Render", "{5}{R}{G}", 6, 4,
-            subtypes: new[] { CardSubtype.Dragon });
-        dragon.SetOwner(owner);
-        owner.Zones.Hand.AddCard(dragon);
-        dragon.SetZone(ZoneType.Hand);
-        return dragon;
+        return _game.Place(owner, new Creature("Atarka, World Render", "{5}{R}{G}", 6, 4,
+            subtypes: new[] { CardSubtype.Dragon }), ZoneType.Hand);
     }
 
-    private static (Player alice, Land land, RevealedFromHandFlag flag, ReplacementBus bus) MakeWorld()
+    private (Player alice, Land land, RevealedFromHandFlag flag, ReplacementBus bus) MakeWorld()
     {
-        var alice = new Player("Alice", 20);
-        var land = new Land("Temple of the Dragon Queen") { Owner = alice, Zone = ZoneType.Hand };
+        var alice = _game.Alice;
+        var land = _game.Place(alice, new Land("Temple of the Dragon Queen"), ZoneType.Hand);
         var flag = new RevealedFromHandFlag();
-        var bus = new ReplacementBus();
+        var bus = _game.Services.Replacements;
         bus.Register(new RevealCardFromHandReplacement(
             land, CardSubtype.Dragon, "a Dragon card", flag));
         return (alice, land, flag, bus);
@@ -58,7 +54,7 @@ public class RevealCardFromHandReplacementTests : IDisposable
         var (alice, land, flag, bus) = MakeWorld();
         DragonCard(alice);
         var agent = new ScriptedAgent();
-        AgentRegistry.Set(alice, agent);
+        _game.SetAgent(alice, agent);
 
         var after = bus.Apply(EtbIntent(land, alice));
 
@@ -115,6 +111,7 @@ public class RevealCardFromHandReplacementTests : IDisposable
     {
         var (alice, land, flag, bus) = MakeWorld();
         DragonCard(alice);
+        AgentRegistry.Remove(alice);
         var ctx = ResolutionContext.For(alice, agent: null, game: null, chosenTargets: null);
 
         await bus.ApplyAsync(EtbIntent(land, alice), ctx);

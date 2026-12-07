@@ -4,7 +4,7 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Game;
 using Majik.Core.Players.Agents;
 
-namespace Majik.Core.CardData.Factories;
+namespace Majik.Core.CardData;
 
 /// <summary>
 /// Helper that builds a <see cref="SpellDefinition"/> for an Aura's

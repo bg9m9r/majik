@@ -31,7 +31,7 @@ namespace Majik.Core.Tests.Simulation;
 /// </summary>
 public sealed class SideTablesFollowTheCopyTests(ITestOutputHelper output)
 {
-    /// <summary>Tables keyed by a card or player that a copy does not carry. Shrink-only (bg9m9r/majik#4180).</summary>
+    /// <summary>Tables keyed by a card or player that a copy does not carry. Shrink-only (Majik-Gaming-LLC/majik#4180).</summary>
     private static readonly HashSet<string> KeyedByCardNotCarried = new(StringComparer.Ordinal)
     {
         "Majik.Core.CardData.Factories.FestivalOfEmbersFactory._gates",

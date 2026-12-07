@@ -33,8 +33,9 @@ namespace Majik.Core.Tests.Simulation;
 /// and imprinted on one (CR 607.2a, 610.3), a card exiled face down that one
 /// player may look at (CR 406.3), Auras and Equipment (CR 301.5, 303.4), a
 /// copy of a permanent and a copy of a spell (CR 707), a spell that targets a
-/// spell, a token that has ceased to exist (CR 111.7), continuous effects and
-/// a life-gain replacement.</para>
+/// spell, a token that has ceased to exist (CR 111.7), continuous effects, a
+/// life-gain replacement, and the game's commanders with what it counts for
+/// them (CR 903.3, 903.8, 903.10a).</para>
 ///
 /// <para>Both checks read the two games by reflection
 /// (<see cref="GameGraph"/>), so a new field, link or service is covered
@@ -86,6 +87,12 @@ public sealed class ACopyOfAGameSharesNothingTests(ITestOutputHelper output)
             stack.GetAll().OfType<Majik.Core.Spells.Spell>().Should().Contain(s => s.ChosenTargets.OfType<ActivatedAbility>().Any(), name);
             stack.GetAll().OfType<Majik.Core.Spells.Spell>().Count(s => s.IsCopy).Should().Be(1, name);
             turn!.PermanentsEnteredThisTurn.Should().NotBeEmpty(name);
+            var commander = g.Commanders.Commanders.Should().ContainSingle(name).Subject;
+            battlefield.Should().ContainSingle(p => g.Commanders.IsCommander(p), name);
+            g.Commanders.CastsFromCommandZone(commander.Card, commander.Owner).Should().Be(1, name);
+            g.Commanders.CountedPairs.Should().HaveCount(2, name);
+            // CR 800.1 — the rules of the start are the source game's.
+            g.Start.Should().Be(game.Game.Start, name);
         }
     }
 
@@ -214,6 +221,11 @@ public sealed class ACopyOfAGameSharesNothingTests(ITestOutputHelper output)
         var bear = (Permanent)game.Place(alice, "Runeclaw Bear");
         ((Permanent)game.Place(alice, "Rancor")).AttachTo(bear);
         ((Permanent)game.Place(alice, "Bonesplitter")).AttachTo(cloaked);
+        // CR 903.3, 903.8, 903.10a — a commander, a cast of it from the command
+        // zone and combat damage it dealt, which the game counts.
+        game.Game.Commanders.Designate(bear, alice, game.Services.Cards);
+        game.Game.Commanders.NoteCastFromCommandZone(bear, alice);
+        game.Game.Commanders.NoteCombatDamage(bear, bob, 3);
 
         // CR 610.3 — exiled "until this leaves"; CR 607.2a — imprinted.
         var journey = game.Place(alice, "Journey to Nowhere");
@@ -308,6 +320,14 @@ public sealed class ACopyOfAGameSharesNothingTests(ITestOutputHelper output)
         var zones = copy.Services.Zones;
         Permanent[] Battlefield() =>
             copy.Players.SelectMany(p => p.Zones.Battlefield.GetCards()).OfType<Permanent>().ToArray();
+
+        // CR 903.8, 903.10a — the copy counts for its own commanders.
+        var commander = Battlefield().Single(p => copy.Commanders.IsCommander(p));
+        foreach (var player in copy.Players)
+        {
+            copy.Commanders.NoteCastFromCommandZone(commander, player);
+            copy.Commanders.NoteCombatDamage(commander, player, CommanderState.LethalCombatDamage);
+        }
 
         foreach (var faceDown in Battlefield().OfType<ManifestedCreature>()) faceDown.TryTurnFaceUp(zones);
         foreach (var permanent in Battlefield())

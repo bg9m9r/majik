@@ -20,7 +20,8 @@ namespace Majik.Core.Game;
 ///   2. Choose starting player — caller-supplied (CR 103.2/103.4/103.7
 ///      decision made upstream) or, when unspecified, a random coin flip
 ///   3. Each player runs the <see cref="MulliganController"/> (London)
-///   4. Normal turn loop, first player skips draw step (already handled by TurnDriver)
+///   4. Normal turn loop; whether the first player skips their first draw is
+///      the game's <see cref="StartRules"/> (CR 103.8a, 103.8c)
 /// </summary>
 public sealed class GameDriver
 {
@@ -86,6 +87,9 @@ public sealed class GameDriver
     /// assembled by hand.</summary>
     private readonly Game? _game;
 
+    /// <summary>The rules of the game's start (<see cref="Game.Start"/>).</summary>
+    private readonly StartRules _start;
+
     /// <summary>The driver of <paramref name="game"/>: every service is the
     /// game's own. <paramref name="turnOrder"/> is the game's players, first
     /// player first.</summary>
@@ -108,7 +112,7 @@ public sealed class GameDriver
             // is rotated back into hand instead of cast.
             Majik.Core.CardData.SpellDefinitionResolverFactory.Create(game.Services.Cards, game.Services),
             game.Services.Effects, game.Services.LandDrops,
-            autoPassPrefsProvider, isPassOnlyDeadWindow, clock, game.UseClock(logicalClock), idSource)
+            autoPassPrefsProvider, isPassOnlyDeadWindow, clock, game.UseClock(logicalClock), idSource, game.Start)
     {
         _game = game;
     }
@@ -138,7 +142,9 @@ public sealed class GameDriver
         : this(players, agents, stack, zoneService, triggerManager, stackResolver, stateBasedActions,
             priorityManager, combatFlow, new Majik.Core.Players.ControlPlayerRegistry(), new ExtraTurnQueue(),
             new TurnState(), rng, eventBus, spellDefinitionResolver, continuousEffects, landDropTracker,
-            autoPassPrefsProvider, isPassOnlyDeadWindow, clock, logicalClock, idSource)
+            autoPassPrefsProvider, isPassOnlyDeadWindow, clock, logicalClock, idSource,
+            // No game to ask: the rules follow the number of players given (CR 800.1).
+            StartRules.For(players?.Count ?? 0))
     {
     }
 
@@ -164,8 +170,10 @@ public sealed class GameDriver
         Func<GameContext, bool>? isPassOnlyDeadWindow,
         Func<DateTime>? clock,
         ILogicalClock? logicalClock,
-        IDeterministicIdSource? idSource)
+        IDeterministicIdSource? idSource,
+        StartRules startRules)
     {
+        _start = startRules;
         _controlPlayers = controlPlayers;
         _extraTurns = extraTurns;
         _players = players ?? throw new ArgumentNullException(nameof(players));
@@ -234,7 +242,8 @@ public sealed class GameDriver
             isPassOnlyDeadWindow: isPassOnlyDeadWindow,
             clock: clock,
             controlRegistry: _controlPlayers,
-            turnState: turnState);
+            turnState: turnState,
+            startRules: startRules);
     }
 
     // ── Taking a run apart: what a test or a scenario drives (Game.Drive) ──
@@ -347,7 +356,7 @@ public sealed class GameDriver
 
         // CR 720 — ControlPlayerRegistryProvider is left unregistered, so
         // take-control effects do nothing in a real game, as before: a bot
-        // controller faults once they work (bg9m9r/majik#4569).
+        // controller faults once they work (Majik-Gaming-LLC/majik#4569).
 
         // Seed the per-game AgentRegistry store from the driver's own agent
         // map (the real per-seat agents — control rerouting only affects the
@@ -385,7 +394,7 @@ public sealed class GameDriver
         var startingIndex = ResolveStartingIndex(startingPlayerIndex);
         var startingPlayer = _players[startingIndex];
 
-        await RunMulligansAsync(startingPlayer, ct);
+        await RunMulligansAsync(startingIndex, ct);
 
         // CR 103.5 — opening-hand check (Leyline alt-cost + reveal-from-hand).
         if (_eventBus is not null)
@@ -414,16 +423,20 @@ public sealed class GameDriver
         return idx;
     }
 
-    /// <summary>CR 103.4 — per-player London mulligan loop.</summary>
-    private async Task RunMulligansAsync(Player startingPlayer, CancellationToken ct)
+    /// <summary>CR 103.5 — the London mulligan, each player in turn order
+    /// from the starting player. CR 103.5c — the game's start rules say how
+    /// many of a player's mulligans are free.</summary>
+    private async Task RunMulligansAsync(int startingIndex, CancellationToken ct)
     {
         var mulligan = new MulliganController();
-        foreach (var p in _players)
+        var startingPlayer = _players[startingIndex];
+        for (var i = 0; i < _players.Count; i++)
         {
+            var p = _players[(startingIndex + i) % _players.Count];
             var ctx = new GameContext(
                 p, _players, startingPlayer, 0, StepStateType.Untap,
                 new Majik.Core.Stack.Stack());
-            await mulligan.RunAsync(p, _agents[p], ctx, ct: ct);
+            await mulligan.RunAsync(p, _agents[p], ctx, ct: ct, freeMulligans: _start.FreeMulligans);
         }
     }
 

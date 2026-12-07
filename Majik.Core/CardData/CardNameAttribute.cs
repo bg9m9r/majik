@@ -1,4 +1,4 @@
-namespace Majik.Core.CardData.Factories;
+namespace Majik.Core.CardData;
 
 /// <summary>
 /// Marks a static factory class as the implementation for a printed card

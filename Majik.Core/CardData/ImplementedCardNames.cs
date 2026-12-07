@@ -1,7 +1,7 @@
 using System.Collections.Immutable;
 using System.Reflection;
 
-namespace Majik.Core.CardData.Factories;
+namespace Majik.Core.CardData;
 
 /// <summary>
 /// Single source of truth for the set of printed card names the engine
