@@ -19,17 +19,22 @@ Solution: `Majik.sln`. Top-level projects:
 
 ## Common commands
 
+Every local test run goes through `tools/test-slot.sh` (Git Bash) or `tools/test-slot.ps1` (PowerShell): at most 2 run at once on the machine, because parallel testhosts have exhausted its memory. The wrapper waits for a free slot, so do not poll for `testhost` processes first. Waiting can outlast a foreground tool timeout; run long or queued runs in the background.
+
 ```bash
 dotnet build Majik.sln
-dotnet test  Majik.sln
-dotnet test  Majik.Core.Tests/Majik.Core.Tests.csproj
-dotnet test  --filter "FullyQualifiedName~StateBasedActionsTests.LegendRule"
-dotnet test  --filter "FullyQualifiedName=Majik.Core.Tests.Rules.LegendRuleTests.LegendRule_AppliesOnlyToCreaturesAndPlaneswalkers"
+tools/test-slot.sh -- dotnet test Majik.sln
+tools/test-slot.sh -- dotnet test Majik.Core.Tests/Majik.Core.Tests.csproj
+tools/test-slot.sh -- dotnet test --filter "FullyQualifiedName~StateBasedActionsTests.LegendRule"
+tools/test-slot.sh -- dotnet test --filter "FullyQualifiedName=Majik.Core.Tests.Rules.LegendRuleTests.LegendRule_AppliesOnlyToCreaturesAndPlaneswalkers"
 
 # Opt-in deck soak (not in CI): 200 seeded games per validated deck; returns at once without the variable
-MAJIK_DECK_SOAK=1 dotnet test Majik.Bot.Tests -c Release --filter "Category=DeckSoak"
+MAJIK_DECK_SOAK=1 tools/test-slot.sh -- dotnet test Majik.Bot.Tests -c Release --filter "Category=DeckSoak"
 
 dotnet run --project Majik.Console -- export-modern-cards <path-to-scryfall-all-cards.json>
+
+# Tests of the wrapper itself (Windows, about half a minute)
+pwsh -NoProfile -File tools/test-slot.tests.ps1
 ```
 
 ## OpenAPI contract (legacy server)
