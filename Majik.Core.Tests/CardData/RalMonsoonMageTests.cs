@@ -23,14 +23,11 @@ namespace Majik.Core.Tests.CardData;
 ///    coin. If you lose the flip, Ral deals 1 damage to you. If you win the
 ///    flip, you may exile Ral. If you do, return him to the battlefield
 ///    transformed under his owner's control."
-/// Back face: Legendary Planeswalker — Ral (Ral, Leyline Prodigy), loyalty 2 —
-/// shape-only tracked through MdfcState (same posture as Tamiyo / Ajani).
+/// Back face: Legendary Planeswalker — Ral (Ral, Leyline Prodigy), loyalty 2.
 ///
-/// Validates:
-///   * Card identity + dispatch + MdfcState faces.
-///   * CR 117.7 — instant/sorcery cost reduction (Baral shape).
-///   * CR 603.1 — cast trigger fires only on your-turn instant/sorcery casts.
-///   * Coin: lose → 1 damage to you; win → transform to the back face.
+/// Validates identity, dispatch, the cost reduction and which casts trigger.
+/// The flip, the return and the back face are played in real games in
+/// <c>TransformingPlaneswalkersInAGameTests</c> (Majik.Core.Api.Tests).
 /// </summary>
 public class RalMonsoonMageTests
 {
@@ -127,99 +124,37 @@ public class RalMonsoonMageTests
     }
 
     // ------------------------------------------------------------------
-    // CR 603.1 — cast trigger: your-turn instant/sorcery
+    // CR 603.1 — cast trigger: your instant or sorcery
     // ------------------------------------------------------------------
 
-    [Fact]
-    public void Ral_CastTrigger_FiresOnYourTurnInstantOrSorcery()
+    [Theory]
+    [InlineData(CardType.Instant, 1)]
+    [InlineData(CardType.Sorcery, 1)]
+    [InlineData(CardType.Creature, 0)]
+    public void Ral_CastTrigger_FiresOnlyForAnInstantOrSorcery(CardType type, int pending)
     {
         var (bus, _, triggers) = BuildEngine();
-
-        var ral = RalMonsoonMageFactory.Create(_alice, triggers, bus, coinLoses: () => true);
+        var ral = RalMonsoonMageFactory.Create(_alice);
         ral.SetZone(ZoneType.Battlefield);
         _alice.Zones.Battlefield.AddCard(ral);
+        triggers.BindCard(ral);
 
-        // Establish that it is Alice's turn.
-        bus.Publish(new TurnStartedEvent(_alice, 1));
+        bus.Publish(new SpellCastEvent(MakeSpell("Spell", "{U}", type, _alice)));
 
-        bus.Publish(new SpellCastEvent(MakeSpell("Opt", "{U}", CardType.Instant, _alice)));
-
-        triggers.PendingCount.Should().Be(1,
-            "casting an instant on your turn fires the coin-flip trigger (CR 603.1)");
+        triggers.PendingCount.Should().Be(pending);
     }
 
     [Fact]
-    public void Ral_CastTrigger_DoesNotFire_ForCreatureSpell()
+    public void Ral_CastTrigger_DoesNotFire_ForAnOpponentsSpell()
     {
         var (bus, _, triggers) = BuildEngine();
-
-        var ral = RalMonsoonMageFactory.Create(_alice, triggers, bus, coinLoses: () => true);
+        var ral = RalMonsoonMageFactory.Create(_alice);
         ral.SetZone(ZoneType.Battlefield);
         _alice.Zones.Battlefield.AddCard(ral);
-        bus.Publish(new TurnStartedEvent(_alice, 1));
+        triggers.BindCard(ral);
 
-        bus.Publish(new SpellCastEvent(MakeSpell("Grizzly Bears", "{1}{G}", CardType.Creature, _alice)));
+        bus.Publish(new SpellCastEvent(MakeSpell("Opt", "{U}", CardType.Instant, _bob)));
 
-        triggers.PendingCount.Should().Be(0, "only instant/sorcery casts trigger");
-    }
-
-    [Fact]
-    public void Ral_CastTrigger_DoesNotFire_OnOpponentTurn()
-    {
-        var (bus, _, triggers) = BuildEngine();
-
-        var ral = RalMonsoonMageFactory.Create(_alice, triggers, bus, coinLoses: () => true);
-        ral.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(ral);
-
-        // It is Bob's turn — Alice casting an instant must NOT fire ("during
-        // your turn").
-        bus.Publish(new TurnStartedEvent(_bob, 2));
-
-        bus.Publish(new SpellCastEvent(MakeSpell("Opt", "{U}", CardType.Instant, _alice)));
-
-        triggers.PendingCount.Should().Be(0, "the trigger is gated on the controller's own turn");
-    }
-
-    // ------------------------------------------------------------------
-    // Coin flip resolution
-    // ------------------------------------------------------------------
-
-    [Fact]
-    public void Ral_LoseFlip_Deals1DamageToYou_NoTransform()
-    {
-        var (bus, stack, triggers) = BuildEngine();
-
-        var ral = RalMonsoonMageFactory.Create(_alice, triggers, bus, coinLoses: () => true);
-        ral.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(ral);
-        bus.Publish(new TurnStartedEvent(_alice, 1));
-
-        bus.Publish(new SpellCastEvent(MakeSpell("Opt", "{U}", CardType.Instant, _alice)));
-        triggers.PutPendingTriggersOnStack(_alice);
-        stack.Pop()!.Resolve();
-
-        _alice.LifeTotal.Should().Be(19, "losing the flip deals 1 damage to you");
-        ral.MdfcState!.IsBackFace.Should().BeFalse("a lost flip does not transform Ral");
-    }
-
-    [Fact]
-    public void Ral_WinFlip_Transforms_ToLeylineProdigy()
-    {
-        var (bus, stack, triggers) = BuildEngine();
-
-        var ral = RalMonsoonMageFactory.Create(_alice, triggers, bus, coinLoses: () => false);
-        ral.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(ral);
-        bus.Publish(new TurnStartedEvent(_alice, 1));
-
-        bus.Publish(new SpellCastEvent(MakeSpell("Opt", "{U}", CardType.Instant, _alice)));
-        triggers.PutPendingTriggersOnStack(_alice);
-        stack.Pop()!.Resolve();
-
-        _alice.LifeTotal.Should().Be(20, "winning the flip deals no damage");
-        ral.MdfcState!.IsBackFace.Should().BeTrue(
-            "winning the flip transforms Ral to the back face (CR 701.28)");
-        ral.MdfcState.ActiveFaceName.Should().Be("Ral, Leyline Prodigy");
+        triggers.PendingCount.Should().Be(0);
     }
 }

@@ -87,11 +87,6 @@ public static class UnimplementedCards
         ["Zareth San, the Trickster"] = new(4446, "{2}{U}{B}, Return an unblocked attacking Rogue you control to its owner's hand: Put this card from your hand onto the battlefield tapped and attacking."),
         ["Zurgo's Vanguard"] = new(4446, "Zurgo's Vanguard's power is equal to the number of creatures you control."),
         ["Zurgo, Thunder's Decree"] = new(4446, "During your end step, Warrior tokens you control have \"This token can't be sacrificed.\""),
-        // #3685 — neither printed trigger is built; nothing transforms it.
-        ["Ajani, Nacatl Pariah"] = new(3685, "When Ajani enters, create a 2/1 white Cat Warrior creature token."),
-        // #4461 — a transforming card's planeswalker back face has no loyalty abilities.
-        ["Tamiyo, Inquisitive Student"] = new(4461, "+2: Until your next turn, whenever a creature attacks you or a planeswalker you control, it gets -1/-0 until end of turn."),
-        ["Ral, Monsoon Mage"] = new(4461, "+1: Until your next turn, instant and sorcery spells you cast cost {1} less to cast."),
     };
 
     /// <summary>The <see cref="Lines"/> entry for <paramref name="name"/>; a

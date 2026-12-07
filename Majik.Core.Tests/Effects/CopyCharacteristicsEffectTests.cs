@@ -534,12 +534,11 @@ public class CopyCharacteristicsEffectTests
             "copiable values overwrite — the copy is no longer a creature");
         chars.Subtypes.Should().Contain(CardSubtype.Ral);
 
-        // CR 711 / 306.5b — the copy gains a working loyalty body (Option-B
-        // transient surface) seeded from the back face's starting loyalty.
+        // CR 711 — the copy gains a working loyalty body.
         copier.IsEffectivePlaneswalker().Should().BeTrue(
             "the copy of an effective planeswalker is itself an effective planeswalker");
-        copier.GetEffectiveLoyalty().Should().Be(4,
-            "the copy enters with the back face's starting loyalty (CR 712.4)");
+        // CR 306.5b, 306.5c — it did not enter, so it has no loyalty counters.
+        copier.GetEffectiveLoyalty().Should().Be(0);
     }
 
     [Fact]

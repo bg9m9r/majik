@@ -217,7 +217,7 @@ public static class ElectrolyzeFactory
     {
         if (live is Player) return true;
         if (live is Creature) return true;
-        if (live is Planeswalker) return true;
+        if (live is Permanent walker && walker.IsEffectivePlaneswalker()) return true;
         return false;
     }
 }
