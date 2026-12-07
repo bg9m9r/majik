@@ -841,6 +841,13 @@
               "string"
             ]
           },
+          "ownerId": {
+            "format": "uuid",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
           "playNote": {
             "type": [
               "null",
@@ -906,6 +913,12 @@
             "type": [
               "null",
               "array"
+            ]
+          },
+          "zone": {
+            "type": [
+              "null",
+              "string"
             ]
           }
         },
