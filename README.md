@@ -6,12 +6,12 @@
 
 Open-source Magic: The Gathering rules engine in C# / .NET 10. UI-agnostic, event-driven, state-machine based.
 
-The only client is the Godot desktop client, [`bg9m9r/majik.client`](https://github.com/bg9m9r/majik.client). It runs this engine in-process through `Majik.Core.Api.GameFacade` and the `Majik.Core.Api` DTOs, prompts, events and commands.
+The only client is the Godot desktop client, [`Majik-Gaming-LLC/majik.client`](https://github.com/Majik-Gaming-LLC/majik.client). It runs this engine in-process through `Majik.Core.Api.GameFacade` and the `Majik.Core.Api` DTOs, prompts, events and commands.
 
 Legacy, not the current direction:
 
 - The Angular web portal (`majik.portal`) is deprecated and being removed.
-- `Majik.Server` (REST + SignalR) is the old server contract. It is kept building until its future is decided (bg9m9r/majik#3565). Do not build new features on it.
+- `Majik.Server` (REST + SignalR) is the old server contract. It is kept building until its future is decided (Majik-Gaming-LLC/majik#3565). Do not build new features on it.
 
 ## Rules authority
 

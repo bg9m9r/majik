@@ -6,6 +6,7 @@ using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 using Creature = Majik.Core.Cards.Creature;
 
 namespace Majik.Core.Tests.Effects;
@@ -18,20 +19,15 @@ namespace Majik.Core.Tests.Effects;
 /// </summary>
 public class LoseAllAbilitiesEffectTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     [Fact]
     public void Humility_StripsPrintedKeywordFromAffectedCreature()
     {
-        var svc = new ContinuousEffectsService();
-        var humility = new Enchantment("Humility", "2WW")
-        {
-            Owner = _alice, Controller = _alice, Zone = ZoneType.Battlefield,
-        };
-        var air = new Creature("Air Elemental", "3UU", 4, 4)
-        {
-            Owner = _alice, Controller = _alice, Zone = ZoneType.Battlefield, ActiveEffects = svc,
-        };
+        var svc = _game.Services.Effects;
+        var humility = _game.Place(_alice, new Enchantment("Humility", "2WW"));
+        var air = _game.Place(_alice, new Creature("Air Elemental", "3UU", 4, 4));
         air.AddAbility(new KeywordAbility("Flying", air, _alice));
 
         svc.Register(new LoseAllAbilitiesEffect(humility, new[] { air }));
@@ -46,17 +42,11 @@ public class LoseAllAbilitiesEffectTests
     [Fact]
     public void Humility_SuppressesEffectsFromStrippedSourceLord()
     {
-        var svc = new ContinuousEffectsService();
-        var chieftain = new Creature("Goblin Chieftain", "1RR", 2, 2,
-            subtypes: new[] { CardSubtype.Goblin })
-        {
-            Owner = _alice, Controller = _alice, Zone = ZoneType.Battlefield, ActiveEffects = svc,
-        };
-        var fanatic = new Creature("Mogg Fanatic", "R", 1, 1,
-            subtypes: new[] { CardSubtype.Goblin })
-        {
-            Owner = _alice, Controller = _alice, Zone = ZoneType.Battlefield, ActiveEffects = svc,
-        };
+        var svc = _game.Services.Effects;
+        var chieftain = _game.Place(_alice, new Creature("Goblin Chieftain", "1RR", 2, 2,
+            subtypes: new[] { CardSubtype.Goblin }));
+        var fanatic = _game.Place(_alice, new Creature("Mogg Fanatic", "R", 1, 1,
+            subtypes: new[] { CardSubtype.Goblin }));
         svc.Register(new LordStaticEffect(chieftain, CardSubtype.Goblin));
 
         // Baseline: lord pump is active, Fanatic is 2/2.
@@ -64,10 +54,7 @@ public class LoseAllAbilitiesEffectTests
         svc.Compute(fanatic).Toughness.Should().Be(2);
 
         // Drop a Humility-style strip on the chieftain (and fanatic for symmetry).
-        var humility = new Enchantment("Humility", "2WW")
-        {
-            Owner = _alice, Controller = _alice, Zone = ZoneType.Battlefield,
-        };
+        var humility = _game.Place(_alice, new Enchantment("Humility", "2WW"));
         svc.Register(new LoseAllAbilitiesEffect(humility, new[] { chieftain, fanatic }));
 
         // Lord effect must be suppressed because its Source (chieftain) is stripped.
@@ -79,16 +66,10 @@ public class LoseAllAbilitiesEffectTests
     [Fact]
     public void Humility_DoesNotSuppressItself()
     {
-        var svc = new ContinuousEffectsService();
-        var humility = new Enchantment("Humility", "2WW")
-        {
-            Owner = _alice, Controller = _alice, Zone = ZoneType.Battlefield,
-        };
-        var chieftain = new Creature("Goblin Chieftain", "1RR", 2, 2,
-            subtypes: new[] { CardSubtype.Goblin })
-        {
-            Owner = _alice, Controller = _alice, Zone = ZoneType.Battlefield, ActiveEffects = svc,
-        };
+        var svc = _game.Services.Effects;
+        var humility = _game.Place(_alice, new Enchantment("Humility", "2WW"));
+        var chieftain = _game.Place(_alice, new Creature("Goblin Chieftain", "1RR", 2, 2,
+            subtypes: new[] { CardSubtype.Goblin }));
         chieftain.AddAbility(new KeywordAbility("Haste", chieftain, _alice));
 
         // Humility's Source is the enchantment, NOT the chieftain — so the

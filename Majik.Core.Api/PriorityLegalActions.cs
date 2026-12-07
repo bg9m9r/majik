@@ -286,7 +286,7 @@ public static class PriorityLegalActions
         }
     }
 
-    /// <summary>bg9m9r/majik.client#114 — why a loyalty ability is not offered,
+    /// <summary>Majik-Gaming-LLC/majik.client#114 — why a loyalty ability is not offered,
     /// in the order <see cref="CollectAbilities"/> checks it (display only).</summary>
     private static string WhyNotLoyalty(LoyaltyAbility loyalty, GameContext ctx, bool sorceryWindow)
     {
@@ -305,7 +305,7 @@ public static class PriorityLegalActions
 
     private const string CantNow = "Can't activate now";
 
-    /// <summary>bg9m9r/majik.client#114 — why an activated ability of a permanent
+    /// <summary>Majik-Gaming-LLC/majik.client#114 — why an activated ability of a permanent
     /// is not offered, from the same gates <see cref="IsActivatable"/> applies
     /// (display only; the first gate that fails names the reason).</summary>
     private static string WhyNotActivatable(

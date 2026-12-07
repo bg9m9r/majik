@@ -4,6 +4,7 @@ using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.ValueObjects;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Effects;
 
@@ -16,11 +17,13 @@ namespace Majik.Core.Tests.Effects;
 /// </summary>
 public class PreventAllDamageFromColoredSourcesToCreatureShieldTests
 {
+    private readonly TestGame _game = new();
+
     [Fact]
     public void BlocksDamageFromRedSourceToTargetCreature()
     {
-        var alice = new Player("A", 20);
-        var bus = new ReplacementBus();
+        var alice = _game.Alice;
+        var bus = _game.Services.Replacements;
         var target = new Creature("mine", "", 2, 2) { Owner = alice, Controller = alice };
 
         bus.Register<DamageIntent>(
@@ -35,8 +38,8 @@ public class PreventAllDamageFromColoredSourcesToCreatureShieldTests
     [Fact]
     public void PassesDamageFromNonRedSource()
     {
-        var alice = new Player("A", 20);
-        var bus = new ReplacementBus();
+        var alice = _game.Alice;
+        var bus = _game.Services.Replacements;
         var target = new Creature("mine", "", 2, 2) { Owner = alice, Controller = alice };
 
         bus.Register<DamageIntent>(
@@ -51,8 +54,8 @@ public class PreventAllDamageFromColoredSourcesToCreatureShieldTests
     [Fact]
     public void DoesNotBlockDamageToOtherCreatures()
     {
-        var alice = new Player("A", 20);
-        var bus = new ReplacementBus();
+        var alice = _game.Alice;
+        var bus = _game.Services.Replacements;
         var protectee = new Creature("protected", "", 2, 2) { Owner = alice, Controller = alice };
         var bystander = new Creature("bystander", "", 1, 1) { Owner = alice, Controller = alice };
 
@@ -72,9 +75,9 @@ public class PreventAllDamageFromColoredSourcesToCreatureShieldTests
         // a player is not a "red source" by colour rules, so the shield
         // should not engage. Once spell damage threads the casting ICard
         // the colour read will Just Work.
-        var alice = new Player("A", 20);
-        var bob = new Player("B", 20);
-        var bus = new ReplacementBus();
+        var alice = _game.Alice;
+        var bob = _game.Bob;
+        var bus = _game.Services.Replacements;
         var target = new Creature("mine", "", 2, 2) { Owner = alice, Controller = alice };
 
         bus.Register<DamageIntent>(
@@ -88,7 +91,7 @@ public class PreventAllDamageFromColoredSourcesToCreatureShieldTests
     [Fact]
     public void ExpiresAtEndOfTurn()
     {
-        var alice = new Player("A", 20);
+        var alice = _game.Alice;
         var target = new Creature("mine", "", 2, 2) { Owner = alice, Controller = alice };
         var shield = new PreventAllDamageFromColoredSourcesToCreatureShield(target, ManaColor.Red);
 

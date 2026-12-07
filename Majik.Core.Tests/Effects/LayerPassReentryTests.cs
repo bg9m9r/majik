@@ -3,6 +3,7 @@ using Majik.Core.Cards;
 using Majik.Core.Effects;
 using Majik.Core.Game;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Effects;
 
@@ -11,6 +12,8 @@ namespace Majik.Core.Tests.Effects;
 /// caught and ends the process).</summary>
 public class LayerPassReentryTests
 {
+    private readonly TestGame _game = new();
+
     /// <summary>Applies to creatures with flying, as read from the full
     /// layer pass: the shape that crashed (a restriction predicate calling
     /// CombatAbilities.HasFlying from inside Compute).</summary>
@@ -26,7 +29,7 @@ public class LayerPassReentryTests
     [Fact]
     public void ACharacteristicEffectReadingItsOwnPass_ReturnsAndReportsAContainedFault()
     {
-        var svc = new ContinuousEffectsService();
+        var svc = _game.Services.Effects;
         var bear = new Creature("Bear", "1G", 2, 2);
         svc.Register(new ReadsItsOwnPass(svc));
         var faults = new List<string>();
@@ -44,7 +47,7 @@ public class LayerPassReentryTests
     [Fact]
     public void ARestrictionPredicateReadingCharacteristics_IsNotPartOfTheLayerPass()
     {
-        var svc = new ContinuousEffectsService();
+        var svc = _game.Services.Effects;
         var bear = new Creature("Bear", "1G", 2, 2);
         var evaluated = 0;
         svc.Register(new CombatRestrictionEffect(CombatRestriction.CannotBlock,

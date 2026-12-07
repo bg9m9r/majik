@@ -88,7 +88,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="Majik.Core.CardData.KeywordBinder"/> (#3892) and read by
 ///   <see cref="Majik.Core.Rules.Protection.IsProtectedFrom"/>. Blocking,
 ///   targeting, attachment and combat damage work. Noncombat ability damage is
-///   prevented only once bg9m9r/majik#3991 routes it through the replacement
+///   prevented only once Majik-Gaming-LLC/majik#3991 routes it through the replacement
 ///   bus.
 ///
 /// ## "{B}{B}, Discard a card: Proliferate."

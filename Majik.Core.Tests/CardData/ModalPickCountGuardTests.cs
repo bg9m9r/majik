@@ -23,8 +23,8 @@ public class ModalPickCountGuardTests(ITestOutputHelper output)
     /// A listed spell that passes fails the test, so it leaves the list.</summary>
     private static readonly Dictionary<string, string> KnownGaps = new()
     {
-        ["Collective Brutality"] = "bg9m9r/majik#4295: escalate with a cost that is not mana withholds the extra modes",
-        ["Collective Effort"] = "bg9m9r/majik#4295: escalate with a cost that is not mana withholds the extra modes",
+        ["Collective Brutality"] = "Majik-Gaming-LLC/majik#4295: escalate with a cost that is not mana withholds the extra modes",
+        ["Collective Effort"] = "Majik-Gaming-LLC/majik#4295: escalate with a cost that is not mana withholds the extra modes",
     };
 
     private static readonly Regex Header = new(@"^Choose (two|three|one or both|one or more) —", RegexOptions.Multiline);

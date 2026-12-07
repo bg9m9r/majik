@@ -4,7 +4,7 @@ Guidance for Claude Code (claude.ai/code) working in this repository.
 
 ## Project
 
-**Majik** — open-source Magic: The Gathering rules engine in C# / .NET 10. UI-agnostic, event-driven, state-machine based. The only client is the Godot desktop client (`bg9m9r/majik.client`), which runs the engine in-process through `GameFacade` and the `Majik.Core.Api` DTOs, prompts, events and commands. The Angular web portal is deprecated and being removed; `Majik.Server` is the legacy server contract, kept building until its future is decided (`bg9m9r/majik#3565`). Status lives on the project board (<https://github.com/users/bg9m9r/projects/4>), not in this file.
+**Majik** — open-source Magic: The Gathering rules engine in C# / .NET 10. UI-agnostic, event-driven, state-machine based. The only client is the Godot desktop client (`Majik-Gaming-LLC/majik.client`), which runs the engine in-process through `GameFacade` and the `Majik.Core.Api` DTOs, prompts, events and commands. The Angular web portal is deprecated and being removed; `Majik.Server` is the legacy server contract, kept building until its future is decided (`Majik-Gaming-LLC/majik#3565`). Status lives on the project board (<https://github.com/users/bg9m9r/projects/4>), not in this file.
 
 Solution: `Majik.sln`. Top-level projects:
 
@@ -37,6 +37,14 @@ dotnet run --project Majik.Console -- export-modern-cards <path-to-scryfall-bulk
 # Tests of the wrapper itself (Windows, about half a minute)
 pwsh -NoProfile -File tools/test-slot.tests.ps1
 ```
+
+## Merging: `main` has a merge queue
+
+The repository is `Majik-Gaming-LLC/majik` (moved from the `bg9m9r` user account on 2026-12-07; old URLs redirect). `main` has a merge queue (ruleset `main merge queue`, id 28968594: squash, `ALLGREEN` grouping, at most 5 entries built and merged together, 30-minute check timeout). The queue builds each pull request merged with everything ahead of it and runs the required checks (`build-test`, `dco`) on that result before it lands, so two pull requests that are green alone can no longer break `main` together (`Majik-Gaming-LLC/majik#4834`).
+
+- Merge with `gh pr merge <number> --squash --auto`. It adds the pull request to the queue once its own checks pass; the queue merges it.
+- Nobody merges around the queue: no direct push to `main`, no admin merge, no bypass. If the queue removes a pull request, read the failed `merge_group` run, fix the branch and enqueue it again.
+- A workflow that produces a required check must also run on `merge_group`, and its steps must not assume pull-request context (`github.event.pull_request` is empty there).
 
 ## OpenAPI contract (legacy server)
 
@@ -100,9 +108,11 @@ Phases are pluggable (`Majik.Core/Game/Phases/`). The sequence supports MTG's ex
 
 The live engine is **`Majik.Core.Api.GameFacade`** → **`GameDriver`** → **`TurnDriver`**. `GameFacade.Create` builds the facade + driver; the desktop client calls it directly in-process, and the legacy server reaches it via `ServerGameFactory`/`GameRegistry`. Shared subsystems (`ZoneService`, `StateBasedActions`, `StackResolver`, `CombatManager`, `ContinuousEffectsService`, `GameStateMachine`) are composed into this path. New gameplay surfaces are coordinated through `GameFacade`/`TurnDriver`.
 
-A facade seats 2 to 5 players: `GameFacade.Seats` is the list in seat order and every per-player member takes a player id (`ReplaceAgent`, `PopulateSideboard`, `GetStateFor`, `ConcedeAsync`, `SubmitAsync`). Do not add a field or member for "the opponent" or for one of two players. `Alice`, `Bob`, `ReplaceAliceAgent`, `ReplaceBobAgent` and the two-name `Create` are two-seat conveniences for the client and the tests, in `GameFacade.TwoSeats.cs` until `bg9m9r/majik.client#188`; engine, server and bot code does not use them.
+A facade seats 2 to 5 players: `GameFacade.Seats` is the list in seat order and every per-player member takes a player id (`ReplaceAgent`, `PopulateSideboard`, `GetStateFor`, `ConcedeAsync`, `SubmitAsync`). Do not add a field or member for "the opponent" or for one of two players. `Alice`, `Bob`, `ReplaceAliceAgent`, `ReplaceBobAgent` and the two-name `Create` are two-seat conveniences for the client and the tests, in `GameFacade.TwoSeats.cs` until `Majik-Gaming-LLC/majik.client#188`; engine, server and bot code does not use them.
 
 One game is one `Majik.Core.Game.Game` (players, `GameServices`, `GameOptions`), built by `GameBuilder` (`Build(GameSetup)` for a live game, `BuildCopy` for the bot search's `SandboxGame` and every `GameStateCloner.Clone`, `BuildDetached` where services are needed outside any game): it alone constructs the players and the services, `GameFacade` and `GameDriver` read them from the game, and every seated player reaches it through `Player.Game`. The game owns the stores behind the static registries (`GameServices.Registries`), and `Game.EnterScope()` installs them: anything that builds, reads or runs a game does so inside it. The game also owns its logical clock from build (`GameSetup.Clock` supplies one). A starting position (a test's or a scenario's) is `Game.Place` / `GameFacade.Place`: the card as if it had got there on an earlier turn, with no move event, replacement or trigger. Watchers (`IGameObserver`) are given in `GameOptions.Observers`. The build order (players, services, decks, sideboards) fixes the id sequence of a replay. A copy keeps its source game's options without the observers.
+
+A Commander game (CR 903) is `GameOptions.Format = GameFormat.Commander`. `GameFormats.Rules(format)` is the one place that says what a format changes about a game (starting life, and its `DeckRules`, whose `HasCommander` is the one flag for "this format has commanders", for the deck check and for game setup alike); do not test for a format elsewhere. Each `SeatSetup` names its `Commanders` (one or two shells of its own deck); `GameBuilder` puts them face up in the command zone and the rest in the library (CR 903.6), at 40 life unless the seat gives its own (CR 903.7). The game owns `Game.Commanders` (`CommanderState`): which cards are commanders, and per commander card and player the casts from the command zone and the combat damage dealt. `BuildCopy` copies it. Being a commander is the card's (CR 903.3): ask `Game.Commanders.IsCommander(card)`, which goes by card id, so it holds in every zone and for a face-down or back-face object, and never for a copy. Do not store it on a card, an object's state or a player.
 
 ### Event bus
 
@@ -151,6 +161,7 @@ xUnit + FluentAssertions + Moq. Tests mirror source folder layout under `Majik.C
 
 - `Majik.Core.Api.Tests/DeckValidation/`: per-deck tables (`*-validation.tsv`) of printed lines, proved by `[Validates("Card", line)]` real-game tests; unproved lines are listed in `UnprovedLines.cs` with an open issue each. See its `README.md`.
 - `Majik.Core.Api.Tests/IndependentReprove/`: probes that replay the decks' lines through wire commands only.
+- `Majik.Core.Tests/Multiplayer/`: the three-seat table `three-seat-proofs.tsv` (#4812), one row per wording (`OpponentWording`: each opponent, target opponent, each player, an opponent, defending player) of every printed line of an implemented card that names opponents, proved by `[ThreeSeatProof]` / `[ThreeSeatCase]` real-game tests at three seats. A new card whose text names opponents makes the table stale: regenerate it with `MAJIK_UPDATE_THREE_SEAT_TABLE=1` (filter `ThreeSeatTableTests`) and add its proof. An unproved "each opponent" line is listed in `UnprovedThreeSeatLines` with an open issue; the other wordings have a ceiling that only falls.
 - `Majik.Bot.Tests/FullGameGate/`: bot-vs-bot full-game gate over every archetype pair (no fault, zone desync or no-change action; known failures allow-listed by signature) and the opt-in deck soak (`MAJIK_DECK_SOAK=1`, `Category=DeckSoak`).
 
 ## Planning docs

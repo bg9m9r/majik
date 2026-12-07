@@ -666,7 +666,7 @@ public partial class Card : ICard
     /// leaves the battlefield in the copy and is made as one enters there. They
     /// are rebound to the copy with the rest of its behaviour
     /// (<see cref="RebindBehaviour"/>). Its other registrations are not carried
-    /// (bg9m9r/majik#3696).
+    /// (Majik-Gaming-LLC/majik#3696).
     /// </summary>
     internal void CarryCastingRestrictionsFrom(Card source) =>
         _battlefieldRegistrations = source._battlefieldRegistrations?.CastingRestrictionsOnly();
