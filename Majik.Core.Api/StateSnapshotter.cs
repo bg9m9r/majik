@@ -84,9 +84,10 @@ public static class StateSnapshotter
 
     /// <summary>Zone whose contents are hidden — DTO carries only the count.</summary>
     private static ZoneDto HiddenZone(IZone zone) =>
-        new(zone.GetCards().Select(_ => HiddenCard()).ToList());
+        new(zone.GetCards().Select(HiddenCard).ToList());
 
-    private static CardSnapshotDto HiddenCard() => new(
+    /// <summary>CR 400.2 — identity masked; the zone and owner of a hidden card are public.</summary>
+    private static CardSnapshotDto HiddenCard(ICard hidden) => new(
         InstanceId: Guid.Empty,
         Name: "(hidden)",
         ManaCost: "",
@@ -95,7 +96,9 @@ public static class StateSnapshotter
         Toughness: null,
         Tapped: false,
         SummoningSickness: false,
-        Abilities: System.Array.Empty<AbilityDto>());
+        Abilities: System.Array.Empty<AbilityDto>(),
+        Zone: hidden.Zone.ToString(),
+        OwnerId: hidden.Owner?.Id);
 
     /// <summary>CR 400.2 / CR 701.20 — a hand as <paramref name="viewer"/> sees
     /// it. Another player's hand: placeholders, except a card currently revealed
@@ -108,7 +111,7 @@ public static class StateSnapshotter
         if (viewer is null) return SnapshotZone(p.Zones.Hand, viewer);
         return new ZoneDto(p.Zones.Hand.GetCards().Select(c =>
             hideHidden
-                ? HandReveals.IsVisibleTo(c, viewer) ? SnapshotCard(c, viewer) with { IsRevealed = true } : HiddenCard()
+                ? HandReveals.IsVisibleTo(c, viewer) ? SnapshotCard(c, viewer) with { IsRevealed = true } : HiddenCard(c)
                 : SnapshotCard(c, viewer) with { IsRevealed = HandReveals.IsSeenByAnotherPlayer(c) }).ToList());
     }
 
@@ -184,7 +187,12 @@ public static class StateSnapshotter
     /// "with" this permanent, so a client renders them UNDER it. False on the
     /// nested pass so the snapshot stays SHALLOW (an imprinted card never
     /// carries its own imprints).</param>
-    private static CardSnapshotDto SnapshotCard(ICard card, bool includeImprints, Player? viewer)
+    private static CardSnapshotDto SnapshotCard(ICard card, bool includeImprints, Player? viewer) =>
+        // Zone fan (#4397), CR 400.2: zone and owner are public, so every
+        // snapshot (face-up, face-down, face-down exile) states them here.
+        SnapshotCardCore(card, includeImprints, viewer) with { Zone = card.Zone.ToString(), OwnerId = card.Owner?.Id };
+
+    private static CardSnapshotDto SnapshotCardCore(ICard card, bool includeImprints, Player? viewer)
     {
         // CR 406.3 — same shape as a face-down permanent (CR 708.2): the object
         // has no characteristics; IsFaceDown; the real card (name + FaceDownCard)
