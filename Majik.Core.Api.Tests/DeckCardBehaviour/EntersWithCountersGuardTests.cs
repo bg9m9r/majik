@@ -233,6 +233,73 @@ public sealed class EntersWithCountersGuardTests
     }
 
     /// <summary>
+    /// #4427 guard: "enters with loyalty counters equal to its printed
+    /// loyalty" is every planeswalker's intrinsic ability (CR 306.5b). Every
+    /// implemented planeswalker moved onto the battlefield carries its printed
+    /// loyalty as counters, and twice that with Doubling Season (CR 614.12),
+    /// announced once as put on it (CR 122.6).
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void EveryPlaneswalker_EntersWithItsPrintedLoyaltyCounters_ThroughTheReplacements(bool doubled)
+    {
+        var inventory = ImplementedCardNames.All
+            .Select(name => (Name: name, Entity: Repo.GetByName(name)))
+            .Where(c => c.Entity?.Loyalty is > 0
+                && c.Entity.TypeLine!.Split("//")[0].Contains("Planeswalker", StringComparison.Ordinal))
+            .OrderBy(c => c.Name, StringComparer.Ordinal)
+            .ToList();
+        inventory.Should().NotBeEmpty();
+
+        var failures = new List<string>();
+        foreach (var (name, entity) in inventory)
+        {
+            var printed = entity!.Loyalty!.Value * (doubled ? 2 : 1);
+            var e = new Expected(name, CounterType.Loyalty, printed, Tapped: false);
+            int got;
+            var announced = new List<(CounterType Type, int Amount)>();
+            try { (got, _) = CountersAsItEnters(e, doubled ? ["Doubling Season"] : null, announced); }
+            catch (Exception ex) { got = -1; _out.WriteLine($"{name}: threw {ex.GetType().Name}: {ex.Message}"); }
+            if (got != printed) failures.Add($"{name}: expected {printed} loyalty counter(s) as it enters, had {got}");
+            if (!announced.SequenceEqual([(CounterType.Loyalty, printed)]))
+                failures.Add($"{name}: expected one announcement of {printed}, got [{string.Join(", ", announced.Select(a => $"{a.Amount} {a.Type.Name}"))}]");
+        }
+        _out.WriteLine($"{inventory.Count} planeswalkers");
+        failures.Should().BeEmpty("a planeswalker's starting loyalty is put on through EntryCounters (CR 306.5b, 122.6)");
+    }
+
+    /// <summary>
+    /// #4427 — the files that add loyalty or defense counters themselves, none
+    /// of them as a permanent enters. Exact: a new one belongs in
+    /// <c>EntryCounters</c> (an entry) or <c>CountersService</c> (an effect).
+    /// </summary>
+    private static readonly IReadOnlyDictionary<string, string> LoyaltyOrDefenseAddedElsewhere =
+        new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["Permanent.cs"] = "the loyalty-cost primitive (CR 606.4: a cost, not an effect)",
+            ["LoyaltyAbility.cs"] = "pays a +N loyalty cost",
+            ["GristFactory.cs"] = "an effect's placement after it is on the battlefield; not through the replacements (#4033)",
+            ["SagaState.cs"] = "lore counters, kept under the loyalty name: the turn-based action (CR 714.3b)",
+            ["BattleState.cs"] = "defense counters of a state no game attaches (#3976)",
+        };
+
+    [Fact]
+    public void LoyaltyAndDefenseCounters_AreAddedOnEntry_OnlyByEntryCounters()
+    {
+        var direct = new Regex(@"Counters\.Add\(\s*(?:[\w.]*CounterType\.(?:Loyalty|Defense)\b|DefenseCounter\b)|\.Add(?:Transient)?Loyalty\(");
+        var found = Directory.EnumerateFiles(Path.Combine(RepoRoot(), "Majik.Core"), "*.cs", SearchOption.AllDirectories)
+            .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
+                && !f.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
+                && Path.GetFileName(f) != "EntryCounters.cs")
+            .Where(f => File.ReadAllLines(f).Any(l => !l.TrimStart().StartsWith("//", StringComparison.Ordinal) && direct.IsMatch(l)))
+            .Select(f => Path.GetFileName(f))
+            .ToList();
+        found.Should().BeEquivalentTo(LoyaltyOrDefenseAddedElsewhere.Keys,
+            "a permanent's entry counters are put on only by EntryCounters (CR 306.5b, 310.4b, 614.12)");
+    }
+
+    /// <summary>
     /// #4425 guard, source side: the amounts an entering permanent carries on
     /// its <see cref="Majik.Core.Effects.ZoneMoveIntent"/> are put on it only by
     /// <c>EntryCounters</c> (through the counter-placement replacements), and

@@ -71,6 +71,7 @@ public class TransientLoyaltyBodyTests
     {
         var c = new Creature("Bear", "{1}{G}", 2, 2);
         c.SetTransientLoyalty(2);
+        c.SetZone(Majik.Core.Zones.ZoneType.Battlefield);
 
         c.RemoveTransientLoyalty(1).Should().BeTrue("a transient body absorbed the removal");
         c.GetEffectiveLoyalty().Should().Be(1);
@@ -93,6 +94,7 @@ public class TransientLoyaltyBodyTests
     public void RealPlaneswalker_EffectiveLoyalty_IsItsOwnField_NotTransient()
     {
         var pw = new Planeswalker("Jace", "{2}{U}{U}", 3) { Owner = _alice, Controller = _alice };
+        _alice.Zones.Battlefield.AddCard(pw);
         pw.GetEffectiveLoyalty().Should().Be(3);
         pw.IsEffectivePlaneswalker().Should().BeTrue();
 
@@ -168,6 +170,7 @@ public class TransientLoyaltyBodyTests
     {
         var ral = RalMonsoonMageFactory.Create(_alice);
         Wire(ral);
+        ral.SetZone(Majik.Core.Zones.ZoneType.Battlefield);
         ral.MdfcState!.Transform(); // loyalty 2 PW back
 
         Fx.DealDamageAny(ral, 1);

@@ -336,6 +336,7 @@ public class KarnTheGreatCreatorTests : IDisposable
             eventBus: _bus,
             battlefieldResolver: () => new Permanent[] { ballista, forest },
             wishSelector: null);
+        _alice.Zones.Battlefield.AddCard(karn);
 
         var plus1 = karn.Abilities.OfType<LoyaltyAbility>()
             .Single(a => a.LoyaltyChange == +1);
@@ -366,6 +367,7 @@ public class KarnTheGreatCreatorTests : IDisposable
             eventBus: _bus,
             battlefieldResolver: null,
             wishSelector: _ => wurmcoil);
+        _alice.Zones.Battlefield.AddCard(karn);
         karn.AddLoyalty(0); // 5 — enough for -2.
 
         var minus2 = karn.Abilities.OfType<LoyaltyAbility>()
@@ -407,6 +409,7 @@ public class KarnTheGreatCreatorTests : IDisposable
     public void Minus2_NoSelector_LoyaltyStillDecrements()
     {
         var karn = KarnTheGreatCreatorFactory.Create(_alice);
+        _alice.Zones.Battlefield.AddCard(karn);
 
         var minus2 = karn.Abilities.OfType<LoyaltyAbility>()
             .Single(a => a.LoyaltyChange == -2);
@@ -433,6 +436,7 @@ public class KarnTheGreatCreatorTests : IDisposable
         _alice.Wishboard.AddCard(solRing);
 
         var karn = KarnTheGreatCreatorFactory.Create(_alice);
+        _alice.Zones.Battlefield.AddCard(karn);
 
         var minus2 = karn.Abilities.OfType<LoyaltyAbility>()
             .Single(a => a.LoyaltyChange == -2);
@@ -457,6 +461,7 @@ public class KarnTheGreatCreatorTests : IDisposable
         _alice.Wishboard.AddCard(bolt);
 
         var karn = KarnTheGreatCreatorFactory.Create(_alice);
+        _alice.Zones.Battlefield.AddCard(karn);
 
         var minus2 = karn.Abilities.OfType<LoyaltyAbility>()
             .Single(a => a.LoyaltyChange == -2);

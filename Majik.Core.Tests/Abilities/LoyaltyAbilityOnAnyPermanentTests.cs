@@ -18,6 +18,7 @@ public class LoyaltyAbilityOnAnyPermanentTests
     {
         var c = new Creature("Flipwalker", "{3}", power: 2, toughness: 2);
         c.SetTransientLoyalty(loyalty);
+        c.SetZone(Majik.Core.Zones.ZoneType.Battlefield);
         return c;
     }
 
@@ -97,12 +98,13 @@ public class LoyaltyAbilityOnAnyPermanentTests
     public void RealPlaneswalker_LoyaltyAbility_StillMutatesAuthoritativeLoyalty()
     {
         var pw = new Planeswalker("Real PW", "{3}", startingLoyalty: 4);
+        pw.SetZone(Majik.Core.Zones.ZoneType.Battlefield);
         var plus1 = new LoyaltyAbility(pw, +1, () => { });
         var minus3 = new LoyaltyAbility(pw, -3, () => { });
 
         pw.GetEffectiveLoyalty().Should().Be(4);
         plus1.PayLoyaltyCost();
-        pw.Loyalty.Should().Be(5, "the authoritative field stays the source of truth");
+        pw.Loyalty.Should().Be(5, "its loyalty is its loyalty counters (CR 306.5c)");
         pw.GetEffectiveLoyalty().Should().Be(5);
 
         // fresh turn for a clean second activation

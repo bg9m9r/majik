@@ -165,7 +165,7 @@ public class AttackEffectivePlaneswalkerTests
         await flow.RunCombatAsync(_alice, _bob, atk, blk,
             new[] { giant }, Array.Empty<Creature>(), ctx);
 
-        dfc.GetEffectiveLoyalty().Should().Be(0);
+        dfc.Counters.Count(Majik.Core.Counters.CounterType.Loyalty).Should().Be(0);
         dfc.Zone.Should().Be(ZoneType.Graveyard);
     }
 
@@ -255,6 +255,7 @@ public class AttackEffectivePlaneswalkerTests
                 types: new[] { CardType.Planeswalker },
                 loyalty: 4,
                 oracleText: "+1: Draw a card.\n-3: You gain 3 life."));
+        card.SetZone(ZoneType.Battlefield);
         card.MdfcState.Transform();
 
         var plus1 = card.Abilities.OfType<LoyaltyAbility>().First(l => l.LoyaltyChange == 1);

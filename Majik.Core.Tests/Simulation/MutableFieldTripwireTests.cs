@@ -140,7 +140,7 @@ public sealed class MutableFieldTripwireTests
             "_isTapped",                // COPIED (_isTapped = src._isTapped)
             "_markedDamage",            // COPIED (_markedDamage = src._markedDamage — Permanent-level combat-body marked damage; inert on Creature, which overrides MarkedDamage)
             "_regenerationShields",     // COPIED (_regenerationShields = src._regenerationShields)
-            "_transientLoyalty",        // COPIED (_transientLoyalty = src._transientLoyalty)
+            "_loyaltyBody",             // COPIED (_loyaltyBody = src._loyaltyBody)
 
             // ── auto-property backing fields (normalized) ────────────────────
             "ActiveEffects",            // SKIPPED-DEFER: service ref — intentionally null in sim clone (documented in copy-ctor)
