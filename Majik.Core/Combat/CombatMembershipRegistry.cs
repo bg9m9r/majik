@@ -39,6 +39,15 @@ public sealed class CombatMembershipRegistry
     private readonly HashSet<Permanent> _attacking = new(ReferenceEqualityComparer.Instance);
     private readonly HashSet<Permanent> _blocking = new(ReferenceEqualityComparer.Instance);
     private readonly HashSet<Permanent> _removed = new(ReferenceEqualityComparer.Instance);
+    private readonly HashSet<Permanent> _blocked = new(ReferenceEqualityComparer.Instance);
+    private readonly Dictionary<Permanent, object> _attacked = new(ReferenceEqualityComparer.Instance);
+
+    /// <summary>CR 509.1 — blockers have been declared this combat: from then
+    /// on each attacking creature is blocked or unblocked (CR 509.1h).</summary>
+    public bool BlockersDeclared { get; private set; }
+
+    /// <summary>CR 510.2 — combat damage has been dealt this combat.</summary>
+    public bool CombatDamageDealt { get; private set; }
 
     /// <summary>Who is fighting the current combat (CR 506.2); null outside
     /// combat.</summary>
@@ -65,6 +74,7 @@ public sealed class CombatMembershipRegistry
         {
             _attacking.Add(attack.Attacker);
             _removed.Remove(attack.Attacker);
+            _attacked[attack.Attacker] = attack.DefendingPlayerOrPlaneswalker;
             _putAttacking.Add(attack);
         }
     }
@@ -77,6 +87,8 @@ public sealed class CombatMembershipRegistry
         {
             _blocking.Add(block.Blocker);
             _removed.Remove(block.Blocker);
+            // CR 509.1h, 509.4 — the attacker it is put blocking is blocked.
+            _blocked.Add(block.Attacker);
             _putBlocking.Add(block);
         }
     }
@@ -103,6 +115,68 @@ public sealed class CombatMembershipRegistry
         lock (_lock) { _attacking.Add(creature); _removed.Remove(creature); }
     }
 
+    /// <summary>CR 508.1b — record a declared attacker with the player or
+    /// planeswalker it attacks, which <see cref="AttackedBy"/> answers.</summary>
+    public void RecordAttacker(Majik.Core.Players.Agents.AttackerDeclaration attack)
+    {
+        ArgumentNullException.ThrowIfNull(attack);
+        lock (_lock)
+        {
+            _attacking.Add(attack.Attacker);
+            _removed.Remove(attack.Attacker);
+            _attacked[attack.Attacker] = attack.DefendingPlayerOrPlaneswalker;
+        }
+    }
+
+    /// <summary>CR 509.1 — record a declared block: the blocker is blocking
+    /// and its attacker is a blocked creature (CR 509.1h).</summary>
+    public void RecordBlock(Majik.Core.Players.Agents.BlockerDeclaration block)
+    {
+        ArgumentNullException.ThrowIfNull(block);
+        lock (_lock)
+        {
+            _blocking.Add(block.Blocker);
+            _removed.Remove(block.Blocker);
+            _blocked.Add(block.Attacker);
+        }
+    }
+
+    /// <summary>CR 509.1h — the declaration of blockers is complete: every
+    /// attacking creature with no blocker declared for it is unblocked.</summary>
+    public void MarkBlockersDeclared()
+    {
+        lock (_lock) { BlockersDeclared = true; }
+    }
+
+    /// <summary>CR 510.2 — this combat's damage has been dealt.</summary>
+    public void MarkCombatDamageDealt()
+    {
+        lock (_lock) { CombatDamageDealt = true; }
+    }
+
+    /// <summary>
+    /// CR 509.1h — <paramref name="creature"/> is an unblocked attacking
+    /// creature: it is attacking, blockers have been declared, and none was
+    /// declared for it (or put onto the battlefield blocking it). It stays
+    /// blocked or unblocked until it leaves combat, whatever happens to its
+    /// blockers. A creature put onto the battlefield attacking after blockers
+    /// were declared is unblocked (CR 508.4, 509.1h).
+    /// </summary>
+    public bool IsUnblocked(Permanent creature)
+    {
+        if (creature == null) return false;
+        lock (_lock) { return BlockersDeclared && _attacking.Contains(creature) && !_blocked.Contains(creature); }
+    }
+
+    /// <summary>CR 506.4c, 508.1b — the player or planeswalker
+    /// <paramref name="creature"/> is attacking; null when it is not attacking
+    /// or the declaration did not say.</summary>
+    public object? AttackedBy(Permanent creature)
+    {
+        if (creature == null) return null;
+        lock (_lock) { return _attacking.Contains(creature) && _attacked.TryGetValue(creature, out var what) ? what : null; }
+    }
+
     /// <summary>Mark <paramref name="creature"/> as a declared blocker
     /// (CR 509.1) in the current combat.</summary>
     public void RecordBlocker(Permanent creature)
@@ -123,6 +197,8 @@ public sealed class CombatMembershipRegistry
         lock (_lock)
         {
             if (_attacking.Remove(creature) | _blocking.Remove(creature)) _removed.Add(creature);
+            _attacked.Remove(creature);
+            _blocked.Remove(creature);
             _putAttacking.RemoveAll(a => ReferenceEquals(a.Attacker, creature));
             _putBlocking.RemoveAll(b => ReferenceEquals(b.Blocker, creature));
         }
@@ -138,8 +214,12 @@ public sealed class CombatMembershipRegistry
             _attacking.Clear();
             _blocking.Clear();
             _removed.Clear();
+            _blocked.Clear();
+            _attacked.Clear();
             _putAttacking.Clear();
             _putBlocking.Clear();
+            BlockersDeclared = false;
+            CombatDamageDealt = false;
             Parties = null;
         }
     }

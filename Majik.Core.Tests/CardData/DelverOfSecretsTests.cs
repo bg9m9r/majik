@@ -9,6 +9,7 @@ using Majik.Core.Players;
 using Majik.Core.StateMachine;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -30,13 +31,14 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class DelverOfSecretsTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     [Fact]
     public void DelverOfSecrets_IsCreature_HumanWizard_1_1_AtCostU()
     {
-        var delver = DelverOfSecretsFactory.Create(_alice);
+        var delver = (Creature)_game.Game.CreateCard(_alice, "Delver of Secrets");
 
         delver.Name.Should().Be("Delver of Secrets");
         delver.ManaCost.Should().Be("{U}");
@@ -52,7 +54,7 @@ public class DelverOfSecretsTests
     [Fact]
     public void DelverOfSecrets_HasMdfcStateOnFrontFace()
     {
-        var delver = DelverOfSecretsFactory.Create(_alice);
+        var delver = (Creature)_game.Game.CreateCard(_alice, "Delver of Secrets");
 
         delver.MdfcState.Should().NotBeNull("DFC card must carry an MdfcState (CR 711)");
         delver.MdfcState!.FrontFaceName.Should().Be("Delver of Secrets");
@@ -64,7 +66,7 @@ public class DelverOfSecretsTests
     [Fact]
     public void DelverOfSecrets_HasUpkeepTrigger_OnlyOnBattlefield()
     {
-        var delver = DelverOfSecretsFactory.Create(_alice);
+        var delver = (Creature)_game.Game.CreateCard(_alice, "Delver of Secrets");
 
         var triggers = delver.Abilities.OfType<TriggeredAbility>().ToList();
         triggers.Should().HaveCount(1);
@@ -79,12 +81,10 @@ public class DelverOfSecretsTests
     {
         // Lightning Bolt (Instant) on top of Alice's library → Delver flips.
         var bolt = new Instant("Lightning Bolt", "R") { Owner = _alice };
-        _alice.Zones.Library.AddCard(bolt);
-        bolt.SetZone(ZoneType.Library);
+        _game.Place(_alice, bolt, ZoneType.Library);
 
-        var delver = DelverOfSecretsFactory.Create(_alice);
-        _alice.Zones.Battlefield.AddCard(delver);
-        delver.SetZone(ZoneType.Battlefield);
+        var delver = (Creature)_game.Game.CreateCard(_alice, "Delver of Secrets");
+        _game.Place(_alice, delver);
 
         var trigger = delver.Abilities.OfType<TriggeredAbility>().Single();
         foreach (var e in trigger.Effects) e.Execute();
@@ -103,12 +103,10 @@ public class DelverOfSecretsTests
     public void DelverOfSecrets_Upkeep_TopIsSorcery_Transforms()
     {
         var divination = new Sorcery("Divination", "2U") { Owner = _alice };
-        _alice.Zones.Library.AddCard(divination);
-        divination.SetZone(ZoneType.Library);
+        _game.Place(_alice, divination, ZoneType.Library);
 
-        var delver = DelverOfSecretsFactory.Create(_alice);
-        _alice.Zones.Battlefield.AddCard(delver);
-        delver.SetZone(ZoneType.Battlefield);
+        var delver = (Creature)_game.Game.CreateCard(_alice, "Delver of Secrets");
+        _game.Place(_alice, delver);
 
         var trigger = delver.Abilities.OfType<TriggeredAbility>().Single();
         foreach (var e in trigger.Effects) e.Execute();
@@ -124,12 +122,10 @@ public class DelverOfSecretsTests
         var grizzly = new Creature(
             "Grizzly Bears", "1G", 2, 2,
             subtypes: new[] { CardSubtype.Bear }) { Owner = _alice };
-        _alice.Zones.Library.AddCard(grizzly);
-        grizzly.SetZone(ZoneType.Library);
+        _game.Place(_alice, grizzly, ZoneType.Library);
 
-        var delver = DelverOfSecretsFactory.Create(_alice);
-        _alice.Zones.Battlefield.AddCard(delver);
-        delver.SetZone(ZoneType.Battlefield);
+        var delver = (Creature)_game.Game.CreateCard(_alice, "Delver of Secrets");
+        _game.Place(_alice, delver);
 
         var trigger = delver.Abilities.OfType<TriggeredAbility>().Single();
         foreach (var e in trigger.Effects) e.Execute();
@@ -146,9 +142,8 @@ public class DelverOfSecretsTests
         // "tried to draw from empty library" flag (CR 701.19 vs CR 120.3).
         _alice.Zones.Library.GetCards().Should().BeEmpty();
 
-        var delver = DelverOfSecretsFactory.Create(_alice);
-        _alice.Zones.Battlefield.AddCard(delver);
-        delver.SetZone(ZoneType.Battlefield);
+        var delver = (Creature)_game.Game.CreateCard(_alice, "Delver of Secrets");
+        _game.Place(_alice, delver);
 
         var trigger = delver.Abilities.OfType<TriggeredAbility>().Single();
         foreach (var e in trigger.Effects) e.Execute();
@@ -161,17 +156,14 @@ public class DelverOfSecretsTests
     [Fact]
     public void DelverOfSecrets_LiveWiring_UpkeepStepRegistersPendingTrigger()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var triggers = _game.Services.Triggers;
 
         var bolt = new Instant("Lightning Bolt", "R") { Owner = _alice };
-        _alice.Zones.Library.AddCard(bolt);
-        bolt.SetZone(ZoneType.Library);
+        _game.Place(_alice, bolt, ZoneType.Library);
 
-        var delver = DelverOfSecretsFactory.Create(_alice, bus, triggers);
-        _alice.Zones.Battlefield.AddCard(delver);
-        delver.SetZone(ZoneType.Battlefield);
+        var delver = (Creature)_game.Game.CreateCard(_alice, "Delver of Secrets");
+        _game.Place(_alice, delver);
 
         // Bob's upkeep — Alice's Delver does NOT trigger (only her own).
         bus.Publish(new StepStartedEvent(StepStateType.Upkeep, _bob));
@@ -184,25 +176,21 @@ public class DelverOfSecretsTests
     }
 
     [Fact]
-    public void DelverOfSecrets_EmitsRevealedEvent_WhenInstantOnTop()
+    public async Task DelverOfSecrets_EmitsRevealedEvent_WhenInstantOnTop()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
 
         var bolt = new Instant("Lightning Bolt", "R") { Owner = _alice };
-        _alice.Zones.Library.AddCard(bolt);
-        bolt.SetZone(ZoneType.Library);
+        _game.Place(_alice, bolt, ZoneType.Library);
 
         var revealed = new List<CardRevealedEvent>();
         bus.Subscribe<CardRevealedEvent>(revealed.Add);
 
-        var delver = DelverOfSecretsFactory.Create(_alice, bus, triggers);
-        _alice.Zones.Battlefield.AddCard(delver);
-        delver.SetZone(ZoneType.Battlefield);
+        var delver = (Creature)_game.Game.CreateCard(_alice, "Delver of Secrets");
+        _game.Place(_alice, delver);
 
         var trigger = delver.Abilities.OfType<TriggeredAbility>().Single();
-        foreach (var e in trigger.Effects) e.Execute();
+        await trigger.ResolveAsync(agent: null, game: _game.Context(_alice));
 
         revealed.Should().HaveCount(1);
         revealed[0].Card.Should().BeSameAs(bolt);
@@ -211,27 +199,23 @@ public class DelverOfSecretsTests
     }
 
     [Fact]
-    public void DelverOfSecrets_EmitsNoRevealedEvent_WhenNonInstantSorceryOnTop()
+    public async Task DelverOfSecrets_EmitsNoRevealedEvent_WhenNonInstantSorceryOnTop()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
 
         var grizzly = new Creature(
             "Grizzly Bears", "1G", 2, 2,
             subtypes: new[] { CardSubtype.Bear }) { Owner = _alice };
-        _alice.Zones.Library.AddCard(grizzly);
-        grizzly.SetZone(ZoneType.Library);
+        _game.Place(_alice, grizzly, ZoneType.Library);
 
         var revealed = new List<CardRevealedEvent>();
         bus.Subscribe<CardRevealedEvent>(revealed.Add);
 
-        var delver = DelverOfSecretsFactory.Create(_alice, bus, triggers);
-        _alice.Zones.Battlefield.AddCard(delver);
-        delver.SetZone(ZoneType.Battlefield);
+        var delver = (Creature)_game.Game.CreateCard(_alice, "Delver of Secrets");
+        _game.Place(_alice, delver);
 
         var trigger = delver.Abilities.OfType<TriggeredAbility>().Single();
-        foreach (var e in trigger.Effects) e.Execute();
+        await trigger.ResolveAsync(agent: null, game: _game.Context(_alice));
 
         revealed.Should().BeEmpty(
             "v1 only emits reveal when the trigger condition (instant/sorcery) is satisfied");

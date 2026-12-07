@@ -9,6 +9,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -24,13 +25,14 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class DisfigureTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     [Fact]
     public void Disfigure_Identity_InstantAtB()
     {
-        var card = DisfigureFactory.Create(_alice);
+        var card = (Instant)_game.Game.CreateCard(_alice, "Disfigure");
 
         card.Name.Should().Be("Disfigure");
         card.ManaCost.Should().Be("{B}");
@@ -73,12 +75,11 @@ public class DisfigureTests
         // Meathook Massacre test pattern).
         var bear = new Creature("Grizzly Bears", "{1}{G}", 2, 2)
         {
-            ActiveEffects = new ContinuousEffectsService(),
+            ActiveEffects = _game.Services.Effects,
         };
         bear.SetOwner(_bob);
         bear.SetController(_bob);
-        bear.SetZone(ZoneType.Battlefield);
-        _bob.Zones.Battlefield.AddCard(bear);
+        _game.Place(_bob, bear);
 
         Resolve(bear);
 
@@ -94,12 +95,11 @@ public class DisfigureTests
         // (CR 608.2b — illegal target → effect does nothing).
         var bear = new Creature("Grizzly Bears", "{1}{G}", 2, 2)
         {
-            ActiveEffects = new ContinuousEffectsService(),
+            ActiveEffects = _game.Services.Effects,
         };
         bear.SetOwner(_bob);
         bear.SetController(_bob);
-        bear.SetZone(ZoneType.Graveyard);
-        _bob.Zones.Graveyard.AddCard(bear);
+        _game.Place(_bob, bear, ZoneType.Graveyard);
 
         Resolve(bear);
 
@@ -118,8 +118,8 @@ public class DisfigureTests
         var bear = new Creature("Grizzly Bears", "{1}{G}", 2, 2);
         bear.SetOwner(_bob);
         bear.SetController(_bob);
-        bear.SetZone(ZoneType.Battlefield);
-        _bob.Zones.Battlefield.AddCard(bear);
+        _game.Place(_bob, bear);
+        bear.ActiveEffects = null;
 
         var act = () => Resolve(bear);
         act.Should().NotThrow();

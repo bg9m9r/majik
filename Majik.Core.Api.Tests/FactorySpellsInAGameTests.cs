@@ -522,7 +522,10 @@ public partial class FactorySpellsInAGameTests
     private static CardSubtype[] Lands(CardSubtype sub, int n) => Enumerable.Repeat(sub, n).ToArray();
 
     [Fact]
-    public async Task ConsignToMemory_CountersAColorlessSpell()
+    public Task ConsignToMemory_CountersAColorlessSpell() =>
+        Majik.TestSupport.RefusedCard.WhileRefusedAsync("Consign to Memory", ConsignToMemory_CountersAColorlessSpell_WhenCast);
+
+    private async Task ConsignToMemory_CountersAColorlessSpell_WhenCast()
     {
         var alice = new Seat { Hand = ["Consign to Memory"], Lands = [CardSubtype.Island] };
         var bob = new Seat { Hand = ["Mind Stone"], Lands = Lands(CardSubtype.Mountain, 2) };
@@ -625,7 +628,10 @@ public partial class FactorySpellsInAGameTests
     }
 
     [Fact]
-    public async Task NourishingShoal_GainsXLife()
+    public Task NourishingShoal_GainsXLife() =>
+        Majik.TestSupport.RefusedCard.WhileRefusedAsync("Nourishing Shoal", NourishingShoal_GainsXLife_WhenCast);
+
+    private async Task NourishingShoal_GainsXLife_WhenCast()
     {
         var alice = new Seat { Hand = ["Nourishing Shoal"], Lands = Lands(CardSubtype.Forest, 5) };
         var bob = new Seat();

@@ -331,8 +331,10 @@ public class EmbeddedCardRepositoryTests
         rows.Should().OnlyContain(r =>
             r.OracleId != null && r.FirstSet != null && r.FirstReleased != null
             && r.LatestSet != null && r.Layout != null
-            // The pool is the cards Modern has, banned ones included.
-            && r.LegalityIn(GameFormat.Modern) != CardLegality.NotLegal);
+            // The pool is the cards Legacy and Vintage have, banned ones
+            // included (#4700).
+            && (r.LegalityIn(GameFormat.Legacy) != CardLegality.NotLegal
+                || r.LegalityIn(GameFormat.Vintage) != CardLegality.NotLegal));
         // Scryfall's list stays out of the property KeywordBinder reads.
         rows.Should().OnlyContain(r => r.Keywords == "[]");
     }
@@ -363,6 +365,39 @@ public class EmbeddedCardRepositoryTests
         hit.FirstSet.Should().Be("mh3");
     }
 
+    /// <summary>#4698 — the cards Modern banned before they ever had a row.
+    /// An export that dropped banned cards left them out.</summary>
+    private static readonly string[] ModernBannedOnceMissing =
+    [
+        "Amped Raptor", "Ancient Den", "Arcum's Astrolabe", "Birthing Pod",
+        "Blazing Shoal", "Bridge from Below", "Chrome Mox", "Cloudpost",
+        "Dark Depths", "Deathrite Shaman", "Dig Through Time", "Dread Return",
+        "Eye of Ugin", "Field of the Dead", "Fury", "Gitaxian Probe",
+        "Glimpse of Nature", "Golgari Grave-Troll", "Great Furnace", "Grief",
+        "Hogaak, Arisen Necropolis", "Hypergenesis", "Jegantha, the Wellspring", "Krark-Clan Ironworks",
+        "Lotus Field", "Lurrus of the Dream-Den", "Mental Misstep", "Mycosynth Lattice",
+        "Mystic Sanctuary", "Nadu, Winged Wisdom", "Oko, Thief of Crowns", "Once Upon a Time",
+        "Phlage, Titan of Fire's Fury", "Ponder", "Punishing Fire", "Rite of Flame",
+        "Seat of the Synod", "Second Sunrise", "Seething Song", "Sensei's Divining Top",
+        "Simian Spirit Guide", "Skullclamp", "Summer Bloom", "The One Ring",
+        "Tibalt's Trickery", "Treasure Cruise", "Tree of Tales", "Underworld Breach",
+        "Up the Beanstalk", "Uro, Titan of Nature's Wrath", "Vault of Whispers", "Yorion, Sky Nomad",
+    ];
+
+    [Fact]
+    public void Embedded_NoCardIsMissingForBeingBanned()
+    {
+        var repo = new EmbeddedCardRepository();
+
+        ModernBannedOnceMissing.Should().HaveCount(52);
+        ModernBannedOnceMissing.Where(n => repo.GetByName(n)?.LegalityIn(GameFormat.Modern) != CardLegality.Banned)
+            .Should().BeEmpty();
+        // A card banned wherever it exists still has its row.
+        repo.GetByName("Contract from Below")!.LegalityIn(GameFormat.Vintage).Should().Be(CardLegality.Banned);
+        repo.GetByName("Ancestral Recall")!.LegalityIn(GameFormat.Vintage).Should().Be(CardLegality.Restricted);
+        repo.GetByName("Ancestral Recall")!.LegalityIn(GameFormat.Modern).Should().Be(CardLegality.NotLegal);
+    }
+
     [Theory]
     [InlineData("Lightning Bolt", "lea")]
     [InlineData("Flusterstorm", "mh1")]      // not Iconic Masters
@@ -377,9 +412,9 @@ public class EmbeddedCardRepositoryTests
     public void Embedded_LoadsThousandsOfRows()
     {
         var repo = new EmbeddedCardRepository();
-        // 22k-ish rows in the bundled Modern-legal pool; assert a
-        // lower bound that's still well above any synthetic fixture.
-        repo.Count.Should().BeGreaterThan(20_000);
+        // 32k-ish rows in the bundled Legacy and Vintage pool; assert a
+        // lower bound that only the widened pool reaches.
+        repo.Count.Should().BeGreaterThan(30_000);
     }
 
     [Theory]

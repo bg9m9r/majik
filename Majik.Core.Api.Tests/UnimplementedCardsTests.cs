@@ -34,6 +34,7 @@ public class UnimplementedCardsTests
         "Utopia Sprawl",        // an Aura (#4191)
         "Abzan Kin-Guard",      // a vanilla shell with no factory
         "Old Thrush",           // NewCards (#4633): a new card with no definition, though Flying binds
+        "Ragavan, Nimble Pilferer", // UnimplementedCards.CastWays (#4163, #4825): dash is never offered
     ];
 
     private const string ShellLand = "Arena";
@@ -43,14 +44,13 @@ public class UnimplementedCardsTests
     /// cast, the shell land is not offered as a land play, while Lightning
     /// Bolt and a Mountain with the same mana are; a remote cast and a remote
     /// land play of a refused card are rejected with the reason; the snapshot
-    /// marks each refused card not playable with its reason, and Ragavan
-    /// (dash is never offered) playable with the information.
+    /// marks each refused card not playable with its reason.
     /// </summary>
     [Fact]
     public async Task InAGame_ARefusedCardIsNotOffered_ARemoteCastOrLandPlayIsRejected_AndTheSnapshotSaysWhy()
     {
         ICard Wastes() => new Land("Wastes");
-        var inHand = Refused.Concat(new[] { ShellLand, "Lightning Bolt", "Mountain", "Ragavan, Nimble Pilferer" }).ToArray();
+        var inHand = Refused.Concat(new[] { ShellLand, "Lightning Bolt", "Mountain" }).ToArray();
         var aliceDeck = Enumerable.Range(0, 20).Select(_ => Wastes())
             .Concat(inHand.Select(n => DeckCardShellBuilder.Build(Repo.GetByName(n)!))).ToList();
         var f = GameFacade.Create("Alice", "Bob", aliceDeck,
@@ -165,13 +165,8 @@ public class UnimplementedCardsTests
             var dto = hand.First(c => c.Name == name);
             dto.IsPlayable.Should().BeFalse(name);
             dto.NotPlayableReason.Should().Contain(name).And.Contain("not implemented", name);
-            dto.PlayNote.Should().BeNull(name);
         }
-        hand.First(c => c.Name == "Lightning Bolt").Should().Match<CardSnapshotDto>(c => c.IsPlayable && c.NotPlayableReason == null && c.PlayNote == null);
-        var ragavan = hand.First(c => c.Name == "Ragavan, Nimble Pilferer");
-        ragavan.IsPlayable.Should().BeTrue("only dash is missing; the card casts for its mana cost");
-        ragavan.NotPlayableReason.Should().BeNull("a playable card is not refused");
-        ragavan.PlayNote.Should().Contain("Dash is not implemented (#4163)");
+        hand.First(c => c.Name == "Lightning Bolt").Should().Match<CardSnapshotDto>(c => c.IsPlayable && c.NotPlayableReason == null);
     }
 
     /// <summary>
@@ -199,8 +194,10 @@ public class UnimplementedCardsTests
     /// <summary>
     /// Every distinct card of every built-in deck (main deck and sideboard),
     /// built as a game builds it, is playable or is named here, exactly, with
-    /// the item that makes it playable. Shrink-only: a card leaves when its
-    /// item is fixed; a new entry needs the owner.
+    /// the item that makes it playable, or is refused for a way to cast that
+    /// is never offered (<see cref="UnimplementedCards.CastWays"/>, which
+    /// names its item; owner decision, 2026-12-07, #4825). Shrink-only: a card
+    /// leaves when its item is fixed; a new entry needs the owner.
     /// </summary>
     private static readonly IReadOnlyDictionary<string, int> DeckCardsNotImplemented = new Dictionary<string, int>(StringComparer.Ordinal)
     {
@@ -228,7 +225,12 @@ public class UnimplementedCardsTests
             .SelectMany(a => BotDeckCatalog.Get(a).Concat(BotDeckCatalog.GetSideboard(a)))
             .Distinct(StringComparer.Ordinal).ToList();
         var notPlayable = CardPlayability.NotPlayableIn(names, Repo);
-        var byName = notPlayable.ToDictionary(r => r.Name, r => r.Reason, StringComparer.Ordinal);
+        var all = notPlayable.ToDictionary(r => r.Name, r => r.Reason, StringComparer.Ordinal);
+        foreach (var (name, way) in UnimplementedCards.CastWays.Where(w => all.ContainsKey(w.Key)))
+            all[name].Should().Contain($"#{way.Issue}", $"{name}'s reason names its item");
+        DeckCardsNotImplemented.Keys.Intersect(UnimplementedCards.CastWays.Keys).Should().BeEmpty("a card is listed once");
+        var byName = all.Where(r => !UnimplementedCards.CastWays.ContainsKey(r.Key))
+            .ToDictionary(r => r.Key, r => r.Value, StringComparer.Ordinal);
 
         string.Join("\n", byName.Keys.Except(DeckCardsNotImplemented.Keys).Select(n => $"{n}: {byName[n]}")).Should().BeEmpty(
             "a built-in deck card that is not playable is listed with the item that fixes it (owner decision for a new entry)");
@@ -243,9 +245,8 @@ public class UnimplementedCardsTests
 
     /// <summary>
     /// The deck coverage table's defects on built-in deck cards are each
-    /// accounted for: the card is refused, only a way to cast is missing
-    /// (<see cref="UnimplementedCards.CastWays"/>), or the check cannot see
-    /// the effect (listed here, for follow-up; shrink-only).
+    /// accounted for: the card is refused, or the check cannot see the
+    /// effect (listed here, for follow-up; shrink-only).
     /// </summary>
     private static readonly string[] CoverageCannotSeeTheEffect =
     [
@@ -262,7 +263,7 @@ public class UnimplementedCardsTests
     ];
 
     [Fact]
-    public void EveryDeckCoverageDefect_IsRefused_OrACastWay_OrCannotBeSeenByTheProbe()
+    public void EveryDeckCoverageDefect_IsRefused_OrCannotBeSeenByTheProbe()
     {
         var tsv = Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "DeckCoverage", "deck-coverage.tsv");
         var defects = File.ReadAllLines(tsv).Skip(1).Select(l => l.Split('\t'))
@@ -271,11 +272,10 @@ public class UnimplementedCardsTests
         var unaccounted = defects.Where(n =>
                 CardImplementation.IsPlayable(n, out _)
                 && !DeckCardsNotImplemented.ContainsKey(n)
-                && !UnimplementedCards.CastWays.ContainsKey(n)
                 && !CoverageCannotSeeTheEffect.Contains(n))
             .ToList();
         string.Join(", ", unaccounted).Should().BeEmpty(
-            "a deck card the coverage table finds defective is refused (UnimplementedCards.Lines), has only a way to cast missing (UnimplementedCards.CastWays), or is a probe limitation listed here");
+            "a deck card the coverage table finds defective is refused (UnimplementedCards.Lines or CastWays), or is a probe limitation listed here");
         string.Join(", ", CoverageCannotSeeTheEffect.Where(n => !defects.Contains(n))).Should().BeEmpty(
             "a card the coverage table no longer finds defective leaves the list (shrink-only)");
     }
@@ -287,8 +287,7 @@ public class UnimplementedCardsTests
         Repo.IsImplemented("Faithless Looting").Should().BeFalse("bound in part (PartialTemplateBinds)");
         Repo.IsImplemented("World Breaker").Should().BeFalse("a printed line is not run (#4021)");
         Repo.IsImplemented("Lightning Bolt").Should().BeTrue();
-        Repo.IsImplemented("Ragavan, Nimble Pilferer").Should().BeTrue("only dash is missing");
-        CardImplementation.RefusesCardsWithMissingCastWays.Should().BeFalse("owner reading (#4156): a missing way to cast is information");
+        Repo.IsImplemented("Ragavan, Nimble Pilferer").Should().BeFalse("dash is never offered (#4163; owner decision, 2026-12-07, #4825)");
     }
 
     /// <summary>#4633 — an implemented card whose new Oracle text the factory

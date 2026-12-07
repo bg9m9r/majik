@@ -121,8 +121,8 @@ public static class BridgeFromBelowFactory
 
             // Into BRIDGE controller's graveyard — "your graveyard" in
             // the printed text references Bridge's controller.
-            return ReferenceEquals(e.ArrivedCard.Owner, owner)
-                || ReferenceEquals(e.DepartedCard.Controller, owner);
+            // "Your graveyard" is the owner's (CR 400.3), whoever controlled the creature.
+            return ReferenceEquals(e.ArrivedCard.Owner, owner);
         });
 
         var zombieEffect = Effect.WithContext(
@@ -161,8 +161,7 @@ public static class BridgeFromBelowFactory
 
             // Into an OPPONENT's graveyard — owner is not Bridge's
             // controller.
-            return !ReferenceEquals(e.ArrivedCard.Owner, owner)
-                && !ReferenceEquals(e.DepartedCard.Controller, owner);
+            return !ReferenceEquals(e.ArrivedCard.Owner, owner);
         });
 
         var exileEffect = new Effect(

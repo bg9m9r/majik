@@ -24,7 +24,8 @@ public sealed record CommanderInfo(Guid Card, Guid Owner, ColorSet IdentityAtSta
 /// (CR 903.8) and the combat damage each has dealt to each player
 /// (CR 903.10a). One per <see cref="Game"/>, empty in a game without
 /// commanders, copied into a simulated copy by
-/// <see cref="GameBuilder.BuildCopy"/>. Keyed by card id and player id only,
+/// <see cref="GameBuilder.BuildCopy"/> (by its rebinder: card ids and player
+/// ids are the same there, so only the collections become the copy's own). Keyed by card id and player id only,
 /// so it is the same record for two players and for five.
 /// </summary>
 public sealed class CommanderState
@@ -125,18 +126,6 @@ public sealed class CommanderState
             ?? throw new ArgumentException($"{commander.Name} is not a commander (CR 903.3).", nameof(commander));
         var key = (info.Card, player.Id);
         counts[key] = counts.GetValueOrDefault(key) + amount;
-    }
-
-    /// <summary>The same state for a simulated copy: card ids and player ids
-    /// are the same there, so nothing is rebound.</summary>
-    internal CommanderState Copy()
-    {
-        var copy = new CommanderState();
-        copy._commanders.AddRange(_commanders);
-        foreach (var (id, info) in _byCard) copy._byCard.Add(id, info);
-        foreach (var (key, count) in _castsFromCommandZone) copy._castsFromCommandZone.Add(key, count);
-        foreach (var (key, count) in _combatDamage) copy._combatDamage.Add(key, count);
-        return copy;
     }
 
     /// <summary>

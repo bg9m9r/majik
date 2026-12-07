@@ -34,8 +34,6 @@ public sealed class CountedBanAnalyzer : DiagnosticAnalyzer
     /// reads <c>BannedSymbols*.txt</c>).</summary>
     public const string ListPrefix = "CountedBans.";
 
-    private const string ReportProperty = "build_property.BannedApiReport";
-
     // The message follows RS0030's shape: the quoted part is the baseline key.
     private static readonly DiagnosticDescriptor Rule = new(
         DiagnosticId,
@@ -58,9 +56,7 @@ public sealed class CountedBanAnalyzer : DiagnosticAnalyzer
 
             var memberNames = new HashSet<string>(
                 bans.Keys.Where(s => s is not IMethodSymbol { MethodKind: MethodKind.Constructor }).Select(s => s.Name));
-            var report = start.Options.AnalyzerConfigOptionsProvider.GlobalOptions
-                .TryGetValue(ReportProperty, out var value)
-                && string.Equals(value, "true", StringComparison.OrdinalIgnoreCase);
+            var report = Baseline.IsReportBuild(start.Options);
             var baseline = report ? null : Baseline.Read(start.Options, start.CancellationToken);
 
             start.RegisterSemanticModelAction(c => Analyze(c, bans, memberNames, report, baseline));
