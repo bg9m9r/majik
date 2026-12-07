@@ -9,6 +9,7 @@ using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
+using Majik.Core.Services;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -136,8 +137,8 @@ public static class FloodpitsDrownerFactory
                 if (!target.HasType(CardType.Creature)) return;
 
                 // CR 701.20 — tap. CR 122.1c — put one stun counter on it.
-                Fx.Tap(target);
-                target.Counters.Add(CounterType.Stun, StunCountersPlaced);
+                Fx.Tap(target, card.Controller ?? owner);
+                CountersService.Add(target, CounterType.Stun, StunCountersPlaced);
             });
 
         etbTrigger = new TriggeredAbility(
@@ -160,7 +161,7 @@ public static class FloodpitsDrownerFactory
                     CandidateGatherer: ctx => ctx.AllPlayers
                         .Where(p => !ReferenceEquals(p, card.Controller ?? owner))
                         .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .OfType<Creature>()
+                        .Creatures()
                         .Cast<object>()
                         .ToList()),
             });
@@ -241,7 +242,7 @@ public static class FloodpitsDrownerFactory
                     // text is NOT opponent-scoped.
                     CandidateGatherer: ctx => ctx.AllPlayers
                         .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .OfType<Creature>()
+                        .Creatures()
                         .Where(c => c.Counters.Count(CounterType.Stun) > 0)
                         .Cast<object>()
                         .ToList()),
@@ -265,7 +266,6 @@ public static class FloodpitsDrownerFactory
         controller?.Zones.Battlefield.RemoveCard(permanent);
 
         cardOwner.Zones.Library.AddCard(permanent);
-        permanent.SetZone(ZoneType.Library);
 
         ShuffleLibrary(cardOwner);
     }

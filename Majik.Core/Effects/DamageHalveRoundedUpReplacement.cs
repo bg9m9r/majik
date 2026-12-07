@@ -5,7 +5,7 @@ namespace Majik.Core.Effects;
 /// replacement. Wraps a caller-supplied predicate over
 /// <see cref="DamageIntent"/>; when the predicate returns <c>true</c>,
 /// the intent's <see cref="DamageIntent.Amount"/> is replaced with
-/// <c>ceil(Amount / 2)</c> — half the damage rounded up — modelling
+/// <c>floor(Amount / 2)</c> — half the damage, rounded up, is prevented — modelling
 /// "prevent half that damage, rounded up" oracle text without dropping
 /// the intent on the floor.
 ///
@@ -15,7 +15,7 @@ namespace Majik.Core.Effects;
 /// (Mercadia's Downhill Pony, etc.).
 ///
 /// CR 615 prevents the damage that would be dealt — the engine models
-/// this as a rewrite from <c>N</c> to <c>ceil(N/2)</c> rather than
+/// this as a rewrite from <c>N</c> to <c>floor(N/2)</c> rather than
 /// publishing a separate <c>DamagePreventedEvent</c>, matching how the
 /// rest of the shield family ships in v1 (PreventAllDamage* return
 /// <c>null</c> to drop the intent; this one returns a smaller intent).
@@ -29,8 +29,11 @@ namespace Majik.Core.Effects;
 /// registration. CR 616 ordering (player-choice when multiple
 /// replacements apply) is deferred — registration order wins.
 /// </summary>
-public sealed class DamageHalveRoundedUpReplacement : IDamagePrevention
+public sealed class DamageHalveRoundedUpReplacement : IDamagePrevention, IReplacementSource
 {
+    /// <inheritdoc />
+    public Majik.Core.Cards.ICard? Source { get; }
+
     private readonly Func<DamageIntent, bool> _predicate;
 
     /// <summary>
@@ -39,8 +42,9 @@ public sealed class DamageHalveRoundedUpReplacement : IDamagePrevention
     /// source / target / controller gates — the bus-side guard only
     /// short-circuits on <c>Amount &lt;= 0</c>.
     /// </summary>
-    public DamageHalveRoundedUpReplacement(Func<DamageIntent, bool> predicate)
+    public DamageHalveRoundedUpReplacement(Func<DamageIntent, bool> predicate, Majik.Core.Cards.ICard? source = null)
     {
+        Source = source;
         _predicate = predicate ?? throw new ArgumentNullException(nameof(predicate));
     }
 
@@ -55,9 +59,8 @@ public sealed class DamageHalveRoundedUpReplacement : IDamagePrevention
 
     public DamageIntent? Replace(DamageIntent intent, IReadOnlyList<object> history)
     {
-        // ceil(amount / 2) — "prevent half that damage, rounded up"
-        // leaves the rounded-up half behind.
-        var halved = (intent.Amount + 1) / 2;
-        return intent with { Amount = halved };
+        // "Prevent half that damage, rounded up": ceil(amount / 2) is
+        // prevented, so floor(amount / 2) is dealt (3 -> 1, 5 -> 2; #4006).
+        return intent with { Amount = intent.Amount / 2 };
     }
 }

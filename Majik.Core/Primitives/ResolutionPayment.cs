@@ -33,9 +33,11 @@ namespace Majik.Core.Primitives;
 /// Flow: a payer who cannot pay is not asked (CR 118.3) and the caller applies
 /// the consequence. Otherwise the payer's agent is asked
 /// <see cref="IPlayerAgent.ChooseToPayAsync"/> (a person sees a Yes/No; the
-/// bots answer on the merits); on yes the mana prompt follows, then the
-/// non-mana parts (life, discard, sacrifice) are paid. Returns whether the cost
-/// was paid.
+/// bots answer on the merits); on yes the payer chooses the permanents and
+/// cards the non-mana parts use (which card to discard, which permanents to
+/// sacrifice: <c>SacrificeCostPrompt.ChooseForCostsAsync</c>, Cancel being "not
+/// paid"), then the mana prompt follows, then the non-mana parts are paid.
+/// Returns whether the cost was paid.
 /// </para>
 ///
 /// <para>
@@ -71,6 +73,26 @@ public static class ResolutionPayment
 
         var game = ctx.Game?.AsSeenBy(payer);
         if (!await agent.ChooseToPayAsync(game, offer, ctx.Ct).ConfigureAwait(false)) return false;
+
+        // CR 118.3 / 601.2h — a non-mana part that uses permanents or cards
+        // the payer chooses (ward's "discard a card", "sacrifice two nonland
+        // permanents", Reality Smasher) asks the payer which ones, through the
+        // same prompt an activation's costs use: a bot answers with its
+        // policies, a person through their own seat. Asked before the mana so
+        // Cancel spends nothing; Cancel is "not paid" and the caller applies
+        // the consequence.
+        if (game is not null && offer.OtherCosts.Count > 0)
+        {
+            try
+            {
+                await Majik.Core.Game.SacrificeCostPrompt.ChooseForCostsAsync(
+                    offer.OtherCosts, payer, offer.Source, agent, game, ctx.Ct).ConfigureAwait(false);
+            }
+            catch (CastCancelledException)
+            {
+                return false;
+            }
+        }
 
         if (mana.TotalValue > 0)
         {

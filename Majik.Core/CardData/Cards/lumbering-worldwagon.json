@@ -1,6 +1,6 @@
 {
   "name": "Lumbering Worldwagon",
-  "types": ["Creature", "Artifact"],
+  "types": ["Artifact"],
   "subtypes": ["Vehicle"],
   "manaCost": "{2}{G}",
   "power": 0,

@@ -128,7 +128,6 @@ public static class AnticipateFactory
                     }
                     caster.Zones.Library.RemoveCard(other);
                     caster.Zones.Library.AddCard(other);
-                    other.SetZone(ZoneType.Library);
                 }
             }),
         };

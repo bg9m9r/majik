@@ -20,4 +20,13 @@ namespace Majik.Core.Effects;
 /// unchanged in the unwired posture (the intent is only constructed when
 /// <see cref="Player.Replacements"/> is non-null).
 /// </summary>
-public sealed record DrawCardIntent(Player Player);
+public sealed record DrawCardIntent(Player Player) : IReplaceableEvent
+{
+    Player? IReplaceableEvent.AffectedPlayer => Player;
+
+    string IReplaceableEvent.Outcome => $"{Player.Name} draws a card";
+
+    string IReplaceableEvent.CancelledOutcome => $"{Player.Name} does not draw";
+
+    int IReplaceableEvent.Preference => 0;
+}

@@ -76,9 +76,13 @@ public sealed class AttachedColorConditionalBoostEffect : StaticAbilityEffect
         && _source.AttachedTo != null
         && _source.AttachedTo.Zone == Majik.Core.Zones.ZoneType.Battlefield;
 
-    public override bool AppliesTo(Creature creature)
+    public override bool AppliesTo(Creature creature) => AppliesTo((Permanent)creature);
+
+    // #4056: a crewed Vehicle is a creature without being the Creature class.
+    public override bool AppliesTo(Permanent creature)
     {
         if (!ReferenceEquals(_source.AttachedTo, creature)) return false;
+        if (!IsCreatureForLaterLayer(creature)) return false;
         // CR 105.3 / 613.1e — gate on the enchanted creature's EFFECTIVE
         // colour (post-Layer-5). EffectiveColors stops at Layer 5, so reading
         // it from this Layer-6/7c effect's AppliesTo is re-entrancy-safe.

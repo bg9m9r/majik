@@ -17,11 +17,11 @@ namespace Majik.Core.Effects;
 /// </summary>
 public sealed class PumpUntilControllersNextTurnEffect : ContinuousEffect
 {
-    private readonly Creature _target;
+    private readonly Permanent _target;
     private readonly int _p, _t;
     private readonly Player _controller;
 
-    public PumpUntilControllersNextTurnEffect(Creature target, int p, int t, Player controller)
+    public PumpUntilControllersNextTurnEffect(Permanent target, int p, int t, Player controller)
     {
         _target = target ?? throw new System.ArgumentNullException(nameof(target));
         Tracks(_target);
@@ -40,6 +40,8 @@ public sealed class PumpUntilControllersNextTurnEffect : ContinuousEffect
     internal override Permanent? SimAnchorPermanent => _target;
 
     public override bool AppliesTo(Creature c) => ReferenceEquals(c, _target);
+    // #4352 — the target may be a land animated into a creature (CR 613.1d).
+    public override bool AppliesTo(Permanent permanent) => ReferenceEquals(permanent, _target);
 
     public override void Apply(CreatureCharacteristics chars)
     {
@@ -57,7 +59,7 @@ public sealed class PumpUntilControllersNextTurnEffect : ContinuousEffect
     internal override ContinuousEffect? CloneForSim(
         Permanent clonedSource,
         System.Func<System.Collections.Generic.IReadOnlyList<Player>>? clonedPlayers)
-        => clonedSource is Creature clonedCreature
+        => clonedSource is Permanent clonedCreature
             ? new PumpUntilControllersNextTurnEffect(clonedCreature, _p, _t, _controller)
             : null;
 }
@@ -74,12 +76,12 @@ public sealed class PumpUntilControllersNextTurnEffect : ContinuousEffect
 /// </summary>
 public sealed class GrantKeywordsUntilControllersNextTurnEffect : ContinuousEffect
 {
-    private readonly Creature _target;
+    private readonly Permanent _target;
     private readonly string[] _keywords;
     private readonly Player _controller;
 
     public GrantKeywordsUntilControllersNextTurnEffect(
-        Creature target, Player controller, params string[] keywords)
+        Permanent target, Player controller, params string[] keywords)
     {
         _target = target ?? throw new System.ArgumentNullException(nameof(target));
         Tracks(_target);
@@ -95,6 +97,8 @@ public sealed class GrantKeywordsUntilControllersNextTurnEffect : ContinuousEffe
     public override Player? ExpiryController => _controller;
 
     public override bool AppliesTo(Creature c) => ReferenceEquals(c, _target);
+    // #4352 — the target may be a land animated into a creature (CR 613.1d).
+    public override bool AppliesTo(Permanent permanent) => ReferenceEquals(permanent, _target);
 
     public override void Apply(CreatureCharacteristics chars)
     {

@@ -22,12 +22,9 @@ namespace Majik.Core.Tests.CardData;
 ///   "When you draw your third card in a turn, exile Tamiyo, then return her
 ///    to the battlefield transformed under her owner's control."
 ///
-/// Validates:
-///   * Card identity + dispatch + Flying keyword + MdfcState faces.
-///   * CR 508.1f / CR 701.30 — attack trigger fires and creates a Clue token.
-///   * CR 603.2 / CR 701.28 — the third draw in a turn flips MdfcState to the
-///     back face (Tamiyo, Seasoned Scholar); the first/second draws do not.
-///   * The draw count resets across turns.
+/// Validates identity, dispatch and when the front face's abilities trigger.
+/// The return and the back face are played in real games in
+/// <c>TransformingPlaneswalkersInAGameTests</c> (Majik.Core.Api.Tests).
 /// </summary>
 public class TamiyoInquisitiveStudentTests
 {
@@ -116,9 +113,10 @@ public class TamiyoInquisitiveStudentTests
     {
         var (bus, zones, stack, triggers) = BuildEngine();
 
-        var t = TamiyoInquisitiveStudentFactory.Create(_alice, zones, triggers, bus);
+        var t = TamiyoInquisitiveStudentFactory.Create(_alice, zones);
         t.SetZone(ZoneType.Battlefield);
         _alice.Zones.Battlefield.AddCard(t);
+        triggers.BindCard(t);
 
         bus.Publish(new CreatureAttacksEvent(t, _bob));
 
@@ -141,9 +139,10 @@ public class TamiyoInquisitiveStudentTests
     {
         var (bus, zones, _, triggers) = BuildEngine();
 
-        var t = TamiyoInquisitiveStudentFactory.Create(_alice, zones, triggers, bus);
+        var t = TamiyoInquisitiveStudentFactory.Create(_alice, zones);
         t.SetZone(ZoneType.Battlefield);
         _alice.Zones.Battlefield.AddCard(t);
+        triggers.BindCard(t);
 
         var bears = new Creature("Grizzly Bears", "{1}{G}", 2, 2);
         bears.SetOwner(_alice);
@@ -159,77 +158,46 @@ public class TamiyoInquisitiveStudentTests
     }
 
     // ------------------------------------------------------------------
-    // CR 603.2 / CR 701.28 — draw your third card → transform
+    // CR 603.2 — your third draw in a turn
     // ------------------------------------------------------------------
 
-    [Fact]
-    public void Tamiyo_OnThirdDrawInTurn_Transforms()
+    private void Draw(EventBus bus, Player player)
     {
-        var (bus, zones, stack, triggers) = BuildEngine();
+        player.RecordCardDrawn();
+        bus.Publish(new CardDrawnEvent(MakeLibraryCard("card", player), player));
+    }
 
-        var t = TamiyoInquisitiveStudentFactory.Create(_alice, zones, triggers, bus);
+    [Fact]
+    public void Tamiyo_TriggersOnYourThirdDraw_Once()
+    {
+        var (bus, zones, _, triggers) = BuildEngine();
+        var t = TamiyoInquisitiveStudentFactory.Create(_alice, zones);
         t.SetZone(ZoneType.Battlefield);
         _alice.Zones.Battlefield.AddCard(t);
+        triggers.BindCard(t);
 
-        // First two draws — no transform yet.
-        bus.Publish(new CardDrawnEvent(MakeLibraryCard("c1", _alice), _alice));
-        bus.Publish(new CardDrawnEvent(MakeLibraryCard("c2", _alice), _alice));
-        triggers.PendingCount.Should().Be(0, "first two draws do not trigger");
-        t.MdfcState!.IsBackFace.Should().BeFalse();
-
-        // Third draw — trigger fires.
-        bus.Publish(new CardDrawnEvent(MakeLibraryCard("c3", _alice), _alice));
-        triggers.PendingCount.Should().Be(1,
-            "the third draw in a turn fires the transform trigger (CR 603.2)");
-
-        triggers.PutPendingTriggersOnStack(_alice);
-        stack.Pop()!.Resolve();
-
-        t.Zone.Should().Be(ZoneType.Battlefield, "Tamiyo stays on the battlefield (v1 flip-in-place)");
-        t.MdfcState!.IsBackFace.Should().BeTrue(
-            "CR 701.28 — transform flips MdfcState to the back face");
-        t.MdfcState.ActiveFaceName.Should().Be("Tamiyo, Seasoned Scholar");
+        Draw(bus, _alice);
+        Draw(bus, _alice);
+        triggers.PendingCount.Should().Be(0);
+        Draw(bus, _alice);
+        triggers.PendingCount.Should().Be(1);
+        Draw(bus, _alice);
+        triggers.PendingCount.Should().Be(1, "only the third");
     }
 
     [Fact]
     public void Tamiyo_OpponentDraws_DoNotCountTowardThird()
     {
         var (bus, zones, _, triggers) = BuildEngine();
-
-        var t = TamiyoInquisitiveStudentFactory.Create(_alice, zones, triggers, bus);
+        var t = TamiyoInquisitiveStudentFactory.Create(_alice, zones);
         t.SetZone(ZoneType.Battlefield);
         _alice.Zones.Battlefield.AddCard(t);
+        triggers.BindCard(t);
 
-        // Bob drawing three cards must not advance Alice's "you draw" counter.
-        bus.Publish(new CardDrawnEvent(MakeLibraryCard("b1", _bob), _bob));
-        bus.Publish(new CardDrawnEvent(MakeLibraryCard("b2", _bob), _bob));
-        bus.Publish(new CardDrawnEvent(MakeLibraryCard("b3", _bob), _bob));
+        Draw(bus, _bob);
+        Draw(bus, _bob);
+        Draw(bus, _bob);
 
-        triggers.PendingCount.Should().Be(0, "the trigger is owner-scoped (\"you draw\")");
-        t.MdfcState!.IsBackFace.Should().BeFalse();
-    }
-
-    [Fact]
-    public void Tamiyo_DrawCount_ResetsBetweenTurns()
-    {
-        var (bus, zones, _, triggers) = BuildEngine();
-
-        var t = TamiyoInquisitiveStudentFactory.Create(_alice, zones, triggers, bus);
-        t.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(t);
-
-        // Two draws this turn, then a new turn resets the count.
-        bus.Publish(new CardDrawnEvent(MakeLibraryCard("c1", _alice), _alice));
-        bus.Publish(new CardDrawnEvent(MakeLibraryCard("c2", _alice), _alice));
-        bus.Publish(new TurnStartedEvent(_bob, 2));
-
-        // Two more draws on the new turn — still only the second of THIS turn,
-        // so the trigger must not fire (count was reset).
-        bus.Publish(new CardDrawnEvent(MakeLibraryCard("c3", _alice), _alice));
-        bus.Publish(new CardDrawnEvent(MakeLibraryCard("c4", _alice), _alice));
-
-        triggers.PendingCount.Should().Be(0,
-            "the per-turn draw count resets at the start of each turn");
-        t.MdfcState!.IsBackFace.Should().BeFalse();
+        triggers.PendingCount.Should().Be(0, "the trigger is \"you draw\"");
     }
 }

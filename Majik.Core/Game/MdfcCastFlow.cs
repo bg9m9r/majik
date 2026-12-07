@@ -31,9 +31,10 @@ namespace Majik.Core.Game;
 ///
 /// No transform machinery is involved — MDFC faces do not transform
 /// (CR 712.4). The chosen face is the only object that exists; the unchosen
-/// face simply isn't there. The front-face card never enters the battlefield
-/// when the back face is chosen — the materialized back-face instance does,
-/// preserving the same card identity / owner.
+/// face simply isn't there. When the back face is chosen the materialized
+/// back-face instance stands in for the card on the stack and the battlefield;
+/// anywhere else, and when the attempt is reversed, it is the same
+/// double-faced card again (CR 712.8a, 732.1; <see cref="CastCheckpoint"/>).
 /// </summary>
 public static class MdfcCastFlow
 {
@@ -131,10 +132,21 @@ public static class MdfcCastFlow
         bool stackEmpty,
         ContinuousEffectsService? effects = null)
     {
-        var land = PrepareBackLand(frontCard, backFace, caster, zones, replacements,
+        ArgumentNullException.ThrowIfNull(zones);
+        var land = PrepareBackLand(frontCard, backFace, caster, replacements,
             landDropTracker, activePlayer, phase, stackEmpty, effects);
         if (land is null) return false;
-        zones.MoveCardTo(land, ZoneType.Battlefield, controller: caster);
+        var checkpoint = CastCheckpoint.Of(frontCard);
+        checkpoint.StandIn((Card)land);
+        try
+        {
+            zones.MoveCardTo(land, ZoneType.Battlefield, controller: caster);
+        }
+        finally
+        {
+            // A move that threw before the land left the hand gives the card back.
+            checkpoint.Reverse();
+        }
         landDropTracker?.RecordLandPlayed(caster);
         return true;
     }
@@ -160,22 +172,31 @@ public static class MdfcCastFlow
         ContinuousEffectsService? effects = null)
     {
         ArgumentNullException.ThrowIfNull(resolution);
-        var land = PrepareBackLand(frontCard, backFace, caster, zones, replacements,
+        ArgumentNullException.ThrowIfNull(zones);
+        var land = PrepareBackLand(frontCard, backFace, caster, replacements,
             landDropTracker, activePlayer, phase, stackEmpty, effects);
         if (land is null) return false;
-        await zones.MoveCardToAsync(land, ZoneType.Battlefield, resolution, controller: caster)
-            .ConfigureAwait(false);
+        var checkpoint = CastCheckpoint.Of(frontCard);
+        checkpoint.StandIn((Card)land);
+        try
+        {
+            await zones.MoveCardToAsync(land, ZoneType.Battlefield, resolution, controller: caster)
+                .ConfigureAwait(false);
+        }
+        finally
+        {
+            checkpoint.Reverse();
+        }
         landDropTracker?.RecordLandPlayed(caster);
         return true;
     }
 
-    /// <summary>Checks the land drop, builds the back-face land and puts it in
-    /// hand in place of the front card; null when the land drop is illegal.</summary>
+    /// <summary>Checks the land drop and builds the back-face land; null when
+    /// the land drop is illegal.</summary>
     private static ICard? PrepareBackLand(
         ICard frontCard,
         MdfcFace backFace,
         Player caster,
-        ZoneService zones,
         ReplacementBus? replacements,
         LandDropTracker? landDropTracker,
         Player activePlayer,
@@ -186,7 +207,6 @@ public static class MdfcCastFlow
         ArgumentNullException.ThrowIfNull(frontCard);
         ArgumentNullException.ThrowIfNull(backFace);
         ArgumentNullException.ThrowIfNull(caster);
-        ArgumentNullException.ThrowIfNull(zones);
         if (!backFace.IsLand)
         {
             throw new InvalidOperationException(
@@ -210,17 +230,6 @@ public static class MdfcCastFlow
             perm.ActiveEffects = effects;
         }
 
-        // CR 712.3 — the front-face card is not the object that enters; remove
-        // it from hand so the chosen back-face land replaces it. Both share the
-        // same owner / printed identity ("Sink into Stupor // Soporific
-        // Springs"); only the chosen face exists on the battlefield.
-        if (frontCard.Zone == ZoneType.Hand && frontCard.Owner != null)
-        {
-            frontCard.Owner.Zones.Hand.RemoveCard(frontCard);
-        }
-
-        land.SetZone(ZoneType.Hand);
-        caster.Zones.Hand.AddCard(land);
         return land;
     }
 }

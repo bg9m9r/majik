@@ -145,26 +145,12 @@ internal static class SearchSpellFactory
                     // fetch untapped) awaits the caster's agent off the
                     // ResolutionContext instead of auto-deciding on the sync path.
                     await zones.MoveCardAsync(
-                        pick, ZoneType.Library, ZoneType.Battlefield, ctx, caster)
+                        pick, ZoneType.Library, ZoneType.Battlefield, ctx, caster, entersTapped: tapped)
                         .ConfigureAwait(false);
-                    if (tapped && pick is Permanent permTapped && !permTapped.IsTapped)
-                    {
-                        // Printed "tapped" rider — tap AFTER the move so any
-                        // ETB-tapped replacement (shock lands, bounce lands) has
-                        // already applied. Double-tapping a tapped permanent is a
-                        // no-op; an Amulet-of-Vigor untap trigger is already
-                        // pending from the move, so the post-move tap doesn't
-                        // suppress it.
-                        permTapped.Tap();
-                    }
                 }
                 else
                 {
-                    caster.Zones.Library.RemoveCard(pick);
-                    caster.Zones.Battlefield.AddCard(pick);
-                    pick.SetZone(ZoneType.Battlefield);
-                    if (tapped && pick is Permanent perm)
-                        if (!perm.IsTapped) perm.Tap();
+                    Majik.Core.Services.ZoneService.PutOntoBattlefieldTapped(pick, caster, zones: null, tapped);
                 }
             }
             // CR 701.20a — shuffle after a search effect (see SearchLibrarySpell).
@@ -242,19 +228,7 @@ internal static class SearchSpellFactory
             {
                 var bfPick = picks[0];
                 var zones = ZoneServiceRegistry.Get(caster);
-                if (zones != null)
-                {
-                    zones.MoveCard(bfPick, ZoneType.Library, ZoneType.Battlefield, caster);
-                    if (bfPick is Permanent permTapped && !permTapped.IsTapped)
-                        permTapped.Tap();
-                }
-                else
-                {
-                    caster.Zones.Library.RemoveCard(bfPick);
-                    caster.Zones.Battlefield.AddCard(bfPick);
-                    bfPick.SetZone(ZoneType.Battlefield);
-                    if (bfPick is Permanent { IsTapped: false } perm) perm.Tap();
-                }
+                ZoneService.PutOntoBattlefieldTapped(bfPick, caster, zones);
             }
             if (picks.Count >= 2)
             {

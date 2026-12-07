@@ -45,14 +45,18 @@ public sealed class TurnDriver
     // Missing Out, Aggravated Assault) that reaches
     // AdditionalCombatRegistryProvider.Current at resolution time enqueues onto
     // the SAME per-game instance the turn loop drains. The TurnDriver is
-    // constructed BEFORE GameRegistryScope.PushForGame installs the per-game
+    // constructed outside the run, before Game.EnterScope installs the per-game
     // store, so a field capture would grab the stale process-wide fallback;
     // reading the AsyncLocal-backed Current per access always yields this
     // game's queue once the scope is active (and is stable within the run).
     private AdditionalCombatQueue _additionalCombats
         => AdditionalCombatRegistryProvider.Current;
     private StepStateType _currentPhase;
+    // True from SetPhase until that step or phase ends (EndStep).
+    private bool _stepInProgress;
     private int _currentTurnNumber;
+    // The running turn's token, for the one prompt raised from synchronous code.
+    private CancellationToken _turnCancellation;
 
     // CR 505 — the phase value itself distinguishes PreCombatMain from
     // PostCombatMain (Slice 3), so phase/step labels are unambiguous. We
@@ -66,7 +70,7 @@ public sealed class TurnDriver
     /// Per-turn event tally — creatures died, permanents left, cards drawn.
     /// Reset at the start of each turn; consulted by revolt / connive / draw-watchers.
     /// </summary>
-    public TurnState TurnState { get; } = new();
+    public TurnState TurnState { get; }
 
     /// <summary>
     /// The game-level day/night designation (CR 730, "Day and Night").
@@ -111,6 +115,9 @@ public sealed class TurnDriver
     // then simply never active.
     private readonly Majik.Core.Players.ControlPlayerRegistry? _controlRegistry;
 
+    /// <summary>The rules of the game's start (<see cref="Game.Start"/>).</summary>
+    private readonly StartRules _startRules;
+
     public TurnDriver(
         IReadOnlyList<Player> players,
         IReadOnlyDictionary<Player, IPlayerAgent> agents,
@@ -129,8 +136,14 @@ public sealed class TurnDriver
         Func<Player, IAutoPassPrefsView?>? autoPassPrefsProvider = null,
         Func<GameContext, bool>? isPassOnlyDeadWindow = null,
         Func<DateTime>? clock = null,
-        Majik.Core.Players.ControlPlayerRegistry? controlRegistry = null)
+        Majik.Core.Players.ControlPlayerRegistry? controlRegistry = null,
+        TurnState? turnState = null,
+        StartRules? startRules = null)
     {
+        TurnState = turnState ?? new TurnState();
+        // The game's own (Game.Start); a driver over services assembled by
+        // hand has no game, so the rules follow its player list.
+        _startRules = startRules ?? StartRules.For(players.Count);
         _controlRegistry = controlRegistry;
         _autoPassPrefsProvider = autoPassPrefsProvider;
         _isPassOnlyDeadWindow = isPassOnlyDeadWindow;
@@ -141,6 +154,9 @@ public sealed class TurnDriver
         // (GameDriver); a unit harness without one falls back to the zone
         // service's, so the driver never holds a second, disconnected bus.
         _replacements = replacements ?? zoneService?.Replacements;
+        // CR 616.1 — a simulated copy has its own bus, so its choices reach
+        // only its own agents.
+        if (_replacements is not null) _replacements.OrderChooser = ChooseReplacementOrder;
         // CR 305.2 — PriorityLoop requires a non-null LandDropTracker. Callers
         // that don't supply one get a fresh per-driver instance; the rule is
         // enforced uniformly regardless.
@@ -156,6 +172,8 @@ public sealed class TurnDriver
         _sba = stateBasedActions ?? throw new ArgumentNullException(nameof(stateBasedActions));
         _priorityManager = priorityManager ?? throw new ArgumentNullException(nameof(priorityManager));
         _combatFlow = combatFlow ?? throw new ArgumentNullException(nameof(combatFlow));
+        // CR 511.3 — creatures stay in combat through the end of combat step.
+        _combatFlow.TurnEndsCombat = true;
 
         // Subscribe to zone-move and draw events to keep TurnState current.
         _eventBus?.Subscribe<CardMovedEvent>(OnCardMoved);
@@ -164,6 +182,17 @@ public sealed class TurnDriver
         _eventBus?.Subscribe<CardCycledEvent>(OnCardCycled);
         _eventBus?.Subscribe<Majik.Core.Domain.DomainEvents.AttackersDeclaredEvent>(OnAttackersDeclared);
     }
+
+    // CR 616.1 — counters are put from synchronous code (effects, costs,
+    // damage), so the engine's thread waits here for the answer.
+    private int ChooseReplacementOrder(Player affected, IReadOnlyList<string> orders) =>
+        _agents.TryGetValue(affected, out var agent)
+            ? agent.ChooseReplacementOrderAsync(
+                    new GameContext(affected, _players, _activePlayerForStepEvents ?? affected,
+                        _currentTurnNumber, _currentPhase, _stack),
+                    orders, _turnCancellation)
+                .GetAwaiter().GetResult()
+            : 0;
 
     // -----------------------------------------------------------------
     // TurnState event handlers
@@ -181,22 +210,22 @@ public sealed class TurnDriver
         // Hollow One itself does not pre-bump its own reducer.
         if (e.FromZone == ZoneType.Hand && e.ToZone == ZoneType.Graveyard)
         {
-            TurnState.RecordCardDiscarded(e.Card.Owner);
+            TurnState.RecordCardDiscarded(e.ArrivedCard.Owner);
         }
 
         // Track lands entering under a player's control this turn (CR 702.142
         // landfall + landfall-conditional spells like Searing Blaze). This
         // fires off the same CardMovedEvent funnel as the leavers below; the
         // entering branch must run BEFORE the early-return for non-leavers.
-        if (e.ToZone == ZoneType.Battlefield && e.Card.HasType(CardType.Land))
+        if (e.ToZone == ZoneType.Battlefield && e.ArrivedCard.HasType(CardType.Land))
         {
-            TurnState.RecordLandEnteredBattlefield(e.Card.Controller);
+            TurnState.RecordLandEnteredBattlefield(e.ArrivedCard.Controller);
         }
 
         // Per-permanent ETB-this-turn ledger (CR 700.6 — read by
         // Force of Despair's "creatures that entered the battlefield this
         // turn" filter at resolution).
-        if (e.ToZone == ZoneType.Battlefield && e.Card is Majik.Core.Cards.Permanent permanent)
+        if (e.ToZone == ZoneType.Battlefield && e.ArrivedCard is Majik.Core.Cards.Permanent permanent)
         {
             TurnState.RecordPermanentEnteredBattlefield(permanent);
         }
@@ -204,7 +233,7 @@ public sealed class TurnDriver
         // Only track permanents leaving the battlefield (Rule 702.104).
         if (e.FromZone != ZoneType.Battlefield) return;
 
-        var formerController = e.Card.Controller;
+        var formerController = e.DepartedCard.Controller;
 
         TurnState.RecordPermanentLeftBattlefield(formerController);
 
@@ -214,7 +243,7 @@ public sealed class TurnDriver
         // printed wording is precise; exile / hand / library don't count).
         if (e.ToZone == ZoneType.Graveyard)
         {
-            TurnState.RecordPermanentMovedToGraveyard(formerController, e.Card);
+            TurnState.RecordPermanentMovedToGraveyard(formerController, e.ArrivedCard);
         }
 
         // A creature dying = it had the Creature type while on the battlefield
@@ -224,7 +253,7 @@ public sealed class TurnDriver
         // but revolt and connive count any permanent leaving, so we record
         // both. The creature-death counter is additionally incremented here
         // only for cards that have the Creature type at the time they leave).
-        if (e.Card.HasType(CardType.Creature))
+        if (e.LkiHasType(CardType.Creature))
         {
             TurnState.RecordCreatureDied(formerController);
         }
@@ -287,8 +316,11 @@ public sealed class TurnDriver
             // not a creature spell. Feeds the per-player noncreature tally read
             // by Magebane Lizard.
             var isNoncreature = !card.HasType(Majik.Core.Cards.Types.CardType.Creature);
+            var isInstantOrSorcery =
+                Majik.Core.Cards.CurrentTypes.HasType(card, Majik.Core.Cards.Types.CardType.Instant)
+                || Majik.Core.Cards.CurrentTypes.HasType(card, Majik.Core.Cards.Types.CardType.Sorcery);
             TurnState.RecordSpellCast(
-                caster, Majik.Core.Cards.CardColors.GetColors(card), isNoncreature);
+                caster, Majik.Core.Cards.CardColors.GetColors(card), isNoncreature, isInstantOrSorcery);
         }
     }
 
@@ -322,6 +354,7 @@ public sealed class TurnDriver
         if (activePlayer == null) throw new ArgumentNullException(nameof(activePlayer));
 
         _currentTurnNumber = turnNumber;
+        _turnCancellation = ct;
         _activePlayerForStepEvents = activePlayer;
 
         // CR 720.1 — if another player was granted control of this turn's
@@ -335,6 +368,14 @@ public sealed class TurnDriver
         // Consumed here = a grant lasts exactly one turn (CR 720.1 — "that
         // player's next turn").
         _controlRegistry?.ConsumeControlFor(activePlayer, out _);
+
+        // #4415 — this turn's spell counts start at zero and "during your turn"
+        // casting restrictions know whose turn it is.
+        Majik.Core.Rules.CastingRestrictions.BeginTurn(activePlayer);
+
+        // CR 608.2h — last known information of earlier turns that nothing
+        // refers to any more.
+        activePlayer.Game?.ForgetUnreferencedObjects();
 
         _eventBus?.Publish(new Majik.Core.Events.TurnStartedEvent(activePlayer, turnNumber));
 
@@ -396,7 +437,9 @@ public sealed class TurnDriver
     internal async Task RunTurnFromPhaseAsync(Player activePlayer, int turnNumber, PhaseStateType resumePhase, CancellationToken ct = default, Majik.Core.Combat.CombatResumeState? combatResume = null)
     {
         _currentTurnNumber = turnNumber;
+        _turnCancellation = ct;
         _activePlayerForStepEvents = activePlayer;
+        Majik.Core.Rules.CastingRestrictions.SetActivePlayer(activePlayer);
         var defender = _players.First(p => !ReferenceEquals(p, activePlayer));
 
         var resume = NormalizeResumePhase(resumePhase);
@@ -473,13 +516,17 @@ public sealed class TurnDriver
         if (GameIsOver()) return;
 
         SetPhase(StepStateType.Draw);
+        // CR 103.8a — in a two-player game the player who plays first skips
+        // the draw step of their first turn, which is turn 1. CR 103.8c — in
+        // a multiplayer game nobody does. Which applies is the game's start
+        // rules, not a player count taken here.
+        var skippedAtStart = turnNumber == 1 && _startRules.StartingPlayerSkipsFirstDraw;
         // CR 117.5 / 614.12 — "Skip your draw step" replacement effects
         // (Necropotence, Yawgmoth's Bargain, etc.) are consulted via
-        // SkipDrawRegistry. Turn 1 already skips by convention; on any
-        // later turn we honour an active skip-draw predicate.
-        if (turnNumber > 1 && !SkipDrawRegistry.ShouldSkipDraw(activePlayer))
+        // SkipDrawRegistry.
+        if (!skippedAtStart && !SkipDrawRegistry.ShouldSkipDraw(activePlayer))
         {
-            DrawCard(activePlayer);
+            await DrawStepDrawAsync(activePlayer, ct);
         }
         await PriorityRound(activePlayer, ct);
     }
@@ -494,63 +541,31 @@ public sealed class TurnDriver
         SetTurnState(PhaseStateType.PreCombatMain);
         SetPhase(StepStateType.PreCombatMain);
         // CR 714.2 — Saga lore-counter tick fires at the precombat main.
-        AdvanceSagas(activePlayer);
+        await AdvanceSagasAsync(activePlayer).ConfigureAwait(false);
         await PriorityRound(activePlayer, ct);
     }
 
     /// <summary>
-    /// Full combat phase (CR 506-511): BeginningOfCombat priority → DeclareAttackers →
-    /// additional-combats drain loop → EndOfCombat.
-    /// Preserves: additional combat queue drain, per-combat EndOfCombat step.
+    /// The turn's combat phase (CR 506-511) and every additional combat phase
+    /// granted during it.
     /// </summary>
     private async Task RunCombatPhaseAsync(Player activePlayer, Player defender, CancellationToken ct)
     {
-        // Combat (CR 506-511).
-        SetTurnState(PhaseStateType.Combat);
-        // CR 508.1 — reset the per-combat attacker tally so current-combat X
-        // effects (Raffine, Scheming Seer) count THIS combat's attackers, not
-        // the turn sum (matters on extra-combat turns).
-        TurnState.BeginCombat();
-        SetPhase(StepStateType.BeginningOfCombat);
-        await PriorityRound(activePlayer, ct);
-
-        // CR 104.1 / 104.2a — a beginning-of-combat window can end the game
-        // (instant-speed burn). Don't declare attackers in a finished game.
-        if (GameIsOver()) return;
-
-        SetPhase(StepStateType.DeclareAttackers);
-        await RunCombat(activePlayer, defender, ct);
-
-        // CR 104.1 / 104.2a — combat damage is the most common game-ender.
-        // Skip the additional-combat drain + end-of-combat step machinery
-        // when the defender (or attacker, via Eidolon-style triggers) has
-        // lost; GameDriver finalizes the result from the survivor count.
+        await RunOneCombatPhaseAsync(activePlayer, defender, ct);
+        // CR 104.1 / 104.2a — combat is the most common game-ender;
+        // GameDriver finalizes the result from the survivor count.
         if (GameIsOver()) return;
 
         // CR 506.4 / CR 505.1b — additional combat phases drain the queue.
-        // Each grant re-enters the full combat sequence; grants created by
-        // "additional combat phase followed by an additional main phase"
-        // effects (Relentless Assault, World at War) ALSO insert an extra
-        // postcombat main phase before the next grant / the turn's real
-        // postcombat main. Combat-only grants (Combat Celebrant, Fear of
-        // Missing Out) do not.
+        // Each grant is a full combat phase; grants created by "additional
+        // combat phase followed by an additional main phase" effects
+        // (Relentless Assault, World at War) ALSO insert an extra postcombat
+        // main phase before the next grant / the turn's real postcombat main.
+        // Combat-only grants (Combat Celebrant, Fear of Missing Out) do not.
         while (_additionalCombats.TryConsume(out var followedByMainPhase))
         {
-            SetTurnState(PhaseStateType.Combat);
-            // CR 508.1 — reset the per-combat attacker tally for THIS extra
-            // combat so current-combat X effects don't carry over the prior
-            // combat's attackers.
-            TurnState.BeginCombat();
-            SetPhase(StepStateType.BeginningOfCombat);
-            await PriorityRound(activePlayer, ct);
-            if (GameIsOver()) return; // CR 104.1 — same halt as the first combat
-            SetPhase(StepStateType.DeclareAttackers);
-            await RunCombat(activePlayer, defender, ct);
-            if (GameIsOver()) return; // CR 104.1 — extra combat ended the game
-
-            // CR 511 — every combat phase has its own end-of-combat step, so
-            // "until end of combat" durations expire per extra combat too.
-            SetPhase(StepStateType.EndOfCombat);
+            await RunOneCombatPhaseAsync(activePlayer, defender, ct);
+            if (GameIsOver()) return;
 
             if (followedByMainPhase)
             {
@@ -561,29 +576,64 @@ public sealed class TurnDriver
                 SetTurnState(PhaseStateType.PostCombatMain);
                 SetPhase(StepStateType.PostCombatMain);
                 await PriorityRound(activePlayer, ct);
+                if (GameIsOver()) return;
             }
         }
         // Per-turn reset so the queue doesn't bleed into the next turn.
         _additionalCombats.Reset();
+    }
 
-        // CR 511 — end of combat step. Emit the step event so "until end of
-        // combat" durations (e.g. Firebending mana) can expire before the
-        // postcombat main begins.
+    /// <summary>
+    /// One combat phase (CR 506.1): beginning of combat, declare attackers,
+    /// (declare blockers, combat damage,) end of combat. Stops where the game
+    /// ends (CR 104.1).
+    /// </summary>
+    private async Task RunOneCombatPhaseAsync(Player activePlayer, Player defender, CancellationToken ct)
+    {
+        SetTurnState(PhaseStateType.Combat);
+        // CR 508.1 — reset the per-combat attacker tally so current-combat X
+        // effects (Raffine, Scheming Seer) count THIS combat's attackers, not
+        // the turn sum (matters on extra-combat turns).
+        TurnState.BeginCombat();
+        SetPhase(StepStateType.BeginningOfCombat);
+        await PriorityRound(activePlayer, ct);
+
+        // A beginning-of-combat window can end the game (instant-speed burn).
+        if (GameIsOver()) return;
+
+        SetPhase(StepStateType.DeclareAttackers);
+        await RunCombat(activePlayer, defender, ct);
+        if (GameIsOver()) return;
+
+        // CR 511 — every combat phase has its own end of combat step, so "at"
+        // and "until end of combat" happen in the combat that made them, with
+        // an additional one still to come.
+        await RunEndOfCombatStepAsync(activePlayer, ct);
+    }
+
+    /// <summary>
+    /// CR 511.1-2 — the end of combat step. "At end of combat" abilities
+    /// (#4431: "exile that token at end of combat") trigger as it begins and go
+    /// on the stack here. With nothing waiting, no priority round is run.
+    /// </summary>
+    private async Task RunEndOfCombatStepAsync(Player activePlayer, CancellationToken ct)
+    {
         SetPhase(StepStateType.EndOfCombat);
+        if (_triggerManager.PendingCount > 0 && !GameIsOver()) await PriorityRound(activePlayer, ct);
+        // CR 511.3 — as the step ends, every creature is removed from combat.
+        Majik.Core.Combat.CombatMembershipRegistryProvider.Current.Clear();
     }
 
     /// <summary>
     /// Sim-only (root block search): enter combat PAST the declaration with a
     /// rebound attack plan. The declaration half already ran LIVE before the
     /// clone (attackers tapped, CR 508.1f triggers fired, the declare-attackers
-    /// priority round completed), so this method must not re-publish
-    /// BeginningOfCombat/DeclareAttackers step events or re-run that half —
-    /// it assigns the backing phase fields directly instead of
+    /// priority round completed, the declare blockers step entered), so this
+    /// method must not re-publish those step events or re-run that half — it
+    /// assigns the backing phase fields directly instead of
     /// <see cref="SetTurnState"/>/<see cref="SetPhase"/> (which publish), then
     /// hands the plan to <see cref="CombatFlow.RunCombatFromBlocksAsync"/> with
-    /// the SAME grantStepPriority lambda <see cref="RunCombat"/> uses (the
-    /// DeclareBlockers transition inside it is a real, not-yet-happened step
-    /// and fires normally).
+    /// the same priority and step callbacks <see cref="RunCombat"/> uses.
     /// No additional-combat drain: extra-combat grants belong to the live
     /// game's queue, not the resumed clone.
     /// </summary>
@@ -592,35 +642,23 @@ public sealed class TurnDriver
     {
         // SetTurnState/SetPhase field writes WITHOUT their event publications:
         // the live game already emitted PhaseStateChangedEvent(Combat) and the
-        // BeginningOfCombat/DeclareAttackers StepStartedEvents before the clone.
+        // StepStartedEvents up to declare blockers (CR 509.1) before the clone.
         _currentTurnState = PhaseStateType.Combat;
-        _currentPhase = StepStateType.DeclareAttackers;
+        _currentPhase = StepStateType.DeclareBlockers;
+        _stepInProgress = true;
 
         var plan = combatResume.Rebind(_players);
         if (plan is null) return; // no attacker survived the clone — combat fizzles
 
-        var eligibleBlockers = defender.Zones.Battlefield.GetCards()
-            .OfType<Creature>()
-            .Where(c => !c.IsTapped && !CannotBlock(c))
-            .ToList();
-
         var ctx = new GameContext(
-            activePlayer, _players, activePlayer, _currentTurnNumber, _currentPhase, _stack);
+            activePlayer, _players, activePlayer, _currentTurnNumber, _currentPhase, _stack) { RefusesUnimplementedCards = true };
 
         await _combatFlow.RunCombatFromBlocksAsync(
-            activePlayer, defender, _agents[defender], plan, eligibleBlockers, ctx, ct,
-            // CR 509.4 — same in-step priority machinery RunCombat supplies;
-            // only the DeclareBlockers transition (a real, not-yet-happened
-            // step on this resume) actually changes the phase here.
-            grantStepPriority: (step, roundCt) =>
-            {
-                if (_currentPhase != step)
-                {
-                    SetPhase(step);
-                }
-                return PriorityRound(activePlayer, roundCt);
-            },
-            attackerAgent: _agents[activePlayer]);
+            activePlayer, defender, _agents[defender], plan, ctx, ct,
+            // CR 509.4 — same in-step priority machinery RunCombat supplies.
+            grantStepPriority: (_, roundCt) => PriorityRound(activePlayer, roundCt),
+            attackerAgent: _agents[activePlayer],
+            enterStep: EnterStep);
 
         if (GameIsOver()) return;
 
@@ -628,8 +666,8 @@ public sealed class TurnDriver
         await PriorityRound(activePlayer, ct);
         if (GameIsOver()) return;
 
-        // CR 511 — end of combat step (mirrors RunCombatPhaseAsync's tail).
-        SetPhase(StepStateType.EndOfCombat);
+        // CR 511 — end of combat step (mirrors RunOneCombatPhaseAsync's tail).
+        await RunEndOfCombatStepAsync(activePlayer, ct);
     }
 
     /// <summary>
@@ -655,6 +693,7 @@ public sealed class TurnDriver
         await PriorityRound(activePlayer, ct);
 
         await RunCleanupStepsAsync(activePlayer, ct);
+        EndStep(); // the turn's last step ends with the turn
 
         // CR 502.2 / 730.2 — remember this turn's active player so the NEXT
         // turn's untap-step day/night check can read how many spells they
@@ -717,12 +756,50 @@ public sealed class TurnDriver
 
     private void SetPhase(StepStateType phase)
     {
+        EndStep();
         _currentPhase = phase;
+        _stepInProgress = true;
         // CR 500 — emit StepStartedEvent so binders for "at the beginning
         // of your upkeep / end step / draw step" triggers can fire.
         if (_activePlayerForStepEvents != null)
         {
             _eventBus?.Publish(new Majik.Core.Events.StepStartedEvent(phase, _activePlayerForStepEvents));
+        }
+    }
+
+    /// <summary>
+    /// CR 500.4, 106.4 — the step or phase in progress ends: unused mana empties
+    /// from every pool, except mana that lasts longer
+    /// (<see cref="Majik.Core.Mana.ManaDuration"/>). The one place the turn
+    /// structure empties pools: every step and every main phase is entered
+    /// through <see cref="SetPhase"/>, which ends the one before.
+    /// </summary>
+    private void EndStep()
+    {
+        if (!_stepInProgress) return;
+        _stepInProgress = false;
+
+        var ending = _currentPhase switch
+        {
+            // The combat phase ends with it (CR 511.2).
+            StepStateType.EndOfCombat => Majik.Core.Mana.ManaDuration.Combat,
+            // "Until end of turn" has ended (CR 514.2).
+            StepStateType.Cleanup => Majik.Core.Mana.ManaDuration.Turn,
+            _ => Majik.Core.Mana.ManaDuration.Step,
+        };
+        foreach (var p in _players)
+        {
+            p.EmptyManaPool(ending);
+        }
+    }
+
+    /// <summary>Enter a step combat reaches, unless already in it (SetPhase
+    /// re-emits StepStartedEvent).</summary>
+    private void EnterStep(StepStateType step)
+    {
+        if (_currentPhase != step)
+        {
+            SetPhase(step);
         }
     }
 
@@ -769,25 +846,11 @@ public sealed class TurnDriver
 
         foreach (var card in permanents)
         {
-            if (card.IsTapped
-                && !Majik.Core.Effects.UntapStepRestrictions.ShouldSkipUntap(card, active)
+            if (!Majik.Core.Effects.UntapStepRestrictions.ShouldSkipUntap(card, active)
                 && !blockedByCap.Contains(card))
             {
-                // CR 122.1g — stun counters replace untapping. If a permanent
-                // with a stun counter on it would become untapped, instead
-                // remove a stun counter from it (it stays tapped). One untap
-                // consumes exactly one stun counter; a permanent with multiple
-                // stun counters needs that many untap steps to clear them. The
-                // counter mutation is the observable surface (the permanent's
-                // CounterCollection); no untap event fires.
-                if (card.Counters.Count(Majik.Core.Counters.CounterType.Stun) > 0)
-                {
-                    card.Counters.Remove(Majik.Core.Counters.CounterType.Stun, 1);
-                }
-                else
-                {
-                    card.Untap();
-                }
+                // CR 502.3 — stun counters are applied by the funnel (CR 122.1d).
+                Majik.Core.Primitives.Fx.Untap(card);
             }
             // CR 502 — clears summoning sickness, loyalty-once-per-turn,
             // and any other turn-scoped per-permanent flags. Always runs,
@@ -795,43 +858,52 @@ public sealed class TurnDriver
             card.ResetTurnState();
         }
 
-        // CR 502.1 + the printed static — "untap this permanent during each
+        // CR 502.3 + the printed static — "untap this permanent during each
         // OTHER player's untap step" (Endbringer). Permanents controlled by
         // a non-active player that carry the extra-untap rider also untap
         // now. Their ResetTurnState is NOT run here (that belongs to their
-        // own controller's turn-beginning); only the untap fires. Stun
-        // counters still replace the untap (CR 122.1g) as in the main pass.
+        // own controller's turn-beginning); only the untap fires.
         foreach (var extra in Majik.Core.Effects.UntapStepRestrictions
                      .ExtraUntapsDuring(active))
         {
-            if (extra.Counters.Count(Majik.Core.Counters.CounterType.Stun) > 0)
-            {
-                extra.Counters.Remove(Majik.Core.Counters.CounterType.Stun, 1);
-            }
-            else
-            {
-                extra.Untap();
-            }
+            Majik.Core.Primitives.Fx.Untap(extra);
         }
     }
 
-    private void AdvanceSagas(Player active)
+    private async Task AdvanceSagasAsync(Player active)
     {
         // CR 714.2 / 714.2b — at the precombat main, each Saga its controller
         // controls adds a lore counter and triggers the matching chapter
         // ability. When the Saga was bound with a live TriggerManager (the
-        // production path), AdvanceAndChapter ENQUEUES the chapter ability as a
+        // production path), AdvanceAndChapterAsync ENQUEUES the chapter ability as a
         // triggered ability rather than resolving it in-line; the PreCombatMain
         // PriorityRound that runs immediately after this call drains it onto the
         // stack (CR 603.3), so an opponent gets a priority window to respond
         // before the chapter resolves (e.g. before a transforming Saga's
-        // chapter III flips). Sagas bound without a TriggerManager fall back to
-        // synchronous chapter resolution.
+        // chapter III flips). Sagas bound without a TriggerManager resolve the
+        // chapter in-line.
         foreach (var perm in active.Zones.Battlefield.GetCards()
                      .OfType<Permanent>().ToList())
         {
-            perm.SagaState?.AdvanceAndChapter();
+            if (perm.SagaState is { } saga) await saga.AdvanceAndChapterAsync().ConfigureAwait(false);
         }
+    }
+
+    /// <summary>
+    /// CR 504.1, 614.1a — the draw step's draw is a draw like any other: the
+    /// game's replacement effects apply to it (dredge, CR 702.52a; Laboratory
+    /// Maniac), with the player's agent answering a replacement that asks
+    /// (#4006). Without a bus or an agent (a bare driver), the plain draw.
+    /// </summary>
+    private async Task DrawStepDrawAsync(Player player, CancellationToken ct)
+    {
+        if (player.Replacements is null || !_agents.TryGetValue(player, out var agent))
+        {
+            DrawCard(player);
+            return;
+        }
+        var ctx = new GameContext(player, _players, player, _currentTurnNumber, _currentPhase, _stack);
+        await Fx.DrawCardsAsync(player, 1, ResolutionContext.For(player, agent, ctx, chosenTargets: null, ct));
     }
 
     private void DrawCard(Player player)
@@ -879,7 +951,13 @@ public sealed class TurnDriver
             if (card.Zone != Majik.Core.Zones.ZoneType.Exile || GameIsOver()) continue;
             var def = _spellDefResolver?.Invoke(card, activePlayer, _stack)
                 ?? Majik.Core.Game.SpellDefinition.Vanilla(_ => Array.Empty<Majik.Core.Abilities.IEffect>());
-            var ctx = new GameContext(activePlayer, _players, activePlayer, _currentTurnNumber, _currentPhase, _stack);
+            // #4156 — a card the engine does not implement is not cast, by any
+            // way to cast it: it stays exiled.
+            if (!Majik.Core.CardData.CardImplementation.IsFacePlayable(card, backFace: false, out _)) continue;
+            var ctx = new GameContext(activePlayer, _players, activePlayer, _currentTurnNumber, _currentPhase, _stack)
+            {
+                RefusesUnimplementedCards = true,
+            };
             // CR 702.62a — "you MAY cast it without paying its mana cost. If
             // you don't, it remains exiled."
             var cast = await agent.ChooseAsync(ctx, new Majik.Core.Players.Agents.ChoiceRequest(
@@ -916,7 +994,45 @@ public sealed class TurnDriver
         }
     }
 
-    private async Task PriorityRound(Player activePlayer, CancellationToken ct)
+    private async Task PriorityRound(Player activePlayer, CancellationToken ct) =>
+        await CreatePriorityLoop(ct).RunUntilRoundEndsAsync(activePlayer, ct);
+
+    // ── One step, one action at a time (GameDriver's SetPosition, ActAsync,
+    //    PriorityRoundAsync): a turn taken apart, not a second rules path ──
+
+    /// <summary>Make it <paramref name="activePlayer"/>'s turn
+    /// <paramref name="turnNumber"/>, in <paramref name="step"/>, announcing
+    /// nothing: a starting position, as <see cref="Game.Place"/> is for cards.</summary>
+    internal void SetPosition(Player activePlayer, int turnNumber, StepStateType step)
+    {
+        _currentTurnNumber = turnNumber;
+        _activePlayerForStepEvents = activePlayer;
+        _currentPhase = step;
+        _stepInProgress = true;
+        Majik.Core.Rules.CastingRestrictions.SetActivePlayer(activePlayer);
+        // The layers' "during your turn" reads whose turn it is.
+        if (_continuousEffects is not null) _continuousEffects.ActivePlayer = activePlayer;
+    }
+
+    /// <summary>The step in progress ends and <paramref name="step"/> begins,
+    /// as the turn does it (CR 500.4, 500.6); no turn-based action.</summary>
+    internal void BeginStep(StepStateType step) => SetPhase(step);
+
+    /// <summary>A priority round in the current step (CR 117).</summary>
+    internal Task PriorityRoundAsync(CancellationToken ct) =>
+        PriorityRound(_activePlayerForStepEvents!, ct);
+
+    /// <summary>The context a priority round gives <paramref name="self"/> in the current step.</summary>
+    internal GameContext ContextFor(Player self) =>
+        CreatePriorityLoop(CancellationToken.None).MakeContext(self, _activePlayerForStepEvents!);
+
+    /// <summary>One action by <paramref name="actor"/> with priority in the
+    /// current step, through the dispatchers every priority round uses.</summary>
+    internal Task<bool> ActAsync(Player actor, PriorityAction action, CancellationToken ct) =>
+        CreatePriorityLoop(ct).ActAsync(_activePlayerForStepEvents!, actor, action, ct);
+
+    /// <summary>The priority loop of this turn: its dispatchers and the turn's trackers.</summary>
+    private PriorityLoop CreatePriorityLoop(CancellationToken ct)
     {
         // Use the canonical bus if injected so SpellCastEvent reaches the
         // same subscribers as zone/stack/SBA events. Fallback: local bus
@@ -968,6 +1084,8 @@ public sealed class TurnDriver
                         payment = autoPayment;
                     }
                 }
+                await Majik.Core.Costs.ActivationMana.ChooseSacrificesAsync(
+                    actor, cost, payment, spend, manaResolver, _agents[actor], ctx, ct);
                 // spentOn: null pays with the spend context None (not a spell).
                 if (!manaResolver.Pay(actor, cost, payment, spentOn: null, spendAsAnyColor: false, out _, out _))
                 {
@@ -980,22 +1098,26 @@ public sealed class TurnDriver
             return true;
         }
 
+        // CR 601.2 / 732.1 — every way out of a cast that did not happen
+        // (cancelled at any of the questions below, refused, unpayable) leaves
+        // the card as it was: the same object, front face, in the same place.
         async Task<bool> DispatchCast(Player actor, PriorityAction.CastSpell cast, GameContext ctx)
         {
-            static void RotateHand(ICard card, string reason)
+            var checkpoint = CastCheckpoint.Of(cast.Card);
+            var committed = false;
+            try
             {
-                // Bot's per-turn failed-cards memo handles the "don't re-
-                // propose" side; this rotation is now a vestigial nudge.
-                // Kept because some agents may not memo failures, and the
-                // rotation also helps the bot iterate through alternatives
-                // by changing hand order between sweeps.
-                if (card.Owner != null && card.Zone == Majik.Core.Zones.ZoneType.Hand)
-                {
-                    card.Owner.Zones.Hand.RemoveCard(card);
-                    card.Owner.Zones.Hand.AddCard(card);
-                }
+                return committed = await ProposeCast(actor, cast, ctx, checkpoint);
             }
+            finally
+            {
+                if (!committed) checkpoint.Reverse();
+            }
+        }
 
+        async Task<bool> ProposeCast(
+            Player actor, PriorityAction.CastSpell cast, GameContext ctx, CastCheckpoint checkpoint)
+        {
             // CR 712.3 / 712.4 — Modal Double-Faced Card: real cast-either-face
             // (deferral #3). When the card in hand carries a castable back-face
             // descriptor, prompt the controller to choose which face to cast.
@@ -1020,6 +1142,13 @@ public sealed class TurnDriver
                 };
                 if (chosenFace != null)
                 {
+                    // #4156 — the back face a modal double-faced card is cast
+                    // or played as is judged as its own face (CR 712.3).
+                    if (ctx.RefusesUnimplementedCards
+                        && !Majik.Core.CardData.CardImplementation.IsFacePlayable(castCard, backFace: true, out var backNotPlayable))
+                    {
+                        throw new InvalidOperationException(backNotPlayable);
+                    }
                     if (chosenFace.IsLand)
                     {
                         // CR 305 / 712.3 — back land face: play, no stack.
@@ -1039,8 +1168,16 @@ public sealed class TurnDriver
                             effects: _continuousEffects);
                     }
 
-                    // CR 712.3 — back spell face: swap the cast object to a
-                    // freshly-built back-face spell, with its own cost / def.
+                    // CR 601.3e — a face an effect says can't be cast is
+                    // refused before the card in hand is swapped for it.
+                    if (Majik.Core.Rules.ActionValidator.WhyCantBeginToCast(castCard, actor, chosenFace.SpellFace(actor)) is { } whyBack)
+                    {
+                        _agents[actor].NotifyActionReversed(whyBack);
+                        return false;
+                    }
+
+                    // CR 712.3 — back spell face: cast an object built for
+                    // that face, with its own cost / def.
                     var backCard = chosenFace.BuildCard(actor, _replacements);
                     backCard.SetOwner(actor);
                     if (backCard is Majik.Core.Cards.Card backConcrete)
@@ -1058,15 +1195,10 @@ public sealed class TurnDriver
                     {
                         backPermanent.ActiveEffects = _continuousEffects;
                     }
-                    // Replace the front card in hand with the back-face card so
-                    // the Hand → Stack move in SpellCastFlow finds it there.
-                    if (castCard.Zone == Majik.Core.Zones.ZoneType.Hand
-                        && castCard.Owner != null)
-                    {
-                        castCard.Owner.Zones.Hand.RemoveCard(castCard);
-                    }
-                    backCard.SetZone(Majik.Core.Zones.ZoneType.Hand);
-                    actor.Zones.Hand.AddCard(backCard);
+                    // It takes the card's place in hand, where the Hand → Stack
+                    // move in SpellCastFlow finds it (CR 712.8a: elsewhere it
+                    // is the double-faced card again).
+                    checkpoint.StandIn((Majik.Core.Cards.Card)backCard);
                     castCard = backCard;
                     def = chosenFace.BuildDefinition(actor, raw => raw, _stack, _zoneService);
                     // CR 712.8 — the cost is computed for the back face cast,
@@ -1093,11 +1225,20 @@ public sealed class TurnDriver
                 // check, so it is reported (once per card name per game)
                 // rather than silently dropped.
                 if (_spellDefResolver != null) ReportUnsupportedSpellOnce(castCard);
-                RotateHand(castCard, "no SpellDef for instant/sorcery");
                 return false; // not committed: no definition, card stays in hand
             }
             def = resolved
                 ?? Majik.Core.Game.SpellDefinition.Vanilla(_ => Array.Empty<Majik.Core.Abilities.IEffect>());
+
+            // CR 601.3 — a cast an effect forbids is refused before any choice
+            // or mana prompt; suspend needs a castable card too (CR 702.62a).
+            // One an X still to be announced could allow goes on (CR 601.3a).
+            if (Majik.Core.Rules.ActionValidator.WhyCantBeginToCast(
+                    castCard, actor, Majik.Core.Costs.CastFaces.For(castCard, cast.AlternativeCost), cast.AlternativeCost) is { } why)
+            {
+                _agents[actor].NotifyActionReversed(why);
+                return false;
+            }
 
             // CR 702.62a / 116.2f — suspending a card is a special action, not
             // a cast: pay the suspend cost and exile it with its time counters.
@@ -1124,6 +1265,23 @@ public sealed class TurnDriver
             // mana cost, so increases, reductions and minimums apply to it
             // too (issue 3779). The offer (CastOptions) uses the same call.
             // CR 601.2f — a printed "or pay {N}" cost paid with mana is in the total (#4014).
+            // CR 601.2b — an "or" cost ("sacrifice a creature or discard a
+            // card", "discard a card or pay {5}") is announced now: which option
+            // is paid, before the total cost (a chosen mana option joins it).
+            // Nothing is moved or paid yet, so Cancel is a no-op like the X
+            // announcement below.
+            // A mana option is offered only when the total cost with it can be
+            // paid now (the same check that decides whether a spell can be cast).
+            var optionResolver = new Majik.Core.Costs.ManaPaymentResolver(_continuousEffects, _eventBus);
+            await Majik.Core.Game.SacrificeCostPrompt.ChooseCostOptionsAsync(
+                (cast.AdditionalCosts ?? Array.Empty<Majik.Core.Costs.IAdditionalCost>())
+                    .Concat(def.AdditionalCosts ?? Array.Empty<Majik.Core.Costs.IAdditionalCost>()),
+                actor, castCard, _agents[actor], ctx, reask: true,
+                () => optionResolver.CanPayWithAnySource(actor,
+                    Majik.Core.Costs.CostReduction.TotalCost(castCard, actor, _players, cast.AlternativeCost,
+                        Majik.Core.Costs.PrintedCostMana.With(cast.AdditionalCosts, def.AdditionalCosts), castFace),
+                    Majik.Core.Mana.ManaSpendContext.ForProspectiveCast(castCard, actor)),
+                ct);
             var costsForTotal = Majik.Core.Costs.PrintedCostMana.With(cast.AdditionalCosts, def.AdditionalCosts);
             var cost = Majik.Core.Costs.CostReduction.TotalCost(
                 castCard, actor, _players, cast.AlternativeCost, costsForTotal, castFace);
@@ -1146,6 +1304,15 @@ public sealed class TurnDriver
                 // paid yet) propagates to PriorityLoop, which treats it as a
                 // no-op and asks the same player again.
                 chosenX = await _agents[actor].ChooseXAsync(ctx, castCard, ct);
+            }
+
+            // CR 601.2e — the X just announced can make the spell one an effect
+            // forbids: refused before the mana prompt.
+            if (Majik.Core.Rules.ActionValidator.WhyCantCast(
+                    castCard, actor, Majik.Core.Costs.CastFaces.For(castCard, cast.AlternativeCost), chosenX ?? 0) is { } whyWithX)
+            {
+                _agents[actor].NotifyActionReversed(whyWithX);
+                return false;
             }
 
             // CR 107.3 / 601.2f — each {X} symbol of the cost is paid with X
@@ -1249,6 +1416,11 @@ public sealed class TurnDriver
                     payment = autoPayment;
                 }
             }
+            // CR 601.2h / 602.2b — a named source whose mana ability sacrifices a
+            // permanent (Phyrexian Tower): the caster chooses which first.
+            await Majik.Core.Costs.ActivationMana.ChooseSacrificesAsync(
+                actor, payableCost, payment, Majik.Core.Mana.ManaSpendContext.ForProspectiveCast(castCard, actor),
+                manaResolver, _agents[actor], ctx, ct);
             // CR 601.2c / 601.2h / CR 732.1 — the mana payment is executed
             // INSIDE the cast flow, at the 601.2h step, i.e. AFTER target
             // collection (601.2c). If the cast becomes illegal before then
@@ -1341,7 +1513,6 @@ public sealed class TurnDriver
             }
             catch (InvalidOperationException ex)
             {
-                RotateHand(castCard, $"CastAsync threw: {ex.Message}");
                 // CR 732.1 — the engine reversed the cast; tell the player why.
                 _agents[actor].NotifyActionReversed(ex.Message);
                 return false; // not committed: CastAsync threw
@@ -1357,6 +1528,13 @@ public sealed class TurnDriver
         async Task<bool> CastWithoutPayingManaCost(
             Player actor, ICard card, GameContext ctx, CancellationToken ct)
         {
+            // #4156 — the effect skips a card the engine does not implement:
+            // it is not cast, and stays where the effect left it.
+            if (ctx.RefusesUnimplementedCards
+                && !Majik.Core.CardData.CardImplementation.IsFacePlayable(card, backFace: false, out _))
+            {
+                return false;
+            }
             var resolved = _spellDefResolver?.Invoke(card, actor, _stack);
             var isPermanent = card.HasType(Majik.Core.Cards.Types.CardType.Creature)
                 || card.HasType(Majik.Core.Cards.Types.CardType.Artifact)
@@ -1438,7 +1616,7 @@ public sealed class TurnDriver
             // cover it or a non-mana cost cannot be paid.
             if (!new Majik.Core.Costs.CostPayment().CanPayCosts(
                     actor, activate.Ability.Costs, activateSpendContext)
-                && !(Majik.Core.Costs.ActivationMana.ManaPart(activate.Ability.Costs, actor) is { } activateMana
+                && !(Majik.Core.Costs.ActivationMana.ManaPart(activate.Ability.Costs, actor, activate.Ability.Source as Majik.Core.Cards.ICard) is { } activateMana
                     && new Majik.Core.Costs.CostPayment().CanPayCosts(
                         actor, Majik.Core.Costs.ActivationMana.NonMana(activate.Ability.Costs), activateSpendContext)
                     // #3683 — a source auto-pay does not use (its cost
@@ -1450,7 +1628,7 @@ public sealed class TurnDriver
                 // #3718 — say why: a stale proposal or a cost the player's
                 // mana cannot pay (a hybrid pip needs one of its halves,
                 // CR 107.4e) is refused before anything is paid (CR 602.2b).
-                var costText = Majik.Core.Costs.ActivationMana.ManaPart(activate.Ability.Costs, actor)?.ToBraceString();
+                var costText = Majik.Core.Costs.ActivationMana.ManaPart(activate.Ability.Costs, actor, activate.Ability.Source as Majik.Core.Cards.ICard)?.ToBraceString();
                 _agents[actor].NotifyActionReversed(
                     $"Cannot activate {(activate.Ability.Source as Majik.Core.Cards.ICard)?.Name ?? "that ability"}: " +
                     (costText is null
@@ -1466,6 +1644,10 @@ public sealed class TurnDriver
             // it. v1 picks the first chosen per request — multi-target
             // requests beyond MinTargets=1 are supported but currently
             // collapsed to one wrapper per chosen object.
+            // CR 602.2b / 732.1 — until the mana step, nothing is paid: the
+            // targets and X prompts below can be cancelled (CancelCastCommand),
+            // which unwinds as CastCancelledException to PriorityLoop.
+            using var announcing = ctx.BeginActivation(actor);
             var targets = new List<Majik.Core.Targeting.ITarget>();
             if (activate.Ability is Majik.Core.Abilities.ActivatedAbility aa)
             {
@@ -1496,7 +1678,7 @@ public sealed class TurnDriver
                         aa.TargetRequests, card: null, ctx, _agents[actor], throwOnInsufficient: true,
                         ct: default, labelSource: aa.Source, verb: "activate", chooser: actor);
                 }
-                catch (InvalidOperationException ex)
+                catch (InvalidOperationException ex) when (ex is not Majik.Core.Players.Agents.CastCancelledException)
                 {
                     _agents[actor].NotifyActionReversed(ex.Message);
                     return;
@@ -1566,6 +1748,7 @@ public sealed class TurnDriver
 
             // CR 601.2g / 602.2b — pay the mana from the pool and untapped
             // sources, as for a spell (#3692). Mirrors GameFacade.DispatchActivate.
+            announcing.Dispose();
             var produced = await Majik.Core.Costs.ActivationMana.EnsureInPoolAsync(
                     actor, activate.Ability, costsToPay, _agents[actor], ctx, manaResolver)
                 ?? throw new Majik.Core.Players.Agents.CastCancelledException();
@@ -1626,6 +1809,9 @@ public sealed class TurnDriver
             // TargetRequests via the activating player's agent (same loop the
             // ActivatedAbility dispatcher uses). The chosen objects are stored
             // on the stack object so its effects read them at resolution.
+            // CR 602.2b / 732.1 — targets come before the loyalty cost is paid:
+            // cancellable (CancelCastCommand), nothing to rewind.
+            using var announcing = ctx.BeginActivation(actor);
             var targetWrappers = new List<Majik.Core.Targeting.ITarget>();
             // CR 601.2c / 602.2b — the shared pipeline: the legal pool for every
             // seat kind, each chosen target checked against it, and an activation
@@ -1638,7 +1824,7 @@ public sealed class TurnDriver
                     loyalty.TargetRequests, card: null, ctx, _agents[actor], throwOnInsufficient: true,
                     ct: default, labelSource: loyalty.Source, verb: "activate", chooser: actor);
             }
-            catch (InvalidOperationException ex)
+            catch (InvalidOperationException ex) when (ex is not Majik.Core.Players.Agents.CastCancelledException)
             {
                 _agents[actor].NotifyActionReversed(ex.Message);
                 return;
@@ -1647,6 +1833,7 @@ public sealed class TurnDriver
             {
                 if (Majik.Core.Targeting.Target.Wrap(obj) is { } wrapper) targetWrappers.Add(wrapper);
             }
+            announcing.Dispose();
             // CR 606.3/606.5 — pay the loyalty cost as the ability is put on
             // the stack (add/remove loyalty + mark once-per-turn).
             try
@@ -1671,7 +1858,10 @@ public sealed class TurnDriver
                 effects: loyalty.Effects,
                 targetRequests: loyalty.TargetRequests.Count > 0 ? loyalty.TargetRequests : null,
                 sorcerySpeed: true,
-                damageDivision: loyalty.DamageDivision);
+                damageDivision: loyalty.DamageDivision)
+            {
+                RaisedLoyaltyAsCost = loyalty.LoyaltyChange > 0,
+            };
             if (chosenTargets.Count > 0)
             {
                 stackObject.SetChosenTargets(chosenTargets);
@@ -1778,7 +1968,7 @@ public sealed class TurnDriver
             // Ballista cast with X=0) or a creature reduced to 0 toughness by a
             // noncombat effect lingered on the battlefield until the next turn
             // boundary instead of dying immediately.
-            checkStateBasedActions: () => _sba.CheckStateBasedActions(
+            checkStateBasedActions: () => _sba.CheckStateBasedActionsAsync(
                 _players,
                 _players.SelectMany(p => p.Zones.Battlefield.GetCards()).ToList()),
             spellDefinitions: _spellDefResolver == null ? null : SpellDefinitionFor,
@@ -1786,7 +1976,7 @@ public sealed class TurnDriver
             eventBus: _eventBus,
             castWithoutPayingManaCost: CastWithoutPayingManaCost);
 
-        await loop.RunUntilRoundEndsAsync(activePlayer, ct);
+        return loop;
     }
 
     // CR 601.2c — the definition the cast dispatcher would resolve for a card,
@@ -1845,11 +2035,6 @@ public sealed class TurnDriver
             // Orim's Chant).
             .Where(c => !Majik.Core.Combat.CombatDeclarationRules.ForbiddenToAttack(c, _continuousEffects))
             .ToList();
-        var eligibleBlockers = defender.Zones.Battlefield.GetCards()
-            .OfType<Permanent>()
-            .Where(c => c.IsEffectivelyCreature() && !c.IsTapped && !CannotBlock(c))
-            .ToList();
-
         // UX fast-path: if the active player has zero eligible attackers,
         // skip the DeclareAttackers prompt and the per-attacker plumbing
         // entirely. Full Control opts back into prompting (the human asked
@@ -1871,12 +2056,12 @@ public sealed class TurnDriver
         }
 
         var ctx = new GameContext(
-            attacker, _players, attacker, _currentTurnNumber, _currentPhase, _stack);
+            attacker, _players, attacker, _currentTurnNumber, _currentPhase, _stack) { RefusesUnimplementedCards = true };
 
         await _combatFlow.RunCombatAsync(
             attacker, defender,
             _agents[attacker], _agents[defender],
-            eligibleAttackers, eligibleBlockers, ctx, ct,
+            eligibleAttackers, ctx, ct,
             // CR 508.4 / 509.4 — grant priority WITHIN the declare-attackers and
             // declare-blockers steps. CombatFlow invokes this after attackers
             // (then blockers) are declared and their "attacks"/"blocks" triggers
@@ -1886,30 +2071,14 @@ public sealed class TurnDriver
             // lets both players respond — BEFORE combat moves on. Without this,
             // attack/block triggers (Goblin Guide and every "whenever ~ attacks/
             // blocks/becomes blocked" ability) only resolved after combat damage.
-            grantStepPriority: (step, roundCt) =>
-            {
-                // Advance to the proper combat step (DeclareAttackers is already
-                // current from the caller; DeclareBlockers is a real transition)
-                // so step-aware triggers + clients see the correct step before
-                // this step's priority round. SetPhase re-emits StepStartedEvent,
-                // so only fire it on an ACTUAL step change to avoid double-firing
-                // "at the beginning of declare attackers" triggers.
-                if (_currentPhase != step)
-                {
-                    SetPhase(step);
-                }
-                return PriorityRound(attacker, roundCt);
-            });
+            grantStepPriority: (_, roundCt) => PriorityRound(attacker, roundCt),
+            // CR 509.1 / 510.1 — the declare-blockers and combat damage steps
+            // begin before their turn-based actions.
+            enterStep: EnterStep);
 
         // Priority round after combat damage (CR 510.4 — players get priority).
         await PriorityRound(attacker, ct);
     }
-
-    /// <summary>CR 509.1a — a creature under a "can't block" restriction this
-    /// turn (Falter, "creatures without flying can't block this turn") is
-    /// not offered as a blocker.</summary>
-    private bool CannotBlock(Permanent permanent) =>
-        _continuousEffects?.HasRestriction(permanent, Majik.Core.Effects.CombatRestriction.CannotBlock) == true;
 
     /// <summary>
     /// CR 514 — the cleanup step. Its turn-based actions (CR 514.1 discard to
@@ -1932,9 +2101,9 @@ public sealed class TurnDriver
             Cleanup(activePlayer);
             if (GameIsOver()) return;
 
-            var performed = _sba.CheckStateBasedActions(
+            var performed = await _sba.CheckStateBasedActionsAsync(
                 _players,
-                _players.SelectMany(p => p.Zones.Battlefield.GetCards()).ToList());
+                _players.SelectMany(p => p.Zones.Battlefield.GetCards()).ToList()).ConfigureAwait(false);
             if (GameIsOver()) return;
             if (!performed && _triggerManager.PendingCount == 0) return;
 
@@ -1963,7 +2132,7 @@ public sealed class TurnDriver
         var chosen = new List<ICard>();
         if (_agents.TryGetValue(active, out var agent))
         {
-            var ctx = new GameContext(active, _players, active, _currentTurnNumber, _currentPhase, _stack);
+            var ctx = new GameContext(active, _players, active, _currentTurnNumber, _currentPhase, _stack) { RefusesUnimplementedCards = true };
             var request = new ChoiceRequest(
                 ChoiceKind.PickN,
                 $"Discard {excess} card{(excess == 1 ? "" : "s")} (maximum hand size {max})",
@@ -1997,9 +2166,11 @@ public sealed class TurnDriver
         //    once.
         foreach (var permanent in _players.SelectMany(p => p.Zones.Battlefield.GetCards().OfType<Permanent>()))
         {
+            // CR 514.2 — damage is removed from every permanent, a creature
+            // by class or only while crewed or animated.
+            permanent.ClearMarkedDamage();
             if (permanent is Creature creature)
             {
-                creature.ClearDamage();
                 // CR 514.2 — "attack as though it didn't have defender this
                 // turn" grants (Nivix Cyclops) expire at cleanup.
                 creature.CanAttackAsThoughItDidntHaveDefenderThisTurn = false;
@@ -2010,14 +2181,12 @@ public sealed class TurnDriver
             permanent.ClearRegenerationShields();
         }
 
-        // 3. Empty mana pools.
-        foreach (var p in _players)
-        {
-            p.EmptyManaPool();
-        }
+        // 3. Mana pools empty as the step ends (CR 500.4, EndStep).
 
         // 4. "Until end of turn" continuous effects expire (CR 514.2).
         _continuousEffects?.ExpireEndOfTurn();
+        // #4415 — and "this turn" casting restrictions (Orim's Chant).
+        Majik.Core.Rules.CastingRestrictions.EndTurn();
 
         // 5. Per-turn replacement shields (Fog, "prevent next N damage")
         // expire alongside the continuous-effect layer.

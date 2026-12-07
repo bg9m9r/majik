@@ -190,8 +190,8 @@ public class TurnDriverCastManaRefundTests
         alice.Zones.Hand.GetCards().Should().Contain(bolt,
             "the spell returns to the zone it came from (CR 732.1)");
         stack.Count.Should().Be(0);
-        // Pools are swept at cleanup, so assert the snapshot the agent took
-        // at its first priority window AFTER the failed cast (same turn).
+        // Assert the snapshot the agent took at its first priority window
+        // AFTER the failed cast (same turn).
         aliceAgent.PoolAfterCastAttempt.Should().NotBeNull();
         aliceAgent.PoolAfterCastAttempt!.Red.Should().Be(1,
             "payments already made are canceled (CR 732.1) — the floating " +
@@ -374,8 +374,7 @@ public class TurnDriverCastManaRefundTests
         private bool _floated;
 
         /// <summary>Pool snapshot taken at the first priority window AFTER
-        /// the cast was proposed — i.e. after the dispatch failed. Pools are
-        /// swept at cleanup, so this is the observable refund surface.</summary>
+        /// the cast was proposed — i.e. after the dispatch failed.</summary>
         public Majik.Core.ValueObjects.ManaPool? PoolAfterCastAttempt { get; private set; }
 
         public PoolFloatingMainPhaseCastAgent(ScriptedAgent inner, ICard card, Player self)
@@ -394,7 +393,10 @@ public class TurnDriverCastManaRefundTests
             var action = await _innerCastAgent.ChoosePriorityActionAsync(ctx, ct);
             if (!_floated && action is PriorityAction.CastSpell)
             {
-                _self.AddManaToPool(Majik.Core.ValueObjects.ManaCost.Parse("{R}"));
+                // A rejected proposal counts as a pass, so the next window is in a
+                // later step: the mana is made to last, to see what the rewind left.
+                _self.AddManaToPool(Majik.Core.ValueObjects.ManaCost.Parse("{R}"),
+                    lasts: Majik.Core.Mana.ManaDuration.Turn);
                 _floated = true;
             }
             return action;

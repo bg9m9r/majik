@@ -7,6 +7,7 @@ using Majik.Core.Players;
 using Majik.Core.Simulation;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Bot.Tests.Search;
 
@@ -40,26 +41,27 @@ public class DeterminizationAugmentTests
     /// </summary>
     private static (Player alice, Player bob) BuildOppWithRevealed(string revealed)
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
+        var game = new TestGame();
+        var alice = game.Alice;
+        var bob = game.Bob;
 
         // alice HAND (known): 3 cards.
         foreach (var n in new[] { "Mountain", "Lightning Bolt", "Goblin Guide" })
-            alice.Zones.Hand.AddCard(Build(n, alice));
+            game.Place(alice, Build(n, alice), ZoneType.Hand);
         // alice LIBRARY (order hidden): a handful.
         foreach (var n in new[] { "Mountain", "Mountain", "Lightning Bolt", "Goblin Guide" })
-            alice.Zones.GetZone(ZoneType.Library).AddCard(Build(n, alice));
+            game.Place(alice, Build(n, alice), ZoneType.Library);
 
         // bob HAND (hidden): 4 placeholder cards — the sampler clears + refills.
         for (var i = 0; i < 4; i++)
-            bob.Zones.Hand.AddCard(Build("Mountain", bob));
+            game.Place(bob, Build("Mountain", bob), ZoneType.Hand);
         // bob LIBRARY (hidden): 6 placeholder cards.
         for (var i = 0; i < 6; i++)
-            bob.Zones.GetZone(ZoneType.Library).AddCard(Build("Mountain", bob));
+            game.Place(bob, Build("Mountain", bob), ZoneType.Library);
 
         // bob GRAVEYARD (PUBLIC): one copy of the revealed card. This is what the bot
         // has observed the opponent commit to.
-        bob.Zones.Graveyard.AddCard(Build(revealed, bob));
+        game.Place(bob, Build(revealed, bob), ZoneType.Graveyard);
 
         return (alice, bob);
     }

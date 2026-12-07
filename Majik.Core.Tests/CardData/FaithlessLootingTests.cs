@@ -9,6 +9,7 @@ using Majik.Core.Players;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -32,7 +33,8 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class FaithlessLootingTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     // -----------------------------------------------------------------------
     // Identity + dispatch
@@ -41,7 +43,7 @@ public class FaithlessLootingTests
     [Fact]
     public void FaithlessLooting_Identity()
     {
-        var c = FaithlessLootingFactory.Create(_alice);
+        var c = (Sorcery)_game.Game.CreateCard(_alice, "Faithless Looting");
 
         c.Name.Should().Be("Faithless Looting");
         c.ManaCost.Should().Be("{R}");
@@ -129,9 +131,8 @@ public class FaithlessLootingTests
     {
         // Faithless Looting is in Alice's graveyard (cast from grave via
         // flashback alt-cost).
-        var fl = FaithlessLootingFactory.Create(_alice);
-        _alice.Zones.Graveyard.AddCard(fl);
-        fl.SetZone(ZoneType.Graveyard);
+        var fl = (Sorcery)_game.Game.CreateCard(_alice, "Faithless Looting");
+        _game.Place(_alice, fl, ZoneType.Graveyard);
 
         // Library has the two cards we'll draw.
         var top1 = SeedLibraryCard(_alice, "FBTop1");
@@ -167,8 +168,8 @@ public class FaithlessLootingTests
     public void FlashbackCost_CannotCast_FromHandOrBattlefield()
     {
         // CR 702.34 — flashback is only castable from graveyard.
-        var fl = FaithlessLootingFactory.Create(_alice);
-        fl.SetZone(ZoneType.Hand);
+        var fl = (Sorcery)_game.Game.CreateCard(_alice, "Faithless Looting");
+        _game.Place(_alice, fl, ZoneType.Hand);
 
         var fb = FaithlessLootingFactory.BuildFlashbackCost();
         fb.CanCastFor(fl, _alice).Should().BeFalse();
@@ -221,21 +222,19 @@ public class FaithlessLootingTests
     // Helpers
     // -----------------------------------------------------------------------
 
-    private static ICard SeedLibraryCard(Player p, string name)
+    private ICard SeedLibraryCard(Player p, string name)
     {
         var c = new Card(name, "");
         c.SetOwner(p);
-        p.Zones.Library.AddCard(c);
-        c.SetZone(ZoneType.Library);
+        _game.Place(p, c, ZoneType.Library);
         return c;
     }
 
-    private static ICard SeedHandCard(Player p, string name)
+    private ICard SeedHandCard(Player p, string name)
     {
         var c = new Card(name, "");
         c.SetOwner(p);
-        p.Zones.Hand.AddCard(c);
-        c.SetZone(ZoneType.Hand);
+        _game.Place(p, c, ZoneType.Hand);
         return c;
     }
 }

@@ -15,6 +15,7 @@ using Majik.Core.StateMachine;
 using Majik.Core.Zones;
 using Xunit;
 using Creature = Majik.Core.Cards.Creature;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Combat;
 
@@ -27,17 +28,12 @@ namespace Majik.Core.Tests.Combat;
 /// </summary>
 public class InfectCombatTests
 {
-    private readonly EventBus _bus = new();
-    private readonly ZoneService _zones;
-    private readonly StateBasedActions _sba;
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
-
-    public InfectCombatTests()
-    {
-        _zones = new ZoneService(_bus);
-        _sba = new StateBasedActions(_bus, _zones);
-    }
+    private readonly TestGame _game = new();
+    private Majik.Core.Events.IEventBus _bus => _game.Services.EventBus;
+    private ZoneService _zones => _game.Services.Zones;
+    private StateBasedActions _sba => _game.Services.StateBasedActions;
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     [Fact]
     public async Task Infect_CombatDamageToPlayer_GivesPoisonNotLifeLoss()
@@ -103,12 +99,12 @@ public class InfectCombatTests
         // CR 702.90c — infect changes the form of ALL damage, not just combat.
         // A noncombat "deals N damage to target player" from an infect source
         // is dealt as poison counters.
-        var svc = new ContinuousEffectsService();
-        var source = new Creature("Infect Pinger", "1", 1, 1)
+        var svc = _game.Services.Effects;
+        var source = _game.Place(_alice, new Creature("Infect Pinger", "1", 1, 1)
         {
-            Owner = _alice, Controller = _alice, Zone = ZoneType.Battlefield,
+            Owner = _alice, Controller = _alice, 
             ActiveEffects = svc,
-        };
+        });
         source.AddAbility(new KeywordAbility("Infect", source, _alice));
 
         Fx.DealDamageAny(_bob, 3, source);
@@ -122,10 +118,10 @@ public class InfectCombatTests
     {
         // Control: a non-infect source's noncombat damage to a player is normal
         // life loss, even through the source-aware overload.
-        var source = new Creature("Plain Pinger", "1", 1, 1)
+        var source = _game.Place(_alice, new Creature("Plain Pinger", "1", 1, 1)
         {
-            Owner = _alice, Controller = _alice, Zone = ZoneType.Battlefield,
-        };
+            Owner = _alice, Controller = _alice, 
+        });
 
         Fx.DealDamageAny(_bob, 3, source);
 
@@ -150,23 +146,21 @@ public class InfectCombatTests
 
     private async Task RunCombat(Creature attacker, Creature? blocker)
     {
-        var svc = new ContinuousEffectsService();
+        var svc = _game.Services.Effects;
 
         attacker.ActiveEffects = svc;
         attacker.SetOwner(_alice); attacker.SetController(_alice);
-        attacker.SetZone(ZoneType.Battlefield);
         attacker.HasSummoningSickness = false;
-        _alice.Zones.Battlefield.AddCard(attacker);
+        _game.Place(_alice, attacker);
 
         if (blocker != null)
         {
             blocker.ActiveEffects = svc;
             blocker.SetOwner(_bob); blocker.SetController(_bob);
-            blocker.SetZone(ZoneType.Battlefield);
-            _bob.Zones.Battlefield.AddCard(blocker);
+            _game.Place(_bob, blocker);
         }
 
-        var flow = new CombatFlow(_bus, _sba);
+        var flow = _game.Services.Combat;
         var atkAgent = new ScriptedAgent();
         atkAgent.QueueAttackers(new CombatPlan(new[]
         {
@@ -181,12 +175,11 @@ public class InfectCombatTests
             }));
 
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice,
-            1, StepStateType.DeclareAttackers, new Majik.Core.Stack.Stack());
+            1, StepStateType.DeclareAttackers, _game.Services.Stack);
 
         await flow.RunCombatAsync(
             _alice, _bob, atkAgent, blkAgent,
             new[] { attacker },
-            blocker == null ? Array.Empty<Creature>() : new[] { blocker },
             ctx);
     }
 

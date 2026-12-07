@@ -20,6 +20,7 @@ public sealed class CreatedEffectsTrackTheirObjectsGuardTests
 {
     private static readonly Dictionary<string, string> TracksNothing = new()
     {
+        ["UntilNextTurnTeardownEffect"] = "a duration with a teardown (a player's cast restriction, a flash permission), changes no object",
         ["StaticAbilityEffect"] = "the base of static abilities' effects (CR 611.3), which follow their source",
         ["AshiokSearchRestrictionEffect"] = "applies to players, not to an object",
         ["LeoninArbiterSearchRestrictionEffect"] = "applies to players, not to an object",

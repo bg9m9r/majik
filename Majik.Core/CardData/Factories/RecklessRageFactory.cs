@@ -111,7 +111,7 @@ public static class RecklessRageFactory
                     Intent: BotIntent.Removal | BotIntent.Burn,
                     CandidateGatherer: ctx => ctx.AllPlayers
                         .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .OfType<Creature>()
+                        .Creatures()
                         .Where(c => !ReferenceEquals(c.Controller, ctx.Self))
                         .Cast<object>()
                         .ToList()),
@@ -125,7 +125,7 @@ public static class RecklessRageFactory
                     Intent: BotIntent.Burn,
                     CandidateGatherer: ctx => ctx.AllPlayers
                         .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .OfType<Creature>()
+                        .Creatures()
                         .Where(c => ReferenceEquals(c.Controller, ctx.Self))
                         .Cast<object>()
                         .ToList()),

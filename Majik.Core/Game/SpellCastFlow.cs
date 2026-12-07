@@ -156,6 +156,17 @@ public sealed class SpellCastFlow
         if (definition == null) throw new ArgumentNullException(nameof(definition));
         if (agent == null) throw new ArgumentNullException(nameof(agent));
 
+        // #4156 — a card the engine does not implement is not cast in a real
+        // game, whoever casts it: a player, or an effect that lets one cast it
+        // (cascade, "cast without paying its mana cost"). CR 601.2 — refused
+        // before anything moves. A modal double-faced card's back face is
+        // cast as a card built for that face (CR 712.3), judged here too.
+        if (ctx is { RefusesUnimplementedCards: true }
+            && !Majik.Core.CardData.CardImplementation.IsPlayable(card, out var notPlayable))
+        {
+            throw new InvalidOperationException(notPlayable);
+        }
+
         // CR 709.3 / 702.102 / 715.3 — a cast of a split card's right half, a
         // fused split card or an adventure casts that spell, not the card's
         // printed one: its definition replaces the one passed in.
@@ -213,6 +224,7 @@ public sealed class SpellCastFlow
         // per-source-zone sentinels (cast-from-hand / -library / -graveyard) can
         // branch on it, AND so the Hand→Stack move below can be gated on it.
         var sourceZoneAtCast = card.Zone;
+        var checkpoint = CastCheckpoint.Of(card);
 
         // CR 601.2a — "the player moves the spell from where it is to the
         // stack" is the FIRST proposal step. For a HAND-sourced cast we honour
@@ -262,36 +274,20 @@ public sealed class SpellCastFlow
                 additionalCosts, alternativeCost, preChosenMana, delveCost,
                 payManaCost, preChosenX, sourceZoneAtCast, payManaCostAsync);
         }
-        catch when (ForgetKickerOfReversedCast(card))
+        catch when (!IsOnTheStack(card))
         {
-            // Never entered: the filter only clears the kicker and returns false.
-            throw;
-        }
-        catch when (sourceZoneAtCast == ZoneType.Hand && card.Zone == ZoneType.Stack)
-        {
-            // CR 731.1 / CR 728.x — the proposal became illegal AFTER the
-            // CR 601.2a Hand→Stack move (insufficient targets, unpayable
-            // additional cost, failed mana payment). "The entire action is
-            // reversed and any payments already made are canceled" — so the
-            // card is rewound off the stack back to its origin hand before the
-            // exception propagates. (Non-hand origins never entered the early
-            // move, so they have nothing to rewind.) The card has not been
-            // Pushed onto the stack object yet, so this is a pure zone rewind.
+            // CR 732.1 — the proposal was cancelled or became illegal: "the
+            // entire action is reversed". A card already moved to the stack (a
+            // hand cast at CR 601.2a, any other in the window between its late
+            // move and the push) goes back where it came from, then back to its
+            // position there. The card has not been pushed, so no stack object
+            // refers to it.
             _stack.EndCast(card);
-            _zoneService.MoveCard(card, ZoneType.Stack, ZoneType.Hand, controller: caster);
-            throw;
-        }
-        catch when (sourceZoneAtCast != ZoneType.Hand
-                    && card.Zone == ZoneType.Stack
-                    && !_stack.GetAll().OfType<Spells.Spell>().Any(o => ReferenceEquals(o.Card, card)))
-        {
-            // CR 732.1 — the same rewind for a card cast from another zone
-            // (flashback from the graveyard, a permission to cast it from
-            // exile): it failed in the window between its late move to the
-            // stack and the push, so it goes back where it came from rather
-            // than being stranded in the Stack zone with no stack object.
-            _stack.EndCast(card);
-            _zoneService.MoveCard(card, ZoneType.Stack, sourceZoneAtCast, controller: caster);
+            if (card.Zone == ZoneType.Stack)
+            {
+                _zoneService.MoveCard(card, ZoneType.Stack, sourceZoneAtCast, controller: caster);
+            }
+            checkpoint.Reverse();
             throw;
         }
         finally
@@ -302,23 +298,8 @@ public sealed class SpellCastFlow
         }
     }
 
-    /// <summary>
-    /// CR 732.1 — a cast that is reversed is undone with its payments,
-    /// including the kicker: <see cref="Costs.KickerAdditionalCost.Pay"/>
-    /// marks the card kicked before the mana is paid, so a cast that fails
-    /// afterwards (an underpaid mana cost) would otherwise leave the card
-    /// kicked for its next cast. Clears the mark unless the spell reached the
-    /// stack. Used as an exception filter; always returns false.
-    /// </summary>
-    private bool ForgetKickerOfReversedCast(ICard card)
-    {
-        if (card is Card { WasKicked: true } concrete
-            && !_stack.GetAll().OfType<Spells.Spell>().Any(o => ReferenceEquals(o.Card, card)))
-        {
-            concrete.SetWasKicked(false);
-        }
-        return false;
-    }
+    private bool IsOnTheStack(ICard card) =>
+        _stack.GetAll().OfType<Spells.Spell>().Any(o => ReferenceEquals(o.Card, card));
 
     // CR 601.2a — the id a spell being cast is shown under, and keeps once
     // pushed. Derived from the card and a per-flow cast counter rather than
@@ -392,6 +373,17 @@ public sealed class SpellCastFlow
         // discard / sacrifice / exile rider is paid (CR 731.1 rewind).
         var mergedAdditional = BuildAndPrecheckAdditionalCosts(definition, additionalCosts, caster);
 
+        // CR 601.2b — which option of each "or" cost is paid, when the caller
+        // (TurnDriver) has not already asked it.
+        var optionResolver = new ManaPaymentResolver(
+            Majik.Core.Effects.ContinuousEffectsServiceProvider.Get(caster), Majik.Core.Events.EventBusRegistry.Get(caster));
+        await SacrificeCostPrompt.ChooseCostOptionsAsync(
+            mergedAdditional, caster, card, agent, ctx, reask: false,
+            () => optionResolver.CanPayWithAnySource(caster,
+                Majik.Core.Costs.CostReduction.TotalCost(card, caster, ctx.AllPlayers, alternativeCost, mergedAdditional),
+                Majik.Core.Mana.ManaSpendContext.ForProspectiveCast(card, caster)),
+            ct).ConfigureAwait(false);
+
         // CR 702.51 — cast-time Convoke creature-tap prompt. When the card
         // carries a "Convoke" keyword marker and the caller did NOT already
         // supply a ConvokeAdditionalCost (the bot probe path pre-builds one),
@@ -458,6 +450,14 @@ public sealed class SpellCastFlow
             concretePreX.SetPendingCastX(stampedX);
         }
 
+        // CR 601.2e — a "can't cast" effect that reads the mana value judges
+        // the proposed spell with the X announced for it (Void Winnower,
+        // Sanctum Prelate).
+        if (Majik.Core.Rules.ActionValidator.WhyCantCast(card, caster, face: null, xValue ?? 0) is { } whyWithX)
+        {
+            throw new InvalidOperationException(whyWithX);
+        }
+
         // CR 601.2b / 601.2f — an additional cost sized by X ("pay X life")
         // learns X now. One it can't pay makes the cast illegal (CR 601.2h,
         // 119.4), and the cast is rewound before anything is paid.
@@ -511,6 +511,13 @@ public sealed class SpellCastFlow
         // card, a sacrificed creature, life, energy) must still be payable.
         // Checked before ANY payment, so an unpayable one makes the cast
         // illegal and it is reversed with nothing paid.
+        // CR 601.2h — "sacrifice [permanents] rather than pay this spell's mana
+        // cost" built without the permanents chosen: the player chooses them
+        // now, through the shared sacrifice choice (Cancel rewinds the cast).
+        if (alternativeCost is SacrificeRatherThanPayAlternativeCost { Chosen: null } sacrificeInstead)
+            await SacrificeCostPrompt.ChooseAsync(sacrificeInstead, sacrificeInstead.Description, caster, card, agent, ctx, ct)
+                .ConfigureAwait(false);
+
         if (alternativeCost != null && !alternativeCost.CanPayAtCast(card, caster))
         {
             throw new InvalidOperationException(
@@ -531,30 +538,25 @@ public sealed class SpellCastFlow
         await AdditionalCostChooserPrompt.PromptForChoicesAsync(
             mergedAdditional, caster, agent, ctx, ct).ConfigureAwait(false);
 
-        // CR 601.2h — pay the non-mana additional costs (discard / sacrifice /
-        // exile / pay-life riders, plus any escalate instances) NOW, after
-        // target collection (CR 601.2c) and total-cost determination
-        // (CR 601.2f). The early pass only pre-checked legality; deferring the
-        // actual irreversible payment to here means a targeting failure (which
-        // throws inside CollectTargetsAsync above) aborts the cast before any
-        // card is discarded / permanent sacrificed (CR 731.1 rewind). This
-        // runs BEFORE EffectFactory below because sacrifice-coupled effects
-        // (e.g. Eldritch Evolution) read the sacrificed permanent off the paid
-        // cost instance eagerly when the factory is invoked.
-        PayAdditionalCosts(mergedAdditional, caster);
+        // CR 601.2h — pay the non-mana additional costs (discard / exile /
+        // pay-life riders, tap costs) NOW, after target collection
+        // (CR 601.2c) and total-cost determination (CR 601.2f). The early pass
+        // only pre-checked legality; deferring the actual irreversible payment
+        // to here means a targeting failure (which throws inside
+        // CollectTargetsAsync above) aborts the cast before any card is
+        // discarded / permanent sacrificed (CR 732.1 rewind).
+        //
+        // CR 601.2g-h — mana abilities are activated before costs are paid, so
+        // a sacrifice or return waits for the mana: its permanent may be one
+        // just tapped for it. Not when a named source sacrifices something
+        // itself (a Treasure, Phyrexian Tower) or the sources are chosen
+        // later: the spell's sacrifice goes first there, so the two never take
+        // the same permanent.
+        var manaFirst = payManaCostAsync is null && !mana.Sources.OfType<Permanent>()
+            .Any(p => p.EffectiveAbilities.OfType<ManaAbility>().Any(a => a.CostSacrificesOrDiscards));
+        PayAdditionalCosts(mergedAdditional, caster, card, c => !manaFirst || c is not IRemovesPermanentCost);
 
-        var chosen = new ChosenSpellParams(
-            mode, xValue, collectedTargets, mana, ctx.AllPlayers,
-            ModeIndexes: modeIndexes,
-            AdditionalCostPayments: mergedAdditional.Count > 0 ? mergedAdditional : null,
-            DamageDivision: damageDivision);
-        var effects = definition.EffectFactory(chosen);
-
-        // CR 702.46 — Splice onto Arcane: fold each spliced rider's effects
-        // into the spell's effect chain in announcement order.
-        effects = ApplySpliceRiders(effects, mergedAdditional, caster);
-
-        // CR 601.2h — pay the mana cost LAST, after targets are chosen
+        // CR 601.2g-h — pay the mana cost, after targets are chosen
         // (CR 601.2c) and the total cost is determined (CR 601.2f). Callers
         // that enforce mana payment (TurnDriver / GameFacade dispatchers)
         // supply this callback; invoking it HERE — after every step that can
@@ -576,6 +578,26 @@ public sealed class SpellCastFlow
         // CR 601.2h / CR 702.121a — the escalate mana, paid after the base
         // cost so it never takes a source chosen for the base cost.
         await PayEscalateManaAsync(mergedAdditional, card, caster, agent, ctx, ct).ConfigureAwait(false);
+
+        // CR 601.2g-h — the sacrifices and returns that waited for the mana
+        // (Lava Dart's flashback under Trinisphere). BEFORE EffectFactory
+        // below: sacrifice-coupled effects (Eldritch Evolution) read the
+        // sacrificed permanent off the paid cost instance when the factory is
+        // invoked.
+        if (manaFirst)
+            PayAdditionalCosts(mergedAdditional, caster, card, c => c is IRemovesPermanentCost);
+
+        var chosen = new ChosenSpellParams(
+            mode, xValue, collectedTargets, mana, ctx.AllPlayers,
+            ModeIndexes: modeIndexes,
+            AdditionalCostPayments: mergedAdditional.Count > 0 ? mergedAdditional : null,
+            DamageDivision: damageDivision,
+            Caster: caster);
+        var effects = definition.EffectFactory(chosen);
+
+        // CR 702.46 — Splice onto Arcane: fold each spliced rider's effects
+        // into the spell's effect chain in announcement order.
+        effects = ApplySpliceRiders(effects, mergedAdditional, caster);
 
         // CR 601.2h — pay the alternative cost's non-mana part now, as the
         // spell is cast (CR 118.9: it is paid "rather than" the mana cost, so
@@ -617,7 +639,7 @@ public sealed class SpellCastFlow
         bool hasKickerPayment = mergedAdditional.OfType<KickerAdditionalCost>().Any()
             || mergedAdditional.OfType<MultikickerAdditionalCost>().Any(m => m.Times > 0);
         var finalEffects = AppendCleanupEffects(
-            effects, card, caster, alternativeCost, hasKickerPayment, giftRecipient,
+            effects, card, caster, alternativeCost,
             mergedAdditional);
 
         var spell = new Spells.Spell(card, caster, effects: finalEffects);
@@ -632,29 +654,9 @@ public sealed class SpellCastFlow
         {
             spell.RetargetRequests = reqs.ToArray();
 
-            // CR 608.2b — stamp a category-derived legality predicate ONLY when
-            // the spell doesn't already carry one, so the resolution recheck in
-            // StackResolver stays honest for the many TargetRequests that ship
-            // only a free-text Description (no per-card predicate). Derived from
-            // the FIRST targeted request whose description maps to a real
-            // category; cards that set their own predicate are untouched. This
-            // is the single stamp point — the only place a Spell is reachable
-            // next to its target requests. The shared
-            // TargetCollection.CollectAsync is also used by abilities / triggers
-            // which carry no Spell, so it must NOT stamp.
-            if (spell.TargetLegalityPredicate == null)
-            {
-                foreach (var tr in reqs)
-                {
-                    var pred = Majik.Core.Targeting.TargetCandidateService
-                        .BuildLegalityPredicate(tr.Description);
-                    if (pred != null)
-                    {
-                        spell.TargetLegalityPredicate = pred;
-                        break;
-                    }
-                }
-            }
+            // CR 608.2b (#4601) — the resolution recheck judges each target by
+            // its slot's request (Spell.IsTargetLegal → TargetEvaluator), so no
+            // category predicate is stamped here any more.
         }
 
         // CR 608.2 / 715.3d / 118 / 702.138b / 702.62d / 702.33b / 702.115 /
@@ -678,12 +680,16 @@ public sealed class SpellCastFlow
         // and the resolution recheck reads). The spell can rebuild its effects
         // through this same pipeline when those targets change before it
         // resolves: effects hold the targets they were built with.
-        spell.SetCastTargets(collectedTargets, slots =>
+        // CR 707.10 — a copy rebuilds through this pipeline too, for its own
+        // targets and controller, without the card's lifecycle clean-ups.
+        spell.SetCastTargets(collectedTargets, (slots, controller, forCopy) =>
         {
             var rebuilt = ApplySpliceRiders(
-                definition.EffectFactory(chosen with { Targets = slots }), mergedAdditional, caster);
-            return AppendCleanupEffects(
-                rebuilt, card, caster, alternativeCost, hasKickerPayment, giftRecipient, mergedAdditional);
+                definition.EffectFactory(chosen with { Targets = slots, Caster = controller }), mergedAdditional, controller);
+            return forCopy
+                ? rebuilt
+                : AppendCleanupEffects(
+                    rebuilt, card, caster, alternativeCost, mergedAdditional);
         });
 
         // Hand over from the in-progress entry to the stack object (same id)
@@ -892,6 +898,17 @@ public sealed class SpellCastFlow
         // restriction no-opped on this axis in live games. These three gates
         // mirror ActionValidator.CheckCastZoneGates one-for-one.
         EnforceFromZoneRestrictions(card, caster);
+
+        // CR 601.3 — "can't cast" effects (a named spell, Void Winnower, ...)
+        // bind every way of casting: an offered cast, a command naming no
+        // option, a free cast while an effect resolves (cascade, suspend).
+        // The card reads as the spell being cast here (CR 601.3e). X is not
+        // announced yet: one that could allow the spell lets it begin
+        // (CR 601.3a); it is judged again once announced.
+        if (Majik.Core.Rules.ActionValidator.WhyCantBeginToCast(card, caster, alternative: alternativeCost) is { } why)
+        {
+            throw new InvalidOperationException(why);
+        }
     }
 
     /// <summary>
@@ -1059,12 +1076,15 @@ public sealed class SpellCastFlow
     /// the early pre-check already ran, but state may have shifted (e.g. an
     /// escalate discard consuming the last card a later sacrifice needed).</summary>
     private static void PayAdditionalCosts(
-        IReadOnlyList<IAdditionalCost> mergedAdditional, Player caster)
+        IReadOnlyList<IAdditionalCost> mergedAdditional, Player caster, ICard card, Func<IAdditionalCost, bool> dueNow)
     {
+        // CR 106.4, 601.2h — a mana part of these costs (buyback, offspring) is
+        // paid for this spell.
+        using var spending = caster.PayingFor(Majik.Core.Mana.ManaSpendContext.ForProspectiveCast(card, caster));
         // Escalate mana is paid with the mana cost (PayEscalateMana).
         foreach (var addCost in mergedAdditional)
         {
-            if (addCost is EscalateManaAdditionalCost) continue;
+            if (addCost is EscalateManaAdditionalCost || !dueNow(addCost)) continue;
             if (!addCost.CanPay(caster))
             {
                 throw new InvalidOperationException(
@@ -1074,7 +1094,7 @@ public sealed class SpellCastFlow
 
         foreach (var addCost in mergedAdditional)
         {
-            if (addCost is EscalateManaAdditionalCost) continue;
+            if (addCost is EscalateManaAdditionalCost || !dueNow(addCost)) continue;
             if (!addCost.Pay(caster))
             {
                 throw new InvalidOperationException(
@@ -1130,7 +1150,7 @@ public sealed class SpellCastFlow
         if (definition.Modes.Count == 0) return Array.Empty<int>();
 
         var unavailable = ModeUnavailableReasons(
-            definition, ctx, agent.WantsSynthesizedTargetCandidates);
+            definition, ctx, agent.WantsSynthesizedTargetCandidates, card);
 
         // CR 601.2c / 700.2 — too few choosable modes makes the cast illegal
         // whatever is picked. An agent that can only pick from the offered
@@ -1167,8 +1187,8 @@ public sealed class SpellCastFlow
     /// remote agent) is rejected by that collection for exactly these modes.
     /// </summary>
     internal static IReadOnlyList<string?> ModeUnavailableReasons(
-        SpellDefinition definition, GameContext ctx, bool synthesize)
-        => ModeUnavailableReasons(definition.Modes.Count, definition.TargetRequests, ctx, synthesize);
+        SpellDefinition definition, GameContext ctx, bool synthesize, object? source = null)
+        => ModeUnavailableReasons(definition.Modes.Count, definition.TargetRequests, ctx, synthesize, source, sourceIsSpell: true);
 
     /// <summary>The same per-mode reasons for any modal object (a modal
     /// triggered ability too, CR 603.3c): requests map to modes by
@@ -1176,7 +1196,8 @@ public sealed class SpellCastFlow
     /// position when there is one request per mode; otherwise no mode is
     /// marked.</summary>
     internal static IReadOnlyList<string?> ModeUnavailableReasons(
-        int modeCount, IReadOnlyList<TargetRequest> requests, GameContext ctx, bool synthesize)
+        int modeCount, IReadOnlyList<TargetRequest> requests, GameContext ctx, bool synthesize,
+        object? source = null, bool sourceIsSpell = false)
     {
         var reasons = new string?[modeCount];
         if (modeCount == 0 || requests.Count == 0 || ctx is null) return reasons;
@@ -1191,7 +1212,13 @@ public sealed class SpellCastFlow
         {
             if (mode < 0 || mode >= modeCount || reasons[mode] != null) continue;
             var chosen = request.AsChosenMode();
-            var pool = Targeting.TargetCollection.ResolveLivePool(chosen, ctx, synthesize);
+            // #4601 — the dry run reads the evaluation the collection prompts
+            // with (TargetEvaluator); without synthesis a request that reads
+            // only its phrase has no pool of its own.
+            var pool = !synthesize && chosen.ReadsItsPhrase
+                ? Array.Empty<object>()
+                : Targeting.TargetEvaluator.Candidates(chosen.Spec, ctx,
+                    new Targeting.TargetChooser(ctx.Self, source, sourceIsSpell));
             if (pool.Count < chosen.MinTargets)
             {
                 reasons[mode] = chosen.MinTargets == 1
@@ -1289,8 +1316,9 @@ public sealed class SpellCastFlow
         if (total.IsZero) return;
 
         var resolver = ManaResolverFor(caster, _eventBus);
+        // CR 601.2f — part of this spell's total cost, so the mana is spent on it.
         var paid = await Majik.Core.Costs.ActivationMana.PayNowAsync(caster, total, card, agent, ctx, resolver,
-            payment => resolver.Pay(caster, total, payment), ct).ConfigureAwait(false);
+            payment => resolver.Pay(caster, total, payment, spentOn: card, out _, out _), ct).ConfigureAwait(false);
         if (!paid)
         {
             throw new InvalidOperationException(
@@ -1401,6 +1429,11 @@ public sealed class SpellCastFlow
                 perModeSparse[s] = Array.Empty<object>();
             }
 
+            // #4349 — the prompts count the chosen modes' requirements.
+            var sparseTotal = definition.TargetRequests.Count(r =>
+                r.MaxTargets > 0 && r.ModeIndex!.Value >= 0 && r.ModeIndex.Value < modeCount
+                && chosenModeSet.Contains(r.ModeIndex.Value));
+            var sparseAsked = 0;
             foreach (var request in definition.TargetRequests)
             {
                 var modeIdx = request.ModeIndex!.Value;
@@ -1413,7 +1446,9 @@ public sealed class SpellCastFlow
                 // illegal (throwOnInsufficient rewinds the cast).
                 var oneSlot = await Targeting.TargetCollection.CollectAsync(
                     new[] { request.AsChosenMode() },
-                    card, ctx, agent, throwOnInsufficient: true, ct);
+                    card, ctx, agent, throwOnInsufficient: true, ct,
+                    requirementOffset: request.MaxTargets > 0 ? sparseAsked++ : sparseAsked,
+                    requirementTotal: sparseTotal);
                 perModeSparse[slotIdx] = oneSlot.Count > 0 ? oneSlot[0] : Array.Empty<object>();
                 progress?.Invoke(perModeSparse.ToArray());
             }
@@ -1437,6 +1472,11 @@ public sealed class SpellCastFlow
         {
             var chosenSet = new HashSet<int>(chosenModes);
             var perMode = new List<IReadOnlyList<object>>(definition.TargetRequests.Count);
+            // #4349 — the prompts count the chosen modes' requirements.
+            // A "no target" mode (MaxTargets 0) is not a requirement.
+            var alignedTotal = Enumerable.Range(0, definition.TargetRequests.Count)
+                .Count(i => chosenSet.Contains(i) && definition.TargetRequests[i].MaxTargets > 0);
+            var alignedAsked = 0;
             for (var i = 0; i < definition.TargetRequests.Count; i++)
             {
                 if (!chosenSet.Contains(i))
@@ -1448,7 +1488,9 @@ public sealed class SpellCastFlow
                 // agent that can't supply it makes the whole cast illegal.
                 var oneSlot = await Targeting.TargetCollection.CollectAsync(
                     new[] { definition.TargetRequests[i].AsChosenMode() },
-                    card, ctx, agent, throwOnInsufficient: true, ct);
+                    card, ctx, agent, throwOnInsufficient: true, ct,
+                    requirementOffset: definition.TargetRequests[i].MaxTargets > 0 ? alignedAsked++ : alignedAsked,
+                    requirementTotal: alignedTotal);
                 perMode.Add(oneSlot.Count > 0 ? oneSlot[0] : Array.Empty<object>());
                 progress?.Invoke(perMode.ToArray());
             }
@@ -1564,18 +1606,15 @@ public sealed class SpellCastFlow
         return combined;
     }
 
-    /// <summary>CR 702.34b / 702.33b / 702.115 / 701.59 — append per-feature
-    /// cleanup effects (alt-cost OnResolved, Kicker / Surge / Gift sentinel
-    /// clears). Each cleanup matches the CR 400.7 "new object per zone
-    /// change" lifecycle so a later re-cast / blink / token copy starts
-    /// clean.</summary>
+    /// <summary>CR 702.34b / 702.27c — append what a resolving spell does for the
+    /// costs paid: the alternative cost's OnResolved and buyback's return. What
+    /// was paid is not cleared here: it is gone when the card changes zones
+    /// (CR 400.7, <see cref="ObjectState.CarryOver"/>).</summary>
     private static IReadOnlyList<IEffect> AppendCleanupEffects(
         IReadOnlyList<IEffect> effects,
         ICard card,
         Player caster,
         IAlternativeCost? alternativeCost,
-        bool hasKickerPayment,
-        Player? giftRecipient,
         IReadOnlyList<IAdditionalCost> mergedAdditional)
     {
         IReadOnlyList<IEffect> finalEffects = effects;
@@ -1599,62 +1638,6 @@ public sealed class SpellCastFlow
                 () => buyback.ReturnOnResolve(caster))).ToList();
         }
 
-        // CR 702.169 / CR 400.7 — Bargain sentinel clear (mirror of Kicker's).
-        if (mergedAdditional.OfType<BargainAdditionalCost>().Any())
-        {
-            finalEffects = finalEffects.Append(new Effect(
-                "Bargain cleanup — clear Card.WasBargained",
-                () =>
-                {
-                    if (card is Card concreteForBargain)
-                    {
-                        concreteForBargain.ClearWasBargained();
-                    }
-                })).ToList();
-        }
-        // CR 702.33b / 702.32c / 400.7 — clear the kicker / multikicker
-        // sentinel after the spell resolves. For a PERMANENT spell the clear
-        // is deferred to ZoneService's Stack → Battlefield move (it runs AFTER
-        // any CR 614.1d "enters with a counter for each time it was kicked"
-        // replacement has read the count — Everflowing Chalice), so we only
-        // append the resolution-effect clear for non-permanents (instants /
-        // sorceries), which never reach the battlefield-entry clear.
-        if (hasKickerPayment && card is not Permanent)
-        {
-            finalEffects = finalEffects.Append(new Effect(
-                "Kicker cleanup — clear Card.WasKicked",
-                () =>
-                {
-                    if (card is Card concreteForKicked)
-                    {
-                        concreteForKicked.ClearWasKicked();
-                    }
-                })).ToList();
-        }
-        if (alternativeCost is SurgeAlternativeCost)
-        {
-            finalEffects = finalEffects.Append(new Effect(
-                "Surge cleanup — clear Card.WasCastForSurge",
-                () =>
-                {
-                    if (card is Card concreteForSurgeCleanup)
-                    {
-                        concreteForSurgeCleanup.ClearWasCastForSurge();
-                    }
-                })).ToList();
-        }
-        if (giftRecipient != null)
-        {
-            finalEffects = finalEffects.Append(new Effect(
-                "Gift cleanup — clear Card.HasGiftPromised",
-                () =>
-                {
-                    if (card is Card concreteForGift)
-                    {
-                        concreteForGift.ClearHasGiftPromised();
-                    }
-                })).ToList();
-        }
         return finalEffects;
     }
 

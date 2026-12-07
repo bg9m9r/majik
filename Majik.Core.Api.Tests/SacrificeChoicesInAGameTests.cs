@@ -47,7 +47,7 @@ public partial class FactorySpellsInAGameTests
         var asked = SacrificePrompts(t);
 
         await Play(t, alice, bob, 1, 0,
-            new Step(true, "Phyrexian Tower", () => true) { From = ZoneType.Battlefield, ManaColor = "B" },
+            new Step(true, "Phyrexian Tower", () => InMain(t)) { From = ZoneType.Battlefield, ManaColor = "B" },
             new Step(true, "Duress", () => t.Find(t.Alice, "Grizzly Bears", ZoneType.Graveyard) is not null) { Targets = ["Bob"] });
 
         asked.Should().Contain(a => a.StartsWith("A:Grizzly Bears,Memnite ("), "Alice is asked which creature, both offered: " + string.Join(" | ", asked));

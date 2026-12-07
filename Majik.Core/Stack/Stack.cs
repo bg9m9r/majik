@@ -133,7 +133,22 @@ public class Stack
         // CR 400.7 / 603.3 — a triggered ability's per-firing source stamp
         // follows its stack entry (TriggeredAbility.SourceZoneChangesWhenTriggered).
         (stackObject as Majik.Core.Abilities.TriggeredAbility)?.OnPutOnStack(entryId);
+        NameSourceObject(stackObject);
         _eventBus?.Publish(new StackObjectAddedEvent(stackObject) { EntryId = entryId });
+    }
+
+    // CR 112.1 / 113.7a — the object a spell is, and the permanent an ability
+    // that was not named when it was activated (a loyalty ability) comes from.
+    private static void NameSourceObject(IStackObject stackObject)
+    {
+        if (stackObject is Majik.Core.Spells.Spell { Card: Card { Zone: Zones.ZoneType.Stack } card } spell)
+        {
+            spell.SourceObject ??= card.Ref;
+        }
+        else if (stackObject is Majik.Core.Abilities.ActivatedAbility { Source: Card { Zone: Zones.ZoneType.Battlefield } source } ability)
+        {
+            ability.SourceObject ??= source.Ref;
+        }
     }
 
     /// <summary>
@@ -282,9 +297,20 @@ public class Stack
     internal static Stack CloneFrom(
         Stack src,
         IReadOnlyDictionary<Guid, ICard> cardMap,
-        IReadOnlyDictionary<Player, Player> playerMap)
+        IReadOnlyDictionary<Player, Player> playerMap,
+        Func<object, object> rebind)
     {
+        ArgumentNullException.ThrowIfNull(rebind);
         var clone = new Stack(eventBus: null);   // sim stack — no event bus
+        // #4757 — nothing of the copied game is carried into the copy. A card
+        // in no zone (a copied spell's, CR 707.10) is the copy's own object
+        // for it, and so is whatever else a spell targets that is not copied
+        // here (an ability on the stack).
+        ICard Copied(ICard card) =>
+            cardMap.TryGetValue(card.InstanceId, out var mapped) ? mapped : (ICard)rebind(card);
+        object Own(object live) => rebind(live);
+        // The copied spell for each spell below, for a spell that targets one.
+        var spells = new Dictionary<object, object>(ReferenceEqualityComparer.Instance);
 
         // GetAll() returns bottom-to-top; push in that order so the original
         // bottom ends up at the bottom and the original top ends up on top.
@@ -299,9 +325,7 @@ public class Stack
             }
 
             // Remap source card: look up the clone by InstanceId.
-            var clonedCard = cardMap.TryGetValue(spell.Card.InstanceId, out var cc)
-                ? cc
-                : spell.Card;   // fallback: card not in any zone (defensive)
+            var clonedCard = Copied(spell.Card);
 
             // Remap controller.
             var clonedController = playerMap.TryGetValue(spell.Controller, out var cp)
@@ -309,19 +333,21 @@ public class Stack
                 : spell.Controller;
 
             // Remap targets: for each ITarget, rebuild a new Target pointing
-            // at the cloned object.  Supported target types: Player, Permanent,
-            // Card.  Unknown / Spell-on-stack / Ability targets are carried
-            // as-is (they reference stack objects which are also being rebuilt
-            // — cross-stack references are an edge case the sim doesn't handle
-            // in v1).
+            // at the cloned object: a player, a permanent, a card, a spell
+            // below this one. An ability on the stack is not copied onto the
+            // copy's stack (above), so a spell that targets one targets the
+            // copy's own object for it, which is on no stack: in the copy that
+            // spell has an illegal target.
             var remappedTargets = spell.Targets
-                .Select(t => RemapTarget(t, cardMap, playerMap))
+                .Select(t => RemapTarget(t, Copied, playerMap, spells, Own))
                 .ToList();
 
             var clonedSpell = new Majik.Core.Spells.Spell(
                 card: clonedCard,
                 controller: clonedController,
                 targets: remappedTargets);
+
+            clonedSpell.SourceObject = spell.SourceObject;
 
             // Preserve the original Spell.Id so snapshot equality holds:
             // the stack DTO emits spell.Id as the stack-object key.
@@ -347,8 +373,9 @@ public class Stack
 
             // Remap raw ChosenTargets (flat list of objects used by resolution).
             foreach (var raw in spell.ChosenTargets)
-                clonedSpell.ChosenTargets.Add(RemapRawTarget(raw, cardMap, playerMap));
+                clonedSpell.ChosenTargets.Add(RemapRawTarget(raw, Copied, playerMap, spells, Own));
 
+            spells[spell] = clonedSpell;
             clone._objects.Push(clonedSpell);
             clone._entryIds.Push(clonedSpell.Id);
         }
@@ -362,10 +389,12 @@ public class Stack
 
     private static ITarget RemapTarget(
         ITarget t,
-        IReadOnlyDictionary<Guid, ICard> cardMap,
-        IReadOnlyDictionary<Player, Player> playerMap)
+        Func<ICard, ICard> copied,
+        IReadOnlyDictionary<Player, Player> playerMap,
+        Dictionary<object, object> spells,
+        Func<object, object> own)
     {
-        if (t is not Target concreteTarget) return t;
+        if (t is not Target concreteTarget) return (ITarget)own(t);
 
         return concreteTarget.TargetType switch
         {
@@ -375,27 +404,33 @@ public class Stack
                     : t,
 
             TargetType.Permanent when concreteTarget.GetPermanent() is { } origPerm =>
-                cardMap.TryGetValue(origPerm.InstanceId, out var cloneCard)
-                && cloneCard is Majik.Core.Cards.Permanent clonePerm
+                copied(origPerm) is Majik.Core.Cards.Permanent clonePerm
                     ? Target.Permanent(clonePerm)
                     : t,
 
             TargetType.Card when concreteTarget.GetCard() is { } origCard =>
-                cardMap.TryGetValue(origCard.InstanceId, out var cloneCard2)
-                    ? Target.Card(cloneCard2)
-                    : t,
+                Target.Card(copied(origCard)),
 
-            _ => t   // Spell-on-stack / Ability targets: carry as-is
+            // A spell below this one on the stack: the copy's spell.
+            TargetType.Spell when concreteTarget.GetSpell() is { } origSpell
+                && spells.TryGetValue(origSpell, out var cloneSpell) =>
+                Target.Spell((Majik.Core.Spells.ISpell)cloneSpell),
+
+            // An ability (see CloneFrom), or anything else: the copy's own.
+            _ => (ITarget)own(t)
         };
     }
 
     private static object RemapRawTarget(
         object raw,
-        IReadOnlyDictionary<Guid, ICard> cardMap,
-        IReadOnlyDictionary<Player, Player> playerMap)
+        Func<ICard, ICard> copied,
+        IReadOnlyDictionary<Player, Player> playerMap,
+        Dictionary<object, object> spells,
+        Func<object, object> own)
     {
         if (raw is Player p && playerMap.TryGetValue(p, out var cp2)) return cp2;
-        if (raw is Majik.Core.Cards.Card c && cardMap.TryGetValue(c.InstanceId, out var cc2)) return cc2;
-        return raw;
+        if (raw is Majik.Core.Cards.Card c) return copied(c);
+        if (spells.TryGetValue(raw, out var spell)) return spell;
+        return own(raw);
     }
 }

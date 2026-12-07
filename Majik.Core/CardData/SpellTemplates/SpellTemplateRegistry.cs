@@ -22,7 +22,14 @@ public sealed class SpellTemplateRegistry
             .OrderByDescending(t => t.Priority)
             .ThenBy(t => t.Name, StringComparer.Ordinal)
             .ToList();
+        _byName = OrderedTemplates.ToLookup(t => t.Name, StringComparer.Ordinal);
     }
+
+    private readonly ILookup<string, ISpellTemplate> _byName;
+
+    /// <summary>The templates called <paramref name="name"/>, in order: a
+    /// lookup by name, not a search over the templates.</summary>
+    public IEnumerable<ISpellTemplate> Named(string name) => _byName[name];
 
     /// <summary>The first template that matches, whether or not it accounts
     /// for the whole text: the template-level entry point. The card build

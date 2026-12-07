@@ -92,9 +92,9 @@ public static class CuriosityFactory
 
         // CR 119.1: "deals damage", not "combat damage", so the parent
         // DamageDealtEvent.
-        var drawEffect = new Effect(
+        var drawEffect = Effect.WithContext(
             $"{CardName}: enchanted creature dealt damage to an opponent; you may draw a card",
-            () => DrawOne(You()));
+            _ => DrawOne(You()));
 
         var damageTrigger = new TriggeredAbility(
             source: card,

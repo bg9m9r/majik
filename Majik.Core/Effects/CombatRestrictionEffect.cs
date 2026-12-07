@@ -32,7 +32,7 @@ namespace Majik.Core.Effects;
 public sealed class CombatRestrictionEffect : StaticAbilityEffect
 {
     public CombatRestriction Restriction { get; }
-    public Creature? Target { get; }
+    public Permanent? Target { get; }
 
     /// <summary>
     /// Per-creature predicate used by the "applies to whichever creatures
@@ -43,7 +43,7 @@ public sealed class CombatRestrictionEffect : StaticAbilityEffect
     /// validation pass (Ensnaring Bridge — power vs. hand size,
     /// recomputed each combat).
     /// </summary>
-    public Func<Creature, bool>? Predicate { get; }
+    public Func<Permanent, bool>? Predicate { get; }
 
     /// <summary>
     /// Optional active-while gate. When supplied, <see cref="IsActive"/>
@@ -58,7 +58,7 @@ public sealed class CombatRestrictionEffect : StaticAbilityEffect
 
     public CombatRestrictionEffect(
         CombatRestriction restriction,
-        Creature? target,
+        Permanent? target,
         bool expiresAtEndOfTurn = true)
     {
         Restriction = restriction;
@@ -83,7 +83,7 @@ public sealed class CombatRestrictionEffect : StaticAbilityEffect
     /// restriction created by a resolved spell or ability.</param>
     public CombatRestrictionEffect(
         CombatRestriction restriction,
-        Func<Creature, bool> predicate,
+        Func<Permanent, bool> predicate,
         Func<bool>? isActiveGate = null,
         bool expiresAtEndOfTurn = false,
         Permanent? staticSource = null)
@@ -111,10 +111,15 @@ public sealed class CombatRestrictionEffect : StaticAbilityEffect
     // mode), for every creature (mass mode), or for whichever creature
     // satisfies the predicate (predicate mode). Compute still calls
     // Apply, but it's a no-op.
-    public override bool AppliesTo(Creature creature)
+    public override bool AppliesTo(Creature creature) => AppliesTo((Permanent)creature);
+
+    // #4352 — a land animated into a creature is subject to the same
+    // restrictions (CR 508.1c, 509.1b): the target, the mass form and the
+    // predicate form all take any permanent.
+    public override bool AppliesTo(Permanent permanent)
     {
-        if (Predicate != null) return Predicate(creature);
-        return Target == null || ReferenceEquals(Target, creature);
+        if (Predicate != null) return Predicate(permanent);
+        return Target == null || ReferenceEquals(Target, permanent);
     }
 
     public override bool ExpiresAtEndOfTurn => _expiresEot;

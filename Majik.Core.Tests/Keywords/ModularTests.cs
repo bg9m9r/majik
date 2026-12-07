@@ -11,6 +11,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.Services;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 using Creature = Majik.Core.Cards.Creature;
 
 namespace Majik.Core.Tests.Keywords;
@@ -32,7 +33,8 @@ namespace Majik.Core.Tests.Keywords;
 /// </summary>
 public class ModularTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     private static Creature MakeModularBeast(string name, int n, Player owner,
         ReplacementBus? replacements = null, TriggerManager? triggers = null)
@@ -60,14 +62,17 @@ public class ModularTests
         modular.ResolveAsync(agent, null).AsTask().GetAwaiter().GetResult();
     }
 
-    private static void PutOnBattlefield(Player owner, Permanent perm)
+    // These tests answer "may" as a game with no agent does (accept), except
+    // where they pass an agent of their own.
+    public ModularTests() => AgentRegistry.Remove(_alice);
+
+    private void PutOnBattlefield(Player owner, Permanent perm)
     {
-        owner.Zones.Battlefield.AddCard(perm);
-        perm.SetZone(ZoneType.Battlefield);
+        _game.Place(owner, perm);
         perm.SetController(owner);
     }
 
-    private static Creature MakeArtifactCreature(string name, Player owner)
+    private Creature MakeArtifactCreature(string name, Player owner)
     {
         var ac = new Creature(name, "{2}", 0, 0);
         ac.SetOwner(owner);
@@ -110,7 +115,7 @@ public class ModularTests
     [Fact]
     public void Build_EtbCounters_RewritesZoneMoveIntent_WhenBusSupplied()
     {
-        var bus = new ReplacementBus();
+        var bus = _game.Services.Replacements;
         var beast = MakeModularBeast("Modular Test 3", n: 3, _alice, replacements: bus);
 
         var intent = new ZoneMoveIntent(
@@ -145,16 +150,15 @@ public class ModularTests
     public void Build_EtbCounters_FullPipeline_StampsCounter_ViaZoneService()
     {
         // End-to-end: ReplacementBus + ZoneService → counter lands post-ETB.
-        var bus = new EventBus();
-        var replacements = new ReplacementBus();
-        var zones = new ZoneService(bus, replacements);
+        var bus = _game.Services.EventBus;
+        var replacements = _game.Services.Replacements;
+        var zones = _game.Services.Zones;
 
         var beast = MakeModularBeast("Modular Test", n: 1, _alice,
             replacements: replacements);
         // Start in hand so the ETB-from-non-battlefield path fires the
         // replacement.
-        _alice.Zones.Hand.AddCard(beast);
-        beast.SetZone(ZoneType.Hand);
+        _game.Place(_alice, beast, ZoneType.Hand);
 
         zones.MoveCardTo(beast, ZoneType.Battlefield);
 
@@ -178,9 +182,7 @@ public class ModularTests
         var bestowee = MakeArtifactCreature("Recipient", _alice);
 
         // Simulate death (battlefield → graveyard).
-        _alice.Zones.Battlefield.RemoveCard(beast);
-        _alice.Zones.Graveyard.AddCard(beast);
-        beast.SetZone(ZoneType.Graveyard);
+        _game.Services.Zones.MoveCard(beast, ZoneType.Battlefield, ZoneType.Graveyard);
 
         var modular = beast.Abilities.OfType<TriggeredAbility>().Single();
         ResolveOnFirstArtifactCreature(modular);
@@ -200,9 +202,7 @@ public class ModularTests
 
         var bestowee = MakeArtifactCreature("Recipient", _alice);
 
-        _alice.Zones.Battlefield.RemoveCard(beast);
-        _alice.Zones.Graveyard.AddCard(beast);
-        beast.SetZone(ZoneType.Graveyard);
+        _game.Services.Zones.MoveCard(beast, ZoneType.Battlefield, ZoneType.Graveyard);
 
         var modular = beast.Abilities.OfType<TriggeredAbility>().Single();
         ResolveOnFirstArtifactCreature(modular);
@@ -219,15 +219,13 @@ public class ModularTests
         ModularFactory.MarkEntersWithCounters(beast, 1);
         // No artifact creature on battlefield to receive the counters.
 
-        _alice.Zones.Battlefield.RemoveCard(beast);
-        _alice.Zones.Graveyard.AddCard(beast);
-        beast.SetZone(ZoneType.Graveyard);
+        _game.Services.Zones.MoveCard(beast, ZoneType.Battlefield, ZoneType.Graveyard);
 
         var modular = beast.Abilities.OfType<TriggeredAbility>().Single();
         ResolveOnFirstArtifactCreature(modular);
 
-        beast.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(1,
-            "no target → counters stay on the graveyard object");
+        beast.AsItLeft()!.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(1,
+            "no target → nothing moved");
     }
 
     // -------------------------------------------------------------------------
@@ -246,9 +244,7 @@ public class ModularTests
 
         var bestowee = MakeArtifactCreature("Recipient", _alice);
 
-        _alice.Zones.Battlefield.RemoveCard(beast);
-        _alice.Zones.Graveyard.AddCard(beast);
-        beast.SetZone(ZoneType.Graveyard);
+        _game.Services.Zones.MoveCard(beast, ZoneType.Battlefield, ZoneType.Graveyard);
 
         var modular = beast.Abilities.OfType<TriggeredAbility>().Single();
         ResolveOnFirstArtifactCreature(modular, agent);
@@ -269,17 +265,15 @@ public class ModularTests
 
         var bestowee = MakeArtifactCreature("Recipient", _alice);
 
-        _alice.Zones.Battlefield.RemoveCard(beast);
-        _alice.Zones.Graveyard.AddCard(beast);
-        beast.SetZone(ZoneType.Graveyard);
+        _game.Services.Zones.MoveCard(beast, ZoneType.Battlefield, ZoneType.Graveyard);
 
         var modular = beast.Abilities.OfType<TriggeredAbility>().Single();
         ResolveOnFirstArtifactCreature(modular, agent);
 
         bestowee.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(0,
             "agent declined — bestowee unchanged");
-        beast.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(1,
-            "agent declined — counter stays on the graveyard object");
+        beast.AsItLeft()!.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(1,
+            "agent declined — nothing moved");
     }
 
     [Fact]
@@ -294,9 +288,7 @@ public class ModularTests
 
         var bestowee = MakeArtifactCreature("Recipient", _alice);
 
-        _alice.Zones.Battlefield.RemoveCard(beast);
-        _alice.Zones.Graveyard.AddCard(beast);
-        beast.SetZone(ZoneType.Graveyard);
+        _game.Services.Zones.MoveCard(beast, ZoneType.Battlefield, ZoneType.Graveyard);
 
         var modular = beast.Abilities.OfType<TriggeredAbility>().Single();
         ResolveOnFirstArtifactCreature(modular);
@@ -324,9 +316,7 @@ public class ModularTests
         // Both die.
         foreach (var beast in new[] { first, second })
         {
-            _alice.Zones.Battlefield.RemoveCard(beast);
-            _alice.Zones.Graveyard.AddCard(beast);
-            beast.SetZone(ZoneType.Graveyard);
+            _game.Services.Zones.MoveCard(beast, ZoneType.Battlefield, ZoneType.Graveyard);
         }
 
         // Resolve each Modular trigger independently.

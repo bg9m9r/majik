@@ -103,7 +103,7 @@ public static class DispatchFactory
                     // Removal intent.
                     CandidateGatherer: ctx => ctx.AllPlayers
                         .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .OfType<Creature>()
+                        .Creatures()
                         .Cast<object>()
                         .ToList()),
             },
@@ -114,14 +114,14 @@ public static class DispatchFactory
                 {
                     new Effect($"{CardName}: tap target creature + Metalcraft exile", () =>
                     {
-                        if (raw is not Creature target) return;
+                        if (raw is not Permanent target || !target.IsEffectivelyCreature()) return;
 
                         // CR 608.2b — resolution-time legality. Target must
                         // still be a creature on the battlefield.
                         if (target.Zone != ZoneType.Battlefield) return;
 
                         // CR 701.21 — Tap target creature (unconditional).
-                        Fx.Tap(target);
+                        Fx.Tap(target, controller);
 
                         // Metalcraft — CR 702.95. "you" is the spell's
                         // controller (CR 109.5), counted live at resolution

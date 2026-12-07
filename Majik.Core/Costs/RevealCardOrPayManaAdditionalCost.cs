@@ -12,12 +12,13 @@ namespace Majik.Core.Costs;
 /// so it is used whenever the hand holds such a card (the spell itself is on
 /// the stack by then, CR 601.2a); otherwise the mana is paid from the pool.
 /// </summary>
-public sealed class RevealCardOrPayManaAdditionalCost : IAddsManaToTotalCost, IChooseCardsCost
+public sealed class RevealCardOrPayManaAdditionalCost : IAddsManaToTotalCost, IChooseCardsCost, IChooseCostOption
 {
     public RevealCardOrPayManaAdditionalCost(CardSubtype subtype, ManaCost mana)
     {
         Subtype = subtype;
         ManaAmount = mana ?? throw new ArgumentNullException(nameof(mana));
+        CostOptions = new[] { new CostOption(0, $"reveal a {Subtype} card"), new CostOption(1, $"pay {ManaAmount.ToBraceString()}", IsMana: true) };
     }
 
     public CardSubtype Subtype { get; }
@@ -44,7 +45,7 @@ public sealed class RevealCardOrPayManaAdditionalCost : IAddsManaToTotalCost, IC
     /// <summary>The cards the reveal may use. (Whether to reveal or pay is not
     /// yet the player's choice: #4015.)</summary>
     public IReadOnlyList<ICard> EligibleCards(Player player) =>
-        player == null ? Array.Empty<ICard>() : player.Zones.Hand.GetCards().Where(c => c.HasSubtype(Subtype)).ToList();
+        player == null || ChosenOption == 1 ? Array.Empty<ICard>() : player.Zones.Hand.GetCards().Where(c => c.HasSubtype(Subtype)).ToList();
 
     public bool CanPay(Player caster) => CanPayToCast(caster, null);
 
@@ -55,12 +56,13 @@ public sealed class RevealCardOrPayManaAdditionalCost : IAddsManaToTotalCost, IC
     public bool Pay(Player caster)
     {
         if (caster == null) return false;
-        if (RevealCandidate(caster, null) is not null)
+        if (ChosenOption != 1 && RevealCandidate(caster, null) is not null)
         {
             // CR 601.2h — the card the player chose (ChosenCards.Resolve).
             Revealed = Majik.Core.Costs.ChosenCards.Resolve(this, caster)[0];
             return true;
         }
+        if (ChosenOption == 0) return false; // the reveal was chosen and cannot be paid
         // CR 601.2f — the mana joined the total cost (ManaAddedToTotal) and
         // is paid with it, from lands as well as the pool.
         PaidMana = true;
@@ -73,5 +75,26 @@ public sealed class RevealCardOrPayManaAdditionalCost : IAddsManaToTotalCost, IC
     /// <summary>CR 601.2f — the mana, added to the total cost, when the
     /// other option cannot be paid.</summary>
     public ManaCost? ManaAddedToTotal(Player caster, ICard? spell) =>
-        caster != null && RevealCandidate(caster, spell) is null ? ManaAmount : null;
+        caster == null ? null
+        : ChosenOption switch
+        {
+            1 => ManaAmount,
+            0 => null,
+            _ => RevealCandidate(caster, spell) is null ? ManaAmount : null,
+        };
+
+    /// <summary>CR 601.2b — the two options, in printed order; the player
+    /// chooses which is paid, then (for the reveal) which card. A chosen mana
+    /// option joins the total cost (CR 601.2f).</summary>
+    public IReadOnlyList<CostOption> CostOptions { get; }
+
+    /// <inheritdoc/>
+    public int? ChosenOption { get; private set; }
+
+    /// <inheritdoc/>
+    public void ChooseOption(int? index) => ChosenOption = index;
+
+    /// <inheritdoc/>
+    public bool CanPayOption(Player caster, ICard? spell, int index) =>
+        caster != null && (index != 0 || RevealCandidate(caster, spell) is not null);
 }

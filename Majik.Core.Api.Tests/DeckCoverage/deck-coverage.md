@@ -19,25 +19,23 @@ Per-card details: `deck-coverage.tsv`; per-line details: `card-lines.tsv`.
 
 | Deck | Cards | Works | Defects | Cannot tell | Fully working |
 |---|---|---|---|---|---|
-| Affinity | 28 | 14 | 5 | 9 | no |
+| Affinity | 28 | 15 | 4 | 9 | no |
 | Azorius Blink | 29 | 25 | 1 | 3 | no |
 | Azorius Control | 31 | 22 | 5 | 4 | no |
 | Azorius Lotus Belcher | 26 | 10 | 3 | 13 | no |
 | Belcher | 24 | 11 | 3 | 10 | no |
-| Boros Energy | 35 | 21 | 4 | 10 | no |
+| Boros Energy | 35 | 22 | 3 | 10 | no |
 | Boros Land Destruction | 28 | 20 | 2 | 6 | no |
 | Burn | 28 | 25 | 0 | 3 | no |
-| Dimir Midrange | 32 | 23 | 5 | 4 | no |
-| Domain Zoo | 32 | 24 | 5 | 3 | no |
-| Eldrazi Broodscale | 26 | 18 | 1 | 7 | no |
-| Eldrazi Ramp | 33 | 21 | 5 | 7 | no |
-| Eldrazi Tron | 29 | 19 | 1 | 9 | no |
+| Dimir Midrange | 32 | 24 | 4 | 4 | no |
+| Domain Zoo | 32 | 25 | 4 | 3 | no |
+| Eldrazi Ramp | 33 | 22 | 5 | 6 | no |
+| Eldrazi Tron | 29 | 20 | 0 | 9 | no |
 | Esper Blink | 30 | 21 | 3 | 6 | no |
 | Goryo's Vengeance | 31 | 27 | 3 | 1 | no |
 | Grixis Reanimator | 28 | 24 | 2 | 2 | no |
-| Gruul Broodscale | 28 | 21 | 2 | 5 | no |
 | Living End | 31 | 26 | 1 | 4 | no |
-| Mono-Black Midrange | 21 | 10 | 2 | 9 | no |
+| Mono-Black Midrange | 21 | 10 | 4 | 7 | no |
 | Neobrand | 28 | 18 | 4 | 6 | no |
 | Prowess | 28 | 20 | 5 | 3 | no |
 | Rhinos | 31 | 25 | 2 | 4 | no |

@@ -225,7 +225,7 @@ public static class BirthingRitualFactory
         // BotIntent.CheatIntoPlay — the sacrifice buys a creature from the peek.
         ICard? sacrificed = agent is null
             ? null
-            : await SacrificeChoice.ChooseAsync(ctx, controller, p => p is Creature,
+            : await SacrificeChoice.ChooseAsync(ctx, controller, SacrificeChoice.IsCreature,
                     "Choose a creature to sacrifice (you may; if you do, put a creature card with mana value X or less onto the battlefield)",
                     BotIntent.CheatIntoPlay, resolver: () => null, optional: true, agent: agent)
                 .ConfigureAwait(false);
@@ -308,7 +308,6 @@ public static class BirthingRitualFactory
             foreach (var c in remainder)
             {
                 library.AddCard(c);
-                c.SetZone(ZoneType.Library);
             }
         }
     }
@@ -322,6 +321,6 @@ public static class BirthingRitualFactory
     public static bool ControllerHasCreature(Player controller)
     {
         ArgumentNullException.ThrowIfNull(controller);
-        return controller.Zones.Battlefield.GetCards().OfType<Creature>().Any();
+        return controller.Zones.Battlefield.GetCards().Creatures().Any();
     }
 }

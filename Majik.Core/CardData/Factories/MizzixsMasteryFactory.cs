@@ -153,7 +153,7 @@ public static class MizzixsMasteryFactory
                 {
                     new Effect(
                         $"{CardName}: copy target instant/sorcery in graveyard, exile original",
-                        () => ResolveBody(caster, rawTarget, spellDefinitionLookup, zoneService, targetResolver)),
+                        _ => ResolveBodyAsync(caster, rawTarget, spellDefinitionLookup, zoneService, targetResolver)),
                 };
             });
     }
@@ -166,7 +166,7 @@ public static class MizzixsMasteryFactory
     /// <see cref="SpellDefinition"/>'s effects in place (CR 707.10 lossy
     /// v1 copy), then exiles the original.
     /// </summary>
-    private static void ResolveBody(
+    private static async ValueTask ResolveBodyAsync(
         Player caster,
         object? rawTarget,
         Func<ICard, SpellDefinition?>? spellDefinitionLookup,
@@ -212,11 +212,12 @@ public static class MizzixsMasteryFactory
                     ModeIndex: null,
                     X: null,
                     Targets: Array.Empty<IReadOnlyList<object>>(),
-                    Mana: ManaPayment.Empty);
+                    Mana: ManaPayment.Empty,
+                    Caster: caster);
                 var effects = def.EffectFactory(p);
                 foreach (var effect in effects)
                 {
-                    effect.Execute();
+                    await effect.ExecuteAsync(ResolutionContext.Legacy).ConfigureAwait(false);
                 }
             }
         }

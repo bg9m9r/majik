@@ -155,7 +155,6 @@ public static class WitchsCottageFactory
 
                 owner.Zones.Graveyard.RemoveCard(target);
                 owner.Zones.Library.InsertCardAt(0, target);
-                target.SetZone(ZoneType.Library);
             });
 
         etb = new TriggeredAbility(

@@ -211,6 +211,8 @@ public class OracleTriggeredAbilityBinderTests
         }
         triggers.BindCard(endurance);
 
+        foreach (var bound1 in endurance.Abilities.OfType<TriggeredAbility>())
+            bound1.SetChosenTargets([[_bob]]);
         zones.MoveCardTo(endurance, ZoneType.Battlefield, controller: _alice);
         triggers.PutPendingTriggersOnStack(_alice);
         stack.Pop()!.Resolve();
@@ -222,13 +224,13 @@ public class OracleTriggeredAbilityBinderTests
     }
 
     [Fact]
-    public void Bind_Endurance_Etb_FallsBackToController_WhenNoOpponents()
+    public void Bind_Endurance_Etb_MayTargetItsController()
     {
         var stack = new Majik.Core.Stack.Stack(_bus);
         var triggers = new TriggerManager(stack, _bus);
         var zones = new ZoneService(_bus);
 
-        // Card in Alice's own graveyard; allPlayers only contains Alice.
+        // Card in Alice's own graveyard, and she targets herself.
         var cardA = new Creature("Ragavan", "R", 2, 1) { Owner = _alice, Controller = _alice };
         cardA.SetZone(ZoneType.Graveyard);
         _alice.Zones.Graveyard.AddCard(cardA);
@@ -251,12 +253,14 @@ public class OracleTriggeredAbilityBinderTests
         }
         triggers.BindCard(endurance);
 
+        foreach (var bound1 in endurance.Abilities.OfType<TriggeredAbility>())
+            bound1.SetChosenTargets([[_alice]]);
         zones.MoveCardTo(endurance, ZoneType.Battlefield, controller: _alice);
         triggers.PutPendingTriggersOnStack(_alice);
         stack.Pop()!.Resolve();
 
         _alice.Zones.Graveyard.GetCards().Should().BeEmpty(
-            "with no opponents, the controller's own graveyard is the fallback target");
+            "the targeted player's graveyard moves, even the controller's");
         _alice.Zones.Library.GetCards().Should().Contain(cardA);
     }
 
@@ -265,8 +269,7 @@ public class OracleTriggeredAbilityBinderTests
     {
         // CR 603.6a — Bojuka Bog is a LAND, so the only prod binding path is
         // OracleTriggeredAbilityBinder. "When ~ enters, exile target player's
-        // graveyard." With an opponent present, the v1 deterministic target is
-        // the first opponent; every card in that graveyard is exiled.
+        // graveyard." Every card in the targeted player's graveyard is exiled.
         var stack = new Majik.Core.Stack.Stack(_bus);
         var triggers = new TriggerManager(stack, _bus);
         var zones = new ZoneService(_bus);
@@ -295,6 +298,8 @@ public class OracleTriggeredAbilityBinderTests
         foreach (var ab in bound) bog.AddAbility(ab);
         triggers.BindCard(bog);
 
+        foreach (var bound1 in bog.Abilities.OfType<TriggeredAbility>())
+            bound1.SetChosenTargets([[_bob]]);
         zones.MoveCardTo(bog, ZoneType.Battlefield, controller: _alice);
         triggers.PutPendingTriggersOnStack(_alice);
         stack.Pop()!.Resolve();
@@ -307,11 +312,10 @@ public class OracleTriggeredAbilityBinderTests
     }
 
     [Fact]
-    public void Bind_BojukaBog_Etb_FallsBackToController_WhenNoOpponents()
+    public void Bind_BojukaBog_Etb_MayTargetItsController()
     {
-        // Prod call site passes only the controller (no allPlayers). With no
-        // opponent available the v1 deterministic fallback exiles the
-        // controller's own graveyard — mirrors the Endurance fallback.
+        // Prod call site passes only the controller (no allPlayers); "target
+        // player" includes the controller.
         var stack = new Majik.Core.Stack.Stack(_bus);
         var triggers = new TriggerManager(stack, _bus);
         var zones = new ZoneService(_bus);
@@ -337,12 +341,14 @@ public class OracleTriggeredAbilityBinderTests
         }
         triggers.BindCard(bog);
 
+        foreach (var bound1 in bog.Abilities.OfType<TriggeredAbility>())
+            bound1.SetChosenTargets([[_alice]]);
         zones.MoveCardTo(bog, ZoneType.Battlefield, controller: _alice);
         triggers.PutPendingTriggersOnStack(_alice);
         stack.Pop()!.Resolve();
 
         _alice.Zones.Graveyard.GetCards().Should().BeEmpty(
-            "with no opponents, the controller's own graveyard is the fallback target");
+            "the targeted player's graveyard moves, even the controller's");
         _alice.Zones.Exile.GetCards().Should().Contain(ponder);
         ponder.Zone.Should().Be(ZoneType.Exile);
     }
@@ -1043,13 +1049,17 @@ public class OracleTriggeredAbilityBinderTests
 
     private void DriveEtb(
         Majik.Core.Cards.Land land, CardEntity entity,
-        Majik.Core.Stack.Stack stack, TriggerManager triggers, ZoneService zones)
+        Majik.Core.Stack.Stack stack, TriggerManager triggers, ZoneService zones,
+        Player? target = null)
     {
         land.SetZone(ZoneType.Hand);
         _alice.Zones.Hand.AddCard(land);
         foreach (var ab in OracleTriggeredAbilityBinder.Bind(
                      land, entity, _alice, new[] { _alice, _bob }))
+        {
+            if (target != null) ab.SetChosenTargets([[target]]);
             land.AddAbility(ab);
+        }
         triggers.BindCard(land);
 
         zones.MoveCardTo(land, ZoneType.Battlefield, controller: _alice);
@@ -1088,9 +1098,9 @@ public class OracleTriggeredAbilityBinderTests
         DriveEtb(land, LandEntity("Piranha Marsh",
             "This land enters tapped.\n" +
             "When this land enters, target player loses 1 life.\n" +
-            "{T}: Add {B}."), stack, triggers, zones);
+            "{T}: Add {B}."), stack, triggers, zones, target: _bob);
 
-        _bob.LifeTotal.Should().Be(19, "the first opponent loses 1 life (CR 119.3)");
+        _bob.LifeTotal.Should().Be(19, "the targeted player loses 1 life (CR 119.3)");
         _alice.LifeTotal.Should().Be(20, "the controller is not the chosen target");
     }
 
@@ -1254,9 +1264,9 @@ public class OracleTriggeredAbilityBinderTests
         var land = new Majik.Core.Cards.Land("Sunscorched Desert") { Owner = _alice, Controller = _alice };
         DriveEtb(land, LandEntity("Sunscorched Desert",
             "When this land enters, it deals 1 damage to target player or planeswalker.\n" +
-            "{T}: Add {C}.", "Land — Desert"), stack, triggers, zones);
+            "{T}: Add {C}.", "Land — Desert"), stack, triggers, zones, target: _bob);
 
-        _bob.LifeTotal.Should().Be(19, "the first opponent takes 1 damage (CR 119.1d)");
+        _bob.LifeTotal.Should().Be(19, "the targeted player takes 1 damage (CR 119.1d)");
     }
 
     [Fact]
@@ -1431,6 +1441,7 @@ public class OracleTriggeredAbilityBinderLandTapTests : IDisposable
         // Simulate the tap-for-mana signal (CR 605 — mana abilities publish
         // ManaAbilityActivatedEvent, the only observable tap-for-mana hook).
         var manaAbility = land.Abilities.OfType<IManaAbility>().First();
+        land.Abilities.OfType<TriggeredAbility>().Single().SetChosenTargets([[_bob]]);
         _bus.Publish(new ManaAbilityActivatedEvent(manaAbility, _alice, ManaCost.Parse("U")));
         _triggers.PutPendingTriggersOnStack(_alice);
         _stack.Pop()!.Resolve();

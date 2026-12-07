@@ -7,12 +7,9 @@ namespace Majik.Core.Abilities;
 /// <para>
 /// PLAN 01 migration lever — the class carries BOTH ctors:
 /// <list type="bullet">
-/// <item>The legacy <c>Effect(string, Action)</c> ctor keeps every existing
-/// <c>new Effect("desc", () =&gt; {...})</c> factory compiling unchanged. The
-/// stored <see cref="Action"/> is wrapped into a completed-<see cref="ValueTask"/>
-/// adapter and also runs directly on the synchronous <see cref="Execute"/>
-/// path (no <c>GetAwaiter().GetResult()</c> round-trip), preserving exact
-/// behaviour.</item>
+/// <item>The <c>Effect(string, Action)</c> ctor is for an effect that asks
+/// nobody anything: the stored <see cref="Action"/> runs and
+/// <see cref="ExecuteAsync"/> returns a completed <see cref="ValueTask"/>.</item>
 /// <item>The new <c>Effect(string, Func&lt;ResolutionContext, ValueTask&gt;)</c>
 /// ctor lets effects that need the live agent / game / chosen targets do
 /// real async work and read off the <see cref="ResolutionContext"/>.</item>
@@ -79,19 +76,14 @@ public class Effect : IEffect
     }
 
     /// <summary>
-    /// Synchronous execution. For legacy sync effects this runs the stored
-    /// <see cref="Action"/> directly (no async round-trip); for async-bodied
-    /// effects it falls back to the interface shim which blocks on
-    /// <see cref="ExecuteAsync"/>.
+    /// Run an effect that has no asynchronous part, for a caller that cannot
+    /// wait (a CR 610.3 "until" return, made inside an event handler). Throws
+    /// for an async-bodied effect rather than block on it.
     /// </summary>
-    public void Execute()
+    internal void ExecuteNow()
     {
-        if (_syncAction != null)
-        {
-            _syncAction();
-            return;
-        }
-
-        _asyncBody!(ResolutionContext.Legacy).GetAwaiter().GetResult();
+        if (_syncAction is null)
+            throw new InvalidOperationException($"'{Description}' is asynchronous and cannot run at once.");
+        _syncAction();
     }
 }

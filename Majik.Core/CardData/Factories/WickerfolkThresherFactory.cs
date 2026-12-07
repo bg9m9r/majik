@@ -1,3 +1,4 @@
+using Majik.Core.Events;
 using Majik.Core.Abilities;
 using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
@@ -169,6 +170,8 @@ public static class WickerfolkThresherFactory
         var library = player.Zones.Library;
         var top = library.GetCards().FirstOrDefault();
         if (top == null) return; // empty library — no-op (CR 701.16)
+        // CR 401.7 — the controller alone is told the card they look at (#4391).
+        LookAt.TopOfLibrary(ResolvingGame.EventBus(ctx, null), player, player, CardName);
 
         var putOntoBattlefield = false;
         if (top.HasType(CardType.Land))

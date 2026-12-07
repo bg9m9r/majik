@@ -79,6 +79,7 @@ public class WrennAndRealmbreakerTests
         _alice.Zones.Library.AddCard(mountain);
 
         var wrenn = WrennAndRealmbreakerFactory.Create(_alice);
+        _alice.Zones.Battlefield.AddCard(wrenn);
         var plus1 = wrenn.Abilities.OfType<LoyaltyAbility>()
             .Single(a => a.LoyaltyChange == +1);
         plus1.Activate();
@@ -106,6 +107,7 @@ public class WrennAndRealmbreakerTests
         _alice.Zones.Library.AddCard(bolt3);
 
         var wrenn = WrennAndRealmbreakerFactory.Create(_alice);
+        _alice.Zones.Battlefield.AddCard(wrenn);
         var plus1 = wrenn.Abilities.OfType<LoyaltyAbility>()
             .Single(a => a.LoyaltyChange == +1);
         plus1.Activate();
@@ -129,6 +131,7 @@ public class WrennAndRealmbreakerTests
         bear.SetZone(ZoneType.Graveyard);
 
         var wrenn = WrennAndRealmbreakerFactory.Create(_alice);
+        _alice.Zones.Battlefield.AddCard(wrenn);
         wrenn.AddLoyalty(0); // already at 4
         var minus2 = wrenn.Abilities.OfType<LoyaltyAbility>()
             .Single(a => a.LoyaltyChange == -2);
@@ -156,6 +159,7 @@ public class WrennAndRealmbreakerTests
         mountain.SetZone(ZoneType.Graveyard);
 
         var wrenn = WrennAndRealmbreakerFactory.Create(_alice);
+        _alice.Zones.Battlefield.AddCard(wrenn);
         var minus2 = wrenn.Abilities.OfType<LoyaltyAbility>()
             .Single(a => a.LoyaltyChange == -2);
         minus2.Activate();
@@ -202,6 +206,7 @@ public class WrennAndRealmbreakerTests
     {
         // Set loyalty high enough for -7 to be legal.
         var wrenn = WrennAndRealmbreakerFactory.Create(_alice);
+        _alice.Zones.Battlefield.AddCard(wrenn);
         wrenn.AddLoyalty(3); // 4 → 7
 
         var ultimate = wrenn.Abilities.OfType<LoyaltyAbility>()

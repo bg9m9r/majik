@@ -218,6 +218,7 @@ public class NarsetParterOfVeilsTests : IDisposable
             _alice,
             opponentResolver: null,
             eventBus: null);
+        _alice.Zones.Battlefield.AddCard(narset);
 
         narset.Abilities.OfType<LoyaltyAbility>().Single(la => la.LoyaltyChange == -2).Activate();
 
@@ -309,6 +310,7 @@ public class NarsetParterOfVeilsTests : IDisposable
         try
         {
             var narset = NarsetParterOfVeilsFactory.Create(_alice);
+            _alice.Zones.Battlefield.AddCard(narset);
             narset.Abilities.OfType<LoyaltyAbility>().Single(la => la.LoyaltyChange == -2).Activate();
 
             // Lightning Bolt went to hand — NOT Counterspell.
@@ -353,6 +355,7 @@ public class NarsetParterOfVeilsTests : IDisposable
         try
         {
             var narset = NarsetParterOfVeilsFactory.Create(_alice);
+            _alice.Zones.Battlefield.AddCard(narset);
             narset.Abilities.OfType<LoyaltyAbility>().Single(la => la.LoyaltyChange == -2).Activate();
 
             _alice.Zones.Hand.GetCards().Should().BeEmpty();
@@ -370,6 +373,7 @@ public class NarsetParterOfVeilsTests : IDisposable
     public void NarsetMinus2_EmptyLibrary_IsCleanNoOp()
     {
         var narset = NarsetParterOfVeilsFactory.Create(_alice);
+        _alice.Zones.Battlefield.AddCard(narset);
         var act = () => narset.Abilities.OfType<LoyaltyAbility>()
             .Single(la => la.LoyaltyChange == -2).Activate();
 

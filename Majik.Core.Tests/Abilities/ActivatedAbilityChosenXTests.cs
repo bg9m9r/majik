@@ -2,6 +2,7 @@ using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.Players;
 using Xunit;
+using Majik.TestSupport;
 using Creature = Majik.Core.Cards.Creature;
 
 namespace Majik.Core.Tests.Abilities;
@@ -17,7 +18,8 @@ namespace Majik.Core.Tests.Abilities;
 /// </summary>
 public class ActivatedAbilityChosenXTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     private ActivatedAbility Build()
     {

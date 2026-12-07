@@ -94,6 +94,13 @@ public static class EverflowingChaliceFactory
     /// </summary>
     public static Artifact Create(Player owner) => Create(owner, replacements: null);
 
+    /// <summary>The real game's build (#4006): the multikicker charge counters it enters with (CR 614.1c, 702.33d) are registered on the game's bus when the card is built.</summary>
+    public static Artifact Create(CardBuildContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        return ctx.ReplacementsForTheGame(bus => Create(ctx.Owner, bus));
+    }
+
     /// <summary>
     /// Construct Everflowing Chalice. When <paramref name="replacements"/> is
     /// supplied, the CR 614.1d "enters with a charge counter for each time it
@@ -101,7 +108,7 @@ public static class EverflowingChaliceFactory
     /// <see cref="Services.ZoneService"/> ETB makes the artifact enter WITH the
     /// charge counters.
     /// </summary>
-    public static Artifact Create(Player owner, ReplacementBus? replacements)
+    internal static Artifact Create(Player owner, ReplacementBus? replacements)
     {
         ArgumentNullException.ThrowIfNull(owner);
 

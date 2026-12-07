@@ -141,7 +141,7 @@ public static class CraterhoofBehemothFactory
         // Snapshot to a list so any same-step side effects don't disturb the
         // enumeration (mirrors ViolentOutburstFactory.ApplyPumpAndHaste).
         var creatures = controller.Zones.Battlefield.GetCards()
-            .OfType<Creature>()
+            .Creatures()
             .ToList();
 
         // CR 608.2 — X is locked at resolution: the creature count at the

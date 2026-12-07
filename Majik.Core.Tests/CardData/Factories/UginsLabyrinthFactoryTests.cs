@@ -51,6 +51,15 @@ public class UginsLabyrinthFactoryTests
         return c;
     }
 
+    // CR 607.2a — a card "exiled with" the land is a card in exile.
+    private Creature ExiledUlamog()
+    {
+        var ulamog = new Creature("Ulamog", "10", 10, 10) { Owner = _alice };
+        _alice.Zones.Exile.AddCard(ulamog);
+        ulamog.SetZone(ZoneType.Exile);
+        return ulamog;
+    }
+
     // -----------------------------------------------------------------------
     // Identity
     // -----------------------------------------------------------------------
@@ -83,7 +92,7 @@ public class UginsLabyrinthFactoryTests
     public void UginsLabyrinth_ManaAbility_ProducesDoubleColorless_WhenCardImprinted()
     {
         var land = UginsLabyrinthFactory.Create(_alice);
-        land.AddImprinted(new Creature("Ulamog", "10", 10, 10) { Owner = _alice });
+        land.AddImprinted(ExiledUlamog());
 
         var mana = land.Abilities.OfType<ManaAbility>().Single();
         mana.Activate().Generic.Should().Be(2,
@@ -251,9 +260,7 @@ public class UginsLabyrinthFactoryTests
         _alice.Zones.Battlefield.AddCard(land);
         land.SetZone(ZoneType.Battlefield);
 
-        var ulamog = new Creature("Ulamog", "10", 10, 10) { Owner = _alice };
-        _alice.Zones.Exile.AddCard(ulamog);
-        ulamog.SetZone(ZoneType.Exile);
+        var ulamog = ExiledUlamog();
         land.AddImprinted(ulamog);
 
         var returnAbility = land.Abilities.OfType<ActivatedAbility>().Single();

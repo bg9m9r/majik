@@ -1,9 +1,11 @@
+using Majik.Core.Primitives;
 using System.Text.RegularExpressions;
 using Majik.Core.Abilities;
 using Majik.Core.CardData;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Players;
+using Majik.Core.Services;
 using Majik.Core.ValueObjects;
 using static Majik.Core.CardData.SpellTemplates.SpellTemplateHelpers;
 
@@ -28,30 +30,6 @@ public static class OracleManaBinder
     // sync. See <see cref="BasicLandManaColors"/>.
     private static IReadOnlyDictionary<CardSubtype, string> BasicLandColors
         => BasicLandManaColors.Map;
-
-    // CR 614.12 — per-land "as it enters, choose a color" holder. Keyed off
-    // the land so the synthesized chosen-colour ManaAbility (which reads the
-    // holder at activation) and the ETB ChooseColorReplacement (which stamps
-    // it as the land enters) share one instance without a public mutable
-    // property on Land. ConditionalWeakTable mirrors UnclaimedTerritory's
-    // chosen-creature-type idiom; entries are GC'd with the land.
-    private static readonly
-        System.Runtime.CompilerServices.ConditionalWeakTable<Land, ColorChoice>
-        _chosenColors = new();
-
-    /// <summary>
-    /// CR 614.12 — the <see cref="ColorChoice"/> a "choose a color" land
-    /// (Sunken Citadel, Temple of the Dragon Queen) created when its mana
-    /// abilities were bound, or <c>null</c> for any other land. The
-    /// binder-chain ETB choose-color replacement (registered in
-    /// <see cref="ScryfallCardFactory"/>) looks this up to wire the agent
-    /// prompt that stamps the chosen colour.
-    /// </summary>
-    public static ColorChoice? GetColorChoice(Land land)
-    {
-        ArgumentNullException.ThrowIfNull(land);
-        return _chosenColors.TryGetValue(land, out var choice) ? choice : null;
-    }
 
     // A quoted ability a card GRANTS to OTHER objects via an anthem: the
     // grammar is "<other objects> have \"…\"" (CR 613.1f / 702.49), e.g. Joraga
@@ -210,29 +188,6 @@ public static class OracleManaBinder
         @"\{T\}\s*:\s*Add\s+two\s+mana\s+of\s+the\s+chosen\s+color\.\s*Spend\s+this\s+mana\s+only\s+to\s+activate\s+abilities\s+of\s+land\s+sources",
         RegexOptions.IgnoreCase);
 
-    // CR 106.4 — Sunken Citadel's "Spend this mana only to activate abilities
-    // of land sources." The SpendRestriction predicate is spell-side only
-    // (Func<ISpell,bool>); this mana can never pay a spell pip, so it denies
-    // every spell. Shared instance keeps the rider structurally stable
-    // (SpendRestriction equality is by-reference).
-    private static readonly Majik.Core.Mana.SpendRestriction SunkenCitadelLandAbilitiesOnly =
-        new("land source ability", _ => false);
-
-    // "{T}: Add one mana of any color. Spend this mana only to cast a creature
-    // spell[ of the chosen type, and that spell can't be countered]." —
-    // Ancient Ziggurat, Cavern of Souls (CR 106.4). Five WUBRG options stamped
-    // with a creature-spell-only SpendRestriction, so the mana pays neither a
-    // noncreature spell nor an activated ability (#3708). Group "uncounterable"
-    // marks Cavern's rider. Cavern's chosen creature type is not modelled on any
-    // path yet: its coloured mana pays any creature spell.
-    private static readonly Regex CreatureSpellOnlyAnyColorRegex = new(
-        @"\{T\}\s*:\s*Add\s+one\s+mana\s+of\s+any\s+color\.\s*Spend\s+this\s+mana\s+only\s+to\s+cast\s+a\s+creature\s+spell"
-        + @"(?:\s+of\s+the\s+chosen\s+type)?(?<uncounterable>,\s*and\s+that\s+spell\s+can't\s+be\s+countered)?\.?",
-        RegexOptions.IgnoreCase);
-
-    // Shared by reference (SpendRestriction equality is by reference).
-    private static readonly Majik.Core.Mana.SpendRestriction CreatureSpellOnly =
-        new("creature spell", spell => spell.Card.HasType(Majik.Core.Cards.Types.CardType.Creature));
     // The five colours plus colorless — the complete set of mana "types" a
     // Reflecting Pool can ever reflect (CR 107.4c / 106.1b).
     private static readonly string[] ReflectingPoolManaTypes = { "W", "U", "B", "R", "G", "C" };
@@ -351,6 +306,49 @@ public static class OracleManaBinder
         var text = entity.OracleText;
         if (string.IsNullOrWhiteSpace(text)) return;
 
+        text = BindRestrictedManaLines(card, text, controller);
+        if (string.IsNullOrWhiteSpace(text)) return;
+        BindManaText(card, text, controller);
+    }
+
+    /// <summary>
+    /// #4259 — every mana line with a "Spend this mana only …" sentence (CR
+    /// 106.4, 106.6), whatever its mana part: the line is bound on its own by the
+    /// same binders as any mana line, and each mana ability it adds carries the
+    /// sentence's restriction (<see cref="Mana.PrintedSpendRestriction"/>), and the
+    /// "that spell can't be countered" rider where printed (CR 701.5b). A line whose
+    /// wording is not read makes mana that pays for nothing, never unrestricted
+    /// mana. A line whose mana part needs the rest of the text (Sunken Citadel's
+    /// "two mana of the chosen color") is left in it; its binder reads the same
+    /// restriction. Returns the text without the lines bound here.
+    /// </summary>
+    private static string BindRestrictedManaLines(ICard card, string text, Player controller)
+    {
+        if (!Mana.PrintedSpendRestriction.IsRestricted(text)) return text;
+        var kept = new List<string>();
+        foreach (var line in text.Split('\n'))
+        {
+            if (!Mana.PrintedSpendRestriction.IsRestricted(line)) { kept.Add(line); continue; }
+            var before = card.Abilities.OfType<ManaAbility>().ToList();
+            BindManaText(card, Mana.PrintedSpendRestriction.WithoutSentence(line), controller);
+            var added = card.Abilities.OfType<ManaAbility>()
+                .Where(a => !before.Any(b => ReferenceEquals(a, b))).ToList();
+            if (added.Count == 0) { kept.Add(line); continue; }
+            var printed = Mana.PrintedSpendRestriction.Parse(line, card);
+            var restriction = printed?.Restriction ?? Mana.PrintedSpendRestriction.Unsupported(line);
+            foreach (var ability in added)
+            {
+                ability.RestrictSpending(restriction);
+                if (printed?.Reaction is { } reaction) ability.ProvenanceReaction = reaction;
+            }
+        }
+        return string.Join('\n', kept);
+    }
+
+    /// <summary>The mana lines of <paramref name="text"/>, bound by the regexes
+    /// below (one line or the whole text).</summary>
+    private static void BindManaText(ICard card, string text, Player controller)
+    {
         // #3949 — "{R/G}, {T}: Add {R}{R}, {R}{G}, or {G}{G}." and the like:
         // one ability per option, each costing the line's mana. Then the line
         // is removed, so no regex below binds part of it free.
@@ -390,23 +388,6 @@ public static class OracleManaBinder
                 text = EachOpponentGainsLifeDualManaRegex.Replace(text, string.Empty);
             }
 
-            // Ancient Ziggurat / Cavern of Souls — restricted any-colour mana
-            // (CR 106.4). Bind the five restricted options, then strip the
-            // clause so a residual "{T}: Add {C}." (Cavern) binds normally below.
-            var creatureOnly = CreatureSpellOnlyAnyColorRegex.Match(text);
-            if (creatureOnly.Success)
-            {
-                foreach (var color in new[] { "W", "U", "B", "R", "G" })
-                {
-                    var restricted = new ManaAbility(payLifeLand, controller, ManaCost.Parse(color),
-                        canActivateCheck: null, spendRestriction: CreatureSpellOnly);
-                    if (creatureOnly.Groups["uncounterable"].Success)
-                        restricted.ProvenanceReaction = MarkUncounterableIfCreatureSpell;
-                    payLifeLand.AddAbility(restricted);
-                }
-                text = CreatureSpellOnlyAnyColorRegex.Replace(text, string.Empty);
-                if (!TapForManaRegex.IsMatch(text)) return;
-            }
             // Reflecting Pool — six dynamic-output mana abilities (WUBRG + {C}),
             // each gated on some OTHER land the controller controls being able
             // to produce that type (recomputed every legality check). Ports the
@@ -444,6 +425,8 @@ public static class OracleManaBinder
                     },
                     additionalCostPayer: ManaAbilityCosts.PayLife(2));
                 boseiju.ProvenanceReaction = MarkUncounterableIfInstantOrSorcery;
+                boseiju.ProvenanceAppliesTo = spell => spell.HasType(Majik.Core.Cards.Types.CardType.Instant)
+                    || spell.HasType(Majik.Core.Cards.Types.CardType.Sorcery);
                 payLifeLand.AddAbility(boseiju);
                 return;
             }
@@ -587,6 +570,13 @@ public static class OracleManaBinder
         output = output.Trim();
         if (Regex.IsMatch(output, @"^one\s+mana\s+of\s+any\s+color$", RegexOptions.IgnoreCase))
             return new[] { "W", "U", "B", "R", "G" }.Select(ManaCost.Parse).ToList();
+        // "six {G}" (Castle Garenbrig, #4259): N mana of one kind (CR 106.1).
+        if (Regex.Match(output, @"^(?<n>[a-z]+)\s+\{(?<pip>[WUBRGC])\}$", RegexOptions.IgnoreCase) is { Success: true } counted)
+        {
+            var n = WordToInt(counted.Groups["n"].Value);
+            if (n <= 0) return null;
+            return new[] { ManaCost.Parse(string.Concat(Enumerable.Repeat(counted.Groups["pip"].Value.ToUpperInvariant(), n))) };
+        }
         var parts = Regex.Split(output, @"\s*,\s*or\s+|\s*,\s*|\s+or\s+", RegexOptions.IgnoreCase);
         if (parts.Length == 0 || !parts.All(p => ManaOptionRegex.IsMatch(p))) return null;
         return parts.Select(p => ManaCost.Parse(p)).ToList();
@@ -630,7 +620,7 @@ public static class OracleManaBinder
                 // to the payer (`activator`) IS the ability's controller.
                 foreach (var opp in Majik.Core.Game.GamePlayersRegistry.OpponentsOf(activator))
                 {
-                    opp.GainLife(lifeGainPerOpponent);
+                    Fx.GainLife(opp, lifeGainPerOpponent);
                 }
             })));
     }
@@ -669,7 +659,7 @@ public static class OracleManaBinder
                     () =>
                     {
                         if (land.Zone != Majik.Core.Zones.ZoneType.Battlefield) return;
-                        land.Counters.Add(Majik.Core.Counters.CounterType.Mining, n);
+                        CountersService.Add(land, Majik.Core.Counters.CounterType.Mining, n);
                     });
 
                 land.AddAbility(new TriggeredAbility(
@@ -707,7 +697,7 @@ public static class OracleManaBinder
     /// </summary>
     private static void RemoveMiningCounterAndMaybeSacrifice(Land land, Player controller)
     {
-        land.Counters.Remove(Majik.Core.Counters.CounterType.Mining, 1);
+        CountersService.Remove(land, Majik.Core.Counters.CounterType.Mining, 1);
 
         if (land.Counters.Count(Majik.Core.Counters.CounterType.Mining) > 0) return;
         if (land.Zone != Majik.Core.Zones.ZoneType.Battlefield) return;
@@ -779,8 +769,8 @@ public static class OracleManaBinder
     /// <summary>
     /// Wire the "{T}: Add one mana of the chosen color" cycle (Sunken Citadel /
     /// Temple of the Dragon Queen — CR 614.12). Creates one shared
-    /// <see cref="ColorChoice"/> holder (retrievable via
-    /// <see cref="GetColorChoice"/>) and a single dynamic-output
+    /// <see cref="ColorChoice"/> on the card (<see cref="ColorChoice.Of"/>)
+    /// and a single dynamic-output
     /// <see cref="ManaAbility"/> whose generator reads it, so exactly the SINGLE
     /// chosen colour is producible — the printed restriction, not the old
     /// over-permissive five-WUBRG binding. The colour is decided "as it enters"
@@ -795,14 +785,11 @@ public static class OracleManaBinder
     /// </summary>
     private static void BindChosenColorLand(Land land, string text, Player controller)
     {
-        // CR 614.12 — one shared per-land choice holder. Seeded to a
-        // deterministic default (White) so a pre-ETB / no-agent activation
-        // produces exactly ONE colour (strictly narrower than the old
-        // over-permissive five-WUBRG binding); the ETB ChooseColorReplacement
-        // (registered in ScryfallCardFactory) stamps the agent's real pick as
+        // CR 614.12 — a deterministic default (White) so a no-agent activation
+        // produces exactly ONE colour; the ETB ChooseColorReplacement
+        // (registered in ScryfallCardFactory) writes the agent's real pick as
         // the land enters, and these dynamic abilities then produce it.
-        var choice = new ColorChoice(ManaColor.White);
-        _chosenColors.AddOrUpdate(land, choice);
+        var choice = ColorChoice.Declare(land, ManaColor.White);
 
         // "{T}: Add one mana of the chosen color." — a single dynamic-output
         // ManaAbility reading the holder (CR 605.1a). The printed seed (the
@@ -823,8 +810,12 @@ public static class OracleManaBinder
             // generator is pure (just reads the holder), so previewing is safe.
             livePreview: () => choice.SinglePip()));
 
-        if (ChosenColorTwoManaLandAbilityRegex.IsMatch(text))
+        if (ChosenColorTwoManaLandAbilityRegex.Match(text) is { Success: true } twoMana)
         {
+            // #4259 — the line's printed restriction, read like every other
+            // restricted mana line's (CR 106.4): land sources' abilities only.
+            var landAbilitiesOnly = Mana.PrintedSpendRestriction.Parse(twoMana.Value + ".", land)?.Restriction
+                ?? Mana.PrintedSpendRestriction.Unsupported(twoMana.Value);
             // "{T}: Add two mana of the chosen color. Spend this mana only to
             // activate abilities of land sources." — one dynamic double-pip
             // ability, same holder, carrying the land-ability-only spend rider
@@ -838,7 +829,7 @@ public static class OracleManaBinder
                 manaGenerator: () => choice.DoublePip(),
                 canActivateCheck: () => !land.IsTapped,
                 printedManaGenerated: choice.DoublePip(),
-                spendRestriction: SunkenCitadelLandAbilitiesOnly,
+                spendRestriction: landAbilitiesOnly,
                 livePreview: () => choice.DoublePip()));
         }
     }
@@ -864,14 +855,6 @@ public static class OracleManaBinder
     /// (<paramref name="spentOn"/> is null or not an instant/sorcery card). Kept
     /// in lock-step with <c>BoseijuWhoSheltersAllFactory</c>'s identical reaction.
     /// </summary>
-    // CR 106.4 / 701.5b — Cavern of Souls: a creature spell this mana paid for
-    // can't be countered (same provenance seam as CavernOfSoulsFactory).
-    private static void MarkUncounterableIfCreatureSpell(ICard? spentOn)
-    {
-        if (spentOn is not Majik.Core.Cards.Card card) return;
-        if (!card.HasType(Majik.Core.Cards.Types.CardType.Creature)) return;
-        card.MarkPendingCastUncounterable();
-    }
     private static void MarkUncounterableIfInstantOrSorcery(ICard? spentOn)
     {
         if (spentOn is not Card card) return;

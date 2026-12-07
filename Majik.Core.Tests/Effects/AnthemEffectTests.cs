@@ -4,6 +4,7 @@ using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 using Creature = Majik.Core.Cards.Creature;
 using Enchantment = Majik.Core.Cards.Enchantment;
 
@@ -13,25 +14,20 @@ using Enchantment = Majik.Core.Cards.Enchantment;
 /// </summary>
 public class AnthemEffectTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     [Fact]
     public void Anthem_BuffsAliceCreatures_NotBobs()
     {
-        var svc = new ContinuousEffectsService();
+        var svc = _game.Services.Effects;
 
-        var anthem = new Enchantment("Glorious Anthem", "1WW") { Owner = _alice, Controller = _alice };
-        anthem.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(anthem);
+        var anthem = _game.Place(_alice, new Enchantment("Glorious Anthem", "1WW"));
 
-        var aliceBear = new Creature("Bear", "1G", 2, 2) { Owner = _alice, Controller = _alice, ActiveEffects = svc };
-        aliceBear.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(aliceBear);
+        var aliceBear = _game.Place(_alice, new Creature("Bear", "1G", 2, 2));
 
-        var bobBear = new Creature("Bear", "1G", 2, 2) { Owner = _bob, Controller = _bob, ActiveEffects = svc };
-        bobBear.SetZone(ZoneType.Battlefield);
-        _bob.Zones.Battlefield.AddCard(bobBear);
+        var bobBear = _game.Place(_bob, new Creature("Bear", "1G", 2, 2));
 
         svc.Register(new AnthemEffect(source: anthem, controller: _alice));
 
@@ -44,22 +40,16 @@ public class AnthemEffectTests
     [Fact]
     public void Anthem_ExpiresWhenSourceLeavesBattlefield()
     {
-        var svc = new ContinuousEffectsService();
-        // Wire the source's ActiveEffects (as production does for every
-        // battlefield permanent) so its zone change invalidates the cache.
-        var anthem = new Enchantment("Glorious Anthem", "1WW") { Owner = _alice, Controller = _alice, ActiveEffects = svc };
-        anthem.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(anthem);
+        var svc = _game.Services.Effects;
+        var anthem = _game.Place(_alice, new Enchantment("Glorious Anthem", "1WW"));
 
-        var bear = new Creature("Bear", "1G", 2, 2) { Owner = _alice, Controller = _alice, ActiveEffects = svc };
-        bear.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(bear);
+        var bear = _game.Place(_alice, new Creature("Bear", "1G", 2, 2));
 
         svc.Register(new AnthemEffect(anthem, _alice));
         bear.Power.Should().Be(3);
 
         // Source leaves battlefield → effect inactive
-        anthem.SetZone(ZoneType.Graveyard);
+        _game.Services.Zones.MoveCard(anthem, ZoneType.Battlefield, ZoneType.Graveyard);
         bear.Power.Should().Be(2);
     }
 

@@ -120,7 +120,6 @@ public class CuriosityTests
     [Fact]
     public void OnAnOpponentsCreature_YouAndAnOpponentAreCuriositysController()
     {
-        var carol = new Player("Carol", 20);
         var bobsBear = NewCreature("Bear", _bob);
         var aura = CuriosityFactory.Create(_alice);
         PlaceOnBattlefield(aura, _alice);
@@ -129,8 +128,8 @@ public class CuriosityTests
 
         trigger.IsTriggered(DamageToPlayer(bobsBear, _alice, DamageType.Combat))
             .Should().BeFalse("Alice is not her own opponent");
-        trigger.IsTriggered(DamageToPlayer(bobsBear, carol, DamageType.Combat))
-            .Should().BeTrue("Carol is Alice's opponent");
+        trigger.IsTriggered(DamageToPlayer(bobsBear, _bob, DamageType.Combat))
+            .Should().BeTrue("Bob is Alice's opponent, whoever controls the creature");
 
         SeedLibrary(_alice, 3);
         SeedLibrary(_bob, 3);

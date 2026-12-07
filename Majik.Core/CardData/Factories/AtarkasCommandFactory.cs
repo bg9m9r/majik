@@ -263,7 +263,7 @@ public static class AtarkasCommandFactory
                 // CR 613.1d Layer 6 keyword grant, both expiring at the cleanup
                 // step (CR 514.2).
                 var creatures = caster.Zones.Battlefield.GetCards()
-                    .OfType<Creature>()
+                    .Creatures()
                     .ToList();
 
                 foreach (var creature in creatures)

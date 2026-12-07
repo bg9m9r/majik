@@ -182,7 +182,7 @@ public class RenderSilentFactoryTests : IDisposable
     }
 
     [Fact]
-    public void Resolve_Lockout_ClearedByRemoveToken()
+    public void Resolve_Lockout_EndsWithTheTurn()
     {
         var rs = RenderSilentFactory.Create(_alice);
 
@@ -198,11 +198,9 @@ public class RenderSilentFactoryTests : IDisposable
 
         CastingRestrictions.CannotCastAnySpell(_bob).Should().BeTrue("restriction active");
 
-        // Simulate end-of-turn cleanup using the card as the source token
-        // (CR 514.2 — "this turn" effects expire at cleanup).
-        CastingRestrictions.RemoveCannotCastAnySpell(rs);
+        // CR 514.2 — "this turn" effects end at cleanup.
+        CastingRestrictions.EndTurn();
 
-        CastingRestrictions.CannotCastAnySpell(_bob).Should().BeFalse(
-            "restriction cleared after RemoveCannotCastAnySpell(card)");
+        CastingRestrictions.CannotCastAnySpell(_bob).Should().BeFalse("the turn is over");
     }
 }

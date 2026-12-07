@@ -22,13 +22,8 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// ## Implementation
 ///
-/// - Shell follows the Vehicle MVP convention (mirrors
-///   <see cref="EsikasChariotFactory"/>): a <see cref="Creature"/> with
-///   <see cref="CardType.Artifact"/> additively stamped (CR 301.1 / 302.1).
-///   Base P/T 3/3 — <see cref="CardData.Vehicles.CrewAction"/> ships this
-///   through <see cref="Majik.Core.Effects.VehicleCrewEffect"/> when crewed.
-///   No Legendary supertype (Smuggler's Copter is not legendary on its
-///   printed face — only the "Vehicle" subtype + Artifact supertype apply).
+/// - An artifact — Vehicle, not a creature until crewed (CR 301.7); its
+///   printed 3/3 applies while it is one. Not legendary.
 /// - <b>Flying</b> (CR 702.9): <see cref="KeywordAbility"/> marker consumed
 ///   by <see cref="CombatAbilities.HasFlying"/>.
 /// - <b>Attack-or-block loot trigger</b> (CR 508.1f, CR 509.1g, CR 603.1):
@@ -38,9 +33,9 @@ namespace Majik.Core.CardData.Factories;
 ///   blocker in that combat. The effect is the canonical "loot 1" —
 ///   <see cref="Majik.Core.Primitives.Fx.DrawCards"/> 1 then
 ///   <see cref="Majik.Core.Primitives.Fx.Discard"/> 1 under the controller.
-/// - <b>Crew 1</b> (CR 702.122): surfaced as <see cref="CrewCost"/>; callers
-///   route through <see cref="CardData.Vehicles.CrewAction.Crew"/> exactly
-///   as Esika's Chariot does.
+/// - <b>Crew 1</b> (CR 702.122): <see cref="CrewCost"/>, paid through the
+///   activated ability <see cref="Majik.Core.Keywords.CrewAndSaddle"/> adds
+///   from the printed keyword line (<c>KeywordBinder</c>).
 ///
 /// ## Deferred (v1 gaps)
 /// - <b>"You may" prompt</b>: the printed text is "you may draw a card. If
@@ -50,9 +45,6 @@ namespace Majik.Core.CardData.Factories;
 /// - <b>Discard choice</b>: <see cref="Majik.Core.Primitives.Fx.Discard"/>
 ///   picks the first card in hand deterministically (same gap as every
 ///   other looter today).
-/// - <b>Crew as an activated ability</b>: kept as structural data; tests
-///   call <see cref="CardData.Vehicles.CrewAction.Crew"/> directly, same
-///   shape as the rest of the Vehicle MVP.
 /// </summary>
 [CardName("Smuggler's Copter")]
 public static class SmugglersCopterFactory
@@ -68,7 +60,7 @@ public static class SmugglersCopterFactory
     /// is attached to the card shape; not registered with a trigger
     /// manager. Suitable for dispatcher / structural tests.
     /// </summary>
-    public static Creature Create(Player owner) =>
+    public static Artifact Create(Player owner) =>
         Create(owner, eventBus: null, triggers: null);
 
     /// <summary>
@@ -77,24 +69,20 @@ public static class SmugglersCopterFactory
     /// registered so bus-driven attack / block events place it on the
     /// stack automatically.
     /// </summary>
-    public static Creature Create(
+    public static Artifact Create(
         Player owner,
         IEventBus? eventBus,
         TriggerManager? triggers)
     {
         ArgumentNullException.ThrowIfNull(owner);
 
-        var card = new Creature(
+        // CR 301.7 — a Vehicle is an artifact, not a creature. Its printed power
+        // and toughness apply while something makes it one (crew, CR 702.122a).
+        var card = new Artifact(
             name: CardName,
             manaCost: PrintedManaCost,
-            power: VehiclePower,
-            toughness: VehicleToughness,
             subtypes: new[] { CardSubtype.Vehicle });
-
-        // CR 301.1 / 302.1 — Smuggler's Copter is an Artifact (Vehicle).
-        // Stamp the Artifact card type on top of the Creature shell so
-        // HasType-based lookups see it (mirrors Esika's Chariot).
-        card.AddCardType(CardType.Artifact);
+        card.SetPrintedPowerToughness(VehiclePower, VehicleToughness);
 
         card.SetOwner(owner);
         card.SetController(owner);

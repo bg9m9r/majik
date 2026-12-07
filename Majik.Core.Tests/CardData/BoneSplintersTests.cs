@@ -13,6 +13,7 @@ using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -33,6 +34,7 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class BoneSplintersTests
 {
+    private readonly TestGame _game = new();
     // -----------------------------------------------------------------------
     // Identity + dispatch
     // -----------------------------------------------------------------------
@@ -40,8 +42,8 @@ public class BoneSplintersTests
     [Fact]
     public void Identity_NameTypeAndManaCost()
     {
-        var owner = new Player("Alice", 20);
-        var card = BoneSplintersFactory.Create(owner);
+        var owner = _game.Alice;
+        var card = (Sorcery)_game.Game.CreateCard(owner, "Bone Splinters");
 
         card.Name.Should().Be("Bone Splinters");
         card.ManaCost.Should().Be("{B}");
@@ -53,7 +55,7 @@ public class BoneSplintersTests
     [Fact]
     public void NamedCardFactory_Dispatches_BoneSplinters()
     {
-        var owner = new Player("Alice", 20);
+        var owner = _game.Alice;
         var card = NamedCardFactory.Create("Bone Splinters", owner);
 
         card.Should().BeOfType<Sorcery>();
@@ -89,12 +91,9 @@ public class BoneSplintersTests
     [Fact]
     public void Resolve_DestroysTargetCreature()
     {
-        var bob = new Player("Bob", 20);
+        var bob = _game.Bob;
         var bear = new Creature("Grizzly Bears", "{1}{G}", 2, 2);
-        bear.SetOwner(bob);
-        bear.SetController(bob);
-        bob.Zones.Battlefield.AddCard(bear);
-        bear.SetZone(ZoneType.Battlefield);
+        _game.Place(bob, bear);
 
         Resolve(bear);
 
@@ -108,12 +107,10 @@ public class BoneSplintersTests
     public void Resolve_TargetNotOnBattlefield_DoesNothing()
     {
         // Target leaves battlefield before resolution (CR 608.2b).
-        var bob = new Player("Bob", 20);
+        var bob = _game.Bob;
         var goyf = new Creature("Tarmogoyf", "{1}{G}", 1, 1);
-        goyf.SetOwner(bob);
         goyf.SetController(bob);
-        bob.Zones.Graveyard.AddCard(goyf);
-        goyf.SetZone(ZoneType.Graveyard);
+        _game.Place(bob, goyf, ZoneType.Graveyard);
 
         // Snapshot zone before resolve — should stay put.
         Resolve(goyf);
@@ -130,24 +127,20 @@ public class BoneSplintersTests
     public async Task SpellCastFlow_RejectsCast_WhenNoCreatureToSacrifice()
     {
         // CR 601.2g — additional cost can't be paid → cast is illegal.
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var flow = new SpellCastFlow(stack, new ZoneService(bus), bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var flow = new SpellCastFlow(stack, _game.Services.Zones, bus);
 
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
+        var alice = _game.Alice;
+        var bob = _game.Bob;
 
-        var card = BoneSplintersFactory.Create(alice);
-        alice.Zones.Hand.AddCard(card);
-        card.SetZone(ZoneType.Hand);
+        var card = (Sorcery)_game.Game.CreateCard(alice, "Bone Splinters");
+        _game.Place(alice, card, ZoneType.Hand);
 
         // Bob has a creature to target, but Alice controls none — the
         // additional cost can't be paid even though a legal target exists.
         var bear = new Creature("Grizzly Bears", "{1}{G}", 2, 2);
-        bear.SetOwner(bob);
-        bear.SetController(bob);
-        bob.Zones.Battlefield.AddCard(bear);
-        bear.SetZone(ZoneType.Battlefield);
+        _game.Place(bob, bear);
 
         var agent = new ScriptedAgent();
         agent.QueueMana(ManaPayment.Empty);

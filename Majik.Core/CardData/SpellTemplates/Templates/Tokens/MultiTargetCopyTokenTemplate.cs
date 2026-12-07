@@ -6,6 +6,7 @@ using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Tokens;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.SpellTemplates.Templates.Tokens;
 
@@ -54,7 +55,7 @@ public sealed class MultiTargetCopyTokenTemplate : ISpellTemplate
         // walk the caster's own zones.
         var needsPlayerTarget = pool.Contains("target player");
         var targets = needsPlayerTarget
-            ? new[] { new TargetRequest("target player", 1, 1, Array.Empty<object>()) }
+            ? new[] { TargetRequest.For(TargetSpec.Player()) }
             : Array.Empty<TargetRequest>();
 
         return new SpellDefinition(
@@ -75,9 +76,11 @@ public sealed class MultiTargetCopyTokenTemplate : ISpellTemplate
                     var colours = CardColors.GetColors(src).ToList();
                     var spec = new TokenFactory.TokenSpec(
                         Name: src.Name,
+                        DefinedPowerToughness: src.CharacteristicPowerToughness,
+                        OwnModifier: src.PowerToughnessModifier,
                         Power: src.BasePower,
                         Toughness: src.BaseToughness,
-                        Subtypes: src.Subtypes.ToArray(),
+                        Subtypes: (src is Majik.Core.Cards.Card printedSrc ? printedSrc.PrintedSubtypes : src.Subtypes).ToArray(),
                         Keywords: keywords,
                         Colors: colours);
                     TokenFactory.CreateOnBattlefield(spec, caster, zones: null);

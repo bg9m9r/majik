@@ -154,7 +154,7 @@ public class SpringleafDrumTests
     }
 
     [Fact]
-    public void SpringleafDrum_CannotActivate_WhenOnlyCreature_HasSummoningSickness()
+    public void SpringleafDrum_CanTapACreatureThatJustArrived()
     {
         var drum = SpringleafDrumFactory.Create(_alice);
         var sick = new Creature("Wurm", "5G", 5, 5);
@@ -164,7 +164,7 @@ public class SpringleafDrumTests
         // Summoning sickness is the default on Permanent — do NOT clear.
 
         var any = drum.Abilities.OfType<SpringleafDrumManaAbility>().First();
-        any.CanActivate().Should().BeFalse(
-            "a summoning-sick creature cannot be tapped to pay a tap-cost");
+        any.CanActivate().Should().BeTrue(
+            "CR 302.6 limits only {{T}} and {{Q}} costs of the creature itself");
     }
 }

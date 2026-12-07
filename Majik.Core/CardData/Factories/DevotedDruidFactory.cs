@@ -116,7 +116,7 @@ public static class DevotedDruidFactory
             $"{CardName}: untap self",
             ctx =>
             {
-                if (ctx.Source is { IsTapped: true } src) src.Untap();
+                if (ctx.Source is { } src) Majik.Core.Primitives.Fx.Untap(src);
                 return ValueTask.CompletedTask;
             });
 

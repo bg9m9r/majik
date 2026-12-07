@@ -10,9 +10,11 @@ namespace Majik.Core.Api.Tests.DeckCardBehaviour;
 
 /// <summary>
 /// #4191: an Aura spell cast in a real game targets what it can enchant and
-/// enters the battlefield attached to it (CR 303.4a, 303.4f, 601.2c). Before,
+/// enters the battlefield attached to it (CR 303.4a, 608.3, 601.2c). Before,
 /// every Aura was cast with no target, entered unattached and was put into
-/// the graveyard (CR 704.5m).
+/// the graveyard (CR 704.5m). The Auras cast here are the proved ones
+/// (<c>UnimplementedCards.ProvedAuras</c>): each has a test below of every
+/// printed line, named in <c>ProvedAurasGuardTests</c>.
 /// </summary>
 [Trait("Category", "DeckCardBehaviour")]
 public sealed class AuraSpellsInAGameTests
@@ -31,62 +33,31 @@ public sealed class AuraSpellsInAGameTests
     private static Permanent OnBattlefield(LiveTable t, Majik.Core.Players.Player p, string name) =>
         (Permanent)p.Zones.Battlefield.GetCards().Single(c => c.Name == name);
 
-    /// <summary>Rancor on Plague Engineer: it enters attached to the
-    /// Engineer. When the Engineer dies in combat, Rancor goes to the
-    /// graveyard and its trigger returns it to hand. (Rancor's +2/+0 and
-    /// trample are not wired in a live game yet; filed as #4206.)</summary>
+    /// <summary>An Aura that is not proved line by line stays refused (owner
+    /// decision, 2026-12-07; #4895): Pacifism is not offered, and a cast sent
+    /// anyway is rejected and leaves it in hand.</summary>
     [Fact]
-    public async Task Rancor_AttachesToPlagueEngineer()
+    public async Task AnUnprovedAura_IsNotOffered_AndACastSentAnywayIsRejected()
     {
-        string? attachedTo = null;
-        var t = await CastAura(
-            new Seat(Hand: new[] { "Rancor" }, Battlefield: new[] { "Plague Engineer", "Forest" }),
-            new Seat(Battlefield: new[] { "Grizzly Bears" }),
-            "Rancor", t => t.In(t.Alice, ZoneType.Battlefield, "Plague Engineer").InstanceId,
-            setUp: t =>
-            {
-                var engineer = t.In(t.Alice, ZoneType.Battlefield, "Plague Engineer").InstanceId;
-                t.Attack.Add(engineer);
-                t.Blocks.Add((t.In(t.Bob, ZoneType.Battlefield, "Grizzly Bears").InstanceId, engineer));
-                t.Facade.EventBus.Subscribe<Majik.Core.Events.CardMovedEvent>(e =>
-                {
-                    if (e.Card.Name == "Rancor" && e.ToZone == ZoneType.Battlefield)
-                        attachedTo = (e.Card as Permanent)?.AttachedTo?.Name;
-                });
-            });
-
-        attachedTo.Should().Be("Plague Engineer", "Rancor entered attached to its target");
-        t.Alice.Zones.Hand.GetCards().Should().Contain(c => c.Name == "Rancor",
-            "Plague Engineer died in combat, and Rancor returned to hand from the graveyard");
-    }
-
-    /// <summary>Pacifism on Bob's Grizzly Bears: it enters attached to
-    /// the opponent's creature. (Its "can't attack or block" is not wired
-    /// in a live game yet: the factory's lifecycle needs an event bus the
-    /// live build does not pass; filed as #4206.)</summary>
-    [Fact]
-    public async Task Pacifism_AttachesToTheOpponentsCreature()
-    {
-        var t = await CastAura(
+        var t = LiveTable.Create(
             new Seat(Hand: new[] { "Pacifism" }, Battlefield: new[] { "Plains", "Plains" }),
-            new Seat(Battlefield: new[] { "Grizzly Bears" }),
-            "Pacifism", t => t.In(t.Bob, ZoneType.Battlefield, "Grizzly Bears").InstanceId);
+            new Seat(Battlefield: new[] { "Grizzly Bears" }));
+        var pacifism = t.In(t.Alice, ZoneType.Hand, "Pacifism");
+        t.PreferTargets.Add(t.In(t.Bob, ZoneType.Battlefield, "Grizzly Bears").InstanceId);
+        bool? offered = null;
+        var sent = false;
+        GameCommand? Alice(PromptDto p)
+        {
+            if (sent || !t.AliceTurn || !t.IsMain || t.StackCount != 0 || p.LegalActions is null) return null;
+            offered = p.LegalActions.CastableCardIds?.Contains(pacifism.InstanceId) ?? false;
+            sent = true;
+            return LiveTable.Cast(pacifism);
+        }
+        await t.RunAsync(Alice, _ => null, maxTurns: 1);
 
-        OnBattlefield(t, t.Alice, "Pacifism").AttachedTo!.Name.Should().Be("Grizzly Bears");
-        OnBattlefield(t, t.Alice, "Pacifism").AttachedTo!.Controller.Should().BeSameAs(t.Bob);
-    }
-
-    /// <summary>Utopia Sprawl (EldraziRamp, a gate deck) on Alice's Forest:
-    /// attached to it.</summary>
-    [Fact]
-    public async Task UtopiaSprawl_AttachesToAForest()
-    {
-        var t = await CastAura(
-            new Seat(Hand: new[] { "Utopia Sprawl" }, Battlefield: new[] { "Forest" }),
-            new Seat(),
-            "Utopia Sprawl", t => t.In(t.Alice, ZoneType.Battlefield, "Forest").InstanceId);
-
-        OnBattlefield(t, t.Alice, "Utopia Sprawl").AttachedTo!.Name.Should().Be("Forest");
+        offered.Should().BeFalse();
+        t.Problems.Should().ContainSingle().Which.Should().Contain("Pacifism is not implemented in full");
+        t.Alice.Zones.Hand.GetCards().Should().Contain(pacifism);
     }
 
     private static IReadOnlyCollection<string> KeywordsOf(Permanent p) =>
@@ -238,29 +209,31 @@ public sealed class AuraSpellsInAGameTests
         return t;
     }
 
-    /// <summary>CR 608.2b, 702.11: Pacifism targets Bob's Grizzly Bears; Bob
-    /// gives the Bears hexproof in response (Snakeskin Veil). Pacifism's
-    /// only target is illegal, so it is countered and goes to the graveyard.</summary>
+    /// <summary>CR 608.2b, 702.11: Dead Weight targets Bob's Grizzly Bears;
+    /// Bob gives the Bears hexproof in response. Dead Weight's only target
+    /// is illegal, so it is countered and goes to the graveyard; the Bears
+    /// live.</summary>
     [Theory]
     [InlineData("Snakeskin Veil")]
     [InlineData("Tamiyo's Safekeeping")]
-    public async Task Pacifism_IsCountered_WhenItsTargetGainsHexproofInResponse(string response)
+    public async Task AnAura_IsCountered_WhenItsTargetGainsHexproofInResponse(string response)
     {
         var t = await CastAuraWithResponse(
-            new Seat(Hand: new[] { "Pacifism" }, Battlefield: new[] { "Plains", "Plains" }),
+            new Seat(Hand: new[] { "Dead Weight" }, Battlefield: new[] { "Swamp" }),
             new Seat(Hand: new[] { response }, Battlefield: new[] { "Grizzly Bears", "Forest" }),
-            "Pacifism", t => t.In(t.Bob, ZoneType.Battlefield, "Grizzly Bears").InstanceId, response);
+            "Dead Weight", t => t.In(t.Bob, ZoneType.Battlefield, "Grizzly Bears").InstanceId, response);
 
         t.Bob.Zones.Graveyard.GetCards().Should().Contain(c => c.Name == response);
-        t.Alice.Zones.Battlefield.GetCards().Should().NotContain(c => c.Name == "Pacifism");
-        t.Alice.Zones.Graveyard.GetCards().Should().Contain(c => c.Name == "Pacifism", "it was countered on resolution");
+        t.Bob.Zones.Battlefield.GetCards().Should().Contain(c => c.Name == "Grizzly Bears");
+        t.Alice.Zones.Battlefield.GetCards().Should().NotContain(c => c.Name == "Dead Weight");
+        t.Alice.Zones.Graveyard.GetCards().Should().Contain(c => c.Name == "Dead Weight", "it was countered on resolution");
+        OnBattlefield(t, t.Bob, "Grizzly Bears").Attachments.Should().BeEmpty();
     }
 
     /// <summary>CR 303.4a, 601.2c: Daybreak Coronet enchants only a creature
-    /// with another Aura attached. With only a bare Grizzly Bears there is no
-    /// legal target: the Coronet is not offered as castable, and a cast sent
-    /// anyway does not attach it to the Bears (no pool is built from the
-    /// words "target creature").</summary>
+    /// with another Aura attached, a restriction the engine does not read
+    /// (#4895). It is not offered as castable, and a cast sent anyway does
+    /// not attach it to a bare Grizzly Bears.</summary>
     [Fact]
     public async Task DaybreakCoronet_WithNoEnchantedCreature_IsNotCastable_AndNeverAttaches()
     {

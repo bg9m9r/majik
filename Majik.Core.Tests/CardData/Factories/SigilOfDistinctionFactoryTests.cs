@@ -10,6 +10,7 @@ using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Services;
 using Majik.Core.Zones;
+using Majik.Core.Tests.Helpers;
 using Xunit;
 using Creature = Majik.Core.Cards.Creature;
 
@@ -67,28 +68,21 @@ public class SigilOfDistinctionFactoryTests
     [Fact]
     public void SigilOfDistinction_EtbEffect_AddsXChargeCounters()
     {
-        var sigil = SigilOfDistinctionFactory.Create(
-            _alice, continuousEffects: null, xValueProvider: () => 3, triggers: null);
-        sigil.Zone = ZoneType.Battlefield;
-
-        var etb = sigil.Abilities.OfType<TriggeredAbility>().Single();
-        foreach (var eff in etb.Effects) eff.Execute();
+        var sigil = EntersWithCountersHarness.Enter(SigilOfDistinctionFactory.Create(_alice),
+            cast: c => c.SetPendingCastX(3));
 
         sigil.Counters.Count(CounterType.Charge).Should().Be(3,
-            "enters with X (=3) charge counters");
+            "enters with X (=3) charge counters, as it enters (CR 107.3m, 614.1c)");
+        sigil.Abilities.OfType<TriggeredAbility>().Should().BeEmpty("#4050: no enters trigger");
     }
 
     [Fact]
     public void SigilOfDistinction_ShapePath_EntersWithZeroCounters()
     {
-        var sigil = SigilOfDistinctionFactory.Create(_alice);
-        sigil.Zone = ZoneType.Battlefield;
-
-        var etb = sigil.Abilities.OfType<TriggeredAbility>().Single();
-        foreach (var eff in etb.Effects) eff.Execute();
+        var sigil = EntersWithCountersHarness.Enter(SigilOfDistinctionFactory.Create(_alice));
 
         sigil.Counters.Count(CounterType.Charge).Should().Be(0,
-            "the shape-only path can't know X, so X=0");
+            "not cast for X (no stamp), so X = 0");
     }
 
     // -----------------------------------------------------------------------

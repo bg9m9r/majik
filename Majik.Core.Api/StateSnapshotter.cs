@@ -84,9 +84,10 @@ public static class StateSnapshotter
 
     /// <summary>Zone whose contents are hidden — DTO carries only the count.</summary>
     private static ZoneDto HiddenZone(IZone zone) =>
-        new(zone.GetCards().Select(_ => HiddenCard()).ToList());
+        new(zone.GetCards().Select(HiddenCard).ToList());
 
-    private static CardSnapshotDto HiddenCard() => new(
+    /// <summary>CR 400.2 — identity masked; the zone and owner of a hidden card are public.</summary>
+    private static CardSnapshotDto HiddenCard(ICard hidden) => new(
         InstanceId: Guid.Empty,
         Name: "(hidden)",
         ManaCost: "",
@@ -95,7 +96,9 @@ public static class StateSnapshotter
         Toughness: null,
         Tapped: false,
         SummoningSickness: false,
-        Abilities: System.Array.Empty<AbilityDto>());
+        Abilities: System.Array.Empty<AbilityDto>(),
+        Zone: hidden.Zone.ToString(),
+        OwnerId: hidden.Owner?.Id);
 
     /// <summary>CR 400.2 / CR 701.20 — a hand as <paramref name="viewer"/> sees
     /// it. Another player's hand: placeholders, except a card currently revealed
@@ -108,7 +111,7 @@ public static class StateSnapshotter
         if (viewer is null) return SnapshotZone(p.Zones.Hand, viewer);
         return new ZoneDto(p.Zones.Hand.GetCards().Select(c =>
             hideHidden
-                ? HandReveals.IsVisibleTo(c, viewer) ? SnapshotCard(c, viewer) with { IsRevealed = true } : HiddenCard()
+                ? HandReveals.IsVisibleTo(c, viewer) ? SnapshotCard(c, viewer) with { IsRevealed = true } : HiddenCard(c)
                 : SnapshotCard(c, viewer) with { IsRevealed = HandReveals.IsSeenByAnotherPlayer(c) }).ToList());
     }
 
@@ -184,7 +187,12 @@ public static class StateSnapshotter
     /// "with" this permanent, so a client renders them UNDER it. False on the
     /// nested pass so the snapshot stays SHALLOW (an imprinted card never
     /// carries its own imprints).</param>
-    private static CardSnapshotDto SnapshotCard(ICard card, bool includeImprints, Player? viewer)
+    private static CardSnapshotDto SnapshotCard(ICard card, bool includeImprints, Player? viewer) =>
+        // Zone fan (#4397), CR 400.2: zone and owner are public, so every
+        // snapshot (face-up, face-down, face-down exile) states them here.
+        SnapshotCardCore(card, includeImprints, viewer) with { Zone = card.Zone.ToString(), OwnerId = card.Owner?.Id };
+
+    private static CardSnapshotDto SnapshotCardCore(ICard card, bool includeImprints, Player? viewer)
     {
         // CR 406.3 — same shape as a face-down permanent (CR 708.2): the object
         // has no characteristics; IsFaceDown; the real card (name + FaceDownCard)
@@ -226,10 +234,13 @@ public static class StateSnapshotter
             return SnapshotFaceDown(faceDown, f, imprinted, viewer);
 
         var keywords = SplitKeywords(card);
+        var playable = CardPlayability.Of(card);
         return new CardSnapshotDto(
+            IsPlayable: playable.IsPlayable,
+            NotPlayableReason: playable.Reason,
             InstanceId: card.InstanceId,
             Name: card.Name,
-            ManaCost: WireMana.Cost(card.ManaCost),
+            ManaCost: WireMana.Cost(card),
             Types: EffectiveTypes(card).Select(t => t.ToString()).ToList(),
             Power: f.Power,
             Toughness: f.Toughness,
@@ -246,7 +257,8 @@ public static class StateSnapshotter
             Subtypes: chars.Subtypes,
             ManaValue: chars.ManaValue,
             Loyalty: chars.Loyalty,
-            ChosenCreatureType: card.Zone == ZoneType.Battlefield ? Majik.Core.Effects.CreatureTypes.ChosenFor(card) : null);
+            ChosenCreatureType: card.Zone == ZoneType.Battlefield ? Majik.Core.Effects.CreatureTypes.ChosenFor(card) : null,
+            ChosenCardName: card.Zone == ZoneType.Battlefield ? Majik.Core.CardData.CardNameChoice.ChosenFor(card) : null);
     }
 
     /// <summary>#4118 — a card's colours, supertypes, subtypes, mana value and
@@ -265,9 +277,11 @@ public static class StateSnapshotter
         var colorSet = colors.ToHashSet();
         var supertypes = layered?.Supertypes.AsEnumerable() ?? card.Supertypes;
         var subtypes = layered?.Subtypes.AsEnumerable() ?? card.Subtypes;
+        // A creature-front card transformed into a planeswalker carries its
+        // loyalty too (CR 306.5b, 712.8e).
         int? loyalty = card is Planeswalker pw
             ? (card.Zone == ZoneType.Battlefield ? pw.Loyalty : pw.StartingLoyalty)
-            : null;
+            : card is Permanent { Zone: ZoneType.Battlefield } walker ? walker.GetEffectiveLoyalty() : null;
         return new Characteristics(
             ColorOrder.Where(colorSet.Contains).Select(c => c.ToString()).ToList(),
             supertypes.Select(s => s.ToString()).ToList(),
@@ -364,25 +378,31 @@ public static class StateSnapshotter
         bool tapped = false;
         bool summoningSickness = false;
 
-        if (card is Creature c)
+        // CR 208.3 — on the battlefield only a creature has power and
+        // toughness, whatever object class it is: a crewed Vehicle or animated
+        // land does, an uncrewed Vehicle (or a copy of one) does not, and nor
+        // does a planeswalker back face (CR 712.8e).
+        // CR 604.3 / 113.6 — a card whose own ability gives it a body off the
+        // battlefield (Grist, the Hunger Tide: a 1/1 Insect creature there).
+        if (card is Card { OffBattlefieldPower: { } offPower, OffBattlefieldToughness: { } offToughness } && (zone ?? card.Zone) != ZoneType.Battlefield)
         {
-            power = c.Power;
-            toughness = c.Toughness;
+            power = offPower;
+            toughness = offToughness;
         }
-        // CR 613.1c / 613.7b — an animated land / manland is NOT a Creature
-        // runtime instance (it stays a Land/Artifact), so the branch above
-        // misses its P/T. When such a permanent is effectively a creature via a
-        // Layer-4 type-changing continuous effect, Compute(perm) yields a
-        // CreatureCharacteristics carrying the animated body's P/T (the same
-        // CreatureCharacteristics the combat / SBA paths read). Surface it so
-        // the snapshot reports e.g. an Earthbend'd land as a 1/1, not a P/T-less
-        // land. Real Creatures keep the c.Power/c.Toughness path above (which
-        // already consults the layer system).
-        else if (card is Permanent { ActiveEffects: { } fx } animated
-                 && fx.Compute(animated) is CreatureCharacteristics cc)
+        else if (card is Permanent body)
         {
-            power = cc.Power;
-            toughness = cc.Toughness;
+            if ((zone ?? card.Zone) != ZoneType.Battlefield)
+            {
+                // The card's own: what it prints (a Vehicle card too).
+                (power, toughness) = body.CardPowerAndToughness() is { } printed
+                    ? (printed.Power, printed.Toughness)
+                    : ((int?)null, (int?)null);
+            }
+            else if (body.IsEffectivelyCreature())
+            {
+                power = body.GetEffectivePower();
+                toughness = body.GetEffectiveToughness();
+            }
         }
 
         IReadOnlyDictionary<string, int> counters = EmptyCounters;
@@ -424,13 +444,9 @@ public static class StateSnapshotter
     {
         var all = perm.Counters.All;
 
-        // CR 306.5b — a planeswalker's loyalty lives in a dedicated field
-        // (Planeswalker.Loyalty / Permanent.GetEffectiveLoyalty), NOT in the
-        // generic Counters collection. The portal renders a "Loyalty" pip from
-        // this counters map, so project the effective loyalty into it under the
-        // "Loyalty" key. Positive loyalty only (a 0-loyalty walker is about to
-        // die to the SBA; a negative value is impossible). This is purely a
-        // client surface — the authoritative loyalty stays on the field.
+        // CR 306.5c — loyalty is the loyalty counters, so it is already in the
+        // bag; the effective loyalty is written under the "Loyalty" key too so
+        // the client's pip reads one value for every planeswalker shape.
         var effectiveLoyalty = perm.IsEffectivePlaneswalker()
             ? perm.GetEffectiveLoyalty()
             : null;
@@ -549,6 +565,19 @@ public static class StateSnapshotter
 
     private static AbilityDto SnapshotAbility(IAbility ability) => ability switch
     {
+        // #4350 — CR 613.1f / 607.2a: an ability granted from another card
+        // (Agatha's Soul Cauldron) is labelled with its own text and the card it
+        // came from; the bearer's printed text does not describe it.
+        ActivatedAbility { GrantedFrom: { } g } a => new AbilityDto(
+            "Activated",
+            $"{g.Text} (from {g.FromCardName})",
+            a.Id,
+            Text: g.Text,
+            Cost: GrantedCost(g.Text),
+            GrantedFromCardName: g.FromCardName,
+            GrantedFromCardId: g.FromCardId,
+            GrantedByCardId: g.GrantedById),
+        ActivatedAbility { Label: { } label } a => new AbilityDto("Activated", label, a.Id),
         IActivatedAbility a => new AbilityDto("Activated", a.GetType().Name, a.Id),
         // CR 606 — loyalty abilities are their own shape (not IActivatedAbility).
         // Surface them with a distinct "Loyalty" kind, the signed cost as the
@@ -560,6 +589,13 @@ public static class StateSnapshotter
         IStaticAbility => new AbilityDto("Static", "static ability"),
         _ => new AbilityDto(ability.GetType().Name, ability.ToString() ?? ""),
     };
+
+    /// <summary>CR 602.1a — the cost of a granted ability: its text before the colon.</summary>
+    private static string? GrantedCost(string text)
+    {
+        var colon = text.IndexOf(':', StringComparison.Ordinal);
+        return colon > 0 ? text[..colon].Trim() : null;
+    }
 
     /// <summary>CR 603.3 — every stack entry id of each object on the stack,
     /// bottom to top (an ability that triggered twice has two).</summary>
@@ -618,6 +654,8 @@ public static class StateSnapshotter
 
     private static string ActivatedText(IActivatedAbility a)
     {
+        // #4350 — a granted ability reads as its printed text (CR 201.5).
+        if (a is ActivatedAbility { GrantedFrom: { } granted }) return granted.Text;
         var costs = string.Join(", ", a.Costs
             .Select(c => c is Majik.Core.Costs.ManaCostCost m ? WireMana.Amount(m.Cost) : c.Description)
             .Where(d => !string.IsNullOrWhiteSpace(d)));

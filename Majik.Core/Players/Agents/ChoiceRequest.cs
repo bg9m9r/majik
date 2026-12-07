@@ -108,6 +108,14 @@ public sealed record ChoiceRequest(
     public bool Cancellable { get; init; }
 
     /// <summary>
+    /// What the permanents picked for a tap cost must add up to (crew's total
+    /// power, "tap two"). A person's answer that does not pay is refused with
+    /// the prompt left open; a bot reads it (<see cref="TapCostPolicy"/>).
+    /// Null for every other choice.
+    /// </summary>
+    public Majik.Core.Costs.TapRequirement? Tap { get; init; }
+
+    /// <summary>
     /// Materialize the live candidate pool — the union of <see cref="Candidates"/>
     /// and any objects produced by <see cref="CandidateGatherer"/> (deduped by
     /// reference). When neither yields anything, returns <see cref="Candidates"/>

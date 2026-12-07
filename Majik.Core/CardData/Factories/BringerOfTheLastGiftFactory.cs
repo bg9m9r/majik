@@ -133,7 +133,7 @@ public static class BringerOfTheLastGiftFactory
             $"{CardName}: each player sacs all OTHER creatures, then returns creatures from grave (gated on WasCast)",
             rc =>
             {
-                if (!card.WasCast) return ValueTask.CompletedTask; // CR 603.7e — "if you cast it" gate.
+                if (!rc.SourceView(card).Cast.WasCast) return ValueTask.CompletedTask; // CR 603.7e — "if you cast it" gate.
 
                 var players = rc.Game?.AllPlayers is { Count: > 0 } all
                     ? all
@@ -159,7 +159,7 @@ public static class BringerOfTheLastGiftFactory
     /// <summary>
     /// Build the ETB body as a standalone effect over an explicit player
     /// list — the unit-testable seam (mirrors
-    /// <see cref="AllIsDustFactory.BuildResolveEffect"/>). Does NOT apply the
+    /// <see cref="AllIsDustFactory"/>). Does NOT apply the
     /// "if you cast it" gate; callers that want the gate go through
     /// <see cref="Create(Player, TriggerManager?)"/>. Supplying
     /// <paramref name="zones"/> routes every move through

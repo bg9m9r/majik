@@ -7,6 +7,7 @@ using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -33,8 +34,9 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class AngerOfTheGodsTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     // -----------------------------------------------------------------------
     // Identity + dispatch
@@ -43,7 +45,7 @@ public class AngerOfTheGodsTests
     [Fact]
     public void AngerOfTheGods_Identity()
     {
-        var c = AngerOfTheGodsFactory.Create(_alice);
+        var c = (Sorcery)_game.Game.CreateCard(_alice, "Anger of the Gods");
 
         c.Name.Should().Be("Anger of the Gods");
         c.ManaCost.Should().Be("{1}{R}{R}");
@@ -111,7 +113,7 @@ public class AngerOfTheGodsTests
     [Fact]
     public void Resolve_RegistersReplacement_RewritingTaggedCreatureDeathsToExile()
     {
-        var bus = new ReplacementBus();
+        var bus = _game.Services.Replacements;
 
         var bear = NewCreatureOnBattlefield(_alice, "Grizzly Bears", "{1}{G}", 2, 2);
 
@@ -137,7 +139,7 @@ public class AngerOfTheGodsTests
     [Fact]
     public void Replacement_DoesNotApplyToUntaggedCreatures()
     {
-        var bus = new ReplacementBus();
+        var bus = _game.Services.Replacements;
 
         // Anger fires when only Alice's bear is on the battlefield — Bob's
         // bear enters AFTER resolution, so it isn't in the "damaged this
@@ -173,7 +175,7 @@ public class AngerOfTheGodsTests
     [Fact]
     public void Replacement_OnlyRewrites_BattlefieldToGraveyardMoves()
     {
-        var bus = new ReplacementBus();
+        var bus = _game.Services.Replacements;
 
         var bear = NewCreatureOnBattlefield(_alice, "Grizzly Bears", "{1}{G}", 2, 2);
 
@@ -210,7 +212,7 @@ public class AngerOfTheGodsTests
     [Fact]
     public void EndOfTurn_Cleanup_RemovesReplacement()
     {
-        var bus = new ReplacementBus();
+        var bus = _game.Services.Replacements;
 
         var bear = NewCreatureOnBattlefield(_alice, "Grizzly Bears", "{1}{G}", 2, 2);
 
@@ -235,14 +237,11 @@ public class AngerOfTheGodsTests
     // Helpers
     // -----------------------------------------------------------------------
 
-    private static Creature NewCreatureOnBattlefield(
+    private Creature NewCreatureOnBattlefield(
         Player owner, string name, string manaCost, int power, int toughness)
     {
         var c = new Creature(name, manaCost, power, toughness);
-        c.SetOwner(owner);
-        c.SetController(owner);
-        owner.Zones.Battlefield.AddCard(c);
-        c.SetZone(ZoneType.Battlefield);
+        _game.Place(owner, c);
         return c;
     }
 }

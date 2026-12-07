@@ -75,6 +75,7 @@ public sealed class GrafdiggersCageStaticEffect
     private readonly IEventBus? _eventBus;
     private readonly Action<CardMovedEvent> _handler;
     private readonly LambdaReplacement<ZoneMoveIntent> _effect;
+
     private readonly object _restrictionToken = new();
     private bool _attached;
     private bool _registered;
@@ -114,7 +115,9 @@ public sealed class GrafdiggersCageStaticEffect
             // source zone.
             replace: static (intent, _) => null,
             oneShot: false,
-            tag: null);
+            tag: null,
+            prohibition: true, // "can't enter the battlefield" (CR 614.17)
+            source: _source);
     }
 
     /// <summary>Whether the static effects are currently registered.</summary>

@@ -4,6 +4,7 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Cards;
 
@@ -17,6 +18,8 @@ namespace Majik.Core.Tests.Cards;
 /// </summary>
 public class EncapsulationTests
 {
+    private readonly TestGame _game = new();
+
     [Fact]
     public void ICard_SurfaceIsReadOnly()
     {
@@ -33,7 +36,7 @@ public class EncapsulationTests
     [Fact]
     public void Card_ChangeController_MutatesController()
     {
-        var alice = new Player("Alice");
+        var alice = _game.Alice;
         var card = new Card("Bear", "1G", new[] { CardType.Creature });
 
         card.ChangeController(alice);
@@ -44,7 +47,7 @@ public class EncapsulationTests
     [Fact]
     public void Card_ChangeOwner_MutatesOwner()
     {
-        var alice = new Player("Alice");
+        var alice = _game.Alice;
         var card = new Card("Bear");
 
         card.ChangeOwner(alice);
@@ -76,7 +79,7 @@ public class EncapsulationTests
     [Fact]
     public void Player_MarkTriedToDrawFromEmptyLibrary_SetsSticky()
     {
-        var alice = new Player("Alice");
+        var alice = _game.Alice;
 
         alice.MarkTriedToDrawFromEmptyLibrary();
 
@@ -86,7 +89,7 @@ public class EncapsulationTests
     [Fact]
     public void Player_AddPoisonCounters_Accumulates()
     {
-        var alice = new Player("Alice");
+        var alice = _game.Alice;
 
         alice.AddPoisonCounters(3);
         alice.AddPoisonCounters(2);
@@ -97,7 +100,7 @@ public class EncapsulationTests
     [Fact]
     public void Player_AddPoisonCounters_NegativeThrows()
     {
-        var alice = new Player("Alice");
+        var alice = _game.Alice;
         var act = () => alice.AddPoisonCounters(-1);
         act.Should().Throw<ArgumentOutOfRangeException>();
     }
@@ -105,7 +108,7 @@ public class EncapsulationTests
     [Fact]
     public void Player_MarkLost_Idempotent()
     {
-        var alice = new Player("Alice");
+        var alice = _game.Alice;
 
         alice.MarkLost();
         alice.MarkLost();

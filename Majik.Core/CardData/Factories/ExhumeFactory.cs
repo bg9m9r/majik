@@ -103,10 +103,9 @@ public static class ExhumeFactory
         {
             Fx.Inline(
                 $"{CardName}: each player returns a creature card from their graveyard to the battlefield",
-                ctx =>
+                async ctx =>
                 {
-                    Resolve(caster, ResolvingGame.Zones(ctx, zoneService), ctx.Game?.AllPlayers);
-                    return ValueTask.CompletedTask;
+                    await ResolveAsync(caster, ResolvingGame.Zones(ctx, zoneService), ctx.Game?.AllPlayers).ConfigureAwait(false);
                 }),
         };
     }
@@ -116,7 +115,7 @@ public static class ExhumeFactory
     /// own graveyard; the picked card moves to that same player's
     /// battlefield. CR 110.2 — controller follows destination zone.
     /// </summary>
-    private static void Resolve(
+    private static async ValueTask ResolveAsync(
         Player caster,
         ZoneService? zoneService,
         IReadOnlyList<Player>? allPlayers)
@@ -138,12 +137,12 @@ public static class ExhumeFactory
             // player; no agent → deterministic first-creature fallback.
             var agent = AgentRegistry.Get(p);
             ICard? pick = agent != null
-                ? agent.ChooseFromPileAsync(
+                ? await agent.ChooseFromPileAsync(
                         p,
                         candidates,
                         $"{CardName}: choose a creature card from your graveyard to return to the battlefield",
                         BotIntent.None)
-                    .GetAwaiter().GetResult()
+                    .ConfigureAwait(false)
                 : candidates[0];
             if (pick == null) continue;
 

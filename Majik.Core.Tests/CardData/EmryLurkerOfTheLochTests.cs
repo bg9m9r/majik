@@ -9,6 +9,7 @@ using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
 using Creature = Majik.Core.Cards.Creature;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -40,12 +41,12 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class EmryLurkerOfTheLochTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
-    private static void PutOnBattlefield(Player owner, Card card)
+    private void PutOnBattlefield(Player owner, Card card)
     {
-        owner.Zones.Battlefield.AddCard(card);
-        card.SetZone(ZoneType.Battlefield);
+        _game.Place(owner, card);
     }
 
     // -------------------------------------------------------------------------
@@ -55,7 +56,7 @@ public class EmryLurkerOfTheLochTests
     [Fact]
     public void Emry_Identity()
     {
-        var c = EmryLurkerOfTheLochFactory.Create(_alice);
+        var c = (Creature)_game.Game.CreateCard(_alice, "Emry, Lurker of the Loch");
 
         c.Name.Should().Be("Emry, Lurker of the Loch");
         c.ManaCost.Should().Be("{2}{U}");
@@ -90,7 +91,7 @@ public class EmryLurkerOfTheLochTests
     [Fact]
     public void Emry_AbilityList_OneCostReducer_OneTrigger_OneActivated()
     {
-        var c = EmryLurkerOfTheLochFactory.Create(_alice);
+        var c = (Creature)_game.Game.CreateCard(_alice, "Emry, Lurker of the Loch");
 
         c.Abilities.OfType<CostReductionAbility>().Should().HaveCount(1);
         c.Abilities.OfType<TriggeredAbility>().Should().HaveCount(1);
@@ -104,10 +105,9 @@ public class EmryLurkerOfTheLochTests
     [Fact]
     public void Affinity_NoArtifactsControlled_FullPrintedCost()
     {
-        var emry = EmryLurkerOfTheLochFactory.Create(_alice);
+        var emry = (Creature)_game.Game.CreateCard(_alice, "Emry, Lurker of the Loch");
         // Emry sits in hand pre-cast; not on battlefield yet.
-        _alice.Zones.Hand.AddCard(emry);
-        emry.SetZone(ZoneType.Hand);
+        _game.Place(_alice, emry, ZoneType.Hand);
 
         var effective = CostReduction.GetEffectiveCost(emry, _alice);
 
@@ -119,9 +119,8 @@ public class EmryLurkerOfTheLochTests
     [Fact]
     public void Affinity_TwoArtifactsControlled_GenericReducedToZero()
     {
-        var emry = EmryLurkerOfTheLochFactory.Create(_alice);
-        _alice.Zones.Hand.AddCard(emry);
-        emry.SetZone(ZoneType.Hand);
+        var emry = (Creature)_game.Game.CreateCard(_alice, "Emry, Lurker of the Loch");
+        _game.Place(_alice, emry, ZoneType.Hand);
 
         // Two artifacts on Alice's battlefield — exactly enough to zero the
         // {2} generic of Emry's printed {2}{U}.
@@ -143,9 +142,8 @@ public class EmryLurkerOfTheLochTests
     public void Affinity_FiveArtifactsControlled_FloorAtZero_ColouredPipUntouched()
     {
         // Five artifacts → {2} generic floors at 0; {U} pip remains.
-        var emry = EmryLurkerOfTheLochFactory.Create(_alice);
-        _alice.Zones.Hand.AddCard(emry);
-        emry.SetZone(ZoneType.Hand);
+        var emry = (Creature)_game.Game.CreateCard(_alice, "Emry, Lurker of the Loch");
+        _game.Place(_alice, emry, ZoneType.Hand);
 
         for (var i = 0; i < 5; i++)
         {
@@ -168,7 +166,7 @@ public class EmryLurkerOfTheLochTests
     [Fact]
     public void EtbTrigger_Resolve_MillsFourCardsFromControllersLibrary()
     {
-        var emry = EmryLurkerOfTheLochFactory.Create(_alice);
+        var emry = (Creature)_game.Game.CreateCard(_alice, "Emry, Lurker of the Loch");
 
         // Seed library with 10 distinct vanilla cards so we can observe
         // the top-4 move to graveyard.
@@ -176,8 +174,7 @@ public class EmryLurkerOfTheLochTests
         {
             var c = new Card($"Lib {i}", "");
             c.SetOwner(_alice);
-            c.SetZone(ZoneType.Library);
-            _alice.Zones.Library.AddCard(c);
+            _game.Place(_alice, c, ZoneType.Library);
         }
 
         _alice.Zones.Graveyard.GetCards().Should().BeEmpty();
@@ -199,7 +196,7 @@ public class EmryLurkerOfTheLochTests
     [Fact]
     public void ActivatedAbility_HasTapCost()
     {
-        var emry = EmryLurkerOfTheLochFactory.Create(_alice);
+        var emry = (Creature)_game.Game.CreateCard(_alice, "Emry, Lurker of the Loch");
 
         var activated = emry.Abilities.OfType<ActivatedAbility>().Single();
         activated.Costs.Should().ContainSingle(c => c is AdditionalCost,
@@ -209,14 +206,13 @@ public class EmryLurkerOfTheLochTests
     [Fact]
     public void ActivatedAbility_Resolve_StampsGraveyardCastGrantOnArtifactCard()
     {
-        var emry = EmryLurkerOfTheLochFactory.Create(_alice);
+        var emry = (Creature)_game.Game.CreateCard(_alice, "Emry, Lurker of the Loch");
         PutOnBattlefield(_alice, emry);
 
         // Seed graveyard with an artifact card (e.g. Mishra's Bauble {0}).
         var bauble = new Artifact("Mishra's Bauble", "{0}");
         bauble.SetOwner(_alice);
-        bauble.SetZone(ZoneType.Graveyard);
-        _alice.Zones.Graveyard.AddCard(bauble);
+        _game.Place(_alice, bauble, ZoneType.Graveyard);
 
         bauble.RuntimeGraveyardCastCost.Should().BeNull("nothing stamped before activation");
 
@@ -234,13 +230,12 @@ public class EmryLurkerOfTheLochTests
     {
         // Grant cost = the chosen card's PRINTED mana cost (matches
         // Yawgmoth's-Will-shape).
-        var emry = EmryLurkerOfTheLochFactory.Create(_alice);
+        var emry = (Creature)_game.Game.CreateCard(_alice, "Emry, Lurker of the Loch");
         PutOnBattlefield(_alice, emry);
 
         var pithDriller = new Artifact("Pith Driller", "{3}");
         pithDriller.SetOwner(_alice);
-        pithDriller.SetZone(ZoneType.Graveyard);
-        _alice.Zones.Graveyard.AddCard(pithDriller);
+        _game.Place(_alice, pithDriller, ZoneType.Graveyard);
 
         var activated = emry.Abilities.OfType<ActivatedAbility>().Single();
         activated.Resolve();
@@ -253,14 +248,13 @@ public class EmryLurkerOfTheLochTests
     [Fact]
     public void ActivatedAbility_Resolve_NoArtifactInGraveyard_NoOp()
     {
-        var emry = EmryLurkerOfTheLochFactory.Create(_alice);
+        var emry = (Creature)_game.Game.CreateCard(_alice, "Emry, Lurker of the Loch");
         PutOnBattlefield(_alice, emry);
 
         // Graveyard has only a non-artifact card (Lightning Bolt).
         var bolt = new Instant("Lightning Bolt", "{R}");
         bolt.SetOwner(_alice);
-        bolt.SetZone(ZoneType.Graveyard);
-        _alice.Zones.Graveyard.AddCard(bolt);
+        _game.Place(_alice, bolt, ZoneType.Graveyard);
 
         var activated = emry.Abilities.OfType<ActivatedAbility>().Single();
         activated.Resolve();
@@ -274,18 +268,16 @@ public class EmryLurkerOfTheLochTests
     {
         // Graveyard has one artifact + one non-artifact. The picker
         // should stamp the artifact and leave the non-artifact alone.
-        var emry = EmryLurkerOfTheLochFactory.Create(_alice);
+        var emry = (Creature)_game.Game.CreateCard(_alice, "Emry, Lurker of the Loch");
         PutOnBattlefield(_alice, emry);
 
         var bolt = new Instant("Lightning Bolt", "{R}");
         bolt.SetOwner(_alice);
-        bolt.SetZone(ZoneType.Graveyard);
-        _alice.Zones.Graveyard.AddCard(bolt);
+        _game.Place(_alice, bolt, ZoneType.Graveyard);
 
         var bauble = new Artifact("Mishra's Bauble", "{0}");
         bauble.SetOwner(_alice);
-        bauble.SetZone(ZoneType.Graveyard);
-        _alice.Zones.Graveyard.AddCard(bauble);
+        _game.Place(_alice, bauble, ZoneType.Graveyard);
 
         var activated = emry.Abilities.OfType<ActivatedAbility>().Single();
         activated.Resolve();

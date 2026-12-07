@@ -5,10 +5,10 @@ using Majik.Core.Game;
 using Majik.Core.Keywords;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
-using Majik.Core.StateMachine;
 using Majik.Core.Targeting;
 using Majik.Core.ValueObjects;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.TargetingPipeline;
 
@@ -21,14 +21,11 @@ namespace Majik.Core.Tests.TargetingPipeline;
 /// </summary>
 public class TargetCollectionTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
-    private GameContext NewContext()
-    {
-        var stack = new Majik.Core.Stack.Stack();
-        return new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, stack);
-    }
+    private GameContext NewContext() => _game.Context();
 
     /// <summary>Agent that returns a fixed pick for the next ChooseTargetsAsync,
     /// and records the candidate pool it was offered. Only the targeting sink

@@ -106,7 +106,6 @@ public static class EnduranceFactory
                 {
                     targetPlayer.Zones.Graveyard.RemoveCard(c);
                     targetPlayer.Zones.Library.AddCard(c); // AddCard appends to the bottom.
-                    c.SetZone(ZoneType.Library);
                 }
             });
 

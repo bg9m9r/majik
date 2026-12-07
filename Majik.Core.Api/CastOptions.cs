@@ -120,17 +120,24 @@ internal static class CastOptions
             return option;
         try
         {
-            // A printed "or pay {N}" cost paid with mana is in the total (#4014).
-            var printed = ctx.SpellDefinitions?.Invoke(option.Card, self)?.AdditionalCosts;
-            var total = CostReduction.TotalCost(option.Card, self, ctx.AllPlayers, option.Alternative,
-                PrintedCostMana.With(option.Additional, printed),
-                face: option.BackFace == true ? CastFaces.BackFace(option.Card, self) : null);
-            return option with { ManaCost = total };
+            return option with { ManaCost = TotalCostOf(option, self, ctx) };
         }
         catch (InvalidOperationException)
         {
             return null;
         }
+    }
+
+    /// <summary>CR 601.2f — the total cost of <paramref name="option"/> with
+    /// <paramref name="x"/> announced (null: X not yet counted).</summary>
+    internal static ManaCost TotalCostOf(CastOption option, Player self, GameContext ctx, int? x = null)
+    {
+        // A printed "or pay {N}" cost paid with mana is in the total (#4014).
+        var printed = ctx.SpellDefinitions?.Invoke(option.Card, self)?.AdditionalCosts;
+        return CostReduction.TotalCost(option.Card, self, ctx.AllPlayers, option.Alternative,
+            PrintedCostMana.With(option.Additional, printed),
+            face: option.BackFace == true ? CastFaces.BackFace(option.Card, self) : null,
+            xValue: x);
     }
 
     private static IEnumerable<CastOption> FromHand(ICard card, Player self, GameContext ctx)
@@ -258,6 +265,12 @@ internal static class CastOptions
                     ReferenceEquals(c.Controller, self) && c.HasType(CardType.Land) && c.HasSubtype(subtype));
                 if (land is null) payable = false;
                 else additional.Add(new SacrificeBasicLandCost(land, subtype));
+            }
+            if (printed.SacrificeACreature)
+            {
+                var sacrifice = new SacrificeACreatureAdditionalCost(self.Game?.Services.EventBus);
+                if (!sacrifice.CanPay(self)) payable = false;
+                else additional.Add(sacrifice);
             }
             if (printed.TapUntappedWhiteCreatures > 0)
             {

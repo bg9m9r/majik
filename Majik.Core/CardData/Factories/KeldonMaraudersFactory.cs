@@ -124,14 +124,10 @@ public static class KeldonMaraudersFactory
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
 
-        // ----------------------------------------------------------------
-        // Vanishing 2 — enters with two time counters (CR 702.63b /
-        // CR 122.1). The on-enter counters are intrinsic to the permanent;
-        // adding them on construction matches the Aether Vial / Chalice ETB
-        // posture and is observationally identical for a card that always
-        // enters from the stack with these counters.
-        // ----------------------------------------------------------------
-        card.Counters.Add(CounterType.Time, VanishingCount);
+        // Vanishing 2 — "This creature enters with two time counters on it" is a
+        // replacement (CR 702.63a, 122.6, 614.1c), registered from the reminder
+        // text by EntersWithCountersBinder: the counters arrive as it enters,
+        // not on the card in its hand or library.
 
         // ----------------------------------------------------------------
         // Vanishing upkeep tick (CR 702.63c): "At the beginning of your
@@ -224,7 +220,7 @@ public static class KeldonMaraudersFactory
                 // CR 608.2b — only Player and Planeswalker are legal; no-op
                 // for any other resolved type. Fx.DealDamageAny routes
                 // planeswalker damage as loyalty removal (CR 306.8).
-                if (target is Player || target is Planeswalker)
+                if (target is Player || target is Permanent walker && walker.IsEffectivePlaneswalker())
                 {
                     Fx.DealDamageAny(target, DamageAmount);
                 }
@@ -251,7 +247,7 @@ public static class KeldonMaraudersFactory
                         var candidates = new List<object>(ctx.AllPlayers);
                         candidates.AddRange(ctx.AllPlayers
                             .SelectMany(p => p.Zones.Battlefield.GetCards())
-                            .OfType<Planeswalker>());
+                            .OfType<Permanent>().Where(c => c.IsEffectivePlaneswalker()));
                         return candidates;
                     }),
             });
@@ -279,7 +275,7 @@ public static class KeldonMaraudersFactory
         if (card.Counters.Count(CounterType.Time) == 0) return;
 
         // CR 702.63c — remove one time counter.
-        card.Counters.Remove(CounterType.Time, 1);
+        CountersService.Remove(card, CounterType.Time, 1);
 
         // CR 702.63d — when the last is removed, sacrifice it.
         if (card.Counters.Count(CounterType.Time) > 0) return;

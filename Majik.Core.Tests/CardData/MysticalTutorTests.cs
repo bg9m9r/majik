@@ -186,7 +186,7 @@ public class MysticalTutorTests
     }
 
     [Fact]
-    public void Resolve_NoInstantOrSorceryInLibrary_IsNoOp()
+    public void Resolve_NoInstantOrSorceryInLibrary_FindsNothing()
     {
         var caster = new Player("A", 20);
         var bear = new Creature("Grizzly Bears", "1G", 2, 2);
@@ -203,11 +203,9 @@ public class MysticalTutorTests
         Resolve(MysticalTutorFactory.BuildSpellDefinition(caster));
 
         caster.Zones.Hand.GetCards().Should().BeEmpty();
-        // Library order untouched — predicate matched nothing.
-        var libCards = caster.Zones.Library.GetCards().ToList();
-        libCards.Should().HaveCount(2);
-        libCards[0].Name.Should().Be("Grizzly Bears");
-        libCards[1].Name.Should().Be("Forest");
+        // The library is still shuffled, so only its contents are fixed.
+        caster.Zones.Library.GetCards().Select(c => c.Name)
+            .Should().BeEquivalentTo("Grizzly Bears", "Forest");
     }
 
     [Fact]

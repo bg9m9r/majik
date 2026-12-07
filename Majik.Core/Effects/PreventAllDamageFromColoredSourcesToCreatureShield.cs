@@ -32,11 +32,11 @@ namespace Majik.Core.Effects;
 public sealed class PreventAllDamageFromColoredSourcesToCreatureShield
     : IDamagePrevention, IEndOfTurnExpirable
 {
-    private readonly Creature _target;
+    private readonly Permanent _target;
     private readonly ManaColor _color;
 
     public PreventAllDamageFromColoredSourcesToCreatureShield(
-        Creature target,
+        Permanent target,
         ManaColor color)
     {
         _target = target ?? throw new ArgumentNullException(nameof(target));
@@ -44,7 +44,7 @@ public sealed class PreventAllDamageFromColoredSourcesToCreatureShield
     }
 
     /// <summary>The creature being shielded.</summary>
-    public Creature Target => _target;
+    public Permanent Target => _target;
 
     /// <summary>Colour the source must share to be prevented.</summary>
     public ManaColor Color => _color;

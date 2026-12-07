@@ -33,34 +33,10 @@ namespace Majik.Core.CardData.Factories;
 ///   bypasses <see cref="Majik.Core.Rules.ActionValidator"/>, so they
 ///   activate normally even on a named source.
 ///
-/// ## Deferred (v1 gaps)
-/// - <b>"As ~ enters" choice timing</b>: CR 614.12 (replacement effect on
-///   ETB) — the choice is technically made as part of the ETB
-///   replacement, not after. The Needle's effect treats the resolution
-///   point of the ETB as the prompt moment, which is observationally
-///   equivalent in the engine's current ETB pipeline.
-/// ## Agent-prompt integration (CR 614.12 / CR 201.4)
-/// The deferral <c>choose-card-name-agent-surface</c> is paid down: the
-/// production single-arg <see cref="Create(Player)"/> (and the
-/// <see cref="Create(Player, Majik.Core.Game.GameContext?, IEventBus?)"/>
-/// overload) install an agent-prompting <c>nameSelector</c> that resolves the
-/// chosen name through
-/// <see cref="Majik.Core.Players.Agents.IPlayerAgent.ChooseCardNameAsync"/> via
-/// <see cref="Majik.Core.CardData.CardNameChoice"/> — the opponents' visible
-/// "known threats" pool, most-threatening-first. The
-/// <c>Func&lt;Player, string&gt;</c> selector overload remains for tests that
-/// want to supply a fixed name.
-///
-/// ## Deferred (v1 gaps)
-/// - <b>"As ~ enters" choice timing</b>: CR 614.12 (replacement effect on
-///   ETB) — the choice is technically made as part of the ETB replacement,
-///   not after. The Needle resolves the name at the ETB Sync point, which is
-///   observationally equivalent in the engine's current ETB pipeline.
-/// - <b>Remote free-text name entry</b>: a remote (human) agent's
-///   <c>ChooseCardNameAsync</c> currently lands on the suggested-name default
-///   (boxed strings don't round-trip the ChoiceCommand id map), the same
-///   posture as <c>ChooseColorAsync</c>; a dedicated wire command is a
-///   follow-up.
+/// ## Choosing the name (#3983)
+/// As it enters (CR 614.12) its controller chooses any card name (CR 201.3)
+/// through the shared prompt (<see cref="CardNameChoice.AskAsItEnters"/>): a
+/// person searches the card pool; a bot names a card it has seen.
 /// </summary>
 [CardName("Pithing Needle")]
 public static class PithingNeedleFactory
@@ -102,30 +78,11 @@ public static class PithingNeedleFactory
     {
         ArgumentNullException.ThrowIfNull(ctx);
         var needle = Create(ctx.Owner, nameSelector: null, eventBus: null);
-        string? chosen = null;
-
-        bool Entering(ZoneMoveIntent intent) =>
-            ReferenceEquals(intent.Card, needle)
-            && intent.ToZone == ZoneType.Battlefield
-            && intent.FromZone != ZoneType.Battlefield;
-
-        ctx.Services.Replacements.Register(new LambdaReplacement<ZoneMoveIntent>(
-            applies: (intent, _) => Entering(intent),
-            // No resolution context (a move outside a resolving spell): no
-            // agent to await, so no name is chosen and nothing is stopped.
-            replace: (intent, _) => { chosen = null; return intent; },
-            replaceAsync: async (intent, _, rc) =>
-            {
-                var chooser = intent.Controller ?? needle.Controller ?? ctx.Owner;
-                chosen = await CardNameChoice.ChooseAsync(rc.Game, chooser, CardNameChoice.AnyCardNameLabel, ct: rc.Ct)
-                    .ConfigureAwait(false);
-                return intent;
-            },
-            tag: needle));
-
+        // #3983 — CR 201.3: any card name, asked through the shared prompt.
+        var choice = CardNameChoice.AskAsItEnters(ctx, needle, nonlandOnly: false);
         ctx.WhileOnBattlefield(needle, () =>
         {
-            if (string.IsNullOrEmpty(chosen)) return () => { };
+            if (choice.Name is not { } chosen) return () => { };
             var token = new object();
             ActivatedAbilityRestrictions.AddNameRestriction(token, chosen);
             return () => ActivatedAbilityRestrictions.RemoveNameRestriction(token);

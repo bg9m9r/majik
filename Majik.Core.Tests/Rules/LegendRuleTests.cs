@@ -11,6 +11,7 @@ using Majik.Core.Services;
 using Majik.Core.Zones;
 using Moq;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Rules;
 
@@ -19,31 +20,29 @@ namespace Majik.Core.Tests.Rules;
 /// </summary>
 public class LegendRuleTests
 {
-    private readonly Mock<IEventBus> _eventBusMock;
-    private readonly ZoneService _zoneService;
-    private readonly StateBasedActions _sba;
+    private readonly TestGame _game = new();
+    private readonly Mock<IEventBus> _eventBusMock = new();
+    private ZoneService _zoneService => _game.Services.Zones;
+    private StateBasedActions _sba => _game.Services.StateBasedActions;
 
     public LegendRuleTests()
     {
-        _eventBusMock = new Mock<IEventBus>();
-        _zoneService = new ZoneService(_eventBusMock.Object);
-        _sba = new StateBasedActions(_eventBusMock.Object, _zoneService);
+        // The game's own events, mirrored to the mock the tests verify.
+        _game.Services.EventBus.Subscribe<StateBasedActionExecutedEvent>(_eventBusMock.Object.Publish);
     }
 
     [Fact]
     public void CheckLegendRule_TwoLegendaryCreaturesSameName_SendsOneToGraveyard()
     {
         // Arrange
-        var player = new Player("Alice", 20);
+        var player = _game.Alice;
         var creature1 = new Creature("Jace, Vryn's Prodigy", "1U", 0, 1, 
             supertypes: new[] { CardSupertype.Legendary }) { Owner = player, Controller = player };
         var creature2 = new Creature("Jace, Vryn's Prodigy", "1U", 0, 1, 
             supertypes: new[] { CardSupertype.Legendary }) { Owner = player, Controller = player };
         
-        creature1.SetZone(ZoneType.Battlefield);
-        creature2.SetZone(ZoneType.Battlefield);
-        _zoneService.MoveCardTo(creature1, ZoneType.Battlefield, player);
-        _zoneService.MoveCardTo(creature2, ZoneType.Battlefield, player);
+        _game.Enter(player, creature1);
+        _game.Enter(player, creature2);
 
         var players = new List<Player> { player };
         var cards = new List<ICard> { creature1, creature2 };
@@ -68,8 +67,8 @@ public class LegendRuleTests
         // gains the Legendary supertype and, sharing a name with an existing
         // legend, triggers the legend-rule SBA. Without the copy-supertype fix
         // the second permanent stays non-legendary and no SBA fires.
-        var player = new Player("Alice", 20);
-        var svc = new ContinuousEffectsService();
+        var player = _game.Alice;
+        var svc = _game.Services.Effects;
 
         var printedLegend = new Creature("Kaheera", "1G", 3, 2,
             supertypes: new[] { CardSupertype.Legendary }) { Owner = player, Controller = player };
@@ -78,14 +77,11 @@ public class LegendRuleTests
         // legend, so its EFFECTIVE name and supertypes are the legend's
         // (CR 707.2) and the legend rule reads them (#3920).
         var copier = new Creature("Phantasmal Image", "1U", 0, 0) { Owner = player, Controller = player };
-        copier.ActiveEffects = svc;
         var legendarySource = new Creature("Kaheera", "1G", 3, 2,
             supertypes: new[] { CardSupertype.Legendary });
 
-        printedLegend.SetZone(ZoneType.Battlefield);
-        copier.SetZone(ZoneType.Battlefield);
-        _zoneService.MoveCardTo(printedLegend, ZoneType.Battlefield, player);
-        _zoneService.MoveCardTo(copier, ZoneType.Battlefield, player);
+        _game.Enter(player, printedLegend);
+        _game.Enter(player, copier);
 
         svc.Register(new CopyCharacteristicsEffect(copier, legendarySource));
         copier.HasEffectiveSupertype(CardSupertype.Legendary).Should().BeTrue(
@@ -105,16 +101,14 @@ public class LegendRuleTests
     public void CheckLegendRule_TwoLegendaryCreaturesDifferentNames_NoAction()
     {
         // Arrange
-        var player = new Player("Alice", 20);
+        var player = _game.Alice;
         var creature1 = new Creature("Jace, Vryn's Prodigy", "1U", 0, 1,
             supertypes: new[] { CardSupertype.Legendary }) { Owner = player, Controller = player };
         var creature2 = new Creature("Liliana, Heretical Healer", "1B", 0, 1,
             supertypes: new[] { CardSupertype.Legendary }) { Owner = player, Controller = player };
         
-        creature1.SetZone(ZoneType.Battlefield);
-        creature2.SetZone(ZoneType.Battlefield);
-        _zoneService.MoveCardTo(creature1, ZoneType.Battlefield, player);
-        _zoneService.MoveCardTo(creature2, ZoneType.Battlefield, player);
+        _game.Enter(player, creature1);
+        _game.Enter(player, creature2);
 
         var players = new List<Player> { player };
         var cards = new List<ICard> { creature1, creature2 };
@@ -132,17 +126,15 @@ public class LegendRuleTests
     public void CheckLegendRule_TwoLegendaryCreaturesDifferentControllers_NoAction()
     {
         // Arrange
-        var player1 = new Player("Alice", 20);
-        var player2 = new Player("Bob", 20);
+        var player1 = _game.Alice;
+        var player2 = _game.Bob;
         var creature1 = new Creature("Jace, Vryn's Prodigy", "1U", 0, 1, 
             supertypes: new[] { CardSupertype.Legendary }) { Owner = player1, Controller = player1 };
         var creature2 = new Creature("Jace, Vryn's Prodigy", "1U", 0, 1, 
             supertypes: new[] { CardSupertype.Legendary }) { Owner = player2, Controller = player2 };
         
-        creature1.SetZone(ZoneType.Battlefield);
-        creature2.SetZone(ZoneType.Battlefield);
-        _zoneService.MoveCardTo(creature1, ZoneType.Battlefield, player1);
-        _zoneService.MoveCardTo(creature2, ZoneType.Battlefield, player2);
+        _game.Enter(player1, creature1);
+        _game.Enter(player2, creature2);
 
         var players = new List<Player> { player1, player2 };
         var cards = new List<ICard> { creature1, creature2 };
@@ -160,7 +152,7 @@ public class LegendRuleTests
     public void CheckLegendRule_ThreeLegendaryCreaturesSameName_SendsTwoToGraveyard()
     {
         // Arrange
-        var player = new Player("Alice", 20);
+        var player = _game.Alice;
         var creature1 = new Creature("Jace, Vryn's Prodigy", "1U", 0, 1, 
             supertypes: new[] { CardSupertype.Legendary }) { Owner = player, Controller = player };
         var creature2 = new Creature("Jace, Vryn's Prodigy", "1U", 0, 1, 
@@ -168,12 +160,9 @@ public class LegendRuleTests
         var creature3 = new Creature("Jace, Vryn's Prodigy", "1U", 0, 1, 
             supertypes: new[] { CardSupertype.Legendary }) { Owner = player, Controller = player };
         
-        creature1.SetZone(ZoneType.Battlefield);
-        creature2.SetZone(ZoneType.Battlefield);
-        creature3.SetZone(ZoneType.Battlefield);
-        _zoneService.MoveCardTo(creature1, ZoneType.Battlefield, player);
-        _zoneService.MoveCardTo(creature2, ZoneType.Battlefield, player);
-        _zoneService.MoveCardTo(creature3, ZoneType.Battlefield, player);
+        _game.Enter(player, creature1);
+        _game.Enter(player, creature2);
+        _game.Enter(player, creature3);
 
         var players = new List<Player> { player };
         var cards = new List<ICard> { creature1, creature2, creature3 };
@@ -201,17 +190,13 @@ public class LegendRuleTests
         // The second is granted Legendary by an active GrantSupertypeEffect
         // (the Ring-bearer "is legendary" shape). The legend rule reads the
         // effective supertype set, so BOTH now count as legendary → one dies.
-        var effects = new ContinuousEffectsService();
-        var player = new Player("Alice", 20);
+        var effects = _game.Services.Effects;
+        var player = _game.Alice;
         var c1 = new Creature("Mishra's Helix", "1U", 0, 1) { Owner = player, Controller = player };
         var c2 = new Creature("Mishra's Helix", "1U", 0, 1) { Owner = player, Controller = player };
-        c1.ActiveEffects = effects;
-        c2.ActiveEffects = effects;
 
-        c1.SetZone(ZoneType.Battlefield);
-        c2.SetZone(ZoneType.Battlefield);
-        _zoneService.MoveCardTo(c1, ZoneType.Battlefield, player);
-        _zoneService.MoveCardTo(c2, ZoneType.Battlefield, player);
+        _game.Enter(player, c1);
+        _game.Enter(player, c2);
 
         // Grant Legendary to BOTH so the legend rule applies to the pair.
         effects.Register(GrantSupertypeEffect.ForPermanent(c1, CardSupertype.Legendary));
@@ -238,22 +223,18 @@ public class LegendRuleTests
         // legendary, but its SOURCE has left the battlefield, so the effect is
         // inactive (IsActive() gates on source zone). With only one effective
         // legendary the legend rule does NOT fire.
-        var effects = new ContinuousEffectsService();
-        var player = new Player("Alice", 20);
+        var effects = _game.Services.Effects;
+        var player = _game.Alice;
         var c1 = new Creature("Mishra's Helix", "1U", 0, 1) { Owner = player, Controller = player };
         var c2 = new Creature("Mishra's Helix", "1U", 0, 1) { Owner = player, Controller = player };
-        c1.ActiveEffects = effects;
-        c2.ActiveEffects = effects;
 
-        c1.SetZone(ZoneType.Battlefield);
-        c2.SetZone(ZoneType.Battlefield);
-        _zoneService.MoveCardTo(c1, ZoneType.Battlefield, player);
-        _zoneService.MoveCardTo(c2, ZoneType.Battlefield, player);
+        _game.Enter(player, c1);
+        _game.Enter(player, c2);
 
         // A grant whose source (a third permanent) is NOT on the battlefield.
         var grantSource = new Creature("Crown", "1", 0, 1) { Owner = player, Controller = player };
         grantSource.ActiveEffects = effects;
-        grantSource.SetZone(ZoneType.Graveyard); // source off battlefield → grant inactive
+        _game.Place(player, grantSource, ZoneType.Graveyard); // source off battlefield → grant inactive
         effects.Register(new GrantSupertypeEffect(
             grantSource, p => ReferenceEquals(p, c1), CardSupertype.Legendary));
 
@@ -276,14 +257,12 @@ public class LegendRuleTests
     public void CheckLegendRule_NonLegendaryCreatures_NoAction()
     {
         // Arrange
-        var player = new Player("Alice", 20);
+        var player = _game.Alice;
         var creature1 = new Creature("Grizzly Bears", "1G", 2, 2) { Owner = player, Controller = player };
         var creature2 = new Creature("Grizzly Bears", "1G", 2, 2) { Owner = player, Controller = player };
         
-        creature1.SetZone(ZoneType.Battlefield);
-        creature2.SetZone(ZoneType.Battlefield);
-        _zoneService.MoveCardTo(creature1, ZoneType.Battlefield, player);
-        _zoneService.MoveCardTo(creature2, ZoneType.Battlefield, player);
+        _game.Enter(player, creature1);
+        _game.Enter(player, creature2);
 
         var players = new List<Player> { player };
         var cards = new List<ICard> { creature1, creature2 };
@@ -301,13 +280,13 @@ public class LegendRuleTests
 
     private (Player Alice, Creature Older, Creature Newer) TwoThalias()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         Creature Thalia() => new("Thalia, Guardian of Thraben", "1W", 2, 1,
             supertypes: new[] { CardSupertype.Legendary }) { Owner = alice, Controller = alice };
         var older = Thalia();
         var newer = Thalia();
-        _zoneService.MoveCardTo(older, ZoneType.Battlefield, alice);
-        _zoneService.MoveCardTo(newer, ZoneType.Battlefield, alice);
+        _game.Enter(alice, older);
+        _game.Enter(alice, newer);
         older.ClearSummoningSickness();
         return (alice, older, newer);
     }
@@ -317,12 +296,10 @@ public class LegendRuleTests
     [InlineData(1)]
     public void TheControllerChooses_AndTheOtherGoesToTheGraveyard(int pick)
     {
-        using var scope = Majik.Core.Players.Agents.AgentRegistry.PushScope();
         var (alice, older, newer) = TwoThalias();
-        var agent = new Majik.Core.Players.Agents.ScriptedAgent();
+        var agent = _game.Script(alice);
         IReadOnlyList<object>? offered = null;
         agent.QueueChoice(c => { offered = c; return new[] { c[pick] }; });
-        Majik.Core.Players.Agents.AgentRegistry.Set(alice, agent);
 
         _sba.CheckStateBasedActions(new[] { alice }, new ICard[] { older, newer });
 
@@ -354,13 +331,13 @@ public class LegendRuleTests
     [Fact]
     public void ALegendaryPlaneswalker_FollowsTheLegendRule_KeepingTheMostLoyalty()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         Planeswalker Liliana() => new("Liliana of the Veil", "1BB", 3,
             supertypes: new[] { CardSupertype.Legendary }, subtypes: new[] { CardSubtype.Liliana }) { Owner = alice, Controller = alice };
         var used = Liliana();
         var fresh = Liliana();
-        _zoneService.MoveCardTo(used, ZoneType.Battlefield, alice);
-        _zoneService.MoveCardTo(fresh, ZoneType.Battlefield, alice);
+        _game.Enter(alice, used);
+        _game.Enter(alice, fresh);
         used.RemoveLoyalty(2);
 
         _sba.CheckStateBasedActions(new[] { alice }, new ICard[] { used, fresh });
@@ -374,13 +351,13 @@ public class LegendRuleTests
     {
         // The planeswalker uniqueness rule is gone (CR 704.5j covers legendary
         // planeswalkers by name): two different Lilianas coexist.
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         var veil = new Planeswalker("Liliana of the Veil", "1BB", 3,
             supertypes: new[] { CardSupertype.Legendary }, subtypes: new[] { CardSubtype.Liliana }) { Owner = alice, Controller = alice };
         var hope = new Planeswalker("Liliana, the Last Hope", "1BB", 3,
             supertypes: new[] { CardSupertype.Legendary }, subtypes: new[] { CardSubtype.Liliana }) { Owner = alice, Controller = alice };
-        _zoneService.MoveCardTo(veil, ZoneType.Battlefield, alice);
-        _zoneService.MoveCardTo(hope, ZoneType.Battlefield, alice);
+        _game.Enter(alice, veil);
+        _game.Enter(alice, hope);
 
         _sba.CheckStateBasedActions(new[] { alice }, new ICard[] { veil, hope });
 

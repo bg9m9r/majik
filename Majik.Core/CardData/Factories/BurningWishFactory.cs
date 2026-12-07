@@ -55,12 +55,16 @@ public static class BurningWishFactory
         return card;
     }
 
+    /// <summary>The live definition: the Wish exiles itself as it resolves (CR 608.2m).</summary>
+    public static SpellDefinition Definition(SpellTemplates.SpellBindContext ctx) =>
+        BuildDefinition(ctx.Caster, ctx.Card);
+
     /// <summary>
     /// Build the <see cref="SpellDefinition"/> for Burning Wish. No target
     /// requests — the wish-tutor resolves via the caster's wishboard
     /// pile (CR 408) rather than a cast-time target.
     /// </summary>
-    public static SpellDefinition BuildDefinition(Player caster)
+    public static SpellDefinition BuildDefinition(Player caster, Majik.Core.Cards.ICard? card = null)
     {
         ArgumentNullException.ThrowIfNull(caster);
 
@@ -73,8 +77,10 @@ public static class BurningWishFactory
                 new WishTutorEffect(
                     predicate: WishTutorEffect.Predicates.SorceryCard,
                     pileLabel: "a sorcery card you own from outside the game",
-                    intent: BotIntent.Tutor)
+                    intent: BotIntent.Tutor,
+                    reveals: true)
                     .AsEffect(caster),
+                WishTutorEffect.ExileThisSpell(card),
             });
     }
 }

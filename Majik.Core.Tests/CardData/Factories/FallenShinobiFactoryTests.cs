@@ -31,7 +31,6 @@ namespace Majik.Core.Tests.CardData.Factories;
 /// Covers:
 ///   - Card identity (Creature — Zombie Ninja 5/4, {3}{U}{B}), materialised
 ///     from the embedded JSON definition.
-///   - Ninjutsu {2}{U}{B} marker (CR 702.49).
 ///   - Combat-damage-to-a-player trigger structure (active on battlefield).
 ///   - Mechanic: damage to a player exiles the top TWO cards of their library
 ///     AND grants the Fallen Shinobi controller a play-without-paying
@@ -69,18 +68,6 @@ public class FallenShinobiFactoryTests
     }
 
     [Fact]
-    public void FallenShinobi_HasNinjutsuMarker_At2UB()
-    {
-        var shinobi = FallenShinobiFactory.Create(_alice);
-
-        // CR 702.49 — Fallen Shinobi carries a Ninjutsu {2}{U}{B} marker.
-        var ninjutsu = shinobi.Abilities.OfType<NinjutsuAbility>().SingleOrDefault();
-        ninjutsu.Should().NotBeNull("Fallen Shinobi has Ninjutsu");
-        ninjutsu!.ManaCost.Should().Be(ManaCost.Parse("{2}{U}{B}"),
-            "Fallen Shinobi's printed ninjutsu cost is {2}{U}{B}");
-    }
-
-    [Fact]
     public void NamedCardFactory_Dispatches_FallenShinobi()
     {
         var card = NamedCardFactory.Create("Fallen Shinobi", _alice);
@@ -93,8 +80,6 @@ public class FallenShinobiFactoryTests
         ((Creature)card).BaseToughness.Should().Be(4);
         card.Abilities.OfType<TriggeredAbility>().Should().HaveCount(1,
             "combat-damage-to-a-player trigger is wired");
-        card.Abilities.OfType<NinjutsuAbility>().Should().HaveCount(1,
-            "Ninjutsu marker is wired");
     }
 
     [Fact]

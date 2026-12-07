@@ -7,6 +7,7 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Players;
 using Majik.Core.ValueObjects;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -23,12 +24,13 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class DuskImpFactoryTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     [Fact]
     public void DuskImp_Is_Imp_2_1_At_2B()
     {
-        var imp = DuskImpFactory.Create(_alice);
+        var imp = (Creature)_game.Game.CreateCard(_alice, "Dusk Imp");
 
         imp.Name.Should().Be("Dusk Imp");
         imp.ManaCost.Should().Be("{2}{B}");
@@ -43,7 +45,7 @@ public class DuskImpFactoryTests
     [Fact]
     public void DuskImp_IsBlack()
     {
-        var imp = DuskImpFactory.Create(_alice);
+        var imp = (Creature)_game.Game.CreateCard(_alice, "Dusk Imp");
 
         var colors = CardColors.GetColors(imp);
         colors.Should().ContainSingle()
@@ -54,7 +56,7 @@ public class DuskImpFactoryTests
     [Fact]
     public void DuskImp_ManaValueIsThree()
     {
-        var imp = DuskImpFactory.Create(_alice);
+        var imp = (Creature)_game.Game.CreateCard(_alice, "Dusk Imp");
 
         imp.ManaCostValue.TotalValue.Should().Be(3,
             because: "{2}{B} = generic 2 + 1 black = mana value 3");
@@ -63,7 +65,7 @@ public class DuskImpFactoryTests
     [Fact]
     public void DuskImp_HasFlyingKeyword()
     {
-        var imp = DuskImpFactory.Create(_alice);
+        var imp = (Creature)_game.Game.CreateCard(_alice, "Dusk Imp");
 
         imp.Abilities.OfType<KeywordAbility>()
             .Should().Contain(k => k.Keyword == "Flying",

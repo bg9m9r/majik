@@ -7,6 +7,7 @@ using Majik.Core.Cards;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Xunit;
+using Majik.Core.Zones;
 
 namespace Majik.Bot.Tests;
 
@@ -22,7 +23,7 @@ public class LoyaltyAbilityPolicyTests
         var pw = new Planeswalker("Test Walker", "{2}{U}", loyalty);
         pw.ChangeOwner(owner);
         pw.ChangeController(owner);
-        owner.Zones.Battlefield.AddCard(pw);
+        owner.Game!.Place(owner, pw, ZoneType.Battlefield);
         return pw;
     }
 

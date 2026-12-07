@@ -70,7 +70,7 @@ public sealed class PriorityLoop
     // exactly preserving prior callers. CR 704.4 / 117.5 ordering: this runs
     // BEFORE the trigger drain (_asyncTriggerDrain) so SBAs fire, then any
     // pending triggers go on the stack, then the player gets priority.
-    private readonly Action? _checkStateBasedActions;
+    private readonly Func<ValueTask<bool>>? _checkStateBasedActions;
     private readonly Func<Majik.Core.Cards.ICard, Player, SpellDefinition?>? _spellDefinitions;
     private readonly Func<Player, Majik.Core.Cards.ICard, GameContext, CancellationToken, Task<bool>>? _castWithoutPayingManaCost;
     // Where a LoopSafetyNet trip is published. Null in harnesses without a bus.
@@ -95,7 +95,7 @@ public sealed class PriorityLoop
         Func<GameContext, bool>? isPassOnlyDeadWindow = null,
         Func<Player, GameContext, CancellationToken, Task>? asyncTriggerDrain = null,
         Func<TurnState?>? turnStateAccessor = null,
-        Action? checkStateBasedActions = null,
+        Func<ValueTask<bool>>? checkStateBasedActions = null,
         Majik.Core.Events.IEventBus? eventBus = null,
         Func<Majik.Core.Cards.ICard, Player, SpellDefinition?>? spellDefinitions = null,
         Func<Player, Majik.Core.Cards.ICard, GameContext, CancellationToken, Task<bool>>? castWithoutPayingManaCost = null)
@@ -168,6 +168,31 @@ public sealed class PriorityLoop
         }
     }
 
+    /// <summary>
+    /// One action by <paramref name="actor"/>, taken as a round takes it:
+    /// state-based actions and waiting triggers first (CR 117.5), then the
+    /// action. Returns false when the engine refused it. Nothing resolves.
+    /// </summary>
+    internal async Task<bool> ActAsync(
+        Player activePlayer, Player actor, PriorityAction action, CancellationToken ct)
+    {
+        _activePlayer = activePlayer;
+        _priority.InitializeForPhase(activePlayer);
+        await CheckStateBasedActionsAsync().ConfigureAwait(false);
+        if (_asyncTriggerDrain != null)
+        {
+            await _asyncTriggerDrain(activePlayer, MakeContext(activePlayer, activePlayer), ct).ConfigureAwait(false);
+        }
+        _priority.GivePriority(actor);
+        return await ApplyActionAsync(actor, action, MakeContext(actor, activePlayer), ct).ConfigureAwait(false);
+    }
+
+    // CR 704 — no-op when the loop was built without a check.
+    private async ValueTask CheckStateBasedActionsAsync()
+    {
+        if (_checkStateBasedActions is { } check) await check().ConfigureAwait(false);
+    }
+
     private async Task RunStepAsync(
         Player activePlayer, CancellationToken ct, Func<int> countAction, Action<int> recordDepth)
     {
@@ -201,7 +226,7 @@ public sealed class PriorityLoop
                 // toughness by a noncombat effect is in the graveyard before
                 // this window's holder can act. No-op when not wired (legacy
                 // unit harnesses).
-                _checkStateBasedActions?.Invoke();
+                await CheckStateBasedActionsAsync().ConfigureAwait(false);
 
                 // CR 104.1 / 104.2a — the game ends IMMEDIATELY when at most
                 // one player remains (in a two-player game, the survivor wins
@@ -392,7 +417,7 @@ public sealed class PriorityLoop
             // here keeps the death tightly coupled to the resolution that
             // caused it, and matches the 704.3 "repeat until none apply" point
             // right after a game event). The SBA service loops internally.
-            _checkStateBasedActions?.Invoke();
+            await CheckStateBasedActionsAsync().ConfigureAwait(false);
 
             // CR 104.1 / 104.2a — the resolution just performed (plus the SBA
             // sweep) may have ended the game (lethal burn, a drain trigger,
@@ -457,6 +482,15 @@ public sealed class PriorityLoop
                         // memo will skip it on the next priority opportunity.
                         System.Console.Error.WriteLine(
                             $"PriorityLoop: rejected PlayLand({land.Land.Name}) by {actor.Name}: {reason}");
+                        return false;
+                    }
+                    // #4156 — a land the engine does not implement is not
+                    // played (CR 305.1); a modal double-faced card is judged
+                    // by the land face it plays (CR 712.3).
+                    if (!Majik.Core.CardData.CardImplementation.IsLandPlayable(land.Land, out var notPlayable))
+                    {
+                        System.Console.Error.WriteLine(
+                            $"PriorityLoop: rejected PlayLand({land.Land.Name}) by {actor.Name}: {notPlayable}");
                         return false;
                     }
                     // PLAN 08 — play the land on the async zone-move path so a
@@ -631,7 +665,7 @@ public sealed class PriorityLoop
         return true;
     }
 
-    private GameContext MakeContext(Player self, Player activePlayer)
+    internal GameContext MakeContext(Player self, Player activePlayer)
     {
         var phase = _phaseAccessor();
         // CR 305.2 — surface whether `self` can actually play a land right now,
@@ -651,6 +685,8 @@ public sealed class PriorityLoop
             CastWithoutPayingManaCost = _castWithoutPayingManaCost is { } cast
                 ? (player, card, ct) => cast(player, card, MakeContext(player, activePlayer), ct)
                 : null,
+            // #4156 — a card the engine does not implement is not cast.
+            RefusesUnimplementedCards = true,
         };
     }
 

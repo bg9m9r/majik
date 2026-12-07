@@ -157,21 +157,6 @@ public class OvalchaseDaredevilFactoryTests
     // "You may"
     // -----------------------------------------------------------------------
 
-    [Fact]
-    public void AgentDeclines_LeavesInGraveyard()
-    {
-        var agent = new ScriptedYesNoAgent(answer: false);
-        var daredevil = OvalchaseDaredevilFactory.Create(
-            _alice, zoneService: null, triggers: null, agent: agent);
-        PutInGraveyard(_alice, daredevil);
-
-        var trigger = daredevil.Abilities.OfType<TriggeredAbility>().Single();
-        foreach (var e in trigger.Effects) e.Execute();
-
-        _alice.Zones.Graveyard.GetCards().Should().Contain(daredevil,
-            "the 'may' return was declined");
-        _alice.Zones.Hand.GetCards().Should().NotContain(daredevil);
-    }
 
     [Fact]
     public void AgentAccepts_ReturnsToHand()

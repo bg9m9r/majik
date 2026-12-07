@@ -7,6 +7,7 @@ using Majik.Core.Cards;
 using Majik.Core.Game;
 using Majik.Core.Players.Agents;
 using Majik.Core.Random;
+using Majik.Core.Zones;
 using Xunit;
 using Xunit.Abstractions;
 
@@ -223,11 +224,6 @@ public sealed class GameStateSnapshotThreadSafetyTests
         publicCalls.Should().BeGreaterThan(0);
         publicOnFlow.Should().Be(0);
     }
-    private static RemoteAgent Seat(GameFacade facade, string field) =>
-        (RemoteAgent)typeof(GameFacade)
-            .GetField(field, System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
-            .GetValue(facade)!;
-
     [Fact]
     public async Task SnapshotReadOnAPrompt_ReflectsTheStateThePromptWasRaisedIn()
     {
@@ -243,19 +239,19 @@ public sealed class GameStateSnapshotThreadSafetyTests
         foreach (var c in new Card[] { forestA, forestB })
         {
             c.SetOwner(facade.Alice); c.SetController(facade.Alice);
-            facade.Alice.Zones.Battlefield.AddCard(c); c.SetZone(Majik.Core.Zones.ZoneType.Battlefield);
+            facade.Place(facade.Alice, c, ZoneType.Battlefield);
             ((Land)c).AddAbility(new Majik.Core.Abilities.ManaAbility((Land)c, facade.Alice,
                 Majik.Core.ValueObjects.ManaCost.Parse("G")));
         }
         bear.SetOwner(facade.Alice); bear.SetController(facade.Alice);
-        facade.Alice.Zones.Hand.AddCard(bear); bear.SetZone(Majik.Core.Zones.ZoneType.Hand);
+        facade.Place(facade.Alice, bear, ZoneType.Hand);
 
         var bobPrompts = System.Threading.Channels.Channel.CreateUnbounded<PromptDto>();
         using var sub = facade.SubscribePrompts(p => { if (p.PlayerId == facade.Bob.Id) bobPrompts.Writer.TryWrite(p); });
         await facade.StartAsync();
 
         await facade.SubmitAsync(new CastSpellCommand(bear.InstanceId, Array.Empty<Guid>(), null, null) { PlayerId = facade.Alice.Id });
-        if (Seat(facade, "_aliceAgent").ExpectedCommandKinds?.Contains(typeof(ChooseManaCommand)) == true)
+        if (facade.AliceAgent().ExpectedCommandKinds?.Contains(typeof(ChooseManaCommand)) == true)
         {
             await facade.SubmitAsync(new ChooseManaCommand(Array.Empty<Guid>()) { PlayerId = facade.Alice.Id });
         }

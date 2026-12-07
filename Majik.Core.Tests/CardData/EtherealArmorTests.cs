@@ -8,6 +8,7 @@ using Majik.Core.Players;
 using Majik.Core.Services;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -29,7 +30,8 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class EtherealArmorTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     // -----------------------------------------------------------------------
     // Identity + dispatch
@@ -38,7 +40,7 @@ public class EtherealArmorTests
     [Fact]
     public void EtherealArmor_Identity()
     {
-        var c = EtherealArmorFactory.Create(_alice);
+        var c = (Enchantment)_game.Game.CreateCard(_alice, "Ethereal Armor");
 
         c.Name.Should().Be("Ethereal Armor");
         c.ManaCost.Should().Be("{W}");
@@ -63,8 +65,8 @@ public class EtherealArmorTests
     [Fact]
     public void Static_Boost_CountsControllersEnchantments_IncludingSelf()
     {
-        var effects = new ContinuousEffectsService();
-        var armor = EtherealArmorFactory.Create(_alice, effects);
+        var effects = _game.Services.Effects;
+        var armor = (Enchantment)_game.Game.CreateCard(_alice, "Ethereal Armor");
         PlaceOnBattlefield(armor, _alice);
 
         var bear = NewCreatureOnBattlefield("Bear");
@@ -83,8 +85,7 @@ public class EtherealArmorTests
         // Wire ActiveEffects so the bystander's zone entry invalidates the
         // layer-system cache (as production does for battlefield permanents).
         pacifism.ActiveEffects = effects;
-        _alice.Zones.Battlefield.AddCard(pacifism);
-        pacifism.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, pacifism);
 
         chars = effects.Compute(bear);
         chars.Power.Should().Be(2 + 2, "+2/+2 from two enchantments");
@@ -94,8 +95,8 @@ public class EtherealArmorTests
     [Fact]
     public void Static_GrantsFirstStrike()
     {
-        var effects = new ContinuousEffectsService();
-        var armor = EtherealArmorFactory.Create(_alice, effects);
+        var effects = _game.Services.Effects;
+        var armor = (Enchantment)_game.Game.CreateCard(_alice, "Ethereal Armor");
         PlaceOnBattlefield(armor, _alice);
 
         var bear = NewCreatureOnBattlefield("Bear");
@@ -108,8 +109,8 @@ public class EtherealArmorTests
     [Fact]
     public void Static_Inert_WhileUnattached()
     {
-        var effects = new ContinuousEffectsService();
-        var armor = EtherealArmorFactory.Create(_alice, effects);
+        var effects = _game.Services.Effects;
+        var armor = (Enchantment)_game.Game.CreateCard(_alice, "Ethereal Armor");
         PlaceOnBattlefield(armor, _alice);
 
         var bear = NewCreatureOnBattlefield("Bear");
@@ -128,7 +129,7 @@ public class EtherealArmorTests
     [Fact]
     public void CountEnchantments_ReadsControllerBattlefield()
     {
-        var armor = EtherealArmorFactory.Create(_alice);
+        var armor = (Enchantment)_game.Game.CreateCard(_alice, "Ethereal Armor");
         PlaceOnBattlefield(armor, _alice);
 
         EtherealArmorFactory.CountEnchantments(armor).Should().Be(1,
@@ -138,8 +139,7 @@ public class EtherealArmorTests
             supertypes: null, subtypes: new[] { CardSubtype.Aura });
         pacifism.SetOwner(_alice);
         pacifism.SetController(_alice);
-        _alice.Zones.Battlefield.AddCard(pacifism);
-        pacifism.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, pacifism);
 
         EtherealArmorFactory.CountEnchantments(armor).Should().Be(2);
     }
@@ -151,7 +151,7 @@ public class EtherealArmorTests
     [Fact]
     public void BuildSpellDefinition_FiltersToCreatures()
     {
-        var armor = EtherealArmorFactory.Create(_alice);
+        var armor = (Enchantment)_game.Game.CreateCard(_alice, "Ethereal Armor");
 
         var bear = NewCreatureOnBattlefield("Bear");
         var land = new Land("Plains");
@@ -178,14 +178,12 @@ public class EtherealArmorTests
         var c = new Creature(name, "{1}{G}", 2, 2);
         c.SetOwner(_alice);
         c.SetController(_alice);
-        _alice.Zones.Battlefield.AddCard(c);
-        c.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, c);
         return c;
     }
 
-    private static void PlaceOnBattlefield(Enchantment armor, Player owner)
+    private void PlaceOnBattlefield(Enchantment armor, Player owner)
     {
-        owner.Zones.Battlefield.AddCard(armor);
-        armor.SetZone(ZoneType.Battlefield);
+        _game.Place(owner, armor);
     }
 }

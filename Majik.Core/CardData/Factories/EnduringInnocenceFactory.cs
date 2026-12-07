@@ -171,7 +171,7 @@ public static class EnduringInnocenceFactory
         // resolution so an unresolved trigger leaving the stack doesn't lock
         // the ability for the turn.
         // ----------------------------------------------------------------
-        var drawCondition = new EventTriggerCondition<CardMovedEvent>((e, _) =>
+        var drawCondition = BatchedTriggerCondition.On<CardMovedEvent>((e, _) =>
         {
             if (firedThisTurn) return false;
             if (e.ToZone != ZoneType.Battlefield) return false;

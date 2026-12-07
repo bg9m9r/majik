@@ -98,7 +98,7 @@ public static class InfernalGraspFactory
                     // biggest threat up the bot's ranker.
                     CandidateGatherer: ctx => ctx.AllPlayers
                         .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .OfType<Creature>()
+                        .Creatures()
                         .Cast<object>()
                         .ToList()),
             },
@@ -112,7 +112,7 @@ public static class InfernalGraspFactory
                         // CR 608.2e step 1 — Destroy target creature.
                         // CR 608.2b — resolution-time legality re-check; an
                         // illegal target makes this clause a no-op.
-                        if (resolved is Creature target && target.Zone == ZoneType.Battlefield)
+                        if (resolved is Permanent target && target.IsEffectivelyCreature() && target.Zone == ZoneType.Battlefield)
                         {
                             // CR 701.7 — Destroy. Indestructible (CR 702.12)
                             // and regeneration (CR 701.15) honoured via the

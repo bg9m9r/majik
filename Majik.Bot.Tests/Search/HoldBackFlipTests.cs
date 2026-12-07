@@ -7,6 +7,7 @@ using Majik.Core.Players;
 using Majik.Core.StateMachine;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Bot.Tests.Search;
 
@@ -119,28 +120,29 @@ public sealed class HoldBackFlipTests
 
     private static SimState BuildHoldBackRaceRoot(int baseSeed)
     {
-        var alice = new Player("Alice", 8);
-        var bob = new Player("Bob", 6);
+        var game = new TestGame(alice: new(Life: 8), bob: new(Life: 6));
+        var alice = game.Alice;
+        var bob = game.Bob;
 
         foreach (var n in new[] { "A", "B", "C", "D" })
         {
             var c = new Creature($"Squire{n}", "{W}", 1, 1);
             c.ChangeOwner(alice);
-            alice.Zones.Battlefield.AddCard(c);
+            game.Place(alice, c);
             c.ClearSummoningSickness();
         }
         var guard = new Creature("Guard", "{1}{W}", 1, 4);
         guard.ChangeOwner(alice);
-        alice.Zones.Battlefield.AddCard(guard);
+        game.Place(alice, guard);
         guard.ClearSummoningSickness();
 
         var killer = new Creature("Killer", "{2}{B}{B}", 4, 5);
         killer.ChangeOwner(bob);
-        bob.Zones.Battlefield.AddCard(killer);
+        game.Place(bob, killer);
         killer.ClearSummoningSickness();
         var cracker = new Creature("Cracker", "{1}{B}{B}", 3, 3);
         cracker.ChangeOwner(bob);
-        bob.Zones.Battlefield.AddCard(cracker);
+        game.Place(bob, cracker);
         cracker.ClearSummoningSickness();
 
         // Tapped out: no instant-speed interaction during Alice's root combat;
@@ -148,19 +150,19 @@ public sealed class HoldBackFlipTests
         for (var i = 0; i < 4; i++)
         {
             var m = (Permanent)Build("Mountain", bob);
-            bob.Zones.Battlefield.AddCard(m);
+            game.Place(bob, m);
             m.Tap();
         }
 
         // Real hidden zones only set the SIZES the sampler re-deals (4 + 8);
         // their contents are replaced in every seeded world.
         for (var i = 0; i < 4; i++)
-            bob.Zones.Hand.AddCard(Build("Mountain", bob));
+            game.Place(bob, Build("Mountain", bob), ZoneType.Hand);
         for (var i = 0; i < 8; i++)
-            bob.Zones.GetZone(ZoneType.Library).AddCard(Build("Mountain", bob));
+            game.Place(bob, Build("Mountain", bob), ZoneType.Library);
 
         foreach (var _ in Enumerable.Range(0, 12))
-            alice.Zones.GetZone(ZoneType.Library).AddCard(Build("Forest", alice));
+            game.Place(alice, Build("Forest", alice), ZoneType.Library);
 
         var root = SimState.Capture(
             new[] { alice, bob }, alice, 3, PhaseStateType.Combat, searchedSeat: alice);

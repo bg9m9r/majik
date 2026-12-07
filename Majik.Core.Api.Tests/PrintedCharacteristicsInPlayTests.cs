@@ -30,10 +30,6 @@ public sealed class PrintedCharacteristicsInPlayTests(ITestOutputHelper output)
     /// <summary>"card|aspect" → why it is tolerated.</summary>
     private static readonly IReadOnlyDictionary<string, string> Known = new Dictionary<string, string>(StringComparer.Ordinal)
     {
-        // TypeLineParser treats "Badger Mole" as one multi-word creature type
-        // with no enum value and drops it; whether CR 205.3m lists it as one
-        // type or as Badger and Mole is still to be checked against the rules text.
-        ["Badgermole Cub|subtypes"] = "Badger Mole: one type or two (CR 205.3m), unverified",
     };
 
     /// <summary>Keywords a permanent has on the battlefield, checked both ways.</summary>
@@ -87,9 +83,7 @@ public sealed class PrintedCharacteristicsInPlayTests(ITestOutputHelper output)
             var z = alice.Zones.GetZone(zone);
             if (z.GetCards().FirstOrDefault() is Permanent p)
             {
-                z.RemoveCard(p);
-                alice.Zones.Battlefield.AddCard(p);
-                p.SetZone(ZoneType.Battlefield);
+                facade.Place(alice, p, ZoneType.Battlefield);
                 Facades.AddOrUpdate(p, facade);
                 return p;
             }
@@ -123,7 +117,7 @@ public sealed class PrintedCharacteristicsInPlayTests(ITestOutputHelper output)
             var has = cc.Supertypes.Any(x => x.ToString() == s);
             if (printed != has) yield return ("supertype", printed ? $"not {s}" : $"is {s} but does not print it");
         }
-        foreach (var t in Types.Where(t => t != "Kindred"))
+        foreach (var t in Types)
         {
             var printed = frontWords.Contains(t);
             var has = cc.Types.Any(x => x.ToString() == t);

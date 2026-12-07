@@ -8,6 +8,7 @@ using Majik.Core.Events;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Primitives;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -207,7 +208,7 @@ public static class CollectiveBrutalityFactory
         Func<object, object> resolver,
         IPlayerAgent? agent,
         IEventBus? eventBus) =>
-        Effect.WithContext("Collective Brutality — opponent reveals hand; discard an instant/sorcery", rc =>
+        new Effect("Collective Brutality — opponent reveals hand; discard an instant/sorcery", async rc =>
         {
             if (p.Targets.Count <= ModeDiscard) return;
             var slot = p.Targets[ModeDiscard];
@@ -226,9 +227,9 @@ public static class CollectiveBrutalityFactory
             ICard? pick = null;
             if (agent != null)
             {
-                pick = agent
+                pick = await agent
                     .ChooseFromHandAsync(victim, eligible, BotIntent.HandHate)
-                    .GetAwaiter().GetResult();
+                    .ConfigureAwait(false);
                 if (pick == null
                     || pick.Zone != ZoneType.Hand
                     || !(pick.HasType(CardType.Instant) || pick.HasType(CardType.Sorcery))
@@ -261,7 +262,7 @@ public static class CollectiveBrutalityFactory
             if (slot.Count == 0) return;
 
             // CR 608.2b — target must still be a creature on the battlefield.
-            if (resolver(slot[0]) is not Creature target) return;
+            if (resolver(slot[0]) is not Permanent target || !target.IsEffectivelyCreature()) return;
             if (target.Zone != ZoneType.Battlefield) return;
             if (target.ActiveEffects == null) return;
 
@@ -289,7 +290,7 @@ public static class CollectiveBrutalityFactory
             // Thoughtseize's fizzle posture).
             if (resolver(slot[0]) is not Player victim) return;
 
-            victim.LoseLife(DrainAmount);   // CR 119.3
-            caster.GainLife(DrainAmount);   // CR 119.3
+            Fx.LoseLife(victim, DrainAmount);   // CR 119.3
+            Fx.GainLife(caster, DrainAmount);   // CR 119.3
         });
 }

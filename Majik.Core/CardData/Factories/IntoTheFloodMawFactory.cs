@@ -257,12 +257,8 @@ public static class IntoTheFloodMawFactory
                 Keywords: null,
                 Colors: new[] { ManaColor.Blue }),
             recipient,
-            zones: null);
-        // CR 701.59c — gift Fish enters tapped. Tokens default to
-        // untapped on ETB; flip it now so the recipient cannot use the
-        // creature on the cast-priority turn (matching the printed
-        // "tapped 1/1 blue Fish" phrasing).
-        if (!fish.IsTapped) fish.Tap();
+            zones: null,
+            entersTapped: true); // CR 110.5b — "a tapped 1/1 blue Fish"
         return fish;
     }
 

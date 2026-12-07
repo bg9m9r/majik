@@ -18,8 +18,7 @@ namespace Majik.Core.CardData.Factories;
 ///   "Choose one —
 ///     • Search your library for a card, put that card into your hand,
 ///       then shuffle.
-///     • Choose a card you own from outside the game, reveal it, and put
-///       it into your hand."
+///     • Put a card you own from outside the game into your hand."
 ///
 /// CR 700.2d — modal "Choose one —" spell with 2 modes (PickCount = 1).
 ///
@@ -71,7 +70,7 @@ public static class MastermindsAcquisitionFactory
     public static IReadOnlyList<string> Modes => new[]
     {
         "Search your library for a card, put that card into your hand, then shuffle.",
-        "Choose a card you own from outside the game, reveal it, and put it into your hand.",
+        "Put a card you own from outside the game into your hand.",
     };
 
     /// <summary>Construct Mastermind's Acquisition as a Sorcery owned by
@@ -164,6 +163,8 @@ public static class MastermindsAcquisitionFactory
         new WishTutorEffect(
             predicate: WishTutorEffect.Predicates.AnyCard,
             pileLabel: "a card you own from outside the game",
-            intent: BotIntent.Tutor)
+            intent: BotIntent.Tutor,
+            // The printed mode has no "you may" and no "reveal".
+            optional: false)
             .AsEffect(caster);
 }

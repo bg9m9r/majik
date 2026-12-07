@@ -91,6 +91,13 @@ public static class WorshipFactory
     /// </summary>
     public static Enchantment Create(Player owner) => Create(owner, replacements: null);
 
+    /// <summary>The real game's build (#4006): the replacement effects of this permanent's static abilities are held on the game's bus while it is on the battlefield (CR 611.3a, 614).</summary>
+    public static Enchantment Create(CardBuildContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        return ctx.ReplacementsWhileOnBattlefield(bus => Create(ctx.Owner, bus));
+    }
+
     /// <summary>
     /// Construct a Worship card with optional replacement-bus wiring.
     /// When <paramref name="replacements"/> is supplied, a
@@ -99,7 +106,7 @@ public static class WorshipFactory
     /// <see cref="DamageIntent"/> targeting Worship's controller while
     /// they control a creature.
     /// </summary>
-    public static Enchantment Create(Player owner, ReplacementBus? replacements)
+    internal static Enchantment Create(Player owner, ReplacementBus? replacements)
     {
         ArgumentNullException.ThrowIfNull(owner);
 
@@ -137,8 +144,10 @@ public static class WorshipFactory
 /// to <c>max(0, Life - 1)</c> — leaving the controller at exactly 1 life
 /// after the caller commits the damage.
 /// </summary>
-public sealed class WorshipDamageReplacement : IReplacementEffect<DamageIntent>
+public sealed class WorshipDamageReplacement : IReplacementEffect<DamageIntent>, IReplacementSource
 {
+    Majik.Core.Cards.ICard? IReplacementSource.Source => _source;
+
     private readonly Enchantment _source;
 
     public WorshipDamageReplacement(Enchantment source)
@@ -168,7 +177,7 @@ public sealed class WorshipDamageReplacement : IReplacementEffect<DamageIntent>
         // protection, lethal damage resolves normally (the famous Worship
         // play pattern — remove the creature first, then swing for game).
         var hasCreature = controller.Zones.Battlefield.GetCards()
-            .OfType<Creature>()
+            .Creatures()
             .Any();
         if (!hasCreature) return false;
 

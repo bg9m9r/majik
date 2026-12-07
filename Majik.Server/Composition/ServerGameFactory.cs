@@ -59,7 +59,9 @@ public sealed class ServerGameFactory
         Func<Majik.Core.Api.BotReplay.BotDecisionRecord, Task>? botDecisionRecorder = null,
         Action<Exception>? onBotRecordingDegraded = null)
     {
-        var facade = _registry.Create(aliceName, bobName, aliceDeck, bobDeck, _cardRepo);
+        var facade = _registry.Create(new Majik.Core.Game.GameSetup(
+            [new Majik.Core.Game.SeatSetup(aliceName, aliceDeck), new Majik.Core.Game.SeatSetup(bobName, bobDeck)],
+            _cardRepo, new Majik.Core.Game.GameOptions()));
         if (botSeatArchetype != null)
         {
             InstallBotAgent(
@@ -174,7 +176,7 @@ public sealed class ServerGameFactory
         var botCfg = BuildBotConfig(botSeatArchetype, effectiveSink);
 
         Majik.Core.Players.Agents.IPlayerAgent agent =
-            Majik.Bot.BotSeat.Create(facade.Bob, botCfg, onBotThinking);
+            Majik.Bot.BotSeat.Create(facade.Seats[1], botCfg, onBotThinking);
 
         if (botDecisionRecorder != null)
         {
@@ -194,7 +196,7 @@ public sealed class ServerGameFactory
                 botReplayScript, continuation: agent);
         }
 
-        facade.ReplaceBobAgent(agent);
+        facade.ReplaceAgent(facade.Seats[1].Id, agent);
     }
 
     /// <summary>

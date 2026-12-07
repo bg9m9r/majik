@@ -44,9 +44,11 @@ namespace Majik.Core.CardData.Factories;
 /// this turn?" (controller-scoped revolt, CR 702.104a) whereas Cackling Slasher
 /// asks the unscoped "did ANY creature die this turn?" (CR 700.4).
 ///
-/// The predicate is null-safe: when no <see cref="TurnState"/> is wired (shape /
-/// dispatcher tests, or the single-arg overload), the gate is treated as false
-/// and the creature enters vanilla.
+/// ## Entry points
+/// - <see cref="Create(CardBuildContext)"/> — what a game builds: the
+///   replacement reads the game's <see cref="GameServices.TurnState"/>.
+/// - <see cref="Create(Player)"/> — the shape and Deathtouch; "a creature died
+///   this turn" needs a game.
 /// </summary>
 [CardName("Cackling Slasher")]
 public static class CacklingSlasherFactory
@@ -60,30 +62,28 @@ public static class CacklingSlasherFactory
     private static readonly CardDefinition Definition =
         CardDefinitionLoader.FromEmbeddedResource("cackling-slasher");
 
-    /// <summary>
-    /// Construct Cackling Slasher with card identity + Deathtouch only — no
-    /// enters-with-counter replacement registered (the gate is always false on
-    /// this path). Suitable for shape / dispatcher tests.
-    /// </summary>
-    public static Creature Create(Player owner) =>
-        Create(owner, replacements: null, turnStateResolver: null);
+    /// <summary>Cackling Slasher as a game builds it.</summary>
+    public static Creature Create(CardBuildContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        var services = ctx.Services;
 
-    /// <summary>
-    /// Construct Cackling Slasher with optional runtime wiring.
-    /// </summary>
-    /// <param name="owner">Card owner / initial controller.</param>
-    /// <param name="replacements">When supplied (together with a non-null
-    /// <paramref name="turnStateResolver"/>), an
-    /// <see cref="EntersWithCountersReplacement"/> is registered so the creature
-    /// enters with one +1/+1 counter when a creature died this turn at ETB.</param>
-    /// <param name="turnStateResolver">Callback returning the live
-    /// <see cref="TurnState"/> evaluated as the creature would enter. When the
-    /// callback is null or returns null, the gate is treated as false and the
-    /// creature enters vanilla (CR 614.1d — condition not met at entry).</param>
-    public static Creature Create(
-        Player owner,
-        ReplacementBus? replacements,
-        Func<TurnState?>? turnStateResolver)
+        // CR 614.1c — how the creature itself enters, so registered for the
+        // game. The count is read as it would enter: one counter if ANY
+        // creature died this turn (CR 700.4).
+        return ctx.ReplacementsForTheGame(replacements =>
+        {
+            var card = Create(ctx.Owner);
+            replacements.Register<ZoneMoveIntent>(new EntersWithCountersReplacement(
+                card,
+                CounterType.PlusOnePlusOne,
+                () => services.TurnState.CreaturesDiedThisTurn > 0 ? DeathCounterAmount : 0));
+            return card;
+        });
+    }
+
+    /// <summary>The printed shape and Deathtouch, with no game to enter.</summary>
+    public static Creature Create(Player owner)
     {
         ArgumentNullException.ThrowIfNull(owner);
 
@@ -94,31 +94,6 @@ public static class CacklingSlasherFactory
         // CR 702.2 — Deathtouch marker. CombatAbilities.HasDeathtouch consumes
         // this for lethal-damage determination.
         card.AddAbility(new KeywordAbility("Deathtouch", card, owner));
-
-        // CR 614.1d + CR 700.4 — conditional enters-with-counter. Only wired
-        // when both a replacement bus and a turn-state resolver are supplied;
-        // the dynamic count is evaluated at the moment the creature would enter
-        // and yields one counter iff ANY creature died this turn.
-        if (replacements != null && turnStateResolver != null)
-        {
-            replacements.Register<ZoneMoveIntent>(
-                new EntersWithCountersReplacement(
-                    card,
-                    CounterType.PlusOnePlusOne,
-                    () => CreatureDiedThisTurn(turnStateResolver) ? DeathCounterAmount : 0));
-        }
-
         return card;
-    }
-
-    /// <summary>
-    /// CR 700.4 — true when at least one creature died this turn (any creature,
-    /// any controller). Null-safe: when no <see cref="TurnState"/> is wired the
-    /// gate is false.
-    /// </summary>
-    private static bool CreatureDiedThisTurn(Func<TurnState?> turnStateResolver)
-    {
-        var turnState = turnStateResolver();
-        return turnState != null && turnState.CreaturesDiedThisTurn > 0;
     }
 }

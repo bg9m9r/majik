@@ -10,6 +10,7 @@ using Majik.Core.Events;
 using Majik.Core.Keywords;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Services;
 using Majik.Core.StateMachine;
 using Majik.Core.Zones;
 
@@ -211,7 +212,8 @@ public static class IntiSeneschalOfTheSunFactory
             effects: new IEffect[] { attackEffect },
             // CR 113.6 — Inti's attack trigger functions only from the
             // battlefield.
-            activeZones: new[] { ZoneType.Battlefield });
+            activeZones: new[] { ZoneType.Battlefield },
+            optionalPrompt: new OptionalTriggerPrompt("Inti, Seneschal of the Sun: discard a card?", BotIntent.None));
 
         card.AddAbility(attackTrigger);
         triggers?.RegisterTriggeredAbility(attackTrigger);
@@ -273,7 +275,7 @@ public static class IntiSeneschalOfTheSunFactory
 
                         // CR 122.1 — put a +1/+1 counter. Buffs P/T through
                         // layer 7c when the target has a layers service bound.
-                        target.Counters.Add(CounterType.PlusOnePlusOne);
+                        CountersService.Add(target, CounterType.PlusOnePlusOne);
 
                         // CR 702.19 / 514.2 — gains trample until end of turn.
                         var layers = target.ActiveEffects ?? effects;
@@ -325,7 +327,7 @@ public static class IntiSeneschalOfTheSunFactory
         IEventBus? eventBus,
         TriggerManager? triggers)
     {
-        var condition = new EventTriggerCondition<CardMovedEvent>((e, _) =>
+        var condition = BatchedTriggerCondition.On<CardMovedEvent>((e, _) =>
         {
             // Discards funnel through Hand → Graveyard CardMovedEvents (see
             // Containment Construct / Necropotence). "You discard" — gate to
@@ -333,7 +335,7 @@ public static class IntiSeneschalOfTheSunFactory
             // is the discarder.
             if (e.FromZone != ZoneType.Hand) return false;
             if (e.ToZone != ZoneType.Graveyard) return false;
-            if (!ReferenceEquals(e.Card.Owner, card.Controller ?? owner)) return false;
+            if (!ReferenceEquals(e.ArrivedCard.Owner, card.Controller ?? owner)) return false;
             return true;
         });
 

@@ -110,9 +110,10 @@ public static class PriorityKinds
         // costs other than mana can be paid (the discard / exile cost checks
         // the zone); the mana is paid as for any activation (ActivationMana).
         hasActivatedAbility = hasActivatedAbility
-            || ctx.Self.Zones.Hand.GetCards().Concat(ctx.Self.Zones.Graveyard.GetCards()).Any(c =>
+            || ctx.Self.Zones.Hand.GetCards().Concat(ctx.Self.Zones.Graveyard.GetCards())
+                .Concat(ctx.Self.Zones.Command.GetCards()).Any(c =>
                 c.Abilities.OfType<IActivatedAbility>()
-                    .Where(a => a is not IManaAbility && ActivationZone.Of(a) == c.Zone)
+                    .Where(a => a is not IManaAbility && ActivationZone.WorksFrom(a, c.Zone))
                     .Any(a => Majik.Core.Costs.ActivationMana.NonMana(a.Costs).All(cost => cost.CanPay(ctx.Self))));
         if (hasActivatedAbility)
         {
@@ -168,14 +169,8 @@ public static class PriorityKinds
         if (!tapsSelf) return true; // no self-tap requirement — usable.
 
         if (source is Majik.Core.Cards.Permanent p && p.IsTapped) return false;
-        if (source is Majik.Core.Cards.Creature cr
-            && cr.HasSummoningSickness
-            && !cr.Abilities.OfType<KeywordAbility>().Any(k =>
-                string.Equals(k.Keyword, "Haste", StringComparison.OrdinalIgnoreCase)))
-        {
-            return false;
-        }
-        return true;
+        // CR 302.6 — the engine's one summoning-sickness gate.
+        return SummoningSicknessTapGate.CanTapForAbility(source);
     }
 
     /// <summary>Card is castable at instant speed: Instant card type, or

@@ -5,6 +5,7 @@ using Majik.Core.Players;
 using Majik.Core.Zones;
 using Majik.Core.Events;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Bot.Tests.FullGameGate;
 
@@ -84,10 +85,11 @@ public class FullGameGateRunnerTests
         // pairs with whatever zone it went to next, which depends on the game
         // path (Battlefield, Graveyard, Exile, Library, Hand), so the other
         // zone is not part of the signature: one bug, one key.
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
+        var game = new TestGame();
+        var alice = game.Alice;
+        var bob = game.Bob;
         var opal = new Artifact("Mox Opal", "{0}");
-        alice.Zones.Battlefield.AddCard(opal);
+        game.Place(alice, opal);
         bob.Zones.Stack.AddCard(opal);
 
         var dup = ZoneIntegrity.FindDuplicates(new[] { alice, bob }).Should().ContainSingle().Subject;

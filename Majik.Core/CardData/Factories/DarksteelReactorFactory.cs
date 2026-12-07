@@ -1,8 +1,10 @@
 using Majik.Core.Abilities;
+using Majik.Core.Players.Agents;
 using Majik.Core.Cards;
 using Majik.Core.Counters;
 using Majik.Core.Events;
 using Majik.Core.Players;
+using Majik.Core.Services;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -156,7 +158,7 @@ public static class DarksteelReactorFactory
                 // CR 122.1 — direct placement. Charge counters aren't
                 // currently modified by any registered replacement effect
                 // (Hardened Scales / Doubling Season are +1/+1 specific).
-                reactor.Counters.Add(CounterType.Charge);
+                CountersService.Add(reactor, CounterType.Charge);
 
                 // CR 104.2a — winning the game maps to "every opponent
                 // loses". GameDriver's alive-count gate then declares the
@@ -183,7 +185,8 @@ public static class DarksteelReactorFactory
             condition: Triggers.OnStepBegin(
                 owner, Majik.Core.StateMachine.StepStateType.Upkeep),
             effects: new IEffect[] { upkeepEffect },
-            activeZones: new[] { ZoneType.Battlefield });
+            activeZones: new[] { ZoneType.Battlefield },
+            optionalPrompt: new OptionalTriggerPrompt("Darksteel Reactor: put a charge counter on it?", BotIntent.None));
 
         reactor.AddAbility(upkeepTrigger);
         triggers?.RegisterTriggeredAbility(upkeepTrigger);

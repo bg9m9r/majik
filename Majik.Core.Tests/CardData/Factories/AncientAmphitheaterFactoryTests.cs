@@ -23,7 +23,7 @@ namespace Majik.Core.Tests.CardData.Factories;
 /// - Two mana abilities producing {R} and {W} respectively (CR 605.1).
 /// - No activated / triggered abilities beyond mana.
 /// - ETB-tapped predicate via <see cref="ConditionalEntersTappedReplacement"/>
-///   (CR 614.1c), auto-reveal model: empty hand -> tapped; a Giant card in
+///   (CR 614.1c), reveal asked of the controller (#4006 review), so: empty hand -> tapped; a Giant card in
 ///   hand -> untapped; a non-Giant card in hand -> tapped; opponent's hand
 ///   doesn't count; self excluded from the hand search.
 /// - Dispatcher routing through <see cref="NamedCardFactory"/>.
@@ -72,47 +72,47 @@ public class AncientAmphitheaterFactoryTests
     // -----------------------------------------------------------------------
 
     [Fact]
-    public void AncientAmphitheater_EntersTapped_WhenHandHasNoGiant()
+    public async Task AncientAmphitheater_EntersTapped_WhenHandHasNoGiant()
     {
         var bus = new ReplacementBus();
         var land = AncientAmphitheaterFactory.Create(_alice, replacements: bus);
 
-        var after = ApplyEtb(bus, land, _alice);
+        var after = await ApplyEtbAsync(bus, land, _alice, reveal: true);
 
         after.EntersTapped.Should().BeTrue(
             "no Giant card in hand to reveal");
     }
 
     [Fact]
-    public void AncientAmphitheater_EntersUntapped_WhenHandHasGiant()
+    public async Task AncientAmphitheater_EntersUntapped_WhenHandHasGiant()
     {
         // Primeval Titan is a Creature — Giant, so it satisfies "a Giant card".
         var bus = new ReplacementBus();
         SeedHand("Primeval Titan", _alice);
         var land = AncientAmphitheaterFactory.Create(_alice, replacements: bus);
 
-        var after = ApplyEtb(bus, land, _alice);
+        var after = await ApplyEtbAsync(bus, land, _alice, reveal: true);
 
         after.EntersTapped.Should().BeFalse(
             "a Giant card in hand can be revealed -> untapped");
     }
 
     [Fact]
-    public void AncientAmphitheater_EntersTapped_WhenHandHasOnlyNonGiant()
+    public async Task AncientAmphitheater_EntersTapped_WhenHandHasOnlyNonGiant()
     {
         // A Plains is not a Giant card, so nothing is revealable -> tapped.
         var bus = new ReplacementBus();
         SeedHand("Plains", _alice);
         var land = AncientAmphitheaterFactory.Create(_alice, replacements: bus);
 
-        var after = ApplyEtb(bus, land, _alice);
+        var after = await ApplyEtbAsync(bus, land, _alice, reveal: true);
 
         after.EntersTapped.Should().BeTrue(
             "a Plains is not a Giant card");
     }
 
     [Fact]
-    public void AncientAmphitheater_EntersTapped_WhenOnlyOpponentHasGiant()
+    public async Task AncientAmphitheater_EntersTapped_WhenOnlyOpponentHasGiant()
     {
         // "from your hand" — opponent's hand doesn't satisfy the predicate.
         var bus = new ReplacementBus();
@@ -120,14 +120,14 @@ public class AncientAmphitheaterFactoryTests
         SeedHand("Primeval Titan", bob);
 
         var land = AncientAmphitheaterFactory.Create(_alice, replacements: bus);
-        var after = ApplyEtb(bus, land, _alice);
+        var after = await ApplyEtbAsync(bus, land, _alice, reveal: true);
 
         after.EntersTapped.Should().BeTrue(
             "only the controller's own hand can be revealed");
     }
 
     [Fact]
-    public void AncientAmphitheater_PredicateExcludesSelf()
+    public async Task AncientAmphitheater_PredicateExcludesSelf()
     {
         // On a normal play the entering land is in hand at predicate time. It
         // is not a Giant card and is excluded by reference, so an otherwise-
@@ -137,10 +137,36 @@ public class AncientAmphitheaterFactoryTests
         _alice.Zones.Hand.AddCard(land);
         land.SetZone(ZoneType.Hand);
 
-        var after = ApplyEtb(bus, land, _alice);
+        var after = await ApplyEtbAsync(bus, land, _alice, reveal: true);
 
         after.EntersTapped.Should().BeTrue(
             "the land itself isn't a Giant card and can't reveal itself");
+    }
+
+    [Fact]
+    public async Task AncientAmphitheater_EntersTapped_WhenHandHasGiant_ButTheRevealIsDeclined()
+    {
+        // CR 614.10: "you may reveal" is the player's choice, not the engine's.
+        var bus = new ReplacementBus();
+        SeedHand("Primeval Titan", _alice);
+        var land = AncientAmphitheaterFactory.Create(_alice, replacements: bus);
+
+        var after = await ApplyEtbAsync(bus, land, _alice, reveal: false);
+
+        after.EntersTapped.Should().BeTrue("the player declined to reveal");
+    }
+
+    [Fact]
+    public async Task AncientAmphitheater_ARevealCountsOnlyForTheEntryItWasMadeFor()
+    {
+        // CR 400.7: entering again is a new object; last entry's reveal does not carry over.
+        var bus = new ReplacementBus();
+        SeedHand("Primeval Titan", _alice);
+        var land = AncientAmphitheaterFactory.Create(_alice, replacements: bus);
+
+        (await ApplyEtbAsync(bus, land, _alice, reveal: true)).EntersTapped.Should().BeFalse();
+        (await ApplyEtbAsync(bus, land, _alice, reveal: false)).EntersTapped.Should().BeTrue(
+            "the second entry was not revealed for");
     }
 
     // -----------------------------------------------------------------------
@@ -150,7 +176,7 @@ public class AncientAmphitheaterFactoryTests
     [Fact]
     public void AncientAmphitheater_Create_ThrowsOnNullOwner()
     {
-        var act = () => AncientAmphitheaterFactory.Create(null!);
+        var act = () => AncientAmphitheaterFactory.Create((Player)null!);
         act.Should().Throw<ArgumentNullException>();
     }
 
@@ -165,15 +191,21 @@ public class AncientAmphitheaterFactoryTests
         card.SetZone(ZoneType.Hand);
     }
 
-    private static ZoneMoveIntent ApplyEtb(ReplacementBus bus, Land land, Player controller)
+    /// <summary>The land enters from hand through the async path a real game
+    /// takes; the controller's seat answers the reveal with
+    /// <paramref name="reveal"/> if it is asked.</summary>
+    private static async Task<ZoneMoveIntent> ApplyEtbAsync(ReplacementBus bus, Land land, Player controller, bool reveal)
     {
+        var agent = new Majik.Core.Players.Agents.ScriptedAgent();
+        agent.QueueYesNo(reveal);
+        var ctx = ResolutionContext.For(controller, agent, game: null, chosenTargets: null);
         var intent = new ZoneMoveIntent(
             Card: land,
             FromZone: ZoneType.Hand,
             ToZone: ZoneType.Battlefield,
             Controller: controller);
 
-        var after = bus.Apply(intent);
+        var after = await bus.ApplyAsync(intent, ctx);
         after.Should().NotBeNull();
         return after!;
     }

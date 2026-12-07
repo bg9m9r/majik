@@ -138,10 +138,10 @@ public static class PashalikMonsFactory
         {
             if (e.FromZone != ZoneType.Battlefield) return false;
             if (e.ToZone != ZoneType.Graveyard) return false;
-            if (!e.Card.HasSubtype(CardSubtype.Goblin)) return false;
+            if (!e.LkiHasSubtype(CardSubtype.Goblin)) return false;
             // CR 109.5 — "you control": only Goblins the controller controls.
             // LKI controller is read off the moved card (v1 — see gap note).
-            return ReferenceEquals(e.Card.Controller, card.Controller ?? owner);
+            return ReferenceEquals(e.DepartedCard.Controller, card.Controller ?? owner);
         });
 
         var pingEffect = new Effect(

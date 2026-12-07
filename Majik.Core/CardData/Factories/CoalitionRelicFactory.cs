@@ -4,6 +4,7 @@ using Majik.Core.Cards;
 using Majik.Core.Costs;
 using Majik.Core.Counters;
 using Majik.Core.Players;
+using Majik.Core.Services;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 
@@ -140,7 +141,7 @@ public static class CoalitionRelicFactory
             () =>
             {
                 if (relic.Zone != ZoneType.Battlefield) return;
-                relic.Counters.Add(CounterType.Charge, 1);
+                CountersService.Add(relic, CounterType.Charge, 1);
             });
 
         relic.AddAbility(new ActivatedAbility(
@@ -166,7 +167,7 @@ public static class CoalitionRelicFactory
                 var removed = relic.Counters.Count(CounterType.Charge);
                 if (removed <= 0) return; // nothing banked → no mana (CR 106.6).
 
-                relic.Counters.Remove(CounterType.Charge, removed);
+                CountersService.Remove(relic, CounterType.Charge, removed);
 
                 var color = (colorSelector?.Invoke(controller)) ?? ManaColor.Green;
                 controller.AddManaToPool(ManaForColor(color, removed));

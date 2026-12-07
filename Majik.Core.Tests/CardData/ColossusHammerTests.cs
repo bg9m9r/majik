@@ -11,6 +11,7 @@ using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
 using Creature = Majik.Core.Cards.Creature;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -27,7 +28,8 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class ColossusHammerTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     // -----------------------------------------------------------------------
     // Identity + dispatch
@@ -36,7 +38,7 @@ public class ColossusHammerTests
     [Fact]
     public void ColossusHammer_Identity()
     {
-        var c = ColossusHammerFactory.Create(_alice);
+        var c = (Artifact)_game.Game.CreateCard(_alice, "Colossus Hammer");
 
         c.Name.Should().Be("Colossus Hammer");
         c.HasType(CardType.Artifact).Should().BeTrue();
@@ -63,7 +65,7 @@ public class ColossusHammerTests
     [Fact]
     public void ColossusHammer_EquipAbility_HasGenericEightCost()
     {
-        var c = ColossusHammerFactory.Create(_alice);
+        var c = (Artifact)_game.Game.CreateCard(_alice, "Colossus Hammer");
 
         var ability = c.Abilities.OfType<ActivatedAbility>().Single();
         var mana = ability.Costs.OfType<ManaCostCost>().Single();
@@ -79,16 +81,16 @@ public class ColossusHammerTests
     [Fact]
     public void ColossusHammer_Equipped_Bear_Becomes_12_2()
     {
-        var svc = new ContinuousEffectsService();
+        var svc = _game.Services.Effects;
         var bear = new Creature("Bear", "1G", 2, 2)
         {
             Owner = _alice,
             Controller = _alice,
-            Zone = ZoneType.Battlefield,
             ActiveEffects = svc,
         };
-        var hammer = ColossusHammerFactory.Create(_alice, svc);
-        hammer.Zone = ZoneType.Battlefield;
+        _game.Place(_alice, bear);
+        var hammer = (Artifact)_game.Game.CreateCard(_alice, "Colossus Hammer");
+        _game.Place(_alice, hammer);
 
         hammer.AttachTo(bear);
 
@@ -99,22 +101,22 @@ public class ColossusHammerTests
     [Fact]
     public void ColossusHammer_StripsFlying_FromEquippedCreature()
     {
-        var svc = new ContinuousEffectsService();
+        var svc = _game.Services.Effects;
         var drake = new Creature("Drake", "2U", 2, 2)
         {
             Owner = _alice,
             Controller = _alice,
-            Zone = ZoneType.Battlefield,
             ActiveEffects = svc,
         };
+        _game.Place(_alice, drake);
         drake.AddAbility(new KeywordAbility("Flying", drake, _alice));
 
         // Sanity: drake starts with Flying.
         CombatAbilities.HasFlying(drake).Should().BeTrue(
             "drake's printed keyword set includes Flying");
 
-        var hammer = ColossusHammerFactory.Create(_alice, svc);
-        hammer.Zone = ZoneType.Battlefield;
+        var hammer = (Artifact)_game.Game.CreateCard(_alice, "Colossus Hammer");
+        _game.Place(_alice, hammer);
         hammer.AttachTo(drake);
 
         CombatAbilities.HasFlying(drake).Should().BeFalse(
@@ -125,18 +127,18 @@ public class ColossusHammerTests
     [Fact]
     public void ColossusHammer_Detach_RestoresPT_AndFlying()
     {
-        var svc = new ContinuousEffectsService();
+        var svc = _game.Services.Effects;
         var drake = new Creature("Drake", "2U", 2, 2)
         {
             Owner = _alice,
             Controller = _alice,
-            Zone = ZoneType.Battlefield,
             ActiveEffects = svc,
         };
+        _game.Place(_alice, drake);
         drake.AddAbility(new KeywordAbility("Flying", drake, _alice));
 
-        var hammer = ColossusHammerFactory.Create(_alice, svc);
-        hammer.Zone = ZoneType.Battlefield;
+        var hammer = (Artifact)_game.Game.CreateCard(_alice, "Colossus Hammer");
+        _game.Place(_alice, hammer);
         hammer.AttachTo(drake);
 
         // While attached: 12/2 + no flying.
@@ -156,16 +158,16 @@ public class ColossusHammerTests
     [Fact]
     public void ColossusHammer_Unattached_DoesNothing()
     {
-        var svc = new ContinuousEffectsService();
+        var svc = _game.Services.Effects;
         var bear = new Creature("Bear", "1G", 2, 2)
         {
             Owner = _alice,
             Controller = _alice,
-            Zone = ZoneType.Battlefield,
             ActiveEffects = svc,
         };
-        var hammer = ColossusHammerFactory.Create(_alice, svc);
-        hammer.Zone = ZoneType.Battlefield;
+        _game.Place(_alice, bear);
+        var hammer = (Artifact)_game.Game.CreateCard(_alice, "Colossus Hammer");
+        _game.Place(_alice, hammer);
         // intentionally not equipped
 
         bear.GetPower().Should().Be(2,

@@ -1,5 +1,6 @@
 using FluentAssertions;
 using Majik.Core.CardData;
+using Majik.Core.Rules;
 using Majik.Server.Decks;
 using Xunit;
 
@@ -32,6 +33,7 @@ public class DeckValidationServiceTests
         {
             Cards[name] = new CardEntity
             {
+                Legalities = new Dictionary<string, string> { ["modern"] = "legal" },
                 Name = name,
                 ScryfallId = Guid.NewGuid().ToString(),
                 ManaCost = "",
@@ -67,6 +69,42 @@ public class DeckValidationServiceTests
         r.Add("Grizzly Bears", "Creature — Bear");
         r.Add("Hill Giant", "Creature — Giant");
         return r;
+    }
+
+    /// <summary>#4156 — a card the game refuses as built (Utopia Sprawl, an
+    /// Aura, #4191), though its name is implemented, makes the deck invalid,
+    /// with the game's reason.</summary>
+    [Fact]
+    public void Validate_ACardTheGameRefuses_IsAnError_WithTheReason()
+    {
+        var repo = new EmbeddedCardRepository();
+        repo.IsImplemented("Utopia Sprawl").Should().BeTrue("the name-level flag cannot see the Aura rule");
+        var deck = DeckOf(new List<DeckCardEntry>
+        {
+            new() { Name = "Forest", Count = 56 },
+            new() { Name = "Utopia Sprawl", Count = 4 },
+        });
+
+        var result = new DeckValidationService(repo).Validate(deck);
+
+        result.IsValid.Should().BeFalse();
+        result.Errors.Should().ContainSingle(e => e.StartsWith("not playable: Utopia Sprawl", StringComparison.Ordinal) && e.Contains("#4191"));
+    }
+
+    /// <summary>#4677 — the server checks a deck against a format's legality,
+    /// Modern unless it is told another.</summary>
+    [Fact]
+    public void Validate_ACardBannedInModern_IsRefusedThere_AndAcceptedInLegacy()
+    {
+        var deck = DeckOf(new List<DeckCardEntry>
+        {
+            new() { Name = "Forest", Count = 56 },
+            new() { Name = "Malevolent Rumble", Count = 4 },
+        });
+        var svc = new DeckValidationService(new EmbeddedCardRepository());
+
+        svc.Validate(deck).Errors.Should().Equal("Malevolent Rumble: banned in Modern");
+        svc.Validate(deck, GameFormat.Legacy).IsValid.Should().BeTrue();
     }
 
     [Fact]

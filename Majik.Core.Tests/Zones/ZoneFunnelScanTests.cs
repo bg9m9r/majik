@@ -12,18 +12,19 @@ namespace Majik.Core.Tests.Zones;
 /// count drops must lower its entry, so the list cannot go stale.
 /// <list type="bullet">
 ///   <item><c>set-before-add</c> / <c>set-after-add</c>: a card's zone set by
-///   hand next to its add to a graveyard, exile or battlefield. The funnel
+///   hand next to its add to a graveyard, exile, battlefield or library. The funnel
 ///   makes both harmless (the set is not a zone change), but they are dead
 ///   code that reads as if it moved the card: write the add alone. The
 ///   existing ones go in one mechanical sweep.</item>
-///   <item><c>set-unpaired</c>: a card's zone set to a graveyard, exile or
-///   battlefield with no add of that card next to it. In a live game that set
+///   <item><c>set-unpaired</c>: a card's zone set to a graveyard, exile,
+///   battlefield or library with no add of that card next to it. In a live game that set
 ///   is not a zone change, so a card in no list keeps its old zone: it must be
 ///   a zone-service move or commit (the face-down stash and flip were two,
 ///   CR 708.8). Listed are sets through another name for an added card and
 ///   branches that run with no zone service, where the set still applies.</item>
-///   <item><c>hand-add</c> / <c>library-add</c>: a direct add to a hand or a
-///   library, not yet funnelled (#3932, #3933).</item>
+///   <item><c>hand-add</c>: a direct add to a hand, not yet funnelled
+///   (#3932). Library adds are funnelled (#3933): the <c>library-add</c>
+///   entries are gone and none may come back as a set beside the add.</item>
 /// </list>
 /// Only the zone service may mark a card as being committed
 /// (<c>BeginCommit</c>): anywhere else it would hide a move.
@@ -31,12 +32,12 @@ namespace Majik.Core.Tests.Zones;
 /// </summary>
 public sealed class ZoneFunnelScanTests
 {
-    private static readonly string[] Funnelled = { "Graveyard", "Exile", "Battlefield" };
+    private static readonly string[] Funnelled = { "Graveyard", "Exile", "Battlefield", "Library" };
 
     private static readonly Regex Add = new(
         @"(?:\.(?<zone>Graveyard|Exile|Battlefield|Hand|Library)|GetZone\(ZoneType\.(?<zone>Graveyard|Exile|Battlefield|Hand|Library)\))\s*\.\s*(?:AddCard\((?<card>[\w.]+)\)|InsertCardAt\([^,]+,\s*(?<card>[\w.]+)\))");
 
-    private static readonly Regex FunnelledSet = new(@"\bSetZone\(ZoneType\.(?:Graveyard|Exile|Battlefield)\)");
+    private static readonly Regex FunnelledSet = new(@"\bSetZone\(ZoneType\.(?:Graveyard|Exile|Battlefield|Library)\)");
 
     [Fact]
     public void NoNewSiteGoesAroundTheZoneFunnel()
@@ -59,7 +60,7 @@ public sealed class ZoneFunnelScanTests
             .Select(kv => $"{kv.Key.Kind} {kv.Key.File} ({kv.Value})").ToList();
         unlisted.Should().BeEmpty(
             "a move goes through the zone funnel: add the card to its new zone and set no zone by hand; " +
-            "hand and library adds are funnelled next (#3932, #3933)");
+            "hand adds are funnelled next (#3932)");
         var stale = listed.Where(kv => found.GetValueOrDefault(kv.Key) < kv.Value)
             .Select(kv => $"{kv.Key.Kind} {kv.Key.File} ({found.GetValueOrDefault(kv.Key)} of {kv.Value})").ToList();
         stale.Should().BeEmpty("a listed site is gone: lower or remove its entry");
@@ -147,7 +148,7 @@ public sealed class ZoneFunnelScanTests
                     var card = m.Groups["card"].Value;
                     if (!Funnelled.Contains(zone))
                     {
-                        Count(zone == "Hand" ? "hand-add" : "library-add", rel);
+                        Count("hand-add", rel);
                         continue;
                     }
                     var set = new Regex(@"(?<![\w.])" + Regex.Escape(card) + @"\s*\.\s*SetZone\(ZoneType\." + zone + @"\)");

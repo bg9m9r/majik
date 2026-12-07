@@ -131,7 +131,7 @@ public class CombatManager
             // Tap attacker (unless has vigilance) (Rule 508.1k)
             if (!hasVigilance)
             {
-                declaration.Creature.Tap();
+                Majik.Core.Primitives.Fx.Tap(declaration.Creature, declaration.Creature.Controller);
             }
         }
 
@@ -187,12 +187,8 @@ public class CombatManager
             return null;
         }
 
-        // CR 508.3 — the creature enters combat tapped. Guard the Tap() call
-        // because Permanent.Tap throws if already tapped.
-        if (!creature.IsTapped)
-        {
-            creature.Tap();
-        }
+        // CR 508.4 / 110.5b — it enters tapped and attacking: a status, not a tap.
+        Majik.Core.Services.ZoneService.GiveEntryTappedStatus(creature);
 
         // CR 508.4 — attacking the chosen defender. When a planeswalker is
         // specified the token bands against it (it must belong to the combat's
@@ -312,7 +308,7 @@ public class CombatManager
         var blocks = declarationList.Select(d => (d.Creature, d.Attacker)).ToList();
         var availableBlockers = defendingPlayer.Zones.Battlefield
             .GetCards()
-            .OfType<Creature>()
+            .Creatures()
             .ToList();
         if (!_validator.IsValidBlockDeclaration(
                 blocks, defendingPlayer, _currentCombat.Attackers, availableBlockers))
@@ -345,7 +341,7 @@ public class CombatManager
     /// <summary>
     /// Assign combat damage (Rule 510: Combat Damage step).
     /// </summary>
-    public void AssignCombatDamage()
+    public async Task AssignCombatDamageAsync()
     {
         if (_currentCombat == null)
         {
@@ -360,23 +356,24 @@ public class CombatManager
         if (_damageAssigner.HasFirstStrikeDamage(_currentCombat))
         {
             _damageAssigner.AssignAndResolve(_currentCombat, isFirstStrike: true);
-            RunSbaForCombat(_currentCombat);
+            await RunSbaForCombatAsync(_currentCombat).ConfigureAwait(false);
             _damageAssigner.Reset(_currentCombat);
         }
 
         _damageAssigner.AssignAndResolve(_currentCombat, isFirstStrike: false);
-        RunSbaForCombat(_currentCombat);
+        await RunSbaForCombatAsync(_currentCombat).ConfigureAwait(false);
 
         _currentCombat.TransitionToResolvingDamage();
     }
 
-    private void RunSbaForCombat(Combat combat)
+    private async Task RunSbaForCombatAsync(Combat combat)
     {
         if (_stateBasedActions == null || combat.AttackingPlayer == null) return;
         var players = new[] { combat.AttackingPlayer, combat.DefendingPlayer }
             .Where(p => p != null)
             .Cast<Player>();
-        _stateBasedActions.CheckStateBasedActions(players, _damageAssigner.GetCombatCreatures(combat));
+        await _stateBasedActions.CheckStateBasedActionsAsync(players, _damageAssigner.GetCombatCreatures(combat))
+            .ConfigureAwait(false);
     }
 
     /// <summary>

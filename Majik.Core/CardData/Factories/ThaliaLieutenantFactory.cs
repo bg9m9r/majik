@@ -107,7 +107,7 @@ public static class ThaliaLieutenantFactory
             rc =>
             {
                 var humans = owner.Zones.Battlefield.GetCards()
-                    .OfType<Creature>()
+                    .Creatures()
                     .Where(c => c.HasSubtype(CardSubtype.Human) && !ReferenceEquals(c, card))
                     .ToList();
 

@@ -193,51 +193,6 @@ public static class TypedCyclingFactory
     }
 
     /// <summary>
-    /// Helper: execute the typed-tutor body against
-    /// <paramref name="owner"/>'s library. Filters the library by
-    /// <paramref name="predicate"/>, consults the registered agent
-    /// (deterministic first-match fallback), moves the pick Library →
-    /// Hand, and shuffles via <see cref="LibraryShuffle.ShuffleLibrary"/>.
-    ///
-    /// <para>
-    /// Exposed for cards whose printed text isn't a typed-cycling
-    /// activated ability but uses the same tutor primitive — e.g.
-    /// Krosan Tusker's "When you cycle this card, you may search your
-    /// library for a basic land card …" on-cycle trigger. The CR
-    /// 701.19a / CR 701.20a shape is identical, so the tutor body
-    /// factors cleanly.
-    /// </para>
-    /// </summary>
-    /// <param name="owner">The player whose library is searched.</param>
-    /// <param name="predicate">Tutor candidate filter.</param>
-    /// <param name="kindLabel">Human-readable target description for
-    /// agent prompt UIs.</param>
-    /// <param name="shuffleReason">Short identifier passed to
-    /// <see cref="LibraryShuffle.ShuffleLibrary"/> for diagnostics
-    /// (e.g. "forestcycling", "krosan-tusker-cycle").</param>
-    /// <returns>The tutored card, or null when nothing was found
-    /// (empty candidate pool or agent declined).</returns>
-    public static ICard? TutorTypedCard(
-        Player owner,
-        Func<ICard, bool> predicate,
-        string kindLabel,
-        string shuffleReason)
-    {
-        ArgumentNullException.ThrowIfNull(owner);
-
-        // Legacy sync entry point (direct-call tests + any not-yet-migrated
-        // caller). Routes through the async path on a registry-derived
-        // context so the agent is still genuinely prompted. The typed-cycling
-        // resolve closure now calls TutorTypedCardAsync with the live
-        // ResolutionContext — see PLAN 01 Slice D.
-        return TutorTypedCardAsync(
-                ResolutionContext.For(
-                    owner, AgentRegistry.Get(owner), game: null, chosenTargets: null),
-                owner, predicate, kindLabel, shuffleReason)
-            .GetAwaiter().GetResult();
-    }
-
-    /// <summary>
     /// PLAN 01 (Slice D) — async typed-tutor body. Reads the resolving
     /// player's agent + live game off <paramref name="ctx"/> and genuinely
     /// <c>await</c>s <see cref="IPlayerAgent.ChooseLibraryPickAsync"/> so

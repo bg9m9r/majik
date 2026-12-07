@@ -12,34 +12,30 @@ using Majik.Core.Services;
 using Majik.Core.StateMachine;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Combat;
 
 public class CombatFlowTests
 {
-    private readonly EventBus _bus = new();
-    private readonly ZoneService _zones;
-    private readonly StateBasedActions _sba;
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
-
-    public CombatFlowTests()
-    {
-        _zones = new ZoneService(_bus);
-        _sba = new StateBasedActions(_bus, _zones);
-    }
+    private readonly TestGame _game = new();
+    private Majik.Core.Events.IEventBus _bus => _game.Services.EventBus;
+    private ZoneService _zones => _game.Services.Zones;
+    private StateBasedActions _sba => _game.Services.StateBasedActions;
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     [Fact]
     public async Task NoAttackers_DefenderTakesNoDamage()
     {
-        var flow = new CombatFlow(_bus, _sba);
+        var flow = _game.Services.Combat;
         var aliceAgent = new ScriptedAgent();
         aliceAgent.QueueAttackers(CombatPlan.None);
 
         await flow.RunCombatAsync(
             attacker: _alice, defender: _bob,
             attackerAgent: aliceAgent, defenderAgent: new DeterministicBotAgent(),
-            attackers: Array.Empty<Creature>(), blockers: Array.Empty<Creature>(),
+            attackers: Array.Empty<Creature>(),
             ctx: NewContext());
 
         _bob.LifeTotal.Should().Be(20);
@@ -49,9 +45,9 @@ public class CombatFlowTests
     public async Task OneAttackerNoBlockers_DefenderLosesPowerLife_AttackerTapped()
     {
         var bear = (Creature)NamedCardFactory.Create("Grizzly Bears", _alice);
-        bear.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, bear);
         bear.HasSummoningSickness = false;
-        var flow = new CombatFlow(_bus, _sba);
+        var flow = _game.Services.Combat;
         var aliceAgent = new ScriptedAgent();
         aliceAgent.QueueAttackers(new CombatPlan(new[] { new Majik.Core.Players.Agents.AttackerDeclaration(bear, _bob) }));
         var bobAgent = new ScriptedAgent();
@@ -60,7 +56,7 @@ public class CombatFlowTests
         await flow.RunCombatAsync(
             attacker: _alice, defender: _bob,
             attackerAgent: aliceAgent, defenderAgent: bobAgent,
-            attackers: new[] { bear }, blockers: Array.Empty<Creature>(),
+            attackers: new[] { bear },
             ctx: NewContext());
 
         _bob.LifeTotal.Should().Be(18);
@@ -72,12 +68,12 @@ public class CombatFlowTests
     {
         var atk = (Creature)NamedCardFactory.Create("Grizzly Bears", _alice);
         var blk = (Creature)NamedCardFactory.Create("Grizzly Bears", _bob);
-        atk.SetOwner(_alice); atk.SetController(_alice); atk.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(atk);
-        blk.SetOwner(_bob); blk.SetController(_bob); blk.SetZone(ZoneType.Battlefield);
-        _bob.Zones.Battlefield.AddCard(blk);
+        atk.SetOwner(_alice); atk.SetController(_alice);
+        _game.Place(_alice, atk);
+        blk.SetOwner(_bob); blk.SetController(_bob);
+        _game.Place(_bob, blk);
         atk.HasSummoningSickness = false;
-        var flow = new CombatFlow(_bus, _sba);
+        var flow = _game.Services.Combat;
         var aliceAgent = new ScriptedAgent();
         aliceAgent.QueueAttackers(new CombatPlan(new[] { new Majik.Core.Players.Agents.AttackerDeclaration(atk, _bob) }));
         var bobAgent = new ScriptedAgent();
@@ -86,7 +82,7 @@ public class CombatFlowTests
         await flow.RunCombatAsync(
             attacker: _alice, defender: _bob,
             attackerAgent: aliceAgent, defenderAgent: bobAgent,
-            attackers: new[] { atk }, blockers: new[] { blk },
+            attackers: new[] { atk },
             ctx: NewContext());
 
         // Both 2/2 → both take 2 damage → both die via SBA → graveyard.
@@ -103,16 +99,16 @@ public class CombatFlowTests
         // DamageIntent.IsCombatDamage = true on every intent it pumps
         // through the ReplacementBus (covers all three Apply{ToCreature
         // |ToPlaneswalker|ToPlayer} routes).
-        var replacements = new ReplacementBus();
+        var replacements = _game.Services.Replacements;
         var captured = new List<DamageIntent>();
         replacements.Register<DamageIntent>(new LambdaReplacement<DamageIntent>(
             (i, _) => { captured.Add(i); return false; },
             (i, _) => i));
 
         var bear = (Creature)NamedCardFactory.Create("Grizzly Bears", _alice);
-        bear.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, bear);
         bear.HasSummoningSickness = false;
-        var flow = new CombatFlow(_bus, _sba, replacements);
+        var flow = _game.Services.Combat;
         var aliceAgent = new ScriptedAgent();
         aliceAgent.QueueAttackers(new CombatPlan(new[] {
             new Majik.Core.Players.Agents.AttackerDeclaration(bear, _bob) }));
@@ -122,7 +118,7 @@ public class CombatFlowTests
         await flow.RunCombatAsync(
             attacker: _alice, defender: _bob,
             attackerAgent: aliceAgent, defenderAgent: bobAgent,
-            attackers: new[] { bear }, blockers: Array.Empty<Creature>(),
+            attackers: new[] { bear },
             ctx: NewContext());
 
         captured.Should().NotBeEmpty("CombatFlow pushed the player-damage intent through the bus");
@@ -137,19 +133,19 @@ public class CombatFlowTests
         // "live": attacker already tapped) must run blocks + damage WITHOUT
         // re-declaring or re-firing CR 508.1f attack events.
         var atk = (Creature)NamedCardFactory.Create("Grizzly Bears", _alice);
-        atk.SetOwner(_alice); atk.SetController(_alice); atk.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(atk);
+        atk.SetOwner(_alice); atk.SetController(_alice);
+        _game.Place(_alice, atk);
         atk.HasSummoningSickness = false;
         atk.Tap(); // declaration already happened live
 
         var blk = (Creature)NamedCardFactory.Create("Grizzly Bears", _bob);
-        blk.SetOwner(_bob); blk.SetController(_bob); blk.SetZone(ZoneType.Battlefield);
-        _bob.Zones.Battlefield.AddCard(blk);
+        blk.SetOwner(_bob); blk.SetController(_bob);
+        _game.Place(_bob, blk);
 
         var attacksFired = 0;
         _bus.Subscribe<Majik.Core.Domain.DomainEvents.CreatureAttacksEvent>(_ => attacksFired++);
 
-        var flow = new CombatFlow(_bus, _sba);
+        var flow = _game.Services.Combat;
         var bobAgent = new ScriptedAgent();
         bobAgent.QueueBlockers(BlockPlan.None);
         var attackPlan = new CombatPlan(new[] {
@@ -157,7 +153,7 @@ public class CombatFlowTests
 
         await flow.RunCombatFromBlocksAsync(
             _alice, _bob, bobAgent,
-            attackPlan, new[] { blk }, NewContext());
+            attackPlan, NewContext());
 
         attacksFired.Should().Be(0, "the declaration half already ran live");
         _bob.LifeTotal.Should().BeLessThan(20, "the damage half ran (no-block agent)");
@@ -172,8 +168,8 @@ public class CombatFlowTests
         // force the must-attack creature in so it taps, fires its "attacks"
         // trigger, and deals combat damage.
         var crusher = (Creature)NamedCardFactory.Create("Grizzly Bears", _alice);
-        crusher.SetOwner(_alice); crusher.SetController(_alice); crusher.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(crusher);
+        crusher.SetOwner(_alice); crusher.SetController(_alice);
+        _game.Place(_alice, crusher);
         crusher.HasSummoningSickness = false;
         crusher.AddAbility(new Majik.Core.Abilities.KeywordAbility(
             "AttacksEachCombat", crusher, _alice));
@@ -181,7 +177,7 @@ public class CombatFlowTests
         var attacksFired = 0;
         _bus.Subscribe<Majik.Core.Domain.DomainEvents.CreatureAttacksEvent>(_ => attacksFired++);
 
-        var flow = new CombatFlow(_bus, _sba);
+        var flow = _game.Services.Combat;
         var aliceAgent = new ScriptedAgent();
         aliceAgent.QueueAttackers(CombatPlan.None); // agent declines to attack
         var bobAgent = new ScriptedAgent();
@@ -190,7 +186,7 @@ public class CombatFlowTests
         await flow.RunCombatAsync(
             attacker: _alice, defender: _bob,
             attackerAgent: aliceAgent, defenderAgent: bobAgent,
-            attackers: new[] { crusher }, blockers: Array.Empty<Creature>(),
+            attackers: new[] { crusher },
             ctx: NewContext());
 
         attacksFired.Should().Be(1, "the must-attack creature was forced into combat");
@@ -204,8 +200,8 @@ public class CombatFlowTests
         // CR 508.1a — the must-attack creature the agent ALREADY declared is
         // not force-added a second time (no double-tap / double-trigger).
         var crusher = (Creature)NamedCardFactory.Create("Grizzly Bears", _alice);
-        crusher.SetOwner(_alice); crusher.SetController(_alice); crusher.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(crusher);
+        crusher.SetOwner(_alice); crusher.SetController(_alice);
+        _game.Place(_alice, crusher);
         crusher.HasSummoningSickness = false;
         crusher.AddAbility(new Majik.Core.Abilities.KeywordAbility(
             "AttacksEachCombat", crusher, _alice));
@@ -213,7 +209,7 @@ public class CombatFlowTests
         var attacksFired = 0;
         _bus.Subscribe<Majik.Core.Domain.DomainEvents.CreatureAttacksEvent>(_ => attacksFired++);
 
-        var flow = new CombatFlow(_bus, _sba);
+        var flow = _game.Services.Combat;
         var aliceAgent = new ScriptedAgent();
         aliceAgent.QueueAttackers(new CombatPlan(new[] {
             new Majik.Core.Players.Agents.AttackerDeclaration(crusher, _bob) }));
@@ -223,7 +219,7 @@ public class CombatFlowTests
         await flow.RunCombatAsync(
             attacker: _alice, defender: _bob,
             attackerAgent: aliceAgent, defenderAgent: bobAgent,
-            attackers: new[] { crusher }, blockers: Array.Empty<Creature>(),
+            attackers: new[] { crusher },
             ctx: NewContext());
 
         attacksFired.Should().Be(1, "the already-declared must-attack creature attacks exactly once");
@@ -237,8 +233,8 @@ public class CombatFlowTests
         // attack (here: not in the eligible-attacker list — e.g. tapped /
         // summoning-sick) is NOT forced into combat.
         var crusher = (Creature)NamedCardFactory.Create("Grizzly Bears", _alice);
-        crusher.SetOwner(_alice); crusher.SetController(_alice); crusher.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(crusher);
+        crusher.SetOwner(_alice); crusher.SetController(_alice);
+        _game.Place(_alice, crusher);
         crusher.HasSummoningSickness = false;
         crusher.AddAbility(new Majik.Core.Abilities.KeywordAbility(
             "AttacksEachCombat", crusher, _alice));
@@ -246,7 +242,7 @@ public class CombatFlowTests
         var attacksFired = 0;
         _bus.Subscribe<Majik.Core.Domain.DomainEvents.CreatureAttacksEvent>(_ => attacksFired++);
 
-        var flow = new CombatFlow(_bus, _sba);
+        var flow = _game.Services.Combat;
         var aliceAgent = new ScriptedAgent();
         aliceAgent.QueueAttackers(CombatPlan.None);
         var bobAgent = new ScriptedAgent();
@@ -256,7 +252,7 @@ public class CombatFlowTests
         await flow.RunCombatAsync(
             attacker: _alice, defender: _bob,
             attackerAgent: aliceAgent, defenderAgent: bobAgent,
-            attackers: Array.Empty<Creature>(), blockers: Array.Empty<Creature>(),
+            attackers: Array.Empty<Creature>(),
             ctx: NewContext());
 
         attacksFired.Should().Be(0, "a must-attack creature that can't attack is not forced");
@@ -270,8 +266,8 @@ public class CombatFlowTests
         // Legion Warboss Goblin token gains) imposes the same must-attack
         // declaration obligation as the permanent "attacks each combat" static.
         var token = (Creature)NamedCardFactory.Create("Grizzly Bears", _alice);
-        token.SetOwner(_alice); token.SetController(_alice); token.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(token);
+        token.SetOwner(_alice); token.SetController(_alice);
+        _game.Place(_alice, token);
         token.HasSummoningSickness = false;
         token.AddAbility(new Majik.Core.Abilities.KeywordAbility(
             "AttacksThisCombat", token, _alice));
@@ -279,7 +275,7 @@ public class CombatFlowTests
         var attacksFired = 0;
         _bus.Subscribe<Majik.Core.Domain.DomainEvents.CreatureAttacksEvent>(_ => attacksFired++);
 
-        var flow = new CombatFlow(_bus, _sba);
+        var flow = _game.Services.Combat;
         var aliceAgent = new ScriptedAgent();
         aliceAgent.QueueAttackers(CombatPlan.None);
         var bobAgent = new ScriptedAgent();
@@ -288,7 +284,7 @@ public class CombatFlowTests
         await flow.RunCombatAsync(
             attacker: _alice, defender: _bob,
             attackerAgent: aliceAgent, defenderAgent: bobAgent,
-            attackers: new[] { token }, blockers: Array.Empty<Creature>(),
+            attackers: new[] { token },
             ctx: NewContext());
 
         attacksFired.Should().Be(1, "the 'attacks this combat if able' token was forced into combat");
@@ -296,5 +292,5 @@ public class CombatFlowTests
     }
 
     private GameContext NewContext() =>
-        new(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.DeclareAttackers, new Majik.Core.Stack.Stack());
+        new(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.DeclareAttackers, _game.Services.Stack);
 }

@@ -5,6 +5,7 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Players;
 using Majik.Core.Rules;
 using Xunit;
+using Majik.TestSupport;
 using Creature = Majik.Core.Cards.Creature;
 using Land = Majik.Core.Cards.Land;
 
@@ -113,7 +114,7 @@ public class CompanionValidatorTests
         // Building the actual card via the factory must not affect the
         // static restriction singleton — the predicate is deck-builder
         // surface, not instance-scoped.
-        var owner = new Player("Tester");
+        var owner = new TestGame().Alice;
         _ = LurrusOfTheDreamDenFactory.Create(owner);
         LurrusOfTheDreamDenFactory.CompanionRestriction
             .Should().NotBeNull();

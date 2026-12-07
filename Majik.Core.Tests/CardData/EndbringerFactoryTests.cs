@@ -11,6 +11,7 @@ using Majik.Core.Players;
 using Majik.Core.Services;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -39,13 +40,14 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class EndbringerFactoryTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     [Fact]
     public void Endbringer_Identity()
     {
-        var endbringer = EndbringerFactory.Create(_alice);
+        var endbringer = (Creature)_game.Game.CreateCard(_alice, "Endbringer");
 
         endbringer.Name.Should().Be("Endbringer");
         endbringer.ManaCost.Should().Be("{5}{C}");
@@ -72,7 +74,7 @@ public class EndbringerFactoryTests
     {
         // The stale oracle's "Vigilance, reach" line is gone in the current
         // printing — Endbringer has no keyword markers.
-        var endbringer = EndbringerFactory.Create(_alice);
+        var endbringer = (Creature)_game.Game.CreateCard(_alice, "Endbringer");
         var keywords = endbringer.Abilities.OfType<KeywordAbility>().ToList();
 
         keywords.Should().BeEmpty(
@@ -82,7 +84,7 @@ public class EndbringerFactoryTests
     [Fact]
     public void Endbringer_HasThreeActivatedAbilities()
     {
-        var endbringer = EndbringerFactory.Create(_alice);
+        var endbringer = (Creature)_game.Game.CreateCard(_alice, "Endbringer");
         var activated = endbringer.Abilities.OfType<ActivatedAbility>().ToList();
 
         activated.Should().HaveCount(3,
@@ -92,7 +94,7 @@ public class EndbringerFactoryTests
     [Fact]
     public void Endbringer_DamageAbility_HasTapOnlyCost()
     {
-        var endbringer = EndbringerFactory.Create(_alice);
+        var endbringer = (Creature)_game.Game.CreateCard(_alice, "Endbringer");
         var activated = endbringer.Abilities.OfType<ActivatedAbility>().ToList();
 
         // The damage ability is the one with no ManaCostCost.
@@ -107,7 +109,7 @@ public class EndbringerFactoryTests
     [Fact]
     public void Endbringer_CantAttackOrBlockAbility_HasSingleColorlessAndTapCost()
     {
-        var endbringer = EndbringerFactory.Create(_alice);
+        var endbringer = (Creature)_game.Game.CreateCard(_alice, "Endbringer");
         var activated = endbringer.Abilities.OfType<ActivatedAbility>().ToList();
 
         var ability = activated.Single(
@@ -124,7 +126,7 @@ public class EndbringerFactoryTests
     [Fact]
     public void Endbringer_DrawAbility_HasDoubleColorlessTapCostAndNoTarget()
     {
-        var endbringer = EndbringerFactory.Create(_alice);
+        var endbringer = (Creature)_game.Game.CreateCard(_alice, "Endbringer");
         var activated = endbringer.Abilities.OfType<ActivatedAbility>().ToList();
 
         var draw = activated.Single(
@@ -141,15 +143,13 @@ public class EndbringerFactoryTests
     [Fact]
     public async Task Endbringer_TapDamage_DealsOneToCreatureTarget()
     {
-        var endbringer = EndbringerFactory.Create(_alice);
-        _alice.Zones.Battlefield.AddCard(endbringer);
-        endbringer.SetZone(ZoneType.Battlefield);
+        var endbringer = (Creature)_game.Game.CreateCard(_alice, "Endbringer");
+        _game.Place(_alice, endbringer);
 
         var grizzly = new Creature("Grizzly Bears", "{1}{G}", 2, 2);
         grizzly.SetOwner(_bob);
         grizzly.SetController(_bob);
-        _bob.Zones.Battlefield.AddCard(grizzly);
-        grizzly.SetZone(ZoneType.Battlefield);
+        _game.Place(_bob, grizzly);
 
         var damage = endbringer.Abilities.OfType<ActivatedAbility>()
             .Single(a => !a.Costs.OfType<ManaCostCost>().Any());
@@ -164,9 +164,8 @@ public class EndbringerFactoryTests
     [Fact]
     public async Task Endbringer_TapDamage_DealsOneToPlayerTarget()
     {
-        var endbringer = EndbringerFactory.Create(_alice);
-        _alice.Zones.Battlefield.AddCard(endbringer);
-        endbringer.SetZone(ZoneType.Battlefield);
+        var endbringer = (Creature)_game.Game.CreateCard(_alice, "Endbringer");
+        _game.Place(_alice, endbringer);
 
         var damage = endbringer.Abilities.OfType<ActivatedAbility>()
             .Single(a => !a.Costs.OfType<ManaCostCost>().Any());
@@ -183,19 +182,16 @@ public class EndbringerFactoryTests
     [Fact]
     public async Task Endbringer_CantAttackOrBlock_RegistersBothRestrictionsOnTarget()
     {
-        var bus = new EventBus();
-        var endbringer = EndbringerFactory.Create(_alice);
-        _alice.Zones.Battlefield.AddCard(endbringer);
-        endbringer.SetZone(ZoneType.Battlefield);
+        var endbringer = (Creature)_game.Game.CreateCard(_alice, "Endbringer");
+        _game.Place(_alice, endbringer);
 
         var grizzly = new Creature("Grizzly Bears", "{1}{G}", 2, 2);
         grizzly.SetOwner(_bob);
         grizzly.SetController(_bob);
         // The combat restriction lives on the target's own ContinuousEffectsService.
-        var targetEffects = new ContinuousEffectsService(bus);
+        var targetEffects = _game.Services.Effects;
         grizzly.ActiveEffects = targetEffects;
-        _bob.Zones.Battlefield.AddCard(grizzly);
-        grizzly.SetZone(ZoneType.Battlefield);
+        _game.Place(_bob, grizzly);
 
         var ability = endbringer.Abilities.OfType<ActivatedAbility>()
             .Single(a => a.TargetRequests.Any(t => t.Description == "target creature"));
@@ -212,12 +208,11 @@ public class EndbringerFactoryTests
     [Fact]
     public async Task Endbringer_CantAttackOrBlock_NoOpOnNonBattlefieldTarget()
     {
-        var bus = new EventBus();
-        var endbringer = EndbringerFactory.Create(_alice);
+        var endbringer = (Creature)_game.Game.CreateCard(_alice, "Endbringer");
         var grizzly = new Creature("Grizzly Bears", "{1}{G}", 2, 2);
         grizzly.SetOwner(_bob);
         grizzly.SetController(_bob);
-        var targetEffects = new ContinuousEffectsService(bus);
+        var targetEffects = _game.Services.Effects;
         grizzly.ActiveEffects = targetEffects;
         // Deliberately NOT on battlefield — CR 608.2b rejects this target.
 
@@ -236,15 +231,13 @@ public class EndbringerFactoryTests
     [Fact]
     public async Task Endbringer_DrawAbility_ControllerDrawsTopCard()
     {
-        var endbringer = EndbringerFactory.Create(_alice);
-        _alice.Zones.Battlefield.AddCard(endbringer);
-        endbringer.SetZone(ZoneType.Battlefield);
+        var endbringer = (Creature)_game.Game.CreateCard(_alice, "Endbringer");
+        _game.Place(_alice, endbringer);
 
         // Seed Alice's library with a known top card.
         var topCard = new Instant("Lightning Bolt", "{R}");
         topCard.SetOwner(_alice);
-        _alice.Zones.Library.AddCard(topCard);
-        topCard.SetZone(ZoneType.Library);
+        _game.Place(_alice, topCard, ZoneType.Library);
 
         var draw = endbringer.Abilities.OfType<ActivatedAbility>()
             .Single(a => a.Effects.Any(e =>

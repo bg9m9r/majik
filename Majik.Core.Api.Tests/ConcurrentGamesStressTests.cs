@@ -13,7 +13,7 @@ public class ConcurrentGamesStressTests
 
         var games = await Task.WhenAll(
             Enumerable.Range(0, 100).Select(i => Task.Run(() =>
-                registry.Create($"A{i}", $"B{i}", Array.Empty<ICard>(), Array.Empty<ICard>()))));
+                registry.Create(Majik.Core.Api.Tests.FacadeSeats.EmptyTwoSeats($"A{i}", $"B{i}")))));
 
         games.Should().HaveCount(100);
         games.Select(g => g.GameId).Distinct().Should().HaveCount(100);
@@ -25,7 +25,7 @@ public class ConcurrentGamesStressTests
     {
         var registry = new GameRegistry();
         var facades = Enumerable.Range(0, 30)
-            .Select(i => registry.Create($"A{i}", $"B{i}", Array.Empty<ICard>(), Array.Empty<ICard>()))
+            .Select(i => registry.Create(Majik.Core.Api.Tests.FacadeSeats.EmptyTwoSeats($"A{i}", $"B{i}")))
             .ToList();
 
         // Start each game.

@@ -28,6 +28,29 @@ namespace Majik.Core.Targeting;
 public static class TargetCollection
 {
     /// <summary>
+    /// CR 601.2c — the candidates of request <paramref name="index"/> for which
+    /// every later request keyed to it (<see cref="TargetRequest.ControlledByRequest"/>)
+    /// still has its minimum of legal targets. When none qualifies the pool is
+    /// returned unchanged (the spell is not castable, which the feasibility
+    /// check and the cast already report).
+    /// </summary>
+    private static IReadOnlyList<object> OnlyCompletable(
+        IReadOnlyList<object> live, IReadOnlyList<TargetRequest> requests, int index,
+        GameContext ctx, Majik.Core.Players.Player chooser, object? source)
+    {
+        var dependents = requests
+            .Where((r, j) => j > index && r.ControlledByRequest == index && r.MinTargets > 0)
+            .Select(r => (Request: r, Pool: TargetEvaluator.Candidates(r.Spec, ctx, new TargetChooser(chooser, source))))
+            .ToList();
+        if (dependents.Count == 0) return live;
+        var kept = live.Where(c =>
+            ControllerNamedBy(c) is { } p
+            && dependents.All(d => d.Pool.Count(o => o is Permanent perm
+                && ReferenceEquals(perm.Controller ?? perm.Owner, p)) >= d.Request.MinTargets)).ToList();
+        return kept.Count == 0 ? live : kept;
+    }
+
+    /// <summary>
     /// Collect targets for the supplied <paramref name="requests"/>.
     /// </summary>
     /// <param name="requests">Declared target requests, in order.</param>
@@ -53,6 +76,18 @@ public static class TargetCollection
     /// <param name="verb">"cast" or "activate", for the reversal message.</param>
     /// <param name="chooser">The player choosing (the caster, activator or
     /// trigger controller); defaults to <see cref="GameContext.Self"/>.</param>
+    /// <param name="legalCounts">When given, receives each request's number of
+    /// legal candidates, or -1 when its pool can't be known (CR 603.3d: a
+    /// trigger with a required target and no legal choice is removed). On the
+    /// trigger path a request that can't be met is not prompted.</param>
+    /// <param name="requirementOffset">#4349 — the position of the first of
+    /// <paramref name="requests"/> among all the target requirements being
+    /// chosen, when a caller collects them a few at a time (a modal spell's
+    /// chosen modes).</param>
+    /// <param name="requirementTotal">#4349 — how many target requirements are
+    /// being chosen in all; defaults to <paramref name="requests"/>' count. Both
+    /// land on the prompted request's <see cref="TargetRequest.RequirementIndex"/>
+    /// and <see cref="TargetRequest.RequirementCount"/>.</param>
     public static async Task<List<IReadOnlyList<object>>> CollectAsync(
         IReadOnlyList<TargetRequest> requests,
         ICard? card,
@@ -63,7 +98,10 @@ public static class TargetCollection
         Action<IReadOnlyList<IReadOnlyList<object>>>? onSlotChosen = null,
         object? labelSource = null,
         string verb = "cast",
-        Majik.Core.Players.Player? chooser = null)
+        Majik.Core.Players.Player? chooser = null,
+        List<int>? legalCounts = null,
+        int requirementOffset = 0,
+        int? requirementTotal = null)
     {
         var collected = new List<IReadOnlyList<object>>(requests?.Count ?? 0);
         if (requests == null || requests.Count == 0)
@@ -71,37 +109,36 @@ public static class TargetCollection
             return collected;
         }
 
+        // CR 109.5 / 603.3d — "you" and "an opponent" in a request are read
+        // for the player choosing. The trigger drain's context is the active
+        // player's, so a non-active player's trigger would otherwise offer
+        // that player's pool (Seal Away flashed in on the opponent's turn),
+        // and the resolution recheck (CR 608.2b) would then reject the pick.
+        if (chooser is not null) ctx = ctx.AsSeenBy(chooser);
+
         foreach (var req in requests)
         {
-            // Resolve any lazy CandidateGatherer against the live ctx. When the
-            // card ships NO machine-readable pool, the central
-            // TargetCandidateService fills it from the description's category
-            // (see ResolveLivePool). That pool is offered to, and every choice
-            // checked against, for every seat kind (#3667); a synthesized pool
-            // is marked so a bot applies its label defaults within it.
-            var live = ResolveLivePool(req, ctx, synthesizeWhenEmpty: true);
-            var ownPoolEmpty = req.ResolveCandidates(ctx).Count == 0;
-            // #3982 — CR 115.4 / 702.11b / 702.18a / 702.16b: the prompt offers
-            // only objects this spell or ability can target (hexproof, shroud,
-            // protection from any quality of the source), whatever pool the request
-            // brought. One filter for every target prompt.
-            // The source is the spell's card, or the ability (labelSource)
-            // whose own source protection reads (#3892).
-            live = TargetableOnly(live, chooser ?? ctx.Self, card ?? labelSource);
-
-            // CR 115.5 — a spell can't target itself (the cast path: a
-            // trigger's source card may legitimately be a spell it targets).
-            var castSelf = throwOnInsufficient && verb == "cast" ? card : null;
-            if (castSelf != null && live.Any(o => o is Majik.Core.Spells.ISpell s && ReferenceEquals(s.Card, castSelf)))
-            {
-                live = live.Where(o => !(o is Majik.Core.Spells.ISpell s && ReferenceEquals(s.Card, castSelf))).ToList();
-            }
-
-            // "another target …" — the source of an activated or triggered
-            // ability is not a candidate for its own "another" request.
-            var source = card ?? labelSource;
-            var excludeSource = source != null && AnotherRx.IsMatch(req.Description ?? string.Empty);
-            if (excludeSource) live = live.Where(o => !ReferenceEquals(o, source)).ToList();
+            // #4601 — CR 601.2c / 602.2b / 603.3d: the candidates are the
+            // request's spec evaluated by TargetEvaluator, the one evaluation
+            // the dry run (TargetFeasibility) and the CR 608.2b recheck also
+            // read: the objects its filter picks out (its own pool or gatherer,
+            // or with neither the engine's reading of its phrase, #3667) that
+            // this spell or ability can target (CR 115.4: hexproof, shroud,
+            // protection from any quality of the source, #3982, #3892), of the
+            // kind its phrase names (CR 115.1), not the spell itself (CR 115.5:
+            // the cast path; a trigger's source card may legitimately be a
+            // spell it targets) and, for "another", not the source. The prompt
+            // offers exactly this pool, so it is also what a client highlights.
+            // A pool the engine synthesized is marked so a bot applies its
+            // label defaults within it.
+            var spec = req.Spec;
+            var who = new TargetChooser(
+                chooser ?? ctx.Self, card ?? labelSource,
+                SourceIsSpell: throwOnInsufficient && verb == "cast" && card != null);
+            var live = TargetEvaluator.Candidates(spec, ctx, who);
+            var ownPoolEmpty = req.Filter is null
+                ? req.ResolveCandidates(ctx).Count == 0
+                : req.Filter is DescribedSelector;
 
             // CR 601.2c — "any other target": the earlier request's picks are
             // not candidates. With no pool of its own, the pool is the earlier
@@ -110,7 +147,7 @@ public static class TargetCollection
             if (req.DistinctFromRequest is { } other && other >= 0 && other < collected.Count)
             {
                 earlier = collected[other];
-                if (live.Count == 0) live = ResolveLivePool(requests[other], ctx, synthesizeWhenEmpty: true);
+                if (live.Count == 0) live = TargetEvaluator.Candidates(spec with { Filter = requests[other].Spec.Filter }, ctx, who);
                 live = live.Where(c => !earlier.Contains(c)).ToList();
             }
 
@@ -123,6 +160,12 @@ public static class TargetCollection
                 live = live.Where(c => c is Permanent perm
                     && controllers.Any(p => ReferenceEquals(perm.Controller ?? perm.Owner, p))).ToList();
             }
+
+            // CR 601.2c (#3900) — a later request that names this pick's
+            // controller ("target creature that player controls") needs a legal
+            // choice of its own: offer only the picks it can be completed
+            // for, so no seat proposes a player who controls no such creature.
+            live = OnlyCompletable(live, requests, collected.Count, ctx, chooser ?? ctx.Self, card ?? labelSource);
 
             // CR 601.2c / 602.2b — an agent that can only pick from the offered
             // pool can't answer a required request whose pool is too small: the
@@ -141,11 +184,32 @@ public static class TargetCollection
                 ? req
                 : req.OfferOnly(live) with { CandidatesSynthesized = ownPoolEmpty && live.Count > 0 };
             if (labelSource != null) promptReq = promptReq.WithSourceLabel(labelSource);
+            // #4349 — which requirement this prompt is, of how many (the
+            // prompt's count shape; the minimum and maximum are the request's).
+            promptReq = promptReq with
+            {
+                RequirementIndex = requirementOffset + collected.Count,
+                RequirementCount = requirementTotal ?? requests.Count,
+            };
+
+            var pool = live;
+            // A description the engine can't classify ("new target") with no
+            // pool of its own: the pool can't be known, only the kind check runs.
+            var poolUnknown = pool.Count == 0 && ownPoolEmpty
+                && TargetCandidateService.Classify(req.Description) == TargetCategory.None;
+            // Every candidate in the pool passed TargetEvaluator.Admits; with the
+            // pool unknown, a choice gets that per-object half alone.
+            bool Legal(object p) => poolUnknown ? TargetEvaluator.Admits(spec, p, who) : pool.Contains(p);
+            var legalCount = poolUnknown ? -1 : pool.Count(Legal);
+            legalCounts?.Add(legalCount);
+            // CR 603.3d — a trigger's required target with no legal choice: the
+            // trigger is removed, so its controller is not asked.
+            var cannotBeMet = !throwOnInsufficient && legalCount >= 0 && legalCount < req.MinTargets;
 
             // A remote seat's prompt with 0 candidates deadlocks its client
             // (#3495): no prompt then. A bot with an empty pool still guesses
             // from the label, and its guess is checked below.
-            var asked = agent != null && (live.Count > 0 || !agent.WantsSynthesizedTargetCandidates);
+            var asked = agent != null && !cannotBeMet && (live.Count > 0 || !agent.WantsSynthesizedTargetCandidates);
             var picked = asked
                 ? await agent!.ChooseTargetsAsync(ctx, promptReq, ct).ConfigureAwait(false)
                 : (IReadOnlyList<object>)Array.Empty<object>();
@@ -181,16 +245,6 @@ public static class TargetCollection
             // (its type and other riders), or the one the engine synthesized
             // from the description, less the source of an "another" request
             // and the earlier picks of an "other" one.
-            var choosingPlayer = chooser ?? ctx.Self;
-            var pool = live;
-            // A description the engine can't classify ("new target") with no
-            // pool of its own: the pool can't be known, only the kind check runs.
-            var poolUnknown = pool.Count == 0 && ownPoolEmpty
-                && TargetCandidateService.Classify(req.Description) == TargetCategory.None;
-            bool Legal(object p) =>
-                (poolUnknown || pool.Contains(p))
-                && !(castSelf != null && p is Majik.Core.Spells.ISpell self && ReferenceEquals(self.Card, castSelf))
-                && TargetCandidateService.IsLegalChoice(p, req.Description, choosingPlayer);
             if (picked.Any(p => !Legal(p)))
             {
                 var bad = picked.First(p => !Legal(p));
@@ -234,6 +288,21 @@ public static class TargetCollection
                 }
             }
 
+            // #4369 — CR 601.2c: a rider on the targets together ("with
+            // different mana value"): a repeat makes the action illegal; on a
+            // trigger the repeat is dropped.
+            if (TargetCandidateService.WithoutSetRiderRepeats(picked, req.Description) is var distinct
+                && !ReferenceEquals(distinct, picked))
+            {
+                if (throwOnInsufficient)
+                {
+                    throw new InvalidOperationException(
+                        $"Cannot {verb} {SourceName(card, labelSource)}: the targets for '{req.Description}' " +
+                        $"break its rider on the targets together ({Rule(verb)}).");
+                }
+                picked = distinct;
+            }
+
             if (throwOnInsufficient && picked.Count < req.MinTargets)
             {
                 throw new InvalidOperationException(
@@ -268,9 +337,6 @@ public static class TargetCollection
             ? pool
             : pool.Where(o => TargetCandidateService.IsTargetableBy(o, controller, source)).ToList();
     }
-
-    private static readonly System.Text.RegularExpressions.Regex AnotherRx = new(
-        @"\banother\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
 
     private static string SourceName(ICard? card, object? labelSource) =>
         card?.Name ?? (labelSource as ICard)?.Name ?? "ability";
@@ -311,19 +377,13 @@ public static class TargetCollection
     internal static IReadOnlyList<object> ResolveLivePool(
         TargetRequest req, GameContext ctx, bool synthesizeWhenEmpty = true)
     {
-        var live = req.ResolveCandidates(ctx);
-        // #4131 review — a request that brings its own gatherer says what it
-        // can target: an empty gather is "nothing", not "anything the
-        // description's category names" (Quicksand's "target attacking
-        // creature without flying" with no creature attacking). #4191: so
-        // does an exact pool (an Aura's enchant restriction, CR 303.4a).
-        if (synthesizeWhenEmpty && live.Count == 0 && !req.PoolIsExact
-            && req.CandidateGatherer is null && req.RebindableGatherer is null)
-        {
-            var central = TargetCandidateService.GatherCandidates(
-                req.Description, ctx, ctx.Self);
-            if (central.Count > 0) return central;
-        }
-        return live;
+        // #4601 — the request's filter (TargetRequest.Spec): its own pool united
+        // with its gatherer's, else its own pool, else the engine's reading of
+        // its phrase. #4131 review — a request that brings its own gatherer
+        // says what it can target: an empty gather is "nothing", not "anything
+        // the description's category names" (Quicksand's "target attacking
+        // creature without flying" with no creature attacking).
+        if (!synthesizeWhenEmpty && req.ReadsItsPhrase) return req.LegalCandidates;
+        return TargetEvaluator.Pool(req.Spec, ctx, new TargetChooser(ctx.Self));
     }
 }

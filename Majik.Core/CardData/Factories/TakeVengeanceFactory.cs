@@ -79,7 +79,7 @@ public static class TakeVengeanceFactory
                     // Gather every tapped creature on any battlefield.
                     CandidateGatherer: ctx => ctx.AllPlayers
                         .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .OfType<Creature>()
+                        .Creatures()
                         .Where(c => c.IsTapped)
                         .Cast<object>()
                         .ToList()),
@@ -96,7 +96,7 @@ public static class TakeVengeanceFactory
                         {
                             // CR 608.2b — resolution-time legality re-check.
                             // Target must still be a creature on the battlefield.
-                            if (resolved is not Creature target) return;
+                            if (resolved is not Permanent target || !target.IsEffectivelyCreature()) return;
                             if (target.Zone != ZoneType.Battlefield)  return;
 
                             // CR 608.2b — tapped restriction: if the creature

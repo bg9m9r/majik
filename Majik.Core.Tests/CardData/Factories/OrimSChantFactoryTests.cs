@@ -303,7 +303,7 @@ public class OrimSChantFactoryTests : IDisposable
     }
 
     [Fact]
-    public void OrimSChant_Resolve_CastBlock_ClearedByRemoveToken()
+    public void OrimSChant_Resolve_CastBlock_EndsWithTheTurn()
     {
         var card = OrimSChantFactory.Create(_alice);
 
@@ -315,10 +315,9 @@ public class OrimSChantFactoryTests : IDisposable
 
         CastingRestrictions.CannotCastAnySpell(_bob).Should().BeTrue("restriction active");
 
-        // Simulate end-of-turn cleanup using the card as the source token.
-        CastingRestrictions.RemoveCannotCastAnySpell(card);
+        // CR 514.2 — "this turn" effects end at cleanup.
+        CastingRestrictions.EndTurn();
 
-        CastingRestrictions.CannotCastAnySpell(_bob).Should().BeFalse(
-            "restriction cleared after RemoveCannotCastAnySpell(card)");
+        CastingRestrictions.CannotCastAnySpell(_bob).Should().BeFalse("the turn is over");
     }
 }

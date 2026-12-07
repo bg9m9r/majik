@@ -137,10 +137,10 @@ public static class HollowMarauderFactory
         var etbEffect = new Effect(
             $"{CardName}: target opponents each discard; draw per opponent who " +
             "didn't discard a card with mana value 4+",
-            () =>
+            async _ =>
             {
                 if (etbTrigger == null) return;
-                ResolveDiscardDraw(owner, card, etbTrigger.ChosenTargets, opponentAgent);
+                await ResolveDiscardDrawAsync(owner, card, etbTrigger.ChosenTargets, opponentAgent).ConfigureAwait(false);
             });
 
         etbTrigger = new TriggeredAbility(
@@ -192,7 +192,7 @@ public static class HollowMarauderFactory
     // controller draws once per opponent who did NOT discard an MV>=4 card.
     // We snapshot each opponent's discard outcome, then draw in a second pass.
     // -----------------------------------------------------------------------
-    private static void ResolveDiscardDraw(
+    private static async ValueTask ResolveDiscardDrawAsync(
         Player owner,
         Creature card,
         IReadOnlyList<IReadOnlyList<object>> chosenTargets,
@@ -213,7 +213,7 @@ public static class HollowMarauderFactory
         var drawsOwed = 0;
         foreach (var opp in opponents)
         {
-            var discardedHighMv = OpponentDiscardsOne(opp, opponentAgent);
+            var discardedHighMv = await OpponentDiscardsOneAsync(opp, opponentAgent).ConfigureAwait(false);
             // CR 121.1 — controller draws for each opponent who did NOT
             // discard an MV>=4 card (cheaper discard OR empty hand).
             if (!discardedHighMv) drawsOwed++;
@@ -239,7 +239,7 @@ public static class HollowMarauderFactory
     /// An empty hand → no discard → returns false (they didn't discard a
     /// card with mana value 4 or greater this way).
     /// </summary>
-    private static bool OpponentDiscardsOne(Player opponent, IPlayerAgent? opponentAgent)
+    private static async ValueTask<bool> OpponentDiscardsOneAsync(Player opponent, IPlayerAgent? opponentAgent)
     {
         var hand = opponent.Zones.Hand.GetCards().ToList();
         if (hand.Count == 0) return false; // couldn't discard at all.
@@ -247,9 +247,9 @@ public static class HollowMarauderFactory
         ICard pick;
         if (opponentAgent != null)
         {
-            var chosen = opponentAgent
+            var chosen = await opponentAgent
                 .ChooseFromHandAsync(opponent, hand.Cast<ICard>().ToList(), BotIntent.Discard)
-                .GetAwaiter().GetResult();
+                .ConfigureAwait(false);
             pick = (chosen != null && chosen.Zone == ZoneType.Hand) ? chosen : hand[0];
         }
         else

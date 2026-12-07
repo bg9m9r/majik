@@ -12,7 +12,7 @@ namespace Majik.Core.Abilities;
 /// <summary>
 /// Represents a triggered ability on the stack.
 /// </summary>
-public class TriggeredAbility : ITriggeredAbility
+public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
 {
     private static readonly IReadOnlySet<ZoneType> DefaultActiveZones =
         new HashSet<ZoneType> { ZoneType.Battlefield };
@@ -60,7 +60,11 @@ public class TriggeredAbility : ITriggeredAbility
     public IReadOnlyList<IEffect> Effects => _effects.AsReadOnly();
     public bool IsResolving => _resolutionState.IsResolving;
     public ITriggerCondition Condition { get; }
-    public Func<bool>? InterveningIf { get; }
+    public Func<bool>? InterveningIf { get; private set; }
+
+    // CR 603.4 — an intervening "if" that asks about its own firing.
+    private readonly Func<TriggeredAbility, bool>? _interveningIfFor;
+
     public IReadOnlySet<ZoneType> ActiveZones { get; }
 
     /// <summary>
@@ -78,7 +82,8 @@ public class TriggeredAbility : ITriggeredAbility
     /// <summary>True iff this trigger's ability is currently present on its
     /// object (its <see cref="ActiveWhen"/> face/state gate passes, or there is
     /// no gate). Reads the live face state each call — no caching.</summary>
-    public bool IsActiveFace() => ActiveWhen?.Invoke() ?? true;
+    public bool IsActiveFace() => (ActiveWhen?.Invoke() ?? true)
+        && (Source is not Card card || card.IsOnUpFace(this));
 
     /// <summary>
     /// Targeting requests that the controller's agent must satisfy when the
@@ -148,7 +153,12 @@ public class TriggeredAbility : ITriggeredAbility
     /// mandatorily. The triggered-ability analogue of the binder-bound optional
     /// yes/no prompt (#2720) but for bespoke-factory triggers.
     /// </summary>
-    public OptionalTriggerPrompt? OptionalPrompt { get; }
+    public OptionalTriggerPrompt? OptionalPrompt { get; private set; }
+
+    /// <summary>#4141 — make this trigger a "you may" (CR 603.5) when its
+    /// factory did not: <see cref="Majik.Core.CardData.OptionalTriggerBinder"/>.
+    /// A prompt the factory declared is kept.</summary>
+    internal void MakeOptional(OptionalTriggerPrompt prompt) => OptionalPrompt ??= prompt;
 
     /// <summary>
     /// CR 603.12 — a reflexive trigger, fired by an action taken while another
@@ -221,6 +231,38 @@ public class TriggeredAbility : ITriggeredAbility
     public void SetTriggeringPlayer(Player? player) => TriggeringPlayer = player;
 
     /// <summary>
+    /// CR 603.3 — the "it" / "that creature" the trigger event named, stamped
+    /// by the condition as it matches and read at resolution off
+    /// <see cref="ResolutionContext.TriggeringObject"/>. Kept per firing like
+    /// <see cref="TriggeringPlayer"/>, so two creatures attacking at once each
+    /// get their own.
+    /// </summary>
+    public TriggeringObject? TriggeringObject { get; private set; }
+
+    /// <summary>Stamp the object the trigger event named (CR 603.3), as it
+    /// currently is (CR 400.7).</summary>
+    public void SetTriggeringObject(Cards.Card card) => SetTriggeringObject(card, card.Ref);
+
+    /// <summary>Stamp an object of <paramref name="card"/> that the trigger event
+    /// named and that may be gone already (the permanent that left).</summary>
+    public void SetTriggeringObject(Cards.Card card, ObjectRef named) =>
+        TriggeringObject = new TriggeringObject(card, named);
+
+    internal void RestoreTriggeringObject(TriggeringObject? value) => TriggeringObject = value;
+
+    /// <summary>
+    /// CR 603.2 / 119.9 — the "that much" / "that many" of the trigger event (the
+    /// life gained or lost), stamped by the condition as it matches. Kept per
+    /// firing like <see cref="TriggeringPlayer"/>, so two gains while the first
+    /// trigger waits each keep their own amount.
+    /// </summary>
+    public int? TriggeringAmount { get; private set; }
+
+    /// <summary>Stamp the amount of the trigger event
+    /// (<see cref="TriggeringAmount"/>).</summary>
+    public void SetTriggeringAmount(int? amount) => TriggeringAmount = amount;
+
+    /// <summary>
     /// CR 400.7 — the zone-change count of the ability's source card at the
     /// moment the ability triggered (stamped by
     /// <see cref="TriggerManager.EvaluateTriggers"/>). A source that has left
@@ -238,9 +280,70 @@ public class TriggeredAbility : ITriggeredAbility
     /// </summary>
     public int? SourceZoneChangesWhenTriggered { get; private set; }
 
+    /// <summary>
+    /// CR 603.10a / 113.7a — the object of the source card this firing is about:
+    /// for an ability that looks back at its source leaving the battlefield the
+    /// permanent that left, otherwise the object the source is as it triggers.
+    /// Effects read it through <see cref="ResolutionContext.SourceView"/>. Kept
+    /// per firing like <see cref="SourceZoneChangesWhenTriggered"/>. Null when
+    /// the source is not a card or the ability did not trigger.
+    /// </summary>
+    public ObjectRef? SourceObject { get; private set; }
+
+    /// <summary>Set <see cref="SourceObject"/> for a firing on
+    /// <paramref name="e"/> (null for a trigger no event matched), before the
+    /// intervening "if" is asked.</summary>
+    internal void NameSourceObject(GameEvent? e)
+    {
+        if (Source is not Card card)
+        {
+            SourceObject = null;
+            return;
+        }
+
+        if (e is CardMovedEvent { FromZone: ZoneType.Battlefield } moved && moved.ToZone != ZoneType.Battlefield
+            && ReferenceEquals(moved.Card, card))
+        {
+            SourceObject = moved.ObjectThatLeft ?? card.Ref;
+            return;
+        }
+
+        var left = ActiveZones.Contains(ZoneType.Battlefield) && !ActiveZones.Contains(card.Zone)
+            ? card.Memory?.LatestPermanent(card.Ref.CardId)
+            : null;
+        SourceObject = left?.Ref ?? card.Ref;
+    }
+
+    internal void RestoreSourceObject(ObjectRef? value) => SourceObject = value;
+
+    /// <summary>As <see cref="ResolutionContext.SourceView"/>, for the
+    /// intervening "if", which is asked outside a resolution.</summary>
+    internal IObjectView SourceView(Card card) => ObjectViews.Of(card, SourceObject);
+
     // Not readonly: each firing copy (NewFiring) gets its own (#4130).
-    private Queue<int?> _firingStamps = new();
-    private Dictionary<Guid, int?> _entryStamps = new();
+    private Queue<(int? Zones, ObjectRef? Object)> _firingStamps = new();
+    private Dictionary<Guid, (int? Zones, ObjectRef? Object)> _entryStamps = new();
+
+    // The objects this ability and its firings waiting for the stack, or on it,
+    // refer to.
+    IEnumerable<ObjectRef> IHoldsObjects.HeldObjects
+    {
+        get
+        {
+            var held = new List<ObjectRef>();
+            if (SourceObject is { } current) held.Add(current);
+            if (TriggeringObject is { } named) held.Add(named.Object);
+            lock (_firingStamps)
+            {
+                foreach (var stamp in _firingStamps.Concat(_entryStamps.Values))
+                {
+                    if (stamp.Object is { } waiting) held.Add(waiting);
+                }
+            }
+
+            return held;
+        }
+    }
 
     /// <summary>Stamp <see cref="SourceZoneChangesWhenTriggered"/> as the
     /// ability triggers; <paramref name="waitsForTheStack"/> when this firing
@@ -248,7 +351,7 @@ public class TriggeredAbility : ITriggeredAbility
     internal void NoteSourceWhenTriggered(bool waitsForTheStack)
     {
         SourceZoneChangesWhenTriggered = (Source as Cards.Card)?.ZoneChangeCount;
-        if (waitsForTheStack) lock (_firingStamps) _firingStamps.Enqueue(SourceZoneChangesWhenTriggered);
+        if (waitsForTheStack) lock (_firingStamps) _firingStamps.Enqueue((SourceZoneChangesWhenTriggered, SourceObject));
     }
 
     /// <summary>The queued firings were dropped without reaching the stack.</summary>
@@ -279,7 +382,7 @@ public class TriggeredAbility : ITriggeredAbility
     {
         lock (_firingStamps)
         {
-            if (_entryStamps.Remove(entryId, out var stamp)) SourceZoneChangesWhenTriggered = stamp;
+            if (_entryStamps.Remove(entryId, out var stamp)) (SourceZoneChangesWhenTriggered, SourceObject) = stamp;
         }
     }
 
@@ -305,7 +408,8 @@ public class TriggeredAbility : ITriggeredAbility
         Func<bool>? activeWhen = null,
         ModeRequest? modeRequest = null,
         Game.DamageDivisionSpec? damageDivision = null,
-        OptionalTriggerPrompt? optionalPrompt = null)
+        OptionalTriggerPrompt? optionalPrompt = null,
+        Func<TriggeredAbility, bool>? interveningIfFor = null)
     {
         Source = source ?? throw new ArgumentNullException(nameof(source));
         Controller = controller ?? throw new ArgumentNullException(nameof(controller));
@@ -324,7 +428,8 @@ public class TriggeredAbility : ITriggeredAbility
         // but now reproducible on replay.
         Timestamp = LogicalClockScope.Current.NextTimestamp();
         _resolutionState = ResolutionState.NotResolving();
-        InterveningIf = interveningIf;
+        _interveningIfFor = interveningIfFor;
+        InterveningIf = interveningIfFor is null ? interveningIf : () => interveningIfFor(this);
         ActiveZones = activeZones is null
             ? DefaultActiveZones
             : new HashSet<ZoneType>(activeZones);
@@ -370,13 +475,14 @@ public class TriggeredAbility : ITriggeredAbility
             condition: Condition,
             targets: _targets.Count > 0 ? _targets : null,
             effects: _effects.Count > 0 ? _effects : null,
-            interveningIf: InterveningIf,
+            interveningIf: _interveningIfFor is null ? InterveningIf : null,
             activeZones: ActiveZones,
             targetRequests: TargetRequests.Count > 0 ? TargetRequests : null,
             activeWhen: ActiveWhen,
             modeRequest: ModeRequest,
             damageDivision: DamageDivision,
-            optionalPrompt: OptionalPrompt) { IsReflexive = IsReflexive, ResolvesAtOnce = ResolvesAtOnce };
+            optionalPrompt: OptionalPrompt,
+            interveningIfFor: _interveningIfFor) { IsReflexive = IsReflexive, ResolvesAtOnce = ResolvesAtOnce };
 
     // #4130 — the registered ability this firing was copied from, when the
     // ability triggered again while an earlier firing was still pending or on
@@ -392,6 +498,9 @@ public class TriggeredAbility : ITriggeredAbility
     /// registered ability, so effect closures that read the registered
     /// ability's <see cref="ChosenTargets"/> see the resolving firing's.
     /// </summary>
+    internal bool IsFiringOf(TriggeredAbility registered) =>
+        ReferenceEquals(this, registered) || ReferenceEquals(_firingOf, registered);
+
     internal TriggeredAbility NewFiring()
     {
         var copy = (TriggeredAbility)MemberwiseClone();
@@ -406,6 +515,7 @@ public class TriggeredAbility : ITriggeredAbility
         // ability's per-firing stamps (#4179).
         copy._firingStamps = new();
         copy._entryStamps = new();
+        if (_interveningIfFor is { } ask) copy.InterveningIf = () => ask(copy);
         return copy;
     }
 
@@ -417,6 +527,40 @@ public class TriggeredAbility : ITriggeredAbility
     public void SetChosenTargets(IReadOnlyList<IReadOnlyList<object>> chosen)
     {
         _chosenTargets = chosen ?? Array.Empty<IReadOnlyList<object>>();
+        // CR 400.7 — a card that changes zones is a new object: remember each
+        // chosen card's zone-change count, for the CR 608.2b check.
+        _targetZoneChanges = new Dictionary<object, int>(ReferenceEqualityComparer.Instance);
+        foreach (var slot in _chosenTargets)
+            foreach (var t in slot)
+                if (t is Majik.Core.Cards.Card card) _targetZoneChanges[card] = card.ZoneChangeCount;
+    }
+
+    private Dictionary<object, int> _targetZoneChanges = new(ReferenceEqualityComparer.Instance);
+
+    /// <summary>
+    /// CR 608.2b — every target this ability chose has become illegal: it
+    /// does not resolve. #4601: each target is judged by its requirement's
+    /// <see cref="TargetRequest.Spec"/> through
+    /// <see cref="Majik.Core.Targeting.TargetEvaluator"/>, the evaluation it was
+    /// chosen from: a card that changed zones since it was chosen is a new
+    /// object (CR 400.7), and otherwise it must still be a candidate, judged now
+    /// for this ability's controller (its filter's riders, Seal Away's "tapped
+    /// creature" that untapped, #4403; and targetability, CR 115.4: hexproof,
+    /// shroud or protection gained in response). With no target chosen,
+    /// nothing is judged.
+    /// </summary>
+    public bool EveryChosenTargetIsIllegal(GameContext? game) => !RecheckTargets(game).Resolves;
+
+    /// <summary>CR 608.2b (#4601) — this ability's targets still legal, per
+    /// slot, and whether it resolves at all.</summary>
+    private (IReadOnlyList<IReadOnlyList<object>> Legal, bool Resolves) RecheckTargets(GameContext? game)
+    {
+        if (TargetRequests.Count == 0) return (_chosenTargets, true);
+        return Majik.Core.Targeting.TargetEvaluator.Recheck(
+            TargetRequests, _chosenTargets, game,
+            new Majik.Core.Targeting.TargetChooser(Controller, Source as ICard),
+            t => !(t is Majik.Core.Cards.Card card && _targetZoneChanges.TryGetValue(card, out var zc)
+                && card.ZoneChangeCount != zc));
     }
 
     /// <summary>
@@ -448,20 +592,29 @@ public class TriggeredAbility : ITriggeredAbility
             return false;
         }
 
-        if (Source is ICard card && !ActiveZones.Contains(card.Zone) && !LooksBackAtItsOwnLeave(e, card))
+        var looksBack = Source is ICard leaver && LooksBackAtItsOwnLeave(e, leaver);
+        if (Source is ICard card && !ActiveZones.Contains(card.Zone) && !looksBack)
         {
             return false;
         }
 
         // CR 711.3 — the ability isn't on the object while its face/state gate
         // is false (e.g. a front-face trigger on a back-face-up transform DFC).
-        if (!IsActiveFace())
+        // A leaves-the-battlefield ability looks back at the face that was up
+        // as its source left (CR 603.10a).
+        if (looksBack && Source is Card left
+                ? !((ActiveWhen?.Invoke() ?? true) && left.WasOnFaceAsItLeft(this, LeftAs(e, left)))
+                : !IsActiveFace())
         {
             return false;
         }
 
         return Condition.Matches(e, this);
     }
+
+    // The source as it last existed, for an event about it leaving.
+    private static PermanentState? LeftAs(GameEvent e, Card source) =>
+        (e as CardMovedEvent)?.LastKnown ?? source.Memory?.LatestPermanent(source.Ref.CardId)?.Status;
 
     public bool CanBePutOnStack() => InterveningIf?.Invoke() ?? true;
 
@@ -477,15 +630,12 @@ public class TriggeredAbility : ITriggeredAbility
         && ReferenceEquals(left.Card, card)
         && ActiveZones.Contains(ZoneType.Battlefield);
 
-    public void Resolve() => ResolveAsync(null, null).GetAwaiter().GetResult();
-
     /// <summary>
     /// PLAN 01 — resolve the triggered ability's effects (CR 608) on the
     /// async path. Builds a <see cref="ResolutionContext"/> from this
     /// ability's <see cref="Controller"/> + <see cref="ChosenTargets"/> and
     /// the resolver-supplied <paramref name="agent"/> / <paramref name="game"/>
     /// / <paramref name="ct"/>, then awaits each effect in declaration order.
-    /// The synchronous <see cref="Resolve"/> is a thin shim over this.
     /// </summary>
     public async ValueTask ResolveAsync(
         IPlayerAgent? agent,
@@ -507,10 +657,24 @@ public class TriggeredAbility : ITriggeredAbility
             with
             {
                 TriggeringPlayer = TriggeringPlayer,
+                TriggeringObject = TriggeringObject,
                 SourceZoneChangesWhenTriggered = SourceZoneChangesWhenTriggered,
+                SourceObject = SourceObject,
                 ChosenModes = _chosenModes,
                 DamageDivision = _chosenDamageDivision,
             };
+
+        // CR 608.2b — every target illegal: the ability does not resolve, and
+        // none of it happens (its "you may" is not asked). #4601: otherwise it
+        // does as much as it can and acts on no illegal target: its effects see
+        // only the targets still legal.
+        var recheck = RecheckTargets(game);
+        if (!recheck.Resolves)
+        {
+            _resolutionState = ResolutionState.Resolved(DateTime.UtcNow);
+            return;
+        }
+        if (!ReferenceEquals(recheck.Legal, _chosenTargets)) rc = rc with { ChosenTargets = recheck.Legal };
 
         // CR 603.5 / CR 117.x — an OPTIONAL ("you may") trigger asks its
         // controller at resolution whether to perform the instruction. On a NO
@@ -547,7 +711,8 @@ public class TriggeredAbility : ITriggeredAbility
         // #4130 — a second firing lends its choices to the registered ability
         // while it resolves (see NewFiring), and takes the registered ability's
         // own back afterwards.
-        var lent = _firingOf?.Lend(_chosenTargets, _chosenModes, _chosenDamageDivision, TriggeringPlayer, SourceZoneChangesWhenTriggered);
+        var lent = _firingOf?.Lend(_chosenTargets, _chosenModes, _chosenDamageDivision, TriggeringPlayer, TriggeringObject,
+            TriggeringAmount, (SourceZoneChangesWhenTriggered, SourceObject));
         var outer = Resolving.Value;
         Resolving.Value = this;
         try
@@ -561,7 +726,42 @@ public class TriggeredAbility : ITriggeredAbility
         {
             if (stack is not null) stack.CurrentResolutionController = previousResolutionController;
             Resolving.Value = outer;
-            if (lent is { } back) _firingOf!.Lend(back.Targets, back.Modes, back.Division, back.Player, back.Stamp);
+            if (lent is { } back)
+                _firingOf!.Lend(back.Targets, back.Modes, back.Division, back.Player, back.Object, back.Amount, back.Stamp);
+        }
+
+        _resolutionState = ResolutionState.Resolved(DateTime.UtcNow);
+        ForgetChoices();
+    }
+
+    /// <summary>
+    /// CR 610.3 — make an "until" duration's return
+    /// (<see cref="ResolvesAtOnce"/>): not a stack object, it happens inside
+    /// the event that ends the duration, so it cannot wait for anyone. Its
+    /// effects ask nothing (<see cref="Effect.ExecuteNow"/> throws otherwise).
+    /// </summary>
+    internal void ResolveAtOnce()
+    {
+        if (_resolutionState.IsResolving)
+        {
+            throw new InvalidOperationException("Ability is already resolving");
+        }
+
+        _resolutionState = ResolutionState.Resolving();
+        var outer = Resolving.Value;
+        Resolving.Value = this;
+        try
+        {
+            foreach (var effect in _effects)
+            {
+                if (effect is not Effect immediate)
+                    throw new InvalidOperationException($"'{effect.Description}' cannot run at once.");
+                immediate.ExecuteNow();
+            }
+        }
+        finally
+        {
+            Resolving.Value = outer;
         }
 
         _resolutionState = ResolutionState.Resolved(DateTime.UtcNow);
@@ -581,18 +781,23 @@ public class TriggeredAbility : ITriggeredAbility
     }
 
     private (IReadOnlyList<IReadOnlyList<object>> Targets, IReadOnlyList<int>? Modes,
-        IReadOnlyList<Game.DamageAllocation>? Division, Player? Player, int? Stamp) Lend(
+        IReadOnlyList<Game.DamageAllocation>? Division, Player? Player, TriggeringObject? Object, int? Amount,
+        (int? Zones, ObjectRef? Object) Stamp) Lend(
         IReadOnlyList<IReadOnlyList<object>> targets, IReadOnlyList<int>? modes,
-        IReadOnlyList<Game.DamageAllocation>? division, Player? player, int? stamp)
+        IReadOnlyList<Game.DamageAllocation>? division, Player? player, TriggeringObject? triggering, int? amount,
+        (int? Zones, ObjectRef? Object) stamp)
     {
         // The source stamp too (#4179): an effect that reads the registered
         // ability (ExileUntilSourceLeaves.CanExile) sees the resolving firing's.
-        var mine = (_chosenTargets, _chosenModes, _chosenDamageDivision, TriggeringPlayer, SourceZoneChangesWhenTriggered);
-        SourceZoneChangesWhenTriggered = stamp;
+        var mine = (_chosenTargets, _chosenModes, _chosenDamageDivision, TriggeringPlayer, TriggeringObject,
+            TriggeringAmount, (SourceZoneChangesWhenTriggered, SourceObject));
+        (SourceZoneChangesWhenTriggered, SourceObject) = stamp;
         _chosenTargets = targets;
         _chosenModes = modes;
         _chosenDamageDivision = division;
         TriggeringPlayer = player;
+        TriggeringObject = triggering;
+        TriggeringAmount = amount;
         return mine;
     }
 }

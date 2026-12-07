@@ -22,9 +22,8 @@ namespace Majik.Core.Tests.CardData.Factories;
 ///    turn."
 ///
 /// Covers:
-///   - Card identity (Instant, {1}{B}, Shapeshifter subtype; printed
-///     "Kindred Instant — Shapeshifter" but the removed Kindred/Tribal type
-///     is NOT stamped, owner/controller).
+///   - Card identity (Kindred Instant, {1}{B}, Shapeshifter subtype,
+///     owner/controller).
 ///   - Changeling keyword marker (CR 702.73 / 312).
 ///   - NamedCardFactory dispatch.
 ///   - BuildDefinition: single 1..1 target-creature request, Removal intent.
@@ -46,11 +45,7 @@ public class NamelessInversionTests
         card.Name.Should().Be("Nameless Inversion");
         card.ManaCost.Should().Be("{1}{B}");
         card.HasType(CardType.Instant).Should().BeTrue();
-        // CR 205.3 — Kindred/Tribal was removed by the 2024 errata; the seed
-        // type line is "Instant — Shapeshifter" and the engine no longer
-        // stamps the Tribal card type.
-        card.HasType(CardType.Tribal).Should().BeFalse(
-            "Nameless Inversion's modern type line carries no Kindred/Tribal type");
+        card.HasType(CardType.Kindred).Should().BeTrue("CR 308");
         card.HasSubtype(CardSubtype.Shapeshifter).Should().BeTrue();
         card.Owner.Should().BeSameAs(_alice);
         card.Controller.Should().BeSameAs(_alice);
@@ -146,7 +141,7 @@ public class NamelessInversionTests
         // A Vehicle creature (e.g. crewed): the Vehicle artifact subtype must
         // survive — "loses all CREATURE types" doesn't touch it (CR 205.3m).
         var vehicle = new Creature("Vehicle Test", "{3}", 5, 5,
-            subtypes: new[] { CardSubtype.Vehicle, CardSubtype.Construct })
+            subtypes: new[] { CardSubtype.Vehicle, CardSubtype.Construct, CardSubtype.Gideon, CardSubtype.Spacecraft })
         {
             ActiveEffects = svc,
         };
@@ -158,8 +153,9 @@ public class NamelessInversionTests
         Resolve(vehicle);
 
         var chars = svc.Compute(vehicle);
-        chars.Subtypes.Should().Contain(CardSubtype.Vehicle);
-        chars.Subtypes.Should().Contain(CardSubtype.Construct);
+        chars.Subtypes.Should().BeEquivalentTo(
+            new[] { CardSubtype.Vehicle, CardSubtype.Gideon, CardSubtype.Spacecraft },
+            "only the creature type (Construct) is lost; artifact, planeswalker and spacecraft types stay (CR 205.3, #4128)");
     }
 
     [Fact]

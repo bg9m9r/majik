@@ -202,7 +202,7 @@ public static class PriestOfForgottenGodsFactory
                 // no-op (mirrors Amalia / Stormbreath).
                 new Effect(
                     $"{CardName}: each affected player loses 2 life and sacrifices a creature",
-                    ctx =>
+                    async ctx =>
                     {
                         var eventBusInPlay = ResolvingGame.EventBus(ctx, eventBus);
                         // RE-SOURCE-SAFE: read the activating controller off the
@@ -225,13 +225,13 @@ public static class PriestOfForgottenGodsFactory
                         {
                             // CR 119.3 — life loss happens regardless of whether
                             // the player controls a creature to sacrifice.
-                            p.LoseLife(2);
+                            Fx.LoseLife(p, 2);
 
                             // CR 701.16 — "sacrifice a creature of their choice".
                             // CR 701.21a — every creature they control, whoever owns
                             // it. (Kept synchronous: the explicit sacrificeAgent
                             // test override drives the pick.)
-                            var creatures = SacrificeChoice.Eligible(p, c => c is Creature)
+                            var creatures = SacrificeChoice.Eligible(p, SacrificeChoice.IsCreature)
                                 .Cast<ICard>()
                                 .ToList();
                             if (creatures.Count == 0) continue;
@@ -244,15 +244,15 @@ public static class PriestOfForgottenGodsFactory
                             ICard pick;
                             if (agent != null)
                             {
-                                var chosen = agent
+                                var chosen = await agent
                                     .ChooseFromBattlefieldAsync(p, creatures, BotIntent.Sacrifice)
-                                    .GetAwaiter().GetResult();
+                                    .ConfigureAwait(false);
 
                                 // Validate: a creature still on this player's
                                 // battlefield. Invalid → deterministic fallback.
                                 pick = (chosen != null
                                         && chosen.Zone == ZoneType.Battlefield
-                                        && chosen.HasType(CardType.Creature)
+                                        && CurrentTypes.IsCreature(chosen)
                                         && ReferenceEquals(chosen.Controller, p))
                                     ? chosen
                                     : creatures[0];
@@ -269,7 +269,6 @@ public static class PriestOfForgottenGodsFactory
                             else Fx.Sacrifice(pick);
                         }
 
-                        return ValueTask.CompletedTask;
                     }),
 
                 // Effect 3: you add {B}{B} (CR 106.1). RE-SOURCE-SAFE — the "you"

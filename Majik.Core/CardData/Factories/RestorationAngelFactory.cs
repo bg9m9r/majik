@@ -145,7 +145,7 @@ public static class RestorationAngelFactory
             // rider drops Restoration Angel itself, non-Angel filter
             // drops every other Angel on Alice's side too.
             CandidateGatherer: ctx => owner.Zones.Battlefield.GetCards()
-                .OfType<Creature>()
+                .Creatures()
                 .Where(c => !ReferenceEquals(c, card))
                 .Where(c => !c.HasSubtype(CardSubtype.Angel))
                 .Where(c => ReferenceEquals(c.Controller, owner))

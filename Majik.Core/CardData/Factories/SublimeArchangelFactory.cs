@@ -121,7 +121,7 @@ public static class SublimeArchangelFactory
         Player owner,
         ContinuousEffectsService? continuousEffects,
         TriggerManager? triggers,
-        Func<IReadOnlyList<Creature>>? attackingCreaturesSource)
+        Func<IReadOnlyList<Permanent>>? attackingCreaturesSource)
     {
         // #4218 — attackers are read from the game's combat as the trigger
         // resolves (CR 508.1); the dispatcher builds the card with no source.
@@ -171,7 +171,7 @@ public static class SublimeArchangelFactory
     private static TriggeredAbility BuildExaltedTrigger(
         Creature source,
         Player controller,
-        Func<IReadOnlyList<Creature>>? attackingCreaturesSource) =>
+        Func<IReadOnlyList<Permanent>>? attackingCreaturesSource) =>
         Exalted.Build(source, controller, attackingCreaturesSource);
 
     /// <summary>

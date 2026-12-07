@@ -4,6 +4,7 @@ Acidic Slime	kept
 Aether Adept	kept
 Aether Channeler	kept
 Aftermath Analyst	kept
+Animate Dead	unmeasured
 Arboreal Grazer	kept
 Architects of Will	no-effect
 Archon of Cruelty	kept
@@ -18,7 +19,7 @@ Beastbond Outcaster	no-effect
 Bedlam Reveler	kept
 Bellowing Crier	kept
 Beza, the Bounding Spring	no-effect
-Big Game Hunter	no-effect
+Big Game Hunter	unmeasured
 Blade Splicer	kept
 Bloodhall Priest	unmeasured
 Bloodthirsty Adversary	no-effect
@@ -35,7 +36,7 @@ Burglar Rat	kept
 Burning-Tree Emissary	no-effect
 Cadaver Imp	kept
 Carrot Cake	kept
-Cartouche of Solidarity	kept
+Cartouche of Solidarity	unmeasured
 Cast Out	duration
 Cauldron Familiar	kept
 Cenote Scout	kept
@@ -49,9 +50,9 @@ Conquering Manticore	no-effect
 Crackling Drake	kept
 Craterhoof Behemoth	no-effect
 Cryptic Coat	kept
-Cultivator Colossus	unmeasured
+Cultivator Colossus	kept
 Daring Waverider	no-effect
-Deadshot Minotaur	no-effect
+Deadshot Minotaur	unmeasured
 Deathcap Marionette	kept
 Deceiver Exarch	no-effect
 Deep-Cavern Bat	duration
@@ -87,6 +88,7 @@ Floodpits Drowner	kept
 Foundation Breaker	kept
 Frilled Mystic	no-effect
 Frost Lynx	no-effect
+Fury	kept
 Garruk's Uprising	unmeasured
 Generous Ent	kept
 Generous Stray	kept
@@ -143,10 +145,10 @@ Leonin Relic-Warder	kept
 Leyline Binding	duration
 Llanowar Visionary	kept
 Lumbering Worldwagon	kept
-Lumra, Bellow of the Woods	unmeasured
+Lumra, Bellow of the Woods	kept
 Mabel, Heir to Cragflame	kept
 Mage's Attendant	kept
-Magmatic Hellkite	no-effect
+Magmatic Hellkite	unmeasured
 Man-o'-War	kept
 Mana Geode	no-effect
 Massacre Wurm	differs
@@ -159,14 +161,14 @@ Meteor Golem	kept
 Mob Lookout	kept
 Mogg War Marshal	kept
 Moonshaker Cavalry	no-effect
-Muck Drubb	no-effect
+Muck Drubb	unmeasured
 Mulldrifter	kept
 Munitions Expert	lost
-Murasa Sproutling	no-effect
+Murasa Sproutling	unmeasured
 Murderous Redcap	kept
 Mutable Explorer	kept
 Myr Battlesphere	kept
-Mystic Snake	no-effect
+Mystic Snake	unmeasured
 Nekrataal	kept
 Nest Invader	kept
 Nightshade Assassin	no-effect
@@ -180,7 +182,6 @@ Omnath, Locus of Creation	kept
 Orcish Bowmasters	kept
 Outcaster Greenblade	kept
 Outcaster Trailblazer	no-effect
-Overlord of the Balemurk	kept
 Overlord of the Boilerbilges	kept
 Overlord of the Floodpits	differs
 Overlord of the Hauntwoods	kept
@@ -196,7 +197,6 @@ Plumecreed Escort	no-effect
 Portable Hole	duration
 Primeval Titan	kept
 Prophetic Prism	kept
-Quantum Riddler	kept
 Ranger of Eos	no-effect
 Ranger-Captain of Eos	no-effect
 Rattlechains	no-effect
@@ -222,7 +222,7 @@ Satyr Wayfinder	kept
 Scrapwork Mutt	kept
 Sea Gate Oracle	kept
 Sea Gate Stormcaller	no-effect
-Seal Away	no-effect
+Seal Away	unmeasured
 Seasoned Pyromancer	kept
 Seekers' Squire	kept
 Sentinel Totem	no-effect
@@ -231,7 +231,7 @@ Servo Schematic	kept
 Severance Priest	kept
 Shaman of Spring	kept
 Shaman of the Pack	lost
-Sheltered by Ghosts	duration
+Sheltered by Ghosts	unmeasured
 Shriekmaw	kept
 Siege-Gang Commander	kept
 Silvergill Adept	kept
@@ -248,15 +248,16 @@ Solitary Sanctuary	differs
 Solitude	kept
 Soul-Guide Lantern	kept
 Sower of Temptation	no-effect
-Spell Queller	no-effect
-Spellstutter Sprite	no-effect
+Spell Queller	unmeasured
+Spellseeker	kept
+Spellstutter Sprite	unmeasured
 Spelunking	kept
 Spineseeker Centipede	kept
 Spinewoods Paladin	kept
 Spirited Companion	kept
 Splash Lasher	kept
 Splitskin Doll	kept
-Spreading Seas	kept
+Spreading Seas	unmeasured
 Springbloom Druid	kept
 Spyglass Siren	kept
 Static Prison	duration
@@ -283,7 +284,6 @@ Thought-Knot Seer	kept
 Thraben Inspector	kept
 Thragtusk	kept
 Thundermaw Hellkite	no-effect
-Thundertrap Trainer	kept
 Tidebinder Mage	no-effect
 Tidehollow Sculler	kept
 Tinker's Tote	kept
@@ -295,6 +295,7 @@ Tourach, Dread Cantor	unmeasured
 Tribute Mage	kept
 Trinket Mage	no-effect
 Twin-Silk Spider	kept
+Up the Beanstalk	kept
 Urza, Lord High Artificer	kept
 Vendilion Clique	kept
 Venser, Shaper Savant	kept
@@ -303,7 +304,7 @@ Viashino Pyromancer	kept
 Vibrance	kept
 Voldaren Epicure	kept
 Voltaic Brawler	no-effect
-Voracious Greatshark	no-effect
+Voracious Greatshark	unmeasured
 Wall of Blossoms	kept
 Wall of Omens	kept
 Wary Thespian	no-effect

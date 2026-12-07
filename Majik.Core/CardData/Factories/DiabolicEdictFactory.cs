@@ -113,7 +113,7 @@ public static class DiabolicEdictFactory
                 var raw = resolver(chosen.Targets[0][0]);
                 return new IEffect[]
                 {
-                    new Effect($"{CardName}: target player sacrifices a creature", () =>
+                    new Effect($"{CardName}: target player sacrifices a creature", async _ =>
                     {
                         // CR 608.2b — illegal-target guard. If the resolver
                         // returns something that is not a Player the spell
@@ -122,7 +122,7 @@ public static class DiabolicEdictFactory
 
                         // CR 701.21a — gather every creature the target player
                         // controls, whoever owns it (pre-filtered to legal picks).
-                        var creatures = SacrificeChoice.Eligible(victim, c => c is Creature)
+                        var creatures = SacrificeChoice.Eligible(victim, SacrificeChoice.IsCreature)
                             .Cast<ICard>()
                             .ToList();
 
@@ -139,16 +139,16 @@ public static class DiabolicEdictFactory
                         ICard? pick = null;
                         if (agent != null)
                         {
-                            pick = agent
+                            pick = await agent
                                 .ChooseFromBattlefieldAsync(victim, creatures, BotIntent.Sacrifice)
-                                .GetAwaiter().GetResult();
+                                .ConfigureAwait(false);
 
                             // Validate the agent pick: must be a creature
                             // still on the battlefield and controlled by
                             // the victim. Invalid → deterministic fallback.
                             if (pick == null
                                 || pick.Zone != ZoneType.Battlefield
-                                || !pick.HasType(CardType.Creature)
+                                || !CurrentTypes.IsCreature(pick)
                                 || !ReferenceEquals(pick.Controller, victim))
                             {
                                 pick = creatures[0];

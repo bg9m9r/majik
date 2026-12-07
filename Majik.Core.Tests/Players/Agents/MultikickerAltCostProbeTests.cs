@@ -9,6 +9,7 @@ using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Players.Agents;
 
@@ -22,18 +23,19 @@ namespace Majik.Core.Tests.Players.Agents;
 /// </summary>
 public class MultikickerAltCostProbeTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     private GameContext Ctx() => new(
         _alice, new[] { _alice, _bob }, _alice,
-        1, StepStateType.PreCombatMain, new Majik.Core.Stack.Stack());
+        1, StepStateType.PreCombatMain, _game.Services.Stack);
 
     [Fact]
     public void CandidatesFor_AlwaysEmpty_MultikickerIsAnAdditionalCost()
     {
         var chalice = EverflowingChaliceFactory.Create(_alice);
-        _alice.Zones.Hand.AddCard(chalice);
+        _game.Place(_alice, chalice, ZoneType.Hand);
 
         new MultikickerAltCostProbe()
             .CandidatesFor(chalice, _alice, Ctx())
@@ -44,7 +46,7 @@ public class MultikickerAltCostProbeTests
     public void MultikickerCostFor_ReturnsPerKickCost_ForEverflowingChaliceInHand()
     {
         var chalice = EverflowingChaliceFactory.Create(_alice);
-        _alice.Zones.Hand.AddCard(chalice);
+        _game.Place(_alice, chalice, ZoneType.Hand);
 
         new MultikickerAltCostProbe()
             .MultikickerCostFor(chalice, _alice)
@@ -55,7 +57,7 @@ public class MultikickerAltCostProbeTests
     public void MultikickerCostFor_Null_WhenCardNotInHand()
     {
         var chalice = EverflowingChaliceFactory.Create(_alice);
-        _alice.Zones.Battlefield.AddCard(chalice);
+        _game.Place(_alice, chalice);
 
         new MultikickerAltCostProbe()
             .MultikickerCostFor(chalice, _alice)
@@ -67,7 +69,7 @@ public class MultikickerAltCostProbeTests
     {
         var bolt = new Instant("Lightning Bolt", "R");
         bolt.ChangeOwner(_alice);
-        _alice.Zones.Hand.AddCard(bolt);
+        _game.Place(_alice, bolt, ZoneType.Hand);
 
         new MultikickerAltCostProbe()
             .MultikickerCostFor(bolt, _alice)
@@ -78,7 +80,7 @@ public class MultikickerAltCostProbeTests
     public void BuildAdditionalCost_ProducesMultikickerCost_WithChosenTimes()
     {
         var chalice = EverflowingChaliceFactory.Create(_alice);
-        _alice.Zones.Hand.AddCard(chalice);
+        _game.Place(_alice, chalice, ZoneType.Hand);
 
         var cost = new MultikickerAltCostProbe().BuildAdditionalCost(chalice, times: 3);
         cost.Should().BeOfType<MultikickerAdditionalCost>()
@@ -90,7 +92,7 @@ public class MultikickerAltCostProbeTests
     {
         var bolt = new Instant("Lightning Bolt", "R");
         bolt.ChangeOwner(_alice);
-        _alice.Zones.Hand.AddCard(bolt);
+        _game.Place(_alice, bolt, ZoneType.Hand);
 
         new MultikickerAltCostProbe()
             .BuildAdditionalCost(bolt, times: 2)
@@ -104,7 +106,7 @@ public class MultikickerAltCostProbeTests
         // the alt-cost stream stays empty for the chalice (regression that the
         // probe doesn't accidentally surface a phantom alternative cost).
         var chalice = EverflowingChaliceFactory.Create(_alice);
-        _alice.Zones.Hand.AddCard(chalice);
+        _game.Place(_alice, chalice, ZoneType.Hand);
 
         AlternativeCostProbeRegistry.CreateDefault()
             .CandidatesFor(chalice, _alice, Ctx())

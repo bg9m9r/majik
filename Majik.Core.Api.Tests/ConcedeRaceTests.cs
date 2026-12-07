@@ -5,6 +5,7 @@ using Majik.Core.Api.Dtos;
 using Majik.Core.Cards;
 using Majik.Core.Events;
 using Majik.Core.Random;
+using Majik.Core.Zones;
 using Xunit;
 
 namespace Majik.Core.Api.Tests;
@@ -18,11 +19,6 @@ namespace Majik.Core.Api.Tests;
 /// </summary>
 public class ConcedeRaceTests
 {
-    private static RemoteAgent Seat(GameFacade facade, string field) =>
-        (RemoteAgent)typeof(GameFacade)
-            .GetField(field, System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
-            .GetValue(facade)!;
-
     [Fact]
     public async Task SubmitRacingConcede_RejectedSubmitsNeverApply_NoFault()
     {
@@ -33,7 +29,7 @@ public class ConcedeRaceTests
             var facade = GameFacade.Create("Alice", "Bob", deck, deck.ToList());
             var land = new Land("Forest");
             land.SetOwner(facade.Alice); land.SetController(facade.Alice);
-            facade.Alice.Zones.Hand.AddCard(land); land.SetZone(Majik.Core.Zones.ZoneType.Hand);
+            facade.Place(facade.Alice, land, ZoneType.Hand);
             var landEntered = false;
             facade.EventBus.Subscribe<CardMovedEvent>(e =>
             {
@@ -48,7 +44,7 @@ public class ConcedeRaceTests
                 go.Wait();
                 try
                 {
-                    Seat(facade, "_aliceAgent").Submit(new PlayLandCommand(land.InstanceId) { PlayerId = facade.Alice.Id });
+                    facade.AliceAgent().Submit(new PlayLandCommand(land.InstanceId) { PlayerId = facade.Alice.Id });
                     submitAccepted = true;
                 }
                 catch (InvalidOperationException ex) when (ex.Message.Contains("game is over"))
@@ -69,9 +65,9 @@ public class ConcedeRaceTests
             if (landEntered && !submitAccepted) appliedWithoutAcceptance++;
             facade.Alice.HasLost.Should().BeTrue();
             // Once ConcedeAsync has been entered, nothing is accepted from either seat.
-            foreach (var (seat, player) in new[] { ("_aliceAgent", facade.Alice), ("_bobAgent", facade.Bob) })
+            foreach (var (seat, player) in new[] { (facade.AliceAgent(), facade.Alice), (facade.BobAgent(), facade.Bob) })
             {
-                FluentActions.Invoking(() => Seat(facade, seat).Submit(new PassPriorityCommand { PlayerId = player.Id }))
+                FluentActions.Invoking(() => seat.Submit(new PassPriorityCommand { PlayerId = player.Id }))
                     .Should().Throw<InvalidOperationException>().WithMessage("*game is over*");
             }
         }
@@ -90,7 +86,7 @@ public class ConcedeRaceTests
         var facade = GameFacade.Create("Alice", "Bob", deck, deck.ToList());
         var land = new Land("Forest");
         land.SetOwner(facade.Alice); land.SetController(facade.Alice);
-        facade.Alice.Zones.Hand.AddCard(land); land.SetZone(Majik.Core.Zones.ZoneType.Hand);
+        facade.Place(facade.Alice, land, ZoneType.Hand);
         var landEntered = false;
         facade.EventBus.Subscribe<CardMovedEvent>(e =>
         {
@@ -98,7 +94,7 @@ public class ConcedeRaceTests
         });
         await facade.StartAsync();
 
-        var alice = Seat(facade, "_aliceAgent");
+        var alice = facade.AliceAgent();
         var held = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         alice.BeforeAnswerPickupForTest = () => { held.TrySetResult(); return release.Task; };
@@ -133,8 +129,8 @@ public class ConcedeRaceTests
             if (e.Type == nameof(PlayerLostEvent)) lock (losses) losses.Add(e.Payload is { } p ? PlayerOf(p) : Guid.Empty);
         });
         await facade.StartFullGameAsync(firstPlayerSlot: 0, maxTurns: 10, rng: new GameRandom(5));
-        var alice = Seat(facade, "_aliceAgent");
-        var bob = Seat(facade, "_bobAgent");
+        var alice = facade.AliceAgent();
+        var bob = facade.BobAgent();
         var aliceMulliganed = false;
         for (var step = 0; alice.ExpectedCommandKinds?.Contains(typeof(ChooseCardsToBottomCommand)) != true; step++)
         {

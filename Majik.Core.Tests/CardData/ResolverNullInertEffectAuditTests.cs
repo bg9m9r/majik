@@ -1,3 +1,4 @@
+using Majik.Core.CardData;
 using FluentAssertions;
 using Xunit;
 
@@ -115,6 +116,22 @@ public sealed class ResolverNullInertEffectAuditTests
         var violations = ResolverNullInertEffectAudit.Analyze(InertSample, "FakeInertFactory.cs");
         violations.Should().ContainSingle()
             .Which.ResolverParam.Should().Be("opponentResolver");
+    }
+
+    [Fact]
+    public void Analyzer_DoesNotFlag_ResolverDefaultedToLiveCombat()
+    {
+        const string live = """
+            public static class LiveAttackersFactory
+            {
+                public static object Create(Player owner, Func<IReadOnlyList<Permanent>>? attackers)
+                {
+                    attackers ??= Majik.Core.Combat.LiveCombat.AttackingCreatures;
+                    return new Effect("count", () => owner.GainLife(attackers().Count));
+                }
+            }
+            """;
+        ResolverNullInertEffectAudit.Analyze(live, "LiveAttackersFactory.cs").Should().BeEmpty();
     }
 
     [Fact]

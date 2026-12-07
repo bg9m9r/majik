@@ -47,7 +47,9 @@ namespace Majik.Core.Api;
 /// same checks for a non-mana activated ability of a card Self owns in its hand
 /// or graveyard, when the ability's cost names that zone
 /// (<see cref="ActivationZone"/>: "Discard this card" for cycling and channel,
-/// "Exile this card from your graveyard"). <see cref="AbilityRefDto.PermanentInstanceId"/>
+/// "Exile this card from your graveyard"), or the ability says it works there
+/// (ninjutsu from the hand, CR 702.49a; commander ninjutsu from the command
+/// zone too, CR 702.49d). <see cref="AbilityRefDto.PermanentInstanceId"/>
 /// is then the card's instance id in that zone.</item>
 /// <item><b>Loyalty</b> — CR 606.3: sorcery window, once per turn, loyalty cost
 /// payable (<see cref="LoyaltyAbility.CanActivate"/>).</item>
@@ -108,20 +110,21 @@ public static class PriorityLegalActions
         var lands = new List<Guid>();
         var casts = new List<Guid>();
         var abilities = new List<AbilityRefDto>();
+        var unavailable = new List<UnavailableAbilityDto>();
 
         // CR 305.1 / 305.2 — land plays.
         if (sorceryWindow && ctx.LandPlayAvailable)
         {
             foreach (var card in self.Zones.Hand.GetCards())
             {
-                if (Guard(card, "land play", () => card.HasType(CardType.Land))) lands.Add(card.InstanceId);
+                if (Guard(card, "land play", () => card.HasType(CardType.Land) && LandIsPlayable(card))) lands.Add(card.InstanceId);
             }
             var fromExile = Guard<IReadOnlyList<ICard>>(self, "lands playable from exile",
                 () => Majik.Core.Keywords.ExilePlayPermission.PlayableLandsFromExile(self).ToList(),
                 fallback: Array.Empty<ICard>());
             foreach (var card in fromExile)
             {
-                if (!lands.Contains(card.InstanceId)) lands.Add(card.InstanceId);
+                if (!lands.Contains(card.InstanceId) && LandIsPlayable(card)) lands.Add(card.InstanceId);
             }
         }
 
@@ -134,6 +137,14 @@ public static class PriorityLegalActions
             () => CastOptions.Candidates(self, ctx).ToList(), fallback: Array.Empty<CastOption>());
         foreach (var option in candidates)
         {
+            // #4156 — a card the engine does not implement is not offered, by
+            // any way to cast it. A modal double-faced card's back face is
+            // judged as its own face (CR 712.3): the land or spell on the back.
+            if (!Guard(option.Card, "implemented", () => Majik.Core.CardData.CardImplementation.IsFacePlayable(
+                    option.Card, backFace: option.Kind == CastOptions.BackFaceKind, out _)))
+            {
+                continue;
+            }
             var legal = option.Kind switch
             {
                 CastOptions.NormalKind when option.BackFace == false =>
@@ -163,20 +174,22 @@ public static class PriorityLegalActions
                 var controller = permanent.Controller ?? permanent.Owner;
                 if (!ReferenceEquals(controller, self)) continue;
                 var list = Guard<IReadOnlyList<IAbility>>(permanent, "abilities", () => permanent.Abilities.ToList(), fallback: Array.Empty<IAbility>());
-                CollectAbilities(permanent, list, self, ctx, sorceryWindow, sources, abilities);
+                CollectAbilities(permanent, list, self, ctx, sorceryWindow, sources, abilities, unavailable);
             }
         }
 
         // CR 113.6 / 602.1 — activated abilities that work from the hand or
         // the graveyard (cycling, typecycling, channel, "Discard this card:",
-        // "Exile this card from your graveyard:"), of cards Self owns there.
-        foreach (var card in self.Zones.Hand.GetCards().Concat(self.Zones.Graveyard.GetCards()))
+        // "Exile this card from your graveyard:", ninjutsu), of cards Self
+        // owns there; the command zone for commander ninjutsu (CR 702.49d).
+        foreach (var card in self.Zones.Hand.GetCards().Concat(self.Zones.Graveyard.GetCards())
+                     .Concat(self.Zones.Command.GetCards()))
         {
             var list = Guard<IReadOnlyList<IAbility>>(card, "abilities", () => card.Abilities.ToList(), fallback: Array.Empty<IAbility>());
             foreach (var activated in list.OfType<IActivatedAbility>())
             {
                 if (activated is IManaAbility) continue;
-                if (Guard(card, "ability", () => ActivationZone.Of(activated) == card.Zone
+                if (Guard(card, "ability", () => ActivationZone.WorksFrom(activated, card.Zone)
                         && IsActivatable(activated, card, self, ctx, sorceryWindow, sources)))
                 {
                     abilities.Add(new AbilityRefDto(card.InstanceId, activated.Id, ActivatedKind));
@@ -184,8 +197,14 @@ public static class PriorityLegalActions
             }
         }
 
-        return (new LegalActionsDto(lands, casts, abilities, castOptions.Select(o => o.ToDto()).ToList()), castOptions);
+        return (new LegalActionsDto(lands, casts, abilities, castOptions.Select(o => o.ToDto()).ToList(), unavailable), castOptions);
     }
+
+    /// <summary>#4156 — CR 305.1: a land the engine does not implement is not
+    /// played. A modal double-faced card plays its land face; its spell face
+    /// is judged by the cast offer.</summary>
+    private static bool LandIsPlayable(ICard card) =>
+        Majik.Core.CardData.CardImplementation.IsLandPlayable(card, out _);
 
     /// <summary>Run one card-supplied check; a throw counts as "not legal" for
     /// that item only, and is reported (not swallowed, not fail-fast).</summary>
@@ -212,7 +231,7 @@ public static class PriorityLegalActions
 
     private static void CollectAbilities(
         Permanent permanent, IEnumerable<IAbility> abilities, Player self, GameContext ctx, bool sorceryWindow,
-        IReadOnlyList<ManaSource> sources, List<AbilityRefDto> into)
+        IReadOnlyList<ManaSource> sources, List<AbilityRefDto> into, List<UnavailableAbilityDto> unavailable)
     {
         var manaListed = false;
         foreach (var ability in abilities)
@@ -243,18 +262,79 @@ public static class PriorityLegalActions
                     {
                         into.Add(new AbilityRefDto(permanent.InstanceId, loyalty.Id, LoyaltyKind));
                     }
+                    else
+                    {
+                        unavailable.Add(new UnavailableAbilityDto(permanent.InstanceId, loyalty.Id, LoyaltyKind,
+                            WhyNotLoyalty(loyalty, ctx, sorceryWindow)));
+                    }
                     break;
                 case IActivatedAbility activated:
                     // CR 113.6 — an ability that works from the hand or a
                     // graveyard is not activated from the battlefield.
-                    if (!ActivationZone.IsOffBattlefield(activated)
-                        && IsActivatable(activated, permanent, self, ctx, sorceryWindow, sources))
+                    if (ActivationZone.IsOffBattlefield(activated)) break;
+                    if (IsActivatable(activated, permanent, self, ctx, sorceryWindow, sources))
                     {
                         into.Add(new AbilityRefDto(permanent.InstanceId, activated.Id, ActivatedKind));
+                    }
+                    else
+                    {
+                        unavailable.Add(new UnavailableAbilityDto(permanent.InstanceId, activated.Id, ActivatedKind,
+                            WhyNotActivatable(activated, permanent, self, ctx, sorceryWindow, sources)));
                     }
                     break;
             }
         }
+    }
+
+    /// <summary>Majik-Gaming-LLC/majik.client#114 — why a loyalty ability is not offered,
+    /// in the order <see cref="CollectAbilities"/> checks it (display only).</summary>
+    private static string WhyNotLoyalty(LoyaltyAbility loyalty, GameContext ctx, bool sorceryWindow)
+    {
+        // CR 606.3 — once per turn, at sorcery speed. On another player's turn the
+        // timing is the reason (the once-per-turn mark is cleared at its controller's turn).
+        if (!sorceryWindow && !ReferenceEquals(ctx.ActivePlayer, ctx.Self)) return "Only as a sorcery";
+        // CR 602.5, 606.3 — a static stops its planeswalker's activated abilities.
+        if (ActivatedAbilityRestrictions.IsLoyaltyAbilityRestricted(loyalty)) return "Its abilities can't be activated";
+        if (loyalty.Source.LoyaltyAbilityActivatedThisTurn) return "Loyalty ability already used this turn";
+        if (!sorceryWindow) return "Only as a sorcery";
+        // CR 606.5 — a negative cost can't be paid with too little loyalty.
+        if (!loyalty.CanActivate()) return "Not enough loyalty";
+        if (!Targeting.TargetFeasibility.HasLegalTargets(loyalty.TargetRequests, ctx)) return "No legal targets";
+        return CantNow;
+    }
+
+    private const string CantNow = "Can't activate now";
+
+    /// <summary>Majik-Gaming-LLC/majik.client#114 — why an activated ability of a permanent
+    /// is not offered, from the same gates <see cref="IsActivatable"/> applies
+    /// (display only; the first gate that fails names the reason).</summary>
+    private static string WhyNotActivatable(
+        IActivatedAbility ability, Permanent source, Player self, GameContext ctx, bool sorceryWindow,
+        IReadOnlyList<ManaSource> sources)
+    {
+        // CR 602.5c — a named suppressor (Pithing Needle).
+        if (ActivatedAbilityRestrictions.IsActivatedAbilityRestricted(ability)) return "Its abilities can't be activated";
+        // CR 602.5b — "Activate only if ...".
+        if (!ability.CanActivateNow() || (ability is ActivatedAbility concrete && !concrete.CanActivateNow(ctx)))
+            return "Its condition isn't met";
+        // CR 307.5 — "Activate only as a sorcery".
+        if (ability.IsSorcerySpeed && !sorceryWindow) return "Only as a sorcery";
+        if (!Validator.ValidateAction(new ActivateAbilityAction(ability, self, sorceryWindow)).IsValid) return CantNow;
+        // CR 302.6 — a {T} cost: the source is tapped, or a creature with summoning sickness.
+        if (ability.Costs.Any(c => c is AdditionalCost { CostType: AdditionalCostType.Tap } tap && !tap.CanPay(self)))
+            return source.IsTapped ? "Tapped" : "Summoning sick";
+        if (!CanPayActivationCosts(ability, source, self, sources))
+        {
+            var spend = ManaSpendContext.ForAbilityCost(source);
+            var nonMana = ActivationMana.ManaPart(ability.Costs, self, source) is null
+                ? ability.Costs
+                : ActivationMana.NonMana(ability.Costs);
+            return new CostPayment().CanPayCosts(self, nonMana, spend) ? "Not enough mana" : "Can't pay the cost";
+        }
+        // CR 602.2b — the ability needs targets and none are legal.
+        if (ability is ActivatedAbility withTargets && !Targeting.TargetFeasibility.HasLegalTargets(withTargets.TargetRequests, ctx))
+            return "No legal targets";
+        return CantNow;
     }
 
     private static bool SafeCanActivate(IManaAbility mana)
@@ -288,13 +368,78 @@ public static class PriorityLegalActions
             || Targeting.TargetFeasibility.HasLegalTargets(withTargets.TargetRequests, ctx);
     }
 
+    /// <summary>
+    /// CR 601.2h — a spell whose additional cost sacrifices a permanent
+    /// (Eldritch Evolution) is paid by giving that permanent up, so the mana
+    /// it could have made is not there to pay the mana cost (an Eldrazi Spawn
+    /// sacrificed as the cost cannot also be sacrificed for {C}). The cast is
+    /// offered only when some choice of what to sacrifice leaves the mana cost
+    /// payable: the permanents that are not mana sources are given up first,
+    /// as the bots do (SacrificeTradePolicy).
+    /// </summary>
+    private static bool SacrificeLeavesCostPayable(
+        ICard card, Player self, ManaCost cost, IReadOnlyList<ManaSource> sources,
+        IEnumerable<IAdditionalCost>? additional)
+    {
+        var sacrifices = additional?.OfType<ISacrificeChoiceCost>().ToList();
+        if (sacrifices is null || sacrifices.Count == 0) return true;
+        return SacrificePayable(card, self, cost, sources, sacrifices, 0, new HashSet<Permanent>(ReferenceEqualityComparer.Instance), new int[] { 0 });
+    }
+
+    // Tries every way to satisfy the sacrifice costs from index i on; permanents
+    // that are not mana sources are given up first (they cost nothing), so only
+    // the mana sources forced into the sacrifice are enumerated. Any choice that
+    // leaves the cost payable offers the cast; a budget overrun offers it too
+    // (the offer never hides a castable spell).
+    private static bool SacrificePayable(
+        ICard card, Player self, ManaCost cost, IReadOnlyList<ManaSource> sources,
+        List<ISacrificeChoiceCost> sacrifices, int i, HashSet<Permanent> given, int[] budget)
+    {
+        if (i == sacrifices.Count)
+            return CanAfford(card, self, cost, sources.Where(s => !given.Contains(s.Permanent)).ToList());
+        var sacrifice = sacrifices[i];
+        var eligible = sacrifice.EligiblePermanents(self).Where(p => !given.Contains(p)).ToList();
+        // Too few to choose from: the cost itself is unpayable, which its CanPay reports.
+        if (eligible.Count < sacrifice.SacrificeCount) return true;
+        var free = eligible.Where(p => !sources.Any(s => ReferenceEquals(s.Permanent, p))).ToList();
+        var mana = eligible.Except(free).ToList();
+        var fromFree = free.Take(sacrifice.SacrificeCount).ToList();
+        var need = sacrifice.SacrificeCount - fromFree.Count;
+        foreach (var p in fromFree) given.Add(p);
+        try
+        {
+            if (need == 0) return SacrificePayable(card, self, cost, sources, sacrifices, i + 1, given, budget);
+            foreach (var combo in Combinations(mana, need))
+            {
+                if (++budget[0] > 2000) return true;
+                foreach (var p in combo) given.Add(p);
+                var ok = SacrificePayable(card, self, cost, sources, sacrifices, i + 1, given, budget);
+                foreach (var p in combo) given.Remove(p);
+                if (ok) return true;
+            }
+            return false;
+        }
+        finally { foreach (var p in fromFree) given.Remove(p); }
+    }
+
+    private static IEnumerable<List<Permanent>> Combinations(List<Permanent> items, int k, int start = 0)
+    {
+        if (k == 0) { yield return new List<Permanent>(); yield break; }
+        for (var i = start; i <= items.Count - k; i++)
+            foreach (var rest in Combinations(items, k - 1, i + 1))
+            {
+                rest.Insert(0, items[i]);
+                yield return rest;
+            }
+    }
+
     private static bool CanPayActivationCosts(
         IActivatedAbility ability, ICard source, Player self, IReadOnlyList<ManaSource> sources)
     {
         var spend = ManaSpendContext.ForAbilityCost(source);
         var payment = new CostPayment();
         if (payment.CanPayCosts(self, ability.Costs, spend)) return true;
-        if (ActivationMana.ManaPart(ability.Costs, self) is not { } mana) return false;
+        if (ActivationMana.ManaPart(ability.Costs, self, source) is not { } mana) return false;
         if (!payment.CanPayCosts(self, ActivationMana.NonMana(ability.Costs), spend)) return false;
         // CR 106.4 — only mana this ability's cost may spend: a source's
         // restricted ability (Ancient Ziggurat: creature spells only) and
@@ -318,21 +463,27 @@ public static class PriorityLegalActions
         // CR 117.1 / 307.1 / 601.3 — timing + registered casting restrictions.
         var action = new CastSpellAction(
             card, self, sorceryWindow, ZoneType.Hand, targets: null, targetSpec: null, currentStep: ctx.CurrentPhase);
-        if (!Validator.ValidateAction(action).IsValid) return false;
+        var legality = Validator.ValidateAction(action);
+        if (!legality.IsValid) return false;
 
-        // CR 601.2f — effective cost after reductions / increases; X chosen as 0.
+        // CR 601.2f — effective cost after reductions / increases, with the
+        // smallest X the spell can be announced with (0 unless a "can't cast"
+        // effect rules it out, CR 601.3a).
         // A printed "or pay {N}" cost paid with mana is in the total (#4014).
         ManaCost cost;
         try
         {
             cost = CostReduction.TotalCost(card, self, ctx.AllPlayers, alternative: null,
-                PrintedCostMana.With(null, ctx.SpellDefinitions?.Invoke(card, self)?.AdditionalCosts));
+                PrintedCostMana.With(null, ctx.SpellDefinitions?.Invoke(card, self)?.AdditionalCosts),
+                xValue: AtLeastX(legality));
         }
         catch (InvalidOperationException)
         {
             return false;
         }
         if (!CanAfford(card, self, cost, sources)) return false;
+        if (!SacrificeLeavesCostPayable(card, self, cost, sources,
+                ctx.SpellDefinitions?.Invoke(card, self)?.AdditionalCosts)) return false;
 
         // CR 601.2c — a spell that requires targets can be cast only if enough
         // legal targets exist; for a modal spell, enough modes must have them.
@@ -365,15 +516,22 @@ public static class PriorityLegalActions
         }
 
         var action = new CastSpellAction(
-            card, self, sorceryWindow, option.Zone, targets: null, targetSpec: null, currentStep: ctx.CurrentPhase);
-        if (!Validator.ValidateAction(action).IsValid) return false;
+            card, self, sorceryWindow, option.Zone, targets: null, targetSpec: null, currentStep: ctx.CurrentPhase)
+        {
+            Face = CastFaces.For(card, option.Alternative),
+            AlternativeCost = option.Alternative,
+        };
+        var legality = Validator.ValidateAction(action);
+        if (!legality.IsValid) return false;
 
         // A cast from exile may let mana be spent as though it were any colour.
+        var total = AtLeastX(legality) is { } x ? CastOptions.TotalCostOf(option, self, ctx, x) : option.ManaCost;
         var cost = card is Card { RuntimeExileCastSpendAsAnyColor: true } && option.Zone == ZoneType.Exile
-            ? option.ManaCost.WithColoredFoldedToGeneric()
-            : option.ManaCost;
+            ? total.WithColoredFoldedToGeneric()
+            : total;
         if (!CanAfford(card, self, cost, sources)) return false;
         if (option.Additional is { } additional && !additional.All(c => c.CanPay(self))) return false;
+        if (!SacrificeLeavesCostPayable(card, self, cost, sources, option.Additional)) return false;
 
         if (SpellSupport.CannotBeCast(card, self, ctx.SpellDefinitions)) return false;
         var definition = ctx.SpellDefinitions?.Invoke(card, self);
@@ -397,7 +555,10 @@ public static class PriorityLegalActions
         // hand" gate (a card with no mana cost, CR 118.6) does not apply; only
         // the timing does. No source zone is named, so the zone gates are skipped.
         var action = new CastSpellAction(
-            card, self, sorceryWindow, fromZone: null, targets: null, targetSpec: null, currentStep: ctx.CurrentPhase);
+            card, self, sorceryWindow, fromZone: null, targets: null, targetSpec: null, currentStep: ctx.CurrentPhase)
+        {
+            AlternativeCost = suspend,
+        };
         if (!Validator.ValidateAction(action).IsValid) return false;
         // CR 116.2f / 106.4 — the suspend cost is paid as a special action,
         // not for a spell: mana restricted to spells (Cavern of Souls) does
@@ -422,18 +583,23 @@ public static class PriorityLegalActions
         var card = option.Card;
         if (!face.CanCastFor(card, self)) return false;
         if (!face.IsLegalInContext(ctx.ActivePlayer, ctx.CurrentPhase, ctx.Stack.Count == 0, self)) return false;
-        // Casting restrictions other than timing (CR 601.3); the spell's own
-        // timing was checked above.
+        // Casting restrictions (CR 601.3), "only at sorcery speed" among them,
+        // judged on the spell cast (CR 601.3e).
         var action = new CastSpellAction(
-            card, self, face.IsSorcerySpeed ? sorceryWindow : sorceryWindow || !card.HasType(CardType.Instant),
-            option.Zone, targets: null, targetSpec: null, currentStep: ctx.CurrentPhase);
-        if (!Validator.ValidateAction(action).IsValid) return false;
+            card, self, sorceryWindow, option.Zone, targets: null, targetSpec: null, currentStep: ctx.CurrentPhase)
+        {
+            Face = CastFaces.For(card, face),
+            AlternativeCost = face,
+        };
+        var legality = Validator.ValidateAction(action);
+        if (!legality.IsValid) return false;
         // CR 601.2f — cost increases and reductions apply to the spell cast.
         ManaCost cost;
         try
         {
             cost = CostReduction.TotalCost(card, self, ctx.AllPlayers, face,
-                PrintedCostMana.With(option.Additional, face.Definition(card, self, ctx)?.AdditionalCosts));
+                PrintedCostMana.With(option.Additional, face.Definition(card, self, ctx)?.AdditionalCosts),
+                xValue: AtLeastX(legality));
         }
         catch (InvalidOperationException)
         {
@@ -454,8 +620,22 @@ public static class PriorityLegalActions
     {
         if (option.Card is not Card { MdfcState.CastableBackFace: { } back }) return false;
         if (back.IsLand) return ctx.LandPlayAvailable;
-        return sorceryWindow && CanAfford(option.Card, self, option.ManaCost, sources);
+        // CR 601.3e — casting restrictions read the back face.
+        var action = new CastSpellAction(
+            option.Card, self, sorceryWindow, option.Zone, targets: null, targetSpec: null, currentStep: ctx.CurrentPhase)
+        {
+            Face = back.SpellFace(self),
+        };
+        if (!sorceryWindow) return false;
+        var legality = Validator.ValidateAction(action);
+        return legality.IsValid
+            && CanAfford(option.Card, self,
+                AtLeastX(legality) is { } x ? CastOptions.TotalCostOf(option, self, ctx, x) : option.ManaCost, sources);
     }
+
+    /// <summary>The X to price a cast with: the smallest it can be announced
+    /// with when that is above 0, else none.</summary>
+    private static int? AtLeastX(ValidationResult legality) => legality.MinimumX > 0 ? legality.MinimumX : null;
 
     /// <summary>One untapped permanent's mana capability (each source taps once).</summary>
     private sealed record ManaSource(Permanent Permanent, IReadOnlyList<IManaAbility> Abilities)

@@ -1,3 +1,4 @@
+using Majik.Core.Tests.Helpers;
 using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.CardData;
@@ -26,7 +27,7 @@ namespace Majik.Core.Tests.CardData;
 /// Combines two existing patterns:
 ///   * Keyword shell (Flying / Deathtouch / Lifelink) — cf. Vampire Nighthawk.
 ///   * Layer 7a characteristic-defining power (CR 604.3 / 613.2) via
-///     <see cref="CdaPowerToughnessEffect"/> — cf. Tarmogoyf, but the count
+///     <see cref="CharacteristicPowerToughness"/> — cf. Tarmogoyf, but the count
 ///     is restricted to OPPONENTS' graveyards and the base is 1, and the
 ///     toughness is the fixed printed 3 (not a CDA).
 /// </summary>
@@ -51,7 +52,7 @@ public class NighthawkScavengerTests
 
     private Creature WireScavenger(Player owner)
     {
-        var c = NighthawkScavengerFactory.Create(owner, _effects, _bus, BobGraveyard);
+        var c = NighthawkScavengerFactory.Create(owner).InGame(_effects, _alice, _bob);
         c.ActiveEffects = _effects;
         return c;
     }

@@ -14,12 +14,12 @@ public class GameRegistryTests
     public void Remove_DisposesFacade_PruningAgentRegistry()
     {
         var registry = new GameRegistry();
-        var facade = registry.Create("Alice", "Bob", Array.Empty<ICard>(), Array.Empty<ICard>());
+        var facade = registry.Create(FacadeSeats.EmptyTwoSeats());
 
-        // GameFacade's ctor registers both seats' agents in the process-wide
-        // fallback AgentRegistry store (used by direct-effect resolution before
-        // a run is started). Pre-fix GameRegistry.Remove only did TryRemove and
-        // never disposed the facade, so these entries leaked forever.
+        // GameFacade's ctor registers both seats' agents in the game's
+        // AgentRegistry store. Pre-fix GameRegistry.Remove only did TryRemove
+        // and never disposed the facade, so the entries stayed.
+        using var scope = facade.Game.EnterScope();
         AgentRegistry.Get(facade.Alice).Should().NotBeNull();
         AgentRegistry.Get(facade.Bob).Should().NotBeNull();
 
@@ -42,7 +42,7 @@ public class GameRegistryTests
     {
         var registry = new GameRegistry();
 
-        var facade = registry.Create("Alice", "Bob", Array.Empty<ICard>(), Array.Empty<ICard>());
+        var facade = registry.Create(FacadeSeats.EmptyTwoSeats());
 
         registry.Get(facade.GameId).Should().BeSameAs(facade);
     }
@@ -59,7 +59,7 @@ public class GameRegistryTests
     public void Remove_DeletesEntry()
     {
         var registry = new GameRegistry();
-        var facade = registry.Create("Alice", "Bob", Array.Empty<ICard>(), Array.Empty<ICard>());
+        var facade = registry.Create(FacadeSeats.EmptyTwoSeats());
 
         registry.Remove(facade.GameId).Should().BeTrue();
 
@@ -73,7 +73,7 @@ public class GameRegistryTests
 
         var games = Enumerable.Range(0, 100)
             .AsParallel()
-            .Select(_ => registry.Create("Alice", "Bob", Array.Empty<ICard>(), Array.Empty<ICard>()))
+            .Select(_ => registry.Create(FacadeSeats.EmptyTwoSeats()))
             .ToList();
 
         games.Select(g => g.GameId).Distinct().Should().HaveCount(100);

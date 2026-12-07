@@ -8,15 +8,25 @@ namespace Majik.Core.Effects;
 /// through <see cref="Apply{TIntent}"/>; the bus mutates or cancels it
 /// before the caller commits.
 ///
-/// CR 616 — when multiple replacements apply, the player affected chooses
-/// the order. This MVP defers that choice: applies in registration order,
-/// tracking which have fired (via `tag`) so each fires at most once per
-/// intent. Phase 17.6 can add agent-driven ordering.
+/// CR 616.1 — when several apply to one event, the affected player (or the
+/// affected object's controller) chooses the order; this bus is the one place
+/// that decides when they are asked, for every kind of event
+/// (<see cref="Choices{TIntent}"/>). A "can't" comes first (CR 614.17), and
+/// each effect applies at most once per event (CR 616.1f, tracked by
+/// <c>Tag</c>).
 /// </summary>
 public sealed class ReplacementBus
 {
     private readonly List<object> _effects = new();
     private readonly List<IDamagePreventionSuppressor> _suppressors = new();
+
+    /// <summary>
+    /// CR 616.1 — asks the affected player which of several replacement orders
+    /// with different results to apply: the player, and one description per
+    /// order, best for them first; the answer is its index. The game running
+    /// this bus sets it. Null (no game): the first order is taken.
+    /// </summary>
+    public Func<Majik.Core.Players.Player, IReadOnlyList<string>, int>? OrderChooser { get; set; }
 
     /// <summary>CR 615.12 — register a "damage can't be prevented" effect.
     /// While it covers a damage event, prevention effects are skipped for it.</summary>
@@ -54,6 +64,24 @@ public sealed class ReplacementBus
         if (effect == null) return;
         _effects.Remove(effect);
     }
+
+    /// <summary>#4006 — every registered replacement, whatever its intent
+    /// (the card-build path moves what a factory registered onto the game's
+    /// bus, <see cref="Majik.Core.CardData.CardBuildContext"/>).</summary>
+    internal IReadOnlyList<object> All => _effects.ToList();
+
+    /// <summary>#4006 — register a replacement whose intent type is known only
+    /// at run time (one taken from <see cref="All"/>).</summary>
+    internal void RegisterAny(object effect)
+    {
+        ArgumentNullException.ThrowIfNull(effect);
+        if (!effect.GetType().GetInterfaces().Any(i => i.IsGenericType && i.GetGenericTypeDefinition() == typeof(IReplacementEffect<>)))
+            throw new ArgumentException($"{effect.GetType().Name} is not a replacement effect.", nameof(effect));
+        _effects.Add(effect);
+    }
+
+    /// <summary>#4006 — undo <see cref="RegisterAny"/>.</summary>
+    internal void UnregisterAny(object effect) => _effects.Remove(effect);
 
     /// <summary>
     /// Find an already-registered <see cref="IReplacementEffect{TIntent}"/>
@@ -93,88 +121,61 @@ public sealed class ReplacementBus
             ? new object[] { ProtectionDamagePrevention.Instance }
             : Array.Empty<object>();
 
+    /// <summary>CR 614.17 — whether a "can't" stops <paramref name="intent"/>
+    /// from happening at all. Nothing is applied: for a rule that asks before
+    /// it acts (a cost that can't be paid, CR 119.8).</summary>
+    public bool Prohibits<TIntent>(TIntent intent) where TIntent : class
+    {
+        ArgumentNullException.ThrowIfNull(intent);
+        return ApplicableNow(intent, Array.Empty<object>()).Any(e => e.IsProhibition);
+    }
+
     /// <summary>
-    /// Push an intent through the bus. Returns transformed intent, or null
-    /// if any replacement cancelled it. Each registered effect fires at
-    /// most once per Apply call (CR 616.1c — self-replacement).
+    /// Push an intent through the bus, in the order the affected player picks
+    /// when it matters (CR 616.1, <see cref="OrderChooser"/>). Returns the
+    /// transformed intent, or null if a replacement cancelled it.
     /// </summary>
-    public TIntent? Apply<TIntent>(TIntent intent) where TIntent : class =>
-        Apply(intent, skipChoices: false, onSkipped: null);
+    public TIntent? Apply<TIntent>(TIntent intent) where TIntent : class
+    {
+        if (intent == null) return null;
+        var choices = Choices(intent);
+        var pick = choices.Count > 1 && OrderChooser is { } choose && Affected(intent) is { } affected
+            ? choose(affected, Labels(choices))
+            : 0;
+        return Run(intent, OrderAt(choices, pick), skipChoices: false, onSkipped: null);
+    }
 
     /// <summary>
     /// #3929 — <see cref="Apply{TIntent}"/> for a move that cannot ask a
     /// player (a synchronous direct add): replacements that need a choice
     /// (<see cref="IReplacementEffect{TIntent}.RequiresChoice"/>) are not
     /// applied and are reported to <paramref name="onSkipped"/>; the rest
-    /// apply in the same order (CR 616.1).
+    /// apply in the order best for the affected player (CR 616.1).
     /// </summary>
     public TIntent? ApplyWithoutChoices<TIntent>(TIntent intent, Action<object>? onSkipped = null)
         where TIntent : class =>
-        Apply(intent, skipChoices: true, onSkipped);
+        intent == null ? null : Run(intent, OrderAt(Choices(intent), 0), skipChoices: true, onSkipped);
 
-    private TIntent? Apply<TIntent>(TIntent intent, bool skipChoices, Action<object>? onSkipped)
+    /// <summary>
+    /// #4425 — CR 616.1: <see cref="Apply{TIntent}"/> with a given order. At
+    /// each step the applicable replacement that comes first in
+    /// <paramref name="order"/> is applied; one the order does not name falls
+    /// back to registration order.
+    /// </summary>
+    public TIntent? ApplyInOrder<TIntent>(TIntent intent, IReadOnlyList<IReplacementEffect<TIntent>> order)
         where TIntent : class
     {
-        if (intent == null) return null;
-
-        var history = new List<object>();
-        var current = intent;
-        // CR 615.12 — where damage can't be prevented, prevention effects are
-        // skipped; other replacement effects still apply.
-        var unpreventable = intent is DamageIntent damage && CantBePrevented(damage);
-        var oneShotFired = new List<object>();
-
-        while (true)
-        {
-            var fired = false;
-            foreach (var raw in RuleEffects<TIntent>().Concat(_effects.ToList()))
-            {
-                if (raw is not IReplacementEffect<TIntent> eff) continue;
-                // Each effect fires at most once per intent (CR 616.1c).
-                if (history.Contains((object?)eff.Tag ?? eff)) continue;
-                if (unpreventable && eff is IDamagePrevention) continue;
-                if (!eff.Applies(current, history)) continue;
-                if (skipChoices && eff.RequiresChoice)
-                {
-                    history.Add(eff.Tag ?? eff);
-                    onSkipped?.Invoke(eff);
-                    continue;
-                }
-
-                var next = eff.Replace(current, history);
-                history.Add(eff.Tag ?? eff);
-                if (eff.OneShot) oneShotFired.Add(eff);
-
-                if (next == null)
-                {
-                    foreach (var o in oneShotFired) _effects.Remove(o);
-                    return null;
-                }
-
-                current = next;
-                fired = true;
-                break;
-            }
-
-            if (!fired) break;
-        }
-
-        foreach (var o in oneShotFired) _effects.Remove(o);
-        return current;
+        ArgumentNullException.ThrowIfNull(intent);
+        ArgumentNullException.ThrowIfNull(order);
+        return Run(intent, order, skipChoices: false, onSkipped: null);
     }
 
     /// <summary>
-    /// PLAN 08 — async twin of <see cref="Apply{TIntent}"/>. Pushes an intent
-    /// through the bus, <c>await</c>ing each applicable effect's
-    /// <see cref="IReplacementEffect{TIntent}.ReplaceAsync"/> off the live
-    /// <paramref name="ctx"/> so prompting replacements (shock land, Mox
-    /// Diamond, Dredge) genuinely await the agent instead of blocking a
-    /// thread-pool thread on a sync-over-async bridge. Non-prompting
-    /// replacements inherit the default <c>ReplaceAsync</c> shim over their
-    /// synchronous <see cref="IReplacementEffect{TIntent}.Replace"/>, so this
-    /// path produces identical results to <see cref="Apply{TIntent}"/> for
-    /// every effect that does not override <c>ReplaceAsync</c>.
-    /// Each registered effect fires at most once per call (CR 616.1c).
+    /// PLAN 08 — async twin of <see cref="Apply{TIntent}"/>: the affected
+    /// player is asked through <paramref name="ctx"/>, and each effect's
+    /// <see cref="IReplacementEffect{TIntent}.ReplaceAsync"/> is awaited, so a
+    /// prompting replacement (shock land, Mox Diamond, Dredge) never blocks a
+    /// thread on a sync-over-async bridge.
     /// </summary>
     public async ValueTask<TIntent?> ApplyAsync<TIntent>(TIntent intent, ResolutionContext ctx)
         where TIntent : class
@@ -182,43 +183,243 @@ public sealed class ReplacementBus
         if (intent == null) return null;
         ArgumentNullException.ThrowIfNull(ctx);
 
-        var history = new List<object>();
-        var current = intent;
-        // CR 615.12 — where damage can't be prevented, prevention effects are
-        // skipped; other replacement effects still apply.
-        var unpreventable = intent is DamageIntent damage && CantBePrevented(damage);
-        var oneShotFired = new List<object>();
-
-        while (true)
+        var choices = Choices(intent);
+        var pick = 0;
+        if (choices.Count > 1 && Affected(intent) is { } affected)
         {
-            var fired = false;
-            foreach (var raw in RuleEffects<TIntent>().Concat(_effects.ToList()))
-            {
-                if (raw is not IReplacementEffect<TIntent> eff) continue;
-                // Each effect fires at most once per intent (CR 616.1c).
-                if (history.Contains((object?)eff.Tag ?? eff)) continue;
-                if (unpreventable && eff is IDamagePrevention) continue;
-                if (!eff.Applies(current, history)) continue;
+            if (ctx.Game != null && ctx.AgentFor(affected) is { } agent)
+                pick = await agent.ChooseReplacementOrderAsync(ctx.Game, Labels(choices), ctx.Ct).ConfigureAwait(false);
+            else if (OrderChooser is { } choose)
+                pick = choose(affected, Labels(choices));
+        }
 
-                var next = await eff.ReplaceAsync(current, history, ctx).ConfigureAwait(false);
-                history.Add(eff.Tag ?? eff);
-                if (eff.OneShot) oneShotFired.Add(eff);
-
-                if (next == null)
-                {
-                    foreach (var o in oneShotFired) _effects.Remove(o);
-                    return null;
-                }
-
-                current = next;
-                fired = true;
-                break;
-            }
-
-            if (!fired) break;
+        var order = OrderAt(choices, pick);
+        var history = new List<object>();
+        var oneShotFired = new List<object>();
+        var current = intent;
+        while (current != null)
+        {
+            var applicable = ApplicableNow(current, history);
+            if (applicable.Count == 0) break;
+            var eff = Next(order, applicable);
+            var cant = eff.IsProhibition;
+            var next = await eff.ReplaceAsync(current, history, ctx).ConfigureAwait(false);
+            history.Add(eff.Tag ?? eff);
+            if (eff.OneShot) oneShotFired.Add(eff);
+            current = next;
+            if (cant) break;
         }
 
         foreach (var o in oneShotFired) _effects.Remove(o);
         return current;
     }
+
+    private TIntent? Run<TIntent>(
+        TIntent intent, IReadOnlyList<IReplacementEffect<TIntent>> order, bool skipChoices, Action<object>? onSkipped)
+        where TIntent : class
+    {
+        var history = new List<object>();
+        var oneShotFired = new List<object>();
+        TIntent? current = intent;
+        while (current != null)
+        {
+            var applicable = ApplicableNow(current, history);
+            if (applicable.Count == 0) break;
+            var eff = Next(order, applicable);
+            if (skipChoices && eff.RequiresChoice)
+            {
+                history.Add(eff.Tag ?? eff);
+                onSkipped?.Invoke(eff);
+                continue;
+            }
+
+            var cant = eff.IsProhibition; // read first: applying it may change it
+            var next = eff.Replace(current, history);
+            history.Add(eff.Tag ?? eff);
+            if (eff.OneShot) oneShotFired.Add(eff);
+            current = next;
+            if (cant) break; // CR 614.17 — what can't happen is not replaced
+        }
+
+        foreach (var o in oneShotFired) _effects.Remove(o);
+        return current;
+    }
+
+    /// <summary>The applicable replacement that comes first in the chosen
+    /// order; without one, the first registered.</summary>
+    private static IReplacementEffect<TIntent> Next<TIntent>(
+        IReadOnlyList<IReplacementEffect<TIntent>> order, List<IReplacementEffect<TIntent>> applicable)
+        where TIntent : class =>
+        order.FirstOrDefault(applicable.Contains) ?? applicable[0];
+
+    /// <summary>
+    /// CR 616.1 — the replacements that can be applied to
+    /// <paramref name="intent"/> right now, in registration order, leaving out
+    /// those already in <paramref name="history"/> (each applies once). A
+    /// "can't" among them is all there is (CR 614.17).
+    /// </summary>
+    private List<IReplacementEffect<TIntent>> ApplicableNow<TIntent>(TIntent intent, IReadOnlyList<object> history)
+        where TIntent : class
+    {
+        // CR 615.12 — where damage can't be prevented, prevention effects are
+        // skipped; other replacement effects still apply.
+        var unpreventable = intent is DamageIntent damage && CantBePrevented(damage);
+        var result = new List<IReplacementEffect<TIntent>>();
+        foreach (var raw in RuleEffects<TIntent>().Concat(_effects.ToList()))
+        {
+            if (raw is not IReplacementEffect<TIntent> eff) continue;
+            if (history.Contains((object?)eff.Tag ?? eff)) continue;
+            if (unpreventable && eff is IDamagePrevention) continue;
+            if (!eff.Applies(intent, history)) continue;
+            result.Add(eff);
+        }
+
+        return result.Any(e => e.IsProhibition) ? result.Where(e => e.IsProhibition).ToList() : result;
+    }
+
+    /// <summary>
+    /// CR 616.1 — the orders the affected player chooses among: one for each
+    /// different thing that can happen, best for them first. Fewer than two
+    /// means there is nothing to choose. Empty also when a replacement that
+    /// asks a player applies: it is applied in turn and asks for itself.
+    /// </summary>
+    public IReadOnlyList<ReplacementChoice<TIntent>> Choices<TIntent>(TIntent intent) where TIntent : class
+    {
+        ArgumentNullException.ThrowIfNull(intent);
+        // A choice needs two replacements; a lone one is not even previewed.
+        if (intent is not IReplaceableEvent happening
+            || _effects.OfType<IReplacementEffect<TIntent>>()
+                .Concat(RuleEffects<TIntent>().OfType<IReplacementEffect<TIntent>>()
+                    .Where(r => r.Applies(intent, Array.Empty<object>())))
+                .Take(2).Count() < 2)
+        {
+            return Array.Empty<ReplacementChoice<TIntent>>();
+        }
+
+        return Orders(intent)
+            .Select(o => (
+                Order: o,
+                Outcome: (o.Result as IReplaceableEvent)?.Outcome ?? happening.CancelledOutcome,
+                Preference: (o.Result as IReplaceableEvent)?.Preference ?? happening.CancelledPreference,
+                Besides: o.Instead.Count == 0 ? "" : $" ({string.Join(", ", o.Instead)})"))
+            .GroupBy(o => o.Outcome + o.Besides)
+            .Select(g => g.First())
+            .OrderByDescending(o => o.Preference)
+            .ThenBy(o => o.Order.Instead.Count)
+            .Select(o => new ReplacementChoice<TIntent>(
+                $"{string.Join(", then ", o.Order.Effects.Select(SourceName))}: {o.Outcome}{o.Besides}",
+                o.Order.Effects))
+            .ToList();
+    }
+
+    private static Majik.Core.Players.Player? Affected(object intent) => (intent as IReplaceableEvent)?.AffectedPlayer;
+
+    private static IReadOnlyList<string> Labels<TIntent>(IReadOnlyList<ReplacementChoice<TIntent>> choices)
+        where TIntent : class =>
+        choices.Select(c => c.Label).ToList();
+
+    private static IReadOnlyList<IReplacementEffect<TIntent>> OrderAt<TIntent>(
+        IReadOnlyList<ReplacementChoice<TIntent>> choices, int pick) where TIntent : class =>
+        choices.Count == 0
+            ? Array.Empty<IReplacementEffect<TIntent>>()
+            : choices[pick >= 0 && pick < choices.Count ? pick : 0].Effects;
+
+    // A replacement with no card to name (a spell's shield) reads as its
+    // class name in words.
+    private static string SourceName(object effect) =>
+        (effect as IReplacementSource)?.SourceName
+        ?? System.Text.RegularExpressions.Regex.Replace(
+            effect.GetType().Name.Split('`')[0], "(?<=[a-z])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])", " ");
+
+    /// <summary>
+    /// #4425 — CR 616.1: every order in which the replacements could be applied
+    /// to <paramref name="intent"/>. After each one is applied the applicable
+    /// set is checked again (CR 616.1f), so an order is a path through those
+    /// choices; each ends in its result (null: the event was cancelled).
+    /// Nothing is changed: only <see cref="IReplacementEffect{TIntent}.Preview"/>
+    /// is evaluated. Orders that reach the same event with the same
+    /// replacements used continue identically, so only the first is followed
+    /// (#4428): every distinct result is still listed, however many
+    /// replacements apply. At most <paramref name="maxOrders"/> are listed.
+    /// Empty when a replacement that asks a player applies on the way: what it
+    /// does cannot be known before it asks.
+    /// </summary>
+    public IReadOnlyList<ReplacementOrder<TIntent>> Orders<TIntent>(TIntent intent, int maxOrders = 120)
+        where TIntent : class
+    {
+        ArgumentNullException.ThrowIfNull(intent);
+        var orders = new List<ReplacementOrder<TIntent>>();
+        var path = new List<IReplacementEffect<TIntent>>();
+        var besides = new List<string>();
+        var history = new List<object>();
+        var used = new List<object>();
+        var reached = new HashSet<(string Used, TIntent Event)>();
+        var asks = false;
+
+        string UsedKey() => string.Join(',', history.Select(h => used.IndexOf(h)).Order())
+            + "|" + string.Join('|', besides.Order(StringComparer.Ordinal));
+
+        void Add(TIntent? result) =>
+            orders.Add(new ReplacementOrder<TIntent>(path.ToList(), result) { Instead = besides.ToList() });
+
+        void Walk(TIntent current)
+        {
+            if (asks || orders.Count >= maxOrders) return;
+            if (!reached.Add((UsedKey(), current))) return;
+            var applicable = ApplicableNow(current, history);
+            if (applicable.Count == 0)
+            {
+                Add(current);
+                return;
+            }
+
+            if (applicable.Any(e => e.RequiresChoice))
+            {
+                asks = true;
+                return;
+            }
+
+            foreach (var eff in applicable)
+            {
+                if (asks || orders.Count >= maxOrders) return;
+                var instead = eff.Instead(current);
+                var next = eff.Preview(current, history);
+                var tag = eff.Tag ?? eff;
+                if (!used.Contains(tag)) used.Add(tag);
+                history.Add(tag);
+                path.Add(eff);
+                if (instead != null) besides.Add(instead);
+                if (next == null || eff.IsProhibition) Add(next);
+                else Walk(next);
+                if (instead != null) besides.RemoveAt(besides.Count - 1);
+                path.RemoveAt(path.Count - 1);
+                history.RemoveAt(history.Count - 1);
+            }
+        }
+
+        Walk(intent);
+        return asks ? Array.Empty<ReplacementOrder<TIntent>>() : orders;
+    }
 }
+
+/// <summary>
+/// #4425 — CR 616.1: one order in which replacement effects can be applied to
+/// an event, and the event it ends as (null: cancelled). Listed by
+/// <see cref="ReplacementBus.Orders{TIntent}"/>.
+/// </summary>
+public sealed record ReplacementOrder<TIntent>(
+    IReadOnlyList<IReplacementEffect<TIntent>> Effects,
+    TIntent? Result)
+    where TIntent : class
+{
+    /// <summary>What the replacements on the way do besides changing the event
+    /// (<see cref="IReplacementEffect{TIntent}.Instead"/>).</summary>
+    public IReadOnlyList<string> Instead { get; init; } = Array.Empty<string>();
+}
+
+/// <summary>CR 616.1 — one order the affected player can pick: what they read,
+/// and the replacements in that order.</summary>
+public sealed record ReplacementChoice<TIntent>(
+    string Label,
+    IReadOnlyList<IReplacementEffect<TIntent>> Effects)
+    where TIntent : class;

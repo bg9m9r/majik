@@ -29,6 +29,7 @@ public class AbilityActivationFlowTests
 
         var agent = new ScriptedAgent();
         agent.QueueMana(ManaPayment.Empty);
+        _alice.AddManaToPool(ManaCost.Parse("1"));
 
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice,
             1, StepStateType.PreCombatMain, stack);
@@ -41,6 +42,31 @@ public class AbilityActivationFlowTests
         stack.Count.Should().Be(1);
         fired.Should().NotBeNull();
         fired!.Ability.Should().BeSameAs(ability);
+    }
+
+    [Fact]
+    public async Task Activate_UnpayableCost_NeverReachesTheStack()
+    {
+        // #4492 - CR 602.2b, 732.1: a cost that is not paid reverses the activation.
+        var stack = new Majik.Core.Stack.Stack(_bus);
+        var flow = new AbilityActivationFlow(stack, _bus);
+        var pinger = new Creature("Pinger", "2U", 1, 1) { Owner = _alice, Controller = _alice };
+        var ability = new ActivatedAbility(pinger, _alice);
+        AbilityActivatedEvent? fired = null;
+        _bus.Subscribe<AbilityActivatedEvent>(e => fired = e);
+        var agent = new ScriptedAgent();
+        agent.QueueMana(ManaPayment.Empty);
+        var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice,
+            1, StepStateType.PreCombatMain, stack);
+
+        var activate = () => flow.ActivateAsync(_alice, ability,
+            targetRequests: System.Array.Empty<TargetRequest>(),
+            cost: ManaCost.Parse("1"),
+            agent: agent, ctx: ctx);
+
+        await activate.Should().ThrowAsync<System.InvalidOperationException>();
+        stack.Count.Should().Be(0);
+        fired.Should().BeNull();
     }
 
     [Fact]

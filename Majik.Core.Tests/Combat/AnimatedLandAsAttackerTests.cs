@@ -14,6 +14,7 @@ using Majik.Core.StateMachine;
 using Majik.Core.Zones;
 using Xunit;
 using Creature = Majik.Core.Cards.Creature;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Combat;
 
@@ -37,17 +38,13 @@ namespace Majik.Core.Tests.Combat;
 /// </summary>
 public class AnimatedLandAsAttackerTests
 {
-    private readonly EventBus _bus = new();
-    private readonly ZoneService _zones;
-    private readonly StateBasedActions _sba;
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Majik.Core.Events.IEventBus _bus => _game.Services.EventBus;
+    private ZoneService _zones => _game.Services.Zones;
+    private StateBasedActions _sba => _game.Services.StateBasedActions;
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
-    public AnimatedLandAsAttackerTests()
-    {
-        _zones = new ZoneService(_bus);
-        _sba = new StateBasedActions(_bus, _zones);
-    }
 
     private static Creature NewCreature(string name, int p, int t, Player owner) =>
         new(name, "1", p, t) { Owner = owner, Controller = owner };
@@ -60,11 +57,10 @@ public class AnimatedLandAsAttackerTests
     private Land AnimatedColonnade(ContinuousEffectsService effects, Player owner)
     {
         var land = CelestialColonnadeFactory.Create(owner, effects, replacements: null);
-        land.SetZone(ZoneType.Battlefield);
         land.ActiveEffects = effects;
         land.Controller = owner;
         land.HasSummoningSickness = false;
-        owner.Zones.Battlefield.AddCard(land);
+        _game.Place(owner, land);
         var animate = land.Abilities
             .Where(a => a.GetType() == typeof(Majik.Core.Abilities.ActivatedAbility))
             .Cast<Majik.Core.Abilities.ActivatedAbility>()
@@ -76,7 +72,7 @@ public class AnimatedLandAsAttackerTests
     [Fact]
     public void CombatValidator_CanAttack_AnimatedLand_IsEligible()
     {
-        var effects = new ContinuousEffectsService();
+        var effects = _game.Services.Effects;
         var land = AnimatedColonnade(effects, _alice);
 
         var validator = new CombatValidator();
@@ -87,12 +83,11 @@ public class AnimatedLandAsAttackerTests
     [Fact]
     public void CombatValidator_CanAttack_NonAnimatedLand_IsNotEligible()
     {
-        var effects = new ContinuousEffectsService();
+        var effects = _game.Services.Effects;
         var land = CelestialColonnadeFactory.Create(_alice, effects, replacements: null);
-        land.SetZone(ZoneType.Battlefield);
         land.ActiveEffects = effects;
         land.HasSummoningSickness = false;
-        _alice.Zones.Battlefield.AddCard(land);
+        _game.Place(_alice, land);
 
         var validator = new CombatValidator();
         validator.CanAttack(land, _alice).Should().BeFalse(
@@ -102,10 +97,10 @@ public class AnimatedLandAsAttackerTests
     [Fact]
     public async Task AnimatedLand_AttacksUnblocked_DealsCombatDamageToPlayer()
     {
-        var effects = new ContinuousEffectsService();
+        var effects = _game.Services.Effects;
         var land = AnimatedColonnade(effects, _alice); // 4/4
 
-        var flow = new CombatFlow(_bus, _sba);
+        var flow = _game.Services.Combat;
         var atk = new ScriptedAgent();
         atk.QueueAttackers(new CombatPlan(new[]
         {
@@ -115,10 +110,10 @@ public class AnimatedLandAsAttackerTests
         blk.QueueBlockers(BlockPlan.None);
 
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice,
-            1, StepStateType.DeclareAttackers, new Majik.Core.Stack.Stack());
+            1, StepStateType.DeclareAttackers, _game.Services.Stack);
 
         await flow.RunCombatAsync(_alice, _bob, atk, blk,
-            new Permanent[] { land }, Array.Empty<Permanent>(), ctx);
+            new Permanent[] { land }, ctx);
 
         _bob.LifeTotal.Should().Be(16, "4 power animated land dealt 4 to Bob");
     }
@@ -126,13 +121,13 @@ public class AnimatedLandAsAttackerTests
     [Fact]
     public async Task AnimatedLand_AttacksDeclared_FiresCreatureAttacksEvent()
     {
-        var effects = new ContinuousEffectsService();
+        var effects = _game.Services.Effects;
         var land = AnimatedColonnade(effects, _alice);
 
         Permanent? sawAttacker = null;
         _bus.Subscribe<CreatureAttacksEvent>(e => sawAttacker = e.Attacker);
 
-        var flow = new CombatFlow(_bus, _sba);
+        var flow = _game.Services.Combat;
         var atk = new ScriptedAgent();
         atk.QueueAttackers(new CombatPlan(new[]
         {
@@ -142,10 +137,10 @@ public class AnimatedLandAsAttackerTests
         blk.QueueBlockers(BlockPlan.None);
 
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice,
-            1, StepStateType.DeclareAttackers, new Majik.Core.Stack.Stack());
+            1, StepStateType.DeclareAttackers, _game.Services.Stack);
 
         await flow.RunCombatAsync(_alice, _bob, atk, blk,
-            new Permanent[] { land }, Array.Empty<Permanent>(), ctx);
+            new Permanent[] { land }, ctx);
 
         sawAttacker.Should().BeSameAs(land,
             "the per-attacker CR 508.1f event must name the animated land itself");
@@ -154,17 +149,16 @@ public class AnimatedLandAsAttackerTests
     [Fact]
     public async Task AnimatedLand_AttacksBlocked_TradesDamageAndDiesToSba()
     {
-        var effects = new ContinuousEffectsService();
+        var effects = _game.Services.Effects;
         var land = AnimatedColonnade(effects, _alice); // 4/4
 
         var blocker = NewCreature("Wall", 5, 5, _bob);
         // The animated Colonnade has flying: only a creature with flying or
         // reach can block it (CR 509.1b).
         blocker.AddAbility(new Majik.Core.Abilities.KeywordAbility("Reach", blocker, _bob));
-        blocker.SetZone(ZoneType.Battlefield);
-        _bob.Zones.Battlefield.AddCard(blocker);
+        _game.Place(_bob, blocker);
 
-        var flow = new CombatFlow(_bus, _sba);
+        var flow = _game.Services.Combat;
         var atk = new ScriptedAgent();
         atk.QueueAttackers(new CombatPlan(new[]
         {
@@ -177,10 +171,10 @@ public class AnimatedLandAsAttackerTests
         }));
 
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice,
-            1, StepStateType.DeclareAttackers, new Majik.Core.Stack.Stack());
+            1, StepStateType.DeclareAttackers, _game.Services.Stack);
 
         await flow.RunCombatAsync(_alice, _bob, atk, blk,
-            new Permanent[] { land }, new Permanent[] { blocker }, ctx);
+            new Permanent[] { land }, ctx);
 
         // The 5/5 blocker dealt 5 to the 4/4 land — lethal. It dies as a
         // creature via the lifted Permanent-level lethal-damage SBA (CR 704.5f).
@@ -194,11 +188,10 @@ public class AnimatedLandAsAttackerTests
     public async Task RealCreature_StillAttacks_Identically_Regression()
     {
         var bear = NewCreature("Bear", 2, 2, _alice);
-        bear.SetZone(ZoneType.Battlefield);
         bear.HasSummoningSickness = false;
-        _alice.Zones.Battlefield.AddCard(bear);
+        _game.Place(_alice, bear);
 
-        var flow = new CombatFlow(_bus, _sba);
+        var flow = _game.Services.Combat;
         var atk = new ScriptedAgent();
         atk.QueueAttackers(new CombatPlan(new[]
         {
@@ -208,10 +201,10 @@ public class AnimatedLandAsAttackerTests
         blk.QueueBlockers(BlockPlan.None);
 
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice,
-            1, StepStateType.DeclareAttackers, new Majik.Core.Stack.Stack());
+            1, StepStateType.DeclareAttackers, _game.Services.Stack);
 
         await flow.RunCombatAsync(_alice, _bob, atk, blk,
-            new Permanent[] { bear }, Array.Empty<Permanent>(), ctx);
+            new Permanent[] { bear }, ctx);
 
         _bob.LifeTotal.Should().Be(18, "ordinary creature combat unchanged");
         bear.IsTapped.Should().BeTrue("attacked without vigilance");

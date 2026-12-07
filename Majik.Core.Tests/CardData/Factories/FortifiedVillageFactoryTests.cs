@@ -225,7 +225,7 @@ public class FortifiedVillageFactoryTests : IDisposable
     [Fact]
     public void FortifiedVillage_Create_ThrowsOnNullOwner()
     {
-        var act = () => FortifiedVillageFactory.Create(null!);
+        var act = () => FortifiedVillageFactory.Create((Player)null!);
         act.Should().Throw<ArgumentNullException>();
     }
 

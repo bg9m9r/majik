@@ -13,7 +13,8 @@ namespace Majik.Core.Tests.TargetingGuards;
 /// (<c>TargetCollection.CollectAsync</c>) filters every pool through
 /// <c>TargetCollection.TargetableOnly</c>, and a prompt raised anywhere else
 /// must filter its pool through that same check (or through
-/// <c>Spell.IsLegalNewTarget</c>, which applies it).
+/// <c>Spell.IsLegalNewTarget</c> or <c>TargetEvaluator.Candidates</c>, #4601,
+/// which apply it).
 /// </summary>
 public class TargetPromptSitesGuardTests(ITestOutputHelper output)
 {
@@ -50,7 +51,10 @@ public class TargetPromptSitesGuardTests(ITestOutputHelper output)
             var rel = Path.GetRelativePath(root, file).Replace('\\', '/');
             sites.Add(rel);
             if (Exempt.ContainsKey(rel)) continue;
-            if (!text.Contains("TargetCollection.TargetableOnly(") && !text.Contains("IsLegalNewTarget(")) unfiltered.Add(rel);
+            // #4601 — TargetEvaluator.Candidates applies the same check (it is
+            // the one evaluation of a target requirement).
+            if (!text.Contains("TargetCollection.TargetableOnly(") && !text.Contains("IsLegalNewTarget(")
+                && !text.Contains("TargetEvaluator.Candidates(")) unfiltered.Add(rel);
         }
 
         output.WriteLine($"CLASS target prompt sites {sites.Count}: {string.Join(", ", sites)}");

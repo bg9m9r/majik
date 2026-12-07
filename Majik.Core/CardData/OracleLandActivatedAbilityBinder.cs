@@ -361,25 +361,7 @@ public static class OracleLandActivatedAbilityBinder
             // of Vigor untap, bounce-land ETB triggers) fire; then apply the
             // printed "tapped" rider (CR 305 / 614).
             var zones = ZoneServiceRegistry.Get(controller);
-            if (zones != null)
-            {
-                zones.MoveCard(pick, ZoneType.Library, ZoneType.Battlefield, controller);
-                if (pick is Permanent permTapped && !permTapped.IsTapped)
-                {
-                    permTapped.Tap();
-                }
-            }
-            else
-            {
-                controller.Zones.Library.RemoveCard(pick);
-                controller.Zones.Battlefield.AddCard(pick);
-                pick.SetZone(ZoneType.Battlefield);
-                pick.SetController(controller);
-                if (pick is Permanent perm)
-                {
-                    if (!perm.IsTapped) perm.Tap();
-                }
-            }
+            ZoneService.PutOntoBattlefieldTapped(pick, controller, zones);
 
             // Fabled Passage rider: "Then if you control four or more lands,
             // untap that land." The just-fetched land is already on the
@@ -389,9 +371,9 @@ public static class OracleLandActivatedAbilityBinder
                 var landCount = controller.Zones.Battlefield.GetCards()
                     .Count(c => c.HasType(CardType.Land));
                 if (landCount >= FabledPassageUntapLandThreshold
-                    && pick is Permanent permUntap && permUntap.IsTapped)
+                    && pick is Permanent permUntap)
                 {
-                    permUntap.Untap();
+                    Majik.Core.Primitives.Fx.Untap(permUntap);
                 }
             }
         }

@@ -67,10 +67,9 @@ public class BotVsBotGameTests
             cardRepo:  Repo);
 
         // Runtime coverage hook: capture every vanilla-shell card the bots
-        // actually encounter. The facade's bus isn't directly subscribable for
-        // raw GameEvents, so use the VanillaShellTracker + shared-bus pattern.
+        // actually encounter, on the game's own bus.
         var encountered = new List<string>();
-        var sharedBus = new EventBus();
+        var sharedBus = facade.EventBus;
         sharedBus.Subscribe<UnimplementedCardEncounteredEvent>(e =>
         {
             lock (encountered) encountered.Add(e.CardName);

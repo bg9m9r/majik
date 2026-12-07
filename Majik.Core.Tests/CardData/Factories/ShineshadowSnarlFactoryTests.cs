@@ -224,7 +224,7 @@ public class ShineshadowSnarlFactoryTests : IDisposable
     [Fact]
     public void ShineshadowSnarl_Create_ThrowsOnNullOwner()
     {
-        var act = () => ShineshadowSnarlFactory.Create(null!);
+        var act = () => ShineshadowSnarlFactory.Create((Player)null!);
         act.Should().Throw<ArgumentNullException>();
     }
 

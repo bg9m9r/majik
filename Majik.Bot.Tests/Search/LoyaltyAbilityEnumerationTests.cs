@@ -27,7 +27,7 @@ public class LoyaltyAbilityEnumerationTests
         var pw = new Planeswalker("Test Walker", "{2}{U}", loyalty);
         pw.ChangeOwner(owner);
         pw.ChangeController(owner);
-        owner.Zones.Battlefield.AddCard(pw);
+        owner.Game!.Place(owner, pw, ZoneType.Battlefield);
         return pw;
     }
 

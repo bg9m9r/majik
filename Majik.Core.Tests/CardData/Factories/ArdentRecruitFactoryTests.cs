@@ -9,6 +9,7 @@ using Majik.Core.Players;
 using Majik.Core.Services;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -31,23 +32,23 @@ namespace Majik.Core.Tests.CardData.Factories;
 [Trait("Color", "W")]
 public class ArdentRecruitFactoryTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
-    private static Artifact NewArtifact(Player owner, string name = "Bauble")
+    private Artifact NewArtifact(Player owner, string name = "Bauble")
     {
         var a = new Artifact(name, "");
         a.SetOwner(owner);
         a.SetController(owner);
-        a.SetZone(ZoneType.Battlefield);
-        owner.Zones.Battlefield.AddCard(a);
+        _game.Place(owner, a);
         return a;
     }
 
     [Fact]
     public void ArdentRecruit_Identity()
     {
-        var ar = ArdentRecruitFactory.Create(_alice);
+        var ar = (Creature)_game.Game.CreateCard(_alice, "Ardent Recruit");
 
         ar.Name.Should().Be("Ardent Recruit");
         ar.ManaCost.Should().Be("{W}");
@@ -61,12 +62,11 @@ public class ArdentRecruitFactoryTests
     }
     private (Creature ar, ContinuousEffectsService effects) NewRecruitOnBattlefield()
     {
-        var effects = new ContinuousEffectsService();
-        var bus = new EventBus();
-        var zones = new ZoneService(bus);
-        var ar = ArdentRecruitFactory.Create(_alice, effects, bus);
+        var effects = _game.Services.Effects;
+        var bus = _game.Services.EventBus;
+        var zones = _game.Services.Zones;
+        var ar = (Creature)_game.Game.CreateCard(_alice, "Ardent Recruit");
         zones.MoveCard(ar, ZoneType.Library, ZoneType.Battlefield, _alice);
-        ar.ActiveEffects = effects;
         return (ar, effects);
     }
 
@@ -131,8 +131,7 @@ public class ArdentRecruitFactoryTests
         ar.Toughness.Should().Be(3);
 
         // Remove the third → Metalcraft flips off.
-        _alice.Zones.Battlefield.RemoveCard(a3);
-        a3.SetZone(ZoneType.Graveyard);
+        _game.Place(a3.Owner!, a3, ZoneType.Graveyard);
         ar.ActiveEffects!.Clear();
         ar.Power.Should().Be(1);
         ar.Toughness.Should().Be(1);

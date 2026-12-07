@@ -20,14 +20,18 @@ public interface IPlayerAgent
         GameContext ctx, CancellationToken ct = default);
 
     /// <summary>
-    /// London mulligan (Rule 103.4) — keep or shuffle and redraw.
+    /// London mulligan (Rule 103.5) — keep or shuffle and redraw.
+    /// <paramref name="mulligansTaken"/> counts the mulligans that cost a
+    /// card, which is how many cards a kept hand loses: a free mulligan
+    /// (CR 103.5c, the first one in a multiplayer game) is not counted.
     /// </summary>
     Task<MulliganDecision> ChooseMulliganAsync(
         GameContext ctx, IReadOnlyList<ICard> hand, int mulligansTaken, CancellationToken ct = default);
 
     /// <summary>
     /// CR 103.4d — after keeping a mulliganed hand, choose which N cards
-    /// to place on the bottom of the library (N = mulligans taken).
+    /// to place on the bottom of the library (N = mulligans taken, less
+    /// the free ones of CR 103.5c).
     /// Implementations must return exactly N cards from the hand.
     /// </summary>
     Task<IReadOnlyList<ICard>> ChooseCardsToBottomAsync(
@@ -101,15 +105,17 @@ public interface IPlayerAgent
 
         if (req.Kind == ChoiceKind.YesNo)
         {
+            return YesNoAsync();
+
             // Reuse the legacy intent heuristic. "Yes" → one sentinel
             // candidate (the candidate list itself, when supplied, or a
             // boxed true); "no" → empty.
-            var yes = ChooseYesNoAsync(req.Description, req.Intent, ct).GetAwaiter().GetResult();
-            if (!yes) return Task.FromResult<IReadOnlyList<object>>(Array.Empty<object>());
-            IReadOnlyList<object> yesResult = candidates.Count > 0
-                ? new[] { candidates[0] }
-                : new object[] { true };
-            return Task.FromResult(yesResult);
+            async Task<IReadOnlyList<object>> YesNoAsync()
+            {
+                var yes = await ChooseYesNoAsync(req.Description, req.Intent, ct).ConfigureAwait(false);
+                if (!yes) return Array.Empty<object>();
+                return candidates.Count > 0 ? new[] { candidates[0] } : new object[] { true };
+            }
         }
 
         if (req.Optional)
@@ -143,7 +149,7 @@ public interface IPlayerAgent
     /// choose-a-player family. The calling effect pre-filters
     /// <paramref name="candidates"/> to the legal set (typically the resolving
     /// player's opponents, read off the live
-    /// <see cref="Majik.Core.CardData.Factories.ContextOpponents"/> enumeration,
+    /// <see cref="Majik.Core.CardData.ContextOpponents"/> enumeration,
     /// CR 102.1 / 800.4a). The agent picks exactly one.
     /// <para>
     /// In the two-player matches the engine ships there is only one opponent, so
@@ -403,6 +409,20 @@ public interface IPlayerAgent
     /// (same sync-over-async wart as <see cref="ChooseScryDecisionAsync"/>).
     /// </para>
     /// </summary>
+    /// <summary>
+    /// #3983 — CR 201.3: choose a card name. The engine calls this overload
+    /// (<see cref="Majik.Core.CardData.CardNameChoice.AskAsync"/>). A seat that
+    /// seats a person overrides it to let them name any card
+    /// (<see cref="CardNameRequest.NonlandOnly"/> excludes land names);
+    /// <see cref="CardNameRequest.Suggested"/> is the names this player has seen,
+    /// what a bot names. Default: the bot answer through the older overload.
+    /// </summary>
+    Task<string> ChooseCardNameAsync(
+        GameContext? ctx,
+        CardNameRequest request,
+        CancellationToken ct = default)
+        => ChooseCardNameAsync(ctx, request.Suggested, request.Label, fallback: string.Empty, ct);
+
     async Task<string> ChooseCardNameAsync(
         GameContext? ctx,
         IReadOnlyList<string> suggested,
@@ -436,6 +456,22 @@ public interface IPlayerAgent
         // static inert; callers that always want a non-empty name pass one).
         return fallback;
     }
+
+    /// <summary>
+    /// #4425 / #4618 — CR 616.1: two or more replacement effects apply to the
+    /// same event affecting this player or an object they control (damage,
+    /// counters being put, a zone change, life gained, tokens created, ...), and
+    /// the order changes what happens.
+    /// <paramref name="orders"/> describes each distinct order and its outcome,
+    /// best for this player first; the answer is its index. The default answer
+    /// is that first order, so a bot gets the result best for it; an agent
+    /// that asks a person (<c>RemoteAgent</c>) overrides it.
+    /// </summary>
+    Task<int> ChooseReplacementOrderAsync(
+        GameContext ctx,
+        IReadOnlyList<string> orders,
+        CancellationToken ct = default)
+        => Task.FromResult(0);
 
     /// <summary>
     /// Pick a mode index for a modal spell or ability.
@@ -1312,6 +1348,20 @@ public interface IPlayerAgent
         var chosen = await ChooseAsync(null!, req, ct).ConfigureAwait(false);
         return chosen.Count > 0 ? (ICard)chosen[0] : null;
     }
+
+    /// <summary>
+    /// <see cref="ChooseFromPileAsync"/> for a pick the text lets the player skip ("You may reveal an
+    /// artifact card you own from outside the game...", CR 608.2d): returning null is a choice, not a
+    /// failure to find. A seat that renders the prompt for a person must say that taking nothing is
+    /// allowed. Default: the same pick as <see cref="ChooseFromPileAsync"/>.
+    /// </summary>
+    Task<ICard?> ChooseOptionalFromPileAsync(
+        Player chooser,
+        IReadOnlyList<ICard> candidates,
+        string pileLabel,
+        BotIntent intent,
+        CancellationToken ct = default)
+        => ChooseFromPileAsync(chooser, candidates, pileLabel, intent, ct);
 
     /// <summary>
     /// CR 701.15 — "reveal top N, you may put one matching card into [zone],

@@ -32,8 +32,11 @@ namespace Majik.Core.Effects;
 /// independent registrations from distinct card sources each fire once
 /// per intent.
 /// </summary>
-public sealed class DamageDoubleReplacement : IReplacementEffect<DamageIntent>
+public sealed class DamageDoubleReplacement : IReplacementEffect<DamageIntent>, IReplacementSource
 {
+    /// <inheritdoc />
+    public Majik.Core.Cards.ICard? Source { get; }
+
     private readonly Func<DamageIntent, bool> _predicate;
 
     /// <summary>
@@ -42,8 +45,9 @@ public sealed class DamageDoubleReplacement : IReplacementEffect<DamageIntent>
     /// gates — the bus-side guard only short-circuits on
     /// <c>Amount &lt;= 0</c>.
     /// </summary>
-    public DamageDoubleReplacement(Func<DamageIntent, bool> predicate)
+    public DamageDoubleReplacement(Func<DamageIntent, bool> predicate, Majik.Core.Cards.ICard? source = null)
     {
+        Source = source;
         _predicate = predicate ?? throw new ArgumentNullException(nameof(predicate));
     }
 

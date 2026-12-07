@@ -189,7 +189,7 @@ public class SunkenHollowFactoryTests
     [Fact]
     public void SunkenHollow_Create_ThrowsOnNullOwner()
     {
-        var act = () => SunkenHollowFactory.Create(null!);
+        var act = () => SunkenHollowFactory.Create((Player)null!);
         act.Should().Throw<ArgumentNullException>();
     }
 

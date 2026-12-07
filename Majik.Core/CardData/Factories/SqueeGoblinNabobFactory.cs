@@ -120,15 +120,8 @@ public static class SqueeGoblinNabobFactory
                 if (card.Zone != ZoneType.Graveyard) return;
                 if (!owner.Zones.Graveyard.GetCards().Contains(card)) return;
 
-                // "You may" — consult the agent when wired; else auto-accept
-                // (legacy posture, same as the Bloodghast landfall return).
-                if (agent != null)
-                {
-                    var yes = await agent.ChooseOptionalAsync(
-                        "Return Squee, Goblin Nabob from your graveyard to your hand?",
-                        BotIntent.Reanimate | BotIntent.CardAdvantage, CardName).ConfigureAwait(false);
-                    if (!yes) return;
-                }
+                // CR 603.5 — "you may" is asked by the trigger itself as it resolves
+                // (OptionalTriggerBinder, #4141); a no never reaches this body.
 
                 if (zoneServiceInPlay != null)
                 {

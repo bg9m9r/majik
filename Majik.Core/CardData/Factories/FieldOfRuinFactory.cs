@@ -109,15 +109,13 @@ public static class FieldOfRuinFactory
         ActivatedAbility? destroyAbility = null;
         var destroyEffect = new Effect(
             $"{CardName}: destroy target nonbasic land an opponent controls; each player tutors a basic to battlefield",
-            ctx =>
+            async ctx =>
             {
-                if (destroyAbility == null) return ValueTask.CompletedTask;
+                if (destroyAbility == null) return;
 
-                // Self-sacrifice — Wasteland posture (AdditionalCost.Sacrifice
-                // is a stub today; the cost was declared at activation, the
-                // visible zone-move catches up here ahead of the destroy /
-                // tutor steps).
-                SacrificeToOwnersGraveyard(land);
+                // #4601 — the sacrifice is a cost paid on activation (SacrificeSelfCost,
+                // CR 602.2b / 601.2h), so it is paid even when the target becomes
+                // illegal and the ability does not resolve (CR 608.2b).
 
                 // Destroy half — gate the chosen target then route it to
                 // owner's graveyard (CR 608.2b — illegal target → effect
@@ -145,14 +143,13 @@ public static class FieldOfRuinFactory
                 // so correct on the routed prod build (#2551 land cleanup).
                 // No live game → tutor half no-ops.
                 var players = ctx.Game?.AllPlayers;
-                if (players == null) return ValueTask.CompletedTask;
+                if (players == null) return;
 
                 foreach (var p in players)
                 {
-                    TutorBasicLandToBattlefield(p);
+                    await TutorBasicLandToBattlefieldAsync(p).ConfigureAwait(false);
                 }
 
-                return ValueTask.CompletedTask;
             });
 
         destroyAbility = new ActivatedAbility(
@@ -162,6 +159,7 @@ public static class FieldOfRuinFactory
             {
                 new ManaCostCost("{1}"),
                 AdditionalCost.Tap(land),
+                new SacrificeSelfCost(land),
             },
             effects: new IEffect[] { destroyEffect },
             targetRequests: new[]
@@ -186,7 +184,7 @@ public static class FieldOfRuinFactory
     /// fire), then shuffle the library (CR 701.20a). Declined / empty-
     /// candidate searches still trigger the shuffle.
     /// </summary>
-    private static void TutorBasicLandToBattlefield(Player player)
+    private static async ValueTask TutorBasicLandToBattlefieldAsync(Player player)
     {
         if (player == null) return;
 
@@ -207,11 +205,11 @@ public static class FieldOfRuinFactory
             // contract). The basic-land tutor is uniform across picks so
             // LibraryPickPolicy doesn't need board context for scoring.
             pick = agent != null
-                ? agent.ChooseLibraryPickAsync(
+                ? await agent.ChooseLibraryPickAsync(
                         ctx: null,
                         candidates,
                         "basic land card")
-                    .GetAwaiter().GetResult()
+                    .ConfigureAwait(false)
                 : candidates[0];
         }
 
@@ -233,18 +231,6 @@ public static class FieldOfRuinFactory
         // CR 701.20a — a search effect shuffles the searched library
         // even if nothing was found.
         LibraryShuffle.ShuffleLibrary(player, "Field of Ruin tutor");
-    }
-
-    private static void SacrificeToOwnersGraveyard(Land self)
-    {
-        var ownerOfSelf = self.Owner;
-        if (ownerOfSelf == null) return;
-        if (self.Zone != ZoneType.Battlefield) return;
-
-        var holder = self.Controller ?? ownerOfSelf;
-        holder.Zones.Battlefield.RemoveCard(self);
-        ownerOfSelf.Zones.Graveyard.AddCard(self);
-        self.SetZone(ZoneType.Graveyard);
     }
 
     private static void DestroyToOwnersGraveyard(ICard card)

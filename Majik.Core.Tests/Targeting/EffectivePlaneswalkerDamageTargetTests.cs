@@ -1,12 +1,11 @@
 using FluentAssertions;
-using Majik.Core.CardData.Factories;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
-using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Targeting;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.TargetingPipeline;
 
@@ -26,13 +25,12 @@ namespace Majik.Core.Tests.TargetingPipeline;
 /// </summary>
 public class EffectivePlaneswalkerDamageTargetTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
-    private static Creature FlippedRal(Player owner)
+    private Creature FlippedRal(Player owner)
     {
-        var ral = RalMonsoonMageFactory.Create(owner);
-        ((Permanent)ral).ActiveEffects = new ContinuousEffectsService();
-        ral.SetZone(ZoneType.Battlefield);
+        var ral = (Creature)_game.Place(owner, "Ral, Monsoon Mage");
         ral.MdfcState!.Transform(); // → Ral, Leyline Prodigy (planeswalker back)
         return ral;
     }
@@ -59,9 +57,7 @@ public class EffectivePlaneswalkerDamageTargetTests
     [Fact]
     public void FrontFaceRal_IsCreatureTarget_NotPlaneswalker()
     {
-        var ral = RalMonsoonMageFactory.Create(_alice);
-        ((Permanent)ral).ActiveEffects = new ContinuousEffectsService();
-        ral.SetZone(ZoneType.Battlefield);
+        var ral = (Creature)_game.Place(_alice, "Ral, Monsoon Mage");
         // not flipped — still the creature front face
 
         DamageTargeting.IsCreatureDamageTarget(ral).Should().BeTrue();
@@ -72,8 +68,7 @@ public class EffectivePlaneswalkerDamageTargetTests
     [Fact]
     public void PlainCreature_IsCreatureTarget_NotPlaneswalker()
     {
-        var bear = new Creature("Bear", "{1}{G}", 2, 2) { Owner = _alice, Controller = _alice };
-        bear.SetZone(ZoneType.Battlefield);
+        var bear = _game.Place(_alice, new Creature("Bear", "{1}{G}", 2, 2));
 
         DamageTargeting.IsCreatureDamageTarget(bear).Should().BeTrue();
         DamageTargeting.IsPlaneswalkerDamageTarget(bear).Should().BeFalse();
@@ -83,8 +78,7 @@ public class EffectivePlaneswalkerDamageTargetTests
     [Fact]
     public void RealPlaneswalker_IsPlaneswalkerTarget_NotCreature()
     {
-        var jace = new Planeswalker("Jace", "{2}{U}{U}", 3) { Owner = _alice, Controller = _alice };
-        jace.SetZone(ZoneType.Battlefield);
+        var jace = _game.Place(_alice, new Planeswalker("Jace", "{2}{U}{U}", 3));
 
         DamageTargeting.IsCreatureDamageTarget(jace).Should().BeFalse();
         DamageTargeting.IsPlaneswalkerDamageTarget(jace).Should().BeTrue();
@@ -94,8 +88,7 @@ public class EffectivePlaneswalkerDamageTargetTests
     [Fact]
     public void PlainLand_IsNotAnyDamageTarget()
     {
-        var forest = new Land("Forest") { Owner = _alice, Controller = _alice };
-        forest.SetZone(ZoneType.Battlefield);
+        var forest = _game.Place(_alice, new Land("Forest"));
 
         DamageTargeting.IsAnyDamageTarget(forest).Should().BeFalse();
     }

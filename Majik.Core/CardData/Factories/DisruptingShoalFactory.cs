@@ -48,8 +48,8 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="Card.ManaCostValue"/> + the target spell's own chosen
 ///   <see cref="Card.PendingCastX"/>, CR 202.3) and the spell is countered iff
 ///   that value equals the declared X. A target whose mana value differs from X
-///   at resolution time is treated as an illegal target — the effect does
-///   nothing for it (CR 608.2b) and the spell stays on the stack.
+///   is still a legal target ("if its mana value is X" is a condition of the
+///   effect, not the target): nothing is countered and the spell stays on the stack.
 ///   Uncounterable spells survive (CR 701.5b — honoured by
 ///   <see cref="OracleSpellBinder.RemoveFromStack"/>).
 ///
@@ -128,7 +128,11 @@ public static class DisruptingShoalFactory
         return new SpellDefinition(
             Modes: Array.Empty<string>(),
             HasVariableX: true,
-            TargetRequests: new[] { new TargetRequest("target spell with mana value X", 1, 1, Array.Empty<object>()) },
+            TargetRequests: new[] { new TargetRequest(
+                // #4369 review — printed "Counter target spell if its mana
+                // value is X": any spell is a legal target (CR 115.1); the
+                // mana value is a condition checked as it resolves.
+                "target spell", 1, 1, Array.Empty<object>()) },
             EffectFactory: chosen =>
             {
                 var x = chosen.X ?? 0;

@@ -1,3 +1,4 @@
+using Majik.Core.Tests.Helpers;
 using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.CardData;
@@ -54,7 +55,7 @@ public class NecrogoyfFactoryTests
 
     private Creature WireNecrogoyf(Player owner)
     {
-        var goyf = NecrogoyfFactory.Create(owner, _effects, _bus, AllGraveyards);
+        var goyf = NecrogoyfFactory.Create(owner).InGame(_effects, _alice, _bob);
         goyf.ActiveEffects = _effects;
         return goyf;
     }
@@ -122,7 +123,7 @@ public class NecrogoyfFactoryTests
         var stack = new Majik.Core.Stack.Stack(_bus);
         var triggers = new TriggerManager(stack, _bus);
 
-        var goyf = NecrogoyfFactory.Create(_alice, _effects, _bus, AllGraveyards);
+        var goyf = NecrogoyfFactory.Create(_alice).InGame(_effects, _alice, _bob);
         goyf.SetZone(ZoneType.Battlefield);
         _alice.Zones.Battlefield.AddCard(goyf);
         var trigger = goyf.Abilities.OfType<TriggeredAbility>().Single();
@@ -150,7 +151,7 @@ public class NecrogoyfFactoryTests
         var stack = new Majik.Core.Stack.Stack(_bus);
         var triggers = new TriggerManager(stack, _bus);
 
-        var goyf = NecrogoyfFactory.Create(_alice, _effects, _bus, AllGraveyards);
+        var goyf = NecrogoyfFactory.Create(_alice).InGame(_effects, _alice, _bob);
         goyf.SetZone(ZoneType.Battlefield);
         _alice.Zones.Battlefield.AddCard(goyf);
         triggers.RegisterTriggeredAbility(goyf.Abilities.OfType<TriggeredAbility>().Single());

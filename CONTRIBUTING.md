@@ -22,7 +22,7 @@ dotnet test  Majik.sln
 dotnet run --project Majik.Server
 ```
 
-The Modern card pool is embedded at `Majik.Core/CardData/Embedded/modern-cards.json.gz`; no seed step required.
+The card pool (Modern, Legacy and Vintage) is embedded at `Majik.Core/CardData/Embedded/modern-cards.json.gz`; no seed step required.
 
 ## Adding card behaviour
 
@@ -31,10 +31,10 @@ Two paths, in order of preference:
 1. **Spell template binder.** Check `Majik.Core/CardData/SpellTemplates/` first — many vanilla spells ("deal N damage to any target", etc.) are covered by oracle-text regex binders. No new code needed.
 2. **Named factory.** For unique behaviour, add a class under `Majik.Core/CardData/Factories/` with `[CardName("Card Name")]`. `Majik.Core.SourceGen.NamedCardFactoryGenerator` wires it into the dispatch table at build time.
 
-Adding a factory flips `IsImplemented` automatically — it is derived at load time from the `[CardName]` registry (`Majik.Core/CardData/Factories/ImplementedCardNames.cs`), so **you do not need to regenerate `modern-cards.json.gz` for a card PR.** That file is only regenerated on a Scryfall data refresh (new cards / errata):
+Adding a factory flips `IsImplemented` automatically — it is derived at load time from the `[CardName]` registry (`Majik.Core/CardData/ImplementedCardNames.cs`), so **you do not need to regenerate `modern-cards.json.gz` for a card PR.** That file is only regenerated on a Scryfall data refresh (new cards / errata):
 
 ```bash
-dotnet run --project Majik.Console -- export-modern-cards <path-to-scryfall-all-cards.json>
+dotnet run --project Majik.Console -- export-modern-cards <path-to-scryfall-bulk-file>
 git add Majik.Core/CardData/Embedded/modern-cards.json.gz
 ```
 

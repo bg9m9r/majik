@@ -127,12 +127,43 @@ public static class TargetedLoyalty
 
     /// <summary>The ability's controller: the resolution context's, or the
     /// source's on a direct activation with no context controller.</summary>
+    /// <summary>
+    /// <see cref="Create(Permanent, int, LoyaltyTarget, Action{ResolutionContext, IReadOnlyList{object}}, Func{IEnumerable{object}?}?)"/>
+    /// for a body that prompts as it resolves, or one whose damage is divided
+    /// among the targets as the ability is activated (CR 601.2d). The body gets
+    /// the targets still legal (CR 608.2b).
+    /// </summary>
+    public static LoyaltyAbility CreateAsync(
+        Permanent source,
+        int loyaltyChange,
+        LoyaltyTarget target,
+        Func<ResolutionContext, IReadOnlyList<object>, ValueTask> body,
+        Game.DamageDivisionSpec? damageDivision = null) =>
+        new(source, loyaltyChange,
+            new[]
+            {
+                Fx.Inline(target.Description, async rc =>
+                {
+                    if (StillLegal(rc, source, new[] { target }, legacyTargets: null) is { } legal)
+                        await body(rc, legal[0]).ConfigureAwait(false);
+                }),
+            },
+            targetRequests: new[] { target.ToRequest() },
+            damageDivision: damageDivision);
+
     private static Player You(ResolutionContext rc, Permanent source) =>
         rc.Controller ?? source.Controller ?? source.Owner!;
 
     private static void Run(ResolutionContext rc, Permanent source, IReadOnlyList<LoyaltyTarget> targets,
         Action<ResolutionContext, IReadOnlyList<IReadOnlyList<object>>> body,
         Func<IReadOnlyList<IEnumerable<object>?>>? legacyTargets)
+    {
+        if (StillLegal(rc, source, targets, legacyTargets) is { } legal) body(rc, legal);
+    }
+
+    // The legal targets per slot, or null when the ability does not resolve.
+    private static List<IReadOnlyList<object>>? StillLegal(ResolutionContext rc, Permanent source,
+        IReadOnlyList<LoyaltyTarget> targets, Func<IReadOnlyList<IEnumerable<object>?>>? legacyTargets)
     {
         var you = You(rc, source);
         var legacy = rc.ChosenTargets is { Count: > 0 } ? null : legacyTargets?.Invoke();
@@ -153,13 +184,17 @@ public static class TargetedLoyalty
             // of the kind the phrase names, and still targetable by this
             // ability (hexproof, shroud, protection gained in response; the
             // one check every target prompt uses, CR 115.4).
+            // #4601: by the requirement's spec, the one evaluation
+            // (TargetEvaluator) the activation offered it from.
+            var spec = target.ToRequest().Spec;
+            var who = new Majik.Core.Targeting.TargetChooser(you, source);
             legal.Add(list.Where(o => o != null && target.IsLegal(o, you)
-                && Majik.Core.Targeting.TargetCandidateService.IsTargetableBy(o, you, source)).Take(target.Max).ToList());
+                && Majik.Core.Targeting.TargetEvaluator.StillLegal(spec, o, rc.Game, who)).Take(target.Max).ToList());
         }
         // Every target illegal: the ability does nothing. An "up to" ability
         // with no target chosen still resolves.
         var anyLegal = legal.Any(l => l.Count > 0);
-        if (!anyLegal && (targets.Any(t => t.Min > 0) || chosenAny)) return;
-        body(rc, legal);
+        if (!anyLegal && (targets.Any(t => t.Min > 0) || chosenAny)) return null;
+        return legal;
     }
 }

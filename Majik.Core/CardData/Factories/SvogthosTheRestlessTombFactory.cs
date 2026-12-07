@@ -20,25 +20,25 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// A characteristic-defining-P/T (*/*) member of the animate-until-EOT
 /// "manland" family. The animated body's power and toughness are each equal to
-/// the number of creature cards in the controller's graveyard (CR 604.3 /
-/// 613.2 Layer 7a), recomputed live.
+/// the number of creature cards in the controller's graveyard (a granted
+/// setting ability, layer 7b, CR 613.4b), recomputed live.
 ///
 /// ## Production wiring
 /// Lands are NEVER routed through their <c>[CardName]</c> factory in prod
 /// (<see cref="Majik.Core.Api.GameFacade"/>'s deck-build gates the factory
 /// instance-swap on <c>!shell.HasType(Land)</c>) — the animate ability is
 /// bound on the live table by <see cref="ManlandBinder"/>, which recognises
-/// the quoted graveyard-creature CDA shape. This factory exists for the
+/// the quoted graveyard-creature ability shape. This factory exists for the
 /// (test-only) <c>[CardName]</c> dispatch + to flip <c>IsImplemented</c>;
 /// it mirrors the binder's behaviour.
 ///
 /// ## Implemented (v1)
 /// - Plain Land + <c>{T}: Add {C}</c> mana ability (CR 605.1).
 /// - <b>{3}{B}{G}: animate until EOT</b> — a black and green Plant Zombie whose
-///   P/T is the CDA above. Registers a <see cref="ManlandCycleAnimateEffect"/>
+///   P/T is the ability above. Registers a <see cref="ManlandCycleAnimateEffect"/>
 ///   (Layer 4 — Creature + Plant + Zombie subtypes; Land stays), a
-///   <see cref="CdaPowerToughnessEffect"/> (Layer 7a — */* from graveyard
-///   creature count), and a <see cref="SetColorsEffect"/> (Layer 5 — black and
+///   <see cref="ManlandGraveyardCreaturesPTEffect"/> (Layer 7b — */* from
+///   graveyard creature count), and a <see cref="SetColorsEffect"/> (Layer 5 — black and
 ///   green), all flagged <see cref="ContinuousEffect.ExpiresAtEndOfTurn"/>
 ///   (CR 514.2).
 ///
@@ -69,7 +69,7 @@ public static class SvogthosTheRestlessTombFactory
         land.AddAbility(new ManaAbility(land, owner, ManaCost.Parse("C")));
 
         // {3}{B}{G}: Until end of turn, this land becomes a black and green
-        // Plant Zombie creature with the graveyard-creature CDA. Still a land.
+        // Plant Zombie creature with the graveyard-creature ability. Still a land.
         var animateEffect = Effect.WithContext(
             $"{CardName}: becomes a */* black and green Plant Zombie creature until EOT (still a land)",
             rc =>
@@ -84,12 +84,8 @@ public static class SvogthosTheRestlessTombFactory
                     extraTypes: null,
                     expiresAtEndOfTurn: true));
 
-                // CR 604.3 / 613.2 Layer 7a — P/T = creature cards in graveyard.
-                effectsInPlay.Register(new CdaPowerToughnessEffect(
-                    source: land,
-                    powerOf: GraveyardCreatureCount,
-                    toughnessOf: GraveyardCreatureCount,
-                    expiresAtEndOfTurn: true));
+                // CR 613.4b Layer 7b — P/T = creature cards in graveyard.
+                effectsInPlay.Register(new ManlandGraveyardCreaturesPTEffect(land));
 
                 // CR 613.1e Layer 5 — black and green body.
                 effectsInPlay.Register(new SetColorsEffect(
@@ -108,11 +104,4 @@ public static class SvogthosTheRestlessTombFactory
         return land;
     }
 
-    /// <summary>CR 305.1 — creature cards in the controller's graveyard.</summary>
-    private static int GraveyardCreatureCount(Permanent land)
-    {
-        var ctrl = land.Controller ?? land.Owner;
-        if (ctrl == null) return 0;
-        return ctrl.Zones.Graveyard.GetCards().Count(c => c.HasType(CardType.Creature));
-    }
 }

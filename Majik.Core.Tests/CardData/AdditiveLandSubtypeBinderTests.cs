@@ -8,6 +8,7 @@ using Majik.Core.Players;
 using Majik.Core.Services;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -27,17 +28,12 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class AdditiveLandSubtypeBinderTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly EventBus _bus = new();
-    private readonly ContinuousEffectsService _effects;
-    private readonly ZoneService _zones;
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Majik.Core.Events.IEventBus _bus => _game.Services.EventBus;
+    private ContinuousEffectsService _effects => _game.Services.Effects;
+    private Majik.Core.Services.ZoneService _zones => _game.Services.Zones;
     private readonly EmbeddedCardRepository _repo = new();
-
-    public AdditiveLandSubtypeBinderTests()
-    {
-        _zones = new ZoneService(_bus);
-        _effects = new ContinuousEffectsService { PlayersProvider = () => new[] { _alice } };
-    }
 
     /// <summary>Build a bare Land shell from the repo entity and bind the
     /// additive static the way the production pipeline does.</summary>

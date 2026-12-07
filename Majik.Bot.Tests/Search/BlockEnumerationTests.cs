@@ -8,6 +8,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.StateMachine;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Bot.Tests.Search;
 
@@ -19,8 +20,7 @@ internal static class BlockSearchTestCtx
 {
     public static GameContext AtBlock(Player defender, Player attacker)
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
+        var stack = attacker.Game!.Services.Stack;
         return new GameContext(
             self: defender,
             allPlayers: new[] { attacker, defender },
@@ -61,27 +61,28 @@ public class BlockEnumerationTests
     [Fact]
     public void Search_ChumpBlocks_ToSurviveOtherwiseLethal()
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 3);
+        var game = new TestGame(bob: new(Life: 3));
+        var alice = game.Alice;
+        var bob = game.Bob;
 
         // Alice's attacker: 5/5 — lethal vs Bob at 3 life if unblocked.
         var bigAtt = new Creature("HillGiant", "{3}{R}", 5, 5);
         bigAtt.ChangeOwner(alice);
-        alice.Zones.Battlefield.AddCard(bigAtt);
+        game.Place(alice, bigAtt);
         bigAtt.ClearSummoningSickness();
 
         // Bob's only blocker: 1/1 — won't survive but can absorb damage.
         var chump = new Creature("Goblin", "{R}", 1, 1);
         chump.ChangeOwner(bob);
-        bob.Zones.Battlefield.AddCard(chump);
+        game.Place(bob, chump);
 
         // Pad libraries so the engine never auto-draws-out.
         foreach (var _ in Enumerable.Range(0, 15))
         {
             var m = new Land("Mountain"); m.ChangeOwner(alice);
-            alice.Zones.GetZone(ZoneType.Library).AddCard(m);
+            game.Place(alice, m, ZoneType.Library);
             var g = new Land("Mountain"); g.ChangeOwner(bob);
-            bob.Zones.GetZone(ZoneType.Library).AddCard(g);
+            game.Place(bob, g, ZoneType.Library);
         }
 
         // Searching seat = Bob (the defender); active player = Alice (attacker's turn).
@@ -112,12 +113,13 @@ public class BlockEnumerationTests
     [Fact]
     public void Search_DoesNotChump_WhenSafe()
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
+        var game = new TestGame();
+        var alice = game.Alice;
+        var bob = game.Bob;
 
         var att22 = new Creature("GrizzlyBears", "{1}{G}", 2, 2);
         att22.ChangeOwner(alice);
-        alice.Zones.Battlefield.AddCard(att22);
+        game.Place(alice, att22);
         att22.ClearSummoningSickness();
         // Board fidelity at the block prompt: a declared attacker is TAPPED
         // (CR 508.1f). The root block search simulates the following turns,
@@ -127,14 +129,14 @@ public class BlockEnumerationTests
 
         var chump = new Creature("Goblin", "{R}", 1, 1);
         chump.ChangeOwner(bob);
-        bob.Zones.Battlefield.AddCard(chump);
+        game.Place(bob, chump);
 
         foreach (var _ in Enumerable.Range(0, 15))
         {
             var f = new Land("Forest"); f.ChangeOwner(alice);
-            alice.Zones.GetZone(ZoneType.Library).AddCard(f);
+            game.Place(alice, f, ZoneType.Library);
             var g = new Land("Forest"); g.ChangeOwner(bob);
-            bob.Zones.GetZone(ZoneType.Library).AddCard(g);
+            game.Place(bob, g, ZoneType.Library);
         }
 
         var ctx = BlockSearchTestCtx.AtBlock(defender: bob, attacker: alice);
@@ -162,27 +164,21 @@ public class BlockEnumerationTests
     [Fact]
     public async Task SearchAgent_BlockLegalMoves_IncludesChumpBlock()
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 3);
+        var game = new TestGame(bob: new(Life: 3));
+        var alice = game.Alice;
+        var bob = game.Bob;
 
         var bigAtt = new Creature("HillGiant", "{3}{R}", 5, 5);
         bigAtt.ChangeOwner(alice);
-        alice.Zones.Battlefield.AddCard(bigAtt);
+        game.Place(alice, bigAtt);
         bigAtt.ClearSummoningSickness();
 
         var chump = new Creature("Goblin", "{R}", 1, 1);
         chump.ChangeOwner(bob);
-        bob.Zones.Battlefield.AddCard(chump);
+        game.Place(bob, chump);
 
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var ctx = new GameContext(
-            self: bob,
-            allPlayers: new[] { alice, bob },
-            activePlayer: alice,
-            turnNumber: 3,
-            currentPhase: StepStateType.DeclareBlockers,
-            stack: stack);
+        game.SetTurn(alice, StepStateType.DeclareBlockers, 3);
+        var ctx = game.Context(bob);
 
         // Call DeclareBlockersAsync directly on the agent and inspect legal moves.
         var agent = new SearchAgent(bob);

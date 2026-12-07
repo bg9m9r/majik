@@ -31,7 +31,7 @@ namespace Majik.Core.CardData.SpellTemplates;
 /// sub-template's own <c>Rehydrate</c>. CompiledSpellTemplates stores
 /// the JSON under the single key "clauses".
 /// </summary>
-public sealed class ClauseCompositionTemplate : ISpellTemplate
+public sealed class ClauseCompositionTemplate : ISpellTemplate, SpellTemplateCoverage.IRulesOutCandidates
 {
     private static readonly Regex ReminderText = new(@"\([^)]*\)", RegexOptions.Compiled);
     private static readonly Regex Whitespace = new(@"\s+", RegexOptions.Compiled);
@@ -208,13 +208,12 @@ public sealed class ClauseCompositionTemplate : ISpellTemplate
     // that walks every chosen target in the composed spell and pumps each
     // Creature on resolve.
     private static readonly Regex AnaphoricPump = new(
-        @"^(?:each\s+of\s+them|those\s+creatures|those\s+permanents|they|it)\s+gets?\s+(?<p>[+\-]\d+)/(?<t>[+\-]\d+)(?:\s+and\s+gains?\s+[\w\s,'-]+?)?\s+until\s+end\s+of\s+turn$",
+        @"^(?:each\s+of\s+them|those\s+creatures|those\s+permanents|they|it)\s+gets?\s+(?<p>[+\-]\d+)/(?<t>[+\-]\d+)" + Templates.Counters.CreatureGrantPhrase.Gains + @"\s+until\s+end\s+of\s+turn$",
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
     // Anaphoric keyword grant — "Those creatures gain haste until end of turn".
-    // Captures the keyword phrase. v1 grants the FIRST recognized keyword in
-    // the phrase to each chosen target; multi-keyword chains ("haste and
-    // trample") apply only the first.
+    // Captures the keyword phrase; every keyword of it ("haste and trample")
+    // is granted to each chosen target, or the clause is not bound (#4730).
     private static readonly Regex AnaphoricKeyword = new(
         @"^(?:each\s+of\s+them|those\s+creatures|those\s+permanents|they|it)\s+gain[s]?\s+(?<kw>[\w\s,'-]+?)\s+until\s+end\s+of\s+turn$",
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
@@ -224,11 +223,7 @@ public sealed class ClauseCompositionTemplate : ISpellTemplate
         if (_registry is null) return null;
         if (string.IsNullOrWhiteSpace(oracleText)) return null;
 
-        var cleaned = ReminderText.Replace(oracleText, " ");
-        cleaned = cleaned.Replace("\n", " ");
-        cleaned = Whitespace.Replace(cleaned, " ").Trim();
-
-        var clauses = SplitClauses(cleaned);
+        var clauses = Clauses(oracleText);
         if (clauses.Count < 2) return null;
 
         var encoded = new List<EncodedClause>();
@@ -244,36 +239,24 @@ public sealed class ClauseCompositionTemplate : ISpellTemplate
             // For pre-compile, just use the textual noop patterns.
             if (IsTextualNoop(c)) continue;
 
-            // Anaphoric rider detection — synthetic sub-clauses that
-            // reference the previous clause's target list rather than
-            // binding their own template.
-            var pumpMatch = AnaphoricPump.Match(c);
-            if (pumpMatch.Success)
+            if (Rider(c) is { } rider)
             {
-                encoded.Add(new EncodedClause
-                {
-                    t = "__AnaphoricPump",
-                    p = new Dictionary<string, string>
-                    {
-                        ["p"] = pumpMatch.Groups["p"].Value,
-                        ["t"] = pumpMatch.Groups["t"].Value,
-                    },
-                });
-                continue;
-            }
-            var kwMatch = AnaphoricKeyword.Match(c);
-            if (kwMatch.Success)
-            {
-                encoded.Add(new EncodedClause
-                {
-                    t = "__AnaphoricKeyword",
-                    p = new Dictionary<string, string> { ["kw"] = kwMatch.Groups["kw"].Value },
-                });
+                encoded.Add(rider);
                 continue;
             }
 
-            var winner = FindWinningTemplate(c, out var partial);
-            if (winner is null) return null;
+            // #4857 — what a clause of a real text is bound to is kept (a
+            // removal candidate's clauses are not): the whole-text check
+            // binds the text again once per candidate it cannot rule out.
+            EncodedClause? winner;
+            bool partial;
+            if (_bound.TryGetValue(c, out var was)) (winner, partial) = was;
+            else
+            {
+                winner = FindWinningTemplate(c, out partial);
+                if (winner is null) return null;
+                if (SpellTemplateCoverage.Probing is null) _bound.TryAdd(c, (winner, partial));
+            }
             if (partial) unaccounted.Add(c + ".");
             encoded.Add(winner);
         }
@@ -286,6 +269,152 @@ public sealed class ClauseCompositionTemplate : ISpellTemplate
         // of them (SpellTemplateCoverage reads this key).
         if (unaccounted.Count > 0) result[SpellTemplateCoverage.UnaccountedKey] = string.Join(" … ", unaccounted);
         return result;
+    }
+
+    /// <summary>The clauses of a text: reminder text out, split on '.'.</summary>
+    private static List<string> Clauses(string oracleText)
+    {
+        var cleaned = ReminderText.Replace(oracleText, " ");
+        cleaned = cleaned.Replace("\n", " ");
+        cleaned = Whitespace.Replace(cleaned, " ").Trim();
+        return SplitClauses(cleaned);
+    }
+
+    /// <summary>
+    /// Anaphoric rider detection — a synthetic sub-clause that references the
+    /// previous clause's target list rather than binding its own template.
+    /// Null when <paramref name="c"/> is not one.
+    /// </summary>
+    private static EncodedClause? Rider(string c)
+    {
+        var pumpMatch = AnaphoricPump.Match(c);
+        if (pumpMatch.Success)
+        {
+            // #4730 — "and gains <keywords>" is read and granted, not
+            // matched and dropped; a phrase the reader cannot read stays
+            // out of the parameters, and the coverage check reports it.
+            var pump = new Dictionary<string, string>
+            {
+                ["p"] = pumpMatch.Groups["p"].Value,
+                ["t"] = pumpMatch.Groups["t"].Value,
+            };
+            Templates.Counters.CreatureGrantPhrase.Add(pumpMatch, pump);
+            return new EncodedClause { t = "__AnaphoricPump", p = pump };
+        }
+        var kwMatch = AnaphoricKeyword.Match(c);
+        // Every keyword of the phrase ("haste and trample"); a phrase the
+        // reader cannot read is not this rider, and the clause is left to
+        // the templates (it used to bind here and grant nothing).
+        var gained = new Dictionary<string, string>();
+        if (kwMatch.Success) Templates.Counters.CreatureGrantPhrase.Add(kwMatch, gained);
+        return gained.Count > 0 ? new EncodedClause { t = "__AnaphoricKeyword", p = gained } : null;
+    }
+
+    // The clauses of the text whose removal candidates are being tried, by
+    // its parameters: one whole-text check asks about up to n² candidates of
+    // one text.
+    [ThreadStatic] private static (IReadOnlyDictionary<string, string> Full, List<EncodedClause> Clauses)? _expected;
+
+    // What each clause of a real text was bound to, and whether with text
+    // left over.
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, (EncodedClause Entry, bool Partial)> _bound = new(StringComparer.Ordinal);
+
+    /// <summary>Forgets what clauses were bound to: a timing test's cold start.</summary>
+    internal void ForgetForTests() => _bound.Clear();
+
+    /// <summary>
+    /// #4857 — whether <paramref name="candidate"/> (the text with a run of
+    /// words removed) certainly does not give <paramref name="full"/>. The
+    /// whole-text check tries up to n² candidates, and binding one means
+    /// searching every template for each clause the removal changed, which
+    /// made the first bind of a long spell take seconds. Nearly all of them
+    /// fail for a reason that needs no search. Clause by clause, the candidate
+    /// must give the entries of <paramref name="full"/> in order, and the same
+    /// clauses left over:
+    /// <list type="bullet">
+    /// <item>a clause the removal left alone is bound as it was;</item>
+    /// <item>a clause it changed must be read, with the next entry's
+    /// parameters, by the template that entry names, or no search can end in
+    /// that entry;</item>
+    /// <item>a changed clause is left over or it is not, and one of the two
+    /// must give the left-over text of <paramref name="full"/>.</item>
+    /// </list>
+    /// When all of that holds nothing is decided here, and
+    /// <see cref="TryExtractParams"/> binds the candidate as before (another
+    /// template may win the changed clause).
+    /// </summary>
+    public bool CannotGive(string candidate, IReadOnlyDictionary<string, string> full)
+    {
+        if (_registry is null || !full.TryGetValue("clauses", out var json)) return false;
+        if (_expected is not { } known || !ReferenceEquals(known.Full, full))
+        {
+            if (JsonSerializer.Deserialize<List<EncodedClause>>(json) is not { } decoded) return false;
+            _expected = known = (full, decoded);
+        }
+        var expected = known.Clauses;
+
+        var at = 0;
+        // The clauses that are, or may be, left over: (text, whether known).
+        List<(string Text, bool Known)>? leftOver = null;
+        var unknown = 0;
+        foreach (var raw in Clauses(candidate))
+        {
+            var c = raw.Trim();
+            if (c.Length == 0 || IsTextualNoop(c)) continue;
+            // An entry more than the whole text gave.
+            if (at == expected.Count) return true;
+            var next = expected[at++];
+            if (Rider(c) is { } rider)
+            {
+                if (rider.t != next.t || !Same(rider.p, next.p)) return true;
+                continue;
+            }
+            if (_bound.TryGetValue(c, out var was))
+            {
+                if (was.Entry.t != next.t || !Same(was.Entry.p, next.p)) return true;
+                if (was.Partial) (leftOver ??= new()).Add((c + ".", true));
+                continue;
+            }
+            // A changed clause is bound by a template or not at all: by one
+            // named as the entry says, reading the entry's parameters.
+            var clauseText = c + ".";
+            var reads = false;
+            foreach (var t in _registry.Named(next.t))
+            {
+                if (ReferenceEquals(t, this)) continue;
+                if (!Same(SpellTemplateBindHelper.CachedTryExtractParams(t, clauseText), next.p)) continue;
+                reads = true;
+                break;
+            }
+            if (!reads) return true;
+            (leftOver ??= new()).Add((clauseText, false));
+            unknown++;
+        }
+        // Fewer entries than the whole text gave.
+        if (at != expected.Count) return true;
+
+        // The left-over text: each changed clause in it or not.
+        full.TryGetValue(SpellTemplateCoverage.UnaccountedKey, out var expectedLeftOver);
+        if (unknown > 4) return false;
+        for (var choice = 0; choice < 1 << unknown; choice++)
+        {
+            var parts = new List<string>();
+            var bit = 0;
+            foreach (var (text, isKnown) in leftOver ?? [])
+                if (isKnown || (choice >> bit++ & 1) == 1) parts.Add(text);
+            var gives = parts.Count == 0 ? null : string.Join(" … ", parts);
+            if (gives == expectedLeftOver) return false;
+        }
+        return true;
+    }
+
+    private static bool Same(IReadOnlyDictionary<string, string>? a, Dictionary<string, string>? b)
+    {
+        if (a is null || b is null) return false;
+        if (a.Count != b.Count) return false;
+        foreach (var kv in a)
+            if (!b.TryGetValue(kv.Key, out var v) || v != kv.Value) return false;
+        return true;
     }
 
     public SpellDefinition Rehydrate(IReadOnlyDictionary<string, string> @params, SpellBindContext ctx)
@@ -313,12 +442,14 @@ public sealed class ClauseCompositionTemplate : ISpellTemplate
                 var pp = int.Parse(ec.p?["p"] ?? "0");
                 var tt = int.Parse(ec.p?["t"] ?? "0");
                 subs.Add(ComposedSub.AnaphoricPump(pp, tt, ctx.Effects));
+                if (ec.p is not null && Templates.Counters.CreatureGrantPhrase.GrantedKeywords(ec.p) is { Count: > 0 } gained)
+                    subs.Add(ComposedSub.AnaphoricKeyword(gained, ctx.Effects));
                 continue;
             }
             if (string.Equals(ec.t, "__AnaphoricKeyword", StringComparison.Ordinal))
             {
-                var kw = ec.p?["kw"] ?? string.Empty;
-                subs.Add(ComposedSub.AnaphoricKeyword(kw, ctx.Effects));
+                subs.Add(ComposedSub.AnaphoricKeyword(
+                    Templates.Counters.CreatureGrantPhrase.GrantedKeywords(ec.p ?? new Dictionary<string, string>()), ctx.Effects));
                 continue;
             }
 
@@ -435,7 +566,8 @@ public sealed class ClauseCompositionTemplate : ISpellTemplate
                             X: p.X,
                             Targets: slice,
                             Mana: p.Mana,
-                            AllPlayers: p.AllPlayers);
+                            AllPlayers: p.AllPlayers,
+                            Caster: p.Caster);
                         effects.AddRange(d.EffectFactory(subParams));
                     }
                     else if (sub.AnaphoricEffect is { } anaphoric)
@@ -476,45 +608,23 @@ public sealed class ClauseCompositionTemplate : ISpellTemplate
                     }
                 }));
 
-        public static ComposedSub AnaphoricKeyword(string kwPhrase, Majik.Core.Effects.ContinuousEffectsService? effects) =>
+        public static ComposedSub AnaphoricKeyword(IReadOnlyList<string> keywords, Majik.Core.Effects.ContinuousEffectsService? effects) =>
             new(null, _params => Abilities.Effect.WithContext(
-                $"anaphoric grant {kwPhrase} EOT",
+                $"anaphoric grant {string.Join(", ", keywords)} EOT",
                 rc =>
                 {
                     var effectsInPlay = Majik.Core.Abilities.ResolvingGame.Effects(rc, effects);
                     if (effectsInPlay == null) return;
-                    var kw = ExtractFirstKeyword(kwPhrase);
-                    if (string.IsNullOrEmpty(kw)) return;
                     foreach (var slot in _params.Targets)
                     {
                         foreach (var obj in slot)
                         {
-                            if (obj is Cards.Creature c)
-                            {
+                            if (obj is not Cards.Creature c) continue;
+                            foreach (var kw in keywords)
                                 effectsInPlay.Register(new Majik.Core.Effects.GrantKeywordUntilEndOfTurnEffect(c, kw));
-                            }
                         }
                     }
                 }));
-    }
-
-    // Known evergreen keywords; first match in the phrase wins. Multi-keyword
-    // chains ("haste and trample") apply only the first at v1.
-    private static readonly string[] _knownKeywords = new[]
-    {
-        "flying", "first strike", "double strike", "deathtouch", "lifelink",
-        "trample", "haste", "vigilance", "reach", "menace", "indestructible",
-        "hexproof", "flash", "defender", "protection",
-    };
-
-    private static string ExtractFirstKeyword(string phrase)
-    {
-        var lower = phrase.ToLowerInvariant();
-        foreach (var kw in _knownKeywords)
-        {
-            if (lower.Contains(kw, StringComparison.Ordinal)) return kw;
-        }
-        return string.Empty;
     }
 
     // System.Text.Json shape — short property names keep the

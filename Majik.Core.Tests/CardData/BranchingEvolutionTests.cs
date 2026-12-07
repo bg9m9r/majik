@@ -9,6 +9,7 @@ using Majik.Core.Players;
 using Majik.Core.Services;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -31,8 +32,9 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class BranchingEvolutionTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     // -----------------------------------------------------------------------
     // Identity + dispatch
@@ -41,7 +43,7 @@ public class BranchingEvolutionTests
     [Fact]
     public void BranchingEvolution_Identity()
     {
-        var c = BranchingEvolutionFactory.Create(_alice);
+        var c = (Enchantment)_game.Game.CreateCard(_alice, "Branching Evolution");
 
         c.Name.Should().Be("Branching Evolution");
         c.ManaCost.Should().Be("{2}{G}");
@@ -68,8 +70,8 @@ public class BranchingEvolutionTests
     [Fact]
     public void PlusOneCounter_OnControlledCreature_IsDoubled()
     {
-        var bus = new ReplacementBus();
-        PlaceOnBattlefield(BranchingEvolutionFactory.Create(_alice, bus), _alice);
+        var bus = _game.Services.Replacements;
+        PlaceOnBattlefield((Enchantment)_game.Game.CreateCard(_alice, "Branching Evolution"), _alice);
 
         var bear = ControlledCreature(_alice);
 
@@ -82,8 +84,8 @@ public class BranchingEvolutionTests
     [Fact]
     public void ThreeCounters_AreDoubledToSix()
     {
-        var bus = new ReplacementBus();
-        PlaceOnBattlefield(BranchingEvolutionFactory.Create(_alice, bus), _alice);
+        var bus = _game.Services.Replacements;
+        PlaceOnBattlefield((Enchantment)_game.Game.CreateCard(_alice, "Branching Evolution"), _alice);
 
         var bear = ControlledCreature(_alice);
 
@@ -96,9 +98,9 @@ public class BranchingEvolutionTests
     [Fact]
     public void TwoBranchingEvolutions_StackMultiplicatively()
     {
-        var bus = new ReplacementBus();
-        PlaceOnBattlefield(BranchingEvolutionFactory.Create(_alice, bus), _alice);
-        PlaceOnBattlefield(BranchingEvolutionFactory.Create(_alice, bus), _alice);
+        var bus = _game.Services.Replacements;
+        PlaceOnBattlefield((Enchantment)_game.Game.CreateCard(_alice, "Branching Evolution"), _alice);
+        PlaceOnBattlefield((Enchantment)_game.Game.CreateCard(_alice, "Branching Evolution"), _alice);
 
         var bear = ControlledCreature(_alice);
 
@@ -110,21 +112,19 @@ public class BranchingEvolutionTests
     [Fact]
     public void StacksWithHardenedScales()
     {
-        var bus = new ReplacementBus();
+        var bus = _game.Services.Replacements;
         // Branching Evolution registered first, then Hardened Scales.
-        PlaceOnBattlefield(BranchingEvolutionFactory.Create(_alice, bus), _alice);
-        var scales = HardenedScalesFactory.Create(_alice, bus);
-        _alice.Zones.Battlefield.AddCard(scales);
-        scales.SetZone(ZoneType.Battlefield);
+        PlaceOnBattlefield((Enchantment)_game.Game.CreateCard(_alice, "Branching Evolution"), _alice);
+        var scales = (Enchantment)_game.Game.CreateCard(_alice, "Hardened Scales");
+        _game.Place(_alice, scales);
 
         var bear = ControlledCreature(_alice);
 
         var placed = CountersService.Add(bear, CounterType.PlusOnePlusOne, 1, bus);
 
-        // Applied in registration order: Branching Evolution doubles 1 → 2,
-        // then Hardened Scales adds 1 → 3. (The affected-player ordering prompt
-        // — CR 616.1 — is a known v1 gap; the bus applies in registration order.)
-        placed.Should().Be(3, "1 ×2 (Branching Evolution) +1 (Hardened Scales) = 3 in registration order");
+        // CR 616.1 — the creature's controller orders them; with no game to
+        // ask, the order best for them: (1 + 1) * 2, not 1 * 2 + 1.
+        placed.Should().Be(4);
     }
 
     // -----------------------------------------------------------------------
@@ -134,8 +134,8 @@ public class BranchingEvolutionTests
     [Fact]
     public void OpponentCreature_NotDoubled()
     {
-        var bus = new ReplacementBus();
-        PlaceOnBattlefield(BranchingEvolutionFactory.Create(_alice, bus), _alice);
+        var bus = _game.Services.Replacements;
+        PlaceOnBattlefield((Enchantment)_game.Game.CreateCard(_alice, "Branching Evolution"), _alice);
 
         var bobBear = ControlledCreature(_bob);
 
@@ -148,14 +148,11 @@ public class BranchingEvolutionTests
     [Fact]
     public void Artifact_NotDoubled()
     {
-        var bus = new ReplacementBus();
-        PlaceOnBattlefield(BranchingEvolutionFactory.Create(_alice, bus), _alice);
+        var bus = _game.Services.Replacements;
+        PlaceOnBattlefield((Enchantment)_game.Game.CreateCard(_alice, "Branching Evolution"), _alice);
 
         var artifact = new Artifact("Walking Ballista", "{X}{X}");
-        artifact.SetOwner(_alice);
-        artifact.SetController(_alice);
-        _alice.Zones.Battlefield.AddCard(artifact);
-        artifact.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, artifact);
 
         var placed = CountersService.Add(artifact, CounterType.PlusOnePlusOne, 1, bus);
 
@@ -166,8 +163,8 @@ public class BranchingEvolutionTests
     [Fact]
     public void MinusOneMinusOne_NotDoubled()
     {
-        var bus = new ReplacementBus();
-        PlaceOnBattlefield(BranchingEvolutionFactory.Create(_alice, bus), _alice);
+        var bus = _game.Services.Replacements;
+        PlaceOnBattlefield((Enchantment)_game.Game.CreateCard(_alice, "Branching Evolution"), _alice);
 
         var bear = ControlledCreature(_alice);
 
@@ -185,9 +182,9 @@ public class BranchingEvolutionTests
     [Fact]
     public void BranchingEvolution_OffBattlefield_DoesNotDouble()
     {
-        var bus = new ReplacementBus();
+        var bus = _game.Services.Replacements;
         // Create with a bus but leave the enchantment off the battlefield.
-        BranchingEvolutionFactory.Create(_alice, bus);
+        _ = (Enchantment)_game.Game.CreateCard(_alice, "Branching Evolution");
 
         var bear = ControlledCreature(_alice);
 
@@ -198,6 +195,7 @@ public class BranchingEvolutionTests
     [Fact]
     public void SingleArgFactory_DoesNotRegisterReplacement()
     {
+        // The premise is the single-argument factory, which wires no services.
         var c = BranchingEvolutionFactory.Create(_alice);
         c.Should().NotBeNull();
         c.Name.Should().Be("Branching Evolution");
@@ -207,19 +205,15 @@ public class BranchingEvolutionTests
     // Helpers
     // -----------------------------------------------------------------------
 
-    private static Creature ControlledCreature(Player controller)
+    private Creature ControlledCreature(Player controller)
     {
         var bear = new Creature("Test Bear", "{1}{G}", 2, 2);
-        bear.SetOwner(controller);
-        bear.SetController(controller);
-        controller.Zones.Battlefield.AddCard(bear);
-        bear.SetZone(ZoneType.Battlefield);
+        _game.Place(controller, bear);
         return bear;
     }
 
-    private static void PlaceOnBattlefield(Enchantment evolution, Player owner)
+    private void PlaceOnBattlefield(Enchantment evolution, Player owner)
     {
-        owner.Zones.Battlefield.AddCard(evolution);
-        evolution.SetZone(ZoneType.Battlefield);
+        _game.Place(owner, evolution);
     }
 }

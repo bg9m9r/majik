@@ -6,6 +6,7 @@ using Majik.Core.Costs;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 using DomainRule = Majik.Core.Rules.Domain;
 
 namespace Majik.Core.Tests.Rules;
@@ -29,21 +30,16 @@ namespace Majik.Core.Tests.Rules;
 /// </summary>
 public class DomainTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
-    private static void PutLand(
+    private void PutLand(
         Player owner,
         string name,
         IEnumerable<CardSubtype> subtypes,
         IEnumerable<CardSupertype>? supertypes = null)
     {
-        var land = new Land(name, supertypes: supertypes, subtypes: subtypes)
-        {
-            Owner = owner,
-            Controller = owner,
-            Zone = ZoneType.Battlefield,
-        };
-        owner.Zones.Battlefield.AddCard(land);
+        _game.Place(owner, new Land(name, supertypes: supertypes, subtypes: subtypes));
     }
 
     // -------------------------------------------------------------------

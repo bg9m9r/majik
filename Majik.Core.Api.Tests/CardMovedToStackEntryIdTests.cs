@@ -7,6 +7,7 @@ using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Players;
 using Majik.Core.Zones;
+using Majik.TestSupport;
 using Xunit;
 
 namespace Majik.Core.Api.Tests;
@@ -24,11 +25,9 @@ public class CardMovedToStackEntryIdTests
     {
         var bear = new Creature("Grizzly Bears", "1G", 2, 2);
         var facade = GameFacade.Create("Alice", "Bob", new ICard[] { bear }, Array.Empty<ICard>());
-        facade.Alice.Zones.Battlefield.AddCard(Forest(facade.Alice));
-        facade.Alice.Zones.Battlefield.AddCard(Forest(facade.Alice));
-        facade.Alice.Zones.Library.RemoveCard(bear);
-        facade.Alice.Zones.Hand.AddCard(bear);
-        bear.SetZone(ZoneType.Hand);
+        facade.Place(facade.Alice, Forest(facade.Alice), ZoneType.Battlefield);
+        facade.Place(facade.Alice, Forest(facade.Alice), ZoneType.Battlefield);
+        facade.Place(facade.Alice, bear, ZoneType.Hand);
 
         var moves = new List<System.Text.Json.JsonElement>();
         using var sub = facade.Subscribe(e =>
@@ -53,9 +52,8 @@ public class CardMovedToStackEntryIdTests
     [Fact]
     public void AMoveToAnotherZone_HasNoStackEntryId()
     {
-        var alice = new Player("Alice", 20);
-        var bear = new Creature("Grizzly Bears", "1G", 2, 2);
-        bear.SetOwner(alice); bear.SetController(alice); bear.SetZone(ZoneType.Graveyard);
+        var game = new TestGame();
+        var bear = game.Place(game.Alice, new Creature("Grizzly Bears", "1G", 2, 2), ZoneType.Graveyard);
         var payload = EventPayloadBuilder.Build(new Majik.Core.Events.CardMovedEvent(bear, ZoneType.Battlefield, ZoneType.Graveyard));
         payload.TryGetProperty("stackEntryId", out _).Should().BeFalse();
     }
@@ -65,7 +63,6 @@ public class CardMovedToStackEntryIdTests
         var land = new Land("Forest", supertypes: new[] { CardSupertype.Basic }, subtypes: new[] { CardSubtype.Forest });
         land.SetOwner(controller);
         land.ChangeController(controller);
-        land.SetZone(ZoneType.Battlefield);
         OracleManaBinder.BindBasicLandMana(land, controller);
         return land;
     }

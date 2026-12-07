@@ -1,57 +1,54 @@
 using System.Text.RegularExpressions;
-using Majik.Core.CardData;
 using Majik.Core.Cards;
+using Majik.Core.Cards.Types;
 using Majik.Core.Counters;
 using Majik.Core.Effects;
+using Majik.Core.Zones;
 using static Majik.Core.CardData.SpellTemplates.SpellTemplateHelpers;
 
 namespace Majik.Core.CardData;
 
 /// <summary>
-/// CR 614.1d — detects "[Card] enters the battlefield with N +1/+1 counter(s)
-/// on it" oracle text and registers an <see cref="EntersWithCountersReplacement"/>
-/// on the supplied <see cref="ReplacementBus"/>.
+/// #4050 — "[this permanent] enters [tapped] with N [kind] counters on it" is a
+/// replacement effect (CR 122.6, 614.1c): the permanent enters with the
+/// counters already on it, and no player gets priority while it has none. This
+/// binder reads the clause off the oracle text and registers an
+/// <see cref="EntersWithCountersReplacement"/> for it, for every counter kind
+/// (+1/+1, -1/-1, charge, mining, time, stun, wish, …). It is the one place
+/// such counters come from: no factory adds them in an enters trigger, which
+/// would leave a window with none (Chalice of the Void answered at zero
+/// counters; a 0/0 dying to CR 704.5f first). Guarded by
+/// <c>EntersWithCountersGuardTests</c>.
 ///
-/// Matched shapes:
-///   * "enters with a +1/+1 counter on it"
-///   * "enters with two +1/+1 counters on it"
-///   * "enters the battlefield with three +1/+1 counters on it"
-///   * "enters with X +1/+1 counters on it" (Walking Ballista, Endless One,
-///     Hangarback Walker, …) — registers a DYNAMIC replacement that reads the
-///     X chosen at cast time off <see cref="Card.PendingCastX"/> (CR 202.3b /
-///     614.1d), so the permanent enters WITH the counters (no transient 0/0
-///     window the SBA layer would immediately kill).
+/// Counts:
+///   * a fixed number ("a", "two", "3");
+///   * "X" — the value chosen for X as the spell was cast, when it enters from
+///     the stack as it resolves; any other entry has X = 0 (CR 107.3m);
+///   * Sunburst — one counter for each colour of mana spent to cast it, +1/+1
+///     if it enters as a creature and charge otherwise (CR 702.44a); none when
+///     it was not cast (CR 702.44b);
+///   * "N -1/-1 counters on it if you cast it from your hand" (Patched
+///     Plaything) — only when <see cref="Card.WasCastFromHand"/> is set.
 ///
-/// Conditional "with N counters" clauses ("for each Y, enters with a +1/+1
-/// counter") stay unbound — they need a context-aware predicate.
+/// Clauses whose count depends on something else ("for each …", "if …",
+/// Bloodthirst, Impending, "an additional counter") are left to their own
+/// mechanisms (<see cref="BloodthirstReplacement"/>, the card's factory).
 /// </summary>
 public static class EntersWithCountersBinder
 {
-    private static readonly Regex Pattern = new(
-        @"\benters\s+(?:the\s+battlefield\s+)?with\s+(?<n>a|an|one|two|three|four|five|six|seven|eight|nine|ten|\d+)\s+\+1/\+1\s+counters?\s+on\s+it\b",
+    // "<subject> enters [the battlefield] [tapped] [and] with <n> <kind> counter(s) on it"
+    private static readonly Regex Clause = new(
+        @"\benters\s+(?:the\s+battlefield\s+)?(?:tapped\s+)?(?:and\s+)?with\s+(?<n>an?|one|two|three|four|five|six|seven|eight|nine|ten|\d+|X)\s+(?<kind>[+-]1/[+-]1|[a-z]+)\s+counters?\s+on\s+(?:it|this\s+\w+)\b",
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
-    // CR 202.3b — variable "X +1/+1 counters" form. Separate from the fixed
-    // Pattern so the X count is sourced dynamically from PendingCastX rather
-    // than parsed to a literal. The "for each" guard in Bind excludes
-    // conditional clauses that still need a context predicate.
-    private static readonly Regex VariableXPattern = new(
-        @"\benters\s+(?:the\s+battlefield\s+)?with\s+X\s+\+1/\+1\s+counters?\s+on\s+it\b",
-        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+    private static readonly Regex FromHand = new(
+        @"\bif\s+you\s+cast\s+it\s+from\s+your\s+hand\b", RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
-    // CR 614.1d — conditional "enters with N -1/-1 counters on it if you cast
-    // it from your hand" form (Patched Plaything). Distinct from the fixed/+1
-    // patterns because (a) the counter type is -1/-1 (routes through the
-    // generic CountersOnEnter bag, not the +1/+1 channel) and (b) it is gated
-    // on the controller having cast the permanent from their hand — read off
-    // Card.WasCastFromHand at the moment the permanent would enter (the same
-    // cast-from-hand sentinel SpellCastFlow stamps and ZoneService preserves
-    // across the Stack -> Battlefield move). Non-cast entries (blink / copy /
-    // token) and library/graveyard casts leave WasCastFromHand == false, so the
-    // creature enters with no counters.
-    private static readonly Regex CastFromHandMinusPattern = new(
-        @"\benters\s+(?:the\s+battlefield\s+)?with\s+(?<n>a|an|one|two|three|four|five|six|seven|eight|nine|ten|\d+)\s+-1/-1\s+counters?\s+on\s+it\s+if\s+you\s+cast\s+it\s+from\s+your\s+hand\b",
-        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+    private static readonly Regex Conditional = new(
+        @"\bfor\s+each\b|\bif\b|\bunless\b|\bwhere\b|\bas\s+long\s+as\b|\bexcept\b", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+    private static readonly Regex Sunburst = new(
+        @"^\s*Sunburst\b", RegexOptions.IgnoreCase | RegexOptions.Multiline | RegexOptions.Compiled);
 
     public static bool Bind(ICard card, CardEntity entity, ReplacementBus replacements)
     {
@@ -62,82 +59,125 @@ public static class EntersWithCountersBinder
         var text = entity.OracleText ?? string.Empty;
         if (string.IsNullOrWhiteSpace(text)) return false;
 
-        var m = Pattern.Match(text);
-        if (m.Success)
-        {
-            var n = WordToInt(m.Groups["n"].Value);
-            if (n <= 0) return false;
+        var self = card as Card;
+        var bound = false;
 
-            replacements.Register(new EntersWithCountersReplacement(card, n));
-            return true;
+        // CR 702.44a — Sunburst. Its reminder text ("for each color of mana
+        // spent to cast it") is the count; the kind is decided as it enters.
+        if (Sunburst.IsMatch(text))
+        {
+            replacements.Register(Majik.Core.Keywords.SunburstFactory.Replacement(card));
+            bound = true;
         }
 
-        // CR 614.1d — "enters with N -1/-1 counters on it if you cast it from
-        // your hand" (Patched Plaything). The count is fixed (N), but the
-        // replacement only applies when the permanent was cast from its
-        // controller's hand. Register a dynamic -1/-1 replacement whose Func
-        // returns N iff Card.WasCastFromHand is set at entry, else 0 (CR 113.5
-        // — a non-hand cast / blink / copy leaves the sentinel clear, so the
-        // creature enters at full P/T).
-        var hand = CastFromHandMinusPattern.Match(text);
-        if (hand.Success)
+        foreach (Match m in Clause.Matches(text))
         {
-            var n = WordToInt(hand.Groups["n"].Value);
-            if (n <= 0) return false;
+            var sentence = SentenceOf(text, m);
+            if (!IsAboutItself(text, m, card.Name)) continue;
 
-            var self = card as Card;
-            replacements.Register(new EntersWithCountersReplacement(
-                card,
-                CounterType.MinusOneMinusOne,
-                () => self?.WasCastFromHand == true ? n : 0));
-            return true;
+            var kind = KindOf(m.Groups["kind"].Value);
+            var nWord = m.Groups["n"].Value;
+            var isX = nWord.Equals("X", StringComparison.OrdinalIgnoreCase);
+
+            // CR 614.1c — "if you cast it from your hand" (Patched Plaything):
+            // a fixed count, only for an entry of the spell cast from its owner's
+            // hand (a blink, copy or other cast leaves the stamp clear, CR 113.5).
+            var after = text.Substring(m.Index + m.Length, SentenceEnd(text, m) - (m.Index + m.Length));
+            if (FromHand.IsMatch(after) && !isX)
+            {
+                var n = WordToInt(nWord);
+                if (n <= 0) continue;
+                replacements.Register(new EntersWithCountersReplacement(
+                    card, kind, () => self?.WasCastFromHand == true ? n : 0));
+                bound = true;
+                continue;
+            }
+
+            // A count that depends on something else (for each / if / unless …),
+            // and Sunburst's reminder text, belong to their own mechanisms.
+            if (Conditional.IsMatch(sentence)) continue;
+            if (Sunburst.IsMatch(sentence)) continue;
+
+            if (isX)
+            {
+                // CR 614.1d — a factory that wires its own X-counter mechanism
+                // keeps it; registering here would double the counters.
+                if (self?.SelfManagesEntersWithCounters == true) continue;
+                // CR 107.3m — X is the value chosen as the spell was cast when it
+                // enters from the stack; any other entry has X = 0.
+                replacements.Register(new EntersWithCountersReplacement(
+                    card,
+                    _ => kind,
+                    intent => intent.FromZone == ZoneType.Stack ? self?.PendingCastX ?? 0 : 0));
+                bound = true;
+                continue;
+            }
+
+            var fixedN = WordToInt(nWord);
+            if (fixedN <= 0) continue;
+            replacements.Register(new EntersWithCountersReplacement(card, kind, fixedN));
+            bound = true;
         }
 
-        // CR 202.3b — "enters with X +1/+1 counters on it". Skip the
-        // conditional "for each …" shape (needs a context predicate, still
-        // out of scope). Register a dynamic replacement that reads the chosen
-        // X off PendingCastX at entry; non-cast entries (blink / copy / token)
-        // have no stamp → X = 0 → no counters.
-        var vx = VariableXPattern.Match(text);
-        if (vx.Success
-            // Scope the "for each" conditional-shape guard to the SENTENCE that
-            // carries the matched "enters with X" clause — a card may carry an
-            // unrelated "for each" elsewhere (Hangarback Walker's dies clause:
-            // "create a … Thopter … for each +1/+1 counter"), which must NOT
-            // disqualify its clean variable-X ETB clause.
-            && !MatchSentenceHasForEach(text, vx)
-            // CR 614.1d — skip when the card's factory ALREADY wires its own
-            // X-counter mechanism; registering here would double the counters.
-            && (card as Card)?.SelfManagesEntersWithCounters != true)
-        {
-            replacements.Register(new EntersWithCountersReplacement(
-                card,
-                CounterType.PlusOnePlusOne,
-                () => (card as Card)?.PendingCastX ?? 0));
-            return true;
-        }
-
-        return false;
+        return bound;
     }
 
-    // True when the SENTENCE containing the matched "enters with X +1/+1
-    // counters on it" clause also contains "for each" — i.e. the conditional
-    // "enters with … for each Y" shape that still needs a context predicate
-    // (out of scope). Scoping to the sentence (bounded by sentence terminators
-    // '.', '!', '?' and newlines) keeps an unrelated "for each" in a DIFFERENT
-    // ability of the same card (e.g. Hangarback Walker's dies clause) from
-    // disqualifying the clean variable-X ETB clause.
-    private static bool MatchSentenceHasForEach(string text, Match match)
+    /// <summary>The counter kind a clause names ("charge" -> Charge).</summary>
+    public static CounterType KindOf(string word) => word switch
     {
-        static bool IsBoundary(char c) => c is '.' or '!' or '?' or '\n' or '\r';
+        "+1/+1" => CounterType.PlusOnePlusOne,
+        "-1/-1" => CounterType.MinusOneMinusOne,
+        _ => new CounterType(char.ToUpperInvariant(word[0]) + word[1..].ToLowerInvariant()),
+    };
 
-        var start = match.Index;
-        while (start > 0 && !IsBoundary(text[start - 1])) start--;
+    // Subjects that name another permanent ("that creature", "each other
+    // creature you control", "target creature", "a creature", "the copy", …):
+    // the clause is then not about this card's own entry.
+    private static readonly Regex OtherSubject = new(
+        @"^(?:that|those|each|another|other|target|a|an|any|all|the|creatures?|tokens?|if|when|whenever|as)\b",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
-        var end = match.Index + match.Length;
-        while (end < text.Length && !IsBoundary(text[end])) end++;
-
-        return text.IndexOf("for each", start, end - start, StringComparison.OrdinalIgnoreCase) >= 0;
+    // The clause's subject is the permanent itself: "This <type>", "It", its
+    // name — anything that does not name another permanent.
+    private static bool IsAboutItself(string text, Match m, string? name)
+    {
+        var start = SentenceStart(text, m);
+        var subject = text[start..m.Index].Trim();
+        if (subject.Length == 0) return false;
+        // Its own name ("The Goose Mother", "Mimeoplasm" for "Mimeoplasm,
+        // Revered One") even when the name starts like another reference.
+        if (!string.IsNullOrEmpty(name))
+        {
+            var front = name.Split(" // ")[0];
+            if (subject.Equals(front, StringComparison.OrdinalIgnoreCase)
+                || subject.Equals(front.Split(',')[0], StringComparison.OrdinalIgnoreCase)) return true;
+        }
+        return !OtherSubject.IsMatch(subject);
     }
 
+    private static bool IsBoundary(char c) => c is '.' or '!' or '?' or '\n' or '\r' or '(' or ')';
+
+    private static int SentenceStart(string text, Match m)
+    {
+        var start = m.Index;
+        while (start > 0 && !IsBoundary(text[start - 1])) start--;
+        return start;
+    }
+
+    private static int SentenceEnd(string text, Match m)
+    {
+        var end = m.Index + m.Length;
+        while (end < text.Length && !IsBoundary(text[end])) end++;
+        return end;
+    }
+
+    // The sentence that carries the clause, bounded by sentence terminators and
+    // reminder-text parentheses, so an unrelated "for each" or "if" in another
+    // ability of the same card (Hangarback Walker's dies clause) does not
+    // disqualify a plain clause.
+    private static string SentenceOf(string text, Match m)
+    {
+        var start = SentenceStart(text, m);
+        return text[start..SentenceEnd(text, m)];
+    }
 }

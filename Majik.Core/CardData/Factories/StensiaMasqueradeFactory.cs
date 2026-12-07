@@ -5,6 +5,7 @@ using Majik.Core.Counters;
 using Majik.Core.Domain.DomainEvents;
 using Majik.Core.Effects;
 using Majik.Core.Players;
+using Majik.Core.Services;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -113,7 +114,7 @@ public static class StensiaMasqueradeFactory
                 var vampire = lastDamagingVampire;
                 if (vampire == null) return;
                 if (vampire.Zone != ZoneType.Battlefield) return; // gone since the trigger fired
-                vampire.Counters.Add(CounterType.PlusOnePlusOne, 1);
+                CountersService.Add(vampire, CounterType.PlusOnePlusOne, 1);
             });
 
         var counterTrigger = new TriggeredAbility(

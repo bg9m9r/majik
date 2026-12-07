@@ -8,6 +8,7 @@ using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.StateMachine;
 using Majik.Core.Zones;
+using Majik.TestSupport;
 using Xunit;
 
 namespace Majik.Core.Api.Tests;
@@ -23,12 +24,10 @@ namespace Majik.Core.Api.Tests;
 [ExpectsContainedFault] // deliberately provokes a contained fault
 public class PriorityLegalActionsFaultTests
 {
-    private readonly EventBus _bus = new();
-    private readonly Majik.Core.Stack.Stack _stack;
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
-
-    public PriorityLegalActionsFaultTests() => _stack = new Majik.Core.Stack.Stack(_bus);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
+    private Majik.Core.Stack.Stack _stack => _game.Services.Stack;
 
     private GameContext Ctx() =>
         new(_alice, new[] { _alice, _bob }, activePlayer: _alice,
@@ -38,7 +37,7 @@ public class PriorityLegalActionsFaultTests
     {
         var creature = new Creature(name, "{1}{G}", 2, 2);
         creature.SetOwner(_alice); creature.SetController(_alice);
-        _alice.Zones.Battlefield.AddCard(creature); creature.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, creature);
         creature.HasSummoningSickness = false;
         return creature;
     }
@@ -55,7 +54,7 @@ public class PriorityLegalActionsFaultTests
         fine.AddAbility(good);
         var land = new Land("Forest");
         land.SetOwner(_alice); land.SetController(_alice);
-        _alice.Zones.Hand.AddCard(land); land.SetZone(ZoneType.Hand);
+        _game.Place(_alice, land, ZoneType.Hand);
 
         var reported = new List<(Exception Ex, string Context)>();
         var previous = GameFacade.OnEngineDiagnostic;

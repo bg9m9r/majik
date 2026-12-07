@@ -103,16 +103,8 @@ public static class DrownyardTempleFactory
                 // its owner's control (CR 110.1 / 400.7 — direct zone move,
                 // same primitive as Scrapheap Scrounger's graveyard→battlefield
                 // put).
-                graveyard.RemoveCard(land);
-                owner.Zones.Battlefield.AddCard(land);
-                land.SetZone(ZoneType.Battlefield);
-                land.SetController(owner);
-
-                // CR 701.21 — the printed rider returns it TAPPED.
-                if (!land.IsTapped)
-                {
-                    land.Tap();
-                }
+                // CR 110.5b — the printed rider returns it TAPPED.
+                Majik.Core.Services.ZoneService.PutOntoBattlefieldTapped(land, owner, Majik.Core.Services.ZoneServiceRegistry.Get(owner));
             });
 
         land.AddAbility(new ActivatedAbility(

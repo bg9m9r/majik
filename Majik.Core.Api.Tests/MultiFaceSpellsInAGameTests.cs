@@ -108,6 +108,50 @@ public partial class FactorySpellsInAGameTests
         t.Alice.LifeTotal.Should().Be(pay ? 17 : 20);
     }
 
+    // #4006 review (F4): the pay-3-life land faces in the built-in decks,
+    // built by their own factory with the game's bus when played (CR 712.3).
+    [Theory]
+    [InlineData("Shatterskull Smashing", "Shatterskull, the Hammer Pass", true)]
+    [InlineData("Shatterskull Smashing", "Shatterskull, the Hammer Pass", false)]
+    [InlineData("Sea Gate Restoration", "Sea Gate, Reborn", true)]
+    [InlineData("Sea Gate Restoration", "Sea Gate, Reborn", false)]
+    public async Task APayThreeLifeLandFace_PlayedAsTheBackFace_PaysThreeLifeOrEntersTapped(string front, string back, bool pay)
+    {
+        var alice = new Seat { Hand = [front], No = pay ? [] : ["life"] };
+        var bob = new Seat();
+        var t = Build(alice, bob);
+
+        await Play(t, alice, bob, 1, 0,
+            new Step(true, front, () => true) { OptionKind = "BackFace", Expected = false });
+
+        var land = t.Alice.Zones.Battlefield.GetCards().OfType<Land>().Should()
+            .ContainSingle(l => l.Name == back, "the back face is played as a land").Subject;
+        land.IsTapped.Should().Be(!pay);
+        t.Alice.LifeTotal.Should().Be(pay ? 17 : 20);
+    }
+
+    // #4006 review (F4): these fronts carried no castable back face, so their
+    // land face could not be played; it now can, and enters tapped.
+    [Theory]
+    [InlineData("Fell the Profane", "Fell Mire", true)]
+    [InlineData("Boggart Trawler", "Boggart Bog", true)]
+    [InlineData("Legion Leadership", "Legion Stronghold", false)]
+    [InlineData("Witch Enchanter", "Witch-Blessed Meadow", true)]
+    public async Task ALandFace_ThatCouldNotBePlayed_IsPlayedAsTheBackFace(string front, string back, bool paysLife)
+    {
+        var alice = new Seat { Hand = [front], No = ["life"] };
+        var bob = new Seat();
+        var t = Build(alice, bob);
+
+        await Play(t, alice, bob, 1, 0,
+            new Step(true, front, () => true) { OptionKind = "BackFace", Expected = false });
+
+        var land = t.Alice.Zones.Battlefield.GetCards().OfType<Land>().Should()
+            .ContainSingle(l => l.Name == back, "the back face is played as a land").Subject;
+        land.IsTapped.Should().BeTrue(paysLife ? "she did not pay 3 life" : "it enters tapped");
+        t.Alice.LifeTotal.Should().Be(20);
+    }
+
     [Fact]
     public async Task ValakutStoneforge_PlayedAsTheBackFace()
     {

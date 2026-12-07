@@ -224,7 +224,7 @@ public class GameTrailFactoryTests : IDisposable
     [Fact]
     public void GameTrail_Create_ThrowsOnNullOwner()
     {
-        var act = () => GameTrailFactory.Create(null!);
+        var act = () => GameTrailFactory.Create((Player)null!);
         act.Should().Throw<ArgumentNullException>();
     }
 

@@ -120,7 +120,11 @@ public static class UrzasBaubleFactory
                 // .FirstOrDefault as a deterministic stand-in for "random"
                 // (real random-pick prompt deferred — see class xmldoc).
                 // ----------------------------------------------------------
-                _ = owner.Zones.Hand.GetCards().FirstOrDefault();
+                // CR 401.7 — the controller alone is told the card (#4391).
+                var looked = owner.Zones.Hand.GetCards().FirstOrDefault();
+                if (looked != null)
+                    LookAt.Publish(ResolvingGame.EventBus(rc, eventBus), bauble.Controller ?? owner,
+                        owner, ZoneType.Hand, new[] { looked }, CardName);
 
                 // ----------------------------------------------------------
                 // Sacrifice payment is currently a no-op stub in

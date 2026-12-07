@@ -192,14 +192,8 @@ public static class SwordOfTheMeekFactory
                 if (card.Zone != ZoneType.Graveyard) return;
                 if (!owner.Zones.Graveyard.GetCards().Contains(card)) return;
 
-                // "You may" — consult the agent when wired; else auto-accept.
-                if (agent != null)
-                {
-                    var yes = await agent.ChooseOptionalAsync(
-                        "Return Sword of the Meek from graveyard and attach it?",
-                        BotIntent.Reanimate, CardName).ConfigureAwait(false);
-                    if (!yes) return;
-                }
+                // CR 603.5 — "you may" is asked by the trigger itself as it resolves
+                // (OptionalTriggerBinder, #4141); a no never reaches this body.
 
                 if (zoneServiceInPlay != null)
                 {

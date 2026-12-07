@@ -4,6 +4,7 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Services;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -106,15 +107,15 @@ public static class MurktideRegentFactory
         var condition = new EventTriggerCondition<CardMovedEvent>(
             (e, _) => ReferenceEquals(e.Card, card) && e.ToZone == ZoneType.Battlefield);
 
-        var etbEffect = new Effect(
+        var etbEffect = Effect.WithContext(
             "Murktide Regent — exile target instant or sorcery card from a graveyard; " +
             "enters with a +1/+1 counter for each card exiled with it (CR 122.1g)",
-            () =>
+            rc =>
             {
                 // Snapshot the delve-exiled count stamped at cast time
                 // (CR 702.66). May be null when Murktide entered by some
                 // other means (token copy, blink, manual setup in tests).
-                var delveCount = card.PendingDelveExiledCount ?? 0;
+                var delveCount = rc.SourceView(card).Cast.PendingDelveExiledCount ?? 0;
 
                 // Exile target instant/sorcery card from a graveyard.
                 // CR 603.10b illegal-on-resolution recheck: the target must
@@ -137,17 +138,18 @@ public static class MurktideRegentFactory
                     etbExiled = true;
                 }
 
-                var totalCounters = delveCount + (etbExiled ? 1 : 0);
+                // CR 400.7 — none of it goes on a Murktide that came back.
+                var totalCounters = rc.SourceHasLeft(card) ? 0 : delveCount + (etbExiled ? 1 : 0);
                 if (totalCounters > 0)
                 {
-                    card.Counters.Add(
+                    CountersService.Add(card,
                         Majik.Core.Counters.CounterType.PlusOnePlusOne,
                         totalCounters);
                 }
 
                 // Consume the stamp — a later non-cast entry (blink, copy)
                 // must not reuse this count.
-                card.ClearPendingDelveExiledCount();
+                if (!rc.SourceHasLeft(card)) card.ClearPendingDelveExiledCount();
             });
 
         etb = new TriggeredAbility(

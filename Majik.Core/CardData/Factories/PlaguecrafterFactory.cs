@@ -124,10 +124,9 @@ public static class PlaguecrafterFactory
         // ----------------------------------------------------------------
         var etbEffect = new Effect(
             $"{CardName}: each player sacrifices a creature or planeswalker of their choice; each who can't discards a card",
-            ctx =>
+            async ctx =>
             {
-                Resolve(ctx.Game?.AllPlayers, agent, ResolvingGame.EventBus(ctx, eventBus));
-                return ValueTask.CompletedTask;
+                await ResolveAsync(ctx.Game?.AllPlayers, agent, ResolvingGame.EventBus(ctx, eventBus)).ConfigureAwait(false);
             });
 
         var etbTrigger = new TriggeredAbility(
@@ -148,7 +147,7 @@ public static class PlaguecrafterFactory
     // For each player: sacrifice a creature/planeswalker of their choice; if
     // they control none ("can't"), discard a card instead.
     // -----------------------------------------------------------------------
-    private static void Resolve(
+    private static async ValueTask ResolveAsync(
         IReadOnlyList<Player>? players,
         IPlayerAgent? agentOverride,
         IEventBus? eventBus)
@@ -168,18 +167,18 @@ public static class PlaguecrafterFactory
             // controls on the battlefield (CR 701.16 — "of their choice").
             // CR 701.21a — whoever owns them.
             var eligible = SacrificeChoice.Eligible(pl,
-                    c => c.HasType(CardType.Creature) || c.HasType(CardType.Planeswalker))
+                    SacrificeChoice.IsCreatureOrPlaneswalker)
                 .Cast<ICard>()
                 .ToList();
 
             if (eligible.Count > 0)
             {
-                SacrificeOfTheirChoice(pl, eligible, agent, eventBus);
+                await SacrificeOfTheirChoiceAsync(pl, eligible, agent, eventBus).ConfigureAwait(false);
             }
             else
             {
                 // CR 701.8 — "Each player who can't discards a card."
-                DiscardOfTheirChoice(pl, agent);
+                await DiscardOfTheirChoiceAsync(pl, agent).ConfigureAwait(false);
             }
         }
     }
@@ -191,7 +190,7 @@ public static class PlaguecrafterFactory
     /// falls back deterministically to the first eligible permanent in
     /// battlefield order.
     /// </summary>
-    private static void SacrificeOfTheirChoice(
+    private static async ValueTask SacrificeOfTheirChoiceAsync(
         Player player,
         IReadOnlyList<ICard> eligible,
         IPlayerAgent? agent,
@@ -200,17 +199,17 @@ public static class PlaguecrafterFactory
         ICard pick;
         if (agent != null)
         {
-            var chosen = agent
+            var chosen = await agent
                 .ChooseFromBattlefieldAsync(player, eligible, BotIntent.Sacrifice)
-                .GetAwaiter().GetResult();
+                .ConfigureAwait(false);
 
             // Validate: must still be on this player's battlefield and be a
             // creature/planeswalker. Invalid → deterministic fallback.
             pick = (chosen != null
                     && chosen.Zone == ZoneType.Battlefield
                     && ReferenceEquals(chosen.Controller, player)
-                    && (chosen.HasType(CardType.Creature)
-                        || chosen.HasType(CardType.Planeswalker)))
+                    && (CurrentTypes.IsCreature(chosen)
+                        || CurrentTypes.IsPlaneswalkerOnBattlefield(chosen)))
                 ? chosen
                 : eligible[0];
         }
@@ -239,7 +238,7 @@ public static class PlaguecrafterFactory
     /// An empty hand → no discard (CR 701.8c). The discarding player chooses
     /// (agent-driven, deterministic first-card fallback).
     /// </summary>
-    private static void DiscardOfTheirChoice(Player player, IPlayerAgent? agent)
+    private static async ValueTask DiscardOfTheirChoiceAsync(Player player, IPlayerAgent? agent)
     {
         var hand = player.Zones.Hand.GetCards().ToList();
         if (hand.Count == 0) return; // can't sacrifice AND can't discard.
@@ -247,9 +246,9 @@ public static class PlaguecrafterFactory
         ICard pick;
         if (agent != null)
         {
-            var chosen = agent
+            var chosen = await agent
                 .ChooseFromHandAsync(player, hand.Cast<ICard>().ToList(), BotIntent.Discard)
-                .GetAwaiter().GetResult();
+                .ConfigureAwait(false);
             pick = (chosen != null && chosen.Zone == ZoneType.Hand) ? chosen : hand[0];
         }
         else

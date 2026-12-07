@@ -125,7 +125,7 @@ public static class GoblinRabblemasterFactory
         Player owner,
         ContinuousEffectsService? continuousEffects,
         TriggerManager? triggers,
-        Func<IReadOnlyList<Creature>>? attackingCreaturesSource,
+        Func<IReadOnlyList<Permanent>>? attackingCreaturesSource,
         ZoneService? zoneService = null)
     {
         // #4218 — attackers are read from the game's combat as the trigger

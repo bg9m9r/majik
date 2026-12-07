@@ -1,6 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using Majik.Core.CardData;
 using Majik.Core.Effects;
+using Majik.Core.Game;
 using Majik.Core.Players;
 
 namespace Majik.Core.Abilities;
@@ -32,7 +33,7 @@ public static class ResolvingGame
     /// <summary>The services of the game the effect resolves in; null outside
     /// a game.</summary>
     public static GameServices? Services(ResolutionContext ctx) =>
-        Seat(ctx)?.Game;
+        Seat(ctx)?.Game?.Services;
 
     /// <summary>The replacement bus of the game the effect resolves in; null
     /// outside a game (a bare unit test with no bus attached).</summary>

@@ -1,3 +1,4 @@
+using Majik.Core.Tests.Helpers;
 using FluentAssertions;
 using Majik.Core.CardData;
 using Majik.Core.CardData.Factories;
@@ -11,6 +12,7 @@ using Majik.Core.Services;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -35,23 +37,19 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class AllosaurusRiderTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
-    private readonly EventBus _bus = new();
-    private readonly ContinuousEffectsService _effects = new();
-    private readonly ZoneService _zones;
-
-    public AllosaurusRiderTests()
-    {
-        _zones = new ZoneService(_bus);
-    }
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
+    private Majik.Core.Events.IEventBus _bus => _game.Services.EventBus;
+    private Majik.Core.Effects.ContinuousEffectsService _effects => _game.Services.Effects;
+    private Majik.Core.Services.ZoneService _zones => _game.Services.Zones;
 
     // ── Card identity ────────────────────────────────────────────────────
 
     [Fact]
     public void AllosaurusRider_IsElfWarrior_At5GG()
     {
-        var rider = AllosaurusRiderFactory.Create(_alice);
+        var rider = (Creature)_game.Game.CreateCard(_alice, "Allosaurus Rider");
 
         rider.Name.Should().Be("Allosaurus Rider");
         rider.ManaCost.Should().Be("{5}{G}{G}");
@@ -65,7 +63,7 @@ public class AllosaurusRiderTests
     [Fact]
     public void AllosaurusRider_IsGreen()
     {
-        var rider = AllosaurusRiderFactory.Create(_alice);
+        var rider = (Creature)_game.Game.CreateCard(_alice, "Allosaurus Rider");
 
         CardColors.GetColors(rider).Should().Contain(ManaColor.Green);
     }
@@ -85,7 +83,7 @@ public class AllosaurusRiderTests
 
     private Creature WireRider(Player owner)
     {
-        var rider = AllosaurusRiderFactory.Create(owner, _effects, _bus);
+        var rider = ((Creature)_game.Game.CreateCard(owner, "Allosaurus Rider")).InGame(_effects, _alice, _bob);
         rider.ActiveEffects = _effects;
         return rider;
     }
@@ -117,8 +115,7 @@ public class AllosaurusRiderTests
         for (var i = 0; i < 5; i++)
         {
             var land = MakeLand(_alice);
-            _alice.Zones.Battlefield.AddCard(land);
-            land.SetZone(ZoneType.Battlefield);
+            _game.Place(_alice, land);
         }
 
         rider.Power.Should().Be(6);
@@ -132,8 +129,7 @@ public class AllosaurusRiderTests
         _zones.MoveCard(rider, ZoneType.Library, ZoneType.Battlefield, _alice);
 
         var land = MakeLand(_alice);
-        _alice.Zones.Battlefield.AddCard(land);
-        land.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, land);
 
         rider.Power.Should().Be(2);
         rider.Toughness.Should().Be(2);
@@ -149,13 +145,11 @@ public class AllosaurusRiderTests
         rider.Power.Should().Be(1);
         rider.Toughness.Should().Be(1);
 
-        // Add a land — CDA re-evaluates immediately. Wire the bystander's
-        // ActiveEffects so its zone entry invalidates the layer-system cache
-        // (as production does for battlefield permanents).
+        // Add a land — CDA re-evaluates immediately. A real entry, not Place:
+        // a starting position announces no move, so the size read above would
+        // stay cached.
         var land = MakeLand(_alice);
-        land.ActiveEffects = rider.ActiveEffects;
-        _alice.Zones.Battlefield.AddCard(land);
-        land.SetZone(ZoneType.Battlefield);
+        _game.Enter(_alice, land);
 
         rider.Power.Should().Be(2);
         rider.Toughness.Should().Be(2);
@@ -172,8 +166,7 @@ public class AllosaurusRiderTests
         for (var i = 0; i < 3; i++)
         {
             var land = MakeLand(_bob);
-            _bob.Zones.Battlefield.AddCard(land);
-            land.SetZone(ZoneType.Battlefield);
+            _game.Place(_bob, land);
         }
 
         // Alice controls 0 lands → still 1/1.
@@ -185,7 +178,7 @@ public class AllosaurusRiderTests
     public void AllosaurusRider_CdaInactive_WhenNotOnBattlefield()
     {
         // Shape-only — no lifecycle wiring; base P/T is 0/0.
-        var rider = AllosaurusRiderFactory.Create(_alice);
+        var rider = (Creature)_game.Game.CreateCard(_alice, "Allosaurus Rider");
 
         // Off-battlefield — CDA gate returns false; base values exposed.
         rider.BasePower.Should().Be(0);
@@ -197,19 +190,14 @@ public class AllosaurusRiderTests
     [Fact]
     public void AltCost_TwoGreenCards_CanCastFor_IsTrue()
     {
-        var rider = AllosaurusRiderFactory.Create(_alice);
-        rider.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(rider);
+        var rider = (Creature)_game.Game.CreateCard(_alice, "Allosaurus Rider");
+        _game.Place(_alice, rider, ZoneType.Hand);
 
         var pitch1 = new Creature("Llanowar Elves", "{G}", 1, 1);
-        pitch1.SetOwner(_alice);
-        pitch1.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(pitch1);
+        _game.Place(_alice, pitch1, ZoneType.Hand);
 
         var pitch2 = new Sorcery("Giant Growth", "{G}");
-        pitch2.SetOwner(_alice);
-        pitch2.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(pitch2);
+        _game.Place(_alice, pitch2, ZoneType.Hand);
 
         var cost = new ExileTwoColoredCardsAlternativeCost(
             ManaColor.Green, pitch1, pitch2);
@@ -220,17 +208,13 @@ public class AllosaurusRiderTests
     [Fact]
     public void AltCost_ExilesTwoPitchedCards_PayAtCast()
     {
-        var rider = AllosaurusRiderFactory.Create(_alice);
+        var rider = (Creature)_game.Game.CreateCard(_alice, "Allosaurus Rider");
 
         var pitch1 = new Creature("Llanowar Elves", "{G}", 1, 1);
-        pitch1.SetOwner(_alice);
-        pitch1.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(pitch1);
+        _game.Place(_alice, pitch1, ZoneType.Hand);
 
         var pitch2 = new Sorcery("Giant Growth", "{G}");
-        pitch2.SetOwner(_alice);
-        pitch2.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(pitch2);
+        _game.Place(_alice, pitch2, ZoneType.Hand);
 
         var cost = new ExileTwoColoredCardsAlternativeCost(
             ManaColor.Green, pitch1, pitch2);
@@ -245,17 +229,13 @@ public class AllosaurusRiderTests
     [Fact]
     public void AltCost_RejectsNonGreenCard()
     {
-        var rider = AllosaurusRiderFactory.Create(_alice);
+        var rider = (Creature)_game.Game.CreateCard(_alice, "Allosaurus Rider");
 
         var greenCard = new Creature("Llanowar Elves", "{G}", 1, 1);
-        greenCard.SetOwner(_alice);
-        greenCard.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(greenCard);
+        _game.Place(_alice, greenCard, ZoneType.Hand);
 
         var blueCard = new Instant("Counterspell", "{U}{U}");
-        blueCard.SetOwner(_alice);
-        blueCard.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(blueCard);
+        _game.Place(_alice, blueCard, ZoneType.Hand);
 
         var cost = new ExileTwoColoredCardsAlternativeCost(
             ManaColor.Green, greenCard, blueCard);
@@ -267,12 +247,10 @@ public class AllosaurusRiderTests
     [Fact]
     public void AltCost_RejectsSameCardTwice()
     {
-        var rider = AllosaurusRiderFactory.Create(_alice);
+        var rider = (Creature)_game.Game.CreateCard(_alice, "Allosaurus Rider");
 
         var greenCard = new Creature("Llanowar Elves", "{G}", 1, 1);
-        greenCard.SetOwner(_alice);
-        greenCard.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(greenCard);
+        _game.Place(_alice, greenCard, ZoneType.Hand);
 
         var cost = new ExileTwoColoredCardsAlternativeCost(
             ManaColor.Green, greenCard, greenCard);
@@ -286,11 +264,11 @@ public class AllosaurusRiderTests
     {
         var greenCard1 = new Creature("Llanowar Elves", "{G}", 1, 1);
         greenCard1.SetOwner(_alice);
-        greenCard1.SetZone(ZoneType.Hand);
+        _game.Place(_alice, greenCard1, ZoneType.Hand);
 
         var greenCard2 = new Creature("Elvish Mystic", "{G}", 1, 1);
         greenCard2.SetOwner(_alice);
-        greenCard2.SetZone(ZoneType.Hand);
+        _game.Place(_alice, greenCard2, ZoneType.Hand);
 
         var cost = new ExileTwoColoredCardsAlternativeCost(
             ManaColor.Green, greenCard1, greenCard2);

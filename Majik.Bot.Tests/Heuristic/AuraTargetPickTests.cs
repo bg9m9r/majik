@@ -1,61 +1,54 @@
 using FluentAssertions;
-using Majik.Bot.Heuristic;
-using Majik.Bot.Tests.Helpers;
-using Majik.Core.CardData;
 using Majik.Core.Cards;
 using Majik.Core.Zones;
+using Majik.TestSupport;
 using Xunit;
 
 namespace Majik.Bot.Tests.Heuristic;
 
 /// <summary>
-/// #4191: the bot casts an Aura through the live definition and picks a
-/// sensible target. Utopia Sprawl (EldraziRamp) goes on its own Forest, not
-/// the opponent's. Pacifism (removal) goes on the opponent's creature.
+/// #4191: the bot casts an Aura in a real game and picks what to enchant
+/// (CR 303.4a). An Aura that helps the enchanted permanent goes on the bot's
+/// own; one that harms it goes on an opponent's. A whole turn, the bot
+/// deciding everything.
 /// </summary>
-public class AuraTargetPickTests
+public sealed class AuraTargetPickTests
 {
-    private static Majik.Core.Game.SpellDefinition Definition(BotTestScenario s, ScryfallCardFactory factory, string aura)
+    private static TestGame Table(string aura, string land, int lands)
     {
-        var card = factory.Create(aura, s.Self);
-        return factory.LookupSpellDefinition(aura, s.Self, raw => raw, stack: null, card: card)!;
+        var game = new TestGame(
+            alice: new(Deck: [land, land, land]),
+            bob: new(Deck: [land, land, land]));
+        game.Place(game.Bob, "Grizzly Bears");
+        game.Place(game.Alice, "Grizzly Bears");
+        game.Place(game.Alice, aura, ZoneType.Hand);
+        for (var i = 0; i < lands; i++) game.Place(game.Alice, land);
+        game.SetAgent(game.Alice, BotSeat.Create(game.Alice, "Default", 1));
+        return game;
     }
 
-    private static Permanent Put(ScryfallCardFactory factory, Majik.Core.Players.Player p, string name)
+    private static Permanent Bears(Majik.Core.Players.Player p) =>
+        (Permanent)p.Zones.Battlefield.GetCards().Single(c => c.Name == "Grizzly Bears");
+
+    [Fact]
+    public async Task AHelpfulAura_GoesOnTheBotsOwnCreature()
     {
-        var c = factory.Create(name, p);
-        p.Zones.Battlefield.AddCard(c);
-        return (Permanent)c;
-    }
+        using var game = Table("Madcap Skills", "Mountain", lands: 2);
 
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public void UtopiaSprawl_GoesOnTheBotsOwnForest(bool opponentFirst)
-    {
-        var s = new BotTestScenario();
-        var players = opponentFirst ? new[] { s.Opponent, s.Self } : new[] { s.Self, s.Opponent };
-        var factory = new ScryfallCardFactory(new EmbeddedCardRepository(), players: () => players);
-        var theirs = Put(factory, s.Opponent, "Forest");
-        var mine = Put(factory, s.Self, "Forest");
+        await game.RunTurnAsync(game.Alice);
 
-        var request = Definition(s, factory, "Utopia Sprawl").TargetRequests.Single();
-        request.LegalCandidates.Should().Contain(theirs).And.Contain(mine, "both Forests are legal (Enchant Forest)");
-
-        TargetPolicy.Pick(s.Context, s.Self, request).Should().Equal(mine);
+        var aura = (Permanent)game.Alice.Zones.Battlefield.GetCards().Single(c => c.Name == "Madcap Skills");
+        aura.AttachedTo.Should().BeSameAs(Bears(game.Alice), "+3/+0 and menace help the creature");
     }
 
     [Fact]
-    public void Pacifism_GoesOnTheOpponentsCreature()
+    public async Task AHarmfulAura_GoesOnTheOpponentsCreature()
     {
-        var s = new BotTestScenario();
-        var players = new[] { s.Self, s.Opponent };
-        var factory = new ScryfallCardFactory(new EmbeddedCardRepository(), players: () => players);
-        Put(factory, s.Self, "Grizzly Bears");
-        var theirs = Put(factory, s.Opponent, "Grizzly Bears");
+        using var game = Table("Dead Weight", "Swamp", lands: 1);
 
-        var request = Definition(s, factory, "Pacifism").TargetRequests.Single();
+        await game.RunTurnAsync(game.Alice);
 
-        TargetPolicy.Pick(s.Context, s.Self, request).Should().Equal(theirs);
+        game.Bob.Zones.Graveyard.GetCards().Select(c => c.Name).Should().Contain("Grizzly Bears", "-2/-2 on the opponent's 2/2");
+        game.Alice.Zones.Battlefield.GetCards().Select(c => c.Name).Should().Contain("Grizzly Bears");
     }
 }

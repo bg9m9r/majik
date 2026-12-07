@@ -167,20 +167,20 @@ public static class EscapeTunnelFactory
                 var effectsInPlay = ResolvingGame.Effects(rc, effects);
                 if (unblockableAbility == null) return;
 
-                // Self-sacrifice — the {T},Sacrifice cost; inlined because the
-                // generic sacrifice payment is a no-op stub.
-                SacrificeToOwnersGraveyard(land);
+                // #4601 — the sacrifice is a cost paid on activation (SacrificeSelfCost,
+                // CR 602.2b / 601.2h), so it is paid even when the target becomes
+                // illegal and the ability does not resolve (CR 608.2b).
 
                 if (effectsInPlay == null) return; // shape-only path
 
                 if (unblockableAbility.ChosenTargets.Count == 0) return;
                 if (unblockableAbility.ChosenTargets[0].Count == 0) return;
 
-                if (unblockableAbility.ChosenTargets[0][0] is not Creature target)
+                if (unblockableAbility.ChosenTargets[0][0] is not Permanent target || !target.IsEffectivelyCreature())
                     return; // CR 608.2b — illegal / non-creature target → no-op
                 if (target.Zone != ZoneType.Battlefield)
                     return; // target left the battlefield in response
-                if (target.Power > 2)
+                if (target.GetEffectivePower() > 2)
                     return; // CR 608.2b — "power 2 or less" restriction failed
 
                 // expiresAtEndOfTurn defaults to true → "this turn".
@@ -192,7 +192,7 @@ public static class EscapeTunnelFactory
         unblockableAbility = new ActivatedAbility(
             source: land,
             controller: owner,
-            costs: new ICost[] { AdditionalCost.Tap(land) },
+            costs: new ICost[] { AdditionalCost.Tap(land), new SacrificeSelfCost(land) },
             effects: new IEffect[] { unblockableEffect },
             targetRequests: new[]
             {
@@ -240,25 +240,7 @@ public static class EscapeTunnelFactory
         if (pick != null)
         {
             var zones = ZoneServiceRegistry.Get(player);
-            if (zones != null)
-            {
-                zones.MoveCard(pick, ZoneType.Library, ZoneType.Battlefield, player);
-                if (pick is Permanent permTapped && !permTapped.IsTapped)
-                {
-                    permTapped.Tap();
-                }
-            }
-            else
-            {
-                player.Zones.Library.RemoveCard(pick);
-                player.Zones.Battlefield.AddCard(pick);
-                pick.SetZone(ZoneType.Battlefield);
-                pick.SetController(player);
-                if (pick is Permanent perm)
-                {
-                    if (!perm.IsTapped) perm.Tap();
-                }
-            }
+            ZoneService.PutOntoBattlefieldTapped(pick, player, zones);
         }
 
         // CR 701.20a — shuffle whether or not a card was found.

@@ -158,7 +158,7 @@ public static class MaraudingMakoFactory
             if (e.ToZone != ZoneType.Graveyard) return false;
             // "You discard" — gate to the Mako's controller (CR 109.5).
             // The discarded card's owner is the discarder.
-            return ReferenceEquals(e.Card.Owner, card.Controller ?? owner);
+            return ReferenceEquals(e.ArrivedCard.Owner, card.Controller ?? owner);
         }
 
         // Marker triggered ability so factory-shape / dispatch tests can

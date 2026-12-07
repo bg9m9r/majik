@@ -3,6 +3,7 @@ using Majik.Core.Cards;
 using Majik.Core.Combat;
 using Majik.Core.Players;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Combat;
 
@@ -12,12 +13,14 @@ namespace Majik.Core.Tests.Combat;
 /// </summary>
 public class AttackerTests
 {
+    private readonly TestGame _game = new();
+
     [Fact]
     public void Constructor_ValidInput_CreatesAttacker()
     {
         // Arrange
         var creature = new Creature("Grizzly Bears", "1G", 2, 2);
-        var targetPlayer = new Player("Bob", 20);
+        var targetPlayer = _game.Bob;
 
         // Act
         var attacker = new Attacker(creature, targetPlayer);
@@ -35,7 +38,7 @@ public class AttackerTests
     {
         // Arrange
         var creature = new Creature("Grizzly Bears", "1G", 2, 2);
-        var targetPlayer = new Player("Bob", 20);
+        var targetPlayer = _game.Bob;
 
         // Act
         var attacker = new Attacker(creature, targetPlayer, 
@@ -51,7 +54,7 @@ public class AttackerTests
     public void Constructor_NullCreature_ThrowsException()
     {
         // Arrange
-        var targetPlayer = new Player("Bob", 20);
+        var targetPlayer = _game.Bob;
 
         // Act & Assert
         new Action(() => new Attacker(null!, targetPlayer))
@@ -74,7 +77,7 @@ public class AttackerTests
     {
         // Arrange
         var creature = new Creature("Grizzly Bears", "1G", 2, 2);
-        var targetPlayer = new Player("Bob", 20);
+        var targetPlayer = _game.Bob;
         var attacker = new Attacker(creature, targetPlayer);
 
         // Act
@@ -89,7 +92,7 @@ public class AttackerTests
     {
         // Arrange
         var creature = new Creature("Grizzly Bears", "1G", 2, 2);
-        var targetPlayer = new Player("Bob", 20);
+        var targetPlayer = _game.Bob;
         var attacker = new Attacker(creature, targetPlayer);
 
         // Act & Assert
@@ -102,7 +105,7 @@ public class AttackerTests
     {
         // Arrange
         var creature = new Creature("Grizzly Bears", "1G", 2, 2);
-        var targetPlayer = new Player("Bob", 20);
+        var targetPlayer = _game.Bob;
         var attacker = new Attacker(creature, targetPlayer);
         attacker.AssignDamage(2);
 
@@ -118,7 +121,7 @@ public class AttackerTests
     {
         // Arrange
         var creature = new Creature("Grizzly Bears", "1G", 2, 2);
-        var targetPlayer = new Player("Bob", 20);
+        var targetPlayer = _game.Bob;
         var attacker = new Attacker(creature, targetPlayer);
 
         // Act
@@ -133,7 +136,7 @@ public class AttackerTests
     {
         // Arrange
         var creature = new Creature("Grizzly Bears", "1G", 2, 2);
-        var targetPlayer = new Player("Bob", 20);
+        var targetPlayer = _game.Bob;
         var attacker = new Attacker(creature, targetPlayer, hasFirstStrike: true);
 
         // Act & Assert
@@ -145,7 +148,7 @@ public class AttackerTests
     {
         // Arrange
         var creature = new Creature("Grizzly Bears", "1G", 2, 2);
-        var targetPlayer = new Player("Bob", 20);
+        var targetPlayer = _game.Bob;
         var attacker = new Attacker(creature, targetPlayer, hasDoubleStrike: true);
 
         // Act & Assert
@@ -157,7 +160,7 @@ public class AttackerTests
     {
         // Arrange
         var creature = new Creature("Grizzly Bears", "1G", 2, 2);
-        var targetPlayer = new Player("Bob", 20);
+        var targetPlayer = _game.Bob;
         var attacker = new Attacker(creature, targetPlayer);
 
         // Act & Assert
@@ -169,7 +172,7 @@ public class AttackerTests
     {
         // Arrange
         var creature = new Creature("Grizzly Bears", "1G", 2, 2);
-        var targetPlayer = new Player("Bob", 20);
+        var targetPlayer = _game.Bob;
         var attacker = new Attacker(creature, targetPlayer, hasDoubleStrike: true);
 
         // Act & Assert
@@ -181,7 +184,7 @@ public class AttackerTests
     {
         // Arrange
         var creature = new Creature("Grizzly Bears", "1G", 2, 2);
-        var targetPlayer = new Player("Bob", 20);
+        var targetPlayer = _game.Bob;
         var attacker = new Attacker(creature, targetPlayer, hasFirstStrike: true);
 
         // Act & Assert

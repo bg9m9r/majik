@@ -7,6 +7,7 @@ using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Services;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 
@@ -165,7 +166,7 @@ public static class IdyllicGrangeFactory
                 if (!ReferenceEquals(target.Controller, land.Controller)) return;
                 if (!target.HasType(CardType.Creature)) return;
 
-                target.Counters.Add(CounterType.PlusOnePlusOne, 1);
+                CountersService.Add(target, CounterType.PlusOnePlusOne, 1);
             });
 
         etb = new TriggeredAbility(

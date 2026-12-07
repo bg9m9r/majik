@@ -128,9 +128,7 @@ public class ValgavothTerrorEaterTests
         _bob.Zones.Graveyard.GetCards().Should().NotContain(bobCreature);
         _bob.Zones.Exile.GetCards().Should().Contain(bobCreature);
 
-        var state = ValgavothTerrorEaterFactory.GetState(v);
-        state.Should().NotBeNull();
-        state!.ExiledCards.Should().Contain(bobCreature,
+        v.CardsExiledWithThis.Should().Contain(bobCreature,
             "the exiled card is tracked as exiled-with-Valgavoth (playable during your turn)");
     }
 
@@ -153,7 +151,7 @@ public class ValgavothTerrorEaterTests
 
         bobSpell.Zone.Should().Be(ZoneType.Exile);
         _bob.Zones.Exile.GetCards().Should().Contain(bobSpell);
-        ValgavothTerrorEaterFactory.GetState(v)!.ExiledCards.Should().Contain(bobSpell);
+        v.CardsExiledWithThis.Should().Contain(bobSpell);
     }
 
     [Fact]
@@ -174,7 +172,7 @@ public class ValgavothTerrorEaterTests
 
         aliceCreature.Zone.Should().Be(ZoneType.Graveyard, "Valgavoth only exiles cards you DIDN'T control");
         _alice.Zones.Graveyard.GetCards().Should().Contain(aliceCreature);
-        ValgavothTerrorEaterFactory.GetState(v)!.ExiledCards.Should().NotContain(aliceCreature);
+        v.CardsExiledWithThis.Should().NotContain(aliceCreature);
     }
 
     // ── Play-from-exile: pay life equal to mana value (CR 118.9) ──────────
@@ -196,7 +194,7 @@ public class ValgavothTerrorEaterTests
         zones.MoveCardTo(bobSpell, ZoneType.Graveyard);
 
         bobSpell.Zone.Should().Be(ZoneType.Exile);
-        ValgavothTerrorEaterFactory.GetState(v)!.ExiledCards.Should().Contain(bobSpell);
+        v.CardsExiledWithThis.Should().Contain(bobSpell);
 
         // Alice may play it during her turn paying life equal to its mana value.
         var altCost = ValgavothTerrorEaterFactory.BuildPlayFromExileCost();

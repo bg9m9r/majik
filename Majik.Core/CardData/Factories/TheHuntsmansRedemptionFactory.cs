@@ -115,7 +115,6 @@ public static class TheHuntsmansRedemptionFactory
             Colors = "G",
             ColorIdentity = "G",
             Keywords = "",
-            Legalities = "",
         };
         SagaBinder.Bind(saga, entity, effects: effects, zones: zoneService,
             triggers: triggers, eventBus: eventBus);

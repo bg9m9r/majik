@@ -132,8 +132,8 @@ public sealed class ShockLandReplacement : IReplacementEffect<ZoneMoveIntent>
 
     /// <summary>
     /// CR 118.8 — apply the controller's pay/decline decision. On YES debit 2
-    /// life via <see cref="Player.LoseLife"/> (so SBA / combat listeners
-    /// observe it) and enter untapped; on NO enter tapped, no payment.
+    /// life (<see cref="Primitives.Fx.PayLife"/>)
+    /// and enter untapped; on NO enter tapped, no payment.
     /// </summary>
     private static ZoneMoveIntent ApplyDecision(
         ZoneMoveIntent intent, Player controller, bool wantsToPay)
@@ -143,18 +143,10 @@ public sealed class ShockLandReplacement : IReplacementEffect<ZoneMoveIntent>
             return intent with { EntersTapped = true };
         }
 
-        controller.LoseLife(2);
+        Majik.Core.Primitives.Fx.PayLife(controller, 2);
 
-        // CR 118.8 — the 2 life is paid as a cost for the land to enter
-        // untapped. Publish a LifePaidEvent (life-payment provenance, distinct
-        // from a LifeChangedEvent decrease) so a "whenever a player pays life …"
-        // payoff fires. The bus is looked up best-effort via EventBusRegistry
-        // (this replacement has no IEventBus in scope) — no publish if none is
-        // registered (direct-construction unit tests), mirroring the
-        // Fx.DiscardCard / Fx.Sacrifice best-effort posture.
-        EventBusRegistry.Get(controller)?.Publish(
-            new LifePaidEvent(controller, 2, wasCost: true));
-
-        return intent with { EntersTapped = false };
+        // Paying only avoids this land's own "enters tapped": an effect that
+        // puts it onto the battlefield tapped, or another replacement, stands.
+        return intent;
     }
 }

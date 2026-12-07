@@ -3,10 +3,12 @@
   "manaCost": "1",
   "primaryType": "Creature",
   "cardTypes": [
+    "Artifact",
     "Creature"
   ],
   "supertypes": [],
   "subtypes": [
+    "Dreadnought",
     "Phyrexian"
   ],
   "power": 12,

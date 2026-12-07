@@ -6,7 +6,7 @@ using Majik.Core.Zones;
 namespace Majik.Core.Targeting;
 
 /// <summary>
-/// CR 115 + 702 — given a <see cref="TargetSpec"/> and the current
+/// CR 115 + 702 — given a <see cref="TargetTypeFilter"/> and the current
 /// game state, enumerate legal targets and check single-candidate
 /// legality (used at cast time AND on resolution per CR 608.2b).
 ///
@@ -24,7 +24,7 @@ public static class TargetLegality
     /// given spec, cast by <paramref name="caster"/>.
     /// </summary>
     public static bool IsLegal(
-        TargetSpec spec,
+        TargetTypeFilter spec,
         object candidate,
         Player caster,
         string? sourceColor = null)
@@ -101,7 +101,7 @@ public static class TargetLegality
     /// permanent targets) and every player (for player targets).
     /// </summary>
     public static IEnumerable<object> EnumerateLegal(
-        TargetSpec spec,
+        TargetTypeFilter spec,
         Player caster,
         IReadOnlyList<Player> players,
         string? sourceColor = null)

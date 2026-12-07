@@ -14,6 +14,7 @@ using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -29,26 +30,24 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class CounterspellTests
 {
-    private readonly EventBus _bus = new();
-    private readonly Majik.Core.Stack.Stack _stack;
+    private readonly TestGame _game = new();
+    private Majik.Core.Events.IEventBus _bus => _game.Services.EventBus;
+    private Majik.Core.Stack.Stack _stack => _game.Services.Stack;
     private readonly SpellCastFlow _flow;
-    private readonly ZoneService _zones;
-    private readonly StackResolver _resolver;
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private Majik.Core.Services.ZoneService _zones => _game.Services.Zones;
+    private Majik.Core.Services.StackResolver _resolver => _game.Services.Resolver;
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     public CounterspellTests()
     {
-        _stack = new Majik.Core.Stack.Stack(_bus);
-        _zones = new ZoneService(_bus);
         _flow = new SpellCastFlow(_stack, _zones, _bus);
-        _resolver = new StackResolver(_bus, _zones);
     }
 
     [Fact]
     public void Create_HasInstantShape_Blue()
     {
-        var counter = CounterspellFactory.Create(_alice);
+        var counter = (Instant)_game.Game.CreateCard(_alice, "Counterspell");
 
         counter.Name.Should().Be("Counterspell");
         counter.HasType(CardType.Instant).Should().BeTrue();
@@ -82,9 +81,8 @@ public class CounterspellTests
     [Fact]
     public async Task CountersNoncreatureSpell()
     {
-        var counter = CounterspellFactory.Create(_alice);
-        counter.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(counter);
+        var counter = (Instant)_game.Game.CreateCard(_alice, "Counterspell");
+        _game.Place(_alice, counter, ZoneType.Hand);
 
         // Bob casts a noncreature spell (Lightning Bolt {R}).
         var bobBolt = new Instant("Lightning Bolt", "{R}") { Owner = _bob, Controller = _bob };
@@ -113,9 +111,8 @@ public class CounterspellTests
     {
         // Unlike Negate, Counterspell has no type gate — creature spells are
         // legal targets and resolve to graveyard.
-        var counter = CounterspellFactory.Create(_alice);
-        counter.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(counter);
+        var counter = (Instant)_game.Game.CreateCard(_alice, "Counterspell");
+        _game.Place(_alice, counter, ZoneType.Hand);
 
         var bobBear = new Creature("Grizzly Bears", "{1}{G}", 2, 2) { Owner = _bob, Controller = _bob };
         var bobSpell = new Majik.Core.Spells.Spell(bobBear, _bob);

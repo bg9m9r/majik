@@ -5,14 +5,16 @@ using Majik.Core.CardData.SpellTemplates.Templates.Control;
 using Majik.Core.Effects;
 using Majik.Core.Players;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.SpellTemplates.Templates.Control;
 
 public class ControlTemplateTests
 {
-    private static SpellBindContext Ctx(string text, ContinuousEffectsService? effects = null) =>
+    private readonly TestGame _game = new();
+    private SpellBindContext Ctx(string text, ContinuousEffectsService? effects = null) =>
         new(new CardEntity { Name = "X", OracleText = text },
-            new Player("A", 20), _ => _, effects, null);
+            _game.Alice, _ => _, effects, null);
 
     [Fact]
     public void TapTargetTemplate_MatchesTapTargetPermanent()
@@ -50,7 +52,7 @@ public class ControlTemplateTests
     public void GainControlTemplate_MatchesGainControlOfTargetCreature_WhenEffectsProvided()
     {
         new GainControlTemplate()
-            .TryBind(Ctx("Gain control of target creature.", new ContinuousEffectsService()))
+            .TryBind(Ctx("Gain control of target creature.", _game.Services.Effects))
             .Should().NotBeNull();
     }
 

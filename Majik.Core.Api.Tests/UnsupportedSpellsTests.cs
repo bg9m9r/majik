@@ -1,10 +1,13 @@
+using System.Reflection;
 using FluentAssertions;
+using Majik.Core.Abilities;
 using Majik.Core.Api.Commands;
 using Majik.Core.Api.Dtos;
 using Majik.Core.CardData;
 using Majik.Core.CardData.Factories;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Random;
 using Majik.Core.Zones;
@@ -39,7 +42,7 @@ public class UnsupportedSpellsTests
             Enumerable.Range(0, 40).Select(_ => Wastes()).ToList(), cardRepo: Repo);
         var resolver = SpellDefinitionResolverFactory.Create(
             Repo, facade.Replacements, facade.ContinuousEffects, facade.Triggers, facade.EventBus)!;
-        var stack = new Majik.Core.Stack.Stack();
+        var stack = facade.LiveStack;
 
         var unresolved = new SortedSet<string>(StringComparer.Ordinal);
         foreach (var name in ImplementedCardNames.All)
@@ -77,7 +80,7 @@ public class UnsupportedSpellsTests
             Enumerable.Range(0, 40).Select(_ => Wastes()).ToList(), cardRepo: Repo);
         var resolver = SpellDefinitionResolverFactory.Create(
             Repo, facade.Replacements, facade.ContinuousEffects, facade.Triggers, facade.EventBus)!;
-        var stack = new Majik.Core.Stack.Stack();
+        var stack = facade.LiveStack;
 
         var checkedFaces = 0;
         var unresolved = new SortedSet<string>(StringComparer.Ordinal);
@@ -107,6 +110,100 @@ public class UnsupportedSpellsTests
             "these listed front faces now resolve: remove them from the list");
     }
 
+    /// <summary>
+    /// #4368 — the listed spells whose factory writes a resolution the game
+    /// never runs, each with the item that wires it. Shrink-only: a card
+    /// leaves when its factory declares <c>Definition(SpellBindContext)</c>.
+    /// </summary>
+    private static readonly IReadOnlyDictionary<string, int> ResolveHelpersNotWired = new Dictionary<string, int>(StringComparer.Ordinal)
+    {
+        ["Boom"] = 3730,
+        ["Bust"] = 3730,
+        ["Cabal Ritual"] = 4795,
+        ["Cabal Therapy"] = 4795,
+        ["Consult the Star Charts"] = 4406,
+        ["Crime"] = 3730,
+        ["Dead"] = 3730,
+        ["Dead of Winter"] = 4405,
+        ["Decree of Pain"] = 4795,
+        ["Desperate Ritual"] = 4407,
+        ["Dig Through Time"] = 4795,
+        ["Engulf the Shore"] = 4405,
+        ["Exhume"] = 4795,
+        ["Galvanic Relay"] = 4408,
+        ["Gone"] = 3730,
+        ["Irencrag Feat"] = 4407,
+        ["Kazuul's Fury"] = 3641,
+        ["Lead the Stampede"] = 4406,
+        ["Light Up the Stage"] = 3836,
+        ["Meltdown"] = 4405,
+        ["Memory Deluge"] = 4076,
+        ["Past in Flames"] = 4076,
+        ["Pelakka Predation"] = 3641,
+        ["Ponder"] = 4795,
+        ["Punishment"] = 3730,
+        ["Reanimate"] = 4795,
+        ["Reckless Impulse"] = 3789,
+        ["Reforge the Soul"] = 4405,
+        ["Rite of Flame"] = 4795,
+        ["Scapeshift"] = 4406,
+        ["Sejiri Shelter"] = 3641,
+        ["Show and Tell"] = 4795,
+        ["Silundi Vision"] = 3641,
+        ["Terminus"] = 4405,
+        ["Terror Tide"] = 4405,
+        ["Through the Breach"] = 4407,
+        ["Wheel of Fortune"] = 4795,
+        ["Wrenn's Resolve"] = 4408,
+        ["Yawgmoth's Will"] = 4795,
+        ["Zealous Persecution"] = 4405,
+    };
+
+    /// <summary>
+    /// #4368 — a factory's resolve helper passes its own unit tests while the
+    /// card cannot be cast (All Is Dust). Every unsupported spell, split half
+    /// or modal front face whose factory has one is named above with its item;
+    /// a new one fails here until it is wired.
+    /// </summary>
+    [Fact]
+    public void EveryUnsupportedSpellWhoseFactoryHasAResolveHelper_IsListedWithItsItem()
+    {
+        var factories = typeof(UnsupportedSpells).Assembly.GetTypes()
+            .Select(type => (Type: type, Names: type.GetCustomAttributes<CardNameAttribute>(inherit: false)
+                .SelectMany(a => a.Name.Split(" // ")).ToHashSet(StringComparer.Ordinal)))
+            .Where(f => f.Names.Count > 0).ToList();
+        var listed = UnsupportedSpells.Names
+            .Concat(UnsupportedSpells.SplitHalves)
+            .Concat(UnsupportedSpells.ModalDoubleFacedFrontFaces);
+
+        var withHelper = new SortedDictionary<string, string>(StringComparer.Ordinal);
+        foreach (var name in listed)
+        {
+            var own = factories.Where(f => f.Names.Contains(name)).ToList();
+            own.Should().NotBeEmpty($"{name} is listed, so a factory is registered for it");
+            var helpers = own
+                .SelectMany(f => f.Type.GetMethods(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.DeclaredOnly))
+                .Where(m => !m.IsPrivate && IsResolveHelper(m))
+                .Select(m => $"{m.DeclaringType!.Name}.{m.Name}").Distinct().Order(StringComparer.Ordinal).ToList();
+            if (helpers.Count > 0) withHelper[name] = string.Join(", ", helpers);
+        }
+
+        string.Join("\n", withHelper.Where(f => !ResolveHelpersNotWired.ContainsKey(f.Key)).Select(f => $"{f.Key}: {f.Value}"))
+            .Should().BeEmpty("a resolve helper the game never runs is wired through Definition(SpellBindContext), or listed with the item that wires it");
+        string.Join(", ", ResolveHelpersNotWired.Keys.Except(withHelper.Keys))
+            .Should().BeEmpty("a listed card that is wired leaves the list (shrink-only)");
+    }
+
+    private static bool IsResolveHelper(MethodInfo method) =>
+        method.Name.Contains("Resolve", StringComparison.Ordinal)
+        || Mentions(method.ReturnType, typeof(IEffect))
+        || Mentions(method.ReturnType, typeof(SpellDefinition));
+
+    private static bool Mentions(Type type, Type wanted) =>
+        wanted.IsAssignableFrom(type)
+        || (type.IsArray && Mentions(type.GetElementType()!, wanted))
+        || (type.IsGenericType && type.GetGenericArguments().Any(a => Mentions(a, wanted)));
+
     [Fact]
     public void AnUnsupportedSpell_IsReportedAsNotImplemented()
     {
@@ -134,17 +231,14 @@ public class UnsupportedSpellsTests
         foreach (var name in new[] { "Reckless Impulse", "Lightning Bolt" })
         {
             var c = alice.Zones.Library.GetCards().First(x => x.Name == name);
-            alice.Zones.Library.RemoveCard(c);
-            alice.Zones.Hand.AddCard(c);
-            c.SetZone(ZoneType.Hand);
+            f.Place(alice, c, ZoneType.Hand);
         }
         foreach (var _ in Enumerable.Range(0, 2))
         {
             var land = new Land("Mountain", supertypes: new[] { CardSupertype.Basic }, subtypes: new[] { CardSubtype.Mountain });
             land.SetOwner(alice); land.ChangeController(alice);
-            land.SetZone(ZoneType.Battlefield);
             OracleManaBinder.BindBasicLandMana(land, alice);
-            alice.Zones.Battlefield.AddCard(land);
+            f.Place(alice, land, ZoneType.Battlefield);
         }
         var impulse = alice.Zones.Hand.GetCards().First(c => c.Name == "Reckless Impulse");
         var bolt = alice.Zones.Hand.GetCards().First(c => c.Name == "Lightning Bolt");
@@ -221,7 +315,7 @@ public class UnsupportedSpellsTests
             Enumerable.Range(0, 40).Select(_ => Wastes()).ToList(), cardRepo: Repo);
         var resolver = SpellDefinitionResolverFactory.Create(
             Repo, facade.Replacements, facade.ContinuousEffects, facade.Triggers, facade.EventBus)!;
-        var stack = new Majik.Core.Stack.Stack();
+        var stack = facade.LiveStack;
 
         var unresolved = new SortedSet<string>(StringComparer.Ordinal);
         var tableNames = Majik.Core.Game.SplitCards.All.Select(s => s.Name).ToHashSet(StringComparer.Ordinal);

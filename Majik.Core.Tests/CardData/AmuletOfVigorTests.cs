@@ -10,6 +10,7 @@ using Majik.Core.Players;
 using Majik.Core.Services;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -31,13 +32,14 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class AmuletOfVigorTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     [Fact]
     public void AmuletOfVigor_Identity_ArtifactAt1()
     {
-        var amulet = AmuletOfVigorFactory.Create(_alice);
+        var amulet = (Artifact)_game.Game.CreateCard(_alice, "Amulet of Vigor");
 
         amulet.Name.Should().Be("Amulet of Vigor");
         amulet.ManaCost.Should().Be("{1}");
@@ -65,16 +67,14 @@ public class AmuletOfVigorTests
         var (zones, rep, stack, triggers) = BuildEngine();
 
         // Amulet of Vigor on the battlefield under Alice's control.
-        var amulet = AmuletOfVigorFactory.Create(_alice, triggers);
-        amulet.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(amulet);
+        var amulet = (Artifact)_game.Game.CreateCard(_alice, "Amulet of Vigor");
+        _game.Place(_alice, amulet);
 
         // Boseiju, Who Endures — printed "enters tapped unless you control
         // two or fewer other lands." With three other lands on the
         // battlefield it will enter tapped (CR 614.1c).
-        var boseiju = NamedCardFactory.Create("Boseiju, Who Endures", _alice);
-        _alice.Zones.Hand.AddCard(boseiju);
-        boseiju.SetZone(ZoneType.Hand);
+        var boseiju = _game.Game.CreateCard(_alice, "Boseiju, Who Endures");
+        _game.Place(_alice, boseiju, ZoneType.Hand);
         var entity = new Majik.Core.CardData.CardEntity
         {
             Name = "Boseiju, Who Endures",
@@ -87,9 +87,7 @@ public class AmuletOfVigorTests
         for (int i = 0; i < 3; i++)
         {
             var forest = new Land("Forest", new[] { CardSupertype.Basic }, new[] { CardSubtype.Forest });
-            forest.SetOwner(_alice);
-            _alice.Zones.Battlefield.AddCard(forest);
-            forest.SetZone(ZoneType.Battlefield);
+            _game.Place(_alice, forest);
         }
 
         zones.MoveCardTo(boseiju, ZoneType.Battlefield, controller: _alice);
@@ -110,15 +108,13 @@ public class AmuletOfVigorTests
     {
         var (zones, _, _, triggers) = BuildEngine();
 
-        var amulet = AmuletOfVigorFactory.Create(_alice, triggers);
-        amulet.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(amulet);
+        var amulet = (Artifact)_game.Game.CreateCard(_alice, "Amulet of Vigor");
+        _game.Place(_alice, amulet);
 
         // Grizzly Bears — vanilla creature, enters untapped (no ETB-tapped
         // replacement registered).
-        var bear = NamedCardFactory.Create("Grizzly Bears", _alice);
-        _alice.Zones.Hand.AddCard(bear);
-        bear.SetZone(ZoneType.Hand);
+        var bear = _game.Game.CreateCard(_alice, "Grizzly Bears");
+        _game.Place(_alice, bear, ZoneType.Hand);
 
         zones.MoveCardTo(bear, ZoneType.Battlefield, controller: _alice);
 
@@ -132,16 +128,13 @@ public class AmuletOfVigorTests
         var (zones, rep, _, triggers) = BuildEngine();
 
         // Alice controls Amulet of Vigor.
-        var amulet = AmuletOfVigorFactory.Create(_alice, triggers);
-        amulet.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(amulet);
+        var amulet = (Artifact)_game.Game.CreateCard(_alice, "Amulet of Vigor");
+        _game.Place(_alice, amulet);
 
         // Bob casts an unconditional "enters tapped" land — should NOT
         // benefit from Alice's Amulet (oracle: "under YOUR control").
         var bobLand = new Land("Bob's Tap Land");
-        bobLand.SetOwner(_bob);
-        _bob.Zones.Hand.AddCard(bobLand);
-        bobLand.SetZone(ZoneType.Hand);
+        _game.Place(_bob, bobLand, ZoneType.Hand);
         rep.Register<ZoneMoveIntent>(new LambdaReplacement<ZoneMoveIntent>(
             (i, _) => ReferenceEquals(i.Card, bobLand) && i.ToZone == ZoneType.Battlefield,
             (i, _) => i with { EntersTapped = true }));
@@ -158,19 +151,15 @@ public class AmuletOfVigorTests
         var (zones, rep, stack, triggers) = BuildEngine();
 
         // Two Amulets of Vigor on the battlefield.
-        var amulet1 = AmuletOfVigorFactory.Create(_alice, triggers);
-        amulet1.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(amulet1);
+        var amulet1 = (Artifact)_game.Game.CreateCard(_alice, "Amulet of Vigor");
+        _game.Place(_alice, amulet1);
 
-        var amulet2 = AmuletOfVigorFactory.Create(_alice, triggers);
-        amulet2.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(amulet2);
+        var amulet2 = (Artifact)_game.Game.CreateCard(_alice, "Amulet of Vigor");
+        _game.Place(_alice, amulet2);
 
         // A creature that enters tapped via a replacement.
         var creature = new Creature("Tapped Bear", "{1}{G}", 2, 2);
-        creature.SetOwner(_alice);
-        _alice.Zones.Hand.AddCard(creature);
-        creature.SetZone(ZoneType.Hand);
+        _game.Place(_alice, creature, ZoneType.Hand);
         rep.Register<ZoneMoveIntent>(new LambdaReplacement<ZoneMoveIntent>(
             (i, _) => ReferenceEquals(i.Card, creature) && i.ToZone == ZoneType.Battlefield,
             (i, _) => i with { EntersTapped = true }));
@@ -200,13 +189,12 @@ public class AmuletOfVigorTests
     // Helpers
     // -----------------------------------------------------------------------
 
-    private static (ZoneService zones, ReplacementBus rep, Majik.Core.Stack.Stack stack, TriggerManager triggers) BuildEngine()
+    private (ZoneService zones, ReplacementBus rep, Majik.Core.Stack.Stack stack, TriggerManager triggers) BuildEngine()
     {
-        var bus = new EventBus();
-        var rep = new ReplacementBus();
-        var zones = new ZoneService(bus, rep);
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var rep = _game.Services.Replacements;
+        var zones = _game.Services.Zones;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
         return (zones, rep, stack, triggers);
     }
 }

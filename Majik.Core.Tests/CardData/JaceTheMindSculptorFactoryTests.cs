@@ -77,8 +77,9 @@ public class JaceTheMindSculptorFactoryTests
 
         var jace = JaceTheMindSculptorFactory.Create(
             _alice,
-            targetPlayerResolver: () => new[] { _bob },
+            targetPlayerResolver: () => _bob,
             targetCreatureResolver: null);
+        _alice.Zones.Battlefield.AddCard(jace);
 
         var plus2 = jace.Abilities.OfType<LoyaltyAbility>()
             .Single(a => a.LoyaltyChange == +2);
@@ -95,6 +96,7 @@ public class JaceTheMindSculptorFactoryTests
     public void Jace_Plus2_NoResolver_IsLegalNoOp()
     {
         var jace = JaceTheMindSculptorFactory.Create(_alice);
+        _alice.Zones.Battlefield.AddCard(jace);
 
         var plus2 = jace.Abilities.OfType<LoyaltyAbility>()
             .Single(a => a.LoyaltyChange == +2);
@@ -161,6 +163,7 @@ public class JaceTheMindSculptorFactoryTests
             _alice,
             targetPlayerResolver: null,
             targetCreatureResolver: () => new[] { grizzly });
+        _alice.Zones.Battlefield.AddCard(jace);
 
         var minus1 = jace.Abilities.OfType<LoyaltyAbility>()
             .Single(a => a.LoyaltyChange == -1);
@@ -197,8 +200,9 @@ public class JaceTheMindSculptorFactoryTests
 
         var jace = JaceTheMindSculptorFactory.Create(
             _alice,
-            targetPlayerResolver: () => new[] { _bob },
+            targetPlayerResolver: () => _bob,
             targetCreatureResolver: null);
+        _alice.Zones.Battlefield.AddCard(jace);
         jace.AddLoyalty(9); // 3 → 12, -12 legal.
 
         var minus12 = jace.Abilities.OfType<LoyaltyAbility>()
@@ -219,6 +223,7 @@ public class JaceTheMindSculptorFactoryTests
     public void Jace_Minus12_NoResolver_IsLegalNoOp()
     {
         var jace = JaceTheMindSculptorFactory.Create(_alice);
+        _alice.Zones.Battlefield.AddCard(jace);
         jace.AddLoyalty(9); // 3 → 12
 
         var minus12 = jace.Abilities.OfType<LoyaltyAbility>()
@@ -286,6 +291,7 @@ public class JaceTheMindSculptorFactoryTests
         _bob.Zones.Battlefield.AddCard(grizzly); grizzly.SetZone(ZoneType.Battlefield);
 
         var jace = (Planeswalker)NamedCardFactory.Create("Jace, the Mind Sculptor", _alice);
+        _alice.Zones.Battlefield.AddCard(jace);
         var minus1 = jace.Abilities.OfType<LoyaltyAbility>().Single(a => a.LoyaltyChange == -1);
         minus1.PayLoyaltyCost();
         ContextResolve.ResolveWithChosenTarget(minus1, _alice, grizzly, _alice, _bob);
@@ -326,6 +332,7 @@ public class JaceTheMindSculptorFactoryTests
         _bob.Zones.Hand.AddCard(handCard); handCard.SetZone(ZoneType.Hand);
 
         var jace = (Planeswalker)NamedCardFactory.Create("Jace, the Mind Sculptor", _alice);
+        _alice.Zones.Battlefield.AddCard(jace);
         jace.AddLoyalty(9); // 3 → 12
         var minus12 = jace.Abilities.OfType<LoyaltyAbility>().Single(a => a.LoyaltyChange == -12);
         minus12.PayLoyaltyCost();
@@ -378,8 +385,9 @@ public class JaceTheMindSculptorFactoryTests
 
             var jace = JaceTheMindSculptorFactory.Create(
                 _alice,
-                targetPlayerResolver: () => new[] { _bob },
+                targetPlayerResolver: () => _bob,
                 targetCreatureResolver: null);
+            _alice.Zones.Battlefield.AddCard(jace);
             jace.AddLoyalty(9); // 3 → 12
 
             var minus12 = jace.Abilities.OfType<LoyaltyAbility>().Single(a => a.LoyaltyChange == -12);
@@ -425,7 +433,7 @@ public class JaceTheMindSculptorFactoryTests
 
             var jace = JaceTheMindSculptorFactory.Create(
                 _alice,
-                targetPlayerResolver: () => new[] { _bob },
+                targetPlayerResolver: () => _bob,
                 targetCreatureResolver: null);
 
             var plus2 = jace.Abilities.OfType<LoyaltyAbility>().Single(a => a.LoyaltyChange == +2);
@@ -458,8 +466,9 @@ public class JaceTheMindSculptorFactoryTests
 
             var jace = JaceTheMindSculptorFactory.Create(
                 _alice,
-                targetPlayerResolver: () => new[] { _bob },
+                targetPlayerResolver: () => _bob,
                 targetCreatureResolver: null);
+            _alice.Zones.Battlefield.AddCard(jace);
             jace.AddLoyalty(9);
 
             var minus12 = jace.Abilities.OfType<LoyaltyAbility>().Single(a => a.LoyaltyChange == -12);

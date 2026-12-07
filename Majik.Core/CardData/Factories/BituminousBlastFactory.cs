@@ -170,7 +170,7 @@ public static class BituminousBlastFactory
                     Intent: BotIntent.Removal,
                     CandidateGatherer: ctx => ctx.AllPlayers
                         .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .OfType<Creature>()
+                        .Creatures()
                         .Cast<object>()
                         .ToList()),
             },
@@ -186,7 +186,7 @@ public static class BituminousBlastFactory
                     // CR 608.2b — resolution-time legality re-check: the target
                     // must still be a creature on the battlefield (same posture
                     // as Abrade's damage mode).
-                    if (resolved is not Creature creature) return;
+                    if (resolved is not Permanent creature || !creature.IsEffectivelyCreature()) return;
                     if (creature.Zone != ZoneType.Battlefield) return;
 
                     // CR 120.3 — deal 4 damage to the chosen creature.

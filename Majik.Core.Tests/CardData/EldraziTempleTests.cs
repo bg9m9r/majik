@@ -6,6 +6,7 @@ using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Players;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -24,7 +25,8 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class EldraziTempleTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     // -----------------------------------------------------------------------
     // Identity + dispatch
@@ -33,7 +35,7 @@ public class EldraziTempleTests
     [Fact]
     public void EldraziTemple_Identity()
     {
-        var land = EldraziTempleFactory.Create(_alice);
+        var land = (Land)_game.Place(_alice, "Eldrazi Temple");
 
         land.Name.Should().Be("Eldrazi Temple");
         land.HasType(CardType.Land).Should().BeTrue();
@@ -54,7 +56,7 @@ public class EldraziTempleTests
     [Fact]
     public void EldraziTemple_IsNotLegendary()
     {
-        var land = EldraziTempleFactory.Create(_alice);
+        var land = (Land)_game.Game.CreateCard(_alice, "Eldrazi Temple");
 
         land.HasSupertype(CardSupertype.Legendary).Should().BeFalse();
     }
@@ -62,7 +64,7 @@ public class EldraziTempleTests
     [Fact]
     public void EldraziTemple_IsNotBasic()
     {
-        var land = EldraziTempleFactory.Create(_alice);
+        var land = (Land)_game.Game.CreateCard(_alice, "Eldrazi Temple");
 
         land.HasSupertype(CardSupertype.Basic).Should().BeFalse(
             "Eldrazi Temple is a non-basic land — the BasicLandManaColors " +
@@ -76,7 +78,7 @@ public class EldraziTempleTests
     [Fact]
     public void EldraziTemple_HasTwoManaAbilities()
     {
-        var land = EldraziTempleFactory.Create(_alice);
+        var land = (Land)_game.Game.CreateCard(_alice, "Eldrazi Temple");
 
         land.Abilities.OfType<ManaAbility>().Should().HaveCount(2,
             "one {T}: Add {C} + one {T}: Add {C}{C}");
@@ -85,7 +87,7 @@ public class EldraziTempleTests
     [Fact]
     public void EldraziTemple_HasOneColorlessManaAbility()
     {
-        var land = EldraziTempleFactory.Create(_alice);
+        var land = (Land)_game.Game.CreateCard(_alice, "Eldrazi Temple");
 
         // {C} parses as +1 generic (see ManaCost.cs:170). The single-{C}
         // ability is identifiable as the one producing exactly 1 generic
@@ -104,7 +106,7 @@ public class EldraziTempleTests
     [Fact]
     public void EldraziTemple_HasOneDoubleColorlessManaAbility()
     {
-        var land = EldraziTempleFactory.Create(_alice);
+        var land = (Land)_game.Game.CreateCard(_alice, "Eldrazi Temple");
 
         // {C}{C} parses as +2 generic — same bucket as {C}, doubled.
         land.Abilities.OfType<ManaAbility>()
@@ -121,7 +123,7 @@ public class EldraziTempleTests
     [Fact]
     public void EldraziTemple_AllManaAbilities_AreActivatable_WhenUntapped()
     {
-        var land = EldraziTempleFactory.Create(_alice);
+        var land = (Land)_game.Game.CreateCard(_alice, "Eldrazi Temple");
 
         foreach (var m in land.Abilities.OfType<ManaAbility>())
         {
@@ -133,7 +135,7 @@ public class EldraziTempleTests
     [Fact]
     public void EldraziTemple_ManaAbilities_NotActivatable_WhenTapped()
     {
-        var land = EldraziTempleFactory.Create(_alice);
+        var land = (Land)_game.Game.CreateCard(_alice, "Eldrazi Temple");
         land.Tap();
 
         foreach (var m in land.Abilities.OfType<ManaAbility>())
@@ -161,7 +163,7 @@ public class EldraziTempleTests
         // spend-restriction is applied by the payment gate at spend time
         // (CR 106.4), not at production, so the produced ManaCost itself is
         // plain colorless here.
-        var land = EldraziTempleFactory.Create(_alice);
+        var land = (Land)_game.Game.CreateCard(_alice, "Eldrazi Temple");
         var doubleAbility = land.Abilities.OfType<ManaAbility>()
             .Single(m => m.ManaGenerated.Generic == 2);
 
@@ -179,7 +181,7 @@ public class EldraziTempleTests
     [Fact]
     public void EldraziTemple_HasNoTriggeredAbilities()
     {
-        var land = EldraziTempleFactory.Create(_alice);
+        var land = (Land)_game.Game.CreateCard(_alice, "Eldrazi Temple");
 
         land.Abilities.OfType<TriggeredAbility>().Should().BeEmpty(
             "Eldrazi Temple has no triggered abilities");
@@ -188,7 +190,7 @@ public class EldraziTempleTests
     [Fact]
     public void EldraziTemple_HasNoNonManaActivatedAbilities()
     {
-        var land = EldraziTempleFactory.Create(_alice);
+        var land = (Land)_game.Game.CreateCard(_alice, "Eldrazi Temple");
 
         land.Abilities.OfType<ActivatedAbility>().Should().BeEmpty(
             "Eldrazi Temple has only mana abilities");

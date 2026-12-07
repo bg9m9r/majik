@@ -143,9 +143,9 @@ public static class FblthpTheLostFactory
         // ----------------------------------------------------------------
         var etbCondition = Triggers.OnEnterBattlefieldSelf(card);
 
-        var etbEffect = new Effect(
+        var etbEffect = Effect.WithContext(
             $"{CardName}: draw a card (2 if entered/cast from library)",
-            () =>
+            rc =>
             {
                 var controller = card.Controller ?? owner;
                 // CR 603.7c — if Fblthp is no longer on the battlefield
@@ -153,7 +153,8 @@ public static class FblthpTheLostFactory
                 // draw still fires — ETB triggers use the stack-object's
                 // last-known zone (Battlefield at trigger time). The draw
                 // is correct regardless of current zone.
-                var fromLibrary = card.WasCastFromLibrary || card.WasPlacedFromLibrary;
+                var cast = rc.SourceView(card).Cast;
+                var fromLibrary = cast.WasCastFromLibrary || cast.WasPlacedFromLibrary;
                 Fx.DrawCards(controller, fromLibrary ? 2 : 1);
             });
 
@@ -212,7 +213,6 @@ public static class FblthpTheLostFactory
                 {
                     ownerPlayer.Zones.Battlefield.RemoveCard(card);
                     ownerPlayer.Zones.Library.AddCard(card);
-                    card.SetZone(ZoneType.Library);
                 }
 
                 // CR 701.20a — "shuffle Fblthp into its owner's library"

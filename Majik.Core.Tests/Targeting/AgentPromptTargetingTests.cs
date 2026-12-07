@@ -4,9 +4,8 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
-using Majik.Core.StateMachine;
-using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 using Creature = Majik.Core.Cards.Creature;
 
 /// <summary>
@@ -23,8 +22,9 @@ using Creature = Majik.Core.Cards.Creature;
 /// </summary>
 public class AgentPromptTargetingTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     // ---------------- TargetRequest.ResolveCandidates / WithCandidates ----------------
 
@@ -132,12 +132,9 @@ public class AgentPromptTargetingTests
     [Fact]
     public async Task Heuristic_RemovalIntent_PicksBiggestOpponentCreature()
     {
-        var smallOpp = new Creature("Squire", "W", 1, 2)
-            { Owner = _bob, Controller = _bob, Zone = ZoneType.Battlefield };
-        var bigOpp = new Creature("Dragon", "4R", 6, 6)
-            { Owner = _bob, Controller = _bob, Zone = ZoneType.Battlefield };
-        var mine = new Creature("Bear", "1G", 2, 2)
-            { Owner = _alice, Controller = _alice, Zone = ZoneType.Battlefield };
+        var smallOpp = _game.Place(_bob, new Creature("Squire", "W", 1, 2));
+        var bigOpp = _game.Place(_bob, new Creature("Dragon", "4R", 6, 6));
+        var mine = _game.Place(_alice, new Creature("Bear", "1G", 2, 2));
 
         var bot = new HeuristicBotAgent();
         var req = new TargetRequest(
@@ -153,10 +150,8 @@ public class AgentPromptTargetingTests
     [Fact]
     public async Task Heuristic_BuffIntent_PicksOwnCreature()
     {
-        var smallOpp = new Creature("Squire", "W", 1, 2)
-            { Owner = _bob, Controller = _bob, Zone = ZoneType.Battlefield };
-        var mine = new Creature("Bear", "1G", 2, 2)
-            { Owner = _alice, Controller = _alice, Zone = ZoneType.Battlefield };
+        var smallOpp = _game.Place(_bob, new Creature("Squire", "W", 1, 2));
+        var mine = _game.Place(_alice, new Creature("Bear", "1G", 2, 2));
 
         var bot = new HeuristicBotAgent();
         var req = new TargetRequest(
@@ -172,10 +167,8 @@ public class AgentPromptTargetingTests
     [Fact]
     public async Task Heuristic_BounceIntent_PicksMostExpensiveOpponentPermanent()
     {
-        var cheapOpp = new Creature("Squire", "W", 1, 2)
-            { Owner = _bob, Controller = _bob, Zone = ZoneType.Battlefield };
-        var expensiveOpp = new Creature("Titan", "4WWW", 6, 6)
-            { Owner = _bob, Controller = _bob, Zone = ZoneType.Battlefield };
+        var cheapOpp = _game.Place(_bob, new Creature("Squire", "W", 1, 2));
+        var expensiveOpp = _game.Place(_bob, new Creature("Titan", "4WWW", 6, 6));
 
         var bot = new HeuristicBotAgent();
         var req = new TargetRequest(
@@ -191,10 +184,8 @@ public class AgentPromptTargetingTests
     [Fact]
     public async Task Heuristic_BurnIntent_PrefersOpponentBigCreatureWhenPresent()
     {
-        var smallOpp = new Creature("Squire", "W", 1, 2)
-            { Owner = _bob, Controller = _bob, Zone = ZoneType.Battlefield };
-        var bigOpp = new Creature("Dragon", "4R", 6, 6)
-            { Owner = _bob, Controller = _bob, Zone = ZoneType.Battlefield };
+        var smallOpp = _game.Place(_bob, new Creature("Squire", "W", 1, 2));
+        var bigOpp = _game.Place(_bob, new Creature("Dragon", "4R", 6, 6));
 
         var bot = new HeuristicBotAgent();
         var req = new TargetRequest(
@@ -210,15 +201,14 @@ public class AgentPromptTargetingTests
     [Fact]
     public async Task Heuristic_PlayerTarget_BurnPicksLowestLifeOpponent()
     {
-        var lowLifeBob = new Player("Bob", 3);
-        var ctx = new GameContext(
-            _alice, new[] { _alice, lowLifeBob }, _alice, 1,
-            StepStateType.PreCombatMain, new Majik.Core.Stack.Stack());
+        var game = new TestGame(bob: new(Life: 3));
+        var lowLifeBob = game.Bob;
+        var ctx = game.Context();
 
         var bot = new HeuristicBotAgent();
         var req = new TargetRequest(
             "any target", 1, 1,
-            new object[] { _alice, lowLifeBob },
+            new object[] { game.Alice, lowLifeBob },
             BotIntent.Burn);
 
         var picked = await bot.ChooseTargetsAsync(ctx, req);
@@ -254,10 +244,5 @@ public class AgentPromptTargetingTests
         resolved.Should().ContainSingle().Which.Should().BeSameAs(bear);
     }
 
-    private GameContext NewContext()
-    {
-        var stack = new Majik.Core.Stack.Stack();
-        return new GameContext(_alice, new[] { _alice, _bob }, _alice, 1,
-            StepStateType.PreCombatMain, stack);
-    }
+    private GameContext NewContext() => _game.Context();
 }

@@ -5,14 +5,17 @@ using Majik.Core.Zones;
 
 namespace Majik.Core.Rules.Sba.Checks;
 
-/// <summary>CR 704.5m/n — Auras illegally attached go to graveyard;
+/// <summary>CR 704.5m/n — Auras illegally attached (CR 303.4c: to nothing, to
+/// an object that left, or to one the enchant ability does not allow) go to graveyard;
 /// Equipment / Fortifications attached to an illegal permanent become
 /// unattached. Protection makes the attachment illegal (CR 702.16c-d).</summary>
 public sealed class AttachmentLegalityCheck : IStateBasedActionCheck
 {
     public string Name => "AttachmentLegality";
 
-    public bool Execute(SbaContext ctx)
+    public ValueTask<bool> ExecuteAsync(SbaContext ctx) => ValueTask.FromResult(Execute(ctx));
+
+    private static bool Execute(SbaContext ctx)
     {
         var anyExecuted = false;
         foreach (var perm in ctx.Permanents)
@@ -45,12 +48,40 @@ public sealed class AttachmentLegalityCheck : IStateBasedActionCheck
             // is an illegal object to attach to (#3892, the one predicate).
             var protectedFrom = perm.AttachedTo.Zone == ZoneType.Battlefield
                 && Protection.IsProtectedFrom(perm.AttachedTo, perm);
-            if (perm.AttachedTo.Zone == ZoneType.Battlefield && !protectedFrom) continue;
+            // CR 301.5c / 704.5n — an Equipment equips only a creature, never
+            // itself, and an Equipment that is also a creature (Karn's +1, an
+            // animated artifact; no reconfigure card is implemented) can't
+            // equip a creature: attached so, it becomes unattached.
+            var illegalEquip = !isAura && perm.AttachedTo.Zone == ZoneType.Battlefield && !protectedFrom
+                && perm.HasSubtype(CardSubtype.Equipment)
+                && (perm.IsEffectivelyCreature()
+                    || ReferenceEquals(perm.AttachedTo, perm)
+                    || !perm.AttachedTo.IsEffectivelyCreature());
+            // CR 303.4c / 704.5m — an Aura attached to an object its enchant
+            // ability no longer allows (an animated land that stopped being a
+            // creature under "Enchant creature"; a creature that changed
+            // controller under "Enchant creature you control", CR 303.4e) is
+            // put into its owner's graveyard. Read from the printed enchant
+            // line, the same reading its cast targets with (AuraEnchant).
+            var cannotEnchant = isAura && perm.AttachedTo.Zone == ZoneType.Battlefield && !protectedFrom
+                && !Majik.Core.CardData.AuraEnchant.CanEnchant(perm, perm.AttachedTo);
+            if (perm.AttachedTo.Zone == ZoneType.Battlefield && !protectedFrom && !illegalEquip && !cannotEnchant) continue;
+
+            if (illegalEquip)
+            {
+                perm.Unattach();
+                ctx.EventBus?.Publish(new StateBasedActionExecutedEvent(
+                    $"{perm.Name} unattached — an Equipment equips only a creature, and not while it is a creature itself"));
+                anyExecuted = true;
+                continue;
+            }
 
             if (isAura)
             {
                 perm.Unattach();
-                MoveAuraToGraveyard(ctx, perm, protectedFrom ? "enchanted permanent has protection from it" : "no legal attachment");
+                MoveAuraToGraveyard(ctx, perm, protectedFrom ? "enchanted permanent has protection from it"
+                    : cannotEnchant ? "its enchant ability no longer allows what it is attached to"
+                    : "no legal attachment");
             }
             else
             {

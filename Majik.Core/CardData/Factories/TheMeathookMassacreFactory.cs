@@ -4,6 +4,7 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Players;
+using Majik.Core.Primitives;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -127,8 +128,8 @@ public static class TheMeathookMassacreFactory
             "The Meathook Massacre — all creatures get -X/-X until end of turn",
             rc =>
             {
-                var x = card.PendingCastX ?? 0;
-                card.ClearPendingCastX();
+                var x = rc.SourceView(card).Cast.PendingCastX ?? 0;
+                if (!rc.SourceHasLeft(card)) card.ClearPendingCastX();
                 if (x <= 0) return ValueTask.CompletedTask;
 
                 // "ALL creatures" — every player's battlefield, read from the
@@ -142,7 +143,7 @@ public static class TheMeathookMassacreFactory
 
                 foreach (var p in players)
                 {
-                    foreach (var c in p.Zones.Battlefield.GetCards().OfType<Creature>())
+                    foreach (var c in p.Zones.Battlefield.GetCards().Creatures())
                     {
                         if (c.ActiveEffects != null)
                         {
@@ -177,7 +178,7 @@ public static class TheMeathookMassacreFactory
         {
             if (e.FromZone != ZoneType.Battlefield) return false;
             if (e.ToZone != ZoneType.Graveyard) return false;
-            if (!e.Card.HasType(CardType.Creature)) return false;
+            if (!e.LkiHasType(CardType.Creature)) return false;
             // CR 603.10 — controller read from last-known information at the
             // instant of death (e.LkiController), NOT the post-reset live card.
             return !ReferenceEquals(e.LkiController, owner);
@@ -185,7 +186,7 @@ public static class TheMeathookMassacreFactory
 
         var oppDiesEffect = new Effect(
             "The Meathook Massacre — controller gains 1 life",
-            () => owner.GainLife(1));
+            () => Fx.GainLife(owner, 1));
 
         var oppDiesTrigger = new TriggeredAbility(
             source: card,
@@ -212,7 +213,7 @@ public static class TheMeathookMassacreFactory
         {
             if (e.FromZone != ZoneType.Battlefield) return false;
             if (e.ToZone != ZoneType.Graveyard) return false;
-            if (!e.Card.HasType(CardType.Creature)) return false;
+            if (!e.LkiHasType(CardType.Creature)) return false;
             // CR 603.10 — controller read from last-known information at the
             // instant of death (e.LkiController), NOT the post-reset live card.
             return ReferenceEquals(e.LkiController, owner);
@@ -229,7 +230,7 @@ public static class TheMeathookMassacreFactory
                 var controller = card.Controller ?? owner;
                 foreach (var opp in ContextOpponents.Of(ctx, controller))
                 {
-                    opp.LoseLife(1);
+                    Fx.LoseLife(opp, 1);
                 }
                 return ValueTask.CompletedTask;
             });

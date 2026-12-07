@@ -66,37 +66,23 @@ public sealed class AuraOwnTriggerControllerGuardTests
     [Fact]
     public void StickyFingers_DiesTrigger_DrawsForTheAurasController()
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
-        var bobsBear = new Creature("Bear", "{1}{G}", 2, 2) { Owner = bob, Controller = bob, Zone = ZoneType.Battlefield };
-        bob.Zones.Battlefield.AddCard(bobsBear);
-        var aura = StickyFingersFactory.Create(alice);
-        alice.Zones.Battlefield.AddCard(aura);
-        aura.SetZone(ZoneType.Battlefield);
+        var game = new Majik.TestSupport.TestGame();
+        var bobsBear = (Permanent)game.Place(game.Bob, "Grizzly Bears");
+        var aura = (Permanent)game.Place(game.Alice, "Sticky Fingers");
         aura.AttachTo(bobsBear);
-        Seed(alice);
-        Seed(bob);
+        game.Place(game.Alice, "Forest", ZoneType.Library);
+        game.Place(game.Bob, "Forest", ZoneType.Library);
 
         var dies = aura.Abilities.OfType<TriggeredAbility>()
             .Single(t => t.Effects.OfType<Effect>().Any(e => e.Description.Contains("died", StringComparison.Ordinal)));
         foreach (var effect in dies.Effects) effect.Execute();
 
-        alice.Zones.Hand.GetCards().Should().HaveCount(1);
-        bob.Zones.Hand.GetCards().Should().BeEmpty();
+        game.Alice.Zones.Hand.GetCards().Should().HaveCount(1);
+        game.Bob.Zones.Hand.GetCards().Should().BeEmpty();
     }
 
     /// <summary>The Aura's own words: quoted granted abilities and
     /// parenthesised reminder text removed.</summary>
     private static string OwnText(string oracle) =>
         Regex.Replace(Regex.Replace(oracle, "\"[^\"]*\"", ""), @"\([^)]*\)", "");
-
-    private static void Seed(Player p)
-    {
-        for (var i = 0; i < 3; i++)
-        {
-            var c = new Creature($"Lib{i}", "{G}", 1, 1) { Owner = p };
-            p.Zones.Library.AddCard(c);
-            c.SetZone(ZoneType.Library);
-        }
-    }
 }

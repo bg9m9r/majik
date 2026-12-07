@@ -279,7 +279,7 @@ public class KarnTheGreatCreatorTests : IDisposable
     }
 
     [Fact]
-    public void Plus1_EndOfTurnExpiration_RemovesAnimateEffects()
+    public void Plus1_LastsUntilKarnsControllersNextTurn_NotEndOfTurn()
     {
         var solRing = new Artifact("Sol Ring", "{1}");
         solRing.SetOwner(_alice);
@@ -287,6 +287,7 @@ public class KarnTheGreatCreatorTests : IDisposable
         solRing.SetZone(ZoneType.Battlefield);
 
         var effects = new ContinuousEffectsService();
+        effects.CurrentTurnNumber = 1;
         var karn = KarnTheGreatCreatorFactory.Create(
             _alice,
             effects: effects,
@@ -300,11 +301,17 @@ public class KarnTheGreatCreatorTests : IDisposable
 
         GetRegisteredEffects(effects).OfType<KarnAnimateArtifactEffect>().Should().HaveCount(1);
 
-        // EOT — the +1 effects all carry ExpiresAtEndOfTurn=true; the
-        // service drops them. "Until your next turn" is approximated as
-        // EOT in v1 (documented in the factory).
+        // CR 611.2b, 514.2 — "until your next turn": the cleanup step does not end it ...
         effects.ExpireEndOfTurn();
+        GetRegisteredEffects(effects).OfType<KarnAnimateArtifactEffect>().Should().HaveCount(1);
+        effects.Compute(solRing).Types.Should().Contain(CardType.Creature);
 
+        // ... the opponent's untap does not, ...
+        effects.ExpireAtControllersNextUntap(_bob, turnNumber: 2);
+        GetRegisteredEffects(effects).OfType<KarnAnimateArtifactEffect>().Should().HaveCount(1);
+
+        // ... Karn's controller's next turn beginning does.
+        effects.ExpireAtControllersNextUntap(_alice, turnNumber: 3);
         GetRegisteredEffects(effects).OfType<KarnAnimateArtifactEffect>().Should().BeEmpty();
         effects.Compute(solRing).Types.Should().NotContain(CardType.Creature);
     }
@@ -329,6 +336,7 @@ public class KarnTheGreatCreatorTests : IDisposable
             eventBus: _bus,
             battlefieldResolver: () => new Permanent[] { ballista, forest },
             wishSelector: null);
+        _alice.Zones.Battlefield.AddCard(karn);
 
         var plus1 = karn.Abilities.OfType<LoyaltyAbility>()
             .Single(a => a.LoyaltyChange == +1);
@@ -359,6 +367,7 @@ public class KarnTheGreatCreatorTests : IDisposable
             eventBus: _bus,
             battlefieldResolver: null,
             wishSelector: _ => wurmcoil);
+        _alice.Zones.Battlefield.AddCard(karn);
         karn.AddLoyalty(0); // 5 — enough for -2.
 
         var minus2 = karn.Abilities.OfType<LoyaltyAbility>()
@@ -400,6 +409,7 @@ public class KarnTheGreatCreatorTests : IDisposable
     public void Minus2_NoSelector_LoyaltyStillDecrements()
     {
         var karn = KarnTheGreatCreatorFactory.Create(_alice);
+        _alice.Zones.Battlefield.AddCard(karn);
 
         var minus2 = karn.Abilities.OfType<LoyaltyAbility>()
             .Single(a => a.LoyaltyChange == -2);
@@ -426,6 +436,7 @@ public class KarnTheGreatCreatorTests : IDisposable
         _alice.Wishboard.AddCard(solRing);
 
         var karn = KarnTheGreatCreatorFactory.Create(_alice);
+        _alice.Zones.Battlefield.AddCard(karn);
 
         var minus2 = karn.Abilities.OfType<LoyaltyAbility>()
             .Single(a => a.LoyaltyChange == -2);
@@ -450,6 +461,7 @@ public class KarnTheGreatCreatorTests : IDisposable
         _alice.Wishboard.AddCard(bolt);
 
         var karn = KarnTheGreatCreatorFactory.Create(_alice);
+        _alice.Zones.Battlefield.AddCard(karn);
 
         var minus2 = karn.Abilities.OfType<LoyaltyAbility>()
             .Single(a => a.LoyaltyChange == -2);
@@ -458,6 +470,26 @@ public class KarnTheGreatCreatorTests : IDisposable
         karn.Loyalty.Should().Be(3);
         _alice.Zones.Hand.GetCards().Should().BeEmpty();
         _alice.Wishboard.GetCards().Should().Contain(bolt);
+    }
+
+    [Fact]
+    public async Task Minus2_YouIsTheAbilitysController_NotKarnsOwner()
+    {
+        // CR 109.5: Bob controls Alice's Karn, so the -2 reaches Bob's outside-the-game cards.
+        var bob = new Player("Bob", 20);
+        var alices = new Artifact("Sol Ring", "{1}") { Owner = _alice };
+        var bobs = new Artifact("Mind Stone", "{2}") { Owner = bob };
+        _alice.Wishboard.AddCard(alices);
+        bob.Wishboard.AddCard(bobs);
+        var karn = KarnTheGreatCreatorFactory.Create(_alice);
+        karn.SetController(bob);
+        var minus2 = karn.Abilities.OfType<LoyaltyAbility>().Single(a => a.LoyaltyChange == -2);
+
+        await minus2.Effects.Single().ExecuteAsync(ResolutionContext.For(bob, agent: null, game: null, chosenTargets: null));
+
+        bob.Zones.Hand.GetCards().Should().Contain(bobs);
+        _alice.Zones.Hand.GetCards().Should().BeEmpty();
+        _alice.Wishboard.GetCards().Should().Contain(alices);
     }
 
     // -----------------------------------------------------------------------

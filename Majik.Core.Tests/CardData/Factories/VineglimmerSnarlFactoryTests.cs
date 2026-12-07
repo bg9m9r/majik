@@ -224,7 +224,7 @@ public class VineglimmerSnarlFactoryTests : IDisposable
     [Fact]
     public void VineglimmerSnarl_Create_ThrowsOnNullOwner()
     {
-        var act = () => VineglimmerSnarlFactory.Create(null!);
+        var act = () => VineglimmerSnarlFactory.Create((Player)null!);
         act.Should().Throw<ArgumentNullException>();
     }
 

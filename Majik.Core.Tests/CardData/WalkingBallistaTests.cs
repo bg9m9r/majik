@@ -229,12 +229,12 @@ public class WalkingBallistaTests
 
         wb.SetOwner(_alice);
         wb.SetController(_alice);
-        _alice.Zones.Library.AddCard(wb);
-        wb.SetZone(ZoneType.Library);
+        _alice.Zones.Stack.AddCard(wb);
+        wb.SetZone(ZoneType.Stack);
         wb.SetPendingCastX(3);
 
         var zones = new ZoneService(eventBus: null, replacements: bus);
-        zones.MoveCard(wb, ZoneType.Library, ZoneType.Battlefield, _alice);
+        zones.MoveCard(wb, ZoneType.Stack, ZoneType.Battlefield, _alice);
 
         wb.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(3,
             "Walking Ballista enters WITH X (=3) +1/+1 counters per CR 614.1d → 3/3");
@@ -254,12 +254,12 @@ public class WalkingBallistaTests
 
         wb.SetOwner(_alice);
         wb.SetController(_alice);
-        _alice.Zones.Library.AddCard(wb);
-        wb.SetZone(ZoneType.Library);
+        _alice.Zones.Stack.AddCard(wb);
+        wb.SetZone(ZoneType.Stack);
         // No SetPendingCastX → X defaults to 0.
 
         var zones = new ZoneService(eventBus: null, replacements: bus);
-        zones.MoveCard(wb, ZoneType.Library, ZoneType.Battlefield, _alice);
+        zones.MoveCard(wb, ZoneType.Stack, ZoneType.Battlefield, _alice);
 
         wb.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(0,
             "X = 0 → zero counters placed → 0/0 SBA-fodder (CR 704.5f)");
@@ -286,12 +286,12 @@ public class WalkingBallistaTests
 
         wb.SetOwner(_alice);
         wb.SetController(_alice);
-        _alice.Zones.Library.AddCard(wb);
-        wb.SetZone(ZoneType.Library);
+        _alice.Zones.Stack.AddCard(wb);
+        wb.SetZone(ZoneType.Stack);
         wb.SetPendingCastX(2);
 
         var zones = new ZoneService(eventBus: null, replacements: bus);
-        zones.MoveCard(wb, ZoneType.Library, ZoneType.Battlefield, _alice);
+        zones.MoveCard(wb, ZoneType.Stack, ZoneType.Battlefield, _alice);
 
         wb.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(3,
             "Hardened Scales (+1 on the ETB +1/+1 intent channel) bumps X (=2) → 3");
@@ -338,12 +338,12 @@ public class WalkingBallistaTests
 
         ai.SetOwner(_alice);
         ai.SetController(_alice);
-        _alice.Zones.Library.AddCard(ai);
-        ai.SetZone(ZoneType.Library);
+        _alice.Zones.Stack.AddCard(ai);
+        ai.SetZone(ZoneType.Stack);
         ai.SetPendingCastX(3);
 
         var zones = new ZoneService(eventBus: null, replacements: bus);
-        zones.MoveCard(ai, ZoneType.Library, ZoneType.Battlefield, _alice);
+        zones.MoveCard(ai, ZoneType.Stack, ZoneType.Battlefield, _alice);
 
         ai.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(3,
             "the reprint enters with X (=3) +1/+1 counters via the same binder replacement → 3/3");

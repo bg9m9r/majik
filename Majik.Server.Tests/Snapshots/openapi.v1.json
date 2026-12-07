@@ -24,8 +24,34 @@
       },
       "AbilityDto": {
         "properties": {
+          "cost": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
           "description": {
             "type": "string"
+          },
+          "grantedByCardId": {
+            "format": "uuid",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "grantedFromCardId": {
+            "format": "uuid",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "grantedFromCardName": {
+            "type": [
+              "null",
+              "string"
+            ]
           },
           "id": {
             "format": "uuid",
@@ -36,6 +62,12 @@
           },
           "kind": {
             "type": "string"
+          },
+          "text": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         },
         "required": [
@@ -602,6 +634,35 @@
         ],
         "type": "object"
       },
+      "CardNameViewDto": {
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "nonlandOnly": {
+            "type": "boolean"
+          },
+          "sourceCardName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "suggested": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "label",
+          "suggested",
+          "nonlandOnly",
+          "sourceCardName"
+        ],
+        "type": "object"
+      },
       "CardRefPayload": {
         "properties": {
           "cardId": {
@@ -671,6 +732,12 @@
             },
             "type": "array"
           },
+          "chosenCardName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
           "chosenCreatureType": {
             "type": [
               "null",
@@ -727,6 +794,10 @@
             "default": false,
             "type": "boolean"
           },
+          "isPlayable": {
+            "default": true,
+            "type": "boolean"
+          },
           "isRevealed": {
             "default": false,
             "type": "boolean"
@@ -763,6 +834,19 @@
           },
           "name": {
             "type": "string"
+          },
+          "notPlayableReason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "ownerId": {
+            "format": "uuid",
+            "type": [
+              "null",
+              "string"
+            ]
           },
           "power": {
             "format": "int32",
@@ -823,6 +907,12 @@
             "type": [
               "null",
               "array"
+            ]
+          },
+          "zone": {
+            "type": [
+              "null",
+              "string"
             ]
           }
         },
@@ -1840,6 +1930,9 @@
           },
           {
             "$ref": "#/components/schemas/GameCommandChooseDamageDivisionCommand"
+          },
+          {
+            "$ref": "#/components/schemas/GameCommandChooseCardNameCommand"
           }
         ],
         "discriminator": {
@@ -1853,6 +1946,7 @@
             "cancelCast": "#/components/schemas/GameCommandCancelCastCommand",
             "cast": "#/components/schemas/GameCommandCastSpellCommand",
             "choice": "#/components/schemas/GameCommandChoiceCommand",
+            "chooseCardName": "#/components/schemas/GameCommandChooseCardNameCommand",
             "chooseDamageDivision": "#/components/schemas/GameCommandChooseDamageDivisionCommand",
             "chooseFromRevealed": "#/components/schemas/GameCommandChooseFromRevealedCommand",
             "chooseLibraryPick": "#/components/schemas/GameCommandChooseLibraryPickCommand",
@@ -2051,6 +2145,26 @@
         "required": [
           "kind",
           "selectedInstanceIds"
+        ]
+      },
+      "GameCommandChooseCardNameCommand": {
+        "properties": {
+          "$type": {
+            "enum": [
+              "chooseCardName"
+            ],
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "playerId": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
         ]
       },
       "GameCommandChooseCardsToBottomCommand": {
@@ -2599,6 +2713,15 @@
               "type": "string"
             },
             "type": "array"
+          },
+          "unavailableAbilities": {
+            "items": {
+              "$ref": "#/components/schemas/UnavailableAbilityDto"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
           }
         },
         "required": [
@@ -3374,6 +3497,16 @@
               "array"
             ]
           },
+          "cardNameView": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/CardNameViewDto"
+              }
+            ]
+          },
           "choiceOptions": {
             "items": {
               "$ref": "#/components/schemas/ChoiceOptionDto"
@@ -3576,6 +3709,16 @@
             "type": [
               "null",
               "array"
+            ]
+          },
+          "targetsView": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/TargetsViewDto"
+              }
             ]
           },
           "triggerOptions": {
@@ -4032,6 +4175,49 @@
         ],
         "type": "object"
       },
+      "TargetsViewDto": {
+        "properties": {
+          "maxTargets": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "minTargets": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "requirementCount": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "requirementIndex": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "minTargets",
+          "maxTargets",
+          "requirementIndex",
+          "requirementCount"
+        ],
+        "type": "object"
+      },
       "TriggerOptionDto": {
         "properties": {
           "sourceInstanceId": {
@@ -4174,6 +4360,31 @@
         "required": [
           "playerId",
           "turn"
+        ],
+        "type": "object"
+      },
+      "UnavailableAbilityDto": {
+        "properties": {
+          "abilityId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "permanentInstanceId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "permanentInstanceId",
+          "abilityId",
+          "kind",
+          "reason"
         ],
         "type": "object"
       },

@@ -151,8 +151,8 @@ public static class SengirVampireFactory
             condition: new EventTriggerCondition<CardMovedEvent>((e, _) =>
                 e.FromZone == ZoneType.Battlefield
                 && e.ToZone == ZoneType.Graveyard
-                && e.Card is Creature
-                && damagedThisTurn.Contains(e.Card.InstanceId)),
+                && e.DepartedCard is Creature
+                && damagedThisTurn.Contains(e.DepartedCard.InstanceId)),
             effects: new IEffect[]
             {
                 Effect.WithContext(
@@ -194,8 +194,8 @@ public static class SengirVampireFactory
             {
                 if (e.FromZone != ZoneType.Battlefield) return;
                 if (e.ToZone != ZoneType.Graveyard) return;
-                if (e.Card is not Creature) return;
-                if (!damagedThisTurn.Remove(e.Card.InstanceId)) return;
+                if (e.DepartedCard is not Creature) return;
+                if (!damagedThisTurn.Remove(e.DepartedCard.InstanceId)) return;
 
                 // Counter placement routes through the replacement bus
                 // (Hardened Scales / Doubling Season — CR 614) and publishes

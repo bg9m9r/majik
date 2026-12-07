@@ -35,30 +35,116 @@ namespace Majik.Core.Game;
 public static class SacrificeCostPrompt
 {
     /// <summary>Ask for every sacrifice choice among <paramref name="ability"/>'s costs.</summary>
-    public static async Task ChooseSacrificesAsync(
+    public static Task ChooseSacrificesAsync(
         Player actor,
         IActivatedAbility ability,
         IPlayerAgent agent,
         GameContext ctx,
+        CancellationToken ct = default) =>
+        actor == null || ability == null || agent == null
+            ? Task.CompletedTask
+            : ChooseForCostsAsync(ability.Costs, actor, ability.Source, agent, ctx, ct);
+
+    /// <summary>
+    /// CR 601.2h / 602.2b / 118.3 — ask <paramref name="actor"/> for every
+    /// choice <paramref name="costs"/> leave open: which permanents a sacrifice
+    /// uses (<see cref="ISacrificeChoiceCost"/>), which card a discard uses
+    /// (<see cref="IChooseCardToDiscardCost"/>: Yawgmoth, Fauna Shaman,
+    /// Seismic Assault, Reality Smasher's "unless its controller discards a
+    /// card"), and which other cards a cost uses (<see cref="IChooseCardsCost"/>:
+    /// Hostile Desert). The one path for an activation's costs and for a cost
+    /// paid while a spell or ability resolves (<c>ResolutionPayment</c>). Two
+    /// costs never name the same card. Cancel throws
+    /// <see cref="CastCancelledException"/> with nothing paid.
+    /// </summary>
+    public static async Task ChooseForCostsAsync(
+        IEnumerable<ICost> costs,
+        Player actor,
+        object? source,
+        IPlayerAgent agent,
+        GameContext ctx,
         CancellationToken ct = default)
     {
-        if (actor == null || ability == null || agent == null) return;
-        foreach (var cost in ability.Costs)
+        if (costs == null || actor == null || agent == null) return;
+        var taken = new HashSet<ICard>(ReferenceEqualityComparer.Instance);
+        foreach (var cost in costs.ToList())
         {
             if (cost is ISacrificeChoiceCost choice)
-                await ChooseAsync(choice, cost.Description, actor, ability.Source, agent, ctx, ct).ConfigureAwait(false);
-            // CR 602.2b, 601.2h — a discard of a card the player chooses
-            // ("Discard a card": Yawgmoth, Hazoret; "Discard a creature
-            // card": Fauna Shaman, Lotleth Troll; "Discard a land card":
-            // Seismic Assault), asked among the eligible cards only.
+                await ChooseAsync(choice, cost.Description, actor, source, agent, ctx, ct).ConfigureAwait(false);
             else if (cost is IChooseCardToDiscardCost discard)
-                await ChooseDiscardAsync(discard, actor, agent, ctx, null, ct).ConfigureAwait(false);
-            // CR 602.2b — a cost that uses other cards the player chooses
-            // ("Exile a land card from your graveyard": Hostile Desert).
+                await ChooseDiscardAsync(discard, actor, agent, ctx, taken, ct).ConfigureAwait(false);
             if (cost is IChooseCardsCost cards)
-                await ChooseCardsAsync(cards, actor, agent, ctx, null, ct).ConfigureAwait(false);
+                await ChooseCardsAsync(cards, actor, agent, ctx, taken, ct).ConfigureAwait(false);
+            // CR 702.122a — which creatures crew; "tap two untapped artifacts".
+            if (cost is ITapChoiceCost tap)
+                await TapChoice.ChooseForCostAsync(tap, actor, agent, ctx, ct).ConfigureAwait(false);
         }
     }
+
+    /// <summary>
+    /// CR 601.2b / 601.2h — for each "or" cost of a spell being cast
+    /// (<see cref="IChooseCostOption"/>), ask which option to pay, before the
+    /// total cost is determined (CR 601.2f) and before any permanent or card
+    /// is asked for. Only options that can be paid are offered; a single
+    /// payable option is taken without asking. Cancel throws
+    /// <see cref="CastCancelledException"/> with nothing paid (CR 732.1).
+    /// A cost whose option is already chosen is skipped unless
+    /// <paramref name="reask"/>. A mana option is payable only when the whole
+    /// total cost with it chosen can be paid now (<paramref name="canAffordTotal"/>,
+    /// the same check that decides whether a spell can be cast).
+    /// </summary>
+    public static async Task ChooseCostOptionsAsync(
+        IEnumerable<object>? costs,
+        Player actor,
+        ICard? spell,
+        IPlayerAgent agent,
+        GameContext ctx,
+        bool reask,
+        Func<bool> canAffordTotal,
+        CancellationToken ct = default)
+    {
+        if (costs == null || actor == null || agent == null) return;
+        ArgumentNullException.ThrowIfNull(canAffordTotal);
+        foreach (var option in costs.OfType<IChooseCostOption>().Distinct(ReferenceEqualityComparer.Instance).Cast<IChooseCostOption>().ToList())
+        {
+            if (!reask && option.ChosenOption is not null) continue;
+            option.ChooseOption(null);
+            var payable = option.CostOptions.Where(o => option.CanPayOption(actor, spell, o.Index)
+                && (!o.IsMana || CanAffordWith(option, o.Index, canAffordTotal))).ToList();
+            if (payable.Count == 0) continue; // unaffordable: refused upstream
+            if (payable.Count == 1)
+            {
+                option.ChooseOption(payable[0].Index);
+                continue;
+            }
+            var chosen = await agent.ChooseAsync(ctx, new ChoiceRequest(
+                Kind: ChoiceKind.PickN,
+                Description: $"Choose how to pay: {string.Join(" or ", payable.Select(o => o.Label))}",
+                Min: 1,
+                Max: 1,
+                Candidates: payable.Cast<object>().ToList(),
+                Intent: BotIntent.CostOption,
+                Optional: false)
+            {
+                Chooser = actor,
+                Cancellable = true,
+            }, ct).ConfigureAwait(false);
+            var pick = (chosen ?? Array.Empty<object>()).OfType<CostOption>().FirstOrDefault(payable.Contains);
+            if (pick is null || chosen!.Count != 1) throw new CastCancelledException();
+            option.ChooseOption(pick.Index);
+        }
+    }
+
+    /// <summary>CR 601.2f — whether the total cost can be paid with mana option
+    /// <paramref name="index"/> chosen (it joins the total). The trial choice
+    /// is undone.</summary>
+    private static bool CanAffordWith(IChooseCostOption option, int index, Func<bool> canAffordTotal)
+    {
+        option.ChooseOption(index);
+        try { return canAffordTotal(); }
+        finally { option.ChooseOption(null); }
+    }
+
 
     /// <summary>
     /// Ask <paramref name="actor"/> which card <paramref name="discard"/>
@@ -127,9 +213,10 @@ public static class SacrificeCostPrompt
         GameContext ctx,
         CancellationToken ct = default)
     {
+        if (cost.SacrificeCount <= 0) return; // "sacrifice 0 permanents": nothing to choose
         var eligible = cost.EligiblePermanents(actor);
         if (eligible.Count == 0) return;
-        var count = Math.Max(1, cost.SacrificeCount);
+        var count = cost.SacrificeCount;
         var picks = await SacrificeChoice.ChooseForCostAsync(agent, ctx, eligible, count,
                 $"Choose {What(costText, count, eligible)} to sacrifice ({costText})", source, ct)
             .ConfigureAwait(false);

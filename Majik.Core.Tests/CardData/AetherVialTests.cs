@@ -12,6 +12,7 @@ using Majik.Core.Services;
 using Majik.Core.StateMachine;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -33,8 +34,9 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class AetherVialTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     // -----------------------------------------------------------------------
     // Identity + dispatch
@@ -43,7 +45,7 @@ public class AetherVialTests
     [Fact]
     public void AetherVial_Identity()
     {
-        var vial = AetherVialFactory.Create(_alice);
+        var vial = (Artifact)_game.Game.CreateCard(_alice, "Aether Vial");
 
         vial.Name.Should().Be("Aether Vial");
         vial.ManaCost.Should().Be("{1}");
@@ -71,9 +73,8 @@ public class AetherVialTests
     [Fact]
     public void AetherVial_UpkeepTrigger_AddsChargeCounter()
     {
-        var vial = AetherVialFactory.Create(_alice);
-        _alice.Zones.Battlefield.AddCard(vial);
-        vial.SetZone(ZoneType.Battlefield);
+        var vial = (Artifact)_game.Game.CreateCard(_alice, "Aether Vial");
+        _game.Place(_alice, vial);
 
         vial.Counters.Count(CounterType.Charge).Should().Be(0);
 
@@ -87,14 +88,11 @@ public class AetherVialTests
     [Fact]
     public void AetherVial_UpkeepTrigger_OnlyFiresOnControllersOwnUpkeep()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var triggers = _game.Services.Triggers;
 
-        var vial = AetherVialFactory.Create(
-            _alice, zoneService: null, eventBus: bus, triggers: triggers);
-        _alice.Zones.Battlefield.AddCard(vial);
-        vial.SetZone(ZoneType.Battlefield);
+        var vial = (Artifact)_game.Game.CreateCard(_alice, "Aether Vial");
+        _game.Place(_alice, vial);
 
         // Bob's upkeep — should NOT trigger.
         bus.Publish(new StepStartedEvent(StepStateType.Upkeep, _bob));
@@ -113,7 +111,7 @@ public class AetherVialTests
     [Fact]
     public void AetherVial_ActivatedAbility_HasTapSelfCost_NoManaCost()
     {
-        var vial = AetherVialFactory.Create(_alice);
+        var vial = (Artifact)_game.Game.CreateCard(_alice, "Aether Vial");
 
         var ability = vial.Abilities.OfType<ActivatedAbility>().Single();
 
@@ -132,22 +130,17 @@ public class AetherVialTests
     [Fact]
     public void AetherVial_Activate_WithTwoCounters_MovesManaValueTwoCreatureFromHandToBattlefield()
     {
-        var vial = AetherVialFactory.Create(_alice);
-        _alice.Zones.Battlefield.AddCard(vial);
-        vial.SetZone(ZoneType.Battlefield);
+        var vial = (Artifact)_game.Game.CreateCard(_alice, "Aether Vial");
+        _game.Place(_alice, vial);
         vial.Counters.Add(CounterType.Charge, 2);
 
         // Eligible: mv-2 bear (1G = mv 2).
         var bear = new Creature("Grizzly Bears", "1G", 2, 2);
-        bear.SetOwner(_alice);
-        _alice.Zones.Hand.AddCard(bear);
-        bear.SetZone(ZoneType.Hand);
+        _game.Place(_alice, bear, ZoneType.Hand);
 
         // Ineligible: mv-4 hill giant (3R = mv 4).
         var giant = new Creature("Hill Giant", "3R", 3, 3);
-        giant.SetOwner(_alice);
-        _alice.Zones.Hand.AddCard(giant);
-        giant.SetZone(ZoneType.Hand);
+        _game.Place(_alice, giant, ZoneType.Hand);
 
         var ability = vial.Abilities.OfType<ActivatedAbility>().Single();
         foreach (var e in ability.Effects) e.Execute();
@@ -165,22 +158,17 @@ public class AetherVialTests
     [Fact]
     public void AetherVial_Activate_WithZeroCounters_OnlyManaValueZeroCreaturesEligible()
     {
-        var vial = AetherVialFactory.Create(_alice);
-        _alice.Zones.Battlefield.AddCard(vial);
-        vial.SetZone(ZoneType.Battlefield);
+        var vial = (Artifact)_game.Game.CreateCard(_alice, "Aether Vial");
+        _game.Place(_alice, vial);
         // No charge counters yet — target mv = 0.
 
         // Ineligible: mv-1 creature.
         var bear = new Creature("Bird Token", "G", 1, 1);
-        bear.SetOwner(_alice);
-        _alice.Zones.Hand.AddCard(bear);
-        bear.SetZone(ZoneType.Hand);
+        _game.Place(_alice, bear, ZoneType.Hand);
 
         // Eligible: mv-0 creature (free).
         var memnite = new Creature("Memnite", "", 1, 1);
-        memnite.SetOwner(_alice);
-        _alice.Zones.Hand.AddCard(memnite);
-        memnite.SetZone(ZoneType.Hand);
+        _game.Place(_alice, memnite, ZoneType.Hand);
 
         var ability = vial.Abilities.OfType<ActivatedAbility>().Single();
         foreach (var e in ability.Effects) e.Execute();
@@ -194,22 +182,17 @@ public class AetherVialTests
     [Fact]
     public void AetherVial_Activate_NoMatchingCreatureInHand_IsNoOp()
     {
-        var vial = AetherVialFactory.Create(_alice);
-        _alice.Zones.Battlefield.AddCard(vial);
-        vial.SetZone(ZoneType.Battlefield);
+        var vial = (Artifact)_game.Game.CreateCard(_alice, "Aether Vial");
+        _game.Place(_alice, vial);
         vial.Counters.Add(CounterType.Charge, 3);
 
         // Hand contains only a non-creature and a mv-2 creature — neither
         // matches the mv-3 target.
         var bolt = new Instant("Lightning Bolt", "R");
-        bolt.SetOwner(_alice);
-        _alice.Zones.Hand.AddCard(bolt);
-        bolt.SetZone(ZoneType.Hand);
+        _game.Place(_alice, bolt, ZoneType.Hand);
 
         var bear = new Creature("Grizzly Bears", "1G", 2, 2);
-        bear.SetOwner(_alice);
-        _alice.Zones.Hand.AddCard(bear);
-        bear.SetZone(ZoneType.Hand);
+        _game.Place(_alice, bear, ZoneType.Hand);
 
         var ability = vial.Abilities.OfType<ActivatedAbility>().Single();
         var act = () => { foreach (var e in ability.Effects) e.Execute(); };
@@ -229,23 +212,18 @@ public class AetherVialTests
     [Fact]
     public void AetherVial_Activate_RoutesThroughZoneService_PublishesCardMovedEvent()
     {
-        var alice = new Player("Alice", 20);
-        var bus = new EventBus();
-        var zones = new ZoneService(eventBus: bus);
+        var alice = _game.Alice;
+        var bus = _game.Services.EventBus;
 
         var movedEvents = new List<CardMovedEvent>();
         bus.Subscribe<CardMovedEvent>(movedEvents.Add);
 
-        var vial = AetherVialFactory.Create(
-            alice, zoneService: zones, eventBus: bus, triggers: null);
-        alice.Zones.Battlefield.AddCard(vial);
-        vial.SetZone(ZoneType.Battlefield);
+        var vial = (Artifact)_game.Game.CreateCard(alice, "Aether Vial");
+        _game.Place(alice, vial);
         vial.Counters.Add(CounterType.Charge, 2);
 
         var bear = new Creature("Grizzly Bears", "1G", 2, 2);
-        bear.SetOwner(alice);
-        alice.Zones.Hand.AddCard(bear);
-        bear.SetZone(ZoneType.Hand);
+        _game.Place(alice, bear, ZoneType.Hand);
 
         var ability = vial.Abilities.OfType<ActivatedAbility>().Single();
         foreach (var e in ability.Effects) e.Execute();

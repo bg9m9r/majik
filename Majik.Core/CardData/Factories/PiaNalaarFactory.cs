@@ -168,7 +168,7 @@ public static class PiaNalaarFactory
                 if (pumpAbility == null) return;
                 if (pumpAbility.ChosenTargets.Count == 0) return;
                 if (pumpAbility.ChosenTargets[0].Count == 0) return;
-                if (pumpAbility.ChosenTargets[0][0] is not Creature target) return;
+                if (pumpAbility.ChosenTargets[0][0] is not Permanent target || !target.IsEffectivelyCreature()) return;
 
                 // CR 608.2b — recheck legality at resolution: still on the
                 // battlefield and still an artifact creature.
@@ -195,7 +195,7 @@ public static class PiaNalaarFactory
                     Intent: BotIntent.CombatTrick,
                     CandidateGatherer: ctx => ctx.AllPlayers
                         .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .OfType<Creature>()
+                        .Creatures()
                         .Where(c => c.HasType(CardType.Artifact))
                         .Cast<object>()
                         .ToList()),
@@ -220,7 +220,7 @@ public static class PiaNalaarFactory
                 if (cantBlockAbility == null) return;
                 if (cantBlockAbility.ChosenTargets.Count == 0) return;
                 if (cantBlockAbility.ChosenTargets[0].Count == 0) return;
-                if (cantBlockAbility.ChosenTargets[0][0] is not Creature target) return;
+                if (cantBlockAbility.ChosenTargets[0][0] is not Permanent target || !target.IsEffectivelyCreature()) return;
 
                 if (target.Zone != ZoneType.Battlefield) return; // CR 608.2b
 
@@ -248,7 +248,7 @@ public static class PiaNalaarFactory
                     Intent: BotIntent.Removal,
                     CandidateGatherer: ctx => ctx.AllPlayers
                         .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .OfType<Creature>()
+                        .Creatures()
                         .Cast<object>()
                         .ToList()),
             });

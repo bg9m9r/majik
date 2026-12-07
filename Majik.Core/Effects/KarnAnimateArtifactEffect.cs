@@ -16,12 +16,10 @@ namespace Majik.Core.Effects;
 /// — the +1 registers BOTH effects together so a future Compute pass
 /// sees Creature (Layer 4) before sublayer 7b sets P/T.
 ///
-/// "Until your next turn" is approximated via <see cref="ExpiresAtEndOfTurn"/>
-/// (true). The exact "your next turn" boundary requires a controller-keyed
-/// duration primitive the engine doesn't yet have; end-of-turn is a
-/// shorter-duration upper bound, which is observationally indistinguishable
-/// for combat math on the resolving turn. Documented v1 deviation —
-/// extending to "until your next untap step" is a follow-up.
+/// "Until your next turn" (CR 611.2b): the factory registers it with
+/// <see cref="ContinuousEffect.UntilNextTurnOf"/>, which replaces the
+/// end-of-turn default of <see cref="ExpiresAtEndOfTurn"/> (true here, for a
+/// caller that gives no other duration).
 ///
 /// Because <see cref="ContinuousEffectsService.Compute(Permanent)"/>
 /// currently seeds <see cref="CreatureCharacteristics"/> only when the

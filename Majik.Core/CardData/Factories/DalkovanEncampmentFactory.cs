@@ -1,3 +1,5 @@
+using Majik.Core.Keywords;
+using Majik.Core.Combat;
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
@@ -59,17 +61,6 @@ namespace Majik.Core.CardData.Factories;
 ///        704.5d / CR 111.7 ceases them.
 ///
 /// ## Deferred (v1 gaps)
-/// - <b>"Tapped and attacking" token state</b>: the printed tokens enter
-///   "tapped and attacking". The engine's <see cref="Majik.Core.Combat.CombatManager"/>
-///   has no surface for inserting a creature into an in-progress combat
-///   mid-trigger (same gap documented for Geist of Saint Traft's Angel
-///   and the Goblin Rabblemaster's token). v1 tokens enter via
-///   <see cref="TokenFactory.CreateOnBattlefield"/> — they land on the
-///   battlefield (not tapped, not in an attacker slot) and don't deal
-///   combat damage this turn. The "tapped and attacking" fidelity is
-///   deferred to a future CombatManager extension (see
-///   GeistOfSaintTraftFactory xmldoc deferred section). The
-///   "sacrifice them at the next end step" rider is NOW wired (CR 603.7).
 /// - <b>Sorcery-speed gate</b>: the activation is not restricted to
 ///   sorcery-speed in v1 (the oracle doesn't specify timing). The engine's
 ///   priority / timing checks enforce the standard
@@ -189,16 +180,17 @@ public static class DalkovanEncampmentFactory
         // "Two 1/1 red Warrior creature tokens" (CR 111 / CR 111.4).
         TriggeredAbility? attackTrigger = null;
 
-        var tokenEffect = Effect.WithContext(
-            $"{CardName}: create {TokenCount} 1/1 red Warrior tokens (attack trigger)",
-            rc =>
+        var tokenEffect = new Effect(
+            $"{CardName}: create {TokenCount} tapped and attacking 1/1 red Warrior tokens",
+            async rc =>
             {
                 var ctrl = land.Controller ?? owner;
-                var minted = CreateWarriorTokens(ctrl);
+                var minted = await EntersAttacking.CreateTokensAsync(
+                    rc, ctrl, MobilizeHelper.WarriorTokenSpec, TokenCount).ConfigureAwait(false);
 
                 // CR 603.7 — "Sacrifice them at the beginning of the next end
-                // step." Schedule a delayed sacrifice of exactly THIS batch.
-                ScheduleEndStepSacrifice(land, ctrl, ResolvingGame.Triggers(rc, triggers), minted);
+                // step." Exactly this batch.
+                MobilizeHelper.SacrificeAtNextEndStep(land, ctrl, minted, ResolvingGame.Triggers(rc, triggers));
             });
 
         // Condition: any CreatureAttacksEvent for a creature controlled
@@ -237,77 +229,6 @@ public static class DalkovanEncampmentFactory
     /// creature tokens under <paramref name="controller"/>'s control, returning
     /// the minted batch (so the caller can schedule the next-end-step sacrifice).
     /// v1: "tapped and attacking" token state deferred — see class xmldoc.
-    /// </summary>
-    private static List<Creature> CreateWarriorTokens(Player controller)
-    {
-        ArgumentNullException.ThrowIfNull(controller);
-
-        var spec = new TokenFactory.TokenSpec(
-            Name: "Warrior",
-            Power: TokenPower,
-            Toughness: TokenToughness,
-            Subtypes: new[] { CardSubtype.Warrior },
-            Keywords: null,
-            // CR 105 / CR 111.4 — printed "1/1 red Warrior creature token".
-            Colors: new[] { ManaColor.Red });
-
-        // CR 614 — route through TokenCreationIntent so token doublers
-        // (Doubling Season / Parallel Lives / Anointed Procession) can
-        // rewrite the count. No ZoneService in this path (shape-only
-        // mana + trigger wiring); raw zone move mirrors the existing
-        // CardFactory precedent for factories that don't expose a
-        // ZoneService parameter (GeistOfSaintTraftFactory, etc.).
-        var minted = new List<Creature>(TokenCount);
-        for (int i = 0; i < TokenCount; i++)
-        {
-            minted.Add(TokenFactory.CreateOnBattlefield(spec, controller));
-        }
-        return minted;
-    }
-
-    /// <summary>
-    /// CR 603.7 — register a <see cref="DelayedTriggeredAbility"/> that, at the
-    /// start of the next end step, sacrifices exactly <paramref name="tokens"/>
-    /// (the batch minted by one attack). Sacrifice = move each token to its
-    /// owner's graveyard (CR 701.16); SBA 704.5d / CR 111.7 then ceases them.
-    /// </summary>
-    private static void ScheduleEndStepSacrifice(
-        Land land, Player controller, TriggerManager triggers, List<Creature> tokens)
-    {
-        if (tokens.Count == 0) return;
-
-        var resolvedAt = Majik.Core.Game.LogicalClockScope.Current.NextTimestamp();
-        var sacrifice = new DelayedTriggeredAbility(
-            source: land,
-            controller: controller,
-            condition: new EventTriggerCondition<StepStartedEvent>(
-                (e, _) => e.StepType == Majik.Core.StateMachine.StepStateType.End
-                          && e.Timestamp > resolvedAt),
-            effects: new IEffect[]
-            {
-                new Effect(
-                    $"{CardName}: sacrifice {tokens.Count} Warrior token(s) (next end step)",
-                    () =>
-                    {
-                        foreach (var token in tokens)
-                        {
-                            var owner = token.Owner ?? controller;
-                            if (token.Zone != ZoneType.Battlefield) continue;
-                            var holder = token.Controller ?? owner;
-                            holder.Zones.Battlefield.RemoveCard(token);
-                            owner.Zones.Graveyard.AddCard(token);
-                            token.SetZone(ZoneType.Graveyard);
-                        }
-                    }),
-            });
-        triggers.RegisterDelayed(sacrifice);
-    }
-
-    /// <summary>
-    /// CR 614 helper — check whether <paramref name="controller"/> controls
-    /// a permanent with the given land subtype, excluding <paramref name="self"/>
-    /// to avoid the card counting itself (same shape as
-    /// <see cref="CheckLandCycleFactory.ControllerHasSubtype"/>).
     /// </summary>
     private static bool ControllerHasSubtype(
         Player controller,

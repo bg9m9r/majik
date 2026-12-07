@@ -5,6 +5,7 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Domain.DomainEvents;
 using Majik.Core.Events;
 using Majik.Core.Players;
+using Majik.Core.Primitives;
 using Majik.Core.Services;
 using Majik.Core.Tokens;
 using Majik.Core.ValueObjects;
@@ -112,7 +113,7 @@ public static class ThragtuskFactory
         // ----------------------------------------------------------------
         var etbEffect = new Effect(
             $"{CardName} — you gain {LifeGain} life (CR 119.3)",
-            () => (card.Controller ?? owner).GainLife(LifeGain));
+            () => Fx.GainLife(card.Controller ?? owner, LifeGain));
 
         var etb = new TriggeredAbility(
             source: card,

@@ -10,6 +10,7 @@ using Majik.Core.Rules;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Abilities;
 
@@ -37,8 +38,9 @@ namespace Majik.Core.Tests.Abilities;
 /// </summary>
 public class EquipActivatedAbilityTests : IDisposable
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     public EquipActivatedAbilityTests()
     {
@@ -108,17 +110,9 @@ public class EquipActivatedAbilityTests : IDisposable
     [Fact]
     public void Resolve_PaysCost_AndAttachesToControllerCreature()
     {
-        var bear = new Creature("Grizzly Bears", "1G", 2, 2)
-        {
-            Owner = _alice,
-            Controller = _alice,
-            Zone = ZoneType.Battlefield,
-        };
-        _alice.Zones.Battlefield.AddCard(bear);
+        var bear = _game.Place(_alice, new Creature("Grizzly Bears", "1G", 2, 2));
 
-        var jitte = UmezawasJitteFactory.Create(_alice);
-        jitte.Zone = ZoneType.Battlefield;
-        _alice.Zones.Battlefield.AddCard(jitte);
+        var jitte = (Artifact)_game.Place(_alice, "Umezawa's Jitte");
 
         // Fund the equip cost ({2}).
         _alice.AddManaToPool(ManaCost.Parse("{2}"));
@@ -137,9 +131,7 @@ public class EquipActivatedAbilityTests : IDisposable
     [Fact]
     public void Resolve_NoLegalTarget_IsNoOp()
     {
-        var hammer = ColossusHammerFactory.Create(_alice);
-        hammer.Zone = ZoneType.Battlefield;
-        _alice.Zones.Battlefield.AddCard(hammer);
+        var hammer = (Artifact)_game.Place(_alice, "Colossus Hammer");
 
         var equip = hammer.Abilities.OfType<EquipActivatedAbility>().Single();
         equip.Resolve();
@@ -151,24 +143,10 @@ public class EquipActivatedAbilityTests : IDisposable
     [Fact]
     public void Resolve_PrefersChosenTarget_OverDeterministicPicker()
     {
-        var bear1 = new Creature("Bear One", "1G", 2, 2)
-        {
-            Owner = _alice,
-            Controller = _alice,
-            Zone = ZoneType.Battlefield,
-        };
-        var bear2 = new Creature("Bear Two", "1G", 2, 2)
-        {
-            Owner = _alice,
-            Controller = _alice,
-            Zone = ZoneType.Battlefield,
-        };
-        _alice.Zones.Battlefield.AddCard(bear1);
-        _alice.Zones.Battlefield.AddCard(bear2);
+        var bear1 = _game.Place(_alice, new Creature("Bear One", "1G", 2, 2));
+        var bear2 = _game.Place(_alice, new Creature("Bear Two", "1G", 2, 2));
 
-        var jitte = UmezawasJitteFactory.Create(_alice);
-        jitte.Zone = ZoneType.Battlefield;
-        _alice.Zones.Battlefield.AddCard(jitte);
+        var jitte = (Artifact)_game.Place(_alice, "Umezawa's Jitte");
 
         var equip = jitte.Abilities.OfType<EquipActivatedAbility>().Single();
         equip.SetChosenTargets(new[] { new object[] { bear2 } });
@@ -186,9 +164,7 @@ public class EquipActivatedAbilityTests : IDisposable
     [Fact]
     public void Activation_AtSorcerySpeed_IsValid()
     {
-        var hammer = ColossusHammerFactory.Create(_alice);
-        hammer.Zone = ZoneType.Battlefield;
-        _alice.Zones.Battlefield.AddCard(hammer);
+        var hammer = (Artifact)_game.Place(_alice, "Colossus Hammer");
 
         var equip = hammer.Abilities.OfType<EquipActivatedAbility>().Single();
         var action = new ActivateAbilityAction(equip, _alice, sorcerySpeedAvailable: true);
@@ -202,9 +178,7 @@ public class EquipActivatedAbilityTests : IDisposable
     [Fact]
     public void Activation_AtInstantSpeed_IsRejected()
     {
-        var hammer = ColossusHammerFactory.Create(_alice);
-        hammer.Zone = ZoneType.Battlefield;
-        _alice.Zones.Battlefield.AddCard(hammer);
+        var hammer = (Artifact)_game.Place(_alice, "Colossus Hammer");
 
         var equip = hammer.Abilities.OfType<EquipActivatedAbility>().Single();
         var action = new ActivateAbilityAction(equip, _alice, sorcerySpeedAvailable: false);
@@ -223,24 +197,10 @@ public class EquipActivatedAbilityTests : IDisposable
     [Fact]
     public void Resolve_ReEquip_MovesEquipmentToNewBearer()
     {
-        var bear1 = new Creature("Bear One", "1G", 2, 2)
-        {
-            Owner = _alice,
-            Controller = _alice,
-            Zone = ZoneType.Battlefield,
-        };
-        var bear2 = new Creature("Bear Two", "1G", 2, 2)
-        {
-            Owner = _alice,
-            Controller = _alice,
-            Zone = ZoneType.Battlefield,
-        };
-        _alice.Zones.Battlefield.AddCard(bear1);
-        _alice.Zones.Battlefield.AddCard(bear2);
+        var bear1 = _game.Place(_alice, new Creature("Bear One", "1G", 2, 2));
+        var bear2 = _game.Place(_alice, new Creature("Bear Two", "1G", 2, 2));
 
-        var jitte = UmezawasJitteFactory.Create(_alice);
-        jitte.Zone = ZoneType.Battlefield;
-        _alice.Zones.Battlefield.AddCard(jitte);
+        var jitte = (Artifact)_game.Place(_alice, "Umezawa's Jitte");
         jitte.AttachTo(bear1);
         jitte.AttachedTo.Should().BeSameAs(bear1);
 
@@ -263,9 +223,7 @@ public class EquipActivatedAbilityTests : IDisposable
     {
         // Stand up Puresteel + 3 artifacts on Alice's battlefield to flip
         // the ZeroEquipCostEffect registry.
-        var paladin = PuresteelPaladinFactory.Create(_alice);
-        paladin.Zone = ZoneType.Battlefield;
-        _alice.Zones.Battlefield.AddCard(paladin);
+        var paladin = (Creature)_game.Place(_alice, "Puresteel Paladin");
         var zeroLifecycle = new ZeroEquipCostEffect(
             source: paladin,
             controller: _alice,
@@ -276,18 +234,12 @@ public class EquipActivatedAbilityTests : IDisposable
         // a creature).
         for (var i = 0; i < 3; i++)
         {
-            var art = new Artifact($"Sol Stand-In {i}", "{1}");
-            art.SetOwner(_alice);
-            art.SetController(_alice);
-            art.Zone = ZoneType.Battlefield;
-            _alice.Zones.Battlefield.AddCard(art);
+            _game.Place(_alice, new Artifact($"Sol Stand-In {i}", "{1}"));
         }
 
         // Hammer's printed equip is {8} — but with Puresteel active it
         // should resolve to {0}.
-        var hammer = ColossusHammerFactory.Create(_alice);
-        hammer.Zone = ZoneType.Battlefield;
-        _alice.Zones.Battlefield.AddCard(hammer);
+        var hammer = (Artifact)_game.Place(_alice, "Colossus Hammer");
 
         var equip = hammer.Abilities.OfType<EquipActivatedAbility>().Single();
         equip.EquipCost.Generic.Should().Be(8, "printed cost is unchanged");
@@ -304,9 +256,7 @@ public class EquipActivatedAbilityTests : IDisposable
     [Fact]
     public void CostProvider_PuresteelActive_WithTwoArtifacts_KeepsPrintedCost()
     {
-        var paladin = PuresteelPaladinFactory.Create(_alice);
-        paladin.Zone = ZoneType.Battlefield;
-        _alice.Zones.Battlefield.AddCard(paladin);
+        var paladin = (Creature)_game.Place(_alice, "Puresteel Paladin");
         var zeroLifecycle = new ZeroEquipCostEffect(
             source: paladin,
             controller: _alice,
@@ -316,15 +266,9 @@ public class EquipActivatedAbilityTests : IDisposable
         // Hammer itself is an Artifact (Equipment) — counts toward
         // Puresteel's "three or more artifacts" threshold. Add ONE more
         // artifact so the total is 2 (Hammer + 1) — below threshold.
-        var extra = new Artifact("Sol Stand-In", "{1}");
-        extra.SetOwner(_alice);
-        extra.SetController(_alice);
-        extra.Zone = ZoneType.Battlefield;
-        _alice.Zones.Battlefield.AddCard(extra);
+        _game.Place(_alice, new Artifact("Sol Stand-In", "{1}"));
 
-        var hammer = ColossusHammerFactory.Create(_alice);
-        hammer.Zone = ZoneType.Battlefield;
-        _alice.Zones.Battlefield.AddCard(hammer);
+        var hammer = (Artifact)_game.Place(_alice, "Colossus Hammer");
 
         var equip = hammer.Abilities.OfType<EquipActivatedAbility>().Single();
         var mana = equip.Costs.OfType<ManaCostCost>().Single();
@@ -338,9 +282,7 @@ public class EquipActivatedAbilityTests : IDisposable
     public void CostProvider_NoPuresteel_KeepsPrintedCost()
     {
         // No Puresteel registered.
-        var hammer = ColossusHammerFactory.Create(_alice);
-        hammer.Zone = ZoneType.Battlefield;
-        _alice.Zones.Battlefield.AddCard(hammer);
+        var hammer = (Artifact)_game.Place(_alice, "Colossus Hammer");
 
         var equip = hammer.Abilities.OfType<EquipActivatedAbility>().Single();
         var mana = equip.Costs.OfType<ManaCostCost>().Single();
@@ -362,18 +304,10 @@ public class EquipActivatedAbilityTests : IDisposable
         // Fervent Champion: an equip ability that TARGETS this creature costs
         // {3} less. Stand up a creature with the reducer registered for it,
         // then point an Equip {8} ability at that creature → effective {5}.
-        var champ = new Creature("Fervent Stand-In", "{R}", 1, 1)
-        {
-            Owner = _alice,
-            Controller = _alice,
-            Zone = ZoneType.Battlefield,
-        };
-        _alice.Zones.Battlefield.AddCard(champ);
+        var champ = _game.Place(_alice, new Creature("Fervent Stand-In", "{R}", 1, 1));
         new EquipCostReductionEffect(source: champ, target: champ, eventBus: null).Attach();
 
-        var hammer = ColossusHammerFactory.Create(_alice); // Equip {8}
-        hammer.Zone = ZoneType.Battlefield;
-        _alice.Zones.Battlefield.AddCard(hammer);
+        var hammer = (Artifact)_game.Place(_alice, "Colossus Hammer"); // Equip {8}
 
         var equip = hammer.Abilities.OfType<EquipActivatedAbility>().Single();
         equip.SetChosenTargets(new[] { new object[] { champ } });
@@ -392,25 +326,11 @@ public class EquipActivatedAbilityTests : IDisposable
     {
         // The reducer is keyed on a SPECIFIC creature ("that target THIS
         // creature"). Targeting a different creature → no reduction.
-        var champ = new Creature("Fervent Stand-In", "{R}", 1, 1)
-        {
-            Owner = _alice,
-            Controller = _alice,
-            Zone = ZoneType.Battlefield,
-        };
-        var other = new Creature("Grizzly Bears", "1G", 2, 2)
-        {
-            Owner = _alice,
-            Controller = _alice,
-            Zone = ZoneType.Battlefield,
-        };
-        _alice.Zones.Battlefield.AddCard(champ);
-        _alice.Zones.Battlefield.AddCard(other);
+        var champ = _game.Place(_alice, new Creature("Fervent Stand-In", "{R}", 1, 1));
+        var other = _game.Place(_alice, new Creature("Grizzly Bears", "1G", 2, 2));
         new EquipCostReductionEffect(source: champ, target: champ, eventBus: null).Attach();
 
-        var jitte = UmezawasJitteFactory.Create(_alice); // Equip {2}
-        jitte.Zone = ZoneType.Battlefield;
-        _alice.Zones.Battlefield.AddCard(jitte);
+        var jitte = (Artifact)_game.Place(_alice, "Umezawa's Jitte"); // Equip {2}
 
         var equip = jitte.Abilities.OfType<EquipActivatedAbility>().Single();
         equip.SetChosenTargets(new[] { new object[] { other } });
@@ -426,18 +346,10 @@ public class EquipActivatedAbilityTests : IDisposable
     {
         // Cori-Steel Cutter is Equip {1}{R}. Reduced by {3}: the {1} generic
         // is removed (floor at 0), the {R} pip survives (CR 117.7c).
-        var champ = new Creature("Fervent Stand-In", "{R}", 1, 1)
-        {
-            Owner = _alice,
-            Controller = _alice,
-            Zone = ZoneType.Battlefield,
-        };
-        _alice.Zones.Battlefield.AddCard(champ);
+        var champ = _game.Place(_alice, new Creature("Fervent Stand-In", "{R}", 1, 1));
         new EquipCostReductionEffect(source: champ, target: champ, eventBus: null).Attach();
 
-        var cori = CoriSteelCutterFactory.Create(_alice);
-        cori.Zone = ZoneType.Battlefield;
-        _alice.Zones.Battlefield.AddCard(cori);
+        var cori = (Artifact)_game.Place(_alice, "Cori-Steel Cutter");
 
         var equip = cori.Abilities.OfType<EquipActivatedAbility>().Single();
         equip.SetChosenTargets(new[] { new object[] { champ } });
@@ -456,17 +368,9 @@ public class EquipActivatedAbilityTests : IDisposable
     [Fact]
     public void Unattach_WhenBearerLeavesBattlefield_RegressionGuard()
     {
-        var bear = new Creature("Bear", "1G", 2, 2)
-        {
-            Owner = _alice,
-            Controller = _alice,
-            Zone = ZoneType.Battlefield,
-        };
-        _alice.Zones.Battlefield.AddCard(bear);
+        var bear = _game.Place(_alice, new Creature("Bear", "1G", 2, 2));
 
-        var jitte = UmezawasJitteFactory.Create(_alice);
-        jitte.Zone = ZoneType.Battlefield;
-        _alice.Zones.Battlefield.AddCard(jitte);
+        var jitte = (Artifact)_game.Place(_alice, "Umezawa's Jitte");
         jitte.AttachTo(bear);
 
         jitte.AttachedTo.Should().BeSameAs(bear);

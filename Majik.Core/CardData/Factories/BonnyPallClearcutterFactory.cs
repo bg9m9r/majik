@@ -52,13 +52,9 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="TokenFactory.CreateOnBattlefield"/> (a legendary blue Ox; the
 ///   Legendary supertype is added with <see cref="Card.AddSupertype"/> since
 ///   <see cref="TokenFactory.TokenSpec"/> carries no supertype field). Beau's
-///   characteristic-defining P/T (CR 604.3 / 613.7a) is wired the same way as
-///   <see cref="KarnScionOfUrzaFactory"/>'s Construct: a
-///   <see cref="CdaPowerToughnessEffect"/> whose power AND toughness evaluators
-///   each count the lands the token's controller controls, registered on the
-///   supplied <see cref="ContinuousEffectsService"/> (the token is wired to
-///   consult the layer system via <see cref="Card.ActiveEffects"/>). "You" in
-///   the token's reminder text is the token's controller (CR 109.5).
+///   characteristic-defining P/T (CR 604.3) is the token's own ability
+///   (<see cref="CharacteristicPowerToughness"/>); "you" is the token's
+///   controller (CR 109.5).
 /// - <b>Attack trigger — CR 508.1 / 109.5</b>: "Whenever you attack, draw a
 ///   card, then you may put a land card from your hand or graveyard onto the
 ///   battlefield." Fires on <see cref="AttackersDeclaredEvent"/> when Bonny
@@ -97,24 +93,10 @@ public static class BonnyPallClearcutterFactory
         CardDefinitionLoader.FromEmbeddedResource(Slug);
 
     /// <summary>
-    /// Construct Bonny Pall with correct identity + Reach + both triggers
-    /// attached to the card shape, but NO live <see cref="ContinuousEffectsService"/>,
-    /// <see cref="ZoneService"/>, event-bus, or <see cref="TriggerManager"/>
-    /// wiring. On this path the ETB trigger still mints a Beau token (without the
-    /// dynamic CDA P/T) and the attack trigger still draws + auto-takes a land
-    /// when one is available. This is the overload <see cref="NamedCardFactory"/>
-    /// dispatches to.
-    /// </summary>
-    public static Creature Create(Player owner) =>
-        Create(owner, effects: null, zoneService: null, triggers: null);
-
-    /// <summary>
-    /// Construct a fully-wired Bonny Pall, Clearcutter.
+    /// Build Bonny Pall with Reach and both triggered abilities. The services
+    /// are used when no resolving game supplies them.
     /// </summary>
     /// <param name="owner">Card owner / initial controller.</param>
-    /// <param name="effects">Continuous-effects service the Beau token's
-    /// CDA P/T (<see cref="CdaPowerToughnessEffect"/>) registers against. May be
-    /// null — the token is then a vanilla 0/0 shell.</param>
     /// <param name="zoneService">Routes the attack trigger's land move (hand or
     /// graveyard → battlefield) through <see cref="ZoneService.MoveCard"/> so
     /// ETB-on-land triggers fire (CR 603.6a). May be null (raw zone move).</param>
@@ -122,9 +104,8 @@ public static class BonnyPallClearcutterFactory
     /// with so dispatched events land them on the stack. May be null.</param>
     public static Creature Create(
         Player owner,
-        ContinuousEffectsService? effects,
-        ZoneService? zoneService,
-        TriggerManager? triggers)
+        ZoneService? zoneService = null,
+        TriggerManager? triggers = null)
     {
         ArgumentNullException.ThrowIfNull(owner);
 
@@ -146,7 +127,7 @@ public static class BonnyPallClearcutterFactory
             ctx =>
             {
                 var controller = card.Controller ?? owner;
-                CreateBeauToken(controller, ResolvingGame.Zones(ctx, zoneService), ResolvingGame.Effects(ctx, effects));
+                CreateBeauToken(controller, ResolvingGame.Zones(ctx, zoneService));
                 return ValueTask.CompletedTask;
             });
 
@@ -208,40 +189,26 @@ public static class BonnyPallClearcutterFactory
     /// </summary>
     public static Creature CreateBeauToken(
         Player controller,
-        ZoneService? zoneService,
-        ContinuousEffectsService? effects)
+        ZoneService? zoneService)
     {
         ArgumentNullException.ThrowIfNull(controller);
 
-        // CR 111.4 — blue Ox token. Printed P/T is the CDA "*"; seed base 0/0
-        // (CR 208.2c — "*" treated as 0; the Layer 7a CDA overwrites on every
-        // Compute).
+        // CR 111.4 / 604.3 — blue Ox token whose own ability sets its size.
         var spec = new TokenFactory.TokenSpec(
             Name: BeauName,
             Power: 0,
             Toughness: 0,
             Subtypes: new[] { CardSubtype.Ox },
             Keywords: null,
-            Colors: new[] { ManaColor.Blue });
+            Colors: new[] { ManaColor.Blue },
+            DefinedPowerToughness: CharacteristicPowerToughness.Each(
+                ctx => ctx.PermanentsYouControl(CardType.Land).Count()));
 
         var token = TokenFactory.CreateOnBattlefield(spec, controller, zoneService);
 
         // CR 205.4 — Beau is a *legendary* token. TokenSpec carries no supertype
         // field, so add it directly (same assembly; AddSupertype is internal).
         token.AddSupertype(CardSupertype.Legendary);
-
-        // CR 604.3 / 613.7a — characteristic-defining P/T: power AND toughness
-        // each equal the number of lands the token's controller controls
-        // (CR 109.5 — "you" is the token's controller). Same wiring posture as
-        // Karn, Scion of Urza's Construct token.
-        if (effects != null)
-        {
-            token.ActiveEffects = effects;
-            effects.Register(new CdaPowerToughnessEffect(
-                token,
-                _ => CountControllerLands(controller),
-                _ => CountControllerLands(controller)));
-        }
 
         return token;
     }

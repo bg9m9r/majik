@@ -96,10 +96,10 @@ public static class ReaveSoulFactory
                         () =>
                         {
                             // CR 608.2b — resolution-time legality re-check.
-                            if (resolved is not Creature target) return;
+                            if (resolved is not Permanent target || !target.IsEffectivelyCreature()) return;
                             if (target.Zone != ZoneType.Battlefield) return;
                             // Power filter: must still be ≤ 3 at resolution.
-                            if (target.Power > 3) return;
+                            if (target.GetEffectivePower() > 3) return;
 
                             // CR 701.7 — Destroy. Indestructible (CR 702.12)
                             // and regeneration shields (CR 701.15) are

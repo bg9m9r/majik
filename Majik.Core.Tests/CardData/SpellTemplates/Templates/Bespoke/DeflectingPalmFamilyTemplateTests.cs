@@ -5,19 +5,21 @@ using Majik.Core.CardData.SpellTemplates.Templates.Bespoke;
 using Majik.Core.Effects;
 using Majik.Core.Players;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.SpellTemplates.Templates.Bespoke;
 
 public class DeflectingPalmFamilyTemplateTests
 {
-    private static SpellBindContext Ctx(string text) =>
+    private readonly TestGame _game = new(carol: new());
+    private SpellBindContext Ctx(string text) =>
         new(new CardEntity { Name = "X", OracleText = text },
-            new Player("A", 20), _ => _, null, null,
-            Replacements: new ReplacementBus());
+            _game.Alice, _ => _, null, null,
+            Replacements: _game.Services.Replacements);
 
-    private static SpellBindContext CtxWithoutBus(string text) =>
+    private SpellBindContext CtxWithoutBus(string text) =>
         new(new CardEntity { Name = "X", OracleText = text },
-            new Player("A", 20), _ => _, null, null);
+            _game.Alice, _ => _, null, null);
 
     [Fact]
     public void DeflectingPalm_Binds()
@@ -75,15 +77,15 @@ public class DeflectingPalmFamilyTemplateTests
     [Fact]
     public void Shield_PreventsDamageToBeneficiaryAndFiresRider()
     {
-        var caster = new Player("A", 20);
-        var bus = new ReplacementBus();
+        var caster = _game.Alice;
+        var bus = _game.Services.Replacements;
         var prevented = 0;
         var shield = new PreventNextDamageFromChosenSourceShield(
             caster,
             onPrevent: (amount, _) => prevented = amount);
         bus.Register(shield);
 
-        var result = bus.Apply(new DamageIntent(new Player("B", 20), 3, TargetPlayer: caster));
+        var result = bus.Apply(new DamageIntent(_game.Bob, 3, TargetPlayer: caster));
 
         result.Should().BeNull();
         prevented.Should().Be(3);
@@ -92,12 +94,12 @@ public class DeflectingPalmFamilyTemplateTests
     [Fact]
     public void Shield_DoesNotApplyToOtherTargets()
     {
-        var caster = new Player("A", 20);
-        var other = new Player("B", 20);
-        var bus = new ReplacementBus();
+        var caster = _game.Alice;
+        var other = _game.Bob;
+        var bus = _game.Services.Replacements;
         bus.Register(new PreventNextDamageFromChosenSourceShield(caster));
 
-        var result = bus.Apply(new DamageIntent(new Player("C", 20), 5, TargetPlayer: other));
+        var result = bus.Apply(new DamageIntent(_game.Carol, 5, TargetPlayer: other));
 
         result.Should().NotBeNull();
         result!.Amount.Should().Be(5);
@@ -106,15 +108,15 @@ public class DeflectingPalmFamilyTemplateTests
     [Fact]
     public void Shield_OneShot_FiresOnlyOnce()
     {
-        var caster = new Player("A", 20);
-        var bus = new ReplacementBus();
+        var caster = _game.Alice;
+        var bus = _game.Services.Replacements;
         var fires = 0;
         bus.Register(new PreventNextDamageFromChosenSourceShield(
             caster,
             onPrevent: (_, _) => fires++));
 
-        var first = bus.Apply(new DamageIntent(new Player("B", 20), 3, TargetPlayer: caster));
-        var second = bus.Apply(new DamageIntent(new Player("B", 20), 4, TargetPlayer: caster));
+        var first = bus.Apply(new DamageIntent(_game.Bob, 3, TargetPlayer: caster));
+        var second = bus.Apply(new DamageIntent(_game.Bob, 4, TargetPlayer: caster));
 
         first.Should().BeNull();
         second.Should().NotBeNull();

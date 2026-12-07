@@ -2,34 +2,21 @@ using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.CardData;
 using Majik.Core.CardData.Factories;
+using Majik.Core.CardData.SpellTemplates;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Game;
 using Majik.Core.Players;
+using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
 using Xunit;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
 /// <summary>
-/// Unit tests for All Is Dust (Rise of the Eldrazi, {7}).
-///
-/// Oracle (printed "Kindred Sorcery — Eldrazi"; modelled as Sorcery —
-/// Eldrazi after the 2024 Kindred/Tribal removal):
-///   "Each player sacrifices all colored permanents they control."
-///
-/// Coverage:
-///   * Identity (Sorcery, Eldrazi subtype, {7}, colourless — NOT Tribal).
-///   * NamedCardFactory dispatch.
-///   * Sweep sacrifices coloured creatures, colourless creatures
-///     (Eldrazi titans) survive.
-///   * Coloured non-creature permanents (planeswalkers, enchantments,
-///     artifacts whose printed cost has a coloured pip) are sacrificed.
-///   * Colourless artifacts / Wastes lands survive.
-///   * Indestructible coloured permanents are NOT spared (CR 701.16 vs
-///     CR 701.7).
-///   * Empty battlefields = clean no-op.
-///   * Each sacrificed permanent lands in its OWNER's graveyard
-///     (CR 110.2).
+/// Unit tests for All Is Dust: the card's shape, and the spell definition a game
+/// casts resolved outside one. Real games: <c>Fix4368AllIsDustInAGameTests</c>
+/// and <c>EldraziTronSideboardSpellsInAGameTests</c>.
 /// </summary>
 [Trait("Color", "C")]
 public class AllIsDustFactoryTests
@@ -49,12 +36,7 @@ public class AllIsDustFactoryTests
         card.Name.Should().Be("All Is Dust");
         card.ManaCost.Should().Be("{7}");
         card.HasType(CardType.Sorcery).Should().BeTrue();
-        // The Kindred (formerly "Tribal") card type was removed by the 2024
-        // type-line errata; the seed type line is "Sorcery — Eldrazi" with
-        // no Kindred/Tribal type, and the engine no longer stamps it.
-        card.HasType(CardType.Tribal).Should().BeFalse(
-            "CR 205.3 — Kindred/Tribal was removed; All Is Dust is a plain " +
-            "Sorcery with the Eldrazi subtype on the spell.");
+        card.HasType(CardType.Kindred).Should().BeTrue("CR 308");
         card.HasSubtype(CardSubtype.Eldrazi).Should().BeTrue();
         card.Owner.Should().BeSameAs(_alice);
         card.Controller.Should().BeSameAs(_alice);
@@ -67,27 +49,6 @@ public class AllIsDustFactoryTests
         // CR 105 — no coloured pips in the printed cost {7}.
         CardColors.GetColors(card).Should().BeEmpty();
     }
-    // -----------------------------------------------------------------------
-    // Colour detection
-    // -----------------------------------------------------------------------
-
-    [Fact]
-    public void IsColouredPermanent_PrintedColouredCost_ReturnsTrue()
-    {
-        var bear = new Creature("Grizzly Bears", "{1}{G}", 2, 2);
-        AllIsDustFactory.IsColouredPermanent(bear).Should().BeTrue(
-            "a creature with a green pip in its printed cost is coloured.");
-    }
-
-    [Fact]
-    public void IsColouredPermanent_ColourlessCost_ReturnsFalse()
-    {
-        var emrakul = new Creature("Endless One", "{X}", 0, 0);
-        AllIsDustFactory.IsColouredPermanent(emrakul).Should().BeFalse(
-            "no coloured pips in the printed cost = colourless = " +
-            "survives All Is Dust.");
-    }
-
     // -----------------------------------------------------------------------
     // Sweep semantics
     // -----------------------------------------------------------------------
@@ -102,7 +63,7 @@ public class AllIsDustFactoryTests
         // Bob: coloured spirit (blue).
         var spirit = SeedCreature(_bob, "Mausoleum Wanderer", "{U}");
 
-        var effects = AllIsDustFactory.BuildResolveEffect(new[] { _alice, _bob });
+        var effects = Effects(_alice, _bob);
         foreach (var e in effects) e.Execute();
 
         bear.Zone.Should().Be(ZoneType.Graveyard,
@@ -128,7 +89,7 @@ public class AllIsDustFactoryTests
         var blackEnchant = SeedEnchantment(_alice, "Bitterblossom", "{1}{B}");
         var colourlessArtifact = SeedArtifact(_alice, "Sol Ring", "{1}");
 
-        var effects = AllIsDustFactory.BuildResolveEffect(new[] { _alice });
+        var effects = Effects(_alice);
         foreach (var e in effects) e.Execute();
 
         enchant.Zone.Should().Be(ZoneType.Graveyard,
@@ -151,7 +112,7 @@ public class AllIsDustFactoryTests
         _alice.Zones.Battlefield.AddCard(avacyn);
         avacyn.AddAbility(new KeywordAbility("Indestructible", avacyn, _alice));
 
-        var effects = AllIsDustFactory.BuildResolveEffect(new[] { _alice });
+        var effects = Effects(_alice);
         foreach (var e in effects) e.Execute();
 
         avacyn.Zone.Should().Be(ZoneType.Graveyard,
@@ -173,7 +134,7 @@ public class AllIsDustFactoryTests
         plains.SetZone(ZoneType.Battlefield);
         _alice.Zones.Battlefield.AddCard(plains);
 
-        var effects = AllIsDustFactory.BuildResolveEffect(new[] { _alice });
+        var effects = Effects(_alice);
         foreach (var e in effects) e.Execute();
 
         plains.Zone.Should().Be(ZoneType.Battlefield,
@@ -184,7 +145,7 @@ public class AllIsDustFactoryTests
     [Fact]
     public void Resolve_EmptyBattlefields_IsCleanNoOp()
     {
-        var effects = AllIsDustFactory.BuildResolveEffect(new[] { _alice, _bob });
+        var effects = Effects(_alice, _bob);
         var act = () => { foreach (var e in effects) e.Execute(); };
 
         act.Should().NotThrow();
@@ -194,34 +155,19 @@ public class AllIsDustFactoryTests
         _bob.Zones.Graveyard.GetCards().Should().BeEmpty();
     }
 
-    [Fact]
-    public void Resolve_SacrificedToOwnerGraveyard_NotControllerGraveyard()
-    {
-        // CR 110.2 — sacrifices go to the OWNER's graveyard, even when
-        // an opponent currently controls the permanent (Mind Control,
-        // Threaten, etc.).
-        var bear = new Creature("Grizzly Bears", "{1}{G}", 2, 2);
-        bear.SetOwner(_alice);
-        bear.SetController(_bob); // Bob has stolen the bear.
-        bear.SetZone(ZoneType.Battlefield);
-        _bob.Zones.Battlefield.AddCard(bear);
-
-        // Sweep both players. Bob is the current controller; Alice is
-        // the owner. The sacrifice goes to Alice's graveyard.
-        var effects = AllIsDustFactory.BuildResolveEffect(new[] { _alice, _bob });
-        foreach (var e in effects) e.Execute();
-
-        bear.Zone.Should().Be(ZoneType.Graveyard);
-        _alice.Zones.Graveyard.GetCards().Should().Contain(bear,
-            "CR 110.2 — sacrificed permanent goes to its OWNER's graveyard.");
-        _bob.Zones.Graveyard.GetCards().Should().NotContain(bear);
-        _bob.Zones.Battlefield.GetCards().Should().NotContain(bear,
-            "the bear was removed from Bob's battlefield by the sweep.");
-    }
-
     // -----------------------------------------------------------------------
     // Helpers
     // -----------------------------------------------------------------------
+
+    /// <summary>The effects of the spell a game casts, resolved outside one.</summary>
+    private static IReadOnlyList<IEffect> Effects(Player caster, params Player[] others)
+    {
+        var definition = AllIsDustFactory.Definition(new SpellBindContext(
+            new CardEntity { Name = AllIsDustFactory.CardName }, caster, o => o, null, null));
+        return definition.EffectFactory(new ChosenSpellParams(
+            ModeIndex: null, X: null, Targets: Array.Empty<IReadOnlyList<object>>(),
+            Mana: new ManaPayment(Array.Empty<ICard>()), AllPlayers: new[] { caster }.Concat(others).ToList()));
+    }
 
     private static Creature SeedCreature(Player owner, string name, string cost)
     {

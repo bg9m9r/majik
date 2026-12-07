@@ -34,7 +34,7 @@ namespace Majik.Core.Costs;
 ///   step — same gap as <see cref="SacrificeTwoArtifactsCost"/> /
 ///   <see cref="SacrificeFilteredCost"/>.
 /// </summary>
-public sealed class SacrificeTwoFoodsCost : ICost, IBusAwareCost
+public sealed class SacrificeTwoFoodsCost : ICost, IBusAwareCost, ISacrificeChoiceCost
 {
     /// <summary>CR 701.16 — fixed count of Foods to sacrifice.</summary>
     public const int Count = 2;
@@ -80,8 +80,7 @@ public sealed class SacrificeTwoFoodsCost : ICost, IBusAwareCost
     {
         if (player == null) throw new ArgumentNullException(nameof(player));
 
-        var picks = Targets?.Where(p => IsEligible(p, player)).Take(Count).ToList()
-                    ?? EligibleFoods(player).Take(Count).ToList();
+        var picks = Picks(player);
 
         if (picks.Count < Count)
         {
@@ -97,14 +96,33 @@ public sealed class SacrificeTwoFoodsCost : ICost, IBusAwareCost
         Targets = picks;
     }
 
-    private static bool IsEligible(Permanent p, Player player) =>
-        p.Zone == ZoneType.Battlefield
-        && ReferenceEquals(p.Controller, player)
-        && p.HasType(CardType.Artifact)
-        && p.HasSubtype(CardSubtype.Food);
-
     private static IEnumerable<Permanent> EligibleFoods(Player player) =>
         SacrificeChoice.Controlled(player)
             .OfType<Permanent>()
             .Where(p => p.HasType(CardType.Artifact) && p.HasSubtype(CardSubtype.Food));
+
+    /// <summary>CR 601.2h / 602.2b — the player chooses which permanents the
+    /// cost sacrifices (asked through the shared sacrifice choice, with Cancel).</summary>
+    int ISacrificeChoiceCost.SacrificeCount => Count;
+
+    /// <summary>CR 701.21a — the permanents of the kind the player controls, least valuable first.</summary>
+    public IReadOnlyList<Permanent> EligiblePermanents(Player player) =>
+        player == null ? Array.Empty<Permanent>() : SacrificeChoice.Eligible(player, p => p.HasType(CardType.Artifact) && p.HasSubtype(CardSubtype.Food));
+
+    /// <summary>Stamp the player's choice (CR 601.2h).</summary>
+    public void ChoosePermanents(IReadOnlyList<Permanent> chosen) =>
+        Targets = chosen is { Count: > 0 } ? chosen.ToList() : null;
+
+    /// <summary>The chosen permanents while they are still a legal payment
+    /// (CR 400.7); otherwise (nothing asked: a test or an engine-made
+    /// activation) the least valuable eligible ones.</summary>
+    private List<Permanent> Picks(Player player)
+    {
+        var eligible = EligiblePermanents(player);
+        return Targets is { } chosen && chosen.Count == Count
+               && chosen.Distinct(ReferenceEqualityComparer.Instance).Count() == Count
+               && chosen.All(c => eligible.Contains(c))
+            ? chosen.ToList()
+            : eligible.Take(Count).ToList();
+    }
 }

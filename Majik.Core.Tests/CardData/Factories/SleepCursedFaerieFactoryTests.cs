@@ -5,6 +5,7 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Counters;
 using Majik.Core.Players;
 using Majik.Core.Zones;
+using Majik.Core.Tests.Helpers;
 using Xunit;
 using Creature = Majik.Core.Cards.Creature;
 
@@ -76,12 +77,9 @@ public class SleepCursedFaerieFactoryTests
     [Fact]
     public void Etb_TapsSelf_AndPutsThreeStunCounters()
     {
-        var faerie = OnBattlefield(SleepCursedFaerieFactory.Create(_alice), _alice);
-        faerie.IsTapped.Should().BeFalse("entry tap is applied by the ETB effect, not at construction.");
+        var faerie = EntersWithCountersHarness.Enter(SleepCursedFaerieFactory.Create(_alice));
 
-        var etb = faerie.Abilities.OfType<TriggeredAbility>().Single();
-        foreach (var e in etb.Effects) e.Execute();
-
+        faerie.Abilities.OfType<TriggeredAbility>().Should().BeEmpty("#4050: it enters tapped with them; no trigger");
         faerie.IsTapped.Should().BeTrue("CR 701.20 — it enters tapped.");
         faerie.Counters.Count(CounterType.Stun).Should().Be(3,
             "CR 122.1g — it enters with three stun counters.");
@@ -103,11 +101,8 @@ public class SleepCursedFaerieFactoryTests
     [Fact]
     public void UntapAbility_WhileStunned_RemovesOneStunCounterInsteadOfUntapping()
     {
-        var faerie = OnBattlefield(SleepCursedFaerieFactory.Create(_alice), _alice);
-
-        // Simulate the entry state: tapped with three stun counters.
-        var etb = faerie.Abilities.OfType<TriggeredAbility>().Single();
-        foreach (var e in etb.Effects) e.Execute();
+        // The entry state: tapped with three stun counters (CR 614.1c).
+        var faerie = EntersWithCountersHarness.Enter(SleepCursedFaerieFactory.Create(_alice));
 
         var ability = faerie.Abilities.OfType<ActivatedAbility>().Single();
 

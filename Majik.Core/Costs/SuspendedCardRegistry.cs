@@ -39,7 +39,7 @@ public sealed class SuspendedCardRegistry
             Card = card;
             Owner = owner;
             Counters = new CounterCollection();
-            if (counters > 0) Counters.Add(CounterType.Time, counters);
+            if (counters > 0) Majik.Core.Services.CountersService.AddToExiledCard(Counters, CounterType.Time, counters);
             OnReady = onReady;
         }
     }
@@ -155,7 +155,7 @@ public sealed class SuspendedCardRegistry
             // case.)
             if (before == 0) continue;
 
-            entry.Counters.Remove(CounterType.Time, 1);
+            Majik.Core.Services.CountersService.RemoveFromExiledCard(entry.Counters, CounterType.Time, 1);
             if (entry.Counters.Count(CounterType.Time) == 0)
             {
                 _entries.Remove(entry);

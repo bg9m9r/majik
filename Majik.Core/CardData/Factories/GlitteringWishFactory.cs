@@ -52,14 +52,14 @@ public static class GlitteringWishFactory
     /// the game's own subsystems and players from the cast context.
     /// </summary>
     public static SpellDefinition Definition(Majik.Core.CardData.SpellTemplates.SpellBindContext ctx) =>
-        BuildDefinition(ctx.Caster);
+        BuildDefinition(ctx.Caster, ctx.Card);
 
     /// <summary>
     /// Build the <see cref="SpellDefinition"/> for Glittering Wish. No
     /// target requests — the wish-tutor resolves via the caster's
     /// wishboard pile (CR 408).
     /// </summary>
-    public static SpellDefinition BuildDefinition(Player caster)
+    public static SpellDefinition BuildDefinition(Player caster, ICard? card = null)
     {
         ArgumentNullException.ThrowIfNull(caster);
 
@@ -72,8 +72,11 @@ public static class GlitteringWishFactory
                 new WishTutorEffect(
                     predicate: WishTutorEffect.Predicates.MulticoloredCard,
                     pileLabel: "a multicolored card you own from outside the game",
-                    intent: BotIntent.Tutor)
+                    intent: BotIntent.Tutor,
+                    reveals: true)
                     .AsEffect(caster),
+                // "Exile Glittering Wish."
+                WishTutorEffect.ExileThisSpell(card),
             });
     }
 }

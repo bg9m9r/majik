@@ -20,19 +20,13 @@ namespace Majik.Core.CardData.SpellTemplates.Templates.Bespoke;
 /// - Bespoke template — matches the canonical oracle fragment.
 /// - Sequential resolution: draw three first, then return two from hand to
 ///   the top of the caster's library.
-/// - Deterministic v1 picker: the two cards put back are the last two cards
-///   added to the hand (i.e. the bottom-most two by add order). Order on the
-///   library is then [secondReturned, firstReturned, ...] — the second
-///   returned card is on top.
+/// - The caster picks the two cards and their order (CR 608.2d); with no
+///   agent, the two newest cards in hand go back, the newest on top.
 /// - Graceful degradation: empty library produces a partial / no draw and
 ///   then puts back whatever cards exist (up to 2 from hand). Hand with
 ///   fewer than 2 cards after drawing returns however many are available.
 ///
 /// ## Deferred (v1 gaps)
-/// - <b>Real player choice</b>: the "in any order" decision is fixed by
-///   index. The agent-prompt system needs a "choose-and-order-N" decision
-///   shape before this can defer to the caster. Same gap as
-///   <see cref="ExpressiveIterationTemplate"/>.
 /// - <b>SBA on empty library</b>: the per-card draw loop short-circuits on
 ///   empty library; loss-from-empty-draw state-based action is the engine's
 ///   responsibility (CR 704.5b). Acceptable because vanilla DrawCards
@@ -61,38 +55,38 @@ public sealed class BrainstormTemplate : ISpellTemplate
     private static SpellDefinition BuildSpell(Player caster) => new(
         Modes: Array.Empty<string>(), HasVariableX: false,
         TargetRequests: Array.Empty<TargetRequest>(),
-        EffectFactory: _ => new IEffect[] { new Effect("Brainstorm", () =>
+        EffectFactory: _ => new IEffect[] { new Effect("Brainstorm", async rc =>
         {
-            // 1) Draw three cards. Library may have fewer; per-card guard
-            //    mirrors LibrarySpellFactory.DrawCards_.
+            // 1) Draw three cards.
             for (var i = 0; i < 3; i++)
             {
                 var top = caster.Zones.Library.GetCards().FirstOrDefault();
-                if (top == null) break;
+                if (top == null)
+                {
+                    caster.MarkTriedToDrawFromEmptyLibrary();
+                    break;
+                }
                 Fx.CompleteDraw(caster, top);
             }
 
-            // 2) Put two cards from hand on top of library "in any order".
-            //    v1 picks the last two cards in the hand by add order
-            //    (deterministic; real player choice deferred per xmldoc).
-            //
-            //    Library "top" in this engine = first element of GetCards()
-            //    (see LibrarySpellFactory.DrawCards_). Zone.InsertCardAt(0)
-            //    puts a card at the top while preserving the rest of the
-            //    library's order. Inserting toReturn[0] first, then
-            //    toReturn[1], leaves toReturn[1] on top (index 0) and
-            //    toReturn[0] just beneath it (index 1).
+            // 2) The caster picks two cards from hand and their order, the
+            //    first picked ending up on top.
             var hand = caster.Zones.Hand.GetCards().ToList();
             var returnCount = Math.Min(2, hand.Count);
             if (returnCount == 0) return;
 
-            // Pick the last `returnCount` hand cards as the ones to return.
-            var toReturn = hand.Skip(hand.Count - returnCount).ToList();
+            IReadOnlyList<ICard> ordered = rc.AgentFor(caster) is { } agent
+                ? await agent.ChooseAndOrderFromHandAsync(caster, hand, returnCount, BotIntent.LibraryReorder)
+                    .ConfigureAwait(false)
+                : Array.Empty<ICard>();
+            // With no agent to ask: the two newest cards, the newest on top.
+            if (ordered.Count < returnCount) ordered = hand.Skip(hand.Count - returnCount).Reverse().ToList();
 
-            foreach (var c in toReturn)
+            // Library top is index 0 (see LibrarySpellFactory.DrawCards_).
+            for (var i = ordered.Count - 1; i >= 0; i--)
             {
-                caster.Zones.Hand.RemoveCard(c);
-                caster.Zones.Library.InsertCardAt(0, c);
+                caster.Zones.Hand.RemoveCard(ordered[i]);
+                caster.Zones.Library.InsertCardAt(0, ordered[i]);
             }
         }) });
 }

@@ -170,6 +170,7 @@ public partial class FactorySpellsInAGameTests
         {
             Hand = ["Goryo's Vengeance", "Lightning Bolt", "Unearth"], Graveyard = ["Thalia, Guardian of Thraben"],
             Lands = [CardSubtype.Swamp, CardSubtype.Swamp, CardSubtype.Swamp, CardSubtype.Swamp, CardSubtype.Mountain, CardSubtype.Mountain], // Thalia taxes the Bolt and Unearth
+            AutoPay = true, // each spell taps only what it costs: surplus empties with the step (CR 500.4)
         };
         var t = Build(alice, new Seat());
         var thalia = t.Find(t.Alice, "Thalia, Guardian of Thraben", ZoneType.Graveyard)!;

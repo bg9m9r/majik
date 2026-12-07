@@ -41,6 +41,10 @@ public static class LavaCoilFactory
         return card;
     }
 
+    /// <summary>The live game's cast (#3979): the card's own definition, so its replacement rider is registered on the casting game's bus (before this the cast bound a generic template, which has no rider).</summary>
+    public static SpellDefinition Definition(Majik.Core.CardData.SpellTemplates.SpellBindContext ctx) =>
+        BuildSpellDefinition(ctx.Resolver, ctx.Replacements);
+
     /// <summary>
     /// Build the resolve <see cref="SpellDefinition"/>: deal 4 to the target
     /// creature; if <paramref name="replacements"/> is supplied, redirect that

@@ -241,7 +241,6 @@ public static class LupinflowerVillageFactory
         foreach (var c in remainder)
         {
             lib.AddCard(c);
-            c.SetZone(ZoneType.Library);
         }
     }
 }

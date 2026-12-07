@@ -167,7 +167,6 @@ public static class LembasFactory
                     // Raw zone manipulation — shape-only path.
                     dest.Zones.Graveyard.RemoveCard(card);
                     dest.Zones.Library.AddCard(card);
-                    card.SetZone(ZoneType.Library);
                 }
 
                 // CR 701.20 — shuffle the owner's library after the card lands.

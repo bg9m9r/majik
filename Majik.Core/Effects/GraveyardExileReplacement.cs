@@ -88,8 +88,10 @@ public sealed record GraveyardExileClause(string Object, GraveyardScope Scope, F
 /// this way never dies, so "dies" abilities do not trigger (CR 700.4).
 /// The graveyard an object would go to is its owner's (CR 404.2).
 /// </summary>
-public sealed class GraveyardExileReplacement(Permanent source, GraveyardExileClause clause) : IReplacementEffect<ZoneMoveIntent>
+public sealed class GraveyardExileReplacement(Permanent source, GraveyardExileClause clause) : IReplacementEffect<ZoneMoveIntent>, IReplacementSource
 {
+    Majik.Core.Cards.ICard? IReplacementSource.Source => Source;
+
     public Permanent Source { get; } = source;
     public GraveyardExileClause Clause { get; } = clause;
 

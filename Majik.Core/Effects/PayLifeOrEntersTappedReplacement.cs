@@ -82,9 +82,10 @@ public sealed class PayLifeOrEntersTappedReplacement : IReplacementEffect<ZoneMo
 
         if (!pay) return intent with { EntersTapped = true };
 
-        // CR 118.8 / 119.4 — the life is paid; publish the payment.
-        controller.LoseLife(_life);
-        EventBusRegistry.Get(controller)?.Publish(new LifePaidEvent(controller, _life, wasCost: true));
-        return intent with { EntersTapped = false };
+        // CR 118.8 / 119.4 — the life is paid.
+        Majik.Core.Primitives.Fx.PayLife(controller, _life);
+        // Paying only avoids this land's own "enters tapped": an effect that
+        // puts it onto the battlefield tapped, or another replacement, stands.
+        return intent;
     }
 }

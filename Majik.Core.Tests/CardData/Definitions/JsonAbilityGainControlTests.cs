@@ -2,6 +2,7 @@ using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
+using Majik.Core.Cards.Types;
 using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Game;
@@ -9,6 +10,7 @@ using Majik.Core.Players;
 using Majik.Core.StateMachine;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.Definitions;
 
@@ -32,20 +34,17 @@ namespace Majik.Core.Tests.CardData.Definitions;
 /// </summary>
 public class JsonAbilityGainControlTests
 {
-    private readonly EventBus _bus = new();
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private IEventBus _bus => _game.Services.EventBus;
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     private GameContext NewContext() =>
-        new(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain,
-            new Majik.Core.Stack.Stack(_bus));
+        _game.Context(_alice);
 
-    private static T OnBattlefield<T>(T permanent, Player owner) where T : Permanent
+    private T OnBattlefield<T>(T permanent, Player owner) where T : Permanent
     {
-        permanent.SetOwner(owner);
-        permanent.SetController(owner);
-        owner.Zones.Battlefield.AddCard(permanent);
-        permanent.SetZone(ZoneType.Battlefield);
+        _game.Place(owner, permanent);
         return permanent;
     }
 
@@ -86,7 +85,7 @@ public class JsonAbilityGainControlTests
         };
 
         var card = CardDefinitionFactory.Build(
-            def, _alice, replacements: null, continuous: continuous);
+            def, _alice, _game.Services.Replacements, continuous);
         return card.Abilities.OfType<TriggeredAbility>().Single();
     }
 
@@ -101,7 +100,7 @@ public class JsonAbilityGainControlTests
     [Fact]
     public void EtbGainControl_DeclaresSinglePermanentTargetRequest()
     {
-        var continuous = new ContinuousEffectsService(_bus);
+        var continuous = _game.Services.Effects;
         var ability = BuildConscripts(continuous);
 
         ability.TargetRequests.Should().HaveCount(1);
@@ -112,12 +111,11 @@ public class JsonAbilityGainControlTests
     [Fact]
     public async Task EtbGainControl_StealsChosenPermanent_UntapsAndGrantsHaste()
     {
-        var continuous = new ContinuousEffectsService(_bus);
+        var continuous = _game.Services.Effects;
         var ability = BuildConscripts(continuous);
 
         // Bob's tapped, summoning-sick creature.
         var bear = OnBattlefield(new Creature("Grizzly Bears", "{1}{G}", 2, 2), _bob);
-        bear.ActiveEffects = continuous;
         bear.Tap();
 
         await ResolveWith(ability, bear);
@@ -132,11 +130,10 @@ public class JsonAbilityGainControlTests
     [Fact]
     public async Task EtbGainControl_RevertsToOwner_AtEndOfTurnCleanup()
     {
-        var continuous = new ContinuousEffectsService(_bus);
+        var continuous = _game.Services.Effects;
         var ability = BuildConscripts(continuous);
 
         var bear = OnBattlefield(new Creature("Grizzly Bears", "{1}{G}", 2, 2), _bob);
-        bear.ActiveEffects = continuous;
 
         await ResolveWith(ability, bear);
         bear.Controller.Should().BeSameAs(_alice);
@@ -155,7 +152,7 @@ public class JsonAbilityGainControlTests
         // Zealous Conscripts targets any PERMANENT — an artifact is a legal
         // target. Control swaps; the haste/untap rider only matters for
         // creatures but must not throw on a non-creature.
-        var continuous = new ContinuousEffectsService(_bus);
+        var continuous = _game.Services.Effects;
         var ability = BuildConscripts(continuous);
 
         var rock = OnBattlefield(new Artifact("Mind Stone", "{2}"), _bob);
@@ -173,9 +170,8 @@ public class JsonAbilityGainControlTests
     {
         // Drive the real [CardName] factory through its effects-aware overload
         // (the prod instance-swap path) and assert the ETB steal works.
-        var continuous = new ContinuousEffectsService(_bus);
-        var conscripts = Majik.Core.CardData.Factories.ZealousConscriptsFactory
-            .Create(_alice, continuous);
+        var continuous = _game.Services.Effects;
+        var conscripts = (Creature)_game.Place(_alice, "Zealous Conscripts");
 
         conscripts.Name.Should().Be("Zealous Conscripts");
         conscripts.Power.Should().Be(3);
@@ -185,7 +181,6 @@ public class JsonAbilityGainControlTests
         ability.TargetRequests.Should().HaveCount(1);
 
         var bear = OnBattlefield(new Creature("Grizzly Bears", "{1}{G}", 2, 2), _bob);
-        bear.ActiveEffects = continuous;
         bear.Tap();
 
         await ResolveWith(ability, bear);
@@ -204,6 +199,7 @@ public class JsonAbilityGainControlTests
     public void ZealousConscripts_Factory_PureShape_NoServiceNoThrow()
     {
         // The single-arg overload (no service) must still build a valid card.
+        // The subject is the overload that is given no service.
         var conscripts = Majik.Core.CardData.Factories.ZealousConscriptsFactory.Create(_alice);
         conscripts.Should().NotBeNull();
         conscripts.Abilities.OfType<TriggeredAbility>().Should().ContainSingle();
@@ -212,16 +208,14 @@ public class JsonAbilityGainControlTests
     [Fact]
     public async Task EtbGainControl_IllegalTarget_FizzlesCleanly()
     {
-        var continuous = new ContinuousEffectsService(_bus);
+        var continuous = _game.Services.Effects;
         var ability = BuildConscripts(continuous);
 
         // Already in the graveyard — illegal at resolution (CR 608.2b).
         var bear = new Creature("Grizzly Bears", "{1}{G}", 2, 2);
         bear.SetOwner(_bob);
         bear.SetController(_bob);
-        bear.ActiveEffects = continuous;
-        bear.SetZone(ZoneType.Graveyard);
-        _bob.Zones.Graveyard.AddCard(bear);
+        _game.Place(_bob, bear, ZoneType.Graveyard);
 
         await ResolveWith(ability, bear);
 

@@ -224,7 +224,7 @@ public class FrostboilSnarlFactoryTests : IDisposable
     [Fact]
     public void FrostboilSnarl_Create_ThrowsOnNullOwner()
     {
-        var act = () => FrostboilSnarlFactory.Create(null!);
+        var act = () => FrostboilSnarlFactory.Create((Player)null!);
         act.Should().Throw<ArgumentNullException>();
     }
 

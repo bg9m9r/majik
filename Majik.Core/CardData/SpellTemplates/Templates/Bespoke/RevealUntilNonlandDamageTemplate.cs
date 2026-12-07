@@ -8,6 +8,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.SpellTemplates.Templates.Bespoke;
 
@@ -49,7 +50,7 @@ public sealed class RevealUntilNonlandDamageTemplate : ISpellTemplate
 
     private static SpellDefinition CalibratedBlastSpell(Player caster, Func<object, object> resolver) => new(
         Modes: Array.Empty<string>(), HasVariableX: false,
-        TargetRequests: new[] { new TargetRequest("any target", 1, 1, Array.Empty<object>()) },
+        TargetRequests: new[] { TargetRequest.For(TargetSpec.AnyTarget()) },
         EffectFactory: p =>
         {
             var target = resolver(p.Targets[0][0]);
@@ -76,7 +77,6 @@ public sealed class RevealUntilNonlandDamageTemplate : ISpellTemplate
                 {
                     caster.Zones.Library.RemoveCard(card);
                     caster.Zones.Library.AddCard(card);
-                    card.SetZone(ZoneType.Library);
                 }
 
                 if (trigger == null) return;

@@ -1,4 +1,5 @@
 using Majik.Core.Abilities;
+using Majik.Core.Players.Agents;
 using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
@@ -178,7 +179,7 @@ public static class MyrBattlesphereFactory
                 // Pay the cost: tap the chosen Myr (CR 701.21).
                 foreach (var myr in untappedMyr)
                 {
-                    Fx.Tap(myr);
+                    Fx.Tap(myr, controller, asCost: true);
                 }
 
                 // "this creature gets +X/+0 until end of turn" (CR 613.1g;
@@ -210,7 +211,8 @@ public static class MyrBattlesphereFactory
                     return true;
                 }),
             effects: new IEffect[] { attackEffect },
-            activeZones: new[] { ZoneType.Battlefield });
+            activeZones: new[] { ZoneType.Battlefield },
+            optionalPrompt: new OptionalTriggerPrompt("Myr Battlesphere: tap untapped Myr you control?", BotIntent.None));
 
         card.AddAbility(attackTrigger);
         triggers?.RegisterTriggeredAbility(attackTrigger);

@@ -224,7 +224,7 @@ public class NecroblossomSnarlFactoryTests : IDisposable
     [Fact]
     public void NecroblossomSnarl_Create_ThrowsOnNullOwner()
     {
-        var act = () => NecroblossomSnarlFactory.Create(null!);
+        var act = () => NecroblossomSnarlFactory.Create((Player)null!);
         act.Should().Throw<ArgumentNullException>();
     }
 

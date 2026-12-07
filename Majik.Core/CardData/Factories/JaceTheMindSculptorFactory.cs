@@ -1,3 +1,4 @@
+using Majik.Core.Events;
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
@@ -117,7 +118,7 @@ public static class JaceTheMindSculptorFactory
     /// null — the -1 clause no-ops.</param>
     public static Planeswalker Create(
         Player owner,
-        Func<IReadOnlyList<Player>>? targetPlayerResolver,
+        Func<Player?>? targetPlayerResolver,
         Func<IReadOnlyList<Creature>>? targetCreatureResolver)
     {
         ArgumentNullException.ThrowIfNull(owner);
@@ -160,18 +161,19 @@ public static class JaceTheMindSculptorFactory
                     var target = (rc.ChosenTargets.Count > 0 && rc.ChosenTargets[0].Count > 0
                         ? rc.ChosenTargets[0][0] as Player
                         : null)
-                        ?? targetPlayerResolver?.Invoke()?.FirstOrDefault();
+                        ?? targetPlayerResolver?.Invoke();
                     if (target == null) return default;
                     var top = target.Zones.Library.GetCards().FirstOrDefault();
                     if (top == null) return default;
-                    // "Look at the top card" is a PRIVATE peek (CR 701.15) —
-                    // only the activating player sees it — so no CardRevealedEvent
-                    // is published (that public-reveal surface is reserved for
-                    // "you may reveal" abilities, CR 701.16). "May put on bottom"
+                    // "Look at the top card" is a PRIVATE look (CR 401.7): only
+                    // the activating player sees it, so the CardRevealedEvent
+                    // names them as its sole viewer (a public reveal, CR 701.20,
+                    // would show it to all; #4391). "May put on bottom"
                     // — auto-accept the move. CR 400.7 — route the Library→Library
                     // bottom hop through the registered ZoneService so a
                     // CardMovedEvent publishes (the movement-provenance fix);
                     // raw-zone fallback when no service is registered.
+                    LookAt.TopOfLibrary(ResolvingGame.EventBus(rc, null), jace.Controller ?? owner, target, "Jace, the Mind Sculptor");
                     BottomHop(target, top);
                     return default;
                 }),
@@ -205,7 +207,6 @@ public static class JaceTheMindSculptorFactory
             {
                 controller.Zones.Hand.RemoveCard(c);
                 controller.Zones.Library.InsertCardAt(0, c);
-                c.SetZone(ZoneType.Library);
             }
         }));
 
@@ -227,7 +228,7 @@ public static class JaceTheMindSculptorFactory
             Intent: BotIntent.Removal,
             CandidateGatherer: gameCtx => gameCtx.AllPlayers
                 .SelectMany(p => p.Zones.Battlefield.GetCards())
-                .OfType<Creature>()
+                .Creatures()
                 .Cast<object>()
                 .ToList());
 
@@ -280,7 +281,7 @@ public static class JaceTheMindSculptorFactory
                     var target = (rc.ChosenTargets.Count > 0 && rc.ChosenTargets[0].Count > 0
                         ? rc.ChosenTargets[0][0] as Player
                         : null)
-                        ?? targetPlayerResolver?.Invoke()?.FirstOrDefault();
+                        ?? targetPlayerResolver?.Invoke();
                     if (target == null) return default;
 
                     // 1. Bulk move library → exile. Snapshot first (GetCards
@@ -359,6 +360,5 @@ public static class JaceTheMindSculptorFactory
         }
         player.Zones.Library.RemoveCard(top);
         player.Zones.Library.AddCard(top); // AddCard appends → bottom.
-        top.SetZone(ZoneType.Library);
     }
 }

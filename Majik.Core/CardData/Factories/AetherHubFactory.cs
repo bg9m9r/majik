@@ -3,6 +3,7 @@ using Majik.Core.Cards;
 using Majik.Core.Counters;
 using Majik.Core.Events;
 using Majik.Core.Players;
+using Majik.Core.Services;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 
@@ -112,7 +113,7 @@ public static class AetherHubFactory
             {
                 var controller = land.Controller ?? owner;
                 controller.GainEnergy(1);
-                land.Counters.Add(CounterType.Energy);
+                CountersService.Add(land, CounterType.Energy);
             });
 
         var etbTrigger = new TriggeredAbility(
@@ -139,8 +140,8 @@ public static class AetherHubFactory
         //   carries:
         //     - canActivateCheck: untapped AND controller has ≥1 energy
         //       (CR 119.4 — you can't pay a resource you don't have)
-        //     - additionalCostPayer: spend one energy
-        //       (Player.PayEnergy(1)) after the tap pays {T}
+        //     - ManaAbilityCosts.PayEnergy(1): the ability spends one
+        //       energy before it taps
         //   The mana picker chooses whichever colour is needed when
         //   paying spell costs.
         // ----------------------------------------------------------------
@@ -157,7 +158,7 @@ public static class AetherHubFactory
                     var controller = land.Controller ?? owner;
                     return controller.EnergyCounters >= 1;
                 },
-                additionalCostPayer: ManaAbilityCosts.Other("Pays {E}", controller => controller.PayEnergy(1))));
+                additionalCostPayer: ManaAbilityCosts.PayEnergy(1)));
         }
 
         return land;

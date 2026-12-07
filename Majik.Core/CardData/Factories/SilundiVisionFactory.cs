@@ -221,7 +221,6 @@ public static class SilundiVisionFactory
         foreach (var c in remainder)
         {
             lib.AddCard(c);
-            c.SetZone(ZoneType.Library);
         }
     }
 }

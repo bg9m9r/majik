@@ -189,9 +189,9 @@ public sealed class CardDefTriggeredAbility : CardDefAbility
     /// <summary>
     /// CR 603.4 — the <b>free</b> optional "you may [effect]" rider on the WHOLE
     /// ability (no payment, just a yes/no choice). When <c>true</c>, the
-    /// materialized effect array is wrapped in a single gating effect
-    /// (<see cref="FreeOptionalRider"/>) that prompts the controller's agent
-    /// yes/no and only then runs the gated effects. The cost-free sibling of
+    /// triggered ability carries an <see cref="OptionalTriggerPrompt"/>: the
+    /// one asking site in <see cref="TriggeredAbility"/> asks its controller
+    /// as it resolves (#4141), and a no runs nothing. The cost-free sibling of
     /// <see cref="OptionalManaCost"/>; the two are mutually exclusive. Mortician
     /// Beetle is the canonical case.
     /// </summary>
@@ -224,17 +224,19 @@ public sealed class CardDefTriggeredAbility : CardDefAbility
         // (CR 603.3d), independent of the later payment.
         var resolveEffects = OptionalManaCost is { } cost
             ? new IEffect[] { OptionalManaRider.Wrap(card, controller, cost, effects) }
-            : FreeOptional
-                // CR 603.4 — the free "you may …" yes/no gate (no payment).
-                ? new IEffect[] { FreeOptionalRider.Wrap(card, controller, effects) }
-                : effects;
+            : effects;
+        // CR 603.5 — the free "you may …" (no payment) is asked by the trigger
+        // itself as it resolves (#4141).
         return new TriggeredAbility(
             source: card,
             controller: controller,
             condition: condition,
             effects: resolveEffects,
             targetRequests: requests,
-            activeZones: ActiveZones);
+            activeZones: ActiveZones,
+            optionalPrompt: FreeOptional
+                ? Majik.Core.CardData.OptionalTriggerBinder.PromptForCard(card.Name)
+                : null);
     }
 }
 

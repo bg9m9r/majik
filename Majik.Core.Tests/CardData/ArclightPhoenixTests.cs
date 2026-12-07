@@ -11,6 +11,7 @@ using Majik.Core.Players;
 using Majik.Core.StateMachine;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -31,7 +32,8 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class ArclightPhoenixTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     private static Majik.Core.Spells.Spell NewInstantSpell(Player controller, string name = "Bolt")
     {
@@ -52,16 +54,15 @@ public class ArclightPhoenixTests
         return new Majik.Core.Spells.Spell(creature, controller);
     }
 
-    private static void MoveToGraveyard(Creature phoenix, Player owner)
+    private void MoveToGraveyard(Creature phoenix, Player owner)
     {
-        owner.Zones.Graveyard.AddCard(phoenix);
-        phoenix.SetZone(ZoneType.Graveyard);
+        _game.Place(owner, phoenix, ZoneType.Graveyard);
     }
 
     [Fact]
     public void ArclightPhoenix_Identity_Phoenix_3_2_AtCost3R_WithFlyingAndHaste()
     {
-        var phoenix = ArclightPhoenixFactory.Create(_alice);
+        var phoenix = (Creature)_game.Game.CreateCard(_alice, "Arclight Phoenix");
 
         phoenix.Name.Should().Be("Arclight Phoenix");
         phoenix.ManaCost.Should().Be("{3}{R}");
@@ -92,11 +93,11 @@ public class ArclightPhoenixTests
     [Fact]
     public void ThreeInstantSpellsThenBeginCombat_PhoenixInGraveyard_ReturnsToBattlefield()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
 
-        var phoenix = ArclightPhoenixFactory.Create(_alice, bus, triggers);
+        var phoenix = (Creature)_game.Game.CreateCard(_alice, "Arclight Phoenix");
         MoveToGraveyard(phoenix, _alice);
 
         // Three instant casts by Alice.
@@ -120,11 +121,11 @@ public class ArclightPhoenixTests
     [Fact]
     public void TwoInstantSpellsThenBeginCombat_PhoenixStaysInGraveyard()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
 
-        var phoenix = ArclightPhoenixFactory.Create(_alice, bus, triggers);
+        var phoenix = (Creature)_game.Game.CreateCard(_alice, "Arclight Phoenix");
         MoveToGraveyard(phoenix, _alice);
 
         bus.Publish(new SpellCastEvent(NewInstantSpell(_alice, "S1")));
@@ -148,14 +149,13 @@ public class ArclightPhoenixTests
     [Fact]
     public void PhoenixOnBattlefield_TriggerFromGraveyardScope_DoesNotFire()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
 
-        var phoenix = ArclightPhoenixFactory.Create(_alice, bus, triggers);
+        var phoenix = (Creature)_game.Game.CreateCard(_alice, "Arclight Phoenix");
         // Phoenix is on the battlefield, NOT in the graveyard.
-        _alice.Zones.Battlefield.AddCard(phoenix);
-        phoenix.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, phoenix);
 
         bus.Publish(new SpellCastEvent(NewInstantSpell(_alice, "S1")));
         bus.Publish(new SpellCastEvent(NewInstantSpell(_alice, "S2")));
@@ -180,12 +180,12 @@ public class ArclightPhoenixTests
     [Fact]
     public void OpponentInstantCasts_DoNotCountTowardThree()
     {
-        var bob = new Player("Bob", 20);
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bob = _game.Bob;
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
 
-        var phoenix = ArclightPhoenixFactory.Create(_alice, bus, triggers);
+        var phoenix = (Creature)_game.Game.CreateCard(_alice, "Arclight Phoenix");
         MoveToGraveyard(phoenix, _alice);
 
         // Bob casts 3 instants — must not count.
@@ -209,11 +209,11 @@ public class ArclightPhoenixTests
     [Fact]
     public void CreatureSpellsDoNotCount_OnlyInstantsAndSorceriesQualify()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
 
-        var phoenix = ArclightPhoenixFactory.Create(_alice, bus, triggers);
+        var phoenix = (Creature)_game.Game.CreateCard(_alice, "Arclight Phoenix");
         MoveToGraveyard(phoenix, _alice);
 
         // 2 instants + 1 creature spell — only 2 qualify.
@@ -246,11 +246,11 @@ public class ArclightPhoenixTests
     [Fact]
     public void TurnBoundary_ResetsCount_NextTurnNeedsFreshThreeCasts()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
 
-        var phoenix = ArclightPhoenixFactory.Create(_alice, bus, triggers);
+        var phoenix = (Creature)_game.Game.CreateCard(_alice, "Arclight Phoenix");
         MoveToGraveyard(phoenix, _alice);
 
         // Turn 1 — cast 3 instants but no begin-combat fires (we don't pump

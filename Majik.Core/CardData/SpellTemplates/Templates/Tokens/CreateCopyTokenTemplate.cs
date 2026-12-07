@@ -5,6 +5,7 @@ using Majik.Core.CardData.SpellTemplates;
 using Majik.Core.Game;
 using Majik.Core.Players.Agents;
 using Majik.Core.Tokens;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.SpellTemplates.Templates.Tokens;
 
@@ -52,7 +53,7 @@ public sealed class CreateCopyTokenTemplate : ISpellTemplate
         return new SpellDefinition(
             Modes: Array.Empty<string>(),
             HasVariableX: false,
-            TargetRequests: new[] { new TargetRequest("target creature", 1, 1, Array.Empty<object>()) },
+            TargetRequests: new[] { TargetRequest.For(TargetSpec.Creature()) },
             EffectFactory: p =>
             {
                 var target = resolver(p.Targets[0][0]);
@@ -69,9 +70,11 @@ public sealed class CreateCopyTokenTemplate : ISpellTemplate
                     var colours = CardColors.GetColors(src).ToList();
                     var spec = new TokenFactory.TokenSpec(
                         Name: src.Name,
+                        DefinedPowerToughness: src.CharacteristicPowerToughness,
+                        OwnModifier: src.PowerToughnessModifier,
                         Power: src.BasePower,
                         Toughness: src.BaseToughness,
-                        Subtypes: src.Subtypes.ToArray(),
+                        Subtypes: (src is Majik.Core.Cards.Card printedSrc ? printedSrc.PrintedSubtypes : src.Subtypes).ToArray(),
                         Keywords: keywords,
                         Colors: colours);
                     // Spawn under the spell's caster, not the source's owner —

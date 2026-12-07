@@ -131,9 +131,7 @@ public class EmperorOfBonesFactoryTests
         zombie.Zone.Should().Be(ZoneType.Exile);
         _alice.Zones.Exile.GetCards().Should().Contain(zombie);
 
-        var state = EmperorOfBonesFactory.GetState(rig.Emperor);
-        state.Should().NotBeNull();
-        state!.ExiledWith.Should().Contain(zombie);
+        rig.Emperor.CardsExiledWithThis.Should().Contain(zombie);
     }
 
     [Fact]
@@ -153,8 +151,7 @@ public class EmperorOfBonesFactoryTests
 
         rig.Stack.IsEmpty.Should().BeTrue();
         zombie.Zone.Should().Be(ZoneType.Graveyard);
-        EmperorOfBonesFactory.GetState(rig.Emperor)!.ExiledWith
-            .Should().BeEmpty();
+        rig.Emperor.CardsExiledWithThis.Should().BeEmpty();
     }
 
     [Fact]
@@ -212,7 +209,7 @@ public class EmperorOfBonesFactoryTests
         { Owner = _alice, Controller = _alice };
         zombie.SetZone(ZoneType.Exile);
         _alice.Zones.Exile.AddCard(zombie);
-        EmperorOfBonesFactory.GetState(rig.Emperor)!.AddExiledWith(zombie);
+        rig.Emperor.RecordExiledBy(rig.Emperor.Ref, zombie);
 
         // Adapt 2 — fires CountersService.Add → CounterAddedEvent →
         // ability 3 trigger.
@@ -228,9 +225,8 @@ public class EmperorOfBonesFactoryTests
             .Should().Be(1, because: "the return rider says 'with a finality counter on it'");
         zombie.HasSummoningSickness.Should().BeFalse(because: "haste");
 
-        // Ledger consumed.
-        EmperorOfBonesFactory.GetState(rig.Emperor)!.ExiledWith
-            .Should().NotContain(zombie);
+        // No longer exiled with the Emperor.
+        rig.Emperor.CardsExiledWithThis.Should().NotContain(zombie);
     }
 
     [Fact]
@@ -242,7 +238,7 @@ public class EmperorOfBonesFactoryTests
         { Owner = _alice, Controller = _alice };
         zombie.SetZone(ZoneType.Exile);
         _alice.Zones.Exile.AddCard(zombie);
-        EmperorOfBonesFactory.GetState(rig.Emperor)!.AddExiledWith(zombie);
+        rig.Emperor.RecordExiledBy(rig.Emperor.Ref, zombie);
 
         // Adapt 2 → ability 3 → zombie returns with finality counter.
         var adapt = rig.Emperor.Abilities.OfType<ActivatedAbility>().Single();

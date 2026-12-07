@@ -1,3 +1,4 @@
+using Majik.Core.CardData;
 using System.Collections;
 using System.Reflection;
 using System.Runtime.CompilerServices;
@@ -255,6 +256,14 @@ public static class AbilityPresence
         {
             return new LineVerdict(l, Presence.Absent, $"{k}: a player seat is never offered this way to cast");
         }
+        // CR 702.49 — ninjutsu is offered only in combat, once an attacker is
+        // unblocked; the probe activates in a main phase. The mechanism is
+        // proven in a real game for every card (NinjutsuCardsInAGameTests).
+        if (KeywordEnforcement.EnforcedBy(card, k) is KeywordEnforcement.NinjutsuAbility)
+        {
+            offBattlefield(l, k); // its ability is accounted for
+            return new LineVerdict(l, Presence.Present, "keyword enforced by " + KeywordEnforcement.NinjutsuAbility);
+        }
         // CR 702.29e — typecycling ("Islandcycling", "Basic landcycling") is cycling.
         if (OffBattlefieldKeywords.Contains(k) || k.EndsWith("cycling", StringComparison.OrdinalIgnoreCase))
             return offBattlefield(l, k);
@@ -290,7 +299,7 @@ public static class AbilityPresence
             if (!KeywordMarkers.IsLabelOnly(card, hit) && !hit.FromCardData)
                 return new LineVerdict(l, Presence.CannotTell, "keyword marker the factory typed; no proven mechanism enforces it");
             return string.Equals(k, "Protection", StringComparison.OrdinalIgnoreCase)
-                   || !Majik.Core.CardData.Factories.ImplementedCardNames.Contains(card.Name)
+                   || !Majik.Core.CardData.ImplementedCardNames.Contains(card.Name)
                 ? new LineVerdict(l, Presence.Absent, "label only: nothing reads or builds this keyword")
                 : new LineVerdict(l, Presence.CannotTell, "marker from the card data only; the factory's wiring is not judged here");
         }

@@ -6,6 +6,7 @@ using Majik.Core.Domain.DomainEvents;
 using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Primitives;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 
@@ -126,7 +127,7 @@ public static class PhlageFactory
                 SearingBlazeFactory.DealDamageWithPlaneswalker(target, DamageAmount);
 
                 // CR 119.3 — lifegain after damage in printed order.
-                controller.GainLife(LifeGainAmount);
+                Fx.GainLife(controller, LifeGainAmount);
             });
 
         etbTrigger = new TriggeredAbility(

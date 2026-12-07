@@ -12,36 +12,16 @@ namespace Majik.Core.Costs;
 /// Disjunctive additional cost (CR 601.2f) where the caster picks ONE of
 /// the two payment modes at announcement time.
 ///
-/// ## v1 picker policy
-/// Sibling shape to <see cref="SacrificeCreatureOrDiscardCardAdditionalCost"/>
-/// (which mirrors the same OR-disjunction but over creatures) and to
-/// <see cref="SacrificeAnArtifactCost"/> + <see cref="DiscardACardCost"/>.
-/// v1 deterministic preference: <b>sacrifice an artifact first</b> when one
-/// is available (matches the printed wording's first-mode preference — in
-/// the canonical Demand Answers play a spent Treasure / Clue / Blood token
-/// or a depleted artifact is strictly cheaper to pitch than a real card in
-/// hand). When the caster controls no artifact but has a card in hand, the
-/// discard mode is used. <see cref="CanPay"/> is the OR of the two modes —
-/// payable so long as EITHER mode is.
-///
-/// After payment <see cref="Sacrificed"/> or <see cref="Discarded"/>
-/// (exactly one, never both) holds the chosen card so downstream effects
-/// can reference it. Demand Answers' resolve doesn't read the
-/// sacrificed/discarded card, but exposing the references matches the
-/// sibling-cost pattern.
-///
-/// ## Deferred (v1 gaps)
-/// - <b>Agent-driven mode choice</b>: v1 picks sac-artifact-first when both
-///   are payable. Full agent prompt ("would you rather sacrifice an artifact
-///   or discard a card?") shares a queue with
-///   <see cref="SacrificeCreatureOrDiscardCardAdditionalCost"/>'s deferred
-///   mode prompt and <see cref="DiscardACardCost"/>'s deferred
-///   discard-target prompt.
-/// - <b>Self-sacrifice loophole</b>: same posture as
-///   <see cref="SacrificeAnArtifactCost"/> — the picker does NOT exclude any
-///   specific artifact; first eligible wins.
+/// CR 601.2b / 601.2h — the player chooses which option to pay
+/// (<see cref="IChooseCostOption"/>, asked as the spell is cast), then which
+/// permanent to sacrifice (<see cref="ISacrificeChoiceCost"/>) or which card
+/// to discard (<see cref="IChooseCardToDiscardCost"/>). Only payable options
+/// are offered. With no option asked (a test or an engine-made cast) the
+/// sacrifice is paid while there is an artifact to sacrifice, else the discard.
+/// After payment <c>Sacrificed</c> or <c>Discarded</c> (exactly one) holds
+/// the object used.
 /// </summary>
-public sealed class SacrificeAnArtifactOrDiscardCardAdditionalCost : IAdditionalCost, ISacrificeChoiceCost, IChooseCardToDiscardCost
+public sealed class SacrificeAnArtifactOrDiscardCardAdditionalCost : IAdditionalCost, ISacrificeChoiceCost, IChooseCardToDiscardCost, IChooseCostOption
 {
     private Permanent? _chosenSacrifice;
 
@@ -54,20 +34,17 @@ public sealed class SacrificeAnArtifactOrDiscardCardAdditionalCost : IAdditional
 
     public string Description => "sacrifice an artifact or discard a card";
 
-    // Which half is paid is not yet the player's choice (#4015): the
-    // sacrifice while there is an artifact to sacrifice, else the discard. Each
-    // half asks which object it uses (CR 601.2h).
 
     public int SacrificeCount => 1;
 
     public IReadOnlyList<Permanent> EligiblePermanents(Player player) =>
-        player == null ? Array.Empty<Permanent>() : SacrificeChoice.Eligible(player, p => p.HasType(CardType.Artifact));
+        player == null || ChosenOption == 1 ? Array.Empty<Permanent>() : SacrificeChoice.Eligible(player, p => p.HasType(CardType.Artifact));
 
     public void ChoosePermanents(IReadOnlyList<Permanent> chosen) =>
         _chosenSacrifice = chosen.Count > 0 ? chosen[0] : null;
 
     public IReadOnlyList<ICard> EligibleDiscards(Player player) =>
-        player == null || EligiblePermanents(player).Count > 0
+        player == null || ChosenOption == 0 || (ChosenOption is null && EligiblePermanents(player).Count > 0)
             ? Array.Empty<ICard>()
             : player.Zones.Hand.GetCards().ToList();
 
@@ -103,4 +80,21 @@ public sealed class SacrificeAnArtifactOrDiscardCardAdditionalCost : IAdditional
         if (!Pay(player))
             throw new Majik.Core.Domain.Exceptions.InvalidPlayerActionException($"Cannot pay {Description}.");
     }
+
+    /// <summary>CR 601.2b — the two options, in printed order: the player
+    /// chooses which is paid (asked before the permanent or card).</summary>
+    public IReadOnlyList<CostOption> CostOptions { get; } =
+        new[] { new CostOption(0, "sacrifice an artifact"), new CostOption(1, "discard a card") };
+
+    /// <inheritdoc/>
+    public int? ChosenOption { get; private set; }
+
+    /// <inheritdoc/>
+    public void ChooseOption(int? index) => ChosenOption = index;
+
+    /// <inheritdoc/>
+    public bool CanPayOption(Player caster, ICard? spell, int index) =>
+        caster != null && (index == 0
+            ? SacrificeChoice.Eligible(caster, p => p.HasType(CardType.Artifact)).Count > 0
+            : AdditionalCostHand.Without(caster, spell).Any());
 }

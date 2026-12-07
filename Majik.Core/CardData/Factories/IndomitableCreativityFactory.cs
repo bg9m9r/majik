@@ -245,7 +245,6 @@ public static class IndomitableCreativityFactory
         foreach (var c in peeled)
         {
             library.AddCard(c);
-            c.SetZone(ZoneType.Library);
         }
 
         // CR 701.20a — shuffle after the reveal.

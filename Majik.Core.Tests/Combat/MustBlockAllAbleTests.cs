@@ -5,6 +5,7 @@ using Majik.Core.Combat;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Combat;
 
@@ -16,21 +17,22 @@ namespace Majik.Core.Tests.Combat;
 /// </summary>
 public class MustBlockAllAbleTests
 {
+    private readonly TestGame _game = new();
     private readonly CombatValidator _validator = new();
 
-    private static Creature MustBlockAttacker(Player controller, Player defender, out Attacker attacker)
+    private Creature MustBlockAttacker(Player controller, Player defender, out Attacker attacker)
     {
         var c = new Creature("Breaker", "8", 10, 8) { Controller = controller };
-        c.SetZone(ZoneType.Battlefield);
+        _game.Place(controller, c);
         c.AddAbility(new KeywordAbility("MustBeBlockedByAllAble", source: c, controller: controller));
         attacker = new Attacker(c, defender);
         return c;
     }
 
-    private static Creature Blocker(Player defender, bool tapped = false)
+    private Creature Blocker(Player defender, bool tapped = false)
     {
         var b = new Creature("Bear", "1G", 2, 2) { Controller = defender };
-        b.SetZone(ZoneType.Battlefield);
+        _game.Place(defender, b);
         if (tapped) b.Tap();
         return b;
     }
@@ -38,8 +40,8 @@ public class MustBlockAllAbleTests
     [Fact]
     public void AbleBlockerNotAssigned_IsInvalid()
     {
-        var atk = new Player("Alice", 20);
-        var def = new Player("Bob", 20);
+        var atk = _game.Alice;
+        var def = _game.Bob;
         MustBlockAttacker(atk, def, out var attacker);
         var bear = Blocker(def);
 
@@ -55,8 +57,8 @@ public class MustBlockAllAbleTests
     [Fact]
     public void AbleBlockerAssigned_IsValid()
     {
-        var atk = new Player("Alice", 20);
-        var def = new Player("Bob", 20);
+        var atk = _game.Alice;
+        var def = _game.Bob;
         MustBlockAttacker(atk, def, out var attacker);
         var bear = Blocker(def);
 
@@ -71,8 +73,8 @@ public class MustBlockAllAbleTests
     [Fact]
     public void TappedCreatureNotAble_IsExempt()
     {
-        var atk = new Player("Alice", 20);
-        var def = new Player("Bob", 20);
+        var atk = _game.Alice;
+        var def = _game.Bob;
         MustBlockAttacker(atk, def, out var attacker);
         var tappedBear = Blocker(def, tapped: true);
 
@@ -88,8 +90,8 @@ public class MustBlockAllAbleTests
     [Fact]
     public void OneAbleBlocksAnotherDoesNot_IsInvalid()
     {
-        var atk = new Player("Alice", 20);
-        var def = new Player("Bob", 20);
+        var atk = _game.Alice;
+        var def = _game.Bob;
         MustBlockAttacker(atk, def, out var attacker);
         var bear1 = Blocker(def);
         var bear2 = Blocker(def);
@@ -106,8 +108,8 @@ public class MustBlockAllAbleTests
     [Fact]
     public void AllAbleBlock_IsValid()
     {
-        var atk = new Player("Alice", 20);
-        var def = new Player("Bob", 20);
+        var atk = _game.Alice;
+        var def = _game.Bob;
         MustBlockAttacker(atk, def, out var attacker);
         var bear1 = Blocker(def);
         var bear2 = Blocker(def);
@@ -123,10 +125,10 @@ public class MustBlockAllAbleTests
     [Fact]
     public void NoMustBlockAttacker_FallsBackToLegalityOnly()
     {
-        var atk = new Player("Alice", 20);
-        var def = new Player("Bob", 20);
+        var atk = _game.Alice;
+        var def = _game.Bob;
         var plain = new Creature("Vanilla", "2", 3, 3) { Controller = atk };
-        plain.SetZone(ZoneType.Battlefield);
+        _game.Place(atk, plain);
         var attacker = new Attacker(plain, def);
         var bear = Blocker(def);
 
@@ -142,8 +144,8 @@ public class MustBlockAllAbleTests
     [Fact]
     public void TwoMustBlockAttackers_EachAbleBlocksOne_IsValid()
     {
-        var atk = new Player("Alice", 20);
-        var def = new Player("Bob", 20);
+        var atk = _game.Alice;
+        var def = _game.Bob;
         MustBlockAttacker(atk, def, out var attacker1);
         MustBlockAttacker(atk, def, out var attacker2);
         var bear1 = Blocker(def);
@@ -162,7 +164,7 @@ public class MustBlockAllAbleTests
     [Fact]
     public void BreakerOfArmies_Factory_CarriesMustBlockMarker()
     {
-        var owner = new Player("Alice", 20);
+        var owner = _game.Alice;
         var breaker = Majik.Core.CardData.Factories.BreakerOfArmiesFactory.Create(owner);
 
         breaker.Power.Should().Be(10);

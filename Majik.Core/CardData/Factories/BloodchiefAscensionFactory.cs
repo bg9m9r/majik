@@ -1,8 +1,11 @@
 using Majik.Core.Abilities;
+using Majik.Core.Players.Agents;
 using Majik.Core.Cards;
 using Majik.Core.Counters;
 using Majik.Core.Events;
 using Majik.Core.Players;
+using Majik.Core.Primitives;
+using Majik.Core.Services;
 using Majik.Core.StateMachine;
 using Majik.Core.Zones;
 
@@ -129,7 +132,7 @@ public static class BloodchiefAscensionFactory
                 var opp = lastEndStepOpponent;
                 if (opp == null) return;
                 if (opp.LifeLostThisTurn < LifeLostThreshold) return; // CR 603.4 recheck
-                card.Counters.Add(CounterType.Quest, 1);
+                CountersService.Add(card, CounterType.Quest, 1);
             });
 
         var questTrigger = new TriggeredAbility(
@@ -142,7 +145,8 @@ public static class BloodchiefAscensionFactory
                 return true;
             }),
             effects: new IEffect[] { questEffect },
-            activeZones: new[] { ZoneType.Battlefield });
+            activeZones: new[] { ZoneType.Battlefield },
+            optionalPrompt: new OptionalTriggerPrompt("Bloodchief Ascension: put a quest counter on it?", BotIntent.None));
 
         card.AddAbility(questTrigger);
         triggers?.RegisterTriggeredAbility(questTrigger);
@@ -174,9 +178,9 @@ public static class BloodchiefAscensionFactory
                 var opponent = lastDrainOpponent;
                 if (opponent == null) return;
 
-                opponent.LoseLife(DrainAmount);
+                Fx.LoseLife(opponent, DrainAmount);
                 var ctrl = card.Controller ?? owner;
-                ctrl.GainLife(DrainAmount);
+                Fx.GainLife(ctrl, DrainAmount);
             });
 
         var drainTrigger = new TriggeredAbility(
@@ -191,7 +195,8 @@ public static class BloodchiefAscensionFactory
                 return true;
             }),
             effects: new IEffect[] { drainEffect },
-            activeZones: new[] { ZoneType.Battlefield });
+            activeZones: new[] { ZoneType.Battlefield },
+            optionalPrompt: new OptionalTriggerPrompt("Bloodchief Ascension: have that player lose 2 life, and gain 2 life?", BotIntent.None));
 
         card.AddAbility(drainTrigger);
         triggers?.RegisterTriggeredAbility(drainTrigger);
@@ -225,7 +230,7 @@ public static class BloodchiefAscensionFactory
         // on owner catches mills (library → graveyard) and exile /
         // hand → graveyard paths too.
         var ctrl = card.Controller ?? owner;
-        var graveOwner = e.Card.Owner;
+        var graveOwner = e.ArrivedCard.Owner;
         if (graveOwner == null || ReferenceEquals(graveOwner, ctrl)) return null;
         return graveOwner;
     }

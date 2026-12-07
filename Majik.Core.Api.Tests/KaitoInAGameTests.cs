@@ -45,7 +45,10 @@ public partial class FactorySpellsInAGameTests
         kaito is Permanent p && p.ActiveEffects?.Compute(p).Keywords.Contains("Hexproof") == true;
 
     [Fact]
-    public async Task Kaito_IsA34NinjaCreatureWithHexproof_OnlyOnHisControllersTurn_InTheStateAClientReceives()
+    public Task Kaito_IsA34NinjaCreatureWithHexproof_OnlyOnHisControllersTurn_InTheStateAClientReceives() =>
+        Majik.TestSupport.RefusedCard.WhileRefusedAsync("Kaito, Bane of Nightmares", Kaito_IsA34NinjaCreatureWithHexproof_OnlyOnHisControllersTurn_InTheStateAClientReceives_WhenCast);
+
+    private async Task Kaito_IsA34NinjaCreatureWithHexproof_OnlyOnHisControllersTurn_InTheStateAClientReceives_WhenCast()
     {
         var alice = KaitoSeat();
         var bob = new Seat();
@@ -82,7 +85,10 @@ public partial class FactorySpellsInAGameTests
     /// creature spell (hexproof); on the opponent's turn he is not a creature,
     /// so creature removal still cannot target him, but "any target" can.</summary>
     [Fact]
-    public async Task Kaito_CannotBeTargetedByAnOpponentOnHisTurn_AndIsAPlaneswalkerTargetOnTheirs()
+    public Task Kaito_CannotBeTargetedByAnOpponentOnHisTurn_AndIsAPlaneswalkerTargetOnTheirs() =>
+        Majik.TestSupport.RefusedCard.WhileRefusedAsync("Kaito, Bane of Nightmares", Kaito_CannotBeTargetedByAnOpponentOnHisTurn_AndIsAPlaneswalkerTargetOnTheirs_WhenCast);
+
+    private async Task Kaito_CannotBeTargetedByAnOpponentOnHisTurn_AndIsAPlaneswalkerTargetOnTheirs_WhenCast()
     {
         var alice = KaitoSeat();
         var bob = new Seat
@@ -118,7 +124,10 @@ public partial class FactorySpellsInAGameTests
     /// control since the turn began, CR 302.6); damage dealt to him removes
     /// loyalty counters and is also marked on him as a creature (CR 120.3).</summary>
     [Fact]
-    public async Task Kaito_AttacksOnHisTurn_AndDamageToHimRemovesLoyaltyAndIsMarked()
+    public Task Kaito_AttacksOnHisTurn_AndDamageToHimRemovesLoyaltyAndIsMarked() =>
+        Majik.TestSupport.RefusedCard.WhileRefusedAsync("Kaito, Bane of Nightmares", Kaito_AttacksOnHisTurn_AndDamageToHimRemovesLoyaltyAndIsMarked_WhenCast);
+
+    private async Task Kaito_AttacksOnHisTurn_AndDamageToHimRemovesLoyaltyAndIsMarked_WhenCast()
     {
         var alice = KaitoSeat(Kaito);
         var bob = new Seat { Battlefield = ["Grizzly Bears"], Blocks = [("Grizzly Bears", Kaito)] };
@@ -146,7 +155,10 @@ public partial class FactorySpellsInAGameTests
 
     /// <summary>On the opponent's turn he can be attacked as a planeswalker.</summary>
     [Fact]
-    public async Task Kaito_CanBeAttackedOnTheOpponentsTurn()
+    public Task Kaito_CanBeAttackedOnTheOpponentsTurn() =>
+        Majik.TestSupport.RefusedCard.WhileRefusedAsync("Kaito, Bane of Nightmares", Kaito_CanBeAttackedOnTheOpponentsTurn_WhenCast);
+
+    private async Task Kaito_CanBeAttackedOnTheOpponentsTurn_WhenCast()
     {
         var alice = KaitoSeat();
         var bob = new Seat { Battlefield = ["Grizzly Bears"], Attackers = ["Grizzly Bears"], AttackPlaneswalker = Kaito };

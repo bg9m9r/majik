@@ -28,6 +28,8 @@ public class CardDrawScanTests
     /// <summary>Library-to-hand moves that are not draws, per file.</summary>
     private static readonly Dictionary<string, int> NotADraw = new()
     {
+        // A searched card put into hand, on the path with no zone service (#4616).
+        ["CardData/Definitions/CardDefRuntime.cs"] = 1,
         ["CardData/Factories/AnticipateFactory.cs"] = 1,
         ["CardData/Factories/ArmillarySphereFactory.cs"] = 1,
         ["CardData/Factories/AsmoranomardicadaistinaculdacarFactory.cs"] = 1,

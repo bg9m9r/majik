@@ -6,6 +6,7 @@ using Majik.Core.Players;
 using Majik.Core.Rules;
 using Majik.Core.ValueObjects;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Players;
 
@@ -150,7 +151,8 @@ public class PlayerTests
         // payment ("{T}, Pay 1 life: Add {R}/{W}"). Paying the player to 0
         // must NOT end the game mid-payment; the cast completes and the
         // player loses only at the next SBA check.
-        var player = new Player("Alice", 1);
+        var game = new TestGame(alice: new(Life: 1));
+        var player = game.Alice;
 
         // Pay 1 life as a cost — player is now at 0 life.
         player.LoseLife(1);
@@ -166,8 +168,7 @@ public class PlayerTests
         player.ManaPool.Red.Should().Be(1);
 
         // Once SBAs are checked, the 0-life player formally loses (CR 704.5a).
-        var sba = new StateBasedActions();
-        sba.CheckStateBasedActions(new List<Player> { player }, new List<ICard>());
+        game.CheckStateBasedActions();
         player.HasLost.Should().BeTrue();
     }
 

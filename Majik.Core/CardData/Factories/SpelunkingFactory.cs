@@ -92,6 +92,18 @@ public static class SpelunkingFactory
     public static Enchantment Create(Player owner)
         => Create(owner, eventBus: null, triggers: null, replacementBus: null, zoneService: null);
 
+    /// <summary>The real game's build (#4006): the replacement effects of this permanent's static abilities are held on the game's bus while it is on the battlefield (CR 611.3a, 614).</summary>
+    public static Enchantment Create(CardBuildContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        return ctx.ReplacementsWhileOnBattlefield(bus =>
+        {
+            var card = Create(ctx.Owner, eventBus: null, triggers: null, replacementBus: null, zoneService: null);
+            bus.Register(new SpelunkingLandsEnterUntappedEffect(card, bus, eventBus: null).Replacement);
+            return card;
+        });
+    }
+
     /// <summary>
     /// Construct a fully-wired Spelunking.
     /// </summary>
@@ -106,7 +118,7 @@ public static class SpelunkingFactory
     /// <param name="zoneService">When supplied the put-land move routes
     /// through <see cref="ZoneService.MoveCard"/> so ETB triggers /
     /// replacements on the played land fire (CR 603.6a). May be null.</param>
-    public static Enchantment Create(
+    internal static Enchantment Create(
         Player owner,
         IEventBus? eventBus,
         TriggerManager? triggers,

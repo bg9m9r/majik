@@ -137,7 +137,8 @@ public class StaleAbilityProposalDispatchTests
             costs: new ICost[] { new ManaCostCost("R") },
             effects: new[] { Fx.Inline("1 damage to Bob", () => { effectRan = true; bob.LoseLife(1); }) });
 
-        alice.AddManaToPool(Majik.Core.ValueObjects.ManaCost.Parse("R"));
+        alice.AddManaToPool(Majik.Core.ValueObjects.ManaCost.Parse("R"),
+            lasts: Majik.Core.Mana.ManaDuration.Turn); // survives the step ends before it is spent (CR 500.4)
 
         var aliceAgent = new ScriptedAgent();
         aliceAgent.QueuePriority(new PriorityAction.ActivateAbility(ability, System.Array.Empty<object>()));
@@ -179,7 +180,8 @@ public class StaleAbilityProposalDispatchTests
             costs: new ICost[] { new ManaCostCost("R") },
             effects: new[] { Fx.Inline("1 damage to target creature", () => effectRan = true) },
             targetRequests: new[] { new TargetRequest("target creature", 1, 1, System.Array.Empty<object>()) });
-        alice.AddManaToPool(Majik.Core.ValueObjects.ManaCost.Parse("R"));
+        alice.AddManaToPool(Majik.Core.ValueObjects.ManaCost.Parse("R"),
+            lasts: Majik.Core.Mana.ManaDuration.Turn); // survives the step ends before it is spent (CR 500.4)
 
         var aliceAgent = new ScriptedAgent();
         aliceAgent.QueuePriority(new PriorityAction.ActivateAbility(ability, System.Array.Empty<object>()));

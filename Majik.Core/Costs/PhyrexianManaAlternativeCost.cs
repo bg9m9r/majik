@@ -95,10 +95,7 @@ public sealed class PhyrexianManaAlternativeCost : IAlternativeCost
     public void PayAtCast(ICard card, Player caster)
     {
         if (caster == null) return;
-        if (LifeCost > 0)
-        {
-            caster.LoseLife(LifeCost);
-        }
+        Majik.Core.Primitives.Fx.PayLife(caster, LifeCost);
     }
 
     /// <summary>Nothing to do on resolution: the cost was paid at cast (<see cref="PayAtCast"/>).</summary>

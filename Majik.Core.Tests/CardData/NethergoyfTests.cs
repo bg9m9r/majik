@@ -1,3 +1,4 @@
+using Majik.Core.Tests.Helpers;
 using FluentAssertions;
 using Majik.Core.CardData;
 using Majik.Core.CardData.Factories;
@@ -40,7 +41,7 @@ public class NethergoyfTests
 
     private Creature WireNethergoyf(Player owner)
     {
-        var goyf = NethergoyfFactory.Create(owner, _effects, _bus);
+        var goyf = NethergoyfFactory.Create(owner).InGame(_effects, _alice, _bob);
         goyf.ActiveEffects = _effects;
         return goyf;
     }

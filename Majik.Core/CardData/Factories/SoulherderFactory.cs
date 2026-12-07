@@ -146,7 +146,7 @@ public static class SoulherderFactory
             condition: new EventTriggerCondition<CardMovedEvent>((e, _) =>
                 e.FromZone == ZoneType.Battlefield
                 && e.ToZone == ZoneType.Exile
-                && e.Card.HasType(CardType.Creature)),
+                && e.LkiHasType(CardType.Creature)),
             effects: new IEffect[] { exileEffect },
             activeZones: new[] { ZoneType.Battlefield });
 
@@ -193,7 +193,8 @@ public static class SoulherderFactory
                     MinTargets: 0,
                     MaxTargets: 1,
                     LegalCandidates: Array.Empty<object>()),
-            });
+            },
+            optionalPrompt: new OptionalTriggerPrompt("Soulherder: exile the target creature, then return it?", BotIntent.None));
 
         card.AddAbility(flickerTrigger);
         triggers?.RegisterTriggeredAbility(flickerTrigger);

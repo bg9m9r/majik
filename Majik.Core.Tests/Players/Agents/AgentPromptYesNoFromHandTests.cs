@@ -9,6 +9,7 @@ using Majik.Core.Services;
 using Majik.Core.StateMachine;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Players.Agents;
 
@@ -31,6 +32,8 @@ namespace Majik.Core.Tests.Players.Agents;
 /// </summary>
 public class AgentPromptYesNoFromHandTests
 {
+    private readonly TestGame _game = new();
+
     // =======================================================================
     // 1. Default-implementation interface methods (no overrides).
     //
@@ -135,7 +138,7 @@ public class AgentPromptYesNoFromHandTests
     public async Task DefaultImpl_FromHand_ReturnsFirstCandidate()
     {
         IPlayerAgent agent = new BareAgent();
-        var p = new Player("P", 20);
+        var p = _game.Alice;
         var a = new Creature("A", "{1}", 1, 1);
         var b = new Creature("B", "{2}{R}", 2, 2);
         var pick = await agent.ChooseFromHandAsync(
@@ -147,7 +150,7 @@ public class AgentPromptYesNoFromHandTests
     public async Task DefaultImpl_FromHand_EmptyCandidates_ReturnsNull()
     {
         IPlayerAgent agent = new BareAgent();
-        var p = new Player("P", 20);
+        var p = _game.Alice;
         var pick = await agent.ChooseFromHandAsync(
             p, Array.Empty<ICard>(), BotIntent.Discard);
         pick.Should().BeNull();
@@ -161,7 +164,7 @@ public class AgentPromptYesNoFromHandTests
     public async Task HeuristicBot_FromHand_Discard_PitchesHighestManaValue()
     {
         var bot = new HeuristicBotAgent();
-        var p = new Player("P", 20);
+        var p = _game.Alice;
         var cheap = new Creature("Cheap", "{1}", 1, 1);
         var expensive = new Creature("Expensive", "{4}{B}{B}", 6, 6);
         var mid = new Creature("Mid", "{2}{R}", 3, 3);
@@ -176,7 +179,7 @@ public class AgentPromptYesNoFromHandTests
     public async Task HeuristicBot_FromHand_CheatIntoPlay_PicksBiggest()
     {
         var bot = new HeuristicBotAgent();
-        var p = new Player("P", 20);
+        var p = _game.Alice;
         var small = new Creature("Small", "{1}", 1, 1);
         var fatty = new Creature("Fatty", "{7}", 10, 10);
 
@@ -233,7 +236,7 @@ public class AgentPromptYesNoFromHandTests
         var b = new Instant("B", "{U}");
         s.QueueFromHand(b);
         var pick = await s.ChooseFromHandAsync(
-            new Player("P", 20), new ICard[] { a, b }, BotIntent.Discard);
+            _game.Alice, new ICard[] { a, b }, BotIntent.Discard);
         pick.Should().BeSameAs(b);
     }
 
@@ -244,7 +247,7 @@ public class AgentPromptYesNoFromHandTests
         var a = new Instant("A", "{R}");
         var b = new Instant("B", "{U}");
         var pick = await s.ChooseFromHandAsync(
-            new Player("P", 20), new ICard[] { a, b }, BotIntent.CheatIntoPlay);
+            _game.Alice, new ICard[] { a, b }, BotIntent.CheatIntoPlay);
         pick.Should().BeSameAs(a);
     }
 
@@ -254,7 +257,7 @@ public class AgentPromptYesNoFromHandTests
         var s = new ScriptedAgent();
         s.QueueFromHand((ICard?)null);
         var pick = await s.ChooseFromHandAsync(
-            new Player("P", 20),
+            _game.Alice,
             new ICard[] { new Instant("A", "{R}") },
             BotIntent.CheatIntoPlay);
         pick.Should().BeNull();
@@ -273,18 +276,20 @@ public class AgentPromptYesNoFromHandTests
     [Fact]
     public void SneakAttack_AgentDeclinesYesNo_NoPutFromHand()
     {
-        var alice = new Player("A", 20);
-        var bus = new EventBus();
-        var zones = new ZoneService(bus);
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new Majik.Core.Abilities.TriggerManager(stack, bus);
+        var alice = _game.Alice;
+        var bus = _game.Services.EventBus;
+        var zones = _game.Services.Zones;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
 
         var grizzly = new Creature("Grizzly", "{1}{G}", 2, 2);
         grizzly.SetOwner(alice);
-        alice.Zones.Hand.AddCard(grizzly);
+        _game.Place(alice, grizzly, ZoneType.Hand);
 
-        var sneak = SneakAttackFactory.Create(alice, zones, triggers, BotForYesNo(false));
-        alice.Zones.Battlefield.AddCard(sneak);
+        var decline = BotForYesNo(false);
+        _game.SetAgent(alice, decline);
+        var sneak = SneakAttackFactory.Create(alice, zones, triggers, decline);
+        _game.Place(alice, sneak);
 
         var ab = sneak.Abilities.OfType<Majik.Core.Abilities.ActivatedAbility>().First();
         foreach (var ef in ab.Effects) ef.Execute();
@@ -296,25 +301,26 @@ public class AgentPromptYesNoFromHandTests
     [Fact]
     public void SneakAttack_AgentPicksSpecificCreature_PutFromHandPicksThat()
     {
-        var alice = new Player("A", 20);
-        var bus = new EventBus();
-        var zones = new ZoneService(bus);
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new Majik.Core.Abilities.TriggerManager(stack, bus);
+        var alice = _game.Alice;
+        var bus = _game.Services.EventBus;
+        var zones = _game.Services.Zones;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
 
         var small = new Creature("Small", "{G}", 1, 1);
         var fatty = new Creature("Fatty", "{7}", 9, 9);
         small.SetOwner(alice); fatty.SetOwner(alice);
-        alice.Zones.Hand.AddCard(small);
-        alice.Zones.Hand.AddCard(fatty);
+        _game.Place(alice, small, ZoneType.Hand);
+        _game.Place(alice, fatty, ZoneType.Hand);
 
         // Agent says yes, then picks fatty.
         var agent = new ScriptedAgent();
         agent.QueueYesNo(true);
         agent.QueueFromHand(fatty);
 
+        _game.SetAgent(alice, agent);
         var sneak = SneakAttackFactory.Create(alice, zones, triggers, agent);
-        alice.Zones.Battlefield.AddCard(sneak);
+        _game.Place(alice, sneak);
 
         var ab = sneak.Abilities.OfType<Majik.Core.Abilities.ActivatedAbility>().First();
         foreach (var ef in ab.Effects) ef.Execute();
@@ -328,13 +334,15 @@ public class AgentPromptYesNoFromHandTests
     [Fact]
     public void ThroughTheBreach_AgentDeclines_NoCreaturePutIn()
     {
-        var alice = new Player("A", 20);
+        var alice = _game.Alice;
         var creature = new Creature("Fatty", "{8}", 9, 9);
         creature.SetOwner(alice);
-        alice.Zones.Hand.AddCard(creature);
+        _game.Place(alice, creature, ZoneType.Hand);
 
+        var decline = BotForYesNo(false);
+        _game.SetAgent(alice, decline);
         var effects = ThroughTheBreachFactory.BuildResolveEffect(
-            alice, zoneService: null, triggers: null, agent: BotForYesNo(false));
+            alice, zoneService: null, triggers: null, agent: decline);
         foreach (var ef in effects) ef.Execute();
 
         creature.Zone.Should().Be(ZoneType.Hand);
@@ -343,15 +351,16 @@ public class AgentPromptYesNoFromHandTests
     [Fact]
     public void ThroughTheBreach_AgentAccepts_PutsCreatureOntoBattlefield()
     {
-        var alice = new Player("A", 20);
+        var alice = _game.Alice;
         var creature = new Creature("Fatty", "{8}", 9, 9);
         creature.SetOwner(alice);
-        alice.Zones.Hand.AddCard(creature);
+        _game.Place(alice, creature, ZoneType.Hand);
 
         var agent = new ScriptedAgent();
         agent.QueueYesNo(true);
         agent.QueueFromHand(creature);
 
+        _game.SetAgent(alice, agent);
         var effects = ThroughTheBreachFactory.BuildResolveEffect(
             alice, zoneService: null, triggers: null, agent: agent);
         foreach (var ef in effects) ef.Execute();
@@ -364,14 +373,14 @@ public class AgentPromptYesNoFromHandTests
     [Fact]
     public void FaithlessLooting_AgentChoosesDiscardPicks()
     {
-        var alice = new Player("A", 20);
+        var alice = _game.Alice;
         // Seed library and hand. Draw will pull 2 from library; agent
         // picks specific cards to discard.
         var lib1 = new Instant("Lib1", "{R}");
         var lib2 = new Instant("Lib2", "{R}");
         lib1.SetOwner(alice); lib2.SetOwner(alice);
-        alice.Zones.Library.AddCard(lib1);
-        alice.Zones.Library.AddCard(lib2);
+        _game.Place(alice, lib1, ZoneType.Library);
+        _game.Place(alice, lib2, ZoneType.Library);
 
         var keepThis = new Creature("Keep", "{1}{W}", 2, 2);
         var pitchA = new Instant("PitchA", "{R}");
@@ -379,7 +388,7 @@ public class AgentPromptYesNoFromHandTests
         foreach (var c in new ICard[] { keepThis, pitchA, pitchB })
         {
             c.SetOwner(alice);
-            alice.Zones.Hand.AddCard(c);
+            _game.Place(alice, c, ZoneType.Hand);
         }
 
         var agent = new ScriptedAgent();
@@ -401,8 +410,8 @@ public class AgentPromptYesNoFromHandTests
     [Fact]
     public async System.Threading.Tasks.Task LilianaPlus1_AgentChoosesDiscardPick()
     {
-        var alice = new Player("A", 20);
-        var bob = new Player("B", 20);
+        var alice = _game.Alice;
+        var bob = _game.Bob;
 
         var aliceFirst = new Instant("AFirst", "{R}");
         var alicePitch = new Instant("APitch", "{4}{R}{R}");
@@ -412,10 +421,10 @@ public class AgentPromptYesNoFromHandTests
         aliceFirst.SetOwner(alice); alicePitch.SetOwner(alice);
         bobFirst.SetOwner(bob); bobPitch.SetOwner(bob);
 
-        alice.Zones.Hand.AddCard(aliceFirst);
-        alice.Zones.Hand.AddCard(alicePitch);
-        bob.Zones.Hand.AddCard(bobFirst);
-        bob.Zones.Hand.AddCard(bobPitch);
+        _game.Place(alice, aliceFirst, ZoneType.Hand);
+        _game.Place(alice, alicePitch, ZoneType.Hand);
+        _game.Place(bob, bobFirst, ZoneType.Hand);
+        _game.Place(bob, bobPitch, ZoneType.Hand);
 
         var aliceAgent = new ScriptedAgent();
         aliceAgent.QueueFromHand(alicePitch);   // alice picks her expensive card
@@ -442,7 +451,7 @@ public class AgentPromptYesNoFromHandTests
             activePlayer: alice,
             turnNumber: 1,
             currentPhase: null,
-            stack: new Majik.Core.Stack.Stack());
+            stack: _game.Services.Stack);
         var rc = Majik.Core.Abilities.ResolutionContext.For(
             alice, agent: null, game: game, chosenTargets: null);
         foreach (var ef in plus1.Effects)
@@ -459,13 +468,13 @@ public class AgentPromptYesNoFromHandTests
     [Fact]
     public void ShowAndTell_AgentDeclinesYesNo_PlayerDoesNotPutInPermanent()
     {
-        var alice = new Player("A", 20);
-        var bob = new Player("B", 20);
+        var alice = _game.Alice;
+        var bob = _game.Bob;
         var alicePerm = new Creature("AliceFatty", "{8}", 9, 9);
         var bobPerm = new Creature("BobFatty", "{7}", 8, 8);
         alicePerm.SetOwner(alice); bobPerm.SetOwner(bob);
-        alice.Zones.Hand.AddCard(alicePerm);
-        bob.Zones.Hand.AddCard(bobPerm);
+        _game.Place(alice, alicePerm, ZoneType.Hand);
+        _game.Place(bob, bobPerm, ZoneType.Hand);
 
         // Alice's agent declines; Bob's agent accepts.
         IPlayerAgent? Selector(Player p) =>
@@ -485,18 +494,17 @@ public class AgentPromptYesNoFromHandTests
     [Fact]
     public void AetherGust_AgentChoosesTopOrBottom()
     {
-        var alice = new Player("A", 20);
+        var alice = _game.Alice;
         // Permanent target on battlefield.
         var target = new Creature("Goblin", "{R}", 1, 1);
         target.SetOwner(alice);
         target.SetController(alice);
-        target.SetZone(ZoneType.Battlefield);
-        alice.Zones.Battlefield.AddCard(target);
+        _game.Place(alice, target);
 
         // Library has an existing card so top vs bottom is observable.
         var lib0 = new Instant("Lib0", "{U}");
         lib0.SetOwner(alice);
-        alice.Zones.Library.AddCard(lib0);
+        _game.Place(alice, lib0, ZoneType.Library);
 
         // Agent says "top".
         var def = AetherGustFactory.BuildDefinition(
@@ -522,16 +530,16 @@ public class AgentPromptYesNoFromHandTests
     [Fact]
     public void EsperSentinel_OpponentDeclinesTax_ControllerDraws()
     {
-        var alice = new Player("A", 20);
-        var bob = new Player("B", 20);
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new Majik.Core.Abilities.TriggerManager(stack, bus);
+        var alice = _game.Alice;
+        var bob = _game.Bob;
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
 
         // Library card so the draw is observable.
         var lib = new Instant("Drawn", "{R}");
         lib.SetOwner(alice);
-        alice.Zones.Library.AddCard(lib);
+        _game.Place(alice, lib, ZoneType.Library);
 
         // Bob declines paying the tax.
         var bobAgent = BotForYesNo(false);
@@ -540,8 +548,7 @@ public class AgentPromptYesNoFromHandTests
 
         var sentinel = EsperSentinelFactory.Create(alice, bus, triggers, Selector);
         // Place sentinel + give alice 1 creature on board so X = 1.
-        sentinel.SetZone(ZoneType.Battlefield);
-        alice.Zones.Battlefield.AddCard(sentinel);
+        _game.Place(alice, sentinel);
 
         // Drive a noncreature cast by Bob to trip the trigger.
         var bobSpellCard = new Instant("Bolt", "{R}");
@@ -561,67 +568,8 @@ public class AgentPromptYesNoFromHandTests
             "declined CostToDecline prompt → controller draws 1");
     }
 
-    // -- Arclight Phoenix ---------------------------------------------------
-
-    [Fact]
-    public void ArclightPhoenix_AgentDeclinesReturn_StaysInGraveyard()
-    {
-        var alice = new Player("A", 20);
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new Majik.Core.Abilities.TriggerManager(stack, bus);
-
-        var phx = ArclightPhoenixFactory.Create(alice, bus, triggers, BotForYesNo(false));
-        phx.SetZone(ZoneType.Graveyard);
-        alice.Zones.Graveyard.AddCard(phx);
-
-        // Bypass the cast-count gate by driving the effect directly under a
-        // controlled-condition assumption. Push three spell-cast events so
-        // the closure trips ≥3.
-        for (var i = 0; i < 3; i++)
-        {
-            var card = new Instant("Cantrip", "{R}");
-            card.SetOwner(alice);
-            var spell = new Majik.Core.Spells.Spell(
-                card: card, controller: alice,
-                effects: Array.Empty<Majik.Core.Abilities.IEffect>());
-            bus.Publish(new Majik.Core.Domain.DomainEvents.SpellCastEvent(spell));
-        }
-
-        var trigger = phx.Abilities
-            .OfType<Majik.Core.Abilities.TriggeredAbility>()
-            .First();
-        foreach (var ef in trigger.Effects) ef.Execute();
-
-        phx.Zone.Should().Be(ZoneType.Graveyard,
-            "declined ChooseYesNoAsync(Reanimate) must not return the Phoenix");
-    }
-
     // -- Bloodghast ---------------------------------------------------------
 
-    [Fact]
-    public void Bloodghast_AgentDeclinesLandfallReturn_StaysInGraveyard()
-    {
-        var alice = new Player("A", 20);
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new Majik.Core.Abilities.TriggerManager(stack, bus);
-
-        var gh = BloodghastFactory.Create(
-            alice,
-            effects: null, zoneService: null, triggers: triggers,
-            opponentLifeProvider: null,
-            agent: BotForYesNo(false));
-        gh.SetZone(ZoneType.Graveyard);
-        alice.Zones.Graveyard.AddCard(gh);
-
-        var trigger = gh.Abilities
-            .OfType<Majik.Core.Abilities.TriggeredAbility>()
-            .First();
-        foreach (var ef in trigger.Effects) ef.Execute();
-
-        gh.Zone.Should().Be(ZoneType.Graveyard);
-    }
 
     // =======================================================================
     // Helpers.

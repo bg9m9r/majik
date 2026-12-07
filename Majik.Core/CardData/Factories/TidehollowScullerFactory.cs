@@ -33,6 +33,11 @@ namespace Majik.Core.CardData.Factories;
 /// <c>AbilityDefinition</c> schema doesn't express exile/return closures
 /// (same posture as Brain Maggot).
 ///
+/// #3795 — the caster's choice is asked: the controller's seat is shown the
+/// revealed hand and picks the card (<see cref="RevealAndChoose.ChooseFromHandAsync"/>).
+/// Notes below that say v1 takes the first card, or that the caster-choice prompt
+/// is deferred, describe the earlier behaviour.
+///
 /// ## Implemented (v1)
 /// - 2/2 Artifact Creature — Zombie at {W}{B}. CR 301.1 / 302.1 multi-type
 ///   stamping handled by <see cref="CardDefinitionFactory"/>.
@@ -102,10 +107,6 @@ public static class TidehollowScullerFactory
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
 
-        // Shared closure: ETB writes (the exiled card + its owner), LTB reads.
-        ICard? exiled = null;
-        Player? exiledOwner = null;
-
         // ----------------------------------------------------------------
         // ETB triggered ability — CR 603.6a / CR 701.16 / CR 701.21.
         //   "When this creature enters, target opponent reveals their hand
@@ -116,7 +117,7 @@ public static class TidehollowScullerFactory
 
         var etbEffect = new Effect(
             $"{CardName}: target opponent reveals hand; exile a nonland card",
-            () =>
+            async ctx =>
             {
                 if (etbTrigger == null) return;
                 var chosen = etbTrigger.ChosenTargets;
@@ -132,22 +133,30 @@ public static class TidehollowScullerFactory
                 // transition. The engine's hand state is already observable;
                 // the outer event bus / UI surfaces the public reveal.
 
-                // v1 deterministic pick — first nonland card in the target's
-                // hand. Agent-driven caster-choice deferred (same posture as
-                // Brain Maggot / GriefFactory).
-                var pick = targetOpponent.Zones.Hand.GetCards()
-                    .FirstOrDefault(c => !c.HasType(CardType.Land));
+                // CR 701.20 — the hand is revealed while the controller
+                // chooses. #3795 — "you choose a nonland card" (CR 608.2d), asked
+                // through the shared hand choice.
+                using var revealed = Majik.Core.CardData.SpellTemplates.Templates.Bespoke.RevealHelper
+                    .RevealHand(ResolvingGame.EventBus(ctx, null), targetOpponent, CardName);
+                var pick = await RevealAndChoose.ChooseFromHandAsync(ctx, card.Controller ?? owner, targetOpponent,
+                    c => !c.HasType(CardType.Land), optional: false, $"{CardName}: choose a nonland card to exile").ConfigureAwait(false);
 
-                if (pick == null) return; // empty / land-only hand → no exile.
+                if (pick == null) return; // declined, or an empty / land-only hand → no exile.
 
-                // CR 701.21 — exile from hand. Routed through the target's
-                // own zones (the card's owner is the target opponent).
-                targetOpponent.Zones.Hand.RemoveCard(pick);
-                targetOpponent.Zones.Exile.AddCard(pick);
-                pick.SetZone(ZoneType.Exile);
+                // CR 701.21 — exile from hand, through the zone service.
+                if (ResolvingGame.Zones(ctx, null) is { } zones)
+                {
+                    zones.MoveCard(pick, ZoneType.Hand, ZoneType.Exile);
+                }
+                else
+                {
+                    targetOpponent.Zones.Hand.RemoveCard(pick);
+                    targetOpponent.Zones.Exile.AddCard(pick);
+                    pick.SetZone(ZoneType.Exile);
+                }
 
-                exiled = pick;
-                exiledOwner = targetOpponent;
+                // CR 607.2a — linked to the leave ability.
+                ctx.RecordExiledWith(card, pick);
             });
 
         etbTrigger = new TriggeredAbility(
@@ -181,13 +190,14 @@ public static class TidehollowScullerFactory
             (e, _) => ReferenceEquals(e.Card, card)
                       && e.FromZone == ZoneType.Battlefield);
 
-        var ltbEffect = new Effect(
+        var ltbEffect = Effect.WithContext(
             $"{CardName}: return the exiled card to its owner's hand",
-            () =>
+            rc =>
             {
-                if (exiled == null || exiledOwner == null) return;
-                // CR 400.7 — if the exiled card has since left exile, skip.
-                if (exiled.Zone != ZoneType.Exile) return;
+                // CR 607.2a — the card this object exiled, if it is still
+                // there (CR 400.7).
+                var exiled = rc.ExiledWith(card).FirstOrDefault();
+                if (exiled?.Owner is not { } exiledOwner) return;
 
                 exiledOwner.Zones.Exile.RemoveCard(exiled);
                 exiledOwner.Zones.Hand.AddCard(exiled);

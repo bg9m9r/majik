@@ -6,6 +6,7 @@ using Majik.Core.Players;
 using Majik.Core.Primitives;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Rules;
 
@@ -19,13 +20,11 @@ namespace Majik.Core.Tests.Rules;
 /// </summary>
 public class IndestructibleAndRegenerationTests
 {
-    private static (Player alice, Creature bear) MakeBear()
+    private readonly TestGame _game = new();
+    private (Player alice, Creature bear) MakeBear()
     {
-        var alice = new Player("Alice", 20);
-        var bear = new Creature("Bear", "{1}{G}", 2, 2);
-        bear.SetOwner(alice);
-        alice.Zones.Battlefield.AddCard(bear);
-        bear.SetZone(ZoneType.Battlefield);
+        var alice = _game.Alice;
+        var bear = _game.Place(alice, new Creature("Bear", "{1}{G}", 2, 2));
         return (alice, bear);
     }
 
@@ -101,7 +100,7 @@ public class IndestructibleAndRegenerationTests
         // consuming it (CR 701.15c "instead" is denied by the no-regen
         // rider). Implementation note: the shield is dropped at EOT
         // regardless via ClearRegenerationShields().
-        bear.RegenerationShieldCount.Should().Be(1);
+        bear.AsItLeft()!.RegenerationShields.Should().Be(1);
     }
 
     [Fact]
@@ -177,7 +176,7 @@ public class IndestructibleAndRegenerationTests
 
         bear.Zone.Should().Be(ZoneType.Graveyard);
         alice.Zones.Graveyard.GetCards().Should().Contain(bear);
-        bear.RegenerationShieldCount.Should().Be(1);
+        bear.AsItLeft()!.RegenerationShields.Should().Be(1);
     }
 
     [Fact]
@@ -186,14 +185,12 @@ public class IndestructibleAndRegenerationTests
         // The Creature-only CombatAbilities helper doesn't apply to a
         // bare Permanent (e.g. Darksteel Citadel). The binder falls back
         // to scanning KeywordAbility markers directly.
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         var citadel = new Permanent(
             "Darksteel Citadel",
             "{0}",
             new[] { Majik.Core.Cards.Types.CardType.Artifact });
-        citadel.SetOwner(alice);
-        alice.Zones.Battlefield.AddCard(citadel);
-        citadel.SetZone(ZoneType.Battlefield);
+        _game.Place(alice, citadel);
         citadel.AddAbility(new KeywordAbility("Indestructible", citadel, alice));
 
         OracleSpellBinder.MoveToGraveyard(citadel, ZoneMoveReason.Destroy);
