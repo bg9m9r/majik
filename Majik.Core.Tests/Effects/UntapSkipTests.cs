@@ -136,11 +136,11 @@ public class UntapSkipTests
     {
         var island = _game.Place(_bob, new Land("Island", subtypes: new[] { CardSubtype.Island }));
 
-        var choke = _game.Enter(_alice, "Choke");
+        // The overload that attaches the static: a deck-built Choke does nothing
+        // (#4786), so with it the lifting could not be seen.
+        var choke = _game.Enter(_alice, ChokeFactory.Create(_alice, eventBus: _bus));
 
-        // #4786: a deck-built Choke never attaches its static.
-        ExpectedFailure.Because(4786, () =>
-            UntapStepRestrictions.ShouldSkipUntap(island, _bob).Should().BeTrue());
+        UntapStepRestrictions.ShouldSkipUntap(island, _bob).Should().BeTrue();
 
         _zones.MoveCard(choke, ZoneType.Battlefield, ZoneType.Graveyard);
 
@@ -227,21 +227,20 @@ public class UntapSkipTests
     [Fact]
     public async Task MultipleChokes_StackIdempotent_OneLeaves_OthersStillFilter()
     {
-        var chokeA = _game.Enter(_alice, "Choke");
-        var chokeB = _game.Enter(_bob, "Choke");
+        // The overload that attaches the static (#4786), as above.
+        var chokeA = _game.Enter(_alice, ChokeFactory.Create(_alice, eventBus: _bus));
+        var chokeB = _game.Enter(_bob, ChokeFactory.Create(_bob, eventBus: _bus));
 
         var island = _game.Place(_alice, new Land("Island", subtypes: new[] { CardSubtype.Island }));
         island.Tap();
 
         // Both Chokes registered — Island gated.
-        ExpectedFailure.Because(4786, () =>
-            UntapStepRestrictions.ShouldSkipUntap(island, _alice).Should().BeTrue());
+        UntapStepRestrictions.ShouldSkipUntap(island, _alice).Should().BeTrue();
 
         // One Choke leaves — the other still gates.
         _zones.MoveCard(chokeA, ZoneType.Battlefield, ZoneType.Graveyard);
 
-        ExpectedFailure.Because(4786, () =>
-            UntapStepRestrictions.ShouldSkipUntap(island, _alice).Should().BeTrue());
+        UntapStepRestrictions.ShouldSkipUntap(island, _alice).Should().BeTrue();
 
         // Second Choke leaves — gate finally lifts.
         _zones.MoveCard(chokeB, ZoneType.Battlefield, ZoneType.Graveyard);
@@ -280,14 +279,14 @@ public class UntapSkipTests
     public void Registry_ExtraUntap_ReportedForNonControllerUntapStep()
     {
         // Endbringer controlled by Bob, tapped, on the battlefield.
-        var endbringer = (Creature)_game.Enter(_bob, "Endbringer");
+        // The overload that attaches the static: a deck-built Endbringer does
+        // nothing (#4787), so with it the exclusion below could not fail.
+        var endbringer = _game.Enter(_bob, EndbringerFactory.Create(_bob, eventBus: _bus));
         endbringer.Tap();
 
         // During ALICE's untap step it is an extra-untap candidate (Bob is
         // "another player" relative to Alice).
-        // #4787: a deck-built Endbringer never attaches its static.
-        ExpectedFailure.Because(4787, () =>
-            UntapStepRestrictions.ExtraUntapsDuring(_alice).Should().Contain(endbringer));
+        UntapStepRestrictions.ExtraUntapsDuring(_alice).Should().Contain(endbringer);
 
         // During BOB's OWN untap step it is NOT an extra-untap candidate —
         // the normal pass handles its controller's own untap.
@@ -297,7 +296,8 @@ public class UntapSkipTests
     [Fact]
     public void Registry_ExtraUntap_OnlyWhenTappedAndOnBattlefield()
     {
-        var endbringer = (Creature)_game.Enter(_bob, "Endbringer");
+        // The overload that attaches the static (#4787), as above.
+        var endbringer = _game.Enter(_bob, EndbringerFactory.Create(_bob, eventBus: _bus));
 
         // Untapped — nothing to untap, so not a candidate.
         endbringer.IsTapped.Should().BeFalse();
@@ -305,8 +305,7 @@ public class UntapSkipTests
 
         // Tapped — now a candidate.
         endbringer.Tap();
-        ExpectedFailure.Because(4787, () =>
-            UntapStepRestrictions.ExtraUntapsDuring(_alice).Should().Contain(endbringer));
+        UntapStepRestrictions.ExtraUntapsDuring(_alice).Should().Contain(endbringer);
 
         // Leaves the battlefield — rider lifts, no longer a candidate.
         _zones.MoveCard(endbringer, ZoneType.Battlefield, ZoneType.Graveyard);
