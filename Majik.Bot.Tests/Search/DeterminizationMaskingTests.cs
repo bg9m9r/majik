@@ -11,6 +11,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.StateMachine;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Bot.Tests.Search;
 
@@ -89,35 +90,36 @@ public class DeterminizationMaskingTests
     private static (GameContext ctx, Player self, IReadOnlyList<Creature> eligible)
         BuildCombatBoard(string[] oppRealHand)
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 3);
+        var game = new TestGame(bob: new(Life: 3));
+        var alice = game.Alice;
+        var bob = game.Bob;
 
         var bears = new List<Creature>();
         foreach (var n in new[] { "A", "B" })
         {
             var c = new Creature($"Bear{n}", "{1}{G}", 2, 2);
             c.ChangeOwner(alice);
-            alice.Zones.Battlefield.AddCard(c);
+            game.Place(alice, c);
             c.ClearSummoningSickness();
             bears.Add(c);
         }
 
         // Identical opponent graveyard (a public zone) in both games.
-        bob.Zones.GetZone(ZoneType.Graveyard).AddCard(Build("Mountain", bob));
+        game.Place(bob, Build("Mountain", bob), ZoneType.Graveyard);
 
         // Opponent's REAL hidden hand — the ONLY thing that differs between A and B.
         foreach (var n in oppRealHand)
-            bob.Zones.Hand.AddCard(Build(n, bob));
+            game.Place(bob, Build(n, bob), ZoneType.Hand);
 
         // Identical libraries (hidden, padded so the engine doesn't draw-lose).
         foreach (var _ in Enumerable.Range(0, 15))
         {
             var f = new Land("Forest");
             f.ChangeOwner(alice);
-            alice.Zones.GetZone(ZoneType.Library).AddCard(f);
+            game.Place(alice, f, ZoneType.Library);
             var g = new Land("Forest");
             g.ChangeOwner(bob);
-            bob.Zones.GetZone(ZoneType.Library).AddCard(g);
+            game.Place(bob, g, ZoneType.Library);
         }
 
         var ctx = SearchTestCtx.AtCombat(alice, bob);
@@ -132,43 +134,37 @@ public class DeterminizationMaskingTests
     /// </summary>
     private static (GameContext ctx, Player self) BuildPriorityBoard(string[] oppRealHand)
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
+        var game = new TestGame();
+        var alice = game.Alice;
+        var bob = game.Bob;
 
         foreach (var _ in Enumerable.Range(0, 2))
         {
             var land = new Land("Forest");
             land.ChangeOwner(alice);
-            alice.Zones.Battlefield.AddCard(land);
+            game.Place(alice, land);
         }
 
         var bear = new Creature("Grizzly Bears", "{1}{G}", 2, 2);
         bear.ChangeOwner(alice);
-        alice.Zones.Hand.AddCard(bear);
+        game.Place(alice, bear, ZoneType.Hand);
 
         // Opponent's REAL hidden hand — the ONLY thing that differs between A and B.
         foreach (var n in oppRealHand)
-            bob.Zones.Hand.AddCard(Build(n, bob));
+            game.Place(bob, Build(n, bob), ZoneType.Hand);
 
         foreach (var _ in Enumerable.Range(0, 15))
         {
             var f = new Land("Forest");
             f.ChangeOwner(alice);
-            alice.Zones.GetZone(ZoneType.Library).AddCard(f);
+            game.Place(alice, f, ZoneType.Library);
             var g = new Land("Forest");
             g.ChangeOwner(bob);
-            bob.Zones.GetZone(ZoneType.Library).AddCard(g);
+            game.Place(bob, g, ZoneType.Library);
         }
 
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var ctx = new GameContext(
-            self: alice,
-            allPlayers: new[] { alice, bob },
-            activePlayer: alice,
-            turnNumber: 3,
-            currentPhase: StepStateType.PreCombatMain,
-            stack: stack);
+        game.SetTurn(alice, StepStateType.PreCombatMain, 3);
+        var ctx = game.Context(alice);
 
         return (ctx, alice);
     }
@@ -280,15 +276,16 @@ public class DeterminizationMaskingTests
     /// </summary>
     private static SimState BuildSamplerRoot(string[] oppRealHand, int? worldSeed)
     {
-        var self = new Player("Self", 20);
-        var opp = new Player("Opp", 20);
+        var game = new TestGame();
+        var self = game.Alice;
+        var opp = game.Bob;
 
         foreach (var n in oppRealHand)
-            opp.Zones.Hand.AddCard(Build(n, opp));
+            game.Place(opp, Build(n, opp), ZoneType.Hand);
         foreach (var _ in Enumerable.Range(0, 6))
         {
-            opp.Zones.GetZone(ZoneType.Library).AddCard(Build("Mountain", opp));
-            self.Zones.GetZone(ZoneType.Library).AddCard(Build("Forest", self));
+            game.Place(opp, Build("Mountain", opp), ZoneType.Library);
+            game.Place(self, Build("Forest", self), ZoneType.Library);
         }
 
         var root = SimState.Capture(

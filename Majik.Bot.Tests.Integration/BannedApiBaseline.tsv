@@ -1,12 +1,2 @@
 # #4467 — existing uses of banned members: symbol<TAB>file<TAB>count. Counts only go down.
 # Regenerate with: python scripts/banned-api-baseline.py --update
-new EventBus	BotVsBotGameTests.cs	1
-CardInternalExtensions.SetZone(ICard, ZoneType)	Fuzz/GameInvariantObserverTests.cs	4
-new EventBus	Fuzz/GameInvariantObserverTests.cs	1
-new Player	Fuzz/GameInvariantObserverTests.cs	2
-new ContinuousEffectsService	Search/DecisionProfileTests.cs	1
-new EventBus	Search/DecisionProfileTests.cs	2
-new ReplacementBus	Search/DecisionProfileTests.cs	1
-new Stack	Search/DecisionProfileTests.cs	2
-CardInternalExtensions.SetZone(ICard, ZoneType)	Strategies/BelcherComboExecutorStrengthTests.cs	1
-new EventBus	VanillaShellGracefulDegradeTests.cs	1

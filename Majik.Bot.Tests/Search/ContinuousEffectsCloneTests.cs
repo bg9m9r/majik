@@ -6,6 +6,8 @@ using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Simulation;
 using Xunit;
+using Majik.TestSupport;
+using Majik.Core.Zones;
 
 namespace Majik.Bot.Tests.Search;
 
@@ -67,13 +69,17 @@ public sealed class ContinuousEffectsCloneTests
     {
         // A plain board with no ContinuousEffectsService should NOT have any
         // CES wired on the clone (no CES to discover, so no fresh CES built).
-        var alice = new Player("Alice", 20);
+        var game = new TestGame();
+        var alice = game.Alice;
         var bear = new Creature("Grizzly Bears", "{1}{G}", 2, 2);
         bear.ChangeOwner(alice);
         bear.ChangeController(alice);
-        alice.Zones.Battlefield.AddCard(bear);
-        // Deliberately NOT wiring ActiveEffects on bear — simulates a board
-        // with no live CES at all.
+        game.Place(alice, bear);
+        // A board with no layers at all, which a game never has: the bear is
+        // taken out of them again and the copy is made outside the game (inside
+        // it every battlefield permanent joins its layers).
+        bear.ActiveEffects = null;
+        game.Dispose();
 
         var cloned = GameStateCloner.Clone(new[] { alice });
         var clonedBear = (Creature)cloned.CardMap[bear.InstanceId];
@@ -107,19 +113,13 @@ public sealed class ContinuousEffectsCloneTests
     private static (Player alice, Player bob, Creature chieftain, Creature goblinWarrior)
         BuildLiveLordBoard()
     {
-        var alice = new Player("Alice", 20);
-        var bob   = new Player("Bob",   20);
-
-        // Shared ContinuousEffectsService — the "live" game's layer system.
-        var ces = new ContinuousEffectsService();
+        var game = new TestGame();
+        var alice = game.Alice;
+        var bob = game.Bob;
 
         // Goblin Chieftain: 2/2, registers a LordStaticEffect:
         //   "Other Goblin creatures you control have haste and get +1/+1."
-        var chieftain = GoblinChieftainFactory.Create(alice, ces);
-        chieftain.ChangeOwner(alice);
-        chieftain.ChangeController(alice);
-        alice.Zones.Battlefield.AddCard(chieftain); // sets Zone = Battlefield
-        chieftain.ActiveEffects = ces;              // wire so lord IsActive() works
+        var chieftain = (Creature)game.Place(alice, "Goblin Chieftain");
 
         // A plain Goblin Warrior (2/2) buffed by the Chieftain lord.
         var goblinWarrior = new Creature(
@@ -127,8 +127,7 @@ public sealed class ContinuousEffectsCloneTests
             subtypes: new[] { CardSubtype.Goblin, CardSubtype.Warrior });
         goblinWarrior.ChangeOwner(alice);
         goblinWarrior.ChangeController(alice);
-        alice.Zones.Battlefield.AddCard(goblinWarrior); // sets Zone = Battlefield
-        goblinWarrior.ActiveEffects = ces;              // wire so Compute sees the CES
+        game.Place(alice, goblinWarrior);
 
         return (alice, bob, chieftain, goblinWarrior);
     }

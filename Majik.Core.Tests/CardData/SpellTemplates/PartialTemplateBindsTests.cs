@@ -7,6 +7,7 @@ using Majik.Core.Game;
 using Majik.Core.Players;
 using Xunit;
 using Xunit.Abstractions;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.SpellTemplates;
 
@@ -37,9 +38,9 @@ public class PartialTemplateBindsTests(ITestOutputHelper output)
     {
         // The services of a game: a template or builder that needs the stack,
         // the trigger manager or the replacement bus binds as it does in play.
-        var caster = new Player("Alice", 20);
-        var opponent = new Player("Bob", 20);
-        var services = GameServices.Scratch(() => new[] { caster, opponent });
+        using var game = new TestGame();
+        var caster = game.Alice;
+        var services = game.Services;
         var factory = new ScryfallCardFactory(Repo, services.Replacements, services.Effects,
             services.Triggers, services.EventBus, services.Zones, services.Players);
         var partial = new List<string>();
@@ -98,7 +99,8 @@ public class PartialTemplateBindsTests(ITestOutputHelper output)
     [Fact]
     public void EveryAdaptedBuilder_WithoutTheServicesItNeeds_GivesNoDefinition_AndDoesNotThrow()
     {
-        var caster = new Player("Alice", 20);
+        // A player whose game is not entered: no service is found for it.
+        var caster = GameBuilder.BuildDetached("Alice").Players[0];
         var thrown = new List<string>();
         foreach (var name in NamedSpellDefinitions.AdaptedNames)
         {

@@ -11,6 +11,7 @@ using Majik.Core.Simulation;
 using Majik.Core.StateMachine;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Bot.Tests.Search;
 
@@ -39,31 +40,29 @@ public sealed class SandboxCastabilityTests
     /// </summary>
     private static (Player alice, Player bob, ICard bolt) BuildBoltBoard(int bobLife = 20)
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", bobLife);
+        var game = new TestGame(bob: new(Life: bobLife));
+        var alice = game.Alice;
+        var bob = game.Bob;
 
         // NamedCardFactory wires the Mountain with a real ManaAbility the
         // sandbox can tap for {R} (same pattern as CastSearchTests).
-        var mountain = (Land)NamedCardFactory.Create("Mountain", alice);
-        mountain.ChangeController(alice);
-        alice.Zones.Battlefield.AddCard(mountain);
+        game.Place(alice, "Mountain");
 
         // A REAL cloned-path Lightning Bolt: built from the embedded card
         // repo exactly like GameFacade's deck build produces it. The spell
         // definition is NOT carried on the card — it is resolved by NAME at
         // cast time via the spell-definition resolver under test.
-        var bolt = new ScryfallCardFactory(Repo).Create("Lightning Bolt", alice);
-        alice.Zones.Hand.AddCard(bolt);
+        var bolt = game.Place(alice, "Lightning Bolt", ZoneType.Hand);
 
         foreach (var _ in Enumerable.Range(0, 20))
         {
             var al = new Land("Forest");
             al.ChangeOwner(alice);
-            alice.Zones.GetZone(ZoneType.Library).AddCard(al);
+            game.Place(alice, al, ZoneType.Library);
 
             var bl = new Land("Forest");
             bl.ChangeOwner(bob);
-            bob.Zones.GetZone(ZoneType.Library).AddCard(bl);
+            game.Place(bob, bl, ZoneType.Library);
         }
 
         return (alice, bob, bolt);

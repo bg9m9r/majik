@@ -8,6 +8,8 @@ using Majik.Core.Domain.DomainEvents;
 using Majik.Core.Players.Agents;
 using Majik.Core.Random;
 using Xunit;
+using Majik.TestSupport;
+using Majik.Core.Zones;
 
 namespace Majik.Bot.Tests.Search;
 
@@ -81,14 +83,14 @@ public sealed class BotChoosesOnlyOfferedModesAndTargetsTests
 
     private static GameContext Ctx(Majik.Core.Players.Player self, Majik.Core.Players.Player other) =>
         new(self, new[] { self, other }, self, 1, Majik.Core.StateMachine.StepStateType.PreCombatMain,
-            new Majik.Core.Stack.Stack());
+            self.Game!.Services.Stack);
 
     private static Creature BearOf(Majik.Core.Players.Player p)
     {
         var bear = new Creature("Grizzly Bears", "{1}{G}", 2, 2);
         bear.ChangeOwner(p);
         bear.ChangeController(p);
-        p.Zones.Battlefield.AddCard(bear);
+        p.Game!.Place(p, bear, ZoneType.Battlefield);
         return bear;
     }
 
@@ -104,8 +106,9 @@ public sealed class BotChoosesOnlyOfferedModesAndTargetsTests
     {
         // Bob is the bot's usual aim, but only Alice controls a creature, so the
         // second slot ("creature that player controls") has no legal choice for Bob.
-        var alice = new Majik.Core.Players.Player("Alice", 20);
-        var bob = new Majik.Core.Players.Player("Bob", 20);
+        var game = new TestGame();
+        var alice = game.Alice;
+        var bob = game.Bob;
         var aliceBear = BearOf(alice);
         var ctx = Ctx(alice, bob);
         var bot = new BotPlayerAgent(alice, new BotConfig("Default", Strategy: "heuristic", RandomSeed: 1));
@@ -120,8 +123,9 @@ public sealed class BotChoosesOnlyOfferedModesAndTargetsTests
     [Fact]
     public async Task SearingBlaze_TheBotStillAimsAtTheOpponentWhoControlsACreature()
     {
-        var alice = new Majik.Core.Players.Player("Alice", 20);
-        var bob = new Majik.Core.Players.Player("Bob", 20);
+        var game = new TestGame();
+        var alice = game.Alice;
+        var bob = game.Bob;
         var aliceBear = BearOf(alice);
         var bobBear = BearOf(bob);
         var ctx = Ctx(alice, bob);
@@ -141,14 +145,15 @@ public sealed class BotChoosesOnlyOfferedModesAndTargetsTests
     {
         // "Destroy target creature" scores highest; when it has no legal target
         // the engine marks it unavailable and the bot takes the other mode.
-        var alice = new Majik.Core.Players.Player("Alice", 20);
+        var game = new TestGame();
+        var alice = game.Alice;
         var bot = new BotPlayerAgent(alice, new BotConfig("Default", Strategy: "heuristic", RandomSeed: 1));
         var modes = unavailable == 0
             ? new[] { "Destroy target creature.", "Draw a card." }
             : new[] { "Draw a card.", "Destroy target creature." };
         var reasons = new string?[] { null, null };
         reasons[unavailable] = "No legal target: target creature.";
-        var ctx = Ctx(alice, new Majik.Core.Players.Player("Bob", 20));
+        var ctx = Ctx(alice, game.Bob);
 
         var single = await bot.ChooseModeAmongAsync(ctx, modes, reasons);
         var multi = await bot.ChooseModesAmongAsync(ctx, modes, 1, 1, reasons);

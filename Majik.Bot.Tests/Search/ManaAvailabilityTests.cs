@@ -6,6 +6,7 @@ using Majik.Core.Cards;
 using Majik.Core.Players.Agents;
 using Majik.Core.ValueObjects;
 using Xunit;
+using Majik.Core.Zones;
 
 namespace Majik.Bot.Tests.Search;
 
@@ -29,7 +30,7 @@ public class ManaAvailabilityTests
             source: rock,
             controller: s.Self,
             manaGenerated: ManaCost.Parse("{1}")));
-        s.Self.Zones.Battlefield.AddCard(rock);
+        s.Self.Game!.Place(s.Self, rock, ZoneType.Battlefield);
         return rock;
     }
 
@@ -44,9 +45,10 @@ public class ManaAvailabilityTests
             source: dork,
             controller: s.Self,
             manaGenerated: ManaCost.Parse("{G}")));
-        s.Self.Zones.Battlefield.AddCard(dork);
         if (clearSummoningSickness)
-            dork.ClearSummoningSickness();
+            s.Game.Place(s.Self, dork);
+        else
+            s.Game.Enter(s.Self, dork); // it arrived this turn
         return dork;
     }
 
@@ -194,8 +196,8 @@ public class ManaAvailabilityTests
         var chainLightning = new Instant("Chain Lightning", manaCost: "{R}");  // CMC 1
         // Use a 3-CMC sorcery in the sorcery window (s.Context already has
         // Self as active player + PreCombatMain + empty stack).
-        var shock3 = new Sorcery("Shock3", manaCost: "{3}");
-        s.AddCardToHand(s.Self, shock3);
+        // A real card: the game offers no spell it cannot resolve.
+        var shock3 = s.Game.Place(s.Self, "Hordeling Outburst", ZoneType.Hand);
 
         var actions = LegalActionEnumerator.ForPriority(s.Context, s.Self);
 

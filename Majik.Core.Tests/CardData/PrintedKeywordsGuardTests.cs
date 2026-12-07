@@ -9,6 +9,7 @@ using Majik.Core.Players;
 using Majik.Core.Rules;
 using Xunit;
 using Xunit.Abstractions;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -46,15 +47,12 @@ public sealed class PrintedKeywordsGuardTests(ITestOutputHelper output)
             if (printed.Count == 0) continue;
             withKeywords++;
 
-            using var scope = CastingRestrictions.PushScope();
-            using var activation = ActivatedAbilityRestrictions.PushScope();
-            var owner = new Player("Alice");
-            var opponent = new Player("Bob");
-            var s = GameServices.Scratch(() => new[] { owner, opponent });
-            var card = DeckCardBuilder.Build(name, owner, Repo, s.Replacements, s.Effects,
-                s.Triggers, s.Zones, s.EventBus, routeThroughNamedFactories: true, services: s);
+            using var game = new TestGame();
+            var owner = game.Alice;
+            var s = game.Services;
+            var card = game.Game.CreateCard(owner, name);
 
-            var factoryOnly = NamedCardFactory.Create(name, new Player("Carol"));
+            var factoryOnly = NamedCardFactory.Create(name, game.Bob);
             var gained = printed.Where(k => Missing(factoryOnly, k)).ToList();
             if (gained.Count > 0) missingBefore++;
             foreach (var k in gained) gainedByKeyword[k.Name] = gainedByKeyword.GetValueOrDefault(k.Name) + 1;
@@ -184,7 +182,8 @@ public sealed class PrintedKeywordsGuardTests(ITestOutputHelper output)
     [Fact]
     public void APartialKeywordReader_IgnoresAMarkerFromTheCardData()
     {
-        var owner = new Player("Alice");
+        using var game = new TestGame();
+        var owner = game.Alice;
         var fromData = NamedCardFactory.Create("Lightning Bolt", owner);
         fromData.AddAbility(new KeywordAbility("Rebound", fromData, owner) { FromCardData = true });
         var typed = NamedCardFactory.Create("Lightning Bolt", owner);

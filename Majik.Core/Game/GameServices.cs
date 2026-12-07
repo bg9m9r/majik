@@ -95,12 +95,4 @@ public sealed class GameServices
     /// <summary>The game's own stores behind the static registries, installed by
     /// <see cref="Game.EnterScope"/>.</summary>
     public GameRegistries Registries { get; }
-
-    /// <summary>
-    /// For tests that give the services a roster of their own players, who are
-    /// seated in no game (#4513 moves them to a built game and deletes this).
-    /// Engine code uses <see cref="GameBuilder.BuildDetached"/>.
-    /// </summary>
-    internal static GameServices Scratch(Func<IReadOnlyList<Player>>? players = null) =>
-        GameBuilder.ComposeServices(players ?? (() => Array.Empty<Player>()), cards: null);
 }

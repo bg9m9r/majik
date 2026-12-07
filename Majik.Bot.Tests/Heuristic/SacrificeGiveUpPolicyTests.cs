@@ -9,6 +9,7 @@ using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Xunit;
+using Majik.Core.Zones;
 
 namespace Majik.Bot.Tests.Heuristic;
 
@@ -37,7 +38,7 @@ public class SacrificeGiveUpPolicyTests
     {
         card.ChangeOwner(p);
         card.ChangeController(p);
-        p.Zones.Battlefield.AddCard(card);
+        p.Game!.Place(p, card, ZoneType.Battlefield);
         return card;
     }
 

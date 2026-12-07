@@ -11,6 +11,7 @@ using Majik.Core.Players;
 using Majik.Core.Simulation;
 using Xunit;
 using Xunit.Abstractions;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Simulation;
 
@@ -104,9 +105,10 @@ public sealed class SideTablesFollowTheCopyTests(ITestOutputHelper output)
     [Fact]
     public void AChosenCreatureType_IsCarriedToACopy_AsTheCopysOwnChoice()
     {
-        var alice = new Player("Alice");
-        var engineer = PlagueEngineerFactory.Create(new CardBuildContext(alice, null, GameServices.Scratch()));
-        alice.Zones.Battlefield.AddCard(engineer);
+        using var game = new TestGame();
+        var alice = game.Alice;
+        var engineer = PlagueEngineerFactory.Create(new CardBuildContext(alice, null, game.Services));
+        game.Place(alice, engineer);
         var liveChoice = LiveChoiceOf(engineer);
         liveChoice.Choose("Goblin");
         CreatureTypes.Track(engineer, liveChoice);

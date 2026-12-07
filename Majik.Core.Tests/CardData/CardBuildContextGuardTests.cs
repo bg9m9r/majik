@@ -8,6 +8,7 @@ using Majik.Core.Players;
 using Majik.Core.Rules;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -80,8 +81,6 @@ public static TheoryData<string, ZoneType> ContextNamesByDestination()
     [MemberData(nameof(ContextNamesByDestination))]
     public void EnterThenLeave_LeavesEveryServiceAsBeforeEntering(string name, ZoneType destination)
     {
-        using var scope = CastingRestrictions.PushScope();
-        using var activation = ActivatedAbilityRestrictions.PushScope();
         var (card, s, owner) = BuiltInLibrary(name);
         var before = Counts(s, card);
 
@@ -97,7 +96,6 @@ public static TheoryData<string, ZoneType> ContextNamesByDestination()
         s.Zones.MoveCard(card, destination, ZoneType.Battlefield, owner);
         owner.Zones.Battlefield.RemoveCard(card);
         owner.Zones.Graveyard.AddCard(card);
-        card.SetZone(ZoneType.Graveyard);
         Counts(s, card).Should().BeEquivalentTo(before,
             $"{name} moved off the battlefield directly must undo what it registered there");
     }
@@ -106,8 +104,6 @@ public static TheoryData<string, ZoneType> ContextNamesByDestination()
     [MemberData(nameof(ContextNames))]
     public void ControlChange_RedoesTheRegistrations(string name)
     {
-        using var scope = CastingRestrictions.PushScope();
-        using var activation = ActivatedAbilityRestrictions.PushScope();
         var (card, s, owner) = BuiltInLibrary(name);
         var before = Counts(s, card);
         s.Zones.MoveCard(card, ZoneType.Library, ZoneType.Battlefield, owner);
@@ -123,14 +119,12 @@ public static TheoryData<string, ZoneType> ContextNamesByDestination()
 
     private static (ICard Card, GameServices Services, Player Owner) BuiltInLibrary(string name)
     {
-        var owner = new Player("Alice");
-        var opponent = new Player("Bob");
-        var services = GameServices.Scratch(() => new[] { owner, opponent });
-        var card = DeckCardBuilder.Build(name, owner, Repo, services.Replacements, services.Effects,
-            services.Triggers, services.Zones, services.EventBus,
-            routeThroughNamedFactories: true, services: services);
-        owner.Zones.Library.AddCard(card);
-        card.SetZone(ZoneType.Library);
+        // Not disposed here: the game's scope stays on the calling test.
+        var game = new TestGame();
+        var owner = game.Alice;
+        var services = game.Services;
+        var card = game.Game.CreateCard(owner, name);
+        game.Place(owner, card, ZoneType.Library);
         return (card, services, owner);
     }
 
@@ -156,12 +150,11 @@ public static TheoryData<string, ZoneType> ContextNamesByDestination()
 
     private static (ICard Card, GameServices Services) Built(string name, bool deckPath)
     {
-        var owner = new Player("Alice");
-        var services = GameServices.Scratch(() => new[] { owner });
+        var game = new TestGame();
+        var owner = game.Alice;
+        var services = game.Services;
         var card = deckPath
-            ? DeckCardBuilder.Build(name, owner, Repo, services.Replacements, services.Effects,
-                services.Triggers, services.Zones, services.EventBus,
-                routeThroughNamedFactories: true, services: services)
+            ? game.Game.CreateCard(owner, name)
             : NamedCardFactory.TryCreate(name, new CardBuildContext(owner, Repo.GetByName(name), services))!;
         // The deck path binds a context-built card's triggers to its zone (CR 603.6);
         // bind the factory-only card the same way so the counts compare like for like.

@@ -8,6 +8,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Effects;
 
@@ -17,11 +18,13 @@ namespace Majik.Core.Tests.Effects;
 /// </summary>
 public class WishRevealTests : IDisposable
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
-    public WishRevealTests() => AgentRegistry.Clear();
+    // Nobody answers for Alice: the wish takes its card with no agent.
+    public WishRevealTests() => AgentRegistry.Remove(_alice);
 
-    public void Dispose() => AgentRegistry.Clear();
+    public void Dispose() => _game.Dispose();
 
     private static ICard Eligible(string wish) => wish switch
     {
@@ -53,21 +56,15 @@ public class WishRevealTests : IDisposable
     [InlineData("Mastermind's Acquisition", false)]
     public void ACardFromOutsideTheGame_IsRevealedOnlyWhenThePrintedTextSaysSo(string wish, bool reveals)
     {
-        var services = GameServices.Scratch();
-        _ = new Majik.Core.Game.Game([_alice], services, new GameOptions());
-        var seen = new List<CardRevealedEvent>();
-        services.EventBus.Subscribe<CardRevealedEvent>(seen.Add);
-        var card = (Card)Eligible(wish);
-        card.SetOwner(_alice);
-        card.SetZone(ZoneType.Sideboard);
-        _alice.Wishboard.AddCard(card);
+        var seen = _game.Record<CardRevealedEvent>();
+        var card = _game.Place(_alice, (Card)Eligible(wish), ZoneType.Sideboard);
 
         var chosen = new ChosenSpellParams(
             ModeIndex: wish == "Mastermind's Acquisition" ? MastermindsAcquisitionFactory.ModeWishboard : null,
             X: null,
             Targets: Array.Empty<IReadOnlyList<object>>(),
             Mana: ManaPayment.Empty,
-            AllPlayers: new[] { _alice });
+            AllPlayers: _game.Players);
         foreach (var effect in Definition(wish).EffectFactory(chosen)) effect.Execute();
 
         _alice.Zones.Hand.GetCards().Should().Contain(card);

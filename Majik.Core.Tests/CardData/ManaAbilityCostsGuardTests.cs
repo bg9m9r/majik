@@ -9,6 +9,7 @@ using Majik.Core.Rules;
 using Majik.Core.ValueObjects;
 using Xunit;
 using Xunit.Abstractions;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -60,15 +61,12 @@ public sealed class ManaAbilityCostsGuardTests(ITestOutputHelper output)
             lines += costed.Count;
 
             ICard card;
-            using (CastingRestrictions.PushScope())
-            using (ActivatedAbilityRestrictions.PushScope())
+            using (var game = new TestGame())
             {
-                var owner = new Player("Alice");
-                var s = GameServices.Scratch(() => new[] { owner, new Player("Bob") });
+                var owner = game.Alice;
                 try
                 {
-                    card = DeckCardBuilder.Build(entity.Name, owner, Repo, s.Replacements, s.Effects,
-                        s.Triggers, s.Zones, s.EventBus, routeThroughNamedFactories: true, services: s);
+                    card = game.Game.CreateCard(owner, entity.Name);
                 }
                 catch
                 {
@@ -146,15 +144,12 @@ public sealed class ManaAbilityCostsGuardTests(ITestOutputHelper output)
             // (Chromatic Star) leaves the others unusable.
             for (var index = 0; ; index++)
             {
-                using var castingScope = CastingRestrictions.PushScope();
-                using var activatedScope = ActivatedAbilityRestrictions.PushScope();
-                var owner = new Player("Alice");
-                var s = GameServices.Scratch(() => new[] { owner, new Player("Bob") });
+                using var game = new TestGame();
+                var owner = game.Alice;
                 ICard card;
                 try
                 {
-                    card = DeckCardBuilder.Build(entity.Name, owner, Repo, s.Replacements, s.Effects,
-                        s.Triggers, s.Zones, s.EventBus, routeThroughNamedFactories: true, services: s);
+                    card = game.Game.CreateCard(owner, entity.Name);
                 }
                 catch
                 {
@@ -162,11 +157,7 @@ public sealed class ManaAbilityCostsGuardTests(ITestOutputHelper output)
                 }
                 var costed = card.Abilities.OfType<IManaAbility>().Where(a => a.ExtraCost?.Mana is { IsZero: false }).ToList();
                 if (index >= costed.Count || card is not Permanent perm) break;
-                owner.Zones.Battlefield.AddCard(card);
-                card.SetZone(Majik.Core.Zones.ZoneType.Battlefield);
-                card.SetController(owner);
-                if (perm is Creature creature) creature.ClearSummoningSickness();
-                else perm.HasSummoningSickness = false;
+                game.Place(owner, perm); // untapped and not summoning sick
 
                 var a = costed[index];
                 owner.AddManaToPool(ManaCost.Parse("{3}{W}{W}{U}{U}{B}{B}{R}{R}{G}{G}{C}{C}"));
@@ -207,15 +198,12 @@ public sealed class ManaAbilityCostsGuardTests(ITestOutputHelper output)
         {
             for (var index = 0; ; index++)
             {
-                using var castingScope = CastingRestrictions.PushScope();
-                using var activatedScope = ActivatedAbilityRestrictions.PushScope();
-                var owner = new Player("Alice");
-                var s = GameServices.Scratch(() => new[] { owner, new Player("Bob") });
+                using var game = new TestGame();
+                var owner = game.Alice;
                 ICard card;
                 try
                 {
-                    card = DeckCardBuilder.Build(entity.Name, owner, Repo, s.Replacements, s.Effects,
-                        s.Triggers, s.Zones, s.EventBus, routeThroughNamedFactories: true, services: s);
+                    card = game.Game.CreateCard(owner, entity.Name);
                 }
                 catch
                 {
@@ -223,12 +211,8 @@ public sealed class ManaAbilityCostsGuardTests(ITestOutputHelper output)
                 }
                 var costed = card.Abilities.OfType<IManaAbility>().Where(a => a.ExtraCost?.Mana is { IsZero: false }).ToList();
                 if (index >= costed.Count || card is not Permanent perm) break;
-                owner.Zones.Battlefield.AddCard(card);
-                card.SetZone(Majik.Core.Zones.ZoneType.Battlefield);
-                card.SetController(owner);
-                if (perm is Creature creature) creature.ClearSummoningSickness();
-                else perm.HasSummoningSickness = false;
-                owner.Zones.Library.AddCard(new Land("Wastes"));
+                game.Place(owner, perm); // untapped and not summoning sick
+                game.Place(owner, new Land("Wastes"), Majik.Core.Zones.ZoneType.Library);
                 owner.AddManaToPool(ManaCost.Parse("{3}{W}{W}{U}{U}{B}{B}{R}{R}{G}{G}{C}{C}"));
                 owner.MarkLost();
 
@@ -273,11 +257,8 @@ public sealed class ManaAbilityCostsGuardTests(ITestOutputHelper output)
         {
             for (var index = 0; ; index++)
             {
-                using var castingScope = CastingRestrictions.PushScope();
-                using var activatedScope = ActivatedAbilityRestrictions.PushScope();
-                var (card, a, owner) = (default(ICard), default(IManaAbility), default(Player));
-                var built = Built(entity.Name, index, out card, out a, out owner);
-                if (!built) break;
+                using var game = new TestGame();
+                if (!Built(game, entity.Name, index, out var card, out var a, out var owner)) break;
                 var cost = a!.ExtraCost!.Mana!;
                 owner!.AddManaToPool(all, provenanceSource: this, restriction: spellOnly);
                 if (a.CanActivate())
@@ -287,7 +268,8 @@ public sealed class ManaAbilityCostsGuardTests(ITestOutputHelper output)
                 }
 
                 // A fresh card: the same mana restricted to a spell, and unrestricted mana too.
-                Built(entity.Name, index, out card, out a, out owner);
+                using var second = new TestGame();
+                Built(second, entity.Name, index, out card, out a, out owner);
                 owner!.AddManaToPool(all, provenanceSource: this, restriction: spellOnly);
                 owner.AddManaToPool(all);
                 var restrictedBefore = owner.SpendablePool(Majik.Core.Mana.ManaSpendContext.None);
@@ -308,7 +290,8 @@ public sealed class ManaAbilityCostsGuardTests(ITestOutputHelper output)
                 // {G}: an unscoped payment spends {W} first for generic
                 // (ManaPool.PayPlain's order), so only the scope keeps it.
                 if (!System.Text.RegularExpressions.Regex.IsMatch(cost.ToBraceString(), @"^\{\d+\}$")) continue;
-                Built(entity.Name, index, out card, out a, out owner);
+                using var third = new TestGame();
+                Built(third, entity.Name, index, out card, out a, out owner);
                 var n = cost.CheapestTotal;
                 owner!.AddManaToPool(ManaCost.Parse(string.Concat(Enumerable.Repeat("{W}", n))), provenanceSource: this, restriction: spellOnly);
                 owner.AddManaToPool(ManaCost.Parse(string.Concat(Enumerable.Repeat("{G}", n))));
@@ -323,16 +306,13 @@ public sealed class ManaAbilityCostsGuardTests(ITestOutputHelper output)
         checkedAbilities.Should().BeGreaterThan(20);
         wrong.Should().BeEmpty("mana restricted to a spell may not be spent on a mana ability's cost (CR 106.4)");
 
-        static bool Built(string name, int index, out ICard? card, out IManaAbility? ability, out Player? owner)
+        static bool Built(TestGame game, string name, int index, out ICard? card, out IManaAbility? ability, out Player? owner)
         {
             card = null; ability = null;
-            owner = new Player("Alice");
-            var o = owner;
-            var s = GameServices.Scratch(() => new[] { o, new Player("Bob") });
+            owner = game.Alice;
             try
             {
-                card = DeckCardBuilder.Build(name, owner, Repo, s.Replacements, s.Effects,
-                    s.Triggers, s.Zones, s.EventBus, routeThroughNamedFactories: true, services: s);
+                card = game.Game.CreateCard(owner, name);
             }
             catch
             {
@@ -340,11 +320,7 @@ public sealed class ManaAbilityCostsGuardTests(ITestOutputHelper output)
             }
             var costed = card.Abilities.OfType<IManaAbility>().Where(a => a.ExtraCost?.Mana is { IsZero: false }).ToList();
             if (index >= costed.Count || card is not Permanent perm) return false;
-            owner.Zones.Battlefield.AddCard(card);
-            card.SetZone(Majik.Core.Zones.ZoneType.Battlefield);
-            card.SetController(owner);
-            if (perm is Creature creature) creature.ClearSummoningSickness();
-            else perm.HasSummoningSickness = false;
+            game.Place(owner, perm); // untapped and not summoning sick
             ability = costed[index];
             return true;
         }

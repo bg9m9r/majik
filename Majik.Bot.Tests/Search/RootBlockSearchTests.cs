@@ -10,6 +10,7 @@ using Majik.Core.Players;
 using Majik.Core.StateMachine;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Bot.Tests.Search;
 
@@ -35,18 +36,19 @@ public class RootBlockSearchTests
     private static (GameContext ctx, Player self, IReadOnlyList<Creature> attackers, IReadOnlyList<Creature> eligible)
         BuildBlockBoard(string[]? oppRealHand = null)
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 4);
+        var game = new TestGame(bob: new(Life: 4));
+        var alice = game.Alice;
+        var bob = game.Bob;
 
         var attacker = new Creature("Juggernaut", "{4}", 5, 5);
         attacker.ChangeOwner(alice);
-        alice.Zones.Battlefield.AddCard(attacker);
+        game.Place(alice, attacker);
         attacker.ClearSummoningSickness();
         attacker.Tap(); // declared live
 
         var blocker = new Creature("Grizzly Bears", "{1}{G}", 2, 2);
         blocker.ChangeOwner(bob);
-        bob.Zones.Battlefield.AddCard(blocker);
+        game.Place(bob, blocker);
         blocker.ClearSummoningSickness();
 
         // Optional REAL hidden hand on the ATTACKER's side (the defender's
@@ -54,30 +56,23 @@ public class RootBlockSearchTests
         if (oppRealHand != null)
         {
             foreach (var n in oppRealHand)
-                alice.Zones.Hand.AddCard(Build(n, alice));
+                game.Place(alice, Build(n, alice), ZoneType.Hand);
         }
 
         foreach (var _ in Enumerable.Range(0, 15))
         {
             var f = new Land("Forest"); f.ChangeOwner(alice);
-            alice.Zones.GetZone(ZoneType.Library).AddCard(f);
+            game.Place(alice, f, ZoneType.Library);
             var g = new Land("Forest"); g.ChangeOwner(bob);
-            bob.Zones.GetZone(ZoneType.Library).AddCard(g);
+            game.Place(bob, g, ZoneType.Library);
         }
 
         // The live engine asks for blocks while the current step is still
         // DeclareAttackers (the DeclareBlockers transition happens inside the
         // grantStepPriority callback after blocks are declared) with the
         // ATTACKER as both self and active player on the shared ctx.
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var ctx = new GameContext(
-            self: alice,
-            allPlayers: new[] { alice, bob },
-            activePlayer: alice,
-            turnNumber: 3,
-            currentPhase: StepStateType.DeclareAttackers,
-            stack: stack);
+        game.SetTurn(alice, StepStateType.DeclareAttackers, 3);
+        var ctx = game.Context(alice);
 
         return (ctx, bob, new[] { attacker }, new[] { blocker });
     }

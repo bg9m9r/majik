@@ -176,23 +176,8 @@ public sealed class BelcherComboExecutorStrengthTests
             Repo.GetByName(name)
             ?? throw new InvalidOperationException($"'{name}' not in embedded seed"));
 
-    private static void PlaceOnBattlefield(GameFacade facade, Player owner, string name)
-    {
-        var live = DeckCardBuilder.BuildFromShell(
-            shell: BuildShell(name),
-            owner: owner,
-            cardRepo: Repo,
-            replacements: facade.Replacements,
-            effects: facade.ContinuousEffects,
-            routeThroughNamedFactories: true,
-            triggers: facade.Triggers,
-            zones: null,
-            eventBus: facade.EventBus);
-        live.SetOwner(owner);
-        live.SetController(owner);
-        live.SetZone(ZoneType.Battlefield);
-        owner.Zones.GetZone(ZoneType.Battlefield).AddCard(live);
-    }
+    private static void PlaceOnBattlefield(GameFacade facade, Player owner, string name) =>
+        facade.Place(owner, owner.Game!.CreateCard(owner, name), ZoneType.Battlefield);
 
     private static void SetLife(Player p, int life)
     {

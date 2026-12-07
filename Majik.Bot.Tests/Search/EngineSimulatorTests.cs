@@ -6,6 +6,7 @@ using Majik.Core.Players;
 using Majik.Core.StateMachine;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Bot.Tests.Search;
 
@@ -15,9 +16,10 @@ public class EngineSimulatorTests
     public void Simulator_Advance_GivesAttackDecision_AndRollout_RewardsLethalSwing()
     {
         // Alice: enough power on board to kill Bob if unblocked; Bob: no blockers, low life.
-        var alice = new Player("Alice", 20); var bob = new Player("Bob", 3);
-        foreach (var n in new[]{"A","B"}) { var c = new Creature($"Bear{n}", "{1}{G}", 2,2); c.ChangeOwner(alice); alice.Zones.Battlefield.AddCard(c); c.ClearSummoningSickness(); }
-        foreach (var _ in Enumerable.Range(0,15)) { var f=new Land("Forest"); f.ChangeOwner(alice); alice.Zones.GetZone(ZoneType.Library).AddCard(f); var g=new Land("Forest"); g.ChangeOwner(bob); bob.Zones.GetZone(ZoneType.Library).AddCard(g); }
+        var game = new TestGame(bob: new(Life: 3));
+        var alice = game.Alice; var bob = game.Bob;
+        foreach (var n in new[]{"A","B"}) { var c = new Creature($"Bear{n}", "{1}{G}", 2,2); c.ChangeOwner(alice); game.Place(alice, c, ZoneType.Battlefield); c.ClearSummoningSickness(); }
+        foreach (var _ in Enumerable.Range(0,15)) { var f=new Land("Forest"); f.ChangeOwner(alice); game.Place(alice, f, ZoneType.Library); var g=new Land("Forest"); g.ChangeOwner(bob); game.Place(bob, g, ZoneType.Library); }
 
         var root = SimState.Capture(new[]{alice,bob}, activePlayer: alice, turnNumber: 3, phase: PhaseStateType.Combat, searchedSeat: alice);
         var sim = new EngineSimulator(ArchetypeWeights.ForArchetype("Burn"));

@@ -3,6 +3,8 @@ using Majik.Bot;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Xunit;
+using Majik.TestSupport;
+using Majik.Core.Zones;
 
 namespace Majik.Bot.Tests;
 
@@ -19,7 +21,8 @@ public sealed class BotLifePaymentTests
     [InlineData(1, false)]
     public async Task ShockLandOffer_IsDeclined_WhenPayingWouldLose(int life, bool pays)
     {
-        var self = new Player("Bot", startingLife: life);
+        var game = new TestGame(alice: new(Life: life));
+        var self = game.Alice;
         var agent = new BotPlayerAgent(self, new BotConfig("Burn"));
 
         var answer = await agent.ChooseYesNoAsync(null, "Pay 2 life for Sacred Foundry to enter untapped?", "Sacred Foundry");
@@ -30,7 +33,7 @@ public sealed class BotLifePaymentTests
     [Fact]
     public async Task AYesNoThatIsNotAPayment_IsStillAccepted()
     {
-        var agent = new BotPlayerAgent(new Player("Bot", startingLife: 1), new BotConfig("Burn"));
+        var agent = new BotPlayerAgent(new TestGame(alice: new(Life: 1)).Alice, new BotConfig("Burn"));
         (await agent.ChooseYesNoAsync(null, "Search your library for a basic land card?", null)).Should().BeTrue();
     }
 
@@ -42,7 +45,8 @@ public sealed class BotLifePaymentTests
     [InlineData(7, true)]  // paying 7 at 7 life loses the game
     public void Griselbrand_PayingSevenLife_IsLegal_TheBotRefusesItOnlyWhenLethal(int life, bool refuses)
     {
-        var self = new Player("Bot", startingLife: life);
+        var game = new TestGame(alice: new(Life: life));
+        var self = game.Alice;
         var griselbrand = Majik.Core.CardData.Factories.GriselbrandFactory.Create(self);
         var ability = griselbrand.Abilities.OfType<Majik.Core.Abilities.ActivatedAbility>().Single();
         var action = new Majik.Core.Players.Agents.PriorityAction.ActivateAbility(ability, Array.Empty<object>());
@@ -54,16 +58,12 @@ public sealed class BotLifePaymentTests
 
     private static Majik.Core.Cards.Land Basic(Player p, string name)
     {
-        var land = (Majik.Core.Cards.Land)Majik.Core.CardData.NamedCardFactory.Create(name, p);
-        land.ChangeController(p);
-        p.Zones.Battlefield.AddCard(land);
-        return land;
+        return (Majik.Core.Cards.Land)p.Game!.Place(p, p.Game.CreateCard(p, name), ZoneType.Battlefield);
     }
 
     private static Majik.Core.Players.Agents.PriorityAction.CastSpell Cast(Player p, string name)
     {
-        var card = Majik.Core.CardData.NamedCardFactory.Create(name, p);
-        p.Zones.Hand.AddCard(card);
+        var card = p.Game!.Place(p, p.Game.CreateCard(p, name), ZoneType.Hand);
         return new Majik.Core.Players.Agents.PriorityAction.CastSpell(card, Array.Empty<object>());
     }
 
@@ -82,8 +82,9 @@ public sealed class BotLifePaymentTests
     [InlineData("Dismember", 5, 1, false)]
     public void PhyrexianCast_AtExactlyTheLifeNeeded_IsRefused(string spell, int life, int mountains, bool refuses)
     {
-        var self = new Player("Bot", startingLife: life);
-        var opponent = new Player("Human", 20);
+        var game = new TestGame(alice: new(Life: life));
+        var self = game.Alice;
+        var opponent = game.Bob;
         for (var i = 0; i < mountains; i++) Basic(self, "Mountain");
         var cast = Cast(self, spell);
 
@@ -95,7 +96,8 @@ public sealed class BotLifePaymentTests
     [Fact]
     public void PhyrexianCast_LifeNeeded_IsTheFewestPipsTheManaCannotPay()
     {
-        var self = new Player("Bot", startingLife: 20);
+        var game = new TestGame();
+        var self = game.Alice;
         Basic(self, "Swamp");
         Basic(self, "Mountain");
         var cast = Cast(self, "Dismember");

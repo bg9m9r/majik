@@ -16,6 +16,7 @@ using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Majik.Core.Tests.Helpers;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -39,9 +40,9 @@ namespace Majik.Core.Tests.CardData.Factories;
 [Trait("Color", "W")]
 public class VoiceOfVictoryFactoryTests : IDisposable
 {
-    public VoiceOfVictoryFactoryTests() => CastingRestrictions.Clear();
+    private readonly TestGame _game = new();
 
-    public void Dispose() => CastingRestrictions.Clear();
+    public void Dispose() => _game.Dispose();
 
     // -----------------------------------------------------------------------
     // Identity
@@ -50,7 +51,7 @@ public class VoiceOfVictoryFactoryTests : IDisposable
     [Fact]
     public void VoiceOfVictory_IsWhiteHumanBard_2_2_ManaValue2()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         var card = VoiceOfVictoryFactory.Create(alice);
 
         card.Should().BeOfType<Creature>();
@@ -71,14 +72,13 @@ public class VoiceOfVictoryFactoryTests : IDisposable
 
     /// <summary>Voice of Victory built as a game builds it, on Alice's side of
     /// a two-player battlefield.</summary>
-    private static (Player Alice, Player Bob) OnTheBattlefield()
+    private (Player Alice, Player Bob) OnTheBattlefield()
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
-        var services = GameServices.Scratch(() => new[] { alice, bob });
+        var alice = _game.Alice;
+        var bob = _game.Bob;
+        var services = _game.Services;
         var card = VoiceOfVictoryFactory.Create(new CardBuildContext(alice, null, services));
-        alice.Zones.Library.AddCard(card);
-        card.SetZone(ZoneType.Library);
+        _game.Place(alice, card, ZoneType.Library);
         services.Zones.MoveCard(card, ZoneType.Library, ZoneType.Battlefield, alice);
         return (alice, bob);
     }
@@ -123,19 +123,17 @@ public class VoiceOfVictoryFactoryTests : IDisposable
     [Fact]
     public void Mobilize_OnAttack_CreatesTwoTappedAndAttackingRedWarriorTokens()
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
+        var alice = _game.Alice;
+        var bob = _game.Bob;
 
-        var eventBus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(eventBus);
-        var triggers = new TriggerManager(stack, eventBus);
+        var eventBus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
 
         var voice = VoiceOfVictoryFactory.Create(
             alice,
             triggers: triggers);
-        alice.Zones.Battlefield.AddCard(voice);
-        voice.SetZone(ZoneType.Battlefield);
-        voice.ClearSummoningSickness();
+        _game.Place(alice, voice);
 
         // Start combat and declare Voice of Victory as an attacker against Bob.
         LiveAttack.Declare(alice, bob, voice);
@@ -178,19 +176,17 @@ public class VoiceOfVictoryFactoryTests : IDisposable
     [Fact]
     public void Mobilize_Tokens_AreSacrificed_AtNextEndStep()
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
+        var alice = _game.Alice;
+        var bob = _game.Bob;
 
-        var eventBus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(eventBus);
-        var triggers = new TriggerManager(stack, eventBus);
+        var eventBus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
 
         var voice = VoiceOfVictoryFactory.Create(
             alice,
             triggers: triggers);
-        alice.Zones.Battlefield.AddCard(voice);
-        voice.SetZone(ZoneType.Battlefield);
-        voice.ClearSummoningSickness();
+        _game.Place(alice, voice);
 
         LiveAttack.Declare(alice, bob, voice);
         eventBus.Publish(new CreatureAttacksEvent(voice, bob));

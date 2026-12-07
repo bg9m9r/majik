@@ -164,8 +164,6 @@ new Player	CardData/AssaultronInvaderTests.cs	1
 CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/AtraxaGrandUnifierTests.cs	4
 GameRegistryScope.PushForGame()	CardData/AtraxaGrandUnifierTests.cs	2
 new Player	CardData/AtraxaGrandUnifierTests.cs	6
-GameServices.Scratch(Func<IReadOnlyList<Player>>?)	CardData/AttackTriggerGuardTests.cs	1
-new Player	CardData/AttackTriggerGuardTests.cs	2
 CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/AuraOfSilenceTests.cs	15
 new Player	CardData/AuraOfSilenceTests.cs	2
 Card.Zone.set	CardData/BadgermoleCubTests.cs	1
@@ -229,11 +227,6 @@ new Player	CardData/BlackcleaveCliffsTests.cs	1
 Card.Zone.set	CardData/BladeOfTheBloodchiefTests.cs	5
 CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/BladeOfTheBloodchiefTests.cs	4
 new Player	CardData/BladeOfTheBloodchiefTests.cs	1
-CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/BlastZoneTests.cs	11
-GameServices.Scratch(Func<IReadOnlyList<Player>>?)	CardData/BlastZoneTests.cs	1
-new EventBus	CardData/BlastZoneTests.cs	1
-new Player	CardData/BlastZoneTests.cs	2
-new Stack	CardData/BlastZoneTests.cs	1
 new Player	CardData/BlazemireVergeTests.cs	1
 new Player	CardData/BleachboneVergeTests.cs	1
 CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/BlinkmothNexusTests.cs	5
@@ -343,9 +336,6 @@ CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/BridgeFromBelowFactoryT
 new Player	CardData/BridgeFromBelowFactoryTests.cs	2
 CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/BringToLightTests.cs	5
 new Player	CardData/BringToLightTests.cs	1
-CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/BuildTimeStaticEffectsGuardTests.cs	2
-GameServices.Scratch(Func<IReadOnlyList<Player>>?)	CardData/BuildTimeStaticEffectsGuardTests.cs	1
-new Player	CardData/BuildTimeStaticEffectsGuardTests.cs	2
 CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/BuriedAliveFactoryTests.cs	1
 new EventBus	CardData/BuriedAliveFactoryTests.cs	1
 new Player	CardData/BuriedAliveFactoryTests.cs	1
@@ -376,9 +366,6 @@ new Player	CardData/CancelTests.cs	2
 new Stack	CardData/CancelTests.cs	1
 new StackResolver	CardData/CancelTests.cs	1
 new ZoneService	CardData/CancelTests.cs	1
-CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/CardBuildContextGuardTests.cs	2
-GameServices.Scratch(Func<IReadOnlyList<Player>>?)	CardData/CardBuildContextGuardTests.cs	2
-new Player	CardData/CardBuildContextGuardTests.cs	3
 CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/CardDefRebindSourceTests.cs	9
 new ContinuousEffectsService	CardData/CardDefRebindSourceTests.cs	2
 new EventBus	CardData/CardDefRebindSourceTests.cs	3
@@ -432,14 +419,6 @@ new ContinuousEffectsService	CardData/ChannelLandBinderTests.cs	1
 new Player	CardData/ChannelLandBinderTests.cs	8
 new Stack	CardData/ChannelLandBinderTests.cs	1
 new Player	CardData/ChokeTests.cs	1
-CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/ChooseCardNameGuardTests.cs	3
-GameServices.Scratch(Func<IReadOnlyList<Player>>?)	CardData/ChooseCardNameGuardTests.cs	1
-new EventBus	CardData/ChooseCardNameGuardTests.cs	2
-new Player	CardData/ChooseCardNameGuardTests.cs	6
-new Stack	CardData/ChooseCardNameGuardTests.cs	2
-CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/ChooseCreatureTypeGuardTests.cs	1
-GameServices.Scratch(Func<IReadOnlyList<Player>>?)	CardData/ChooseCreatureTypeGuardTests.cs	2
-new Player	CardData/ChooseCreatureTypeGuardTests.cs	6
 CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/ChordOfCallingTests.cs	2
 new EventBus	CardData/ChordOfCallingTests.cs	1
 new Player	CardData/ChordOfCallingTests.cs	6
@@ -532,8 +511,6 @@ new ZoneService	CardData/ConversionTests.cs	1
 new Player	CardData/CopperlineGorgeTests.cs	1
 CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/CorruptedConvictionTests.cs	2
 new Player	CardData/CorruptedConvictionTests.cs	1
-GameServices.Scratch(Func<IReadOnlyList<Player>>?)	CardData/CostModifierInventoryTests.cs	1
-new Player	CardData/CostModifierInventoryTests.cs	2
 CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/CostlyPlunderTests.cs	2
 new Player	CardData/CostlyPlunderTests.cs	1
 CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/CounselOfTheSoratamiTests.cs	1
@@ -1273,10 +1250,6 @@ CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/Factories/AtarkasComman
 new ContinuousEffectsService	CardData/Factories/AtarkasCommandFactoryTests.cs	1
 new Player	CardData/Factories/AtarkasCommandFactoryTests.cs	2
 new ReplacementBus	CardData/Factories/AtarkasCommandFactoryTests.cs	2
-Card.Zone.set	CardData/Factories/AttackTaxPaywallFactoryTests.cs	2
-CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/Factories/AttackTaxPaywallFactoryTests.cs	5
-GameServices.Scratch(Func<IReadOnlyList<Player>>?)	CardData/Factories/AttackTaxPaywallFactoryTests.cs	1
-new Player	CardData/Factories/AttackTaxPaywallFactoryTests.cs	2
 CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/Factories/AugurOfAutumnFactoryTests.cs	8
 new EventBus	CardData/Factories/AugurOfAutumnFactoryTests.cs	1
 new Player	CardData/Factories/AugurOfAutumnFactoryTests.cs	8
@@ -6123,12 +6096,6 @@ new Player	CardData/Factories/VivienReidFactoryTests.cs	2
 CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/Factories/VoiceOfTheBlessedFactoryTests.cs	3
 new ContinuousEffectsService	CardData/Factories/VoiceOfTheBlessedFactoryTests.cs	3
 new Player	CardData/Factories/VoiceOfTheBlessedFactoryTests.cs	2
-CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/Factories/VoiceOfVictoryFactoryTests.cs	3
-GameServices.Scratch(Func<IReadOnlyList<Player>>?)	CardData/Factories/VoiceOfVictoryFactoryTests.cs	1
-new EventBus	CardData/Factories/VoiceOfVictoryFactoryTests.cs	2
-new Player	CardData/Factories/VoiceOfVictoryFactoryTests.cs	7
-new Stack	CardData/Factories/VoiceOfVictoryFactoryTests.cs	2
-new TriggerManager	CardData/Factories/VoiceOfVictoryFactoryTests.cs	2
 CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/Factories/VoidWinnowerFactoryTests.cs	1
 new ContinuousEffectsService	CardData/Factories/VoidWinnowerFactoryTests.cs	5
 new EventBus	CardData/Factories/VoidWinnowerFactoryTests.cs	1
@@ -6633,9 +6600,6 @@ new ZoneService	CardData/GrantedActivatedAbilitiesTests.cs	1
 CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/GraspOfDarknessTests.cs	4
 new ContinuousEffectsService	CardData/GraspOfDarknessTests.cs	3
 new Player	CardData/GraspOfDarknessTests.cs	2
-CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/GraveyardExileInventoryTests.cs	1
-GameServices.Scratch(Func<IReadOnlyList<Player>>?)	CardData/GraveyardExileInventoryTests.cs	1
-new Player	CardData/GraveyardExileInventoryTests.cs	2
 CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/GraveyardGluttonBackFaceAbilityTests.cs	5
 new EventBus	CardData/GraveyardGluttonBackFaceAbilityTests.cs	2
 new Player	CardData/GraveyardGluttonBackFaceAbilityTests.cs	2
@@ -7006,8 +6970,6 @@ new Player	CardData/LotusBloomTests.cs	1
 CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/LotusCobraTests.cs	3
 new Player	CardData/LotusCobraTests.cs	4
 new Player	CardData/LotusPetalTests.cs	1
-GameServices.Scratch(Func<IReadOnlyList<Player>>?)	CardData/LoyaltyTargetsGuardTests.cs	1
-new Player	CardData/LoyaltyTargetsGuardTests.cs	2
 CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/LumraBellowOfTheWoodsTests.cs	3
 new ContinuousEffectsService	CardData/LumraBellowOfTheWoodsTests.cs	1
 new EventBus	CardData/LumraBellowOfTheWoodsTests.cs	1
@@ -7039,9 +7001,6 @@ CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/MalevolentRumbleFactory
 new Player	CardData/MalevolentRumbleFactoryTests.cs	1
 CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/MalevolentRumbleTests.cs	11
 new Player	CardData/MalevolentRumbleTests.cs	12
-CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/ManaAbilityCostsGuardTests.cs	3
-GameServices.Scratch(Func<IReadOnlyList<Player>>?)	CardData/ManaAbilityCostsGuardTests.cs	4
-new Player	CardData/ManaAbilityCostsGuardTests.cs	8
 CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/ManaCryptTests.cs	4
 new EventBus	CardData/ManaCryptTests.cs	1
 new Player	CardData/ManaCryptTests.cs	2
@@ -7342,11 +7301,6 @@ new Stack	CardData/OmnathLocusOfCreationTests.cs	6
 new TriggerManager	CardData/OmnathLocusOfCreationTests.cs	6
 CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/OptTests.cs	1
 new Player	CardData/OptTests.cs	1
-CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/OptionalTriggerBinderTests.cs	1
-GameServices.Scratch(Func<IReadOnlyList<Player>>?)	CardData/OptionalTriggerBinderTests.cs	1
-new Player	CardData/OptionalTriggerBinderTests.cs	2
-GameServices.Scratch(Func<IReadOnlyList<Player>>?)	CardData/OptionalTriggerGuardTests.cs	2
-new Player	CardData/OptionalTriggerGuardTests.cs	4
 new Player	CardData/OracleLandActivatedAbilityBinderTests.cs	3
 Card.Zone.set	CardData/OracleLoyaltyAbilityBinderTests.cs	11
 new Player	CardData/OracleLoyaltyAbilityBinderTests.cs	17
@@ -7509,8 +7463,6 @@ new Player	CardData/PriestOfFellRitesTests.cs	12
 new Stack	CardData/PriestOfFellRitesTests.cs	1
 CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/PrimevalTitanTests.cs	12
 new Player	CardData/PrimevalTitanTests.cs	7
-GameServices.Scratch(Func<IReadOnlyList<Player>>?)	CardData/PrintedKeywordsGuardTests.cs	1
-new Player	CardData/PrintedKeywordsGuardTests.cs	4
 CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/PrismaticEndingTests.cs	3
 new Player	CardData/PrismaticEndingTests.cs	2
 CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/PrizedAmalgamTests.cs	9
@@ -7646,9 +7598,6 @@ CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/RepealTests.cs	5
 new Player	CardData/RepealTests.cs	2
 CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/RepelCalamityTests.cs	2
 new Player	CardData/RepelCalamityTests.cs	2
-CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/ReplacementRegistrationInventoryTests.cs	1
-GameServices.Scratch(Func<IReadOnlyList<Player>>?)	CardData/ReplacementRegistrationInventoryTests.cs	2
-new Player	CardData/ReplacementRegistrationInventoryTests.cs	4
 CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/ReprisalTests.cs	2
 new Player	CardData/ReprisalTests.cs	2
 CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/ResolveTimeSelfSacBusTests.cs	1
@@ -7705,9 +7654,6 @@ new Player	CardData/RuneScarredDemonTests.cs	5
 CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/SacCostCentralSeamBusTests.cs	2
 new EventBus	CardData/SacCostCentralSeamBusTests.cs	1
 new Player	CardData/SacCostCentralSeamBusTests.cs	2
-CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/SacrificeChoiceCostGuardTests.cs	2
-GameServices.Scratch(Func<IReadOnlyList<Player>>?)	CardData/SacrificeChoiceCostGuardTests.cs	2
-new Player	CardData/SacrificeChoiceCostGuardTests.cs	4
 new Player	CardData/SacrificeChoiceEffectGuardTests.cs	1
 Card.Zone.set	CardData/SagaBinderNamedCardsTests.cs	1
 new Player	CardData/SagaBinderNamedCardsTests.cs	1
@@ -7953,8 +7899,6 @@ new Player	CardData/SpellTemplates/ModalTemplateCastFlowTests.cs	2
 new Stack	CardData/SpellTemplates/ModalTemplateCastFlowTests.cs	1
 new StackResolver	CardData/SpellTemplates/ModalTemplateCastFlowTests.cs	1
 new ZoneService	CardData/SpellTemplates/ModalTemplateCastFlowTests.cs	1
-GameServices.Scratch(Func<IReadOnlyList<Player>>?)	CardData/SpellTemplates/PartialTemplateBindsTests.cs	1
-new Player	CardData/SpellTemplates/PartialTemplateBindsTests.cs	3
 new Player	CardData/SpellTemplates/SpellTemplateRegistryTests.cs	1
 new Player	CardData/SpellTemplates/TemplateRefusalGuardTests.cs	3
 CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/SpellTemplates/TemplateTargetFilterScannerTests.cs	2
@@ -8995,9 +8939,6 @@ CardInternalExtensions.SetZone(ICard, ZoneType)	Costs/BlitzAlternativeCostTests.
 new Player	Costs/BlitzAlternativeCostTests.cs	2
 Card.Zone.set	Costs/BuybackOverloadTests.cs	5
 new Player	Costs/BuybackOverloadTests.cs	1
-CardInternalExtensions.SetZone(ICard, ZoneType)	Costs/CardCostChoiceInventoryGuardTests.cs	1
-GameServices.Scratch(Func<IReadOnlyList<Player>>?)	Costs/CardCostChoiceInventoryGuardTests.cs	1
-new Player	Costs/CardCostChoiceInventoryGuardTests.cs	2
 CardInternalExtensions.SetZone(ICard, ZoneType)	Costs/ConvokeAdditionalCostTests.cs	4
 new EventBus	Costs/ConvokeAdditionalCostTests.cs	1
 new Player	Costs/ConvokeAdditionalCostTests.cs	2
@@ -9040,8 +8981,6 @@ new Stack	Costs/LavaDartFlashbackTests.cs	1
 new ZoneService	Costs/LavaDartFlashbackTests.cs	1
 CardInternalExtensions.SetZone(ICard, ZoneType)	Costs/ManaColorSubstitutionPermissionTests.cs	9
 new Player	Costs/ManaColorSubstitutionPermissionTests.cs	2
-GameServices.Scratch(Func<IReadOnlyList<Player>>?)	Costs/ManaEffectCardsGuardTests.cs	1
-new Player	Costs/ManaEffectCardsGuardTests.cs	1
 CardInternalExtensions.SetZone(ICard, ZoneType)	Costs/ManaPaymentFailureAfterProductionTests.cs	2
 new EventBus	Costs/ManaPaymentFailureAfterProductionTests.cs	1
 new Player	Costs/ManaPaymentFailureAfterProductionTests.cs	2
@@ -9385,9 +9324,6 @@ new StateBasedActions	Effects/UntilControllersNextTurnExpiryTests.cs	1
 new TriggerManager	Effects/UntilControllersNextTurnExpiryTests.cs	1
 new TurnDriver	Effects/UntilControllersNextTurnExpiryTests.cs	1
 new ZoneService	Effects/UntilControllersNextTurnExpiryTests.cs	1
-CardInternalExtensions.SetZone(ICard, ZoneType)	Effects/WishRevealTests.cs	1
-GameServices.Scratch(Func<IReadOnlyList<Player>>?)	Effects/WishRevealTests.cs	1
-new Player	Effects/WishRevealTests.cs	1
 new Player	Effects/WishTutorEffectTests.cs	1
 CardInternalExtensions.SetZone(ICard, ZoneType)	Events/CardMovedEventLkiControllerTests.cs	5
 new EventBus	Events/CardMovedEventLkiControllerTests.cs	1
@@ -10257,8 +10193,6 @@ CardInternalExtensions.SetZone(ICard, ZoneType)	Simulation/SandboxPerfTests.cs	1
 new Player	Simulation/SandboxPerfTests.cs	2
 CardInternalExtensions.SetZone(ICard, ZoneType)	Simulation/SandboxResumeTests.cs	3
 new Player	Simulation/SandboxResumeTests.cs	2
-GameServices.Scratch(Func<IReadOnlyList<Player>>?)	Simulation/SideTablesFollowTheCopyTests.cs	1
-new Player	Simulation/SideTablesFollowTheCopyTests.cs	1
 new ContinuousEffectsService	Simulation/SimRebinderTests.cs	1
 new EventBus	Simulation/SimRebinderTests.cs	2
 new Player	Simulation/SimRebinderTests.cs	4

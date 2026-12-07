@@ -11,6 +11,7 @@ using Majik.Core.Services;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Bot.Tests.FullGameGate;
 
@@ -30,7 +31,8 @@ public sealed class GateBotIsTheClientBotTests
     [InlineData("EldraziRamp", 1234)]
     public void TheGatesSeat_IsBuiltLikeTheClientsSeat(string deck, int seed)
     {
-        var player = new Player("Bot", 20);
+        var game = new TestGame();
+        var player = game.Alice;
 
         var gate = FullGameGateRunner.CreateAgent(player, deck, seed);
         // BotSeat.Create with the default (heuristic) policy is the client's
@@ -95,21 +97,20 @@ public sealed class GateBotIsTheClientBotTests
             .Concat(Enumerable.Range(0, 57).Select(_ => DeckCardShellBuilder.Build(Repo.GetByName("Wastes")!))).ToList();
         var facade = GameFacade.Create("Bot", "Other", deck, other, cardRepo: Repo);
         var self = facade.Alice;
-        var zones = new ZoneService();
         ICard Take(string name) => self.Zones.Library.GetCards().First(c => c.Name == name || name.StartsWith(c.Name + " // ", StringComparison.Ordinal));
-        foreach (var n in lands) zones.MoveCardTo(Take(n), ZoneType.Battlefield, self);
+        foreach (var n in lands) facade.Place(self, Take(n), ZoneType.Battlefield);
         foreach (var n in theirs)
-            zones.MoveCardTo(facade.Bob.Zones.Library.GetCards().First(c => c.Name == n), ZoneType.Battlefield, facade.Bob);
-        foreach (var n in names.Where(n => n is not ("Think Twice" or "Opt"))) zones.MoveCardTo(Take(n), ZoneType.Hand, self);
-        zones.MoveCardTo(Take("Think Twice"), ZoneType.Graveyard, self);
+            facade.Place(facade.Bob, facade.Bob.Zones.Library.GetCards().First(c => c.Name == n), ZoneType.Battlefield);
+        foreach (var n in names.Where(n => n is not ("Think Twice" or "Opt"))) facade.Place(self, Take(n), ZoneType.Hand);
+        facade.Place(self, Take("Think Twice"), ZoneType.Graveyard);
         var opt = (Card)Take("Opt");
-        zones.MoveCardTo(opt, ZoneType.Exile, self);
+        facade.Place(self, opt, ZoneType.Exile);
         opt.GrantRuntimeExileCast(self, ManaCost.Parse("U"));
 
         // The cast dispatcher's spell definitions, as in a game: the engine
         // offers a spell only when it has rules for it and its targets exist.
-        var stack = new Majik.Core.Stack.Stack(new Majik.Core.Events.EventBus());
-        var definitions = SpellDefinitionResolverFactory.Create(Repo)!;
+        var stack = self.Game!.Services.Stack;
+        var definitions = SpellDefinitionResolverFactory.Create(Repo, self.Game.Services)!;
         GameContext Context(Majik.Core.Players.Player active) =>
             new(self, new[] { self, facade.Bob }, active, turnNumber: 3,
                 currentPhase: Majik.Core.StateMachine.StepStateType.PreCombatMain, stack: stack)

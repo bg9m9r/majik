@@ -86,7 +86,7 @@ when a test makes many in a loop.
 | `new ScriptedAgent()` and `AgentRegistry.Set(p, agent)` | `_game.Script(p)` |
 | A test of "no agent is registered" | `AgentRegistry.Remove(p)` after creating the game |
 | `XRegistry.PushScope()`, `XRestrictions.Clear()` for the registries a game owns | Delete: the game's scope isolates them |
-| `GameServices.Scratch` with `DeckCardBuilder.Build(…)` | `_game.Game.CreateCard(p, "Card Name")` |
+| `DeckCardBuilder.Build(…)` with services of its own | `_game.Game.CreateCard(p, "Card Name")` |
 | A `static` helper that builds cards | An instance method using `_game` |
 
 `SpellCaster`, `SpellCastFlow` and `AbilityActivator` are per-action objects, not

@@ -5,6 +5,7 @@ using Majik.Core.CardData;
 using Majik.Core.Cards;
 using Majik.Core.Players;
 using Xunit;
+using Majik.Core.Zones;
 
 namespace Majik.Bot.Tests;
 
@@ -26,7 +27,7 @@ public class HiddenReachPenaltyTests
     private static ICard Build(string name, Player owner) => Factory.Create(name, owner);
 
     private static void AddToOppHand(BotTestScenario s, string name)
-        => s.Opponent.Zones.Hand.AddCard(Build(name, s.Opponent));
+        => s.Opponent.Game!.Place(s.Opponent, Build(name, s.Opponent), ZoneType.Hand);
 
     // ── Core formula ─────────────────────────────────────────────────────────
 

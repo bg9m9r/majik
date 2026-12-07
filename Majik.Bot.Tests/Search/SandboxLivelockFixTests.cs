@@ -11,6 +11,8 @@ using Majik.Core.Simulation;
 using Majik.Core.StateMachine;
 using System.Diagnostics;
 using Xunit;
+using Majik.TestSupport;
+using Majik.Core.Zones;
 
 namespace Majik.Bot.Tests.Search;
 
@@ -157,19 +159,17 @@ public sealed class SandboxLivelockFixTests
         // The agent proposes CastSpell repeatedly; without Fix 2 the loop
         // would spin to kActionLimit. With Fix 2 the failed cast is treated
         // as a pass → the round ends quickly.
-        var bus = new Majik.Core.Events.EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var zones = new Majik.Core.Services.ZoneService(bus);
-        var triggers = new Majik.Core.Abilities.TriggerManager(stack, bus);
-        var resolver = new Majik.Core.Services.StackResolver(bus, zones);
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
-        var priority = new Majik.Core.Game.PriorityManager(
-            new List<Player> { alice, bob }, stack, bus, triggers);
+        var game = new TestGame();
+        var alice = game.Alice;
+        var bob = game.Bob;
+        var stack = game.Services.Stack;
+        var zones = game.Services.Zones;
+        var resolver = game.Services.Resolver;
+        var priority = game.Services.Priority;
 
         var bolt = new Instant("Bolt", "{R}");
         bolt.ChangeOwner(alice);
-        alice.Zones.Hand.AddCard(bolt);
+        game.Place(alice, bolt, ZoneType.Hand);
 
         var dispatchCount = 0;
         // Dispatcher returns false = cast failed
@@ -189,7 +189,7 @@ public sealed class SandboxLivelockFixTests
             new[] { alice, bob }, priority, stack, resolver, zones,
             new Dictionary<Player, IPlayerAgent> { [alice] = aliceAgent, [bob] = bobAgent },
             () => 1, () => StepStateType.PreCombatMain,
-            new Majik.Core.Game.LandDropTracker(),
+            game.Services.LandDrops,
             castDispatcher: failingDispatcher);
 
         var sw = Stopwatch.StartNew();
@@ -244,8 +244,9 @@ public sealed class SandboxLivelockFixTests
 
     private static (Player alice, Player bob) BuildBoard(bool spelledHands)
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
+        var game = new TestGame();
+        var alice = game.Alice;
+        var bob = game.Bob;
         SetupPlayer(alice, spelledHands);
         SetupPlayer(bob, spelledHands);
         return (alice, bob);
@@ -259,7 +260,7 @@ public sealed class SandboxLivelockFixTests
             var land = new Land("Forest");
             land.ChangeOwner(p);
             land.ChangeController(p);
-            p.Zones.Battlefield.AddCard(land);
+            p.Game!.Place(p, land, ZoneType.Battlefield);
         }
         // 2 creatures already on battlefield (ready to attack)
         for (var i = 0; i < 2; i++)
@@ -267,7 +268,7 @@ public sealed class SandboxLivelockFixTests
             var bear = new Creature($"Grizzly Bears {i}", "{1}{G}", 2, 2);
             bear.ChangeOwner(p);
             bear.ChangeController(p);
-            p.Zones.Battlefield.AddCard(bear);
+            p.Game!.Place(p, bear, ZoneType.Battlefield);
             bear.ClearSummoningSickness();
         }
         // Hand: always 3 lands
@@ -275,7 +276,7 @@ public sealed class SandboxLivelockFixTests
         {
             var land = new Land("Forest");
             land.ChangeOwner(p);
-            p.Zones.Hand.AddCard(land);
+            p.Game!.Place(p, land, ZoneType.Hand);
         }
         if (spelledHands)
         {
@@ -285,7 +286,7 @@ public sealed class SandboxLivelockFixTests
             {
                 var bear = new Creature($"Grizzly Bears Hand {i}", "{1}{G}", 2, 2);
                 bear.ChangeOwner(p);
-                p.Zones.Hand.AddCard(bear);
+                p.Game!.Place(p, bear, ZoneType.Hand);
             }
         }
         // Library: 20 lands (prevent draw-loss)
@@ -293,7 +294,7 @@ public sealed class SandboxLivelockFixTests
         {
             var land = new Land("Forest");
             land.ChangeOwner(p);
-            p.Zones.Library.AddCard(land);
+            p.Game!.Place(p, land, ZoneType.Library);
         }
     }
 }

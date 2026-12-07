@@ -5,6 +5,7 @@ using Majik.Core.CardData.SpellTemplates;
 using Majik.Core.Players;
 using Xunit;
 using Xunit.Abstractions;
+using Majik.TestSupport;
 
 namespace Majik.Bot.Tests.Decks;
 
@@ -29,7 +30,8 @@ public class DeckBindingAuditTests
     public void Audit_PrintsBindingsPerDeck()
     {
         var repo = new EmbeddedCardRepository();
-        var synth = new Player("Synth", 20);
+        var game = new TestGame();
+        var synth = game.Alice;
 
         foreach (var archetype in BotDeckCatalog.Archetypes.OrderBy(a => a))
         {

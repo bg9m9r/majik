@@ -1,9 +1,9 @@
 using FluentAssertions;
-using Majik.Core.CardData;
 using Majik.Core.Cards;
 using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Zones;
+using Majik.TestSupport;
 using Xunit;
 
 namespace Majik.Bot.Tests;
@@ -14,13 +14,12 @@ namespace Majik.Bot.Tests;
 /// </summary>
 public class WishPickTests
 {
-    private readonly Player _bot = new("Bot", 20);
+    private readonly TestGame _game = new();
+    private Player _bot => _game.Alice;
 
     private ICard Put(string name, ZoneType zone)
     {
-        var card = NamedCardFactory.Create(name, _bot);
-        _bot.Zones.GetZone(zone).AddCard(card);
-        return card;
+        return _game.Place(_bot, name, zone);
     }
 
     private async Task<ICard?> TakeAsync()

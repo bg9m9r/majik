@@ -10,6 +10,7 @@ using Majik.Core.Rules;
 using Majik.Core.Zones;
 using Xunit;
 using Xunit.Abstractions;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Costs;
 
@@ -106,15 +107,14 @@ public sealed class CardCostChoiceInventoryGuardTests(ITestOutputHelper output)
 
     private static (Player Owner, ICard Card, GameServices Services)? Build(string name)
     {
-        var owner = new Player("Alice");
-        var opponent = new Player("Bob");
-        var s = GameServices.Scratch(() => new[] { owner, opponent });
+        // Not disposed here: the game's scope stays on the caller.
+        var game = new TestGame();
+        var owner = game.Alice;
+        var s = game.Services;
         try
         {
-            var card = DeckCardBuilder.Build(name, owner, Repo, s.Replacements, s.Effects,
-                s.Triggers, s.Zones, s.EventBus, routeThroughNamedFactories: true, services: s);
-            owner.Zones.Library.AddCard(card);
-            card.SetZone(ZoneType.Library);
+            var card = game.Game.CreateCard(owner, name);
+            game.Place(owner, card, ZoneType.Library);
             return (owner, card, s);
         }
         catch (Exception)
