@@ -205,9 +205,13 @@ public sealed class AbzanFalconerFlyingEffect : StaticAbilityEffect
     /// itself qualifies — no "other" clause) and have at least one +1/+1
     /// counter on it (CR 122.1).
     /// </summary>
-    public override bool AppliesTo(Creature creature)
+    public override bool AppliesTo(Creature creature) => AppliesTo((Permanent)creature);
+
+    // #4056: a crewed Vehicle is a creature without being the Creature class.
+    public override bool AppliesTo(Permanent creature)
     {
         if (creature.Zone != ZoneType.Battlefield) return false;
+        if (!IsCreatureForLaterLayer(creature)) return false;
         if (!ReferenceEquals(creature.Controller, _source.Controller)) return false;
         return creature.Counters.Count(CounterType.PlusOnePlusOne) > 0;
     }

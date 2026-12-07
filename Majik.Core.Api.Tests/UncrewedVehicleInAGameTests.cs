@@ -292,6 +292,24 @@ public sealed class UncrewedVehicleInAGameTests
         (crewed!.Power, crewed.Toughness).Should().Be((2, 2));
     }
 
+    [Theory]
+    [InlineData("Tempered Steel", 5, 5)]
+    [InlineData("Heartless Summoning", 2, 2)]
+    public async Task Rule613_4c_ACrewedVehicleGetsItsControllersAnthems(string lord, int power, int toughness)
+    {
+        var t = LiveTable.Create(new Seat(Battlefield: [lord, "Smuggler's Copter", "Grizzly Bears"]), new Seat());
+        var copter = On(t, t.Alice, "Smuggler's Copter");
+        CardSnapshotDto? uncrewed = null, crewed = null;
+
+        await t.RunAsync(Look.InMain(t,
+            () => { uncrewed = Look.At(t, copter); return Crew(copter); },
+            () => { crewed = Look.At(t, copter); return null; }));
+
+        t.Problems.Should().BeEmpty();
+        uncrewed!.Power.Should().BeNull();
+        (crewed!.Power, crewed.Toughness).Should().Be((power, toughness));
+    }
+
     /// <summary>
     /// The copy effect is applied directly: no deck-built card copies a
     /// noncreature artifact yet (the enter-as-copy binder copies creatures only).

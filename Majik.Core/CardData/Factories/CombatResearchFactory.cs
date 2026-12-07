@@ -259,8 +259,11 @@ internal sealed class ConditionalWardWhileLegendaryEffect : StaticAbilityEffect
         && _aura.AttachedTo.Zone == ZoneType.Battlefield
         && CombatResearchFactory.IsAttachedToLegendary(_aura);
 
-    public override bool AppliesTo(Creature creature) =>
-        ReferenceEquals(_aura.AttachedTo, creature);
+    public override bool AppliesTo(Creature creature) => AppliesTo((Permanent)creature);
+
+    // #4056: a crewed Vehicle is a creature without being the Creature class.
+    public override bool AppliesTo(Permanent creature) =>
+        IsCreatureForLaterLayer(creature) && ReferenceEquals(_aura.AttachedTo, creature);
 
     public override void Apply(CreatureCharacteristics chars)
     {

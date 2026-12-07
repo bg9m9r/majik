@@ -221,9 +221,13 @@ public sealed class SliverLegionAnthemEffect : StaticAbilityEffect
 
     public override bool IsActive() => _source.Zone == ZoneType.Battlefield;
 
-    public override bool AppliesTo(Creature creature)
+    public override bool AppliesTo(Creature creature) => AppliesTo((Permanent)creature);
+
+    // #4056: a crewed Vehicle is a creature without being the Creature class.
+    public override bool AppliesTo(Permanent creature)
     {
         if (creature.Zone != ZoneType.Battlefield) return false;
+        if (!IsCreatureForLaterLayer(creature)) return false;
         // CR 109.5 — "All Sliver creatures": no controller filter; every
         // player's Slivers (including Sliver Legion itself) are buffed.
         return creature.HasSubtype(CardSubtype.Sliver);
