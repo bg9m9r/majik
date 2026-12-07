@@ -28,8 +28,8 @@ public class GitHubWebhookTests
     [Fact]
     public void ParseClosedIssueNumbers_finds_same_and_cross_repo_refs()
     {
-        var prBody = "Fixes the wedge.\n\nCloses #50\nAlso closes bg9m9r/majik#51";
-        var nums = GitHubWebhookService.ParseClosedIssueNumbers(prBody, "bg9m9r/majik");
+        var prBody = "Fixes the wedge.\n\nCloses #50\nAlso closes Majik-Gaming-LLC/majik#51";
+        var nums = GitHubWebhookService.ParseClosedIssueNumbers(prBody, "Majik-Gaming-LLC/majik");
         nums.Should().BeEquivalentTo(new[] { 50, 51 });
     }
 
@@ -37,7 +37,7 @@ public class GitHubWebhookTests
     public void ParseClosedIssueNumbers_ignores_other_repo_cross_refs()
     {
         var prBody = "Closes other/repo#99\nCloses #7";
-        var nums = GitHubWebhookService.ParseClosedIssueNumbers(prBody, "bg9m9r/majik");
+        var nums = GitHubWebhookService.ParseClosedIssueNumbers(prBody, "Majik-Gaming-LLC/majik");
         nums.Should().BeEquivalentTo(new[] { 7 });
     }
 
@@ -60,14 +60,14 @@ public class GitHubWebhookTests
         {
           "action": "closed",
           "pull_request": { "merged": true, "body": "Closes #50", "merged_at": "2026-06-24T10:00:00Z" },
-          "repository": { "full_name": "bg9m9r/majik" }
+          "repository": { "full_name": "Majik-Gaming-LLC/majik" }
         }
         """;
 
-        var handled = await svc.HandlePullRequestAsync(json, "bg9m9r/majik", default);
+        var handled = await svc.HandlePullRequestAsync(json, "Majik-Gaming-LLC/majik", default);
 
         handled.Should().BeTrue();
-        reports.Verify(r => r.MarkMergedAsync(report.Id, "bg9m9r/majik",
+        reports.Verify(r => r.MarkMergedAsync(report.Id, "Majik-Gaming-LLC/majik",
             It.IsAny<DateTime>(), It.IsAny<CancellationToken>()), Times.Once);
     }
 
@@ -79,10 +79,10 @@ public class GitHubWebhookTests
         var svc = new GitHubWebhookService(reports.Object);
         var json = """
         { "action": "closed", "pull_request": { "merged": false, "body": "Closes #50" },
-          "repository": { "full_name": "bg9m9r/majik" } }
+          "repository": { "full_name": "Majik-Gaming-LLC/majik" } }
         """;
 
-        var handled = await svc.HandlePullRequestAsync(json, "bg9m9r/majik", default);
+        var handled = await svc.HandlePullRequestAsync(json, "Majik-Gaming-LLC/majik", default);
 
         handled.Should().BeFalse();
         reports.Verify(r => r.MarkMergedAsync(It.IsAny<Guid>(), It.IsAny<string>(),

@@ -12,7 +12,7 @@ namespace Majik.Core.Api;
 /// The two-seat names the desktop client and the two-player tests use, each one
 /// a line over the seat list. This file is the only place in the API that names
 /// two players, and it goes when the client reads the list
-/// (bg9m9r/majik.client#188). Engine, server and bot code uses
+/// (Majik-Gaming-LLC/majik.client#188). Engine, server and bot code uses
 /// <see cref="Seats"/>, <see cref="ReplaceAgent"/> and
 /// <see cref="Create(GameSetup)"/>.
 /// </summary>
