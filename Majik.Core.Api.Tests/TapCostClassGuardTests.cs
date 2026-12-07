@@ -34,7 +34,8 @@ public sealed class TapCostClassGuardTests
     private static IEnumerable<(string Name, string Keyword, int Number, CardEntity Entity)> CrewAndSaddleCards() =>
         from entity in Repo.Search(null, implementedOnly: false, int.MaxValue)
         let match = Regex.Match(entity.OracleText ?? "", @"^(Crew|Saddle) (\d+)\b", RegexOptions.Multiline)
-        where match.Success
+        // A row a data refresh added with no definition is refused: no game uses it.
+        where match.Success && (entity.JoinedPool is null || CardImplementation.IsPlayable(entity.Name, out _))
         select (entity.Name, match.Groups[1].Value, int.Parse(match.Groups[2].Value), entity);
 
     private static Func<PromptDto, GameCommand?> InMain(LiveTable t, params Func<PromptDto, GameCommand?>[] steps)

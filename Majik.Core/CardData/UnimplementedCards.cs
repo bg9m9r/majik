@@ -123,6 +123,68 @@ public static class UnimplementedCards
         ["Walker of Secret Ways"] = new(4858, "Whenever this creature deals combat damage to a player, look at that player's hand."),
         // #4495 — a card the player may play from an opponent's exile is never offered (ninjutsu itself runs).
         ["Fallen Shinobi"] = new(4495, "Until end of turn, you may play those cards without paying their mana costs."),
+        // #3593 — storm reads no turn state in a real game.
+        ["Brain Freeze"] = new(3593, "Storm"),
+        ["Tendrils of Agony"] = new(3593, "Storm"),
+        // #4796 — pool widening: text wired only in a Create overload no game calls (class of #4729).
+        ["Conversion"] = new(4796, "All Mountains are Plains."),
+        ["Golgari Grave-Troll"] = new(4796, "This creature enters with a +1/+1 counter on it for each creature card in your graveyard."),
+        ["Hammer of Nazahn"] = new(4796, "Equipped creature gets +2/+0 and has indestructible."),
+        ["Lurrus of the Dream-Den"] = new(4796, "Once during each of your turns, you may cast a permanent spell with mana value 2 or less from your graveyard."),
+        ["Mana Vault"] = new(4796, "This artifact doesn't untap during your untap step."),
+        ["Mox Diamond"] = new(4796, "If this artifact would enter, you may discard a land card instead."),
+        ["Nadu, Winged Wisdom"] = new(4796, "This ability triggers only twice each turn."),
+        ["Null Rod"] = new(4796, "Activated abilities of artifacts can't be activated."),
+        ["Skullclamp"] = new(4796, "Equipped creature gets +1/-1."),
+        ["Smoke"] = new(4796, "Players can't untap more than one creature during their untap steps."),
+        ["Spiteful Prankster"] = new(4796, "During your turn, this creature has first strike."),
+        ["Stasis"] = new(4796, "Players skip their untap steps."),
+        ["Static Orb"] = new(4796, "players can't untap more than two permanents during their untap steps."),
+        ["Sulfuric Vortex"] = new(4796, "If a player would gain life, that player gains no life instead."),
+        ["Underworld Breach"] = new(4796, "Each nonland card in your graveyard has escape."),
+        ["Winter Orb"] = new(4796, "players can't untap more than one land during their untap steps."),
+        // #4797 — pool widening: a choice the player should get is made for them, or not offered.
+        ["Amped Raptor"] = new(4797, "You may cast that card by paying an amount of {E} equal to its mana value rather than paying its mana cost."),
+        ["Brago, King Eternal"] = new(4797, "exile any number of target nonland permanents you control"),
+        ["Engineered Plague"] = new(4797, "As this enchantment enters, choose a creature type."),
+        ["Goblin Lackey"] = new(4797, "you may put a Goblin permanent card from your hand onto the battlefield."),
+        ["Goblin Recruiter"] = new(4797, "search your library for any number of Goblin cards"),
+        ["Goblin Welder"] = new(4797, "Choose target artifact a player controls and target artifact card in that player's graveyard."),
+        ["Grief"] = new(4797, "You choose a nonland card from it."),
+        ["Misdirection"] = new(4797, "Change the target of target spell with a single target."),
+        ["Mother of Runes"] = new(4797, "gains protection from the color of your choice"),
+        ["Mizzix's Mastery"] = new(4797, "For each card exiled this way, copy it, and you may cast the copy without paying its mana cost."),
+        ["Mystic Sanctuary"] = new(4797, "you may put target instant or sorcery card from your graveyard on top of your library."),
+        ["Oko, Thief of Crowns"] = new(4797, "Target artifact or creature loses all abilities and becomes a green Elk creature with base power and toughness 3/3."),
+        ["Pyrokinesis"] = new(4797, "deals 4 damage divided as you choose among any number of target creatures."),
+        ["Uro, Titan of Nature's Wrath"] = new(4797, "then you may put a land card from your hand onto the battlefield."),
+        ["Yorion, Sky Nomad"] = new(4797, "exile any number of other nonland permanents you own and control."),
+        // #4798 — pool widening: a printed line is left out or changed.
+        ["Aboleth Spawn"] = new(4798, "you may copy that ability."),
+        ["Berserk"] = new(4798, "destroy that creature if it attacked this turn."),
+        ["Muxus, Goblin Grandee"] = new(4798, "Whenever Muxus attacks, it gets +1/+1 until end of turn for each other Goblin you control."),
+        ["Pernicious Deed"] = new(4798, "Destroy each artifact, creature, and enchantment with mana value X or less."),
+        ["Phlage, Titan of Fire's Fury"] = new(4798, "When Phlage enters, sacrifice it unless it escaped."),
+        ["Sensei's Divining Top"] = new(4798, "{1}: Look at the top three cards of your library, then put them back in any order."),
+        ["Snap"] = new(4798, "Untap up to two lands."),
+        ["Tibalt's Trickery"] = new(4798, "Choose 1, 2, or 3 at random."),
+        ["Yawgmoth's Bargain"] = new(4798, "Skip your draw step."),
+        ["Hogaak, Arisen Necropolis"] = new(4798, "You can't spend mana to cast this spell."),
+        ["Mana Crypt"] = new(4798, "deals 3 damage to you."),
+        ["Necropotence"] = new(4798, "Whenever you discard a card, exile that card from your graveyard."),
+        ["Sai of the Shinobi"] = new(4798, "Whenever a creature you control enters, you may attach this Equipment to it."),
+        ["The One Ring"] = new(4798, "you gain protection from everything until your next turn."),
+        ["Urza's Bauble"] = new(4798, "Look at a card at random in target player's hand."),
+        // #4804 — pool widening: the alternative cost is never offered. Refused, not
+        // listed in CastWays (owner decision, 2026-12-07).
+        ["Daze"] = new(4804, "You may return an Island you control to its owner's hand rather than pay this spell's mana cost."),
+        ["Fireblast"] = new(4804, "You may sacrifice two Mountains rather than pay this spell's mana cost."),
+        ["Foil"] = new(4804, "You may discard an Island card and another card rather than pay this spell's mana cost."),
+        ["Snuff Out"] = new(4804, "If you control a Swamp, you may pay 4 life rather than pay this spell's mana cost."),
+        // #3858 — delve cannot be used to pay (same owner decision).
+        ["Treasure Cruise"] = new(3858, "Delve"),
+        // #4824 — a mana ability that works from the hand is never offered to a player.
+        ["Simian Spirit Guide"] = new(4824, "Exile this card from your hand: Add {R}."),
     };
 
     /// <summary>The <see cref="Lines"/> entry for <paramref name="name"/>; a

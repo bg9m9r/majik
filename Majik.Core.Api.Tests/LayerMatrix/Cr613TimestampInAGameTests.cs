@@ -21,7 +21,7 @@ namespace Majik.Core.Api.Tests.LayerMatrix;
 /// effect is Wedding Festivity ("creatures you control get +1/+1"), a layer 7c
 /// addition that gives the same result in either order.</item>
 /// <item>613.7h, i, j, k (planes, phenomena, schemes, vanguards, conspiracies,
-/// stickers): none is in the pool, see
+/// stickers): no playable card is one, see
 /// <see cref="Rule613_7h_to_k_ThePoolHasNoCardThoseRulesApplyTo"/>.</item>
 /// </list>
 /// </summary>
@@ -468,11 +468,12 @@ public sealed class Cr613TimestampInAGameTests
             Graveyard: [alices], Library: ["Living End"]),
         new Seat(Graveyard: [bobs]));
 
-    // ---- 613.7h to 613.7k: card kinds the pool does not have ----
+    // ---- 613.7h to 613.7k: card kinds no game can use ----
 
     /// <summary>Planes, phenomena and schemes (613.7h), vanguards (613.7i),
-    /// conspiracies (613.7j) and stickers (613.7k) are not in the pool, so no cell can
-    /// reach them. A data refresh that adds one fails here and asks for the cell.</summary>
+    /// conspiracies (613.7j) and stickers (613.7k): the Legacy and Vintage pool (#4700)
+    /// has rows for conspiracies and sticker cards, all refused as not playable, so no
+    /// cell can reach them. One that becomes playable fails here and asks for the cell.</summary>
     [Fact]
     public void Rule613_7h_to_k_ThePoolHasNoCardThoseRulesApplyTo()
     {
@@ -480,6 +481,7 @@ public sealed class Cr613TimestampInAGameTests
         var found = new Majik.Core.CardData.EmbeddedCardRepository().Search(null, implementedOnly: false, limit: int.MaxValue)
             .Where(c => c.TypeLine.Split([' ', '—'], StringSplitOptions.RemoveEmptyEntries).Intersect(types).Any()
                 || (c.OracleText ?? "").Contains("sticker", StringComparison.OrdinalIgnoreCase))
+            .Where(c => c.JoinedPool is null || Majik.Core.CardData.CardImplementation.IsPlayable(c.Name, out _))
             .Select(c => c.Name)
             .ToList();
 

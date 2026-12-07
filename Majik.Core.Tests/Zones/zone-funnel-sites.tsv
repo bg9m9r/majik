@@ -340,7 +340,6 @@ set-after-add	CardData/Factories/LongRoadHomeFactory.cs	2
 set-after-add	CardData/Factories/LootExuberantExplorerFactory.cs	1
 set-after-add	CardData/Factories/LordSkitterSewerKingFactory.cs	1
 set-after-add	CardData/Factories/LotusBloomFactory.cs	1
-set-after-add	CardData/Factories/LotusPetalFactory.cs	1
 set-after-add	CardData/Factories/MaestrosTheaterFactory.cs	1
 set-after-add	CardData/Factories/MagmaticChannelerFactory.cs	1
 set-after-add	CardData/Factories/MarchOfOtherworldlyLightFactory.cs	1
@@ -429,7 +428,7 @@ set-after-add	CardData/Factories/SimianSpiritGuideFactory.cs	1
 set-after-add	CardData/Factories/SkullcapSnailFactory.cs	1
 set-after-add	CardData/Factories/SkyclaveApparitionFactory.cs	1
 set-after-add	CardData/Factories/SmallpoxFactory.cs	1
-set-after-add	CardData/Factories/SneakAttackFactory.cs	2
+set-after-add	CardData/Factories/SneakAttackFactory.cs	1
 set-after-add	CardData/Factories/SojournersCompanionFactory.cs	1
 set-after-add	CardData/Factories/SolitudeFactory.cs	1
 set-after-add	CardData/Factories/SorinImperiousBloodlordFactory.cs	1

@@ -60,6 +60,7 @@ public sealed class EntersWithCountersGuardTests
         ["Cackling Slasher"] = "only if a creature died this turn",
         ["Narnam Renegade"] = "Revolt: only if a permanent you controlled left the battlefield this turn",
         ["Everflowing Chalice"] = "for each time it was kicked (CR 702.33d)",
+        ["Golgari Grave-Troll"] = "for each creature card in your graveyard; wired only in an overload no game calls, refused (#4796)",
         ["Mimeoplasm, Revered One"] = "three for each creature card exiled as it enters",
         ["Overlord of the Balemurk"] = "Impending: only if cast for its impending cost (CR 702.176a)",
         ["Overlord of the Boilerbilges"] = "Impending: only if cast for its impending cost (CR 702.176a)",
@@ -361,6 +362,7 @@ public sealed class EntersWithCountersGuardTests
     /// it. Shrink-only: a listed card that no longer does so must leave.</summary>
     private static readonly IReadOnlyDictionary<string, int> StillATrigger = new Dictionary<string, int>(StringComparer.Ordinal)
     {
+        ["Golgari Grave-Troll"] = 4796,
         ["Mimeoplasm, Revered One"] = 4411,
         ["Murktide Regent"] = 4424,
     };

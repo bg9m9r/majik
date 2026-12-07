@@ -37,7 +37,7 @@ public class CastPoolFirstAndCancelTests
     {
         // {W}{W} creature with two White floating in the pool. The cast
         // dispatcher must NOT prompt for sources — the pool pays directly.
-        var token = new Creature("Soldier of Fortune", "WW", 2, 2);
+        var token = new Creature("Test Soldier", "WW", 2, 2);
         var facade = GameFacade.Create("Alice", "Bob",
             new ICard[] { token }, Array.Empty<ICard>());
 
@@ -77,7 +77,7 @@ public class CastPoolFirstAndCancelTests
     {
         // Existing path: pool can't cover, agent picks a Mountain via
         // ChooseManaCommand, ManaPaymentResolver taps it and pays.
-        var goblin = new Creature("Mons's Goblin Raiders", "R", 1, 1);
+        var goblin = new Creature("Test Goblin", "R", 1, 1);
         var facade = GameFacade.Create("Alice", "Bob",
             new ICard[] { goblin }, Array.Empty<ICard>());
 

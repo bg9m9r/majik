@@ -36,6 +36,8 @@ public sealed class ManaSpendRestrictionsInAGameTests(ITestOutputHelper output)
     {
         // "a multicolored spell": not a colourless or a one-coloured spell.
         ["Pillar of the Paruns"] = new(["Pillar of the Paruns"], "Chromatic Star", ["Pillar of the Paruns", "Pillar of the Paruns"], "Lightning Helix"),
+        // "artifact spells": its {C}{C}{C} pays no creature spell that is not one.
+        ["Mishra's Workshop"] = new(["Mishra's Workshop"], "Matter Reshaper", ["Mishra's Workshop"], "Mind Stone"),
         ["Ancient Ziggurat"] = new(["Ancient Ziggurat"], "Shock", ["Ancient Ziggurat"], "Goblin Guide"),
         // Its {C} pays no {R}; its coloured mana pays a creature spell.
         ["Cavern of Souls"] = new(["Cavern of Souls"], "Shock", ["Cavern of Souls"], "Goblin Guide"),
