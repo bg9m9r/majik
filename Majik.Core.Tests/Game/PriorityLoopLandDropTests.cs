@@ -1,42 +1,29 @@
 using FluentAssertions;
 using Majik.Core.Abilities;
-using Majik.Core.CardData;
 using Majik.Core.Cards;
-using Majik.Core.Events;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Services;
 using Majik.Core.StateMachine;
 using Majik.Core.Zones;
+using Majik.TestSupport;
 using Xunit;
 
 public class PriorityLoopLandDropTests
 {
-    private readonly EventBus _bus = new();
-    private readonly Majik.Core.Stack.Stack _stack;
-    private readonly ZoneService _zones;
-    private readonly TriggerManager _triggers;
-    private readonly StackResolver _resolver;
-    private readonly PriorityManager _priority;
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
-
-    public PriorityLoopLandDropTests()
-    {
-        _stack = new Majik.Core.Stack.Stack(_bus);
-        _zones = new ZoneService(_bus);
-        _triggers = new TriggerManager(_stack, _bus);
-        _resolver = new StackResolver(_bus, _zones);
-        _priority = new PriorityManager(new List<Player> { _alice, _bob }, _stack, _bus, _triggers);
-    }
+    private readonly TestGame _game = new();
+    private Majik.Core.Stack.Stack _stack => _game.Services.Stack;
+    private ZoneService _zones => _game.Services.Zones;
+    private StackResolver _resolver => _game.Services.Resolver;
+    private PriorityManager _priority => _game.Services.Priority;
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     [Fact]
     public async Task PlayLand_FirstDropOfTurn_Succeeds()
     {
-        var land = NamedCardFactory.Create("Mountain", _alice);
-        land.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(land);
+        var land = _game.Place(_alice, "Mountain", ZoneType.Hand);
         var tracker = new LandDropTracker();
 
         var aliceAgent = new ScriptedAgent();
@@ -65,11 +52,8 @@ public class PriorityLoopLandDropTests
         // (swallowed + logged, mirroring the cast/activate posture so a
         // misbehaving agent can't crash the turn). The land stays in
         // hand and the counter does NOT increment.
-        var l1 = NamedCardFactory.Create("Mountain", _alice);
-        var l2 = NamedCardFactory.Create("Mountain", _alice);
-        l1.SetZone(ZoneType.Hand); l2.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(l1);
-        _alice.Zones.Hand.AddCard(l2);
+        _game.Place(_alice, "Mountain", ZoneType.Hand);
+        var l2 = _game.Place(_alice, "Mountain", ZoneType.Hand);
         var tracker = new LandDropTracker();
         tracker.RecordLandPlayed(_alice); // pretend already played one
 
@@ -104,11 +88,8 @@ public class PriorityLoopLandDropTests
         // is asked exactly ONCE. We prove that by queueing ONLY the illegal
         // land with no follow-up Pass: the old spinning loop would re-ask
         // Alice and ScriptedAgent would throw on its now-empty queue.
-        var l1 = NamedCardFactory.Create("Mountain", _alice);
-        var l2 = NamedCardFactory.Create("Mountain", _alice);
-        l1.SetZone(ZoneType.Hand); l2.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(l1);
-        _alice.Zones.Hand.AddCard(l2);
+        _game.Place(_alice, "Mountain", ZoneType.Hand);
+        var l2 = _game.Place(_alice, "Mountain", ZoneType.Hand);
         var tracker = new LandDropTracker();
         tracker.RecordLandPlayed(_alice); // drop already spent this turn
 
@@ -145,9 +126,7 @@ public class PriorityLoopLandDropTests
         // drop. The agent-enumeration surface (PlayableLandsFromExile) +
         // the grant stamp are unit-covered elsewhere; this closes the
         // execution half — the loop actually plays the exiled land.
-        var land = (Card)NamedCardFactory.Create("Mountain", _alice);
-        _alice.Zones.Exile.AddCard(land);
-        land.SetZone(ZoneType.Exile);
+        var land = _game.Place(_alice, "Mountain", ZoneType.Exile);
 
         // Stamp the land-play half of Harnfel's "this turn" permission.
         Majik.Core.Keywords.ExilePlayPermission.GrantUntil(

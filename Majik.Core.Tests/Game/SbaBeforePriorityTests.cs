@@ -1,18 +1,12 @@
 using FluentAssertions;
 using Majik.Core.Abilities;
-using Majik.Core.CardData;
 using Majik.Core.Cards;
-using Majik.Core.Combat;
 using Majik.Core.Counters;
-using Majik.Core.Effects;
-using Majik.Core.Events;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
-using Majik.Core.Rules;
-using Majik.Core.Services;
-using Majik.Core.StateMachine;
 using Majik.Core.Zones;
+using Majik.TestSupport;
 using Xunit;
 
 namespace Majik.Core.Tests.Game;
@@ -32,27 +26,9 @@ namespace Majik.Core.Tests.Game;
 /// </summary>
 public class SbaBeforePriorityTests
 {
-    private readonly EventBus _bus = new();
-    private readonly Majik.Core.Stack.Stack _stack;
-    private readonly ZoneService _zones;
-    private readonly TriggerManager _triggers;
-    private readonly StackResolver _resolver;
-    private readonly StateBasedActions _sba;
-    private readonly PriorityManager _priority;
-    private readonly ContinuousEffectsService _effects;
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
-
-    public SbaBeforePriorityTests()
-    {
-        _stack = new Majik.Core.Stack.Stack(_bus);
-        _zones = new ZoneService(_bus);
-        _triggers = new TriggerManager(_stack, _bus);
-        _resolver = new StackResolver(_bus, _zones);
-        _sba = new StateBasedActions(_bus, _zones, _triggers);
-        _priority = new PriorityManager(new List<Player> { _alice, _bob }, _stack, _bus, _triggers);
-        _effects = new ContinuousEffectsService(_bus);
-    }
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     [Fact]
     public async Task ZeroToughnessCreatureEntering_DiesBeforeControllerRegainsPriority()
@@ -61,11 +37,7 @@ public class SbaBeforePriorityTests
         // whose resolution puts a fresh 0/0 creature onto her battlefield.
         // After the ability resolves the engine grants priority again — at that
         // point CR 704.1 SBAs must already have moved the 0/0 to the graveyard.
-        var factory = new Artifact("Factory", "0");
-        factory.SetOwner(_alice);
-        factory.SetController(_alice);
-        factory.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(factory);
+        var factory = _game.Place(_alice, new Artifact("Factory", "0"));
 
         Creature? spawned = null;
         var makeToken = new Effect(
@@ -78,7 +50,6 @@ public class SbaBeforePriorityTests
                 // Place the 0/0 on Alice's battlefield (the zone the SBA layer
                 // scans). It is a 0/0 with no counters → CR 704.5f applies.
                 _alice.Zones.Battlefield.AddCard(spawned);
-                spawned.SetZone(ZoneType.Battlefield);
             });
         var ability = new ActivatedAbility(
             source: factory,
@@ -113,9 +84,9 @@ public class SbaBeforePriorityTests
 
         SeedLibrary(_alice, 3);
         SeedLibrary(_bob, 3);
-        var driver = NewDriver(agent, new PassAgent());
+        SeatAgents(agent, new PassAgent());
 
-        await driver.RunTurnAsync(_alice, turnNumber: 2);
+        await _game.RunTurnAsync(_alice, turn: 2);
 
         aliveAtNextPriority.Should().BeFalse(
             because: "CR 704.1 — the 0/0 must be moved to the graveyard by the SBA check " +
@@ -130,17 +101,9 @@ public class SbaBeforePriorityTests
         // A 1/1 Alice controls. Her activated ability puts a -1/-1 counter on
         // it, dropping it to 0/0. The SBA-before-priority check must kill it
         // before she regains priority (CR 704.5f, non-combat).
-        var bear = new Creature("One One", "", 1, 1) { ActiveEffects = _effects };
-        bear.SetOwner(_alice);
-        bear.SetController(_alice);
-        bear.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(bear);
+        var bear = _game.Place(_alice, new Creature("One One", "", 1, 1));
 
-        var shrinker = new Artifact("Shrinker", "0");
-        shrinker.SetOwner(_alice);
-        shrinker.SetController(_alice);
-        shrinker.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(shrinker);
+        var shrinker = _game.Place(_alice, new Artifact("Shrinker", "0"));
 
         var resolved = false;
         var minus = new Effect(
@@ -178,9 +141,9 @@ public class SbaBeforePriorityTests
 
         SeedLibrary(_alice, 3);
         SeedLibrary(_bob, 3);
-        var driver = NewDriver(agent, new PassAgent());
+        SeatAgents(agent, new PassAgent());
 
-        await driver.RunTurnAsync(_alice, turnNumber: 2);
+        await _game.RunTurnAsync(_alice, turn: 2);
 
         aliveAtNextPriority.Should().BeFalse(
             because: "a 1/1 reduced to 0/0 by a -1/-1 counter must die via the CR 704.1 " +
@@ -188,30 +151,17 @@ public class SbaBeforePriorityTests
         bear.Zone.Should().Be(ZoneType.Graveyard);
     }
 
-    private TurnDriver NewDriver(IPlayerAgent aliceAgent, IPlayerAgent bobAgent) =>
-        new TurnDriver(
-            players: new[] { _alice, _bob },
-            agents: new Dictionary<Player, IPlayerAgent>
-            {
-                [_alice] = aliceAgent,
-                [_bob] = bobAgent,
-            },
-            stack: _stack,
-            zoneService: _zones,
-            triggerManager: _triggers,
-            stackResolver: _resolver,
-            stateBasedActions: _sba,
-            priorityManager: _priority,
-            combatFlow: new CombatFlow(_bus, _sba),
-            eventBus: _bus);
+    private void SeatAgents(IPlayerAgent aliceAgent, IPlayerAgent bobAgent)
+    {
+        _game.SetAgent(_alice, aliceAgent);
+        _game.SetAgent(_bob, bobAgent);
+    }
 
-    private static void SeedLibrary(Player p, int n)
+    private void SeedLibrary(Player p, int n)
     {
         for (var i = 0; i < n; i++)
         {
-            var c = NamedCardFactory.Create("Mountain", p);
-            p.Zones.Library.AddCard(c);
-            c.SetZone(ZoneType.Library);
+            _game.Place(p, "Mountain", ZoneType.Library);
         }
     }
 

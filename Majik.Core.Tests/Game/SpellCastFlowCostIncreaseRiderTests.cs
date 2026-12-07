@@ -4,12 +4,12 @@ using System.Threading;
 using System.Threading.Tasks;
 using FluentAssertions;
 using Majik.Core.Abilities;
-using Majik.Core.CardData.Factories;
+
 using Majik.Core.Cards;
 using Majik.Core.Costs;
 using Majik.Core.Keywords;
 using Majik.Core.Effects;
-using Majik.Core.Events;
+
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
@@ -17,6 +17,7 @@ using Majik.Core.Services;
 using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
+using Majik.TestSupport;
 using Xunit;
 using Creature = Majik.Core.Cards.Creature;
 
@@ -36,16 +37,15 @@ namespace Majik.Core.Tests.Game;
 /// </summary>
 public class SpellCastFlowCostIncreaseRiderTests
 {
-    private readonly EventBus _bus = new();
-    private readonly Majik.Core.Stack.Stack _stack;
+    private readonly TestGame _game = new();
     private readonly SpellCastFlow _flow;
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private Majik.Core.Stack.Stack _stack => _game.Services.Stack;
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     public SpellCastFlowCostIncreaseRiderTests()
     {
-        _stack = new Majik.Core.Stack.Stack(_bus);
-        _flow = new SpellCastFlow(_stack, new ZoneService(_bus), _bus);
+        _flow = new SpellCastFlow(_stack, _game.Services.Zones, _game.Services.EventBus);
     }
 
     /// <summary>
@@ -118,11 +118,10 @@ public class SpellCastFlowCostIncreaseRiderTests
     /// given player's battlefield. The permanent is a vanilla artifact
     /// shell — only the rider matters at cost-calc time.
     /// </summary>
-    private static void AnchorRider(Player onto, SpellCostIncreaseAbility rider, string name)
+    private void AnchorRider(Player onto, SpellCostIncreaseAbility rider, string name)
     {
-        var perm = new Artifact(name, "{2}") { Owner = onto, Controller = onto, Zone = ZoneType.Battlefield };
+        var perm = _game.Place(onto, new Artifact(name, "{2}"));
         perm.AddAbility(rider);
-        onto.Zones.Battlefield.AddCard(perm);
     }
 
     // ------------------------------------------------------------------
@@ -134,8 +133,7 @@ public class SpellCastFlowCostIncreaseRiderTests
     {
         AnchorRider(_bob, SphereOfResistanceRider(), "Sphere of Resistance");
 
-        var bolt = new Instant("Lightning Bolt", "{R}") { Owner = _alice, Zone = ZoneType.Hand };
-        _alice.Zones.Hand.AddCard(bolt);
+        var bolt = _game.Place(_alice, new Instant("Lightning Bolt", "{R}"), ZoneType.Hand);
 
         var agent = new CapturingAgent();
         agent.QueueMana(ManaPayment.Empty);
@@ -164,8 +162,7 @@ public class SpellCastFlowCostIncreaseRiderTests
 
         // A {U} instant — baseline CMC 1; Trinisphere stub should add {2}
         // generic so the effective cost is {2}{U} = 3.
-        var ponder = new Instant("Ponder", "{U}") { Owner = _alice, Zone = ZoneType.Hand };
-        _alice.Zones.Hand.AddCard(ponder);
+        var ponder = _game.Place(_alice, new Instant("Ponder", "{U}"), ZoneType.Hand);
 
         var agent = new CapturingAgent();
         agent.QueueMana(ManaPayment.Empty);
@@ -193,12 +190,9 @@ public class SpellCastFlowCostIncreaseRiderTests
     [Fact]
     public async Task CreatureSpell_PaysPrintedCost_WhenOpponentControlsThalia()
     {
-        var thalia = ThaliaGuardianOfThrabenFactory.Create(_bob);
-        _bob.Zones.Battlefield.AddCard(thalia);
-        thalia.SetZone(ZoneType.Battlefield);
+        _game.Place(_bob, "Thalia, Guardian of Thraben");
 
-        var goblin = new Creature("Goblin Guide", "{R}", 2, 2) { Owner = _alice, Zone = ZoneType.Hand };
-        _alice.Zones.Hand.AddCard(goblin);
+        var goblin = _game.Place(_alice, new Creature("Goblin Guide", "{R}", 2, 2), ZoneType.Hand);
 
         var agent = new CapturingAgent();
         agent.QueueMana(ManaPayment.Empty);
@@ -220,12 +214,9 @@ public class SpellCastFlowCostIncreaseRiderTests
     [Fact]
     public async Task LightningBolt_PaysPlusOne_WhenOpponentControlsThalia()
     {
-        var thalia = ThaliaGuardianOfThrabenFactory.Create(_bob);
-        _bob.Zones.Battlefield.AddCard(thalia);
-        thalia.SetZone(ZoneType.Battlefield);
+        _game.Place(_bob, "Thalia, Guardian of Thraben");
 
-        var bolt = new Instant("Lightning Bolt", "{R}") { Owner = _alice, Zone = ZoneType.Hand };
-        _alice.Zones.Hand.AddCard(bolt);
+        var bolt = _game.Place(_alice, new Instant("Lightning Bolt", "{R}"), ZoneType.Hand);
 
         var agent = new CapturingAgent();
         agent.QueueMana(ManaPayment.Empty);
@@ -253,8 +244,7 @@ public class SpellCastFlowCostIncreaseRiderTests
     [Fact]
     public async Task LightningBolt_PaysPrintedCost_WhenNoRiderInPlay()
     {
-        var bolt = new Instant("Lightning Bolt", "{R}") { Owner = _alice, Zone = ZoneType.Hand };
-        _alice.Zones.Hand.AddCard(bolt);
+        var bolt = _game.Place(_alice, new Instant("Lightning Bolt", "{R}"), ZoneType.Hand);
 
         var agent = new CapturingAgent();
         agent.QueueMana(ManaPayment.Empty);

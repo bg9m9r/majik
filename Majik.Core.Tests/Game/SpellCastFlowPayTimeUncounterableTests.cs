@@ -3,13 +3,14 @@ using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
-using Majik.Core.Events;
+
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Services;
 using Majik.Core.StateMachine;
 using Majik.Core.Zones;
+using Majik.TestSupport;
 using Xunit;
 
 namespace Majik.Core.Tests.Game;
@@ -32,18 +33,15 @@ namespace Majik.Core.Tests.Game;
 /// </summary>
 public class SpellCastFlowPayTimeUncounterableTests
 {
-    private readonly EventBus _bus = new();
-    private readonly Majik.Core.Stack.Stack _stack;
-    private readonly ZoneService _zones;
+    private readonly TestGame _game = new();
     private readonly SpellCastFlow _flow;
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private Majik.Core.Stack.Stack _stack => _game.Services.Stack;
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     public SpellCastFlowPayTimeUncounterableTests()
     {
-        _stack = new Majik.Core.Stack.Stack(_bus);
-        _zones = new ZoneService(_bus);
-        _flow = new SpellCastFlow(_stack, _zones, _bus);
+        _flow = new SpellCastFlow(_stack, _game.Services.Zones, _game.Services.EventBus);
     }
 
     private GameContext NewContext() =>
@@ -62,7 +60,7 @@ public class SpellCastFlowPayTimeUncounterableTests
     {
         // The provenance reaction (Boseiju's {C} spent on this instant) ran at
         // pay time and set the pay-time stamp; the cast flow must copy it.
-        var bolt = new Instant("Lightning Bolt", "{R}") { Owner = _alice, Zone = ZoneType.Hand };
+        var bolt = _game.Place(_alice, new Instant("Lightning Bolt", "{R}"), ZoneType.Hand);
         bolt.MarkPendingCastUncounterable();
 
         var spell = await Cast(bolt);
@@ -76,7 +74,7 @@ public class SpellCastFlowPayTimeUncounterableTests
     {
         // Clearing the card stamp means a later NON-cast battlefield entry
         // (blink, copy) can't reuse the rider — strictly per-spell.
-        var bolt = new Instant("Lightning Bolt", "{R}") { Owner = _alice, Zone = ZoneType.Hand };
+        var bolt = _game.Place(_alice, new Instant("Lightning Bolt", "{R}"), ZoneType.Hand);
         bolt.MarkPendingCastUncounterable();
 
         await Cast(bolt);
@@ -90,7 +88,7 @@ public class SpellCastFlowPayTimeUncounterableTests
     {
         // A spell cast without the pay-time stamp is normally counterable —
         // confirms the stamp is what flips the flag, not the cast itself.
-        var bolt = new Instant("Lightning Bolt", "{R}") { Owner = _alice, Zone = ZoneType.Hand };
+        var bolt = _game.Place(_alice, new Instant("Lightning Bolt", "{R}"), ZoneType.Hand);
 
         var spell = await Cast(bolt);
 
