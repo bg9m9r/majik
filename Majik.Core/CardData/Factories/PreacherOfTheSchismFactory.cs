@@ -199,7 +199,7 @@ public static class PreacherOfTheSchismFactory
                 }
 
                 // CR 119.3 — you lose 1 life (independent from the draw).
-                controller.LoseLife(1);
+                Fx.LoseLife(controller, 1);
 
                 return default;
             });

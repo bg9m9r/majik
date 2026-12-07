@@ -88,7 +88,7 @@ public static class NightsWhisperFactory
 
                 // CR 119.3 — lose 2 life. Runs regardless of draw outcome;
                 // printed oracle does not gate life-loss on drawing.
-                caster.LoseLife(LifeLost);
+                Fx.LoseLife(caster, LifeLost);
             }),
         };
     }

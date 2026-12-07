@@ -226,7 +226,7 @@ public static class BanditsTalentFactory
                 // lose life if the player still has one or fewer cards in hand.
                 if (victim.Zones.Hand.GetCards().Count() > 1) return ValueTask.CompletedTask;
 
-                victim.LoseLife(LifeLossPerUpkeep);
+                Fx.LoseLife(victim, LifeLossPerUpkeep);
                 return ValueTask.CompletedTask;
             });
 

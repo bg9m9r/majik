@@ -192,7 +192,7 @@ public static class OracleLoyaltyAbilityBinder
         if (mLife.Success)
         {
             var n = WordToInt(mLife.Groups["n"].Value);
-            return () => controller.GainLife(n);
+            return () => Fx.GainLife(controller, n);
         }
 
         // "Each opponent mills N cards." (Ashiok, Dream Render −1, 2019 print simplified)

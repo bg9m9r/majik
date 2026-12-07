@@ -5,6 +5,7 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Players;
+using Majik.Core.Primitives;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -99,7 +100,7 @@ public static class AuriokChampionFactory
             () =>
             {
                 var controller = card.Controller ?? owner;
-                controller.GainLife(LifeGainAmount);
+                Fx.GainLife(controller, LifeGainAmount);
             });
 
         var etbOtherCreatureTrigger = new TriggeredAbility(

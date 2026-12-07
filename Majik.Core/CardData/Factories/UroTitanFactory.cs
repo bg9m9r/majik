@@ -213,7 +213,7 @@ public static class UroTitanFactory
         Player controller, ZoneService? zoneService, ResolutionContext ctx)
     {
         // CR 119.3 — "gain 3 life".
-        controller.GainLife(3);
+        Fx.GainLife(controller, 3);
 
         // CR 121.1 — "draw a card". Empty library is the CR 704.5b
         // pending-loss flag, not an exception.

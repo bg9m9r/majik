@@ -5,6 +5,7 @@ using Majik.Core.Counters;
 using Majik.Core.Keywords;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Primitives;
 using Majik.Core.Services;
 using Majik.Core.Zones;
 
@@ -315,6 +316,6 @@ public static class KnightOfAutumnFactory
     /// </summary>
     private static void ExecuteGainLife(Player controller)
     {
-        controller.GainLife(LifeGainAmount);
+        Fx.GainLife(controller, LifeGainAmount);
     }
 }

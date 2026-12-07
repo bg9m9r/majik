@@ -40,4 +40,25 @@ public interface ICompanionRestriction
     /// companion. Implementations must treat the sequence as read-only.
     /// </param>
     bool IsSatisfiedBy(IEnumerable<ICard> startingDeck);
+
+    /// <summary>
+    /// The same question for a format whose smallest deck is
+    /// <paramref name="minimumDeckSize"/> cards. Only a condition that reads
+    /// the minimum deck size (Yorion) answers differently.
+    /// </summary>
+    bool IsSatisfiedBy(IEnumerable<ICard> startingDeck, int minimumDeckSize) => IsSatisfiedBy(startingDeck);
+}
+
+/// <summary>The companion conditions the engine knows, by card name.</summary>
+public static class CompanionRestrictions
+{
+    /// <summary>The condition of the companion named <paramref name="cardName"/>;
+    /// null when the engine has none for it.</summary>
+    public static ICompanionRestriction? For(string cardName) => cardName switch
+    {
+        "Kaheera, the Orphanguard" => CardData.Factories.KaheeraTheOrphanguardFactory.CompanionRestriction,
+        "Lurrus of the Dream-Den" => CardData.Factories.LurrusOfTheDreamDenFactory.CompanionRestriction,
+        "Yorion, Sky Nomad" => CardData.Factories.YorionSkyNomadFactory.CompanionRestriction,
+        _ => null,
+    };
 }

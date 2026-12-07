@@ -4,6 +4,7 @@ using Majik.Core.Cards;
 using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Primitives;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -178,7 +179,7 @@ public static class HydroelectricLaboratoryFactory
 
         // CR 118.8 — pay the life. Run through Player.LoseLife so combat / SBA
         // listeners observe the life change.
-        controller.LoseLife(LifeCost);
+        Fx.PayLife(controller, LifeCost);
         return true;
     }
 }

@@ -5,6 +5,7 @@ using Majik.Core.Cards;
 using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Primitives;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -161,7 +162,7 @@ public static class EmeriaShatteredSkyclaveFactory
         if (!wantsToPay) return false;
 
         // CR 118.8 — pay 3 life.
-        controller.LoseLife(3);
+        Fx.PayLife(controller, 3);
         return true;
     }
 }

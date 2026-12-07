@@ -50,18 +50,15 @@ public sealed class BannedApiBaselineTests
             // ContinuousEffectsService fallbacks in six factories and RingState;
             // TurnDriver's two bus fallbacks; the empty stacks of two contexts
             // (GameDriver mulligan, SearchSpellFactory); CardDefRuntime's two
-            // stand-in controllers and PlayerService.CreatePlayer; the one read of
-            // a registry fallback (CastingRestrictions, with #4519).
+            // stand-in controllers; the one read of a registry fallback (CastingRestrictions, with #4519).
             ["new ContinuousEffectsService"] = 10,
             ["new EventBus"] = 2,
             ["new Stack"] = 2,
-            ["new Player"] = 3,
+            ["new Player"] = 2,
             ["AmbientRegistryStore<TStore>.Fallback"] = 1,
             // Counters and damage have no raw uses left (#4618).
-            // Life
-            ["Player.GainLife(int)"] = 80,
-            ["Player.LoseLife(int)"] = 99,
-            ["Player.LifeTotal.set"] = 3,
+            // Life: none (#4617). Fx.GainLife, Fx.LoseLife, Fx.PayLife and
+            // DamageFunnel are the funnel.
             // Tap and untap: none (#4616). Fx.Tap and Fx.Untap are the funnel.
             // Printed power and toughness
             ["Creature.BasePower"] = 21,
@@ -85,7 +82,7 @@ public sealed class BannedApiBaselineTests
             ["class test: Artifact"] = 10,
             // Object identity (CR 400.7, #4574): hold an ObjectRef instead
             ["Card.ZoneChangeCount"] = 21,
-            ["ConditionalWeakTable keyed by a card"] = 12,
+            ["ConditionalWeakTable keyed by a card"] = 9,
             // Blocking on a task (#4614): the choices made inside a synchronous
             // zone move or replacement (22 enters-tapped lands, the card name
             // chosen as a permanent enters, the CR 616.1 order). No Result, Wait
@@ -95,10 +92,10 @@ public sealed class BannedApiBaselineTests
             // reads (#4784), the one defender of the turn driver and of the
             // attack prompt (#4781) and Scavenging Ooze's graveyard pick (#4818).
             ["one player of several"] = 11,
-            // Card behaviour that can capture a game (#4624): 4,736 in
+            // Card behaviour that can capture a game (#4624): 4,733 in
             // CardData/Factories, the rest in the binders, spell templates and
             // definitions. 9.6 to 9.9 lower this.
-            ["non-static card lambda"] = 5597,
+            ["non-static card lambda"] = 5594,
         },
         // Tests: game construction (#4512) and hand-set zones (#4665). 4.8 to
         // 4.12 lower these.
@@ -107,9 +104,9 @@ public sealed class BannedApiBaselineTests
             [SetZone] = 9235,
             ["Card.Zone.set"] = 1160,
             ["new Player"] = 6488,
-            ["new EventBus"] = 1675,
+            ["new EventBus"] = 1665,
             ["new subclass of EventBus"] = 11,
-            ["new ContinuousEffectsService"] = 1562,
+            ["new ContinuousEffectsService"] = 1559,
             ["new Stack"] = 1356,
             ["new TriggerManager"] = 946,
             ["new ReplacementBus"] = 966,

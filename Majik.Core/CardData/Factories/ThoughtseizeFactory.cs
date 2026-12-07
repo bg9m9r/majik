@@ -6,6 +6,7 @@ using Majik.Core.Events;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Primitives;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -196,7 +197,7 @@ public static class ThoughtseizeFactory
                         // CR 119.3 — "You lose 2 life." Always runs as
                         // part of the same resolution, regardless of
                         // whether a card was actually discarded.
-                        caster.LoseLife(LifeLoss);
+                        Fx.LoseLife(caster, LifeLoss);
                     }),
                 };
             });
