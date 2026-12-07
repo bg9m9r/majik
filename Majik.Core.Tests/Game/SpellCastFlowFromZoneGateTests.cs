@@ -1,7 +1,7 @@
 using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
-using Majik.Core.Events;
+
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
@@ -9,6 +9,7 @@ using Majik.Core.Rules;
 using Majik.Core.Services;
 using Majik.Core.StateMachine;
 using Majik.Core.Zones;
+using Majik.TestSupport;
 using Xunit;
 
 namespace Majik.Core.Tests.Game;
@@ -30,27 +31,21 @@ namespace Majik.Core.Tests.Game;
 /// from graveyard, cascade/suspend/foretell from exile, Bolas top-of-library)
 /// — and assert the gate fires off the spell's live origin zone.
 ///
-/// They dispose-clean the static <see cref="CastingRestrictions"/> registry
-/// to prevent cross-test leakage.
+/// The game owns the <see cref="CastingRestrictions"/> registry, so nothing
+/// leaks between tests.
 /// </summary>
-public class SpellCastFlowFromZoneGateTests : IDisposable
+public class SpellCastFlowFromZoneGateTests
 {
-    private readonly EventBus _bus = new();
-    private readonly Majik.Core.Stack.Stack _stack;
+    private readonly TestGame _game = new();
     private readonly SpellCastFlow _flow;
-    private readonly ZoneService _zones;
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private Majik.Core.Stack.Stack _stack => _game.Services.Stack;
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     public SpellCastFlowFromZoneGateTests()
     {
-        _stack = new Majik.Core.Stack.Stack(_bus);
-        _zones = new ZoneService(_bus);
-        _flow = new SpellCastFlow(_stack, _zones, _bus);
-        CastingRestrictions.Clear();
+        _flow = new SpellCastFlow(_stack, _game.Services.Zones, _game.Services.EventBus);
     }
-
-    public void Dispose() => CastingRestrictions.Clear();
 
     // -----------------------------------------------------------------------
     // CR 601.3 — Grafdigger's Cage global cast-from-zone block
@@ -65,8 +60,7 @@ public class SpellCastFlowFromZoneGateTests : IDisposable
         CastingRestrictions.AddGlobalCastZoneBlock(new object(), ZoneType.Graveyard);
         CastingRestrictions.AddGlobalCastZoneBlock(new object(), ZoneType.Library);
 
-        var looting = new Sorcery("Faithless Looting", "R") { Owner = _bob, Zone = ZoneType.Graveyard };
-        _bob.Zones.Graveyard.AddCard(looting);
+        var looting = _game.Place(_bob, new Sorcery("Faithless Looting", "R"), ZoneType.Graveyard);
         var ctx = new GameContext(_bob, new[] { _alice, _bob }, _bob, 1, StepStateType.PreCombatMain, _stack);
         var agent = new ScriptedAgent();
         agent.QueueMana(ManaPayment.Empty);
@@ -88,8 +82,7 @@ public class SpellCastFlowFromZoneGateTests : IDisposable
         CastingRestrictions.AddGlobalCastZoneBlock(new object(), ZoneType.Graveyard);
         CastingRestrictions.AddGlobalCastZoneBlock(new object(), ZoneType.Library);
 
-        var bolt = new Instant("Lightning Bolt", "R") { Owner = _alice, Zone = ZoneType.Hand };
-        _alice.Zones.Hand.AddCard(bolt);
+        var bolt = _game.Place(_alice, new Instant("Lightning Bolt", "R"), ZoneType.Hand);
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
         var agent = new ScriptedAgent();
         agent.QueueMana(ManaPayment.Empty);
@@ -113,8 +106,7 @@ public class SpellCastFlowFromZoneGateTests : IDisposable
         // suspend / foretell) via the live cast path — rejected.
         CastingRestrictions.AddCastFromHandOnlyRestriction(new object(), _bob);
 
-        var bolt = new Instant("Lightning Bolt", "R") { Owner = _bob, Zone = ZoneType.Exile };
-        _bob.Zones.Exile.AddCard(bolt);
+        var bolt = _game.Place(_bob, new Instant("Lightning Bolt", "R"), ZoneType.Exile);
         var ctx = new GameContext(_bob, new[] { _alice, _bob }, _bob, 1, StepStateType.PreCombatMain, _stack);
         var agent = new ScriptedAgent();
         agent.QueueMana(ManaPayment.Empty);
@@ -134,8 +126,7 @@ public class SpellCastFlowFromZoneGateTests : IDisposable
         // The whole point: a restricted opponent's HAND cast still resolves.
         CastingRestrictions.AddCastFromHandOnlyRestriction(new object(), _bob);
 
-        var bolt = new Instant("Lightning Bolt", "R") { Owner = _bob, Zone = ZoneType.Hand };
-        _bob.Zones.Hand.AddCard(bolt);
+        var bolt = _game.Place(_bob, new Instant("Lightning Bolt", "R"), ZoneType.Hand);
         var ctx = new GameContext(_bob, new[] { _alice, _bob }, _bob, 1, StepStateType.PreCombatMain, _stack);
         var agent = new ScriptedAgent();
         agent.QueueMana(ManaPayment.Empty);
@@ -157,9 +148,9 @@ public class SpellCastFlowFromZoneGateTests : IDisposable
         // Hogaak — "You can't spend mana to cast this spell." is modelled via a
         // RestrictedCastZones marker; a card that bakes a Hand block must reject
         // a hand cast on the live path. (Generic exercise of the card-baked axis.)
-        var hogaak = new Creature("Hogaak, Arisen Necropolis", "{0}", 8, 8) { Owner = _alice, Zone = ZoneType.Hand };
+        var hogaak = _game.Place(_alice, new Creature("Hogaak, Arisen Necropolis", "{0}", 8, 8), ZoneType.Hand);
         hogaak.AddRestrictedCastZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(hogaak);
+
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
         var agent = new ScriptedAgent();
         agent.QueueMana(ManaPayment.Empty);

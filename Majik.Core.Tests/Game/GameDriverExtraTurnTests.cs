@@ -1,6 +1,7 @@
 using FluentAssertions;
 using Majik.Core.Game;
 using Majik.Core.Players;
+using Majik.TestSupport;
 using Xunit;
 
 public class GameDriverExtraTurnTests
@@ -12,9 +13,9 @@ public class GameDriverExtraTurnTests
     [Fact]
     public void GameDriver_ExposesExtraTurnQueue_ForEffectIntegration()
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
-        var driver = TestDriver(new[] { alice, bob });
+        var game = new TestGame();
+        var alice = game.Alice;
+        var driver = TestDriver(game);
 
         driver.ExtraTurns.Should().NotBeNull();
         driver.ExtraTurns.Pending.Should().Be(0);
@@ -23,19 +24,7 @@ public class GameDriverExtraTurnTests
         driver.ExtraTurns.Pending.Should().Be(1);
     }
 
-    private static GameDriver TestDriver(IReadOnlyList<Player> players)
-    {
-        var stack = new Majik.Core.Stack.Stack();
-        var bus = new Majik.Core.Events.EventBus();
-        var zoneService = new Majik.Core.Services.ZoneService(bus);
-        var triggerManager = new Majik.Core.Abilities.TriggerManager(stack, bus);
-        var stackResolver = new Majik.Core.Services.StackResolver(bus, zoneService);
-        var sba = new Majik.Core.Rules.StateBasedActions(eventBus: bus, zoneService: zoneService, triggerManager: triggerManager);
-        var priority = new Majik.Core.Game.PriorityManager(players.ToList(), stack, bus, triggerManager);
-        var combat = new Majik.Core.Combat.CombatFlow(bus, sba);
-        var agents = players.ToDictionary<Player, Player, Majik.Core.Players.Agents.IPlayerAgent>(
-            p => p, p => new Majik.Core.Players.Agents.DeterministicBotAgent());
-        return new GameDriver(players, agents, stack, zoneService, triggerManager,
-            stackResolver, sba, priority, combat);
-    }
+    private static GameDriver TestDriver(TestGame game) =>
+        game.Game.Drive(game.Players.ToDictionary<Player, Player, Majik.Core.Players.Agents.IPlayerAgent>(
+            p => p, p => new Majik.Core.Players.Agents.DeterministicBotAgent()));
 }

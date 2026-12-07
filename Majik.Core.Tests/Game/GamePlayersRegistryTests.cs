@@ -1,6 +1,7 @@
 using FluentAssertions;
 using Majik.Core.Game;
 using Majik.Core.Players;
+using Majik.TestSupport;
 using Xunit;
 
 namespace Majik.Core.Tests.Game;
@@ -12,12 +13,22 @@ namespace Majik.Core.Tests.Game;
 /// </summary>
 public class GamePlayersRegistryTests
 {
+    /// <summary>A built game whose scope is already closed: seated players
+    /// with nothing of theirs in the ambient registries.</summary>
+    private static TestGame ClosedGame()
+    {
+        var game = new TestGame(carol: new());
+        game.Dispose();
+        return game;
+    }
+
     [Fact]
     public void OpponentsOf_ExcludesController_CR_102_4()
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
-        var carol = new Player("Carol", 20);
+        var game = ClosedGame();
+        var alice = game.Alice;
+        var bob = game.Bob;
+        var carol = game.Carol;
 
         using var _ = GamePlayersRegistry.PushScope();
         GamePlayersRegistry.Set(new[] { alice, bob, carol });
@@ -28,8 +39,9 @@ public class GamePlayersRegistryTests
     [Fact]
     public void OpponentsOf_ExcludesPlayersWhoLeftTheGame_CR_800_4a()
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
+        var game = ClosedGame();
+        var alice = game.Alice;
+        var bob = game.Bob;
         bob.MarkLost();
 
         using var _ = GamePlayersRegistry.PushScope();
@@ -41,7 +53,8 @@ public class GamePlayersRegistryTests
     [Fact]
     public void OpponentsOf_NoPlayersInstalled_IsEmpty()
     {
-        var alice = new Player("Alice", 20);
+        var game = ClosedGame();
+        var alice = game.Alice;
 
         using var _ = GamePlayersRegistry.PushScope();
         // No Set() call.
@@ -53,8 +66,9 @@ public class GamePlayersRegistryTests
     [Fact]
     public void Scopes_AreIsolated()
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
+        var game = ClosedGame();
+        var alice = game.Alice;
+        var bob = game.Bob;
 
         using (var _ = GamePlayersRegistry.PushScope())
         {
