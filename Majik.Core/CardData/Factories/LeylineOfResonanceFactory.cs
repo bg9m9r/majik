@@ -151,13 +151,8 @@ public static class LeylineOfResonanceFactory
                 // when a live agent + game context are supplied, else keeps the
                 // original target verbatim. Copy controller = Resonance's
                 // controller (CR 707.10).
-                await SpellCopier.PushCopyOfTopSpellAsync(
-                    stack,
-                    toCopy,
-                    rc.Agent,
-                    rc.Game,
-                    copyController: card.Controller ?? owner,
-                    ct: rc.Ct).ConfigureAwait(false);
+                await SpellCopier.PushCopyAsync(
+                    rc, stack, toCopy, copyController: card.Controller ?? owner).ConfigureAwait(false);
             });
 
         var trigger = new TriggeredAbility(
