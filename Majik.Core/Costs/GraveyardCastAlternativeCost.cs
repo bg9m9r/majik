@@ -66,13 +66,14 @@ public sealed class GraveyardCastAlternativeCost : IAlternativeCost
         return true;
     }
 
+    /// <summary>The gate is asked again once X and the targets are announced,
+    /// before anything is paid (CR 601.2e).</summary>
+    public bool CanPayAtCast(ICard card, Player caster) => _gate?.CanCast(card, caster) != false;
+
     /// <summary>
     /// CR 601.2h — paid as the spell is cast, not when it resolves: pay the life and use the once-per-turn permission.
     /// A spell that is countered or otherwise leaves the stack has still paid it.
     /// </summary>
-    /// <summary>The gate is asked again once X and the targets are announced,
-    /// before anything is paid (CR 601.2e).</summary>
-    public bool CanPayAtCast(ICard card, Player caster) => _gate?.CanCast(card, caster) != false;
 
     public void PayAtCast(ICard card, Player caster)
     {

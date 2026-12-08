@@ -2635,6 +2635,10 @@ public sealed class RemoteAgent : IPlayerAgent
     // against the cast dispatcher's own definition resolver on it.
     private GameContext? _pendingPriorityContext;
 
+    /// <summary>The context of the pending priority prompt, for tests that
+    /// compare the person's list with the bot's (<see cref="OfferedPriorityActions"/>).</summary>
+    internal GameContext? PendingPriorityContext => _pendingPriorityContext;
+
     private static void Decline<T>(TaskCompletionSource<T> tcs)
     {
         object? decline = typeof(T) switch

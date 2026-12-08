@@ -111,6 +111,32 @@ public partial class CastOptionsInAGameTests
         OfferedLand(prompts, swamp).Should().BeFalse("the lands are from your graveyard");
     }
 
+    // A bot seat chooses among OfferedPriorityActions: a land the person's
+    // prompt lists from the graveyard or the top of the library is in it too.
+    [Theory]
+    [InlineData("Crucible of Worlds", ZoneType.Graveyard)]
+    [InlineData("Courser of Kruphix", ZoneType.Exile)]
+    public async Task ALandPermittedOutsideTheHand_IsInTheBotsOffer(string source, ZoneType landZone)
+    {
+        var t = Alone(0, (source, ZoneType.Battlefield), ("Swamp", landZone));
+        var swamp = t.Find(t.Alice, "Swamp");
+        var botLands = new HashSet<Guid>();
+        var agent = t.Facade.AliceAgent();
+
+        var prompts = await Play(t, firstSlot: 0, maxTurns: 1, (p, me) =>
+        {
+            if (ReferenceEquals(me, t.Alice) && agent.PendingPriorityContext is { } ctx)
+            {
+                foreach (var land in OfferedPriorityActions.For(ctx).OfType<Majik.Core.Players.Agents.PriorityAction.PlayLand>())
+                    botLands.Add(land.Land.InstanceId);
+            }
+            return null;
+        }, landZone == ZoneType.Exile ? OnTop(t, swamp) : null);
+
+        OfferedLand(prompts, swamp).Should().BeTrue();
+        botLands.Should().Contain(swamp.InstanceId, "every land the prompt lists is one the bot can choose");
+    }
+
     // ── The top of the library ───────────────────────────────────────────
 
     [Theory]
