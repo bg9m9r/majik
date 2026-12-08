@@ -43,4 +43,7 @@ jobs:
           echo "All commits signed off."
       - name: Merge queue (checked on each pull request)
         if: ${{ github.event_name == 'merge_group' }}
-        run: echo "Merge group ${{ github.event.merge_group.head_ref }}: sign-off was checked on each pull request before it was queued."
+        env:
+          QUEUE_REF: ${{ github.event.merge_group.head_ref }}
+        run: |
+          echo "Merge group $QUEUE_REF - sign-off was checked on each pull request before it was queued."
