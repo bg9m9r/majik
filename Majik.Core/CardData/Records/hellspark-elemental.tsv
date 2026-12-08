@@ -3,4 +3,4 @@ Hellspark Elemental	hash	69679984c7e633c5
 Hellspark Elemental	0	-	{1}{R} Creature — Elemental 3/1
 Hellspark Elemental	1	-	Trample, haste
 Hellspark Elemental	2	-	At the beginning of the end step, sacrifice this creature.
-Hellspark Elemental	3	-	Unearth {1}{R}
+Hellspark Elemental	3	family:unearth({1}{R})	Unearth {1}{R}

@@ -188,11 +188,10 @@ public sealed class CardRecordGuardTests(ITestOutputHelper output)
     }
 
     /// <summary>#4937 — a card with no definition and no record, built from
-    /// its text alone: a spell a template binds (Compelling Argument, whose
-    /// cycling nothing runs, #4863) and a creature with no text. Refused in a
+    /// its text alone: a spell a template binds and a creature with no text. Refused in a
     /// player's game, playable where it gets proved.</summary>
     [Theory]
-    [InlineData("Compelling Argument", "1U")]
+    [InlineData("Natural Spring", "3GG")]
     [InlineData("Pensive Minotaur", "2R")]
     [InlineData("Catalog", "2U")] // refused by name until #4937 judged the class
     public async Task InAPlayersGame_ACardWithNoDefinitionAndNoRecordIsNotCast(string name, string mana)

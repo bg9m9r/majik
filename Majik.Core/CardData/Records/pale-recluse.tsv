@@ -2,4 +2,4 @@ card	line	proved by	text
 Pale Recluse	hash	3e7f62d0998eb679	
 Pale Recluse	0	-	{4}{G}{W} Creature — Spider 4/5
 Pale Recluse	1	-	Reach
-Pale Recluse	2	-	Forestcycling {2}, plainscycling {2}
+Pale Recluse	2	family:typecycling(Forestcycling;{2})+typecycling(Plainscycling;{2})	Forestcycling {2}, plainscycling {2}

@@ -3,4 +3,4 @@ Smoldering Crater	hash	b8cbc0d25eebd569
 Smoldering Crater	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land
 Smoldering Crater	1	PoolWideningCardsInAGameTests.ACyclingLand_EntersTapped_TapsForItsColor_AndCycles	This land enters tapped.
 Smoldering Crater	2	PoolWideningCardsInAGameTests.ACyclingLand_EntersTapped_TapsForItsColor_AndCycles	{T}: Add {R}.
-Smoldering Crater	3	PoolWideningCardsInAGameTests.ACyclingLand_EntersTapped_TapsForItsColor_AndCycles	Cycling {2}
+Smoldering Crater	3	PoolWideningCardsInAGameTests.ACyclingLand_EntersTapped_TapsForItsColor_AndCycles, family:cycling({2})	Cycling {2}

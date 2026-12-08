@@ -3,4 +3,4 @@ Drifting Meadow	hash	f44453a551e4f483
 Drifting Meadow	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land
 Drifting Meadow	1	PoolWideningCardsInAGameTests.ACyclingLand_EntersTapped_TapsForItsColor_AndCycles	This land enters tapped.
 Drifting Meadow	2	PoolWideningCardsInAGameTests.ACyclingLand_EntersTapped_TapsForItsColor_AndCycles	{T}: Add {W}.
-Drifting Meadow	3	PoolWideningCardsInAGameTests.ACyclingLand_EntersTapped_TapsForItsColor_AndCycles	Cycling {2}
+Drifting Meadow	3	PoolWideningCardsInAGameTests.ACyclingLand_EntersTapped_TapsForItsColor_AndCycles, family:cycling({2})	Cycling {2}

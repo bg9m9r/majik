@@ -1,0 +1,6 @@
+card	line	proved by	text
+Tranquil Landscape	hash	6e2814099c1df166	
+Tranquil Landscape	0	-	(no mana cost) Land
+Tranquil Landscape	1	-	{T}: Add {C}.
+Tranquil Landscape	2	-	{T}, Sacrifice this land: Search your library for a basic Forest, Plains, or Island card, put it onto the battlefield tapped, then shuffle.
+Tranquil Landscape	3	family:cycling({G}{W}{U})	Cycling {G}{W}{U}

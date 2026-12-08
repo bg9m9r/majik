@@ -95,7 +95,8 @@ public sealed class PrintedTargetPhrase
     private static readonly Regex Token = new(@"\G\s*(,|and/or\b|[A-Za-z][A-Za-z'’-]*|[0-9]+/[0-9]+)");
 
     /// <summary>Keywords whose rule names a target: equip (CR 702.6a),
-    /// reconfigure (CR 702.151a), modular (CR 702.43a), fortify (CR 702.67a).</summary>
+    /// reconfigure (CR 702.151a), modular (CR 702.43a), fortify (CR 702.67a),
+    /// reinforce (CR 702.77a), scavenge (CR 702.97a).</summary>
     private static readonly (string Keyword, string Means)[] KeywordTargets =
     {
         (@"^Equip\b(?! abilities)", "attach to target creature you control"),
@@ -104,6 +105,8 @@ public sealed class PrintedTargetPhrase
         (@"^Mentor\s*$", "put a +1/+1 counter on target attacking creature with lesser power"),
         (@"^Support [0-9X]+", "put a +1/+1 counter on each of up to two other target creatures"),
         (@"^Fortify\b", "attach to target land you control"),
+        (@"^Reinforce (?:[0-9]+|X)\s?—", "put +1/+1 counters on target creature"),
+        (@"^Scavenge\b", "put +1/+1 counters on target creature"),
         // CR 701.67a — earthbend N: "Target land you control becomes a 0/0 creature ...".
         (@"\bearthbend [0-9X]+", "target land you control becomes a creature"),
     };

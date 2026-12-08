@@ -29,9 +29,9 @@ namespace Majik.Core.CardData.Factories;
 ///   no-ops (CR 118.4). If no, the spell is countered via
 ///   <see cref="OracleSpellBinder.RemoveFromStack"/> and its card goes to
 ///   the graveyard (CR 701.5).
-/// - <b>Cycling {1}</b> (CR 702.32) — routed through the shared
+/// - <b>Cycling {U}</b> (CR 702.29) — routed through the shared
 ///   <see cref="CyclingFactory.Build"/> primitive with cycle cost
-///   <see cref="ManaCostCost"/>("{1}"). The primitive attaches the
+///   <see cref="ManaCostCost"/>("{U}"). The primitive attaches the
 ///   <see cref="ActivatedAbility"/> + a <see cref="KeywordAbility"/>
 ///   "Cycling" marker, layers the <see cref="DiscardSelfCost"/> hand-zone
 ///   gate (CR 702.32a) onto the cost stack, and on resolve publishes
@@ -55,7 +55,7 @@ public static class CensorFactory
 {
     public const string CardName = "Censor";
     public const string PrintedManaCost = "{1}{U}";
-    public const string CyclingCost = "{1}";
+    public const string CyclingCost = "{U}";
 
     /// <summary>
     /// Construct Censor with no event bus. The cycling activated ability

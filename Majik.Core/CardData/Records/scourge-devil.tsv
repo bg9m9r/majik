@@ -1,0 +1,5 @@
+card	line	proved by	text
+Scourge Devil	hash	ec21709a74aa56de	
+Scourge Devil	0	-	{4}{R} Creature — Devil 3/3
+Scourge Devil	1	-	When this creature enters, creatures you control get +1/+0 until end of turn.
+Scourge Devil	2	family:unearth({2}{R})	Unearth {2}{R}

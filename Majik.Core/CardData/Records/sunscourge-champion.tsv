@@ -1,0 +1,5 @@
+card	line	proved by	text
+Sunscourge Champion	hash	89a93cdc85170d29	
+Sunscourge Champion	0	-	{2}{W} Creature — Human Wizard 2/3
+Sunscourge Champion	1	-	When this creature enters, you gain life equal to its power.
+Sunscourge Champion	2	family:eternalize({2}{W}{W};Discard a card)	Eternalize—{2}{W}{W}, Discard a card.

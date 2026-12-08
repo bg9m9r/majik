@@ -2,4 +2,4 @@ card	line	proved by	text
 Mishra's Research Desk	hash	1a88fdc1659ef69c	
 Mishra's Research Desk	0	-	{1} Artifact
 Mishra's Research Desk	1	-	{1}, {T}, Sacrifice this artifact: Exile the top two cards of your library. Choose one of them. Until the end of your next turn, you may play that card.
-Mishra's Research Desk	2	-	Unearth {1}{R}
+Mishra's Research Desk	2	family:unearth({1}{R})	Unearth {1}{R}

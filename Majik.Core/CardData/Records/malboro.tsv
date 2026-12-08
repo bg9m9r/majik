@@ -1,0 +1,5 @@
+card	line	proved by	text
+Malboro	hash	bdc425b691370d34	
+Malboro	0	-	{4}{B}{B} Creature — Plant Horror 4/4
+Malboro	1	-	Bad Breath — When this creature enters, each opponent discards a card, loses 2 life, and exiles the top three cards of their library.
+Malboro	2	family:typecycling(Swampcycling;{2})	Swampcycling {2}

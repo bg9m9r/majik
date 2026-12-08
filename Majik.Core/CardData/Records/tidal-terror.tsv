@@ -1,0 +1,5 @@
+card	line	proved by	text
+Tidal Terror	hash	02b29de39e96761c	
+Tidal Terror	0	-	{4}{U}{U} Creature — Octopus 5/6
+Tidal Terror	1	-	Whenever this creature attacks, you may tap two other untapped creatures you control. If you do, this creature can't be blocked this turn.
+Tidal Terror	2	family:typecycling(Islandcycling;{2})	Islandcycling {2}

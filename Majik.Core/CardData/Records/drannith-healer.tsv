@@ -1,0 +1,5 @@
+card	line	proved by	text
+Drannith Healer	hash	d4f5bf5be1c24825	
+Drannith Healer	0	-	{1}{W} Creature — Human Cleric 2/2
+Drannith Healer	1	-	Whenever you cycle another card, you gain 1 life.
+Drannith Healer	2	family:cycling({1})	Cycling {1}

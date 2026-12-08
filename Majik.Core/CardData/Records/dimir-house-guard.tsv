@@ -1,0 +1,6 @@
+card	line	proved by	text
+Dimir House Guard	hash	4767c52e8a348a7e	
+Dimir House Guard	0	-	{3}{B} Creature — Skeleton 2/3
+Dimir House Guard	1	-	Fear
+Dimir House Guard	2	-	Sacrifice a creature: Regenerate this creature.
+Dimir House Guard	3	family:transmute({1}{B}{B})	Transmute {1}{B}{B}

@@ -2,4 +2,4 @@ card	line	proved by	text
 Sheltered Thicket	hash	5f6876dbf249c867	
 Sheltered Thicket	0	-	(no mana cost) Land — Mountain Forest
 Sheltered Thicket	1	-	This land enters tapped.
-Sheltered Thicket	2	-	Cycling {2}
+Sheltered Thicket	2	family:cycling({2})	Cycling {2}

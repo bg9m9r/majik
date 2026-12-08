@@ -3,4 +3,4 @@ Secluded Steppe	hash	4ffe1ffaec3ce571
 Secluded Steppe	0	-	(no mana cost) Land
 Secluded Steppe	1	-	This land enters tapped.
 Secluded Steppe	2	-	{T}: Add {W}.
-Secluded Steppe	3	-	Cycling {W}
+Secluded Steppe	3	family:cycling({W})	Cycling {W}

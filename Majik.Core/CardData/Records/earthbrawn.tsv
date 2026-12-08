@@ -1,0 +1,5 @@
+card	line	proved by	text
+Earthbrawn	hash	8c5589efe6f1bfc9	
+Earthbrawn	0	-	{1}{G} Instant
+Earthbrawn	1	-	Target creature gets +3/+3 until end of turn.
+Earthbrawn	2	family:reinforce(1;{1}{G})	Reinforce 1—{1}{G}

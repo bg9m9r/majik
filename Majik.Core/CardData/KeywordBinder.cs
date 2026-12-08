@@ -91,7 +91,8 @@ public static class KeywordBinder
         if (entity == null) throw new ArgumentNullException(nameof(entity));
         if (controller == null) throw new ArgumentNullException(nameof(controller));
 
-        foreach (var kw in PrintedKeywords(entity))
+        var printedKeywords = PrintedKeywords(entity);
+        foreach (var kw in printedKeywords)
         {
             var existing = card.Abilities.OfType<KeywordAbility>()
                 .Where(k => string.Equals(k.Keyword, kw.Name, StringComparison.OrdinalIgnoreCase))
@@ -175,6 +176,12 @@ public static class KeywordBinder
                 card.AddAbility(EvokeFactory.Build(creature));
             }
         }
+
+        // #4863 — CR 113.6, 602.2: the keywords that are activated abilities
+        // of a card in its owner's hand or graveyard (cycling, transmute,
+        // reinforce; unearth, embalm, eternalize, scavenge) are bound for
+        // every card that prints them, a spell as well as a permanent.
+        ZoneKeywords.Bind(card, controller, printedKeywords);
     }
 
     /// <summary>

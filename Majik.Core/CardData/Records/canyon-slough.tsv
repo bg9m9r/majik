@@ -2,4 +2,4 @@ card	line	proved by	text
 Canyon Slough	hash	21eb20743d0dbb9a	
 Canyon Slough	0	-	(no mana cost) Land — Swamp Mountain
 Canyon Slough	1	-	This land enters tapped.
-Canyon Slough	2	-	Cycling {2}
+Canyon Slough	2	family:cycling({2})	Cycling {2}

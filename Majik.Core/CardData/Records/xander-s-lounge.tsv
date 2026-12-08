@@ -2,4 +2,4 @@ card	line	proved by	text
 Xander's Lounge	hash	e8de23c97f7fcd06	
 Xander's Lounge	0	-	(no mana cost) Land — Island Swamp Mountain
 Xander's Lounge	1	-	This land enters tapped.
-Xander's Lounge	2	-	Cycling {3}
+Xander's Lounge	2	family:cycling({3})	Cycling {3}

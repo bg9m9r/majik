@@ -1,0 +1,5 @@
+card	line	proved by	text
+Bant Sojourners	hash	8ff3ba805d3b2da8	
+Bant Sojourners	0	-	{1}{G}{W}{U} Creature — Human Soldier 2/4
+Bant Sojourners	1	-	When you cycle this card and when this creature dies, you may create a 1/1 white Soldier creature token.
+Bant Sojourners	2	family:cycling({2}{W})	Cycling {2}{W}

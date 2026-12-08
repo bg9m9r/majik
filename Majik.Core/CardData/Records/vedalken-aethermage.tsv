@@ -1,0 +1,6 @@
+card	line	proved by	text
+Vedalken Aethermage	hash	a640fbb81fb1ad2f	
+Vedalken Aethermage	0	-	{1}{U} Creature — Vedalken Wizard 1/2
+Vedalken Aethermage	1	-	Flash
+Vedalken Aethermage	2	-	When this creature enters, return target Sliver to its owner's hand.
+Vedalken Aethermage	3	family:typecycling(Wizardcycling;{3})	Wizardcycling {3}

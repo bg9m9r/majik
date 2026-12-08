@@ -22,13 +22,9 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// - <b>Mountaincycling {2} + Forestcycling {2}</b> (CR 702.29 / 702.32d) —
 ///   each routed through the shared <see cref="TypedCyclingFactory.Build"/>
-///   primitive with cycle cost <see cref="ManaCostCost"/>("{2}"). Per the
-///   printed reminder text BOTH abilities search for "a Mountain or Forest
-///   card", so both use the same predicate
-///   <c>c =&gt; c.HasSubtype(CardSubtype.Mountain) ||
-///   c.HasSubtype(CardSubtype.Forest)</c>. The two keywords differ only in
-///   their typed marker name (oracle audits / bot decision layer); the
-///   tutor pool is identical. Each primitive attaches the
+///   primitive with cycle cost <see cref="ManaCostCost"/>("{2}"). One
+///   printed reminder covers both, but each is its own ability and finds
+///   its own land type (CR 702.29e). Each primitive attaches the
 ///   <see cref="ActivatedAbility"/> + the typed
 ///   <see cref="KeywordAbility"/> marker ("Mountaincycling" /
 ///   "Forestcycling") + the generic "Cycling" marker (CR 702.32d —
@@ -95,34 +91,28 @@ public static class ValleyRannetFactory
 
         // --------------------------------------------------------------------
         // Mountaincycling {2} + Forestcycling {2} — CR 702.29 / 702.32d.
-        // The printed reminder text reads "Search your library for a Mountain
-        // OR Forest card" for BOTH abilities, so both share the same tutor
-        // predicate (Mountain-subtype OR Forest-subtype). The two abilities
-        // differ only in their typed keyword marker. Each is routed through
-        // the shared TypedCyclingFactory primitive, which appends the
-        // DiscardSelfCost hand-zone gate (CR 702.32a), attaches the typed
-        // keyword + the generic "Cycling" marker (CR 702.32d), and on resolve
-        // tutors via agent-driven pick / deterministic first-match fallback
-        // (CR 701.19a) + shuffles (CR 701.20a) + publishes CardCycledEvent
-        // (CR 702.32d) when an event bus is supplied.
+        // One reminder covers both ("a Mountain or Forest card"), but each is
+        // its own ability and finds its own land type (CR 702.29e): [Type]cycling
+        // searches for a [type] card. Each is routed through the shared
+        // TypedCyclingFactory primitive, which appends the DiscardSelfCost
+        // hand-zone gate (CR 702.29a), attaches the typed keyword + the
+        // generic "Cycling" marker, and on resolve tutors + shuffles +
+        // publishes CardCycledEvent when an event bus is supplied.
         // --------------------------------------------------------------------
-        static bool MountainOrForest(ICard c) =>
-            c.HasSubtype(CardSubtype.Mountain) || c.HasSubtype(CardSubtype.Forest);
-
         TypedCyclingFactory.Build(
             source: card,
             cycleCost: new ManaCostCost(CyclingCost),
-            predicate: MountainOrForest,
+            predicate: static c => c.HasSubtype(CardSubtype.Mountain),
             typedKeyword: "Mountaincycling",
-            kindLabel: "Mountain or Forest card",
+            kindLabel: "Mountain card",
             eventBus: eventBus);
 
         TypedCyclingFactory.Build(
             source: card,
             cycleCost: new ManaCostCost(CyclingCost),
-            predicate: MountainOrForest,
+            predicate: static c => c.HasSubtype(CardSubtype.Forest),
             typedKeyword: "Forestcycling",
-            kindLabel: "Mountain or Forest card",
+            kindLabel: "Forest card",
             eventBus: eventBus);
 
         return card;

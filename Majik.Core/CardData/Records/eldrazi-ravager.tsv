@@ -1,0 +1,6 @@
+card	line	proved by	text
+Eldrazi Ravager	hash	46cb509c5e0915bc	
+Eldrazi Ravager	0	-	{5}{C} Creature — Eldrazi 6/6
+Eldrazi Ravager	1	-	Annihilator 1
+Eldrazi Ravager	2	-	Sacrifice two Eldrazi: Return this card from your graveyard to your hand.
+Eldrazi Ravager	3	family:cycling({2})	Cycling {2}

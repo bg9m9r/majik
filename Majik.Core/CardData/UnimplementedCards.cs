@@ -211,8 +211,6 @@ public static class UnimplementedCards
         ["Sai of the Shinobi"] = new(4798, "Whenever a creature you control enters, you may attach this Equipment to it."),
         ["The One Ring"] = new(4798, "you gain protection from everything until your next turn."),
         ["Urza's Bauble"] = new(4798, "Look at a card at random in target player's hand."),
-        // #4863 — a template-bound spell is built without its printed cycling (CR 702.29a): nothing offers it.
-        ["Wander in Death"] = new(4863, "Cycling {2}"),
         // #4905 — found by #4804's review: the static bonus is bound to nothing.
         ["Force of Virtue"] = new(4905, "Creatures you control get +1/+1."),
         // #4824 — a mana ability that works from the hand is never offered to a player.
@@ -309,30 +307,29 @@ public static class UnimplementedCards
     /// <summary>#4868 — splice, refused until it is built (owner decision, 2026-12-07, #4860).</summary>
     public const int SpliceNeverOffered = 4868;
 
-    /// <summary>#4863 — keyword abilities activated from the hand or the graveyard that no card is built with.</summary>
-    public const int HandAndGraveyardAbilitiesNeverOffered = 4863;
+    /// <summary>
+    /// #4986 — a keyword ability of a card in its owner's hand or graveyard
+    /// printed with a cost <see cref="Majik.Core.Keywords.ZoneKeywords"/> does
+    /// not build ("Cycling—Sacrifice a land.", "Unearth—Pay eight {E}."). The
+    /// card is refused: <see cref="PrintedCastWays"/> reads the line from the
+    /// card data (<c>ZoneKeywords.UnbuiltLine</c>), so nothing is listed.
+    /// </summary>
+    public const int ZoneKeywordCostNotBuilt = 4986;
 
     /// <summary>
     /// Keywords for an ability a card has in its owner's graveyard or hand
-    /// (CR 113.6) that a player is never offered: unearth (CR 702.84),
-    /// embalm (CR 702.128), eternalize (CR 702.129) and scavenge (CR 702.97)
-    /// from the graveyard, reinforce (CR 702.77) from the hand. No card is
-    /// built with the ability, so nothing offers it (the offer reads
-    /// <c>ActivationZone</c>; cycling and channel are built and offered).
-    /// The same decision and the same rule as <see cref="CastWayKeywords"/>:
-    /// a card that prints one on a keyword line is refused, read from the
-    /// card data by <see cref="PrintedCastWays"/>. Shrink-only.
-    /// <para>Transmute (CR 702.53) is not listed: it is built and offered for
-    /// some cards (Drift of Phantasms) and not others, which needs a rule
-    /// finer than the keyword (#4863).</para>
+    /// (CR 113.6) that a player is never offered. Empty since #4863: cycling
+    /// and typecycling (CR 702.29), transmute (CR 702.53), reinforce
+    /// (CR 702.77), unearth (CR 702.84), scavenge (CR 702.97), embalm
+    /// (CR 702.128) and eternalize (CR 702.129) are built for every card
+    /// that prints them (<see cref="Majik.Core.Keywords.ZoneKeywords"/>) and
+    /// offered from that zone. The same decision and the same rule as
+    /// <see cref="CastWayKeywords"/> for a keyword that joins it: a card that
+    /// prints one on a keyword line is refused, read from the card data by
+    /// <see cref="PrintedCastWays"/>. Shrink-only.
     /// </summary>
     public static readonly IReadOnlyDictionary<string, int> AbilityKeywords = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase)
     {
-        ["Unearth"] = HandAndGraveyardAbilitiesNeverOffered,
-        ["Embalm"] = HandAndGraveyardAbilitiesNeverOffered,
-        ["Eternalize"] = HandAndGraveyardAbilitiesNeverOffered,
-        ["Scavenge"] = HandAndGraveyardAbilitiesNeverOffered,
-        ["Reinforce"] = HandAndGraveyardAbilitiesNeverOffered,
     };
 
     /// <summary>Every keyword a card is refused for printing

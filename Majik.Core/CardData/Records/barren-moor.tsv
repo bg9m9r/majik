@@ -3,4 +3,4 @@ Barren Moor	hash	c0084cb16345fffc
 Barren Moor	0	-	(no mana cost) Land
 Barren Moor	1	-	This land enters tapped.
 Barren Moor	2	-	{T}: Add {B}.
-Barren Moor	3	-	Cycling {B}
+Barren Moor	3	family:cycling({B})	Cycling {B}

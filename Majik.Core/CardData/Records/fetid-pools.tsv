@@ -2,4 +2,4 @@ card	line	proved by	text
 Fetid Pools	hash	6df932de22777e67	
 Fetid Pools	0	-	(no mana cost) Land — Island Swamp
 Fetid Pools	1	-	This land enters tapped.
-Fetid Pools	2	-	Cycling {2}
+Fetid Pools	2	family:cycling({2})	Cycling {2}

@@ -1,0 +1,6 @@
+card	line	proved by	text
+Eagles of the North	hash	5c7a0578a9af4501	
+Eagles of the North	0	-	{5}{W} Creature — Bird Soldier 3/3
+Eagles of the North	1	-	Flying
+Eagles of the North	2	-	When this creature enters, creatures you control get +1/+0 and gain first strike until end of turn.
+Eagles of the North	3	family:typecycling(Plainscycling;{1})	Plainscycling {1}

@@ -3,4 +3,4 @@ Forgotten Cave	hash	4a5693a80fe6a9f0
 Forgotten Cave	0	-	(no mana cost) Land
 Forgotten Cave	1	-	This land enters tapped.
 Forgotten Cave	2	-	{T}: Add {R}.
-Forgotten Cave	3	-	Cycling {R}
+Forgotten Cave	3	family:cycling({R})	Cycling {R}

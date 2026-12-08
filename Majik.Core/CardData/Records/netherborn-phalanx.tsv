@@ -1,0 +1,5 @@
+card	line	proved by	text
+Netherborn Phalanx	hash	89da7b5ad17e5cd6	
+Netherborn Phalanx	0	-	{5}{B} Creature — Horror 2/4
+Netherborn Phalanx	1	-	When this creature enters, each opponent loses 1 life for each creature they control.
+Netherborn Phalanx	2	family:transmute({1}{B}{B})	Transmute {1}{B}{B}

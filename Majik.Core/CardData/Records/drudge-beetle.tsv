@@ -1,0 +1,4 @@
+card	line	proved by	text
+Drudge Beetle	hash	5d123eca67c1abc0	
+Drudge Beetle	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{G} Creature — Insect 2/2
+Drudge Beetle	1	family:scavenge({5}{G})	Scavenge {5}{G}

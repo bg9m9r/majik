@@ -1,0 +1,6 @@
+card	line	proved by	text
+Sheltering Landscape	hash	f63492da89f5ad5f	
+Sheltering Landscape	0	-	(no mana cost) Land
+Sheltering Landscape	1	-	{T}: Add {C}.
+Sheltering Landscape	2	-	{T}, Sacrifice this land: Search your library for a basic Mountain, Forest, or Plains card, put it onto the battlefield tapped, then shuffle.
+Sheltering Landscape	3	family:cycling({R}{G}{W})	Cycling {R}{G}{W}

@@ -1,0 +1,5 @@
+card	line	proved by	text
+Anathemancer	hash	81e604cbfb103ce5	
+Anathemancer	0	-	{1}{B}{R} Creature — Zombie Wizard 2/2
+Anathemancer	1	-	When this creature enters, it deals damage to target player equal to the number of nonbasic lands that player controls.
+Anathemancer	2	family:unearth({5}{B}{R})	Unearth {5}{B}{R}

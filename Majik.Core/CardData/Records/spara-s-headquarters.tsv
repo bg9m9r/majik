@@ -2,4 +2,4 @@ card	line	proved by	text
 Spara's Headquarters	hash	d92e38fdd831bfa4	
 Spara's Headquarters	0	-	(no mana cost) Land — Forest Plains Island
 Spara's Headquarters	1	-	This land enters tapped.
-Spara's Headquarters	2	-	Cycling {3}
+Spara's Headquarters	2	family:cycling({3})	Cycling {3}

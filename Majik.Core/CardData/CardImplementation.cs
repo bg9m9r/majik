@@ -20,8 +20,9 @@ namespace Majik.Core.CardData;
 /// <item><see cref="UnimplementedCards.CastWayKeywords"/> and <see cref="UnimplementedCards.CastWays"/>:
 /// a printed way to cast that is never offered, by its keyword read from the card data, or by
 /// name when it has none (owner decision, 2026-12-07, #4825 and #4847);</item>
-/// <item><see cref="UnimplementedCards.AbilityKeywords"/>: a printed keyword ability of the card
-/// in hand or graveyard that is never offered (unearth, embalm; same decision, #4863);</item>
+/// <item><see cref="UnimplementedCards.AbilityKeywords"/> and <see cref="UnimplementedCards.ZoneKeywordCostNotBuilt"/>:
+/// a printed keyword ability of the card in hand or graveyard that is never offered (same decision,
+/// #4863): none by its keyword since they are built, a card by its line when the cost is not (#4986);</item>
 /// <item>a printed flashback cost the engine cannot pay (CR 702.34a; same decision);</item>
 /// <item>a printed alternative cost the engine does not read whole (CR 118.9, #4877; same decision);</item>
 /// <item><see cref="UncalledOverloadLosses"/>: a card a game builds with less than its factory
@@ -239,7 +240,7 @@ public static class CardImplementation
             // An ability of the card in hand or graveyard (unearth, embalm)
             // is not a way to cast it: the reason says which is missing.
             return new(
-                UnimplementedCards.AbilityKeywords.ContainsKey(way.Text)
+                UnimplementedCards.AbilityKeywords.ContainsKey(way.Text) || way.Issue == UnimplementedCards.ZoneKeywordCostNotBuilt
                     ? $"{name} is not implemented in full: an ability it prints is never offered ({way.Text}, #{way.Issue})."
                     : $"{name} is not implemented in full: a way to cast it is never offered ({way.Text}, #{way.Issue}).",
                 $"{way.Text} is not supported yet.");
@@ -304,6 +305,7 @@ public static class CardImplementation
         foreach (var (name, gap) in UnimplementedCards.CastWays) Add(gap.Issue, $"UnimplementedCards.CastWays: {name}");
         foreach (var (keyword, issue) in UnimplementedCards.CastWayKeywords) Add(issue, $"UnimplementedCards.CastWayKeywords: {keyword}");
         foreach (var (keyword, issue) in UnimplementedCards.AbilityKeywords) Add(issue, $"UnimplementedCards.AbilityKeywords: {keyword}");
+        Add(UnimplementedCards.ZoneKeywordCostNotBuilt, "ZoneKeywords.UnbuiltLine");
         Add(UnimplementedCards.AurasNotProved, "the Aura rule");
         Add(UnchargedAdditionalCosts.DecisionIssue, "UnchargedAdditionalCosts");
         Add(FlashbackCostNotPayable, "flashback cost not payable");

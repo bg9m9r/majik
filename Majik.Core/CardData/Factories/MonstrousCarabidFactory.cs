@@ -12,7 +12,7 @@ namespace Majik.Core.CardData.Factories;
 /// Named-card factory for Monstrous Carabid (Onslaught, {4}{B}).
 ///
 /// Creature — Insect 4/4. Oracle text (Scryfall):
-///   "Cycling {2} ({2}, Discard this card: Draw a card.)"
+///   "Cycling {B/R} ({B/R}, Discard this card: Draw a card.)"
 ///
 /// ## Implemented (v1)
 ///
@@ -21,9 +21,9 @@ namespace Majik.Core.CardData.Factories;
 ///   for a card and reanimated by Living End / Hypnox / Mind's Desire
 ///   style payoffs. Same shape role as Twisted Abomination + Krosan
 ///   Tusker in the same block.
-/// - <b>Cycling {2}</b> (CR 702.32) — routed through the shared
+/// - <b>Cycling {B/R}</b> (CR 702.29) — routed through the shared
 ///   <see cref="CyclingFactory.Build"/> primitive with cycle cost
-///   <see cref="ManaCostCost"/>("{2}"). The primitive attaches the
+///   <see cref="ManaCostCost"/>("{B/R}"). The primitive attaches the
 ///   <see cref="ActivatedAbility"/> + a <see cref="KeywordAbility"/>
 ///   "Cycling" marker, layers <see cref="DiscardSelfCost"/>
 ///   (CR 702.32a hand-zone gate) on the cost stack, and on resolve
@@ -52,7 +52,7 @@ public static class MonstrousCarabidFactory
     public const string PrintedManaCost = "{3}{B}{R}";
     public const int Power = 4;
     public const int Toughness = 4;
-    public const string CyclingCost = "{2}";
+    public const string CyclingCost = "{B/R}";
 
     /// <summary>
     /// Construct Monstrous Carabid with no event bus. The cycling
@@ -85,7 +85,7 @@ public static class MonstrousCarabidFactory
         card.SetController(owner);
 
         // ----------------------------------------------------------------
-        // Cycling {2} — CR 702.32. Routed through the shared
+        // Cycling {B/R} — CR 702.29. Routed through the shared
         // CyclingFactory primitive; the primitive appends the
         // DiscardSelfCost hand-zone gate (CR 702.32a) and the
         // CardCycledEvent publish (CR 702.32d) automatically.

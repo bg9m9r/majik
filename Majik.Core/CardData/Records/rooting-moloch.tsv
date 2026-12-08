@@ -1,0 +1,5 @@
+card	line	proved by	text
+Rooting Moloch	hash	93f217ebe74cfa19	
+Rooting Moloch	0	-	{4}{R} Creature — Lizard 4/4
+Rooting Moloch	1	-	When this creature enters, exile target card with a cycling ability from your graveyard. Until the end of your next turn, you may play that card.
+Rooting Moloch	2	family:cycling({2})	Cycling {2}

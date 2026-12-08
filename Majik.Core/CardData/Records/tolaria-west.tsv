@@ -1,0 +1,6 @@
+card	line	proved by	text
+Tolaria West	hash	7166571d85cb9e15	
+Tolaria West	0	-	(no mana cost) Land
+Tolaria West	1	-	This land enters tapped.
+Tolaria West	2	-	{T}: Add {U}.
+Tolaria West	3	family:transmute({1}{U}{U})	Transmute {1}{U}{U}

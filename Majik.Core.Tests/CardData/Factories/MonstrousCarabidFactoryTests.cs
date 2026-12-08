@@ -53,7 +53,7 @@ public class MonstrousCarabidFactoryTests
     // -----------------------------------------------------------------------
 
     [Fact]
-    public void MonstrousCarabid_HasCyclingActivatedAbility_With2GenericAndDiscardSelf()
+    public void MonstrousCarabid_HasCyclingActivatedAbility_WithItsHybridCostAndDiscardSelf()
     {
         var card = MonstrousCarabidFactory.Create(_alice);
         var cycling = card.Abilities.OfType<ActivatedAbility>().Single();
@@ -62,11 +62,11 @@ public class MonstrousCarabidFactoryTests
         cycling.Costs.OfType<DiscardSelfCost>().Should().ContainSingle();
 
         var mana = cycling.Costs.OfType<ManaCostCost>().Single().Cost;
-        mana.Generic.Should().Be(2, "cycling {2} charges two generic");
+        mana.ToBraceString().Should().Be("{B/R}", "the printed cost is Cycling {B/R}");
     }
 
     // -----------------------------------------------------------------------
-    // Cycling end-to-end — pays {2}, discards, draws, publishes event
+    // Cycling end-to-end — pays {B/R}, discards, draws, publishes event
     // -----------------------------------------------------------------------
 
     [Fact]
@@ -84,7 +84,7 @@ public class MonstrousCarabidFactoryTests
         var carabid = MonstrousCarabidFactory.Create(_alice, eventBus: bus);
         _alice.Zones.Hand.AddCard(carabid);
         carabid.SetZone(ZoneType.Hand);
-        _alice.AddManaToPool(ManaCost.Parse("2"));
+        _alice.AddManaToPool(ManaCost.Parse("B"));
 
         var cycling = carabid.Abilities.OfType<ActivatedAbility>().Single();
         foreach (var cost in cycling.Costs)

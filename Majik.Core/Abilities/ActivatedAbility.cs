@@ -81,6 +81,14 @@ public class ActivatedAbility : IActivatedAbility, IHoldsObjects
     public string? Label { get; init; }
 
     /// <summary>
+    /// CR 702 — the keyword this ability is, when it is a keyword ability built
+    /// from the card's printed keyword line ("Unearth", "Cycling",
+    /// "Swampcycling"): <see cref="Majik.Core.Keywords.ZoneKeywords"/>. Null
+    /// for any other ability.
+    /// </summary>
+    public string? KeywordName { get; init; }
+
+    /// <summary>
     /// CR 400.7 — for the object an activation put on the stack, the zone-change
     /// count its source had once the costs were paid, so an effect on "this
     /// permanent" can tell the object that activated it from a later one.
@@ -457,6 +465,7 @@ public class ActivatedAbility : IActivatedAbility, IHoldsObjects
             damageDivision: DamageDivision)
         {
             Label = Label,
+            KeywordName = KeywordName,
             ActivatedFrom = ActivatedFrom,
             AlsoActivatedFrom = AlsoActivatedFrom,
             WouldChangeSourceSomething = WouldChangeSourceSomething,

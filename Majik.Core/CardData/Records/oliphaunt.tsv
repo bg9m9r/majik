@@ -3,4 +3,4 @@ Oliphaunt	hash	39d4afb068297190
 Oliphaunt	0	-	{5}{R} Creature — Elephant 6/4
 Oliphaunt	1	-	Trample
 Oliphaunt	2	-	Whenever this creature attacks, another target creature you control gets +2/+0 and gains trample until end of turn.
-Oliphaunt	3	-	Mountaincycling {1}
+Oliphaunt	3	family:typecycling(Mountaincycling;{1})	Mountaincycling {1}

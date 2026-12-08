@@ -129,6 +129,7 @@ public class AbilityActivator
             damageDivision: sourceAbility?.DamageDivision)
         {
             Label = sourceAbility?.Label,
+            KeywordName = sourceAbility?.KeywordName,
         };
         // CR 400.7 — the object its source is as the ability goes on the stack
         // (after the costs: a source sacrificed or exiled for them has moved).

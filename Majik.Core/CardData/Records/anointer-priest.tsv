@@ -2,4 +2,4 @@ card	line	proved by	text
 Anointer Priest	hash	fb3de8301ff3d8a1	
 Anointer Priest	0	-	{1}{W} Creature — Human Cleric 1/3
 Anointer Priest	1	-	Whenever a creature token you control enters, you gain 1 life.
-Anointer Priest	2	-	Embalm {3}{W}
+Anointer Priest	2	family:embalm({3}{W})	Embalm {3}{W}
