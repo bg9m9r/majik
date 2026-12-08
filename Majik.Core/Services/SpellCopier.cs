@@ -201,6 +201,9 @@ public static class SpellCopier
             : requests.Select((_, i) => i < original.Count ? new List<object> { original[i] } : new List<object>()).ToList();
 
         var asController = game.AsSeenBy(copy.Controller);
+        // CR 400.7 — the slots whose targets were chosen for the copy: those
+        // are held as the objects they are now, the kept ones as the original's.
+        var chosenAnew = new HashSet<int>();
         for (var slot = 0; slot < requests.Count; slot++)
         {
             var request = requests[slot];
@@ -231,10 +234,13 @@ public static class SpellCopier
             var picks = await agent.ChooseTargetsAsync(game, prompt, ct).ConfigureAwait(false);
             var legal = picks?.Where(p => candidates.Any(c => ReferenceEquals(c, p))).Distinct().ToList();
             if (legal is { Count: > 0 } && legal.Count == count)
+            {
                 slots[slot] = legal;
+                chosenAnew.Add(slot);
+            }
         }
 
-        copy.SetCopyTargetSlots(slots);
+        copy.SetCopyTargetSlots(slots, chosenAnew);
     }
 
     private static string DescribeTarget(object target) => target switch
