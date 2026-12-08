@@ -433,6 +433,23 @@ public partial class CastOptionsInAGameTests
         thopter.Zone.Should().Be(ZoneType.Battlefield);
     }
 
+    /// <summary>CR 601.2e / 202.3e — the permission's mana value limit judges
+    /// the spell with the X announced for it: Walking Ballista is {X}{X}.</summary>
+    [Theory]
+    [InlineData(1, true)]
+    [InlineData(2, false)]
+    public async Task Lurrus_AnXSpellIsCastOnlyWithAnXWithinTheLimit(int x, bool allowed)
+    {
+        var t = Alone(4, ("Lurrus of the Dream-Den", ZoneType.Battlefield), ("Walking Ballista", ZoneType.Graveyard));
+        var ballista = t.Find(t.Alice, "Walking Ballista");
+
+        await Play(t, firstSlot: 0, maxTurns: 1, CastOnce(t, ballista, "graveyard-once"),
+            (p, me) => p.ExpectedKinds.Contains(nameof(ChooseXCommand)) ? new ChooseXCommand(x) : null);
+
+        ballista.Zone.Should().Be(allowed ? ZoneType.Battlefield : ZoneType.Graveyard);
+        if (!allowed) t.Alice.Zones.Battlefield.GetCards().OfType<Land>().Should().OnlyContain(l => !l.IsTapped, "nothing was paid");
+    }
+
     /// <summary>CR 118.6 — a card with no mana cost has nothing to pay.</summary>
     [Fact]
     public async Task AGraveyardPermission_OffersNoCardWithoutAManaCost()

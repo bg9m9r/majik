@@ -96,7 +96,7 @@ public static class LurrusOfTheDreamDenFactory
         {
             From = ZoneType.Graveyard,
             Spells = static c => IsPermanentSpell(c)
-                && ManaCostOf(c).TotalValue <= MaxGraveyardCastManaValue,
+                && SpellManaValue.Of(c) <= MaxGraveyardCastManaValue,
             DuringYourTurnOnly = true,
             OnceEachTurn = true,
         });

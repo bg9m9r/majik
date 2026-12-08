@@ -169,8 +169,11 @@ public static class PlayPermissions
     /// it is still given, and it uses up a once-each-turn one (CR 601.2h).</summary>
     private sealed class StandingPermissionUse(ZonePlayPermissions.Grant grant, int turnNumber) : IGraveyardCastGate
     {
+        // The permission's own test of the card is asked again here: a limit
+        // on the mana value judges the spell with the X announced (CR 601.2e).
         public bool CanCast(ICard card, Player caster) =>
             ZonePlayPermissions.StillGiven(grant)
+            && grant.Permission.Spells?.Invoke(card) == true
             && (!grant.Permission.OnceEachTurn || grant.UsedOnTurn != turnNumber);
 
         public void NotePerformed(ICard card, Player caster) => grant.UsedOnTurn = turnNumber;
