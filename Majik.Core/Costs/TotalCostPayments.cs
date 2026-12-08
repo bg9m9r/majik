@@ -151,7 +151,11 @@ public static class TotalCostPayments
     /// <param name="alternative">The alternative cost of the cast: one that
     /// exiles graveyard cards itself (escape) keeps that many back.</param>
     /// <param name="canPayRest">Whether the player's mana can pay a rest with
-    /// the given permanents tapped; sizes the bot's answer. Null: not known.</param>
+    /// the given permanents tapped; sizes the bot's answer. Null: not known.
+    /// It counts every source the player could name, as the offer does, not
+    /// only what auto-pay would take: a source that is sacrificed for mana
+    /// (Lotus Bloom) is otherwise taken for mana the bot does not have, and
+    /// the bot taps it for {1} instead.</param>
     public static async Task<IReadOnlyList<IPaysPartOfTotal>> ChooseAsync(
         ICard spell,
         Player caster,

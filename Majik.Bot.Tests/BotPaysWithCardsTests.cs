@@ -129,6 +129,23 @@ public sealed class BotPaysWithCardsTests
             .Should().OnlyContain(p => p.IsTapped, "each tapped artifact paid for {1}");
     }
 
+    /// <summary>The full-game gate's finding on this change: with a Lotus Bloom
+    /// the bot's mana pays Whir of Invention only by naming the Bloom (auto-pay
+    /// never sacrifices a source). The improvise prompt's hint must count that
+    /// mana as the offer and the bot do, or the bot taps the Bloom for {1} and
+    /// the cast is reversed for want of the mana it would have made.</summary>
+    [Fact]
+    public async Task Improvise_TheBotKeepsAManaSourceItMustNameToPayTheRest()
+    {
+        var g = await Play(
+            new Side(Hand: new[] { "Whir of Invention" },
+                Battlefield: new[] { "Island", "Island", "Lotus Bloom", "Goblin Charbelcher" }),
+            new Side());
+
+        g.Reversed.Should().BeEmpty();
+        g.Cast.Should().Contain("Whir of Invention", "two Islands and Lotus Bloom's three mana pay {X}{U}{U}{U}");
+    }
+
     [Fact]
     public async Task Convoke_TheBotTapsCreaturesAndPaysOnlyTheRest()
     {

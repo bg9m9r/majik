@@ -493,7 +493,7 @@ public sealed class SpellCastFlow
             var spend = Majik.Core.Mana.ManaSpendContext.ForProspectiveCast(card, caster);
             mergedAdditional.AddRange(await TotalCostPayments.ChooseAsync(
                 card, caster, agent, ctx, locked, mergedAdditional, alternativeCost,
-                (rest, tapped) => ManaResolverFor(caster, _eventBus).CanAfford(caster, rest, spend.Withholding(tapped)),
+                (rest, tapped) => ManaResolverFor(caster, _eventBus).CanPayWithAnySource(caster, rest, spend.Withholding(tapped)),
                 ct).ConfigureAwait(false));
         }
 

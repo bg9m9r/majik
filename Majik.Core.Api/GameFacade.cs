@@ -540,7 +540,7 @@ public sealed partial class GameFacade : IDisposable
             var baseSpend = Majik.Core.Mana.ManaSpendContext.ForProspectiveCast(cast.Card, actor);
             var partPayments = await Majik.Core.Costs.TotalCostPayments.ChooseAsync(
                 cast.Card, actor, agent, ctx, cost, cast.AdditionalCosts, cast.AlternativeCost,
-                (rest, tapped) => manaResolver.CanAfford(actor, rest, baseSpend.Withholding(tapped)), CancellationToken.None);
+                (rest, tapped) => manaResolver.CanPayWithAnySource(actor, rest, baseSpend.Withholding(tapped)), CancellationToken.None);
             var castAdditionalCosts = partPayments.Count == 0
                 ? cast.AdditionalCosts
                 : (cast.AdditionalCosts ?? Array.Empty<Majik.Core.Costs.IAdditionalCost>()).Concat(partPayments).ToList();

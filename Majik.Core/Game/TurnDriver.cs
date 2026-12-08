@@ -1341,7 +1341,7 @@ public sealed class TurnDriver
             var baseSpend = Majik.Core.Mana.ManaSpendContext.ForProspectiveCast(castCard, actor);
             var partPayments = await Majik.Core.Costs.TotalCostPayments.ChooseAsync(
                 castCard, actor, _agents[actor], ctx, cost, announcedCosts, cast.AlternativeCost,
-                (rest, tapped) => manaResolver.CanAfford(actor, rest, baseSpend.Withholding(tapped)), ct);
+                (rest, tapped) => manaResolver.CanPayWithAnySource(actor, rest, baseSpend.Withholding(tapped)), ct);
             var castAdditionalCosts = partPayments.Count == 0
                 ? cast.AdditionalCosts
                 : (cast.AdditionalCosts ?? Array.Empty<Majik.Core.Costs.IAdditionalCost>()).Concat(partPayments).ToList();
