@@ -31,7 +31,7 @@ namespace Majik.Core.Abilities;
 ///   returns the printed <see cref="EquipCost"/>; Puresteel-Paladin-style
 ///   "Equipment you control have equip {0} if you control three or more
 ///   artifacts" overrides this to <see cref="ManaCost.Zero"/> via the
-///   <see cref="ZeroEquipCostEffect"/> registry consult.</description></item>
+///   <see cref="Costs.ZeroEquipCostAbility"/> on a controlled permanent.</description></item>
 ///   <item><description><b>Sorcery-speed gate</b> (CR 117.1a / 307.5) —
 ///   <see cref="ActivatedAbility.IsSorcerySpeed"/> = true. The
 ///   <see cref="Majik.Core.Rules.ActionValidator"/> enforces it.</description></item>

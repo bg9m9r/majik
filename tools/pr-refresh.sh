@@ -31,8 +31,6 @@ set -uo pipefail
 # Tests that fail now and then for no fault of the change, as Class.Method.
 # Add one only with an open issue; remove it when the issue is fixed.
 FLAKY_TESTS=(
-    FerventChampionFactoryTests.EquipTargetingFerventChampion_OnlyAppliesWhileOnBattlefield  # 3802
-    BlockEnumerationTests.Search_DoesNotChump_WhenSafe                                       # 4550
     MatchEngineWatchdogTests.ATimerReplacedByABump_AsItsDelayEnds_DoesNotFire                # 4269
     ConcedeRaceTests.SubmitRacingConcede_RejectedSubmitsNeverApply_NoFault                   # 4176
     CombatDeclarationRulesPropertyTests.Blocks_TwentyLureAttackersAgainstTwentyBlockers_AreFast  # 4176

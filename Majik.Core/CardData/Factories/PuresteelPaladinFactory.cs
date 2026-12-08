@@ -7,6 +7,8 @@ using Majik.Core.Players;
 using Majik.Core.Zones;
 using Majik.Core.Primitives;
 
+using Majik.Core.Costs;
+
 namespace Majik.Core.CardData.Factories;
 
 /// <summary>
@@ -34,35 +36,17 @@ namespace Majik.Core.CardData.Factories;
 ///   controller agent prompt — same simplification as Up the Beanstalk's
 ///   ETB draw (a forced draw is strictly stronger so this is observationally
 ///   correct against any rational agent).
-/// - <b>Zero-equip static (CR 604.2 / 613.1f)</b>: a
-///   <see cref="ZeroEquipCostEffect"/> lifecycle binder is attached when
-///   the factory is constructed with an event bus. While Puresteel is on
-///   the battlefield AND its controller has ≥3 artifacts on the
-///   battlefield, <see cref="ZeroEquipCostEffect.IsZeroEquipActiveFor(Player)"/>
-///   returns <c>true</c> for the controller. The threshold is read live
-///   from the controller's battlefield zone (artifacts only — Puresteel
-///   itself is a Creature, not an Artifact, so it never counts toward its
-///   own threshold). Opponents' artifacts do not count.
-///
-/// ## Equip-cost integration
-///
-/// The zero-cost override is consumed by
-/// <see cref="EquipActivatedAbility.CostProvider"/> at pay time —
-/// <see cref="ZeroEquipCostProvider"/> is wired as the default
-/// `costProvider` on every equipment factory's Equip ability. Activation
-/// re-reads the registry each pay, so the override turns on and off live
-/// as artifacts enter and leave the controller's battlefield.
+/// - <b>Zero-equip static (CR 604.2, 702.6)</b>: a
+///   <see cref="ZeroEquipCostAbility"/> on the card. The shared equip cost
+///   provider (<see cref="ZeroEquipCostProvider"/>, the default
+///   <c>costProvider</c> of every Equipment factory's Equip ability) reads it
+///   from the controller's battlefield as the cost is determined: artifacts
+///   only count (Puresteel itself is not one), opponents' do not.
 ///
 /// ## Deferred (v1 gaps)
 ///
 /// - <b>"You may" prompt</b>: the ETB-draw effect is unconditional. A
 ///   future agent prompt should gate the draw behind controller consent.
-/// - <b>Static-ability attachment to <see cref="Card.Abilities"/></b>:
-///   the zero-cost static isn't added as a printed
-///   <see cref="StaticAbility"/> on the card object because there's no
-///   layer-applied effect to register (no equip-cost primitive). The
-///   lifecycle binder is the entire surface — the card carries the ETB
-///   trigger only.
 /// </summary>
 [CardName("Puresteel Paladin")]
 public static class PuresteelPaladinFactory
@@ -76,17 +60,15 @@ public static class PuresteelPaladinFactory
     /// two static cost effects (CR 117.7 / 702.6c) over the printed equip cost:
     ///
     /// <list type="number">
-    ///   <item><description><b>Zero-equip override</b> — when any active
-    ///   Puresteel-Paladin-style <see cref="ZeroEquipCostEffect"/> lifecycle
-    ///   owns the equipment's CURRENT controller, the cost is floored to
-    ///   <see cref="ManaCost.Zero"/> regardless of the printed amount
-    ///   ("Equipment you control have equip {0}").</description></item>
-    ///   <item><description><b>Per-target reduction</b> — otherwise, the
-    ///   summed <see cref="EquipCostReductionEffect.ReductionForTarget"/> for
-    ///   the equip ability's chosen target creature ("Equip abilities you
-    ///   activate that target this creature cost {N} less" — Fervent Champion)
-    ///   is subtracted from the printed <i>generic</i> portion (CR 117.7c —
-    ///   coloured pips untouched, floor at zero).</description></item>
+    ///   <item><description><b>Zero-equip override</b> — while a permanent the
+    ///   equipment's controller controls has an active
+    ///   <see cref="ZeroEquipCostAbility"/>, the cost is
+    ///   <see cref="ManaCost.Zero"/> ("Equipment you control have equip
+    ///   {0}").</description></item>
+    ///   <item><description><b>Per-target reduction</b> — otherwise the chosen
+    ///   target's <see cref="EquipCostReductionAbility"/> reductions (Fervent
+    ///   Champion) are subtracted from the printed <i>generic</i> portion
+    ///   (CR 118.7a: coloured pips untouched, floor at zero).</description></item>
     /// </list>
     ///
     /// <para>
@@ -106,7 +88,7 @@ public static class PuresteelPaladinFactory
             ?? Majik.Core.ValueObjects.ManaCost.Zero;
 
         // (1) Puresteel-style zero override takes precedence — equip {0}.
-        if (ctrl != null && ZeroEquipCostEffect.IsZeroEquipActiveFor(ctrl))
+        if (ctrl != null && ZeroEquipCostAbility.ActiveFor(ctrl))
             return Majik.Core.ValueObjects.ManaCost.Zero;
 
         // (2) Fervent-Champion-style per-target reduction (CR 117.7). The
@@ -115,7 +97,7 @@ public static class PuresteelPaladinFactory
         // chosen target (shape-only path / deterministic picker) → no
         // reduction (the registry can't know which creature is being equipped
         // until a target is chosen).
-        var reduction = ChosenTargetReduction(equip);
+        var reduction = ctrl != null ? ChosenTargetReduction(equip, ctrl) : 0;
         if (reduction <= 0) return printed;
 
         var newGeneric = Math.Max(0, printed.Generic - reduction);
@@ -123,26 +105,21 @@ public static class PuresteelPaladinFactory
     }
 
     /// <summary>
-    /// Sum the <see cref="EquipCostReductionEffect"/> reductions registered for
-    /// the creature the equip ability currently targets. Returns 0 when no
-    /// equip ability, no chosen target, or no registered reducer applies.
+    /// The <see cref="EquipCostReductionAbility"/> reductions of the creature
+    /// the equip ability currently targets; 0 while it has no target.
     /// </summary>
-    private static int ChosenTargetReduction(EquipActivatedAbility? equip)
+    private static int ChosenTargetReduction(EquipActivatedAbility? equip, Player activator)
     {
         if (equip == null) return 0;
         if (equip.ChosenTargets.Count == 0) return 0;
         if (equip.ChosenTargets[0].Count == 0) return 0;
-        if (equip.ChosenTargets[0][0] is not Creature target) return 0;
-        return EquipCostReductionEffect.ReductionForTarget(target);
+        if (equip.ChosenTargets[0][0] is not Permanent target) return 0;
+        return EquipCostReductionAbility.For(target, activator);
     }
 
     /// <summary>
-    /// Construct Puresteel Paladin with no live event-bus / trigger-manager
-    /// wiring. The ETB-draw trigger is attached to the card so structural
-    /// tests can observe it; the zero-equip-cost lifecycle is constructed
-    /// but not auto-attached (callers building a fully-wired game should
-    /// use the overload with an event bus). Suitable for shape / dispatcher
-    /// tests.
+    /// Construct Puresteel Paladin with no live trigger-manager wiring: the
+    /// ETB-draw trigger and the zero-equip static are on the card.
     /// </summary>
     public static Creature Create(Player owner) =>
         Create(owner, eventBus: null, triggers: null);
@@ -150,9 +127,7 @@ public static class PuresteelPaladinFactory
     /// <summary>
     /// Construct Puresteel Paladin with optional runtime services.
     /// When <paramref name="triggers"/> is supplied, the ETB-draw trigger
-    /// is registered with the manager. When <paramref name="eventBus"/>
-    /// is supplied, the zero-equip-cost lifecycle is attached so the
-    /// registry tracks Puresteel's ETB / LTB automatically.
+    /// is registered with the manager.
     /// </summary>
     public static Creature Create(
         Player owner,
@@ -202,28 +177,10 @@ public static class PuresteelPaladinFactory
         card.AddAbility(drawTrigger);
         triggers?.RegisterTriggeredAbility(drawTrigger);
 
-        // ----------------------------------------------------------------
         // Static ability — "As long as you control three or more artifacts,
-        // Equipment you control have equip {0}." (CR 604.2 / 613.1f /
-        // 702.6c)
-        //
-        // No EquipActivatedAbility primitive exists yet (see class xmldoc),
-        // so the static is registered as a query-side lifecycle that any
-        // future equip-cost consumer can consult via
-        // ZeroEquipCostEffect.IsZeroEquipActiveFor(controller). Attached
-        // here regardless of eventBus presence — without a bus it still
-        // works for tests that manually move the card onto the battlefield
-        // and call Attach() once (the Sync inside Attach() picks up the
-        // current zone).
-        // ----------------------------------------------------------------
-        if (eventBus != null)
-        {
-            var zeroCost = new ZeroEquipCostEffect(
-                source: card,
-                controller: owner,
-                eventBus: eventBus);
-            zeroCost.Attach();
-        }
+        // Equipment you control have equip {0}." (CR 604.2, 702.6), read by
+        // the shared equip cost provider above.
+        card.AddAbility(new ZeroEquipCostAbility(artifactsNeeded: 3));
 
         return card;
     }

@@ -2177,7 +2177,6 @@ ICard.HasType(CardType)	CardData/Factories/PulseOfMurasaFactory.cs	2
 non-static card lambda	CardData/Factories/PulseOfMurasaFactory.cs	2
 ICard.HasSubtype(CardSubtype)	CardData/Factories/PuresteelPaladinFactory.cs	1
 ICard.HasType(CardType)	CardData/Factories/PuresteelPaladinFactory.cs	1
-class test: Creature	CardData/Factories/PuresteelPaladinFactory.cs	1
 non-static card lambda	CardData/Factories/PuresteelPaladinFactory.cs	2
 non-static card lambda	CardData/Factories/PushFactory.cs	2
 Card.HasType(CardType)	CardData/Factories/PutrefyFactory.cs	2

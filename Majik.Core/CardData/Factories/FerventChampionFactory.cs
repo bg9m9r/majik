@@ -41,20 +41,12 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="GoblinWardriverFactory"/> — when no attackers source is
 ///   supplied the pump is a no-op (the engine doesn't expose a global
 ///   "currently attacking creatures" view inside an effect closure).
-/// - <b>Equip-cost reduction static (CR 117.7 / 702.6c)</b> — "Equip
+/// - <b>Equip-cost reduction static (CR 118.7, 702.6)</b> — "Equip
 ///   abilities you activate that target this creature cost {3} less to
-///   activate." Wired via the <see cref="EquipCostReductionEffect"/>
-///   lifecycle binder (keyed on Fervent Champion as the equip target). The
-///   shared equip cost provider
-///   (<see cref="PuresteelPaladinFactory.ZeroEquipCostProvider"/>, the default
-///   <c>costProvider</c> on every Equipment factory's
-///   <see cref="EquipActivatedAbility"/>) consults
-///   <see cref="EquipCostReductionEffect.ReductionForTarget"/> for the equip
-///   ability's chosen target and subtracts {3} from the printed generic cost
-///   (coloured pips untouched; floor at zero). With an
-///   <paramref name="eventBus"/> the binder tracks ETB / LTB; the shape-only
-///   path constructs the binder and attaches it unconditionally so manual
-///   battlefield setup in tests still flips the reducer on.
+///   activate." An <see cref="Costs.EquipCostReductionAbility"/> on the card,
+///   read by the shared equip cost provider
+///   (<see cref="PuresteelPaladinFactory.ZeroEquipCostProvider"/>) for the
+///   equip ability's chosen target.
 ///
 /// ## Deferred (v1 gaps)
 ///
@@ -76,15 +68,13 @@ public static class FerventChampionFactory
     public const int PumpToughness = 0;
 
     /// <summary>"Equip abilities … cost {3} less."</summary>
-    public const int EquipReduction = EquipCostReductionEffect.DefaultReduction;
+    public const int EquipReduction = 3;
 
     /// <summary>
-    /// Construct Fervent Champion with no live runtime wiring. Keyword markers
-    /// + the attack trigger are attached to the card shape (the targets
-    /// are the game's attackers, CR 508.1); the equip-cost-reduction binder is
-    /// constructed and attached unconditionally so manual battlefield setup in
-    /// shape tests flips the reducer on. This is the overload
-    /// <see cref="NamedCardFactory"/> dispatches to.
+    /// Construct Fervent Champion with no live runtime wiring. Keyword markers,
+    /// the attack trigger and the equip-cost reduction are on the card (the
+    /// trigger's targets are the game's attackers, CR 508.1). This is the
+    /// overload <see cref="NamedCardFactory"/> dispatches to.
     /// </summary>
     public static Creature Create(Player owner)
         => Create(owner, eventBus: null, triggers: null);
@@ -93,9 +83,7 @@ public static class FerventChampionFactory
     /// Construct Fervent Champion with optional runtime services.
     /// </summary>
     /// <param name="owner">Card owner / initial controller.</param>
-    /// <param name="eventBus">When supplied, drives the
-    /// <see cref="EquipCostReductionEffect"/> ETB / LTB lifecycle so the
-    /// reducer turns off when Fervent Champion leaves the battlefield.</param>
+    /// <param name="eventBus">Unused; kept for the shared factory shape.</param>
     /// <param name="triggers">When supplied, the attack trigger is registered
     /// so a <see cref="CreatureAttacksEvent"/> for Fervent Champion lands it
     /// on the stack automatically.</param>
@@ -166,21 +154,10 @@ public static class FerventChampionFactory
         card.AddAbility(attackTrigger);
         triggers?.RegisterTriggeredAbility(attackTrigger);
 
-        // --------------------------------------------------------------
-        // Equip-cost reduction static — "Equip abilities you activate that
-        // target this creature cost {3} less to activate." (CR 117.7 /
-        // 702.6c). Keyed on Fervent Champion as the equip TARGET; consumed by
-        // the shared equip cost provider via
-        // EquipCostReductionEffect.ReductionForTarget. Attached regardless of
-        // eventBus presence so shape tests that manually place the card on the
-        // battlefield and call Attach() once pick up the current zone.
-        // --------------------------------------------------------------
-        var reducer = new EquipCostReductionEffect(
-            source: card,
-            target: card,
-            eventBus: eventBus,
-            reduction: EquipReduction);
-        reducer.Attach();
+        // "Equip abilities you activate that target this creature cost {3}
+        // less to activate." (CR 118.7, 702.6), read by the shared equip cost
+        // provider.
+        card.AddAbility(new Majik.Core.Costs.EquipCostReductionAbility(EquipReduction));
 
         return card;
     }

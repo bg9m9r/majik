@@ -42,6 +42,45 @@ public sealed class BotDecidesByWorkNotTimeGuardTests
         offenders.Should().BeEmpty("a bot decision bounded by time plays a different game under load; bound it by work instead");
     }
 
+    /// <summary>Test files that name a clock cap or the search gate only to
+    /// check configuration or the gate itself.</summary>
+    private static readonly string[] CapIsTheSubject =
+    [
+        "Majik.Bot.Tests/BotDecidesByWorkNotTimeGuardTests.cs",
+        "Majik.Bot.Tests/Probes/ProbeLibraryTests.cs",
+        "Majik.Bot.Tests/Search/RolloutDepthConfigTests.cs",
+        "Majik.Bot.Tests/Search/SearchConcurrencyGateTests.cs",
+        "Majik.Bot.Tests/Search/SearchStrategyDeterminizationTests.cs",
+        "Majik.Bot.Tests/Search/TreeReuseConfigTests.cs",
+        "Majik.Bot.Tests/Search/WorldSplitConfigTests.cs",
+    ];
+
+    private static readonly System.Text.RegularExpressions.Regex ClockCap =
+        new(@"\b(MaxMillis|MaxMctsBudgetMs|SearchConcurrency)\s*(:|=(?!=))");
+
+    /// <summary>
+    /// #5136 (#3646, #4550) — a test that caps a search by the clock, however
+    /// generously, can search less on a loaded machine and fail now and then.
+    /// Bound it by <c>MaxIterations</c> / <c>MaxMctsIterations</c>. The shared
+    /// search gate is the same: after its wait it answers with the heuristic.
+    /// The server's tests check configuration only, and the integration probes
+    /// are opt-in measurements of time.
+    /// </summary>
+    [Fact]
+    public void NoTest_BoundsASearchByTheClock()
+    {
+        var root = RepoRoot();
+        var offenders = new[] { "Majik.Bot.Tests", "Majik.Core.Api.Tests", "Majik.Core.Tests", "Majik.TestSupport" }
+            .SelectMany(d => Directory.EnumerateFiles(Path.Combine(root, d), "*.cs", SearchOption.AllDirectories))
+            .Select(p => Path.GetRelativePath(root, p).Replace('\\', '/'))
+            .Where(p => !p.Contains("/obj/", StringComparison.Ordinal) && !p.Contains("/bin/", StringComparison.Ordinal))
+            .Where(p => !CapIsTheSubject.Contains(p))
+            .Where(p => File.ReadLines(Path.Combine(root, p)).Any(ClockCap.IsMatch))
+            .ToList();
+
+        offenders.Should().BeEmpty("bound a search by iterations, never by milliseconds or a gate that times out");
+    }
+
     private static string RepoRoot()
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);

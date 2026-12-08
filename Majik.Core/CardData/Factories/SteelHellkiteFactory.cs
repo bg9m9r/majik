@@ -203,7 +203,7 @@ public static class SteelHellkiteFactory
         return card;
     }
 
-    private static readonly HashSet<Player> EmptyVictims = new();
+    private static readonly IReadOnlySet<Player> EmptyVictims = new HashSet<Player>();
 
     // --- Combat-damage-victim tracker (CR 510.1c / 700.5) -----------------
     // RE-SOURCE-SAFE: keyed by the damage-SOURCE permanent (e.Source), not the
@@ -234,7 +234,7 @@ public static class SteelHellkiteFactory
         Player owner,
         int x,
         IReadOnlyList<Player>? allPlayers,
-        HashSet<Player> combatVictims)
+        IReadOnlySet<Player> combatVictims)
     {
         if (combatVictims.Count == 0) return;
 
@@ -247,7 +247,7 @@ public static class SteelHellkiteFactory
         }
     }
 
-    private static void DestroyMatchingPermanents(Player p, int x, HashSet<Player> combatVictims)
+    private static void DestroyMatchingPermanents(Player p, int x, IReadOnlySet<Player> combatVictims)
     {
         // Snapshot — destroying changes the battlefield list.
         // "each NONLAND permanent" — a land's mana value is 0, so without this

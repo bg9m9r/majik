@@ -35,7 +35,6 @@ Enduring Tenacity	effect:Layer4TypeStripEffect | handler:LifeChangedEvent
 Esper Sentinel	handler:TurnStartedEvent
 Faerie Mastermind	handler:TurnStartedEvent
 Fear of Missing Out	handler:TurnStartedEvent
-Fervent Champion	handler:CardMovedEvent
 Festival of Embers	replacement:FestivalOfEmbersGraveToExileReplacement
 Flinthoof Boar	effect:MountainSelfPumpStaticEffect | handler:CardMovedEvent
 Garruk's Uprising	effect:LordStaticEffect
@@ -90,7 +89,6 @@ Pacifism	handler:CardMovedEvent
 Pelt Collector	effect:PeltCollectorTrampleEffect
 Phantasmal Image	effect:AddSubtypeEffect
 Pinnacle Monk	ability:TriggeredAbility
-Puresteel Paladin	handler:CardMovedEvent
 Quantum Riddler	handler:CardMovedEvent | replacement:QuantumRiddlerDrawCountReplacement
 Questing Beast	effect:CantBeBlockedExceptByEffect
 Rancor	effect:AttachedBoostEffect

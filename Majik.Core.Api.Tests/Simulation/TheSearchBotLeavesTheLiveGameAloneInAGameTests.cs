@@ -61,7 +61,7 @@ public sealed class TheSearchBotLeavesTheLiveGameAloneInAGameTests(ITestOutputHe
             f.EventBus.SubscribeAll(e => { if (Volatile.Read(ref thinking)) events.Add($"seed {seed}: {e.GetType().Name}"); });
             f.ReplaceAliceAgent(Majik.Bot.BotSeat.Create(f.Alice, deck, seed));
             var bob = Majik.Bot.BotSeat.Create(f.Bob,
-                Majik.Bot.BotSeat.ConfigFor(deck, seed, "mcts") with { MaxMctsIterations = 20, SearchConcurrency = 1 });
+                Majik.Bot.BotSeat.ConfigFor(deck, seed, "mcts") with { MaxMctsIterations = 20 });
             f.ReplaceBobAgent(Watch.Wrap(bob, () => Snapshot(f), on => Volatile.Write(ref thinking, on),
                 (m, diff) => { lock (changes) changes.Add($"seed {seed} {m}: {diff}"); }, () => Interlocked.Increment(ref asked)));
             using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(180));

@@ -168,10 +168,9 @@ public static class SwordOfFeastAndFamineFactory
         protBlack.Attach();
         protGreen.Attach();
 
-        // Expose the lifecycles via per-card registry so tests / lifecycle-
-        // aware callers can Sync() after manual AttachTo() outside the bus
-        // path. Mirrors SplinterTwinFactory's pattern.
-        ProtectionGrants.SetLifecycles(card, protBlack, protGreen);
+        // Kept on the sword so a caller can Sync() after a manual AttachTo()
+        // outside the bus path.
+        card.AddAbility(new ProtectionGrants.Lifecycles(protBlack, protGreen));
 
         // ----------------------------------------------------------------
         // Combat-damage-to-a-player trigger — CR 510, CR 603.1.
@@ -265,33 +264,18 @@ public static class SwordOfFeastAndFamineFactory
     }
 
     /// <summary>
-    /// Per-card registry for the two protection-grant lifecycles. Lets
-    /// tests / lifecycle-aware callers call <see cref="Sync"/> after
-    /// re-equipping outside the bus path. Mirrors
-    /// <see cref="SplinterTwinFactory"/>'s lifecycle-stash pattern.
+    /// The sword's two protection-grant lifecycles, held on the sword: nothing
+    /// outlives its game or is seen by another. Lets tests / lifecycle-aware
+    /// callers call <see cref="Sync"/> after re-equipping outside the bus path.
     /// </summary>
     public static class ProtectionGrants
     {
-        // Thread-safe: parallel test collections (and any future parallel game
-        // hosts) can build this card concurrently, so the lifecycle stash must
-        // tolerate concurrent writes/reads. A plain Dictionary corrupts its
-        // internal state under a concurrent SetLifecycles race.
-        private static readonly System.Collections.Concurrent.ConcurrentDictionary<
-            Artifact,
-            (AttachedAuraAbilityGrantStaticEffect Black, AttachedAuraAbilityGrantStaticEffect Green)>
-            _lifecycles = new();
-
-        public static void SetLifecycles(
-            Artifact sword,
-            AttachedAuraAbilityGrantStaticEffect black,
-            AttachedAuraAbilityGrantStaticEffect green)
-        {
-            _lifecycles[sword] = (black, green);
-        }
+        internal sealed record Lifecycles(
+            AttachedAuraAbilityGrantStaticEffect Black, AttachedAuraAbilityGrantStaticEffect Green) : IAbility;
 
         public static (AttachedAuraAbilityGrantStaticEffect Black, AttachedAuraAbilityGrantStaticEffect Green)?
             GetLifecycles(Artifact sword)
-            => _lifecycles.TryGetValue(sword, out var l) ? l : null;
+            => sword.Abilities.OfType<Lifecycles>().FirstOrDefault() is { } l ? (l.Black, l.Green) : null;
 
         /// <summary>
         /// Re-sync both protection grants for the given sword. Call after
@@ -299,7 +283,7 @@ public static class SwordOfFeastAndFamineFactory
         /// </summary>
         public static void Sync(Artifact sword)
         {
-            if (_lifecycles.TryGetValue(sword, out var l))
+            if (sword.Abilities.OfType<Lifecycles>().FirstOrDefault() is { } l)
             {
                 l.Black.Sync();
                 l.Green.Sync();
