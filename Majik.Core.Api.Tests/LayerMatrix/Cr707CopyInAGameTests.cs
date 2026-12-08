@@ -15,6 +15,7 @@ namespace Majik.Core.Api.Tests.LayerMatrix;
 /// Thespian's Stage has its own real-game tests (ThespiansStageInAGameTests).
 /// </summary>
 [Trait("Category", "LayerMatrix")]
+[LayerShadowed]
 public sealed class Cr707CopyInAGameTests
 {
     /// <summary>Phantasmal Image copying a Champion of the Parish with two +1/+1

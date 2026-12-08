@@ -79,8 +79,8 @@ internal static class Look
 
     /// <summary>What the layer engine's view of the game answers differently from the
     /// game, now (the shadow view of structural step 6, #4585). Empty when they agree.</summary>
-    public static IReadOnlyList<Majik.TestSupport.LayerViewAgainstLegacy.Difference> Shadow(LiveTable t) =>
-        Majik.TestSupport.LayerViewAgainstLegacy.Compare(t.Facade.Game, Majik.Core.Layers.Legacy.LegacyBoard.Capture(t.Facade.Game).Compute());
+    public static IReadOnlyList<Majik.TestSupport.LayerShadow.Difference> Shadow(LiveTable t) =>
+        Majik.TestSupport.LayerShadow.Compare(t.Facade.Game);
 
     public static string[] Wastes(int n) => Enumerable.Repeat("Wastes", n).ToArray();
 

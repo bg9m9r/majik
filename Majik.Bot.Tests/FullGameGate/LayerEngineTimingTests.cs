@@ -24,8 +24,12 @@ namespace Majik.Bot.Tests.FullGameGate;
 /// legacy layer system's answers. It reports the time to read the board, the
 /// time to compute it, how the time grows with the board and with the opaque
 /// legacy parts, and the differences by characteristic. Nothing is asserted but
-/// that no board failed to compute: the differences are the starting point of
-/// the shadow baseline of structural step 6.5 (#4587).</para>
+/// that no board failed to compute: the differences are judged by the shadow
+/// mode of structural step 6.5 (#4587).</para>
+///
+/// <para>#4587: <see cref="Shadow_OverheadPerGame_AndTheSameGames"/> plays every
+/// gate game, chaos games included, once without and once with the shadow, and
+/// reports what it adds to a game. It asserts the games are the same.</para>
 ///
 /// <para>#4586: it also reports what finding the order of the effects cost on each
 /// board (CR 613.8): the pairs of parts the engine asked about, the trial
@@ -72,9 +76,11 @@ public sealed class LayerEngineTimingTests
             try
             {
                 var start = Stopwatch.GetTimestamp();
-                var capture = LegacyBoard.Capture(game);
+                // A watcher: its reads leave the game's caches as they were.
+                var capture = game.Services.Effects.Observe(() => LegacyBoard.Capture(game));
                 var captured = Stopwatch.GetTimestamp();
-                var view = LayerEngine.Compute(capture.Board, capture.Effects, out var work);
+                LayerEngine.Work work = default!;
+                var view = game.Services.Effects.Observe(() => LayerEngine.Compute(capture.Board, capture.Effects, out work));
                 var computed = Stopwatch.GetTimestamp();
                 var battlefield = 0;
                 foreach (var player in game.Players)
@@ -99,7 +105,7 @@ public sealed class LayerEngineTimingTests
                     capture.Board.Objects.Length, battlefield, capture.Effects.Count, statics, capture.OpaqueParts,
                     Micros(start, captured), Micros(captured, computed), Micros(computed, legacy), work));
 
-                var found = LayerViewAgainstLegacy.Compare(game, view);
+                var found = LayerShadow.Compare(game, view);
                 if (found.Count > 0) boardsThatDiffer++;
                 foreach (var difference in found)
                 {
@@ -165,6 +171,38 @@ public sealed class LayerEngineTimingTests
         await File.WriteAllTextAsync(Env("MAJIK_LAYER_TIMING_SUMMARY") ?? "layer-timing-summary.txt", report.ToString());
         Assert.True(boards.Count > 0, "no board was computed");
         Assert.True(failures.Count == 0, "boards failed to compute:\n" + string.Join("\n", failures.Keys.Take(10)));
+    }
+
+    [Fact]
+    [ExpectsContainedFault]
+    public async Task Shadow_OverheadPerGame_AndTheSameGames()
+    {
+        if (Env("MAJIK_LAYER_TIMING") != "1") return; // opt-in
+        var games = FullGameGateTests.AllGames().Concat(FullGameGateTests.ChaosGames()).ToList();
+        var changed = new List<string>();
+        var runs = new List<(GateGameResult Without, GateGameResult With)>();
+        using (FullGameGateRunner.CaptureHandlerFaults())
+        {
+            foreach (var game in games)
+            {
+                var without = await FullGameGateRunner.RunAsync(game, MaxTurns, GameTimeout);
+                var with = await FullGameGateRunner.RunAsync(game, MaxTurns, GameTimeout, shadow: static () => new Majik.TestSupport.LayerShadow());
+                runs.Add((without, with));
+                if ((without.Winner, without.Turns, without.Events) != (with.Winner, with.Turns, with.Events))
+                    changed.Add($"{game}: {without.Winner}/{without.Turns}/{without.Events} without, {with.Winner}/{with.Turns}/{with.Events} with");
+            }
+        }
+
+        var report = new StringBuilder();
+        void Line(string s) { report.AppendLine(s); _out.WriteLine(s); }
+        Line($"LAYER SHADOW games={runs.Count} changed={changed.Count} comparisons per game median {Median(runs.Select(r => (double)r.With.Shadow!.Comparisons)):F0}");
+        Line("per game, milliseconds: median / mean / p95 / max");
+        Line($"  game without the shadow: {Stats(runs.Select(r => r.Without.Elapsed.TotalMilliseconds))}");
+        Line($"  game with the shadow:    {Stats(runs.Select(r => r.With.Elapsed.TotalMilliseconds))}");
+        Line($"  in the shadow:           {Stats(runs.Select(r => r.With.Shadow!.Spent.TotalMilliseconds))}");
+        foreach (var line in changed.Concat(FullGameGateRunner.LayerShadowProblems(runs.Select(r => r.With)))) Line(line);
+        await File.WriteAllTextAsync(Env("MAJIK_LAYER_SHADOW_SUMMARY") ?? "layer-shadow-summary.txt", report.ToString());
+        Assert.True(changed.Count == 0, "the shadow changed games: " + string.Join("; ", changed.Take(10)));
     }
 
     private static void Count(Dictionary<string, int> counts, string key) =>

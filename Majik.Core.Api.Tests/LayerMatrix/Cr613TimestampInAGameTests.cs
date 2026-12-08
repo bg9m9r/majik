@@ -28,6 +28,7 @@ namespace Majik.Core.Api.Tests.LayerMatrix;
 /// </list>
 /// </summary>
 [Trait("Category", "LayerMatrix")]
+[LayerShadowed]
 public sealed class Cr613TimestampInAGameTests
 {
     private static ActivatedAbility NonMana(Permanent p) => p.Abilities.OfType<ActivatedAbility>().First(a => a is not IManaAbility);
@@ -48,7 +49,7 @@ public sealed class Cr613TimestampInAGameTests
         var drowner = (Permanent)t.In(t.Alice, ZoneType.Battlefield, "Floodpits Drowner");
         var lord = t.In(t.Alice, ZoneType.Hand, "Lord of Atlantis");
         CardSnapshotDto? stripped = null, after = null;
-        IReadOnlyList<LayerViewAgainstLegacy.Difference>? shadow = null;
+        IReadOnlyList<LayerShadow.Difference>? shadow = null;
         await t.RunAsync(
             Look.InMain(t,
                 () => { return null; },
@@ -74,7 +75,7 @@ public sealed class Cr613TimestampInAGameTests
         var t = LiveTable.Create(new Seat(Battlefield: ["Floodpits Drowner", "Lord of Atlantis"]), BoardMoves.BobWithTrickster);
         var drowner = (Permanent)t.In(t.Alice, ZoneType.Battlefield, "Floodpits Drowner");
         CardSnapshotDto? before = null, after = null;
-        IReadOnlyList<LayerViewAgainstLegacy.Difference>? shadow = null;
+        IReadOnlyList<LayerShadow.Difference>? shadow = null;
         await t.RunAsync(
             Look.InMain(t,
                 () => { before = Look.At(t, drowner); return null; },
@@ -144,7 +145,7 @@ public sealed class Cr613TimestampInAGameTests
         var bears = (Permanent)t.In(t.Alice, ZoneType.Battlefield, "Grizzly Bears");
         t.PreferTargets.Add(bears.InstanceId);
         CardSnapshotDto? granted = null, after = null;
-        IReadOnlyList<LayerViewAgainstLegacy.Difference>? shadow = null;
+        IReadOnlyList<LayerShadow.Difference>? shadow = null;
         await t.RunAsync(
             Look.InMain(t,
                 () => LiveTable.Cast(t.In(t.Alice, ZoneType.Hand, "Kindled Heroism")),
@@ -171,7 +172,7 @@ public sealed class Cr613TimestampInAGameTests
         var bears = (Permanent)t.In(t.Alice, ZoneType.Battlefield, "Grizzly Bears");
         t.PreferTargets.Add(bears.InstanceId);
         CardSnapshotDto? after = null;
-        IReadOnlyList<LayerViewAgainstLegacy.Difference>? shadow = null;
+        IReadOnlyList<LayerShadow.Difference>? shadow = null;
         await t.RunAsync(
             Look.InMain(t,
                 () => { return null; },
@@ -334,7 +335,7 @@ public sealed class Cr613TimestampInAGameTests
         var bears = (Permanent)t.In(t.Alice, ZoneType.Battlefield, "Grizzly Bears");
         t.PreferTargets.Add(bears.InstanceId);
         CardSnapshotDto? after = null;
-        IReadOnlyList<LayerViewAgainstLegacy.Difference>? shadow = null;
+        IReadOnlyList<LayerShadow.Difference>? shadow = null;
         await t.RunAsync(
             Look.InMain(t,
                 () => { return null; },
@@ -361,7 +362,7 @@ public sealed class Cr613TimestampInAGameTests
         var bears = (Permanent)t.In(t.Alice, ZoneType.Battlefield, "Grizzly Bears");
         t.PreferTargets.Add(bears.InstanceId);
         CardSnapshotDto? equipped = null, after = null;
-        IReadOnlyList<LayerViewAgainstLegacy.Difference>? shadow = null;
+        IReadOnlyList<LayerShadow.Difference>? shadow = null;
         await t.RunAsync(
             Look.InMain(t,
                 () => new ActivateAbilityCommand(spear.InstanceId, spear.Abilities.OfType<EquipActivatedAbility>().First().Id),
@@ -396,7 +397,7 @@ public sealed class Cr613TimestampInAGameTests
         Permanent? faceDown = null;
         CardSnapshotDto? stripped = null, after = null;
         var manifested = false;
-        IReadOnlyList<LayerViewAgainstLegacy.Difference>? shadow = null;
+        IReadOnlyList<LayerShadow.Difference>? shadow = null;
         await t.RunAsync(
             Look.InMain(t,
                 () =>
@@ -482,7 +483,7 @@ public sealed class Cr613TimestampInAGameTests
         var t = LivingEndWithBears();
         var (alices, bobs) = BearsOf(t);
         var before = alices.Concat(bobs).Max(c => c.Timestamp);
-        IReadOnlyList<LayerViewAgainstLegacy.Difference>? shadow = null;
+        IReadOnlyList<LayerShadow.Difference>? shadow = null;
         await t.RunAsync(Look.InMain(t,
             () => LiveTable.Cast(t.In(t.Alice, ZoneType.Hand, "Violent Outburst")),
             () => { shadow = Look.Shadow(t); return null; }));
@@ -503,7 +504,7 @@ public sealed class Cr613TimestampInAGameTests
         var t = LivingEndWithBears();
         var (alices, bobs) = BearsOf(t);
         var before = alices.Concat(bobs).Max(c => c.Timestamp);
-        IReadOnlyList<LayerViewAgainstLegacy.Difference>? shadow = null;
+        IReadOnlyList<LayerShadow.Difference>? shadow = null;
         var cast = false;
         await t.RunAsync(p =>
         {

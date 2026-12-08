@@ -15,6 +15,7 @@ namespace Majik.Core.Api.Tests.LayerMatrix;
 /// in layer 6 (613.6).
 /// </summary>
 [Trait("Category", "LayerMatrix")]
+[LayerShadowed]
 public sealed class Cr613TypeLayerInAGameTests
 {
     // ---- Row 1: Blood Moon + Urborg, both timestamp orders (CR 613.8a, 305.7) ----
@@ -70,6 +71,26 @@ public sealed class Cr613TypeLayerInAGameTests
             u!.Subtypes.Should().BeEquivalentTo(["Mountain"]);
             p!.Subtypes.Should().BeEquivalentTo(["Plains"], "Urborg has no ability under Blood Moon, whatever the order");
         });
+    }
+
+    /// <summary>A nonbasic land with basic land types of its own loses them for
+    /// Mountain (CR 305.7). The shadow baseline's keyword row (#5019) is seen here.</summary>
+    [Fact]
+    public async Task Rule305_7_KetriaTriomeUnderBloodMoon_IsOnlyAMountain()
+    {
+        var t = LiveTable.Create(
+            new Seat(Hand: ["Blood Moon"], Battlefield: ["Ketria Triome", "Mountain", "Mountain", "Mountain"]),
+            new Seat());
+        var moon = t.In(t.Alice, ZoneType.Hand, "Blood Moon");
+        var triome = t.In(t.Alice, ZoneType.Battlefield, "Ketria Triome");
+        CardSnapshotDto? seen = null;
+        await t.RunAsync(Look.InMain(t,
+            () => LiveTable.Cast(moon),
+            () => { seen = Look.At(t, triome); return null; }));
+
+        t.Problems.Should().BeEmpty();
+        moon.Zone.Should().Be(ZoneType.Battlefield);
+        seen!.Subtypes.Should().BeEquivalentTo(["Mountain"]);
     }
 
     // ---- Row 2: Dryad Arbor and a manland under Blood Moon (CR 305.7, 613.1d, 611.2c) ----

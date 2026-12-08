@@ -8,6 +8,7 @@ using Majik.Core.Events;
 using Majik.Core.Game;
 using Majik.Core.Players.Agents;
 using Majik.Core.Random;
+using Majik.TestSupport;
 
 namespace Majik.Bot.Tests.FullGameGate;
 
@@ -40,6 +41,10 @@ public sealed record GateGameResult(GateGame Game, IReadOnlyDictionary<string, s
 
     /// <summary>The broken invariants (#4465), report-only.</summary>
     public IReadOnlyList<InvariantViolation> Violations { get; init; } = Array.Empty<InvariantViolation>();
+
+    /// <summary>The game's shadow of the layer engine (#4587); null when it was
+    /// played without one.</summary>
+    public LayerShadow? Shadow { get; init; }
 }
 
 /// <summary>
@@ -139,8 +144,27 @@ public static class FullGameGateRunner
         return (unlisted, vanished);
     }
 
+    /// <summary>The shadow mode's verdict over a set of results (#4587): one
+    /// line per difference between the layer engine and the legacy layer system
+    /// that <see cref="LayerShadowBaseline"/> does not list. The gate and the
+    /// soak fail on any, chaos games included.</summary>
+    public static IReadOnlyList<string> LayerShadowProblems(IEnumerable<GateGameResult> results)
+    {
+        // One line per (effect class, characteristic), naming the first game that showed it.
+        return results.OrderBy(r => r.Game.ToString(), StringComparer.Ordinal)
+            .Where(r => r.Shadow is not null)
+            .SelectMany(r => LayerShadowBaseline.Unlisted(r.Shadow!.Found).Select(line => (Line: line, r.Game)))
+            .DistinctBy(x => x.Line[..x.Line.IndexOf(':')])
+            .Select(x => $"{x.Line} e.g. {x.Game}")
+            .ToList();
+    }
+
+    /// <param name="shadow">The game's shadow of the layer engine; omitted, it
+    /// has none, because the shadow about doubles a game's time: only a caller
+    /// that judges what it found asks for one (the gate for the games
+    /// <see cref="FullGameGateTests.IsShadowed"/> names, the invariant soak for all).</param>
     public static async Task<GateGameResult> RunAsync(GateGame game, int maxTurns, TimeSpan timeout,
-        Action<GameFacade>? configure = null)
+        Action<GameFacade>? configure = null, Func<LayerShadow?>? shadow = null)
     {
         var sigs = new ConcurrentDictionary<string, string>();
         CurrentGame.Value = sigs;
@@ -152,6 +176,7 @@ public static class FullGameGateRunner
         long eventCount = 0;
         NoChangeDetector? noChange = null;
         InvariantMonitor? invariants = null;
+        var layerShadow = shadow?.Invoke();
         try
         {
             using var ids = DeterministicIdScope.Push(new DeterministicIdSource(game.Seed));
@@ -162,7 +187,7 @@ public static class FullGameGateRunner
                     new SeatSetup($"{game.DeckB}-B", Deck(game.DeckB)),
                 ],
                 Repo,
-                new GameOptions { Observers = [invariants] }));
+                new GameOptions { Observers = layerShadow is null ? [invariants] : [invariants, layerShadow] }));
             // As the desktop client starts a game: each seat's sideboard
             // (wishboard) is filled from its deck list.
             facade.PopulateSideboard(facade.Alice, Cards(Majik.Bot.Decks.BotDeckCatalog.GetSideboard(game.DeckA)));
@@ -223,7 +248,11 @@ public static class FullGameGateRunner
             foreach (var d in ZoneIntegrity.FindDuplicates(players))
                 sigs.TryAdd(d.Signature, $"{d.FirstZone} and {d.SecondZone}");
             // A game that timed out may still be running: leave its state alone.
-            if (facade.FullGameTask is { IsCompleted: true }) invariants.GameEnded();
+            if (facade.FullGameTask is { IsCompleted: true })
+            {
+                invariants.GameEnded();
+                layerShadow?.Check();
+            }
             // (e) #4610 — every answer is one its decision allows, and no
             // decision is left to its fallback: a bot, and the chaos seat,
             // answer every question put to them.
@@ -253,6 +282,7 @@ public static class FullGameGateRunner
             Winner = winner,
             Events = eventCount,
             Violations = invariants?.Violations ?? Array.Empty<InvariantViolation>(),
+            Shadow = layerShadow,
         };
     }
 

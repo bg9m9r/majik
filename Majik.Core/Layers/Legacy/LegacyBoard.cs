@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Effects;
@@ -73,6 +74,13 @@ internal static class LegacyBoard
 
         var objects = new List<Captured>();
         var byRef = new Dictionary<ObjectRef, Captured>();
+        // CR 112.2 — a spell is controlled by who put it on the stack, which a
+        // card another player casts does not say (#5127).
+        var casters = new Dictionary<ObjectRef, PlayerRef>();
+        foreach (var cast in game.Services.Stack.BeingCast)
+            if (cast.Card is Card announced) casters[announced.Ref] = cast.Caster.Ref;
+        foreach (var spell in game.Services.Stack.GetAll().OfType<Majik.Core.Spells.Spell>())
+            if (!spell.IsCopy && spell.Card is Card onStack) casters[onStack.Ref] = spell.Controller.Ref;
         foreach (var player in game.Players)
         {
             foreach (var zone in Zones)
@@ -81,7 +89,8 @@ internal static class LegacyBoard
                 for (var i = 0; i < cards.Count; i++)
                 {
                     if (cards[i] is not Card card || byRef.ContainsKey(card.Ref)) continue;
-                    var captured = Captured.Of(card, zone, player, layers);
+                    var captured = Captured.Of(card, zone, player, layers,
+                        zone == ZoneType.Stack && casters.TryGetValue(card.Ref, out var caster) ? caster : null);
                     objects.Add(captured);
                     byRef.Add(card.Ref, captured);
                 }
@@ -252,10 +261,10 @@ internal static class LegacyBoard
         /// <summary>Its keywords, then the static abilities the capture finds for it.</summary>
         public List<AbilityInstance> Abilities { get; }
 
-        public static Captured Of(Card card, ZoneType zone, Player holder, ContinuousEffectsService layers)
+        public static Captured Of(Card card, ZoneType zone, Player holder, ContinuousEffectsService layers, PlayerRef? caster)
         {
             var owner = (card.Owner ?? holder).Ref;
-            var controller = (card.Controller ?? card.Owner ?? holder).Ref;
+            var controller = caster ?? (card.Controller ?? card.Owner ?? holder).Ref;
             if (card is not Permanent permanent)
             {
                 // An instant or sorcery card: no layer effect reaches it, so its
@@ -268,6 +277,8 @@ internal static class LegacyBoard
                     Types = CurrentTypes.Types(card).ToImmutableHashSet(),
                     Subtypes = CurrentTypes.Subtypes(card).ToImmutableHashSet(),
                     Supertypes = card.Supertypes.ToImmutableHashSet(),
+                    Abilities = card.Abilities.OfType<KeywordAbility>()
+                        .Select(k => AbilityInstance.Printed(new AbilityDef.Keyword(k.Keyword))).ToImmutableArray(),
                     Controller = controller,
                 });
             }

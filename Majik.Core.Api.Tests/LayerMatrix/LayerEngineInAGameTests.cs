@@ -21,6 +21,7 @@ namespace Majik.Core.Api.Tests.LayerMatrix;
 /// step 6.10); these are the first boards of the shadow mode of step 6.5.
 /// </summary>
 [Trait("Category", "LayerMatrix")]
+[LayerShadowed]
 public sealed class LayerEngineInAGameTests
 {
     private static LegacyCapture Capture(LiveTable t) => LegacyBoard.Capture(t.Facade.Game);
@@ -66,7 +67,7 @@ public sealed class LayerEngineInAGameTests
         (view[bears.Ref].Power, view[bears.Ref].Toughness).Should().Be((2, 2));
         view[island.Ref].Controller.Should().Be(t.Bob.Ref);
         view[island.Ref].Abilities.Select(a => a.Def).Should().Equal(new AbilityDef.BasicLandMana(CardSubtype.Island));
-        LayerViewAgainstLegacy.Compare(t.Facade.Game, view).Should().BeEmpty();
+        LayerShadow.Compare(t.Facade.Game, view).Should().BeEmpty();
     }
 
     /// <summary>A lord's static ability is an ability of the lord on the board: the engine finds
@@ -78,11 +79,11 @@ public sealed class LayerEngineInAGameTests
         var lord = (Card)t.In(t.Alice, ZoneType.Battlefield, "Lord of Atlantis");
         var adept = (Card)t.In(t.Alice, ZoneType.Battlefield, "Silvergill Adept");
         LegacyCapture? capture = null;
-        IReadOnlyList<LayerViewAgainstLegacy.Difference>? differences = null;
+        IReadOnlyList<LayerShadow.Difference>? differences = null;
         await t.RunAsync(Look.InMain(t, () =>
         {
             capture = Capture(t);
-            differences = LayerViewAgainstLegacy.Compare(t.Facade.Game, capture.Compute());
+            differences = LayerShadow.Compare(t.Facade.Game, capture.Compute());
             return null;
         }));
 
@@ -113,13 +114,13 @@ public sealed class LayerEngineInAGameTests
         var adept = (Card)t.In(t.Bob, ZoneType.Battlefield, "Silvergill Adept");
         t.PreferTargets.Add(lord.InstanceId);
         CharacteristicsView? view = null;
-        IReadOnlyList<LayerViewAgainstLegacy.Difference>? differences = null;
+        IReadOnlyList<LayerShadow.Difference>? differences = null;
         await t.RunAsync(Look.InMain(t,
             () => LiveTable.Cast(trickster),
             () =>
             {
                 view = Capture(t).Compute();
-                differences = LayerViewAgainstLegacy.Compare(t.Facade.Game, view);
+                differences = LayerShadow.Compare(t.Facade.Game, view);
                 return null;
             }));
 
@@ -140,11 +141,11 @@ public sealed class LayerEngineInAGameTests
         var onBattlefield = (Card)t.In(t.Alice, ZoneType.Battlefield, "Tarmogoyf");
         var inGraveyard = (Card)t.In(t.Alice, ZoneType.Graveyard, "Tarmogoyf");
         CharacteristicsView? view = null;
-        IReadOnlyList<LayerViewAgainstLegacy.Difference>? differences = null;
+        IReadOnlyList<LayerShadow.Difference>? differences = null;
         await t.RunAsync(Look.InMain(t, () =>
         {
             view = Capture(t).Compute();
-            differences = LayerViewAgainstLegacy.Compare(t.Facade.Game, view);
+            differences = LayerShadow.Compare(t.Facade.Game, view);
             return null;
         }));
 
@@ -162,14 +163,14 @@ public sealed class LayerEngineInAGameTests
         var t = LiveTable.Create(new Seat(Battlefield: ["Mutavault", "Lord of Atlantis", "Wastes"]), new Seat());
         var vault = (Permanent)t.In(t.Alice, ZoneType.Battlefield, "Mutavault");
         CharacteristicsView? before = null, during = null;
-        IReadOnlyList<LayerViewAgainstLegacy.Difference>? differences = null, stale = null;
+        IReadOnlyList<LayerShadow.Difference>? differences = null, stale = null;
         await t.RunAsync(Look.InMain(t,
             () => { before = Capture(t).Compute(); return new ActivateAbilityCommand(vault.InstanceId, Animation(vault).Id); },
             () =>
             {
                 during = Capture(t).Compute();
-                differences = LayerViewAgainstLegacy.Compare(t.Facade.Game, during);
-                stale = LayerViewAgainstLegacy.Compare(t.Facade.Game, before!);
+                differences = LayerShadow.Compare(t.Facade.Game, during);
+                stale = LayerShadow.Compare(t.Facade.Game, before!);
                 return null;
             }));
 
@@ -199,13 +200,13 @@ public sealed class LayerEngineInAGameTests
         var adept = (Card)t.In(t.Bob, ZoneType.Battlefield, "Silvergill Adept");
         t.PreferTargets.Add(adept.InstanceId);
         CharacteristicsView? before = null, after = null;
-        IReadOnlyList<LayerViewAgainstLegacy.Difference>? differences = null;
+        IReadOnlyList<LayerShadow.Difference>? differences = null;
         await t.RunAsync(Look.InMain(t,
             () => { before = Capture(t).Compute(); return LiveTable.Cast(fold); },
             () =>
             {
                 after = Capture(t).Compute();
-                differences = LayerViewAgainstLegacy.Compare(t.Facade.Game, after);
+                differences = LayerShadow.Compare(t.Facade.Game, after);
                 return null;
             }));
 

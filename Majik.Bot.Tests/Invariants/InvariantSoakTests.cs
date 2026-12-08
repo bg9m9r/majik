@@ -9,7 +9,9 @@ namespace Majik.Bot.Tests.Invariants;
 
 /// <summary>
 /// The invariants over ChaosAgent games across every built-in deck (#4465).
-/// Opt-in and report-only: it returns at once unless MAJIK_INVARIANT_SOAK=1.
+/// Opt-in: it returns at once unless MAJIK_INVARIANT_SOAK=1. The invariants are
+/// report-only; a difference between the two layer systems that is not in the
+/// shadow baseline fails it (#4587).
 /// <code>MAJIK_INVARIANT_SOAK=1 dotnet test Majik.Bot.Tests -c Release --filter "Category=InvariantSoak"</code>
 /// Optional: MAJIK_INVARIANT_SOAK_GAMES (games per deck, default 16),
 /// MAJIK_INVARIANT_SOAK_SUMMARY (summary file, default invariant-soak-summary.txt),
@@ -49,13 +51,30 @@ public class InvariantSoakTests
     {
         if (Env("MAJIK_INVARIANT_SOAK") != "1") return; // opt-in
         var perDeck = int.TryParse(Env("MAJIK_INVARIANT_SOAK_GAMES"), out var p) && p > 0 ? p : 16;
+        var results = await SoakAsync(Games(perDeck));
+        // #4587 — a baseline row only the soak reaches is deleted once it does not.
+        if (perDeck < 16) return;
+        var gone = Majik.TestSupport.LayerShadowBaseline.Rows
+            .Where(r => r.SeenBy == Majik.TestSupport.LayerShadowBaseline.Soak
+                        && !results.Any(g => g.Shadow!.Found.ContainsKey((r.EffectClass, r.Characteristic))))
+            .Select(r => $"{r.EffectClass}|{r.Characteristic} {r.Issue}")
+            .ToList();
+        Assert.True(gone.Count == 0, "layer shadow rows the soak no longer reaches: " + string.Join("; ", gone));
+    }
+
+    /// <summary>Plays <paramref name="games"/>, writes the report, and fails on
+    /// what the shadow of the layer engine found.</summary>
+    internal async Task<IReadOnlyCollection<GateGameResult>> SoakAsync(
+        IReadOnlyList<GateGame> games, Func<Majik.TestSupport.LayerShadow>? shadow = null)
+    {
         var shards = int.TryParse(Env("MAJIK_GATE_SHARDS"), out var n) && n > 0 ? n : Environment.ProcessorCount;
         var results = new ConcurrentBag<GateGameResult>();
         var wall = Stopwatch.StartNew();
         using (FullGameGateRunner.CaptureHandlerFaults())
         {
-            await Parallel.ForEachAsync(Games(perDeck), new ParallelOptions { MaxDegreeOfParallelism = shards },
-                async (game, _) => results.Add(await FullGameGateRunner.RunAsync(game, MaxTurns, GameTimeout)));
+            await Parallel.ForEachAsync(games, new ParallelOptions { MaxDegreeOfParallelism = shards },
+                async (game, _) => results.Add(await FullGameGateRunner.RunAsync(game, MaxTurns, GameTimeout,
+                    shadow: shadow ?? (static () => new Majik.TestSupport.LayerShadow()))));
         }
 
         var report = new StringBuilder();
@@ -69,9 +88,13 @@ public class InvariantSoakTests
             var eg = g.OrderBy(x => x.Game.ToString(), StringComparer.Ordinal).First();
             Line($"chaos signature {g.Count()}x {g.Key} e.g. {eg.Game} ({eg.Value})");
         }
+        var layerProblems = FullGameGateRunner.LayerShadowProblems(results);
+        foreach (var line in layerProblems) Line(line);
         var path = Env("MAJIK_INVARIANT_SOAK_SUMMARY") is { Length: > 0 } s ? s : "invariant-soak-summary.txt";
         File.WriteAllText(path, report.ToString());
         _out.WriteLine($"INVARIANT SOAK summary written to {Path.GetFullPath(path)}");
+        Assert.True(layerProblems.Count == 0, "layer shadow differences (#4587):\n" + string.Join("\n", layerProblems));
+        return results;
     }
 
     [Fact]

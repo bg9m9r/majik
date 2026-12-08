@@ -19,6 +19,7 @@ namespace Majik.Core.Api.Tests.LayerMatrix;
 /// Agatha's Soul Cauldron grants.
 /// </summary>
 [Trait("Category", "LayerMatrix")]
+[LayerShadowed]
 public sealed class Cr613AbilityLayerInAGameTests
 {
     private static IEnumerable<string> Keywords(CardSnapshotDto d) => KeywordsOf(d);

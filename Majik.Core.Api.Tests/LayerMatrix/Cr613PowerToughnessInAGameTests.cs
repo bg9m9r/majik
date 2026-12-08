@@ -17,6 +17,7 @@ namespace Majik.Core.Api.Tests.LayerMatrix;
 /// against a static anthem (611.3a).
 /// </summary>
 [Trait("Category", "LayerMatrix")]
+[LayerShadowed]
 public sealed class Cr613PowerToughnessInAGameTests
 {
     private static ActivatedAbility Animation(Permanent land) =>
