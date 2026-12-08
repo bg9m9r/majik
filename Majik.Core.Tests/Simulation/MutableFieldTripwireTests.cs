@@ -41,6 +41,7 @@ public sealed class MutableFieldTripwireTests
             "_supertypesView",                      // DERIVED-CACHE: lazy AsReadOnly wrapper over _supertypes; not copied — clone re-creates lazily
             "_subtypesView",                        // DERIVED-CACHE: lazy AsReadOnly wrapper over _subtypes; not copied — clone re-creates lazily
             "_commitDepth",                         // NOT COPIED: nonzero only inside one ZoneService commit of this card (#3929); a clone is taken between actions, never inside one
+            "HasLeftTheGame",                       // NOT COPIED: true only for a card that left the game with its owner (CR 800.4a); it is in no zone, so no clone ever holds it
             "HeldBy",                               // NOT COPIED: the live zone list holding the card (#3929); GameStateCloner adds each clone to its cloned zone, which sets it
             "_keepsIdentity",                       // NOT COPIED: true only inside one ZoneService face-up swap of this card (CR 708.8, #3929); never between actions
             "_backFaceLoyaltyAbilities",            // COPIED (AddRange — back-face loyalty DETACH LEDGER; sub-refs of _abilities, shared refs so a flip-back in sim detaches exactly these). Pairs with _mdfcState SKIPPED-DEFER.
