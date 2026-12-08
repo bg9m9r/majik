@@ -103,7 +103,7 @@ public sealed class GameDriver
         Func<DateTime>? clock = null,
         ILogicalClock? logicalClock = null,
         IDeterministicIdSource? idSource = null)
-        : this(turnOrder, agents,
+        : this(turnOrder, ThroughTheChannel(game, agents),
             game.Services.Stack, game.Services.Zones, game.Services.Triggers, game.Services.Resolver,
             game.Services.StateBasedActions, game.Services.Priority, game.Services.Combat,
             game.Services.ControlPlayers, game.Services.ExtraTurns, game.Services.TurnState,
@@ -115,6 +115,21 @@ public sealed class GameDriver
             autoPassPrefsProvider, isPassOnlyDeadWindow, clock, game.UseClock(logicalClock), idSource, game.Start)
     {
         _game = game;
+    }
+
+    /// <summary>
+    /// The agents of <paramref name="game"/>'s seats, each asked through the
+    /// game's decisions channel (<see cref="Decisions.DecisionChannel.Through(IReadOnlyDictionary{Player, IPlayerAgent})"/>):
+    /// every question the driver, its turns and what resolves in them put to an
+    /// agent is a decision of the channel, answered by that same agent. A view
+    /// of <paramref name="agents"/>, as the map was before: a seat given another
+    /// agent later is asked through it.
+    /// </summary>
+    private static IReadOnlyDictionary<Player, IPlayerAgent> ThroughTheChannel(
+        Game game, IReadOnlyDictionary<Player, IPlayerAgent> agents)
+    {
+        ArgumentNullException.ThrowIfNull(game);
+        return game.Services.Decisions.Through(agents);
     }
 
     /// <summary>A driver over services assembled by hand (unit harnesses); a
@@ -367,9 +382,12 @@ public sealed class GameDriver
         // process-global static the GameFacade ctor used to write to. (The
         // GameFacade also registers its seats for the single-round StartAsync
         // path, which installs its own scope.)
+        // The registry holds the seat's own agent, not the one that asks it
+        // through the channel: it is where the channel finds who answers.
         foreach (var kvp in _agents)
         {
-            Majik.Core.Players.Agents.AgentRegistry.Set(kvp.Key, kvp.Value);
+            Majik.Core.Players.Agents.AgentRegistry.Set(
+                kvp.Key, kvp.Value is Majik.Core.Decisions.ChannelAgent through ? through.Agent : kvp.Value);
         }
     }
 
