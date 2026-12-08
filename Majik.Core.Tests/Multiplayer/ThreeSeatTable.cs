@@ -16,6 +16,13 @@ public static class ThreeSeatTable
 {
     public const string FileName = "three-seat-proofs.tsv";
 
+    /// <summary>Where the table lives: with the engine, which reads it
+    /// (<see cref="ThreeSeatProofs"/>, #4817).</summary>
+    public const string RepoPath = "Majik.Core/CardData/" + FileName;
+
+    /// <summary>Where it was before the engine read it.</summary>
+    public const string FormerRepoPath = "Majik.Core.Tests/Multiplayer/" + FileName;
+
     public sealed record Row(string Card, int Line, OpponentWordings Wording, string Text, IReadOnlyList<string> Tests)
     {
         public string Key => $"{Card}|{Line}";
@@ -32,7 +39,13 @@ public static class ThreeSeatTable
     {
         var proofs = Proofs();
         var cards = EmbeddedCardRepository.Shared;
+        // Every card a game could play: the implemented ones, and the ones
+        // built from their text alone that a test claims a line of (#4937).
+        // The engine refuses at three seats what is not here (#4817). A
+        // reversible printing ("Etali // Etali", #5004) is built and judged
+        // as its card, so it has no rows of its own.
         return ImplementedCardNames.All
+            .Concat(CardRecords.All.Keys.Where(static n => !EmbeddedCardRepository.HasFactory(n)))
             .OrderBy(n => n, StringComparer.Ordinal)
             .Select(cards.GetByName)
             .Where(c => c is not null)

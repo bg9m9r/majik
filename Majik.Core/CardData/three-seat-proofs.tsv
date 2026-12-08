@@ -215,6 +215,7 @@ Reality Smasher	2	an opponent	ThreeSeatAnOpponentTests.RealitySmasher_CountersTh
 Recross the Paths	1	an opponent	ThreeSeatOpponentTests.RecrossThePaths_YouChooseTheOpponentToClashWith	Reveal cards from the top of your library until you reveal a land card. Put that card onto the battlefield and the rest on the bottom of your library in any order. Clash with an opponent. If you win, return Recross the Paths to its owner's hand.
 Reflector Mage	1	an opponent	ThreeSeatAnOpponentControlsTests.WhenItEnters_ItTargetsAPermanentOfEitherOpponent	When this creature enters, return target creature an opponent controls to its owner's hand. That creature's owner can't cast spells with the same name as that creature until your next turn.
 Reforge the Soul	1	each player	-	Each player discards their hand, then draws seven cards.
+Resolute Survivors	2	each opponent	-	Whenever you exert a creature, this creature deals 1 damage to each opponent and you gain 1 life.
 Restless Fortress	4	defending player	-	Whenever this land attacks, defending player loses 2 life and you gain 2 life.
 Risk Factor	1	target opponent	-	Target opponent may have Risk Factor deal 4 damage to them. If that player doesn't, you draw three cards.
 Robber of the Rich	2	defending player	-	Whenever this creature attacks, if defending player has more cards in hand than you, exile the top card of their library. During any turn you attacked with a Rogue, you may cast that card and you may spend mana as though it were mana of any color to cast that spell.
@@ -290,6 +291,7 @@ Vexing Devil	1	an opponent	ThreeSeatAnOpponentTests.VexingDevil_AnyOpponentMayTa
 Vindictive Vampire	1	each opponent	ThreeSeatEachOpponentTests.WhenACreatureYouControlDies_EachOpponentLosesOne	Whenever another creature you control dies, this creature deals 1 damage to each opponent and you gain 1 life.
 Vines of Vastwood	2	an opponent	ThreeSeatAnOpponentControlsTests.VinesOfVastwood_NeitherOpponentTargetsTheCreature	Target creature can't be the target of spells or abilities your opponents control this turn. If this spell was kicked, that creature gets +4/+4 until end of turn.
 Vito, Thorn of the Dusk Rose	1	target opponent	ThreeSeatTargetOpponentTests.WhenYouGainLife_TheTargetedOpponentLosesThatMuch	Whenever you gain life, target opponent loses that much life.
+Vizier of the True	2	an opponent	-	Whenever you exert a creature, tap target creature an opponent controls.
 Voice of Resurgence	1	an opponent	ThreeSeatAnOpponentTests.VoiceOfResurgence_MakesATokenWhenEitherOpponentCastsOnYourTurn	Whenever an opponent casts a spell during your turn and when this creature dies, create a green and white Elemental creature token with "This token's power and toughness are each equal to the number of creatures you control."
 Voice of Victory	2	an opponent	ThreeSeatAnOpponentControlsTests.DuringYourTurn_NeitherOpponentCastsASpell	Your opponents can't cast spells during your turn.
 Void Winnower	1	an opponent	ThreeSeatAnOpponentControlsTests.VoidWinnower_NeitherOpponentCastsAnEvenSpell	Your opponents can't cast spells with even mana values.
