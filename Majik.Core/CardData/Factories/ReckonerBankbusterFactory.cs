@@ -21,7 +21,9 @@ namespace Majik.Core.CardData.Factories;
 ///   "Whenever Reckoner Bankbuster attacks, put a charge counter on it."
 ///   "{T}, Remove a charge counter from Reckoner Bankbuster: Draw a card.
 ///    Then if there are no charge counters on Reckoner Bankbuster, create
-///    a Powerstone token."
+///    a Treasure token."
+/// The printed card differs further (its done record has the text), and it
+/// stays refused until those lines are implemented and proved.
 ///   "Crew 2."
 ///
 /// ## Implemented (v1)
@@ -43,14 +45,9 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="CreatureAttacksEvent"/>; resolution adds one charge
 ///   counter.
 /// - <b>Activated ability — {T}, Remove a charge counter: Draw a card.
-///   Then if there are no charge counters, create a Powerstone token.</b>
+///   Then if there are no charge counters, create a Treasure token.</b>
 ///   (CR 602.1.) Costs are <see cref="AdditionalCost.Tap"/> +
-///   <see cref="RemoveChargeCounterCost"/>. Effect draws one card via
-///   <see cref="Player.DrawCard"/>; then a post-resolution check inspects
-///   the source's <see cref="CounterCollection"/> — if zero
-///   <see cref="CounterType.Charge"/> remain, a Powerstone artifact token
-///   is created via <see cref="TokenFactory.CreatePowerstone"/> under the
-///   activator's control.
+///   <see cref="RemoveChargeCounterCost"/>.
 /// - <b>Crew 2</b> (CR 702.122): <see cref="CrewCost"/>, paid through the
 ///   activated ability <see cref="Majik.Core.Keywords.CrewAndSaddle"/> adds
 ///   from the printed keyword line (<c>KeywordBinder</c>).
@@ -60,13 +57,6 @@ namespace Majik.Core.CardData.Factories;
 /// - #4050 — the counters it enters with are a replacement (CR 122.6, 614.1c)
 ///   that EntersWithCountersBinder registers from the oracle text: it enters
 ///   with them, and no player gets priority while it has none.
-/// - <b>Powerstone spend-restriction enforcement</b>: the
-///   <see cref="Mana.SpendRestriction"/> rider is stamped on the
-///   generated mana (see <see cref="TokenFactory.CreatePowerstone"/>)
-///   but the payment-time gate is shared infrastructure pending the
-///   <see cref="Majik.Core.ValueObjects.ManaPool"/> per-slot provenance
-///   work. Until then, Powerstone mana effectively pays anything — same
-///   v1 gap shared with Cavern of Souls / Eldrazi Temple.
 /// </summary>
 [CardName("Reckoner Bankbuster")]
 public static class ReckonerBankbusterFactory
@@ -92,7 +82,7 @@ public static class ReckonerBankbusterFactory
     /// <paramref name="triggers"/> is supplied the ETB + attack triggers
     /// are registered with the bus so the corresponding events queue the
     /// abilities automatically. When <paramref name="zoneService"/> is
-    /// supplied the Powerstone token created by the activated ability's
+    /// supplied the Treasure token created by the activated ability's
     /// "no charge counters left" branch routes through ZoneService so
     /// <see cref="CardMovedEvent"/> fires (downstream ETB listeners see
     /// the token's arrival).
@@ -147,11 +137,11 @@ public static class ReckonerBankbusterFactory
         // Activated ability — CR 602.1.
         //   "{T}, Remove a charge counter from Reckoner Bankbuster: Draw
         //    a card. Then if there are no charge counters on Reckoner
-        //    Bankbuster, create a Powerstone token."
+        //    Bankbuster, create a Treasure token."
         // Cost: tap + remove a charge counter.
         // Effect: controller draws 1; if the source has zero charge
         // counters after the draw (CR 605 — "then if" tail clauses check
-        // game state at resolution), create a Powerstone token under the
+        // game state at resolution), create a Treasure token under the
         // activating controller.
         // ----------------------------------------------------------------
         // RE-SOURCE-SAFE (agatha-bespoke-factory-resolutioncontext-source-
@@ -168,7 +158,7 @@ public static class ReckonerBankbusterFactory
         // the tail-clause counter check read the BEARER, never the exiled
         // Bankbuster.
         var activatedEffect = new Effect(
-            $"{CardName}: draw a card; if no charge counters remain, create a Powerstone",
+            $"{CardName}: draw a card; if no charge counters remain, create a Treasure",
             ctx =>
             {
                 var source = (ctx.Source as Permanent) ?? card;
@@ -176,12 +166,12 @@ public static class ReckonerBankbusterFactory
                 Fx.DrawCards(controller, 1);
 
                 // "Then if there are no charge counters on ~, create a
-                // Powerstone token." (CR 605 conditional tail-clause —
+                // Treasure token." (CR 605 conditional tail-clause —
                 // check game state at resolution, after the cost has
                 // been paid AND the draw has resolved.)
                 if (ctx.SourceView(source).Status.Counters.Count(CounterType.Charge) == 0)
                 {
-                    TokenFactory.CreatePowerstone(controller, ResolvingGame.Zones(ctx, zoneService));
+                    TokenFactory.CreateTreasure(controller, ResolvingGame.Zones(ctx, zoneService));
                 }
 
                 return ValueTask.CompletedTask;

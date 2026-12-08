@@ -198,7 +198,7 @@ public static class LembasFactory
     private static async ValueTask ExecuteScryThenDrawAsync(Player controller, ResolutionContext ctx)
     {
         var peeked = ScryAction.Peek(controller, ScryAmount);
-        if (peeked.Count > 0)
+        if (!ScryAction.NothingToSee(controller, ScryAmount, peeked))
         {
             var agent = ctx.AgentFor(controller);
             ScryAction.ScryDecision decision;
@@ -215,7 +215,7 @@ public static class LembasFactory
                     TopOrder: Array.Empty<ICard>());
             }
 
-            ScryAction.Apply(controller, peeked.Count, decision);
+            ScryAction.Apply(controller, ScryAmount, decision);
         }
 
         // CR 121.1 — draw AFTER the scry resolves. Routed through Fx.DrawCards

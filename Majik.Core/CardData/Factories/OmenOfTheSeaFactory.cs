@@ -196,7 +196,7 @@ public static class OmenOfTheSeaFactory
     private static async ValueTask Scry2Async(Player player, ResolutionContext ctx)
     {
         var peeked = ScryAction.Peek(player, ScryAmount);
-        if (peeked.Count == 0) return;
+        if (ScryAction.NothingToSee(player, ScryAmount, peeked)) return;
 
         var agent = ctx.AgentFor(player);
         ScryAction.ScryDecision decision;
@@ -212,7 +212,7 @@ public static class OmenOfTheSeaFactory
                 ToBottom: peeked.ToList(),
                 TopOrder: Array.Empty<ICard>());
         }
-        ScryAction.Apply(player, peeked.Count, decision);
+        ScryAction.Apply(player, ScryAmount, decision);
     }
 
     /// <summary>

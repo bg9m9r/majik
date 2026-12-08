@@ -1,5 +1,5 @@
 card	line	proved by	text
 Simulacrum Synthesizer	hash	81e9f768a2a98ff4	
 Simulacrum Synthesizer	0	-	{2}{U} Artifact
-Simulacrum Synthesizer	1	-	When this artifact enters, scry 2.
+Simulacrum Synthesizer	1	family:scry(you;2;this enters)	When this artifact enters, scry 2.
 Simulacrum Synthesizer	2	-	Whenever another artifact you control with mana value 3 or greater enters, create a 0/0 colorless Construct artifact creature token with "This token gets +1/+1 for each artifact you control."

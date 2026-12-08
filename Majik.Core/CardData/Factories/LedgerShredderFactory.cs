@@ -128,14 +128,8 @@ public static class LedgerShredderFactory
             async ctx =>
             {
                 var peeked = Majik.Core.Keywords.SurveilAction.Peek(owner, 1);
-                if (peeked.Count == 0)
-                {
-                    // Empty library — the surveil attempt still counts
-                    // as a surveil event per CR 701.42a. Publish so the
-                    // self-trigger fires; no library mutation needed.
-                    ResolvingGame.EventBus(ctx, eventBus)?.Publish(new SurveilEvent(owner, 1, Array.Empty<ICard>()));
+                if (Majik.Core.Keywords.SurveilAction.NothingToSee(owner, 1, peeked, ResolvingGame.EventBus(ctx, eventBus)))
                     return;
-                }
 
                 var agent = ctx.AgentFor(owner);
                 Majik.Core.Keywords.SurveilAction.SurveilDecision decision;

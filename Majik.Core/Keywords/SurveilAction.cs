@@ -28,7 +28,16 @@ public static class SurveilAction
     /// up as the new top. Graveyard-bound cards are appended to the graveyard
     /// in decision order.
     /// </summary>
-    public static void Apply(Player player, int n, SurveilDecision decision)
+    public static void Apply(Player player, int n, SurveilDecision decision) => Apply(player, n, decision, eventBus: null);
+
+    /// <summary>
+    /// The one entry point of surveil (CR 701.25). It tells the game the
+    /// player surveilled (<see cref="Majik.Core.Events.SurveilEvent"/> for
+    /// "whenever you surveil", and the family's
+    /// <see cref="Majik.Core.Events.KeywordActionEvent"/>) on
+    /// <paramref name="eventBus"/>, else on the player's game's bus.
+    /// </summary>
+    public static void Apply(Player player, int n, SurveilDecision decision, Majik.Core.Events.IEventBus? eventBus)
     {
         if (player == null) throw new ArgumentNullException(nameof(player));
         if (decision == null) throw new ArgumentNullException(nameof(decision));
@@ -38,6 +47,8 @@ public static class SurveilAction
         {
             throw new InvalidOperationException("Surveil decision must cover all peeked cards exactly once.");
         }
+        // CR 701.25c — surveil 0 is no surveil: nothing moves and nothing is told.
+        if (n <= 0) return;
 
         // Remove all peeked cards from library.
         foreach (var c in peeked)
@@ -71,5 +82,28 @@ public static class SurveilAction
             player.Zones.Graveyard.AddCard(c);
             c.SetZone(ZoneType.Graveyard);
         }
+
+        // CR 701.25d — the player surveilled, also when there was no card to look at.
+        Announce(player, n, peeked, eventBus);
+    }
+
+    /// <summary>
+    /// CR 701.25d — with no card to look at (an empty library) there is nothing
+    /// to ask, and the player has still surveilled: tells the game and answers true.
+    /// </summary>
+    public static bool NothingToSee(Player player, int n, IReadOnlyList<ICard> peeked, Majik.Core.Events.IEventBus? eventBus = null)
+    {
+        ArgumentNullException.ThrowIfNull(player);
+        ArgumentNullException.ThrowIfNull(peeked);
+        if (peeked.Count > 0) return false;
+        if (n > 0) Announce(player, n, peeked, eventBus);
+        return true;
+    }
+
+    private static void Announce(Player player, int n, IReadOnlyList<ICard> peeked, Majik.Core.Events.IEventBus? eventBus)
+    {
+        var bus = eventBus ?? Majik.Core.Events.EventBusRegistry.Get(player);
+        bus?.Publish(new Majik.Core.Events.SurveilEvent(player, n, peeked));
+        bus?.Publish(new Majik.Core.Events.KeywordActionEvent(KeywordActionFamilies.Surveil, player, n, peeked));
     }
 }

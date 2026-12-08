@@ -239,7 +239,7 @@ public static class CarrotCakeFactory
     private static async ValueTask ScryOneAsync(Player controller, ResolutionContext ctx)
     {
         var peeked = ScryAction.Peek(controller, ScryAmount);
-        if (peeked.Count == 0) return;
+        if (ScryAction.NothingToSee(controller, ScryAmount, peeked)) return;
 
         var agent = ctx.AgentFor(controller);
         ScryAction.ScryDecision decision;

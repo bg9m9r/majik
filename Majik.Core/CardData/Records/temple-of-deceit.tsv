@@ -2,5 +2,5 @@ card	line	proved by	text
 Temple of Deceit	hash	6e2124e71faf5a8b	
 Temple of Deceit	0	-	(no mana cost) Land
 Temple of Deceit	1	-	This land enters tapped.
-Temple of Deceit	2	-	When this land enters, scry 1.
+Temple of Deceit	2	family:scry(you;1;this enters)	When this land enters, scry 1.
 Temple of Deceit	3	-	{T}: Add {U} or {B}.

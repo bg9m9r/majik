@@ -15,8 +15,8 @@ namespace Majik.Core.Api.Tests;
 /// </summary>
 public partial class FactorySpellsInAGameTests
 {
-    /// <summary>Cascade finds Faithless Looting, which the engine does not
-    /// implement in full. TurnDriver's free-cast guard skips it before the
+    /// <summary>Cascade finds Adventurous Impulse, whose text the engine binds
+    /// only in part (PartialTemplateBinds), so it is refused. TurnDriver's free-cast guard skips it before the
     /// cast begins: it is not cast, it goes to the bottom with the rest, and
     /// no cast is begun and reversed (no notice reaches the player), so the
     /// guard, not the cast funnel, is the layer that stopped it.</summary>
@@ -26,23 +26,23 @@ public partial class FactorySpellsInAGameTests
         var alice = new Seat
         {
             Hand = ["Violent Outburst"],
-            LibraryTop = ["Mountain", "Faithless Looting", "Lightning Bolt"],
+            LibraryTop = ["Mountain", "Adventurous Impulse", "Lightning Bolt"],
             Lands = [CardSubtype.Mountain, CardSubtype.Forest, CardSubtype.Mountain],
         };
         var bob = new Seat();
         var t = Build(alice, bob);
-        var looting = t.Find(t.Alice, "Faithless Looting", ZoneType.Library)!;
+        var impulse = t.Find(t.Alice, "Adventurous Impulse", ZoneType.Library)!;
         var bolt = t.Find(t.Alice, "Lightning Bolt", ZoneType.Library)!;
 
         await Play(t, alice, bob, 1, 0, new Step(true, "Violent Outburst", () => true));
 
         t.Cast.Should().Contain("Violent Outburst");
-        t.Cast.Should().NotContain("Faithless Looting", "the engine refuses it, by any way to cast (#4156)");
-        looting.Zone.Should().Be(ZoneType.Library, "a card cascade did not cast goes to the bottom (CR 702.85a)");
-        Bottom(t.Alice, 2).Should().Equal("Faithless Looting", "Mountain");
+        t.Cast.Should().NotContain("Adventurous Impulse", "the engine refuses it, by any way to cast (#4156)");
+        impulse.Zone.Should().Be(ZoneType.Library, "a card cascade did not cast goes to the bottom (CR 702.85a)");
+        Bottom(t.Alice, 2).Should().Equal("Adventurous Impulse", "Mountain");
         t.Alice.Zones.Exile.Count.Should().Be(0);
         bolt.Zone.Should().Be(ZoneType.Library, "cascade stopped at the first nonland card with a lesser mana value");
-        t.Prompts.Should().NotContain(p => p.Contains("notice:") && p.Contains("Faithless Looting"),
+        t.Prompts.Should().NotContain(p => p.Contains("notice:") && p.Contains("Adventurous Impulse"),
             "the cast was never begun, so nothing was reversed");
     }
 

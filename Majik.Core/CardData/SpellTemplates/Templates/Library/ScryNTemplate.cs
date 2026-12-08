@@ -21,11 +21,10 @@ public sealed class ScryNTemplate : ISpellTemplate
     public IReadOnlyDictionary<string, string>? TryExtractParams(string oracleText)
     {
         var m = Pattern.Match(oracleText);
-        return m.Success
-            ? new Dictionary<string, string> { ["n"] = m.Groups["n"].Value }
-            : null;
+        return m.Success ? LibrarySpellFactory.ScryParams(oracleText, m) : null;
     }
 
     public SpellDefinition Rehydrate(IReadOnlyDictionary<string, string> @params, SpellBindContext ctx) =>
-        LibrarySpellFactory.ScryNSpell(ctx.Caster, ctx.Text, SpellTemplateHelpers.WordToInt(@params["n"]));
+        LibrarySpellFactory.ScryNSpell(ctx.Caster, SpellTemplateHelpers.WordToInt(@params["n"]),
+            @params.TryGetValue("draw", out var draw) ? SpellTemplateHelpers.WordToInt(draw) : 0);
 }

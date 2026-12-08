@@ -214,7 +214,7 @@ public static class StockpilingCelebrantFactory
     private static async ValueTask ScryTwoAsync(Player controller, ResolutionContext ctx)
     {
         var peeked = ScryAction.Peek(controller, ScryAmount);
-        if (peeked.Count == 0) return;
+        if (ScryAction.NothingToSee(controller, ScryAmount, peeked)) return;
 
         var agent = ctx.AgentFor(controller);
         ScryAction.ScryDecision decision;
@@ -231,6 +231,6 @@ public static class StockpilingCelebrantFactory
                 TopOrder: Array.Empty<ICard>());
         }
 
-        ScryAction.Apply(controller, peeked.Count, decision);
+        ScryAction.Apply(controller, ScryAmount, decision);
     }
 }

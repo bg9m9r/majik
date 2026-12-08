@@ -30,7 +30,8 @@ public class ExploreActionTests
     private Player _alice => _game.Alice;
     private Majik.Core.Events.IEventBus _bus => _game.Services.EventBus;
 
-    private static Creature Explorer() => new("Explorer", "{G}", 1, 1);
+    // CR 701.44: only a permanent still on the battlefield gets the counter.
+    private Creature Explorer() => _game.Place(_alice, new Creature("Explorer", "{G}", 1, 1));
 
     private async Task ExploreAsync(Creature explorer, IPlayerAgent? agent = null)
     {

@@ -1059,7 +1059,6 @@ CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/Factories/EssenceWarden
 new Player	CardData/Factories/EssenceWardenFactoryTests.cs	2
 CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/Factories/EtaliPrimalStormFactoryTests.cs	8
 new Player	CardData/Factories/EtaliPrimalStormFactoryTests.cs	2
-new Player	CardData/Factories/EtbExploreFactoryTests.cs	1
 CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/Factories/EtchedChampionFactoryTests.cs	2
 new Player	CardData/Factories/EtchedChampionFactoryTests.cs	2
 CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/Factories/EternalWitnessFactoryTests.cs	12
@@ -2037,7 +2036,6 @@ new ContinuousEffectsService	CardData/Factories/IzzetStaticasterFactoryTests.cs	
 new Player	CardData/Factories/IzzetStaticasterFactoryTests.cs	1
 CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/Factories/JacesIngenuityFactoryTests.cs	1
 new Player	CardData/Factories/JacesIngenuityFactoryTests.cs	1
-new Player	CardData/Factories/JadelightRangerFactoryTests.cs	1
 CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/Factories/JeskaiCharmFactoryTests.cs	7
 new ContinuousEffectsService	CardData/Factories/JeskaiCharmFactoryTests.cs	2
 new Player	CardData/Factories/JeskaiCharmFactoryTests.cs	2
@@ -2447,7 +2445,6 @@ new Player	CardData/Factories/ManaConfluenceFactoryTests.cs	11
 new Player	CardData/Factories/ManaCylixFactoryTests.cs	1
 CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/Factories/ManaGeodeTests.cs	1
 new Player	CardData/Factories/ManaGeodeTests.cs	3
-new Player	CardData/Factories/MapTokenCreaturesTests.cs	1
 CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/Factories/MaraudingBlightPriestTests.cs	2
 new Player	CardData/Factories/MaraudingBlightPriestTests.cs	2
 CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/Factories/MaraudingMakoFactoryTests.cs	3
@@ -4165,8 +4162,6 @@ new TriggerManager	CardData/Factories/SublimeArchangelFactoryTests.cs	1
 new ZoneService	CardData/Factories/SublimeArchangelFactoryTests.cs	1
 new Player	CardData/Factories/SubmergedBoneyardFactoryTests.cs	1
 new ReplacementBus	CardData/Factories/SubmergedBoneyardFactoryTests.cs	1
-CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/Factories/SubterraneanSchoonerFactoryTests.cs	3
-new Player	CardData/Factories/SubterraneanSchoonerFactoryTests.cs	1
 CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/Factories/SubtletyFactoryTests.cs	10
 new EventBus	CardData/Factories/SubtletyFactoryTests.cs	1
 new Player	CardData/Factories/SubtletyFactoryTests.cs	2
@@ -6734,8 +6729,6 @@ new Player	CardData/TerritorialKavuTests.cs	2
 new ZoneService	CardData/TerritorialKavuTests.cs	1
 CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/TerrorTests.cs	3
 new Player	CardData/TerrorTests.cs	2
-CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/TestConniverTests.cs	2
-new Player	CardData/TestConniverTests.cs	3
 CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/TezzeretAgentOfBolasFactoryTests.cs	11
 new ContinuousEffectsService	CardData/TezzeretAgentOfBolasFactoryTests.cs	2
 new Player	CardData/TezzeretAgentOfBolasFactoryTests.cs	2

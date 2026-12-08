@@ -91,10 +91,13 @@ public static class DeckValidation
     /// line) to "Class.Method", and line 0 of every deck card that
     /// <see cref="CharacteristicsInAGameTests"/> proves (#4118): line 0 is
     /// generated from that proof's card list, never written by hand
-    /// (<see cref="LineZeroIsClaimedOnlyByTheCharacteristicsProof"/>).</summary>
+    /// (<see cref="LineZeroIsClaimedOnlyByTheCharacteristicsProof"/>). And the
+    /// lines a family proves (<see cref="Families.FamilyProofs"/>, #4888), each
+    /// as its <c>family:</c> citation.</summary>
     public static ILookup<(string Card, int Line), string> Proofs() =>
         Attributed()
             .Concat(CharacteristicsInAGameTests.Claims().Select(c => ((c, 0), CharacteristicsInAGameTests.ProofName)))
+            .Concat(Families.FamilyProofs.Claims())
             .ToLookup(x => x.Item1, x => x.Item2);
 
     /// <summary>The hand-written claims: every <see cref="ValidatesAttribute"/>.</summary>

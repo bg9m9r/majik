@@ -29,7 +29,7 @@ public class UnimplementedCardsTests
     [
         "Accumulate Wisdom",    // PartialTemplateBinds (a): template-only spell bound in part
         "Night's Whisper",      // PartialTemplateBinds (b): a factory, bound in part
-        "Faithless Looting",    // PartialTemplateBinds (c): a built-in deck card, bound in part
+        "Expressive Iteration",    // PartialTemplateBinds (c): a built-in deck card, bound in part
         "Territorial Kavu",     // UnimplementedCards.Lines (#4353)
         "Utopia Sprawl",        // an Aura not proved (#4895, #4206)
         "Abzan Kin-Guard",      // a vanilla shell with no factory
@@ -78,7 +78,7 @@ public class UnimplementedCardsTests
         }
         ICard InHand(string name) => alice.Zones.Hand.GetCards().First(c => c.Name == name);
         var refusedIds = Refused.Select(n => InHand(n).InstanceId).ToHashSet();
-        var looting = InHand("Faithless Looting");
+        var iteration = InHand("Expressive Iteration");
         var shellLand = InHand(ShellLand);
         var bolt = InHand("Lightning Bolt");
         var mountain = InHand("Mountain");
@@ -121,7 +121,7 @@ public class UnimplementedCardsTests
                         if (Interlocked.Exchange(ref attempted, 1) == 0)
                         {
                             state = f.GetState();
-                            castRejection = Rejection(new CastSpellCommand(looting.InstanceId, Array.Empty<Guid>(), null, null) with { PlayerId = alice.Id }, "Faithless Looting");
+                            castRejection = Rejection(new CastSpellCommand(iteration.InstanceId, Array.Empty<Guid>(), null, null) with { PlayerId = alice.Id }, "Expressive Iteration");
                         }
                     }
                 }
@@ -156,9 +156,9 @@ public class UnimplementedCardsTests
         offeredMountain.Should().BeTrue("the control land is playable");
         offeredRefused.Should().BeEmpty("a card the engine does not implement is not offered by any way to cast");
         offeredShellLand.Should().BeFalse($"{ShellLand} is built as a vanilla shell");
-        castRejection.Should().Contain("Faithless Looting is not implemented in full").And.Contain("#3936");
+        castRejection.Should().Contain("Expressive Iteration is not implemented in full").And.Contain("#3942");
         landRejection.Should().Contain($"{ShellLand} is not implemented");
-        cast.Should().NotContain("Faithless Looting", "the rejected cast never began");
+        cast.Should().NotContain("Expressive Iteration", "the rejected cast never began");
 
         var hand = state!.Players.First(pl => pl.Id == alice.Id).Hand.Cards;
         foreach (var name in Refused.Append(ShellLand))
@@ -178,7 +178,7 @@ public class UnimplementedCardsTests
     {
         ["Accumulate Wisdom"] = "Part of its text is not supported yet.",
         ["Night's Whisper"] = "Part of its text is not supported yet: \"" + PartialTemplateBinds.ImplementedCards["Night's Whisper"].DroppedText.Trim() + "\"",
-        ["Faithless Looting"] = "Part of its text is not supported yet: \"" + PartialTemplateBinds.BuiltInDeckCards["Faithless Looting"].DroppedText.Trim() + "\"",
+        ["Expressive Iteration"] = "Part of its text is not supported yet: \"" + PartialTemplateBinds.BuiltInDeckCards["Expressive Iteration"].DroppedText.Trim() + "\"",
         ["Territorial Kavu"] = "Part of its text is not supported yet: \"Exile up to one target card from a graveyard.\"",
         ["Utopia Sprawl"] = "This Aura is not supported yet.",
         ["Abzan Kin-Guard"] = "Its rules text is not supported yet.",
@@ -313,15 +313,15 @@ public class UnimplementedCardsTests
     {
         var game = new TestGame();
         var player = game.Alice;
-        var looting = DeckCardShellBuilder.Build(Repo.GetByName("Faithless Looting")!);
+        var iteration = DeckCardShellBuilder.Build(Repo.GetByName("Expressive Iteration")!);
         var stack = game.Services.Stack;
         var flow = new Majik.Core.Game.SpellCastFlow(stack, game.Services.Zones, game.Services.EventBus);
         var ctx = new Majik.Core.Game.GameContext(player, new[] { player }, player, 1,
             Majik.Core.StateMachine.StepStateType.PreCombatMain, stack) { RefusesUnimplementedCards = true };
-        var act = () => flow.CastAsync(player, looting,
+        var act = () => flow.CastAsync(player, iteration,
             Majik.Core.Game.SpellDefinition.Vanilla(_ => Array.Empty<Majik.Core.Abilities.IEffect>()),
             new Moq.Mock<Majik.Core.Players.Agents.IPlayerAgent>().Object, ctx);
-        await act.Should().ThrowAsync<InvalidOperationException>().WithMessage("*Faithless Looting is not implemented in full*");
+        await act.Should().ThrowAsync<InvalidOperationException>().WithMessage("*Expressive Iteration is not implemented in full*");
         stack.Count.Should().Be(0, "nothing moved");
     }
 
@@ -337,7 +337,7 @@ public class UnimplementedCardsTests
     {
         // PartialTemplateBinds (c): spells bound with part of their text dropped.
         ["Damnation"] = 3939,
-        ["Expressive Iteration"] = 3942, ["Faithful Mending"] = 3936, ["Faithless Looting"] = 3936,
+        ["Expressive Iteration"] = 3942,
         ["Galvanic Blast"] = 4232, ["Glimpse the Impossible"] = 3943, ["Kozilek's Return"] = 3944,
         ["Manamorphose"] = 3945, ["March of Wretched Sorrow"] = 4236,
         ["Molten Rain"] = 4237, ["Soul Spike"] = 4236, ["Stock Up"] = 3941, ["Supreme Verdict"] = 3938,
@@ -439,7 +439,7 @@ public class UnimplementedCardsTests
     [Fact]
     public void ARefusedCard_IsReportedAsNotImplemented_InTheCardPool()
     {
-        Repo.IsImplemented("Faithless Looting").Should().BeFalse("bound in part (PartialTemplateBinds)");
+        Repo.IsImplemented("Expressive Iteration").Should().BeFalse("bound in part (PartialTemplateBinds)");
         Repo.IsImplemented("World Breaker").Should().BeFalse("a printed line is not run (#4021)");
         Repo.IsImplemented("Lightning Bolt").Should().BeTrue();
         Repo.IsImplemented("Ragavan, Nimble Pilferer").Should().BeFalse("dash is never offered (#4163; owner decision, 2026-12-07, #4825)");
@@ -466,15 +466,15 @@ public class UnimplementedCardsTests
     public void AModalDoubleFacedCard_IsJudgedByTheFaceCastOrPlayed()
     {
         var card = (Card)DeckCardShellBuilder.Build(Repo.GetByName("Lightning Bolt")!);
-        card.MdfcState = new Majik.Core.CardData.MDFCs.MdfcState("Lightning Bolt", "Faithless Looting");
+        card.MdfcState = new Majik.Core.CardData.MDFCs.MdfcState("Lightning Bolt", "Expressive Iteration");
 
         CardImplementation.IsFacePlayable(card, backFace: false, out _).Should().BeTrue("the front face is Lightning Bolt");
         CardImplementation.IsFacePlayable(card, backFace: true, out var back).Should().BeFalse("the back face is refused by name");
-        back.Should().Contain("Faithless Looting");
+        back.Should().Contain("Expressive Iteration");
         CardImplementation.IsLandPlayable(card, out var land).Should().BeFalse("a land play of a nonland front plays its back face");
-        land.Should().Contain("Faithless Looting");
+        land.Should().Contain("Expressive Iteration");
 
-        var plain = DeckCardShellBuilder.Build(Repo.GetByName("Faithless Looting")!);
+        var plain = DeckCardShellBuilder.Build(Repo.GetByName("Expressive Iteration")!);
         CardImplementation.IsFacePlayable(plain, backFace: true, out _).Should().BeFalse("a card that is not modal double-faced is judged whole");
     }
 

@@ -21,6 +21,13 @@ public class TokenFactoryTests
     private StateBasedActions _sba => _game.Services.StateBasedActions;
     private Player _alice => _game.Alice;
 
+    /// <summary>Pays {T} and the sacrifice; the mana and any discard are
+    /// left out.</summary>
+    private static void PayTapAndSacrifice(ActivatedAbility ability, Player you)
+    {
+        foreach (var cost in ability.Costs.OfType<Majik.Core.Costs.AdditionalCost>()) cost.Pay(you);
+    }
+
     [Fact]
     public void Create_PutsTokenOnBattlefield_FlaggedAsToken()
     {
@@ -98,8 +105,8 @@ public class TokenFactoryTests
         var clue = TokenFactory.CreateClue(alice);
         var ability = clue.Abilities.OfType<ActivatedAbility>().Single();
 
-        // Execute effects only — skip cost payment to keep the test pure.
-        foreach (var e in ability.Effects) e.Execute();
+        // Resolve only — skip cost payment to keep the test pure.
+        ability.Resolve();
 
         alice.Zones.Hand.GetCards().Should().Contain(topCard);
         alice.Zones.Library.GetCards().Should().NotContain(topCard);
@@ -126,7 +133,7 @@ public class TokenFactoryTests
         var food = TokenFactory.CreateFood(alice);
 
         var ability = food.Abilities.OfType<ActivatedAbility>().Single();
-        foreach (var e in ability.Effects) e.Execute();
+        ability.Resolve();
 
         alice.LifeTotal.Should().Be(23);
     }
@@ -134,7 +141,7 @@ public class TokenFactoryTests
     // ── Blood token (CR 111.10 — Innistrad: Crimson Vow) ─────────────────────
 
     [Fact]
-    public void CreateBlood_PutsRedArtifactTokenOnBattlefield_WithBloodSubtype()
+    public void CreateBlood_PutsColorlessArtifactTokenOnBattlefield_WithBloodSubtype()
     {
         var blood = TokenFactory.CreateBlood(_alice, _zones);
 
@@ -143,9 +150,8 @@ public class TokenFactoryTests
         blood.Subtypes.Should().Contain(CardSubtype.Blood);
         blood.Zone.Should().Be(ZoneType.Battlefield);
         _alice.Zones.Battlefield.GetCards().Should().Contain(blood);
-        // CR 111.10 — Blood tokens are red artifacts.
-        Majik.Core.Cards.CardColors.GetColors(blood)
-            .Should().Contain(Majik.Core.ValueObjects.ManaColor.Red);
+        // CR 111.10g — a Blood token is colorless.
+        Majik.Core.Cards.CardColors.GetColors(blood).Should().BeEmpty();
     }
 
     [Fact]
@@ -173,7 +179,8 @@ public class TokenFactoryTests
         _game.Place(alice, top, ZoneType.Library);
 
         var ability = blood.Abilities.OfType<ActivatedAbility>().Single();
-        foreach (var e in ability.Effects) e.Execute();
+        PayTapAndSacrifice(ability, alice);
+        ability.Resolve();
 
         // Draw happened.
         alice.Zones.Hand.GetCards().Should().Contain(top);
@@ -235,6 +242,7 @@ public class TokenFactoryTests
             var ability = map.Abilities.OfType<ActivatedAbility>().Single();
             ability.SetChosenTargets(new IReadOnlyList<object>[] { new object[] { target } });
 
+            PayTapAndSacrifice(ability, _alice);
             ability.Resolve();
 
             target.Counters.Count(Majik.Core.Counters.CounterType.PlusOnePlusOne).Should()
@@ -266,6 +274,7 @@ public class TokenFactoryTests
             var ability = map.Abilities.OfType<ActivatedAbility>().Single();
             ability.SetChosenTargets(new IReadOnlyList<object>[] { new object[] { target } });
 
+            PayTapAndSacrifice(ability, _alice);
             ability.Resolve();
 
             _alice.Zones.Hand.GetCards().Should().Contain(land,
@@ -495,6 +504,7 @@ public class TokenFactoryTests
             var blood = TokenFactory.CreateBlood(_alice, _zones);
             var ability = blood.Abilities.OfType<ActivatedAbility>().Single();
 
+            PayTapAndSacrifice(ability, _alice);
             ability.Resolve();
 
             blood.Zone.Should().Be(ZoneType.Graveyard);
@@ -526,6 +536,7 @@ public class TokenFactoryTests
             var ability = map.Abilities.OfType<ActivatedAbility>().Single();
             ability.SetChosenTargets(new IReadOnlyList<object>[] { new object[] { target } });
 
+            PayTapAndSacrifice(ability, _alice);
             ability.Resolve();
 
             map.Zone.Should().Be(ZoneType.Graveyard);

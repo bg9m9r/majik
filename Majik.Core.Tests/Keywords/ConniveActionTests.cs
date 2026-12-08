@@ -20,7 +20,7 @@ public class ConniveActionTests
     public void Apply_DrawsAndDiscards_AddsCounterForNonLand()
     {
         var alice = _game.Alice;
-        var bear = new Creature("Bear", "1G", 2, 2) { Owner = alice, Controller = alice };
+        var bear = _game.Place(alice, new Creature("Bear", "1G", 2, 2));
         var bolt = new Card("Lightning Bolt", "{R}");
         bolt.SetOwner(alice);
         _game.Place(alice, bolt, ZoneType.Library);
@@ -37,7 +37,7 @@ public class ConniveActionTests
     public void Apply_DiscardsLand_NoCounter()
     {
         var alice = _game.Alice;
-        var bear = new Creature("Bear", "1G", 2, 2) { Owner = alice, Controller = alice };
+        var bear = _game.Place(alice, new Creature("Bear", "1G", 2, 2));
         var land = new Land("Forest");
         land.SetOwner(alice);
         _game.Place(alice, land, ZoneType.Library);
@@ -51,7 +51,7 @@ public class ConniveActionTests
     public void ApplyN_RepeatsN_Times()
     {
         var alice = _game.Alice;
-        var bear = new Creature("Bear", "1G", 2, 2) { Owner = alice, Controller = alice };
+        var bear = _game.Place(alice, new Creature("Bear", "1G", 2, 2));
         var c1 = new Card("C1", ""); c1.SetOwner(alice);
         var c2 = new Card("C2", ""); c2.SetOwner(alice);
         var c3 = new Card("C3", ""); c3.SetOwner(alice);
@@ -68,7 +68,7 @@ public class ConniveActionTests
     public void Apply_EmptyLibrary_NoDraw_NoOpGraceful()
     {
         var alice = _game.Alice;
-        var bear = new Creature("Bear", "1G", 2, 2) { Owner = alice, Controller = alice };
+        var bear = _game.Place(alice, new Creature("Bear", "1G", 2, 2));
         // Library is empty. Hand is empty. ConniveAction should no-op safely.
         Action act = () => ConniveAction.ApplyAsync(bear).Sync();
         act.Should().NotThrow();
@@ -96,7 +96,7 @@ public class ConniveActionTests
     public void ApplyN_ZeroOrNegative_IsNoOp()
     {
         var alice = _game.Alice;
-        var bear = new Creature("Bear", "1G", 2, 2) { Owner = alice, Controller = alice };
+        var bear = _game.Place(alice, new Creature("Bear", "1G", 2, 2));
         var bolt = new Card("Lightning Bolt", "{R}");
         bolt.SetOwner(alice);
         _game.Place(alice, bolt, ZoneType.Library);
@@ -119,7 +119,7 @@ public class ConniveActionTests
     {
         using var _ = AgentRegistry.PushScope();
         var alice = _game.Alice;
-        var bear = new Creature("Bear", "1G", 2, 2) { Owner = alice, Controller = alice };
+        var bear = _game.Place(alice, new Creature("Bear", "1G", 2, 2));
 
         // Two cards already in hand: a Land (Forest) and a nonland (Bolt). The
         // connive draw will be a third card on top of the library.
@@ -153,7 +153,7 @@ public class ConniveActionTests
     {
         using var _ = AgentRegistry.PushScope();
         var alice = _game.Alice;
-        var bear = new Creature("Bear", "1G", 2, 2) { Owner = alice, Controller = alice };
+        var bear = _game.Place(alice, new Creature("Bear", "1G", 2, 2));
 
         // Connive 2: draws 2 cards (a land + a nonland), THEN discards 2.
         // Per CR 701.50b the draws happen first as a batch, so the agent sees

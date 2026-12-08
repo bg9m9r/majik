@@ -117,7 +117,7 @@ public static class SkywhalersShotFactory
                             // CR 608.2e step 2 / CR 701.20 — Scry 1 for the caster.
                             // Unconditional: fires even if the destroy was a no-op.
                             var peeked = ScryAction.Peek(caster, 1);
-                            if (peeked.Count == 0)
+                            if (ScryAction.NothingToSee(caster, 1, peeked))
                             {
                                 return; // empty library — scry short-circuits cleanly.
                             }
@@ -137,7 +137,7 @@ public static class SkywhalersShotFactory
                                     TopOrder: Array.Empty<ICard>());
                             }
 
-                            ScryAction.Apply(caster, peeked.Count, decision);
+                            ScryAction.Apply(caster, 1, decision);
                         }),
                 };
             });

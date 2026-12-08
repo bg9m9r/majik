@@ -967,7 +967,7 @@ public static class OracleTriggeredAbilityBinder
             {
                 for (var i = 0; i < n; i++)
                 {
-                    Majik.Core.Tokens.TokenFactory.CreateClue(controller);
+                    Majik.Core.Primitives.Fx.Investigate(controller);
                 }
             });
         }
@@ -986,7 +986,7 @@ public static class OracleTriggeredAbilityBinder
                 @"\binvestigate\b", RegexOptions.IgnoreCase))
         {
             yield return new Effect("investigate", () =>
-                Majik.Core.Tokens.TokenFactory.CreateClue(controller));
+                Majik.Core.Primitives.Fx.Investigate(controller));
         }
 
         m = PutPlusCounterOnSelf.Match(effectText);
@@ -1086,7 +1086,7 @@ public static class OracleTriggeredAbilityBinder
                 yield return new Effect($"surveil {n}", async ctx =>
                 {
                     var peeked = Majik.Core.Keywords.SurveilAction.Peek(controller, n);
-                    if (peeked.Count == 0) return;
+                    if (Majik.Core.Keywords.SurveilAction.NothingToSee(controller, n, peeked)) return;
 
                     var agent = ctx.AgentFor(controller);
                     Majik.Core.Keywords.SurveilAction.SurveilDecision decision;
@@ -1121,7 +1121,7 @@ public static class OracleTriggeredAbilityBinder
                 yield return new Effect($"scry {n}", async ctx =>
                 {
                     var peeked = Majik.Core.Keywords.ScryAction.Peek(controller, n);
-                    if (peeked.Count == 0) return;
+                    if (Majik.Core.Keywords.ScryAction.NothingToSee(controller, n, peeked)) return;
 
                     var agent = ctx.AgentFor(controller);
                     Majik.Core.Keywords.ScryAction.ScryDecision decision;
@@ -1135,7 +1135,7 @@ public static class OracleTriggeredAbilityBinder
                             ToBottom: peeked.ToList(),
                             TopOrder: Array.Empty<ICard>());
                     }
-                    Majik.Core.Keywords.ScryAction.Apply(controller, peeked.Count, decision);
+                    Majik.Core.Keywords.ScryAction.Apply(controller, n, decision);
                 });
             }
         }
@@ -1273,7 +1273,7 @@ public static class OracleTriggeredAbilityBinder
                 yield return new Effect($"look at top {n} of your library, reorder", async ctx =>
                 {
                     var peeked = Majik.Core.Keywords.ScryAction.Peek(controller, n);
-                    if (peeked.Count == 0) return;
+                    if (Majik.Core.Keywords.ScryAction.NothingToSee(controller, n, peeked)) return;
 
                     var agent = ctx.AgentFor(controller);
                     Majik.Core.Keywords.ScryAction.ScryDecision decision;
@@ -1297,7 +1297,7 @@ public static class OracleTriggeredAbilityBinder
                             ToBottom: Array.Empty<ICard>(),
                             TopOrder: peeked.ToList());
                     }
-                    Majik.Core.Keywords.ScryAction.Apply(controller, peeked.Count, decision);
+                    Majik.Core.Keywords.ScryAction.Apply(controller, n, decision);
                 });
             }
         }
@@ -1506,9 +1506,9 @@ public static class OracleTriggeredAbilityBinder
                 ctx =>
                 {
                     var you = You();
-                    var pick = ChosenCard(trig)
-                        ?? you.Zones.Graveyard.GetCards()
-                            .FirstOrDefault(c => CurrentTypes.HasType(c, CardType.Creature));
+                    // #4921 — "you may": answered with no target, nothing is
+                    // put back; no graveyard card is auto-picked.
+                    var pick = ChosenCard(trig);
                     if (pick == null) return ValueTask.CompletedTask;
                     if (pick.Zone != ZoneType.Graveyard) return ValueTask.CompletedTask;
                     you.Zones.Graveyard.RemoveCard(pick);

@@ -99,6 +99,11 @@ public class ManaAbility : IManaAbility
     /// <inheritdoc/>
     public bool CostSacrificesOnlyItsSource { get; init; }
 
+    /// <summary>CR 707.2 — makes this ability again for a copy of its source:
+    /// a mana ability's costs are closures over the source, so a copy cannot
+    /// reuse them. An ability without it is not copied.</summary>
+    public Func<Cards.Permanent, Player, ManaAbility>? RebuildFor { get; init; }
+
     /// <summary>
     /// Optional slot-level provenance reaction (CR 106.4 — deferral #1). When
     /// non-null, the <see cref="Majik.Core.Services.ManaAbilityActivator"/>

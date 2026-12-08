@@ -1,5 +1,5 @@
 card	line	proved by	text
 Hedge Maze	hash	1ed4bafb088230bb	
-Hedge Maze	0	-	(no mana cost) Land — Forest Island
-Hedge Maze	1	-	This land enters tapped.
-Hedge Maze	2	-	When this land enters, surveil 1.
+Hedge Maze	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land — Forest Island
+Hedge Maze	1	LinesBesideKeywordActionsInAGameTests.ASurveilLand_EntersTapped	This land enters tapped.
+Hedge Maze	2	family:surveil(you;1;this enters)	When this land enters, surveil 1.

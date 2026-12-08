@@ -237,7 +237,6 @@ public sealed class EffectsOnAnimatedCreaturesGuardTests(ITestOutputHelper outpu
         ["ReprisalFactory.cs"] = 1,
         ["RestlessRidgelineFactory.cs"] = 1,
         ["RestlessVinestalkFactory.cs"] = 1,
-        ["ReveillarkFactory.cs"] = 1,
         ["RiteOfReplicationFactory.cs"] = 1,
         ["ScorchingDragonfireFactory.cs"] = 1,
         ["SejiriShelterFactory.cs"] = 1,

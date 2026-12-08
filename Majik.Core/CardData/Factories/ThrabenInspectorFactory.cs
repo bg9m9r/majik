@@ -93,7 +93,7 @@ public static class ThrabenInspectorFactory
         // ----------------------------------------------------------------
         var investigateEffect = Effect.WithContext(
             $"{CardName}: ETB — investigate (create a Clue token, CR 701.39)",
-            rc => TokenFactory.CreateClue(card.Controller ?? owner, ResolvingGame.Zones(rc, zoneService)));
+            rc => Majik.Core.Primitives.Fx.Investigate(card.Controller ?? owner, ResolvingGame.Zones(rc, zoneService)));
 
         var etbTrigger = new TriggeredAbility(
             source: card,

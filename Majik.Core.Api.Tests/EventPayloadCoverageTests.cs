@@ -93,6 +93,9 @@ public class EventPayloadCoverageTests
         "DayNightChangedEvent",
         "GainedCitysBlessingEvent",
         "GameStartedEvent",
+        // #4888 — says which keyword action ran; family proofs read it. Clients
+        // get the effects of the action from the events it already raises.
+        "KeywordActionEvent",
         "OpeningHandCheckEvent",
         // #4616 — the untap trigger event; clients read tapped state from
         // snapshots, and an empty payload keeps the untap step out of the log.

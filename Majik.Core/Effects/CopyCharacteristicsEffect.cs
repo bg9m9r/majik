@@ -361,7 +361,7 @@ public sealed class CopyCharacteristicsEffect : ContinuousEffect
     {
         ArgumentNullException.ThrowIfNull(source);
         return source.Abilities
-            .Where(a => a is ActivatedAbility or TriggeredAbility && a is not ManaAbility)
+            .Where(a => a is ManaAbility mana ? mana.RebuildFor is not null : a is ActivatedAbility or TriggeredAbility)
             .ToList();
     }
 
@@ -386,6 +386,9 @@ public sealed class CopyCharacteristicsEffect : ContinuousEffect
         {
             switch (ability)
             {
+                case ManaAbility { RebuildFor: { } rebuild }:
+                    yield return rebuild(target, controller);
+                    break;
                 case ActivatedAbility aa:
                     yield return aa.RebindTo(target, controller);
                     break;

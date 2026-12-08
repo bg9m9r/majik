@@ -1,4 +1,4 @@
 card	line	proved by	text
 Voldaren Epicure	hash	82a42975cdf14953	
-Voldaren Epicure	0	-	{R} Creature — Vampire 1/1
-Voldaren Epicure	1	-	When this creature enters, it deals 1 damage to each opponent. Create a Blood token.
+Voldaren Epicure	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{R} Creature — Vampire 1/1
+Voldaren Epicure	1	PredefinedTokenCardsInAGameTests.VoldarenEpicure_Entering_DamagesTheOpponentAndCreatesABlood	When this creature enters, it deals 1 damage to each opponent. Create a Blood token.

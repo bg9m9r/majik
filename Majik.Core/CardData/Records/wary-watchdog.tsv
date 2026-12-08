@@ -1,4 +1,4 @@
 card	line	proved by	text
 Wary Watchdog	hash	a0328099f386dddd	
-Wary Watchdog	0	-	{1}{G} Creature — Dog 3/1
-Wary Watchdog	1	-	When this creature enters or dies, surveil 1.
+Wary Watchdog	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{G} Creature — Dog 3/1
+Wary Watchdog	1	family:surveil(you;1;this enters or dies)	When this creature enters or dies, surveil 1.

@@ -361,7 +361,7 @@ set-after-add	CardData/Factories/NecrogenSpellbombFactory.cs	2
 set-after-add	CardData/Factories/NecropotenceFactory.cs	1
 set-after-add	CardData/Factories/NeoformFactory.cs	1
 set-after-add	CardData/Factories/NihilSpellbombFactory.cs	2
-set-after-add	CardData/Factories/NikoLightOfHopeFactory.cs	3
+set-after-add	CardData/Factories/NikoLightOfHopeFactory.cs	2
 set-after-add	CardData/Factories/OblivionStoneFactory.cs	2
 set-after-add	CardData/Factories/ObscuraStorefrontFactory.cs	1
 set-after-add	CardData/Factories/OcelotPrideFactory.cs	2
@@ -535,7 +535,6 @@ set-after-add	Effects/ManifestDreadEffect.cs	1
 set-after-add	Effects/MoxDiamondEntersReplacementEffect.cs	1
 set-after-add	Game/OpeningHandRevealLook4Trigger.cs	1
 set-after-add	Keywords/BlitzFactory.cs	1
-set-after-add	Keywords/ConniveAction.cs	1
 set-after-add	Keywords/CyclingAbility.cs	1
 set-after-add	Keywords/EvokeFactory.cs	1
 set-after-add	Keywords/MadnessHelper.cs	1

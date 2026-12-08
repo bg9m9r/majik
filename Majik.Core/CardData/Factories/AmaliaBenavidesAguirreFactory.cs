@@ -120,7 +120,8 @@ public static class AmaliaBenavidesAguirreFactory
                     replacements: null,
                     eventBus: null,
                     zones: ZoneServiceRegistry.Get(controller),
-                    ct: ctx.Ct).ConfigureAwait(false);
+                    ct: ctx.Ct,
+                    permanentHasLeft: ctx.SourceHasLeft(card)).ConfigureAwait(false);
 
                 // "Then destroy all OTHER creatures if its power is exactly 20."
                 // CR 711 — read Amalia's CURRENT power (post-explore counter).

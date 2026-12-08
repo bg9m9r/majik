@@ -2,5 +2,5 @@ card	line	proved by	text
 Bristlebud Farmer	hash	8f23bf6f5e275abd	
 Bristlebud Farmer	0	-	{2}{G}{G} Creature — Plant Druid 5/5
 Bristlebud Farmer	1	-	Trample
-Bristlebud Farmer	2	-	When this creature enters, create two Food tokens.
+Bristlebud Farmer	2	family:food(you;2;this enters)	When this creature enters, create two Food tokens.
 Bristlebud Farmer	3	-	Whenever this creature attacks, you may sacrifice a Food. If you do, mill three cards. You may put a permanent card from among them into your hand.

@@ -1,6 +1,6 @@
 card	line	proved by	text
 Hidden Grotto	hash	eba88b0865d8bc87	
 Hidden Grotto	0	-	(no mana cost) Land
-Hidden Grotto	1	-	When this land enters, surveil 1.
+Hidden Grotto	1	family:surveil(you;1;this enters)	When this land enters, surveil 1.
 Hidden Grotto	2	-	{T}: Add {C}.
 Hidden Grotto	3	-	{1}, {T}: Add one mana of any color.

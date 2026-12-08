@@ -95,7 +95,7 @@ public static class TamiyoInquisitiveStudentFactory
             effects: new IEffect[]
             {
                 Effect.WithContext($"{FrontName}: investigate", rc =>
-                    TokenFactory.CreateClue(card.Controller ?? owner, ResolvingGame.Zones(rc, zoneService))),
+                    Majik.Core.Primitives.Fx.Investigate(card.Controller ?? owner, ResolvingGame.Zones(rc, zoneService))),
             },
             activeZones: new[] { ZoneType.Battlefield });
 

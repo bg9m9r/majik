@@ -52,7 +52,12 @@ public sealed class CardRecordGuardTests(ITestOutputHelper output)
         var proofs = CardRecords.All.Values.SelectMany(r => r.Lines).SelectMany(l => l.ProvedBy).Distinct(StringComparer.Ordinal).ToList();
         proofs.Should().NotBeEmpty();
         var notReal = new List<string>();
-        foreach (var proof in proofs)
+        // A family citation stands only on the card and line the family claims.
+        var families = Families.FamilyProofs.Claims().Select(c => (c.Item1.Card, c.Item1.Line, c.Citation)).ToHashSet();
+        notReal.AddRange(CardRecords.All.Values.SelectMany(r => r.Lines.SelectMany(l => l.ProvedBy
+                .Where(p => p.StartsWith(CardRecords.FamilyProofPrefix, StringComparison.Ordinal) && !families.Contains((r.Card, l.Line, p)))
+                .Select(p => $"{r.Card} line {l.Line}: {p} is no family's claim"))));
+        foreach (var proof in proofs.Where(p => !p.StartsWith(CardRecords.FamilyProofPrefix, StringComparison.Ordinal)))
         {
             if (!DoneRecords.IsARealGameTest(proof, out var why)) notReal.Add($"{proof}: {why}");
         }

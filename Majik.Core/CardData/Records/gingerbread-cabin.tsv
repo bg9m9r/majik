@@ -1,5 +1,5 @@
 card	line	proved by	text
 Gingerbread Cabin	hash	5d9ab80194af051a	
-Gingerbread Cabin	0	-	(no mana cost) Land — Forest
-Gingerbread Cabin	1	-	This land enters tapped unless you control three or more other Forests.
-Gingerbread Cabin	2	-	When this land enters untapped, create a Food token.
+Gingerbread Cabin	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land — Forest
+Gingerbread Cabin	1	PredefinedTokenCardsInAGameTests.GingerbreadCabin_EntersUntappedWithThreeOtherForests_AndThenMakesAFood	This land enters tapped unless you control three or more other Forests.
+Gingerbread Cabin	2	PredefinedTokenCardsInAGameTests.GingerbreadCabin_EntersUntappedWithThreeOtherForests_AndThenMakesAFood	When this land enters untapped, create a Food token.
