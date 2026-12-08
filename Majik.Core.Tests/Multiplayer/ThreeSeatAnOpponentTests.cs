@@ -837,6 +837,21 @@ public class ThreeSeatAnOpponentTests
     }
 
     [Fact]
+    public async Task Counterbalance_WhenOneOpponentRespondsToTheOther_CountersBothSpells()
+    {
+        _game.Place(Alice, "Counterbalance");
+        _game.Place(Alice, "Lightning Bolt", ZoneType.Library);
+        _game.Script(Alice).QueueYesNo(true);
+        _game.Script(Alice).QueueYesNo(true);
+
+        await CastBoltInResponseAsync(Bob, Alice);
+        await CastBoltInResponseAsync(Carol, Alice);
+        await _game.ResolveAsync();
+
+        Alice.LifeTotal.Should().Be(20, "each trigger counters the spell that set it off");
+    }
+
+    [Fact]
     public async Task Boromir_WhenOneOpponentRespondsToTheOther_CountersBothFreeSpells()
     {
         _game.Place(Alice, "Boromir, Warden of the Tower");

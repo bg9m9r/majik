@@ -153,9 +153,7 @@ public static class BoromirWardenOfTheTowerFactory
             rc =>
             {
                 var stackInPlay = ResolvingGame.Stack(rc, stack);
-                var spell = stackInPlay?.GetAll().OfType<Majik.Core.Spells.ISpell>()
-                    .SingleOrDefault(s => ReferenceEquals(s.Card, rc.TriggeringObject?.Card));
-                if (spell == null || stackInPlay == null) return;
+                if (stackInPlay == null || ResolvingGame.TriggeringSpell(rc, stackInPlay) is not { } spell) return;
                 Majik.Core.Primitives.Fx.Counter(stackInPlay, spell);
             });
 
