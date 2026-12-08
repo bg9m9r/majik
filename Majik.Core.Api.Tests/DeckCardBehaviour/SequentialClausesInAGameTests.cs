@@ -115,7 +115,7 @@ public sealed class SequentialClausesInAGameTests
         return p =>
         {
             if (done || !t.AliceTurn || t.Facade.CurrentPhase != StepStateType.PreCombatMain
-                || !p.ExpectedKinds.Contains(nameof(CastSpellCommand))) return null;
+                || !p.ExpectedKinds.Contains(nameof(PassPriorityCommand))) return null;
             done = true;
             before();
             var option = p.LegalActions?.CastOptions?.FirstOrDefault(o => o.CardInstanceId == card.InstanceId);
