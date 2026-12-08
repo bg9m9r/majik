@@ -20,7 +20,7 @@ public class BuybackOverloadTests
         var bb = new BuybackAdditionalCost(card, ManaCost.Parse("2"));
 
         bb.Pay(_alice).Should().BeTrue();
-        _alice.ManaPool.Generic.Should().Be(0);
+        _alice.ManaPool.Colorless.Should().Be(0);
     }
 
     [Fact]

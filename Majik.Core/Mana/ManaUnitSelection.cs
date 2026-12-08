@@ -3,121 +3,114 @@ using Majik.Core.ValueObjects;
 namespace Majik.Core.Mana;
 
 /// <summary>
-/// #4455 — the one policy for which floating mana pays a cost (CR 106.4, 106.6,
-/// 601.2h — the payer chooses). Every payment spends through it
+/// #4455 — the default choice of which units in a pool pay a cost (CR 106.6,
+/// 601.2h — the payer chooses; until a payment names its units, step 7.2, this
+/// chooses for them). Every payment spends through it
 /// (<see cref="Players.Player.PayManaUnderSpendContext"/>). In order:
 /// <list type="number">
-/// <item>mana whose effect applies to the spell being paid for (Cavern of
+/// <item>mana whose rider applies to the spell being paid for (Cavern of
 /// Souls for its creature type, Arena of Glory's exert mana for a creature);</item>
-/// <item>mana with no effect: restricted mana that may pay this goes before
+/// <item>mana with no rider: restricted mana that may pay this goes before
 /// flexible mana of any colour, and restricted units before plain ones of the
 /// same colour. Unrestricted mana that outlasts the step (Birgi's, firebending)
 /// goes after mana that empties as the step ends (CR 500.4);</item>
-/// <item>mana whose effect does nothing here (the exert mana for an instant or
+/// <item>mana whose rider does nothing here (the exert mana for an instant or
 /// an ability), only when nothing else can pay.</item>
 /// </list>
 /// Restricted mana the spend does not permit never pays.
 /// </summary>
 internal static class ManaUnitSelection
 {
-    /// <summary>The pool's kinds of unit. <c>null</c> is generic mana that is
-    /// not colorless, which is never tracked.</summary>
-    private static readonly ManaColor?[] Kinds =
+    /// <summary>The types of mana, in the order a generic cost takes them.</summary>
+    private static readonly ManaColor[] Types =
     [
-        null, ManaColor.Colorless, ManaColor.White, ManaColor.Blue, ManaColor.Black, ManaColor.Red, ManaColor.Green,
+        ManaColor.Colorless, ManaColor.White, ManaColor.Blue, ManaColor.Black, ManaColor.Red, ManaColor.Green,
     ];
 
+    /// <summary>How a permitted unit ranks for one spend; the lower is spent first.</summary>
+    private enum Rank
+    {
+        /// <summary>Its rider applies to the spell.</summary>
+        Wanted,
+        /// <summary>No rider, restricted: it has fewer other uses.</summary>
+        Restricted,
+        /// <summary>No rider, no restriction, empties with the step.</summary>
+        Plain,
+        /// <summary>No rider, no restriction, outlasts the step.</summary>
+        Lasting,
+        /// <summary>Its rider would be wasted here.</summary>
+        Unwanted,
+    }
+
     /// <summary>
-    /// The pool left after paying <paramref name="cost"/> and the tracked units
-    /// spent, or <c>null</c> when the mana <paramref name="spend"/> permits
-    /// cannot pay it. Changes nothing.
+    /// The units of <paramref name="pool"/> that pay <paramref name="cost"/>
+    /// for <paramref name="spend"/>, or <c>null</c> when the mana the spend
+    /// permits cannot pay it. Changes nothing.
     /// </summary>
-    public static (ManaPool Pool, IReadOnlyList<ManaProvenanceSlot> Spent)? Select(
-        ManaPool pool, IReadOnlyList<ManaProvenanceSlot> tracked, ManaCost cost, ManaSpendContext spend)
+    public static IReadOnlyList<ManaUnit>? Select(ManaPool pool, ManaCost cost, ManaSpendContext spend)
     {
         var spentOn = spend.Spell?.Card;
-        var permitted = tracked.Where(s => s.CanSpendOn(spend)).ToList();
-        var wanted = permitted.Where(s => s.AppliesTo(spentOn)).ToList();
-        var unwanted = permitted.Where(s => s.OnSpent is not null && !s.AppliesTo(spentOn)).ToList();
+        var ranked = new List<(ManaUnit Unit, Rank Rank)>(pool.Units.Length);
+        foreach (var unit in pool.Units)
+        {
+            if (unit.CanSpendOn(spend)) ranked.Add((unit, RankOf(unit, spentOn)));
+        }
 
-        var offered = pool;
-        foreach (var slot in tracked.Where(s => !s.CanSpendOn(spend))) offered = Without(offered, slot.Color, 1);
+        var offered = ManaPool.CountOf(ranked.Select(r => r.Unit));
         if (!offered.CanPay(cost)) return null;
 
         // Hold back what the cost does not need, the least wanted first: mana
-        // whose effect would be wasted, then mana that would be kept anyway,
+        // whose rider would be wasted, then mana that would be kept anyway,
         // then flexible mana, then restricted mana.
-        var lasting = permitted.Where(s => s.OnSpent is null && s.Restriction is null && s.DoesNotEmpty).ToList();
-        var restricted = permitted.Where(s => s.OnSpent is null && s.Restriction is not null);
         var free = offered;
-        foreach (var kind in Kinds) HoldBack(kind, unwanted.Count(s => s.Color == kind));
-        foreach (var kind in Kinds) HoldBack(kind, lasting.Count(s => s.Color == kind));
-        UseFirst(wanted.Concat(restricted).ToList());
-        UseFirst(wanted);
+        foreach (var type in Types) HoldBack(type, Count(type, Rank.Unwanted));
+        foreach (var type in Types) HoldBack(type, Count(type, Rank.Lasting));
+        UseFirst(type => Count(type, Rank.Wanted) + Count(type, Rank.Restricted));
+        UseFirst(type => Count(type, Rank.Wanted));
 
         var rest = free.Pay(cost).NewPool;
-        var left = pool;
-        var spent = new List<ManaProvenanceSlot>();
-        foreach (var kind in Kinds)
+        var spent = new List<ManaUnit>();
+        foreach (var type in Types)
         {
-            var count = Count(free, kind) - Count(rest, kind);
+            var count = free[type] - rest[type];
             if (count <= 0) continue;
-            left = Without(left, kind, count);
-
-            var plain = Math.Max(0, Count(offered, kind) - permitted.Count(s => s.Color == kind));
-            count -= Take(wanted.Where(s => s.Color == kind), count);
-            count -= Take(permitted.Where(s => s.Color == kind && s.OnSpent is null && !lasting.Contains(s)), count);
-            count -= Math.Min(plain, count);
-            count -= Take(lasting.Where(s => s.Color == kind), count);
-            Take(unwanted.Where(s => s.Color == kind), count);
+            spent.AddRange(ranked.Where(r => r.Unit.Color == type).OrderBy(r => r.Rank).Take(count).Select(r => r.Unit));
         }
-        return (left, spent);
+        return spent;
 
-        void UseFirst(IReadOnlyList<ManaProvenanceSlot> first)
+        int Count(ManaColor type, Rank rank)
         {
-            if (first.Count == 0) return;
-            foreach (var kind in Kinds) HoldBack(kind, Count(free, kind) - first.Count(s => s.Color == kind));
-        }
-
-        void HoldBack(ManaColor? kind, int atMost)
-        {
-            for (var held = 0; held < atMost && Count(free, kind) > 0; held++)
+            var n = 0;
+            foreach (var r in ranked)
             {
-                var without = Without(free, kind, 1);
+                if (r.Rank == rank && r.Unit.Color == type) n++;
+            }
+            return n;
+        }
+
+        // Keep only the first-choice units of each type free, as far as the
+        // cost can still be paid.
+        void UseFirst(Func<ManaColor, int> first)
+        {
+            if (Types.Sum(first) == 0) return;
+            foreach (var type in Types) HoldBack(type, free[type] - first(type));
+        }
+
+        void HoldBack(ManaColor type, int atMost)
+        {
+            for (var held = 0; held < atMost && free[type] > 0; held++)
+            {
+                var without = free.Without(type, 1);
                 if (!without.CanPay(cost)) return;
                 free = without;
             }
         }
-
-        int Take(IEnumerable<ManaProvenanceSlot> slots, int atMost)
-        {
-            var taken = slots.Take(atMost).ToList();
-            spent.AddRange(taken);
-            return taken.Count;
-        }
     }
 
-    private static int Count(ManaPool pool, ManaColor? kind) => kind switch
+    private static Rank RankOf(ManaUnit unit, Cards.ICard? spentOn)
     {
-        null => pool.Generic - pool.Colorless,
-        ManaColor.Colorless => pool.Colorless,
-        ManaColor.White => pool.White,
-        ManaColor.Blue => pool.Blue,
-        ManaColor.Black => pool.Black,
-        ManaColor.Red => pool.Red,
-        ManaColor.Green => pool.Green,
-        _ => 0,
-    };
-
-    private static ManaPool Without(ManaPool pool, ManaColor? kind, int count) => kind switch
-    {
-        null => pool.RemoveColored(generic: count),
-        ManaColor.Colorless => pool.RemoveColored(colorless: count),
-        ManaColor.White => pool.RemoveColored(white: count),
-        ManaColor.Blue => pool.RemoveColored(blue: count),
-        ManaColor.Black => pool.RemoveColored(black: count),
-        ManaColor.Red => pool.RemoveColored(red: count),
-        ManaColor.Green => pool.RemoveColored(green: count),
-        _ => pool,
-    };
+        if (unit.Rider is not null) return unit.RiderAppliesTo(spentOn) ? Rank.Wanted : Rank.Unwanted;
+        if (unit.Restriction is not null) return Rank.Restricted;
+        return unit.Lasts == ManaDuration.Step ? Rank.Plain : Rank.Lasting;
+    }
 }

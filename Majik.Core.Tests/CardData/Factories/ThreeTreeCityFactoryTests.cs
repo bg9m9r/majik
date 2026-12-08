@@ -185,7 +185,7 @@ public class ThreeTreeCityFactoryTests
         var mana = countAbility.Activate();
 
         mana.Green.Should().Be(3, because: "three Rabbits = three green pips");
-        _alice.ManaPool.Generic.Should().Be(0, because: "the {2} cost was paid");
+        _alice.ManaPool.Colorless.Should().Be(0, because: "the {2} cost was paid");
         land.IsTapped.Should().BeTrue();
     }
 
@@ -203,7 +203,7 @@ public class ThreeTreeCityFactoryTests
 
         mana.Blue.Should().Be(0);
         mana.Generic.Should().Be(0);
-        _alice.ManaPool.Generic.Should().Be(0, because: "the {2} cost is paid even at count 0");
+        _alice.ManaPool.Colorless.Should().Be(0, because: "the {2} cost is paid even at count 0");
         land.IsTapped.Should().BeTrue();
     }
 

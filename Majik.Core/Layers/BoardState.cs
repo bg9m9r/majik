@@ -1,0 +1,90 @@
+using System.Collections.Immutable;
+using Majik.Core.Cards;
+using Majik.Core.Counters;
+using Majik.Core.Players;
+using Majik.Core.Zones;
+
+namespace Majik.Core.Layers;
+
+/// <summary>
+/// What <see cref="LayerEngine.Compute"/> reads besides the effects: every
+/// object of the game, in every zone, as it is before any continuous effect,
+/// and the players. Data only: it holds no card, player or service of a game,
+/// so the same value gives the same view wherever it is computed.
+/// </summary>
+public sealed class BoardState
+{
+    private readonly Dictionary<ObjectRef, int> _index;
+
+    public BoardState(IEnumerable<BoardObject> objects, IEnumerable<BoardPlayer> players)
+    {
+        ArgumentNullException.ThrowIfNull(objects);
+        ArgumentNullException.ThrowIfNull(players);
+        Objects = objects.ToImmutableArray();
+        Players = players.ToImmutableArray();
+        _index = new Dictionary<ObjectRef, int>(Objects.Length);
+        for (var i = 0; i < Objects.Length; i++)
+        {
+            if (!_index.TryAdd(Objects[i].Ref, i))
+                throw new ArgumentException($"Object {Objects[i].Ref} is on the board twice (CR 400.1).", nameof(objects));
+        }
+    }
+
+    /// <summary>Every object, in a fixed order (equal timestamps keep it).</summary>
+    public ImmutableArray<BoardObject> Objects { get; }
+
+    public ImmutableArray<BoardPlayer> Players { get; }
+
+    /// <summary>The object <paramref name="reference"/> names, or null: an
+    /// object that changed zones is a new object (CR 400.7) and is not found
+    /// under its old reference.</summary>
+    public BoardObject? Find(ObjectRef reference) =>
+        _index.TryGetValue(reference, out var i) ? Objects[i] : null;
+
+    public BoardPlayer? Find(PlayerRef player)
+    {
+        foreach (var p in Players)
+            if (p.Ref == player) return p;
+        return null;
+    }
+
+    internal int IndexOf(ObjectRef reference) => _index.TryGetValue(reference, out var i) ? i : -1;
+}
+
+/// <summary>A player, as far as characteristics depend on one.</summary>
+public sealed record BoardPlayer(PlayerRef Ref, int Life = 20);
+
+/// <summary>
+/// One object before any continuous effect.
+/// </summary>
+/// <param name="Ref">The object (CR 400.7).</param>
+/// <param name="Owner">CR 108.3.</param>
+/// <param name="Zone">Where it is.</param>
+/// <param name="Printed">Its copiable values before any effect (CR 707.2):
+/// what is printed on the card, or what the token or copy was created with,
+/// as its face-up or face-down status has it (CR 708.2, 712.8). Its
+/// <see cref="ObjectCharacteristics.Controller"/> is the player the object is
+/// controlled by before layer 2: who it entered under or who cast it; the
+/// owner off the battlefield and the stack (CR 108.4a).</param>
+/// <param name="Timestamp">CR 613.7d — when it entered its zone.</param>
+public sealed record BoardObject(
+    ObjectRef Ref,
+    PlayerRef Owner,
+    ZoneType Zone,
+    ObjectCharacteristics Printed,
+    Timestamp Timestamp)
+{
+    /// <summary>The counters on it (CR 122).</summary>
+    public ImmutableArray<CounterOnObject> Counters { get; init; } = ImmutableArray<CounterOnObject>.Empty;
+
+    /// <summary>The object this Aura, Equipment or Fortification is attached to (CR 301.5, 303.4).</summary>
+    public ObjectRef? AttachedTo { get; init; }
+
+    public bool Tapped { get; init; }
+}
+
+/// <summary>
+/// Counters of one kind on an object, with the stamp they were put with
+/// (CR 613.7c: each counter gets a timestamp as it is put on).
+/// </summary>
+public sealed record CounterOnObject(CounterType Kind, int Count, Timestamp Since = default);

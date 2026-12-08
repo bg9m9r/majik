@@ -278,9 +278,9 @@ public sealed class HybridPipsArePaidInAGameTests
             "a hybrid pip is never paid by mana of neither half");
     }
 
-    private static ManaPool Plain(ManaCost cost) =>
-        ManaPool.Empty.AddColored(cost.White, cost.Blue, cost.Black, cost.Red, cost.Green,
-            generic: cost.Generic - cost.Colorless, colorless: cost.Colorless);
+    // The generic part is paid with colorless mana, as any mana pays it (CR 107.4b).
+    private static ManaCounts Plain(ManaCost cost) =>
+        ManaCounts.None.AddColored(cost.White, cost.Blue, cost.Black, cost.Red, cost.Green, colorless: cost.Generic);
 
     private static ManaCost Halves(ManaCost cost, bool first)
     {

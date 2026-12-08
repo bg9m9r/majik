@@ -29,7 +29,7 @@ public sealed class BuybackAdditionalCost : IAdditionalCost
     public string Description => $"Buyback {_cost}";
 
     public bool CanPay(Player caster) =>
-        caster.ManaPool.Pay(_cost).Success;
+        caster.ManaPool.CanPay(_cost);
 
     public bool Pay(Player caster) => caster.PayMana(_cost);
 

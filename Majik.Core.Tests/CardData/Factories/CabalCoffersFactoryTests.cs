@@ -148,7 +148,7 @@ public class CabalCoffersFactoryTests
 
         // Give Alice {2} to pay the activation cost.
         _alice.AddManaToPool(ManaCost.Parse("2"));
-        _alice.ManaPool.Generic.Should().Be(2);
+        _alice.ManaPool.Colorless.Should().Be(2);
 
         var ability = (IManaAbility)coffers.Abilities[0];
         ability.CanActivate().Should().BeTrue();
@@ -156,7 +156,7 @@ public class CabalCoffersFactoryTests
         var mana = ability.Activate();
 
         // {2} consumed from pool.
-        _alice.ManaPool.Generic.Should().Be(0, because: "the {2} cost was paid");
+        _alice.ManaPool.Colorless.Should().Be(0, because: "the {2} cost was paid");
         // Land is now tapped.
         coffers.IsTapped.Should().BeTrue();
         // 3 black pips added.
@@ -179,7 +179,7 @@ public class CabalCoffersFactoryTests
         var mana = ability.Activate();
 
         // {2} consumed even though 0 mana was generated.
-        _alice.ManaPool.Generic.Should().Be(0);
+        _alice.ManaPool.Colorless.Should().Be(0);
         // Land still tapped.
         coffers.IsTapped.Should().BeTrue();
         // Zero mana returned.
@@ -269,7 +269,7 @@ public class CabalCoffersFactoryTests
         var mana = ((IManaAbility)coffers.Abilities[0]).Activate();
 
         mana.Black.Should().Be(2, "2 Swamps → {B}{B} (dynamic mana generator)");
-        _alice.ManaPool.Generic.Should().Be(2, "only the {2} additional cost was consumed");
+        _alice.ManaPool.Colorless.Should().Be(2, "only the {2} additional cost was consumed");
         coffers.IsTapped.Should().BeTrue("{T} is part of the activation cost");
     }
 

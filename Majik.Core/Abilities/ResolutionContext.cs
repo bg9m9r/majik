@@ -105,6 +105,15 @@ public sealed record ResolutionContext(
     /// </summary>
     public ObjectRef? SourceObject { get; init; }
 
+    /// <summary>
+    /// CR 106.3 — the source of mana this resolving spell or ability adds: the
+    /// object it is about (<see cref="SourceObject"/>). An effect run outside
+    /// the stack names <paramref name="known"/>, the card it belongs to, when
+    /// it has one.
+    /// </summary>
+    public ObjectRef ManaSource(Card? known = null) =>
+        SourceObject ?? known?.Ref ?? Source?.Ref ?? (SourceCard as Card)?.Ref ?? default;
+
     /// <summary>What the resolving activated ability's cost sacrificed; null for
     /// anything else.</summary>
     public Majik.Core.Costs.SacrificeRecord? CostSacrifice { get; init; }

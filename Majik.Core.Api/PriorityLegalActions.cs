@@ -736,7 +736,7 @@ public static class PriorityLegalActions
         return CanAfford(card, self.SpendablePool(spend), self, cost, usable);
     }
 
-    private static bool CanAfford(ICard card, ManaPool pool, Player self, ManaCost cost, IReadOnlyList<ManaSource> sources)
+    private static bool CanAfford(ICard card, ManaCounts pool, Player self, ManaCost cost, IReadOnlyList<ManaSource> sources)
     {
         if (pool.CanPay(cost)) return true;
         // The least mana that can pay it (a {2/W} pip as one {W}); a Phyrexian pip may be life.
