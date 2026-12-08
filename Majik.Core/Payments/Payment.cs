@@ -160,6 +160,63 @@ public static class Payment
     }
 
     /// <summary>
+    /// The plan that activates exactly <paramref name="activations"/> and
+    /// spends the default choice of units (<see cref="ManaUnitSelection"/>):
+    /// for a player who chose each source's ability and left the units to the
+    /// engine. When that does not pay, the plan returned assigns nothing, so
+    /// <see cref="Validate"/> refuses it.
+    /// </summary>
+    public static PaymentPlan PlanWith(TotalCost cost, PaymentContext context, IReadOnlyList<ManaAbilityUse> activations,
+        IReadOnlyList<ManaColor>? phyrexianLife = null)
+    {
+        ArgumentNullException.ThrowIfNull(cost);
+        ArgumentNullException.ThrowIfNull(context);
+        ArgumentNullException.ThrowIfNull(activations);
+        var life = phyrexianLife ?? Array.Empty<ManaColor>();
+        var plan = new PaymentPlan(activations.ToImmutableArray(), [],
+            life.Select(c => (NonManaChoice)new PhyrexianLife(c)).ToImmutableArray());
+        var abilities = new List<IManaAbility>(activations.Count);
+        foreach (var use in activations)
+        {
+            if (Find(context.Payer, use.Source) is not { } source) return plan;
+            var options = AbilitiesOf(source, context.Layers);
+            if (use.Ability < 0 || use.Ability >= options.Count) return plan;
+            abilities.Add(options[use.Ability]);
+        }
+        var match = cost.MatchWith(life);
+        if (PoolAfter(context.Payer, abilities) is not { } pool
+            || ManaUnitSelection.Select(pool, match, cost.Spend) is not { } units
+            || Assign(units, match) is not { } assignments)
+            return plan;
+        return plan with { Assignments = assignments };
+    }
+
+    /// <summary>
+    /// CR 605.3a — every mana ability the payer could activate for
+    /// <paramref name="cost"/> now, with the units it says it makes: what a
+    /// player chooses between when they make their own plan.
+    /// </summary>
+    public static IReadOnlyList<ManaAbilityOffer> Offers(TotalCost cost, PaymentContext context)
+    {
+        ArgumentNullException.ThrowIfNull(cost);
+        ArgumentNullException.ThrowIfNull(context);
+        var offers = new List<ManaAbilityOffer>();
+        foreach (var card in context.Payer.Zones.Battlefield.GetCards())
+        {
+            if (card is not Permanent permanent || ReferenceEquals(card, context.Exclude)) continue;
+            var abilities = AbilitiesOf(permanent, context.Layers);
+            for (var i = 0; i < abilities.Count; i++)
+            {
+                var ability = abilities[i];
+                if (cost.Spend.Withholds(ability) || !ManaPaymentResolver.CouldActivate(ability)) continue;
+                offers.Add(new ManaAbilityOffer(permanent, ManaAbilityUse.Of(permanent, i), ability,
+                    ManaAbilityActivator.UnitsOf(ability, ability.ManaGenerated)));
+            }
+        }
+        return offers;
+    }
+
+    /// <summary>
     /// CR 601.2g, 605.3a — whether some plan pays the mana of
     /// <paramref name="cost"/>: from the floating pool and any of the payer's
     /// untapped sources, one whose cost sacrifices among them.
@@ -537,3 +594,12 @@ public static class Payment
         return null;
     }
 }
+
+/// <summary>A mana ability a payer could activate for a cost
+/// (<see cref="Payment.Offers"/>).</summary>
+/// <param name="Source">Its permanent.</param>
+/// <param name="Use">How a plan names it.</param>
+/// <param name="Ability">The ability.</param>
+/// <param name="Makes">The units it says it makes (an ability whose amount is
+/// known only when it is activated may make others).</param>
+public sealed record ManaAbilityOffer(ICard Source, ManaAbilityUse Use, IManaAbility Ability, IReadOnlyList<ManaUnit> Makes);

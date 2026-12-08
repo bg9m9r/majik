@@ -768,6 +768,11 @@ public sealed record AttackerBlockRuleDto(
 /// alternative to paying a cost is not to pay (Sunbaked Canyon when nothing
 /// else makes {R}), auto-pay is available and announces the cost here first.
 /// When both apply, unavailable wins: this list is then null.</para></param>
+/// <param name="Proposal">The plan the engine would pay with; a
+/// <c>ChooseManaCommand</c> that returns it (or names no source) pays so.
+/// Null when the engine has none.</param>
+/// <param name="Units">The kinds of mana unit a plan can spend.</param>
+/// <param name="Abilities">The mana abilities a plan can activate.</param>
 public sealed record ManaPaymentViewDto(
     Guid? StackEntryId,
     Guid SourceCardId,
@@ -779,7 +784,63 @@ public sealed record ManaPaymentViewDto(
     ManaPaymentProblemDto? AutoPayUnavailableReason = null,
     IReadOnlyList<string>? PhyrexianPips = null,
     int? LifeTotal = null,
-    IReadOnlyList<string>? AutoPayCosts = null);
+    IReadOnlyList<string>? AutoPayCosts = null,
+    PaymentPlanDto? Proposal = null,
+    IReadOnlyList<ManaUnitDto>? Units = null,
+    IReadOnlyList<ManaAbilityOptionDto>? Abilities = null);
+
+/// <summary>
+/// CR 601.2g-h — how a cost is paid, on the wire.
+/// </summary>
+/// <param name="Activations">The mana abilities activated, in order.</param>
+/// <param name="Assignments">Each unit of mana spent and the symbol it pays.
+/// Null: the engine chooses the units for the abilities named.</param>
+/// <param name="PhyrexianLifePips">Zero-based indexes into the prompt's
+/// <c>ManaPaymentViewDto.PhyrexianPips</c> of the pips paid with 2 life each
+/// (CR 107.4f); null or empty: none.</param>
+public sealed record PaymentPlanDto(
+    IReadOnlyList<ManaAbilityUseDto> Activations,
+    IReadOnlyList<UnitAssignmentDto>? Assignments = null,
+    IReadOnlyList<int>? PhyrexianLifePips = null);
+
+/// <summary>One mana ability of a plan.</summary>
+/// <param name="PermanentId">Its source.</param>
+/// <param name="Ability">Which of the source's mana abilities
+/// (<c>ManaAbilityOptionDto.Ability</c>).</param>
+public sealed record ManaAbilityUseDto(Guid PermanentId, int Ability);
+
+/// <summary>One unit of mana of a plan and the symbol it pays.</summary>
+/// <param name="Unit">The unit's key on the prompt (<c>ManaUnitDto.Key</c>);
+/// named once for each such unit spent.</param>
+/// <param name="Pays">The symbol: <c>{W}</c>, <c>{U}</c>, <c>{B}</c>,
+/// <c>{R}</c>, <c>{G}</c>, <c>{C}</c>, or <c>{1}</c> for one generic mana.</param>
+public sealed record UnitAssignmentDto(string Unit, string Pays);
+
+
+/// <summary>A kind of mana unit a payment prompt's plan can spend (CR 106.6):
+/// floating in the pool, or made by one of the prompt's
+/// <see cref="ManaPaymentViewDto.Abilities"/>.</summary>
+/// <param name="Key">What a <c>UnitAssignmentDto</c> names. Valid for this
+/// prompt only.</param>
+/// <param name="Mana">Its type, brace form (<c>{R}</c>, <c>{C}</c>).</param>
+/// <param name="SourceId">The object that made it; null when unknown.</param>
+/// <param name="Floating">How many such units are in the pool now.</param>
+/// <param name="Restriction">What it may be spent on, when restricted
+/// (CR 106.6); null: anything.</param>
+/// <param name="Rider">What happens when it is spent, when something does
+/// ("that spell can't be countered"); null: nothing.</param>
+public sealed record ManaUnitDto(string Key, string Mana, Guid? SourceId, int Floating, string? Restriction, string? Rider);
+
+/// <summary>A mana ability the player could activate for a payment prompt's
+/// cost (CR 605.3a): a plan names it by permanent and number.</summary>
+/// <param name="PermanentId">Its source.</param>
+/// <param name="Ability">Its number among the source's mana abilities.</param>
+/// <param name="Produces">What it says it makes, brace form.</param>
+/// <param name="UnitKeys">The <see cref="ManaUnitDto.Key"/> of each unit it
+/// says it makes.</param>
+/// <param name="SpendsPermanent">Activating it sacrifices or discards.</param>
+public sealed record ManaAbilityOptionDto(
+    Guid PermanentId, int Ability, string Produces, IReadOnlyList<string> UnitKeys, bool SpendsPermanent);
 
 
 /// <summary>#3916 — a permanent a mana prompt accepts as a source

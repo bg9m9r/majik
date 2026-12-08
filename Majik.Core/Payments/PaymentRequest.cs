@@ -56,6 +56,18 @@ public sealed class PaymentRequest
     /// why there is no proposal (#3916).</summary>
     public ManaPaymentOptions Options => _options.Value;
 
+    /// <summary>Every mana ability the payer could activate for this cost
+    /// (<see cref="Payment.Offers"/>). Built when asked for: only a seat that
+    /// shows the prompt does.</summary>
+    public IReadOnlyList<ManaAbilityOffer> Abilities => _abilities ??= Payment.Offers(Cost, Context);
+
+    private IReadOnlyList<ManaAbilityOffer>? _abilities;
+
+    /// <summary>The plan that activates <paramref name="activations"/> and
+    /// leaves the units to the engine (<see cref="Payment.PlanWith"/>).</summary>
+    public PaymentPlan PlanWith(IReadOnlyList<ManaAbilityUse> activations, IReadOnlyList<ManaColor>? phyrexianLife = null) =>
+        Payment.PlanWith(Cost, Context, activations, phyrexianLife);
+
     /// <summary>
     /// When nothing the payer has can pay, <see cref="PaymentAnswer.Proposed"/>
     /// is still accepted: the payment then fails and what it was for is

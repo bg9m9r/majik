@@ -15,7 +15,13 @@ namespace Majik.Core.Payments;
 /// <param name="Ability">The ability's position among the source's mana
 /// abilities as they are now (<see cref="Effects.EffectiveManaAbilities.For(Permanent, Effects.ContinuousEffectsService?, Players.Player?)"/>,
 /// CR 305.6: a land under Blood Moon has the abilities of its new type).</param>
-public sealed record ManaAbilityUse(ObjectRef Source, int Ability);
+public sealed record ManaAbilityUse(ObjectRef Source, int Ability)
+{
+    /// <summary>The use of mana ability number <paramref name="ability"/> of
+    /// <paramref name="source"/>.</summary>
+    public static ManaAbilityUse Of(ICard source, int ability) =>
+        new(source is Card card ? card.Ref : default, ability);
+}
 
 /// <summary>What a part of a mana cost asks for (CR 107.4).</summary>
 public enum CostSymbolKind
@@ -58,6 +64,24 @@ public readonly record struct CostSymbol(CostSymbolKind Kind, ManaColor Color)
     };
 
     /// <summary>CR 107.4 — whether mana of <paramref name="type"/> pays this symbol.</summary>
+    /// <summary>The symbol <paramref name="text"/> writes (<c>{W}</c>,
+    /// <c>{C}</c>, <c>{1}</c> for a generic mana); false when it is none.</summary>
+    public static bool TryParse(string? text, out CostSymbol symbol)
+    {
+        (symbol, var known) = text switch
+        {
+            "{W}" => (Of(ManaColor.White), true),
+            "{U}" => (Of(ManaColor.Blue), true),
+            "{B}" => (Of(ManaColor.Black), true),
+            "{R}" => (Of(ManaColor.Red), true),
+            "{G}" => (Of(ManaColor.Green), true),
+            "{C}" => (Colorless, true),
+            "{1}" => (Generic, true),
+            _ => (Generic, false),
+        };
+        return known;
+    }
+
     public bool IsPaidBy(ManaColor type) => Kind switch
     {
         CostSymbolKind.Generic => true,
