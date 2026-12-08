@@ -28,10 +28,9 @@ namespace Majik.Core.Abilities;
 ///   <c>Costs.OfType&lt;ManaCostCost&gt;().Single()</c> shape assertions.</description></item>
 ///   <item><description><b>Dynamic cost provider</b> — a per-permanent
 ///   <see cref="CostProvider"/> delegate consulted at cost-pay time. Default
-///   returns the printed <see cref="EquipCost"/>; Puresteel-Paladin-style
-///   "Equipment you control have equip {0} if you control three or more
-///   artifacts" overrides this to <see cref="ManaCost.Zero"/> via the
-///   <see cref="Costs.ZeroEquipCostAbility"/> on a controlled permanent.</description></item>
+///   returns the printed <see cref="EquipCost"/>. What other permanents do to
+///   an equip cost (<see cref="Costs.EquipCostModifiers"/>) applies to every
+///   equip ability, whatever its provider.</description></item>
 ///   <item><description><b>Sorcery-speed gate</b> (CR 117.1a / 307.5) —
 ///   <see cref="ActivatedAbility.IsSorcerySpeed"/> = true. The
 ///   <see cref="Majik.Core.Rules.ActionValidator"/> enforces it.</description></item>
@@ -66,11 +65,11 @@ public sealed class EquipActivatedAbility : ActivatedAbility
     public ManaCost EquipCost { get; }
 
     /// <summary>
-    /// Effective-cost provider consulted at cost-pay time. Receives the
-    /// equipment <see cref="Permanent"/> source and returns the
-    /// <see cref="ManaCost"/> that must actually be paid. Defaults to
-    /// <c>_ =&gt; EquipCost</c>; static cost-modification effects
-    /// (Puresteel-Paladin-style zero-equip) override this.
+    /// The Equipment's own cost for this ability, before what other permanents
+    /// do to it (<see cref="Costs.EquipCostModifiers"/>). Receives the
+    /// equipment <see cref="Permanent"/> source. Defaults to
+    /// <c>_ =&gt; EquipCost</c>; an Equipment that discounts its own equip
+    /// (Ghostfire Blade) supplies one.
     /// </summary>
     public Func<Permanent, ManaCost> CostProvider { get; }
 
@@ -88,7 +87,7 @@ public sealed class EquipActivatedAbility : ActivatedAbility
     /// Construct an Equip activated ability for <paramref name="source"/>
     /// with the printed cost <paramref name="cost"/>. The default
     /// <see cref="CostProvider"/> always returns the printed cost; pass
-    /// <paramref name="costProvider"/> to override (e.g. Puresteel zero-equip).
+    /// <paramref name="costProvider"/> for a cost the Equipment itself changes.
     /// <paramref name="onAttached"/> fires after a successful attach
     /// (CR 701.3) and is used by cards like Sword of Feast and Famine to
     /// re-sync per-bearer lifecycles after a re-equip.
@@ -266,7 +265,7 @@ public sealed class EquipActivatedAbility : ActivatedAbility
             _costProvider = costProvider;
         }
 
-        private ManaCost EffectiveCost()
+        private ManaCost OwnCost()
         {
             if (_costProvider == null) return Cost;
             try
@@ -279,9 +278,12 @@ public sealed class EquipActivatedAbility : ActivatedAbility
             }
         }
 
-        /// <summary>CR 702.6 / 117.5 — what the equip cost asks for now
+        /// <summary>CR 702.6, 601.2f — what the equip cost asks for now
         /// (nothing under Puresteel Paladin's metalcraft). Checked and paid as
         /// every mana cost is.</summary>
-        public override ManaCost CostFor(Player? player) => EffectiveCost();
+        public override ManaCost CostFor(Player? player) => EquipCostModifiers.Apply(
+            _source,
+            _source.Abilities.OfType<EquipActivatedAbility>().FirstOrDefault(a => a.Costs.Contains(this)),
+            OwnCost());
     }
 }

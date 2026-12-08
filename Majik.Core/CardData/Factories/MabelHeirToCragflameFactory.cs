@@ -220,8 +220,7 @@ public static class MabelHeirToCragflameFactory
         // Paladin zero-equip cost-provider hook are encapsulated).
         token.AddAbility(new EquipActivatedAbility(
             source: token,
-            cost: EquipCost,
-            costProvider: PuresteelPaladinFactory.ZeroEquipCostProvider));
+            cost: EquipCost));
 
         // CR 111.1-2 — a new object is put onto the battlefield from no zone,
         // replaced and announced once by the zone service (#3933).

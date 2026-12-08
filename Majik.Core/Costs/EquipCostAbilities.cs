@@ -2,6 +2,7 @@ using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Players;
+using Majik.Core.ValueObjects;
 
 namespace Majik.Core.Costs;
 
@@ -44,5 +45,25 @@ public sealed class ZeroEquipCostAbility(int artifactsNeeded) : IAbility
         if (abilities.Count == 0) return false;
         var artifacts = controlled.Count(c => CurrentTypes.HasType(c, CardType.Artifact));
         return abilities.Any(a => artifacts >= a.ArtifactsNeeded);
+    }
+}
+
+/// <summary>What the permanents on the battlefield do to an equip cost. Applied
+/// by <see cref="EquipActivatedAbility"/> itself, so no Equipment can leave it
+/// out.</summary>
+internal static class EquipCostModifiers
+{
+    /// <summary>The total cost of <paramref name="equip"/>, whose own cost is
+    /// <paramref name="cost"/> (CR 601.2f, 602.2b). Equip {0} (CR 702.6) wins;
+    /// otherwise the chosen target's reductions come off the generic mana
+    /// (CR 118.7a). Before a target is chosen there is no reduction.</summary>
+    public static ManaCost Apply(Permanent source, EquipActivatedAbility? equip, ManaCost cost)
+    {
+        if ((source.Controller ?? source.Owner) is not { } controller) return cost;
+        if (ZeroEquipCostAbility.ActiveFor(controller)) return ManaCost.Zero;
+        if (equip is not { ChosenTargets: [[Permanent target, ..], ..] }) return cost;
+
+        var reduction = EquipCostReductionAbility.For(target, controller);
+        return reduction > 0 ? cost.WithGeneric(cost.Generic - reduction) : cost;
     }
 }

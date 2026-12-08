@@ -37,11 +37,11 @@ namespace Majik.Core.CardData.Factories;
 ///   ETB draw (a forced draw is strictly stronger so this is observationally
 ///   correct against any rational agent).
 /// - <b>Zero-equip static (CR 604.2, 702.6)</b>: a
-///   <see cref="ZeroEquipCostAbility"/> on the card. The shared equip cost
-///   provider (<see cref="ZeroEquipCostProvider"/>, the default
-///   <c>costProvider</c> of every Equipment factory's Equip ability) reads it
-///   from the controller's battlefield as the cost is determined: artifacts
-///   only count (Puresteel itself is not one), opponents' do not.
+///   <see cref="ZeroEquipCostAbility"/> on the card. Every equip ability reads
+///   it from its controller's battlefield as the cost is determined: artifacts
+///   only count (Puresteel itself is not one), opponents' do not. Modelled as
+///   the cost of the Equipment's own equip ability becoming {0}, not as a
+///   second granted ability.
 ///
 /// ## Deferred (v1 gaps)
 ///
@@ -53,69 +53,6 @@ public static class PuresteelPaladinFactory
 {
     public const string CardName = "Puresteel Paladin";
     public const string Cost = "{W}{W}";
-
-    /// <summary>
-    /// Cost-provider hook for <see cref="EquipActivatedAbility"/>: the shared
-    /// equip-cost-modification seam consulted at activation / pay time. Layers
-    /// two static cost effects (CR 117.7 / 702.6c) over the printed equip cost:
-    ///
-    /// <list type="number">
-    ///   <item><description><b>Zero-equip override</b> — while a permanent the
-    ///   equipment's controller controls has an active
-    ///   <see cref="ZeroEquipCostAbility"/>, the cost is
-    ///   <see cref="ManaCost.Zero"/> ("Equipment you control have equip
-    ///   {0}").</description></item>
-    ///   <item><description><b>Per-target reduction</b> — otherwise the chosen
-    ///   target's <see cref="EquipCostReductionAbility"/> reductions (Fervent
-    ///   Champion) are subtracted from the printed <i>generic</i> portion
-    ///   (CR 118.7a: coloured pips untouched, floor at zero).</description></item>
-    /// </list>
-    ///
-    /// <para>
-    /// Wired as the default <c>costProvider</c> on every retrofitted
-    /// equipment factory; live game state alone gates whether either effect
-    /// applies, so unequipped / Puresteel-less / Fervent-less boards see the
-    /// printed cost.
-    /// </para>
-    /// </summary>
-    public static Majik.Core.ValueObjects.ManaCost ZeroEquipCostProvider(Permanent source)
-    {
-        var ctrl = source.Controller ?? source.Owner;
-        var equip = source.Abilities
-            .OfType<EquipActivatedAbility>()
-            .FirstOrDefault();
-        var printed = equip?.EquipCost
-            ?? Majik.Core.ValueObjects.ManaCost.Zero;
-
-        // (1) Puresteel-style zero override takes precedence — equip {0}.
-        if (ctrl != null && ZeroEquipCostAbility.ActiveFor(ctrl))
-            return Majik.Core.ValueObjects.ManaCost.Zero;
-
-        // (2) Fervent-Champion-style per-target reduction (CR 117.7). The
-        // reduction is keyed on the creature the equip ability targets, so we
-        // read the chosen target off the equip ability hung on the source. No
-        // chosen target (shape-only path / deterministic picker) → no
-        // reduction (the registry can't know which creature is being equipped
-        // until a target is chosen).
-        var reduction = ctrl != null ? ChosenTargetReduction(equip, ctrl) : 0;
-        if (reduction <= 0) return printed;
-
-        var newGeneric = Math.Max(0, printed.Generic - reduction);
-        return printed.WithGeneric(newGeneric);
-    }
-
-    /// <summary>
-    /// The <see cref="EquipCostReductionAbility"/> reductions of the creature
-    /// the equip ability currently targets; 0 while it has no target.
-    /// </summary>
-    private static int ChosenTargetReduction(EquipActivatedAbility? equip, Player activator)
-    {
-        if (equip == null) return 0;
-        if (equip.ChosenTargets.Count == 0) return 0;
-        if (equip.ChosenTargets[0].Count == 0) return 0;
-        if (equip.ChosenTargets[0][0] is not Permanent target) return 0;
-        return EquipCostReductionAbility.For(target, activator);
-    }
 
     /// <summary>
     /// Construct Puresteel Paladin with no live trigger-manager wiring: the
@@ -179,7 +116,7 @@ public static class PuresteelPaladinFactory
 
         // Static ability — "As long as you control three or more artifacts,
         // Equipment you control have equip {0}." (CR 604.2, 702.6), read by
-        // the shared equip cost provider above.
+        // every equip ability as its cost is determined.
         card.AddAbility(new ZeroEquipCostAbility(artifactsNeeded: 3));
 
         return card;

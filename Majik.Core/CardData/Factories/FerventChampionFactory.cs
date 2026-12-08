@@ -44,9 +44,7 @@ namespace Majik.Core.CardData.Factories;
 /// - <b>Equip-cost reduction static (CR 118.7, 702.6)</b> — "Equip
 ///   abilities you activate that target this creature cost {3} less to
 ///   activate." An <see cref="Costs.EquipCostReductionAbility"/> on the card,
-///   read by the shared equip cost provider
-///   (<see cref="PuresteelPaladinFactory.ZeroEquipCostProvider"/>) for the
-///   equip ability's chosen target.
+///   read by every equip ability for its chosen target.
 ///
 /// ## Deferred (v1 gaps)
 ///
@@ -155,8 +153,8 @@ public static class FerventChampionFactory
         triggers?.RegisterTriggeredAbility(attackTrigger);
 
         // "Equip abilities you activate that target this creature cost {3}
-        // less to activate." (CR 118.7, 702.6), read by the shared equip cost
-        // provider.
+        // less to activate." (CR 118.7, 702.6), read by every equip ability as
+        // its cost is determined.
         card.AddAbility(new Majik.Core.Costs.EquipCostReductionAbility(EquipReduction));
 
         return card;

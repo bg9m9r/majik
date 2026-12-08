@@ -251,7 +251,6 @@ public static class SwordOfFeastAndFamineFactory
         var equipAbility = new EquipActivatedAbility(
             source: card,
             cost: EquipCost,
-            costProvider: PuresteelPaladinFactory.ZeroEquipCostProvider,
             onAttached: (_, _) =>
             {
                 protBlack.Sync();

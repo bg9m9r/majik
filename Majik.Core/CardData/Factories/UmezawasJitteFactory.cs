@@ -242,8 +242,7 @@ public static class UmezawasJitteFactory
         // --------------------------------------------------------------
         var equipAbility = new EquipActivatedAbility(
             source: card,
-            cost: EquipCost,
-            costProvider: PuresteelPaladinFactory.ZeroEquipCostProvider);
+            cost: EquipCost);
         card.AddAbility(equipAbility);
 
         return card;

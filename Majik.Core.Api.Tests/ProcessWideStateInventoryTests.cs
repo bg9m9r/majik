@@ -66,6 +66,7 @@ public sealed partial class ProcessWideStateInventoryTests(ITestOutputHelper out
         ["Majik.Core.Abilities.KeywordMarkers.ReadFromMarker"] = "Table: printed or rules data",
         ["Majik.Core.Abilities.KeywordMarkers.TriggerBuiltByBinder"] = "Table: printed or rules data",
         ["Majik.Core.Abilities.KeywordNames.ByName"] = "Table: printed or rules data",
+        ["Majik.Core.Abilities.ResolutionContext.<Legacy>k__BackingField"] = "Table: the context of no resolution; it names no player or game",
         ["Majik.Core.Abilities.TriggerManagerRegistry._ambient"] = "Ambient: the running game's store",
         ["Majik.Core.Abilities.TriggeredAbility.<CrossTargetReads>k__BackingField"] = "Host: a diagnostic the full-game gate reads",
         ["Majik.Core.Abilities.TriggeredAbility.Resolving"] = "Ambient: the ability resolving on this flow",
@@ -230,9 +231,9 @@ public sealed partial class ProcessWideStateInventoryTests(ITestOutputHelper out
     /// into: a collection declared with a mutable type, or an object of ours
     /// that has one (a store or a registry) or a member that can be reassigned
     /// (a counter), unless the copier judges it immutable. A field declared with a read-only
-    /// interface is a table; so is an array (written once, as a literal). One
-    /// level of an object is looked into: definition data made of definition
-    /// data is not state.</summary>
+    /// interface is a table; so is an array (written once, as a literal). The
+    /// objects of ours an object holds are followed to any depth, by the
+    /// declared types of their fields.</summary>
     private static bool HoldsState(Type declared, object? value)
     {
         var t = Nullable.GetUnderlyingType(declared) ?? declared;
@@ -241,14 +242,19 @@ public sealed partial class ProcessWideStateInventoryTests(ITestOutputHelper out
             return IsContainer(t.GetGenericArguments()[0]);
         if (t.IsArray || t.IsPrimitive || t.IsEnum) return false;
         if (t.IsInterface && typeof(IEnumerable).IsAssignableFrom(t)) return false;
+        return Reaches(value?.GetType() ?? t, []);
+    }
+
+    private static bool Reaches(Type type, HashSet<Type> seen)
+    {
         // Card definition data: a factory declares it once and the builder
         // reads it (its members are settable only while it is written).
-        if (typeof(Majik.Core.CardData.Definitions.CardDefinition).IsAssignableFrom(t)) return false;
+        if (typeof(Majik.Core.CardData.Definitions.CardDefinition).IsAssignableFrom(type) || !seen.Add(type)) return false;
 
-        for (var c = value?.GetType() ?? t; c is not null && Engine.Contains(c.Assembly) && !c.IsEnum; c = c.BaseType)
+        for (var c = type; c is not null && Engine.Contains(c.Assembly) && !c.IsEnum; c = c.BaseType)
         {
             foreach (var f in c.GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly))
-                if (IsContainer(f.FieldType) || (!f.IsInitOnly && !SimRebinder.IsLeaf(c))) return true;
+                if (IsContainer(f.FieldType) || (!f.IsInitOnly && !SimRebinder.IsLeaf(c)) || Reaches(f.FieldType, seen)) return true;
         }
 
         return false;
