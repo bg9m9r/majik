@@ -45,6 +45,14 @@ public sealed record TotalCost
     /// still in it: the plan says whether mana or life pays it (CR 107.4f).</summary>
     public ManaCost ManaToPay { get; private init; } = ManaCost.Zero;
 
+    /// <summary>The parts of a cost that is no spell's which are not mana
+    /// (CR 602.2b, 118.3): an activated ability's tap, sacrifice, discard,
+    /// life or counters, a ward's or a resolution-time cost's. Each with what
+    /// it takes already chosen; <see cref="Payment.Execute"/> pays them, in
+    /// this order. A spell's are <see cref="Additional"/> and
+    /// <see cref="Alternative"/>.</summary>
+    public ImmutableArray<ICost> Parts { get; private init; } = [];
+
     /// <summary>The additional costs of the cast (CR 118.8), each with what it
     /// takes already chosen. Mana they add is in <see cref="Mana"/>.</summary>
     public ImmutableArray<IAdditionalCost> Additional { get; private init; } = [];
@@ -157,6 +165,56 @@ public sealed record TotalCost
             Spell = spell,
             What = what ?? spell?.Name ?? "this",
         };
+
+    /// <summary>
+    /// The total of the costs of something that is not a spell (CR 602.2b,
+    /// 508.1h, 118.3): an activated ability, a mana ability's own cost, a ward
+    /// or a "pay or else". Every <see cref="ManaCostCost"/> is part of
+    /// <see cref="Mana"/>, as <paramref name="payer"/> pays it under
+    /// <paramref name="spend"/>; every other cost is one of
+    /// <see cref="Parts"/>.
+    /// </summary>
+    public static TotalCost Of(IEnumerable<ICost> costs, Player payer, ManaSpendContext spend, string? what = null)
+    {
+        ArgumentNullException.ThrowIfNull(costs);
+        ArgumentNullException.ThrowIfNull(payer);
+        ManaCost? mana = null;
+        var parts = ImmutableArray.CreateBuilder<ICost>();
+        foreach (var cost in costs)
+        {
+            if (cost is ManaCostCost part)
+            {
+                var asked = part.CostFor(payer, spend);
+                mana = mana is null ? asked : mana.Combine(asked);
+            }
+            else
+            {
+                parts.Add(cost);
+            }
+        }
+
+        mana ??= ManaCost.Zero;
+        return new TotalCost
+        {
+            Mana = mana,
+            ManaToPay = mana,
+            Parts = parts.ToImmutable(),
+            Spend = spend,
+            What = what ?? "this",
+        };
+    }
+
+    /// <summary>
+    /// CR 602.2b — <paramref name="source"/> when the costs tap or sacrifice
+    /// it: that permanent cannot also be tapped for mana to pay the same cost
+    /// (<see cref="PaymentContext.Exclude"/>).
+    /// </summary>
+    public static ICard? SourceSpentBy(IEnumerable<ICost> costs, ICard? source)
+        => source is not null && costs.OfType<AdditionalCost>().Any(c =>
+                (c.CostType is AdditionalCostType.Tap or AdditionalCostType.Sacrifice)
+                && ReferenceEquals(c.Permanent, source))
+            ? source
+            : null;
 
     /// <summary>This cost with <paramref name="components"/> as its
     /// additional costs: every additional cost of the cast, those announced

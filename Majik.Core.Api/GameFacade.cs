@@ -486,7 +486,7 @@ public sealed partial class GameFacade : IDisposable
         // a binder match are skipped (the card is rotated in hand). Permanents
         // and abilities still resolve through SpellCastFlow + AbilityActivator.
         var castFlow = new SpellCastFlow(_game.Services.Stack, _game.Services.Zones, EventBus);
-        var manaResolver = new Majik.Core.Costs.ManaPaymentResolver(ContinuousEffects, EventBus);
+        Majik.Core.Payments.PaymentContext PaysFrom(Player payer) => new(payer, ContinuousEffects, EventBus);
 
         async Task<bool> DispatchCast(Player actor, PriorityAction.CastSpell cast, GameContext ctx)
         {
@@ -561,7 +561,7 @@ public sealed partial class GameFacade : IDisposable
             var baseSpend = Majik.Core.Game.CastSpend.For(cast.Card, actor, cast.AlternativeCost);
             var partPayments = await Majik.Core.Costs.TotalCostPayments.ChooseAsync(
                 cast.Card, actor, agent, ctx, cost, cast.AdditionalCosts, cast.AlternativeCost,
-                (rest, tapped) => manaResolver.CanPayWithAnySource(actor, rest, baseSpend.Withholding(tapped)), CancellationToken.None);
+                (rest, tapped) => PaysFrom(actor).Search.CanPayWithAnySource(actor, rest, baseSpend.Withholding(tapped)), CancellationToken.None);
             var castAdditionalCosts = partPayments.Count == 0
                 ? cast.AdditionalCosts
                 : (cast.AdditionalCosts ?? Array.Empty<Majik.Core.Costs.IAdditionalCost>()).Concat(partPayments).ToList();
@@ -585,7 +585,7 @@ public sealed partial class GameFacade : IDisposable
                     cast.Card, actor, ctx.AllPlayers, cast.AlternativeCost, cast.AdditionalCosts, x: chosenX,
                     spendAsAnyColor: spendAsAnyColor)
                 .PaidWith(partPayments);
-            var paymentContext = manaResolver.Context(actor);
+            var paymentContext = PaysFrom(actor);
             var plan = await Majik.Core.Game.CastPayment.ChooseAsync(
                 totalCost, paymentContext, cast.Card, castFlow.PeekNextCastId(cast.Card), agent, ctx, CancellationToken.None);
             try
@@ -716,23 +716,31 @@ public sealed partial class GameFacade : IDisposable
                     activate.Ability.Costs, x);
             }
 
-            // CR 601.2g / 602.2b — the mana cost is paid from the pool and the
-            // player's untapped mana sources, as for a spell (#3692): the
-            // player is asked for sources (empty means auto-pay) and their
-            // mana is added to the pool before the costs are paid. A cancel
-            // is a no-op for PriorityLoop, as for a cast.
+            // CR 601.2g / 602.2b — the player chooses how the cost is paid,
+            // from the pool and untapped mana sources, as for a spell (#3692):
+            // an empty answer means auto-pay. Nothing is paid until
+            // ActivateAbility; a cancel is a no-op for PriorityLoop, as for a
+            // cast.
             announcing.Dispose();
-            var produced = await Majik.Core.Costs.ActivationMana.EnsureInPoolAsync(
-                    actor, activate.Ability, costsToPay, agents[actor], ctx, manaResolver)
+            var source = activate.Ability.Source as Majik.Core.Cards.ICard;
+            var total = Majik.Core.Payments.TotalCost.Of(costsToPay, actor,
+                Majik.Core.Mana.ManaSpendContext.ForAbilityCost(source), "this ability");
+            var paymentContext = PaysFrom(actor) with
+            {
+                Exclude = Majik.Core.Payments.TotalCost.SourceSpentBy(costsToPay, source),
+            };
+            var plan = await Majik.Core.Payments.Payment.ChooseAsync(total, paymentContext, source, agents[actor], ctx)
                 ?? throw new Majik.Core.Players.Agents.CastCancelledException();
-            // CR 732.1 — an activation that turns out illegal is reversed with
-            // the mana abilities its mana step activated: nothing stays tapped.
             var activated = false;
+            // CR 732.1 — an activation that turns out illegal is reversed with
+            // the mana abilities its payment activated: nothing stays tapped.
+            Majik.Core.Payments.PaymentReceipt? receipt = null;
 
             var activator = new Majik.Core.Services.AbilityActivator(_game.Services.Stack, EventBus);
             try
             {
-                activator.ActivateAbility(activate.Ability, actor, targets, costsToPay);
+                activator.ActivateAbility(activate.Ability, actor, targets, costsToPay,
+                    payment: new Majik.Core.Payments.ActivationPayment(plan, paymentContext) { WhenExecuted = r => receipt = r });
                 activated = true;
             }
             catch (InvalidOperationException)
@@ -743,10 +751,9 @@ public sealed partial class GameFacade : IDisposable
             {
                 if (!activated)
                 {
-                    produced.Reverse();
                     agents[actor].NotifyActionReversed(
-                        $"Cannot activate {(activate.Ability.Source as Majik.Core.Cards.ICard)?.Name ?? "that ability"}: the activation was illegal" +
-                        (produced.IsEmpty ? " (CR 732.1)." : "; the mana abilities activated for it were reversed (CR 732.1)."));
+                        $"Cannot activate {source?.Name ?? "that ability"}: the activation was illegal" +
+                        (receipt is { Reversed: true } ? "; the mana abilities activated for it were reversed (CR 732.1)." : " (CR 732.1)."));
                 }
             }
         }

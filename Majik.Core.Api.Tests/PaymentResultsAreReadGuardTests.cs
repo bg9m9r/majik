@@ -2,6 +2,7 @@ using System.Reflection;
 using System.Reflection.Emit;
 using System.Text.RegularExpressions;
 using FluentAssertions;
+using Majik.Core.Payments;
 using Xunit;
 using Xunit.Abstractions;
 
@@ -13,11 +14,12 @@ namespace Majik.Core.Api.Tests;
 /// illegal and reversed, CR 732.1). The compiled engine, API and bot are read:
 /// no call to a method that pays something and returns whether it did
 /// (<c>PayMana</c>, <c>PayEnergy</c>, an additional or alternative cost's
-/// <c>Pay</c>, ...) throws the answer away.
+/// <c>Pay</c>, ...) throws the answer away; nor does a caller of
+/// <see cref="Majik.Core.Payments.Payment"/> throw away its receipt (#4600).
 /// </summary>
 public sealed class PaymentResultsAreReadGuardTests(ITestOutputHelper output)
 {
-    /// <summary>A method that pays: Pay, PayMana, TryPayLife, PayNowAsync...
+    /// <summary>A method that pays: Pay, PayMana, TryPayLife, PayFromPool...
     /// (not the questions CanPay, ShouldPay, ChooseToPay, Pays).</summary>
     private static readonly Regex Pays = new(@"^(<.+>g__)?(Try)?(Pay(?!s)|Spend)", RegexOptions.Compiled);
 
@@ -75,13 +77,20 @@ public sealed class PaymentResultsAreReadGuardTests(ITestOutputHelper output)
         var instructions = Majik.TestSupport.CompiledCode.Instructions(method).Where(i => i.Op != OpCodes.Nop).ToList();
         for (var i = 0; i < instructions.Count; i++)
         {
-            if (Called(method, instructions[i]) is not MethodInfo callee || !Pays.IsMatch(callee.Name)) continue;
+            if (Called(method, instructions[i]) is not MethodInfo callee) continue;
             var returns = callee.ReturnType;
+            if (returns == typeof(PaymentReceipt))
+            {
+                yield return (callee, Popped(instructions, i));
+                continue;
+            }
+            var receiptLater = returns == typeof(Task<PaymentReceipt>);
+            if (!receiptLater && !Pays.IsMatch(callee.Name)) continue;
             if (returns == typeof(bool))
             {
                 yield return (callee, Popped(instructions, i));
             }
-            else if (returns == typeof(Task<bool>) || returns == typeof(ValueTask<bool>))
+            else if (receiptLater || returns == typeof(Task<bool>) || returns == typeof(ValueTask<bool>))
             {
                 // Awaited: the answer is what the next GetResult returns.
                 var result = Enumerable.Range(i + 1, instructions.Count - i - 1)

@@ -74,6 +74,12 @@ public static class Payment
         if (Unpayable(cost, payer) is { } why)
             return new PaymentReceipt(false, why, new PaymentCheck(null, why), noUnits, produced);
 
+        // CR 732.1 — what is put back when a part of the cost is gone once
+        // the mana is made.
+        var untappedBefore = cost.Parts.IsEmpty || uses.Count == 0
+            ? null
+            : payer.Zones.Battlefield.GetCards().OfType<Permanent>().Where(p => !p.IsTapped).ToList();
+
         // CR 601.2g-h — mana abilities are activated before costs are paid, so
         // a sacrifice or return waits for the mana: its permanent may be one
         // just tapped for it. Not when a source of the plan sacrifices
@@ -95,6 +101,15 @@ public static class Payment
             produced.Add((ability, made));
         }
 
+        // CR 602.2b, 732.1 — a mana ability may have taken what a part of the
+        // cost needs (it tapped or sacrificed it): nothing is paid, and the
+        // mana abilities activated for it are reversed.
+        if (untappedBefore is not null && UnpayablePart(cost, payer) is { } gone)
+        {
+            new ProducedMana(payer, produced, untappedBefore).Reverse();
+            return new PaymentReceipt(false, gone, new PaymentCheck(null, gone), noUnits, produced) { Reversed = true };
+        }
+
         // CR 601.2h, 106.6 — the units the plan names are spent, and each
         // one's rider happens for the spell they paid for.
         var named = plan.Units.ToList();
@@ -106,6 +121,15 @@ public static class Payment
         // CR 107.4f, 119.4 — 2 life for each Phyrexian symbol not paid with mana.
         if (plan.LifePips.Count > 0) Primitives.Fx.PayLife(payer, 2 * plan.LifePips.Count, context.Bus);
 
+        // CR 602.2b, 601.2h — the parts of a cost that is no spell's.
+        foreach (var part in cost.Parts)
+        {
+            // CR 701.21 — a cost that announces itself (a sacrifice, life
+            // paid) does so on the game's bus.
+            if (part is IBusAwareCost announced && context.Bus is { } bus) announced.Pay(payer, bus);
+            else part.Pay(payer);
+        }
+
         PayComponents(cost, payer, c => c is IPaysPartOfTotal || (manaFirst && c is IRemovesPermanentCost));
 
         // CR 118.9, 601.2h — the alternative cost's own payment (a pitched
@@ -114,6 +138,66 @@ public static class Payment
         if (cost.Spell is { } spell) cost.Alternative?.PayAtCast(spell, payer);
 
         return new PaymentReceipt(true, null, PaymentCheck.Valid, spent, produced);
+    }
+
+    /// <summary>
+    /// Pay <paramref name="cost"/> from the floating mana alone: no mana
+    /// ability is activated and the units are the default choice. For a cost
+    /// whose mana is made before it is paid (a mana ability's own cost,
+    /// CR 605.3a) and for a cost with no mana (a sacrifice, a discard).
+    /// </summary>
+    public static PaymentReceipt PayFromPool(TotalCost cost, PaymentContext context) =>
+        Execute(cost, PlanWith(cost, context, []), context);
+
+    /// <summary>
+    /// CR 601.2g, 602.2b — how a cost that is no spell's is paid: from the
+    /// floating mana when it pays (no prompt), else the player's answer to the
+    /// payment prompt, naming <paramref name="source"/>. Nothing is paid here.
+    /// Null when the player cancelled. When a part of the cost or the mana
+    /// cannot be paid at all there is no prompt with no answer: the plan
+    /// returned is refused by <see cref="Execute"/>.
+    /// </summary>
+    public static async Task<PaymentPlan?> ChooseAsync(TotalCost cost, PaymentContext context, ICard? source,
+        IPlayerAgent agent, GameContext ctx, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(cost);
+        ArgumentNullException.ThrowIfNull(context);
+        if (UnpayablePart(cost, context.Payer) is not null || context.Payer.SpendablePool(cost.Spend).CanPay(cost.Match))
+            return PlanWith(cost, context, []);
+        var request = new PaymentRequest(cost, context, source);
+        // A source the engine does not propose (one whose cost sacrifices,
+        // #3683) still counts: the player names it at the prompt.
+        if (!request.AutoPayAvailable && cost.ManaToPay.PhyrexianPips.Count == 0 && !IsPayable(cost, context))
+            return PaymentPlan.Empty;
+        return await AskAsync(request, agent, ctx, ct).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// <see cref="ChooseAsync"/> then <see cref="Execute"/>. Null when the
+    /// player cancelled: nothing is paid.
+    /// </summary>
+    public static async Task<PaymentReceipt?> PayAsync(TotalCost cost, PaymentContext context, ICard? source,
+        IPlayerAgent agent, GameContext ctx, CancellationToken ct = default) =>
+        await ChooseAsync(cost, context, source, agent, ctx, ct).ConfigureAwait(false) is { } plan
+            ? Execute(cost, plan, context)
+            : null;
+
+    /// <summary>
+    /// CR 601.2h — pay <paramref name="cost"/>, a part of a cost paid with no
+    /// prompt of its own (escalate's extra mana, a cost increase on a free
+    /// cast): as the engine proposes (the floating mana, else selected
+    /// sources); when it has no proposal (only a source that is sacrificed
+    /// can pay, a Treasure, #3683), the player is asked as for any cost. Null
+    /// when it is not paid.
+    /// </summary>
+    public static async Task<PaymentReceipt?> PayAsProposedAsync(TotalCost cost, PaymentContext context, ICard? source,
+        IPlayerAgent agent, GameContext ctx, CancellationToken ct = default)
+    {
+        var plan = Propose(cost, context)
+            ?? await AskAsync(new PaymentRequest(cost, context, source), agent, ctx, ct).ConfigureAwait(false);
+        if (plan is null) return null;
+        var receipt = Execute(cost, plan, context);
+        return receipt.Paid ? receipt : null;
     }
 
     /// <summary>
@@ -205,16 +289,18 @@ public static class Payment
     }
 
     /// <summary>
-    /// CR 601.2g, 605.3a — whether some plan pays the mana of
-    /// <paramref name="cost"/>: from the floating pool and any of the payer's
-    /// untapped sources, one whose cost sacrifices among them.
+    /// CR 118.3, 601.2g, 605.3a — whether <paramref name="cost"/> can be paid:
+    /// each of its <see cref="TotalCost.Parts"/>, and its mana from the
+    /// floating pool and any of the payer's untapped sources, one whose cost
+    /// sacrifices among them.
     /// </summary>
     public static bool IsPayable(TotalCost cost, PaymentContext context)
     {
         ArgumentNullException.ThrowIfNull(cost);
         ArgumentNullException.ThrowIfNull(context);
-        return context.Payer.SpendablePool(cost.Spend).CanPay(cost.Match)
-            || context.Search.TrySelectSourcesAllowing(context.Payer, cost.Match, _ => true, out _, context.Exclude, cost.Spend);
+        return UnpayablePart(cost, context.Payer) is null
+            && (context.Payer.SpendablePool(cost.Spend).CanPay(cost.Match)
+                || context.Search.TrySelectSourcesAllowing(context.Payer, cost.Match, _ => true, out _, context.Exclude, cost.Spend));
     }
 
     /// <summary>
@@ -259,32 +345,6 @@ public static class Payment
             await SacrificeCostPrompt.ChooseAsync(sacrifice,
                 (sacrifice as ICost)?.Description ?? "add mana", request.Context.Payer, null, agent, ctx, ct).ConfigureAwait(false);
         }
-    }
-
-    /// <summary>
-    /// CR 601.2g, 605.3a — activate the mana abilities of
-    /// <paramref name="plan"/> and spend nothing: the mana is left in the
-    /// pool for a cost that is still paid from it (an activated ability's,
-    /// until every payment is a plan's). Null, with nothing activated, when
-    /// the plan does not pay <paramref name="cost"/>; otherwise what was
-    /// activated, which may be fewer than named when one failed.
-    /// </summary>
-    internal static IReadOnlyList<(IManaAbility Ability, ManaCost Produced)>? Activate(
-        TotalCost cost, PaymentPlan plan, PaymentContext context, out bool all)
-    {
-        all = false;
-        if (ManaProblem(cost, plan, context, out var uses) is not null) return null;
-        var search = context.Search;
-        var produced = new List<(IManaAbility, ManaCost)>(uses.Count);
-        foreach (var (_, ability) in uses)
-        {
-            if ((ability.ExtraCost?.Mana is not null && !ManaPaymentResolver.SafeCanActivate(ability))
-                || search.TryProduce(ability, context.Payer) is not { } made)
-                return produced;
-            produced.Add((ability, made));
-        }
-        all = true;
-        return produced;
     }
 
     // ------------------------------------------------------------------
@@ -381,6 +441,17 @@ public static class Payment
         {
             if (!component.CanPay(payer)) return $"Cannot pay additional cost: {component.Description}";
         }
+        return UnpayablePart(cost, payer);
+    }
+
+    /// <summary>Why one of the <see cref="TotalCost.Parts"/> cannot be paid;
+    /// null when each can (CR 118.3).</summary>
+    private static string? UnpayablePart(TotalCost cost, Player payer)
+    {
+        foreach (var part in cost.Parts)
+        {
+            if (!part.CanPay(payer)) return $"Cannot pay cost: {part.Description}";
+        }
         return null;
     }
 
@@ -402,7 +473,8 @@ public static class Payment
         }
     }
 
-    private static string ManaFailure(TotalCost cost) => $"Cannot cast {cost.What}: mana payment failed (CR 601.2h).";
+    private static string ManaFailure(TotalCost cost) =>
+        $"Cannot {(cost.Spell is null ? "pay for" : "cast")} {cost.What}: mana payment failed (CR 601.2h).";
 
     // ------------------------------------------------------------------
     // Making a plan

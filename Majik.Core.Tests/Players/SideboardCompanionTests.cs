@@ -97,6 +97,22 @@ public class SideboardCompanionTests
         _alice.CompanionUsedThisGame.Should().BeTrue();
     }
 
+    // CR 116.2g, 702.139a — the {3} is a cost, so mana abilities may be
+    // activated to pay it (CR 605.3a). Before #4600 only floating mana paid it.
+    [Fact]
+    public async Task CastCompanion_PaysTheThreeFromUntappedLands()
+    {
+        var lurrus = LurrusOfTheDreamDenFactory.Create(_alice);
+        _game.Place(_alice, lurrus, ZoneType.Sideboard);
+        var lands = Enumerable.Range(0, 3).Select(_ => _game.Place(_alice, "Wastes")).ToList();
+
+        await _flow.CastCompanionAsync(_alice, lurrus, MainPhaseCtx(_alice));
+
+        lands.Should().OnlyContain(l => ((Majik.Core.Cards.Permanent)l).IsTapped);
+        _alice.ManaPool.Total.Should().Be(0);
+        lurrus.Zone.Should().Be(ZoneType.Hand);
+    }
+
     [Fact]
     public async Task CastCompanion_SecondAttemptSameGame_Rejected()
     {

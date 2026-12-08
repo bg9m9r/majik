@@ -1,5 +1,6 @@
 using Majik.Core.Cards;
 using Majik.Core.Costs;
+using Majik.Core.Payments;
 using Majik.Core.Domain.DomainEvents;
 using Majik.Core.Events;
 using Majik.Core.Game;
@@ -427,32 +428,31 @@ public sealed class CombatFlow
                 continue;
             }
 
+            // CR 508.1g-h — the cost to attack, locked in. It is no spell's
+            // and no ability's, so mana with a spend restriction does not pay
+            // it (CR 106.6).
             var totalGeneric = owed.Sum(r => r.CostPerAttacker.TotalValue);
-            var cost = new ManaCostCost(
-                Majik.Core.ValueObjects.ManaCost.Zero.AddGenericCost(totalGeneric));
+            var cost = TotalCost.OfMana(
+                Majik.Core.ValueObjects.ManaCost.Zero.AddGenericCost(totalGeneric),
+                Majik.Core.Mana.ManaSpendContext.None,
+                what: decl.Attacker.Name);
+            var payment = new PaymentContext(attackingPlayer, _effects, _bus);
 
-            // CR 508.1g — the controller pays only if they both CAN and CHOOSE
-            // to. Ask the agent (declarative Yes/No) before charging; a
-            // decline or an unaffordable cost un-declares the attacker.
-            // CR 601.2g / 605.3a — the tax is paid like any mana cost: from the
-            // floating pool and the player's untapped mana sources, which the
-            // player chooses (or leaves to auto-pay) once they agree to pay.
+            // CR 508.1g-j — the controller pays only if they both CAN and
+            // CHOOSE to: asked first; a decline or an unaffordable cost
+            // un-declares the attacker. The mana comes from the floating pool
+            // and the player's untapped mana sources, which the player chooses
+            // (or leaves to auto-pay) once they agree to pay.
             var paid = false;
-            var resolver = new Majik.Core.Costs.ManaPaymentResolver(_effects, _bus);
-            if (Majik.Core.Costs.ActivationMana.CanProduce(attackingPlayer, cost.Cost, resolver))
+            if (Payment.IsPayable(cost, payment))
             {
                 var question = totalGeneric > 0
                     ? $"Pay {{{totalGeneric}}} for {decl.Attacker.Name} to attack?"
                     : $"Declare {decl.Attacker.Name} as an attacker?";
-                var wantsToPay = await attackerAgent.ChooseYesNoAsync(
-                    ctx, question, decl.Attacker.Name, ct).ConfigureAwait(false);
-                if (wantsToPay
-                    && await Majik.Core.Costs.ActivationMana.EnsureInPoolAsync(
-                        attackingPlayer, cost.Cost, decl.Attacker, attackerAgent, ctx, resolver, ct).ConfigureAwait(false)
-                    && cost.CanPay(attackingPlayer))
+                if (await attackerAgent.ChooseYesNoAsync(ctx, question, decl.Attacker.Name, ct).ConfigureAwait(false))
                 {
-                    cost.Pay(attackingPlayer);
-                    paid = true;
+                    paid = await Payment.PayAsync(cost, payment, decl.Attacker, attackerAgent, ctx, ct)
+                        .ConfigureAwait(false) is { Paid: true };
                 }
             }
 

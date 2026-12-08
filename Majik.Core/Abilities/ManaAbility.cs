@@ -1,4 +1,5 @@
 using Majik.Core.Mana;
+using Majik.Core.Payments;
 using Majik.Core.Players;
 using Majik.Core.ValueObjects;
 
@@ -418,7 +419,9 @@ public class ManaAbility : IManaAbility
         if (ExtraCost is not { } cost) return;
         if (cost.Energy > Controller.EnergyCounters
             || (cost.Mana is { IsZero: false } manaCost
-                && !Controller.PayManaUnderSpendContext(manaCost, ManaSpendContext.ForAbilityCost(Source as Cards.ICard)))
+                && !Payment.PayFromPool(
+                    TotalCost.OfMana(manaCost, ManaSpendContext.ForAbilityCost(Source as Cards.ICard)),
+                    PaymentContext.For(Controller)).Paid)
             || !Controller.PayEnergy(cost.Energy))
         {
             throw new InvalidOperationException("Cannot pay the mana ability's cost");
