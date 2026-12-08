@@ -54,7 +54,8 @@ public sealed class OnePlayerPickAnalyzer : DiagnosticAnalyzer
         context.EnableConcurrentExecution();
         context.RegisterCompilationStartAction(start =>
         {
-            if (!GuardLists.Has(start.Options, GuardLists.Engine)) return;
+            if (!GuardLists.Has(start.Options, GuardLists.Engine)
+                && !GuardLists.Has(start.Options, GuardLists.PlayerPick)) return;
             if (start.Compilation.GetTypeByMetadataName(PlayerType) is not { } player) return;
 
             start.RegisterOperationAction(c => Invocation(c, player), OperationKind.Invocation);

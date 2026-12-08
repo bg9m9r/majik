@@ -56,6 +56,7 @@ public sealed class LifePaymentGateGuardTests
         "CardData/Factories/TimelyReinforcementsFactory.cs",       // less life than an opponent
         "Costs/ManaPaymentCostedSources.cs",                       // #4023: auto-pay declines the last life; payable is CanActivate's
         "Players/Agents/HeuristicBotAgent.cs",                     // bot evaluation
+        "Players/Agents/OpponentThreat.cs",                        // bot evaluation: lethal damage
         "Players/Player.cs",                                       // life bookkeeping
         "Rules/LifePayment.cs",                                    // the rule itself
         "Rules/Sba/Checks/PlayerLifeCheck.cs",                     // CR 704.5a

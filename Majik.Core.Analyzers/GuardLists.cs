@@ -14,6 +14,10 @@ public static class GuardLists
     public const string Engine = "BannedSymbols.txt";
     public const string Tests = "CountedBans.Tests.txt";
 
+    /// <summary>The one-player pick (MJKB08) alone, for a project without the
+    /// engine's other rules: the bot (#4784).</summary>
+    public const string PlayerPick = "PlayerPickGuard.txt";
+
     internal static bool Has(AnalyzerOptions options, string list) =>
         options.AdditionalFiles.Any(f => Path.GetFileName(f.Path) == list);
 }
