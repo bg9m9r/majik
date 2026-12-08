@@ -40,6 +40,9 @@ public sealed class KeywordActionFamilyGuardTests(ITestOutputHelper output)
         [(F.Exert, P.Copy)] = "#3703 a copy of a permanent does not get its abilities, and no spell exerts",
         // #4928.
         [(F.Bolster, P.ThreeSeats)] = "a family line's bolster is \"you\"; no other player is named",
+        [(F.Discover, P.Replacement)] = "a discover exiles from a library, casts a card or puts it into a hand, and puts cards on the bottom of a library: no replacement effect in the engine applies to any of these",
+        [(F.Discover, P.Copy)] = "#3703 a copy of a permanent does not get its abilities, nothing copies an ability, and no spell the engine binds in full discovers",
+        [(F.Discover, P.ThreeSeats)] = "a family line's discover is \"you\"; no other player is named",
     };
 
     private static List<(string Test, ProvesKeywordActionAttribute Proof)> Proofs() =>
@@ -99,6 +102,9 @@ public sealed class KeywordActionFamilyGuardTests(ITestOutputHelper output)
     [InlineData("When this creature enters, bolster 5.", "family:bolster(you;5;this enters)")]
     [InlineData("When this creature dies, bolster 2.", "family:bolster(you;2;this dies)")]
     [InlineData("{2}{W}: Bolster 1.", "family:bolster(you;1;cost {2}{W})")]
+    [InlineData("Discover 4.", "family:discover(you;4)")]
+    [InlineData("When this creature dies, discover 3.", "family:discover(you;3;this dies)")]
+    [InlineData("When this creature enters, discover 5.", "family:discover(you;5;this enters)")]
     public void TheReader_TakesAWholeLine(string line, string citation) =>
         F.Read(line)!.Citation.Should().Be(citation).And.NotContain(",");
 
@@ -126,6 +132,12 @@ public sealed class KeywordActionFamilyGuardTests(ITestOutputHelper output)
     [InlineData("You gain 4 life. Bolster 2.")]
     [InlineData("Bolster 1, then put a +1/+1 counter on each creature you control with a +1/+1 counter on it.")]
     [InlineData("Whenever this creature attacks, bolster 1.")]
+    [InlineData("Discover X, where X is that spell's mana value.")]
+    [InlineData("Discover 11.")] // more than the proof covers
+    [InlineData("When this creature enters, if you cast it, discover 3.")]
+    [InlineData("At the beginning of your end step, discover 5.")]
+    [InlineData("{4}{R}, {T}, Sacrifice this land: Discover 4. Activate only as a sorcery.")]
+    [InlineData("When this creature dies, you may pay {4}. If you do, discover 4.")]
     [InlineData("Choose one —")]
     public void TheReader_LeavesAnythingElse(string line) => F.Read(line).Should().BeNull();
 

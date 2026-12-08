@@ -98,7 +98,7 @@ public static class CascadeAction
         ArgumentNullException.ThrowIfNull(rc);
         ArgumentNullException.ThrowIfNull(controller);
 
-        var exiled = ExileUntilEligible(controller, sourceManaValue, out var eligible);
+        var exiled = ExileFromTheTopUntil(controller, card => IsEligible(card, sourceManaValue), out var eligible);
         var castPath = rc.Game?.CastWithoutPayingManaCost;
 
         var keepInExile = false;
@@ -169,7 +169,7 @@ public static class CascadeAction
 
         willCast ??= static _ => true;
 
-        var exiled = ExileUntilEligible(controller, sourceManaValue, out var eligible);
+        var exiled = ExileFromTheTopUntil(controller, card => IsEligible(card, sourceManaValue), out var eligible);
 
         // CR 702.85a — "You may cast that spell without paying its mana cost".
         // The cast itself is driven by the caller (via
@@ -187,8 +187,14 @@ public static class CascadeAction
             Bottomed: toBottom);
     }
 
-    private static List<ICard> ExileUntilEligible(
-        Player controller, int sourceManaValue, out ICard? eligible)
+    /// <summary>
+    /// "Exile cards from the top of your library until you exile a [card
+    /// that <paramref name="isTheOne"/>]" (CR 702.85a cascade, 701.57a
+    /// discover): the cards exiled, top first, and the one that ended it, or
+    /// null when the library ran out.
+    /// </summary>
+    internal static List<ICard> ExileFromTheTopUntil(
+        Player controller, Func<ICard, bool> isTheOne, out ICard? eligible)
     {
         var library = controller.Zones.Library;
         var exile = controller.Zones.Exile;
@@ -196,8 +202,7 @@ public static class CascadeAction
         var exiled = new List<ICard>();
         eligible = null;
 
-        // CR 702.85a — exile from the top until we find a nonland card with
-        // mana value < sourceManaValue (or the library runs out).
+        // Exile from the top until the card is found (or the library runs out).
         while (true)
         {
             var top = library.GetCards().FirstOrDefault();
@@ -207,7 +212,7 @@ public static class CascadeAction
             exile.AddCard(top);
             exiled.Add(top);
 
-            if (IsEligible(top, sourceManaValue))
+            if (isTheOne(top))
             {
                 eligible = top;
                 break;
@@ -216,7 +221,12 @@ public static class CascadeAction
         return exiled;
     }
 
-    private static List<ICard> BottomInRandomOrder(
+    /// <summary>
+    /// "Put the [other] exiled cards on the bottom of your library in a
+    /// random order" (CR 702.85a, 701.57a): every card of
+    /// <paramref name="exiled"/> still in exile, but <paramref name="keep"/>.
+    /// </summary>
+    internal static List<ICard> BottomInRandomOrder(
         Player controller, IReadOnlyList<ICard> exiled, ICard? keep, GameRandom? random)
     {
         // The game's seeded RNG (issue 3546): an unseeded one made same-seed
@@ -257,7 +267,7 @@ public static class CascadeAction
         return ManaValueOf(card) < sourceManaValue;
     }
 
-    private static int ManaValueOf(ICard card) =>
+    internal static int ManaValueOf(ICard card) =>
         card is Card concrete
             ? concrete.ManaCostValue.TotalValue
             : Majik.Core.ValueObjects.ManaCost.Parse(card.ManaCost ?? string.Empty).TotalValue;

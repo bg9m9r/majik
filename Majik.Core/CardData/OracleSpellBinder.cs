@@ -143,6 +143,7 @@ public static class OracleSpellBinder
             new SpellTemplates.Templates.Tokens.PopulateTemplate(),
             new SpellTemplates.Templates.Tokens.AmassTemplate(),
             new SpellTemplates.Templates.Counters.BolsterTemplate(),
+            new SpellTemplates.Templates.Library.DiscoverTemplate(),
             new SpellTemplates.Templates.Tokens.CreateTokensTemplate(),
             new SpellTemplates.Templates.Misc.FogTemplate(),
             new SpellTemplates.Templates.Misc.TargetCantBeBlockedTemplate(),

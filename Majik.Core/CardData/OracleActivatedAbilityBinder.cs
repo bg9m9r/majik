@@ -1118,9 +1118,11 @@ public static class OracleActivatedAbilityBinder
     // A single tap symbol inside a cost list.
     private static readonly Regex TapTokenRegex = new(@"^\{T\}$", RegexOptions.IgnoreCase);
 
-    // "{2}{G}: Adapt 2." / "{2}{G}{W}: Populate." / "{1}{G}{W}, {T}: Populate." / "{2}{W}: Bolster 1."
+    // "{2}{G}: Adapt 2." / "{2}{G}{W}: Populate." / "{1}{G}{W}, {T}: Populate." / "{2}{W}: Bolster 1." /
+    // "{4}{R}, {T}, Sacrifice this land: Discover 4. Activate only as a sorcery."
     private static readonly Regex KeywordActionAbilityRegex = new(
-        @"^(?<cost>(?:\{[0-9WUBRGC]+\})+(?:, \{T\})?): (?:Adapt (?<n>[1-9]\d?)|Populate|Bolster (?<bolster>[1-9]\d?))\.$",
+        @"^(?<cost>(?:\{[0-9WUBRGC]+\})+(?:, \{T\})?)(?<sacrifice>, Sacrifice this (?:land|artifact|creature|enchantment))?: "
+        + @"(?:Adapt (?<n>[1-9]\d?)|Populate|Bolster (?<bolster>[1-9]\d?)|Discover (?<discover>[1-9]\d?))\.(?<sorcery> Activate only as a sorcery\.)?$",
         RegexOptions.CultureInvariant);
 
     // Trailing parenthetical reminder text on an oracle line, e.g.
@@ -1459,8 +1461,10 @@ public static class OracleActivatedAbilityBinder
     }
 
     /// <summary>
-    /// "{cost}: Adapt N." (CR 701.46a), "{cost}: Populate." (CR 701.36) or
-    /// "{cost}: Bolster N." (CR 701.39a) as the whole of
+    /// "{cost}: Adapt N." (CR 701.46a), "{cost}: Populate." (CR 701.36),
+    /// "{cost}: Bolster N." (CR 701.39a) or "{cost}: Discover N." (CR 701.57a),
+    /// with "Sacrifice this [permanent]" in the cost (CR 701.21a) and
+    /// "Activate only as a sorcery." (CR 602.5d) when printed, as the whole of
     /// <paramref name="line"/> (reminder text left out): the ability whose one
     /// effect is the family's (<see cref="Majik.Core.Keywords.AdaptEffect"/>,
     /// <see cref="Majik.Core.Keywords.PopulateEffect"/>,
@@ -1472,13 +1476,17 @@ public static class OracleActivatedAbilityBinder
         if (!m.Success) return null;
         var costs = TryBuildCostList(m.Groups["cost"].Value, bearer, controller);
         if (costs == null) return null; // unsound cost token
+        if (m.Groups["sacrifice"].Success) costs.Add(new SacrificeSelfCost(bearer));
         IEffect effect = m.Groups["n"].Success
             ? new Majik.Core.Keywords.AdaptEffect(int.Parse(m.Groups["n"].Value, System.Globalization.CultureInfo.InvariantCulture))
             : m.Groups["bolster"].Success
                 ? new Majik.Core.Keywords.BolsterEffect(int.Parse(m.Groups["bolster"].Value, System.Globalization.CultureInfo.InvariantCulture), controller)
-                : new Majik.Core.Keywords.PopulateEffect(controller);
+                : m.Groups["discover"].Success
+                    ? new Majik.Core.Keywords.DiscoverEffect(int.Parse(m.Groups["discover"].Value, System.Globalization.CultureInfo.InvariantCulture), controller)
+                    : new Majik.Core.Keywords.PopulateEffect(controller);
         return new ActivatedAbility(
             source: bearer, controller: controller, costs: costs, effects: new[] { effect },
+            sorcerySpeed: m.Groups["sorcery"].Success,
             rebindSafe: true);
     }
 

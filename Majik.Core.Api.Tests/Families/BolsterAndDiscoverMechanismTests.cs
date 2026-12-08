@@ -174,4 +174,139 @@ public sealed class BolsterAndDiscoverMechanismTests
         seen.Select(e => (e.Action, e.Player, e.Amount, e.Objects.Single())).Should().Equal(
             (F.Bolster, game.Alice, 2, giant), (F.Bolster, game.Alice, 1, giant));
     }
+
+    // ── Discover (CR 701.57) ────────────────────────────────────────────
+
+    private static TestSeat Top(params string[] top) => new(Deck: [.. top, .. Enumerable.Repeat("Wastes", 10)]);
+
+    private static List<string> LibraryOf(Player player) => player.Zones.Library.GetCards().Select(c => c.Name).ToList();
+
+    private static ICard In(Player player, ZoneType zone, string name) =>
+        player.Zones.GetZone(zone).GetCards().Single(c => c.Name == name);
+
+    /// <summary>A spell of the test's whose one instruction is "discover N".</summary>
+    private static async Task Discover(TestGame game, Player player, int count)
+    {
+        game.PushSpell(player, game.Game.CreateCard(player, "Shock"), new DiscoverEffect(count));
+        await game.ResolveAsync();
+    }
+
+    [Fact]
+    [ProvesKeywordAction(F.Discover, KeywordActionProof.Action)]
+    public async Task Discover_ExilesUntilANonlandCardOfManaValueNOrLess_CastsItFreeOrPutsItIntoTheHand_AndBottomsTheRest()
+    {
+        // Mana value 4, 3, 2 under a land.
+        using var game = new TestGame(Top("Wastes", "Hill Giant", "Centaur Courser", "Grizzly Bears"), Top("Centaur Courser"));
+        var seen = game.Record<KeywordActionEvent>();
+
+        // CR 701.57a — discover 3: the land and the 4 are passed over, the 3
+        // is "mana value N or less". She casts it without paying.
+        game.Script(game.Alice).QueueYesNo(true);
+        Leave(game, game.Place(game.Alice, "Primordial Gnawer"));
+        await game.ResolveAsync();
+
+        var ogre = In(game.Alice, ZoneType.Battlefield, "Centaur Courser");
+        ((Card)ogre).WasCast.Should().BeTrue("it was cast, not put onto the battlefield");
+        game.Alice.ManaPool.Total.Should().Be(0);
+        game.Alice.Zones.Exile.GetCards().Should().BeEmpty();
+        var library = LibraryOf(game.Alice);
+        library.Should().HaveCount(13);
+        library[0].Should().Be("Grizzly Bears", "the exiling stopped at the discovered card");
+        library.Skip(11).Should().BeEquivalentTo(["Wastes", "Hill Giant"], "the rest go on the bottom");
+        seen.Should().ContainSingle().Which.Should().Match<KeywordActionEvent>(e =>
+            e.Action == F.Discover && e.Player == game.Alice && e.Amount == 3 && e.Objects.Single() == ogre);
+        LibraryOf(game.Bob).Should().HaveCount(11, "\"your library\"");
+
+        // "If you don't cast it, put that card into your hand."
+        seen.Clear();
+        game.Script(game.Alice).QueueYesNo(false);
+        Leave(game, game.Place(game.Alice, "Primordial Gnawer"));
+        await game.ResolveAsync();
+
+        var bears = In(game.Alice, ZoneType.Hand, "Grizzly Bears");
+        LibraryOf(game.Alice).Should().HaveCount(12);
+        seen.Should().ContainSingle().Which.Objects.Should().Equal([bears], "the discovered card, cast or not (CR 701.57c)");
+
+        // CR 701.57b — no such card in the library (the 4 is the only nonland
+        // card left): every card is exiled and put back, and she discovered.
+        seen.Clear();
+        Leave(game, game.Place(game.Alice, "Primordial Gnawer"));
+        await game.ResolveAsync();
+
+        LibraryOf(game.Alice).Should().HaveCount(12).And.Contain("Hill Giant");
+        game.Alice.Zones.Exile.GetCards().Should().BeEmpty();
+        game.Alice.Zones.Hand.GetCards().Should().Equal(bears);
+        seen.Should().ContainSingle().Which.Should().Match<KeywordActionEvent>(e =>
+            e.Action == F.Discover && e.Amount == 3 && e.Objects.Count == 0);
+    }
+
+    [Fact]
+    public async Task Discover_TheSmallestAndTheLargestNumberTheFamilyClaims()
+    {
+        // Mana value 11, 8, 1.
+        using var game = new TestGame(Top("Darksteel Colossus", "Scaled Wurm", "Eager Cadet"));
+        var seen = game.Record<KeywordActionEvent>();
+        var max = F.Get(F.Discover).MaxAmount;
+
+        game.Script(game.Alice).QueueYesNo(false);
+        await Discover(game, game.Alice, max);
+        var wurm = In(game.Alice, ZoneType.Hand, "Scaled Wurm");
+
+        game.Script(game.Alice).QueueYesNo(true);
+        await Discover(game, game.Alice, 1);
+        var cadet = In(game.Alice, ZoneType.Battlefield, "Eager Cadet");
+
+        seen.Select(e => (e.Action, e.Amount, e.Objects.Single())).Should().Equal((F.Discover, max, wurm), (F.Discover, 1, cadet));
+        LibraryOf(game.Alice).Should().HaveCount(11).And.Contain("Darksteel Colossus");
+    }
+
+    [Fact]
+    public async Task Discover_TheCardIsCastWithItsTargets_AndACardThatCannotBeCastIsPutIntoTheHand()
+    {
+        using var game = new TestGame(Top("Lightning Bolt", "Pacifism"), Top());
+
+        // CR 601.2c — the spell cast this way has its targets chosen as it is cast.
+        game.Script(game.Alice).QueueYesNo(true);
+        game.Script(game.Alice).QueueTargets([game.Bob]);
+        await Discover(game, game.Alice, 3);
+        game.Bob.LifeTotal.Should().Be(17);
+        In(game.Alice, ZoneType.Graveyard, "Lightning Bolt");
+
+        // An Aura with no creature to enchant can't be cast (CR 303.4a, 601.2c):
+        // "If you don't cast it, put that card into your hand."
+        game.Script(game.Alice).QueueYesNo(true);
+        await Discover(game, game.Alice, 3);
+        In(game.Alice, ZoneType.Hand, "Pacifism");
+        game.Alice.Zones.Exile.GetCards().Should().BeEmpty();
+    }
+
+    [Fact]
+    [ProvesKeywordAction(F.Discover, ZoneChange)]
+    public async Task Discover_StillHappensWhenItsSourceHasLeft_AndTheCardIsCastOnAnotherPlayersTurn()
+    {
+        using var game = new TestGame(Top("Centaur Courser", "Hill Giant"), Top());
+        var seen = game.Record<KeywordActionEvent>();
+        var casts = game.Record<Majik.Core.Domain.DomainEvents.SpellCastEvent>();
+
+        // CR 603.6c, 113.7a — "When this creature dies": the trigger resolves
+        // with its source in the graveyard. CR 608.2g — the card is cast as
+        // the ability resolves, whatever its type and whoever's turn it is.
+        game.SetTurn(game.Bob);
+        game.Script(game.Alice).QueueYesNo(true);
+        Leave(game, game.Place(game.Alice, "Primordial Gnawer"));
+        await game.ResolveAsync();
+        var ogre = In(game.Alice, ZoneType.Battlefield, "Centaur Courser");
+        casts.Should().ContainSingle().Which.Spell.Controller.Should().BeSameAs(game.Alice);
+
+        // CR 113.7a — an "enters" trigger whose source left before it resolved.
+        game.SetTurn(game.Alice);
+        game.Script(game.Alice).QueueYesNo(true);
+        var carnosaur = await game.EnterAsync(game.Alice, "Trumpeting Carnosaur");
+        Leave(game, carnosaur, ZoneType.Hand);
+        await game.ResolveAsync();
+        var giant = In(game.Alice, ZoneType.Battlefield, "Hill Giant");
+
+        seen.Select(e => (e.Action, e.Player, e.Amount, e.Objects.Single())).Should().Equal(
+            (F.Discover, game.Alice, 3, ogre), (F.Discover, game.Alice, 5, giant));
+    }
 }

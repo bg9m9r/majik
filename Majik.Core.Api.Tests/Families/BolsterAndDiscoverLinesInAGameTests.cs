@@ -30,7 +30,7 @@ namespace Majik.Core.Api.Tests.Families;
 [Trait("Category", "DeckCardBehaviour")]
 public sealed class BolsterAndDiscoverLinesInAGameTests
 {
-    private static readonly string[] Families = [F.Bolster];
+    private static readonly string[] Families = [F.Bolster, F.Discover];
 
     /// <summary>Whether <paramref name="family"/> is one of this proof's.</summary>
     public static bool Covers(KeywordActionFamily family) => Families.Contains(family.Name);
@@ -93,6 +93,10 @@ public sealed class BolsterAndDiscoverLinesInAGameTests
             case F.Bolster:
                 await Bolsters(row, line.Action);
                 break;
+            case F.Discover:
+                await Discovers(row, line.Action, cast: true);
+                await Discovers(row, line.Action, cast: false);
+                break;
         }
         if (line.Action.Trigger.Length > 0) await AnotherPermanentDoesNotTriggerIt(row);
     }
@@ -130,7 +134,8 @@ public sealed class BolsterAndDiscoverLinesInAGameTests
         {
             card = game.Place(game.Alice, row.Name, ZoneType.Hand);
             game.AddMana(game.Alice, Mana(row.ManaCost));
-            (await game.CastAsync(game.Alice, card)).Should().BeTrue(
+            var targets = Targets.TryGetValue(row.Name, out var choose) ? choose(game) : [];
+            (await game.CastAsync(game.Alice, card, targets)).Should().BeTrue(
                 $"{row.Name} is cast ({CardImplementation.RefusalOf(card)?.Reason})");
             spell.Should().Be(action.Trigger.Length == 0, $"a permanent's instruction is on a trigger or an ability: {row.Name}");
         }
@@ -161,6 +166,47 @@ public sealed class BolsterAndDiscoverLinesInAGameTests
         Counters(theirs).Should().Be(0);
         if (card is Permanent permanent) Counters(permanent).Should().Be(0);
         game.Script(game.Alice).TargetRequestsSeen.Should().BeEmpty("bolster targets nothing (CR 115.10a)");
+    }
+
+    /// <summary>A creature card with no text and mana value
+    /// <paramref name="manaValue"/>, and not a new card: one of those has no
+    /// definition, and a free cast refuses it (#4633).</summary>
+    private static string Vanilla(int manaValue) =>
+        EmbeddedCardRepository.Shared.Search(null, implementedOnly: false, limit: int.MaxValue)
+            .Where(r => r.Cmc == manaValue && r.Layout == "normal" && string.IsNullOrWhiteSpace(r.OracleText) && r.JoinedPool is null
+                && r.TypeLine.StartsWith("Creature", StringComparison.Ordinal))
+            .Select(r => r.Name).Order(StringComparer.Ordinal).First();
+
+    /// <summary>What a card's other lines need for it to be played.</summary>
+    private static readonly Dictionary<string, Func<TestGame, object[]>> Targets = new(StringComparer.Ordinal)
+    {
+    };
+
+    /// <summary>CR 701.57a — "discover N": a card of mana value N + 1 is passed
+    /// over, the one of mana value N is cast free or put into her hand.</summary>
+    private static async Task Discovers(CardEntity row, KeywordActionLine action, bool cast)
+    {
+        var (over, hit) = (Vanilla(action.Amount + 1), Vanilla(action.Amount));
+        using var game = new TestGame(
+            new TestSeat(Deck: ["Wastes", over, hit, .. Library]), new TestSeat(Deck: [hit, .. Library]));
+        var seen = game.Record<KeywordActionEvent>();
+        game.Script(game.Alice).QueueYesNo(cast);
+
+        await Run(game, row, action);
+
+        var done = seen.Where(e => e.Action == F.Discover).Should().ContainSingle($"{row.Name}'s printed {action.Citation}").Subject;
+        done.Player.Should().BeSameAs(game.Alice);
+        done.Amount.Should().Be(action.Amount);
+        var discovered = done.Objects.Should().ContainSingle().Subject;
+        discovered.Name.Should().Be(hit, $"the card of mana value {action.Amount}; the one of {action.Amount + 1} is passed over");
+        discovered.Zone.Should().Be(cast ? ZoneType.Battlefield : ZoneType.Hand);
+        discovered.Controller.Should().BeSameAs(game.Alice);
+        game.Alice.Zones.Exile.GetCards().Should().BeEmpty();
+        var library = game.Alice.Zones.Library.GetCards().Select(c => c.Name).ToList();
+        library.Should().HaveCount(Library.Length + 2);
+        library.Skip(Library.Length).Should().BeEquivalentTo(["Wastes", over], "the rest go on the bottom");
+        game.Bob.Zones.Library.GetCards().Should().HaveCount(Library.Length + 1, "\"your library\"");
+        game.Alice.ManaPool.Total.Should().Be(0);
     }
 
     /// <summary>The line is "this" permanent's trigger: nothing happens when

@@ -42,6 +42,21 @@ public static class Triggers
     }
 
     /// <summary>
+    /// "When ~ enters, if you cast it" (CR 603.4): the source enters as the
+    /// permanent a cast spell became (<see cref="Card.WasCast"/>, CR 400.7d).
+    /// The condition can't change while the ability waits: on the battlefield
+    /// the mark stays, and once the permanent has left, its last known
+    /// information says it was cast (CR 603.10a).
+    /// </summary>
+    public static ITriggerCondition OnEnterBattlefieldSelfIfCast(ICard source)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        return new EventTriggerCondition<CardMovedEvent>(
+            (e, _) => ReferenceEquals(e.Card, source) && e.ToZone == ZoneType.Battlefield
+                   && source is Card { WasCast: true });
+    }
+
+    /// <summary>
     /// "Whenever a creature enters the battlefield" — fires for any creature entering.
     /// </summary>
     public static ITriggerCondition OnAnyCreatureEntersBattlefield()
@@ -83,6 +98,36 @@ public static class Triggers
                    && CurrentTypes.HasType(e.Card, CardType.Creature)
                    && !ReferenceEquals(e.Card, self)
                    && ReferenceEquals(e.Card.Controller, controller));
+    }
+
+    /// <summary>
+    /// "Whenever another nontoken creature you control enters" (CR 603.6a,
+    /// 111.1): a creature card, not <paramref name="source"/>, entering under
+    /// the control of the player who controls the source then.
+    /// </summary>
+    public static ITriggerCondition OnAnotherNontokenCreatureYouControlEnters(Permanent source)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        return new EventTriggerCondition<CardMovedEvent>(
+            (e, _) => e.ToZone == ZoneType.Battlefield
+                   && e.Card is Permanent { IsToken: false } entered
+                   && CurrentTypes.HasType(entered, CardType.Creature)
+                   && !ReferenceEquals(entered, source)
+                   && ReferenceEquals(entered.Controller, source.Controller));
+    }
+
+    /// <summary>
+    /// "Whenever a [subtype] you control attacks" (CR 508.1m, 603.2): once
+    /// for each attacking creature of that type the source's controller
+    /// controls, the source itself included.
+    /// </summary>
+    public static ITriggerCondition OnACreatureYouControlAttacks(Permanent source, Majik.Core.Cards.Types.CardSubtype subtype)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        return new EventTriggerCondition<Majik.Core.Domain.DomainEvents.CreatureAttacksEvent>(
+            (e, _) => e.Attacker is Permanent attacker
+                   && ReferenceEquals(attacker.Controller, source.Controller)
+                   && CurrentTypes.HasSubtype(attacker, subtype));
     }
 
     /// <summary>

@@ -64,6 +64,25 @@ public sealed class BolsterEffect(int count, Player? controllerAsBuilt = null) :
 }
 
 /// <summary>
+/// CR 701.57a — "discover N" as the effect of a spell or ability: the player
+/// who controls it as it resolves discovers, through the one
+/// <see cref="DiscoverAction.DiscoverAsync"/>.
+/// </summary>
+public sealed class DiscoverEffect(int count, Player? controllerAsBuilt = null) : IEffect
+{
+    public int Count { get; } = count;
+
+    public string Description => $"discover {Count}";
+
+    public async ValueTask ExecuteAsync(ResolutionContext ctx)
+    {
+        var you = KeywordActionEffects.You(ctx, controllerAsBuilt);
+        if (you is null) return;
+        await DiscoverAction.DiscoverAsync(ctx, you, Count).ConfigureAwait(false);
+    }
+}
+
+/// <summary>
 /// CR 701.46a — "adapt N" as the effect of the permanent's own ability: "this
 /// permanent" is the ability's source as it resolves, through the one
 /// <see cref="AdaptAction.Adapt"/>.
@@ -83,7 +102,7 @@ public sealed class AdaptEffect(int count) : IEffect
 
 /// <summary>
 /// The text routes' reader of an effect that is exactly one of these keyword
-/// actions: "amass Orcs 2", "populate", "bolster 2". The whole effect text must be the
+/// actions: "amass Orcs 2", "populate", "bolster 2", "discover 4". The whole effect text must be the
 /// action; an action joined to something else is read by nobody here.
 /// </summary>
 public static partial class KeywordActionEffects
@@ -97,6 +116,9 @@ public static partial class KeywordActionEffects
     [GeneratedRegex(@"^bolster (?<n>[1-9]\d?)\.?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex BolsterText();
 
+    [GeneratedRegex(@"^discover (?<n>[1-9]\d?)\.?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex DiscoverText();
+
     /// <summary>The effect <paramref name="effectText"/> is, or null.</summary>
     public static IEffect? Read(string? effectText, Player? controllerAsBuilt = null)
     {
@@ -105,7 +127,17 @@ public static partial class KeywordActionEffects
         if (TryReadAmass(text, out var subtype, out var count)) return new AmassEffect(subtype, count, controllerAsBuilt);
         if (PopulateText().IsMatch(text)) return new PopulateEffect(controllerAsBuilt);
         if (TryReadBolster(text, out var bolster)) return new BolsterEffect(bolster, controllerAsBuilt);
+        if (TryReadDiscover(text, out var discover)) return new DiscoverEffect(discover, controllerAsBuilt);
         return null;
+    }
+
+    /// <summary>"discover 4" (CR 701.57a): N.</summary>
+    public static bool TryReadDiscover(string text, out int count)
+    {
+        count = 0;
+        var m = DiscoverText().Match(text);
+        return m.Success
+            && int.TryParse(m.Groups["n"].Value, NumberStyles.None, CultureInfo.InvariantCulture, out count);
     }
 
     /// <summary>"bolster 2" (CR 701.39a): N.</summary>
