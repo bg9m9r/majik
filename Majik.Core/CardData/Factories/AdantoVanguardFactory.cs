@@ -29,7 +29,7 @@ namespace Majik.Core.CardData.Factories;
 /// ## Implemented (v1)
 /// - <b>"As long as this creature is attacking, it gets +2/+0"
 ///   (CR 613.3c static P/T modifier)</b>: a
-///   <see cref="WhileAttackingPumpEffect"/>, made as the Vanguard enters the
+///   <see cref="Majik.Core.Effects.PtEffects.WhileAttacking"/>, made as the Vanguard enters the
 ///   battlefield and gone as it leaves (CR 611.3a). It applies +2/+0 (Layer 7c)
 ///   only while the Vanguard is an attacking creature, read from the combat the
 ///   game is running (<see cref="CombatState"/>) on every layer
@@ -69,11 +69,10 @@ public static class AdantoVanguardFactory
         ArgumentNullException.ThrowIfNull(ctx);
         var card = Create(ctx.Owner);
         // "As long as this creature is attacking, it gets +2/+0." CR 611.3a, 613.4c.
-        ctx.ContinuousEffectWhileOnBattlefield(card, () => new WhileAttackingPumpEffect(
+        ctx.ContinuousEffectWhileOnBattlefield(card, () => PtEffects.WhileAttacking(
             source: card,
             power: AttackingPowerBonus,
-            toughness: AttackingToughnessBonus,
-            isAttacking: static c => c.IsAttacking()));
+            toughness: AttackingToughnessBonus));
         return card;
     }
 

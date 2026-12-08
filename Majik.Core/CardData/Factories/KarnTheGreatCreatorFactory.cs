@@ -38,7 +38,7 @@ namespace Majik.Core.CardData.Factories;
 ///   noncreature artifact on the battlefield via
 ///   <paramref name="battlefieldResolver"/>). Registers a Layer 4
 ///   <see cref="KarnAnimateArtifactEffect"/> adding Creature type, and
-///   a Layer 7b <see cref="BecomesPTEffect"/> (or
+///   a Layer 7b <see cref="Majik.Core.Effects.PtEffects.BecomesPt"/> (or
 ///   <see cref="KarnAnimatedShimPTEffect"/> when the target is not a
 ///   <see cref="Creature"/> C# instance) carrying P/T = target's mana
 ///   value at resolution time (CR 613.7b / 208.1 — once stamped, later
@@ -176,7 +176,7 @@ public static class KarnTheGreatCreatorFactory
             // KarnAnimateArtifactEffect xmldoc.
             if (target is Permanent targetCreature && targetCreature.IsEffectivelyCreature())
             {
-                layers.Register(new BecomesPTEffect(targetCreature, mv, mv).UntilNextTurnOf(karn.Controller ?? owner));
+                layers.Register(PtEffects.BecomesPt(targetCreature, mv, mv).UntilNextTurnOf(karn.Controller ?? owner));
             }
             else
             {

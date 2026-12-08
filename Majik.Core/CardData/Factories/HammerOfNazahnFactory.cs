@@ -25,7 +25,7 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// - <b>Legendary supertype + Equipment subtype</b>, mana cost {4}.
 /// - <b>Static "equipped creature gets +2/+0 and has indestructible"</b>:
-///     - +2/+0 P/T boost (Layer 7c) via <see cref="AttachedBoostEffect"/>
+///     - +2/+0 P/T boost (Layer 7c) via <see cref="Majik.Core.Effects.PtEffects.AttachedBoost"/>
 ///       — mirrors <see cref="SwordOfFireAndIceFactory"/>'s P/T grant.
 ///     - Indestructible grant (Layer 6) via
 ///       <see cref="GrantAbilityEffect"/> projecting a fresh
@@ -126,7 +126,7 @@ public static class HammerOfNazahnFactory
         if (continuousEffects != null)
         {
             continuousEffects.Register(
-                new AttachedBoostEffect(card, power: 2, toughness: 0));
+                PtEffects.AttachedBoost(card, power: 2, toughness: 0));
         }
 
         // --------------------------------------------------------------

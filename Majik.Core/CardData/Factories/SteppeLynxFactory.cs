@@ -19,7 +19,7 @@ namespace Majik.Core.CardData.Factories;
 /// <see cref="HedronCrabFactory"/> / <see cref="LotusCobraFactory"/>
 /// (<see cref="Triggers.OnLandEntersUnderControl"/>, CR 603.6a); the
 /// resolve body registers a self-targeted
-/// <see cref="PumpUntilEndOfTurnEffect"/>(+2, +2) — the same pump
+/// <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(+2, +2) — the same pump
 /// primitive used by Giant Growth / Become Immense / Berserk
 /// (Layer 7c, CR 613.1g; expiry CR 514.2).
 ///
@@ -33,7 +33,7 @@ namespace Majik.Core.CardData.Factories;
 ///   the Lynx itself, so there is nothing to target (CR 603.6a — the
 ///   effect names "this creature").
 /// - <b>Resolve — +2/+2 until end of turn</b>: registers a
-///   <see cref="PumpUntilEndOfTurnEffect"/>(+2, +2) on the Lynx's own
+///   <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(+2, +2) on the Lynx's own
 ///   <see cref="Creature.ActiveEffects"/> (CR 514.2 — expires in the
 ///   cleanup step). When <see cref="Creature.ActiveEffects"/> is null
 ///   (shape-only tests with no live <see cref="ContinuousEffectsService"/>)
@@ -103,7 +103,7 @@ public static class SteppeLynxFactory
                 // ActiveEffects is null in shape-only tests (no live
                 // ContinuousEffectsService) — no-op, mirroring Giant Growth.
                 card.ActiveEffects?.Register(
-                    new PumpUntilEndOfTurnEffect(card, PumpAmount, PumpAmount));
+                    PtEffects.PumpUntilEndOfTurn(card, PumpAmount, PumpAmount));
             });
 
         var landfallTrigger = new TriggeredAbility(

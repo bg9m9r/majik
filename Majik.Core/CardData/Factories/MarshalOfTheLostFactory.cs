@@ -40,7 +40,7 @@ namespace Majik.Core.CardData.Factories;
 ///   captured <see cref="Combat"/>'s declared-attacker count — counted at
 ///   resolution, which equals the declare-attackers count for this trigger
 ///   since attackers are locked in before the trigger resolves (CR 509). The
-///   buff is a <see cref="PumpUntilEndOfTurnEffect"/> registered on the
+///   buff is a <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/> registered on the
 ///   target's <see cref="Creature.ActiveEffects"/> (layer 7c).
 ///
 /// ## Source closure injection (v1 posture)
@@ -88,7 +88,7 @@ public static class MarshalOfTheLostFactory
     /// </summary>
     /// <param name="owner">Card owner / initial controller.</param>
     /// <param name="effects">ContinuousEffectsService the attack trigger
-    /// registers the +X/+X <see cref="PumpUntilEndOfTurnEffect"/> against.
+    /// registers the +X/+X <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/> against.
     /// May be null — the pump is then not granted live.</param>
     /// <param name="triggers">TriggerManager the attack trigger is registered
     /// with so it surfaces as pending. May be null — the trigger is still
@@ -191,7 +191,7 @@ public static class MarshalOfTheLostFactory
         // CR 613.4 / 514.2 — +X/+X until end of turn (layer 7c, expires in the
         // cleanup step).
         var layers = target.ActiveEffects ?? effects;
-        layers?.Register(new PumpUntilEndOfTurnEffect(target, x, x));
+        layers?.Register(PtEffects.PumpUntilEndOfTurn(target, x, x));
     }
 
     private static Creature? DefaultTarget(Majik.Core.Combat.CombatState combat, Player controller)

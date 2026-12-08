@@ -42,7 +42,7 @@ namespace Majik.Core.Keywords;
 ///      again — exactly CR 702.103e / 702.103f, with no explicit
 ///      re-classing call.
 ///
-///   2. <see cref="AttachedBoostEffect"/> (Layer 7c, CR 613) — the
+///   2. <see cref="Majik.Core.Effects.PtEffects.AttachedBoost"/> (Layer 7c, CR 613) — the
 ///      "Enchanted creature gets +X/+X" boost on whichever creature the
 ///      bestow card is attached to, gated (by the effect's own
 ///      <c>IsActive</c>) on the card being on the battlefield AND attached.
@@ -60,7 +60,7 @@ namespace Majik.Core.Keywords;
 /// Aura subtype need not be printed because while bestowed the card is "an
 /// Aura spell with enchant creature" (CR 702.103b) — its Aura-ness is the
 /// attach relationship, and the +X/+X is supplied by
-/// <see cref="AttachedBoostEffect"/>, not by an Aura-subtype-gated rule.
+/// <see cref="Majik.Core.Effects.PtEffects.AttachedBoost"/>, not by an Aura-subtype-gated rule.
 /// </summary>
 public static class BestowKeyword
 {
@@ -101,7 +101,7 @@ public static class BestowKeyword
 
         // CR 613 — "Enchanted creature gets +P/+T" while bestowed. The effect
         // reads card.AttachedTo dynamically and self-gates on attach.
-        effects.Register(new AttachedBoostEffect(
+        effects.Register(PtEffects.AttachedBoost(
             source: card,
             power: power,
             toughness: toughness,

@@ -21,7 +21,7 @@ namespace Majik.Core.Tests.CardData;
 /// Covers:
 /// - Identity (Artifact Equipment, {5}).
 /// - <see cref="NamedCardFactory"/> dispatch.
-/// - Static +4/+4 boost via <see cref="AttachedBoostEffect"/>.
+/// - Static +4/+4 boost via <see cref="Majik.Core.Effects.PtEffects.AttachedBoost"/>.
 /// - Vigilance + lifelink grants on equipped creature.
 /// - Living-weapon ETB trigger spawns a 0/0 black Germ token and
 ///   attaches Batterskull to it (CR 702.91).

@@ -29,7 +29,7 @@ namespace Majik.Core.CardData.Factories;
 ///   this Warchief benefits ("spells you cast"). Coloured pips untouched
 ///   (CR 117.7c); floor-at-zero is enforced inside the cost-calc helper.
 /// - <b>Static "Goblins you control have haste"</b> wired via
-///   <see cref="LordStaticEffect"/>: <c>matchingSubtype: Goblin</c>,
+///   <see cref="Majik.Core.Effects.PtEffects.Lord"/>: <c>matchingSubtype: Goblin</c>,
 ///   <c>power: 0, toughness: 0</c>, <c>grantedKeywords: ["Haste"]</c>,
 ///   <c>includeSelf: true</c>. Layer 6 keyword grant scoped to every
 ///   Goblin the controller controls — including Warchief itself (the
@@ -42,7 +42,7 @@ namespace Majik.Core.CardData.Factories;
 /// (HashSet semantics in <see cref="CreatureCharacteristics.Keywords"/>).
 ///
 /// ## Deferred (v1 gaps)
-/// - <b>LTB unregister</b>: the registered <see cref="LordStaticEffect"/>
+/// - <b>LTB unregister</b>: the registered <see cref="Majik.Core.Effects.PtEffects.Lord"/>
 ///   stays on the <see cref="ContinuousEffectsService"/> across zone
 ///   changes; <see cref="ContinuousEffect.IsActive"/> short-circuits when
 ///   Warchief isn't on the battlefield so the haste grant lifts correctly,
@@ -71,7 +71,7 @@ public static class GoblinWarchiefFactory
     /// <summary>
     /// Construct a fully-wired Goblin Warchief. When
     /// <paramref name="continuousEffects"/> is supplied, a
-    /// <see cref="LordStaticEffect"/> granting Haste (no P/T bonus) to
+    /// <see cref="Majik.Core.Effects.PtEffects.Lord"/> granting Haste (no P/T bonus) to
     /// every Goblin the controller controls — including Warchief itself —
     /// is registered against the layers service. The cost-reduction rider
     /// is always wired (it's pure static metadata).
@@ -113,7 +113,7 @@ public static class GoblinWarchiefFactory
             // Haste too. Controller capture is at register time —
             // control-change re-eval is a follow-up (same caveat as
             // Plague Engineer / Goblin Chieftain).
-            continuousEffects.Register(new LordStaticEffect(
+            continuousEffects.Register(PtEffects.Lord(
                 source: card,
                 matchingSubtype: CardSubtype.Goblin,
                 power: 0,

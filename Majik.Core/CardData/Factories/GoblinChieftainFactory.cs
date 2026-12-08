@@ -19,7 +19,7 @@ namespace Majik.Core.CardData.Factories;
 /// - <b>Haste</b> on Goblin Chieftain itself (CR 702.10) — wired as a
 ///   <see cref="KeywordAbility"/> marker.
 /// - <b>Static "Other Goblin creatures you control have haste and get
-///   +1/+1"</b> wired via <see cref="LordStaticEffect"/>:
+///   +1/+1"</b> wired via <see cref="Majik.Core.Effects.PtEffects.Lord"/>:
 ///   <c>matchingSubtype: Goblin</c>, <c>power: 1, toughness: 1</c>,
 ///   <c>grantedKeywords: ["Haste"]</c>, <c>includeSelf: false</c>. Layer 7c
 ///   for P/T and Layer 6 for the granted keyword (LordStaticEffect MVP
@@ -38,7 +38,7 @@ namespace Majik.Core.CardData.Factories;
 /// etc., all benefit equally.
 ///
 /// ## Deferred (v1 gaps)
-/// - <b>LTB unregister</b>: the registered <see cref="LordStaticEffect"/>
+/// - <b>LTB unregister</b>: the registered <see cref="Majik.Core.Effects.PtEffects.Lord"/>
 ///   stays on the <see cref="ContinuousEffectsService"/> across zone
 ///   changes; <see cref="ContinuousEffect.IsActive"/> short-circuits when
 ///   Chieftain isn't on the battlefield so the bonus lifts correctly, but
@@ -66,7 +66,7 @@ public static class GoblinChieftainFactory
     /// <summary>
     /// Construct a fully-wired Goblin Chieftain. When
     /// <paramref name="continuousEffects"/> is supplied, a
-    /// <see cref="LordStaticEffect"/> granting +1/+1 and Haste to other
+    /// <see cref="Majik.Core.Effects.PtEffects.Lord"/> granting +1/+1 and Haste to other
     /// Goblin creatures the controller controls is registered against the
     /// layers service. The printed Haste keyword on Chieftain itself is
     /// always wired (consumed by
@@ -103,7 +103,7 @@ public static class GoblinChieftainFactory
             // keyword above). Controller capture is at register time —
             // control-change re-eval is a follow-up (same caveat as Plague
             // Engineer).
-            continuousEffects.Register(new LordStaticEffect(
+            continuousEffects.Register(PtEffects.Lord(
                 source: card,
                 matchingSubtype: CardSubtype.Goblin,
                 power: 1,

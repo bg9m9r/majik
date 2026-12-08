@@ -1,6 +1,7 @@
 using System.Reflection;
 using FluentAssertions;
 using Majik.Core.Cards.Types;
+using Majik.Core.Counters;
 using Majik.Core.Layers;
 using Majik.Core.Players;
 using Majik.Core.Targeting;
@@ -201,6 +202,14 @@ public sealed class CharacteristicSetGuardTests
         { "and", Creatures & ObjectFilter.YouControl, (int)(CharacteristicSet.Types | CharacteristicSet.Controller) },
         { "or", ObjectFilter.Is(CardSubtype.Elf) | ObjectFilter.Is(ManaColor.Red), (int)(CharacteristicSet.Subtypes | CharacteristicSet.Colors) },
         { "not", !ObjectFilter.HasKeyword("Flying"), (int)(CharacteristicSet.Abilities) },
+        { "token", ObjectFilter.Token, (int)(CharacteristicSet.None) },
+        { "tapped", ObjectFilter.Tapped, (int)(CharacteristicSet.None) },
+        { "attacking", ObjectFilter.Attacking, (int)(CharacteristicSet.None) },
+        { "during your turn", ObjectFilter.DuringYourTurn, (int)(CharacteristicSet.None) },
+        { "you own", ObjectFilter.OwnedByYou, (int)(CharacteristicSet.None) },
+        { "counters on the source", ObjectFilter.SourceHasCounters(CounterType.Level, 2, 4), (int)(CharacteristicSet.None) },
+        { "the attached host", ObjectFilter.AttachedHost, (int)(CharacteristicSet.None) },
+        { "shares a creature type with the host", ObjectFilter.SharesCreatureTypeWithAttachedHost, (int)(CharacteristicSet.Subtypes) },
     };
 
     [Theory]
@@ -233,6 +242,7 @@ public sealed class CharacteristicSetGuardTests
     {
         { "the source", Selector.Source, (int)(CharacteristicSet.None) },
         { "what it is attached to", Selector.AttachedTo, (int)(CharacteristicSet.None) },
+        { "what it is attached to, while a creature", Selector.AttachedToMatching(Creatures), (int)(CharacteristicSet.Types) },
         { "a zone", Selector.CardsIn(ZoneType.Battlefield, Creatures), (int)(CharacteristicSet.Types) },
         { "a zone, any card", Selector.CardsIn(ZoneType.Battlefield), (int)(CharacteristicSet.None) },
     };
@@ -246,6 +256,11 @@ public sealed class CharacteristicSetGuardTests
         Read(scope => string.Join(",", selector.Select(scope))).Should().Be(expected, name);
     }
 
+    /// <summary>The probe is not the source, so the filtered source is held to its set apart.</summary>
+    [Fact]
+    public void AFilteredSourceReadsWhatItsFilterReads() =>
+        ((ViewSelector)Selector.SourceMatching(Creatures)).Reads.Should().Be(CharacteristicSet.Types);
+
     public static TheoryData<string, Quantity, int> Quantities()
     {
         var creatures = Quantity.Count(Selector.Permanents(Creatures));
@@ -255,6 +270,8 @@ public sealed class CharacteristicSetGuardTests
             { "a count", creatures, (int)(CharacteristicSet.Types) },
             { "card types among", Quantity.CardTypesAmong(Selector.Permanents(ObjectFilter.Is(CardSubtype.Elf))), (int)(CharacteristicSet.Subtypes | CharacteristicSet.Types) },
             { "your life", Quantity.YourLife, (int)(CharacteristicSet.None) },
+            { "counters on the source", Quantity.CountersOnSource(CounterType.Charge), (int)(CharacteristicSet.None) },
+            { "by counters on the source", Quantity.ByCountersOnSource(CounterType.Level, [(0, 1, 2)]), (int)(CharacteristicSet.None) },
             { "a sum", creatures + Quantity.Count(Selector.Permanents(ObjectFilter.Is(ManaColor.Red))), (int)(CharacteristicSet.Types | CharacteristicSet.Colors) },
             { "a difference", Quantity.YourLife - creatures, (int)(CharacteristicSet.Types) },
             { "negated", -Quantity.Count(Selector.Permanents(ObjectFilter.YouControl)), (int)(CharacteristicSet.Controller) },

@@ -36,6 +36,9 @@ public sealed class BoardState
 
     public ImmutableArray<BoardPlayer> Players { get; }
 
+    /// <summary>CR 102.1 — whose turn it is; null before the first turn.</summary>
+    public PlayerRef? ActivePlayer { get; init; }
+
     /// <summary>The object <paramref name="reference"/> names, or null: an
     /// object that changed zones is a new object (CR 400.7) and is not found
     /// under its old reference.</summary>
@@ -105,6 +108,20 @@ public sealed record BoardObject(
     public ObjectRef? AttachedTo { get; init; }
 
     public bool Tapped { get; init; }
+
+    /// <summary>CR 111.1 — it is a token.</summary>
+    public bool IsToken { get; init; }
+
+    /// <summary>CR 508.1k — it is an attacking creature.</summary>
+    public bool Attacking { get; init; }
+
+    /// <summary>How many counters of <paramref name="kind"/> it has.</summary>
+    public int CountOf(CounterType kind)
+    {
+        foreach (var counter in Counters)
+            if (counter.Kind == kind) return counter.Count;
+        return 0;
+    }
 }
 
 /// <summary>

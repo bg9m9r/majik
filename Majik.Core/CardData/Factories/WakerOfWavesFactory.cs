@@ -22,7 +22,7 @@ namespace Majik.Core.CardData.Factories;
 /// - 7/7 blue Whale with mana cost {5}{U}{U}, MV 7, correct identity /
 ///   owner / controller.
 /// - <b>Static "Creatures your opponents control get -1/-0"</b>: wired via
-///   <see cref="LordStaticEffect"/> with <c>matchingSubtype: null</c>
+///   <see cref="Majik.Core.Effects.PtEffects.Lord"/> with <c>matchingSubtype: null</c>
 ///   (no type restriction), <c>opponentsOnly: true</c>,
 ///   <c>power: -1, toughness: 0</c>. Layer 7c (CR 613.7c — P/T
 ///   modifications). <see cref="ContinuousEffect.IsActive"/> gates on the
@@ -43,7 +43,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="ChannelLandCycleFactory"/>).
 ///
 /// ## Deferred (v1 gaps)
-/// - <b>LTB unregister</b>: the registered <see cref="LordStaticEffect"/>
+/// - <b>LTB unregister</b>: the registered <see cref="Majik.Core.Effects.PtEffects.Lord"/>
 ///   stays on the <see cref="ContinuousEffectsService"/> across zone
 ///   changes; its <see cref="ContinuousEffect.IsActive"/> check
 ///   short-circuits when Waker isn't on the battlefield, so the debuff
@@ -102,7 +102,7 @@ public static class WakerOfWavesFactory
         // subtype (no creature-type restriction) and opponentsOnly:true.
         if (continuousEffects != null)
         {
-            continuousEffects.Register(new LordStaticEffect(
+            continuousEffects.Register(PtEffects.Lord(
                 source: card,
                 matchingSubtype: (CardSubtype?)null,
                 power: -1,

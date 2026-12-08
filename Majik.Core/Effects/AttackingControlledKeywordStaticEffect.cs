@@ -66,7 +66,7 @@ public sealed class AttackingControlledKeywordStaticEffect : StaticAbilityEffect
     /// Sim-only reconstruction bound to the cloned source. The keyword string is
     /// the only configuration; the attacking-membership gate resolves off the
     /// ambient registry inside the clone universe, so no external resolver is
-    /// needed (mirrors <see cref="LordStaticEffect.CloneForSim"/>).
+    /// needed (mirrors <see cref="Majik.Core.Effects.PtEffects.Lord"/>).
     /// </summary>
     internal override ContinuousEffect? CloneForSim(
         Permanent clonedSource,

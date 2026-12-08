@@ -47,7 +47,7 @@ namespace Majik.Core.CardData.Factories;
 /// the battlefield ("target creature" means ANY creature — no opponent
 /// restriction). On resolution it reads the chosen target off
 /// <see cref="TriggeredAbility.ChosenTargets"/> and registers a
-/// <see cref="PumpUntilEndOfTurnEffect"/>(+2, +0) on the target's
+/// <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(+2, +0) on the target's
 /// <see cref="Creature.ActiveEffects"/> (CR 613.1g layer 7c; CR 514.2 —
 /// expires in cleanup) — the same pump primitive used by
 /// <see cref="DistortionStrikeFactory"/> / the pump-template family. CR 608.2b
@@ -128,7 +128,7 @@ public static class TeeteringPeaksFactory
 
                 // CR 613.1g layer 7c — +2/+0; CR 514.2 — until end of turn.
                 target.ActiveEffects.Register(
-                    new PumpUntilEndOfTurnEffect(target, PumpPower, PumpToughness));
+                    PtEffects.PumpUntilEndOfTurn(target, PumpPower, PumpToughness));
             });
 
         etb = new TriggeredAbility(

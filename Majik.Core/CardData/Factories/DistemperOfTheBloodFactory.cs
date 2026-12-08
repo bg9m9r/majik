@@ -28,7 +28,7 @@ namespace Majik.Core.CardData.Factories;
 /// - <see cref="BuildDefinition"/> wires the resolve effect: a 1..1
 ///   "target creature" <see cref="TargetRequest"/>. On resolve
 ///   (CR 608.2b illegal-target guard first):
-///   1. Register a <see cref="PumpUntilEndOfTurnEffect"/>(+2, +2) on the
+///   1. Register a <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(+2, +2) on the
 ///      target's <see cref="Creature.ActiveEffects"/> (CR 613.1g Layer 7c,
 ///      CR 514.2 EOT expiry).
 ///   2. Register a <see cref="GrantKeywordUntilEndOfTurnEffect"/> granting
@@ -73,7 +73,7 @@ public static class DistemperOfTheBloodFactory
     /// <list type="bullet">
     /// <item>If the target is no longer a <see cref="Creature"/> on the
     ///   battlefield, the whole effect no-ops (CR 608.2b).</item>
-    /// <item>Otherwise register a <see cref="PumpUntilEndOfTurnEffect"/>
+    /// <item>Otherwise register a <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>
     ///   (+2, +2) (CR 613.1g) and a
     ///   <see cref="GrantKeywordUntilEndOfTurnEffect"/> granting
     ///   <see cref="GrantedTrample"/> (CR 702.19), both expiring at
@@ -108,7 +108,7 @@ public static class DistemperOfTheBloodFactory
 
         // CR 613.1g — Layer 7c +2/+2 with EOT expiry (CR 514.2).
         target.ActiveEffects.Register(
-            new PumpUntilEndOfTurnEffect(target, PumpAmount, PumpAmount));
+            PtEffects.PumpUntilEndOfTurn(target, PumpAmount, PumpAmount));
 
         // CR 702.19 — Trample. Layer-6 keyword grant with EOT expiry
         // (CR 514.2).

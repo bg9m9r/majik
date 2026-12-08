@@ -8,12 +8,12 @@ namespace Majik.Core.Effects;
 /// removes every <i>creature</i> subtype from a fixed target creature until
 /// the cleanup step (CR 514.2). The subtype-slot sibling of
 /// <see cref="LoseKeywordUntilEndOfTurnEffect"/> (Layer 6) and
-/// <see cref="PumpUntilEndOfTurnEffect"/> (Layer 7c): where those strip a
+/// <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/> (Layer 7c): where those strip a
 /// keyword / shift P/T on a specific creature with end-of-turn expiry, this
 /// one strips the creature-type subtypes.
 ///
 /// Used by Nameless Inversion's "...and loses all creature types until end of
-/// turn" rider — paired with a <see cref="PumpUntilEndOfTurnEffect"/>(+3, -3)
+/// turn" rider — paired with a <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(+3, -3)
 /// on the same target.
 ///
 /// <para>

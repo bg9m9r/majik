@@ -31,13 +31,13 @@ namespace Majik.Core.CardData.Factories;
 ///   does not yet express the static boost / equip / graveyard-return shapes,
 ///   so those are layered on here.
 /// - <b>Static "equipped creature gets +1/+2"</b> — registered via
-///   <see cref="AttachedBoostEffect"/> at Layer 7c (P/T modification, CR 613
+///   <see cref="Majik.Core.Effects.PtEffects.AttachedBoost"/> at Layer 7c (P/T modification, CR 613
 ///   Layer 7c). The effect reads <see cref="Permanent.AttachedTo"/>
 ///   dynamically, so re-equipping transfers the boost without re-registration.
 ///   Identical shape to <see cref="BonesplitterFactory"/> /
 ///   <see cref="SwordOfFireAndIceFactory"/>, differing only in magnitude
 ///   (+1/+2). Gated on the Sword being on the battlefield AND attached
-///   (<see cref="AttachedBoostEffect.IsActive"/>).
+///   (<see cref="Majik.Core.Effects.PtEffects.AttachedBoost"/>).
 /// - <b>Equip {2}</b> — activated ability (CR 702.6) via the
 ///   <see cref="EquipActivatedAbility"/> primitive. Sorcery-speed gate
 ///   (CR 117.1a / 307.5), "creature you control" target gathering
@@ -147,7 +147,7 @@ public static class SwordOfTheMeekFactory
         if (continuousEffects != null)
         {
             continuousEffects.Register(
-                new AttachedBoostEffect(card, power: 1, toughness: 2));
+                PtEffects.AttachedBoost(card, power: 1, toughness: 2));
         }
 
         // --------------------------------------------------------------

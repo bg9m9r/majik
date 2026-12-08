@@ -27,7 +27,7 @@ namespace Majik.Core.CardData.Factories;
 /// path because the JSON <c>EffectDefinition</c> set has no "becomes a
 /// creature until end of turn" (animate) effect — the animate ability is
 /// modelled via the shared <see cref="ManlandCycleAnimateEffect"/> /
-/// <see cref="ManlandCycleBecomesPTEffect"/> continuous-effect primitives,
+/// <see cref="Majik.Core.Effects.PtEffects.AnimatedBasePt"/> continuous-effect primitives,
 /// matching the rest of the manland cycle.
 ///
 /// ## Implemented (v1)
@@ -54,7 +54,7 @@ namespace Majik.Core.CardData.Factories;
 ///       <see cref="CardSubtype.Giant"/> subtype, and grants the Ward
 ///       keyword marker (CR 702.21). The printed Land type is left intact
 ///       ("It's still a land", CR 613.1c).
-///     - Layer 7b (<see cref="ManlandCycleBecomesPTEffect"/>) — set-base
+///     - Layer 7b (<see cref="Majik.Core.Effects.PtEffects.AnimatedBasePt"/>) — set-base
 ///       P/T 7/7 (CR 613.7b).
 ///   Both effects carry <see cref="ContinuousEffect.ExpiresAtEndOfTurn"/>
 ///   = true so <see cref="ContinuousEffectsService.ExpireEndOfTurn"/>
@@ -78,7 +78,7 @@ namespace Majik.Core.CardData.Factories;
 ///   a <see cref="CreatureCharacteristics"/> row when Layer 4 grants
 ///   <see cref="CardType.Creature"/>, the 7/7 doesn't surface for combat
 ///   resolution. The P/T is recorded for inspection via
-///   <see cref="ManlandCycleBecomesPTEffect"/>.
+///   <see cref="Majik.Core.Effects.PtEffects.AnimatedBasePt"/>.
 /// </summary>
 [CardName("Hall of Storm Giants")]
 public static class HallOfStormGiantsFactory
@@ -169,7 +169,7 @@ public static class HallOfStormGiantsFactory
                     extraTypes: null));
 
                 // Layer 7b — set base P/T 7/7.
-                effectsInPlay.Register(new ManlandCycleBecomesPTEffect(land, 7, 7));
+                effectsInPlay.Register(PtEffects.AnimatedBasePt(land, 7, 7));
             });
 
         land.AddAbility(new ActivatedAbility(

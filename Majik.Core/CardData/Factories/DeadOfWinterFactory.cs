@@ -38,7 +38,7 @@ namespace Majik.Core.CardData.Factories;
 ///    <see cref="Permanent.HasEffectiveSupertype"/>. Still symmetric across all
 ///    players' battlefields (CR 109.5).
 ///
-/// On resolve, register a <see cref="PumpUntilEndOfTurnEffect"/>(c, -X, -X) per
+/// On resolve, register a <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(c, -X, -X) per
 /// nonsnow <see cref="Creature"/> on every supplied player's battlefield against
 /// the engine's per-creature continuous-effects service
 /// (<see cref="Card.ActiveEffects"/>). Layer 7c modify with EOT expiry
@@ -99,7 +99,7 @@ public static class DeadOfWinterFactory
     /// <summary>
     /// Build Dead of Winter's resolve effect — compute X (snow permanents the
     /// caster controls) then register a
-    /// <see cref="PumpUntilEndOfTurnEffect"/>(c, -X, -X) per <b>nonsnow</b>
+    /// <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(c, -X, -X) per <b>nonsnow</b>
     /// creature on every supplied player's battlefield (CR 109.5 — symmetric
     /// sweep; CR 205.4 — "nonsnow" restriction). EOT cleanup is handled by the
     /// shared layer-system expiry (CR 514.2). Same shape every -N/-N sweep uses
@@ -144,7 +144,7 @@ public static class DeadOfWinterFactory
                             if (c.ActiveEffects != null)
                             {
                                 c.ActiveEffects.Register(
-                                    new PumpUntilEndOfTurnEffect(c, -x, -x));
+                                    PtEffects.PumpUntilEndOfTurn(c, -x, -x));
                             }
                         }
                     }

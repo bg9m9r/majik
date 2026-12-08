@@ -47,7 +47,7 @@ namespace Majik.Core.CardData.Factories;
 ///     - Layer 5 (<see cref="SetColorsEffect"/>) — sets the body's colour to
 ///       red (CR 613.1e). Koth's red animate body unlike the manland cycle,
 ///       which still has no colour layer.
-///     - Layer 7b (<see cref="ManlandCycleBecomesPTEffect"/>) — set-base P/T
+///     - Layer 7b (<see cref="Majik.Core.Effects.PtEffects.AnimatedBasePt"/>) — set-base P/T
 ///       4/4 (CR 613.7b). Surfaces through
 ///       <see cref="ContinuousEffectsService.Compute(Permanent)"/>'s creature-
 ///       row upgrade driven by the Layer-4 Creature grant.
@@ -177,7 +177,7 @@ public static class KothOfTheHammerFactory
                             colors: new[] { ManaColor.Red }));
 
                         // Layer 7b — set base P/T to 4/4 (CR 613.7b).
-                        continuousEffectsInPlay.Register(new ManlandCycleBecomesPTEffect(
+                        continuousEffectsInPlay.Register(PtEffects.AnimatedBasePt(
                             mountain, AnimatedPower, AnimatedToughness));
                     }
 

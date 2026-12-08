@@ -44,7 +44,7 @@ namespace Majik.Core.CardData.Factories;
 ///   creature on the battlefield, CR 608.2b), two end-of-turn-scoped
 ///   continuous effects are registered on the target's
 ///   <see cref="Creature.ActiveEffects"/> (CR 514.2 — both expire at cleanup):
-///     1. <see cref="PumpUntilEndOfTurnEffect"/>(+3, -3) — Layer 7c (same
+///     1. <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(+3, -3) — Layer 7c (same
 ///        pattern as <see cref="DisfigureFactory"/> / <see cref="DismemberFactory"/>).
 ///     2. <see cref="LoseAllCreatureTypesUntilEndOfTurnEffect"/> — Layer 4,
 ///        strips every creature subtype.
@@ -108,7 +108,7 @@ public static class NamelessInversionFactory
     ///
     /// On resolve: validates the target is still a <see cref="Creature"/> on
     /// the Battlefield (CR 608.2b — illegal target → no-op). When valid,
-    /// registers a <see cref="PumpUntilEndOfTurnEffect"/>(+3, -3) and a
+    /// registers a <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(+3, -3) and a
     /// <see cref="LoseAllCreatureTypesUntilEndOfTurnEffect"/> on the target's
     /// <see cref="Creature.ActiveEffects"/> (CR 514.2 — both expire at EOT).
     /// </summary>
@@ -144,7 +144,7 @@ public static class NamelessInversionFactory
         // registration is a no-op — same guard as DisfigureFactory.
         if (target.ActiveEffects == null) return;
         target.ActiveEffects.Register(
-            new PumpUntilEndOfTurnEffect(target, PowerDelta, ToughnessDelta));
+            PtEffects.PumpUntilEndOfTurn(target, PowerDelta, ToughnessDelta));
         target.ActiveEffects.Register(
             new LoseAllCreatureTypesUntilEndOfTurnEffect(target));
     }

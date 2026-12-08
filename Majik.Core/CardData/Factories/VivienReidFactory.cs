@@ -71,7 +71,7 @@ namespace Majik.Core.CardData.Factories;
 ///   indestructible to creatures you control" continuous static is structural
 ///   (the emblem exists in the command zone); the live layer-system anthem is
 ///   not auto-registered (same posture as the Kaito / Liliana / Wrenn
-///   emblems). <see cref="LordStaticEffect"/> exists for a battlefield-source
+///   emblems). <see cref="Majik.Core.Effects.PtEffects.Lord"/> exists for a battlefield-source
 ///   team buff, but it gates on its source being a battlefield permanent
 ///   (<c>IsActive() => Source.Zone == Battlefield</c>); an emblem lives in the
 ///   command zone, so an emblem-sourced static needs a separate command-zone

@@ -479,44 +479,24 @@ public sealed class PriorityLoop
         switch (action)
         {
             case PriorityAction.PlayLand land:
-                if (_activePlayer == null)
-                    throw new InvalidOperationException(
-                        "PriorityLoop received PlayLand before RunUntilRoundEndsAsync set an active player.");
                 {
-                    var phase = _phaseAccessor() ?? StepStateType.PreCombatMain;
-                    if (!_landDropTracker.CanPlayLand(
-                        actor, _activePlayer, phase, _stack.IsEmpty, out var reason))
-                    {
-                        // CR 305.2 — illegal land proposal. Mirror the
-                        // cast/activate paths' swallow-and-log posture so
-                        // a misbehaving agent (or an over-eager bot that
-                        // doesn't pre-check the per-turn cap) can't crash
-                        // the whole turn. The land stays in hand;
-                        // HeuristicBotAgent's per-turn failed-proposal
-                        // memo will skip it on the next priority opportunity.
-                        System.Console.Error.WriteLine(
-                            $"PriorityLoop: rejected PlayLand({land.Land.Name}) by {actor.Name}: {reason}");
-                        return false;
-                    }
-                    // #4156 — a land the engine does not implement is not
-                    // played (CR 305.1); a modal double-faced card is judged
-                    // by the land face it plays (CR 712.3).
-                    if (!Majik.Core.CardData.CardImplementation.IsLandPlayable(land.Land, out var notPlayable))
+                    // CR 116.2a / 305 — judged before anything moves, whoever
+                    // proposed it (#4867). A refused play is swallowed and
+                    // logged as a refused cast or activation is, so a
+                    // misbehaving agent can't crash the turn.
+                    if (LandPlay.WhyNot(land.Land, ctx) is { } refused)
                     {
                         System.Console.Error.WriteLine(
-                            $"PriorityLoop: rejected PlayLand({land.Land.Name}) by {actor.Name}: {notPlayable}");
+                            $"PriorityLoop: rejected PlayLand({land.Land.Name}) by {actor.Name}: {refused}");
                         return false;
                     }
-                    // PLAN 08 — play the land on the async zone-move path so a
-                    // prompting ETB replacement on the land (shock-land "pay 2
-                    // life") awaits the actor's agent off the resolution context
-                    // instead of bridging sync-over-async on the priority thread.
-                    var landCtx = ResolutionContext.For(
-                        actor, ResolveAgentForController(actor), ctx, chosenTargets: null, ct);
-                    await _zoneService.MoveCardToAsync(
-                        land.Land, ZoneType.Battlefield, landCtx, controller: actor)
+                    // PLAN 08 — an entry replacement on the land (shock-land
+                    // "pay 2 life") asks the actor's agent off the resolution
+                    // context.
+                    await LandPlay.CommitAsync(
+                        land.Land, actor, _zoneService, _landDropTracker,
+                        ResolutionContext.For(actor, ResolveAgentForController(actor), ctx, chosenTargets: null, ct))
                         .ConfigureAwait(false);
-                    _landDropTracker.RecordLandPlayed(actor);
                 }
                 break;
             case PriorityAction.CastSpell cast:

@@ -3,7 +3,9 @@ using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Counters;
 using Majik.Core.Effects;
+using Majik.Core.Layers;
 using Majik.Core.Players;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -23,7 +25,7 @@ namespace Majik.Core.CardData.Factories;
 /// mirrors <see cref="PatchworkBannerFactory"/> / <see cref="AdaptiveAutomatonFactory"/>;
 /// the "enters with N counters" half mirrors <see cref="EverflowingChaliceFactory"/>
 /// (a dynamic-count <see cref="EntersWithCountersReplacement"/>); the
-/// counter-scaling anthem is a dynamic-boost <see cref="LordStaticEffect"/>.
+/// counter-scaling anthem is a dynamic-boost <see cref="Majik.Core.Effects.PtEffects.Lord"/>.
 ///
 /// ## Composition
 /// - Base shape (name, Artifact type, {5} cost) is materialised from the
@@ -55,7 +57,7 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// ## "Creatures you control of the chosen type get +1/+1 for each fellowship
 /// counter on this artifact." (CR 613.7c)
-/// Wired via the dynamic-boost <see cref="LordStaticEffect"/> constructor with
+/// Wired via the dynamic-boost <see cref="Majik.Core.Effects.PtEffects.Lord"/> constructor with
 /// <c>powerFn</c> / <c>toughnessFn</c> = the Banner's live fellowship-counter
 /// count. Default controller filter (own creatures only) and
 /// <c>includeSelf: true</c> faithfully models the printed "Creatures" (not
@@ -108,11 +110,11 @@ public static class BannerOfKinshipFactory
         ctx.WhileOnBattlefield(card, () =>
         {
             if (choice.Subtype is not { } chosen) return () => { };
-            var lord = new LordStaticEffect(
+            var lord = PtEffects.Lord(
                 source: card,
                 matchingSubtype: chosen,
-                powerFn: () => card.Counters.Count(CounterType.Fellowship),
-                toughnessFn: () => card.Counters.Count(CounterType.Fellowship),
+                power: Quantity.CountersOnSource(CounterType.Fellowship),
+                toughness: Quantity.CountersOnSource(CounterType.Fellowship),
                 includeSelf: true);
             s.Effects.Register(lord);
             return () => s.Effects.Unregister(lord);
@@ -127,7 +129,7 @@ public static class BannerOfKinshipFactory
     /// supplied, the CR 614.1d "enters with a fellowship counter for each
     /// creature you control of the chosen type" replacement is registered. When
     /// <paramref name="continuousEffects"/> is supplied, the per-counter +1/+1
-    /// chosen-type <see cref="LordStaticEffect"/> is registered against the
+    /// chosen-type <see cref="Majik.Core.Effects.PtEffects.Lord"/> is registered against the
     /// layers service.
     /// </summary>
     /// <param name="owner">Card owner / initial controller.</param>
@@ -135,7 +137,7 @@ public static class BannerOfKinshipFactory
     /// fellowship-counter load against. May be null — the Banner then enters
     /// with no counters.</param>
     /// <param name="continuousEffects">Layers service to register the
-    /// per-counter +1/+1 chosen-type <see cref="LordStaticEffect"/> against. May
+    /// per-counter +1/+1 chosen-type <see cref="Majik.Core.Effects.PtEffects.Lord"/> against. May
     /// be null — no live anthem.</param>
     /// <param name="typeChooser">Resolves the chosen creature subtype at
     /// as-enters time, called with Banner of Kinship's controller. May be null —
@@ -179,11 +181,11 @@ public static class BannerOfKinshipFactory
         // so the buff tracks the count live). Default controller filter (own
         // creatures only); includeSelf: true models the printed "Creatures"
         // (moot — an Artifact never matches a creature-type filter).
-        continuousEffects?.Register(new LordStaticEffect(
+        continuousEffects?.Register(PtEffects.Lord(
             source: card,
             matchingSubtype: chosen,
-            powerFn: () => card.Counters.Count(CounterType.Fellowship),
-            toughnessFn: () => card.Counters.Count(CounterType.Fellowship),
+            power: Quantity.CountersOnSource(CounterType.Fellowship),
+            toughness: Quantity.CountersOnSource(CounterType.Fellowship),
             includeSelf: true));
 
         return card;

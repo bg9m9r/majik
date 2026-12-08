@@ -32,7 +32,7 @@ namespace Majik.Core.CardData.Factories;
 /// abilities (one per colour, CR 605.1), and a {2}{B}{G} animate-until-EOT
 /// <see cref="ActivatedAbility"/> whose resolution registers a
 /// <see cref="ManlandCycleAnimateEffect"/> (Layer 4 — add Creature + Horror
-/// subtype; no granted keywords) and a <see cref="ManlandCycleBecomesPTEffect"/>
+/// subtype; no granted keywords) and a <see cref="Majik.Core.Effects.PtEffects.AnimatedBasePt"/>
 /// (Layer 7b — set base P/T 4/4), both flagged
 /// <see cref="ContinuousEffect.ExpiresAtEndOfTurn"/> so
 /// <see cref="ContinuousEffectsService.ExpireEndOfTurn"/> (CR 514.2 cleanup
@@ -166,7 +166,7 @@ public static class RestlessCottageFactory
                     extraTypes: null));
 
                 // Layer 7b — set base P/T 4/4.
-                effectsInPlay.Register(new ManlandCycleBecomesPTEffect(
+                effectsInPlay.Register(PtEffects.AnimatedBasePt(
                     land, AnimatedPower, AnimatedToughness));
             });
 

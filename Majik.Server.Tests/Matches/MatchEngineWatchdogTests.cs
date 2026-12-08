@@ -1,21 +1,38 @@
 using FluentAssertions;
 using Majik.Server.Matches;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Time.Testing;
 using Xunit;
 
 namespace Majik.Server.Tests.Matches;
 
+/// <summary>
+/// The watchdog on a clock the test moves (#4269, #5136): nothing here waits
+/// for time to pass or asserts how long something took.
+/// </summary>
 public class MatchEngineWatchdogTests
 {
-    // Waits for something that WILL happen: generous so a loaded CI runner
-    // never fails them (#3581); they finish as soon as it happens.
-    private static readonly TimeSpan PositiveWait = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(90);
+    private static readonly TimeSpan AlmostTimeout = Timeout - TimeSpan.FromTicks(1);
 
-    private static async Task EventuallyAsync(Func<bool> condition)
+    // Only a hang reaches this: no assertion here is about how long it takes.
+    private static readonly TimeSpan Hang = TimeSpan.FromMinutes(5);
+
+    private readonly FakeTimeProvider _time = new();
+    private readonly CaptureLogger<MatchEngineWatchdog> _logger = new();
+    private readonly List<Task> _timers = new();
+    private readonly MatchEngineWatchdog _watchdog;
+    private readonly Guid _matchId = Guid.NewGuid();
+    private int _firings;
+
+    public MatchEngineWatchdogTests()
     {
-        var deadline = DateTime.UtcNow + PositiveWait;
-        while (!condition() && DateTime.UtcNow < deadline) await Task.Delay(10);
+        _watchdog = new MatchEngineWatchdog(_logger, Timeout, _time)
+        {
+            TimerStartedForTest = run => { lock (_timers) _timers.Add(run); },
+        };
     }
+
     /// <summary>Captures logged entries so a test can assert a faulted
     /// onWedged callback was observed + structured-logged rather than
     /// escaping as an UnobservedTaskException.</summary>
@@ -37,215 +54,151 @@ public class MatchEngineWatchdogTests
         }
     }
 
-    private static MatchEngineWatchdog NewWatchdog(
-        TimeSpan timeout, ILogger<MatchEngineWatchdog>? logger = null) =>
-        new(logger ?? new CaptureLogger<MatchEngineWatchdog>(), timeout);
+    private void Arm() => _watchdog.Arm(_matchId, () =>
+    {
+        Interlocked.Increment(ref _firings);
+        return Task.CompletedTask;
+    });
+
+    /// <summary>Move the clock past every timeout, let every timer finish, and
+    /// say how often the watchdog fired.</summary>
+    private async Task<int> FiringsOnceAllIsQuiet()
+    {
+        _time.Advance(Timeout * 2);
+        Task[] timers;
+        lock (_timers) timers = _timers.ToArray();
+        await Task.WhenAll(timers).WaitAsync(Hang);
+        return Volatile.Read(ref _firings);
+    }
 
     [Fact]
     public async Task Arm_NeverBumped_FiresOnce()
     {
-        var fired = new TaskCompletionSource<bool>();
-        var calls = 0;
-        var watchdog = NewWatchdog(TimeSpan.FromMilliseconds(80));
-        var matchId = Guid.NewGuid();
+        Arm();
 
-        watchdog.Arm(matchId, () =>
-        {
-            Interlocked.Increment(ref calls);
-            fired.TrySetResult(true);
-            return Task.CompletedTask;
-        });
-
-        (await fired.Task.WaitAsync(PositiveWait)).Should().BeTrue();
-        // Give any (erroneous) second timer a chance to fire.
-        await Task.Delay(150);
-        calls.Should().Be(1);
+        (await FiringsOnceAllIsQuiet()).Should().Be(1);
     }
 
     [Fact]
     public async Task Arm_RepeatedBumpThenStop_FiresOnceAfterFinalBump()
     {
-        var fired = new TaskCompletionSource<bool>();
-        var calls = 0;
-        // A timeout far longer than the 40 ms between bumps, so a slow runner
-        // cannot let it lapse between two bumps (#3581).
-        var watchdog = NewWatchdog(TimeSpan.FromSeconds(1));
-        var matchId = Guid.NewGuid();
-
-        watchdog.Arm(matchId, () =>
-        {
-            Interlocked.Increment(ref calls);
-            fired.TrySetResult(true);
-            return Task.CompletedTask;
-        });
-
-        // Bump faster than the timeout several times → must not fire yet.
+        Arm();
         for (var i = 0; i < 5; i++)
         {
-            await Task.Delay(40);
-            watchdog.Bump(matchId);
+            _time.Advance(AlmostTimeout);
+            _watchdog.Bump(_matchId);
         }
-        calls.Should().Be(0, "repeated bumps faster than the timeout keep resetting the timer");
+        _time.Advance(AlmostTimeout);
+        _timers[^1].IsCompleted.Should().BeFalse("each bump starts the timeout again");
+        _firings.Should().Be(0);
 
-        // Stop bumping → fires once after the final bump + timeout.
-        (await fired.Task.WaitAsync(PositiveWait)).Should().BeTrue();
-        await Task.Delay(150);
-        calls.Should().Be(1);
+        (await FiringsOnceAllIsQuiet()).Should().Be(1);
     }
 
     [Fact]
     public async Task Cancel_BeforeElapse_NeverFires()
     {
-        var fired = new TaskCompletionSource<bool>();
-        var watchdog = NewWatchdog(TimeSpan.FromMilliseconds(150));
-        var matchId = Guid.NewGuid();
+        Arm();
+        _time.Advance(AlmostTimeout);
+        _watchdog.Cancel(_matchId);
 
-        watchdog.Arm(matchId, () => { fired.TrySetResult(true); return Task.CompletedTask; });
-        watchdog.Cancel(matchId);
-
-        await Task.Delay(350);
-        fired.Task.IsCompleted.Should().BeFalse("a cancelled watchdog must never fire");
+        (await FiringsOnceAllIsQuiet()).Should().Be(0, "a cancelled watchdog must never fire");
     }
 
     [Fact]
     public void BumpAndCancel_OnUnarmedMatch_AreNoOp()
     {
-        var watchdog = NewWatchdog(TimeSpan.FromMilliseconds(100));
-        var matchId = Guid.NewGuid();
-
-        var bump = () => watchdog.Bump(matchId);
-        var cancel = () => watchdog.Cancel(matchId);
+        var bump = () => _watchdog.Bump(_matchId);
+        var cancel = () => _watchdog.Cancel(_matchId);
 
         bump.Should().NotThrow();
         cancel.Should().NotThrow();
+        _timers.Should().BeEmpty();
     }
 
     [Fact]
     public async Task Arm_CallbackThrows_IsObservedAndLoggedAtError()
     {
-        var logger = new CaptureLogger<MatchEngineWatchdog>();
-        var threw = new TaskCompletionSource<bool>();
-        var watchdog = NewWatchdog(TimeSpan.FromMilliseconds(50), logger);
+        _watchdog.Arm(_matchId, () => throw new InvalidOperationException("boom in watchdog callback"));
 
-        watchdog.Arm(Guid.NewGuid(), () =>
-        {
-            threw.TrySetResult(true);
-            throw new InvalidOperationException("boom in watchdog callback");
-        });
+        await FiringsOnceAllIsQuiet();
 
-        await threw.Task.WaitAsync(PositiveWait);
-        // The catch/log continuation runs after the throw; wait for it.
-        await EventuallyAsync(() => { lock (logger.Entries) return logger.Entries.Any(e => e.Level == LogLevel.Error && e.Ex is InvalidOperationException); });
-
-        logger.Entries.Should().Contain(e =>
+        _logger.Entries.Should().Contain(e =>
             e.Level == LogLevel.Error && e.Ex is InvalidOperationException,
             "a faulted onWedged callback must be observed + logged at Error");
     }
 
-    // -----------------------------------------------------------------------
-    // Regression: the Cancel-disposes-cts-before-Task.Run-reads-cts.Token race.
-    //
-    // Bump does Cancel(=Cts.Cancel()+Cts.Dispose()) then Start(=new cts +
-    // Task.Run(() => Task.Delay(_noProgress, cts.Token))). On every engine
-    // event during autonomous progression Bump is called, so two Bumps can
-    // interleave: Bump A schedules its Task.Run but hasn't yet evaluated
-    // cts_A.Token when Bump B's Cancel disposes cts_A. Bump A's task then
-    // reads cts_A.Token → ObjectDisposedException, which in prod stormed
-    // hundreds of times/sec and broke the safety net. The watchdog must never
-    // log an ObjectDisposedException under heavy Bump churn — the disposed cts
-    // just means a newer timer is already armed, so the racing task is a no-op.
-    // -----------------------------------------------------------------------
-
     [Fact]
-    public async Task Bump_HammeredConcurrently_NeverLogsObjectDisposedException()
+    public async Task ATimerThatFiresWhileABumpReplacesIt_IsNotArmedAgain()
     {
-        var logger = new CaptureLogger<MatchEngineWatchdog>();
-        // Tiny timeout so some timers actually elapse during the churn, widening
-        // the window where a racing Task.Run reads a just-disposed cts.Token.
-        var watchdog = NewWatchdog(TimeSpan.FromMilliseconds(1), logger);
-        var matchId = Guid.NewGuid();
-
-        watchdog.Arm(matchId, () => Task.CompletedTask);
-
-        // Hammer Bump from multiple threads to force the
-        // Cancel-disposes-cts-before-Task.Run-reads-Token interleaving.
-        const int threads = 8;
-        const int iterations = 4000;
-        var tasks = Enumerable.Range(0, threads).Select(_ => Task.Run(() =>
+        // #4269 — Bump reads the armed timer, that timer fires, and only then
+        // does Bump replace it: it must find the match no longer armed.
+        var fired = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _watchdog.Arm(_matchId, () =>
         {
-            for (var i = 0; i < iterations; i++)
-                watchdog.Bump(matchId);
-        })).ToArray();
-
-        await Task.WhenAll(tasks);
-        // Let any in-flight racing Task.Run bodies run their (faulting) Token read.
-        await Task.Delay(200);
-
-        watchdog.Cancel(matchId);
-
-        logger.Entries.Should().NotContain(e =>
-            e.Ex is ObjectDisposedException,
-            "a racing Bump that disposed the cts must not surface as a logged "
-            + "ObjectDisposedException — a newer timer is already armed");
-    }
-
-    [Fact]
-    public async Task Bump_RapidlyThenLeftAlone_FiresExactlyOnce()
-    {
-        var calls = 0;
-        var fired = new TaskCompletionSource<bool>();
-        // Mirrors the real call shape: the autonomous game-loop Bumps a single
-        // match sequentially on every engine event, far faster than the
-        // no-progress window. While Bumps keep coming nothing fires; once the
-        // loop stops, exactly one onWedged firing. Timeout sits comfortably
-        // above the (single-threaded) churn duration.
-        var watchdog = NewWatchdog(TimeSpan.FromMilliseconds(250));
-        var matchId = Guid.NewGuid();
-
-        watchdog.Arm(matchId, () =>
-        {
-            Interlocked.Increment(ref calls);
-            fired.TrySetResult(true);
+            Interlocked.Increment(ref _firings);
+            fired.TrySetResult();
             return Task.CompletedTask;
         });
+        _watchdog.BumpReadTheTimerForTest = () =>
+        {
+            _time.Advance(Timeout);
+            fired.Task.Wait(Hang);
+        };
 
-        // Tight single-threaded Bump loop — this is the production call shape,
-        // and also forces the Cancel-dispose/Start-rearm churn whose token-read
-        // race the fix closes.
-        for (var i = 0; i < 20_000; i++)
-            watchdog.Bump(matchId);
-        calls.Should().Be(0, "continuous bumps faster than the timeout keep resetting the timer");
+        _watchdog.Bump(_matchId);
 
-        // Left alone past the timeout → exactly one onWedged firing.
-        (await fired.Task.WaitAsync(PositiveWait)).Should().BeTrue();
-        await Task.Delay(250);
-        calls.Should().Be(1, "after the bumps stop the timer must fire exactly once");
+        (await FiringsOnceAllIsQuiet()).Should().Be(1, "the callback is invoked exactly once");
     }
+
+    [Fact]
+    public async Task ACancelWhileABumpReplacesTheTimer_LeavesTheMatchUnarmed()
+    {
+        Arm();
+        _watchdog.BumpReadTheTimerForTest = () => _watchdog.Cancel(_matchId);
+
+        _watchdog.Bump(_matchId);
+
+        (await FiringsOnceAllIsQuiet()).Should().Be(0, "a Bump must not arm a cancelled match again");
+    }
+
     [Fact]
     public async Task ATimerReplacedByABump_AsItsDelayEnds_DoesNotFire()
     {
-        // A timer whose delay has just ended races the Bump that replaces it.
-        // Only the armed timer may fire: firings never outnumber the times the
-        // watchdog was left alone (after the first firing the match is no
-        // longer armed, so later Bumps are no-ops and nothing fires again).
-        // A 1 ms timeout with continuous Bumps makes the race frequent (#3581).
-        var watchdog = NewWatchdog(TimeSpan.FromMilliseconds(1));
-        var firings = new List<int>();
-        for (var round = 0; round < 6; round++)
+        // The timeouts end while other threads bump (#3581, #4269). Only the
+        // armed timer may fire, and after it has the match is no longer armed:
+        // one firing per Arm, whichever way the threads meet.
+        for (var round = 0; round < 200; round++)
         {
-            var calls = 0;
-            var matchId = Guid.NewGuid();
-            watchdog.Arm(matchId, () => { Interlocked.Increment(ref calls); return Task.CompletedTask; });
+            Interlocked.Exchange(ref _firings, 0);
+            Arm();
 
-            var sw = System.Diagnostics.Stopwatch.StartNew();
-            while (sw.ElapsedMilliseconds < 250)
-                watchdog.Bump(matchId);
-            await Task.Delay(200);
-            watchdog.Cancel(matchId);
-            firings.Add(Volatile.Read(ref calls));
+            await Task.WhenAll(
+                Task.Run(() => { for (var i = 0; i < 100; i++) _watchdog.Bump(_matchId); }),
+                Task.Run(() => { for (var i = 0; i < 100; i++) _watchdog.Bump(_matchId); }),
+                Task.Run(() => { for (var i = 0; i < 10; i++) _time.Advance(Timeout); }));
+
+            (await FiringsOnceAllIsQuiet()).Should().Be(1, "round {0}", round);
         }
+    }
 
-        firings.Should().OnlyContain(n => n <= 1,
-            "a timer that a Bump replaced must not fire; only the armed one can, once");
+    /// <summary>
+    /// The Cancel-disposes-cts-before-the-timer-reads-its-token race: Bumps on
+    /// every engine event can interleave, and a disposed cts only means a newer
+    /// timer is already armed. In production it stormed the error log.
+    /// </summary>
+    [Fact]
+    public async Task Bump_HammeredConcurrently_LogsNothing_AndFiresOnce()
+    {
+        Arm();
+
+        await Task.WhenAll(Enumerable.Range(0, 8).Select(_ => Task.Run(() =>
+        {
+            for (var i = 0; i < 4000; i++) _watchdog.Bump(_matchId);
+        })));
+
+        _firings.Should().Be(0, "no time has passed");
+        (await FiringsOnceAllIsQuiet()).Should().Be(1, "one timer is armed after the bumps");
+        _logger.Entries.Should().BeEmpty();
     }
 }

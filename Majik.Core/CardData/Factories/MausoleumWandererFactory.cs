@@ -34,7 +34,7 @@ namespace Majik.Core.CardData.Factories;
 ///   card is a Creature with the Spirit subtype, is NOT Mausoleum Wanderer
 ///   itself ("another"), and its controller matches Mausoleum Wanderer's
 ///   controller (CR 109.5). On resolution registers a
-///   <see cref="PumpUntilEndOfTurnEffect"/> for +1/+1 EOT against the
+///   <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/> for +1/+1 EOT against the
 ///   supplied <see cref="ContinuousEffectsService"/> (CR 613.1f, Layer 7c).
 ///   When effects is null the pump is a no-op (shape-only path).
 /// - <b>Sac-self → counter-unless-pay-X activated ability</b> (CR 113.3b /
@@ -117,7 +117,7 @@ public static class MausoleumWandererFactory
     /// lands the pump on the stack automatically. May be null — the
     /// trigger is still attached to the card shape.</param>
     /// <param name="continuousEffects">Layers service — required for the
-    /// +1/+1 EOT pump (<see cref="PumpUntilEndOfTurnEffect"/>). May be
+    /// +1/+1 EOT pump (<see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>). May be
     /// null — the trigger fires but the pump is a no-op.</param>
     public static Creature Create(
         Player owner,
@@ -187,7 +187,7 @@ public static class MausoleumWandererFactory
             {
                 if (card.ActiveEffects == null) return;
                 card.ActiveEffects.Register(
-                    new PumpUntilEndOfTurnEffect(card, 1, 1));
+                    PtEffects.PumpUntilEndOfTurn(card, 1, 1));
             });
 
         var pumpTrigger = new TriggeredAbility(

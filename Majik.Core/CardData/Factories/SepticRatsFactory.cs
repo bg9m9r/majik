@@ -48,7 +48,7 @@ namespace Majik.Core.CardData.Factories;
 ///   player is the firing's (<see cref="TriggeredAbility.DefendingPlayer"/>,
 ///   CR 508.5, 802.2a). On resolution (with the intervening-if still met)
 ///   this creature gets +1/+1 until end of turn via a
-///   <see cref="PumpUntilEndOfTurnEffect"/> (Layer 7c, CR 613.7c / CR 514.2
+///   <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/> (Layer 7c, CR 613.7c / CR 514.2
 ///   end-of-turn expiry) registered against the supplied
 ///   <see cref="ContinuousEffectsService"/>.
 ///
@@ -148,7 +148,7 @@ public static class SepticRatsFactory
                 if (!DefendingPlayerPoisoned(rc.DefendingPlayer)) return;
 
                 // CR 613.7c — +1/+1 with CR 514.2 end-of-turn expiry.
-                effectsInPlay.Register(new PumpUntilEndOfTurnEffect(
+                effectsInPlay.Register(PtEffects.PumpUntilEndOfTurn(
                     card, PumpPower, PumpToughness));
             });
 

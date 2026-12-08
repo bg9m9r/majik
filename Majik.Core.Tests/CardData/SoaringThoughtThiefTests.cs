@@ -24,7 +24,7 @@ namespace Majik.Core.Tests.CardData;
 /// - NamedCardFactory dispatch.
 /// - Flying keyword marker on self.
 /// - Lord rider: "Other Rogues you control have flying" via
-///   <see cref="LordStaticEffect"/> — keyword-only grant, includeSelf:false,
+///   <see cref="Majik.Core.Effects.PtEffects.Lord"/> — keyword-only grant, includeSelf:false,
 ///   controller-scoped.
 /// - Attack-with-Rogues trigger condition:
 ///     * Fires on AttackersDeclaredEvent when controller is the attacker

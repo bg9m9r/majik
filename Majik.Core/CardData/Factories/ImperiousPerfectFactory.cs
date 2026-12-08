@@ -33,7 +33,7 @@ namespace Majik.Core.CardData.Factories;
 /// ## Implemented (v1)
 ///
 /// ### "Other Elves you control get +1/+1." (CR 613.7c — Layer 7c P/T)
-/// Wired via <see cref="LordStaticEffect"/> with
+/// Wired via <see cref="Majik.Core.Effects.PtEffects.Lord"/> with
 /// <c>matchingSubtype: Elf, power: 1, toughness: 1, includeSelf: false,
 /// opponentsOnly: false, allPlayers: false</c> — controller-scoped (opponents'
 /// Elves are unaffected per CR 109.5) and <c>includeSelf: false</c> honours the
@@ -68,7 +68,7 @@ namespace Majik.Core.CardData.Factories;
 ///   creatures with summoning sickness (CR 302.1). Enforcement is upstream at
 ///   activation-validation time — same posture as
 ///   <see cref="KrenkoMobBossFactory"/>.
-/// - <b>LTB unregister</b>: the registered <see cref="LordStaticEffect"/> stays
+/// - <b>LTB unregister</b>: the registered <see cref="Majik.Core.Effects.PtEffects.Lord"/> stays
 ///   on the <see cref="ContinuousEffectsService"/> across zone changes; its
 ///   <see cref="ContinuousEffect.IsActive"/> check short-circuits when Imperious
 ///   Perfect isn't on the battlefield so the anthem lifts correctly (same shape
@@ -99,7 +99,7 @@ public static class ImperiousPerfectFactory
     /// </summary>
     /// <param name="owner">Card owner / initial controller.</param>
     /// <param name="continuousEffects">Layers service to register the
-    /// "Other Elves you control get +1/+1" <see cref="LordStaticEffect"/>
+    /// "Other Elves you control get +1/+1" <see cref="Majik.Core.Effects.PtEffects.Lord"/>
     /// against. May be null — no live anthem.</param>
     /// <param name="zoneService">Optional zone service so each minted Elf
     /// Warrior token publishes <see cref="Events.CardMovedEvent"/> on ETB
@@ -124,7 +124,7 @@ public static class ImperiousPerfectFactory
         // ----------------------------------------------------------------
         if (continuousEffects != null)
         {
-            continuousEffects.Register(new LordStaticEffect(
+            continuousEffects.Register(PtEffects.Lord(
                 source: card,
                 matchingSubtype: CardSubtype.Elf,
                 power: 1,

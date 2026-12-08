@@ -24,7 +24,7 @@ namespace Majik.Core.Tests.CardData.Factories;
 /// The enters-tapped shell mirrors the Refuge cycle
 /// (<see cref="AkoumRefugeFactory"/>); the ETB targeted +2/+0 pump mirrors
 /// the hand-rolled targeted ETB trigger of <see cref="AbolethSpawnFactory"/>
-/// composed with the <see cref="PumpUntilEndOfTurnEffect"/> primitive used by
+/// composed with the <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/> primitive used by
 /// the pump-template family (e.g. <see cref="DistortionStrikeFactory"/>).
 ///
 /// Covers:

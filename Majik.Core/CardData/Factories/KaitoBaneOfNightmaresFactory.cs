@@ -96,7 +96,7 @@ namespace Majik.Core.CardData.Factories;
 ///   the #2305 instance-swap seam).
 /// - <b>Emblem anthem (CR 114 / 613.7c).</b> The +1 emblem's continuous
 ///   "Ninjas you control get +1/+1" is now AUTO-REGISTERED live as an
-///   <see cref="EmblemAnthemEffect"/> into the per-game service at emblem
+///   <see cref="Majik.Core.Effects.PtEffects.EmblemAnthem"/> into the per-game service at emblem
 ///   creation (when the service is wired), so the Layer-7c boost flows through
 ///   Compute + combat in a real match — no longer merely structural.
 /// - <b>"Can't be attacked the turn it enters."</b> Kaito's printed ability
@@ -216,7 +216,7 @@ public static class KaitoBaneOfNightmaresFactory
 
             if (effectsInPlay != null)
             {
-                var anthem = new EmblemAnthemEffect(
+                var anthem = PtEffects.EmblemAnthem(
                     controller: controller,
                     matchingSubtype: CardSubtype.Ninja,
                     power: 1,

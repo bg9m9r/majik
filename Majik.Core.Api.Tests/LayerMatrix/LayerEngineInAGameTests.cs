@@ -71,7 +71,7 @@ public sealed class LayerEngineInAGameTests
     }
 
     /// <summary>A lord's static ability is an ability of the lord on the board: the engine finds
-    /// its effect in the view, in the layers the legacy class declares (CR 613.1f, 613.4c).</summary>
+    /// its effect in the view, in the layers of its parts (CR 613.1f, 613.4c).</summary>
     [Fact]
     public async Task ALordsStaticAbility_IsFoundOnTheLord_AndAppliesInItsLayers()
     {
@@ -90,8 +90,10 @@ public sealed class LayerEngineInAGameTests
         t.Problems.Should().BeEmpty();
         var statics = capture!.Board.Find(lord.Ref)!.Printed.Abilities.Select(a => a.Def).OfType<AbilityDef.Static>().ToList();
         statics.Should().NotBeEmpty("the lord's effects are static abilities of the lord, not effects apart from it");
-        statics.SelectMany(s => s.Effect.Parts).Should().AllBeOfType<LayerPart.Opaque>();
-        capture.OpaqueParts.Should().Be(statics.Count);
+        // #4588 — the lord is data, so the engine is handed its definition, nothing to wrap.
+        statics.SelectMany(s => s.Effect.Parts).Select(p => p.GetType())
+            .Should().BeEquivalentTo([typeof(LayerPart.Abilities), typeof(LayerPart.PtModify)]);
+        capture.OpaqueParts.Should().Be(0);
         capture.Effects.Should().BeEmpty();
 
         var view = capture.Compute();

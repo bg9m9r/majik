@@ -724,8 +724,8 @@ public sealed class SearchAgent : IPlayerAgent
             var ca = a.CombatPlan?.Attackers.Count ?? 0;
             var cb = b.CombatPlan?.Attackers.Count ?? 0;
             if (ca != cb) return cb.CompareTo(ca); // descending attacker count
-            var pa = a.CombatPlan?.Attackers.Sum(d => d.Attacker.GetEffectivePower()) ?? 0;
-            var pb = b.CombatPlan?.Attackers.Sum(d => d.Attacker.GetEffectivePower()) ?? 0;
+            var pa = a.CombatPlan?.Attackers.Sum(d => d.Attacker.CombatDamagePower()) ?? 0;
+            var pb = b.CombatPlan?.Attackers.Sum(d => d.Attacker.CombatDamagePower()) ?? 0;
             return pb.CompareTo(pa); // descending total power
         });
 

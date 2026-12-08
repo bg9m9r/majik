@@ -290,7 +290,7 @@ failed_run() { # failed_run <test name>...: the head's CI failed on these tests
     for name in "$@"; do printf '2026-01-01T00:00:00.0Z   Failed %s [3 s]\r\n' "$name"; done >"$FAKE_GH/log"
     printf '2026-01-01T00:00:00.0Z      Failed: %s\r\n' $# >>"$FAKE_GH/log"
 }
-FLAKY='Majik.Server.Tests.Matches.MatchEngineWatchdogTests.ATimerReplacedByABump_AsItsDelayEnds_DoesNotFire'
+FLAKY='Majik.Bot.Tests.Search.BlockEnumerationTests.Search_DoesNotChump_WhenSafe'
 called() { grep -q -- "$1" "$FAKE_GH/calls"; }
 not_called() { [[ ! -f $FAKE_GH/calls ]]; }
 

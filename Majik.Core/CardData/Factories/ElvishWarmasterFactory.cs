@@ -61,7 +61,7 @@ namespace Majik.Core.CardData.Factories;
 /// ### "{5}{G}{G}: Elves you control get +2/+2 and gain deathtouch until end of turn." (CR 602 / 613)
 /// An <see cref="ActivatedAbility"/> costing {5}{G}{G}. On resolution it
 /// snapshots the Elves the controller controls and, for each, registers a
-/// <see cref="PumpUntilEndOfTurnEffect"/>(+2/+2, Layer 7c per CR 613.1c) and a
+/// <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(+2/+2, Layer 7c per CR 613.1c) and a
 /// <see cref="GrantKeywordUntilEndOfTurnEffect"/>("Deathtouch", Layer 6 per CR
 /// 613.1c / 702.2). Both expire at cleanup (CR 514.2). Same temporary-team-pump
 /// shape as <see cref="CraterhoofBehemothFactory.ApplyTrampleAndPump"/>, but
@@ -249,7 +249,7 @@ public static class ElvishWarmasterFactory
 
             // CR 613.1c Layer 7c — +2/+2 pump (until end of turn).
             elf.ActiveEffects.Register(
-                new PumpUntilEndOfTurnEffect(elf, PumpPower, PumpToughness));
+                PtEffects.PumpUntilEndOfTurn(elf, PumpPower, PumpToughness));
 
             // CR 613.1c Layer 6 — Deathtouch grant (CR 702.2, until end of turn).
             elf.ActiveEffects.Register(

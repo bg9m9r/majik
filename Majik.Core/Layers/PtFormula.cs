@@ -1,4 +1,6 @@
+using System.Collections.Immutable;
 using Majik.Core.Cards;
+using Majik.Core.Counters;
 using Majik.Core.Targeting;
 
 namespace Majik.Core.Layers;
@@ -51,6 +53,17 @@ public abstract record Quantity
     /// that changes none of them cannot change it (CR 613.8a).</summary>
     internal abstract CharacteristicSet Reads { get; }
 
+    /// <summary>The number, for a quantity that is one.</summary>
+    internal virtual int? Fixed => null;
+
+    /// <summary>The number of <paramref name="kind"/> counters on the source ("for each charge counter on it").</summary>
+    public static Quantity CountersOnSource(CounterType kind) => new SourceCounterCount(kind);
+
+    /// <summary>The value of the last band the number of <paramref name="kind"/> counters on the
+    /// source is in (a leveler's printed power or toughness, CR 711.2); 0 outside every band.</summary>
+    public static Quantity ByCountersOnSource(CounterType kind, IEnumerable<(int Min, int Max, int Value)> bands) =>
+        new BandedByCounters(kind, bands.ToImmutableArray());
+
     public static implicit operator Quantity(int value) => Of(value);
 
     public static Quantity Of(int value) => new Constant(value);
@@ -88,19 +101,21 @@ public abstract record Quantity
         return selector;
     }
 
-    private sealed record Constant(int Value) : Quantity
+    internal sealed record Constant(int Value) : Quantity
     {
         public override int Evaluate(EffectScope scope, ObjectRef affected) => Value;
+        internal override int? Fixed => Value;
         internal override CharacteristicSet Reads => CharacteristicSet.None;
     }
 
-    private sealed record CountOf(Selector Selector) : Quantity
+    internal sealed record CountOf(Selector Selector) : Quantity
     {
         public override int Evaluate(EffectScope scope, ObjectRef affected) => Selector.Select(scope).Count;
+
         internal override CharacteristicSet Reads => ReadsOf(Selector);
     }
 
-    private sealed record CardTypesOf(Selector Selector) : Quantity
+    internal sealed record CardTypesOf(Selector Selector) : Quantity
     {
         public override int Evaluate(EffectScope scope, ObjectRef affected)
         {
@@ -113,7 +128,7 @@ public abstract record Quantity
         internal override CharacteristicSet Reads => ReadsOf(Selector) | CharacteristicSet.Types;
     }
 
-    private sealed record LifeOfYou : Quantity
+    internal sealed record LifeOfYou : Quantity
     {
         public override int Evaluate(EffectScope scope, ObjectRef affected) =>
             scope.View.Board.Find(scope.You)?.Life ?? 0;
@@ -122,7 +137,7 @@ public abstract record Quantity
         internal override CharacteristicSet Reads => CharacteristicSet.None;
     }
 
-    private sealed record Sum(Quantity A, Quantity B) : Quantity
+    internal sealed record Sum(Quantity A, Quantity B) : Quantity
     {
         public override int Evaluate(EffectScope scope, ObjectRef affected) =>
             A.Evaluate(scope, affected) + B.Evaluate(scope, affected);
@@ -130,13 +145,43 @@ public abstract record Quantity
         internal override CharacteristicSet Reads => A.Reads | B.Reads;
     }
 
-    private sealed record Negated(Quantity A) : Quantity
+    internal sealed record Negated(Quantity A) : Quantity
     {
         public override int Evaluate(EffectScope scope, ObjectRef affected) => -A.Evaluate(scope, affected);
         internal override CharacteristicSet Reads => A.Reads;
     }
 
-    private sealed record CustomQuantity(Func<EffectScope, ObjectRef, int> Value) : Quantity
+    internal sealed record SourceCounterCount(CounterType Kind) : Quantity
+    {
+        public override int Evaluate(EffectScope scope, ObjectRef affected) =>
+            scope.View.Board.Find(scope.Source)?.CountOf(Kind) ?? 0;
+
+        /// <summary>Counters are the board's, which no layer changes.</summary>
+        internal override CharacteristicSet Reads => CharacteristicSet.None;
+    }
+
+    internal sealed record BandedByCounters(CounterType Kind, ImmutableArray<(int Min, int Max, int Value)> Bands) : Quantity
+    {
+        public override int Evaluate(EffectScope scope, ObjectRef affected) =>
+            At(scope.View.Board.Find(scope.Source)?.CountOf(Kind) ?? 0);
+
+        internal override CharacteristicSet Reads => CharacteristicSet.None;
+
+        internal int At(int count)
+        {
+            var value = 0;
+            foreach (var band in Bands)
+                if (count >= band.Min && count <= band.Max) value = band.Value;
+            return value;
+        }
+
+        public bool Equals(BandedByCounters? other) =>
+            other is not null && Kind == other.Kind && Bands.SequenceEqual(other.Bands);
+
+        public override int GetHashCode() => HashCode.Combine(Kind, Bands.Length);
+    }
+
+    internal sealed record CustomQuantity(Func<EffectScope, ObjectRef, int> Value) : Quantity
     {
         public override int Evaluate(EffectScope scope, ObjectRef affected) => Value(scope, affected);
 

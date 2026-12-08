@@ -52,7 +52,7 @@ namespace Majik.Core.CardData.Factories;
 ///        <see cref="OracleSpellBinder.DealDamage"/> is invoked.
 ///     2. <b>-1/-1 until end of turn to target creature</b> — single
 ///        1..1 "target creature" TargetRequest; on resolution a
-///        <see cref="PumpUntilEndOfTurnEffect"/>(-1, -1) is registered
+///        <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(-1, -1) is registered
 ///        against the supplied <see cref="ContinuousEffectsService"/>.
 ///        When no effects service is wired (shape-only path) the -1/-1
 ///        is a no-op.
@@ -110,7 +110,7 @@ public static class UmezawasJitteFactory
     /// is registered so a <see cref="CombatDamageDealtEvent"/> from the
     /// equipped creature automatically queues the ability. When
     /// <paramref name="continuousEffects"/> is supplied the -1/-1 modal
-    /// activated ability registers a <see cref="PumpUntilEndOfTurnEffect"/>
+    /// activated ability registers a <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>
     /// against it at resolution.
     /// </summary>
     public static Artifact Create(
@@ -208,7 +208,7 @@ public static class UmezawasJitteFactory
                 if (minusAbility.ChosenTargets[0].Count == 0) return;
                 if (minusAbility.ChosenTargets[0][0] is not Permanent creature || !creature.IsEffectivelyCreature()) return;
                 if (continuousEffectsInPlay == null) return;
-                continuousEffectsInPlay.Register(new PumpUntilEndOfTurnEffect(creature, -1, -1));
+                continuousEffectsInPlay.Register(PtEffects.PumpUntilEndOfTurn(creature, -1, -1));
             });
         minusAbility = new ActivatedAbility(
             source: card,

@@ -46,7 +46,7 @@ namespace Majik.Core.CardData.Factories;
 ///   removes it). On resolution the effect snapshots the controller's
 ///   battlefield creatures and registers two riders on each:
 ///     <ul>
-///       <li><see cref="PumpUntilEndOfTurnEffect"/>(+1, 0) — CR 613.1c
+///       <li><see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(+1, 0) — CR 613.1c
 ///           Layer 7c +P/+T, EOT cleanup via CR 514.2.</li>
 ///       <li><see cref="GrantKeywordUntilEndOfTurnEffect"/>("Haste") —
 ///           CR 613.1c Layer 6 keyword grant, EOT cleanup.</li>
@@ -176,7 +176,7 @@ public static class GoblinBushwhackerFactory
     /// rider to every creature <paramref name="controller"/> controls at
     /// the moment this effect runs. CR 608.2 — snapshot at resolution
     /// time. CR 613.1c — Layer 6 (keyword grant) + Layer 7c (+P/+T).
-    /// CR 514.2 — EOT cleanup via <see cref="PumpUntilEndOfTurnEffect"/>'s
+    /// CR 514.2 — EOT cleanup via <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>'s
     /// + <see cref="GrantKeywordUntilEndOfTurnEffect"/>'s expiry flags.
     /// </summary>
     public static void ApplyPumpAndHaste(Player controller)
@@ -200,7 +200,7 @@ public static class GoblinBushwhackerFactory
 
             // CR 613.1c Layer 7c — +1/+0 pump.
             creature.ActiveEffects.Register(
-                new PumpUntilEndOfTurnEffect(creature, PumpPower, PumpToughness));
+                PtEffects.PumpUntilEndOfTurn(creature, PumpPower, PumpToughness));
 
             // CR 613.1c Layer 6 — keyword grant: Haste (CR 702.10).
             creature.ActiveEffects.Register(

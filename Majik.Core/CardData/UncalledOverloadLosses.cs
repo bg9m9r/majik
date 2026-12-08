@@ -93,7 +93,7 @@ public static class UncalledOverloadLosses
         };
     }
 
-    /// <summary>"LordStaticEffectx2" is two of "LordStaticEffect".</summary>
+    /// <summary>"DefinedStaticEffectx2" is two of "DefinedStaticEffect".</summary>
     private static string WithoutCount(string text)
     {
         var x = text.LastIndexOf('x');

@@ -32,7 +32,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="BuildSpellDefinition"/> declares a single 1..1
 ///   "target creature" request. On resolution the targeted creature gets
 ///   +6/+6 until end of turn, registered as a
-///   <see cref="PumpUntilEndOfTurnEffect"/> on the target's
+///   <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/> on the target's
 ///   <see cref="Creature.ActiveEffects"/> (CR 514.2 — expires at cleanup).
 /// - CR 608.2b — illegal target / missing continuous-effects service →
 ///   no-op (no throw).
@@ -99,7 +99,7 @@ public static class BecomeImmenseFactory
                         // Layer 7c +P/+T grant with EOT expiry. Same pattern
                         // as MutagenicGrowthFactory.
                         target.ActiveEffects.Register(
-                            new PumpUntilEndOfTurnEffect(target, Pump, Pump));
+                            PtEffects.PumpUntilEndOfTurn(target, Pump, Pump));
                     }),
                 };
             });

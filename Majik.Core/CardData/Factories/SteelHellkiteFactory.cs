@@ -30,7 +30,7 @@ namespace Majik.Core.CardData.Factories;
 ///   marker; combat code reads it directly.
 /// - <b>{2}: +1/+0 EOT</b>: vanilla <see cref="ActivatedAbility"/> with a
 ///   <see cref="ManaCostCost"/> of <c>{2}</c>; effect registers a
-///   <see cref="PumpUntilEndOfTurnEffect"/> on Steel Hellkite for +1/+0
+///   <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/> on Steel Hellkite for +1/+0
 ///   via <see cref="Creature.ActiveEffects"/>. No sorcery-speed gate
 ///   (printed as instant-speed pump).
 /// - <b>{X}: Destroy each nonland permanent with mv = X whose
@@ -138,7 +138,7 @@ public static class SteelHellkiteFactory
             ctx =>
             {
                 var subject = (ctx.Source as Creature) ?? card;
-                subject.ActiveEffects?.Register(new PumpUntilEndOfTurnEffect(subject, 1, 0));
+                subject.ActiveEffects?.Register(PtEffects.PumpUntilEndOfTurn(subject, 1, 0));
                 return ValueTask.CompletedTask;
             });
 

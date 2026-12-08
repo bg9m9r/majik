@@ -24,7 +24,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="BuildSpellDefinition"/>) declares one 1..1 "target creature"
 ///   request. On resolution the targeted creature gains +3/+0 and the Haste
 ///   keyword until end of turn, registered as a
-///   <see cref="PumpUntilEndOfTurnEffect"/> + <see cref="GrantKeywordUntilEndOfTurnEffect"/>
+///   <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/> + <see cref="GrantKeywordUntilEndOfTurnEffect"/>
 ///   pair on the target's <see cref="Creature.ActiveEffects"/>
 ///   (CR 514.2 — both expire at the cleanup step).
 /// - Flashback alt-cost {2}{R} is exposed via <see cref="BuildFlashbackCost"/>
@@ -125,7 +125,7 @@ public static class RecklessChargeFactory
 
                         // CR 613.1c — Layer 7c +P/+T modification.
                         target.ActiveEffects.Register(
-                            new PumpUntilEndOfTurnEffect(target, PumpPower, PumpToughness));
+                            PtEffects.PumpUntilEndOfTurn(target, PumpPower, PumpToughness));
 
                         // CR 613.1c (Layer 6) — keyword grant. Haste lifts
                         // summoning sickness for the rest of the turn

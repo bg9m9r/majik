@@ -46,7 +46,7 @@ namespace Majik.Core.CardData.Factories;
 ///   (<see cref="Creature.HasEffectiveKeyword"/>("Flying")). On resolution the
 ///   factory reads <see cref="ActivatedAbility.ChosenTargets"/>[0][0] and, when
 ///   the choice is a <see cref="Creature"/> still on the battlefield, registers
-///   a <see cref="PumpUntilEndOfTurnEffect"/>(-1, -2) on its
+///   a <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(-1, -2) on its
 ///   <see cref="Creature.ActiveEffects"/> (CR 514.2 — "until end of turn"
 ///   Layer 7c effect). A non-Creature / off-battlefield target makes the
 ///   ability no-op per CR 608.2b (illegal target at resolution). When
@@ -116,7 +116,7 @@ public static class QuicksandFactory
                 // (shape-only tests) the registration is a no-op.
                 if (target.ActiveEffects == null) return;
                 target.ActiveEffects.Register(
-                    new PumpUntilEndOfTurnEffect(target, PowerDelta, ToughnessDelta));
+                    PtEffects.PumpUntilEndOfTurn(target, PowerDelta, ToughnessDelta));
             });
 
         pumpAbility = new ActivatedAbility(

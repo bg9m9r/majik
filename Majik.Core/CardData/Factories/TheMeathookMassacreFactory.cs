@@ -22,7 +22,7 @@ namespace Majik.Core.CardData.Factories;
 /// ## Implemented (v1)
 /// - Legendary Enchantment {X}{B}{B} with owner/controller wired.
 /// - <b>ETB sweep trigger</b> (CR 603.6a, CR 122.1g): on entering the
-///   battlefield, registers a <see cref="PumpUntilEndOfTurnEffect"/>
+///   battlefield, registers a <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>
 ///   with <c>(-X, -X)</c> on every creature on the battlefield via each
 ///   creature's own <see cref="Creature.ActiveEffects"/>. Mirrors
 ///   <see cref="Majik.Core.CardData.SpellTemplates.Templates.Counters.CountersSpellFactory.AllCreaturesPumpSpell"/>'s
@@ -147,7 +147,7 @@ public static class TheMeathookMassacreFactory
                     {
                         if (c.ActiveEffects != null)
                         {
-                            c.ActiveEffects.Register(new PumpUntilEndOfTurnEffect(c, -x, -x));
+                            c.ActiveEffects.Register(PtEffects.PumpUntilEndOfTurn(c, -x, -x));
                         }
                     }
                 }

@@ -29,7 +29,7 @@ namespace Majik.Core.Tests.CardData;
 /// - Dual mana ability ({T}: Add {B} or {R}) + animate ability +
 ///   attack-trigger shape.
 /// - Animate registers a <see cref="ManlandCycleAnimateEffect"/> +
-///   <see cref="ManlandCycleBecomesPTEffect"/>:
+///   <see cref="Majik.Core.Effects.PtEffects.AnimatedBasePt"/>:
 ///     * Adds Creature type + Insect subtype + Menace keyword on Layer 4.
 ///     * Records 2/3 base P/T on Layer 7b.
 /// - Unconditional ETB-tapped.

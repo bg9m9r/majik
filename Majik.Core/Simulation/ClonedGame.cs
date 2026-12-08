@@ -32,7 +32,7 @@ public sealed class ClonedGame
     /// <summary>
     /// The copy's own <see cref="ContinuousEffectsService"/>,
     /// containing re-registered sim-cloneable effects (e.g.
-    /// <see cref="LordStaticEffect"/>) that were active on the live battlefield.
+    /// <see cref="Majik.Core.Effects.PtEffects.Lord"/>) that were active on the live battlefield.
     /// Null when the original board had no live CES (no permanent had
     /// <see cref="Majik.Core.Cards.Permanent.ActiveEffects"/> wired).
     /// All cloned battlefield permanents have their

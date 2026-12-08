@@ -47,7 +47,7 @@ namespace Majik.Core.CardData.Factories;
 ///   empty SBA per CR 704.5b) — same draw shape as
 ///   <see cref="GlintSleeveSiphonerFactory"/>.
 /// - <b>Ward {1} grant (CR 702.21)</b>: "Other Merfolk you control have ward
-///   {1}." Wired via <see cref="LordStaticEffect"/> granting the
+///   {1}." Wired via <see cref="Majik.Core.Effects.PtEffects.Lord"/> granting the
 ///   <c>"Ward"</c> keyword marker to other controller-Merfolk
 ///   (<c>matchingSubtype: Merfolk, includeSelf: false, allPlayers: false</c>).
 ///   Same keyword-marker posture as every printed-ward card in the pool
@@ -62,7 +62,7 @@ namespace Majik.Core.CardData.Factories;
 ///   {1}. The grant flips <see cref="Creature.HasEffectiveKeyword"/>("Ward")
 ///   so discovery / future enforcement see it; the {1} cost is not yet
 ///   consulted.
-/// - <b>LTB unregister</b>: the registered <see cref="LordStaticEffect"/>
+/// - <b>LTB unregister</b>: the registered <see cref="Majik.Core.Effects.PtEffects.Lord"/>
 ///   stays on the <see cref="ContinuousEffectsService"/> across zone changes;
 ///   its <see cref="ContinuousEffect.IsActive"/> short-circuits when Svyelun
 ///   isn't on the battlefield so the grant lifts (same posture as Merfolk

@@ -192,19 +192,19 @@ internal static class BlockCombatEval
             if (!blockersByAttackerId.TryGetValue(att.InstanceId, out var stackedBlockers)
                 || stackedBlockers.Count == 0)
             {
-                unblockedDamage += att.GetEffectivePower();
+                unblockedDamage += att.CombatDamagePower();
                 continue;
             }
 
             // Sum blocker power to check if attacker dies.
-            int totalBlockerPower = stackedBlockers.Sum(b => b.GetEffectivePower());
+            int totalBlockerPower = stackedBlockers.Sum(b => b.CombatDamagePower());
             bool attackerDies = totalBlockerPower >= att.GetEffectiveToughness();
             if (attackerDies)
                 attackersKilledPower += att.GetEffectivePower() + att.GetEffectiveToughness();
 
             // Attacker's power is distributed across blockers (optimal for
             // attacker = maximise kills). Use ascending toughness ordering.
-            int remaining = att.GetEffectivePower();
+            int remaining = att.CombatDamagePower();
             foreach (var blk in stackedBlockers.OrderBy(b => b.GetEffectiveToughness()))
             {
                 if (remaining >= blk.GetEffectiveToughness())
@@ -221,7 +221,7 @@ internal static class BlockCombatEval
 
         // Score from defender's POV: life saved - board cost + board gain.
         // "Life saved" = damage prevented vs no-block baseline.
-        int totalAttackPower = allAttackers.Sum(a => a.GetEffectivePower());
+        int totalAttackPower = allAttackers.Sum(a => a.CombatDamagePower());
         int damagePrevented = totalAttackPower - unblockedDamage;
 
         // Near-lethal scaling: the value of preventing damage scales with how

@@ -43,7 +43,7 @@ namespace Majik.Core.CardData.Factories;
 ///   player to begin the game with it on the battlefield. Same wiring as the
 ///   rest of the Leyline cycle (Sanctity, Void, Combustion, …).
 /// - <b>Static "equipped creature gets +1/+1 and has double strike and
-///   trample"</b> — two <see cref="AttachedBoostEffect"/> registrations
+///   trample"</b> — two <see cref="Majik.Core.Effects.PtEffects.AttachedBoost"/> registrations
 ///   (when a <see cref="ContinuousEffectsService"/> is supplied): the +1/+1
 ///   at Layer 7c (CR 613 Layer 7c) and the granted Double strike (CR 702.4)
 ///   + Trample (CR 702.19) keywords at Layer 6 (CR 613.1f). Both read the
@@ -133,10 +133,10 @@ public static class LeylineAxeFactory
         if (continuousEffects != null)
         {
             continuousEffects.Register(
-                new AttachedBoostEffect(card, power: 1, toughness: 1));
+                PtEffects.AttachedBoost(card, power: 1, toughness: 1));
 
             continuousEffects.Register(
-                new AttachedBoostEffect(
+                PtEffects.AttachedBoost(
                     source: card,
                     power: 0,
                     toughness: 0,

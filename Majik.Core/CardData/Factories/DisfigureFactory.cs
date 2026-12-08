@@ -21,7 +21,7 @@ namespace Majik.Core.CardData.Factories;
 /// - <b>-2/-2 until end of turn</b> — <see cref="BuildDefinition"/> wires
 ///   the resolve effect: a single 1..1 "target creature"
 ///   <see cref="TargetRequest"/>. On resolve: register a
-///   <see cref="PumpUntilEndOfTurnEffect"/>(-2, -2) on the target
+///   <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(-2, -2) on the target
 ///   creature's <see cref="Creature.ActiveEffects"/> (CR 514.2 — expires
 ///   at EOT). Same pattern as <see cref="DismemberFactory"/>.
 ///   CR 608.2b: target not on battlefield → no-op. When ActiveEffects is
@@ -47,7 +47,7 @@ public static class DisfigureFactory
     ///
     /// On resolve: validates target is still a Creature on the Battlefield
     /// (CR 608.2b — illegal target → no-op). When valid, registers a
-    /// <see cref="PumpUntilEndOfTurnEffect"/>(-2, -2) on the target's
+    /// <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(-2, -2) on the target's
     /// <see cref="Creature.ActiveEffects"/> (CR 514.2 — expires at EOT).
     /// </summary>
     public static SpellDefinition BuildDefinition() =>
@@ -80,6 +80,6 @@ public static class DisfigureFactory
         // When ActiveEffects is null (shape tests without a live
         // ContinuousEffectsService), the effect registration is a no-op.
         if (target.ActiveEffects == null) return;
-        target.ActiveEffects.Register(new PumpUntilEndOfTurnEffect(target, -2, -2));
+        target.ActiveEffects.Register(PtEffects.PumpUntilEndOfTurn(target, -2, -2));
     }
 }

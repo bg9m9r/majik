@@ -114,7 +114,7 @@ public sealed class ContinuousEffectsService
     /// service is wired to a bus, so a factory routed through the effects-aware
     /// overload (<c>Create(Player, ContinuousEffectsService)</c>) can build a
     /// "during your turn" conditional static
-    /// (<see cref="WhileControllersTurnPumpEffect"/>, Skophos Reaver) WITHOUT a
+    /// (<see cref="Majik.Core.Effects.PtEffects.DuringYourTurn"/>, Skophos Reaver) WITHOUT a
     /// separately-threaded turn-state parameter the source-generated dispatch
     /// doesn't supply. The predicate compares this to the source's controller
     /// on every <see cref="Compute(Permanent)"/>.
@@ -562,8 +562,12 @@ public sealed class ContinuousEffectsService
         }
 
         // CR 613.8 — group by layer, then dependency-sort within each group.
+        // An effect with parts in layer 6 and a later layer is in both.
         var byLayer = applicable
-            .GroupBy(e => (int)e.Layer)
+            .Where(e => e.GrantsAbilitiesBeforeItsLayer)
+            .Select(e => (Layer: (int)Layer.Abilities, Effect: e))
+            .Concat(applicable.Select(e => (Layer: (int)e.Layer, Effect: e)))
+            .GroupBy(step => step.Layer, step => step.Effect)
             .OrderBy(g => g.Key);
 
         // CR 613.4a — the object's own characteristic-defining P/T applies in
@@ -589,7 +593,9 @@ public sealed class ContinuousEffectsService
             foreach (var effect in TopoSortByDependencies(group.ToList()))
             {
                 if (group.Key == (int)Layer.Abilities) counters.ApplyBefore(chars, effect.Timestamp);
-                effect.Apply(chars);
+                effect.ApplyIn((Layer)group.Key, chars);
+                if (group.Key == (int)Layer.PT_Switch && chars is CreatureCharacteristics creatureRow)
+                    creatureRow.Switched = !creatureRow.Switched;
             }
         }
         counters.ApplyRest(chars);
@@ -810,7 +816,7 @@ public sealed class ContinuousEffectsService
         PermanentCharacteristics dst;
         if (src is CreatureCharacteristics scc)
         {
-            dst = new CreatureCharacteristics { Power = scc.Power, Toughness = scc.Toughness };
+            dst = new CreatureCharacteristics { Power = scc.Power, Toughness = scc.Toughness, Switched = scc.Switched };
         }
         else
         {
@@ -903,8 +909,12 @@ public sealed class ContinuousEffectsService
         var plus = permanent.Counters.Count(Majik.Core.Counters.CounterType.PlusOnePlusOne);
         var minus = permanent.Counters.Count(Majik.Core.Counters.CounterType.MinusOneMinusOne);
         var minusZeroMinusOne = permanent.Counters.Count(Majik.Core.Counters.CounterType.MinusZeroMinusOne);
-        cc.Power += plus - minus;
-        cc.Toughness += plus - minus - minusZeroMinusOne;
+        var (power, toughness) = (plus - minus, plus - minus - minusZeroMinusOne);
+        // CR 613.4c-d — counters apply in 7c, before a switch in 7d: on a row
+        // that was switched, what a counter does to power lands on toughness.
+        if (cc.Switched) (power, toughness) = (toughness, power);
+        cc.Power += power;
+        cc.Toughness += toughness;
     }
 
     /// <summary>
@@ -1345,7 +1355,7 @@ public sealed class ContinuousEffectsService
     /// CR 613.1f / 613.8 — the EFFECTIVE keyword set of a creature after the
     /// Layer-6 (ability-adding/removing) pass, computed WITHOUT running the
     /// Layer-7 P/T pass. Used by keyword-gated anthems
-    /// (<see cref="LordStaticEffect"/> with a <c>matchingKeyword</c>):
+    /// (<see cref="Majik.Core.Effects.PtEffects.Lord"/> with a <c>matchingKeyword</c>):
     /// "Other creatures you control with flying get +1/+1" reads each
     /// candidate's POST-Layer-6 keywords (so a creature GRANTED flying counts)
     /// to decide whether the Layer-7c boost applies.
@@ -1392,7 +1402,8 @@ public sealed class ContinuousEffectsService
         SyncAbilityGrants(stripped);
 
         var applicable = _effects
-            .Where(e => e.ChangesCharacteristics && (int)e.Layer <= (int)Layer.Abilities)
+            .Where(e => e.ChangesCharacteristics
+                        && ((int)e.Layer <= (int)Layer.Abilities || e.GrantsAbilitiesBeforeItsLayer))
             .Where(e => e.IsLive() && e.AppliesTo(creature))
             .Where(e => e is LoseAllAbilitiesEffect
                         || e.Source is not Creature src
@@ -1400,7 +1411,7 @@ public sealed class ContinuousEffectsService
             .ToList();
 
         var byLayer = applicable
-            .GroupBy(e => (int)e.Layer)
+            .GroupBy(e => (int)(e.GrantsAbilitiesBeforeItsLayer ? Layer.Abilities : e.Layer))
             .OrderBy(g => g.Key);
 
         foreach (var group in byLayer)
@@ -1408,7 +1419,7 @@ public sealed class ContinuousEffectsService
             foreach (var effect in TopoSortByDependencies(group.ToList()))
             {
                 if (group.Key == (int)Layer.Abilities) counters.ApplyBefore(chars, effect.Timestamp);
-                effect.Apply(chars);
+                effect.ApplyIn((Layer)group.Key, chars);
             }
         }
 

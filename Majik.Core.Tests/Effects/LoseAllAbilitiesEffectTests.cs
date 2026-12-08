@@ -47,7 +47,7 @@ public class LoseAllAbilitiesEffectTests
             subtypes: new[] { CardSubtype.Goblin }));
         var fanatic = _game.Place(_alice, new Creature("Mogg Fanatic", "R", 1, 1,
             subtypes: new[] { CardSubtype.Goblin }));
-        svc.Register(new LordStaticEffect(chieftain, CardSubtype.Goblin));
+        svc.Register(PtEffects.Lord(chieftain, CardSubtype.Goblin));
 
         // Baseline: lord pump is active, Fanatic is 2/2.
         svc.Compute(fanatic).Power.Should().Be(2);

@@ -24,7 +24,7 @@ namespace Majik.Core.CardData.Factories;
 ///   ability + tribal-lord scopes.
 /// - <b>Lord static (CR 613.7c / 613.1g)</b>: "Other Elf creatures you
 ///   control get +1/+1." Wired via
-///   <see cref="LordStaticEffect"/> with <c>matchingSubtype: Elf,
+///   <see cref="Majik.Core.Effects.PtEffects.Lord"/> with <c>matchingSubtype: Elf,
 ///   power: 1, toughness: 1, includeSelf: false, allPlayers: false</c>
 ///   (controller-scoped; opponents' Elves are unaffected). Identical
 ///   shape to <see cref="GoblinChieftainFactory"/> / Lord of Atlantis
@@ -59,7 +59,7 @@ namespace Majik.Core.CardData.Factories;
 ///   against creatures with summoning sickness (CR 302.1). Enforcement
 ///   happens upstream at activation validation time — same posture as
 ///   Llanowar Elves / Birds of Paradise / Heritage Druid.
-/// - <b>LTB unregister</b>: the registered <see cref="LordStaticEffect"/>
+/// - <b>LTB unregister</b>: the registered <see cref="Majik.Core.Effects.PtEffects.Lord"/>
 ///   stays on the <see cref="ContinuousEffectsService"/> across zone
 ///   changes; <see cref="ContinuousEffect.IsActive"/> short-circuits when
 ///   the Archdruid isn't on the battlefield so the bonus lifts correctly
@@ -87,7 +87,7 @@ public static class ElvishArchdruidFactory
     /// <summary>
     /// Construct a fully-wired Elvish Archdruid. When
     /// <paramref name="continuousEffects"/> is supplied, a
-    /// <see cref="LordStaticEffect"/> granting +1/+1 to other Elves the
+    /// <see cref="Majik.Core.Effects.PtEffects.Lord"/> granting +1/+1 to other Elves the
     /// controller controls is registered against the layers service.
     /// Opponent's Elves are NOT affected (no allPlayers). The {T} mana
     /// ability is always wired regardless of whether a layer-system
@@ -118,7 +118,7 @@ public static class ElvishArchdruidFactory
         // ----------------------------------------------------------------
         if (continuousEffects != null)
         {
-            continuousEffects.Register(new LordStaticEffect(
+            continuousEffects.Register(PtEffects.Lord(
                 source: card,
                 matchingSubtype: CardSubtype.Elf,
                 power: 1,

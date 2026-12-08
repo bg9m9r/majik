@@ -19,7 +19,7 @@ namespace Majik.Core.Tests.CardData.Definitions;
 /// <list type="bullet">
 ///   <item><c>pump_target</c> (<see cref="PumpTargetEffectDef"/>, CR 611) —
 ///   "target creature gets +X/+X until end of turn"
-///   (<see cref="PumpUntilEndOfTurnEffect"/>).</item>
+///   (<see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>).</item>
 ///   <item><c>grant_keyword_until_eot_target</c>
 ///   (<see cref="GrantKeywordUntilEotTargetEffectDef"/>, CR 613.1c) — "target
 ///   creature gains [keyword] until end of turn"
