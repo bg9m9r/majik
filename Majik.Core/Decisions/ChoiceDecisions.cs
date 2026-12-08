@@ -322,13 +322,17 @@ public sealed record Separation(IReadOnlyList<ICard> Kept, IReadOnlyList<ICard> 
 /// (<see cref="YesNo"/>, <see cref="ChooseOne{T}"/>, <see cref="ChooseSome{T}"/>,
 /// <see cref="ChooseOrder{T}"/>, <see cref="Separate"/>); this record goes
 /// when the last request does (steps 8.3, 8.4).
+///
+/// <para>The record judges against the candidates the request lists. A
+/// request that lists none and gathers them when it is asked is not judged
+/// here, and its fallback chooses nothing: the record does not gather a
+/// second time, and the code that asked judges the answer as it does today.</para>
 /// </summary>
 public sealed record DeclarativeChoice(Player For, DecisionContext Context, ChoiceRequest Request)
     : Decision<IReadOnlyList<object>>(For, Context)
 {
-    /// <summary>What may be chosen, gathered now.</summary>
-    public IReadOnlyList<object> Candidates() =>
-        Context.View is { } view ? Request.ResolveCandidates(view) : Request.Candidates;
+    /// <summary>What may be chosen: the candidates the request lists.</summary>
+    public IReadOnlyList<object> Candidates() => Request.Candidates ?? Array.Empty<object>();
 
     public override DecisionCheck Check(IReadOnlyList<object> answer)
     {
@@ -336,6 +340,7 @@ public sealed record DeclarativeChoice(Player For, DecisionContext Context, Choi
         if (Request.Kind == ChoiceKind.YesNo) return DecisionCheck.Legal;
         if (answer.Count == 0 && Request.Optional) return DecisionCheck.Legal;
         var pool = Candidates();
+        if (pool.Count == 0) return DecisionCheck.Legal;
         var (atLeast, atMost) = Request.Kind switch
         {
             ChoiceKind.Order => (pool.Count, pool.Count),

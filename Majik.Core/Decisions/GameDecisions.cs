@@ -39,18 +39,19 @@ public sealed record ChooseMulligan(Player For, DecisionContext Context, IReadOn
 
 /// <summary>
 /// CR 601.2c — the targets of a spell or ability, for one
-/// <see cref="TargetRequest"/>. The candidates are the request's, gathered at
-/// the moment of the question. A request with no candidates at all is one a
-/// bot answers from its own reading of the board (it does not ask for a
-/// gathered pool, <c>IPlayerAgent.WantsSynthesizedTargetCandidates</c>), so
-/// membership is judged only where there is a pool.
+/// <see cref="TargetRequest"/>. The candidates are the ones the request
+/// offers: the engine evaluates what may be targeted once
+/// (<c>TargetEvaluator</c>) and asks with exactly that pool, and the record
+/// judges against it without evaluating again. A request that offers no
+/// candidate is one a bot answers from its own reading of the board (it does
+/// not ask for a pool, <c>IPlayerAgent.WantsSynthesizedTargetCandidates</c>),
+/// so membership is judged only where a pool is offered.
 /// </summary>
 public sealed record ChooseTargets(Player For, DecisionContext Context, TargetRequest Request)
     : Decision<IReadOnlyList<object>>(For, Context)
 {
-    /// <summary>What may be targeted, gathered now.</summary>
-    public IReadOnlyList<object> Candidates() =>
-        Context.View is { } view ? Request.ResolveCandidates(view) : Request.LegalCandidates;
+    /// <summary>What may be targeted: the pool the request offers.</summary>
+    public IReadOnlyList<object> Candidates() => Request.LegalCandidates ?? Array.Empty<object>();
 
     public override DecisionCheck Check(IReadOnlyList<object> answer)
     {
