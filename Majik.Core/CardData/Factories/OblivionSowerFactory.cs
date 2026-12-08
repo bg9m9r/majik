@@ -153,19 +153,20 @@ public static class OblivionSowerFactory
         // { Stack } so it is live while Oblivion Sower is on the stack as a
         // spell. Same shape as the Cascade analogues.
         // ----------------------------------------------------------------
-        var castEffect = Effect.WithContext(
+        var castEffect = new Effect(
             $"{CardName} — target opponent exiles top {ExileCount}, then you may put any " +
             "number of land cards that player owns from exile onto the battlefield under your control",
-            rc =>
+            async rc =>
             {
                 var opponent = opponentSelector?.Invoke();
                 if (opponent == null) return; // no target → no-op (CR 608.2b)
 
-                var result = ResolveCastTrigger(
+                var result = await ResolveCastTriggerAsync(
                     controller: card.Controller ?? owner,
                     opponent: opponent,
+                    ctx: rc,
                     zoneService: ResolvingGame.Zones(rc, zoneService),
-                    chooseLands: chooseLands);
+                    chooseLands: chooseLands).ConfigureAwait(false);
                 onResolved?.Invoke(result);
             });
 
@@ -201,6 +202,54 @@ public static class OblivionSowerFactory
         ZoneService? zoneService = null,
         Func<IReadOnlyList<ICard>, IReadOnlyList<ICard>>? chooseLands = null)
     {
+        var (exiled, eligibleLands, chosen) = ExileAndChoose(controller, opponent, chooseLands);
+        var stolen = new List<ICard>(chosen.Count);
+        foreach (var land in chosen)
+        {
+            // CR 110.2 — owner stays the opponent; controller becomes
+            // Oblivion Sower's controller.
+            ZoneService.PutOntoBattlefieldTapped(land, controller, zoneService, tapped: false);
+            stolen.Add(land);
+        }
+
+        return new Result(Exiled: exiled, EligibleLands: eligibleLands, Stolen: stolen);
+    }
+
+    /// <summary>
+    /// <see cref="ResolveCastTrigger"/> as the cast trigger resolves it
+    /// (#4710): each land is put onto the battlefield on the awaited move, so
+    /// a choice it makes as it enters (CR 614.1c "you may reveal a card / pay
+    /// life, or it enters tapped") is asked of its new controller.
+    /// </summary>
+    public static async ValueTask<Result> ResolveCastTriggerAsync(
+        Player controller,
+        Player opponent,
+        ResolutionContext ctx,
+        ZoneService? zoneService = null,
+        Func<IReadOnlyList<ICard>, IReadOnlyList<ICard>>? chooseLands = null)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        var (exiled, eligibleLands, chosen) = ExileAndChoose(controller, opponent, chooseLands);
+        var stolen = new List<ICard>(chosen.Count);
+        foreach (var land in chosen)
+        {
+            // CR 110.2 — owner stays the opponent; controller becomes
+            // Oblivion Sower's controller.
+            await ZoneService.PutOntoBattlefieldAsync(land, controller, ctx, zoneService).ConfigureAwait(false);
+            stolen.Add(land);
+        }
+
+        return new Result(Exiled: exiled, EligibleLands: eligibleLands, Stolen: stolen);
+    }
+
+    /// <summary>The opponent exiles the top cards and the controller picks
+    /// which of the exiled land cards to take: those still in exile, in the
+    /// order picked.</summary>
+    private static (List<ICard> Exiled, List<ICard> EligibleLands, List<ICard> Chosen) ExileAndChoose(
+        Player controller,
+        Player opponent,
+        Func<IReadOnlyList<ICard>, IReadOnlyList<ICard>>? chooseLands)
+    {
         ArgumentNullException.ThrowIfNull(controller);
         ArgumentNullException.ThrowIfNull(opponent);
         chooseLands ??= static lands => lands;
@@ -231,36 +280,12 @@ public static class OblivionSowerFactory
             ? Array.Empty<ICard>()
             : (chooseLands(eligibleLands) ?? Array.Empty<ICard>());
 
-        var stolen = new List<ICard>(chosen.Count);
-        foreach (var land in chosen)
-        {
-            // Defensive — only put cards the engine actually deemed eligible
-            // and that are still in exile (a mis-wired picker would otherwise
-            // route a card the rules never allowed).
-            if (!eligibleLands.Contains(land)) continue;
-            if (land.Zone != ZoneType.Exile) continue;
-
-            // CR 110.2 — owner stays the opponent; controller becomes
-            // Oblivion Sower's controller. ZoneService.MoveCard sets the new
-            // controller on a Battlefield destination and fires ETB
-            // triggers / replacements (CR 603.6a / CR 614).
-            if (zoneService != null)
-            {
-                zoneService.MoveCard(land, ZoneType.Exile, ZoneType.Battlefield, controller);
-            }
-            else
-            {
-                exile.RemoveCard(land);
-                controller.Zones.Battlefield.AddCard(land);
-                land.SetController(controller);
-            }
-
-            stolen.Add(land);
-        }
-
-        return new Result(
-            Exiled: exiled,
-            EligibleLands: eligibleLands,
-            Stolen: stolen);
+        // Defensive — only cards the engine deemed eligible and that are
+        // still in exile (a mis-wired picker would otherwise route a card the
+        // rules never allowed).
+        var taken = chosen
+            .Where(land => eligibleLands.Contains(land) && land.Zone == ZoneType.Exile)
+            .ToList();
+        return (exiled, eligibleLands, taken);
     }
 }

@@ -108,55 +108,18 @@ public static class MdfcCastFlow
     /// front-face card <paramref name="frontCard"/> is removed from the
     /// caster's hand and a fresh back-face land instance is materialized via
     /// <see cref="MdfcFace.BuildCard"/>, wired to the live
-    /// <paramref name="replacements"/> bus (so its ETB replacement fires) and
-    /// moved onto the battlefield through <paramref name="zones"/> (firing
-    /// enters-the-battlefield events). The land-for-turn is consumed via
-    /// <paramref name="landDropTracker"/>.
+    /// <paramref name="replacements"/> bus and moved onto the battlefield
+    /// through <paramref name="zones"/> on the async zone-move path, as an
+    /// ordinary land play is: a prompting entry replacement on the land ("As
+    /// this land enters, you may pay 3 life. If you don't, it enters tapped.",
+    /// CR 614.1c) asks the caster's agent off <paramref name="resolution"/>.
+    /// The land-for-turn is consumed via <paramref name="landDropTracker"/>.
+    /// #4710 — the synchronous twin, which could not ask, is gone.
     ///
     /// <para>Pre-checks the land-drop legality (CR 305.2) when
     /// <paramref name="landDropTracker"/> is supplied; if the player has
     /// already played their land this turn the play is rejected and the front
     /// card stays in hand (returns false).</para>
-    /// </summary>
-    /// <returns><c>true</c> when the land was played; <c>false</c> when the
-    /// land-drop was illegal (front card untouched).</returns>
-    public static bool PlayBackLandFace(
-        ICard frontCard,
-        MdfcFace backFace,
-        Player caster,
-        ZoneService zones,
-        ReplacementBus? replacements,
-        LandDropTracker? landDropTracker,
-        Player activePlayer,
-        Majik.Core.StateMachine.StepStateType phase,
-        bool stackEmpty,
-        ContinuousEffectsService? effects = null)
-    {
-        ArgumentNullException.ThrowIfNull(zones);
-        var land = PrepareBackLand(frontCard, backFace, caster, replacements,
-            landDropTracker, activePlayer, phase, stackEmpty, effects);
-        if (land is null) return false;
-        var checkpoint = CastCheckpoint.Of(frontCard);
-        checkpoint.StandIn((Card)land);
-        try
-        {
-            zones.MoveCardTo(land, ZoneType.Battlefield, controller: caster);
-        }
-        finally
-        {
-            // A move that threw before the land left the hand gives the card back.
-            checkpoint.Reverse();
-        }
-        landDropTracker?.RecordLandPlayed(caster);
-        return true;
-    }
-
-    /// <summary>
-    /// <see cref="PlayBackLandFace"/> on the async zone-move path, as an
-    /// ordinary land play is: a prompting entry replacement on the land
-    /// ("As this land enters, you may pay 3 life. If you don't, it enters
-    /// tapped.", CR 614.1c) asks the caster's agent off
-    /// <paramref name="resolution"/> instead of declining.
     /// </summary>
     public static async ValueTask<bool> PlayBackLandFaceAsync(
         ICard frontCard,

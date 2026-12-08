@@ -70,9 +70,21 @@ public sealed class ShockLandReplacement : IReplacementEffect<ZoneMoveIntent>
     public ZoneMoveIntent? Replace(ZoneMoveIntent intent, IReadOnlyList<object> history)
     {
         // No context to prompt on — decline the optional payment (CR 614.1c:
-        // "if you don't [pay], it enters tapped"). Never auto-pay sync.
+        // "if you don't [pay], it enters tapped"). Never auto-pay sync. The
+        // skipped choice is reported (#4142, #4710), as the other "or it enters
+        // tapped" lands report it.
+        if ((intent.Controller ?? _land.Owner) is { } controller)
+            Majik.Core.Services.ZoneServiceRegistry.Get(controller)?.ReportChoiceSkipped(_land, this);
         return intent with { EntersTapped = true };
     }
+
+    /// <summary>What <see cref="Replace"/> would do, without reporting.</summary>
+    public ZoneMoveIntent? Preview(ZoneMoveIntent intent, IReadOnlyList<object> history) =>
+        intent with { EntersTapped = true };
+
+    /// <summary>#4710 — not asked: "if you don't, it enters tapped" (CR 614.1c).</summary>
+    public ZoneMoveIntent? IfNotAsked(ZoneMoveIntent intent, IReadOnlyList<object> history) =>
+        intent with { EntersTapped = true };
 
     /// <summary>
     /// PLAN 08 — async path (<see cref="ReplacementBus.ApplyAsync{TIntent}"/>).

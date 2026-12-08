@@ -761,6 +761,33 @@ public static class Fx
     }
 
     /// <summary>
+    /// <see cref="ReturnFromGraveyardToBattlefield"/> on the awaited move
+    /// (#4710): a choice the returning permanent makes as it enters (CR
+    /// 614.1c "you may pay 2 life or it enters tapped", CR 614.12 "as this
+    /// enters, choose") is asked through <paramref name="ctx"/>. An effect that
+    /// can return a card with such a choice uses this one.
+    /// </summary>
+    public static async ValueTask ReturnFromGraveyardToBattlefieldAsync(
+        ICard card,
+        Player newController,
+        ResolutionContext ctx,
+        ZoneService? zones = null,
+        bool entersTapped = false)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        if (zones is null)
+        {
+            ReturnFromGraveyardToBattlefield(card, newController, zones, entersTapped);
+            return;
+        }
+
+        ArgumentNullException.ThrowIfNull(card);
+        ArgumentNullException.ThrowIfNull(newController);
+        await zones.MoveCardAsync(card, ZoneType.Graveyard, ZoneType.Battlefield, ctx, newController, entersTapped)
+            .ConfigureAwait(false);
+    }
+
+    /// <summary>
     /// CR 701.20 — return a card from <paramref name="owner"/>'s
     /// graveyard to that player's hand. ZoneService-routed when
     /// supplied; raw-zone fallback otherwise.
