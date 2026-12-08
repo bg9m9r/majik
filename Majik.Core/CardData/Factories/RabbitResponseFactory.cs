@@ -164,7 +164,7 @@ public static class RabbitResponseFactory
         if (!controlsRabbit) return;
 
         var peeked = ScryAction.Peek(controller, ScryAmount);
-        if (peeked.Count == 0) return;
+        if (ScryAction.NothingToSee(controller, ScryAmount, peeked)) return;
 
         // Prompt the live agent off the resolution context; fall back to the
         // registry, then all-to-bottom (same posture as BuildScrySelfEffect).

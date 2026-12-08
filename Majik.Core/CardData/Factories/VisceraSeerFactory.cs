@@ -95,7 +95,7 @@ public static class VisceraSeerFactory
                     // re-homes it), falling back to the owner when no context.
                     var you = (ctx.Source as Permanent)?.Controller ?? owner;
                     var peeked = ScryAction.Peek(you, 1);
-                    if (peeked.Count == 0) return;
+                    if (ScryAction.NothingToSee(you, 1, peeked)) return;
 
                     // Consult the registered agent when available; default
                     // to all-to-bottom otherwise (same posture as

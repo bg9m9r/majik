@@ -137,7 +137,7 @@ public static class KindledHeroismFactory
     {
         // CR 701.20 — scry 1 for the caster.
         var peeked = ScryAction.Peek(caster, ScryAmount);
-        if (peeked.Count == 0)
+        if (ScryAction.NothingToSee(caster, ScryAmount, peeked))
         {
             return; // empty library — scry short-circuits cleanly.
         }
@@ -157,6 +157,6 @@ public static class KindledHeroismFactory
                 TopOrder: Array.Empty<ICard>());
         }
 
-        ScryAction.Apply(caster, peeked.Count, decision);
+        ScryAction.Apply(caster, ScryAmount, decision);
     }
 }

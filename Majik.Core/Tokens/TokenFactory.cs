@@ -259,6 +259,21 @@ public static class TokenFactory
     public static Artifact CreateClue(Player controller, ZoneService? zones = null)
     {
         if (controller == null) throw new ArgumentNullException(nameof(controller));
+        // CR 111.1, 614.1a — creating a Clue is a token creation like any
+        // other: a token doubler makes more (#4888, investigate). The first is
+        // returned; the others enter beside it.
+        var spec = new TokenSpec("Clue", 0, 0, [CardSubtype.Clue], Colors: []);
+        if (controller.Replacements is { } bus && bus.Apply(new TokenCreationIntent(controller, spec, 1)) is { Count: > 1 } more)
+        {
+            var first = MintClue(more.Controller, zones);
+            for (var i = 1; i < more.Count; i++) MintClue(more.Controller, zones);
+            return first;
+        }
+        return MintClue(controller, zones);
+    }
+
+    private static Artifact MintClue(Player controller, ZoneService? zones)
+    {
         var token = new Artifact("Clue", "",
             subtypes: new[] { CardSubtype.Clue })
         {

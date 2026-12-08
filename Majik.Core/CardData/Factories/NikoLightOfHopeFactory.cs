@@ -416,7 +416,7 @@ public static class NikoLightOfHopeFactory
                 // CR 701.20 — Scry 1: consult the resolving agent; default to
                 // keep-on-top (empty ToBottom) when no agent is wired.
                 var peeked = ScryAction.Peek(controller, ShardScryAmount);
-                if (peeked.Count > 0)
+                if (!ScryAction.NothingToSee(controller, ShardScryAmount, peeked))
                 {
                     var agent = ctx.AgentFor(controller);
                     ScryAction.ScryDecision decision;
@@ -432,7 +432,7 @@ public static class NikoLightOfHopeFactory
                             TopOrder: peeked.ToList());
                     }
 
-                    ScryAction.Apply(controller, peeked.Count, decision);
+                    ScryAction.Apply(controller, ShardScryAmount, decision);
                 }
 
                 // CR 121.1 — "then draw a card". Empty library flags the SBA

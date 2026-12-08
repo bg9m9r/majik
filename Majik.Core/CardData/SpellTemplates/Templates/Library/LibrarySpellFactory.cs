@@ -74,7 +74,7 @@ internal static class LibrarySpellFactory
         EffectFactory: _ => new IEffect[] { new Effect($"surveil {n}", async ctx =>
         {
             var peeked = SurveilAction.Peek(caster, n);
-            if (peeked.Count == 0) return;
+            if (SurveilAction.NothingToSee(caster, n, peeked)) return;
 
             // Consult the registered agent when available; fall back to the
             // pre-agent default (all-to-graveyard) when none is registered.
@@ -100,7 +100,7 @@ internal static class LibrarySpellFactory
         EffectFactory: _ => new IEffect[] { new Effect("scry+draw", async ctx =>
         {
             var peeked = ScryAction.Peek(caster, n);
-            if (peeked.Count > 0)
+            if (!ScryAction.NothingToSee(caster, n, peeked))
             {
                 // Consult the registered agent when available; fall back to the
                 // pre-agent default (all-to-bottom) when none is registered.

@@ -75,13 +75,25 @@ public static class ExploreAction
         ReplacementBus? replacements,
         IEventBus? eventBus,
         ZoneService? zones,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        bool permanentHasLeft = false)
     {
         ArgumentNullException.ThrowIfNull(creature);
         ArgumentNullException.ThrowIfNull(controller);
 
         var bus = eventBus ?? EventBusRegistry.Get(controller);
         var zoneSvc = zones ?? ZoneServiceRegistry.Get(controller);
+        // CR 701.44c, 400.7 — a permanent that left the battlefield still
+        // explores (the card is revealed and moved), but there is nothing to
+        // put the counter on; a later object of the same card gets none.
+        var counterTarget = permanentHasLeft || creature.Zone != ZoneType.Battlefield ? null : creature;
+
+        // CR 701.44b — the permanent explored once the process is complete.
+        void Explored(ICard? card, bool land)
+        {
+            bus?.Publish(new CreatureExploredEvent(creature, controller, card, revealedLand: land));
+            bus?.Publish(new KeywordActionEvent(KeywordActionFamilies.Explore, controller, 1, [creature]));
+        }
 
         // CR 701.40b — reveal the top card of the controller's library (peek
         // only; the card stays on top until we decide where it goes).
@@ -91,8 +103,8 @@ public static class ExploreAction
         {
             // CR 701.40d — empty library: still put a +1/+1 counter on the
             // exploring permanent. No card to move.
-            PlaceCounter(creature, replacements, bus);
-            bus?.Publish(new CreatureExploredEvent(creature, controller, revealedCard: null, revealedLand: false));
+            PlaceCounter(counterTarget, replacements, bus);
+            Explored(null, land: false);
             return;
         }
 
@@ -100,13 +112,13 @@ public static class ExploreAction
         {
             // CR 701.40b — land card goes to the controller's hand. No counter.
             MoveFromLibrary(revealed, controller, ZoneType.Hand, zoneSvc);
-            bus?.Publish(new CreatureExploredEvent(creature, controller, revealed, revealedLand: true));
+            Explored(revealed, land: true);
             return;
         }
 
         // CR 701.40c — non-land: +1/+1 counter on the exploring permanent,
         // then keep on top OR put into graveyard (controller's choice).
-        PlaceCounter(creature, replacements, bus);
+        PlaceCounter(counterTarget, replacements, bus);
 
         var chooser = agent ?? AgentRegistry.Get(controller);
         var keepOnTop = chooser is null
@@ -120,10 +132,10 @@ public static class ExploreAction
         }
         // keepOnTop: the card is already on top of the library — no move.
 
-        bus?.Publish(new CreatureExploredEvent(creature, controller, revealed, revealedLand: false));
+        Explored(revealed, land: false);
     }
 
-    private static void PlaceCounter(ICard creature, ReplacementBus? replacements, IEventBus? bus)
+    private static void PlaceCounter(ICard? creature, ReplacementBus? replacements, IEventBus? bus)
     {
         // CR 701.40c / CR 122 — a single +1/+1 counter on the exploring
         // permanent. Routed through CountersService so replacement effects

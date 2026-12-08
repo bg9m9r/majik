@@ -5,7 +5,7 @@ using Majik.Core.Zones;
 namespace Majik.Core.Keywords;
 
 /// <summary>
-/// CR 701.20 / 702.130 — Scry N: look at top N cards of your library,
+/// CR 701.22 — Scry N: look at top N cards of your library,
 /// then put any number of them on the bottom of your library and the rest
 /// back on top in any order. Requires a player agent decision in the
 /// general case; this helper takes the decision pre-resolved as
@@ -22,11 +22,48 @@ public static class ScryAction
         player.Zones.Library.GetCards().Take(n).ToList();
 
     /// <summary>
-    /// Apply the agent's decision. <paramref name="decision"/> partitions the
-    /// peeked top N into bottom-bound and top-bound cards; engine reorders
-    /// the library accordingly.
+    /// The one entry point of scry (CR 701.22): applies the agent's decision and
+    /// tells the game the player scried. <paramref name="n"/> is the printed
+    /// number, also when the library holds fewer cards; <paramref name="decision"/>
+    /// partitions the cards looked at. Scry 0 is nothing (CR 701.22b).
+    /// "Look at the top N cards, then put them back" is not a scry: that is
+    /// <see cref="PutBack"/>.
     /// </summary>
     public static void Apply(Player player, int n, ScryDecision decision)
+    {
+        if (player == null) throw new ArgumentNullException(nameof(player));
+        var peeked = Peek(player, n);
+        PutBack(player, n, decision);
+        // CR 701.22b — scry 0 is no scry: nothing is told.
+        if (n <= 0) return;
+        // CR 701.22d — the player scried, also when there was no card to look at.
+        Announce(player, n, peeked);
+    }
+
+    /// <summary>
+    /// CR 701.22d — with no card to look at (an empty library) there is nothing
+    /// to ask, and the player has still scried: tells the game and answers true.
+    /// </summary>
+    public static bool NothingToSee(Player player, int n, IReadOnlyList<ICard> peeked)
+    {
+        ArgumentNullException.ThrowIfNull(player);
+        ArgumentNullException.ThrowIfNull(peeked);
+        if (peeked.Count > 0) return false;
+        if (n > 0) Announce(player, n, peeked);
+        return true;
+    }
+
+    private static void Announce(Player player, int n, IReadOnlyList<ICard> peeked) =>
+        Majik.Core.Events.EventBusRegistry.Get(player)?.Publish(
+            new Majik.Core.Events.KeywordActionEvent(KeywordActionFamilies.Scry, player, n, peeked));
+
+    /// <summary>
+    /// Puts the top <paramref name="n"/> cards of the library back as decided:
+    /// the top-bound ones on top in the given order, the others on the bottom.
+    /// The card movement of a scry, and of "look at the top cards, then put them
+    /// back" effects, which are no scry.
+    /// </summary>
+    public static void PutBack(Player player, int n, ScryDecision decision)
     {
         if (player == null) throw new ArgumentNullException(nameof(player));
         if (decision == null) throw new ArgumentNullException(nameof(decision));
@@ -36,6 +73,7 @@ public static class ScryAction
         {
             throw new InvalidOperationException("Scry decision must cover all peeked cards exactly once.");
         }
+        if (peeked.Count == 0) return;
 
         // Remove all peeked cards from library.
         foreach (var c in peeked)

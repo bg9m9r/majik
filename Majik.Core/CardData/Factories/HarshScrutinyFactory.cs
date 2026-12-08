@@ -176,7 +176,7 @@ public static class HarshScrutinyFactory
                         // to the bottom (pre-agent default). Empty library →
                         // peek is empty → no-op.
                         var peeked = ScryAction.Peek(caster, ScryAmount);
-                        if (peeked.Count > 0)
+                        if (!ScryAction.NothingToSee(caster, ScryAmount, peeked))
                         {
                             ScryAction.ScryDecision decision;
                             if (agent != null)
@@ -191,7 +191,7 @@ public static class HarshScrutinyFactory
                                     ToBottom: peeked.ToList(),
                                     TopOrder: Array.Empty<ICard>());
                             }
-                            ScryAction.Apply(caster, peeked.Count, decision);
+                            ScryAction.Apply(caster, ScryAmount, decision);
                         }
                     }),
                 };

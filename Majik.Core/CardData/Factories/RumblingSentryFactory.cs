@@ -105,7 +105,7 @@ public static class RumblingSentryFactory
                 var controller = card.Controller ?? owner;
 
                 var peeked = ScryAction.Peek(controller, ScryAmount);
-                if (peeked.Count > 0)
+                if (!ScryAction.NothingToSee(controller, ScryAmount, peeked))
                 {
                     var agent = ctx.AgentFor(controller);
                     ScryAction.ScryDecision decision;
@@ -121,7 +121,7 @@ public static class RumblingSentryFactory
                             ToBottom: peeked.ToList(),
                             TopOrder: Array.Empty<ICard>());
                     }
-                    ScryAction.Apply(controller, peeked.Count, decision);
+                    ScryAction.Apply(controller, ScryAmount, decision);
                 }
             });
 

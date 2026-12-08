@@ -149,7 +149,7 @@ public static class BygoneBishopFactory
 
         var investigateEffect = Effect.WithContext(
             $"{CardName}: investigate (create a Clue token, CR 701.39)",
-            rc => TokenFactory.CreateClue(card.Controller ?? owner, ResolvingGame.Zones(rc, zoneService)));
+            rc => Majik.Core.Primitives.Fx.Investigate(card.Controller ?? owner, ResolvingGame.Zones(rc, zoneService)));
 
         var investigateTrigger = new TriggeredAbility(
             source: card,

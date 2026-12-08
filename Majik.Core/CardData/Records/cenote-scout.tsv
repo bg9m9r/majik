@@ -1,4 +1,4 @@
 card	line	proved by	text
 Cenote Scout	hash	e9530db63215be51	
-Cenote Scout	0	-	{G} Creature — Merfolk Scout 1/1
-Cenote Scout	1	-	When this creature enters, it explores.
+Cenote Scout	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{G} Creature — Merfolk Scout 1/1
+Cenote Scout	1	family:explore(it;1;this enters)	When this creature enters, it explores.

@@ -180,6 +180,9 @@ public static class Fx
     public static void Fight(Permanent? a, Permanent? b)
     {
         if (a is null || b is null) return;
+        // CR 701.14b — a creature that left the battlefield or is no longer a
+        // creature does not fight, and then neither deals damage.
+        if (!CurrentTypes.IsCreatureOnBattlefield(a) || !CurrentTypes.IsCreatureOnBattlefield(b)) return;
 
         // CR 701.12a — snapshot both powers before any damage applies so the
         // exchange is genuinely simultaneous. #4352 — either fighter may be a
@@ -189,6 +192,9 @@ public static class Fx
 
         DealFightDamage(a, b, aPower);
         DealFightDamage(b, a, bPower);
+
+        if ((a.Controller ?? a.Owner) is { } fighter)
+            EventBusRegistry.Get(fighter)?.Publish(new KeywordActionEvent(KeywordActionFamilies.Fight, fighter, 1, [a, b]));
     }
 
     /// <summary>
@@ -641,14 +647,9 @@ public static class Fx
     {
         if (player is null) throw new ArgumentNullException(nameof(player));
 
-        // Snapshot the peeked cards BEFORE Apply mutates the library
-        // ordering, so the SurveilEvent carries the cards the player
-        // actually saw (matches "look at the top N cards" wording).
-        var peeked = SurveilAction.Peek(player, n);
-        SurveilAction.Apply(player, n, decision);
-
-        var bus = eventBus ?? EventBusRegistry.Get(player);
-        bus?.Publish(new SurveilEvent(player, n, peeked));
+        // SurveilAction.Apply is the one entry point: it publishes the
+        // SurveilEvent with the cards the player saw.
+        SurveilAction.Apply(player, n, decision, eventBus);
     }
 
     /// <summary>
@@ -997,7 +998,13 @@ public static class Fx
     /// <see cref="TokenFactory.CreateClue"/>. Modelled as Investigate
     /// (CR 701.18) for callers that just need a one-shot Investigate.</summary>
     public static Artifact Investigate(Player controller, ZoneService? zones = null)
-        => TokenFactory.CreateClue(controller, zones);
+    {
+        ArgumentNullException.ThrowIfNull(controller);
+        var clue = TokenFactory.CreateClue(controller, zones);
+        EventBusRegistry.Get(controller)?.Publish(
+            new KeywordActionEvent(KeywordActionFamilies.Investigate, controller, 1, [clue]));
+        return clue;
+    }
 
     /// <summary>CR 111 — create a Food token. Aliases
     /// <see cref="TokenFactory.CreateFood"/>.</summary>

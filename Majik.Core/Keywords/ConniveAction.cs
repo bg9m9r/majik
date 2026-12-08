@@ -45,13 +45,13 @@ public static class ConniveAction
         var controller = target.Controller;
         if (controller == null) return;
 
+        // A permanent that is not on the battlefield still connives (CR 701.50c),
+        // with nothing to put counters on; read before anything moves.
+        var onBattlefield = target.Zone == ZoneType.Battlefield;
+
         // ---- Draw X cards (CR 701.50b — all draws happen first). ----
-        for (var i = 0; i < n; i++)
-        {
-            var drawn = controller.Zones.Library.GetCards().FirstOrDefault();
-            if (drawn == null) break; // empty library — draw nothing further.
-            Fx.CompleteDraw(controller, drawn);
-        }
+        // The draw funnel: a draw from an empty library is remembered (CR 704.5b).
+        Fx.DrawCards(controller, n);
 
         // ---- Discard X cards (CR 701.50a — the controller's choice). ----
         var agent = AgentRegistry.Get(controller);
@@ -68,20 +68,24 @@ public static class ConniveAction
                 .ConfigureAwait(false);
             pick ??= hand[^1];
 
-            controller.Zones.Hand.RemoveCard(pick);
-            controller.Zones.Graveyard.AddCard(pick);
-            pick.SetZone(ZoneType.Graveyard);
+            // CR 701.9a — a discard like any other: replaceable (madness,
+            // Leyline of the Void) and seen by "whenever you discard".
+            Fx.DiscardCard(controller, pick, wasCost: false);
 
             if (!CurrentTypes.HasType(pick, CardType.Land)) nonlandDiscarded++;
         }
 
         // ---- +1/+1 counter per nonland card discarded (CR 701.50a/b). ----
-        if (nonlandDiscarded > 0)
+        if (nonlandDiscarded > 0 && onBattlefield && target.Zone == ZoneType.Battlefield)
         {
             // #4006 — placed through the game's replacement bus (the
             // controller's, CountersService's fallback): Hardened Scales and
             // Doubling Season see a connive counter (CR 614.1a, 122.6).
             Majik.Core.Services.CountersService.Add(target, CounterType.PlusOnePlusOne, nonlandDiscarded, replacements: null);
         }
+
+        // CR 701.50b — the permanent connived once the process is complete.
+        Majik.Core.Events.EventBusRegistry.Get(controller)?.Publish(
+            new Majik.Core.Events.KeywordActionEvent(KeywordActionFamilies.Connive, controller, n, [target]));
     }
 }

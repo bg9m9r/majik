@@ -1,5 +1,5 @@
 card	line	proved by	text
 Sentinel Totem	hash	eeb7dd1b26e0f8df	
 Sentinel Totem	0	-	{1} Artifact
-Sentinel Totem	1	-	When this artifact enters, scry 1.
+Sentinel Totem	1	family:scry(you;1;this enters)	When this artifact enters, scry 1.
 Sentinel Totem	2	-	{T}, Exile this artifact: Exile all graveyards.

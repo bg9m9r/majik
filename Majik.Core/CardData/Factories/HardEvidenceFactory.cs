@@ -148,7 +148,7 @@ public static class HardEvidenceFactory
                         () => ResolveBounce(raw, zoneService)),
                     new Effect(
                         $"{CardName}: investigate (create a Clue)",
-                        () => TokenFactory.CreateClue(caster)),
+                        () => Majik.Core.Primitives.Fx.Investigate(caster)),
                 };
             });
     }

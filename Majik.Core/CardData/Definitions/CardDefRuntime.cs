@@ -3147,7 +3147,7 @@ public static class CardDefRuntime
             async ctx =>
             {
                 var peeked = Majik.Core.Keywords.ScryAction.Peek(controller, amount);
-                if (peeked.Count == 0) return;
+                if (Majik.Core.Keywords.ScryAction.NothingToSee(controller, amount, peeked)) return;
 
                 // PLAN 01 (Slice D) — prompt the live agent off the resolution
                 // context; fall back to the registry, then all-to-bottom.
@@ -3176,7 +3176,7 @@ public static class CardDefRuntime
             async ctx =>
             {
                 var peeked = Majik.Core.Keywords.SurveilAction.Peek(controller, amount);
-                if (peeked.Count == 0) return;
+                if (Majik.Core.Keywords.SurveilAction.NothingToSee(controller, amount, peeked)) return;
 
                 // PLAN 01 (Slice D) — prompt the live agent off the resolution
                 // context; fall back to the registry, then all-to-graveyard.

@@ -253,7 +253,7 @@ public static class KutzilsFlankerFactory
         Fx.GainLife(controller, LifeGainAmount);
 
         var peeked = ScryAction.Peek(controller, ScryAmount);
-        if (peeked.Count == 0) return;
+        if (ScryAction.NothingToSee(controller, ScryAmount, peeked)) return;
 
         var agent = ctx.AgentFor(controller);
         ScryAction.ScryDecision decision;
@@ -270,7 +270,7 @@ public static class KutzilsFlankerFactory
                 TopOrder: Array.Empty<ICard>());
         }
 
-        ScryAction.Apply(controller, peeked.Count, decision);
+        ScryAction.Apply(controller, ScryAmount, decision);
     }
 
     /// <summary>

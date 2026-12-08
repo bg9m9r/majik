@@ -138,7 +138,7 @@ public static class CuratorOfMysteriesFactory
             {
                 var controller = card.Controller ?? owner;
                 var peeked = ScryAction.Peek(controller, ScryAmount);
-                if (peeked.Count == 0) return;
+                if (ScryAction.NothingToSee(controller, ScryAmount, peeked)) return;
 
                 var agent = ctx.AgentFor(controller);
                 ScryAction.ScryDecision decision;
@@ -155,7 +155,7 @@ public static class CuratorOfMysteriesFactory
                         ToBottom: peeked.ToList(),
                         TopOrder: Array.Empty<ICard>());
                 }
-                ScryAction.Apply(controller, peeked.Count, decision);
+                ScryAction.Apply(controller, ScryAmount, decision);
             });
 
         var cycleCondition = new EventTriggerCondition<CardCycledEvent>(

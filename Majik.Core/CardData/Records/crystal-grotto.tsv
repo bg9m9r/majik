@@ -1,6 +1,6 @@
 card	line	proved by	text
 Crystal Grotto	hash	30b7ca14e79e0135	
 Crystal Grotto	0	-	(no mana cost) Land
-Crystal Grotto	1	-	When this land enters, scry 1.
+Crystal Grotto	1	family:scry(you;1;this enters)	When this land enters, scry 1.
 Crystal Grotto	2	-	{T}: Add {C}.
 Crystal Grotto	3	-	{1}, {T}: Add one mana of any color.

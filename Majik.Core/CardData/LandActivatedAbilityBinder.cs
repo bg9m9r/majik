@@ -1027,7 +1027,7 @@ public static class LandActivatedAbilityBinder
             {
                 var ctrl = land.Controller ?? controller;
                 var peeked = ScryAction.Peek(ctrl, n);
-                if (peeked.Count == 0) return;
+                if (ScryAction.NothingToSee(ctrl, n, peeked)) return;
 
                 var agent = ctx.AgentFor(ctrl);
                 ScryAction.ScryDecision decision;
@@ -1040,7 +1040,7 @@ public static class LandActivatedAbilityBinder
                     decision = new ScryAction.ScryDecision(
                         ToBottom: peeked.ToList(), TopOrder: Array.Empty<ICard>());
                 }
-                Fx.Scry(ctrl, peeked.Count, decision);
+                Fx.Scry(ctrl, n, decision);
             });
 
         land.AddAbility(new ActivatedAbility(

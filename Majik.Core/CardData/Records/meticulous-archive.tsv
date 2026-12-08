@@ -1,5 +1,5 @@
 card	line	proved by	text
 Meticulous Archive	hash	6c4b5b02823c4df3	
-Meticulous Archive	0	-	(no mana cost) Land — Plains Island
-Meticulous Archive	1	-	This land enters tapped.
-Meticulous Archive	2	-	When this land enters, surveil 1.
+Meticulous Archive	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land — Plains Island
+Meticulous Archive	1	LinesBesideKeywordActionsInAGameTests.ASurveilLand_EntersTapped	This land enters tapped.
+Meticulous Archive	2	family:surveil(you;1;this enters)	When this land enters, surveil 1.

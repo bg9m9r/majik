@@ -1,5 +1,5 @@
 card	line	proved by	text
 Undercity Sewers	hash	54d1eb8e4c75b7eb	
-Undercity Sewers	0	-	(no mana cost) Land — Island Swamp
-Undercity Sewers	1	-	This land enters tapped.
-Undercity Sewers	2	-	When this land enters, surveil 1.
+Undercity Sewers	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land — Island Swamp
+Undercity Sewers	1	LinesBesideKeywordActionsInAGameTests.ASurveilLand_EntersTapped	This land enters tapped.
+Undercity Sewers	2	family:surveil(you;1;this enters)	When this land enters, surveil 1.

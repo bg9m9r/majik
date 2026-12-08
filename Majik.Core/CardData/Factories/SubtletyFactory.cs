@@ -150,7 +150,7 @@ public static class SubtletyFactory
                         ToBottom: Array.Empty<ICard>(),
                         TopOrder: peeked.ToList());
                 }
-                ScryAction.Apply(targetOwner, 1, decision);
+                ScryAction.PutBack(targetOwner, 1, decision);
             });
 
         etbTrigger = new TriggeredAbility(
