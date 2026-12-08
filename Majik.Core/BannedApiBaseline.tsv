@@ -157,7 +157,6 @@ ICard.HasType(CardType)	CardData/Factories/AtraxaGrandUnifierFactory.cs	1
 non-static card lambda	CardData/Factories/AtraxaGrandUnifierFactory.cs	1
 non-static card lambda	CardData/Factories/AttackTaxPaywallBuilder.cs	7
 class test: Creature	CardData/Factories/AugurOfAutumnFactory.cs	1
-non-static card lambda	CardData/Factories/AugurOfAutumnFactory.cs	1
 ICard.HasType(CardType)	CardData/Factories/AugurOfBolasFactory.cs	2
 non-static card lambda	CardData/Factories/AugurOfBolasFactory.cs	1
 non-static card lambda	CardData/Factories/AuntiesHovelFactory.cs	1
@@ -294,7 +293,7 @@ non-static card lambda	CardData/Factories/BoggartTrawlerFactory.cs	2
 Card.HasSubtype(CardSubtype)	CardData/Factories/BoilFactory.cs	1
 non-static card lambda	CardData/Factories/BoilFactory.cs	1
 non-static card lambda	CardData/Factories/BojukaBogFactory.cs	1
-non-static card lambda	CardData/Factories/BolassCitadelFactory.cs	4
+non-static card lambda	CardData/Factories/BolassCitadelFactory.cs	3
 non-static card lambda	CardData/Factories/BoltOfKeranosFactory.cs	2
 non-static card lambda	CardData/Factories/BoltwaveFactory.cs	1
 non-static card lambda	CardData/Factories/BomatCourierFactory.cs	2
@@ -598,8 +597,7 @@ non-static card lambda	CardData/Factories/CrimePunishmentFactory.cs	3
 Card.HasType(CardType)	CardData/Factories/CripplingBlightFactory.cs	1
 class test: Creature	CardData/Factories/CripplingBlightFactory.cs	1
 non-static card lambda	CardData/Factories/CripplingBlightFactory.cs	1
-Card.HasType(CardType)	CardData/Factories/CrucibleOfWorldsFactory.cs	2
-non-static card lambda	CardData/Factories/CrucibleOfWorldsFactory.cs	2
+non-static card lambda	CardData/Factories/CrucibleOfWorldsFactory.cs	1
 non-static card lambda	CardData/Factories/CruelCelebrantFactory.cs	2
 non-static card lambda	CardData/Factories/CrumblingVestigeFactory.cs	1
 Card.HasSubtype(CardSubtype)	CardData/Factories/CruxOfFateFactory.cs	1
@@ -996,7 +994,6 @@ class test: Creature	CardData/Factories/FesteringMummyFactory.cs	2
 non-static card lambda	CardData/Factories/FesteringMummyFactory.cs	2
 ICard.HasType(CardType)	CardData/Factories/FestivalCrasherFactory.cs	2
 non-static card lambda	CardData/Factories/FestivalCrasherFactory.cs	2
-ConditionalWeakTable keyed by a card	CardData/Factories/FestivalOfEmbersFactory.cs	1
 ICard.HasType(CardType)	CardData/Factories/FestivalOfEmbersFactory.cs	2
 non-static card lambda	CardData/Factories/FestivalOfEmbersFactory.cs	2
 ICard.HasSubtype(CardSubtype)	CardData/Factories/FetchLandCycleFactory.cs	2
@@ -1723,9 +1720,8 @@ ICard.HasType(CardType)	CardData/Factories/LupinflowerVillageFactory.cs	1
 non-static card lambda	CardData/Factories/LupinflowerVillageFactory.cs	2
 Card.HasType(CardType)	CardData/Factories/LureFactory.cs	1
 non-static card lambda	CardData/Factories/LurkingRoperFactory.cs	1
-ConditionalWeakTable keyed by a card	CardData/Factories/LurrusOfTheDreamDenFactory.cs	1
 ICard.HasType(CardType)	CardData/Factories/LurrusOfTheDreamDenFactory.cs	7
-non-static card lambda	CardData/Factories/LurrusOfTheDreamDenFactory.cs	2
+non-static card lambda	CardData/Factories/LurrusOfTheDreamDenFactory.cs	1
 non-static card lambda	CardData/Factories/MabelHeirToCragflameFactory.cs	1
 Card.HasType(CardType)	CardData/Factories/MadcapSkillsFactory.cs	1
 non-static card lambda	CardData/Factories/MadcapSkillsFactory.cs	1
@@ -2242,8 +2238,7 @@ non-static card lambda	CardData/Factories/RampagingBalothsFactory.cs	1
 ICard.HasType(CardType)	CardData/Factories/RampagingFerocidonFactory.cs	1
 class test: Creature	CardData/Factories/RampagingFerocidonFactory.cs	1
 non-static card lambda	CardData/Factories/RampagingFerocidonFactory.cs	3
-Card.HasType(CardType)	CardData/Factories/RamunapExcavatorFactory.cs	2
-non-static card lambda	CardData/Factories/RamunapExcavatorFactory.cs	2
+non-static card lambda	CardData/Factories/RamunapExcavatorFactory.cs	1
 non-static card lambda	CardData/Factories/RamunapRuinsFactory.cs	2
 Card.HasType(CardType)	CardData/Factories/RancorFactory.cs	1
 non-static card lambda	CardData/Factories/RancorFactory.cs	2

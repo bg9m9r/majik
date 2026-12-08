@@ -20,16 +20,13 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// ## Implemented
 /// - <b>You may cast Goblin spells from the top of your library</b>
-///   (CR 601.3e): the bus-aware <see cref="Create(Player, IEventBus)"/> overload
-///   attaches a <see cref="LibraryTopPlayStaticEffect"/> registering a
-///   <see cref="TopPlayFilter.Creatures"/> + reveal-top grant whose
-///   <c>extraPredicate</c> demands the top card be a Goblin
-///   (<see cref="IsGoblinCard"/>), while Snoop is on the battlefield (revoked on
-///   leave, CR 603.6e). When the controller's top library card is a Goblin
+///   (CR 601.3): a <see cref="TopPlayFilter.Creatures"/> + reveal-top permission
+///   whose <c>extraPredicate</c> demands the top card be a Goblin
+///   (<see cref="IsGoblinCard"/>),
+///   registered with <see cref="ZonePlayPermissions.WhileOnBattlefield"/>, so it
+///   is held while Snoop is on the battlefield. When the controller's top library card is a Goblin
 ///   creature they may cast it from the library: the card goes onto the stack
-///   via <see cref="Majik.Core.Game.SpellCastFlow"/> (which moves a card from
-///   whatever zone it occupies onto the stack, stamps the "cast from library"
-///   sentinel, and now authorizes the cast against this grant, CR 601.3e).
+///   via <see cref="Majik.Core.Game.SpellCastFlow"/>.
 /// - <b>Card shape</b> with three description-only <see cref="StaticAbility"/>
 ///   riders carrying their printed text (audit / dispatch / bot surfaces) plus
 ///   the <see cref="LookAtTopOfLibrary"/> peek helper.
@@ -64,34 +61,20 @@ public static class ConspicuousSnoopFactory
     public const string CopyActivatedAbilitiesDescription =
         "As long as the top card of your library is a Goblin card, this creature has all activated abilities of that card.";
 
-    /// <summary>
-    /// Construct Conspicuous Snoop with no live bus wiring. The three oracle
-    /// riders are attached as description-only <see cref="StaticAbility"/>
-    /// entries (CR 604.1); the live "cast Goblin spells from the top" grant is
-    /// NOT registered (use the <see cref="Create(Player, IEventBus)"/> overload).
-    /// Suitable for shape / dispatch tests.
-    /// </summary>
+    /// <summary>Build Conspicuous Snoop.</summary>
     public static Creature Create(Player owner) => Create(owner, eventBus: null);
 
-    /// <summary>
-    /// Effects-aware build — the overload the production
-    /// <c>NamedCardFactory.CreateGeneratedWithEffects</c> dispatch invokes.
-    /// When <paramref name="continuousEffects"/> carries an event bus, the
-    /// cast-Goblin-spells-from-top grant is registered (and revoked) as Snoop
-    /// enters / leaves the battlefield. Mirrors Mystic Forge's production-routing
-    /// overload so the permission is genuinely live in a real match.
-    /// </summary>
+    /// <summary>The overload the production dispatch invokes; the permission
+    /// needs no service from <paramref name="continuousEffects"/>.</summary>
     public static Creature Create(Player owner, ContinuousEffectsService? continuousEffects)
         => Create(owner, continuousEffects?.EventBus);
 
     /// <summary>
     /// Construct Conspicuous Snoop. The three oracle riders are attached as
     /// description-only <see cref="StaticAbility"/> entries (active on the
-    /// battlefield only per CR 604.1). When <paramref name="eventBus"/> is
-    /// supplied, a <see cref="LibraryTopPlayStaticEffect"/> registers the
-    /// "may cast Goblin spells from the top, revealed" grant (CR 601.3e /
-    /// CR 715.4) while Snoop is on the battlefield. See class doc for the
-    /// deferred copy-abilities clause.
+    /// battlefield only per CR 604.1) and the permission follows the card.
+    /// <paramref name="eventBus"/> is not used. See class doc for the deferred
+    /// copy-abilities clause.
     /// </summary>
     public static Creature Create(Player owner, IEventBus? eventBus)
     {
@@ -126,20 +109,11 @@ public static class ConspicuousSnoopFactory
             controller: owner,
             description: CopyActivatedAbilitiesDescription));
 
-        // CR 601.3e / CR 715.4 — live "cast Goblin spells from the top,
-        // revealed" grant, battlefield-gated. A Creatures-filter grant whose
-        // extra predicate also demands the top card be a Goblin.
-        if (eventBus != null)
-        {
-            var lifecycle = new LibraryTopPlayStaticEffect(
-                source: card,
-                controller: owner,
-                filter: TopPlayFilter.Creatures,
-                eventBus: eventBus,
-                revealsTop: true,
-                extraPredicate: IsGoblinCard);
-            lifecycle.Attach();
-        }
+        // CR 601.3e / 305.1 / 401.5 — "you may cast Goblin spells from the top of your
+        // library", revealed, while Snoop is on the battlefield.
+        ZonePlayPermissions.WhileOnBattlefield(
+            card, LibraryTopPlayPermissions.Permission(
+                TopPlayFilter.Creatures, extraPredicate: IsGoblinCard));
 
         return card;
     }

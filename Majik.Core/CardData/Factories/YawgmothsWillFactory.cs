@@ -3,6 +3,7 @@ using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Effects;
 using Majik.Core.Players;
+using Majik.Core.Rules;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -18,14 +19,10 @@ namespace Majik.Core.CardData.Factories;
 /// ## Implemented (v1)
 /// - Sorcery shape, mana cost {2}{B}.
 /// - Resolve effect (via <see cref="BuildResolveEffect"/>) does two things:
-///     a) Stamps a <see cref="Card.GrantRuntimeGraveyardCast"/> on every
-///        card currently in the controller's graveyard, granting the
-///        "you may play this card from your graveyard" permission for the
-///        rest of the turn (CR 118.9). The stamped cost is the card's own
-///        printed mana cost — Yawgmoth's Will does not waive payment,
-///        only the zone restriction. Callers cast a stamped card via
-///        <see cref="Majik.Core.Costs.GraveyardCastAlternativeCost"/>
-///        built from that cost.
+///     a) Lets the caster play every card then in their graveyard until end
+///        of turn, lands included, each for its own costs
+///        (<see cref="ZonePlayPermissions.CardFromGraveyardUntilEndOfTurn"/>,
+///        CR 601.3 / 305.1 / 514.2). The priority offer lists them.
 ///     b) Registers a <see cref="YawgmothsWillGraveToExileReplacement"/>
 ///        on the supplied <see cref="ReplacementBus"/>, intercepting
 ///        every <see cref="ZoneMoveIntent"/> whose destination is
@@ -48,15 +45,6 @@ namespace Majik.Core.CardData.Factories;
 ///   graveyard at all. Therefore the cast-from-grave grant naturally
 ///   does not need to be re-stamped on each new entrant — there are no
 ///   new entrants. This is correct behaviour, not a gap.
-/// - <b>Stamp-clear on EOT</b>: the per-card
-///   <see cref="Card.RuntimeGraveyardCastCost"/> stamps are not cleared
-///   at end of turn. Since the cards no longer match the
-///   <see cref="Majik.Core.Costs.GraveyardCastAlternativeCost"/> caster
-///   ownership check after they leave the graveyard (and any card that
-///   stays in graveyard is, in practice, still gated by the engine's
-///   absence of "any time you could cast a sorcery" sorcery-speed-only
-///   timing on instants vs sorceries from grave), the stamp is benign
-///   past EOT. A bus-aware overload could clear it; deferred.
 /// - <b>"During each of your turns" timing</b>: Yawgmoth's Will only
 ///   functions on its controller's turn (oracle: "Until end of turn,
 ///   you may play cards from your graveyard"). Since the sorcery itself
@@ -95,11 +83,8 @@ public static class YawgmothsWillFactory
 
     /// <summary>
     /// Build Yawgmoth's Will's resolve effect. Two halves:
-    ///   1. Stamp <see cref="Card.GrantRuntimeGraveyardCast"/> on every
-    ///      card in <paramref name="caster"/>'s graveyard with that
-    ///      card's printed mana cost. Callers compose the stamped cost
-    ///      with a <see cref="Majik.Core.Costs.GraveyardCastAlternativeCost"/>
-    ///      to actually cast.
+    ///   1. <paramref name="caster"/> may play the cards in their graveyard until
+    ///      end of turn.
     ///   2. Register a <see cref="YawgmothsWillGraveToExileReplacement"/>
     ///      on the supplied <paramref name="replacements"/> bus. When
     ///      null, the grave-to-exile half is skipped (suitable for the
@@ -118,20 +103,19 @@ public static class YawgmothsWillFactory
             {
                 var replacementsInPlay = ResolvingGame.Replacements(rc, replacements);
                 // -----------------------------------------------------------
-                // CR 118.9 — "you may play cards from your graveyard". Stamp
-                // a runtime grave-cast grant on every card currently in the
-                // caster's graveyard. The granted cost is the card's own
-                // printed mana cost (Yawgmoth's Will does not waive the
-                // mana cost, only the zone restriction).
+                // CR 601.3 / 305.1 — "until end of turn, you may play cards
+                // from your graveyard": lands are played, other cards cast
+                // for their own costs. No card arrives there later this turn
+                // (the replacement below), so the cards there now are all.
                 // -----------------------------------------------------------
                 foreach (var c in caster.Zones.Graveyard.GetCards().ToList())
                 {
                     if (c is Card concrete)
                     {
-                        concrete.GrantRuntimeGraveyardCast(concrete.ManaCostValue);
+                        ZonePlayPermissions.CardFromGraveyardUntilEndOfTurn(
+                            concrete, caster, ResolvingGame.EventBus(rc, null));
                     }
                 }
-
                 // -----------------------------------------------------------
                 // CR 614 — "If a card would be put into your graveyard from
                 // anywhere this turn, exile it instead." Funnel through the
