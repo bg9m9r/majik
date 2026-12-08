@@ -79,4 +79,22 @@ public sealed class TokenDoublerReplacement : IReplacementEffect<TokenCreationIn
         ArgumentNullException.ThrowIfNull(controller);
         return new TokenDoublerReplacement(intent => ReferenceEquals(intent.Controller, controller));
     }
+
+    /// <summary>"If an effect would create one or more tokens under your
+    /// control", printed on <paramref name="card"/>: held on the game's bus
+    /// while it is on the battlefield, for whoever controls it then (CR
+    /// 611.3a, 614.1a).</summary>
+    public static TCard OfItsController<TCard>(Majik.Core.CardData.CardBuildContext ctx, TCard card)
+        where TCard : Majik.Core.Cards.Permanent
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        return ctx.ReplacementsWhileOnBattlefield(bus =>
+        {
+            bus.Register<TokenCreationIntent>(new TokenDoublerReplacement(
+                intent => card.Zone == Majik.Core.Zones.ZoneType.Battlefield
+                          && ReferenceEquals(intent.Controller, card.Controller ?? card.Owner),
+                source: card));
+            return card;
+        });
+    }
 }
