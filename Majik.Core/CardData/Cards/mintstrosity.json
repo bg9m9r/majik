@@ -1,0 +1,22 @@
+{
+  "name": "Mintstrosity",
+  "manaCost": "{1}{B}",
+  "types": ["Creature"],
+  "subtypes": ["Horror"],
+  "power": 3,
+  "toughness": 1,
+  "abilities": [
+    {
+      "kind": "triggered",
+      "trigger": {
+        "type": "dies_self"
+      },
+      "effects": [
+        {
+          "type": "create_predefined_token",
+          "token": "Food"
+        }
+      ]
+    }
+  ]
+}

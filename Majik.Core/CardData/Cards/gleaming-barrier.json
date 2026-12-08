@@ -1,0 +1,23 @@
+{
+  "name": "Gleaming Barrier",
+  "manaCost": "{2}",
+  "types": ["Creature", "Artifact"],
+  "subtypes": ["Wall"],
+  "power": 0,
+  "toughness": 4,
+  "keywords": ["Defender"],
+  "abilities": [
+    {
+      "kind": "triggered",
+      "trigger": {
+        "type": "dies_self"
+      },
+      "effects": [
+        {
+          "type": "create_predefined_token",
+          "token": "Treasure"
+        }
+      ]
+    }
+  ]
+}

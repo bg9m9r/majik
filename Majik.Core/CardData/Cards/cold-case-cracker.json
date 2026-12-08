@@ -1,0 +1,24 @@
+{
+  "name": "Cold Case Cracker",
+  "manaCost": "{3}{U}",
+  "types": ["Creature"],
+  "subtypes": ["Spirit", "Detective"],
+  "power": 3,
+  "toughness": 3,
+  "keywords": ["Flying"],
+  "abilities": [
+    {
+      "kind": "triggered",
+      "trigger": {
+        "type": "dies_self"
+      },
+      "effects": [
+        {
+          "type": "create_predefined_token",
+          "token": "Clue",
+          "investigate": true
+        }
+      ]
+    }
+  ]
+}

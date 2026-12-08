@@ -1,0 +1,5 @@
+card	line	proved by	text
+Scream Puff	hash	09d1f5917c219ed6	
+Scream Puff	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{4}{B} Creature — Horror 4/5
+Scream Puff	1	family:combat-keyword(deathtouch)	Deathtouch
+Scream Puff	2	family:food(you;1;this deals combat damage to a player)	Whenever this creature deals combat damage to a player, create a Food token.

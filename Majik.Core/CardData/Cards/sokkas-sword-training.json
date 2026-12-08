@@ -1,0 +1,6 @@
+{
+  "name": "Sokka's Sword Training",
+  "types": ["Instant"],
+  "subtypes": ["Lesson"],
+  "manaCost": "{1}{W}"
+}

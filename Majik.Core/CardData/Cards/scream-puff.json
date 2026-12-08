@@ -1,0 +1,23 @@
+{
+  "name": "Scream Puff",
+  "manaCost": "{4}{B}",
+  "types": ["Creature"],
+  "subtypes": ["Horror"],
+  "power": 4,
+  "toughness": 5,
+  "keywords": ["Deathtouch"],
+  "abilities": [
+    {
+      "kind": "triggered",
+      "trigger": {
+        "type": "whenever_this_deals_combat_damage_to_a_player"
+      },
+      "effects": [
+        {
+          "type": "create_predefined_token",
+          "token": "Food"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "name": "Piggy Bank",
+  "manaCost": "{1}{R}",
+  "types": ["Creature", "Artifact"],
+  "subtypes": ["Boar", "Toy"],
+  "power": 3,
+  "toughness": 2,
+  "abilities": [
+    {
+      "kind": "triggered",
+      "trigger": {
+        "type": "dies_self"
+      },
+      "effects": [
+        {
+          "type": "create_predefined_token",
+          "token": "Treasure"
+        }
+      ]
+    }
+  ]
+}

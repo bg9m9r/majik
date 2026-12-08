@@ -1,0 +1,4 @@
+card	line	proved by	text
+Hoard Robber	hash	ca15c67c2348e79b	
+Hoard Robber	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{B} Creature — Tiefling Rogue 1/3
+Hoard Robber	1	family:treasure(you;1;this deals combat damage to a player)	Whenever this creature deals combat damage to a player, create a Treasure token.

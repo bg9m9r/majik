@@ -44,6 +44,7 @@ public sealed class EntersTriggerLookBackInventoryTests
     /// permanent leaves at once. Shrink-only; each names its item.</summary>
     private static readonly Dictionary<string, string> LostAllowed = new(StringComparer.Ordinal)
     {
+        ["Cursed Courtier"] = "correct: a Role token attached to a creature that has left is not created (CR 303.4i)",
         ["Gray Merchant of Asphodel"] = "correct: devotion is counted as it resolves, without the Merchant (CR 608.2h); the table has no other black permanent",
         ["Kessig Malcontents"] = "correct: the Humans you control are counted as it resolves (CR 608.2h)",
         ["Shaman of the Pack"] = "correct: the Elves you control are counted as it resolves (CR 608.2h)",

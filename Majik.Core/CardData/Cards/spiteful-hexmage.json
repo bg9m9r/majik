@@ -1,0 +1,23 @@
+{
+  "name": "Spiteful Hexmage",
+  "manaCost": "{B}",
+  "types": ["Creature"],
+  "subtypes": ["Human", "Warlock"],
+  "power": 3,
+  "toughness": 2,
+  "abilities": [
+    {
+      "kind": "triggered",
+      "trigger": {
+        "type": "etb_self"
+      },
+      "effects": [
+        {
+          "type": "create_predefined_token",
+          "token": "Cursed Role",
+          "attachedTo": "target creature you control"
+        }
+      ]
+    }
+  ]
+}

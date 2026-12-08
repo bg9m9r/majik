@@ -1,0 +1,4 @@
+card	line	proved by	text
+Beamsaw Prospector	hash	479149a5f92fd5d4	
+Beamsaw Prospector	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{B} Creature — Human Artificer 2/1
+Beamsaw Prospector	1	family:lander(you;1;this dies)	When this creature dies, create a Lander token.

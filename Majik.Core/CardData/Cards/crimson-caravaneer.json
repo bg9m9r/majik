@@ -1,0 +1,23 @@
+{
+  "name": "Crimson Caravaneer",
+  "manaCost": "{2}{R}",
+  "types": ["Creature"],
+  "subtypes": ["Human", "Scout"],
+  "power": 1,
+  "toughness": 2,
+  "keywords": ["Double strike", "Trample"],
+  "abilities": [
+    {
+      "kind": "triggered",
+      "trigger": {
+        "type": "whenever_this_deals_combat_damage_to_a_player"
+      },
+      "effects": [
+        {
+          "type": "create_predefined_token",
+          "token": "Junk"
+        }
+      ]
+    }
+  ]
+}

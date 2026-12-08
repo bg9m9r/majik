@@ -1,0 +1,23 @@
+{
+  "name": "Prosperous Pirates",
+  "manaCost": "{4}{U}",
+  "types": ["Creature"],
+  "subtypes": ["Human", "Pirate"],
+  "power": 3,
+  "toughness": 4,
+  "abilities": [
+    {
+      "kind": "triggered",
+      "trigger": {
+        "type": "etb_self"
+      },
+      "effects": [
+        {
+          "type": "create_predefined_token",
+          "token": "Treasure",
+          "count": 2
+        }
+      ]
+    }
+  ]
+}

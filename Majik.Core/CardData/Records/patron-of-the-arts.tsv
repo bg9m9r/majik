@@ -1,0 +1,4 @@
+card	line	proved by	text
+Patron of the Arts	hash	35eeea0f6ae9144e	
+Patron of the Arts	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{R} Creature — Dragon Noble 3/1
+Patron of the Arts	1	family:treasure(you;1;this enters or dies)	When this creature enters or dies, create a Treasure token.
