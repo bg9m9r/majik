@@ -63,7 +63,14 @@ public static class ZonePlayPermissions
         internal readonly object Gate = new();
     }
 
-    internal sealed class Grant(object token, Player player, ZonePlayPermission permission, TopPlayFilter? filter)
+    /// <summary>The turn a once-each-turn permission was last used on.</summary>
+    internal sealed class TurnUse
+    {
+        public int? OnTurn { get; set; }
+    }
+
+    internal sealed class Grant(
+        object token, Player player, ZonePlayPermission permission, TopPlayFilter? filter, TurnUse use)
     {
         public object Token { get; } = token;
         public Player Player { get; } = player;
@@ -72,8 +79,7 @@ public static class ZonePlayPermissions
         /// <summary>The filter a <see cref="LibraryTopPlayPermissions"/> grant was made with.</summary>
         public TopPlayFilter? Filter { get; } = filter;
 
-        /// <summary>The turn a once-each-turn permission was last used on.</summary>
-        public int? UsedOnTurn { get; set; }
+        public TurnUse Use { get; } = use;
     }
 
     private static readonly AmbientRegistryStore<Store> _ambient = new();
@@ -95,11 +101,16 @@ public static class ZonePlayPermissions
         ArgumentNullException.ThrowIfNull(source);
         Check(permission);
         var card = (Card)source;
+        // A once-each-turn use belongs to the object and the player (CR
+        // 400.7): it outlives a change of control and back.
+        var uses = new Dictionary<(ObjectRef Object, Player Player), TurnUse>();
         card.AddBattlefieldRegistration(() =>
         {
             if ((card.Controller ?? card.Owner) is not { } player) return static () => { };
+            var key = (card.Ref, player);
+            if (!uses.TryGetValue(key, out var use)) uses[key] = use = new TurnUse();
             var token = new object();
-            Add(token, player, permission);
+            Add(token, player, permission, filter: null, use);
             return () => Remove(token);
         });
     }
@@ -110,7 +121,8 @@ public static class ZonePlayPermissions
     public static void Add(object token, Player player, ZonePlayPermission permission) =>
         Add(token, player, permission, filter: null);
 
-    internal static void Add(object token, Player player, ZonePlayPermission permission, TopPlayFilter? filter)
+    internal static void Add(
+        object token, Player player, ZonePlayPermission permission, TopPlayFilter? filter, TurnUse? use = null)
     {
         ArgumentNullException.ThrowIfNull(token);
         ArgumentNullException.ThrowIfNull(player);
@@ -123,7 +135,7 @@ public static class ZonePlayPermissions
             {
                 return;
             }
-            store.Grants.Add(new Grant(token, player, permission, filter));
+            store.Grants.Add(new Grant(token, player, permission, filter, use ?? new TurnUse()));
         }
     }
 

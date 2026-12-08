@@ -98,7 +98,7 @@ public static class PlayPermissions
     private static IEnumerable<PermittedCast> FromOwnGraveyard(Player player, bool onTheirTurn, int turnNumber)
     {
         var standing = Holding(player, ZoneType.Graveyard, onTheirTurn)
-            .Where(g => !g.Permission.OnceEachTurn || g.UsedOnTurn != turnNumber)
+            .Where(g => !g.Permission.OnceEachTurn || g.Use.OnTurn != turnNumber)
             .ToList();
         foreach (var card in player.Zones.Graveyard.GetCards().ToList())
         {
@@ -174,8 +174,8 @@ public static class PlayPermissions
         public bool CanCast(ICard card, Player caster) =>
             ZonePlayPermissions.StillGiven(grant)
             && grant.Permission.Spells?.Invoke(card) == true
-            && (!grant.Permission.OnceEachTurn || grant.UsedOnTurn != turnNumber);
+            && (!grant.Permission.OnceEachTurn || grant.Use.OnTurn != turnNumber);
 
-        public void NotePerformed(ICard card, Player caster) => grant.UsedOnTurn = turnNumber;
+        public void NotePerformed(ICard card, Player caster) => grant.Use.OnTurn = turnNumber;
     }
 }

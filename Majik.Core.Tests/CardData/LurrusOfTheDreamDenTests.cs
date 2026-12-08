@@ -127,6 +127,27 @@ public class LurrusOfTheDreamDenTests
         Permitted(game, game.Alice, turn: 3).Should().HaveCount(2, "a new turn");
     }
 
+    /// <summary>The use belongs to the object (CR 400.7): a change of control
+    /// and back does not give it again, a new Lurrus does.</summary>
+    [Fact]
+    public void Lurrus_ASpentUseStaysSpentUntilItIsANewObject()
+    {
+        using var game = new TestGame();
+        var lurrus = game.Place(game.Alice, "Lurrus of the Dream-Den");
+        var bauble = game.Place(game.Alice, "Mishra's Bauble", ZoneType.Graveyard);
+        Permitted(game, game.Alice, turn: 1).Single().Cost!.PayAtCast(bauble, game.Alice);
+
+        lurrus.SetController(game.Bob);
+        lurrus.SetController(game.Alice);
+
+        Permitted(game, game.Alice, turn: 1).Should().BeEmpty("the same object, the same turn");
+
+        game.Services.Zones.MoveCardTo(lurrus, ZoneType.Exile);
+        game.Services.Zones.MoveCardTo(lurrus, ZoneType.Battlefield);
+
+        Permitted(game, game.Alice, turn: 1).Should().HaveCount(1, "a new object");
+    }
+
     private static IReadOnlyList<PermittedCast> Permitted(TestGame game, Player activePlayer, int turn) =>
         PlayPermissions.Casts(game.Alice, game.Players, activePlayer, turn).ToList();
 }
