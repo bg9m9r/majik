@@ -49,13 +49,6 @@ internal sealed class OfferDryRun
         return CardImplementation.IsLandPlayable(land, out var why) ? null : why;
     }
 
-    /// <summary>
-    /// CR 601.2 — why this way of casting <paramref name="card"/> can't be
-    /// completed now, or null. Suspend is a special action and the back land
-    /// face of a modal double-faced card a land play; each is judged as what
-    /// it is.
-    /// </summary>
-    /// <param name="backFace">The back face of a modal double-faced card (CR 712.3).</param>
     /// <summary>CR 117.1b / 602.2 — why the ability can't be activated now, in
     /// the words the offer shows, or null: every activation stage run dry.</summary>
     public string? WhyNotActivate(IActivatedAbility ability) => WhyNot(Activatable.Of(ability));
@@ -69,6 +62,13 @@ internal sealed class OfferDryRun
             new ActivationProposal { Activator = _self, What = what, Payer = _payer },
             new ActivationDryContext(_ctx, Mana));
 
+    /// <summary>
+    /// CR 601.2 — why this way of casting <paramref name="card"/> can't be
+    /// completed now, or null. Suspend is a special action and the back land
+    /// face of a modal double-faced card a land play; each is judged as what
+    /// it is.
+    /// </summary>
+    /// <param name="backFace">The back face of a modal double-faced card (CR 712.3).</param>
     public string? WhyNotCast(
         ICard card, IAlternativeCost? alternative, IReadOnlyList<IAdditionalCost>? additional, bool backFace = false)
     {
