@@ -86,7 +86,7 @@ public sealed record Pay(Player For, DecisionContext Context, ManaCost Cost, Man
         if (answer is null) return DecisionCheck.Illegal("no answer");
         if (answer.IsCancelled) return DecisionCheck.Legal;
         return Subject?.Refusal?.Invoke(answer) is { } problem
-            ? DecisionCheck.Illegal(problem.ToString() ?? "the sources do not pay the cost")
+            ? DecisionCheck.Illegal(problem.Text)
             : DecisionCheck.Legal;
     }
 
