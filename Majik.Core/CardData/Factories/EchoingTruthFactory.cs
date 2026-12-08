@@ -195,7 +195,7 @@ public static class EchoingTruthFactory
         // matches, across every battlefield, controller-agnostic. Snapshot
         // first so bouncing one (a zone move) doesn't disturb enumeration
         // (mirrors the Maelstrom Pulse snapshot pattern).
-        var toBounce = allPlayers
+        var toBounce = ApnapOrdering.PlayersThisTurn(allPlayers)
             .SelectMany(pl => pl.Zones.Battlefield.GetCards())
             .OfType<Permanent>()
             .Where(perm => string.Equals(perm.GetEffectiveName(), targetName, StringComparison.Ordinal))

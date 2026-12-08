@@ -193,53 +193,30 @@ public static class PickYourPoisonFactory
             var players = p.AllPlayers is { Count: > 0 } fresh ? fresh : allPlayers;
             if (players == null) return;
 
-            foreach (var pl in players)
-            {
-                // "Each opponent" — exclude the caster (CR 102.1).
-                if (ReferenceEquals(pl, caster)) continue;
+            // "Each opponent" — exclude the caster (CR 102.1); a player who
+            // has left the game is nobody's opponent (CR 800.4a).
+            var opponents = players.Where(pl => pl is { HasLost: false } && !ReferenceEquals(pl, caster)).ToList();
 
-                // Pre-filter to legal picks for the chosen mode. CR 701.21a —
-                // every matching permanent this player controls, whoever owns it.
-                var candidates = SacrificeChoice.Eligible(pl, c => filter(c))
-                    .Cast<ICard>()
-                    .ToList();
+            // CR 101.4 — each opponent chooses in APNAP order ("of their
+            // choice": the affected player's own seat answers), then the
+            // chosen permanents are sacrificed together. CR 701.21a — every
+            // matching permanent the player controls, whoever owns it; with
+            // none, that player sacrifices nothing.
+            var chosen = await EachPlayer.ChooseAsync<ICard?>(
+                rc,
+                opponents,
+                (pl, _) => EachPlayer.SacrificeDecision(
+                    rc,
+                    pl,
+                    SacrificeChoice.Eligible(pl, c => filter(c)).Cast<ICard>().ToList(),
+                    $"Choose a {label} to sacrifice"),
+                agent is null ? null : _ => agent).ConfigureAwait(false);
 
-                // No matching permanent → this player sacrifices nothing
-                // (CR 701.16 can't be executed with no eligible permanent).
-                if (candidates.Count == 0) continue;
-
-                // "Of their choice" — the affected player's agent drives the
-                // pick (BotIntent.Sacrifice) with a deterministic fallback to
-                // the first matching permanent in battlefield order.
-                ICard pick;
-                if (agent != null)
-                {
-                    var chosen = await agent
-                        .ChooseFromBattlefieldAsync(pl, candidates, BotIntent.Sacrifice)
-                        .ConfigureAwait(false);
-
-                    // Validate the agent pick: must still be on this player's
-                    // battlefield and match the mode filter. Invalid →
-                    // deterministic fallback (mirrors SheoldredsEdictFactory).
-                    pick = (chosen != null
-                            && chosen.Zone == ZoneType.Battlefield
-                            && ReferenceEquals(chosen.Controller, pl)
-                            && filter(chosen))
-                        ? chosen
-                        : candidates[0];
-                }
-                else
-                {
-                    pick = candidates[0];
-                }
-
-                // CR 701.16 — sacrifice: move permanent from battlefield to
-                // its owner's graveyard. Bypasses Indestructible / regen. With
-                // a bus, publish a PermanentSacrificedEvent crediting the
-                // affected opponent (CR 701.16a) for aristocrat payoffs.
-                if (eventBusInPlay != null) Fx.Sacrifice(pick, pl, eventBusInPlay);
-                else Fx.Sacrifice(pick);
-            }
+            // CR 701.16 — sacrifice: move permanent from battlefield to its
+            // owner's graveyard. Bypasses Indestructible / regen. With a bus,
+            // publish a PermanentSacrificedEvent crediting the affected
+            // opponent (CR 701.16a) for aristocrat payoffs.
+            EachPlayer.Sacrifice(rc, chosen, eventBusInPlay);
         });
     }
 }

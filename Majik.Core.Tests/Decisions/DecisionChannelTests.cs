@@ -261,6 +261,80 @@ public sealed class DecisionChannelTests
     }
 
     [Fact]
+    public async Task AskedInApnapOrder_AChoiceThatMakesAnEarlierPlayerChoose_StartsTheOrderAgain()
+    {
+        // CR 101.4d — "If a choice made by a nonactive player causes the
+        // active player, or a different nonactive player earlier in the turn
+        // order, to have to make a choice, APNAP order is restarted for all
+        // outstanding choices." Ann, the active player, has nothing to choose
+        // until somebody says yes; Cy does, so Ann is asked before Di.
+        var game = GameBuilder.BuildDetached("Ann", "Ben", "Cy", "Di");
+        var players = game.Players;
+        var channel = game.Services.Decisions;
+        var order = new List<Player>();
+        foreach (var player in players)
+        {
+            channel.Seat(player, new Answering(d =>
+            {
+                order.Add(d.For);
+                return ReferenceEquals(d.For, players[2]);
+            }));
+        }
+
+        var answers = await channel.AskInApnapOrder<bool>(players, active: players[0], (player, earlier) =>
+            ReferenceEquals(player, players[0]) && !earlier.Any(a => a.Answer)
+                ? null
+                : new YesNo(player, May()));
+
+        order.Should().Equal(players[1], players[2], players[0], players[3]);
+        answers.Select(a => a.Player).Should().Equal(order);
+        channel.Asked.Should().Be(4, "each player answers once");
+    }
+
+    [Fact]
+    public async Task AskedInApnapOrder_ForSomePlayersOfAGame_AsksOnlyThem_FromTheActivePlayer()
+    {
+        using var game = new TestGame(carol: new(), dave: new());
+        var players = game.Players;
+        game.SetTurn(players[2]);
+        foreach (var player in players) game.Script(player).QueueYesNo(true);
+        var asked = new List<Player>();
+        game.Services.Decisions.Decided += e => asked.Add(e.Decision.For);
+
+        // "Each opponent" of the second seat, on the third seat's turn.
+        var answers = await game.Services.Decisions.AskInApnapOrder<bool>(
+            game.Context(players[1]),
+            new[] { players[0], players[3], players[2] },
+            (player, _) => new YesNo(player, May()));
+
+        asked.Should().Equal(players[2], players[3], players[0]);
+        answers.Select(a => a.Player).Should().Equal(asked);
+    }
+
+    [Fact]
+    public async Task AnOpponent_WithOneCandidate_IsNotAsked_AndWithSeveral_CarriesThem()
+    {
+        var game = GameBuilder.BuildDetached("Ann", "Ben", "Cy");
+        var players = game.Players;
+        var channel = game.Services.Decisions;
+        Decision? seen = null;
+        channel.Seat(players[0], new Answering(d =>
+        {
+            seen = d;
+            return players[2];
+        }));
+
+        // CR 102.2 — one opponent: nothing to choose.
+        (await channel.ChooseOpponent(players[0], new[] { players[1] }, "Choose an opponent")).Should().BeSameAs(players[1]);
+        channel.Asked.Should().Be(0);
+
+        (await channel.ChooseOpponent(players[0], new[] { players[1], players[2] }, "Choose an opponent"))
+            .Should().BeSameAs(players[2]);
+        seen.Should().BeOfType<ChooseOne<Player>>().Which.Options.Should().Equal(players[1], players[2]);
+        seen!.Context.Reason.Should().Be(DecisionReason.Player);
+    }
+
+    [Fact]
     public async Task AskedInApnapOrder_ADecisionBuiltForAnotherPlayer_IsRefused()
     {
         var game = GameBuilder.BuildDetached("Ann", "Ben");

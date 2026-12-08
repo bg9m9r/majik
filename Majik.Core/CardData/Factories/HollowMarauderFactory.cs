@@ -137,10 +137,10 @@ public static class HollowMarauderFactory
         var etbEffect = new Effect(
             $"{CardName}: target opponents each discard; draw per opponent who " +
             "didn't discard a card with mana value 4+",
-            async _ =>
+            async ctx =>
             {
                 if (etbTrigger == null) return;
-                await ResolveDiscardDrawAsync(owner, card, etbTrigger.ChosenTargets, opponentAgent).ConfigureAwait(false);
+                await ResolveDiscardDrawAsync(ctx, owner, card, etbTrigger.ChosenTargets, opponentAgent).ConfigureAwait(false);
             });
 
         etbTrigger = new TriggeredAbility(
@@ -193,6 +193,7 @@ public static class HollowMarauderFactory
     // We snapshot each opponent's discard outcome, then draw in a second pass.
     // -----------------------------------------------------------------------
     private static async ValueTask ResolveDiscardDrawAsync(
+        ResolutionContext rc,
         Player owner,
         Creature card,
         IReadOnlyList<IReadOnlyList<object>> chosenTargets,
@@ -208,15 +209,28 @@ public static class HollowMarauderFactory
             .ToList();
         if (opponents.Count == 0) return;
 
-        // Pass 1 — each chosen opponent discards a card (CR 701.8). Record
-        // whether each discarded a card with mana value >= 4 "this way".
-        var drawsOwed = 0;
-        foreach (var opp in opponents)
+        // Pass 1 — each chosen opponent discards a card (CR 701.8): they
+        // choose in APNAP order (CR 101.4), then the cards are discarded
+        // together. CR 121.1 — the controller draws for each opponent who did
+        // NOT discard a card with mana value >= 4 this way (a cheaper discard
+        // OR an empty hand).
+        var chosen = await EachPlayer.ChooseAsync<ICard?>(
+            rc,
+            opponents,
+            (opponent, _) => EachPlayer.DiscardDecision(rc, opponent),
+            opponentAgent is null ? null : _ => opponentAgent).ConfigureAwait(false);
+
+        var drawsOwed = opponents.Count;
+        foreach (var (opponent, pick) in chosen)
         {
-            var discardedHighMv = await OpponentDiscardsOneAsync(opp, opponentAgent).ConfigureAwait(false);
-            // CR 121.1 — controller draws for each opponent who did NOT
-            // discard an MV>=4 card (cheaper discard OR empty hand).
-            if (!discardedHighMv) drawsOwed++;
+            if (pick is null || pick.Zone != ZoneType.Hand) continue;
+            opponent.Zones.Hand.RemoveCard(pick);
+            opponent.Zones.Graveyard.AddCard(pick);
+            pick.SetZone(ZoneType.Graveyard);
+
+            // CR 202.3 — a card's mana value is the total of its mana cost.
+            var mv = pick is Card concrete ? concrete.ManaCostValue.TotalValue : 0;
+            if (mv >= DrawDenyManaValue) drawsOwed--;
         }
 
         // Pass 2 — controller draws the owed cards (CR 121.1). Empty library
@@ -231,38 +245,5 @@ public static class HollowMarauderFactory
             }
             Fx.CompleteDraw(controller, top);
         }
-    }
-
-    /// <summary>
-    /// CR 701.8 — <paramref name="opponent"/> discards one card of their
-    /// choice. Returns true IFF the discarded card has mana value &gt;= 4.
-    /// An empty hand → no discard → returns false (they didn't discard a
-    /// card with mana value 4 or greater this way).
-    /// </summary>
-    private static async ValueTask<bool> OpponentDiscardsOneAsync(Player opponent, IPlayerAgent? opponentAgent)
-    {
-        var hand = opponent.Zones.Hand.GetCards().ToList();
-        if (hand.Count == 0) return false; // couldn't discard at all.
-
-        ICard pick;
-        if (opponentAgent != null)
-        {
-            var chosen = await opponentAgent
-                .ChooseFromHandAsync(opponent, hand.Cast<ICard>().ToList(), BotIntent.Discard)
-                .ConfigureAwait(false);
-            pick = (chosen != null && chosen.Zone == ZoneType.Hand) ? chosen : hand[0];
-        }
-        else
-        {
-            pick = hand[0];
-        }
-
-        opponent.Zones.Hand.RemoveCard(pick);
-        opponent.Zones.Graveyard.AddCard(pick);
-        pick.SetZone(ZoneType.Graveyard);
-
-        // CR 202.3 — a card's mana value is the total of its mana cost.
-        var mv = pick is Card concrete ? concrete.ManaCostValue.TotalValue : 0;
-        return mv >= DrawDenyManaValue;
     }
 }

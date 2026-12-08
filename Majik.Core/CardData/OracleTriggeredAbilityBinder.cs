@@ -1011,7 +1011,7 @@ public static class OracleTriggeredAbilityBinder
             yield return new Effect("destroy target land", () =>
             {
                 if (players == null) return;
-                foreach (var opponent in players.Where(p => !ReferenceEquals(p, controller)))
+                foreach (var opponent in ApnapOrdering.PlayersThisTurn(players).Where(p => !ReferenceEquals(p, controller)))
                 {
                     var land = opponent.Zones.Battlefield.GetCards()
                         .OfType<Permanent>()

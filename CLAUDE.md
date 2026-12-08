@@ -147,6 +147,15 @@ The game owns its combat: `Game.Combat` (`CombatState`), null when no creature i
 
 A spell or ability on the stack holds each target as the object it was when chosen (`Majik.Core/Targeting/HeldTarget.cs`; CR 400.7, 608.2b): a card through `TrackedObject`, a spell or ability as the stack object itself (a copy shares its original's card, CR 707.10), a player as the player. `HeldTarget.Current` is the one answer to "is this still the target" (`Game.TryGet`), asked for every spell and ability on resolution; a trigger's source is `SourceObject`, an `ObjectRef`. Do not keep a card, or a count of its zone changes, in a field of a stack object: `StackObjectsHoldNoBareObjectGuardTests` fails on a new one.
 
+### APNAP order (CR 101.4, 603.3b)
+
+`Majik.Core/Services/ApnapOrdering.cs` is the one place players, and what belongs to them, are put in APNAP order (the active player, then each other player in turn order), at any number of seats: `Players`, `Opponents`, `By` (anything that has a player) and `Triggers` (CR 603.3b: each player's pending triggers in APNAP order, then, in a second pass, the abilities whose condition is another ability triggering, `IAbilityTriggeredCondition`). Do not sort or group by the active player, and do not find a seat by arithmetic on the number of players, anywhere else.
+
+An effect that does something to every player, whether or not anyone chooses, walks them in APNAP order too (damage, moves and draws can each offer a player a replacement effect, CR 616.1, and draws are ordered by CR 121.2c): `ContextOpponents.Of` and `GameContext.Opponents` are in it already; take every player from `EachPlayer.Of` in a resolution, or `ApnapOrdering.PlayersThisTurn(list)` where there is only a list. State-based actions give their checks the players and permanents in it.
+
+Several players choosing the same thing ("each player sacrifices", "each opponent discards", "any opponent may") is `EachPlayer` (`Majik.Core/Primitives/EachPlayer.cs`) in card code, built on `IDecisions.AskInApnapOrder` (`Majik.Core/Decisions/ApnapDecisions.cs`): one decision each, in APNAP order, each seeing the earlier answers, the order restarted when a choice makes an earlier player choose (CR 101.4d); then the card carries the answers out together. Do not loop over players and ask each one. "An opponent" that is not a target is `ContextOpponents.ChooseAsync`: a `ChooseOne<Player>` decision that carries its candidates and is asked only when there is more than one. `ApnapOrderGuardTests` fails on a loop over players that waits or changes the game in an order not from the helper, on seat arithmetic and on a hand-made order; what it allows (the turn and priority passing to the next player among them) is listed there with its rule.
+
+
 ### Cancelling a cast or activation (CR 601.2, 602.2b, 732.1)
 
 `CancelCastCommand` (the one command, for casts and activations) backs out and rewinds: nothing is paid or tapped, nothing goes on the stack, no "cast"/"activated" event, and `PriorityLoop` asks the same player again. `RemoteAgent` lists it only at prompts that come before costs are paid:

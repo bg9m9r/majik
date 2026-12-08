@@ -77,10 +77,25 @@ public class StateBasedActions
     {
         if (players == null || allCards == null) return false;
 
-        var playerList = players.ToList();
+        // CR 101.4, 616.1 — state-based actions are performed at once (CR
+        // 704.3): where that leaves several players something to choose (the
+        // order of two replacement effects on their own creature, which of two
+        // legends to keep), they choose in APNAP order. So the checks see the
+        // players, and each player's cards, in that order.
+        var seated = players.ToList();
+        var active = ApnapOrdering.ActiveAmong(seated);
+        var playerList = ApnapOrdering.Players(seated, active);
+        IReadOnlyList<ICard> Snapshot() =>
+            // Where APNAP order is the seating as it stands (the first seat's
+            // turn, or before the first turn), a list made seat by seat is
+            // already in it.
+            ReferenceEquals(playerList, seated)
+                ? allCards.ToList()
+                : ApnapOrdering.By(allCards.ToList(), static c => c.Controller, seated, active);
+
         var ctx = new SbaContext(
             playerList,
-            allCards.ToList(),
+            Snapshot(),
             _eventBus,
             _zoneService,
             _triggerManager,
@@ -103,7 +118,7 @@ public class StateBasedActions
             // already current and the rebuild is skipped.
             if (anyExecuted)
             {
-                ctx.SetCards(allCards.ToList());
+                ctx.SetCards(Snapshot());
             }
         } while (anyExecuted);
 

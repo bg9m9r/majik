@@ -5,6 +5,7 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Services;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -185,7 +186,7 @@ public static class CruxOfFateFactory
 
         var dragonsOnly = mode == DestroyDragons;
 
-        foreach (var pl in allPlayers)
+        foreach (var pl in ApnapOrdering.PlayersThisTurn(allPlayers))
         {
             if (pl == null) continue;
 
