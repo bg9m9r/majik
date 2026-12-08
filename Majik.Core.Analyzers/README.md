@@ -19,6 +19,7 @@ in card behaviour (structural step 9, umbrella
 | A card factory named by engine code (`MJKB10`) | `Majik.Core`, `Majik.Core.Api` | `BannedApi.props` |
 | Building a game by hand (`CountedBans.GameConstruction.txt`; `MJKB05`, `MJKB04`) | the two above, `Majik.Bot`, the test projects, `Majik.TestSupport` | all three |
 | Hand-set card zones (`CountedBans.Tests.txt`; `MJKB05` on `SetZone`, `MJKB02` on `Card.Zone`) | the four test projects, `Majik.TestSupport` | `BannedApi.Tests.props` |
+| Process-wide fault sinks (`CountedBans.Diagnostics.txt`; `MJKB05`, #5023) | the four test projects, `Majik.TestSupport`, `Majik.Server.Tests` | `BannedApi.Tests.props`; `BannedApi.Diagnostics.props` for the server tests |
 
 | Diagnostic | Reports | Listed in |
 | --- | --- | --- |
@@ -67,6 +68,12 @@ write an engine type that stores a lazy sequence it was given.
 (`Majik.TestSupport/README.md`) is the way in for a test. A hand-set zone is banned in tests because it does
 nothing for a seated player, so a test can pass without testing anything; the engine's own set-then-add path
 is not affected.
+
+**Fault sinks.** `EngineDiagnostics.Reported`, `GameFacade.OnEngineDiagnostic` and
+`GameFacade.OnEventHandlerError` are shared by every game in a testhost, so a test that reads one also sees the
+faults of the games other tests run at the same time. Use `EngineDiagnostics.Collect()`, or your own game's
+`facade.EventBus.OnHandlerError`. `FaultSinkGuardTests` (`Majik.Core.Api.Tests`) fails on a new public static
+delegate that takes an exception and is not in the list.
 
 Each guarded project has two tab-separated files, applied by `BannedApiBaselineSuppressor`:
 

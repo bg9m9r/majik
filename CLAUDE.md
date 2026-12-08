@@ -181,6 +181,8 @@ Per-card behaviour lives in the named factories under `Majik.Core/CardData/Facto
 
 xUnit + FluentAssertions + Moq. Tests mirror source folder layout under `Majik.Core.Tests/`. Arrange with `TestGame` (`Majik.TestSupport/`, a real game built by `GameBuilder`): do not construct players or services in a new test. Its `README.md` lists the API and how to rewrite an old arrange step; the folders not migrated yet still use `Majik.Core.Tests/Helpers/`. Rules-engine tests live under `Majik.Core.Tests/Rules/`.
 
+A contained engine fault (`EngineDiagnostics.Report`, the facade's own included) is read with `using var faults = EngineDiagnostics.Collect();`, opened before the game starts: it holds the faults of the calling flow's games only (#5023). The process-wide `EngineDiagnostics.Reported`, `GameFacade.OnEngineDiagnostic` and `GameFacade.OnEventHandlerError` are the host's, and the build fails on them in a test project; for event-handler exceptions set your own game's `facade.EventBus.OnHandlerError`.
+
 ## Validation suites
 
 - `Majik.Core.Api.Tests/DeckValidation/`: per-deck tables (`*-validation.tsv`) of printed lines, proved by `[Validates("Card", line)]` real-game tests; unproved lines are listed in `UnprovedLines.cs` with an open issue each. See its `README.md`.
