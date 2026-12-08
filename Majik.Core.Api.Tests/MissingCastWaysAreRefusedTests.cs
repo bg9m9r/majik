@@ -378,7 +378,7 @@ public class MissingCastWaysAreRefusedTests
 
     /// <summary>
     /// Shrink-only: the keyword list only falls, or stays level. A keyword
-    /// leaves when a real game offers it (lower the number with it); a new
+    /// leaves when a real game offers it; a new
     /// keyword refuses cards that are playable today, so it needs the owner's
     /// decision. Raised once, from none, by the owner's decision of
     /// 2026-12-07 (#4847): the eight keywords of the 44 cards #4825 listed by
@@ -389,11 +389,9 @@ public class MissingCastWaysAreRefusedTests
     [Fact]
     public void TheKeywordList_OnlyShrinks()
     {
-        const int ceiling = 37;
-        UnimplementedCards.CastWayKeywords.Count.Should().BeLessThanOrEqualTo(ceiling,
-            "a keyword is not added without the owner's decision");
-        UnimplementedCards.CastWayKeywords.Count.Should().BeGreaterThanOrEqualTo(ceiling,
-            "lower the ceiling when a keyword leaves, so the list cannot grow back");
+        Entries(Ratchet.Working, "CastWayKeywords").Should().Be(UnimplementedCards.CastWayKeywords.Count,
+            "the count read from the source is the list's length");
+        Rises("keywords", "CastWayKeywords").Should().BeEmpty("a keyword is not added without the owner's decision");
     }
 
     /// <summary>
@@ -404,29 +402,43 @@ public class MissingCastWaysAreRefusedTests
     [Fact]
     public void TheAbilityKeywordList_OnlyShrinks()
     {
-        const int ceiling = 5;
-        UnimplementedCards.AbilityKeywords.Count.Should().BeLessThanOrEqualTo(ceiling,
-            "a keyword is not added without the owner's decision");
-        UnimplementedCards.AbilityKeywords.Count.Should().BeGreaterThanOrEqualTo(ceiling,
-            "lower the ceiling when a keyword leaves, so the list cannot grow back");
+        Entries(Ratchet.Working, "AbilityKeywords").Should().Be(UnimplementedCards.AbilityKeywords.Count,
+            "the count read from the source is the list's length");
+        Rises("ability keywords", "AbilityKeywords").Should().BeEmpty("a keyword is not added without the owner's decision");
         UnimplementedCards.AbilityKeywords.Keys.Intersect(UnimplementedCards.CastWayKeywords.Keys, StringComparer.OrdinalIgnoreCase)
             .Should().BeEmpty("a keyword is listed once");
     }
 
     /// <summary>
-    /// Shrink-only: the list only falls, or stays level. An entry leaves when
-    /// its way to cast works in a real game (lower the number with it); a new
-    /// entry needs the owner (a card playable today is not added to a refusal
-    /// list without the owner's decision). 47 before #4847, which moved the
-    /// 44 cards with a keyword onto <see cref="UnimplementedCards.CastWayKeywords"/>.
+    /// Shrink-only: the list only falls, or stays level, against its length on
+    /// main (#4869: no number is checked in). An entry leaves when its way to
+    /// cast works in a real game; a new entry needs the owner (a card playable
+    /// today is not added to a refusal list without the owner's decision) and a
+    /// row in <c>ratchet-growth.tsv</c>.
     /// </summary>
     [Fact]
     public void TheList_OnlyShrinks()
     {
-        const int ceiling = 3;
-        UnimplementedCards.CastWays.Count.Should().BeLessThanOrEqualTo(ceiling,
+        Entries(Ratchet.Working, "CastWays").Should().Be(UnimplementedCards.CastWays.Count,
+            "the count read from the source is the list's length");
+        Rises("entries", "CastWays").Should().BeEmpty(
             "a card with a way to cast that is never offered is not added without the owner's decision");
-        UnimplementedCards.CastWays.Count.Should().BeGreaterThanOrEqualTo(ceiling,
-            "lower the ceiling when an entry leaves, so the list cannot grow back");
     }
+
+    private const string Source = "Majik.Core/CardData/UnimplementedCards.cs";
+
+    /// <summary>The entries of one of the lists of <c>UnimplementedCards</c>,
+    /// read from its source in a tree (#4869): the working tree's, or main's.</summary>
+    private static int Entries(Ratchet.ITree tree, string list)
+    {
+        var text = tree.Read(Source) ?? string.Empty;
+        var start = text.IndexOf($" {list} = ", StringComparison.Ordinal);
+        if (start < 0) return 0;
+        var body = text[start..text.IndexOf("};", start, StringComparison.Ordinal)];
+        return System.Text.RegularExpressions.Regex.Matches(body, @"^\s*\[""", System.Text.RegularExpressions.RegexOptions.Multiline).Count;
+    }
+
+    /// <summary>What rose in a list against main (no number is checked in).</summary>
+    private static IReadOnlyList<string> Rises(string key, string list) =>
+        Ratchet.Rises("unimplemented-cast-ways", tree => new Dictionary<string, int> { [key] = Entries(tree, list) });
 }
