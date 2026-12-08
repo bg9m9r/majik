@@ -747,6 +747,12 @@ public sealed partial class GameFacade : IDisposable
             {
                 // Cost-payment or zone-gate failed — let the priority loop move on.
             }
+            catch (Majik.Core.Domain.Exceptions.InvalidPlayerActionException)
+            {
+                // AbilityActivator refuses an illegal activation or a plan that
+                // did not pay (CR 732.1) with this, not InvalidOperationException.
+                // Mirrors TurnDriver.DispatchActivate.
+            }
             finally
             {
                 if (!activated)
