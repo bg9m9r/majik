@@ -5,6 +5,7 @@
 #
 #   tools/pr-refresh.sh [--rerun-flaky] [--dry-run] <PR>...
 #   tools/pr-refresh.sh [--dry-run] --branch <branch>...   (a branch with no PR)
+#   tools/pr-refresh.sh --check-only <PR>...    (reads only, for watcher loops)
 #
 # One summary line per pull request on stdout (progress goes to stderr):
 #   REFRESHED <PR>               main merged and pushed
@@ -12,7 +13,16 @@
 #   RERAN <PR>                   a known flaky failure, run again
 #   NEEDS-AGENT <PR> <what>      a source conflict or a real failure: branch untouched
 #   SKIPPED <PR> (reason)
-# Exit code: 1 when any line is NEEDS-AGENT, else 0.
+#   WORKFLOW-BROKEN <PR> <file>  a required check cannot report: fix the workflow
+#                                file; nothing is merged, re-run or enqueued
+# --check-only prints WORKFLOW-BROKEN, SKIPPED or one of:
+#   MERGED <PR>, CLOSED <PR>
+#   QUEUED <PR> (state)          it has a merge queue entry (GitHub clears the
+#                                auto-merge flag then: that is not a drop)
+#   DROPPED <PR> (reason)        the queue removed it
+#   WAITING <PR> (why)           open, not queued, not dropped
+# Exit code: 3 when any line is WORKFLOW-BROKEN, else 1 when any line is
+# NEEDS-AGENT, else 0.
 #
 # It never pushes to main, never force-pushes and never merges around the queue.
 # Tests: tools/pr-refresh.tests.sh
@@ -28,6 +38,12 @@ FLAKY_TESTS=(
     CombatDeclarationRulesPropertyTests.Blocks_TwentyLureAttackersAgainstTwentyBlockers_AreFast  # 4176
 )
 MAX_ATTEMPTS=3  # a flaky run that failed this often is not run or enqueued again
+
+# The required checks of main, each with the workflow file that reports it.
+REQUIRED_CHECKS=(
+    build-test:.github/workflows/ci.yml
+    dco:.github/workflows/dco.yml
+)
 
 # ---- the generated files ----------------------------------------------------
 
@@ -119,9 +135,10 @@ regenerate() {
 
 say() { echo "pr-refresh: $ID: $*" >&2; }
 
-FAILED_ANY=0
+FAILED_ANY=0 BROKEN_ANY=0
 report() { # report <WORD> [detail]
     [[ $1 != NEEDS-AGENT ]] || FAILED_ANY=1
+    [[ $1 != WORKFLOW-BROKEN ]] || BROKEN_ANY=1
     echo "$1 $ID${2:+ $2}"
 }
 
@@ -184,17 +201,51 @@ classify_run() {
     fi
 }
 
+# head_runs <commit> — the workflow runs on it, newest first:
+# id, name, status, conclusion, attempt, workflow file.
+head_runs() {
+    gh api "repos/$SLUG/actions/runs?head_sha=$1&per_page=100" \
+        -q '.workflow_runs | sort_by(.created_at) | reverse | .[] | [.id, .name, .status, .conclusion // "-", .run_attempt, .path] | @tsv' </dev/null
+}
+
+# broken_workflows <head commit> — the workflow files, space separated, that
+# cannot report a required check on that commit: the check has no check run
+# there, a run of its workflow ended as a startup failure or failed with no jobs
+# (a file GitHub cannot parse; that run is named by its path), and none is still
+# going. Prints nothing when none is. Non-zero when GitHub could not be read.
+broken_workflows() {
+    local checks runs required file path id status conclusion broken pending found=()
+    checks=$(gh api "repos/$SLUG/commits/$1/check-runs?per_page=100" -q '.check_runs[].name' </dev/null 2>>"$LOG") || return 1
+    runs=$(head_runs "$1" 2>>"$LOG") || return 1
+    for required in "${REQUIRED_CHECKS[@]}"; do
+        ! grep -qxF "${required%%:*}" <<<"$checks" || continue
+        file=${required#*:} broken=0 pending=0
+        while IFS=$'\t' read -r id _ status conclusion _ path; do
+            [[ ${path%%@*} == "$file" ]] || continue
+            if [[ $status != completed ]]; then
+                pending=1
+            elif [[ $conclusion == startup_failure ]]; then
+                broken=1
+            elif [[ $conclusion == failure ]] &&
+                [[ $(gh api "repos/$SLUG/actions/runs/$id/jobs?per_page=1" -q .total_count </dev/null 2>>"$LOG") == 0 ]]; then
+                broken=1
+            fi
+        done <<<"$runs"
+        [[ $broken == 0 || $pending == 1 ]] || found+=("$file")
+    done
+    echo "${found[*]-}"
+}
+
 # Sets CHECKS (ok|pending|flaky|real|cancelled), CHECKS_WHAT and RERUN_IDS from
 # the CI and DCO runs of a commit.
 head_checks() {
     local runs id name status conclusion attempt verdict seen=" "
     CHECKS=ok CHECKS_WHAT='' RERUN_IDS=()
-    runs=$(gh api "repos/$SLUG/actions/runs?head_sha=$1&per_page=100" \
-        -q '.workflow_runs | sort_by(.created_at) | reverse | .[] | select(.name == "CI" or .name == "DCO") | [.id, .name, .status, .conclusion // "-", .run_attempt] | @tsv') ||
-        { CHECKS=pending; return; }
+    runs=$(head_runs "$1") || { CHECKS=pending; return; }
     local pending=0 real='' flaky='' cancelled=0
-    while IFS=$'\t' read -r id name status conclusion attempt; do
-        [[ -n $id && $seen != *" $name "* ]] || continue  # the newest of each
+    while IFS=$'\t' read -r id name status conclusion attempt _; do
+        [[ $name == CI || $name == DCO ]] || continue
+        [[ $seen != *" $name "* ]] || continue  # the newest of each
         seen+="$name "
         if [[ $status != completed ]]; then
             pending=1
@@ -373,13 +424,17 @@ refresh_branch() {
     esac
 }
 
-refresh_pr() {
-    local pr=$1 info state fork base branch oid mergeable queued auto last
-    info=$(gh api graphql -F owner="${SLUG%/*}" -F name="${SLUG#*/}" -F number="$pr" -f query='
+# read_pr <PR> — sets the caller's state, fork, base, branch, oid, mergeable,
+# queue (the state of its merge queue entry, "-" when it has none), auto and
+# last (why the queue last removed it, "-" when it was not removed since).
+read_pr() {
+    local info
+    info=$(gh api graphql -F owner="${SLUG%/*}" -F name="${SLUG#*/}" -F number="$1" -f query='
         query($owner: String!, $name: String!, $number: Int!) {
           repository(owner: $owner, name: $name) {
             pullRequest(number: $number) {
-              state isCrossRepository baseRefName headRefName headRefOid mergeable isInMergeQueue
+              state isCrossRepository baseRefName headRefName headRefOid mergeable
+              mergeQueueEntry { state }
               autoMergeRequest { enabledAt }
               timelineItems(last: 1, itemTypes: [ADDED_TO_MERGE_QUEUE_EVENT, REMOVED_FROM_MERGE_QUEUE_EVENT]) {
                 nodes { __typename ... on RemovedFromMergeQueueEvent { reason } }
@@ -387,23 +442,51 @@ refresh_pr() {
             }
           }
         }' -q '.data.repository.pullRequest | [.state, .isCrossRepository, .baseRefName, .headRefName, .headRefOid,
-            .mergeable, .isInMergeQueue, (.autoMergeRequest != null),
+            .mergeable, (.mergeQueueEntry.state // "-"), (.autoMergeRequest != null),
             (.timelineItems.nodes[0] | if . == null or .__typename == "AddedToMergeQueueEvent" then "-" else (.reason // "unknown") end)] | @tsv' 2>>"$LOG") ||
-        { report SKIPPED "(could not read the pull request, see $LOG)"; return; }
-    IFS=$'\t' read -r state fork base branch oid mergeable queued auto last <<<"$info"
+        return 1
+    IFS=$'\t' read -r state fork base branch oid mergeable queue auto last <<<"$info"
+}
+
+# Dropped by the queue, not taken out by hand. Only the queue's own reasons
+# count: a reason not known here must not undo a person's removal.
+queue_dropped() { # queue_dropped <removal reason>
+    case ${1,,} in
+        *fail* | *conflict* | *timeout* | *timed_out*) return 0 ;;
+    esac
+    return 1
+}
+
+check_pr() {
+    local state fork base branch oid mergeable queue auto last broken
+    read_pr "$1" || { report SKIPPED "(could not read the pull request, see $LOG)"; return; }
+    [[ $state == OPEN ]] || { report "$state"; return; }
+    [[ $queue == - ]] || { report QUEUED "(${queue,,})"; return; }
+    broken=$(broken_workflows "$oid") || { report SKIPPED "(could not read its checks, see $LOG)"; return; }
+    if [[ -n $broken ]]; then report WORKFLOW-BROKEN "$broken"
+    elif [[ $auto == true ]]; then report WAITING "(auto-merge on)"
+    elif queue_dropped "$last"; then report DROPPED "(${last,,})"
+    else report WAITING "(not queued, auto-merge off)"
+    fi
+}
+
+refresh_pr() {
+    local pr=$1 state fork base branch oid mergeable queue auto last broken
+    read_pr "$pr" || { report SKIPPED "(could not read the pull request, see $LOG)"; return; }
 
     [[ $state == OPEN ]] || { report SKIPPED "(${state,,})"; return; }
     [[ $fork == false ]] || { report SKIPPED "(from a fork)"; return; }
     [[ $base == main ]] || { report SKIPPED "(base is $base, not main)"; return; }
     ! protected_branch "$branch" || { report SKIPPED "($branch is never pushed to)"; return; }
-    [[ $queued == false ]] || { report SKIPPED "(in the merge queue)"; return; }
+    [[ $queue == - ]] || { report SKIPPED "(in the merge queue)"; return; }
 
-    # Dropped by the queue, not taken out by hand. Only the queue's own reasons
-    # count: a reason not known here must not undo a person's removal.
+    # No merge, re-run or enqueue can make a broken workflow file report. If
+    # GitHub cannot be read here, carry on as before.
+    broken=$(broken_workflows "$oid") || broken=''
+    [[ -z $broken ]] || { report WORKFLOW-BROKEN "$broken"; return; }
+
     local dropped=0 wanted=0
-    case ${last,,} in
-        *fail* | *conflict* | *timeout* | *timed_out*) dropped=1 ;;
-    esac
+    ! queue_dropped "$last" || dropped=1
     [[ $auto == false && $dropped == 0 ]] || wanted=1
 
     head_checks "$oid"
@@ -460,23 +543,25 @@ refresh_pr() {
 # ---- main ----------------------------------------------------------------------
 
 usage() {
-    sed -n '2,18p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
+    sed -n '2,/^# Tests:/p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
     exit 2
 }
 
 main() {
     RERUN_FLAKY=0 DRY_RUN=0
-    local by_branch=0 targets=() argument
+    local by_branch=0 check_only=0 targets=() argument
     for argument in "$@"; do
         case $argument in
             --rerun-flaky) RERUN_FLAKY=1 ;;
             --dry-run) DRY_RUN=1 ;;
             --branch) by_branch=1 ;;
+            --check-only) check_only=1 ;;
             -*) usage ;;
             *) targets+=("${argument#\#}") ;;
         esac
     done
     ((${#targets[@]})) || usage
+    ((by_branch == 0 || check_only == 0)) || usage
 
     ROOT=$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel) || exit 2
     URL=$(git -C "$ROOT" remote get-url origin) || exit 2
@@ -504,13 +589,16 @@ main() {
         : >"$LOG"
         if [[ $by_branch == 1 ]]; then
             refresh_branch "$ID"
-        elif [[ $ID =~ ^[0-9]+$ ]]; then
-            refresh_pr "$ID"
-        else
+        elif [[ ! $ID =~ ^[0-9]+$ ]]; then
             report SKIPPED "(not a pull request number)"
+        elif [[ $check_only == 1 ]]; then
+            check_pr "$ID"
+        else
+            refresh_pr "$ID"
         fi
         remove_worktree
     done
+    ((BROKEN_ANY == 0)) || exit 3
     exit $FAILED_ANY
 }
 

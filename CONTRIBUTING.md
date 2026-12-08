@@ -89,6 +89,7 @@ A new guard with a count follows the same rules: no checked-in total, one row pe
 - Cite rule numbers in code comments and PR descriptions for rules-engine changes.
 - Keep PRs small and focused — one card / one rule / one bug per PR is ideal.
 - CI must be green before merge.
+- Parse an edited workflow file (`.github/workflows/*.yml`) with any YAML parser before pushing: a file GitHub cannot parse never reports its required check, and the pull request stays blocked.
 
 ## Sign your commits (DCO)
 
