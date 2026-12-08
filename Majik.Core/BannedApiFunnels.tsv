@@ -71,6 +71,8 @@ class test: Enchantment	CardData/BuiltCard.cs	definition building: the class a c
 Card.PrintedCardTypes	CardData/AdditiveLandSubtypeBinder.cs	the scope of a layer 4 effect ("each land"): it cannot read the pass it is part of (CR 613.8), so it reads the printed types; a data selector after #4589
 Card.PrintedSubtypes	CardData/OracleActivatedAbilityBinder.cs	a token that is a copy of a creature: copiable values (CR 707.2)
 Card.PrintedSubtypes	Keywords/OffspringAbility.cs	offspring's token is a copy of the creature: copiable values (CR 707.2, 702.175a)
+Card.PrintedSubtypes	Tokens/TokenFactory.cs	a token that is a copy of a token (populate): copiable values (CR 707.2, 701.36a)
+Card.PrintedCardTypes	Tokens/TokenFactory.cs	a token that is a copy of a token (populate): copiable values (CR 707.2, 701.36a)
 Card.PrintedCardTypes	CardData/PrintedCharacteristics.cs	the definition builder: sets a built card's printed types from the card data (CR 205)
 Card.PrintedSubtypes	CardData/PrintedCharacteristics.cs	the definition builder: sets a built card's printed subtypes from the card data (CR 205)
 class test: Planeswalker	Cards/Card.cs	the card model: a Planeswalker object keeps loyalty in its own field, any other class takes the transient loyalty body (CR 712.8e)

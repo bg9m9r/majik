@@ -1,0 +1,5 @@
+card	line	proved by	text
+Honor the God-Pharaoh	hash	319863d07c322ebb	
+Honor the God-Pharaoh	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{R} Sorcery
+Honor the God-Pharaoh	1	LinesBesideArmyTokenAndExertInAGameTests.HonorTheGodPharaoh_CostsADiscard_ThenDrawsTwoAndAmassesZombiesOne	As an additional cost to cast this spell, discard a card.
+Honor the God-Pharaoh	2	LinesBesideArmyTokenAndExertInAGameTests.HonorTheGodPharaoh_CostsADiscard_ThenDrawsTwoAndAmassesZombiesOne	Draw two cards. Amass Zombies 1.

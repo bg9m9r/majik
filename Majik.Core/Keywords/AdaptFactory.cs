@@ -127,21 +127,15 @@ public static class AdaptFactory
             ctx =>
             {
                 var subject = (ctx.Source as Permanent) ?? source;
-                if (subject.Zone != Majik.Core.Zones.ZoneType.Battlefield)
-                    return ValueTask.CompletedTask;
+                // CR 400.7 — a permanent that left and came back is a new object.
+                if (ctx.SourceHasLeft(subject)) return ValueTask.CompletedTask;
 
-                // CR 701.46a — "If this creature has no +1/+1 counters
-                // on it." Resolution-time intervening-if check, read off the
-                // live resolution source.
-                if (subject.Counters.Count(CounterType.PlusOnePlusOne) > 0)
-                    return ValueTask.CompletedTask;
-
-                // #4187 — the services of the game the ability resolves in, not
+                // #4187: the services of the game the ability resolves in, not
                 // the ones captured at build (null for a deck-built card): the
                 // counter is replaced (Hardened Scales) and announced
                 // (CounterAddedEvent: Basking Broodscale) in that game.
-                CountersService.Add(
-                    subject, CounterType.PlusOnePlusOne, amount,
+                AdaptAction.Adapt(
+                    subject, amount,
                     ResolvingGame.Replacements(ctx, replacements), ResolvingGame.EventBus(ctx, eventBus));
                 return ValueTask.CompletedTask;
             });

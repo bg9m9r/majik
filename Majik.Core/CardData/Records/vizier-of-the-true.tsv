@@ -1,0 +1,5 @@
+card	line	proved by	text
+Vizier of the True	hash	4857bdb9d1dd572b	
+Vizier of the True	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3}{W} Creature — Human Cleric 3/2
+Vizier of the True	1	family:exert(you;1;as it attacks)	You may exert this creature as it attacks.
+Vizier of the True	2	LinesBesideArmyTokenAndExertInAGameTests.VizierOfTheTrue_WheneverYouExertACreature_TapsTargetCreatureAnOpponentControls	Whenever you exert a creature, tap target creature an opponent controls.

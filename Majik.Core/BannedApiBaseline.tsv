@@ -135,7 +135,7 @@ ICard.HasSubtype(CardSubtype)	CardData/Factories/ArenaOfGloryFactory.cs	1
 ICard.HasType(CardType)	CardData/Factories/ArenaOfGloryFactory.cs	1
 class test: Creature	CardData/Factories/ArenaOfGloryFactory.cs	1
 new ContinuousEffectsService	CardData/Factories/ArenaOfGloryFactory.cs	2
-non-static card lambda	CardData/Factories/ArenaOfGloryFactory.cs	5
+non-static card lambda	CardData/Factories/ArenaOfGloryFactory.cs	4
 ICard.HasType(CardType)	CardData/Factories/ArmillarySphereFactory.cs	1
 non-static card lambda	CardData/Factories/ArmillarySphereFactory.cs	1
 ICard.HasType(CardType)	CardData/Factories/ArtistsTalentFactory.cs	1
@@ -531,7 +531,6 @@ non-static card lambda	CardData/Factories/CollectiveBrutalityFactory.cs	6
 non-static card lambda	CardData/Factories/CollectiveDefianceFactory.cs	5
 non-static card lambda	CardData/Factories/CollectorOupheFactory.cs	1
 non-static card lambda	CardData/Factories/ColossalSkyturtleFactory.cs	4
-non-static card lambda	CardData/Factories/CombatCelebrantFactory.cs	7
 Card.HasType(CardType)	CardData/Factories/CombatResearchFactory.cs	2
 non-static card lambda	CardData/Factories/CombatResearchFactory.cs	5
 ICard.HasType(CardType)	CardData/Factories/ConcealedCourtyardFactory.cs	1
@@ -1187,9 +1186,7 @@ non-static card lambda	CardData/Factories/GlissaSunslayerFactory.cs	3
 non-static card lambda	CardData/Factories/GlitteringWishFactory.cs	1
 ICard.HasSubtype(CardSubtype)	CardData/Factories/GloomlakeVergeFactory.cs	2
 non-static card lambda	CardData/Factories/GloomlakeVergeFactory.cs	1
-Card.HasSubtype(CardSubtype)	CardData/Factories/GlorybringerFactory.cs	2
-class test: Creature	CardData/Factories/GlorybringerFactory.cs	1
-non-static card lambda	CardData/Factories/GlorybringerFactory.cs	7
+non-static card lambda	CardData/Factories/GlorybringerFactory.cs	1
 Card.HasType(CardType)	CardData/Factories/GoForTheThroatFactory.cs	2
 non-static card lambda	CardData/Factories/GoForTheThroatFactory.cs	3
 ICard.HasType(CardType)	CardData/Factories/GoblinAnarchomancerFactory.cs	2
@@ -3495,11 +3492,6 @@ Creature.BasePower	CardData/SpellTemplates/Templates/Tokens/MultiTargetCopyToken
 Creature.BaseToughness	CardData/SpellTemplates/Templates/Tokens/MultiTargetCopyTokenTemplate.cs	1
 class test: Creature	CardData/SpellTemplates/Templates/Tokens/MultiTargetCopyTokenTemplate.cs	3
 non-static card lambda	CardData/SpellTemplates/Templates/Tokens/MultiTargetCopyTokenTemplate.cs	2
-Card.Subtypes	CardData/SpellTemplates/Templates/Tokens/PopulateTemplate.cs	1
-Creature.BasePower	CardData/SpellTemplates/Templates/Tokens/PopulateTemplate.cs	1
-Creature.BaseToughness	CardData/SpellTemplates/Templates/Tokens/PopulateTemplate.cs	1
-class test: Creature	CardData/SpellTemplates/Templates/Tokens/PopulateTemplate.cs	1
-non-static card lambda	CardData/SpellTemplates/Templates/Tokens/PopulateTemplate.cs	2
 non-static card lambda	CardData/SpellTemplates/Templates/Tokens/TokensSpellFactory.cs	10
 non-static card lambda	CardData/SubtypeEntersTappedBinder.cs	2
 ConditionalWeakTable keyed by a card	Cards/HandReveals.cs	1

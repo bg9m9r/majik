@@ -1,0 +1,5 @@
+card	line	proved by	text
+Aeromunculus	hash	bfd9d1bdb83e0e24	
+Aeromunculus	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{G}{U} Creature — Homunculus Mutant 2/3
+Aeromunculus	1	LinesBesideArmyTokenAndExertInAGameTests.AFlyer_IsBlockedByAFlyer_AndNotByACreatureWithout	Flying
+Aeromunculus	2	family:adapt(it;1;cost {2}{G}{U})	{2}{G}{U}: Adapt 1.
