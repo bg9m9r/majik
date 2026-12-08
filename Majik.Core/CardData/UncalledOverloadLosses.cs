@@ -5,16 +5,16 @@ namespace Majik.Core.CardData;
 /// <summary>
 /// #4887 — owner decision (2026-12-07, #4885): a card a game builds with less
 /// than its factory gives is refused until it is built with all its text.
-/// The cards are the rows of <c>uncalled-overload-losses.tsv</c>, the file the
-/// guard's scan writes and checks (<c>UncalledOverloadGuardTests</c>, class of
-/// #3654); it is embedded here as it stands, so the refusal and the guard read
-/// one list. Read only through <see cref="CardImplementation"/>. A card leaves
+/// The cards are the rows of <c>uncalled-overload-losses.tsv</c>, which lives
+/// beside this file and is embedded as it stands. The guard's scan
+/// (<c>UncalledOverloadGuardTests</c>, class of #3654) checks and regenerates
+/// that same file, so the refusal and the guard read one list. Read only through <see cref="CardImplementation"/>. A card leaves
 /// when its factory registers its text through <c>Create(CardBuildContext)</c>
 /// and the scan no longer reports it; nothing is listed by hand.
 /// </summary>
 public static class UncalledOverloadLosses
 {
-    /// <summary>The embedded copy of the guard's file.</summary>
+    /// <summary>The embedded list.</summary>
     public const string ResourceName = "Majik.Core.CardData.uncalled-overload-losses.tsv";
 
     /// <summary>A row: the card, what the scan saw its deck build lack

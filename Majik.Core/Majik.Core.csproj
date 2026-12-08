@@ -21,12 +21,12 @@
          follow-up offline script — see PR description. -->
     <EmbeddedResource Include="CardData/Embedded/modern-cards.json.gz" />
     <!-- #4887: the cards a game builds with less than their factory gives are
-         refused (UncalledOverloadLosses). The list is the file the guard's
-         scan writes (UncalledOverloadGuardTests), embedded as it stands so
-         that the refusal and the guard read one list. -->
-    <EmbeddedResource Include="../Majik.Core.Tests/CardData/uncalled-overload-losses.tsv"
-                      LogicalName="Majik.Core.CardData.uncalled-overload-losses.tsv"
-                      Link="CardData/uncalled-overload-losses.tsv" />
+         refused (UncalledOverloadLosses). The list lives here, with the
+         engine that reads it; the guard's scan (UncalledOverloadGuardTests)
+         checks and regenerates this same file, so that the refusal and the
+         guard read one list. -->
+    <EmbeddedResource Include="CardData/uncalled-overload-losses.tsv"
+                      LogicalName="Majik.Core.CardData.uncalled-overload-losses.tsv" />
   </ItemGroup>
 
   <ItemGroup>

@@ -126,7 +126,6 @@ public static class OracleSpellBinder
             new SpellTemplates.Templates.Counters.CreaturesGetPlusCounterTemplate(),
             new SpellTemplates.Templates.Counters.PumpCreatureTemplate(),
             new SpellTemplates.Templates.Counters.DebuffCreatureTemplate(),
-            new SpellTemplates.Templates.Counters.GrantProtectionFromColorTemplate(),
             new SpellTemplates.Templates.Counters.VarPumpPerCreatureTemplate(),
             new SpellTemplates.Templates.Counters.SameNamePumpTemplate(),
             new SpellTemplates.Templates.Counters.MultiKeywordGrantTilEotTemplate(),

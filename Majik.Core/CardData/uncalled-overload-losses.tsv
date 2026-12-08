@@ -5,7 +5,8 @@
 # broken (owner, 2026-12-07). Each is refused: #4796, #4798 (Muxus) and, for
 # Animate Dead, the Aura rule (#4191).
 # Every card here is refused until it is built in full (owner decision, 2026-12-07,
-# #4885, #4887): Majik.Core embeds this file (UncalledOverloadLosses).
+# #4885, #4887): Majik.Core embeds this file (UncalledOverloadLosses), and the
+# guard in Majik.Core.Tests checks and regenerates it.
 Animate Dead	effect:AttachedBoostEffect
 Archon of Emeria	casting-restrictionx2 | handler:TurnStartedEvent
 Borborygmos Enraged	handler:CombatDamageDealtEvent

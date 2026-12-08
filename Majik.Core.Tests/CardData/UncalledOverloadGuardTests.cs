@@ -22,7 +22,7 @@ namespace Majik.Core.Tests.CardData;
 /// was made; a factory leaves them by taking <c>Create(CardBuildContext)</c> and
 /// registering through it. Never add a line.</para>
 /// <list type="bullet">
-/// <item><c>uncalled-overload-losses.tsv</c> — cards seen to get less from the
+/// <item><c>Majik.Core/CardData/uncalled-overload-losses.tsv</c> — cards seen to get less from the
 /// deck route than from one of their own overloads
 /// (<see cref="UncalledOverloadScan"/>).</item>
 /// <item><c>uncalled-overload-factories.txt</c> — factories without the context
@@ -43,7 +43,10 @@ namespace Majik.Core.Tests.CardData;
 public sealed class UncalledOverloadGuardTests
 {
     private const string UpdateVariable = "MAJIK_UPDATE_UNCALLED_OVERLOADS";
-    private const string LossesFile = "uncalled-overload-losses.tsv";
+    // The losses list lives in Majik.Core, which embeds it and refuses its
+    // cards (#4887): the engine does not build from a file of its tests.
+    private static readonly string LossesFile =
+        Path.Combine("..", "..", "Majik.Core", "CardData", "uncalled-overload-losses.tsv");
     private const string FactoriesFile = "uncalled-overload-factories.txt";
 
     /// <summary>What the scan reports that is not lost text.</summary>
@@ -222,7 +225,7 @@ public sealed class UncalledOverloadGuardTests
             "a game calls Create(CardBuildContext), else Create(Player): register the card's text through "
             + "Create(CardBuildContext) instead of an overload nothing calls (#4729)");
         listed.Keys.Except(found.Select(key)).Should().BeEmpty(
-            $"these are fixed: remove them from {file} (set {UpdateVariable}=1) so they cannot come back");
+            $"these are fixed: remove them from {Path.GetFileName(file)} (set {UpdateVariable}=1) so they cannot come back");
     }
 
     private static string Here([CallerFilePath] string path = "") => Path.GetDirectoryName(path)!;

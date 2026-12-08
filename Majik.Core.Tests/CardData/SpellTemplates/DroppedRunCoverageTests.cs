@@ -215,6 +215,33 @@ public class DroppedRunCoverageTests(ITestOutputHelper output)
         }
     }
 
+    /// <summary>
+    /// #4887 (seen in #4839) — "gains protection from the color of your choice"
+    /// was bound by a stub template that asked for no color and granted a
+    /// protection with no quality, which protects from nothing (CR 702.16a).
+    /// The template is gone, so in a real game these spells are not cast,
+    /// alone (Center Soul, Emerge Unscathed) or as a clause of a longer text
+    /// (Gods Willing, Shelter), until the color is chosen and the protection
+    /// applies.
+    /// </summary>
+    [Theory]
+    [InlineData("Center Soul")]
+    [InlineData("Emerge Unscathed")]
+    [InlineData("Gods Willing")]
+    [InlineData("Shelter")]
+    public async Task ASpellThatWouldProtectFromNothing_IsNotCast(string name)
+    {
+        using var game = new TestGame();
+        var bears = game.Place(game.Alice, "Grizzly Bears");
+        var spell = game.Place(game.Alice, name, ZoneType.Hand);
+        game.SetTurn(game.Alice);
+        game.AddMana(game.Alice, "WW");
+
+        (await game.CastAsync(game.Alice, spell, bears)).Should().BeFalse(name);
+        spell.Zone.Should().Be(ZoneType.Hand);
+        game.Services.Stack.Count.Should().Be(0);
+    }
+
     private static readonly Regex GrantsKeywords = new(
         @"^target\s+creature(?:\s+you\s+control)?\s+(?:gets\s+[+-](?:\d+|x)/[+-](?:\d+|x)\s+and\s+)?gains?\s+(?<kw>[\w\s,]+?)\s+until\s+end\s+of\s+turn\.$",
         RegexOptions.IgnoreCase);
