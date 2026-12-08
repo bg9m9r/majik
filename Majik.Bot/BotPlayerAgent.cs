@@ -116,7 +116,7 @@ public sealed class BotPlayerAgent : IPlayerAgent
         {
             var action = _strategy.PickPriorityAction(ctx, _self);
             _sacrificedByActivation = action is PriorityAction.ActivateAbility a
-                ? TargetPoolDefaults.SacrificedByCosts(a.Ability)
+                ? TargetPoolDefaults.SacrificedByCosts(a.Ability, _self)
                 : Array.Empty<Permanent>();
             return action;
         }, ct);

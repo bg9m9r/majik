@@ -48,7 +48,8 @@ public static class SacrificeTradePolicy
     private const int PlayerTargetValue = 4;
 
     /// <summary>
-    /// Candidates to give up, least valuable first: a mana source (a land, a
+    /// Candidates to give up, least valuable first: a creature that returns
+    /// when it dies (undying, persist) first; a mana source (a land, a
     /// permanent with a mana ability) or a Saga after everything else, then
     /// noncreatures before creatures, tokens before cards, and the lower
     /// <see cref="GiveUpValue"/> first; <paramref name="source"/> (the
@@ -58,6 +59,9 @@ public static class SacrificeTradePolicy
     public static List<T> LeastValuableFirst<T>(IEnumerable<T> eligible, object? source = null) where T : Permanent =>
         eligible
             .OrderBy(p => ReferenceEquals(p, source))
+            // #4145 — a creature that comes back (undying, persist) costs
+            // nothing to give up, so it goes first.
+            .ThenBy(p => !CreatureSacrificeActivationPolicy.ReturnsWhenItDies(p))
             .ThenBy(IsManaSourceOrEngine)
             .ThenBy(p => p.HasType(CardType.Creature))
             .ThenBy(p => !p.IsToken)
