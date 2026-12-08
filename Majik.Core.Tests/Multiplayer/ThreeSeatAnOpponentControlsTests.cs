@@ -162,6 +162,27 @@ public class ThreeSeatAnOpponentControlsTests
         each[Alice].Zone.Should().Be(ZoneType.Battlefield, "the damage goes one way");
     }
 
+    /// <summary>Alice attacks Carol and targets Bob's creature: "an opponent
+    /// controls", not only the defending player.</summary>
+    [Fact]
+    [ThreeSeatProof("Glorybringer", 2, An)]
+    public async Task Glorybringer_Exerted_HitsACreatureOfEitherOpponent()
+    {
+        var glorybringer = (Creature)_game.Place(Alice, "Glorybringer");
+        var each = GiveEach("Grizzly Bears");
+        for (var i = 0; i < 2; i++) _game.Place(Alice, "Island", ZoneType.Library);
+        _game.Script(Alice).QueueAttackers(new CombatPlan([new AttackerDeclaration(glorybringer, Carol)]));
+        _game.Script(Alice).QueueYesNo(true);
+        _game.Script(Alice).QueueTargets([each[Bob]]);
+
+        await _game.RunTurnAsync(Alice);
+
+        OnlyTheOpponentsPermanentsWereOffered(each);
+        each[Bob].Zone.Should().Be(ZoneType.Graveyard, "4 damage to the creature chosen");
+        each[Carol].Zone.Should().Be(ZoneType.Battlefield);
+        each[Alice].Zone.Should().Be(ZoneType.Battlefield);
+    }
+
     // ── Activated abilities: target … an opponent controls ──────────────
 
     [Fact]

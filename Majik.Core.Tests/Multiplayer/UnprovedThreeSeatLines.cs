@@ -75,7 +75,6 @@ public static class UnprovedThreeSeatLines
         ["Fact or Fiction|1"] = 4912,
         ["Falkenrath Pit Fighter|1"] = 4989,
         ["Fellwar Stone|1"] = 4989,
-        ["Glorybringer|2"] = 4989,
         ["Grand Abolisher|1"] = 3828,
         ["Karn, Scion of Urza|1"] = 4687,
         ["Kaya's Guile|3"] = 4043,

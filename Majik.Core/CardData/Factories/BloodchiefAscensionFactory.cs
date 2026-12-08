@@ -152,22 +152,21 @@ public static class BloodchiefAscensionFactory
         //
         // Static-gated trigger (CR 603.6e): predicate FALSE while the
         // gate is closed, so the ability never sees the event below
-        // threshold. Predicate stamps a closure slot with the opponent
-        // whose graveyard received the card; resolution drains them
-        // and the controller gains the paired 2 life.
+        // threshold. Predicate stamps the firing's TriggeringPlayer with the
+        // opponent whose graveyard received the card (each firing keeps its
+        // own); resolution drains them and the controller gains 2 life.
         // ----------------------------------------------------------------
-        Player? lastDrainOpponent = null;
         var questsLastSeen = 0;
 
-        var drainEffect = new Effect(
+        var drainEffect = Effect.WithContext(
             $"{CardName}: opponent loses 2 life; if so, you gain 2 life (paired CR 117.6)",
-            () =>
+            rc =>
             {
                 // CR 113.7a, 603.6a — the ability resolves even if its source has left the battlefield.
                 // CR 603.4 recheck, by last known information when it has left (CR 608.2h).
                 var quests = card.Zone == ZoneType.Battlefield ? card.Counters.Count(CounterType.Quest) : questsLastSeen;
                 if (quests < QuestThreshold) return;
-                var opponent = lastDrainOpponent;
+                var opponent = rc.TriggeringPlayer; // this firing's "that opponent" (CR 603.2c)
                 if (opponent == null) return;
 
                 Fx.LoseLife(opponent, DrainAmount);
@@ -178,11 +177,11 @@ public static class BloodchiefAscensionFactory
         var drainTrigger = new TriggeredAbility(
             source: card,
             controller: owner,
-            condition: new EventTriggerCondition<CardMovedEvent>((e, _) =>
+            condition: new EventTriggerCondition<CardMovedEvent>((e, ability) =>
             {
                 var graveOwner = TryGetOpponentGraveyardMove(e, card, owner);
                 if (graveOwner == null) return false;
-                lastDrainOpponent = graveOwner;
+                (ability as TriggeredAbility)?.SetTriggeringPlayer(graveOwner);
                 questsLastSeen = card.Counters.Count(CounterType.Quest);
                 return true;
             }),

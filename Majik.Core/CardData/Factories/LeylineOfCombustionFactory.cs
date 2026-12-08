@@ -108,9 +108,7 @@ public static class LeylineOfCombustionFactory
         //       a permanent that player controls (CR 109.5).
         // "that player" = the opponent who controls the targeting object.
         // ----------------------------------------------------------------
-        Player? capturedOpponent = null;
-
-        var condition = new EventTriggerCondition<TargetsChosenEvent>((e, _) =>
+        var condition = new EventTriggerCondition<TargetsChosenEvent>((e, ability) =>
         {
             var controller = card.Controller ?? owner;
 
@@ -124,7 +122,7 @@ public static class LeylineOfCombustionFactory
             {
                 if (TargetMatchesYouOrYours(t, controller))
                 {
-                    capturedOpponent = sourceController;
+                    (ability as TriggeredAbility)?.SetTriggeringPlayer(sourceController);
                     return true;
                 }
             }
@@ -132,12 +130,11 @@ public static class LeylineOfCombustionFactory
             return false;
         });
 
-        var damageEffect = new Effect(
+        var damageEffect = Effect.WithContext(
             $"{CardName}: deal 2 damage to that player",
-            () =>
+            rc =>
             {
-                var opponent = capturedOpponent;
-                capturedOpponent = null;
+                var opponent = rc.TriggeringPlayer; // this firing's "that player" (CR 603.2c)
                 if (opponent == null) return;
 
                 // CR 119 — 2 damage to "that player" (the controller of the

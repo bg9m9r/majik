@@ -235,22 +235,6 @@ public class ThreeSeatAnOpponentNotYetTests
     }
 
     [Fact]
-    public async Task Glorybringer_Exerted_HitsACreatureOfEitherOpponent()
-    {
-        var glorybringer = (Creature)_game.Place(Alice, "Glorybringer");
-        var each = GiveEach("Grizzly Bears");
-        GiveLibrary(Alice, 2);
-        _game.Script(Alice).QueueAttackers(new CombatPlan([new AttackerDeclaration(glorybringer, Carol)]));
-        _game.Script(Alice).QueueYesNo(true);
-        _game.Script(Alice).QueueTargets([each[Bob]]);
-
-        await _game.RunTurnAsync(Alice);
-
-        ExpectedFailure.Because(NotBuilt, () =>
-            each[Bob].Zone.Should().Be(ZoneType.Graveyard, "an opponent's creature, not only the defending player's"));
-    }
-
-    [Fact]
     public async Task ObstinateBaloth_EntersWhenTheThirdSeatMakesYouDiscardIt()
     {
         var baloth = _game.Place(Alice, "Obstinate Baloth", ZoneType.Hand);
