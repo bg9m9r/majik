@@ -1,5 +1,5 @@
 card	line	proved by	text
 Faithful Mending	hash	1c48215ff35440e4	
-Faithful Mending	0	-	{W}{U} Instant
-Faithful Mending	1	-	You gain 2 life, draw two cards, then discard two cards.
-Faithful Mending	2	-	Flashback {1}{W}{U}
+Faithful Mending	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{W}{U} Instant
+Faithful Mending	1	SequentialClausesInAGameTests.FaithfulMending_GainsTwoLife_DrawsTwo_ThenDiscardsTwo	You gain 2 life, draw two cards, then discard two cards.
+Faithful Mending	2	SequentialClausesInAGameTests.Flashback_CastsFromTheGraveyardForItsCost_ThenExilesTheCard	Flashback {1}{W}{U}
