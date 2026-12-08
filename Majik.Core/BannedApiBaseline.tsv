@@ -3547,7 +3547,6 @@ non-static card lambda	CardData/SpellTemplates/Templates/Counter/CounterAndDrawT
 ICard.HasType(CardType)	CardData/SpellTemplates/Templates/Counter/CounterSpellFactory.cs	4
 non-static card lambda	CardData/SpellTemplates/Templates/Counter/CounterSpellFactory.cs	10
 non-static card lambda	CardData/SpellTemplates/Templates/Counters/CountersSpellFactory.cs	19
-non-static card lambda	CardData/SpellTemplates/Templates/Counters/GrantProtectionFromColorTemplate.cs	2
 non-static card lambda	CardData/SpellTemplates/Templates/Counters/MultiKeywordGrantTilEotTemplate.cs	2
 non-static card lambda	CardData/SpellTemplates/Templates/Counters/SameNamePumpTemplate.cs	2
 non-static card lambda	CardData/SpellTemplates/Templates/Counters/SupportTemplate.cs	2

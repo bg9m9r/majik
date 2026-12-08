@@ -37,7 +37,7 @@ TABLES = [
     ("Majik.Core.Tests/Effects/damage-funnel-sites.tsv", 2, True),
     ("Majik.Core.Tests/Abilities/source-zone-checks.tsv", 1, False),
     ("Majik.Core.Tests/CardData/CostModifierInventory.tsv", 1, False),
-    ("Majik.Core.Tests/CardData/uncalled-overload-losses.tsv", 0, False),
+    ("Majik.Core/CardData/uncalled-overload-losses.tsv", 0, False),
     ("Majik.Core.Tests/CardData/uncalled-overload-factories.txt", 0, False),
     ("Majik.Core.Tests/CardData/SpellTemplates/NotCastableSpells.txt", 0, False),
     ("Majik.Core.Tests/CardData/SpellTemplates/sweep-refusals.tsv", 1, False),

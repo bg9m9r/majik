@@ -54,7 +54,7 @@ public static class SpellTemplateCoverage
     public static string Unaccounted(ISpellTemplate template, SpellBindContext ctx)
     {
         ArgumentNullException.ThrowIfNull(ctx);
-        var rest = template is ModalChooseOneTemplate modal ? modal.Unaccounted(ctx) : Unaccounted(template, ctx.Text);
+        var rest = template is IBindsThroughOtherTemplates through ? through.Unaccounted(ctx) : Unaccounted(template, ctx.Text);
         var cost = AdditionalCostSentence.Match(ctx.RawText);
         // #4014 — a modelled cost is charged with the definition
         // (PrintedAdditionalCost.Attach), so its sentence is accounted for.
@@ -63,6 +63,43 @@ public static class SpellTemplateCoverage
             rest = rest.Length == 0 ? cost.Value : cost.Value + " … " + rest;
         return rest;
     }
+
+    /// <summary>
+    /// #4887 — a template that binds a spell's text through other templates
+    /// (the modal composer's modes; the convoke and strive wrappers, whose
+    /// keyword line the cast path reads and whose effect another template
+    /// binds). Its own pattern says nothing about the words of that text, so
+    /// it accounts for what the templates it binds through account for, and
+    /// says so here. Without this a wrapper bound a spell "in full" whatever
+    /// its inner template dropped (Nissa's Expedition's "up to two", #4839),
+    /// or with no effect at all. Every template holding the registry
+    /// implements it, or reports through <see cref="UnaccountedKey"/> as the
+    /// clause composer does (guard: DroppedRunCoverageTests).
+    /// </summary>
+    public interface IBindsThroughOtherTemplates
+    {
+        /// <summary>What the templates this one binds <paramref name="ctx"/>
+        /// through leave unaccounted for; "" when nothing.</summary>
+        string Unaccounted(SpellBindContext ctx);
+    }
+
+    /// <summary>
+    /// The binding a wrapper template takes for the text under its keyword
+    /// line: the first template that accounts for all of it, else the first
+    /// that binds at all (bound only for a spell listed as a partial bind).
+    /// The wrappers are skipped: one does not bind through another.
+    /// </summary>
+    internal static (ISpellTemplate Template, Majik.Core.Game.SpellDefinition Definition)? InnerBinding(
+        SpellTemplateRegistry registry, SpellBindContext ctx) =>
+        registry.FirstBinding(ctx,
+            skip: static t => t is Templates.Bespoke.ConvokeTemplate or Templates.Bespoke.StriveTemplate,
+            accept: t => Unaccounted(t, ctx).Length == 0, partialFallback: true);
+
+    /// <summary>What a wrapper template leaves unaccounted for: what its
+    /// <see cref="InnerBinding"/> leaves, or the whole text when no template
+    /// binds it.</summary>
+    internal static string UnaccountedThrough(SpellTemplateRegistry registry, SpellBindContext ctx) =>
+        InnerBinding(registry, ctx) is { } inner ? Unaccounted(inner.Template, ctx) : ctx.Text;
 
     /// <summary>True when <paramref name="template"/>'s match accounts for
     /// all of <paramref name="text"/>.</summary>
