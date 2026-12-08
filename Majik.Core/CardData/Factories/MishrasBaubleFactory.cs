@@ -169,6 +169,7 @@ public static class MishrasBaubleFactory
                 delayed = new DelayedTriggeredAbility(
                     source: bauble,
                     controller: owner,
+                    about: About.NoObject,
                     condition: new EventTriggerCondition<StepStartedEvent>(
                         (e, _) => e.StepType == StepStateType.Upkeep
                                   && e.Timestamp > activatedAt),

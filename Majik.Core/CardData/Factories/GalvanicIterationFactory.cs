@@ -159,6 +159,7 @@ public static class GalvanicIterationFactory
                     var delayed = new DelayedTriggeredAbility(
                         source: caster,
                         controller: caster,
+                        about: About.NoObject,
                         condition: condition,
                         effects: new IEffect[] { copyEffect });
                     triggersInPlay.RegisterDelayed(delayed);
