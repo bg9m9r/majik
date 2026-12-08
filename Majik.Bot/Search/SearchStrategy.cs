@@ -85,7 +85,8 @@ internal sealed class SearchStrategy : IBotStrategy
     /// </summary>
     private readonly ArchetypeInferencer? _inferencer;
 
-    /// <summary>Total search budget (ms) handed to the K-world driver.</summary>
+    /// <summary>Total search budget (ms) handed to the K-world driver, which
+    /// sizes the world count from it.</summary>
     private readonly int _totalBudgetMs;
 
     /// <summary>Reproducible base world seed for determinized sampling.</summary>
@@ -129,6 +130,11 @@ internal sealed class SearchStrategy : IBotStrategy
     /// </summary>
     private readonly int _kMax;
 
+    /// <summary>The total <see cref="BotConfig.MaxMctsBudgetMs"/> = null stands for
+    /// in the determinized world split. Arithmetic only (K worlds and each world's
+    /// share of the iterations): it is not a clock cap.</summary>
+    internal const int DefaultSplitBudgetMs = 1500;
+
     /// <summary>The per-world budget <see cref="BotConfig.PerWorldBudgetMs"/> = null
     /// resolves to — today's 400 ms split.</summary>
     internal const int DefaultPerWorldBudgetMs = 400;
@@ -164,7 +170,7 @@ internal sealed class SearchStrategy : IBotStrategy
     /// </summary>
     internal static MctsConfig ConfigFrom(BotConfig bot) => new(
         MaxIterations: bot.MaxMctsIterations ?? 200,
-        MaxMillis: bot.MaxMctsBudgetMs ?? 1500,
+        MaxMillis: bot.MaxMctsBudgetMs,
         DepthTurns: 1,
         ExplorationC: 1.41,
         RolloutDepth: ParseRolloutDepth(bot.RolloutDepth),
@@ -197,8 +203,9 @@ internal sealed class SearchStrategy : IBotStrategy
     /// <see cref="MctsConfig"/> are split so K worlds genuinely divide the total
     /// budget instead of each running the full search:
     /// <list type="bullet">
-    ///   <item><c>MaxMillis</c> → <paramref name="perWorldBudgetMs"/> (the wall-clock
-    ///     bound; K worlds × perWorld ≈ full.MaxMillis since K ≈ full.MaxMillis/perWorld).</item>
+    ///   <item><c>MaxMillis</c> → <paramref name="perWorldBudgetMs"/> when the full
+    ///     config has a clock cap (K worlds × perWorld ≈ full.MaxMillis since
+    ///     K ≈ full.MaxMillis/perWorld); no cap stays no cap.</item>
     ///   <item><c>MaxIterations</c> → scaled by the <c>perWorld / total</c> fraction
     ///     (min 1) so an iteration-bounded config also splits across worlds rather
     ///     than running the full iteration count K times.</item>
@@ -211,7 +218,7 @@ internal sealed class SearchStrategy : IBotStrategy
     {
         // Iteration split: same perWorld/total fraction as the time split, floored at 1
         // so a tiny budget still searches at least one iteration per world.
-        var total = full.MaxMillis;
+        var total = full.MaxMillis ?? DefaultSplitBudgetMs;
         var scaledIterations = total <= 0
             ? full.MaxIterations
             : Math.Max(1, (int)Math.Round((double)full.MaxIterations * perWorldBudgetMs / total));
@@ -219,7 +226,7 @@ internal sealed class SearchStrategy : IBotStrategy
         // preserves: DepthTurns, ExplorationC, RolloutDepth, TreeStateReuse; splits: MaxMillis, MaxIterations
         return full with
         {
-            MaxMillis = perWorldBudgetMs,
+            MaxMillis = full.MaxMillis is null ? null : perWorldBudgetMs,
             MaxIterations = scaledIterations,
         };
     }
@@ -303,14 +310,13 @@ internal sealed class SearchStrategy : IBotStrategy
         _perWorldBudgetMs = config.PerWorldBudgetMs ?? DefaultPerWorldBudgetMs;
         _kMax = config.MaxWorlds ?? DefaultKMax;
 
-        // Determinized total budget reuses the same wall-clock budget the MCTS
-        // config already computes (MaxMctsBudgetMs ?? 1500). The K-world driver
-        // splits this total across worlds via _perWorldBudgetMs, and the per-world
-        // Mcts it runs (_determinizedMcts) is bounded to _perWorldBudgetMs PER WORLD
-        // (not the full total), so K worlds × per-world ≈ the total budget — NOT
-        // K full searches. Built whenever a determinized path is active (known
+        // The K-world driver splits the total (MaxMctsBudgetMs, or the nominal
+        // DefaultSplitBudgetMs) across worlds via _perWorldBudgetMs, and the
+        // per-world Mcts it runs (_determinizedMcts) gets that share of the
+        // iterations (and of the clock cap, when there is one), so the K worlds
+        // are NOT K full searches. Built whenever a determinized path is active (known
         // archetype OR inference); the perfect-info path keeps using _mcts untouched.
-        _totalBudgetMs = mctsConfig.MaxMillis;
+        _totalBudgetMs = config.MaxMctsBudgetMs ?? DefaultSplitBudgetMs;
         _determinizedMcts = (_opponentDecklist is null && !_inferOpponent)
             ? null
             : new Mcts(sim, DeterminizedConfigFrom(mctsConfig, _perWorldBudgetMs));

@@ -7,8 +7,10 @@ namespace Majik.Bot.Tests;
 /// #3849 — the bot a seat plays (the heuristic strategy, BotSeat's default)
 /// decides by work, never by the clock, so the same seed plays the same game
 /// in the client, the server and the gate, at any load. Only the MCTS search
-/// (<c>Strategy="mcts"</c>, never a seat's default) reads a clock; any other
-/// clock read in Majik.Bot fails here. The frozen baseline bots under
+/// (<c>Strategy="mcts"</c>, never a seat's default) reads a clock, and only for
+/// a host that asks for a latency cap (<c>BotConfig.MaxMctsBudgetMs</c>; none by
+/// default, see <c>SearchBudgetTests</c>). Any other clock read in Majik.Bot
+/// fails here. The frozen baseline bots under
 /// Frozen/ are kept as they were and are not seat bots.
 /// </summary>
 public sealed class BotDecidesByWorkNotTimeGuardTests
@@ -19,7 +21,7 @@ public sealed class BotDecidesByWorkNotTimeGuardTests
     /// <summary>Files allowed to read a clock, with the reason.</summary>
     private static readonly Dictionary<string, string> Allowed = new()
     {
-        ["Majik.Bot/Search/Mcts.cs"] = "the MCTS strategy's anytime budget (MctsConfig.MaxMillis); not a seat default",
+        ["Majik.Bot/Search/Mcts.cs"] = "the MCTS strategy's opt-in latency cap (MctsConfig.MaxMillis, null by default)",
     };
 
     [Fact]
