@@ -133,8 +133,8 @@ public sealed class CombatPolicy
             ["eligibleBlockers"] = eligible.Count.ToString(),
             ["blocksAssigned"] = chosen.Blockers.Count.ToString(),
         };
-        var unblockedPower = attackers.Sum(a => a.GetEffectivePower())
-            - chosen.Blockers.Sum(b => b.Attacker.GetEffectivePower());
+        var unblockedPower = attackers.Sum(a => a.CombatDamagePower())
+            - chosen.Blockers.Sum(b => b.Attacker.CombatDamagePower());
         if (unblockedPower >= self.LifeTotal) ctxFlags["lethalIncoming"] = "true";
         if (chosen.Blockers.Count == 0) ctxFlags["takeFullDamage"] = "true";
 
@@ -159,7 +159,7 @@ public sealed class CombatPolicy
     /// </summary>
     private static double ScoreBlockPlan(BlockPlan plan)
     {
-        double prevented = plan.Blockers.Sum(d => (double)d.Attacker.GetEffectivePower());
+        double prevented = plan.Blockers.Sum(d => (double)d.Attacker.CombatDamagePower());
         // Trade penalty: blocker dies (blocker.Toughness <= attacker.Power).
         double tradePenalty = plan.Blockers
             .Where(d => d.Blocker.GetEffectiveToughness() <= d.Attacker.GetEffectivePower())

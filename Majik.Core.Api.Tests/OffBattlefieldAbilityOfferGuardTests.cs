@@ -49,8 +49,6 @@ public sealed class OffBattlefieldAbilityOfferGuardTests(ITestOutputHelper outpu
             // A card another rule refuses is offered nothing (#4156), and a
             // row with no rules text declares nothing.
             if (string.IsNullOrEmpty(row.OracleText) || !CardImplementation.IsImplementedInFull(row.Name, out _)) continue;
-            // #4697 — a row with negative printed power cannot be built at all.
-            if (row.Power?.StartsWith('-') == true) continue;
             // A flashback cost with a part the engine cannot pay is reported as
             // a fault when its card is built; flashback is a cast, not an ability.
             if (row.OracleText.Contains("Flashback—", StringComparison.Ordinal)) continue;
@@ -208,7 +206,7 @@ public sealed class OffBattlefieldAbilityOfferGuardTests(ITestOutputHelper outpu
         foreach (var row in EmbeddedCardRepository.Shared.Search(q: null, implementedOnly: false, limit: int.MaxValue))
         {
             var zoneLines = PrintedZoneAbilities.LinesOf(row.OracleText).Select(l => l.Text).ToList();
-            if (zoneLines.Count == 0 || row.Faces.Count > 0 || row.Power?.StartsWith('-') == true) continue;
+            if (zoneLines.Count == 0 || row.Faces.Count > 0) continue;
             looked++;
             // "[cost]: [effect]" lines that are neither a zone ability nor a mana
             // ability, and crew, whose ability is its keyword line (CR 702.122a).

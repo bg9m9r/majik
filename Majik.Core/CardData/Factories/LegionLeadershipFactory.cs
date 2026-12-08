@@ -150,7 +150,8 @@ public static class LegionLeadershipFactory
         // resolving. Registers a Layer 7c +X/+0 pump via the target's own
         // ActiveEffects service (same snapshot pattern as BerserkFactory).
         var x = target.GetEffectivePower();
-        if (x > 0)
+        // CR 107.1b — doubling keeps a negative value: -X/-0.
+        if (x != 0)
         {
             target.ActiveEffects.Register(
                 PtEffects.PumpUntilEndOfTurn(target, x, 0));

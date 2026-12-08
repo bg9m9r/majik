@@ -322,7 +322,7 @@ internal static class CombatSearch
             if (blocker == null)
                 blocker = avail.Where(b => memo.CanBlock(b, att) && b.GetEffectivePower() >= att.GetEffectiveToughness())
                                .OrderByDescending(b => b.GetEffectivePower()).FirstOrDefault();
-            if (blocker == null) { oppLifeLost += att.GetEffectivePower(); continue; }
+            if (blocker == null) { oppLifeLost += att.CombatDamagePower(); continue; }
             avail.Remove(blocker);
             if (blocker.GetEffectivePower() >= att.GetEffectiveToughness()) botPowerKilled += att.GetEffectivePower() + att.GetEffectiveToughness();
             if (att.GetEffectivePower()    >= blocker.GetEffectiveToughness()) oppPowerKilled += blocker.GetEffectivePower() + blocker.GetEffectiveToughness();
@@ -358,10 +358,10 @@ internal static class CombatSearch
             for (int bi = 0; bi < assignment.Length; bi++)
                 if (assignment[bi] == ai) blockersForThis.Add(oppBlockers[bi]);
 
-            if (blockersForThis.Count == 0) { oppLifeLost += att.GetEffectivePower(); continue; }
+            if (blockersForThis.Count == 0) { oppLifeLost += att.CombatDamagePower(); continue; }
 
             // Sum blocker power → does it kill attacker?
-            var totalBlockerPower = blockersForThis.Sum(b => b.GetEffectivePower());
+            var totalBlockerPower = blockersForThis.Sum(b => b.CombatDamagePower());
             if (totalBlockerPower >= att.GetEffectiveToughness())
                 botPowerKilled += att.GetEffectivePower() + att.GetEffectiveToughness();
 
