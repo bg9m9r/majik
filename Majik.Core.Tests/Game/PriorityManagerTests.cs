@@ -6,6 +6,7 @@ using Majik.Core.Events;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Stack;
+using Majik.TestSupport;
 using Moq;
 using Xunit;
 using Spell = Majik.Core.Spells.Spell;
@@ -18,6 +19,8 @@ namespace Majik.Core.Tests.Game;
 /// </summary>
 public class PriorityManagerTests
 {
+    // Carol is seated in the game but not in the priority order under test.
+    private readonly TestGame _game = new(carol: new());
     private readonly List<Player> _players;
     private readonly Majik.Core.Stack.Stack _stack;
     private readonly Mock<IEventBus> _eventBusMock;
@@ -25,13 +28,9 @@ public class PriorityManagerTests
 
     public PriorityManagerTests()
     {
-        _players = new List<Player>
-        {
-            new Player("Alice", 20),
-            new Player("Bob", 20)
-        };
+        _players = new List<Player> { _game.Alice, _game.Bob };
         _eventBusMock = new Mock<IEventBus>();
-        _stack = new Majik.Core.Stack.Stack(_eventBusMock.Object);
+        _stack = _game.Services.Stack;
         _priorityManager = new PriorityManager(_players, _stack, _eventBusMock.Object);
     }
 
@@ -39,12 +38,8 @@ public class PriorityManagerTests
     public void Constructor_ValidInput_CreatesPriorityManager()
     {
         // Arrange
-        var players = new List<Player>
-        {
-            new Player("Alice", 20),
-            new Player("Bob", 20)
-        };
-        var stack = new Majik.Core.Stack.Stack();
+        var players = new List<Player> { _game.Alice, _game.Bob };
+        var stack = _game.Services.Stack;
 
         // Act
         var manager = new PriorityManager(players, stack);
@@ -58,8 +53,8 @@ public class PriorityManagerTests
     public void Constructor_LessThanTwoPlayers_ThrowsException()
     {
         // Arrange
-        var players = new List<Player> { new Player("Alice", 20) };
-        var stack = new Majik.Core.Stack.Stack();
+        var players = new List<Player> { _game.Alice };
+        var stack = _game.Services.Stack;
 
         // Act & Assert
         new Action(() => new PriorityManager(players, stack))
@@ -70,11 +65,7 @@ public class PriorityManagerTests
     public void Constructor_NullStack_ThrowsException()
     {
         // Arrange
-        var players = new List<Player>
-        {
-            new Player("Alice", 20),
-            new Player("Bob", 20)
-        };
+        var players = new List<Player> { _game.Alice, _game.Bob };
 
         // Act & Assert
         new Action(() => new PriorityManager(players, null!))
@@ -108,7 +99,7 @@ public class PriorityManagerTests
     public void InitializeForPhase_PlayerNotInGame_ThrowsException()
     {
         // Arrange
-        var outsider = new Player("Outsider", 20);
+        var outsider = _game.Carol;
 
         // Act & Assert
         _priorityManager.Invoking(p => p.InitializeForPhase(outsider))

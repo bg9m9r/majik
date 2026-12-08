@@ -32,6 +32,10 @@ public static class OracleSpellBinder
 
     public static SpellTemplateRegistry Registry { get; } = BuildRegistry();
 
+    /// <summary>Forgets what the composer bound clauses to (#4857: a timing
+    /// test's cold start, with <see cref="SpellTemplateCoverage.ForgetForTests"/>).</summary>
+    internal static void ForgetBoundClausesForTests() => _composer.ForgetForTests();
+
     private static SpellTemplateRegistry BuildRegistry()
     {
         var reg = new SpellTemplateRegistry(BuildTemplateList());

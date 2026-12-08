@@ -50,6 +50,11 @@ public sealed class ReplacementRegistrationInventoryTests(ITestOutputHelper outp
         // Not yet on the context build.
         ["Innkeeper's Talent"] = "#4112: level 3 doubling: its own counter effect still reads the factory's bus",
         ["Glasspool Mimic"] = "#4114: a modal double-faced creature: 'enter as a copy' is not on the game's build",
+        // Wired only in an overload no game calls; each is refused as not playable.
+        ["Golgari Grave-Troll"] = "#4796: dredge",
+        ["Mox Diamond"] = "#4796: the land discard as it enters",
+        ["Sulfuric Vortex"] = "#4796: life gain prevention",
+        ["Necropotence"] = "#4798: the discard-to-exile replacement",
     };
 
     public static TheoryData<string> InventoryNames()

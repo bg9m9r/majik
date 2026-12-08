@@ -161,21 +161,15 @@ public sealed class CastingRestrictionWiringGuardTests
         const BindingFlags all = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
         foreach (var method in type.GetMethods(all).Cast<MethodBase>().Concat(type.GetConstructors(all)))
         {
-            var il = method.GetMethodBody()?.GetILAsByteArray();
-            if (il is null) continue;
-            // Instruction by instruction: a byte that only looks like a call
-            // (inside another operand, a method token included) is not one.
-            for (var i = 0; i < il.Length;)
+            // Instruction by instruction (CompiledCode): a byte that only looks like a
+            // call resolved to whatever method had that token.
+            foreach (var (code, token) in Majik.TestSupport.CompiledCode.Instructions(method))
             {
-                var code = il[i] == 0xFE && i + 1 < il.Length ? Il.TwoByte[il[i + 1]] : Il.OneByte[il[i]];
-                if (code is not { } op) break; // not an instruction: stop reading this body
-                var operand = i + op.Size;
-                i = operand + OperandSize(op, il, operand);
-                if (op != OpCodes.Call && op != OpCodes.Callvirt && op != OpCodes.Newobj) continue;
+                if (code != OpCodes.Call && code != OpCodes.Callvirt && code != OpCodes.Newobj) continue;
                 MethodBase? target = null;
                 try
                 {
-                    target = method.Module.ResolveMethod(BitConverter.ToInt32(il, operand),
+                    target = method.Module.ResolveMethod(token,
                         type.IsGenericType ? type.GetGenericArguments() : null,
                         method.IsGenericMethod ? method.GetGenericArguments() : null);
                 }
@@ -185,33 +179,4 @@ public sealed class CastingRestrictionWiringGuardTests
             }
         }
     }
-
-    /// <summary>The instruction tables, in a class of their own so they exist
-    /// before the scan a static field of the test class starts.</summary>
-    private static class Il
-    {
-        public static readonly OpCode?[] OneByte = CodeTable(twoByte: false);
-        public static readonly OpCode?[] TwoByte = CodeTable(twoByte: true);
-    }
-
-    private static OpCode?[] CodeTable(bool twoByte)
-    {
-        var table = new OpCode?[256];
-        foreach (var field in typeof(OpCodes).GetFields(BindingFlags.Public | BindingFlags.Static))
-        {
-            if (field.GetValue(null) is not OpCode op || (op.Size == 2) != twoByte) continue;
-            table[(byte)op.Value] = op;
-        }
-        return table;
-    }
-
-    private static int OperandSize(OpCode op, byte[] il, int operand) => op.OperandType switch
-    {
-        OperandType.InlineNone => 0,
-        OperandType.ShortInlineBrTarget or OperandType.ShortInlineI or OperandType.ShortInlineVar => 1,
-        OperandType.InlineVar => 2,
-        OperandType.InlineI8 or OperandType.InlineR => 8,
-        OperandType.InlineSwitch => 4 + 4 * BitConverter.ToInt32(il, operand),
-        _ => 4,
-    };
 }

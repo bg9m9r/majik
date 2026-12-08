@@ -259,6 +259,14 @@ public class CommanderDeckRulesTests
     [InlineData("Test Background Red", "Test Adventurer Green", "Mountain", "Forest")]
     [InlineData("Test Companion Red", "Test Doctor Blue", "Mountain", "Island")]   // 702.124n
     [InlineData("Test Doctor Blue", "Test Companion Red", "Island", "Mountain")]
+    // One real pair of each variant, from the cards #4700 brought into the pool.
+    [InlineData("Akroma, Vision of Ixidor", "Alena, Kessig Trapper", "Plains", "Mountain")]  // partner
+    [InlineData("Bjorna, Nightfall Alchemist", "Elmar, Ulvenwald Informant", "Island", "Forest")] // Partner—Friends forever
+    [InlineData("Ellie, Brick Master", "Joel, Resolute Survivor", "Mountain", "Forest")]     // Partner—Survivors
+    [InlineData("Kratos, Stoic Father", "Atreus, Impulsive Son", "Plains", "Island")]        // Partner—Father & son
+    [InlineData("Donatello, the Brains", "Michelangelo, the Heart", "Island", "Forest")]     // Partner—Character select
+    [InlineData("Abdel Adrian, Gorion's Ward", "Candlekeep Sage", "Plains", "Island")]       // choose a Background
+    [InlineData("Adric, Mathematical Genius", "The Fifth Doctor", "Island", "Plains")]       // Doctor's companion
     public void TwoCommandersUnderOnePartnerAbilityAreLegal(string first, string second, string land1, string land2)
     {
         Check([Cmd(first), Cmd(second), new(land1, 49), new(land2, 49)]).Should().BeEmpty();
@@ -333,7 +341,9 @@ public class CommanderDeckRulesTests
 
         foreach (var card in banned)
         {
+            // A banned Conspiracy is reported a second time: it is no card of a deck.
             Check([Cmd(Kenrith), new(card.Name, 1), new("Forest", 98)])
+                .Where(p => !(p.Kind == DeckProblemKind.NotADeckCard && card.TypeLine!.Contains("Conspiracy")))
                 .Should().ContainSingle(card.Name).Which.Should().BeEquivalentTo(
                     new DeckProblem(DeckProblemKind.Banned, card.Name, $"{card.Name}: banned in Commander"));
         }

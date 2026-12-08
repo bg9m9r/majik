@@ -9,6 +9,7 @@ using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -27,12 +28,13 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class DevotedDruidTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     [Fact]
     public void DevotedDruid_Identity()
     {
-        var c = DevotedDruidFactory.Create(_alice);
+        var c = (Creature)_game.Game.CreateCard(_alice, "Devoted Druid");
 
         c.Name.Should().Be("Devoted Druid");
         c.ManaCost.Should().Be("{1}{G}");
@@ -56,7 +58,7 @@ public class DevotedDruidTests
     [Fact]
     public void DevotedDruid_HasGreenManaAbility()
     {
-        var druid = DevotedDruidFactory.Create(_alice);
+        var druid = (Creature)_game.Game.CreateCard(_alice, "Devoted Druid");
 
         druid.Abilities.OfType<ManaAbility>().Should().HaveCount(1,
             "Devoted Druid prints exactly one mana ability: {T}: Add {G}");
@@ -65,7 +67,7 @@ public class DevotedDruidTests
     [Fact]
     public void DevotedDruid_HasUntapActivatedAbility()
     {
-        var druid = DevotedDruidFactory.Create(_alice);
+        var druid = (Creature)_game.Game.CreateCard(_alice, "Devoted Druid");
 
         druid.Abilities.OfType<ActivatedAbility>().Should().HaveCount(1,
             "Devoted Druid prints exactly one non-mana activated ability: the untap line.");
@@ -74,7 +76,7 @@ public class DevotedDruidTests
     [Fact]
     public void UntapAbility_PlacesMinusOneCounter_AndUntapsSelf()
     {
-        var druid = DevotedDruidFactory.Create(_alice);
+        var druid = (Creature)_game.Game.CreateCard(_alice, "Devoted Druid");
         PlaceOnBattlefield(druid, _alice);
         druid.Tap();
         druid.IsTapped.Should().BeTrue();
@@ -95,11 +97,10 @@ public class DevotedDruidTests
     [Fact]
     public void UntapAbility_WithVizierOnBattlefield_PutsNoCounter()
     {
-        var bus = new ReplacementBus();
-        var vizier = VizierOfRemediesFactory.Create(_alice, bus);
+        var vizier = (Creature)_game.Game.CreateCard(_alice, "Vizier of Remedies");
         PlaceOnBattlefield(vizier, _alice);
 
-        var druid = DevotedDruidFactory.Create(_alice, bus);
+        var druid = (Creature)_game.Game.CreateCard(_alice, "Devoted Druid");
         PlaceOnBattlefield(druid, _alice);
         druid.Tap();
 
@@ -115,11 +116,10 @@ public class DevotedDruidTests
     [Fact]
     public void DruidCombo_RepeatedUntap_NeverAccumulatesCounters()
     {
-        var bus = new ReplacementBus();
-        var vizier = VizierOfRemediesFactory.Create(_alice, bus);
+        var vizier = (Creature)_game.Game.CreateCard(_alice, "Vizier of Remedies");
         PlaceOnBattlefield(vizier, _alice);
 
-        var druid = DevotedDruidFactory.Create(_alice, bus);
+        var druid = (Creature)_game.Game.CreateCard(_alice, "Devoted Druid");
         PlaceOnBattlefield(druid, _alice);
 
         var untap = druid.Abilities.OfType<ActivatedAbility>().Single();
@@ -141,6 +141,7 @@ public class DevotedDruidTests
     public void UntapAbility_NoBus_AccumulatesCounter_OneShot()
     {
         // Without a replacement bus the counter lands directly.
+        // The premise is a build with no bus.
         var druid = DevotedDruidFactory.Create(_alice);
         PlaceOnBattlefield(druid, _alice);
         druid.Tap();
@@ -151,9 +152,8 @@ public class DevotedDruidTests
         druid.Counters.Count(CounterType.MinusOneMinusOne).Should().Be(1);
     }
 
-    private static void PlaceOnBattlefield(Permanent p, Player owner)
+    private void PlaceOnBattlefield(Permanent p, Player owner)
     {
-        owner.Zones.Battlefield.AddCard(p);
-        p.SetZone(ZoneType.Battlefield);
+        _game.Place(owner, p);
     }
 }

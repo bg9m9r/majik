@@ -4,7 +4,7 @@ namespace Majik.Core.CardData;
 /// #4156 — cards with printed text the engine does not run, outside the
 /// spell lists (<see cref="SpellTemplates.PartialTemplateBinds"/>,
 /// <see cref="UnsupportedSpells"/>). Read only through
-/// <see cref="CardImplementation"/>. Both lists are shrink-only and guarded
+/// <see cref="CardImplementation"/>. Every list is shrink-only and guarded
 /// against the built-in decks: an entry leaves when its item is fixed.
 /// </summary>
 public static class UnimplementedCards
@@ -123,6 +123,68 @@ public static class UnimplementedCards
         ["Walker of Secret Ways"] = new(4858, "Whenever this creature deals combat damage to a player, look at that player's hand."),
         // #4495 — a card the player may play from an opponent's exile is never offered (ninjutsu itself runs).
         ["Fallen Shinobi"] = new(4495, "Until end of turn, you may play those cards without paying their mana costs."),
+        // #3593 — storm reads no turn state in a real game.
+        ["Brain Freeze"] = new(3593, "Storm"),
+        ["Tendrils of Agony"] = new(3593, "Storm"),
+        // #4796 — pool widening: text wired only in a Create overload no game calls (class of #4729).
+        ["Conversion"] = new(4796, "All Mountains are Plains."),
+        ["Golgari Grave-Troll"] = new(4796, "This creature enters with a +1/+1 counter on it for each creature card in your graveyard."),
+        ["Hammer of Nazahn"] = new(4796, "Equipped creature gets +2/+0 and has indestructible."),
+        ["Lurrus of the Dream-Den"] = new(4796, "Once during each of your turns, you may cast a permanent spell with mana value 2 or less from your graveyard."),
+        ["Mana Vault"] = new(4796, "This artifact doesn't untap during your untap step."),
+        ["Mox Diamond"] = new(4796, "If this artifact would enter, you may discard a land card instead."),
+        ["Nadu, Winged Wisdom"] = new(4796, "This ability triggers only twice each turn."),
+        ["Null Rod"] = new(4796, "Activated abilities of artifacts can't be activated."),
+        ["Skullclamp"] = new(4796, "Equipped creature gets +1/-1."),
+        ["Smoke"] = new(4796, "Players can't untap more than one creature during their untap steps."),
+        ["Spiteful Prankster"] = new(4796, "During your turn, this creature has first strike."),
+        ["Stasis"] = new(4796, "Players skip their untap steps."),
+        ["Static Orb"] = new(4796, "players can't untap more than two permanents during their untap steps."),
+        ["Sulfuric Vortex"] = new(4796, "If a player would gain life, that player gains no life instead."),
+        ["Underworld Breach"] = new(4796, "Each nonland card in your graveyard has escape."),
+        ["Winter Orb"] = new(4796, "players can't untap more than one land during their untap steps."),
+        // #4797 — pool widening: a choice the player should get is made for them, or not offered.
+        ["Amped Raptor"] = new(4797, "You may cast that card by paying an amount of {E} equal to its mana value rather than paying its mana cost."),
+        ["Brago, King Eternal"] = new(4797, "exile any number of target nonland permanents you control"),
+        ["Engineered Plague"] = new(4797, "As this enchantment enters, choose a creature type."),
+        ["Goblin Lackey"] = new(4797, "you may put a Goblin permanent card from your hand onto the battlefield."),
+        ["Goblin Recruiter"] = new(4797, "search your library for any number of Goblin cards"),
+        ["Goblin Welder"] = new(4797, "Choose target artifact a player controls and target artifact card in that player's graveyard."),
+        ["Grief"] = new(4797, "You choose a nonland card from it."),
+        ["Misdirection"] = new(4797, "Change the target of target spell with a single target."),
+        ["Mother of Runes"] = new(4797, "gains protection from the color of your choice"),
+        ["Mizzix's Mastery"] = new(4797, "For each card exiled this way, copy it, and you may cast the copy without paying its mana cost."),
+        ["Mystic Sanctuary"] = new(4797, "you may put target instant or sorcery card from your graveyard on top of your library."),
+        ["Oko, Thief of Crowns"] = new(4797, "Target artifact or creature loses all abilities and becomes a green Elk creature with base power and toughness 3/3."),
+        ["Pyrokinesis"] = new(4797, "deals 4 damage divided as you choose among any number of target creatures."),
+        ["Uro, Titan of Nature's Wrath"] = new(4797, "then you may put a land card from your hand onto the battlefield."),
+        ["Yorion, Sky Nomad"] = new(4797, "exile any number of other nonland permanents you own and control."),
+        // #4798 — pool widening: a printed line is left out or changed.
+        ["Aboleth Spawn"] = new(4798, "you may copy that ability."),
+        ["Berserk"] = new(4798, "destroy that creature if it attacked this turn."),
+        ["Muxus, Goblin Grandee"] = new(4798, "Whenever Muxus attacks, it gets +1/+1 until end of turn for each other Goblin you control."),
+        ["Pernicious Deed"] = new(4798, "Destroy each artifact, creature, and enchantment with mana value X or less."),
+        ["Phlage, Titan of Fire's Fury"] = new(4798, "When Phlage enters, sacrifice it unless it escaped."),
+        ["Sensei's Divining Top"] = new(4798, "{1}: Look at the top three cards of your library, then put them back in any order."),
+        ["Snap"] = new(4798, "Untap up to two lands."),
+        ["Tibalt's Trickery"] = new(4798, "Choose 1, 2, or 3 at random."),
+        ["Yawgmoth's Bargain"] = new(4798, "Skip your draw step."),
+        ["Hogaak, Arisen Necropolis"] = new(4798, "You can't spend mana to cast this spell."),
+        ["Mana Crypt"] = new(4798, "deals 3 damage to you."),
+        ["Necropotence"] = new(4798, "Whenever you discard a card, exile that card from your graveyard."),
+        ["Sai of the Shinobi"] = new(4798, "Whenever a creature you control enters, you may attach this Equipment to it."),
+        ["The One Ring"] = new(4798, "you gain protection from everything until your next turn."),
+        ["Urza's Bauble"] = new(4798, "Look at a card at random in target player's hand."),
+        // #4804 — pool widening: the alternative cost is never offered. Refused, not
+        // listed in CastWays (owner decision, 2026-12-07).
+        ["Daze"] = new(4804, "You may return an Island you control to its owner's hand rather than pay this spell's mana cost."),
+        ["Fireblast"] = new(4804, "You may sacrifice two Mountains rather than pay this spell's mana cost."),
+        ["Foil"] = new(4804, "You may discard an Island card and another card rather than pay this spell's mana cost."),
+        ["Snuff Out"] = new(4804, "If you control a Swamp, you may pay 4 life rather than pay this spell's mana cost."),
+        // #3858 — delve cannot be used to pay (same owner decision).
+        ["Treasure Cruise"] = new(3858, "Delve"),
+        // #4824 — a mana ability that works from the hand is never offered to a player.
+        ["Simian Spirit Guide"] = new(4824, "Exile this card from your hand: Add {R}."),
     };
 
     /// <summary>The <see cref="Lines"/> entry for <paramref name="name"/>; a
@@ -133,33 +195,151 @@ public static class UnimplementedCards
         || (name.IndexOf(" // ", StringComparison.Ordinal) is var i and > 0
             && Lines.TryGetValue(name[..i], out gap!));
 
+    /// <summary>#4859 — the cast keywords with no item of their own yet.</summary>
+    public const int CastKeywordsNeverOffered = 4859;
+
     /// <summary>
-    /// Cards that are not playable because a printed way to cast them is
-    /// never offered.
-    /// Owner decision, 2026-12-07 (#4825): such a card is refused like every
-    /// partly working card, by <see cref="CardImplementation.IsPlayable(string?, out string?)"/>;
-    /// it is no longer playable for its mana cost with a notice (the older
-    /// #4156 reading). One item per mechanism. Shrink-only: an entry leaves
-    /// when its way to cast works in a real game.
+    /// Keywords for a way to cast a card that a player is never offered, each
+    /// with the item that builds it. Owner decision, 2026-12-07 (#4825 and #4847):
+    /// a card that prints one is refused like every partly working card, by
+    /// <see cref="CardImplementation.IsPlayable(string?, out string?)"/>; it
+    /// is not playable for its mana cost with the keyword missing. The cards
+    /// are not listed: <see cref="PrintedCastWays"/> reads the keyword lines
+    /// of the card data (CR 702.1), so a new card with the keyword is refused
+    /// without an entry anywhere. Shrink-only: a keyword leaves when a real
+    /// game offers it, and every card that prints it is playable again.
+    /// <para>What a player is offered is one cast option
+    /// (<c>Majik.Core.Api.CastOptions</c>: the mana cost, flashback, a pitch
+    /// cost, a cast from exile, a back face, kicker, evoke, spectacle,
+    /// suspend, a split half, fuse, an adventure), what the cast itself asks
+    /// (convoke, gift, escalate, modes, X) and what needs no choice
+    /// (affinity). A keyword is listed when it is none of those:</para>
+    /// <list type="bullet">
+    /// <item>an alternative cost, or a cast from another zone, with no cast
+    /// option (dash, CR 702.109; overload, CR 702.96; foretell, CR 702.143;
+    /// morph, CR 702.37; aftermath, CR 702.127; plot, CR 702.170, a special
+    /// action from hand);</item>
+    /// <item>an optional additional cost no cast option carries (replicate,
+    /// CR 702.56; multikicker, CR 702.33c; buyback, CR 702.27; offspring,
+    /// CR 702.175), though a factory may build the cost and its effect for a
+    /// caller that never adds it.</item>
+    /// </list>
+    /// Ninjutsu (CR 702.49) left the list when it was built (#4166, #4865).
+    /// Splice (CR 702.47) is listed by the owner's decision of 2026-12-07
+    /// (#4860): refused until it is built (#4868). Delve, improvise and
+    /// escape are not listed, by the same decision: a player is to be offered
+    /// them as the bot already pays them (#4860), so their cards stay
+    /// playable.
+    /// </summary>
+    public static readonly IReadOnlyDictionary<string, int> CastWayKeywords = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase)
+    {
+        ["Warp"] = 4162,
+        ["Dash"] = 4163,
+        ["Offspring"] = 4164,
+        ["Impending"] = 4167,
+        ["Replicate"] = 4168,
+        ["Plot"] = 3606,
+        ["Sneak"] = 4447,
+        ["Splice"] = SpliceNeverOffered,
+        // #4859 — alternative costs and casts from another zone.
+        ["Aftermath"] = CastKeywordsNeverOffered,
+        ["Awaken"] = CastKeywordsNeverOffered,
+        ["Bestow"] = CastKeywordsNeverOffered,
+        ["Blitz"] = CastKeywordsNeverOffered,
+        ["Cleave"] = CastKeywordsNeverOffered,
+        ["Disguise"] = CastKeywordsNeverOffered,
+        ["Disturb"] = CastKeywordsNeverOffered,
+        ["Emerge"] = CastKeywordsNeverOffered,
+        ["Foretell"] = CastKeywordsNeverOffered,
+        ["Freerunning"] = CastKeywordsNeverOffered,
+        ["Harmonize"] = CastKeywordsNeverOffered,
+        ["Jump-start"] = CastKeywordsNeverOffered,
+        ["Mayhem"] = CastKeywordsNeverOffered,
+        ["Megamorph"] = CastKeywordsNeverOffered,
+        ["Miracle"] = CastKeywordsNeverOffered,
+        ["Morph"] = CastKeywordsNeverOffered,
+        ["Mutate"] = CastKeywordsNeverOffered,
+        ["Overload"] = CastKeywordsNeverOffered,
+        ["Prototype"] = CastKeywordsNeverOffered,
+        ["Prowl"] = CastKeywordsNeverOffered,
+        ["Retrace"] = CastKeywordsNeverOffered,
+        ["Surge"] = CastKeywordsNeverOffered,
+        ["Web-slinging"] = CastKeywordsNeverOffered,
+        // #4859 — optional additional costs.
+        ["Bargain"] = CastKeywordsNeverOffered,
+        ["Buyback"] = CastKeywordsNeverOffered,
+        ["Casualty"] = CastKeywordsNeverOffered,
+        ["Conspire"] = CastKeywordsNeverOffered,
+        ["Entwine"] = CastKeywordsNeverOffered,
+        ["Multikicker"] = CastKeywordsNeverOffered,
+    };
+
+    /// <summary>#4868 — splice, refused until it is built (owner decision, 2026-12-07, #4860).</summary>
+    public const int SpliceNeverOffered = 4868;
+
+    /// <summary>#4863 — keyword abilities activated from the hand or the graveyard that no card is built with.</summary>
+    public const int HandAndGraveyardAbilitiesNeverOffered = 4863;
+
+    /// <summary>
+    /// Keywords for an ability a card has in its owner's graveyard or hand
+    /// (CR 113.6) that a player is never offered: unearth (CR 702.84),
+    /// embalm (CR 702.128), eternalize (CR 702.129) and scavenge (CR 702.97)
+    /// from the graveyard, reinforce (CR 702.77) from the hand. No card is
+    /// built with the ability, so nothing offers it (the offer reads
+    /// <c>ActivationZone</c>; cycling and channel are built and offered).
+    /// The same decision and the same rule as <see cref="CastWayKeywords"/>:
+    /// a card that prints one on a keyword line is refused, read from the
+    /// card data by <see cref="PrintedCastWays"/>. Shrink-only.
+    /// <para>Transmute (CR 702.53) is not listed: it is built and offered for
+    /// some cards (Drift of Phantasms) and not others, which needs a rule
+    /// finer than the keyword (#4863).</para>
+    /// </summary>
+    public static readonly IReadOnlyDictionary<string, int> AbilityKeywords = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase)
+    {
+        ["Unearth"] = HandAndGraveyardAbilitiesNeverOffered,
+        ["Embalm"] = HandAndGraveyardAbilitiesNeverOffered,
+        ["Eternalize"] = HandAndGraveyardAbilitiesNeverOffered,
+        ["Scavenge"] = HandAndGraveyardAbilitiesNeverOffered,
+        ["Reinforce"] = HandAndGraveyardAbilitiesNeverOffered,
+    };
+
+    /// <summary>Every keyword a card is refused for printing
+    /// (<see cref="CastWayKeywords"/> and <see cref="AbilityKeywords"/>),
+    /// with its item.</summary>
+    public static IEnumerable<KeyValuePair<string, int>> NeverOfferedKeywords => CastWayKeywords.Concat(AbilityKeywords);
+
+    /// <summary>The item of a keyword on <see cref="NeverOfferedKeywords"/>.</summary>
+    public static bool TryGetKeywordItem(string keyword, out int issue) =>
+        CastWayKeywords.TryGetValue(keyword, out issue) || AbilityKeywords.TryGetValue(keyword, out issue);
+
+    /// <summary>The never-offered way to cast (or ability of
+    /// <see cref="AbilityKeywords"/>) the card named
+    /// <paramref name="name"/> prints: its keyword
+    /// (<see cref="NeverOfferedKeywords"/>, read from the card data), else
+    /// its entry on <see cref="CastWays"/>.</summary>
+    public static bool TryGetCastWay(string name, out Gap way)
+    {
+        if (PrintedCastWays.Of(name) is { } keyword)
+        {
+            way = keyword;
+            return true;
+        }
+        return CastWays.TryGetValue(name, out way!);
+    }
+
+    /// <summary>
+    /// Cards that are not playable because a printed way to cast them that
+    /// has no keyword is never offered (a keyword is on
+    /// <see cref="CastWayKeywords"/>). Owner decision, 2026-12-07 (#4825):
+    /// such a card is refused like every partly working card; it is no
+    /// longer playable for its mana cost with a notice (the older #4156
+    /// reading). Shrink-only: an entry leaves when its way to cast works in
+    /// a real game.
     /// </summary>
     public static readonly IReadOnlyDictionary<string, Gap> CastWays = new Dictionary<string, Gap>(StringComparer.Ordinal)
     {
-        ["Pinnacle Emissary"] = new(4162, "Warp"),
-        ["Quantum Riddler"] = new(4162, "Warp"),
-        ["Ragavan, Nimble Pilferer"] = new(4163, "Dash"),
-        ["Thundertrap Trainer"] = new(4164, "Offspring"),
-        ["Overlord of the Balemurk"] = new(4167, "Impending"),
-        ["Consign to Memory"] = new(4168, "Replicate"),
         ["Disrupting Shoal"] = new(4169, "Its alternative cost (exile a blue card with mana value X from your hand)"),
         ["Nourishing Shoal"] = new(4169, "Its alternative cost (exile a green card with mana value X from your hand)"),
         ["Allosaurus Rider"] = new(4169, "Its alternative cost (exile two green cards from your hand)"),
-        ["Slickshot Show-Off"] = new(3606, "Plot"),
-        // #4447 — sneak.
-        ["Foot Ninjas"] = new(4447, "Sneak"),
-        ["Leonardo, Cutting Edge"] = new(4447, "Sneak"),
-        ["Oroku Saki, Shredder Rising"] = new(4447, "Sneak"),
-        ["Shredder, Unrelenting"] = new(4447, "Sneak"),
-        ["Splinter, Hamato Yoshi"] = new(4447, "Sneak"),
-        ["The Last Ronin's Technique"] = new(4447, "Sneak"),
     };
 }

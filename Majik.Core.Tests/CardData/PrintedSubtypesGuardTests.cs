@@ -3,6 +3,7 @@ using System.Text.Json;
 using FluentAssertions;
 using Majik.Core.CardData;
 using Majik.Core.Cards.Types;
+using Majik.Core.Effects;
 using Xunit;
 
 namespace Majik.Core.Tests.CardData;
@@ -41,16 +42,16 @@ public class PrintedSubtypesGuardTests
             {
                 var parts = face.Split(new[] { " — ", " - " }, 2, StringSplitOptions.None);
                 if (parts.Length < 2) continue;
-                var words = parts[1].Split(' ', StringSplitOptions.RemoveEmptyEntries);
+                var words = CreatureTypes.Subtypes(parts[1]).ToList();
                 var parsed = TypeLineParser.Parse(face).Subtypes;
                 foreach (var w in words)
                 {
                     checkedWords++;
-                    var name = w.Replace("'", "").Replace("’", "").Replace("-", "");
+                    var name = w.Replace("'", "").Replace("’", "").Replace("-", "").Replace(" ", "");
                     if (!Enum.TryParse<CardSubtype>(name, ignoreCase: true, out var st) || !parsed.Contains(st))
                         dropped[w] = dropped.GetValueOrDefault(w) + 1;
                 }
-                parsed.Count.Should().Be(words.Length, $"every subtype of \"{face}\" must be kept");
+                parsed.Count.Should().Be(words.Count, $"every subtype of \"{face}\" must be kept");
             }
         }
 
@@ -63,5 +64,12 @@ public class PrintedSubtypesGuardTests
     {
         TypeLineParser.Parse("Creature — Badger Mole").Subtypes
             .Should().Equal(CardSubtype.Badger, CardSubtype.Mole);
+    }
+
+    [Fact]
+    public void TimeLord_IsOneSubtype()
+    {
+        TypeLineParser.Parse("Legendary Creature — Time Lord Doctor").Subtypes
+            .Should().Equal(CardSubtype.TimeLord, CardSubtype.Doctor);
     }
 }

@@ -1,22 +1,17 @@
 using FluentAssertions;
 using Majik.Core.Abilities;
-using Majik.Core.CardData;
 using Majik.Core.CardData.Factories;
 using Majik.Core.CardData.MDFCs;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
-using Majik.Core.Combat;
-using Majik.Core.Effects;
-using Majik.Core.Events;
 using Majik.Core.Game;
 using Majik.Core.Keywords;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
-using Majik.Core.Rules;
-using Majik.Core.Services;
 using Majik.Core.StateMachine;
 using Majik.Core.Zones;
 using ManaColorEnum = Majik.Core.ValueObjects.ManaColor;
+using Majik.TestSupport;
 using Xunit;
 
 namespace Majik.Core.Tests.Game;
@@ -28,14 +23,13 @@ namespace Majik.Core.Tests.Game;
 /// at cast time; the chosen face's cost / type / effect applies; the
 /// permanent enters as the chosen face; NO transform happens (CR 712.4).
 /// </summary>
-public class MdfcCastEitherFaceTests : IDisposable
+public class MdfcCastEitherFaceTests
 {
-    public MdfcCastEitherFaceTests() => AgentRegistry.Clear();
-    public void Dispose() => AgentRegistry.Clear();
+    private readonly TestGame _game = new();
 
-    private static GameContext Ctx(Player self, params Player[] all) =>
+    private GameContext Ctx(Player self, params Player[] all) =>
         new(self, all.Length > 0 ? all : new[] { self }, self, 1,
-            StepStateType.PreCombatMain, new Majik.Core.Stack.Stack(new EventBus()));
+            StepStateType.PreCombatMain, _game.Services.Stack);
 
     // =====================================================================
     // Card model — the front face carries a castable back-face descriptor
@@ -44,7 +38,7 @@ public class MdfcCastEitherFaceTests : IDisposable
     [Fact]
     public void SinkIntoStupor_FrontCard_OffersCastableBackFace()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         var sink = SinkIntoStuporFactory.Create(alice);
 
         sink.MdfcState.Should().NotBeNull();
@@ -61,7 +55,7 @@ public class MdfcCastEitherFaceTests : IDisposable
     {
         // The materialized back-face land is already the chosen face — it must
         // not itself offer a further cast-either-face choice.
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         var land = SoporificSpringsFactory.Create(alice);
 
         land.MdfcState.Should().NotBeNull();
@@ -82,11 +76,11 @@ public class MdfcCastEitherFaceTests : IDisposable
     [Fact]
     public async Task ResolveFace_FrontFaceWithNoDefinition_OnlyTheBackFaceCanBeChosen()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         var sink = SinkIntoStuporFactory.Create(alice);
         Majik.Core.Game.SpellDefinition? def = null;
         var ctx = new GameContext(alice, new[] { alice }, alice, 1,
-            StepStateType.PreCombatMain, new Majik.Core.Stack.Stack(new EventBus()))
+            StepStateType.PreCombatMain, _game.Services.Stack)
         {
             SpellDefinitions = (_, _) => def,
         };
@@ -104,7 +98,7 @@ public class MdfcCastEitherFaceTests : IDisposable
     [Fact]
     public async Task ResolveFace_ChoosingFront_ReturnsNull_CastFrontNormally()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         var sink = SinkIntoStuporFactory.Create(alice);
         var agent = new ScriptedAgent();
         agent.QueueChoiceIndex(0); // front
@@ -117,7 +111,7 @@ public class MdfcCastEitherFaceTests : IDisposable
     [Fact]
     public async Task ResolveFace_ChoosingBack_ReturnsBackLandFace()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         var sink = SinkIntoStuporFactory.Create(alice);
         var agent = new ScriptedAgent();
         agent.QueueChoiceIndex(1); // back
@@ -132,7 +126,7 @@ public class MdfcCastEitherFaceTests : IDisposable
     [Fact]
     public async Task ResolveFace_NonMdfc_ReturnsNull()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         var bolt = new Instant("Lightning Bolt", "{R}") { Owner = alice };
         var agent = new ScriptedAgent();
 
@@ -144,7 +138,7 @@ public class MdfcCastEitherFaceTests : IDisposable
     [Fact]
     public async Task ResolveFace_PromptOffersBothFaces()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         var sink = SinkIntoStuporFactory.Create(alice);
         var agent = new ScriptedAgent();
         IReadOnlyList<object>? seen = null;
@@ -165,18 +159,15 @@ public class MdfcCastEitherFaceTests : IDisposable
     [Fact]
     public void PlayBackLand_RemovesFrontFromHand_LandEntersBattlefield_NoTransform()
     {
-        var bus = new EventBus();
-        var replacements = new ReplacementBus();
-        var zones = new ZoneService(bus, replacements);
-        var tracker = new LandDropTracker();
-        var alice = new Player("Alice", 20);
+        var replacements = _game.Services.Replacements;
+        var zones = _game.Services.Zones;
+        var tracker = _game.Services.LandDrops;
+        var alice = _game.Alice;
         var agent = new ScriptedAgent();
         agent.QueueYesNo(true); // pay 3 life → enters untapped
-        AgentRegistry.Set(alice, agent);
+        _game.SetAgent(alice, agent);
 
-        var sink = SinkIntoStuporFactory.Create(alice);
-        sink.SetZone(ZoneType.Hand);
-        alice.Zones.Hand.AddCard(sink);
+        var sink = _game.Place(alice, "Sink into Stupor", ZoneType.Hand);
         var backFace = sink.MdfcState!.CastableBackFace!;
 
         var played = MdfcCastFlow.PlayBackLandFace(
@@ -208,17 +199,14 @@ public class MdfcCastEitherFaceTests : IDisposable
     [Fact]
     public void PlayBackLand_EntersUntapped_WhenPayingThreeLife()
     {
-        var bus = new EventBus();
-        var replacements = new ReplacementBus();
-        var zones = new ZoneService(bus, replacements);
-        var alice = new Player("Alice", 20);
+        var replacements = _game.Services.Replacements;
+        var zones = _game.Services.Zones;
+        var alice = _game.Alice;
         var agent = new ScriptedAgent();
         agent.QueueYesNo(true);
-        AgentRegistry.Set(alice, agent);
+        _game.SetAgent(alice, agent);
 
-        var sink = SinkIntoStuporFactory.Create(alice);
-        sink.SetZone(ZoneType.Hand);
-        alice.Zones.Hand.AddCard(sink);
+        var sink = _game.Place(alice, "Sink into Stupor", ZoneType.Hand);
 
         MdfcCastFlow.PlayBackLandFace(
             sink, sink.MdfcState!.CastableBackFace!, alice, zones, replacements,
@@ -232,17 +220,14 @@ public class MdfcCastEitherFaceTests : IDisposable
     [Fact]
     public void PlayBackLand_EntersTapped_WhenDecliningThreeLife()
     {
-        var bus = new EventBus();
-        var replacements = new ReplacementBus();
-        var zones = new ZoneService(bus, replacements);
-        var alice = new Player("Alice", 20);
+        var replacements = _game.Services.Replacements;
+        var zones = _game.Services.Zones;
+        var alice = _game.Alice;
         var agent = new ScriptedAgent();
         agent.QueueYesNo(false);
-        AgentRegistry.Set(alice, agent);
+        _game.SetAgent(alice, agent);
 
-        var sink = SinkIntoStuporFactory.Create(alice);
-        sink.SetZone(ZoneType.Hand);
-        alice.Zones.Hand.AddCard(sink);
+        var sink = _game.Place(alice, "Sink into Stupor", ZoneType.Hand);
 
         MdfcCastFlow.PlayBackLandFace(
             sink, sink.MdfcState!.CastableBackFace!, alice, zones, replacements,
@@ -256,13 +241,10 @@ public class MdfcCastEitherFaceTests : IDisposable
     [Fact]
     public void PlayBackLand_TapsForBlue()
     {
-        var bus = new EventBus();
-        var zones = new ZoneService(bus);
-        var alice = new Player("Alice", 20);
+        var zones = _game.Services.Zones;
+        var alice = _game.Alice;
 
-        var sink = SinkIntoStuporFactory.Create(alice);
-        sink.SetZone(ZoneType.Hand);
-        alice.Zones.Hand.AddCard(sink);
+        var sink = _game.Place(alice, "Sink into Stupor", ZoneType.Hand);
 
         MdfcCastFlow.PlayBackLandFace(
             sink, sink.MdfcState!.CastableBackFace!, alice, zones, replacements: null,
@@ -276,15 +258,12 @@ public class MdfcCastEitherFaceTests : IDisposable
     [Fact]
     public void PlayBackLand_RejectedWhenLandAlreadyPlayedThisTurn()
     {
-        var bus = new EventBus();
-        var zones = new ZoneService(bus);
-        var tracker = new LandDropTracker();
-        var alice = new Player("Alice", 20);
+        var zones = _game.Services.Zones;
+        var tracker = _game.Services.LandDrops;
+        var alice = _game.Alice;
         tracker.RecordLandPlayed(alice); // already used this turn's land drop
 
-        var sink = SinkIntoStuporFactory.Create(alice);
-        sink.SetZone(ZoneType.Hand);
-        alice.Zones.Hand.AddCard(sink);
+        var sink = _game.Place(alice, "Sink into Stupor", ZoneType.Hand);
 
         var played = MdfcCastFlow.PlayBackLandFace(
             sink, sink.MdfcState!.CastableBackFace!, alice, zones, replacements: null,
@@ -302,29 +281,17 @@ public class MdfcCastEitherFaceTests : IDisposable
     [Fact]
     public async Task TurnDriver_CastSink_ChoosingBack_PlaysSoporificSpringsAsLand()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var replacements = new ReplacementBus();
-        var zones = new ZoneService(bus, replacements);
-        var triggers = new TriggerManager(stack, bus);
-        var resolver = new StackResolver(bus, zones);
-        var sba = new StateBasedActions(bus, zones, triggers);
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
-        var players = new List<Player> { alice, bob };
-        var priority = new PriorityManager(players, stack, bus, triggers);
-        var tracker = new LandDropTracker();
+        var stack = _game.Services.Stack;
+        var alice = _game.Alice;
+        var bob = _game.Bob;
+        var tracker = _game.Services.LandDrops;
 
-        var sink = SinkIntoStuporFactory.Create(alice);
-        sink.SetZone(ZoneType.Hand);
-        alice.Zones.Hand.AddCard(sink);
+        var sink = _game.Place(alice, "Sink into Stupor", ZoneType.Hand);
 
-        foreach (var p in players)
+        foreach (var p in _game.Players)
             for (var i = 0; i < 5; i++)
             {
-                var c = NamedCardFactory.Create("Island", p);
-                c.SetZone(ZoneType.Library);
-                p.Zones.Library.AddCard(c);
+                _game.Place(p, "Island", ZoneType.Library);
             }
 
         // Cast Sink only at Alice's main phase (a land back face can only be
@@ -334,22 +301,13 @@ public class MdfcCastEitherFaceTests : IDisposable
         inner.QueueChoiceIndex(1);  // back face (Soporific Springs)
         inner.QueueYesNo(true);     // pay 3 life
         var aliceAgent = new MainPhaseCastAgent(inner, sink, alice);
-        AgentRegistry.Set(alice, aliceAgent);
+        _game.SetAgent(alice, aliceAgent);
 
         var bobAgent = new ScriptedAgent();
         for (var i = 0; i < 20; i++) bobAgent.QueuePriority(PriorityAction.Pass);
-        AgentRegistry.Set(bob, bobAgent);
+        _game.SetAgent(bob, bobAgent);
 
-        var driver = new TurnDriver(
-            players,
-            new Dictionary<Player, IPlayerAgent> { [alice] = aliceAgent, [bob] = bobAgent },
-            stack, zones, triggers, resolver, sba, priority,
-            new CombatFlow(bus, sba),
-            continuousEffects: null,
-            replacements: replacements,
-            landDropTracker: tracker);
-
-        await driver.RunTurnAsync(alice, turnNumber: 2);
+        await _game.RunTurnAsync(alice, turn: 2);
 
         // The land entered; the Sink instant never hit the stack.
         var land = alice.Zones.Battlefield.GetCards().OfType<Land>()
@@ -366,68 +324,37 @@ public class MdfcCastEitherFaceTests : IDisposable
     [Fact]
     public async Task TurnDriver_CastSink_ChoosingFront_CastsBounceSpellOntoStack()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var replacements = new ReplacementBus();
-        var zones = new ZoneService(bus, replacements);
-        var triggers = new TriggerManager(stack, bus);
-        var resolver = new StackResolver(bus, zones);
-        var sba = new StateBasedActions(bus, zones, triggers);
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
-        var players = new List<Player> { alice, bob };
-        var priority = new PriorityManager(players, stack, bus, triggers);
-        var tracker = new LandDropTracker();
+        var alice = _game.Alice;
+        var bob = _game.Bob;
+        var tracker = _game.Services.LandDrops;
 
-        var sink = SinkIntoStuporFactory.Create(alice);
-        sink.SetZone(ZoneType.Hand);
-        alice.Zones.Hand.AddCard(sink);
+        var sink = _game.Place(alice, "Sink into Stupor", ZoneType.Hand);
 
         // Bob's nonland permanent — the front-face bounce target.
-        var bobBear = new Creature("Grizzly Bears", "{1}{G}", 2, 2) { Owner = bob, Controller = bob };
-        bobBear.SetZone(ZoneType.Battlefield);
-        bob.Zones.Battlefield.AddCard(bobBear);
+        var bobBear = _game.Place(bob, new Creature("Grizzly Bears", "{1}{G}", 2, 2));
 
         // Float {1}{U}{U} for Alice so the front cost is payable.
         alice.AddManaToPool(Majik.Core.ValueObjects.ManaCost.Parse("{C}{U}{U}"),
             lasts: Majik.Core.Mana.ManaDuration.Turn); // survives the step ends before it is spent (CR 500.4)
 
-        foreach (var p in players)
+        foreach (var p in _game.Players)
             for (var i = 0; i < 5; i++)
             {
-                var c = NamedCardFactory.Create("Island", p);
-                c.SetZone(ZoneType.Library);
-                p.Zones.Library.AddCard(c);
+                _game.Place(p, "Island", ZoneType.Library);
             }
 
-        // Front-face SpellDefinition resolver (mirrors the production
-        // ScryfallCardFactory.LookupSpellDefinition wiring for Sink).
-        Func<ICard, Player, Majik.Core.Stack.Stack?, SpellDefinition?> defResolver =
-            (card, caster, stk) => card.Name == "Sink into Stupor"
-                ? SinkIntoStuporFactory.BuildDefinition(caster, raw => raw, stk, zones)
-                : null;
-
+        // The front face's SpellDefinition is the game's own.
         var inner = new ScriptedAgent();
         inner.QueueChoiceIndex(0);                 // FRONT face
         inner.QueueTargets(new object[] { bobBear }); // bounce target
         var aliceAgent = new MainPhaseCastAgent(inner, sink, alice);
-        AgentRegistry.Set(alice, aliceAgent);
+        _game.SetAgent(alice, aliceAgent);
 
         var bobAgent = new ScriptedAgent();
         for (var i = 0; i < 20; i++) bobAgent.QueuePriority(PriorityAction.Pass);
-        AgentRegistry.Set(bob, bobAgent);
+        _game.SetAgent(bob, bobAgent);
 
-        var driver = new TurnDriver(
-            players,
-            new Dictionary<Player, IPlayerAgent> { [alice] = aliceAgent, [bob] = bobAgent },
-            stack, zones, triggers, resolver, sba, priority,
-            new CombatFlow(bus, sba),
-            continuousEffects: null,
-            spellDefinitionResolver: defResolver,
-            replacements: replacements,
-            landDropTracker: tracker);
-
-        await driver.RunTurnAsync(alice, turnNumber: 2);
+        await _game.RunTurnAsync(alice, turn: 2);
 
         // Front face cast + resolved: Bob's bear was bounced to his hand.
         bob.Zones.Hand.GetCards().Should().Contain(bobBear,

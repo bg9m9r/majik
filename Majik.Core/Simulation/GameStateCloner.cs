@@ -60,7 +60,8 @@ public static class GameStateCloner
         IReadOnlyList<Player> players,
         Majik.Core.Stack.Stack? liveStack,
         TurnState? liveTurnState,
-        SimServices services)
+        SimServices services,
+        Majik.Core.Rules.CastingRestrictions.Store? running = null)
     {
         ArgumentNullException.ThrowIfNull(services);
 
@@ -155,7 +156,7 @@ public static class GameStateCloner
         // by the same rebinder as the cards whose registrations made them. A
         // copy of a copy starts from the copy's own.
         var restrictions = Majik.Core.Rules.CastingRestrictions.CopyForSimulation(
-            players.Count > 0 ? players[0].SimCastingRestrictions : null, rebinder);
+            (players.Count > 0 ? players[0].SimCastingRestrictions : null) ?? running, rebinder);
         foreach (var p in players)
             playerMap[p].SimCastingRestrictions = restrictions;
         services.Services.Registries.Casting = restrictions;
@@ -163,7 +164,7 @@ public static class GameStateCloner
         // Pass 3 (optional): clone the stack (Spell objects only).
         Majik.Core.Stack.Stack? clonedStack = null;
         if (liveStack != null)
-            clonedStack = Majik.Core.Stack.Stack.CloneFrom(liveStack, cardMap, playerMap);
+            clonedStack = Majik.Core.Stack.Stack.CloneFrom(liveStack, cardMap, playerMap, live => rebinder.Rebind(live)!);
 
         // Pass 4 (optional): clone the per-turn tally, remapping Guid keys.
         TurnState? clonedTurnState = null;
@@ -256,6 +257,10 @@ public static class GameStateCloner
                 var cloned2 = liveEffect.CloneForSim(clonedSrc, ClonedPlayersProvider);
                 if (cloned2 != null)
                 {
+                    // #4757 — what the effect's own copy still shares with the
+                    // live effect (a power function, a keyword list) is the
+                    // copy's own.
+                    rebinder.RebindInPlace(cloned2);
                     cloned2.CopyNextTurnDurationFrom(liveEffect, live => playerMap.TryGetValue(live, out var c) ? c : null);
                     freshCes.Register(cloned2);
                 }
@@ -283,6 +288,7 @@ public static class GameStateCloner
             Players = clonedPlayers,
             PlayerMap = playerMap,
             CardMap = cardMap,
+            Rebinder = rebinder,
             Stack = clonedStack,
             TurnState = clonedTurnState,
             Effects = freshCes,

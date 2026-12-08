@@ -23,33 +23,7 @@ namespace Majik.Core.Api.Tests;
 /// </summary>
 public class CastOptionsInAGameTests
 {
-    private static readonly ICardRepository Repo = new WithForceOfWill(new EmbeddedCardRepository());
-
-    /// <summary>The embedded pool is Modern; Force of Will (implemented, and
-    /// the one pitch Force without "if it's not your turn") is added here.</summary>
-    private sealed class WithForceOfWill(ICardRepository inner) : ICardRepository
-    {
-        private static readonly CardEntity ForceOfWill = new()
-        {
-            Name = "Force of Will",
-            ManaCost = "{3}{U}{U}",
-            Cmc = 5,
-            TypeLine = "Instant",
-            OracleText = "You may pay 1 life and exile a blue card from your hand rather than pay this spell's mana cost.\nCounter target spell.",
-            Colors = "[\"U\"]",
-            ColorIdentity = "[\"U\"]",
-            IsImplemented = true,
-        };
-
-        public CardEntity? GetByName(string name) => name == ForceOfWill.Name ? ForceOfWill : inner.GetByName(name);
-        public IReadOnlyList<CardEntity> Search(string? q, bool implementedOnly, int limit,
-            IReadOnlyList<string>? colors = null, IReadOnlyList<string>? types = null, IReadOnlyList<int>? cmcBuckets = null) =>
-            inner.Search(q, implementedOnly, limit, colors, types, cmcBuckets);
-        public IReadOnlyList<CardEntity> GetByNames(IEnumerable<string> names) =>
-            names.Select(GetByName).OfType<CardEntity>().ToList();
-        public bool IsImplemented(string name) => name == ForceOfWill.Name || inner.IsImplemented(name);
-        public void SetImplemented(string name, bool value) => inner.SetImplemented(name, value);
-    }
+    private static readonly ICardRepository Repo = new EmbeddedCardRepository();
 
     private sealed class Table
     {

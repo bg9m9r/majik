@@ -7,6 +7,7 @@ using Majik.Core.Costs;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -36,8 +37,9 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class DefenseGridTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     // -----------------------------------------------------------------------
     // Identity
@@ -46,7 +48,7 @@ public class DefenseGridTests
     [Fact]
     public void Create_HasCorrectCardShape()
     {
-        var grid = DefenseGridFactory.Create(_alice);
+        var grid = (Artifact)_game.Game.CreateCard(_alice, "Defense Grid");
 
         grid.Name.Should().Be("Defense Grid");
         grid.HasType(CardType.Artifact).Should().BeTrue();
@@ -59,7 +61,7 @@ public class DefenseGridTests
     [Fact]
     public void Create_HasSpellCostIncreaseAbility()
     {
-        var grid = DefenseGridFactory.Create(_alice);
+        var grid = (Artifact)_game.Game.CreateCard(_alice, "Defense Grid");
 
         grid.Abilities.OfType<SpellCostIncreaseAbility>()
             .Should().HaveCount(1,
@@ -90,9 +92,8 @@ public class DefenseGridTests
     [Fact]
     public void ShapeOnly_TaxesEverySpell_WhenNoActivePlayerContext()
     {
-        var grid = DefenseGridFactory.Create(_alice);
-        _alice.Zones.Battlefield.AddCard(grid);
-        grid.SetZone(ZoneType.Battlefield);
+        var grid = (Artifact)_game.Game.CreateCard(_alice, "Defense Grid");
+        _game.Place(_alice, grid);
 
         var counterspell = new Instant("Counterspell", "{U}{U}");
         counterspell.SetOwner(_bob);
@@ -114,12 +115,14 @@ public class DefenseGridTests
 
     private (Player alice, Player bob, Artifact grid) SetupWiredGrid(Func<Player?> activePlayer)
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
+        var alice = _game.Alice;
+        var bob = _game.Bob;
 
+        // The active player is a factory parameter no game supplies, so a game-built
+        // Grid taxes on its controller's own turn too (#3986). These cases keep the
+        // factory call that takes it.
         var grid = DefenseGridFactory.Create(alice, activePlayer);
-        alice.Zones.Battlefield.AddCard(grid);
-        grid.SetZone(ZoneType.Battlefield);
+        _game.Place(alice, grid);
 
         return (alice, bob, grid);
     }
@@ -216,8 +219,7 @@ public class DefenseGridTests
         var (alice, bob, grid) = SetupWiredGrid(() => active);
 
         alice.Zones.Battlefield.RemoveCard(grid);
-        alice.Zones.Graveyard.AddCard(grid);
-        grid.SetZone(ZoneType.Graveyard);
+        _game.Place(alice, grid, ZoneType.Graveyard);
 
         // Bob casts during Alice's turn — would be taxed if Grid were out.
         active = alice;

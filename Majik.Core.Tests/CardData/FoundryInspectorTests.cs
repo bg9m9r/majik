@@ -9,6 +9,7 @@ using Majik.Core.Zones;
 using Xunit;
 using Artifact = Majik.Core.Cards.Artifact;
 using Creature = Majik.Core.Cards.Creature;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -36,13 +37,13 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class FoundryInspectorTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
-    private static void PutOnBattlefield(Player owner, Card card)
+    private void PutOnBattlefield(Player owner, Card card)
     {
-        owner.Zones.Battlefield.AddCard(card);
-        card.SetZone(ZoneType.Battlefield);
+        _game.Place(owner, card);
     }
 
     private static Artifact ArtifactSpell(Player owner, string name, string manaCost)
@@ -60,7 +61,7 @@ public class FoundryInspectorTests
     [Fact]
     public void FoundryInspector_Identity()
     {
-        var c = FoundryInspectorFactory.Create(_alice);
+        var c = (Creature)_game.Game.CreateCard(_alice, "Foundry Inspector");
 
         c.Name.Should().Be("Foundry Inspector");
         c.ManaCost.Should().Be("{3}");
@@ -95,7 +96,7 @@ public class FoundryInspectorTests
     [Fact]
     public void ArtifactSpellCast_GenericReducedByOne()
     {
-        var inspector = FoundryInspectorFactory.Create(_alice);
+        var inspector = (Creature)_game.Game.CreateCard(_alice, "Foundry Inspector");
         PutOnBattlefield(_alice, inspector);
 
         var artifact = ArtifactSpell(_alice, "Test Artifact", "{3}");
@@ -110,7 +111,7 @@ public class FoundryInspectorTests
     public void ArtifactCreatureSpellCast_GenericReducedByOne()
     {
         // An artifact creature spell is still an Artifact spell — discounted.
-        var inspector = FoundryInspectorFactory.Create(_alice);
+        var inspector = (Creature)_game.Game.CreateCard(_alice, "Foundry Inspector");
         PutOnBattlefield(_alice, inspector);
 
         var artCreature = new Creature("Test Golem", "{4}", power: 4, toughness: 4);
@@ -127,7 +128,7 @@ public class FoundryInspectorTests
     [Fact]
     public void NonArtifactSpellCast_NoReduction()
     {
-        var inspector = FoundryInspectorFactory.Create(_alice);
+        var inspector = (Creature)_game.Game.CreateCard(_alice, "Foundry Inspector");
         PutOnBattlefield(_alice, inspector);
 
         // A vanilla creature — {2}{G}. Not an artifact → no discount.
@@ -145,9 +146,8 @@ public class FoundryInspectorTests
     [Fact]
     public void OffBattlefield_NoReduction()
     {
-        var inspector = FoundryInspectorFactory.Create(_alice);
-        _alice.Zones.Hand.AddCard(inspector);
-        inspector.SetZone(ZoneType.Hand);
+        var inspector = (Creature)_game.Game.CreateCard(_alice, "Foundry Inspector");
+        _game.Place(_alice, inspector, ZoneType.Hand);
 
         var artifact = ArtifactSpell(_alice, "Test Artifact", "{3}");
 
@@ -159,8 +159,8 @@ public class FoundryInspectorTests
     [Fact]
     public void TwoInspectors_ReductionStacks()
     {
-        var i1 = FoundryInspectorFactory.Create(_alice);
-        var i2 = FoundryInspectorFactory.Create(_alice);
+        var i1 = (Creature)_game.Game.CreateCard(_alice, "Foundry Inspector");
+        var i2 = (Creature)_game.Game.CreateCard(_alice, "Foundry Inspector");
         PutOnBattlefield(_alice, i1);
         PutOnBattlefield(_alice, i2);
 
@@ -177,7 +177,7 @@ public class FoundryInspectorTests
     {
         // A {1} artifact. Reducer drives generic to 0; floor-at-zero
         // (CR 117.7c) — never negative.
-        var inspector = FoundryInspectorFactory.Create(_alice);
+        var inspector = (Creature)_game.Game.CreateCard(_alice, "Foundry Inspector");
         PutOnBattlefield(_alice, inspector);
 
         var artifact = ArtifactSpell(_alice, "Cheap Artifact", "{1}");
@@ -192,7 +192,7 @@ public class FoundryInspectorTests
     public void ColouredArtifactSpell_PipUntouched()
     {
         // An artifact spell with a coloured pip — {2}{U}. Only generic reduces.
-        var inspector = FoundryInspectorFactory.Create(_alice);
+        var inspector = (Creature)_game.Game.CreateCard(_alice, "Foundry Inspector");
         PutOnBattlefield(_alice, inspector);
 
         var artifact = ArtifactSpell(_alice, "Blue Artifact", "{2}{U}");
@@ -210,7 +210,7 @@ public class FoundryInspectorTests
         // Bob controls an Inspector; Alice casts an artifact. The rider is
         // scoped to the controller's battlefield ("spells YOU cast"), so Alice
         // gets no discount.
-        var bobInspector = FoundryInspectorFactory.Create(_bob);
+        var bobInspector = (Creature)_game.Game.CreateCard(_bob, "Foundry Inspector");
         PutOnBattlefield(_bob, bobInspector);
 
         var aliceArtifact = ArtifactSpell(_alice, "Test Artifact", "{3}");

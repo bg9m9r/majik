@@ -1,18 +1,14 @@
 using FluentAssertions;
 using Majik.Core.Abilities;
-using Majik.Core.CardData;
 using Majik.Core.CardData.MDFCs;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
-using Majik.Core.Combat;
-using Majik.Core.Events;
 using Majik.Core.Game;
 using Majik.Core.Keywords;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
-using Majik.Core.Rules;
-using Majik.Core.Services;
 using Majik.Core.Zones;
+using Majik.TestSupport;
 using Xunit;
 
 /// <summary>
@@ -36,44 +32,35 @@ public class TurnDriverDayboundTransformTests
 
     private sealed class Harness
     {
-        public EventBus Bus { get; }
+        public TestGame Game { get; }
         public TurnDriver Driver { get; }
-        public Player Alice { get; }
-        public Player Bob { get; }
+        public Player Alice => Game.Alice;
+        public Player Bob => Game.Bob;
 
         public Harness()
         {
-            Bus = new EventBus();
-            var stack = new Majik.Core.Stack.Stack(Bus);
-            var zones = new ZoneService(Bus);
-            var triggers = new TriggerManager(stack, Bus);
-            var resolver = new StackResolver(Bus, zones);
-            var sba = new StateBasedActions(Bus, zones, triggers);
-            Alice = new Player("Alice", 20);
-            Bob = new Player("Bob", 20);
-            var players = new List<Player> { Alice, Bob };
-            var priority = new PriorityManager(players, stack, Bus, triggers);
+            Game = new TestGame();
 
-            foreach (var p in players)
+            foreach (var p in Game.Players)
             {
                 for (var i = 0; i < 10; i++)
                 {
-                    var c = NamedCardFactory.Create("Mountain", p);
-                    p.Zones.Library.AddCard(c);
-                    c.SetZone(ZoneType.Library);
+                    Game.Place(p, "Mountain", ZoneType.Library);
                 }
             }
 
             Driver = new TurnDriver(
-                players,
+                Game.Players,
                 new Dictionary<Player, IPlayerAgent>
                 {
                     [Alice] = new DeterministicBotAgent(),
                     [Bob] = new DeterministicBotAgent(),
                 },
-                stack, zones, triggers, resolver, sba, priority,
-                new CombatFlow(Bus, sba),
-                eventBus: Bus);
+                Game.Services.Stack, Game.Services.Zones, Game.Services.Triggers, Game.Services.Resolver,
+                Game.Services.StateBasedActions, Game.Services.Priority, Game.Services.Combat,
+                continuousEffects: Game.Services.Effects,
+                landDropTracker: Game.Services.LandDrops,
+                eventBus: Game.Services.EventBus);
         }
     }
 
@@ -82,8 +69,7 @@ public class TurnDriverDayboundTransformTests
     {
         var h = new Harness();
         var wolf = NewWerewolf(h.Alice);
-        h.Alice.Zones.Battlefield.AddCard(wolf);
-        wolf.SetZone(ZoneType.Battlefield);
+        h.Game.Place(h.Alice, wolf);
 
         h.Driver.DayNight.BecomeDay();
         wolf.MdfcState!.IsBackFace.Should().BeFalse();

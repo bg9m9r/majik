@@ -59,7 +59,6 @@ LanternOfInsightFactory.cs	1	sacrifices, exiles or moves itself
 LifesparkSpellbombFactory.cs	1	sacrifices, exiles or moves itself
 LightningSkelementalFactory.cs	1	acts only on itself (counters, transform, tap, sacrifice, exile)
 LotusBloomFactory.cs	1	sacrifices, exiles or moves itself
-LotusPetalFactory.cs	1	sacrifices, exiles or moves itself
 MaraudingMakoFactory.cs	1	puts +1/+1 counters on itself
 MausoleumWandererFactory.cs	1	sacrifices, exiles or moves itself
 MimeoplasmReveredOneFactory.cs	1	exiles cards to put counters on itself as it enters

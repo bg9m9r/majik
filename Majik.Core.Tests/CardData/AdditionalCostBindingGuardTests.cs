@@ -188,6 +188,7 @@ public sealed class AdditionalCostBindingGuardTests
     {
         var withSentence = Repo.Search(null, implementedOnly: false, limit: int.MaxValue)
             .Where(e => AdditionalCostSentence.Find(e.OracleText) is not null)
+            .Where(e => !RefreshedCards.IsRefused(e))
             .GroupBy(e => e.Name, StringComparer.Ordinal).Select(g => g.First())
             .ToList();
         var optional = withSentence.Where(e => AdditionalCostSentence.IsOptional(AdditionalCostSentence.Find(e.OracleText)!)).ToList();
@@ -238,6 +239,7 @@ public sealed class AdditionalCostBindingGuardTests
         var permanents = Repo.Search(null, implementedOnly: false, limit: int.MaxValue)
             .Where(e => e.TypeLine is { } type && !type.Contains("Instant", StringComparison.Ordinal) && !type.Contains("Sorcery", StringComparison.Ordinal))
             .Where(e => AdditionalCostSentence.Find(e.OracleText) is { } clause && !AdditionalCostSentence.IsOptional(clause))
+            .Where(e => !RefreshedCards.IsRefused(e))
             .GroupBy(e => e.Name, StringComparer.Ordinal).Select(g => g.First())
             .ToList();
         permanents.Should().HaveCountGreaterThan(20);

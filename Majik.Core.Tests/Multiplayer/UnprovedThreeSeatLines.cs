@@ -32,9 +32,12 @@ public static class UnprovedThreeSeatLines
 
     public static readonly IReadOnlyDictionary<OpponentWordings, int> Ceilings = new Dictionary<OpponentWordings, int>
     {
-        [OpponentWordings.TargetOpponent] = 47, // #4813
-        [OpponentWordings.EachPlayer] = 29, // #4814
-        [OpponentWordings.AnOpponent] = 133, // #4815
+        // #4700 added, once, the lines of cards that arrived with the Legacy and
+        // Vintage pool and are refused: Grief; Exhume, Show and Tell, Sulfuric
+        // Vortex, Wheel of Fortune; Aboleth Spawn, Oko (+1, +4, +2).
+        [OpponentWordings.TargetOpponent] = 48, // #4813
+        [OpponentWordings.EachPlayer] = 33, // #4814
+        [OpponentWordings.AnOpponent] = 135, // #4815
         [OpponentWordings.DefendingPlayer] = 9, // #4816
     };
 }

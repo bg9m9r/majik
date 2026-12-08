@@ -11,6 +11,7 @@ using Majik.Core.Tests.Helpers;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -26,16 +27,17 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class EtchedOracleTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
-    private static void SeedLibrary(Player p, int count)
+    private void SeedLibrary(Player p, int count)
     {
         for (var i = 0; i < count; i++)
         {
             var c = new Card($"Filler-{p.Name}-{i}", "{0}");
             c.SetOwner(p);
-            p.Zones.Library.AddCard(c);
+            _game.Place(p, c, ZoneType.Library);
         }
     }
 
@@ -46,7 +48,7 @@ public class EtchedOracleTests
     [Fact]
     public void EtchedOracle_Identity()
     {
-        var eo = EtchedOracleFactory.Create(_alice);
+        var eo = (Creature)_game.Game.CreateCard(_alice, "Etched Oracle");
 
         eo.Name.Should().Be("Etched Oracle");
         eo.ManaCost.Should().Be("{4}");
@@ -88,7 +90,7 @@ public class EtchedOracleTests
     [Fact]
     public void EtchedOracle_Activated_DeclaresRemoveFourPlusOnePlusOneCountersCost()
     {
-        var eo = EtchedOracleFactory.Create(_alice);
+        var eo = (Creature)_game.Game.CreateCard(_alice, "Etched Oracle");
 
         var ability = eo.Abilities.OfType<ActivatedAbility>().Single();
 
@@ -110,7 +112,7 @@ public class EtchedOracleTests
     [Fact]
     public void EtchedOracle_EtbWithThreeColorsPaid_AddsThreePlusOnePlusOneCounters()
     {
-        var eo = EntersWithCountersHarness.Enter(EtchedOracleFactory.Create(_alice),
+        var eo = EntersWithCountersHarness.Enter((Creature)_game.Game.CreateCard(_alice, "Etched Oracle"),
             cast: c => c.SetPendingCastColors(new[]
         {
             ManaColor.White, ManaColor.Blue, ManaColor.Red,
@@ -124,7 +126,7 @@ public class EtchedOracleTests
     [Fact]
     public void EtchedOracle_EtbWithZeroColors_AddsNoCounters()
     {
-        var eo = EntersWithCountersHarness.Enter(EtchedOracleFactory.Create(_alice),
+        var eo = EntersWithCountersHarness.Enter((Creature)_game.Game.CreateCard(_alice, "Etched Oracle"),
             cast: c => c.SetPendingCastColors(Array.Empty<ManaColor>()));
 
 
@@ -140,9 +142,8 @@ public class EtchedOracleTests
     [Fact]
     public void EtchedOracle_RemoveCountersCost_Paid_RemovesFourCounters()
     {
-        var eo = EtchedOracleFactory.Create(_alice);
-        _alice.Zones.Battlefield.AddCard(eo);
-        eo.SetZone(ZoneType.Battlefield);
+        var eo = (Creature)_game.Game.CreateCard(_alice, "Etched Oracle");
+        _game.Place(_alice, eo);
         eo.Counters.Add(CounterType.PlusOnePlusOne, 5);
 
         var ability = eo.Abilities.OfType<ActivatedAbility>().Single();
@@ -159,9 +160,8 @@ public class EtchedOracleTests
     [Fact]
     public void EtchedOracle_RemoveCountersCost_CannotPay_WithFewerThanFour()
     {
-        var eo = EtchedOracleFactory.Create(_alice);
-        _alice.Zones.Battlefield.AddCard(eo);
-        eo.SetZone(ZoneType.Battlefield);
+        var eo = (Creature)_game.Game.CreateCard(_alice, "Etched Oracle");
+        _game.Place(_alice, eo);
         eo.Counters.Add(CounterType.PlusOnePlusOne, 3);
 
         var ability = eo.Abilities.OfType<ActivatedAbility>().Single();
@@ -175,9 +175,8 @@ public class EtchedOracleTests
     [Fact]
     public void EtchedOracle_Activated_NoTargetChosen_DrawsForController()
     {
-        var eo = EtchedOracleFactory.Create(_alice);
-        _alice.Zones.Battlefield.AddCard(eo);
-        eo.SetZone(ZoneType.Battlefield);
+        var eo = (Creature)_game.Game.CreateCard(_alice, "Etched Oracle");
+        _game.Place(_alice, eo);
         SeedLibrary(_alice, 10);
 
         var aliceBefore = _alice.Zones.Hand.GetCards().Count();
@@ -193,9 +192,8 @@ public class EtchedOracleTests
     [Fact]
     public void EtchedOracle_Activated_TargetPlayerDrawsThree()
     {
-        var eo = EtchedOracleFactory.Create(_alice);
-        _alice.Zones.Battlefield.AddCard(eo);
-        eo.SetZone(ZoneType.Battlefield);
+        var eo = (Creature)_game.Game.CreateCard(_alice, "Etched Oracle");
+        _game.Place(_alice, eo);
         SeedLibrary(_alice, 10);
         SeedLibrary(_bob, 10);
 

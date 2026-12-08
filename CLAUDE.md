@@ -4,11 +4,11 @@ Guidance for Claude Code (claude.ai/code) working in this repository.
 
 ## Project
 
-**Majik** — open-source Magic: The Gathering rules engine in C# / .NET 10. UI-agnostic, event-driven, state-machine based. The only client is the Godot desktop client (`Majik-Gaming-LLC/majik.client`), which runs the engine in-process through `GameFacade` and the `Majik.Core.Api` DTOs, prompts, events and commands. The Angular web portal is deprecated and being removed; `Majik.Server` is the legacy server contract, kept building until its future is decided (`Majik-Gaming-LLC/majik#3565`). Status lives on the project board (<https://github.com/users/bg9m9r/projects/4>), not in this file.
+**Majik** — open-source Magic: The Gathering rules engine in C# / .NET 10. UI-agnostic, event-driven, state-machine based. The only client is the Godot desktop client (`Majik-Gaming/majik.client`), which runs the engine in-process through `GameFacade` and the `Majik.Core.Api` DTOs, prompts, events and commands. The Angular web portal is deprecated and being removed; `Majik.Server` is the legacy server contract, kept building until its future is decided (`Majik-Gaming/majik#3565`). Status lives on the project board (<https://github.com/users/bg9m9r/projects/4>), not in this file.
 
 Solution: `Majik.sln`. Top-level projects:
 
-- `Majik.Core/` — engine library. Ships the Modern card pool embedded at `CardData/Embedded/modern-cards.json.gz`.
+- `Majik.Core/` — engine library. Ships the card pool (Modern, Legacy and Vintage) embedded at `CardData/Embedded/modern-cards.json.gz`.
 - `Majik.Core.Api/` — the engine's public surface: `GameFacade`, DTOs, prompts, events and commands shared with clients.
 - `Majik.Core.SourceGen/` — Roslyn source generator that emits the `[CardName]` -> factory dispatch table consumed by `Majik.Core`.
 - `Majik.Server/` — **legacy** ASP.NET Core host. REST + SignalR `/hubs/match` and `/hubs/notifications` + OpenAPI. Profiles, decks and matches use MongoDB.
@@ -40,7 +40,7 @@ pwsh -NoProfile -File tools/test-slot.tests.ps1
 
 ## Merging: `main` has a merge queue
 
-The repository is `Majik-Gaming-LLC/majik` (moved from the `bg9m9r` user account on 2026-12-07; old URLs redirect). `main` has a merge queue (ruleset `main merge queue`, id 28968594: squash, `ALLGREEN` grouping, at most 5 entries built and merged together, 30-minute check timeout). The queue builds each pull request merged with everything ahead of it and runs the required checks (`build-test`, `dco`) on that result before it lands, so two pull requests that are green alone can no longer break `main` together (`Majik-Gaming-LLC/majik#4834`).
+The repository is `Majik-Gaming/majik` (moved from the `bg9m9r` user account on 2026-12-07, organization renamed from `Majik-Gaming-LLC` the same day; old URLs redirect). `main` has a merge queue (ruleset `main merge queue`, id 28968594: squash, `ALLGREEN` grouping, at most 5 entries built and merged together, 30-minute check timeout). The queue builds each pull request merged with everything ahead of it and runs the required checks (`build-test`, `dco`) on that result before it lands, so two pull requests that are green alone can no longer break `main` together (`Majik-Gaming/majik#4834`).
 
 - Merge with `gh pr merge <number> --squash --auto`. It adds the pull request to the queue once its own checks pass; the queue merges it.
 - Nobody merges around the queue: no direct push to `main`, no admin merge, no bypass. If the queue removes a pull request, read the failed `merge_group` run, fix the branch and enqueue it again.
@@ -56,9 +56,9 @@ When this gate fails (or you intentionally change the contract), regenerate `Maj
 
 ## Card data
 
-The engine reads its pool (the cards Modern has, banned ones included) from a gzipped JSON resource embedded in `Majik.Core`:
+The engine reads its pool (every card Modern, Legacy or Vintage has, banned and restricted ones included, which covers Pauper; #4700) from a gzipped JSON resource embedded in `Majik.Core`:
 
-- **Resource:** `Majik.Core/CardData/Embedded/modern-cards.json.gz` (~23k rows, ~3 MB compressed). The format is `Majik.Core/CardData/CardSeed.cs`, shared by the loader and the exporter: the printed fields, plus `oracleId`, `firstSet`, `firstReleased`, `latestSet`, `layout`, `keywords`, `legalities`, `joinedPool` (the date of the refresh that added the row) and, for multi-faced cards, `faces`. The added fields describe the card for tools, clients and the deck check; no rule of play reads them (`CardEntity.ScryfallKeywords` is not `CardEntity.Keywords`), except the rule for new cards below.
+- **Resource:** `Majik.Core/CardData/Embedded/modern-cards.json.gz` (~33k rows, ~4.7 MB compressed; the file keeps its old name). The format is `Majik.Core/CardData/CardSeed.cs`, shared by the loader and the exporter: the printed fields, plus `oracleId`, `firstSet`, `firstReleased`, `latestSet`, `layout`, `keywords`, `legalities`, `joinedPool` (the date of the refresh that added the row) and, for multi-faced cards, `faces`. The added fields describe the card for tools, clients and the deck check; no rule of play reads them (`CardEntity.ScryfallKeywords` is not `CardEntity.Keywords`), except the rule for new cards below.
 - **Loader:** `Majik.Core/CardData/EmbeddedCardRepository.cs` — the only `ICardRepository` implementation. Reads the gzipped JSON into an in-memory `Dictionary<string, CardEntity>` once at startup. No database, no HTTP hop.
 - **`IsImplemented` flag:** **computed at load time** from the `[CardName]` factory registry (`Majik.Core/CardData/ImplementedCardNames.cs`). The seed does not store it. No runtime mutation surface.
 - **New cards are not playable without a definition** (`Majik.Core/CardData/NewCards.cs`, #4633): a card first released after 2026-06-23, or added by a later refresh, is refused by `CardImplementation.IsPlayable` until it has one, however much of its text the binders pick up. Nothing is listed by hand.
@@ -72,7 +72,7 @@ dotnet run --project Majik.Console -- export-modern-cards <path-to-bulk-file> \
   --diff Majik.Core/CardData/Embedded/modern-cards.json.gz --report <path-outside-the-repo>/seed-diff
 ```
 
-`Majik.Console/Commands/ExportModernCardsCommand.cs` reads JSON Lines or a JSON array (gzipped or not), filters to Modern, dedupes by name (highest `released_at` wins), writes the gzipped JSON, round-trips it through `EmbeddedCardRepository` as a sanity check, and with `--diff` writes the Markdown and TSV report (matched by Oracle id) for the refresh PR. No card is dropped for being banned or restricted. Commit the regenerated `.json.gz` (only needed on a data refresh, not per card PR).
+`Majik.Console/Commands/ExportModernCardsCommand.cs` reads JSON Lines or a JSON array (gzipped or not), keeps the cards Modern, Legacy or Vintage has, dedupes by name (highest `released_at` wins), writes the gzipped JSON, round-trips it through `EmbeddedCardRepository` as a sanity check, and with `--diff` writes the Markdown and TSV report (matched by Oracle id) for the refresh PR. No card is dropped for being banned or restricted. Commit the regenerated `.json.gz` (only needed on a data refresh, not per card PR).
 
 ### Legality is per format
 
@@ -87,9 +87,9 @@ How a deck of a format is built is data too: `GameFormat.DeckRules()` (`DeckRule
 
 Adding a factory flips `IsImplemented` automatically — it is derived from the `[CardName]` registry at load time (`ImplementedCardNames`). **No need to regenerate `modern-cards.json.gz`** for a card PR; that file is only regenerated on a Scryfall data refresh.
 
-## Banned members (raw mutators, printed reads, hand-built games)
+## Banned members (raw mutators, printed reads, hand-built games, capturing card lambdas)
 
-The build fails on a new raw state mutation (counters, damage, life, tap) or printed-characteristic read (`HasType`, `BasePower`, `is Creature`) in `Majik.Core` / `Majik.Core.Api`; on one player taken from several there (`players.First(p => p != me)`: use `ContextOpponents`, three to five players are legal); on a player, game service, driver or priority loop constructed outside `GameBuilder` there, in `Majik.Bot` or in a test project; and on a card zone set by hand in a test. The error names what to use. Do not add rows to `BannedApiBaseline.tsv`; after removing uses, lower it with `python scripts/banned-api-baseline.py --update`. See `Majik.Core.Analyzers/README.md`.
+The build fails on a new raw state mutation (counters, damage, life, tap) or printed-characteristic read (`HasType`, `BasePower`, `is Creature`) in `Majik.Core` / `Majik.Core.Api`; on one player taken from several there (`players.First(p => p != me)`: use `ContextOpponents`, three to five players are legal); on a player, game service, driver or priority loop constructed outside `GameBuilder` there, in `Majik.Bot` or in a test project; on a card zone set by hand in a test; and on a new non-`static` lambda that card behaviour keeps (`Majik.Core/CardData/`). The error names what to use. Do not add rows to `BannedApiBaseline.tsv`; after removing uses, lower it with `python scripts/banned-api-baseline.py --update`. See `Majik.Core.Analyzers/README.md`.
 
 ## Rules authority
 
@@ -108,7 +108,7 @@ Phases are pluggable (`Majik.Core/Game/Phases/`). The sequence supports MTG's ex
 
 The live engine is **`Majik.Core.Api.GameFacade`** → **`GameDriver`** → **`TurnDriver`**. `GameFacade.Create` builds the facade + driver; the desktop client calls it directly in-process, and the legacy server reaches it via `ServerGameFactory`/`GameRegistry`. Shared subsystems (`ZoneService`, `StateBasedActions`, `StackResolver`, `CombatManager`, `ContinuousEffectsService`, `GameStateMachine`) are composed into this path. New gameplay surfaces are coordinated through `GameFacade`/`TurnDriver`.
 
-A facade seats 2 to 5 players: `GameFacade.Seats` is the list in seat order and every per-player member takes a player id (`ReplaceAgent`, `PopulateSideboard`, `GetStateFor`, `ConcedeAsync`, `SubmitAsync`). Do not add a field or member for "the opponent" or for one of two players. `Alice`, `Bob`, `ReplaceAliceAgent`, `ReplaceBobAgent` and the two-name `Create` are two-seat conveniences for the client and the tests, in `GameFacade.TwoSeats.cs` until `Majik-Gaming-LLC/majik.client#188`; engine, server and bot code does not use them.
+A facade seats 2 to 5 players: `GameFacade.Seats` is the list in seat order and every per-player member takes a player id (`ReplaceAgent`, `PopulateSideboard`, `GetStateFor`, `ConcedeAsync`, `SubmitAsync`). Do not add a field or member for "the opponent" or for one of two players. `Alice`, `Bob`, `ReplaceAliceAgent`, `ReplaceBobAgent` and the two-name `Create` are two-seat conveniences for the client and the tests, in `GameFacade.TwoSeats.cs` until `Majik-Gaming/majik.client#188`; engine, server and bot code does not use them.
 
 One game is one `Majik.Core.Game.Game` (players, `GameServices`, `GameOptions`), built by `GameBuilder` (`Build(GameSetup)` for a live game, `BuildCopy` for the bot search's `SandboxGame` and every `GameStateCloner.Clone`, `BuildDetached` where services are needed outside any game): it alone constructs the players and the services, `GameFacade` and `GameDriver` read them from the game, and every seated player reaches it through `Player.Game`. The game owns the stores behind the static registries (`GameServices.Registries`), and `Game.EnterScope()` installs them: anything that builds, reads or runs a game does so inside it. The game also owns its logical clock from build (`GameSetup.Clock` supplies one). A starting position (a test's or a scenario's) is `Game.Place` / `GameFacade.Place`: the card as if it had got there on an earlier turn, with no move event, replacement or trigger. Watchers (`IGameObserver`) are given in `GameOptions.Observers`. The build order (players, services, decks, sideboards) fixes the id sequence of a replay. A copy keeps its source game's options without the observers.
 

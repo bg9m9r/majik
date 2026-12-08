@@ -42,4 +42,21 @@ public sealed class ClonedGame
     public ContinuousEffectsService? Effects { get; init; }
 
     public Player PlayerFor(Player original) => PlayerMap[original];
+
+    /// <summary>
+    /// #4757 — the copy's card for a card of the copied game: the copied card
+    /// with the same id, or the copy's own object for a card that game holds
+    /// in no zone (a face-down permanent that has left the battlefield, a
+    /// token that has ceased to exist). Never the live card.
+    /// </summary>
+    internal Card CopyOf(Card live) => Rebinder.CopyOf(live);
+
+    /// <summary>
+    /// #4757 — what gave this copy its own objects: anything of the copied
+    /// game that is carried into the copy after the cards (a record of last
+    /// known information, a registered replacement effect) goes through it, so
+    /// the copy holds its own object for it, bound to the copy's cards, players
+    /// and services.
+    /// </summary>
+    internal SimRebinder Rebinder { get; init; } = null!;
 }

@@ -34,7 +34,7 @@ public class UnimplementedCardsTests
         "Utopia Sprawl",        // an Aura (#4191)
         "Abzan Kin-Guard",      // a vanilla shell with no factory
         "Old Thrush",           // NewCards (#4633): a new card with no definition, though Flying binds
-        "Ragavan, Nimble Pilferer", // UnimplementedCards.CastWays (#4163, #4825): dash is never offered
+        "Ragavan, Nimble Pilferer", // UnimplementedCards.CastWayKeywords (#4163, #4825): dash is never offered
     ];
 
     private const string ShellLand = "Arena";
@@ -195,7 +195,7 @@ public class UnimplementedCardsTests
     /// Every distinct card of every built-in deck (main deck and sideboard),
     /// built as a game builds it, is playable or is named here, exactly, with
     /// the item that makes it playable, or is refused for a way to cast that
-    /// is never offered (<see cref="UnimplementedCards.CastWays"/>, which
+    /// is never offered (<see cref="UnimplementedCards.TryGetCastWay"/>, which
     /// names its item; owner decision, 2026-12-07, #4825). Shrink-only: a card
     /// leaves when its item is fixed; a new entry needs the owner.
     /// </summary>
@@ -226,10 +226,18 @@ public class UnimplementedCardsTests
             .Distinct(StringComparer.Ordinal).ToList();
         var notPlayable = CardPlayability.NotPlayableIn(names, Repo);
         var all = notPlayable.ToDictionary(r => r.Name, r => r.Reason, StringComparer.Ordinal);
-        foreach (var (name, way) in UnimplementedCards.CastWays.Where(w => all.ContainsKey(w.Key)))
+        // A card an earlier rule refuses (Desperate Ritual: no rules for the
+        // spell, and it prints splice) keeps that rule's reason and its entry
+        // above; the others are refused for the way to cast, with its item.
+        bool ForAWayToCast(string name) => UnimplementedCards.TryGetCastWay(name, out _)
+            && all[name].Contains("never offered", StringComparison.Ordinal);
+        foreach (var name in all.Keys.Where(ForAWayToCast))
+        {
+            UnimplementedCards.TryGetCastWay(name, out var way);
             all[name].Should().Contain($"#{way.Issue}", $"{name}'s reason names its item");
-        DeckCardsNotImplemented.Keys.Intersect(UnimplementedCards.CastWays.Keys).Should().BeEmpty("a card is listed once");
-        var byName = all.Where(r => !UnimplementedCards.CastWays.ContainsKey(r.Key))
+        }
+        DeckCardsNotImplemented.Keys.Where(n => all.ContainsKey(n) && ForAWayToCast(n)).Should().BeEmpty("a card is listed once");
+        var byName = all.Where(r => !ForAWayToCast(r.Key))
             .ToDictionary(r => r.Key, r => r.Value, StringComparer.Ordinal);
 
         string.Join("\n", byName.Keys.Except(DeckCardsNotImplemented.Keys).Select(n => $"{n}: {byName[n]}")).Should().BeEmpty(
@@ -275,7 +283,7 @@ public class UnimplementedCardsTests
                 && !CoverageCannotSeeTheEffect.Contains(n))
             .ToList();
         string.Join(", ", unaccounted).Should().BeEmpty(
-            "a deck card the coverage table finds defective is refused (UnimplementedCards.Lines or CastWays), or is a probe limitation listed here");
+            "a deck card the coverage table finds defective is refused (UnimplementedCards.Lines, or a way to cast that is never offered), or is a probe limitation listed here");
         string.Join(", ", CoverageCannotSeeTheEffect.Where(n => !defects.Contains(n))).Should().BeEmpty(
             "a card the coverage table no longer finds defective leaves the list (shrink-only)");
     }
