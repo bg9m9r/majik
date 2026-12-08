@@ -4,6 +4,7 @@ using Majik.Core.Cards;
 using Majik.Core.Costs;
 using Majik.Core.Counters;
 using Majik.Core.Players;
+using Majik.Core.Services;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 
@@ -118,7 +119,7 @@ public static class MirrodinsCoreFactory
             () =>
             {
                 if (land.Zone != ZoneType.Battlefield) return;
-                land.Counters.Add(CounterType.Charge, 1);
+                CountersService.Add(land, CounterType.Charge, 1);
             });
 
         land.AddAbility(new ActivatedAbility(
@@ -165,6 +166,6 @@ public static class MirrodinsCoreFactory
     private static void RemoveOneChargeCounter(Land land)
     {
         if (land.Counters.Count(CounterType.Charge) <= 0) return;
-        land.Counters.Remove(CounterType.Charge, 1);
+        CountersService.Remove(land, CounterType.Charge, 1);
     }
 }

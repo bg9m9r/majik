@@ -7,6 +7,7 @@ using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Primitives;
+using Majik.Core.Services;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -142,7 +143,7 @@ public static class OblivionStoneFactory
                         // CR 121 — counters are markers, not a stacking
                         // resource for this card. Skip if already marked.
                         if (perm.Counters.Count(CounterType.Fate) > 0) continue;
-                        perm.Counters.Add(CounterType.Fate, 1);
+                        CountersService.Add(perm, CounterType.Fate, 1);
                     }
                 }
 
@@ -233,7 +234,7 @@ public static class OblivionStoneFactory
                         var fate = perm.Counters.Count(CounterType.Fate);
                         if (fate > 0)
                         {
-                            perm.Counters.Remove(CounterType.Fate, fate);
+                            CountersService.Remove(perm, CounterType.Fate, fate);
                         }
                     }
                 }

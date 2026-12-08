@@ -13,6 +13,6 @@ namespace Majik.Core.Combat;
 public static class LiveCombat
 {
     /// <summary>The creatures attacking in the current combat; empty outside combat.</summary>
-    public static IReadOnlyList<Creature> AttackingCreatures() =>
-        CombatMembershipRegistryProvider.Current.Attacking().OfType<Creature>().ToList();
+    public static IReadOnlyList<Permanent> AttackingCreatures() =>
+        CombatMembershipRegistryProvider.Current.Attacking().OfType<Permanent>().ToList();
 }

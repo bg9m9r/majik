@@ -66,7 +66,17 @@ public class ManaAbility : IManaAbility
     /// the restriction doesn't satisfy. CR 106.4 — the restriction applies at
     /// spend time, not generation time.</para>
     /// </summary>
-    public SpendRestriction? SpendRestriction { get; }
+    public SpendRestriction? SpendRestriction { get; private set; }
+
+    /// <summary>
+    /// #4259 — stamp the printed "Spend this mana only …" restriction of the
+    /// line this ability was bound from (CR 106.4, 106.6). Used by the text
+    /// binder, which builds a restricted line's abilities with the same shapes
+    /// as an unrestricted line's and then restricts their mana. Read at every
+    /// activation, so the mana made from then on carries it.
+    /// </summary>
+    internal void RestrictSpending(SpendRestriction restriction) =>
+        SpendRestriction = restriction ?? throw new ArgumentNullException(nameof(restriction));
 
     /// <inheritdoc/>
     public ManaAbilityCost? ExtraCost { get; init; }
@@ -100,8 +110,18 @@ public class ManaAbility : IManaAbility
     /// object the mana was spent on (the cast card, or null). Arena of Glory's
     /// exert ability sets this to "grant haste to a creature spell"
     /// (CR 702.10). <c>null</c> ⇒ vanilla mana, no slot tagging.
+    /// <para>#4384 — the reaction must be to the spell's advantage: a payment
+    /// prefers this ability's mana for a spell it may be spent on, when the
+    /// ability costs nothing beyond tapping
+    /// (<see cref="Majik.Core.Costs.ManaPaymentResolver"/>).</para>
     /// </summary>
     public Action<Cards.ICard?>? ProvenanceReaction { get; set; }
+
+    /// <summary>#4384 — which spells <see cref="ProvenanceReaction"/> does
+    /// something to, for mana with no spend restriction (Arena of Glory,
+    /// Boseiju): a payment spends it ahead of other mana only for these.
+    /// <c>null</c> ⇒ every spell the mana may be spent on.</summary>
+    public Func<Cards.ICard, bool>? ProvenanceAppliesTo { get; set; }
 
     public ManaAbility(object source, Player controller, ManaCost manaGenerated, Func<bool>? canActivateCheck = null)
         : this(source, controller, manaGenerated, canActivateCheck, spendRestriction: null)
@@ -338,6 +358,17 @@ public class ManaAbility : IManaAbility
         {
             return false;
         }
+        if (ExtraCost?.Energy > Controller.EnergyCounters)
+        {
+            return false;
+        }
+        // CR 119.4, 119.8 — life is paid only by a player who has it and can
+        // lose it. A painland's damage is not a payment.
+        if (ExtraCost is { Life: > 0, DamageToController: 0 } paid
+            && !Majik.Core.Rules.LifePayment.CanPay(Controller, paid.Life))
+        {
+            return false;
+        }
 
         if (_canActivateCheck != null)
         {
@@ -362,6 +393,11 @@ public class ManaAbility : IManaAbility
 
         // Generate mana
         var mana = _manaGenerator();
+
+        // #4492 — CR 601.2h, 602.2b, 605.3: the costs that can be refused are
+        // paid before anything else happens. A refusal reverses the
+        // activation (CR 732.1): nothing tapped, sacrificed or added.
+        PayDeclaredCost();
         ManaGenerated = mana;
 
         // Tap the source if it's a permanent AND the printed cost
@@ -371,21 +407,15 @@ public class ManaAbility : IManaAbility
         // multiple cost-counter activations across consecutive turns.
         if (_tapsAsCost && Source is Cards.Permanent permanent)
         {
-            permanent.Tap();
+            Majik.Core.Primitives.Fx.Tap(permanent, Controller, asCost: true);
         }
 
-        // Pay any additional non-mana cost wired in via the
+        // Pay any other cost wired in via the
         // ctor (Horizon Canopy cycle "Pay 1 life", painlands' self-damage,
         // …). Runs after tapping so the failure mode (no-op for legal
         // activations) matches the rules-engine assumption that
         // CanActivate gated legality up front.
-        // #4094 — CR 106.4, 106.6: the cost is paid only with mana that may
-        // be spent on this ability, never with mana restricted to a spell.
-        if (_additionalCostPayer is not null)
-        {
-            using (Controller.PayingManaAbilityCost(Source as Cards.ICard))
-                _additionalCostPayer(Controller);
-        }
+        _additionalCostPayer?.Invoke(Controller);
 
         // CR 120.3 / 605.3 — "this land deals N damage to you" is damage from
         // the ability's source, dealt through the funnel.
@@ -395,5 +425,21 @@ public class ManaAbility : IManaAbility
         }
 
         return mana;
+    }
+
+    /// <summary>The declared mana and energy (<see cref="ManaAbilityCost"/>),
+    /// or a throw with neither paid. #4094 — CR 106.4, 106.6: only mana that
+    /// may be spent on this ability pays, never mana restricted to a
+    /// spell.</summary>
+    private void PayDeclaredCost()
+    {
+        if (ExtraCost is not { } cost) return;
+        if (cost.Energy > Controller.EnergyCounters
+            || (cost.Mana is { IsZero: false } manaCost
+                && !Controller.PayManaUnderSpendContext(manaCost, ManaSpendContext.ForAbilityCost(Source as Cards.ICard)))
+            || !Controller.PayEnergy(cost.Energy))
+        {
+            throw new InvalidOperationException("Cannot pay the mana ability's cost");
+        }
     }
 }

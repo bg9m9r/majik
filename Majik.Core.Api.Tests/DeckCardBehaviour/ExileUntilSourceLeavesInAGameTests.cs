@@ -252,10 +252,10 @@ public sealed class ExileUntilSourceLeavesInAGameTests
     }
 
     /// <summary>As the Oblivion Stone case, for a sweeper spell that destroys
-    /// through the graveyard move (Wrath of God) and a creature source
-    /// (Werefox Bodyguard).</summary>
+    /// through the graveyard move (Day of Judgment) and a creature source
+    /// (Werefox Bodyguard). Wrath of God is refused by #4156 while it is on
+    /// PartialTemplateBinds (#3939, #4201).</summary>
     [Theory]
-    [InlineData("Wrath of God")]
     [InlineData("Day of Judgment")]
     public async Task ASweeper_DestroysWerefoxBodyguard_TheExiledCreatureSurvives(string sweeper)
     {

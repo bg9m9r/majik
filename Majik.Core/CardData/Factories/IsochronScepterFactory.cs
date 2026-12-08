@@ -179,8 +179,8 @@ public static class IsochronScepterFactory
                 controller.Zones.Exile.AddCard(pick);
                 pick.SetZone(ZoneType.Exile);
 
-                // CR 702.49 — record the card as "exiled with" the artifact.
-                scepter.AddImprinted(pick);
+                // CR 607.2a — the card is exiled with this Scepter.
+                ctx.RecordExiledWith(scepter, pick, imprinted: true);
             });
 
         var etbTrigger = new TriggeredAbility(
@@ -224,14 +224,14 @@ public static class IsochronScepterFactory
         {
             new Effect(
                 $"{CardName}: copy the exiled card and cast the copy for free",
-                () =>
+                async rc =>
                 {
                     if (spellDefinitionLookup == null) return;
 
                     // "the exiled card" — the card imprinted with this artifact
                     // (CR 702.49). v1 picks the first (Isochron Scepter only ever
                     // holds one).
-                    var imprinted = scepter.ImprintedCards.FirstOrDefault();
+                    var imprinted = rc.ExiledWith(scepter).FirstOrDefault();
                     if (imprinted == null) return; // nothing imprinted — no-op
 
                     var def = spellDefinitionLookup(imprinted);
@@ -245,11 +245,12 @@ public static class IsochronScepterFactory
                         ModeIndex: null,
                         X: null,
                         Targets: Array.Empty<IReadOnlyList<object>>(),
-                        Mana: ManaPayment.Empty);
+                        Mana: ManaPayment.Empty,
+                        Caster: controller);
 
                     foreach (var effect in def.EffectFactory(p))
                     {
-                        effect.Execute();
+                        await effect.ExecuteAsync(ResolutionContext.Legacy).ConfigureAwait(false);
                     }
 
                     // The imprinted card is NOT moved — a copy is cast, and the

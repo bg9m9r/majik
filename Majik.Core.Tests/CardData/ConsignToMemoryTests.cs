@@ -14,6 +14,7 @@ using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -36,20 +37,18 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class ConsignToMemoryTests
 {
-    private readonly EventBus _bus = new();
-    private readonly Majik.Core.Stack.Stack _stack;
+    private readonly TestGame _game = new();
+    private Majik.Core.Events.IEventBus _bus => _game.Services.EventBus;
+    private Majik.Core.Stack.Stack _stack => _game.Services.Stack;
     private readonly SpellCastFlow _flow;
-    private readonly ZoneService _zones;
-    private readonly StackResolver _resolver;
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private Majik.Core.Services.ZoneService _zones => _game.Services.Zones;
+    private Majik.Core.Services.StackResolver _resolver => _game.Services.Resolver;
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     public ConsignToMemoryTests()
     {
-        _stack = new Majik.Core.Stack.Stack(_bus);
-        _zones = new ZoneService(_bus);
         _flow = new SpellCastFlow(_stack, _zones, _bus);
-        _resolver = new StackResolver(_bus, _zones);
     }
 
     // -----------------------------------------------------------------------
@@ -59,7 +58,7 @@ public class ConsignToMemoryTests
     [Fact]
     public void Create_HasInstantShape_Blue()
     {
-        var consign = ConsignToMemoryFactory.Create(_alice);
+        var consign = (Instant)_game.Game.CreateCard(_alice, "Consign to Memory");
 
         consign.Name.Should().Be("Consign to Memory");
         consign.HasType(CardType.Instant).Should().BeTrue();
@@ -99,9 +98,8 @@ public class ConsignToMemoryTests
     [Fact]
     public async Task CountersColorlessSpell()
     {
-        var consign = ConsignToMemoryFactory.Create(_alice);
-        consign.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(consign);
+        var consign = (Instant)_game.Game.CreateCard(_alice, "Consign to Memory");
+        _game.Place(_alice, consign, ZoneType.Hand);
 
         // Bob casts a colorless spell (a generic-cost Artifact, e.g. Sol
         // Ring stand-in {1}).
@@ -136,9 +134,8 @@ public class ConsignToMemoryTests
     [Fact]
     public async Task CountersTriggeredAbilityOnStack()
     {
-        var consign = ConsignToMemoryFactory.Create(_alice);
-        consign.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(consign);
+        var consign = (Instant)_game.Game.CreateCard(_alice, "Consign to Memory");
+        _game.Place(_alice, consign, ZoneType.Hand);
 
         // Bob has a triggered ability on the stack (e.g. some ETB
         // trigger). Source is a battlefield card he controls.
@@ -146,8 +143,8 @@ public class ConsignToMemoryTests
         {
             Owner = _bob,
             Controller = _bob,
-            Zone = ZoneType.Battlefield,
         };
+        _game.Place(_bob, bobSource);
         var ranEffect = false;
         var trigger = new TriggeredAbility(
             bobSource,
@@ -186,9 +183,8 @@ public class ConsignToMemoryTests
     [Fact]
     public async Task DoesNotCounterColouredSpell()
     {
-        var consign = ConsignToMemoryFactory.Create(_alice);
-        consign.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(consign);
+        var consign = (Instant)_game.Game.CreateCard(_alice, "Consign to Memory");
+        _game.Place(_alice, consign, ZoneType.Hand);
 
         // Bob casts a coloured spell (Lightning Bolt {R}).
         var bobBolt = new Instant("Lightning Bolt", "{R}") { Owner = _bob, Controller = _bob };
@@ -224,17 +220,16 @@ public class ConsignToMemoryTests
     [Fact]
     public async Task DoesNotCounterActivatedAbility()
     {
-        var consign = ConsignToMemoryFactory.Create(_alice);
-        consign.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(consign);
+        var consign = (Instant)_game.Game.CreateCard(_alice, "Consign to Memory");
+        _game.Place(_alice, consign, ZoneType.Hand);
 
         // Bob has an activated ability on the stack.
         var bobSource = new Creature("Bob's Pinger", "{1}{U}", 1, 1)
         {
             Owner = _bob,
             Controller = _bob,
-            Zone = ZoneType.Battlefield,
         };
+        _game.Place(_bob, bobSource);
         var ranEffect = false;
         var ability = new ActivatedAbility(
             bobSource,

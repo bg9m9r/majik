@@ -58,14 +58,39 @@ public abstract class ContinuousEffect
     /// false (the two durations are mutually exclusive — the end-of-turn sweep
     /// would otherwise drop it a full turn early).</para>
     /// </summary>
-    public virtual bool ExpiresAtControllersNextTurn => false;
+    public virtual bool ExpiresAtControllersNextTurn => _untilNextTurnOf is not null;
 
     /// <summary>
     /// The player whose next turn ends this effect's duration (the controller of
     /// the ability that created it — Liliana / Vivien / Karn "+1: … until your
     /// next turn"). Null unless <see cref="ExpiresAtControllersNextTurn"/> is true.
     /// </summary>
-    public virtual Player? ExpiryController => null;
+    public virtual Player? ExpiryController => _untilNextTurnOf;
+
+    private Player? _untilNextTurnOf;
+
+    /// <summary>
+    /// CR 611.2b, 514.2 — give this effect the duration "until <paramref name="player"/>'s next turn":
+    /// the one mechanism for every effect with that wording (Karn, Liliana, Vivien, ...). It
+    /// replaces an end-of-turn duration the effect would otherwise have (the cleanup sweep leaves
+    /// it alone) and ends when the player's next turn begins
+    /// (<see cref="ContinuousEffectsService.ExpireAtControllersNextUntap"/>). Call it before
+    /// registering the effect; returns the effect.
+    /// </summary>
+    public ContinuousEffect UntilNextTurnOf(Player player)
+    {
+        _untilNextTurnOf = player ?? throw new ArgumentNullException(nameof(player));
+        return this;
+    }
+
+    /// <summary>The player a duration given by <see cref="UntilNextTurnOf"/> names, or null.</summary>
+    internal Player? NextTurnDuration => _untilNextTurnOf;
+
+    /// <summary>Carry another effect's duration (a sim clone), the player named by <paramref name="map"/>.</summary>
+    internal void CopyNextTurnDurationFrom(ContinuousEffect other, Func<Player, Player?> map)
+    {
+        if (other._untilNextTurnOf is { } p && map(p) is { } mapped) _untilNextTurnOf = mapped;
+    }
 
     /// <summary>
     /// The 1-based turn number on which this effect was registered, stamped by
@@ -89,6 +114,21 @@ public abstract class ContinuousEffect
     /// </summary>
     public virtual bool AppliesTo(Permanent permanent) =>
         permanent is Creature c && AppliesTo(c);
+
+    /// <summary>
+    /// #4352 — CR 205.1b / 613.8: is <paramref name="permanent"/> a creature for
+    /// an effect of layer 5 or later that applies to creatures (an anthem, a
+    /// keyword grant to "creatures you control")? An object of the
+    /// <see cref="Creature"/> class answers as it always has; any other
+    /// permanent answers by its card types after layers 1-4
+    /// (<see cref="Permanent.IsEffectivelyCreature"/>, which reads
+    /// <see cref="ContinuousEffectsService.EffectiveTypes"/>), so a land animated
+    /// into a creature counts, and asking never re-enters the later layer's pass.
+    /// Effects of layer 4 or earlier must not call it for the object they are
+    /// deciding on (they would depend on themselves).
+    /// </summary>
+    protected static bool IsCreatureForLaterLayer(Permanent permanent) =>
+        permanent is Creature || permanent.IsEffectivelyCreature();
 
     /// <summary>
     /// CR 613 — mutate the working-set for a permanent. Default dispatches
@@ -332,4 +372,15 @@ public sealed class CreatureCharacteristics : PermanentCharacteristics
 {
     public int Power { get; set; }
     public int Toughness { get; set; }
+
+    /// <summary>CR 604.3 / 613.4a — the object's characteristic-defining power
+    /// and toughness ability as the layers so far leave it: seeded from the
+    /// card, replaced by a copy effect (layer 1), removed with all abilities
+    /// (layer 6), applied in layer 7a.</summary>
+    public Majik.Core.Cards.CharacteristicPowerToughness? CharacteristicPowerToughness { get; set; }
+
+    /// <summary>CR 613.4c — the object's own "gets +N/+N" ability, carried
+    /// through the layers like <see cref="CharacteristicPowerToughness"/> and
+    /// applied in layer 7c.</summary>
+    public Majik.Core.Cards.PowerToughnessModifier? PowerToughnessModifier { get; set; }
 }

@@ -137,7 +137,7 @@ public static class WerewolfPackLeaderFactory
     public static Creature Create(
         Player owner,
         TriggerManager? triggers,
-        Func<IReadOnlyList<Creature>>? attackingCreaturesSource,
+        Func<IReadOnlyList<Permanent>>? attackingCreaturesSource,
         ContinuousEffectsService? effects)
     {
         // #4218 — attackers are read from the game's combat as the trigger
@@ -179,7 +179,7 @@ public static class WerewolfPackLeaderFactory
             {
                 if (atk == null) continue;
                 if (!ReferenceEquals(atk.Controller, card.Controller)) continue;
-                total += atk.GetPower();
+                total += atk.GetEffectivePower();
             }
 
             return total >= PackTacticsThreshold;

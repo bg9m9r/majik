@@ -225,7 +225,6 @@ public static class MonumentalHengeFactory
         foreach (var c in toBottom)
         {
             lib.AddCard(c);
-            c.SetZone(ZoneType.Library);
         }
     }
 

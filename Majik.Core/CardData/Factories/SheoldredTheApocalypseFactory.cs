@@ -3,6 +3,7 @@ using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Events;
 using Majik.Core.Players;
+using Majik.Core.Primitives;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -101,11 +102,11 @@ public static class SheoldredTheApocalypseFactory
             ctx =>
             {
                 var controller = card.Controller ?? owner;
-                controller.GainLife(2);
+                Fx.GainLife(controller, 2);
 
                 foreach (var opp in ContextOpponents.Of(ctx, controller))
                 {
-                    opp.LoseLife(2);
+                    Fx.LoseLife(opp, 2);
                 }
                 return ValueTask.CompletedTask;
             });

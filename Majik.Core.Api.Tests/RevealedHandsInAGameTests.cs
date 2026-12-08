@@ -81,7 +81,7 @@ public partial class FactorySpellsInAGameTests
         t.Observe = p =>
         {
             if (p.PlayerId != t.Alice.Id || during is not null) return;
-            if (p.Candidates?.Any(c => c.Name == "Lightning Bolt") != true) return;
+            if (!Offered(p).Any(c => c.Name == "Lightning Bolt")) return;
             during = Views(t.Facade);
             bobHand = t.Bob.Zones.Hand.GetCards().Select(c => c.InstanceId).ToList();
         };
@@ -121,7 +121,7 @@ public partial class FactorySpellsInAGameTests
         t.Observe = p =>
         {
             if (p.PlayerId != t.Alice.Id || during is not null) return;
-            if (p.Candidates?.Any(c => c.Name == "Grizzly Bears") != true) return;
+            if (!Offered(p).Any(c => c.Name == "Grizzly Bears")) return;
             during = Views(t.Facade).Alice;
         };
 
@@ -147,7 +147,7 @@ public partial class FactorySpellsInAGameTests
         t.Observe = p =>
         {
             if (p.PlayerId != t.Alice.Id || during is not null) return;
-            if (p.Candidates?.Any(c => c.Name == "Lightning Bolt") != true) return;
+            if (!Offered(p).Any(c => c.Name == "Lightning Bolt")) return;
             during = Views(t.Facade);
 
             boltId = t.Find(t.Bob, "Lightning Bolt", ZoneType.Hand)!.InstanceId;

@@ -12,6 +12,7 @@ using Majik.Core.StateMachine;
 using Majik.Core.Zones;
 using Xunit;
 using Creature = Majik.Core.Cards.Creature;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Combat;
 
@@ -23,17 +24,12 @@ namespace Majik.Core.Tests.Combat;
 /// </summary>
 public class DamageDealtEventPayloadTests
 {
-    private readonly EventBus _bus = new();
-    private readonly ZoneService _zones;
-    private readonly StateBasedActions _sba;
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
-
-    public DamageDealtEventPayloadTests()
-    {
-        _zones = new ZoneService(_bus);
-        _sba = new StateBasedActions(_bus, _zones);
-    }
+    private readonly TestGame _game = new();
+    private Majik.Core.Events.IEventBus _bus => _game.Services.EventBus;
+    private ZoneService _zones => _game.Services.Zones;
+    private StateBasedActions _sba => _game.Services.StateBasedActions;
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     [Fact]
     public async Task CombatDamage_AttackerVsPlayer_EmitsEventWithCreatureSourceAndPlayerTarget()
@@ -112,7 +108,7 @@ public class DamageDealtEventPayloadTests
         // pattern match on `DamageDealtEvent` catches both Combat- and
         // generic damage events. Inheritance is what makes the single
         // wire shape possible — lock it down with an explicit test.
-        var bus = new EventBus();
+        var bus = _game.Services.EventBus;
         var seen = new List<DamageDealtEvent>();
         bus.SubscribeAll(e => { if (e is DamageDealtEvent d) seen.Add(d); });
 
@@ -132,18 +128,16 @@ public class DamageDealtEventPayloadTests
     private async Task RunCombat(Creature attacker, Creature? blocker)
     {
         attacker.SetOwner(_alice); attacker.SetController(_alice);
-        attacker.SetZone(ZoneType.Battlefield);
         attacker.HasSummoningSickness = false;
-        _alice.Zones.Battlefield.AddCard(attacker);
+        _game.Place(_alice, attacker);
 
         if (blocker != null)
         {
             blocker.SetOwner(_bob); blocker.SetController(_bob);
-            blocker.SetZone(ZoneType.Battlefield);
-            _bob.Zones.Battlefield.AddCard(blocker);
+            _game.Place(_bob, blocker);
         }
 
-        var flow = new CombatFlow(_bus, _sba);
+        var flow = _game.Services.Combat;
         var atkAgent = new ScriptedAgent();
         atkAgent.QueueAttackers(new CombatPlan(new[]
         {
@@ -158,12 +152,11 @@ public class DamageDealtEventPayloadTests
             }));
 
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice,
-            1, StepStateType.DeclareAttackers, new Majik.Core.Stack.Stack());
+            1, StepStateType.DeclareAttackers, _game.Services.Stack);
 
         await flow.RunCombatAsync(
             _alice, _bob, atkAgent, blkAgent,
             new[] { attacker },
-            blocker == null ? Array.Empty<Creature>() : new[] { blocker },
             ctx);
     }
 

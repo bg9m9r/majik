@@ -3,6 +3,7 @@ using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Domain.DomainEvents;
 using Majik.Core.Players;
+using Majik.Core.Primitives;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -134,8 +135,8 @@ public static class KambalConsulOfAllocationFactory
                 // CR 119.3 — life loss. Routes through Player.LoseLife
                 // so LifeLostThisTurn ticks (spectacle / revolt observe
                 // the loss). Symmetric gain via Player.GainLife.
-                caster.LoseLife(2);
-                owner.GainLife(2);
+                Fx.LoseLife(caster, 2);
+                Fx.GainLife(owner, 2);
             });
 
         var trigger = new TriggeredAbility(

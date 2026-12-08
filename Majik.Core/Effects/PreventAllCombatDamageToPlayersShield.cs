@@ -21,7 +21,8 @@ public sealed class PreventAllCombatDamageToPlayersShield
 
     public bool Applies(DamageIntent intent, IReadOnlyList<object> history) =>
         intent.Amount > 0
-        && intent.Source is Creature
+        // #4352 — or an attacking land animated into a creature.
+        && (intent.IsCombatDamage || intent.Source is Creature)
         && intent.TargetPlayer is not null;
 
     public DamageIntent? Replace(DamageIntent intent, IReadOnlyList<object> history) => null;

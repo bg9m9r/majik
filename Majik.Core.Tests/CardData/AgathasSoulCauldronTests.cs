@@ -8,6 +8,7 @@ using Majik.Core.Counters;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -25,10 +26,16 @@ namespace Majik.Core.Tests.CardData;
 /// - Counter effect: no counter when exiled card is not a creature
 /// - Imprint storage (CR 702.49)
 /// - Mana-colour substitution static (CR 609.4b)
+/// <para>Factory calls that stay: the Cauldron is built with
+/// <c>AgathasSoulCauldronFactory.Create(..., oracleLookup)</c> so a test can give
+/// oracle text to made-up creatures; Mother of Runes and Goblin Welder are not
+/// in the card data, and Reflection of Kiki-Jiki is the back face of Fable of
+/// the Mirror-Breaker, so none of the three can be built by name.</para>
 /// </summary>
 public class AgathasSoulCauldronTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new(carol: new());
+    private Player _alice => _game.Alice;
 
     /// <summary>Resolve the Cauldron's {T} ability with explicit chosen
     /// targets, mirroring what the activation flow does before the effect
@@ -54,7 +61,7 @@ public class AgathasSoulCauldronTests
     [Fact]
     public void AgathasSoulCauldron_NameIsCorrect()
     {
-        var c = AgathasSoulCauldronFactory.Create(_alice);
+        var c = (Artifact)_game.Game.CreateCard(_alice, "Agatha's Soul Cauldron");
 
         c.Name.Should().Be("Agatha's Soul Cauldron");
     }
@@ -62,7 +69,7 @@ public class AgathasSoulCauldronTests
     [Fact]
     public void AgathasSoulCauldron_IsArtifact()
     {
-        var c = AgathasSoulCauldronFactory.Create(_alice);
+        var c = (Artifact)_game.Game.CreateCard(_alice, "Agatha's Soul Cauldron");
 
         c.HasType(CardType.Artifact).Should().BeTrue();
     }
@@ -70,7 +77,7 @@ public class AgathasSoulCauldronTests
     [Fact]
     public void AgathasSoulCauldron_IsLegendary()
     {
-        var c = AgathasSoulCauldronFactory.Create(_alice);
+        var c = (Artifact)_game.Game.CreateCard(_alice, "Agatha's Soul Cauldron");
 
         c.Supertypes.Should().Contain(CardSupertype.Legendary,
             "Agatha's Soul Cauldron is a Legendary Artifact (legend rule, CR 704.5j)");
@@ -79,7 +86,7 @@ public class AgathasSoulCauldronTests
     [Fact]
     public void AgathasSoulCauldron_OwnerAndControllerAreSet()
     {
-        var c = AgathasSoulCauldronFactory.Create(_alice);
+        var c = (Artifact)_game.Game.CreateCard(_alice, "Agatha's Soul Cauldron");
 
         c.Owner.Should().BeSameAs(_alice);
         c.Controller.Should().BeSameAs(_alice);
@@ -92,7 +99,7 @@ public class AgathasSoulCauldronTests
     [Fact]
     public void AgathasSoulCauldron_HasExactlyOneActivatedAbility()
     {
-        var c = AgathasSoulCauldronFactory.Create(_alice);
+        var c = (Artifact)_game.Game.CreateCard(_alice, "Agatha's Soul Cauldron");
 
         c.Abilities.OfType<ActivatedAbility>().Should().HaveCount(1,
             "only the {T}: exile ability is an activated ability");
@@ -101,7 +108,7 @@ public class AgathasSoulCauldronTests
     [Fact]
     public void AgathasSoulCauldron_TapAbility_HasSingleTapCost()
     {
-        var c = AgathasSoulCauldronFactory.Create(_alice);
+        var c = (Artifact)_game.Game.CreateCard(_alice, "Agatha's Soul Cauldron");
         var ability = TapAbility(c);
 
         ability.Costs.Should().HaveCount(1, "only a tap cost");
@@ -113,7 +120,7 @@ public class AgathasSoulCauldronTests
     [Fact]
     public void AgathasSoulCauldron_TapAbility_TargetsOnlyTheGraveyardCard()
     {
-        var c = AgathasSoulCauldronFactory.Create(_alice);
+        var c = (Artifact)_game.Game.CreateCard(_alice, "Agatha's Soul Cauldron");
         var ability = TapAbility(c);
 
         // CR 603.12 — the counter's "target creature you control" belongs to
@@ -130,13 +137,11 @@ public class AgathasSoulCauldronTests
     [Fact]
     public void AgathasSoulCauldron_ExileEffect_MovesChosenGraveyardCardToExile()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         var card = new Card("Dead Card", "");
-        card.SetOwner(alice);
-        alice.Zones.Graveyard.AddCard(card);
-        card.SetZone(ZoneType.Graveyard);
+        _game.Place(alice, card, ZoneType.Graveyard);
 
-        var cauldron = AgathasSoulCauldronFactory.Create(alice);
+        var cauldron = (Artifact)_game.Game.CreateCard(alice, "Agatha's Soul Cauldron");
         Resolve(TapAbility(cauldron), card);
 
         alice.Zones.Exile.GetCards().Should().Contain(card,
@@ -149,9 +154,9 @@ public class AgathasSoulCauldronTests
     [Fact]
     public void AgathasSoulCauldron_ExileEffect_NoTargetChosen_IsNoOp()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
 
-        var cauldron = AgathasSoulCauldronFactory.Create(alice);
+        var cauldron = (Artifact)_game.Game.CreateCard(alice, "Agatha's Soul Cauldron");
         var ability = TapAbility(cauldron);
 
         // No targets set (e.g. empty graveyard — nothing legal to choose).
@@ -164,17 +169,15 @@ public class AgathasSoulCauldronTests
     [Fact]
     public void AgathasSoulCauldron_ExileEffect_CanExileFromAnyGraveyard()
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
+        var alice = _game.Alice;
+        var bob = _game.Bob;
 
         // The card to exile sits in BOB's graveyard — "a graveyard", not just
         // the controller's own.
         var bobsCard = new Creature("Bob's Bear", "1G", 2, 2);
-        bobsCard.SetOwner(bob);
-        bob.Zones.Graveyard.AddCard(bobsCard);
-        bobsCard.SetZone(ZoneType.Graveyard);
+        _game.Place(bob, bobsCard, ZoneType.Graveyard);
 
-        var cauldron = AgathasSoulCauldronFactory.Create(alice);
+        var cauldron = (Artifact)_game.Game.CreateCard(alice, "Agatha's Soul Cauldron");
         Resolve(TapAbility(cauldron), bobsCard);
 
         bob.Zones.Exile.GetCards().Should().Contain(bobsCard,
@@ -191,26 +194,20 @@ public class AgathasSoulCauldronTests
     [Fact]
     public void AgathasSoulCauldron_ExileEffect_CreatureCard_AddsCounterToChosenCreature()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
 
         var deadCreature = new Creature("Dead Bear", "1G", 2, 2);
-        deadCreature.SetOwner(alice);
-        alice.Zones.Graveyard.AddCard(deadCreature);
-        deadCreature.SetZone(ZoneType.Graveyard);
+        _game.Place(alice, deadCreature, ZoneType.Graveyard);
 
         // Two creatures on the battlefield; the counter must go to the CHOSEN
         // one, not just "the first".
         var bystander = new Creature("Bystander", "1G", 2, 2);
-        bystander.SetOwner(alice);
-        alice.Zones.Battlefield.AddCard(bystander);
-        bystander.SetZone(ZoneType.Battlefield);
+        _game.Place(alice, bystander);
 
         var chosen = new Creature("Chosen Bear", "1G", 2, 2);
-        chosen.SetOwner(alice);
-        alice.Zones.Battlefield.AddCard(chosen);
-        chosen.SetZone(ZoneType.Battlefield);
+        _game.Place(alice, chosen);
 
-        var cauldron = AgathasSoulCauldronFactory.Create(alice);
+        var cauldron = (Artifact)_game.Game.CreateCard(alice, "Agatha's Soul Cauldron");
         Resolve(TapAbility(cauldron), deadCreature, recipient: chosen);
 
         chosen.Counters.Count(CounterType.PlusOnePlusOne)
@@ -222,19 +219,15 @@ public class AgathasSoulCauldronTests
     [Fact]
     public void AgathasSoulCauldron_ExileEffect_NonCreatureCard_DoesNotAddCounter()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
 
         var instant = new Instant("Shock", "R");
-        instant.SetOwner(alice);
-        alice.Zones.Graveyard.AddCard(instant);
-        instant.SetZone(ZoneType.Graveyard);
+        _game.Place(alice, instant, ZoneType.Graveyard);
 
         var liveCreature = new Creature("Live Bear", "1G", 2, 2);
-        liveCreature.SetOwner(alice);
-        alice.Zones.Battlefield.AddCard(liveCreature);
-        liveCreature.SetZone(ZoneType.Battlefield);
+        _game.Place(alice, liveCreature);
 
-        var cauldron = AgathasSoulCauldronFactory.Create(alice);
+        var cauldron = (Artifact)_game.Game.CreateCard(alice, "Agatha's Soul Cauldron");
         // Even if a recipient is offered, a non-creature exile places no counter.
         Resolve(TapAbility(cauldron), instant, recipient: liveCreature);
 
@@ -245,14 +238,12 @@ public class AgathasSoulCauldronTests
     [Fact]
     public void AgathasSoulCauldron_ExileEffect_CreatureCard_NoRecipientChosen_DoesNotThrow()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
 
         var deadCreature = new Creature("Dead Bear", "1G", 2, 2);
-        deadCreature.SetOwner(alice);
-        alice.Zones.Graveyard.AddCard(deadCreature);
-        deadCreature.SetZone(ZoneType.Graveyard);
+        _game.Place(alice, deadCreature, ZoneType.Graveyard);
 
-        var cauldron = AgathasSoulCauldronFactory.Create(alice);
+        var cauldron = (Artifact)_game.Game.CreateCard(alice, "Agatha's Soul Cauldron");
 
         var act = () => Resolve(TapAbility(cauldron), deadCreature);
 
@@ -268,13 +259,11 @@ public class AgathasSoulCauldronTests
     [Fact]
     public void AgathasSoulCauldron_ExilingCreatureCard_ImprintsItOnCauldron()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         var bear = new Creature("Dead Bear", "1G", 2, 2);
-        bear.SetOwner(alice);
-        alice.Zones.Graveyard.AddCard(bear);
-        bear.SetZone(ZoneType.Graveyard);
+        _game.Place(alice, bear, ZoneType.Graveyard);
 
-        var cauldron = AgathasSoulCauldronFactory.Create(alice);
+        var cauldron = (Artifact)_game.Game.CreateCard(alice, "Agatha's Soul Cauldron");
         Resolve(TapAbility(cauldron), bear);
 
         cauldron.ImprintedCards.Should().Contain(bear,
@@ -284,13 +273,11 @@ public class AgathasSoulCauldronTests
     [Fact]
     public void AgathasSoulCauldron_ExilingNonCreatureCard_DoesNotImprintIt()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         var land = new Land("Forest");
-        land.SetOwner(alice);
-        alice.Zones.Graveyard.AddCard(land);
-        land.SetZone(ZoneType.Graveyard);
+        _game.Place(alice, land, ZoneType.Graveyard);
 
-        var cauldron = AgathasSoulCauldronFactory.Create(alice);
+        var cauldron = (Artifact)_game.Game.CreateCard(alice, "Agatha's Soul Cauldron");
         Resolve(TapAbility(cauldron), land);
 
         cauldron.ImprintedCards.Should().NotContain(land,
@@ -300,22 +287,18 @@ public class AgathasSoulCauldronTests
     [Fact]
     public void AgathasSoulCauldron_ExilingMultipleCreatures_ImprintsAll()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
 
         var bear1 = new Creature("Bear 1", "1G", 2, 2);
-        bear1.SetOwner(alice);
-        alice.Zones.Graveyard.AddCard(bear1);
-        bear1.SetZone(ZoneType.Graveyard);
+        _game.Place(alice, bear1, ZoneType.Graveyard);
 
-        var cauldron = AgathasSoulCauldronFactory.Create(alice);
+        var cauldron = (Artifact)_game.Game.CreateCard(alice, "Agatha's Soul Cauldron");
         var ability = TapAbility(cauldron);
 
         Resolve(ability, bear1);
 
         var bear2 = new Creature("Bear 2", "1G", 2, 2);
-        bear2.SetOwner(alice);
-        alice.Zones.Graveyard.AddCard(bear2);
-        bear2.SetZone(ZoneType.Graveyard);
+        _game.Place(alice, bear2, ZoneType.Graveyard);
 
         Resolve(ability, bear2);
 
@@ -332,10 +315,9 @@ public class AgathasSoulCauldronTests
     [Fact]
     public void AgathasSoulCauldron_ContributesAnyColorForCreatureAbilities()
     {
-        var alice = new Player("Alice", 20);
-        var cauldron = AgathasSoulCauldronFactory.Create(alice);
-        cauldron.SetZone(ZoneType.Battlefield);
-        alice.Zones.Battlefield.AddCard(cauldron);
+        var alice = _game.Alice;
+        var cauldron = (Artifact)_game.Game.CreateCard(alice, "Agatha's Soul Cauldron");
+        _game.Place(alice, cauldron);
 
         cauldron.Abilities.OfType<ManaColorSubstitutionPermission>()
             .Should().ContainSingle(p => p.Purpose == ManaSpendPurpose.ActivateCreatureAbilities,
@@ -349,10 +331,9 @@ public class AgathasSoulCauldronTests
     [Fact]
     public void AgathasSoulCauldron_LetsCreatureAbilityBePaidWithOffColorMana()
     {
-        var alice = new Player("Alice", 20);
-        var cauldron = AgathasSoulCauldronFactory.Create(alice);
-        cauldron.SetZone(ZoneType.Battlefield);
-        alice.Zones.Battlefield.AddCard(cauldron);
+        var alice = _game.Alice;
+        var cauldron = (Artifact)_game.Game.CreateCard(alice, "Agatha's Soul Cauldron");
+        _game.Place(alice, cauldron);
 
         // A creature ability that costs {G}. Alice floats only red mana.
         alice.AddManaToPool(Majik.Core.ValueObjects.ManaCost.Parse("R"));
@@ -371,12 +352,11 @@ public class AgathasSoulCauldronTests
     [Fact]
     public void AgathasSoulCauldron_PermissionGoneWhenCauldronLeavesBattlefield()
     {
-        var alice = new Player("Alice", 20);
-        var cauldron = AgathasSoulCauldronFactory.Create(alice);
+        var alice = _game.Alice;
+        var cauldron = (Artifact)_game.Game.CreateCard(alice, "Agatha's Soul Cauldron");
 
         // Cauldron in hand, not on the battlefield.
-        cauldron.SetZone(ZoneType.Hand);
-        alice.Zones.Hand.AddCard(cauldron);
+        _game.Place(alice, cauldron, ZoneType.Hand);
 
         ManaColorSubstitutionPermission
             .PlayerMaySpendAnyColorFor(alice, ManaSpendPurpose.ActivateCreatureAbilities)
@@ -426,16 +406,14 @@ public class AgathasSoulCauldronTests
     [Fact]
     public void Grant_BearerWithCounter_GainsImprintedCreaturesManaAbility_HomedToBearer()
     {
-        var alice = new Player("Alice", 20);
-        var bus = new Majik.Core.Events.EventBus();
-        var effects = new Majik.Core.Effects.ContinuousEffectsService(bus);
-        var zones = new Majik.Core.Services.ZoneService(bus);
+        var alice = _game.Alice;
+        var bus = _game.Services.EventBus;
+        var effects = _game.Services.Effects;
+        var zones = _game.Services.Zones;
 
         // Imprinted creature card: "{T}: Add {G}." (in Alice's graveyard).
         var manaDork = new Creature("Llanowar Stub", "G", 1, 1);
-        manaDork.SetOwner(alice);
-        alice.Zones.Graveyard.AddCard(manaDork);
-        manaDork.SetZone(ZoneType.Graveyard);
+        _game.Place(alice, manaDork, ZoneType.Graveyard);
 
         // A creature with a +1/+1 counter already on the battlefield.
         var bearer = new Creature("Counter Bear", "1G", 2, 2);
@@ -443,12 +421,12 @@ public class AgathasSoulCauldronTests
         bearer.ChangeController(alice);
         bearer.Counters.Add(CounterType.PlusOnePlusOne, 1);
         bearer.ClearSummoningSickness();
-        alice.Zones.Library.AddCard(bearer);
+        _game.Place(alice, bearer, ZoneType.Library);
         zones.MoveCard(bearer, ZoneType.Library, ZoneType.Battlefield, alice);
 
         var cauldron = GrantingCauldron(alice, effects, bus,
             OracleStub(("Llanowar Stub", "{T}: Add {G}.")));
-        alice.Zones.Library.AddCard(cauldron);
+        _game.Place(alice, cauldron, ZoneType.Library);
         zones.MoveCard(cauldron, ZoneType.Library, ZoneType.Battlefield, alice);
 
         // Imprint the mana dork.
@@ -476,26 +454,23 @@ public class AgathasSoulCauldronTests
     [Fact]
     public void Grant_CreatureWithoutCounter_DoesNotGainAbilities()
     {
-        var alice = new Player("Alice", 20);
-        var bus = new Majik.Core.Events.EventBus();
-        var effects = new Majik.Core.Effects.ContinuousEffectsService(bus);
-        var zones = new Majik.Core.Services.ZoneService(bus);
+        var alice = _game.Alice;
+        var bus = _game.Services.EventBus;
+        var effects = _game.Services.Effects;
+        var zones = _game.Services.Zones;
 
         var manaDork = new Creature("Llanowar Stub", "G", 1, 1);
-        manaDork.SetOwner(alice);
-        alice.Zones.Graveyard.AddCard(manaDork);
-        manaDork.SetZone(ZoneType.Graveyard);
+        _game.Place(alice, manaDork, ZoneType.Graveyard);
 
         // No +1/+1 counter on this creature.
         var plain = new Creature("Plain Bear", "1G", 2, 2);
-        plain.SetOwner(alice);
         plain.ChangeController(alice);
-        alice.Zones.Library.AddCard(plain);
+        _game.Place(alice, plain, ZoneType.Library);
         zones.MoveCard(plain, ZoneType.Library, ZoneType.Battlefield, alice);
 
         var cauldron = GrantingCauldron(alice, effects, bus,
             OracleStub(("Llanowar Stub", "{T}: Add {G}.")));
-        alice.Zones.Library.AddCard(cauldron);
+        _game.Place(alice, cauldron, ZoneType.Library);
         zones.MoveCard(cauldron, ZoneType.Library, ZoneType.Battlefield, alice);
 
         Resolve(TapAbility(cauldron), manaDork);
@@ -508,15 +483,13 @@ public class AgathasSoulCauldronTests
     [Fact]
     public void Grant_CreatureGainsCounterAfterImprint_PicksUpAbility()
     {
-        var alice = new Player("Alice", 20);
-        var bus = new Majik.Core.Events.EventBus();
-        var effects = new Majik.Core.Effects.ContinuousEffectsService(bus);
-        var zones = new Majik.Core.Services.ZoneService(bus);
+        var alice = _game.Alice;
+        var bus = _game.Services.EventBus;
+        var effects = _game.Services.Effects;
+        var zones = _game.Services.Zones;
 
         var manaDork = new Creature("Llanowar Stub", "G", 1, 1);
-        manaDork.SetOwner(alice);
-        alice.Zones.Graveyard.AddCard(manaDork);
-        manaDork.SetZone(ZoneType.Graveyard);
+        _game.Place(alice, manaDork, ZoneType.Graveyard);
 
         // A creature that will RECEIVE the +1/+1 counter from the Cauldron's
         // own {T} ability — it starts with no counter.
@@ -524,12 +497,12 @@ public class AgathasSoulCauldronTests
         recipient.SetOwner(alice);
         recipient.ChangeController(alice);
         recipient.ClearSummoningSickness();
-        alice.Zones.Library.AddCard(recipient);
+        _game.Place(alice, recipient, ZoneType.Library);
         zones.MoveCard(recipient, ZoneType.Library, ZoneType.Battlefield, alice);
 
         var cauldron = GrantingCauldron(alice, effects, bus,
             OracleStub(("Llanowar Stub", "{T}: Add {G}.")));
-        alice.Zones.Library.AddCard(cauldron);
+        _game.Place(alice, cauldron, ZoneType.Library);
         zones.MoveCard(cauldron, ZoneType.Library, ZoneType.Battlefield, alice);
 
         // Imprint the dork AND drop the +1/+1 counter on the recipient in one
@@ -545,26 +518,24 @@ public class AgathasSoulCauldronTests
     [Fact]
     public void Grant_CauldronLeavesBattlefield_RevokesGrant()
     {
-        var alice = new Player("Alice", 20);
-        var bus = new Majik.Core.Events.EventBus();
-        var effects = new Majik.Core.Effects.ContinuousEffectsService(bus);
-        var zones = new Majik.Core.Services.ZoneService(bus);
+        var alice = _game.Alice;
+        var bus = _game.Services.EventBus;
+        var effects = _game.Services.Effects;
+        var zones = _game.Services.Zones;
 
         var manaDork = new Creature("Llanowar Stub", "G", 1, 1);
-        manaDork.SetOwner(alice);
-        alice.Zones.Graveyard.AddCard(manaDork);
-        manaDork.SetZone(ZoneType.Graveyard);
+        _game.Place(alice, manaDork, ZoneType.Graveyard);
 
         var bearer = new Creature("Counter Bear", "1G", 2, 2);
         bearer.SetOwner(alice);
         bearer.ChangeController(alice);
         bearer.Counters.Add(CounterType.PlusOnePlusOne, 1);
-        alice.Zones.Library.AddCard(bearer);
+        _game.Place(alice, bearer, ZoneType.Library);
         zones.MoveCard(bearer, ZoneType.Library, ZoneType.Battlefield, alice);
 
         var cauldron = GrantingCauldron(alice, effects, bus,
             OracleStub(("Llanowar Stub", "{T}: Add {G}.")));
-        alice.Zones.Library.AddCard(cauldron);
+        _game.Place(alice, cauldron, ZoneType.Library);
         zones.MoveCard(cauldron, ZoneType.Library, ZoneType.Battlefield, alice);
         Resolve(TapAbility(cauldron), manaDork);
 
@@ -583,28 +554,26 @@ public class AgathasSoulCauldronTests
     [Fact]
     public void Grant_NonCreatureImprintContributesNothing()
     {
-        var alice = new Player("Alice", 20);
-        var bus = new Majik.Core.Events.EventBus();
-        var effects = new Majik.Core.Effects.ContinuousEffectsService(bus);
-        var zones = new Majik.Core.Services.ZoneService(bus);
+        var alice = _game.Alice;
+        var bus = _game.Services.EventBus;
+        var effects = _game.Services.Effects;
+        var zones = _game.Services.Zones;
 
         // An instant in the graveyard (not a creature) with mana-ability-shaped
         // text — it must NOT be imprinted, so nothing is granted.
         var notACreature = new Instant("Manamorphose Stub", "1G");
-        notACreature.SetOwner(alice);
-        alice.Zones.Graveyard.AddCard(notACreature);
-        notACreature.SetZone(ZoneType.Graveyard);
+        _game.Place(alice, notACreature, ZoneType.Graveyard);
 
         var bearer = new Creature("Counter Bear", "1G", 2, 2);
         bearer.SetOwner(alice);
         bearer.ChangeController(alice);
         bearer.Counters.Add(CounterType.PlusOnePlusOne, 1);
-        alice.Zones.Library.AddCard(bearer);
+        _game.Place(alice, bearer, ZoneType.Library);
         zones.MoveCard(bearer, ZoneType.Library, ZoneType.Battlefield, alice);
 
         var cauldron = GrantingCauldron(alice, effects, bus,
             OracleStub(("Manamorphose Stub", "{T}: Add {G}.")));
-        alice.Zones.Library.AddCard(cauldron);
+        _game.Place(alice, cauldron, ZoneType.Library);
         zones.MoveCard(cauldron, ZoneType.Library, ZoneType.Battlefield, alice);
 
         Resolve(TapAbility(cauldron), notACreature);
@@ -624,24 +593,22 @@ public class AgathasSoulCauldronTests
         // "{T}: Add {G}{G}." mana ability EXACTLY ONCE, never twice (CR 613.1f /
         // 702.49). This is the mana-ability re-source-able shape the Joraga
         // deferral closes.
-        var alice = new Player("Alice", 20);
-        var bus = new Majik.Core.Events.EventBus();
-        var effects = new Majik.Core.Effects.ContinuousEffectsService(bus);
-        var zones = new Majik.Core.Services.ZoneService(bus);
+        var alice = _game.Alice;
+        var bus = _game.Services.EventBus;
+        var effects = _game.Services.Effects;
+        var zones = _game.Services.Zones;
 
         var joraga = new Creature(
             "Joraga Treespeaker", "G", 1, 1,
             subtypes: new[] { CardSubtype.Elf, CardSubtype.Druid });
-        joraga.SetOwner(alice);
-        alice.Zones.Graveyard.AddCard(joraga);
-        joraga.SetZone(ZoneType.Graveyard);
+        _game.Place(alice, joraga, ZoneType.Graveyard);
 
         var bearer = new Creature("Counter Bear", "1G", 2, 2);
         bearer.SetOwner(alice);
         bearer.ChangeController(alice);
         bearer.Counters.Add(CounterType.PlusOnePlusOne, 1);
         bearer.ClearSummoningSickness();
-        alice.Zones.Library.AddCard(bearer);
+        _game.Place(alice, bearer, ZoneType.Library);
         zones.MoveCard(bearer, ZoneType.Library, ZoneType.Battlefield, alice);
 
         const string joragaOracle =
@@ -653,7 +620,7 @@ public class AgathasSoulCauldronTests
 
         var cauldron = GrantingCauldron(alice, effects, bus,
             OracleStub(("Joraga Treespeaker", joragaOracle)));
-        alice.Zones.Library.AddCard(cauldron);
+        _game.Place(alice, cauldron, ZoneType.Library);
         zones.MoveCard(cauldron, ZoneType.Library, ZoneType.Battlefield, alice);
 
         Resolve(TapAbility(cauldron), joraga);
@@ -681,17 +648,16 @@ public class AgathasSoulCauldronTests
         // re-homed copy pointed at the bearer is nonsensical. Agatha's grant must
         // therefore emit NOTHING for it — explicitly, not by the accident that
         // the Waker factory leaves the ability RebindSafe=false.
-        var alice = new Player("Alice", 20);
-        var bus = new Majik.Core.Events.EventBus();
-        var effects = new Majik.Core.Effects.ContinuousEffectsService(bus);
-        var zones = new Majik.Core.Services.ZoneService(bus);
+        var alice = _game.Alice;
+        var bus = _game.Services.EventBus;
+        var effects = _game.Services.Effects;
+        var zones = _game.Services.Zones;
 
         // A REAL Waker of Waves in Alice's graveyard (so the Cauldron can exile +
         // imprint it). Built via its named factory so it carries the actual
         // "{1}{U}, Discard this card:" ActivatedAbility with a DiscardSelfCost.
-        var waker = WakerOfWavesFactory.Create(alice);
-        alice.Zones.Graveyard.AddCard(waker);
-        waker.SetZone(ZoneType.Graveyard);
+        var waker = (Creature)_game.Game.CreateCard(alice, "Waker of Waves");
+        _game.Place(alice, waker, ZoneType.Graveyard);
 
         // A creature you control WITH a +1/+1 counter — a grant bearer.
         var bearer = new Creature("Counter Bear", "1G", 2, 2);
@@ -699,7 +665,7 @@ public class AgathasSoulCauldronTests
         bearer.ChangeController(alice);
         bearer.Counters.Add(CounterType.PlusOnePlusOne, 1);
         bearer.ClearSummoningSickness();
-        alice.Zones.Library.AddCard(bearer);
+        _game.Place(alice, bearer, ZoneType.Library);
         zones.MoveCard(bearer, ZoneType.Library, ZoneType.Battlefield, alice);
 
         var cauldron = GrantingCauldron(alice, effects, bus,
@@ -708,7 +674,7 @@ public class AgathasSoulCauldronTests
                 + "{1}{U}, Discard this card: Look at the top two cards of your "
                 + "library. Put one of them into your hand and the other into "
                 + "your graveyard.")));
-        alice.Zones.Library.AddCard(cauldron);
+        _game.Place(alice, cauldron, ZoneType.Library);
         zones.MoveCard(cauldron, ZoneType.Library, ZoneType.Battlefield, alice);
 
         // Exile + imprint the Waker.
@@ -734,16 +700,14 @@ public class AgathasSoulCauldronTests
     [Fact]
     public void Grant_AppliesToCreatureYouControlButOpponentOwns()
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
-        var bus = new Majik.Core.Events.EventBus();
-        var effects = new Majik.Core.Effects.ContinuousEffectsService(bus);
-        var zones = new Majik.Core.Services.ZoneService(bus);
+        var alice = _game.Alice;
+        var bob = _game.Bob;
+        var bus = _game.Services.EventBus;
+        var effects = _game.Services.Effects;
+        var zones = _game.Services.Zones;
 
         var manaDork = new Creature("Llanowar Stub", "G", 1, 1);
-        manaDork.SetOwner(alice);
-        alice.Zones.Graveyard.AddCard(manaDork);
-        manaDork.SetZone(ZoneType.Graveyard);
+        _game.Place(alice, manaDork, ZoneType.Graveyard);
 
         // Bob owns the creature; it enters under Bob, then Alice steals control.
         // It physically lives in Bob's battlefield zone but Alice controls it.
@@ -751,14 +715,14 @@ public class AgathasSoulCauldronTests
         stolen.SetOwner(bob);
         stolen.ChangeController(bob);
         stolen.Counters.Add(CounterType.PlusOnePlusOne, 1);
-        bob.Zones.Library.AddCard(stolen);
+        _game.Place(bob, stolen, ZoneType.Library);
         zones.MoveCard(stolen, ZoneType.Library, ZoneType.Battlefield, bob);
         stolen.ChangeController(alice);
 
         var cauldron = GrantingCauldron(alice, effects, bus,
             OracleStub(("Llanowar Stub", "{T}: Add {G}.")),
             roster: () => new[] { alice, bob });
-        alice.Zones.Library.AddCard(cauldron);
+        _game.Place(alice, cauldron, ZoneType.Library);
         zones.MoveCard(cauldron, ZoneType.Library, ZoneType.Battlefield, alice);
 
         Resolve(TapAbility(cauldron), manaDork);
@@ -786,7 +750,7 @@ public class AgathasSoulCauldronTests
 
     /// <summary>Wire a bearer creature onto the battlefield with a +1/+1 counter
     /// and an effects service so granted self-pump can be observed via P/T.</summary>
-    private static Creature SeatedBearer(
+    private Creature SeatedBearer(
         Player owner,
         Majik.Core.Effects.ContinuousEffectsService effects,
         Majik.Core.Services.ZoneService zones,
@@ -797,7 +761,7 @@ public class AgathasSoulCauldronTests
         bearer.ChangeController(owner);
         bearer.Counters.Add(CounterType.PlusOnePlusOne, 1);
         bearer.ClearSummoningSickness();
-        owner.Zones.Library.AddCard(bearer);
+        _game.Place(owner, bearer, ZoneType.Library);
         zones.MoveCard(bearer, ZoneType.Library, ZoneType.Battlefield, owner);
         bearer.ActiveEffects = effects;
         return bearer;
@@ -806,22 +770,20 @@ public class AgathasSoulCauldronTests
     [Fact]
     public void Grant_NonMana_Firebreathing_RehomesSelfPumpToBearer()
     {
-        var alice = new Player("Alice", 20);
-        var bus = new Majik.Core.Events.EventBus();
-        var effects = new Majik.Core.Effects.ContinuousEffectsService(bus);
-        var zones = new Majik.Core.Services.ZoneService(bus);
+        var alice = _game.Alice;
+        var bus = _game.Services.EventBus;
+        var effects = _game.Services.Effects;
+        var zones = _game.Services.Zones;
 
         // Imprinted creature: "{R}: This creature gets +1/+0 until end of turn."
         var hellhound = new Creature("Fiery Stub", "1RR", 2, 2);
-        hellhound.SetOwner(alice);
-        alice.Zones.Graveyard.AddCard(hellhound);
-        hellhound.SetZone(ZoneType.Graveyard);
+        _game.Place(alice, hellhound, ZoneType.Graveyard);
 
         var bearer = SeatedBearer(alice, effects, zones);
 
         var cauldron = GrantingCauldron(alice, effects, bus,
             OracleStub(("Fiery Stub", "{R}: This creature gets +1/+0 until end of turn.")));
-        alice.Zones.Library.AddCard(cauldron);
+        _game.Place(alice, cauldron, ZoneType.Library);
         zones.MoveCard(cauldron, ZoneType.Library, ZoneType.Battlefield, alice);
 
         Resolve(TapAbility(cauldron), hellhound);
@@ -859,10 +821,9 @@ public class AgathasSoulCauldronTests
         // destroy-sweep line (the bespoke RebindTo primary path, exercised in
         // Grant_RebindsBespokeFactoryCreature_SteelHellkite_BothAbilitiesToBearer,
         // is what re-homes the sweep — the binder is the fallback for the pump).
-        var alice = new Player("Alice", 20);
-        var bus = new Majik.Core.Events.EventBus();
-        var effects = new Majik.Core.Effects.ContinuousEffectsService(bus);
-        var zones = new Majik.Core.Services.ZoneService(bus);
+        var alice = _game.Alice;
+        var effects = _game.Services.Effects;
+        var zones = _game.Services.Zones;
 
         var bearer = SeatedBearer(alice, effects, zones);
 
@@ -908,10 +869,10 @@ public class AgathasSoulCauldronTests
     [Fact]
     public void Grant_NonMana_PumpOther_RehomesTargetedPumpToChosenCreature()
     {
-        var alice = new Player("Alice", 20);
-        var bus = new Majik.Core.Events.EventBus();
-        var effects = new Majik.Core.Effects.ContinuousEffectsService(bus);
-        var zones = new Majik.Core.Services.ZoneService(bus);
+        var alice = _game.Alice;
+        var bus = _game.Services.EventBus;
+        var effects = _game.Services.Effects;
+        var zones = _game.Services.Zones;
 
         // Imprinted creature whose only ability pumps ANOTHER creature:
         // "{G}: Target creature gets +1/+1 until end of turn." (a self-source
@@ -921,23 +882,20 @@ public class AgathasSoulCauldronTests
         // creature (PumpUntilEndOfTurnEffect against the target's own
         // ActiveEffects), never the exiled imprinted card (CR 613.1f Layer 7c).
         var lord = new Creature("Lord Stub", "1G", 2, 2);
-        lord.SetOwner(alice);
-        alice.Zones.Graveyard.AddCard(lord);
-        lord.SetZone(ZoneType.Graveyard);
+        _game.Place(alice, lord, ZoneType.Graveyard);
 
         var bearer = SeatedBearer(alice, effects, zones);
 
         // A separate creature on the battlefield to receive the targeted pump.
         var ally = new Creature("Ally Bear", "1G", 2, 2);
-        ally.SetOwner(alice);
         ally.ChangeController(alice);
-        alice.Zones.Library.AddCard(ally);
+        _game.Place(alice, ally, ZoneType.Library);
         zones.MoveCard(ally, ZoneType.Library, ZoneType.Battlefield, alice);
         ally.ActiveEffects = effects;
 
         var cauldron = GrantingCauldron(alice, effects, bus,
             OracleStub(("Lord Stub", "{G}: Target creature gets +1/+1 until end of turn.")));
-        alice.Zones.Library.AddCard(cauldron);
+        _game.Place(alice, cauldron, ZoneType.Library);
         zones.MoveCard(cauldron, ZoneType.Library, ZoneType.Battlefield, alice);
 
         Resolve(TapAbility(cauldron), lord);
@@ -976,11 +934,11 @@ public class AgathasSoulCauldronTests
     [Fact]
     public void Grant_NonMana_MassPumpOther_RehomesAnthemToBearersControllerBoard()
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
-        var bus = new Majik.Core.Events.EventBus();
-        var effects = new Majik.Core.Effects.ContinuousEffectsService(bus);
-        var zones = new Majik.Core.Services.ZoneService(bus);
+        var alice = _game.Alice;
+        var bob = _game.Bob;
+        var bus = _game.Services.EventBus;
+        var effects = _game.Services.Effects;
+        var zones = _game.Services.Zones;
 
         // Imprinted creature whose only ability is a controller-scoped mass-pump
         // (War Screecher's "{5}{W}, {T}: Other creatures you control get +1/+1
@@ -989,39 +947,34 @@ public class AgathasSoulCauldronTests
         // controller controls — read off the bearer's controller at resolution,
         // never the exiled imprinted card's controller (CR 613.1f Layer 7c).
         var screecher = new Creature("Screecher Stub", "1W", 1, 3);
-        screecher.SetOwner(alice);
-        alice.Zones.Graveyard.AddCard(screecher);
-        screecher.SetZone(ZoneType.Graveyard);
+        _game.Place(alice, screecher, ZoneType.Graveyard);
 
         var bearer = SeatedBearer(alice, effects, zones);
 
         // Two more creatures Alice controls — both should be pumped.
         var ally1 = new Creature("Ally One", "1G", 2, 2);
-        ally1.SetOwner(alice);
         ally1.ChangeController(alice);
-        alice.Zones.Library.AddCard(ally1);
+        _game.Place(alice, ally1, ZoneType.Library);
         zones.MoveCard(ally1, ZoneType.Library, ZoneType.Battlefield, alice);
         ally1.ActiveEffects = effects;
 
         var ally2 = new Creature("Ally Two", "1G", 3, 3);
-        ally2.SetOwner(alice);
         ally2.ChangeController(alice);
-        alice.Zones.Library.AddCard(ally2);
+        _game.Place(alice, ally2, ZoneType.Library);
         zones.MoveCard(ally2, ZoneType.Library, ZoneType.Battlefield, alice);
         ally2.ActiveEffects = effects;
 
         // An opponent creature — must NOT be pumped ("you control").
         var enemy = new Creature("Enemy Bear", "1B", 2, 2);
-        enemy.SetOwner(bob);
         enemy.ChangeController(bob);
-        bob.Zones.Library.AddCard(enemy);
+        _game.Place(bob, enemy, ZoneType.Library);
         zones.MoveCard(enemy, ZoneType.Library, ZoneType.Battlefield, bob);
         enemy.ActiveEffects = effects;
 
         var cauldron = GrantingCauldron(alice, effects, bus,
             OracleStub(("Screecher Stub",
                 "{5}{W}, {T}: Other creatures you control get +1/+1 until end of turn.")));
-        alice.Zones.Library.AddCard(cauldron);
+        _game.Place(alice, cauldron, ZoneType.Library);
         zones.MoveCard(cauldron, ZoneType.Library, ZoneType.Battlefield, alice);
 
         Resolve(TapAbility(cauldron), screecher);
@@ -1066,10 +1019,10 @@ public class AgathasSoulCauldronTests
     [Fact]
     public void Grant_NonMana_SignedPump_RehomesNegativeDeltaSelfPumpToBearer()
     {
-        var alice = new Player("Alice", 20);
-        var bus = new Majik.Core.Events.EventBus();
-        var effects = new Majik.Core.Effects.ContinuousEffectsService(bus);
-        var zones = new Majik.Core.Services.ZoneService(bus);
+        var alice = _game.Alice;
+        var bus = _game.Services.EventBus;
+        var effects = _game.Services.Effects;
+        var zones = _game.Services.Zones;
 
         // Imprinted creature with a SIGNED-delta self-pump — a real Modern shape
         // (Aetherling "{1}: ~ gets +1/-1", Canyon Crab "{1}{U}: ~ gets +2/-2",
@@ -1077,15 +1030,13 @@ public class AgathasSoulCauldronTests
         // is fully sound to re-home: PumpUntilEndOfTurnEffect takes raw ints, so
         // it adds the signed deltas to the BEARER's characteristics.
         var crab = new Creature("Canyon Stub", "2U", 0, 4);
-        crab.SetOwner(alice);
-        alice.Zones.Graveyard.AddCard(crab);
-        crab.SetZone(ZoneType.Graveyard);
+        _game.Place(alice, crab, ZoneType.Graveyard);
 
         var bearer = SeatedBearer(alice, effects, zones, power: 2, toughness: 5);
 
         var cauldron = GrantingCauldron(alice, effects, bus,
             OracleStub(("Canyon Stub", "{1}{U}: This creature gets +2/-2 until end of turn.")));
-        alice.Zones.Library.AddCard(cauldron);
+        _game.Place(alice, cauldron, ZoneType.Library);
         zones.MoveCard(cauldron, ZoneType.Library, ZoneType.Battlefield, alice);
 
         Resolve(TapAbility(cauldron), crab);
@@ -1110,23 +1061,21 @@ public class AgathasSoulCauldronTests
     [Fact]
     public void Grant_NonMana_SelfKeywordGrant_RehomesKeywordToBearer()
     {
-        var alice = new Player("Alice", 20);
-        var bus = new Majik.Core.Events.EventBus();
-        var effects = new Majik.Core.Effects.ContinuousEffectsService(bus);
-        var zones = new Majik.Core.Services.ZoneService(bus);
+        var alice = _game.Alice;
+        var bus = _game.Services.EventBus;
+        var effects = _game.Services.Effects;
+        var zones = _game.Services.Zones;
 
         // Imprinted creature: "{R}: This creature gains first strike until end of
         // turn." (Firebreathing's keyword sibling — a self-keyword grant.)
         var fervent = new Creature("Fervent Stub", "1R", 2, 2);
-        fervent.SetOwner(alice);
-        alice.Zones.Graveyard.AddCard(fervent);
-        fervent.SetZone(ZoneType.Graveyard);
+        _game.Place(alice, fervent, ZoneType.Graveyard);
 
         var bearer = SeatedBearer(alice, effects, zones);
 
         var cauldron = GrantingCauldron(alice, effects, bus,
             OracleStub(("Fervent Stub", "{R}: This creature gains first strike until end of turn.")));
-        alice.Zones.Library.AddCard(cauldron);
+        _game.Place(alice, cauldron, ZoneType.Library);
         zones.MoveCard(cauldron, ZoneType.Library, ZoneType.Battlefield, alice);
 
         Resolve(TapAbility(cauldron), fervent);
@@ -1156,10 +1105,10 @@ public class AgathasSoulCauldronTests
     [Fact]
     public void Grant_NonMana_ProtectionGrant_RehomesChosenColorProtectionToChosenCreature()
     {
-        var alice = new Player("Alice", 20);
-        var bus = new Majik.Core.Events.EventBus();
-        var effects = new Majik.Core.Effects.ContinuousEffectsService(bus);
-        var zones = new Majik.Core.Services.ZoneService(bus);
+        var alice = _game.Alice;
+        var bus = _game.Services.EventBus;
+        var effects = _game.Services.Effects;
+        var zones = _game.Services.Zones;
 
         // Imprinted creature: Mother of Runes' protection grant —
         // "{T}: Target creature you control gains protection from the color of
@@ -1172,24 +1121,21 @@ public class AgathasSoulCauldronTests
         // posture as MotherOfRunesFactory's WhitePicker default (the agent colour
         // prompt is a documented v1 gap).
         var mom = new Creature("Runes Stub", "W", 1, 1);
-        mom.SetOwner(alice);
-        alice.Zones.Graveyard.AddCard(mom);
-        mom.SetZone(ZoneType.Graveyard);
+        _game.Place(alice, mom, ZoneType.Graveyard);
 
         var bearer = SeatedBearer(alice, effects, zones);
 
         // A separate creature on the battlefield to receive the protection grant.
         var ally = new Creature("Ally Bear", "1G", 2, 2);
-        ally.SetOwner(alice);
         ally.ChangeController(alice);
-        alice.Zones.Library.AddCard(ally);
+        _game.Place(alice, ally, ZoneType.Library);
         zones.MoveCard(ally, ZoneType.Library, ZoneType.Battlefield, alice);
         ally.ActiveEffects = effects;
 
         var cauldron = GrantingCauldron(alice, effects, bus,
             OracleStub(("Runes Stub",
                 "{T}: Target creature you control gains protection from the color of your choice until end of turn.")));
-        alice.Zones.Library.AddCard(cauldron);
+        _game.Place(alice, cauldron, ZoneType.Library);
         zones.MoveCard(cauldron, ZoneType.Library, ZoneType.Battlefield, alice);
 
         Resolve(TapAbility(cauldron), mom);
@@ -1227,10 +1173,10 @@ public class AgathasSoulCauldronTests
     [Fact]
     public void Grant_NonMana_KeywordGrantOther_RehomesKeywordToChosenCreature()
     {
-        var alice = new Player("Alice", 20);
-        var bus = new Majik.Core.Events.EventBus();
-        var effects = new Majik.Core.Effects.ContinuousEffectsService(bus);
-        var zones = new Majik.Core.Services.ZoneService(bus);
+        var alice = _game.Alice;
+        var bus = _game.Services.EventBus;
+        var effects = _game.Services.Effects;
+        var zones = _game.Services.Zones;
 
         // Imprinted creature whose only ability grants a keyword to ANOTHER
         // creature: "{1}{W}: Another target creature gains lifelink until end of
@@ -1240,24 +1186,21 @@ public class AgathasSoulCauldronTests
         // CHOSEN target creature's own ActiveEffects, never the exiled imprinted
         // card (CR 613.1f Layer 6).
         var heliodStub = new Creature("Heliod Stub", "2W", 5, 5);
-        heliodStub.SetOwner(alice);
-        alice.Zones.Graveyard.AddCard(heliodStub);
-        heliodStub.SetZone(ZoneType.Graveyard);
+        _game.Place(alice, heliodStub, ZoneType.Graveyard);
 
         var bearer = SeatedBearer(alice, effects, zones);
 
         // A separate creature on the battlefield to receive the keyword grant.
         var ally = new Creature("Ally Bear", "1G", 2, 2);
-        ally.SetOwner(alice);
         ally.ChangeController(alice);
-        alice.Zones.Library.AddCard(ally);
+        _game.Place(alice, ally, ZoneType.Library);
         zones.MoveCard(ally, ZoneType.Library, ZoneType.Battlefield, alice);
         ally.ActiveEffects = effects;
 
         var cauldron = GrantingCauldron(alice, effects, bus,
             OracleStub(("Heliod Stub",
                 "{1}{W}: Another target creature gains lifelink until end of turn.")));
-        alice.Zones.Library.AddCard(cauldron);
+        _game.Place(alice, cauldron, ZoneType.Library);
         zones.MoveCard(cauldron, ZoneType.Library, ZoneType.Battlefield, alice);
 
         Resolve(TapAbility(cauldron), heliodStub);
@@ -1303,32 +1246,29 @@ public class AgathasSoulCauldronTests
         // SOURCE / cost-payer is the BEARER, the GrantKeywordUntilEndOfTurnEffect
         // (CR 613.1f Layer 6) lands on the CHOSEN target creature's own
         // ActiveEffects, never the exiled imprinted card.
-        var alice = new Player("Alice", 20);
-        var bus = new Majik.Core.Events.EventBus();
-        var effects = new Majik.Core.Effects.ContinuousEffectsService(bus);
-        var zones = new Majik.Core.Services.ZoneService(bus);
+        var alice = _game.Alice;
+        var bus = _game.Services.EventBus;
+        var effects = _game.Services.Effects;
+        var zones = _game.Services.Zones;
 
         // Imprinted creature: "{1}{G}: Target creature gains trample until end of
         // turn." (bare form, no "Another" — a generic on-demand-lord shape).
         var lordStub = new Creature("Lord Stub", "2G", 4, 4);
-        lordStub.SetOwner(alice);
-        alice.Zones.Graveyard.AddCard(lordStub);
-        lordStub.SetZone(ZoneType.Graveyard);
+        _game.Place(alice, lordStub, ZoneType.Graveyard);
 
         var bearer = SeatedBearer(alice, effects, zones);
 
         // A separate creature on the battlefield to receive the keyword grant.
         var ally = new Creature("Ally Bear", "1G", 2, 2);
-        ally.SetOwner(alice);
         ally.ChangeController(alice);
-        alice.Zones.Library.AddCard(ally);
+        _game.Place(alice, ally, ZoneType.Library);
         zones.MoveCard(ally, ZoneType.Library, ZoneType.Battlefield, alice);
         ally.ActiveEffects = effects;
 
         var cauldron = GrantingCauldron(alice, effects, bus,
             OracleStub(("Lord Stub",
                 "{1}{G}: Target creature gains trample until end of turn.")));
-        alice.Zones.Library.AddCard(cauldron);
+        _game.Place(alice, cauldron, ZoneType.Library);
         zones.MoveCard(cauldron, ZoneType.Library, ZoneType.Battlefield, alice);
 
         Resolve(TapAbility(cauldron), lordStub);
@@ -1368,23 +1308,21 @@ public class AgathasSoulCauldronTests
     [Fact]
     public void Grant_NonMana_Pinger_RehomesTapAndDamageToBearer()
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
-        var bus = new Majik.Core.Events.EventBus();
-        var effects = new Majik.Core.Effects.ContinuousEffectsService(bus);
-        var zones = new Majik.Core.Services.ZoneService(bus);
+        var alice = _game.Alice;
+        var bob = _game.Bob;
+        var bus = _game.Services.EventBus;
+        var effects = _game.Services.Effects;
+        var zones = _game.Services.Zones;
 
         // Imprinted creature: "{T}: This creature deals 1 damage to any target."
         var pinger = new Creature("Pinger Stub", "2R", 1, 1);
-        pinger.SetOwner(alice);
-        alice.Zones.Graveyard.AddCard(pinger);
-        pinger.SetZone(ZoneType.Graveyard);
+        _game.Place(alice, pinger, ZoneType.Graveyard);
 
         var bearer = SeatedBearer(alice, effects, zones);
 
         var cauldron = GrantingCauldron(alice, effects, bus,
             OracleStub(("Pinger Stub", "{T}: This creature deals 1 damage to any target.")));
-        alice.Zones.Library.AddCard(cauldron);
+        _game.Place(alice, cauldron, ZoneType.Library);
         zones.MoveCard(cauldron, ZoneType.Library, ZoneType.Battlefield, alice);
 
         Resolve(TapAbility(cauldron), pinger);
@@ -1421,29 +1359,26 @@ public class AgathasSoulCauldronTests
         // cost-payer (its own {T} cost taps it); the destroy lands on the CHOSEN
         // target permanent via Fx.MoveToGraveyard (CR 701.7), never the exiled
         // imprinted card and never the bearer itself.
-        var alice = new Player("Alice", 20);
-        var bus = new Majik.Core.Events.EventBus();
-        var effects = new Majik.Core.Effects.ContinuousEffectsService(bus);
-        var zones = new Majik.Core.Services.ZoneService(bus);
+        var alice = _game.Alice;
+        var bus = _game.Services.EventBus;
+        var effects = _game.Services.Effects;
+        var zones = _game.Services.Zones;
 
         // Imprinted creature whose only ability destroys a target creature.
         var avatar = new Creature("Avatar Stub", "6BB", 6, 5);
-        avatar.SetOwner(alice);
-        alice.Zones.Graveyard.AddCard(avatar);
-        avatar.SetZone(ZoneType.Graveyard);
+        _game.Place(alice, avatar, ZoneType.Graveyard);
 
         var bearer = SeatedBearer(alice, effects, zones);
 
         // A victim creature on the battlefield to be destroyed.
         var victim = new Creature("Victim Bear", "1G", 2, 2);
-        victim.SetOwner(alice);
         victim.ChangeController(alice);
-        alice.Zones.Library.AddCard(victim);
+        _game.Place(alice, victim, ZoneType.Library);
         zones.MoveCard(victim, ZoneType.Library, ZoneType.Battlefield, alice);
 
         var cauldron = GrantingCauldron(alice, effects, bus,
             OracleStub(("Avatar Stub", "{T}: Destroy target creature.")));
-        alice.Zones.Library.AddCard(cauldron);
+        _game.Place(alice, cauldron, ZoneType.Library);
         zones.MoveCard(cauldron, ZoneType.Library, ZoneType.Battlefield, alice);
 
         Resolve(TapAbility(cauldron), avatar);
@@ -1479,28 +1414,25 @@ public class AgathasSoulCauldronTests
         // the BEARER is ONLY the source / cost-payer; the exile lands on the
         // CHOSEN target permanent via Fx.MoveToExile (CR 701.20), never the
         // exiled imprinted card and never the bearer.
-        var alice = new Player("Alice", 20);
-        var bus = new Majik.Core.Events.EventBus();
-        var effects = new Majik.Core.Effects.ContinuousEffectsService(bus);
-        var zones = new Majik.Core.Services.ZoneService(bus);
+        var alice = _game.Alice;
+        var bus = _game.Services.EventBus;
+        var effects = _game.Services.Effects;
+        var zones = _game.Services.Zones;
 
         var sage = new Creature("Sage Stub", "3W", 3, 3);
-        sage.SetOwner(alice);
-        alice.Zones.Graveyard.AddCard(sage);
-        sage.SetZone(ZoneType.Graveyard);
+        _game.Place(alice, sage, ZoneType.Graveyard);
 
         var bearer = SeatedBearer(alice, effects, zones);
 
         // A target artifact on the battlefield to be exiled.
         var artifact = new Artifact("Some Relic", "2");
-        artifact.SetOwner(alice);
         artifact.ChangeController(alice);
-        alice.Zones.Library.AddCard(artifact);
+        _game.Place(alice, artifact, ZoneType.Library);
         zones.MoveCard(artifact, ZoneType.Library, ZoneType.Battlefield, alice);
 
         var cauldron = GrantingCauldron(alice, effects, bus,
             OracleStub(("Sage Stub", "{2}, {T}: Exile target artifact.")));
-        alice.Zones.Library.AddCard(cauldron);
+        _game.Place(alice, cauldron, ZoneType.Library);
         zones.MoveCard(cauldron, ZoneType.Library, ZoneType.Battlefield, alice);
 
         Resolve(TapAbility(cauldron), sage);
@@ -1529,17 +1461,15 @@ public class AgathasSoulCauldronTests
         // (Spikeshot Goblin's shape). Re-homing is the exact case that motivated
         // the re-sourceable representation: the damage amount MUST read the
         // BEARER's power at resolution (CR 608.2h), never the exiled card's.
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
-        var bus = new Majik.Core.Events.EventBus();
-        var effects = new Majik.Core.Effects.ContinuousEffectsService(bus);
-        var zones = new Majik.Core.Services.ZoneService(bus);
+        var alice = _game.Alice;
+        var bob = _game.Bob;
+        var bus = _game.Services.EventBus;
+        var effects = _game.Services.Effects;
+        var zones = _game.Services.Zones;
 
         // Imprinted creature: a 1/2 with Spikeshot's printed power-pinger line.
         var spike = new Creature("Spike Stub", "2R", 1, 2);
-        spike.SetOwner(alice);
-        alice.Zones.Graveyard.AddCard(spike);
-        spike.SetZone(ZoneType.Graveyard);
+        _game.Place(alice, spike, ZoneType.Graveyard);
 
         // Bearer base 4/4 + the SeatedBearer +1/+1 counter = 5 live power.
         var bearer = SeatedBearer(alice, effects, zones, power: 4, toughness: 4);
@@ -1549,7 +1479,7 @@ public class AgathasSoulCauldronTests
         var cauldron = GrantingCauldron(alice, effects, bus,
             OracleStub(("Spike Stub",
                 "{R}, {T}: This creature deals damage equal to its power to any target.")));
-        alice.Zones.Library.AddCard(cauldron);
+        _game.Place(alice, cauldron, ZoneType.Library);
         zones.MoveCard(cauldron, ZoneType.Library, ZoneType.Battlefield, alice);
 
         Resolve(TapAbility(cauldron), spike);
@@ -1578,23 +1508,20 @@ public class AgathasSoulCauldronTests
     [Fact]
     public void Grant_NonMana_SacrificePinger_RehomesSacOfBearer()
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
-        var bus = new Majik.Core.Events.EventBus();
-        var effects = new Majik.Core.Effects.ContinuousEffectsService(bus);
-        var zones = new Majik.Core.Services.ZoneService(bus);
+        var alice = _game.Alice;
+        var bus = _game.Services.EventBus;
+        var effects = _game.Services.Effects;
+        var zones = _game.Services.Zones;
 
         // Imprinted: "Sacrifice this creature: It deals 1 damage to any target."
         var mogg = new Creature("Mogg Stub", "R", 1, 1);
-        mogg.SetOwner(alice);
-        alice.Zones.Graveyard.AddCard(mogg);
-        mogg.SetZone(ZoneType.Graveyard);
+        _game.Place(alice, mogg, ZoneType.Graveyard);
 
         var bearer = SeatedBearer(alice, effects, zones);
 
         var cauldron = GrantingCauldron(alice, effects, bus,
             OracleStub(("Mogg Stub", "Sacrifice this creature: It deals 1 damage to any target.")));
-        alice.Zones.Library.AddCard(cauldron);
+        _game.Place(alice, cauldron, ZoneType.Library);
         zones.MoveCard(cauldron, ZoneType.Library, ZoneType.Battlefield, alice);
 
         Resolve(TapAbility(cauldron), mogg);
@@ -1618,25 +1545,23 @@ public class AgathasSoulCauldronTests
     [Fact]
     public void Grant_NonMana_ParameterisedKeywordGrant_IsSkippedAsUnsound()
     {
-        var alice = new Player("Alice", 20);
-        var bus = new Majik.Core.Events.EventBus();
-        var effects = new Majik.Core.Effects.ContinuousEffectsService(bus);
-        var zones = new Majik.Core.Services.ZoneService(bus);
+        var alice = _game.Alice;
+        var bus = _game.Services.EventBus;
+        var effects = _game.Services.Effects;
+        var zones = _game.Services.Zones;
 
         // A self-keyword grant for a PARAMETERISED keyword ("protection from
         // red") — outside the binder's closed simple-keyword set. It must be
         // skipped, not emitted broken (CR 613.1f — only exactly-modellable
         // grants are reconstructed).
         var warded = new Creature("Warded Stub", "1W", 2, 2);
-        warded.SetOwner(alice);
-        alice.Zones.Graveyard.AddCard(warded);
-        warded.SetZone(ZoneType.Graveyard);
+        _game.Place(alice, warded, ZoneType.Graveyard);
 
         var bearer = SeatedBearer(alice, effects, zones);
 
         var cauldron = GrantingCauldron(alice, effects, bus,
             OracleStub(("Warded Stub", "{W}: This creature gains protection from red until end of turn.")));
-        alice.Zones.Library.AddCard(cauldron);
+        _game.Place(alice, cauldron, ZoneType.Library);
         zones.MoveCard(cauldron, ZoneType.Library, ZoneType.Battlefield, alice);
 
         Resolve(TapAbility(cauldron), warded);
@@ -1648,10 +1573,10 @@ public class AgathasSoulCauldronTests
     [Fact]
     public void Grant_NonMana_CounterOther_RehomesCounterPlacementToChosenCreature()
     {
-        var alice = new Player("Alice", 20);
-        var bus = new Majik.Core.Events.EventBus();
-        var effects = new Majik.Core.Effects.ContinuousEffectsService(bus);
-        var zones = new Majik.Core.Services.ZoneService(bus);
+        var alice = _game.Alice;
+        var bus = _game.Services.EventBus;
+        var effects = _game.Services.Effects;
+        var zones = _game.Services.Zones;
 
         // Imprinted creature whose only ability puts a +1/+1 counter on ANOTHER
         // creature: "{2}: Put a +1/+1 counter on target creature." (the
@@ -1661,23 +1586,20 @@ public class AgathasSoulCauldronTests
         // lands on the CHOSEN target creature's own CounterCollection
         // (CR 122.1 / 613.1f), never the exiled imprinted card.
         var denizen = new Creature("Denizen Stub", "1G", 2, 2);
-        denizen.SetOwner(alice);
-        alice.Zones.Graveyard.AddCard(denizen);
-        denizen.SetZone(ZoneType.Graveyard);
+        _game.Place(alice, denizen, ZoneType.Graveyard);
 
         var bearer = SeatedBearer(alice, effects, zones);
 
         // A separate creature on the battlefield to receive the targeted counter.
         var ally = new Creature("Ally Bear", "1G", 2, 2);
-        ally.SetOwner(alice);
         ally.ChangeController(alice);
-        alice.Zones.Library.AddCard(ally);
+        _game.Place(alice, ally, ZoneType.Library);
         zones.MoveCard(ally, ZoneType.Library, ZoneType.Battlefield, alice);
         ally.ActiveEffects = effects;
 
         var cauldron = GrantingCauldron(alice, effects, bus,
             OracleStub(("Denizen Stub", "{2}: Put a +1/+1 counter on target creature.")));
-        alice.Zones.Library.AddCard(cauldron);
+        _game.Place(alice, cauldron, ZoneType.Library);
         zones.MoveCard(cauldron, ZoneType.Library, ZoneType.Battlefield, alice);
 
         Resolve(TapAbility(cauldron), denizen);
@@ -1711,24 +1633,22 @@ public class AgathasSoulCauldronTests
     [Fact]
     public void Grant_NonMana_SelfCounter_RehomesCounterPlacementToBearer()
     {
-        var alice = new Player("Alice", 20);
-        var bus = new Majik.Core.Events.EventBus();
-        var effects = new Majik.Core.Effects.ContinuousEffectsService(bus);
-        var zones = new Majik.Core.Services.ZoneService(bus);
+        var alice = _game.Alice;
+        var bus = _game.Services.EventBus;
+        var effects = _game.Services.Effects;
+        var zones = _game.Services.Zones;
 
         // Imprinted creature whose only ability puts a +1/+1 counter on itself:
         // "{2}: Put a +1/+1 counter on this creature." (e.g. a card with a
         // self-growth ability — a common self-source bespoke shape).
         var grower = new Creature("Grower Stub", "1G", 1, 1);
-        grower.SetOwner(alice);
-        alice.Zones.Graveyard.AddCard(grower);
-        grower.SetZone(ZoneType.Graveyard);
+        _game.Place(alice, grower, ZoneType.Graveyard);
 
         var bearer = SeatedBearer(alice, effects, zones);
 
         var cauldron = GrantingCauldron(alice, effects, bus,
             OracleStub(("Grower Stub", "{2}: Put a +1/+1 counter on this creature.")));
-        alice.Zones.Library.AddCard(cauldron);
+        _game.Place(alice, cauldron, ZoneType.Library);
         zones.MoveCard(cauldron, ZoneType.Library, ZoneType.Battlefield, alice);
 
         Resolve(TapAbility(cauldron), grower);
@@ -1757,10 +1677,10 @@ public class AgathasSoulCauldronTests
     [Fact]
     public void Grant_NonMana_RegenerateSelf_RehomesRegenerationShieldToBearer()
     {
-        var alice = new Player("Alice", 20);
-        var bus = new Majik.Core.Events.EventBus();
-        var effects = new Majik.Core.Effects.ContinuousEffectsService(bus);
-        var zones = new Majik.Core.Services.ZoneService(bus);
+        var alice = _game.Alice;
+        var bus = _game.Services.EventBus;
+        var effects = _game.Services.Effects;
+        var zones = _game.Services.Zones;
 
         // Imprinted creature whose only ability regenerates itself:
         // "{B}: Regenerate this creature." (River Boa, Drudge Skeletons, Wall of
@@ -1768,15 +1688,13 @@ public class AgathasSoulCauldronTests
         // Sound to re-home: a regeneration shield (CR 701.18) is a self-source
         // replacement that protects the BEARER, never the exiled card.
         var boa = new Creature("Boa Stub", "1G", 1, 1);
-        boa.SetOwner(alice);
-        alice.Zones.Graveyard.AddCard(boa);
-        boa.SetZone(ZoneType.Graveyard);
+        _game.Place(alice, boa, ZoneType.Graveyard);
 
         var bearer = SeatedBearer(alice, effects, zones);
 
         var cauldron = GrantingCauldron(alice, effects, bus,
             OracleStub(("Boa Stub", "{B}: Regenerate this creature.")));
-        alice.Zones.Library.AddCard(cauldron);
+        _game.Place(alice, cauldron, ZoneType.Library);
         zones.MoveCard(cauldron, ZoneType.Library, ZoneType.Battlefield, alice);
 
         Resolve(TapAbility(cauldron), boa);
@@ -1806,10 +1724,10 @@ public class AgathasSoulCauldronTests
     [Fact]
     public void Grant_NonMana_DrawACard_RehomesDrawToBearerController()
     {
-        var alice = new Player("Alice", 20);
-        var bus = new Majik.Core.Events.EventBus();
-        var effects = new Majik.Core.Effects.ContinuousEffectsService(bus);
-        var zones = new Majik.Core.Services.ZoneService(bus);
+        var alice = _game.Alice;
+        var bus = _game.Services.EventBus;
+        var effects = _game.Services.Effects;
+        var zones = _game.Services.Zones;
 
         // Imprinted creature whose only ability draws a card:
         // "{2}, {T}: Draw a card." (Arcanis-style card-advantage engine — a
@@ -1817,22 +1735,18 @@ public class AgathasSoulCauldronTests
         // the BEARER-CONTROLLER's own library/hand (Fx.DrawCards), never the
         // exiled card (CR 121 / 613.1f).
         var looter = new Creature("Looter Stub", "2U", 1, 1);
-        looter.SetOwner(alice);
-        alice.Zones.Graveyard.AddCard(looter);
-        looter.SetZone(ZoneType.Graveyard);
+        _game.Place(alice, looter, ZoneType.Graveyard);
 
         var bearer = SeatedBearer(alice, effects, zones);
 
         // Put a card on top of Alice's library so the granted draw has something
         // to draw.
         var topCard = new Card("Top Card", "");
-        topCard.SetOwner(alice);
-        alice.Zones.Library.AddCard(topCard);
-        topCard.SetZone(ZoneType.Library);
+        _game.Place(alice, topCard, ZoneType.Library);
 
         var cauldron = GrantingCauldron(alice, effects, bus,
             OracleStub(("Looter Stub", "{2}, {T}: Draw a card.")));
-        alice.Zones.Library.AddCard(cauldron);
+        _game.Place(alice, cauldron, ZoneType.Library);
         zones.MoveCard(cauldron, ZoneType.Library, ZoneType.Battlefield, alice);
 
         Resolve(TapAbility(cauldron), looter);
@@ -1863,29 +1777,25 @@ public class AgathasSoulCauldronTests
     [Fact]
     public void Grant_NonMana_DrawNCards_RehomesMultiDrawToBearerController()
     {
-        var alice = new Player("Alice", 20);
-        var bus = new Majik.Core.Events.EventBus();
-        var effects = new Majik.Core.Effects.ContinuousEffectsService(bus);
-        var zones = new Majik.Core.Services.ZoneService(bus);
+        var alice = _game.Alice;
+        var bus = _game.Services.EventBus;
+        var effects = _game.Services.Effects;
+        var zones = _game.Services.Zones;
 
         var engine = new Creature("Engine Stub", "3U", 1, 1);
-        engine.SetOwner(alice);
-        alice.Zones.Graveyard.AddCard(engine);
-        engine.SetZone(ZoneType.Graveyard);
+        _game.Place(alice, engine, ZoneType.Graveyard);
 
         var bearer = SeatedBearer(alice, effects, zones);
 
         for (var i = 0; i < 3; i++)
         {
             var c = new Card($"Lib {i}", "");
-            c.SetOwner(alice);
-            alice.Zones.Library.AddCard(c);
-            c.SetZone(ZoneType.Library);
+            _game.Place(alice, c, ZoneType.Library);
         }
 
         var cauldron = GrantingCauldron(alice, effects, bus,
             OracleStub(("Engine Stub", "{4}: Draw two cards.")));
-        alice.Zones.Library.AddCard(cauldron);
+        _game.Place(alice, cauldron, ZoneType.Library);
         zones.MoveCard(cauldron, ZoneType.Library, ZoneType.Battlefield, alice);
 
         Resolve(TapAbility(cauldron), engine);
@@ -1911,30 +1821,26 @@ public class AgathasSoulCauldronTests
         // player draws — re-homing is sound because a draw references the chosen
         // player's OWN library (Fx.DrawCards on ChosenTargets), never the exiled
         // card (CR 121 / 613.1f). The BEARER is only the source / cost-payer.
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
-        var bus = new Majik.Core.Events.EventBus();
-        var effects = new Majik.Core.Effects.ContinuousEffectsService(bus);
-        var zones = new Majik.Core.Services.ZoneService(bus);
+        var alice = _game.Alice;
+        var bob = _game.Bob;
+        var bus = _game.Services.EventBus;
+        var effects = _game.Services.Effects;
+        var zones = _game.Services.Zones;
 
         // Imprinted creature: "{T}: Target player draws a card."
         var sage = new Creature("Sage Stub", "2U", 1, 1);
-        sage.SetOwner(alice);
-        alice.Zones.Graveyard.AddCard(sage);
-        sage.SetZone(ZoneType.Graveyard);
+        _game.Place(alice, sage, ZoneType.Graveyard);
 
         var bearer = SeatedBearer(alice, effects, zones);
 
         // Put a card on top of BOB's library — the chosen player draws from
         // their OWN library, not the controller's.
         var bobsTop = new Card("Bob's Top", "");
-        bobsTop.SetOwner(bob);
-        bob.Zones.Library.AddCard(bobsTop);
-        bobsTop.SetZone(ZoneType.Library);
+        _game.Place(bob, bobsTop, ZoneType.Library);
 
         var cauldron = GrantingCauldron(alice, effects, bus,
             OracleStub(("Sage Stub", "{T}: Target player draws a card.")));
-        alice.Zones.Library.AddCard(cauldron);
+        _game.Place(alice, cauldron, ZoneType.Library);
         zones.MoveCard(cauldron, ZoneType.Library, ZoneType.Battlefield, alice);
 
         Resolve(TapAbility(cauldron), sage);
@@ -1969,30 +1875,26 @@ public class AgathasSoulCauldronTests
     public void Grant_NonMana_TargetPlayerDrawN_RehomesMultiDrawToChosenPlayer()
     {
         // The N-card variant: "{cost}: Target player draws N cards."
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
-        var bus = new Majik.Core.Events.EventBus();
-        var effects = new Majik.Core.Effects.ContinuousEffectsService(bus);
-        var zones = new Majik.Core.Services.ZoneService(bus);
+        var alice = _game.Alice;
+        var bob = _game.Bob;
+        var bus = _game.Services.EventBus;
+        var effects = _game.Services.Effects;
+        var zones = _game.Services.Zones;
 
         var sage = new Creature("Sage Stub", "3U", 1, 1);
-        sage.SetOwner(alice);
-        alice.Zones.Graveyard.AddCard(sage);
-        sage.SetZone(ZoneType.Graveyard);
+        _game.Place(alice, sage, ZoneType.Graveyard);
 
         var bearer = SeatedBearer(alice, effects, zones);
 
         for (var i = 0; i < 3; i++)
         {
             var c = new Card($"Bob Lib {i}", "");
-            c.SetOwner(bob);
-            bob.Zones.Library.AddCard(c);
-            c.SetZone(ZoneType.Library);
+            _game.Place(bob, c, ZoneType.Library);
         }
 
         var cauldron = GrantingCauldron(alice, effects, bus,
             OracleStub(("Sage Stub", "{2}, {T}: Target player draws two cards.")));
-        alice.Zones.Library.AddCard(cauldron);
+        _game.Place(alice, cauldron, ZoneType.Library);
         zones.MoveCard(cauldron, ZoneType.Library, ZoneType.Battlefield, alice);
 
         Resolve(TapAbility(cauldron), sage);
@@ -2013,10 +1915,10 @@ public class AgathasSoulCauldronTests
     [Fact]
     public void Grant_NonMana_GainLife_RehomesLifeGainToBearerController()
     {
-        var alice = new Player("Alice", 20);
-        var bus = new Majik.Core.Events.EventBus();
-        var effects = new Majik.Core.Effects.ContinuousEffectsService(bus);
-        var zones = new Majik.Core.Services.ZoneService(bus);
+        var alice = _game.Alice;
+        var bus = _game.Services.EventBus;
+        var effects = _game.Services.Effects;
+        var zones = _game.Services.Zones;
 
         // Imprinted creature whose only ability gains life:
         // "{T}: You gain 1 life." (a common self-source lifegain shape — e.g.
@@ -2026,15 +1928,13 @@ public class AgathasSoulCauldronTests
         // source reference at all, so it is as sound a re-home as draw
         // (CR 119.3 / 613.1f).
         var cleric = new Creature("Cleric Stub", "1W", 1, 1);
-        cleric.SetOwner(alice);
-        alice.Zones.Graveyard.AddCard(cleric);
-        cleric.SetZone(ZoneType.Graveyard);
+        _game.Place(alice, cleric, ZoneType.Graveyard);
 
         var bearer = SeatedBearer(alice, effects, zones);
 
         var cauldron = GrantingCauldron(alice, effects, bus,
             OracleStub(("Cleric Stub", "{T}: You gain 1 life.")));
-        alice.Zones.Library.AddCard(cauldron);
+        _game.Place(alice, cauldron, ZoneType.Library);
         zones.MoveCard(cauldron, ZoneType.Library, ZoneType.Battlefield, alice);
 
         Resolve(TapAbility(cauldron), cleric);
@@ -2061,21 +1961,19 @@ public class AgathasSoulCauldronTests
     [Fact]
     public void Grant_NonMana_GainNLife_RehomesMultiLifeGainToBearerController()
     {
-        var alice = new Player("Alice", 20);
-        var bus = new Majik.Core.Events.EventBus();
-        var effects = new Majik.Core.Effects.ContinuousEffectsService(bus);
-        var zones = new Majik.Core.Services.ZoneService(bus);
+        var alice = _game.Alice;
+        var bus = _game.Services.EventBus;
+        var effects = _game.Services.Effects;
+        var zones = _game.Services.Zones;
 
         var altar = new Creature("Altar Stub", "2W", 0, 4);
-        altar.SetOwner(alice);
-        alice.Zones.Graveyard.AddCard(altar);
-        altar.SetZone(ZoneType.Graveyard);
+        _game.Place(alice, altar, ZoneType.Graveyard);
 
         var bearer = SeatedBearer(alice, effects, zones);
 
         var cauldron = GrantingCauldron(alice, effects, bus,
             OracleStub(("Altar Stub", "{2}, {T}: You gain 3 life.")));
-        alice.Zones.Library.AddCard(cauldron);
+        _game.Place(alice, cauldron, ZoneType.Library);
         zones.MoveCard(cauldron, ZoneType.Library, ZoneType.Battlefield, alice);
 
         Resolve(TapAbility(cauldron), altar);
@@ -2097,7 +1995,7 @@ public class AgathasSoulCauldronTests
     /// <see cref="ResolutionContext"/> carrying a <see cref="Majik.Core.Game.GameContext"/>
     /// so a controller-scoped each-opponent group effect can enumerate the live
     /// opponent set off <c>ctx.Game.AllPlayers</c> (CR 109.5 / 608.2).</summary>
-    private static void ResolveGrantedWithGame(
+    private void ResolveGrantedWithGame(
         ActivatedAbility ability, Player controller, params Player[] allPlayers)
     {
         var ctx = new ResolutionContext(
@@ -2106,7 +2004,7 @@ public class AgathasSoulCauldronTests
             Game: new Majik.Core.Game.GameContext(
                 controller, allPlayers, controller, 1,
                 Majik.Core.StateMachine.StepStateType.PreCombatMain,
-                new Majik.Core.Stack.Stack(new Majik.Core.Events.EventBus())),
+                _game.Services.Stack),
             ChosenTargets: System.Array.Empty<IReadOnlyList<object>>());
         foreach (var effect in ability.Effects)
             effect.ExecuteAsync(ctx).AsTask().GetAwaiter().GetResult();
@@ -2115,11 +2013,11 @@ public class AgathasSoulCauldronTests
     [Fact]
     public void Grant_NonMana_LoseLifeEachOpponent_RehomesDrainToBearersControllerOpponents()
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
-        var bus = new Majik.Core.Events.EventBus();
-        var effects = new Majik.Core.Effects.ContinuousEffectsService(bus);
-        var zones = new Majik.Core.Services.ZoneService(bus);
+        var alice = _game.Alice;
+        var bob = _game.Bob;
+        var bus = _game.Services.EventBus;
+        var effects = _game.Services.Effects;
+        var zones = _game.Services.Zones;
 
         // Imprinted creature whose only ability drains each opponent (Archers'
         // Parapet's "{1}{B}, {T}: Each opponent loses 1 life."). Re-homing is
@@ -2128,15 +2026,13 @@ public class AgathasSoulCauldronTests
         // imprinted card — there is no "this creature" / source reference at all,
         // so it is as sound a re-home as gain-life (CR 119.3 / 613.1f).
         var wall = new Creature("Parapet Stub", "1G", 0, 5);
-        wall.SetOwner(alice);
-        alice.Zones.Graveyard.AddCard(wall);
-        wall.SetZone(ZoneType.Graveyard);
+        _game.Place(alice, wall, ZoneType.Graveyard);
 
         var bearer = SeatedBearer(alice, effects, zones);
 
         var cauldron = GrantingCauldron(alice, effects, bus,
             OracleStub(("Parapet Stub", "{1}{B}, {T}: Each opponent loses 1 life.")));
-        alice.Zones.Library.AddCard(cauldron);
+        _game.Place(alice, cauldron, ZoneType.Library);
         zones.MoveCard(cauldron, ZoneType.Library, ZoneType.Battlefield, alice);
 
         Resolve(TapAbility(cauldron), wall);
@@ -2169,27 +2065,25 @@ public class AgathasSoulCauldronTests
     [Fact]
     public void Grant_NonMana_LoseLifeEachOpponent_DrainsEveryOpponent_NotJustOne()
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
-        var carol = new Player("Carol", 20);
-        var bus = new Majik.Core.Events.EventBus();
-        var effects = new Majik.Core.Effects.ContinuousEffectsService(bus);
-        var zones = new Majik.Core.Services.ZoneService(bus);
+        var alice = _game.Alice;
+        var bob = _game.Bob;
+        var carol = _game.Carol;
+        var bus = _game.Services.EventBus;
+        var effects = _game.Services.Effects;
+        var zones = _game.Services.Zones;
 
         // Engine Rat's "{5}{B}: Each opponent loses 2 life." — a pure mana-cost
         // (no {T}) each-opponent drain. Multi-opponent table: EVERY opponent of
         // the bearer's controller loses 2 (CR 109.5), and the controller does
         // not (it is not its own opponent).
         var rat = new Creature("Rat Stub", "B", 1, 1);
-        rat.SetOwner(alice);
-        alice.Zones.Graveyard.AddCard(rat);
-        rat.SetZone(ZoneType.Graveyard);
+        _game.Place(alice, rat, ZoneType.Graveyard);
 
         var bearer = SeatedBearer(alice, effects, zones);
 
         var cauldron = GrantingCauldron(alice, effects, bus,
             OracleStub(("Rat Stub", "{5}{B}: Each opponent loses 2 life.")));
-        alice.Zones.Library.AddCard(cauldron);
+        _game.Place(alice, cauldron, ZoneType.Library);
         zones.MoveCard(cauldron, ZoneType.Library, ZoneType.Battlefield, alice);
 
         Resolve(TapAbility(cauldron), rat);
@@ -2212,10 +2106,10 @@ public class AgathasSoulCauldronTests
     [Fact]
     public void Grant_NonMana_ScrySelf_RehomesScryToBearerController()
     {
-        var alice = new Player("Alice", 20);
-        var bus = new Majik.Core.Events.EventBus();
-        var effects = new Majik.Core.Effects.ContinuousEffectsService(bus);
-        var zones = new Majik.Core.Services.ZoneService(bus);
+        var alice = _game.Alice;
+        var bus = _game.Services.EventBus;
+        var effects = _game.Services.Effects;
+        var zones = _game.Services.Zones;
 
         // Imprinted creature whose only ability is a tap-cost scry:
         // "{T}: Scry 2." (a common self-source library-smoothing shape — a
@@ -2226,15 +2120,13 @@ public class AgathasSoulCauldronTests
         // decision is read off the live ResolutionContext (PR #2696's
         // declarative scry_self verb), so no source-card identity is captured.
         var seer = new Creature("Seer Stub", "1U", 1, 1);
-        seer.SetOwner(alice);
-        alice.Zones.Graveyard.AddCard(seer);
-        seer.SetZone(ZoneType.Graveyard);
+        _game.Place(alice, seer, ZoneType.Graveyard);
 
         var bearer = SeatedBearer(alice, effects, zones);
 
         var cauldron = GrantingCauldron(alice, effects, bus,
             OracleStub(("Seer Stub", "{T}: Scry 2.")));
-        alice.Zones.Library.AddCard(cauldron);
+        _game.Place(alice, cauldron, ZoneType.Library);
         zones.MoveCard(cauldron, ZoneType.Library, ZoneType.Battlefield, alice);
 
         Resolve(TapAbility(cauldron), seer);
@@ -2254,12 +2146,12 @@ public class AgathasSoulCauldronTests
         // Set up Alice's library top: A (top), B, C (bottom). The scry-2 with
         // the no-agent default (ResolutionContext.Legacy → all-to-bottom)
         // sends the top 2 (A, B) to the bottom; remaining order is C, A, B.
-        var cardA = new Land("Scry A") { Owner = alice, Zone = ZoneType.Library };
-        var cardB = new Land("Scry B") { Owner = alice, Zone = ZoneType.Library };
-        var cardC = new Land("Scry C") { Owner = alice, Zone = ZoneType.Library };
-        alice.Zones.Library.AddCard(cardA);
-        alice.Zones.Library.AddCard(cardB);
-        alice.Zones.Library.AddCard(cardC);
+        var cardA = new Land("Scry A") { Owner = alice };
+        var cardB = new Land("Scry B") { Owner = alice };
+        var cardC = new Land("Scry C") { Owner = alice };
+        _game.Place(alice, cardA, ZoneType.Library);
+        _game.Place(alice, cardB, ZoneType.Library);
+        _game.Place(alice, cardC, ZoneType.Library);
 
         foreach (var effect in scryAbility.Effects) effect.Execute();
 
@@ -2279,28 +2171,24 @@ public class AgathasSoulCauldronTests
         // sound: surveil references the BEARER-CONTROLLER's own library (CR 701.42
         // / 613.1f), never the exiled card. With no agent registered the default
         // is all-peeked-to-graveyard (matches CardDefRuntime.BuildSurveilSelfEffect).
-        var alice = new Player("Alice", 20);
-        var bus = new Majik.Core.Events.EventBus();
-        var effects = new Majik.Core.Effects.ContinuousEffectsService(bus);
-        var zones = new Majik.Core.Services.ZoneService(bus);
+        var alice = _game.Alice;
+        var bus = _game.Services.EventBus;
+        var effects = _game.Services.Effects;
+        var zones = _game.Services.Zones;
 
         // Imprinted creature: "{T}: Surveil 1."
         var starfish = new Creature("Starfish Stub", "1B", 0, 3);
-        starfish.SetOwner(alice);
-        alice.Zones.Graveyard.AddCard(starfish);
-        starfish.SetZone(ZoneType.Graveyard);
+        _game.Place(alice, starfish, ZoneType.Graveyard);
 
         var bearer = SeatedBearer(alice, effects, zones);
 
         // A card on top of Alice's library for the granted surveil to look at.
         var topCard = new Card("Top Card", "");
-        topCard.SetOwner(alice);
-        alice.Zones.Library.AddCard(topCard);
-        topCard.SetZone(ZoneType.Library);
+        _game.Place(alice, topCard, ZoneType.Library);
 
         var cauldron = GrantingCauldron(alice, effects, bus,
             OracleStub(("Starfish Stub", "{T}: Surveil 1.")));
-        alice.Zones.Library.AddCard(cauldron);
+        _game.Place(alice, cauldron, ZoneType.Library);
         zones.MoveCard(cauldron, ZoneType.Library, ZoneType.Battlefield, alice);
 
         Resolve(TapAbility(cauldron), starfish);
@@ -2335,27 +2223,23 @@ public class AgathasSoulCauldronTests
         // "{cost}: Mill N." (Excavated Wall "{1}, {T}: Mill a card."). Re-homing is
         // sound: mill references the BEARER-CONTROLLER's own library (CR 701.13 /
         // 613.1f), never the exiled card — no agent decision needed.
-        var alice = new Player("Alice", 20);
-        var bus = new Majik.Core.Events.EventBus();
-        var effects = new Majik.Core.Effects.ContinuousEffectsService(bus);
-        var zones = new Majik.Core.Services.ZoneService(bus);
+        var alice = _game.Alice;
+        var bus = _game.Services.EventBus;
+        var effects = _game.Services.Effects;
+        var zones = _game.Services.Zones;
 
         // Imprinted creature: "{1}, {T}: Mill a card."
         var wall = new Creature("Wall Stub", "1", 0, 4);
-        wall.SetOwner(alice);
-        alice.Zones.Graveyard.AddCard(wall);
-        wall.SetZone(ZoneType.Graveyard);
+        _game.Place(alice, wall, ZoneType.Graveyard);
 
         var bearer = SeatedBearer(alice, effects, zones);
 
         var topCard = new Card("Top Card", "");
-        topCard.SetOwner(alice);
-        alice.Zones.Library.AddCard(topCard);
-        topCard.SetZone(ZoneType.Library);
+        _game.Place(alice, topCard, ZoneType.Library);
 
         var cauldron = GrantingCauldron(alice, effects, bus,
             OracleStub(("Wall Stub", "{1}, {T}: Mill a card.")));
-        alice.Zones.Library.AddCard(cauldron);
+        _game.Place(alice, cauldron, ZoneType.Library);
         zones.MoveCard(cauldron, ZoneType.Library, ZoneType.Battlefield, alice);
 
         Resolve(TapAbility(cauldron), wall);
@@ -2389,33 +2273,27 @@ public class AgathasSoulCauldronTests
         // is sound because mill references the chosen player's OWN library (Fx.Mill
         // on ChosenTargets, CR 701.13 / 613.1f), never the exiled card. The BEARER
         // is only the source / cost-payer.
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
-        var bus = new Majik.Core.Events.EventBus();
-        var effects = new Majik.Core.Effects.ContinuousEffectsService(bus);
-        var zones = new Majik.Core.Services.ZoneService(bus);
+        var alice = _game.Alice;
+        var bob = _game.Bob;
+        var bus = _game.Services.EventBus;
+        var effects = _game.Services.Effects;
+        var zones = _game.Services.Zones;
 
         var grinder = new Creature("Grinder Stub", "1U", 1, 1);
-        grinder.SetOwner(alice);
-        alice.Zones.Graveyard.AddCard(grinder);
-        grinder.SetZone(ZoneType.Graveyard);
+        _game.Place(alice, grinder, ZoneType.Graveyard);
 
         var bearer = SeatedBearer(alice, effects, zones);
 
         // Two cards on top of BOB's library — the chosen player mills from their
         // OWN library, not the controller's.
         var bobsTop = new Card("Bob's Top", "");
-        bobsTop.SetOwner(bob);
-        bob.Zones.Library.AddCard(bobsTop);
-        bobsTop.SetZone(ZoneType.Library);
+        _game.Place(bob, bobsTop, ZoneType.Library);
         var bobsSecond = new Card("Bob's Second", "");
-        bobsSecond.SetOwner(bob);
-        bob.Zones.Library.AddCard(bobsSecond);
-        bobsSecond.SetZone(ZoneType.Library);
+        _game.Place(bob, bobsSecond, ZoneType.Library);
 
         var cauldron = GrantingCauldron(alice, effects, bus,
             OracleStub(("Grinder Stub", "{T}: Target player mills two cards.")));
-        alice.Zones.Library.AddCard(cauldron);
+        _game.Place(alice, cauldron, ZoneType.Library);
         zones.MoveCard(cauldron, ZoneType.Library, ZoneType.Battlefield, alice);
 
         Resolve(TapAbility(cauldron), grinder);
@@ -2451,37 +2329,31 @@ public class AgathasSoulCauldronTests
         // operates on the BEARER-CONTROLLER's OWN library (CR 701.19a / 701.20a /
         // 613.1f), never the exiled card — there is no "this creature" / source
         // reference at all. With no agent the deterministic first-match is taken.
-        var alice = new Player("Alice", 20);
-        var bus = new Majik.Core.Events.EventBus();
-        var effects = new Majik.Core.Effects.ContinuousEffectsService(bus);
-        var zones = new Majik.Core.Services.ZoneService(bus);
+        var alice = _game.Alice;
+        var bus = _game.Services.EventBus;
+        var effects = _game.Services.Effects;
+        var zones = _game.Services.Zones;
 
         // Imprinted creature whose only ability tutors a creature card to hand:
         // "{1}{G}, {T}: Search your library for a creature card, reveal it, put it
         // into your hand, then shuffle."
         var sage = new Creature("Sage Stub", "1G", 2, 2);
-        sage.SetOwner(alice);
-        alice.Zones.Graveyard.AddCard(sage);
-        sage.SetZone(ZoneType.Graveyard);
+        _game.Place(alice, sage, ZoneType.Graveyard);
 
         var bearer = SeatedBearer(alice, effects, zones);
 
         // Library: one creature card (the legal tutor target) + one non-creature
         // card (must be ignored by the type filter).
         var beast = new Creature("Tutored Beast", "3G", 3, 3);
-        beast.SetOwner(alice);
-        alice.Zones.Library.AddCard(beast);
-        beast.SetZone(ZoneType.Library);
+        _game.Place(alice, beast, ZoneType.Library);
         var bolt = new Card("Some Spell", "");
-        bolt.SetOwner(alice);
-        alice.Zones.Library.AddCard(bolt);
-        bolt.SetZone(ZoneType.Library);
+        _game.Place(alice, bolt, ZoneType.Library);
 
         var cauldron = GrantingCauldron(alice, effects, bus,
             OracleStub(("Sage Stub",
                 "{1}{G}, {T}: Search your library for a creature card, reveal it, "
                 + "put it into your hand, then shuffle.")));
-        alice.Zones.Library.AddCard(cauldron);
+        _game.Place(alice, cauldron, ZoneType.Library);
         zones.MoveCard(cauldron, ZoneType.Library, ZoneType.Battlefield, alice);
 
         Resolve(TapAbility(cauldron), sage);
@@ -2519,28 +2391,24 @@ public class AgathasSoulCauldronTests
     {
         // The bare "card" (no type filter) form: "{2}, {T}: Search your library
         // for a card, put it into your hand, then shuffle." Any card qualifies.
-        var alice = new Player("Alice", 20);
-        var bus = new Majik.Core.Events.EventBus();
-        var effects = new Majik.Core.Effects.ContinuousEffectsService(bus);
-        var zones = new Majik.Core.Services.ZoneService(bus);
+        var alice = _game.Alice;
+        var bus = _game.Services.EventBus;
+        var effects = _game.Services.Effects;
+        var zones = _game.Services.Zones;
 
         var sage = new Creature("Sage Stub", "2", 1, 1);
-        sage.SetOwner(alice);
-        alice.Zones.Graveyard.AddCard(sage);
-        sage.SetZone(ZoneType.Graveyard);
+        _game.Place(alice, sage, ZoneType.Graveyard);
 
         var bearer = SeatedBearer(alice, effects, zones);
 
         var anyCard = new Card("Any Card", "");
-        anyCard.SetOwner(alice);
-        alice.Zones.Library.AddCard(anyCard);
-        anyCard.SetZone(ZoneType.Library);
+        _game.Place(alice, anyCard, ZoneType.Library);
 
         var cauldron = GrantingCauldron(alice, effects, bus,
             OracleStub(("Sage Stub",
                 "{2}, {T}: Search your library for a card, put it into your hand, "
                 + "then shuffle.")));
-        alice.Zones.Library.AddCard(cauldron);
+        _game.Place(alice, cauldron, ZoneType.Library);
         zones.MoveCard(cauldron, ZoneType.Library, ZoneType.Battlefield, alice);
 
         Resolve(TapAbility(cauldron), sage);
@@ -2559,11 +2427,11 @@ public class AgathasSoulCauldronTests
     [Fact]
     public void Grant_NonMana_Fight_RehomesFightToBearerAndChosenTarget()
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
-        var bus = new Majik.Core.Events.EventBus();
-        var effects = new Majik.Core.Effects.ContinuousEffectsService(bus);
-        var zones = new Majik.Core.Services.ZoneService(bus);
+        var alice = _game.Alice;
+        var bob = _game.Bob;
+        var bus = _game.Services.EventBus;
+        var effects = _game.Services.Effects;
+        var zones = _game.Services.Zones;
 
         // Imprinted creature whose only ability fights another creature:
         // "{2}{G}, {T}: This creature fights target creature." (a self-source
@@ -2572,23 +2440,20 @@ public class AgathasSoulCauldronTests
         // damage), never the exiled card; only an open "target creature" filter is
         // reconstructed (CR 701.12 / 613.1f).
         var fighter = new Creature("Fighter Stub", "2G", 3, 3);
-        fighter.SetOwner(alice);
-        alice.Zones.Graveyard.AddCard(fighter);
-        fighter.SetZone(ZoneType.Graveyard);
+        _game.Place(alice, fighter, ZoneType.Graveyard);
 
         // SeatedBearer is a base-2/2 Counter Bear with a +1/+1 counter ⇒ 3/3.
         var bearer = SeatedBearer(alice, effects, zones);
 
         // An opposing creature for the bearer to fight.
         var enemy = new Creature("Enemy Bear", "1G", 2, 2);
-        enemy.SetOwner(bob);
         enemy.ChangeController(bob);
-        bob.Zones.Library.AddCard(enemy);
+        _game.Place(bob, enemy, ZoneType.Library);
         zones.MoveCard(enemy, ZoneType.Library, ZoneType.Battlefield, bob);
 
         var cauldron = GrantingCauldron(alice, effects, bus,
             OracleStub(("Fighter Stub", "{2}{G}, {T}: This creature fights target creature.")));
-        alice.Zones.Library.AddCard(cauldron);
+        _game.Place(alice, cauldron, ZoneType.Library);
         zones.MoveCard(cauldron, ZoneType.Library, ZoneType.Battlefield, alice);
 
         Resolve(TapAbility(cauldron), fighter);
@@ -2623,11 +2488,11 @@ public class AgathasSoulCauldronTests
     [Fact]
     public void Grant_NonMana_TapTarget_RehomesTapToBearerAndChosenCreature()
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
-        var bus = new Majik.Core.Events.EventBus();
-        var effects = new Majik.Core.Effects.ContinuousEffectsService(bus);
-        var zones = new Majik.Core.Services.ZoneService(bus);
+        var alice = _game.Alice;
+        var bob = _game.Bob;
+        var bus = _game.Services.EventBus;
+        var effects = _game.Services.Effects;
+        var zones = _game.Services.Zones;
 
         // Imprinted creature whose only ability taps another creature:
         // "{W}, {T}: Tap target creature." (Master Decoy / Goldmeadow Harrier).
@@ -2637,23 +2502,20 @@ public class AgathasSoulCauldronTests
         // "this creature" / source reference at all, so re-homing is a clean
         // controller-scoped tap of a chosen permanent.
         var tapper = new Creature("Decoy Stub", "1W", 1, 2);
-        tapper.SetOwner(alice);
-        alice.Zones.Graveyard.AddCard(tapper);
-        tapper.SetZone(ZoneType.Graveyard);
+        _game.Place(alice, tapper, ZoneType.Graveyard);
 
         var bearer = SeatedBearer(alice, effects, zones);
 
         // An opposing UNTAPPED creature for the bearer to tap.
         var enemy = new Creature("Enemy Bear", "1G", 2, 2);
-        enemy.SetOwner(bob);
         enemy.ChangeController(bob);
-        bob.Zones.Library.AddCard(enemy);
+        _game.Place(bob, enemy, ZoneType.Library);
         zones.MoveCard(enemy, ZoneType.Library, ZoneType.Battlefield, bob);
         enemy.IsTapped.Should().BeFalse("the chosen creature starts untapped");
 
         var cauldron = GrantingCauldron(alice, effects, bus,
             OracleStub(("Decoy Stub", "{W}, {T}: Tap target creature.")));
-        alice.Zones.Library.AddCard(cauldron);
+        _game.Place(alice, cauldron, ZoneType.Library);
         zones.MoveCard(cauldron, ZoneType.Library, ZoneType.Battlefield, alice);
 
         Resolve(TapAbility(cauldron), tapper);
@@ -2687,11 +2549,11 @@ public class AgathasSoulCauldronTests
     [Fact]
     public void Grant_NonMana_ReturnToHandTarget_RehomesBounceToBearerAndChosensOwner()
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
-        var bus = new Majik.Core.Events.EventBus();
-        var effects = new Majik.Core.Effects.ContinuousEffectsService(bus);
-        var zones = new Majik.Core.Services.ZoneService(bus);
+        var alice = _game.Alice;
+        var bob = _game.Bob;
+        var bus = _game.Services.EventBus;
+        var effects = _game.Services.Effects;
+        var zones = _game.Services.Zones;
 
         // Imprinted creature whose only ability bounces a chosen permanent:
         // "{U}{U}{U}, {T}: Return target permanent to its owner's hand." (Temporal
@@ -2702,25 +2564,22 @@ public class AgathasSoulCauldronTests
         // reference, and bounces to the TARGET's owner, not the bearer's
         // controller).
         var adept = new Creature("Adept Stub", "1UU", 1, 1);
-        adept.SetOwner(alice);
-        alice.Zones.Graveyard.AddCard(adept);
-        adept.SetZone(ZoneType.Graveyard);
+        _game.Place(alice, adept, ZoneType.Graveyard);
 
         var bearer = SeatedBearer(alice, effects, zones);
 
         // An opposing creature for the bearer to bounce — owned by Bob, so it must
         // return to BOB's hand, not Alice's (the bearer's controller).
         var enemy = new Creature("Enemy Bear", "1G", 2, 2);
-        enemy.SetOwner(bob);
         enemy.ChangeController(bob);
-        bob.Zones.Library.AddCard(enemy);
+        _game.Place(bob, enemy, ZoneType.Library);
         zones.MoveCard(enemy, ZoneType.Library, ZoneType.Battlefield, bob);
         enemy.Zone.Should().Be(ZoneType.Battlefield, "the chosen target starts on the battlefield");
 
         var cauldron = GrantingCauldron(alice, effects, bus,
             OracleStub(("Adept Stub",
                 "{U}{U}{U}, {T}: Return target permanent to its owner's hand.")));
-        alice.Zones.Library.AddCard(cauldron);
+        _game.Place(alice, cauldron, ZoneType.Library);
         zones.MoveCard(cauldron, ZoneType.Library, ZoneType.Battlefield, alice);
 
         Resolve(TapAbility(cauldron), adept);
@@ -2758,11 +2617,11 @@ public class AgathasSoulCauldronTests
     [Fact]
     public void Grant_NonMana_ReturnFromGraveyardToHand_RehomesGyScopeToBearersController()
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
-        var bus = new Majik.Core.Events.EventBus();
-        var effects = new Majik.Core.Effects.ContinuousEffectsService(bus);
-        var zones = new Majik.Core.Services.ZoneService(bus);
+        var alice = _game.Alice;
+        var bob = _game.Bob;
+        var bus = _game.Services.EventBus;
+        var effects = _game.Services.Effects;
+        var zones = _game.Services.Zones;
 
         // Imprinted creature whose only ability returns a card from the
         // controller's OWN graveyard to hand:
@@ -2774,30 +2633,24 @@ public class AgathasSoulCauldronTests
         // card's graveyard, and the chosen card returns to that controller's hand
         // via Fx.ReturnFromGraveyardToHand (CR 701.20).
         var shaman = new Creature("Dowser Stub", "4G", 3, 4);
-        shaman.SetOwner(alice);
-        alice.Zones.Graveyard.AddCard(shaman);
-        shaman.SetZone(ZoneType.Graveyard);
+        _game.Place(alice, shaman, ZoneType.Graveyard);
 
         var bearer = SeatedBearer(alice, effects, zones);
 
         // A matching enchantment card in ALICE's (the bearer's controller's)
         // graveyard — the only sound recursion target.
         var aura = new Enchantment("Spirit Loop", "1W");
-        aura.SetOwner(alice);
-        alice.Zones.Graveyard.AddCard(aura);
-        aura.SetZone(ZoneType.Graveyard);
+        _game.Place(alice, aura, ZoneType.Graveyard);
 
         // A matching enchantment in BOB's graveyard — must NOT be a candidate,
         // because "your graveyard" scopes to the ability's controller (Alice).
         var enemyAura = new Enchantment("Enemy Loop", "1B");
-        enemyAura.SetOwner(bob);
-        bob.Zones.Graveyard.AddCard(enemyAura);
-        enemyAura.SetZone(ZoneType.Graveyard);
+        _game.Place(bob, enemyAura, ZoneType.Graveyard);
 
         var cauldron = GrantingCauldron(alice, effects, bus,
             OracleStub(("Dowser Stub",
                 "{2}{G}, {T}: Return target enchantment card from your graveyard to your hand.")));
-        alice.Zones.Library.AddCard(cauldron);
+        _game.Place(alice, cauldron, ZoneType.Library);
         zones.MoveCard(cauldron, ZoneType.Library, ZoneType.Battlefield, alice);
 
         Resolve(TapAbility(cauldron), shaman);
@@ -2826,7 +2679,7 @@ public class AgathasSoulCauldronTests
             activePlayer: alice,
             turnNumber: 1,
             currentPhase: null,
-            stack: new Majik.Core.Stack.Stack());
+            stack: _game.Services.Stack);
         var candidates = req.CandidateGatherer!(ctx);
         candidates.Should().Contain(aura,
             "the matching enchantment in the BEARER's controller's graveyard is a candidate");
@@ -2852,10 +2705,10 @@ public class AgathasSoulCauldronTests
     [Fact]
     public void Grant_NonMana_UnparseableBespokeAbility_GrantsNothing()
     {
-        var alice = new Player("Alice", 20);
-        var bus = new Majik.Core.Events.EventBus();
-        var effects = new Majik.Core.Effects.ContinuousEffectsService(bus);
-        var zones = new Majik.Core.Services.ZoneService(bus);
+        var alice = _game.Alice;
+        var bus = _game.Services.EventBus;
+        var effects = _game.Services.Effects;
+        var zones = _game.Services.Zones;
 
         // A creature whose only ability is a bespoke, NON-reconstructable one:
         // a tutor whose TYPED sub-filter ("Goblin card") is not a plain
@@ -2865,9 +2718,7 @@ public class AgathasSoulCauldronTests
         // "Activate only" rider on a pump (must be skipped too — sound, not
         // broken) and an unmodellable-cost ({E}{E}) pinger.
         var bespoke = new Creature("Bespoke Stub", "2GG", 3, 3);
-        bespoke.SetOwner(alice);
-        alice.Zones.Graveyard.AddCard(bespoke);
-        bespoke.SetZone(ZoneType.Graveyard);
+        _game.Place(alice, bespoke, ZoneType.Graveyard);
 
         var bearer = SeatedBearer(alice, effects, zones);
 
@@ -2877,7 +2728,7 @@ public class AgathasSoulCauldronTests
                 + "the battlefield, then shuffle.\n"
                 + "{G}: This creature gets +2/+2 until end of turn. Activate only as a sorcery.\n"
                 + "{E}{E}: This creature deals 2 damage to any target.")));
-        alice.Zones.Library.AddCard(cauldron);
+        _game.Place(alice, cauldron, ZoneType.Library);
         zones.MoveCard(cauldron, ZoneType.Library, ZoneType.Battlefield, alice);
 
         Resolve(TapAbility(cauldron), bespoke);
@@ -2898,60 +2749,55 @@ public class AgathasSoulCauldronTests
     [Fact]
     public void Imprint_LinksExiledCreatureToThatCauldronInstance()
     {
-        var alice = new Player("Alice", 20);
-        var bus = new Majik.Core.Events.EventBus();
-        var effects = new Majik.Core.Effects.ContinuousEffectsService(bus);
-        var zones = new Majik.Core.Services.ZoneService(bus);
+        var alice = _game.Alice;
+        var bus = _game.Services.EventBus;
+        var effects = _game.Services.Effects;
+        var zones = _game.Services.Zones;
 
         var manaDork = new Creature("Llanowar Stub", "G", 1, 1);
-        manaDork.SetOwner(alice);
-        alice.Zones.Graveyard.AddCard(manaDork);
-        manaDork.SetZone(ZoneType.Graveyard);
+        _game.Place(alice, manaDork, ZoneType.Graveyard);
 
         var cauldron = GrantingCauldron(alice, effects, bus,
             OracleStub(("Llanowar Stub", "{T}: Add {G}.")));
-        alice.Zones.Library.AddCard(cauldron);
+        _game.Place(alice, cauldron, ZoneType.Library);
         zones.MoveCard(cauldron, ZoneType.Library, ZoneType.Battlefield, alice);
 
-        manaDork.ExiledWith.Should().BeNull("not yet exiled with anything");
+        cauldron.CardsExiledWithThis.Should().BeEmpty("nothing is exiled with it yet");
 
         Resolve(TapAbility(cauldron), manaDork);
 
-        manaDork.ExiledWith.Should().Be(cauldron.InstanceId,
-            "the imprinted creature is linked to THIS Cauldron instance so a client " +
-            "renders it under it (CR 702.49)");
+        cauldron.CardsExiledWithThis.Should().Contain(manaDork,
+            "the imprinted creature is exiled with THIS Cauldron (CR 607.2a)");
         cauldron.ImprintedCards.Should().Contain(manaDork);
     }
 
     [Fact]
     public void CauldronLeavesBattlefield_ImprintsDetach_StayInExileWithNullLink()
     {
-        var alice = new Player("Alice", 20);
-        var bus = new Majik.Core.Events.EventBus();
-        var effects = new Majik.Core.Effects.ContinuousEffectsService(bus);
-        var zones = new Majik.Core.Services.ZoneService(bus);
+        var alice = _game.Alice;
+        var bus = _game.Services.EventBus;
+        var effects = _game.Services.Effects;
+        var zones = _game.Services.Zones;
 
         var manaDork = new Creature("Llanowar Stub", "G", 1, 1);
-        manaDork.SetOwner(alice);
-        alice.Zones.Graveyard.AddCard(manaDork);
-        manaDork.SetZone(ZoneType.Graveyard);
+        _game.Place(alice, manaDork, ZoneType.Graveyard);
 
         // A bearer with a +1/+1 counter so the grant is observably active.
         var bearer = new Creature("Counter Bear", "1G", 2, 2);
         bearer.SetOwner(alice);
         bearer.ChangeController(alice);
         bearer.Counters.Add(CounterType.PlusOnePlusOne, 1);
-        alice.Zones.Library.AddCard(bearer);
+        _game.Place(alice, bearer, ZoneType.Library);
         zones.MoveCard(bearer, ZoneType.Library, ZoneType.Battlefield, alice);
 
         var cauldron = GrantingCauldron(alice, effects, bus,
             OracleStub(("Llanowar Stub", "{T}: Add {G}.")));
-        alice.Zones.Library.AddCard(cauldron);
+        _game.Place(alice, cauldron, ZoneType.Library);
         zones.MoveCard(cauldron, ZoneType.Library, ZoneType.Battlefield, alice);
         Resolve(TapAbility(cauldron), manaDork);
 
         // Sanity: linked + granted while the Cauldron is on the battlefield.
-        manaDork.ExiledWith.Should().Be(cauldron.InstanceId);
+        cauldron.CardsExiledWithThis.Should().Contain(manaDork);
         manaDork.Zone.Should().Be(ZoneType.Exile);
         bearer.Abilities.OfType<IManaAbility>().Where(ProducesGreen).Should().NotBeEmpty();
 
@@ -2963,9 +2809,9 @@ public class AgathasSoulCauldronTests
         manaDork.Zone.Should().Be(ZoneType.Exile,
             "the imprinted card stays in exile when the Cauldron leaves — it does not return");
         alice.Zones.Exile.GetCards().Should().Contain(manaDork);
-        // …but it is now PLAIN exile — the link is cleared.
-        manaDork.ExiledWith.Should().BeNull(
-            "the imprint back-link detaches when the Cauldron leaves the battlefield (CR 702.49)");
+        // …but it is now PLAIN exile — the Cauldron that left is a new object.
+        cauldron.CardsExiledWithThis.Should().BeEmpty(
+            "the link was the departed object's (CR 400.7, 607.2a)");
         // …and the Cauldron's own imprint list is cleared.
         cauldron.ImprintedCards.Should().BeEmpty("the Cauldron's imprint state is reset on leave");
         // …and the grant is gone.
@@ -2976,27 +2822,25 @@ public class AgathasSoulCauldronTests
     [Fact]
     public void SecondCauldron_DoesNotGrantAbilitiesFromAPriorCauldronsExiles()
     {
-        var alice = new Player("Alice", 20);
-        var bus = new Majik.Core.Events.EventBus();
-        var effects = new Majik.Core.Effects.ContinuousEffectsService(bus);
-        var zones = new Majik.Core.Services.ZoneService(bus);
+        var alice = _game.Alice;
+        var bus = _game.Services.EventBus;
+        var effects = _game.Services.Effects;
+        var zones = _game.Services.Zones;
         var oracle = OracleStub(("Llanowar Stub", "{T}: Add {G}."));
 
         var manaDork = new Creature("Llanowar Stub", "G", 1, 1);
-        manaDork.SetOwner(alice);
-        alice.Zones.Graveyard.AddCard(manaDork);
-        manaDork.SetZone(ZoneType.Graveyard);
+        _game.Place(alice, manaDork, ZoneType.Graveyard);
 
         var bearer = new Creature("Counter Bear", "1G", 2, 2);
         bearer.SetOwner(alice);
         bearer.ChangeController(alice);
         bearer.Counters.Add(CounterType.PlusOnePlusOne, 1);
-        alice.Zones.Library.AddCard(bearer);
+        _game.Place(alice, bearer, ZoneType.Library);
         zones.MoveCard(bearer, ZoneType.Library, ZoneType.Battlefield, alice);
 
         // First Cauldron: imprint the dork, then leave the battlefield.
         var first = GrantingCauldron(alice, effects, bus, oracle);
-        alice.Zones.Library.AddCard(first);
+        _game.Place(alice, first, ZoneType.Library);
         zones.MoveCard(first, ZoneType.Library, ZoneType.Battlefield, alice);
         Resolve(TapAbility(first), manaDork);
         bearer.Abilities.OfType<IManaAbility>().Where(ProducesGreen).Should().NotBeEmpty(
@@ -3004,18 +2848,18 @@ public class AgathasSoulCauldronTests
 
         zones.MoveCard(first, ZoneType.Battlefield, ZoneType.Graveyard, alice);
         effects.Prune();
-        manaDork.ExiledWith.Should().BeNull("detached when the first Cauldron left");
+        first.CardsExiledWithThis.Should().BeEmpty("the first Cauldron left (CR 400.7)");
 
         // A NEW Cauldron enters — a different instance with its own empty imprint
         // list. It must NOT grant the dork's ability (the dork was exiled with
         // the FIRST Cauldron, not this one).
         var second = GrantingCauldron(alice, effects, bus, oracle);
-        alice.Zones.Library.AddCard(second);
+        _game.Place(alice, second, ZoneType.Library);
         zones.MoveCard(second, ZoneType.Library, ZoneType.Battlefield, alice);
 
         second.ImprintedCards.Should().BeEmpty(
             "a fresh Cauldron has its own empty imprint list");
-        manaDork.ExiledWith.Should().NotBe(second.InstanceId,
+        second.CardsExiledWithThis.Should().NotContain(manaDork,
             "the dork is not linked to the new Cauldron");
         bearer.Abilities.OfType<IManaAbility>().Where(ProducesGreen).Should().BeEmpty(
             "a new Cauldron does NOT grant abilities from a previous Cauldron's exiles");
@@ -3051,15 +2895,14 @@ public class AgathasSoulCauldronTests
     [Fact]
     public async Task Grant_RebindsRealActivatedAbility_OfDataDrivenImprint_ToBearer()
     {
-        var alice = new Player("Alice", 20);
-        var bus = new Majik.Core.Events.EventBus();
-        var effects = new Majik.Core.Effects.ContinuousEffectsService(bus);
-        var zones = new Majik.Core.Services.ZoneService(bus);
+        var alice = _game.Alice;
+        var bus = _game.Services.EventBus;
+        var effects = _game.Services.Effects;
+        var zones = _game.Services.Zones;
 
         // A REAL data-driven creature (carries an actual RebindSafe ability).
         var firebreather = DataDrivenFirebreather(alice);
-        alice.Zones.Graveyard.AddCard(firebreather);
-        firebreather.SetZone(ZoneType.Graveyard);
+        _game.Place(alice, firebreather, ZoneType.Graveyard);
         // It has a real activated ability sourced on ITSELF before the grant.
         firebreather.Abilities.OfType<ActivatedAbility>()
             .Single(a => a is not IManaAbility).RebindSafe.Should().BeTrue();
@@ -3068,7 +2911,7 @@ public class AgathasSoulCauldronTests
 
         // No oracle lookup needed — the grant uses the REAL ability, not text.
         var cauldron = GrantingCauldron(alice, effects, bus, OracleStub());
-        alice.Zones.Library.AddCard(cauldron);
+        _game.Place(alice, cauldron, ZoneType.Library);
         zones.MoveCard(cauldron, ZoneType.Library, ZoneType.Battlefield, alice);
 
         Resolve(TapAbility(cauldron), firebreather);
@@ -3106,18 +2949,17 @@ public class AgathasSoulCauldronTests
     [Fact]
     public void Grant_RebindsMotherOfRunes_GathererReadsBearerControllersBoard()
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
-        var bus = new Majik.Core.Events.EventBus();
-        var effects = new Majik.Core.Effects.ContinuousEffectsService(bus);
-        var zones = new Majik.Core.Services.ZoneService(bus);
+        var alice = _game.Alice;
+        var bob = _game.Bob;
+        var bus = _game.Services.EventBus;
+        var effects = _game.Services.Effects;
+        var zones = _game.Services.Zones;
 
         // Mother of Runes is OWNED BY BOB (the opponent) and sits in his
         // graveyard for the Cauldron to imprint. Its "you control"-scoped
         // ability is RebindSafe, so it flows through the PRIMARY RebindTo path.
         var mother = MotherOfRunesFactory.Create(bob);
-        bob.Zones.Graveyard.AddCard(mother);
-        mother.SetZone(ZoneType.Graveyard);
+        _game.Place(bob, mother, ZoneType.Graveyard);
         mother.Abilities.OfType<ActivatedAbility>()
             .Single(a => a is not IManaAbility).RebindSafe.Should().BeTrue();
 
@@ -3126,16 +2968,14 @@ public class AgathasSoulCauldronTests
         var bearer = SeatedBearer(alice, effects, zones);
 
         var aliceAlly = new Creature("Alice Ally", "1G", 2, 2);
-        alice.Zones.Battlefield.AddCard(aliceAlly);
-        aliceAlly.SetZone(ZoneType.Battlefield);
+        _game.Place(alice, aliceAlly);
 
         var bobAlly = new Creature("Bob Ally", "1G", 2, 2);
-        bob.Zones.Battlefield.AddCard(bobAlly);
-        bobAlly.SetZone(ZoneType.Battlefield);
+        _game.Place(bob, bobAlly);
 
         // Alice owns + controls the Cauldron; it imprints Bob's Mother of Runes.
         var cauldron = GrantingCauldron(alice, effects, bus, OracleStub());
-        alice.Zones.Library.AddCard(cauldron);
+        _game.Place(alice, cauldron, ZoneType.Library);
         zones.MoveCard(cauldron, ZoneType.Library, ZoneType.Battlefield, alice);
 
         Resolve(TapAbility(cauldron), mother);
@@ -3180,19 +3020,18 @@ public class AgathasSoulCauldronTests
     [Fact]
     public void Grant_RebindsGiverOfRunes_GathererReadsBearerControllersBoard()
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
-        var bus = new Majik.Core.Events.EventBus();
-        var effects = new Majik.Core.Effects.ContinuousEffectsService(bus);
-        var zones = new Majik.Core.Services.ZoneService(bus);
+        var alice = _game.Alice;
+        var bob = _game.Bob;
+        var bus = _game.Services.EventBus;
+        var effects = _game.Services.Effects;
+        var zones = _game.Services.Zones;
 
         // Giver of Runes is OWNED BY BOB (the opponent) and sits in his
         // graveyard for the Cauldron to imprint. Its "another creature you
         // control"-scoped ability is RebindSafe, so it flows through the
         // PRIMARY RebindTo path.
-        var giver = GiverOfRunesFactory.Create(bob);
-        bob.Zones.Graveyard.AddCard(giver);
-        giver.SetZone(ZoneType.Graveyard);
+        var giver = (Creature)_game.Game.CreateCard(bob, "Giver of Runes");
+        _game.Place(bob, giver, ZoneType.Graveyard);
         giver.Abilities.OfType<ActivatedAbility>()
             .Single(a => a is not IManaAbility).RebindSafe.Should().BeTrue(
                 "the migrated Giver of Runes grant reads ResolutionContext.ChosenTargets/Controller and is RebindSafe");
@@ -3202,16 +3041,14 @@ public class AgathasSoulCauldronTests
         var bearer = SeatedBearer(alice, effects, zones);
 
         var aliceAlly = new Creature("Alice Ally", "1G", 2, 2);
-        alice.Zones.Battlefield.AddCard(aliceAlly);
-        aliceAlly.SetZone(ZoneType.Battlefield);
+        _game.Place(alice, aliceAlly);
 
         var bobAlly = new Creature("Bob Ally", "1G", 2, 2);
-        bob.Zones.Battlefield.AddCard(bobAlly);
-        bobAlly.SetZone(ZoneType.Battlefield);
+        _game.Place(bob, bobAlly);
 
         // Alice owns + controls the Cauldron; it imprints Bob's Giver of Runes.
         var cauldron = GrantingCauldron(alice, effects, bus, OracleStub());
-        alice.Zones.Library.AddCard(cauldron);
+        _game.Place(alice, cauldron, ZoneType.Library);
         zones.MoveCard(cauldron, ZoneType.Library, ZoneType.Battlefield, alice);
 
         Resolve(TapAbility(cauldron), giver);
@@ -3247,30 +3084,28 @@ public class AgathasSoulCauldronTests
     [Fact]
     public async Task Grant_RebindsGiverOfRunes_ProtectionGrantToChosenAllyOfBearerController()
     {
-        var alice = new Player("Alice", 20);
-        var bus = new Majik.Core.Events.EventBus();
-        var effects = new Majik.Core.Effects.ContinuousEffectsService(bus);
-        var zones = new Majik.Core.Services.ZoneService(bus);
+        var alice = _game.Alice;
+        var bus = _game.Services.EventBus;
+        var effects = _game.Services.Effects;
+        var zones = _game.Services.Zones;
 
-        var giver = GiverOfRunesFactory.Create(alice);
+        var giver = (Creature)_game.Game.CreateCard(alice, "Giver of Runes");
         giver.Abilities.OfType<ActivatedAbility>()
             .Single(a => a is not IManaAbility).RebindSafe.Should().BeTrue();
-        alice.Zones.Graveyard.AddCard(giver);
-        giver.SetZone(ZoneType.Graveyard);
+        _game.Place(alice, giver, ZoneType.Graveyard);
 
         var bearer = SeatedBearer(alice, effects, zones);
 
         // A second Alice creature is the chosen target ("another" — not the
         // bearer/source). Wire its ActiveEffects so the grant registers.
         var ally = new Creature("Alice Ally", "1G", 2, 2);
-        ally.SetOwner(alice);
         ally.ChangeController(alice);
-        alice.Zones.Library.AddCard(ally);
+        _game.Place(alice, ally, ZoneType.Library);
         zones.MoveCard(ally, ZoneType.Library, ZoneType.Battlefield, alice);
         ally.ActiveEffects = effects;
 
         var cauldron = GrantingCauldron(alice, effects, bus, OracleStub());
-        alice.Zones.Library.AddCard(cauldron);
+        _game.Place(alice, cauldron, ZoneType.Library);
         zones.MoveCard(cauldron, ZoneType.Library, ZoneType.Battlefield, alice);
 
         Resolve(TapAbility(cauldron), giver);
@@ -3314,26 +3149,25 @@ public class AgathasSoulCauldronTests
     [Fact]
     public async Task Grant_RebindsBespokeFactoryCreature_LotlethTroll_ToBearer()
     {
-        var alice = new Player("Alice", 20);
-        var bus = new Majik.Core.Events.EventBus();
-        var effects = new Majik.Core.Effects.ContinuousEffectsService(bus);
-        var zones = new Majik.Core.Services.ZoneService(bus);
+        var alice = _game.Alice;
+        var bus = _game.Services.EventBus;
+        var effects = _game.Services.Effects;
+        var zones = _game.Services.Zones;
 
         // A REAL bespoke [CardName]-factory creature in the graveyard. Its two
         // activated abilities (discard-pump + {B} regenerate) are now RebindSafe.
-        var troll = LotlethTrollFactory.Create(alice);
+        var troll = (Creature)_game.Game.CreateCard(alice, "Lotleth Troll");
         troll.Abilities.OfType<ActivatedAbility>()
             .Where(a => a is not IManaAbility)
             .Should().OnlyContain(a => a.RebindSafe,
                 "the migrated Lotleth Troll abilities read ResolutionContext.Source and are RebindSafe");
-        alice.Zones.Graveyard.AddCard(troll);
-        troll.SetZone(ZoneType.Graveyard);
+        _game.Place(alice, troll, ZoneType.Graveyard);
 
         var bearer = SeatedBearer(alice, effects, zones);
 
         // No oracle lookup needed — the grant uses the REAL abilities, not text.
         var cauldron = GrantingCauldron(alice, effects, bus, OracleStub());
-        alice.Zones.Library.AddCard(cauldron);
+        _game.Place(alice, cauldron, ZoneType.Library);
         zones.MoveCard(cauldron, ZoneType.Library, ZoneType.Battlefield, alice);
 
         Resolve(TapAbility(cauldron), troll);
@@ -3386,26 +3220,25 @@ public class AgathasSoulCauldronTests
     [Fact]
     public async Task Grant_RebindsBespokeFactoryCreature_PriestOfFellRites_ToBearer()
     {
-        var alice = new Player("Alice", 20);
-        var bus = new Majik.Core.Events.EventBus();
-        var effects = new Majik.Core.Effects.ContinuousEffectsService(bus);
-        var zones = new Majik.Core.Services.ZoneService(bus);
+        var alice = _game.Alice;
+        var bus = _game.Services.EventBus;
+        var effects = _game.Services.Effects;
+        var zones = _game.Services.Zones;
 
         // A REAL bespoke [CardName]-factory creature in the graveyard. Its
         // reanimation activated ability is now RebindSafe.
-        var priest = PriestOfFellRitesFactory.Create(alice);
+        var priest = (Creature)_game.Game.CreateCard(alice, "Priest of Fell Rites");
         priest.Abilities.OfType<ActivatedAbility>()
             .Single(a => a.Costs.OfType<Majik.Core.Costs.AdditionalCost>()
                 .Any(c => c.CostType == Majik.Core.Costs.AdditionalCostType.Sacrifice))
             .RebindSafe.Should().BeTrue(
                 "the migrated Priest reanimation reads ResolutionContext.Source and is RebindSafe");
-        alice.Zones.Graveyard.AddCard(priest);
-        priest.SetZone(ZoneType.Graveyard);
+        _game.Place(alice, priest, ZoneType.Graveyard);
 
         var bearer = SeatedBearer(alice, effects, zones);
 
         var cauldron = GrantingCauldron(alice, effects, bus, OracleStub());
-        alice.Zones.Library.AddCard(cauldron);
+        _game.Place(alice, cauldron, ZoneType.Library);
         zones.MoveCard(cauldron, ZoneType.Library, ZoneType.Battlefield, alice);
 
         Resolve(TapAbility(cauldron), priest);
@@ -3428,9 +3261,7 @@ public class AgathasSoulCauldronTests
         // the re-homed ability resolves (ResolutionContext.Source = bearer →
         // controller = bearer's controller).
         var zombie = new Creature("Walking Corpse", "1B", 2, 2);
-        zombie.SetOwner(alice);
-        alice.Zones.Graveyard.AddCard(zombie);
-        zombie.SetZone(ZoneType.Graveyard);
+        _game.Place(alice, zombie, ZoneType.Graveyard);
 
         reanimate.SetChosenTargets(new IReadOnlyList<object>[] { new object[] { zombie } });
         await reanimate.ResolveAsync(agent: null, game: null);
@@ -3455,17 +3286,16 @@ public class AgathasSoulCauldronTests
     [Fact]
     public async Task Grant_RebindsSteelHellkiteSweep_ToBearer_UsesBearersCombatDamageLinkage()
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
-        var bus = new Majik.Core.Events.EventBus();
-        var effects = new Majik.Core.Effects.ContinuousEffectsService(bus);
-        var zones = new Majik.Core.Services.ZoneService(bus);
+        var alice = _game.Alice;
+        var bob = _game.Bob;
+        var bus = _game.Services.EventBus;
+        var effects = _game.Services.Effects;
+        var zones = _game.Services.Zones;
 
         // A REAL Steel Hellkite in the graveyard, built with the LIVE bus so its
         // per-source combat-victim tracker sees the bearer's combat damage too.
-        var hellkite = SteelHellkiteFactory.Create(alice, xValueProvider: null, eventBus: bus);
-        alice.Zones.Graveyard.AddCard(hellkite);
-        hellkite.SetZone(ZoneType.Graveyard);
+        var hellkite = (Creature)_game.Game.CreateCard(alice, "Steel Hellkite");
+        _game.Place(alice, hellkite, ZoneType.Graveyard);
 
         // Its {X} sweep is RebindSafe (reads source + X + victims off the ctx).
         hellkite.Abilities.OfType<ActivatedAbility>()
@@ -3476,7 +3306,7 @@ public class AgathasSoulCauldronTests
         var bearer = SeatedBearer(alice, effects, zones);
 
         var cauldron = GrantingCauldron(alice, effects, bus, OracleStub());
-        alice.Zones.Library.AddCard(cauldron);
+        _game.Place(alice, cauldron, ZoneType.Library);
         zones.MoveCard(cauldron, ZoneType.Library, ZoneType.Battlefield, alice);
 
         // Imprint Steel Hellkite — the bearer gains its real {X} sweep, re-homed.
@@ -3490,10 +3320,7 @@ public class AgathasSoulCauldronTests
         // Bob controls an mv-2 nonland permanent. The BEARER (not the exiled
         // Steel Hellkite) deals combat damage to Bob this turn.
         var bobBear = new Creature("Grizzly Bears", "1G", 2, 2);
-        bobBear.SetOwner(bob);
-        bobBear.SetController(bob);
-        bobBear.SetZone(ZoneType.Battlefield);
-        bob.Zones.Battlefield.AddCard(bobBear);
+        _game.Place(bob, bobBear);
 
         bus.Publish(new Majik.Core.Domain.DomainEvents.CombatDamageDealtEvent(
             bearer, bob, amount: 3));
@@ -3508,7 +3335,7 @@ public class AgathasSoulCauldronTests
             activePlayer: alice,
             turnNumber: 1,
             currentPhase: null,
-            stack: new Majik.Core.Stack.Stack(bus));
+            stack: _game.Services.Stack);
         await sweep.ResolveAsync(agent: null, game: game);
 
         bob.Zones.Graveyard.GetCards().Should().Contain(bobBear,
@@ -3521,19 +3348,18 @@ public class AgathasSoulCauldronTests
         // Negative half: combat damage dealt by the EXILED Steel Hellkite (e.g.
         // a stale linkage from before imprint) must NOT drive the BEARER's
         // re-homed sweep. The bearer dealt no combat damage, so nothing dies.
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
-        var bus = new Majik.Core.Events.EventBus();
-        var effects = new Majik.Core.Effects.ContinuousEffectsService(bus);
-        var zones = new Majik.Core.Services.ZoneService(bus);
+        var alice = _game.Alice;
+        var bob = _game.Bob;
+        var bus = _game.Services.EventBus;
+        var effects = _game.Services.Effects;
+        var zones = _game.Services.Zones;
 
-        var hellkite = SteelHellkiteFactory.Create(alice, xValueProvider: null, eventBus: bus);
-        alice.Zones.Graveyard.AddCard(hellkite);
-        hellkite.SetZone(ZoneType.Graveyard);
+        var hellkite = (Creature)_game.Game.CreateCard(alice, "Steel Hellkite");
+        _game.Place(alice, hellkite, ZoneType.Graveyard);
 
         var bearer = SeatedBearer(alice, effects, zones);
         var cauldron = GrantingCauldron(alice, effects, bus, OracleStub());
-        alice.Zones.Library.AddCard(cauldron);
+        _game.Place(alice, cauldron, ZoneType.Library);
         zones.MoveCard(cauldron, ZoneType.Library, ZoneType.Battlefield, alice);
         Resolve(TapAbility(cauldron), hellkite);
 
@@ -3542,10 +3368,7 @@ public class AgathasSoulCauldronTests
                 .Any(m => m.Description == "X"));
 
         var bobBear = new Creature("Grizzly Bears", "1G", 2, 2);
-        bobBear.SetOwner(bob);
-        bobBear.SetController(bob);
-        bobBear.SetZone(ZoneType.Battlefield);
-        bob.Zones.Battlefield.AddCard(bobBear);
+        _game.Place(bob, bobBear);
 
         // The EXILED Steel Hellkite "deals" combat damage (stale linkage) — must
         // populate Steel Hellkite's source slot, NOT the bearer's.
@@ -3559,7 +3382,7 @@ public class AgathasSoulCauldronTests
             activePlayer: alice,
             turnNumber: 1,
             currentPhase: null,
-            stack: new Majik.Core.Stack.Stack(bus));
+            stack: _game.Services.Stack);
         await sweep.ResolveAsync(agent: null, game: game);
 
         bob.Zones.Battlefield.GetCards().Should().Contain(bobBear,
@@ -3577,17 +3400,15 @@ public class AgathasSoulCauldronTests
         // cost-payer; the damage lands on the chosen creature + each OTHER
         // battlefield creature whose EFFECTIVE name matches, read off rc.Game —
         // never the exiled imprinted card.
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
-        var bus = new Majik.Core.Events.EventBus();
-        var effects = new Majik.Core.Effects.ContinuousEffectsService(bus);
-        var zones = new Majik.Core.Services.ZoneService(bus);
+        var alice = _game.Alice;
+        var bob = _game.Bob;
+        var bus = _game.Services.EventBus;
+        var effects = _game.Services.Effects;
+        var zones = _game.Services.Zones;
 
         // Imprinted creature: a 0/3 with Izzet Staticaster's printed line.
         var staticaster = new Creature("Staticaster Stub", "1UR", 0, 3);
-        staticaster.SetOwner(alice);
-        alice.Zones.Graveyard.AddCard(staticaster);
-        staticaster.SetZone(ZoneType.Graveyard);
+        _game.Place(alice, staticaster, ZoneType.Graveyard);
 
         var bearer = SeatedBearer(alice, effects, zones);
 
@@ -3595,7 +3416,7 @@ public class AgathasSoulCauldronTests
             OracleStub(("Staticaster Stub",
                 "{T}: This creature deals 1 damage to target creature and each "
                 + "other creature with the same name as that creature.")));
-        alice.Zones.Library.AddCard(cauldron);
+        _game.Place(alice, cauldron, ZoneType.Library);
         zones.MoveCard(cauldron, ZoneType.Library, ZoneType.Battlefield, alice);
 
         Resolve(TapAbility(cauldron), staticaster);
@@ -3609,10 +3430,7 @@ public class AgathasSoulCauldronTests
         Creature OnBf(string name, Player p)
         {
             var c = new Creature(name, "1G", 2, 2);
-            c.SetOwner(p);
-            c.SetController(p);
-            c.SetZone(ZoneType.Battlefield);
-            p.Zones.Battlefield.AddCard(c);
+            _game.Place(p, c);
             return c;
         }
         var targetBear = OnBf("Grizzly Bears", bob);
@@ -3626,7 +3444,7 @@ public class AgathasSoulCauldronTests
             activePlayer: alice,
             turnNumber: 1,
             currentPhase: null,
-            stack: new Majik.Core.Stack.Stack(bus));
+            stack: _game.Services.Stack);
         await ping.ResolveAsync(agent: null, game: game);
 
         targetBear.Damage.Should().Be(1, "the chosen target takes the ping");
@@ -3650,16 +3468,14 @@ public class AgathasSoulCauldronTests
         // nonlegendary creature the BEARER's controller controls), gains haste,
         // and enters under the BEARER's controller — never the exiled imprinted
         // card.
-        var alice = new Player("Alice", 20);
-        var bus = new Majik.Core.Events.EventBus();
-        var effects = new Majik.Core.Effects.ContinuousEffectsService(bus);
-        var zones = new Majik.Core.Services.ZoneService(bus);
+        var alice = _game.Alice;
+        var bus = _game.Services.EventBus;
+        var effects = _game.Services.Effects;
+        var zones = _game.Services.Zones;
 
         // Imprinted creature: an oracle-only stub with Kiki-Jiki's printed line.
         var kikiStub = new Creature("Kiki Stub", "2RRR", 2, 2);
-        kikiStub.SetOwner(alice);
-        alice.Zones.Graveyard.AddCard(kikiStub);
-        kikiStub.SetZone(ZoneType.Graveyard);
+        _game.Place(alice, kikiStub, ZoneType.Graveyard);
 
         var bearer = SeatedBearer(alice, effects, zones);
 
@@ -3668,7 +3484,7 @@ public class AgathasSoulCauldronTests
                 "{T}: Create a token that's a copy of target nonlegendary creature "
                 + "you control, except it has haste. Sacrifice it at the beginning "
                 + "of the next end step.")));
-        alice.Zones.Library.AddCard(cauldron);
+        _game.Place(alice, cauldron, ZoneType.Library);
         zones.MoveCard(cauldron, ZoneType.Library, ZoneType.Battlefield, alice);
 
         Resolve(TapAbility(cauldron), kikiStub);
@@ -3679,10 +3495,7 @@ public class AgathasSoulCauldronTests
 
         // Another creature the bearer's controller controls — the copy target.
         var original = new Creature("Grizzly Bears", "1G", 2, 2);
-        original.SetOwner(alice);
-        original.SetController(alice);
-        original.SetZone(ZoneType.Battlefield);
-        alice.Zones.Battlefield.AddCard(original);
+        _game.Place(alice, original);
 
         var bfBefore = alice.Zones.Battlefield.GetCards().Count();
 
@@ -3693,7 +3506,7 @@ public class AgathasSoulCauldronTests
             activePlayer: alice,
             turnNumber: 1,
             currentPhase: null,
-            stack: new Majik.Core.Stack.Stack(bus));
+            stack: _game.Services.Stack);
         await copyAbility.ResolveAsync(agent: null, game: game);
 
         var minted = alice.Zones.Battlefield.GetCards()
@@ -3723,22 +3536,16 @@ public class AgathasSoulCauldronTests
         // one-shot end-step sacrifice (CR 603.7 / 701.16) of the spawned token.
         // The next End step fires the delayed trigger and the token is sacrificed
         // to its controller's graveyard.
-        var alice = new Player("Alice", 20);
-        var bus = new Majik.Core.Events.EventBus();
-        var effects = new Majik.Core.Effects.ContinuousEffectsService(bus);
-        var zones = new Majik.Core.Services.ZoneService(bus);
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new Majik.Core.Abilities.TriggerManager(stack, bus);
+        var alice = _game.Alice;
+        var bus = _game.Services.EventBus;
+        var effects = _game.Services.Effects;
+        var zones = _game.Services.Zones;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
 
-        using var triggerScope = Majik.Core.Abilities.TriggerManagerRegistry.PushScope();
-        Majik.Core.Abilities.TriggerManagerRegistry.Set(triggers);
-        using var zoneScope = Majik.Core.Services.ZoneServiceRegistry.PushScope();
-        Majik.Core.Services.ZoneServiceRegistry.Set(alice, zones);
 
         var kikiStub = new Creature("Kiki Stub", "2RRR", 2, 2);
-        kikiStub.SetOwner(alice);
-        alice.Zones.Graveyard.AddCard(kikiStub);
-        kikiStub.SetZone(ZoneType.Graveyard);
+        _game.Place(alice, kikiStub, ZoneType.Graveyard);
 
         var bearer = SeatedBearer(alice, effects, zones);
 
@@ -3747,7 +3554,7 @@ public class AgathasSoulCauldronTests
                 "{T}: Create a token that's a copy of target nonlegendary creature "
                 + "you control, except it has haste. Sacrifice it at the beginning "
                 + "of the next end step.")));
-        alice.Zones.Library.AddCard(cauldron);
+        _game.Place(alice, cauldron, ZoneType.Library);
         zones.MoveCard(cauldron, ZoneType.Library, ZoneType.Battlefield, alice);
 
         Resolve(TapAbility(cauldron), kikiStub);
@@ -3756,10 +3563,7 @@ public class AgathasSoulCauldronTests
             a.TargetRequests.Any(t => t.Description.Contains("nonlegendary creature you control")));
 
         var original = new Creature("Grizzly Bears", "1G", 2, 2);
-        original.SetOwner(alice);
-        original.SetController(alice);
-        original.SetZone(ZoneType.Battlefield);
-        alice.Zones.Battlefield.AddCard(original);
+        _game.Place(alice, original);
 
         copyAbility.SetChosenTargets(new IReadOnlyList<object>[] { new object[] { original } });
         var game = new Majik.Core.Game.GameContext(
@@ -3780,7 +3584,7 @@ public class AgathasSoulCauldronTests
         bus.Publish(new Majik.Core.Events.StepStartedEvent(
             Majik.Core.StateMachine.StepStateType.End, alice));
         triggers.PutPendingTriggersOnStack(alice);
-        var resolver = new Majik.Core.Services.StackResolver(bus, zones);
+        var resolver = _game.Services.Resolver;
         while (!stack.IsEmpty) resolver.ResolveTop(stack);
 
         token.Zone.Should().Be(ZoneType.Graveyard,
@@ -3799,7 +3603,7 @@ public class AgathasSoulCauldronTests
         // (CR 601.2c) is reconstructed into the target request description so the
         // bearer is excluded at resolve.
         var bearer = new Creature("Bearer", "1G", 2, 2);
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         bearer.SetOwner(alice);
         bearer.SetController(alice);
 
@@ -3819,19 +3623,18 @@ public class AgathasSoulCauldronTests
     [Fact]
     public async Task Grant_RebindsRealAbility_ResolvesThroughAbilityPath_AffectingBearer()
     {
-        var alice = new Player("Alice", 20);
-        var bus = new Majik.Core.Events.EventBus();
-        var effects = new Majik.Core.Effects.ContinuousEffectsService(bus);
-        var zones = new Majik.Core.Services.ZoneService(bus);
+        var alice = _game.Alice;
+        var bus = _game.Services.EventBus;
+        var effects = _game.Services.Effects;
+        var zones = _game.Services.Zones;
 
         var firebreather = DataDrivenFirebreather(alice);
-        alice.Zones.Graveyard.AddCard(firebreather);
-        firebreather.SetZone(ZoneType.Graveyard);
+        _game.Place(alice, firebreather, ZoneType.Graveyard);
 
         var bearer = SeatedBearer(alice, effects, zones);
 
         var cauldron = GrantingCauldron(alice, effects, bus, OracleStub());
-        alice.Zones.Library.AddCard(cauldron);
+        _game.Place(alice, cauldron, ZoneType.Library);
         zones.MoveCard(cauldron, ZoneType.Library, ZoneType.Battlefield, alice);
 
         Resolve(TapAbility(cauldron), firebreather);
@@ -3864,17 +3667,17 @@ public class AgathasSoulCauldronTests
     [Fact]
     public async Task Grant_RebindsBespokeFactoryCreature_Skithiryx_RegenerateToBearer()
     {
-        var alice = new Player("Alice", 20);
-        var bus = new Majik.Core.Events.EventBus();
-        var effects = new Majik.Core.Effects.ContinuousEffectsService(bus);
-        var zones = new Majik.Core.Services.ZoneService(bus);
+        var alice = _game.Alice;
+        var bus = _game.Services.EventBus;
+        var effects = _game.Services.Effects;
+        var zones = _game.Services.Zones;
 
         // A REAL bespoke [CardName]-factory creature in the graveyard. Its
         // {cost}: Regenerate <self> activated ability is now RebindSafe (reads
         // ResolutionContext.Source). The oracle text says "Regenerate
         // Skithiryx" (BY NAME) so the oracle-rebuild fallback cannot reconstruct
         // it — the RebindTo of the real ability is the only sound re-home.
-        var skithiryx = SkithiryxTheBlightDragonFactory.Create(alice);
+        var skithiryx = (Creature)_game.Game.CreateCard(alice, "Skithiryx, the Blight Dragon");
         var realAbilities = skithiryx.Abilities.OfType<ActivatedAbility>()
             .Where(a => a is not IManaAbility)
             .ToList();
@@ -3885,8 +3688,7 @@ public class AgathasSoulCauldronTests
         realAbilities.Should().Contain(a => a.Effects.Any(e =>
             e.Description.Contains("regenerate", StringComparison.OrdinalIgnoreCase)),
             "the by-name regenerate ability is the case the oracle-rebuild fallback cannot cover");
-        alice.Zones.Graveyard.AddCard(skithiryx);
-        skithiryx.SetZone(ZoneType.Graveyard);
+        _game.Place(alice, skithiryx, ZoneType.Graveyard);
 
         var bearer = SeatedBearer(alice, effects, zones);
 
@@ -3895,7 +3697,7 @@ public class AgathasSoulCauldronTests
         // grant still depended on the oracle fallback, nothing would be emitted
         // for a by-name regenerate and this test would fail.
         var cauldron = GrantingCauldron(alice, effects, bus, OracleStub());
-        alice.Zones.Library.AddCard(cauldron);
+        _game.Place(alice, cauldron, ZoneType.Library);
         zones.MoveCard(cauldron, ZoneType.Library, ZoneType.Battlefield, alice);
 
         Resolve(TapAbility(cauldron), skithiryx);
@@ -3924,8 +3726,8 @@ public class AgathasSoulCauldronTests
     {
         // Sanity: the migrated effect still shields its OWN source on the normal
         // (un-rebound) resolution path — ResolutionContext.Source = the card.
-        var alice = new Player("Alice", 20);
-        var skithiryx = SkithiryxTheBlightDragonFactory.Create(alice);
+        var alice = _game.Alice;
+        var skithiryx = (Creature)_game.Game.CreateCard(alice, "Skithiryx, the Blight Dragon");
         var regen = skithiryx.Abilities.OfType<ActivatedAbility>()
             .Single(a => a is not IManaAbility && a.Effects.Any(e =>
                 e.Description.Contains("regenerate", StringComparison.OrdinalIgnoreCase)));
@@ -3956,17 +3758,17 @@ public class AgathasSoulCauldronTests
     [Fact]
     public async Task Grant_RebindsBespokeFactoryCreature_Krenko_TokenMakerToBearer()
     {
-        var alice = new Player("Alice", 20);
-        var bus = new Majik.Core.Events.EventBus();
-        var effects = new Majik.Core.Effects.ContinuousEffectsService(bus);
-        var zones = new Majik.Core.Services.ZoneService(bus);
+        var alice = _game.Alice;
+        var bus = _game.Services.EventBus;
+        var effects = _game.Services.Effects;
+        var zones = _game.Services.Zones;
 
         // A REAL bespoke [CardName]-factory creature in the graveyard. Its sole
         // non-mana activated ability (the {T} token-maker) is now RebindSafe
         // (reads ResolutionContext.Source's controller). Token creation is NOT
         // reconstructable from oracle text, so the RebindTo of the real ability
         // is the only sound re-home.
-        var krenko = KrenkoMobBossFactory.Create(alice);
+        var krenko = (Creature)_game.Game.CreateCard(alice, "Krenko, Mob Boss");
         var realAbilities = krenko.Abilities.OfType<ActivatedAbility>()
             .Where(a => a is not IManaAbility)
             .ToList();
@@ -3974,8 +3776,7 @@ public class AgathasSoulCauldronTests
             "Krenko has exactly one non-mana activated ability — the {T} token-maker");
         realAbilities.Should().OnlyContain(a => a.RebindSafe,
             "the migrated Krenko ability reads ResolutionContext.Source and is RebindSafe");
-        alice.Zones.Graveyard.AddCard(krenko);
-        krenko.SetZone(ZoneType.Graveyard);
+        _game.Place(alice, krenko, ZoneType.Graveyard);
 
         var bearer = SeatedBearer(alice, effects, zones);
 
@@ -3985,7 +3786,7 @@ public class AgathasSoulCauldronTests
         // grant still depended on it nothing would be emitted and this test
         // would fail.
         var cauldron = GrantingCauldron(alice, effects, bus, OracleStub());
-        alice.Zones.Library.AddCard(cauldron);
+        _game.Place(alice, cauldron, ZoneType.Library);
         zones.MoveCard(cauldron, ZoneType.Library, ZoneType.Battlefield, alice);
 
         Resolve(TapAbility(cauldron), krenko);
@@ -4010,9 +3811,8 @@ public class AgathasSoulCauldronTests
         var goblinB = new Creature("Goblin B", "R", 1, 1, subtypes: new[] { CardSubtype.Goblin });
         foreach (var g in new[] { goblinA, goblinB })
         {
-            g.SetOwner(alice);
             g.ChangeController(alice);
-            alice.Zones.Library.AddCard(g);
+            _game.Place(alice, g, ZoneType.Library);
             zones.MoveCard(g, ZoneType.Library, ZoneType.Battlefield, alice);
         }
 
@@ -4037,12 +3837,11 @@ public class AgathasSoulCauldronTests
         // Sanity: the migrated effect still reads "Goblins you control" off its
         // OWN source on the normal (un-rebound) resolution path —
         // ResolutionContext.Source = the card.
-        var alice = new Player("Alice", 20);
-        var bus = new Majik.Core.Events.EventBus();
-        var zones = new Majik.Core.Services.ZoneService(bus);
+        var alice = _game.Alice;
+        var zones = _game.Services.Zones;
 
-        var krenko = KrenkoMobBossFactory.Create(alice, zones);
-        alice.Zones.Library.AddCard(krenko);
+        var krenko = (Creature)_game.Game.CreateCard(alice, "Krenko, Mob Boss");
+        _game.Place(alice, krenko, ZoneType.Library);
         zones.MoveCard(krenko, ZoneType.Library, ZoneType.Battlefield, alice);
         krenko.ClearSummoningSickness();
 
@@ -4083,10 +3882,10 @@ public class AgathasSoulCauldronTests
     [Fact]
     public async Task Grant_RebindsBespokeFactoryCreature_Sai_DrawCardToBearer()
     {
-        var alice = new Player("Alice", 20);
-        var bus = new Majik.Core.Events.EventBus();
-        var effects = new Majik.Core.Effects.ContinuousEffectsService(bus);
-        var zones = new Majik.Core.Services.ZoneService(bus);
+        var alice = _game.Alice;
+        var bus = _game.Services.EventBus;
+        var effects = _game.Services.Effects;
+        var zones = _game.Services.Zones;
 
         // A REAL bespoke [CardName]-factory creature in the graveyard. Its sole
         // non-mana activated ability ("{2}, Sacrifice two artifacts: Draw a
@@ -4094,7 +3893,7 @@ public class AgathasSoulCauldronTests
         // controller). Its "Sacrifice two artifacts" cost is NOT reconstructable
         // from oracle text, so the RebindTo of the real ability is the only
         // sound re-home.
-        var sai = SaiMasterThopteristFactory.Create(alice);
+        var sai = (Creature)_game.Game.CreateCard(alice, "Sai, Master Thopterist");
         var realAbilities = sai.Abilities.OfType<ActivatedAbility>()
             .Where(a => a is not IManaAbility)
             .ToList();
@@ -4102,8 +3901,7 @@ public class AgathasSoulCauldronTests
             "Sai has exactly one non-mana activated ability — the draw-a-card");
         realAbilities.Should().OnlyContain(a => a.RebindSafe,
             "the migrated Sai ability reads ResolutionContext.Source and is RebindSafe");
-        alice.Zones.Graveyard.AddCard(sai);
-        sai.SetZone(ZoneType.Graveyard);
+        _game.Place(alice, sai, ZoneType.Graveyard);
 
         var bearer = SeatedBearer(alice, effects, zones);
 
@@ -4112,7 +3910,7 @@ public class AgathasSoulCauldronTests
         // oracle-rebuild fallback cannot reconstruct the "Sacrifice two
         // artifacts" cost.
         var cauldron = GrantingCauldron(alice, effects, bus, OracleStub());
-        alice.Zones.Library.AddCard(cauldron);
+        _game.Place(alice, cauldron, ZoneType.Library);
         zones.MoveCard(cauldron, ZoneType.Library, ZoneType.Battlefield, alice);
 
         Resolve(TapAbility(cauldron), sai);
@@ -4140,9 +3938,7 @@ public class AgathasSoulCauldronTests
         for (int i = 0; i < 3; i++)
         {
             var libCard = new Creature($"Lib {i}", "G", 1, 1);
-            libCard.SetOwner(alice);
-            alice.Zones.Library.AddCard(libCard);
-            libCard.SetZone(ZoneType.Library);
+            _game.Place(alice, libCard, ZoneType.Library);
         }
 
         var handBefore = alice.Zones.Hand.GetCards().Count();
@@ -4162,9 +3958,9 @@ public class AgathasSoulCauldronTests
         // Direct unit-level check of the cost re-home seam (IRebindableCost):
         // RebindTo of Sai's "Sacrifice two artifacts" cost re-homes its
         // captured excludeSource from the original Sai onto the new bearer.
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
 
-        var sai = SaiMasterThopteristFactory.Create(alice);
+        var sai = (Creature)_game.Game.CreateCard(alice, "Sai, Master Thopterist");
         var ability = sai.Abilities.OfType<ActivatedAbility>()
             .Single(a => a is not IManaAbility);
 
@@ -4208,17 +4004,17 @@ public class AgathasSoulCauldronTests
     [Fact]
     public async Task Grant_RebindsBespokeFactoryCreature_WhirlerVirtuoso_ThopterMakerToBearer()
     {
-        var alice = new Player("Alice", 20);
-        var bus = new Majik.Core.Events.EventBus();
-        var effects = new Majik.Core.Effects.ContinuousEffectsService(bus);
-        var zones = new Majik.Core.Services.ZoneService(bus);
+        var alice = _game.Alice;
+        var bus = _game.Services.EventBus;
+        var effects = _game.Services.Effects;
+        var zones = _game.Services.Zones;
 
         // A REAL bespoke [CardName]-factory creature in the graveyard. Its sole
         // non-mana activated ability (the {E}{E} Thopter-maker) is RebindSafe
         // (mints under ResolutionContext.Source's controller). Token creation is
         // NOT reconstructable from oracle text, so the RebindTo of the real
         // ability is the only sound re-home.
-        var whirler = WhirlerVirtuosoFactory.Create(alice);
+        var whirler = (Creature)_game.Game.CreateCard(alice, "Whirler Virtuoso");
         var realAbilities = whirler.Abilities.OfType<ActivatedAbility>()
             .Where(a => a is not IManaAbility)
             .ToList();
@@ -4226,8 +4022,7 @@ public class AgathasSoulCauldronTests
             "Whirler Virtuoso has exactly one non-mana activated ability — the {E}{E} token-maker");
         realAbilities.Should().OnlyContain(a => a.RebindSafe,
             "the migrated Whirler Virtuoso ability reads ResolutionContext.Source and is RebindSafe");
-        alice.Zones.Graveyard.AddCard(whirler);
-        whirler.SetZone(ZoneType.Graveyard);
+        _game.Place(alice, whirler, ZoneType.Graveyard);
 
         var bearer = SeatedBearer(alice, effects, zones);
 
@@ -4235,7 +4030,7 @@ public class AgathasSoulCauldronTests
         // ability is granted is via RebindTo of the real ability — the
         // oracle-rebuild fallback cannot reconstruct token creation.
         var cauldron = GrantingCauldron(alice, effects, bus, OracleStub());
-        alice.Zones.Library.AddCard(cauldron);
+        _game.Place(alice, cauldron, ZoneType.Library);
         zones.MoveCard(cauldron, ZoneType.Library, ZoneType.Battlefield, alice);
 
         Resolve(TapAbility(cauldron), whirler);
@@ -4294,17 +4089,17 @@ public class AgathasSoulCauldronTests
     [Fact]
     public async Task Grant_RebindsBespokeFactoryCreature_Griselbrand_DrawSevenToBearer()
     {
-        var alice = new Player("Alice", 20);
-        var bus = new Majik.Core.Events.EventBus();
-        var effects = new Majik.Core.Effects.ContinuousEffectsService(bus);
-        var zones = new Majik.Core.Services.ZoneService(bus);
+        var alice = _game.Alice;
+        var bus = _game.Services.EventBus;
+        var effects = _game.Services.Effects;
+        var zones = _game.Services.Zones;
 
         // A REAL bespoke [CardName]-factory creature in the graveyard. Its sole
         // non-mana activated ability (the "Pay 7 life: Draw seven cards") is now
         // RebindSafe (draws for ResolutionContext.Source's controller). The
         // "Pay 7 life" cost is NOT reconstructable from oracle text, so the
         // RebindTo of the real ability is the only sound re-home.
-        var griselbrand = GriselbrandFactory.Create(alice);
+        var griselbrand = (Creature)_game.Game.CreateCard(alice, "Griselbrand");
         var realAbilities = griselbrand.Abilities.OfType<ActivatedAbility>()
             .Where(a => a is not IManaAbility)
             .ToList();
@@ -4312,8 +4107,7 @@ public class AgathasSoulCauldronTests
             "Griselbrand has exactly one non-mana activated ability — the draw-7");
         realAbilities.Should().OnlyContain(a => a.RebindSafe,
             "the migrated Griselbrand ability reads ResolutionContext.Source and is RebindSafe");
-        alice.Zones.Graveyard.AddCard(griselbrand);
-        griselbrand.SetZone(ZoneType.Graveyard);
+        _game.Place(alice, griselbrand, ZoneType.Graveyard);
 
         var bearer = SeatedBearer(alice, effects, zones);
 
@@ -4323,7 +4117,7 @@ public class AgathasSoulCauldronTests
         // the grant still depended on it nothing would be emitted and this test
         // would fail.
         var cauldron = GrantingCauldron(alice, effects, bus, OracleStub());
-        alice.Zones.Library.AddCard(cauldron);
+        _game.Place(alice, cauldron, ZoneType.Library);
         zones.MoveCard(cauldron, ZoneType.Library, ZoneType.Battlefield, alice);
 
         Resolve(TapAbility(cauldron), griselbrand);
@@ -4344,9 +4138,7 @@ public class AgathasSoulCauldronTests
         for (int i = 0; i < 10; i++)
         {
             var libCard = new Creature($"Lib {i}", "G", 1, 1);
-            libCard.SetOwner(alice);
-            alice.Zones.Library.AddCard(libCard);
-            libCard.SetZone(ZoneType.Library);
+            _game.Place(alice, libCard, ZoneType.Library);
         }
 
         var handBefore = alice.Zones.Hand.GetCards().Count();
@@ -4366,12 +4158,11 @@ public class AgathasSoulCauldronTests
         // Sanity: the migrated effect still draws for its OWN source's controller
         // on the normal (un-rebound) resolution path — ResolutionContext.Source =
         // the card.
-        var alice = new Player("Alice", 20);
-        var bus = new Majik.Core.Events.EventBus();
-        var zones = new Majik.Core.Services.ZoneService(bus);
+        var alice = _game.Alice;
+        var zones = _game.Services.Zones;
 
-        var griselbrand = GriselbrandFactory.Create(alice);
-        alice.Zones.Library.AddCard(griselbrand);
+        var griselbrand = (Creature)_game.Game.CreateCard(alice, "Griselbrand");
+        _game.Place(alice, griselbrand, ZoneType.Library);
         zones.MoveCard(griselbrand, ZoneType.Library, ZoneType.Battlefield, alice);
 
         var draw7 = griselbrand.Abilities.OfType<ActivatedAbility>()
@@ -4380,9 +4171,7 @@ public class AgathasSoulCauldronTests
         for (int i = 0; i < 10; i++)
         {
             var libCard = new Creature($"Lib {i}", "G", 1, 1);
-            libCard.SetOwner(alice);
-            alice.Zones.Library.AddCard(libCard);
-            libCard.SetZone(ZoneType.Library);
+            _game.Place(alice, libCard, ZoneType.Library);
         }
 
         var before = alice.Zones.Hand.GetCards().Count();
@@ -4413,17 +4202,17 @@ public class AgathasSoulCauldronTests
     [Fact]
     public async Task Grant_RebindsBespokeFactoryCreature_FaunaShaman_TutorToBearer()
     {
-        var alice = new Player("Alice", 20);
-        var bus = new Majik.Core.Events.EventBus();
-        var effects = new Majik.Core.Effects.ContinuousEffectsService(bus);
-        var zones = new Majik.Core.Services.ZoneService(bus);
+        var alice = _game.Alice;
+        var bus = _game.Services.EventBus;
+        var effects = _game.Services.Effects;
+        var zones = _game.Services.Zones;
 
         // A REAL bespoke [CardName]-factory creature in the graveyard. Its sole
         // non-mana activated ability (the {G},{T},Discard tutor) is now
         // RebindSafe (searches ResolutionContext.Source's controller's library).
         // A library tutor is NOT reconstructable from oracle text, so the
         // RebindTo of the real ability is the only sound re-home.
-        var faunaShaman = FaunaShamanFactory.Create(alice);
+        var faunaShaman = (Creature)_game.Game.CreateCard(alice, "Fauna Shaman");
         var realAbilities = faunaShaman.Abilities.OfType<ActivatedAbility>()
             .Where(a => a is not IManaAbility)
             .ToList();
@@ -4431,8 +4220,7 @@ public class AgathasSoulCauldronTests
             "Fauna Shaman has exactly one non-mana activated ability — the tutor");
         realAbilities.Should().OnlyContain(a => a.RebindSafe,
             "the migrated Fauna Shaman ability reads ResolutionContext.Source and is RebindSafe");
-        alice.Zones.Graveyard.AddCard(faunaShaman);
-        faunaShaman.SetZone(ZoneType.Graveyard);
+        _game.Place(alice, faunaShaman, ZoneType.Graveyard);
 
         var bearer = SeatedBearer(alice, effects, zones);
 
@@ -4442,7 +4230,7 @@ public class AgathasSoulCauldronTests
         // grant still depended on it nothing would be emitted and this test
         // would fail.
         var cauldron = GrantingCauldron(alice, effects, bus, OracleStub());
-        alice.Zones.Library.AddCard(cauldron);
+        _game.Place(alice, cauldron, ZoneType.Library);
         zones.MoveCard(cauldron, ZoneType.Library, ZoneType.Battlefield, alice);
 
         Resolve(TapAbility(cauldron), faunaShaman);
@@ -4462,9 +4250,7 @@ public class AgathasSoulCauldronTests
         // Stock the bearer-controller's (Alice's) library with a creature so the
         // tutor has a legal target.
         var libCreature = new Creature("Library Bear", "1G", 2, 2);
-        libCreature.SetOwner(alice);
-        alice.Zones.Library.AddCard(libCreature);
-        libCreature.SetZone(ZoneType.Library);
+        _game.Place(alice, libCreature, ZoneType.Library);
 
         var handBefore = alice.Zones.Hand.GetCards().Count();
 
@@ -4486,21 +4272,18 @@ public class AgathasSoulCauldronTests
         // Sanity: the migrated effect still searches its OWN source's
         // controller's library on the normal (un-rebound) resolution path —
         // ResolutionContext.Source = the card.
-        var alice = new Player("Alice", 20);
-        var bus = new Majik.Core.Events.EventBus();
-        var zones = new Majik.Core.Services.ZoneService(bus);
+        var alice = _game.Alice;
+        var zones = _game.Services.Zones;
 
-        var faunaShaman = FaunaShamanFactory.Create(alice);
-        alice.Zones.Library.AddCard(faunaShaman);
+        var faunaShaman = (Creature)_game.Game.CreateCard(alice, "Fauna Shaman");
+        _game.Place(alice, faunaShaman, ZoneType.Library);
         zones.MoveCard(faunaShaman, ZoneType.Library, ZoneType.Battlefield, alice);
 
         var tutor = faunaShaman.Abilities.OfType<ActivatedAbility>()
             .Single(a => a is not IManaAbility);
 
         var libCreature = new Creature("Library Bear", "1G", 2, 2);
-        libCreature.SetOwner(alice);
-        alice.Zones.Library.AddCard(libCreature);
-        libCreature.SetZone(ZoneType.Library);
+        _game.Place(alice, libCreature, ZoneType.Library);
 
         await tutor.ResolveAsync(agent: null, game: null);
 
@@ -4530,10 +4313,10 @@ public class AgathasSoulCauldronTests
     [Fact]
     public async Task Grant_RebindsBespokeFactoryCreature_StoneforgeMystic()
     {
-        var alice = new Player("Alice", 20);
-        var bus = new Majik.Core.Events.EventBus();
-        var effects = new Majik.Core.Effects.ContinuousEffectsService(bus);
-        var zones = new Majik.Core.Services.ZoneService(bus);
+        var alice = _game.Alice;
+        var bus = _game.Services.EventBus;
+        var effects = _game.Services.Effects;
+        var zones = _game.Services.Zones;
 
         // A REAL bespoke [CardName]-factory creature in the graveyard. Its sole
         // non-mana activated ability (the {1}{W},{T} put-Equipment-from-hand) is
@@ -4541,7 +4324,7 @@ public class AgathasSoulCauldronTests
         // "put an Equipment from your hand onto the battlefield" effect is NOT
         // reconstructable from oracle text, so the RebindTo of the real ability
         // is the only sound re-home.
-        var mystic = StoneforgeMysticFactory.Create(alice);
+        var mystic = (Creature)_game.Game.CreateCard(alice, "Stoneforge Mystic");
         var realAbilities = mystic.Abilities.OfType<ActivatedAbility>()
             .Where(a => a is not IManaAbility)
             .ToList();
@@ -4549,8 +4332,7 @@ public class AgathasSoulCauldronTests
             "Stoneforge Mystic has exactly one non-mana activated ability — the put-Equipment");
         realAbilities.Should().OnlyContain(a => a.RebindSafe,
             "the migrated Stoneforge Mystic ability reads ResolutionContext.Source and is RebindSafe");
-        alice.Zones.Graveyard.AddCard(mystic);
-        mystic.SetZone(ZoneType.Graveyard);
+        _game.Place(alice, mystic, ZoneType.Graveyard);
 
         var bearer = SeatedBearer(alice, effects, zones);
 
@@ -4560,7 +4342,7 @@ public class AgathasSoulCauldronTests
         // from your hand onto the battlefield" effect, so if the grant still
         // depended on it nothing would be emitted and this test would fail.
         var cauldron = GrantingCauldron(alice, effects, bus, OracleStub());
-        alice.Zones.Library.AddCard(cauldron);
+        _game.Place(alice, cauldron, ZoneType.Library);
         zones.MoveCard(cauldron, ZoneType.Library, ZoneType.Battlefield, alice);
 
         Resolve(TapAbility(cauldron), mystic);
@@ -4581,9 +4363,7 @@ public class AgathasSoulCauldronTests
         // re-homed ability has something to put onto the battlefield.
         var equipment = new Artifact("Library Sword", "{2}",
             subtypes: new[] { CardSubtype.Equipment });
-        equipment.SetOwner(alice);
-        alice.Zones.Hand.AddCard(equipment);
-        equipment.SetZone(ZoneType.Hand);
+        _game.Place(alice, equipment, ZoneType.Hand);
 
         // Resolving the re-homed ability reads ResolutionContext.Source = bearer,
         // so the BEARER'S controller (Alice) puts the Equipment from THEIR hand
@@ -4605,12 +4385,11 @@ public class AgathasSoulCauldronTests
         // Sanity: the migrated effect still acts on its OWN source's controller
         // on the normal (un-rebound) resolution path —
         // ResolutionContext.Source = the card.
-        var alice = new Player("Alice", 20);
-        var bus = new Majik.Core.Events.EventBus();
-        var zones = new Majik.Core.Services.ZoneService(bus);
+        var alice = _game.Alice;
+        var zones = _game.Services.Zones;
 
-        var mystic = StoneforgeMysticFactory.Create(alice);
-        alice.Zones.Library.AddCard(mystic);
+        var mystic = (Creature)_game.Game.CreateCard(alice, "Stoneforge Mystic");
+        _game.Place(alice, mystic, ZoneType.Library);
         zones.MoveCard(mystic, ZoneType.Library, ZoneType.Battlefield, alice);
 
         var putEquip = mystic.Abilities.OfType<ActivatedAbility>()
@@ -4620,9 +4399,7 @@ public class AgathasSoulCauldronTests
         // battlefield (the Stoneforge Mystic itself is a creature).
         var equipment = new Artifact("Library Sword", "{2}",
             subtypes: new[] { CardSubtype.Equipment });
-        equipment.SetOwner(alice);
-        alice.Zones.Hand.AddCard(equipment);
-        equipment.SetZone(ZoneType.Hand);
+        _game.Place(alice, equipment, ZoneType.Hand);
 
         await putEquip.ResolveAsync(agent: null, game: null);
 
@@ -4655,17 +4432,17 @@ public class AgathasSoulCauldronTests
     [Fact]
     public async Task Grant_RebindsBespokeFactoryCreature_ArcboundRavager_SelfCounterToBearer()
     {
-        var alice = new Player("Alice", 20);
-        var bus = new Majik.Core.Events.EventBus();
-        var effects = new Majik.Core.Effects.ContinuousEffectsService(bus);
-        var zones = new Majik.Core.Services.ZoneService(bus);
+        var alice = _game.Alice;
+        var bus = _game.Services.EventBus;
+        var effects = _game.Services.Effects;
+        var zones = _game.Services.Zones;
 
         // A REAL bespoke [CardName]-factory creature in the graveyard. Its sole
         // non-mana activated ability (the "Sacrifice an artifact: +1/+1
         // counter on self") is now RebindSafe (counters ResolutionContext.Source).
         // The "Sacrifice an artifact" cost is outside the oracle binder's cost
         // grammar, so the RebindTo of the real ability is the only sound re-home.
-        var ravager = ArcboundRavagerFactory.Create(alice);
+        var ravager = (Creature)_game.Game.CreateCard(alice, "Arcbound Ravager");
         var realAbilities = ravager.Abilities.OfType<ActivatedAbility>()
             .Where(a => a is not IManaAbility)
             .ToList();
@@ -4673,8 +4450,7 @@ public class AgathasSoulCauldronTests
             "Arcbound Ravager has exactly one non-mana activated ability — the self-counter");
         realAbilities.Should().OnlyContain(a => a.RebindSafe,
             "the migrated Arcbound Ravager ability reads ResolutionContext.Source and is RebindSafe");
-        alice.Zones.Graveyard.AddCard(ravager);
-        ravager.SetZone(ZoneType.Graveyard);
+        _game.Place(alice, ravager, ZoneType.Graveyard);
 
         var bearer = SeatedBearer(alice, effects, zones);
 
@@ -4684,7 +4460,7 @@ public class AgathasSoulCauldronTests
         // artifact" cost, so if the grant still depended on it nothing would be
         // emitted and this test would fail.
         var cauldron = GrantingCauldron(alice, effects, bus, OracleStub());
-        alice.Zones.Library.AddCard(cauldron);
+        _game.Place(alice, cauldron, ZoneType.Library);
         zones.MoveCard(cauldron, ZoneType.Library, ZoneType.Battlefield, alice);
 
         Resolve(TapAbility(cauldron), ravager);
@@ -4717,12 +4493,11 @@ public class AgathasSoulCauldronTests
         // Sanity: the migrated effect still puts the +1/+1 counter on its OWN
         // source on the normal (un-rebound) resolution path —
         // ResolutionContext.Source = the card.
-        var alice = new Player("Alice", 20);
-        var bus = new Majik.Core.Events.EventBus();
-        var zones = new Majik.Core.Services.ZoneService(bus);
+        var alice = _game.Alice;
+        var zones = _game.Services.Zones;
 
-        var ravager = ArcboundRavagerFactory.Create(alice);
-        alice.Zones.Library.AddCard(ravager);
+        var ravager = (Creature)_game.Game.CreateCard(alice, "Arcbound Ravager");
+        _game.Place(alice, ravager, ZoneType.Library);
         zones.MoveCard(ravager, ZoneType.Library, ZoneType.Battlefield, alice);
 
         var selfCounter = ravager.Abilities.OfType<ActivatedAbility>()
@@ -4755,12 +4530,12 @@ public class AgathasSoulCauldronTests
     [Fact]
     public async Task Grant_RebindsBespokeFactoryCreature_ScavengingOoze_ExilePumpLifegainToBearer()
     {
-        var alice = new Player("Alice", 20);
-        var bus = new Majik.Core.Events.EventBus();
-        var effects = new Majik.Core.Effects.ContinuousEffectsService(bus);
-        var zones = new Majik.Core.Services.ZoneService(bus);
+        var alice = _game.Alice;
+        var bus = _game.Services.EventBus;
+        var effects = _game.Services.Effects;
+        var zones = _game.Services.Zones;
 
-        var ooze = ScavengingOozeFactory.Create(alice);
+        var ooze = (Creature)_game.Game.CreateCard(alice, "Scavenging Ooze");
         var realAbilities = ooze.Abilities.OfType<ActivatedAbility>()
             .Where(a => a is not IManaAbility)
             .ToList();
@@ -4768,13 +4543,12 @@ public class AgathasSoulCauldronTests
             "Scavenging Ooze has exactly one non-mana activated ability — the {G} exile");
         realAbilities.Should().OnlyContain(a => a.RebindSafe,
             "the migrated Scavenging Ooze ability reads ResolutionContext.Source and is RebindSafe");
-        alice.Zones.Graveyard.AddCard(ooze);
-        ooze.SetZone(ZoneType.Graveyard);
+        _game.Place(alice, ooze, ZoneType.Graveyard);
 
         var bearer = SeatedBearer(alice, effects, zones);
 
         var cauldron = GrantingCauldron(alice, effects, bus, OracleStub());
-        alice.Zones.Library.AddCard(cauldron);
+        _game.Place(alice, cauldron, ZoneType.Library);
         zones.MoveCard(cauldron, ZoneType.Library, ZoneType.Battlefield, alice);
 
         Resolve(TapAbility(cauldron), ooze);
@@ -4791,9 +4565,7 @@ public class AgathasSoulCauldronTests
         // exile has a legal pick. (The exiled Ooze itself is also a creature
         // card in Alice's graveyard — either is a legal exile pick.)
         var foodCreature = new Creature("Graveyard Bear", "1G", 2, 2);
-        foodCreature.SetOwner(alice);
-        alice.Zones.Graveyard.AddCard(foodCreature);
-        foodCreature.SetZone(ZoneType.Graveyard);
+        _game.Place(alice, foodCreature, ZoneType.Graveyard);
 
         var bearerCountersBefore = bearer.Counters.Count(CounterType.PlusOnePlusOne);
         var lifeBefore = alice.LifeTotal;
@@ -4812,18 +4584,15 @@ public class AgathasSoulCauldronTests
         // Sanity: the migrated effect still puts the +1/+1 counter on its OWN
         // source and gains life for its own controller on the normal
         // (un-rebound) resolution path — ResolutionContext.Source = the card.
-        var alice = new Player("Alice", 20);
-        var bus = new Majik.Core.Events.EventBus();
-        var zones = new Majik.Core.Services.ZoneService(bus);
+        var alice = _game.Alice;
+        var zones = _game.Services.Zones;
 
-        var ooze = ScavengingOozeFactory.Create(alice);
-        alice.Zones.Library.AddCard(ooze);
+        var ooze = (Creature)_game.Game.CreateCard(alice, "Scavenging Ooze");
+        _game.Place(alice, ooze, ZoneType.Library);
         zones.MoveCard(ooze, ZoneType.Library, ZoneType.Battlefield, alice);
 
         var dead = new Creature("Dead Bear", "1G", 2, 2);
-        dead.SetOwner(alice);
-        alice.Zones.Graveyard.AddCard(dead);
-        dead.SetZone(ZoneType.Graveyard);
+        _game.Place(alice, dead, ZoneType.Graveyard);
 
         var exile = ooze.Abilities.OfType<ActivatedAbility>()
             .Single(a => a is not IManaAbility);
@@ -4859,12 +4628,12 @@ public class AgathasSoulCauldronTests
     [Fact]
     public async Task Grant_RebindsBespokeFactoryCreature_JoragaTreespeaker_LevelCounterToBearer()
     {
-        var alice = new Player("Alice", 20);
-        var bus = new Majik.Core.Events.EventBus();
-        var effects = new Majik.Core.Effects.ContinuousEffectsService(bus);
-        var zones = new Majik.Core.Services.ZoneService(bus);
+        var alice = _game.Alice;
+        var bus = _game.Services.EventBus;
+        var effects = _game.Services.Effects;
+        var zones = _game.Services.Zones;
 
-        var joraga = JoragaTreespeakerFactory.Create(alice);
+        var joraga = (Creature)_game.Game.CreateCard(alice, "Joraga Treespeaker");
         var realAbilities = joraga.Abilities.OfType<ActivatedAbility>()
             .Where(a => a is not IManaAbility)
             .ToList();
@@ -4872,8 +4641,7 @@ public class AgathasSoulCauldronTests
             "Joraga Treespeaker has exactly one non-mana activated ability — its Level up");
         realAbilities.Should().OnlyContain(a => a.RebindSafe,
             "the migrated Joraga Level up ability reads ResolutionContext.Source and is RebindSafe");
-        alice.Zones.Graveyard.AddCard(joraga);
-        joraga.SetZone(ZoneType.Graveyard);
+        _game.Place(alice, joraga, ZoneType.Graveyard);
 
         var bearer = SeatedBearer(alice, effects, zones);
 
@@ -4883,7 +4651,7 @@ public class AgathasSoulCauldronTests
         // if the grant still depended on it nothing would be emitted and this
         // test would fail.
         var cauldron = GrantingCauldron(alice, effects, bus, OracleStub());
-        alice.Zones.Library.AddCard(cauldron);
+        _game.Place(alice, cauldron, ZoneType.Library);
         zones.MoveCard(cauldron, ZoneType.Library, ZoneType.Battlefield, alice);
 
         Resolve(TapAbility(cauldron), joraga);
@@ -4916,12 +4684,11 @@ public class AgathasSoulCauldronTests
         // Sanity: the migrated effect still puts the level counter on its OWN
         // source on the normal (un-rebound) resolution path —
         // ResolutionContext.Source = the card.
-        var alice = new Player("Alice", 20);
-        var bus = new Majik.Core.Events.EventBus();
-        var zones = new Majik.Core.Services.ZoneService(bus);
+        var alice = _game.Alice;
+        var zones = _game.Services.Zones;
 
-        var joraga = JoragaTreespeakerFactory.Create(alice);
-        alice.Zones.Library.AddCard(joraga);
+        var joraga = (Creature)_game.Game.CreateCard(alice, "Joraga Treespeaker");
+        _game.Place(alice, joraga, ZoneType.Library);
         zones.MoveCard(joraga, ZoneType.Library, ZoneType.Battlefield, alice);
 
         var levelUp = joraga.Abilities.OfType<ActivatedAbility>()
@@ -4955,10 +4722,10 @@ public class AgathasSoulCauldronTests
     [Fact]
     public async Task Grant_RebindsBespokeFactoryCreature_MotherOfRunes_ProtectionGrantToBearer()
     {
-        var alice = new Player("Alice", 20);
-        var bus = new Majik.Core.Events.EventBus();
-        var effects = new Majik.Core.Effects.ContinuousEffectsService(bus);
-        var zones = new Majik.Core.Services.ZoneService(bus);
+        var alice = _game.Alice;
+        var bus = _game.Services.EventBus;
+        var effects = _game.Services.Effects;
+        var zones = _game.Services.Zones;
 
         var mother = MotherOfRunesFactory.Create(alice);
         var realAbilities = mother.Abilities.OfType<ActivatedAbility>()
@@ -4968,13 +4735,12 @@ public class AgathasSoulCauldronTests
             "Mother of Runes has exactly one non-mana activated ability — the {T} protection grant");
         realAbilities.Should().OnlyContain(a => a.RebindSafe,
             "the migrated Mother of Runes ability reads ResolutionContext.ChosenTargets/Controller and is RebindSafe");
-        alice.Zones.Graveyard.AddCard(mother);
-        mother.SetZone(ZoneType.Graveyard);
+        _game.Place(alice, mother, ZoneType.Graveyard);
 
         var bearer = SeatedBearer(alice, effects, zones);
 
         var cauldron = GrantingCauldron(alice, effects, bus, OracleStub());
-        alice.Zones.Library.AddCard(cauldron);
+        _game.Place(alice, cauldron, ZoneType.Library);
         zones.MoveCard(cauldron, ZoneType.Library, ZoneType.Battlefield, alice);
 
         Resolve(TapAbility(cauldron), mother);
@@ -5008,13 +4774,12 @@ public class AgathasSoulCauldronTests
         // Sanity: the migrated effect still grants protection to the CHOSEN
         // target on the normal (un-rebound) resolution path — it reads
         // ResolutionContext.ChosenTargets, not a captured ability handle.
-        var alice = new Player("Alice", 20);
-        var bus = new Majik.Core.Events.EventBus();
-        var effects = new Majik.Core.Effects.ContinuousEffectsService(bus);
-        var zones = new Majik.Core.Services.ZoneService(bus);
+        var alice = _game.Alice;
+        var effects = _game.Services.Effects;
+        var zones = _game.Services.Zones;
 
         var mother = MotherOfRunesFactory.Create(alice);
-        alice.Zones.Library.AddCard(mother);
+        _game.Place(alice, mother, ZoneType.Library);
         zones.MoveCard(mother, ZoneType.Library, ZoneType.Battlefield, alice);
         mother.ActiveEffects = effects;
 
@@ -5047,12 +4812,12 @@ public class AgathasSoulCauldronTests
     [Fact]
     public async Task Grant_RebindsBespokeFactoryCreature_SpikeshotGoblin_PingToBearer()
     {
-        var alice = new Player("Alice", 20);
-        var bus = new Majik.Core.Events.EventBus();
-        var effects = new Majik.Core.Effects.ContinuousEffectsService(bus);
-        var zones = new Majik.Core.Services.ZoneService(bus);
+        var alice = _game.Alice;
+        var bus = _game.Services.EventBus;
+        var effects = _game.Services.Effects;
+        var zones = _game.Services.Zones;
 
-        var spikeshot = SpikeshotGoblinFactory.Create(alice);
+        var spikeshot = (Creature)_game.Game.CreateCard(alice, "Spikeshot Goblin");
         var realAbilities = spikeshot.Abilities.OfType<ActivatedAbility>()
             .Where(a => a is not IManaAbility)
             .ToList();
@@ -5060,8 +4825,7 @@ public class AgathasSoulCauldronTests
             "Spikeshot Goblin has exactly one non-mana activated ability — the ping");
         realAbilities.Should().OnlyContain(a => a.RebindSafe,
             "the migrated Spikeshot Goblin ability reads ResolutionContext.Source and is RebindSafe");
-        alice.Zones.Graveyard.AddCard(spikeshot);
-        spikeshot.SetZone(ZoneType.Graveyard);
+        _game.Place(alice, spikeshot, ZoneType.Graveyard);
 
         // Bearer with base power 4 (+ the SeatedBearer +1/+1 counter = 5 live
         // power) so the ping deals the BEARER's power (5), not Spikeshot's
@@ -5070,7 +4834,7 @@ public class AgathasSoulCauldronTests
         bearer.Power.Should().Be(5, "Counter Bear base 4/4 + the +1/+1 counter SeatedBearer adds");
 
         var cauldron = GrantingCauldron(alice, effects, bus, OracleStub());
-        alice.Zones.Library.AddCard(cauldron);
+        _game.Place(alice, cauldron, ZoneType.Library);
         zones.MoveCard(cauldron, ZoneType.Library, ZoneType.Battlefield, alice);
 
         Resolve(TapAbility(cauldron), spikeshot);
@@ -5090,8 +4854,7 @@ public class AgathasSoulCauldronTests
         // A creature to absorb the ping; the damage should equal the BEARER's
         // power (5), not the exiled Spikeshot's printed power (1).
         var victim = new Creature("Victim", "1G", 6, 6);
-        victim.SetOwner(alice);
-        alice.Zones.Library.AddCard(victim);
+        _game.Place(alice, victim, ZoneType.Library);
         zones.MoveCard(victim, ZoneType.Library, ZoneType.Battlefield, alice);
 
         ping.SetChosenTargets(new IReadOnlyList<object>[] { new object[] { victim } });
@@ -5107,20 +4870,18 @@ public class AgathasSoulCauldronTests
     {
         // Sanity: the migrated effect still reads its OWN source's power on the
         // normal (un-rebound) resolution path — ResolutionContext.Source = card.
-        var alice = new Player("Alice", 20);
-        var bus = new Majik.Core.Events.EventBus();
-        var zones = new Majik.Core.Services.ZoneService(bus);
+        var alice = _game.Alice;
+        var zones = _game.Services.Zones;
 
-        var spikeshot = SpikeshotGoblinFactory.Create(alice);
-        alice.Zones.Library.AddCard(spikeshot);
+        var spikeshot = (Creature)_game.Game.CreateCard(alice, "Spikeshot Goblin");
+        _game.Place(alice, spikeshot, ZoneType.Library);
         zones.MoveCard(spikeshot, ZoneType.Library, ZoneType.Battlefield, alice);
 
         var ping = spikeshot.Abilities.OfType<ActivatedAbility>()
             .Single(a => a is not IManaAbility);
 
         var victim = new Creature("Victim", "1G", 5, 5);
-        victim.SetOwner(alice);
-        alice.Zones.Library.AddCard(victim);
+        _game.Place(alice, victim, ZoneType.Library);
         zones.MoveCard(victim, ZoneType.Library, ZoneType.Battlefield, alice);
 
         ping.SetChosenTargets(new IReadOnlyList<object>[] { new object[] { victim } });
@@ -5148,10 +4909,10 @@ public class AgathasSoulCauldronTests
     [Fact]
     public void Grant_RebindsBespokeFactoryCreature_GoblinWelder_WeldToBearer()
     {
-        var alice = new Player("Alice", 20);
-        var bus = new Majik.Core.Events.EventBus();
-        var effects = new Majik.Core.Effects.ContinuousEffectsService(bus);
-        var zones = new Majik.Core.Services.ZoneService(bus);
+        var alice = _game.Alice;
+        var bus = _game.Services.EventBus;
+        var effects = _game.Services.Effects;
+        var zones = _game.Services.Zones;
 
         var welder = GoblinWelderFactory.Create(alice);
         var realAbilities = welder.Abilities.OfType<ActivatedAbility>()
@@ -5161,13 +4922,12 @@ public class AgathasSoulCauldronTests
             "Goblin Welder has exactly one non-mana activated ability — the weld");
         realAbilities.Should().OnlyContain(a => a.RebindSafe,
             "the migrated Goblin Welder ability captures no source and is RebindSafe");
-        alice.Zones.Graveyard.AddCard(welder);
-        welder.SetZone(ZoneType.Graveyard);
+        _game.Place(alice, welder, ZoneType.Graveyard);
 
         var bearer = SeatedBearer(alice, effects, zones);
 
         var cauldron = GrantingCauldron(alice, effects, bus, OracleStub());
-        alice.Zones.Library.AddCard(cauldron);
+        _game.Place(alice, cauldron, ZoneType.Library);
         zones.MoveCard(cauldron, ZoneType.Library, ZoneType.Battlefield, alice);
 
         Resolve(TapAbility(cauldron), welder);
@@ -5200,28 +4960,27 @@ public class AgathasSoulCauldronTests
     [Fact]
     public void Grant_RebindsBespokeFactoryCreature_Pteramander_AdaptToBearer()
     {
-        var alice = new Player("Alice", 20);
-        var bus = new Majik.Core.Events.EventBus();
-        var effects = new Majik.Core.Effects.ContinuousEffectsService(bus);
-        var zones = new Majik.Core.Services.ZoneService(bus);
+        var alice = _game.Alice;
+        var bus = _game.Services.EventBus;
+        var effects = _game.Services.Effects;
+        var zones = _game.Services.Zones;
 
         // A REAL bespoke [CardName]-factory creature in the graveyard. Its sole
         // non-mana activated ability (the {7}{U} Adapt 4) is now RebindSafe
         // (reads ResolutionContext.Source). Adapt is not reconstructable from
         // oracle text, so the RebindTo of the real ability is the only sound
         // re-home.
-        var pteramander = PteramanderFactory.Create(alice);
+        var pteramander = (Creature)_game.Game.CreateCard(alice, "Pteramander");
         pteramander.Abilities.OfType<ActivatedAbility>()
             .Where(a => a is not IManaAbility)
             .Should().OnlyContain(a => a.RebindSafe,
                 "the migrated Pteramander Adapt ability reads ResolutionContext.Source and is RebindSafe");
-        alice.Zones.Graveyard.AddCard(pteramander);
-        pteramander.SetZone(ZoneType.Graveyard);
+        _game.Place(alice, pteramander, ZoneType.Graveyard);
 
         var bearer = SeatedBearer(alice, effects, zones);
 
         var cauldron = GrantingCauldron(alice, effects, bus, OracleStub());
-        alice.Zones.Library.AddCard(cauldron);
+        _game.Place(alice, cauldron, ZoneType.Library);
         zones.MoveCard(cauldron, ZoneType.Library, ZoneType.Battlefield, alice);
 
         Resolve(TapAbility(cauldron), pteramander);
@@ -5241,16 +5000,13 @@ public class AgathasSoulCauldronTests
         // The gate + placement read ResolutionContext.Source. Re-home the real
         // Adapt ability onto a COUNTER-LESS permanent and resolve it: the four
         // +1/+1 counters land on the BEARER, never the exiled Pteramander.
-        var alice = new Player("Alice", 20);
-        var pteramander = PteramanderFactory.Create(alice);
+        var alice = _game.Alice;
+        var pteramander = (Creature)_game.Game.CreateCard(alice, "Pteramander");
         var adapt = pteramander.Abilities.OfType<ActivatedAbility>()
             .Single(a => a is not IManaAbility);
 
         var bearer = new Creature("Adapt Bearer", "1G", 2, 2);
-        bearer.SetOwner(alice);
-        bearer.SetController(alice);
-        bearer.SetZone(ZoneType.Battlefield);
-        alice.Zones.Battlefield.AddCard(bearer);
+        _game.Place(alice, bearer);
 
         var rebound = adapt.RebindTo(bearer, alice);
         await rebound.ResolveAsync(agent: null, game: null);
@@ -5267,16 +5023,13 @@ public class AgathasSoulCauldronTests
         // CR 702.116b — the "no +1/+1 counters" gate reads the BEARER (the
         // rebound source), not the exiled card. A bearer that already carries a
         // +1/+1 counter fizzles, even though the exiled Pteramander has none.
-        var alice = new Player("Alice", 20);
-        var pteramander = PteramanderFactory.Create(alice);
+        var alice = _game.Alice;
+        var pteramander = (Creature)_game.Game.CreateCard(alice, "Pteramander");
         var adapt = pteramander.Abilities.OfType<ActivatedAbility>()
             .Single(a => a is not IManaAbility);
 
         var bearer = new Creature("Counterful Bearer", "1G", 2, 2);
-        bearer.SetOwner(alice);
-        bearer.SetController(alice);
-        bearer.SetZone(ZoneType.Battlefield);
-        alice.Zones.Battlefield.AddCard(bearer);
+        _game.Place(alice, bearer);
         bearer.Counters.Add(CounterType.PlusOnePlusOne, 1);
 
         var rebound = adapt.RebindTo(bearer, alice);
@@ -5292,10 +5045,9 @@ public class AgathasSoulCauldronTests
         // Sanity: the migrated effect still places counters on its OWN source on
         // the normal (un-rebound) resolution path — ResolutionContext.Source =
         // the card.
-        var alice = new Player("Alice", 20);
-        var pteramander = PteramanderFactory.Create(alice);
-        pteramander.SetZone(ZoneType.Battlefield);
-        alice.Zones.Battlefield.AddCard(pteramander);
+        var alice = _game.Alice;
+        var pteramander = (Creature)_game.Game.CreateCard(alice, "Pteramander");
+        _game.Place(alice, pteramander);
         var adapt = pteramander.Abilities.OfType<ActivatedAbility>()
             .Single(a => a is not IManaAbility);
 
@@ -5323,24 +5075,23 @@ public class AgathasSoulCauldronTests
     [Fact]
     public async Task Grant_RebindsBespokeFactoryCreature_SteelHellkite_BothAbilitiesToBearer()
     {
-        var alice = new Player("Alice", 20);
-        var bus = new Majik.Core.Events.EventBus();
-        var effects = new Majik.Core.Effects.ContinuousEffectsService(bus);
-        var zones = new Majik.Core.Services.ZoneService(bus);
+        var alice = _game.Alice;
+        var bus = _game.Services.EventBus;
+        var effects = _game.Services.Effects;
+        var zones = _game.Services.Zones;
 
-        var hellkite = SteelHellkiteFactory.Create(alice);
+        var hellkite = (Creature)_game.Game.CreateCard(alice, "Steel Hellkite");
         // BOTH the pump and the {X} destroy-sweep are now RebindSafe.
         hellkite.Abilities.OfType<ActivatedAbility>()
             .Where(a => a is not IManaAbility)
             .Should().OnlyContain(a => a.RebindSafe,
                 "both Steel Hellkite non-mana abilities read the live ResolutionContext and are RebindSafe");
-        alice.Zones.Graveyard.AddCard(hellkite);
-        hellkite.SetZone(ZoneType.Graveyard);
+        _game.Place(alice, hellkite, ZoneType.Graveyard);
 
         var bearer = SeatedBearer(alice, effects, zones, power: 4, toughness: 4);
 
         var cauldron = GrantingCauldron(alice, effects, bus, OracleStub());
-        alice.Zones.Library.AddCard(cauldron);
+        _game.Place(alice, cauldron, ZoneType.Library);
         zones.MoveCard(cauldron, ZoneType.Library, ZoneType.Battlefield, alice);
 
         Resolve(TapAbility(cauldron), hellkite);
@@ -5368,13 +5119,12 @@ public class AgathasSoulCauldronTests
     {
         // Sanity: the migrated pump still pumps its OWN source on the normal
         // (un-rebound) resolution path — ResolutionContext.Source = card.
-        var alice = new Player("Alice", 20);
-        var bus = new Majik.Core.Events.EventBus();
-        var effects = new Majik.Core.Effects.ContinuousEffectsService(bus);
-        var zones = new Majik.Core.Services.ZoneService(bus);
+        var alice = _game.Alice;
+        var effects = _game.Services.Effects;
+        var zones = _game.Services.Zones;
 
-        var hellkite = SteelHellkiteFactory.Create(alice);
-        alice.Zones.Library.AddCard(hellkite);
+        var hellkite = (Creature)_game.Game.CreateCard(alice, "Steel Hellkite");
+        _game.Place(alice, hellkite, ZoneType.Library);
         zones.MoveCard(hellkite, ZoneType.Library, ZoneType.Battlefield, alice);
         hellkite.ActiveEffects = effects;
 
@@ -5406,12 +5156,12 @@ public class AgathasSoulCauldronTests
     [Fact]
     public void Grant_RebindsBespokeFactoryCreature_EtchedOracle_DrawToBearer()
     {
-        var alice = new Player("Alice", 20);
-        var bus = new Majik.Core.Events.EventBus();
-        var effects = new Majik.Core.Effects.ContinuousEffectsService(bus);
-        var zones = new Majik.Core.Services.ZoneService(bus);
+        var alice = _game.Alice;
+        var bus = _game.Services.EventBus;
+        var effects = _game.Services.Effects;
+        var zones = _game.Services.Zones;
 
-        var oracle = EtchedOracleFactory.Create(alice);
+        var oracle = (Creature)_game.Game.CreateCard(alice, "Etched Oracle");
         var realAbilities = oracle.Abilities.OfType<ActivatedAbility>()
             .Where(a => a is not IManaAbility)
             .ToList();
@@ -5419,13 +5169,12 @@ public class AgathasSoulCauldronTests
             "Etched Oracle has exactly one non-mana activated ability — the each-player-draw");
         realAbilities.Should().OnlyContain(a => a.RebindSafe,
             "the migrated Etched Oracle ability reads ResolutionContext.Source and is RebindSafe");
-        alice.Zones.Graveyard.AddCard(oracle);
-        oracle.SetZone(ZoneType.Graveyard);
+        _game.Place(alice, oracle, ZoneType.Graveyard);
 
         var bearer = SeatedBearer(alice, effects, zones);
 
         var cauldron = GrantingCauldron(alice, effects, bus, OracleStub());
-        alice.Zones.Library.AddCard(cauldron);
+        _game.Place(alice, cauldron, ZoneType.Library);
         zones.MoveCard(cauldron, ZoneType.Library, ZoneType.Battlefield, alice);
 
         Resolve(TapAbility(cauldron), oracle);
@@ -5447,21 +5196,19 @@ public class AgathasSoulCauldronTests
         // source, and the resolve effect draws three for the controller (the
         // no-target fallback). Stack four +1/+1 counters, pay the declared cost,
         // resolve, expect them removed and the controller to draw three.
-        var alice = new Player("Alice", 20);
-        var bus = new Majik.Core.Events.EventBus();
-        var zones = new Majik.Core.Services.ZoneService(bus);
+        var alice = _game.Alice;
+        var zones = _game.Services.Zones;
 
-        var oracle = EtchedOracleFactory.Create(alice);
+        var oracle = (Creature)_game.Game.CreateCard(alice, "Etched Oracle");
         oracle.Counters.Add(CounterType.PlusOnePlusOne, 4);
-        alice.Zones.Library.AddCard(oracle);
+        _game.Place(alice, oracle, ZoneType.Library);
         zones.MoveCard(oracle, ZoneType.Library, ZoneType.Battlefield, alice);
 
         // Three cards to draw.
         for (var i = 0; i < 3; i++)
         {
             var c = new Creature($"Card{i}", "G", 1, 1);
-            c.SetOwner(alice);
-            alice.Zones.Library.AddCard(c);
+            _game.Place(alice, c, ZoneType.Library);
         }
 
         var ability = oracle.Abilities.OfType<ActivatedAbility>()
@@ -5497,19 +5244,17 @@ public class AgathasSoulCauldronTests
     [Fact]
     public void Grant_NonMana_RemoveCountersTargetPlayerDraw_RehomesCostAndDrawToBearer()
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
-        var bus = new Majik.Core.Events.EventBus();
-        var effects = new Majik.Core.Effects.ContinuousEffectsService(bus);
-        var zones = new Majik.Core.Services.ZoneService(bus);
+        var alice = _game.Alice;
+        var bob = _game.Bob;
+        var bus = _game.Services.EventBus;
+        var effects = _game.Services.Effects;
+        var zones = _game.Services.Zones;
 
         // Imprinted creature with the Etched-Oracle-style shape but WITHOUT a
         // bespoke factory (a generic stub), so the only way Agatha re-homes its
         // ability is the OracleActivatedAbilityBinder reconstruction path.
         var stub = new Creature("Counter Sage Stub", "4", 0, 0);
-        stub.SetOwner(alice);
-        alice.Zones.Graveyard.AddCard(stub);
-        stub.SetZone(ZoneType.Graveyard);
+        _game.Place(alice, stub, ZoneType.Graveyard);
 
         var bearer = SeatedBearer(alice, effects, zones);
         // Give the bearer enough +1/+1 counters to pay the reconstructed cost.
@@ -5519,15 +5264,13 @@ public class AgathasSoulCauldronTests
         for (var i = 0; i < 3; i++)
         {
             var c = new Card($"Bob Lib {i}", "");
-            c.SetOwner(bob);
-            bob.Zones.Library.AddCard(c);
-            c.SetZone(ZoneType.Library);
+            _game.Place(bob, c, ZoneType.Library);
         }
 
         var cauldron = GrantingCauldron(alice, effects, bus,
             OracleStub(("Counter Sage Stub",
                 "{1}, Remove four +1/+1 counters from this creature: Target player draws three cards.")));
-        alice.Zones.Library.AddCard(cauldron);
+        _game.Place(alice, cauldron, ZoneType.Library);
         zones.MoveCard(cauldron, ZoneType.Library, ZoneType.Battlefield, alice);
 
         Resolve(TapAbility(cauldron), stub);
@@ -5587,15 +5330,15 @@ public class AgathasSoulCauldronTests
     [Fact]
     public void Grant_RebindsBespokeFactoryCreature_Pteramander_ReducedCostHomedToBearer()
     {
-        var alice = new Player("Alice", 20);
-        var bus = new Majik.Core.Events.EventBus();
-        var effects = new Majik.Core.Effects.ContinuousEffectsService(bus);
-        var zones = new Majik.Core.Services.ZoneService(bus);
+        var alice = _game.Alice;
+        var bus = _game.Services.EventBus;
+        var effects = _game.Services.Effects;
+        var zones = _game.Services.Zones;
 
         // A REAL bespoke [CardName]-factory creature in the graveyard. Its Adapt
         // ability reads ResolutionContext.Source (RebindSafe) and carries the
         // GraveyardReducedManaCost the oracle-rebuild fallback cannot reconstruct.
-        var pteramander = PteramanderFactory.Create(alice);
+        var pteramander = (Creature)_game.Game.CreateCard(alice, "Pteramander");
         var realAbility = pteramander.Abilities.OfType<ActivatedAbility>()
             .Single(a => a is not IManaAbility);
         realAbility.RebindSafe.Should().BeTrue(
@@ -5603,13 +5346,12 @@ public class AgathasSoulCauldronTests
         realAbility.Costs.OfType<PteramanderFactory.GraveyardReducedManaCost>()
             .Single().Source.Should().BeSameAs(pteramander,
                 "before re-home the reduction is bound to Pteramander's own source");
-        alice.Zones.Graveyard.AddCard(pteramander);
-        pteramander.SetZone(ZoneType.Graveyard);
+        _game.Place(alice, pteramander, ZoneType.Graveyard);
 
         var bearer = SeatedBearer(alice, effects, zones);
 
         var cauldron = GrantingCauldron(alice, effects, bus, OracleStub());
-        alice.Zones.Library.AddCard(cauldron);
+        _game.Place(alice, cauldron, ZoneType.Library);
         zones.MoveCard(cauldron, ZoneType.Library, ZoneType.Battlefield, alice);
 
         Resolve(TapAbility(cauldron), pteramander);
@@ -5637,8 +5379,8 @@ public class AgathasSoulCauldronTests
         // Sanity: on the normal (un-rebound) path the GraveyardReducedManaCost
         // is bound to Pteramander itself, and RebindTo against a non-matching
         // source is a no-op (returns the same instance — purity).
-        var alice = new Player("Alice", 20);
-        var pteramander = PteramanderFactory.Create(alice);
+        var alice = _game.Alice;
+        var pteramander = (Creature)_game.Game.CreateCard(alice, "Pteramander");
 
         var cost = pteramander.Abilities.OfType<ActivatedAbility>()
             .Single(a => a is not IManaAbility)
@@ -5668,22 +5410,21 @@ public class AgathasSoulCauldronTests
     [Fact]
     public async Task Grant_RebindsBespokeFactoryCreature_Yawgmoth_DrawToBearerController()
     {
-        var alice = new Player("Alice", 20);
-        var bus = new Majik.Core.Events.EventBus();
-        var effects = new Majik.Core.Effects.ContinuousEffectsService(bus);
-        var zones = new Majik.Core.Services.ZoneService(bus);
+        var alice = _game.Alice;
+        var bus = _game.Services.EventBus;
+        var effects = _game.Services.Effects;
+        var zones = _game.Services.Zones;
 
         // A REAL bespoke [CardName]-factory creature in the graveyard. Its
         // activated ability is now RebindSafe (reads ResolutionContext.Source /
         // Controller) and carries the multi-leg pay-life + sacrifice-another cost
         // the oracle-rebuild fallback cannot reconstruct.
-        var yawg = YawgmothFactory.Create(alice);
+        var yawg = (Creature)_game.Game.CreateCard(alice, "Yawgmoth, Thran Physician");
         var realAbility = yawg.Abilities.OfType<ActivatedAbility>()
             .Single(a => a.Costs.Any(c => c is Majik.Core.Costs.SacrificeAnotherCreatureCost));
         realAbility.RebindSafe.Should().BeTrue(
             "the migrated Yawgmoth ability reads ResolutionContext.Source / Controller and is RebindSafe");
-        alice.Zones.Graveyard.AddCard(yawg);
-        yawg.SetZone(ZoneType.Graveyard);
+        _game.Place(alice, yawg, ZoneType.Graveyard);
 
         var bearer = SeatedBearer(alice, effects, zones);
 
@@ -5692,7 +5433,7 @@ public class AgathasSoulCauldronTests
         // depended on the oracle fallback, nothing would be emitted for this
         // multi-leg-cost ability and this test would fail.
         var cauldron = GrantingCauldron(alice, effects, bus, OracleStub());
-        alice.Zones.Library.AddCard(cauldron);
+        _game.Place(alice, cauldron, ZoneType.Library);
         zones.MoveCard(cauldron, ZoneType.Library, ZoneType.Battlefield, alice);
 
         Resolve(TapAbility(cauldron), yawg);
@@ -5722,8 +5463,7 @@ public class AgathasSoulCauldronTests
         // (ResolutionContext.Controller = bearer's controller), never the exiled
         // Yawgmoth's owner via a captured closure.
         var top = new Card("Swamp", "");
-        top.SetOwner(alice);
-        alice.Zones.Library.AddCard(top);
+        _game.Place(alice, top, ZoneType.Library);
         await rehomed.ResolveAsync(agent: null, game: null);
         alice.Zones.Hand.GetCards().Should().Contain(top,
             "the re-homed draw reads ResolutionContext.Controller (the bearer's controller)");
@@ -5747,12 +5487,12 @@ public class AgathasSoulCauldronTests
     [Fact]
     public async Task Grant_RebindsBespokeFactoryCreature_Endbringer_AllThreeAbilitiesToBearer()
     {
-        var alice = new Player("Alice", 20);
-        var bus = new Majik.Core.Events.EventBus();
-        var effects = new Majik.Core.Effects.ContinuousEffectsService(bus);
-        var zones = new Majik.Core.Services.ZoneService(bus);
+        var alice = _game.Alice;
+        var bus = _game.Services.EventBus;
+        var effects = _game.Services.Effects;
+        var zones = _game.Services.Zones;
 
-        var endbringer = EndbringerFactory.Create(alice);
+        var endbringer = (Creature)_game.Game.CreateCard(alice, "Endbringer");
         var realAbilities = endbringer.Abilities.OfType<ActivatedAbility>()
             .Where(a => a is not IManaAbility)
             .ToList();
@@ -5760,8 +5500,7 @@ public class AgathasSoulCauldronTests
             "Endbringer has three activated abilities: ping, target-player-draw, tap-target");
         realAbilities.Should().OnlyContain(a => a.RebindSafe,
             "all migrated Endbringer abilities read ResolutionContext.Source/ChosenTargets and are RebindSafe");
-        alice.Zones.Graveyard.AddCard(endbringer);
-        endbringer.SetZone(ZoneType.Graveyard);
+        _game.Place(alice, endbringer, ZoneType.Graveyard);
 
         var bearer = SeatedBearer(alice, effects, zones);
 
@@ -5769,7 +5508,7 @@ public class AgathasSoulCauldronTests
         // RebindTo of the real abilities — the binder fallback cannot
         // reconstruct a "1 damage to any target" pinger / tap-target form.
         var cauldron = GrantingCauldron(alice, effects, bus, OracleStub());
-        alice.Zones.Library.AddCard(cauldron);
+        _game.Place(alice, cauldron, ZoneType.Library);
         zones.MoveCard(cauldron, ZoneType.Library, ZoneType.Battlefield, alice);
 
         Resolve(TapAbility(cauldron), endbringer);
@@ -5787,8 +5526,7 @@ public class AgathasSoulCauldronTests
         var ping = granted.Single(a => a.Effects.Any(e =>
             e.Description.Contains("damage", StringComparison.OrdinalIgnoreCase)));
         var victim = new Creature("Victim", "1G", 5, 5);
-        victim.SetOwner(alice);
-        alice.Zones.Library.AddCard(victim);
+        _game.Place(alice, victim, ZoneType.Library);
         zones.MoveCard(victim, ZoneType.Library, ZoneType.Battlefield, alice);
         ping.SetChosenTargets(new IReadOnlyList<object>[] { new object[] { victim } });
         await ping.ResolveAsync(agent: null, game: null);
@@ -5800,9 +5538,9 @@ public class AgathasSoulCauldronTests
             e.Description.Contains("can't attack or block", StringComparison.OrdinalIgnoreCase)));
         var restrictVictim = new Creature("Restricted", "1G", 2, 2);
         restrictVictim.SetOwner(alice);
-        var victimEffects = new Majik.Core.Effects.ContinuousEffectsService(bus);
+        var victimEffects = _game.Services.Effects;
         restrictVictim.ActiveEffects = victimEffects;
-        alice.Zones.Library.AddCard(restrictVictim);
+        _game.Place(alice, restrictVictim, ZoneType.Library);
         zones.MoveCard(restrictVictim, ZoneType.Library, ZoneType.Battlefield, alice);
         restrictAbility.SetChosenTargets(new IReadOnlyList<object>[] { new object[] { restrictVictim } });
         await restrictAbility.ResolveAsync(agent: null, game: null);
@@ -5817,8 +5555,7 @@ public class AgathasSoulCauldronTests
         var draw = granted.Single(a => a.Effects.Any(e =>
             e.Description.Contains("draw", StringComparison.OrdinalIgnoreCase)));
         var top = new Card("Mountain", "");
-        top.SetOwner(alice);
-        alice.Zones.Library.AddCard(top);
+        _game.Place(alice, top, ZoneType.Library);
         await draw.ResolveAsync(agent: null, game: null);
         alice.Zones.Hand.GetCards().Should().Contain(top,
             "the re-homed draw falls back to ResolutionContext.Controller (the bearer's controller)");
@@ -5829,12 +5566,11 @@ public class AgathasSoulCauldronTests
     {
         // Sanity: the migrated ping still deals damage to its chosen target on
         // the normal (un-rebound) resolution path.
-        var alice = new Player("Alice", 20);
-        var bus = new Majik.Core.Events.EventBus();
-        var zones = new Majik.Core.Services.ZoneService(bus);
+        var alice = _game.Alice;
+        var zones = _game.Services.Zones;
 
-        var endbringer = EndbringerFactory.Create(alice);
-        alice.Zones.Library.AddCard(endbringer);
+        var endbringer = (Creature)_game.Game.CreateCard(alice, "Endbringer");
+        _game.Place(alice, endbringer, ZoneType.Library);
         zones.MoveCard(endbringer, ZoneType.Library, ZoneType.Battlefield, alice);
 
         var ping = endbringer.Abilities.OfType<ActivatedAbility>()
@@ -5865,13 +5601,15 @@ public class AgathasSoulCauldronTests
     // -----------------------------------------------------------------------
 
     [Fact]
-    public async Task Grant_RebindsBespokeFactoryCreature_ReckonerBankbuster_DrawToBearer()
+    public async Task Rule301_7_CauldronTakesNothingFromAVehicleCard_AndItsDrawStillRebinds()
     {
-        var alice = new Player("Alice", 20);
-        var bus = new Majik.Core.Events.EventBus();
-        var effects = new Majik.Core.Effects.ContinuousEffectsService(bus);
-        var zones = new Majik.Core.Services.ZoneService(bus);
+        var alice = _game.Alice;
+        var bus = _game.Services.EventBus;
+        var effects = _game.Services.Effects;
+        var zones = _game.Services.Zones;
 
+        // The factory build: the subject is its draw ability alone, and a game-built
+        // Bankbuster also has its crew ability (CR 702.122a).
         var bankbuster = ReckonerBankbusterFactory.Create(alice);
         var realAbilities = bankbuster.Abilities.OfType<ActivatedAbility>()
             .Where(a => a is not IManaAbility)
@@ -5880,8 +5618,7 @@ public class AgathasSoulCauldronTests
             "Reckoner Bankbuster has exactly one non-mana activated ability — the {T}, remove-counter draw");
         realAbilities.Should().OnlyContain(a => a.RebindSafe,
             "the migrated Bankbuster ability reads ResolutionContext.Source and is RebindSafe");
-        alice.Zones.Graveyard.AddCard(bankbuster);
-        bankbuster.SetZone(ZoneType.Graveyard);
+        _game.Place(alice, bankbuster, ZoneType.Graveyard);
 
         var bearer = SeatedBearer(alice, effects, zones);
         // Give the bearer a charge counter so the re-homed cost can remove one
@@ -5889,15 +5626,16 @@ public class AgathasSoulCauldronTests
         bearer.Counters.Add(CounterType.Charge, 1);
 
         var cauldron = GrantingCauldron(alice, effects, bus, OracleStub());
-        alice.Zones.Library.AddCard(cauldron);
+        _game.Place(alice, cauldron, ZoneType.Library);
         zones.MoveCard(cauldron, ZoneType.Library, ZoneType.Battlefield, alice);
 
         Resolve(TapAbility(cauldron), bankbuster);
 
-        var granted = GrantedActivated(bearer);
-        granted.Should().ContainSingle(
-            "Bankbuster's real draw ability is re-homed via RebindTo");
-        var draw = granted[0];
+        GrantedActivated(bearer).Should().BeEmpty(
+            "an uncrewed Vehicle card is not a creature card (CR 301.7), so the Cauldron grants nothing");
+
+        // The ability itself still re-homes (what Mairsil-style borrowing uses).
+        var draw = realAbilities[0].RebindTo(bearer, alice);
         draw.Source.Should().BeSameAs(bearer,
             "the re-homed draw is sourced on the BEARER (CR 707.2)");
         draw.RebindSafe.Should().BeTrue("RebindTo preserves the re-source provenance");
@@ -5907,8 +5645,7 @@ public class AgathasSoulCauldronTests
         // Resolving the re-homed draw draws for the BEARER's controller, never
         // the exiled Bankbuster's owner via a captured closure.
         var top = new Card("Island", "");
-        top.SetOwner(alice);
-        alice.Zones.Library.AddCard(top);
+        _game.Place(alice, top, ZoneType.Library);
         await draw.ResolveAsync(agent: null, game: null);
         alice.Zones.Hand.GetCards().Should().Contain(top,
             "the re-homed draw reads the source's controller (the bearer's controller)");
@@ -5919,20 +5656,20 @@ public class AgathasSoulCauldronTests
     {
         // Sanity: the migrated draw still draws for its own source's controller
         // on the normal (un-rebound) resolution path.
-        var alice = new Player("Alice", 20);
-        var bus = new Majik.Core.Events.EventBus();
-        var zones = new Majik.Core.Services.ZoneService(bus);
+        var alice = _game.Alice;
+        var zones = _game.Services.Zones;
 
+        // The factory build: the subject is its draw ability alone, and a game-built
+        // Bankbuster also has its crew ability (CR 702.122a).
         var bankbuster = ReckonerBankbusterFactory.Create(alice);
-        alice.Zones.Library.AddCard(bankbuster);
+        _game.Place(alice, bankbuster, ZoneType.Library);
         zones.MoveCard(bankbuster, ZoneType.Library, ZoneType.Battlefield, alice);
 
         var draw = bankbuster.Abilities.OfType<ActivatedAbility>()
             .Single(a => a is not IManaAbility);
 
         var top = new Card("Plains", "");
-        top.SetOwner(alice);
-        alice.Zones.Library.AddCard(top);
+        _game.Place(alice, top, ZoneType.Library);
         await draw.ResolveAsync(agent: null, game: null);
         alice.Zones.Hand.GetCards().Should().Contain(top,
             "the un-rebound draw draws for its own source's controller");
@@ -5954,26 +5691,25 @@ public class AgathasSoulCauldronTests
     [Fact]
     public async Task Grant_RebindsBespokeFactoryCreature_VexingShusher_ToBearer()
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
-        var bus = new Majik.Core.Events.EventBus();
-        var effects = new Majik.Core.Effects.ContinuousEffectsService(bus);
-        var zones = new Majik.Core.Services.ZoneService(bus);
+        var alice = _game.Alice;
+        var bob = _game.Bob;
+        var bus = _game.Services.EventBus;
+        var effects = _game.Services.Effects;
+        var zones = _game.Services.Zones;
 
         // A REAL bespoke [CardName]-factory creature in the graveyard. Its
         // "{R/G}: target spell can't be countered" ability is now RebindSafe.
-        var shusher = VexingShusherFactory.Create(alice);
+        var shusher = (Creature)_game.Game.CreateCard(alice, "Vexing Shusher");
         shusher.Abilities.OfType<ActivatedAbility>()
             .Single(a => a is not IManaAbility)
             .RebindSafe.Should().BeTrue(
                 "the migrated Vexing Shusher grant reads ResolutionContext targets and is RebindSafe");
-        alice.Zones.Graveyard.AddCard(shusher);
-        shusher.SetZone(ZoneType.Graveyard);
+        _game.Place(alice, shusher, ZoneType.Graveyard);
 
         var bearer = SeatedBearer(alice, effects, zones);
 
         var cauldron = GrantingCauldron(alice, effects, bus, OracleStub());
-        alice.Zones.Library.AddCard(cauldron);
+        _game.Place(alice, cauldron, ZoneType.Library);
         zones.MoveCard(cauldron, ZoneType.Library, ZoneType.Battlefield, alice);
 
         Resolve(TapAbility(cauldron), shusher);
@@ -5989,8 +5725,8 @@ public class AgathasSoulCauldronTests
         var bolt = new Majik.Core.Cards.Instant("Lightning Bolt", "{R}");
         bolt.SetOwner(bob);
         bolt.SetController(bob);
-        bolt.SetZone(ZoneType.Stack);
-        var stack = new Majik.Core.Stack.Stack(bus);
+        _game.Place(bob, bolt, ZoneType.Stack);
+        var stack = _game.Services.Stack;
         var boltSpell = new Majik.Core.Spells.Spell(bolt, bob);
         stack.Push(boltSpell);
         boltSpell.CannotBeCountered.Should().BeFalse("counterable before the grant resolves");
@@ -6012,27 +5748,26 @@ public class AgathasSoulCauldronTests
     [Fact]
     public async Task Grant_RebindsBespokeFactoryCreature_InsolentNeonate_ToBearer()
     {
-        var alice = new Player("Alice", 20);
-        var bus = new Majik.Core.Events.EventBus();
-        var effects = new Majik.Core.Effects.ContinuousEffectsService(bus);
-        var zones = new Majik.Core.Services.ZoneService(bus);
+        var alice = _game.Alice;
+        var bus = _game.Services.EventBus;
+        var effects = _game.Services.Effects;
+        var zones = _game.Services.Zones;
 
         // A REAL bespoke [CardName]-factory creature in the graveyard. Its
         // "Discard a card, Sacrifice this creature: Draw a card" ability is now
         // RebindSafe (its bespoke DiscardACardCost is reused verbatim by
         // RebindTo; the sacrifice cost re-homes via AdditionalCost.RebindSource).
-        var neonate = InsolentNeonateFactory.Create(alice);
+        var neonate = (Creature)_game.Game.CreateCard(alice, "Insolent Neonate");
         neonate.Abilities.OfType<ActivatedAbility>()
             .Single(a => a is not IManaAbility)
             .RebindSafe.Should().BeTrue(
                 "the migrated Insolent Neonate ability reads ResolutionContext.Source/.Controller and is RebindSafe");
-        alice.Zones.Graveyard.AddCard(neonate);
-        neonate.SetZone(ZoneType.Graveyard);
+        _game.Place(alice, neonate, ZoneType.Graveyard);
 
         var bearer = SeatedBearer(alice, effects, zones);
 
         var cauldron = GrantingCauldron(alice, effects, bus, OracleStub());
-        alice.Zones.Library.AddCard(cauldron);
+        _game.Place(alice, cauldron, ZoneType.Library);
         zones.MoveCard(cauldron, ZoneType.Library, ZoneType.Battlefield, alice);
 
         Resolve(TapAbility(cauldron), neonate);
@@ -6051,8 +5786,7 @@ public class AgathasSoulCauldronTests
         // Resolving the re-homed ability sacrifices the BEARER and draws for the
         // bearer's controller — never the exiled Insolent Neonate.
         var top = new Card("Plains", "");
-        top.SetOwner(alice);
-        alice.Zones.Library.AddCard(top);
+        _game.Place(alice, top, ZoneType.Library);
 
         bearer.Zone.Should().Be(ZoneType.Battlefield, "the bearer is alive before resolution");
         await draw.ResolveAsync(agent: null, game: null);
@@ -6068,29 +5802,28 @@ public class AgathasSoulCauldronTests
     [Fact]
     public async Task Grant_RebindsBespokeFactoryCreature_MausoleumWanderer_ToBearer_XReadsBearerPower()
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
-        var bus = new Majik.Core.Events.EventBus();
-        var effects = new Majik.Core.Effects.ContinuousEffectsService(bus);
-        var zones = new Majik.Core.Services.ZoneService(bus);
+        var alice = _game.Alice;
+        var bob = _game.Bob;
+        var bus = _game.Services.EventBus;
+        var effects = _game.Services.Effects;
+        var zones = _game.Services.Zones;
 
         // A REAL bespoke [CardName]-factory creature in the graveyard. Its
         // "Sacrifice ~: counter unless pay X" ability is now RebindSafe (the
         // sacrifice cost re-homes via RebindSource; X reads the source's power).
-        var wanderer = MausoleumWandererFactory.Create(alice);
+        var wanderer = (Creature)_game.Game.CreateCard(alice, "Mausoleum Wanderer");
         wanderer.Abilities.OfType<ActivatedAbility>()
             .Single(a => a is not IManaAbility)
             .RebindSafe.Should().BeTrue(
                 "the migrated Mausoleum Wanderer ability reads ResolutionContext.Source and is RebindSafe");
-        alice.Zones.Graveyard.AddCard(wanderer);
-        wanderer.SetZone(ZoneType.Graveyard);
+        _game.Place(alice, wanderer, ZoneType.Graveyard);
 
         // Bearer is a 4/4 base (+1/+1 counter = 5/5) — so X reads the BEARER's
         // power (5), NOT the exiled Wanderer's printed power (1).
         var bearer = SeatedBearer(alice, effects, zones, power: 4, toughness: 4);
 
         var cauldron = GrantingCauldron(alice, effects, bus, OracleStub());
-        alice.Zones.Library.AddCard(cauldron);
+        _game.Place(alice, cauldron, ZoneType.Library);
         zones.MoveCard(cauldron, ZoneType.Library, ZoneType.Battlefield, alice);
 
         Resolve(TapAbility(cauldron), wanderer);
@@ -6107,8 +5840,8 @@ public class AgathasSoulCauldronTests
         var sorcery = new Majik.Core.Cards.Sorcery("Big Spell", "{4}{B}");
         sorcery.SetOwner(bob);
         sorcery.SetController(bob);
-        sorcery.SetZone(ZoneType.Stack);
-        var stack = new Majik.Core.Stack.Stack(bus);
+        _game.Place(bob, sorcery, ZoneType.Stack);
+        var stack = _game.Services.Stack;
         var stackSpell = new Majik.Core.Spells.Spell(sorcery, bob);
         stack.Push(stackSpell);
 
@@ -6148,29 +5881,28 @@ public class AgathasSoulCauldronTests
     [Fact]
     public async Task Grant_RebindsBespokeFactoryCreature_Boromir_SacGrantToBearer()
     {
-        var alice = new Player("Alice", 20);
-        var bus = new Majik.Core.Events.EventBus();
-        var effects = new Majik.Core.Effects.ContinuousEffectsService(bus);
-        var zones = new Majik.Core.Services.ZoneService(bus);
+        var alice = _game.Alice;
+        var bus = _game.Services.EventBus;
+        var effects = _game.Services.Effects;
+        var zones = _game.Services.Zones;
 
         // A REAL bespoke [CardName]-factory creature in the graveyard. Its
         // "Sacrifice Boromir: Creatures you control gain indestructible until
         // end of turn. The Ring tempts you." ability is now RebindSafe (the
         // self-sacrifice cost re-homes via IRebindableCost; the grant reads
         // ResolutionContext.Source / .Controller).
-        var boromir = BoromirWardenOfTheTowerFactory.Create(alice);
+        var boromir = (Creature)_game.Game.CreateCard(alice, "Boromir, Warden of the Tower");
         boromir.Abilities.OfType<ActivatedAbility>()
             .Single(a => a is not IManaAbility
                 && a.Costs.OfType<Majik.Core.Costs.SacrificeSelfCost>().Any())
             .RebindSafe.Should().BeTrue(
                 "the migrated Boromir sac ability reads ResolutionContext.Source/.Controller and is RebindSafe");
-        alice.Zones.Graveyard.AddCard(boromir);
-        boromir.SetZone(ZoneType.Graveyard);
+        _game.Place(alice, boromir, ZoneType.Graveyard);
 
         var bearer = SeatedBearer(alice, effects, zones);
 
         var cauldron = GrantingCauldron(alice, effects, bus, OracleStub());
-        alice.Zones.Library.AddCard(cauldron);
+        _game.Place(alice, cauldron, ZoneType.Library);
         zones.MoveCard(cauldron, ZoneType.Library, ZoneType.Battlefield, alice);
 
         Resolve(TapAbility(cauldron), boromir);
@@ -6188,11 +5920,7 @@ public class AgathasSoulCauldronTests
         // A second creature the BEARER's controller controls — should receive
         // the indestructible grant when the re-homed ability resolves.
         var other = new Creature("Other Soldier", "{W}", 1, 1);
-        other.SetOwner(alice);
-        other.ChangeController(alice);
-        other.SetZone(ZoneType.Battlefield);
-        other.ActiveEffects = new Majik.Core.Effects.ContinuousEffectsService(bus);
-        alice.Zones.Battlefield.AddCard(other);
+        _game.Place(alice, other);
 
         // Resolve the re-homed ability through a live GameContext (Source = bearer).
         var game = new Majik.Core.Game.GameContext(
@@ -6201,7 +5929,7 @@ public class AgathasSoulCauldronTests
             activePlayer: alice,
             turnNumber: 1,
             currentPhase: null,
-            stack: new Majik.Core.Stack.Stack(bus));
+            stack: _game.Services.Stack);
         await sac.ResolveAsync(agent: null, game: game);
 
         // The grant affects the BEARER's controller's creatures (CR 613.1f).
@@ -6226,15 +5954,15 @@ public class AgathasSoulCauldronTests
     [Fact]
     public async Task Grant_RebindsBespokeFactoryCreature_Heliod_LifelinkGrantToBearer()
     {
-        var alice = new Player("Alice", 20);
-        var bus = new Majik.Core.Events.EventBus();
-        var effects = new Majik.Core.Effects.ContinuousEffectsService(bus);
-        var zones = new Majik.Core.Services.ZoneService(bus);
+        var alice = _game.Alice;
+        var bus = _game.Services.EventBus;
+        var effects = _game.Services.Effects;
+        var zones = _game.Services.Zones;
 
         // A REAL bespoke [CardName]-factory creature in the graveyard. Its sole
         // non-mana activated ability (the {1}{W} lifelink grant) is now
         // RebindSafe (the "Another" check reads ResolutionContext.Source).
-        var heliod = HeliodSunCrownedFactory.Create(alice);
+        var heliod = (Creature)_game.Game.CreateCard(alice, "Heliod, Sun-Crowned");
         var realAbilities = heliod.Abilities.OfType<ActivatedAbility>()
             .Where(a => a is not IManaAbility)
             .ToList();
@@ -6242,13 +5970,12 @@ public class AgathasSoulCauldronTests
             "Heliod has exactly one non-mana activated ability — the {1}{W} lifelink grant");
         realAbilities.Should().OnlyContain(a => a.RebindSafe,
             "the migrated Heliod ability reads ResolutionContext.Source and is RebindSafe");
-        alice.Zones.Graveyard.AddCard(heliod);
-        heliod.SetZone(ZoneType.Graveyard);
+        _game.Place(alice, heliod, ZoneType.Graveyard);
 
         var bearer = SeatedBearer(alice, effects, zones);
 
         var cauldron = GrantingCauldron(alice, effects, bus, OracleStub());
-        alice.Zones.Library.AddCard(cauldron);
+        _game.Place(alice, cauldron, ZoneType.Library);
         zones.MoveCard(cauldron, ZoneType.Library, ZoneType.Battlefield, alice);
 
         Resolve(TapAbility(cauldron), heliod);
@@ -6264,10 +5991,9 @@ public class AgathasSoulCauldronTests
         // Another creature the BEARER's controller controls — the legal
         // "Another target creature" for the re-homed grant.
         var ally = new Creature("Ally Soldier", "{W}", 1, 1);
-        ally.SetOwner(alice);
         ally.ChangeController(alice);
-        ally.ActiveEffects = new Majik.Core.Effects.ContinuousEffectsService(bus);
-        alice.Zones.Library.AddCard(ally);
+        ally.ActiveEffects = _game.Services.Effects;
+        _game.Place(alice, ally, ZoneType.Library);
         zones.MoveCard(ally, ZoneType.Library, ZoneType.Battlefield, alice);
 
         lifelinkGrant.SetChosenTargets(new IReadOnlyList<object>[] { new object[] { ally } });
@@ -6280,7 +6006,7 @@ public class AgathasSoulCauldronTests
 
         // "Another" now excludes the BEARER (ResolutionContext.Source), not the
         // exiled Heliod — targeting the bearer itself grants nothing.
-        bearer.ActiveEffects = new Majik.Core.Effects.ContinuousEffectsService(bus);
+        bearer.ActiveEffects = _game.Services.Effects;
         lifelinkGrant.SetChosenTargets(new IReadOnlyList<object>[] { new object[] { bearer } });
         await lifelinkGrant.ResolveAsync(agent: null, game: null);
         bearer.ActiveEffects.Compute(bearer).Keywords
@@ -6307,28 +6033,27 @@ public class AgathasSoulCauldronTests
     [Fact]
     public async Task Grant_RebindsBespokeFactoryCreature_PashalikMons_TokenMakerToBearer()
     {
-        var alice = new Player("Alice", 20);
-        var bus = new Majik.Core.Events.EventBus();
-        var effects = new Majik.Core.Effects.ContinuousEffectsService(bus);
-        var zones = new Majik.Core.Services.ZoneService(bus);
+        var alice = _game.Alice;
+        var bus = _game.Services.EventBus;
+        var effects = _game.Services.Effects;
+        var zones = _game.Services.Zones;
 
         // A REAL bespoke [CardName]-factory creature in the graveyard. Its
         // {3}{R}, Sacrifice a Goblin: create two 1/1 red Goblin tokens ability is
         // RebindSafe (the effect reads ResolutionContext.Source's controller; the
         // SacrificeAGoblinCost re-homes via IRebindableCost).
-        var mons = PashalikMonsFactory.Create(alice, zones);
+        var mons = (Creature)_game.Game.CreateCard(alice, "Pashalik Mons");
         mons.Abilities.OfType<ActivatedAbility>()
             .Single(a => a is not IManaAbility
                 && a.Costs.OfType<SacrificeAGoblinCost>().Any())
             .RebindSafe.Should().BeTrue(
                 "the migrated Pashalik Mons token-maker reads ResolutionContext.Source and is RebindSafe");
-        alice.Zones.Graveyard.AddCard(mons);
-        mons.SetZone(ZoneType.Graveyard);
+        _game.Place(alice, mons, ZoneType.Graveyard);
 
         var bearer = SeatedBearer(alice, effects, zones);
 
         var cauldron = GrantingCauldron(alice, effects, bus, OracleStub());
-        alice.Zones.Library.AddCard(cauldron);
+        _game.Place(alice, cauldron, ZoneType.Library);
         zones.MoveCard(cauldron, ZoneType.Library, ZoneType.Battlefield, alice);
 
         Resolve(TapAbility(cauldron), mons);
@@ -6362,12 +6087,11 @@ public class AgathasSoulCauldronTests
         // Sanity: the migrated effect mints tokens under its OWN source's
         // controller on the normal (un-rebound) resolution path —
         // ResolutionContext.Source = the card.
-        var alice = new Player("Alice", 20);
-        var bus = new Majik.Core.Events.EventBus();
-        var zones = new Majik.Core.Services.ZoneService(bus);
+        var alice = _game.Alice;
+        var zones = _game.Services.Zones;
 
-        var mons = PashalikMonsFactory.Create(alice, zones);
-        alice.Zones.Library.AddCard(mons);
+        var mons = (Creature)_game.Game.CreateCard(alice, "Pashalik Mons");
+        _game.Place(alice, mons, ZoneType.Library);
         zones.MoveCard(mons, ZoneType.Library, ZoneType.Battlefield, alice);
 
         var tokenMaker = mons.Abilities.OfType<ActivatedAbility>()
@@ -6388,16 +6112,16 @@ public class AgathasSoulCauldronTests
     [Fact]
     public async Task Grant_RebindsBespokeFactoryCreature_FanaticalFirebrand_SacPingToBearer()
     {
-        var alice = new Player("Alice", 20);
-        var bus = new Majik.Core.Events.EventBus();
-        var effects = new Majik.Core.Effects.ContinuousEffectsService(bus);
-        var zones = new Majik.Core.Services.ZoneService(bus);
+        var alice = _game.Alice;
+        var bus = _game.Services.EventBus;
+        var effects = _game.Services.Effects;
+        var zones = _game.Services.Zones;
 
         // A REAL bespoke [CardName]-factory creature in the graveyard. Its
         // {T}, Sacrifice this creature: 1 damage to any target ability is
         // RebindSafe (the closure sacrifices ResolutionContext.Source and sources
         // the damage from it).
-        var firebrand = FanaticalFirebrandFactory.Create(alice, bus);
+        var firebrand = (Creature)_game.Game.CreateCard(alice, "Fanatical Firebrand");
         var realAbilities = firebrand.Abilities.OfType<ActivatedAbility>()
             .Where(a => a is not IManaAbility)
             .ToList();
@@ -6405,13 +6129,12 @@ public class AgathasSoulCauldronTests
             "Fanatical Firebrand has exactly one non-mana activated ability — the sac-ping");
         realAbilities.Should().OnlyContain(a => a.RebindSafe,
             "the migrated Fanatical Firebrand ability reads ResolutionContext.Source and is RebindSafe");
-        alice.Zones.Graveyard.AddCard(firebrand);
-        firebrand.SetZone(ZoneType.Graveyard);
+        _game.Place(alice, firebrand, ZoneType.Graveyard);
 
         var bearer = SeatedBearer(alice, effects, zones);
 
         var cauldron = GrantingCauldron(alice, effects, bus, OracleStub());
-        alice.Zones.Library.AddCard(cauldron);
+        _game.Place(alice, cauldron, ZoneType.Library);
         zones.MoveCard(cauldron, ZoneType.Library, ZoneType.Battlefield, alice);
 
         Resolve(TapAbility(cauldron), firebrand);
@@ -6430,8 +6153,7 @@ public class AgathasSoulCauldronTests
         // A creature to absorb the ping; resolving sacrifices the BEARER and deals
         // 1 damage to the chosen target — the exiled Firebrand is untouched.
         var victim = new Creature("Victim", "1G", 4, 4);
-        victim.SetOwner(alice);
-        alice.Zones.Library.AddCard(victim);
+        _game.Place(alice, victim, ZoneType.Library);
         zones.MoveCard(victim, ZoneType.Library, ZoneType.Battlefield, alice);
 
         ping.SetChosenTargets(new IReadOnlyList<object>[] { new object[] { victim } });
@@ -6449,20 +6171,18 @@ public class AgathasSoulCauldronTests
     {
         // Sanity: the migrated effect sacrifices its OWN source on the normal
         // (un-rebound) resolution path — ResolutionContext.Source = the card.
-        var alice = new Player("Alice", 20);
-        var bus = new Majik.Core.Events.EventBus();
-        var zones = new Majik.Core.Services.ZoneService(bus);
+        var alice = _game.Alice;
+        var zones = _game.Services.Zones;
 
-        var firebrand = FanaticalFirebrandFactory.Create(alice, bus);
-        alice.Zones.Library.AddCard(firebrand);
+        var firebrand = (Creature)_game.Game.CreateCard(alice, "Fanatical Firebrand");
+        _game.Place(alice, firebrand, ZoneType.Library);
         zones.MoveCard(firebrand, ZoneType.Library, ZoneType.Battlefield, alice);
 
         var ping = firebrand.Abilities.OfType<ActivatedAbility>()
             .Single(a => a is not IManaAbility);
 
         var victim = new Creature("Victim", "1G", 4, 4);
-        victim.SetOwner(alice);
-        alice.Zones.Library.AddCard(victim);
+        _game.Place(alice, victim, ZoneType.Library);
         zones.MoveCard(victim, ZoneType.Library, ZoneType.Battlefield, alice);
 
         ping.SetChosenTargets(new IReadOnlyList<object>[] { new object[] { victim } });
@@ -6477,10 +6197,10 @@ public class AgathasSoulCauldronTests
     [Fact]
     public async Task Grant_RebindsBespokeFactoryCreature_GuideOfSouls_FlyingPumpGrantToBearer()
     {
-        var alice = new Player("Alice", 20);
-        var bus = new Majik.Core.Events.EventBus();
-        var effects = new Majik.Core.Effects.ContinuousEffectsService(bus);
-        var zones = new Majik.Core.Services.ZoneService(bus);
+        var alice = _game.Alice;
+        var bus = _game.Services.EventBus;
+        var effects = _game.Services.Effects;
+        var zones = _game.Services.Zones;
 
         // A REAL bespoke [CardName]-factory creature in the graveyard. Its
         // {E}{E}: target creature gains flying and +1/+1 ability is RebindSafe
@@ -6488,7 +6208,7 @@ public class AgathasSoulCauldronTests
         // bespoke PayEnergyCost is OUTSIDE the OracleActivatedAbilityBinder
         // reconstructable set, so RebindTo of the real ability is the only sound
         // re-home.
-        var guide = GuideOfSoulsFactory.Create(alice);
+        var guide = (Creature)_game.Game.CreateCard(alice, "Guide of Souls");
         var realAbilities = guide.Abilities.OfType<ActivatedAbility>()
             .Where(a => a is not IManaAbility)
             .ToList();
@@ -6496,13 +6216,12 @@ public class AgathasSoulCauldronTests
             "Guide of Souls has exactly one non-mana activated ability — the {E}{E} flying+pump grant");
         realAbilities.Should().OnlyContain(a => a.RebindSafe,
             "the migrated Guide of Souls ability is RebindSafe");
-        alice.Zones.Graveyard.AddCard(guide);
-        guide.SetZone(ZoneType.Graveyard);
+        _game.Place(alice, guide, ZoneType.Graveyard);
 
         var bearer = SeatedBearer(alice, effects, zones);
 
         var cauldron = GrantingCauldron(alice, effects, bus, OracleStub());
-        alice.Zones.Library.AddCard(cauldron);
+        _game.Place(alice, cauldron, ZoneType.Library);
         zones.MoveCard(cauldron, ZoneType.Library, ZoneType.Battlefield, alice);
 
         Resolve(TapAbility(cauldron), guide);
@@ -6515,9 +6234,8 @@ public class AgathasSoulCauldronTests
 
         // A creature on the battlefield to receive the targeted grant.
         var ally = new Creature("Ally Bear", "1G", 2, 2);
-        ally.SetOwner(alice);
         ally.ChangeController(alice);
-        alice.Zones.Library.AddCard(ally);
+        _game.Place(alice, ally, ZoneType.Library);
         zones.MoveCard(ally, ZoneType.Library, ZoneType.Battlefield, alice);
         ally.ActiveEffects = effects;
 
@@ -6544,22 +6262,20 @@ public class AgathasSoulCauldronTests
     {
         // Sanity: the migrated effect grants flying + pump to the chosen target on
         // the normal (un-rebound) resolution path — independent of the source.
-        var alice = new Player("Alice", 20);
-        var bus = new Majik.Core.Events.EventBus();
-        var effects = new Majik.Core.Effects.ContinuousEffectsService(bus);
-        var zones = new Majik.Core.Services.ZoneService(bus);
+        var alice = _game.Alice;
+        var effects = _game.Services.Effects;
+        var zones = _game.Services.Zones;
 
-        var guide = GuideOfSoulsFactory.Create(alice);
-        alice.Zones.Library.AddCard(guide);
+        var guide = (Creature)_game.Game.CreateCard(alice, "Guide of Souls");
+        _game.Place(alice, guide, ZoneType.Library);
         zones.MoveCard(guide, ZoneType.Library, ZoneType.Battlefield, alice);
 
         var grant = guide.Abilities.OfType<ActivatedAbility>()
             .Single(a => a is not IManaAbility);
 
         var ally = new Creature("Ally Bear", "1G", 2, 2);
-        ally.SetOwner(alice);
         ally.ChangeController(alice);
-        alice.Zones.Library.AddCard(ally);
+        _game.Place(alice, ally, ZoneType.Library);
         zones.MoveCard(ally, ZoneType.Library, ZoneType.Battlefield, alice);
         ally.ActiveEffects = effects;
 
@@ -6588,12 +6304,12 @@ public class AgathasSoulCauldronTests
     [Fact]
     public async Task Grant_RebindsBespokeFactoryCreature_Sai_DrawToBearerController()
     {
-        var alice = new Player("Alice", 20);
-        var bus = new Majik.Core.Events.EventBus();
-        var effects = new Majik.Core.Effects.ContinuousEffectsService(bus);
-        var zones = new Majik.Core.Services.ZoneService(bus);
+        var alice = _game.Alice;
+        var bus = _game.Services.EventBus;
+        var effects = _game.Services.Effects;
+        var zones = _game.Services.Zones;
 
-        var sai = SaiMasterThopteristFactory.Create(alice);
+        var sai = (Creature)_game.Game.CreateCard(alice, "Sai, Master Thopterist");
         var realAbilities = sai.Abilities.OfType<ActivatedAbility>()
             .Where(a => a is not IManaAbility)
             .ToList();
@@ -6601,13 +6317,12 @@ public class AgathasSoulCauldronTests
             "Sai has exactly one non-mana activated ability — {1}{U}, Sac two artifacts: Draw");
         realAbilities.Should().OnlyContain(a => a.RebindSafe,
             "the migrated Sai draw reads ResolutionContext.Source and is RebindSafe");
-        alice.Zones.Graveyard.AddCard(sai);
-        sai.SetZone(ZoneType.Graveyard);
+        _game.Place(alice, sai, ZoneType.Graveyard);
 
         var bearer = SeatedBearer(alice, effects, zones);
 
         var cauldron = GrantingCauldron(alice, effects, bus, OracleStub());
-        alice.Zones.Library.AddCard(cauldron);
+        _game.Place(alice, cauldron, ZoneType.Library);
         zones.MoveCard(cauldron, ZoneType.Library, ZoneType.Battlefield, alice);
 
         Resolve(TapAbility(cauldron), sai);
@@ -6622,9 +6337,7 @@ public class AgathasSoulCauldronTests
         for (int i = 0; i < 3; i++)
         {
             var libCard = new Creature($"Lib {i}", "U", 1, 1);
-            libCard.SetOwner(alice);
-            alice.Zones.Library.AddCard(libCard);
-            libCard.SetZone(ZoneType.Library);
+            _game.Place(alice, libCard, ZoneType.Library);
         }
         var handBefore = alice.Zones.Hand.GetCards().Count();
         await draw.ResolveAsync(agent: null, game: null);
@@ -6635,15 +6348,13 @@ public class AgathasSoulCauldronTests
     [Fact]
     public async Task BespokeSaiDraw_ResolvesOnOwnSourceWhenNotRebound()
     {
-        var alice = new Player("Alice", 20);
-        var sai = SaiMasterThopteristFactory.Create(alice);
+        var alice = _game.Alice;
+        var sai = (Creature)_game.Game.CreateCard(alice, "Sai, Master Thopterist");
         var draw = sai.Abilities.OfType<ActivatedAbility>()
             .Single(a => a is not IManaAbility);
 
         var libCard = new Creature("Lib", "U", 1, 1);
-        libCard.SetOwner(alice);
-        alice.Zones.Library.AddCard(libCard);
-        libCard.SetZone(ZoneType.Library);
+        _game.Place(alice, libCard, ZoneType.Library);
 
         var before = alice.Zones.Hand.GetCards().Count();
         await draw.ResolveAsync(agent: null, game: null);
@@ -6654,12 +6365,12 @@ public class AgathasSoulCauldronTests
     [Fact]
     public async Task Grant_RebindsBespokeFactoryCreature_WhirlerVirtuoso_ThopterToBearerController()
     {
-        var alice = new Player("Alice", 20);
-        var bus = new Majik.Core.Events.EventBus();
-        var effects = new Majik.Core.Effects.ContinuousEffectsService(bus);
-        var zones = new Majik.Core.Services.ZoneService(bus);
+        var alice = _game.Alice;
+        var bus = _game.Services.EventBus;
+        var effects = _game.Services.Effects;
+        var zones = _game.Services.Zones;
 
-        var whirler = WhirlerVirtuosoFactory.Create(alice);
+        var whirler = (Creature)_game.Game.CreateCard(alice, "Whirler Virtuoso");
         var realAbilities = whirler.Abilities.OfType<ActivatedAbility>()
             .Where(a => a is not IManaAbility)
             .ToList();
@@ -6667,13 +6378,12 @@ public class AgathasSoulCauldronTests
             "Whirler Virtuoso has exactly one non-mana activated ability — the energy token-maker");
         realAbilities.Should().OnlyContain(a => a.RebindSafe,
             "the migrated Whirler token-maker reads ResolutionContext.Source and is RebindSafe");
-        alice.Zones.Graveyard.AddCard(whirler);
-        whirler.SetZone(ZoneType.Graveyard);
+        _game.Place(alice, whirler, ZoneType.Graveyard);
 
         var bearer = SeatedBearer(alice, effects, zones);
 
         var cauldron = GrantingCauldron(alice, effects, bus, OracleStub());
-        alice.Zones.Library.AddCard(cauldron);
+        _game.Place(alice, cauldron, ZoneType.Library);
         zones.MoveCard(cauldron, ZoneType.Library, ZoneType.Battlefield, alice);
 
         Resolve(TapAbility(cauldron), whirler);
@@ -6697,12 +6407,11 @@ public class AgathasSoulCauldronTests
     [Fact]
     public async Task BespokeWhirlerThopter_ResolvesOnOwnSourceWhenNotRebound()
     {
-        var alice = new Player("Alice", 20);
-        var bus = new Majik.Core.Events.EventBus();
-        var zones = new Majik.Core.Services.ZoneService(bus);
+        var alice = _game.Alice;
+        var zones = _game.Services.Zones;
 
-        var whirler = WhirlerVirtuosoFactory.Create(alice);
-        alice.Zones.Library.AddCard(whirler);
+        var whirler = (Creature)_game.Game.CreateCard(alice, "Whirler Virtuoso");
+        _game.Place(alice, whirler, ZoneType.Library);
         zones.MoveCard(whirler, ZoneType.Library, ZoneType.Battlefield, alice);
 
         var tokenMaker = whirler.Abilities.OfType<ActivatedAbility>()
@@ -6720,12 +6429,12 @@ public class AgathasSoulCauldronTests
     [Fact]
     public async Task Grant_RebindsBespokeFactoryCreature_PsychicFrog_CounterToBearer()
     {
-        var alice = new Player("Alice", 20);
-        var bus = new Majik.Core.Events.EventBus();
-        var effects = new Majik.Core.Effects.ContinuousEffectsService(bus);
-        var zones = new Majik.Core.Services.ZoneService(bus);
+        var alice = _game.Alice;
+        var bus = _game.Services.EventBus;
+        var effects = _game.Services.Effects;
+        var zones = _game.Services.Zones;
 
-        var frog = PsychicFrogFactory.Create(alice);
+        var frog = (Creature)_game.Game.CreateCard(alice, "Psychic Frog");
         var realAbilities = frog.Abilities.OfType<ActivatedAbility>()
             .Where(a => a is not IManaAbility)
             .ToList();
@@ -6733,13 +6442,12 @@ public class AgathasSoulCauldronTests
             "Psychic Frog has two wired non-mana activated abilities — discard→+1/+1 and exile-3→flying");
         realAbilities.Should().OnlyContain(a => a.RebindSafe,
             "both migrated Psychic Frog abilities read ResolutionContext.Source and are RebindSafe");
-        alice.Zones.Graveyard.AddCard(frog);
-        frog.SetZone(ZoneType.Graveyard);
+        _game.Place(alice, frog, ZoneType.Graveyard);
 
         var bearer = SeatedBearer(alice, effects, zones);
 
         var cauldron = GrantingCauldron(alice, effects, bus, OracleStub());
-        alice.Zones.Library.AddCard(cauldron);
+        _game.Place(alice, cauldron, ZoneType.Library);
         zones.MoveCard(cauldron, ZoneType.Library, ZoneType.Battlefield, alice);
 
         Resolve(TapAbility(cauldron), frog);
@@ -6765,8 +6473,8 @@ public class AgathasSoulCauldronTests
     [Fact]
     public async Task BespokePsychicFrogPump_ResolvesOnOwnSourceWhenNotRebound()
     {
-        var alice = new Player("Alice", 20);
-        var frog = PsychicFrogFactory.Create(alice);
+        var alice = _game.Alice;
+        var frog = (Creature)_game.Game.CreateCard(alice, "Psychic Frog");
         var pump = frog.Abilities.OfType<ActivatedAbility>()
             .Single(a => a is not IManaAbility
                 && a.Costs.OfType<Majik.Core.Costs.DiscardACardCost>().Any());
@@ -6781,12 +6489,12 @@ public class AgathasSoulCauldronTests
     [Fact]
     public async Task Grant_RebindsBespokeFactoryCreature_Slogurk_BounceToBearer()
     {
-        var alice = new Player("Alice", 20);
-        var bus = new Majik.Core.Events.EventBus();
-        var effects = new Majik.Core.Effects.ContinuousEffectsService(bus);
-        var zones = new Majik.Core.Services.ZoneService(bus);
+        var alice = _game.Alice;
+        var bus = _game.Services.EventBus;
+        var effects = _game.Services.Effects;
+        var zones = _game.Services.Zones;
 
-        var slogurk = SlogurkTheOverslimeFactory.Create(alice);
+        var slogurk = (Creature)_game.Game.CreateCard(alice, "Slogurk, the Overslime");
         var realAbilities = slogurk.Abilities.OfType<ActivatedAbility>()
             .Where(a => a is not IManaAbility)
             .ToList();
@@ -6794,8 +6502,7 @@ public class AgathasSoulCauldronTests
             "Slogurk has exactly one non-mana activated ability — remove-3-counters bounce");
         realAbilities.Should().OnlyContain(a => a.RebindSafe,
             "the migrated Slogurk bounce reads ResolutionContext.Source and is RebindSafe");
-        alice.Zones.Graveyard.AddCard(slogurk);
-        slogurk.SetZone(ZoneType.Graveyard);
+        _game.Place(alice, slogurk, ZoneType.Graveyard);
 
         // Bearer needs at least three +1/+1 counters so the re-homed
         // remove-three-counters cost is payable (it lands on the bearer).
@@ -6803,7 +6510,7 @@ public class AgathasSoulCauldronTests
         bearer.Counters.Add(CounterType.PlusOnePlusOne, 3);
 
         var cauldron = GrantingCauldron(alice, effects, bus, OracleStub());
-        alice.Zones.Library.AddCard(cauldron);
+        _game.Place(alice, cauldron, ZoneType.Library);
         zones.MoveCard(cauldron, ZoneType.Library, ZoneType.Battlefield, alice);
 
         Resolve(TapAbility(cauldron), slogurk);
@@ -6818,7 +6525,7 @@ public class AgathasSoulCauldronTests
         var bearerCountersBefore = bearer.Counters.Count(CounterType.PlusOnePlusOne);
         await bounce.ResolveAsync(agent: null, game: null);
 
-        bearer.Counters.Count(CounterType.PlusOnePlusOne)
+        bearer.AsItLeft()!.Counters.Count(CounterType.PlusOnePlusOne)
             .Should().Be(bearerCountersBefore - 3,
                 "the re-homed bounce removed three +1/+1 counters from the BEARER");
         bearer.Zone.Should().Be(ZoneType.Hand,
@@ -6828,12 +6535,11 @@ public class AgathasSoulCauldronTests
     [Fact]
     public async Task BespokeSlogurkBounce_ResolvesOnOwnSourceWhenNotRebound()
     {
-        var alice = new Player("Alice", 20);
-        var bus = new Majik.Core.Events.EventBus();
-        var zones = new Majik.Core.Services.ZoneService(bus);
+        var alice = _game.Alice;
+        var zones = _game.Services.Zones;
 
-        var slogurk = SlogurkTheOverslimeFactory.Create(alice, zoneService: zones, triggers: null);
-        alice.Zones.Library.AddCard(slogurk);
+        var slogurk = (Creature)_game.Game.CreateCard(alice, "Slogurk, the Overslime");
+        _game.Place(alice, slogurk, ZoneType.Library);
         zones.MoveCard(slogurk, ZoneType.Library, ZoneType.Battlefield, alice);
         slogurk.Counters.Add(CounterType.PlusOnePlusOne, 3);
 
@@ -6856,13 +6562,13 @@ public class AgathasSoulCauldronTests
         // counter into their owners' libraries." The "this creature" half now
         // reads ResolutionContext.Source (the re-homed bearer under Agatha), so
         // the granted ability shuffles the BEARER away, never the exiled Floodpits.
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
-        var bus = new Majik.Core.Events.EventBus();
-        var effects = new Majik.Core.Effects.ContinuousEffectsService(bus);
-        var zones = new Majik.Core.Services.ZoneService(bus);
+        var alice = _game.Alice;
+        var bob = _game.Bob;
+        var bus = _game.Services.EventBus;
+        var effects = _game.Services.Effects;
+        var zones = _game.Services.Zones;
 
-        var floodpits = FloodpitsDrownerFactory.Create(alice);
+        var floodpits = (Creature)_game.Game.CreateCard(alice, "Floodpits Drowner");
         var realAbilities = floodpits.Abilities.OfType<ActivatedAbility>()
             .Where(a => a is not IManaAbility)
             .ToList();
@@ -6870,22 +6576,20 @@ public class AgathasSoulCauldronTests
             "Floodpits has exactly one non-mana activated ability — the {1}{U}, {T} shuffle");
         realAbilities.Should().OnlyContain(a => a.RebindSafe,
             "the migrated shuffle reads ResolutionContext.Source and is RebindSafe");
-        alice.Zones.Graveyard.AddCard(floodpits);
-        floodpits.SetZone(ZoneType.Graveyard);
+        _game.Place(alice, floodpits, ZoneType.Graveyard);
 
         var bearer = SeatedBearer(alice, effects, zones);
 
         // A stunned enemy creature for the granted ability to target — owned by
         // Bob, so it must return to BOB's library.
         var enemy = new Creature("Stunned Enemy", "1G", 2, 2);
-        enemy.SetOwner(bob);
         enemy.ChangeController(bob);
-        bob.Zones.Library.AddCard(enemy);
+        _game.Place(bob, enemy, ZoneType.Library);
         zones.MoveCard(enemy, ZoneType.Library, ZoneType.Battlefield, bob);
         enemy.Counters.Add(CounterType.Stun, 1);
 
         var cauldron = GrantingCauldron(alice, effects, bus, OracleStub());
-        alice.Zones.Library.AddCard(cauldron);
+        _game.Place(alice, cauldron, ZoneType.Library);
         zones.MoveCard(cauldron, ZoneType.Library, ZoneType.Battlefield, alice);
 
         Resolve(TapAbility(cauldron), floodpits);
@@ -6920,19 +6624,17 @@ public class AgathasSoulCauldronTests
     {
         // Un-rebound posture: the legacy ResolutionContext (Source = null) falls
         // back to `card`, so the ability still shuffles Floodpits itself.
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
-        var bus = new Majik.Core.Events.EventBus();
-        var zones = new Majik.Core.Services.ZoneService(bus);
+        var alice = _game.Alice;
+        var bob = _game.Bob;
+        var zones = _game.Services.Zones;
 
-        var floodpits = FloodpitsDrownerFactory.Create(alice);
-        alice.Zones.Library.AddCard(floodpits);
+        var floodpits = (Creature)_game.Game.CreateCard(alice, "Floodpits Drowner");
+        _game.Place(alice, floodpits, ZoneType.Library);
         zones.MoveCard(floodpits, ZoneType.Library, ZoneType.Battlefield, alice);
 
         var enemy = new Creature("Stunned Enemy", "1G", 2, 2);
-        enemy.SetOwner(bob);
         enemy.ChangeController(bob);
-        bob.Zones.Library.AddCard(enemy);
+        _game.Place(bob, enemy, ZoneType.Library);
         zones.MoveCard(enemy, ZoneType.Library, ZoneType.Battlefield, bob);
         enemy.Counters.Add(CounterType.Stun, 1);
 
@@ -6961,13 +6663,13 @@ public class AgathasSoulCauldronTests
         // re-homes via AdditionalCost.RebindSource. So Agatha's group-grant
         // re-homes the REAL ability to the BEARER: the BEARER is sacrificed and
         // the chosen artifact is destroyed, never the exiled Caterpillar.
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
-        var bus = new Majik.Core.Events.EventBus();
-        var effects = new Majik.Core.Effects.ContinuousEffectsService(bus);
-        var zones = new Majik.Core.Services.ZoneService(bus);
+        var alice = _game.Alice;
+        var bob = _game.Bob;
+        var bus = _game.Services.EventBus;
+        var effects = _game.Services.Effects;
+        var zones = _game.Services.Zones;
 
-        var caterpillar = CausticCaterpillarFactory.Create(alice);
+        var caterpillar = (Creature)_game.Game.CreateCard(alice, "Caustic Caterpillar");
         var realAbilities = caterpillar.Abilities.OfType<ActivatedAbility>()
             .Where(a => a is not IManaAbility)
             .ToList();
@@ -6975,21 +6677,19 @@ public class AgathasSoulCauldronTests
             "Caustic Caterpillar has exactly one non-mana activated ability — the sac-then-destroy");
         realAbilities.Should().OnlyContain(a => a.RebindSafe,
             "the migrated Caterpillar ability reads ResolutionContext.Source and is RebindSafe");
-        alice.Zones.Graveyard.AddCard(caterpillar);
-        caterpillar.SetZone(ZoneType.Graveyard);
+        _game.Place(alice, caterpillar, ZoneType.Graveyard);
 
         var bearer = SeatedBearer(alice, effects, zones);
 
         // A target artifact on the battlefield to be destroyed (owned by Bob,
         // so it lands in BOB's graveyard).
         var trinket = new Artifact("Bob's Trinket", "{2}");
-        trinket.SetOwner(bob);
         trinket.ChangeController(bob);
-        bob.Zones.Library.AddCard(trinket);
+        _game.Place(bob, trinket, ZoneType.Library);
         zones.MoveCard(trinket, ZoneType.Library, ZoneType.Battlefield, bob);
 
         var cauldron = GrantingCauldron(alice, effects, bus, OracleStub());
-        alice.Zones.Library.AddCard(cauldron);
+        _game.Place(alice, cauldron, ZoneType.Library);
         zones.MoveCard(cauldron, ZoneType.Library, ZoneType.Battlefield, alice);
 
         Resolve(TapAbility(cauldron), caterpillar);
@@ -7028,18 +6728,14 @@ public class AgathasSoulCauldronTests
         // ability's own un-rebound source) sacrifices Caustic Caterpillar
         // itself and destroys the chosen target — the legacy sync path
         // (ab.Resolve()) is unchanged by the migration.
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
+        var alice = _game.Alice;
+        var bob = _game.Bob;
 
         var trinket = new Artifact("Bob's Trinket", "{2}");
-        trinket.SetOwner(bob);
-        trinket.SetController(bob);
-        bob.Zones.Battlefield.AddCard(trinket);
-        trinket.SetZone(ZoneType.Battlefield);
+        _game.Place(bob, trinket);
 
-        var caterpillar = CausticCaterpillarFactory.Create(alice);
-        alice.Zones.Battlefield.AddCard(caterpillar);
-        caterpillar.SetZone(ZoneType.Battlefield);
+        var caterpillar = (Creature)_game.Game.CreateCard(alice, "Caustic Caterpillar");
+        _game.Place(alice, caterpillar);
 
         var sac = caterpillar.Abilities.OfType<ActivatedAbility>()
             .Single(a => a is not IManaAbility);
@@ -7065,12 +6761,12 @@ public class AgathasSoulCauldronTests
         // AdditionalCost.RebindSource. So Agatha's group-grant re-homes the REAL
         // ability to the BEARER: the BEARER is sacrificed and ITS controller
         // tutors the basic land, never the exiled Elder.
-        var alice = new Player("Alice", 20);
-        var bus = new Majik.Core.Events.EventBus();
-        var effects = new Majik.Core.Effects.ContinuousEffectsService(bus);
-        var zones = new Majik.Core.Services.ZoneService(bus);
+        var alice = _game.Alice;
+        var bus = _game.Services.EventBus;
+        var effects = _game.Services.Effects;
+        var zones = _game.Services.Zones;
 
-        var elder = SakuraTribeElderFactory.Create(alice);
+        var elder = (Creature)_game.Game.CreateCard(alice, "Sakura-Tribe Elder");
         var realAbilities = elder.Abilities.OfType<ActivatedAbility>()
             .Where(a => a is not IManaAbility)
             .ToList();
@@ -7078,19 +6774,17 @@ public class AgathasSoulCauldronTests
             "Sakura-Tribe Elder has exactly one non-mana activated ability — the sac-then-tutor");
         realAbilities.Should().OnlyContain(a => a.RebindSafe,
             "the migrated Elder ability reads ResolutionContext.Source and is RebindSafe");
-        alice.Zones.Graveyard.AddCard(elder);
-        elder.SetZone(ZoneType.Graveyard);
+        _game.Place(alice, elder, ZoneType.Graveyard);
 
         // A basic land in Alice's library to be tutored to the battlefield.
         var forest = new Land("Forest", supertypes: new[] { CardSupertype.Basic });
-        forest.SetOwner(alice);
         forest.SetController(alice);
-        alice.Zones.Library.AddCard(forest);
+        _game.Place(alice, forest, ZoneType.Library);
 
         var bearer = SeatedBearer(alice, effects, zones);
 
         var cauldron = GrantingCauldron(alice, effects, bus, OracleStub());
-        alice.Zones.Library.AddCard(cauldron);
+        _game.Place(alice, cauldron, ZoneType.Library);
         zones.MoveCard(cauldron, ZoneType.Library, ZoneType.Battlefield, alice);
 
         Resolve(TapAbility(cauldron), elder);
@@ -7125,18 +6819,16 @@ public class AgathasSoulCauldronTests
         // ability's own un-rebound source) sacrifices Sakura-Tribe Elder itself
         // and tutors for its own controller — the resolve path is unchanged by
         // the migration.
-        var alice = new Player("Alice", 20);
-        var bus = new Majik.Core.Events.EventBus();
-        var zones = new Majik.Core.Services.ZoneService(bus);
+        var alice = _game.Alice;
+        var zones = _game.Services.Zones;
 
-        var elder = SakuraTribeElderFactory.Create(alice);
-        alice.Zones.Library.AddCard(elder);
+        var elder = (Creature)_game.Game.CreateCard(alice, "Sakura-Tribe Elder");
+        _game.Place(alice, elder, ZoneType.Library);
         zones.MoveCard(elder, ZoneType.Library, ZoneType.Battlefield, alice);
 
         var forest = new Land("Forest", supertypes: new[] { CardSupertype.Basic });
-        forest.SetOwner(alice);
         forest.SetController(alice);
-        alice.Zones.Library.AddCard(forest);
+        _game.Place(alice, forest, ZoneType.Library);
 
         var sac = elder.Abilities.OfType<ActivatedAbility>()
             .Single(a => a is not IManaAbility);
@@ -7156,19 +6848,15 @@ public class AgathasSoulCauldronTests
     [Fact]
     public async Task Grant_RebindsBespokeFactoryCreature_Tasigur_ReturnReadsBearerController()
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
-        var bus = new Majik.Core.Events.EventBus();
-        var effects = new Majik.Core.Effects.ContinuousEffectsService(bus);
-        var zones = new Majik.Core.Services.ZoneService(bus);
+        var alice = _game.Alice;
+        var bus = _game.Services.EventBus;
+        var effects = _game.Services.Effects;
+        var zones = _game.Services.Zones;
 
         // Tasigur built with an all-players resolver so "target opponent" is
         // reachable; the migration excludes the bearer's controller (you), not
         // the captured owner.
-        var tasigur = TasigurTheGoldenFangFactory.Create(
-            alice,
-            opponentChooser: null,
-            allPlayersResolver: () => new[] { alice, bob });
+        var tasigur = (Creature)_game.Game.CreateCard(alice, "Tasigur, the Golden Fang");
         var realAbilities = tasigur.Abilities.OfType<ActivatedAbility>()
             .Where(a => a is not IManaAbility)
             .ToList();
@@ -7176,20 +6864,17 @@ public class AgathasSoulCauldronTests
             "Tasigur has exactly one non-mana activated ability — the graveyard return");
         realAbilities.Should().OnlyContain(a => a.RebindSafe,
             "the migrated Tasigur return reads ResolutionContext.Source and is RebindSafe");
-        alice.Zones.Graveyard.AddCard(tasigur);
-        tasigur.SetZone(ZoneType.Graveyard);
+        _game.Place(alice, tasigur, ZoneType.Graveyard);
 
         // A nonland card already in Alice's graveyard that the return will pull
         // back to Alice's (the bearer's controller's) hand.
         var loot = new Creature("Salvage", "B", 2, 2);
-        loot.SetOwner(alice);
-        alice.Zones.Graveyard.AddCard(loot);
-        loot.SetZone(ZoneType.Graveyard);
+        _game.Place(alice, loot, ZoneType.Graveyard);
 
         var bearer = SeatedBearer(alice, effects, zones);
 
         var cauldron = GrantingCauldron(alice, effects, bus, OracleStub());
-        alice.Zones.Library.AddCard(cauldron);
+        _game.Place(alice, cauldron, ZoneType.Library);
         zones.MoveCard(cauldron, ZoneType.Library, ZoneType.Battlefield, alice);
 
         Resolve(TapAbility(cauldron), tasigur);
@@ -7202,7 +6887,7 @@ public class AgathasSoulCauldronTests
         ret.RebindSafe.Should().BeTrue("RebindTo preserves the re-source provenance");
 
         var handBefore = alice.Zones.Hand.GetCards().Count();
-        await ret.ResolveAsync(agent: null, game: null);
+        await ret.ResolveAsync(agent: null, game: _game.Context(alice));
 
         alice.Zones.Hand.GetCards().Should().Contain(loot,
             "the re-homed return pulled a card from the bearer's controller's graveyard to their hand");
@@ -7212,25 +6897,19 @@ public class AgathasSoulCauldronTests
     [Fact]
     public async Task BespokeTasigurReturn_ResolvesOnOwnSourceWhenNotRebound()
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
+        var alice = _game.Alice;
 
-        var tasigur = TasigurTheGoldenFangFactory.Create(
-            alice,
-            opponentChooser: null,
-            allPlayersResolver: () => new[] { alice, bob });
-        alice.Zones.Library.AddCard(tasigur);
+        var tasigur = (Creature)_game.Game.CreateCard(alice, "Tasigur, the Golden Fang");
+        _game.Place(alice, tasigur, ZoneType.Library);
         tasigur.SetController(alice);
 
         var loot = new Creature("Salvage", "B", 2, 2);
-        loot.SetOwner(alice);
-        alice.Zones.Graveyard.AddCard(loot);
-        loot.SetZone(ZoneType.Graveyard);
+        _game.Place(alice, loot, ZoneType.Graveyard);
 
         var ret = tasigur.Abilities.OfType<ActivatedAbility>()
             .Single(a => a is not IManaAbility);
 
-        await ret.ResolveAsync(agent: null, game: null);
+        await ret.ResolveAsync(agent: null, game: _game.Context(alice));
         alice.Zones.Hand.GetCards().Should().Contain(loot,
             "the un-rebound return pulls from its own source's controller's graveyard");
     }
@@ -7238,12 +6917,12 @@ public class AgathasSoulCauldronTests
     [Fact]
     public void Grant_RebindsBespokeFactoryCreature_MagmaticChanneler_DigToBearer()
     {
-        var alice = new Player("Alice", 20);
-        var bus = new Majik.Core.Events.EventBus();
-        var effects = new Majik.Core.Effects.ContinuousEffectsService(bus);
-        var zones = new Majik.Core.Services.ZoneService(bus);
+        var alice = _game.Alice;
+        var bus = _game.Services.EventBus;
+        var effects = _game.Services.Effects;
+        var zones = _game.Services.Zones;
 
-        var channeler = MagmaticChannelerFactory.Create(alice);
+        var channeler = (Creature)_game.Game.CreateCard(alice, "Magmatic Channeler");
         var realAbilities = channeler.Abilities.OfType<ActivatedAbility>()
             .Where(a => a is not IManaAbility)
             .ToList();
@@ -7251,13 +6930,12 @@ public class AgathasSoulCauldronTests
             "Magmatic Channeler has exactly one non-mana activated ability — the {T} library dig");
         realAbilities.Should().OnlyContain(a => a.RebindSafe,
             "the migrated Magmatic Channeler dig reads ResolutionContext.Source and is RebindSafe");
-        alice.Zones.Graveyard.AddCard(channeler);
-        channeler.SetZone(ZoneType.Graveyard);
+        _game.Place(alice, channeler, ZoneType.Graveyard);
 
         var bearer = SeatedBearer(alice, effects, zones);
 
         var cauldron = GrantingCauldron(alice, effects, bus, OracleStub());
-        alice.Zones.Library.AddCard(cauldron);
+        _game.Place(alice, cauldron, ZoneType.Library);
         zones.MoveCard(cauldron, ZoneType.Library, ZoneType.Battlefield, alice);
 
         Resolve(TapAbility(cauldron), channeler);
@@ -7302,10 +6980,10 @@ public class AgathasSoulCauldronTests
     [Fact]
     public async Task Grant_RebindsBespokeFactoryCreature_KikiJiki_CopyTokenToBearer()
     {
-        var alice = new Player("Alice", 20);
-        var bus = new Majik.Core.Events.EventBus();
-        var effects = new Majik.Core.Effects.ContinuousEffectsService(bus);
-        var zones = new Majik.Core.Services.ZoneService(bus);
+        var alice = _game.Alice;
+        var bus = _game.Services.EventBus;
+        var effects = _game.Services.Effects;
+        var zones = _game.Services.Zones;
 
         // A REAL bespoke [CardName]-factory creature in the graveyard. Its sole
         // non-mana activated ability (the {T} copy-token-of-target-creature) is
@@ -7313,7 +6991,7 @@ public class AgathasSoulCauldronTests
         // the live ChosenTargets, measures "another / you control" against the
         // live source). Token-copy creation is NOT reconstructable from oracle
         // text, so the RebindTo of the real ability is the only sound re-home.
-        var kiki = KikiJikiMirrorBreakerFactory.Create(alice);
+        var kiki = (Creature)_game.Game.CreateCard(alice, "Kiki-Jiki, Mirror Breaker");
         var realAbilities = kiki.Abilities.OfType<ActivatedAbility>()
             .Where(a => a is not IManaAbility)
             .ToList();
@@ -7321,8 +6999,7 @@ public class AgathasSoulCauldronTests
             "Kiki-Jiki has exactly one non-mana activated ability — the {T} copy-token-maker");
         realAbilities.Should().OnlyContain(a => a.RebindSafe,
             "the migrated Kiki-Jiki copy ability reads ResolutionContext.Source and is RebindSafe");
-        alice.Zones.Graveyard.AddCard(kiki);
-        kiki.SetZone(ZoneType.Graveyard);
+        _game.Place(alice, kiki, ZoneType.Graveyard);
 
         var bearer = SeatedBearer(alice, effects, zones);
 
@@ -7330,7 +7007,7 @@ public class AgathasSoulCauldronTests
         // granted is via RebindTo of the real ability — the oracle-rebuild
         // fallback cannot reconstruct token-copy creation.
         var cauldron = GrantingCauldron(alice, effects, bus, OracleStub());
-        alice.Zones.Library.AddCard(cauldron);
+        _game.Place(alice, cauldron, ZoneType.Library);
         zones.MoveCard(cauldron, ZoneType.Library, ZoneType.Battlefield, alice);
 
         Resolve(TapAbility(cauldron), kiki);
@@ -7352,9 +7029,8 @@ public class AgathasSoulCauldronTests
         // the "another" check; this Bear is a distinct legal target.)
         var bear = new Creature("Grizzly Bear", "1G", 3, 1,
             subtypes: new[] { CardSubtype.Bear });
-        bear.SetOwner(alice);
         bear.ChangeController(alice);
-        alice.Zones.Library.AddCard(bear);
+        _game.Place(alice, bear, ZoneType.Library);
         zones.MoveCard(bear, ZoneType.Library, ZoneType.Battlefield, alice);
 
         // Choose the Bear as the copy target on the RE-HOMED ability — its
@@ -7397,10 +7073,10 @@ public class AgathasSoulCauldronTests
     [Fact]
     public async Task Grant_RebindsBespokeFactoryCreature_ReflectionOfKikiJiki_CopyTokenToBearer()
     {
-        var alice = new Player("Alice", 20);
-        var bus = new Majik.Core.Events.EventBus();
-        var effects = new Majik.Core.Effects.ContinuousEffectsService(bus);
-        var zones = new Majik.Core.Services.ZoneService(bus);
+        var alice = _game.Alice;
+        var bus = _game.Services.EventBus;
+        var effects = _game.Services.Effects;
+        var zones = _game.Services.Zones;
 
         // Reflection of Kiki-Jiki — the {1},{T} copy-token re-skin (sacrifice
         // instead of exile at end step). Same RebindSafe copy body as Kiki-Jiki;
@@ -7413,13 +7089,12 @@ public class AgathasSoulCauldronTests
             "Reflection of Kiki-Jiki has exactly one non-mana activated ability — the {1},{T} copy-token-maker");
         realAbilities.Should().OnlyContain(a => a.RebindSafe,
             "the migrated Reflection copy ability reads ResolutionContext.Source and is RebindSafe");
-        alice.Zones.Graveyard.AddCard(reflection);
-        reflection.SetZone(ZoneType.Graveyard);
+        _game.Place(alice, reflection, ZoneType.Graveyard);
 
         var bearer = SeatedBearer(alice, effects, zones);
 
         var cauldron = GrantingCauldron(alice, effects, bus, OracleStub());
-        alice.Zones.Library.AddCard(cauldron);
+        _game.Place(alice, cauldron, ZoneType.Library);
         zones.MoveCard(cauldron, ZoneType.Library, ZoneType.Battlefield, alice);
 
         Resolve(TapAbility(cauldron), reflection);
@@ -7440,9 +7115,8 @@ public class AgathasSoulCauldronTests
 
         var bear = new Creature("Grizzly Bear", "1G", 3, 1,
             subtypes: new[] { CardSubtype.Bear });
-        bear.SetOwner(alice);
         bear.ChangeController(alice);
-        alice.Zones.Library.AddCard(bear);
+        _game.Place(alice, bear, ZoneType.Library);
         zones.MoveCard(bear, ZoneType.Library, ZoneType.Battlefield, alice);
 
         copyMaker.SetChosenTargets(new IReadOnlyList<object>[]
@@ -7472,20 +7146,18 @@ public class AgathasSoulCauldronTests
         // Sanity: the migrated copy effect still mints under its OWN source's
         // controller on the normal (un-rebound) resolution path —
         // ResolutionContext.Source = the card.
-        var alice = new Player("Alice", 20);
-        var bus = new Majik.Core.Events.EventBus();
-        var zones = new Majik.Core.Services.ZoneService(bus);
+        var alice = _game.Alice;
+        var zones = _game.Services.Zones;
 
-        var kiki = KikiJikiMirrorBreakerFactory.Create(alice, zones, triggers: null);
-        alice.Zones.Library.AddCard(kiki);
+        var kiki = (Creature)_game.Game.CreateCard(alice, "Kiki-Jiki, Mirror Breaker");
+        _game.Place(alice, kiki, ZoneType.Library);
         zones.MoveCard(kiki, ZoneType.Library, ZoneType.Battlefield, alice);
         kiki.ClearSummoningSickness();
 
         var bear = new Creature("Grizzly Bear", "1G", 3, 1,
             subtypes: new[] { CardSubtype.Bear });
-        bear.SetOwner(alice);
         bear.ChangeController(alice);
-        alice.Zones.Library.AddCard(bear);
+        _game.Place(alice, bear, ZoneType.Library);
         zones.MoveCard(bear, ZoneType.Library, ZoneType.Battlefield, alice);
 
         var copyMaker = kiki.Abilities.OfType<ActivatedAbility>()
@@ -7520,25 +7192,24 @@ public class AgathasSoulCauldronTests
     [Fact]
     public async Task Grant_RebindsKnightOfTheReliquaryTutor_ToBearer()
     {
-        var alice = new Player("Alice", 20);
-        var bus = new Majik.Core.Events.EventBus();
-        var effects = new Majik.Core.Effects.ContinuousEffectsService(bus);
-        var zones = new Majik.Core.Services.ZoneService(bus);
+        var alice = _game.Alice;
+        var bus = _game.Services.EventBus;
+        var effects = _game.Services.Effects;
+        var zones = _game.Services.Zones;
 
         // A REAL bespoke [CardName]-factory creature in the graveyard. Its
         // tutor activated ability is now RebindSafe.
-        var knight = KnightOfTheReliquaryFactory.Create(alice);
+        var knight = (Creature)_game.Game.CreateCard(alice, "Knight of the Reliquary");
         knight.Abilities.OfType<ActivatedAbility>()
             .Single(a => a is not IManaAbility)
             .RebindSafe.Should().BeTrue(
                 "the migrated Knight tutor reads ResolutionContext.Source and is RebindSafe");
-        alice.Zones.Graveyard.AddCard(knight);
-        knight.SetZone(ZoneType.Graveyard);
+        _game.Place(alice, knight, ZoneType.Graveyard);
 
         var bearer = SeatedBearer(alice, effects, zones);
 
         var cauldron = GrantingCauldron(alice, effects, bus, OracleStub());
-        alice.Zones.Library.AddCard(cauldron);
+        _game.Place(alice, cauldron, ZoneType.Library);
         zones.MoveCard(cauldron, ZoneType.Library, ZoneType.Battlefield, alice);
 
         // Imprint Knight — the bearer gains its REAL tutor ability, re-homed.
@@ -7560,15 +7231,10 @@ public class AgathasSoulCauldronTests
         // land in the BEARER's controller's library (the tutor target).
         var forest = new Land("Forest");
         forest.AddSubtype(CardSubtype.Forest);
-        forest.SetOwner(alice);
-        forest.SetController(alice);
-        forest.SetZone(ZoneType.Battlefield);
-        alice.Zones.Battlefield.AddCard(forest);
+        _game.Place(alice, forest);
 
         var fetchTarget = new Land("Stomping Ground");
-        fetchTarget.SetOwner(alice);
-        alice.Zones.Library.AddCard(fetchTarget);
-        fetchTarget.SetZone(ZoneType.Library);
+        _game.Place(alice, fetchTarget, ZoneType.Library);
 
         // Resolve the re-homed tutor through the ability path so
         // ResolutionContext.Source = the bearer → controller = bearer's
@@ -7604,8 +7270,8 @@ public class AgathasSoulCauldronTests
     [Fact]
     public void WorldBreaker_GraveyardReturnAbility_IsRebindSafe()
     {
-        var alice = new Player("Alice", 20);
-        var wb = WorldBreakerFactory.Create(alice);
+        var alice = _game.Alice;
+        var wb = (Creature)_game.Game.CreateCard(alice, "World Breaker");
 
         var activated = wb.Abilities.OfType<ActivatedAbility>().Single();
         activated.RebindSafe.Should().BeTrue(
@@ -7615,8 +7281,8 @@ public class AgathasSoulCauldronTests
     [Fact]
     public void ColossalSkyturtle_ChannelAbilities_AreRebindSafe()
     {
-        var alice = new Player("Alice", 20);
-        var sky = ColossalSkyturtleFactory.Create(alice);
+        var alice = _game.Alice;
+        var sky = (Creature)_game.Game.CreateCard(alice, "Colossal Skyturtle");
 
         sky.Abilities.OfType<ActivatedAbility>()
             .Where(a => a is not IManaAbility)
@@ -7627,7 +7293,7 @@ public class AgathasSoulCauldronTests
     [Fact]
     public void DiscardSelfCost_RebindsCapturedSelfToNewSource()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         var original = new Creature("Original", "{1}{U}", 2, 2);
         var bearer = new Creature("Bearer", "{1}{G}", 2, 2);
 
@@ -7646,22 +7312,21 @@ public class AgathasSoulCauldronTests
     [Fact]
     public void Grant_RebindsBespokeFactoryCreature_WorldBreaker_GraveyardReturnToBearer()
     {
-        var alice = new Player("Alice", 20);
-        var bus = new Majik.Core.Events.EventBus();
-        var effects = new Majik.Core.Effects.ContinuousEffectsService(bus);
-        var zones = new Majik.Core.Services.ZoneService(bus);
+        var alice = _game.Alice;
+        var bus = _game.Services.EventBus;
+        var effects = _game.Services.Effects;
+        var zones = _game.Services.Zones;
 
-        var wb = WorldBreakerFactory.Create(alice);
+        var wb = (Creature)_game.Game.CreateCard(alice, "World Breaker");
         wb.Abilities.OfType<ActivatedAbility>().Single().RebindSafe.Should().BeTrue();
-        alice.Zones.Graveyard.AddCard(wb);
-        wb.SetZone(ZoneType.Graveyard);
+        _game.Place(alice, wb, ZoneType.Graveyard);
 
         var bearer = SeatedBearer(alice, effects, zones);
 
         // OracleStub returns nothing for World Breaker, so the only way the
         // ability is granted is via RebindTo of the real ability.
         var cauldron = GrantingCauldron(alice, effects, bus, OracleStub());
-        alice.Zones.Library.AddCard(cauldron);
+        _game.Place(alice, cauldron, ZoneType.Library);
         zones.MoveCard(cauldron, ZoneType.Library, ZoneType.Battlefield, alice);
 
         Resolve(TapAbility(cauldron), wb);
@@ -7681,17 +7346,13 @@ public class AgathasSoulCauldronTests
         // The re-homed graveyard-return ability reads ResolutionContext.Source.
         // A battlefield bearer is NOT in a graveyard, so resolving the re-homed
         // ability is a clean no-op — and the exiled World Breaker is untouched.
-        var alice = new Player("Alice", 20);
-        var wb = WorldBreakerFactory.Create(alice);
+        var alice = _game.Alice;
+        var wb = (Creature)_game.Game.CreateCard(alice, "World Breaker");
         var ability = wb.Abilities.OfType<ActivatedAbility>().Single();
-        alice.Zones.Exile.AddCard(wb);
-        wb.SetZone(ZoneType.Exile); // exiled (imprinted) card
+        _game.Place(alice, wb, ZoneType.Exile);
 
         var bearer = new Creature("GY Return Bearer", "{1}{G}", 2, 2);
-        bearer.SetOwner(alice);
-        bearer.SetController(alice);
-        bearer.SetZone(ZoneType.Battlefield);
-        alice.Zones.Battlefield.AddCard(bearer);
+        _game.Place(alice, bearer);
 
         var rebound = ability.RebindTo(bearer, alice);
         await rebound.ResolveAsync(agent: null, game: null);
@@ -7707,17 +7368,14 @@ public class AgathasSoulCauldronTests
     {
         // When the bearer (rc.Source) IS in its owner's graveyard, the re-homed
         // ability returns the BEARER to hand — never the exiled World Breaker.
-        var alice = new Player("Alice", 20);
-        var wb = WorldBreakerFactory.Create(alice);
+        var alice = _game.Alice;
+        var wb = (Creature)_game.Game.CreateCard(alice, "World Breaker");
         var ability = wb.Abilities.OfType<ActivatedAbility>().Single();
-        alice.Zones.Exile.AddCard(wb);
-        wb.SetZone(ZoneType.Exile);
+        _game.Place(alice, wb, ZoneType.Exile);
 
         var bearer = new Creature("Graveyard Bearer", "{1}{G}", 2, 2);
-        bearer.SetOwner(alice);
         bearer.SetController(alice);
-        bearer.SetZone(ZoneType.Graveyard);
-        alice.Zones.Graveyard.AddCard(bearer);
+        _game.Place(alice, bearer, ZoneType.Graveyard);
 
         var rebound = ability.RebindTo(bearer, alice);
         await rebound.ResolveAsync(agent: null, game: null);
@@ -7732,14 +7390,12 @@ public class AgathasSoulCauldronTests
     [Fact]
     public void OracleBinder_ReconstructsGraveyardReturnSelf_FromOracleText()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
 
         // A bearer IN a graveyard so the reconstructed return can fire.
         var bearer = new Creature("Oracle GY Returner", "{1}{G}", 2, 2);
-        bearer.SetOwner(alice);
         bearer.SetController(alice);
-        bearer.SetZone(ZoneType.Graveyard);
-        alice.Zones.Graveyard.AddCard(bearer);
+        _game.Place(alice, bearer, ZoneType.Graveyard);
 
         var rebuilt = Majik.Core.CardData.OracleActivatedAbilityBinder
             .RebuildActivatedAbilities(
@@ -7760,13 +7416,10 @@ public class AgathasSoulCauldronTests
     [Fact]
     public void OracleBinder_GraveyardReturnSelf_NoOpsWhenBearerNotInGraveyard()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
 
         var bearer = new Creature("Battlefield Returner", "{1}{G}", 2, 2);
-        bearer.SetOwner(alice);
-        bearer.SetController(alice);
-        bearer.SetZone(ZoneType.Battlefield);
-        alice.Zones.Battlefield.AddCard(bearer);
+        _game.Place(alice, bearer);
 
         var rebuilt = Majik.Core.CardData.OracleActivatedAbilityBinder
             .RebuildActivatedAbilities(
@@ -7783,11 +7436,11 @@ public class AgathasSoulCauldronTests
     [Fact]
     public void Grant_NonMana_SearchLandToBattlefield_RehomesTutorToBearersController()
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
-        var bus = new Majik.Core.Events.EventBus();
-        var effects = new Majik.Core.Effects.ContinuousEffectsService(bus);
-        var zones = new Majik.Core.Services.ZoneService(bus);
+        var alice = _game.Alice;
+        var bob = _game.Bob;
+        var bus = _game.Services.EventBus;
+        var effects = _game.Services.Effects;
+        var zones = _game.Services.Zones;
         Majik.Core.Services.ZoneServiceRegistry.Set(alice, zones);
         try
         {
@@ -7802,30 +7455,24 @@ public class AgathasSoulCauldronTests
             // the chosen land enters that controller's battlefield, and that
             // controller's library is shuffled — never the exiled imprinted card.
             var reliquary = new Creature("Reliquary Stub", "1GW", 2, 2);
-            reliquary.SetOwner(alice);
-            alice.Zones.Graveyard.AddCard(reliquary);
-            reliquary.SetZone(ZoneType.Graveyard);
+            _game.Place(alice, reliquary, ZoneType.Graveyard);
 
             var bearer = SeatedBearer(alice, effects, zones);
 
             // A land in ALICE's (the bearer's controller's) library — the only
             // sound tutor target.
             var aliceLand = new Land("Sacred Foundry Stub");
-            aliceLand.SetOwner(alice);
-            alice.Zones.Library.AddCard(aliceLand);
-            aliceLand.SetZone(ZoneType.Library);
+            _game.Place(alice, aliceLand, ZoneType.Library);
 
             // A land in BOB's library — must NEVER be tutored, because "your
             // library" scopes to the ability's controller (Alice).
             var bobLand = new Land("Enemy Land Stub");
-            bobLand.SetOwner(bob);
-            bob.Zones.Library.AddCard(bobLand);
-            bobLand.SetZone(ZoneType.Library);
+            _game.Place(bob, bobLand, ZoneType.Library);
 
             var cauldron = GrantingCauldron(alice, effects, bus,
                 OracleStub(("Reliquary Stub",
                     "{1}{G}, {T}: Search your library for a land card, put it onto the battlefield, then shuffle.")));
-            alice.Zones.Library.AddCard(cauldron);
+            _game.Place(alice, cauldron, ZoneType.Library);
             zones.MoveCard(cauldron, ZoneType.Library, ZoneType.Battlefield, alice);
 
             Resolve(TapAbility(cauldron), reliquary);
@@ -7868,10 +7515,10 @@ public class AgathasSoulCauldronTests
     [Fact]
     public void Grant_NonMana_SearchEquipmentToBattlefield_RehomesTutorToBearersController()
     {
-        var alice = new Player("Alice", 20);
-        var bus = new Majik.Core.Events.EventBus();
-        var effects = new Majik.Core.Effects.ContinuousEffectsService(bus);
-        var zones = new Majik.Core.Services.ZoneService(bus);
+        var alice = _game.Alice;
+        var bus = _game.Services.EventBus;
+        var effects = _game.Services.Effects;
+        var zones = _game.Services.Zones;
         Majik.Core.Services.ZoneServiceRegistry.Set(alice, zones);
         try
         {
@@ -7883,9 +7530,7 @@ public class AgathasSoulCauldronTests
             // Equipment (Artifact — Equipment subtype, CR 301.5d), it enters that
             // controller's battlefield, and the library is shuffled.
             var mystic = new Creature("Mystic Stub", "1W", 1, 2);
-            mystic.SetOwner(alice);
-            alice.Zones.Graveyard.AddCard(mystic);
-            mystic.SetZone(ZoneType.Graveyard);
+            _game.Place(alice, mystic, ZoneType.Graveyard);
 
             var bearer = SeatedBearer(alice, effects, zones);
 
@@ -7893,21 +7538,17 @@ public class AgathasSoulCauldronTests
             // subtype) — the sound tutor target.
             var sword = new Artifact("Sword Stub", "2",
                 subtypes: new[] { CardSubtype.Equipment });
-            sword.SetOwner(alice);
-            alice.Zones.Library.AddCard(sword);
-            sword.SetZone(ZoneType.Library);
+            _game.Place(alice, sword, ZoneType.Library);
 
             // A non-Equipment artifact in the library — must NOT be tutored
             // (the candidate filter is Equipment-only).
             var rock = new Artifact("Mana Rock Stub", "2");
-            rock.SetOwner(alice);
-            alice.Zones.Library.AddCard(rock);
-            rock.SetZone(ZoneType.Library);
+            _game.Place(alice, rock, ZoneType.Library);
 
             var cauldron = GrantingCauldron(alice, effects, bus,
                 OracleStub(("Mystic Stub",
                     "{1}{W}, {T}: Search your library for an Equipment card, put it onto the battlefield, then shuffle.")));
-            alice.Zones.Library.AddCard(cauldron);
+            _game.Place(alice, cauldron, ZoneType.Library);
             zones.MoveCard(cauldron, ZoneType.Library, ZoneType.Battlefield, alice);
 
             Resolve(TapAbility(cauldron), mystic);
@@ -7958,17 +7599,14 @@ public class AgathasSoulCauldronTests
     [Fact]
     public void OracleBinder_ReconstructsTypedSacrificeCost_KnightExactLine()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
 
         // The bearer the re-homed ability sources on — on the battlefield (the
         // Cauldron's only grantee). Knight's EXACT printed activated line, now
         // fully reconstructable: the typed-sacrifice cost ("Sacrifice a Forest
         // or Plains") + the {T} tap + the land-tutor-to-battlefield effect.
         var bearer = new Creature("Reliquary Stub", "1GW", 2, 2);
-        bearer.SetOwner(alice);
-        bearer.SetController(alice);
-        bearer.SetZone(ZoneType.Battlefield);
-        alice.Zones.Battlefield.AddCard(bearer);
+        _game.Place(alice, bearer);
 
         var rebuilt = Majik.Core.CardData.OracleActivatedAbilityBinder
             .RebuildActivatedAbilities(
@@ -7994,15 +7632,10 @@ public class AgathasSoulCauldronTests
         // land in the controller's library (the tutor target).
         var plains = new Land("Plains");
         plains.AddSubtype(CardSubtype.Plains);
-        plains.SetOwner(alice);
-        plains.SetController(alice);
-        plains.SetZone(ZoneType.Battlefield);
-        alice.Zones.Battlefield.AddCard(plains);
+        _game.Place(alice, plains);
 
         var fetchTarget = new Land("Stomping Ground Stub");
-        fetchTarget.SetOwner(alice);
-        alice.Zones.Library.AddCard(fetchTarget);
-        fetchTarget.SetZone(ZoneType.Library);
+        _game.Place(alice, fetchTarget, ZoneType.Library);
 
         // Pay the sacrifice cost, then resolve the tutor effect.
         var sacCost = tutor.Costs.OfType<SacrificeFilteredCost>().Single();
@@ -8020,13 +7653,10 @@ public class AgathasSoulCauldronTests
     [Fact]
     public void OracleBinder_TypedSacrificeCost_RejectsNonControlledSubtype()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
 
         var bearer = new Creature("Reliquary Stub", "1GW", 2, 2);
-        bearer.SetOwner(alice);
-        bearer.SetController(alice);
-        bearer.SetZone(ZoneType.Battlefield);
-        alice.Zones.Battlefield.AddCard(bearer);
+        _game.Place(alice, bearer);
 
         var rebuilt = Majik.Core.CardData.OracleActivatedAbilityBinder
             .RebuildActivatedAbilities(
@@ -8041,10 +7671,7 @@ public class AgathasSoulCauldronTests
         // typed-sacrifice cost is unpayable (CR 701.16 — no eligible permanent).
         var mountain = new Land("Mountain");
         mountain.AddSubtype(CardSubtype.Mountain);
-        mountain.SetOwner(alice);
-        mountain.SetController(alice);
-        mountain.SetZone(ZoneType.Battlefield);
-        alice.Zones.Battlefield.AddCard(mountain);
+        _game.Place(alice, mountain);
 
         sacCost.CanPay(alice).Should().BeFalse(
             "a Mountain is neither a Forest nor a Plains — the typed cost can't be paid");
@@ -8053,31 +7680,24 @@ public class AgathasSoulCauldronTests
     [Fact]
     public void OracleBinder_ReconstructsBasicLandSearchToBattlefield()
     {
-        var alice = new Player("Alice", 20);
-        var zones = new Majik.Core.Services.ZoneService(new Majik.Core.Events.EventBus());
+        var alice = _game.Alice;
+        var zones = _game.Services.Zones;
         Majik.Core.Services.ZoneServiceRegistry.Set(alice, zones);
         try
         {
             var bearer = new Creature("Basic Ramp Stub", "1G", 2, 2);
-            bearer.SetOwner(alice);
-            bearer.SetController(alice);
-            bearer.SetZone(ZoneType.Battlefield);
-            alice.Zones.Battlefield.AddCard(bearer);
+            _game.Place(alice, bearer);
 
             // A BASIC land (Land + Basic supertype) — the only sound target for
             // the "basic land card" typed sub-filter.
             var basic = new Land("Forest");
             basic.AddSupertype(CardSupertype.Basic);
             basic.AddSubtype(CardSubtype.Forest);
-            basic.SetOwner(alice);
-            alice.Zones.Library.AddCard(basic);
-            basic.SetZone(ZoneType.Library);
+            _game.Place(alice, basic, ZoneType.Library);
 
             // A NONBASIC land (Land, no Basic supertype) — must NOT be tutored.
             var nonbasic = new Land("Stomping Ground Stub");
-            nonbasic.SetOwner(alice);
-            alice.Zones.Library.AddCard(nonbasic);
-            nonbasic.SetZone(ZoneType.Library);
+            _game.Place(alice, nonbasic, ZoneType.Library);
 
             var rebuilt = Majik.Core.CardData.OracleActivatedAbilityBinder
                 .RebuildActivatedAbilities(
@@ -8118,31 +7738,24 @@ public class AgathasSoulCauldronTests
     [Fact]
     public void OracleBinder_ReconstructsBasicLandTutorToHand_JourneyersKiteLine()
     {
-        var alice = new Player("Alice", 20);
-        var zones = new Majik.Core.Services.ZoneService(new Majik.Core.Events.EventBus());
+        var alice = _game.Alice;
+        var zones = _game.Services.Zones;
         Majik.Core.Services.ZoneServiceRegistry.Set(alice, zones);
         try
         {
             var bearer = new Creature("Kite Stub", "2", 1, 1);
-            bearer.SetOwner(alice);
-            bearer.SetController(alice);
-            bearer.SetZone(ZoneType.Battlefield);
-            alice.Zones.Battlefield.AddCard(bearer);
+            _game.Place(alice, bearer);
 
             // A BASIC land (Land + Basic supertype) — the only legal target for
             // the "basic land card" typed sub-filter.
             var basic = new Land("Plains");
             basic.AddSupertype(CardSupertype.Basic);
             basic.AddSubtype(CardSubtype.Plains);
-            basic.SetOwner(alice);
-            alice.Zones.Library.AddCard(basic);
-            basic.SetZone(ZoneType.Library);
+            _game.Place(alice, basic, ZoneType.Library);
 
             // A NONBASIC land (Land, no Basic supertype) — must NOT be tutored.
             var nonbasic = new Land("Stomping Ground Stub");
-            nonbasic.SetOwner(alice);
-            alice.Zones.Library.AddCard(nonbasic);
-            nonbasic.SetZone(ZoneType.Library);
+            _game.Place(alice, nonbasic, ZoneType.Library);
 
             var rebuilt = Majik.Core.CardData.OracleActivatedAbilityBinder
                 .RebuildActivatedAbilities(
@@ -8175,29 +7788,22 @@ public class AgathasSoulCauldronTests
     [Fact]
     public void OracleBinder_ReconstructsKindredSubtypeTutorToHand()
     {
-        var alice = new Player("Alice", 20);
-        var zones = new Majik.Core.Services.ZoneService(new Majik.Core.Events.EventBus());
+        var alice = _game.Alice;
+        var zones = _game.Services.Zones;
         Majik.Core.Services.ZoneServiceRegistry.Set(alice, zones);
         try
         {
             var bearer = new Creature("Dragon Caller Stub", "1R", 2, 2);
-            bearer.SetOwner(alice);
-            bearer.SetController(alice);
-            bearer.SetZone(ZoneType.Battlefield);
-            alice.Zones.Battlefield.AddCard(bearer);
+            _game.Place(alice, bearer);
 
             // A Dragon creature (the legal kindred target) + a non-Dragon creature
             // (excluded by the subtype filter).
             var dragon = new Creature("Wyrm Stub", "4RR", 5, 5);
             dragon.AddSubtype(CardSubtype.Dragon);
-            dragon.SetOwner(alice);
-            alice.Zones.Library.AddCard(dragon);
-            dragon.SetZone(ZoneType.Library);
+            _game.Place(alice, dragon, ZoneType.Library);
 
             var other = new Creature("Bear Stub", "1G", 2, 2);
-            other.SetOwner(alice);
-            alice.Zones.Library.AddCard(other);
-            other.SetZone(ZoneType.Library);
+            _game.Place(alice, other, ZoneType.Library);
 
             var rebuilt = Majik.Core.CardData.OracleActivatedAbilityBinder
                 .RebuildActivatedAbilities(
@@ -8236,15 +7842,13 @@ public class AgathasSoulCauldronTests
     [Fact]
     public void OracleBinder_ProtectionGrant_RehomesYouControlGathererToBearersController()
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
+        var alice = _game.Alice;
+        var bob = _game.Bob;
 
         // The imprinted (would-be exiled) card, authored under Alice.
         var imprinted = new Creature("Runes Stub", "{W}", 2, 2);
-        imprinted.SetOwner(alice);
         imprinted.SetController(alice);
-        imprinted.SetZone(ZoneType.Graveyard);
-        alice.Zones.Graveyard.AddCard(imprinted);
+        _game.Place(alice, imprinted, ZoneType.Graveyard);
 
         // Reconstruct the "you control"-scoped protection-grant from oracle text
         // (authoring controller = Alice).
@@ -8260,18 +7864,13 @@ public class AgathasSoulCauldronTests
 
         // Bob is the bearer's controller; Bob controls a creature, Alice another.
         var bearer = new Creature("Cauldron Bearer", "{2}", 2, 2);
-        bearer.SetOwner(bob);
-        bearer.SetController(bob);
-        bob.Zones.Battlefield.AddCard(bearer);
-        bearer.SetZone(ZoneType.Battlefield);
+        _game.Place(bob, bearer);
 
         var aliceCreature = new Creature("Alice Bear", "1G", 2, 2);
-        alice.Zones.Battlefield.AddCard(aliceCreature);
-        aliceCreature.SetZone(ZoneType.Battlefield);
+        _game.Place(alice, aliceCreature);
 
         var bobCreature = new Creature("Bob Bear", "1G", 2, 2);
-        bob.Zones.Battlefield.AddCard(bobCreature);
-        bobCreature.SetZone(ZoneType.Battlefield);
+        _game.Place(bob, bobCreature);
 
         // Agatha re-homes the reconstructed ability onto the Bob-controlled bearer.
         var rebound = authored.RebindTo(bearer, bob);
@@ -8308,14 +7907,14 @@ public class AgathasSoulCauldronTests
     [Fact]
     public async Task Grant_RebindsBespokeFactoryCreature_FieryHellhound_SelfPumpToBearer()
     {
-        var alice = new Player("Alice", 20);
-        var bus = new Majik.Core.Events.EventBus();
-        var effects = new Majik.Core.Effects.ContinuousEffectsService(bus);
-        var zones = new Majik.Core.Services.ZoneService(bus);
+        var alice = _game.Alice;
+        var bus = _game.Services.EventBus;
+        var effects = _game.Services.Effects;
+        var zones = _game.Services.Zones;
 
         // A REAL bespoke [CardName]-factory creature in the graveyard. Its
         // {R}: +1/+0 self-pump is now RebindSafe (reads ResolutionContext.Source).
-        var hellhound = FieryHellhoundFactory.Create(alice);
+        var hellhound = (Creature)_game.Game.CreateCard(alice, "Fiery Hellhound");
         var realAbilities = hellhound.Abilities.OfType<ActivatedAbility>()
             .Where(a => a is not IManaAbility)
             .ToList();
@@ -8323,15 +7922,14 @@ public class AgathasSoulCauldronTests
             "Fiery Hellhound has exactly one non-mana activated ability — the firebreathing pump");
         realAbilities.Should().OnlyContain(a => a.RebindSafe,
             "the migrated Fiery Hellhound pump reads ResolutionContext.Source and is RebindSafe");
-        alice.Zones.Graveyard.AddCard(hellhound);
-        hellhound.SetZone(ZoneType.Graveyard);
+        _game.Place(alice, hellhound, ZoneType.Graveyard);
 
         var bearer = SeatedBearer(alice, effects, zones);
 
         // OracleStub deliberately returns NOTHING so the only way the pump is
         // granted is via RebindTo of the REAL factory ability.
         var cauldron = GrantingCauldron(alice, effects, bus, OracleStub());
-        alice.Zones.Library.AddCard(cauldron);
+        _game.Place(alice, cauldron, ZoneType.Library);
         zones.MoveCard(cauldron, ZoneType.Library, ZoneType.Battlefield, alice);
 
         Resolve(TapAbility(cauldron), hellhound);
@@ -8355,12 +7953,12 @@ public class AgathasSoulCauldronTests
     [Fact]
     public async Task Grant_RebindsBespokeFactoryCreature_WallOfFire_SelfPumpToBearer()
     {
-        var alice = new Player("Alice", 20);
-        var bus = new Majik.Core.Events.EventBus();
-        var effects = new Majik.Core.Effects.ContinuousEffectsService(bus);
-        var zones = new Majik.Core.Services.ZoneService(bus);
+        var alice = _game.Alice;
+        var bus = _game.Services.EventBus;
+        var effects = _game.Services.Effects;
+        var zones = _game.Services.Zones;
 
-        var wall = WallOfFireFactory.Create(alice);
+        var wall = (Creature)_game.Game.CreateCard(alice, "Wall of Fire");
         var realAbilities = wall.Abilities.OfType<ActivatedAbility>()
             .Where(a => a is not IManaAbility)
             .ToList();
@@ -8368,13 +7966,12 @@ public class AgathasSoulCauldronTests
             "Wall of Fire has exactly one non-mana activated ability — the firebreathing pump");
         realAbilities.Should().OnlyContain(a => a.RebindSafe,
             "the migrated Wall of Fire pump reads ResolutionContext.Source and is RebindSafe");
-        alice.Zones.Graveyard.AddCard(wall);
-        wall.SetZone(ZoneType.Graveyard);
+        _game.Place(alice, wall, ZoneType.Graveyard);
 
         var bearer = SeatedBearer(alice, effects, zones);
 
         var cauldron = GrantingCauldron(alice, effects, bus, OracleStub());
-        alice.Zones.Library.AddCard(cauldron);
+        _game.Place(alice, cauldron, ZoneType.Library);
         zones.MoveCard(cauldron, ZoneType.Library, ZoneType.Battlefield, alice);
 
         Resolve(TapAbility(cauldron), wall);
@@ -8398,11 +7995,10 @@ public class AgathasSoulCauldronTests
         // Sanity: the migrated effect still pumps its OWN source on the normal
         // (un-rebound) ability resolution path — ResolutionContext.Source = the
         // card itself.
-        var alice = new Player("Alice", 20);
-        var bus = new Majik.Core.Events.EventBus();
-        var effects = new Majik.Core.Effects.ContinuousEffectsService(bus);
+        var alice = _game.Alice;
+        var effects = _game.Services.Effects;
 
-        var hellhound = FieryHellhoundFactory.Create(alice);
+        var hellhound = (Creature)_game.Game.CreateCard(alice, "Fiery Hellhound");
         hellhound.ActiveEffects = effects;
         var pump = hellhound.Abilities.OfType<ActivatedAbility>()
             .Single(a => a is not IManaAbility);

@@ -5,6 +5,7 @@ using Majik.Core.Players;
 using Majik.Core.Spells;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Services;
 
@@ -15,6 +16,8 @@ namespace Majik.Core.Tests.Services;
 /// </summary>
 public class AsyncResolutionDeterminismTests
 {
+    private readonly TestGame _game = new();
+
     private static (List<string> log, Majik.Core.Spells.Spell spell) BuildSpell(Player p)
     {
         var log = new List<string>();
@@ -32,7 +35,7 @@ public class AsyncResolutionDeterminismTests
     [Fact]
     public async Task ResolveAsync_RunsEffectsInDeclarationOrder()
     {
-        var p = new Player("P", 20);
+        var p = _game.Alice;
         var (log, spell) = BuildSpell(p);
 
         await spell.ResolveAsync(agent: null, game: null);
@@ -43,9 +46,9 @@ public class AsyncResolutionDeterminismTests
     [Fact]
     public async Task ResolveAsync_TwoScriptedStacks_ProduceIdenticalOutput()
     {
-        var p1 = new Player("P", 20);
+        var p1 = _game.Alice;
         var (log1, spell1) = BuildSpell(p1);
-        var p2 = new Player("P", 20);
+        var p2 = _game.Bob;
         var (log2, spell2) = BuildSpell(p2);
 
         await spell1.ResolveAsync(agent: null, game: null);
@@ -57,7 +60,7 @@ public class AsyncResolutionDeterminismTests
     [Fact]
     public void SyncResolveShim_MatchesAsyncOrder()
     {
-        var p = new Player("P", 20);
+        var p = _game.Alice;
         var (log, spell) = BuildSpell(p);
 
         spell.Resolve(); // sync shim over ResolveAsync
@@ -69,9 +72,9 @@ public class AsyncResolutionDeterminismTests
     [Fact]
     public async Task ActivatedAbility_ResolveAsync_AwaitsAsyncEffectBody()
     {
-        var p = new Player("P", 20);
+        var p = _game.Alice;
         var ran = false;
-        var src = new Creature("Src", "G", 1, 1) { Owner = p, Zone = ZoneType.Battlefield };
+        var src = _game.Place(p, new Creature("Src", "G", 1, 1));
         var ability = new ActivatedAbility(
             source: src,
             controller: p,

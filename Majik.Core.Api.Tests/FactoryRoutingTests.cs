@@ -77,20 +77,16 @@ public class FactoryRoutingTests
         var cauldron = LibraryCardNamed(facade, alice, "Agatha's Soul Cauldron");
 
         // Move it to the battlefield (simulate it having resolved).
-        alice.Zones.GetZone(ZoneType.Library).RemoveCard(cauldron);
-        alice.Zones.Battlefield.AddCard(cauldron);
-        cauldron.SetZone(ZoneType.Battlefield);
+        facade.Place(alice, cauldron, ZoneType.Battlefield);
 
         // A creature card in the graveyard + a creature on the battlefield.
         var deadBear = new Creature("Dead Bear", "1G", 2, 2);
         deadBear.SetOwner(alice);
-        alice.Zones.Graveyard.AddCard(deadBear);
-        deadBear.SetZone(ZoneType.Graveyard);
+        facade.Place(alice, deadBear, ZoneType.Graveyard);
 
         var liveBear = new Creature("Live Bear", "1G", 2, 2);
         liveBear.SetOwner(alice);
-        alice.Zones.Battlefield.AddCard(liveBear);
-        liveBear.SetZone(ZoneType.Battlefield);
+        facade.Place(alice, liveBear, ZoneType.Battlefield);
 
         var tap = cauldron.Abilities.OfType<ActivatedAbility>().Single();
         // Real targeting: request 0 = card to exile, request 1 = counter recipient.
@@ -277,7 +273,7 @@ public class FactoryRoutingTests
         ballista.SetController(facade.Alice);
 
         var intent = new Majik.Core.Effects.ZoneMoveIntent(
-            ballista, ZoneType.Hand, ZoneType.Battlefield, Controller: facade.Alice);
+            ballista, ZoneType.Stack, ZoneType.Battlefield, Controller: facade.Alice);
         var replaced = facade.Replacements.Apply(intent);
 
         replaced.Should().NotBeNull();
@@ -298,7 +294,7 @@ public class FactoryRoutingTests
         // X = 0: no PendingCastX stamp.
 
         var intent = new Majik.Core.Effects.ZoneMoveIntent(
-            ballista, ZoneType.Hand, ZoneType.Battlefield, Controller: facade.Alice);
+            ballista, ZoneType.Stack, ZoneType.Battlefield, Controller: facade.Alice);
         var replaced = facade.Replacements.Apply(intent);
 
         replaced.Should().NotBeNull();
@@ -368,7 +364,7 @@ public class FactoryRoutingTests
         card.SetController(facade.Alice);
 
         var intent = new Majik.Core.Effects.ZoneMoveIntent(
-            card, ZoneType.Hand, ZoneType.Battlefield, Controller: facade.Alice);
+            card, ZoneType.Stack, ZoneType.Battlefield, Controller: facade.Alice);
         var replaced = facade.Replacements.Apply(intent);
 
         replaced.Should().NotBeNull();

@@ -3,11 +3,13 @@ using Majik.Core.CardData;
 using Majik.Core.CardData.Factories;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Rules;
 using Majik.Core.Rules.Sba.Checks;
 using Xunit;
 using Xunit.Abstractions;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Rules;
 
@@ -42,12 +44,8 @@ public class LegendRuleGuardTests(ITestOutputHelper output)
             legendary++;
             if (typeLine.Contains("Planeswalker", StringComparison.Ordinal)) planeswalkers++;
 
-            using var scope = CastingRestrictions.PushScope();
-            using var activation = ActivatedAbilityRestrictions.PushScope();
-            var owner = new Player("Alice");
-            var s = GameServices.Scratch(() => new[] { owner, new Player("Bob") });
-            var card = DeckCardBuilder.Build(name, owner, Repo, s.Replacements, s.Effects,
-                s.Triggers, s.Zones, s.EventBus, routeThroughNamedFactories: true, services: s);
+            using var game = new TestGame();
+            var card = game.Game.CreateCard(game.Alice, name);
             if (!card.Supertypes.Contains(CardSupertype.Legendary)) missing.Add(name);
         }
 

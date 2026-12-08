@@ -6,11 +6,13 @@ using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
 using Creature = Majik.Core.Cards.Creature;
+using Majik.TestSupport;
 
 public class WardTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     [Fact]
     public void OpponentCasts_DidNotPay_Counters()
@@ -53,7 +55,7 @@ public class WardTests
 
         // Alice (the opponent targeting Bob's Bear) has a card to discard.
         var spare = new Creature("Spare", "{1}", 1, 1) { Owner = _alice, Controller = _alice };
-        _alice.Zones.Hand.AddCard(spare);
+        _game.Place(_alice, spare, ZoneType.Hand);
 
         var countered = ward.Resolve(_alice);
 
@@ -90,7 +92,8 @@ public class WardTests
     [Fact]
     public void NonManaWard_PayLife_OpponentCannotAffordLife_IsCountered()
     {
-        var poorAlice = new Player("PoorAlice", 5);
+        var poorAlice = _game.Alice;
+        poorAlice.SetLifeTotal(5);
         var bear = new Creature("Bear", "1G", 2, 2) { Owner = _bob, Controller = _bob };
         var ward = new WardEffect(bear, new PayLifeCost(7));
 

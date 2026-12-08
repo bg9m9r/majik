@@ -24,4 +24,15 @@ namespace Majik.Core.Effects;
 public sealed record TokenCreationIntent(
     Player Controller,
     TokenFactory.TokenSpec Spec,
-    int Count);
+    int Count) : IReplaceableEvent
+{
+    Player? IReplaceableEvent.AffectedPlayer => Controller;
+
+    string IReplaceableEvent.Outcome => Count > 0
+        ? $"{Count} {Spec.Name} token{(Count == 1 ? " is" : "s are")} created"
+        : $"no {Spec.Name} tokens are created";
+
+    string IReplaceableEvent.CancelledOutcome => $"no {Spec.Name} tokens are created";
+
+    int IReplaceableEvent.Preference => Count;
+}

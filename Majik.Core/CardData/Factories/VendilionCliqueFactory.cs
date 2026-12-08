@@ -162,7 +162,6 @@ public static class VendilionCliqueFactory
                 bus?.Publish(new CardRevealedEvent(pick, target, ZoneType.Hand, CardName));
                 target.Zones.Hand.RemoveCard(pick);
                 target.Zones.Library.AddCard(pick); // AddCard appends — that's the bottom.
-                pick.SetZone(ZoneType.Library);
 
                 // "then draws a card" — CR 121.2. Top of library → hand.
                 // This is the OTHER end of the library from where we just

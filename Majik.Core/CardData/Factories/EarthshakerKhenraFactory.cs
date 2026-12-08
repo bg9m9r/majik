@@ -123,10 +123,10 @@ public static class EarthshakerKhenraFactory
                 if (chosen.Count == 0 || chosen[0].Count == 0) return;
 
                 var raw = chosen[0][0];
-                if (raw is not Creature target) return;
+                if (raw is not Permanent target || !target.IsEffectivelyCreature()) return;
                 if (target.Zone != ZoneType.Battlefield) return; // CR 608.2b
                 // CR 608.2b — recheck "power 2 or less" at resolution.
-                if (target.GetPower() > CannotBlockPowerThreshold) return;
+                if (target.GetEffectivePower() > CannotBlockPowerThreshold) return;
 
                 // CR 509.1c — register CannotBlock restriction scoped to
                 // the target. Default ExpiresAtEndOfTurn matches the

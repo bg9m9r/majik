@@ -11,6 +11,7 @@ using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Services;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 
@@ -135,7 +136,7 @@ public static class WildwoodMentorFactory
                 // CR 608.2 — re-check Wildwood Mentor is still on the
                 // battlefield at resolution; otherwise nothing happens.
                 if (card.Zone != ZoneType.Battlefield) return;
-                card.Counters.Add(CounterType.PlusOnePlusOne, 1);
+                CountersService.Add(card, CounterType.PlusOnePlusOne, 1);
             });
 
         var counterTrigger = new TriggeredAbility(
@@ -186,7 +187,7 @@ public static class WildwoodMentorFactory
                 // CR 608.2h — X is Wildwood Mentor's power read at resolution
                 // (includes accrued +1/+1 counters). CR 613.7c / 514.2 —
                 // +X/+X expiring at end of turn.
-                int x = card.Power;
+                int x = rc.SourceView(card).Power;
                 effectsInPlay.Register(new PumpUntilEndOfTurnEffect(target, x, x));
             });
 

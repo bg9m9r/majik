@@ -8,6 +8,7 @@ using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -28,13 +29,14 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class FalkenrathNobleTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     [Fact]
     public void FalkenrathNoble_Identity()
     {
-        var c = FalkenrathNobleFactory.Create(_alice);
+        var c = (Creature)_game.Game.CreateCard(_alice, "Falkenrath Noble");
 
         c.Name.Should().Be("Falkenrath Noble");
         c.ManaCost.Should().Be("{3}{B}");
@@ -63,16 +65,11 @@ public class FalkenrathNobleTests
     }
 
     [Fact]
-    public void FalkenrathNoble_OwnCreatureDies_DrainsAndGains()
+    public async Task FalkenrathNoble_OwnCreatureDies_DrainsAndGains()
     {
-        var noble = FalkenrathNobleFactory.Create(
-            _alice,
-            targetResolver: () => _bob,
-            eventBus: null,
-            triggers: null);
+        var noble = (Creature)_game.Game.CreateCard(_alice, "Falkenrath Noble");
 
-        _alice.Zones.Battlefield.AddCard(noble);
-        noble.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, noble);
 
         var aliceBear = new Creature("Grizzly Bears", "{1}{G}", 2, 2);
         aliceBear.SetOwner(_alice);
@@ -83,24 +80,20 @@ public class FalkenrathNobleTests
         var trigger = noble.Abilities.OfType<TriggeredAbility>()
             .Single(t => t.IsTriggered(diesEvent));
 
-        foreach (var e in trigger.Effects) e.Execute();
+        trigger.SetChosenTargets(new IReadOnlyList<object>[] { new object[] { _bob } });
+        await trigger.ResolveAsync(agent: null, game: _game.Context(_alice));
 
         _bob.LifeTotal.Should().Be(19, "target player loses 1 life");
         _alice.LifeTotal.Should().Be(21, "controller gains 1 life");
     }
 
     [Fact]
-    public void FalkenrathNoble_OpponentCreatureDies_StillFires()
+    public async Task FalkenrathNoble_OpponentCreatureDies_StillFires()
     {
         // Same shape as Blood Artist — no "you control" qualifier.
-        var noble = FalkenrathNobleFactory.Create(
-            _alice,
-            targetResolver: () => _bob,
-            eventBus: null,
-            triggers: null);
+        var noble = (Creature)_game.Game.CreateCard(_alice, "Falkenrath Noble");
 
-        _alice.Zones.Battlefield.AddCard(noble);
-        noble.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, noble);
 
         var bobsBear = new Creature("Runeclaw Bear", "{1}{G}", 2, 2);
         bobsBear.SetOwner(_bob);
@@ -112,7 +105,8 @@ public class FalkenrathNobleTests
         trigger.IsTriggered(diesEvent).Should().BeTrue(
             "Noble triggers on any creature dying — controller-agnostic");
 
-        foreach (var e in trigger.Effects) e.Execute();
+        trigger.SetChosenTargets(new IReadOnlyList<object>[] { new object[] { _bob } });
+        await trigger.ResolveAsync(agent: null, game: _game.Context(_alice));
 
         _bob.LifeTotal.Should().Be(19);
         _alice.LifeTotal.Should().Be(21);
@@ -121,14 +115,9 @@ public class FalkenrathNobleTests
     [Fact]
     public void FalkenrathNoble_NonCreatureDies_DoesNotFire()
     {
-        var noble = FalkenrathNobleFactory.Create(
-            _alice,
-            targetResolver: () => _bob,
-            eventBus: null,
-            triggers: null);
+        var noble = (Creature)_game.Game.CreateCard(_alice, "Falkenrath Noble");
 
-        _alice.Zones.Battlefield.AddCard(noble);
-        noble.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, noble);
 
         var artifact = new Artifact("Trinket", "{0}");
         artifact.SetOwner(_alice);
@@ -144,14 +133,9 @@ public class FalkenrathNobleTests
     [Fact]
     public void FalkenrathNoble_NonGraveyardDestination_DoesNotFire()
     {
-        var noble = FalkenrathNobleFactory.Create(
-            _alice,
-            targetResolver: () => _bob,
-            eventBus: null,
-            triggers: null);
+        var noble = (Creature)_game.Game.CreateCard(_alice, "Falkenrath Noble");
 
-        _alice.Zones.Battlefield.AddCard(noble);
-        noble.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, noble);
 
         var bear = new Creature("Grizzly Bears", "{1}{G}", 2, 2);
         bear.SetOwner(_alice);
@@ -167,10 +151,9 @@ public class FalkenrathNobleTests
     [Fact]
     public void FalkenrathNoble_NoResolver_GainsLifeOnly()
     {
-        var noble = FalkenrathNobleFactory.Create(_alice);
+        var noble = (Creature)_game.Game.CreateCard(_alice, "Falkenrath Noble");
 
-        _alice.Zones.Battlefield.AddCard(noble);
-        noble.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, noble);
 
         var aliceBear = new Creature("Grizzly Bears", "{1}{G}", 2, 2);
         aliceBear.SetOwner(_alice);

@@ -2,6 +2,7 @@ using Majik.Core.Abilities;
 using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
 using Majik.Core.Players;
+using Majik.Core.Primitives;
 using Majik.Core.ValueObjects;
 
 namespace Majik.Core.CardData.Factories;
@@ -75,7 +76,7 @@ public static class PristineTalismanFactory
             controller: owner,
             manaGenerated: ManaCost.Parse("C"),
             canActivateCheck: () => !talisman.IsTapped,
-            additionalCostPayer: ManaAbilityCosts.Declared(new ManaAbilityCost(Other: "You gain 1 life"), p => p.GainLife(1))));
+            additionalCostPayer: ManaAbilityCosts.Declared(new ManaAbilityCost(Other: "You gain 1 life"), p => Fx.GainLife(p, 1))));
 
         return talisman;
     }

@@ -38,18 +38,12 @@ namespace Majik.Core.CardData.Factories;
 ///   <c>spell => spell.Card.HasSupertype(CardSupertype.Legendary)</c>
 ///   (CR 205.4a / 106.4). The {T}: Add {C} ability stays unrestricted.
 ///
-///   <b>Payment-gate enforcement</b> (filtering tagged pool entries when
-///   paying a non-legendary cost) is deferred until
-///   <see cref="ManaPool"/> grows per-slot tags — today the pool stores
-///   bucketed colour counts only. The restriction is observational
-///   metadata on the ability until the resolver consumes the tag. Same
-///   posture as Cavern of Souls / Eldrazi Temple (see those factories'
-///   xmldoc); all three unlock together.
-/// - <b>"That spell can't be countered"</b>: requires flagging the spell
-///   object at cast time (when one of Delighted Halfling's mana entries
-///   pays a pip on a legendary spell) and gating counter-spells in
-///   <see cref="Majik.Core.Services.StackResolver"/>. Deferred — identical
-///   deferral noted on Cavern of Souls.
+///   Read from the printed sentence by <see cref="Majik.Core.Mana.PrintedSpendRestriction"/>
+///   and enforced by the payment resolver (per-slot mana provenance).
+/// - <b>"That spell can't be countered"</b> (CR 701.5b, #4299): the same
+///   reader yields a <see cref="ManaAbility.ProvenanceReaction"/> that stamps
+///   the spell this mana pays for as it is cast (same seam as Cavern of
+///   Souls and Boseiju).
 /// </summary>
 [CardName("Delighted Halfling")]
 public static class DelightedHalflingFactory
@@ -57,19 +51,20 @@ public static class DelightedHalflingFactory
     private static readonly CardDefinition Definition =
         CardDefinitionLoader.FromEmbeddedResource("delighted-halfling");
 
-    // CR 106.4 — "Spend this mana only to cast a legendary spell." Shared
-    // static restriction so every "any colour" ManaAbility stamps the same
-    // by-reference predicate (SpendRestriction equality is delegate-by-ref;
-    // reusing one instance keeps the five abilities structurally equal).
-    private static readonly SpendRestriction LegendaryOnly =
-        new("legendary spell",
-            spell => spell.Card.HasSupertype(CardSupertype.Legendary));
+    // CR 106.4 / 701.5b — the printed sentence, read by the same reader every
+    // restricted mana source uses (PrintedSpendRestriction): the spend
+    // restriction and the "that spell can't be countered" rider come from the
+    // text, so the factory cannot drop one.
+    private const string RestrictedLine =
+        "{T}: Add one mana of any color. Spend this mana only to cast a legendary spell, and that spell can't be countered.";
 
     public static Creature Create(Player owner)
     {
         ArgumentNullException.ThrowIfNull(owner);
 
         var card = (Creature)CardDefinitionFactory.Build(Definition, owner);
+        var printed = Majik.Core.Mana.PrintedSpendRestriction.Parse(RestrictedLine, card)
+            ?? throw new InvalidOperationException("Delighted Halfling's printed spend restriction is not readable");
 
         // {T}: Add one mana of any color. Spend this mana only to cast a
         // legendary spell, and that spell can't be countered.
@@ -85,7 +80,11 @@ public static class DelightedHalflingFactory
             card.AddAbility(new ManaAbility(
                 card, owner, ManaCost.Parse(color),
                 canActivateCheck: null,
-                spendRestriction: LegendaryOnly));
+                spendRestriction: printed.Restriction)
+            {
+                // CR 701.5b: the legendary spell this mana pays for can't be countered.
+                ProvenanceReaction = printed.Reaction,
+            });
         }
 
         return card;

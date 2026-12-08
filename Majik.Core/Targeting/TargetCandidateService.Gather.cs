@@ -23,6 +23,15 @@ public static partial class TargetCandidateService
     /// </summary>
     public static IReadOnlyList<object> GatherCandidates(
         string? description, GameContext ctx, Player caster)
+        => GatherCandidates(description, ctx, caster, announcedX: null);
+
+    /// <inheritdoc cref="GatherCandidates(string?, GameContext, Player)"/>
+    /// <param name="announcedX">#4403 — the X of the spell whose target this
+    /// is (CR 601.2b), for a "mana value X" rider; null reads the X of the
+    /// spell <paramref name="caster"/> is casting now. The resolution recheck
+    /// (<see cref="StillMeetsTextReadRequest"/>) passes the resolving spell's.</param>
+    public static IReadOnlyList<object> GatherCandidates(
+        string? description, GameContext ctx, Player caster, int? announcedX)
     {
         ArgumentNullException.ThrowIfNull(ctx);
         ArgumentNullException.ThrowIfNull(caster);
@@ -34,10 +43,13 @@ public static partial class TargetCandidateService
             ctx.AllPlayers
                 .SelectMany(p => p.Zones.Battlefield.GetCards())
                 .OfType<Permanent>();
-        IEnumerable<Creature> Creatures() =>
-            AllPermanents().Where(p => p.IsEffectivelyCreature()).OfType<Creature>();
-        IEnumerable<Planeswalker> Walkers() =>
-            AllPermanents().Where(p => p.IsEffectivePlaneswalker()).OfType<Planeswalker>();
+        // CR 205.1b / 613.1d — by current type, not by the class the engine
+        // built the object as: an animated land is a creature, a transformed
+        // permanent with a loyalty body is a planeswalker (#4348).
+        IEnumerable<Permanent> Creatures() =>
+            AllPermanents().Where(p => p.IsEffectivelyCreature());
+        IEnumerable<Permanent> Walkers() =>
+            AllPermanents().Where(p => p.IsEffectivePlaneswalker());
         IEnumerable<Player> Players() => ctx.AllPlayers;
         IEnumerable<Majik.Core.Spells.ISpell> Spells() =>
             ctx.Stack.GetAll().OfType<Majik.Core.Spells.ISpell>();
@@ -66,7 +78,7 @@ public static partial class TargetCandidateService
                     ? Spells().Where(s => !(s.Card is Card nc && nc.HasType(not)))
                     : Spells(),
             TargetCategory.SpellOrPermanent => Spells().Cast<object>()
-                .Concat(GatherCandidates(PermanentHalfOfSpellOrPermanent(description), ctx, caster)),
+                .Concat(GatherCandidates(PermanentHalfOfSpellOrPermanent(description), ctx, caster, announcedX)),
             TargetCategory.NoncreatureSpell => Spells().Where(s => !SpellIsCreature(s)),
             TargetCategory.CreatureSpell => Spells().Where(SpellIsCreature),
             TargetCategory.StackObject => ctx.Stack.TargetableEntries().Where(o => IsStackKind(o, description)),
@@ -84,7 +96,8 @@ public static partial class TargetCandidateService
         // "... you don't control") restricts the permanents in the pool. The
         // category alone ignored it and offered every controller's.
         var controlledBy = ControllerQualifier(d0: description);
-        var rider = SpellRider(description);
+        var x = announcedX ?? AnnouncedX(ctx, caster);
+        var rider = SpellRider(description, x);
 
         var seen = new HashSet<object>(ReferenceEqualityComparer.Instance);
         var result = new List<object>();
@@ -101,7 +114,7 @@ public static partial class TargetCandidateService
             // CR 105.2 / 202.3 / 205 — the target's own colour, type and
             // mana value words ("nonblack creature", "creature card with
             // mana value 3 or less").
-            if (!MeetsCharacteristicRiders(o, description)) continue;
+            if (!MeetsCharacteristicRiders(o, description, x)) continue;
             // Battlefield untargetability only: a card in a graveyard has no
             // hexproof or shroud to check (CR 115.5, 702.11, 702.18).
             if (IsTargetableBy(o, caster, null)) result.Add(o);
@@ -155,7 +168,7 @@ public static partial class TargetCandidateService
                     && ReferenceEquals(player, chooser)) return false;
                 return IsTargetableBy(player, chooser, null);
             default:
-                if (!NamesPermanentOrCard(d)) return false;
+                if (!NamesPermanentOrCard(d) && SubtypeRider(description) is null) return false;
                 return IsTargetableBy(o, chooser, null);
         }
     }
@@ -221,8 +234,8 @@ public static partial class TargetCandidateService
     // not a type filter (the category already selected the type). Permanents
     // off the battlefield and non-card / non-player objects (stack spells)
     // are always targetable here.
-    private static readonly TargetSpec PermissiveSpec =
-        new TargetSpec(string.Empty)
+    private static readonly TargetTypeFilter PermissiveSpec =
+        new TargetTypeFilter(string.Empty)
             .AnyTarget()
             .Artifacts()
             .Enchantments()

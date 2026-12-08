@@ -155,7 +155,7 @@ public class WorldlyTutorTests
     }
 
     [Fact]
-    public void Resolve_NoCreatureInLibrary_IsNoOp()
+    public void Resolve_NoCreatureInLibrary_FindsNothing()
     {
         var caster = new Player("A", 20);
         var forest = new Land("Forest",
@@ -171,14 +171,11 @@ public class WorldlyTutorTests
 
         Resolve(WorldlyTutorFactory.BuildSpellDefinition(caster));
 
-        // No creature in library — predicate produces an empty candidate
-        // list, so the entire effect (including the post-search shuffle)
-        // is a no-op. Library order untouched.
+        // No creature in library: nothing is found. The library is still
+        // shuffled, so only its contents are fixed.
         caster.Zones.Hand.GetCards().Should().BeEmpty();
-        var libCards = caster.Zones.Library.GetCards().ToList();
-        libCards.Should().HaveCount(2);
-        libCards[0].Name.Should().Be("Forest");
-        libCards[1].Name.Should().Be("Lightning Bolt");
+        caster.Zones.Library.GetCards().Select(c => c.Name)
+            .Should().BeEquivalentTo("Forest", "Lightning Bolt");
     }
 
     [Fact]

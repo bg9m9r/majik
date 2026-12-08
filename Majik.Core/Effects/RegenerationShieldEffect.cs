@@ -13,8 +13,14 @@ namespace Majik.Core.Effects;
 /// target gate (Eiganjo, Seat of the Empire's channel) stops treating it as a
 /// legal "attacking or blocking creature".
 /// </summary>
-public sealed class RegenerationShieldEffect : IReplacementEffect<DestroyIntent>
+public sealed class RegenerationShieldEffect : IReplacementEffect<DestroyIntent>, IReplacementSource
 {
+    Majik.Core.Cards.ICard? IReplacementSource.Source => _target;
+
+    public DestroyIntent? Preview(DestroyIntent intent, IReadOnlyList<object> history) => null;
+
+    public string? Instead(DestroyIntent intent) => "it is regenerated";
+
     private readonly Permanent _target;
 
     public RegenerationShieldEffect(Permanent target)
@@ -30,8 +36,11 @@ public sealed class RegenerationShieldEffect : IReplacementEffect<DestroyIntent>
 
     public DestroyIntent? Replace(DestroyIntent intent, IReadOnlyList<object> history)
     {
-        if (!_target.IsTapped) _target.Tap();
-        if (_target is Creature c) c.ClearDamage();
+        // CR 701.19a — "its controller taps it".
+        Majik.Core.Primitives.Fx.Tap(_target, _target.Controller);
+        // CR 701.15a — remove all damage marked on it; any permanent's creature
+        // body (#4352: a land animated into a creature regenerates too).
+        _target.ClearMarkedDamage();
         // CR 701.15c — remove the regenerated permanent from combat via the live
         // combat-membership registry's per-creature removal hook (combat for the
         // rest of the attackers/blockers continues).

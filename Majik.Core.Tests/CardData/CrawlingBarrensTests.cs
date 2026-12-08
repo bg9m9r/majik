@@ -12,6 +12,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
 using Moq;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -22,7 +23,8 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class CrawlingBarrensTests : System.IDisposable
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     public CrawlingBarrensTests() => AgentRegistry.Clear();
 
@@ -43,7 +45,7 @@ public class CrawlingBarrensTests : System.IDisposable
     [Fact]
     public void CrawlingBarrens_IsLand_NoSubtypes_NoSupertypes()
     {
-        var land = CrawlingBarrensFactory.Create(_alice);
+        var land = (Land)_game.Game.CreateCard(_alice, "Crawling Barrens");
 
         land.HasType(CardType.Land).Should().BeTrue();
         land.HasType(CardType.Creature).Should().BeFalse();
@@ -66,7 +68,7 @@ public class CrawlingBarrensTests : System.IDisposable
     [Fact]
     public void CrawlingBarrens_TapForColorless()
     {
-        var land = CrawlingBarrensFactory.Create(_alice);
+        var land = (Land)_game.Game.CreateCard(_alice, "Crawling Barrens");
 
         var manaAbility = land.Abilities.OfType<ManaAbility>().Single();
         var produced = manaAbility.Activate();
@@ -79,7 +81,7 @@ public class CrawlingBarrensTests : System.IDisposable
     [Fact]
     public void CrawlingBarrens_HasOneActivatedAbility_AlongsideManaAbility()
     {
-        var land = CrawlingBarrensFactory.Create(_alice);
+        var land = (Land)_game.Game.CreateCard(_alice, "Crawling Barrens");
 
         var activated = land.Abilities
             .Where(a => a.GetType() == typeof(ActivatedAbility))
@@ -94,11 +96,9 @@ public class CrawlingBarrensTests : System.IDisposable
     [Fact]
     public void Resolve_PlacesTwoCounters_ThenAnimatesElemental_OnYes()
     {
-        var effects = new ContinuousEffectsService();
-        var land = CrawlingBarrensFactory.Create(_alice, effects);
-        _alice.Zones.Battlefield.AddCard(land);
-        land.SetZone(ZoneType.Battlefield);
-        land.ActiveEffects = effects;
+        var effects = _game.Services.Effects;
+        var land = (Land)_game.Game.CreateCard(_alice, "Crawling Barrens");
+        _game.Place(_alice, land);
         SetAgentYesNo(true);
 
         var ability = land.Abilities
@@ -121,11 +121,9 @@ public class CrawlingBarrensTests : System.IDisposable
     [Fact]
     public void Resolve_PlacesCounters_ButDoesNotAnimate_OnNo()
     {
-        var effects = new ContinuousEffectsService();
-        var land = CrawlingBarrensFactory.Create(_alice, effects);
-        _alice.Zones.Battlefield.AddCard(land);
-        land.SetZone(ZoneType.Battlefield);
-        land.ActiveEffects = effects;
+        var effects = _game.Services.Effects;
+        var land = (Land)_game.Game.CreateCard(_alice, "Crawling Barrens");
+        _game.Place(_alice, land);
         SetAgentYesNo(false);
 
         var ability = land.Abilities
@@ -143,11 +141,9 @@ public class CrawlingBarrensTests : System.IDisposable
     [Fact]
     public void Resolve_CountersAccumulate_AcrossActivations()
     {
-        var effects = new ContinuousEffectsService();
-        var land = CrawlingBarrensFactory.Create(_alice, effects);
-        _alice.Zones.Battlefield.AddCard(land);
-        land.SetZone(ZoneType.Battlefield);
-        land.ActiveEffects = effects;
+        var effects = _game.Services.Effects;
+        var land = (Land)_game.Game.CreateCard(_alice, "Crawling Barrens");
+        _game.Place(_alice, land);
         SetAgentYesNo(true);
 
         var ability = land.Abilities
@@ -164,11 +160,9 @@ public class CrawlingBarrensTests : System.IDisposable
     [Fact]
     public void EndOfTurn_ExpiresAnimate_ButCountersPersist()
     {
-        var effects = new ContinuousEffectsService();
-        var land = CrawlingBarrensFactory.Create(_alice, effects);
-        _alice.Zones.Battlefield.AddCard(land);
-        land.SetZone(ZoneType.Battlefield);
-        land.ActiveEffects = effects;
+        var effects = _game.Services.Effects;
+        var land = (Land)_game.Game.CreateCard(_alice, "Crawling Barrens");
+        _game.Place(_alice, land);
         SetAgentYesNo(true);
 
         var ability = land.Abilities

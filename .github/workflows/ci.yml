@@ -13,6 +13,17 @@ concurrency:
   group: ci-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+# #4869 — the counts that only fall (banned-API totals, the layer matrix's
+# expected failures and the like) are compared with what the change is merged
+# onto, not with a checked-in number: HEAD^1 is main's tip under a pull
+# request's merge commit, the entry ahead in the merge queue, and the commit
+# before on main. Every checkout below fetches two commits for it.
+# This holds while the merge queue squashes (one commit per pull request, ruleset
+# 28968594): under a rebase queue HEAD^1 could be the pull request's own earlier
+# commit, and the base would have to be github.event.merge_group.base_sha.
+env:
+  MAJIK_RATCHET_BASE: HEAD^1
+
 jobs:
   # #4209: the tests run in three parallel jobs, each building only what it
   # tests, instead of one ~11-minute job. Required checks are unchanged: the
@@ -39,6 +50,8 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2 # HEAD^1, for MAJIK_RATCHET_BASE
 
       - name: Setup .NET
         uses: actions/setup-dotnet@v6
@@ -55,7 +68,19 @@ jobs:
           restore-keys: nuget-${{ github.job }}-${{ runner.os }}-
 
       - name: Build
-        run: dotnet build Majik.Core.Tests/Majik.Core.Tests.csproj --configuration Release
+        # BannedApiReport writes each guarded project's analyzer report, for
+        # the step below.
+        run: dotnet build Majik.Core.Tests/Majik.Core.Tests.csproj --configuration Release -p:BannedApiReport=true
+
+      - name: Banned-API baseline
+        # #4467 — a use over the baseline already fails the build. This step
+        # warns about rows that now allow more uses than there are, so they get
+        # lowered (python scripts/banned-api-baseline.py --update).
+        run: python3 scripts/banned-api-baseline.py --check
+
+      - name: Row merge of the generated tables
+        # #4869 — the merge driver's own checks (scripts/merge-rows.py).
+        run: python3 scripts/merge-rows.py --self-test
 
       - name: Test Majik.Core.Tests
         run: dotnet test Majik.Core.Tests/Majik.Core.Tests.csproj --no-build --configuration Release --verbosity normal --filter "Category!=Scanner"
@@ -76,6 +101,8 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2 # HEAD^1, for MAJIK_RATCHET_BASE
 
       - name: Setup .NET
         uses: actions/setup-dotnet@v6
@@ -100,8 +127,8 @@ jobs:
       - name: Built-in deck coverage
         # Every card of every built-in deck (main deck and sideboard) played in
         # a real game through GameFacade, against the checked-in tables in
-        # Majik.Core.Api.Tests/DeckCoverage (deck-coverage.tsv, card-lines.tsv,
-        # deck-coverage.md). Fails when a card's status or an ability line's
+        # Majik.Core.Api.Tests/DeckCoverage (deck-coverage.tsv, card-lines.tsv).
+        # The per-deck summary goes to the job summary. Fails when a card's status or an ability line's
         # verdict differs in either direction (~5 s on 4 cores). Its own step so
         # the differing rows (detailed logger) are readable in the log.
         run: dotnet test Majik.Core.Api.Tests/Majik.Core.Api.Tests.csproj --no-build --configuration Release --filter "Category=DeckCoverage" --logger "console;verbosity=detailed"
@@ -116,6 +143,8 @@ jobs:
     timeout-minutes: 9
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2 # HEAD^1, for MAJIK_RATCHET_BASE
 
       - name: Setup .NET
         uses: actions/setup-dotnet@v6
@@ -136,7 +165,11 @@ jobs:
         # when it does not compile. Majik.Bot.Tests.Integration is built but not
         # run: supplementary bot-vs-bot / SignalR smoke, mostly skipped, and the
         # flake class #1731 quarantined.
-        run: dotnet build Majik.sln --configuration Release
+        run: dotnet build Majik.sln --configuration Release -p:BannedApiReport=true
+
+      - name: Banned-API baseline (every guarded project)
+        # #4512 — as in core-tests, over the bot and all the test projects.
+        run: python3 scripts/banned-api-baseline.py --check
 
       - name: Test Majik.Server.Tests
         run: dotnet test Majik.Server.Tests/Majik.Server.Tests.csproj --no-build --configuration Release --verbosity normal

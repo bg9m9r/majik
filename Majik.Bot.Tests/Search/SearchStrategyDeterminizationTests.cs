@@ -8,6 +8,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.StateMachine;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Bot.Tests.Search;
 
@@ -43,14 +44,15 @@ public class SearchStrategyDeterminizationTests
     private static (GameContext ctx, Player self, IReadOnlyList<Creature> eligible)
         BuildLethalSwingBoard()
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 3);
+        var game = new TestGame(bob: new(Life: 3));
+        var alice = game.Alice;
+        var bob = game.Bob;
         var bears = new List<Creature>();
         foreach (var n in new[] { "A", "B" })
         {
             var c = new Creature($"Bear{n}", "{1}{G}", 2, 2);
             c.ChangeOwner(alice);
-            alice.Zones.Battlefield.AddCard(c);
+            game.Place(alice, c);
             c.ClearSummoningSickness();
             bears.Add(c);
         }
@@ -58,10 +60,10 @@ public class SearchStrategyDeterminizationTests
         {
             var f = new Land("Forest");
             f.ChangeOwner(alice);
-            alice.Zones.GetZone(ZoneType.Library).AddCard(f);
+            game.Place(alice, f, ZoneType.Library);
             var g = new Land("Forest");
             g.ChangeOwner(bob);
-            bob.Zones.GetZone(ZoneType.Library).AddCard(g);
+            game.Place(bob, g, ZoneType.Library);
         }
 
         var ctx = SearchTestCtx.AtCombat(alice, bob);
@@ -76,41 +78,35 @@ public class SearchStrategyDeterminizationTests
     /// </summary>
     private static (GameContext ctx, Player self) BuildPriorityBoard()
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
+        var game = new TestGame();
+        var alice = game.Alice;
+        var bob = game.Bob;
 
         // Two untapped Forests so Alice can cast a {1}{G} creature.
         foreach (var _ in Enumerable.Range(0, 2))
         {
             var land = new Land("Forest");
             land.ChangeOwner(alice);
-            alice.Zones.Battlefield.AddCard(land);
+            game.Place(alice, land);
         }
 
         // A castable creature in hand.
         var bear = new Creature("Grizzly Bears", "{1}{G}", 2, 2);
         bear.ChangeOwner(alice);
-        alice.Zones.Hand.AddCard(bear);
+        game.Place(alice, bear, ZoneType.Hand);
 
         foreach (var _ in Enumerable.Range(0, 15))
         {
             var f = new Land("Forest");
             f.ChangeOwner(alice);
-            alice.Zones.GetZone(ZoneType.Library).AddCard(f);
+            game.Place(alice, f, ZoneType.Library);
             var g = new Land("Forest");
             g.ChangeOwner(bob);
-            bob.Zones.GetZone(ZoneType.Library).AddCard(g);
+            game.Place(bob, g, ZoneType.Library);
         }
 
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var ctx = new GameContext(
-            self: alice,
-            allPlayers: new[] { alice, bob },
-            activePlayer: alice,
-            turnNumber: 3,
-            currentPhase: StepStateType.PreCombatMain,
-            stack: stack);
+        game.SetTurn(alice, StepStateType.PreCombatMain, 3);
+        var ctx = game.Context(alice);
 
         return (ctx, alice);
     }

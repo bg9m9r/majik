@@ -51,10 +51,39 @@ public interface IReplacementEffect<TIntent>
     /// apply it rather than silently choosing for the player.
     /// </summary>
     bool RequiresChoice => false;
+
+    /// <summary>
+    /// #4710 — what a move that cannot ask (a synchronous direct add,
+    /// <see cref="ReplacementBus.ApplyWithoutChoices{TIntent}"/>) does with a
+    /// replacement that <see cref="RequiresChoice"/>. A choice whose text says
+    /// what happens when it is not taken ("you may pay 2 life. If you don't,
+    /// it enters tapped", CR 614.1c) returns that event: nothing is paid or
+    /// revealed. A choice with no such branch (a card name, a creature type,
+    /// "you may have it enter as a copy") is not applied: the event unchanged,
+    /// which is the default. Either way the skipped choice is reported.
+    /// </summary>
+    TIntent? IfNotAsked(TIntent intent, IReadOnlyList<object> history) => intent;
+
+    /// <summary>CR 614.17 — this is a "can't" ("can't gain life", "can't
+    /// enter the battlefield"): it holds before anything else applies and is
+    /// never part of the affected player's choice.</summary>
+    bool IsProhibition => false;
+
+    /// <summary>What <see cref="Replace"/> would return, doing nothing: orders
+    /// are tried before one is chosen (CR 616.1). Override it whenever
+    /// <see cref="Replace"/> does anything besides rewriting the event.</summary>
+    TIntent? Preview(TIntent intent, IReadOnlyList<object> history) => Replace(intent, history);
+
+    /// <summary>What <see cref="Replace"/> does besides rewriting the event,
+    /// in words ("with a void counter"), so an order that does it reads
+    /// differently from one that does not. Null for a rewrite alone.</summary>
+    string? Instead(TIntent intent) => null;
 }
 
-/// <summary>Convenience implementation backed by delegates.</summary>
-public sealed class LambdaReplacement<TIntent> : IReplacementEffect<TIntent>
+/// <summary>Convenience implementation backed by delegates. Without an async
+/// body its <c>replace</c> must only rewrite the event: it is tried before an
+/// order is chosen (CR 616.1).</summary>
+public sealed class LambdaReplacement<TIntent> : IReplacementEffect<TIntent>, IReplacementSource
     where TIntent : class
 {
     private readonly Func<TIntent, IReadOnlyList<object>, bool> _applies;
@@ -67,16 +96,30 @@ public sealed class LambdaReplacement<TIntent> : IReplacementEffect<TIntent>
     /// <summary>A replacement with an async body asks a player.</summary>
     public bool RequiresChoice => _replaceAsync is not null;
 
+    /// <inheritdoc />
+    public bool IsProhibition { get; }
+
+    /// <inheritdoc />
+    public Majik.Core.Cards.ICard? Source { get; }
+
+    /// <summary>Without a <see cref="Source"/>, a card or name given as the
+    /// <see cref="Tag"/>.</summary>
+    public string? SourceName => Source?.Name ?? (Tag as Majik.Core.Cards.ICard)?.Name ?? Tag as string;
+
     public LambdaReplacement(
         Func<TIntent, IReadOnlyList<object>, bool> applies,
         Func<TIntent, IReadOnlyList<object>, TIntent?> replace,
         bool oneShot = false,
-        object? tag = null)
+        object? tag = null,
+        bool prohibition = false,
+        Majik.Core.Cards.ICard? source = null)
     {
         _applies = applies ?? throw new ArgumentNullException(nameof(applies));
         _replace = replace ?? throw new ArgumentNullException(nameof(replace));
         OneShot = oneShot;
         Tag = tag;
+        IsProhibition = prohibition;
+        Source = source;
     }
 
     /// <summary>

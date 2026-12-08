@@ -150,7 +150,8 @@ public static class TerrarionFactory
         //   (1) Terrarion is untapped,
         //   (2) Terrarion is still on the battlefield, AND
         //   (3) the controller can pay {2} from their mana pool.
-        // The additionalCostPayer pays {2} (CR 601.2h) and sacrifices
+        // The ability pays the declared {2} (CR 601.2h); the
+        // additionalCostPayer then sacrifices
         // Terrarion (CR 701.16) inline; the LTB trigger fires off the
         // ZoneManager-published CardMovedEvent.
         // ----------------------------------------------------------------
@@ -165,7 +166,7 @@ public static class TerrarionFactory
                 canActivateCheck: () => !card.IsTapped
                                         && card.Zone == ZoneType.Battlefield
                                         && owner.ManaPool.CanPay(twoGeneric),
-                additionalCostPayer: ManaAbilityCosts.Declared(new ManaAbilityCost(Mana: twoGeneric), payer => PayCostAndSacrifice(card, owner, payer, twoGeneric))) { CostSacrificesOrDiscards = true, CostSacrificesOnlyItsSource = true });
+                additionalCostPayer: ManaAbilityCosts.Declared(new ManaAbilityCost(Mana: twoGeneric), _ => SacrificeAsCost(card, owner))) { CostSacrificesOrDiscards = true, CostSacrificesOnlyItsSource = true });
         }
 
         // ----------------------------------------------------------------
@@ -195,23 +196,15 @@ public static class TerrarionFactory
     }
 
     /// <summary>
-    /// Pay the non-{T} portion of the activation cost:
-    /// <list type="number">
-    ///   <item>Pay {2} from the activator's mana pool (CR 601.2h).</item>
-    ///   <item>Sacrifice Terrarion — battlefield → owner's graveyard
-    ///     (CR 701.16). Idempotent against double-execution (the
-    ///     canActivateCheck gate makes a sibling-ability re-entry within the
-    ///     same step unreachable in practice).</item>
-    /// </list>
+    /// The sacrifice in the activation cost, once the ability has paid the
+    /// {2}: battlefield → owner's graveyard (CR 701.16). Idempotent against
+    /// double-execution (the canActivateCheck gate makes a sibling-ability
+    /// re-entry within the same step unreachable in practice).
     /// The LTB draw trigger fires off the ZoneManager-published
     /// <see cref="CardMovedEvent"/> the sacrifice produces.
     /// </summary>
-    private static void PayCostAndSacrifice(
-        Artifact card, Player owner, Player payer, ManaCost twoGeneric)
+    private static void SacrificeAsCost(Artifact card, Player owner)
     {
-        // CR 601.2h — pay the {2} activation cost.
-        payer.PayMana(twoGeneric);
-
         // CR 701.16 — sacrifice: controller moves Terrarion from the
         // battlefield to its owner's graveyard. Idempotent.
         if (card.Zone != ZoneType.Battlefield) return;

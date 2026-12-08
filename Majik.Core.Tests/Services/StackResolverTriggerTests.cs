@@ -2,32 +2,26 @@ using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Domain.DomainEvents;
-using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Services;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Services;
 
 public class StackResolverTriggerTests
 {
-    private readonly EventBus _bus = new();
-    private readonly Majik.Core.Stack.Stack _stack;
-    private readonly StackResolver _resolver;
-    private readonly Player _alice = new("Alice", 20);
-
-    public StackResolverTriggerTests()
-    {
-        _stack = new Majik.Core.Stack.Stack(_bus);
-        _resolver = new StackResolver(_bus);
-    }
+    private readonly TestGame _game = new();
+    private Majik.Core.Stack.Stack _stack => _game.Services.Stack;
+    private StackResolver _resolver => _game.Services.Resolver;
+    private Player _alice => _game.Alice;
 
     [Fact]
     public void ResolveTop_TriggerWithInterveningIfFalse_CountersWithoutEffects()
     {
         var ran = false;
-        var source = new Creature("Bear", "1G", 2, 2) { Owner = _alice, Zone = ZoneType.Battlefield };
+        var source = _game.Place(_alice, new Creature("Bear", "1G", 2, 2));
         var ability = new TriggeredAbility(source, _alice,
             Triggers.OnEnterBattlefieldSelf(source),
             effects: new IEffect[] { new Effect("eff", () => ran = true) },
@@ -35,7 +29,7 @@ public class StackResolverTriggerTests
         _stack.Push(ability);
 
         TriggeredAbilityCounteredEvent? countered = null;
-        _bus.Subscribe<TriggeredAbilityCounteredEvent>(e => countered = e);
+        _game.Services.EventBus.Subscribe<TriggeredAbilityCounteredEvent>(e => countered = e);
 
         _resolver.ResolveTop(_stack);
 
@@ -49,7 +43,7 @@ public class StackResolverTriggerTests
     public void ResolveTop_TriggerWithInterveningIfTrue_ResolvesEffects()
     {
         var ran = false;
-        var source = new Creature("Bear", "1G", 2, 2) { Owner = _alice, Zone = ZoneType.Battlefield };
+        var source = _game.Place(_alice, new Creature("Bear", "1G", 2, 2));
         var ability = new TriggeredAbility(source, _alice,
             Triggers.OnEnterBattlefieldSelf(source),
             effects: new IEffect[] { new Effect("eff", () => ran = true) },

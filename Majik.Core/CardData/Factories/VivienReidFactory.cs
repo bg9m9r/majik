@@ -135,10 +135,11 @@ public static class VivienReidFactory
         // may" ⇒ empty eligible / decline is a legal no-op (CR 116.1b). The
         // printed "in a random order" re-bottom is order-preserving here (see
         // class xmldoc) — library order is hidden, so it's cosmetic.
-        vivien.AddAbility(new LoyaltyAbility(vivien, Plus1Loyalty, () =>
+        vivien.AddAbility(new LoyaltyAbility(vivien, Plus1Loyalty, async rc =>
         {
             var controller = vivien.Controller ?? owner;
-            RevealAndChoose.RevealTopAndChoose(
+            await RevealAndChoose.RevealTopAndChooseAsync(
+                rc,
                 caster: controller,
                 count: DigCount,
                 eligiblePredicate: c =>
@@ -147,7 +148,8 @@ public static class VivienReidFactory
                 label: "Creature or land to put into your hand",
                 pickedDestination: ZoneType.Hand,
                 restDestination: ZoneType.Library,
-                sourceTag: Slug);
+                reveals: false,
+                sourceTag: Slug).ConfigureAwait(false);
         }));
 
         // -- −3: Destroy target artifact, enchantment, or creature with

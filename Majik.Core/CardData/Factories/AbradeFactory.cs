@@ -94,7 +94,7 @@ public static class AbradeFactory
                 Intent: BotIntent.Removal,
                 CandidateGatherer: ctx => ctx.AllPlayers
                     .SelectMany(p => p.Zones.Battlefield.GetCards())
-                    .OfType<Creature>()
+                    .Creatures()
                     .Cast<object>()
                     .ToList()),
             // Mode 1 — destroy target artifact. Live gatherer: every artifact
@@ -164,7 +164,7 @@ public static class AbradeFactory
             // CR 608.2b — resolution-time legality re-check: the target must
             // still be a creature on the battlefield. (Same posture as
             // ShatterFactory's type re-check.)
-            if (resolved is not Creature creature) return;
+            if (resolved is not Permanent creature || !creature.IsEffectivelyCreature()) return;
             if (creature.Zone != ZoneType.Battlefield) return;
 
             OracleSpellBinder.DealDamage(creature, 3);

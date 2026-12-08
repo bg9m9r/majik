@@ -1,3 +1,4 @@
+using Majik.Core.Tests.Helpers;
 using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.CardData;
@@ -22,9 +23,9 @@ namespace Majik.Core.Tests.CardData;
 ///   owner/controller).
 /// - <see cref="NamedCardFactory"/> dispatch.
 /// - Domain P/T pump (Layer 7c):
-///   - 0 basic land types → 2/2 (base only).
-///   - 3 basic land types → 5/5 (2 + 3).
-///   - 5 basic land types → 7/7 (2 + 5).
+///   - 0 basic land types → 0/0.
+///   - 3 basic land types → 3/3.
+///   - 5 basic land types → 5/5.
 ///   - Only the controller's lands count (opponent's lands don't).
 ///   - Non-basic land types (Wastes) don't count.
 /// - Attack trigger loot:
@@ -56,8 +57,8 @@ public class TerritorialKavuTests
 
         kavu.Name.Should().Be("Territorial Kavu");
         kavu.HasType(CardType.Creature).Should().BeTrue();
-        kavu.Power.Should().Be(2);
-        kavu.Toughness.Should().Be(2);
+        kavu.Power.Should().Be(0);
+        kavu.Toughness.Should().Be(0);
         kavu.HasSubtype(CardSubtype.Kavu).Should().BeTrue("Territorial Kavu is a Kavu (CR 205.3m)");
         kavu.ManaCost.Should().Be("{R}{G}");
         kavu.Owner.Should().BeSameAs(_alice);
@@ -81,23 +82,23 @@ public class TerritorialKavuTests
     // -----------------------------------------------------------------------
 
     [Fact]
-    public void TerritorialKavu_Domain_ZeroBasicLandTypes_IsBaseStatLine()
+    public void TerritorialKavu_Domain_ZeroBasicLandTypes_IsZeroZero()
     {
-        // With no lands on battlefield, domain count = 0 → no pump.
-        var kavu = TerritorialKavuFactory.Create(_alice, _effects, _bus, triggers: null);
+        // With no lands on battlefield, domain count = 0.
+        var kavu = TerritorialKavuFactory.Create(_alice).InGame(_effects, _alice, _bob);
         _zones.MoveCard(kavu, ZoneType.Library, ZoneType.Battlefield, _alice);
 
         var chars = _effects.Compute(kavu);
 
-        chars.Power.Should().Be(2, "0 basic land types → no Domain pump, base 2/2");
-        chars.Toughness.Should().Be(2, "0 basic land types → no Domain pump, base 2/2");
+        chars.Power.Should().Be(0, "no basic land types");
+        chars.Toughness.Should().Be(0, "no basic land types");
     }
 
     [Fact]
-    public void TerritorialKavu_Domain_ThreeBasicLandTypes_IsFiveFive()
+    public void TerritorialKavu_Domain_ThreeBasicLandTypes_IsThreeThree()
     {
         // Forest + Island + Plains on the battlefield under Alice.
-        var kavu = TerritorialKavuFactory.Create(_alice, _effects, _bus, triggers: null);
+        var kavu = TerritorialKavuFactory.Create(_alice).InGame(_effects, _alice, _bob);
         _zones.MoveCard(kavu, ZoneType.Library, ZoneType.Battlefield, _alice);
 
         AddLand(_alice, CardSubtype.Forest);
@@ -106,15 +107,15 @@ public class TerritorialKavuTests
 
         var chars = _effects.Compute(kavu);
 
-        chars.Power.Should().Be(5, "3 basic land types → +3/+3 from Domain, 2+3=5");
-        chars.Toughness.Should().Be(5, "3 basic land types → +3/+3 from Domain, 2+3=5");
+        chars.Power.Should().Be(3, "three basic land types");
+        chars.Toughness.Should().Be(3, "three basic land types");
     }
 
     [Fact]
-    public void TerritorialKavu_Domain_FiveBasicLandTypes_IsSevenSeven()
+    public void TerritorialKavu_Domain_FiveBasicLandTypes_IsFiveFive()
     {
         // All five basic land types under Alice.
-        var kavu = TerritorialKavuFactory.Create(_alice, _effects, _bus, triggers: null);
+        var kavu = TerritorialKavuFactory.Create(_alice).InGame(_effects, _alice, _bob);
         _zones.MoveCard(kavu, ZoneType.Library, ZoneType.Battlefield, _alice);
 
         AddLand(_alice, CardSubtype.Forest);
@@ -125,15 +126,15 @@ public class TerritorialKavuTests
 
         var chars = _effects.Compute(kavu);
 
-        chars.Power.Should().Be(7, "5 basic land types → +5/+5 from Domain, 2+5=7");
-        chars.Toughness.Should().Be(7, "5 basic land types → +5/+5 from Domain, 2+5=7");
+        chars.Power.Should().Be(5, "five basic land types");
+        chars.Toughness.Should().Be(5, "five basic land types");
     }
 
     [Fact]
     public void TerritorialKavu_Domain_DuplicateLandTypes_CountOnce()
     {
         // Two Forests: domain should still be 1 (not 2).
-        var kavu = TerritorialKavuFactory.Create(_alice, _effects, _bus, triggers: null);
+        var kavu = TerritorialKavuFactory.Create(_alice).InGame(_effects, _alice, _bob);
         _zones.MoveCard(kavu, ZoneType.Library, ZoneType.Battlefield, _alice);
 
         AddLand(_alice, CardSubtype.Forest);
@@ -141,30 +142,30 @@ public class TerritorialKavuTests
 
         var chars = _effects.Compute(kavu);
 
-        chars.Power.Should().Be(3, "2× Forest counts as only 1 land type → +1/+1");
-        chars.Toughness.Should().Be(3, "2× Forest counts as only 1 land type → +1/+1");
+        chars.Power.Should().Be(1, "two Forests are one land type");
+        chars.Toughness.Should().Be(1, "two Forests are one land type");
     }
 
     [Fact]
     public void TerritorialKavu_Domain_WastesDoesNotCount()
     {
         // Wastes is a basic land but NOT a basic land TYPE (CR 702.16 / 305.6).
-        var kavu = TerritorialKavuFactory.Create(_alice, _effects, _bus, triggers: null);
+        var kavu = TerritorialKavuFactory.Create(_alice).InGame(_effects, _alice, _bob);
         _zones.MoveCard(kavu, ZoneType.Library, ZoneType.Battlefield, _alice);
 
         AddLand(_alice, CardSubtype.Wastes);
 
         var chars = _effects.Compute(kavu);
 
-        chars.Power.Should().Be(2, "Wastes is not a basic land type for Domain purposes");
-        chars.Toughness.Should().Be(2, "Wastes is not a basic land type for Domain purposes");
+        chars.Power.Should().Be(0, "Wastes is not a basic land type");
+        chars.Toughness.Should().Be(0, "Wastes is not a basic land type");
     }
 
     [Fact]
     public void TerritorialKavu_Domain_OpponentLandsDoNotCount()
     {
         // Bob controls basic lands — they should not boost Alice's Kavu.
-        var kavu = TerritorialKavuFactory.Create(_alice, _effects, _bus, triggers: null);
+        var kavu = TerritorialKavuFactory.Create(_alice).InGame(_effects, _alice, _bob);
         _zones.MoveCard(kavu, ZoneType.Library, ZoneType.Battlefield, _alice);
 
         // Bob has all five basic land types.
@@ -176,36 +177,25 @@ public class TerritorialKavuTests
 
         var chars = _effects.Compute(kavu);
 
-        chars.Power.Should().Be(2,
-            "opponent's lands don't count for Domain — only the controller's lands (CR 702.16)");
-        chars.Toughness.Should().Be(2,
-            "opponent's lands don't count for Domain — only the controller's lands (CR 702.16)");
+        chars.Power.Should().Be(0, "only the lands you control count");
+        chars.Toughness.Should().Be(0, "only the lands you control count");
     }
 
     [Fact]
-    public void TerritorialKavu_Domain_PumpInactiveWhenNotOnBattlefield()
+    public void TerritorialKavu_Domain_AppliesOffTheBattlefield()
     {
-        // Domain pump should only apply while Kavu is on the battlefield.
-        var kavu = TerritorialKavuFactory.Create(_alice, _effects, _bus, triggers: null);
-        // Kavu stays in library (never moved to battlefield) — ZoneService
-        // has not fired a CardMovedEvent → Battlefield, so the lifecycle
-        // has not registered the DomainPumpStaticEffect.
+        var kavu = TerritorialKavuFactory.Create(_alice).InGame(_effects, _alice);
+        var forest = new Land("Forest", subtypes: new[] { CardSubtype.Forest });
+        forest.SetOwner(_alice);
+        forest.SetController(_alice);
+        forest.SetZone(ZoneType.Battlefield);
+        _alice.Zones.Battlefield.AddCard(forest);
+        _alice.Zones.Hand.AddCard(kavu);
 
-        AddLand(_alice, CardSubtype.Forest);
-        AddLand(_alice, CardSubtype.Island);
-
-        var chars = _effects.Compute(kavu);
-
-        // When the effect is not yet registered (not on battlefield),
-        // Compute starts from printed base values only.
-        chars.Power.Should().Be(2,
-            "DomainPumpStaticEffect is not registered when Kavu is not on the battlefield");
-        chars.Toughness.Should().Be(2,
-            "DomainPumpStaticEffect is not registered when Kavu is not on the battlefield");
+        kavu.Power.Should().Be(1, "CR 604.3 — a characteristic-defining ability works in every zone");
+        kavu.Toughness.Should().Be(1);
     }
 
-    // -----------------------------------------------------------------------
-    // Attack trigger — loot on attack (CR 508.1f)
     // -----------------------------------------------------------------------
 
     [Fact]

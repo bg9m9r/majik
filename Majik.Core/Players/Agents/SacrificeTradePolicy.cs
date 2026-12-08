@@ -173,7 +173,7 @@ public static class SacrificeTradePolicy
             + (p.IsToken ? 0 : 2)
             + (p is Creature c ? Math.Max(0, c.Power) + Math.Max(0, c.Toughness) : 0)
             + (p.HasSupertype(CardSupertype.Legendary) ? 2 : 0)
-            + (p is Planeswalker pw ? 4 + Math.Max(0, pw.Loyalty) : 0),
+            + (p.GetEffectiveLoyalty() is { } loyalty ? 4 + Math.Max(0, loyalty) : 0),
         ICard card => CardValue(card),
         _ => 0,
     };

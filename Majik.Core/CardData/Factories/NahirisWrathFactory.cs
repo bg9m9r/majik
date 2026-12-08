@@ -199,7 +199,7 @@ public static class NahirisWrathFactory
                 return;
             case Player:
             case Creature:
-            case Planeswalker:
+            case Permanent walker when walker.IsEffectivePlaneswalker():
                 Fx.DealDamageAny(live, total);
                 break;
         }

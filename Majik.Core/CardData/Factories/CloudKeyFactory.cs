@@ -78,15 +78,6 @@ public static class CloudKeyFactory
         CardType.Sorcery,
     };
 
-    // Per-card chosen type — same ConditionalWeakTable pattern as
-    // AdaptiveAutomatonFactory. Keyed by the Artifact instance so a flicker
-    // (which produces a new object) chooses again.
-    private static readonly
-        System.Runtime.CompilerServices.ConditionalWeakTable<Artifact, ChoiceBox>
-        _chosenType = new();
-
-    private sealed class ChoiceBox { public CardType Value; }
-
     /// <summary>
     /// Construct Cloud Key with no as-enters choice resolved. Suitable for
     /// card-shape / dispatcher tests — the chosen-type slot is unset,
@@ -134,7 +125,7 @@ public static class CloudKeyFactory
                     "instant, or sorcery (CR 614.12).");
             }
 
-            _chosenType.AddOrUpdate(card, new ChoiceBox { Value = chosen });
+            card.ChoicesToWrite.CardType = chosen;
 
             // CR 117.7 — "Spells you cast of the chosen type cost {1} less to
             // cast." Predicate gates on the spell carrying the chosen type;
@@ -160,6 +151,6 @@ public static class CloudKeyFactory
     public static CardType? GetChosenType(Artifact cloudKey)
     {
         ArgumentNullException.ThrowIfNull(cloudKey);
-        return _chosenType.TryGetValue(cloudKey, out var box) ? box.Value : null;
+        return cloudKey.ChoicesMade?.CardType;
     }
 }

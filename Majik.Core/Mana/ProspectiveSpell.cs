@@ -30,6 +30,7 @@ public sealed class ProspectiveSpell : ISpell
     public IReadOnlyList<ICost> Costs => Array.Empty<ICost>();
     public bool CannotBeCountered => false;
 
-    public void Resolve() =>
+    public ValueTask ResolveAsync(
+        Majik.Core.Players.Agents.IPlayerAgent? agent, Majik.Core.Game.GameContext? game, CancellationToken ct = default) =>
         throw new InvalidOperationException("A prospective spell is a probe; it never resolves.");
 }

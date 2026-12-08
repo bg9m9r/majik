@@ -7,6 +7,7 @@ using Majik.Core.Players;
 using Majik.Core.Zones;
 using Moq;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Abilities;
 
@@ -15,17 +16,12 @@ namespace Majik.Core.Tests.Abilities;
 /// </summary>
 public class TriggerManagerTests
 {
-    private readonly EventBus _bus = new();
-    private readonly Majik.Core.Stack.Stack _stack;
-    private readonly TriggerManager _manager;
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
-
-    public TriggerManagerTests()
-    {
-        _stack = new Majik.Core.Stack.Stack(_bus);
-        _manager = new TriggerManager(_stack, _bus);
-    }
+    private IEventBus _bus => _game.Services.EventBus;
+    private Majik.Core.Stack.Stack _stack => _game.Services.Stack;
+    private TriggerManager _manager => _game.Services.Triggers;
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     [Fact]
     public void Register_Null_Throws()
@@ -38,7 +34,7 @@ public class TriggerManagerTests
     public void EvaluateTriggers_MatchingAbility_EnqueuesPending_DoesNotPushStack()
     {
         var ability = BuildEtbAbility(_alice, out var source);
-        source.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, source);
         _manager.RegisterTriggeredAbility(ability);
 
         _manager.EvaluateTriggers(new CardMovedEvent(source, ZoneType.Hand, ZoneType.Battlefield));
@@ -51,7 +47,7 @@ public class TriggerManagerTests
     public void EvaluateTriggers_NonMatchingEvent_DoesNotEnqueue()
     {
         var ability = BuildEtbAbility(_alice, out var source);
-        source.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, source);
         _manager.RegisterTriggeredAbility(ability);
 
         _manager.EvaluateTriggers(new CardDrawnEvent(source, _alice));
@@ -62,7 +58,7 @@ public class TriggerManagerTests
     [Fact]
     public void EvaluateTriggers_InterveningIfFalse_DoesNotEnqueue()
     {
-        var source = new Creature("Bear", "1G", 2, 2) { Owner = _alice, Zone = ZoneType.Battlefield };
+        var source = _game.Place(_alice, new Creature("Bear", "1G", 2, 2));
         var ability = new TriggeredAbility(source, _alice,
             Triggers.OnEnterBattlefieldSelf(source),
             interveningIf: () => false);
@@ -89,8 +85,8 @@ public class TriggerManagerTests
     {
         var aliceAbility = BuildEtbAbility(_alice, out var aliceSrc);
         var bobAbility = BuildEtbAbility(_bob, out var bobSrc);
-        aliceSrc.SetZone(ZoneType.Battlefield);
-        bobSrc.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, aliceSrc);
+        _game.Place(_bob, bobSrc);
         _manager.RegisterTriggeredAbility(bobAbility);
         _manager.RegisterTriggeredAbility(aliceAbility);
 
@@ -111,7 +107,7 @@ public class TriggerManagerTests
         TriggeredAbilityTriggeredEvent? captured = null;
         _bus.Subscribe<TriggeredAbilityTriggeredEvent>(e => captured = e);
         var ability = BuildEtbAbility(_alice, out var src);
-        src.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, src);
         _manager.RegisterTriggeredAbility(ability);
 
         _manager.EvaluateTriggers(new CardMovedEvent(src, ZoneType.Hand, ZoneType.Battlefield));
@@ -124,7 +120,7 @@ public class TriggerManagerTests
     public void AutoSubscribe_PublishedEvent_TriggersEvaluation()
     {
         var ability = BuildEtbAbility(_alice, out var src);
-        src.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, src);
         _manager.RegisterTriggeredAbility(ability);
 
         _bus.Publish(new CardMovedEvent(src, ZoneType.Hand, ZoneType.Battlefield));
@@ -135,14 +131,12 @@ public class TriggerManagerTests
     [Fact]
     public void BindCard_RegistersTriggeredAbilities_WhenCardEntersActiveZone()
     {
-        var source = new Creature("Bear", "1G", 2, 2) { Owner = _alice, Zone = ZoneType.Hand };
+        var source = _game.Place(_alice, new Creature("Bear", "1G", 2, 2), ZoneType.Hand);
         var ability = new TriggeredAbility(source, _alice, Triggers.OnEnterBattlefieldSelf(source));
         source.AddAbility(ability);
         _manager.BindCard(source);
 
-        // ZoneService updates card.Zone before publishing CardMovedEvent.
-        source.SetZone(ZoneType.Battlefield);
-        _bus.Publish(new CardMovedEvent(source, ZoneType.Hand, ZoneType.Battlefield));
+        _game.Services.Zones.MoveCard(source, ZoneType.Hand, ZoneType.Battlefield, _alice);
 
         _manager.PendingCount.Should().Be(1);
     }
@@ -150,13 +144,12 @@ public class TriggerManagerTests
     [Fact]
     public void BindCard_UnregistersAbilities_WhenCardLeavesAllActiveZones()
     {
-        var source = new Creature("Bear", "1G", 2, 2) { Owner = _alice, Zone = ZoneType.Battlefield };
+        var source = _game.Place(_alice, new Creature("Bear", "1G", 2, 2));
         var ability = new TriggeredAbility(source, _alice, Triggers.OnEnterBattlefieldSelf(source));
         source.AddAbility(ability);
         _manager.BindCard(source);
 
-        source.SetZone(ZoneType.Graveyard);
-        _bus.Publish(new CardMovedEvent(source, ZoneType.Battlefield, ZoneType.Graveyard));
+        _game.Services.Zones.MoveCard(source, ZoneType.Battlefield, ZoneType.Graveyard);
 
         _manager.IsRegistered(ability).Should().BeFalse();
     }
@@ -176,12 +169,12 @@ public class TriggerManagerTests
         // ability mid-evaluation. The new ability must not be evaluated for
         // the in-flight event (snapshot captured before the loop), but is for
         // the next event — exactly the old `_abilities.ToList()` semantics.
-        var lateSource = new Creature("Late", "1G", 2, 2) { Owner = _alice, Zone = ZoneType.Battlefield };
+        var lateSource = _game.Place(_alice, new Creature("Late", "1G", 2, 2));
         var lateFired = 0;
         var late = new TriggeredAbility(lateSource, _alice,
             new EventTriggerCondition<CardMovedEvent>((_, _) => { lateFired++; return false; }));
 
-        var earlySource = new Creature("Early", "1G", 2, 2) { Owner = _alice, Zone = ZoneType.Battlefield };
+        var earlySource = _game.Place(_alice, new Creature("Early", "1G", 2, 2));
         var registeredOnce = false;
         var early = new TriggeredAbility(earlySource, _alice,
             new EventTriggerCondition<CardMovedEvent>((_, _) =>
@@ -211,12 +204,12 @@ public class TriggerManagerTests
         // 'first' unregisters 'second' mid-loop. Because the snapshot was
         // captured before the loop, 'second' still evaluates this event; it is
         // absent on the next event.
-        var secondSource = new Creature("Second", "1G", 2, 2) { Owner = _alice, Zone = ZoneType.Battlefield };
+        var secondSource = _game.Place(_alice, new Creature("Second", "1G", 2, 2));
         var secondEvaluated = 0;
         var second = new TriggeredAbility(secondSource, _alice,
             new EventTriggerCondition<CardMovedEvent>((_, _) => { secondEvaluated++; return false; }));
 
-        var firstSource = new Creature("First", "1G", 2, 2) { Owner = _alice, Zone = ZoneType.Battlefield };
+        var firstSource = _game.Place(_alice, new Creature("First", "1G", 2, 2));
         var first = new TriggeredAbility(firstSource, _alice,
             new EventTriggerCondition<CardMovedEvent>((_, _) =>
             {
@@ -240,7 +233,7 @@ public class TriggerManagerTests
     {
         // Delayed triggers auto-unregister after firing. With the snapshot
         // cache this must still fire exactly once across repeated events.
-        var src = new Creature("Delayed", "1G", 2, 2) { Owner = _alice, Zone = ZoneType.Battlefield };
+        var src = _game.Place(_alice, new Creature("Delayed", "1G", 2, 2));
         var fired = 0;
         var delayed = new DelayedTriggeredAbility(src, _alice,
             new EventTriggerCondition<CardMovedEvent>((_, _) => { fired++; return true; }));

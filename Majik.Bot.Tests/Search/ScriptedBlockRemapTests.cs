@@ -8,6 +8,7 @@ using Majik.Core.Simulation;
 using Majik.Core.StateMachine;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Bot.Tests.Search;
 
@@ -42,7 +43,7 @@ public class ScriptedBlockRemapTests
     {
         var c = new Creature(name, manaCost: string.Empty, power: power, toughness: toughness);
         c.ChangeOwner(owner);
-        owner.Zones.Battlefield.AddCard(c);
+        owner.Game!.Place(owner, c, ZoneType.Battlefield);
         c.ClearSummoningSickness();
         return c;
     }
@@ -53,11 +54,11 @@ public class ScriptedBlockRemapTests
         {
             var fa = new Land("Forest");
             fa.ChangeOwner(a);
-            a.Zones.GetZone(ZoneType.Library).AddCard(fa);
+            a.Game!.Place(a, fa, ZoneType.Library);
 
             var fb = new Land("Forest");
             fb.ChangeOwner(b);
-            b.Zones.GetZone(ZoneType.Library).AddCard(fb);
+            b.Game!.Place(b, fb, ZoneType.Library);
         }
     }
 
@@ -73,8 +74,9 @@ public class ScriptedBlockRemapTests
     [Fact]
     public void ScriptedBlockPlan_RemapsToThisSandbox_ByInstanceId()
     {
-        var opp = new Player("Opp", 20);
-        var bot = new Player("Bot", 20);
+        var game = new TestGame();
+        var opp = game.Alice;
+        var bot = game.Bob;
         var attacker = AddReadyCreature(opp, "Attacker33", 3, 3);
         var blocker = AddReadyCreature(bot, "Blocker23", 2, 3);
 
@@ -111,8 +113,9 @@ public class ScriptedBlockRemapTests
     [Fact]
     public void UnmappableBlockPair_IsDropped_NotThrown()
     {
-        var opp = new Player("Opp", 20);
-        var bot = new Player("Bot", 20);
+        var game = new TestGame();
+        var opp = game.Alice;
+        var bot = game.Bob;
         var attacker = AddReadyCreature(opp, "Attacker33", 3, 3);
         var blocker = AddReadyCreature(bot, "Blocker23", 2, 3);
 
@@ -144,8 +147,9 @@ public class ScriptedBlockRemapTests
     [Fact]
     public void AllUnmappable_YieldsNoBlock()
     {
-        var opp = new Player("Opp", 20);
-        var bot = new Player("Bot", 20);
+        var game = new TestGame();
+        var opp = game.Alice;
+        var bot = game.Bob;
         var attacker = AddReadyCreature(opp, "Attacker33", 3, 3);
         var blocker = AddReadyCreature(bot, "Blocker23", 2, 3);
 
@@ -198,8 +202,9 @@ public class ScriptedBlockRemapTests
     [Fact]
     public void InTreeBlockMove_ReplaysIntoFreshSandbox_OutcomeDiffersFromNoBlock()
     {
-        var opp = new Player("Opp", 20);  // active player, attacking seat
-        var bot = new Player("Bot", 3);   // searched seat — 4/4 hit is lethal
+        var game = new TestGame(bob: new(Life: 3));
+        var opp = game.Alice;  // active player, attacking seat
+        var bot = game.Bob;   // searched seat — 4/4 hit is lethal
 
         AddReadyCreature(opp, "Brute44", 4, 4);
         var chump = AddReadyCreature(bot, "Chump11", 1, 1);

@@ -1,15 +1,10 @@
 using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
-using Majik.Core.Events;
 using Majik.Core.Game;
-using Majik.Core.Players;
-using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
-using Majik.Core.Rules;
-using Majik.Core.Services;
-using Majik.Core.StateMachine;
 using Majik.Core.Zones;
+using Majik.TestSupport;
 using Xunit;
 
 namespace Majik.Core.Tests.Game;
@@ -38,8 +33,6 @@ namespace Majik.Core.Tests.Game;
 /// </summary>
 public class GameOverHaltsResolutionTests
 {
-    private readonly EventBus _bus = new();
-
     /// <summary>
     /// The exact live-crash shape: two burn spells on the stack, the first is
     /// lethal. After it resolves and the SBA sweep marks the defender lost,
@@ -50,61 +43,30 @@ public class GameOverHaltsResolutionTests
     [Fact]
     public async Task SecondBurnSpell_AfterLethalFirst_DoesNotResolve_NoCrash()
     {
-        var stack = new Majik.Core.Stack.Stack(_bus);
-        var zones = new ZoneService(_bus);
-        var triggers = new TriggerManager(stack, _bus);
-        var resolver = new StackResolver(_bus, zones);
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 3);
-        var players = new List<Player> { alice, bob };
-        var priority = new PriorityManager(players, stack, _bus, triggers);
-        var sba = new StateBasedActions(_bus, zones, triggers);
+        var game = new TestGame(bob: new(Life: 3));
+        var alice = game.Alice;
+        var bob = game.Bob;
+        var stack = game.Services.Stack;
 
         // Two burn spells, both Alice's, both calling Player.LoseLife
         // DIRECTLY — deliberately NOT via the (guarded)
         // OracleSpellBinder.DealDamage funnel, modelling the many factory /
         // trigger call sites that hit LoseLife straight.
-        var secondCard = new Instant("Bolt (second)", "R") { Owner = alice, Zone = ZoneType.Stack };
+        var secondCard = new Instant("Bolt (second)", "R") { Owner = alice };
         var secondResolved = false;
-        var second = new Majik.Core.Spells.Spell(
-            secondCard, alice,
-            effects: new[]
-            {
-                Fx.Inline("3 damage to Bob", () => { secondResolved = true; bob.LoseLife(3); }),
-            });
+        IEffect[] secondEffects =
+        {
+            Fx.Inline("3 damage to Bob", () => { secondResolved = true; bob.LoseLife(3); }),
+        };
 
-        var lethalCard = new Instant("Bolt (lethal)", "R") { Owner = alice, Zone = ZoneType.Stack };
-        var lethal = new Majik.Core.Spells.Spell(
-            lethalCard, alice,
-            effects: new[] { Fx.Inline("3 damage to Bob", () => bob.LoseLife(3)) });
+        var lethalCard = new Instant("Bolt (lethal)", "R") { Owner = alice };
+        IEffect[] lethalEffects = { Fx.Inline("3 damage to Bob", () => bob.LoseLife(3)) };
 
         // LIFO — push the second spell first so the lethal one resolves first.
-        stack.Push(second);
-        stack.Push(lethal);
+        game.PushSpell(alice, secondCard, secondEffects);
+        game.PushSpell(alice, lethalCard, lethalEffects);
 
-        var aliceAgent = new ScriptedAgent();
-        var bobAgent = new ScriptedAgent();
-        for (var i = 0; i < 20; i++)
-        {
-            aliceAgent.QueuePriority(PriorityAction.Pass);
-            bobAgent.QueuePriority(PriorityAction.Pass);
-        }
-
-        var loop = new PriorityLoop(
-            players, priority, stack, resolver, zones,
-            new Dictionary<Player, IPlayerAgent>
-            { [alice] = aliceAgent, [bob] = bobAgent },
-            () => 1, () => StepStateType.PreCombatMain,
-            new LandDropTracker(),
-            // CR 704.1 / 704.4 — same wiring TurnDriver uses in the live
-            // engine: sweep SBAs before each priority grant and after each
-            // resolution, so the lethal spell's life loss formally marks Bob
-            // lost (CR 704.5a) before anything else happens.
-            checkStateBasedActions: () => sba.CheckStateBasedActions(
-                players,
-                players.SelectMany(p => p.Zones.Battlefield.GetCards()).ToList()));
-
-        var act = async () => await loop.RunUntilRoundEndsAsync(alice);
+        var act = async () => await game.ResolveAsync();
 
         await act.Should().NotThrowAsync(
             "the game ends immediately when Bob loses (CR 104.1) — nothing may " +
@@ -127,47 +89,20 @@ public class GameOverHaltsResolutionTests
     [Fact]
     public async Task BothSpells_Resolve_WhenNeitherIsLethal()
     {
-        var stack = new Majik.Core.Stack.Stack(_bus);
-        var zones = new ZoneService(_bus);
-        var triggers = new TriggerManager(stack, _bus);
-        var resolver = new StackResolver(_bus, zones);
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
-        var players = new List<Player> { alice, bob };
-        var priority = new PriorityManager(players, stack, _bus, triggers);
-        var sba = new StateBasedActions(_bus, zones, triggers);
+        var game = new TestGame();
+        var alice = game.Alice;
+        var bob = game.Bob;
+        var stack = game.Services.Stack;
 
-        var firstCard = new Instant("Bolt A", "R") { Owner = alice, Zone = ZoneType.Stack };
-        var first = new Majik.Core.Spells.Spell(
-            firstCard, alice,
-            effects: new[] { Fx.Inline("3 damage to Bob", () => bob.LoseLife(3)) });
-        var secondCard = new Instant("Bolt B", "R") { Owner = alice, Zone = ZoneType.Stack };
-        var second = new Majik.Core.Spells.Spell(
-            secondCard, alice,
-            effects: new[] { Fx.Inline("3 damage to Bob", () => bob.LoseLife(3)) });
+        var firstCard = new Instant("Bolt A", "R") { Owner = alice };
+        IEffect[] firstEffects = { Fx.Inline("3 damage to Bob", () => bob.LoseLife(3)) };
+        var secondCard = new Instant("Bolt B", "R") { Owner = alice };
+        IEffect[] secondEffects = { Fx.Inline("3 damage to Bob", () => bob.LoseLife(3)) };
 
-        stack.Push(first);
-        stack.Push(second);
+        game.PushSpell(alice, firstCard, firstEffects);
+        game.PushSpell(alice, secondCard, secondEffects);
 
-        var aliceAgent = new ScriptedAgent();
-        var bobAgent = new ScriptedAgent();
-        for (var i = 0; i < 20; i++)
-        {
-            aliceAgent.QueuePriority(PriorityAction.Pass);
-            bobAgent.QueuePriority(PriorityAction.Pass);
-        }
-
-        var loop = new PriorityLoop(
-            players, priority, stack, resolver, zones,
-            new Dictionary<Player, IPlayerAgent>
-            { [alice] = aliceAgent, [bob] = bobAgent },
-            () => 1, () => StepStateType.PreCombatMain,
-            new LandDropTracker(),
-            checkStateBasedActions: () => sba.CheckStateBasedActions(
-                players,
-                players.SelectMany(p => p.Zones.Battlefield.GetCards()).ToList()));
-
-        await loop.RunUntilRoundEndsAsync(alice);
+        await game.ResolveAsync();
 
         bob.HasLost.Should().BeFalse();
         bob.LifeTotal.Should().Be(14, "both bolts resolved normally (20 - 3 - 3)");

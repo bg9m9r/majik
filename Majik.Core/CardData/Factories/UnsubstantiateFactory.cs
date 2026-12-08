@@ -110,7 +110,7 @@ public static class UnsubstantiateFactory
                     ctx.Stack.GetAll().OfType<ISpell>().Cast<object>());
                 candidates.AddRange(ctx.AllPlayers
                     .SelectMany(p => p.Zones.Battlefield.GetCards())
-                    .OfType<Creature>()
+                    .Creatures()
                     .Cast<object>());
                 return candidates;
             });

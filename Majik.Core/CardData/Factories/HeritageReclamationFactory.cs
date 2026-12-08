@@ -25,7 +25,7 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// ## Implementation
 ///
-/// Mirrors <see cref="ClingToDustFactory"/>'s hand-built modal shape: the
+/// Mirrors <see cref="ArchmagesCharmFactory"/>'s hand-built modal shape: the
 /// bound <see cref="SpellDefinition"/> exposes one
 /// <see cref="TargetRequest"/> per mode, each with <c>MinTargets=0</c> so the
 /// two unchosen modes don't gate the cast. Mode 2's target is itself "up to
@@ -145,7 +145,7 @@ public static class HeritageReclamationFactory
             {
                 // Honor either the multi-pick list (first entry wins for a
                 // Choose-one card) or the legacy scalar ModeIndex — same shape
-                // as ClingToDustFactory / ArchmagesCharmFactory.
+                // as ArchmagesCharmFactory.
                 var indices = p.ModeIndexes is { Count: > 0 } list
                     ? list
                     : (p.ModeIndex.HasValue ? new[] { p.ModeIndex.Value } : Array.Empty<int>());
@@ -224,7 +224,7 @@ public static class HeritageReclamationFactory
             // card was chosen/exiled (the printed text doesn't gate the draw on
             // the exile). Empty library flags the state-based draw-from-empty
             // loss (CR 704.5c / CR 120.3); same simplification as
-            // ClingToDustFactory's mode-1 draw.
+            // TreasureCruiseFactory's draw loop.
             var top = caster.Zones.Library.GetCards().FirstOrDefault();
             if (top != null)
             {

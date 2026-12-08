@@ -136,7 +136,7 @@ public static class IceFactory
                         var live = resolver(raw);
                         if (live is Permanent perm && perm.Zone == ZoneType.Battlefield)
                         {
-                            Fx.Tap(perm);
+                            Fx.Tap(perm, caster);
                         }
 
                         // CR 121.1 / CR 608.2c — the untargeted draw resolves

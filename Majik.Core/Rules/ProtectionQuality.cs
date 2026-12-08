@@ -108,7 +108,7 @@ public abstract record ProtectionQuality
     public sealed record Named(string Name) : ProtectionQuality
     {
         public override bool Matches(object source) =>
-            Characteristics.Card(source) is { } c && string.Equals(c.Name, Name, StringComparison.OrdinalIgnoreCase);
+            Characteristics.Card(source) is { } c && CardNames.Has(c, Name);
     }
 
     /// <summary>From spells only (the object must be a spell on the stack), with
@@ -182,6 +182,7 @@ public abstract record ProtectionQuality
             case "sorceries": return new OfCardType(CardType.Sorcery);
             case "lands": return new OfCardType(CardType.Land);
             case "planeswalkers": return new OfCardType(CardType.Planeswalker);
+            case "kindreds": return new OfCardType(CardType.Kindred);
         }
         if (ManaValue.Match(q) is { Success: true } mv) return new ManaValueAtLeast(int.Parse(mv.Groups[1].Value));
         if (NonSubtypeCreatures.Match(q) is { Success: true } ns && TryParseSubtype(ns.Groups[1].Value, out var not))

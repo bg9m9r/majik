@@ -164,9 +164,9 @@ public static class ItThatBetraysFactory
             return true;
         });
 
-        var stealEffect = Effect.WithContext(
+        var stealEffect = new Effect(
             $"{CardName}: put the sacrificed nontoken permanent onto the battlefield under your control",
-            rc =>
+            async rc =>
             {
                 if (capturedCard is null) return;
                 var controller = card.Controller ?? owner;
@@ -176,7 +176,11 @@ public static class ItThatBetraysFactory
                 // still resident in a graveyard (CR 608.2 — if it has since
                 // moved, the steal does nothing).
                 if (capturedCard.Zone != ZoneType.Graveyard) return;
-                Fx.ReturnFromGraveyardToBattlefield(capturedCard, controller, ResolvingGame.Zones(rc, zones));
+                // #4710 — the awaited move: a choice made as it enters (CR 614.1c "you
+                // may pay life / reveal a card, or it enters tapped", CR 614.12 "as this
+                // enters, choose") is asked.
+                await Fx.ReturnFromGraveyardToBattlefieldAsync(capturedCard, controller, rc, ResolvingGame.Zones(rc, zones))
+                    .ConfigureAwait(false);
             });
 
         var stealTrigger = new TriggeredAbility(

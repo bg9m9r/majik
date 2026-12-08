@@ -122,9 +122,9 @@ public static class PhyrexianObliteratorFactory
         int capturedAmount = 0;
         Player? sourceController = null;
 
-        var effect = Effect.WithContext(
+        var effect = new Effect(
             $"{CardName}: source's controller sacrifices captured-amount permanents of their choice",
-            rc =>
+            async rc =>
             {
                 var amount = capturedAmount;
                 var chooser = sourceController;
@@ -134,7 +134,7 @@ public static class PhyrexianObliteratorFactory
                 sourceController = null;
 
                 if (amount <= 0 || chooser is null) return;
-                Sacrifice(chooser, amount, ResolvingGame.EventBus(rc, eventBus));
+                await SacrificeAsync(chooser, amount, ResolvingGame.EventBus(rc, eventBus)).ConfigureAwait(false);
             });
 
         var trigger = new TriggeredAbility(
@@ -172,7 +172,7 @@ public static class PhyrexianObliteratorFactory
     /// is available; deterministic first-permanent fallback otherwise. The
     /// count clamps to the number of permanents controlled (CR 701.16e).
     /// </summary>
-    private static void Sacrifice(Player chooser, int count, IEventBus? eventBus)
+    private static async ValueTask SacrificeAsync(Player chooser, int count, IEventBus? eventBus)
     {
         var agent = AgentRegistry.Get(chooser);
 
@@ -186,7 +186,7 @@ public static class PhyrexianObliteratorFactory
                 .ToList();
             if (candidates.Count == 0) return; // CR 701.16e — nothing left.
 
-            var pick = PickSacrifice(chooser, candidates, agent);
+            var pick = await PickSacrificeAsync(chooser, candidates, agent).ConfigureAwait(false);
             // CR 701.16a — the chooser (the permanent's controller) is the
             // sacrificing player. Publish a PermanentSacrificedEvent when a
             // bus is supplied so aristocrat payoffs (It That Betrays, Mayhem
@@ -203,13 +203,13 @@ public static class PhyrexianObliteratorFactory
         }
     }
 
-    private static ICard PickSacrifice(Player chooser, List<ICard> candidates, IPlayerAgent? agent)
+    private static async ValueTask<ICard> PickSacrificeAsync(Player chooser, List<ICard> candidates, IPlayerAgent? agent)
     {
         if (agent is null) return candidates[0];
 
-        var pick = agent
+        var pick = await agent
             .ChooseFromBattlefieldAsync(chooser, candidates, BotIntent.Sacrifice)
-            .GetAwaiter().GetResult();
+            .ConfigureAwait(false);
 
         // Validate the agent's pick is a live permanent the chooser still
         // controls on the battlefield; otherwise fall back deterministically.

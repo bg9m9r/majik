@@ -13,7 +13,7 @@ internal sealed class BlockLegalityMemo
 {
     private readonly Dictionary<(Guid blocker, Guid attacker), bool> _memo = new();
 
-    public bool CanBlock(Creature blocker, Creature attacker)
+    public bool CanBlock(Permanent blocker, Permanent attacker)
     {
         var key = (blocker.InstanceId, attacker.InstanceId);
         if (!_memo.TryGetValue(key, out var ok))

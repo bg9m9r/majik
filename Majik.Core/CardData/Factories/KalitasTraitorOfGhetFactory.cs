@@ -171,17 +171,17 @@ public static class KalitasTraitorOfGhetFactory
             if (e.ToZone != ZoneType.Graveyard) return false;
 
             // Creature, nontoken (CR 111.3).
-            if (!e.Card.HasType(CardType.Creature)) return false;
-            if (e.Card is Permanent perm && perm.IsToken) return false;
+            if (!e.LkiHasType(CardType.Creature)) return false;
+            if (e.DepartedCard is Permanent perm && perm.IsToken) return false;
 
             // "An opponent controls" — the dying card's last controller
             // is not Kalitas's controller. Reads .Controller so
             // Threaten / Act of Treason temporary control changes route
             // correctly per CR 109.5 (the new controller's creature
             // dying counts as theirs).
-            if (ReferenceEquals(e.Card.Controller, owner)) return false;
+            if (ReferenceEquals(e.DepartedCard.Controller, owner)) return false;
 
-            pendingDying[0] = e.Card;
+            pendingDying[0] = e.ArrivedCard;
             return true;
         });
 
@@ -281,7 +281,7 @@ public static class KalitasTraitorOfGhetFactory
             ctx =>
             {
                 var subject = (ctx.Source as Permanent) ?? card;
-                Fx.PlaceCounter(subject, CounterType.PlusOnePlusOne, PumpCounters);
+                CountersService.Add(subject, CounterType.PlusOnePlusOne, PumpCounters);
                 return ValueTask.CompletedTask;
             });
 

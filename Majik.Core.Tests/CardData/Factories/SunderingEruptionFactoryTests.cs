@@ -14,6 +14,7 @@ using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using ManaColorEnum = Majik.Core.ValueObjects.ManaColor;
 using Xunit;
+using Majik.TestSupport.Blocking;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -331,9 +332,9 @@ public class SunderingEruptionFactoryTests : IDisposable
     }
 
     [Fact]
-    public void SunderingEruption_Resolve_CompensationSearch_NoAgentForController_NoSearch()
+    public void SunderingEruption_Resolve_CompensationSearch_NoAgentForController_TakesTheFirstBasic()
     {
-        // No agent registered for the destroyed land's controller → no search.
+        // No agent registered for the destroyed land's controller.
         var alice = new Player("Alice", 20);
         var bob = new Player("Bob", 20);
 
@@ -358,8 +359,7 @@ public class SunderingEruptionFactoryTests : IDisposable
         foreach (var effect in def.EffectFactory(chosen)) effect.Execute();
 
         island.Zone.Should().Be(ZoneType.Graveyard, "target land was destroyed");
-        mountain.Zone.Should().NotBe(ZoneType.Battlefield,
-            "no agent registered → default decline → no search");
+        mountain.Zone.Should().Be(ZoneType.Battlefield, "with no agent a search takes the first card it can find");
     }
 
     // =========================================================================
@@ -555,7 +555,7 @@ public class SunderingEruptionFactoryTests : IDisposable
             ToZone: ZoneType.Battlefield,
             Controller: alice);
 
-        var after = bus.Apply(intent);
+        var after = bus.ApplyAsync(intent, ResolutionContext.Legacy).Sync();
         after.Should().NotBeNull();
         after!.EntersTapped.Should().BeFalse(
             "Volcanic Fissure enters untapped when the controller pays 3 life");
@@ -579,7 +579,7 @@ public class SunderingEruptionFactoryTests : IDisposable
             ToZone: ZoneType.Battlefield,
             Controller: alice);
 
-        var after = bus.Apply(intent);
+        var after = bus.ApplyAsync(intent, ResolutionContext.Legacy).Sync();
         after.Should().NotBeNull();
         after!.EntersTapped.Should().BeTrue(
             "Volcanic Fissure enters tapped when the controller declines to pay 3 life");
@@ -607,7 +607,7 @@ public class SunderingEruptionFactoryTests : IDisposable
             ToZone: ZoneType.Battlefield,
             Controller: alice);
 
-        var after = bus.Apply(intent);
+        var after = bus.ApplyAsync(intent, ResolutionContext.Legacy).Sync();
         after.Should().NotBeNull();
         after!.EntersTapped.Should().BeTrue(
             $"Volcanic Fissure enters tapped when controller can't pay 3 life (life={alice.LifeTotal})");
@@ -634,7 +634,7 @@ public class SunderingEruptionFactoryTests : IDisposable
             ToZone: ZoneType.Battlefield,
             Controller: alice);
 
-        var after = bus.Apply(intent);
+        var after = bus.ApplyAsync(intent, ResolutionContext.Legacy).Sync();
         after.Should().NotBeNull();
         after!.EntersTapped.Should().BeFalse(
             "at exactly 3 life the payment is legal — enters untapped");
@@ -658,7 +658,7 @@ public class SunderingEruptionFactoryTests : IDisposable
             ToZone: ZoneType.Battlefield,
             Controller: alice);
 
-        var after = bus.Apply(intent);
+        var after = bus.ApplyAsync(intent, ResolutionContext.Legacy).Sync();
         after.Should().NotBeNull();
         after!.EntersTapped.Should().BeTrue(
             "no agent registered → default decline → enters tapped");

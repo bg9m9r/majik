@@ -6,9 +6,9 @@ using Majik.Core.Events;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
-using Majik.Core.StateMachine;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Abilities;
 
@@ -19,17 +19,12 @@ namespace Majik.Core.Tests.Abilities;
 /// </summary>
 public class TriggerManagerTargetingTests
 {
-    private readonly EventBus _bus = new();
-    private readonly Majik.Core.Stack.Stack _stack;
-    private readonly TriggerManager _manager;
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
-
-    public TriggerManagerTargetingTests()
-    {
-        _stack = new Majik.Core.Stack.Stack(_bus);
-        _manager = new TriggerManager(_stack, _bus);
-    }
+    private IEventBus _bus => _game.Services.EventBus;
+    private Majik.Core.Stack.Stack _stack => _game.Services.Stack;
+    private TriggerManager _manager => _game.Services.Triggers;
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     [Fact]
     public async Task PutPendingTriggersOnStackAsync_PromptsTargets_BeforePush()
@@ -38,7 +33,7 @@ public class TriggerManagerTargetingTests
         var req = new TargetRequest("target player", 1, 1, new object[] { _bob });
         var ability = BuildEtbAbilityWithTargetRequests(_alice, targetRequests: new[] { req });
 
-        ((ICard)ability.Source).SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, (ICard)ability.Source);
         _manager.RegisterTriggeredAbility(ability);
         _manager.EvaluateTriggers(
             new CardMovedEvent((ICard)ability.Source, ZoneType.Hand, ZoneType.Battlefield));
@@ -69,7 +64,7 @@ public class TriggerManagerTargetingTests
         var ability = BuildEtbAbilityWithTargetRequests(_alice,
             targetRequests: new[] { req1, req2 });
 
-        ((ICard)ability.Source).SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, (ICard)ability.Source);
         _manager.RegisterTriggeredAbility(ability);
         _manager.EvaluateTriggers(
             new CardMovedEvent((ICard)ability.Source, ZoneType.Hand, ZoneType.Battlefield));
@@ -92,8 +87,7 @@ public class TriggerManagerTargetingTests
     public async Task PutPendingTriggersOnStackAsync_NoTargetRequests_SkipsPrompt()
     {
         // Standard trigger with no target requests — agent is NOT asked for targets.
-        var source = new Creature("Bear", "1G", 2, 2)
-            { Owner = _alice, Zone = ZoneType.Battlefield };
+        var source = _game.Place(_alice, new Creature("Bear", "1G", 2, 2));
         var ability = new TriggeredAbility(source, _alice,
             Triggers.OnEnterBattlefieldSelf(source));
 
@@ -162,7 +156,7 @@ public class TriggerManagerTargetingTests
             MinModes: 1, MaxModes: 1);
         var ability = BuildEtbAbilityWithModeRequest(_alice, modeReq);
 
-        ((ICard)ability.Source).SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, (ICard)ability.Source);
         _manager.RegisterTriggeredAbility(ability);
         _manager.EvaluateTriggers(
             new CardMovedEvent((ICard)ability.Source, ZoneType.Hand, ZoneType.Battlefield));
@@ -186,8 +180,7 @@ public class TriggerManagerTargetingTests
     [Fact]
     public async Task PutPendingTriggersOnStackAsync_NoModeRequest_LeavesChosenModesNull()
     {
-        var source = new Creature("Bear", "1G", 2, 2)
-            { Owner = _alice, Zone = ZoneType.Battlefield };
+        var source = _game.Place(_alice, new Creature("Bear", "1G", 2, 2));
         var ability = new TriggeredAbility(source, _alice,
             Triggers.OnEnterBattlefieldSelf(source));
 
@@ -215,7 +208,7 @@ public class TriggerManagerTargetingTests
         var modeReq = new ModeRequest(new[] { "Mode A", "Mode B" }, 1, 1);
         var ability = BuildEtbAbilityWithModeRequest(_alice, modeReq);
 
-        ((ICard)ability.Source).SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, (ICard)ability.Source);
         _manager.RegisterTriggeredAbility(ability);
         _manager.EvaluateTriggers(
             new CardMovedEvent((ICard)ability.Source, ZoneType.Hand, ZoneType.Battlefield));
@@ -236,8 +229,7 @@ public class TriggerManagerTargetingTests
         var modeReq = new ModeRequest(new[] { "Mode A", "Mode B", "Mode C" }, 1, 1);
 
         int? observedMode = null;
-        var source = new Creature($"Modal-{Guid.NewGuid()}", "1G", 2, 2)
-            { Owner = _alice, Zone = ZoneType.Battlefield };
+        var source = _game.Place(_alice, new Creature($"Modal-{Guid.NewGuid()}", "1G", 2, 2));
         var effect = new Effect("observe chosen mode", ctx =>
         {
             observedMode = ctx.ChosenMode;
@@ -293,7 +285,7 @@ public class TriggerManagerTargetingTests
         var ability = BuildEtbAbilityWithDivision(
             _alice, new[] { req }, new DamageDivisionSpec(3, TargetSlotIndex: 0));
 
-        ((ICard)ability.Source).SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, (ICard)ability.Source);
         _manager.RegisterTriggeredAbility(ability);
         _manager.EvaluateTriggers(
             new CardMovedEvent((ICard)ability.Source, ZoneType.Hand, ZoneType.Battlefield));
@@ -321,7 +313,7 @@ public class TriggerManagerTargetingTests
         var req = new TargetRequest("target player", 1, 1, new object[] { _bob });
         var ability = BuildEtbAbilityWithTargetRequests(_alice, new[] { req });
 
-        ((ICard)ability.Source).SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, (ICard)ability.Source);
         _manager.RegisterTriggeredAbility(ability);
         _manager.EvaluateTriggers(
             new CardMovedEvent((ICard)ability.Source, ZoneType.Hand, ZoneType.Battlefield));
@@ -347,7 +339,7 @@ public class TriggerManagerTargetingTests
         var ability = BuildEtbAbilityWithDivision(
             _alice, new[] { req }, new DamageDivisionSpec(3, TargetSlotIndex: 0));
 
-        ((ICard)ability.Source).SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, (ICard)ability.Source);
         _manager.RegisterTriggeredAbility(ability);
         _manager.EvaluateTriggers(
             new CardMovedEvent((ICard)ability.Source, ZoneType.Hand, ZoneType.Battlefield));
@@ -365,15 +357,12 @@ public class TriggerManagerTargetingTests
         // ResolutionContext.DamageDivision and Fx.DealDividedDamageAny deals
         // the announced amounts (Alice 1, Bob 2 — a skew the even split for two
         // targets would NOT produce).
-        var grizzly = new Creature("Grizzly Bears", "1G", 2, 2)
-            { Owner = _bob, Controller = _bob, Zone = ZoneType.Battlefield };
-        _bob.Zones.Battlefield.AddCard(grizzly);
+        var grizzly = _game.Place(_bob, new Creature("Grizzly Bears", "1G", 2, 2));
 
         var req = new TargetRequest("any target", 1, 3,
             new object[] { _bob, grizzly });
 
-        var source = new Creature($"Titan-{Guid.NewGuid()}", "4RR", 6, 6)
-            { Owner = _alice, Controller = _alice, Zone = ZoneType.Battlefield };
+        var source = _game.Place(_alice, new Creature($"Titan-{Guid.NewGuid()}", "4RR", 6, 6));
         var effect = new Effect("deal 3 divided",
             rc => { Majik.Core.Primitives.Fx.DealDividedDamageAny(rc, 3, source); return ValueTask.CompletedTask; });
         var ability = new TriggeredAbility(
@@ -454,6 +443,5 @@ public class TriggerManagerTargetingTests
             targetRequests: targetRequests);
     }
 
-    private GameContext NewContext() =>
-        new(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
+    private GameContext NewContext() => _game.Context();
 }

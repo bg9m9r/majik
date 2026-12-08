@@ -167,7 +167,7 @@ public static class ElvishWarmasterFactory
         //   * AND the once-per-turn lock is still open.
         // The predicate flips the lock on the first match of the turn, so a
         // same-turn batch of Elves collapses to a single trigger (CR 603.2c).
-        var condition = new EventTriggerCondition<CardMovedEvent>((e, _) =>
+        var condition = BatchedTriggerCondition.On<CardMovedEvent>((e, _) =>
         {
             if (e.ToZone != ZoneType.Battlefield) return false;
             if (ReferenceEquals(e.Card, card)) return false; // "other"
@@ -237,7 +237,7 @@ public static class ElvishWarmasterFactory
         // Snapshot to a list so same-step side effects don't disturb the
         // enumeration (mirrors CraterhoofBehemothFactory.ApplyTrampleAndPump).
         var elves = controller.Zones.Battlefield.GetCards()
-            .OfType<Creature>()
+            .Creatures()
             .Where(c => c.HasSubtype(CardSubtype.Elf))
             .ToList();
 

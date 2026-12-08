@@ -69,7 +69,7 @@ public class ArchetypeWeightsTests
         // (GET /matches/archetypes) and accepted by MatchService must resolve
         // to a usable weight table, or selecting that bot crashes match
         // creation in HeuristicStrategy's ctor.
-        foreach (var archetype in BotDeckCatalog.Archetypes)
+        foreach (var archetype in BotDeckCatalog.AllArchetypes)
         {
             var act = () => ArchetypeWeights.ForArchetype(archetype);
             act.Should().NotThrow($"'{archetype}' is a selectable bot archetype");

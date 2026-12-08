@@ -8,6 +8,7 @@ using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
+using Majik.Core.Services;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -178,7 +179,7 @@ public static class SuppressionRayFactory
                                          .GetCards().OfType<Creature>().ToList())
                             {
                                 if (creature.IsTapped) continue;
-                                Fx.Tap(creature);
+                                Fx.Tap(creature, caster);
                                 tappedThisWay.Add(creature);
                             }
 
@@ -239,7 +240,7 @@ public static class SuppressionRayFactory
                             // untapping.
                             foreach (var creature in chosenCreatures)
                             {
-                                creature.Counters.Add(CounterType.Stun, 1);
+                                CountersService.Add(creature, CounterType.Stun, 1);
                             }
                         }),
                 };

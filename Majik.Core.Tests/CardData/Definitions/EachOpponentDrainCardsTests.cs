@@ -8,6 +8,7 @@ using Majik.Core.Costs;
 using Majik.Core.Players;
 using Majik.Core.StateMachine;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.Definitions;
 
@@ -27,16 +28,13 @@ namespace Majik.Core.Tests.CardData.Definitions;
 /// </summary>
 public class EachOpponentDrainCardsTests
 {
-    private static Majik.Core.Game.GameContext Context(Player self, params Player[] all) =>
-        new(self, all, self, 1, StepStateType.PreCombatMain,
-            new Majik.Core.Stack.Stack(new Majik.Core.Events.EventBus()));
-
-    private static void ResolveDrain(ActivatedAbility ability, Player controller, params Player[] all)
+    private TestGame _game = new();
+    private void ResolveDrain(ActivatedAbility ability, Player controller)
     {
         var ctx = new ResolutionContext(
             Controller: controller,
             Agent: null,
-            Game: Context(controller, all),
+            Game: _game.Context(controller),
             ChosenTargets: System.Array.Empty<IReadOnlyList<object>>());
         foreach (var effect in ability.Effects)
             effect.ExecuteAsync(ctx).AsTask().GetAwaiter().GetResult();
@@ -45,8 +43,8 @@ public class EachOpponentDrainCardsTests
     [Fact]
     public void ArchersParapet_IsDefenderWall_WithTappedEachOpponentDrain()
     {
-        var alice = new Player("Alice", 20);
-        var card = NamedCardFactory.Create("Archers' Parapet", alice);
+        var alice = _game.Alice;
+        var card = _game.Place(alice, "Archers' Parapet");
 
         var creature = card.Should().BeAssignableTo<Creature>().Subject;
         creature.Subtypes.Should().Contain(CardSubtype.Wall);
@@ -67,15 +65,15 @@ public class EachOpponentDrainCardsTests
     [Fact]
     public void ArchersParapet_Drain_DrainsEachOpponentOneLife()
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
-        var card = NamedCardFactory.Create("Archers' Parapet", alice);
+        var alice = _game.Alice;
+        var bob = _game.Bob;
+        var card = _game.Place(alice, "Archers' Parapet");
         var creature = (Creature)card;
 
         var drain = creature.Abilities.OfType<ActivatedAbility>()
             .First(a => a is not IManaAbility);
 
-        ResolveDrain(drain, alice, alice, bob);
+        ResolveDrain(drain, alice);
 
         bob.LifeTotal.Should().Be(19, "the opponent loses 1 life (CR 109.5)");
         alice.LifeTotal.Should().Be(20, "the controller is not an opponent");
@@ -84,8 +82,8 @@ public class EachOpponentDrainCardsTests
     [Fact]
     public void EngineRat_IsDeathtouch_WithPureManaEachOpponentDrain()
     {
-        var alice = new Player("Alice", 20);
-        var card = NamedCardFactory.Create("Engine Rat", alice);
+        var alice = _game.Alice;
+        var card = _game.Place(alice, "Engine Rat");
 
         var creature = card.Should().BeAssignableTo<Creature>().Subject;
         creature.Subtypes.Should().Contain(CardSubtype.Rat);
@@ -103,16 +101,17 @@ public class EachOpponentDrainCardsTests
     [Fact]
     public void EngineRat_Drain_DrainsEveryOpponentTwoLife()
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
-        var carol = new Player("Carol", 20);
-        var card = NamedCardFactory.Create("Engine Rat", alice);
+        _game = new TestGame(carol: new());
+        var alice = _game.Alice;
+        var bob = _game.Bob;
+        var carol = _game.Carol;
+        var card = _game.Place(alice, "Engine Rat");
         var creature = (Creature)card;
 
         var drain = creature.Abilities.OfType<ActivatedAbility>()
             .First(a => a is not IManaAbility);
 
-        ResolveDrain(drain, alice, alice, bob, carol);
+        ResolveDrain(drain, alice);
 
         bob.LifeTotal.Should().Be(18, "each opponent loses 2 life");
         carol.LifeTotal.Should().Be(18, "EVERY opponent is drained");

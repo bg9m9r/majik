@@ -145,8 +145,8 @@ public static class AetherworksMarvelFactory
             {
                 if (e.FromZone != ZoneType.Battlefield) return false;
                 if (e.ToZone != ZoneType.Graveyard) return false;
-                if (!IsPermanentType(e.Card)) return false;
-                return ReferenceEquals(e.Card.Controller, card.Controller);
+                if (!IsPermanentType(e.DepartedCard)) return false;
+                return ReferenceEquals(e.DepartedCard.Controller, card.Controller);
             });
 
         var deathEffect = new Effect(

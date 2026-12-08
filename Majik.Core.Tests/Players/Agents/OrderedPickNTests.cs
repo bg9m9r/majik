@@ -7,6 +7,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.ValueObjects;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Players.Agents;
 
@@ -26,6 +27,8 @@ namespace Majik.Core.Tests.Players.Agents;
 /// </summary>
 public class OrderedPickNTests
 {
+    private readonly TestGame _game = new();
+
     private static Card Card(string name) => new(name, "");
 
     /// <summary>Agent that records the request + returns a scripted ordered
@@ -63,7 +66,7 @@ public class OrderedPickNTests
         var c2 = Card("c");
         // Agent returns c2 then c0 (joint pick + order).
         var agent = new RecordingChooseAgent { NextResult = new object[] { c2, c0 } };
-        var player = new Player("P", 20);
+        var player = _game.Alice;
 
         var ordered = await ((IPlayerAgent)agent).ChooseAndOrderFromHandAsync(
             player, new[] { c0, c1, c2 }, count: 2, BotIntent.LibraryReorder);
@@ -102,7 +105,7 @@ public class OrderedPickNTests
         var c0 = Card("a");
         var c1 = Card("b");
         var c2 = Card("c");
-        var player = new Player("P", 20);
+        var player = _game.Alice;
 
         var ordered = await ((IPlayerAgent)new DefaultAgent()).ChooseAndOrderFromHandAsync(
             player, new[] { c0, c1, c2 }, count: 2, BotIntent.LibraryReorder);
@@ -114,7 +117,7 @@ public class OrderedPickNTests
     public async Task DefaultChooseAsync_OrderedPickN_FewerCandidatesThanCount_ReturnsAll()
     {
         var c0 = Card("a");
-        var player = new Player("P", 20);
+        var player = _game.Alice;
 
         var ordered = await ((IPlayerAgent)new DefaultAgent()).ChooseAndOrderFromHandAsync(
             player, new[] { c0 }, count: 2, BotIntent.LibraryReorder);
@@ -135,7 +138,7 @@ public class OrderedPickNTests
             cands.First(o => ((ICard)o).Name == "b"),
             cands.First(o => ((ICard)o).Name == "c"),
         });
-        var player = new Player("P", 20);
+        var player = _game.Alice;
 
         var ordered = await ((IPlayerAgent)agent).ChooseAndOrderFromHandAsync(
             player, new[] { c0, c1, c2 }, count: 2, BotIntent.LibraryReorder);
@@ -149,7 +152,7 @@ public class OrderedPickNTests
         var c0 = Card("a");
         var c1 = Card("b");
         var agent = new ScriptedAgent();
-        var player = new Player("P", 20);
+        var player = _game.Alice;
 
         var ordered = await ((IPlayerAgent)agent).ChooseAndOrderFromHandAsync(
             player, new[] { c0, c1 }, count: 2, BotIntent.LibraryReorder);
@@ -164,7 +167,7 @@ public class OrderedPickNTests
         var c1 = new Card("b", "{3}");
         var c2 = new Card("c", "{5}");
         var agent = new Majik.Core.Players.Agents.HeuristicBotAgent();
-        var player = new Player("P", 20);
+        var player = _game.Alice;
 
         var ordered = await ((IPlayerAgent)agent).ChooseAndOrderFromHandAsync(
             player, new[] { c0, c1, c2 }, count: 2, BotIntent.LibraryReorder);

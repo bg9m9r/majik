@@ -1,6 +1,7 @@
 # Instants and sorceries with no spell definition (#3538). Shrink-only: a spell leaves when it
 # becomes castable; none may be added without the owner (checked, with a game's services, against the commit before #3889).
 # #4005 (board wipes): template-only spells whose sweep text a template now refuses (it read only part of it, e.g. "each creature target player controls" as every creature) are not castable until a template reads them; none is implemented.
+# #4700: rows the Legacy and Vintage pool added with a factory but no cast definition; refused (#4795).
 Abuelo's Awakening
 Abzan Advantage
 Academic Dispute
@@ -19,7 +20,6 @@ Agonizing Memories
 Alchemist's Retrieval
 Alesha's Legacy
 Alive // Well
-All Is Dust
 Allied Assault
 Allies at Last
 Allure of the Unknown
@@ -130,6 +130,8 @@ Burn at the Stake
 Burning Curiosity
 Bury in Books
 By Invitation Only
+Cabal Ritual
+Cabal Therapy
 Cached Defenses
 Calamitous Cave-In
 Calamity's Wake
@@ -230,6 +232,7 @@ Deadly Brew
 Death Cloud
 Deathbellow War Cry
 Debt to the Deathless
+Decree of Pain
 Deem Inferior
 Defend the Celestus
 Deglamer
@@ -248,6 +251,7 @@ Devastating Onslaught
 Devastation Tide
 Dichotomancy
 Die Young
+Dig Through Time
 Diminish
 Dimir Machinations
 Dinosaur Stampede
@@ -339,6 +343,7 @@ Evacuation
 Even the Score
 Executioner's Swing
 Exhaustion
+Exhume
 Expand the Sphere
 Expansion // Explosion
 Expel the Interlopers
@@ -753,6 +758,7 @@ Plow Under
 Pollen Lullaby
 Polliwallop
 Polymorphist's Jest
+Ponder
 Portent of Calamity
 Postmortem Lunge
 Power of Persuasion
@@ -803,6 +809,7 @@ Razorgrass Ambush // Razorgrass Field
 Ready // Willing
 Reality Heist
 Realms Uncharted
+Reanimate
 Reap Intellect
 Reap the Past
 Reason // Believe
@@ -865,6 +872,7 @@ Rise from the Wreck
 Rise of the Dark Realms
 Rise of the Witch-king
 Rishkar's Expertise
+Rite of Flame
 Rite of Ruin
 Rite of Undoing
 Rivals' Duel
@@ -945,6 +953,7 @@ Shifting Borders
 Shifting Grift
 Shifting Loyalties
 Shining Shoal
+Show and Tell
 Shred Memory
 Shrewd Negotiation
 Shrouded Lore
@@ -1200,6 +1209,7 @@ Weight of Spires
 Weird Harvest
 Welding Sparks
 Wheel of Fate
+Wheel of Fortune
 Wheel of Potential
 Whelming Wave
 Whims of the Fates
@@ -1235,6 +1245,7 @@ Wrap in Flames
 Wrap in Vigor
 Wrenn's Resolve
 Write into Being
+Yawgmoth's Will
 Zealous Persecution
 Zenith Flare
 Zero Point Ballad

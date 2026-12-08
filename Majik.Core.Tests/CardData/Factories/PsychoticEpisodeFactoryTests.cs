@@ -76,7 +76,7 @@ public class PsychoticEpisodeFactoryTests
 
         // Alice (the controller / opponent) chooses Tarmogoyf from the pile.
         var agent = new ScriptedAgent();
-        agent.QueueFromHand(cs => cs.First(c => c.Name == "Tarmogoyf"));
+        agent.QueueFromRevealed((_, eligible) => eligible.First(c => c.Name == "Tarmogoyf"));
 
         var def = PsychoticEpisodeFactory.BuildSpellDefinition(
             resolver: o => o!, chooserAgent: agent, eventBus: null);
@@ -104,7 +104,7 @@ public class PsychoticEpisodeFactoryTests
 
         // Alice picks the revealed top-of-library card.
         var agent = new ScriptedAgent();
-        agent.QueueFromHand(cs => cs.First(c => c.Name == "Brainstorm"));
+        agent.QueueFromRevealed((_, eligible) => eligible.First(c => c.Name == "Brainstorm"));
 
         var def = PsychoticEpisodeFactory.BuildSpellDefinition(
             resolver: o => o!, chooserAgent: agent, eventBus: null);
@@ -183,7 +183,7 @@ public class PsychoticEpisodeFactoryTests
 
         // Register Alice's agent — the prod template reads AgentRegistry.Get(caster).
         var aliceAgent = new ScriptedAgent();
-        aliceAgent.QueueFromHand(cs => cs.First(c => c.Name == "Tarmogoyf"));
+        aliceAgent.QueueFromRevealed((_, eligible) => eligible.First(c => c.Name == "Tarmogoyf"));
         using var scope = AgentRegistry.PushScope();
         AgentRegistry.Set(_alice, aliceAgent);
 

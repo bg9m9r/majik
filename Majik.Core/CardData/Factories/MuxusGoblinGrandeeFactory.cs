@@ -273,7 +273,6 @@ public static class MuxusGoblinGrandeeFactory
         foreach (var c in toBottom)
         {
             library.AddCard(c); // Append == bottom.
-            c.SetZone(ZoneType.Library);
         }
 
         return new MuxusEtbResolution(

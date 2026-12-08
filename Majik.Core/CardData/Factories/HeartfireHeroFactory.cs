@@ -8,6 +8,7 @@ using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Primitives;
+using Majik.Core.Services;
 using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
@@ -181,7 +182,7 @@ public static class HeartfireHeroFactory
 
         var counterEffect = new Effect(
             "Valiant — put a +1/+1 counter on this creature",
-            () => card.Counters.Add(CounterType.PlusOnePlusOne)); // CR 122
+            () => CountersService.Add(card, CounterType.PlusOnePlusOne)); // CR 122
 
         var valiant = new TriggeredAbility(
             source: card,
@@ -208,18 +209,16 @@ public static class HeartfireHeroFactory
             if (e.FromZone != ZoneType.Battlefield) return false;
             if (e.ToZone != ZoneType.Graveyard) return false;
             // "this creature dies" — the moved card is the hero itself.
-            return ReferenceEquals(e.Card, card);
+            return ReferenceEquals(e.DepartedCard, card);
         });
 
         var damageEffect = new Effect(
             $"{CardName} dies: deal damage equal to its power to each opponent",
             ctx =>
             {
-                // CR 603.10 — "its power" is last-known information: the
-                // Creature instance retains its counters + ActiveEffects
-                // reference after leaving the battlefield, so Power here is
-                // the power the hero had immediately before it died.
-                var power = card.Power;
+                // CR 603.10a — "its power" is last-known information: the
+                // power the hero had immediately before it died.
+                var power = ctx.SourceView(card).Power;
                 if (power <= 0) return ValueTask.CompletedTask;
 
                 // "Each opponent" is read from the LIVE resolution context —

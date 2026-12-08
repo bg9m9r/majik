@@ -59,7 +59,6 @@ public static class SurveilAction
         foreach (var c in decision.TopOrder)
         {
             player.Zones.Library.AddCard(c);
-            c.SetZone(ZoneType.Library);
         }
         foreach (var c in rest)
         {

@@ -43,7 +43,7 @@ namespace Majik.Core.CardData.Factories;
 ///   function counts the <em>distinct card types</em> present among cards in
 ///   the caster's graveyard at cost-calc time (one {1} reduction per type —
 ///   Artifact, Creature, Enchantment, Instant, Land, Planeswalker, Sorcery,
-///   Tribal — so the reduction is bounded by the eight card types, not the
+///   Kindred — so the reduction is bounded by the eight card types, not the
 ///   graveyard count). Coloured pips are untouched (CR 117.7c) and the
 ///   generic floor-at-zero is enforced inside
 ///   <see cref="CostReduction.GetEffectiveCost"/>; Emrakul has no coloured
@@ -103,7 +103,7 @@ public static class EmrakulThePromisedEndFactory
         CardType.Land,
         CardType.Planeswalker,
         CardType.Sorcery,
-        CardType.Tribal,
+        CardType.Kindred,
     };
 
     /// <summary>

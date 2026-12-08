@@ -13,6 +13,7 @@ using Majik.Core.Services;
 using Majik.Core.StateMachine;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -22,23 +23,23 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class DigThroughTimeTests
 {
-    private readonly EventBus _bus = new();
-    private readonly Majik.Core.Stack.Stack _stack;
+    private IEventBus _bus => _game.Services.EventBus;
+    private Majik.Core.Stack.Stack _stack => _game.Services.Stack;
     private readonly SpellCastFlow _flow;
-    private readonly ZoneService _zones;
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob   = new("Bob", 20);
+    private ZoneService _zones => _game.Services.Zones;
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     public DigThroughTimeTests()
     {
-        _stack = new Majik.Core.Stack.Stack(_bus);
-        _zones = new ZoneService(_bus);
         _flow = new SpellCastFlow(_stack, _zones, _bus);
     }
 
     [Fact]
     public void DigThroughTime_Identity()
     {
+        // Not in the card data, so TestGame cannot build it by name: factory calls.
         var c = DigThroughTimeFactory.Create(_alice);
 
         c.Name.Should().Be("Dig Through Time");
@@ -87,7 +88,7 @@ public class DigThroughTimeTests
 
         var spell = await _flow.CastAsync(
             _alice, dig, def, agent, ctx,
-            delveCost: delve);
+            additionalCosts: new Majik.Core.Costs.IAdditionalCost[] { delve });
 
         // All six graveyard cards exiled by delve.
         _alice.Zones.Graveyard.GetCards().Should().BeEmpty();
@@ -156,8 +157,7 @@ public class DigThroughTimeTests
         {
             var c = new Card($"Yard{i}", "");
             c.SetOwner(p);
-            c.SetZone(ZoneType.Graveyard);
-            p.Zones.Graveyard.AddCard(c);
+            _game.Place(p, c, ZoneType.Graveyard);
             list.Add(c);
         }
         return list;
@@ -167,8 +167,7 @@ public class DigThroughTimeTests
     {
         var s = new Instant(name, manaCost);
         s.SetOwner(p);
-        s.SetZone(ZoneType.Hand);
-        p.Zones.Hand.AddCard(s);
+        _game.Place(p, s, ZoneType.Hand);
         return s;
     }
 
@@ -179,8 +178,7 @@ public class DigThroughTimeTests
         {
             var c = new Card($"Lib{i}", "");
             c.SetOwner(p);
-            c.SetZone(ZoneType.Library);
-            p.Zones.Library.AddCard(c);
+            _game.Place(p, c, ZoneType.Library);
             list.Add(c);
         }
         return list;

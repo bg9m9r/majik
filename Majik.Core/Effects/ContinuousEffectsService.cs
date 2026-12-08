@@ -240,6 +240,7 @@ public sealed class ContinuousEffectsService
     {
         _cache.Clear();
         _ptCache.Clear();
+        _typesCache.Clear();
         _generation++;
     }
 
@@ -342,6 +343,7 @@ public sealed class ContinuousEffectsService
         // recompute reflects the dropped effects.
         _cache.Clear();
         _ptCache.Clear();
+        _typesCache.Clear();
         BumpGeneration();
     }
 
@@ -388,7 +390,7 @@ public sealed class ContinuousEffectsService
         finally { ExitPass(permanent, PassKind.Full); }
     }
 
-    private enum PassKind { Full, Keywords, Colors }
+    private enum PassKind { Full, Keywords, Colors, Types }
 
     /// <summary>The layer passes running on this thread, by service and
     /// permanent. A pass is synchronous, so a thread-local set sees exactly
@@ -459,6 +461,8 @@ public sealed class ContinuousEffectsService
         if (_effects.Count == 0)
         {
             var printed = SeedPrintedCharacteristics(permanent);
+            ApplyCharacteristicDefiningPowerToughness(printed, permanent);
+            ApplyOwnPowerToughnessModifier(printed, permanent);
             _cache[permanent] = (genAtEntry, printed);
             var result = CloneLayered(printed, permanent);
             ApplyCounterPostlude(result, permanent);
@@ -510,7 +514,7 @@ public sealed class ContinuousEffectsService
         // seed a creature row above, so this only fires for the animate case.
         if (chars is not CreatureCharacteristics && GrantsCreatureType(permanent, applicable, stripped))
         {
-            chars = ReseedAsCreatureRow(chars);
+            chars = ReseedAsCreatureRow(chars, permanent);
         }
 
         // CR 613.8 — group by layer, then dependency-sort within each group.
@@ -518,13 +522,31 @@ public sealed class ContinuousEffectsService
             .GroupBy(e => (int)e.Layer)
             .OrderBy(g => g.Key);
 
+        // CR 613.4a — the object's own characteristic-defining P/T applies in
+        // layer 7a: after layers 1-6, before every other layer-7 effect. Its own
+        // "gets +N/+N" ability applies in 7c (613.4c), after every 7b set and
+        // before a 7d switch; modifications commute, so first in 7c will do.
+        var defined = false;
+        var modified = false;
         foreach (var group in byLayer)
         {
+            if (!defined && group.Key >= (int)Layer.PT_Cda)
+            {
+                ApplyCharacteristicDefiningPowerToughness(chars, permanent);
+                defined = true;
+            }
+            if (!modified && group.Key >= (int)Layer.PT_Modify)
+            {
+                ApplyOwnPowerToughnessModifier(chars, permanent);
+                modified = true;
+            }
             foreach (var effect in TopoSortByDependencies(group.ToList()))
             {
                 effect.Apply(chars);
             }
         }
+        if (!defined) ApplyCharacteristicDefiningPowerToughness(chars, permanent);
+        if (!modified) ApplyOwnPowerToughnessModifier(chars, permanent);
 
         // Cache the LAYERED result against the generation we SEEDED from
         // (genAtEntry), not the possibly-bumped current value — see the
@@ -594,26 +616,20 @@ public sealed class ContinuousEffectsService
     /// </summary>
     private static PermanentCharacteristics SeedPrintedCharacteristics(Permanent permanent)
     {
-        // CR 711 / Layer-0 — a transform DFC permanent that is currently
-        // back-face up (and NOT face-down — CR 708.2 wins, handled below)
-        // seeds from its BACK face's printed characteristics, replacing the
-        // front-printed values. The normal CR 613 layer pipeline (anthems,
-        // counters, type/colour grants) then applies on top of this seed.
-        var back = permanent.MdfcState?.BackFaceCharacteristics;
-        if (back != null
-            && permanent.MdfcState!.IsBackFace
-            && !permanent.IsFaceDown)
-        {
-            return SeedBackFaceCharacteristics(back, permanent);
-        }
-
+        // CR 712.8e — a transforming permanent with its back face up has the
+        // back face's characteristics: every read below goes through
+        // Card.UpBackFace. A back face that is not a creature (a planeswalker)
+        // has no power or toughness.
         PermanentCharacteristics chars;
-        if (permanent is Creature creature)
+        if (permanent is Creature creature && creature.UpBackFace is not { IsCreature: false })
         {
             chars = new CreatureCharacteristics
             {
                 Power = creature.BasePower,
                 Toughness = creature.BaseToughness,
+                // CR 708.2 — a face-down permanent has none of its card's abilities.
+                CharacteristicPowerToughness = creature.IsFaceDown ? null : creature.CharacteristicPowerToughness,
+                PowerToughnessModifier = creature.IsFaceDown ? null : creature.PowerToughnessModifier,
             };
         }
         else
@@ -639,6 +655,12 @@ public sealed class ContinuousEffectsService
         {
             chars.Keywords.Add(kw.Keyword);
         }
+        // A back face's keywords, also when its card has no controller yet to
+        // attach their markers to.
+        foreach (var kw in permanent.UpBackFace?.Keywords ?? Array.Empty<string>())
+        {
+            chars.Keywords.Add(kw);
+        }
         // CR 105 / 613.1e — seed the printed/static colour set (mana-cost
         // pips + colour indicator + token override + Devoid). Layer 5
         // SET / ADD colour effects mutate this on top.
@@ -647,40 +669,6 @@ public sealed class ContinuousEffectsService
             chars.Colors.Add(c);
         }
 
-        return chars;
-    }
-
-    /// <summary>
-    /// CR 711 / Layer-0 — seed the working set from a transform DFC's BACK
-    /// face printed characteristics. A creature back seeds a
-    /// <see cref="CreatureCharacteristics"/> with the back face's P/T; a
-    /// non-creature back seeds a plain <see cref="PermanentCharacteristics"/>.
-    /// Types/subtypes/supertypes/keywords/colours come straight off the
-    /// <see cref="Majik.Core.CardData.MDFCs.BackFaceCharacteristics"/> carrier;
-    /// the CR 613 layer pipeline applies on top of this seed exactly as it
-    /// does for a front-printed seed.
-    /// </summary>
-    private static PermanentCharacteristics SeedBackFaceCharacteristics(
-        Majik.Core.CardData.MDFCs.BackFaceCharacteristics back,
-        Permanent permanent)
-    {
-        PermanentCharacteristics chars = back.IsCreature
-            ? new CreatureCharacteristics { Power = back.Power, Toughness = back.Toughness }
-            : new PermanentCharacteristics();
-
-        // CR 711.4 — the back face's name is its own; a transforming DFC's back
-        // face has no mana cost (mana value 0), so the runtime card's printed
-        // ManaCost string (the front's cost) is left to represent the cost
-        // string slot rather than fabricating one. Effective-name reads (#1715
-        // analogue) surface the back face's name.
-        chars.Name = back.Name;
-        chars.ManaCost = permanent.ManaCost;
-
-        foreach (var t in back.Types) chars.Types.Add(t);
-        foreach (var st in back.Subtypes) chars.Subtypes.Add(st);
-        foreach (var sup in back.Supertypes) chars.Supertypes.Add(sup);
-        foreach (var kw in back.Keywords) chars.Keywords.Add(kw);
-        foreach (var c in back.Colors) chars.Colors.Add(c);
         return chars;
     }
 
@@ -729,14 +717,22 @@ public sealed class ContinuousEffectsService
 
     /// <summary>
     /// Promote a plain <see cref="PermanentCharacteristics"/> working set to a
-    /// <see cref="CreatureCharacteristics"/> with base P/T 0/0 (CR 613.7b
-    /// default for an animated permanent), preserving every characteristic
+    /// <see cref="CreatureCharacteristics"/>, preserving every characteristic
     /// already seeded (types, subtypes, supertypes, keywords, colours). Used
     /// by the creature-row upgrade once a Layer-4 Creature grant is detected.
+    /// Its base power and toughness are the card's printed ones (CR 301.7a, a
+    /// Vehicle), else 0/0 until a layer-7 effect sets them.
     /// </summary>
-    private static CreatureCharacteristics ReseedAsCreatureRow(PermanentCharacteristics src)
+    private static CreatureCharacteristics ReseedAsCreatureRow(PermanentCharacteristics src, Permanent permanent)
     {
-        var dst = new CreatureCharacteristics { Power = 0, Toughness = 0 };
+        var printed = permanent.PrintedPowerToughness;
+        var dst = new CreatureCharacteristics
+        {
+            Power = printed?.Power ?? 0,
+            Toughness = printed?.Toughness ?? 0,
+            CharacteristicPowerToughness = permanent.IsFaceDown ? null : permanent.CharacteristicPowerToughness,
+            PowerToughnessModifier = permanent.IsFaceDown ? null : permanent.PowerToughnessModifier,
+        };
         dst.Name = src.Name;
         dst.ManaCost = src.ManaCost;
         foreach (var t in src.Types) dst.Types.Add(t);
@@ -772,6 +768,25 @@ public sealed class ContinuousEffectsService
         foreach (var kw in src.Keywords) dst.Keywords.Add(kw);
         foreach (var c in src.Colors) dst.Colors.Add(c);
         return dst;
+    }
+
+    private void ApplyCharacteristicDefiningPowerToughness(PermanentCharacteristics chars, Permanent permanent)
+    {
+        if (chars is not CreatureCharacteristics { CharacteristicPowerToughness: { } ability } cc) return;
+        if (Majik.Core.Cards.CharacteristicContext.For(permanent, this) is not { } ctx) return;
+        if (ability.Power is { } power) cc.Power = power(ctx);
+        if (ability.Toughness is { } toughness) cc.Toughness = toughness(ctx);
+    }
+
+    private void ApplyOwnPowerToughnessModifier(PermanentCharacteristics chars, Permanent permanent)
+    {
+        // CR 113.6 — a static ability that is not characteristic-defining
+        // functions only on the battlefield.
+        if (chars is not CreatureCharacteristics { PowerToughnessModifier: { } ability } cc) return;
+        if (permanent.Zone != Majik.Core.Zones.ZoneType.Battlefield) return;
+        if (Majik.Core.Cards.CharacteristicContext.For(permanent, this) is not { } ctx) return;
+        cc.Power += ability.Power(ctx);
+        cc.Toughness += ability.Toughness(ctx);
     }
 
     /// <summary>
@@ -910,14 +925,15 @@ public sealed class ContinuousEffectsService
         // Abilities list reflects the cleanup-step end of the grant.
         foreach (var grant in _effects.OfType<GrantAbilityEffect>())
         {
-            if (grant.ExpiresAtEndOfTurn) grant.Revoke();
+            if (grant.ExpiresAtEndOfTurn && !grant.ExpiresAtControllersNextTurn) grant.Revoke();
         }
         // CR 514.2 — "until end of turn" effects end in the cleanup step. Fire
         // each expiring effect's OnExpired teardown (e.g. restore a temporarily
         // swapped controller — Threaten / Act of Treason) as it is dropped.
         _effects.RemoveAll(e =>
         {
-            if (!e.ExpiresAtEndOfTurn) return false;
+            // A duration of "until <player>'s next turn" replaces the end-of-turn one (CR 611.2b).
+            if (!e.ExpiresAtEndOfTurn || e.ExpiresAtControllersNextTurn) return false;
             e.OnExpired();
             // Log-only removal surface — published here (own funnel; the
             // cleanup-step RemoveAll does NOT route through Unregister).
@@ -927,6 +943,7 @@ public sealed class ContinuousEffectsService
         // Effects dropped → clear opportunistically (bounds growth) and bump.
         _cache.Clear();
         _ptCache.Clear();
+        _typesCache.Clear();
         BumpGeneration();
     }
 
@@ -983,6 +1000,7 @@ public sealed class ContinuousEffectsService
         {
             _cache.Clear();
             _ptCache.Clear();
+            _typesCache.Clear();
             BumpGeneration();
         }
     }
@@ -1075,26 +1093,17 @@ public sealed class ContinuousEffectsService
 
     /// <summary>
     /// <see cref="Permanent"/> overload of
-    /// <see cref="HasRestriction(Creature, CombatRestriction)"/> so an animated
-    /// NON-creature combatant (a manland — deferral
-    /// <c>animated-noncreature-as-combatant</c>) can be checked for per-turn
-    /// attack/block restrictions. A real <see cref="Creature"/> routes to the
-    /// full check (including the <see cref="Creature"/>-typed dynamic predicate);
-    /// a non-Creature permanent matches only direct-target / mass restrictions
-    /// (the predicate family — Ensnaring Bridge etc. — is creature-power-keyed
-    /// and does not apply to lands).
+    /// <see cref="HasRestriction(Creature, CombatRestriction)"/>: an animated
+    /// non-Creature combatant (a manland, an earthbended land) is checked for
+    /// every restriction a creature is, the predicate family (Ensnaring Bridge)
+    /// included, with its power read through the layers (#4352).
     /// </summary>
     public bool HasRestriction(Permanent permanent, CombatRestriction restriction)
     {
         if (permanent == null) throw new ArgumentNullException(nameof(permanent));
-        if (permanent is Creature creature) return HasRestriction(creature, restriction);
         foreach (var e in _effects)
         {
-            if (e is not CombatRestrictionEffect r) continue;
-            if (!r.IsLive()) continue;
-            if (r.Restriction != restriction) continue;
-            if (r.Predicate != null) continue; // Creature-typed; N/A to a non-creature
-            if (r.Target == null || ReferenceEquals(r.Target, permanent)) return true;
+            if (MatchesCombatRestriction(e, permanent, restriction)) return true;
         }
         return false;
     }
@@ -1104,16 +1113,14 @@ public sealed class ContinuousEffectsService
     /// <paramref name="restriction"/> kind that applies to
     /// <paramref name="creature"/> — either via its dynamic predicate
     /// (Ensnaring Bridge), a direct target match, or a mass effect
-    /// (no target).</summary>
+    /// (no target). #4352 — any permanent: a land animated into a creature
+    /// is restricted like any other creature (CR 508.1c, 509.1b).</summary>
     private static bool MatchesCombatRestriction(
-        ContinuousEffect effect, Creature creature, CombatRestriction restriction)
+        ContinuousEffect effect, Permanent creature, CombatRestriction restriction)
     {
         if (effect is not CombatRestrictionEffect r) return false;
         if (!r.IsLive()) return false;
         if (r.Restriction != restriction) return false;
-        // Predicate mode (Ensnaring Bridge): evaluate against the queried
-        // creature directly so dynamic conditions (power > controller's
-        // hand size, etc.) are recomputed every validation pass.
         if (r.Predicate != null)
         {
             return r.Predicate(creature);
@@ -1259,7 +1266,7 @@ public sealed class ContinuousEffectsService
     /// cache stores the full-pipeline result); the cost is a single bounded
     /// pass over the active effects, called only by keyword-gated anthems.</para>
     /// </summary>
-    public IReadOnlySet<string> EffectiveKeywords(Creature creature)
+    public IReadOnlySet<string> EffectiveKeywords(Permanent creature)
     {
         if (creature == null) throw new ArgumentNullException(nameof(creature));
         if (!EnterPass(creature, PassKind.Keywords)) return SeedPrintedCharacteristics(creature).Keywords;
@@ -1267,7 +1274,7 @@ public sealed class ContinuousEffectsService
         finally { ExitPass(creature, PassKind.Keywords); }
     }
 
-    private IReadOnlySet<string> EffectiveKeywordsCore(Creature creature)
+    private IReadOnlySet<string> EffectiveKeywordsCore(Permanent creature)
     {
         var chars = SeedPrintedCharacteristics(creature);
 
@@ -1358,6 +1365,68 @@ public sealed class ContinuousEffectsService
         }
 
         return chars.Colors;
+    }
+
+    /// <summary>
+    /// CR 613.1a-d / 613.8 — the card types of <paramref name="perm"/> after the
+    /// copy (1) and type-changing (4) layers, computed WITHOUT running layers 5-7
+    /// and without reconciling ability grants (#4352).
+    ///
+    /// <para>This is the read for "is this object a creature?" asked by anything
+    /// that is itself part of a later layer: an anthem or a pump deciding whether
+    /// it applies (layer 7c), or a group ability grant ("creatures you control
+    /// with +1/+1 counters on them have …", layer 6) deciding its bearers. Under
+    /// CR 613.8 such an effect depends on the type-changing effects, which
+    /// therefore apply first; the layer-4 result is exactly what it needs.
+    /// Reading the full <see cref="Compute(Permanent)"/> instead re-entered the
+    /// pass it is part of: the full pass reconciles every group grant
+    /// (<see cref="SyncAbilityGrants"/>), the grant's scope asked each candidate
+    /// for its full characteristics, and that nested pass reconciled the grant
+    /// again. This pass applies only layers 1-4 and never reconciles grants, so
+    /// it cannot recurse into a later layer.</para>
+    ///
+    /// <para>CR 613.6: a type-changing effect that applies in layer 4 keeps
+    /// applying even if a later layer removes the ability that generated it, so
+    /// no layer-6 ability-strip filter is applied here. Served from the full
+    /// layered cache when it is fresh; otherwise memoized against the same
+    /// generation counter.</para>
+    /// </summary>
+    public IReadOnlySet<Majik.Core.Cards.Types.CardType> EffectiveTypes(Permanent perm)
+    {
+        if (perm == null) throw new ArgumentNullException(nameof(perm));
+        var gen = _generation;
+        if (_cache.TryGetValue(perm, out var full) && full.gen == gen) return full.chars.Types;
+        if (_typesCache.TryGetValue(perm, out var cached) && cached.gen == gen) return cached.types;
+        if (!EnterPass(perm, PassKind.Types)) return SeedPrintedCharacteristics(perm).Types;
+        try
+        {
+            var types = EffectiveTypesCore(perm);
+            _typesCache[perm] = (gen, types);
+            return types;
+        }
+        finally { ExitPass(perm, PassKind.Types); }
+    }
+
+    private readonly Dictionary<Permanent, (long gen, IReadOnlySet<Majik.Core.Cards.Types.CardType> types)> _typesCache
+        = new(ReferenceEqualityComparer.Instance);
+
+    private IReadOnlySet<Majik.Core.Cards.Types.CardType> EffectiveTypesCore(Permanent perm)
+    {
+        var chars = SeedPrintedCharacteristics(perm);
+        if (_effects.Count == 0) return chars.Types;
+
+        var typeLayers = _effects
+            .Where(e => e.ChangesCharacteristics && (e.Layer == Layer.Copy || e.Layer == Layer.Type))
+            .Where(e => e.IsLive() && e.AppliesTo(perm))
+            .ToList();
+        foreach (var group in typeLayers.GroupBy(e => (int)e.Layer).OrderBy(g => g.Key))
+        {
+            foreach (var effect in TopoSortByDependencies(group.ToList()))
+            {
+                effect.Apply(chars);
+            }
+        }
+        return chars.Types;
     }
 
     /// <summary>

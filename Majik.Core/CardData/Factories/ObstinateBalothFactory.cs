@@ -3,6 +3,7 @@ using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Players;
+using Majik.Core.Primitives;
 using Majik.Core.Services;
 using Majik.Core.Zones;
 
@@ -91,7 +92,7 @@ public static class ObstinateBalothFactory
             () =>
             {
                 var controller = card.Controller ?? owner;
-                controller.GainLife(LifeGainAmount);
+                Fx.GainLife(controller, LifeGainAmount);
             });
 
         var etbTrigger = new TriggeredAbility(

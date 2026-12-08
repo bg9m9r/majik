@@ -71,7 +71,6 @@ public sealed class RevealUntilArtifactToBattlefieldTemplate : ISpellTemplate
                 {
                     // Bottomed — append (lossy "random order" v1).
                     caster.Zones.Library.AddCard(card);
-                    card.SetZone(ZoneType.Library);
                 }
             }
 

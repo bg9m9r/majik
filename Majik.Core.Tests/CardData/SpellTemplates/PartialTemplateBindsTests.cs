@@ -3,9 +3,11 @@ using Majik.Core.CardData;
 using Majik.Core.CardData.Parsing;
 using Majik.Core.CardData.SpellTemplates;
 using Majik.Core.Cards.Types;
+using Majik.Core.Game;
 using Majik.Core.Players;
 using Xunit;
 using Xunit.Abstractions;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.SpellTemplates;
 
@@ -21,27 +23,38 @@ public class PartialTemplateBindsTests(ITestOutputHelper output)
     private static readonly EmbeddedCardRepository Repo = new();
 
     // Shrink-only: lower these as spells leave the list; never raise them.
-    private const int UnimplementedCount = 2341;
+    // #4730: 32 pump and keyword-grant spells are bound fully now that the
+    // templates read "you control" and "and gains <keywords>" (-32).
+    // Owner decision, 2026-12-07 (#4839): the spells whose template drops a
+    // run of words the stronger whole-text check finds ("up to N" targets,
+    // "X or Y" counter filters, composer riders) are refused, not kept bound
+    // by an exemption (+45 here, +1 implemented: Life from the Loam). The one
+    // rise the owner decided; from here the counts only go down again.
+    private const int UnimplementedCount = 2381;
+    // #4006: Elspeth's Smite, Lava Coil, Magma Spray, Pillar of Flame,
+    // Scorching Dragonfire and Torch the Tower declare their definition (their
+    // exile rider on the game's bus); their damage takes #3991's funnel (-6).
     // #4195: Browbeat and Risk Factor move to their adapted builders, which
     // ask the "may" the template dropped (-2).
-    private const int ImplementedCount = 77;
-    private const int BuiltInDeckCount = 17;
-    private const int KeptForTheBusCount = 45;
+    private const int ImplementedCount = 76;
+    private const int BuiltInDeckCount = 18;
+    private const int KeptForTheBusCount = 39;
 
     [Fact]
     public void EverySpellBoundWithTextLeftOver_IsListed_AndEveryListedSpellStillIs()
     {
         // The services of a game: a template or builder that needs the stack,
         // the trigger manager or the replacement bus binds as it does in play.
-        var caster = new Player("Alice", 20);
-        var opponent = new Player("Bob", 20);
-        var services = GameServices.Scratch(() => new[] { caster, opponent });
+        using var game = new TestGame();
+        var caster = game.Alice;
+        var services = game.Services;
         var factory = new ScryfallCardFactory(Repo, services.Replacements, services.Effects,
             services.Triggers, services.EventBus, services.Zones, services.Players);
         var partial = new List<string>();
         var notCastable = new List<string>();
         foreach (var e in Repo.Search(null, false, int.MaxValue))
         {
+            if (RefreshedCards.IsRefused(e)) continue;
             var types = TypeLineParser.Parse(e.TypeLine).Types;
             if (!types.Contains(CardType.Instant) && !types.Contains(CardType.Sorcery)) continue;
             ScryfallCardFactory.SpellDefinitionSource source;
@@ -76,11 +89,15 @@ public class PartialTemplateBindsTests(ITestOutputHelper output)
         PartialTemplateBinds.ImplementedCards.Count.Should().Be(ImplementedCount, "lower the count when a card leaves");
         PartialTemplateBinds.BuiltInDeckCards.Count.Should().Be(BuiltInDeckCount, "lower the count when a card leaves");
 
-        PartialTemplateBinds.UnimplementedNames.Where(Repo.IsImplemented)
+        // "Implemented" here is having a factory: since #4156 a card on this
+        // list is not playable, so the pool's IsImplemented is false for all.
+        static bool HasAFactory(string n) => Majik.Core.CardData.ImplementedCardNames.Contains(n)
+            || (n.IndexOf(" // ", StringComparison.Ordinal) is var i and >= 0
+                && Majik.Core.CardData.ImplementedCardNames.Contains(n[..i]));
+        PartialTemplateBinds.UnimplementedNames.Where(HasAFactory)
             .Should().BeEmpty("group (a) holds template-only spells");
         PartialTemplateBinds.ImplementedCards.Keys.Concat(PartialTemplateBinds.BuiltInDeckCards.Keys)
-            .Where(n => !Repo.IsImplemented(n)).Should().BeEmpty("groups (b) and (c) hold implemented cards");
-        PartialTemplateBinds.ImplementedCards.Values.Concat(PartialTemplateBinds.BuiltInDeckCards.Values)
+            .Where(n => !HasAFactory(n)).Should().BeEmpty("groups (b) and (c) hold implemented cards");        PartialTemplateBinds.ImplementedCards.Values.Concat(PartialTemplateBinds.BuiltInDeckCards.Values)
             .Should().OnlyContain(b => b.Issue > 0 && b.DroppedText.Length > 0, "each names its dropped text and item");
     }
 
@@ -90,7 +107,8 @@ public class PartialTemplateBindsTests(ITestOutputHelper output)
     [Fact]
     public void EveryAdaptedBuilder_WithoutTheServicesItNeeds_GivesNoDefinition_AndDoesNotThrow()
     {
-        var caster = new Player("Alice", 20);
+        // A player whose game is not entered: no service is found for it.
+        var caster = GameBuilder.BuildDetached("Alice").Players[0];
         var thrown = new List<string>();
         foreach (var name in NamedSpellDefinitions.AdaptedNames)
         {
@@ -107,9 +125,9 @@ public class PartialTemplateBindsTests(ITestOutputHelper output)
     [Fact]
     public void EverySpellKeepingItsTemplate_HasABuilderToMoveTo()
     {
-        var kept = PartialTemplateBinds.ImplementedCards.Concat(PartialTemplateBinds.BuiltInDeckCards)
-            .Where(kv => kv.Value.Issue == PartialTemplateBinds.FactoryDamageBypassesTheBus)
-            .Select(kv => kv.Key).ToList();
+        var kept = PartialTemplateBinds.KeepingTheirTemplate.ToList();
+        kept.Should().OnlyContain(n => PartialTemplateBinds.ImplementedCards.ContainsKey(n) || PartialTemplateBinds.BuiltInDeckCards.ContainsKey(n),
+            "a spell keeping its template is a listed partial bind");
 
         kept.Should().HaveCount(KeptForTheBusCount, "lower the count when a spell moves to its builder");
         kept.Where(n => !NamedSpellDefinitions.TryGetAdapted(n, out _))

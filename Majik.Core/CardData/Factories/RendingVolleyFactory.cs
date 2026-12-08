@@ -124,7 +124,7 @@ public static class RendingVolleyFactory
                     Fx.Inline($"{CardName}: 4 damage to target white or blue creature", () =>
                     {
                         // CR 608.2b — resolution-time legality check.
-                        if (raw is not Creature target) return;
+                        if (raw is not Permanent target || !target.IsEffectivelyCreature()) return;
                         if (target.Zone != ZoneType.Battlefield) return;
 
                         // CR 105 — colour from the printed mana cost. The

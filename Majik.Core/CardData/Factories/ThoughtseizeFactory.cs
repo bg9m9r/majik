@@ -6,6 +6,7 @@ using Majik.Core.Events;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Primitives;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -131,7 +132,7 @@ public static class ThoughtseizeFactory
                 var raw = resolver(chosen.Targets[0][0]);
                 return new IEffect[]
                 {
-                    new Effect("Thoughtseize: reveal → caster picks nonland → discard → 2 life", () =>
+                    new Effect("Thoughtseize: reveal → caster picks nonland → discard → 2 life", async _ =>
                     {
                         // CR 608.2b — illegal-target check (target player
                         // left the game, etc.). The cast-flow's own pass
@@ -164,9 +165,9 @@ public static class ThoughtseizeFactory
                         {
                             if (agent != null)
                             {
-                                pick = agent
+                                pick = await agent
                                     .ChooseFromHandAsync(victim, nonland, BotIntent.HandHate)
-                                    .GetAwaiter().GetResult();
+                                    .ConfigureAwait(false);
                                 if (pick == null
                                     || pick.Zone != ZoneType.Hand
                                     || pick.HasType(CardType.Land)
@@ -196,7 +197,7 @@ public static class ThoughtseizeFactory
                         // CR 119.3 — "You lose 2 life." Always runs as
                         // part of the same resolution, regardless of
                         // whether a card was actually discarded.
-                        caster.LoseLife(LifeLoss);
+                        Fx.LoseLife(caster, LifeLoss);
                     }),
                 };
             });

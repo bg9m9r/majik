@@ -212,7 +212,7 @@ public static class EmeriasCallFactory
 
         foreach (var creature in caster.Zones.Battlefield
             .GetCards()
-            .OfType<Creature>()
+            .Creatures()
             // CR 205.3 — "non-Angel": exclude any creature with the Angel
             // subtype on its printed type line.
             .Where(c => !c.HasSubtype(CardSubtype.Angel))

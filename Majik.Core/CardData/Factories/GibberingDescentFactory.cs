@@ -148,7 +148,7 @@ public static class GibberingDescentFactory
                 if (target.HasLost) return;
 
                 // CR 119.3 — life loss (not damage).
-                target.LoseLife(LifeLoss);
+                Fx.LoseLife(target, LifeLoss);
                 // CR 701.8 — discard a card. Routes through the central
                 // discard funnel (Fx.DiscardCard) so a discarded Madness card
                 // is offered for its madness cost automatically.

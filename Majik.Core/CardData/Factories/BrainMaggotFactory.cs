@@ -23,6 +23,11 @@ namespace Majik.Core.CardData.Factories;
 /// big brother Mesmeric Fiend, and Skyclave Apparition's
 /// exile-and-spawn-token variant.
 ///
+/// #3795 — the caster's choice is asked: the controller's seat is shown the
+/// revealed hand and picks the card (<see cref="RevealAndChoose.ChooseFromHandAsync"/>).
+/// Notes below that say v1 takes the first card, or that the caster-choice prompt
+/// is deferred, describe the earlier behaviour.
+///
 /// ## Implemented (v1)
 /// - 1/1 Enchantment Creature — Insect at {1}{B}. CR 301.1 / 302.1
 ///   multi-type stamping: the base <see cref="Creature"/> registers
@@ -136,7 +141,7 @@ public static class BrainMaggotFactory
 
         var etbEffect = new Effect(
             $"{CardName}: target opponent reveals hand; exile a nonland card until this leaves",
-            () =>
+            async ctx =>
             {
                 if (etbTrigger == null) return;
                 var chosen = etbTrigger.ChosenTargets;
@@ -153,11 +158,13 @@ public static class BrainMaggotFactory
                 // observable; the outer event bus / UI surfaces the
                 // public reveal separately.
 
-                // v1 deterministic pick — first nonland card in the
-                // target's hand. Agent-driven caster-choice deferred
-                // (same posture as GriefFactory).
-                var pick = targetOpponent.Zones.Hand.GetCards()
-                    .FirstOrDefault(c => !c.HasType(CardType.Land));
+                // CR 701.20 — the hand is revealed while the controller
+                // chooses. #3795 — they choose (CR 608.2d), through the
+                // shared hand choice (the controller's seat sees the hand).
+                using var revealed = Majik.Core.CardData.SpellTemplates.Templates.Bespoke.RevealHelper
+                    .RevealHand(ResolvingGame.EventBus(ctx, null), targetOpponent, CardName);
+                var pick = await RevealAndChoose.ChooseFromHandAsync(ctx, card.Controller ?? owner, targetOpponent,
+                    c => !c.HasType(CardType.Land), optional: false, $"{CardName}: choose a nonland card to exile").ConfigureAwait(false);
 
                 if (pick == null) return; // empty / land-only hand → no exile.
 

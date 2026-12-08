@@ -9,6 +9,7 @@ using Majik.Core.Game;
 using Majik.Core.Players.Agents;
 using Majik.Core.StateMachine;
 using Xunit;
+using Majik.Core.Zones;
 using Kind = Majik.Bot.Heuristic.PrintedAbilityEffects.EffectKind;
 
 namespace Majik.Bot.Tests.Heuristic;
@@ -33,14 +34,14 @@ public class CardSelectionManaSinkTests
     private static ActivatedAbility Henge(BotTestScenario s)
     {
         var land = Majik.Core.CardData.Factories.MonumentalHengeFactory.Create(s.Self);
-        s.Self.Zones.Battlefield.AddCard(land);
+        s.Self.Game!.Place(s.Self, land, ZoneType.Battlefield);
         return land.Abilities.OfType<ActivatedAbility>().Single(a => a.Costs.OfType<ManaCostCost>().Any());
     }
 
     private static ActivatedAbility RelicSweep(BotTestScenario s)
     {
         var relic = Majik.Core.CardData.Factories.RelicOfProgenitusFactory.Create(s.Self);
-        s.Self.Zones.Battlefield.AddCard(relic);
+        s.Self.Game!.Place(s.Self, relic, ZoneType.Battlefield);
         return relic.Abilities.OfType<ActivatedAbility>().Single(a => a.Costs.OfType<ManaCostCost>().Any());
     }
 

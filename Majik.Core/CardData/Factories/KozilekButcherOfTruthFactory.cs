@@ -208,7 +208,7 @@ public static class KozilekButcherOfTruthFactory
         // target) so there is no TargetRequest.
         // ----------------------------------------------------------------
         var shuffleCondition = new EventTriggerCondition<CardMovedEvent>(
-            (e, _) => ReferenceEquals(e.Card, card)
+            (e, _) => ReferenceEquals(e.ArrivedCard, card)
                       && e.ToZone == ZoneType.Graveyard);
 
         var shuffleEffect = new Effect(
@@ -224,7 +224,6 @@ public static class KozilekButcherOfTruthFactory
                 {
                     owner.Zones.Graveyard.RemoveCard(c);
                     owner.Zones.Library.AddCard(c);
-                    c.SetZone(ZoneType.Library);
                 }
 
                 // Shared shuffle hook — Fisher-Yates with the registered

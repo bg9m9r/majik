@@ -1,3 +1,4 @@
+using Majik.Core.Tests.Helpers;
 using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.CardData;
@@ -55,8 +56,7 @@ public class VileAggregateTests
 
     private Creature WireVileAggregate(Player owner)
     {
-        var card = VileAggregateFactory.Create(
-            owner, _effects, _bus, _triggers, _zones, AliceCreatures);
+        var card = VileAggregateFactory.Create(owner, triggers: _triggers, zoneService: _zones).InGame(_effects, _alice, _bob);
         card.ActiveEffects = _effects;
         // Seed into the library so the MoveCard(Library -> Battlefield) in each
         // test relocates a card the zone manager already tracks (so it lands in

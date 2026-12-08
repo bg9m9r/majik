@@ -1,0 +1,5 @@
+card	line	proved by	text
+Strip Mine	hash	3cbe486938193708	
+Strip Mine	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land
+Strip Mine	1	PoolWideningCardsInAGameTests.TheMines_TapForColorless	{T}: Add {C}.
+Strip Mine	2	PoolWideningCardsInAGameTests.AMine_IsSacrificedToDestroyALand	{T}, Sacrifice this land: Destroy target land.

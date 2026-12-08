@@ -8,6 +8,7 @@ using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -34,8 +35,9 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class AshZealotTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     private static Majik.Core.Spells.Spell NewSpell(
         Player controller, string name, string manaCost, bool fromGraveyard)
@@ -48,7 +50,7 @@ public class AshZealotTests
 
     /// <summary>Build the production fileless Ash Zealot for the given owner.</summary>
     private Creature Build(Player owner) =>
-        (Creature)NamedCardFactory.Create("Ash Zealot", owner);
+        (Creature)_game.Game.CreateCard(owner, "Ash Zealot");
 
     /// <summary>Build Ash Zealot, place it on the battlefield, and register its
     /// graveyard-cast trigger with a live <see cref="TriggerManager"/> — the
@@ -56,8 +58,7 @@ public class AshZealotTests
     private Creature BuildAndRegister(Player owner, TriggerManager triggers)
     {
         var card = Build(owner);
-        owner.Zones.Battlefield.AddCard(card);
-        card.SetZone(ZoneType.Battlefield);
+        _game.Place(owner, card);
         foreach (var trigger in card.Abilities.OfType<TriggeredAbility>())
         {
             triggers.RegisterTriggeredAbility(trigger);
@@ -112,9 +113,9 @@ public class AshZealotTests
     [Fact]
     public void OpponentCastsFromGraveyard_TriggersAndDeals3ToOpponent()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
 
         BuildAndRegister(_alice, triggers);
 
@@ -135,9 +136,9 @@ public class AshZealotTests
     {
         // Oracle is "a player" — no controller exclusion. Ash Zealot's own
         // controller casting from THEIR graveyard still bounces the damage.
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
 
         BuildAndRegister(_alice, triggers);
 
@@ -154,9 +155,8 @@ public class AshZealotTests
     [Fact]
     public void SpellCastFromHand_DoesNotTrigger()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var triggers = _game.Services.Triggers;
 
         BuildAndRegister(_alice, triggers);
 

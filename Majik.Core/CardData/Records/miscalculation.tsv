@@ -1,0 +1,5 @@
+card	line	proved by	text
+Miscalculation	hash	6c754883b82a047c	
+Miscalculation	0	-	{1}{U} Instant
+Miscalculation	1	PoolWideningCardsInAGameTests.Miscalculation_CountersUnlessTwoIsPaid_AndCycles	Counter target spell unless its controller pays {2}.
+Miscalculation	2	PoolWideningCardsInAGameTests.Miscalculation_CountersUnlessTwoIsPaid_AndCycles	Cycling {2}

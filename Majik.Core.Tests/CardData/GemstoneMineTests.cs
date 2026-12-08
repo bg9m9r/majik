@@ -9,6 +9,7 @@ using Majik.Core.Counters;
 using Majik.Core.Players;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
+using Majik.Core.Tests.Helpers;
 using Xunit;
 
 namespace Majik.Core.Tests.CardData;
@@ -66,8 +67,8 @@ public class GemstoneMineTests
         card.Name.Should().Be("Gemstone Mine");
         card.HasType(CardType.Land).Should().BeTrue();
 
-        card.Abilities.OfType<TriggeredAbility>().Should().HaveCount(1,
-            "the ETB mining-counter trigger is attached for shape");
+        card.Abilities.OfType<TriggeredAbility>().Should().BeEmpty(
+            "#4050: the counters it enters with are a replacement, not an enters trigger (CR 122.6, 614.1c)");
         card.Abilities.OfType<ManaAbility>().Should().HaveCount(5,
             "'Add one mana of any color' is five WUBRG mana abilities");
     }
@@ -79,15 +80,7 @@ public class GemstoneMineTests
     [Fact]
     public void GemstoneMine_EtbTrigger_AddsThreeMiningCounters()
     {
-        var land = GemstoneMineFactory.Create(_alice);
-        _alice.Zones.Battlefield.AddCard(land);
-        land.SetZone(ZoneType.Battlefield);
-
-        land.Counters.Count(CounterType.Mining).Should().Be(0,
-            "no counters until the ETB trigger fires");
-
-        var trigger = land.Abilities.OfType<TriggeredAbility>().Single();
-        foreach (var e in trigger.Effects) e.Execute();
+        var land = EntersWithCountersHarness.Enter(GemstoneMineFactory.Create(_alice));
 
         land.Counters.Count(CounterType.Mining).Should().Be(3,
             "ETB trigger adds exactly three mining counters (CR 614.1d-style)");

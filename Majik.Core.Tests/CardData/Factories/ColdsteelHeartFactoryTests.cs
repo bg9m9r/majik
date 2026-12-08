@@ -71,7 +71,7 @@ public class ColdsteelHeartFactoryTests
     public void ColdsteelHeart_SingleArgPath_StashesColorChoiceForOverlayBinder()
     {
         var artifact = ColdsteelHeartFactory.Create(_alice);
-        ColorChoiceRegistry.Get(artifact).Should().NotBeNull(
+        ColorChoice.Of(artifact).Should().NotBeNull(
             "the factory stashes the holder for ChooseColorPermanentBinder");
     }
 

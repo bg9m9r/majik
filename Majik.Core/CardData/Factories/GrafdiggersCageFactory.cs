@@ -85,6 +85,22 @@ public static class GrafdiggersCageFactory
     public static Artifact Create(Player owner) =>
         Create(owner, replacementBus: null, eventBus: null);
 
+    /// <summary>The real game's build (#4006): the replacement effects of this permanent's static abilities are held on the game's bus while it is on the battlefield (CR 611.3a, 614).</summary>
+    public static Artifact Create(CardBuildContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        var cage = Create(ctx.Owner, replacementBus: null, eventBus: null);
+        // #4415 — both lines (CR 611.3a): the lifecycle holds the creature
+        // replacement and the "can't cast from graveyards or libraries" block.
+        ctx.RestrictCastingWhileOnBattlefield(cage, () =>
+        {
+            var lifecycle = new GrafdiggersCageStaticEffect(cage, ctx.Services.Replacements, ctx.Services.EventBus);
+            lifecycle.Attach();
+            return lifecycle.Detach;
+        });
+        return cage;
+    }
+
     /// <summary>
     /// Construct Grafdigger's Cage with the printed-static lifecycle
     /// wired against <paramref name="replacementBus"/> and
@@ -96,7 +112,7 @@ public static class GrafdiggersCageFactory
     /// neither static will activate.</param>
     /// <param name="eventBus">Event bus for ETB/LTB tracking. May be
     /// null — the lifecycle will still sync once on Attach.</param>
-    public static Artifact Create(
+    internal static Artifact Create(
         Player owner,
         ReplacementBus? replacementBus,
         IEventBus? eventBus)

@@ -112,7 +112,7 @@ public static class DefiantStrikeFactory
     {
         // CR 608.2b — the pump applies only while the target is still a
         // creature on the battlefield; otherwise the clause no-ops.
-        if (target is not Creature creature) return;
+        if (target is not Permanent creature || !creature.IsEffectivelyCreature()) return;
         if (creature.Zone != ZoneType.Battlefield) return;
         if (creature.ActiveEffects == null) return;
 

@@ -140,7 +140,7 @@ public static class VojaJawsOfTheConclaveFactory
     {
         ArgumentNullException.ThrowIfNull(controller);
         return controller.Zones.Battlefield.GetCards()
-            .OfType<Creature>()
+            .Creatures()
             .Count(c => c.HasSubtype(subtype));
     }
 
@@ -204,7 +204,7 @@ public static class VojaJawsOfTheConclaveFactory
         if (x > 0)
         {
             var creatures = controller.Zones.Battlefield.GetCards()
-                .OfType<Creature>()
+                .Creatures()
                 .ToList();
             foreach (var creature in creatures)
             {

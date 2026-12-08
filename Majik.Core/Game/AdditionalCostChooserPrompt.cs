@@ -48,7 +48,11 @@ public static class AdditionalCostChooserPrompt
         // Cards already chosen by an earlier cost of this spell (two escalate
         // discards never name the same card).
         var taken = new HashSet<Majik.Core.Cards.ICard>(ReferenceEqualityComparer.Instance);
-        foreach (var cost in mergedAdditional)
+        // CR 601.2h — the option chosen of a "pay A or B" cost is asked like any
+        // other cost (which permanent, which cards).
+        var asked = mergedAdditional.SelectMany(c => c is OneOfAdditionalCost { ChosenCost: { } inner }
+            ? new[] { c, inner } : new[] { c });
+        foreach (var cost in asked)
         {
             // CR 601.2h — "As an additional cost to cast this spell, sacrifice
             // a [kind]": the shared sacrifice choice, with Cancel.
@@ -63,6 +67,10 @@ public static class AdditionalCostChooserPrompt
             // CR 601.2h — "exile six cards from your graveyard" and the like.
             if (cost is IChooseCardsCost cards)
                 await SacrificeCostPrompt.ChooseCardsAsync(cards, caster, agent, ctx, taken, ct)
+                    .ConfigureAwait(false);
+            // CR 601.2h — "tap three untapped white creatures you control".
+            if (cost is ITapChoiceCost tap)
+                await Majik.Core.Primitives.TapChoice.ChooseForCostAsync(tap, caster, agent, ctx, ct)
                     .ConfigureAwait(false);
             if (cost is not IChooseAdditionalCostPayment chooser) continue;
 

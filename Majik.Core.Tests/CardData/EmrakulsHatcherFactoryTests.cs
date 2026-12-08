@@ -7,6 +7,7 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -26,7 +27,8 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class EmrakulsHatcherFactoryTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     // -----------------------------------------------------------------------
     // Identity + dispatch
@@ -35,7 +37,7 @@ public class EmrakulsHatcherFactoryTests
     [Fact]
     public void EmrakulsHatcher_Identity()
     {
-        var card = EmrakulsHatcherFactory.Create(_alice);
+        var card = (Creature)_game.Game.CreateCard(_alice, "Emrakul's Hatcher");
 
         card.Name.Should().Be("Emrakul's Hatcher");
         card.ManaCost.Should().Be("{4}{R}");
@@ -62,7 +64,7 @@ public class EmrakulsHatcherFactoryTests
     [Fact]
     public void EmrakulsHatcher_HasOneEtbTrigger()
     {
-        var card = EmrakulsHatcherFactory.Create(_alice);
+        var card = (Creature)_game.Game.CreateCard(_alice, "Emrakul's Hatcher");
 
         card.Abilities.OfType<TriggeredAbility>().Should().HaveCount(1,
             "the ETB Spawn-token trigger is attached");
@@ -75,9 +77,8 @@ public class EmrakulsHatcherFactoryTests
     [Fact]
     public void EmrakulsHatcher_EtbEffect_CreatesThreeEldraziSpawnUnderController()
     {
-        var hatcher = EmrakulsHatcherFactory.Create(_alice);
-        _alice.Zones.Battlefield.AddCard(hatcher);
-        hatcher.SetZone(ZoneType.Battlefield);
+        var hatcher = (Creature)_game.Game.CreateCard(_alice, "Emrakul's Hatcher");
+        _game.Place(_alice, hatcher);
 
         var trigger = hatcher.Abilities.OfType<TriggeredAbility>().Single();
         foreach (var e in trigger.Effects) e.Execute();

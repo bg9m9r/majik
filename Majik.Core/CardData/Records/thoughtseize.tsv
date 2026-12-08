@@ -1,0 +1,4 @@
+card	line	proved by	text
+Thoughtseize	hash	f157b226d4587ffb	
+Thoughtseize	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{B} Sorcery
+Thoughtseize	1	FactorySpellsInAGameTests.Thoughtseize_DiscardsTheChosenNonland_LandsAreNotOffered_AndTwoLife	Target player reveals their hand. You choose a nonland card from it. That player discards that card. You lose 2 life.

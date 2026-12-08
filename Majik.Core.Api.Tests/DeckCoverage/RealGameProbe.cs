@@ -218,9 +218,7 @@ public static class RealGameProbe
 
         // The live card: the last card of Alice's library is the subject's.
         var subject = alice.Zones.Library.GetCards().Last();
-        alice.Zones.Library.RemoveCard(subject);
-        alice.Zones.Hand.AddCard(subject);
-        subject.SetZone(ZoneType.Hand);
+        facade.Place(alice, subject, ZoneType.Hand);
 
         Place(facade, alice, AliceSetup);
         Place(facade, bob, BobSetup);
@@ -232,9 +230,7 @@ public static class RealGameProbe
             offAbility = OffBattlefieldAbilities(subject.Abilities)[offBattlefieldAbility];
             if (ActivationZone.Of(offAbility) == ZoneType.Graveyard)
             {
-                alice.Zones.Hand.RemoveCard(subject);
-                alice.Zones.Graveyard.AddCard(subject);
-                subject.SetZone(ZoneType.Graveyard);
+                facade.Place(alice, subject, ZoneType.Graveyard);
             }
         }
 
@@ -522,6 +518,9 @@ public static class RealGameProbe
             else if (Expects(nameof(ChooseCardsToBottomCommand)))
                 answer = new ChooseCardsToBottomCommand(me.Zones.Hand.GetCards().Where(c => !ReferenceEquals(c, subject))
                     .Take(p.BottomCount ?? 0).Select(c => c.InstanceId).ToList());
+            else if (Expects(nameof(ChooseCardNameCommand)))
+                // #3983 — a name the seat has seen, else any card.
+                answer = new ChooseCardNameCommand(p.CardNameView?.Suggested.FirstOrDefault() ?? "Lightning Bolt");
             else if (Expects(nameof(ChooseDamageDivisionCommand)))
             {
                 var view = p.DamageDivisionView!;
@@ -644,7 +643,7 @@ public static class RealGameProbe
             }
         }
 
-        await f.StartFullGameAsync(firstPlayerSlot: window == Window.InResponse ? 1 : 0, maxTurns: 1, rng: new GameRandom(seed), logicalClock: StartingPosition.ClockFor(f));
+        await f.StartFullGameAsync(firstPlayerSlot: window == Window.InResponse ? 1 : 0, maxTurns: 1, rng: new GameRandom(seed));
         var game = f.FullGameTask!;
         if (await Task.WhenAny(game, Task.Delay(TimeSpan.FromSeconds(20))) != game)
         {

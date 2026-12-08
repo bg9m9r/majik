@@ -1,3 +1,4 @@
+using Majik.Core.CardData.SpellTemplates;
 using Majik.Core.Abilities;
 using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
@@ -94,6 +95,16 @@ public static class AetherizeFactory
         }
 
         return card;
+    }
+
+    /// <summary>
+    /// The spell in a game (CR 608.2): the attackers are read from the game's
+    /// combat at resolution and returned through its <see cref="ZoneService"/>.
+    /// </summary>
+    public static SpellDefinition Definition(SpellBindContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        return BuildSpellDefinition(attackerLookup: null, zoneService: ctx.Zones);
     }
 
     /// <summary>

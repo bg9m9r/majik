@@ -11,6 +11,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -25,20 +26,15 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class DrownInTheLochTests
 {
-    private readonly EventBus _bus = new();
-    private readonly Majik.Core.Stack.Stack _stack;
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
-
-    public DrownInTheLochTests()
-    {
-        _stack = new Majik.Core.Stack.Stack(_bus);
-    }
+    private Majik.Core.Stack.Stack _stack => _game.Services.Stack;
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     [Fact]
     public void Create_HasInstantShape_ManaValueTwo()
     {
-        var card = DrownInTheLochFactory.Create(_alice);
+        var card = (Instant)_game.Game.CreateCard(_alice, "Drown in the Loch");
 
         card.Name.Should().Be("Drown in the Loch");
         card.HasType(CardType.Instant).Should().BeTrue();
@@ -184,8 +180,7 @@ public class DrownInTheLochTests
         {
             Owner = _bob, Controller = _bob,
         };
-        bobBear.SetZone(ZoneType.Battlefield);
-        _bob.Zones.Battlefield.AddCard(bobBear);
+        _game.Place(_bob, bobBear);
 
         var def = DrownInTheLochFactory.BuildDefinition(_alice, o => o, _stack);
 
@@ -221,8 +216,7 @@ public class DrownInTheLochTests
         {
             Owner = _bob, Controller = _bob,
         };
-        bobBig.SetZone(ZoneType.Battlefield);
-        _bob.Zones.Battlefield.AddCard(bobBig);
+        _game.Place(_bob, bobBig);
 
         var def = DrownInTheLochFactory.BuildDefinition(_alice, o => o, _stack);
 

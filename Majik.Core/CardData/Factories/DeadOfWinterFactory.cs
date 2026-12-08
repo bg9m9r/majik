@@ -136,7 +136,7 @@ public static class DeadOfWinterFactory
                     foreach (var pl in allPlayers)
                     {
                         foreach (var c in pl.Zones.Battlefield.GetCards()
-                                     .OfType<Creature>()
+                                     .Creatures()
                                      // CR 205.4 — "nonsnow" excludes snow creatures.
                                      .Where(c => !c.HasEffectiveSupertype(CardSupertype.Snow))
                                      .ToList())

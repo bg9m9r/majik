@@ -165,7 +165,7 @@ public static class SowingMycospawnFactory
 
         var tutorEffect = new Effect(
             $"{CardName}: tutor any land -> battlefield (cast trigger)",
-            () => ResolveLandTutor(owner));
+            _ => ResolveLandTutorAsync(owner));
 
         var tutorTrigger = new TriggeredAbility(
             source: card,
@@ -208,7 +208,7 @@ public static class SowingMycospawnFactory
             // SpellCastFlow appends the kicker-cleanup effect AFTER the
             // resolution body runs (and this is a trigger ON the cast,
             // not the spell's printed body — see SpellCastFlow ordering).
-            interveningIf: () => card.WasKicked,
+            interveningIfFor: firing => firing.SourceView(card).Cast.WasKicked,
             activeZones: new[] { ZoneType.Stack },
             targetRequests: new[]
             {
@@ -265,7 +265,7 @@ public static class SowingMycospawnFactory
         return pool;
     }
 
-    private static void ResolveLandTutor(Player owner)
+    private static async ValueTask ResolveLandTutorAsync(Player owner)
     {
         // Reuse the shared "search for a land, put onto battlefield"
         // template (CR 701.19a search + CR 701.20a shuffle). tapped=false
@@ -279,10 +279,11 @@ public static class SowingMycospawnFactory
             ModeIndex: null,
             X: null,
             Targets: Array.Empty<IReadOnlyList<object>>(),
-            Mana: ManaPayment.Empty);
+            Mana: ManaPayment.Empty,
+            Caster: owner);
         foreach (var ef in spellDef.EffectFactory(chosen))
         {
-            ef.Execute();
+            await ef.ExecuteAsync(ResolutionContext.Legacy).ConfigureAwait(false);
         }
     }
 

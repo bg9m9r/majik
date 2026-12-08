@@ -1,50 +1,9 @@
 using Majik.Core.Abilities;
 using Majik.Core.Effects;
-using Majik.Core.Events;
+using Majik.Core.Game;
 using Majik.Core.Players;
-using Majik.Core.Services;
 
 namespace Majik.Core.CardData;
-
-/// <summary>
-/// The live services of one game: the single bundle both the card-build path
-/// (<see cref="CardBuildContext"/>) and the cast path
-/// (<see cref="SpellTemplates.SpellBindContext.For"/>) are made from, so a
-/// card built for a game and a spell cast in it see the same services.
-/// <c>GameFacade</c> builds one per game once its subsystems exist;
-/// <c>SandboxGame</c> builds its own the same way.
-/// </summary>
-public sealed record GameServices(
-    ContinuousEffectsService Effects,
-    ReplacementBus Replacements,
-    TriggerManager Triggers,
-    IEventBus EventBus,
-    ZoneService Zones,
-    Majik.Core.Stack.Stack Stack,
-    Func<IReadOnlyList<Player>> Players)
-{
-    /// <summary>The game's attack restrictions ("can't attack you unless its
-    /// controller pays …", CR 508.1d, 508.1g): what combat reads, and what the
-    /// game installs as the ambient registry while it runs.</summary>
-    public Majik.Core.Combat.AttackRestrictionRegistry AttackRestrictions { get; init; } = new();
-
-    /// <summary>
-    /// A self-contained set of fresh services for building a card outside a
-    /// running game (the bot's determinization sampler). Nothing registered
-    /// on them reaches a live game.
-    /// </summary>
-    public static GameServices Scratch(Func<IReadOnlyList<Player>>? players = null)
-    {
-        var bus = new EventBus();
-        var replacements = new ReplacementBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var zones = new ZoneService(bus, replacements);
-        stack.ZoneService = zones;
-        var list = players ?? (() => Array.Empty<Player>());
-        var effects = new ContinuousEffectsService(bus) { PlayersProvider = () => list() };
-        return new GameServices(effects, replacements, new TriggerManager(stack, bus), bus, zones, stack, list);
-    }
-}
 
 /// <summary>
 /// What a factory receives when a live game builds its card: the owner, the
@@ -99,7 +58,118 @@ public sealed record CardBuildContext(Player Owner, CardEntity? Entity, GameServ
         ((Majik.Core.Cards.Card)card).AddBattlefieldRegistration(register);
     }
 
+    /// <summary>
+    /// The continuous effect of a static ability of <paramref name="card"/>
+    /// (CR 611.3a): made as the card enters the battlefield, with its timestamp
+    /// then (CR 613.7d), and gone as it leaves.
+    /// </summary>
+    public void ContinuousEffectWhileOnBattlefield(Majik.Core.Cards.ICard card, Func<ContinuousEffect> build)
+    {
+        ArgumentNullException.ThrowIfNull(build);
+        var effects = Services.Effects;
+        WhileOnBattlefield(card, () =>
+        {
+            var effect = build();
+            effects.Register(effect);
+            return () => effects.Unregister(effect);
+        });
+    }
+
+    /// <summary>
+    /// A fact about the turn that a card's text asks for ("if you attacked this
+    /// turn"): cleared as every turn starts, whoever's it is (CR 500.1).
+    /// </summary>
+    public TurnFlag FlagForThisTurn()
+    {
+        var flag = new TurnFlag();
+        Services.EventBus.Subscribe<Majik.Core.Events.TurnStartedEvent>(_ => flag.Clear());
+        return flag;
+    }
+
+    /// <summary>
+    /// <see cref="FlagForThisTurn()"/> about the object itself ("activate only
+    /// once each turn", "the first time … each turn"): cleared too as
+    /// <paramref name="card"/> changes zones, where it becomes a new object
+    /// (CR 400.7).
+    /// </summary>
+    public TurnFlag FlagForThisTurn(Majik.Core.Cards.ICard card)
+    {
+        ArgumentNullException.ThrowIfNull(card);
+        var flag = FlagForThisTurn();
+        ((Majik.Core.Cards.Card)card).ZoneChanged += (_, _) => flag.Clear();
+        return flag;
+    }
+
+    /// <summary>
+    /// #4441 — <see cref="WhileOnBattlefield"/> for a casting restriction
+    /// (CR 601.3). The registration is also carried into a simulated copy of the
+    /// game (the bot's search), so there too the restriction lifts as the source
+    /// leaves the battlefield and is made as one enters. Every static
+    /// restriction on casting goes through here (guard:
+    /// CastingRestrictionWiringGuardTests).
+    /// </summary>
+    public void RestrictCastingWhileOnBattlefield(Majik.Core.Cards.ICard card, Func<Action> register)
+    {
+        ArgumentNullException.ThrowIfNull(card);
+        ((Majik.Core.Cards.Card)card).AddBattlefieldRegistration(register, restrictsCasting: true);
+    }
+
+    /// <summary>
+    /// #4006 — a factory whose replacement effects come from a static ability
+    /// of the permanent (CR 611.3a, 614: Doubling Season, Worship, Containment
+    /// Priest) builds its card with <paramref name="build"/>, which registers
+    /// them on the bus it is handed; they are held on the game's bus only while
+    /// the card is on the battlefield (<see cref="WhileOnBattlefield"/>), never
+    /// from the library, hand or graveyard. The effects read the card's state
+    /// when they apply (its zone, its controller), so the same objects are
+    /// registered each time it enters.
+    /// </summary>
+    public TCard ReplacementsWhileOnBattlefield<TCard>(Func<ReplacementBus, TCard> build)
+        where TCard : Majik.Core.Cards.ICard
+    {
+        ArgumentNullException.ThrowIfNull(build);
+        var made = new ReplacementBus();
+        var card = build(made);
+        var effects = made.All;
+        if (effects.Count == 0) return card;
+        var game = Services.Replacements;
+        WhileOnBattlefield(card, () =>
+        {
+            foreach (var e in effects) game.RegisterAny(e);
+            return () =>
+            {
+                foreach (var e in effects) game.UnregisterAny(e);
+            };
+        });
+        return card;
+    }
+
+    /// <summary>
+    /// #4006 — a factory whose replacement effects apply outside the
+    /// battlefield builds its card with <paramref name="build"/> against the
+    /// game's bus, registered for the game (the lifetime rule's "when the card
+    /// is built"): how the card itself enters (CR 614.1c-d, 614.12: enters
+    /// tapped, with counters, as a copy), what it does from its own zone
+    /// (dredge from the graveyard, CR 702.52a) and game rules a card only
+    /// introduces (finality counters, CR 122.1m), which outlast the card.
+    /// </summary>
+    public TCard ReplacementsForTheGame<TCard>(Func<ReplacementBus, TCard> build)
+        where TCard : Majik.Core.Cards.ICard
+    {
+        ArgumentNullException.ThrowIfNull(build);
+        return build(Services.Replacements);
+    }
+
     /// <summary>The permanent's current controller (CR 108.4), else its owner.</summary>
     public static Player ControllerOf(Majik.Core.Cards.ICard card) =>
         card.Controller ?? card.Owner ?? throw new InvalidOperationException($"{card.Name} has no owner.");
+}
+
+/// <summary>Something that has or has not happened this turn
+/// (<see cref="CardBuildContext.FlagForThisTurn()"/>).</summary>
+public sealed class TurnFlag
+{
+    public bool IsSet { get; private set; }
+    public void Set() => IsSet = true;
+    internal void Clear() => IsSet = false;
 }

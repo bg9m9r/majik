@@ -31,7 +31,7 @@ namespace Majik.Core.Costs;
 ///   pay {5}?") shares a queue with <see cref="DiscardACardCost"/>'s
 ///   deferred discard-target prompt.
 /// </summary>
-public sealed class DiscardACardOrPayManaAdditionalCost : IAddsManaToTotalCost, IChooseCardToDiscardCost
+public sealed class DiscardACardOrPayManaAdditionalCost : IAddsManaToTotalCost, IChooseCardToDiscardCost, IChooseCostOption
 {
     public static readonly ManaCost ManaAmount = ManaCost.Parse("{5}");
 
@@ -47,7 +47,7 @@ public sealed class DiscardACardOrPayManaAdditionalCost : IAddsManaToTotalCost, 
     /// <summary>The cards the discard may use: the hand. (Which half is paid
     /// is not yet the player's choice: #4015.)</summary>
     public IReadOnlyList<ICard> EligibleDiscards(Player player) =>
-        player == null ? Array.Empty<ICard>() : player.Zones.Hand.GetCards().ToList();
+        player == null || ChosenOption == 1 ? Array.Empty<ICard>() : player.Zones.Hand.GetCards().ToList();
 
     public bool CanPay(Player caster) => CanPayToCast(caster, null);
 
@@ -60,11 +60,12 @@ public sealed class DiscardACardOrPayManaAdditionalCost : IAddsManaToTotalCost, 
     public bool Pay(Player caster)
     {
         if (caster == null) return false;
-        if (ChosenDiscard.DiscardChosen(this, caster) is { } discarded)
+        if (ChosenOption != 1 && ChosenDiscard.DiscardChosen(this, caster) is { } discarded)
         {
             Discarded = discarded;
             return true;
         }
+        if (ChosenOption == 0) return false; // the discard was chosen and cannot be paid
 
         // CR 601.2f — the mana joined the total cost (ManaAddedToTotal) and
         // is paid with it, from lands as well as the pool.
@@ -73,11 +74,33 @@ public sealed class DiscardACardOrPayManaAdditionalCost : IAddsManaToTotalCost, 
     }
 
     public ManaCost? ManaAddedToTotal(Player caster, ICard? spell) =>
-        caster != null && !AdditionalCostHand.Without(caster, spell).Any() ? ManaAmount : null;
+        caster == null ? null
+        : ChosenOption switch
+        {
+            1 => ManaAmount,
+            0 => null,
+            _ => !AdditionalCostHand.Without(caster, spell).Any() ? ManaAmount : null,
+        };
 
     void ICost.Pay(Player player)
     {
         if (!Pay(player))
             throw new Majik.Core.Domain.Exceptions.InvalidPlayerActionException($"Cannot pay {Description}.");
     }
+
+    /// <summary>CR 601.2b — the two options, in printed order; the player
+    /// chooses which is paid, then (for the discard) which card. A chosen mana
+    /// option joins the total cost (CR 601.2f).</summary>
+    public IReadOnlyList<CostOption> CostOptions { get; } =
+        new[] { new CostOption(0, "discard a card"), new CostOption(1, $"pay {ManaAmount.ToBraceString()}", IsMana: true) };
+
+    /// <inheritdoc/>
+    public int? ChosenOption { get; private set; }
+
+    /// <inheritdoc/>
+    public void ChooseOption(int? index) => ChosenOption = index;
+
+    /// <inheritdoc/>
+    public bool CanPayOption(Player caster, ICard? spell, int index) =>
+        caster != null && (index != 0 || AdditionalCostHand.Without(caster, spell).Any());
 }

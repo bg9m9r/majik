@@ -107,7 +107,7 @@ public static class TerminusFactory
                 foreach (var pl in allPlayers)
                 {
                     var creatures = pl.Zones.Battlefield.GetCards()
-                        .OfType<Creature>()
+                        .Creatures()
                         .ToList();
 
                     foreach (var c in creatures)
@@ -122,7 +122,6 @@ public static class TerminusFactory
                         // the bottom (index 0 == top by draw convention).
                         var owner = c.Owner ?? pl;
                         owner.Zones.Library.AddCard(c);
-                        c.SetZone(ZoneType.Library);
                     }
                 }
             }),

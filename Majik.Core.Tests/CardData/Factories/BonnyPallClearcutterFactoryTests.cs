@@ -99,7 +99,7 @@ public class BonnyPallClearcutterFactoryTests
             forest.SetZone(ZoneType.Battlefield);
         }
 
-        var beau = BonnyPallClearcutterFactory.CreateBeauToken(_alice, zoneService: null, effects);
+        var beau = BonnyPallClearcutterFactory.CreateBeauToken(_alice, zoneService: null).InGame(effects);
 
         beau.Name.Should().Be("Beau");
         beau.IsToken.Should().BeTrue();
@@ -131,8 +131,7 @@ public class BonnyPallClearcutterFactoryTests
         var triggers = new TriggerManager(stack, bus);
         var effects = new ContinuousEffectsService(bus);
 
-        var card = BonnyPallClearcutterFactory.Create(
-            _alice, effects, zoneService: null, triggers: triggers);
+        var card = BonnyPallClearcutterFactory.Create(_alice, triggers: triggers);
         _alice.Zones.Battlefield.AddCard(card);
         card.SetZone(ZoneType.Battlefield);
 
@@ -157,8 +156,7 @@ public class BonnyPallClearcutterFactoryTests
         var combat = new CombatManager(bus);
         var effects = new ContinuousEffectsService(bus);
 
-        var card = BonnyPallClearcutterFactory.Create(
-            _alice, effects, zoneService: null, triggers: triggers);
+        var card = BonnyPallClearcutterFactory.Create(_alice, triggers: triggers);
         _alice.Zones.Battlefield.AddCard(card);
         card.SetZone(ZoneType.Battlefield);
         card.ClearSummoningSickness();
@@ -203,8 +201,7 @@ public class BonnyPallClearcutterFactoryTests
         var combat = new CombatManager(bus);
         var effects = new ContinuousEffectsService(bus);
 
-        var card = BonnyPallClearcutterFactory.Create(
-            _alice, effects, zoneService: null, triggers: triggers);
+        var card = BonnyPallClearcutterFactory.Create(_alice, triggers: triggers);
         _alice.Zones.Battlefield.AddCard(card);
         card.SetZone(ZoneType.Battlefield);
         card.ClearSummoningSickness();
@@ -243,8 +240,7 @@ public class BonnyPallClearcutterFactoryTests
         var combat = new CombatManager(bus);
         var effects = new ContinuousEffectsService(bus);
 
-        var card = BonnyPallClearcutterFactory.Create(
-            _alice, effects, zoneService: null, triggers: triggers);
+        var card = BonnyPallClearcutterFactory.Create(_alice, triggers: triggers);
         _alice.Zones.Battlefield.AddCard(card);
         card.SetZone(ZoneType.Battlefield);
 

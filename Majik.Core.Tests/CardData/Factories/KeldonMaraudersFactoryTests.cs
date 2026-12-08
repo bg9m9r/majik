@@ -7,6 +7,7 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Counters;
 using Majik.Core.Players;
 using Majik.Core.Zones;
+using Majik.Core.Tests.Helpers;
 using Xunit;
 using Creature = Majik.Core.Cards.Creature;
 
@@ -82,18 +83,19 @@ public class KeldonMaraudersFactoryTests
     [Fact]
     public void KeldonMarauders_EntersWithTwoTimeCounters()
     {
-        var km = KeldonMaraudersFactory.Create(_alice);
+        KeldonMaraudersFactory.Create(_alice).Counters.Count(CounterType.Time).Should().Be(0,
+            "#4050: counters arrive as it enters, not on the card in a hand or library");
+
+        var km = EntersWithCountersHarness.Enter(KeldonMaraudersFactory.Create(_alice));
 
         km.Counters.Count(CounterType.Time).Should().Be(2,
-            "Vanishing 2 — enters with two time counters (CR 702.63b)");
+            "Vanishing 2 — enters with two time counters (CR 702.63a, 614.1c)");
     }
 
     [Fact]
     public void UpkeepTick_RemovesOneTimeCounter_NoSacrificeWhileCountersRemain()
     {
-        var km = KeldonMaraudersFactory.Create(_alice);
-        _alice.Zones.Battlefield.AddCard(km);
-        km.SetZone(ZoneType.Battlefield);
+        var km = EntersWithCountersHarness.Enter(KeldonMaraudersFactory.Create(_alice));
 
         KeldonMaraudersFactory.PerformUpkeepTick(km, _alice, zones: null);
 
@@ -107,9 +109,7 @@ public class KeldonMaraudersFactoryTests
     [Fact]
     public void UpkeepTick_RemovingLastCounter_SacrificesCreature()
     {
-        var km = KeldonMaraudersFactory.Create(_alice);
-        _alice.Zones.Battlefield.AddCard(km);
-        km.SetZone(ZoneType.Battlefield);
+        var km = EntersWithCountersHarness.Enter(KeldonMaraudersFactory.Create(_alice));
 
         // First tick: 2 → 1, no sacrifice.
         KeldonMaraudersFactory.PerformUpkeepTick(km, _alice, zones: null);
@@ -167,9 +167,7 @@ public class KeldonMaraudersFactoryTests
     [Fact]
     public void EntersTrigger_DealsOneToPlayerTarget()
     {
-        var km = KeldonMaraudersFactory.Create(_alice);
-        _alice.Zones.Battlefield.AddCard(km);
-        km.SetZone(ZoneType.Battlefield);
+        var km = EntersWithCountersHarness.Enter(KeldonMaraudersFactory.Create(_alice));
 
         var trigger = DamageTriggers(km).First();
         trigger.SetChosenTargets(new IReadOnlyList<object>[]
@@ -194,9 +192,7 @@ public class KeldonMaraudersFactoryTests
         _bob.Zones.Battlefield.AddCard(pw);
         pw.SetZone(ZoneType.Battlefield);
 
-        var km = KeldonMaraudersFactory.Create(_alice);
-        _alice.Zones.Battlefield.AddCard(km);
-        km.SetZone(ZoneType.Battlefield);
+        var km = EntersWithCountersHarness.Enter(KeldonMaraudersFactory.Create(_alice));
 
         var trigger = DamageTriggers(km).First();
         trigger.SetChosenTargets(new IReadOnlyList<object>[]
@@ -220,9 +216,7 @@ public class KeldonMaraudersFactoryTests
         _bob.Zones.Battlefield.AddCard(bears);
         bears.SetZone(ZoneType.Battlefield);
 
-        var km = KeldonMaraudersFactory.Create(_alice);
-        _alice.Zones.Battlefield.AddCard(km);
-        km.SetZone(ZoneType.Battlefield);
+        var km = EntersWithCountersHarness.Enter(KeldonMaraudersFactory.Create(_alice));
 
         var trigger = DamageTriggers(km).First();
         trigger.SetChosenTargets(new IReadOnlyList<object>[]
@@ -238,9 +232,7 @@ public class KeldonMaraudersFactoryTests
     [Fact]
     public void DamageTrigger_NoChosenTarget_NoOps()
     {
-        var km = KeldonMaraudersFactory.Create(_alice);
-        _alice.Zones.Battlefield.AddCard(km);
-        km.SetZone(ZoneType.Battlefield);
+        var km = EntersWithCountersHarness.Enter(KeldonMaraudersFactory.Create(_alice));
 
         var trigger = DamageTriggers(km).First();
 

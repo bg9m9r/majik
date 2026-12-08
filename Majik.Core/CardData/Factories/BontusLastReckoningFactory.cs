@@ -117,7 +117,7 @@ public static class BontusLastReckoningFactory
         {
             if (pl == null) continue;
             var creatures = pl.Zones.Battlefield.GetCards()
-                .OfType<Creature>()
+                .Creatures()
                 .ToList();
             foreach (var c in creatures)
             {

@@ -2,7 +2,6 @@ using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.CardData;
 using Majik.Core.CardData.Factories;
-using Majik.Core.CardData.Vehicles;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Effects;
@@ -21,7 +20,7 @@ namespace Majik.Core.Tests.CardData.Factories;
 ///    more: This Vehicle becomes an artifact creature until end of turn.)"
 ///
 /// Covers:
-///   - Identity (Artifact + Creature shell, Vehicle subtype, 5/5, {3},
+///   - Identity (Artifact, not a creature, Vehicle subtype, 5/5, {3},
 ///     owner/controller, non-legendary).
 ///   - NamedCardFactory dispatches via the [CardName] generator.
 ///   - Five free coloured mana abilities — the JSON encoding of
@@ -29,8 +28,7 @@ namespace Majik.Core.Tests.CardData.Factories;
 ///     Star / Springleaf Drum; one ManaAbility per WUBRG, each free
 ///     (no {1} cost, unlike Prismatic Lens).
 ///   - Each coloured ability adds exactly its colour and taps the caravan.
-///   - Crew 3 (CR 702.122) promotes the vehicle to a 5/5 creature via
-///     VehicleCrewEffect.
+/// - Crew is proven in real games (CrewInAGameTests).
 /// </summary>
 [Trait("Color", "C")]
 public class CultivatorsCaravanFactoryTests
@@ -44,18 +42,16 @@ public class CultivatorsCaravanFactoryTests
     [Fact]
     public void CultivatorsCaravan_Identity()
     {
-        var c = (Creature)NamedCardFactory.Create("Cultivator's Caravan", _alice);
+        var c = (Artifact)NamedCardFactory.Create("Cultivator's Caravan", _alice);
 
         c.Name.Should().Be("Cultivator's Caravan");
         c.HasType(CardType.Artifact).Should().BeTrue(
             "Cultivator's Caravan is an Artifact (Vehicle)");
-        c.HasType(CardType.Creature).Should().BeTrue(
-            "v1 vehicle shell is a Creature so CrewAction flows P/T through " +
-            "VehicleCrewEffect");
+        c.HasType(CardType.Creature).Should().BeFalse(
+            "CR 301.7: a Vehicle is not a creature until it is crewed");
         c.HasSubtype(CardSubtype.Vehicle).Should().BeTrue();
         c.HasSupertype(CardSupertype.Legendary).Should().BeFalse();
-        c.BasePower.Should().Be(5);
-        c.BaseToughness.Should().Be(5);
+        c.PrintedPowerToughness.Should().Be((5, 5));
         c.ManaCost.Should().Be("{3}");
         c.Owner.Should().BeSameAs(_alice);
         c.Controller.Should().BeSameAs(_alice);
@@ -67,7 +63,7 @@ public class CultivatorsCaravanFactoryTests
     [Fact]
     public void CultivatorsCaravan_HasFiveColoredManaAbilities()
     {
-        var c = (Creature)NamedCardFactory.Create("Cultivator's Caravan", _alice);
+        var c = (Artifact)NamedCardFactory.Create("Cultivator's Caravan", _alice);
 
         var mana = c.Abilities.OfType<ManaAbility>().ToList();
         mana.Should().HaveCount(
@@ -79,7 +75,7 @@ public class CultivatorsCaravanFactoryTests
     [Fact]
     public void CultivatorsCaravan_HasOneAbilityPerColor_ProducingThatColor()
     {
-        var c = (Creature)NamedCardFactory.Create("Cultivator's Caravan", _alice);
+        var c = (Artifact)NamedCardFactory.Create("Cultivator's Caravan", _alice);
         var mana = c.Abilities.OfType<ManaAbility>().ToList();
 
         mana.Count(a => a.ManaGenerated.White == 1).Should().Be(1);
@@ -92,13 +88,9 @@ public class CultivatorsCaravanFactoryTests
     [Fact]
     public void CultivatorsCaravan_ColoredAbilities_AreFree_CanActivateWithEmptyPool()
     {
-        var c = (Creature)NamedCardFactory.Create("Cultivator's Caravan", _alice);
-        // CR 302.6 / 605.3a — the v1 Vehicle shell is a Creature, so its {T}
-        // mana ability is subject to summoning sickness. Clear it to model a
-        // permanent that has been under its controller's control (the normal
-        // case for tapping a mana source). No additional MANA cost gates the
-        // ability (unlike Prismatic Lens's {1}).
-        c.HasSummoningSickness = false;
+        var c = (Artifact)NamedCardFactory.Create("Cultivator's Caravan", _alice);
+        // CR 302.6 — summoning sickness binds creatures only, and an uncrewed
+        // Vehicle is not one.
 
         foreach (var ability in c.Abilities.OfType<ManaAbility>())
         {
@@ -111,10 +103,9 @@ public class CultivatorsCaravanFactoryTests
     [Fact]
     public void CultivatorsCaravan_GreenActivation_AddsGreen_AndTapsSelf()
     {
-        var c = (Creature)NamedCardFactory.Create("Cultivator's Caravan", _alice);
-        // CR 302.6 / 605.3a — clear summoning sickness (Creature shell) so the
-        // {T} mana ability is activatable.
-        c.HasSummoningSickness = false;
+        var c = (Artifact)NamedCardFactory.Create("Cultivator's Caravan", _alice);
+        // CR 302.6 — summoning sickness binds creatures only, and an uncrewed
+        // Vehicle is not one.
         var green = c.Abilities.OfType<ManaAbility>()
             .Single(a => a.ManaGenerated.Green == 1);
         var activator = new ManaAbilityActivator();
@@ -133,69 +124,10 @@ public class CultivatorsCaravanFactoryTests
     [Fact]
     public void CultivatorsCaravan_HasNoActivatedOrTriggeredAbilities()
     {
-        var c = (Creature)NamedCardFactory.Create("Cultivator's Caravan", _alice);
+        var c = (Artifact)NamedCardFactory.Create("Cultivator's Caravan", _alice);
 
         c.Abilities.OfType<ActivatedAbility>().Should().BeEmpty(
             "the only printed activated ability is the mana ability");
         c.Abilities.OfType<TriggeredAbility>().Should().BeEmpty();
-    }
-
-    // -----------------------------------------------------------------------
-    // Crew 3 (CR 702.122) — drives the existing VehicleCrewEffect machinery.
-    // -----------------------------------------------------------------------
-
-    [Fact]
-    public void CultivatorsCaravan_Crew3_PromotesToCreatureUntilEndOfTurn()
-    {
-        var effects = new ContinuousEffectsService();
-        var caravan = (Creature)NamedCardFactory.Create("Cultivator's Caravan", _alice);
-        caravan.ActiveEffects = effects;
-        caravan.HasSummoningSickness = false;
-
-        // One 3-power creature satisfies total power 3.
-        var crew = new Creature("Ox", "2G", 3, 3)
-        {
-            Owner = _alice,
-            Controller = _alice,
-            HasSummoningSickness = false,
-        };
-
-        var result = CrewAction.Crew(
-            caravan,
-            crewCost: 3,
-            vehiclePower: 5,
-            vehicleToughness: 5,
-            new[] { crew },
-            effects);
-
-        result.Success.Should().BeTrue("3 power ≥ crew cost 3");
-        crew.IsTapped.Should().BeTrue("crewmates tap to crew");
-        caravan.Power.Should().Be(5, "VehicleCrewEffect ships base 5 through Layer 7b");
-        caravan.Toughness.Should().Be(5);
-    }
-
-    [Fact]
-    public void CultivatorsCaravan_Crew3_FailsWhenTotalPowerTooLow()
-    {
-        var effects = new ContinuousEffectsService();
-        var caravan = (Creature)NamedCardFactory.Create("Cultivator's Caravan", _alice);
-        caravan.ActiveEffects = effects;
-
-        var weak = new Creature("Mouse", "W", 2, 2)
-        {
-            Owner = _alice,
-            Controller = _alice,
-            HasSummoningSickness = false,
-        };
-
-        var result = CrewAction.Crew(
-            caravan,
-            crewCost: 3,
-            vehiclePower: 5,
-            vehicleToughness: 5,
-            new[] { weak },
-            effects);
-
-        result.Success.Should().BeFalse("2 power < crew cost 3");
     }
 }

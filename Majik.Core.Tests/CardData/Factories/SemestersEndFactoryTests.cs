@@ -112,7 +112,7 @@ public class SemestersEndFactoryTests : IDisposable
 
         bear.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(1,
             "CR 122.1c — a creature returns with an additional +1/+1 counter");
-        pw.Counters.Count(CounterType.Loyalty).Should().Be(1,
+        pw.Counters.Count(CounterType.Loyalty).Should().Be(5,
             "CR 122.1b — a planeswalker returns with an additional loyalty counter");
         pw.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(0);
     }

@@ -41,6 +41,30 @@ public static class PrintedCastCosts
     public static ValueObjects.ManaCost? SpectacleCost(ICard card) =>
         card is Card { PrintedSpectacleCost: { } cost } ? cost : null;
 
+    /// <summary>
+    /// CR 118.9 — the printed "You may [cost] rather than pay this spell's
+    /// mana cost" of <paramref name="card"/>, as a cost for one cast with
+    /// nothing chosen yet, or null when the card prints none. The one read of
+    /// it: the cast options and the bot both offer this.
+    /// </summary>
+    public static PrintedAlternativeCost? Alternative(ICard card) =>
+        card is Card { PrintedAlternativeCost: { } spec } ? PrintedAlternativeCost.For(spec) : null;
+
+    /// <summary>
+    /// CR 702.138a — the escape costs <paramref name="card"/> could be cast
+    /// for from its owner's graveyard: its printed one, and one an effect
+    /// gives it there (Underworld Breach). Each exiles other cards of that
+    /// graveyard, which the player chooses as the spell is cast.
+    /// </summary>
+    public static IEnumerable<(bool Granted, EscapeAlternativeCost Cost)> Escapes(ICard card)
+    {
+        if (card is not Card concrete) yield break;
+        if (concrete.PrintedEscape is { } printed)
+            yield return (false, new EscapeAlternativeCost(printed.ManaCost, printed.ExileCount, card));
+        if (concrete.RuntimeEscapeCost is { } cost && concrete.RuntimeEscapeExileCount is { } count and > 0)
+            yield return (true, new EscapeAlternativeCost(cost, count, card));
+    }
+
     /// <summary>CR 702.62a — the printed suspend the cast options offer from
     /// hand, or null.</summary>
     public static SuspendAlternativeCost? Suspend(ICard card) =>

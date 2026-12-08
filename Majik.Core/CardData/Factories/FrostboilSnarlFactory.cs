@@ -85,6 +85,13 @@ public static class FrostboilSnarlFactory
     /// </summary>
     public static Land Create(Player owner) => Create(owner, replacements: null);
 
+    /// <summary>The real game's build (#4006): how this land enters (CR 614.1c, 614.12) is registered on the game's bus when the card is built; the binders do not read this wording, so before this it entered untapped in a game.</summary>
+    public static Land Create(CardBuildContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        return ctx.ReplacementsForTheGame(bus => Create(ctx.Owner, bus));
+    }
+
     /// <summary>
     /// Construct Frostboil Snarl. When <paramref name="replacements"/> is
     /// supplied the ETB "you may reveal an Island or Mountain; if you don't, it
@@ -93,7 +100,7 @@ public static class FrostboilSnarlFactory
     /// <param name="owner">Card owner / initial controller.</param>
     /// <param name="replacements">When supplied, the reveal-or-tapped ETB
     /// replacement is wired.</param>
-    public static Land Create(Player owner, ReplacementBus? replacements)
+    internal static Land Create(Player owner, ReplacementBus? replacements)
     {
         ArgumentNullException.ThrowIfNull(owner);
 
@@ -113,7 +120,7 @@ public static class FrostboilSnarlFactory
         {
             replacements.Register(new ConditionalEntersTappedReplacement(
                 land,
-                entersUntappedIf: (controller, _) => TryRevealIslandOrMountain(controller)));
+                entersUntappedIfAsync: (controller, _, ctx) => TryRevealIslandOrMountain(controller, ctx)));
         }
 
         return land;
@@ -129,7 +136,7 @@ public static class FrostboilSnarlFactory
     /// <returns><c>true</c> ⇒ land enters untapped (an Island/Mountain was
     /// revealed). <c>false</c> ⇒ enters tapped (no matching card in hand,
     /// declined, or no agent registered).</returns>
-    private static bool TryRevealIslandOrMountain(Player controller)
+    private static async ValueTask<bool> TryRevealIslandOrMountain(Player controller, ResolutionContext ctx)
     {
         // CR 701.16 — nothing to reveal ⇒ the optional can't be taken.
         // Enter tapped without prompting the agent.
@@ -137,7 +144,7 @@ public static class FrostboilSnarlFactory
             .Any(c => c.HasSubtype(CardSubtype.Island) || c.HasSubtype(CardSubtype.Mountain));
         if (!hasMatch) return false;
 
-        var agent = AgentRegistry.Get(controller);
+        var agent = ctx.AgentFor(controller);
         if (agent == null)
         {
             // No agent — default to declining (enter tapped), matching the
@@ -149,11 +156,11 @@ public static class FrostboilSnarlFactory
         {
             // Revealing a card you already hold is pure upside — classify
             // as CardAdvantage so heuristic bots reveal by default.
-            return agent.ChooseOptionalAsync(
+            return await agent.ChooseOptionalAsync(
                 question: "Reveal an Island or Mountain card so this land enters untapped?",
                 intent: BotIntent.CardAdvantage, CardName,
-                ct: default)
-                .GetAwaiter().GetResult();
+                ct: ctx.Ct)
+                .ConfigureAwait(false);
         }
         catch
         {

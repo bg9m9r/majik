@@ -145,12 +145,12 @@ public class StonecoilSerpentFactoryTests
 
         s.SetOwner(_alice);
         s.SetController(_alice);
-        _alice.Zones.Library.AddCard(s);
-        s.SetZone(ZoneType.Library);
+        _alice.Zones.Stack.AddCard(s);
+        s.SetZone(ZoneType.Stack);
         s.SetPendingCastX(4);
 
         var zones = new ZoneService(eventBus: null, replacements: bus);
-        zones.MoveCard(s, ZoneType.Library, ZoneType.Battlefield, _alice);
+        zones.MoveCard(s, ZoneType.Stack, ZoneType.Battlefield, _alice);
 
         s.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(4,
             "Stonecoil Serpent enters WITH X (=4) +1/+1 counters per CR 614.1d → 4/4");
@@ -168,12 +168,12 @@ public class StonecoilSerpentFactoryTests
 
         s.SetOwner(_alice);
         s.SetController(_alice);
-        _alice.Zones.Library.AddCard(s);
-        s.SetZone(ZoneType.Library);
+        _alice.Zones.Stack.AddCard(s);
+        s.SetZone(ZoneType.Stack);
         // No SetPendingCastX → X defaults to 0.
 
         var zones = new ZoneService(eventBus: null, replacements: bus);
-        zones.MoveCard(s, ZoneType.Library, ZoneType.Battlefield, _alice);
+        zones.MoveCard(s, ZoneType.Stack, ZoneType.Battlefield, _alice);
 
         s.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(0,
             "X = 0 → zero counters placed → 0/0 SBA-fodder (CR 704.5f)");

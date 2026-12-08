@@ -195,7 +195,7 @@ public class SmolderingMarshFactoryTests
     [Fact]
     public void SmolderingMarsh_Create_ThrowsOnNullOwner()
     {
-        var act = () => SmolderingMarshFactory.Create(null!);
+        var act = () => SmolderingMarshFactory.Create((Player)null!);
         act.Should().Throw<ArgumentNullException>();
     }
 

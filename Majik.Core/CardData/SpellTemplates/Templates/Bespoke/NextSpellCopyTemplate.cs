@@ -121,10 +121,11 @@ public sealed class NextSpellCopyTemplate : ISpellTemplate
                     return true;
                 });
 
-                var copyEffect = new Effect("copy next spell", () =>
+                // CR 707.10c — "You may choose new targets for the copy."
+                var copyEffect = new Effect("copy next spell", async rc =>
                 {
                     if (capturedSpell is null) return;
-                    SpellCopier.PushCopyOfTopSpell(stack, capturedSpell);
+                    await SpellCopier.PushCopyAsync(rc, stack, capturedSpell).ConfigureAwait(false);
                 });
 
                 var delayed = new DelayedTriggeredAbility(

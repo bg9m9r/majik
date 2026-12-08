@@ -14,6 +14,7 @@ using Majik.Core.StateMachine;
 using Majik.Core.Zones;
 using Xunit;
 using Creature = Majik.Core.Cards.Creature;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Combat;
 
@@ -31,17 +32,12 @@ namespace Majik.Core.Tests.Combat;
 /// </summary>
 public class ToxicCombatTests
 {
-    private readonly EventBus _bus = new();
-    private readonly ZoneService _zones;
-    private readonly StateBasedActions _sba;
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
-
-    public ToxicCombatTests()
-    {
-        _zones = new ZoneService(_bus);
-        _sba = new StateBasedActions(_bus, _zones);
-    }
+    private readonly TestGame _game = new();
+    private Majik.Core.Events.IEventBus _bus => _game.Services.EventBus;
+    private ZoneService _zones => _game.Services.Zones;
+    private StateBasedActions _sba => _game.Services.StateBasedActions;
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     [Fact]
     public async Task Toxic_CombatDamageToPlayer_GivesPoisonAndLifeLoss()
@@ -123,8 +119,7 @@ public class ToxicCombatTests
         // combat, gives the defending player a poison counter on top of the life
         // loss. ("Players dealt combat damage by it also get a poison counter.")
         var mirrex = MirrexFactory.Create(_alice);
-        mirrex.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(mirrex);
+        _game.Place(_alice, mirrex);
 
         var mite = MirrexFactory.CreateMiteToken(mirrex, _alice, zones: null);
 
@@ -138,14 +133,13 @@ public class ToxicCombatTests
 
     private async Task RunCombat(Creature attacker, Creature? blocker)
     {
-        var svc = new ContinuousEffectsService();
+        var svc = _game.Services.Effects;
 
         attacker.ActiveEffects = svc;
         attacker.SetOwner(_alice); attacker.SetController(_alice);
         if (attacker.Zone != ZoneType.Battlefield)
         {
-            attacker.SetZone(ZoneType.Battlefield);
-            _alice.Zones.Battlefield.AddCard(attacker);
+            _game.Place(_alice, attacker);
         }
         attacker.HasSummoningSickness = false;
 
@@ -153,11 +147,10 @@ public class ToxicCombatTests
         {
             blocker.ActiveEffects = svc;
             blocker.SetOwner(_bob); blocker.SetController(_bob);
-            blocker.SetZone(ZoneType.Battlefield);
-            _bob.Zones.Battlefield.AddCard(blocker);
+            _game.Place(_bob, blocker);
         }
 
-        var flow = new CombatFlow(_bus, _sba);
+        var flow = _game.Services.Combat;
         var atkAgent = new ScriptedAgent();
         atkAgent.QueueAttackers(new CombatPlan(new[]
         {
@@ -172,12 +165,11 @@ public class ToxicCombatTests
             }));
 
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice,
-            1, StepStateType.DeclareAttackers, new Majik.Core.Stack.Stack());
+            1, StepStateType.DeclareAttackers, _game.Services.Stack);
 
         await flow.RunCombatAsync(
             _alice, _bob, atkAgent, blkAgent,
             new[] { attacker },
-            blocker == null ? Array.Empty<Creature>() : new[] { blocker },
             ctx);
     }
 

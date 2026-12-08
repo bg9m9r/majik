@@ -11,6 +11,7 @@ using Majik.Core.StateMachine;
 using Majik.Core.Tests.Helpers;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.SpellTemplates;
 
@@ -21,19 +22,14 @@ namespace Majik.Core.Tests.CardData.SpellTemplates;
 /// </summary>
 public class DamageSourceTests
 {
-    private readonly EventBus _bus = new();
-    private readonly Majik.Core.Stack.Stack _stack;
-    private readonly ZoneService _zones;
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private IEventBus _bus => _game.Services.EventBus;
+    private Majik.Core.Stack.Stack _stack => _game.Services.Stack;
+    private ZoneService _zones => _game.Services.Zones;
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
-    public DamageSourceTests()
-    {
-        _stack = new Majik.Core.Stack.Stack(_bus);
-        _zones = new ZoneService(_bus);
-    }
-
-    private GameContext Ctx => new(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
+    private GameContext Ctx => _game.Context(_alice);
 
     [Theory]
     [InlineData("Lava Dart", "{R}")]
@@ -42,15 +38,15 @@ public class DamageSourceTests
     public async Task ASpellsDamage_HasTheSpellsCardAsItsSource(string name, string cost)
     {
         var card = new Instant(name, cost);
-        card.SetOwner(_alice); card.SetController(_alice);
-        _alice.Zones.Hand.AddCard(card); card.SetZone(ZoneType.Hand);
+        _game.Place(_alice, card, ZoneType.Hand);
+        card.SetController(_alice);
         var def = OracleSpellBinder.Bind(new EmbeddedCardRepository().GetByName(name)!, _alice, raw => raw,
             null, _stack, null, null, _bus, _zones)!;
         var dealt = new List<DamageDealtEvent>();
         _bus.Subscribe<DamageDealtEvent>(dealt.Add);
 
         await new SpellCastFlow(_stack, _zones, _bus).CastAsync(_alice, card, def, new TargetsBob(_bob), Ctx);
-        new StackResolver(_bus, _zones).ResolveTop(_stack);
+        _game.Services.Resolver.ResolveTop(_stack);
 
         var e = dealt.Should().ContainSingle().Subject;
         e.SourceCard.Should().BeSameAs(card);

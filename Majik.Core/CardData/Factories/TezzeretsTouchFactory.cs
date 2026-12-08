@@ -145,19 +145,16 @@ public sealed class TezzeretsTouchFactory
         // LTB return — "When enchanted artifact is put into a graveyard,
         // return that card to its owner's hand." (CR 603.6b / 700.4)
         //
-        // Latch the last-known bearer so the return still resolves after the
-        // aura detaches: the artifact dying detaches the aura before/as it
-        // LTBs, so AttachedTo can be null by the time the effect resolves.
+        // Latch the last-known bearer for the resolving effect: the aura is
+        // unattached once the artifact has left (CR 603.10a).
         // -----------------------------------------------------------------
-        Permanent? lastBearer = null;
+        ICard? lastBearer = null;
 
         var ltbCondition = new EventTriggerCondition<CardMovedEvent>((e, _) =>
         {
-            var bearer = card.AttachedTo;
-            if (bearer == null) return false;
-            if (!ReferenceEquals(e.Card, bearer)) return false;
-            if (e.ToZone != ZoneType.Graveyard) return false;
-            lastBearer = bearer; // latch for the resolving effect
+            if (e.FromZone != ZoneType.Battlefield || e.ToZone != ZoneType.Graveyard) return false;
+            if (!e.LeftWithAttached(card)) return false;
+            lastBearer = e.ArrivedCard; // "return that card" (latched for the resolving effect)
             return true;
         });
 
@@ -205,7 +202,7 @@ public sealed class TezzeretsTouchFactory
     /// graveyard). No-op if the bearer is unknown or no longer in a graveyard
     /// (CR 603.10c — the object may have moved before the return resolves).
     /// </summary>
-    private static void ReturnToOwnersHand(Permanent? bearer, ZoneService? zoneService)
+    private static void ReturnToOwnersHand(ICard? bearer, ZoneService? zoneService)
     {
         if (bearer == null) return;
         if (bearer.Zone != ZoneType.Graveyard) return;

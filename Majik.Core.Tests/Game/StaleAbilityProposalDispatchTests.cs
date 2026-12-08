@@ -1,17 +1,11 @@
 using FluentAssertions;
 using Majik.Core.Abilities;
-using Majik.Core.CardData;
 using Majik.Core.Cards;
-using Majik.Core.Combat;
 using Majik.Core.Costs;
-using Majik.Core.Events;
 using Majik.Core.Game;
-using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
-using Majik.Core.Rules;
-using Majik.Core.Services;
-using Majik.Core.Zones;
+using Majik.TestSupport;
 using Xunit;
 
 namespace Majik.Core.Tests.Game;
@@ -36,39 +30,11 @@ namespace Majik.Core.Tests.Game;
 /// </summary>
 public class StaleAbilityProposalDispatchTests
 {
-    private static TurnDriver BuildDriver(
-        Player alice, Player bob,
-        IPlayerAgent aliceAgent, IPlayerAgent bobAgent,
-        out Majik.Core.Stack.Stack stack)
+    /// <summary>A game with minimal libraries, so the draw step works.</summary>
+    private static TestGame NewGame()
     {
-        var bus = new EventBus();
-        stack = new Majik.Core.Stack.Stack(bus);
-        var zones = new ZoneService(bus);
-        var triggers = new TriggerManager(stack, bus);
-        var resolver = new StackResolver(bus, zones);
-        var sba = new StateBasedActions(bus, zones, triggers);
-        var players = new List<Player> { alice, bob };
-        var priority = new PriorityManager(players, stack, bus, triggers);
-
-        // Seed minimal libraries so the draw step works.
-        foreach (var p in players)
-        {
-            for (var i = 0; i < 5; i++)
-            {
-                var c = NamedCardFactory.Create("Mountain", p);
-                p.Zones.Library.AddCard(c);
-                c.SetZone(ZoneType.Library);
-            }
-        }
-
-        return new TurnDriver(
-            players,
-            new Dictionary<Player, IPlayerAgent>
-            { [alice] = aliceAgent, [bob] = bobAgent },
-            stack, zones, triggers, resolver, sba, priority,
-            new CombatFlow(bus, sba),
-            continuousEffects: null,
-            landDropTracker: new LandDropTracker());
+        var library = Enumerable.Repeat("Mountain", 5).ToArray();
+        return new TestGame(alice: new(Deck: library), bob: new(Deck: library));
     }
 
     /// <summary>
@@ -80,12 +46,12 @@ public class StaleAbilityProposalDispatchTests
     [Fact]
     public async Task ActivateProposal_WithEmptyManaPool_IsSwallowed_NotACrash()
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
+        var game = NewGame();
+        var alice = game.Alice;
+        var bob = game.Bob;
 
         var source = new Artifact("Staff of Fire", "") { Owner = alice, Controller = alice };
-        source.SetZone(ZoneType.Battlefield);
-        alice.Zones.Battlefield.AddCard(source);
+        game.Place(alice, source);
 
         var effectRan = false;
         var ability = new ActivatedAbility(
@@ -103,9 +69,11 @@ public class StaleAbilityProposalDispatchTests
             bobAgent.QueuePriority(PriorityAction.Pass);
         }
 
-        var driver = BuildDriver(alice, bob, aliceAgent, bobAgent, out var stack);
+        game.SetAgent(alice, aliceAgent);
+        game.SetAgent(bob, bobAgent);
+        var stack = game.Services.Stack;
 
-        var act = async () => await driver.RunTurnAsync(alice, turnNumber: 2);
+        var act = async () => await game.RunTurnAsync(alice);
 
         await act.Should().NotThrowAsync(
             "an unaffordable (stale) ActivateAbility proposal must be swallowed at " +
@@ -124,12 +92,12 @@ public class StaleAbilityProposalDispatchTests
     [Fact]
     public async Task ActivateProposal_WithFloatingMana_StillActivates()
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
+        var game = NewGame();
+        var alice = game.Alice;
+        var bob = game.Bob;
 
         var source = new Artifact("Staff of Fire", "") { Owner = alice, Controller = alice };
-        source.SetZone(ZoneType.Battlefield);
-        alice.Zones.Battlefield.AddCard(source);
+        game.Place(alice, source);
 
         var effectRan = false;
         var ability = new ActivatedAbility(
@@ -137,7 +105,8 @@ public class StaleAbilityProposalDispatchTests
             costs: new ICost[] { new ManaCostCost("R") },
             effects: new[] { Fx.Inline("1 damage to Bob", () => { effectRan = true; bob.LoseLife(1); }) });
 
-        alice.AddManaToPool(Majik.Core.ValueObjects.ManaCost.Parse("R"));
+        alice.AddManaToPool(Majik.Core.ValueObjects.ManaCost.Parse("R"),
+            lasts: Majik.Core.Mana.ManaDuration.Turn); // survives the step ends before it is spent (CR 500.4)
 
         var aliceAgent = new ScriptedAgent();
         aliceAgent.QueuePriority(new PriorityAction.ActivateAbility(ability, System.Array.Empty<object>()));
@@ -148,9 +117,10 @@ public class StaleAbilityProposalDispatchTests
             bobAgent.QueuePriority(PriorityAction.Pass);
         }
 
-        var driver = BuildDriver(alice, bob, aliceAgent, bobAgent, out _);
+        game.SetAgent(alice, aliceAgent);
+        game.SetAgent(bob, bobAgent);
 
-        await driver.RunTurnAsync(alice, turnNumber: 2);
+        await game.RunTurnAsync(alice);
 
         effectRan.Should().BeTrue("the affordable activation went on the stack and resolved");
         bob.LifeTotal.Should().Be(19);
@@ -166,12 +136,12 @@ public class StaleAbilityProposalDispatchTests
     [Fact]
     public async Task ActivateProposal_WithTooFewTargets_IsAbandoned()
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
+        var game = NewGame();
+        var alice = game.Alice;
+        var bob = game.Bob;
 
         var source = new Artifact("Staff of Fire", "") { Owner = alice, Controller = alice };
-        source.SetZone(ZoneType.Battlefield);
-        alice.Zones.Battlefield.AddCard(source);
+        game.Place(alice, source);
 
         var effectRan = false;
         var ability = new ActivatedAbility(
@@ -179,7 +149,8 @@ public class StaleAbilityProposalDispatchTests
             costs: new ICost[] { new ManaCostCost("R") },
             effects: new[] { Fx.Inline("1 damage to target creature", () => effectRan = true) },
             targetRequests: new[] { new TargetRequest("target creature", 1, 1, System.Array.Empty<object>()) });
-        alice.AddManaToPool(Majik.Core.ValueObjects.ManaCost.Parse("R"));
+        alice.AddManaToPool(Majik.Core.ValueObjects.ManaCost.Parse("R"),
+            lasts: Majik.Core.Mana.ManaDuration.Turn); // survives the step ends before it is spent (CR 500.4)
 
         var aliceAgent = new ScriptedAgent();
         aliceAgent.QueuePriority(new PriorityAction.ActivateAbility(ability, System.Array.Empty<object>()));
@@ -191,8 +162,10 @@ public class StaleAbilityProposalDispatchTests
             bobAgent.QueuePriority(PriorityAction.Pass);
         }
 
-        var driver = BuildDriver(alice, bob, aliceAgent, bobAgent, out var stack);
-        await driver.RunTurnAsync(alice, turnNumber: 2);
+        game.SetAgent(alice, aliceAgent);
+        game.SetAgent(bob, bobAgent);
+        var stack = game.Services.Stack;
+        await game.RunTurnAsync(alice);
 
         effectRan.Should().BeFalse("an activation without its required target is illegal (CR 602.2b)");
         stack.IsEmpty.Should().BeTrue();

@@ -78,7 +78,7 @@ public class HeraldicBannerFactoryTests
     public void HeraldicBanner_SingleArgPath_StashesColorChoiceForOverlayBinder()
     {
         var artifact = HeraldicBannerFactory.Create(_alice);
-        ColorChoiceRegistry.Get(artifact).Should().NotBeNull(
+        ColorChoice.Of(artifact).Should().NotBeNull(
             "the factory stashes the holder for ChooseColorPermanentBinder");
     }
 
@@ -104,7 +104,7 @@ public class HeraldicBannerFactoryTests
     public void HeraldicBanner_ChosenColor_ManaAbilityProducesThatColor(ManaColor chosen, string pip)
     {
         var artifact = HeraldicBannerFactory.Create(_alice);
-        ColorChoiceRegistry.Get(artifact)!.Choose(chosen);
+        ColorChoice.Of(artifact)!.Choose(chosen);
 
         var mana = artifact.Abilities.OfType<ManaAbility>().Single();
         var produced = mana.Activate();
@@ -127,7 +127,7 @@ public class HeraldicBannerFactoryTests
         var redBear = MakeCreature("Bear", _alice, svc, 2, 2, "R");
 
         var banner = HeraldicBannerFactory.Create(_alice, svc);
-        ColorChoiceRegistry.Get(banner)!.Choose(ManaColor.Red);
+        ColorChoice.Of(banner)!.Choose(ManaColor.Red);
         PlaceOnBattlefield(banner, svc, _alice);
 
         redBear.GetPower().Should().Be(3, "+1/+0 to red creatures (the chosen color)");
@@ -141,7 +141,7 @@ public class HeraldicBannerFactoryTests
         var greenBear = MakeCreature("Bear", _alice, svc, 2, 2, "G");
 
         var banner = HeraldicBannerFactory.Create(_alice, svc);
-        ColorChoiceRegistry.Get(banner)!.Choose(ManaColor.Red);
+        ColorChoice.Of(banner)!.Choose(ManaColor.Red);
         PlaceOnBattlefield(banner, svc, _alice);
 
         greenBear.GetPower().Should().Be(2, "green is not the chosen colour (red)");
@@ -155,7 +155,7 @@ public class HeraldicBannerFactoryTests
         var bobRed = MakeCreature("Bob's Goblin", _bob, svc, 1, 1, "R");
 
         var banner = HeraldicBannerFactory.Create(_alice, svc);
-        ColorChoiceRegistry.Get(banner)!.Choose(ManaColor.Red);
+        ColorChoice.Of(banner)!.Choose(ManaColor.Red);
         PlaceOnBattlefield(banner, svc, _alice);
 
         bobRed.GetPower().Should().Be(1,
@@ -170,7 +170,7 @@ public class HeraldicBannerFactoryTests
         var redBear = MakeCreature("Bear", _alice, svc, 2, 2, "R");
 
         var banner = HeraldicBannerFactory.Create(_alice, svc);
-        ColorChoiceRegistry.Get(banner)!.Choose(ManaColor.Red);
+        ColorChoice.Of(banner)!.Choose(ManaColor.Red);
         PlaceOnBattlefield(banner, svc, _alice);
         redBear.GetPower().Should().Be(3);
 

@@ -1,3 +1,4 @@
+using Majik.Core.Combat;
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
@@ -66,14 +67,6 @@ namespace Majik.Core.CardData.Factories;
 ///   should be red while animated; v1 records the intent but doesn't apply
 ///   it to the animated land (the token IS correctly red — TokenFactory
 ///   stamps the colour identity directly).
-/// - <b>"Tapped and attacking" token state</b> — the printed token enters
-///   already tapped and attacking. The engine exposes
-///   <see cref="Majik.Core.Combat.CombatManager.AddTappedAndAttackingToken"/>,
-///   but the per-instance attack trigger resolves through the standard
-///   ability pipeline without a CombatManager handle in the shape-only /
-///   factory path, so v1 ships the Goblin as a normal 1/1 ETB onto the
-///   battlefield (untapped, not in an attacker slot). Same deferral as
-///   <see cref="GeistOfSaintTraftFactory"/> / <see cref="DalkovanEncampmentFactory"/>.
 /// - <b>Combat math through Compute</b>: same gap as the rest of the
 ///   manland cycle — until
 ///   <see cref="ContinuousEffectsService.Compute(Permanent)"/> upgrades to
@@ -205,11 +198,11 @@ public static class DenOfTheBugbearFactory
         // GeistOfSaintTraftFactory.
         // ----------------------------------------------------------------
         var tokenEffect = new Effect(
-            $"{CardName}: create a 1/1 red Goblin token (attack trigger, CR 508.1f)",
-            () =>
+            $"{CardName}: create a tapped and attacking 1/1 red Goblin token",
+            async ctx =>
             {
                 var controller = land.Controller ?? owner;
-                CreateGoblinToken(controller);
+                await EntersAttacking.CreateTokensAsync(ctx, controller, GoblinSpec).ConfigureAwait(false);
             });
 
         var attackTrigger = new TriggeredAbility(
@@ -225,26 +218,14 @@ public static class DenOfTheBugbearFactory
         return land;
     }
 
-    /// <summary>
-    /// CR 111 / CR 111.4 — create one 1/1 red Goblin creature token under
-    /// <paramref name="controller"/>'s control. The printed "tapped and
-    /// attacking" shape is deferred — see factory xmldoc.
-    /// </summary>
-    public static Creature CreateGoblinToken(Player controller)
-    {
-        ArgumentNullException.ThrowIfNull(controller);
-
-        var spec = new TokenFactory.TokenSpec(
-            Name: "Goblin",
-            Power: TokenPower,
-            Toughness: TokenToughness,
-            Subtypes: new[] { CardSubtype.Goblin },
-            Keywords: null,
-            // CR 105 / CR 111.4 — printed "1/1 red Goblin creature token".
-            Colors: new[] { ManaColor.Red });
-
-        return TokenFactory.CreateOnBattlefield(spec, controller);
-    }
+    /// <summary>CR 105 / 111.4 — "1/1 red Goblin creature token".</summary>
+    private static TokenFactory.TokenSpec GoblinSpec => new(
+        Name: "Goblin",
+        Power: TokenPower,
+        Toughness: TokenToughness,
+        Subtypes: new[] { CardSubtype.Goblin },
+        Keywords: null,
+        Colors: new[] { ManaColor.Red });
 
     /// <summary>
     /// CR 614 helper — count lands the controller controls excluding the

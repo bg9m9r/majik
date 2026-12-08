@@ -7,11 +7,10 @@ namespace Majik.Core.CardData;
 /// CR 614.12 — binder-chain wiring for the "as this land enters, choose a
 /// color" ETB choice. Runs after <see cref="OracleManaBinder"/> has bound a
 /// chosen-colour land's dynamic mana abilities (Sunken Citadel, Temple of the
-/// Dragon Queen) and stashed its shared <see cref="ColorChoice"/> holder; when
-/// such a holder exists, registers a <see cref="ChooseColorReplacement"/> on the
+/// Dragon Queen) and declared its <see cref="ColorChoice"/>; when it has one,
+/// registers a <see cref="ChooseColorReplacement"/> on the
 /// <see cref="ReplacementBus"/> so the controller's agent is prompted to pick a
-/// colour as the land enters, and that pick is stamped onto the holder the mana
-/// abilities read.
+/// colour as the land enters, and that pick is what the mana abilities read.
 ///
 /// <para>
 /// Lands are never routed through their <c>[CardName]</c> factory in prod
@@ -25,9 +24,13 @@ namespace Majik.Core.CardData;
 /// </summary>
 public static class ChooseColorLandBinder
 {
+    /// <summary>Whether the choice of <paramref name="card"/> is this binder's
+    /// to register: a land card's.</summary>
+    internal static bool Covers(ICard card) => card is Land;
+
     /// <summary>
     /// Register the ETB choose-color replacement when <paramref name="card"/> is
-    /// a chosen-colour land (i.e. <see cref="OracleManaBinder"/> created a
+    /// a chosen-colour land (i.e. <see cref="OracleManaBinder"/> declared a
     /// <see cref="ColorChoice"/> for it). Returns <see langword="true"/> when a
     /// replacement was registered, <see langword="false"/> otherwise.
     /// </summary>
@@ -36,8 +39,8 @@ public static class ChooseColorLandBinder
         ArgumentNullException.ThrowIfNull(card);
         ArgumentNullException.ThrowIfNull(replacements);
 
-        if (card is not Land land) return false;
-        var choice = OracleManaBinder.GetColorChoice(land);
+        if (!Covers(card)) return false;
+        var choice = ColorChoice.Of(card);
         if (choice is null) return false;
 
         replacements.Register(new ChooseColorReplacement(card, choice));

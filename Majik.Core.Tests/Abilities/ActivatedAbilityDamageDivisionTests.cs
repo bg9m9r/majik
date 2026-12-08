@@ -7,9 +7,9 @@ using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Services;
-using Majik.Core.StateMachine;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Abilities;
 
@@ -29,18 +29,13 @@ namespace Majik.Core.Tests.Abilities;
 /// </summary>
 public class ActivatedAbilityDamageDivisionTests
 {
-    private readonly EventBus _bus = new();
-    private readonly Majik.Core.Stack.Stack _stack;
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private IEventBus _bus => _game.Services.EventBus;
+    private Majik.Core.Stack.Stack _stack => _game.Services.Stack;
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
-    public ActivatedAbilityDamageDivisionTests()
-    {
-        _stack = new Majik.Core.Stack.Stack(_bus);
-    }
-
-    private GameContext Ctx() =>
-        new(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
+    private GameContext Ctx() => _game.Context();
 
     private ActivatedAbility BuildDividedDamageAbility(Creature source, int total)
     {
@@ -102,8 +97,7 @@ public class ActivatedAbilityDamageDivisionTests
     [Fact]
     public async Task AbilityActivator_MirrorsChosenDivision_OntoStackObject()
     {
-        var source = new Creature("Titan", "4RR", 6, 6)
-            { Owner = _alice, Controller = _alice, Zone = ZoneType.Battlefield };
+        var source = _game.Place(_alice, new Creature("Titan", "4RR", 6, 6));
         var ability = BuildDividedDamageAbility(source, 3);
 
         // Record the announced split on the SOURCE ability (as the dispatcher does
@@ -138,8 +132,7 @@ public class ActivatedAbilityDamageDivisionTests
         // No SetChosenDamageDivision (the no-agent dispatcher path / single
         // target). Fx.DealDividedDamageAny degenerates to the even split:
         // 3 among two targets → 2/1 (remainder front-loaded).
-        var source = new Creature("Titan", "4RR", 6, 6)
-            { Owner = _alice, Controller = _alice, Zone = ZoneType.Battlefield };
+        var source = _game.Place(_alice, new Creature("Titan", "4RR", 6, 6));
         var ability = BuildDividedDamageAbility(source, 3);
         ability.SetChosenTargets(new IReadOnlyList<object>[] { new object[] { _alice, _bob } });
 
@@ -157,8 +150,7 @@ public class ActivatedAbilityDamageDivisionTests
         // Exercise the shared dispatch-prompt helper (DamageDivisionDefaults.PromptAsync)
         // the activated/loyalty dispatchers call: it prompts the agent and
         // produces the per-target allocations the resolution deals verbatim.
-        var source = new Creature("Titan", "4RR", 6, 6)
-            { Owner = _alice, Controller = _alice, Zone = ZoneType.Battlefield };
+        var source = _game.Place(_alice, new Creature("Titan", "4RR", 6, 6));
         var ability = BuildDividedDamageAbility(source, 3);
 
         var agent = new ScriptedAgent();

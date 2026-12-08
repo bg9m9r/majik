@@ -302,9 +302,10 @@ public static class CostReduction
     /// <summary>
     /// CR 107.3a / 601.2f — the largest X, from <paramref name="upTo"/> down
     /// to 0, whose TOTAL cost (<see cref="TotalCost"/> with that X: every tax,
-    /// reduction and minimum applied) <paramref name="canPay"/> accepts; null
-    /// when not even X = 0 can be paid. The one way a player who chooses X by
-    /// rule (the bot) sizes it, so the X chosen is never reversed at payment.
+    /// reduction and minimum applied) <paramref name="canPay"/> accepts, among
+    /// the X the spell may be announced with (<see cref="IsXAllowed"/>); null
+    /// when none is. The one way a player who chooses X by rule (the bot) sizes
+    /// it, so the X chosen is never reversed.
     /// </summary>
     public static int? LargestAffordableX(
         ICard card,
@@ -317,7 +318,60 @@ public static class CostReduction
     {
         ArgumentNullException.ThrowIfNull(canPay);
         for (var x = Math.Max(0, upTo); x >= 0; x--)
-            if (canPay(TotalCost(card, caster, allPlayers, alternative, additional, xValue: x))) return x;
+            if (IsXAllowed(card, caster, x, alternative)
+                && canPay(TotalCost(card, caster, allPlayers, alternative, additional, xValue: x))) return x;
+        return null;
+    }
+
+    /// <summary>
+    /// CR 601.2e — whether no "can't cast" effect forbids the spell once
+    /// <paramref name="x"/> is announced for it: a mana-value restriction (Void
+    /// Winnower, Sanctum Prelate) reads the X. The test the cast itself applies.
+    /// True for a card with no {X} in its cost: an X asked of it is not part of
+    /// casting it.
+    /// </summary>
+    public static bool IsXAllowed(ICard card, Player caster, int x, IAlternativeCost? alternative = null)
+    {
+        ArgumentNullException.ThrowIfNull(card);
+        ArgumentNullException.ThrowIfNull(caster);
+        return !ManaCost.Parse(card.ManaCost ?? "").HasX
+            || Majik.Core.Rules.ActionValidator.WhyCantCast(card, caster, CastFaces.For(card, alternative), x) is null;
+    }
+
+    /// <summary>
+    /// #4437 — CR 601.3a: the smallest X the cast may be announced with, or null
+    /// when no X passes and it can't be begun. A "can't cast" effect does not
+    /// stop a proposal that a choice made in it could satisfy: here X
+    /// (CR 601.2b), part of the mana value on the stack (CR 202.3e). The card is
+    /// read as it reads now, which is the spell being cast. Each X is asked of
+    /// the same gate the cast applies once it is announced (CR 601.2e).
+    /// </summary>
+    internal static int? LeastAllowedX(ICard card, Player caster, IAlternativeCost? alternative = null)
+    {
+        ArgumentNullException.ThrowIfNull(card);
+        ArgumentNullException.ThrowIfNull(caster);
+        bool Allows(int x) => Majik.Core.Rules.ActionValidator.WhyCantCast(card, caster, face: null, x) is null;
+
+        // CR 107.3b — a cost may declare X itself (a Shoal): no other choice.
+        if (alternative is IAlternativeCostWithX declared) return Allows(declared.X) ? declared.X : null;
+        if (Allows(0)) return 0;
+
+        // Another X changes nothing unless the mana cost has {X} (202.3e) and
+        // the cost being paid lets the caster choose it (107.3a/b). Suspending
+        // asks whether the card could be cast from hand (CR 702.62a).
+        if (card is not Card { ManaCostValue.XSymbols: > 0 } spell
+            || !Majik.Core.Game.SpellX.IsAnnounced(definition: null, TotalCost(
+                spell, caster, allPlayers: null,
+                alternative is SuspendAlternativeCost ? null : alternative, face: spell.CastFace)))
+        {
+            return null;
+        }
+
+        // Two past the highest value any effect names, only parity still varies
+        // with X, so no larger X can be the first allowed one.
+        var highest = Majik.Core.Rules.CastingRestrictions.HighestRestrictedManaValue + 2;
+        for (var x = 1; x <= highest; x++)
+            if (Allows(x)) return x;
         return null;
     }
 
@@ -511,14 +565,15 @@ public static class CostReduction
         // Reducer permanent itself doesn't need to exclude — the spell being
         // cast is on the stack, not the battlefield. Folds into the same
         // floor-at-zero bucket as the printed reducers below.
-        foreach (var perm in caster.Zones.Battlefield.GetCards())
+        // The caster's floating reductions (a resolved "until your next turn"
+        // effect) join them.
+        foreach (var red in caster.Zones.Battlefield.GetCards()
+            .SelectMany(perm => perm.Abilities.OfType<SpellCostReductionAbility>())
+            .Concat(caster.SpellCostReductions))
         {
-            foreach (var red in perm.Abilities.OfType<SpellCostReductionAbility>())
-            {
-                if (!red.Predicate(card)) continue;
-                var delta = red.Reduction(card, caster);
-                if (delta > 0) totalReduction += delta;
-            }
+            if (!red.Predicate(card)) continue;
+            var delta = red.Reduction(card, caster);
+            if (delta > 0) totalReduction += delta;
         }
 
         var totalIncrease = 0;

@@ -2,9 +2,9 @@ using FluentAssertions;
 using Majik.Core.Cards;
 using Majik.Core.Effects;
 using Majik.Core.Events;
-using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Effects;
 
@@ -17,11 +17,13 @@ namespace Majik.Core.Tests.Effects;
 /// </summary>
 public class ContinuousEffectEventsTests
 {
+    private readonly TestGame _game = new();
+
     [Fact]
     public void Register_publishes_ContinuousEffectAddedEvent()
     {
-        var bus = new RecordingBus();
-        var svc = new ContinuousEffectsService(bus);
+        var bus = new RecordingBus(_game.Services.EventBus);
+        var svc = _game.Services.Effects;
         var effect = NewDummyEffect();
 
         svc.Register(effect);
@@ -34,8 +36,8 @@ public class ContinuousEffectEventsTests
     [Fact]
     public void Unregister_publishes_ContinuousEffectRemovedEvent()
     {
-        var bus = new RecordingBus();
-        var svc = new ContinuousEffectsService(bus);
+        var bus = new RecordingBus(_game.Services.EventBus);
+        var svc = _game.Services.Effects;
         var effect = NewDummyEffect();
         svc.Register(effect);
         bus.Clear();
@@ -49,8 +51,8 @@ public class ContinuousEffectEventsTests
     [Fact]
     public void Unregister_of_unknown_effect_publishes_nothing()
     {
-        var bus = new RecordingBus();
-        var svc = new ContinuousEffectsService(bus);
+        var bus = new RecordingBus(_game.Services.EventBus);
+        var svc = _game.Services.Effects;
         var effect = NewDummyEffect();
 
         // Never registered → nothing was removed → no remove event.
@@ -62,8 +64,8 @@ public class ContinuousEffectEventsTests
     [Fact]
     public void Prune_publishes_one_ContinuousEffectRemovedEvent_per_dropped_effect()
     {
-        var bus = new RecordingBus();
-        var svc = new ContinuousEffectsService(bus);
+        var bus = new RecordingBus(_game.Services.EventBus);
+        var svc = _game.Services.Effects;
         var inactive = NewDummyEffect(active: false);
         var active = NewDummyEffect(active: true);
         svc.Register(inactive);
@@ -80,8 +82,8 @@ public class ContinuousEffectEventsTests
     [Fact]
     public void ExpireEndOfTurn_publishes_one_ContinuousEffectRemovedEvent_per_expiring_effect()
     {
-        var bus = new RecordingBus();
-        var svc = new ContinuousEffectsService(bus);
+        var bus = new RecordingBus(_game.Services.EventBus);
+        var svc = _game.Services.Effects;
         var eot = NewDummyEffect(expiresEot: true);
         var permanentEffect = NewDummyEffect();
         svc.Register(eot);
@@ -108,15 +110,9 @@ public class ContinuousEffectEventsTests
         unregister.Should().NotThrow();
     }
 
-    private static DummyEffect NewDummyEffect(bool active = true, bool expiresEot = false)
+    private DummyEffect NewDummyEffect(bool active = true, bool expiresEot = false)
     {
-        var alice = new Player("Alice");
-        var source = new Creature("Goblin Chieftain", "1RR", 2, 2)
-        {
-            Owner = alice,
-            Controller = alice,
-            Zone = ZoneType.Battlefield,
-        };
+        var source = _game.Place(_game.Alice, new Creature("Goblin Chieftain", "1RR", 2, 2));
         return new DummyEffect(source, active, expiresEot);
     }
 
@@ -144,18 +140,17 @@ public class ContinuousEffectEventsTests
         public override void Apply(CreatureCharacteristics chars) { /* no-op */ }
     }
 
-    /// <summary>Records every published event via SubscribeAll (the production
-    /// publish path), so it captures events published through the IEventBus
-    /// reference regardless of static dispatch.</summary>
-    private sealed class RecordingBus : EventBus
+    /// <summary>Records every event the game's bus publishes, via SubscribeAll
+    /// (the production publish path).</summary>
+    private sealed class RecordingBus
     {
         private readonly List<GameEvent> _published = new();
         public IReadOnlyList<GameEvent> Published => _published;
         public void Clear() => _published.Clear();
 
-        public RecordingBus()
+        public RecordingBus(IEventBus bus)
         {
-            SubscribeAll(_published.Add);
+            bus.SubscribeAll(_published.Add);
         }
     }
 }

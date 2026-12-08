@@ -13,7 +13,7 @@ namespace Majik.Core.Tests.Mana;
 /// phases end" rider (Karn, Legacy Reforged) AND a spend-restriction on
 /// colorless ({C}) mana. These tests exercise the
 /// <see cref="ManaProvenanceSlot.DoesNotEmpty"/> flag + the colorless
-/// provenance-slot recording + the <see cref="Player.EmptyManaPool(bool)"/>
+/// provenance-slot recording + the <see cref="Player.EmptyManaPool(ManaDuration)"/>
 /// step/phase vs end-of-turn split, independent of any specific card.
 /// </summary>
 public class NonEmptyingRestrictedManaTests
@@ -35,7 +35,7 @@ public class NonEmptyingRestrictedManaTests
             ManaCost.Parse("CCC"), // {C}{C}{C} — three colorless units
             provenanceSource: source,
             restriction: ArtifactSpellsOnly,
-            doesNotEmpty: true);
+            lasts: ManaDuration.Turn);
 
         alice.ManaPool.Generic.Should().Be(3, "colorless mana counts toward the Generic bucket");
         alice.ManaPool.Colorless.Should().Be(3, "and is tagged as the colorless type");
@@ -57,9 +57,9 @@ public class NonEmptyingRestrictedManaTests
             ManaCost.Parse("CC"),
             provenanceSource: new object(),
             restriction: ArtifactSpellsOnly,
-            doesNotEmpty: true);
+            lasts: ManaDuration.Turn);
 
-        alice.EmptyManaPool(endOfTurn: false);
+        alice.EmptyManaPool(ManaDuration.Step);
 
         alice.ManaPool.Generic.Should().Be(2, "doesn't-empty mana survives a step boundary");
         alice.ManaPool.Colorless.Should().Be(2, "the colorless tag survives too");
@@ -76,10 +76,10 @@ public class NonEmptyingRestrictedManaTests
             ManaCost.Parse("C"),
             provenanceSource: new object(),
             restriction: ArtifactSpellsOnly,
-            doesNotEmpty: true);
+            lasts: ManaDuration.Turn);
         alice.AddManaToPool(ManaCost.Parse("RR")); // plain, no rider
 
-        alice.EmptyManaPool(endOfTurn: false);
+        alice.EmptyManaPool(ManaDuration.Step);
 
         alice.ManaPool.Red.Should().Be(0, "plain red empties at a step boundary");
         alice.ManaPool.Generic.Should().Be(1, "protected colorless survives");
@@ -97,9 +97,9 @@ public class NonEmptyingRestrictedManaTests
             ManaCost.Parse("2"),
             provenanceSource: new object(),
             restriction: ArtifactSpellsOnly,
-            doesNotEmpty: true);
+            lasts: ManaDuration.Turn);
 
-        alice.EmptyManaPool(); // default endOfTurn: true
+        alice.EmptyManaPool(); // default: the turn ends
 
         alice.ManaPool.IsEmpty.Should().BeTrue("end of turn clears protected mana too");
         alice.ManaProvenance.Should().BeEmpty();
@@ -113,9 +113,36 @@ public class NonEmptyingRestrictedManaTests
         var alice = new Player("Alice", 20);
         alice.AddManaToPool(ManaCost.Parse("RRG"));
 
-        alice.EmptyManaPool(endOfTurn: false);
+        alice.EmptyManaPool(ManaDuration.Step);
 
         alice.ManaPool.IsEmpty.Should().BeTrue();
+        alice.ManaProvenance.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void GenericCost_SpendsManaThatEmptiesBeforeManaThatIsKept()
+    {
+        var alice = new Player("Alice", 20);
+        alice.AddManaToPool(ManaCost.Parse("R"), lasts: ManaDuration.Turn);
+        alice.AddManaToPool(ManaCost.Parse("G"));
+
+        alice.PayMana(ManaCost.Parse("{1}")).Should().BeTrue();
+
+        alice.ManaPool.Red.Should().Be(1, "the kept mana stays; the {G} would have emptied");
+        alice.ManaPool.Green.Should().Be(0);
+    }
+
+    [Fact]
+    public void ColouredCost_StillSpendsKeptManaWhenOnlyItCanPay()
+    {
+        var alice = new Player("Alice", 20);
+        alice.AddManaToPool(ManaCost.Parse("R"), lasts: ManaDuration.Turn);
+        alice.AddManaToPool(ManaCost.Parse("G"));
+
+        alice.PayMana(ManaCost.Parse("R")).Should().BeTrue();
+
+        alice.ManaPool.Red.Should().Be(0);
+        alice.ManaPool.Green.Should().Be(1);
         alice.ManaProvenance.Should().BeEmpty();
     }
 }

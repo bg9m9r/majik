@@ -41,6 +41,7 @@ public sealed class SacrificeAnotherCreatureCost : IChoosePermanentToSacrificeCo
 {
     private readonly Permanent _self;
     private readonly IEventBus? _eventBus;
+    private readonly bool _includesSource;
 
     /// <summary>
     /// Set by the activation dispatch (after prompting the controller via
@@ -63,13 +64,33 @@ public sealed class SacrificeAnotherCreatureCost : IChoosePermanentToSacrificeCo
     /// </summary>
     public Permanent? Sacrificed { get; private set; }
 
+    /// <summary>
+    /// The printed wording (CR 701.21a): false for "Sacrifice <b>another</b>
+    /// creature" (the source is left out), true for "Sacrifice <b>a</b>
+    /// creature" (Viscera Seer, Carrion Feeder, Phyrexian Altar: the source is
+    /// eligible when it is a creature itself). Build "a" costs with
+    /// <see cref="ACreature"/>.
+    /// </summary>
+    public bool IncludesSource => _includesSource;
+
+    /// <summary>
+    /// "Sacrifice a creature" (#4066, #3811): any creature the player controls,
+    /// the ability's own source included when it is a creature. Contrast the
+    /// constructor, which builds "Sacrifice another creature".
+    /// </summary>
+    public static SacrificeAnotherCreatureCost ACreature(Permanent self, IEventBus? eventBus = null) =>
+        new(self, eventBus, includesSource: true);
+
+    private bool IsEligible(Permanent p) =>
+        p.IsEffectivelyCreature() && (_includesSource || !ReferenceEquals(p, _self));
+
     /// <inheritdoc/>
     public IReadOnlyList<Permanent> EligiblePermanents(Player player)
     {
         if (player == null) return Array.Empty<Permanent>();
         return SacrificeChoice.Controlled(player)
             .OfType<Permanent>()
-            .Where(p => p.IsEffectivelyCreature() && !ReferenceEquals(p, _self))
+            .Where(IsEligible)
             .ToList();
     }
 
@@ -88,7 +109,7 @@ public sealed class SacrificeAnotherCreatureCost : IChoosePermanentToSacrificeCo
             throw new ArgumentException(
                 "SacrificeAnotherCreatureCost can only be re-homed onto a Permanent.",
                 nameof(newSource));
-        return new SacrificeAnotherCreatureCost(newPermanent, _eventBus);
+        return new SacrificeAnotherCreatureCost(newPermanent, _eventBus, _includesSource);
     }
 
     /// <param name="self">The ability's source — excluded from the picker.</param>
@@ -96,13 +117,18 @@ public sealed class SacrificeAnotherCreatureCost : IChoosePermanentToSacrificeCo
     /// <see cref="PermanentSacrificedEvent"/> (CR 701.16a) on payment so
     /// aristocrat payoffs fire. Null preserves the legacy posture.</param>
     public SacrificeAnotherCreatureCost(Permanent self, IEventBus? eventBus = null)
+        : this(self, eventBus, includesSource: false)
+    {
+    }
+
+    private SacrificeAnotherCreatureCost(Permanent self, IEventBus? eventBus, bool includesSource)
     {
         _self = self ?? throw new ArgumentNullException(nameof(self));
         _eventBus = eventBus;
+        _includesSource = includesSource;
     }
 
-    public string Description =>
-        $"sacrifice a creature other than {_self.Name}";
+    public string Description => _includesSource ? "sacrifice a creature" : $"sacrifice a creature other than {_self.Name}";
 
     /// <inheritdoc/>
     public bool CanPay(Player player)
@@ -110,7 +136,7 @@ public sealed class SacrificeAnotherCreatureCost : IChoosePermanentToSacrificeCo
         if (player == null) return false;
         return SacrificeChoice.Controlled(player)
             .OfType<Permanent>()
-            .Any(p => p.IsEffectivelyCreature() && !ReferenceEquals(p, _self));
+            .Any(IsEligible);
     }
 
     /// <inheritdoc/>
@@ -122,11 +148,11 @@ public sealed class SacrificeAnotherCreatureCost : IChoosePermanentToSacrificeCo
         // still a creature on the battlefield (a choice from an earlier
         // activation may have left since).
         var pick = Target is { Zone: ZoneType.Battlefield } nominated
-                && nominated.IsEffectivelyCreature() && !ReferenceEquals(nominated, _self)
+                && IsEligible(nominated)
             ? nominated
             : SacrificeChoice.Controlled(player)
                 .OfType<Permanent>()
-                .FirstOrDefault(p => p.IsEffectivelyCreature() && !ReferenceEquals(p, _self));
+                .FirstOrDefault(IsEligible);
 
         if (pick == null)
             throw new InvalidOperationException(

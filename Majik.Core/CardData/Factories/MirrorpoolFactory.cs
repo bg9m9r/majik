@@ -246,12 +246,8 @@ public static class MirrorpoolFactory
                 // CR 707.10 — the copy is controlled by the player who controls
                 // the copy effect (Mirrorpool's controller). CR 707.10a — the
                 // copier may choose new targets for the copy.
-                await SpellCopier.PushCopyOfTopSpellAsync(
-                    stack,
-                    spell,
-                    ctx.Agent,
-                    ctx.Game,
-                    copyController: controller).ConfigureAwait(false);
+                await SpellCopier.PushCopyAsync(
+                    ctx, stack, spell, copyController: controller).ConfigureAwait(false);
             });
 
     /// <summary>
@@ -285,6 +281,8 @@ public static class MirrorpoolFactory
 
         var spec = new TokenFactory.TokenSpec(
             Name: original.Name,
+            DefinedPowerToughness: original.CharacteristicPowerToughness,
+            OwnModifier: original.PowerToughnessModifier,
             Power: original.BasePower,
             Toughness: original.BaseToughness,
             Subtypes: original.Subtypes.ToList(),

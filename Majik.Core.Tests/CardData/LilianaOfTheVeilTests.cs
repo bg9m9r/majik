@@ -129,9 +129,7 @@ public class LilianaOfTheVeilTests
 
         var minus2 = liliana.Abilities.OfType<LoyaltyAbility>()
             .Single(a => a.LoyaltyChange == -2);
-        // -2 reads its opponent off the live ResolutionContext (no chosen
-        // target on this path → ContextOpponents fallback).
-        ActivateWithContext(minus2, _alice, _alice, _bob);
+        ActivateWithContextTargeting(minus2, _alice, new[] { _bob }, _alice, _bob);
 
         liliana.Loyalty.Should().Be(1, "3 - 2 = 1");
 
@@ -145,6 +143,7 @@ public class LilianaOfTheVeilTests
     {
         // Set loyalty up so -6 can legally activate.
         var liliana = LilianaOfTheVeilFactory.Create(_alice);
+        _alice.Zones.Battlefield.AddCard(liliana);
         liliana.AddLoyalty(5); // 3 → 8
 
         var ultimate = liliana.Abilities.OfType<LoyaltyAbility>()
@@ -164,6 +163,7 @@ public class LilianaOfTheVeilTests
         // (CR 606.3). The prod routed build resolves with a live context and
         // does run the discard (see Liliana_Plus1_EachPlayerDiscardsACard).
         var liliana = LilianaOfTheVeilFactory.Create(_alice);
+        _alice.Zones.Battlefield.AddCard(liliana);
 
         // Give Alice a card in hand; the no-context resolve leaves it alone.
         var card = new Card("c", "B") { Owner = _alice };
@@ -310,6 +310,7 @@ public class LilianaOfTheVeilTests
         AgentRegistry.Set(_bob, new PileSplitChooserAgent(pileIndex: 0));
 
         var liliana = (Planeswalker)NamedCardFactory.Create("Liliana of the Veil", _alice);
+        _alice.Zones.Battlefield.AddCard(liliana);
         liliana.AddLoyalty(5); // 3 → 8 so -6 is legal
         _alice.Zones.Battlefield.AddCard(liliana);
         liliana.SetZone(ZoneType.Battlefield);
@@ -348,6 +349,7 @@ public class LilianaOfTheVeilTests
         AgentRegistry.Set(_bob, new PileSplitChooserAgent(pileIndex: 1));
 
         var liliana = (Planeswalker)NamedCardFactory.Create("Liliana of the Veil", _alice);
+        _alice.Zones.Battlefield.AddCard(liliana);
         liliana.AddLoyalty(5);
         _alice.Zones.Battlefield.AddCard(liliana);
         liliana.SetZone(ZoneType.Battlefield);
@@ -379,6 +381,7 @@ public class LilianaOfTheVeilTests
         }
 
         var liliana = (Planeswalker)NamedCardFactory.Create("Liliana of the Veil", _alice);
+        _alice.Zones.Battlefield.AddCard(liliana);
         liliana.AddLoyalty(5);
         _alice.Zones.Battlefield.AddCard(liliana);
         liliana.SetZone(ZoneType.Battlefield);

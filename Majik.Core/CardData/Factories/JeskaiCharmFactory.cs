@@ -228,7 +228,7 @@ public static class JeskaiCharmFactory
             var resolved = resolver(slot[0]);
 
             // CR 608.2b — resolution-time legality re-check.
-            if (resolved is not Creature target) return;
+            if (resolved is not Permanent target || !target.IsEffectivelyCreature()) return;
             if (target.Zone != ZoneType.Battlefield) return;
 
             // CR 109.5 — "its owner's library" (NOT the controller's). The
@@ -239,7 +239,6 @@ public static class JeskaiCharmFactory
             if (owner == null) return;
             owner.Zones.Battlefield.RemoveCard(target);
             owner.Zones.Library.InsertCardAt(0, target);
-            target.SetZone(ZoneType.Library);
         });
 
     // -----------------------------------------------------------------------
@@ -262,7 +261,7 @@ public static class JeskaiCharmFactory
             // including the caster themself — are a no-op.
             switch (resolved)
             {
-                case Planeswalker:
+                case Permanent walker when walker.IsEffectivePlaneswalker():
                     Fx.DealDamageAny(resolved, DamageAmount);
                     break;
                 case Player player when !ReferenceEquals(player, caster):
@@ -288,7 +287,7 @@ public static class JeskaiCharmFactory
             // the caster controls on the battlefield.
             foreach (var creature in caster.Zones.Battlefield
                 .GetCards()
-                .OfType<Creature>()
+                .Creatures()
                 .ToList())
             {
                 continuousEffectsInPlay.Register(new PumpUntilEndOfTurnEffect(creature, 1, 1));

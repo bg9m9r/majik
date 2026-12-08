@@ -51,8 +51,13 @@ public class GraveyardGluttonBackFaceAbilityTests
     {
         var gt = GraveyardTrespasserFactory.Create(_alice);
 
-        gt.Abilities.OfType<TriggeredAbility>().Should().HaveCount(4,
-            "front exile-up-to-one (ETB+attack) + back exile-up-to-two (ETB+attack)");
+        var front = ActiveTriggers(gt);
+        front.Should().HaveCount(2, "front exile-up-to-one (ETB+attack)");
+
+        gt.MdfcState!.Transform();
+
+        ActiveTriggers(gt).Should().HaveCount(2, "back exile-up-to-two (ETB+attack)")
+            .And.NotIntersectWith(front);
     }
 
     [Fact]

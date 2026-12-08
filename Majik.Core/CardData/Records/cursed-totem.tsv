@@ -1,0 +1,4 @@
+card	line	proved by	text
+Cursed Totem	hash	7fc3111447b2ea11	
+Cursed Totem	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2} Artifact
+Cursed Totem	1	EldraziTronSideboardArtifactsInAGameTests.CursedTotem_DoesNotStopANoncreatureArtifactsAbility, EldraziTronSideboardArtifactsInAGameTests.CursedTotem_StopsACreaturesActivatedAbility_OfEitherPlayer, EldraziTronSideboardArtifactsInAGameTests.CursedTotem_StopsACreaturesManaAbility	Activated abilities of creatures can't be activated.

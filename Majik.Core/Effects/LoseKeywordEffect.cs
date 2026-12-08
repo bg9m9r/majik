@@ -59,6 +59,11 @@ public sealed class LoseKeywordEffect : StaticAbilityEffect
     public override bool AppliesTo(Creature creature) =>
         ReferenceEquals(_source.AttachedTo, creature);
 
+    // #4352 — the equipped / enchanted object may be a land animated into a
+    // creature (CR 301.5c, 613.1d).
+    public override bool AppliesTo(Permanent permanent) =>
+        ReferenceEquals(_source.AttachedTo, permanent);
+
     public override void Apply(CreatureCharacteristics chars)
     {
         // Strip the keyword from the working set. The HashSet uses

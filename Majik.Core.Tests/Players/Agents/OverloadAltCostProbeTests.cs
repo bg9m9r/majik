@@ -9,6 +9,7 @@ using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Players.Agents;
 
@@ -19,14 +20,10 @@ namespace Majik.Core.Tests.Players.Agents;
 /// </summary>
 public class OverloadAltCostProbeTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
-    private readonly Majik.Core.Stack.Stack _stack;
-
-    public OverloadAltCostProbeTests()
-    {
-        _stack = new Majik.Core.Stack.Stack(new Majik.Core.Events.EventBus());
-    }
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
+    private Majik.Core.Stack.Stack _stack => _game.Services.Stack;
 
     [Fact]
     public void CandidatesFor_MizziumMortars_InHand_EmitsOverloadCandidate()
@@ -58,8 +55,7 @@ public class OverloadAltCostProbeTests
     {
         // Overload is a cast-from-hand alt cost — yard cards aren't legal.
         var mortars = MizziumMortarsFactory.Create(_alice);
-        mortars.SetZone(ZoneType.Graveyard);
-        _alice.Zones.Graveyard.AddCard(mortars);
+        _game.Place(_alice, mortars, ZoneType.Graveyard);
 
         var probe = new OverloadAltCostProbe();
         var ctx = NewContext(activePlayer: _alice);
@@ -71,8 +67,7 @@ public class OverloadAltCostProbeTests
     public void CandidatesFor_OpponentsCard_EmitsNothing()
     {
         var mortars = MizziumMortarsFactory.Create(_bob);
-        mortars.SetZone(ZoneType.Hand);
-        _bob.Zones.Hand.AddCard(mortars);
+        _game.Place(_bob, mortars, ZoneType.Hand);
 
         var probe = new OverloadAltCostProbe();
         var ctx = NewContext(activePlayer: _alice);
@@ -95,11 +90,10 @@ public class OverloadAltCostProbeTests
 
     // ── Helpers ──────────────────────────────────────────────────────────────
 
-    private static T InHand<T>(Player owner, T card) where T : Card
+    private T InHand<T>(Player owner, T card) where T : Card
     {
         card.SetOwner(owner);
-        card.SetZone(ZoneType.Hand);
-        owner.Zones.Hand.AddCard(card);
+        _game.Place(owner, card, ZoneType.Hand);
         return card;
     }
 

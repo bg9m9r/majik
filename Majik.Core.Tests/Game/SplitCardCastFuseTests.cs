@@ -8,6 +8,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
+using Majik.TestSupport;
 using Xunit;
 
 namespace Majik.Core.Tests.Game;
@@ -29,8 +30,9 @@ namespace Majik.Core.Tests.Game;
 /// </summary>
 public class SplitCardCastFuseTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     // ── ManaCost.Combine — CR 702.102b combined cost ───────────────────────
 
@@ -74,8 +76,7 @@ public class SplitCardCastFuseTests
     public void FuseAlternativeCost_CarriesCombinedCost_AndOnlyFromHand()
     {
         var card = WearTearFactory.Create(_alice);
-        card.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(card);
+        _game.Place(_alice, card, ZoneType.Hand);
 
         var fuse = new FuseAlternativeCost(
             SplitCardCast.FuseCost(
@@ -87,7 +88,7 @@ public class SplitCardCastFuseTests
         fuse.CanCastFor(card, _alice).Should().BeTrue();
 
         // CR 702.102a — Fuse is a from-hand-only cast.
-        card.SetZone(ZoneType.Graveyard);
+        _game.Services.Zones.MoveCard(card, ZoneType.Hand, ZoneType.Graveyard);
         fuse.CanCastFor(card, _alice).Should().BeFalse();
     }
 
@@ -98,13 +99,11 @@ public class SplitCardCastFuseTests
     {
         var artifact = new Artifact("Sol Ring", "{1}")
         { Owner = _bob, Controller = _bob };
-        artifact.SetZone(ZoneType.Battlefield);
-        _bob.Zones.Battlefield.AddCard(artifact);
+        _game.Place(_bob, artifact);
 
         var enchantment = new Enchantment("Sylvan Library", "{1}{G}")
         { Owner = _bob, Controller = _bob };
-        enchantment.SetZone(ZoneType.Battlefield);
-        _bob.Zones.Battlefield.AddCard(enchantment);
+        _game.Place(_bob, enchantment);
 
         var fused = SplitCardCast.BuildFusedDefinition(
             WearTearFactory.BuildWearDefinition(resolver: x => x),
@@ -146,24 +145,19 @@ public class SplitCardCastFuseTests
     [Fact]
     public async Task WearTear_Fused_CastThroughSpellCastFlow_PaysCombinedCost_DestroysBoth()
     {
-        var bus = new Majik.Core.Events.EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var zones = new Majik.Core.Services.ZoneService(bus);
-        var flow = new SpellCastFlow(stack, zones, bus);
+        var stack = _game.Services.Stack;
+        var flow = new SpellCastFlow(stack, _game.Services.Zones, _game.Services.EventBus);
 
         var card = WearTearFactory.Create(_alice);
-        card.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(card);
+        _game.Place(_alice, card, ZoneType.Hand);
 
         var artifact = new Artifact("Sol Ring", "{1}")
         { Owner = _bob, Controller = _bob };
-        artifact.SetZone(ZoneType.Battlefield);
-        _bob.Zones.Battlefield.AddCard(artifact);
+        _game.Place(_bob, artifact);
 
         var enchantment = new Enchantment("Sylvan Library", "{1}{G}")
         { Owner = _bob, Controller = _bob };
-        enchantment.SetZone(ZoneType.Battlefield);
-        _bob.Zones.Battlefield.AddCard(enchantment);
+        _game.Place(_bob, enchantment);
 
         var fusedDef = WearTearFactory.BuildFusedDefinition(resolver: x => x);
         var fuseCost = new FuseAlternativeCost(WearTearFactory.FuseCost());

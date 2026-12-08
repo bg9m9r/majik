@@ -197,7 +197,6 @@ public static class TibaltsTrickeryFactory
         {
             exile.RemoveCard(card);
             library.AddCard(card); // AddCard appends — that's the bottom.
-            card.SetZone(ZoneType.Library);
         }
     }
 

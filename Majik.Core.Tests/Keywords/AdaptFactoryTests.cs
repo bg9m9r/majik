@@ -9,6 +9,7 @@ using Majik.Core.Keywords;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Keywords;
 
@@ -31,7 +32,8 @@ namespace Majik.Core.Tests.Keywords;
 /// </summary>
 public class AdaptFactoryTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     private Creature MakeSimicHybrid()
     {
@@ -40,8 +42,7 @@ public class AdaptFactoryTests
             Owner = _alice,
             Controller = _alice,
         };
-        c.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(c);
+        _game.Place(_alice, c);
         return c;
     }
 
@@ -100,7 +101,7 @@ public class AdaptFactoryTests
     public void Adapt_RoutesThroughCountersService_PublishesCounterAddedEvent()
     {
         var hybrid = MakeSimicHybrid();
-        var bus = new EventBus();
+        var bus = _game.Services.EventBus;
         var fired = new List<CounterAddedEvent>();
         bus.Subscribe<CounterAddedEvent>(e => fired.Add(e));
 
@@ -124,7 +125,7 @@ public class AdaptFactoryTests
         var hybrid = MakeSimicHybrid();
         var ability = AdaptFactory.Build(hybrid, "{1}{B}", 2);
 
-        hybrid.SetZone(ZoneType.Graveyard);
+        _game.Services.Zones.MoveCard(hybrid, ZoneType.Battlefield, ZoneType.Graveyard);
         foreach (var eff in ability.Effects) eff.Execute();
 
         hybrid.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(0);

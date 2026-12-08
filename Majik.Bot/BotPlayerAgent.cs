@@ -5,6 +5,7 @@ using Majik.Core.Cards;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Zones;
 using Majik.Core.ValueObjects;
 
 namespace Majik.Bot;
@@ -207,6 +208,45 @@ public sealed class BotPlayerAgent : IPlayerAgent
         CancellationToken ct = default)
         => WrapAsync(() => _strategy.PickMode(ctx, _self, modes), ct);
 
+    /// <summary>
+    /// CR 601.2c / 700.2 (#3900) - the bot chooses only among the modes the
+    /// engine offers: one whose chosen targets have no legal pick
+    /// (<paramref name="unavailableReasons"/>) is never proposed to the
+    /// strategy, so a modal cast is not reversed for a mode with no target.
+    /// </summary>
+    public Task<int> ChooseModeAmongAsync(
+        GameContext ctx,
+        IReadOnlyList<string> modes,
+        IReadOnlyList<string?> unavailableReasons,
+        IReadOnlyList<BotIntent>? modeIntents = null,
+        CancellationToken ct = default)
+        => WrapAsync(() =>
+        {
+            var offered = BotModeChoice.Choosable(modes.Count, unavailableReasons);
+            if (offered.Count == 0 || offered.Count == modes.Count)
+                return _strategy.PickMode(ctx, _self, modes);
+            var best = _strategy.PickMode(ctx, _self, offered.Select(i => modes[i]).ToList());
+            return offered[Math.Clamp(best, 0, offered.Count - 1)];
+        }, ct);
+
+    /// <summary>The multi-mode twin of <see cref="ChooseModeAmongAsync"/>.</summary>
+    public Task<IReadOnlyList<int>> ChooseModesAmongAsync(
+        GameContext ctx,
+        IReadOnlyList<string> modes,
+        int minModes,
+        int maxModes,
+        IReadOnlyList<string?> unavailableReasons,
+        IReadOnlyList<BotIntent>? modeIntents = null,
+        CancellationToken ct = default)
+        => WrapAsync(() =>
+        {
+            var offered = BotModeChoice.Choosable(modes.Count, unavailableReasons);
+            if (offered.Count == 0 || offered.Count == modes.Count)
+                return BotModeChoice.FromBestMode(_strategy.PickMode(ctx, _self, modes), modes.Count, minModes);
+            var best = _strategy.PickMode(ctx, _self, offered.Select(i => modes[i]).ToList());
+            return BotModeChoice.FromOffered(best, offered, modes.Count, minModes);
+        }, ct);
+
     /// <summary>CR 700.2 — multi-mode pick: see <see cref="BotModeChoice"/>.</summary>
     public Task<IReadOnlyList<int>> ChooseModesAsync(
         GameContext ctx,
@@ -344,12 +384,13 @@ public sealed class BotPlayerAgent : IPlayerAgent
 
     /// <summary>Whether <paramref name="cost"/> can be paid now: the floating
     /// pool, auto-pay (which pays hybrid pips, #3718), or (for a Phyrexian
-    /// cost) named sources.</summary>
-    internal static bool CanPay(Player self, ManaCost cost) =>
-        self.ManaPool.CanPay(cost)
-        || Resolver(self).TryAutoSelectSources(self, cost, out _)
-        || Resolver(self).TrySelectSourcesAllowing(self, cost, MadeToBeSpent, out _)
-        || (cost.PhyrexianPips.Count > 0 && SourcesThatPay(self, cost) is not null);
+    /// cost) named sources. With <paramref name="spend"/>, only mana that cost
+    /// may be paid with counts (CR 106.4: a restricted source's mana, #4259).</summary>
+    internal static bool CanPay(Player self, ManaCost cost, Majik.Core.Mana.ManaSpendContext? spend = null) =>
+        PoolFor(self, spend).CanPay(cost)
+        || Resolver(self).TryAutoSelectSources(self, cost, out _, exclude: null, spend)
+        || Resolver(self).TrySelectSourcesAllowing(self, cost, MadeToBeSpent, out _, exclude: null, spend)
+        || (cost.PhyrexianPips.Count > 0 && SourcesThatPay(self, cost, spend) is not null);
 
     private static Majik.Core.Effects.ContinuousEffectsService? Layers(Player self) =>
         self.Zones.Battlefield.GetCards().OfType<Permanent>()
@@ -381,15 +422,19 @@ public sealed class BotPlayerAgent : IPlayerAgent
         && ability.Source is Permanent source
         && (source.IsToken || source is not Creature);
 
-    // Deferral animated-noncreature-as-combatant (4B) — the eligible lists are
-    // now Permanent-typed; IBotStrategy still keys off Creature, so project to
-    // the real-Creature subset (the heuristic strategy doesn't proactively swing
-    // animated manlands in v1 — the live engine still allows it).
+    // Current types, not the object class: a crewed Vehicle attacks and blocks
+    // like any creature (CR 301.7). The strategies do not yet swing or block with
+    // animated lands (the live engine allows it).
+    private static List<Permanent> Fighters(IReadOnlyList<Permanent> eligible) =>
+        eligible.Where(p => p.IsEffectivelyCreature() && !CurrentTypes.HasType(p, Majik.Core.Cards.Types.CardType.Land)).ToList();
+
     public Task<CombatPlan> DeclareAttackersAsync(GameContext ctx, IReadOnlyList<Permanent> eligibleAttackers, CancellationToken ct = default)
-        => WrapAsync(() => _strategy.PickAttackers(ctx, _self, eligibleAttackers.OfType<Creature>().ToList()), ct);
+        => WrapAsync(() => _strategy.PickAttackers(ctx, _self, Fighters(eligibleAttackers)), ct);
 
     public Task<BlockPlan> DeclareBlockersAsync(GameContext ctx, IReadOnlyList<Permanent> attackers, IReadOnlyList<Permanent> eligibleBlockers, CancellationToken ct = default)
-        => WrapAsync(() => _strategy.PickBlockers(ctx, _self, attackers.OfType<Creature>().ToList(), eligibleBlockers.OfType<Creature>().ToList()), ct);
+        => WrapAsync(() => Majik.Bot.Combat.LegalBlocks.Ensure(
+            _strategy.PickBlockers(ctx, _self, attackers.Creatures().ToList(), Fighters(eligibleBlockers)),
+            attackers, eligibleBlockers), ct);
 
     public Task<Majik.Core.Keywords.ScryAction.ScryDecision> ChooseScryDecisionAsync(GameContext? ctx, IReadOnlyList<ICard> peeked, CancellationToken ct = default)
         => WrapAsync(() => _strategy.PickScry(ctx, _self, peeked), ct);
@@ -418,7 +463,20 @@ public sealed class BotPlayerAgent : IPlayerAgent
         CancellationToken ct = default)
         // CR 119.4 / 704.5a — a "pay N life" offer that would take the bot to
         // 0 or less loses the game, so the bot declines it.
-        => WrapAsync(() => !Majik.Core.Players.Agents.BotLifePolicy.RefusesOffer(_self, question), ct);
+        => WrapAsync(() => !Majik.Core.Players.Agents.BotLifePolicy.RefusesOffer(_self, question)
+            && !DeclinesEmptyCascade(ctx, question, sourceCardName), ct);
+
+    /// <summary>
+    /// #4318 / CR 702.85a — "you may cast that card": the bot does not cast the
+    /// card a cascade found when its effect is empty now (Living End with no
+    /// creature anywhere). The card is in exile, found by the name the prompt gives.
+    /// </summary>
+    private bool DeclinesEmptyCascade(GameContext? ctx, string question, string? cardName)
+    {
+        if (ctx is null || cardName is null || !question.StartsWith("Cascade: cast ", StringComparison.Ordinal)) return false;
+        var card = _self.Zones.Exile.GetCards().FirstOrDefault(c => c.Name == cardName);
+        return card is not null && Majik.Bot.Search.EmptySpellRule.DoesNothing(ctx, _self, card, free: true);
+    }
 
     /// <summary>
     /// CR 118.3, 605.3a — a cost asked while a spell or ability resolves
@@ -450,12 +508,22 @@ public sealed class BotPlayerAgent : IPlayerAgent
             // CR 701.34 — proliferate: the policy shared with the engine's bot.
             if (ProliferatePolicy.TryChoose(req, out var proliferateAnswer))
                 return proliferateAnswer;
+            // What a tap cost taps: the policy shared by both bots.
+            if (TapCostPolicy.TryChoose(req, out var tapAnswer))
+                return tapAnswer;
             // A card discarded as a cost: the policy shared by both bots.
             if (DiscardCostPolicy.TryChoose(req, out var discardAnswer))
                 return discardAnswer;
             // Graveyard cards exiled as a cost: the policy shared by both bots.
             if (GraveyardExileCostPolicy.TryChoose(req, out var exileAnswer))
                 return exileAnswer;
+            // What pays part of a total cost (delve, improvise, convoke): the
+            // policy shared by both bots.
+            if (TotalCostPaymentPolicy.TryChoose(req, out var partAnswer))
+                return partAnswer;
+            // Which option of an "or" cost to pay: the policy shared by both bots.
+            if (CostOptionPolicy.TryChoose(req, out var optionAnswer))
+                return optionAnswer;
 
             // #3880 — a pick made for another player (Tasigur's opponent,
             // Gifts Ungiven's): the shared policy picks against them.
@@ -487,6 +555,19 @@ public sealed class BotPlayerAgent : IPlayerAgent
                 // Bot always accepts (mirrors the wire Yes/No posture above).
                 return candidates.Count > 0 ? new[] { candidates[0] } : new object[] { true };
             }
+            // A wish that also reaches face-up exile (CR 400.11b, 406.3): weigh both piles as a
+            // tutor does. The sideboard is listed first, so "first candidate" would never take the
+            // exiled card. A sideboard-only wish keeps the deck's authored order below.
+            if (req.Kind == ChoiceKind.PickOne
+                && req.Intent.HasAny(BotIntent.Tutor)
+                && candidates.All(c => c is ICard { Zone: ZoneType.Sideboard or ZoneType.Exile })
+                && candidates.Any(c => c is ICard { Zone: ZoneType.Exile }))
+            {
+                var pile = candidates.Cast<ICard>().ToList();
+                if (_strategy.PickLibraryCard(ctx, _self, pile, req.Description) is { } best)
+                    return new object[] { best };
+            }
+
             if (req.Optional && candidates.Count == 0)
                 return Array.Empty<object>();
             var take = Math.Max(req.Min, candidates.Count > 0 ? 1 : 0);

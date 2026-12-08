@@ -638,22 +638,19 @@ public sealed class EngineSimulator : ISearchSimulator
     /// <summary>
     /// Builds a minimal <see cref="GameContext"/> for leaf evaluation after the
     /// sandbox run has completed. The context does not have a live engine stack
-    /// (the run is over), so we provide a fresh empty one.
+    /// (the run is over), so it gets the empty one of a detached game.
     /// </summary>
     private static GameContext BuildLeafContext(Player self, IReadOnlyList<Player> allPlayers)
     {
-        // A fresh bus + stack is sufficient for BoardEval (it only inspects
+        // An empty stack is sufficient for BoardEval (it only inspects
         // Player.Zones, Player.LifeTotal, etc. — not the stack itself).
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-
         return new GameContext(
             self: self,
             allPlayers: allPlayers,
             activePlayer: self,  // arbitrary for leaf eval
             turnNumber: 0,
             currentPhase: StepStateType.PreCombatMain,
-            stack: stack);
+            stack: GameBuilder.BuildDetached().Services.Stack);
     }
 
     /// <summary>
@@ -698,9 +695,12 @@ public sealed class EngineSimulator : ISearchSimulator
         if (root.MaterializedWorldPlayers is { } cached) return cached;
 
         var worldBase = GameStateCloner.Clone(root.LivePlayers);
-        DeterminizationSampler.Resample(worldBase.Players, root.SearchedSeatId, deck, seed,
-            observedPublic: root.ObservedPublic,
-            buildCard: BuildSampledCard);
+        // The sampled cards are the copy's: built, numbered and placed in its
+        // game, not in the one the bot is asked in (#4757).
+        using (worldBase.Players.Select(p => p.Game).FirstOrDefault(g => g is not null)?.EnterScope())
+            DeterminizationSampler.Resample(worldBase.Players, root.SearchedSeatId, deck, seed,
+                observedPublic: root.ObservedPublic,
+                buildCard: BuildSampledCard);
         root.MaterializedWorldPlayers = worldBase.Players;
         return worldBase.Players;
     }
@@ -708,17 +708,20 @@ public sealed class EngineSimulator : ISearchSimulator
     /// <summary>
     /// Builds one sampled opponent card EXACTLY like a live-deck card: the prod
     /// <see cref="DeckCardBuilder"/> path (repo shell + named-factory routing +
-    /// binder chain). A scratch ReplacementBus / ContinuousEffectsService per call
-    /// is fine — materialization happens once per world, and per-call scratch
-    /// services rule out any cross-world state bleed. Triggers / zones / eventBus
-    /// are null with full surface parity (the sandbox wires its own live services
-    /// when the card is later cloned into a sim and cast).
+    /// binder chain), on the services of a detached game. One per call is fine:
+    /// materialization happens once per world, and per-call services rule out any
+    /// cross-world state bleed. Triggers / zones / eventBus are null with full
+    /// surface parity (the sandbox wires its own live services when the card is
+    /// later cloned into a sim and cast).
     /// </summary>
-    private static ICard BuildSampledCard(string name, Player owner) =>
-        DeckCardBuilder.Build(name, owner, SharedCardData.Repo,
-            new ReplacementBus(), new ContinuousEffectsService(),
+    private static ICard BuildSampledCard(string name, Player owner)
+    {
+        var services = GameBuilder.BuildDetached().Services;
+        return DeckCardBuilder.Build(name, owner, SharedCardData.Repo,
+            services.Replacements, services.Effects,
             triggers: null, zones: null, eventBus: null, routeThroughNamedFactories: true,
-            services: GameServices.Scratch());
+            services: services);
+    }
 
     /// <summary>
     /// Resolves the cloned active player by <see cref="Player.Id"/> (stable across

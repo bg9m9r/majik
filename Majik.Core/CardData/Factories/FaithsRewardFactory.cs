@@ -157,7 +157,7 @@ public static class FaithsRewardFactory
             {
                 Fx.Inline(
                     $"{CardName} — return all permanent cards in your graveyard that were put there from the battlefield this turn",
-                    () => Resolve(caster, turnStateResolver, zones)),
+                    rc => ResolveAsync(caster, turnStateResolver, zones, rc)),
             });
     }
 
@@ -171,10 +171,11 @@ public static class FaithsRewardFactory
     /// (e.g. one of the returned creatures' ETB ability sacrifices
     /// another).
     /// </summary>
-    private static void Resolve(
+    private static async ValueTask ResolveAsync(
         Player caster,
         Func<TurnState?> turnStateResolver,
-        ZoneService? zones)
+        ZoneService? zones,
+        ResolutionContext rc)
     {
         var turnState = turnStateResolver.Invoke();
         if (turnState == null) return;
@@ -197,7 +198,10 @@ public static class FaithsRewardFactory
             // CR 110.2 / CR 701.20 — return to battlefield under the
             // caster's control. ZoneService-routed when supplied so
             // ETB triggers on the returned permanent fire.
-            Fx.ReturnFromGraveyardToBattlefield(card, caster, zones);
+            // #4710 — the awaited move: a choice made as it enters (CR 614.1c "you
+            // may pay life / reveal a card, or it enters tapped", CR 614.12 "as this
+            // enters, choose") is asked.
+            await Fx.ReturnFromGraveyardToBattlefieldAsync(card, caster, rc, zones).ConfigureAwait(false);
         }
     }
 

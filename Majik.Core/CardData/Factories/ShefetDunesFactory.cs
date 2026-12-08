@@ -163,7 +163,7 @@ public static class ShefetDunesFactory
                 // irrelevant (the sac'd land is never a creature, so it's not
                 // in this set regardless).
                 var creatures = controller.Zones.Battlefield.GetCards()
-                    .OfType<Creature>()
+                    .Creatures()
                     .ToList();
 
                 // "Sacrifice a Desert" — sacrifice this land (itself a Desert).

@@ -168,12 +168,13 @@ public class TriggerManager
     /// </summary>
     public void ExpireTurnScopedDelayedTriggers()
     {
-        foreach (var ability in _abilities.OfType<RepeatingDelayedTriggeredAbility>().ToList())
+        foreach (var ability in _abilities.OfType<RepeatingDelayedTriggeredAbility>()
+            .Where(a => a.ExpiresAtCleanup).ToList())
         {
             RemoveAbility(ability);
         }
 
-        _pending.RemoveAll(t => t is RepeatingDelayedTriggeredAbility);
+        _pending.RemoveAll(t => t is RepeatingDelayedTriggeredAbility { ExpiresAtCleanup: true });
     }
 
     /// <summary>
@@ -194,6 +195,7 @@ public class TriggerManager
             throw new ArgumentNullException(nameof(ability));
         }
 
+        (ability as TriggeredAbility)?.NameSourceObject(null);
         Queue(ability);
     }
 
@@ -217,13 +219,18 @@ public class TriggerManager
             if (stamped.ResolvesAtOnce)
             {
                 if (_stack.CurrentlyResolving != null) _atOnceAfterResolution.Add(stamped);
-                else stamped.Resolve();
+                else stamped.ResolveAtOnce();
                 return false;
             }
         }
         _pending.Add(ability);
         return true;
     }
+
+    /// <summary>The abilities that have triggered and are not on the stack yet,
+    /// and the delayed ones still to trigger.</summary>
+    internal IEnumerable<ITriggeredAbility> WaitingOrDelayed =>
+        _pending.Concat(_atOnceAfterResolution).Concat(_abilities.OfType<DelayedTriggeredAbility>());
 
     // CR 610.3 — "until" returns whose event happened during a resolution;
     // made once that object has finished resolving.
@@ -235,7 +242,7 @@ public class TriggerManager
         {
             var next = _atOnceAfterResolution[0];
             _atOnceAfterResolution.RemoveAt(0);
-            next.Resolve();
+            next.ResolveAtOnce();
         }
     }
 
@@ -274,7 +281,7 @@ public class TriggerManager
         }
 
         _boundCards.Remove(card);
-        foreach (var ability in card.Abilities.OfType<ITriggeredAbility>())
+        foreach (var ability in OfEveryFace(card))
         {
             UnregisterTriggeredAbility(ability);
         }
@@ -304,9 +311,21 @@ public class TriggerManager
             var busy = ability is TriggeredAbility registered && IsUnresolved(registered)
                 ? (TriggeredAbility)ability : null;
             var earlierPlayer = busy?.TriggeringPlayer;
-            if (!ability.IsTriggered(gameEvent))
+            var earlierObject = busy?.TriggeringObject;
+            var earlierAmount = busy?.TriggeringAmount;
+            var earlierSource = busy?.SourceObject;
+            // The earlier firing's "that player" / "it" / source object, put back
+            // when this event does not become a firing of the registered object.
+            void RestoreEarlier()
             {
                 busy?.SetTriggeringPlayer(earlierPlayer);
+                busy?.RestoreTriggeringObject(earlierObject);
+                busy?.SetTriggeringAmount(earlierAmount);
+                busy?.RestoreSourceObject(earlierSource);
+            }
+            if (!ability.IsTriggered(gameEvent))
+            {
+                RestoreEarlier();
                 continue;
             }
 
@@ -318,15 +337,29 @@ public class TriggerManager
                 && moved.ToZone == ZoneType.Battlefield
                 && moved.Card.HasType(CardType.Creature))
             {
+                RestoreEarlier();
                 continue;
             }
 
             if (_sourceSuppressions.Count > 0 && _sourceSuppressions.Any(s => s.Suppressed(ability.Source)))
             {
+                RestoreEarlier();
                 continue;
             }
+            (ability as TriggeredAbility)?.NameSourceObject(gameEvent);
             if (!ability.CanBePutOnStack())
             {
+                RestoreEarlier();
+                continue;
+            }
+
+            // CR 603.2c — "whenever one or more ...": a firing already waiting
+            // for priority covers every further object of the same event.
+            if (ability is TriggeredAbility batched
+                && batched.Condition is IBatchedTriggerCondition
+                && _pending.Any(p => p is TriggeredAbility pf && pf.IsFiringOf(batched)))
+            {
+                RestoreEarlier();
                 continue;
             }
 
@@ -334,7 +367,7 @@ public class TriggerManager
             if (busy is not null)
             {
                 var copy = busy.NewFiring();
-                busy.SetTriggeringPlayer(earlierPlayer);
+                RestoreEarlier();
                 firing = copy;
             }
             if (!Queue(firing)) continue;
@@ -409,6 +442,7 @@ public class TriggerManager
             {
                 continue;
             }
+            (ability as TriggeredAbility)?.NameSourceObject(null);
             if (!ability.CanBePutOnStack())
             {
                 continue;
@@ -495,7 +529,8 @@ public class TriggerManager
                     var modeTagged = ModeTagged(modal);
                     var reasons = modeTagged
                         ? Game.SpellCastFlow.ModeUnavailableReasons(
-                            modeReq.Modes.Count, modal.TargetRequests, ctx, agent.WantsSynthesizedTargetCandidates)
+                            modeReq.Modes.Count, modal.TargetRequests, ctx.AsSeenBy(modal.Controller),
+                            agent.WantsSynthesizedTargetCandidates, modal.Source as Cards.ICard)
                         : new string?[modeReq.Modes.Count];
                     if (reasons.Count(r => r == null) < Math.Max(1, modeReq.MinModes))
                     {
@@ -521,6 +556,9 @@ public class TriggerManager
                     // agent (no agent registered for this controller) resolves
                     // every request to an empty pick — behaviour-preserving.
                     List<IReadOnlyList<object>> collected;
+                    // Each request's legal-candidate count (-1: unknown, or a
+                    // mode not chosen), for CR 603.3d below.
+                    var legalCounts = new List<int>(ta.TargetRequests.Count);
                     if (chosenModeSet != null)
                     {
                         // CR 700.2 — only a chosen mode's targets are chosen;
@@ -532,12 +570,16 @@ public class TriggerManager
                             if (!chosenModeSet.Contains(req.ModeIndex!.Value))
                             {
                                 collected.Add(Array.Empty<object>());
+                                legalCounts.Add(-1);
                                 continue;
                             }
+                            var oneCount = new List<int>(1);
                             var one = await Targeting.TargetCollection.CollectAsync(
                                 new[] { req.AsChosenMode() }, card: ta.Source as Cards.ICard,
-                                ctx, agent, throwOnInsufficient: false, ct, chooser: ta.Controller);
+                                ctx, agent, throwOnInsufficient: false, ct, chooser: ta.Controller,
+                                legalCounts: oneCount);
                             collected.Add(one.Count > 0 ? one[0] : Array.Empty<object>());
+                            legalCounts.Add(oneCount.Count > 0 ? oneCount[0] : -1);
                         }
                     }
                     else
@@ -549,12 +591,22 @@ public class TriggerManager
                             agent,
                             throwOnInsufficient: false,
                             ct,
-                            chooser: ta.Controller);
+                            chooser: ta.Controller,
+                            legalCounts: legalCounts);
                     }
                     ta.SetChosenTargets(collected);
 
+                    // CR 603.3d — a triggered ability that needs a target and
+                    // has no legal choice is removed from the stack, whoever its
+                    // controller is (a seat with no agent included): the count is
+                    // of the legal candidates, not of the picks.
+                    if (NoLegalChoice(ta.TargetRequests, legalCounts))
+                    {
+                        continue;
+                    }
+
                     // CR 603.3d — a reflexive trigger (CR 603.12) that needs a
-                    // target and has no legal one is removed from the stack.
+                    // target and has no legal one chosen is removed from the stack.
                     if (ta.IsReflexive && Enumerable.Range(0, ta.TargetRequests.Count)
                             .Any(i => ta.TargetRequests[i].MinTargets > 0
                                 && (i >= collected.Count || collected[i].Count < ta.TargetRequests[i].MinTargets)))
@@ -593,6 +645,12 @@ public class TriggerManager
             }
         }
     }
+
+    /// <summary>CR 603.3d — some required request has fewer legal candidates
+    /// than it needs (a count of -1 is unknown and never removes).</summary>
+    internal static bool NoLegalChoice(IReadOnlyList<TargetRequest> requests, IReadOnlyList<int> legalCounts) =>
+        Enumerable.Range(0, Math.Min(requests.Count, legalCounts.Count))
+            .Any(i => requests[i].MinTargets > 0 && legalCounts[i] >= 0 && legalCounts[i] < requests[i].MinTargets);
 
     /// <summary>
     /// CR 700.2d / CR 603.3 — prompt the controller's <paramref name="agent"/>
@@ -678,7 +736,7 @@ public class TriggerManager
             // (Ragavan combat-damage Treasure, ETB life gain, etc.) wired
             // up because nobody calls BindCard explicitly.
             if (!_boundCards.Contains(moved.Card)
-                && moved.Card.Abilities.OfType<ITriggeredAbility>().Any())
+                && OfEveryFace(moved.Card).Any())
             {
                 _boundCards.Add(moved.Card);
             }
@@ -702,6 +760,12 @@ public class TriggerManager
         EvaluateTriggers(e);
     }
 
+    /// <summary>A transforming card's triggered abilities of both faces are
+    /// registered; the one on the face that is not up never triggers
+    /// (<see cref="TriggeredAbility.IsActiveFace"/>).</summary>
+    private static IEnumerable<ITriggeredAbility> OfEveryFace(ICard card) =>
+        (card is Card concrete ? concrete.AbilitiesOfEveryFace : card.Abilities).OfType<ITriggeredAbility>();
+
     private void SyncCardRegistration(ICard card) => SyncCardRegistration(card, deferRemoval: false);
 
     /// <summary>Register the card's triggered abilities for the zone it is
@@ -710,7 +774,7 @@ public class TriggerManager
     private List<ITriggeredAbility> SyncCardRegistration(ICard card, bool deferRemoval)
     {
         var deferred = new List<ITriggeredAbility>();
-        foreach (var ability in card.Abilities.OfType<ITriggeredAbility>())
+        foreach (var ability in OfEveryFace(card))
         {
             if (ability.ActiveZones.Contains(card.Zone))
             {

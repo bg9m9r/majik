@@ -4,6 +4,7 @@ using Majik.Core.Combat;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Combat;
 
@@ -15,7 +16,8 @@ namespace Majik.Core.Tests.Combat;
 /// </summary>
 public class CombatMembershipRegistryTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     private Creature Creature(string name)
     {
@@ -134,23 +136,20 @@ public class CombatMembershipRegistryTests
     public void LeavingTheBattlefield_RemovesACreatureFromTheLiveCombatRegistry()
     {
         // CR 506.4a — a permanent that leaves the battlefield is removed from
-        // combat. Permanent.ResetOnLeaveBattlefield (fired by the Zone setter on
+        // combat. Permanent.OnBecameNewObject (fired by the Zone setter on
         // every battlefield exit — bounce / destroy / exile / sacrifice) drops
         // the creature from the ambient combat-membership registry so an
         // in-combat target gate never sees it as a stale attacker/blocker. The
         // rest of the combat is unaffected.
-        using var scope = CombatMembershipRegistryProvider.PushScope();
         var reg = CombatMembershipRegistryProvider.Current;
 
-        var atk = Creature("Attacker");
-        var stillAttacking = Creature("StillAttacking");
-        atk.SetZone(ZoneType.Battlefield);
-        stillAttacking.SetZone(ZoneType.Battlefield);
+        var atk = _game.Place(_alice, Creature("Attacker"));
+        var stillAttacking = _game.Place(_alice, Creature("StillAttacking"));
         reg.RecordAttacker(atk);
         reg.RecordAttacker(stillAttacking);
 
         // The first attacker leaves the battlefield (e.g. bounced to hand).
-        atk.SetZone(ZoneType.Hand);
+        _game.Services.Zones.MoveCard(atk, ZoneType.Battlefield, ZoneType.Hand);
 
         reg.IsAttacking(atk).Should().BeFalse(
             "a creature that left the battlefield is no longer attacking (CR 506.4a)");

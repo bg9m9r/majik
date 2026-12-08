@@ -23,6 +23,7 @@ public class AgentRegistryWiringTests : IDisposable
     public void GameFacade_Ctor_RegistersBothPlayersAgents()
     {
         var facade = GameFacade.Create("Alice", "Bob", Array.Empty<ICard>(), Array.Empty<ICard>());
+        using var scope = facade.Game.EnterScope();
 
         AgentRegistry.Get(facade.Alice).Should().NotBeNull(
             because: "GameFacade must register Alice's agent so effect closures can prompt her");
@@ -37,6 +38,7 @@ public class AgentRegistryWiringTests : IDisposable
 
         var swap = new ScriptedAgent();
         facade.ReplaceAliceAgent(swap);
+        using var scope = facade.Game.EnterScope();
 
         AgentRegistry.Get(facade.Alice).Should().BeSameAs(swap,
             because: "swapping in a bot/test agent must update the registry so effect closures see the new agent");
@@ -46,6 +48,7 @@ public class AgentRegistryWiringTests : IDisposable
     public void GameFacade_Dispose_UnregistersAgents()
     {
         var facade = GameFacade.Create("Alice", "Bob", Array.Empty<ICard>(), Array.Empty<ICard>());
+        using var scope = facade.Game.EnterScope();
         AgentRegistry.Get(facade.Alice).Should().NotBeNull();
 
         facade.Dispose();
@@ -63,12 +66,13 @@ public class AgentRegistryWiringTests : IDisposable
         var first = GameFacade.Create("Alice1", "Bob1", Array.Empty<ICard>(), Array.Empty<ICard>());
         var second = GameFacade.Create("Alice2", "Bob2", Array.Empty<ICard>(), Array.Empty<ICard>());
 
-        AgentRegistry.Get(first.Alice).Should().NotBeNull();
-        AgentRegistry.Get(second.Alice).Should().NotBeNull();
+        using (first.Game.EnterScope()) AgentRegistry.Get(first.Alice).Should().NotBeNull();
+        using (second.Game.EnterScope()) AgentRegistry.Get(second.Alice).Should().NotBeNull();
 
         first.Dispose();
 
-        AgentRegistry.Get(first.Alice).Should().BeNull(because: "first match was disposed");
+        using (first.Game.EnterScope()) AgentRegistry.Get(first.Alice).Should().BeNull(because: "first match was disposed");
+        using var scope = second.Game.EnterScope();
         AgentRegistry.Get(second.Alice).Should().NotBeNull(
             because: "Dispose on first match must not leak into the second");
         AgentRegistry.Get(second.Bob).Should().NotBeNull();

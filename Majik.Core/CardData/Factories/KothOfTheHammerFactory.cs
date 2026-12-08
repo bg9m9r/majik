@@ -158,7 +158,7 @@ public static class KothOfTheHammerFactory
                     if (mountain.Zone != Majik.Core.Zones.ZoneType.Battlefield) return default;
 
                     // Untap target Mountain (CR 701.20a — no-op if already untapped).
-                    if (mountain.IsTapped) mountain.Untap();
+                    Majik.Core.Primitives.Fx.Untap(mountain);
 
                     // Animate to a 4/4 red Elemental until EOT (CR 613). Printed
                     // Land type stays ("It's still a land").

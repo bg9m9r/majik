@@ -37,27 +37,10 @@ namespace Majik.Core.CardData.Factories;
 ///   consuming <see cref="LifeChangedEvent"/> filtered to a NON-controller
 ///   player (every other player is an opponent, CR 102.2) AND a
 ///   strictly-positive delta (life *gain*, not loss). The "that many" amount
-///   (CR 603.7 — snapshot when the trigger queues) is captured by an
-///   <see cref="IEventBus"/> subscription that records the most recent
-///   opponent <c>NewLife - PreviousLife</c> delta into a closure-shared mutable
-///   slot. The trigger Effect reads + clears the slot on resolution and places
-///   that many <see cref="CounterType.PlusOnePlusOne"/> counters on this
-///   creature via <see cref="CountersService.Add"/> (so Hardened Scales /
+///   is the firing's own <see cref="TriggeredAbility.TriggeringAmount"/>; that
+///   many <see cref="CounterType.PlusOnePlusOne"/> counters go on this creature
+///   via <see cref="CountersService.Add"/> (so Hardened Scales /
 ///   Doubling-Season replacements observe the placement, CR 614).
-///
-/// ## Lifecycle
-/// - The closure slot is stamped by the event bus the moment a qualifying
-///   opponent <see cref="LifeChangedEvent"/> fires — before TriggerManager
-///   evaluates + queues the trigger. By the time the trigger resolves
-///   (CR 608) the slot still carries the queued amount, which is then cleared
-///   so a stale value can't replay.
-///
-/// ## Deferred (v1 gaps)
-/// - <b>Shape-only path</b>: without an <see cref="IEventBus"/> wiring the
-///   closure slot is never stamped, so the counter clause no-ops on
-///   hand-executed Effects. Tests that want to assert the counter shape either
-///   wire a bus or use the <see cref="SetPendingGainAmount(Creature, int)"/>
-///   test hook (the engine wire-up site always passes a bus).
 /// </summary>
 [CardName("Kavu Predator")]
 public static class KavuPredatorFactory
@@ -67,30 +50,17 @@ public static class KavuPredatorFactory
     public const int Power = 2;
     public const int Toughness = 2;
 
-    // Identity-keyed slot for the "that many" amount snapshot. Stamped by the
-    // event-bus subscription (or via the test hook) and consumed + cleared by
-    // the trigger Effect at resolution (same posture as Vito).
-    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Creature, AmountSlot>
-        _pendingAmounts = new();
-
-    private sealed class AmountSlot
-    {
-        public int Amount;
-    }
-
     /// <summary>
     /// Construct Kavu Predator with no live runtime services. The lifegain-punish
     /// trigger is attached for shape inspection (not registered with a
-    /// <see cref="TriggerManager"/>); the counter clause no-ops without an event
-    /// bus to stamp the amount. Suitable for shape / dispatcher tests.
+    /// <see cref="TriggerManager"/>). Suitable for shape / dispatcher tests.
     /// </summary>
     public static Creature Create(Player owner) =>
         Create(owner, eventBus: null, triggers: null, replacements: null);
 
     /// <summary>
-    /// Construct Kavu Predator. When <paramref name="eventBus"/> is supplied,
-    /// Kavu Predator subscribes to <see cref="LifeChangedEvent"/> so the "that
-    /// many" amount slot is stamped before the trigger resolves. When
+    /// Construct Kavu Predator. <paramref name="eventBus"/> is the bus the
+    /// counter placement is announced on outside a game. When
     /// <paramref name="triggers"/> is supplied the trigger is registered for
     /// bus-driven firing. When <paramref name="replacements"/> is supplied the
     /// counter placement is routed so CR 614 replacements can rewrite the count.
@@ -118,49 +88,26 @@ public static class KavuPredatorFactory
         // ----------------------------------------------------------------
         card.AddAbility(new KeywordAbility("Trample", card, owner));
 
-        // Pre-allocate the amount slot so SetPendingGainAmount + the event-bus
-        // subscription share one identity-keyed cell.
-        var slot = new AmountSlot { Amount = 0 };
-        _pendingAmounts.AddOrUpdate(card, slot);
-
-        // ----------------------------------------------------------------
-        // Event-bus subscription — stamp the "that many" amount BEFORE the
-        // trigger queues / resolves. Filtered to OPPONENT-scoped gains
-        // (CR 109.5 — a player other than the controller) with a strictly-
-        // positive delta (CR 603.7 — snapshotted when the trigger fires).
-        // ----------------------------------------------------------------
-        if (eventBus != null)
-        {
-            eventBus.Subscribe<LifeChangedEvent>(e =>
-            {
-                var controller = card.Controller ?? owner;
-                if (ReferenceEquals(e.Player, controller)) return;
-                var delta = e.NewLife - e.PreviousLife;
-                if (delta <= 0) return;
-                slot.Amount = delta;
-            });
-        }
-
         // ----------------------------------------------------------------
         // Lifegain-punish trigger — CR 603.6a / 119.3 / 109.5 / 603.7.
         //   "Whenever an opponent gains life, put that many +1/+1 counters
         //    on this creature."
         // Triggers.OnLifeGainedByOpponent filters LifeChangedEvent to a
         // non-controller player AND NewLife > PreviousLife. Resolution: place
-        // slot.Amount +1/+1 counters on this creature, then reset the slot so a
-        // stale value can't replay on a later trigger fired by a different path.
+        // this firing's amount of +1/+1 counters on this creature.
         // ----------------------------------------------------------------
+        TriggeredAbility? punishTrigger = null;
+
         var counterEffect = Effect.WithContext(
             $"{CardName}: put that many +1/+1 counters on this creature",
             rc =>
             {
-                var amount = slot.Amount;
-                slot.Amount = 0;
+                var amount = punishTrigger?.TriggeringAmount ?? 0;
                 if (amount <= 0) return;
                 CountersService.Add(card, CounterType.PlusOnePlusOne, amount, ResolvingGame.Replacements(rc, replacements), ResolvingGame.EventBus(rc, eventBus));
             });
 
-        var punishTrigger = new TriggeredAbility(
+        punishTrigger = new TriggeredAbility(
             source: card,
             controller: owner,
             condition: Triggers.OnLifeGainedByOpponent(owner),
@@ -176,14 +123,13 @@ public static class KavuPredatorFactory
     /// <summary>
     /// Test hook — stamp the pending "that many" amount on
     /// <paramref name="kavu"/> directly. Shape-only tests use this to assert the
-    /// counter body without wiring an <see cref="IEventBus"/>.
+    /// counter body without a life change.
     /// </summary>
     public static void SetPendingGainAmount(Creature kavu, int amount)
     {
         ArgumentNullException.ThrowIfNull(kavu);
-        if (_pendingAmounts.TryGetValue(kavu, out var slot))
-        {
-            slot.Amount = amount;
-        }
+        kavu.Abilities.OfType<TriggeredAbility>()
+            .Single(a => a.Condition.EventType == typeof(LifeChangedEvent))
+            .SetTriggeringAmount(amount);
     }
 }

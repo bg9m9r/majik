@@ -52,6 +52,18 @@ public static class GrumgullyTheGenerousFactory
     public static Creature Create(Player owner)
         => Create(owner, replacementBus: null, eventBus: null);
 
+    /// <summary>The real game's build (#4006): the replacement effects of this permanent's static abilities are held on the game's bus while it is on the battlefield (CR 611.3a, 614).</summary>
+    public static Creature Create(CardBuildContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        return ctx.ReplacementsWhileOnBattlefield(bus =>
+        {
+            var card = Create(ctx.Owner, replacementBus: null, eventBus: null);
+            bus.Register(new GrumgullyEntersWithCounterEffect(card, bus, eventBus: null).Replacement);
+            return card;
+        });
+    }
+
     /// <summary>
     /// Construct a fully-wired Grumgully. The "other non-Human creatures you
     /// control enter with a +1/+1 counter" replacement is registered when
@@ -64,7 +76,7 @@ public static class GrumgullyTheGenerousFactory
     /// register the ETB-counter replacement on. May be null.</param>
     /// <param name="eventBus">Event bus for the replacement's ETB/LTB
     /// lifecycle. May be null — the lifecycle still syncs once on Attach.</param>
-    public static Creature Create(
+    internal static Creature Create(
         Player owner,
         ReplacementBus? replacementBus,
         IEventBus? eventBus)

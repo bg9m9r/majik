@@ -172,9 +172,9 @@ public static class CoriSteelCutterFactory
             return spellsCastThisTurn[0] == 2;
         });
 
-        var flurryEffect = Effect.WithContext(
-            $"{CardName}: Flurry — create a 1/1 white Monk token with prowess and attach this Equipment to it",
-            rc =>
+        var flurryEffect = new Effect(
+            $"{CardName}: Flurry — create a 1/1 white Monk token with prowess; you may attach this Equipment to it",
+            async rc =>
             {
                 // 1) Create the 1/1 white Monk token (CR 105 / CR 111.4 —
                 //    white stamped via TokenSpec.Colors). Prowess pump on
@@ -191,12 +191,15 @@ public static class CoriSteelCutterFactory
                     Colors: new[] { Majik.Core.ValueObjects.ManaColor.White });
                 var token = TokenFactory.CreateOnBattlefield(spec, controller, ResolvingGame.Zones(rc, zoneService));
 
-                // 2) "You may attach this Equipment to it." v1 auto-accepts
-                //    the may-clause (CR 117 — controller choices made on
-                //    resolution). Only attach if Cori-Steel Cutter is still
-                //    on the battlefield (CR 702.6 — equip targets a creature
-                //    you control; the Equipment must still be in play).
-                if (card.Zone == ZoneType.Battlefield)
+                // 2) "You may attach this Equipment to it." #4370 — the
+                //    controller chooses as the ability resolves (CR 603.5,
+                //    608.2d), through the resolving seat; no seat to ask (a
+                //    shape-only build) attaches. Only while Cori-Steel Cutter
+                //    is still on the battlefield (CR 301.5).
+                if (card.Zone == ZoneType.Battlefield
+                    && (rc.AgentFor(controller) is not { } agent
+                        || await agent.ChooseOptionalAsync($"{CardName}: attach this Equipment to the Monk token?",
+                            BotIntent.Buff, CardName, rc.Ct).ConfigureAwait(false)))
                 {
                     card.AttachTo(token);
                 }

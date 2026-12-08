@@ -140,7 +140,7 @@ public static class GhorClanRampagerFactory
                 // the CR 608.2b resolve guard re-checks battlefield presence.
                 CandidateGatherer: ctx => ctx.AllPlayers
                     .SelectMany(p => p.Zones.Battlefield.GetCards())
-                    .OfType<Creature>()
+                    .Creatures()
                     .Cast<object>()
                     .ToList()),
         };
@@ -157,7 +157,7 @@ public static class GhorClanRampagerFactory
                 // CR 608.2b — target must still be a creature on the
                 // battlefield at resolution; otherwise the ability does
                 // nothing (clean no-op rather than an NRE).
-                if (raw is not Creature target) return;
+                if (raw is not Permanent target || !target.IsEffectivelyCreature()) return;
                 if (target.Zone != ZoneType.Battlefield) return;
                 if (target.ActiveEffects == null) return;
 

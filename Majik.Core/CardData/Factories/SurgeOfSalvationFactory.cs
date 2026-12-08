@@ -109,7 +109,7 @@ public static class SurgeOfSalvationFactory
             continuousEffects.Register(
                 new PlayerHexproofUntilEndOfTurnEffect(new[] { caster }));
 
-            foreach (var creature in caster.Zones.Battlefield.GetCards().OfType<Creature>().ToList())
+            foreach (var creature in caster.Zones.Battlefield.GetCards().Creatures().ToList())
             {
                 continuousEffects.Register(
                     new GrantKeywordUntilEndOfTurnEffect(creature, "Hexproof"));

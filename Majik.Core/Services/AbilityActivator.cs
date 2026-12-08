@@ -102,6 +102,8 @@ public class AbilityActivator
         // central cost-payment path; "whenever a/an [player] sacrifices …"
         // aristocrat triggers then fire on the cost, not only on a sacrifice
         // effect.
+        // CR 113.7a — the object whose ability this is, before a cost moves it.
+        var sourceObject = (ability.Source as Majik.Core.Cards.Card)?.Ref;
         _costPayment.PayCosts(player, costList, spendContext, _eventBus);
 
         // Create activated ability with targets and costs. CR 602.4 — the
@@ -124,7 +126,21 @@ public class AbilityActivator
             sorcerySpeed: ability.IsSorcerySpeed,
             canActivateCheck: sourceAbility?.CanActivateCheck,
             canActivateCheckCtx: sourceAbility?.CanActivateCheckCtx,
-            damageDivision: sourceAbility?.DamageDivision);
+            damageDivision: sourceAbility?.DamageDivision)
+        {
+            Label = sourceAbility?.Label,
+        };
+        // CR 400.7 — the object its source is as the ability goes on the stack
+        // (after the costs: a source sacrificed or exiled for them has moved).
+        activatedAbility.SetSourceZoneChangesWhenActivated(
+            (ability.Source as Majik.Core.Cards.Card)?.ZoneChangeCount);
+        activatedAbility.SourceObject = sourceObject;
+        activatedAbility.CostSacrifice = costList.OfType<Majik.Core.Costs.IRecordsSacrifice>()
+            .Select(c => c.Record)
+            .FirstOrDefault(r => r is not null);
+        activatedAbility.CostReturn = costList.OfType<Majik.Core.Costs.IRecordsReturnedAttacker>()
+            .Select(c => c.Record)
+            .FirstOrDefault(r => r is not null);
         if (sourceAbility != null && sourceAbility.ChosenTargets.Count > 0)
         {
             activatedAbility.SetChosenTargets(sourceAbility.ChosenTargets);
@@ -148,6 +164,10 @@ public class AbilityActivator
         }
 
         activatedAbility.SetActivatedFrom(ability.Id);
+        if (sourceAbility?.GrantedFrom is { } grantedFrom)
+        {
+            activatedAbility.MarkGrantedFrom(grantedFrom);
+        }
 
         // Add ability to stack
         _stack.Push(activatedAbility);

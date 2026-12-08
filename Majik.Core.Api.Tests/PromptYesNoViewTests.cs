@@ -6,6 +6,7 @@ using Majik.Core.Api.Dtos;
 using Majik.Core.Cards;
 using Majik.Core.Game;
 using Majik.Core.Players;
+using Majik.TestSupport;
 using Xunit;
 
 namespace Majik.Core.Api.Tests;
@@ -18,7 +19,8 @@ namespace Majik.Core.Api.Tests;
 /// </summary>
 public class PromptYesNoViewTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     // ── RemoteAgent / PromptPayload unit tests ───────────────────────────
 
@@ -85,10 +87,7 @@ public class PromptYesNoViewTests
         var prompts = new List<PromptDto>();
         using var _ = facade.SubscribePrompts(prompts.Add);
 
-        var aliceAgent = (RemoteAgent)typeof(GameFacade)
-            .GetField("_aliceAgent",
-                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
-            .GetValue(facade)!;
+        var aliceAgent = facade.AliceAgent();
 
         var task = aliceAgent.ChooseYesNoAsync(
             ctx: null,
@@ -171,5 +170,5 @@ public class PromptYesNoViewTests
     private GameContext NewContext() =>
         new(_alice, new[] { _alice }, _alice, 1,
             Majik.Core.StateMachine.StepStateType.PreCombatMain,
-            new Majik.Core.Stack.Stack());
+            _game.Services.Stack);
 }

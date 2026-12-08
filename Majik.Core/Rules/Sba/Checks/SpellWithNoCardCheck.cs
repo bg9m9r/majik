@@ -8,5 +8,5 @@ public sealed class SpellWithNoCardCheck : IStateBasedActionCheck
 {
     public string Name => "SpellWithNoCard";
 
-    public bool Execute(SbaContext ctx) => false;
+    public ValueTask<bool> ExecuteAsync(SbaContext ctx) => ValueTask.FromResult(false);
 }

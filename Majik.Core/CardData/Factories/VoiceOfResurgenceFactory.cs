@@ -17,12 +17,10 @@ namespace Majik.Core.CardData.Factories;
 /// Named-card factory for Voice of Resurgence (Dragon's Maze, {G}{W}).
 ///
 /// Creature — Elemental 2/2. Oracle text:
-///   "Whenever an opponent casts a spell during your turn or in response to
-///    a spell you cast, create a 0/1 green and white Elemental creature
-///    token.
-///    When Voice of Resurgence dies, create an X/X green and white
-///    Elemental creature token, where X is the number of creatures you
-///    control."
+///   "Whenever an opponent casts a spell during your turn and when this
+///    creature dies, create a green and white Elemental creature token with
+///    'This token's power and toughness are each equal to the number of
+///    creatures you control.'"
 ///
 /// ## Implemented (v1)
 /// - 2/2 Elemental, mana cost {G}{W}.
@@ -40,17 +38,12 @@ namespace Majik.Core.CardData.Factories;
 ///     stack, not just the topmost, since responding to a chained spell
 ///     still counts).</item>
 ///   </list>
-///   On resolution, create a 0/1 green-and-white Elemental creature token
-///   under Voice's controller (CR 105 / CR 111.4 — colours stamped via
-///   <see cref="TokenFactory.TokenSpec.Colors"/>).
-/// - <b>Dies trigger (CR 603.6c / 700.4)</b>: When Voice of Resurgence
-///   moves Battlefield → Graveyard, create one X/X green-and-white
-///   Elemental creature token where X = the count of creatures Voice's
-///   controller controls at resolution. Counters are snapshotted at
-///   effect-execution time — the count reflects "creatures you control"
-///   per CR 109.5 / CR 121 (no "at resolution" rider needed, the effect
-///   queries live state when fired). The token is a vanilla Elemental:
-///   no triggered abilities of its own, no keywords.
+///   On resolution, create the Elemental token under Voice's controller (CR
+///   105 / CR 111.4 — colours stamped via
+///   <see cref="TokenFactory.TokenSpec.Colors"/>); its size is its own
+///   characteristic-defining ability (CR 604.3).
+/// - <b>Dies trigger (CR 603.6c / 700.4)</b>: when Voice of Resurgence moves
+///   Battlefield → Graveyard, create the same token.
 ///
 /// ## Wiring overloads
 /// - <see cref="Create(Player)"/> — shape only; triggers attached but not
@@ -95,8 +88,6 @@ public static class VoiceOfResurgenceFactory
     public const int Power = 2;
     public const int Toughness = 2;
     public const string TokenName = "Elemental";
-    public const int CastTokenPower = 0;
-    public const int CastTokenToughness = 1;
 
     /// <summary>
     /// Construct Voice of Resurgence with no live wiring (shape /
@@ -191,15 +182,11 @@ public static class VoiceOfResurgenceFactory
         });
 
         var castEffect = Effect.WithContext(
-            $"{CardName}: create a 0/1 G/W Elemental creature token",
+            $"{CardName}: create a G/W Elemental creature token",
             rc =>
             {
                 var controller = card.Controller ?? owner;
-                CreateElementalToken(
-                    controller,
-                    CastTokenPower,
-                    CastTokenToughness,
-                    ResolvingGame.Zones(rc, zoneService));
+                CreateElementalToken(controller, ResolvingGame.Zones(rc, zoneService));
             });
 
         var castTrigger = new TriggeredAbility(
@@ -228,12 +215,11 @@ public static class VoiceOfResurgenceFactory
         // needed (CR 107.3).
         // ----------------------------------------------------------------
         var diesEffect = Effect.WithContext(
-            $"{CardName}: create an X/X G/W Elemental token (X = creatures you control)",
+            $"{CardName}: create a G/W Elemental creature token",
             ctx =>
             {
                 var controller = card.Controller ?? owner;
-                var x = CountCreaturesControlled(controller);
-                CreateElementalToken(controller, x, x, ResolvingGame.Zones(ctx, zoneService));
+                CreateElementalToken(controller, ResolvingGame.Zones(ctx, zoneService));
             });
 
         var diesTrigger = new TriggeredAbility(
@@ -260,35 +246,22 @@ public static class VoiceOfResurgenceFactory
     /// </summary>
     public static Creature CreateElementalToken(
         Player controller,
-        int power,
-        int toughness,
         ZoneService? zoneService = null)
     {
         ArgumentNullException.ThrowIfNull(controller);
 
         var spec = new TokenFactory.TokenSpec(
             Name: TokenName,
-            Power: power,
-            Toughness: toughness,
+            Power: 0,
+            Toughness: 0,
             Subtypes: new[] { CardSubtype.Elemental },
             Keywords: null,
-            Colors: new[] { ManaColor.Green, ManaColor.White });
+            Colors: new[] { ManaColor.Green, ManaColor.White },
+            // "This token's power and toughness are each equal to the number
+            // of creatures you control." (CR 111.4, 604.3)
+            DefinedPowerToughness: CharacteristicPowerToughness.Each(
+                ctx => ctx.PermanentsYouControl(CardType.Creature).Count()));
 
         return TokenFactory.CreateOnBattlefield(spec, controller, zoneService);
-    }
-
-    /// <summary>
-    /// Count Creature permanents that <paramref name="controller"/>
-    /// currently controls on the battlefield. Used by the dies trigger
-    /// to compute X for the X/X Elemental token (CR 109.5 / CR 121).
-    /// Exposed publicly so tests + bots can inspect the live count
-    /// without firing the trigger.
-    /// </summary>
-    public static int CountCreaturesControlled(Player controller)
-    {
-        if (controller == null) return 0;
-        return controller.Zones.Battlefield.GetCards()
-            .Count(c => c.HasType(CardType.Creature)
-                && ReferenceEquals(c.Controller, controller));
     }
 }

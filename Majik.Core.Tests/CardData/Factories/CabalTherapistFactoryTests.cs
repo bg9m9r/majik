@@ -71,10 +71,15 @@ public class CabalTherapistFactoryTests
         return card;
     }
 
+    private string? _name;
+
+    // #3983 — the name is asked of the controller's seat as the reflexive
+    // trigger resolves; the scripted seat answers with it.
     private TriggeredAbility BuildAndGetTrigger(Func<Player, string?> nameSelector)
     {
+        _name = nameSelector(_alice);
         var therapist = CabalTherapistFactory.Create(
-            _alice, eventBus: _bus, triggers: null, nameSelector: nameSelector,
+            _alice, eventBus: _bus, triggers: null,
             targetResolver: chosen => chosen);
         OnBattlefield(therapist, _alice);
         return therapist.Abilities.OfType<TriggeredAbility>().Single();
@@ -83,7 +88,10 @@ public class CabalTherapistFactoryTests
     // The trigger itself targets nothing; the reflexive trigger it creates
     // asks its agent for the target player (queued with QueueTargets).
     private async Task ResolveWith(TriggeredAbility ability, IPlayerAgent agent)
-        => await ability.ResolveAsync(agent, NewContext(agent));
+    {
+        if (agent is ScriptedAgent scripted && _name is { } name) scripted.QueueCardName(name);
+        await ability.ResolveAsync(agent, NewContext(agent));
+    }
 
     [Fact]
     public void Factory_BuildsHorrorWithMenaceAndFirstMainTrigger()

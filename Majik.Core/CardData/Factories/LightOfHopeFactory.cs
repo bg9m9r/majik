@@ -7,6 +7,8 @@ using Majik.Core.Effects;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Primitives;
+using Majik.Core.Services;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -176,7 +178,7 @@ public static class LightOfHopeFactory
         new Effect($"{CardName} — you gain {LifeGain} life", () =>
         {
             // CR 119.3 — gaining life.
-            caster.GainLife(LifeGain);
+            Fx.GainLife(caster, LifeGain);
         });
 
     // -----------------------------------------------------------------------
@@ -220,10 +222,10 @@ public static class LightOfHopeFactory
             var resolved = resolver(slot[0]);
 
             // CR 608.2b — target must still be a creature on the battlefield.
-            if (resolved is not Creature target) return;
+            if (resolved is not Permanent target || !target.IsEffectivelyCreature()) return;
             if (target.Zone != ZoneType.Battlefield) return;
 
             // CR 122 — place a +1/+1 counter (same path as Heliod, Sun-Crowned).
-            target.Counters.Add(CounterType.PlusOnePlusOne, 1);
+            CountersService.Add(target, CounterType.PlusOnePlusOne, 1);
         });
 }

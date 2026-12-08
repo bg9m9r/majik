@@ -119,7 +119,6 @@ public static class ConjurersBaubleFactory
                 {
                     owner.Zones.Graveyard.RemoveCard(target);
                     owner.Zones.Library.AddCard(target); // Append == bottom.
-                    target.SetZone(ZoneType.Library);
                 }
 
                 SacrificeSelf(bauble, owner);

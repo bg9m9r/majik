@@ -3,7 +3,6 @@ using Majik.Core.CardData.Definitions;
 using Majik.Core.CardData.MDFCs;
 using Majik.Core.Cards;
 using Majik.Core.Effects;
-using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 
@@ -57,8 +56,8 @@ namespace Majik.Core.CardData.Factories;
 ///   Same marker posture as <see cref="GriefFactory"/> / <see cref="AkoumWarriorFactory"/>'s
 ///   Trample.
 /// - <b>Graveyard-conditional self-pump (CR 613.7c — Layer 7c)</b>: an
-///   <see cref="OpponentGraveyardSelfPumpStaticEffect"/> registers against the
-///   supplied <see cref="ContinuousEffectsService"/>. On every
+///   <see cref="OpponentGraveyardSelfPumpStaticEffect"/> on the game's layers.
+///   On every
 ///   <see cref="ContinuousEffectsService.Compute(Permanent)"/> for Blackbloom
 ///   Rogue the effect tests whether at least one OPPONENT has
 ///   <see cref="GraveyardThreshold"/> (eight) or more cards in their graveyard
@@ -66,27 +65,17 @@ namespace Majik.Core.CardData.Factories;
 ///   opponent's graveyard crossing the threshold flips the bonus on, dropping
 ///   back below it flips it off — no trigger / re-register cycle required. Same
 ///   self-pump shape as <see cref="InventorsApprenticeFactory"/>, but the
-///   predicate reads opponents (reached via an injected
-///   <c>allPlayersResolver</c>, the same posture as
+///   predicate reads opponents (reached via the game's players, as in
 ///   <see cref="ScourgeOfTheSkyclavesFactory"/>) rather than the controller's
 ///   own battlefield.
 ///
-/// ## Lifecycle
+/// ## Entry points
 ///
-/// ETB/LTB lifecycle mirrors <see cref="InventorsApprenticeFactory"/>:
-/// subscribe to <see cref="CardMovedEvent"/>; register the static effect when
-/// Blackbloom Rogue enters the battlefield, unregister when it leaves. The
-/// <see cref="OpponentGraveyardSelfPumpStaticEffect.IsActive"/> battlefield gate
-/// is belt-and-braces redundancy if no event bus is supplied.
-///
-/// ## Wiring overloads
-///
-/// - <see cref="Create(Player)"/> — shape only. Menace marker + castable-land
-///   MDFC are attached; the layer-7c pump is NOT (no continuous-effects
-///   service / opponents resolver). This is the overload
-///   <see cref="NamedCardFactory"/> dispatches to.
-/// - <see cref="Create(Player, Func{IReadOnlyList{Player}}, ContinuousEffectsService, IEventBus)"/>
-///   — fully wired. The pump registers on ETB and unregisters on LTB.
+/// - <see cref="Create(CardBuildContext)"/> — what a game builds, from the
+///   card's composite name too. The pump is made as Blackbloom Rogue enters the
+///   battlefield and gone as it leaves (CR 611.3a).
+/// - <see cref="Create(Player)"/> — the shape, Menace and the castable land
+///   back; the pump needs a game.
 ///
 /// ## "An opponent" semantics (CR 102.1 / CR 109.5)
 ///
@@ -120,35 +109,21 @@ public static class BlackbloomRogueFactory
     public const int BonusPower = 3;
     public const int BonusToughness = 0;
 
-    /// <summary>
-    /// Construct Blackbloom Rogue with no live pump wiring. Identity (name /
-    /// Creature / Human Rogue subtypes / {2}{B} / 2/3) comes from the embedded
-    /// JSON definition; the <see cref="MdfcState"/> with the castable land back
-    /// face and the Menace keyword marker are layered on in code. The
-    /// graveyard-conditional pump is NOT attached (no continuous-effects
-    /// service). This is the overload <see cref="NamedCardFactory"/> dispatches
-    /// to.
-    /// </summary>
-    public static Creature Create(Player owner)
-        => Create(owner, allPlayersResolver: null, effects: null, eventBus: null);
+    /// <summary>Blackbloom Rogue as a game builds it.</summary>
+    public static Creature Create(CardBuildContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        var card = Create(ctx.Owner);
+        // "+3/+0 as long as an opponent has eight or more cards in their
+        // graveyard" (CR 611.3a, 613.4c).
+        var players = ctx.Services.Players;
+        ctx.ContinuousEffectWhileOnBattlefield(card, () => new OpponentGraveyardSelfPumpStaticEffect(card, players));
+        return card;
+    }
 
-    /// <summary>
-    /// Construct Blackbloom Rogue with optional runtime services.
-    /// </summary>
-    /// <param name="owner">Card owner / initial controller.</param>
-    /// <param name="allPlayersResolver">Returns the full player list at
-    /// evaluation time. The pump counts each player's graveyard, excluding the
-    /// controller's, and applies +3/+0 when any opponent has eight or more.
-    /// Null → the pump body no-ops (shape path).</param>
-    /// <param name="effects">Continuous-effects service the pump registers
-    /// against on ETB. Pass null for shape-only P/T.</param>
-    /// <param name="eventBus">Event bus for ETB/LTB pump tracking. May be null —
-    /// the pump's battlefield gate covers correctness.</param>
-    public static Creature Create(
-        Player owner,
-        Func<IReadOnlyList<Player>>? allPlayersResolver,
-        ContinuousEffectsService? effects,
-        IEventBus? eventBus)
+    /// <summary>The printed shape, Menace and the castable land back face, with
+    /// no game to hold the pump.</summary>
+    public static Creature Create(Player owner)
     {
         ArgumentNullException.ThrowIfNull(owner);
 
@@ -175,14 +150,6 @@ public static class BlackbloomRogueFactory
         // CombatAbilities.HasMenace for the "blocked only by two or more"
         // combat rule.
         card.AddAbility(new KeywordAbility("Menace", card, owner));
-
-        // CR 613.7c — graveyard-conditional self-pump. Register the Layer-7c
-        // continuous effect on ETB; unregister on LTB.
-        if (effects != null)
-        {
-            var lifecycle = new GraveyardPumpLifecycle(card, allPlayersResolver, effects, eventBus);
-            lifecycle.Attach();
-        }
 
         return card;
     }
@@ -226,8 +193,7 @@ public static class BlackbloomRogueFactory
     /// false).
     ///
     /// Active only while Blackbloom Rogue is on the battlefield
-    /// (<see cref="IsActive"/> gate — belt-and-braces alongside the ETB/LTB
-    /// lifecycle wiring in <see cref="GraveyardPumpLifecycle"/>). Mirrors
+    /// (<see cref="IsActive"/> gate). Mirrors
     /// <see cref="InventorsApprenticeFactory.ArtifactSelfPumpStaticEffect"/>,
     /// swapping the predicate (opponent-graveyard count, via the resolver) and
     /// the bonus (+3/+0).
@@ -288,69 +254,5 @@ public static class BlackbloomRogueFactory
             => clonedSource is Majik.Core.Cards.Creature clonedCreature
                 ? new OpponentGraveyardSelfPumpStaticEffect(clonedCreature, clonedPlayers)
                 : null;
-    }
-
-    // -----------------------------------------------------------------------
-    // GraveyardPumpLifecycle — ETB/LTB wiring for the graveyard pump effect.
-    // -----------------------------------------------------------------------
-
-    /// <summary>
-    /// ETB/LTB lifecycle binder for Blackbloom Rogue's graveyard pump.
-    /// Subscribes to <see cref="CardMovedEvent"/>; registers
-    /// <see cref="OpponentGraveyardSelfPumpStaticEffect"/> when Blackbloom Rogue
-    /// enters the battlefield, unregisters when it leaves. Mirrors
-    /// <see cref="InventorsApprenticeFactory"/>'s <c>ArtifactPumpLifecycle</c>.
-    /// </summary>
-    private sealed class GraveyardPumpLifecycle
-    {
-        private readonly Creature _source;
-        private readonly Func<IReadOnlyList<Player>>? _allPlayersResolver;
-        private readonly ContinuousEffectsService _effects;
-        private readonly IEventBus? _eventBus;
-        private readonly Action<CardMovedEvent> _handler;
-        private OpponentGraveyardSelfPumpStaticEffect? _registered;
-        private bool _attached;
-
-        public GraveyardPumpLifecycle(
-            Creature source,
-            Func<IReadOnlyList<Player>>? allPlayersResolver,
-            ContinuousEffectsService effects,
-            IEventBus? eventBus)
-        {
-            _source = source;
-            _allPlayersResolver = allPlayersResolver;
-            _effects = effects;
-            _eventBus = eventBus;
-            _handler = OnEvent;
-        }
-
-        public void Attach()
-        {
-            if (_attached) return;
-            _attached = true;
-            _eventBus?.Subscribe(_handler);
-            Sync();
-        }
-
-        private void OnEvent(CardMovedEvent e)
-        {
-            if (!ReferenceEquals(e.Card, _source)) return;
-            Sync();
-        }
-
-        private void Sync()
-        {
-            var shouldBeActive = _source.Zone == ZoneType.Battlefield;
-            if (shouldBeActive && _registered == null)
-            {
-                _registered = new OpponentGraveyardSelfPumpStaticEffect(_source, _allPlayersResolver);
-                _effects.Register(_registered);
-            }
-            else if (!shouldBeActive && _registered != null)
-            {
-                _effects.Unregister(_registered);
-                _registered = null;
-            }
-        }
     }
 }

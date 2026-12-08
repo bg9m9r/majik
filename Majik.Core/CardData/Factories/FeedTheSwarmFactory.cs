@@ -5,6 +5,7 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Primitives;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -180,7 +181,7 @@ public static class FeedTheSwarmFactory
 
                             // CR 119.3 — "You lose life equal to that permanent's
                             // mana value." Applied to the caster.
-                            caster.LoseLife(manaValue);
+                            Fx.LoseLife(caster, manaValue);
                         }),
                 };
             });

@@ -71,7 +71,7 @@ public static class LavaAxeFactory
                     {
                         // CR 608.2b — only Player and Planeswalker are legal targets;
                         // no-op for any other resolved type (e.g. creature via redirect).
-                        if (target is Player || target is Planeswalker)
+                        if (target is Player || target is Permanent walker && walker.IsEffectivePlaneswalker())
                         {
                             Fx.DealDamageAny(target, Damage);
                         }

@@ -9,6 +9,7 @@ using Majik.Core.Players;
 using Majik.Core.Services;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -23,23 +24,20 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class BeckCallTests
 {
-    private readonly EventBus _bus = new();
-    private readonly Majik.Core.Stack.Stack _stack;
-    private readonly TriggerManager _triggers;
-    private readonly ZoneService _zones;
-    private readonly Player _alice = new("Alice", 20);
-
-    public BeckCallTests()
-    {
-        _stack = new Majik.Core.Stack.Stack(_bus);
-        _triggers = new TriggerManager(_stack, _bus);
-        _zones = new ZoneService(_bus);
-    }
+    private readonly TestGame _game = new();
+    private Majik.Core.Events.IEventBus _bus => _game.Services.EventBus;
+    private Majik.Core.Stack.Stack _stack => _game.Services.Stack;
+    private Majik.Core.Abilities.TriggerManager _triggers => _game.Services.Triggers;
+    private Majik.Core.Services.ZoneService _zones => _game.Services.Zones;
+    private Player _alice => _game.Alice;
 
     // -----------------------------------------------------------------------
     // Identity + dispatch
     // -----------------------------------------------------------------------
 
+    // The identity tests call the factories: each half is a shell of its own, which
+    // no deck card is. A deck card is the split card, whose mana cost off the stack
+    // is both halves' (CR 709.4b), not the shell's.
     [Fact]
     public void Beck_Identity()
     {
@@ -186,19 +184,16 @@ public class BeckCallTests
             Owner = controller,
             Controller = controller,
         };
-        creature.SetZone(ZoneType.Library);
-        controller.Zones.Library.AddCard(creature);
+        _game.Place(controller, creature, ZoneType.Library);
         _zones.MoveCardTo(creature, ZoneType.Battlefield, controller);
     }
 
-    private static void SeedLibrary(Player p, int count)
+    private void SeedLibrary(Player p, int count)
     {
         for (var i = 0; i < count; i++)
         {
             var c = new Card($"Lib{i}", "");
-            c.SetOwner(p);
-            p.Zones.Library.AddCard(c);
-            c.SetZone(ZoneType.Library);
+            _game.Place(p, c, ZoneType.Library);
         }
     }
 }

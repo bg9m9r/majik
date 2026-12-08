@@ -46,11 +46,11 @@ public sealed class RestrictedManaSourcePaymentInAGameTests
     }
 
     [Theory]
-    [InlineData("Ragavan, Nimble Pilferer", true)]
+    [InlineData("Isamaru, Hound of Konda", true)]
     [InlineData("Young Wolf", false)]
     public async Task HalflingsColouredManaPaysOnlyALegendarySpell(string spell, bool legendary)
     {
-        // CR 106.4 — the Halfling's coloured mana pays Ragavan's {R} (a
+        // CR 106.4 — the Halfling's coloured mana pays Isamaru's {W} (a
         // legendary spell) and not Young Wolf's {G}.
         var t = LiveTable.Create(
             new Seat(Hand: new[] { spell }, Battlefield: new[] { "Delighted Halfling" },

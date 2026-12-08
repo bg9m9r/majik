@@ -47,7 +47,6 @@ public class HuntsmansRedemptionSagaTests
             Colors = "G",
             ColorIdentity = "G",
             Keywords = "",
-            Legalities = "",
         };
 
     [Fact]

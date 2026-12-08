@@ -2,7 +2,6 @@ using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.CardData;
 using Majik.Core.CardData.Factories;
-using Majik.Core.CardData.Vehicles;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Combat;
@@ -24,7 +23,7 @@ namespace Majik.Core.Tests.CardData;
 ///   - Flying keyword marker is attached.
 ///   - Loot trigger fires on attack (CR 508.1f) and on block
 ///     (CR 509.1g) — draws 1 then discards 1.
-///   - Crew 1 promotes the vehicle to a 3/3 creature via VehicleCrewEffect.
+/// - Crew is proven in real games (CrewInAGameTests).
 /// </summary>
 public class SmugglersCopterTests
 {
@@ -38,12 +37,10 @@ public class SmugglersCopterTests
         c.Name.Should().Be("Smuggler's Copter");
         c.HasType(CardType.Artifact).Should().BeTrue(
             "Smuggler's Copter is an Artifact (Vehicle)");
-        c.HasType(CardType.Creature).Should().BeTrue(
-            "v1 vehicle shell is a Creature so CrewAction flows P/T through " +
-            "VehicleCrewEffect");
+        c.HasType(CardType.Creature).Should().BeFalse(
+            "CR 301.7: a Vehicle is not a creature until it is crewed");
         c.HasSubtype(CardSubtype.Vehicle).Should().BeTrue();
-        c.BasePower.Should().Be(3);
-        c.BaseToughness.Should().Be(3);
+        c.PrintedPowerToughness.Should().Be((3, 3));
         c.ManaCost.Should().Be("{2}");
         c.Owner.Should().BeSameAs(_alice);
         c.Controller.Should().BeSameAs(_alice);
@@ -54,7 +51,7 @@ public class SmugglersCopterTests
     {
         var c = NamedCardFactory.Create("Smuggler's Copter", _alice);
 
-        c.Should().BeOfType<Creature>();
+        c.Should().BeOfType<Artifact>();
         c.Name.Should().Be("Smuggler's Copter");
         c.HasType(CardType.Artifact).Should().BeTrue();
         c.HasSubtype(CardSubtype.Vehicle).Should().BeTrue();
@@ -132,39 +129,6 @@ public class SmugglersCopterTests
         trigger.IsTriggered(new BlockersDeclaredEvent(combat)).Should().BeTrue(
             "block leg matches CR 509.1g — the copter is a declared blocker in " +
             "this combat");
-    }
-
-    // -----------------------------------------------------------------------
-    // Crew 1 (CR 702.122) — drives the existing VehicleCrewEffect machinery.
-    // -----------------------------------------------------------------------
-
-    [Fact]
-    public void SmugglersCopter_Crew1_PromotesToCreatureUntilEndOfTurn()
-    {
-        var effects = new ContinuousEffectsService();
-        var copter = SmugglersCopterFactory.Create(_alice);
-        copter.ActiveEffects = effects;
-        copter.HasSummoningSickness = false;
-
-        var crew = new Creature("Mouse", "W", 1, 1)
-        {
-            Owner = _alice,
-            Controller = _alice,
-            HasSummoningSickness = false,
-        };
-
-        var result = CrewAction.Crew(
-            copter,
-            crewCost: SmugglersCopterFactory.CrewCost,
-            vehiclePower: SmugglersCopterFactory.VehiclePower,
-            vehicleToughness: SmugglersCopterFactory.VehicleToughness,
-            new[] { crew },
-            effects);
-
-        result.Success.Should().BeTrue("1 power ≥ crew cost 1");
-        crew.IsTapped.Should().BeTrue("crewmates tap to crew");
-        copter.Power.Should().Be(3, "VehicleCrewEffect ships base 3 through Layer 7b");
-        copter.Toughness.Should().Be(3);
     }
 
     // -----------------------------------------------------------------------

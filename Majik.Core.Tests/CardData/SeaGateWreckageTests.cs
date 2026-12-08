@@ -67,16 +67,16 @@ public class SeaGateWreckageTests
     }
 
     // -----------------------------------------------------------------------
-    // ETB tapped (CR 614.1c)
+    // Enters untapped: the printed card has no enters-tapped line
     // -----------------------------------------------------------------------
 
     [Fact]
-    public void SeaGateWreckage_EntersTapped()
+    public void SeaGateWreckage_EntersUntapped()
     {
         var land = SeaGateWreckageFactory.Create(_alice, _replacements);
         _zones.MoveCard(land, ZoneType.Library, ZoneType.Battlefield, _alice);
 
-        land.IsTapped.Should().BeTrue("CR 614.1c — Sea Gate Wreckage enters tapped");
+        land.IsTapped.Should().BeFalse("the printed card has no enters-tapped line (#4006 review)");
     }
 
     // -----------------------------------------------------------------------

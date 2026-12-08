@@ -108,7 +108,7 @@ public static class DefileFactory
                     Intent: BotIntent.Removal,
                     CandidateGatherer: ctx => ctx.AllPlayers
                         .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .OfType<Creature>()
+                        .Creatures()
                         .Cast<object>()
                         .ToList()),
             },
@@ -128,7 +128,7 @@ public static class DefileFactory
     private static void Resolve(Player caster, object target)
     {
         // CR 608.2b — target must still be a creature on the battlefield.
-        if (target is not Creature creature) return;
+        if (target is not Permanent creature || !creature.IsEffectivelyCreature()) return;
         if (creature.Zone != ZoneType.Battlefield) return;
 
         var n = CountSwamps(caster);

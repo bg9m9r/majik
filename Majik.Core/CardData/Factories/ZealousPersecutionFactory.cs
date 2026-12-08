@@ -118,7 +118,7 @@ public static class ZealousPersecutionFactory
                         var delta = isController ? FriendlyPump : OpponentDebuff;
 
                         var creatures = pl.Zones.Battlefield.GetCards()
-                            .OfType<Creature>()
+                            .Creatures()
                             .ToList();
 
                         foreach (var creature in creatures)

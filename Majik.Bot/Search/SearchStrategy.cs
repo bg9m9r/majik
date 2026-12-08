@@ -431,14 +431,14 @@ internal sealed class SearchStrategy : IBotStrategy
         return opp.Zones.Battlefield.GetCards()
             .Concat(opp.Zones.Graveyard.GetCards())
             .Concat(opp.Zones.Exile.GetCards())
-            .Select(c => c.Name)
+            .Select(DeterminizationSampler.DecklistName)
             .ToList();
     }
 
     // ── Combat decisions — run the search ─────────────────────────────────────
 
     /// <inheritdoc/>
-    public CombatPlan PickAttackers(GameContext ctx, Player self, IReadOnlyList<Creature> eligible)
+    public CombatPlan PickAttackers(GameContext ctx, Player self, IReadOnlyList<Permanent> eligible)
     {
         if (eligible.Count == 0)
             return CombatPlan.None;
@@ -545,8 +545,15 @@ internal sealed class SearchStrategy : IBotStrategy
     public BlockPlan PickBlockers(
         GameContext ctx,
         Player self,
-        IReadOnlyList<Creature> attackers,
-        IReadOnlyList<Creature> eligible)
+        IReadOnlyList<Permanent> attackers,
+        IReadOnlyList<Permanent> eligible)
+        => Majik.Bot.Combat.LegalBlocks.Ensure(PickBlockersUnchecked(ctx, self, attackers, eligible), attackers, eligible);
+
+    private BlockPlan PickBlockersUnchecked(
+        GameContext ctx,
+        Player self,
+        IReadOnlyList<Permanent> attackers,
+        IReadOnlyList<Permanent> eligible)
     {
         if (attackers.Count == 0 || eligible.Count == 0)
             return BlockPlan.None;
@@ -617,8 +624,8 @@ internal sealed class SearchStrategy : IBotStrategy
     /// kill-switch path; also what rollout opponents keep using.
     /// </summary>
     private BlockPlan EvalBlocks(
-        IReadOnlyList<Creature> attackers,
-        IReadOnlyList<Creature> eligible,
+        IReadOnlyList<Permanent> attackers,
+        IReadOnlyList<Permanent> eligible,
         Player self)
     {
         // Enumerate the enriched candidate set (includes chump, trade, gang blocks).

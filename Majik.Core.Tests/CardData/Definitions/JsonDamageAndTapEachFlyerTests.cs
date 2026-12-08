@@ -10,6 +10,7 @@ using Majik.Core.Players;
 using Majik.Core.StateMachine;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.Definitions;
 
@@ -35,13 +36,13 @@ namespace Majik.Core.Tests.CardData.Definitions;
 /// </summary>
 public class JsonDamageAndTapEachFlyerTests
 {
-    private readonly EventBus _bus = new();
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private IEventBus _bus => _game.Services.EventBus;
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     private GameContext NewContext() =>
-        new(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain,
-            new Majik.Core.Stack.Stack(_bus));
+        _game.Context(_alice);
 
     private const string ThundermawJson = """
     {
@@ -66,11 +67,8 @@ public class JsonDamageAndTapEachFlyerTests
     private Creature BuildHellkite(Player controller)
     {
         var def = CardDefinitionLoader.FromJson(ThundermawJson);
-        var card = (Creature)CardDefinitionFactory.Build(def, controller);
-        card.SetOwner(controller);
-        card.SetController(controller);
-        card.SetZone(ZoneType.Battlefield);
-        controller.Zones.Battlefield.AddCard(card);
+        var card = (Creature)CardDefinitionFactory.Build(def, controller, _game.Services.Replacements, _game.Services.Effects);
+        _game.Place(controller, card);
         return card;
     }
 
@@ -79,15 +77,12 @@ public class JsonDamageAndTapEachFlyerTests
 
     /// <summary>A battlefield creature under <paramref name="owner"/>, optionally
     /// with the printed Flying keyword marker (CR 702.9).</summary>
-    private static Creature OnBattlefield(
+    private Creature OnBattlefield(
         Player owner, string name, bool flying, int toughness = 2)
     {
         var c = new Creature(name, "{1}{U}", 1, toughness);
-        c.SetOwner(owner);
-        c.SetController(owner);
-        c.SetZone(ZoneType.Battlefield);
-        owner.Zones.Battlefield.AddCard(c);
         if (flying) c.AddAbility(new KeywordAbility("Flying", c, owner));
+        _game.Place(owner, c);
         return c;
     }
 
@@ -182,7 +177,7 @@ public class JsonDamageAndTapEachFlyerTests
     [Fact]
     public void Factory_BuildsThundermaw_WithFlyingHasteAndEtb()
     {
-        var hellkite = ThundermawHellkiteFactory.Create(_alice);
+        var hellkite = (Creature)_game.Game.CreateCard(_alice, "Thundermaw Hellkite");
 
         hellkite.Name.Should().Be("Thundermaw Hellkite");
         hellkite.GetPower().Should().Be(5);

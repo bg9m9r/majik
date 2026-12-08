@@ -9,6 +9,7 @@ using Majik.Core.Services;
 using Majik.Core.Zones;
 using Xunit;
 using Creature = Majik.Core.Cards.Creature;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -42,16 +43,15 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class ContinuousEffectContextAwareOpponentsProdWiringTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
-    private readonly EventBus _bus = new();
-    private readonly ContinuousEffectsService _effects;
-    private readonly ZoneService _zones;
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
+    private Majik.Core.Events.IEventBus _bus => _game.Services.EventBus;
+    private Majik.Core.Effects.ContinuousEffectsService _effects => _game.Services.Effects;
+    private Majik.Core.Services.ZoneService _zones => _game.Services.Zones;
 
     public ContinuousEffectContextAwareOpponentsProdWiringTests()
     {
-        _effects = new ContinuousEffectsService(_bus);
-        _zones = new ZoneService(_bus);
         // Mirror the production game graph (GameFacade.cs sets exactly this):
         // the live player roster is wired onto the effects service so a
         // context-aware continuous-effect predicate can read opponents /
@@ -62,19 +62,17 @@ public class ContinuousEffectContextAwareOpponentsProdWiringTests
     private void PutOnBattlefield(ICard card, Player owner)
     {
         if (card is Permanent p) p.ActiveEffects = _effects; // prod wires this on every battlefield permanent
-        owner.Zones.Library.AddCard(card);
+        _game.Place(owner, card, ZoneType.Library);
         _zones.MoveCard(card, ZoneType.Library, ZoneType.Battlefield, owner);
     }
 
-    private static void StockGraveyard(Player p, int n)
+    private void StockGraveyard(Player p, int n)
     {
         for (var i = 0; i < n; i++)
         {
             var card = new Card($"GraveFiller {i}", "");
-            card.SetOwner(p);
             card.SetController(p);
-            p.Zones.Graveyard.AddCard(card);
-            card.SetZone(ZoneType.Graveyard);
+            _game.Place(p, card, ZoneType.Graveyard);
         }
     }
 

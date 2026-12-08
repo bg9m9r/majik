@@ -212,9 +212,9 @@ public static class CrypticCommandFactory
             foreach (var pl in players)
             {
                 if (ReferenceEquals(pl, caster)) continue;
-                foreach (var perm in pl.Zones.Battlefield.GetCards().OfType<Creature>())
+                foreach (var perm in pl.Zones.Battlefield.GetCards().Creatures())
                 {
-                    if (!perm.IsTapped) perm.Tap();
+                    Majik.Core.Primitives.Fx.Tap(perm, caster);
                 }
             }
         });

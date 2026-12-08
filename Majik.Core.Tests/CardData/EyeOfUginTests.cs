@@ -9,6 +9,7 @@ using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
 using Creature = Majik.Core.Cards.Creature;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -36,13 +37,13 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class EyeOfUginTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
-    private static void PutOnBattlefield(Player owner, Card card)
+    private void PutOnBattlefield(Player owner, Card card)
     {
-        owner.Zones.Battlefield.AddCard(card);
-        card.SetZone(ZoneType.Battlefield);
+        _game.Place(owner, card);
     }
 
     // -----------------------------------------------------------------------
@@ -52,6 +53,7 @@ public class EyeOfUginTests
     [Fact]
     public void EyeOfUgin_Identity()
     {
+        // Not in the card data, so TestGame cannot build it by name: factory calls.
         var land = EyeOfUginFactory.Create(_alice);
 
         land.Name.Should().Be("Eye of Ugin");
@@ -152,8 +154,7 @@ public class EyeOfUginTests
     {
         // Eye in hand, not on battlefield → rider inert.
         var eye = EyeOfUginFactory.Create(_alice);
-        _alice.Zones.Hand.AddCard(eye);
-        eye.SetZone(ZoneType.Hand);
+        _game.Place(_alice, eye, ZoneType.Hand);
 
         var eldrazi = new Creature("Test Eldrazi", "6", power: 6, toughness: 6,
             subtypes: new[] { CardSubtype.Eldrazi });
@@ -233,25 +234,22 @@ public class EyeOfUginTests
     [Fact]
     public void EyeOfUgin_ActivatedAbility_PullsColorlessCreatureFromLibrary_ToHand()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
 
         // Seed library: a non-creature first (bait), then a coloured creature
         // (also bait), then a colorless creature (the legal pick).
         var bait1 = new Card("Random Card", "");
         bait1.SetOwner(alice);
-        alice.Zones.Library.AddCard(bait1);
-        bait1.SetZone(ZoneType.Library);
+        _game.Place(alice, bait1, ZoneType.Library);
 
         var colouredCreature = new Creature("Bear", "1G", 2, 2);
         colouredCreature.SetOwner(alice);
-        alice.Zones.Library.AddCard(colouredCreature);
-        colouredCreature.SetZone(ZoneType.Library);
+        _game.Place(alice, colouredCreature, ZoneType.Library);
 
         var colorlessCreature = new Creature("Colorless Construct", "4", 4, 4,
             subtypes: new[] { CardSubtype.Construct });
         colorlessCreature.SetOwner(alice);
-        alice.Zones.Library.AddCard(colorlessCreature);
-        colorlessCreature.SetZone(ZoneType.Library);
+        _game.Place(alice, colorlessCreature, ZoneType.Library);
 
         var eye = EyeOfUginFactory.Create(alice);
         PutOnBattlefield(alice, eye);
@@ -278,18 +276,16 @@ public class EyeOfUginTests
     [Fact]
     public void EyeOfUgin_ActivatedAbility_NoColorlessCreatureInLibrary_NoOp()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
 
         // Seed library with only ineligible cards.
         var colouredCreature = new Creature("Bear", "1G", 2, 2);
         colouredCreature.SetOwner(alice);
-        alice.Zones.Library.AddCard(colouredCreature);
-        colouredCreature.SetZone(ZoneType.Library);
+        _game.Place(alice, colouredCreature, ZoneType.Library);
 
         var nonCreature = new Card("Random Card", "");
         nonCreature.SetOwner(alice);
-        alice.Zones.Library.AddCard(nonCreature);
-        nonCreature.SetZone(ZoneType.Library);
+        _game.Place(alice, nonCreature, ZoneType.Library);
 
         var eye = EyeOfUginFactory.Create(alice);
         PutOnBattlefield(alice, eye);
@@ -308,7 +304,7 @@ public class EyeOfUginTests
     [Fact]
     public void EyeOfUgin_ActivatedAbility_EmptyLibrary_NoOp()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
 
         var eye = EyeOfUginFactory.Create(alice);
         PutOnBattlefield(alice, eye);

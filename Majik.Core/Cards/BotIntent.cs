@@ -111,6 +111,19 @@ public enum BotIntent : ulong
     /// give up non-creature cards first
     /// (<see cref="Majik.Core.Players.Agents.GraveyardExileCostPolicy"/>).</summary>
     GraveyardExileCost = 1UL << 28,
+
+    /// <summary>CR 601.2b — the chooser picks which option of an "or" cost to
+    /// pay ("sacrifice a creature or discard a card"). Bots keep the fixed
+    /// order: the first option offered that is not mana
+    /// (<see cref="Majik.Core.Players.Agents.CostOptionPolicy"/>).</summary>
+    CostOption = 1UL << 29,
+
+    /// <summary>CR 702.51a / 702.66a / 702.126a — the chooser picks which
+    /// cards to exile or permanents to tap to pay part of a spell's total cost
+    /// (delve, improvise, convoke). Bots pay with what costs them nothing and,
+    /// beyond that, only what their mana cannot pay
+    /// (<see cref="Majik.Core.Players.Agents.TotalCostPaymentPolicy"/>).</summary>
+    TotalCostPayment = 1UL << 30,
 }
 
 public static class BotIntentExtensions

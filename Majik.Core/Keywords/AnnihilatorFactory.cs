@@ -95,7 +95,7 @@ public static class AnnihilatorFactory
                 capturedDefender = e.DefendingPlayerOrPlaneswalker switch
                 {
                     Player p => p,
-                    Majik.Core.Cards.Planeswalker pw => pw.Controller,
+                    Majik.Core.Cards.Permanent walker => walker.Controller,
                     _ => null,
                 };
                 return capturedDefender != null;

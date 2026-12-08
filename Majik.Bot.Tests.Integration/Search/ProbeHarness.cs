@@ -48,7 +48,7 @@ namespace Majik.Bot.Tests.Integration.Search;
 /// exercised by the perfect-info strength harness
 /// (<see cref="SearchVsHeuristicTests"/>) without sim-clone trouble, both are in
 /// the inferencer's candidate set (<see cref="Majik.Bot.OpponentModel.ArchetypeInferencer"/>
-/// over <c>BotDeckCatalog.Archetypes</c>) and the metagame prior, and both clone
+/// over <c>BotDeckCatalog.AllArchetypes</c>) and the metagame prior, and both clone
 /// cleanly under <c>DeckLoader.LoadReal</c> — neither hits the
 /// <c>BrainstormTemplate</c> / library-reorder <c>CloneForSim</c> gap that bespoke
 /// card-draw spells can. The asymmetric pair has genuine hidden-information

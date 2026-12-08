@@ -59,19 +59,11 @@ namespace Majik.Core.CardData.Factories;
 /// <see cref="Create(Player)"/> overload registers no replacement (shape /
 /// dispatch tests).
 ///
-/// ## Deferred (v1 gap)
+/// ## Player counters
 ///
-/// - <b>Player-counter rider</b>: the second clause — "If you would get one or
-///   more counters, you get that many plus one of each of those kinds of
-///   counters instead" — applies to counters the <i>player</i> gets (energy,
-///   poison, experience, etc.). The engine has no player-counter-gain
-///   replacement intent today: <see cref="Player.GainEnergy"/> /
-///   <see cref="Player.AddPoisonCounters"/> mutate fields directly without a
-///   <see cref="ReplacementBus"/> hop, so there is nothing to intercept. This
-///   rider is therefore not wired in v1; the dominant, format-relevant clause
-///   (counter synergy on your artifacts/creatures) is fully implemented above.
-///   Tracked as an engine-infra follow-up (a <c>PlayerCounterAddIntent</c>
-///   pumped through the bus by the player-counter mutators).
+/// The second ability ("If you would get one or more counters, you get that
+/// many plus one of each of those kinds of counters instead") is the same
+/// shape over <see cref="PlayerCounterAddIntent"/>.
 /// </summary>
 [CardName("Winding Constrictor")]
 public static class WindingConstrictorFactory
@@ -88,6 +80,13 @@ public static class WindingConstrictorFactory
     public static Creature Create(Player owner)
         => Create(owner, replacements: null);
 
+    /// <summary>The real game's build (#4006): the replacement effects of this permanent's static abilities are held on the game's bus while it is on the battlefield (CR 611.3a, 614).</summary>
+    public static Creature Create(CardBuildContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        return ctx.ReplacementsWhileOnBattlefield(bus => Create(ctx.Owner, bus));
+    }
+
     /// <summary>
     /// Constructs a Winding Constrictor. When <paramref name="replacements"/>
     /// is supplied, a <see cref="WindingConstrictorAddReplacement"/> is
@@ -95,7 +94,7 @@ public static class WindingConstrictorFactory
     /// <see cref="Majik.Core.Services.CountersService.Add"/> gains the printed
     /// "+1 of that kind" bump.
     /// </summary>
-    public static Creature Create(Player owner, ReplacementBus? replacements)
+    internal static Creature Create(Player owner, ReplacementBus? replacements)
     {
         ArgumentNullException.ThrowIfNull(owner);
 
@@ -104,42 +103,33 @@ public static class WindingConstrictorFactory
         card.SetController(owner);
 
         replacements?.Register<CounterAddIntent>(new WindingConstrictorAddReplacement(card));
+        // "If you would get one or more counters, you get that many plus one
+        // of each of those kinds of counters instead."
+        replacements?.Register<PlayerCounterAddIntent>(new ConditionalCounterAmountReplacement<PlayerCounterAddIntent>(
+            card, CounterAmountChange.PlusOne, intent => ReferenceEquals(intent.Target, card.Controller)));
 
         return card;
     }
 }
 
 /// <summary>
-/// CR 614 / CR 121.2 replacement: when a counter-placement intent would put one
-/// or more counters of any kind on an artifact or creature controlled by
-/// Winding Constrictor's controller, bump the count by one of that kind.
+/// CR 614.1a: "If one or more counters would be put on an artifact or creature
+/// you control, that many plus one of each of those kinds of counters are put
+/// on that permanent instead." Each kind is its own intent, so each gets one
+/// more.
 /// </summary>
-public sealed class WindingConstrictorAddReplacement : IReplacementEffect<CounterAddIntent>
+public sealed class WindingConstrictorAddReplacement : CounterAmountReplacement<CounterAddIntent>
 {
     private readonly Creature _source;
 
     public WindingConstrictorAddReplacement(Creature source)
+        : base(source, CounterAmountChange.PlusOne)
     {
-        _source = source ?? throw new ArgumentNullException(nameof(source));
+        _source = source;
     }
 
-    public bool OneShot => false;
-    public object? Tag => this;
-
-    public bool Applies(CounterAddIntent intent, IReadOnlyList<object> history)
-    {
-        if (_source.Zone != ZoneType.Battlefield) return false;
-        if (intent.Amount < 1) return false;
-
-        // "an artifact or creature you control" — CR 205.3 type check.
-        var target = intent.Target;
-        var isArtifactOrCreature =
-            target.HasType(CardType.Artifact) || target.HasType(CardType.Creature);
-        if (!isArtifactOrCreature) return false;
-
-        return ReferenceEquals(target.Controller, _source.Controller);
-    }
-
-    public CounterAddIntent? Replace(CounterAddIntent intent, IReadOnlyList<object> history) =>
-        intent with { Amount = intent.Amount + 1 };
+    protected override bool Covers(CounterAddIntent intent) =>
+        (CurrentTypes.HasType(intent.Target, CardType.Artifact) || intent.Target.IsEffectivelyCreature())
+        // CR 122.6 / 614.12 — the controller it enters under, when entering.
+        && ReferenceEquals(intent.TargetController, _source.Controller);
 }

@@ -10,6 +10,7 @@ using Majik.Core.Rules;
 using Majik.Core.Services;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -31,23 +32,12 @@ namespace Majik.Core.Tests.CardData;
 /// Tests dispose-clean the static <see cref="CastingRestrictions"/>
 /// registry to prevent cross-test leakage.
 /// </summary>
-public class DrannithMagistrateTests : IDisposable
+public class DrannithMagistrateTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
-    private readonly EventBus _bus = new();
-    private readonly ZoneService _zones;
-
-    public DrannithMagistrateTests()
-    {
-        _zones = new ZoneService(_bus);
-        CastingRestrictions.Clear();
-    }
-
-    public void Dispose()
-    {
-        CastingRestrictions.Clear();
-    }
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
+    private ZoneService _zones => _game.Services.Zones;
 
     // -----------------------------------------------------------------------
     // Card identity + dispatch
@@ -56,7 +46,7 @@ public class DrannithMagistrateTests : IDisposable
     [Fact]
     public void DrannithMagistrate_HasCorrectIdentity_AndPT_AndSubtypes()
     {
-        var magistrate = DrannithMagistrateFactory.Create(_alice);
+        var magistrate = (Creature)_game.Game.CreateCard(_alice, "Drannith Magistrate");
 
         magistrate.Name.Should().Be("Drannith Magistrate");
         magistrate.ManaCost.Should().Be("{1}{W}");
@@ -89,14 +79,10 @@ public class DrannithMagistrateTests : IDisposable
     [Fact]
     public void MagistrateOnBattlefield_BlocksOpponentCast_FromExile()
     {
-        var magistrate = DrannithMagistrateFactory.Create(
-            _alice,
-            opponentResolver: () => new[] { _bob },
-            eventBus: _bus);
+        var magistrate = (Creature)_game.Game.CreateCard(_alice, "Drannith Magistrate");
 
         // Move onto the battlefield so the lifecycle picks it up.
-        _alice.Zones.Library.AddCard(magistrate);
-        magistrate.SetZone(ZoneType.Library);
+        _game.Place(_alice, magistrate, ZoneType.Library);
         _zones.MoveCard(magistrate, ZoneType.Library, ZoneType.Battlefield);
 
         // Bob tries to cast a card from exile (cascade / suspend /
@@ -115,12 +101,8 @@ public class DrannithMagistrateTests : IDisposable
     {
         // Flashback / disturb / aftermath / escape / jump-start — all
         // cast-from-graveyard flows should be rejected.
-        var magistrate = DrannithMagistrateFactory.Create(
-            _alice,
-            opponentResolver: () => new[] { _bob },
-            eventBus: _bus);
-        _alice.Zones.Library.AddCard(magistrate);
-        magistrate.SetZone(ZoneType.Library);
+        var magistrate = (Creature)_game.Game.CreateCard(_alice, "Drannith Magistrate");
+        _game.Place(_alice, magistrate, ZoneType.Library);
         _zones.MoveCard(magistrate, ZoneType.Library, ZoneType.Battlefield);
 
         var looting = new Sorcery("Faithless Looting", "R") { Owner = _bob };
@@ -135,12 +117,8 @@ public class DrannithMagistrateTests : IDisposable
     public void MagistrateOnBattlefield_AllowsOpponentCast_FromHand()
     {
         // The whole point: hand casts are unaffected.
-        var magistrate = DrannithMagistrateFactory.Create(
-            _alice,
-            opponentResolver: () => new[] { _bob },
-            eventBus: _bus);
-        _alice.Zones.Library.AddCard(magistrate);
-        magistrate.SetZone(ZoneType.Library);
+        var magistrate = (Creature)_game.Game.CreateCard(_alice, "Drannith Magistrate");
+        _game.Place(_alice, magistrate, ZoneType.Library);
         _zones.MoveCard(magistrate, ZoneType.Library, ZoneType.Battlefield);
 
         var bolt = new Instant("Lightning Bolt", "R") { Owner = _bob };
@@ -152,12 +130,8 @@ public class DrannithMagistrateTests : IDisposable
     public void MagistrateOnBattlefield_DoesNotRestrictMagistrateController()
     {
         // CR 113.6 — restriction targets each *opponent*, not Alice.
-        var magistrate = DrannithMagistrateFactory.Create(
-            _alice,
-            opponentResolver: () => new[] { _bob },
-            eventBus: _bus);
-        _alice.Zones.Library.AddCard(magistrate);
-        magistrate.SetZone(ZoneType.Library);
+        var magistrate = (Creature)_game.Game.CreateCard(_alice, "Drannith Magistrate");
+        _game.Place(_alice, magistrate, ZoneType.Library);
         _zones.MoveCard(magistrate, ZoneType.Library, ZoneType.Battlefield);
 
         // Alice flashes back her own spell from her graveyard — fine.
@@ -169,12 +143,8 @@ public class DrannithMagistrateTests : IDisposable
     [Fact]
     public void MagistrateLeavingBattlefield_ReleasesRestriction()
     {
-        var magistrate = DrannithMagistrateFactory.Create(
-            _alice,
-            opponentResolver: () => new[] { _bob },
-            eventBus: _bus);
-        _alice.Zones.Library.AddCard(magistrate);
-        magistrate.SetZone(ZoneType.Library);
+        var magistrate = (Creature)_game.Game.CreateCard(_alice, "Drannith Magistrate");
+        _game.Place(_alice, magistrate, ZoneType.Library);
         _zones.MoveCard(magistrate, ZoneType.Library, ZoneType.Battlefield);
 
         CastingRestrictions.MustCastFromHand(_bob).Should().BeTrue();
@@ -195,12 +165,8 @@ public class DrannithMagistrateTests : IDisposable
     {
         // Backward compatibility: callers that don't stamp a FromZone
         // get unrestricted on this axis (validator no-op).
-        var magistrate = DrannithMagistrateFactory.Create(
-            _alice,
-            opponentResolver: () => new[] { _bob },
-            eventBus: _bus);
-        _alice.Zones.Library.AddCard(magistrate);
-        magistrate.SetZone(ZoneType.Library);
+        var magistrate = (Creature)_game.Game.CreateCard(_alice, "Drannith Magistrate");
+        _game.Place(_alice, magistrate, ZoneType.Library);
         _zones.MoveCard(magistrate, ZoneType.Library, ZoneType.Battlefield);
 
         var bolt = new Instant("Lightning Bolt", "R") { Owner = _bob };

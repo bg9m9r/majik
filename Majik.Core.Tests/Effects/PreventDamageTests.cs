@@ -11,22 +11,15 @@ using Majik.Core.Services;
 using Majik.Core.StateMachine;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 using Creature = Majik.Core.Cards.Creature;
 
 public class PreventDamageTests
 {
-    private readonly EventBus _bus = new();
-    private readonly ZoneService _zones;
-    private readonly StateBasedActions _sba;
-    private readonly ReplacementBus _replacements = new();
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
-
-    public PreventDamageTests()
-    {
-        _zones = new ZoneService(_bus);
-        _sba = new StateBasedActions(_bus, _zones);
-    }
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
+    private ReplacementBus _replacements => _game.Services.Replacements;
 
     [Fact]
     public async Task PreventNextN_AbsorbsDamage_DecrementsShield()
@@ -57,11 +50,9 @@ public class PreventDamageTests
 
     private async Task RunUnblockedAttack(Creature attacker)
     {
-        attacker.SetZone(ZoneType.Battlefield);
-        attacker.HasSummoningSickness = false;
-        _alice.Zones.Battlefield.AddCard(attacker);
+        _game.Place(_alice, attacker);
 
-        var flow = new CombatFlow(_bus, _sba, _replacements);
+        var flow = _game.Services.Combat;
         var atk = new ScriptedAgent();
         atk.QueueAttackers(new CombatPlan(new[]
         {
@@ -70,11 +61,11 @@ public class PreventDamageTests
         var blk = new ScriptedAgent();
         blk.QueueBlockers(BlockPlan.None);
 
-        var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice,
-            1, StepStateType.DeclareAttackers, new Majik.Core.Stack.Stack());
+        _game.SetTurn(_alice, StepStateType.DeclareAttackers);
+        var ctx = _game.Context(_alice);
 
         await flow.RunCombatAsync(_alice, _bob, atk, blk,
-            new[] { attacker }, Array.Empty<Creature>(), ctx);
+            new[] { attacker }, ctx);
     }
 
     private static Creature NewCreature(string name, int p, int t, Player owner) =>

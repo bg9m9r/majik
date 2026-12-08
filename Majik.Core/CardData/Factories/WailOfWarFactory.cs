@@ -186,7 +186,7 @@ public static class WailOfWarFactory
                 // effects don't disturb enumeration (Cower in Fear pattern).
                 foreach (var creature in opponent.Zones.Battlefield
                              .GetCards()
-                             .OfType<Creature>()
+                             .Creatures()
                              .ToList())
                 {
                     if (creature.Zone != ZoneType.Battlefield) continue;

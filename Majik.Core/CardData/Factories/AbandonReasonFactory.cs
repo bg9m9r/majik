@@ -125,7 +125,7 @@ public static class AbandonReasonFactory
     {
         // CR 608.2b — illegal target: only Creatures on the battlefield with a
         // live continuous-effects service are affected.
-        if (resolved is not Creature target) return;
+        if (resolved is not Permanent target || !target.IsEffectivelyCreature()) return;
         if (target.Zone != ZoneType.Battlefield) return;
         if (target.ActiveEffects == null) return;
 

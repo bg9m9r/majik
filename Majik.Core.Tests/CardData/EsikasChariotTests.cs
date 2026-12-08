@@ -2,13 +2,13 @@ using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.CardData;
 using Majik.Core.CardData.Factories;
-using Majik.Core.CardData.Vehicles;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -16,23 +16,20 @@ namespace Majik.Core.Tests.CardData;
 /// Unit tests for <see cref="EsikasChariotFactory"/>.
 ///
 /// Covers:
-/// - Identity (name, types Artifact + Creature, P/T 4/4, Vehicle subtype,
+/// - Identity (name, type Artifact (not a creature), P/T 4/4, Vehicle subtype,
 ///   Legendary supertype, mana cost, owner/controller).
-/// - <see cref="NamedCardFactory"/> dispatch (returns a Creature with the
-///   Artifact card type also stamped — same multi-type shape as Wurmcoil
-///   Engine, distinguishing it from a plain artifact).
+/// - <see cref="NamedCardFactory"/> dispatch (returns an Artifact).
 /// - ETB trigger creates exactly two 2/2 Cat creature tokens under the
 ///   chariot's controller (CR 603.1 / 603.6a).
 /// - Attack trigger creates a token copy of the chosen token creature
 ///   the controller controls (CR 508.1f / 706 — snapshotted copiable
 ///   values).
-/// - Crew 4 — total tap-power ≥ 4 promotes the chariot to a 4/4 creature
-///   until end of turn via <see cref="VehicleCrewEffect"/>
-///   (CR 702.122).
+/// - Crew is proven in real games (CrewInAGameTests).
 /// </summary>
 public class EsikasChariotTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     // -----------------------------------------------------------------------
     // Identity
@@ -41,20 +38,18 @@ public class EsikasChariotTests
     [Fact]
     public void EsikasChariot_Identity()
     {
-        var c = EsikasChariotFactory.Create(_alice);
+        var c = (Artifact)_game.Game.CreateCard(_alice, "Esika's Chariot");
 
         c.Name.Should().Be("Esika's Chariot");
         c.HasType(CardType.Artifact).Should().BeTrue(
             "Esika's Chariot is an Artifact (CR 301.1 / 302.1 — Artifact Vehicle)");
-        c.HasType(CardType.Creature).Should().BeTrue(
-            "v1 vehicle shell is a Creature so CrewAction can flow P/T through " +
-            "VehicleCrewEffect");
+        c.HasType(CardType.Creature).Should().BeFalse(
+            "CR 301.7: a Vehicle is not a creature until it is crewed");
         c.HasSupertype(CardSupertype.Legendary).Should().BeTrue(
             "Esika's Chariot is Legendary");
         c.HasSubtype(CardSubtype.Vehicle).Should().BeTrue(
             "Vehicle subtype required for CR 702.122 crew");
-        c.BasePower.Should().Be(4);
-        c.BaseToughness.Should().Be(4);
+        c.PrintedPowerToughness.Should().Be((4, 4));
         c.ManaCost.Should().Be("{3}{G}");
         c.Owner.Should().BeSameAs(_alice);
         c.Controller.Should().BeSameAs(_alice);
@@ -65,13 +60,11 @@ public class EsikasChariotTests
     {
         var c = NamedCardFactory.Create("Esika's Chariot", _alice);
 
-        c.Should().BeOfType<Creature>(
-            "Esika's Chariot ships as a Creature shell with Artifact stamped " +
-            "on top (Vehicle MVP convention — mirrors Wurmcoil Engine's " +
-            "multi-type pattern)");
+        c.Should().BeOfType<Artifact>();
         c.Name.Should().Be("Esika's Chariot");
         c.HasType(CardType.Artifact).Should().BeTrue();
-        c.HasType(CardType.Creature).Should().BeTrue();
+        c.HasType(CardType.Creature).Should().BeFalse(
+            "CR 301.7: a Vehicle is not a creature until it is crewed");
         c.HasSupertype(CardSupertype.Legendary).Should().BeTrue();
         c.HasSubtype(CardSubtype.Vehicle).Should().BeTrue();
     }
@@ -83,13 +76,12 @@ public class EsikasChariotTests
     [Fact]
     public void EsikasChariot_Etb_CreatesTwoTwoTwoCatTokens()
     {
-        var alice = new Player("Alice", 20);
-        var chariot = EsikasChariotFactory.Create(alice);
+        var alice = _game.Alice;
+        var chariot = (Artifact)_game.Game.CreateCard(alice, "Esika's Chariot");
 
         // Place on battlefield so the trigger's active-zone guard is satisfied
         // and the ETB effect runs against the live controller's zones.
-        alice.Zones.Battlefield.AddCard(chariot);
-        chariot.SetZone(ZoneType.Battlefield);
+        _game.Place(alice, chariot);
 
         // Esika's Chariot has two triggered abilities (ETB + attack). Pick
         // the ETB trigger by matching against the printed condition shape.
@@ -124,7 +116,7 @@ public class EsikasChariotTests
     [Fact]
     public void EsikasChariot_Attack_CreatesCopyOfTargetToken()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
 
         // Pre-seed a token creature on the battlefield to be the copy target —
         // a 2/2 Cat (mirrors the ETB output), so the attack copy looks just
@@ -135,14 +127,8 @@ public class EsikasChariotTests
         var existingCat = Majik.Core.Tokens.TokenFactory.CreateOnBattlefield(
             spec, alice, zones: null);
 
-        var chariot = EsikasChariotFactory.Create(
-            alice,
-            zoneService: null,
-            eventBus: null,
-            triggers: null,
-            copyTargetPicker: _ => existingCat);
-        alice.Zones.Battlefield.AddCard(chariot);
-        chariot.SetZone(ZoneType.Battlefield);
+        var chariot = (Artifact)_game.Game.CreateCard(alice, "Esika's Chariot");
+        _game.Place(alice, chariot);
 
         var attack = chariot.Abilities.OfType<TriggeredAbility>()
             .Single(t => t.IsTriggered(
@@ -177,10 +163,9 @@ public class EsikasChariotTests
     [Fact]
     public void EsikasChariot_Attack_DeclaresTargetTokenYouControlRequest()
     {
-        var alice = new Player("Alice", 20);
-        var chariot = EsikasChariotFactory.Create(alice);
-        alice.Zones.Battlefield.AddCard(chariot);
-        chariot.SetZone(ZoneType.Battlefield);
+        var alice = _game.Alice;
+        var chariot = (Artifact)_game.Game.CreateCard(alice, "Esika's Chariot");
+        _game.Place(alice, chariot);
 
         var attack = chariot.Abilities.OfType<TriggeredAbility>()
             .Single(t => t.IsTriggered(
@@ -199,7 +184,7 @@ public class EsikasChariotTests
     [Fact]
     public void EsikasChariot_Attack_HonorsAgentChosenTarget_NotDeterministicFirst()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
 
         // Two distinct token creatures the controller controls. The
         // deterministic-first picker would always pick the FIRST; an
@@ -215,9 +200,8 @@ public class EsikasChariotTests
         var beast = Majik.Core.Tokens.TokenFactory.CreateOnBattlefield(
             beastSpec, alice, zones: null);
 
-        var chariot = EsikasChariotFactory.Create(alice);
-        alice.Zones.Battlefield.AddCard(chariot);
-        chariot.SetZone(ZoneType.Battlefield);
+        var chariot = (Artifact)_game.Game.CreateCard(alice, "Esika's Chariot");
+        _game.Place(alice, chariot);
 
         var attack = chariot.Abilities.OfType<TriggeredAbility>()
             .Single(t => t.IsTriggered(
@@ -245,78 +229,5 @@ public class EsikasChariotTests
         copies[0].BasePower.Should().Be(3);
         copies[0].BaseToughness.Should().Be(3);
         copies[0].HasSubtype(CardSubtype.Beast).Should().BeTrue();
-    }
-
-    // -----------------------------------------------------------------------
-    // Crew 4 (CR 702.122) — drives the existing VehicleCrewEffect machinery.
-    // -----------------------------------------------------------------------
-
-    [Fact]
-    public void EsikasChariot_Crew4_PromotesToCreatureUntilEndOfTurn()
-    {
-        var effects = new ContinuousEffectsService();
-        var chariot = EsikasChariotFactory.Create(_alice);
-        chariot.ActiveEffects = effects;
-        chariot.HasSummoningSickness = false;
-
-        // Two creatures with combined power exactly 4 — the crew cost.
-        var crew1 = new Creature("Bear", "1G", 2, 2)
-        {
-            Owner = _alice,
-            Controller = _alice,
-            HasSummoningSickness = false,
-        };
-        var crew2 = new Creature("Bear", "1G", 2, 2)
-        {
-            Owner = _alice,
-            Controller = _alice,
-            HasSummoningSickness = false,
-        };
-
-        var result = CrewAction.Crew(
-            chariot,
-            crewCost: EsikasChariotFactory.CrewCost,
-            vehiclePower: EsikasChariotFactory.VehiclePower,
-            vehicleToughness: EsikasChariotFactory.VehicleToughness,
-            new[] { crew1, crew2 },
-            effects);
-
-        result.Success.Should().BeTrue(
-            "2 + 2 power is enough to crew 4 (CR 702.122)");
-        crew1.IsTapped.Should().BeTrue("crewmates tap to crew (CR 702.122)");
-        crew2.IsTapped.Should().BeTrue();
-        chariot.Power.Should().Be(4,
-            "VehicleCrewEffect ships base power 4 through Layer 7b");
-        chariot.Toughness.Should().Be(4,
-            "VehicleCrewEffect ships base toughness 4 through Layer 7b");
-    }
-
-    [Fact]
-    public void EsikasChariot_Crew4_InsufficientPower_Fails()
-    {
-        var effects = new ContinuousEffectsService();
-        var chariot = EsikasChariotFactory.Create(_alice);
-        chariot.ActiveEffects = effects;
-
-        // 3 total power < 4 crew cost.
-        var crew1 = new Creature("Bear", "1G", 3, 3)
-        {
-            Owner = _alice,
-            Controller = _alice,
-            HasSummoningSickness = false,
-        };
-
-        var result = CrewAction.Crew(
-            chariot,
-            crewCost: EsikasChariotFactory.CrewCost,
-            vehiclePower: EsikasChariotFactory.VehiclePower,
-            vehicleToughness: EsikasChariotFactory.VehicleToughness,
-            new[] { crew1 },
-            effects);
-
-        result.Success.Should().BeFalse(
-            "3 < 4 — crew cost not met (CR 702.122)");
-        crew1.IsTapped.Should().BeFalse(
-            "failed crew does not tap any creature (atomic cost — CR 117.7a)");
     }
 }

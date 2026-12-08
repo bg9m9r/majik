@@ -81,10 +81,10 @@ public static class ONaginataFactory
     /// <summary>
     /// CR 702.6e — O-Naginata can be attached only to a creature with power 3
     /// or greater. Reads the live (effect-modified) power via
-    /// <see cref="Creature.GetPower"/>.
+    /// <see cref="Permanent.GetEffectivePower"/> (#4352: any creature permanent).
     /// </summary>
-    public static bool MeetsAttachRestriction(Creature c)
-        => c is not null && c.GetPower() >= 3;
+    public static bool MeetsAttachRestriction(Permanent c)
+        => c is not null && c.GetEffectivePower() >= 3;
 
     /// <summary>
     /// Constructs O-Naginata with no live continuous-effects wiring (the

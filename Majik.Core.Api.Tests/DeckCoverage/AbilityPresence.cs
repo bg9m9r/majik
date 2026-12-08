@@ -1,3 +1,4 @@
+using Majik.Core.CardData;
 using System.Collections;
 using System.Reflection;
 using System.Runtime.CompilerServices;
@@ -68,7 +69,7 @@ public static class AbilityPresence
     /// kinds <see cref="CastOptions"/> lists; these are never among them.</summary>
     private static readonly HashSet<string> CastTimeWays = new(StringComparer.OrdinalIgnoreCase)
     {
-        "Multikicker", "Dash", "Blitz", "Escape", "Overload", "Surge",
+        "Multikicker", "Dash", "Blitz", "Overload", "Surge",
         "Emerge", "Bestow", "Foretell", "Plot", "Disturb", "Mutate", "Entwine", "Escalate", "Replicate", "Splice",
         "Buyback", "Retrace", "Jump-start", "Megamorph", "Morph", "Disguise", "Cleave", "Squad", "Offspring",
         "Bargain", "Casualty", "Prototype", "Miracle", "Awaken", "Freerunning", "Prowl", "Aftermath", "Fuse",
@@ -187,7 +188,8 @@ public static class AbilityPresence
             var l = lines[i];
             if (l.Kind == LineKind.CastCost)
             {
-                verdicts[i] = l.Text.Contains("rather than pay", StringComparison.Ordinal) && l.Text.Contains("from your hand", StringComparison.Ordinal)
+                verdicts[i] = l.Text.Contains("rather than pay", StringComparison.Ordinal)
+                    && (l.Text.Contains("from your hand", StringComparison.Ordinal) || card is Card { PrintedAlternativeCost: not null })
                     ? Pitch(l, card, castOptionKinds)
                     : new LineVerdict(l, Presence.CannotTell, "a cost written in text: not visible as an object");
                 continue;
@@ -202,6 +204,9 @@ public static class AbilityPresence
     private static LineVerdict Pitch(OracleLine l, ICard card, ISet<string> kinds)
     {
         if (kinds.Contains("Pitch")) return new LineVerdict(l, Presence.Present, "offered as a pitch cast");
+        // CR 118.9 — the printed alternative cost, read from the card's text (#4804).
+        if (kinds.Contains("Alternative") || card is Card { PrintedAlternativeCost: not null })
+            return new LineVerdict(l, Presence.Present, "alternative cost read from the card text and offered as a cast option");
         return Majik.Core.Players.Agents.PitchAltCostProbe.DefaultLookup(card) is not null
             ? new LineVerdict(l, Presence.Present, "pitch cost known to the cast options")
             : new LineVerdict(l, Presence.Absent, "this alternative cost is never offered to a player seat");
@@ -229,6 +234,14 @@ public static class AbilityPresence
                 ? new LineVerdict(l, Presence.Present, "suspend option")
                 : new LineVerdict(l, Presence.Absent, "Suspend: this suspend cost is never offered to a player seat");
         }
+        // CR 702.138a — escape is offered from the graveyard when the deck card
+        // carries the printed escape cost (read from its text, #4860).
+        if (string.Equals(k, "Escape", StringComparison.OrdinalIgnoreCase))
+        {
+            return card is Card { PrintedEscape: not null } || castOptionKinds.Contains("Escape")
+                ? new LineVerdict(l, Presence.Present, "escape cast option")
+                : new LineVerdict(l, Presence.Absent, "Escape: this escape cost is never offered to a player seat");
+        }
         // CR 702.33a / 702.74a — kicker and evoke are offered as cast options
         // when the deck card carries the printed cost (read from its text).
         if (string.Equals(k, "Kicker", StringComparison.OrdinalIgnoreCase))
@@ -254,6 +267,14 @@ public static class AbilityPresence
         if (CastTimeWays.Contains(k))
         {
             return new LineVerdict(l, Presence.Absent, $"{k}: a player seat is never offered this way to cast");
+        }
+        // CR 702.49 — ninjutsu is offered only in combat, once an attacker is
+        // unblocked; the probe activates in a main phase. The mechanism is
+        // proven in a real game for every card (NinjutsuCardsInAGameTests).
+        if (KeywordEnforcement.EnforcedBy(card, k) is KeywordEnforcement.NinjutsuAbility)
+        {
+            offBattlefield(l, k); // its ability is accounted for
+            return new LineVerdict(l, Presence.Present, "keyword enforced by " + KeywordEnforcement.NinjutsuAbility);
         }
         // CR 702.29e — typecycling ("Islandcycling", "Basic landcycling") is cycling.
         if (OffBattlefieldKeywords.Contains(k) || k.EndsWith("cycling", StringComparison.OrdinalIgnoreCase))
@@ -290,7 +311,7 @@ public static class AbilityPresence
             if (!KeywordMarkers.IsLabelOnly(card, hit) && !hit.FromCardData)
                 return new LineVerdict(l, Presence.CannotTell, "keyword marker the factory typed; no proven mechanism enforces it");
             return string.Equals(k, "Protection", StringComparison.OrdinalIgnoreCase)
-                   || !Majik.Core.CardData.Factories.ImplementedCardNames.Contains(card.Name)
+                   || !Majik.Core.CardData.ImplementedCardNames.Contains(card.Name)
                 ? new LineVerdict(l, Presence.Absent, "label only: nothing reads or builds this keyword")
                 : new LineVerdict(l, Presence.CannotTell, "marker from the card data only; the factory's wiring is not judged here");
         }

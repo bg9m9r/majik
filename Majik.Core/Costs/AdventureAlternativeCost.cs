@@ -124,28 +124,18 @@ public sealed class AdventureAlternativeCost : IFaceCastCost
     public void OnResolved(ICard card, Player caster)
     {
         // CR 715.3d — "while [the card] remains exiled, that player may
-        // play it." The card is on the stack at this point (the Spell
-        // wrapper's destination handover happens AFTER OnResolved runs,
-        // via Spell.PostResolutionZoneOverride). We stamp the runtime
-        // exile-cast permission for the printed mana cost so the player
-        // who cast the adventure (CR 715.3d) may cast the creature face from exile via the existing
-        // ExileCastAlternativeCost probe surface; the actual zone move
-        // (Stack → Exile) is performed by StackResolver consulting
-        // PostResolutionZoneOverride.
-        //
-        // The permission lapses when the card leaves exile (typically by
-        // being cast from exile — the cast moves Exile → Stack, which
-        // clears the exile-zone gate inside ExileCastAlternativeCost.
-        // CanCastFor; we additionally clear the runtime grant here in
-        // ExileCastAlternativeCost.OnResolved so the permission doesn't
-        // dangle if the card returns to exile by some other route).
+        // play it." The card is still on the stack here; StackResolver moves
+        // it to exile (Spell.PostResolutionZoneOverride) and the permission
+        // belongs to the exiled object (CR 400.7), so it is handed to the
+        // spell to give as it gets there. The player who cast the Adventure
+        // may then cast the creature face through ExileCastAlternativeCost.
         if (card is Card concreteCard)
         {
             // CR 715.4 — the creature is cast for its own mana cost, not the
             // adventure's (which the card still has while it resolves).
             ValueObjects.ManaCost printed;
             using (concreteCard.ReadAsFace(null)) printed = concreteCard.ManaCostValue;
-            concreteCard.GrantRuntimeExileCast(caster, printed);
+            concreteCard.GrantExileCastOnceExiled(caster, printed);
         }
     }
 }

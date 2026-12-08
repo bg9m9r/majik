@@ -4,6 +4,7 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Costs;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Primitives;
 using Majik.Core.Services;
 using Majik.Core.Zones;
 
@@ -58,7 +59,8 @@ public static class PrismaticVistaFactory
                 // Pay 1 life (CR 119.4).
                 var controller = land.Controller ?? land.Owner;
                 if (controller == null) return;
-                controller.LoseLife(1);
+                if (!Majik.Core.Rules.LifePayment.CanPay(controller, 1)) return;
+                Fx.PayLife(controller, 1);
 
                 // Self-sacrifice — move this land from battlefield to
                 // owner's graveyard (CR 701.16). Must happen before the

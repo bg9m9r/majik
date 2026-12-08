@@ -224,7 +224,6 @@ public static class MemoryDelugeFactory
                     {
                         caster.Zones.Library.RemoveCard(card);
                         caster.Zones.Library.AddCard(card);
-                        card.SetZone(ZoneType.Library);
                     }
                 }),
         };

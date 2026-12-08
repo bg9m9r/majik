@@ -1,0 +1,5 @@
+card	line	proved by	text
+Eldrazi Temple	hash	d2ef73b6ba718061	
+Eldrazi Temple	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land
+Eldrazi Temple	1	EldraziTronLandsInAGameTests.EldraziTemple_TapsForOneColorless_ThatPaysAnySpell	{T}: Add {C}.
+Eldrazi Temple	2	EldraziTronLandsInAGameTests.EldraziTemple_TwoColorless_DoNotPayANonEldraziSpell_AndANamedTempleIsRefused, EldraziTronLandsInAGameTests.EldraziTemple_TwoColorless_PayAColorlessEldraziSpell, EldraziTronLandsInAGameTests.EldraziTemple_TwoColorless_PayAnActivatedAbilityOfAColorlessEldrazi	{T}: Add {C}{C}. Spend this mana only to cast colorless Eldrazi spells or activate abilities of colorless Eldrazi.

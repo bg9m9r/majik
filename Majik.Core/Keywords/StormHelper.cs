@@ -113,9 +113,10 @@ public static class StormHelper
             return true;
         });
 
-        var copyEffect = Effect.WithContext(
+        // CR 702.40a — "You may choose new targets for the copies."
+        var copyEffect = new Effect(
             $"Storm — copy this spell for each other spell cast this turn (CR 702.40)",
-            ctx =>
+            async ctx =>
             {
                 if (capturedSpell == null) return;
                 if (capturedStormCount <= 0) return;
@@ -124,7 +125,7 @@ public static class StormHelper
 
                 for (var i = 0; i < capturedStormCount; i++)
                 {
-                    SpellCopier.PushCopyOfTopSpell(stackInPlay, capturedSpell);
+                    await SpellCopier.PushCopyAsync(ctx, stackInPlay, capturedSpell).ConfigureAwait(false);
                 }
             });
 

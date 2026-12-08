@@ -37,8 +37,8 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="Majik.Core.Domain.DomainEvents.CreatureAttacksEvent"/> for
 ///   this creature. Resolution exiles the top card of the controller's
 ///   library to their own exile zone and records it in the per-Courier
-///   <see cref="BomatCourierState.ExiledWith"/> ledger — the
-///   "exiled with this creature" relationship the game tracks (CR 400.7).
+///   relation of what this
+///   creature exiled (CR 607.2a).
 ///   "Face down / you can't look at it" is informational hidden-zone
 ///   bookkeeping; the engine has no look-at surface to suppress yet, so the
 ///   card is simply moved (same posture as Emperor of Bones' exile-and-track
@@ -56,9 +56,8 @@ namespace Majik.Core.CardData.Factories;
 ///       <item>"Sacrifice this creature" (CR 701.17) via
 ///       <see cref="AdditionalCost.Sacrifice"/>.</item>
 ///     </list>
-///   Resolution puts every card in the ledger into its owner's hand
-///   (CR 109.5 — "their owners' hands", not the controller's). The ledger
-///   is drained as cards return.</item>
+///   Resolution puts every card exiled with it into its owner's hand
+///   (CR 109.5 — "their owners' hands", not the controller's).</item>
 /// </list>
 ///
 /// <para>
@@ -79,25 +78,6 @@ public static class BomatCourierFactory
     public const string ActivationManaCost = "{R}";
     public const int Power = 1;
     public const int Toughness = 1;
-
-    /// <summary>
-    /// Per-Courier "exiled with this creature" ledger. Keyed off the Courier
-    /// card instance via <see cref="ConditionalWeakTable{TKey,TValue}"/> so
-    /// multiple Couriers in the same game keep separate ledgers (mirrors
-    /// <see cref="EmperorOfBonesFactory"/>).
-    /// </summary>
-    private static readonly ConditionalWeakTable<Card, BomatCourierState> _state = new();
-
-    /// <summary>
-    /// Retrieve the <see cref="BomatCourierState"/> attached to a Courier
-    /// instance produced by this factory. Returns null when the card was
-    /// not built by this factory.
-    /// </summary>
-    public static BomatCourierState? GetState(Card courier)
-    {
-        ArgumentNullException.ThrowIfNull(courier);
-        return _state.TryGetValue(courier, out var s) ? s : null;
-    }
 
     /// <summary>
     /// Construct Bomat Courier for the dispatcher / shape-test path: no
@@ -143,9 +123,6 @@ public static class BomatCourierFactory
         // primary so combat / P-T plumbing treats it as a creature).
         card.AddCardType(CardType.Artifact);
 
-        var state = new BomatCourierState();
-        _state.AddOrUpdate(card, state);
-
         // ----------------------------------------------------------------
         // CR 702.10 — Haste. KeywordAbility marker; combat helpers read it
         // the same way they do for every other haste-bearing factory.
@@ -160,7 +137,7 @@ public static class BomatCourierFactory
         // ----------------------------------------------------------------
         var attackEffect = Effect.WithContext(
             $"{CardName}: exile the top card of your library face down",
-            rc => ResolveAttackExile(card, owner, state, ResolvingGame.Zones(rc, zones)));
+            rc => ResolveAttackExile(card, owner, rc, ResolvingGame.Zones(rc, zones)));
 
         var attackTrigger = new TriggeredAbility(
             source: card,
@@ -178,7 +155,7 @@ public static class BomatCourierFactory
         // ----------------------------------------------------------------
         var returnEffect = Effect.WithContext(
             $"{CardName}: put all cards exiled with this creature into their owners' hands",
-            ctx => ResolveReturnExiled(state, ResolvingGame.Zones(ctx, zones)));
+            ctx => ResolveReturnExiled(card, ctx, ResolvingGame.Zones(ctx, zones)));
 
         var ability = new ActivatedAbility(
             source: card,
@@ -204,11 +181,11 @@ public static class BomatCourierFactory
 
     /// <summary>
     /// Resolve the attacks trigger: exile the top card of the controller's
-    /// library to their own exile zone and record it in the ledger. Empty
-    /// library is a clean no-op.
+    /// library to their own exile zone, exiled with this Courier (CR 607.2a).
+    /// Empty library is a clean no-op.
     /// </summary>
     private static void ResolveAttackExile(
-        Card courier, Player controller, BomatCourierState state, ZoneService? zones)
+        Card courier, Player controller, ResolutionContext rc, ZoneService? zones)
     {
         // The Courier must still be on the battlefield (CR 603.4 — the
         // attacks trigger resolves later; defensive guard).
@@ -229,24 +206,19 @@ public static class BomatCourierFactory
             (top as Card)?.MarkExiledFaceDown(System.Array.Empty<Player>());
         }
 
-        // Per-Courier "exiled with this creature" ledger (CR 400.7).
-        state.AddExiledWith(top);
+        // A replacement may have sent it elsewhere.
+        if (top.Zone == ZoneType.Exile) rc.RecordExiledWith(courier, top);
     }
 
     /// <summary>
-    /// Resolve the activated ability: put every card in the ledger into its
-    /// owner's hand (CR 109.5 — "their owners' hands"). The ledger is drained
-    /// as cards return. Cards no longer in the exile zone are skipped (the
-    /// "exiled with" relationship ends when a card changes zones).
+    /// Resolve the activated ability: put every card exiled with the Courier
+    /// whose ability this is into its owner's hand (CR 109.5 — "their owners'
+    /// hands"; CR 607.2a, 608.2h).
     /// </summary>
-    private static void ResolveReturnExiled(BomatCourierState state, ZoneService? zones)
+    private static void ResolveReturnExiled(Card courier, ResolutionContext ctx, ZoneService? zones)
     {
-        // Snapshot — the ledger is mutated as we drain it.
-        foreach (var exiled in state.ExiledWith.ToList())
+        foreach (var exiled in ctx.ExiledWith(courier))
         {
-            state.RemoveExiledWith(exiled);
-
-            if (exiled.Zone != ZoneType.Exile) continue;
             var cardOwner = exiled.Owner;
             if (cardOwner == null) continue;
 
@@ -261,36 +233,6 @@ public static class BomatCourierFactory
                 exiled.SetZone(ZoneType.Hand);
             }
         }
-    }
-}
-
-/// <summary>
-/// Per-Courier "exiled with this creature" ledger. Tracks the order of
-/// exile so the return is deterministic.
-/// </summary>
-public sealed class BomatCourierState
-{
-    private readonly List<ICard> _exiledWith = new();
-
-    /// <summary>All cards currently exiled with this Courier, in insertion
-    /// order.</summary>
-    public IReadOnlyList<ICard> ExiledWith => _exiledWith;
-
-    /// <summary>Record <paramref name="card"/> as exiled with this Courier.
-    /// Idempotent.</summary>
-    public void AddExiledWith(ICard card)
-    {
-        if (card == null) return;
-        if (_exiledWith.Contains(card)) return;
-        _exiledWith.Add(card);
-    }
-
-    /// <summary>Remove <paramref name="card"/> from the ledger. Returns true
-    /// if the card was in the ledger.</summary>
-    public bool RemoveExiledWith(ICard card)
-    {
-        if (card == null) return false;
-        return _exiledWith.Remove(card);
     }
 }
 

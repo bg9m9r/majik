@@ -79,6 +79,7 @@ public class TheWanderingEmperorFactoryTests
             _alice,
             targetResolver: () => new Permanent[] { creature },
             zoneService: null);
+        _alice.Zones.Battlefield.AddCard(emperor);
 
         emperor.Abilities.OfType<LoyaltyAbility>().Single(a => a.LoyaltyChange == +1).Activate();
 
@@ -94,6 +95,7 @@ public class TheWanderingEmperorFactoryTests
         // "up to one target creature" — zero is a legal choice; with no
         // resolver the clause no-ops but the loyalty change still applies.
         var emperor = TheWanderingEmperorFactory.Create(_alice);
+        _alice.Zones.Battlefield.AddCard(emperor);
 
         emperor.Abilities.OfType<LoyaltyAbility>().Single(a => a.LoyaltyChange == +1).Activate();
 
@@ -108,6 +110,7 @@ public class TheWanderingEmperorFactoryTests
     public void Minus1_CreatesSamuraiToken_2_2_White_Vigilance()
     {
         var emperor = TheWanderingEmperorFactory.Create(_alice);
+        _alice.Zones.Battlefield.AddCard(emperor);
 
         emperor.Abilities.OfType<LoyaltyAbility>().Single(a => a.LoyaltyChange == -1).Activate();
 
@@ -136,12 +139,13 @@ public class TheWanderingEmperorFactoryTests
         tapped.SetOwner(_bob); tapped.SetController(_bob);
         _bob.Zones.Battlefield.AddCard(tapped);
         tapped.SetZone(ZoneType.Battlefield);
-        Fx.Tap(tapped);
+        Fx.Tap(tapped, null);
 
         var emperor = TheWanderingEmperorFactory.Create(
             _alice,
             targetResolver: () => new Permanent[] { tapped },
             zoneService: null);
+        _alice.Zones.Battlefield.AddCard(emperor);
 
         emperor.Abilities.OfType<LoyaltyAbility>().Single(a => a.LoyaltyChange == -2).Activate();
 
@@ -164,7 +168,7 @@ public class TheWanderingEmperorFactoryTests
         artifact.SetOwner(_bob); artifact.SetController(_bob);
         _bob.Zones.Battlefield.AddCard(artifact);
         artifact.SetZone(ZoneType.Battlefield);
-        Fx.Tap(artifact); // tapped, but not a creature → not a legal target
+        Fx.Tap(artifact, null); // tapped, but not a creature → not a legal target
 
         var emperor = TheWanderingEmperorFactory.Create(
             _alice,

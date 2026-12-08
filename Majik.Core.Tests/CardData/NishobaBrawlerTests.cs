@@ -1,3 +1,4 @@
+using Majik.Core.Tests.Helpers;
 using FluentAssertions;
 using Majik.Core.CardData;
 using Majik.Core.CardData.Factories;
@@ -46,7 +47,7 @@ public class NishobaBrawlerTests
 
     private Creature WireBrawler(Player owner)
     {
-        var card = NishobaBrawlerFactory.Create(owner, _effects, _bus);
+        var card = NishobaBrawlerFactory.Create(owner).InGame(_effects);
         card.ActiveEffects = _effects;
         return card;
     }

@@ -82,7 +82,11 @@ public static class LegionLeadershipFactory
         // CR 711 / 712 — attach the MDFC face tracker so the printed
         // back-face name (Legion Stronghold) is observable from the
         // front-face card object. Starts on the front face.
-        card.MdfcState = new MdfcState(CardName, BackName);
+        // CR 712.3, 712.4 — the land back face is played with no stack
+        // (MdfcCastFlow): without this descriptor it could not be played at
+        // all (#4006 review: the inventory's face check).
+        card.MdfcState = new MdfcState(CardName, BackName,
+            MdfcFace.Land(BackName, (landOwner, replacements) => LegionStrongholdFactory.Create(landOwner, replacements)));
         return card;
     }
 
@@ -138,9 +142,10 @@ public static class LegionLeadershipFactory
 
     private static void Resolve(object resolved)
     {
-        // CR 608.2b — illegal target: only Creatures on the battlefield
-        // with a live continuous-effects service are affected.
-        if (resolved is not Creature target) return;
+        // CR 608.2b — illegal target: only creatures on the battlefield
+        // with a live continuous-effects service are affected. #4352 — a
+        // creature by its current types (an animated land too, CR 613.1d).
+        if (resolved is not Permanent target || !target.IsEffectivelyCreature()) return;
         if (target.Zone != ZoneType.Battlefield) return;
         if (target.ActiveEffects == null) return;
 
@@ -148,7 +153,7 @@ public static class LegionLeadershipFactory
         // creature's current power) at the moment Legion Leadership starts
         // resolving. Registers a Layer 7c +X/+0 pump via the target's own
         // ActiveEffects service (same snapshot pattern as BerserkFactory).
-        var x = target.GetPower();
+        var x = target.GetEffectivePower();
         if (x > 0)
         {
             target.ActiveEffects.Register(

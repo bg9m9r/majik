@@ -9,6 +9,7 @@ using Majik.Core.Domain.DomainEvents;
 using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Zones;
+using Majik.Core.Tests.Helpers;
 using Xunit;
 
 namespace Majik.Core.Tests.CardData;
@@ -43,12 +44,10 @@ public class ReckonerBankbusterTests
         c.ManaCost.Should().Be("{2}");
         c.HasType(CardType.Artifact).Should().BeTrue(
             "Reckoner Bankbuster is an Artifact (Vehicle)");
-        c.HasType(CardType.Creature).Should().BeTrue(
-            "v1 vehicle shell is a Creature so CrewAction flows P/T through " +
-            "VehicleCrewEffect");
+        c.HasType(CardType.Creature).Should().BeFalse(
+            "CR 301.7: a Vehicle is not a creature until it is crewed");
         c.HasSubtype(CardSubtype.Vehicle).Should().BeTrue();
-        c.BasePower.Should().Be(0);
-        c.BaseToughness.Should().Be(4);
+        c.PrintedPowerToughness.Should().Be((4, 4));
         c.Owner.Should().BeSameAs(_alice);
         c.Controller.Should().BeSameAs(_alice);
     }
@@ -58,7 +57,7 @@ public class ReckonerBankbusterTests
     {
         var c = NamedCardFactory.Create("Reckoner Bankbuster", _alice);
 
-        c.Should().BeOfType<Creature>();
+        c.Should().BeOfType<Artifact>();
         c.Name.Should().Be("Reckoner Bankbuster");
         c.HasType(CardType.Artifact).Should().BeTrue();
         c.HasSubtype(CardSubtype.Vehicle).Should().BeTrue();
@@ -71,18 +70,13 @@ public class ReckonerBankbusterTests
     [Fact]
     public void Etb_PlacesThreeChargeCounters()
     {
-        var card = ReckonerBankbusterFactory.Create(_alice);
-        _alice.Zones.Battlefield.AddCard(card);
-        card.SetZone(ZoneType.Battlefield);
-
-        var etb = card.Abilities.OfType<TriggeredAbility>()
-            .Single(t => t.IsTriggered(
-                new CardMovedEvent(card, ZoneType.Hand, ZoneType.Battlefield)));
-
-        foreach (var e in etb.Effects) e.Execute();
+        var card = EntersWithCountersHarness.Enter(ReckonerBankbusterFactory.Create(_alice));
 
         card.Counters.Count(CounterType.Charge).Should().Be(3,
-            "Bankbuster enters with three charge counters (CR 122)");
+            "Bankbuster enters with three charge counters, as it enters (CR 122.6, 614.1c)");
+        card.Abilities.OfType<TriggeredAbility>()
+            .Should().NotContain(t => t.IsTriggered(new CardMovedEvent(card, ZoneType.Hand, ZoneType.Battlefield)),
+                "#4050: no enters trigger adds them");
     }
 
     // -----------------------------------------------------------------------

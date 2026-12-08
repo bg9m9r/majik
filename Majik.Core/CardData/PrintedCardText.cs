@@ -8,7 +8,7 @@ namespace Majik.Core.CardData;
 /// </summary>
 public static class PrintedCardText
 {
-    private static readonly Lazy<EmbeddedCardRepository> Cards = new(() => new EmbeddedCardRepository());
+    private static readonly Lazy<EmbeddedCardRepository> Cards = new(() => EmbeddedCardRepository.Shared);
 
     /// <summary>The printed text of <paramref name="cardName"/>; throws when the card is not in the card data.</summary>
     public static string Of(string cardName) =>

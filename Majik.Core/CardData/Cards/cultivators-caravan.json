@@ -1,6 +1,6 @@
 {
   "name": "Cultivator's Caravan",
-  "types": ["Creature", "Artifact"],
+  "types": ["Artifact"],
   "subtypes": ["Vehicle"],
   "manaCost": "{3}",
   "power": 5,

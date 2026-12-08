@@ -1,17 +1,12 @@
 using FluentAssertions;
 using Majik.Core.Abilities;
-using Majik.Core.CardData;
-using Majik.Core.CardData.Factories;
+
 using Majik.Core.Cards;
-using Majik.Core.Combat;
-using Majik.Core.Effects;
-using Majik.Core.Events;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
-using Majik.Core.Rules;
-using Majik.Core.Services;
 using Majik.Core.Zones;
+using Majik.TestSupport;
 using Xunit;
 
 namespace Majik.Core.Tests.Game;
@@ -43,33 +38,21 @@ public class TurnDriverCastManaRefundTests
     [Fact]
     public async Task FailedTargeting_DoesNotWasteTappedLand_CR732Rewind()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var replacements = new ReplacementBus();
-        var zones = new ZoneService(bus, replacements);
-        var triggers = new TriggerManager(stack, bus);
-        var resolver = new StackResolver(bus, zones);
-        var sba = new StateBasedActions(bus, zones, triggers);
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
-        var players = new List<Player> { alice, bob };
-        var priority = new PriorityManager(players, stack, bus, triggers);
+        var game = new TestGame();
+        var stack = game.Services.Stack;
+        var alice = game.Alice;
+        var bob = game.Bob;
 
         // Alice's only mana source — the land the failed cast must not waste.
-        var mountain = (Permanent)NamedCardFactory.Create("Mountain", alice);
-        mountain.SetZone(ZoneType.Battlefield);
-        alice.Zones.Battlefield.AddCard(mountain);
+        var mountain = (Permanent)game.Place(alice, "Mountain");
 
-        var bolt = new Instant("Doom Bolt", "{R}") { Owner = alice, Zone = ZoneType.Hand };
-        alice.Zones.Hand.AddCard(bolt);
+        var bolt = game.Place(alice, new Instant("Doom Bolt", "{R}"), ZoneType.Hand);
 
-        foreach (var p in players)
+        foreach (var p in game.Players)
         {
             for (var i = 0; i < 5; i++)
             {
-                var c = NamedCardFactory.Create("Island", p);
-                c.SetZone(ZoneType.Library);
-                p.Zones.Library.AddCard(c);
+                game.Place(p, "Island", ZoneType.Library);
             }
         }
 
@@ -98,16 +81,7 @@ public class TurnDriverCastManaRefundTests
         var bobAgent = new ScriptedAgent();
         for (var i = 0; i < 30; i++) bobAgent.QueuePriority(PriorityAction.Pass);
 
-        var driver = new TurnDriver(
-            players,
-            new Dictionary<Player, IPlayerAgent> { [alice] = aliceAgent, [bob] = bobAgent },
-            stack, zones, triggers, resolver, sba, priority,
-            new CombatFlow(bus, sba),
-            continuousEffects: null,
-            spellDefinitionResolver: defResolver,
-            replacements: replacements,
-            landDropTracker: new LandDropTracker(),
-            eventBus: bus);
+        var driver = NewDriver(game, aliceAgent, bobAgent, defResolver);
 
         await driver.RunTurnAsync(alice, turnNumber: 2);
 
@@ -128,28 +102,18 @@ public class TurnDriverCastManaRefundTests
     [Fact]
     public async Task FailedTargeting_RestoresFloatingManaPool_CR732Rewind()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var replacements = new ReplacementBus();
-        var zones = new ZoneService(bus, replacements);
-        var triggers = new TriggerManager(stack, bus);
-        var resolver = new StackResolver(bus, zones);
-        var sba = new StateBasedActions(bus, zones, triggers);
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
-        var players = new List<Player> { alice, bob };
-        var priority = new PriorityManager(players, stack, bus, triggers);
+        var game = new TestGame();
+        var stack = game.Services.Stack;
+        var alice = game.Alice;
+        var bob = game.Bob;
 
-        var bolt = new Instant("Doom Bolt", "{R}") { Owner = alice, Zone = ZoneType.Hand };
-        alice.Zones.Hand.AddCard(bolt);
+        var bolt = game.Place(alice, new Instant("Doom Bolt", "{R}"), ZoneType.Hand);
 
-        foreach (var p in players)
+        foreach (var p in game.Players)
         {
             for (var i = 0; i < 5; i++)
             {
-                var c = NamedCardFactory.Create("Island", p);
-                c.SetZone(ZoneType.Library);
-                p.Zones.Library.AddCard(c);
+                game.Place(p, "Island", ZoneType.Library);
             }
         }
 
@@ -174,24 +138,15 @@ public class TurnDriverCastManaRefundTests
         var bobAgent = new ScriptedAgent();
         for (var i = 0; i < 30; i++) bobAgent.QueuePriority(PriorityAction.Pass);
 
-        var driver = new TurnDriver(
-            players,
-            new Dictionary<Player, IPlayerAgent> { [alice] = aliceAgent, [bob] = bobAgent },
-            stack, zones, triggers, resolver, sba, priority,
-            new CombatFlow(bus, sba),
-            continuousEffects: null,
-            spellDefinitionResolver: defResolver,
-            replacements: replacements,
-            landDropTracker: new LandDropTracker(),
-            eventBus: bus);
+        var driver = NewDriver(game, aliceAgent, bobAgent, defResolver);
 
         await driver.RunTurnAsync(alice, turnNumber: 2);
 
         alice.Zones.Hand.GetCards().Should().Contain(bolt,
             "the spell returns to the zone it came from (CR 732.1)");
         stack.Count.Should().Be(0);
-        // Pools are swept at cleanup, so assert the snapshot the agent took
-        // at its first priority window AFTER the failed cast (same turn).
+        // Assert the snapshot the agent took at its first priority window
+        // AFTER the failed cast (same turn).
         aliceAgent.PoolAfterCastAttempt.Should().NotBeNull();
         aliceAgent.PoolAfterCastAttempt!.Red.Should().Be(1,
             "payments already made are canceled (CR 732.1) — the floating " +
@@ -206,13 +161,12 @@ public class TurnDriverCastManaRefundTests
     [Fact]
     public async Task CastAsync_PaymentCallback_RunsAfterTargetCollection()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var flow = new SpellCastFlow(stack, new ZoneService(bus), bus);
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
-        var bolt = new Instant("Bolt", "{R}") { Owner = alice, Zone = ZoneType.Hand };
-        alice.Zones.Hand.AddCard(bolt);
+        var game = new TestGame();
+        var stack = game.Services.Stack;
+        var flow = new SpellCastFlow(stack, game.Services.Zones, game.Services.EventBus);
+        var alice = game.Alice;
+        var bob = game.Bob;
+        var bolt = game.Place(alice, new Instant("Bolt", "{R}"), ZoneType.Hand);
 
         var events = new List<string>();
         var agent = new TargetRecordingAgent(events, new object[] { bob });
@@ -246,12 +200,11 @@ public class TurnDriverCastManaRefundTests
     [Fact]
     public async Task CastAsync_TargetingFails_PaymentCallbackNeverRuns()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var flow = new SpellCastFlow(stack, new ZoneService(bus), bus);
-        var alice = new Player("Alice", 20);
-        var bolt = new Instant("Bolt", "{R}") { Owner = alice, Zone = ZoneType.Hand };
-        alice.Zones.Hand.AddCard(bolt);
+        var game = new TestGame();
+        var stack = game.Services.Stack;
+        var flow = new SpellCastFlow(stack, game.Services.Zones, game.Services.EventBus);
+        var alice = game.Alice;
+        var bolt = game.Place(alice, new Instant("Bolt", "{R}"), ZoneType.Hand);
 
         var paid = false;
         var agent = new TargetRecordingAgent(new List<string>(), Array.Empty<object>());
@@ -287,12 +240,11 @@ public class TurnDriverCastManaRefundTests
     [Fact]
     public async Task CastAsync_PaymentFails_CastIsIllegal_CardStaysInHand()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var flow = new SpellCastFlow(stack, new ZoneService(bus), bus);
-        var alice = new Player("Alice", 20);
-        var bolt = new Instant("Bolt", "{R}") { Owner = alice, Zone = ZoneType.Hand };
-        alice.Zones.Hand.AddCard(bolt);
+        var game = new TestGame();
+        var stack = game.Services.Stack;
+        var flow = new SpellCastFlow(stack, game.Services.Zones, game.Services.EventBus);
+        var alice = game.Alice;
+        var bolt = game.Place(alice, new Instant("Bolt", "{R}"), ZoneType.Hand);
 
         var agent = new TargetRecordingAgent(new List<string>(), Array.Empty<object>());
         var ctx = new GameContext(
@@ -315,6 +267,22 @@ public class TurnDriverCastManaRefundTests
         bolt.Zone.Should().Be(ZoneType.Hand);
         stack.Count.Should().Be(0);
     }
+
+    /// <summary>The game's services under a driver whose spell definitions are
+    /// the test's: the failing definition is the injected failure.</summary>
+    private static TurnDriver NewDriver(
+        TestGame game, IPlayerAgent aliceAgent, IPlayerAgent bobAgent,
+        Func<ICard, Player, Majik.Core.Stack.Stack?, SpellDefinition?> spellDefinitions) =>
+        new(
+            game.Players,
+            new Dictionary<Player, IPlayerAgent> { [game.Alice] = aliceAgent, [game.Bob] = bobAgent },
+            game.Services.Stack, game.Services.Zones, game.Services.Triggers, game.Services.Resolver,
+            game.Services.StateBasedActions, game.Services.Priority, game.Services.Combat,
+            continuousEffects: game.Services.Effects,
+            spellDefinitionResolver: spellDefinitions,
+            replacements: game.Services.Replacements,
+            landDropTracker: game.Services.LandDrops,
+            eventBus: game.Services.EventBus);
 
     /// <summary>Minimal agent: records when targets are asked and returns the
     /// canned pick; queues nothing else (no other prompt should fire).</summary>
@@ -374,8 +342,7 @@ public class TurnDriverCastManaRefundTests
         private bool _floated;
 
         /// <summary>Pool snapshot taken at the first priority window AFTER
-        /// the cast was proposed — i.e. after the dispatch failed. Pools are
-        /// swept at cleanup, so this is the observable refund surface.</summary>
+        /// the cast was proposed — i.e. after the dispatch failed.</summary>
         public Majik.Core.ValueObjects.ManaPool? PoolAfterCastAttempt { get; private set; }
 
         public PoolFloatingMainPhaseCastAgent(ScriptedAgent inner, ICard card, Player self)
@@ -394,7 +361,10 @@ public class TurnDriverCastManaRefundTests
             var action = await _innerCastAgent.ChoosePriorityActionAsync(ctx, ct);
             if (!_floated && action is PriorityAction.CastSpell)
             {
-                _self.AddManaToPool(Majik.Core.ValueObjects.ManaCost.Parse("{R}"));
+                // A rejected proposal counts as a pass, so the next window is in a
+                // later step: the mana is made to last, to see what the rewind left.
+                _self.AddManaToPool(Majik.Core.ValueObjects.ManaCost.Parse("{R}"),
+                    lasts: Majik.Core.Mana.ManaDuration.Turn);
                 _floated = true;
             }
             return action;

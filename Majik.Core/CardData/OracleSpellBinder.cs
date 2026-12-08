@@ -32,6 +32,10 @@ public static class OracleSpellBinder
 
     public static SpellTemplateRegistry Registry { get; } = BuildRegistry();
 
+    /// <summary>Forgets what the composer bound clauses to (#4857: a timing
+    /// test's cold start, with <see cref="SpellTemplateCoverage.ForgetForTests"/>).</summary>
+    internal static void ForgetBoundClausesForTests() => _composer.ForgetForTests();
+
     private static SpellTemplateRegistry BuildRegistry()
     {
         var reg = new SpellTemplateRegistry(BuildTemplateList());
@@ -64,7 +68,6 @@ public static class OracleSpellBinder
             new SpellTemplates.Templates.Damage.SelfFightTemplate(),
             new SpellTemplates.Templates.Damage.AsymmetricFightTemplate(),
             new SpellTemplates.Templates.Damage.ChooseAndFightTemplate(),
-            new SpellTemplates.Templates.Damage.ExsanguinateDrainTemplate(),
             new SpellTemplates.Templates.Damage.EachOpponentLosesLifeTemplate(),
             new SpellTemplates.Templates.Damage.DealsNDamageEachOpponentTemplate(),
             new SpellTemplates.Templates.Damage.DamageEachPlayerTemplate(),
@@ -91,7 +94,6 @@ public static class OracleSpellBinder
             new SpellTemplates.Templates.Resource.YouLoseLifeTemplate(),
             new SpellTemplates.Templates.Resource.EachPlayerDrawsTemplate(),
             new SpellTemplates.Templates.Resource.TargetPlayerLosesLifeTemplate(),
-            new SpellTemplates.Templates.Library.StargazeTemplate(),
             new SpellTemplates.Templates.Library.LookAtTopPutKInHandTemplate(),
             new SpellTemplates.Templates.Library.ImpulseMayRevealFilterTemplate(),
             new SpellTemplates.Templates.Library.LookAtTopPutOneInHandTemplate(),
@@ -187,8 +189,6 @@ public static class OracleSpellBinder
             new SpellTemplates.Templates.Bespoke.MalevolentRumblePatternTemplate(),
             new SpellTemplates.Templates.Bespoke.GrappleWithThePastPatternTemplate(),
             new SpellTemplates.Templates.Bespoke.ExpressiveIterationTemplate(),
-            new SpellTemplates.Templates.Bespoke.WelcomeToTheFoldTemplate(),
-            new SpellTemplates.Templates.Bespoke.AetherizeTemplate(),
         new SpellTemplates.Templates.Bespoke.ArcTrailTemplate(),
         new SpellTemplates.Templates.Bespoke.LoreCounterOnSagaTemplate(),
             new SpellTemplates.Templates.Bespoke.BrainstormTemplate(),

@@ -4,16 +4,16 @@ using Majik.Core.Cards;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 public class LoyaltyAbilityTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     private Planeswalker MakeWalker(int loyalty = 4)
     {
-        var pw = new Planeswalker("Jace", "2UU", loyalty)
-        { Owner = _alice, Controller = _alice, Zone = ZoneType.Battlefield };
-        return pw;
+        return _game.Place(_alice, new Planeswalker("Jace", "2UU", loyalty));
     }
 
     [Fact]

@@ -8,6 +8,7 @@ using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Tests.Snapshots;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.Definitions;
 
@@ -45,8 +46,6 @@ public class JsonCardDefToCardDefParityTests
     private const string ResourcePrefix = "Majik.Core.CardData.Cards.";
     private const string ResourceSuffix = ".json";
 
-    private static readonly Player Alice = new("Alice", 20);
-
     [Fact]
     public void AllEmbeddedJsonCards_Digest_MatchesGolden()
     {
@@ -82,8 +81,8 @@ public class JsonCardDefToCardDefParityTests
     /// card. Each card builds through the production
     /// <see cref="CardDefinitionFactory.Build(CardDefinition, Player, ReplacementBus?)"/>
     /// entry point (now backed by <see cref="CardDefinition.ToCardDef"/>),
-    /// with a fresh <see cref="ReplacementBus"/> so counter-replacement
-    /// registrations are captured.
+    /// in a fresh game, so the counter-replacement
+    /// registrations on its <see cref="ReplacementBus"/> are captured.
     /// </summary>
     private static string BuildAllDigests()
     {
@@ -103,11 +102,14 @@ public class JsonCardDefToCardDefParityTests
                 continue;
             }
 
-            var bus = new ReplacementBus();
+            // One game per card: its replacement bus then holds only what this
+            // card registered.
+            using var game = new TestGame();
+            var bus = game.Services.Replacements;
             ICard card;
             try
             {
-                card = CardDefinitionFactory.Build(def, Alice, bus);
+                card = CardDefinitionFactory.Build(def, game.Alice, bus);
             }
             catch (Exception ex)
             {

@@ -14,6 +14,7 @@ using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -33,20 +34,18 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class AnOfferYouCantRefuseTests
 {
-    private readonly EventBus _bus = new();
-    private readonly Majik.Core.Stack.Stack _stack;
+    private readonly TestGame _game = new();
+    private Majik.Core.Events.IEventBus _bus => _game.Services.EventBus;
+    private Majik.Core.Stack.Stack _stack => _game.Services.Stack;
     private readonly SpellCastFlow _flow;
-    private readonly ZoneService _zones;
-    private readonly StackResolver _resolver;
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private Majik.Core.Services.ZoneService _zones => _game.Services.Zones;
+    private Majik.Core.Services.StackResolver _resolver => _game.Services.Resolver;
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     public AnOfferYouCantRefuseTests()
     {
-        _stack = new Majik.Core.Stack.Stack(_bus);
-        _zones = new ZoneService(_bus);
         _flow = new SpellCastFlow(_stack, _zones, _bus);
-        _resolver = new StackResolver(_bus, _zones);
     }
 
     // -----------------------------------------------------------------------
@@ -56,7 +55,7 @@ public class AnOfferYouCantRefuseTests
     [Fact]
     public void Create_HasInstantShape_Blue()
     {
-        var offer = AnOfferYouCantRefuseFactory.Create(_alice);
+        var offer = (Instant)_game.Game.CreateCard(_alice, "An Offer You Can't Refuse");
 
         offer.Name.Should().Be("An Offer You Can't Refuse");
         offer.HasType(CardType.Instant).Should().BeTrue();
@@ -100,9 +99,8 @@ public class AnOfferYouCantRefuseTests
     [Fact]
     public async Task CountersNoncreatureSpell_AndGivesControllerTwoTreasures()
     {
-        var offer = AnOfferYouCantRefuseFactory.Create(_alice);
-        offer.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(offer);
+        var offer = (Instant)_game.Game.CreateCard(_alice, "An Offer You Can't Refuse");
+        _game.Place(_alice, offer, ZoneType.Hand);
 
         // Bob casts a noncreature spell (Lightning Bolt {R}).
         var bobBolt = new Instant("Lightning Bolt", "{R}") { Owner = _bob, Controller = _bob };
@@ -142,9 +140,8 @@ public class AnOfferYouCantRefuseTests
     [Fact]
     public async Task DoesNotCounterCreatureSpell_NoTreasures()
     {
-        var offer = AnOfferYouCantRefuseFactory.Create(_alice);
-        offer.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(offer);
+        var offer = (Instant)_game.Game.CreateCard(_alice, "An Offer You Can't Refuse");
+        _game.Place(_alice, offer, ZoneType.Hand);
 
         // Bob casts a creature spell (Grizzly Bears {1}{G}).
         var bobBear = new Creature("Grizzly Bears", "{1}{G}", 2, 2) { Owner = _bob, Controller = _bob };

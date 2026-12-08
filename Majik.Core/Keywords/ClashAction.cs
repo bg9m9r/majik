@@ -111,6 +111,26 @@ public static class ClashAction
             OtherWon: otherWon);
     }
 
+    /// <summary>
+    /// CR 701.30 — "clash with an opponent": <paramref name="initiator"/>
+    /// chooses which opponent (CR 102.3), then the two clash. Null when no
+    /// opponent can be chosen: there is no clash.
+    /// </summary>
+    public static async ValueTask<ClashResult?> ClashWithAnOpponentAsync(
+        Player initiator, Majik.Core.Abilities.ResolutionContext ctx, string label)
+    {
+        ArgumentNullException.ThrowIfNull(initiator);
+        ArgumentNullException.ThrowIfNull(ctx);
+
+        var opponent = await Majik.Core.CardData.ContextOpponents
+            .ChooseAsync(ctx, initiator, label).ConfigureAwait(false);
+        if (opponent is null) return null;
+
+        return await ClashAsync(
+            initiator, opponent, ctx.AgentFor(initiator), AgentRegistry.Get(opponent), ctx.Game, ctx.Ct)
+            .ConfigureAwait(false);
+    }
+
     private static async ValueTask ApplyTopOrBottomChoiceAsync(
         Player player,
         ICard? revealed,

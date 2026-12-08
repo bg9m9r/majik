@@ -24,7 +24,7 @@ namespace Majik.Core.Api.Tests.DeckCardBehaviour;
 [Trait("Category", "DeckCardBehaviour")]
 public sealed class ManaPromptSourcesGuardTests(ITestOutputHelper output)
 {
-    public static TheoryData<string> Decks => new() { "Yawg", "Burn", "Affinity", "AzoriusBlink", "EldraziTron", "DomainZoo", "Prowess", "GruulBroodscale" };
+    public static TheoryData<string> Decks => new() { "Yawg", "Burn", "Affinity", "AzoriusBlink", "EldraziTron", "DomainZoo", "Prowess", "SultaiMidrange" };
 
     [Theory]
     [MemberData(nameof(Decks))]

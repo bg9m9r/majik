@@ -4,6 +4,7 @@ using Majik.Core.Game;
 using Majik.Core.Keywords;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Primitives;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -157,9 +158,9 @@ public static class TendrilsOfAgonyFactory
                             // is not target-gated and still fires.
                             if (resolved is Player target)
                             {
-                                target.LoseLife(LifeSwing);
+                                Fx.LoseLife(target, LifeSwing);
                             }
-                            controller.GainLife(LifeSwing);
+                            Fx.GainLife(controller, LifeSwing);
                         }),
                 };
             });

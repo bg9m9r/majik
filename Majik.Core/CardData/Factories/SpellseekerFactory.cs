@@ -104,7 +104,7 @@ public static class SpellseekerFactory
                 // LibrarySearch xmldoc).
                 var pick = await Majik.Core.Zones.LibrarySearch.PromptOnlyAsync(
                     ctx, controller, candidates,
-                    "instant or sorcery card with mana value 2 or less").ConfigureAwait(false);
+                    "instant or sorcery card with mana value 2 or less", revealReason: CardName).ConfigureAwait(false);
 
                 if (pick != null)
                 {
