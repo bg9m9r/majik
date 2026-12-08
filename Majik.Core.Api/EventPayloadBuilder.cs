@@ -201,12 +201,12 @@ public static class EventPayloadBuilder
             SourceInstanceId: Id(x.Effect.Source, viewer) ?? Guid.Empty,
             SourceName: DisplayName(x.Effect.Source, viewer),
             Layer: x.Effect.Layer.ToString(),
-            Description: x.Effect.Description)),
+            Description: EffectText(x.Effect, viewer))),
         ContinuousEffectRemovedEvent x => Serialize(new ContinuousEffectRemovedPayload(
             SourceInstanceId: Id(x.Effect.Source, viewer) ?? Guid.Empty,
             SourceName: DisplayName(x.Effect.Source, viewer),
             Layer: x.Effect.Layer.ToString(),
-            Description: x.Effect.Description)),
+            Description: EffectText(x.Effect, viewer))),
         // CR 602 — activated ability put on the stack. Carries controller +
         // source identity so the portal can render the game-log entry
         // ("Alice activated Bloodstained Mire") without refetching /state.
@@ -381,6 +381,10 @@ public static class EventPayloadBuilder
 
     private static bool IsFaceDown(ICard? card) => StateSnapshotter.IsFaceDown(card);
 
+    // The text of a face-down object's effect would name it.
+    private static string EffectText(Majik.Core.Effects.ContinuousEffect effect, Player? viewer) =>
+        StateSnapshotter.IsFaceDownTo(effect.Source, viewer) ? "continuous effect" : effect.Description;
+
     private static Guid? Id(ICard? card, Player? viewer) =>
         card is null ? null : StateSnapshotter.IdFor(card, viewer);
 
@@ -408,7 +412,7 @@ public static class EventPayloadBuilder
     // permanent entering the battlefield (manifest, cloak): its payload is the
     // face-down 2/2 for anyone who may not look at it.
     private static bool EntersFaceDown(CardMovedEvent x) =>
-        x.ToZone is ZoneType.Battlefield or ZoneType.Stack && IsFaceDown(x.Card);
+        x.ToZone is ZoneType.Battlefield or ZoneType.Stack && IsFaceDown(x.ArrivedCard);
 
     // CR 406.3 — a card put into exile face down.
     private static bool IntoFaceDownExile(CardMovedEvent x) =>

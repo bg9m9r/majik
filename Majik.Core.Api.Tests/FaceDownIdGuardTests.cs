@@ -10,12 +10,12 @@ using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
-using Majik.Core.Spells;
 using Majik.Core.Targeting;
 using Majik.Core.Zones;
-using Majik.TestSupport;
 using Majik.Core.ValueObjects;
+using Majik.TestSupport;
 using Xunit;
+using Spell = Majik.Core.Spells.Spell;
 
 namespace Majik.Core.Api.Tests;
 
