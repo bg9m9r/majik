@@ -4,7 +4,7 @@ namespace Majik.Core.CardData;
 /// #4156 — cards with printed text the engine does not run, outside the
 /// spell lists (<see cref="SpellTemplates.PartialTemplateBinds"/>,
 /// <see cref="UnsupportedSpells"/>). Read only through
-/// <see cref="CardImplementation"/>. Both lists are shrink-only and guarded
+/// <see cref="CardImplementation"/>. Every list is shrink-only and guarded
 /// against the built-in decks: an entry leaves when its item is fixed.
 /// </summary>
 public static class UnimplementedCards
@@ -211,33 +211,151 @@ public static class UnimplementedCards
         || (name.IndexOf(" // ", StringComparison.Ordinal) is var i and > 0
             && Lines.TryGetValue(name[..i], out gap!));
 
+    /// <summary>#4859 — the cast keywords with no item of their own yet.</summary>
+    public const int CastKeywordsNeverOffered = 4859;
+
     /// <summary>
-    /// Cards that are not playable because a printed way to cast them is
-    /// never offered.
-    /// Owner decision, 2026-12-07 (#4825): such a card is refused like every
-    /// partly working card, by <see cref="CardImplementation.IsPlayable(string?, out string?)"/>;
-    /// it is no longer playable for its mana cost with a notice (the older
-    /// #4156 reading). One item per mechanism. Shrink-only: an entry leaves
-    /// when its way to cast works in a real game.
+    /// Keywords for a way to cast a card that a player is never offered, each
+    /// with the item that builds it. Owner decision, 2026-12-07 (#4825 and #4847):
+    /// a card that prints one is refused like every partly working card, by
+    /// <see cref="CardImplementation.IsPlayable(string?, out string?)"/>; it
+    /// is not playable for its mana cost with the keyword missing. The cards
+    /// are not listed: <see cref="PrintedCastWays"/> reads the keyword lines
+    /// of the card data (CR 702.1), so a new card with the keyword is refused
+    /// without an entry anywhere. Shrink-only: a keyword leaves when a real
+    /// game offers it, and every card that prints it is playable again.
+    /// <para>What a player is offered is one cast option
+    /// (<c>Majik.Core.Api.CastOptions</c>: the mana cost, flashback, a pitch
+    /// cost, a cast from exile, a back face, kicker, evoke, spectacle,
+    /// suspend, a split half, fuse, an adventure), what the cast itself asks
+    /// (convoke, gift, escalate, modes, X) and what needs no choice
+    /// (affinity). A keyword is listed when it is none of those:</para>
+    /// <list type="bullet">
+    /// <item>an alternative cost, or a cast from another zone, with no cast
+    /// option (dash, CR 702.109; overload, CR 702.96; foretell, CR 702.143;
+    /// morph, CR 702.37; aftermath, CR 702.127; plot, CR 702.170, a special
+    /// action from hand);</item>
+    /// <item>an optional additional cost no cast option carries (replicate,
+    /// CR 702.56; multikicker, CR 702.33c; buyback, CR 702.27; offspring,
+    /// CR 702.175), though a factory may build the cost and its effect for a
+    /// caller that never adds it.</item>
+    /// </list>
+    /// Ninjutsu (CR 702.49) left the list when it was built (#4166, #4865).
+    /// Splice (CR 702.47) is listed by the owner's decision of 2026-12-07
+    /// (#4860): refused until it is built (#4868). Delve, improvise and
+    /// escape are not listed, by the same decision: a player is to be offered
+    /// them as the bot already pays them (#4860), so their cards stay
+    /// playable.
+    /// </summary>
+    public static readonly IReadOnlyDictionary<string, int> CastWayKeywords = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase)
+    {
+        ["Warp"] = 4162,
+        ["Dash"] = 4163,
+        ["Offspring"] = 4164,
+        ["Impending"] = 4167,
+        ["Replicate"] = 4168,
+        ["Plot"] = 3606,
+        ["Sneak"] = 4447,
+        ["Splice"] = SpliceNeverOffered,
+        // #4859 — alternative costs and casts from another zone.
+        ["Aftermath"] = CastKeywordsNeverOffered,
+        ["Awaken"] = CastKeywordsNeverOffered,
+        ["Bestow"] = CastKeywordsNeverOffered,
+        ["Blitz"] = CastKeywordsNeverOffered,
+        ["Cleave"] = CastKeywordsNeverOffered,
+        ["Disguise"] = CastKeywordsNeverOffered,
+        ["Disturb"] = CastKeywordsNeverOffered,
+        ["Emerge"] = CastKeywordsNeverOffered,
+        ["Foretell"] = CastKeywordsNeverOffered,
+        ["Freerunning"] = CastKeywordsNeverOffered,
+        ["Harmonize"] = CastKeywordsNeverOffered,
+        ["Jump-start"] = CastKeywordsNeverOffered,
+        ["Mayhem"] = CastKeywordsNeverOffered,
+        ["Megamorph"] = CastKeywordsNeverOffered,
+        ["Miracle"] = CastKeywordsNeverOffered,
+        ["Morph"] = CastKeywordsNeverOffered,
+        ["Mutate"] = CastKeywordsNeverOffered,
+        ["Overload"] = CastKeywordsNeverOffered,
+        ["Prototype"] = CastKeywordsNeverOffered,
+        ["Prowl"] = CastKeywordsNeverOffered,
+        ["Retrace"] = CastKeywordsNeverOffered,
+        ["Surge"] = CastKeywordsNeverOffered,
+        ["Web-slinging"] = CastKeywordsNeverOffered,
+        // #4859 — optional additional costs.
+        ["Bargain"] = CastKeywordsNeverOffered,
+        ["Buyback"] = CastKeywordsNeverOffered,
+        ["Casualty"] = CastKeywordsNeverOffered,
+        ["Conspire"] = CastKeywordsNeverOffered,
+        ["Entwine"] = CastKeywordsNeverOffered,
+        ["Multikicker"] = CastKeywordsNeverOffered,
+    };
+
+    /// <summary>#4868 — splice, refused until it is built (owner decision, 2026-12-07, #4860).</summary>
+    public const int SpliceNeverOffered = 4868;
+
+    /// <summary>#4863 — keyword abilities activated from the hand or the graveyard that no card is built with.</summary>
+    public const int HandAndGraveyardAbilitiesNeverOffered = 4863;
+
+    /// <summary>
+    /// Keywords for an ability a card has in its owner's graveyard or hand
+    /// (CR 113.6) that a player is never offered: unearth (CR 702.84),
+    /// embalm (CR 702.128), eternalize (CR 702.129) and scavenge (CR 702.97)
+    /// from the graveyard, reinforce (CR 702.77) from the hand. No card is
+    /// built with the ability, so nothing offers it (the offer reads
+    /// <c>ActivationZone</c>; cycling and channel are built and offered).
+    /// The same decision and the same rule as <see cref="CastWayKeywords"/>:
+    /// a card that prints one on a keyword line is refused, read from the
+    /// card data by <see cref="PrintedCastWays"/>. Shrink-only.
+    /// <para>Transmute (CR 702.53) is not listed: it is built and offered for
+    /// some cards (Drift of Phantasms) and not others, which needs a rule
+    /// finer than the keyword (#4863).</para>
+    /// </summary>
+    public static readonly IReadOnlyDictionary<string, int> AbilityKeywords = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase)
+    {
+        ["Unearth"] = HandAndGraveyardAbilitiesNeverOffered,
+        ["Embalm"] = HandAndGraveyardAbilitiesNeverOffered,
+        ["Eternalize"] = HandAndGraveyardAbilitiesNeverOffered,
+        ["Scavenge"] = HandAndGraveyardAbilitiesNeverOffered,
+        ["Reinforce"] = HandAndGraveyardAbilitiesNeverOffered,
+    };
+
+    /// <summary>Every keyword a card is refused for printing
+    /// (<see cref="CastWayKeywords"/> and <see cref="AbilityKeywords"/>),
+    /// with its item.</summary>
+    public static IEnumerable<KeyValuePair<string, int>> NeverOfferedKeywords => CastWayKeywords.Concat(AbilityKeywords);
+
+    /// <summary>The item of a keyword on <see cref="NeverOfferedKeywords"/>.</summary>
+    public static bool TryGetKeywordItem(string keyword, out int issue) =>
+        CastWayKeywords.TryGetValue(keyword, out issue) || AbilityKeywords.TryGetValue(keyword, out issue);
+
+    /// <summary>The never-offered way to cast (or ability of
+    /// <see cref="AbilityKeywords"/>) the card named
+    /// <paramref name="name"/> prints: its keyword
+    /// (<see cref="NeverOfferedKeywords"/>, read from the card data), else
+    /// its entry on <see cref="CastWays"/>.</summary>
+    public static bool TryGetCastWay(string name, out Gap way)
+    {
+        if (PrintedCastWays.Of(name) is { } keyword)
+        {
+            way = keyword;
+            return true;
+        }
+        return CastWays.TryGetValue(name, out way!);
+    }
+
+    /// <summary>
+    /// Cards that are not playable because a printed way to cast them that
+    /// has no keyword is never offered (a keyword is on
+    /// <see cref="CastWayKeywords"/>). Owner decision, 2026-12-07 (#4825):
+    /// such a card is refused like every partly working card; it is no
+    /// longer playable for its mana cost with a notice (the older #4156
+    /// reading). Shrink-only: an entry leaves when its way to cast works in
+    /// a real game.
     /// </summary>
     public static readonly IReadOnlyDictionary<string, Gap> CastWays = new Dictionary<string, Gap>(StringComparer.Ordinal)
     {
-        ["Pinnacle Emissary"] = new(4162, "Warp"),
-        ["Quantum Riddler"] = new(4162, "Warp"),
-        ["Ragavan, Nimble Pilferer"] = new(4163, "Dash"),
-        ["Thundertrap Trainer"] = new(4164, "Offspring"),
-        ["Overlord of the Balemurk"] = new(4167, "Impending"),
-        ["Consign to Memory"] = new(4168, "Replicate"),
         ["Disrupting Shoal"] = new(4169, "Its alternative cost (exile a blue card with mana value X from your hand)"),
         ["Nourishing Shoal"] = new(4169, "Its alternative cost (exile a green card with mana value X from your hand)"),
         ["Allosaurus Rider"] = new(4169, "Its alternative cost (exile two green cards from your hand)"),
-        ["Slickshot Show-Off"] = new(3606, "Plot"),
-        // #4447 — sneak.
-        ["Foot Ninjas"] = new(4447, "Sneak"),
-        ["Leonardo, Cutting Edge"] = new(4447, "Sneak"),
-        ["Oroku Saki, Shredder Rising"] = new(4447, "Sneak"),
-        ["Shredder, Unrelenting"] = new(4447, "Sneak"),
-        ["Splinter, Hamato Yoshi"] = new(4447, "Sneak"),
-        ["The Last Ronin's Technique"] = new(4447, "Sneak"),
     };
 }

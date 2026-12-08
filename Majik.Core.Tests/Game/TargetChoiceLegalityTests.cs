@@ -14,6 +14,7 @@ using Spell = Majik.Core.Spells.Spell;
 using Majik.Core.StateMachine;
 using Majik.Core.Targeting;
 using Majik.Core.Zones;
+using Majik.TestSupport;
 using Xunit;
 
 namespace Majik.Core.Tests.Game;
@@ -28,19 +29,17 @@ namespace Majik.Core.Tests.Game;
 /// </summary>
 public class TargetChoiceLegalityTests
 {
-    private readonly EventBus _bus = new();
-    private readonly Majik.Core.Stack.Stack _stack;
+    private readonly TestGame _game = new();
     private readonly SpellCastFlow _flow;
-    private readonly StackResolver _resolver;
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private IEventBus _bus => _game.Services.EventBus;
+    private Majik.Core.Stack.Stack _stack => _game.Services.Stack;
+    private StackResolver _resolver => _game.Services.Resolver;
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     public TargetChoiceLegalityTests()
     {
-        _stack = new Majik.Core.Stack.Stack(_bus);
-        var zones = new ZoneService(_bus);
-        _flow = new SpellCastFlow(_stack, zones, _bus);
-        _resolver = new StackResolver(_bus, zones);
+        _flow = new SpellCastFlow(_stack, _game.Services.Zones, _bus);
     }
 
     private GameContext Ctx(Player self) =>
@@ -57,7 +56,7 @@ public class TargetChoiceLegalityTests
     private TriggeredAbility BobsTrigger(Action onResolve)
     {
         var source = new Creature("Monastery Swiftspear", "{R}", 1, 2)
-        { Owner = _bob, Controller = _bob, Zone = ZoneType.Battlefield };
+        { Owner = _bob, Controller = _bob };
         var trigger = new TriggeredAbility(source, _bob, Triggers.OnEnterBattlefieldSelf(source),
             effects: new IEffect[] { new Effect("prowess", onResolve) });
         _stack.Push(trigger);
@@ -66,9 +65,7 @@ public class TargetChoiceLegalityTests
 
     private Instant InAlicesHand(Instant card)
     {
-        card.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(card);
-        return card;
+        return _game.Place(_alice, card, ZoneType.Hand);
     }
 
     [Fact]
@@ -242,11 +239,7 @@ public class TargetChoiceLegalityTests
 
     private T OnBobsBattlefield<T>(T permanent) where T : Permanent
     {
-        permanent.SetOwner(_bob);
-        permanent.SetController(_bob);
-        permanent.SetZone(ZoneType.Battlefield);
-        _bob.Zones.Battlefield.AddCard(permanent);
-        return permanent;
+        return _game.Place(_bob, permanent);
     }
 
     private Task<List<IReadOnlyList<object>>> CastWith(TargetRequest request, object pick, string verb = "cast",
@@ -325,7 +318,7 @@ public class TargetChoiceLegalityTests
     [Fact]
     public void AGraveyardCardPool_KeepsTheNamedTypesAndGraveyard()
     {
-        Card InGraveyard(Player p, Card c) { c.SetOwner(p); c.SetZone(ZoneType.Graveyard); p.Zones.Graveyard.AddCard(c); return c; }
+        Card InGraveyard(Player p, Card c) => _game.Place(p, c, ZoneType.Graveyard);
         var ritual = InGraveyard(_alice, new Instant("Desperate Ritual", "{1}{R}"));
         InGraveyard(_alice, new Land("Wooded Foothills"));
         InGraveyard(_bob, new Instant("Lightning Bolt", "{R}"));

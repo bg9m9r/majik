@@ -10,6 +10,7 @@ using Majik.Core.Services;
 using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
+using Majik.TestSupport;
 using Xunit;
 using Creature = Majik.Core.Cards.Creature;
 
@@ -29,16 +30,16 @@ namespace Majik.Core.Tests.Game;
 /// </summary>
 public class SpellCastFlowAdditionalCostChooserTests
 {
-    private readonly EventBus _bus = new();
-    private readonly Majik.Core.Stack.Stack _stack;
+    private readonly TestGame _game = new();
     private readonly SpellCastFlow _flow;
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private IEventBus _bus => _game.Services.EventBus;
+    private Majik.Core.Stack.Stack _stack => _game.Services.Stack;
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     public SpellCastFlowAdditionalCostChooserTests()
     {
-        _stack = new Majik.Core.Stack.Stack(_bus);
-        _flow = new SpellCastFlow(_stack, new ZoneService(_bus), _bus);
+        _flow = new SpellCastFlow(_stack, _game.Services.Zones, _bus);
     }
 
     private GameContext NewContext() =>
@@ -49,15 +50,10 @@ public class SpellCastFlowAdditionalCostChooserTests
     {
         // Two eligible sacrifices; the legacy auto-pick would take the FIRST
         // (bear1). The agent prompt must let the caster choose bear2 instead.
-        var bear1 = new Creature("Bear One", "1G", 2, 2)
-        { Owner = _alice, Controller = _alice, Zone = ZoneType.Battlefield };
-        var bear2 = new Creature("Bear Two", "1G", 3, 3)
-        { Owner = _alice, Controller = _alice, Zone = ZoneType.Battlefield };
-        _alice.Zones.Battlefield.AddCard(bear1);
-        _alice.Zones.Battlefield.AddCard(bear2);
+        var bear1 = _game.Place(_alice, new Creature("Bear One", "1G", 2, 2));
+        var bear2 = _game.Place(_alice, new Creature("Bear Two", "1G", 3, 3));
 
-        var spell = new Instant("Deadly Dispute", "1B") { Owner = _alice, Zone = ZoneType.Hand };
-        _alice.Zones.Hand.AddCard(spell);
+        var spell = _game.Place(_alice, new Instant("Deadly Dispute", "1B"), ZoneType.Hand);
 
         var sacCost = new SacrificeAnArtifactOrCreatureAdditionalCost(_bus);
 
@@ -87,15 +83,10 @@ public class SpellCastFlowAdditionalCostChooserTests
         // failure (CR 601.2c) must throw BEFORE the chooser is ever consulted —
         // so the spell that pairs a chooser sacrifice with an unsatisfiable
         // target never asks "which permanent do you sacrifice?".
-        var bear1 = new Creature("Bear One", "1G", 2, 2)
-        { Owner = _alice, Controller = _alice, Zone = ZoneType.Battlefield };
-        var bear2 = new Creature("Bear Two", "1G", 3, 3)
-        { Owner = _alice, Controller = _alice, Zone = ZoneType.Battlefield };
-        _alice.Zones.Battlefield.AddCard(bear1);
-        _alice.Zones.Battlefield.AddCard(bear2);
+        var bear1 = _game.Place(_alice, new Creature("Bear One", "1G", 2, 2));
+        var bear2 = _game.Place(_alice, new Creature("Bear Two", "1G", 3, 3));
 
-        var spell = new Instant("Targeted Sac Spell", "1B") { Owner = _alice, Zone = ZoneType.Hand };
-        _alice.Zones.Hand.AddCard(spell);
+        var spell = _game.Place(_alice, new Instant("Targeted Sac Spell", "1B"), ZoneType.Hand);
 
         var sacCost = new SacrificeAnArtifactOrCreatureAdditionalCost(_bus);
 
@@ -132,15 +123,11 @@ public class SpellCastFlowAdditionalCostChooserTests
         // Nahiri's Wrath analogue: "discard X cards" where X is caster-chosen.
         // The legacy default discards the WHOLE hand; the prompt must let the
         // caster nominate a specific subset.
-        var keep = new Instant("Keep Me", "1") { Owner = _alice, Zone = ZoneType.Hand };
-        var discardA = new Instant("Discard A", "1") { Owner = _alice, Zone = ZoneType.Hand };
-        var discardB = new Instant("Discard B", "1") { Owner = _alice, Zone = ZoneType.Hand };
-        _alice.Zones.Hand.AddCard(keep);
-        _alice.Zones.Hand.AddCard(discardA);
-        _alice.Zones.Hand.AddCard(discardB);
+        var keep = _game.Place(_alice, new Instant("Keep Me", "1"), ZoneType.Hand);
+        var discardA = _game.Place(_alice, new Instant("Discard A", "1"), ZoneType.Hand);
+        var discardB = _game.Place(_alice, new Instant("Discard B", "1"), ZoneType.Hand);
 
-        var spell = new Sorcery("Wrath Spell", "2R") { Owner = _alice, Zone = ZoneType.Hand };
-        _alice.Zones.Hand.AddCard(spell);
+        var spell = _game.Place(_alice, new Sorcery("Wrath Spell", "2R"), ZoneType.Hand);
 
         var discardCost = new DiscardXCardsAdditionalCost();
 
@@ -172,11 +159,10 @@ public class SpellCastFlowAdditionalCostChooserTests
     [Fact]
     public async Task TwoEscalateDiscards_NeverNameTheSameCard()
     {
-        var spell = new Sorcery("Collective Brutality", "1B") { Owner = _alice, Zone = ZoneType.Stack };
-        var a = new Instant("Card A", "R") { Owner = _alice, Zone = ZoneType.Hand };
-        var b = new Instant("Card B", "R") { Owner = _alice, Zone = ZoneType.Hand };
-        var c = new Instant("Card C", "R") { Owner = _alice, Zone = ZoneType.Hand };
-        foreach (var card in new ICard[] { a, b, c }) _alice.Zones.Hand.AddCard(card);
+        var spell = _game.Place(_alice, new Sorcery("Collective Brutality", "1B"), ZoneType.Stack);
+        var a = _game.Place(_alice, new Instant("Card A", "R"), ZoneType.Hand);
+        var b = _game.Place(_alice, new Instant("Card B", "R"), ZoneType.Hand);
+        var c = _game.Place(_alice, new Instant("Card C", "R"), ZoneType.Hand);
 
         var first = new EscalateDiscardAdditionalCost(spell);
         var second = new EscalateDiscardAdditionalCost(spell);

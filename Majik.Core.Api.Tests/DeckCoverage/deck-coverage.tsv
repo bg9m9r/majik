@@ -410,7 +410,7 @@ GoryoVengeance	main	Faithful Mending	2	cannot be cast	not playable: Faithful Men
 GoryoVengeance	main	Flooded Strand	4	works	
 GoryoVengeance	main	Force of Negation	3	works	
 GoryoVengeance	main	Godless Shrine	1	works	
-GoryoVengeance	main	Goryo's Vengeance	4	cannot be cast	not offered as a cast with mana and targets available
+GoryoVengeance	main	Goryo's Vengeance	4	cannot be cast	not playable: Goryo's Vengeance is not implemented in full: a way to cast it is never offered (Splice, #4868).
 GoryoVengeance	main	Griselbrand	1	works	
 GoryoVengeance	main	Hallowed Fountain	1	works	
 GoryoVengeance	main	Island	1	works	

@@ -2,13 +2,14 @@ using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Costs;
-using Majik.Core.Events;
+
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
+using Majik.TestSupport;
 using Xunit;
 
 namespace Majik.Core.Tests.Game;
@@ -21,26 +22,22 @@ namespace Majik.Core.Tests.Game;
 /// </summary>
 public class NonHandCastRewindTests
 {
-    private readonly EventBus _bus = new();
-    private readonly Majik.Core.Stack.Stack _stack;
+    private readonly TestGame _game = new();
     private readonly SpellCastFlow _flow;
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private Majik.Core.Stack.Stack _stack => _game.Services.Stack;
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     public NonHandCastRewindTests()
     {
-        _stack = new Majik.Core.Stack.Stack(_bus);
-        _flow = new SpellCastFlow(_stack, new Majik.Core.Services.ZoneService(_bus), _bus);
+        _flow = new SpellCastFlow(_stack, _game.Services.Zones, _game.Services.EventBus);
     }
 
     [Fact]
     public async Task AFlashbackCastThatFailsAfterTheLateMove_ReturnsTheCardToTheGraveyard()
     {
         var spell = new Sorcery("Sift Through Time", "{1}{U}");
-        spell.SetOwner(_alice);
-        spell.SetController(_alice);
-        spell.SetZone(ZoneType.Graveyard);
-        _alice.Zones.Graveyard.AddCard(spell);
+        _game.Place(_alice, spell, ZoneType.Graveyard);
         var agent = new ScriptedAgent();
         agent.QueueMana(ManaPayment.Empty);
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);

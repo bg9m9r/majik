@@ -17,8 +17,11 @@ namespace Majik.Core.CardData;
 /// <item><see cref="PartialTemplateBinds"/>: a spell bound with part of its text dropped;</item>
 /// <item><see cref="UnchargedAdditionalCosts"/>: a printed additional cost not charged (#4147);</item>
 /// <item><see cref="UnimplementedCards.Lines"/>: a printed line not run in a real game;</item>
-/// <item><see cref="UnimplementedCards.CastWays"/>: a printed way to cast that is never offered
-/// (owner decision, 2026-12-07, #4825);</item>
+/// <item><see cref="UnimplementedCards.CastWayKeywords"/> and <see cref="UnimplementedCards.CastWays"/>:
+/// a printed way to cast that is never offered, by its keyword read from the card data, or by
+/// name when it has none (owner decision, 2026-12-07, #4825 and #4847);</item>
+/// <item><see cref="UnimplementedCards.AbilityKeywords"/>: a printed keyword ability of the card
+/// in hand or graveyard that is never offered (unearth, embalm; same decision, #4863);</item>
 /// <item>a printed flashback cost the engine cannot pay (CR 702.34a; same decision);</item>
 /// <item>an Aura that is not on <see cref="UnimplementedCards.ProvedAuras"/>: an Aura spell
 /// targets and attaches (#4191), and each Aura's own text is proved one by one (#4895);</item>
@@ -91,7 +94,16 @@ public static class CardImplementation
     /// the rules keyed by card name. Used where no built card exists (the
     /// card pool's implemented flag).
     /// </summary>
-    public static bool IsPlayable(string? name, out string? reason)
+    public static bool IsPlayable(string? name, out string? reason) => IsPlayable(name, row: null, out reason);
+
+    /// <summary>
+    /// The same rules for a row of the card pool as it loads: what the rules
+    /// read from the card data is read from <paramref name="row"/>, since the
+    /// pool cannot be asked yet.
+    /// </summary>
+    internal static bool IsPlayable(CardEntity row, out string? reason) => IsPlayable(row.Name, row, out reason);
+
+    private static bool IsPlayable(string? name, CardEntity? row, out string? reason)
     {
         reason = null;
         if (string.IsNullOrEmpty(name)) return true;
@@ -116,10 +128,18 @@ public static class CardImplementation
             reason = $"{name} is not implemented in full: \"{gap.Text}\" is not run (#{gap.Issue}).";
             return false;
         }
-        // #4825 — a printed way to cast that is never offered.
-        if (UnimplementedCards.CastWays.TryGetValue(name, out var way))
+        // #4825, #4847 — a printed way to cast that is never offered: by the
+        // keyword the card prints, or by name when the way has no keyword.
+        var way = row is null
+            ? UnimplementedCards.TryGetCastWay(name, out var found) ? found : null
+            : PrintedCastWays.Of(row) ?? UnimplementedCards.CastWays.GetValueOrDefault(name);
+        if (way is not null)
         {
-            reason = $"{name} is not implemented in full: a way to cast it is never offered ({way.Text}, #{way.Issue}).";
+            // An ability of the card in hand or graveyard (unearth, embalm)
+            // is not a way to cast it: the reason says which is missing.
+            reason = UnimplementedCards.AbilityKeywords.ContainsKey(way.Text)
+                ? $"{name} is not implemented in full: an ability it prints is never offered ({way.Text}, #{way.Issue})."
+                : $"{name} is not implemented in full: a way to cast it is never offered ({way.Text}, #{way.Issue}).";
             return false;
         }
         if (NewCards.AwaitsDefinition(name))
@@ -169,6 +189,8 @@ public static class CardImplementation
         Add(PartialTemplateBinds.TemplateOnlyBoundInPart, "PartialTemplateBinds group (a)");
         foreach (var (name, gap) in UnimplementedCards.Lines) Add(gap.Issue, $"UnimplementedCards.Lines: {name}");
         foreach (var (name, gap) in UnimplementedCards.CastWays) Add(gap.Issue, $"UnimplementedCards.CastWays: {name}");
+        foreach (var (keyword, issue) in UnimplementedCards.CastWayKeywords) Add(issue, $"UnimplementedCards.CastWayKeywords: {keyword}");
+        foreach (var (keyword, issue) in UnimplementedCards.AbilityKeywords) Add(issue, $"UnimplementedCards.AbilityKeywords: {keyword}");
         Add(UnimplementedCards.AurasNotProved, "the Aura rule");
         Add(UnchargedAdditionalCosts.DecisionIssue, "UnchargedAdditionalCosts");
         Add(FlashbackCostNotPayable, "flashback cost not payable");
