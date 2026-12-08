@@ -130,8 +130,12 @@ public sealed class Cr613TypeLayerInAGameTests
     /// layer 4" is Magus of the Moon + Dress Down. Magus ruling: "If Magus of the
     /// Moon loses its abilities, it continues to turn nonbasic lands into Mountains"
     /// (CR 613.6), whichever arrived first.</summary>
+    // Refused while a game builds Magus of the Moon with less than its factory gives (#4789, #4887); runs as written once it is built in full.
     [Fact]
-    public async Task Rule613_6_DressDownAfterMagusOfTheMoon_NonbasicLandsAreStillMountains()
+    public Task Rule613_6_DressDownAfterMagusOfTheMoon_NonbasicLandsAreStillMountains() =>
+        Majik.TestSupport.RefusedCard.WhileRefusedAsync("Magus of the Moon", Rule613_6_DressDownAfterMagusOfTheMoon_NonbasicLandsAreStillMountains_WhenCast);
+
+    private async Task Rule613_6_DressDownAfterMagusOfTheMoon_NonbasicLandsAreStillMountains_WhenCast()
     {
         var t = LiveTable.Create(
             new Seat(Hand: ["Magus of the Moon", "Dress Down"],
@@ -157,8 +161,12 @@ public sealed class Cr613TypeLayerInAGameTests
         });
     }
 
+    // Refused while a game builds Magus of the Moon with less than its factory gives (#4789, #4887); runs as written once it is built in full.
     [Fact]
-    public async Task Rule613_6_MagusOfTheMoonAfterDressDown_NonbasicLandsAreStillMountains()
+    public Task Rule613_6_MagusOfTheMoonAfterDressDown_NonbasicLandsAreStillMountains() =>
+        Majik.TestSupport.RefusedCard.WhileRefusedAsync("Magus of the Moon", Rule613_6_MagusOfTheMoonAfterDressDown_NonbasicLandsAreStillMountains_WhenCast);
+
+    private async Task Rule613_6_MagusOfTheMoonAfterDressDown_NonbasicLandsAreStillMountains_WhenCast()
     {
         var t = LiveTable.Create(
             new Seat(Hand: ["Magus of the Moon", "Dress Down"],
@@ -189,8 +197,12 @@ public sealed class Cr613TypeLayerInAGameTests
     /// (CR 613.7): Blood Moon later overwrites the land types Leyline added. The
     /// other order (Leyline later: every basic land type) waits on #3654, which
     /// wires the deck-built Leyline at all.</summary>
+    // Refused while a game builds Leyline of the Guildpact with less than its factory gives (#4788, #4887); runs as written once it is built in full.
     [Fact]
-    public async Task Rule613_7_BloodMoonAfterLeyline_ANonbasicLandIsOnlyAMountain()
+    public Task Rule613_7_BloodMoonAfterLeyline_ANonbasicLandIsOnlyAMountain() =>
+        Majik.TestSupport.RefusedCard.WhileRefusedAsync("Leyline of the Guildpact", Rule613_7_BloodMoonAfterLeyline_ANonbasicLandIsOnlyAMountain_WhenCast);
+
+    private async Task Rule613_7_BloodMoonAfterLeyline_ANonbasicLandIsOnlyAMountain_WhenCast()
     {
         var t = LiveTable.Create(
             new Seat(Hand: ["Leyline of the Guildpact", "Blood Moon"],

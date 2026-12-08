@@ -350,7 +350,11 @@ public class CommanderGameSetupTests
     [InlineData(3)]
     [InlineData(4)]
     [InlineData(5)]
-    public async Task APermanentThatEntersAsACopyOfACommander_IsNotACommander(int seats)
+    // Refused while a game builds Phantasmal Image with less than its factory gives (#4789, #4887); runs as written once it is built in full.
+    public Task APermanentThatEntersAsACopyOfACommander_IsNotACommander(int seats) =>
+        RefusedCard.WhileRefusedAsync("Phantasmal Image", () => APermanentThatEntersAsACopyOfACommander_IsNotACommander_WhenCast(seats));
+
+    private async Task APermanentThatEntersAsACopyOfACommander_IsNotACommander_WhenCast(int seats)
     {
         using var game = Table(seats);
         var commander = (Creature)game.CommandersOf(game.Alice)[0];

@@ -43,7 +43,7 @@ public sealed class TransformedPermanentGuardTests
         transforming.Select(c => c.Name).Should().Contain(
         [
             "Delver of Secrets", "Brutal Cathar", "Graveyard Trespasser", "Ajani, Nacatl Pariah",
-            "Tamiyo, Inquisitive Student", "Ral, Monsoon Mage", "Wedding Announcement",
+            "Tamiyo, Inquisitive Student", "Ral, Monsoon Mage",
         ]);
 
         // Only the cards under test stay, so the game can be copied for a

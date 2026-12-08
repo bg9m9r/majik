@@ -32,7 +32,6 @@ public sealed class ReflexiveTriggerInventoryTests
     private static readonly Dictionary<string, string> NotConverted = new(StringComparer.Ordinal)
     {
         ["Guide of Souls"] = "the factory implements other text; the attack trigger with the reflexive counters is not built (issue to re-implement the card)",
-        ["Superior Spider-Man"] = "\"When you do, exile that card\" is inside a replacement effect, which has no resolution context to fire a trigger from",
     };
 
     private static string Text(string oracle) => Reminder.Replace(oracle.Replace("\r", ""), "");
