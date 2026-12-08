@@ -2,4 +2,4 @@ card	line	proved by	text
 Colossus Hammer	hash	3349bf173b8059dd	
 Colossus Hammer	0	-	{1} Artifact — Equipment
 Colossus Hammer	1	-	Equipped creature gets +10/+10 and loses flying.
-Colossus Hammer	2	-	Equip {8}
+Colossus Hammer	2	family:equip({8})	Equip {8}

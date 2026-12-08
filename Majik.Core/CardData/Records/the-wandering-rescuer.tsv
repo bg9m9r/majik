@@ -1,7 +1,7 @@
 card	line	proved by	text
 The Wandering Rescuer	hash	7496ad96a99fd1e4	
 The Wandering Rescuer	0	-	{3}{W}{W} Legendary Creature — Human Samurai Noble 3/4
-The Wandering Rescuer	1	-	Flash
+The Wandering Rescuer	1	family:flash(this)	Flash
 The Wandering Rescuer	2	-	Convoke
 The Wandering Rescuer	3	family:combat-keyword(double strike)	Double strike
 The Wandering Rescuer	4	-	Other tapped creatures you control have hexproof.

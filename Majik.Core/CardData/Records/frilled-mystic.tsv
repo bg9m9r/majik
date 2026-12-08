@@ -1,5 +1,5 @@
 card	line	proved by	text
 Frilled Mystic	hash	91c89d51d09a7898	
 Frilled Mystic	0	-	{G}{G}{U}{U} Creature — Elf Lizard Wizard 3/2
-Frilled Mystic	1	-	Flash
+Frilled Mystic	1	family:flash(this)	Flash
 Frilled Mystic	2	-	When this creature enters, you may counter target spell.

@@ -72,12 +72,17 @@ public static class GameBuilder
     }
 
     /// <summary>CR 806.3 — the setup's seats in seating order: as listed, or
-    /// shuffled by the setup's seating seed.</summary>
+    /// shuffled by the setup's seating seed. The seed's first value is left to
+    /// the starting-player draw (<c>GameFacade.FirstPlayerSlot</c>, CR 103.1):
+    /// a shuffle that took it too would decide who begins, when one seed draws
+    /// both (#5035).</summary>
     private static IReadOnlyList<SeatSetup> Seating(GameSetup setup)
     {
         if (setup.SeatingSeed is not { } seed) return setup.Seats;
         var seats = setup.Seats.ToList();
-        new Majik.Core.Random.GameRandom(seed).Shuffle(seats);
+        var random = new Majik.Core.Random.GameRandom(seed);
+        random.Next(seats.Count);
+        random.Shuffle(seats);
         return seats;
     }
 

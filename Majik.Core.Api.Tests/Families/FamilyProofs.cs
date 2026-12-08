@@ -39,6 +39,8 @@ public static class FamilyProofs
         LandCountEntersTappedLinesInAGameTests.OrMoreBasicLands,
         BasicLandSearchLinesInAGameTests.Family,
         PayAndTapToSurveilLinesInAGameTests.Family,
+        // #5000 — the keyword and one-sentence lines.
+        .. KeywordLineFamilies.All,
     ];
 
     /// <summary>Cards all of whose rules text is claimed by families: line 0

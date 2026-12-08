@@ -1074,6 +1074,25 @@ public static class Fx
     // ------------------------------------------------------------------
 
     /// <summary>
+    /// "Draw N cards" in an ability or spell of <paramref name="source"/>: its
+    /// controller as it resolves draws (CR 603.3a, 109.5, 121.1), never a
+    /// player kept from when the card was built, so a permanent controlled by
+    /// a player who does not own it draws for that player (#5000).
+    /// <paramref name="whenNoneIsKnown"/> is for an effect run by hand, with a
+    /// context that has no controller, against a card that has none either.
+    /// </summary>
+    public static IEffect ControllerDraws(ICard source, int count, string description, Player? whenNoneIsKnown = null)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        return new Effect(description, async ctx =>
+        {
+            var you = (Player?)ctx.Controller ?? source.Controller ?? source.Owner ?? whenNoneIsKnown
+                ?? throw new InvalidOperationException($"{source.Name} has no controller or owner");
+            await DrawCardsAsync(you, count, ctx).ConfigureAwait(false);
+        });
+    }
+
+    /// <summary>
     /// Build a one-shot <see cref="IEffect"/> wrapping
     /// <paramref name="body"/>. Convenience for resolve-time inline
     /// effects — factories used to import <c>Majik.Core.Abilities</c>

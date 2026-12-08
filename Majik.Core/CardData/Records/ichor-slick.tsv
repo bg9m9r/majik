@@ -1,6 +1,6 @@
 card	line	proved by	text
 Ichor Slick	hash	b86ad7185fa548d2	
 Ichor Slick	0	-	{2}{B} Sorcery
-Ichor Slick	1	-	Target creature gets -3/-3 until end of turn.
-Ichor Slick	2	-	Cycling {2}
+Ichor Slick	1	family:target-creature-gets(-3/-3)	Target creature gets -3/-3 until end of turn.
+Ichor Slick	2	family:cycling({2})	Cycling {2}
 Ichor Slick	3	-	Madness {3}{B}
