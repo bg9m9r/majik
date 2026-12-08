@@ -41,10 +41,10 @@ namespace Majik.Core.CardData.Factories;
 ///   untapped (no-op if already untapped — CR 701.20a). When a
 ///   <see cref="ContinuousEffectsService"/> is wired, three end-of-turn-
 ///   expirable continuous effects are registered on it:
-///     - Layer 4 (<see cref="ManlandCycleAnimateEffect"/>) — adds
+///     - Layer 4 (<see cref="TypeEffects.Animation"/>) — adds
 ///       <see cref="CardType.Creature"/> + <see cref="CardSubtype.Elemental"/>.
 ///       The printed Land type stays ("It's still a land", CR 613.1c).
-///     - Layer 5 (<see cref="SetColorsEffect"/>) — sets the body's colour to
+///     - Layer 5 (<see cref="ColorEffects.SetColors"/>) — sets the body's colour to
 ///       red (CR 613.1e). Koth's red animate body unlike the manland cycle,
 ///       which still has no colour layer.
 ///     - Layer 7b (<see cref="Majik.Core.Effects.PtEffects.AnimatedBasePt"/>) — set-base P/T
@@ -164,17 +164,12 @@ public static class KothOfTheHammerFactory
                     if (continuousEffectsInPlay != null)
                     {
                         // Layer 4 — add Creature type + Elemental subtype.
-                        continuousEffectsInPlay.Register(new ManlandCycleAnimateEffect(
-                            mountain,
-                            keywords: Array.Empty<string>(),
-                            subtypes: new[] { CardSubtype.Elemental },
-                            extraTypes: null));
+                        continuousEffectsInPlay.Register(TypeEffects.Animation(
+                            mountain, subtypes: new[] { CardSubtype.Elemental }));
 
                         // Layer 5 — set colour to red (CR 613.1e).
-                        continuousEffectsInPlay.Register(new SetColorsEffect(
-                            mountain,
-                            scope: p => ReferenceEquals(p, mountain),
-                            colors: new[] { ManaColor.Red }));
+                        continuousEffectsInPlay.Register(ColorEffects.BecomesColors(
+                            mountain, new[] { ManaColor.Red }));
 
                         // Layer 7b — set base P/T to 4/4 (CR 613.7b).
                         continuousEffectsInPlay.Register(PtEffects.AnimatedBasePt(

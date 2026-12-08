@@ -92,7 +92,7 @@ public class CompoundTypeTargetTests
         var chooser = new TargetChooser(_game.Alice);
         TargetEvaluator.Candidates(spec, Ctx(), chooser).Should().NotContain(bears);
 
-        var becomesArtifact = new AddCardTypeEffect(bears, CardType.Artifact);
+        var becomesArtifact = TypeEffects.AddType(bears, CardType.Artifact);
         _game.Services.Effects.Register(becomesArtifact);
         TargetEvaluator.Candidates(spec, Ctx(), chooser).Should().Contain(bears, "it is an artifact creature now");
         TargetEvaluator.StillLegal(spec, bears, Ctx(), chooser).Should().BeTrue();
@@ -116,7 +116,7 @@ public class CompoundTypeTargetTests
         var chooser = new TargetChooser(_game.Alice);
         TargetEvaluator.Candidates(spec, Ctx(), chooser).Should().NotContain(bears);
 
-        var becomesArtifact = new AddCardTypeEffect(bears, CardType.Artifact);
+        var becomesArtifact = TypeEffects.AddType(bears, CardType.Artifact);
         _game.Services.Effects.Register(becomesArtifact);
         TargetEvaluator.Candidates(spec, Ctx(), chooser).Should().Contain(bears, "it is an artifact now");
         TargetCandidateService.BuildLegalityPredicate(phrase)!(bears).Should().BeTrue();

@@ -2862,7 +2862,7 @@ public partial class Card : ICard
     /// CR 205.4 — add a printed supertype after construction. Used by
     /// named-card factories / designations that grant a supertype to a card
     /// (e.g. the Ring-bearer "is legendary" clause routes through this and a
-    /// <see cref="Majik.Core.Effects.GrantSupertypeEffect"/>). Idempotent —
+    /// <see cref="Majik.Core.Effects.TypeEffects.GrantSupertype"/>). Idempotent —
     /// adding the same supertype twice is a no-op. Invalidates the layer-
     /// system cache so the next Compute re-seeds the effective supertype set.
     /// </summary>

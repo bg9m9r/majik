@@ -113,9 +113,7 @@ public sealed class Cr613TypeLayerInAGameTests
         a!.Types.Should().BeEquivalentTo(["Land", "Creature"]);
         a.Colors.Should().BeEquivalentTo(["Green"]);
         (a.Power, a.Toughness).Should().Be((1, 1));
-        // Today Blood Moon passes Dryad Arbor by: it stays a Forest.
-        ExpectedFailure.Because(LayerIssues.DryadArborBloodMoon, () =>
-            a.Subtypes.Should().BeEquivalentTo(["Mountain", "Dryad"]));
+        a.Subtypes.Should().BeEquivalentTo(["Mountain", "Dryad"]);
     }
 
     /// <summary>Mutavault animated by its resolved ability, then Blood Moon: the

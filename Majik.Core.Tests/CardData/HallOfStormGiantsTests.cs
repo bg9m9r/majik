@@ -34,7 +34,7 @@ namespace Majik.Core.Tests.CardData;
 /// - Identity (Land, no supertype, name, owner/controller).
 /// - <see cref="NamedCardFactory"/> dispatch.
 /// - Mana ability ({T}: Add {U}) + animate ability ({5}{U}).
-/// - Animate registers a <see cref="ManlandCycleAnimateEffect"/> +
+/// - Animate registers a <see cref="TypeEffects.Animation"/> +
 ///   <see cref="Majik.Core.Effects.PtEffects.AnimatedBasePt"/>:
 ///     * Adds Creature type + Giant subtype + Ward keyword on Layer 4.
 ///     * Records 7/7 base P/T on Layer 7b.
@@ -162,7 +162,7 @@ public class HallOfStormGiantsTests
         animate.Resolve();
 
         var animateEffect = GetRegisteredEffects(effects)
-            .OfType<ManlandCycleAnimateEffect>()
+            .Animations()
             .SingleOrDefault(e => ReferenceEquals(e.Target, land));
         animateEffect.Should().NotBeNull();
         animateEffect!.Layer.Should().Be(Layer.Type);
@@ -195,7 +195,7 @@ public class HallOfStormGiantsTests
         effects.ExpireEndOfTurn();
 
         GetRegisteredEffects(effects)
-            .OfType<ManlandCycleAnimateEffect>()
+            .Animations()
             .Where(e => ReferenceEquals(e.Target, land))
             .Should().BeEmpty();
 

@@ -10,6 +10,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
+using Majik.TestSupport;
 using Xunit;
 
 namespace Majik.Core.Tests.CardData.Factories;
@@ -274,31 +275,22 @@ public class EnduringInnocenceFactoryTests : IDisposable
     }
 
     [Fact]
-    public void DiesTrigger_OnlyReturnsOnce_SecondDeathDoesNotReturn()
+    public async Task DiesTrigger_OnlyReturnsOnce_SecondDeathDoesNotReturn()
     {
-        var service = new ContinuousEffectsService();
-        var innocence = EnduringInnocenceFactory.Create(
-            _alice, eventBus: null, triggers: null, continuousEffects: service, zoneService: null);
+        using var game = new TestGame();
+        var card = game.Enter(game.Alice, EnduringInnocenceFactory.Create(
+            game.Alice, game.Services.EventBus, game.Services.Triggers, game.Services.Effects, game.Services.Zones));
 
-        innocence.SetOwner(_alice);
-        innocence.SetController(_alice);
+        // First death: it was a creature, so it returns.
+        game.Services.Zones.MoveCard(card, ZoneType.Battlefield, ZoneType.Graveyard);
+        await game.ResolveAsync();
+        card.Zone.Should().Be(ZoneType.Battlefield);
 
-        var diesTrigger = DiesTriggerOf(innocence);
+        // Second death, as a non-creature enchantment: the intervening if fails.
+        game.Services.Zones.MoveCard(card, ZoneType.Battlefield, ZoneType.Graveyard);
+        await game.ResolveAsync();
 
-        // First death → return.
-        _alice.Zones.Graveyard.AddCard(innocence);
-        innocence.SetZone(ZoneType.Graveyard);
-        foreach (var effect in diesTrigger.Effects) effect.Execute();
-        innocence.Zone.Should().Be(ZoneType.Battlefield);
-
-        // Second death (now a non-creature enchantment) → intervening-if
-        // "if it was a creature" fails; it stays in the graveyard.
-        _alice.Zones.Battlefield.RemoveCard(innocence);
-        _alice.Zones.Graveyard.AddCard(innocence);
-        innocence.SetZone(ZoneType.Graveyard);
-        foreach (var effect in diesTrigger.Effects) effect.Execute();
-
-        innocence.Zone.Should().Be(ZoneType.Graveyard,
+        card.Zone.Should().Be(ZoneType.Graveyard,
             "once it has returned as a non-creature enchantment, dying again does not re-return it");
     }
 }

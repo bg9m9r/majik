@@ -96,7 +96,7 @@ public class LumberingWorldwagonFactoryTests
         _zones.MoveCard(wagon, ZoneType.Library, ZoneType.Battlefield, _alice);
 
         // Its power and toughness apply while it is a creature (CR 208.3).
-        _effects.Register(new Majik.Core.Effects.AddCardTypeEffect(wagon, CardType.Creature));
+        _effects.Register(Majik.Core.Effects.TypeEffects.AddType(wagon, CardType.Creature));
 
         // No lands yet: power 0, toughness 4.
         wagon.GetEffectivePower().Should().Be(0);

@@ -22,7 +22,7 @@ namespace Majik.Core.Tests.CardData;
 ///   PR #150 — permanent-level layer system.
 ///   PR #155 — <see cref="EffectiveManaAbilities"/> additive-vs-replacement
 ///             detection (extended in this PR).
-///   PR (this one) — <see cref="AddSubtypeToPermanentsEffect"/>,
+///   PR (this one) — <see cref="TypeEffects.AddSubtypeToPermanents"/>,
 ///             <see cref="GrantLandSubtypeStaticEffect"/>, and the
 ///             <see cref="UrborgTombOfYawgmothFactory"/> wiring.
 /// </summary>

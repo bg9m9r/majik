@@ -29,7 +29,12 @@ internal interface IDefinedEffect
 }
 
 /// <summary>What a definition is read with in the live game.</summary>
-internal readonly record struct LiveScope(Permanent? Source, Player? You, ContinuousEffectsService? Effects)
+/// <param name="BeforeTypeLayer">The effect applies in layer 4 or earlier, so its
+/// filter reads the type line the layers start from: the computed one is what
+/// is being worked out, and the legacy service has no half of it to give
+/// (CR 613.8; the layer engine reads its view so far).</param>
+internal readonly record struct LiveScope(
+    Permanent? Source, Player? You, ContinuousEffectsService? Effects, bool BeforeTypeLayer = false)
 {
     /// <summary>The players whose zones a count looks in.</summary>
     public IEnumerable<Player> Players =>
@@ -62,10 +67,13 @@ internal static class LiveRead
 internal static class DefinedEffects
 {
     public static bool Picks(IDefinedEffect effect, ContinuousEffectsService effects, Permanent permanent) =>
-        LiveDefinition.Picks(effect.Def.Affects, new LiveScope(effect.Anchor, effect.You, effects), permanent);
+        LiveDefinition.Picks(
+            effect.Def.Affects,
+            new LiveScope(effect.Anchor, effect.You, effects, ((ContinuousEffect)effect).Layer <= Layer.Type),
+            permanent);
 
     /// <summary>Whether the definition gives abilities (layer 6) and has parts
-    /// the carrier applies in a later layer.</summary>
+    /// the carrier applies in another layer.</summary>
     public static bool SpansLayer6(ContinuousEffectDef def, Layer layer) =>
         layer != Layer.Abilities && def.Parts.Any(static p => p is LayerPart.Abilities);
 
@@ -82,6 +90,16 @@ internal static class DefinedEffects
             if (part is LayerPart.Abilities abilities)
             {
                 LiveDefinition.Apply(abilities.Change, row);
+                continue;
+            }
+            if (part is LayerPart.Type type)
+            {
+                LiveDefinition.Apply(type.Change, row);
+                continue;
+            }
+            if (part is LayerPart.Color color)
+            {
+                LiveDefinition.Apply(color.Change, row);
                 continue;
             }
             if (row is not CreatureCharacteristics chars) continue;
@@ -118,6 +136,7 @@ public sealed class DefinedEffect : ContinuousEffect, IDefinedEffect
     private readonly Player? _you;
     private readonly bool _fromItself;
     private readonly bool _whileOnBattlefield;
+    private readonly ObjectTracking _tracking;
     private ContinuousEffectsService? _service;
 
     internal DefinedEffect(
@@ -135,6 +154,7 @@ public sealed class DefinedEffect : ContinuousEffect, IDefinedEffect
         _you = you;
         _fromItself = fromItself;
         _whileOnBattlefield = whileOnBattlefield;
+        _tracking = tracking;
         if (anchor is not null) Tracks(anchor, tracking);
     }
 
@@ -163,6 +183,8 @@ public sealed class DefinedEffect : ContinuousEffect, IDefinedEffect
 
     public override void Apply(CreatureCharacteristics chars) => DefinedEffects.Apply(this, _service!, chars);
 
+    public override void Apply(PermanentCharacteristics chars) => DefinedEffects.Apply(this, _service!, chars);
+
     internal override bool GrantsAbilitiesBeforeItsLayer => DefinedEffects.SpansLayer6(_def, _layer);
 
     internal override void ApplyIn(Layer layer, PermanentCharacteristics chars) =>
@@ -173,7 +195,7 @@ public sealed class DefinedEffect : ContinuousEffect, IDefinedEffect
     /// <summary>The same effect in a simulated copy of the game: the definition
     /// is data and shared; the objects it is bound to are the copy's.</summary>
     internal DefinedEffect ForCopy(Permanent? anchor, Player? you) =>
-        new(_def, _layer, anchor, you, _fromItself, _whileOnBattlefield);
+        new(_def, _layer, anchor, you, _fromItself, _whileOnBattlefield, _tracking);
 
     /// <summary>A player named by the effect itself (an emblem's "you").</summary>
     internal Player? NamedPlayer => _you;
@@ -227,6 +249,8 @@ public sealed class DefinedStaticEffect : StaticAbilityEffect, IDefinedEffect
     public override bool AppliesTo(Permanent permanent) => DefinedEffects.Picks(this, _service!, permanent);
 
     public override void Apply(CreatureCharacteristics chars) => DefinedEffects.Apply(this, _service!, chars);
+
+    public override void Apply(PermanentCharacteristics chars) => DefinedEffects.Apply(this, _service!, chars);
 
     internal override bool GrantsAbilitiesBeforeItsLayer => DefinedEffects.SpansLayer6(_def, _layer);
 

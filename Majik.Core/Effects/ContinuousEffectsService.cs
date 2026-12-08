@@ -706,8 +706,8 @@ public sealed class ContinuousEffectsService
         foreach (var t in permanent.CardTypes) chars.Types.Add(t);
         // Seed printed subtypes; Layer 4 effects add/remove on top.
         foreach (var st in permanent.Subtypes) chars.Subtypes.Add(st);
-        // CR 205.4 / 613.1d — seed printed supertypes; GrantSupertypeEffect
-        // (Layer 4) adds on top. Mirrors the colour-set seed below.
+        // CR 205.4 / 613.1d — seed printed supertypes; layer 4 effects
+        // add and remove on top. Mirrors the colour-set seed below.
         foreach (var sup in permanent.Supertypes) chars.Supertypes.Add(sup);
         // Bake in keywords already attached as KeywordAbility markers
         // (printed evergreens like Flying on Air Elemental).
@@ -1260,13 +1260,26 @@ public sealed class ContinuousEffectsService
         ArgumentNullException.ThrowIfNull(permanent);
         foreach (var e in _effects)
         {
-            if (e is not SetSubtypesEffect set) continue;
-            if (!set.Category.SetEquals(Majik.Core.Cards.Types.LandSubtypes.All)) continue;
-            if (!set.IsLive() || !set.AppliesTo(permanent)) continue;
+            if (e is not IDefinedEffect data || !SetsLandTypes(data.Def)) continue;
+            if (!e.IsLive() || !e.AppliesTo(permanent)) continue;
             return true;
         }
         return false;
     }
+
+    private static bool SetsLandTypes(Majik.Core.Layers.ContinuousEffectDef def)
+    {
+        foreach (var part in def.Parts)
+            if (part is Majik.Core.Layers.LayerPart.Type { Change: Majik.Core.Layers.TypeChange.SetLandSubtypes }) return true;
+        return false;
+    }
+
+    /// <summary>The card types the layers start from (CR 613.1), for the filter of
+    /// an effect of layer 4 or earlier (<see cref="LiveScope.BeforeTypeLayer"/>).</summary>
+    internal static bool SeedHasType(Card card, Majik.Core.Cards.Types.CardType type) => card.CardTypes.Contains(type);
+
+    /// <summary><see cref="SeedHasType"/> for a subtype.</summary>
+    internal static bool SeedHasSubtype(Card card, Majik.Core.Cards.Types.CardSubtype subtype) => card.Subtypes.Contains(subtype);
     /// <summary>
     /// CR 602.5 / 605.1a — true iff any registered
     /// <see cref="ActivationRestrictionEffect"/> matches
@@ -1293,9 +1306,9 @@ public sealed class ContinuousEffectsService
 
     /// <summary>
     /// CR 205.4 / CR 613.1d — current (effective) supertype set of a
-    /// permanent after the Layer-4 type-changing pass, including any active
-    /// <see cref="GrantSupertypeEffect"/> (e.g. the Ring-bearer "is legendary"
-    /// clause). Mirrors the <c>Compute(perm).Colors</c> read behind
+    /// permanent after the Layer-4 type-changing pass, including a granted
+    /// one (<see cref="TypeEffects.GrantSupertype(Permanent, Majik.Core.Cards.Types.CardSupertype)"/>, the
+    /// Ring-bearer "is legendary" clause). Mirrors the <c>Compute(perm).Colors</c> read behind
     /// <see cref="Permanent.GetEffectiveColors"/>: it runs the full layer
     /// pipeline and returns the resulting supertype set. The legend-rule and
     /// other supertype-sensitive SBAs read through this so a granted

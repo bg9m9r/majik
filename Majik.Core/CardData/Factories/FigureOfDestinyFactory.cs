@@ -38,7 +38,7 @@ namespace Majik.Core.CardData.Factories;
 /// on resolution" shape, but the effects are PERMANENT (no "until end of
 /// turn" — unlike a manland animate), so no <c>ExpiresAtEndOfTurn</c> flag:
 ///   - <b>{R/W}</b> — becomes a Kithkin Spirit, base P/T 2/2.
-///     Layer 4 (<see cref="AddSubtypeEffect"/>) adds <see cref="CardSubtype.Spirit"/>
+///     Layer 4 (<see cref="TypeEffects.AddSubtype"/>) adds <see cref="CardSubtype.Spirit"/>
 ///     on top of the printed Kithkin (CR 613.1d); Layer 7b
 ///     (<see cref="Majik.Core.Effects.PtEffects.BecomesPt"/>) sets base P/T 2/2 (CR 613.7b).
 ///   - <b>{R/W}{R/W}{R/W}</b> — "If this creature is a Spirit" (CR 603.4-style
@@ -197,7 +197,7 @@ public static class FigureOfDestinyFactory
 
         // Layer 4 — add the new subtype on top of the printed Kithkin and any
         // previously-added subtypes (CR 613.1d — additive).
-        effects.Register(new AddSubtypeEffect(card, addedSubtype));
+        effects.Register(TypeEffects.AddSubtype(card, addedSubtype));
 
         // Layer 7b — set base P/T. A later-timestamp set-base from the same
         // source overrides an earlier one (CR 613.7b).

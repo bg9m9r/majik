@@ -51,7 +51,7 @@ namespace Majik.Core.CardData.Factories;
 ///           Layer-1 copied P/T, so he is a 4/4 regardless of the copied
 ///           creature's size.</item>
 ///     <item><b>"Spider Human Hero in addition to its other types" (CR 706.3 /
-///           613.1d Layer 4)</b> — three <see cref="AddSubtypeEffect"/> riders
+///           613.1d Layer 4)</b> — three <see cref="TypeEffects.AddSubtype"/> riders
 ///           (Spider, Human, Hero). The printed subtypes are already on the
 ///           card; the riders keep them present under a future CopyEffect that
 ///           mirrors subtypes (today CopyEffect handles P/T + keywords only).</item>
@@ -175,9 +175,9 @@ public static class SuperiorSpiderManFactory
 
             // CR 706.3 / 613.1d Layer 4 — "Spider Human Hero in addition to its
             // other types".
-            _effects.Register(new AddSubtypeEffect(_card, CardSubtype.Spider, ObjectTracking.NextBattlefieldObject));
-            _effects.Register(new AddSubtypeEffect(_card, CardSubtype.Human, ObjectTracking.NextBattlefieldObject));
-            _effects.Register(new AddSubtypeEffect(_card, CardSubtype.Hero, ObjectTracking.NextBattlefieldObject));
+            _effects.Register(TypeEffects.AddSubtype(_card, CardSubtype.Spider, tracking: ObjectTracking.NextBattlefieldObject));
+            _effects.Register(TypeEffects.AddSubtype(_card, CardSubtype.Human, tracking: ObjectTracking.NextBattlefieldObject));
+            _effects.Register(TypeEffects.AddSubtype(_card, CardSubtype.Hero, tracking: ObjectTracking.NextBattlefieldObject));
 
             // "When you do, exile that card." — CR 614 rider: the source card is
             // exiled from its graveyard as a consequence of the copy.

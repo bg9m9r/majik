@@ -210,6 +210,8 @@ public sealed class CharacteristicSetGuardTests
         { "counters on the source", ObjectFilter.SourceHasCounters(CounterType.Level, 2, 4), (int)(CharacteristicSet.None) },
         { "the attached host", ObjectFilter.AttachedHost, (int)(CharacteristicSet.None) },
         { "shares a creature type with the host", ObjectFilter.SharesCreatureTypeWithAttachedHost, (int)(CharacteristicSet.Subtypes) },
+        { "the source is attached", ObjectFilter.SourceAttached, (int)(CharacteristicSet.None) },
+        { "your devotion is below", ObjectFilter.YourDevotionBelow(1, ManaColor.White), (int)(CharacteristicSet.ManaCost | CharacteristicSet.Controller) },
     };
 
     [Theory]
@@ -314,7 +316,7 @@ public sealed class CharacteristicSetGuardTests
     /// <summary>
     /// The characteristics <paramref name="read"/> turns out to depend on: over a
     /// permanent in every combination of being red, a creature, an Elf,
-    /// legendary, flying and yours, each characteristic is changed alone and the
+    /// legendary, flying, yours and costing white mana, each characteristic is changed alone and the
     /// answer compared. The source is an Aura on that permanent.
     /// </summary>
     private static CharacteristicSet Read(Func<EffectScope, string> read)
@@ -329,13 +331,13 @@ public sealed class CharacteristicSetGuardTests
         var printed = board.Objects.Select(o => o.Printed).ToArray();
 
         var found = CharacteristicSet.None;
-        for (var combination = 0; combination < 1 << 6; combination++)
+        for (var combination = 0; combination < 1 << 7; combination++)
         {
             var row = printed[at] with { Power = 2, Toughness = 2, Controller = b.Bob };
             var toggles = new[]
             {
                 CharacteristicSet.Colors, CharacteristicSet.Types, CharacteristicSet.Subtypes,
-                CharacteristicSet.Supertypes, CharacteristicSet.Abilities, CharacteristicSet.Controller,
+                CharacteristicSet.Supertypes, CharacteristicSet.Abilities, CharacteristicSet.Controller, CharacteristicSet.ManaCost,
             };
             for (var t = 0; t < toggles.Length; t++)
                 if ((combination & (1 << t)) != 0) row = Changed(row, toggles[t], b);
@@ -359,7 +361,7 @@ public sealed class CharacteristicSetGuardTests
         characteristic switch
         {
             CharacteristicSet.Name => row with { Name = row.Name + "!" },
-            CharacteristicSet.ManaCost => row with { ManaCost = row.ManaCost + "{1}" },
+            CharacteristicSet.ManaCost => row with { ManaCost = row.ManaCost + "{W}" },
             CharacteristicSet.Colors => row with { Colors = Toggled(row.Colors, ManaColor.Red) },
             CharacteristicSet.Types => row with { Types = Toggled(row.Types, CardType.Creature) },
             CharacteristicSet.Subtypes => row with { Subtypes = Toggled(row.Subtypes, CardSubtype.Elf) },

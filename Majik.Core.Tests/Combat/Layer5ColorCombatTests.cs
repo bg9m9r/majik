@@ -1,3 +1,4 @@
+using Majik.Core.Targeting;
 using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
@@ -38,8 +39,8 @@ public class Layer5ColorCombatTests
         greenBlocker.ActiveEffects = svc;
 
         // CR 105.2c / 613.1e — "is all colors" → now also red → can't block.
-        svc.Register(SetColorsEffect.AllColors(
-            source: greenBlocker, scope: p => ReferenceEquals(p, greenBlocker)));
+        svc.Register(ColorEffects.AllColors(
+            greenBlocker, Selector.Source));
 
         var v = new CombatValidator();
         var attacker = new Attacker(whiteKnight, _bob);

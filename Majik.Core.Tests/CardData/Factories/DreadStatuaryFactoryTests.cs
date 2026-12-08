@@ -24,7 +24,7 @@ namespace Majik.Core.Tests.CardData.Factories;
 /// Same colorless artifact-creature manland animate shape as
 /// <see cref="MishrasFactoryFactory"/>: a {T}: Add {C} mana ability (from
 /// the embedded JSON definition) and a {4}: animate-until-EOT activated
-/// ability registering <see cref="ManlandCycleAnimateEffect"/> (Layer 4 —
+/// ability registering <see cref="TypeEffects.Animation"/> (Layer 4 —
 /// Creature + Artifact + Golem) + <see cref="Majik.Core.Effects.PtEffects.AnimatedBasePt"/>
 /// (Layer 7b — 4/2). Distinct from Mishra's Factory: animates to a 4/2
 /// Golem (not a 2/2 Assembly-Worker), costs {4} (not {1}), and has no
@@ -127,7 +127,7 @@ public class DreadStatuaryFactoryTests
         AnimateOf(land).Resolve();
 
         var animateEffect = GetRegisteredEffects(effects)
-            .OfType<ManlandCycleAnimateEffect>()
+            .Animations()
             .SingleOrDefault(e => ReferenceEquals(e.Target, land));
         animateEffect.Should().NotBeNull();
         animateEffect!.Layer.Should().Be(Layer.Type);
@@ -158,7 +158,7 @@ public class DreadStatuaryFactoryTests
         effects.ExpireEndOfTurn();
 
         GetRegisteredEffects(effects)
-            .OfType<ManlandCycleAnimateEffect>()
+            .Animations()
             .Where(e => ReferenceEquals(e.Target, land))
             .Should().BeEmpty();
 

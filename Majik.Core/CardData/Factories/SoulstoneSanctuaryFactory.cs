@@ -31,7 +31,7 @@ namespace Majik.Core.CardData.Factories;
 ///   wired as an <see cref="ActivatedAbility"/> with a
 ///   <see cref="ManaCostCost"/> of <c>{4}</c>. Resolution registers two
 ///   PERMANENT (non-EOT) continuous effects:
-///     - Layer 4 (<see cref="ManlandCycleAnimateEffect"/>) — adds
+///     - Layer 4 (<see cref="TypeEffects.Animation"/>) — adds
 ///       <see cref="CardType.Creature"/>, every creature subtype the engine
 ///       models (<see cref="MutavaultAnimateEffect.EveryCreatureType"/>,
 ///       CR 205.3m "all creature types"), and a Vigilance keyword marker
@@ -94,12 +94,11 @@ public static class SoulstoneSanctuaryFactory
 
                 // Layer 4 — Creature type + every creature subtype + Vigilance,
                 // permanent (no EOT expiry). Printed Land stays.
-                effectsInPlay.Register(new ManlandCycleAnimateEffect(
+                effectsInPlay.Register(TypeEffects.Animation(
                     land,
-                    keywords: new[] { "Vigilance" },
                     subtypes: MutavaultAnimateEffect.EveryCreatureType,
-                    extraTypes: null,
-                    expiresAtEndOfTurn: false));
+                    keywords: new[] { "Vigilance" },
+                    untilEndOfTurn: false));
 
                 // Layer 7b — set base P/T 3/3, permanent.
                 effectsInPlay.Register(PtEffects.AnimatedBasePt(

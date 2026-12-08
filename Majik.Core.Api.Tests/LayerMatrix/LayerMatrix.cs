@@ -31,8 +31,6 @@ internal static class LayerIssues
     // Filed by #4466.
     /// <summary>No CR 613.8a dependency order (Blood Moon + Urborg).</summary>
     public const int Dependency = 4479;
-    /// <summary>Blood Moon misses Dryad Arbor.</summary>
-    public const int DryadArborBloodMoon = 4480;
     /// <summary>Tezzeret's later set-base never reaches an animated manland (not offered as an artifact).</summary>
     public const int SetBaseTimestamp = 4482;
     /// <summary>Copy effects keep the copier's creature-ness and drop their exceptions.</summary>

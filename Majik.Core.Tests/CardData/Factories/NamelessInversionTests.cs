@@ -29,7 +29,7 @@ namespace Majik.Core.Tests.CardData.Factories;
 ///   - NamedCardFactory dispatch.
 ///   - BuildDefinition: single 1..1 target-creature request, Removal intent.
 ///   - Resolve registers a +3/-3 PumpUntilEndOfTurnEffect AND a
-///     LoseAllCreatureTypesUntilEndOfTurnEffect (CR 514.2 / 613).
+///     TypeEffects.LoseAllCreatureTypesUntilEndOfTurn (CR 514.2 / 613).
 ///   - Target not on battlefield at resolution → no-op (CR 608.2b).
 ///   - No ContinuousEffectsService wired → no-op (Disfigure-style guard).
 /// </summary>

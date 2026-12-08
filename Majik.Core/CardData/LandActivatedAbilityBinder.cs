@@ -1283,7 +1283,7 @@ public static class LandActivatedAbilityBinder
     // conditional-animate body live (v1-deferrals
     // crawling-barrens-counter-accumulate-conditional-animate).
     //
-    // Reuses the shared ManlandCycleAnimateEffect / ManlandCycleBecomesPTEffect
+    // Reuses the shared TypeEffects.Animation / ManlandCycleBecomesPTEffect
     // primitives (the same the manland factories + ManlandBinder register).
     // ----------------------------------------------------------------------
     private static bool BindCounterThenConditionalAnimate(
@@ -1339,11 +1339,9 @@ public static class LandActivatedAbilityBinder
                 // Land ("It's still a land"); CR 613.7b — set-base P/T. Both lift
                 // at end of turn (CR 514.2). The counters bump the body's P/T via
                 // the standard CounterCollection bookkeeping after the set-base.
-                ResolvingGame.Effects(ctx, effects).Register(new ManlandCycleAnimateEffect(
+                ResolvingGame.Effects(ctx, effects).Register(TypeEffects.Animation(
                     land,
-                    keywords: Array.Empty<string>(),
-                    subtypes: new[] { subtype },
-                    extraTypes: null));
+                    subtypes: new[] { subtype }));
                 ResolvingGame.Effects(ctx, effects).Register(PtEffects.AnimatedBasePt(
                     land, basePower, baseToughness));
             });

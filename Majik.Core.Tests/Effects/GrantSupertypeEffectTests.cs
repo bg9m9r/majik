@@ -11,7 +11,7 @@ namespace Majik.Core.Tests.Effects;
 /// <summary>
 /// CR 205.4 / CR 613.1d — Layer 4 supertype-grant effect (Deferral #4). The
 /// supertype analogue of the Layer-5 colour-grant family: the printed
-/// supertype set is seeded, then <see cref="GrantSupertypeEffect"/> unions a
+/// supertype set is seeded, then <see cref="TypeEffects.GrantSupertype"/> unions a
 /// supertype onto it. <see cref="ContinuousEffectsService.EffectiveSupertypes"/>
 /// (and <see cref="Permanent.HasEffectiveSupertype"/>) read the result, and
 /// the legend-rule SBA consults that effective set.
@@ -41,7 +41,7 @@ public class GrantSupertypeEffectTests
 
         bear.HasEffectiveSupertype(CardSupertype.Legendary).Should().BeFalse();
 
-        svc.Register(GrantSupertypeEffect.ForPermanent(bear, CardSupertype.Legendary));
+        svc.Register(TypeEffects.GrantSupertype(bear, CardSupertype.Legendary));
 
         // CR 613.1d — the grant adds Legendary to the effective supertype set.
         svc.EffectiveSupertypes(bear).Should().Contain(CardSupertype.Legendary);
@@ -53,7 +53,7 @@ public class GrantSupertypeEffectTests
     {
         var svc = _game.Services.Effects;
         var bear = _game.Place(_game.Alice, new Creature("Grizzly Bears", "1G", 2, 2));
-        svc.Register(GrantSupertypeEffect.ForPermanent(bear, CardSupertype.Legendary));
+        svc.Register(TypeEffects.GrantSupertype(bear, CardSupertype.Legendary));
 
         bear.HasEffectiveSupertype(CardSupertype.Legendary).Should().BeTrue();
 
