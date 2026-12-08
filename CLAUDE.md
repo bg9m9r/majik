@@ -32,6 +32,9 @@ tools/test-slot.sh -- dotnet test Majik.Core.Tests --filter "FullyQualifiedName=
 # Opt-in deck soak (not in CI): 200 seeded games per validated deck; returns at once without the variable
 MAJIK_DECK_SOAK=1 tools/test-slot.sh -- dotnet test Majik.Bot.Tests -c Release --filter "Category=DeckSoak"
 
+# Opt-in benchmarks (not in CI): time limits hold only with the variable
+MAJIK_BENCHMARKS=1 tools/test-slot.sh -- dotnet test Majik.Core.Tests -c Release --filter "Category=Benchmark"
+
 dotnet run --project Majik.Console -- export-modern-cards <path-to-scryfall-bulk-file>
 
 # Tests of the wrapper itself (Windows, about half a minute)
@@ -217,6 +220,8 @@ Per-card behaviour lives in the named factories under `Majik.Core/CardData/Facto
 xUnit + FluentAssertions + Moq. Tests mirror source folder layout under `Majik.Core.Tests/`. Arrange with `TestGame` (`Majik.TestSupport/`, a real game built by `GameBuilder`): do not construct players or services in a new test. Its `README.md` lists the API and how to rewrite an old arrange step; the folders not migrated yet still use `Majik.Core.Tests/Helpers/`. Rules-engine tests live under `Majik.Core.Tests/Rules/`.
 
 A contained engine fault (`EngineDiagnostics.Report`, the facade's own included) is read with `using var faults = EngineDiagnostics.Collect();`, opened before the game starts: it holds the faults of the calling flow's games only (#5023). The process-wide `EngineDiagnostics.Reported`, `GameFacade.OnEngineDiagnostic` and `GameFacade.OnEventHandlerError` are the host's, and the build fails on them in a test project; for event-handler exceptions set your own game's `facade.EventBus.OnHandlerError`.
+
+No test depends on the wall clock (#5136): wait for the task or signal itself (a bound only a hang reaches may guard it), move a `FakeTimeProvider` where the code takes a `TimeProvider`, and write a performance check as `Benchmark.Within`, which holds its limit only with `MAJIK_BENCHMARKS=1`. `WallClockInTestsGuardTests` fails on a new `Thread.Sleep`, fixed-length `Task.Delay` or `Stopwatch` in a test project; the older ones are in `wall-clock-test-sites.tsv`, which only shrinks.
 
 ## Validation suites
 

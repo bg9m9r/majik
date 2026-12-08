@@ -28,6 +28,9 @@ namespace Majik.Core.Api.Tests;
 /// </summary>
 public class RejectedAnswerKeepsPromptTests
 {
+    // Only a hang reaches this: no assertion here is about how long it takes.
+    private static readonly TimeSpan Hang = TimeSpan.FromMinutes(5);
+
     private readonly TestGame _game = new();
     private Player _alice => _game.Alice;
     private Player _bob => _game.Bob;
@@ -79,9 +82,11 @@ public class RejectedAnswerKeepsPromptTests
         pending.IsCompleted.Should().BeFalse("the engine is still waiting for an answer");
 
         _agent.Submit(valid);
-        (await Task.WhenAny(pending, Task.Delay(5000))).Should().BeSameAs(pending, "a valid answer resumes the engine");
+        // The engine resumes on the thread pool, whenever that gets to it: wait
+        // for the answer itself (#4234).
+        var answer = await pending.WaitAsync(Hang);
         _agent.HasPending.Should().BeFalse();
-        return await pending;
+        return answer;
     }
 
     [Fact]
