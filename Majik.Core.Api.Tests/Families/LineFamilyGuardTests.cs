@@ -102,6 +102,22 @@ public sealed class LineFamilyGuardTests(ITestOutputHelper output)
         EntersTappedUnlessLinesInAGameTests.Read(line).Should().BeNull();
 
     [Theory]
+    [InlineData("{T}, Pay 1 life, Sacrifice this land: Search your library for an Island or Swamp card, put it onto the battlefield, then shuffle.", "Island or Swamp")]
+    [InlineData("{T}, Pay 1 life, Sacrifice this land: Search your library for a Plains or Island card, put it onto the battlefield, then shuffle.", "Plains or Island")]
+    public void TheFetchLandReader_TakesAWholeLine(string line, string parameters) =>
+        FetchLandLinesInAGameTests.Read(line).Should().Be(parameters);
+
+    [Theory]
+    [InlineData("{T}, Pay 1 life, Sacrifice this land: Search your library for a basic land card, put it onto the battlefield, then shuffle.")]
+    [InlineData("{T}, Sacrifice this land: Search your library for a basic land card, put it onto the battlefield tapped, then shuffle.")]
+    [InlineData("{T}, Pay 1 life, Sacrifice this land: Search your library for an Island or Swamp card, put it onto the battlefield tapped, then shuffle.")]
+    [InlineData("{T}, Pay 1 life, Sacrifice this land: Search your library for an Island or Island card, put it onto the battlefield, then shuffle.")]
+    [InlineData("{T}, Sacrifice this land: Search your library for an Island or Swamp card, put it onto the battlefield, then shuffle.")]
+    [InlineData("Search your library for a Plains, Island, Swamp, or Mountain card, put it onto the battlefield tapped, then shuffle.")]
+    public void TheFetchLandReader_LeavesAnythingElse(string line) =>
+        FetchLandLinesInAGameTests.Read(line).Should().BeNull();
+
+    [Theory]
     [InlineData("Shock", "Shock deals 2 damage to any target.", "2")]
     [InlineData("Lightning Strike", "Lightning Strike deals 3 damage to any target.", "3")]
     public void TheDamageReader_TakesAWholeLineOfAOneLineSpell(string card, string line, string parameters) =>
@@ -212,6 +228,6 @@ public sealed class LineFamilyGuardTests(ITestOutputHelper output)
         }
         output.WriteLine($"made of families in full: {whole.Count} cards");
         whole.Should().Contain(["Serra Angel", "Boros Signet", "Battlefield Forge", "Talisman of Conviction", "Watery Grave",
-            "Clifftop Retreat", "Shock", "Disenchant", "Counterspell", "Negate", "Harmonize"]);
+            "Clifftop Retreat", "Polluted Delta", "Shock", "Disenchant", "Counterspell", "Negate", "Harmonize"]);
     }
 }

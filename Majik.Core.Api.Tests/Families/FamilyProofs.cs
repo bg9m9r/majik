@@ -29,7 +29,7 @@ public static class FamilyProofs
         DamageToAnyTargetLinesInAGameTests.Family,
         DestroyTargetLinesInAGameTests.Family,
         CounterTargetSpellLinesInAGameTests.Family,
-        DrawCardsLinesInAGameTests.Family,
+        DrawCardsLinesInAGameTests.Family, FetchLandLinesInAGameTests.Family,
     ];
 
     /// <summary>Cards all of whose rules text is claimed by families: line 0

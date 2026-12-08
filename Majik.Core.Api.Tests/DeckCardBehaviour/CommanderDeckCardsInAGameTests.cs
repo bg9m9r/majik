@@ -610,4 +610,151 @@ public sealed class CommanderDeckCardsInAGameTests
             game.Alice.Zones.Hand.GetCards().Should().BeEmpty();
         }
     }
+
+    // ── Rampant Growth ──────────────────────────────────────────────────
+
+    /// <summary>CR 701.19, 205.4a — a basic land card of the library, the
+    /// searcher's choice, enters tapped, and the library is shuffled.</summary>
+    [Fact]
+    [Validates("Rampant Growth", 1)]
+    public async Task RampantGrowth_PutsABasicLandCardOfTheLibraryOntoTheBattlefieldTapped_AndShuffles()
+    {
+        string[] library = ["Watery Grave", "Darksteel Citadel", "Island", "Forest", "Memnite"];
+        using var game = new TestGame(alice: new(Deck: library), bob: new(Deck: Lands));
+        var growth = InHand(game, "Rampant Growth");
+        var shuffled = game.Record<LibraryShuffledEvent>();
+        var script = game.Script(game.Alice);
+        script.QueueLibraryPick(offered => offered.Single(c => c.Name == "Forest"));
+        (await game.CastAsync(game.Alice, growth)).Should().BeTrue();
+        game.Alice.Zones.Library.GetCards().Should().HaveCount(5, "nothing is searched for while it is a spell");
+        await game.ResolveAsync();
+
+        script.LibraryPicksSeen.Should().ContainSingle().Which.Candidates.Select(c => c.Name).Should().BeEquivalentTo(
+            ["Island", "Forest"], "a basic land card: not Watery Grave, an Island that is not basic, nor a land with no land type (CR 205.4a)");
+        var forest = game.Alice.Zones.Battlefield.GetCards().OfType<Permanent>().Should().ContainSingle().Subject;
+        forest.Name.Should().Be("Forest", "the card its controller chose, not the first one found");
+        forest.IsTapped.Should().BeTrue("\"put that card onto the battlefield tapped\"");
+        forest.Controller.Should().Be(game.Alice);
+        game.Alice.Zones.Hand.GetCards().Should().BeEmpty();
+        game.Alice.Zones.Library.GetCards().Select(c => c.Name).Should().BeEquivalentTo(["Watery Grave", "Darksteel Citadel", "Island", "Memnite"]);
+        shuffled.Should().ContainSingle().Which.Player.Should().Be(game.Alice, "\"then shuffle\"");
+        growth.Zone.Should().Be(ZoneType.Graveyard);
+        game.Bob.Zones.Battlefield.GetCards().Should().BeEmpty();
+        game.Bob.Zones.Library.GetCards().Should().HaveCount(3);
+    }
+
+    /// <summary>CR 701.19b — the searcher may find nothing, and finds nothing
+    /// in a library with no basic land card; the library is shuffled all the same.</summary>
+    [Theory]
+    [Validates("Rampant Growth", 1)]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task RampantGrowth_FindingNothing_StillShuffles(bool hasABasicLand)
+    {
+        string[] library = hasABasicLand ? ["Watery Grave", "Island", "Memnite"] : ["Watery Grave", "Darksteel Citadel", "Memnite"];
+        using var game = new TestGame(alice: new(Deck: library), bob: new(Deck: Lands));
+        var growth = InHand(game, "Rampant Growth");
+        var shuffled = game.Record<LibraryShuffledEvent>();
+        var script = game.Script(game.Alice);
+        script.QueueLibraryPick(_ => null);
+        (await game.CastAsync(game.Alice, growth)).Should().BeTrue();
+        await game.ResolveAsync();
+
+        script.LibraryPicksSeen.Should().ContainSingle().Which.Candidates.Should().HaveCount(hasABasicLand ? 1 : 0);
+        game.Alice.Zones.Battlefield.GetCards().Should().BeEmpty();
+        game.Alice.Zones.Library.GetCards().Should().HaveCount(3);
+        shuffled.Should().ContainSingle().Which.Player.Should().Be(game.Alice);
+        growth.Zone.Should().Be(ZoneType.Graveyard);
+    }
+
+    // ── Cultivate; Kodama's Reach ───────────────────────────────────────
+
+    /// <summary>CR 701.19, 701.20 — two basic land cards are found and
+    /// revealed; the one chosen for it enters tapped and the other goes to
+    /// the hand; the library is shuffled once.</summary>
+    [Theory]
+    [Validates("Cultivate", 1)]
+    [Validates("Kodama's Reach", 1)]
+    [InlineData("Cultivate")]
+    [InlineData("Kodama's Reach")]
+    public async Task ItFindsTwoBasicLandCards_RevealsThem_PutsOneOntoTheBattlefieldTapped_AndTheOtherIntoTheHand(string name)
+    {
+        string[] library = ["Watery Grave", "Forest", "Darksteel Citadel", "Island", "Swamp"];
+        using var game = new TestGame(alice: new(Deck: library), bob: new(Deck: Lands));
+        var spell = InHand(game, name);
+        var revealed = game.Record<CardRevealedEvent>();
+        var moved = game.Record<CardMovedEvent>();
+        var shuffled = game.Record<LibraryShuffledEvent>();
+        var script = game.Script(game.Alice);
+        script.QueueLibraryPick(offered => offered.Single(c => c.Name == "Swamp"));
+        script.QueueLibraryPick(offered => offered.Single(c => c.Name == "Forest"));
+        (await game.CastAsync(game.Alice, spell)).Should().BeTrue();
+        await game.ResolveAsync();
+
+        script.LibraryPicksSeen.Should().HaveCount(2);
+        script.LibraryPicksSeen[0].Candidates.Select(c => c.Name).Should().BeEquivalentTo(["Forest", "Island", "Swamp"],
+            "basic land cards only: Watery Grave is a Swamp that is not basic (CR 205.4a)");
+        script.LibraryPicksSeen[1].Candidates.Select(c => c.Name).Should().BeEquivalentTo(["Forest", "Island"],
+            "the second card is another card than the first");
+        var swamp = game.Alice.Zones.Battlefield.GetCards().OfType<Permanent>().Should().ContainSingle().Subject;
+        swamp.Name.Should().Be("Swamp");
+        swamp.IsTapped.Should().BeTrue("\"put one onto the battlefield tapped\"");
+        var forest = game.Alice.Zones.Hand.GetCards().Should().ContainSingle().Subject;
+        forest.Name.Should().Be("Forest", "\"and the other into your hand\"");
+        revealed.Where(r => r.Player == game.Alice).Select(r => r.Card.Name).Should().BeEquivalentTo(["Swamp", "Forest"],
+            "\"reveal those cards\": both, the one for the hand too (CR 701.20a)");
+        moved.Should().Contain(m => ReferenceEquals(m.Card, forest) && m.FromZone == ZoneType.Library && m.ToZone == ZoneType.Hand,
+            "the move to the hand is a zone change like any other (CR 400.7)");
+        game.Alice.Zones.Library.GetCards().Select(c => c.Name).Should().BeEquivalentTo(["Watery Grave", "Darksteel Citadel", "Island"]);
+        shuffled.Should().ContainSingle("one search, one shuffle").Which.Player.Should().Be(game.Alice);
+        spell.Zone.Should().Be(ZoneType.Graveyard);
+        game.Bob.Zones.Library.GetCards().Should().HaveCount(3);
+    }
+
+    /// <summary>"Up to two": one card found enters tapped and no card goes
+    /// to the hand; none found changes nothing. The library is shuffled each time.</summary>
+    [Theory]
+    [Validates("Cultivate", 1)]
+    [Validates("Kodama's Reach", 1)]
+    [InlineData("Cultivate", "one in the library")]
+    [InlineData("Cultivate", "one chosen")]
+    [InlineData("Cultivate", "none chosen")]
+    [InlineData("Cultivate", "none in the library")]
+    [InlineData("Kodama's Reach", "one in the library")]
+    [InlineData("Kodama's Reach", "one chosen")]
+    [InlineData("Kodama's Reach", "none chosen")]
+    [InlineData("Kodama's Reach", "none in the library")]
+    public async Task ItFindsFewerThanTwo_WhenItsControllerChoosesSo_OrTheLibraryHasNoMore(string name, string how)
+    {
+        string[] library = how switch
+        {
+            "one in the library" => ["Watery Grave", "Forest", "Memnite"],
+            "none in the library" => ["Watery Grave", "Darksteel Citadel", "Memnite"],
+            _ => ["Forest", "Island", "Memnite"],
+        };
+        using var game = new TestGame(alice: new(Deck: library), bob: new(Deck: Lands));
+        var spell = InHand(game, name);
+        var revealed = game.Record<CardRevealedEvent>();
+        var shuffled = game.Record<LibraryShuffledEvent>();
+        var script = game.Script(game.Alice);
+        if (how == "none chosen") script.QueueLibraryPick(_ => null);
+        else script.QueueLibraryPick(offered => offered.FirstOrDefault(c => c.Name == "Forest"));
+        script.QueueLibraryPick(_ => null);
+        (await game.CastAsync(game.Alice, spell)).Should().BeTrue();
+        await game.ResolveAsync();
+
+        var found = how is "none chosen" or "none in the library" ? 0 : 1;
+        var entered = game.Alice.Zones.Battlefield.GetCards().OfType<Permanent>().ToList();
+        entered.Should().HaveCount(found);
+        if (found == 1)
+        {
+            entered[0].Name.Should().Be("Forest");
+            entered[0].IsTapped.Should().BeTrue("the one card found is put onto the battlefield tapped");
+        }
+        game.Alice.Zones.Hand.GetCards().Should().BeEmpty("there is no other card to put into the hand");
+        revealed.Should().HaveCount(found);
+        game.Alice.Zones.Library.GetCards().Should().HaveCount(3 - found);
+        shuffled.Should().ContainSingle("the library is shuffled whether or not a card was found (CR 701.19)").Which.Player.Should().Be(game.Alice);
+        spell.Zone.Should().Be(ZoneType.Graveyard);
+    }
 }
