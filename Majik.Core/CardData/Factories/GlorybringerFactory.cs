@@ -68,7 +68,7 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// - <see cref="Create(Player)"/> — the dispatcher path. With no chooser the
 ///   exert choice goes to the controller's agent; with no agent it declines.
-/// - <see cref="Create(Player, IEventBus?, TriggerManager?, Func{bool}?, Func{Combat, IReadOnlyList{Creature}}?)"/>
+/// - <see cref="Create(Player, IEventBus?, TriggerManager?, Func{bool}?, Func{CombatState, IReadOnlyList{Creature}}?)"/>
 ///   — supplies runtime services (untap-skip cleanup bus, trigger manager,
 ///   the exert chooser, and the opponent-creature target pool resolver).
 ///

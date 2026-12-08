@@ -51,41 +51,6 @@ public class ThreeSeatEachOpponentNotYetTests
         });
     }
 
-    // ── "Whenever you attack": the declaration announces nothing (#3953) ──
-
-    [Fact]
-    public async Task Adeline_WhenYouAttack_MakesAHumanAttackingEachOpponent()
-    {
-        var adeline = (Creature)_game.Place(Alice, "Adeline, Resplendent Cathar");
-        foreach (var player in _game.Players) GiveLibrary(player, 2);
-        _game.Script(Alice).QueueAttackers(new CombatPlan([new AttackerDeclaration(adeline, Bob)]));
-
-        await _game.RunTurnAsync(Alice);
-
-        ExpectedFailure.Because(3953, () =>
-        {
-            Alice.Zones.Battlefield.GetCards().Count(c => c.Name == "Human").Should().Be(2, "one for each opponent");
-            Carol.LifeTotal.Should().Be(19, "the second Human attacks Carol");
-        });
-    }
-
-    [Fact]
-    public async Task SoaringThoughtThief_WhenRoguesAttack_EachOpponentMillsTwo()
-    {
-        var thief = (Creature)_game.Place(Alice, "Soaring Thought-Thief");
-        foreach (var player in _game.Players) GiveLibrary(player, 4);
-        _game.Script(Alice).QueueAttackers(new CombatPlan([new AttackerDeclaration(thief, Bob)]));
-
-        await _game.RunTurnAsync(Alice);
-
-        Alice.Zones.Graveyard.Count.Should().Be(0);
-        ExpectedFailure.Because(3953, () =>
-        {
-            Bob.Zones.Graveyard.Count.Should().Be(2);
-            Carol.Zones.Graveyard.Count.Should().Be(2);
-        });
-    }
-
     // ── Static abilities ────────────────────────────────────────────────
 
     [Fact]

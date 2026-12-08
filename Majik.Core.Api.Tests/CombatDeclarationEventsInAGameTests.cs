@@ -4,6 +4,7 @@ using Majik.Core.Combat;
 using Majik.Core.Domain.DomainEvents;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.StateMachine;
 using Majik.Core.Zones;
 using Majik.TestSupport;
 using Xunit;
@@ -166,5 +167,101 @@ public sealed class CombatDeclarationEventsInAGameTests
         blocks.Should().ContainSingle("blockers were declared: none");
         bob.PoisonCounters.Should().Be(1, "1 infect damage, not 3");
         bob.LifeTotal.Should().Be(20);
+    }
+
+    // #3953 — CR 702.139a, 603.12, 702.139c — Glorybringer: "You may exert
+    // this creature as it attacks. When you do, it deals 4 damage to target
+    // non-Dragon creature an opponent controls." Its controller is asked as
+    // it attacks and the reflexive ability kills the 2/2. That the exerted
+    // creature does not untap in its controller's next untap step is #4836.
+    [Fact]
+    public async Task ExertAsItAttacks_AsksInAGame_AndDealsItsDamage_Glorybringer()
+    {
+        using var game = NewGame();
+        var (alice, bob) = (game.Alice, game.Bob);
+        var glorybringer = (Permanent)game.Place(alice, "Glorybringer");
+        var bears = (Permanent)game.Place(bob, "Grizzly Bears");
+        var script = game.Script(alice);
+        script.QueueAttackers(Attack(bob, glorybringer));
+        script.QueueYesNo(true);
+        script.QueueTargets([bears]);
+
+        await game.RunTurnAsync(alice);
+
+        bears.Zone.Should().Be(ZoneType.Graveyard, "4 damage from the exert ability");
+        bob.LifeTotal.Should().Be(16, "Glorybringer was not blocked");
+        glorybringer.IsTapped.Should().BeTrue();
+
+        await game.RunTurnAsync(bob, turn: 3);
+        bool? tappedInUpkeep = null;
+        script.QueuePriorityAt(StepStateType.Upkeep, _ =>
+        {
+            tappedInUpkeep = glorybringer.IsTapped;
+            return PriorityAction.Pass;
+        });
+        await game.RunTurnAsync(alice, turn: 4);
+
+        // The factory lifts "doesn't untap" as that untap step begins, before
+        // the untap (#4836, a class of eight factories): the printed outcome.
+        ExpectedFailure.Because(4836, () => tappedInUpkeep.Should().BeTrue(
+            "an exerted creature does not untap during its controller's next untap step"));
+    }
+
+    // The same creature when its controller declines: no damage, and it
+    // untaps as usual.
+    [Fact]
+    public async Task ExertAsItAttacks_Declined_DoesNothing_Glorybringer()
+    {
+        using var game = NewGame();
+        var (alice, bob) = (game.Alice, game.Bob);
+        var glorybringer = (Permanent)game.Place(alice, "Glorybringer");
+        var bears = (Permanent)game.Place(bob, "Grizzly Bears");
+        var script = game.Script(alice);
+        script.QueueAttackers(Attack(bob, glorybringer));
+        script.QueueYesNo(false);
+
+        await game.RunTurnAsync(alice);
+
+        bears.Zone.Should().Be(ZoneType.Battlefield);
+        bob.LifeTotal.Should().Be(16);
+
+        await game.RunTurnAsync(bob, turn: 3);
+        bool? tappedInUpkeep = null;
+        script.QueuePriorityAt(StepStateType.Upkeep, _ =>
+        {
+            tappedInUpkeep = glorybringer.IsTapped;
+            return PriorityAction.Pass;
+        });
+        await game.RunTurnAsync(alice, turn: 4);
+
+        tappedInUpkeep.Should().BeFalse("it was not exerted");
+    }
+
+    // #3953 — CR 702.139a, 500.8, 506.1 — Combat Celebrant: "If this creature
+    // hasn't been exerted this turn, you may exert it as it attacks. When you
+    // do, untap all other creatures you control and after this phase, there
+    // is an additional combat phase." The other attacker untaps and attacks
+    // again in the second combat.
+    [Fact]
+    public async Task ExertAsItAttacks_GivesAnAdditionalCombatPhase_CombatCelebrant()
+    {
+        using var game = NewGame();
+        var (alice, bob) = (game.Alice, game.Bob);
+        var celebrant = (Permanent)game.Place(alice, "Combat Celebrant");
+        var bears = (Permanent)game.Place(alice, "Grizzly Bears");
+        var script = game.Script(alice);
+        script.QueueAttackers(Attack(bob, celebrant, bears));
+        script.QueueYesNo(true);
+        script.QueueAttackers(Attack(bob, bears));
+        var declarations = new List<List<Permanent>>();
+        game.Services.EventBus.Subscribe<AttackersDeclaredEvent>(e =>
+            declarations.Add(e.Combat.AttackingCreatures().ToList()));
+
+        await game.RunTurnAsync(alice);
+
+        declarations.Should().HaveCount(2, "there are two combat phases, each with its declaration");
+        declarations[0].Should().Equal(celebrant, bears);
+        declarations[1].Should().Equal(new[] { bears }, "the Grizzly Bears untapped; the exerted Celebrant stays tapped");
+        bob.LifeTotal.Should().Be(12, "4 + 2 in the first combat and 2 in the second");
     }
 }

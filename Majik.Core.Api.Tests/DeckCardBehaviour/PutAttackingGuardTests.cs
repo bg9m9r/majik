@@ -39,6 +39,8 @@ public sealed class PutAttackingGuardTests
     /// <summary>Playable cards of the class, each proven by a real-game test.</summary>
     private static readonly string[] ProvenInAGame =
     [
+        "Adeline, Resplendent Cathar",
+        "Anim Pakal, Thousandth Moon",
         "Blade-Blizzard Kitsune",
         "Brimaz, King of Oreskos",
         "Dalkovan Encampment",
