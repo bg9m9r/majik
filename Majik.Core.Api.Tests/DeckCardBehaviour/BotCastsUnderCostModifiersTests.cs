@@ -52,7 +52,7 @@ public sealed class BotCastsUnderCostModifiersTests(ITestOutputHelper output)
     [Fact]
     public async Task UnderTrinisphereOrDampingSphere_TheBotNeverChoosesACastItCannotPay()
     {
-        var decks = Majik.Bot.Decks.BotDeckCatalog.Archetypes.OrderBy(a => a, StringComparer.Ordinal).ToList();
+        var decks = Majik.Bot.Decks.BotDeckCatalog.AllArchetypes.OrderBy(a => a, StringComparer.Ordinal).ToList();
         var games = decks.SelectMany((d, i) => new[] { (Deck: d, Opponent: decks[(i + 1) % decks.Count], Piece: "Trinisphere"), (Deck: d, Opponent: decks[(i + 2) % decks.Count], Piece: "Damping Sphere") }).ToList();
         games.Should().HaveCount(2 * decks.Count);
         var reversed = new ConcurrentBag<string>();

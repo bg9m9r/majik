@@ -150,7 +150,7 @@ public class PerFormatLegalityTests
     public void BuiltInDecks_AreAllLegalInModern()
     {
         var illegal =
-            from archetype in BotDeckCatalog.Archetypes
+            from archetype in BotDeckCatalog.AllArchetypes
             let main = Entries(BotDeckCatalog.Get(archetype))
             let side = Entries(BotDeckCatalog.GetSideboard(archetype))
             from problem in DeckValidator.Check(main, side, GameFormat.Modern, Cards)

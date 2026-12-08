@@ -238,6 +238,7 @@ public static class StateSnapshotter
         return new CardSnapshotDto(
             IsPlayable: playable.IsPlayable,
             NotPlayableReason: playable.Reason,
+            NotPlayableSummary: playable.Summary,
             InstanceId: card.InstanceId,
             Name: card.Name,
             ManaCost: WireMana.Cost(card),

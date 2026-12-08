@@ -32,7 +32,25 @@ public static class BotDeckCatalog
         ["AzoriusLotusBelcher"] = AzoriusLotusBelcherDeck.Cards,
     };
 
-    public static IReadOnlyCollection<string> Archetypes => _decks.Keys;
+    /// <summary>Every deck list of the catalog, playable in full or not: what
+    /// the bot's own models, the full-game gate and the audits read.</summary>
+    public static IReadOnlyCollection<string> AllArchetypes => _decks.Keys;
+
+    /// <summary>
+    /// The decks a player can be offered (#4886; owner decision #4884): the
+    /// ones whose main deck a game plays in full
+    /// (<see cref="BotDeckAvailability.IsAvailable"/>). A deck with a card
+    /// that is refused, for one because a printed line is not proved in a
+    /// real game yet, is left out until its cards are proved, so a client
+    /// that lists these never offers a deck that cannot be played. Computed
+    /// once, against the embedded card pool. <see cref="Get"/> still answers
+    /// for every deck of <see cref="AllArchetypes"/>.
+    /// </summary>
+    public static IReadOnlyCollection<string> Archetypes => Available.Value;
+
+    private static readonly Lazy<IReadOnlyCollection<string>> Available = new(
+        () => _decks.Keys.Where(a => BotDeckAvailability.Of(a).IsAvailable).ToList(),
+        LazyThreadSafetyMode.ExecutionAndPublication);
 
     public static IReadOnlyList<string> Get(string archetype)
         => _decks.TryGetValue(archetype, out var list)

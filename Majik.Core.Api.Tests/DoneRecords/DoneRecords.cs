@@ -110,6 +110,19 @@ public static class DoneRecords
             why = "not a test";
             return false;
         }
+        // A test that does not run, or that passes while the engine is wrong
+        // (ExpectedFailure), proves nothing. A RefusedCard marker is no such
+        // test: it runs the test as written once no other rule refuses the card.
+        if (method.GetCustomAttributes().OfType<Xunit.FactAttribute>().Any(a => !string.IsNullOrEmpty(a.Skip)))
+        {
+            why = "the test is skipped";
+            return false;
+        }
+        if (TypesUsedBy(method).Any(NotAProof.Contains))
+        {
+            why = "the test is marked as an expected failure";
+            return false;
+        }
         if (!ReachesAGame(type))
         {
             why = "its class never builds a game through GameFacade or TestGame";
@@ -124,6 +137,8 @@ public static class DoneRecords
             .GroupBy(t => t.Name, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal));
 
     private static readonly HashSet<Type> GameEntryPoints = [typeof(GameFacade), typeof(TestGame)];
+
+    private static readonly HashSet<Type> NotAProof = [typeof(ExpectedFailure)];
 
     private static readonly Dictionary<Type, bool> Reaches = new();
 
@@ -157,35 +172,45 @@ public static class DoneRecords
     // its nested types (lambdas, async state machines) included.
     private static IEnumerable<Type> TypesUsedBy(Type type)
     {
-        const BindingFlags all = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;
         var types = new List<Type> { type };
-        for (var i = 0; i < types.Count; i++) types.AddRange(types[i].GetNestedTypes(all));
-        foreach (var t in types)
+        for (var i = 0; i < types.Count; i++) types.AddRange(types[i].GetNestedTypes(All));
+        return types.SelectMany(t => t.GetMethods(All).Cast<MethodBase>().Concat(t.GetConstructors(All)).SelectMany(m => TypesUsedBy(m, t)));
+    }
+
+    // The same for one test method: its own body and, for an async test, the
+    // state machine the compiler made of it.
+    private static IEnumerable<Type> TypesUsedBy(MethodInfo test)
+    {
+        var own = TypesUsedBy(test, test.DeclaringType!);
+        return test.GetCustomAttribute<StateMachineAttribute>()?.StateMachineType is { } machine
+            ? own.Concat(TypesUsedBy(machine))
+            : own;
+    }
+
+    private const BindingFlags All = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;
+
+    private static IEnumerable<Type> TypesUsedBy(MethodBase member, Type t)
+    {
+        byte[]? il;
+        try { il = member.GetMethodBody()?.GetILAsByteArray(); }
+        catch (Exception e) when (e is InvalidOperationException or NotSupportedException) { yield break; }
+        if (il is null) yield break;
+        for (var at = 0; at + 4 < il.Length; at++)
         {
-            foreach (var member in t.GetMethods(all).Cast<MethodBase>().Concat(t.GetConstructors(all)))
+            // call, callvirt, newobj: each is followed by a method token.
+            if (il[at] is not (0x28 or 0x6F or 0x73)) continue;
+            Type? used = null;
+            try
             {
-                byte[]? il;
-                try { il = member.GetMethodBody()?.GetILAsByteArray(); }
-                catch (Exception e) when (e is InvalidOperationException or NotSupportedException) { continue; }
-                if (il is null) continue;
-                for (var at = 0; at + 4 < il.Length; at++)
-                {
-                    // call, callvirt, newobj: each is followed by a method token.
-                    if (il[at] is not (0x28 or 0x6F or 0x73)) continue;
-                    Type? used = null;
-                    try
-                    {
-                        used = member.Module.ResolveMethod(BitConverter.ToInt32(il, at + 1),
-                            t.IsGenericType ? t.GetGenericArguments() : null,
-                            member is MethodInfo { IsGenericMethod: true } ? member.GetGenericArguments() : null)?.DeclaringType;
-                    }
-                    catch (Exception e) when (e is ArgumentException or BadImageFormatException or MissingMemberException or TypeLoadException or NotSupportedException)
-                    {
-                        // Not a method token at this offset.
-                    }
-                    if (used is not null) yield return used.IsGenericType ? used.GetGenericTypeDefinition() : used;
-                }
+                used = member.Module.ResolveMethod(BitConverter.ToInt32(il, at + 1),
+                    t.IsGenericType ? t.GetGenericArguments() : null,
+                    member is MethodInfo { IsGenericMethod: true } ? member.GetGenericArguments() : null)?.DeclaringType;
             }
+            catch (Exception e) when (e is ArgumentException or BadImageFormatException or MissingMemberException or TypeLoadException or NotSupportedException)
+            {
+                // Not a method token at this offset.
+            }
+            if (used is not null) yield return used.IsGenericType ? used.GetGenericTypeDefinition() : used;
         }
     }
 }

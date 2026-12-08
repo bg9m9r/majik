@@ -136,7 +136,10 @@ public static class RevealAndChoose
             }
             else if (zones != null)
             {
-                zones.MoveCard(card, ZoneType.Library, dest, caster);
+                // #4710 — the awaited move: a choice made as it enters (CR 614.1c "you
+                // may pay life / reveal a card, or it enters tapped", CR 614.12 "as this
+                // enters, choose") is asked.
+                await zones.MoveCardAsync(card, ZoneType.Library, dest, ctx, caster).ConfigureAwait(false);
             }
             else
             {

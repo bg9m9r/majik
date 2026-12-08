@@ -301,7 +301,10 @@ internal static class SearchSpellFactory
                     var zones = ZoneServiceRegistry.Get(caster);
                     if (zones != null)
                     {
-                        zones.MoveCard(pick, ZoneType.Library, ZoneType.Battlefield, caster);
+                        // #4710 — the awaited move, so a choice made as it
+                        // enters is asked.
+                        await zones.MoveCardAsync(pick, ZoneType.Library, ZoneType.Battlefield, ctx, caster)
+                            .ConfigureAwait(false);
                     }
                     else
                     {

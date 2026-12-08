@@ -133,9 +133,10 @@ public sealed record GameOptions
     /// prove cards, where such a card may be cast so that its lines can be
     /// proved: the test projects make it their default
     /// (<see cref="CardRecords.ProvingGamesByDefault"/>), read here once as
-    /// the game's options are made. A client never sets it.
+    /// the game's options are made. Internal: a client, a server or a bot
+    /// host cannot set it, so no game a player plays has it true.
     /// </summary>
-    public bool UnprovedCardsArePlayable { get; init; } = CardRecords.ProvingGamesByDefault;
+    internal bool UnprovedCardsArePlayable { get; init; } = CardRecords.ProvingGamesByDefault;
 
     /// <summary>Watchers attached to the game as it is built.</summary>
     public IReadOnlyList<IGameObserver> Observers { get; init; } = Array.Empty<IGameObserver>();

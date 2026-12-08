@@ -65,6 +65,31 @@ public sealed class CardRecordGuardTests(ITestOutputHelper output)
         missing.Should().Be("no such test");
         DoneRecords.IsARealGameTest($"{nameof(DoneRecords)}.{nameof(DoneRecords.Expected)}", out var notATest).Should().BeFalse();
         notATest.Should().Be("not a test");
+        DoneRecords.IsARealGameTest($"{nameof(CardRecordGuardTests)}.{nameof(ASkippedTest_ProvesNoLine)}", out var skipped).Should().BeFalse();
+        skipped.Should().Be("the test is skipped");
+        DoneRecords.IsARealGameTest($"{nameof(CardRecordGuardTests)}.{nameof(AnExpectedFailure_ProvesNoLine)}", out var expected).Should().BeFalse();
+        expected.Should().Contain("expected failure");
+    }
+
+    // The two shapes of a test that passes without proving anything; the
+    // guard above refuses each as a proof.
+    [Fact(Skip = "A fixture of EveryProofARecordNames_IsARealGameTest: a skipped test proves no line.")]
+    public void ASkippedTest_ProvesNoLine() => _ = new Majik.TestSupport.TestGame();
+
+    [Fact]
+    public void AnExpectedFailure_ProvesNoLine()
+    {
+        using var game = new Majik.TestSupport.TestGame();
+        try
+        {
+            Majik.TestSupport.ExpectedFailure.Because(4886, () => game.Alice.Should().NotBeNull());
+        }
+        catch (Xunit.Sdk.XunitException)
+        {
+            // The answer is right, so the marker asks to be removed.
+            return;
+        }
+        throw new Xunit.Sdk.XunitException("An ExpectedFailure marker over a right answer must fail.");
     }
 
     [Fact]
@@ -124,12 +149,17 @@ public sealed class CardRecordGuardTests(ITestOutputHelper output)
         reason.Should().Be(why.Reason).And.Contain("not proved");
         (await players.CastAsync(players.Alice, refused)).Should().BeFalse("a player's game refuses a card that is not proved");
         refused.Zone.Should().Be(Majik.Core.Zones.ZoneType.Hand);
-        CardPlayability.Of(refused).Should().Be(new CardPlayability.Verdict(false, why.Reason));
+        CardPlayability.Of(refused).Should().Be(new CardPlayability.Verdict(false, why.Reason, CardRecords.NotProvedSummary));
+        // One source of refusals (#4879): the reason and the plain words come from RefusalOf.
+        CardImplementation.RefusalOf(refused).Should().Be(new CardRefusal(why.Reason, CardRecords.NotProvedSummary));
+        CardImplementation.RefusalOf(row.Name).Should().Be(new CardRefusal(why.Reason, CardRecords.NotProvedSummary));
         var seen = StateSnapshotter.Snapshot(Guid.NewGuid(), 1, Majik.Core.StateMachine.StepStateType.PreCombatMain, players.Alice,
                 players.Game.Players, players.Services.Stack, viewer: players.Alice)
             .Players.Single(p => p.Id == players.Alice.Id).Hand.Cards.Single(c => c.InstanceId == refused.InstanceId);
         seen.IsPlayable.Should().BeFalse();
         seen.NotPlayableReason.Should().Be(why.Reason);
+        seen.NotPlayableSummary.Should().Be(CardRecords.NotProvedSummary, "a client shows the plain words beside the card");
+        CardPlayability.RefusedIn([row.Name], repo).Should().Equal(new CardPlayability.Refused(row.Name, why.Reason, CardRecords.NotProvedSummary));
 
         CardPlayability.NotPlayableIn([row.Name, "Lightning Bolt"], repo).Should().Equal((row.Name, why.Reason));
         DeckCheck.Problems([new(row.Name, 4), new("Mountain", 56)], [], Majik.Core.Rules.GameFormat.Modern, repo)
@@ -140,6 +170,7 @@ public sealed class CardRecordGuardTests(ITestOutputHelper output)
         var cast = proving.Place(proving.Alice, row.Name, Majik.Core.Zones.ZoneType.Hand);
         proving.AddMana(proving.Alice, mana);
         CardImplementation.IsPlayable(cast, out _).Should().BeTrue("the harness's game is where the card gets proved");
+        CardImplementation.RefusalOf(cast).Should().BeNull();
         (await proving.CastAsync(proving.Alice, cast)).Should().BeTrue();
         new Majik.Core.Game.GameOptions().UnprovedCardsArePlayable.Should().BeTrue("this test project's games prove cards");
         new Majik.Core.Game.GameOptions { UnprovedCardsArePlayable = false }.UnprovedCardsArePlayable.Should().BeFalse();
@@ -208,7 +239,7 @@ public sealed class CardRecordGuardTests(ITestOutputHelper output)
     public void Report_EachBuiltInDeck_WithTheCardsAGameRefuses()
     {
         var repo = new EmbeddedCardRepository();
-        foreach (var archetype in BotDeckCatalog.Archetypes)
+        foreach (var archetype in BotDeckCatalog.AllArchetypes)
         {
             var a = BotDeckAvailability.Of(archetype, repo);
             output.WriteLine($"DECK {archetype}: {a.PlayableCards} of {a.MainDeckCards} main-deck cards playable, {(a.IsAvailable ? "available" : "unavailable")}; refused: "

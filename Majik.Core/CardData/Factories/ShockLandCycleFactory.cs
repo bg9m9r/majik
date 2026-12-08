@@ -179,8 +179,8 @@ public static class ShockLandCycleFactory
         {
             replacements.Register(new ConditionalEntersTappedReplacement(
                 land,
-                entersUntappedIf: (controller, self) =>
-                    TryPayTwoLifeOrEnterTapped(controller, self)));
+                entersUntappedIfAsync: (controller, self, ctx) =>
+                    TryPayTwoLifeOrEnterTapped(controller, self, ctx)));
         }
 
         // ----------------------------------------------------------------
@@ -204,7 +204,7 @@ public static class ShockLandCycleFactory
     /// <returns><c>true</c> ⇒ land enters untapped (life was paid).
     /// <c>false</c> ⇒ enters tapped (declined, no agent, or insufficient
     /// life).</returns>
-    private static bool TryPayTwoLifeOrEnterTapped(Player controller, ICard self)
+    private static async ValueTask<bool> TryPayTwoLifeOrEnterTapped(Player controller, ICard self, ResolutionContext ctx)
     {
         _ = self;
         // CR 119.4 — you can't pay life you don't have. With life total
@@ -212,7 +212,7 @@ public static class ShockLandCycleFactory
         // for a life payment — SBAs handle the loss afterward).
         if (!Majik.Core.Rules.LifePayment.CanPay(controller, 2)) return false;
 
-        var agent = AgentRegistry.Get(controller);
+        var agent = ctx.AgentFor(controller);
         if (agent == null)
         {
             // No agent registered — default to declining the optional
@@ -225,11 +225,11 @@ public static class ShockLandCycleFactory
         bool wantsToPay;
         try
         {
-            wantsToPay = agent.ChooseOptionalAsync(
+            wantsToPay = await agent.ChooseOptionalAsync(
                 question: "Pay 2 life so this land enters untapped?",
                 intent: BotIntent.LoseLife | BotIntent.CostToDecline, sourceCardName: self.Name,
-                ct: default)
-                .GetAwaiter().GetResult();
+                ct: ctx.Ct)
+                .ConfigureAwait(false);
         }
         catch
         {

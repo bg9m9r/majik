@@ -162,6 +162,28 @@ public sealed class TestGame : IDisposable
     /// <summary><see cref="Enter{T}"/> for a real card by name.</summary>
     public Card Enter(Player player, string name) => Enter(player, (Card)Game.CreateCard(player, name));
 
+    /// <summary>
+    /// <see cref="Enter{T}"/> on the awaited move an effect makes
+    /// (<see cref="Majik.Core.Services.ZoneService.MoveCardAsync"/>): a
+    /// replacement that asks a player (CR 614.12: "as this enters, choose a card
+    /// name", "you may pay 2 life or it enters tapped") asks
+    /// <paramref name="player"/> through their agent. <see cref="Enter{T}"/>
+    /// cannot ask, so such a choice is skipped there (#4142, #4710).
+    /// </summary>
+    public async Task<T> EnterAsync<T>(Player player, T card)
+        where T : ICard
+    {
+        Place(player, card, ZoneType.Hand);
+        using var scope = Game.EnterScope();
+        var ctx = new ResolutionContext(player, null, _driver.ContextFor(player), Array.Empty<IReadOnlyList<object>>());
+        await Services.Zones.MoveCardAsync(card, ZoneType.Hand, ZoneType.Battlefield, ctx, player);
+        return card;
+    }
+
+    /// <summary><see cref="EnterAsync{T}"/> for a real card by name.</summary>
+    public async Task<Card> EnterAsync(Player player, string name) =>
+        await EnterAsync(player, (Card)Game.CreateCard(player, name));
+
     /// <summary>A spell already on the stack: <paramref name="card"/> in
     /// <paramref name="controller"/>'s stack zone and a spell for it with
     /// <paramref name="effects"/>. Nothing was cast.</summary>

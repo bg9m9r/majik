@@ -38,6 +38,10 @@ public sealed record UnprovedCard(string Card, IReadOnlyList<int> Lines, string 
 {
     /// <summary>The full reason a refusal gives.</summary>
     public string Reason => $"{Card} is not proved in a game yet: {Why}.";
+
+    /// <summary>The refusal a player and a deck check see: the reason, with
+    /// <see cref="CardRecords.NotProvedSummary"/> as the plain words (#4879).</summary>
+    public CardRefusal Refusal => new(Reason, CardRecords.NotProvedSummary);
 }
 
 /// <summary>
@@ -102,10 +106,14 @@ public static class CardRecords
         if (string.IsNullOrEmpty(name)) return null;
         var unproved = Unproved.Value;
         if (unproved.TryGetValue(name, out var direct)) return direct;
-        return EmbeddedCardRepository.Shared.GetByName(name) is { } row && unproved.TryGetValue(row.Name, out var byRow)
-            ? byRow
-            : null;
+        // Asked for every card of every snapshot: a name that is no card's own
+        // (a token's, a front face's) costs the pool a walk of its rows, so the
+        // answer is kept. The names are those of the pool and of tokens.
+        return ByOtherName.GetOrAdd(name, static (asked, verdicts) =>
+            EmbeddedCardRepository.Shared.GetByName(asked) is { } row ? verdicts.GetValueOrDefault(row.Name) : null, unproved);
     }
+
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, UnprovedCard?> ByOtherName = new(StringComparer.Ordinal);
 
     /// <summary>The cards of the pool that have a definition: the ones this rule judges.</summary>
     public static IEnumerable<CardEntity> CardsWithADefinition() =>
