@@ -401,7 +401,7 @@ public class RemoteAgentTests
         });
 
         act.Should().Throw<InvalidOperationException>()
-            .WithMessage("*expected 2*");
+            .WithMessage("*1 chosen, 2 needed*");
         await Task.CompletedTask;
     }
 
@@ -1301,7 +1301,7 @@ public class RemoteAgentTests
             { PlayerId = _alice.Id });
 
         act.Should().Throw<InvalidOperationException>()
-            .WithMessage("*partitioned 1 cards but engine peeked 2*");
+            .WithMessage("*1 chosen, 2 needed*");
         await Task.CompletedTask;
     }
 
@@ -1319,7 +1319,7 @@ public class RemoteAgentTests
             { PlayerId = _alice.Id });
 
         act.Should().Throw<InvalidOperationException>()
-            .WithMessage("*more than once*");
+            .WithMessage("*2 chosen, 1 needed*");
         await Task.CompletedTask;
     }
 
@@ -1575,7 +1575,7 @@ public class RemoteAgentTests
             new[] { elsewhere.InstanceId }) { PlayerId = _alice.Id });
 
         act.Should().Throw<InvalidOperationException>()
-            .WithMessage("*hand*");
+            .WithMessage("*not one of the options*");
         task.IsCompleted.Should().BeFalse();
         await Task.CompletedTask;
     }
@@ -1905,7 +1905,7 @@ public class RemoteAgentTests
             optional: false,
             label: "Card to put into hand");
         FluentActions.Invoking(() => agent.Submit(new ChooseFromRevealedCommand(InstanceId: null) { PlayerId = _alice.Id }))
-            .Should().Throw<InvalidOperationException>().WithMessage("*mandatory*");
+            .Should().Throw<InvalidOperationException>().WithMessage("*one of the options must be chosen*");
         agent.HasPending.Should().BeTrue();
 
         agent.Submit(new ChooseFromRevealedCommand(elf.InstanceId) { PlayerId = _alice.Id });

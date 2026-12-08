@@ -54,10 +54,10 @@ public class ChoiceCommandRejectionTests
         foreach (var bad in new[] { Pick(ChoiceKind.PickN, a.InstanceId), Pick(ChoiceKind.PickN, a.InstanceId, b.InstanceId, c.InstanceId) })
         {
             FluentActions.Invoking(() => agent.Submit(bad))
-                .Should().Throw<InvalidOperationException>().WithMessage("*between 2 and 2*");
+                .Should().Throw<InvalidOperationException>().WithMessage("*chosen, 2 needed*");
         }
         FluentActions.Invoking(() => agent.Submit(Pick(ChoiceKind.PickN, a.InstanceId, a.InstanceId)))
-            .Should().Throw<InvalidOperationException>().WithMessage("*more than once*");
+            .Should().Throw<InvalidOperationException>().WithMessage("*the same option twice*");
         agent.HasPending.Should().BeTrue();
 
         agent.Submit(Pick(ChoiceKind.PickN, c.InstanceId, a.InstanceId));

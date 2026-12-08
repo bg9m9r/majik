@@ -182,15 +182,33 @@ public class RejectedAnswerKeepsPromptTests
         var task = _agent.OrderTriggersAsync(Ctx(), new ITriggeredAbility[] { a, b });
 
         FluentActions.Invoking(() => _agent.Submit(Cmd(new OrderTriggersCommand(new[] { a.Id }))))
-            .Should().Throw<InvalidOperationException>().WithMessage("*listed 1 triggers but engine expected 2*");
+            .Should().Throw<InvalidOperationException>().WithMessage("*1 chosen, 2 needed*");
         FluentActions.Invoking(() => _agent.Submit(Cmd(new OrderTriggersCommand(new[] { a.Id, a.Id }))))
-            .Should().Throw<InvalidOperationException>().WithMessage("*more than once*");
+            .Should().Throw<InvalidOperationException>().WithMessage("*the same option twice*");
 
         var ordered = await RejectThenAccept(task,
             Cmd(new OrderTriggersCommand(new[] { b.Id, Guid.NewGuid() })), "*unknown stack object*",
             Cmd(new OrderTriggersCommand(new[] { b.Id, a.Id })));
 
         ordered.Should().Equal(b, a);
+    }
+
+    // #4610, CR 603.2 — an ability that triggered twice is ordered twice. Asked
+    // through the decisions channel, as in a game, the answer is allowed.
+    [Fact]
+    public async Task OrderTriggers_OfOneAbilityTriggeredTwice_IsAllowedByTheChannel()
+    {
+        var bear = Put(new Creature("Bear", "{1}{G}", 2, 2), _alice, ZoneType.Battlefield);
+        var twice = new TriggeredAbility(bear, _alice, Triggers.OnEnterBattlefieldSelf(bear));
+        var channel = Majik.Core.Decisions.DecisionChannel.OfNoGame();
+
+        var task = channel.Through(_alice, _agent).OrderTriggersAsync(Ctx(), new ITriggeredAbility[] { twice, twice });
+        _agent.Submit(Cmd(new OrderTriggersCommand(
+            _agent.PendingPayload!.TriggerOptions!.Select(o => o.TriggerId).Reverse().ToList())));
+
+        (await task).Should().Equal(twice, twice);
+        channel.IllegalAnswers(Majik.Core.Decisions.SeatKind.Remote).Should().Be(0);
+        channel.FallbacksTaken.Should().Be(0);
     }
 
     [Fact]
@@ -235,7 +253,7 @@ public class RejectedAnswerKeepsPromptTests
         var task = _agent.ChooseSurveilDecisionAsync(Ctx(), new ICard[] { top, next });
 
         var decision = await RejectThenAccept(task,
-            Cmd(new ChooseSurveilCommand(new[] { top.InstanceId }, Array.Empty<Guid>())), "*partitioned 1 cards but engine peeked 2*",
+            Cmd(new ChooseSurveilCommand(new[] { top.InstanceId }, Array.Empty<Guid>())), "*1 chosen, 2 needed*",
             Cmd(new ChooseSurveilCommand(new[] { top.InstanceId }, new[] { next.InstanceId })));
 
         decision.ToGraveyard.Should().Equal(top);
@@ -278,10 +296,10 @@ public class RejectedAnswerKeepsPromptTests
         var task = _agent.ChooseCardsToBottomAsync(Ctx(), new ICard[] { a, b }, countToBottom: 1);
 
         FluentActions.Invoking(() => _agent.Submit(Cmd(new ChooseCardsToBottomCommand(new[] { a.InstanceId, b.InstanceId }))))
-            .Should().Throw<InvalidOperationException>().WithMessage("*must put exactly 1 on the bottom*");
+            .Should().Throw<InvalidOperationException>().WithMessage("*chosen, 1 needed*");
 
         var bottomed = await RejectThenAccept(task,
-            Cmd(new ChooseCardsToBottomCommand(new[] { inLibrary.InstanceId })), "*is not in the player's hand*",
+            Cmd(new ChooseCardsToBottomCommand(new[] { inLibrary.InstanceId })), "*not one of the options*",
             Cmd(new ChooseCardsToBottomCommand(new[] { b.InstanceId })));
 
         bottomed.Should().Equal(b);
@@ -297,7 +315,7 @@ public class RejectedAnswerKeepsPromptTests
         var task = _agent.ChooseCardsToBottomAsync(Ctx(), new ICard[] { a, b }, countToBottom: 2);
 
         var bottomed = await RejectThenAccept(task,
-            Cmd(new ChooseCardsToBottomCommand(new[] { a.InstanceId, a.InstanceId })), "*more than once*",
+            Cmd(new ChooseCardsToBottomCommand(new[] { a.InstanceId, a.InstanceId })), "*the same option twice*",
             Cmd(new ChooseCardsToBottomCommand(new[] { a.InstanceId, b.InstanceId })));
 
         bottomed.Should().Equal(a, b);
@@ -347,7 +365,7 @@ public class RejectedAnswerKeepsPromptTests
         alice.PromptRequested += _ => raised++;
 
         var bad = () => facade.SubmitAsync(new ChooseCardsToBottomCommand(Array.Empty<Guid>()) { PlayerId = facade.Alice.Id });
-        await bad.Should().ThrowAsync<InvalidOperationException>().WithMessage("*must put exactly 1 on the bottom*");
+        await bad.Should().ThrowAsync<InvalidOperationException>().WithMessage("*chosen, 1 needed*");
         raised.Should().Be(0, "no new prompt was raised");
         alice.ExpectedCommandKinds.Should().ContainSingle().Which.Should().Be(typeof(ChooseCardsToBottomCommand), "the same prompt is still pending");
 
