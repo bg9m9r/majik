@@ -54,9 +54,9 @@ public static class DarkRitualFactory
         ArgumentNullException.ThrowIfNull(controller);
         return new IEffect[]
         {
-            new Effect("Dark Ritual: add {B}{B}{B}.", () =>
+            Effect.WithContext("Dark Ritual: add {B}{B}{B}.", rc =>
             {
-                controller.AddManaToPool(ManaCost.Parse(ManaProduced));
+                controller.AddManaToPool(ManaCost.Parse(ManaProduced), rc.ManaSource(), Majik.Core.Mana.ManaDuration.Step);
             }),
         };
     }

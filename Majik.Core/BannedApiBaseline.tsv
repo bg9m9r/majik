@@ -90,7 +90,6 @@ non-static card lambda	CardData/Factories/AncientStirringsFactory.cs	1
 ICard.HasType(CardType)	CardData/Factories/AncientZigguratFactory.cs	1
 non-static card lambda	CardData/Factories/AncientZigguratFactory.cs	1
 non-static card lambda	CardData/Factories/AngelsMercyFactory.cs	2
-Card.ZoneChangeCount	CardData/Factories/AngerOfTheGodsFactory.cs	2
 non-static card lambda	CardData/Factories/AngerOfTheGodsFactory.cs	3
 non-static card lambda	CardData/Factories/AngrathsMaraudersFactory.cs	2
 Card.HasType(CardType)	CardData/Factories/AnguishedUnmakingFactory.cs	1
@@ -137,7 +136,7 @@ ICard.HasSubtype(CardSubtype)	CardData/Factories/ArenaOfGloryFactory.cs	1
 ICard.HasType(CardType)	CardData/Factories/ArenaOfGloryFactory.cs	1
 class test: Creature	CardData/Factories/ArenaOfGloryFactory.cs	1
 new ContinuousEffectsService	CardData/Factories/ArenaOfGloryFactory.cs	2
-non-static card lambda	CardData/Factories/ArenaOfGloryFactory.cs	6
+non-static card lambda	CardData/Factories/ArenaOfGloryFactory.cs	5
 ICard.HasType(CardType)	CardData/Factories/ArmillarySphereFactory.cs	1
 non-static card lambda	CardData/Factories/ArmillarySphereFactory.cs	1
 ICard.HasType(CardType)	CardData/Factories/ArtistsTalentFactory.cs	1
@@ -157,7 +156,6 @@ ICard.HasType(CardType)	CardData/Factories/AtraxaGrandUnifierFactory.cs	1
 non-static card lambda	CardData/Factories/AtraxaGrandUnifierFactory.cs	1
 non-static card lambda	CardData/Factories/AttackTaxPaywallBuilder.cs	7
 class test: Creature	CardData/Factories/AugurOfAutumnFactory.cs	1
-non-static card lambda	CardData/Factories/AugurOfAutumnFactory.cs	1
 ICard.HasType(CardType)	CardData/Factories/AugurOfBolasFactory.cs	2
 non-static card lambda	CardData/Factories/AugurOfBolasFactory.cs	1
 non-static card lambda	CardData/Factories/AuntiesHovelFactory.cs	1
@@ -294,7 +292,7 @@ non-static card lambda	CardData/Factories/BoggartTrawlerFactory.cs	2
 Card.HasSubtype(CardSubtype)	CardData/Factories/BoilFactory.cs	1
 non-static card lambda	CardData/Factories/BoilFactory.cs	1
 non-static card lambda	CardData/Factories/BojukaBogFactory.cs	1
-non-static card lambda	CardData/Factories/BolassCitadelFactory.cs	4
+non-static card lambda	CardData/Factories/BolassCitadelFactory.cs	3
 non-static card lambda	CardData/Factories/BoltOfKeranosFactory.cs	2
 non-static card lambda	CardData/Factories/BoltwaveFactory.cs	1
 non-static card lambda	CardData/Factories/BomatCourierFactory.cs	2
@@ -331,7 +329,7 @@ non-static card lambda	CardData/Factories/BorosReckonerFactory.cs	2
 class test: Enchantment	CardData/Factories/BorrowedTimeFactory.cs	1
 Card.HasType(CardType)	CardData/Factories/BoseijuWhoSheltersAllFactory.cs	2
 ICard.HasType(CardType)	CardData/Factories/BoseijuWhoSheltersAllFactory.cs	2
-non-static card lambda	CardData/Factories/BoseijuWhoSheltersAllFactory.cs	2
+non-static card lambda	CardData/Factories/BoseijuWhoSheltersAllFactory.cs	1
 ICard.HasType(CardType)	CardData/Factories/BotanicalSanctumFactory.cs	1
 non-static card lambda	CardData/Factories/BotanicalSanctumFactory.cs	1
 non-static card lambda	CardData/Factories/BottleGnomesFactory.cs	1
@@ -598,8 +596,7 @@ non-static card lambda	CardData/Factories/CrimePunishmentFactory.cs	3
 Card.HasType(CardType)	CardData/Factories/CripplingBlightFactory.cs	1
 class test: Creature	CardData/Factories/CripplingBlightFactory.cs	1
 non-static card lambda	CardData/Factories/CripplingBlightFactory.cs	1
-Card.HasType(CardType)	CardData/Factories/CrucibleOfWorldsFactory.cs	2
-non-static card lambda	CardData/Factories/CrucibleOfWorldsFactory.cs	2
+non-static card lambda	CardData/Factories/CrucibleOfWorldsFactory.cs	1
 non-static card lambda	CardData/Factories/CruelCelebrantFactory.cs	2
 non-static card lambda	CardData/Factories/CrumblingVestigeFactory.cs	1
 Card.HasSubtype(CardSubtype)	CardData/Factories/CruxOfFateFactory.cs	1
@@ -996,7 +993,6 @@ class test: Creature	CardData/Factories/FesteringMummyFactory.cs	2
 non-static card lambda	CardData/Factories/FesteringMummyFactory.cs	2
 ICard.HasType(CardType)	CardData/Factories/FestivalCrasherFactory.cs	2
 non-static card lambda	CardData/Factories/FestivalCrasherFactory.cs	2
-ConditionalWeakTable keyed by a card	CardData/Factories/FestivalOfEmbersFactory.cs	1
 ICard.HasType(CardType)	CardData/Factories/FestivalOfEmbersFactory.cs	2
 non-static card lambda	CardData/Factories/FestivalOfEmbersFactory.cs	2
 ICard.HasSubtype(CardSubtype)	CardData/Factories/FetchLandCycleFactory.cs	2
@@ -1261,7 +1257,6 @@ ICard.HasType(CardType)	CardData/Factories/GolgariGraveTrollFactory.cs	1
 non-static card lambda	CardData/Factories/GolgariGraveTrollFactory.cs	2
 non-static card lambda	CardData/Factories/GorehornMinotaursFactory.cs	2
 non-static card lambda	CardData/Factories/GorgonRecluseFactory.cs	3
-Card.ZoneChangeCount	CardData/Factories/GoryosVengeanceFactory.cs	2
 class test: Creature	CardData/Factories/GoryosVengeanceFactory.cs	2
 non-static card lambda	CardData/Factories/GoryosVengeanceFactory.cs	6
 non-static card lambda	CardData/Factories/GrafdiggersCageFactory.cs	2
@@ -1723,9 +1718,8 @@ ICard.HasType(CardType)	CardData/Factories/LupinflowerVillageFactory.cs	1
 non-static card lambda	CardData/Factories/LupinflowerVillageFactory.cs	2
 Card.HasType(CardType)	CardData/Factories/LureFactory.cs	1
 non-static card lambda	CardData/Factories/LurkingRoperFactory.cs	1
-ConditionalWeakTable keyed by a card	CardData/Factories/LurrusOfTheDreamDenFactory.cs	1
 ICard.HasType(CardType)	CardData/Factories/LurrusOfTheDreamDenFactory.cs	7
-non-static card lambda	CardData/Factories/LurrusOfTheDreamDenFactory.cs	2
+non-static card lambda	CardData/Factories/LurrusOfTheDreamDenFactory.cs	1
 non-static card lambda	CardData/Factories/MabelHeirToCragflameFactory.cs	1
 Card.HasType(CardType)	CardData/Factories/MadcapSkillsFactory.cs	1
 non-static card lambda	CardData/Factories/MadcapSkillsFactory.cs	1
@@ -1988,8 +1982,7 @@ class test: Creature	CardData/Factories/NightshadeAssassinFactory.cs	3
 non-static card lambda	CardData/Factories/NightshadeAssassinFactory.cs	2
 non-static card lambda	CardData/Factories/NihilSpellbombFactory.cs	2
 class test: Creature	CardData/Factories/NikoLightOfHopeFactory.cs	1
-class test: Enchantment	CardData/Factories/NikoLightOfHopeFactory.cs	1
-non-static card lambda	CardData/Factories/NikoLightOfHopeFactory.cs	6
+non-static card lambda	CardData/Factories/NikoLightOfHopeFactory.cs	5
 non-static card lambda	CardData/Factories/NimbleObstructionistFactory.cs	2
 ICard.HasSubtype(CardSubtype)	CardData/Factories/NimbusMazeFactory.cs	1
 non-static card lambda	CardData/Factories/NimbusMazeFactory.cs	2
@@ -2239,8 +2232,7 @@ non-static card lambda	CardData/Factories/RampagingBalothsFactory.cs	1
 ICard.HasType(CardType)	CardData/Factories/RampagingFerocidonFactory.cs	1
 class test: Creature	CardData/Factories/RampagingFerocidonFactory.cs	1
 non-static card lambda	CardData/Factories/RampagingFerocidonFactory.cs	3
-Card.HasType(CardType)	CardData/Factories/RamunapExcavatorFactory.cs	2
-non-static card lambda	CardData/Factories/RamunapExcavatorFactory.cs	2
+non-static card lambda	CardData/Factories/RamunapExcavatorFactory.cs	1
 non-static card lambda	CardData/Factories/RamunapRuinsFactory.cs	2
 Card.HasType(CardType)	CardData/Factories/RancorFactory.cs	1
 non-static card lambda	CardData/Factories/RancorFactory.cs	2
@@ -3383,7 +3375,7 @@ non-static card lambda	CardData/NamedSpellDefinitions.cs	1
 non-static card lambda	CardData/OracleActivatedAbilityBinder.cs	60
 non-static card lambda	CardData/OracleLandActivatedAbilityBinder.cs	3
 non-static card lambda	CardData/OracleLoyaltyAbilityBinder.cs	8
-non-static card lambda	CardData/OracleManaBinder.cs	18
+non-static card lambda	CardData/OracleManaBinder.cs	17
 non-static card lambda	CardData/OracleTriggeredAbilityBinder.cs	52
 non-static card lambda	CardData/Parsing/KeywordRegistry.cs	114
 non-static card lambda	CardData/SagaBinder.cs	8
@@ -3403,7 +3395,6 @@ non-static card lambda	CardData/SpellTemplates/Templates/Bespoke/ArcTrailTemplat
 non-static card lambda	CardData/SpellTemplates/Templates/Bespoke/BrainstormTemplate.cs	2
 Card.HasType(CardType)	CardData/SpellTemplates/Templates/Bespoke/ConvergeExileTemplate.cs	1
 non-static card lambda	CardData/SpellTemplates/Templates/Bespoke/ConvergeExileTemplate.cs	2
-non-static card lambda	CardData/SpellTemplates/Templates/Bespoke/ConvokeTemplate.cs	1
 ICard.HasSubtype(CardSubtype)	CardData/SpellTemplates/Templates/Bespoke/DazzlingDenialTemplate.cs	1
 non-static card lambda	CardData/SpellTemplates/Templates/Bespoke/DazzlingDenialTemplate.cs	2
 non-static card lambda	CardData/SpellTemplates/Templates/Bespoke/DeflectingPalmFamilyTemplate.cs	4
@@ -3450,7 +3441,7 @@ non-static card lambda	CardData/SpellTemplates/Templates/Bespoke/RevealUntilNonl
 class test: Creature	CardData/SpellTemplates/Templates/Bespoke/SacrificeCostTemplates.cs	1
 non-static card lambda	CardData/SpellTemplates/Templates/Bespoke/SacrificeCostTemplates.cs	17
 non-static card lambda	CardData/SpellTemplates/Templates/Bespoke/StaticDischargeTemplate.cs	2
-non-static card lambda	CardData/SpellTemplates/Templates/Bespoke/StriveTemplate.cs	2
+non-static card lambda	CardData/SpellTemplates/Templates/Bespoke/StriveTemplate.cs	1
 ICard.HasType(CardType)	CardData/SpellTemplates/Templates/Bespoke/ThoughtseizePatternTemplate.cs	1
 non-static card lambda	CardData/SpellTemplates/Templates/Bespoke/ThoughtseizePatternTemplate.cs	2
 non-static card lambda	CardData/SpellTemplates/Templates/Bespoke/UntapUpToTwoAndPumpTemplate.cs	2
@@ -3516,9 +3507,7 @@ class test: Creature	CardData/SpellTemplates/Templates/Tokens/PopulateTemplate.c
 non-static card lambda	CardData/SpellTemplates/Templates/Tokens/PopulateTemplate.cs	2
 non-static card lambda	CardData/SpellTemplates/Templates/Tokens/TokensSpellFactory.cs	10
 non-static card lambda	CardData/SubtypeEntersTappedBinder.cs	2
-Card.ZoneChangeCount	Cards/HandReveals.cs	1
 ConditionalWeakTable keyed by a card	Cards/HandReveals.cs	1
-Card.ZoneChangeCount	Effects/ContinuousEffect.cs	7
 ConditionalWeakTable keyed by a card	Effects/ContinuousEffectsService.cs	1
 new Stack	Game/GameDriver.cs	1
 ConditionalWeakTable keyed by a card	Game/SplitCards.cs	2
@@ -3528,7 +3517,7 @@ new EventBus	Game/TurnDriver.cs	2
 one player of several	Game/TurnDriver.cs	2
 one player of several	Players/Agents/HeuristicBotAgent.cs	7
 new ContinuousEffectsService	Players/RingState.cs	2
-Card.ZoneChangeCount	Primitives/ExileUntilSourceLeaves.cs	3
+Card.ZoneChangeCount	Primitives/ExileUntilSourceLeaves.cs	1
 AmbientRegistryStore<TStore>.Fallback	Rules/CastingRestrictions.cs	1
 Card.ZoneChangeCount	Services/AbilityActivator.cs	1
 Card.ZoneChangeCount	Spells/Spell.cs	2

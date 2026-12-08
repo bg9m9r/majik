@@ -864,9 +864,9 @@ public static class CardDefRuntime
                     });
 
             case ResolveEffectKind.AddMana:
-                return new Effect(
+                return Effect.WithContext(
                     $"{def.Name}: add {step.StringArg} to mana pool",
-                    () => controller.AddManaToPool(ManaCost.Parse(step.StringArg ?? "")));
+                    rc => controller.AddManaToPool(ManaCost.Parse(step.StringArg ?? ""), rc.ManaSource(), Majik.Core.Mana.ManaDuration.Step));
 
             case ResolveEffectKind.CreateToken:
                 return Effect.WithContext(
@@ -918,7 +918,7 @@ public static class CardDefRuntime
         // #4259 / CR 106.4 — the printed restriction, read like a text-built line's.
         var printed = Majik.Core.Mana.PrintedSpendRestriction.Parse(mana.SpendOnly, card);
         ability.RestrictSpending(printed?.Restriction ?? Majik.Core.Mana.PrintedSpendRestriction.Unsupported(mana.SpendOnly));
-        if (printed?.Reaction is { } reaction) ability.ProvenanceReaction = reaction;
+        if (printed?.Rider is { } rider) ability.Rider = rider;
         return ability;
     }
 
@@ -2711,6 +2711,8 @@ public static class CardDefRuntime
 
                 var resolvedAt = LogicalClockScope.Current.NextTimestamp();
                 var batch = exiled; // captured by the return closure
+                // CR 603.7c / 400.7 — "those cards" are the objects exiled here.
+                var exiledObjects = About.Objects(exiled.Select(x => x.Card));
 
                 var returnEffect = new Effect(
                     $"{card.Name}: return exiled card(s) to the battlefield under their owner's control (CR 603.7 / 614)",
@@ -2720,7 +2722,7 @@ public static class CardDefRuntime
                         {
                             // CR 603.7 / CR 111.8 — only act on cards still in
                             // exile (one may have left exile in the interim).
-                            if (returnedCard.Zone != ZoneType.Exile) continue;
+                            if (!exiledObjects.Names(returnedCard) || returnedCard.Zone != ZoneType.Exile) continue;
 
                             var zones = ZoneServiceRegistry.Get(returnedOwner);
                             if (zones != null)
@@ -2753,6 +2755,7 @@ public static class CardDefRuntime
                 var delayed = new DelayedTriggeredAbility(
                     source: card,
                     controller: controller,
+                    about: exiledObjects,
                     condition: new EventTriggerCondition<Majik.Core.Events.StepStartedEvent>(
                         (e, _) => e.StepType == returnStep && e.Timestamp > resolvedAt),
                     effects: new IEffect[] { returnEffect });

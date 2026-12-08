@@ -1395,9 +1395,10 @@ public static class OracleTriggeredAbilityBinder
         // resolution of a triggered ability that uses the stack.
         if (AddOneManaOfAnyColor.IsMatch(effectText))
         {
-            yield return new Effect("add one mana of any color", () =>
+            yield return Effect.WithContext("add one mana of any color", rc =>
                 controller.AddManaToPool(
-                    Majik.Core.ValueObjects.ManaCost.OneOf(Majik.Core.ValueObjects.ManaColor.Green)));
+                    Majik.Core.ValueObjects.ManaCost.OneOf(Majik.Core.ValueObjects.ManaColor.Green),
+                    rc.ManaSource(source as Card), Majik.Core.Mana.ManaDuration.Step));
         }
     }
 

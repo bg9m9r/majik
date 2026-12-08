@@ -68,8 +68,7 @@ public sealed class OffspringAdditionalCost : IAdditionalCost
     public bool CanPay(Player caster)
     {
         if (caster == null) throw new ArgumentNullException(nameof(caster));
-        var (_, success) = caster.ManaPool.Pay(_cost);
-        return success;
+        return caster.ManaPool.CanPay(_cost);
     }
 
     /// <summary>

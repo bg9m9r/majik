@@ -81,7 +81,7 @@ public sealed class MultikickerAdditionalCost : IAdditionalCost
         if (caster == null) throw new ArgumentNullException(nameof(caster));
         if (Times <= 0) return true;
 
-        var pool = caster.ManaPool;
+        var pool = caster.ManaPool.Counts;
         for (var i = 0; i < Times; i++)
         {
             var (next, success) = pool.Pay(_perKickCost);

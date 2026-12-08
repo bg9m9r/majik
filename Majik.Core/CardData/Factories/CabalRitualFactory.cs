@@ -83,12 +83,12 @@ public static class CabalRitualFactory
         ArgumentNullException.ThrowIfNull(controller);
         return new IEffect[]
         {
-            new Effect("Cabal Ritual: add {B}{B}{B} (or {C}{C}{C}{C}{C} with threshold).", () =>
+            Effect.WithContext("Cabal Ritual: add {B}{B}{B} (or {C}{C}{C}{C}{C} with threshold).", rc =>
             {
                 var produced = IsThresholdActive(controller)
                     ? ManaCost.Parse(ThresholdManaProduced)
                     : ManaCost.Parse(BaseManaProduced);
-                controller.AddManaToPool(produced);
+                controller.AddManaToPool(produced, rc.ManaSource(), Majik.Core.Mana.ManaDuration.Step);
             }),
         };
     }

@@ -117,15 +117,16 @@ public static class BirgiGodOfStorytellingFactory
                 (e, _) => ReferenceEquals(e.Spell.Controller, birgi.Controller ?? owner)),
             effects: new IEffect[]
             {
-                new Effect($"{FrontName}: whenever you cast a spell, add {{R}}",
-                    () =>
+                Effect.WithContext($"{FrontName}: whenever you cast a spell, add {{R}}",
+                    rc =>
                     {
                         var c = birgi.Controller ?? owner;
                         // CR 500.4 — "Until end of turn, you don't lose this mana
                         // as steps and phases end."
                         c.AddManaToPool(
                             Majik.Core.ValueObjects.ManaCost.Parse("{R}"),
-                            lasts: Majik.Core.Mana.ManaDuration.Turn);
+                            rc.ManaSource(birgi),
+                            Majik.Core.Mana.ManaDuration.Turn);
                     }),
             },
             activeZones: new[] { ZoneType.Battlefield });

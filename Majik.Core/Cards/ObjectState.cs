@@ -95,7 +95,7 @@ internal sealed class ObjectState
             IsFaceDown = was.IsFaceDown,
             IsTapped = was.IsTapped,
             LoyaltyBody = was.LoyaltyBody,
-            AttachedTo = resolved ? was.AttachedTo : null,
+            Host = resolved ? was.Host : null,
             EvokeWasPaid = resolved && was.EvokeWasPaid,
             BlitzWasPaid = resolved && was.BlitzWasPaid,
         };

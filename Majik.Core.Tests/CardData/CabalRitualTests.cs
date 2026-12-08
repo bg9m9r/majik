@@ -67,7 +67,7 @@ public class CabalRitualTests
         effect.Execute();
 
         _alice.ManaPool.Black.Should().Be(3);
-        _alice.ManaPool.Generic.Should().Be(0);
+        _alice.ManaPool.Colorless.Should().Be(0);
         _alice.ManaPool.White.Should().Be(0);
         _alice.ManaPool.Blue.Should().Be(0);
         _alice.ManaPool.Red.Should().Be(0);
@@ -87,7 +87,7 @@ public class CabalRitualTests
         effect.Execute();
 
         _alice.ManaPool.Black.Should().Be(3);
-        _alice.ManaPool.Generic.Should().Be(0);
+        _alice.ManaPool.Colorless.Should().Be(0);
         _alice.ManaPool.Total.Should().Be(3);
     }
 
@@ -103,7 +103,7 @@ public class CabalRitualTests
         var effect = CabalRitualFactory.BuildResolveEffect(_alice).Single();
         effect.Execute();
 
-        _alice.ManaPool.Generic.Should().Be(5);
+        _alice.ManaPool.Colorless.Should().Be(5);
         _alice.ManaPool.Black.Should().Be(0);
         _alice.ManaPool.White.Should().Be(0);
         _alice.ManaPool.Blue.Should().Be(0);
@@ -124,7 +124,7 @@ public class CabalRitualTests
         var effect = CabalRitualFactory.BuildResolveEffect(_alice).Single();
         effect.Execute();
 
-        _alice.ManaPool.Generic.Should().Be(5);
+        _alice.ManaPool.Colorless.Should().Be(5);
         _alice.ManaPool.Black.Should().Be(0);
         _alice.ManaPool.Total.Should().Be(5);
     }

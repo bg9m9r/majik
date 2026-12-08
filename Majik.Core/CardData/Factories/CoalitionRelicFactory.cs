@@ -171,7 +171,7 @@ public static class CoalitionRelicFactory
                 CountersService.Remove(relic, CounterType.Charge, removed);
 
                 var color = (colorSelector?.Invoke(controller)) ?? ManaColor.Green;
-                controller.AddManaToPool(ManaForColor(color, removed));
+                controller.AddManaToPool(ManaForColor(color, removed), rc.ManaSource(relic), Majik.Core.Mana.ManaDuration.Step);
             });
 
         var cashTrigger = new TriggeredAbility(

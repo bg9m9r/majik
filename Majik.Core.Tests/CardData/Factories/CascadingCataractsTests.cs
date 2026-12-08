@@ -144,7 +144,7 @@ public class CascadingCataractsTests
         _alice.ManaPool.Black.Should().Be(1);
         _alice.ManaPool.Red.Should().Be(1);
         _alice.ManaPool.Green.Should().Be(1);
-        _alice.ManaPool.Generic.Should().Be(0, "the seeded {5} was spent on the activation cost");
+        _alice.ManaPool.Colorless.Should().Be(0, "the seeded {5} was spent on the activation cost");
         land.IsTapped.Should().BeTrue();
     }
 
@@ -161,7 +161,7 @@ public class CascadingCataractsTests
         activator.ActivateManaAbility(mode, _alice);
 
         _alice.ManaPool.White.Should().Be(5);
-        _alice.ManaPool.Generic.Should().Be(0);
+        _alice.ManaPool.Colorless.Should().Be(0);
         land.IsTapped.Should().BeTrue();
     }
 

@@ -31,11 +31,11 @@ public sealed class PermanentState
     internal void MoveLinks(Permanent from, Permanent to)
     {
         BelongsTo(to);
-        foreach (var attached in AttachmentList) attached.LiveState.AttachedTo = to;
+        foreach (var attached in Attachments) attached.LiveState.Host = TrackedObject.Of(to);
         if (AttachedTo?.LiveState.AttachmentList is { } onHost)
         {
-            var index = onHost.IndexOf(from);
-            if (index >= 0) onHost[index] = to;
+            var index = onHost.FindIndex(a => ReferenceEquals(a.Card, from));
+            if (index >= 0) onHost[index] = TrackedObject.Of(to)!;
         }
     }
 
@@ -48,13 +48,53 @@ public sealed class PermanentState
     /// <summary>CR 708 — face down.</summary>
     public bool IsFaceDown { get; internal set; }
 
-    /// <summary>CR 301.5 / 303.4 — what it is attached to.</summary>
-    public Permanent? AttachedTo { get; internal set; }
+    /// <summary>CR 301.5 / 303.4 — the object it is attached to: that object,
+    /// never a later one of the same card (CR 400.7).</summary>
+    internal TrackedObject? Host { get; set; }
 
-    internal List<Permanent> AttachmentList { get; private set; } = new();
+    /// <summary>
+    /// CR 301.5 / 303.4 — what it is attached to. Null once that object has
+    /// left the battlefield: nothing takes the link off by hand, it names an
+    /// object that is gone, and state-based actions deal with the Aura,
+    /// Equipment or Fortification (CR 704.5m, 704.5n). For an object that has
+    /// ended, what it was attached to as it last existed (CR 608.2h).
+    /// </summary>
+    public Permanent? AttachedTo => _asItEnded is { } ended ? ended.AttachedTo : Host?.Current as Permanent;
 
-    /// <summary>The permanents attached to it.</summary>
-    public IReadOnlyList<Permanent> Attachments => AttachmentList.AsReadOnly();
+    // Each names the attached object, so one that has left is not attached.
+    internal List<TrackedObject> AttachmentList { get; private set; } = new();
+
+    /// <summary>The permanents attached to it; for an object that has ended,
+    /// the ones attached as it last existed (CR 608.2h).</summary>
+    public IReadOnlyList<Permanent> Attachments
+    {
+        get
+        {
+            if (_asItEnded is { } ended) return ended.Attachments;
+            if (AttachmentList.Count == 0) return Array.Empty<Permanent>();
+            var attached = new List<Permanent>(AttachmentList.Count);
+            foreach (var each in AttachmentList)
+            {
+                if (each.Current is Permanent still) attached.Add(still);
+            }
+
+            return attached;
+        }
+    }
+
+    // CR 603.10a — the links of an object that has ended, as they were when it
+    // ended: its last known information does not change with what happens to
+    // the other objects afterwards.
+    private (Permanent? AttachedTo, IReadOnlyList<Permanent> Attachments)? _asItEnded;
+
+    /// <summary>The object this was the state of has ended: keep what it was
+    /// attached to, and what was attached to it, as they are now.</summary>
+    internal void EndLinks() => _asItEnded = (AttachedTo, Attachments);
+
+    /// <summary>What it names as attached to it no longer is one (the object
+    /// left, or was attached elsewhere).</summary>
+    internal void ForgetAttachment(Permanent attached) =>
+        AttachmentList.RemoveAll(a => ReferenceEquals(a.Card, attached));
 
     /// <summary>CR 120.6 — damage marked on it.</summary>
     public int MarkedDamage { get; internal set; }
@@ -106,7 +146,7 @@ public sealed class PermanentState
         var copy = (PermanentState)MemberwiseClone();
         copy.Counters = Counters.Copy();
         copy.BelongsTo(owner);
-        copy.AttachedTo = null;
+        copy.Host = null;
         copy.AttachmentList = new();
         return copy;
     }
@@ -115,7 +155,13 @@ public sealed class PermanentState
     /// <paramref name="source"/> was linked to.</summary>
     internal void RelinkFrom(PermanentState source, Func<Card, Card> copyOf)
     {
-        AttachedTo = source.AttachedTo is { } host ? (Permanent)copyOf(host) : null;
-        foreach (var attached in source.AttachmentList) AttachmentList.Add((Permanent)copyOf(attached));
+        Host = source.Host?.CopyFor(copyOf);
+        foreach (var attached in source.AttachmentList) AttachmentList.Add(attached.CopyFor(copyOf));
+        if (source._asItEnded is { } ended)
+        {
+            _asItEnded = (
+                ended.AttachedTo is { } host ? (Permanent)copyOf(host) : null,
+                ended.Attachments.Select(a => (Permanent)copyOf(a)).ToList());
+        }
     }
 }
