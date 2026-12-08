@@ -4,4 +4,4 @@ Stormwing Entity	0	-	{3}{U}{U} Creature — Elemental 3/3
 Stormwing Entity	1	-	This spell costs {2}{U} less to cast if you've cast an instant or sorcery spell this turn.
 Stormwing Entity	2	-	Flying
 Stormwing Entity	3	-	Prowess
-Stormwing Entity	4	family:scry(you;2;this enters)	When this creature enters, scry 2.
+Stormwing Entity	4	-	When this creature enters, scry 2.
