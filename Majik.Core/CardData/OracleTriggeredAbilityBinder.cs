@@ -1328,7 +1328,8 @@ public static class OracleTriggeredAbilityBinder
             var n = WordToInt(m.Groups["n"].Value);
             yield return new Effect($"deal {n} damage to target opponent", ctx =>
             {
-                if (ChosenObject(ctx) is Player target)
+                // A player, or the planeswalker of "target opponent or planeswalker".
+                if (ChosenObject(ctx) is { } target)
                     Majik.Core.Primitives.Fx.DealDamageAny(target, n);
                 return ValueTask.CompletedTask;
             });
@@ -1542,6 +1543,14 @@ public static class OracleTriggeredAbilityBinder
         static IReadOnlyList<object> Players(Majik.Core.Game.GameContext c) =>
             c.AllPlayers.Cast<object>().ToList();
 
+        // #4908 — "target opponent or planeswalker" is read from its words
+        // (CR 115.1): the planeswalker is a legal target, whoever controls it.
+        if (Regex.IsMatch(effectText, EtbDealsDamageToTargetOpponentFragment + @"\s+or\s+planeswalker", RegexOptions.IgnoreCase))
+            return new[]
+            {
+                new TargetRequest("target opponent or planeswalker", 1, 1, Array.Empty<object>(),
+                    Majik.Core.Cards.BotIntent.Burn),
+            };
         if (EtbDealsDamageToTargetOpponentFragment.IsMatch(effectText))
             return new[] { TargetOpponent(source, ctrl, Majik.Core.Cards.BotIntent.Burn) };
 

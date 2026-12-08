@@ -1,3 +1,4 @@
+using Majik.TestSupport;
 using FluentAssertions;
 using Majik.Core.Events;
 using Majik.Core.Players;
@@ -79,7 +80,8 @@ public class EventBusTests
 
         // Act
         eventBus.Subscribe<GameStartedEvent>(evt => { handlerCalled = true; });
-        eventBus.Publish(new TurnStartedEvent(new Player("Alice", 20), 1));
+        using var game = new TestGame();
+        eventBus.Publish(new TurnStartedEvent(game.Alice, 1));
 
         // Assert
         handlerCalled.Should().BeFalse();

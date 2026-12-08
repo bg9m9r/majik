@@ -1,0 +1,5 @@
+card	line	proved by	text
+Curiosity	hash	0dd2be5ab2f6cdef	
+Curiosity	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{U} Enchantment — Aura
+Curiosity	1	AuraSpellsInAGameTests.Curiosity_AsksYouMay_AndDrawsOnYes, AuraSpellsInAGameTests.Curiosity_OnAnOpponentsCreature_DoesNotTriggerWhenItDamagesYou	Enchant creature
+Curiosity	2	AuraSpellsInAGameTests.Curiosity_AsksYouMay_AndDrawsOnYes, AuraSpellsInAGameTests.Curiosity_OnAnOpponentsCreature_DoesNotTriggerWhenItDamagesYou	Whenever enchanted creature deals damage to an opponent, you may draw a card.

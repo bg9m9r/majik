@@ -14,23 +14,21 @@ public static class UnimplementedCards
 
     /// <summary>#4895 — an Aura spell targets what its enchant ability allows and
     /// enters attached (#4191; CR 303.4a, 608.3), but each Aura's own text is
-    /// proved one by one: an Aura not on <see cref="ProvedAuras"/> is refused.</summary>
+    /// proved one by one: an Aura not among the <see cref="ProvedAuras"/> is refused.</summary>
     public const int AurasNotProved = 4895;
 
     /// <summary>
     /// The Auras that are playable: every printed line of each is proved in a
-    /// real game (<c>AuraSpellsInAGameTests</c>; the guard
-    /// <c>ProvedAurasGuardTests</c> names the test of each). Grows one proved
-    /// Aura at a time.
+    /// real game. Not a list kept by hand: the Auras with a definition whose
+    /// done record leaves no line open (<see cref="CardRecords"/>, #4886).
     /// </summary>
-    public static readonly IReadOnlySet<string> ProvedAuras = new HashSet<string>(StringComparer.Ordinal)
-    {
-        "All That Glitters",
-        "Curiosity",
-        "Dead Weight",
-        "Ethereal Armor",
-        "Madcap Skills",
-    };
+    public static IReadOnlySet<string> ProvedAuras => ProvedAurasOfThePool.Value;
+
+    private static readonly Lazy<IReadOnlySet<string>> ProvedAurasOfThePool = new(() =>
+        CardRecords.CardsWithADefinition()
+            .Where(row => row.TypeLine.Contains("Aura", StringComparison.Ordinal) && CardRecords.UnprovedOf(row.Name) is null)
+            .Select(row => row.Name).ToHashSet(StringComparer.Ordinal),
+        LazyThreadSafetyMode.ExecutionAndPublication);
 
     /// <summary>
     /// Cards that are not playable: a printed line has no engine object, or
@@ -38,6 +36,20 @@ public static class UnimplementedCards
     /// </summary>
     public static readonly IReadOnlyDictionary<string, Gap> Lines = new Dictionary<string, Gap>(StringComparer.Ordinal)
     {
+        // #4912 — built with targets or effects the card does not print (CR 115.1), found by #4908's pool guard.
+        ["Animation Module"] = new(4912, "{3}, {T}: Choose a counter on target permanent or player. Give that permanent or player another counter of that kind."),
+        ["Bloodtithe Harvester"] = new(4912, "{T}, Sacrifice this creature: Target creature gets -X/-X until end of turn, where X is twice the number of Blood tokens you control. Activate only as a sorcery."),
+        ["Deceiver Exarch"] = new(4912, "When this creature enters, choose one —"),
+        ["Power Conduit"] = new(4912, "{T}, Remove a counter from a permanent you control: Choose one —"),
+        ["Quirion Beastcaller"] = new(4912, "When this creature dies, distribute X +1/+1 counters among any number of target creatures you control, where X is the number of +1/+1 counters on this creature."),
+        ["Fact or Fiction"] = new(4912, "Reveal the top five cards of your library. An opponent separates those cards into two piles. Put one pile into your hand and the other into your graveyard."),
+        ["Glint Hawk"] = new(4912, "When this creature enters, sacrifice it unless you return an artifact you control to its owner's hand."),
+        ["Kor Skyfisher"] = new(4912, "When this creature enters, return a permanent you control to its owner's hand."),
+        // #4913 — built with an ability the card does not print (CR 115.1, 700.2), found by #4908's pool guard.
+        // Cards of the built-in decks: refused all the same (owner decisions #4884, #4885, 2026-12-07).
+        ["Subtlety"] = new(4913, "When this creature enters, choose up to one target creature spell or planeswalker spell. Its owner puts it on their choice of the top or bottom of their library."),
+        ["Shadowspear"] = new(4913, "{1}: Permanents your opponents control lose hexproof and indestructible until end of turn."),
+        ["Umezawa's Jitte"] = new(4913, "• Equipped creature gets +2/+2 until end of turn."),
         // #4695 — errata (#4633 refresh): no longer a mana ability (CR 605.1a); the factory still builds one.
         ["Chromatic Sphere"] = new(4695, "{1}, {T}, Sacrifice this artifact: Add one mana of any color. Draw a card. (Activate only as an instant.)"),
         // #4696 — errata (#4633 refresh): "is a Werewolf" replaces its creature types (CR 205.1a); the factory only removes Human.

@@ -1,0 +1,4 @@
+card	line	proved by	text
+Goblin Sledder	hash	99f0a5865c4b2e0d	
+Goblin Sledder	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{R} Creature — Goblin 1/1
+Goblin Sledder	1	PoolWideningCardsInAGameTests.GoblinSledder_SacrificesAGoblinToPumpTheTarget	Sacrifice a Goblin: Target creature gets +1/+1 until end of turn.

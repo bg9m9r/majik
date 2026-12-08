@@ -5,6 +5,7 @@ using Majik.Core.Players;
 using Majik.Core.Random;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Zones;
 
@@ -15,6 +16,8 @@ namespace Majik.Core.Tests.Zones;
 [Collection(nameof(StaticRegistryCollection))]
 public class LibraryShuffleTests : IDisposable
 {
+    private readonly TestGame _game = new();
+
     public LibraryShuffleTests()
     {
         // Tests share static registries — start every test from a known
@@ -132,13 +135,13 @@ public class LibraryShuffleTests : IDisposable
     [Fact]
     public void LibraryShuffle_PublishesEvent_WhenBusRegistered()
     {
-        var player = new Player("P", 20);
+        var player = _game.Alice;
         for (var i = 0; i < 10; i++)
-            player.Zones.Library.AddCard(new Instant($"Card-{i}", "R"));
+            _game.Place(player, new Instant($"Card-{i}", "R"), ZoneType.Library);
 
         // Use a plain EventBus + an in-test subscriber so capture works
         // regardless of new-vs-override semantics on any test fixture.
-        var bus = new EventBus();
+        var bus = _game.Services.EventBus;
         LibraryShuffledEvent? captured = null;
         bus.Subscribe<LibraryShuffledEvent>(e => captured = e);
         EventBusRegistry.Set(player, bus);
@@ -155,9 +158,9 @@ public class LibraryShuffleTests : IDisposable
     [Fact]
     public void LibraryShuffle_NoBus_StillShuffles_NoThrow()
     {
-        var player = new Player("P", 20);
+        var player = _game.Alice;
         for (var i = 0; i < 20; i++)
-            player.Zones.Library.AddCard(new Instant($"Card-{i:D2}", "R"));
+            _game.Place(player, new Instant($"Card-{i:D2}", "R"), ZoneType.Library);
 
         GameRandomRegistry.Set(player, new GameRandom(seed: 42));
         // No EventBusRegistry.Set — the helper must publish best-effort
@@ -187,12 +190,12 @@ public class LibraryShuffleTests : IDisposable
         // seeded RNG via the registry, the other a different seed. After
         // ShuffleLibrary the orderings must differ — proves the registry
         // lookup actually drives the shuffle (not the process default).
-        var p1 = new Player("P1", 20);
-        var p2 = new Player("P2", 20);
+        var p1 = _game.Alice;
+        var p2 = _game.Bob;
         var d1 = BuildDeck(40);
         var d2 = d1.Select(c => (ICard)new Instant(c.Name, "R")).ToList();
-        foreach (var c in d1) p1.Zones.Library.AddCard(c);
-        foreach (var c in d2) p2.Zones.Library.AddCard(c);
+        foreach (var c in d1) _game.Place(p1, c, ZoneType.Library);
+        foreach (var c in d2) _game.Place(p2, c, ZoneType.Library);
 
         GameRandomRegistry.Set(p1, new GameRandom(seed: 1));
         GameRandomRegistry.Set(p2, new GameRandom(seed: 2));

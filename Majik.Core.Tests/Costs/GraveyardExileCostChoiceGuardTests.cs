@@ -1,3 +1,4 @@
+using Majik.Core.Zones;
 using System.Text.RegularExpressions;
 using FluentAssertions;
 using Majik.Core.CardData.Factories;
@@ -7,6 +8,7 @@ using Majik.Core.Domain.Exceptions;
 using Majik.Core.Players;
 using Xunit;
 using Xunit.Abstractions;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Costs;
 
@@ -19,6 +21,7 @@ namespace Majik.Core.Tests.Costs;
 /// </summary>
 public sealed class GraveyardExileCostChoiceGuardTests(ITestOutputHelper output)
 {
+    private readonly TestGame _game = new();
     private static readonly IReadOnlyDictionary<string, string> NotAsked = new Dictionary<string, string>
     {
         ["ExileSelfFromGraveyardCost"] = "exiles the card itself (unearth-style, scavenge): nothing to choose",
@@ -110,11 +113,11 @@ public sealed class GraveyardExileCostChoiceGuardTests(ITestOutputHelper output)
     [MemberData(nameof(AskingCosts))]
     public void AnAskingCost_NeverTakesTheFirstCards(string costName)
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         var lands = costName == nameof(ExileLandCardFromGraveyardCost);
         ICard Make1(string n) => lands ? new Land(n) : new Creature(n, "{1}{G}", 2, 2);
         var cards = new[] { Make1("A1"), Make1("A2"), Make1("A3") };
-        foreach (var c in cards) alice.Zones.Graveyard.AddCard(c);
+        foreach (var c in cards) _game.Place(alice, c, ZoneType.Graveyard);
         var cost = Make(costName);
 
         var unchosen = () => Pay(cost, alice);

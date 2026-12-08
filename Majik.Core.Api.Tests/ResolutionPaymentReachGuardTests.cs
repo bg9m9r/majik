@@ -45,7 +45,6 @@ public sealed class ResolutionPaymentReachGuardTests
         ["Pact of the Titan"] = "the Pacts' delayed upkeep trigger is not created in a game (#3538, #4032)",
         ["Slaughter Pact"] = "the Pacts' delayed upkeep trigger is not created in a game (#3538, #4032)",
         ["Summoner's Pact"] = "the Pacts' delayed upkeep trigger is not created in a game (#3538, #4032)",
-        ["Animation Module"] = "counters put in a game publish no counter-added event, so its trigger never fires (#4033)",
         ["Kataki, War's Wage"] = "its granted upkeep trigger is never registered in a game (#4034)",
     };
 

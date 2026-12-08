@@ -1,0 +1,5 @@
+card	line	proved by	text
+Gemstone Mine	hash	75f482442e2ee008	
+Gemstone Mine	0	-	(no mana cost) Land
+Gemstone Mine	1	-	This land enters with three mining counters on it.
+Gemstone Mine	2	-	{T}, Remove a mining counter from this land: Add one mana of any color. If there are no mining counters on this land, sacrifice it.

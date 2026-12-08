@@ -58,7 +58,8 @@ public sealed class DeckCardServiceBehaviourTests(ITestOutputHelper output)
         output.WriteLine($"BEHAVIOUR {card}: {failure ?? "ok"}");
         if (Broken.ContainsKey(card))
             failure.Should().NotBeNull($"{card} is listed as broken but now works: remove it from the list");
-        else if (!CardImplementation.IsPlayable(card, out var refusal))
+        // The check plays a game that casts a card that is only unproved (#4884).
+        else if (!CardImplementation.IsImplementedInFull(card, out var refusal))
             failure.Should().NotBeNull($"{card} is refused as a cast ({refusal}), so its check cannot pass; it must pass again the day the card is playable");
         else
             failure.Should().BeNull($"{card} must keep its printed behaviour in a real game");

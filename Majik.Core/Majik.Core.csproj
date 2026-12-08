@@ -27,6 +27,9 @@
          guard read one list. -->
     <EmbeddedResource Include="CardData/uncalled-overload-losses.tsv"
                       LogicalName="Majik.Core.CardData.uncalled-overload-losses.tsv" />
+    <!-- #4886: the done record of each card with a definition, one file per
+         card, read by CardRecords. -->
+    <EmbeddedResource Include="CardData/Records/*.tsv" LogicalName="Majik.Core.CardData.Records.%(Filename)%(Extension)" />
   </ItemGroup>
 
   <ItemGroup>

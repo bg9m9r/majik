@@ -66,6 +66,9 @@ public static class UnsupportedSpells
             "Decree of Pain",
             "Desperate Ritual",
             "Dig Through Time",
+            // #4916 — the template's target phrase is not the printed one (#4908): refused, not offered wider or narrower.
+            "Distress",
+            "Divest",
             "Engulf the Shore",
             "Exhume",
             "Galvanic Relay",

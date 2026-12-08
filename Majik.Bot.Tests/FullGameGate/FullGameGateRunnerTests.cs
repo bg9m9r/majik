@@ -20,7 +20,7 @@ public class FullGameGateRunnerTests
 {
     private static GateGame AnyGame()
     {
-        var a = Majik.Bot.Decks.BotDeckCatalog.Archetypes.OrderBy(x => x, StringComparer.Ordinal).First();
+        var a = Majik.Bot.Decks.BotDeckCatalog.AllArchetypes.OrderBy(x => x, StringComparer.Ordinal).First();
         return new GateGame(a, a, 0);
     }
 

@@ -5,6 +5,7 @@ using Majik.Core.Players;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Costs;
 
@@ -21,8 +22,9 @@ namespace Majik.Core.Tests.Costs;
 /// </summary>
 public class BlitzAlternativeCostTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     [Fact]
     public void CanCastFor_CardInGraveyard_OwnedBySelf_True()
@@ -40,9 +42,7 @@ public class BlitzAlternativeCostTests
         // Tenacious Underdog's blitz is graveyard-only; a hand-resident copy
         // can't use the graveyard blitz gate.
         var underdog = MakeCreatureInGraveyard(_alice, "Tenacious Underdog", "{1}{B}", 3, 2);
-        _alice.Zones.Graveyard.RemoveCard(underdog);
-        _alice.Zones.Hand.AddCard(underdog);
-        underdog.SetZone(ZoneType.Hand);
+        _game.Services.Zones.MoveCard(underdog, ZoneType.Graveyard, ZoneType.Hand);
 
         var cost = BlitzAlternativeCost.FromGraveyard(ManaCost.Parse("2BB"));
         cost.CanCastFor(underdog, _alice).Should().BeFalse();
@@ -81,9 +81,7 @@ public class BlitzAlternativeCostTests
     {
         // The generic blitz cluster (non-Tenacious-Underdog) is cast from hand.
         var hasty = MakeCreatureInGraveyard(_alice, "Generic Blitzer", "{1}{R}", 2, 2);
-        _alice.Zones.Graveyard.RemoveCard(hasty);
-        _alice.Zones.Hand.AddCard(hasty);
-        hasty.SetZone(ZoneType.Hand);
+        _game.Services.Zones.MoveCard(hasty, ZoneType.Graveyard, ZoneType.Hand);
 
         var cost = BlitzAlternativeCost.FromHand(ManaCost.Parse("R"));
         cost.CanCastFor(hasty, _alice).Should().BeTrue();
@@ -91,12 +89,11 @@ public class BlitzAlternativeCostTests
         hasty.BlitzWasPaid.Should().BeTrue();
     }
 
-    private static Creature MakeCreatureInGraveyard(
+    private Creature MakeCreatureInGraveyard(
         Player owner, string name, string cost, int power, int toughness)
     {
         var c = new Creature(name, cost, power, toughness) { Owner = owner };
-        c.SetZone(ZoneType.Graveyard);
-        owner.Zones.Graveyard.AddCard(c);
+        _game.Place(owner, c, ZoneType.Graveyard);
         return c;
     }
 }

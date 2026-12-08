@@ -12,6 +12,7 @@ using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Simulation;
 
@@ -24,26 +25,26 @@ namespace Majik.Core.Tests.Simulation;
 /// </summary>
 public sealed class CombatStateResumeTests
 {
+    private readonly TestGame _game = new();
+
     [Fact]
     public async Task ResumeIntoBlocks_ReachesDefenderWithRealAttack_NoRedeclaration()
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
+        var alice = _game.Alice;
+        var bob = _game.Bob;
 
         // Live pre-state: attack already DECLARED (attacker tapped, CR 508.1f
         // events fired in the live game before the clone).
         var liveAttacker = new Creature("Grizzly Bears", "1G", 2, 2);
         liveAttacker.ChangeOwner(alice);
-        alice.Zones.Battlefield.AddCard(liveAttacker);
-        liveAttacker.SetZone(ZoneType.Battlefield);
+        _game.Place(alice, liveAttacker);
         liveAttacker.HasSummoningSickness = false;
         liveAttacker.Tap();
 
         // An untapped potential blocker on the defending side.
         var liveBlocker = new Creature("Eager First-Year", "1W", 1, 2);
         liveBlocker.ChangeOwner(bob);
-        bob.Zones.Battlefield.AddCard(liveBlocker);
-        liveBlocker.SetZone(ZoneType.Battlefield);
+        _game.Place(bob, liveBlocker);
 
         IReadOnlyList<Permanent>? capturedAttackers = null;
         var recordingAgent = new RecordingDefenderAgent(
@@ -77,8 +78,8 @@ public sealed class CombatStateResumeTests
     [Fact]
     public async Task ResumeIntoBlocks_NoSurvivingAttacker_CombatFizzles_GameContinues()
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
+        var alice = _game.Alice;
+        var bob = _game.Bob;
 
         // The "declared" attacker is NOT placed on any battlefield, so its
         // InstanceId cannot resolve in the clone — the rebound plan is null

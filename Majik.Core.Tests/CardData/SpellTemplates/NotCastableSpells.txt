@@ -1,7 +1,9 @@
 # Instants and sorceries with no spell definition (#3538). Shrink-only: a spell leaves when it
 # becomes castable; none may be added without the owner (checked, with a game's services, against the commit before #3889).
+# Authority for the rows added since: the owner decisions #4884 and #4885 (2026-12-07): a spell that is not proved to do what its card prints is refused.
 # #4005 (board wipes): template-only spells whose sweep text a template now refuses (it read only part of it, e.g. "each creature target player controls" as every creature) are not castable until a template reads them; none is implemented.
 # #4700: rows the Legacy and Vintage pool added with a factory but no cast definition; refused (#4795).
+# #4908: spells a template bound with a target phrase the card does not print (wider or other targets than its text allows); refused until the template passes the printed phrase (#4916).
 # #4887 (owner decision #4885): convoke and strive spells the wrapper template bound "in full" whatever the template under the keyword line dropped ("up to two", a second sentence, a mode), or with no effect at all; none is implemented.
 # #4887 (owner decisions #4884, #4885; seen in #4839): spells bound through the stub template for "gains protection from the color of your choice", which asked for no color and granted a protection that protected from nothing (CR 702.16); the template is removed and none is implemented.
 Abuelo's Awakening
@@ -13,6 +15,7 @@ Act on Impulse
 Ad Nauseam
 Advice from the Fae
 Aerial Formation
+Aerial Volley
 Aether Snap
 Aether Spike
 Aether Tradewinds
@@ -28,6 +31,7 @@ Allied Assault
 Allies at Last
 Allure of the Unknown
 Alpha Brawl
+Anchor to the Aether
 Ancient Vendetta
 Angel's Grace
 Angelic Intervention
@@ -100,6 +104,7 @@ Biogenic Upgrade
 Biomass Mutation
 Biorhythm
 Bioshift
+Bite Down
 Bitter Ordeal
 Black Sun's Zenith
 Blackmail
@@ -252,6 +257,7 @@ Debt to the Deathless
 Decree of Pain
 Deem Inferior
 Defend the Celestus
+Deft Dismissal
 Deglamer
 Delirium Skeins
 Deliver Unto Evil
@@ -285,9 +291,11 @@ Displace
 Displacement Wave
 Display of Power
 Dispossess
+Distress
 Disturbed Slumber
 Disturbing Plot
 Divergent Equation
+Divest
 Divide by Zero
 Divine Deflection
 Divine Reckoning
@@ -362,6 +370,7 @@ Ethereal Ambush
 Ethereal Haze
 Evacuation
 Even the Score
+Excommunicate
 Executioner's Swing
 Exhaustion
 Exhume
@@ -407,6 +416,7 @@ Finale of Revelation
 Find // Finality
 Fire Giant's Fury
 Fire Magic
+Fire at Will
 Fireball
 Firemind's Foresight
 Firespout
@@ -480,6 +490,7 @@ Gods Willing
 Graceful Reprieve
 Graceful Takedown
 Granulate
+Grasp of Phantoms
 Grasping Current
 Grave Strength
 Great Train Heist
@@ -489,6 +500,7 @@ Grim Contest
 Grim Reminder
 Grim Return
 Grind // Dust
+Griptide
 Ground Assault
 Ground Rift
 Gruesome Encore
@@ -501,6 +513,7 @@ Hail Storm
 Hail of Arrows
 Hallow
 Hallowed Burial
+Hard-Hitting Question
 Harm's Way
 Harmless Assault
 Harmless Offering
@@ -547,6 +560,7 @@ Hustle // Bustle
 Hydroform
 Ice Magic
 Identity Crisis
+Ignite Disorder
 Ignite Memories
 Ill-Timed Explosion
 Imaginary Threats
@@ -658,6 +672,7 @@ Mass Manipulation
 Mass Polymorph
 Massive Raid
 Master Warcraft
+Master's Rebuke
 Mathemagics
 Meeting of the Five
 Meltdown
@@ -728,8 +743,10 @@ Necrotic Wound
 Neutralize the Guards
 Never // Return
 Neverending Torment
+Night Terrors
 Nightcreep
 Nightmare Incursion
+Nightmare Void
 Nightmare's Thirst
 Nightmarish End
 Nissa's Encouragement
@@ -810,6 +827,7 @@ Profit // Loss
 Protect // Serve
 Providence
 Psychic Drain
+Psychic Spear
 Psychic Spiral
 Pull from Eternity
 Pull from Tomorrow
@@ -823,6 +841,7 @@ Pyrrhic Revival
 Pyrrhic Strike
 Quag Feast
 Quicksilver Geyser
+Rabid Bite
 Radiant Flames
 Rags // Riches
 Raise the Past
@@ -863,6 +882,7 @@ Reforge the Soul
 Refraction Trap
 Refuse // Cooperate
 Regenerate
+Reknit
 Relentless Advance
 Relentless Assault
 Relic's Roar
@@ -919,6 +939,7 @@ Roar of Reclamation
 Roar of the Crowd
 Rob the Archives
 Rockalanche
+Rocky Rebuke
 Roil's Retribution
 Role Reversal
 Rolling Thunder
@@ -963,6 +984,7 @@ Seasons Past
 Secret Salvage
 Secret of Bloodbending
 See Double
+Seeker's Folly
 Seismic Sense
 Seismic Strike
 Seize the Storm
@@ -1062,6 +1084,7 @@ Stave Off
 Steam Augury
 Step Between Worlds
 Step Through
+Stew the Coneys
 Stolen Goods
 Stolen Uniform
 Stonefury
@@ -1102,10 +1125,12 @@ Swallowed by Leviathan
 Swat Away
 Sway of the Stars
 Swift Justice
+Swirling Torrent
 Switcheroo
 Sword-Point Diplomacy
 Sylvan Awakening
 Synchronized Charge
+Tail Slash
 Talara's Bane
 Talent of the Telepath
 Tandem Takedown
@@ -1121,6 +1146,7 @@ Temporal Eddy
 Temporal Intervention
 Tempted by the Oriq
 Tenacity
+Tenderize
 Tendrils of Corruption
 Tergrid's Shadow
 Terminal Velocity
@@ -1149,6 +1175,7 @@ Thunder Salvo
 Thunderous Debut
 Thwart the Enemy
 Tifa's Limit Break
+Time Ebb
 Time Stop
 Titanic Ultimatum
 Together as One
@@ -1274,6 +1301,7 @@ Wildcall
 Windborne Charge
 Winding Way
 Winds of Qal Sisma
+Wing Puncture
 Wing Shards
 Wings of Velis Vel
 Winnowing

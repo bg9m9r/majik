@@ -10,6 +10,7 @@ using Majik.Core.Random;
 using Majik.Core.Services;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Zones;
 
@@ -33,8 +34,9 @@ namespace Majik.Core.Tests.Zones;
 [Collection(nameof(StaticRegistryCollection))]
 public class LibrarySearchRevealEventTests : IDisposable
 {
-    private readonly Player _alice;
-    private readonly EventBus _bus;
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Majik.Core.Events.IEventBus _bus => _game.Services.EventBus;
     private readonly List<CardRevealedEvent> _reveals = new();
 
     public LibrarySearchRevealEventTests()
@@ -46,8 +48,6 @@ public class LibrarySearchRevealEventTests : IDisposable
         EventBusRegistry.SetDefault(null);
         GameRandomRegistry.SetDefault(new GameRandom(seed: 0));
 
-        _alice = new Player("Alice");
-        _bus = new EventBus();
         _bus.Subscribe<CardRevealedEvent>(_reveals.Add);
         EventBusRegistry.SetDefault(_bus);
     }
@@ -86,8 +86,8 @@ public class LibrarySearchRevealEventTests : IDisposable
 
     private Creature SeedLibraryWith(string name)
     {
-        var c = new Creature(name, "{1}{G}", 2, 2) { Owner = _alice, Zone = ZoneType.Library };
-        _alice.Zones.Library.AddCard(c);
+        var c = new Creature(name, "{1}{G}", 2, 2) { Owner = _alice };
+        _game.Place(_alice, c, ZoneType.Library);
         return c;
     }
 
@@ -173,7 +173,7 @@ public class LibrarySearchRevealEventTests : IDisposable
             new[] { Majik.Core.Cards.Types.CardSubtype.Forest });
         forest.SetOwner(_alice);
         forest.SetController(_alice);
-        _alice.Zones.Library.AddCard(forest);
+        _game.Place(_alice, forest, ZoneType.Library);
         AgentRegistry.Set(_alice, new DeterministicBotAgent());
 
         var spell = Majik.Core.CardData.Factories.SylvanScryingFactory.BuildSpellDefinition(_alice);

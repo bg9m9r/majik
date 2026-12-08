@@ -5,6 +5,7 @@ using Majik.Core.Players;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Costs;
 
@@ -14,8 +15,9 @@ namespace Majik.Core.Tests.Costs;
 /// </summary>
 public class PitchAlternativeCostTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     // ── CanCastFor (color/zone/owner gates) ──────────────────────────────────
 
@@ -33,8 +35,7 @@ public class PitchAlternativeCostTests
     public void CanCastFor_NonBlueCard_ReturnsFalse()
     {
         var redInstant = new Instant("Lightning Bolt", "{R}") { Owner = _alice };
-        redInstant.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(redInstant);
+        _game.Place(_alice, redInstant, ZoneType.Hand);
         var fow = BlueInstantInHand(_alice, "Force of Will", "{3}{U}{U}");
 
         var cost = new PitchAlternativeCost(ManaColor.Blue, redInstant, lifeCost: 1);
@@ -45,8 +46,7 @@ public class PitchAlternativeCostTests
     public void CanCastFor_PitchCardInGraveyard_ReturnsFalse()
     {
         var brainstorm = new Instant("Brainstorm", "{U}") { Owner = _alice };
-        brainstorm.SetZone(ZoneType.Graveyard);
-        _alice.Zones.Graveyard.AddCard(brainstorm);
+        _game.Place(_alice, brainstorm, ZoneType.Graveyard);
         var fow = BlueInstantInHand(_alice, "Force of Will", "{3}{U}{U}");
 
         var cost = new PitchAlternativeCost(ManaColor.Blue, brainstorm, lifeCost: 1);
@@ -162,7 +162,7 @@ public class PitchAlternativeCostTests
     public void PayAtCast_PitchAlreadyMoved_DoesNotThrow()
     {
         var brainstorm = new Instant("Brainstorm", "{U}") { Owner = _alice };
-        brainstorm.SetZone(ZoneType.Exile);
+        _game.Place(_alice, brainstorm, ZoneType.Exile);
         var fow = BlueInstantInHand(_alice, "Force of Will", "{3}{U}{U}");
 
         var cost = new PitchAlternativeCost(ManaColor.Blue, brainstorm, lifeCost: 1);
@@ -192,8 +192,7 @@ public class PitchAlternativeCostTests
         var cost = new PitchAlternativeCost(ManaColor.Blue, brainstorm, lifeCost: 1);
         cost.CanPayAtCast(fow, _alice).Should().BeTrue();
 
-        _alice.Zones.Hand.RemoveCard(brainstorm);
-        brainstorm.SetZone(ZoneType.Graveyard);
+        _game.Services.Zones.MoveCard(brainstorm, ZoneType.Hand, ZoneType.Graveyard);
 
         cost.CanPayAtCast(fow, _alice).Should().BeFalse();
     }
@@ -220,11 +219,10 @@ public class PitchAlternativeCostTests
 
     // ── Helpers ──────────────────────────────────────────────────────────────
 
-    private static Instant BlueInstantInHand(Player owner, string name, string cost)
+    private Instant BlueInstantInHand(Player owner, string name, string cost)
     {
         var c = new Instant(name, cost) { Owner = owner };
-        c.SetZone(ZoneType.Hand);
-        owner.Zones.Hand.AddCard(c);
+        _game.Place(owner, c, ZoneType.Hand);
         return c;
     }
 }

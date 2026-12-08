@@ -7,6 +7,7 @@ using Majik.Core.Players;
 using Majik.Core.ValueObjects;
 using Xunit;
 using Xunit.Abstractions;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Costs;
 
@@ -20,6 +21,7 @@ namespace Majik.Core.Tests.Costs;
 /// </summary>
 public class XCostClassTests(ITestOutputHelper output)
 {
+    private readonly TestGame _game = new();
     private static readonly EmbeddedCardRepository Repo = new();
 
     private static int XSymbolsIn(string cost) =>
@@ -56,7 +58,7 @@ public class XCostClassTests(ITestOutputHelper output)
     public void EveryXCard_AnnouncesX_ForItsManaCost_WhateverItsDefinition()
     {
         var factory = new ScryfallCardFactory(Repo);
-        var caster = new Player("Alice", 20);
+        var caster = _game.Alice;
         var silent = new List<string>();
         var checkedCount = 0;
         foreach (var entity in XCards())
@@ -118,7 +120,7 @@ public class XCostClassTests(ITestOutputHelper output)
     public void XDefinitions_AgreeWithTheirCosts()
     {
         var factory = new ScryfallCardFactory(Repo);
-        var caster = new Player("Alice", 20);
+        var caster = _game.Alice;
         var ignoresX = new List<string>();
         foreach (var entity in XCards().Where(c => c.IsImplemented && IsInstantOrSorcery(c)))
         {
@@ -154,8 +156,8 @@ public class XCostClassTests(ITestOutputHelper output)
         SpellX.IsAnnounced(null, ManaCost.Parse("{X}{X}")).Should().BeTrue("a permanent with {X} has no definition and still asks (CR 601.2b)");
         SpellX.IsAnnounced(vanilla, ManaCost.Parse("{X}{R}")).Should().BeTrue();
         SpellX.IsAnnounced(readsX, ManaCost.Zero).Should().BeFalse("cast without paying its mana cost, X is 0 (CR 107.3b)");
-        var xCard = new ScryfallCardFactory(Repo).Create("Secure the Wastes", new Player("Alice", 20));
-        var noXCard = new ScryfallCardFactory(Repo).Create("Avacyn's Judgment", new Player("Alice", 20));
+        var xCard = new ScryfallCardFactory(Repo).Create("Secure the Wastes", _game.Alice);
+        var noXCard = new ScryfallCardFactory(Repo).Create("Avacyn's Judgment", _game.Alice);
         SpellX.Unannounced(readsX, xCard, null).Should().Be(0, "an {X} spell cast for a cost with no {X} has X = 0");
         SpellX.Unannounced(vanilla, xCard, null).Should().BeNull("a definition that reads no X gets none");
         SpellX.Unannounced(readsX, noXCard, null).Should().BeNull("X from an alternative cost only: cast normally it has no X");

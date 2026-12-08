@@ -13,7 +13,7 @@ namespace Majik.Core.Api.Tests.DeckCoverage;
 public class PartialTemplateBindsDeckTests
 {
     private static IReadOnlySet<string> DeckCards() =>
-        BotDeckCatalog.Archetypes
+        BotDeckCatalog.AllArchetypes
             .SelectMany(a => BotDeckCatalog.Get(a).Concat(BotDeckCatalog.GetSideboard(a)))
             .ToHashSet(StringComparer.Ordinal);
 

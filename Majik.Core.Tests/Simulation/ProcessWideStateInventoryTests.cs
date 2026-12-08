@@ -34,6 +34,7 @@ public sealed class ProcessWideStateInventoryTests(ITestOutputHelper output)
     {
         ["Majik.Core.CardData.Definitions.CardDefRuntime._fallbackController"] = "Shared: a placeholder Player for a card built with no controller; one per process (Majik-Gaming-LLC/majik#4181)",
         ["Majik.Core.CardData.Factories.KlothysGodOfDestinyFactory.<LandManaColor>k__BackingField"] = "Shared: Klothys's land mana colour, one per process instead of a choice per resolution (Majik-Gaming-LLC/majik#4181)",
+        ["Majik.Core.CardData.CardRecords.<ProvingGamesByDefault>k__BackingField"] = "Cache: default of GameOptions.UnprovedCardsArePlayable, set once by a test project as it loads (#4884)",
         ["Majik.Core.CardData.FactoryRouting.<RouteThroughNamedFactories>k__BackingField"] = "Cache: build-routing switch set at start-up",
         ["Majik.Core.CardData.Parsing.KeywordRegistry._initialized"] = "Cache: keyword catalogue loaded once",
         ["Majik.Core.CardData.SpellTemplates.ClauseCompositionTemplate._expected"] = "Cache: the decoded clauses of the text whose removal candidates are being tried; derived from card text (Majik-Gaming-LLC/majik#4857)",

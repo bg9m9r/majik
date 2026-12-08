@@ -6,6 +6,7 @@ using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -33,13 +34,14 @@ namespace Majik.Core.Tests.CardData.Factories;
 [Trait("Color", "B")]
 public class BitingRainFactoryTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     [Fact]
     public void BitingRain_Identity()
     {
-        var c = BitingRainFactory.Create(_alice);
+        var c = (Sorcery)_game.Game.CreateCard(_alice, "Biting Rain");
 
         c.Name.Should().Be("Biting Rain");
         c.ManaCost.Should().Be("{2}{B}{B}");
@@ -103,15 +105,13 @@ public class BitingRainFactoryTests
         act.Should().NotThrow();
     }
 
-    private static Creature NewCreatureOnBattlefield(
+    private Creature NewCreatureOnBattlefield(
         Player owner, string name, string manaCost, int power, int toughness)
     {
         var c = new Creature(name, manaCost, power, toughness);
         c.SetOwner(owner);
         c.SetController(owner);
-        c.ActiveEffects = new ContinuousEffectsService();
-        owner.Zones.Battlefield.AddCard(c);
-        c.SetZone(ZoneType.Battlefield);
+        _game.Place(owner, c);
         return c;
     }
 }

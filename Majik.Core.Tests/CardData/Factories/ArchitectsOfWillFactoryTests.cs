@@ -11,6 +11,7 @@ using Majik.Core.Players;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -32,8 +33,9 @@ namespace Majik.Core.Tests.CardData.Factories;
 [Trait("Color", "M")]
 public class ArchitectsOfWillFactoryTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     // -----------------------------------------------------------------------
     // Identity + dispatch
@@ -42,7 +44,7 @@ public class ArchitectsOfWillFactoryTests
     [Fact]
     public void ArchitectsOfWill_Identity_ArtifactCreatureHumanWizard33()
     {
-        var card = ArchitectsOfWillFactory.Create(_alice);
+        var card = (Creature)_game.Game.CreateCard(_alice, "Architects of Will");
 
         card.Name.Should().Be("Architects of Will");
         card.ManaCost.ToString().Should().Be("{2}{U}{B}");
@@ -63,7 +65,7 @@ public class ArchitectsOfWillFactoryTests
     [Fact]
     public void ArchitectsOfWill_HasEtbTrigger_WithTargetPlayerRequest()
     {
-        var card = ArchitectsOfWillFactory.Create(_alice);
+        var card = (Creature)_game.Game.CreateCard(_alice, "Architects of Will");
         var trigger = card.Abilities.OfType<TriggeredAbility>().Single();
 
         trigger.Condition.Should().BeOfType<EventTriggerCondition<CardMovedEvent>>();
@@ -90,11 +92,10 @@ public class ArchitectsOfWillFactoryTests
         foreach (var c in new[] { top1, top2, top3 })
         {
             c.SetOwner(_bob);
-            _bob.Zones.Library.AddCard(c);
-            c.SetZone(ZoneType.Library);
+            _game.Place(_bob, c, ZoneType.Library);
         }
 
-        var architects = ArchitectsOfWillFactory.Create(_alice);
+        var architects = (Creature)_game.Game.CreateCard(_alice, "Architects of Will");
         var trigger = architects.Abilities.OfType<TriggeredAbility>().Single();
 
         // Pre-supply Bob as the target (sync-path posture — agent-prompt
@@ -118,7 +119,7 @@ public class ArchitectsOfWillFactoryTests
     [Fact]
     public void ArchitectsOfWill_HasCyclingActivatedAbility_WithHybridManaAndDiscardSelf()
     {
-        var card = ArchitectsOfWillFactory.Create(_alice);
+        var card = (Creature)_game.Game.CreateCard(_alice, "Architects of Will");
         var cycling = card.Abilities.OfType<ActivatedAbility>().Single();
 
         cycling.Costs.Should().HaveCount(2, "cycling = {U/B} + DiscardSelfCost");
@@ -144,16 +145,14 @@ public class ArchitectsOfWillFactoryTests
         // Seed library with one card so the draw resolves.
         var topCard = new Instant("Counterspell", "{U}{U}");
         topCard.SetOwner(_alice);
-        _alice.Zones.Library.AddCard(topCard);
-        topCard.SetZone(ZoneType.Library);
+        _game.Place(_alice, topCard, ZoneType.Library);
 
-        var bus = new EventBus();
+        var bus = _game.Services.EventBus;
         CardCycledEvent? captured = null;
         bus.Subscribe<CardCycledEvent>(e => captured = e);
 
-        var architects = ArchitectsOfWillFactory.Create(_alice, triggers: null, eventBus: bus);
-        _alice.Zones.Hand.AddCard(architects);
-        architects.SetZone(ZoneType.Hand);
+        var architects = (Creature)_game.Game.CreateCard(_alice, "Architects of Will");
+        _game.Place(_alice, architects, ZoneType.Hand);
 
         // Pay {B} (one of the hybrid halves — {U/B} accepts either colour).
         _alice.AddManaToPool(ManaCost.Parse("B"));
@@ -191,16 +190,14 @@ public class ArchitectsOfWillFactoryTests
     {
         var topCard = new Card("Decoy", "");
         topCard.SetOwner(_alice);
-        _alice.Zones.Library.AddCard(topCard);
-        topCard.SetZone(ZoneType.Library);
+        _game.Place(_alice, topCard, ZoneType.Library);
 
-        var bus = new EventBus();
+        var bus = _game.Services.EventBus;
         int eventCount = 0;
         bus.Subscribe<CardCycledEvent>(_ => eventCount++);
 
-        var architects = ArchitectsOfWillFactory.Create(_alice, triggers: null, eventBus: bus);
-        _alice.Zones.Hand.AddCard(architects);
-        architects.SetZone(ZoneType.Hand);
+        var architects = (Creature)_game.Game.CreateCard(_alice, "Architects of Will");
+        _game.Place(_alice, architects, ZoneType.Hand);
         _alice.AddManaToPool(ManaCost.Parse("U"));
 
         var cycling = architects.Abilities.OfType<ActivatedAbility>().Single();

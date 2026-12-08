@@ -9,6 +9,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Events;
 
@@ -31,8 +32,9 @@ namespace Majik.Core.Tests.Events;
 /// </summary>
 public class LifePaidEventTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     // -----------------------------------------------------------------------
     // Seam 1 — AdditionalCost.PayLife via the central bus-aware cost seam
@@ -41,7 +43,7 @@ public class LifePaidEventTests
     [Fact]
     public void AdditionalCostPayLife_ViaCentralSeam_PublishesLifePaidEvent_AsACost()
     {
-        var bus = new EventBus();
+        var bus = _game.Services.EventBus;
         LifePaidEvent? captured = null;
         bus.Subscribe<LifePaidEvent>(e => captured = e);
 
@@ -67,7 +69,7 @@ public class LifePaidEventTests
     [Fact]
     public void AdditionalCostPayLife_Zero_PublishesNothing()
     {
-        var bus = new EventBus();
+        var bus = _game.Services.EventBus;
         var captured = new List<LifePaidEvent>();
         bus.Subscribe<LifePaidEvent>(captured.Add);
 
@@ -85,7 +87,7 @@ public class LifePaidEventTests
     [Fact]
     public void PayLifeCost_ViaCentralSeam_PublishesLifePaidEvent_AsACost()
     {
-        var bus = new EventBus();
+        var bus = _game.Services.EventBus;
         LifePaidEvent? captured = null;
         bus.Subscribe<LifePaidEvent>(e => captured = e);
 
@@ -114,7 +116,7 @@ public class LifePaidEventTests
     [Fact]
     public void PlainLoseLife_DoesNotPublishLifePaidEvent()
     {
-        var bus = new EventBus();
+        var bus = _game.Services.EventBus;
         var captured = new List<LifePaidEvent>();
         bus.Subscribe<LifePaidEvent>(captured.Add);
 
@@ -140,7 +142,7 @@ public class LifePaidEventTests
     [Fact]
     public void BolassCitadelAltCost_PayAtCast_PublishesLifePaidEvent_EqualToManaValue()
     {
-        var bus = new EventBus();
+        var bus = _game.Services.EventBus;
         LifePaidEvent? captured = null;
         bus.Subscribe<LifePaidEvent>(e => captured = e);
 
@@ -175,7 +177,7 @@ public class LifePaidEventTests
     public async Task ShockLand_AgentPaysTwoLife_PublishesLifePaidEvent_AsACost()
     {
         AgentRegistry.Clear();
-        var bus = new EventBus();
+        var bus = _game.Services.EventBus;
         LifePaidEvent? captured = null;
         bus.Subscribe<LifePaidEvent>(e => captured = e);
 
@@ -183,8 +185,8 @@ public class LifePaidEventTests
         EventBusRegistry.Set(_alice, bus);
         try
         {
-            var land = new Land("Overgrown Tomb") { Owner = _alice, Zone = ZoneType.Hand };
-            var rbus = new ReplacementBus();
+            var land = _game.Place(_alice, new Land("Overgrown Tomb") { Owner = _alice }, ZoneType.Hand);
+            var rbus = _game.Services.Replacements;
             rbus.Register(new ShockLandReplacement(land));
 
             var agent = new ScriptedAgent();

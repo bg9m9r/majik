@@ -109,7 +109,7 @@ public static class BaSingSeFactory
             {
                 var you = land.Controller ?? owner;
                 var chosen = FirstChosen(ability);
-                if (chosen is not Land target) return;
+                if (chosen is not Permanent target) return;
                 // CR 608.2b — resolve-time legality recheck.
                 if (target.Zone != ZoneType.Battlefield) return;
                 if (!target.HasType(CardType.Land)) return;
@@ -132,8 +132,8 @@ public static class BaSingSeFactory
                     Description: "target land you control",
                     MinTargets: 1, MaxTargets: 1,
                     LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Buff,
-                    CandidateGatherer: _ => GatherControllerLands(land, owner)),
+                    // #4908 — read from the words: a land creature is a land (CR 205.2a).
+                    Intent: BotIntent.Buff),
             },
             sorcerySpeed: true);
 
@@ -148,14 +148,5 @@ public static class BaSingSeFactory
         var chosen = ability.ChosenTargets;
         if (chosen.Count == 0 || chosen[0].Count == 0) return null;
         return chosen[0][0];
-    }
-
-    private static IReadOnlyList<object> GatherControllerLands(Land land, Player owner)
-    {
-        var ctrl = land.Controller ?? owner;
-        return ctrl.Zones.Battlefield.GetCards()
-            .OfType<Land>()
-            .Cast<object>()
-            .ToList();
     }
 }

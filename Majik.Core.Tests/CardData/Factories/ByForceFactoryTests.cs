@@ -9,6 +9,7 @@ using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -35,8 +36,9 @@ namespace Majik.Core.Tests.CardData.Factories;
 [Trait("Color", "R")]
 public class ByForceFactoryTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     // -----------------------------------------------------------------------
     // Identity + dispatch
@@ -45,7 +47,7 @@ public class ByForceFactoryTests
     [Fact]
     public void Identity_NameTypeCost_Sorcery_Red()
     {
-        var card = ByForceFactory.Create(_alice);
+        var card = (Sorcery)_game.Game.CreateCard(_alice, "By Force");
 
         card.Name.Should().Be("By Force");
         card.ManaCost.Should().Be("{X}{R}");
@@ -85,7 +87,7 @@ public class ByForceFactoryTests
         var def = ByForceFactory.BuildSpellDefinition();
         var ctx = new GameContext(_alice, new[] { _alice, _bob },
             _alice, 1, StepStateType.PreCombatMain,
-            new Majik.Core.Stack.Stack(new Majik.Core.Events.EventBus()));
+            _game.Services.Stack);
 
         var candidates = def.TargetRequests[0].ResolveCandidates(ctx);
 
@@ -137,9 +139,7 @@ public class ByForceFactoryTests
     {
         var artifact = NewControlledPermanent<Artifact>(_bob, "Sol Ring", "{1}");
 
-        _bob.Zones.Battlefield.RemoveCard(artifact);
-        artifact.SetZone(ZoneType.Graveyard);
-        _bob.Zones.Graveyard.AddCard(artifact);
+        _game.Place(_bob, artifact, ZoneType.Graveyard);
 
         var destroyed = ByForceFactory.Resolve(new object[] { artifact });
 
@@ -159,7 +159,7 @@ public class ByForceFactoryTests
     // Helpers
     // -----------------------------------------------------------------------
 
-    private static T NewControlledPermanent<T>(Player owner, string name, string cost,
+    private T NewControlledPermanent<T>(Player owner, string name, string cost,
         int power = 0, int toughness = 0)
         where T : ICard
     {
@@ -183,8 +183,7 @@ public class ByForceFactoryTests
 
         ((Card)(ICard)card).SetOwner(owner);
         ((Card)(ICard)card).SetController(owner);
-        ((Card)(ICard)card).SetZone(ZoneType.Battlefield);
-        owner.Zones.Battlefield.AddCard(card);
+        _game.Place(card.Owner!, card);
         return card;
     }
 }

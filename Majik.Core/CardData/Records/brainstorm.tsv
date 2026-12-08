@@ -1,0 +1,4 @@
+card	line	proved by	text
+Brainstorm	hash	94a605b5e803b1aa	
+Brainstorm	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{U} Instant
+Brainstorm	1	PoolWideningCardsInAGameTests.Brainstorm_DrawsThree_AndPutsTheTwoChosenBackInTheChosenOrder	Draw three cards, then put two cards from your hand on top of your library in any order.

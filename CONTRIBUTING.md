@@ -75,6 +75,7 @@ Many guards keep a checked-in table (one row per file, card or printed line) or 
 | `Majik.Core.Tests/Multiplayer/three-seat-proofs.tsv` | `MAJIK_UPDATE_THREE_SEAT_TABLE=1`, filter `ThreeSeatTableTests` |
 | `Majik.Core.Api.Tests/DeckCoverage/*.tsv` | `MAJIK_UPDATE_DECK_COVERAGE=1`, filter `Category=DeckCoverage` |
 | `Majik.Core.Api.Tests/DeckValidation/*-validation.tsv` | `MAJIK_UPDATE_DECK_VALIDATION=1`, filter `DeckValidationTableTests` |
+| `Majik.Core/CardData/Records/*.tsv` (one file per card) | `MAJIK_UPDATE_CARD_RECORDS=1`, filter `CardRecordGuardTests`, then build again |
 | `Majik.Core.Api.Tests/DeckCardBehaviour/*-inventory.tsv` | `MAJIK_UPDATE_ENTERS_INVENTORY=1`, `MAJIK_UPDATE_TRIGGERED_MAY_INVENTORY=1`, `MAJIK_UPDATE_SWEEPER_INVENTORY=1` or `MAJIK_UPDATE_HAND_CHOICE_INVENTORY=1`, filter the inventory's test class |
 
 Each is one line, for example `MAJIK_UPDATE_ZONE_FUNNEL_SITES=1 tools/test-slot.sh -- dotnet test Majik.Core.Tests --filter "FullyQualifiedName~ZoneFunnelScanTests"`. The lists kept by hand (`BannedApiFunnels.tsv`, `source-zone-checks.tsv`, `NotCastableSpells.txt`) have no command: their guard names the row to change. The per-deck summary of the built-in decks is not checked in: `BuiltInDeckCoverageTests` writes it to its output and to the CI job summary.

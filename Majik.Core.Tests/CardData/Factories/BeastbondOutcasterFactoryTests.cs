@@ -7,6 +7,7 @@ using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -31,24 +32,23 @@ namespace Majik.Core.Tests.CardData.Factories;
 [Trait("Color", "G")]
 public class BeastbondOutcasterFactoryTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
-    private static Card NewCardInLibrary(Player owner, string name)
+    private Card NewCardInLibrary(Player owner, string name)
     {
         var c = new Card(name, "");
         c.SetOwner(owner);
-        owner.Zones.Library.AddCard(c);
-        c.SetZone(ZoneType.Library);
+        _game.Place(owner, c, ZoneType.Library);
         return c;
     }
 
-    private static Creature NewVanillaCreatureOnBattlefield(Player owner, string name, int power, int toughness)
+    private Creature NewVanillaCreatureOnBattlefield(Player owner, string name, int power, int toughness)
     {
         var c = new Creature(name, "", power, toughness);
         c.SetOwner(owner);
         c.SetController(owner);
-        owner.Zones.Battlefield.AddCard(c);
-        c.SetZone(ZoneType.Battlefield);
+        _game.Place(owner, c);
         return c;
     }
 
@@ -59,7 +59,7 @@ public class BeastbondOutcasterFactoryTests
     [Fact]
     public void BeastbondOutcaster_Identity_HumanDruid_3_3_AtCost2G()
     {
-        var card = BeastbondOutcasterFactory.Create(_alice);
+        var card = (Creature)_game.Game.CreateCard(_alice, "Beastbond Outcaster");
 
         card.Name.Should().Be("Beastbond Outcaster");
         card.ManaCost.Should().Be("{2}{G}");
@@ -79,18 +79,17 @@ public class BeastbondOutcasterFactoryTests
     [Fact]
     public void Etb_WithControlledPower4Creature_DrawsACard()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
 
         // Alice already controls a power-4 creature.
         NewVanillaCreatureOnBattlefield(_alice, "Big Beast", 4, 4);
 
-        var card = BeastbondOutcasterFactory.Create(_alice, eventBus: bus, triggers: triggers);
+        var card = (Creature)_game.Game.CreateCard(_alice, "Beastbond Outcaster");
         var top = NewCardInLibrary(_alice, "TopCard");
 
-        _alice.Zones.Battlefield.AddCard(card);
-        card.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, card);
         bus.Publish(new CardMovedEvent(card, ZoneType.Hand, ZoneType.Battlefield));
 
         triggers.PendingCount.Should().Be(1);
@@ -104,19 +103,18 @@ public class BeastbondOutcasterFactoryTests
     [Fact]
     public void Etb_WithNoPower4Creature_DoesNotDraw()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
 
         // Alice controls only a small creature (power 3 < 4). The Outcaster's
         // own base power (3) is likewise below the threshold.
         NewVanillaCreatureOnBattlefield(_alice, "Small Beast", 3, 3);
 
-        var card = BeastbondOutcasterFactory.Create(_alice, eventBus: bus, triggers: triggers);
+        var card = (Creature)_game.Game.CreateCard(_alice, "Beastbond Outcaster");
         var top = NewCardInLibrary(_alice, "TopCard");
 
-        _alice.Zones.Battlefield.AddCard(card);
-        card.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, card);
         bus.Publish(new CardMovedEvent(card, ZoneType.Hand, ZoneType.Battlefield));
 
         // The trigger still goes on the stack (CR 603.4 — the trigger's "if"
@@ -137,7 +135,7 @@ public class BeastbondOutcasterFactoryTests
     [Fact]
     public void BeastbondOutcaster_PlotMechanicDeferred_NoActivatedAbility()
     {
-        var card = BeastbondOutcasterFactory.Create(_alice);
+        var card = (Creature)_game.Game.CreateCard(_alice, "Beastbond Outcaster");
 
         // No activated abilities are wired — Plot is deferred. The only
         // ability on the card is the conditional ETB draw trigger.

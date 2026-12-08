@@ -7,6 +7,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Costs;
 
@@ -17,12 +18,13 @@ namespace Majik.Core.Tests.Costs;
 /// </summary>
 public sealed class ManaPaymentRefusedActivationTests
 {
-    private static (Player Alice, Artifact Signet) SignetWithItsCostFloating()
+    private readonly TestGame _game = new();
+
+    private (Player Alice, Artifact Signet) SignetWithItsCostFloating()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         var signet = (Artifact)SignetCycleFactory.Create(alice, new[] { "Azorius Signet", "W", "U" });
-        alice.Zones.Battlefield.AddCard(signet);
-        signet.SetZone(ZoneType.Battlefield);
+        _game.Place(alice, signet);
         signet.SetController(alice);
         signet.HasSummoningSickness = false;
         alice.AddManaToPool(ManaCost.Parse("{1}"));

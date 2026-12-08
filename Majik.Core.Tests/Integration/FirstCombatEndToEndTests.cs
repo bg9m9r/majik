@@ -15,6 +15,7 @@ using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Integration;
 
@@ -27,35 +28,34 @@ namespace Majik.Core.Tests.Integration;
 /// </summary>
 public class FirstCombatEndToEndTests
 {
+    private readonly TestGame _game = new();
+
     [Fact]
     public async Task BoltThenAttack_BobAt15()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var zones = new ZoneService(bus);
-        var triggers = new TriggerManager(stack, bus);
-        var resolver = new StackResolver(bus, zones);
-        var sba = new StateBasedActions(bus, zones, triggers);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var zones = _game.Services.Zones;
+        var triggers = _game.Services.Triggers;
+        var resolver = _game.Services.Resolver;
+        var sba = _game.Services.StateBasedActions;
         var castFlow = new SpellCastFlow(stack, zones, bus);
         var manaResolver = new ManaPaymentResolver();
-        var combat = new CombatFlow(bus, sba);
+        var combat = _game.Services.Combat;
 
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
+        var alice = _game.Alice;
+        var bob = _game.Bob;
 
         // Pre-game battlefield: Mountain (Alice), Grizzly Bears (Alice, no summoning sickness)
         var mountain = NamedCardFactory.Create("Mountain", alice);
-        mountain.SetZone(ZoneType.Battlefield);
-        alice.Zones.Battlefield.AddCard(mountain);
+        _game.Place(alice, mountain);
         var bear = (Creature)NamedCardFactory.Create("Grizzly Bears", alice);
-        bear.SetZone(ZoneType.Battlefield);
         bear.HasSummoningSickness = false;
-        alice.Zones.Battlefield.AddCard(bear);
+        _game.Place(alice, bear);
 
         // Bolt in hand
         var bolt = NamedCardFactory.Create("Lightning Bolt", alice);
-        bolt.SetZone(ZoneType.Hand);
-        alice.Zones.Hand.AddCard(bolt);
+        _game.Place(alice, bolt, ZoneType.Hand);
 
         // Cast flow: pay R from Mountain, target Bob.
         var aliceAgent = new ScriptedAgent();

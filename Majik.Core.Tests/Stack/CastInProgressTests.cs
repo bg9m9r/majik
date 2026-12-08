@@ -9,6 +9,7 @@ using Majik.Core.StateMachine;
 using Majik.Core.Tests.Helpers;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Stack;
 
@@ -19,16 +20,16 @@ namespace Majik.Core.Tests.Stack;
 /// </summary>
 public class CastInProgressTests
 {
-    private readonly EventBus _bus = new();
-    private readonly Majik.Core.Stack.Stack _stack;
+    private readonly TestGame _game = new();
+    private Majik.Core.Events.IEventBus _bus => _game.Services.EventBus;
+    private Majik.Core.Stack.Stack _stack => _game.Services.Stack;
     private readonly SpellCastFlow _flow;
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     public CastInProgressTests()
     {
-        _stack = new Majik.Core.Stack.Stack(_bus);
-        _flow = new SpellCastFlow(_stack, new Majik.Core.Services.ZoneService(_bus), _bus);
+        _flow = new SpellCastFlow(_stack, _game.Services.Zones, _bus);
     }
 
     private GameContext Ctx => new(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
@@ -37,7 +38,7 @@ public class CastInProgressTests
     {
         var card = new Instant("Lightning Bolt", "{R}");
         card.SetOwner(_alice); card.SetController(_alice);
-        _alice.Zones.Hand.AddCard(card); card.SetZone(ZoneType.Hand);
+        _game.Place(_alice, card, ZoneType.Hand); 
         var def = OracleSpellBinder.Bind(new EmbeddedCardRepository().GetByName("Lightning Bolt")!, _alice, raw => raw, _stack)!;
         return (card, def);
     }

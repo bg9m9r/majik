@@ -20,3 +20,4 @@ Majik.Core.Api.Tests/DeckCoverage/card-lines.tsv               merge=majik-rows
 Majik.Core.Api.Tests/DeckValidation/*-validation.tsv           merge=majik-rows
 Majik.Core.Api.Tests/DeckCardBehaviour/*-inventory.tsv         merge=majik-rows
 Majik.TestSupport/ratchet-growth.tsv                           merge=majik-rows
+Majik.Core/CardData/Records/*.tsv                              merge=majik-rows

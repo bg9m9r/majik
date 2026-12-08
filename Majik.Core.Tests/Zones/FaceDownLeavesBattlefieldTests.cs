@@ -7,6 +7,7 @@ using Majik.Core.Players;
 using Majik.Core.Services;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Zones;
 
@@ -18,11 +19,12 @@ namespace Majik.Core.Tests.Zones;
 /// </summary>
 public class FaceDownLeavesBattlefieldTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly EventBus _bus = new();
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Majik.Core.Events.IEventBus _bus => _game.Services.EventBus;
     private readonly ZoneService _zones;
 
-    public FaceDownLeavesBattlefieldTests() => _zones = new ZoneService(_bus);
+    public FaceDownLeavesBattlefieldTests() => _zones = _game.Services.Zones;
 
     private (ManifestedCreature Wrapper, Card Card) Manifest()
     {

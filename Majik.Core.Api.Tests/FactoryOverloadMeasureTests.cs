@@ -34,7 +34,7 @@ public sealed class FactoryOverloadMeasureTests
     {
         var outPath = Environment.GetEnvironmentVariable("MAJIK_OVERLOAD_OUT");
         if (outPath is null) return;
-        var deckNames = BotDeckCatalog.Archetypes
+        var deckNames = BotDeckCatalog.AllArchetypes
             .SelectMany(a => BotDeckCatalog.Get(a).Concat(BotDeckCatalog.GetSideboard(a)))
             .ToHashSet(StringComparer.Ordinal);
         var rows = new List<string> { "factory\tcard\tinDeck\tresult\tlost\tparams" };

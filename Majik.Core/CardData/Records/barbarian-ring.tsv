@@ -1,0 +1,5 @@
+card	line	proved by	text
+Barbarian Ring	hash	1a6a079813c562c0	
+Barbarian Ring	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land
+Barbarian Ring	1	DeckLandLinesInAGameTests.BarbarianRing_TapsForRed_AndDealsOneDamageToAlice	{T}: Add {R}. This land deals 1 damage to you.
+Barbarian Ring	2	DeckLandLinesInAGameTests.BarbarianRing_Threshold_SacrificesForTwoDamage_OnlyWithSevenCardsInTheGraveyard	Threshold — {R}, {T}, Sacrifice this land: It deals 2 damage to any target. Activate only if there are seven or more cards in your graveyard.

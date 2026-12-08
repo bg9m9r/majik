@@ -6,6 +6,7 @@ using Majik.Core.Services;
 using Majik.Core.Simulation;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Simulation;
 
@@ -16,22 +17,24 @@ namespace Majik.Core.Tests.Simulation;
 /// </summary>
 public sealed class BackFaceStandInCloneTests
 {
+    private readonly TestGame _game = new();
+
     [Fact]
     public void ABackFaceThatLeavesInACopy_MovesTheCopysCard()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         var front = new Creature("Front", manaCost: "{1}{R}", power: 1, toughness: 1);
         var back = new Artifact("Back", manaCost: "{2}{R}");
         front.ChangeOwner(alice);
         back.ChangeOwner(alice);
-        alice.Zones.Hand.AddCard(front);
+        _game.Place(alice, front, ZoneType.Hand);
         ZoneService.StandInFace(front, back);
-        new ZoneService(new EventBus()).MoveCard(back, ZoneType.Hand, ZoneType.Battlefield, alice);
+        _game.Services.Zones.MoveCard(back, ZoneType.Hand, ZoneType.Battlefield, alice);
 
         var cloned = GameStateCloner.Clone(new[] { alice });
         var copy = cloned.PlayerFor(alice);
         var copiedBack = copy.Zones.Battlefield.GetCards().Single();
-        new ZoneService(new EventBus()).MoveCard(copiedBack, ZoneType.Battlefield, ZoneType.Graveyard);
+        copy.Game!.Services.Zones.MoveCard(copiedBack, ZoneType.Battlefield, ZoneType.Graveyard);
 
         var copiedFront = copy.Zones.Graveyard.GetCards().Should().ContainSingle().Subject;
         copiedFront.Should().NotBeSameAs(front);

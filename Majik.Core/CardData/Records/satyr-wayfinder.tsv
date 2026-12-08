@@ -1,0 +1,4 @@
+card	line	proved by	text
+Satyr Wayfinder	hash	e77c216e8bcfd6fc	
+Satyr Wayfinder	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{G} Creature — Satyr 1/1
+Satyr Wayfinder	1	Fix4699SatyrWayfinderInAGameTests.ThroughTheFacade_AClientIsOfferedTheLandsAmongFour_AndTheOpponentSeesThemAll	When this creature enters, reveal the top four cards of your library. You may put a land card from among them into your hand. Put the rest into your graveyard.

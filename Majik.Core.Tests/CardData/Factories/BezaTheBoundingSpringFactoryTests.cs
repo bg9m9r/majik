@@ -11,6 +11,7 @@ using Majik.Core.Players;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -32,8 +33,9 @@ namespace Majik.Core.Tests.CardData.Factories;
 [Trait("Color", "W")]
 public class BezaTheBoundingSpringFactoryTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     // ───────────────────────────────────────────────────────────────────
     // Identity
@@ -42,7 +44,7 @@ public class BezaTheBoundingSpringFactoryTests
     [Fact]
     public void Beza_IsLegendaryElementalElk4_5_AtCost2WW()
     {
-        var card = BezaTheBoundingSpringFactory.Create(_alice);
+        var card = (Creature)_game.Game.CreateCard(_alice, "Beza, the Bounding Spring");
 
         card.Name.Should().Be("Beza, the Bounding Spring");
         card.ManaCost.Should().Be("{2}{W}{W}");
@@ -59,7 +61,7 @@ public class BezaTheBoundingSpringFactoryTests
     [Fact]
     public void Beza_HasExactlyOneEtbTriggeredAbility()
     {
-        var card = BezaTheBoundingSpringFactory.Create(_alice);
+        var card = (Creature)_game.Game.CreateCard(_alice, "Beza, the Bounding Spring");
 
         card.Abilities.OfType<TriggeredAbility>().Should().HaveCount(1,
             "Beza's four clauses are one ETB triggered ability.");
@@ -205,10 +207,9 @@ public class BezaTheBoundingSpringFactoryTests
     /// </summary>
     private void ResolveBezaEtb(out Creature card)
     {
-        card = BezaTheBoundingSpringFactory.Create(_alice);
-        _alice.Zones.Battlefield.AddCard(card);
+        card = (Creature)_game.Game.CreateCard(_alice, "Beza, the Bounding Spring");
+        _game.Place(_alice, card);
         card.SetController(_alice);
-        card.SetZone(ZoneType.Battlefield);
 
         var game = new GameContext(
             self: _alice,
@@ -216,42 +217,38 @@ public class BezaTheBoundingSpringFactoryTests
             activePlayer: _alice,
             turnNumber: 1,
             currentPhase: null,
-            stack: new Majik.Core.Stack.Stack(new EventBus()));
+            stack: _game.Services.Stack);
 
         var trigger = card.Abilities.OfType<TriggeredAbility>().Single();
         trigger.ResolveAsync(agent: null, game: game).AsTask().GetAwaiter().GetResult();
     }
 
-    private static ICard SeedInLibrary(string name, Player owner)
+    private ICard SeedInLibrary(string name, Player owner)
     {
-        var c = NamedCardFactory.Create(name, owner);
-        c.SetZone(ZoneType.Library);
-        owner.Zones.Library.AddCard(c);
+        var c = _game.Game.CreateCard(owner, name);
+        _game.Place(owner, c, ZoneType.Library);
         return c;
     }
 
-    private static ICard SeedInHand(string name, Player owner)
+    private ICard SeedInHand(string name, Player owner)
     {
-        var c = NamedCardFactory.Create(name, owner);
-        c.SetZone(ZoneType.Hand);
-        owner.Zones.Hand.AddCard(c);
+        var c = _game.Game.CreateCard(owner, name);
+        _game.Place(owner, c, ZoneType.Hand);
         return c;
     }
 
     private void SeedLandOnBattlefield(string name, Player owner)
     {
-        var c = NamedCardFactory.Create(name, owner);
+        var c = _game.Game.CreateCard(owner, name);
         c.SetController(owner);
-        c.SetZone(ZoneType.Battlefield);
-        owner.Zones.Battlefield.AddCard(c);
+        _game.Place(owner, c);
     }
 
-    private static void SeedCreatureOnBattlefield(Player owner)
+    private void SeedCreatureOnBattlefield(Player owner)
     {
         var c = new Creature("Bear", "{1}{G}", 2, 2);
         c.SetOwner(owner);
         c.SetController(owner);
-        c.SetZone(ZoneType.Battlefield);
-        owner.Zones.Battlefield.AddCard(c);
+        _game.Place(owner, c);
     }
 }

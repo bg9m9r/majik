@@ -1,0 +1,4 @@
+card	line	proved by	text
+The Stone Brain	hash	ca48b5b5b45a87ac	
+The Stone Brain	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2} Legendary Artifact
+The Stone Brain	1	EldraziTronSideboardArtifactsInAGameTests.TheStoneBrain_NamesACard_ExilesUpToFourFromGraveyardHandAndLibrary_AndTheyDrawForEachFromHand	{2}, {T}, Exile The Stone Brain: Choose a card name. Search target opponent's graveyard, hand, and library for up to four cards with that name and exile them. That player shuffles, then draws a card for each card exiled from their hand this way. Activate only as a sorcery.

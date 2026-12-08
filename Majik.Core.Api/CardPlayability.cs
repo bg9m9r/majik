@@ -34,7 +34,7 @@ public static class CardPlayability
     public static Verdict Of(ICard card)
     {
         ArgumentNullException.ThrowIfNull(card);
-        if (CardImplementation.RefusalOf(card) is { } refusal) return new(false, refusal.Reason, refusal.Summary);
+        if (CardImplementation.RefusalBeforeProof(card) is { } refusal) return new(false, refusal.Reason, refusal.Summary);
         // CR 709.3 — a split card is cast as one of its halves (or both,
         // fused): it is not playable when no half has rules (issue 3640).
         if (SplitCards.For(card) is { } split
@@ -53,6 +53,9 @@ public static class CardPlayability
         {
             return new(false, SpellSupport.NotSupportedMessage(card), CardRefusal.SpellNotSupported);
         }
+        // #4884 — the last rule: a card with a definition is refused until
+        // every printed line is proved in a real game.
+        if (CardImplementation.NotProvedInItsGame(card)?.Refusal is { } notProved) return new(false, notProved.Reason, notProved.Summary);
         return new(true, null);
     }
 
@@ -107,7 +110,8 @@ public static class CardPlayability
         // for each shell in its library, in deck order (GameBuilder.AddDeck).
         using var facade = GameFacade.Create(new GameSetup(
             [new SeatSetup("deck check", asked.Select(a => a.Shell).ToList()), new SeatSetup("opponent", Array.Empty<ICard>())],
-            repo, new GameOptions()));
+            // A player's game: a card that is not proved is refused (#4884).
+            repo, new GameOptions { UnprovedCardsArePlayable = false }));
         var built = facade.Seats[0].Zones.GetZone(ZoneType.Library).GetCards().ToList();
         if (built.Count != asked.Count)
             throw new InvalidOperationException($"The deck check built {built.Count} cards for {asked.Count} names.");

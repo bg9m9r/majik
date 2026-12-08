@@ -5,6 +5,7 @@ using Majik.Core.Players;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Costs;
 
@@ -18,8 +19,9 @@ namespace Majik.Core.Tests.Costs;
 /// </summary>
 public class EscapeAlternativeCostTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     // ── Construction ─────────────────────────────────────────────────────────
 
@@ -57,8 +59,7 @@ public class EscapeAlternativeCostTests
     {
         var phlage = new Creature("Phlage, Titan of Fire's Fury", "{2}{R}{W}", 4, 4);
         phlage.SetOwner(_alice);
-        phlage.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(phlage);
+        _game.Place(_alice, phlage, ZoneType.Hand);
 
         // Stock graveyard with enough cards so the only failure is the zone.
         NewInGraveyard(_alice, new Instant("Filler 1", "{1}"));
@@ -179,11 +180,10 @@ public class EscapeAlternativeCostTests
 
     // ── Helpers ──────────────────────────────────────────────────────────────
 
-    private static T NewInGraveyard<T>(Player owner, T card) where T : Card
+    private T NewInGraveyard<T>(Player owner, T card) where T : Card
     {
         card.SetOwner(owner);
-        card.SetZone(ZoneType.Graveyard);
-        owner.Zones.Graveyard.AddCard(card);
+        _game.Place(owner, card, ZoneType.Graveyard);
         return card;
     }
 }
