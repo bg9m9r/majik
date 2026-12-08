@@ -111,6 +111,19 @@ public class ActionValidator
             : CheckCastRestrictionGates(card, player, (alternative as IAlternativeCostWithX)?.X ?? 0);
     }
 
+    /// <summary>CR 117.1a / 601.3 — why a player with priority can't cast
+    /// <paramref name="card"/> at this time, or null.</summary>
+    internal static string? WhyCantCastNow(
+        ICard card, Player caster, bool sorcerySpeedAvailable, StateMachine.StepStateType step) =>
+        CheckCastTimingGates(new CastSpellAction(
+            card, caster, sorcerySpeedAvailable, fromZone: null, targets: null, targetSpec: null, currentStep: step))
+            ?.ErrorMessage;
+
+    /// <summary>CR 601.2a / 117.6 / 601.3 — why <paramref name="card"/> can't
+    /// be cast from <paramref name="zone"/>, or null.</summary>
+    internal static string? WhyCantCastFrom(ICard card, Player caster, ZoneType zone) =>
+        CheckCastZoneGates(new CastSpellAction(card, caster, sorcerySpeedAvailable: true, zone))?.ErrorMessage;
+
     /// <summary>CR 117.1 / 302.1 / 117.1a — timing-axis cast gates: sorcery-
     /// speed restriction (intrinsic non-instant) AND external sorcery-speed
     /// restriction (Teferi, Time Raveler). Returns the first failure or

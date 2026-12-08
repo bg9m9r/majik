@@ -174,6 +174,10 @@ Several players choosing the same thing ("each player sacrifices", "each opponen
 
 `Majik.Core/Game/Activating/ActivationPipeline.cs` is the one way an activated or loyalty ability is activated: stage 602.2a, then 601.2b to 601.2i (CR 602.2b), on the same pipeline, journal and payment stages as casting (`Majik.Core/Game/Proposals/`). The total is locked in at 601.2f, the cost choices and the payment are asked in 601.2g, and costs are paid only in 601.2h; a loyalty cost is one of them. A refusal reverses the journal and publishes `ActivationReversedEvent`, and `PriorityLoop` treats it as it treats a refused cast. An accepted action is dispatched in one place, `PriorityLoop` with the dispatchers `TurnDriver` gives it; the facade has none of its own. A mana ability is not proposed and does not use the stack (CR 605.3). `ActivationPipelineGuardTests` fails on a second path.
 
+### The offer is the dry run of the stages (CR 117.1; #4604)
+
+Every cast and activation stage has a `DryRun`: whether the step has a legal answer now, asking nobody and leaving the game as it was. `OfferDryRun` runs them in order, and what it refuses is not offered (`PriorityLegalActions`, which a person's client and the bots both read). A rule that can refuse a live step goes in that stage and is asked by both, never in the offer code (`OfferJudgesNothingGuardTests`). A cast an effect offers while it resolves (cascade, suspend) asks `GameContext.WhyNotCastWithoutPayingManaCost` before asking the player. An offered action that is then refused is a bug (`OfferedIsExecutableInvariant`).
+
 ### Cancelling a cast or activation (CR 601.2, 602.2b, 732.1)
 
 `CancelCastCommand` (the one command, for casts and activations) backs out and rewinds: nothing is paid or tapped, nothing goes on the stack, no "cast"/"activated" event, and `PriorityLoop` asks the same player again. `RemoteAgent` lists it only at prompts that come before costs are paid:

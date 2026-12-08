@@ -553,6 +553,8 @@ public sealed class LinesBesideArmyTokenAndExertInAGameTests
     {
         using var game = Game();
         var bears = game.Place(game.Bob, "Grizzly Bears", ZoneType.Hand);
+        // CR 302.1 — Bob casts his creature on his own turn.
+        game.SetTurn(game.Bob);
         game.AddMana(game.Bob, pays ? "1G2" : "1G");
         (await game.CastAsync(game.Bob, bears)).Should().BeTrue();
         var target = game.Services.Stack.GetAll().Single();

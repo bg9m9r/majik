@@ -989,6 +989,11 @@ public sealed class TurnDriver
             {
                 RefusesUnimplementedCards = true,
             };
+            var free = new Majik.Core.Costs.CastFromExileAlternativeCost(
+                $"Cast {card.Name} from suspend", Majik.Core.ValueObjects.ManaCost.Zero, isSuspendCast: true);
+            // CR 702.62a — it cannot be cast now (no legal target, an unpayable
+            // cost increase): it stays exiled, and the player is not asked.
+            if (WhyNotCastFree(activePlayer, card, def, free, ctx) is not null) continue;
             // CR 702.62a — "you MAY cast it without paying its mana cost. If
             // you don't, it remains exiled."
             var cast = await agent.ChooseAsync(ctx, new Majik.Core.Players.Agents.ChoiceRequest(
@@ -1001,8 +1006,7 @@ public sealed class TurnDriver
             {
                 await castFlow.CastAsync(
                     activePlayer, card, def, agent, ctx, ct,
-                    alternativeCost: new Majik.Core.Costs.CastFromExileAlternativeCost(
-                        $"Cast {card.Name} from suspend", Majik.Core.ValueObjects.ManaCost.Zero, isSuspendCast: true),
+                    alternativeCost: free,
                     payment: Majik.Core.Game.CastPayment.InFlow(
                         new Majik.Core.Payments.PaymentContext(activePlayer, _continuousEffects, _eventBus)));
 
@@ -1018,12 +1022,31 @@ public sealed class TurnDriver
             }
             catch (InvalidOperationException ex)
             {
-                // CR 702.62a — it cannot be cast now (no legal targets); it
-                // stays exiled. The player is told why.
+                // CR 732.1 — the cast was reversed; it stays exiled.
                 agent.NotifyActionReversed(ex.Message);
             }
         }
     }
+
+    // CR 702.62a / 702.85a — why a cast an effect offers, from exile for no
+    // mana, would be refused: the dry run of the stages it would run.
+    private string? WhyNotCastFree(
+        Player caster, Majik.Core.Cards.ICard card, Majik.Core.Game.SpellDefinition definition,
+        Majik.Core.Costs.CastFromExileAlternativeCost free, GameContext ctx) =>
+        Majik.Core.Game.Casting.CastPipeline.DryRun(
+            new Majik.Core.Game.Casting.CastProposal
+            {
+                Caster = caster,
+                Card = card,
+                Definition = definition,
+                Alternative = free,
+                Offered = Array.Empty<Majik.Core.Costs.IAdditionalCost>(),
+            },
+            new Majik.Core.Game.Casting.CastDryContext(
+                ctx,
+                new Majik.Core.Payments.ManaAvailability(
+                    new Majik.Core.Payments.PaymentContext(caster, _continuousEffects, _eventBus)),
+                null));
 
     private async Task PriorityRound(Player activePlayer, CancellationToken ct) =>
         await CreatePriorityLoop(ct).RunUntilRoundEndsAsync(activePlayer, ct);
@@ -1085,7 +1108,14 @@ public sealed class TurnDriver
         async Task<bool> SuspendFromHandAsync(
             Player actor, ICard card, Majik.Core.Costs.SuspendAlternativeCost suspend, GameContext ctx)
         {
-            if (card is not Majik.Core.Cards.Card concrete || !suspend.CanCastFor(card, actor)) return false;
+            if (card is not Majik.Core.Cards.Card concrete) return false;
+            // The same judge as the offer's (CR 702.62a).
+            if (Majik.Core.Game.Casting.SuspendFromHand.WhyNot(card, actor, suspend, ctx,
+                    new Majik.Core.Payments.ManaAvailability(PaysFrom(actor))) is { } cannot)
+            {
+                _agents[actor].NotifyActionReversed(cannot);
+                return false;
+            }
             var cost = suspend.AlternativeManaCost;
             if (cost.TotalValue > 0)
             {
@@ -1219,12 +1249,9 @@ public sealed class TurnDriver
             // for permanents (StackResolver puts them on the battlefield);
             // for instants/sorceries with no binder match, casting would
             // waste the card, so we skip and rotate.
-            var resolved = def ?? _spellDefResolver?.Invoke(castCard, actor, _stack);
-            var isPermanent = CurrentTypes.HasType(castCard, Majik.Core.Cards.Types.CardType.Creature)
-                || CurrentTypes.HasType(castCard, Majik.Core.Cards.Types.CardType.Artifact)
-                || CurrentTypes.HasType(castCard, Majik.Core.Cards.Types.CardType.Enchantment)
-                || CurrentTypes.HasType(castCard, Majik.Core.Cards.Types.CardType.Planeswalker);
-            if (resolved == null && !isPermanent)
+            var resolved = Majik.Core.Game.Casting.CastDefinitions.OrPermanent(
+                castCard, def ?? _spellDefResolver?.Invoke(castCard, actor, _stack));
+            if (resolved == null)
             {
                 // CR 608.2 — with no definition the spell would do nothing.
                 // Offers and remote casts already exclude such a card
@@ -1234,8 +1261,7 @@ public sealed class TurnDriver
                 if (_spellDefResolver != null) ReportUnsupportedSpellOnce(castCard);
                 return false; // not committed: no definition, card stays in hand
             }
-            def = resolved
-                ?? Majik.Core.Game.SpellDefinition.Vanilla(_ => Array.Empty<Majik.Core.Abilities.IEffect>());
+            def = resolved;
 
             // CR 601.3 — a cast an effect forbids is refused before any choice
             // or mana prompt; suspend needs a castable card too (CR 702.62a).
@@ -1290,34 +1316,17 @@ public sealed class TurnDriver
         async Task<bool> CastWithoutPayingManaCost(
             Player actor, ICard card, GameContext ctx, CancellationToken ct)
         {
-            // #4156 — the effect skips a card the engine does not implement:
-            // it is not cast, and stays where the effect left it.
-            if (ctx.RefusesUnimplementedCards
-                && !Majik.Core.CardData.CardImplementation.IsFacePlayable(card, backFace: false, out _))
+            if (FreeCastOf(actor, card, ctx) is not { } definition
+                || WhyNotCastFree(actor, card, definition, Free(), ctx) is not null)
             {
                 return false;
             }
-            var resolved = _spellDefResolver?.Invoke(card, actor, _stack);
-            var isPermanent = CurrentTypes.HasType(card, Majik.Core.Cards.Types.CardType.Creature)
-                || CurrentTypes.HasType(card, Majik.Core.Cards.Types.CardType.Artifact)
-                || CurrentTypes.HasType(card, Majik.Core.Cards.Types.CardType.Enchantment)
-                || CurrentTypes.HasType(card, Majik.Core.Cards.Types.CardType.Planeswalker);
-            if (resolved == null && !isPermanent)
-            {
-                // CR 608.2 — no definition: the spell would do nothing.
-                if (_spellDefResolver != null) ReportUnsupportedSpellOnce(card);
-                return false;
-            }
-            var definition = resolved
-                ?? Majik.Core.Game.SpellDefinition.Vanilla(_ => Array.Empty<Majik.Core.Abilities.IEffect>());
 
             try
             {
                 await castFlow.CastAsync(
                     actor, card, definition, _agents[actor], ctx, ct,
-                    alternativeCost: new Majik.Core.Costs.CastFromExileAlternativeCost(
-                        "Cast without paying its mana cost",
-                        Majik.Core.ValueObjects.ManaCost.Parse(string.Empty)),
+                    alternativeCost: Free(),
                     // CR 601.2f-h — a cost increase on the free cast is paid
                     // in the flow: as the engine proposes, or as the player
                     // says when only a source the engine does not propose can
@@ -1336,6 +1345,31 @@ public sealed class TurnDriver
                 return false;
             }
         }
+
+        static Majik.Core.Costs.CastFromExileAlternativeCost Free() =>
+            new("Cast without paying its mana cost", Majik.Core.ValueObjects.ManaCost.Parse(string.Empty));
+
+        // The spell an effect would cast, or null when there is none to cast.
+        Majik.Core.Game.SpellDefinition? FreeCastOf(Player actor, ICard card, GameContext ctx)
+        {
+            // #4156 — the effect skips a card the engine does not implement:
+            // it is not cast, and stays where the effect left it.
+            if (ctx.RefusesUnimplementedCards
+                && !Majik.Core.CardData.CardImplementation.IsFacePlayable(card, backFace: false, out _))
+            {
+                return null;
+            }
+            var definition = Majik.Core.Game.Casting.CastDefinitions.OrPermanent(
+                card, _spellDefResolver?.Invoke(card, actor, _stack));
+            // CR 608.2 — no definition: the spell would do nothing.
+            if (definition == null && _spellDefResolver != null) ReportUnsupportedSpellOnce(card);
+            return definition;
+        }
+
+        string? WhyNotCastWithoutPaying(Player actor, ICard card, GameContext ctx) =>
+            FreeCastOf(actor, card, ctx) is { } definition
+                ? WhyNotCastFree(actor, card, definition, Free(), ctx)
+                : $"Cannot cast {card.Name}: the engine has no spell for it.";
 
         // CR 602.2 — every activated and loyalty ability is activated by the
         // one pipeline (ActivationPipeline). False: it was refused and reversed.
@@ -1438,7 +1472,8 @@ public sealed class TurnDriver
             spellDefinitions: _spellDefResolver == null ? null : SpellDefinitionFor,
             // LoopSafetyNet trips are published here; GameFacade reports them.
             eventBus: _eventBus,
-            castWithoutPayingManaCost: CastWithoutPayingManaCost);
+            castWithoutPayingManaCost: CastWithoutPayingManaCost,
+            whyNotCastWithoutPayingManaCost: WhyNotCastWithoutPaying);
 
         return loop;
     }

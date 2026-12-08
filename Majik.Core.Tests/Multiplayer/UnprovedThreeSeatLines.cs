@@ -37,7 +37,6 @@ public static class UnprovedThreeSeatLines
         ["Narset, Parter of Veils|1"] = 4789,
         ["Netherborn Phalanx|1"] = 5069,
         ["Resolute Survivors|2"] = 5066,
-        ["Teferi, Time Raveler|1"] = 4422,
     };
 
     public static readonly IReadOnlyDictionary<string, int> TargetOpponent = new Dictionary<string, int>(StringComparer.Ordinal)

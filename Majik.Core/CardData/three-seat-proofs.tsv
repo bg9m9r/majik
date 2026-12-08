@@ -287,7 +287,7 @@ Tasigur, the Golden Fang	2	an opponent	ThreeSeatOpponentTests.Tasigur_YouChooseW
 Taurean Mauler	2	an opponent	ThreeSeatAnOpponentTests.TaureanMauler_GrowsWhenEitherOpponentCasts	Whenever an opponent casts a spell, you may put a +1/+1 counter on this creature.
 Tectonic Edge	2	an opponent	ThreeSeatAnOpponentTests.TectonicEdge_ActivatesWhenTheThirdSeatAloneHasFourLands	{1}, {T}, Sacrifice this land: Destroy target nonbasic land. Activate only if an opponent controls four or more lands.
 Teferi, Hero of Dominaria	3	an opponent	ThreeSeatAnOpponentTests.TeferisEmblem_ExilesAPermanentOfEitherOpponent	−8: You get an emblem with "Whenever you draw a card, exile target permanent an opponent controls."
-Teferi, Time Raveler	1	each opponent	-	Each opponent can cast spells only any time they could cast a sorcery.
+Teferi, Time Raveler	1	each opponent	ThreeSeatEachOpponentTests.Teferi_EachOpponentCastsOnlyAtSorcerySpeed	Each opponent can cast spells only any time they could cast a sorcery.
 Terisian Mindbreaker	1	defending player	-	Whenever this creature attacks, defending player mills half their library, rounded up.
 Terror Ballista	2	an opponent	-	Whenever this creature attacks, you may sacrifice another creature. When you do, destroy target creature an opponent controls.
 Thalia, Heretic Cathar	2	an opponent	ThreeSeatAnOpponentControlsTests.NonbasicLandsOfBothOpponents_EnterTapped, ThreeSeatAnOpponentControlsTests.Thalia_CreaturesOfBothOpponents_EnterTapped	Creatures and nonbasic lands your opponents control enter tapped.

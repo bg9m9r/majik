@@ -60,6 +60,24 @@ public static class EngineDiagnostics
     public static System.Diagnostics.StackTrace Origin(Exception ex) =>
         ex.Data[OriginKey] as System.Diagnostics.StackTrace ?? new System.Diagnostics.StackTrace(ex, false);
 
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<object, HashSet<string>> ReportedOnce = new();
+
+    /// <summary>
+    /// <see cref="Report"/>, at most once per <paramref name="scope"/> object
+    /// (a card or ability instance, a player, an agent: all per game) and
+    /// <paramref name="key"/>, so a faulting card does not report at every
+    /// priority window.
+    /// </summary>
+    internal static void ReportOnce(object scope, string key, Exception ex, string context)
+    {
+        var seen = ReportedOnce.GetValue(scope, _ => new HashSet<string>(StringComparer.Ordinal));
+        lock (seen)
+        {
+            if (!seen.Add(key + "|" + ex.GetType().FullName)) return;
+        }
+        Report(ex, context);
+    }
+
     public static void Report(Exception ex, string context)
     {
         ArgumentNullException.ThrowIfNull(ex);

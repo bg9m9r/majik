@@ -36,7 +36,7 @@ internal abstract class Activatable
 
     /// <summary>CR 602.5 — why <paramref name="activator"/> may not begin to
     /// activate it now; null when they may.</summary>
-    public abstract string? WhyNot(Player activator, GameContext game);
+    public abstract ActivationRefusal? WhyNot(Player activator, GameContext game);
 
     /// <summary>The announced choices are also kept where the ability's effects
     /// read them; the journal puts back what was there (CR 732.1).</summary>
@@ -74,17 +74,20 @@ internal abstract class Activatable
 
         public override DamageDivisionSpec? DamageDivision => _concrete?.DamageDivision;
 
-        public override string? WhyNot(Player activator, GameContext game)
+        public override ActivationRefusal? WhyNot(Player activator, GameContext game)
         {
             // An effect that says it can't be activated (Pithing Needle, a
             // land under Blood Moon).
             if (ActivatedAbilityRestrictions.IsActivatedAbilityRestricted(ability))
-                return $"Cannot activate {SourceName}: an effect says it can't be activated (CR 602.5c).";
+                return new("Its abilities can't be activated",
+                    $"Cannot activate {SourceName}: an effect says it can't be activated (CR 602.5c).");
             // CR 113.6 / 602.5d — the zone it works from, "activate only if",
-            // "activate only as a sorcery": the offer's own rule.
-            return ActivationLegality.Check(ability, activator, game) is { IsValid: false } illegal
-                ? $"Cannot activate {SourceName}: {illegal.ErrorMessage}."
-                : null;
+            // "activate only as a sorcery".
+            if (ActivationLegality.Check(ability, activator, game) is not { IsValid: false } illegal) return null;
+            var brief = !ability.CanActivateNow() || _concrete?.CanActivateNow(game) == false ? "Its condition isn't met"
+                : ability.IsSorcerySpeed && !ActivationLegality.SorceryWindow(game, activator) ? "Only as a sorcery"
+                : "Can't activate now";
+            return new(brief, $"Cannot activate {SourceName}: {illegal.ErrorMessage}.");
         }
 
         public override void KeepChoices(ProposalJournal journal)
@@ -157,15 +160,26 @@ internal abstract class Activatable
 
         public override DamageDivisionSpec? DamageDivision => ability.DamageDivision;
 
-        public override string? WhyNot(Player activator, GameContext game)
+        public override ActivationRefusal? WhyNot(Player activator, GameContext game)
         {
-            if (!ability.CanActivate())
-                return $"Cannot activate {SourceName}'s loyalty ability: one a turn, with loyalty enough to pay it, and no effect that forbids it (CR 606.3, 606.6).";
-            return ability.Source.Zone == Zones.ZoneType.Battlefield
-                && ReferenceEquals(ability.Source.Controller, activator)
-                && ActivationLegality.SorceryWindow(game, activator)
-                    ? null
-                    : $"Cannot activate {SourceName}'s loyalty ability: only your own permanent's, in your main phase with the stack empty (CR 606.3).";
+            var window = ActivationLegality.SorceryWindow(game, activator);
+            var may = ability.CanActivate();
+            if (may && window && ability.Source.Zone == Zones.ZoneType.Battlefield
+                && ReferenceEquals(ability.Source.Controller, activator)) return null;
+
+            var message = may
+                ? $"Cannot activate {SourceName}'s loyalty ability: only your own permanent's, in your main phase with the stack empty (CR 606.3)."
+                : $"Cannot activate {SourceName}'s loyalty ability: one a turn, with loyalty enough to pay it, and no effect that forbids it (CR 606.3, 606.6).";
+            // On another player's turn the timing is the reason: the
+            // once-a-turn mark is cleared at its controller's turn (CR 606.3).
+            var brief = !window && !ReferenceEquals(game.ActivePlayer, activator) ? "Only as a sorcery"
+                : ActivatedAbilityRestrictions.IsLoyaltyAbilityRestricted(ability) ? "Its abilities can't be activated"
+                : ability.Source.LoyaltyAbilityActivatedThisTurn ? "Loyalty ability already used this turn"
+                : !window ? "Only as a sorcery"
+                // CR 606.6 — a negative cost can't be paid with too little loyalty.
+                : !may ? "Not enough loyalty"
+                : "Can't activate now";
+            return new(brief, message);
         }
 
         public override ActivatedAbility ToStackObject(ActivationProposal proposal)

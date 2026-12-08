@@ -9,7 +9,16 @@ using Majik.Core.Targeting;
 namespace Majik.Core.Game.Activating;
 
 /// <summary>One lettered step of CR 602.2.</summary>
-internal interface IActivationStage : IStage<ActivationProposal, ActivationStageContext>;
+internal interface IActivationStage
+    : IStage<ActivationProposal, ActivationStageContext>, IDryStage<ActivationProposal, ActivationDryContext>;
+
+/// <summary>What an activation's dry run reads: the game as the player with
+/// priority sees it, and the mana they could make.</summary>
+internal sealed record ActivationDryContext(GameContext Game, ManaAvailability Mana);
+
+/// <summary>Why an ability can't be activated now: the engine's sentence, and
+/// the few words the offer shows (Majik-Gaming-LLC/majik.client#114).</summary>
+internal sealed record ActivationRefusal(string Brief, string Message);
 
 /// <summary>
 /// CR 602.2a — the player announces the activation. Whether they may begin to
@@ -22,31 +31,45 @@ internal sealed class ProposeTheAbility : IActivationStage
 
     public Task<ActivationProposal> RunAsync(ActivationProposal proposal, ActivationStageContext context, CancellationToken ct)
     {
+        if (WhyNotBegin(proposal, context.Game, new ManaAvailability(proposal.Payer)) is { } refused)
+            throw new InvalidOperationException(refused.Message);
+
+        proposal.What.KeepChoices(context.Journal);
+        return Task.FromResult(Begun(proposal));
+    }
+
+    public DryStep<ActivationProposal> DryRun(ActivationProposal proposal, ActivationDryContext context) =>
+        WhyNotBegin(proposal, context.Game, context.Mana) is { } refused
+            ? new DryStep<ActivationProposal>(proposal, refused.Brief)
+            : Begun(proposal);
+
+    private static ActivationProposal Begun(ActivationProposal proposal) => proposal with
+    {
+        SourceObject = (proposal.What.Source as Card)?.Ref,
+        Costs = proposal.What.Costs,
+    };
+
+    private static ActivationRefusal? WhyNotBegin(ActivationProposal proposal, GameContext game, ManaAvailability mana)
+    {
         var (what, activator) = (proposal.What, proposal.Activator);
-        if (what.WhyNot(activator, context.Game) is { } why) throw new InvalidOperationException(why);
+        if (what.WhyNot(activator, game) is { } why) return why;
 
         // The mana may come from the pool or untapped sources, one auto-pay
         // does not use among them, read under the ability's spend context
         // (CR 106.6).
         var source = what.Source as ICard;
         var total = TotalCost.Of(what.Costs, activator, ManaSpendContext.ForAbilityCost(source));
-        if (!Majik.Core.Payments.Payment.IsPayable(total, proposal.Payer with
-            {
-                Exclude = TotalCost.SourceSpentBy(what.Costs, source),
-            }))
-        {
-            throw new InvalidOperationException($"Cannot activate {what.SourceName}: " +
-                (total.ManaToPay.TotalValue == 0
-                    ? "its cost cannot be paid now (CR 602.2b)."
-                    : $"its cost {total.ManaToPay.ToBraceString()} cannot be paid with the mana available (CR 602.2b, 107.4e)."));
-        }
+        var paying = proposal.Payer with { Exclude = TotalCost.SourceSpentBy(what.Costs, source) };
+        if (Majik.Core.Payments.Payment.IsPayable(total, paying, mana, source)) return null;
 
-        what.KeepChoices(context.Journal);
-        return Task.FromResult(proposal with
-        {
-            SourceObject = (what.Source as Card)?.Ref,
-            Costs = what.Costs,
-        });
+        // CR 302.6 — a {T} cost: the source is tapped, or a creature with summoning sickness.
+        var brief = what.Costs.Any(c => c is AdditionalCost { CostType: AdditionalCostType.Tap } tap && !tap.CanPay(activator))
+            ? source is Permanent { IsTapped: true } ? "Tapped" : "Summoning sick"
+            : total.Parts.All(part => part.CanPay(activator)) ? "Not enough mana" : "Can't pay the cost";
+        return new(brief, $"Cannot activate {what.SourceName}: " +
+            (total.ManaToPay.TotalValue == 0
+                ? "its cost cannot be paid now (CR 602.2b)."
+                : $"its cost {total.ManaToPay.ToBraceString()} cannot be paid with the mana available (CR 602.2b, 107.4e)."));
     }
 }
 
@@ -63,6 +86,9 @@ internal sealed class AnnounceActivationChoices : IActivationStage
         proposal.What.Announced(x);
         return proposal with { Costs = VariableXCostExpansion.Expand(proposal.Costs, x) };
     }
+
+    /// <summary>The dry run: X may be 0, which 602.2a's check priced.</summary>
+    public DryStep<ActivationProposal> DryRun(ActivationProposal proposal, ActivationDryContext context) => proposal;
 }
 
 /// <summary>CR 601.2c — the targets, through the pipeline a spell's go through:
@@ -80,6 +106,11 @@ internal sealed class ChooseActivationTargets : IActivationStage
         proposal.What.Chose(chosen);
         return proposal with { Targets = chosen };
     }
+
+    public DryStep<ActivationProposal> DryRun(ActivationProposal proposal, ActivationDryContext context) =>
+        TargetFeasibility.HasLegalTargets(proposal.What.TargetRequests, context.Game, proposal.What.Source)
+            ? proposal
+            : new DryStep<ActivationProposal>(proposal, "No legal targets");
 }
 
 /// <summary>CR 601.2d — the division of damage among the targets.</summary>
@@ -97,6 +128,9 @@ internal sealed class DivideActivationAmongTargets : IActivationStage
         if (division is not null) proposal.What.Divided(division);
         return proposal with { Division = division };
     }
+
+    /// <summary>The dry run: any targets can be given a share.</summary>
+    public DryStep<ActivationProposal> DryRun(ActivationProposal proposal, ActivationDryContext context) => proposal;
 }
 
 /// <summary>CR 601.2e — the game checks that the proposed ability can legally
@@ -107,8 +141,12 @@ internal sealed class CheckActivationLegality : IActivationStage
 
     public Task<ActivationProposal> RunAsync(ActivationProposal proposal, ActivationStageContext context, CancellationToken ct) =>
         proposal.What.WhyNot(proposal.Activator, context.Game) is { } why
-            ? throw new InvalidOperationException(why)
+            ? throw new InvalidOperationException(why.Message)
             : Task.FromResult(proposal);
+
+    /// <summary>The dry run: nothing has been chosen that changes what 602.2a
+    /// asked.</summary>
+    public DryStep<ActivationProposal> DryRun(ActivationProposal proposal, ActivationDryContext context) => proposal;
 }
 
 /// <summary>CR 601.2f — the total cost, locked in: the one type a spell's total
@@ -125,6 +163,9 @@ internal sealed class DetermineActivationCost : IActivationStage
             ToPay = TotalCost.Of(proposal.Costs, proposal.Activator, ManaSpendContext.ForAbilityCost(source), "this ability"),
         });
     }
+
+    /// <summary>The dry run: 602.2a priced the same total.</summary>
+    public DryStep<ActivationProposal> DryRun(ActivationProposal proposal, ActivationDryContext context) => proposal;
 }
 
 /// <summary>
@@ -136,6 +177,9 @@ internal sealed class ActivationManaAbilities : ManaAbilitiesStage<ActivationPro
 {
     protected override ActivationProposal Activated(ActivationProposal proposal, ProducedMana mana) =>
         proposal with { Mana = mana };
+
+    /// <summary>The dry run: 602.2a showed the mana can be made.</summary>
+    public DryStep<ActivationProposal> DryRun(ActivationProposal proposal, ActivationDryContext context) => proposal;
 
     protected override async Task<PaymentChoice<ActivationProposal>> ChooseHowToPayAsync(
         ActivationProposal proposal, ActivationStageContext context, CancellationToken ct)

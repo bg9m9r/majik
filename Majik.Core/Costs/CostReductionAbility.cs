@@ -72,6 +72,10 @@ public class CostReductionAbility : IAbility
     /// CR 702.41), or null. <see cref="Abilities.KeywordEnforcement"/> reads it.</summary>
     public string? KeywordName { get; init; }
 
+    /// <summary>CR 601.2f — the reduction depends on the spell's chosen
+    /// targets, so its total is priced per target.</summary>
+    public bool ReadsTargets { get; init; }
+
     public CostReductionAbility(int perInstance, Func<ICard, bool> predicate, string description)
     {
         if (perInstance <= 0) throw new ArgumentOutOfRangeException(nameof(perInstance));

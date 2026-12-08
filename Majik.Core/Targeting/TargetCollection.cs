@@ -102,7 +102,8 @@ public static class TargetCollection
         List<int>? legalCounts = null,
         int requirementOffset = 0,
         int? requirementTotal = null,
-        Majik.Core.Players.Player? thatPlayer = null)
+        Majik.Core.Players.Player? thatPlayer = null,
+        Func<object, bool>? payable = null)
     {
         var collected = new List<IReadOnlyList<object>>(requests?.Count ?? 0);
         if (requests == null || requests.Count == 0)
@@ -167,6 +168,11 @@ public static class TargetCollection
             // choice of its own: offer only the picks it can be completed
             // for, so no seat proposes a player who controls no such creature.
             live = OnlyCompletable(live, requests, collected.Count, ctx, chooser ?? ctx.Self, card ?? labelSource);
+
+            // CR 601.2f-h — a total that depends on the first target: only the
+            // targets whose total can be paid, while there is one.
+            if (payable is not null && collected.Count == 0 && live.Where(payable).ToList() is { Count: > 0 } affordable)
+                live = affordable;
 
             // CR 601.2c / 602.2b — an agent that can only pick from the offered
             // pool can't answer a required request whose pool is too small: the

@@ -73,6 +73,7 @@ public sealed class PriorityLoop
     private readonly Func<ValueTask<bool>>? _checkStateBasedActions;
     private readonly Func<Majik.Core.Cards.ICard, Player, SpellDefinition?>? _spellDefinitions;
     private readonly Func<Player, Majik.Core.Cards.ICard, GameContext, CancellationToken, Task<bool>>? _castWithoutPayingManaCost;
+    private readonly Func<Player, Majik.Core.Cards.ICard, GameContext, string?>? _whyNotCastWithoutPayingManaCost;
     // Where a LoopSafetyNet trip is published. Null in harnesses without a bus.
     private readonly Majik.Core.Events.IEventBus? _eventBus;
     private Player? _activePlayer;
@@ -98,10 +99,12 @@ public sealed class PriorityLoop
         Func<ValueTask<bool>>? checkStateBasedActions = null,
         Majik.Core.Events.IEventBus? eventBus = null,
         Func<Majik.Core.Cards.ICard, Player, SpellDefinition?>? spellDefinitions = null,
-        Func<Player, Majik.Core.Cards.ICard, GameContext, CancellationToken, Task<bool>>? castWithoutPayingManaCost = null)
+        Func<Player, Majik.Core.Cards.ICard, GameContext, CancellationToken, Task<bool>>? castWithoutPayingManaCost = null,
+        Func<Player, Majik.Core.Cards.ICard, GameContext, string?>? whyNotCastWithoutPayingManaCost = null)
     {
         _eventBus = eventBus;
         _castWithoutPayingManaCost = castWithoutPayingManaCost;
+        _whyNotCastWithoutPayingManaCost = whyNotCastWithoutPayingManaCost;
         _castDispatcher = castDispatcher;
         _asyncTriggerDrain = asyncTriggerDrain;
         _checkStateBasedActions = checkStateBasedActions;
@@ -690,6 +693,9 @@ public sealed class PriorityLoop
             // player's own context.
             CastWithoutPayingManaCost = _castWithoutPayingManaCost is { } cast
                 ? (player, card, ct) => cast(player, card, MakeContext(player, activePlayer), ct)
+                : null,
+            WhyNotCastWithoutPayingManaCost = _whyNotCastWithoutPayingManaCost is { } why
+                ? (player, card) => why(player, card, MakeContext(player, activePlayer))
                 : null,
             // #4156 — a card the engine does not implement is not cast.
             RefusesUnimplementedCards = true,

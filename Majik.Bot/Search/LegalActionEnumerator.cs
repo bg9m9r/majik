@@ -30,23 +30,6 @@ internal static class LegalActionEnumerator
     /// INCLUDING Pass. Pure enumeration — no scoring. Single source of truth
     /// shared by PriorityPolicy (which scores these) and the bot search.
     /// </summary>
-    /// <summary>
-    /// CR 601.2c — a spell can be cast only if its required targets exist (for
-    /// a modal spell: enough modes have them). Uses the engine's own
-    /// definition and feasibility check, the one the live legal-actions list
-    /// uses, so the bot stops proposing casts the engine can only rewind.
-    /// With no definition resolver (a bare test context) every spell passes.
-    /// An instant or sorcery the dispatcher has no definition for is not
-    /// proposed (CR 608.2: casting it would do nothing).
-    /// </summary>
-    private static bool TargetsExist(ICard card, Player self, GameContext ctx)
-    {
-        if (Majik.Core.Game.SpellSupport.CannotBeCast(card, self, ctx.SpellDefinitions)) return false;
-        return ctx.SpellDefinitions?.Invoke(card, self) is not { } definition
-            || (Majik.Core.Targeting.TargetFeasibility.HasLegalTargets(definition, ctx, card)
-                && Majik.Core.Players.Agents.TargetPoolDefaults.HasOpposingStackTarget(definition, ctx));
-    }
-
     public static IReadOnlyList<PriorityAction> ForPriority(GameContext ctx, Player self)
     {
         // #3673 — the bot chooses among the actions the ENGINE offers: the
@@ -169,53 +152,6 @@ internal static class LegalActionEnumerator
             .Select(p => p.ActiveEffects).FirstOrDefault(e => e != null);
 
     // ── Helpers (same semantics as PriorityPolicy's private equivalents) ────────
-
-    /// <summary>
-    /// Affordability check for an activated ability — symmetric with spell
-    /// casting (CR 602.2 / 116.2a).
-    ///
-    /// <para>
-    /// The mana portion of the cost is checked against
-    /// <paramref name="manaAvailable"/> (= <see cref="UntappedManaSources"/>),
-    /// which includes both floating mana and untapped tappable sources.  This
-    /// matches the approximation used for spell casting and mirrors how
-    /// <see cref="Majik.Core.Costs.ManaPaymentResolver"/> auto-taps sources to
-    /// pay mana costs at resolution.
-    /// </para>
-    ///
-    /// <para>
-    /// Non-mana costs (e.g. <c>{T}</c>, sacrifice, pay-life) keep their
-    /// existing <see cref="ICost.CanPay"/> check, which evaluates the actual
-    /// game-state condition (untapped + not summoning-sick for tap costs,
-    /// controller match for sacrifice, sufficient life for pay-life).
-    /// </para>
-    ///
-    /// <para>
-    /// Like <see cref="ApproxCmc"/>, this is colour-blind — it does not
-    /// verify that the available mana can satisfy the colour requirement.
-    /// The anti-spin memos and the engine's action-validator handle the rare
-    /// case where a colour mismatch prevents the cost from actually being paid
-    /// at resolution.
-    /// </para>
-    /// </summary>
-    internal static bool CanAffordAbility(IActivatedAbility ability, Player self, int manaAvailable)
-    {
-        foreach (var cost in ability.Costs)
-        {
-            if (cost is Majik.Core.Costs.ManaCostCost manaCostCost)
-            {
-                // Mana portion: affordable by tapping — same model as casting.
-                if (manaCostCost.Cost.CheapestTotal > manaAvailable)
-                    return false;
-            }
-            else if (!cost.CanPay(self))
-            {
-                // Non-mana cost: tap, sacrifice, pay-life, etc.
-                return false;
-            }
-        }
-        return true;
-    }
 
     /// <summary>
     /// Converted mana cost via the engine's parser. Matches the convention

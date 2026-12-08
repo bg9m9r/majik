@@ -19,6 +19,9 @@ namespace Majik.Core.Game.Casting;
 /// and what the spell keeps of its payment.</summary>
 internal sealed class PayCosts : PayCostsStage<CastProposal, CastStageContext>, ICastStage
 {
+    /// <summary>The dry run: 601.2g's has shown the total can be paid.</summary>
+    public DryStep<CastProposal> DryRun(CastProposal proposal, CastDryContext context) => proposal;
+
     protected override void Paid(CastProposal proposal, PaymentReceipt receipt)
     {
         if (proposal.Payment is not { } payment) return;

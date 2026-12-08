@@ -12,6 +12,9 @@ using Majik.Core.Services;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 
+using Majik.Core.Game.Proposals;
+using Majik.Core.Spells;
+
 namespace Majik.Core.Game.Casting;
 
 /// <summary>CR 601.2c — the targets of each chosen mode, in declaration order.</summary>
@@ -25,9 +28,47 @@ internal sealed class ChooseTargets : ICastStage
         Action<IReadOnlyList<IReadOnlyList<object>>>? progress =
             inProgress is null ? null : slots => inProgress.Targets = slots;
         var targets = await CollectTargetsAsync(
-            proposal.Definition, proposal.Card, context.Game, context.Agent, proposal.Modes, ct, progress);
+            proposal.Definition, proposal.Card, context.Game, context.Agent, proposal.Modes, ct, progress,
+            PayableTargets(proposal, context));
         if (inProgress is not null) inProgress.Targets = targets.ToArray();
         return proposal with { Targets = targets };
+    }
+
+    /// <summary>The dry run: enough legal targets exist, by the evaluation the
+    /// prompts collect from. A gift may widen what can be targeted
+    /// (CR 702.174), so the promise is tried too.</summary>
+    public DryStep<CastProposal> DryRun(CastProposal proposal, CastDryContext context)
+    {
+        var (card, definition) = (proposal.Card, proposal.Definition);
+        if (Targeting.TargetFeasibility.HasLegalTargets(definition, context.Game, card)) return proposal;
+        if (card is IGiftClause && card is Card { HasGiftPromised: false } gift)
+        {
+            gift.SetHasGiftPromised(true);
+            try
+            {
+                if (Targeting.TargetFeasibility.HasLegalTargets(definition, context.Game, card)) return proposal;
+            }
+            finally
+            {
+                gift.SetHasGiftPromised(false);
+            }
+        }
+        return new(proposal, $"Cannot cast {card.Name}: there are not enough legal targets (CR 601.2c).");
+    }
+
+    /// <summary>For a total that depends on the target
+    /// (<see cref="TargetPricedCost"/>): a cast with priority offers the
+    /// targets whose total can be paid.</summary>
+    private static Func<object, bool>? PayableTargets(CastProposal proposal, CastStageContext context)
+    {
+        if (!proposal.WithPriority || proposal.Card is not Card card
+            || !TargetPricedCost.Applies(card, proposal.Definition)) return null;
+        var mana = new ManaAvailability(proposal.Payment!.Context);
+        var spend = CastSpend.For(card, proposal.Caster, proposal.Alternative);
+        return target => TargetPricedCost.With(card, target, () => mana.CanPayWithAnySource(
+            CostReduction.TotalCost(card, proposal.Caster, context.Game.AllPlayers, proposal.Alternative,
+                proposal.Additional, xValue: proposal.X),
+            spend, card));
     }
 
     /// <summary>CR 601.2c — collect targets in declaration order, lazy-
@@ -55,7 +96,8 @@ internal sealed class ChooseTargets : ICastStage
     private static async Task<List<IReadOnlyList<object>>> CollectTargetsAsync(
         SpellDefinition definition, ICard card, GameContext ctx, IPlayerAgent agent,
         IReadOnlyList<int> chosenModes, CancellationToken ct,
-        Action<IReadOnlyList<IReadOnlyList<object>>>? progress = null)
+        Action<IReadOnlyList<IReadOnlyList<object>>>? progress = null,
+        Func<object, bool>? payable = null)
     {
         // CR 700.2d / CR 601.2c — mode-aware target collection for SPARSE
         // modal spells: the targeted modes are a SUBSET of the printed modes
@@ -168,7 +210,8 @@ internal sealed class ChooseTargets : ICastStage
             agent,
             throwOnInsufficient: true,
             ct,
-            progress);
+            progress,
+            payable: payable);
 
         // CR 601.2f — stamp the freshly-picked targets onto the card so any
         // cost-reduction ability on the card itself can read them during cost

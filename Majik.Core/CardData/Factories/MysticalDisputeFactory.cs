@@ -87,7 +87,7 @@ public static class MysticalDisputeFactory
         // by CostReduction.GetEffectiveCost so {2}{U} → {U} (not below).
         card.AddAbility(new CostReductionAbility(
             totalReducer: _ => TargetsBlueSpell(card) ? BlueTargetGenericReduction : 0,
-            description: "Costs {2} less to cast if it targets a blue spell"));
+            description: "Costs {2} less to cast if it targets a blue spell") { ReadsTargets = true });
 
         return card;
     }

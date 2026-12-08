@@ -212,7 +212,7 @@ public class ManaUnitSelectionTests
         var bus = _game.Services.EventBus;
         var stack = _game.Services.Stack;
         var flow = new Majik.Core.Game.SpellCastFlow(stack, _game.Services.Zones, bus);
-        var instant = new Instant("Test Escalator", manaCost: "") { Owner = _alice };
+        var instant = new Instant("Test Escalator", manaCost: "{0}") { Owner = _alice };
         _game.Place(_alice, instant, ZoneType.Hand);
         var boseiju = OnBattlefield(BoseijuWhoSheltersAllFactory.Create(_alice));
         Activate(boseiju, _ => true);

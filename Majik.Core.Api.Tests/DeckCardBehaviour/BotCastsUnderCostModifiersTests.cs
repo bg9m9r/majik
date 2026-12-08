@@ -39,16 +39,6 @@ public sealed class BotCastsUnderCostModifiersTests(ITestOutputHelper output)
         StartingPosition.Put(f, p, card, ZoneType.Battlefield);
     }
 
-    /// <summary>A suspended card's free cast (CR 702.62a) that a tax or a
-    /// minimum makes cost mana: the bot answers yes to casting it without the
-    /// mana, and the cast is refused at payment. Not an offer of this PR's
-    /// calculation; filed as #3868. Shrink-only. The same class for cascade:
-    /// Ice-Fang Coatl cascaded from Shardless Agent under Trinisphere with the
-    /// lands tapped (RubyStorm vs SultaiMidrange, seed 44), #4102. Birthing
-    /// Ritual is the same cascade (seeds 39 and 40; the seeds follow the deck
-    /// list, which #4699 shortened).</summary>
-    private static readonly string[] SuspendCastsNotYetChecked = ["Birthing Ritual", "Crashing Footfalls", "Ice-Fang Coatl", "Living End"];
-
     [Fact]
     public async Task UnderTrinisphereOrDampingSphere_TheBotNeverChoosesACastItCannotPay()
     {
@@ -99,8 +89,8 @@ public sealed class BotCastsUnderCostModifiersTests(ITestOutputHelper output)
         foreach (var r in reversed.OrderBy(r => r, StringComparer.Ordinal)) output.WriteLine(r);
         foreach (var r in reasons.Distinct().OrderBy(r => r, StringComparer.Ordinal)) output.WriteLine("reason: " + r);
         played.Should().Be(games.Count);
-        reasons.Where(r => r.Contains("mana payment failed", StringComparison.Ordinal))
-            .Where(r => !SuspendCastsNotYetChecked.Any(n => r.Contains(n, StringComparison.Ordinal)))
+        reasons.Where(r => r.Contains("mana payment failed", StringComparison.Ordinal)
+                || r.Contains("cannot be paid", StringComparison.Ordinal))
             .Should().BeEmpty("the bot is offered, and chooses, only casts whose total cost it can pay (CR 601.2f, 601.2h)");
     }
 

@@ -66,6 +66,8 @@ public class ObjectStateClassificationTests
     [
         // cache: which re-entries have already been reported, so each is reported once
         "ContinuousEffectsService.ReportedReentry",
+        // cache: which contained faults an object has already reported
+        "EngineDiagnostics.ReportedOnce",
         // trigger scratch: the life amount a trigger saw, until it resolves
         // wiring: the card's graveyard-cast permission registration
         // wiring: which cards already have their graveyard-exile ability bound

@@ -189,6 +189,7 @@ public sealed class SpellCastFlow
                     Alternative = alternativeCost,
                     Offered = additionalCosts ?? Array.Empty<IAdditionalCost>(),
                     Payment = payment,
+                    WithPriority = payment is { AsksPlayer: true },
                     FixedX = preChosenX,
                 },
                 new Casting.CastStageContext(_stack, _zoneService, _eventBus, ctx, agent,

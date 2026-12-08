@@ -54,31 +54,6 @@ public class ThreeSeatEachOpponentNotYetTests
     // ── Static abilities ────────────────────────────────────────────────
 
     [Fact]
-    public async Task Teferi_EachOpponentCastsOnlyAtSorcerySpeed()
-    {
-        _game.Enter(Alice, "Teferi, Time Raveler");
-
-        // The restriction is on both opponents and not on Alice…
-        using (_game.Game.EnterScope())
-        {
-            Majik.Core.Rules.CastingRestrictions.MustCastAtSorcerySpeed(Bob).Should().BeTrue();
-            Majik.Core.Rules.CastingRestrictions.MustCastAtSorcerySpeed(Carol).Should().BeTrue();
-            Majik.Core.Rules.CastingRestrictions.MustCastAtSorcerySpeed(Alice).Should().BeFalse();
-        }
-
-        // …but a cast is not held to it (#4422), so the printed outcome fails.
-        var refused = new List<bool>();
-        foreach (var opponent in new[] { Bob, Carol })
-        {
-            var bolt = _game.Place(opponent, "Lightning Bolt", ZoneType.Hand);
-            _game.AddMana(opponent, "R");
-            refused.Add(!await _game.CastAsync(opponent, bolt, Alice));
-        }
-        ExpectedFailure.Because(4422, () =>
-            refused.Should().Equal([true, true], "it is Alice's turn, and Bob and Carol are her opponents"));
-    }
-
-    [Fact]
     public async Task Narset_EachOpponentDrawsNoMoreThanOneCardATurn()
     {
         _game.Enter(Alice, "Narset, Parter of Veils");

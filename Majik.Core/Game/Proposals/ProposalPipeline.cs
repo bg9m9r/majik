@@ -34,6 +34,20 @@ internal interface IStage<TProposal, in TContext>
 /// </summary>
 internal static class ProposalPipeline
 {
+    /// <summary>Why the proposal cannot be completed now, or null: every
+    /// step's dry run, in order.</summary>
+    public static string? DryRun<TProposal, TDry>(
+        IReadOnlyList<IDryStage<TProposal, TDry>> stages, TProposal proposal, TDry context)
+    {
+        foreach (var stage in stages)
+        {
+            var step = stage.DryRun(proposal, context);
+            if (step.Refused is { } refused) return refused;
+            proposal = step.Proposal;
+        }
+        return null;
+    }
+
     /// <param name="happened">Whether the proposal has already happened (its
     /// object is on the stack): from then on nothing is reversed.</param>
     /// <param name="reversed">Told the proposal as far as it got, the rule of

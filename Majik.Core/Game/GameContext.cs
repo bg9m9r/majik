@@ -66,6 +66,14 @@ public sealed class GameContext
     public Func<Player, Majik.Core.Cards.ICard, CancellationToken, Task<bool>>? CastWithoutPayingManaCost { get; init; }
 
     /// <summary>
+    /// Why <see cref="CastWithoutPayingManaCost"/> could not cast the card now,
+    /// or null: the dry run of the stages that cast would run (CR 601.2). An
+    /// effect asks it before offering the cast, so a player is never asked about
+    /// a cast the game would reverse. Null outside the priority loop.
+    /// </summary>
+    public Func<Player, Majik.Core.Cards.ICard, string?>? WhyNotCastWithoutPayingManaCost { get; init; }
+
+    /// <summary>
     /// #4156 — true in a real game (set by the priority loop): a card that
     /// <see cref="Majik.Core.CardData.CardImplementation.IsPlayable(Majik.Core.Cards.ICard, out string?)"/>
     /// refuses is not cast, by a player or by an effect. False in a bare

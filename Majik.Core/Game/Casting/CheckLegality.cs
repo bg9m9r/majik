@@ -12,6 +12,8 @@ using Majik.Core.Services;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 
+using Majik.Core.Game.Proposals;
+
 namespace Majik.Core.Game.Casting;
 
 /// <summary>
@@ -23,12 +25,14 @@ internal sealed class CheckLegality : ICastStage
 {
     public string Rule => "601.2e";
 
-    public Task<CastProposal> RunAsync(CastProposal proposal, CastStageContext context, CancellationToken ct)
-    {
-        if (Majik.Core.Rules.ActionValidator.WhyCantCast(proposal.Card, proposal.Caster, face: null, proposal.X ?? 0) is { } why)
-        {
-            throw new InvalidOperationException(why);
-        }
-        return Task.FromResult(proposal);
-    }
+    public DryStep<CastProposal> DryRun(CastProposal proposal, CastDryContext context) =>
+        new(proposal, WhyCantCast(proposal));
+
+    public Task<CastProposal> RunAsync(CastProposal proposal, CastStageContext context, CancellationToken ct) =>
+        WhyCantCast(proposal) is { } why
+            ? throw new InvalidOperationException(why)
+            : Task.FromResult(proposal);
+
+    private static string? WhyCantCast(CastProposal proposal) =>
+        Majik.Core.Rules.ActionValidator.WhyCantCast(proposal.Card, proposal.Caster, face: null, proposal.X ?? 0);
 }

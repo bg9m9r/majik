@@ -107,7 +107,9 @@ public static class CascadeAction
         {
             keepInExile = (willCast ?? (static _ => true))(eligible);
         }
-        else if (eligible != null)
+        // A cast the game would refuse (no legal target, an unpayable cost
+        // increase, "only at sorcery speed") is not offered.
+        else if (eligible != null && rc.Game!.WhyNotCastWithoutPayingManaCost?.Invoke(controller, eligible) is null)
         {
             // CR 702.85a — "you may cast that card without paying its mana
             // cost if the resulting spell's mana value is less than this

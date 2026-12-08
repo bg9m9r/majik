@@ -13,6 +13,8 @@ using Majik.Core.Spells;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 
+using Majik.Core.Game.Proposals;
+
 namespace Majik.Core.Game.Casting;
 
 /// <summary>
@@ -36,13 +38,14 @@ internal sealed class AnnounceChoices : ICastStage
         // itself adds to a cast from the command zone (the commander tax, CR
         // 903.8) is not a choice: CostReduction.TotalCost adds it to each total
         // below and to the one locked in at CR 601.2f.
-        var additional = BuildAndPrecheckAdditionalCosts(definition, proposal.Offered, caster);
+        var additional = EveryAdditionalCost(definition, proposal.Offered);
+        if (WhyCantPay(additional, caster, card) is { } unpayable) throw new InvalidOperationException(unpayable);
 
         await SacrificeCostPrompt.ChooseCostOptionsAsync(
             additional, caster, card, agent, ctx, reask,
-            () => (proposal.Payment?.Context ?? PaymentContext.For(caster)).Search.CanPayWithAnySource(caster,
+            () => new ManaAvailability(proposal.Payment?.Context ?? PaymentContext.For(caster)).CanPayWithAnySource(
                 CostReduction.TotalCost(card, caster, ctx.AllPlayers, alternative, additional),
-                CastSpend.For(card, caster, alternative)),
+                CastSpend.For(card, caster, alternative), card),
             ct).ConfigureAwait(false);
 
         // CR 702.174 — a promised gift can change the targets, so it comes first.
@@ -56,7 +59,8 @@ internal sealed class AnnounceChoices : ICastStage
                 ? ManaCost.Zero
                 : CostReduction.TotalCost(card, caster, ctx.AllPlayers, alternative, additional,
                     xValue: definition.XInManaCost ? proposal.FixedX : null);
-            BuildAndPrecheckEscalateCosts(escalate, card, caster, modes.Count - 1, additional, baseMana);
+            BuildAndPrecheckEscalateCosts(escalate, card, caster, modes.Count - 1, additional, baseMana,
+                CastSpend.For(card, caster, alternative));
         }
 
         // CR 107.3b — a printed alternative cost's objects are chosen before X
@@ -88,32 +92,50 @@ internal sealed class AnnounceChoices : ICastStage
         };
     }
 
-    /// <summary>CR 601.2b — merge caller-supplied costs with
-    /// definition-supplied costs and pre-check legality (no partial payment).
-    /// Does NOT pay: every cost is paid in <see cref="PayCosts"/> (CR 601.2h),
-    /// so a later refusal has nothing to refund (CR 732.1).</summary>
-    private static List<IAdditionalCost> BuildAndPrecheckAdditionalCosts(
-        SpellDefinition definition,
-        IReadOnlyList<IAdditionalCost> additionalCosts,
-        Player caster)
+    /// <summary>
+    /// The dry run: every additional cost can be paid, some mode can be
+    /// chosen, and X is the least the spell can be announced with (0 unless a
+    /// "can't cast" effect rules it out, CR 601.3a).
+    /// </summary>
+    public DryStep<CastProposal> DryRun(CastProposal proposal, CastDryContext context)
     {
-        var mergedAdditional = new List<IAdditionalCost>();
-        if (definition.AdditionalCosts is { Count: > 0 } defCosts)
+        var (card, caster, definition, alternative) =
+            (proposal.Card, proposal.Caster, proposal.Definition, proposal.Alternative);
+        var additional = EveryAdditionalCost(definition, proposal.Offered);
+        if (WhyCantPay(additional, caster, card) is { } unpayable) return new(proposal, unpayable);
+        if (WhyNoMode(definition, card, context.Game, out _) is { } modeless) return new(proposal, modeless);
+        var least = CostReduction.LeastAllowedX(card, caster, alternative) ?? 0;
+        return proposal with
         {
-            mergedAdditional.AddRange(defCosts);
-        }
-        mergedAdditional.AddRange(additionalCosts);
+            Additional = additional.ToImmutableList(),
+            X = (alternative as IAlternativeCostWithX)?.X ?? (least > 0 ? least : null),
+        };
+    }
 
-        foreach (var pre in mergedAdditional)
-        {
-            if (!pre.CanPay(caster))
-            {
-                throw new InvalidOperationException(
-                    $"Cannot pay additional cost: {pre.Description}");
-            }
-        }
+    /// <summary>The costs the spell prints and the ones the cast was proposed with.</summary>
+    private static List<IAdditionalCost> EveryAdditionalCost(
+        SpellDefinition definition, IReadOnlyList<IAdditionalCost> offered) =>
+        [.. definition.AdditionalCostsOrEmpty, .. offered];
 
-        return mergedAdditional;
+    /// <summary>CR 601.2b / 601.2h — why one of the additional costs cannot be
+    /// paid, or null. Pays nothing: every cost is paid in <see cref="PayCosts"/>.
+    /// The spell itself is not part of what pays them.</summary>
+    private static string? WhyCantPay(IReadOnlyList<IAdditionalCost> additional, Player caster, ICard card) =>
+        additional.FirstOrDefault(c => !c.CanPayToCast(caster, card)) is { } cost
+            ? $"Cannot pay additional cost: {cost.Description}"
+            : null;
+
+    /// <summary>CR 601.2c / 700.2 — why too few modes can be chosen, or null.</summary>
+    private static string? WhyNoMode(
+        SpellDefinition definition, ICard card, GameContext ctx, out IReadOnlyList<string?> unavailable)
+    {
+        unavailable = Array.Empty<string?>();
+        if (definition.Modes.Count == 0) return null;
+        unavailable = SpellCastFlow.ModeUnavailableReasons(definition, ctx, card);
+        return unavailable.Count(r => r == null) >= Math.Max(1, definition.MinModes)
+            ? null
+            : $"Cannot cast {card.Name}: no mode can be chosen (CR 601.2c / 700.2) — "
+                + string.Join(" ", unavailable.Where(r => r != null));
     }
 
     /// <summary>CR 701.59 — Bloomburrow Gift cast-time prompt. Promised gifts
@@ -162,21 +184,13 @@ internal sealed class AnnounceChoices : ICastStage
     {
         if (definition.Modes.Count == 0) return Array.Empty<int>();
 
-        var unavailable = SpellCastFlow.ModeUnavailableReasons(definition, ctx, card);
-
         // CR 601.2c / 700.2 — too few choosable modes makes the cast illegal
         // whatever is picked: the question would have no legal answer, so it
         // is not asked of any seat and the cast is reversed here (the caller
-        // rewinds it, CR 732.1). A bot used to be asked all the same, and to
-        // answer with a mode that cannot be chosen so that the cast was
-        // reversed afterwards; the decisions channel refuses such an answer
-        // (#4610).
-        var choosable = unavailable.Count(r => r == null);
-        if (choosable < Math.Max(1, definition.MinModes))
+        // rewinds it, CR 732.1; #4610).
+        if (WhyNoMode(definition, card, ctx, out var unavailable) is { } modeless)
         {
-            throw new InvalidOperationException(
-                $"Cannot cast {card.Name}: no mode can be chosen (CR 601.2c / 700.2) — " +
-                string.Join(" ", unavailable.Where(r => r != null)));
+            throw new InvalidOperationException(modeless);
         }
         if (!definition.IsMultiMode)
         {
@@ -209,7 +223,8 @@ internal sealed class AnnounceChoices : ICastStage
         Player caster,
         int extraModes,
         List<IAdditionalCost> mergedAdditional,
-        ManaCost baseManaCost)
+        ManaCost baseManaCost,
+        Mana.ManaSpendContext spend)
     {
         if (extraModes <= 0) return;
 
@@ -249,7 +264,8 @@ internal sealed class AnnounceChoices : ICastStage
         // escalate mana must be affordable, by the cast path's check (floating
         // pool, else untapped sources), not by the floating pool alone.
         if (!escalateMana.IsZero
-            && !PaymentContext.For(caster).Search.CanPayWithAnySource(caster, baseManaCost.Combine(escalateMana)))
+            && !new ManaAvailability(PaymentContext.For(caster))
+                .CanPayWithAnySource(baseManaCost.Combine(escalateMana), spend, card))
         {
             throw new InvalidOperationException(
                 $"Cannot pay Escalate cost ({escalate.Description}) for {card.Name}: " +
