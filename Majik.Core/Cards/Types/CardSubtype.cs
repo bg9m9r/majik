@@ -958,4 +958,14 @@ public enum CardSubtype
     Vronos,
     Walrus,
     Windgrace,
+
+    // The cards only Commander has (#4882). Attraction is an artifact subtype (CR 717.1).
+    Arzakon,
+    Attraction,
+    Dyfed,
+    Feroz,
+    Greensleeves,
+    Sifa,
+    Thomil,
+    Worzel,
 }
