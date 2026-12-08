@@ -24,7 +24,6 @@ public sealed class ExertAsItAttacksAbility : IStaticAbility
 {
     private readonly IReadOnlyList<IEffect>? _whenYouDo;
     private readonly Func<Permanent, Player, IReadOnlyList<TargetRequest>>? _targets;
-    private int _exertedOnTurn = -1;
 
     /// <param name="source">The permanent with the ability.</param>
     /// <param name="controller">Its controller as it was built.</param>
@@ -69,25 +68,26 @@ public sealed class ExertAsItAttacksAbility : IStaticAbility
     public BotIntent Intent { get; }
 
     /// <summary>The cost is offered only while the permanent has not been
-    /// exerted through this ability this turn.</summary>
+    /// exerted this turn.</summary>
     public bool OnlyIfNotExertedThisTurn { get; }
 
-    /// <summary>Whether the cost may be chosen in the declaration of turn
-    /// <paramref name="turnNumber"/>.</summary>
-    public bool MayBePaid(int turnNumber) =>
-        IsActive() && !(OnlyIfNotExertedThisTurn && _exertedOnTurn == turnNumber);
+    // The ability holds no state of its own: it is shared with a simulated
+    // copy of the game, so everything is read off the creature declared.
 
-    /// <summary>The cost was paid in turn <paramref name="turnNumber"/>: the
-    /// linked ability that now triggers, or null when the card prints none.</summary>
-    public ITriggeredAbility? Paid(Player player, int turnNumber)
-    {
-        _exertedOnTurn = turnNumber;
+    /// <summary>Whether the cost may be chosen as <paramref name="attacker"/>
+    /// is declared as an attacker.</summary>
+    public bool MayBePaid(Permanent attacker) =>
+        attacker.Zone == ZoneType.Battlefield && !(OnlyIfNotExertedThisTurn && attacker.ExertedThisTurn);
+
+    /// <summary><paramref name="player"/> paid the cost for
+    /// <paramref name="attacker"/>: the linked ability that now triggers, or
+    /// null when the card prints none.</summary>
+    public ITriggeredAbility? Paid(Permanent attacker, Player player) =>
         // CR 603.12 — its source and controller are the permanent and the
         // player who paid the cost.
-        return _whenYouDo is null
+        _whenYouDo is null
             ? null
-            : ReflexiveTrigger.Create(Permanent, player, Description, _whenYouDo, _targets?.Invoke(Permanent, player));
-    }
+            : ReflexiveTrigger.Create(attacker, player, Description, _whenYouDo, _targets?.Invoke(attacker, player));
 
     public bool IsActive() => Permanent.Zone == ZoneType.Battlefield;
 

@@ -23,7 +23,7 @@ public sealed class SourceGetsUntilEndOfTurnEffect(int power, int toughness, IRe
 
     public ValueTask ExecuteAsync(ResolutionContext ctx)
     {
-        if (ctx.Source is not { Zone: ZoneType.Battlefield } source) return ValueTask.CompletedTask;
+        if (ctx.Source is not { Zone: ZoneType.Battlefield } source || ctx.SourceHasLeft(source)) return ValueTask.CompletedTask;
         var effects = ((Players.Player?)ctx.Controller)?.Game?.Services.Effects ?? source.ActiveEffects;
         if (effects is null) return ValueTask.CompletedTask;
         if (Power != 0 || Toughness != 0) effects.Register(new PumpUntilEndOfTurnEffect(source, Power, Toughness));
@@ -60,7 +60,8 @@ public sealed class UntapAllOtherCreaturesYouControlEffect : IEffect
         if ((Players.Player?)ctx.Controller is not { } you) return ValueTask.CompletedTask;
         foreach (var creature in you.Zones.Battlefield.GetCards().Creatures().ToList())
         {
-            if (!ReferenceEquals(creature, ctx.Source)) Primitives.Fx.Untap(creature);
+            // CR 400.7 — a source that left and came back is another creature.
+            if (!ReferenceEquals(creature, ctx.Source) || ctx.SourceHasLeft(creature)) Primitives.Fx.Untap(creature);
         }
         return ValueTask.CompletedTask;
     }
@@ -88,7 +89,8 @@ public sealed class SourceDealsDamageToEachOpponentEffect(int amount) : IEffect
     public ValueTask ExecuteAsync(ResolutionContext ctx)
     {
         if ((Players.Player?)ctx.Controller is not { } you || ((ICard?)ctx.Source ?? ctx.SourceCard) is not { } source) return ValueTask.CompletedTask;
-        foreach (var opponent in CardData.ContextOpponents.Of(ctx, you).ToList()) Primitives.Fx.DealDamageFrom(source, opponent, amount);
+        // In APNAP order (CR 101.4).
+        foreach (var opponent in Primitives.EachPlayer.OpponentsOf(ctx, you)) Primitives.Fx.DealDamageFrom(source, opponent, amount);
         return ValueTask.CompletedTask;
     }
 }
@@ -178,6 +180,11 @@ public static partial class ExertLinkedEffects
                     .Cast<object>()
                     .ToList()),
         ];
+
+    /// <summary><see cref="TargetsOf"/> in the shape the linked ability of
+    /// <see cref="ExertAsItAttacksAbility"/> takes, or null.</summary>
+    public static Func<Permanent, Players.Player, IReadOnlyList<Players.Agents.TargetRequest>>? WhenYouDoTargetsOf(string effectText) =>
+        TargetsOf(effectText) is { } requests ? (_, _) => requests : null;
 
     private static readonly Dictionary<string, string> Keywords = new(StringComparer.Ordinal)
     {

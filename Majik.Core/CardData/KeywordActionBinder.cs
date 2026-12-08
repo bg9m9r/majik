@@ -66,7 +66,8 @@ internal static partial class KeywordActionBinder
             if (ExertLinkedEffects.Read(exert.Groups["effect"].Value) is { } whenYouDo)
             {
                 permanent.AddAbility(new ExertAsItAttacksAbility(
-                    permanent, controller, "When you do, " + exert.Groups["effect"].Value + ".", BotIntent.Buff, whenYouDo));
+                    permanent, controller, "When you do, " + exert.Groups["effect"].Value + ".", BotIntent.Buff, whenYouDo,
+                    ExertLinkedEffects.WhenYouDoTargetsOf(exert.Groups["effect"].Value)));
             }
         }
     }

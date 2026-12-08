@@ -389,7 +389,7 @@ public sealed class CombatFlow
         {
             var costs = decl.Attacker.EffectiveAbilities
                 .OfType<Majik.Core.Keywords.ExertAsItAttacksAbility>()
-                .Where(a => a.MayBePaid(ctx.TurnNumber))
+                .Where(a => a.MayBePaid(decl.Attacker))
                 .ToList();
             foreach (var cost in costs)
             {
@@ -398,7 +398,7 @@ public sealed class CombatFlow
                     cost.Intent, decl.Attacker.Name, ct).ConfigureAwait(false);
                 if (!pays) continue;
                 if (!Majik.Core.Keywords.ExertAction.Exert(decl.Attacker, attackingPlayer, _bus)) continue;
-                if (cost.Paid(attackingPlayer, ctx.TurnNumber) is { } trigger) (linked ??= new()).Add(trigger);
+                if (cost.Paid(decl.Attacker, attackingPlayer) is { } trigger) (linked ??= new()).Add(trigger);
             }
         }
         return linked ?? (IReadOnlyList<Majik.Core.Abilities.ITriggeredAbility>)Array.Empty<Majik.Core.Abilities.ITriggeredAbility>();

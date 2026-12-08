@@ -253,6 +253,25 @@ public sealed class ArmyTokenAndExertMechanismTests
         counters.Should().BeEmpty();
     }
 
+    [Fact]
+    public async Task Adapt_DoesNothingToTheNewObjectWhenThePermanentLeftAndCameBack()
+    {
+        using var game = new TestGame(Deck());
+        var seen = game.Record<KeywordActionEvent>();
+        var eel = (Creature)game.Place(game.Alice, "Skitter Eel");
+
+        game.AddMana(game.Alice, "2U");
+        (await game.ActivateAsync(game.Alice, Ability(eel))).Should().BeTrue();
+        // CR 400.7 — the permanent on the battlefield is not the ability's.
+        Leave(game, eel, ZoneType.Exile);
+        using (game.Game.EnterScope()) game.Services.Zones.MoveCard(eel, ZoneType.Exile, ZoneType.Battlefield);
+        await game.ResolveAsync();
+
+        eel.Zone.Should().Be(ZoneType.Battlefield);
+        Counters(eel).Should().Be(0);
+        seen.Should().BeEmpty();
+    }
+
     // ── Populate (CR 701.36) ────────────────────────────────────────────
 
     [Fact]
@@ -362,7 +381,47 @@ public sealed class ArmyTokenAndExertMechanismTests
         seen.Should().ContainSingle().Which.Objects.Should().BeEmpty();
     }
 
+    [Fact]
+    public async Task Populate_CopiesTheTypesTheTokenWasCreatedWith()
+    {
+        using var game = new TestGame(Deck());
+        var seen = game.Record<KeywordActionEvent>();
+        // "When this creature enters, create two 1/1 colorless Thopter artifact
+        // creature tokens with flying."
+        await game.EnterAsync(game.Alice, "Whirler Rogue");
+        await game.ResolveAsync();
+        CurrentTypes.HasType(Tokens(game.Alice, "Thopter")[0], CardType.Artifact).Should().BeTrue();
+        game.Script(game.Alice).QueueFromBattlefield(tokens => tokens[0]);
+
+        await Cast(game, game.Alice, "Wake the Reflections");
+        await game.ResolveAsync();
+
+        var copy = (Creature)seen.Should().ContainSingle().Subject.Objects.Single();
+        CurrentTypes.HasType(copy, CardType.Artifact).Should().BeTrue("an artifact creature token (CR 707.2)");
+        CurrentTypes.HasSubtype(copy, CardSubtype.Thopter).Should().BeTrue();
+        Majik.Core.Combat.CombatAbilities.HasKeyword(copy, "Flying").Should().BeTrue();
+        Tokens(game.Alice, "Thopter").Should().HaveCount(3);
+    }
+
     // ── Exert (CR 701.43) ───────────────────────────────────────────────
+
+    [Fact]
+    public void Exert_ANewObjectHasNotBeenExertedThisTurn()
+    {
+        using var game = new TestGame(Deck(), Deck());
+        var celebrant = (Creature)game.Place(game.Alice, "Combat Celebrant");
+        var cost = celebrant.Abilities.OfType<ExertAsItAttacksAbility>().Single();
+        using var scope = game.Game.EnterScope();
+
+        // "If this creature hasn't been exerted this turn", by whatever means.
+        cost.MayBePaid(celebrant).Should().BeTrue();
+        ExertAction.Exert(celebrant, game.Alice).Should().BeTrue();
+        cost.MayBePaid(celebrant).Should().BeFalse();
+
+        game.Services.Zones.MoveCard(celebrant, ZoneType.Battlefield, ZoneType.Exile);
+        game.Services.Zones.MoveCard(celebrant, ZoneType.Exile, ZoneType.Battlefield);
+        cost.MayBePaid(celebrant).Should().BeTrue("CR 400.7: a new object");
+    }
 
     [Fact]
     [ProvesKeywordAction(F.Exert, KeywordActionProof.Action)]

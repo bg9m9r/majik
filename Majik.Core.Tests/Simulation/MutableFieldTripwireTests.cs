@@ -126,6 +126,7 @@ public sealed class MutableFieldTripwireTests
             "HasSummoningSickness",     // COPIED
             "RegenerationShields",      // COPIED
             "LoyaltyAbilityActivatedThisTurn", // COPIED
+            "ExertedThisTurn",          // COPIED
             "LoyaltyBody",              // COPIED
             "EvokeWasPaid",             // COPIED
             "BlitzWasPaid",             // COPIED

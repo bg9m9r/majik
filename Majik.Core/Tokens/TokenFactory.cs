@@ -56,7 +56,9 @@ public static class TokenFactory
         // CR 111.4 — the abilities the token is created with that are not
         // keywords ("with 'Sacrifice this token: Add {C}.'"), built for each
         // token made, so a doubled token and a copy of the token have them too.
-        Func<Permanent, Player, IEnumerable<IAbility>>? Abilities = null);
+        Func<Permanent, Player, IEnumerable<IAbility>>? Abilities = null,
+        // CR 111.4, 205.4 — "legendary" and the other supertypes.
+        IReadOnlyList<CardSupertype>? Supertypes = null);
 
     /// <summary>Create a creature token and put it onto the battlefield under
     /// the given controller. Uses <see cref="ZoneService"/> when supplied so
@@ -117,6 +119,7 @@ public static class TokenFactory
             token.AddAbility(new KeywordAbility(kw, token, controller));
         }
         foreach (var type in spec.ExtraTypes ?? Array.Empty<CardType>()) token.AddCardType(type);
+        foreach (var supertype in spec.Supertypes ?? Array.Empty<CardSupertype>()) token.AddSupertype(supertype);
         if (spec.Abilities is { } abilities)
         {
             foreach (var ability in abilities(token, controller)) token.AddAbility(ability);
@@ -133,27 +136,46 @@ public static class TokenFactory
 
     /// <summary>
     /// CR 707.2, 111.4 — the characteristics a token that's a copy of
-    /// <paramref name="token"/> is created with: those the effect that made
-    /// the token gave it (<see cref="Permanent.TokenDefinition"/>), not its
-    /// counters, damage or the effects on it. A token made outside this
-    /// factory's specs has no definition on record; its copy is read from the
-    /// object: name, printed power and toughness, printed subtypes and types,
-    /// colours and keywords (its other abilities are not copied, #3703).
+    /// <paramref name="token"/> is created with: not its counters, damage or
+    /// the effects on it. Name, power, toughness and colours are those the
+    /// effect that made the token gave it
+    /// (<see cref="Permanent.TokenDefinition"/>), or are read off the object
+    /// when it has none on record. Types, subtypes, supertypes and keyword
+    /// abilities are the object's own (not what continuous effects give it),
+    /// because many cards stamp them on the token after creating it ("artifact
+    /// creature token", "legendary", toxic). Other abilities are copied only
+    /// when the definition has them (<see cref="TokenSpec.Abilities"/>, #3703).
     /// </summary>
     public static TokenSpec CopiableValuesOf(Permanent token)
     {
         ArgumentNullException.ThrowIfNull(token);
-        if (token.TokenDefinition is { } defined) return defined;
-        return new TokenSpec(
+        var defined = token.TokenDefinition;
+        // "Attacks this combat if able" is an effect on the token, kept as a
+        // marker ability (Legion Warboss): not a copiable value.
+        var keywords = token.Abilities.OfType<KeywordAbility>()
+            .Where(k => k.Keyword != "AttacksThisCombat")
+            .Select(k => (k.Keyword, k.Arg))
+            .Distinct()
+            .ToList();
+        var made = defined?.Abilities;
+
+        var spec = defined ?? new TokenSpec(
             Name: token.Name,
             Power: token.PrintedPowerToughness?.Power ?? 0,
             Toughness: token.PrintedPowerToughness?.Toughness ?? 0,
-            Subtypes: token.PrintedSubtypes.ToList(),
-            Keywords: token.Abilities.OfType<KeywordAbility>().Select(k => k.Keyword).Distinct(StringComparer.OrdinalIgnoreCase).ToList(),
             Colors: CardColors.GetColors(token).ToList(),
             DefinedPowerToughness: token.CharacteristicPowerToughness,
-            OwnModifier: token.PowerToughnessModifier,
-            ExtraTypes: token.PrintedCardTypes.Where(t => t != CardType.Creature).ToList());
+            OwnModifier: token.PowerToughnessModifier);
+        return spec with
+        {
+            Subtypes = token.PrintedSubtypes.ToList(),
+            ExtraTypes = token.PrintedCardTypes.Where(t => t != CardType.Creature).ToList(),
+            Supertypes = token.Supertypes.ToList(),
+            Keywords = null,
+            Abilities = (copy, controller) => keywords
+                .Select(k => (IAbility)new KeywordAbility(k.Keyword, copy, controller, arg: k.Arg))
+                .Concat(made?.Invoke(copy, controller).Where(a => a is not KeywordAbility) ?? []),
+        };
     }
 
     /// <summary>

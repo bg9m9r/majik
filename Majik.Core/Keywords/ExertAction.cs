@@ -43,6 +43,7 @@ public static class ExertAction
 
         var bus = eventBus ?? player.Bus;
         UntapStepRestrictions.SkipNextUntapStepOf(permanent, player, bus);
+        permanent.ExertedThisTurn = true;
         bus?.Publish(new KeywordActionEvent(KeywordActionFamilies.Exert, player, 1, [permanent]));
         return true;
     }

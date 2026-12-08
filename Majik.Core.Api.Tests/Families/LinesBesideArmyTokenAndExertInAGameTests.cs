@@ -501,6 +501,7 @@ public sealed class LinesBesideArmyTokenAndExertInAGameTests
     /// <summary>Callous Dismissal: "Return target nonland permanent to its
     /// owner's hand."</summary>
     [Fact]
+    [ExpectsContainedFault] // the land offered as a target is refused and reported
     [Validates("Callous Dismissal", 1)]
     public async Task CallousDismissal_ReturnsTargetNonlandPermanentToItsOwnersHand()
     {

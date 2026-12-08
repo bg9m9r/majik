@@ -56,23 +56,13 @@ public static class CombatCelebrantFactory
             "When you do, untap all other creatures you control and after this phase, there is an additional combat phase.",
             BotIntent.None,
             whenYouDo: new IEffect[]
-                {
-                    Effect.WithContext(WhenYouDo, static rc =>
-                    {
-                        var controller = rc.Controller;
-                        if (controller is null) return;
-                        // "Untap all OTHER creatures you control."
-                        foreach (var c in controller.Zones.Battlefield.GetCards().Creatures().ToList())
-                        {
-                            if (ReferenceEquals(c, rc.Source)) continue;
-                            Majik.Core.Primitives.Fx.Untap(c);
-                        }
-
-                        // "After this phase, there is an additional combat
-                        // phase": a combat-only grant on the per-game queue.
-                        AdditionalCombatRegistryProvider.Current.EnqueueAdditional(followedByMainPhase: false);
-                    }),
-                },
+            {
+                new UntapAllOtherCreaturesYouControlEffect(),
+                // "After this phase, there is an additional combat phase": a
+                // combat-only grant on the per-game queue.
+                Effect.WithContext(WhenYouDo, static _ =>
+                    AdditionalCombatRegistryProvider.Current.EnqueueAdditional(followedByMainPhase: false)),
+            },
             onlyIfNotExertedThisTurn: true));
 
         return card;

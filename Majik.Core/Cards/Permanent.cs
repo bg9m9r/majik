@@ -710,6 +710,17 @@ public class Permanent : Card
         internal set => State.LoyaltyAbilityActivatedThisTurn = value;
     }
 
+    /// <summary>CR 701.43 — this object has been exerted this turn, by
+    /// whatever exerted it ("If this creature hasn't been exerted this turn").
+    /// A new object has not been (CR 400.7). Set by
+    /// <see cref="Majik.Core.Keywords.ExertAction"/>, cleared in the cleanup
+    /// step.</summary>
+    public bool ExertedThisTurn
+    {
+        get => State.ExertedThisTurn;
+        internal set => State.ExertedThisTurn = value;
+    }
+
     // -----------------------------------------------------------------------
     // CR 306.5 / 711 — the loyalty body.
     //
