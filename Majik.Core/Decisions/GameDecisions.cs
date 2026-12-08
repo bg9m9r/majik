@@ -40,55 +40,6 @@ public sealed record ChooseMulligan(Player For, DecisionContext Context, IReadOn
 }
 
 /// <summary>
-/// CR 601.2c — the targets of a spell or ability, for one
-/// <see cref="TargetRequest"/>. The candidates are the ones the request
-/// offers: the engine evaluates what may be targeted once
-/// (<c>TargetEvaluator</c>) and asks with exactly that pool, and the record
-/// judges against it without evaluating again. A request that offers no
-/// candidate is one a bot answers from its own reading of the board (it does
-/// not ask for a pool, <c>IPlayerAgent.WantsSynthesizedTargetCandidates</c>),
-/// so membership is judged only where a pool is offered. While the spell or
-/// ability is only being announced (<see cref="MayBackOut"/>), naming fewer
-/// targets than it needs is an answer: it backs the proposal out.
-/// </summary>
-public sealed record ChooseTargets(Player For, DecisionContext Context, TargetRequest Request)
-    : Decision<IReadOnlyList<object>>(For, Context)
-{
-    /// <summary>CR 601.2c / 732.1 — the targets are part of a cast or
-    /// activation that can still be reversed.</summary>
-    public bool MayBackOut { get; init; }
-
-    /// <summary>What may be targeted: the pool the request offers.</summary>
-    public IReadOnlyList<object> Candidates() => Request.LegalCandidates ?? Array.Empty<object>();
-
-    public override DecisionCheck Check(IReadOnlyList<object> answer)
-    {
-        if (answer is null) return DecisionCheck.Illegal("no answer");
-        if (answer.Count > Request.MaxTargets)
-            return DecisionCheck.Illegal($"{answer.Count} targets, at most {Request.MaxTargets}");
-        // CR 601.2c — one instance of "target" takes the same object once.
-        if (answer.Distinct(ReferenceEqualityComparer.Instance).Count() != answer.Count)
-            return DecisionCheck.Illegal("the same target twice (CR 601.2c)");
-        var pool = Candidates();
-        if (pool.Count == 0) return DecisionCheck.Legal;
-        if (!MayBackOut && answer.Count < Math.Min(Request.MinTargets, pool.Count))
-            return DecisionCheck.Illegal($"{answer.Count} targets, at least {Request.MinTargets}");
-        foreach (var target in answer)
-        {
-            if (!pool.Any(candidate => ReferenceEquals(candidate, target)))
-                return DecisionCheck.Illegal("a target that is not a candidate");
-        }
-        return DecisionCheck.Legal;
-    }
-
-    /// <summary>Backing out where that is possible: no target is picked for a
-    /// player who may still take the spell or ability back. Otherwise the
-    /// fewest targets the request allows, the first candidates.</summary>
-    public override IReadOnlyList<object> Fallback =>
-        MayBackOut ? Array.Empty<object>() : Candidates().Take(Math.Max(0, Request.MinTargets)).ToList();
-}
-
-/// <summary>
 /// CR 601.2g-h — how a cost is paid: answered with the engine's proposal, the
 /// player's own plan, or a cancel.
 /// </summary>

@@ -34,8 +34,8 @@ internal static class PlayerDecisions
     /// <summary>
     /// The agent that makes <paramref name="player"/>'s choices (the
     /// controller's while they are controlled, CR 720.1), asking through their
-    /// game's channel, for the code that still passes an agent on (the rest of
-    /// #4611, and #4613). Null when none is registered. Ask <see cref="Of(Player)"/>
+    /// game's channel, for the code that still passes an agent on
+    /// (#4613). Null when none is registered. Ask <see cref="Of(Player)"/>
     /// instead wherever the question is put here.
     /// </summary>
     public static IPlayerAgent? AgentOf(Player player)

@@ -57,6 +57,20 @@ public abstract record Decision<TAnswer>(Player For, DecisionContext Context) : 
     /// answered (a combat declaration).</summary>
     internal virtual TAnswer Corrected(TAnswer refused) => Fallback;
 
+    /// <summary>An answer as it is judged, where one thing can be named two
+    /// ways (an ability and its entry on the stack).</summary>
+    internal virtual TAnswer Read(TAnswer answer) => answer;
+
+    /// <summary>How many times a seat is asked again after an answer that is
+    /// not allowed, whatever its kind, before <see cref="Corrected"/> is taken
+    /// and the defect reported.</summary>
+    internal virtual int AsksAgain => 0;
+
+    /// <summary>What the code that asked is handed for an answer the channel
+    /// took. Throws where taking it undoes what asked (a cast without its
+    /// targets is reversed, CR 732.1).</summary>
+    internal virtual TAnswer Accepted(TAnswer answer) => answer;
+
     /// <summary>
     /// An answer this decision allows, computed from what there is to choose
     /// from: what the channel takes when the seat gives none (and records that

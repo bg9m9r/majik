@@ -480,12 +480,14 @@ public sealed class CommanderDeckCardsInAGameTests
     [InlineData("Memnite", true)]
     [InlineData("Seal of Fire", false)]
     [InlineData("Forest", false)]
+    [ExpectsRefusedAnswer(typeof(Majik.Core.Decisions.ChooseTargets))]
     public async Task Putrefy_DestroysATargetArtifactOrCreature_AndTargetsNothingElse(string permanent, bool legal)
     {
         using var game = new TestGame();
         var putrefy = InHand(game, "Putrefy");
         var target = (Permanent)game.Place(game.Bob, permanent);
         (await game.CastAsync(game.Alice, putrefy, target)).Should().Be(legal);
+        game.Services.Decisions.IllegalAnswers(Majik.Core.Decisions.SeatKind.Bot).Should().Be(legal ? 0 : 1);
         await game.ResolveAsync();
         target.Zone.Should().Be(legal ? ZoneType.Graveyard : ZoneType.Battlefield);
         putrefy.Zone.Should().Be(legal ? ZoneType.Graveyard : ZoneType.Hand);

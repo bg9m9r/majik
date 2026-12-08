@@ -671,6 +671,7 @@ public sealed class PoolWideningCardsInAGameTests
     [InlineData("Wasteland", "Karakas", true)]
     [Majik.Core.Api.Tests.DeckValidation.Validates("Strip Mine", 2)]
     [Majik.Core.Api.Tests.DeckValidation.Validates("Wasteland", 2)]
+    [ExpectsRefusedAnswer(typeof(Majik.Core.Decisions.ChooseTargets))]
     public async Task AMine_IsSacrificedToDestroyALand(string mine, string target, bool legal)
     {
         var g = new TestGame();
@@ -678,6 +679,7 @@ public sealed class PoolWideningCardsInAGameTests
         var land = g.Place(g.Bob, target);
 
         (await g.ActivateAsync(g.Alice, NonMana(source), land)).Should().Be(legal);
+        g.Services.Decisions.IllegalAnswers(Majik.Core.Decisions.SeatKind.Bot).Should().Be(legal ? 0 : 1);
         source.Zone.Should().Be(legal ? ZoneType.Graveyard : ZoneType.Battlefield, "the sacrifice is a cost");
         await g.ResolveAsync();
         land.Zone.Should().Be(legal ? ZoneType.Graveyard : ZoneType.Battlefield);

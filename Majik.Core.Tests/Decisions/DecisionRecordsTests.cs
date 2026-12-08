@@ -321,6 +321,129 @@ public sealed class DecisionRecordsTests : IDisposable
     }
 
     [Fact]
+    public void ChooseTargets_WithItsTerms_AndAKnownEmptyPool_AllowsNothing()
+    {
+        // CR 601.2c — an empty pool the engine worked out is "nothing to target".
+        var request = new TargetRequest("up to one target creature", 0, 1, []);
+        var decision = new ChooseTargets(Alice, Because(DecisionReason.Targets), request)
+        {
+            Terms = new TargetTerms(request.Spec, new TargetChooser(Alice)),
+        };
+
+        Allows(decision, []);
+        Refuses(decision, [_bears], "is not a legal target for 'up to one target creature'");
+    }
+
+    [Fact]
+    public void ChooseTargets_WithAnUnknownPool_JudgesEachPickOnItsOwn()
+    {
+        // CR 115.5 — no pool can be worked out; a spell still can't target itself.
+        var request = new TargetRequest("new target", 0, 1, []);
+        var decision = new ChooseTargets(Alice, Because(DecisionReason.Targets), request)
+        {
+            Terms = new TargetTerms(request.Spec, new TargetChooser(Alice) { Self = _bolt }) { PoolUnknown = true },
+        };
+
+        Allows(decision, [_bears]);
+        Refuses(decision, [_bolt], "is not a legal target");
+    }
+
+    [Fact]
+    public void ChooseTargets_AnyOtherTarget_RefusesTheOtherRequirementsPick()
+    {
+        // CR 601.2c
+        var request = new TargetRequest("any other target", 1, 1, []);
+        var decision = new ChooseTargets(Alice, Because(DecisionReason.Targets), request)
+        {
+            Terms = new TargetTerms(request.Spec, new TargetChooser(Alice)) { PoolUnknown = true, Excluded = [_bears] },
+        };
+
+        Allows(decision, [_elves]);
+        Refuses(decision, [_bears], "must be a different target");
+    }
+
+    [Fact]
+    public void ChooseTargets_RefusesTargetsThatBreakTheRiderOnThemTogether()
+    {
+        // CR 601.2c — "with different mana value".
+        var request = new TargetRequest(
+            "any number of target creature cards with different mana value", 0, 3,
+            new object[] { _bears, _theirs, _elves });
+        var decision = new ChooseTargets(Alice, Because(DecisionReason.Targets), request);
+
+        Allows(decision, [_bears, _elves]);
+        Refuses(decision, [_bears, _theirs], "rider on the targets together");
+    }
+
+    [Fact]
+    public void ChooseTargets_ForACopy_TakesAllTheSlotsNewTargetsOrNone()
+    {
+        // CR 707.10 / 115.7
+        var request = new TargetRequest("two target creatures", 0, 2, new object[] { _bears, _elves, _theirs })
+        {
+            CopyRetarget = new SpellCopyRetarget(_bolt, [_bears, _elves], 0, 1),
+        };
+        var decision = new ChooseTargets(Alice, Because(DecisionReason.Targets), request);
+
+        Allows(decision, []);
+        Allows(decision, [_elves, _theirs]);
+        Refuses(decision, [_theirs], "either none or 2");
+        FallsBackTo(decision, []);
+    }
+
+    [Fact]
+    public void ChooseTargets_OfACast_IsReversedOnAnIllegalPick_AlsoWhenNoneIsNeeded()
+    {
+        // CR 732.1
+        var request = new TargetRequest("up to one target creature", 0, 1, new object[] { _bears });
+        var decision = Announcing(request);
+
+        decision.Invoking(d => d.Corrected([_bolt])).Should().Throw<InvalidOperationException>().WithMessage(
+            "Cannot cast Shock: Lightning Bolt is not a legal target for 'up to one target creature' (CR 601.2c).");
+        decision.Accepted([]).Should().BeEmpty();
+    }
+
+    [Fact]
+    public void ChooseTargets_OfACast_WithoutTheTargetsItNeeds_IsReversed()
+    {
+        // CR 601.2c
+        var decision = Announcing(new TargetRequest("target creature", 1, 1, new object[] { _bears }));
+
+        Allows(decision, []);
+        decision.Invoking(d => d.Accepted([])).Should().Throw<InvalidOperationException>()
+            .WithMessage("*needs 1, agent provided 0*");
+    }
+
+    [Fact]
+    public void ChooseTargets_OfATrigger_AsksAgain_ThenKeepsTheLegalPicksAndFillsTheRest()
+    {
+        // CR 603.3d
+        var request = new TargetRequest("two target creatures", 2, 2, new object[] { _bears, _elves, _theirs });
+        var decision = new ChooseTargets(Alice, Because(DecisionReason.Targets), request)
+        {
+            Terms = new TargetTerms(request.Spec, new TargetChooser(Alice))
+            {
+                OnIllegal = OnIllegalTargets.AskAgainThenFill,
+            },
+        };
+
+        decision.AsksAgain.Should().Be(1);
+        decision.Corrected([_theirs, _bolt]).Should().Equal(_theirs, _bears);
+    }
+
+    private ChooseTargets Announcing(TargetRequest request) =>
+        new(Alice, Because(DecisionReason.Targets), request)
+        {
+            MayBackOut = true,
+            Terms = new TargetTerms(request.Spec, new TargetChooser(Alice))
+            {
+                OnIllegal = OnIllegalTargets.ReverseAction,
+                Action = "cast Shock",
+                Rule = "CR 601.2c",
+            },
+        };
+
+    [Fact]
     public void Pay_IsJudgedByThePlanItIsAnsweredWith_AndBackingOutIsAlwaysAllowed()
     {
         // CR 601.2g-h — Alice's one mana source is her Elves: {1}{G} cannot be

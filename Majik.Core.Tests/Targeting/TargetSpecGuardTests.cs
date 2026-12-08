@@ -69,6 +69,7 @@ public class TargetSpecGuardTests(ITestOutputHelper output)
         "Majik.Core/Abilities/ReflexiveTrigger.cs",
         "Majik.Core/Abilities/TargetedLoyalty.cs",
         "Majik.Core/Services/SpellCopier.cs",         // CR 707.10c new targets for a copy
+        "Majik.Core/Decisions/TargetDecision.cs",     // the judge of a chosen target
     };
 
     private static string Root([CallerFilePath] string path = "") =>
