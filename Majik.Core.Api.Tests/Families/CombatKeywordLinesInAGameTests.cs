@@ -97,27 +97,34 @@ public sealed class CombatKeywordLinesInAGameTests
     [ExpectsContainedFault]
     public async Task EveryCombatKeywordLine_ActsOnItsCreatureInCombat(string name)
     {
-        Reported.Value = new List<string>();
         var keywords = Family.LinesOf(name).SelectMany(l => l.Parameters.Split(';')).Distinct().ToList();
         keywords.Should().NotBeEmpty();
-        foreach (var keyword in keywords)
+        foreach (var keyword in keywords) await Plays(name, keyword);
+    }
+
+    /// <summary>The family's games of one keyword on one creature card. A
+    /// card whose keyword line the family does not read whole (a keyword of
+    /// another kind stands beside them: "Flying, first strike, protection
+    /// from black") plays them from its own <c>[Validates]</c> test, which is
+    /// marked <c>[ExpectsContainedFault]</c> like the theory above.</summary>
+    internal static Task Plays(string name, string keyword)
+    {
+        Reported.Value ??= new List<string>();
+        return keyword switch
         {
-            await (keyword switch
-            {
-                "flying" => Flying(name),
-                "reach" => Reach(name),
-                "vigilance" => Vigilance(name),
-                "haste" => Haste(name),
-                "lifelink" => Lifelink(name),
-                "trample" => Trample(name),
-                "deathtouch" => Deathtouch(name),
-                "first strike" => FirstStrike(name),
-                "double strike" => DoubleStrike(name),
-                "menace" => Menace(name),
-                "defender" => Defender(name),
-                _ => throw new InvalidOperationException(keyword),
-            });
-        }
+            "flying" => Flying(name),
+            "reach" => Reach(name),
+            "vigilance" => Vigilance(name),
+            "haste" => Haste(name),
+            "lifelink" => Lifelink(name),
+            "trample" => Trample(name),
+            "deathtouch" => Deathtouch(name),
+            "first strike" => FirstStrike(name),
+            "double strike" => DoubleStrike(name),
+            "menace" => Menace(name),
+            "defender" => Defender(name),
+            _ => throw new InvalidOperationException(keyword),
+        };
     }
 
     // ── the keywords ────────────────────────────────────────────────────

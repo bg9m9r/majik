@@ -76,8 +76,18 @@ public static class OracleManaBinder
 
     // {T}: Add one mana of any color.  — Mox Opal, City of Brass, etc.
     // Bind as five separate ManaAbility options (one per WUBRG).
+    // Not "... of any color in your commander's color identity": that clause
+    // is CommanderIdentityManaRegex's, and never five free colours.
     private static readonly Regex TapForAnyColorRegex = new(
-        @"\{T\}\s*:\s*Add\s+one\s+mana\s+of\s+any\s+color",
+        @"\{T\}\s*:\s*Add\s+one\s+mana\s+of\s+any\s+color(?!\s+in\s+your\s+commander)",
+        RegexOptions.IgnoreCase);
+
+    // {T}: Add one mana of any color in your commander's color identity.
+    // — Command Tower, Arcane Signet, Commander's Sphere, Path of Ancestry,
+    // Hidden Hideout (CR 903.4, 106.5). Bound by CommanderIdentityMana: only
+    // the colours of the controller's commanders' identity, none without one.
+    private static readonly Regex CommanderIdentityManaRegex = new(
+        @"(?<!,\s*)\{T\}\s*:\s*Add\s+one\s+mana\s+of\s+any\s+color\s+in\s+your\s+commander's\s+color\s+identity\.?",
         RegexOptions.IgnoreCase);
 
     // {T}, Pay 1 life: Add {U} or {R}.  — Modern Horizons "Horizon Canopy"
@@ -488,6 +498,15 @@ public static class OracleManaBinder
                 BindGemstoneMine(payLifeLand, text, controller);
                 return;
             }
+        }
+
+        // CR 903.4, 106.5 — "{T}: Add one mana of any color in your commander's
+        // color identity." is bound for every card that prints it by the one
+        // mechanism for the clause, then removed so nothing below reads it.
+        if (card is Permanent identityMana && CommanderIdentityManaRegex.IsMatch(text))
+        {
+            CommanderIdentityMana.AddTo(identityMana, controller);
+            text = CommanderIdentityManaRegex.Replace(text, string.Empty);
         }
 
         // Single source of truth for the bare-{T} mana clauses: ParseTapManaCosts
