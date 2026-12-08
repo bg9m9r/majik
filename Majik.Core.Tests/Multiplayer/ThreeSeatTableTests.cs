@@ -1,6 +1,7 @@
 using System.Runtime.CompilerServices;
 using FluentAssertions;
 using Majik.Core.CardData;
+using Majik.TestSupport;
 using Xunit;
 using Xunit.Abstractions;
 
@@ -74,18 +75,22 @@ public class ThreeSeatTableTests(ITestOutputHelper output)
             .Should().BeEmpty("every unproved line names its issue");
     }
 
-    [Theory]
-    [InlineData(OpponentWordings.TargetOpponent)]
-    [InlineData(OpponentWordings.EachPlayer)]
-    [InlineData(OpponentWordings.AnOpponent)]
-    [InlineData(OpponentWordings.DefendingPlayer)]
-    public void TheUnprovedCount_IsItsCeiling(OpponentWordings wording)
+    /// <summary>#4869 — the unproved rows per wording, read from the table
+    /// here and on main: the number only falls, and no number is checked in.
+    /// "Each opponent" has its own list, with an issue per line.</summary>
+    [Fact]
+    public void TheUnprovedCount_OnlyFalls()
     {
-        var unproved = ThreeSeatTable.Rows().Count(r => r.Wording == wording && r.Tests.Count == 0);
+        var eachOpponent = OpponentWording.Name(OpponentWordings.EachOpponent);
 
-        unproved.Should().Be(UnprovedThreeSeatLines.Ceilings[wording],
-            $"the unproved \"{OpponentWording.Name(wording)}\" rows are a ceiling that only falls: " +
-            "a new card that names opponents needs its three-seat proof, and a new proof lowers the ceiling");
+        Ratchet.Rises("three-seat-unproved", tree =>
+                Ratchet.Rows(tree.Read("Majik.Core.Tests/Multiplayer/" + ThreeSeatTable.FileName))
+                    .Skip(1)
+                    .Where(r => r[3] == "-" && r[2] != eachOpponent)
+                    .GroupBy(r => r[2])
+                    .ToDictionary(g => g.Key, g => g.Count()))
+            .Should().BeEmpty(
+                "the unproved rows of a wording only fall: a new card that names opponents needs its three-seat proof");
     }
 
     [Theory]
