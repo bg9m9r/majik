@@ -159,11 +159,13 @@ internal static class LegacyBoard
         Layer.Type => Sublayer.Type,
         Layer.Color => Sublayer.Color,
         Layer.Abilities => Sublayer.Abilities,
-        Layer.PT_Cda => Sublayer.PtCda,
         Layer.PT_SetBase => Sublayer.PtSet,
         Layer.PT_Modify => Sublayer.PtModify,
         Layer.PT_Switch => Sublayer.PtSwitch,
-        _ => throw new ArgumentOutOfRangeException(nameof(layer), layer, "A layer CR 613.1 and 613.4 do not have."),
+        // No registered effect declares layer 7a (PowerToughnessSublayerGuardTests): only a
+        // characteristic-defining ability applies there (CR 613.4a), and that is an ability
+        // of the object, captured below.
+        _ => throw new ArgumentOutOfRangeException(nameof(layer), layer, "No registered effect applies in this layer (CR 613.1, 613.4a)."),
     };
 
     /// <summary>CR 613.7 — the game's clock counts from <see cref="LogicalClock.Epoch"/>.</summary>
