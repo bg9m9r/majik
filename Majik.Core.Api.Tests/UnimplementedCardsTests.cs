@@ -184,6 +184,7 @@ public class UnimplementedCardsTests
         ["Abzan Kin-Guard"] = "Its rules text is not supported yet.",
         ["Old Thrush"] = "This card is new and not supported yet.",
         ["Ragavan, Nimble Pilferer"] = "Dash is not supported yet.",
+        ["Kird Ape"] = "Part of this card is not supported yet: a continuous effect it prints is not applied, text that applies while it is on the battlefield is not applied.",
         [ShellLand] = "Its rules text is not supported yet.",
     };
 

@@ -126,7 +126,9 @@ public sealed class UncalledOverloadGuardTests
             loss.Missing.Should().BeEquivalentTo(row[1].Split(" | "), name);
             CardImplementation.CitedItems().Should().ContainKey(loss.Issue, $"{name}'s item is checked for being open");
             UncalledOverloadLosses.Reason(name).Should().Contain($"#{loss.Issue}").And.StartWith($"{name} is not implemented in full");
-            var summary = UncalledOverloadLosses.Summary(name);
+            var summary = CardImplementation.RefusalOf(name)!.Reason == UncalledOverloadLosses.Reason(name)
+                ? CardImplementation.RefusalOf(name)!.Summary // what a client shows (NotPlayableSummary)
+                : UncalledOverloadLosses.Summary(name);
             summary.Should().StartWith("Part of this card is not supported yet: ").And.EndWith(".")
                 .And.NotContain(name).And.NotContain("#").And.NotContain(";").And.NotContain("Effect").And.NotContain("Event");
         }

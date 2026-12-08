@@ -181,8 +181,7 @@ public static class CardImplementation
         // (owner decision, 2026-12-07, #4885): the rows of the guard's file.
         if (UncalledOverloadLosses.Reason(name) is { } lost)
         {
-            reason = lost;
-            return false;
+            return new(lost, UncalledOverloadLosses.Summary(name)!);
         }
         if (NewCards.AwaitsDefinition(name))
         {
