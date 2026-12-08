@@ -89,6 +89,10 @@ public sealed class RevealCardFromHandReplacement : IReplacementEffect<ZoneMoveI
         return intent;
     }
 
+    /// <summary>#4710 — not asked: no card was revealed for this entry.</summary>
+    public ZoneMoveIntent? IfNotAsked(ZoneMoveIntent intent, IReadOnlyList<object> history) =>
+        Replace(intent, history);
+
     /// <summary>
     /// Async path — genuinely <c>await</c>s the controller's agent so a human's
     /// reveal choice never blocks a thread-pool thread. Only prompts when the

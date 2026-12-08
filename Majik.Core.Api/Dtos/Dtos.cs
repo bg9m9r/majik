@@ -172,7 +172,13 @@ public sealed record CardSnapshotDto(
     // Null only from constructions predating these fields (and OwnerId for a
     // card with no owner).
     string? Zone = null,
-    Guid? OwnerId = null);
+    Guid? OwnerId = null,
+    // majik.client#52 — what the refused card is missing, in plain words for
+    // a player, as one sentence that names neither the card nor an item
+    // ("Dash is not supported yet."). A client shows it beside the card;
+    // NotPlayableReason stays the full reason. Set only when IsPlayable is
+    // false; null otherwise.
+    string? NotPlayableSummary = null);
 
 /// <summary>One ability of a card.</summary>
 /// <param name="Kind">"Activated", "Loyalty", "Triggered", "Static", ….</param>

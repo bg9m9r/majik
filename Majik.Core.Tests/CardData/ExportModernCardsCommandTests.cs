@@ -3,6 +3,7 @@ using System.Text;
 using FluentAssertions;
 using Majik.Console.Commands;
 using Majik.Core.CardData;
+using Majik.Core.Rules;
 using Xunit;
 
 namespace Majik.Core.Tests.CardData;
@@ -152,6 +153,100 @@ public class ExportModernCardsCommandTests
             "Contract from Below",
         });
     }
+
+    /// <summary>#4882 — Commander is a pool format of its own: a card whose
+    /// only legality is <c>commander</c>, legal or banned, has a row, and the
+    /// row keeps that legality for the Commander deck check. A sticker sheet
+    /// has none, whatever legality the input gives it: it is not a card
+    /// (CR 123.2).</summary>
+    [Fact]
+    public async Task Run_KeepsACardOnlyCommanderHas_LegalOrBanned()
+    {
+        ExportModernCardsCommand.PoolFormats.Should().Contain("commander");
+
+        using var tmp = new TempFiles();
+        var inputPath = tmp.WriteText("scryfall.json", CommanderOnlyJson);
+        var outputPath = tmp.Path("modern-cards.json.gz");
+
+        var log = new StringWriter();
+        var exit = await ExportModernCardsCommand.RunAsync(
+            inputPath, outputPath, log, BoltOnlySanityCheck);
+        exit.Should().Be(0, log.ToString());
+
+        var rows = ReadGzippedSeed(outputPath);
+        rows.Select(r => r.Name).Should().BeEquivalentTo(new[]
+        {
+            "Lightning Bolt",
+            "A Commander Only Card",
+            "A Commander Banned Card",
+        });
+        rows.Should().NotContain(r => r.TypeLine == ExportModernCardsCommand.StickerSheetTypeLine);
+
+        var cards = CardSeed.ToEntities(rows).ToDictionary(c => c.Name);
+        cards["A Commander Only Card"].LegalityIn(GameFormat.Commander).Should().Be(CardLegality.Legal);
+        cards["A Commander Banned Card"].LegalityIn(GameFormat.Commander).Should().Be(CardLegality.Banned);
+        cards["A Commander Banned Card"].LegalityIn(GameFormat.Vintage).Should().Be(CardLegality.NotLegal);
+    }
+
+    private const string CommanderOnlyJson = """
+        [
+          {
+            "id": "id-bolt",
+            "oracle_id": "o-bolt",
+            "set": "tst",
+            "layout": "normal",
+            "name": "Lightning Bolt",
+            "type_line": "Instant",
+            "oracle_text": "Lightning Bolt deals 3 damage to any target.",
+            "legalities": { "commander": "legal" },
+            "released_at": "1993-08-05"
+          },
+          {
+            "id": "id-only",
+            "oracle_id": "o-only",
+            "set": "tst",
+            "layout": "normal",
+            "name": "A Commander Only Card",
+            "type_line": "Instant",
+            "oracle_text": "...",
+            "legalities": { "modern": "not_legal", "legacy": "not_legal", "vintage": "not_legal", "commander": "legal" },
+            "released_at": "1993-08-05"
+          },
+          {
+            "id": "id-banned",
+            "oracle_id": "o-banned",
+            "set": "tst",
+            "layout": "normal",
+            "name": "A Commander Banned Card",
+            "type_line": "Instant",
+            "oracle_text": "...",
+            "legalities": { "modern": "not_legal", "legacy": "not_legal", "vintage": "not_legal", "commander": "banned" },
+            "released_at": "1993-08-05"
+          },
+          {
+            "id": "id-brawl",
+            "oracle_id": "o-brawl",
+            "set": "tst",
+            "layout": "normal",
+            "name": "A Brawl Only Card",
+            "type_line": "Instant",
+            "oracle_text": "...",
+            "legalities": { "commander": "not_legal", "brawl": "legal", "oathbreaker": "legal" },
+            "released_at": "1993-08-05"
+          },
+          {
+            "id": "id-sheet",
+            "oracle_id": "o-sheet",
+            "set": "tst",
+            "layout": "normal",
+            "name": "A Sticker Sheet",
+            "type_line": "Stickers",
+            "oracle_text": "{TK}{TK} — Flying",
+            "legalities": { "modern": "not_legal", "legacy": "not_legal", "vintage": "not_legal", "commander": "legal" },
+            "released_at": "2022-10-07"
+          }
+        ]
+        """;
 
     private const string LegacyAndVintageJson = """
         [

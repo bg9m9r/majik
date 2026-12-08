@@ -102,6 +102,12 @@ public static partial class DeckValidator
             {
                 Add(DeckProblemKind.NotADeckCard, name, $"{name}: type not legal in Constructed");
             }
+            else if (IsAttraction(typeLine))
+            {
+                // A game has no Attraction deck yet, so the card has no place.
+                Add(DeckProblemKind.NotADeckCard, name,
+                    $"{name}: an Attraction card is not part of a deck; it belongs to an Attraction deck (CR 717.2)");
+            }
 
             switch (card.LegalityIn(format))
             {
@@ -129,6 +135,11 @@ public static partial class DeckValidator
 
         return problems;
     }
+
+    /// <summary>CR 717.1 — Attraction is an artifact subtype.</summary>
+    private static bool IsAttraction(string typeLine) =>
+        typeLine.Split('—') is [_, var subtypes]
+        && subtypes.Split(' ', StringSplitOptions.RemoveEmptyEntries).Contains("Attraction", StringComparer.Ordinal);
 
     /// <summary>CR 100.2a, 903.5b — any number of a basic land; a card's own
     /// text may raise or lift the format's limit.</summary>
