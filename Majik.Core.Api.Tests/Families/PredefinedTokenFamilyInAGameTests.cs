@@ -255,6 +255,11 @@ public sealed class PredefinedTokenFamilyInAGameTests
                 copy = (Permanent)t.In(t.Alice, ZoneType.Battlefield, "Ornithopter");
                 t.TargetOrder.Enqueue(copy.InstanceId);
                 t.TargetOrder.Enqueue(original.InstanceId);
+                // Pass: the next prompt is built with the token on the battlefield.
+                return null;
+            },
+            () =>
+            {
                 var saheeli = (Permanent)t.In(t.Alice, ZoneType.Battlefield, "Saheeli, Sublime Artificer");
                 return new ActivateLoyaltyAbilityCommand(saheeli.InstanceId,
                     saheeli.EffectiveAbilities.OfType<LoyaltyAbility>().Single(l => l.LoyaltyChange == -2).Id);
