@@ -141,6 +141,9 @@ public static class SearingBloodFactory
         // fence — a creature that already died earlier this turn isn't
         // retroactively counted). CR 700.4 — Battlefield→Graveyard = dies.
         var resolvedAt = Majik.Core.Game.LogicalClockScope.Current.NextTimestamp();
+        // CR 603.7c / 400.7 — "that creature" is this object: the same card back
+        // on the battlefield and dying is another creature.
+        var seared = About.Watching(target);
         var damageEffect = new Effect(
             $"{CardName}: 3 damage to {controllerAtResolution.Name} ({target.Name} died this turn)",
             // CR 119 — this is *damage* to the player (relevant for lifelink /
@@ -151,8 +154,9 @@ public static class SearingBloodFactory
         var delayed = new DelayedTriggeredAbility(
             source: target,
             controller: controllerAtResolution,
+            about: seared,
             condition: new EventTriggerCondition<CardMovedEvent>(
-                (e, _) => ReferenceEquals(e.DepartedCard, target)
+                (e, _) => seared.IsAbout(e)
                           && e.FromZone == ZoneType.Battlefield
                           && e.ToZone == ZoneType.Graveyard
                           && e.Timestamp > resolvedAt),
