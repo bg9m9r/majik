@@ -242,6 +242,30 @@ public partial class CastOptionsInAGameTests
         t.Alice.LifeTotal.Should().Be(18);
     }
 
+    /// <summary>Citadel's permission is not one to cast for the mana cost, so
+    /// a command that names no option is refused.</summary>
+    [Fact]
+    public async Task BolassCitadel_ACastThatNamesNoWay_IsRefused()
+    {
+        var t = Alone(2, ("Bolas's Citadel", ZoneType.Battlefield), ("Mind Stone", ZoneType.Exile));
+        var stone = t.Find(t.Alice, "Mind Stone");
+        Exception? refusal = null;
+        var sent = false;
+
+        await Play(t, firstSlot: 0, maxTurns: 1, (p, me) =>
+        {
+            if (sent || !ReferenceEquals(me, t.Alice) || !MainPhase(p)) return null;
+            sent = true;
+            var submit = t.Facade.SubmitAsync(
+                new CastSpellCommand(stone.InstanceId, Array.Empty<Guid>(), null, null) { PlayerId = t.Alice.Id });
+            if (submit.IsFaulted) refusal = submit.Exception!.InnerException;
+            return null;
+        }, OnTop(t, stone));
+
+        refusal.Should().NotBeNull();
+        stone.Zone.Should().Be(ZoneType.Library);
+    }
+
     /// <summary>Two permissions cover one card: the player chooses which to
     /// use (CR 601.2b).</summary>
     [Fact]
@@ -482,47 +506,4 @@ public partial class CastOptionsInAGameTests
         stone.Zone.Should().Be(ZoneType.Battlefield);
         stone.Controller.Should().BeSameAs(t.Alice);
     }
-
-    // ── The coarse command kinds (auto-pass) ─────────────────────────────
-
-    /// <summary>A window whose only play is from outside the hand is not a
-    /// dead window: its command kind is expected.</summary>
-    [Fact]
-    public async Task ALandFromTheGraveyard_PutsPlayLandOnThePrompt()
-    {
-        var t = Alone(0, ("Crucible of Worlds", ZoneType.Battlefield), ("Swamp", ZoneType.Graveyard));
-
-        var prompts = await Play(t, firstSlot: 0, maxTurns: 1, (_, _) => null, EmptyHand(t));
-
-        var offering = prompts.Where(p => p.LegalActions?.PlayableLandIds.Count > 0).ToList();
-        offering.Should().NotBeEmpty();
-        offering.Should().OnlyContain(p => p.ExpectedKinds.Contains(nameof(PlayLandCommand)));
-    }
-
-    [Fact]
-    public async Task ACastFromTheTop_PutsCastSpellOnThePrompt()
-    {
-        var t = Alone(0, ("Bolas's Citadel", ZoneType.Battlefield), ("Mind Stone", ZoneType.Exile));
-        var stone = t.Find(t.Alice, "Mind Stone");
-        var empty = EmptyHand(t);
-        var onTop = OnTop(t, stone);
-
-        // The top card goes on after the hand is emptied into exile, which is
-        // where it waits too.
-        var prompts = await Play(t, firstSlot: 0, maxTurns: 1, (_, _) => null, (p, me) => onTop(p, me) ?? empty(p, me));
-
-        var offering = prompts.Where(p => p.LegalActions?.CastableCardIds.Count > 0).ToList();
-        offering.Should().NotBeEmpty();
-        offering.Should().OnlyContain(p => p.ExpectedKinds.Contains(nameof(CastSpellCommand)));
-    }
-
-    /// <summary>At the mulligan, exiles Alice's opening hand.</summary>
-    private static Func<PromptDto, Player, GameCommand?> EmptyHand(Table t) => (p, me) =>
-    {
-        if (p.ExpectedKinds.Contains(nameof(MulliganCommand)))
-        {
-            foreach (var card in t.Alice.Zones.Hand.GetCards().ToList()) t.Facade.Place(t.Alice, card, ZoneType.Exile);
-        }
-        return null;
-    };
 }

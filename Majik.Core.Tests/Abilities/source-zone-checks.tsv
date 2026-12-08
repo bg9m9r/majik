@@ -21,7 +21,6 @@ CindervinesFactory.cs	1	sacrifices, exiles or moves itself
 CoalitionRelicFactory.cs	2	removes its own charge counters for mana
 CodexShredderFactory.cs	1	sacrifices, exiles or moves itself
 ConjurersBaubleFactory.cs	1	sacrifices, exiles or moves itself
-CrucibleOfWorldsFactory.cs	1	a static ability (not a resolving ability)
 CryptcallerChariotFactory.cs	1	acts only on itself (counters, transform, tap, sacrifice, exile)
 DarksteelReactorFactory.cs	1	acts only on itself (counters, transform, tap, sacrifice, exile)
 DauntlessBodyguardFactory.cs	1	sacrifices, exiles or moves itself
@@ -83,7 +82,6 @@ PugnaciousHammerskullFactory.cs	1	acts only on itself (counters, transform, tap,
 PyriteSpellbombFactory.cs	1	sacrifices, exiles or moves itself
 PyromancerAscensionFactory.cs	1	acts only on itself (counters, transform, tap, sacrifice, exile)
 RagingRavineFactory.cs	1	acts only on itself (counters, transform, tap, sacrifice, exile)
-RamunapExcavatorFactory.cs	1	a static ability (not a resolving ability)
 RatchetBombFactory.cs	1	acts only on itself (counters, transform, tap, sacrifice, exile)
 ReckonerBankbusterFactory.cs	1	acts only on itself (counters, transform, tap, sacrifice, exile)
 RenegadeMapFactory.cs	1	sacrifices, exiles or moves itself
