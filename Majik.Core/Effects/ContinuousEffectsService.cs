@@ -614,7 +614,7 @@ public sealed class ContinuousEffectsService
     /// and the printed/static colour set. SHARED by both the zero-effect fast
     /// path and the full layer pipeline so the two can never diverge.
     /// </summary>
-    private static PermanentCharacteristics SeedPrintedCharacteristics(Permanent permanent)
+    internal static PermanentCharacteristics SeedPrintedCharacteristics(Permanent permanent)
     {
         // CR 712.8e — a transforming permanent with its back face up has the
         // back face's characteristics: every read below goes through

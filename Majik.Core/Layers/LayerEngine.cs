@@ -177,7 +177,7 @@ public static class LayerEngine
                     if (abilities[a].Def is not AbilityDef.Static ability) continue;
                     // CR 113.6: a static ability functions on the battlefield;
                     // a characteristic-defining one everywhere (CR 604.3).
-                    if (!onBattlefield && !ability.CharacteristicDefining) continue;
+                    if (!ability.FunctionsWhileIn(obj.Zone)) continue;
                     var key = new EffectKey(-1, o, abilities[a], -1);
                     present?.Add(key);
                     AddParts(found, sublayer, key, ability.Effect,

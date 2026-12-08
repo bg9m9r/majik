@@ -166,5 +166,15 @@ public abstract record AbilityDef
         public ContinuousEffectDef Effect { get; }
 
         public bool CharacteristicDefining { get; }
+
+        /// <summary>CR 113.6b — the zones the ability functions in when it says
+        /// so itself ("as long as this card isn't on the battlefield"); null for
+        /// the rule: the battlefield, or every zone for a characteristic-defining
+        /// ability.</summary>
+        public ImmutableHashSet<Zones.ZoneType>? FunctionsIn { get; init; }
+
+        /// <summary>Whether the ability functions while its object is in <paramref name="zone"/>.</summary>
+        public bool FunctionsWhileIn(Zones.ZoneType zone) =>
+            FunctionsIn?.Contains(zone) ?? (CharacteristicDefining || zone == Zones.ZoneType.Battlefield);
     }
 }
