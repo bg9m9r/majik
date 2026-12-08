@@ -1,5 +1,7 @@
 using FluentAssertions;
 using Majik.Core.Api.Commands;
+using Majik.Core.Api.Dtos;
+using Majik.Core.Api.Tests.DeckValidation;
 using Majik.Core.Cards;
 using Majik.Core.Zones;
 using Xunit;
@@ -16,6 +18,7 @@ namespace Majik.Core.Api.Tests.DeckCardBehaviour;
 public sealed class SequentialClausesInAGameTests
 {
     [Fact]
+    [Validates("Faithless Looting", 1)]
     public async Task FaithlessLooting_DrawsTwo_ThenDiscardsTheTwoCardsItsCasterChooses()
     {
         var t = LiveTable.Create(new Seat(Hand: ["Faithless Looting", "Lightning Bolt", "Shock", "Opt"], Battlefield: ["Mountain"]), new Seat());
@@ -39,6 +42,7 @@ public sealed class SequentialClausesInAGameTests
     }
 
     [Fact]
+    [Validates("Faithful Mending", 1)]
     public async Task FaithfulMending_GainsTwoLife_DrawsTwo_ThenDiscardsTwo()
     {
         var t = LiveTable.Create(new Seat(Hand: ["Faithful Mending", "Lightning Bolt", "Shock"], Battlefield: ["Plains", "Island"]), new Seat());
@@ -57,6 +61,74 @@ public sealed class SequentialClausesInAGameTests
         bolt.Zone.Should().Be(ZoneType.Graveyard);
         shock.Zone.Should().Be(ZoneType.Graveyard);
         t.Alice.Zones.Hand.Count.Should().Be(2, "the two cards drawn");
+    }
+
+    [Theory]
+    [InlineData("Faithless Looting", "Mountain,Mountain,Mountain")]
+    [InlineData("Faithful Mending", "Plains,Island,Island")]
+    [Validates("Faithless Looting", 2)]
+    [Validates("Faithful Mending", 2)]
+    public async Task Flashback_CastsFromTheGraveyardForItsCost_ThenExilesTheCard(string name, string lands)
+    {
+        var t = LiveTable.Create(new Seat(Hand: ["Lightning Bolt", "Shock"], Battlefield: lands.Split(','),
+            Graveyard: [name]), new Seat());
+        var card = t.In(t.Alice, ZoneType.Graveyard, name);
+        var bolt = t.In(t.Alice, ZoneType.Hand, "Lightning Bolt");
+        var shock = t.In(t.Alice, ZoneType.Hand, "Shock");
+        t.PreferTargets.Add(bolt.InstanceId);
+        t.PreferTargets.Add(shock.InstanceId);
+        var library = -1;
+
+        await t.RunAsync(FlashbackOnce(t, card, () => library = t.Alice.Zones.Library.Count), maxTurns: 1);
+
+        t.Problems.Should().BeEmpty();
+        card.Zone.Should().Be(ZoneType.Exile, "a spell cast with flashback is exiled (CR 702.34a)");
+        t.Alice.Zones.Library.Count.Should().Be(library - 2, "draw two cards");
+        bolt.Zone.Should().Be(ZoneType.Graveyard, "then discard two cards");
+        shock.Zone.Should().Be(ZoneType.Graveyard);
+        t.Alice.Zones.Battlefield.GetCards().OfType<Permanent>().Count(p => p.IsTapped)
+            .Should().Be(3, "the flashback cost is three mana");
+    }
+
+    [Theory]
+    [InlineData("Faithless Looting", "Mountain,Mountain")]
+    [InlineData("Faithful Mending", "Plains,Island")]
+    public async Task Flashback_IsNotOfferedWithoutItsCost(string name, string lands)
+    {
+        var t = LiveTable.Create(new Seat(Battlefield: lands.Split(','), Graveyard: [name]), new Seat());
+        var card = t.In(t.Alice, ZoneType.Graveyard, name);
+
+        await t.RunAsync(FlashbackOnce(t, card, () => { }), maxTurns: 1);
+
+        card.Zone.Should().Be(ZoneType.Graveyard, "two lands cannot pay a three-mana flashback cost");
+    }
+
+    /// <summary>At the first main-phase priority, casts <paramref name="card"/>
+    /// by the flashback option if the game offers one.</summary>
+    private static Func<PromptDto, GameCommand?> FlashbackOnce(LiveTable t, ICard card, Action before)
+    {
+        var done = false;
+        return p =>
+        {
+            if (done || !p.ExpectedKinds.Contains(nameof(CastSpellCommand))) return null;
+            done = true;
+            before();
+            var option = p.LegalActions?.CastOptions?.FirstOrDefault(o => o.CardInstanceId == card.InstanceId);
+            return option is null ? null : new CastSpellCommand(card.InstanceId, Array.Empty<Guid>(), null, null, option.Id);
+        };
+    }
+
+    [Fact]
+    public async Task WanderInDeath_IsRefused_UntilItsCyclingIsOffered()
+    {
+        var t = LiveTable.Create(new Seat(Hand: ["Wander in Death"], Battlefield: ["Swamp", "Swamp", "Swamp"],
+            Graveyard: ["Grizzly Bears"]), new Seat());
+        var wander = t.In(t.Alice, ZoneType.Hand, "Wander in Death");
+
+        await t.RunAsync(t.InMain(() => LiveTable.Cast(wander)), maxTurns: 1);
+
+        t.Problems.Should().ContainSingle().Which.Should().Contain("#4863");
+        wander.Zone.Should().Be(ZoneType.Hand);
     }
 
     [Fact]

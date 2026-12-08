@@ -46,30 +46,5 @@ public sealed class YouDiscardTemplate : ISpellTemplate
     }
 
     public SpellDefinition Rehydrate(IReadOnlyDictionary<string, string> @params, SpellBindContext ctx) =>
-        Spell(SpellTemplateHelpers.WordToInt(@params["n"]), ctx.Caster);
-
-    internal static SpellDefinition Spell(int n, Player caster) => new(
-        Modes: Array.Empty<string>(), HasVariableX: false,
-        TargetRequests: Array.Empty<TargetRequest>(),
-        EffectFactory: _ => new IEffect[]
-        {
-            new Effect($"discard {n}", async rc =>
-            {
-                var player = ResolvingGame.PlayerFor(rc, caster);
-                var agent = rc.AgentFor(player);
-                var bus = ResolvingGame.EventBus(rc, null);
-                for (var i = 0; i < n; i++)
-                {
-                    var hand = player.Zones.Hand.GetCards().ToList();
-                    if (hand.Count == 0) return;
-                    ICard? pick = null;
-                    if (agent is not null)
-                        pick = await agent.ChooseFromHandAsync(player, hand, BotIntent.DiscardCost).ConfigureAwait(false);
-                    // The discard is not optional (CR 701.9a): a seat that
-                    // declines still discards.
-                    if (pick is null || pick.Zone != ZoneType.Hand || !hand.Contains(pick)) pick = hand[^1];
-                    Fx.DiscardCard(player, pick, wasCost: false, bus);
-                }
-            }),
-        });
+        Majik.Core.Effects.CasterDiscardsEffect.Spell(SpellTemplateHelpers.WordToInt(@params["n"]), ctx.Caster);
 }

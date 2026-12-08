@@ -12,14 +12,17 @@ public sealed class ReanimateFromGraveyardTemplate : ISpellTemplate
     // single-target (Raise Dead, Call to Mind) and multi-target / variable-N
     // (Soul Salvage, Death Denied, Macabre Waltz, Aphetto Dredging) variants.
     //
-    // The runtime stub returns ONE chosen target card to its owner's hand — a
-    // v1 simplification for multi-target wordings. The kind string is purely
-    // a display label for the target request; the resolver does not enforce
-    // it. Color/keyword/tribe restrictions in the oracle text ("green card",
-    // "Goblin card", "with cycling") are also lossy at v1.
+    // The captured phrase is the target request's description: the engine's
+    // pool honours whose graveyard it names and the card's type, subtype,
+    // colour and mana value words, and nothing else (see Unenforceable).
     private static readonly Regex Pattern = new(
         @"return\s+(?:(?<upto>up\s+to\s+)?(?<n>one|two|three|four|five|six|seven|eight|nine|ten|x)\s+)?(?<t>target\s+(?<kind>(?:[\w-]+(?:\s+(?:or|and)\s+[\w-]+)*)?)\s*cards?\s+(?:[\w\s,-]*?\s+)?from\s+(?:your|a|an\s+opponent'?s?)\s+graveyard)\s+to\s+your\s+hand",
         RegexOptions.IgnoreCase);
+
+    /// <summary>A restriction the target pool does not enforce: a relation
+    /// between the targets ("that share a creature type") or a "with …" that
+    /// is not mana value ("with cycling").</summary>
+    private static readonly Regex Unenforceable = new(@"\bshares?\b|\bwith\s+(?!mana\s+value\b)", RegexOptions.IgnoreCase);
 
     public int Priority => 50;
     public string Name => "ReanimateFromGraveyard";
@@ -36,10 +39,10 @@ public sealed class ReanimateFromGraveyardTemplate : ISpellTemplate
         // #3936 — "up to two target creature cards" (Macabre Waltz) returns
         // up to two (CR 115.1, 601.2c); the count is read, not dropped. An X
         // count keeps the single target it had, and so does a description the
-        // target filter cannot enforce ("that share a creature type": the
-        // count stays text the template does not account for).
+        // target pool cannot enforce: the count stays text the template does
+        // not account for, so the spell is refused (#3538).
         if (m.Groups["n"].Success && !m.Groups["n"].Value.Equals("x", StringComparison.OrdinalIgnoreCase)
-            && !m.Groups["t"].Value.Contains("share", StringComparison.OrdinalIgnoreCase))
+            && !Unenforceable.IsMatch(m.Groups["t"].Value))
         {
             result["n"] = m.Groups["n"].Value.ToLowerInvariant();
             result["upTo"] = m.Groups["upto"].Success ? "1" : "0";
