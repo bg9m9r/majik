@@ -30,6 +30,13 @@ public static class UnimplementedCards
         ["Krenko's Buzzcrusher"] = new(4731, "When this creature enters, for each player, destroy up to one nonbasic land that player controls. For each land destroyed this way, its controller may search their library for a basic land card, put it onto the battlefield tapped, then shuffle."),
         ["Sandworm"] = new(4731, "When this creature enters, destroy target land. Its controller may search their library for a basic land card, put it onto the battlefield tapped, then shuffle."),
         ["White Orchid Phantom"] = new(4731, "When this creature enters, destroy up to one target nonbasic land. Its controller may search their library for a basic land card, put it onto the battlefield tapped, then shuffle."),
+        // #4878 — text that depends on having escaped (CR 702.138c-d), beyond a fixed number of +1/+1 counters.
+        ["Tizerus Charger"] = new(4878, "This creature escapes with your choice of a +1/+1 counter or a flying counter on it."),
+        ["Pharika's Spawn"] = new(4878, "When it enters this way, each opponent sacrifices a non-Gorgon creature of their choice."),
+        // #4873 — an escape cost other than "exile N other cards" (CR 702.138a) is never offered. Refused, not
+        // listed in CastWays (as for #4804, owner decision, 2026-12-07).
+        ["Nethergoyf"] = new(4873, "Escape—{2}{B}, Exile any number of other cards from your graveyard with four or more card types among them."),
+        ["Lunar Hatchling"] = new(4873, "Escape—{4}{G}{U}, Exile a land you control, Exile five other cards from your graveyard."),
         // #4353 — the attack trigger's second mode is not built.
         ["Territorial Kavu"] = new(4353, "Exile up to one target card from a graveyard."),
         // #4354 — "has all activated abilities of" a changing card (CR 613.1f): the grant is not built.
@@ -181,8 +188,6 @@ public static class UnimplementedCards
         ["Fireblast"] = new(4804, "You may sacrifice two Mountains rather than pay this spell's mana cost."),
         ["Foil"] = new(4804, "You may discard an Island card and another card rather than pay this spell's mana cost."),
         ["Snuff Out"] = new(4804, "If you control a Swamp, you may pay 4 life rather than pay this spell's mana cost."),
-        // #3858 — delve cannot be used to pay (same owner decision).
-        ["Treasure Cruise"] = new(3858, "Delve"),
         // #4824 — a mana ability that works from the hand is never offered to a player.
         ["Simian Spirit Guide"] = new(4824, "Exile this card from your hand: Add {R}."),
     };
@@ -227,9 +232,9 @@ public static class UnimplementedCards
     /// Ninjutsu (CR 702.49) left the list when it was built (#4166, #4865).
     /// Splice (CR 702.47) is listed by the owner's decision of 2026-12-07
     /// (#4860): refused until it is built (#4868). Delve, improvise and
-    /// escape are not listed, by the same decision: a player is to be offered
-    /// them as the bot already pays them (#4860), so their cards stay
-    /// playable.
+    /// escape are not listed, by the same decision: every seat is offered
+    /// them (#4860, TotalCostPayments and the Escape cast option), so their
+    /// cards stay playable.
     /// </summary>
     public static readonly IReadOnlyDictionary<string, int> CastWayKeywords = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase)
     {

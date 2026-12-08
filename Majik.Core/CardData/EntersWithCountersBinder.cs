@@ -41,6 +41,11 @@ public static class EntersWithCountersBinder
         @"\benters\s+(?:the\s+battlefield\s+)?(?:tapped\s+)?(?:and\s+)?with\s+(?<n>an?|one|two|three|four|five|six|seven|eight|nine|ten|\d+|X)\s+(?<kind>[+-]1/[+-]1|[a-z]+)\s+counters?\s+on\s+(?:it|this\s+\w+)\b",
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
+    // CR 702.138c — "This creature escapes with <n> <kind> counter(s) on it."
+    private static readonly Regex EscapesWith = new(
+        @"\bescapes\s+with\s+(?<n>an?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|\d+)\s+(?<kind>[+-]1/[+-]1|[a-z]+)\s+counters?\s+on\s+(?:it|this\s+\w+)(?<instead>\s+instead)?",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
     private static readonly Regex FromHand = new(
         @"\bif\s+you\s+cast\s+it\s+from\s+your\s+hand\b", RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
@@ -67,6 +72,27 @@ public static class EntersWithCountersBinder
         if (Sunburst.IsMatch(text))
         {
             replacements.Register(Majik.Core.Keywords.SunburstFactory.Replacement(card));
+            bound = true;
+        }
+
+        // CR 702.138c — "escapes with N counters": the permanent enters with
+        // them when the spell it was escaped (cast from a graveyard for its
+        // escape cost, CR 702.138b). "It escapes with twelve ... instead"
+        // (Polukranos, Unchained) replaces the count it otherwise enters with.
+        foreach (Match m in EscapesWith.Matches(text))
+        {
+            var n = EscapeCount(m.Groups["n"].Value);
+            if (n <= 0) continue;
+            var kind = KindOf(m.Groups["kind"].Value);
+            if (m.Groups["instead"].Success)
+            {
+                var usual = Clause.Matches(text).Cast<Match>()
+                    .Where(c => KindOf(c.Groups["kind"].Value).Equals(kind) && IsAboutItself(text, c, card.Name))
+                    .Select(c => WordToInt(c.Groups["n"].Value)).FirstOrDefault();
+                n -= Math.Max(0, usual);
+                if (n <= 0) continue;
+            }
+            replacements.Register(EntersWithCountersReplacement.WhenEscaped(card, kind, n));
             bound = true;
         }
 
@@ -121,6 +147,13 @@ public static class EntersWithCountersBinder
 
         return bound;
     }
+
+    private static int EscapeCount(string word) => word.ToLowerInvariant() switch
+    {
+        "eleven" => 11,
+        "twelve" => 12,
+        _ => WordToInt(word),
+    };
 
     /// <summary>The counter kind a clause names ("charge" -> Charge).</summary>
     public static CounterType KindOf(string word) => word switch
