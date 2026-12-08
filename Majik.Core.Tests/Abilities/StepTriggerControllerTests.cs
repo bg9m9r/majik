@@ -68,7 +68,7 @@ public sealed class StepTriggerControllerTests
     public void ADelayedTrigger_KeepsThePlayerItWasCreatedFor()
     {
         var card = OnAlicesBattlefield();
-        var delayed = new DelayedTriggeredAbility(card, _alice, Triggers.OnStepBegin(_alice, StepStateType.Upkeep));
+        var delayed = new DelayedTriggeredAbility(card, _alice, Triggers.OnStepBegin(_alice, StepStateType.Upkeep), About.NoObject);
         card.ChangeController(_bob);
 
         delayed.IsTriggered(new StepStartedEvent(StepStateType.Upkeep, _alice)).Should().BeTrue();

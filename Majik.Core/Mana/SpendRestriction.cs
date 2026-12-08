@@ -10,25 +10,13 @@ namespace Majik.Core.Mana;
 /// Workshop ("Spend this mana only to cast artifact spells") all share
 /// this shape.
 ///
-/// <para>Lifecycle: when a <see cref="Majik.Core.Abilities.ManaAbility"/>
-/// is constructed with a restriction, every unit of mana it generates
-/// carries that restriction via a <see cref="ManaTag"/>. The payment
-/// resolver later asks <see cref="SatisfiedBy(ISpell)"/> with the spell
-/// being cast — if the predicate returns <c>false</c>, the tagged mana
-/// is ineligible to pay any pip on that spell.</para>
-///
-/// <para><b>Engine wiring status (2026-06):</b> both halves now ship.
-/// Factories (Cavern, Eldrazi Temple, Ancient Ziggurat) stamp their
-/// restriction on the generated <see cref="ManaAbility"/>; the restriction
-/// rides each produced colored unit into the per-slot
-/// <see cref="ManaProvenanceSlot"/> ledger, and the payment gate in
-/// <see cref="Majik.Core.Costs.ManaPaymentResolver"/> treats restricted
-/// mana the spell doesn't satisfy as UNAVAILABLE — it removes those colored
-/// units from the spendable pool before checking payability and withholds
-/// them across the actual (bucketed) spend so they can't pay a non-matching
-/// pip. <c>ManaPool</c> still stores bucketed colour counts; the slot-level
-/// restriction lives in the parallel provenance ledger rather than on the
-/// pool. CR 106.4 — the restriction applies at spend time.</para>
+/// <para>Lifecycle (CR 106.6): the restriction is data on the mana. A
+/// <see cref="Majik.Core.Abilities.ManaAbility"/> (or a resolving effect)
+/// that makes restricted mana adds <see cref="ManaUnit"/>s carrying it, and
+/// every payment asks each unit <see cref="ManaUnit.CanSpendOn"/>: a unit
+/// the spend does not permit is not offered to the cost at all
+/// (<see cref="Majik.Core.ValueObjects.ManaPool.CountsFor"/>,
+/// <see cref="ManaUnitSelection"/>).</para>
 ///
 /// <para>Value-typed: two restrictions with the same description and
 /// predicate-reference compare equal. Predicates are by-reference compared

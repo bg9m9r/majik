@@ -26,6 +26,7 @@ public class SbaStrategyTests
         sba.Checks.Select(c => c.Name).Should().Equal(
             "PlayerLife",
             "CommanderDamage",
+            "CommanderReturn",
             "CounterCancellation",
             "TokensCeaseToExist",
             "AttachmentLegality",

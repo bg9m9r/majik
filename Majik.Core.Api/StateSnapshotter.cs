@@ -116,7 +116,9 @@ public static class StateSnapshotter
     }
 
     private static ManaPoolDto SnapshotMana(ManaPool pool) => new(
-        Generic: pool.Generic,
+        // Mana of no colour is colorless mana (CR 106.1b). The wire keeps its one
+        // count for it under the name it has always had.
+        Generic: pool.Colorless,
         White: pool.White,
         Blue: pool.Blue,
         Black: pool.Black,

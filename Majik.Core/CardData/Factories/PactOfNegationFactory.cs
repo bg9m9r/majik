@@ -154,6 +154,7 @@ public static class PactOfNegationFactory
                         var delayed = new DelayedTriggeredAbility(
                             source: caster,
                             controller: caster,
+                            about: About.NoObject,
                             condition: new EventTriggerCondition<StepStartedEvent>(
                                 (e, _) => e.StepType == StepStateType.Upkeep
                                           && ReferenceEquals(e.Player, caster)

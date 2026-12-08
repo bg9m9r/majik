@@ -212,7 +212,7 @@ public class FilterLandCycleFactoryTests
         alice.ManaPool.Black.Should().Be(expected.Black);
         alice.ManaPool.Red.Should().Be(expected.Red);
         alice.ManaPool.Green.Should().Be(expected.Green);
-        alice.ManaPool.Generic.Should().Be(0,
+        alice.ManaPool.Colorless.Should().Be(0,
             $"{cardName}: the seed {{1}} was spent on the filter cost");
         land.IsTapped.Should().BeTrue();
     }
@@ -235,7 +235,7 @@ public class FilterLandCycleFactoryTests
         alice.ManaPool.Black.Should().Be(expected.Black);
         alice.ManaPool.Red.Should().Be(expected.Red);
         alice.ManaPool.Green.Should().Be(expected.Green);
-        alice.ManaPool.Generic.Should().Be(0);
+        alice.ManaPool.Colorless.Should().Be(0);
         land.IsTapped.Should().BeTrue();
     }
 
@@ -258,7 +258,7 @@ public class FilterLandCycleFactoryTests
         alice.ManaPool.Black.Should().Be(expected.Black);
         alice.ManaPool.Red.Should().Be(expected.Red);
         alice.ManaPool.Green.Should().Be(expected.Green);
-        alice.ManaPool.Generic.Should().Be(0);
+        alice.ManaPool.Colorless.Should().Be(0);
         land.IsTapped.Should().BeTrue();
     }
 
@@ -276,7 +276,7 @@ public class FilterLandCycleFactoryTests
 
         activator.ActivateManaAbility(colorless, alice);
 
-        alice.ManaPool.Generic.Should().Be(1,
+        alice.ManaPool.Colorless.Should().Be(1,
             $"{cardName}: {{T}}: Add {{C}} produces 1 colourless / generic");
         land.IsTapped.Should().BeTrue();
     }
@@ -299,7 +299,7 @@ public class FilterLandCycleFactoryTests
         activator.ActivateManaAbility(
             land.Abilities.OfType<ManaAbility>().Single(IsColorlessOnly), alice);
         land.IsTapped.Should().BeTrue();
-        alice.ManaPool.Generic.Should().Be(2, "seed {1} + {C} from the colourless activation");
+        alice.ManaPool.Colorless.Should().Be(2, "seed {1} + {C} from the colourless activation");
 
         FindFilterMode(land, a + a)!.CanActivate().Should().BeFalse(
             "the {T} cost cannot be paid by a tapped permanent");

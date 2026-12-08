@@ -1760,6 +1760,7 @@ public static class LandActivatedAbilityBinder
                 var cleanup = new DelayedTriggeredAbility(
                     source: land,
                     controller: ctrl,
+                    about: About.NoObject,
                     condition: new EventTriggerCondition<StepStartedEvent>(
                         (e, _) => e.StepType == Majik.Core.StateMachine.StepStateType.End
                                   && e.Timestamp > resolvedAt),

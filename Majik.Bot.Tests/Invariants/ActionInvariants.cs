@@ -76,11 +76,13 @@ public static class InvariantCatalog
     {
         new CardZoneInvariant(),
         new CommanderInvariant(),
+        new CommanderLeftBehindInvariant(),
         new PendingStateBasedActionInvariant(),
         new PendingTriggerInvariant(),
         new PermanentStatusInvariant(),
         new CombatStateInvariant(),
         new ManaPoolEmptiesInvariant(),
+        new ManaUnitSourceInvariant(),
         new StackEmptyAtStepEndInvariant(),
         new LandPlayInvariant(),
         new OfferedIsExecutableInvariant(),

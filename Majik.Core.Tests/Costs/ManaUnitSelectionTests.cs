@@ -46,11 +46,11 @@ public class ManaUnitSelectionTests
     {
         var arena = OnBattlefield(ArenaOfGloryFactory.Create(_alice));
         _alice.AddManaToPool(ManaCost.Parse("R"));
-        Activate(arena, a => a.ProvenanceReaction is not null);
+        Activate(arena, a => a.Rider is not null);
         _alice.AddManaToPool(ManaCost.Parse("R"));
     }
 
-    private int ExertUnitsLeft => _alice.ManaProvenance.Count(s => s.OnSpent is not null);
+    private int ExertUnitsLeft => _alice.ManaPool.Units.Count(u => u.Rider is not null);
 
     public enum EntryPoint
     {
@@ -110,7 +110,7 @@ public class ManaUnitSelectionTests
     [InlineData(EntryPoint.PlayerPayMana)]
     [InlineData(EntryPoint.AbilitySpend)]
     [InlineData(EntryPoint.ManaCostCost)]
-    public void WhenNothingElseCanPay_TheManaWithAnEffectPays_AndLeavesTheLedger(EntryPoint how)
+    public void WhenNothingElseCanPay_TheManaWithAnEffectPays_AndLeavesThePool(EntryPoint how)
     {
         FloatExertAndPlainRed();
 
@@ -118,7 +118,6 @@ public class ManaUnitSelectionTests
 
         _alice.ManaPool.Red.Should().Be(1);
         ExertUnitsLeft.Should().Be(1, "one exert {R} paid with the plain one");
-        _alice.ManaProvenance.Count.Should().BeLessThanOrEqualTo(_alice.ManaPool.Total, "no slot outlives its mana");
     }
 
     [Theory]
@@ -149,11 +148,11 @@ public class ManaUnitSelectionTests
         _alice.PayManaUnderSpendContext(ManaCost.Parse("1"), ManaSpendContext.ForAbilityCost(instant)).Should().BeTrue();
 
         instant.PendingCastUncounterable.Should().BeFalse();
-        _alice.ManaProvenance.Should().BeEmpty();
+        _alice.ManaPool.IsEmpty.Should().BeTrue();
     }
 
     [Fact]
-    public void AnApplicableEffect_IsSpentBeforeUntrackedGenericMana()
+    public void AnApplicableEffect_IsSpentBeforePlainMana()
     {
         var boseiju = OnBattlefield(BoseijuWhoSheltersAllFactory.Create(_alice));
         _alice.AddManaToPool(ManaCost.Parse("1"));
@@ -187,7 +186,6 @@ public class ManaUnitSelectionTests
             agent, ctx, additionalCosts: [new OffspringAdditionalCost(creature, ManaCost.Parse("RR"))]);
 
         _alice.ManaPool.Total.Should().Be(0);
-        _alice.ManaProvenance.Should().BeEmpty();
     }
 
     [Fact]
@@ -203,7 +201,7 @@ public class ManaUnitSelectionTests
 
         _alice.ManaPool.Red.Should().Be(1, "the {R} can still pay anything; the {G} could only have cast a creature");
         _alice.ManaPool.Green.Should().Be(0);
-        _alice.ManaProvenance.Should().BeEmpty();
+        _alice.ManaPool.Units.Should().ContainSingle().Which.Restriction.Should().BeNull();
     }
 
     [Fact]
@@ -261,12 +259,12 @@ public class ManaUnitSelectionTests
             var cost = ManaCost.Parse(costs[random.Next(costs.Length)]);
             var spend = ManaSpendContext.ForProspectiveCast(Eldrazi(), alice);
             var payable = alice.SpendablePool(spend).CanPay(cost);
-            var forbidden = alice.ManaProvenance.Count(s => s.Restriction == instantOnly);
+            var forbidden = alice.ManaPool.Units.Count(u => u.Restriction == instantOnly);
             var before = alice.ManaPool.Total;
 
             alice.PayManaUnderSpendContext(cost, spend).Should().Be(payable, $"round {round}, cost {cost}");
 
-            alice.ManaProvenance.Count(s => s.Restriction == instantOnly).Should().Be(forbidden);
+            alice.ManaPool.Units.Count(u => u.Restriction == instantOnly).Should().Be(forbidden);
             alice.ManaPool.Total.Should().BeGreaterThanOrEqualTo(forbidden);
             if (!payable) alice.ManaPool.Total.Should().Be(before);
         }
@@ -292,10 +290,18 @@ public class ManaUnitSelectionTests
     }
 
     [Fact]
+    public void ARestrictionIsReadFromThePrintedSentence_OnlyWhenACardIsBuilt()
+    {
+        // #4598 — a restriction is data on the unit; no payment parses text.
+        EngineFilesWith(new Regex(@"PrintedSpendRestriction\.Parse\(")).Should()
+            .NotBeEmpty().And.OnlyContain(f => f.StartsWith("CardData/"));
+    }
+
+    [Fact]
     public void ManaLeavesThePoolUnspent_OnlyWhenItExpiresOrIsReversed()
     {
         // Expiry is Player.EmptyManaPool's, by ManaDuration (CR 500.4).
-        EngineFilesWith(new Regex(@"\.WithholdColoredMana\(")).Should().Equal(
+        EngineFilesWith(new Regex(@"\.TakeBackMana\(")).Should().Equal(
             "Costs/ActivationMana.cs"); // a reversed mana ability (CR 732.1)
     }
 }

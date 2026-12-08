@@ -266,6 +266,8 @@ public sealed class ContinuousEffectsService
         // CR 400.7 / 611.2c — a created effect applies to the objects it
         // tracks as they are now; a zone change makes them new objects.
         effect.StampTrackedObjects();
+        // CR 608.2h — and it may ask about its source as it is now.
+        effect.NoteSourceObject();
         _effects.Add(effect);
         // CR 613 — an effect's existence/applicability frequently gates on its
         // SOURCE permanent's state (IsActive() ⇒ source on battlefield; "you
@@ -614,7 +616,7 @@ public sealed class ContinuousEffectsService
     /// and the printed/static colour set. SHARED by both the zero-effect fast
     /// path and the full layer pipeline so the two can never diverge.
     /// </summary>
-    private static PermanentCharacteristics SeedPrintedCharacteristics(Permanent permanent)
+    internal static PermanentCharacteristics SeedPrintedCharacteristics(Permanent permanent)
     {
         // CR 712.8e — a transforming permanent with its back face up has the
         // back face's characteristics: every read below goes through

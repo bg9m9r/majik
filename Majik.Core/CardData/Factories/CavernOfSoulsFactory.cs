@@ -59,7 +59,7 @@ namespace Majik.Core.CardData.Factories;
 /// - <b>"That spell can't be countered"</b> (CR 701.5b / 106.4) — IMPLEMENTED
 ///   via the same per-slot provenance-reaction seam Boseiju, Who Shelters All
 ///   uses. Each any-color <see cref="ManaAbility"/> carries a
-///   <see cref="Majik.Core.Abilities.ManaAbility.ProvenanceReaction"/>; when the
+///   <see cref="Majik.Core.Abilities.ManaAbility.Rider"/>; when the
 ///   <see cref="Majik.Core.Costs.ManaPaymentResolver"/> consumes one of those
 ///   units to pay a cost, it fires the reaction with the object the mana was
 ///   spent on. The <see cref="Majik.Core.Mana.SpendRestriction"/> already gates
@@ -183,7 +183,7 @@ public static class CavernOfSoulsFactory
             // uncounterable. SpellCastFlow reads PendingCastUncounterable onto
             // Spell.CannotBeCountered (then clears) right after it builds the
             // spell at CR 601.2h. Strictly per-pip / per-spell.
-            mana.ProvenanceReaction = MarkUncounterableIfCreatureSpell;
+            mana.Rider = new Majik.Core.Mana.ManaRider("that spell can't be countered", MarkUncounterableIfCreatureSpell);
 
             land.AddAbility(mana);
         }

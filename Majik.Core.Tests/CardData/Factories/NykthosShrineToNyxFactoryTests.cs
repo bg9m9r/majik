@@ -171,7 +171,7 @@ public class NykthosShrineToNyxFactoryTests
         var mana = devotionAbility.Activate();
 
         mana.Red.Should().Be(3, because: "devotion to red = 1 + 2 = 3");
-        _alice.ManaPool.Generic.Should().Be(0, because: "the {2} cost was paid");
+        _alice.ManaPool.Colorless.Should().Be(0, because: "the {2} cost was paid");
         nykthos.IsTapped.Should().BeTrue();
     }
 
@@ -189,7 +189,7 @@ public class NykthosShrineToNyxFactoryTests
 
         mana.Blue.Should().Be(0);
         mana.Generic.Should().Be(0);
-        _alice.ManaPool.Generic.Should().Be(0, because: "the {2} cost is paid even at devotion 0");
+        _alice.ManaPool.Colorless.Should().Be(0, because: "the {2} cost is paid even at devotion 0");
         nykthos.IsTapped.Should().BeTrue();
     }
 

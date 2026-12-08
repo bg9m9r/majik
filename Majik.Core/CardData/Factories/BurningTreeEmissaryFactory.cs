@@ -92,9 +92,9 @@ public static class BurningTreeEmissaryFactory
         // CR 603.6a — ETB triggered ability. No target; effect resolves
         // {R}{G} into the controller's mana pool (CR 106.4).
         // ----------------------------------------------------------------
-        var etbEffect = new Effect(
+        var etbEffect = Effect.WithContext(
             $"{CardName}: ETB — add {{R}}{{G}} to controller's mana pool",
-            () => owner.AddManaToPool(ManaCost.Parse(EtbManaProduced)));
+            rc => owner.AddManaToPool(ManaCost.Parse(EtbManaProduced), rc.ManaSource(card), Majik.Core.Mana.ManaDuration.Step));
 
         var etbTrigger = new TriggeredAbility(
             source: card,
