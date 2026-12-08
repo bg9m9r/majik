@@ -35,7 +35,7 @@ public sealed class ScriptedAgent : IPlayerAgent
     private readonly Queue<int> _modes = new();
     private readonly Queue<IReadOnlyList<int>> _modeSets = new();
     private readonly Queue<IReadOnlyList<ITriggeredAbility>> _triggerOrders = new();
-    private readonly Queue<ManaPayment> _manaPayments = new();
+    private readonly Queue<Func<Majik.Core.Payments.PaymentRequest, Majik.Core.Payments.PaymentAnswer>> _manaPayments = new();
     private readonly Queue<CombatPlan> _attackPlans = new();
     private readonly Queue<BlockPlan> _blockPlans = new();
     private readonly Queue<Func<IReadOnlyList<ICard>, IReadOnlyList<ICard>>> _bottomChoices = new();
@@ -81,7 +81,21 @@ public sealed class ScriptedAgent : IPlayerAgent
     /// entry is the free mode; the rest pay escalate per CR 702.121).</summary>
     public void QueueModes(params int[] modes) => _modeSets.Enqueue(modes.ToList());
     public void QueueTriggerOrder(IReadOnlyList<ITriggeredAbility> order) => _triggerOrders.Enqueue(order);
-    public void QueueMana(ManaPayment p) => _manaPayments.Enqueue(p);
+    /// <summary>The answer to the next payment prompt (CR 601.2g-h).</summary>
+    public void QueueMana(Majik.Core.Payments.PaymentAnswer answer) => _manaPayments.Enqueue(_ => answer);
+
+    /// <summary>The answer to the next payment prompt, made from its request.</summary>
+    public void QueueMana(Func<Majik.Core.Payments.PaymentRequest, Majik.Core.Payments.PaymentAnswer> answer) =>
+        _manaPayments.Enqueue(answer);
+
+    /// <summary>The next payment prompt is answered with the plan these
+    /// sources stand for (<see cref="Majik.Core.Payments.PaymentRequest.AnswerFrom"/>).</summary>
+    public void QueueManaFrom(params ICard[] sources) => _manaPayments.Enqueue(request => request.AnswerFrom(sources));
+
+    /// <summary><see cref="QueueManaFrom(ICard[])"/>, naming the Phyrexian
+    /// symbols paid with life (CR 107.4f).</summary>
+    public void QueueManaFrom(IReadOnlyList<ICard> sources, IReadOnlyList<ManaColor>? phyrexianLife) =>
+        _manaPayments.Enqueue(request => request.AnswerFrom(sources, phyrexianLife));
     public void QueueAttackers(CombatPlan p) => _attackPlans.Enqueue(p);
     public void QueueBlockers(BlockPlan p) => _blockPlans.Enqueue(p);
     /// <summary>Pre-queue a Scry decision; falls back to all-bottom when queue is empty.</summary>
@@ -272,8 +286,9 @@ public sealed class ScriptedAgent : IPlayerAgent
     public Task<IReadOnlyList<ITriggeredAbility>> OrderTriggersAsync(GameContext ctx, IReadOnlyList<ITriggeredAbility> mine, CancellationToken ct = default)
         => Task.FromResult(PopOr(_triggerOrders, "trigger order", () => mine));
 
-    public Task<ManaPayment> ChooseManaSourcesAsync(GameContext ctx, ManaCost cost, CancellationToken ct = default)
-        => Task.FromResult(PopOr(_manaPayments, "mana", () => ManaPayment.Empty));
+    public Task<Majik.Core.Payments.PaymentAnswer> ChoosePaymentAsync(
+        GameContext ctx, Majik.Core.Payments.PaymentRequest request, CancellationToken ct = default)
+        => Task.FromResult(PopOr(_manaPayments, "mana", () => _ => Majik.Core.Payments.PaymentAnswer.Proposed)(request));
 
     public Task<CombatPlan> DeclareAttackersAsync(GameContext ctx, IReadOnlyList<Permanent> eligibleAttackers, CancellationToken ct = default)
         => Task.FromResult(PopOr(_attackPlans, "attackers", () => CombatPlan.None));

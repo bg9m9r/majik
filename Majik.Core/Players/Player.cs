@@ -836,12 +836,46 @@ public class Player
             return false;
         }
 
-        _manaPool = _manaPool.Remove(spent);
-        foreach (var unit in spent)
-        {
-            unit.Rider?.Spent(context.Spell?.Card);
-        }
+        Spend(spent, context.Spell?.Card);
         return true;
+    }
+
+    /// <summary>
+    /// CR 601.2h, 106.6 — spend exactly <paramref name="units"/>, the units a
+    /// validated <see cref="Payments.PaymentPlan"/> names: they leave the pool
+    /// and the rider of each happens, with <paramref name="spentOn"/>, the
+    /// spell being cast (null for any other spend). Returns <c>false</c>, and
+    /// spends nothing, when one of them is not in the pool.
+    /// </summary>
+    internal bool SpendUnits(IReadOnlyList<Mana.ManaUnit> units, Cards.ICard? spentOn)
+    {
+        ArgumentNullException.ThrowIfNull(units);
+        if (_hasLost) return false;
+        if (_manaPool.Remove(units).Total != _manaPool.Total - units.Count) return false;
+        Spend(units, spentOn);
+        return true;
+    }
+
+    /// <summary>
+    /// <see cref="PayManaUnderSpendContext"/>, reporting the units spent; null
+    /// (nothing spent) when the mana the context permits can't cover the cost.
+    /// </summary>
+    internal IReadOnlyList<Mana.ManaUnit>? SpendFor(ValueObjects.ManaCost cost, Mana.ManaSpendContext context)
+    {
+        ArgumentNullException.ThrowIfNull(cost);
+        if (_hasLost) return null;
+        if (Mana.ManaUnitSelection.Select(_manaPool, cost, context) is not { } spent) return null;
+        Spend(spent, context.Spell?.Card);
+        return spent;
+    }
+
+    private void Spend(IReadOnlyList<Mana.ManaUnit> units, Cards.ICard? spentOn)
+    {
+        _manaPool = _manaPool.Remove(units);
+        foreach (var unit in units)
+        {
+            unit.Rider?.Spent(spentOn);
+        }
     }
 
     /// <summary>
