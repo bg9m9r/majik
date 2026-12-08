@@ -146,7 +146,6 @@ hand-add	CardData/Factories/WaterloggedTeachingsFactory.cs	1
 hand-add	CardData/Factories/WickerfolkThresherFactory.cs	1
 hand-add	CardData/Factories/WirewoodSymbioteFactory.cs	1
 hand-add	CardData/Factories/WishclawTalismanFactory.cs	1
-hand-add	CardData/Factories/WorldBreakerFactory.cs	1
 hand-add	CardData/Factories/WrennAndRealmbreakerFactory.cs	1
 hand-add	CardData/Factories/WrennAndSevenFactory.cs	2
 hand-add	CardData/Factories/WrennAndSixFactory.cs	1
@@ -496,7 +495,7 @@ set-after-add	CardData/Factories/WistfulnessFactory.cs	1
 set-after-add	CardData/Factories/WitchbaneOrbFactory.cs	1
 set-after-add	CardData/Factories/WitsEndFactory.cs	1
 set-after-add	CardData/Factories/WoodElvesFactory.cs	1
-set-after-add	CardData/Factories/WorldBreakerFactory.cs	2
+set-after-add	CardData/Factories/WorldBreakerFactory.cs	1
 set-after-add	CardData/Factories/WrennAndRealmbreakerFactory.cs	1
 set-after-add	CardData/Factories/WrennAndSevenFactory.cs	1
 set-after-add	CardData/Factories/YorionSkyNomadFactory.cs	2

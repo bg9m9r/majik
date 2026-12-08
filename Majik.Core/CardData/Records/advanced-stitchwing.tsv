@@ -1,0 +1,5 @@
+card	line	proved by	text
+Advanced Stitchwing	hash	b4d7e91fb477324b	
+Advanced Stitchwing	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3}{U}{U} Creature — Zombie Horror 3/4
+Advanced Stitchwing	1	family:combat-keyword(flying)	Flying
+Advanced Stitchwing	2	family:zone-ability(graveyard;{2}{U};Discard two cards)	{2}{U}, Discard two cards: Return this card from your graveyard to the battlefield tapped.

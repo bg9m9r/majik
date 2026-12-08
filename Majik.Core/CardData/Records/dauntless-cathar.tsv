@@ -1,0 +1,4 @@
+card	line	proved by	text
+Dauntless Cathar	hash	98559df3ea563014	
+Dauntless Cathar	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{W} Creature — Human Soldier 3/2
+Dauntless Cathar	1	family:zone-ability(graveyard;{1}{W};Exile this card from your graveyard)	{1}{W}, Exile this card from your graveyard: Create a 1/1 white Spirit creature token with flying. Activate only as a sorcery.

@@ -1,0 +1,5 @@
+card	line	proved by	text
+Kuldotha Phoenix	hash	104f35d1559449f6	
+Kuldotha Phoenix	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{R}{R}{R} Creature — Phoenix 4/4
+Kuldotha Phoenix	1	family:combat-keyword(flying;haste)	Flying, haste
+Kuldotha Phoenix	2	family:zone-ability(graveyard;{4})	Metalcraft — {4}: Return this card from your graveyard to the battlefield. Activate only during your upkeep and only if you control three or more artifacts.

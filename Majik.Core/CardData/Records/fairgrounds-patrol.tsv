@@ -1,0 +1,4 @@
+card	line	proved by	text
+Fairgrounds Patrol	hash	0e26f5d4f4ef64d1	
+Fairgrounds Patrol	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{W} Creature — Human Soldier 2/1
+Fairgrounds Patrol	1	family:zone-ability(graveyard;{1}{W};Exile this card from your graveyard)	{1}{W}, Exile this card from your graveyard: Create a 1/1 colorless Thopter artifact creature token with flying. Activate only as a sorcery.

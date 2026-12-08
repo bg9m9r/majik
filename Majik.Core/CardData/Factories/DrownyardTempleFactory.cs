@@ -111,7 +111,10 @@ public static class DrownyardTempleFactory
             source: land,
             controller: owner,
             costs: new ICost[] { new ManaCostCost(ActivationManaCost) },
-            effects: new IEffect[] { returnEffect }));
+            effects: new IEffect[] { returnEffect })
+        {
+            ActivatedFrom = Majik.Core.Zones.ZoneType.Graveyard,
+        });
 
         return land;
     }

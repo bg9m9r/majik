@@ -25,7 +25,7 @@ public sealed class LineFamily(
     /// <summary>One line the family reads.</summary>
     public sealed record Found(string Card, int Line, string Text, string Parameters);
 
-    private readonly Lazy<IReadOnlyList<Found>> _all = new(() => CardRecords.CardsWithADefinition()
+    private readonly Lazy<IReadOnlyList<Found>> _all = new(() => FamilyCards.Rows()
         // A card another rule refuses cannot be played: no game proves it.
         .Where(row => CardImplementation.IsImplementedInFull(row.Name, out _))
         .SelectMany(row => Records.Lines(row)

@@ -181,7 +181,10 @@ public static class CauldronFamiliarFactory
             {
                 new UnderworldCookbookFactory.SacrificeAFoodCost(),
             },
-            effects: new IEffect[] { returnEffect });
+            effects: new IEffect[] { returnEffect })
+        {
+            ActivatedFrom = ZoneType.Graveyard,
+        };
 
         // CR 113.6 — this ability functions only from the graveyard.
         card.AddAbility(returnAbility);

@@ -122,6 +122,7 @@ Field of Ruin	2	each player	ThreeSeatEachPlayerTests.FieldOfRuin_DestroysTheThir
 Field of Ruin	2	an opponent	ThreeSeatEachPlayerTests.FieldOfRuin_DestroysTheThirdSeatsLand_AndEachPlayerFetchesABasic	{2}, {T}, Sacrifice this land: Destroy target nonbasic land an opponent controls. Each player searches their library for a basic land card, puts it onto the battlefield, then shuffles.
 Firebrand Archer	1	each opponent	ThreeSeatEachOpponentTests.WhenYouCastASpell_EachOpponentIsDealtDamage	Whenever you cast a noncreature spell, this creature deals 1 damage to each opponent.
 Flame Rift	1	each player	ThreeSeatEachPlayerTests.ASpell_DamagesEachPlayer	Flame Rift deals 4 damage to each player.
+Fleshless Gladiator	1	an opponent	ThreeSeatAnOpponentTests.FleshlessGladiator_ReturnsForThePoisonOfTheThirdSeatAlone	Corrupted — {2}{B}: Return this card from your graveyard to the battlefield tapped. You lose 1 life. Activate only if an opponent has three or more poison counters.
 Floodpits Drowner	3	an opponent	ThreeSeatAnOpponentControlsTests.WhenItEnters_ItTargetsAPermanentOfEitherOpponent	When this creature enters, tap target creature an opponent controls and put a stun counter on it.
 Forbidden Orchard	2	target opponent	ThreeSeatOpponentTests.ForbiddenOrchard_TheTargetedOpponentGetsTheSpirit	Whenever you tap this land for mana, target opponent creates a 1/1 colorless Spirit creature token.
 Frost Lynx	1	an opponent	ThreeSeatAnOpponentControlsTests.WhenItEnters_ItTargetsAPermanentOfEitherOpponent	When this creature enters, tap target creature an opponent controls. That creature doesn't untap during its controller's next untap step.
@@ -142,6 +143,7 @@ Gray Merchant of Asphodel	1	each opponent	ThreeSeatEachOpponentTests.WhenItEnter
 Grief	2	target opponent	ThreeSeatTargetOpponentTests.WhenItEnters_ACardLeavesTheTargetedOpponentsHand	When this creature enters, target opponent reveals their hand. You choose a nonland card from it. That player discards that card.
 Grist, the Hunger Tide	4	each opponent	ThreeSeatEachOpponentTests.Grist_EachOpponentLosesLifeForYourCreatureCards	−5: Each opponent loses life equal to the number of creature cards in your graveyard.
 Grove of the Burnwillows	2	each opponent	ThreeSeatEachOpponentTests.GroveOfTheBurnwillows_TappedForColour_EachOpponentGainsOne	{T}: Add {R} or {G}. Each opponent gains 1 life.
+Gutterbones	2	an opponent	ThreeSeatAnOpponentTests.Gutterbones_ReturnsOnceTheThirdSeatAloneLostLife	{1}{B}: Return this card from your graveyard to your hand. Activate only during your turn and only if an opponent lost life this turn.
 Guttersnipe	1	each opponent	ThreeSeatEachOpponentTests.WhenYouCastASpell_EachOpponentIsDealtDamage	Whenever you cast an instant or sorcery spell, this creature deals 2 damage to each opponent.
 Hagra Mauling // Hagra Broodpit	1	an opponent	ThreeSeatAnOpponentTests.HagraMauling_CostsLessWhenTheThirdSeatAloneHasNoBasicLand	This spell costs {1} less to cast if an opponent controls no basic lands.
 Hampering Snare	1	an opponent	-	Creatures your opponents control get -2/-0 until end of turn.

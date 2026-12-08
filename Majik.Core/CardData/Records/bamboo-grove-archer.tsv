@@ -1,0 +1,5 @@
+card	line	proved by	text
+Bamboo Grove Archer	hash	3c2800e3e566bc21	
+Bamboo Grove Archer	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{G} Enchantment Creature — Snake Archer 3/3
+Bamboo Grove Archer	1	family:combat-keyword(defender;reach)	Defender, reach
+Bamboo Grove Archer	2	family:zone-ability(hand;{4}{G};Discard this card)	Channel — {4}{G}, Discard this card: Destroy target creature with flying.

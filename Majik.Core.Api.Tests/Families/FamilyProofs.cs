@@ -16,6 +16,7 @@ public static class FamilyProofs
             .Concat(TapForManaLinesInAGameTests.Claims())
             .Concat(EntersTappedLinesInAGameTests.Claims())
             .Concat(ZoneKeywordLinesInAGameTests.Claims())
+            .Concat(PrintedZoneAbilityLinesInAGameTests.Claims())
             .Concat(LineFamilies.SelectMany(f => f.Claims()));
 
     /// <summary>The families of whole printed lines found by a

@@ -1,0 +1,4 @@
+card	line	proved by	text
+Stoic Grove-Guide	hash	ec44135a60156fb8	
+Stoic Grove-Guide	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{4}{B/G} Creature — Elf Druid 5/4
+Stoic Grove-Guide	1	family:zone-ability(graveyard;{1}{B/G};Exile this card from your graveyard)	{1}{B/G}, Exile this card from your graveyard: Create a 2/2 black and green Elf creature token. Activate only as a sorcery.

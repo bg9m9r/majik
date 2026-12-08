@@ -1,0 +1,5 @@
+card	line	proved by	text
+Ironhoof Boar	hash	10124c7d871790ec	
+Ironhoof Boar	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{5}{R} Artifact Creature — Boar 5/4
+Ironhoof Boar	1	family:combat-keyword(trample;haste)	Trample, haste
+Ironhoof Boar	2	family:zone-ability(hand;{1}{R};Discard this card)	Channel — {1}{R}, Discard this card: Target creature gets +3/+1 and gains trample until end of turn.

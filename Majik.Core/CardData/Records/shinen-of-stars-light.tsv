@@ -1,0 +1,5 @@
+card	line	proved by	text
+Shinen of Stars' Light	hash	fe495bbf713fd6f1	
+Shinen of Stars' Light	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{W} Creature — Spirit 2/1
+Shinen of Stars' Light	1	family:combat-keyword(first strike)	First strike
+Shinen of Stars' Light	2	family:zone-ability(hand;{1}{W};Discard this card)	Channel — {1}{W}, Discard this card: Target creature gains first strike until end of turn.

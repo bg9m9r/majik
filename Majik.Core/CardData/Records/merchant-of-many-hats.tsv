@@ -1,0 +1,4 @@
+card	line	proved by	text
+Merchant of Many Hats	hash	c318a74baf269b9b	
+Merchant of Many Hats	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{B} Creature — Human Peasant Ally 2/2
+Merchant of Many Hats	1	family:zone-ability(graveyard;{2}{B})	{2}{B}: Return this card from your graveyard to your hand.

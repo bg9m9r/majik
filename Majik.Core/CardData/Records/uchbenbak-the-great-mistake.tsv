@@ -1,0 +1,5 @@
+card	line	proved by	text
+Uchbenbak, the Great Mistake	hash	815e09bff65e8560	
+Uchbenbak, the Great Mistake	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3}{U}{B} Legendary Creature — Skeleton Horror 6/4
+Uchbenbak, the Great Mistake	1	family:combat-keyword(vigilance;menace)	Vigilance, menace
+Uchbenbak, the Great Mistake	2	family:zone-ability(graveyard;{4}{U}{B})	Descend 8 — {4}{U}{B}: Return this card from your graveyard to the battlefield with a finality counter on it. Activate only if there are eight or more permanent cards in your graveyard and only as a sorcery.

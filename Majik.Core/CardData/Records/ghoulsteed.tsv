@@ -1,0 +1,4 @@
+card	line	proved by	text
+Ghoulsteed	hash	2fd0594a85249938	
+Ghoulsteed	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{4}{B} Creature — Zombie Horse 4/4
+Ghoulsteed	1	family:zone-ability(graveyard;{2}{B};Discard two cards)	{2}{B}, Discard two cards: Return this card from your graveyard to the battlefield tapped.
