@@ -5,6 +5,7 @@ using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -137,11 +138,7 @@ public static class ShatterskullSmashingFactory
             HasVariableX: true,
             TargetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "up to two target creatures and/or planeswalkers",
-                    MinTargets: 0,
-                    MaxTargets: 2,
-                    LegalCandidates: Array.Empty<object>()),
+                TargetRequest.For(TargetSpec.Target("up to two target creatures and/or planeswalkers", min: 0, max: 2)),
             },
             EffectFactory: chosen =>
             {

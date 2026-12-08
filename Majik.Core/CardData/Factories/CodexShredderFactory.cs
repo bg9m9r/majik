@@ -7,6 +7,7 @@ using Majik.Core.Events;
 using Majik.Core.Keywords;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Targeting;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 
@@ -168,12 +169,7 @@ public static class CodexShredderFactory
             effects: new IEffect[] { millEffect },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target player",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Mill),
+                TargetRequest.For(TargetSpec.Player(), BotIntent.Mill),
             });
 
         card.AddAbility(ability);

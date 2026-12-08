@@ -6,6 +6,7 @@ using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -119,7 +120,7 @@ public static class BrowbeatFactory
             TargetRequests: new[]
             {
                 // CR 601.2c — one player target, required.
-                new TargetRequest("target player", 1, 1, Array.Empty<object>(), BotIntent.Draw),
+                TargetRequest.For(TargetSpec.Player(), BotIntent.Draw),
             },
             EffectFactory: chosen =>
             {

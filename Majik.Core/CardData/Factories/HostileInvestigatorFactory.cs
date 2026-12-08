@@ -7,6 +7,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
 using Majik.Core.Services;
+using Majik.Core.Targeting;
 using Majik.Core.Tokens;
 using Majik.Core.Zones;
 
@@ -145,11 +146,7 @@ public static class HostileInvestigatorFactory
             $"{CardName}: ETB — target opponent discards a card (CR 701.16)",
             () => ResolveEtbDiscard(etbTrigger));
 
-        var targetRequest = new TargetRequest(
-            Description: "target opponent",
-            MinTargets: 1,
-            MaxTargets: 1,
-            LegalCandidates: Array.Empty<object>());
+        var targetRequest = TargetRequest.For(TargetSpec.Opponent());
 
         etbTrigger = new TriggeredAbility(
             source: card,

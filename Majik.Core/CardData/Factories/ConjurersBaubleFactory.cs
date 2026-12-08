@@ -7,6 +7,7 @@ using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -139,11 +140,7 @@ public static class ConjurersBaubleFactory
             effects: new IEffect[] { recycleEffect },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target card in your graveyard",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>()),
+                TargetRequest.For(TargetSpec.Target("target card in your graveyard")),
             });
 
         bauble.AddAbility(recycleAbility);

@@ -8,6 +8,7 @@ using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Services;
+using Majik.Core.Targeting;
 using Majik.Core.Tokens;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
@@ -280,12 +281,7 @@ public static class AnimationModuleFactory
             effects: new IEffect[] { activatedEffect },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target creature",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Buff),
+                TargetRequest.For(TargetSpec.Creature(), BotIntent.Buff),
             });
 
         card.AddAbility(activated);

@@ -8,6 +8,7 @@ using Majik.Core.Game;
 using Majik.Core.Keywords;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -162,17 +163,7 @@ public static class BituminousBlastFactory
             {
                 // Live gatherer: every creature on every battlefield (CR 301).
                 // Bot ranks opponent creatures highest via Removal intent.
-                new TargetRequest(
-                    "target creature",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal,
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .Creatures()
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(TargetSpec.Creature(), BotIntent.Removal, bringsItsPool: true),
             },
             EffectFactory: chosen => new IEffect[]
             {

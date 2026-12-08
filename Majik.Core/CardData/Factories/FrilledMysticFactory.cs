@@ -5,6 +5,7 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Spells;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -140,23 +141,10 @@ public static class FrilledMysticFactory
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target spell",
-                    // "you may" → "up to one" target (MinTargets = 0); the
-                    // controller may decline by choosing no target.
-                    MinTargets: 0,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Counter,
-                    // Agent-prompt MVP: enumerate every spell on the live
-                    // stack (CR 601.2c — choose-time legality). Frilled Mystic
-                    // has no filter, so all stack spells qualify. Counter
-                    // intent in the bot's ranker picks the most-expensive
-                    // eligible spell.
-                    CandidateGatherer: ctx => ctx.Stack.GetAll()
-                        .OfType<Majik.Core.Spells.ISpell>()
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Target("target spell", min: 0, max: 1),
+                    BotIntent.Counter,
+                    bringsItsPool: true),
             });
 
         card.AddAbility(etb);

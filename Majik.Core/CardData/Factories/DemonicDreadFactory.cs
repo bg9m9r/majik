@@ -8,6 +8,7 @@ using Majik.Core.Game;
 using Majik.Core.Keywords;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -175,20 +176,7 @@ public static class DemonicDreadFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target creature",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal,
-                    // Live gatherer: every creature on the battlefield across
-                    // all players (Demonic Dread puts no further restriction
-                    // on the target — any creature is legal).
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .Creatures()
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(TargetSpec.Creature(), BotIntent.Removal, bringsItsPool: true),
             },
             EffectFactory: p =>
             {

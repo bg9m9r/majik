@@ -6,6 +6,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
 using Majik.Core.Services;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -143,13 +144,9 @@ public static class JaceTheMindSculptorFactory
         // targetPlayerResolver only on the legacy direct-activation path. v1
         // auto-accepts the optional "may bottom" — sending top → bottom is the
         // heuristic default (filter the opponent's draw, or scry your own).
-        var peekPlayerRequest = new TargetRequest(
-            Description: "Target player (look at top card; may bottom it)",
-            MinTargets: 1,
-            MaxTargets: 1,
-            LegalCandidates: Array.Empty<object>(),
-            Intent: BotIntent.None,
-            CandidateGatherer: gameCtx => gameCtx.AllPlayers.Cast<object>().ToList());
+        var peekPlayerRequest = TargetRequest.For(
+            TargetSpec.Target("Target player (look at top card; may bottom it)"),
+            bringsItsPool: true);
 
         jace.AddAbility(new LoyaltyAbility(
             jace,

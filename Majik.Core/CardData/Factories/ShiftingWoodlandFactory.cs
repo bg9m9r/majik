@@ -6,6 +6,7 @@ using Majik.Core.Costs;
 using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -221,13 +222,7 @@ public static class ShiftingWoodlandFactory
             effects: new IEffect[] { copyEffect },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target permanent card in your graveyard",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.None,
-                    CandidateGatherer: _ => GraveyardPermanentCards(land.Controller ?? owner)),
+                TargetRequest.For(TargetSpec.Target("target permanent card in your graveyard"), bringsItsPool: true),
             },
             // CR 602.5c — "Activate only if there are four or more card types
             // among cards in your graveyard" (Delirium). Authoritative

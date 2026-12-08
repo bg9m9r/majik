@@ -8,6 +8,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
 using Majik.Core.Spells;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -112,12 +113,9 @@ public static class GetOutFactory
         var targetRequests = new[]
         {
             // Mode 0 — counter target creature or enchantment spell.
-            new TargetRequest(
-                Description: "target creature or enchantment spell",
-                MinTargets: 0,
-                MaxTargets: 1,
-                LegalCandidates: Array.Empty<object>(),
-                Intent: BotIntent.Counter),
+            TargetRequest.For(
+                TargetSpec.Target("target creature or enchantment spell", min: 0, max: 1),
+                BotIntent.Counter),
 
             // Mode 1 — return one or two creatures/enchantments YOU OWN to hand.
             new TargetRequest(

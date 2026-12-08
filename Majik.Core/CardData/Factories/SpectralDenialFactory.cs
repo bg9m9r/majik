@@ -7,6 +7,7 @@ using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Spells;
+using Majik.Core.Targeting;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 
@@ -119,7 +120,7 @@ public static class SpectralDenialFactory
             HasVariableX: true,
             TargetRequests: new[]
             {
-                new TargetRequest("target spell", 1, 1, Array.Empty<object>(), BotIntent.Counter),
+                TargetRequest.For(TargetSpec.Spell(), BotIntent.Counter),
             },
             EffectFactory: p =>
             {

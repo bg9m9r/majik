@@ -10,6 +10,7 @@ using Majik.Core.Keywords;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Services;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -137,9 +138,9 @@ public static class DaiLiIndoctrinationFactory
         var targetRequests = new[]
         {
             // Mode 0 — "Target opponent".
-            new TargetRequest("target opponent", 0, 1, Array.Empty<object>(), BotIntent.HandHate),
+            TargetRequest.For(TargetSpec.Target("target opponent", min: 0, max: 1), BotIntent.HandHate),
             // Mode 1 — "target land you control".
-            new TargetRequest("target land you control", 0, 1, Array.Empty<object>(), BotIntent.Ramp),
+            TargetRequest.For(TargetSpec.Target("target land you control", min: 0, max: 1), BotIntent.Ramp),
         };
 
         return new SpellDefinition(

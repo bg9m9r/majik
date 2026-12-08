@@ -8,6 +8,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.Spells;
 using Majik.Core.Zones;
 using Majik.Core.Primitives;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -77,7 +78,7 @@ public static class RefuteFactory
             TargetRequests: new[]
             {
                 // Any spell on the stack is a legal target (no type filter).
-                new TargetRequest("target spell", 1, 1, Array.Empty<object>(), BotIntent.Counter),
+                TargetRequest.For(TargetSpec.Spell(), BotIntent.Counter),
             },
             EffectFactory: p =>
             {

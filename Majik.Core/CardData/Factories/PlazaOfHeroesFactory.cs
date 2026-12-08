@@ -7,6 +7,7 @@ using Majik.Core.Effects;
 using Majik.Core.Mana;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Targeting;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 
@@ -218,11 +219,7 @@ public static class PlazaOfHeroesFactory
             effects: new IEffect[] { protectionEffect },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    "target legendary creature",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>()),
+                TargetRequest.For(TargetSpec.Target("target legendary creature")),
             });
 
         land.AddAbility(protection);

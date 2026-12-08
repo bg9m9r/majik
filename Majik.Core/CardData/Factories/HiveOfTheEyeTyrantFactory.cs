@@ -5,6 +5,7 @@ using Majik.Core.Costs;
 using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Targeting;
 using Majik.Core.ValueObjects;
 
 namespace Majik.Core.CardData.Factories;
@@ -221,11 +222,7 @@ public static class HiveOfTheEyeTyrantFactory
             effects: new IEffect[] { exileEffect },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target card from defending player's graveyard",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>()),
+                TargetRequest.For(TargetSpec.Target("target card from defending player's graveyard")),
             });
 
         land.AddAbility(attackTrigger);

@@ -5,6 +5,7 @@ using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Spells;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -94,13 +95,15 @@ public static class KolaghansCommandFactory
         var targetRequests = new[]
         {
             // Mode 0 — creature card in any graveyard.
-            new TargetRequest("target creature card in a graveyard", 0, 1, Array.Empty<object>(), BotIntent.Reanimate),
+            TargetRequest.For(
+                TargetSpec.Target("target creature card in a graveyard", min: 0, max: 1),
+                BotIntent.Reanimate),
             // Mode 1 — any target (Player / Creature / Planeswalker).
-            new TargetRequest("any target", 0, 1, Array.Empty<object>(), BotIntent.Removal),
+            TargetRequest.For(TargetSpec.Target("any target", min: 0, max: 1), BotIntent.Removal),
             // Mode 2 — target player.
-            new TargetRequest("target player", 0, 1, Array.Empty<object>(), BotIntent.Discard),
+            TargetRequest.For(TargetSpec.Target("target player", min: 0, max: 1), BotIntent.Discard),
             // Mode 3 — target artifact.
-            new TargetRequest("target artifact", 0, 1, Array.Empty<object>(), BotIntent.Removal),
+            TargetRequest.For(TargetSpec.Target("target artifact", min: 0, max: 1), BotIntent.Removal),
         };
 
         var defaultModes = chosenModes ?? new[] { ModeReturnCreature, ModeDealDamage };

@@ -8,6 +8,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
 using Majik.Core.Services;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -181,16 +182,8 @@ public static class SwordOfSinewAndSteelFactory
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "up to one target planeswalker",
-                    MinTargets: 0,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>()),
-                new TargetRequest(
-                    Description: "up to one target artifact",
-                    MinTargets: 0,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>()),
+                TargetRequest.For(TargetSpec.Target("up to one target planeswalker", min: 0, max: 1)),
+                TargetRequest.For(TargetSpec.Target("up to one target artifact", min: 0, max: 1)),
             });
 
         card.AddAbility(combatTrigger);

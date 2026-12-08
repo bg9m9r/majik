@@ -5,6 +5,7 @@ using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Spells;
+using Majik.Core.Targeting;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 
@@ -120,7 +121,7 @@ public static class MetallicRebukeFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest("target spell", 1, 1, Array.Empty<object>()),
+                TargetRequest.For(TargetSpec.Spell()),
             },
             EffectFactory: p =>
             {

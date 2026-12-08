@@ -7,6 +7,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Spells;
 using Majik.Core.Stack;
+using Majik.Core.Targeting;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 
@@ -111,29 +112,16 @@ public static class RedElementalBlastFactory
         {
             // Mode 0 — counter target blue spell. Candidates are blue spells on
             // the stack (CR 608.2b — the "blue" restriction is on the target).
-            new TargetRequest(
-                "target blue spell",
-                0, 1,
-                Array.Empty<object>(),
+            TargetRequest.For(
+                TargetSpec.Target("target blue spell", min: 0, max: 1),
                 BotIntent.Counter,
-                CandidateGatherer: ctx => (stack?.GetAll() ?? Array.Empty<IStackObject>())
-                    .OfType<ISpell>()
-                    .Where(IsBlue)
-                    .Cast<object>()
-                    .ToList()),
+                bringsItsPool: true),
             // Mode 1 — destroy target blue permanent. Candidates are blue
             // permanents on the battlefield across all players (CR 110).
-            new TargetRequest(
-                "target blue permanent",
-                0, 1,
-                Array.Empty<object>(),
+            TargetRequest.For(
+                TargetSpec.Target("target blue permanent", min: 0, max: 1),
                 BotIntent.Removal,
-                CandidateGatherer: ctx => ctx.AllPlayers
-                    .SelectMany(p => p.Zones.Battlefield.GetCards())
-                    .OfType<Permanent>()
-                    .Where(IsBlue)
-                    .Cast<object>()
-                    .ToList()),
+                bringsItsPool: true),
         };
 
         return new SpellDefinition(

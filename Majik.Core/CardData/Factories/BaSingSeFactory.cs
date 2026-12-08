@@ -8,6 +8,7 @@ using Majik.Core.Keywords;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Services;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -128,12 +129,7 @@ public static class BaSingSeFactory
             effects: new IEffect[] { earthbend },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target land you control",
-                    MinTargets: 1, MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    // #4908 — read from the words: a land creature is a land (CR 205.2a).
-                    Intent: BotIntent.Buff),
+                TargetRequest.For(TargetSpec.Target("target land you control"), BotIntent.Buff),
             },
             sorcerySpeed: true);
 

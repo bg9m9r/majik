@@ -8,6 +8,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Services;
 using Majik.Core.Spells;
+using Majik.Core.Targeting;
 using Majik.Core.Tokens;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
@@ -104,9 +105,7 @@ public static class StrixSerenadeFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest(
-                    "target artifact, creature, or planeswalker spell", 1, 1,
-                    Array.Empty<object>()),
+                TargetRequest.For(TargetSpec.Target("target artifact, creature, or planeswalker spell")),
             },
             EffectFactory: p =>
             {

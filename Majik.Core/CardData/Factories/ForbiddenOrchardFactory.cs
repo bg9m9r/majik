@@ -6,6 +6,7 @@ using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Services;
+using Majik.Core.Targeting;
 using Majik.Core.Tokens;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
@@ -156,11 +157,7 @@ public static class ForbiddenOrchardFactory
                 TokenFactory.CreateOnBattlefield(spec, opponent, ResolvingGame.Zones(rc, zoneService));
             });
 
-        var targetRequest = new TargetRequest(
-            Description: "target opponent",
-            MinTargets: 1,
-            MaxTargets: 1,
-            LegalCandidates: Array.Empty<object>());
+        var targetRequest = TargetRequest.For(TargetSpec.Opponent());
 
         trigger = new TriggeredAbility(
             source: land,

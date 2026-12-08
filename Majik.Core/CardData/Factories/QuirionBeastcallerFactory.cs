@@ -6,6 +6,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
 using Majik.Core.Services;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -151,19 +152,10 @@ public static class QuirionBeastcallerFactory
             activeZones: new[] { ZoneType.Battlefield, ZoneType.Graveyard },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "any number of target creatures",
-                    // Printed "any number of" — MinTargets = 0 honours the
-                    // "may distribute zero" path (CR 601.2c).
-                    MinTargets: 0,
-                    MaxTargets: 1, // v1 single-target collapse — see class xmldoc.
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Buff,
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .Creatures()
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Target("any number of target creatures", min: 0, max: 1),
+                    BotIntent.Buff,
+                    bringsItsPool: true),
             });
 
         card.AddAbility(diesTrigger);

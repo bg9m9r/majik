@@ -6,6 +6,7 @@ using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Services;
 using Majik.Core.Players.Agents;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -169,27 +170,10 @@ public static class SuncleanserFactory
             targetRequests: new[]
             {
                 // Slot 0 — mode 0 "target creature".
-                new TargetRequest(
-                    Description: "target creature",
-                    MinTargets: 0,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .Creatures()
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(TargetSpec.Target("target creature", min: 0, max: 1), bringsItsPool: true),
                 // Slot 1 — mode 1 "target opponent" (any player offered;
                 // opponent filtering handled by the targeting layer).
-                new TargetRequest(
-                    Description: "target opponent",
-                    MinTargets: 0,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .Where(p => !ReferenceEquals(p, card.Controller))
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(TargetSpec.Target("target opponent", min: 0, max: 1), bringsItsPool: true),
             });
 
         card.AddAbility(etbTrigger);

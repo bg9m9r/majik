@@ -5,6 +5,7 @@ using Majik.Core.Domain.DomainEvents;
 using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Targeting;
 using Majik.Core.Tokens;
 using Majik.Core.Zones;
 
@@ -140,11 +141,8 @@ public static class SkyclaveApparitionFactory
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target nonland nontoken permanent an opponent controls with mana value 4 or less",
-                    MinTargets: 0,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>()),
+                TargetRequest.For(
+                    TargetSpec.Target("target nonland nontoken permanent an opponent controls with mana value 4 or less", min: 0, max: 1)),
             });
 
         card.AddAbility(etb);

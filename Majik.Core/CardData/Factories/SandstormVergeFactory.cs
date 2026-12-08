@@ -123,20 +123,7 @@ public static class SandstormVergeFactory
             effects: new IEffect[] { cantBlockEffect },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target creature",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal,
-                    // Live candidate gatherer (agent-prompt MVP). Any creature
-                    // is a legal target (no power gate). The resolve-time recheck
-                    // (CR 608.2b) re-validates still-on-battlefield at resolution.
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .Creatures()
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(TargetSpec.Creature(), BotIntent.Removal, bringsItsPool: true),
             },
             // CR 117.1a / 307.5 — "Activate only as a sorcery."
             sorcerySpeed: true);

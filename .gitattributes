@@ -8,6 +8,7 @@
 */BannedApiFunnels.tsv                                         merge=majik-rows
 Majik.Core.Tests/Zones/zone-funnel-sites.tsv                   merge=majik-rows
 Majik.Core.Tests/Effects/damage-funnel-sites.tsv               merge=majik-rows
+Majik.Core.Tests/Targeting/target-pool-sites.tsv               merge=majik-rows
 Majik.Core.Tests/Abilities/source-zone-checks.tsv              merge=majik-rows
 Majik.Core.Tests/CardData/CostModifierInventory.tsv            merge=majik-rows
 Majik.Core/CardData/uncalled-overload-losses.tsv               merge=majik-rows

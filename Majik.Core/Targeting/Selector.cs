@@ -19,7 +19,7 @@ namespace Majik.Core.Targeting;
 /// <list type="bullet">
 ///   <item>the live game as a player sees it (<see cref="Select(SelectorView)"/>):
 ///   <see cref="Described"/>, <see cref="Objects"/> and
-///   <see cref="Custom(Func{GameContext, IReadOnlyList{object}})"/>, the target
+///   <see cref="Custom(Func{SelectorView, IReadOnlyList{object}})"/>, the target
 ///   pipeline's kinds;</item>
 ///   <item>the characteristics view the layer engine is building
 ///   (<see cref="Select(EffectScope)"/>, CR 613.6): <see cref="Source"/>,
@@ -43,11 +43,14 @@ namespace Majik.Core.Targeting;
 ///   power or toughness, tapped, attacking, …). The common shapes are built by
 ///   <see cref="TargetSpec"/>'s builders.</item>
 ///   <item><see cref="Objects"/> — a fixed set of objects named when the request
-///   was made (legacy: a card that listed its own pool).</item>
-///   <item><see cref="Custom"/> — the escape hatch: a function of the view. Every
-///   legacy candidate gatherer is one; their number is counted
-///   (<c>TargetSpecGuardTests</c>) and only falls (step 7.5, #4602).</item>
+///   was made: the choices of a prompt an effect raises as it resolves.</item>
+///   <item><see cref="Custom"/> — the escape hatch: a static function of the
+///   view, for a requirement the phrase reader cannot express yet. Counted
+///   (<c>TargetSpecInFactoriesGuardTests</c>); the count only falls.</item>
 /// </list>
+/// <para>A request built from the legacy fields (a candidate gatherer, a pool)
+/// is read through <see cref="LegacyGatherer"/> until step 7.5 (#4602) has
+/// moved the last one; no new code builds one.</para>
 /// </summary>
 public abstract record Selector
 {
@@ -62,18 +65,31 @@ public abstract record Selector
     /// riders it reads.</summary>
     public static Selector Described(string description) => new DescribedSelector(description ?? string.Empty);
 
-    /// <summary>A fixed set of objects (legacy).</summary>
+    /// <summary>A fixed set of objects: the choices of a prompt raised while an
+    /// effect resolves, computed by the effect.</summary>
     public static Selector Objects(IReadOnlyList<object> objects) => new ObjectsSelector(objects ?? Array.Empty<object>());
 
-    /// <summary>The escape hatch: a function of the view. Counted; prefer
-    /// <see cref="Described"/> through a <see cref="TargetSpec"/> builder.</summary>
-    public static Selector Custom(Func<GameContext, IReadOnlyList<object>> select) =>
-        new CustomSelector(select ?? throw new ArgumentNullException(nameof(select)), Fixed: Array.Empty<object>());
+    /// <summary>
+    /// The escape hatch (#4602): a function of the view, with no captured state
+    /// (a <c>static</c> lambda or a static method). "You" is
+    /// <see cref="SelectorView.Viewer"/>, the spell's card or the ability's
+    /// source is <see cref="SelectorView.SourceCard"/>, the game is
+    /// <see cref="SelectorView.AsViewer"/>. Because it captures nothing it is
+    /// evaluated for whoever controls the spell or ability now, as it is chosen
+    /// (CR 601.2c) and again as it resolves (CR 608.2b). Counted
+    /// (<c>TargetSpecInFactoriesGuardTests</c>); prefer <see cref="Described"/> through a
+    /// <see cref="TargetSpec"/> builder, and teach the phrase reader a rider
+    /// rather than add one of these.
+    /// </summary>
+    public static Selector Custom(Func<SelectorView, IReadOnlyList<object>> select) =>
+        new CustomSelector(StaticFunction.Require(select, nameof(select)));
 
-    /// <summary>Legacy (#4601): a request's own pool united with its gatherer's
-    /// (<c>TargetRequest.ResolveCandidates</c>).</summary>
-    internal static Selector Custom(Func<GameContext, IReadOnlyList<object>> select, IReadOnlyList<object> alsoThese) =>
-        new CustomSelector(select, alsoThese);
+    /// <summary>Legacy (#4601): a request's own pool united with its candidate
+    /// gatherer's (<c>TargetRequest.ResolveCandidates</c>). Only
+    /// <c>TargetRequest.Spec</c> builds one, for a request made from the legacy
+    /// fields; it goes with the last of them (#4602).</summary>
+    internal static Selector LegacyGatherer(Func<GameContext, IReadOnlyList<object>> gather, IReadOnlyList<object> alsoThese) =>
+        new LegacyGathererSelector(gather, alsoThese);
 
     // ---- #4584: the kinds read from a characteristics view (CR 613.6) ----
 
@@ -167,6 +183,20 @@ public sealed record SelectorView(GameContext Game, Player Viewer, int? X = null
 {
     /// <summary>The game context seen by <see cref="Viewer"/>.</summary>
     public GameContext AsViewer => Game.AsSeenBy(Viewer);
+
+    /// <summary>What the spell or ability comes from, as the target pipeline
+    /// knows it (<see cref="TargetChooser.Source"/>): the spell's card, or the
+    /// permanent an ability is of. Null where no source is known.</summary>
+    public object? Source { get; init; }
+
+    /// <summary>The card <see cref="Source"/> is or belongs to: the spell's
+    /// card, or the permanent an ability is of ("this creature").</summary>
+    public ICard? SourceCard => Source switch
+    {
+        ICard card => card,
+        Majik.Core.Spells.ISpell spell => spell.Card,
+        _ => null,
+    };
 }
 
 internal sealed record DescribedSelector(string Description) : Selector
@@ -180,7 +210,12 @@ internal sealed record ObjectsSelector(IReadOnlyList<object> Fixed) : Selector
     public override IReadOnlyList<object> Select(SelectorView view) => Fixed;
 }
 
-internal sealed record CustomSelector(Func<GameContext, IReadOnlyList<object>> Gather, IReadOnlyList<object> Fixed) : Selector
+internal sealed record CustomSelector(Func<SelectorView, IReadOnlyList<object>> Pick) : Selector
+{
+    public override IReadOnlyList<object> Select(SelectorView view) => Pick(view) ?? Array.Empty<object>();
+}
+
+internal sealed record LegacyGathererSelector(Func<GameContext, IReadOnlyList<object>> Gather, IReadOnlyList<object> Fixed) : Selector
 {
     public override IReadOnlyList<object> Select(SelectorView view)
     {

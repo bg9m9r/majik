@@ -7,6 +7,7 @@ using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
+using Majik.Core.Targeting;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 
@@ -133,7 +134,7 @@ public static class RiskFactorFactory
             TargetRequests: new[]
             {
                 // CR 601.2c — one opponent target, required.
-                new TargetRequest("target opponent", 1, 1, Array.Empty<object>(), BotIntent.Draw),
+                TargetRequest.For(TargetSpec.Opponent(), BotIntent.Draw),
             },
             EffectFactory: chosen =>
             {

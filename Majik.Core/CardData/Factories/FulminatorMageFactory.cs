@@ -4,6 +4,7 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Costs;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -124,11 +125,7 @@ public static class FulminatorMageFactory
             effects: new IEffect[] { destroyEffect },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target nonbasic land",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: System.Array.Empty<object>()),
+                TargetRequest.For(TargetSpec.Target("target nonbasic land")),
             });
 
         card.AddAbility(destroyAbility);

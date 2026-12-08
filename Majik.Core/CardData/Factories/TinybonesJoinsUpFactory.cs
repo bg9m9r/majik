@@ -6,6 +6,7 @@ using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -141,11 +142,7 @@ public static class TinybonesJoinsUpFactory
             // gated by activeZones on the post-move (battlefield) state.
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "any number of target players",
-                    MinTargets: 0,
-                    MaxTargets: int.MaxValue,
-                    LegalCandidates: Array.Empty<object>()),
+                TargetRequest.For(TargetSpec.Target("any number of target players", min: 0, max: int.MaxValue)),
             });
 
         card.AddAbility(etbTrigger);
@@ -187,11 +184,7 @@ public static class TinybonesJoinsUpFactory
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "any number of target players",
-                    MinTargets: 0,
-                    MaxTargets: int.MaxValue,
-                    LegalCandidates: Array.Empty<object>()),
+                TargetRequest.For(TargetSpec.Target("any number of target players", min: 0, max: int.MaxValue)),
             });
 
         card.AddAbility(legendTrigger);

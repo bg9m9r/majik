@@ -79,7 +79,7 @@ public static class TargetEvaluator
     public static IReadOnlyList<object> Pool(TargetSpec spec, GameContext game, TargetChooser chooser)
     {
         ArgumentNullException.ThrowIfNull(spec);
-        return spec.Filter.Select(new SelectorView(game, chooser.Controller, chooser.X));
+        return spec.Filter.Select(new SelectorView(game, chooser.Controller, chooser.X) { Source = chooser.Source });
     }
 
     /// <summary>The per-object half of the evaluation: the chooser can target
@@ -98,7 +98,7 @@ public static class TargetEvaluator
         // CR 115.1 — the kind the phrase names. A gathered or fixed pool is the
         // filter itself (a card's own pool may hold what the phrase reader does
         // not model), so the phrase is read only when it is the filter.
-        return spec.Filter is CustomSelector or ObjectsSelector
+        return spec.Filter is CustomSelector or LegacyGathererSelector or ObjectsSelector
             || TargetCandidateService.IsLegalChoice(o, spec.Description, chooser.Controller);
     }
 

@@ -9,6 +9,7 @@ using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -126,11 +127,20 @@ public static class CollectiveBrutalityFactory
         var targetRequests = new[]
         {
             // Mode 0 — target opponent (reveal + discard).
-            new TargetRequest("target opponent", 0, 1, Array.Empty<object>(), BotIntent.HandHate, PrintedMinTargets: 1),
+            TargetRequest.For(
+                TargetSpec.Target("target opponent", min: 0, max: 1),
+                BotIntent.HandHate,
+                printedMinTargets: 1),
             // Mode 1 — target creature (-2/-2).
-            new TargetRequest("target creature", 0, 1, Array.Empty<object>(), BotIntent.Removal, PrintedMinTargets: 1),
+            TargetRequest.For(
+                TargetSpec.Target("target creature", min: 0, max: 1),
+                BotIntent.Removal,
+                printedMinTargets: 1),
             // Mode 2 — target opponent (drain).
-            new TargetRequest("target opponent", 0, 1, Array.Empty<object>(), BotIntent.LoseLife, PrintedMinTargets: 1),
+            TargetRequest.For(
+                TargetSpec.Target("target opponent", min: 0, max: 1),
+                BotIntent.LoseLife,
+                printedMinTargets: 1),
         };
 
         return new SpellDefinition(

@@ -8,6 +8,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
 using Majik.Core.Services;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -236,21 +237,10 @@ public static class KeldonMaraudersFactory
             activeZones: activeZones,
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target player or planeswalker",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Burn,
-                    // CR 115.1 — players and planeswalkers only.
-                    CandidateGatherer: ctx =>
-                    {
-                        var candidates = new List<object>(ctx.AllPlayers);
-                        candidates.AddRange(ctx.AllPlayers
-                            .SelectMany(p => p.Zones.Battlefield.GetCards())
-                            .OfType<Permanent>().Where(c => c.IsEffectivePlaneswalker()));
-                        return candidates;
-                    }),
+                TargetRequest.For(
+                    TargetSpec.Target("target player or planeswalker"),
+                    BotIntent.Burn,
+                    bringsItsPool: true),
             });
 
         return trigger;

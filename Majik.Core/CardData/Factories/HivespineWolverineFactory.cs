@@ -7,6 +7,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
 using Majik.Core.Services;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -194,21 +195,12 @@ public static class HivespineWolverineFactory
                         .Cast<object>()
                         .ToList()),
                 // Slot 1 — mode 1: target creature token (any controller; CR 111).
-                new TargetRequest(
-                    Description: "target creature token",
-                    MinTargets: 0,
-                    // CR 700.2 / 603.3c — this request belongs to mode 1; choosing that mode needs a target.
-                    PrintedMinTargets: 1,
-                    ModeIndex: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal,
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .OfType<Creature>()
-                        .Where(c => c.IsToken)
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Target("target creature token", min: 0, max: 1),
+                    BotIntent.Removal,
+                    printedMinTargets: 1,
+                    modeIndex: 1,
+                    bringsItsPool: true),
                 // Slot 2 — mode 2: target artifact or enchantment (any controller).
                 new TargetRequest(
                     Description: "target artifact or enchantment",

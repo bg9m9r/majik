@@ -7,6 +7,7 @@ using Majik.Core.Game;
 using Majik.Core.Keywords;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -109,7 +110,7 @@ public static class HarshScrutinyFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest("target opponent", 1, 1, Array.Empty<object>()),
+                TargetRequest.For(TargetSpec.Opponent()),
             },
             EffectFactory: chosen =>
             {

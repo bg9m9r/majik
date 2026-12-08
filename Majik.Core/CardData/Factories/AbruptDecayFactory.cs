@@ -5,6 +5,7 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -92,10 +93,8 @@ public static class AbruptDecayFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest(
-                    "target nonland permanent with mana value 3 or less",
-                    1, 1,
-                    Array.Empty<object>(),
+                TargetRequest.For(
+                    TargetSpec.Target("target nonland permanent with mana value 3 or less"),
                     BotIntent.Removal),
             },
             EffectFactory: chosen =>

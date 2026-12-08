@@ -5,6 +5,7 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -145,25 +146,10 @@ public static class KessigMalcontentsFactory
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target player or planeswalker",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Burn,
-                    // Live candidate gatherer (agent-prompt MVP). CR 115.1 —
-                    // legal targets are players and planeswalkers only
-                    // (creatures excluded). Every live player plus every
-                    // planeswalker on any battlefield. The resolve-time
-                    // Player/Planeswalker gate (CR 608.2b) further validates.
-                    CandidateGatherer: ctx =>
-                    {
-                        var candidates = new List<object>(ctx.AllPlayers);
-                        candidates.AddRange(ctx.AllPlayers
-                            .SelectMany(p => p.Zones.Battlefield.GetCards())
-                            .OfType<Permanent>().Where(c => c.IsEffectivePlaneswalker()));
-                        return candidates;
-                    }),
+                TargetRequest.For(
+                    TargetSpec.Target("target player or planeswalker"),
+                    BotIntent.Burn,
+                    bringsItsPool: true),
             });
 
         card.AddAbility(etbTrigger);

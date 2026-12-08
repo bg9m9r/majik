@@ -8,6 +8,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.Spells;
 using Majik.Core.Zones;
 using Majik.Core.Primitives;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -110,11 +111,11 @@ public static class ArchmagesCharmFactory
         var targetRequests = new[]
         {
             // Mode 0 — counter target spell.
-            new TargetRequest("target spell", 0, 1, Array.Empty<object>(), BotIntent.Counter),
+            TargetRequest.For(TargetSpec.Target("target spell", min: 0, max: 1), BotIntent.Counter),
             // Mode 1 — target player draws two cards.
-            new TargetRequest("target player", 0, 1, Array.Empty<object>(), BotIntent.Draw),
+            TargetRequest.For(TargetSpec.Target("target player", min: 0, max: 1), BotIntent.Draw),
             // Mode 2 — gain control of target nonland permanent with mv ≤ 1.
-            new TargetRequest("target nonland permanent", 0, 1, Array.Empty<object>(), BotIntent.Removal),
+            TargetRequest.For(TargetSpec.Target("target nonland permanent", min: 0, max: 1), BotIntent.Removal),
         };
 
         return new SpellDefinition(
