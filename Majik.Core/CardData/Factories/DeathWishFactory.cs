@@ -4,6 +4,7 @@ using Majik.Core.Effects;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Primitives;
 using Majik.Core.ValueObjects;
 
 namespace Majik.Core.CardData.Factories;
@@ -60,12 +61,16 @@ public static class DeathWishFactory
         return card;
     }
 
+    /// <summary>The live definition: the Wish exiles itself as it resolves (CR 608.2m).</summary>
+    public static SpellDefinition Definition(SpellTemplates.SpellBindContext ctx) =>
+        BuildDefinition(ctx.Caster, ctx.Card);
+
     /// <summary>
     /// Build the <see cref="SpellDefinition"/> for Death Wish. No target
     /// requests — the wish-tutor resolves via the caster's wishboard
     /// pile (CR 408) and the life-loss targets the caster unconditionally.
     /// </summary>
-    public static SpellDefinition BuildDefinition(Player caster)
+    public static SpellDefinition BuildDefinition(Player caster, Majik.Core.Cards.ICard? card = null)
     {
         ArgumentNullException.ThrowIfNull(caster);
 
@@ -89,8 +94,9 @@ public static class DeathWishFactory
                     // (CR 704.5a) is responsible for the actual loss.
                     var loss = (int)Math.Ceiling(caster.LifeTotal / 2.0);
                     if (loss <= 0) return;
-                    caster.LoseLife(loss);
+                    Fx.LoseLife(caster, loss);
                 }),
+                WishTutorEffect.ExileThisSpell(card),
             });
     }
 }

@@ -1,5 +1,6 @@
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
+using Majik.Core.Cards.Types;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 
@@ -84,6 +85,18 @@ public sealed class ManaColorSubstitutionPermission : IStaticAbility
     {
         // No imperative application — payment code queries this permission.
     }
+
+    /// <summary>
+    /// CR 609.4b — does the player who activates <paramref name="source"/>'s abilities (its
+    /// controller) get to spend mana as any colour for them: the source is a creature on
+    /// the battlefield and its controller has an active permission for
+    /// <see cref="ManaSpendPurpose.ActivateCreatureAbilities"/>. The one read the ability-cost
+    /// spend context (<see cref="Mana.ManaSpendContext.SpendsAsAnyColor"/>) makes.
+    /// </summary>
+    public static bool AppliesToAbilityOf(ICard? source) =>
+        source is { Controller: { } controller, Zone: ZoneType.Battlefield } creature
+        && creature.HasType(CardType.Creature)
+        && PlayerMaySpendAnyColorFor(controller, ManaSpendPurpose.ActivateCreatureAbilities);
 
     /// <summary>
     /// Does <paramref name="player"/> currently have an active

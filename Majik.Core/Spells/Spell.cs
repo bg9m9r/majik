@@ -15,7 +15,7 @@ namespace Majik.Core.Spells;
 /// <summary>
 /// Represents a spell on the stack.
 /// </summary>
-public class Spell : ISpell
+public class Spell : ISpell, IHoldsObjects
 {
     private ResolutionState _resolutionState;
     private readonly List<ITarget> _targets = new();
@@ -47,7 +47,7 @@ public class Spell : ISpell
     private int[]? _slotSizes;
     // Rebuilds the effects for a given set of slots (SpellCastFlow's effect
     // pipeline), and the targets the current effects were built for.
-    private Func<IReadOnlyList<IReadOnlyList<object>>, IReadOnlyList<IEffect>>? _rebuildEffects;
+    private SpellEffectBuilder? _rebuildEffects;
     private object[]? _effectsBuiltFor;
     // CR 608.2b / 400.7 — each current target as the spell took it (announced,
     // or put there by a redirect) and a card target's zone-change count at that
@@ -85,11 +85,12 @@ public class Spell : ISpell
     /// CR 601.2c — record the targets announced for this spell: fills
     /// <see cref="ChosenTargets"/> and remembers the slot shape.
     /// <paramref name="rebuildEffects"/> rebuilds the spell's effects for given
-    /// slots. The current effects are taken to be built for these targets.
+    /// slots (and, for a copy, for the copy's controller). The current effects
+    /// are taken to be built for these targets.
     /// </summary>
     internal void SetCastTargets(
         IReadOnlyList<IReadOnlyList<object>> slots,
-        Func<IReadOnlyList<IReadOnlyList<object>>, IReadOnlyList<IEffect>>? rebuildEffects)
+        SpellEffectBuilder? rebuildEffects)
     {
         ChosenTargets.Clear();
         foreach (var slot in slots) foreach (var t in slot) ChosenTargets.Add(t);
@@ -101,6 +102,81 @@ public class Spell : ISpell
     }
 
     private static int? ZoneChangesOf(object target) => target is Card c ? c.ZoneChangeCount : null;
+
+    /// <summary>
+    /// CR 707.10 — a copy has the original's targets, slot shape and target
+    /// requests, so the CR 608.2b recheck judges the copy as it does the
+    /// original. A copy of a spell cast through SpellCastFlow gets its own
+    /// effects, built by the same pipeline as the original's for the copy's
+    /// targets and controller (CR 707.10, 707.10c): new targets chosen for the
+    /// copy are acted on, and a target illegal as the copy resolves is skipped
+    /// (CR 608.2b, through <see cref="SyncEffectsWithTargets"/>). A spell with
+    /// no effect pipeline (a test spell) lends the copy its effect list.
+    /// </summary>
+    internal void CopyTargetsFrom(Spell original)
+    {
+        RetargetRequests = original.RetargetRequests;
+        ChosenTargets.Clear();
+        foreach (var t in original.ChosenTargets) ChosenTargets.Add(t);
+        _slotSizes = original._slotSizes?.ToArray();
+        _announced = original._announced?.ToArray();
+        _announcedZoneChanges = original._announcedZoneChanges?.ToArray();
+        _rebuildEffects = original._rebuildEffects;
+        if (_rebuildEffects is not null && _slotSizes is not null)
+        {
+            _effectsBuiltFor = null;
+            SyncEffectsWithTargets();
+        }
+    }
+
+    /// <summary>
+    /// CR 707.10c — the new targets chosen for a copy, one list per target
+    /// slot of the original. The slot record (and so the copy's own effects,
+    /// rebuilt as it resolves) follows the new choice, which may change the
+    /// number of targets in a slot ("up to" requests).
+    /// </summary>
+    internal void SetCopyTargetSlots(IReadOnlyList<IReadOnlyList<object>> slots)
+    {
+        if (_slotSizes is null || slots.Count != _slotSizes.Length)
+        {
+            SetCopyTargets(slots.SelectMany(s => s).ToList());
+            return;
+        }
+        var flat = slots.SelectMany(s => s).ToList();
+        var previous = ChosenTargets.ToArray();
+        var previousChanges = _announcedZoneChanges;
+        ChosenTargets.Clear();
+        foreach (var t in flat) ChosenTargets.Add(t);
+        _slotSizes = slots.Select(s => s.Count).ToArray();
+        // A kept target keeps the zone-change count it was taken with
+        // (CR 400.7); a new one is taken now.
+        _announced = flat.ToArray();
+        _announcedZoneChanges = flat.Select(t =>
+        {
+            var i = Array.FindIndex(previous, p => ReferenceEquals(p, t));
+            return i >= 0 && previousChanges is not null && i < previousChanges.Length
+                ? previousChanges[i]
+                : ZoneChangesOf(t);
+        }).ToArray();
+    }
+
+    /// <summary>CR 707.10c — the new targets chosen for a copy with no slot
+    /// record. A choice that changes the number of targets no longer fits the
+    /// recorded slots, so the slot record is dropped.</summary>
+    internal void SetCopyTargets(IReadOnlyList<object> targets)
+    {
+        if (targets.Count == ChosenTargets.Count)
+        {
+            for (var i = 0; i < targets.Count; i++)
+                if (!ReferenceEquals(targets[i], ChosenTargets[i])) RedirectTarget(i, targets[i]);
+            return;
+        }
+        ChosenTargets.Clear();
+        foreach (var t in targets) ChosenTargets.Add(t);
+        _slotSizes = null;
+        _announced = null;
+        _announcedZoneChanges = null;
+    }
 
     /// <summary>
     /// CR 115.7 — a redirect changes the target at <paramref name="index"/> to
@@ -142,13 +218,13 @@ public class Spell : ISpell
         ArgumentNullException.ThrowIfNull(newTarget);
         if (index < 0 || index >= ChosenTargets.Count) return false;
         if (ReferenceEquals(newTarget, this) || ReferenceEquals(newTarget, ChosenTargets[index])) return false;
-        if (!Majik.Core.Targeting.TargetCandidateService.IsTargetableBy(newTarget, Controller, Card)) return false;
-        if (game is not null && RequestForTarget(index) is { } request)
-        {
-            var pool = Majik.Core.Targeting.TargetCollection.ResolveLivePool(request, AsController(game));
-            if (pool.Count > 0 && !pool.Any(c => ReferenceEquals(c, newTarget))) return false;
-        }
-        return true;
+        // #4601 — CR 115.7: the new target must be legal for the slot's
+        // requirement, by the one evaluation (TargetEvaluator) the cast offered
+        // the old one from and the CR 608.2b recheck reads.
+        var who = new Majik.Core.Targeting.TargetChooser(Controller, Card) { Self = this };
+        if (RequestForTarget(index) is { } request)
+            return Majik.Core.Targeting.TargetEvaluator.StillLegal(request.Spec, newTarget, game is null ? null : AsController(game), who);
+        return Majik.Core.Targeting.TargetCandidateService.IsTargetableBy(newTarget, Controller, Card);
     }
 
     /// <summary>The live pool the slot's request offers this spell's
@@ -169,7 +245,10 @@ public class Spell : ISpell
         ReferenceEquals(game.Self, Controller)
             ? game
             : new GameContext(Controller, game.AllPlayers, game.ActivePlayer, game.TurnNumber,
-                game.CurrentPhase, game.Stack, game.LandPlayAvailable, game.TurnState);
+                game.CurrentPhase, game.Stack, game.LandPlayAvailable, game.TurnState)
+            {
+                RefusesUnimplementedCards = game.RefusesUnimplementedCards,
+            };
 
     /// <summary>The target request that governs <see cref="ChosenTargets"/>[<paramref name="index"/>]
     /// (CR 601.2c), when the cast recorded one per slot.</summary>
@@ -194,18 +273,19 @@ public class Spell : ISpell
     ///   <item>CR 400.7 — it is the same object: a card target has not
     ///   changed zones since the spell took it (announced, or redirected via
     ///   <see cref="RedirectTarget"/>);</item>
-    ///   <item>CR 115.5 / 702.11 / 702.16 / 702.18 — the spell can still
-    ///   target it (hexproof, shroud, protection from one of its colours);</item>
-    ///   <item>CR 608.2b — with the live game (<paramref name="game"/>, or the
-    ///   one it is resolving in), it still meets its slot's target request: a
-    ///   request with a candidate gatherer must still offer it, evaluated for
-    ///   the spell's controller ("creature you don't control" after a control
-    ///   change). A request with only a static pool is not re-judged.</item>
+    ///   <item>#4601 — CR 608.2b / 115.4: it is still a candidate for its
+    ///   slot's requirement, by the evaluation the cast offered it from
+    ///   (<see cref="Majik.Core.Targeting.TargetEvaluator.StillLegal"/> on the
+    ///   request's <see cref="TargetRequest.Spec"/>), judged now (with
+    ///   <paramref name="game"/>, or the game it is resolving in) for the
+    ///   spell's controller: its filter still picks it out (a rider that
+    ///   stopped holding, "tapped", "power or toughness 1 or less",
+    ///   "nonblack", "you don't control", makes it illegal) and the spell can
+    ///   still target it (hexproof, shroud, protection gained in response).</item>
     /// </list>
-    /// The free-text categories are not used: too coarse to decide legality
-    /// (Exorcise's "artifact, enchantment, or creature" classifies as Creature).
-    /// <para>For other spells (copies, test spells) the rule is
-    /// <see cref="TargetLegalityPredicate"/>, else legal.</para>
+    /// <para>A slot with no requirement recorded is judged by the first and
+    /// targetability alone; a spell built without the cast pipeline (a test's)
+    /// by <see cref="TargetLegalityPredicate"/>, else legal.</para>
     /// </summary>
     public bool IsTargetLegal(int index) => IsTargetLegal(index, null);
 
@@ -216,21 +296,27 @@ public class Spell : ISpell
         if (_announced is null || _announcedZoneChanges is null)
             return TargetLegalityPredicate?.Invoke(target) ?? true;
 
-        if (index < _announced.Length && ReferenceEquals(_announced[index], target)
+        // CR 400.7 — the same object it was when it became a target.
+        var sameObject = !(index < _announced.Length && ReferenceEquals(_announced[index], target)
             && target is Card card && _announcedZoneChanges[index] is { } changes
-            && card.ZoneChangeCount != changes)
-            return false;
+            && card.ZoneChangeCount != changes);
 
-        if (!Majik.Core.Targeting.TargetCandidateService.IsTargetableBy(target, Controller, Card))
-            return false;
-
+        // #4601 — CR 608.2b: still a candidate for its slot's requirement, by
+        // the one evaluation the cast offered it from (TargetEvaluator): its
+        // filter (the request's pool or gatherer, or the engine's reading of
+        // its phrase with every rider: "tapped", "power 1 or less", "nonblack",
+        // "you don't control"), judged now for the spell's controller, and
+        // targetable by this spell (CR 115.4: hexproof, shroud, protection).
+        var who = new Majik.Core.Targeting.TargetChooser(
+            Controller, Card, SourceIsSpell: true,
+            X: Card is Majik.Core.Cards.Card own ? ObjectViews.Of(own, SourceObject).Cast.PendingCastX : null) { Self = this };
         game ??= _resolvingIn;
-        if (game is not null && RequestForTarget(index) is { CandidateGatherer: not null } request)
-        {
-            if (!request.ResolveCandidates(AsController(game)).Any(c => Majik.Core.Stack.StackEntry.SameTarget(c, target)))
-                return false;
-        }
-        return true;
+        if (RequestForTarget(index) is { } request)
+            return Majik.Core.Targeting.TargetEvaluator.StillLegal(request.Spec, target, game, who, sameObject);
+
+        // A slot with no requirement recorded (a copy of a spell cast with
+        // none): the same object, and targetable by this spell.
+        return sameObject && Majik.Core.Targeting.TargetCandidateService.IsTargetableBy(target, Controller, Card);
     }
 
     /// <summary>
@@ -242,7 +328,8 @@ public class Spell : ISpell
     /// <see cref="IllegalTarget.Instance"/> (an object no effect acts on: "the
     /// spell doesn't perform any actions on it", CR 608.2b). A spell whose
     /// every target is illegal never gets here (StackResolver counters it).
-    /// No-op for spells without a rebuild (copies, test spells).
+    /// A copy rebuilds through the original's pipeline for the copy's own
+    /// controller (CR 707.10). No-op for spells without a rebuild (test spells).
     /// </summary>
     private void SyncEffectsWithTargets()
     {
@@ -261,21 +348,18 @@ public class Spell : ISpell
             slots.Add(current.Skip(at).Take(size).ToArray());
             at += size;
         }
-        var rebuilt = _rebuildEffects(slots);
+        var rebuilt = _rebuildEffects(slots, Controller, IsCopy);
         _effects.Clear();
         _effects.AddRange(rebuilt);
         _effectsBuiltFor = current;
     }
 
-    /// <summary>CR 608.2b — true when this spell has targets and at least one
-    /// legality rule applies to them (so the resolution recheck can judge).</summary>
-    public bool HasTargetLegalityRules =>
-        ChosenTargets.Count > 0
-        && (TargetLegalityPredicate != null || _announced != null);
-
     /// <summary>
-    /// Predicate the resolver uses to check whether at least one chosen
-    /// target is still legal. Null = spell has no targets (always passes).
+    /// Legacy (#4601): the CR 608.2b rule for a spell built without the cast
+    /// pipeline (no announced targets or requirements recorded, as a test
+    /// builds one by hand). A spell cast through <c>SpellCastFlow</c> is judged
+    /// by its requirements' <see cref="Majik.Core.Targeting.TargetSpec"/>s
+    /// (<see cref="IsTargetLegal(int, GameContext?)"/>). Null = legal.
     /// </summary>
     public Func<object, bool>? TargetLegalityPredicate { get; set; }
 
@@ -516,6 +600,15 @@ public class Spell : ISpell
     /// </summary>
     public IReadOnlyList<Majik.Core.Players.Agents.TargetRequest>? RetargetRequests { get; set; }
 
+    /// <summary>
+    /// CR 112.1 / 608.2h — the object the spell is: the card as it was put on the
+    /// stack (<see cref="Majik.Core.Stack.Stack.Push"/>). A copy keeps its
+    /// original's, whose choices it has (CR 707.10).
+    /// </summary>
+    public ObjectRef? SourceObject { get; internal set; }
+
+    IEnumerable<ObjectRef> IHoldsObjects.HeldObjects => SourceObject is { } held ? [held] : [];
+
     public Spell(ICard card, Player controller, IEnumerable<ITarget>? targets = null, IEnumerable<ICost>? costs = null, IEnumerable<IEffect>? effects = null)
     {
         if (card == null)
@@ -554,13 +647,6 @@ public class Spell : ISpell
     }
 
     /// <summary>
-    /// <see cref="IStackObject.Resolve"/> — synchronous resolution shim over
-    /// <see cref="ResolveAsync"/> for stack objects that have not migrated to
-    /// the async path (CR 608).
-    /// </summary>
-    public void Resolve() => ResolveAsync(null, null).GetAwaiter().GetResult();
-
-    /// <summary>
     /// PLAN 01 — resolve the spell's effects (CR 608) on the async path.
     /// Builds a <see cref="ResolutionContext"/> from this spell's
     /// <see cref="Controller"/> + <see cref="ChosenTargets"/> (wrapped as a
@@ -594,7 +680,8 @@ public class Spell : ISpell
         // the mana-provenance colors-spent ledger (Card.PendingCastColors) that
         // gates Converge (Prismatic Ending / Bring to Light, CR 202.2).
         var rc = ResolutionContext.For(
-            Controller, agent, game, chosen, ct, sourceCard: Card);
+            Controller, agent, game, chosen, ct, sourceCard: Card)
+            with { SourceObject = SourceObject };
 
         // Resolution logic (Rule 608) — await each effect in order.
         foreach (var effect in _effects)
@@ -606,6 +693,16 @@ public class Spell : ISpell
     }
 
 }
+
+/// <summary>
+/// Builds a spell's effects for its targets, one list per target slot
+/// (CR 601.2c), acting for <paramref name="controller"/>. A copy
+/// (<paramref name="forCopy"/>, CR 707.10) gets the spell's own effects only:
+/// the card's lifecycle clean-ups (alternative cost, buyback, kicker
+/// sentinels) belong to the original, which is still to resolve.
+/// </summary>
+internal delegate IReadOnlyList<IEffect> SpellEffectBuilder(
+    IReadOnlyList<IReadOnlyList<object>> slots, Player controller, bool forCopy);
 
 /// <summary>
 /// CR 608.2b — stands in for a target that became illegal when a spell's

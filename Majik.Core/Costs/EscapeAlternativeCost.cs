@@ -31,28 +31,41 @@ namespace Majik.Core.Costs;
 /// post-resolution exile rider is Flashback-specific (CR 702.34b);
 /// Escape has no analogous rider in CR 702.138.
 ///
-/// The "exile N other cards from your graveyard" portion is paid in
-/// <see cref="Pay"/> at cast-announce time (parallels
-/// <see cref="ExileCardsFromGraveyardAdditionalCost.Pay"/>) — the
-/// engine cast-flow drives the payment via the standard
-/// alt-cost-side-effect hook (<see cref="OnResolved"/>) only for
-/// post-resolution bookkeeping. Mana payment is owned by the cast
-/// flow's normal mana resolver against
-/// <see cref="AlternativeManaCost"/>.
+/// The "exile N other cards from your graveyard" portion is the player's
+/// choice (CR 601.2h): the cast asks which cards through the one card choice
+/// every such cost uses (<see cref="IChooseCardsCost"/>) and exiles them as
+/// the spell's costs are paid (<see cref="PayAtCast"/>), never before the
+/// cast is known to be legal. Mana payment is owned by the cast flow's
+/// normal mana resolver against <see cref="AlternativeManaCost"/>.
 ///
 /// ## Atomicity
 ///
 /// <see cref="Pay"/> is "all-or-nothing": if the caster's graveyard
-/// can't field N other cards the call returns false and no zones are
-/// mutated. Once Pay starts moving cards it commits — partial failure
-/// inside the loop is impossible because graveyard cards are pure data
-/// objects with no payment side-effects, but the post-condition is
-/// still "either every requested card moved or zero moved" to match
-/// CR 601.2g.
+/// can't field N other cards, or the player has not chosen among more than
+/// N, the call returns false and no zones are mutated (CR 601.2g).
 /// </summary>
-public sealed class EscapeAlternativeCost : IAlternativeCost
+public sealed class EscapeAlternativeCost : IAlternativeCost, IChooseCardsCost
 {
     private readonly List<ICard> _exiled = new();
+    private ICard? _escaping;
+
+    public int CardCount => ExileFromGraveyardCount;
+
+    public Majik.Core.Cards.BotIntent ChoiceIntent => Majik.Core.Cards.BotIntent.GraveyardExileCost;
+
+    /// <summary>The cards the player chose to exile (CR 601.2h).</summary>
+    public IReadOnlyList<ICard>? ChosenCards { get; private set; }
+
+    public void ChooseCards(IReadOnlyList<ICard>? chosen) => ChosenCards = chosen;
+
+    /// <summary>CR 702.138a — the other cards of the graveyard, in the order a
+    /// bot gives them up. The card being cast is the one the legality check
+    /// (<see cref="CanCastFor"/>) or the constructor named.</summary>
+    public IReadOnlyList<ICard> EligibleCards(Player player) =>
+        player == null
+            ? Array.Empty<ICard>()
+            : Majik.Core.Players.Agents.GraveyardExileCostPolicy.LeastValuableFirst(
+                player.Zones.Graveyard.GetCards().Where(c => !ReferenceEquals(c, _escaping)));
 
     /// <summary>Number of OTHER graveyard cards to exile.</summary>
     public int ExileFromGraveyardCount { get; }
@@ -78,8 +91,11 @@ public sealed class EscapeAlternativeCost : IAlternativeCost
     /// <inheritdoc/>
     public ManaCost AlternativeManaCost { get; }
 
-    public EscapeAlternativeCost(ManaCost alternativeManaCost, int exileFromGraveyardCount)
+    /// <param name="escaping">The card this cost casts, when known as the
+    /// cost is built (a cast option).</param>
+    public EscapeAlternativeCost(ManaCost alternativeManaCost, int exileFromGraveyardCount, ICard? escaping = null)
     {
+        _escaping = escaping;
         if (exileFromGraveyardCount <= 0)
             throw new ArgumentOutOfRangeException(nameof(exileFromGraveyardCount));
         AlternativeManaCost = alternativeManaCost ?? throw new ArgumentNullException(nameof(alternativeManaCost));
@@ -99,7 +115,20 @@ public sealed class EscapeAlternativeCost : IAlternativeCost
         if (card == null || caster == null) return false;
         if (card.Zone != ZoneType.Graveyard) return false;
         if (!ReferenceEquals(card.Owner, caster)) return false;
+        _escaping = card;
         return IsLegalInContext(caster, card);
+    }
+
+    /// <summary>CR 601.2h — the other cards can still be exiled.</summary>
+    public bool CanPayAtCast(ICard card, Player caster) => Paid || IsLegalInContext(caster, card);
+
+    /// <summary>CR 601.2h / 702.138a — exile the chosen other cards as the
+    /// spell is cast. A spell that is countered has still paid it.</summary>
+    public void PayAtCast(ICard card, Player caster)
+    {
+        if (!Pay(caster, card))
+            throw new InvalidOperationException(
+                $"Cannot pay Escape for {card.Name}: {ExileFromGraveyardCount} other cards of your graveyard must be chosen to exile (CR 702.138a).");
     }
 
     /// <summary>
@@ -122,11 +151,8 @@ public sealed class EscapeAlternativeCost : IAlternativeCost
     }
 
     /// <summary>
-    /// Pay the exile rider: pick N other graveyard cards (deterministic
-    /// v1 — first-N order matches
-    /// <see cref="ExileCardsFromGraveyardAdditionalCost.Pay"/>'s posture;
-    /// agent-driven pick is a future surface) and move them
-    /// Graveyard → Exile via raw zone mutation. The mana portion is paid
+    /// Pay the exile rider: move the N other graveyard cards the player
+    /// chose (<see cref="ChosenCards"/>) Graveyard → Exile. The mana portion is paid
     /// by the cast flow's mana resolver against
     /// <see cref="AlternativeManaCost"/>; this method is the
     /// non-mana side of CR 702.138a.
@@ -141,12 +167,15 @@ public sealed class EscapeAlternativeCost : IAlternativeCost
     {
         if (Paid) return true;
         if (!IsLegalInContext(caster, card)) return false;
+        _escaping = card;
 
-        var picks = caster.Zones.Graveyard.GetCards()
-            .Where(c => !ReferenceEquals(c, card))
-            .Take(ExileFromGraveyardCount)
-            .ToList();
-        if (picks.Count < ExileFromGraveyardCount) return false;
+        // CR 601.2h — exactly the cards the player chose; when the other
+        // cards are exactly the number needed there is nothing to choose.
+        // Never a pick made for the player.
+        List<ICard> picks;
+        try { picks = Majik.Core.Costs.ChosenCards.Resolve(this, caster).ToList(); }
+        catch (Majik.Core.Domain.Exceptions.InvalidPlayerActionException) { return false; }
+        if (picks.Count != ExileFromGraveyardCount) return false;
 
         foreach (var pick in picks)
         {

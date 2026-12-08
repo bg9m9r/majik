@@ -2,6 +2,7 @@ using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Effects;
 using Majik.Core.Events;
+using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Services;
 
@@ -68,7 +69,7 @@ public static class DeckCardBuilder
     /// run <see cref="BindCardAbilities"/> on it — historical behaviour.</para>
     ///
     /// <para>Routed path (<see cref="Majik.Core.Api.GameFacade.RouteThroughNamedFactories"/> on AND
-    /// <see cref="Majik.Core.CardData.Factories.ImplementedCardNames.HasRealFactory"/>
+    /// <see cref="Majik.Core.CardData.ImplementedCardNames.HasRealFactory"/>
     /// AND the card is NOT a Land): build a fresh instance via the card's
     /// <c>[CardName]</c> factory so its bespoke abilities (closures that
     /// capture the factory's own card as <c>source</c>) function in prod. The
@@ -91,9 +92,39 @@ public static class DeckCardBuilder
         ZoneService? zones = null,
         IEventBus? eventBus = null,
         GameServices? services = null)
+        => BuildFromShell(shell, owner, cardRepo, replacements, effects, routeThroughNamedFactories,
+            triggers, zones, eventBus, services, LandsBuiltByDefinition.BuiltFromTextOnThisFlow);
+
+    /// <summary>
+    /// The card <paramref name="game"/> plays with: <see cref="BuildFromShell"/>
+    /// on the game's services and options, plus the printed casting costs its
+    /// priority prompt offers.
+    /// </summary>
+    internal static ICard BuildForGame(ICard shell, Player owner, Majik.Core.Game.Game game)
+    {
+        var services = game.Services;
+        var built = BuildFromShell(shell, owner, services.Cards, services.Replacements, services.Effects,
+            game.Options.RouteThroughNamedFactories, services.Triggers, services.Zones, services.EventBus,
+            services, game.Options.LandsBuiltFromText);
+        PrintedCastOptions.Record(built, shell.Name, services.Cards);
+        return built;
+    }
+
+    private static ICard BuildFromShell(
+        ICard shell,
+        Player owner,
+        ICardRepository? cardRepo,
+        ReplacementBus replacements,
+        ContinuousEffectsService effects,
+        bool routeThroughNamedFactories,
+        TriggerManager? triggers,
+        ZoneService? zones,
+        IEventBus? eventBus,
+        GameServices? services,
+        IReadOnlySet<string> landsBuiltFromText)
     {
         var built = BuildFromShellCore(shell, owner, cardRepo, replacements, effects,
-            routeThroughNamedFactories, triggers, zones, eventBus, services);
+            routeThroughNamedFactories, triggers, zones, eventBus, services, landsBuiltFromText);
         AddNoMaximumHandSize(built, cardRepo);
         // CR 709.4b — a split card's mana cost off the stack is both halves'
         // combined (so its mana value and colours are too).
@@ -131,7 +162,8 @@ public static class DeckCardBuilder
         TriggerManager? triggers,
         ZoneService? zones,
         IEventBus? eventBus,
-        GameServices? services)
+        GameServices? services,
+        IReadOnlySet<string> landsBuiltFromText)
     {
         // #3654 stage 1 — one build path for every card type, lands included:
         // a factory that declares Create(CardBuildContext) builds its card
@@ -139,19 +171,11 @@ public static class DeckCardBuilder
         // oracle binders run only as the dedupe-guarded additive overlay.
         if (routeThroughNamedFactories && services != null
             // A test that builds a land from its text (LandsBuiltByDefinition.BuildFromTextFor).
-            && !(shell.HasType(Majik.Core.Cards.Types.CardType.Land) && LandsBuiltByDefinition.IsBuiltFromTextForATest(shell.Name)))
+            && !(shell.HasType(Majik.Core.Cards.Types.CardType.Land) && landsBuiltFromText.Contains(shell.Name)))
         {
-            var contextEntity = cardRepo?.GetByName(shell.Name);
-            var replacementsBefore = services.Replacements.Count;
-            var contextBuilt = Majik.Core.CardData.NamedCardFactory.TryCreate(
-                shell.Name, new CardBuildContext(owner, contextEntity, services));
-            if (contextBuilt != null)
+            if (TryBuildFromContext(shell.Name, cardRepo?.GetByName(shell.Name), owner, services) is { } contextBuilt)
             {
-                var finished = FinishRoutedBuild(contextBuilt, contextEntity, owner, services.Replacements, services.Effects,
-                    services.Triggers, services.Zones, services.EventBus,
-                    factoryRegisteredReplacements: services.Replacements.Count > replacementsBefore);
-                BindTriggersToZone(finished, services.Triggers);
-                return finished;
+                return contextBuilt;
             }
         }
 
@@ -169,7 +193,7 @@ public static class DeckCardBuilder
         // the oracle binder + IsImplemented derivation are unaffected.
         if (routeThroughNamedFactories
             && TrySplitMdfcFrontFace(shell.Name, out var mdfcFrontName)
-            && Majik.Core.CardData.Factories.ImplementedCardNames.HasRealFactory(mdfcFrontName))
+            && Majik.Core.CardData.ImplementedCardNames.HasRealFactory(mdfcFrontName))
         {
             var frontEntity = cardRepo?.GetByName(mdfcFrontName);
             // The composite entity's TypeLine is "Front // Back" (e.g.
@@ -183,6 +207,16 @@ public static class DeckCardBuilder
                     .Types.Contains(Majik.Core.Cards.Types.CardType.Land);
             if (!frontIsLand)
             {
+                // #4729 — the front face's factory may declare the context entry
+                // point, which is registered under the face name: without this the
+                // composite name never reaches it and the card is built without
+                // the text that needs the game's services.
+                if (services != null
+                    && TryBuildFromContext(mdfcFrontName, frontEntity, owner, services) is { } contextFront)
+                {
+                    return contextFront;
+                }
+
                 // CR 613.7c — route through the effects-aware overload so a
                 // front-face factory that registers a continuous
                 // LordStaticEffect / AttachedBoostEffect (lord / anthem /
@@ -212,8 +246,8 @@ public static class DeckCardBuilder
             // #3981 — a land is built from its text by the binder chain below,
             // unless its text alone would leave a printed line unbound: then its
             // definition builds it (LandsBuiltByDefinition).
-            && (!shell.HasType(Majik.Core.Cards.Types.CardType.Land) || LandsBuiltByDefinition.Contains(shell.Name))
-            && Majik.Core.CardData.Factories.ImplementedCardNames.HasRealFactory(shell.Name))
+            && (!shell.HasType(Majik.Core.Cards.Types.CardType.Land) || LandsBuiltByDefinition.Contains(shell.Name, landsBuiltFromText))
+            && Majik.Core.CardData.ImplementedCardNames.HasRealFactory(shell.Name))
         {
             // APPROACH B — instance swap. Build the card through its factory
             // (owner == controller, matching what GameFacade already assigns).
@@ -254,6 +288,23 @@ public static class DeckCardBuilder
         }
 
         return shell;
+    }
+
+    /// <summary>
+    /// The card <paramref name="name"/>'s <c>Create(CardBuildContext)</c> entry
+    /// point builds against the game's services, finished and with its triggers
+    /// bound; null when no factory declares one under that name.
+    /// </summary>
+    private static ICard? TryBuildFromContext(string name, CardEntity? entity, Player owner, GameServices services)
+    {
+        var replacementsBefore = services.Replacements.Count;
+        var built = Majik.Core.CardData.NamedCardFactory.TryCreate(name, new CardBuildContext(owner, entity, services));
+        if (built == null) return null;
+        var finished = FinishRoutedBuild(built, entity, owner, services.Replacements, services.Effects,
+            services.Triggers, services.Zones, services.EventBus,
+            factoryRegisteredReplacements: services.Replacements.Count > replacementsBefore);
+        BindTriggersToZone(finished, services.Triggers);
+        return finished;
     }
 
     /// <summary>
@@ -406,11 +457,11 @@ public static class DeckCardBuilder
 
         // CR 614.12 — "as this enters, choose a color" for the NON-LAND members
         // of the family (Coldsteel Heart's artifact, Utopia Sprawl's Aura). Their
-        // [CardName] factory stashed a ColorChoice holder in ColorChoiceRegistry;
+        // [CardName] factory declared a ColorChoice;
         // register the agent-prompting ChooseColorReplacement so the controller
         // picks a colour as the permanent enters and the dynamic mana ability /
         // trigger reads that pick (the land members use ChooseColorLandBinder from
-        // the binder chain). No-op when no holder was stashed.
+        // the binder chain). No-op when none was declared.
         ChooseColorPermanentBinder.Bind(card, replacements);
 
         // CR 614.1a — "If a(n) ... would be put into a graveyard ..., exile it

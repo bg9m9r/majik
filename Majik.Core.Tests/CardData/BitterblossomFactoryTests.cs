@@ -12,17 +12,16 @@ using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
 using Creature = Majik.Core.Cards.Creature;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
 /// <summary>
-/// Tests for Bitterblossom (Morningtide, {1}{B}, printed "Kindred
-/// Enchantment — Faerie"; modelled as Enchantment — Faerie after the 2024
-/// Kindred/Tribal removal).
+/// Tests for Bitterblossom (Morningtide, {1}{B}, Kindred Enchantment —
+/// Faerie).
 ///
 /// Coverage:
-/// - Identity (name / Enchantment type / mana cost / Faerie subtype; NOT
-///   the removed Kindred/Tribal type).
+/// - Identity (name / Kindred Enchantment types / mana cost / Faerie subtype).
 /// - <see cref="NamedCardFactory"/> dispatch.
 /// - Upkeep trigger shape — single TriggeredAbility filtered to controller's
 ///   own Upkeep step.
@@ -32,8 +31,9 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class BitterblossomFactoryTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     // -----------------------------------------------------------------------
     // Identity + dispatch
@@ -42,16 +42,12 @@ public class BitterblossomFactoryTests
     [Fact]
     public void Bitterblossom_Identity()
     {
-        var c = BitterblossomFactory.Create(_alice);
+        var c = (Enchantment)_game.Game.CreateCard(_alice, "Bitterblossom");
 
         c.Name.Should().Be("Bitterblossom");
         c.ManaCost.Should().Be("{1}{B}");
         c.HasType(CardType.Enchantment).Should().BeTrue();
-        // CR 205.3 — Kindred/Tribal was removed; the seed type line is
-        // "Enchantment — Faerie" and the engine no longer stamps Tribal.
-        // Faerie-matters effects key off the Faerie SUBTYPE, not a card type.
-        c.HasType(CardType.Tribal).Should().BeFalse(
-            "Bitterblossom's modern type line is 'Enchantment — Faerie'");
+        c.HasType(CardType.Kindred).Should().BeTrue("CR 308");
         c.HasSubtype(CardSubtype.Faerie).Should().BeTrue();
         c.Owner.Should().BeSameAs(_alice);
         c.Controller.Should().BeSameAs(_alice);
@@ -67,7 +63,7 @@ public class BitterblossomFactoryTests
 
         c.Should().BeOfType<Enchantment>();
         c.Name.Should().Be("Bitterblossom");
-        c.HasType(CardType.Tribal).Should().BeFalse();
+        c.HasType(CardType.Kindred).Should().BeTrue();
         c.HasSubtype(CardSubtype.Faerie).Should().BeTrue();
     }
 
@@ -78,12 +74,8 @@ public class BitterblossomFactoryTests
     [Fact]
     public void Bitterblossom_OnUpkeep_LosesLifeAndCreatesFaerieToken()
     {
-        var bus = new EventBus();
-        var zones = new ZoneService(bus);
-
-        var card = BitterblossomFactory.Create(_alice, bus, triggers: null, zones);
-        _alice.Zones.Battlefield.AddCard(card);
-        card.SetZone(ZoneType.Battlefield);
+        var card = (Enchantment)_game.Game.CreateCard(_alice, "Bitterblossom");
+        _game.Place(_alice, card);
 
         var preLife = _alice.LifeTotal;
 
@@ -125,12 +117,11 @@ public class BitterblossomFactoryTests
     [Fact]
     public void Bitterblossom_OnlyFiresOnControllersUpkeep()
     {
-        var card = BitterblossomFactory.Create(_alice);
+        var card = (Enchantment)_game.Game.CreateCard(_alice, "Bitterblossom");
         // Trigger only checks ActiveZones — put Bitterblossom on the
         // battlefield so the zone gate passes and we evaluate the
         // step-condition.
-        _alice.Zones.Battlefield.AddCard(card);
-        card.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, card);
 
         var trigger = card.Abilities.OfType<TriggeredAbility>().Single();
 
@@ -149,7 +140,7 @@ public class BitterblossomFactoryTests
     [Fact]
     public void Bitterblossom_TriggerActiveOnBattlefield()
     {
-        var card = BitterblossomFactory.Create(_alice);
+        var card = (Enchantment)_game.Game.CreateCard(_alice, "Bitterblossom");
         var trigger = card.Abilities.OfType<TriggeredAbility>().Single();
 
         trigger.ActiveZones.Should().BeEquivalentTo(new[] { ZoneType.Battlefield },

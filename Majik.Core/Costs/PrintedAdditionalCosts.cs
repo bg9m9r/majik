@@ -224,7 +224,7 @@ public sealed class DiscardTypedCardAdditionalCost : IAdditionalCost, IChooseCar
 }
 
 /// <summary>"Return a land you control to its owner's hand" (CR 601.2h).</summary>
-public sealed class ReturnPermanentYouControlAdditionalCost : IAdditionalCost
+public sealed class ReturnPermanentYouControlAdditionalCost : IAdditionalCost, IRemovesPermanentCost
 {
     private readonly Func<Permanent, bool> _eligible;
 
@@ -257,9 +257,10 @@ public sealed class ReturnPermanentYouControlAdditionalCost : IAdditionalCost
 
 /// <summary>"Tap an untapped creature you control", "tap four untapped
 /// creatures you control", "tap an untapped artifact you control".</summary>
-public sealed class TapUntappedPermanentsAdditionalCost : IAdditionalCost
+public sealed class TapUntappedPermanentsAdditionalCost : IAdditionalCost, ITapChoiceCost
 {
     private readonly Func<Permanent, bool> _eligible;
+    private IReadOnlyList<Permanent>? _chosen;
 
     public TapUntappedPermanentsAdditionalCost(int count, string noun, Func<Permanent, bool> eligible)
     {
@@ -280,10 +281,19 @@ public sealed class TapUntappedPermanentsAdditionalCost : IAdditionalCost
 
     public bool CanPay(Player caster) => caster != null && Eligible(caster).Count >= Count;
 
+    public TapRequirement Requirement => TapRequirement.Exactly(Count);
+    public IReadOnlyList<Permanent> EligibleToTap(Player player) => Eligible(player);
+    public void ChooseTapped(IReadOnlyList<Permanent>? chosen) => _chosen = chosen?.ToList();
+
     public bool Pay(Player caster)
     {
         if (!CanPay(caster)) return false;
-        foreach (var p in Eligible(caster).Take(Count)) p.Tap();
+        var eligible = Eligible(caster);
+        var tapped = _chosen is { } c && c.All(eligible.Contains) && Requirement.Refusal(c) is null
+            ? c
+            : eligible.Take(Count).ToList();
+        _chosen = null;
+        foreach (var p in tapped) Majik.Core.Primitives.Fx.Tap(p, caster, asCost: true);
         return true;
     }
 }
@@ -296,14 +306,17 @@ public sealed class MinusCounterOnCreatureAdditionalCost : IAdditionalCost
 
     private static Creature? Candidate(Player caster) =>
         Majik.Core.Primitives.SacrificeChoice.Controlled(caster).OfType<Creature>()
-            .FirstOrDefault(c => c.Zone == ZoneType.Battlefield && ReferenceEquals(c.Controller ?? caster, caster));
+            .FirstOrDefault(c => c.Zone == ZoneType.Battlefield && ReferenceEquals(c.Controller ?? caster, caster)
+                // "That cost can't be paid" on a creature that can't get one.
+                && Majik.Core.Services.CountersService.CanPut(c, CounterType.MinusOneMinusOne));
 
     public bool CanPay(Player caster) => caster != null && Candidate(caster) != null;
 
     public bool Pay(Player caster)
     {
         if (caster == null || Candidate(caster) is not { } creature) return false;
-        Majik.Core.Primitives.Fx.PlaceCounter(creature, CounterType.MinusOneMinusOne);
+        Majik.Core.Services.CountersService.Add(
+            creature, CounterType.MinusOneMinusOne, 1, replacements: null, byEffect: false);
         Countered = creature;
         return true;
     }
@@ -329,7 +342,7 @@ public interface IAddsManaToTotalCost : IAdditionalCost
 /// (<see cref="ManaOption"/>) is paid only when no other can, and then joins
 /// the total cost (<see cref="IAddsManaToTotalCost"/>).
 /// </summary>
-public sealed class OneOfAdditionalCost : IAddsManaToTotalCost, IChooseCostOption
+public sealed class OneOfAdditionalCost : IAddsManaToTotalCost, IChooseCostOption, IRemovesPermanentCost
 {
     public OneOfAdditionalCost(IReadOnlyList<IAdditionalCost> options, ManaCost? manaOption)
     {

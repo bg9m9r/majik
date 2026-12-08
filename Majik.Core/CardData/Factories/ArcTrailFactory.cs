@@ -1,5 +1,6 @@
 using Majik.Core.Abilities;
 using Majik.Core.CardData.Definitions;
+using Majik.Core.CardData.SpellTemplates.Templates.Bespoke;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Game;
@@ -88,45 +89,6 @@ public static class ArcTrailFactory
     /// </summary>
     /// <param name="resolver">Target resolver supplied by the caller's
     /// <see cref="GameContext"/> (chosen target token → live game object).</param>
-    public static SpellDefinition BuildSpellDefinition(Func<object, object> resolver)
-    {
-        ArgumentNullException.ThrowIfNull(resolver);
-
-        return new SpellDefinition(
-            Modes: Array.Empty<string>(),
-            HasVariableX: false,
-            TargetRequests: new[]
-            {
-                new TargetRequest(
-                    Description: "any target",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal),
-                // "any other target" — CR 601.2c: not target[0]
-                // (TargetCollection filters it out and rejects a repeat).
-                new TargetRequest(
-                    Description: "any other target",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal,
-                    DistinctFromRequest: 0),
-            },
-            EffectFactory: chosen =>
-            {
-                var major = resolver(chosen.Targets[0][0]);
-                var minor = resolver(chosen.Targets[1][0]);
-                return new IEffect[]
-                {
-                    Fx.Inline(
-                        $"{CardName}: {MajorDamage} damage to any target and {MinorDamage} to any other target",
-                        () =>
-                        {
-                            Fx.DealDamageAny(major, MajorDamage);
-                            Fx.DealDamageAny(minor, MinorDamage);
-                        }),
-                };
-            });
-    }
+    public static SpellDefinition BuildSpellDefinition(Func<object, object> resolver) =>
+        ArcTrailTemplate.TwoThenOneDamage(resolver);
 }

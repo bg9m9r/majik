@@ -1,0 +1,4 @@
+card	line	proved by	text
+Smash to Smithereens	hash	1d2ab3511acb1202	
+Smash to Smithereens	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{R} Instant
+Smash to Smithereens	1	FactorySpellsInAGameTests.SmashToSmithereens_DestroysAnArtifact_AndDealsThreeToItsController	Destroy target artifact. Smash to Smithereens deals 3 damage to that artifact's controller.

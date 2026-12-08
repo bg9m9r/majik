@@ -12,8 +12,8 @@ namespace Majik.Core.CardData.Factories;
 /// Named-card factory for Spellskite (New Phyrexia, {2}).
 ///
 /// Artifact Creature — Horror 0/4. Oracle text:
-///   "{U/P}: Change the target of target spell or ability with a single
-///    target to Spellskite.
+///   "{U/P}: Change a target of target spell or ability to this
+///    creature.
 ///    ({U/P} can be paid with either {U} or 2 life.)"
 ///
 /// CR 107.4f / 118.8 — Phyrexian mana symbols may be paid with one mana
@@ -52,7 +52,7 @@ namespace Majik.Core.CardData.Factories;
 /// ## Deferred (v1 gaps)
 ///
 /// - <b>Ability targets</b>: Spellskite's printed clause is "target spell
-///   or ability with a single target". v1 only supports redirecting
+///   or ability". v1 only supports redirecting
 ///   spells — the engine's <see cref="ActivatedAbility"/> / triggered-
 ///   ability surface doesn't yet carry an editable "chosen targets" slot
 ///   parallel to <see cref="Spell.ChosenTargets"/>. Same gap as the
@@ -156,7 +156,11 @@ public static class SpellskiteFactory
             targetRequests: new[]
             {
                 new TargetRequest(
-                    Description: "target spell or ability with a single target",
+                    // #4369 review — printed "Change a target of target spell or
+                    // ability": no single-target restriction on the target
+                    // (CR 115.1). Multi-target spells are a v1 no-op at
+                    // resolution (see Deferred).
+                    Description: "target spell or ability",
                     MinTargets: 1,
                     MaxTargets: 1,
                     LegalCandidates: Array.Empty<object>(),

@@ -7,6 +7,8 @@ using Majik.Core.Cards;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
+using Majik.TestSupport;
+using Majik.TestSupport.Blocking;
 using Xunit;
 
 namespace Majik.Core.Api.Tests;
@@ -19,7 +21,8 @@ namespace Majik.Core.Api.Tests;
 /// </summary>
 public class OptionalChoiceSitesAskThePersonTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     /// <summary>Runs <paramref name="act"/> off the test thread, waits for the
     /// person's prompt, answers it, and returns the prompt's card name.</summary>
@@ -42,8 +45,7 @@ public class OptionalChoiceSitesAskThePersonTests
     {
         var remote = new RemoteAgent(_alice);
         var squee = SqueeGoblinNabobFactory.Create(_alice, zoneService: null, triggers: null, agent: remote);
-        _alice.Zones.Graveyard.AddCard(squee);
-        squee.SetZone(ZoneType.Graveyard);
+        _game.Place(_alice, squee, ZoneType.Graveyard);
         // A real game builds the card through DeckCardBuilder, which binds the
         // printed "you may" as the trigger's optional prompt (#4141).
         Majik.Core.CardData.OptionalTriggerBinder.Bind(squee, new Majik.Core.CardData.EmbeddedCardRepository().GetByName(squee.Name)!.OracleText);
@@ -71,7 +73,9 @@ public class OptionalChoiceSitesAskThePersonTests
             var pay = typeof(ShockLandCycleFactory).GetMethod("TryPayTwoLifeOrEnterTapped", BindingFlags.NonPublic | BindingFlags.Static)!;
             bool untapped = false;
 
-            var source = await AnswerAsync(remote, () => untapped = (bool)pay.Invoke(null, new object[] { _alice, foundry })!, yes, _alice);
+            // #4710 — the choice is awaited on the move's context.
+            var ctx = new ResolutionContext(_alice, remote, null, Array.Empty<IReadOnlyList<object>>());
+            var source = await AnswerAsync(remote, () => untapped = ((ValueTask<bool>)pay.Invoke(null, new object[] { _alice, foundry, ctx })!).Sync(), yes, _alice);
 
             source.Should().Be(foundry.Name);
             untapped.Should().Be(yes);

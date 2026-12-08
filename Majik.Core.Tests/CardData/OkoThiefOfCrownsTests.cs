@@ -175,6 +175,7 @@ public class OkoThiefOfCrownsTests
         // The single-arg path passes no battlefieldResolver; the +1 effect
         // no-ops but the loyalty change still applies (CR 606.3).
         var oko = OkoThiefOfCrownsFactory.Create(_alice);
+        _alice.Zones.Battlefield.AddCard(oko);
 
         var plus1 = oko.Abilities.OfType<LoyaltyAbility>()
             .Single(a => a.LoyaltyChange == +1);

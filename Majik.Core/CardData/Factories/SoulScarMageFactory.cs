@@ -210,8 +210,16 @@ public static class SoulScarMageFactory
 /// the bus removing the entry (same "no LTB unregister" pattern as
 /// <see cref="PlagueEngineerFactory"/>'s LordStaticEffect).
 /// </summary>
-public sealed class SoulScarMageDamageReplacement : IReplacementEffect<DamageIntent>
+public sealed class SoulScarMageDamageReplacement : IReplacementEffect<DamageIntent>, IReplacementSource
 {
+    Majik.Core.Cards.ICard? IReplacementSource.Source => _source;
+
+    public DamageIntent? Preview(DamageIntent intent, IReadOnlyList<object> history) =>
+        intent with { Amount = 0 };
+
+    public string? Instead(DamageIntent intent) =>
+        intent.TargetCreature is not null && intent.Amount > 0 ? "as -1/-1 counters instead" : null;
+
     private readonly Creature _source;
 
     public SoulScarMageDamageReplacement(Creature source)
@@ -238,7 +246,7 @@ public sealed class SoulScarMageDamageReplacement : IReplacementEffect<DamageInt
         if (intent.Source is Creature) return false;
 
         // Target must be a creature an opponent controls.
-        if (intent.TargetCreature is not Creature target) return false;
+        if (intent.TargetCreature is not { } target) return false;
         if (ReferenceEquals(target.Controller, _source.Controller)) return false;
 
         // Source must be controlled by Soul-Scar Mage's controller.
@@ -261,9 +269,9 @@ public sealed class SoulScarMageDamageReplacement : IReplacementEffect<DamageInt
         // CR 614.1b — "instead" replacement. Stamp the counters AS the
         // replacement payload, then zero out the damage so the caller
         // doesn't double-apply.
-        if (intent.TargetCreature is Creature target && intent.Amount > 0)
+        if (intent.TargetCreature is { } target && intent.Amount > 0)
         {
-            target.Counters.Add(CounterType.MinusOneMinusOne, intent.Amount);
+            Majik.Core.Services.CountersService.Add(target, CounterType.MinusOneMinusOne, intent.Amount, replacements: null);
         }
         return intent with { Amount = 0 };
     }

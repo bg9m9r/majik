@@ -11,6 +11,7 @@ using Majik.Core.StateMachine;
 using Majik.Core.Zones;
 using System.Threading.Tasks;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Bot.Tests.Search;
 
@@ -53,15 +54,14 @@ public sealed class CastSearchTests
     public Task SearchStrategy_CastsRemoval_OnOpponentThreat_ViaSearch() => Task.Run(() =>
     {
         // ── Board setup ────────────────────────────────────────────────────
-        var alice = new Player("Alice", 20);
-        var bob   = new Player("Bob",   20);
+        var game = new TestGame();
+        var alice = game.Alice;
+        var bob = game.Bob;
 
         // Alice has 1 untapped Mountain → 1 mana available.
         // NamedCardFactory.Create wires the Mountain with a ManaAbility so the
         // sandbox can actually tap it for {R} when casting the spell.
-        var mountain = (Land)NamedCardFactory.Create("Mountain", alice);
-        mountain.ChangeController(alice);
-        alice.Zones.Battlefield.AddCard(mountain);
+        game.Place(alice, "Mountain");
 
         // Alice has a Goblin Guide ({R}, 2/2) in hand — the LIVE card we'll check.
         // A permanent spell (creature) is used because the sandbox can resolve
@@ -69,14 +69,14 @@ public sealed class CastSearchTests
         // definition, targeting is not required).
         var goblinGuide = new Creature("Goblin Guide", "{R}", power: 2, toughness: 2);
         goblinGuide.ChangeOwner(alice);
-        alice.Zones.Hand.AddCard(goblinGuide);
+        game.Place(alice, goblinGuide, ZoneType.Hand);
 
         // Bob has a large creature on board — further incentive for Alice to
         // develop her board (casting a 2/2 improves her position).
         var threat = new Creature("Kalonian Tusker", "{G}{G}", power: 3, toughness: 3);
         threat.ChangeOwner(bob);
         threat.ChangeController(bob);
-        bob.Zones.Battlefield.AddCard(threat);
+        game.Place(bob, threat);
         threat.ClearSummoningSickness();
 
         // Pad libraries to prevent draw-loss in the sandbox.
@@ -84,22 +84,17 @@ public sealed class CastSearchTests
         {
             var al = new Land("Forest");
             al.ChangeOwner(alice);
-            alice.Zones.GetZone(ZoneType.Library).AddCard(al);
+            game.Place(alice, al, ZoneType.Library);
 
             var bl = new Land("Forest");
             bl.ChangeOwner(bob);
-            bob.Zones.GetZone(ZoneType.Library).AddCard(bl);
+            game.Place(bob, bl, ZoneType.Library);
         }
 
         // ── Build context: Alice's main phase, no land in hand.
-        var ctx = new GameContext(
-            self: alice,
-            allPlayers: new[] { alice, bob },
-            activePlayer: alice,
-            turnNumber: 3,
-            currentPhase: StepStateType.PreCombatMain,
-            stack: new Majik.Core.Stack.Stack(new EventBus()),
-            landPlayAvailable: false);
+        game.SetTurn(alice, StepStateType.PreCombatMain, 3);
+        game.Services.LandDrops.RecordLandPlayed(alice); // no land play left
+        var ctx = game.Context(alice);
 
         // Small MCTS budget to keep the test fast; 100 iterations + 5 s max.
         var config = new BotConfig(
@@ -135,36 +130,30 @@ public sealed class CastSearchTests
     [Fact(Timeout = 10_000)]
     public Task SearchStrategy_WithPrioritySearchDisabled_DelegatesToHeuristic() => Task.Run(() =>
     {
-        var alice = new Player("Alice", 20);
-        var bob   = new Player("Bob",   20);
+        var game = new TestGame();
+        var alice = game.Alice;
+        var bob = game.Bob;
 
-        var mountain = (Land)NamedCardFactory.Create("Mountain", alice);
-        mountain.ChangeController(alice);
-        alice.Zones.Battlefield.AddCard(mountain);
+        game.Place(alice, "Mountain");
 
         var goblin = new Creature("Goblin Guide", "{R}", power: 2, toughness: 2);
         goblin.ChangeOwner(alice);
-        alice.Zones.Hand.AddCard(goblin);
+        game.Place(alice, goblin, ZoneType.Hand);
 
         foreach (var _ in Enumerable.Range(0, 15))
         {
             var al = new Land("Forest");
             al.ChangeOwner(alice);
-            alice.Zones.GetZone(ZoneType.Library).AddCard(al);
+            game.Place(alice, al, ZoneType.Library);
 
             var bl = new Land("Forest");
             bl.ChangeOwner(bob);
-            bob.Zones.GetZone(ZoneType.Library).AddCard(bl);
+            game.Place(bob, bl, ZoneType.Library);
         }
 
-        var ctx = new GameContext(
-            self: alice,
-            allPlayers: new[] { alice, bob },
-            activePlayer: alice,
-            turnNumber: 3,
-            currentPhase: StepStateType.PreCombatMain,
-            stack: new Majik.Core.Stack.Stack(new EventBus()),
-            landPlayAvailable: false);
+        game.SetTurn(alice, StepStateType.PreCombatMain, 3);
+        game.Services.LandDrops.RecordLandPlayed(alice); // no land play left
+        var ctx = game.Context(alice);
 
         var config = new BotConfig("Burn", Strategy: "mcts", PrioritySearchEnabled: false);
         var strategy = new SearchStrategy(config);
@@ -184,28 +173,24 @@ public sealed class CastSearchTests
     [Fact(Timeout = 10_000)]
     public Task SearchStrategy_PassesWhenNothingToCast_NoBoardOrHand() => Task.Run(() =>
     {
-        var alice = new Player("Alice", 20);
-        var bob   = new Player("Bob",   20);
+        var game = new TestGame();
+        var alice = game.Alice;
+        var bob = game.Bob;
 
         foreach (var _ in Enumerable.Range(0, 15))
         {
             var al = new Land("Forest");
             al.ChangeOwner(alice);
-            alice.Zones.GetZone(ZoneType.Library).AddCard(al);
+            game.Place(alice, al, ZoneType.Library);
 
             var bl = new Land("Forest");
             bl.ChangeOwner(bob);
-            bob.Zones.GetZone(ZoneType.Library).AddCard(bl);
+            game.Place(bob, bl, ZoneType.Library);
         }
 
-        var ctx = new GameContext(
-            self: alice,
-            allPlayers: new[] { alice, bob },
-            activePlayer: alice,
-            turnNumber: 3,
-            currentPhase: StepStateType.PreCombatMain,
-            stack: new Majik.Core.Stack.Stack(new EventBus()),
-            landPlayAvailable: false);
+        game.SetTurn(alice, StepStateType.PreCombatMain, 3);
+        game.Services.LandDrops.RecordLandPlayed(alice); // no land play left
+        var ctx = game.Context(alice);
 
         var config = new BotConfig(
             "Burn",
@@ -229,41 +214,35 @@ public sealed class CastSearchTests
     [Fact(Timeout = 30_000)]
     public Task SearchStrategy_CastsCreature_ViaSearch_LiveCardReturned() => Task.Run(() =>
     {
-        var alice = new Player("Alice", 20);
-        var bob   = new Player("Bob",   20);
+        var game = new TestGame();
+        var alice = game.Alice;
+        var bob = game.Bob;
 
         // Two wired Mountains — afford a {R} creature easily.
         // NamedCardFactory.Create wires each Mountain with a ManaAbility.
         for (int i = 0; i < 2; i++)
         {
-            var m = (Land)NamedCardFactory.Create("Mountain", alice);
-            m.ChangeController(alice);
-            alice.Zones.Battlefield.AddCard(m);
+            game.Place(alice, "Mountain");
         }
 
         var goblin = new Creature("Goblin Guide", "{R}", power: 2, toughness: 2);
         goblin.ChangeOwner(alice);
-        alice.Zones.Hand.AddCard(goblin);
+        game.Place(alice, goblin, ZoneType.Hand);
 
         foreach (var _ in Enumerable.Range(0, 20))
         {
             var al = new Land("Forest");
             al.ChangeOwner(alice);
-            alice.Zones.GetZone(ZoneType.Library).AddCard(al);
+            game.Place(alice, al, ZoneType.Library);
 
             var bl = new Land("Forest");
             bl.ChangeOwner(bob);
-            bob.Zones.GetZone(ZoneType.Library).AddCard(bl);
+            game.Place(bob, bl, ZoneType.Library);
         }
 
-        var ctx = new GameContext(
-            self: alice,
-            allPlayers: new[] { alice, bob },
-            activePlayer: alice,
-            turnNumber: 3,
-            currentPhase: StepStateType.PreCombatMain,
-            stack: new Majik.Core.Stack.Stack(new EventBus()),
-            landPlayAvailable: false);
+        game.SetTurn(alice, StepStateType.PreCombatMain, 3);
+        game.Services.LandDrops.RecordLandPlayed(alice); // no land play left
+        var ctx = game.Context(alice);
 
         var config = new BotConfig(
             "Burn",
@@ -291,39 +270,33 @@ public sealed class CastSearchTests
     [Fact(Timeout = 20_000)]
     public Task SearchStrategy_CastSearch_DoesNotDeadlockOrSpin() => Task.Run(() =>
     {
-        var alice = new Player("Alice", 20);
-        var bob   = new Player("Bob",   20);
+        var game = new TestGame();
+        var alice = game.Alice;
+        var bob = game.Bob;
 
-        var mountain = (Land)NamedCardFactory.Create("Mountain", alice);
-        mountain.ChangeController(alice);
-        alice.Zones.Battlefield.AddCard(mountain);
+        game.Place(alice, "Mountain");
 
         // Use a creature spell (permanent) — executable in the sandbox without
         // a spellDefResolver. Instant/sorceries need an oracle binder the
         // sandbox doesn't wire; this test focuses on the no-deadlock/spin guard.
         var goblin = new Creature("Goblin Guide", "{R}", power: 2, toughness: 2);
         goblin.ChangeOwner(alice);
-        alice.Zones.Hand.AddCard(goblin);
+        game.Place(alice, goblin, ZoneType.Hand);
 
         foreach (var _ in Enumerable.Range(0, 20))
         {
             var al = new Land("Forest");
             al.ChangeOwner(alice);
-            alice.Zones.GetZone(ZoneType.Library).AddCard(al);
+            game.Place(alice, al, ZoneType.Library);
 
             var bl = new Land("Forest");
             bl.ChangeOwner(bob);
-            bob.Zones.GetZone(ZoneType.Library).AddCard(bl);
+            game.Place(bob, bl, ZoneType.Library);
         }
 
-        var ctx = new GameContext(
-            self: alice,
-            allPlayers: new[] { alice, bob },
-            activePlayer: alice,
-            turnNumber: 3,
-            currentPhase: StepStateType.PreCombatMain,
-            stack: new Majik.Core.Stack.Stack(new EventBus()),
-            landPlayAvailable: false);
+        game.SetTurn(alice, StepStateType.PreCombatMain, 3);
+        game.Services.LandDrops.RecordLandPlayed(alice); // no land play left
+        var ctx = game.Context(alice);
 
         // 50 iterations, 5 s wall budget — should complete far faster.
         var config = new BotConfig(

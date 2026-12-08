@@ -166,7 +166,6 @@ public static class ExpressiveIterationFactory
         // library at peek-position), then re-add at the tail.
         caster.Zones.Library.RemoveCard(pickForBottom);
         caster.Zones.Library.AddCard(pickForBottom);
-        pickForBottom.SetZone(ZoneType.Library);
 
         var forExile = remaining.Where(c => !ReferenceEquals(c, pickForBottom)).ToList();
         if (forExile.Count == 0) return;

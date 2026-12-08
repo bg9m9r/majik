@@ -1,0 +1,5 @@
+card	line	proved by	text
+Thought-Knot Seer	hash	00c821201cbb986b	
+Thought-Knot Seer	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3}{C} Creature — Eldrazi 4/4
+Thought-Knot Seer	1	EldraziTronCreaturesInAGameTests.ThoughtKnotSeer_Enters_AHandOfOnlyLands_ExilesNothing, EldraziTronCreaturesInAGameTests.ThoughtKnotSeer_Enters_ALoneNonlandCardIsExiled_TheLandsStay, EldraziTronCreaturesInAGameTests.ThoughtKnotSeer_Enters_TheOpponentRevealsTheirHand_AndThePersonChoosesANonlandCardToExile	When this creature enters, target opponent reveals their hand. You choose a nonland card from it and exile that card.
+Thought-Knot Seer	2	EldraziTronCreaturesInAGameTests.ThoughtKnotSeer_LeavesTheBattlefield_TheTargetOpponentDrawsACard_AndTheExiledCardStaysExiled	When this creature leaves the battlefield, target opponent draws a card.

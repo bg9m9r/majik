@@ -70,6 +70,11 @@ public partial class FactorySpellsInAGameTests
         /// <summary>Cancel the cast at the first mana prompt (CR 732.1: the
         /// cast is reversed and nothing is paid).</summary>
         public bool CancelFirstMana { get; init; }
+        /// <summary>Cancel the cast at the first target prompt (#4416).</summary>
+        public bool CancelFirstTargets { get; init; }
+        /// <summary>Answer a mana prompt with no source, whatever is untapped:
+        /// a cost nothing can pay then fails (CR 601.2h, #4416).</summary>
+        public bool AutoPayNothing { get; init; }
         /// <summary>CR 107.4f — answer mana prompts with auto-pay naming these
         /// Phyrexian pips (indexes into the prompt's pips) to pay with life.</summary>
         public int[]? PhyrexianLifePips { get; init; }
@@ -136,14 +141,14 @@ public partial class FactorySpellsInAGameTests
         public Player Of(bool alice) => alice ? Alice : Bob;
 
         public ICard? Find(Player p, string name, ZoneType zone) =>
-            p.Zones.GetZone(zone).GetCards().FirstOrDefault(c => c.Name == name);
+            p.Zones.GetZone(zone).GetCards().FirstOrDefault(c => (c.Name == name || Majik.Core.Game.SplitCards.PrintedName(c) == name));
 
         public IEnumerable<ICard> All(Player p, string name) =>
             new[] { ZoneType.Hand, ZoneType.Library, ZoneType.Graveyard, ZoneType.Exile, ZoneType.Battlefield, ZoneType.Stack }
                 .SelectMany(z => p.Zones.GetZone(z).GetCards())
                 .Concat(Facade.Alice.Zones.Battlefield.GetCards().Concat(Facade.Bob.Zones.Battlefield.GetCards())
                     .Where(c => ReferenceEquals(c.Owner, p)))
-                .Where(c => c.Name == name)
+                .Where(c => (c.Name == name || Majik.Core.Game.SplitCards.PrintedName(c) == name))
                 .Distinct();
     }
 
@@ -162,7 +167,7 @@ public partial class FactorySpellsInAGameTests
         {
             ICard Take(string name)
             {
-                var built = p.Zones.Library.GetCards().First(c => c.Name == name);
+                var built = p.Zones.Library.GetCards().First(c => c.Name == name || Majik.Core.Game.SplitCards.PrintedName(c) == name);
                 p.Zones.Library.RemoveCard(built);
                 return built;
             }
@@ -199,11 +204,10 @@ public partial class FactorySpellsInAGameTests
             foreach (var name in s.LibraryTop.Reverse())
             {
                 // A name given twice is two cards: skip one already placed.
-                var c = p.Zones.Library.GetCards().FirstOrDefault(x => x.Name == name && !placed.Contains(x))
-                    ?? p.Zones.Hand.GetCards().First(x => x.Name == name);
+                var c = p.Zones.Library.GetCards().FirstOrDefault(x => (x.Name == name || Majik.Core.Game.SplitCards.PrintedName(x) == name) && !placed.Contains(x))
+                    ?? p.Zones.Hand.GetCards().First(x => (x.Name == name || Majik.Core.Game.SplitCards.PrintedName(x) == name));
                 p.Zones.GetZone(c.Zone).RemoveCard(c);
                 library.InsertCardAt(0, c);
-                c.SetZone(ZoneType.Library);
                 placed.Add(c);
             }
         }
@@ -227,6 +231,7 @@ public partial class FactorySpellsInAGameTests
         var modes = new Dictionary<Guid, Queue<int>> { [f.Alice.Id] = new(), [f.Bob.Id] = new() };
         var stacked = false;
         var underpaid = new HashSet<Guid>();
+        var cancelledTargets = new HashSet<Guid>();
         void Queue(Step s)
         {
             var id = s.Alice ? f.Alice.Id : f.Bob.Id;
@@ -260,6 +265,11 @@ public partial class FactorySpellsInAGameTests
             }
             GameCommand? answer = null;
             if (Expects(nameof(MulliganCommand))) answer = new MulliganCommand(Keep: true);
+            else if (Expects(nameof(ChooseTargetsCommand)) && seat.CancelFirstTargets && cancelledTargets.Add(me.Id))
+            {
+                lock (targets) targets[me.Id].Clear();
+                answer = new CancelCastCommand { PlayerId = me.Id };
+            }
             else if (Expects(nameof(ChooseTargetsCommand)))
             {
                 var picks = new List<Guid>();
@@ -288,7 +298,7 @@ public partial class FactorySpellsInAGameTests
                 bool underpay;
                 lock (underpaid) underpay = seat.UnderpayFirstMana && underpaid.Add(me.Id);
                 if (underpay) untapped = untapped.Take(1).ToList();
-                else if (seat.AutoPay && p.ManaPayment is { AutoPayAvailable: true }) untapped = [];
+                else if (seat.AutoPayNothing || seat.AutoPay && p.ManaPayment is { AutoPayAvailable: true }) untapped = [];
                 // #3916: name the sources the prompt lists (a land whose mana pays
                 // no part of the cost is refused).
                 else if (p.ManaPayment?.PayableSources is { Count: > 0 } listed) untapped = listed.Select(s => s.PermanentId).ToList();
@@ -353,6 +363,14 @@ public partial class FactorySpellsInAGameTests
                 var pool = p.Candidates ?? p.LibraryView ?? Array.Empty<CardSnapshotDto>();
                 var pick = seat.DeclineSearch ? null : pool.FirstOrDefault(c => seat.Picks.Contains(c.Name)) ?? pool.FirstOrDefault();
                 answer = new ChooseLibraryPickCommand(pick?.InstanceId);
+            }
+            else if (Expects(nameof(ChooseCardNameCommand)))
+            {
+                // #3983 — the seat's pick that is a name the prompt allows, else a name it has seen, else any card.
+                var view = p.CardNameView!;
+                answer = new ChooseCardNameCommand(
+                    seat.Picks.FirstOrDefault(n => Majik.Core.CardData.CardNameChoice.IsNameable(n, view.NonlandOnly))
+                    ?? view.Suggested.FirstOrDefault() ?? "Lightning Bolt");
             }
             else if (Expects(nameof(ChooseFromRevealedCommand)))
             {
@@ -473,7 +491,7 @@ public partial class FactorySpellsInAGameTests
                 }, TaskContinuationOptions.OnlyOnFaulted);
             }
         }
-        await f.StartFullGameAsync(firstPlayerSlot: firstSlot, maxTurns: maxTurns, rng: new GameRandom(1), logicalClock: StartingPosition.ClockFor(f));
+        await f.StartFullGameAsync(firstPlayerSlot: firstSlot, maxTurns: maxTurns, rng: new GameRandom(1));
         var game = f.FullGameTask!;
         var finished = await Task.WhenAny(game, Task.Delay(TimeSpan.FromSeconds(30))) == game;
         problems.Should().BeEmpty("the script answers every prompt and nothing is rejected");
@@ -504,7 +522,10 @@ public partial class FactorySpellsInAGameTests
     private static CardSubtype[] Lands(CardSubtype sub, int n) => Enumerable.Repeat(sub, n).ToArray();
 
     [Fact]
-    public async Task ConsignToMemory_CountersAColorlessSpell()
+    public Task ConsignToMemory_CountersAColorlessSpell() =>
+        Majik.TestSupport.RefusedCard.WhileRefusedAsync("Consign to Memory", ConsignToMemory_CountersAColorlessSpell_WhenCast);
+
+    private async Task ConsignToMemory_CountersAColorlessSpell_WhenCast()
     {
         var alice = new Seat { Hand = ["Consign to Memory"], Lands = [CardSubtype.Island] };
         var bob = new Seat { Hand = ["Mind Stone"], Lands = Lands(CardSubtype.Mountain, 2) };
@@ -829,8 +850,7 @@ public partial class FactorySpellsInAGameTests
         }).ToList();
         var sphinx = new Creature("Quad Pip Sphinx", "{W}{W}{U}{U}", 4, 4);
         sphinx.SetOwner(t.Alice); sphinx.SetController(t.Alice);
-        sphinx.SetZone(ZoneType.Hand);
-        t.Alice.Zones.Hand.AddCard(sphinx);
+        t.Facade.Place(t.Alice, sphinx, ZoneType.Hand);
 
         var cast = new Step(true, "Quad Pip Sphinx", () => true) { Expected = false };
         HashSet<Step> done;
@@ -938,15 +958,15 @@ public partial class FactorySpellsInAGameTests
         {
             Hand = ["Violent Outburst"],
             Battlefield = ["Grizzly Bears"],
-            LibraryTop = ["Earthquake"],
+            LibraryTop = ["Blaze"],
             Lands = [CardSubtype.Mountain, CardSubtype.Forest, CardSubtype.Mountain],
         };
         var bob = new Seat();
         var t = Build(alice, bob);
 
-        await Play(t, alice, bob, 1, 0, new Step(true, "Violent Outburst", () => true));
+        await Play(t, alice, bob, 1, 0, new Step(true, "Violent Outburst", () => true) { Targets = ["Bob"] });
 
-        t.Cast.Should().Contain("Earthquake");
+        t.Cast.Should().Contain("Blaze");
         t.Kinds.Should().NotContain("A:" + nameof(ChooseXCommand), "X is 0 for a spell cast without paying its mana cost (CR 107.3b)");
         t.Bob.LifeTotal.Should().Be(20);
         t.Find(t.Alice, "Grizzly Bears", ZoneType.Battlefield).Should().NotBeNull();

@@ -4,6 +4,7 @@ using Majik.Core.Cards;
 using Majik.Core.Counters;
 using Majik.Core.Game;
 using Majik.Core.Players.Agents;
+using Majik.Core.Services;
 
 namespace Majik.Core.CardData.SpellTemplates.Templates.Bespoke;
 
@@ -55,12 +56,12 @@ public sealed class LoreCounterOnSagaTemplate : ISpellTemplate
                 var target = ctx.Resolver(p.Targets[0][0]);
                 return new IEffect[]
                 {
-                    new Effect(put ? "put a lore counter on target Saga" : "remove a lore counter from target Saga", () =>
+                    new Effect(put ? "put a lore counter on target Saga" : "remove a lore counter from target Saga", async _ =>
                     {
                         if (target is not Permanent { SagaState: { } saga } perm) return;
                         if (!ReferenceEquals(perm.Controller, caster)) return;
-                        if (put) saga.AdvanceAndChapter();
-                        else if (saga.LoreCounters > 0) perm.Counters.Remove(CounterType.Loyalty, 1);
+                        if (put) await saga.AdvanceAndChapterAsync(byEffect: true).ConfigureAwait(false);
+                        else if (saga.LoreCounters > 0) CountersService.Remove(perm, CounterType.Loyalty, 1);
                     }),
                 };
             });

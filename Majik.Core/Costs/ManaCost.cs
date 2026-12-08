@@ -42,6 +42,16 @@ public class ManaCostCost : ICost, ISpendContextCost
     /// </summary>
     public virtual ValueObjects.ManaCost CostFor(Player? player) => _manaCost;
 
+    /// <summary>
+    /// <see cref="CostFor(Player?)"/> as paid under <paramref name="context"/>:
+    /// when the spend may use mana as though it were mana of any color
+    /// (<see cref="ManaSpendContext.SpendsAsAnyColor"/>, CR 609.4b — Agatha's
+    /// Soul Cauldron) the coloured pips are folded into generic. The mana value
+    /// is unchanged (CR 106.4 / 106.6); only which mana pays a coloured pip widens.
+    /// </summary>
+    public ValueObjects.ManaCost CostFor(Player? player, ManaSpendContext context) =>
+        context.SpendsAsAnyColor ? CostFor(player).WithColoredFoldedToGeneric() : CostFor(player);
+
     public virtual bool CanPay(Player player) => CanPay(player, ManaSpendContext.None);
 
     public virtual void Pay(Player player) => Pay(player, ManaSpendContext.None);
@@ -63,7 +73,7 @@ public class ManaCostCost : ICost, ISpendContextCost
             return false;
         }
 
-        return player.CanPayManaUnderSpendContext(CostFor(player), context);
+        return player.CanPayManaUnderSpendContext(CostFor(player, context), context);
     }
 
     /// <summary>
@@ -87,7 +97,7 @@ public class ManaCostCost : ICost, ISpendContextCost
             throw new InvalidPlayerActionException($"Cannot pay mana cost: {CostFor(player)}");
         }
 
-        var cost = CostFor(player);
+        var cost = CostFor(player, context);
         if (!player.PayManaUnderSpendContext(cost, context))
         {
             throw new InvalidPlayerActionException($"Failed to pay mana cost: {cost}");

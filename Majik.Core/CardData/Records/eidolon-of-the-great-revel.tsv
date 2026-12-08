@@ -1,0 +1,4 @@
+card	line	proved by	text
+Eidolon of the Great Revel	hash	0df6688513d9740f	
+Eidolon of the Great Revel	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{R}{R} Enchantment Creature — Spirit 2/2
+Eidolon of the Great Revel	1	BurnRemainingLinesInAGameTests.Eidolon_ASpellOfManaValueFour_DoesNotTrigger, BurnRemainingLinesInAGameTests.Eidolon_AnOpponentsSpell_DealsTwoToThatOpponent_NotToEidolonsController, BurnRemainingLinesInAGameTests.Eidolon_ItsControllersOwnSpells_OfManaValueThreeOrLess_EachCostTheCasterTwo	Whenever a player casts a spell with mana value 3 or less, this creature deals 2 damage to that player.

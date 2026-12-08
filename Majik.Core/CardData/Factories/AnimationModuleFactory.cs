@@ -256,7 +256,7 @@ public static class AnimationModuleFactory
                 if (activated.ChosenTargets[0].Count == 0) return;
 
                 var raw = activated.ChosenTargets[0][0];
-                if (raw is not Creature target) return;
+                if (raw is not Permanent target || !target.IsEffectivelyCreature()) return;
                 // CR 608.2b — resolution recheck: target still on
                 // battlefield.
                 if (target.Zone != ZoneType.Battlefield) return;

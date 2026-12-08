@@ -1,14 +1,9 @@
 using FluentAssertions;
-using Majik.Core.Abilities;
-using Majik.Core.CardData;
-using Majik.Core.Combat;
 using Majik.Core.Events;
 using Majik.Core.Game;
-using Majik.Core.Players;
 using Majik.Core.Players.Agents;
-using Majik.Core.Rules;
-using Majik.Core.Services;
 using Majik.Core.Zones;
+using Majik.TestSupport;
 using Xunit;
 
 /// <summary>
@@ -28,49 +23,30 @@ public class TurnDriverBotLandDropTests
     [Fact]
     public async Task HeuristicBot_WithMultipleLandsInHand_PlaysAtMostOnePerTurn()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var zones = new ZoneService(bus);
-        var triggers = new TriggerManager(stack, bus);
-        var resolver = new StackResolver(bus, zones);
-        var sba = new StateBasedActions(bus, zones, triggers);
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
-        var players = new List<Player> { alice, bob };
-        var priority = new PriorityManager(players, stack, bus, triggers);
-        var tracker = new LandDropTracker();
+        var game = new TestGame();
+        var bus = game.Services.EventBus;
+        var alice = game.Alice;
+        var bob = game.Bob;
+        var players = game.Players;
+        var tracker = game.Services.LandDrops;
 
         // Two basic lands in Alice's hand — bot will iterate over them.
-        var l1 = NamedCardFactory.Create("Mountain", alice);
-        var l2 = NamedCardFactory.Create("Mountain", alice);
-        l1.SetZone(ZoneType.Hand); l2.SetZone(ZoneType.Hand);
-        alice.Zones.Hand.AddCard(l1);
-        alice.Zones.Hand.AddCard(l2);
+        game.Place(alice, "Mountain", ZoneType.Hand);
+        game.Place(alice, "Mountain", ZoneType.Hand);
 
         // Minimal libraries so the draw step + cleanup don't crash.
         foreach (var p in players)
         {
             for (var i = 0; i < 5; i++)
             {
-                var c = NamedCardFactory.Create("Mountain", p);
-                p.Zones.Library.AddCard(c);
-                c.SetZone(ZoneType.Library);
+                game.Place(p, "Mountain", ZoneType.Library);
             }
         }
 
-        var driver = new TurnDriver(
-            players,
-            new Dictionary<Player, IPlayerAgent>
-            {
-                [alice] = new HeuristicBotAgent(),
-                [bob] = new DeterministicBotAgent(),
-            },
-            stack, zones, triggers, resolver, sba, priority,
-            new CombatFlow(bus, sba),
-            continuousEffects: null,
-            landDropTracker: tracker);
+        game.SetAgent(alice, new HeuristicBotAgent());
+        game.SetAgent(bob, new DeterministicBotAgent());
 
-        await driver.RunTurnAsync(alice, turnNumber: 2);
+        await game.RunTurnAsync(alice, turn: 2);
 
         // CR 305.2 — only one of the two lands should have actually
         // entered the battlefield. The other stays in hand.
@@ -83,53 +59,34 @@ public class TurnDriverBotLandDropTests
     [Fact]
     public async Task HeuristicBot_LandCap_ResetsOnNextTurn()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var zones = new ZoneService(bus);
-        var triggers = new TriggerManager(stack, bus);
-        var resolver = new StackResolver(bus, zones);
-        var sba = new StateBasedActions(bus, zones, triggers);
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
-        var players = new List<Player> { alice, bob };
-        var priority = new PriorityManager(players, stack, bus, triggers);
-        var tracker = new LandDropTracker();
+        var game = new TestGame();
+        var bus = game.Services.EventBus;
+        var alice = game.Alice;
+        var bob = game.Bob;
+        var players = game.Players;
+        var tracker = game.Services.LandDrops;
 
         // Two lands in hand → bot plays one per turn over two turns.
-        var l1 = NamedCardFactory.Create("Mountain", alice);
-        var l2 = NamedCardFactory.Create("Mountain", alice);
-        l1.SetZone(ZoneType.Hand); l2.SetZone(ZoneType.Hand);
-        alice.Zones.Hand.AddCard(l1);
-        alice.Zones.Hand.AddCard(l2);
+        game.Place(alice, "Mountain", ZoneType.Hand);
+        game.Place(alice, "Mountain", ZoneType.Hand);
 
         foreach (var p in players)
         {
             for (var i = 0; i < 5; i++)
             {
-                var c = NamedCardFactory.Create("Mountain", p);
-                p.Zones.Library.AddCard(c);
-                c.SetZone(ZoneType.Library);
+                game.Place(p, "Mountain", ZoneType.Library);
             }
         }
 
-        var driver = new TurnDriver(
-            players,
-            new Dictionary<Player, IPlayerAgent>
-            {
-                [alice] = new HeuristicBotAgent(),
-                [bob] = new DeterministicBotAgent(),
-            },
-            stack, zones, triggers, resolver, sba, priority,
-            new CombatFlow(bus, sba),
-            continuousEffects: null,
-            landDropTracker: tracker);
+        game.SetAgent(alice, new HeuristicBotAgent());
+        game.SetAgent(bob, new DeterministicBotAgent());
 
-        await driver.RunTurnAsync(alice, turnNumber: 2);
+        await game.RunTurnAsync(alice, turn: 2);
         var afterTurn1 = alice.Zones.Battlefield.GetCards()
             .Count(c => c.HasType(Majik.Core.Cards.Types.CardType.Land));
         tracker.DropsUsedThisTurn(alice).Should().Be(1);
 
-        await driver.RunTurnAsync(alice, turnNumber: 3);
+        await game.RunTurnAsync(alice, turn: 3);
         var afterTurn2 = alice.Zones.Battlefield.GetCards()
             .Count(c => c.HasType(Majik.Core.Cards.Types.CardType.Land));
 
@@ -147,34 +104,23 @@ public class TurnDriverBotLandDropTests
     [Fact]
     public async Task HeuristicBot_WithExtraLandDropsThisTurn_PlaysUpToCap()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var zones = new ZoneService(bus);
-        var triggers = new TriggerManager(stack, bus);
-        var resolver = new StackResolver(bus, zones);
-        var sba = new StateBasedActions(bus, zones, triggers);
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
-        var players = new List<Player> { alice, bob };
-        var priority = new PriorityManager(players, stack, bus, triggers);
-        var tracker = new LandDropTracker();
+        var game = new TestGame();
+        var bus = game.Services.EventBus;
+        var alice = game.Alice;
+        var bob = game.Bob;
+        var players = game.Players;
+        var tracker = game.Services.LandDrops;
 
-        var l1 = NamedCardFactory.Create("Mountain", alice);
-        var l2 = NamedCardFactory.Create("Mountain", alice);
-        var l3 = NamedCardFactory.Create("Mountain", alice);
-        foreach (var l in new[] { l1, l2, l3 })
+        for (var l = 0; l < 3; l++)
         {
-            l.SetZone(ZoneType.Hand);
-            alice.Zones.Hand.AddCard(l);
+            game.Place(alice, "Mountain", ZoneType.Hand);
         }
 
         foreach (var p in players)
         {
             for (var i = 0; i < 5; i++)
             {
-                var c = NamedCardFactory.Create("Mountain", p);
-                p.Zones.Library.AddCard(c);
-                c.SetZone(ZoneType.Library);
+                game.Place(p, "Mountain", ZoneType.Library);
             }
         }
 
@@ -193,20 +139,10 @@ public class TurnDriverBotLandDropTests
             }
         });
 
-        var driver = new TurnDriver(
-            players,
-            new Dictionary<Player, IPlayerAgent>
-            {
-                [alice] = new HeuristicBotAgent(),
-                [bob] = new DeterministicBotAgent(),
-            },
-            stack, zones, triggers, resolver, sba, priority,
-            new CombatFlow(bus, sba),
-            continuousEffects: null,
-            eventBus: bus,
-            landDropTracker: tracker);
+        game.SetAgent(alice, new HeuristicBotAgent());
+        game.SetAgent(bob, new DeterministicBotAgent());
 
-        await driver.RunTurnAsync(alice, turnNumber: 2);
+        await game.RunTurnAsync(alice, turn: 2);
 
         var landsOnField = alice.Zones.Battlefield.GetCards()
             .Count(c => c.HasType(Majik.Core.Cards.Types.CardType.Land));

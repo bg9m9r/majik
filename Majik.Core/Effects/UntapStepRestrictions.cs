@@ -48,9 +48,9 @@ namespace Majik.Core.Effects;
 /// Like its sibling <see cref="Majik.Core.Rules.CastingRestrictions"/>, the
 /// backing state is <b>not</b> a single process-global static. It lives in an
 /// <see cref="AmbientRegistryStore{TStore}"/> scoped per-game via
-/// <see cref="GameRegistryScope.PushForGame"/> (installed at game start),
+/// <see cref="Majik.Core.Game.Game.EnterScope"/> (installed at game start),
 /// so concurrent matches see independent untap-skip state and a finished
-/// match's entries are reclaimed when its scope ends. Outside any game scope
+/// match's entries are reclaimed with its game. Outside any game scope
 /// (direct-construction unit tests) the static API resolves a process-wide
 /// fallback store, so the existing call sites keep working unchanged.
 /// </para>
@@ -97,9 +97,12 @@ public static class UntapStepRestrictions
     /// <summary>
     /// Install a fresh per-game store as the ambient store for the current
     /// async flow until the returned scope is disposed. Used at game start so
-    /// concurrent matches are isolated. See <see cref="GameRegistryScope"/>.
+    /// concurrent matches are isolated. See <see cref="Majik.Core.Game.GameRegistries"/>.
     /// </summary>
     public static IDisposable PushScope() => _ambient.Push(new Store());
+
+    /// <summary>Install a game's own store (<see cref="Majik.Core.Game.GameRegistries"/>).</summary>
+    internal static IDisposable PushScope(Store store) => _ambient.Push(store);
 
     /// <summary>
     /// Internal record for a count cap. <see cref="IsActive"/> is consulted
@@ -389,5 +392,46 @@ public static class UntapStepRestrictions
             store.CountCaps.Clear();
             store.ExtraUntaps.Clear();
         }
+    }
+
+    /// <summary>
+    /// "Tap that creature. It doesn't untap during its controller's next untap
+    /// step." Taps <paramref name="victim"/> (CR 701.21a; nothing happens to one
+    /// already tapped) and keeps it from untapping in the next untap step of the
+    /// player who controls it now (CR 502.3). The restriction lasts through that
+    /// step and ends as the step after it begins (CR 611.2b): the step-started
+    /// event of the untap step comes before its untap, so ending there would
+    /// end the restriction before it had applied. Nothing happens to a creature
+    /// that has left the battlefield.
+    /// </summary>
+    public static void TapAndSkipNextUntapStep(
+        Creature victim, Majik.Core.Events.IEventBus eventBus, Majik.Core.Players.Player? causedBy = null)
+    {
+        ArgumentNullException.ThrowIfNull(victim);
+        ArgumentNullException.ThrowIfNull(eventBus);
+        if (victim.Zone != Majik.Core.Zones.ZoneType.Battlefield) return;
+
+        Majik.Core.Primitives.Fx.Tap(victim, causedBy);
+
+        var skipToken = new object();
+        MarkPermanentDoesNotUntap(skipToken, victim);
+
+        var targetController = victim.Controller;
+        var inThatUntapStep = false;
+        Action<Majik.Core.Events.StepStartedEvent>? cleanup = null;
+        cleanup = step =>
+        {
+            if (!inThatUntapStep)
+            {
+                inThatUntapStep = step.StepType == Majik.Core.StateMachine.StepStateType.Untap
+                    && ReferenceEquals(step.Player, targetController);
+                return;
+            }
+
+            // The untap step it was kept tapped through is over.
+            RemoveAll(skipToken);
+            if (cleanup != null) eventBus.Unsubscribe(cleanup);
+        };
+        eventBus.Subscribe(cleanup);
     }
 }

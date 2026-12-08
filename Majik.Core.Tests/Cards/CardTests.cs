@@ -4,6 +4,7 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Cards;
 
@@ -92,7 +93,7 @@ public class CardTests
     {
         // Arrange
         var card = new Card("Lightning Bolt", "R", new[] { CardType.Instant });
-        var player = new Player("Alice", 20);
+        var player = new TestGame().Alice;
 
         // Act
         card.SetController(player);

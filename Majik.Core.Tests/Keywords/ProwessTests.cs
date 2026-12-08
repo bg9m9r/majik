@@ -10,24 +10,26 @@ using Majik.Core.Spells;
 using Majik.Core.Zones;
 using Xunit;
 using Creature = Majik.Core.Cards.Creature;
+using Majik.TestSupport;
 
 public class ProwessTests
 {
-    private readonly EventBus _bus = new();
-    private readonly ContinuousEffectsService _effects = new();
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Majik.Core.Events.IEventBus _bus => _game.Services.EventBus;
+    private ContinuousEffectsService _effects => _game.Services.Effects;
+    private Player _alice => _game.Alice;
 
     [Fact]
     public void NoncreatureSpellCast_BoostsProwess_UntilEndOfTurn()
     {
-        var stack = new Majik.Core.Stack.Stack(_bus);
-        var triggers = new TriggerManager(stack, _bus);
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
 
-        var monk = new Creature("Monastery Swiftspear", "R", 1, 2)
+        var monk = _game.Place(_alice, new Creature("Monastery Swiftspear", "R", 1, 2)
         {
-            Owner = _alice, Controller = _alice, Zone = ZoneType.Battlefield,
+            Owner = _alice, Controller = _alice, 
             ActiveEffects = _effects,
-        };
+        });
         var prowess = ProwessFactory.Build(monk, _effects);
         monk.AddAbility(prowess);
         triggers.BindCard(monk);
@@ -52,14 +54,14 @@ public class ProwessTests
     [Fact]
     public void CreatureSpellCast_DoesNotTriggerProwess()
     {
-        var stack = new Majik.Core.Stack.Stack(_bus);
-        var triggers = new TriggerManager(stack, _bus);
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
 
-        var monk = new Creature("Monastery Swiftspear", "R", 1, 2)
+        var monk = _game.Place(_alice, new Creature("Monastery Swiftspear", "R", 1, 2)
         {
-            Owner = _alice, Controller = _alice, Zone = ZoneType.Battlefield,
+            Owner = _alice, Controller = _alice, 
             ActiveEffects = _effects,
-        };
+        });
         var prowess = ProwessFactory.Build(monk, _effects);
         monk.AddAbility(prowess);
         triggers.BindCard(monk);

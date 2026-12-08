@@ -1,0 +1,7 @@
+card	line	proved by	text
+Mirrorpool	hash	c1faf1f50295e742	
+Mirrorpool	0	-	(no mana cost) Land
+Mirrorpool	1	-	This land enters tapped.
+Mirrorpool	2	-	{T}: Add {C}.
+Mirrorpool	3	-	{2}{C}, {T}, Sacrifice this land: Copy target instant or sorcery spell you control. You may choose new targets for the copy.
+Mirrorpool	4	-	{4}{C}, {T}, Sacrifice this land: Create a token that's a copy of target creature you control.

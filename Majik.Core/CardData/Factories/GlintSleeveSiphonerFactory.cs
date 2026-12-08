@@ -227,7 +227,7 @@ public static class GlintSleeveSiphonerFactory
                 }
 
                 // CR 119.3 — you lose 1 life.
-                controller.LoseLife(UpkeepLifeLoss);
+                Fx.LoseLife(controller, UpkeepLifeLoss);
             });
 
         var upkeepTrigger = new TriggeredAbility(

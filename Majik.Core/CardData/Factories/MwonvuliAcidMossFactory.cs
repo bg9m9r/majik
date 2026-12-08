@@ -121,12 +121,12 @@ public static class MwonvuliAcidMossFactory
                 {
                     Fx.Inline(
                         $"{CardName}: destroy target land + search Forest -> battlefield tapped",
-                        () => Resolve(caster, resolved)),
+                        _ => ResolveAsync(caster, resolved)),
                 };
             });
     }
 
-    private static void Resolve(Player caster, object resolved)
+    private static async ValueTask ResolveAsync(Player caster, object resolved)
     {
         // Step 1: Destroy target land (CR 701.7b / CR 608.2b). An illegal
         // target (non-land / off-battlefield) is a no-op for this clause.
@@ -140,7 +140,7 @@ public static class MwonvuliAcidMossFactory
         // Step 2: Mandatory Forest tutor onto the battlefield tapped
         // (CR 701.19a / CR 701.20a). Resolves regardless of the destroy
         // clause's legality (CR 608.2e — independent left-to-right clauses).
-        SearchForestToBattlefieldTapped(caster);
+        await SearchForestToBattlefieldTappedAsync(caster).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -152,7 +152,7 @@ public static class MwonvuliAcidMossFactory
     /// dispatcher-test path). The library is shuffled even when no Forest is
     /// found (the search still happened).
     /// </summary>
-    private static void SearchForestToBattlefieldTapped(Player caster)
+    private static async ValueTask SearchForestToBattlefieldTappedAsync(Player caster)
     {
         var candidates = caster.Zones.Library.GetCards()
             .Where(c => c.HasSubtype(CardSubtype.Forest))
@@ -166,11 +166,11 @@ public static class MwonvuliAcidMossFactory
             {
                 try
                 {
-                    pick = agent.ChooseLibraryPickAsync(
+                    pick = await agent.ChooseLibraryPickAsync(
                         ctx: null,
                         candidates: candidates,
                         kindLabel: "Forest card")
-                        .GetAwaiter().GetResult();
+                        .ConfigureAwait(false);
                 }
                 catch
                 {
@@ -191,18 +191,7 @@ public static class MwonvuliAcidMossFactory
             // enters-tapped replacements on the tutored land fire. Falls back to
             // raw mutation when no live service is wired (shape / test path).
             var zones = ZoneServiceRegistry.Get(caster);
-            if (zones != null)
-            {
-                zones.MoveCard(pick, ZoneType.Library, ZoneType.Battlefield, caster);
-                if (pick is Permanent perm && !perm.IsTapped) perm.Tap();
-            }
-            else
-            {
-                caster.Zones.Library.RemoveCard(pick);
-                caster.Zones.Battlefield.AddCard(pick);
-                pick.SetZone(ZoneType.Battlefield);
-                if (pick is Permanent { IsTapped: false } permRaw) permRaw.Tap();
-            }
+            ZoneService.PutOntoBattlefieldTapped(pick, caster, zones);
         }
 
         // CR 701.20a — shuffle after the search, even when no Forest was found.

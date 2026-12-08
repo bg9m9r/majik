@@ -68,6 +68,10 @@ public static class AdditionalCostChooserPrompt
             if (cost is IChooseCardsCost cards)
                 await SacrificeCostPrompt.ChooseCardsAsync(cards, caster, agent, ctx, taken, ct)
                     .ConfigureAwait(false);
+            // CR 601.2h — "tap three untapped white creatures you control".
+            if (cost is ITapChoiceCost tap)
+                await Majik.Core.Primitives.TapChoice.ChooseForCostAsync(tap, caster, agent, ctx, ct)
+                    .ConfigureAwait(false);
             if (cost is not IChooseAdditionalCostPayment chooser) continue;
 
             var request = chooser.BuildChoiceRequest(caster);

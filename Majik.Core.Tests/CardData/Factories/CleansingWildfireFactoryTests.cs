@@ -232,7 +232,7 @@ public class CleansingWildfireFactoryTests : IDisposable
     }
 
     [Fact]
-    public void CleansingWildfire_Resolve_CompensationSearch_NoAgent_NoSearch()
+    public void CleansingWildfire_Resolve_CompensationSearch_NoAgent_TakesTheFirstBasic()
     {
         var alice = new Player("Alice", 20);
         var bob = new Player("Bob", 20);
@@ -250,6 +250,6 @@ public class CleansingWildfireFactoryTests : IDisposable
         foreach (var effect in def.EffectFactory(chosen)) effect.Execute();
 
         island.Zone.Should().Be(ZoneType.Graveyard);
-        mountain.Zone.Should().NotBe(ZoneType.Battlefield, "no agent → default decline → no search");
+        mountain.Zone.Should().Be(ZoneType.Battlefield, "with no agent a search takes the first card it can find");
     }
 }

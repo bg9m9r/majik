@@ -3,6 +3,7 @@ using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Events;
 using Majik.Core.Players;
+using Majik.Core.Primitives;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -90,7 +91,7 @@ public static class DarkConfidantFactory
             "Dark Confidant: reveal top, draw, lose life equal to its mana value",
             rc =>
             {
-                // CR 603.3a (#4225): "you" is the ability's controller at resolution.
+                // CR 603.3a (#4225): "you" is the ability's controller.
                 var you = rc.You(card);
                 var top = you.Zones.Library.GetCards().FirstOrDefault();
                 if (top == null)
@@ -121,7 +122,7 @@ public static class DarkConfidantFactory
                     .TotalValue;
                 if (mv > 0)
                 {
-                    you.LoseLife(mv);
+                    Fx.LoseLife(you, mv);
                 }
             });
 

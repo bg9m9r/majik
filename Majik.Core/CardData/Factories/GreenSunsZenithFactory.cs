@@ -219,7 +219,6 @@ public static class GreenSunsZenithFactory
                                     break;
                             }
                             ownerPlayer.Zones.Library.AddCard(card);
-                            card.SetZone(ZoneType.Library);
                         }
                         // CR 701.20a / printed GSZ rider — explicit "shuffle"
                         // after re-inserting the spell itself.

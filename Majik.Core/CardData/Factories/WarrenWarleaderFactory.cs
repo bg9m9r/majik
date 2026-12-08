@@ -59,15 +59,9 @@ namespace Majik.Core.CardData.Factories;
 /// <see cref="ManifoldMouseFactory"/>):
 /// <list type="bullet">
 ///   <item><b>Mode 0 — "Create a 1/1 white Rabbit creature token that's tapped
-///   and attacking." (CR 508.3 / 508.4)</b>: a 1/1 white Rabbit token is created
-///   via <see cref="TokenFactory.CreateOnBattlefield"/> (CR 111.4) and spliced
-///   into the in-progress combat tapped and attacking the same defender, via
-///   <see cref="CombatManager.AddTappedAndAttackingToken"/> (CR 508.3 — enters
-///   tapped; CR 508.4 — attacking the defending player). Because the token is
-///   put onto the battlefield attacking rather than declared, it does NOT
-///   re-trigger attack triggers (CR 508.3g). Same token-rider shape as Adeline /
-///   Kari Zev. When no combat is live the token enters untapped (no-combat
-///   fallback).</item>
+///   and attacking." (CR 508.4)</b>: through <see cref="EntersAttacking"/>.
+///   The token was never declared, so it does not trigger "whenever a
+///   creature attacks".</item>
 ///   <item><b>Mode 1 — "Attacking creatures you control get +1/+1 until end of
 ///   turn." (CR 613.7c Layer 7c / CR 514.2)</b>: every attacking creature the
 ///   controller controls (read from the captured combat) gets a
@@ -108,7 +102,7 @@ public static class WarrenWarleaderFactory
     /// overload <see cref="NamedCardFactory"/> dispatches to.
     /// </summary>
     public static Creature Create(Player owner) =>
-        Create(owner, triggers: null, combat: null);
+        Create(owner, triggers: null);
 
     /// <summary>
     /// Construct Warren Warleader with optional runtime services.
@@ -118,14 +112,9 @@ public static class WarrenWarleaderFactory
     /// modal attack trigger are registered so the centralised event pump queues
     /// them automatically in a real match. May be null — both are still attached
     /// to the card shape.</param>
-    /// <param name="combat">When supplied, the mode-0 Rabbit token is spliced
-    /// into the in-progress combat tapped and attacking
-    /// (<see cref="CombatManager.AddTappedAndAttackingToken"/>). May be null —
-    /// the token then enters the battlefield untapped (no-combat fallback).</param>
     public static Creature Create(
         Player owner,
-        TriggerManager? triggers,
-        CombatManager? combat)
+        TriggerManager? triggers)
     {
         ArgumentNullException.ThrowIfNull(owner);
 
@@ -143,7 +132,7 @@ public static class WarrenWarleaderFactory
         // the caller layers onto the cast.
         card.AddAbility(new KeywordAbility("Offspring", card, owner, arg: 2));
 
-        AddModalAttackTrigger(card, owner, triggers, combat);
+        AddModalAttackTrigger(card, owner, triggers);
 
         return card;
     }
@@ -163,8 +152,7 @@ public static class WarrenWarleaderFactory
     private static void AddModalAttackTrigger(
         Creature card,
         Player owner,
-        TriggerManager? triggers,
-        CombatManager? combat)
+        TriggerManager? triggers)
     {
         // Capture the combat from the triggering event so the resolve body can
         // read the declared attackers (CR 603.2 — a triggered ability is
@@ -207,7 +195,7 @@ public static class WarrenWarleaderFactory
                 }
                 else
                 {
-                    ResolveTokenMode(controller, combat);
+                    await ResolveTokenModeAsync(ctx, controller).ConfigureAwait(false);
                 }
             });
 
@@ -224,12 +212,9 @@ public static class WarrenWarleaderFactory
     }
 
     /// <summary>
-    /// CR 508.3 / 508.4 — mode 0: create a 1/1 white Rabbit token spliced into
-    /// the in-progress combat tapped and attacking the same defender. When no
-    /// combat is live the token stays on the battlefield untapped (no-combat
-    /// fallback, same as Adeline / Hero of Bladehold).
+    /// CR 508.4 — mode 0: create a tapped and attacking 1/1 white Rabbit token.
     /// </summary>
-    private static void ResolveTokenMode(Player controller, CombatManager? combat)
+    private static async ValueTask ResolveTokenModeAsync(ResolutionContext ctx, Player controller)
     {
         // CR 111.4 — 1/1 white Rabbit creature token.
         var spec = new TokenFactory.TokenSpec(
@@ -240,11 +225,8 @@ public static class WarrenWarleaderFactory
             Keywords: null,
             Colors: new[] { ManaColor.White });
 
-        var token = TokenFactory.CreateOnBattlefield(spec, controller);
-
-        // CR 508.3 — enters tapped; CR 508.4 — attacking the same defender as the
-        // combat. When no combat is live the token stays untapped.
-        combat?.AddTappedAndAttackingToken(token);
+        // CR 508.4 — tapped and attacking.
+        await EntersAttacking.CreateTokensAsync(ctx, controller, spec).ConfigureAwait(false);
     }
 
     /// <summary>

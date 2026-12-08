@@ -14,6 +14,7 @@ using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using ManaColor = Majik.Core.ValueObjects.ManaColor;
 using Xunit;
+using Majik.TestSupport.Blocking;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -346,7 +347,7 @@ public class RazorgrassAmbushFactoryTests : IDisposable
             ToZone: ZoneType.Battlefield,
             Controller: alice);
 
-        var after = bus.Apply(intent);
+        var after = bus.ApplyAsync(intent, ResolutionContext.Legacy).Sync();
         after.Should().NotBeNull();
         after!.EntersTapped.Should().BeFalse(
             "Razorgrass Field enters untapped when the controller pays 3 life");
@@ -370,7 +371,7 @@ public class RazorgrassAmbushFactoryTests : IDisposable
             ToZone: ZoneType.Battlefield,
             Controller: alice);
 
-        var after = bus.Apply(intent);
+        var after = bus.ApplyAsync(intent, ResolutionContext.Legacy).Sync();
         after.Should().NotBeNull();
         after!.EntersTapped.Should().BeTrue(
             "Razorgrass Field enters tapped when the controller declines to pay 3 life");
@@ -398,7 +399,7 @@ public class RazorgrassAmbushFactoryTests : IDisposable
             ToZone: ZoneType.Battlefield,
             Controller: alice);
 
-        var after = bus.Apply(intent);
+        var after = bus.ApplyAsync(intent, ResolutionContext.Legacy).Sync();
         after.Should().NotBeNull();
         after!.EntersTapped.Should().BeTrue(
             $"Razorgrass Field enters tapped when controller can't pay 3 life (life={alice.LifeTotal})");
@@ -425,7 +426,7 @@ public class RazorgrassAmbushFactoryTests : IDisposable
             ToZone: ZoneType.Battlefield,
             Controller: alice);
 
-        var after = bus.Apply(intent);
+        var after = bus.ApplyAsync(intent, ResolutionContext.Legacy).Sync();
         after.Should().NotBeNull();
         after!.EntersTapped.Should().BeFalse(
             "at exactly 3 life the payment is legal — enters untapped");
@@ -449,7 +450,7 @@ public class RazorgrassAmbushFactoryTests : IDisposable
             ToZone: ZoneType.Battlefield,
             Controller: alice);
 
-        var after = bus.Apply(intent);
+        var after = bus.ApplyAsync(intent, ResolutionContext.Legacy).Sync();
         after.Should().NotBeNull();
         after!.EntersTapped.Should().BeTrue(
             "no agent registered → default decline → enters tapped");

@@ -82,6 +82,7 @@ public class WrennAndSixTests
         // "Up to one" — empty selection is legal. The loyalty change still
         // applies but no card moves.
         var wrenn = WrennAndSixFactory.Create(_alice);
+        _alice.Zones.Battlefield.AddCard(wrenn);
 
         var plus1 = wrenn.Abilities.OfType<LoyaltyAbility>()
             .Single(a => a.LoyaltyChange == +1);
@@ -122,6 +123,7 @@ public class WrennAndSixTests
     {
         // Set loyalty up so -7 can legally activate.
         var wrenn = WrennAndSixFactory.Create(_alice);
+        _alice.Zones.Battlefield.AddCard(wrenn);
         wrenn.AddLoyalty(5); // 3 → 8
 
         var ultimate = wrenn.Abilities.OfType<LoyaltyAbility>()

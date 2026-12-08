@@ -117,7 +117,7 @@ public static class BefoulFactory
                             }
 
                             // Branch 2: target is a nonblack creature on the battlefield.
-                            if (resolved is Creature creature)
+                            if (resolved is Permanent creature && creature.IsEffectivelyCreature())
                             {
                                 if (creature.Zone != ZoneType.Battlefield) return;
                                 // CR 105 — colour from mana cost pips; nonblack = no {B} pip.

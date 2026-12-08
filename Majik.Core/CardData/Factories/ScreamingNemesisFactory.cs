@@ -190,8 +190,13 @@ public static class ScreamingNemesisFactory
     /// <see cref="ReplacementBus.ExpireEndOfTurn"/> leaves it in place for
     /// the remainder of the game.
     /// </summary>
-    public sealed class LifeGainLock : IReplacementEffect<LifeGainIntent>
+    public sealed class LifeGainLock : IReplacementEffect<LifeGainIntent>, IReplacementSource
     {
+        string? IReplacementSource.SourceName => "Screaming Nemesis";
+
+        /// <summary>"That player can't gain life" (CR 614.17).</summary>
+        public bool IsProhibition => true;
+
         private readonly Player _locked;
 
         public LifeGainLock(Player locked) =>

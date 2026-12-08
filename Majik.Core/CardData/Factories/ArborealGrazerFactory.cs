@@ -164,18 +164,12 @@ public static class ArborealGrazerFactory
         if (zoneService != null)
         {
             await zoneService.MoveCardAsync(
-                land, ZoneType.Hand, ZoneType.Battlefield, ctx, player)
+                land, ZoneType.Hand, ZoneType.Battlefield, ctx, player, entersTapped: true)
                 .ConfigureAwait(false);
         }
         else
         {
-            player.Zones.Hand.RemoveCard(land);
-            player.Zones.Battlefield.AddCard(land);
-            land.SetZone(ZoneType.Battlefield);
-            land.SetController(player);
+            Majik.Core.Services.ZoneService.PutOntoBattlefieldTapped(land, player, zones: null);
         }
-
-        // CR 701.18 — the printed "tapped" rider, applied after the move.
-        if (land is Permanent perm && !perm.IsTapped) perm.Tap();
     }
 }

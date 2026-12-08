@@ -129,7 +129,7 @@ public static class FelidarSaviorFactory
             // CR 109.5 — controller-scoped gather; the "other" rider drops
             // Felidar Savior itself.
             CandidateGatherer: ctx => owner.Zones.Battlefield.GetCards()
-                .OfType<Creature>()
+                .Creatures()
                 .Where(c => !ReferenceEquals(c, card))
                 .Where(c => ReferenceEquals(c.Controller, owner))
                 .Cast<object>()
@@ -177,7 +177,7 @@ public static class FelidarSaviorFactory
 
         foreach (var target in chosen[0])
         {
-            if (target is not Creature creature) continue;
+            if (target is not Permanent creature || !creature.IsEffectivelyCreature()) continue;
             // CR 608.2b — resolution-time legality re-check.
             if (creature.Zone != ZoneType.Battlefield) continue;
             if (ReferenceEquals(creature, card)) continue; // "other"

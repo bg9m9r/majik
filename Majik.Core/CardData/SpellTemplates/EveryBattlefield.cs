@@ -51,7 +51,9 @@ public static class EveryBattlefield
         return all;
     }
 
-    /// <summary>The creatures among <see cref="Permanents"/>.</summary>
-    public static List<Creature> Creatures(Player caster, ChosenSpellParams? chosen) =>
-        Permanents(caster, chosen).OfType<Creature>().ToList();
+    /// <summary>The creatures among <see cref="Permanents"/>. A Creature
+    /// object that is not a creature now (a transforming card with its
+    /// planeswalker face up, CR 712.8e) is not one of them.</summary>
+    public static List<Permanent> Creatures(Player caster, ChosenSpellParams? chosen) =>
+        Permanents(caster, chosen).Creatures().ToList();
 }

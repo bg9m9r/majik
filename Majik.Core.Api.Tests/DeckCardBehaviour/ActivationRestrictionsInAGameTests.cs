@@ -132,4 +132,40 @@ public sealed class ActivationRestrictionsInAGameTests
         mutavault.IsTapped.Should().BeTrue("Bob tapped Mutavault for mana under the Needle");
         t.Problems.Should().BeEmpty();
     }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task PithingNeedle_NamingAPlaneswalker_StopsItsLoyaltyAbilities(bool needle)
+    {
+        // CR 606.3, 602.5 — a loyalty ability is an activated ability and not a mana ability, so the
+        // Needle stops it. Alice casts the Needle naming Karn; on his turn Bob's Karn offers nothing.
+        // The control (no Needle cast) offers Karn's abilities on the same turn.
+        var t = LiveTable.Create(
+            new Seat(Hand: new[] { "Pithing Needle" }, Battlefield: new[] { "Wastes" }),
+            new Seat(Battlefield: new[] { "Karn, the Great Creator" }));
+        var pithing = t.In(t.Alice, ZoneType.Hand, "Pithing Needle");
+        var karn = (Permanent)t.In(t.Bob, ZoneType.Battlefield, "Karn, the Great Creator");
+        t.PreferNames.Add("Karn, the Great Creator");
+        bool? offered = null;
+
+        await t.RunAsync(
+            needle ? t.InMain(() => LiveTable.Cast(pithing)) : _ => null,
+            p =>
+            {
+                if (t.AliceTurn || !t.IsMain || t.StackCount > 0 || offered is not null) return null;
+                offered = Listed(p, karn, PriorityLegalActions.LoyaltyKind);
+                return null;
+            },
+            maxTurns: 2);
+
+        t.Problems.Should().BeEmpty();
+        t.BobHadATurn.Should().BeTrue();
+        if (needle)
+        {
+            pithing.Zone.Should().Be(ZoneType.Battlefield);
+            offered.Should().BeFalse("CR 602.5: the named planeswalker's loyalty abilities can't be activated");
+        }
+        else offered.Should().BeTrue("the control: Karn's loyalty abilities are offered on Bob's turn");
+    }
 }

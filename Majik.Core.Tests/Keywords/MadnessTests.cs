@@ -9,6 +9,7 @@ using Majik.Core.Services;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Keywords;
 
@@ -21,11 +22,13 @@ namespace Majik.Core.Tests.Keywords;
 /// </summary>
 public class MadnessTests
 {
-    private static (Player alice, ReplacementBus bus, ZoneService zones) Setup()
+    private readonly TestGame _game = new();
+
+    private (Player alice, ReplacementBus bus, ZoneService zones) Setup()
     {
-        var alice = new Player("Alice", 20);
-        var bus = new ReplacementBus();
-        var zones = new ZoneService(eventBus: null, replacements: bus);
+        var alice = _game.Alice;
+        var bus = _game.Services.Replacements;
+        var zones = _game.Services.Zones;
         return (alice, bus, zones);
     }
 
@@ -34,8 +37,7 @@ public class MadnessTests
     {
         var (alice, _, zones) = Setup();
         var plain = new Instant("Plain Spell", "1R") { Owner = alice };
-        alice.Zones.Hand.AddCard(plain);
-        plain.SetZone(ZoneType.Hand);
+        _game.Place(alice, plain, ZoneType.Hand);
 
         // No MadnessReplacement registered → discard resolves to graveyard.
         var outcome = MadnessHelper.Discard(plain, alice, zones, tryCastForMadness: _ => true);
@@ -49,8 +51,7 @@ public class MadnessTests
     {
         var (alice, bus, zones) = Setup();
         var temper = FieryTemperFactory.Create(alice, bus);
-        alice.Zones.Hand.AddCard(temper);
-        temper.SetZone(ZoneType.Hand);
+        _game.Place(alice, temper, ZoneType.Hand);
 
         ICard? offered = null;
         var outcome = MadnessHelper.Discard(temper, alice, zones, tryCastForMadness: c =>
@@ -75,8 +76,7 @@ public class MadnessTests
     {
         var (alice, bus, zones) = Setup();
         var temper = FieryTemperFactory.Create(alice, bus);
-        alice.Zones.Hand.AddCard(temper);
-        temper.SetZone(ZoneType.Hand);
+        _game.Place(alice, temper, ZoneType.Hand);
 
         var outcome = MadnessHelper.Discard(temper, alice, zones, tryCastForMadness: _ => false);
 
@@ -91,8 +91,7 @@ public class MadnessTests
     {
         var (alice, bus, zones) = Setup();
         var call = CallToTheNetherworldFactory.Create(alice, bus);
-        alice.Zones.Hand.AddCard(call);
-        call.SetZone(ZoneType.Hand);
+        _game.Place(alice, call, ZoneType.Hand);
 
         CallToTheNetherworldFactory.MadnessAltCost.AlternativeManaCost
             .Should().Be(ManaCost.Parse("{0}"), "Call to the Netherworld's madness cost is free");
@@ -110,8 +109,7 @@ public class MadnessTests
     {
         var (alice, bus, zones) = Setup();
         var alms = AlmsOfTheVeinFactory.Create(alice, bus);
-        alice.Zones.Hand.AddCard(alms);
-        alms.SetZone(ZoneType.Hand);
+        _game.Place(alice, alms, ZoneType.Hand);
 
         var outcome = MadnessHelper.Discard(alms, alice, zones, tryCastForMadness: c =>
         {
@@ -128,8 +126,8 @@ public class MadnessTests
     [Fact]
     public void MadnessAltCost_RejectsCast_FromHand()
     {
-        var alice = new Player("Alice", 20);
-        var card = new Instant("Fiery Temper", "1RR") { Owner = alice, Zone = ZoneType.Hand };
+        var alice = _game.Alice;
+        var card = _game.Place(alice, new Instant("Fiery Temper", "1RR") { Owner = alice }, ZoneType.Hand);
         var cost = new MadnessAlternativeCost(ManaCost.Parse("{R}"));
 
         cost.CanCastFor(card, alice).Should().BeFalse(

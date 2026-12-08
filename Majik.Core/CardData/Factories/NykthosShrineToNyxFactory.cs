@@ -143,25 +143,7 @@ public static class NykthosShrineToNyxFactory
     /// </summary>
     public static int ComputeDevotionToColor(Player player, ManaColor color)
     {
-        if (player == null) return 0;
-        var total = 0;
-        foreach (var perm in player.Zones.Battlefield.GetCards())
-        {
-            if (perm is Card concrete)
-            {
-                var cost = concrete.ManaCostValue;
-                total += color switch
-                {
-                    ManaColor.White => cost.White,
-                    ManaColor.Blue => cost.Blue,
-                    ManaColor.Black => cost.Black,
-                    ManaColor.Red => cost.Red,
-                    ManaColor.Green => cost.Green,
-                    _ => 0,
-                };
-            }
-        }
-        return total;
+        return Majik.Core.Game.Devotion.To(player, color);
     }
 
     /// <summary>

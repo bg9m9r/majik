@@ -13,6 +13,7 @@ using Majik.Core.Players;
 using Majik.Core.Spells;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -38,8 +39,9 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class ElectrostaticFieldTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     private List<Player> AllPlayers => new() { _alice, _bob };
 
@@ -74,7 +76,7 @@ public class ElectrostaticFieldTests
     [Fact]
     public void ElectrostaticField_Identity_Wall_0_4_AtCost1R()
     {
-        var ef = ElectrostaticFieldFactory.Create(_alice);
+        var ef = (Creature)_game.Game.CreateCard(_alice, "Electrostatic Field");
 
         ef.Name.Should().Be("Electrostatic Field");
         ef.ManaCost.Should().Be("{1}{R}");
@@ -99,7 +101,7 @@ public class ElectrostaticFieldTests
     [Fact]
     public void ElectrostaticField_HasDefenderKeyword()
     {
-        var ef = ElectrostaticFieldFactory.Create(_alice);
+        var ef = (Creature)_game.Game.CreateCard(_alice, "Electrostatic Field");
 
         // CR 702.3 — Defender keyword marker; surfaced for block legality.
         CombatAbilities.HasDefender(ef).Should().BeTrue();
@@ -108,7 +110,7 @@ public class ElectrostaticFieldTests
     [Fact]
     public void ElectrostaticField_HasOneTriggeredAbility()
     {
-        var ef = ElectrostaticFieldFactory.Create(_alice);
+        var ef = (Creature)_game.Game.CreateCard(_alice, "Electrostatic Field");
         ef.Abilities.OfType<TriggeredAbility>().Should().HaveCount(1);
     }
 
@@ -119,12 +121,12 @@ public class ElectrostaticFieldTests
     [Fact]
     public void CastingInstant_Deals1DamageToEachOpponent()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
 
-        var ef = ElectrostaticFieldFactory.Create(_alice, triggers);
-        ef.SetZone(ZoneType.Battlefield);
+        var ef = (Creature)_game.Game.CreateCard(_alice, "Electrostatic Field");
+        _game.Place(_alice, ef);
 
         _bob.LifeTotal.Should().Be(20);
 
@@ -145,12 +147,12 @@ public class ElectrostaticFieldTests
     [Fact]
     public void CastingSorcery_Deals1DamageToEachOpponent()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
 
-        var ef = ElectrostaticFieldFactory.Create(_alice, triggers);
-        ef.SetZone(ZoneType.Battlefield);
+        var ef = (Creature)_game.Game.CreateCard(_alice, "Electrostatic Field");
+        _game.Place(_alice, ef);
 
         bus.Publish(new SpellCastEvent(NewSorcerySpell(_alice, "Lava Spike")));
         triggers.PendingCount.Should().Be(1);
@@ -168,12 +170,11 @@ public class ElectrostaticFieldTests
     [Fact]
     public void CastingArtifactSpell_DoesNotTrigger()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var triggers = _game.Services.Triggers;
 
-        var ef = ElectrostaticFieldFactory.Create(_alice, triggers);
-        ef.SetZone(ZoneType.Battlefield);
+        var ef = (Creature)_game.Game.CreateCard(_alice, "Electrostatic Field");
+        _game.Place(_alice, ef);
 
         bus.Publish(new SpellCastEvent(NewArtifactSpell(_alice, "Mishra's Bauble")));
 
@@ -188,12 +189,11 @@ public class ElectrostaticFieldTests
     [Fact]
     public void CastingCreatureSpell_DoesNotTrigger()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var triggers = _game.Services.Triggers;
 
-        var ef = ElectrostaticFieldFactory.Create(_alice, triggers);
-        ef.SetZone(ZoneType.Battlefield);
+        var ef = (Creature)_game.Game.CreateCard(_alice, "Electrostatic Field");
+        _game.Place(_alice, ef);
 
         bus.Publish(new SpellCastEvent(NewCreatureSpell(_alice, "Grizzly Bears")));
 
@@ -208,12 +208,11 @@ public class ElectrostaticFieldTests
     [Fact]
     public void OpponentCastingInstant_DoesNotTrigger()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var triggers = _game.Services.Triggers;
 
-        var ef = ElectrostaticFieldFactory.Create(_alice, triggers);
-        ef.SetZone(ZoneType.Battlefield);
+        var ef = (Creature)_game.Game.CreateCard(_alice, "Electrostatic Field");
+        _game.Place(_alice, ef);
 
         bus.Publish(new SpellCastEvent(NewInstantSpell(_bob, "Bob's Bolt")));
 

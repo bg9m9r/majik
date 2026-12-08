@@ -10,6 +10,7 @@ using Majik.Core.Players;
 using Majik.Core.StateMachine;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.Definitions;
 
@@ -35,22 +36,18 @@ namespace Majik.Core.Tests.CardData.Definitions;
 /// </summary>
 public class JsonOpponentScopedDrainTests
 {
-    private readonly EventBus _bus = new();
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
-    private readonly Player _carol = new("Carol", 20);
+    private TestGame _game = new();
+    private IEventBus _bus => _game.Services.EventBus;
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
+    private Player _carol => _game.Carol;
 
-    private GameContext NewContext(params Player[] players) =>
-        new(_alice, players, _alice, 1, StepStateType.PreCombatMain,
-            new Majik.Core.Stack.Stack(_bus));
+    private GameContext NewContext() => _game.Context(_alice);
 
     private Creature OnBattlefield(Player owner, string name)
     {
         var c = new Creature(name, "{B}", 1, 1);
-        c.SetOwner(owner);
-        c.SetController(owner);
-        c.SetZone(ZoneType.Battlefield);
-        owner.Zones.Battlefield.AddCard(c);
+        _game.Place(owner, c);
         return c;
     }
 
@@ -84,7 +81,7 @@ public class JsonOpponentScopedDrainTests
         var def = new DealDamageEachOpponentEffectDef { Amount = 1 };
         var effect = def.ToResolveEffect()(source, _alice, null, -1);
 
-        await ResolveEffectAsync(effect, NewContext(_alice, _bob));
+        await ResolveEffectAsync(effect, NewContext());
 
         _bob.LifeTotal.Should().Be(19, "the opponent takes 1 damage (CR 109.5)");
         _alice.LifeTotal.Should().Be(20, "the controller is not an opponent");
@@ -93,11 +90,12 @@ public class JsonOpponentScopedDrainTests
     [Fact]
     public async Task DealDamageEachOpponent_HitsEveryOpponent()
     {
+        _game = new TestGame(carol: new());
         var source = OnBattlefield(_alice, "Impact Tremors Source");
         var def = new DealDamageEachOpponentEffectDef { Amount = 2 };
         var effect = def.ToResolveEffect()(source, _alice, null, -1);
 
-        await ResolveEffectAsync(effect, NewContext(_alice, _bob, _carol));
+        await ResolveEffectAsync(effect, NewContext());
 
         _bob.LifeTotal.Should().Be(18);
         _carol.LifeTotal.Should().Be(18);
@@ -124,7 +122,7 @@ public class JsonOpponentScopedDrainTests
         var def = new LoseLifeEachOpponentEffectDef { Amount = 1 };
         var effect = def.ToResolveEffect()(source, _alice, null, -1);
 
-        await ResolveEffectAsync(effect, NewContext(_alice, _bob));
+        await ResolveEffectAsync(effect, NewContext());
 
         _bob.LifeTotal.Should().Be(19, "the opponent loses 1 life (CR 109.5 / 119.3)");
         _alice.LifeTotal.Should().Be(20, "the controller is not an opponent");
@@ -133,11 +131,12 @@ public class JsonOpponentScopedDrainTests
     [Fact]
     public async Task LoseLifeEachOpponent_DrainsEveryOpponent()
     {
+        _game = new TestGame(carol: new());
         var source = OnBattlefield(_alice, "Corpse Knight Source");
         var def = new LoseLifeEachOpponentEffectDef { Amount = 3 };
         var effect = def.ToResolveEffect()(source, _alice, null, -1);
 
-        await ResolveEffectAsync(effect, NewContext(_alice, _bob, _carol));
+        await ResolveEffectAsync(effect, NewContext());
 
         _bob.LifeTotal.Should().Be(17);
         _carol.LifeTotal.Should().Be(17);
@@ -151,7 +150,7 @@ public class JsonOpponentScopedDrainTests
     [Fact]
     public void ImpactTremors_Factory_BuildsEnchantmentWithEnterTrigger()
     {
-        var tremors = ImpactTremorsFactory.Create(_alice);
+        var tremors = (Enchantment)_game.Game.CreateCard(_alice, "Impact Tremors");
 
         tremors.Name.Should().Be("Impact Tremors");
         tremors.HasType(CardType.Enchantment).Should().BeTrue();
@@ -165,7 +164,7 @@ public class JsonOpponentScopedDrainTests
     [Fact]
     public void CorpseKnight_Factory_BuildsCreatureWithEnterTrigger()
     {
-        var knight = CorpseKnightFactory.Create(_alice);
+        var knight = (Creature)_game.Game.CreateCard(_alice, "Corpse Knight");
 
         knight.Name.Should().Be("Corpse Knight");
         knight.HasType(CardType.Creature).Should().BeTrue();

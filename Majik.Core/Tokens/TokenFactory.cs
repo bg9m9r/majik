@@ -42,7 +42,13 @@ public static class TokenFactory
         int Toughness,
         IReadOnlyList<CardSubtype>? Subtypes = null,
         IReadOnlyList<string>? Keywords = null,
-        IReadOnlyList<ManaColor>? Colors = null);
+        IReadOnlyList<ManaColor>? Colors = null,
+        // CR 111.4 / 604.3 — "with 'This token's power and toughness are each
+        // equal to …'", and a copy of an object that has such an ability.
+        CharacteristicPowerToughness? DefinedPowerToughness = null,
+        // CR 111.4 / 613.4c — "with 'This token gets +N/+N …'", and a copy of
+        // an object that has such an ability.
+        PowerToughnessModifier? OwnModifier = null);
 
     /// <summary>Create a creature token and put it onto the battlefield under
     /// the given controller. Uses <see cref="ZoneService"/> when supplied so
@@ -60,20 +66,22 @@ public static class TokenFactory
     public static Creature CreateOnBattlefield(
         TokenSpec spec,
         Player controller,
-        ZoneService? zones = null)
+        ZoneService? zones = null,
+        bool entersTapped = false)
     {
         if (spec == null) throw new ArgumentNullException(nameof(spec));
         if (controller == null) throw new ArgumentNullException(nameof(controller));
         if (controller.Replacements is { } bus && bus.Apply(new TokenCreationIntent(controller, spec, 1)) is { Count: > 1 } more)
         {
-            var first = Mint(more.Spec, more.Controller, zones);
-            for (var i = 1; i < more.Count; i++) Mint(more.Spec, more.Controller, zones);
+            var first = Mint(more.Spec, more.Controller, zones, entersTapped);
+            for (var i = 1; i < more.Count; i++) Mint(more.Spec, more.Controller, zones, entersTapped);
             return first;
         }
-        return Mint(spec, controller, zones);
+        return Mint(spec, controller, zones, entersTapped);
     }
 
-    private static Creature Mint(TokenSpec spec, Player controller, ZoneService? zones)
+    private static Creature Mint(
+        TokenSpec spec, Player controller, ZoneService? zones, bool entersTapped = false)
     {
         var token = new Creature(
             spec.Name, manaCost: "",
@@ -92,24 +100,17 @@ public static class TokenFactory
         // probing the empty mana cost and returns the authoritative set.
         token.SetTokenColors(spec.Colors ?? Array.Empty<ManaColor>());
 
+        // Before it enters, so state-based actions never see its 0/0 seed.
+        if (spec.DefinedPowerToughness is { } defined) token.DefinePowerToughness(defined);
+        if (spec.OwnModifier is { } modifier) token.DefinePowerToughnessModifier(modifier);
+
         foreach (var kw in spec.Keywords ?? Array.Empty<string>())
         {
             token.AddAbility(new KeywordAbility(kw, token, controller));
         }
 
-        // Tokens enter the battlefield directly (CR 111.6) — not from the library.
-        token.SetZone(ZoneType.Library); // sentinel for ZoneService.MoveCard's from-check
-        controller.Zones.Library.AddCard(token);
-
-        if (zones != null)
-        {
-            zones.MoveCardTo(token, ZoneType.Battlefield, controller);
-        }
-        else
-        {
-            controller.Zones.Library.RemoveCard(token);
-            controller.Zones.Battlefield.AddCard(token);
-        }
+        // CR 111.1-2 — a token is put onto the battlefield from no zone (#3933).
+        ZoneService.PutNewObjectOntoBattlefield(token, controller, zones, entersTapped: entersTapped);
 
         return token;
     }
@@ -138,7 +139,8 @@ public static class TokenFactory
         Player controller,
         int count,
         ZoneService? zones,
-        ReplacementBus? replacements)
+        ReplacementBus? replacements,
+        bool entersTapped = false)
     {
         if (spec == null) throw new ArgumentNullException(nameof(spec));
         if (controller == null) throw new ArgumentNullException(nameof(controller));
@@ -160,7 +162,7 @@ public static class TokenFactory
         var minted = new List<Creature>(intent.Count);
         for (int i = 0; i < intent.Count; i++)
         {
-            minted.Add(Mint(intent.Spec, intent.Controller, zones));
+            minted.Add(Mint(intent.Spec, intent.Controller, zones, entersTapped));
         }
         return minted;
     }
@@ -193,19 +195,8 @@ public static class TokenFactory
         // CR 701.49 — Amass tokens are black [tribe] Army creatures.
         token.SetTokenColors(new[] { ManaColor.Black });
 
-        // Use sentinel-library pattern so CardMovedEvent fires correctly.
-        token.SetZone(ZoneType.Library);
-        controller.Zones.Library.AddCard(token);
-
-        if (zones != null)
-        {
-            zones.MoveCardTo(token, ZoneType.Battlefield, controller);
-        }
-        else
-        {
-            controller.Zones.Library.RemoveCard(token);
-            controller.Zones.Battlefield.AddCard(token);
-        }
+        // CR 111.1-2 — a token is put onto the battlefield from no zone (#3933).
+        ZoneService.PutNewObjectOntoBattlefield(token, controller, zones);
 
         return token;
     }
@@ -214,7 +205,7 @@ public static class TokenFactory
     /// "{T}, Sacrifice this artifact: Add one mana of any color." Bound as
     /// five ManaAbility options so the bot's mana picker can use a
     /// Treasure to satisfy any colour pip.</summary>
-    public static Artifact CreateTreasure(Player controller, ZoneService? zones = null)
+    public static Artifact CreateTreasure(Player controller, ZoneService? zones = null, bool entersTapped = false)
     {
         if (controller == null) throw new ArgumentNullException(nameof(controller));
         var token = new Artifact("Treasure", "",
@@ -259,7 +250,7 @@ public static class TokenFactory
                 // generator still applies the live Goldspan multiplier on tap.
                 printedManaGenerated: ManaCost.Parse(pip)) { CostSacrificesOrDiscards = true, CostSacrificesOnlyItsSource = true });
         }
-        PutOnBattlefield(token, controller, zones);
+        PutOnBattlefield(token, controller, zones, entersTapped);
         return token;
     }
 
@@ -460,20 +451,8 @@ public static class TokenFactory
             additionalCostPayer: _ => SacrificeToken(token),
             tapsAsCost: false) { CostSacrificesOrDiscards = true, CostSacrificesOnlyItsSource = true });
 
-        // Put the token onto the battlefield using the sentinel-library pattern
-        // shared by CreateTreasure / CreateFood so CardMovedEvent fires correctly.
-        token.SetZone(ZoneType.Library);
-        controller.Zones.Library.AddCard(token);
-
-        if (zones != null)
-        {
-            zones.MoveCardTo(token, ZoneType.Battlefield, controller);
-        }
-        else
-        {
-            controller.Zones.Library.RemoveCard(token);
-            controller.Zones.Battlefield.AddCard(token);
-        }
+        // CR 111.1-2 — a token is put onto the battlefield from no zone (#3933).
+        ZoneService.PutNewObjectOntoBattlefield(token, controller, zones);
 
         return token;
     }
@@ -563,7 +542,7 @@ public static class TokenFactory
         };
         var effects = new IEffect[]
         {
-            new Effect("Food: gain 3 life", () => controller.GainLife(3)),
+            new Effect("Food: gain 3 life", () => Fx.GainLife(controller, 3)),
         };
         return new ActivatedAbility(source, controller, costs: costs, effects: effects);
     }
@@ -676,7 +655,7 @@ public static class TokenFactory
                 if (ability == null) return;
                 if (ability.ChosenTargets.Count == 0) return;
                 if (ability.ChosenTargets[0].Count == 0) return;
-                if (ability.ChosenTargets[0][0] is not Creature target) return;
+                if (ability.ChosenTargets[0][0] is not Permanent target || !target.IsEffectivelyCreature()) return;
                 if (target.Zone != ZoneType.Battlefield) return;
 
                 // CR 701.40a — explore under the exploring permanent's own
@@ -719,20 +698,59 @@ public static class TokenFactory
         Fx.CompleteDraw(player, top);
     }
 
-    private static void PutOnBattlefield(Artifact token, Player controller, ZoneService? zones)
+    /// <summary>"This token gets +1/+1 for each artifact you control."</summary>
+    private static readonly PowerToughnessModifier PerArtifactYouControl =
+        PowerToughnessModifier.Each(ctx => ctx.PermanentsYouControl(CardType.Artifact).Count());
+
+    /// <summary>Construct (CR 111): a 0/0 colorless Construct artifact creature
+    /// token with "This token gets +1/+1 for each artifact you control."
+    /// (Urza's Saga, Karn, Scion of Urza and the cards that make the same
+    /// token).</summary>
+    public static Creature CreateConstruct(
+        Player controller, ZoneService? zones = null, ContinuousEffectsService? effects = null)
     {
-        token.SetZone(ZoneType.Library); // sentinel; ZoneService validates from-zone
-        controller.Zones.Library.AddCard(token);
-        if (zones != null)
-        {
-            zones.MoveCardTo(token, ZoneType.Battlefield, controller);
-        }
-        else
-        {
-            // ZoneManager.MoveCard publishes CardMovedEvent for log /
-            // trigger subscribers (Treasure ETB visible, downstream
-            // triggers like Soul Warden fire).
-            controller.Zones.MoveCard(token, ZoneType.Library, ZoneType.Battlefield);
-        }
+        if (controller == null) throw new ArgumentNullException(nameof(controller));
+
+        var spec = new TokenSpec(
+            Name: "Construct",
+            Power: 0,
+            Toughness: 0,
+            Subtypes: new[] { CardSubtype.Construct },
+            // CR 105.2c / CR 111.4 — printed "0/0 colorless Construct
+            // artifact creature token". Empty Colors = explicit colourless.
+            Colors: Array.Empty<ManaColor>(),
+            OwnModifier: PerArtifactYouControl);
+
+        var token = CreateOnBattlefield(spec, controller, zones);
+
+        // CR 301.1 / 302.1 — an artifact creature: the Creature constructor
+        // stamps CardType.Creature only, so Artifact is added.
+        token.AddCardType(CardType.Artifact);
+
+        // The token reads its characteristics from the layer system.
+        if (effects != null) token.ActiveEffects = effects;
+
+        return token;
     }
+
+    /// <summary>Plant (CR 111 / 111.4): a 0/1 green Plant creature token
+    /// (Khalni Garden and the lands that read the same).</summary>
+    public static Creature CreatePlant(Player controller)
+    {
+        ArgumentNullException.ThrowIfNull(controller);
+
+        return CreateOnBattlefield(
+            new TokenSpec(
+                Name: "Plant",
+                Power: 0,
+                Toughness: 1,
+                Subtypes: new[] { CardSubtype.Plant },
+                Keywords: null,
+                Colors: new[] { ManaColor.Green }),
+            controller);
+    }
+
+    private static void PutOnBattlefield(Artifact token, Player controller, ZoneService? zones, bool entersTapped = false) =>
+        // CR 111.1-2 — a token is put onto the battlefield from no zone (#3933).
+        ZoneService.PutNewObjectOntoBattlefield(token, controller, zones, entersTapped: entersTapped);
 }

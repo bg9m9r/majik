@@ -15,7 +15,7 @@ namespace Majik.Core.Abilities;
 ///
 /// <para>
 /// <see cref="Agent"/> and <see cref="Game"/> are nullable to support the
-/// legacy context-free synchronous execution path (<see cref="IEffect.Execute"/>
+/// context-free execution path (<see cref="Legacy"/>
 /// and effects built from the legacy <c>Effect(string, Action)</c> ctor that
 /// capture everything in a closure and never read the context). New async
 /// effects that DO need the agent / live game should read them off this
@@ -69,6 +69,11 @@ public sealed record ResolutionContext(
     /// </summary>
     public Player? TriggeringPlayer { get; init; }
 
+    /// <summary>CR 603.3 — the object the resolving TRIGGERED ability's event
+    /// named ("it gets -1/-0"), from
+    /// <see cref="TriggeredAbility.TriggeringObject"/>; else null.</summary>
+    public TriggeringObject? TriggeringObject { get; init; }
+
     /// <summary>
     /// #4225 — "you" for an ability of <paramref name="source"/>: the
     /// resolving ability's controller (CR 603.3a). A context with no
@@ -98,6 +103,60 @@ public sealed record ResolutionContext(
     /// resolved without triggering.
     /// </summary>
     public int? SourceZoneChangesWhenTriggered { get; init; }
+
+    /// <summary>
+    /// CR 400.7 — the same stamp for a resolving ACTIVATED ability
+    /// (<see cref="ActivatedAbility.SourceZoneChangesWhenActivated"/>). Null on
+    /// every other path.
+    /// </summary>
+    public int? SourceZoneChangesWhenActivated { get; init; }
+
+    /// <summary>
+    /// CR 113.7a / 608.2h — the object of the source card the resolving spell or
+    /// ability is about (<see cref="TriggeredAbility.SourceObject"/>,
+    /// <see cref="ActivatedAbility.SourceObject"/>,
+    /// <see cref="Majik.Core.Spells.Spell.SourceObject"/>). Null for an effect
+    /// resolved outside the stack.
+    /// </summary>
+    public ObjectRef? SourceObject { get; init; }
+
+    /// <summary>What the resolving activated ability's cost sacrificed; null for
+    /// anything else.</summary>
+    public Majik.Core.Costs.SacrificeRecord? CostSacrifice { get; init; }
+
+    /// <summary>The attacking creature the resolving activated ability's cost
+    /// returned to its owner's hand (ninjutsu, CR 702.49c); null for anything
+    /// else.</summary>
+    public Majik.Core.Costs.ReturnedAttacker? CostReturn { get; init; }
+
+    /// <summary>
+    /// CR 608.2h — <paramref name="card"/> as the object this resolution is
+    /// about: live while it is still that object, otherwise its last known
+    /// information, however often the card has moved since.
+    /// </summary>
+    public IObjectView SourceView(Card card) => ObjectViews.Of(card, SourceObject);
+
+    /// <summary>CR 400.7 — <paramref name="card"/> is no longer the object this
+    /// resolution is about: an instruction to do something to "it" does
+    /// nothing to the new object.</summary>
+    public bool SourceHasLeft(Card card) =>
+        SourceObject is { } named && named.CardId == card.Ref.CardId && named != card.Ref;
+
+    /// <summary>
+    /// CR 607.2a — the cards exiled with the object of <paramref name="source"/>
+    /// this resolution is about, that are still in exile. Not those of a later
+    /// object of the same card (CR 400.7).
+    /// </summary>
+    public IReadOnlyList<ICard> ExiledWith(Card source) => source.ExiledBy(source.ExilingObject(SourceObject));
+
+    /// <summary>CR 607.2a — that object of <paramref name="source"/> exiled
+    /// <paramref name="exiled"/>, which is in exile now.</summary>
+    public void RecordExiledWith(Card source, ICard exiled, bool imprinted = false) =>
+        source.RecordExiledBy(source.ExilingObject(SourceObject), exiled, imprinted);
+
+    /// <summary><paramref name="exiled"/> is no longer on that object's list.</summary>
+    internal void ForgetExiledWith(Card source, ICard exiled) =>
+        source.ForgetExiledBy(source.ExilingObject(SourceObject), exiled);
 
     /// <summary>
     /// CR 400.7 / 610.3c — whether <paramref name="source"/> is still the
@@ -224,9 +283,9 @@ public sealed record ResolutionContext(
         new Dictionary<int, Player>();
 
     /// <summary>
-    /// Context for the legacy synchronous execution path — no controller,
-    /// agent, game or chosen targets. Used by <see cref="IEffect.Execute"/>
-    /// and any caller that re-runs a self-contained sync effect without a
+    /// Context for execution with no resolution frame — no controller,
+    /// agent, game or chosen targets. Used by tests that run one effect
+    /// and any caller that re-runs a self-contained effect without a
     /// live resolution frame (e.g. spell-copy, nested-effect composition).
     /// Effects built from the legacy <c>Action</c> ctor ignore the context
     /// entirely, so the null fields are never dereferenced on that path.

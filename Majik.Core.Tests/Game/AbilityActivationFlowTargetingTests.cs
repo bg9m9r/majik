@@ -7,6 +7,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
+using Majik.TestSupport;
 using Xunit;
 using Creature = Majik.Core.Cards.Creature;
 
@@ -19,14 +20,15 @@ namespace Majik.Core.Tests.Game;
 /// </summary>
 public class AbilityActivationFlowTargetingTests
 {
-    private readonly EventBus _bus = new();
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private IEventBus _bus => _game.Services.EventBus;
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     [Fact]
     public async Task ActivateAsync_StoresChosenTargets_WhenOneRequest()
     {
-        var stack = new Majik.Core.Stack.Stack(_bus);
+        var stack = _game.Services.Stack;
         var flow = new AbilityActivationFlow(stack, _bus);
 
         var pinger = new Creature("Pinger", "T", 1, 1) { Owner = _alice, Controller = _alice };
@@ -53,7 +55,7 @@ public class AbilityActivationFlowTargetingTests
     [Fact]
     public async Task ActivateAsync_StoresMultipleRequestsInOrder()
     {
-        var stack = new Majik.Core.Stack.Stack(_bus);
+        var stack = _game.Services.Stack;
         var flow = new AbilityActivationFlow(stack, _bus);
 
         var pinger = new Creature("Pinger", "T", 1, 1) { Owner = _alice, Controller = _alice };
@@ -82,7 +84,7 @@ public class AbilityActivationFlowTargetingTests
     [Fact]
     public async Task ActivateAsync_NoRequests_ChosenTargetsIsEmpty()
     {
-        var stack = new Majik.Core.Stack.Stack(_bus);
+        var stack = _game.Services.Stack;
         var flow = new AbilityActivationFlow(stack, _bus);
 
         var pinger = new Creature("Pinger", "T", 1, 1) { Owner = _alice, Controller = _alice };

@@ -1,3 +1,4 @@
+using Majik.Core.Primitives;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -112,7 +113,7 @@ public static class DwynenGiltLeafDaenFactory
         Player owner,
         ContinuousEffectsService? continuousEffects,
         TriggerManager? triggers,
-        Func<IReadOnlyList<Creature>>? attackingCreaturesSource)
+        Func<IReadOnlyList<Permanent>>? attackingCreaturesSource)
     {
         // #4218 — attackers are read from the game's combat as the trigger
         // resolves (CR 508.1); the dispatcher builds the card with no source.
@@ -169,7 +170,7 @@ public static class DwynenGiltLeafDaenFactory
 
                 if (attackingElves > 0)
                 {
-                    controller.GainLife(attackingElves);
+                    Fx.GainLife(controller, attackingElves);
                 }
             });
 

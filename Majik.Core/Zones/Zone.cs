@@ -9,8 +9,8 @@ namespace Majik.Core.Zones;
 /// Generic zone implementation.
 /// Manages a collection of cards.
 /// <para>
-/// #3882 / #3929 — a player's graveyard, exile and battlefield are the one
-/// funnel every move into them goes through. A move made through
+/// #3882 / #3929 / #3933 — a player's graveyard, exile, battlefield and
+/// library are the one funnel every move into them goes through. A move made through
 /// <see cref="ZoneService"/> is already replaced and announced. Every other
 /// way a card is put into one of them (a cost, a keyword, a binder or a card
 /// definition that takes the card out of its zone and adds it here) is a move
@@ -19,8 +19,11 @@ namespace Majik.Core.Zones;
 /// <see cref="ZoneService.CommitDirectMove"/>, which consults the replacement
 /// effects (CR 614), commits the move once (one zone change, CR 400.7) and
 /// announces it once with its last-known controller (CR 603.6a, 603.10a).
-/// A card already in a zone of this type (a control change, a reorder) is not
-/// moving and is added as it is.
+/// A card already in a zone of this type (a control change, a reorder such as
+/// a scry or "the rest on the bottom") is not moving and is added as it is. A
+/// direct add keeps its position: <see cref="InsertCardAt"/> at the index
+/// asked for (a library's top is index 0, CR 401.7), <see cref="AddCard"/> at
+/// the end (a library's bottom).
 /// </para>
 /// <para>
 /// The card's zone is where the list that holds it is: in a live game a
@@ -58,10 +61,20 @@ public class Zone : IZone
     /// A battlefield's player controls what enters it (CR 110.2).</summary>
     internal Player? Player => _player;
 
-    /// <summary>#3929 — the destinations whose direct adds are funnelled.
-    /// Hand (#3932) and library (#3933) follow.</summary>
+    /// <summary>#3929 / #3933 — the destinations whose direct adds are
+    /// funnelled. A card already in a library that is put back into it (scry,
+    /// surveil, "put the rest on the bottom", a shuffle) is not moving: it
+    /// stays the same object (CR 400.7 applies to a change of zone only) and
+    /// is placed as it is. Hand (#3932) follows.</summary>
     internal static bool IsFunnelled(ZoneType type) =>
-        type is ZoneType.Graveyard or ZoneType.Exile or ZoneType.Battlefield;
+        type is ZoneType.Graveyard or ZoneType.Exile or ZoneType.Battlefield or ZoneType.Library;
+
+    /// <summary><see cref="IsFunnelled(ZoneType)"/> for this card. A back-face
+    /// object exists only on the stack and the battlefield (CR 712.8a), so a
+    /// direct add of one to a hand too is the zone service's move, which puts
+    /// the double-faced card there instead.</summary>
+    internal static bool IsFunnelled(ZoneType type, Card card) =>
+        IsFunnelled(type) || (card.BackFaceOf is not null && type == ZoneType.Hand);
 
     public void AddCard(ICard card)
     {
@@ -149,8 +162,8 @@ public class Zone : IZone
     /// live.</summary>
     private bool TryFunnel(ICard card, int? index)
     {
-        if (_player is null || !IsFunnelled(Type)) return false;
-        if (card is not Card moving || moving.IsCommitting) return false;
+        if (_player is null || card is not Card moving || !IsFunnelled(Type, moving)) return false;
+        if (moving.IsCommitting) return false;
         if (moving.Zone == Type || _cards.Contains(card)) return false;
         var zones = ZoneServiceRegistry.Get(_player);
         if (zones is null) return false;

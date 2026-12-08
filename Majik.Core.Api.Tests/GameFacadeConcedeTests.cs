@@ -76,11 +76,6 @@ public sealed class GameFacadeConcedeTests
         return await game;
     }
 
-    private static RemoteAgent Agent(GameFacade facade, string field) =>
-        (RemoteAgent)typeof(GameFacade)
-            .GetField(field, System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
-            .GetValue(facade)!;
-
     [Fact]
     public async Task Concede_WhileOwnPriorityPromptIsPending_EndsTheGameAsALoss()
     {
@@ -89,7 +84,7 @@ public sealed class GameFacadeConcedeTests
         await f.StartFullGameAsync(firstPlayerSlot: 0, maxTurns: 10, rng: new GameRandom(7));
         await KeepBothHandsAsync(h);
         await h.NextAsync(p => p.PlayerId == f.Alice.Id && p.ExpectedKinds.Contains(nameof(PassPriorityCommand)));
-        Agent(f, "_aliceAgent").HasPending.Should().BeTrue("precondition: Alice's priority prompt is pending");
+        f.AliceAgent().HasPending.Should().BeTrue("precondition: Alice's priority prompt is pending");
 
         await f.ConcedeAsync(f.Alice.Id);
 
@@ -101,8 +96,8 @@ public sealed class GameFacadeConcedeTests
         var state = f.GetState();
         state.Players.Single(p => p.Id == f.Alice.Id).HasLost.Should().BeTrue();
         state.Players.Single(p => p.Id == f.Bob.Id).HasLost.Should().BeFalse();
-        Agent(f, "_aliceAgent").HasPending.Should().BeFalse("nothing may be left awaiting");
-        Agent(f, "_bobAgent").HasPending.Should().BeFalse();
+        f.AliceAgent().HasPending.Should().BeFalse("nothing may be left awaiting");
+        f.BobAgent().HasPending.Should().BeFalse();
     }
 
     [Fact]
@@ -120,8 +115,8 @@ public sealed class GameFacadeConcedeTests
         result.Winner.Should().BeSameAs(f.Alice);
         f.Bob.HasLost.Should().BeTrue();
         h.PlayerLostEvents.Should().Be(1);
-        Agent(f, "_aliceAgent").HasPending.Should().BeFalse();
-        Agent(f, "_bobAgent").HasPending.Should().BeFalse();
+        f.AliceAgent().HasPending.Should().BeFalse();
+        f.BobAgent().HasPending.Should().BeFalse();
     }
 
     [Fact]
@@ -167,7 +162,7 @@ public sealed class GameFacadeConcedeTests
         GameFacade? facade = null;
         var bot = new GatedBotAgent(async ctx =>
         {
-            var alice = Agent(facade!, "_aliceAgent");
+            var alice = facade!.AliceAgent();
             var picks = await alice.ChooseAsync(ctx, new ChoiceRequest(
                 ChoiceKind.PickOne, "Choose a player", 1, 1, new object[] { facade!.Alice, facade.Bob }));
             _ = picks[0];

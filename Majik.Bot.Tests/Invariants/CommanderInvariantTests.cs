@@ -1,0 +1,92 @@
+using FluentAssertions;
+using Majik.Core.Api;
+using Majik.Core.CardData;
+using Majik.Core.Cards;
+using Majik.Core.Game;
+using Majik.Core.Players;
+using Majik.Core.Rules;
+using Majik.Core.StateMachine;
+using Majik.Core.Zones;
+using Xunit;
+
+namespace Majik.Bot.Tests.Invariants;
+
+/// <summary>
+/// #4767 — the Commander invariant (CR 903.3) finds nothing in a Commander game
+/// as it is built, at three and four seats, and finds a commander card that is
+/// in two zones or in none. The broken states are made by hand.
+/// </summary>
+public class CommanderInvariantTests
+{
+    private static readonly string[] Commanders =
+    [
+        "Isamaru, Hound of Konda", "Ragavan, Nimble Pilferer", "Thalia, Guardian of Thraben", "Kari Zev, Skyship Raider",
+    ];
+
+    private static ICard Shell(string name) =>
+        DeckCardShellBuilder.Build(EmbeddedCardRepository.Shared.GetByName(name)!);
+
+    private static (GameFacade Facade, InvariantMonitor Monitor) Table(int seats)
+    {
+        var monitor = new InvariantMonitor();
+        var facade = GameFacade.Create(new GameSetup(
+            Enumerable.Range(0, seats).Select(i =>
+            {
+                var commander = Shell(Commanders[i]);
+                return new SeatSetup($"Seat {i + 1}", [commander, Shell("Mountain"), Shell("Mountain")]) { Commanders = [commander] };
+            }).ToList(),
+            EmbeddedCardRepository.Shared,
+            new GameOptions { Format = GameFormat.Commander, Observers = [monitor] }));
+        return (facade, monitor);
+    }
+
+    private static InvariantContext Context(GameFacade facade) => new()
+    {
+        Services = facade.Seats[0].Game!.Services,
+        Players = facade.Seats,
+        StartingCards = new Dictionary<Guid, (string Name, Player Owner)>(),
+        Commanders = facade.Seats[0].Game!.Commanders,
+        Step = StepStateType.PreCombatMain,
+        Turn = 1,
+    };
+
+    [Theory]
+    [InlineData(3)]
+    [InlineData(4)]
+    public void ACommanderGameAsBuilt_BreaksNoInvariant(int seats)
+    {
+        var (facade, monitor) = Table(seats);
+        using var _ = facade;
+
+        monitor.GameEnded(); // one check of every invariant, on the built game
+
+        monitor.ChecksRun.Should().BeGreaterThan(0);
+        monitor.Violations.Should().BeEmpty();
+        new CommanderInvariant().Check(Context(facade)).Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData(3)]
+    [InlineData(4)]
+    public void ACommanderInTwoZones_OrInNone_IsFound(int seats)
+    {
+        var (facade, _) = Table(seats);
+        using var __ = facade;
+        var first = facade.Seats[0];
+        var last = facade.Seats[seats - 1];
+
+        first.Zones.Graveyard.AddCard(first.Zones.Command.GetCards().Single());
+        last.Zones.Command.RemoveCard(last.Zones.Command.GetCards().Single());
+
+        new CommanderInvariant().Check(Context(facade)).Select(f => f.Kind)
+            .Should().BeEquivalentTo("commander-in-two-zones", "commander-in-no-zone");
+    }
+
+    [Fact]
+    public void AGameWithoutCommanders_HasNothingToCheck()
+    {
+        using var facade = GameFacade.Create("A", "B", Array.Empty<ICard>(), Array.Empty<ICard>());
+
+        new CommanderInvariant().Check(Context(facade)).Should().BeEmpty();
+    }
+}

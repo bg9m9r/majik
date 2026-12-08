@@ -22,8 +22,8 @@ namespace Majik.Core.CardData.Factories;
 ///    Whenever you tap a creature for mana, add an additional {G}."
 ///
 /// ## Implemented
-/// - Correct name, type (Creature), no enum-backed subtype (printed
-///   "Badger Mole" has no CardSubtype value), mana cost ({G}),
+/// - Correct name, type (Creature), subtypes Badger and Mole
+///   (printed "Badger Mole", CR 205.3m; #4128), mana cost ({G}),
 ///   power/toughness (2/2).
 /// - <b>Earthbend 1 ETB</b> (CR 701.59 / 603.6a): an ETB
 ///   <see cref="TriggeredAbility"/> with a unified
@@ -56,7 +56,8 @@ public static class BadgermoleCubFactory
     public const string CardName = "Badgermole Cub";
 
     public static CardDef Define() => CardDef
-        .Creature(CardName, "{1}{G}", power: 2, toughness: 2);
+        .Creature(CardName, "{1}{G}", power: 2, toughness: 2)
+        .WithSubtypes(CardSubtype.Badger, CardSubtype.Mole);
 
     /// <summary>
     /// Build Badgermole Cub with its Earthbend-1 ETB trigger attached. Used by

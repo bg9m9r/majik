@@ -191,6 +191,8 @@ public static class KikiJikiMirrorBreakerFactory
 
                 var spec = new TokenFactory.TokenSpec(
                     Name: original.Name,
+                    DefinedPowerToughness: original.CharacteristicPowerToughness,
+                    OwnModifier: original.PowerToughnessModifier,
                     Power: original.BasePower,
                     Toughness: original.BaseToughness,
                     Subtypes: original.Subtypes.ToList(),

@@ -5,6 +5,7 @@ using Majik.Core.Players;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Abilities;
 
@@ -18,17 +19,14 @@ namespace Majik.Core.Tests.Abilities;
 /// </summary>
 public class ManaAbilityDynamicCostTests
 {
-    private static Land Source(Player owner)
-    {
-        var land = new Land("Source") { Owner = owner, Controller = owner };
-        land.SetZone(ZoneType.Battlefield);
-        return land;
-    }
+    private readonly TestGame _game = new();
+
+    private Land Source(Player owner) => _game.Place(owner, new Land("Source"));
 
     [Fact]
     public void Activate_RunsDynamicGenerator_AndPaysAdditionalCost_AndTaps()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         var land = Source(alice);
         alice.AddManaToPool(ManaCost.Parse("2"));
         var dynamicAmount = 3;
@@ -51,7 +49,7 @@ public class ManaAbilityDynamicCostTests
     [Fact]
     public void CanActivate_FalseWhenAdditionalCostUnaffordable()
     {
-        var alice = new Player("Alice", 20); // empty pool
+        var alice = _game.Alice; // empty pool
         var land = Source(alice);
 
         var ability = new ManaAbility(
@@ -70,7 +68,7 @@ public class ManaAbilityDynamicCostTests
     {
         // The amount is read at Activate() time, so changing it after
         // construction is reflected (the Cabal Coffers Swamp-count semantics).
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         var land = Source(alice);
         alice.AddManaToPool(ManaCost.Parse("2"));
         var amount = 1;

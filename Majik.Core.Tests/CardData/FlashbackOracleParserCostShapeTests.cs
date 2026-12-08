@@ -37,6 +37,17 @@ public class FlashbackOracleParserCostShapeTests
     }
 
     [Fact]
+    public void CabalTherapy_SacrificeACreature_IsParsed()
+    {
+        var fb = FlashbackOracleParser.TryParse("Flashback—Sacrifice a creature.");
+
+        fb.Should().NotBeNull();
+        fb!.ManaCost.IsZero.Should().BeTrue();
+        fb.SacrificeACreature.Should().BeTrue();
+        fb.UnsupportedCost.Should().BeNull();
+    }
+
+    [Fact]
     public void DeepAnalysis_ManaAndPayLife_ReportsTheLifePartAsUnsupported()
     {
         var fb = FlashbackOracleParser.TryParse(

@@ -81,10 +81,9 @@ public static class RottingRegisaurFactory
         // Triggers.OnStepBegin filters StepStartedEvent on (Upkeep,
         // controller) so it only fires on the controller's own upkeeps.
         // ----------------------------------------------------------------
-        // CR 603.3a (#4225) — "you" is the resolving ability's controller.
-        var upkeepEffect = Effect.WithContext(
+        var upkeepEffect = new Effect(
             $"{CardName}: at the beginning of your upkeep, discard a card",
-            rc => ControllerDiscardsOne(card, rc, agent));
+            rc => ControllerDiscardsOneAsync(card, rc, agent));
 
         var trigger = new TriggeredAbility(
             source: card,
@@ -104,13 +103,13 @@ public static class RottingRegisaurFactory
     /// hand → no discard (nothing to discard). Agent-driven when an agent is
     /// supplied, else deterministic first-card-in-hand.
     /// </summary>
-    private static void ControllerDiscardsOne(Creature card, ResolutionContext rc, IPlayerAgent? ownerAgent)
+    private static async ValueTask ControllerDiscardsOneAsync(Creature card, ResolutionContext rc, IPlayerAgent? ownerAgent)
     {
-        // CR 603.3a (#4225) — the resolving ability's controller discards.
+        // CR 603.3a (#4225): the ability's controller discards. The agent the
+        // factory was given is the owner's seat; a controller who is not the
+        // owner (a stolen Regisaur) is asked through their own.
         var controller = rc.You(card);
-        // The injected agent is the owner's seat; a controller who is not the
-        // owner (stolen Regisaur) is asked through their own seat.
-        var agent = ReferenceEquals(controller, card.Owner) ? ownerAgent : rc.AgentFor(controller);
+        var agent = ReferenceEquals(controller, card.Owner) ? ownerAgent ?? rc.AgentFor(controller) : rc.AgentFor(controller);
 
         var hand = controller.Zones.Hand.GetCards().ToList();
         if (hand.Count == 0) return; // empty hand → nothing to discard.
@@ -118,9 +117,9 @@ public static class RottingRegisaurFactory
         ICard pick;
         if (agent != null)
         {
-            var chosen = agent
+            var chosen = await agent
                 .ChooseFromHandAsync(controller, hand.Cast<ICard>().ToList(), BotIntent.Discard)
-                .GetAwaiter().GetResult();
+                .ConfigureAwait(false);
             pick = (chosen != null && chosen.Zone == ZoneType.Hand) ? chosen : hand[0];
         }
         else

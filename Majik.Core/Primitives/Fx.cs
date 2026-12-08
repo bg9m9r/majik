@@ -177,14 +177,15 @@ public static class Fx
     /// damage, dealt through <see cref="DamageFunnel"/> (#3991).
     /// </para>
     /// </summary>
-    public static void Fight(Creature? a, Creature? b)
+    public static void Fight(Permanent? a, Permanent? b)
     {
         if (a is null || b is null) return;
 
         // CR 701.12a — snapshot both powers before any damage applies so the
-        // exchange is genuinely simultaneous.
-        var aPower = a.Power;
-        var bPower = b.Power;
+        // exchange is genuinely simultaneous. #4352 — either fighter may be a
+        // land animated into a creature: its power comes from the layers.
+        var aPower = a.GetEffectivePower();
+        var bPower = b.GetEffectivePower();
 
         DealFightDamage(a, b, aPower);
         DealFightDamage(b, a, bPower);
@@ -198,7 +199,7 @@ public static class Fx
     /// <c>CombatFlow.DealDamageToCreature</c>'s keyword handling without the
     /// combat-only riders (first/double strike, trample, combat-damage event).
     /// </summary>
-    private static void DealFightDamage(Creature source, Creature target, int amount)
+    private static void DealFightDamage(Permanent source, Permanent target, int amount)
     {
         if (amount <= 0) return;
         // #3991 — through the funnel: wither / infect counters, deathtouch and
@@ -207,26 +208,49 @@ public static class Fx
     }
 
     // ------------------------------------------------------------------
-    // Life (CR 119.3 / 119.4) — passthroughs to Player.
+    // Life (CR 119) — the one funnel for life changes (#4617). Gain, loss
+    // and payment all go through the player's replacement step and publish
+    // one LifeChangedEvent per change. Damage reaches the same step from
+    // DamageFunnel (CR 120.3a, 702.15b).
     // ------------------------------------------------------------------
 
     /// <summary>CR 119.3 — <paramref name="player"/> gains
-    /// <paramref name="amount"/> life. Negative amounts no-op (matching
-    /// <see cref="Player.GainLife"/>'s contract).</summary>
+    /// <paramref name="amount"/> life, as replaced (CR 614, 616.1; "can't gain
+    /// life", CR 119.7). Zero or less is no event.</summary>
     public static void GainLife(Player player, int amount)
     {
-        if (player is null) throw new ArgumentNullException(nameof(player));
+        ArgumentNullException.ThrowIfNull(player);
         if (amount <= 0) return;
         player.GainLife(amount);
     }
 
     /// <summary>CR 119.3 — <paramref name="player"/> loses
-    /// <paramref name="amount"/> life. Negative amounts no-op.</summary>
+    /// <paramref name="amount"/> life, as replaced (CR 614, 616.1; "can't lose
+    /// life", CR 119.8). Zero or less is no event.</summary>
     public static void LoseLife(Player player, int amount)
     {
-        if (player is null) throw new ArgumentNullException(nameof(player));
+        ArgumentNullException.ThrowIfNull(player);
         if (amount <= 0) return;
         player.LoseLife(amount);
+    }
+
+    /// <summary>
+    /// CR 119.4 — <paramref name="player"/> pays <paramref name="amount"/> life
+    /// for a cost or a "you may pay": they lose that much life and one
+    /// <see cref="LifePaidEvent"/> is published. Paying 0 is no event. The
+    /// caller asks <see cref="Rules.LifePayment.CanPay"/> first (CR 118.3,
+    /// 119.4): costs are checked before any of them is paid.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">CR 119.8 — the player can't
+    /// lose life, so nothing can be paid.</exception>
+    public static void PayLife(Player player, int amount, IEventBus? eventBus = null)
+    {
+        ArgumentNullException.ThrowIfNull(player);
+        if (amount <= 0) return;
+        if (player.Replacements?.Prohibits(new Majik.Core.Effects.LifeLossIntent(player, amount)) == true)
+            throw new InvalidOperationException($"{player.Name} can't lose life, so can't pay it");
+        player.LoseLife(amount);
+        (eventBus ?? player.Bus)?.Publish(new LifePaidEvent(player, amount, wasCost: true));
     }
 
     // ------------------------------------------------------------------
@@ -475,6 +499,7 @@ public static class Fx
             var dest = replaced?.ToZone ?? requestedDest;
             player.Zones.Hand.RemoveCard(card);
             AddToZone(player, card, dest);
+            replaced?.CompleteExile(card);
             landedZone = dest;
         }
         else if (card.Zone == ZoneType.Hand)
@@ -714,22 +739,52 @@ public static class Fx
     public static void ReturnFromGraveyardToBattlefield(
         ICard card,
         Player newController,
-        ZoneService? zones = null)
+        ZoneService? zones = null,
+        bool entersTapped = false)
     {
         if (card is null) throw new ArgumentNullException(nameof(card));
         if (newController is null) throw new ArgumentNullException(nameof(newController));
 
         if (zones is not null)
         {
-            zones.MoveCard(card, ZoneType.Graveyard, ZoneType.Battlefield, newController);
+            zones.MoveCard(card, ZoneType.Graveyard, ZoneType.Battlefield, newController, entersTapped);
             return;
         }
+
+        if (entersTapped) { ZoneService.PutOntoBattlefieldTapped(card, newController, zones: null); return; }
 
         var owner = card.Owner ?? newController;
         owner.Zones.Graveyard.RemoveCard(card);
         newController.Zones.Battlefield.AddCard(card);
         card.SetZone(ZoneType.Battlefield);
         if (card is Permanent perm) perm.SetController(newController);
+    }
+
+    /// <summary>
+    /// <see cref="ReturnFromGraveyardToBattlefield"/> on the awaited move
+    /// (#4710): a choice the returning permanent makes as it enters (CR
+    /// 614.1c "you may pay 2 life or it enters tapped", CR 614.12 "as this
+    /// enters, choose") is asked through <paramref name="ctx"/>. An effect that
+    /// can return a card with such a choice uses this one.
+    /// </summary>
+    public static async ValueTask ReturnFromGraveyardToBattlefieldAsync(
+        ICard card,
+        Player newController,
+        ResolutionContext ctx,
+        ZoneService? zones = null,
+        bool entersTapped = false)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        if (zones is null)
+        {
+            ReturnFromGraveyardToBattlefield(card, newController, zones, entersTapped);
+            return;
+        }
+
+        ArgumentNullException.ThrowIfNull(card);
+        ArgumentNullException.ThrowIfNull(newController);
+        await zones.MoveCardAsync(card, ZoneType.Graveyard, ZoneType.Battlefield, ctx, newController, entersTapped)
+            .ConfigureAwait(false);
     }
 
     /// <summary>
@@ -855,52 +910,78 @@ public static class Fx
     }
 
     // ------------------------------------------------------------------
-    // Counters (CR 122) — passthrough to CounterCollection.Add/Remove.
+    // Counters (CR 122) — both ways go through CountersService; putting is
+    // CountersService.Add.
     // ------------------------------------------------------------------
-
-    /// <summary>CR 122 — place <paramref name="amount"/> counters of
-    /// <paramref name="type"/> on <paramref name="permanent"/>.
-    /// Negative amounts no-op (use <see cref="RemoveCounter"/> instead).
-    /// </summary>
-    public static void PlaceCounter(Permanent permanent, CounterType type, int amount = 1)
-    {
-        if (permanent is null) throw new ArgumentNullException(nameof(permanent));
-        if (amount <= 0) return;
-        permanent.Counters.Add(type, amount);
-    }
 
     /// <summary>CR 122 — remove <paramref name="amount"/> counters of
     /// <paramref name="type"/> from <paramref name="permanent"/>.
     /// Negative amounts no-op.</summary>
-    public static void RemoveCounter(Permanent permanent, CounterType type, int amount = 1)
-    {
-        if (permanent is null) throw new ArgumentNullException(nameof(permanent));
-        if (amount <= 0) return;
-        permanent.Counters.Remove(type, amount);
-    }
+    public static void RemoveCounter(Permanent permanent, CounterType type, int amount = 1) =>
+        Majik.Core.Services.CountersService.Remove(permanent, type, amount);
 
     // ------------------------------------------------------------------
-    // Tap / Untap (CR 701.21 / 701.27).
+    // Tap / Untap (CR 701.26) — the one way a permanent becomes tapped or
+    // untapped (#4616). "Put onto the battlefield tapped" is neither: it is the
+    // status the permanent enters with (CR 110.5b), given by the zone move
+    // (ZoneService.PutOntoBattlefieldTapped).
     // ------------------------------------------------------------------
 
-    /// <summary>CR 701.21 — tap <paramref name="permanent"/>. No-op if
-    /// already tapped. <paramref name="causedBy"/> (optional) attributes the
-    /// tap to the player who caused it, so "whenever you tap …" triggers
-    /// (Solitary Sanctuary, CR 603.2) can scope to their own controller.</summary>
-    public static void Tap(Permanent permanent, Player? causedBy = null)
+    /// <summary>
+    /// CR 701.26a — tap <paramref name="permanent"/> and announce it once
+    /// (<see cref="Majik.Core.Domain.DomainEvents.PermanentTappedEvent"/>, the
+    /// "becomes tapped" event, CR 603.2e). Nothing happens to a permanent that
+    /// is already tapped.
+    /// </summary>
+    /// <param name="permanent">The permanent to tap.</param>
+    /// <param name="causedBy">The player who taps it: the controller of the
+    /// spell or ability, the payer of the cost, the attacking player (CR
+    /// 508.1f). "Whenever you tap …" reads it. Null only when no player
+    /// does.</param>
+    /// <param name="asCost">CR 107.5, 118.3 — the tap pays a cost: a permanent
+    /// that can't be tapped throws instead of doing nothing.</param>
+    /// <returns>Whether it became tapped.</returns>
+    public static bool Tap(Permanent permanent, Player? causedBy, bool asCost = false)
     {
-        if (permanent is null) throw new ArgumentNullException(nameof(permanent));
-        if (permanent.IsTapped) return; // CR 701.21a — already tapped: no-op.
+        ArgumentNullException.ThrowIfNull(permanent);
+        if (permanent.IsTapped || !HasTappedStatus(permanent))
+        {
+            if (asCost) throw new InvalidOperationException($"{permanent.Name} can't be tapped to pay a cost");
+            return false;
+        }
         permanent.Tap(causedBy);
+        return true;
     }
 
-    /// <summary>CR 701.27 — untap <paramref name="permanent"/>. No-op if
-    /// already untapped.</summary>
-    public static void Untap(Permanent permanent)
+    /// <summary>
+    /// CR 701.26b — untap <paramref name="permanent"/> and announce it once
+    /// (<see cref="Majik.Core.Domain.DomainEvents.PermanentUntappedEvent"/>).
+    /// Nothing happens to a permanent that is already untapped. CR 122.1d — with
+    /// a stun counter on it, one is removed instead and it stays tapped,
+    /// whatever would untap it. "Doesn't untap during your untap step" (CR
+    /// 502.3) restricts that step only, which asks
+    /// <see cref="Majik.Core.Effects.UntapStepRestrictions"/> before it calls
+    /// this.
+    /// </summary>
+    /// <returns>Whether it became untapped.</returns>
+    public static bool Untap(Permanent permanent)
     {
-        if (permanent is null) throw new ArgumentNullException(nameof(permanent));
+        ArgumentNullException.ThrowIfNull(permanent);
+        if (!permanent.IsTapped || !HasTappedStatus(permanent)) return false;
+        if (permanent.Counters.Count(CounterType.Stun) > 0)
+        {
+            RemoveCounter(permanent, CounterType.Stun);
+            return false;
+        }
         permanent.Untap();
+        return true;
     }
+
+    // CR 110.5d — a card in one of these zones is neither tapped nor untapped.
+    // Library is not listed: it is also the zone of an object never placed.
+    private static bool HasTappedStatus(Permanent permanent) =>
+        permanent.Zone is not (ZoneType.Hand or ZoneType.Graveyard or ZoneType.Exile
+            or ZoneType.Stack or ZoneType.Sideboard);
 
     // ------------------------------------------------------------------
     // Tokens (CR 111) — passthroughs to TokenFactory.
@@ -963,13 +1044,13 @@ public static class Fx
     /// CR 701.50 — <paramref name="creature"/> connives
     /// <paramref name="amount"/> times (draw then discard; a +1/+1 counter
     /// per nonland discard). No-op for <paramref name="amount"/> ≤ 0.
-    /// Aliases <see cref="ConniveAction.ApplyN"/>.
+    /// Aliases <see cref="ConniveAction.ApplyNAsync"/>.
     /// </summary>
-    public static void Connive(Creature creature, int amount = 1)
+    public static async ValueTask ConniveAsync(Permanent creature, int amount = 1)
     {
         if (creature is null) throw new ArgumentNullException(nameof(creature));
         if (amount <= 0) return;
-        ConniveAction.ApplyN(creature, amount);
+        await ConniveAction.ApplyNAsync(creature, amount).ConfigureAwait(false);
     }
 
     // ------------------------------------------------------------------

@@ -8,6 +8,7 @@ using Majik.Core.Api.Commands;
 using Majik.Core.Cards;
 using Majik.Core.Players;
 using Majik.Core.Zones;
+using Majik.TestSupport;
 using Xunit;
 
 namespace Majik.Core.Api.Tests;
@@ -26,14 +27,11 @@ public sealed class PlayerTargetCandidateWireTests
     [Fact]
     public void TargetsPrompt_with_player_in_pool_ships_PlayerCandidates()
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 17);
+        var game = new TestGame(bob: new(Life: 17));
+        var alice = game.Alice;
+        var bob = game.Bob;
 
-        var bear = new Creature("Grizzly Bears", "1G", 2, 2)
-        {
-            Owner = bob, Controller = bob, Zone = ZoneType.Battlefield,
-        };
-        bob.Zones.Battlefield.AddCard(bear);
+        var bear = game.Place(bob, new Creature("Grizzly Bears", "1G", 2, 2));
 
         var lookup = new Dictionary<Guid, ICard> { [bear.InstanceId] = bear };
         var players = new Dictionary<Guid, Player> { [alice.Id] = alice, [bob.Id] = bob };
@@ -48,7 +46,7 @@ public sealed class PlayerTargetCandidateWireTests
             MinTargets: 1, MaxTargets: 1,
             LegalCandidates: new object[] { bear, bob });
 
-        var stack = new Majik.Core.Stack.Stack(new Majik.Core.Events.EventBus());
+        var stack = game.Services.Stack;
         var ctx = new Majik.Core.Game.GameContext(
             alice, new[] { alice, bob }, alice, 1,
             Majik.Core.StateMachine.StepStateType.PreCombatMain, stack);
@@ -77,8 +75,9 @@ public sealed class PlayerTargetCandidateWireTests
     [Fact]
     public async Task TargetsPrompt_accepts_player_id_inbound()
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 17);
+        var game = new TestGame(bob: new(Life: 17));
+        var alice = game.Alice;
+        var bob = game.Bob;
 
         var lookup = new Dictionary<Guid, ICard>();
         var players = new Dictionary<Guid, Player> { [alice.Id] = alice, [bob.Id] = bob };
@@ -92,7 +91,7 @@ public sealed class PlayerTargetCandidateWireTests
             MinTargets: 1, MaxTargets: 1,
             LegalCandidates: new object[] { bob });
 
-        var stack = new Majik.Core.Stack.Stack(new Majik.Core.Events.EventBus());
+        var stack = game.Services.Stack;
         var ctx = new Majik.Core.Game.GameContext(
             alice, new[] { alice, bob }, alice, 1,
             Majik.Core.StateMachine.StepStateType.PreCombatMain, stack);

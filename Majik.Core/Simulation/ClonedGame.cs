@@ -24,12 +24,13 @@ public sealed class ClonedGame
     public Majik.Core.Stack.Stack? Stack { get; init; }
 
     /// <summary>
-    /// Cloned per-turn tally, or null if no live TurnState was provided.
+    /// Cloned per-turn tally (the copy's own <c>GameServices.TurnState</c>),
+    /// or null if no live TurnState was provided.
     /// </summary>
     public TurnState? TurnState { get; init; }
 
     /// <summary>
-    /// Fresh <see cref="ContinuousEffectsService"/> built for this sandbox,
+    /// The copy's own <see cref="ContinuousEffectsService"/>,
     /// containing re-registered sim-cloneable effects (e.g.
     /// <see cref="LordStaticEffect"/>) that were active on the live battlefield.
     /// Null when the original board had no live CES (no permanent had
@@ -41,4 +42,21 @@ public sealed class ClonedGame
     public ContinuousEffectsService? Effects { get; init; }
 
     public Player PlayerFor(Player original) => PlayerMap[original];
+
+    /// <summary>
+    /// #4757 — the copy's card for a card of the copied game: the copied card
+    /// with the same id, or the copy's own object for a card that game holds
+    /// in no zone (a face-down permanent that has left the battlefield, a
+    /// token that has ceased to exist). Never the live card.
+    /// </summary>
+    internal Card CopyOf(Card live) => Rebinder.CopyOf(live);
+
+    /// <summary>
+    /// #4757 — what gave this copy its own objects: anything of the copied
+    /// game that is carried into the copy after the cards (a record of last
+    /// known information, a registered replacement effect) goes through it, so
+    /// the copy holds its own object for it, bound to the copy's cards, players
+    /// and services.
+    /// </summary>
+    internal SimRebinder Rebinder { get; init; } = null!;
 }

@@ -100,21 +100,17 @@ public static class StasisFactory
         // can't-afford the sacrifice tail fires (Battlefield → Graveyard).
         // The legacy / shape-only sync path preserves "pay if able".
         // ----------------------------------------------------------------
-        // CR 603.3a (#4225) — the payer and sacrificer ("you") is the resolving
-        // ability's controller, so the primitive is built per resolution.
-        var upkeepEffect = new Effect(
+        var upkeepEffect = Majik.Core.Primitives.UpkeepPayUnlessConsequence.Build(
             "Stasis: at upkeep, sacrifice unless you pay {U}",
-            rc => Majik.Core.Primitives.UpkeepPayUnlessConsequence.Build(
-                "Stasis: at upkeep, sacrifice unless you pay {U}",
-                rc.You(card),
-                ManaCost.Parse("U"),
-                // CR 701.21a — only if you still control it; to its owner's
-                // graveyard through the zone service (#4225).
-                consequence: () => Majik.Core.Primitives.Fx.SacrificeIfYouControl(card, rc.You(card), ResolvingGame.EventBus(rc, null)),
-                promptText: "Pay {U} to keep Stasis?",
-                guard: () => card.Zone == ZoneType.Battlefield,
-                ifUnpaid: Majik.Core.Players.Agents.UnpaidConsequence.SacrificePermanent,
-                atStake: card).ExecuteAsync(rc));
+            card,
+            ManaCost.Parse("U"),
+            // CR 603.3a, 701.21a (#4225) — the ability's controller sacrifices
+            // it, only if they still control it, through the zone service.
+            consequence: (rc, you) => Majik.Core.Primitives.Fx.SacrificeIfYouControl(card, you, ResolvingGame.EventBus(rc, null)),
+            promptText: "Pay {U} to keep Stasis?",
+            guard: () => card.Zone == ZoneType.Battlefield,
+            ifUnpaid: Majik.Core.Players.Agents.UnpaidConsequence.SacrificePermanent,
+            atStake: card);
 
         var upkeepTrigger = new TriggeredAbility(
             source: card,

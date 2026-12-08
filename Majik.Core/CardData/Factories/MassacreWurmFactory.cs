@@ -5,6 +5,7 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Players;
+using Majik.Core.Primitives;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -118,7 +119,7 @@ public static class MassacreWurmFactory
                     // own creatures (CR 102.1).
                     if (ReferenceEquals(p, controller)) continue;
 
-                    foreach (var c in p.Zones.Battlefield.GetCards().OfType<Creature>())
+                    foreach (var c in p.Zones.Battlefield.GetCards().Creatures())
                     {
                         c.ActiveEffects?.Register(new PumpUntilEndOfTurnEffect(c, -2, -2));
                     }
@@ -149,7 +150,7 @@ public static class MassacreWurmFactory
         {
             if (e.FromZone != ZoneType.Battlefield) return false;
             if (e.ToZone != ZoneType.Graveyard) return false;
-            if (!e.Card.HasType(CardType.Creature)) return false;
+            if (!e.LkiHasType(CardType.Creature)) return false;
             // CR 603.10 — controller read from last-known information at the
             // instant of death (e.LkiController), NOT the post-reset live card.
             if (ReferenceEquals(e.LkiController, card.Controller ?? owner)) return false;
@@ -172,7 +173,7 @@ public static class MassacreWurmFactory
                 // "that player" = the dying creature's controller, stamped onto
                 // the ability by the condition (CR 603.3) and read off the live
                 // resolution context.
-                ctx.TriggeringPlayer?.LoseLife(2);
+                if (ctx.TriggeringPlayer is not null) Fx.LoseLife(ctx.TriggeringPlayer, 2);
                 return ValueTask.CompletedTask;
             });
 

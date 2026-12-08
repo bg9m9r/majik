@@ -83,7 +83,7 @@ public static class OptionalTriggerBinder
     public static bool IsForAPrintedLine(TriggeredAbility t) =>
         t is not DelayedTriggeredAbility && t.KeywordName is null;
 
-    private static readonly Lazy<EmbeddedCardRepository> Repo = new(() => new EmbeddedCardRepository());
+    private static readonly Lazy<EmbeddedCardRepository> Repo = new(() => EmbeddedCardRepository.Shared);
 
     /// <summary>The "you may" question for a card's first optional trigger
     /// line, from its Oracle text (a card built from its definition with

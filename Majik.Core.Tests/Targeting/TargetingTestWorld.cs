@@ -1,8 +1,7 @@
 using Majik.Core.Cards;
 using Majik.Core.Game;
 using Majik.Core.Players;
-using Majik.Core.StateMachine;
-using Majik.Core.Zones;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.TargetingPipeline;
 
@@ -17,28 +16,10 @@ internal static class TargetingTestWorld
 {
     public static (GameContext ctx, Player caster) Build()
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
-
-        var bear = new Creature("Grizzly Bears", "1G", 2, 2)
-        {
-            Owner = alice, Controller = alice, Zone = ZoneType.Battlefield,
-        };
-        alice.Zones.Battlefield.AddCard(bear);
-
-        var walker = new Planeswalker("Test Walker", "3W", 4)
-        {
-            Owner = alice, Controller = alice, Zone = ZoneType.Battlefield,
-        };
-        alice.Zones.Battlefield.AddCard(walker);
-
-        var stack = new Majik.Core.Stack.Stack();
-        var bolt = new Instant("Lightning Bolt", "R") { Owner = bob, Zone = ZoneType.Stack };
-        var spell = new Majik.Core.Spells.Spell(bolt, bob);
-        stack.Push(spell);
-
-        var ctx = new GameContext(
-            alice, new[] { alice, bob }, alice, 1, StepStateType.PreCombatMain, stack);
-        return (ctx, alice);
+        var game = new TestGame();
+        game.Place(game.Alice, new Creature("Grizzly Bears", "1G", 2, 2));
+        game.Place(game.Alice, new Planeswalker("Test Walker", "3W", 4));
+        game.PushSpell(game.Bob, new Instant("Lightning Bolt", "R"));
+        return (game.Context(), game.Alice);
     }
 }

@@ -8,12 +8,15 @@ using Majik.Core.Combat;
 using Majik.Core.Domain.DomainEvents;
 using Majik.Core.Effects;
 using Majik.Core.Events;
+using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Rules;
 using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
+using Majik.Core.Tests.Helpers;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -31,15 +34,15 @@ namespace Majik.Core.Tests.CardData.Factories;
 /// - Static: opponents can't cast spells on the controller's turn; they can
 ///   on their own turn.
 /// - Mobilize 2: attacking creates two 1/1 red Warrior tokens that are tapped
-///   AND attacking (spliced into the current combat); they are sacrificed at
+///   AND attacking (put into the game's combat); they are sacrificed at
 ///   the next end step.
 /// </summary>
 [Trait("Color", "W")]
 public class VoiceOfVictoryFactoryTests : IDisposable
 {
-    public VoiceOfVictoryFactoryTests() => CastingRestrictions.Clear();
+    private readonly TestGame _game = new();
 
-    public void Dispose() => CastingRestrictions.Clear();
+    public void Dispose() => _game.Dispose();
 
     // -----------------------------------------------------------------------
     // Identity
@@ -48,7 +51,7 @@ public class VoiceOfVictoryFactoryTests : IDisposable
     [Fact]
     public void VoiceOfVictory_IsWhiteHumanBard_2_2_ManaValue2()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         var card = VoiceOfVictoryFactory.Create(alice);
 
         card.Should().BeOfType<Creature>();
@@ -67,24 +70,25 @@ public class VoiceOfVictoryFactoryTests : IDisposable
     // Static: "Your opponents can't cast spells during your turn."
     // -----------------------------------------------------------------------
 
+    /// <summary>Voice of Victory built as a game builds it, on Alice's side of
+    /// a two-player battlefield.</summary>
+    private (Player Alice, Player Bob) OnTheBattlefield()
+    {
+        var alice = _game.Alice;
+        var bob = _game.Bob;
+        var services = _game.Services;
+        var card = VoiceOfVictoryFactory.Create(new CardBuildContext(alice, null, services));
+        _game.Place(alice, card, ZoneType.Library);
+        services.Zones.MoveCard(card, ZoneType.Library, ZoneType.Battlefield, alice);
+        return (alice, bob);
+    }
+
     [Fact]
     public void Static_OpponentCannotCastSpell_DuringControllersTurn()
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
-        var eventBus = new EventBus();
+        var (alice, bob) = OnTheBattlefield();
 
-        var card = VoiceOfVictoryFactory.Create(
-            alice,
-            opponentResolver: () => new[] { bob },
-            eventBus: eventBus,
-            triggers: null,
-            combat: null);
-        alice.Zones.Battlefield.AddCard(card);
-        card.SetZone(ZoneType.Battlefield);
-
-        // Alice's turn begins → Bob is restricted.
-        eventBus.Publish(new TurnStartedEvent(alice, 1));
+        CastingRestrictions.BeginTurn(alice);
 
         CastingRestrictions.CannotCastAnySpell(bob).Should().BeTrue(
             "opponents can't cast spells during the controller's turn");
@@ -97,30 +101,16 @@ public class VoiceOfVictoryFactoryTests : IDisposable
             spell, bob, sorcerySpeedAvailable: true, fromZone: ZoneType.Hand);
         validator.ValidateAction(action).IsValid.Should().BeFalse(
             "even a creature spell is blocked by the total cast restriction");
+        CastingRestrictions.CannotCastAnySpell(alice).Should().BeFalse("\"your opponents\"");
     }
 
     [Fact]
     public void Static_OpponentCanCastSpell_OnTheirOwnTurn()
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
-        var eventBus = new EventBus();
+        var (alice, bob) = OnTheBattlefield();
 
-        var card = VoiceOfVictoryFactory.Create(
-            alice,
-            opponentResolver: () => new[] { bob },
-            eventBus: eventBus,
-            triggers: null,
-            combat: null);
-        alice.Zones.Battlefield.AddCard(card);
-        card.SetZone(ZoneType.Battlefield);
-
-        // Alice's turn begins (Bob restricted), then ends (restriction lifts).
-        eventBus.Publish(new TurnStartedEvent(alice, 1));
-        eventBus.Publish(new TurnEndedEvent(alice, 1));
-
-        // Bob's turn begins — restriction must NOT apply to Bob.
-        eventBus.Publish(new TurnStartedEvent(bob, 2));
+        CastingRestrictions.BeginTurn(alice);
+        CastingRestrictions.BeginTurn(bob);
 
         CastingRestrictions.CannotCastAnySpell(bob).Should().BeFalse(
             "the restriction only applies on the controller's turn");
@@ -133,33 +123,22 @@ public class VoiceOfVictoryFactoryTests : IDisposable
     [Fact]
     public void Mobilize_OnAttack_CreatesTwoTappedAndAttackingRedWarriorTokens()
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
+        var alice = _game.Alice;
+        var bob = _game.Bob;
 
-        var eventBus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(eventBus);
-        var triggers = new TriggerManager(stack, eventBus);
-        var combat = new CombatManager(eventBus);
+        var eventBus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
 
         var voice = VoiceOfVictoryFactory.Create(
             alice,
-            opponentResolver: null,
-            eventBus: eventBus,
-            triggers: triggers,
-            combat: combat);
-        alice.Zones.Battlefield.AddCard(voice);
-        voice.SetZone(ZoneType.Battlefield);
-        voice.ClearSummoningSickness();
+            triggers: triggers);
+        _game.Place(alice, voice);
 
         // Start combat and declare Voice of Victory as an attacker against Bob.
-        combat.StartCombat(alice);
-        combat.DeclareAttackers(alice, new[]
-        {
-            new AttackerDeclaration(voice, targetPlayer: bob),
-        });
+        LiveAttack.Declare(alice, bob, voice);
 
-        // The CombatManager publishes AttackersDeclaredEvent on declaration,
-        // but the Mobilize trigger fires on the per-attacker CreatureAttacksEvent.
+        // The Mobilize trigger fires on the per-attacker CreatureAttacksEvent.
         eventBus.Publish(new CreatureAttacksEvent(voice, bob));
 
         // Resolve the Mobilize trigger.
@@ -188,47 +167,28 @@ public class VoiceOfVictoryFactoryTests : IDisposable
             w.IsTapped.Should().BeTrue("tokens enter tapped");
         });
 
-        // Both tokens are in the current combat's attacker set against Bob.
-        var attackingCreatures = combat.CurrentCombat!.Attackers
-            .Select(a => a.Creature)
-            .ToList();
         foreach (var w in warriors)
         {
-            attackingCreatures.Should().Contain(w, "tokens enter attacking");
+            LiveAttack.DefenderOf(w).Should().BeSameAs(bob, "the token enters attacking");
         }
-        combat.CurrentCombat.Attackers
-            .Where(a => warriors.Contains(a.Creature))
-            .Should().AllSatisfy(a =>
-                a.TargetPlayer.Should().BeSameAs(bob,
-                    "tokens attack the same defender as Voice of Victory"));
     }
 
     [Fact]
     public void Mobilize_Tokens_AreSacrificed_AtNextEndStep()
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
+        var alice = _game.Alice;
+        var bob = _game.Bob;
 
-        var eventBus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(eventBus);
-        var triggers = new TriggerManager(stack, eventBus);
-        var combat = new CombatManager(eventBus);
+        var eventBus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
 
         var voice = VoiceOfVictoryFactory.Create(
             alice,
-            opponentResolver: null,
-            eventBus: eventBus,
-            triggers: triggers,
-            combat: combat);
-        alice.Zones.Battlefield.AddCard(voice);
-        voice.SetZone(ZoneType.Battlefield);
-        voice.ClearSummoningSickness();
+            triggers: triggers);
+        _game.Place(alice, voice);
 
-        combat.StartCombat(alice);
-        combat.DeclareAttackers(alice, new[]
-        {
-            new AttackerDeclaration(voice, targetPlayer: bob),
-        });
+        LiveAttack.Declare(alice, bob, voice);
         eventBus.Publish(new CreatureAttacksEvent(voice, bob));
 
         triggers.PutPendingTriggersOnStack(alice);

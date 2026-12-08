@@ -6,6 +6,7 @@ using Majik.Core.Cards;
 using Majik.Core.Players;
 using Spell = Majik.Core.Spells.Spell;
 using Majik.Core.Zones;
+using Majik.TestSupport;
 using Xunit;
 
 namespace Majik.Core.Api.Tests;
@@ -19,13 +20,14 @@ namespace Majik.Core.Api.Tests;
 /// </summary>
 public class StackObjectSourceCardTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     private T Put<T>(T card, Player owner, ZoneType zone) where T : Card
     {
         card.SetOwner(owner); card.SetController(owner);
-        owner.Zones.GetZone(zone).AddCard(card); card.SetZone(zone);
+        _game.Place(owner, card, zone);
         return card;
     }
 
@@ -36,11 +38,10 @@ public class StackObjectSourceCardTests
     public void ASpell_CarriesTheIdOfTheCardBeingCast_TheIdItHadInHand()
     {
         var bolt = Put(new Instant("Lightning Bolt", "{R}"), _alice, ZoneType.Hand);
-        var idInHand = Snap(new Majik.Core.Stack.Stack(), _alice).Players.Single(p => p.Id == _alice.Id).Hand.Cards.Single().InstanceId;
+        var idInHand = Snap(_game.Services.Stack, _alice).Players.Single(p => p.Id == _alice.Id).Hand.Cards.Single().InstanceId;
 
-        _alice.Zones.Hand.RemoveCard(bolt);
-        _alice.Zones.Stack.AddCard(bolt); bolt.SetZone(ZoneType.Stack);
-        var stack = new Majik.Core.Stack.Stack();
+        _game.Services.Zones.MoveCard(bolt, ZoneType.Hand, ZoneType.Stack);
+        var stack = _game.Services.Stack;
         stack.Push(new Spell(bolt, _alice));
 
         foreach (var viewer in new[] { _alice, _bob, null })
@@ -51,7 +52,7 @@ public class StackObjectSourceCardTests
     public void AnAbility_CarriesItsSourceCardId()
     {
         var pinger = Put(new Creature("Pinger", "{R}", 1, 1), _bob, ZoneType.Battlefield);
-        var stack = new Majik.Core.Stack.Stack();
+        var stack = _game.Services.Stack;
         stack.Push(new TriggeredAbility(pinger, _bob, Triggers.OnEnterBattlefieldSelf(pinger)));
         stack.Push(new ActivatedAbility(pinger, _bob));
 
@@ -63,7 +64,7 @@ public class StackObjectSourceCardTests
     public void AnAbilityWhoseSourceIsInAHiddenZone_HidesTheIdFromOtherPlayers()
     {
         var cycler = Put(new Creature("Secret Cycler", "{1}", 1, 1), _bob, ZoneType.Hand);
-        var stack = new Majik.Core.Stack.Stack();
+        var stack = _game.Services.Stack;
         stack.Push(new TriggeredAbility(cycler, _bob, Triggers.OnEnterBattlefieldSelf(cycler)));
 
         Snap(stack, _alice).Stack.Single().SourceCardId.Should().BeNull();

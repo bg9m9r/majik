@@ -192,7 +192,7 @@ public static class CruxOfFateFactory
             // Snapshot — MoveToGraveyard mutates the source battlefield in
             // place.
             var creatures = pl.Zones.Battlefield.GetCards()
-                .OfType<Creature>()
+                .Creatures()
                 .Where(c => c.HasSubtype(CardSubtype.Dragon) == dragonsOnly)
                 .ToList();
 

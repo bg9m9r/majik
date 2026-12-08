@@ -128,7 +128,7 @@ public static class RabbitResponseFactory
         // Snapshot before applying so any same-step zone-move side effects
         // don't disturb enumeration. Same posture as Zealous Persecution.
         var creatures = controller.Zones.Battlefield.GetCards()
-            .OfType<Creature>()
+            .Creatures()
             .ToList();
 
         foreach (var creature in creatures)

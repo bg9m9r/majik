@@ -8,16 +8,19 @@ using Majik.Core.Players;
 using Majik.Core.Services;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 /// <summary>
 /// Tests for CR 701.49 — Amass [tribe] N keyword action.
 /// </summary>
 public class AmassActionTests
 {
+    private readonly TestGame _game = new();
+
     [Fact]
     public void Apply_NoArmyOnBattlefield_CreatesOrcArmyToken_With1Counter()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
 
         var army = AmassAction.Apply(alice, 1, CardSubtype.Orc);
 
@@ -32,15 +35,14 @@ public class AmassActionTests
     [Fact]
     public void Apply_ExistingArmy_AddsCountersToIt_DoesNotCreateToken()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         var existing = new Creature("Some Army", "", 0, 0,
             subtypes: new[] { CardSubtype.Army })
         {
             Owner = alice,
             Controller = alice,
         };
-        existing.SetZone(ZoneType.Battlefield);
-        alice.Zones.Battlefield.AddCard(existing);
+        _game.Place(alice, existing);
 
         var result = AmassAction.Apply(alice, 2, CardSubtype.Orc);
 
@@ -53,7 +55,7 @@ public class AmassActionTests
     [Fact]
     public void Apply_AmassThreeFromScratch_CreatesTokenWith3Counters()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
 
         var army = AmassAction.Apply(alice, 3, CardSubtype.Goblin);
 
@@ -65,7 +67,7 @@ public class AmassActionTests
     [Fact]
     public void Apply_ZeroCount_Throws()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
 
         Action act = () => AmassAction.Apply(alice, 0, CardSubtype.Orc);
 
@@ -75,7 +77,7 @@ public class AmassActionTests
     [Fact]
     public void Apply_NegativeCount_Throws()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
 
         Action act = () => AmassAction.Apply(alice, -1, CardSubtype.Orc);
 
@@ -86,7 +88,7 @@ public class AmassActionTests
     public void Apply_TribeIsArmy_TokenHasOnlyArmySubtype()
     {
         // If caller passes CardSubtype.Army as tribe, don't duplicate it.
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
 
         var army = AmassAction.Apply(alice, 1, CardSubtype.Army);
 
@@ -96,7 +98,7 @@ public class AmassActionTests
     [Fact]
     public void Apply_SecondAmass_StacksCountersOnSameArmy()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
 
         // First Amass creates the token.
         var first = AmassAction.Apply(alice, 1, CardSubtype.Orc);
@@ -124,9 +126,9 @@ public class AmassActionTests
         // new Army token previously entered the battlefield via raw AddCard with
         // NO CardMovedEvent — the portal never learned the token existed.
         // The fix resolves the live ZoneService from ZoneServiceRegistry.
-        var bus = new EventBus();
-        var zones = new ZoneService(bus);
-        var alice = new Player("Alice", 20);
+        var bus = _game.Services.EventBus;
+        var zones = _game.Services.Zones;
+        var alice = _game.Alice;
 
         var moves = new List<CardMovedEvent>();
         bus.Subscribe<CardMovedEvent>(moves.Add);

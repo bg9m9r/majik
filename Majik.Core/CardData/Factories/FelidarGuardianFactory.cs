@@ -138,9 +138,9 @@ public static class FelidarGuardianFactory
                 .Cast<object>()
                 .ToList());
 
-        var etbEffect = Effect.WithContext(
+        var etbEffect = new Effect(
             $"{CardName} — exile another target permanent you control, then return it",
-            rc =>
+            async rc =>
             {
                 var zonesInPlay = ResolvingGame.Zones(rc, zones);
                 if (etbTrigger == null) return;
@@ -173,7 +173,11 @@ public static class FelidarGuardianFactory
 
                 if (zonesInPlay != null)
                 {
-                    zonesInPlay.MoveCard(target, ZoneType.Exile, ZoneType.Battlefield, owner);
+                    // #4710 — the awaited move: a choice made as it enters (CR 614.1c "you
+                    // may pay life / reveal a card, or it enters tapped", CR 614.12 "as this
+                    // enters, choose") is asked.
+                    await zonesInPlay.MoveCardAsync(target, ZoneType.Exile, ZoneType.Battlefield, rc, owner)
+                        .ConfigureAwait(false);
                 }
                 else
                 {

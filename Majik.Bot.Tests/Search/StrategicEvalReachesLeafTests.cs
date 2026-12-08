@@ -11,6 +11,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.StateMachine;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 #pragma warning disable CA1861 // Prefer 'static readonly' fields over constant array arguments
 
 namespace Majik.Bot.Tests.Search;
@@ -58,13 +59,14 @@ public sealed class StrategicEvalReachesLeafTests
     {
         // Build minimal board: two players, libraries seeded so the game
         // never ends by draw-out, no creatures (no immediate lethal).
-        var alice = new Player("Alice", 20);
-        var bob   = new Player("Bob",   20);
+        var game = new TestGame();
+        var alice = game.Alice;
+        var bob = game.Bob;
 
         foreach (var _ in Enumerable.Range(0, 20))
         {
-            var f = new Land("Forest"); f.ChangeOwner(alice); alice.Zones.GetZone(ZoneType.Library).AddCard(f);
-            var g = new Land("Forest"); g.ChangeOwner(bob);   bob.Zones.GetZone(ZoneType.Library).AddCard(g);
+            var f = new Land("Forest"); f.ChangeOwner(alice); game.Place(alice, f, ZoneType.Library);
+            var g = new Land("Forest"); g.ChangeOwner(bob);   game.Place(bob, g, ZoneType.Library);
         }
 
         // Root in Pre-Combat Main: no combat → turn expires → leaf BoardEval.

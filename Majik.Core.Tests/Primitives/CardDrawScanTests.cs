@@ -28,6 +28,8 @@ public class CardDrawScanTests
     /// <summary>Library-to-hand moves that are not draws, per file.</summary>
     private static readonly Dictionary<string, int> NotADraw = new()
     {
+        // A searched card put into hand, on the path with no zone service (#4616).
+        ["CardData/Definitions/CardDefRuntime.cs"] = 1,
         ["CardData/Factories/AnticipateFactory.cs"] = 1,
         ["CardData/Factories/ArmillarySphereFactory.cs"] = 1,
         ["CardData/Factories/AsmoranomardicadaistinaculdacarFactory.cs"] = 1,
@@ -87,6 +89,9 @@ public class CardDrawScanTests
         ["CardData/OracleTriggeredAbilityBinder.cs"] = 2,
         ["CardData/SagaBinder.cs"] = 2,
         ["CardData/SpellTemplates/Templates/Bespoke/ExpressiveIterationTemplate.cs"] = 1,
+        // "Put the rest into your hand" of a reveal: not a draw. The move was
+        // there before #4710; it now stands next to its removal.
+        ["CardData/SpellTemplates/Templates/Bespoke/RevealNPutAnyNumberOntoBattlefieldTemplate.cs"] = 1,
         ["CardData/SpellTemplates/Templates/Bespoke/RevealUntilNonlandToHandTemplate.cs"] = 1,
         ["CardData/SpellTemplates/Templates/Library/LibrarySpellFactory.cs"] = 1,
         ["CardData/SpellTemplates/Templates/Search/SearchSpellFactory.cs"] = 2,

@@ -51,6 +51,20 @@ public static class SacrificeChoice
         }
     }
 
+    /// <summary>
+    /// "A creature" (CR 701.21a) as it is right now: the card types after the
+    /// layers (<see cref="Permanent.IsEffectivelyCreature"/>, CR 613.8), not the
+    /// C# class or the printed types. A land animated by earthbend (CR 701.59a)
+    /// or by its own ability, and Dryad Arbor, are creatures to sacrifice; a
+    /// creature that lost the type is not. The one predicate for every
+    /// "sacrifice a creature" cost and effect (#4363).
+    /// </summary>
+    public static bool IsCreature(Permanent p) => p.IsEffectivelyCreature();
+
+    /// <summary>"A creature or planeswalker" (Archon of Cruelty, Plaguecrafter)
+    /// as it is right now (CR 613.8).</summary>
+    public static bool IsCreatureOrPlaneswalker(Permanent p) => p.IsEffectivelyCreature() || p.IsEffectivePlaneswalker();
+
     /// <summary>The permanents of the kind <paramref name="player"/> could
     /// sacrifice: every one they control (<see cref="Controlled"/>), least
     /// valuable first, so a bot answering a sacrifice prompt built from them

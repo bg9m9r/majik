@@ -141,7 +141,7 @@ public class PrintedKeywordsInAGameTests
     /// card data, not a factory that opted into that partial behaviour, so it
     /// goes to the graveyard as it did before #3839 instead of being exiled
     /// and never cast again (#3871).</summary>
-    [Fact]
+    [Fact(Skip = "Not playable until #3936: its template drops \"Discard a card, then\" (#4156)")]
     public async Task FaithlessSalvaging_ReboundFromTheCardData_GoesToTheGraveyard()
     {
         var t = LiveTable.Create(

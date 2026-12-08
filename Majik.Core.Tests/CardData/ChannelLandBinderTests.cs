@@ -14,6 +14,7 @@ using Majik.Core.StateMachine;
 using Majik.Core.Zones;
 using Moq;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -32,8 +33,9 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class ChannelLandBinderTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly ContinuousEffectsService _effects = new();
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Majik.Core.Effects.ContinuousEffectsService _effects => _game.Services.Effects;
 
     private static CardEntity Entity(string name, string oracle, string typeLine = "Legendary Land")
         => new() { Name = name, TypeLine = typeLine, OracleText = oracle };
@@ -117,12 +119,12 @@ public class ChannelLandBinderTests
             .Costs.OfType<DiscardSelfCost>().Single();
 
         // In hand → payable.
-        _alice.Zones.Hand.AddCard(land);
+        _game.Place(_alice, land, ZoneType.Hand);
         discard.CanPay(_alice).Should().BeTrue();
 
         // On battlefield → not payable (Channel is a hand-zone activation).
         _alice.Zones.Hand.RemoveCard(land);
-        _alice.Zones.Battlefield.AddCard(land);
+        _game.Place(_alice, land);
         discard.CanPay(_alice).Should().BeFalse(
             "Channel abilities activate from the Hand zone only (CR 702.74a)");
     }
@@ -181,11 +183,11 @@ public class ChannelLandBinderTests
         land.Abilities.OfType<ActivatedAbility>().Single()
             .Costs.OfType<DynamicGenericReductionManaCost>().Single();
 
-    private static Creature LegendaryCreature(string name, Player owner)
+    private Creature LegendaryCreature(string name, Player owner)
     {
         var c = new Creature(name, "{G}", 1, 1, supertypes: new[] { CardSupertype.Legendary })
         { Owner = owner, Controller = owner };
-        owner.Zones.Battlefield.AddCard(c);
+        _game.Place(owner, c);
         return c;
     }
 
@@ -242,7 +244,7 @@ public class ChannelLandBinderTests
         var land = BindBoseiju(_alice, _effects);
         var nonLegend = new Creature("Grizzly Bears", "{1}{G}", 2, 2)
         { Owner = _alice, Controller = _alice };
-        _alice.Zones.Battlefield.AddCard(nonLegend);
+        _game.Place(_alice, nonLegend);
         // A legendary NON-creature (e.g. the land itself) must not count either.
 
         var effective = ChannelDynamicCost(land).EffectiveCost(_alice);
@@ -351,8 +353,7 @@ public class ChannelLandBinderTests
             var giant = new Creature("Hill Giant", "3R", 3, 3);
             foreach (var c in new ICard[] { bolt, bear, giant })
             {
-                c.SetOwner(_alice);
-                _alice.Zones.Library.AddCard(c);
+                _game.Place(_alice, c, ZoneType.Library);
             }
 
             // Agent picks the Hill Giant — proves the binder honoured the
@@ -397,8 +398,7 @@ public class ChannelLandBinderTests
             var land = BindTakenuma();
 
             var bear = new Creature("Grizzly Bears", "1G", 2, 2);
-            bear.SetOwner(_alice);
-            _alice.Zones.Library.AddCard(bear);
+            _game.Place(_alice, bear, ZoneType.Library);
 
             var agent = new Mock<IPlayerAgent>();
             agent.Setup(a => a.ChooseLibraryPickAsync(
@@ -434,8 +434,7 @@ public class ChannelLandBinderTests
             var wrath = new Sorcery("Wrath of God", "2WW");
             foreach (var c in new ICard[] { bolt, wrath })
             {
-                c.SetOwner(_alice);
-                _alice.Zones.Library.AddCard(c);
+                _game.Place(_alice, c, ZoneType.Library);
             }
 
             land.Abilities.OfType<ActivatedAbility>().Single().Resolve();
@@ -473,19 +472,18 @@ public class ChannelLandBinderTests
     private Creature Bears(string name, Player owner)
     {
         var c = new Creature(name, "{1}{G}", 2, 2) { Owner = owner, Controller = owner };
-        owner.Zones.Battlefield.AddCard(c);
-        c.SetZone(ZoneType.Battlefield);
+        _game.Place(owner, c);
         return c;
     }
 
     private GameContext Ctx(Player bob)
         => new(_alice, new[] { _alice, bob }, _alice, 1, StepStateType.DeclareBlockers,
-            new Majik.Core.Stack.Stack());
+            _game.Services.Stack);
 
     [Fact]
     public void Eiganjo_Gatherer_OffersOnlyAttackingOrBlockingCreatures()
     {
-        var bob = new Player("Bob", 20);
+        var bob = _game.Bob;
         var ability = BindEiganjo();
         var request = ability.TargetRequests.Single();
 
@@ -495,7 +493,6 @@ public class ChannelLandBinderTests
         var blocker = Bears("Blocker", bob);
         var idle = Bears("Idle", bob);
 
-        using var scope = CombatMembershipRegistryProvider.PushScope();
         CombatMembershipRegistryProvider.Current.RecordAttacker(attacker);
         CombatMembershipRegistryProvider.Current.RecordBlocker(blocker);
 
@@ -509,12 +506,11 @@ public class ChannelLandBinderTests
     [Fact]
     public void Eiganjo_Gatherer_OutsideCombat_OffersNothing()
     {
-        var bob = new Player("Bob", 20);
+        var bob = _game.Bob;
         var ability = BindEiganjo();
         var request = ability.TargetRequests.Single();
         Bears("Idle", bob); // a creature exists, but no combat is happening
 
-        using var scope = CombatMembershipRegistryProvider.PushScope();
 
         request.ResolveCandidates(Ctx(bob)).Should().BeEmpty(
             "with no live combat there is no attacking/blocking creature to target");
@@ -523,11 +519,10 @@ public class ChannelLandBinderTests
     [Fact]
     public void Eiganjo_Resolve_DealsDamageToAttackingCreature()
     {
-        var bob = new Player("Bob", 20);
+        var bob = _game.Bob;
         var ability = BindEiganjo();
         var attacker = Bears("Attacker", bob);
 
-        using var scope = CombatMembershipRegistryProvider.PushScope();
         CombatMembershipRegistryProvider.Current.RecordAttacker(attacker);
 
         ability.SetChosenTargets(new IReadOnlyList<object>[] { new object[] { attacker } });
@@ -542,11 +537,10 @@ public class ChannelLandBinderTests
         // CR 608.2b — the chosen creature was attacking when the ability went on
         // the stack but was removed from combat before resolution; the target is
         // now illegal and takes no damage.
-        var bob = new Player("Bob", 20);
+        var bob = _game.Bob;
         var ability = BindEiganjo();
         var attacker = Bears("Attacker", bob);
 
-        using var scope = CombatMembershipRegistryProvider.PushScope();
         CombatMembershipRegistryProvider.Current.RecordAttacker(attacker);
         ability.SetChosenTargets(new IReadOnlyList<object>[] { new object[] { attacker } });
 
@@ -569,12 +563,11 @@ public class ChannelLandBinderTests
         // blocking creature", so it takes no damage — even though it is still on
         // the battlefield and combat has not ended (a per-creature removal, not
         // a full Clear()).
-        var bob = new Player("Bob", 20);
+        var bob = _game.Bob;
         var ability = BindEiganjo();
         var attacker = Bears("Attacker", bob);
         var stillAttacking = Bears("StillAttacking", bob);
 
-        using var scope = CombatMembershipRegistryProvider.PushScope();
         CombatMembershipRegistryProvider.Current.RecordAttacker(attacker);
         CombatMembershipRegistryProvider.Current.RecordAttacker(stillAttacking);
         ability.SetChosenTargets(new IReadOnlyList<object>[] { new object[] { attacker } });
@@ -598,21 +591,20 @@ public class ChannelLandBinderTests
         // the battlefield (bounced / destroyed) is removed from combat and is no
         // longer a legal "attacking or blocking creature". The candidate gatherer
         // must not offer it even though it was recorded as an attacker.
-        var bob = new Player("Bob", 20);
+        var bob = _game.Bob;
         var ability = BindEiganjo();
         var request = ability.TargetRequests.Single();
 
         var attacker = Bears("Attacker", bob);
         var stillAttacking = Bears("StillAttacking", bob);
 
-        using var scope = CombatMembershipRegistryProvider.PushScope();
         CombatMembershipRegistryProvider.Current.RecordAttacker(attacker);
         CombatMembershipRegistryProvider.Current.RecordAttacker(stillAttacking);
 
         // The first attacker leaves the battlefield (e.g. bounced to hand) — the
-        // Zone setter routes through ResetOnLeaveBattlefield, which removes it
-        // from the ambient combat-membership registry (CR 506.4a).
-        attacker.SetZone(ZoneType.Hand);
+        // move routes through OnBecameNewObject, which removes it
+        // from the game's combat-membership registry (CR 506.4a).
+        _game.Services.Zones.MoveCard(attacker, ZoneType.Battlefield, ZoneType.Hand);
 
         var candidates = request.ResolveCandidates(Ctx(bob));
 
@@ -630,15 +622,14 @@ public class ChannelLandBinderTests
         // resolution while combat continued. It is no longer a legal target and
         // takes no damage; leaving the battlefield also drops it from the live
         // combat-membership registry so it never lingers as a stale member.
-        var bob = new Player("Bob", 20);
+        var bob = _game.Bob;
         var ability = BindEiganjo();
         var attacker = Bears("Attacker", bob);
 
-        using var scope = CombatMembershipRegistryProvider.PushScope();
         CombatMembershipRegistryProvider.Current.RecordAttacker(attacker);
         ability.SetChosenTargets(new IReadOnlyList<object>[] { new object[] { attacker } });
 
-        attacker.SetZone(ZoneType.Hand); // bounced before Eiganjo resolves
+        _game.Services.Zones.MoveCard(attacker, ZoneType.Battlefield, ZoneType.Hand); // bounced before Eiganjo resolves
 
         ability.Resolve();
 

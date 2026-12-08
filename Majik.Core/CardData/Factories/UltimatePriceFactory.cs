@@ -82,7 +82,7 @@ public static class UltimatePriceFactory
                     // Colorless (0 colours) and multicolor (≥2 colours) are NOT legal.
                     CandidateGatherer: ctx => ctx.AllPlayers
                         .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .OfType<Creature>()
+                        .Creatures()
                         .Where(c => CardColors.GetColors(c).Count == 1)
                         .Cast<object>()
                         .ToList()),
@@ -98,7 +98,7 @@ public static class UltimatePriceFactory
                         () =>
                         {
                             // CR 608.2b — resolution-time legality re-check.
-                            if (resolved is not Creature target) return;
+                            if (resolved is not Permanent target || !target.IsEffectivelyCreature()) return;
                             if (target.Zone != ZoneType.Battlefield) return;
                             // CR 105 — monocolored filter: exactly one colour.
                             // Colourless (Count == 0) and multicolour (Count >= 2)

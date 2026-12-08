@@ -87,7 +87,7 @@ public static class PhyrexianArenaFactory
             "Phyrexian Arena: draw a card and lose 1 life",
             rc =>
             {
-                // CR 603.3a (#4225) — "you" is the resolving ability's controller.
+                // CR 603.3a (#4225): "you" is the ability's controller.
                 var you = rc.You(card);
                 // Draw a card: Library → Hand (CR 120). Empty-library guard
                 // mirrors the canonical draw effect — the SBA loop notes the
@@ -104,7 +104,7 @@ public static class PhyrexianArenaFactory
 
                 // "you lose 1 life" is its own clause (CR 120.3), independent
                 // of whether a card was actually drawn — flat 1, always.
-                you.LoseLife(1);
+                Fx.LoseLife(you, 1);
             });
 
         var trigger = new TriggeredAbility(

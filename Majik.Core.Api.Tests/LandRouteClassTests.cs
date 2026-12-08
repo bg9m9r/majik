@@ -8,6 +8,7 @@ using Majik.Core.CardData.Factories;
 using Majik.Core.Cards;
 using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
+using Majik.TestSupport;
 using Xunit;
 using Xunit.Abstractions;
 
@@ -116,6 +117,7 @@ public sealed class LandRouteClassTests(ITestOutputHelper output)
     private static readonly Regex TargetPhrase = new(
         @"\b(?:any target|[Tt]arget [^.,:]*?(?:creature|player|opponent|land|permanent|artifact|enchantment|planeswalker|spell|card)s?(?: (?:you|an opponent) controls?| without flying| with (?:power|toughness|mana value) \d+ or (?:less|greater))?)(?=[ .,]|$)",
         RegexOptions.CultureInvariant);
+    private static readonly Regex TapsAnother = new(@"[Tt]ap (?:an?|another|two|three) untapped[^:]*:", RegexOptions.CultureInvariant);
     private static readonly Regex Cycling = new(@"^(?:\w+ )?\w*cycling\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
     /// <summary>The restricted targets an activated line prints.</summary>
@@ -134,6 +136,11 @@ public sealed class LandRouteClassTests(ITestOutputHelper output)
         var triggered = card.Abilities.OfType<ITriggeredAbility>().Count();
         var missing = new List<string>();
         if (kinds.Contains(LineKind.Mana) && mana == 0) missing.Add("no mana ability");
+        // #4485 — "{T}, Tap an untapped creature you control: Add ..." is its own
+        // mana ability: another mana line on the same land does not stand for it.
+        if (lines.Any(l => KindOf(l) == LineKind.Mana && TapsAnother.IsMatch(l))
+            && !card.Abilities.OfType<ManaAbility>().Any(a => a.ExtraCost?.Other?.StartsWith("Taps", StringComparison.Ordinal) == true))
+            missing.Add("no mana ability with the tap-another-permanent cost");
         var act = kinds.Count(k => k == LineKind.Activated);
         // A cycling keyword is an activated ability from the hand (CR 702.29a).
         var fromKeywords = lines.Count(l => KindOf(l) == LineKind.Keyword && Cycling.IsMatch(AbilityWord.Replace(l, "")));
@@ -220,6 +227,7 @@ public sealed class LandRouteClassTests(ITestOutputHelper output)
     /// supplies. Each is a known gap with its issue; the list only shrinks.</summary>
     private static readonly Dictionary<string, string> BuiltWithoutWhatTheirDefinitionTakes = new(StringComparer.Ordinal)
     {
+        ["Mystic Sanctuary"] = "#4797: its target comes from a caller-injected lookup; refused as not playable",
         ["Kessig Wolf Run"] = "#4100: X is supplied by a caller-injected callback, so it is 0 in a real game",
         ["The Mycosynth Gardens"] = "#4100: X is supplied by a caller-injected callback, so it is 0 in a real game",
         ["Quicksand"] = "#4100: the attacking creatures come from a caller-injected lookup, so it finds none in a real game",
@@ -327,7 +335,6 @@ public sealed class LandRouteClassTests(ITestOutputHelper output)
     {
         ["Gemstone Caverns"] = "#4228: chooses a colour as it is activated",
         ["Nykthos, Shrine to Nyx"] = "#4228: chooses a colour as it is activated",
-        ["Three Tree City"] = "#4228: chooses a colour as it is activated",
     };
 
     /// <summary>#4126 — every implemented land that prints a dynamic mana line
@@ -529,7 +536,8 @@ public sealed class LandRouteClassTests(ITestOutputHelper output)
 
     private static Land Mutant(params IAbility[] abilities)
     {
-        var owner = new Majik.Core.Players.Player("Alice");
+        var game = new TestGame();
+        var owner = game.Alice;
         var land = new Land("Mutant");
         land.SetOwner(owner);
         land.SetController(owner);
@@ -602,15 +610,14 @@ public sealed class LandRouteClassTests(ITestOutputHelper output)
             yes = new Creature("Worker", "", 2, 2, null, new[] { Majik.Core.Cards.Types.CardSubtype.AssemblyWorker });
             yes.SetOwner(t.Bob);
             yes.SetController(t.Bob);
-            t.Bob.Zones.Battlefield.AddCard(yes);
-            yes.SetZone(ZoneType.Battlefield);
+            t.Facade.Place(t.Bob, yes, ZoneType.Battlefield);
         }
         else yes = (Creature)t.In(t.Bob, ZoneType.Battlefield, meets);
         var no = t.In(t.Bob, ZoneType.Battlefield, fails);
         var request = card.Abilities.OfType<ActivatedAbility>().SelectMany(a => a.TargetRequests)
             .Single(r => r.Description.Contains(restriction[7..], StringComparison.OrdinalIgnoreCase));
         var ctx = new Majik.Core.Game.GameContext(t.Alice, [t.Alice, t.Bob], t.Alice, 1,
-            Majik.Core.StateMachine.StepStateType.PreCombatMain, new Majik.Core.Stack.Stack());
+            Majik.Core.StateMachine.StepStateType.PreCombatMain, t.Facade.LiveStack);
         var pool = Majik.Core.Targeting.TargetCollection.ResolveLivePool(request, ctx, synthesizeWhenEmpty: true);
         pool.Should().Contain(yes, $"{yes.Name} meets \"{restriction}\"");
         pool.Should().NotContain(no, $"{no.Name} does not meet \"{restriction}\"");

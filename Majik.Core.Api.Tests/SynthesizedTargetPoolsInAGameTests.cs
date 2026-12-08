@@ -118,8 +118,12 @@ public partial class FactorySpellsInAGameTests
         memnite.Zone.Should().Be(ZoneType.Graveyard, "the 1/1 takes 1 damage");
     }
 
+    // Refused while splice is never offered (#4868); runs as written once it is.
     [Fact]
-    public async Task GoryosVengeance_ReturnsALegendaryCreatureCard_WithHaste_AndExilesItAtTheEndStep()
+    public Task GoryosVengeance_ReturnsALegendaryCreatureCard_WithHaste_AndExilesItAtTheEndStep() =>
+        Majik.TestSupport.RefusedCard.WhileRefusedAsync("Goryo's Vengeance", GoryosVengeance_ReturnsALegendaryCreatureCard_WithHaste_AndExilesItAtTheEndStep_WhenCast);
+
+    private async Task GoryosVengeance_ReturnsALegendaryCreatureCard_WithHaste_AndExilesItAtTheEndStep_WhenCast()
     {
         var alice = new Seat { Hand = ["Goryo's Vengeance"], Graveyard = ["Griselbrand", "Grizzly Bears"], Lands = Lands(CardSubtype.Swamp, 2) };
         var bob = new Seat { Graveyard = ["Thalia, Guardian of Thraben"] };
@@ -163,13 +167,18 @@ public partial class FactorySpellsInAGameTests
         stone.Zone.Should().Be(ZoneType.Graveyard);
     }
 
+    // Refused while splice is never offered (#4868); runs as written once it is.
     [Fact]
-    public async Task GoryosVengeance_DoesNotExileTheCreature_IfItLeftAndCameBack()
+    public Task GoryosVengeance_DoesNotExileTheCreature_IfItLeftAndCameBack() =>
+        Majik.TestSupport.RefusedCard.WhileRefusedAsync("Goryo's Vengeance", GoryosVengeance_DoesNotExileTheCreature_IfItLeftAndCameBack_WhenCast);
+
+    private async Task GoryosVengeance_DoesNotExileTheCreature_IfItLeftAndCameBack_WhenCast()
     {
         var alice = new Seat
         {
             Hand = ["Goryo's Vengeance", "Lightning Bolt", "Unearth"], Graveyard = ["Thalia, Guardian of Thraben"],
             Lands = [CardSubtype.Swamp, CardSubtype.Swamp, CardSubtype.Swamp, CardSubtype.Swamp, CardSubtype.Mountain, CardSubtype.Mountain], // Thalia taxes the Bolt and Unearth
+            AutoPay = true, // each spell taps only what it costs: surplus empties with the step (CR 500.4)
         };
         var t = Build(alice, new Seat());
         var thalia = t.Find(t.Alice, "Thalia, Guardian of Thraben", ZoneType.Graveyard)!;

@@ -121,7 +121,7 @@ public static class KindledHeroismFactory
     {
         // CR 608.2b — the pump/grant applies only while the target is still a
         // creature with a live continuous-effects service; otherwise it no-ops.
-        if (raw is not Creature target) return;
+        if (raw is not Permanent target || !target.IsEffectivelyCreature()) return;
         if (target.ActiveEffects == null) return;
 
         // CR 613.1g Layer 7c — +1/+0.

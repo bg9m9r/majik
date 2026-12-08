@@ -40,7 +40,11 @@ public sealed class ManifestedCreature : Creature
     /// <see cref="TryTurnFaceUp"/> swaps this wrapper out for the
     /// underlying card via <see cref="ZoneService"/> on resolution.
     /// </summary>
-    public ICard UnderlyingCard { get; }
+    public ICard UnderlyingCard { get; private set; }
+
+    // CR 708.2, 708.8 — this permanent is that card, face down: one object,
+    // one ObjectRef, whichever of the two C# objects holds it.
+    private protected override Card Identity => UnderlyingCard as Card ?? this;
 
     /// <summary>
     /// Construct a face-down 2/2 manifested creature wrapping
@@ -72,14 +76,32 @@ public sealed class ManifestedCreature : Creature
 
     /// <summary>Simulation copy constructor. Chains through
     /// <see cref="Creature(Creature)"/> for base + Creature + Permanent runtime
-    /// state, then preserves the <see cref="UnderlyingCard"/> reference (shared
-    /// by reference — card definitions are immutable). The face-down status is
-    /// already carried by <see cref="Permanent.IsFaceDown"/> via the base copy.
+    /// state. The card it represents is a card of the game like any other
+    /// (CR 708.2): the copy represents the COPY's card, set by
+    /// <see cref="RelinkReferences"/> once every card is copied. The face-down
+    /// status is already carried by <see cref="Permanent.IsFaceDown"/> via the
+    /// base copy.
     /// </summary>
     private ManifestedCreature(ManifestedCreature src) : base(src)
     {
-        // preserves: UnderlyingCard (shared reference — immutable definition)
+        // Until relinked. Never left so: GameStateCloner copies the
+        // represented card with the permanent (ZoneService.StandsFor).
         UnderlyingCard = src.UnderlyingCard;
+    }
+
+    /// <summary>
+    /// #4757 / CR 708.2, 708.8 — a simulated copy's face-down permanent
+    /// represents the copy's card: turning it face up, or its leaving the
+    /// battlefield, acts on that card and never on the live game's.
+    /// </summary>
+    internal override void RelinkReferences(
+        Card src,
+        IReadOnlyDictionary<Guid, ICard> cards,
+        IReadOnlyDictionary<Player, Player> players)
+    {
+        base.RelinkReferences(src, cards, players);
+        var represented = ((ManifestedCreature)src).UnderlyingCard;
+        if (cards.TryGetValue(represented.InstanceId, out var copied)) UnderlyingCard = copied;
     }
 
     /// <inheritdoc cref="Card.CloneForSim"/>

@@ -8,6 +8,7 @@ using Majik.Core.Players;
 using Majik.Core.Zones;
 
 using Majik.Core.Primitives;
+using Majik.Core.Services;
 // NOTE: ProtectionAbility is referenced in xmldoc only — the structural
 // ETB effect is a no-op pending a player-scoped protection layer.
 
@@ -131,14 +132,14 @@ public static class TheOneRingFactory
         // "until your next turn" expiry and the player-scoped
         // protection grant remain deferred — see class xmldoc.
         // ----------------------------------------------------------------
-        var etbEffect = new Effect(
+        var etbEffect = Effect.WithContext(
             "The One Ring: grant controller protection from everything (gated on WasCast)",
-            () =>
+            rc =>
             {
                 // CR 113.5 — intervening-if check. Skip when the Ring
                 // arrived on the battlefield via a non-cast path
                 // (Show and Tell, reanimation, blink, etc.).
-                if (!ring.WasCast) return;
+                if (!rc.SourceView(ring).Cast.WasCast) return;
 
                 // Structural-only — no player-scoped protection surface
                 // exists yet. The cast gate is now real; the protection
@@ -166,12 +167,11 @@ public static class TheOneRingFactory
             "The One Ring: lose 1 life per burden counter",
             rc =>
             {
-                // CR 603.3a (#4225) — "you" is the resolving ability's controller.
-                var controller = rc.You(ring);
-                var burdens = ring.Counters.Count(CounterType.Burden);
+                var controller = rc.You(ring); // CR 603.3a (#4225)
+                var burdens = rc.SourceView(ring).Status.Counters.Count(CounterType.Burden);
                 if (burdens > 0)
                 {
-                    controller.LoseLife(burdens);
+                    Fx.LoseLife(controller, burdens);
                 }
             });
 
@@ -196,14 +196,15 @@ public static class TheOneRingFactory
         //   - 2nd tap: 1 → 2 burdens, draw 2
         //   - 3rd tap: 2 → 3 burdens, draw 3 …
         // ----------------------------------------------------------------
-        var tapEffect = new Effect(
+        var tapEffect = Effect.WithContext(
             "The One Ring: add a burden counter, draw N",
-            () =>
+            rc =>
             {
-                ring.Counters.Add(CounterType.Burden);
+                // None goes on a Ring that has left (CR 400.7).
+                if (!rc.SourceHasLeft(ring)) CountersService.Add(ring, CounterType.Burden);
 
                 var controller = ring.Controller ?? owner;
-                var burdens = ring.Counters.Count(CounterType.Burden);
+                var burdens = rc.SourceView(ring).Status.Counters.Count(CounterType.Burden);
                 for (var i = 0; i < burdens; i++)
                 {
                     var top = controller.Zones.Library.GetCards().FirstOrDefault();

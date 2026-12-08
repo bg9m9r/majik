@@ -126,6 +126,8 @@ internal sealed class SimRebinder
         typeof(System.Text.RegularExpressions.Regex),
         typeof(StringComparer),
         typeof(System.Globalization.CultureInfo),
+        // A card's legality per format (CardEntity.Legalities), shared by the pool.
+        typeof(System.Collections.Frozen.FrozenDictionary<string, string>),
     ];
 
     /// <summary>The treatment of <paramref name="t"/> (cached).</summary>
@@ -256,7 +258,7 @@ internal sealed class SimRebinder
             case Kind.Service:
                 return _services?.Map(o) ?? o;
             case Kind.Card:
-                return _cards.TryGetValue(((Card)o).InstanceId, out var cc) ? cc : o;
+                return _cards.TryGetValue(((Card)o).InstanceId, out var cc) ? cc : CopyOfACardInNoZone((Card)o);
             case Kind.Player:
                 return _players.TryGetValue((Player)o, out var cp) ? cp : o;
             case Kind.Zone:
@@ -292,6 +294,51 @@ internal sealed class SimRebinder
         foreach (var carry in SimSideTables.For(t)) carry(o, copy, this);
         return copy;
     }
+
+    // #4757 — the copy's own object for each card of the copied game that is
+    // in no zone, and those objects themselves.
+    private readonly Dictionary<Card, Card> _inNoZone = new(ReferenceEqualityComparer.Instance);
+    private readonly HashSet<Card> _madeHere = new(ReferenceEqualityComparer.Instance);
+
+    /// <summary>
+    /// The copy's own object for a card the copied game still refers to but
+    /// holds in no zone: a face-down permanent that has left the battlefield
+    /// (its last known information is of it, CR 708.9, not of the card it
+    /// represented), a token that has ceased to exist (CR 111.7), a card a
+    /// closure keeps as a pattern. The copy never holds the live object: what
+    /// it does to its own is its own. One per live object, made when first
+    /// reached, relinked and bound like every copied card.
+    /// </summary>
+    internal Card CopyOfACardInNoZone(Card live)
+    {
+        if (_madeHere.Contains(live)) return live;
+        if (_inNoZone.TryGetValue(live, out var made)) return made;
+        live.MaterializeBehaviour();
+        var copy = live.CloneForSim();
+        _inNoZone[live] = copy;
+        _madeHere.Add(copy);
+        copy.RelinkReferences(live, _cards, _players);
+        copy.CarryCastingRestrictionsFrom(live);
+        copy.RebindBehaviour(this);
+        return copy;
+    }
+
+    /// <summary>
+    /// Give <paramref name="made"/>, an object made for the copy by hand (a
+    /// continuous effect's <c>CloneForSim</c>), its own of everything it still
+    /// holds of the copied game: the closures, lists and arrays its maker
+    /// handed over from the live object become copies bound to the copy.
+    /// </summary>
+    internal void RebindInPlace(object made)
+    {
+        _memo[made] = made;
+        // The same per-type plan that binds a copy Rebind makes itself.
+        FixupPlans.GetOrAdd(made.GetType(), BuildFixup)(made, this);
+    }
+
+    /// <summary>The copy's card for <paramref name="live"/>: the copied card
+    /// with its id, or the copy's own object for one in no zone.</summary>
+    internal Card CopyOf(Card live) => (Card)Rebind(live)!;
 
     private static readonly ConcurrentDictionary<Type, Action<object, SimRebinder>> FixupPlans = new();
 

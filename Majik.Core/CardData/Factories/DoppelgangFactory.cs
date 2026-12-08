@@ -223,6 +223,8 @@ public static class DoppelgangFactory
 
         return new TokenFactory.TokenSpec(
             Name: src.Name,
+            DefinedPowerToughness: src.CharacteristicPowerToughness,
+            OwnModifier: src.PowerToughnessModifier,
             Power: src.BasePower,
             Toughness: src.BaseToughness,
             Subtypes: src.Subtypes.ToArray(),

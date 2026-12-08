@@ -18,9 +18,8 @@ namespace Majik.Core.Tests.CardData.Factories;
 /// - NamedCardFactory dispatch.
 /// - Two triggered abilities (ETB exile + LTB return).
 /// - ETB exiles a tapped creature an opponent controls.
-/// - ETB rejects untapped targets at resolution (printed "tapped").
-/// - ETB rejects noncreature targets at resolution (printed "creature").
-/// - ETB rejects controller-side permanents (printed "an opponent controls").
+/// - The ETB's resolution recheck (#4403) rejects untapped targets, noncreature
+///   targets and the controller's own creatures ("tapped creature an opponent controls").
 /// - LTB returns the exiled card to the battlefield under its owner's control.
 /// - LTB no-ops cleanly when nothing was exiled.
 /// </summary>
@@ -48,6 +47,10 @@ public class SealAwayFactoryTests
         _alice.Zones.Battlefield.AddCard(seal);
         return seal;
     }
+
+    private Majik.Core.Game.GameContext Ctx() =>
+        new(_alice, new[] { _alice, _bob }, _alice, 1,
+            Majik.Core.StateMachine.StepStateType.PreCombatMain, new Majik.Core.Stack.Stack());
 
     private static TriggeredAbility EtbOf(Enchantment seal) =>
         seal.Abilities.OfType<TriggeredAbility>().Single(t => t.TargetRequests.Count == 1);
@@ -79,6 +82,7 @@ public class SealAwayFactoryTests
 
         var etb = EtbOf(seal);
         etb.SetChosenTargets(new IReadOnlyList<object>[] { new object[] { goyf } });
+        etb.EveryChosenTargetIsIllegal(Ctx()).Should().BeFalse("a tapped opponent creature meets every rider");
         foreach (var e in etb.Effects) e.Execute();
 
         goyf.Zone.Should().Be(ZoneType.Exile,
@@ -101,10 +105,10 @@ public class SealAwayFactoryTests
 
         var etb = EtbOf(seal);
         etb.SetChosenTargets(new IReadOnlyList<object>[] { new object[] { untapped } });
-        foreach (var e in etb.Effects) e.Execute();
 
-        untapped.Zone.Should().Be(ZoneType.Battlefield,
-            "untapped creatures are skipped by the printed 'tapped' filter (CR 608.2b)");
+        // #4403 — the trigger's resolution recheck judges the printed riders.
+        etb.EveryChosenTargetIsIllegal(Ctx()).Should().BeTrue(
+            "an untapped creature fails the printed 'tapped' rider (CR 608.2b)");
     }
 
     [Fact]
@@ -122,10 +126,9 @@ public class SealAwayFactoryTests
 
         var etb = EtbOf(seal);
         etb.SetChosenTargets(new IReadOnlyList<object>[] { new object[] { land } });
-        foreach (var e in etb.Effects) e.Execute();
 
-        land.Zone.Should().Be(ZoneType.Battlefield,
-            "noncreatures are skipped by the printed 'creature' filter (CR 608.2b)");
+        etb.EveryChosenTargetIsIllegal(Ctx()).Should().BeTrue(
+            "a noncreature fails the printed 'creature' rider (CR 608.2b)");
     }
 
     [Fact]
@@ -144,10 +147,9 @@ public class SealAwayFactoryTests
 
         var etb = EtbOf(seal);
         etb.SetChosenTargets(new IReadOnlyList<object>[] { new object[] { aliceCreature } });
-        foreach (var e in etb.Effects) e.Execute();
 
-        aliceCreature.Zone.Should().Be(ZoneType.Battlefield,
-            "ETB ignores controller-side permanents (oracle: 'an opponent controls')");
+        etb.EveryChosenTargetIsIllegal(Ctx()).Should().BeTrue(
+            "the controller's own creature fails 'an opponent controls' (CR 608.2b)");
     }
 
     [Fact]

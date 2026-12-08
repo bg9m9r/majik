@@ -142,7 +142,6 @@ public static class AncientStirringsFactory
                     foreach (var c in toBottom)
                     {
                         lib.AddCard(c);
-                        c.SetZone(ZoneType.Library);
                     }
                 }),
         };

@@ -1,3 +1,4 @@
+using Majik.Core.CardData;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
@@ -78,6 +79,7 @@ internal static class ResolverNullInertEffectAudit
             .Select(p => p.Identifier.ValueText)
             .Where(n => !string.IsNullOrEmpty(n))
             .ToHashSet(StringComparer.Ordinal);
+        resolverParams.ExceptWith(ParamsDefaultedToLiveCombat(root));
 
         if (resolverParams.Count == 0)
             return Array.Empty<Violation>();
@@ -133,6 +135,17 @@ internal static class ResolverNullInertEffectAudit
         }
         return false;
     }
+
+    /// <summary>#4218 — a resolver replaced when absent by a read of the game's
+    /// current combat (<c>source ??= LiveCombat.AttackingCreatures</c>) is never
+    /// null on the routed build, so its effect body is live.</summary>
+    private static IEnumerable<string> ParamsDefaultedToLiveCombat(SyntaxNode root) =>
+        root.DescendantNodes()
+            .OfType<AssignmentExpressionSyntax>()
+            .Where(a => a.IsKind(SyntaxKind.CoalesceAssignmentExpression)
+                && a.Right is MemberAccessExpressionSyntax live
+                && live.Expression.ToString().Split('.')[^1] == "LiveCombat")
+            .Select(a => a.Left.ToString());
 
     /// <summary>(a) — Func&lt;Collection&lt;Player | …Permanent…&gt;&gt;.</summary>
     private static bool IsResolverFuncType(TypeSyntax type)

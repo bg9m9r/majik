@@ -155,7 +155,6 @@ public static class GlimpseOfTomorrowFactory
         {
             caster.Zones.Battlefield.RemoveCard(perm);
             caster.Zones.Library.AddCard(perm);
-            perm.SetZone(ZoneType.Library);
         }
 
         // CR 701.20a — "shuffle ... into your library" includes the
@@ -196,7 +195,6 @@ public static class GlimpseOfTomorrowFactory
         foreach (var c in nonHits)
         {
             caster.Zones.Library.AddCard(c);
-            c.SetZone(ZoneType.Library);
         }
 
         // Step 4 — "then shuffle" (CR 701.20a).

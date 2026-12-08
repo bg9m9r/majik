@@ -74,8 +74,8 @@ public sealed class UntapUpToTwoAndPumpTemplate : ISpellTemplate
                     foreach (var raw in chosen)
                     {
                         var resolved = resolver(raw);
-                        if (resolved is not Creature c) continue;
-                        if (c.IsTapped) c.Untap();
+                        if (resolved is not Permanent c || !c.IsEffectivelyCreature()) continue;
+                        Majik.Core.Primitives.Fx.Untap(c);
                         if ((p != 0 || t != 0) && c.ActiveEffects is not null)
                         {
                             c.ActiveEffects.Register(new PumpUntilEndOfTurnEffect(c, p, t));

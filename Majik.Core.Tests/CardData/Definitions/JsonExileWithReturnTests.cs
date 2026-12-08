@@ -12,6 +12,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.StateMachine;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.Definitions;
 
@@ -36,23 +37,15 @@ namespace Majik.Core.Tests.CardData.Definitions;
 /// the delayed return, then drives the cast + the end-step trigger the same
 /// way the hand-rolled OtherworldlyJourney tests do.
 /// </summary>
-public class JsonExileWithReturnTests : IDisposable
+public class JsonExileWithReturnTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
-    private readonly EventBus _bus = new();
-    private readonly Majik.Core.Stack.Stack _stack;
-    private readonly TriggerManager _triggers;
-
-    public JsonExileWithReturnTests()
-    {
-        _stack = new Majik.Core.Stack.Stack(_bus);
-        _triggers = new TriggerManager(_stack, _bus);
-        TriggerManagerRegistry.Set(_triggers);
-    }
-
-    public void Dispose() => TriggerManagerRegistry.Clear();
+    private IEventBus _bus => _game.Services.EventBus;
+    private Majik.Core.Stack.Stack _stack => _game.Services.Stack;
+    private TriggerManager _triggers => _game.Services.Triggers;
 
     // Eerie Interlude shape: "exile any number of target creatures you control;
     // return them at the beginning of the next end step."
@@ -73,20 +66,14 @@ public class JsonExileWithReturnTests : IDisposable
     private Creature NewControlledCreature(Player owner, string name, string cost)
     {
         var bear = new Creature(name, cost, 2, 2);
-        bear.SetOwner(owner);
-        bear.SetController(owner);
-        owner.Zones.Battlefield.AddCard(bear);
-        bear.SetZone(ZoneType.Battlefield);
+        _game.Place(owner, bear);
         return bear;
     }
 
     private Planeswalker NewControlledPlaneswalker(Player owner, string name, string cost, int loyalty)
     {
         var pw = new Planeswalker(name, cost, loyalty);
-        pw.SetOwner(owner);
-        pw.SetController(owner);
-        owner.Zones.Battlefield.AddCard(pw);
-        pw.SetZone(ZoneType.Battlefield);
+        _game.Place(owner, pw);
         return pw;
     }
 
@@ -245,9 +232,7 @@ public class JsonExileWithReturnTests : IDisposable
         bear.Zone.Should().Be(ZoneType.Exile);
 
         // Something else pulls the card out of exile before the end step.
-        _alice.Zones.Exile.RemoveCard(bear);
-        _alice.Zones.Graveyard.AddCard(bear);
-        bear.SetZone(ZoneType.Graveyard);
+        _game.Services.Zones.MoveCard(bear, ZoneType.Exile, ZoneType.Graveyard);
 
         FireEndStepReturn();
         bear.Zone.Should().Be(ZoneType.Graveyard,
@@ -293,7 +278,7 @@ public class JsonExileWithReturnTests : IDisposable
 
         // CR 122.1b — a planeswalker returns with an additional loyalty counter
         // on TOP of its starting loyalty (it re-enters fresh at 4, then +1 = 5).
-        pw.Counters.Count(CounterType.Loyalty).Should().Be(1,
+        pw.Counters.Count(CounterType.Loyalty).Should().Be(5,
             "the rider adds ONE loyalty counter; it is NOT a +1/+1 counter");
         pw.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(0,
             "a planeswalker gets loyalty, never a +1/+1 counter");

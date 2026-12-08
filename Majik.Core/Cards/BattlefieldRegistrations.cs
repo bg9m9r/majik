@@ -26,11 +26,25 @@ internal sealed class BattlefieldRegistrations
 
     internal int Count => _entries.Count;
 
-    internal void Add(Func<Action> register, bool onBattlefield)
+    internal void Add(Func<Action> register, bool onBattlefield, bool restrictsCasting = false)
     {
-        var entry = new Entry(register);
+        var entry = new Entry(register, restrictsCasting);
         _entries.Add(entry);
         if (onBattlefield) entry.Activate();
+    }
+
+    /// <summary>
+    /// #4441 — the registrations a simulated copy of the card keeps: its casting
+    /// restrictions (CR 601.3), made or not as they are on this card; null when
+    /// it has none. The caller rebinds them to the copy
+    /// (<see cref="Card.CarryCastingRestrictionsFrom"/>).
+    /// </summary>
+    internal BattlefieldRegistrations? CastingRestrictionsOnly()
+    {
+        BattlefieldRegistrations? carried = null;
+        foreach (var e in _entries)
+            if (e.RestrictsCasting) (carried ??= new BattlefieldRegistrations())._entries.Add(e);
+        return carried;
     }
 
     internal void OnZoneChanged(ZoneType from, ZoneType to)
@@ -50,9 +64,11 @@ internal sealed class BattlefieldRegistrations
         }
     }
 
-    private sealed class Entry(Func<Action> register)
+    private sealed class Entry(Func<Action> register, bool restrictsCasting)
     {
         private Action? _undo;
+
+        public bool RestrictsCasting { get; } = restrictsCasting;
 
         public bool IsActive => _undo is not null;
 

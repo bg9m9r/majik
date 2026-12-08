@@ -1,0 +1,5 @@
+card	line	proved by	text
+Daze	hash	2721099a90ae6ffe	
+Daze	0	-	{1}{U} Instant
+Daze	1	PoolWideningCardsInAGameTests.Daze_ReturnsAnIsland_ToCounterUnlessItsControllerPaysOne	You may return an Island you control to its owner's hand rather than pay this spell's mana cost.
+Daze	2	PoolWideningCardsInAGameTests.Daze_ReturnsAnIsland_ToCounterUnlessItsControllerPaysOne	Counter target spell unless its controller pays {1}.

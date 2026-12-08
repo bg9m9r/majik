@@ -1,3 +1,4 @@
+using Majik.Core.Primitives;
 using System.Text.RegularExpressions;
 using Majik.Core.Abilities;
 using Majik.Core.CardData.SpellTemplates;
@@ -6,6 +7,7 @@ using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.SpellTemplates.Templates.Bespoke;
 
@@ -46,7 +48,7 @@ public sealed class ThoughtseizePatternTemplate : ISpellTemplate
         int lifeLoss,
         Majik.Core.Events.IEventBus? eventBus) => new(
         Modes: Array.Empty<string>(), HasVariableX: false,
-        TargetRequests: new[] { new TargetRequest("target player", 1, 1, Array.Empty<object>()) },
+        TargetRequests: new[] { TargetRequest.For(TargetSpec.Player()) },
         EffectFactory: p =>
         {
             var target = resolver(p.Targets[0][0]);
@@ -62,7 +64,7 @@ public sealed class ThoughtseizePatternTemplate : ISpellTemplate
                 var pick = await HandChoice.ChooseAsync(ctx, tp,
                     c => !c.HasType(Majik.Core.Cards.Types.CardType.Land)).ConfigureAwait(false);
                 if (pick != null) Majik.Core.Primitives.Fx.DiscardCard(tp, pick, wasCost: false, eventBus);
-                caster.LoseLife(lifeLoss);
+                Fx.LoseLife(caster, lifeLoss);
             }) };
         });
 }

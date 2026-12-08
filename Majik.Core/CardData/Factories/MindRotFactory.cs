@@ -96,7 +96,7 @@ public static class MindRotFactory
                 var raw = resolver(chosen.Targets[0][0]);
                 return new IEffect[]
                 {
-                    new Effect("Mind Rot: target player discards two cards", () =>
+                    new Effect("Mind Rot: target player discards two cards", async _ =>
                     {
                         // CR 608.2b — illegal-target check.
                         if (raw is not Player victim) return;
@@ -114,9 +114,9 @@ public static class MindRotFactory
                             ICard? pick;
                             if (targetAgent != null)
                             {
-                                pick = targetAgent
+                                pick = await targetAgent
                                     .ChooseFromHandAsync(victim, hand, BotIntent.Discard)
-                                    .GetAwaiter().GetResult();
+                                    .ConfigureAwait(false);
                                 if (pick == null || pick.Zone != ZoneType.Hand)
                                     pick = hand[0];
                             }

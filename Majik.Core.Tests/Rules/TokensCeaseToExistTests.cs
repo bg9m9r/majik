@@ -9,6 +9,7 @@ using Majik.Core.Rules;
 using Majik.Core.Services;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Rules;
 
@@ -29,14 +30,9 @@ namespace Majik.Core.Tests.Rules;
 /// </summary>
 public class TokensCeaseToExistTests
 {
-    private readonly EventBus _bus = new();
-    private readonly ZoneService _zoneService;
-    private readonly Player _alice = new("Alice", 20);
-
-    public TokensCeaseToExistTests()
-    {
-        _zoneService = new ZoneService(_bus);
-    }
+    private readonly TestGame _game = new();
+    private ZoneService _zoneService => _game.Services.Zones;
+    private Player _alice => _game.Alice;
 
     /// <summary>Materializes the live "battlefield-only" card list the priority
     /// loop / combat code passes — see TurnDriver / GameDriver / CombatFlow.</summary>
@@ -49,14 +45,14 @@ public class TokensCeaseToExistTests
         token.MarkAsToken();
         // Put it on the battlefield zone LIST (AddCard also stamps .Zone) so the
         // SBA check's zone.ContainsCard(token) membership query is meaningful.
-        _alice.Zones.Battlefield.AddCard(token);
+        _game.Place(_alice, token);
         return token;
     }
 
     [Fact]
     public void DeadToken_CeasesToExist_AfterSba_DrivenByBattlefieldOnlyCardList()
     {
-        var sba = new StateBasedActions(_bus, _zoneService);
+        var sba = _game.Services.StateBasedActions;
         var token = MakeTokenOnBattlefield();
 
         // Token dies through the normal zone-move path (event fires here).
@@ -74,7 +70,7 @@ public class TokensCeaseToExistTests
     [Fact]
     public void TokenInExile_CeasesToExist_AfterSba()
     {
-        var sba = new StateBasedActions(_bus, _zoneService);
+        var sba = _game.Services.StateBasedActions;
         var token = MakeTokenOnBattlefield();
         _zoneService.MoveCardTo(token, ZoneType.Exile);
 
@@ -86,7 +82,7 @@ public class TokensCeaseToExistTests
     [Fact]
     public void TokenInHand_CeasesToExist_AfterSba()
     {
-        var sba = new StateBasedActions(_bus, _zoneService);
+        var sba = _game.Services.StateBasedActions;
         var token = MakeTokenOnBattlefield();
         _zoneService.MoveCardTo(token, ZoneType.Hand);
 
@@ -98,7 +94,7 @@ public class TokensCeaseToExistTests
     [Fact]
     public void TokenInLibrary_CeasesToExist_AfterSba()
     {
-        var sba = new StateBasedActions(_bus, _zoneService);
+        var sba = _game.Services.StateBasedActions;
         var token = MakeTokenOnBattlefield();
         _zoneService.MoveCardTo(token, ZoneType.Library);
 
@@ -110,7 +106,7 @@ public class TokensCeaseToExistTests
     [Fact]
     public void TokenOnBattlefield_IsUnaffected()
     {
-        var sba = new StateBasedActions(_bus, _zoneService);
+        var sba = _game.Services.StateBasedActions;
         var token = MakeTokenOnBattlefield();
 
         sba.CheckStateBasedActions(new[] { _alice }, BattlefieldCards(_alice));
@@ -122,9 +118,9 @@ public class TokensCeaseToExistTests
     [Fact]
     public void NonTokenInGraveyard_IsUnaffected()
     {
-        var sba = new StateBasedActions(_bus, _zoneService);
+        var sba = _game.Services.StateBasedActions;
         var real = new Creature("Grizzly Bears", "1G", 2, 2) { Owner = _alice, Controller = _alice };
-        _alice.Zones.Battlefield.AddCard(real);
+        _game.Place(_alice, real);
         _zoneService.MoveCardTo(real, ZoneType.Graveyard);
 
         sba.CheckStateBasedActions(new[] { _alice }, BattlefieldCards(_alice));
@@ -136,9 +132,8 @@ public class TokensCeaseToExistTests
     [Fact]
     public void DiesTrigger_FromToken_StillFires_BeforeTokenCeasesToExist()
     {
-        var stack = new Majik.Core.Stack.Stack(_bus);
-        var triggers = new TriggerManager(stack, _bus);
-        var sba = new StateBasedActions(_bus, _zoneService, triggerManager: triggers);
+        var triggers = _game.Services.Triggers;
+        var sba = _game.Services.StateBasedActions;
 
         var token = MakeTokenOnBattlefield();
 
@@ -155,7 +150,7 @@ public class TokensCeaseToExistTests
         // dying card's reference at queue time to prove the watcher saw the token.
         ICard? observedDeadCard = null;
         var observer = new Creature("Blood Artist", "1B", 0, 1) { Owner = _alice, Controller = _alice };
-        _alice.Zones.Battlefield.AddCard(observer);
+        _game.Place(_alice, observer);
         var watcher = new TriggeredAbility(
             source: observer,
             controller: _alice,

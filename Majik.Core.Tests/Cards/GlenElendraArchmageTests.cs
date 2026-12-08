@@ -10,6 +10,7 @@ using Majik.Core.Spells;
 using Majik.Core.Zones;
 using Xunit;
 using Creature = Majik.Core.Cards.Creature;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Cards;
 
@@ -23,8 +24,9 @@ namespace Majik.Core.Tests.Cards;
 /// </summary>
 public class GlenElendraArchmageTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     [Fact]
     public void Shape_Is2_2_FaerieWizard_WithFlying()
@@ -56,12 +58,11 @@ public class GlenElendraArchmageTests
     [Fact]
     public void Activated_CountersNoncreatureSpell_RemovesFromStackToGraveyard()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
 
         var archmage = GlenElendraArchmageFactory.Create(_alice, stack);
-        _alice.Zones.Battlefield.AddCard(archmage);
-        archmage.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, archmage);
 
         // A noncreature spell on the stack (a sorcery card).
         var sorceryCard = new Majik.Core.Cards.Sorcery("Big Spell", "{2}{U}");
@@ -69,7 +70,7 @@ public class GlenElendraArchmageTests
         sorceryCard.SetController(_bob);
         var spell = new Majik.Core.Spells.Spell(sorceryCard, _bob);
         stack.Push(spell);
-        sorceryCard.SetZone(ZoneType.Stack);
+        _game.Place(_bob, sorceryCard, ZoneType.Stack);
 
         // Wire the chosen target then execute the activated ability's effect
         // (skipping cost-payment so we directly verify the resolve body).
@@ -88,12 +89,11 @@ public class GlenElendraArchmageTests
     [Fact]
     public void Activated_CreatureSpellTarget_NoOpAtResolve()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
 
         var archmage = GlenElendraArchmageFactory.Create(_alice, stack);
-        _alice.Zones.Battlefield.AddCard(archmage);
-        archmage.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, archmage);
 
         // A creature spell on the stack.
         var creatureCard = new Creature("Big Creature", "{2}{U}", 3, 3);
@@ -101,7 +101,7 @@ public class GlenElendraArchmageTests
         creatureCard.SetController(_bob);
         var spell = new Majik.Core.Spells.Spell(creatureCard, _bob);
         stack.Push(spell);
-        creatureCard.SetZone(ZoneType.Stack);
+        _game.Place(_bob, creatureCard, ZoneType.Stack);
 
         var activated = archmage.Abilities.OfType<ActivatedAbility>().Single();
         activated.SetChosenTargets(new[] { new[] { (object)spell } });
@@ -119,14 +119,13 @@ public class GlenElendraArchmageTests
     [Fact]
     public void Persist_DiesWithNoCounter_ReturnsWithMinusOneOneCounter()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
-        var zones = new ZoneService(bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
+        var zones = _game.Services.Zones;
 
         var archmage = GlenElendraArchmageFactory.Create(_alice);
-        _alice.Zones.Battlefield.AddCard(archmage);
-        archmage.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, archmage);
         triggers.BindCard(archmage);
 
         zones.MoveCardTo(archmage, ZoneType.Graveyard);

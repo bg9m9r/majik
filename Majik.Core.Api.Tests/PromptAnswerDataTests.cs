@@ -30,9 +30,7 @@ public class PromptAnswerDataTests
     public PromptAnswerDataTests()
     {
         _sub = _facade.SubscribePrompts(_prompts.Add);
-        _agent = (RemoteAgent)typeof(GameFacade)
-            .GetField("_aliceAgent", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
-            .GetValue(_facade)!;
+        _agent = _facade.AliceAgent();
     }
 
     private Player Alice => _facade.Alice;
@@ -41,9 +39,7 @@ public class PromptAnswerDataTests
     {
         card.SetOwner(Alice);
         card.SetController(Alice);
-        if (zone == ZoneType.Hand) Alice.Zones.Hand.AddCard(card);
-        else Alice.Zones.Battlefield.AddCard(card);
-        card.SetZone(zone);
+        _facade.Place(Alice, card, zone);
         return card;
     }
 

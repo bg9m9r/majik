@@ -170,7 +170,6 @@ public static class GoblinRingleaderFactory
                         // Non-Goblin → bottom of library. AddCard appends =
                         // bottom in the index-0-is-top contract.
                         library.AddCard(seen);
-                        seen.SetZone(ZoneType.Library);
                     }
                 }
             });

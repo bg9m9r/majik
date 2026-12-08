@@ -83,7 +83,7 @@ public static class TerminateFactory
                         $"{CardName}: destroy target creature",
                         () =>
                         {
-                            if (raw is not Creature target) return;
+                            if (raw is not Permanent target || !target.IsEffectivelyCreature()) return;
 
                             // CR 608.2b — resolution-time legality check.
                             // Target must still be a creature on the battlefield.

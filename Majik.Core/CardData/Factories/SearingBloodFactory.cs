@@ -119,7 +119,7 @@ public static class SearingBloodFactory
     private static void Resolve(object raw, TriggerManager? triggers)
     {
         // CR 608.2b — illegal target / non-Creature resolver → no-op.
-        if (raw is not Creature target) return;
+        if (raw is not Permanent target || !target.IsEffectivelyCreature()) return;
         if (target.Zone != ZoneType.Battlefield) return;
 
         // 1. CR 119 — 2 damage to the target creature.
@@ -152,7 +152,7 @@ public static class SearingBloodFactory
             source: target,
             controller: controllerAtResolution,
             condition: new EventTriggerCondition<CardMovedEvent>(
-                (e, _) => ReferenceEquals(e.Card, target)
+                (e, _) => ReferenceEquals(e.DepartedCard, target)
                           && e.FromZone == ZoneType.Battlefield
                           && e.ToZone == ZoneType.Graveyard
                           && e.Timestamp > resolvedAt),

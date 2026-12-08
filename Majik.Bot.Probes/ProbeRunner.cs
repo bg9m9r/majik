@@ -168,13 +168,13 @@ public static class ProbeRunner
 
         if (aIsAlice)
         {
-            facade.ReplaceAliceAgent(new BotPlayerAgent(facade.Alice, aCfg));
-            facade.ReplaceBobAgent(  new BotPlayerAgent(facade.Bob,   bCfg));
+            facade.ReplaceAgent(facade.Seats[0].Id, new BotPlayerAgent(facade.Seats[0], aCfg));
+            facade.ReplaceAgent(facade.Seats[1].Id, new BotPlayerAgent(facade.Seats[1], bCfg));
         }
         else
         {
-            facade.ReplaceAliceAgent(new BotPlayerAgent(facade.Alice, bCfg));
-            facade.ReplaceBobAgent(  new BotPlayerAgent(facade.Bob,   aCfg));
+            facade.ReplaceAgent(facade.Seats[0].Id, new BotPlayerAgent(facade.Seats[0], bCfg));
+            facade.ReplaceAgent(facade.Seats[1].Id, new BotPlayerAgent(facade.Seats[1], aCfg));
         }
 
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
@@ -193,8 +193,8 @@ public static class ProbeRunner
                 return ProbeOutcome.Draw;
 
             bool aWon = aIsAlice
-                ? ReferenceEquals(result.Winner, facade.Alice)
-                : ReferenceEquals(result.Winner, facade.Bob);
+                ? ReferenceEquals(result.Winner, facade.Seats[0])
+                : ReferenceEquals(result.Winner, facade.Seats[1]);
 
             return aWon ? ProbeOutcome.SeatA : ProbeOutcome.SeatB;
         }

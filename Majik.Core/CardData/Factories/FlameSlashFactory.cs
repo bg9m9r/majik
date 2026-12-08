@@ -77,7 +77,7 @@ public static class FlameSlashFactory
                     Fx.Inline("Flame Slash: 4 damage to target creature", () =>
                     {
                         // CR 608.2b — only creatures are legal targets.
-                        if (target is not Creature creature) return;
+                        if (target is not Permanent creature || !creature.IsEffectivelyCreature()) return;
                         Fx.DealDamageAny(creature, Damage);
                     }),
                 };

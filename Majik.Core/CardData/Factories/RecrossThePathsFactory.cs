@@ -37,14 +37,10 @@ namespace Majik.Core.CardData.Factories;
 ///   "In any order" is resolved deterministically as reveal order (a lossy v1
 ///   simplification shared with the rest of the reveal-onto-battlefield
 ///   family).
-/// - <b>Clause 2 — Clash with an opponent (CR 701.32 / 601.2c):</b> routes
-///   through the <see cref="ClashAction.ClashAsync"/> engine primitive — the
-///   caster and one CHOSEN opponent each reveal the top of their library,
-///   choose top-or-bottom, and the greater mana value wins (CR 701.32a). The
-///   opponent is picked via the caster's
-///   <see cref="Players.Agents.IPlayerAgent.ChoosePlayerAsync"/> over the live
-///   <see cref="ContextOpponents"/> enumeration (CR 102.1 / 800.4a): forced in
-///   the two-player engine target, a real choice in a 3+ player match.
+/// - <b>Clause 2 — Clash with an opponent (CR 701.30):</b>
+///   <see cref="ClashAction.ClashWithAnOpponentAsync"/> — the caster chooses the
+///   opponent, both reveal the top of their library, choose top-or-bottom, and
+///   the greater mana value wins.
 /// - <b>"If you win, return Recross to its owner's hand" (CR 608.3 override):</b>
 ///   when the caster wins the clash, the resolve body stamps
 ///   <see cref="Card.MarkReturnToHandOnResolution"/> on the spell card so
@@ -115,28 +111,12 @@ public static class RecrossThePathsFactory
                 {
                     // CLAUSE 1 — reveal until a land, put it onto the
                     // battlefield, the rest on the bottom of the library.
-                    RevealUntilLandToBattlefield(caster);
+                    await RevealUntilLandToBattlefieldAsync(caster, ctx).ConfigureAwait(false);
 
-                    // CLAUSE 2 — Clash with an opponent (CR 701.32 / 601.2c).
-                    // The caster CHOOSES which opponent to clash with — routed
-                    // through the agent's ChoosePlayerAsync over the live
-                    // ContextOpponents enumeration (CR 102.1 / 800.4a). In the
-                    // two-player matches the engine ships there is exactly one
-                    // opponent, so the pick is forced; in a 3+ player game the
-                    // agent picks a specific opponent instead of the first.
-                    var casterAgent = ctx.AgentFor(caster);
-                    var opponent = await ChooseClashOpponentAsync(caster, casterAgent, ctx).ConfigureAwait(false);
-                    if (opponent is null) return; // No opponent — no clash.
-
-                    var opponentAgent = Majik.Core.Players.Agents.AgentRegistry.Get(opponent);
-
-                    var result = await ClashAction.ClashAsync(
-                        initiator: caster,
-                        other: opponent,
-                        initiatorAgent: casterAgent,
-                        otherAgent: opponentAgent,
-                        game: ctx.Game,
-                        ct: ctx.Ct).ConfigureAwait(false);
+                    // CLAUSE 2 — clash with an opponent the caster chooses.
+                    var result = await ClashAction.ClashWithAnOpponentAsync(
+                        caster, ctx, $"{CardName}: choose an opponent to clash with").ConfigureAwait(false);
+                    if (result is null) return; // No opponent: no clash.
 
                     // "If you win, return Recross the Paths to its owner's hand."
                     // CR 608.3 override via the resolution sentinel; the move is
@@ -157,7 +137,7 @@ public static class RecrossThePathsFactory
     /// reading of "in any order"). If the library is exhausted without a land,
     /// every revealed card is on the bottom and nothing enters.
     /// </summary>
-    private static void RevealUntilLandToBattlefield(Player caster)
+    private static async ValueTask RevealUntilLandToBattlefieldAsync(Player caster, ResolutionContext ctx)
     {
         var library = caster.Zones.Library;
         var bottomed = new List<ICard>();
@@ -182,7 +162,11 @@ public static class RecrossThePathsFactory
             var zones = ZoneServiceRegistry.Get(caster);
             if (zones != null)
             {
-                zones.MoveCard(land, ZoneType.Library, ZoneType.Battlefield, caster);
+                // #4710 — the awaited move: a choice made as it enters (CR 614.1c "you
+                // may pay life / reveal a card, or it enters tapped", CR 614.12 "as this
+                // enters, choose") is asked.
+                await zones.MoveCardAsync(land, ZoneType.Library, ZoneType.Battlefield, ctx, caster)
+                    .ConfigureAwait(false);
             }
             else
             {
@@ -201,28 +185,5 @@ public static class RecrossThePathsFactory
             library.RemoveCard(c);
             library.AddCard(c);
         }
-    }
-
-    /// <summary>
-    /// CR 601.2c / CR 701.32 — choose the opponent for "clash with an
-    /// opponent". The caster's agent picks one opponent from the live
-    /// <see cref="ContextOpponents"/> enumeration (CR 102.1 / 800.4a — every
-    /// in-game opponent of the caster, read off the resolution context). In the
-    /// two-player engine target there is exactly one opponent, so the pick is
-    /// forced; the surface lets a 3+ player match pick a specific opponent
-    /// instead of the historical first-opponent shortcut. Returns
-    /// <see langword="null"/> only when no opponent exists (no game context, or
-    /// every opponent has left the game) — then the clash clause no-ops.
-    /// </summary>
-    private static async Task<Player?> ChooseClashOpponentAsync(
-        Player caster, Players.Agents.IPlayerAgent? agent, ResolutionContext ctx)
-    {
-        if (ctx.Game is null) return null;
-        var opponents = ContextOpponents.Of(ctx, caster).ToList();
-        if (opponents.Count == 0) return null;
-        if (agent is null) return opponents[0];
-        return await agent.ChoosePlayerAsync(
-            ctx.Game, opponents, $"{CardName}: choose an opponent to clash with",
-            Cards.BotIntent.None, ctx.Ct).ConfigureAwait(false);
     }
 }

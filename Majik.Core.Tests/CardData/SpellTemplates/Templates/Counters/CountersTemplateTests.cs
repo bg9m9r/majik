@@ -5,14 +5,16 @@ using Majik.Core.CardData.SpellTemplates.Templates.Counters;
 using Majik.Core.Effects;
 using Majik.Core.Players;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.SpellTemplates.Templates.Counters;
 
 public class CountersTemplateTests
 {
-    private static SpellBindContext Ctx(string text, ContinuousEffectsService? effects = null) =>
+    private readonly TestGame _game = new();
+    private SpellBindContext Ctx(string text, ContinuousEffectsService? effects = null) =>
         new(new CardEntity { Name = "X", OracleText = text },
-            new Player("A", 20), _ => _, effects, null);
+            _game.Alice, _ => _, effects, null);
 
     [Fact]
     public void PutPlusCounterTemplate_MatchesPutPlusOnePlusOneCounter()
@@ -58,7 +60,7 @@ public class CountersTemplateTests
     public void CreaturesYouControlPumpTemplate_ReturnsNonNull_WhenEffectsProvided()
     {
         new CreaturesYouControlPumpTemplate()
-            .TryBind(Ctx("Creatures you control get +1/+1 until end of turn.", new ContinuousEffectsService()))
+            .TryBind(Ctx("Creatures you control get +1/+1 until end of turn.", _game.Services.Effects))
             .Should().NotBeNull();
     }
 
@@ -74,7 +76,7 @@ public class CountersTemplateTests
     public void CreaturesYouControlGainKeywordTemplate_ReturnsNonNull_WhenEffectsProvided()
     {
         new CreaturesYouControlGainKeywordTemplate()
-            .TryBind(Ctx("Creatures you control gain trample until end of turn.", new ContinuousEffectsService()))
+            .TryBind(Ctx("Creatures you control gain trample until end of turn.", _game.Services.Effects))
             .Should().NotBeNull();
     }
 

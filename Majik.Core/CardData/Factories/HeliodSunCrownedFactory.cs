@@ -7,6 +7,7 @@ using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Services;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -219,7 +220,7 @@ public static class HeliodSunCrownedFactory
                 if (!target.HasType(CardType.Creature)
                     && !target.HasType(CardType.Enchantment)) return;
 
-                target.Counters.Add(CounterType.PlusOnePlusOne, 1);
+                CountersService.Add(target, CounterType.PlusOnePlusOne, 1);
             });
 
         lifegainTrigger = new TriggeredAbility(
@@ -267,7 +268,7 @@ public static class HeliodSunCrownedFactory
                 if (chosen.Count == 0 || chosen[0].Count == 0) return ValueTask.CompletedTask;
 
                 var raw = chosen[0][0];
-                if (raw is not Creature target) return ValueTask.CompletedTask;
+                if (raw is not Permanent target || !target.IsEffectivelyCreature()) return ValueTask.CompletedTask;
                 if (target.Zone != ZoneType.Battlefield) return ValueTask.CompletedTask; // CR 608.2b
 
                 // RE-SOURCE-SAFE (agatha-bespoke migration): "Another" is

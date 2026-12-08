@@ -3,11 +3,13 @@ using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.CardData;
 using Majik.Core.Cards;
+using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Rules;
 using Majik.Core.ValueObjects;
 using Xunit;
 using Xunit.Abstractions;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -49,6 +51,7 @@ public sealed class ManaAbilityCostsGuardTests(ITestOutputHelper output)
 
         foreach (var entity in Repo.Search(null, implementedOnly: false, limit: int.MaxValue))
         {
+            if (RefreshedCards.IsRefused(entity)) continue;
             var text = entity.OracleText ?? "";
             var costed = CostedManaLine.Matches(text)
                 .Where(m => m.Groups["cost"].Value.Trim() != "{T}" && m.Groups["cost"].Value.Contains("{T}")
@@ -59,15 +62,12 @@ public sealed class ManaAbilityCostsGuardTests(ITestOutputHelper output)
             lines += costed.Count;
 
             ICard card;
-            using (CastingRestrictions.PushScope())
-            using (ActivatedAbilityRestrictions.PushScope())
+            using (var game = new TestGame())
             {
-                var owner = new Player("Alice");
-                var s = GameServices.Scratch(() => new[] { owner, new Player("Bob") });
+                var owner = game.Alice;
                 try
                 {
-                    card = DeckCardBuilder.Build(entity.Name, owner, Repo, s.Replacements, s.Effects,
-                        s.Triggers, s.Zones, s.EventBus, routeThroughNamedFactories: true, services: s);
+                    card = game.Game.CreateCard(owner, entity.Name);
                 }
                 catch
                 {
@@ -145,15 +145,12 @@ public sealed class ManaAbilityCostsGuardTests(ITestOutputHelper output)
             // (Chromatic Star) leaves the others unusable.
             for (var index = 0; ; index++)
             {
-                using var castingScope = CastingRestrictions.PushScope();
-                using var activatedScope = ActivatedAbilityRestrictions.PushScope();
-                var owner = new Player("Alice");
-                var s = GameServices.Scratch(() => new[] { owner, new Player("Bob") });
+                using var game = new TestGame();
+                var owner = game.Alice;
                 ICard card;
                 try
                 {
-                    card = DeckCardBuilder.Build(entity.Name, owner, Repo, s.Replacements, s.Effects,
-                        s.Triggers, s.Zones, s.EventBus, routeThroughNamedFactories: true, services: s);
+                    card = game.Game.CreateCard(owner, entity.Name);
                 }
                 catch
                 {
@@ -161,11 +158,7 @@ public sealed class ManaAbilityCostsGuardTests(ITestOutputHelper output)
                 }
                 var costed = card.Abilities.OfType<IManaAbility>().Where(a => a.ExtraCost?.Mana is { IsZero: false }).ToList();
                 if (index >= costed.Count || card is not Permanent perm) break;
-                owner.Zones.Battlefield.AddCard(card);
-                card.SetZone(Majik.Core.Zones.ZoneType.Battlefield);
-                card.SetController(owner);
-                if (perm is Creature creature) creature.ClearSummoningSickness();
-                else perm.HasSummoningSickness = false;
+                game.Place(owner, perm); // untapped and not summoning sick
 
                 var a = costed[index];
                 owner.AddManaToPool(ManaCost.Parse("{3}{W}{W}{U}{U}{B}{B}{R}{R}{G}{G}{C}{C}"));
@@ -190,6 +183,61 @@ public sealed class ManaAbilityCostsGuardTests(ITestOutputHelper output)
     }
 
     /// <summary>
+    /// #4492 — CR 601.2h, 602.2b, 605.3, 732.1: a mana cost that is not paid
+    /// reverses the activation. For every mana ability that declares a mana
+    /// cost, the payment is refused (a player who has lost pays nothing, though
+    /// the pool still holds the mana, so the activation check lets it through):
+    /// activating throws and changes nothing. A payer that ignores the refusal
+    /// and goes on to tap, sacrifice, draw or add mana fails here.
+    /// </summary>
+    [Fact]
+    public void ARefusedManaCost_AbortsTheActivation_WithNothingChanged()
+    {
+        var wrong = new SortedSet<string>(StringComparer.Ordinal);
+        var checkedAbilities = 0;
+        foreach (var entity in Repo.Search(null, implementedOnly: true, limit: int.MaxValue))
+        {
+            for (var index = 0; ; index++)
+            {
+                using var game = new TestGame();
+                var owner = game.Alice;
+                ICard card;
+                try
+                {
+                    card = game.Game.CreateCard(owner, entity.Name);
+                }
+                catch
+                {
+                    break;
+                }
+                var costed = card.Abilities.OfType<IManaAbility>().Where(a => a.ExtraCost?.Mana is { IsZero: false }).ToList();
+                if (index >= costed.Count || card is not Permanent perm) break;
+                game.Place(owner, perm); // untapped and not summoning sick
+                game.Place(owner, new Land("Wastes"), Majik.Core.Zones.ZoneType.Library);
+                owner.AddManaToPool(ManaCost.Parse("{3}{W}{W}{U}{U}{B}{B}{R}{R}{G}{G}{C}{C}"));
+                owner.MarkLost();
+
+                var a = costed[index];
+                var before = State();
+                var threw = false;
+                try { a.Activate(); }
+                catch (InvalidOperationException) { threw = true; }
+                checkedAbilities++;
+                if (!threw) wrong.Add($"{entity.Name}: {a.ManaGenerated.ToBraceString()} made its mana without being paid for");
+                else if (State() != before) wrong.Add($"{entity.Name}: {a.ManaGenerated.ToBraceString()} changed {before} to {State()}");
+
+                (int Pool, bool Tapped, Majik.Core.Zones.ZoneType Zone, int Hand, int Library, int Life) State() =>
+                    (owner.ManaPool.Total, perm.IsTapped, perm.Zone, owner.Zones.Hand.GetCards().Count(),
+                        owner.Zones.Library.GetCards().Count(), owner.LifeTotal);
+            }
+        }
+        output.WriteLine($"mana abilities with a declared mana cost, refused: {checkedAbilities}");
+        foreach (var w in wrong) output.WriteLine($"WRONG {w}");
+        checkedAbilities.Should().BeGreaterThan(20);
+        wrong.Should().BeEmpty("an unpaid cost reverses the activation (CR 601.2h, 732.1)");
+    }
+
+    /// <summary>
     /// #4094 — the class guard for restricted mana: mana that may be spent
     /// only on a spell never pays a mana ability's cost (CR 106.4, 106.6,
     /// 605.3a). For every mana ability that declares a mana cost: with only
@@ -210,11 +258,8 @@ public sealed class ManaAbilityCostsGuardTests(ITestOutputHelper output)
         {
             for (var index = 0; ; index++)
             {
-                using var castingScope = CastingRestrictions.PushScope();
-                using var activatedScope = ActivatedAbilityRestrictions.PushScope();
-                var (card, a, owner) = (default(ICard), default(IManaAbility), default(Player));
-                var built = Built(entity.Name, index, out card, out a, out owner);
-                if (!built) break;
+                using var game = new TestGame();
+                if (!Built(game, entity.Name, index, out var card, out var a, out var owner)) break;
                 var cost = a!.ExtraCost!.Mana!;
                 owner!.AddManaToPool(all, provenanceSource: this, restriction: spellOnly);
                 if (a.CanActivate())
@@ -224,7 +269,8 @@ public sealed class ManaAbilityCostsGuardTests(ITestOutputHelper output)
                 }
 
                 // A fresh card: the same mana restricted to a spell, and unrestricted mana too.
-                Built(entity.Name, index, out card, out a, out owner);
+                using var second = new TestGame();
+                Built(second, entity.Name, index, out card, out a, out owner);
                 owner!.AddManaToPool(all, provenanceSource: this, restriction: spellOnly);
                 owner.AddManaToPool(all);
                 var restrictedBefore = owner.SpendablePool(Majik.Core.Mana.ManaSpendContext.None);
@@ -245,7 +291,8 @@ public sealed class ManaAbilityCostsGuardTests(ITestOutputHelper output)
                 // {G}: an unscoped payment spends {W} first for generic
                 // (ManaPool.PayPlain's order), so only the scope keeps it.
                 if (!System.Text.RegularExpressions.Regex.IsMatch(cost.ToBraceString(), @"^\{\d+\}$")) continue;
-                Built(entity.Name, index, out card, out a, out owner);
+                using var third = new TestGame();
+                Built(third, entity.Name, index, out card, out a, out owner);
                 var n = cost.CheapestTotal;
                 owner!.AddManaToPool(ManaCost.Parse(string.Concat(Enumerable.Repeat("{W}", n))), provenanceSource: this, restriction: spellOnly);
                 owner.AddManaToPool(ManaCost.Parse(string.Concat(Enumerable.Repeat("{G}", n))));
@@ -260,16 +307,13 @@ public sealed class ManaAbilityCostsGuardTests(ITestOutputHelper output)
         checkedAbilities.Should().BeGreaterThan(20);
         wrong.Should().BeEmpty("mana restricted to a spell may not be spent on a mana ability's cost (CR 106.4)");
 
-        static bool Built(string name, int index, out ICard? card, out IManaAbility? ability, out Player? owner)
+        static bool Built(TestGame game, string name, int index, out ICard? card, out IManaAbility? ability, out Player? owner)
         {
             card = null; ability = null;
-            owner = new Player("Alice");
-            var o = owner;
-            var s = GameServices.Scratch(() => new[] { o, new Player("Bob") });
+            owner = game.Alice;
             try
             {
-                card = DeckCardBuilder.Build(name, owner, Repo, s.Replacements, s.Effects,
-                    s.Triggers, s.Zones, s.EventBus, routeThroughNamedFactories: true, services: s);
+                card = game.Game.CreateCard(owner, name);
             }
             catch
             {
@@ -277,11 +321,7 @@ public sealed class ManaAbilityCostsGuardTests(ITestOutputHelper output)
             }
             var costed = card.Abilities.OfType<IManaAbility>().Where(a => a.ExtraCost?.Mana is { IsZero: false }).ToList();
             if (index >= costed.Count || card is not Permanent perm) return false;
-            owner.Zones.Battlefield.AddCard(card);
-            card.SetZone(Majik.Core.Zones.ZoneType.Battlefield);
-            card.SetController(owner);
-            if (perm is Creature creature) creature.ClearSummoningSickness();
-            else perm.HasSummoningSickness = false;
+            game.Place(owner, perm); // untapped and not summoning sick
             ability = costed[index];
             return true;
         }

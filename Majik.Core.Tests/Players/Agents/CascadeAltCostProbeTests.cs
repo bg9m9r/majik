@@ -9,6 +9,7 @@ using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Players.Agents;
 
@@ -22,14 +23,10 @@ namespace Majik.Core.Tests.Players.Agents;
 /// </summary>
 public class CascadeAltCostProbeTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
-    private readonly Majik.Core.Stack.Stack _stack;
-
-    public CascadeAltCostProbeTests()
-    {
-        _stack = new Majik.Core.Stack.Stack(new Majik.Core.Events.EventBus());
-    }
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
+    private Majik.Core.Stack.Stack _stack => _game.Services.Stack;
 
     [Fact]
     public void HasCascade_ShardlessAgent_And_ViolentOutburst_AreTrue()
@@ -60,8 +57,7 @@ public class CascadeAltCostProbeTests
     {
         var probe = new CascadeAltCostProbe();
         var card = CrashingFootfallsFactory.Create(_alice);
-        card.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(card);
+        _game.Place(_alice, card, ZoneType.Hand);
 
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice,
             1, StepStateType.PreCombatMain, _stack);

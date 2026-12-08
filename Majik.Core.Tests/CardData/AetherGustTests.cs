@@ -13,6 +13,7 @@ using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -34,26 +35,24 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class AetherGustTests
 {
-    private readonly EventBus _bus = new();
-    private readonly Majik.Core.Stack.Stack _stack;
+    private readonly TestGame _game = new();
+    private Majik.Core.Events.IEventBus _bus => _game.Services.EventBus;
+    private Majik.Core.Stack.Stack _stack => _game.Services.Stack;
     private readonly SpellCastFlow _flow;
-    private readonly ZoneService _zones;
-    private readonly StackResolver _resolver;
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private Majik.Core.Services.ZoneService _zones => _game.Services.Zones;
+    private Majik.Core.Services.StackResolver _resolver => _game.Services.Resolver;
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     public AetherGustTests()
     {
-        _stack = new Majik.Core.Stack.Stack(_bus);
-        _zones = new ZoneService(_bus);
         _flow = new SpellCastFlow(_stack, _zones, _bus);
-        _resolver = new StackResolver(_bus, _zones);
     }
 
     [Fact]
     public void Create_HasInstantShape_Blue()
     {
-        var gust = AetherGustFactory.Create(_alice);
+        var gust = (Instant)_game.Game.CreateCard(_alice, "Aether Gust");
 
         gust.Name.Should().Be("Aether Gust");
         gust.HasType(CardType.Instant).Should().BeTrue();
@@ -75,19 +74,17 @@ public class AetherGustTests
     public async Task TargetingRedSpellOnStack_ToBottom_MovesCardToLibraryBottom()
     {
         // Aether Gust in Alice's hand.
-        var gust = AetherGustFactory.Create(_alice);
-        gust.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(gust);
+        var gust = (Instant)_game.Game.CreateCard(_alice, "Aether Gust");
+        _game.Place(_alice, gust, ZoneType.Hand);
 
         // Bob has a couple cards in his library so we can verify Lightning
         // Bolt ends up on the BOTTOM (not the top).
         var bobLibraryTopper = new Card("Filler A", "");
-        bobLibraryTopper.SetOwner(_bob);
-        _bob.Zones.Library.AddCard(bobLibraryTopper);
+        _game.Place(_bob, bobLibraryTopper, ZoneType.Library);
 
         // Bob casts Lightning Bolt {R} — a red spell on the stack.
         var bobBolt = new Instant("Lightning Bolt", "{R}") { Owner = _bob, Controller = _bob };
-        bobBolt.SetZone(ZoneType.Stack);
+        _game.Place(_bob, bobBolt, ZoneType.Stack);
         var bobSpell = new Majik.Core.Spells.Spell(bobBolt, _bob);
         _stack.Push(bobSpell);
 
@@ -118,22 +115,17 @@ public class AetherGustTests
     [Fact]
     public async Task TargetingGreenPermanentOnBattlefield_ToTop_MovesPermanentToLibraryTop()
     {
-        var gust = AetherGustFactory.Create(_alice);
-        gust.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(gust);
+        var gust = (Instant)_game.Game.CreateCard(_alice, "Aether Gust");
+        _game.Place(_alice, gust, ZoneType.Hand);
 
         // Bob already has one card in library — we want Tarmogoyf to land
         // ABOVE it (index 0).
         var bobLibraryFloor = new Card("Filler B", "");
-        bobLibraryFloor.SetOwner(_bob);
-        _bob.Zones.Library.AddCard(bobLibraryFloor);
+        _game.Place(_bob, bobLibraryFloor, ZoneType.Library);
 
         // Bob controls a green Tarmogoyf on the battlefield.
         var goyf = new Creature("Tarmogoyf", "{1}{G}", 0, 1);
-        goyf.SetOwner(_bob);
-        goyf.SetController(_bob);
-        goyf.SetZone(ZoneType.Battlefield);
-        _bob.Zones.Battlefield.AddCard(goyf);
+        _game.Place(_bob, goyf);
 
         var agent = new ScriptedAgent();
         agent.QueueTargets(new[] { (object)goyf });
@@ -159,16 +151,15 @@ public class AetherGustTests
     }
 
     [Fact]
-    public async Task TargetingBlueSpellOnStack_IsNoOp_AtResolution()
+    public async Task TargetingBlueSpellOnStack_IsRefusedAtCast()
     {
-        var gust = AetherGustFactory.Create(_alice);
-        gust.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(gust);
+        var gust = (Instant)_game.Game.CreateCard(_alice, "Aether Gust");
+        _game.Place(_alice, gust, ZoneType.Hand);
 
         // Bob casts Counterspell {U}{U} — a blue spell. Aether Gust requires
-        // a red OR green target; blue is illegal at resolution time.
+        // a red OR green target; blue is not a legal target (CR 601.2c).
         var bobCounterspell = new Instant("Counterspell", "{U}{U}") { Owner = _bob, Controller = _bob };
-        bobCounterspell.SetZone(ZoneType.Stack);
+        _game.Place(_bob, bobCounterspell, ZoneType.Stack);
         var bobSpell = new Majik.Core.Spells.Spell(bobCounterspell, _bob);
         _stack.Push(bobSpell);
 
@@ -177,49 +168,46 @@ public class AetherGustTests
         agent.QueueMana(ManaPayment.Empty);
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
 
-        await _flow.CastAsync(
+        // #4369 — CR 115.1 / 601.2c: the colour rider is read into the
+        // candidate pool, so the illegal target makes the cast illegal.
+        var cast = () => _flow.CastAsync(
             _alice, gust,
             AetherGustFactory.BuildDefinition(o => o, _stack, topChooser: _ => false),
             agent, ctx,
             alternativeCost: null);
+        await cast.Should().ThrowAsync<InvalidOperationException>();
 
-        _resolver.ResolveTop(_stack);
-
-        // CR 608.2b — illegal target (blue, not red/green) → effect does
-        // nothing. The Counterspell remains where it was; Aether Gust does
+        // The Counterspell remains where it was; Aether Gust does
         // NOT move it to Bob's library.
         bobCounterspell.Zone.Should().NotBe(ZoneType.Library);
         _bob.Zones.Library.ContainsCard(bobCounterspell).Should().BeFalse();
     }
 
     [Fact]
-    public async Task TargetingWhitePermanent_IsNoOp_AtResolution()
+    public async Task TargetingWhitePermanent_IsRefusedAtCast()
     {
-        var gust = AetherGustFactory.Create(_alice);
-        gust.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(gust);
+        var gust = (Instant)_game.Game.CreateCard(_alice, "Aether Gust");
+        _game.Place(_alice, gust, ZoneType.Hand);
 
         // Bob controls a white non-creature, non-spell permanent (an
         // enchantment): Sigil of the Empty Throne {3}{W}{W}. White is
-        // neither red nor green — illegal target at resolution.
+        // neither red nor green — not a legal target (CR 601.2c).
         var sigil = new Enchantment("Sigil of the Empty Throne", "{3}{W}{W}");
-        sigil.SetOwner(_bob);
-        sigil.SetController(_bob);
-        sigil.SetZone(ZoneType.Battlefield);
-        _bob.Zones.Battlefield.AddCard(sigil);
+        _game.Place(_bob, sigil);
 
         var agent = new ScriptedAgent();
         agent.QueueTargets(new[] { (object)sigil });
         agent.QueueMana(ManaPayment.Empty);
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
 
-        await _flow.CastAsync(
+        // #4369 — CR 115.1 / 601.2c: the colour rider is read into the
+        // candidate pool, so the illegal target makes the cast illegal.
+        var cast = () => _flow.CastAsync(
             _alice, gust,
             AetherGustFactory.BuildDefinition(o => o, _stack, topChooser: _ => true),
             agent, ctx,
             alternativeCost: null);
-
-        _resolver.ResolveTop(_stack);
+        await cast.Should().ThrowAsync<InvalidOperationException>();
 
         // Sigil stays on the battlefield; nothing in Bob's library.
         _bob.Zones.Battlefield.ContainsCard(sigil).Should().BeTrue();

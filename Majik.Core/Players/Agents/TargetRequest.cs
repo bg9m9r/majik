@@ -136,11 +136,98 @@ public sealed record TargetRequest(
         };
     }
 
+    /// <summary>
+    /// #4601 (structural step 7.4) — the filter this request was built with
+    /// (<see cref="For"/>), or null for a request built from the legacy fields
+    /// (a pool, a gatherer, or a phrase alone), whose filter <see cref="Spec"/>
+    /// derives from them.
+    /// </summary>
+    public Majik.Core.Targeting.Selector? Filter { get; init; }
+
+    /// <summary>
+    /// #4601 — this requirement as data (CR 115.1, 601.2c): the filter, the
+    /// count and the rules. Every question about its targets is answered from
+    /// it by <see cref="Majik.Core.Targeting.TargetEvaluator"/>: the candidates
+    /// offered, the dry run and the CR 608.2b recheck.
+    /// <para>A request built from the legacy fields gets the filter that
+    /// reproduces the pool it has always offered: its own pool united with its
+    /// gatherer's (<see cref="Majik.Core.Targeting.Selector.Custom(Func{GameContext, IReadOnlyList{object}})"/>,
+    /// counted), its own pool alone, or with neither, the engine's reading of
+    /// its phrase (<see cref="Majik.Core.Targeting.Selector.Described"/>).</para>
+    /// </summary>
+    public Majik.Core.Targeting.TargetSpec Spec =>
+        new(Filter ?? LegacyFilter(), MinTargets, MaxTargets,
+            Majik.Core.Targeting.TargetRules.FromPhrase(Description) with
+            {
+                DistinctFromRequest = DistinctFromRequest,
+                ControlledByRequest = ControlledByRequest,
+            })
+        {
+            Description = Description,
+        };
+
+    private Majik.Core.Targeting.Selector LegacyFilter() =>
+        CandidateGatherer is { } gather
+            ? Majik.Core.Targeting.Selector.Custom(gather, LegalCandidates)
+            : LegalCandidates.Count > 0
+                ? Majik.Core.Targeting.Selector.Objects(LegalCandidates)
+                : Majik.Core.Targeting.Selector.Described(Description);
+
+    /// <summary>True when this request's candidates come from its phrase alone:
+    /// a phrase filter (<see cref="Majik.Core.Targeting.Selector.Described"/>),
+    /// or no filter, pool or gatherer of its own.</summary>
+    internal bool ReadsItsPhrase =>
+        Filter is Majik.Core.Targeting.DescribedSelector
+        || (Filter is null && CandidateGatherer is null && RebindableGatherer is null && LegalCandidates.Count == 0);
+
+    /// <summary>
+    /// #4601 — the request for <paramref name="spec"/>: its phrase labels the
+    /// prompt, its count and rules are the request's, and its filter is the one
+    /// every target question reads.
+    /// </summary>
+    public static TargetRequest For(
+        Majik.Core.Targeting.TargetSpec spec,
+        BotIntent intent = BotIntent.None,
+        int? printedMinTargets = null,
+        int? modeIndex = null)
+    {
+        ArgumentNullException.ThrowIfNull(spec);
+        return new TargetRequest(
+            Description: spec.Description,
+            MinTargets: spec.Min,
+            MaxTargets: spec.Max,
+            LegalCandidates: Array.Empty<object>(),
+            Intent: intent,
+            PrintedMinTargets: printedMinTargets,
+            ModeIndex: modeIndex,
+            DistinctFromRequest: spec.Rules.DistinctFromRequest,
+            ControlledByRequest: spec.Rules.ControlledByRequest)
+        {
+            Filter = spec.Filter,
+        };
+    }
+
     /// <summary>True when <see cref="LegalCandidates"/> is the engine's legal
     /// pool synthesized from the description (the card shipped no pool of its
     /// own). A bot then applies its label defaults within this pool rather
     /// than ranking it as a card-supplied list (#3667).</summary>
     public bool CandidatesSynthesized { get; init; }
+
+    /// <summary>#4349 — 0-based position of this request among the target
+    /// requirements of its spell or ability (CR 601.2c, 602.2b), set on the
+    /// request a prompt is raised with (<c>TargetCollection.CollectAsync</c>), so
+    /// a client can say "target 2 of 2". 0 when the request is asked alone.</summary>
+    public int RequirementIndex { get; init; }
+
+    /// <summary>#4349 — how many target requirements the spell or ability
+    /// being prompted has; see <see cref="RequirementIndex"/>. 1 when the
+    /// request is asked alone.</summary>
+    public int RequirementCount { get; init; } = 1;
+
+    /// <summary>CR 707.10c (#4453) — set on a "choose new targets" prompt for a
+    /// spell copy, so an agent knows what the copy is and what it would keep by
+    /// choosing nothing. Null on every other target prompt.</summary>
+    public SpellCopyRetarget? CopyRetarget { get; init; }
 
     /// <summary>
     /// CR 601.2c — the PRINTED minimum this request demands when its mode is
@@ -197,7 +284,7 @@ public sealed record TargetRequest(
     /// <see cref="IPlayerAgent.ChooseTargetsAsync"/>.
     /// </summary>
     public TargetRequest WithCandidates(IReadOnlyList<object> candidates) =>
-        this with { LegalCandidates = candidates };
+        this with { LegalCandidates = candidates, Filter = null };
 
     /// <summary>
     /// #3982 — the request as a prompt offers it: exactly
@@ -206,7 +293,7 @@ public sealed record TargetRequest(
     /// filtered to what the spell or ability can target (CR 115.4).
     /// </summary>
     public TargetRequest OfferOnly(IReadOnlyList<object> candidates) =>
-        this with { LegalCandidates = candidates, CandidateGatherer = null, RebindableGatherer = null };
+        this with { LegalCandidates = candidates, CandidateGatherer = null, RebindableGatherer = null, Filter = null };
 
     /// <summary>
     /// Return a copy of this request whose <see cref="Description"/> names the
@@ -225,3 +312,15 @@ public sealed record TargetRequest(
         return this with { Description = $"{name}: {Description}" };
     }
 }
+
+/// <summary>
+/// CR 707.10c — one target slot of a spell copy whose controller may choose new
+/// targets: the copied spell's <paramref name="Card"/>, the targets the copy
+/// has in this slot now (<paramref name="CurrentTargets"/>), and which of the
+/// spell's <paramref name="SlotCount"/> target requirements the slot is.
+/// </summary>
+public sealed record SpellCopyRetarget(
+    ICard Card,
+    IReadOnlyList<object> CurrentTargets,
+    int Slot,
+    int SlotCount);

@@ -90,6 +90,7 @@ public class KothOfTheHammerFactoryTests
             _alice,
             targetMountainResolver: () => new[] { mountain },
             continuousEffects: effects);
+        _alice.Zones.Battlefield.AddCard(koth);
 
         koth.Abilities.OfType<LoyaltyAbility>().Single(a => a.LoyaltyChange == +1).Activate();
 
@@ -127,6 +128,7 @@ public class KothOfTheHammerFactoryTests
     public void Plus1_NoTargetResolver_NoOpsButLoyaltyStillApplies()
     {
         var koth = KothOfTheHammerFactory.Create(_alice);
+        _alice.Zones.Battlefield.AddCard(koth);
 
         koth.Abilities.OfType<LoyaltyAbility>().Single(a => a.LoyaltyChange == +1).Activate();
 
@@ -150,6 +152,7 @@ public class KothOfTheHammerFactoryTests
         forest.SetController(_alice);
 
         var koth = KothOfTheHammerFactory.Create(_alice);
+        _alice.Zones.Battlefield.AddCard(koth);
 
         koth.Abilities.OfType<LoyaltyAbility>().Single(a => a.LoyaltyChange == -2).Activate();
 
@@ -161,6 +164,7 @@ public class KothOfTheHammerFactoryTests
     public void Minus2_NoMountains_AddsNoMana()
     {
         var koth = KothOfTheHammerFactory.Create(_alice);
+        _alice.Zones.Battlefield.AddCard(koth);
         // 3 loyalty is exactly enough for −2 (would go to 1).
         koth.Abilities.OfType<LoyaltyAbility>().Single(a => a.LoyaltyChange == -2).Activate();
 
@@ -177,6 +181,7 @@ public class KothOfTheHammerFactoryTests
     public void Minus5_CreatesEmblem_WhenLoyaltyIsEnough()
     {
         var koth = KothOfTheHammerFactory.Create(_alice);
+        _alice.Zones.Battlefield.AddCard(koth);
 
         var ult = koth.Abilities.OfType<LoyaltyAbility>().Single(a => a.LoyaltyChange == -5);
         ult.CanActivate().Should().BeFalse("3 loyalty is not enough for −5");

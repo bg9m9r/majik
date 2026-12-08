@@ -144,7 +144,8 @@ public static class DeflectingPalmFactory
                                     // the object whose damage it prevented.
                                     Majik.Core.Effects.DamageFunnel.Deal(controller, amount, (object?)source ?? caster);
                                 }
-                            }));
+                            },
+                            source: source));
                 }),
         };
     }

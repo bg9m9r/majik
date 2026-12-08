@@ -60,6 +60,13 @@ public static class CardDefRuntime
     public static ICard Build(CardDef def, Player owner) =>
         Build(def, owner, replacements: null);
 
+    // CR 301.7a — a Vehicle prints power and toughness it has only as a creature.
+    private static Artifact Printing(Artifact artifact, CardDef def)
+    {
+        if (def.Power is { } power && def.Toughness is { } toughness) artifact.SetPrintedPowerToughness(power, toughness);
+        return artifact;
+    }
+
     /// <summary>
     /// Materialize a card from a <see cref="CardDef"/>, optionally routing
     /// the def's <see cref="CardDef.Abilities"/> +1/+1 counter placements
@@ -104,7 +111,7 @@ public static class CardDefRuntime
                 def.Power ?? throw MissingStat(def.Name, "power"),
                 def.Toughness ?? throw MissingStat(def.Name, "toughness"),
                 supertypes, subtypes),
-            CardType.Artifact => new Artifact(def.Name, def.ManaCost, supertypes, subtypes),
+            CardType.Artifact => Printing(new Artifact(def.Name, def.ManaCost, supertypes, subtypes), def),
             CardType.Enchantment => new Enchantment(def.Name, def.ManaCost, supertypes, subtypes),
             CardType.Land => new Land(def.Name, supertypes, subtypes),
             CardType.Planeswalker => new Planeswalker(
@@ -321,12 +328,13 @@ public static class CardDefRuntime
             TargetRequests: targetRequests,
             EffectFactory: chosen =>
             {
-                // Controller scope for untargeted steps: prefer the explicit
-                // caster, else the cast flow's AllPlayers[0] (best-effort), else
-                // a throwaway zero-life player so the materializers' null-guards
-                // engage instead of NRE-ing in pure-shape tests.
-                var liveController = controller
-                    ?? (chosen.AllPlayers is { Count: > 0 } all ? all[0] : null)
+                // #4286 — untargeted steps act for the spell's caster (CR 601.2,
+                // 108.4): the cast flow's Caster, else the build-time controller,
+                // else a throwaway zero-life player so the materializers'
+                // null-guards engage in pure-shape tests. Never AllPlayers[0]:
+                // that is the first seat, not the caster.
+                var liveController = chosen.Caster
+                    ?? controller
                     ?? (_fallbackController ??= new Player("(unspecified)", 0));
 
                 var effects = new List<IEffect>(steps.Count);
@@ -491,11 +499,12 @@ public static class CardDefRuntime
             TargetRequests: targetRequests,
             EffectFactory: chosen =>
             {
-                // Controller scope for untargeted effects: the cast flow's
-                // AllPlayers[0] is the caster (CR 601.2 — the spell's controller),
-                // else a throwaway player so untargeted builders' null guards
-                // engage in pure-shape tests instead of NRE-ing.
-                var controller = (chosen.AllPlayers is { Count: > 0 } all ? all[0] : null)
+                // #4286 — untargeted effects act for the spell's caster (CR
+                // 601.2, 108.4), which the cast flow passes as Caster. Never
+                // AllPlayers[0]: that is the first seat, not the caster. A
+                // throwaway player keeps untargeted builders' null guards
+                // engaged in pure-shape tests.
+                var controller = chosen.Caster
                     ?? (_fallbackController ??= new Player("(unspecified)", 0));
 
                 var built = new IEffect[effects.Count];
@@ -676,7 +685,7 @@ public static class CardDefRuntime
             "target creature or player", 1, 1, Array.Empty<object>(), BotIntent.Burn,
             CandidateGatherer: ctx => ctx.AllPlayers
                 .SelectMany(p => p.Zones.Battlefield.GetCards())
-                .OfType<Creature>()
+                .Creatures()
                 .Cast<object>()
                 .Concat(ctx.AllPlayers.Cast<object>())
                 .ToList()),
@@ -707,10 +716,11 @@ public static class CardDefRuntime
             .Concat(ctx.AllPlayers.Cast<object>())
             .ToList();
 
-    private static IReadOnlyList<object> CreaturesWhere(GameContext ctx, Func<Creature, bool> filter) =>
+    // CR 205.1b / 613.1d — creatures by current type: an animated land is one (#4348).
+    private static IReadOnlyList<object> CreaturesWhere(GameContext ctx, Func<Permanent, bool> filter) =>
         ctx.AllPlayers
             .SelectMany(p => p.Zones.Battlefield.GetCards())
-            .OfType<Creature>()
+            .Creatures()
             .Where(filter)
             .Cast<object>()
             .ToList();
@@ -758,7 +768,9 @@ public static class CardDefRuntime
                         // tests) → silently no-op; same posture as
                         // DismemberFactory / MutagenicGrowthFactory.
                         var live = targetResolver(chosenTarget);
-                        if (live is not Creature creature) return;
+                        // #4352 — a creature by its current types: a land
+                        // animated into a creature is pumped (CR 613.4c).
+                        if (live is not Permanent creature || !creature.IsEffectivelyCreature()) return;
                         if (creature.Zone != ZoneType.Battlefield) return;
                         if (creature.ActiveEffects == null) return;
                         creature.ActiveEffects.Register(
@@ -823,12 +835,12 @@ public static class CardDefRuntime
             case ResolveEffectKind.GainLife:
                 return new Effect(
                     $"{def.Name}: gain {step.IntArg} life",
-                    () => controller.GainLife(step.IntArg));
+                    () => Fx.GainLife(controller, step.IntArg));
 
             case ResolveEffectKind.LoseLife:
                 return new Effect(
                     $"{def.Name}: lose {step.IntArg} life",
-                    () => controller.LoseLife(step.IntArg));
+                    () => Fx.LoseLife(controller, step.IntArg));
 
             case ResolveEffectKind.Counter:
                 return Effect.WithContext(
@@ -900,6 +912,17 @@ public static class CardDefRuntime
     // ====================================================================
 
     internal static ManaAbility BuildJsonManaAbility(ManaAbilityDefinition mana, ICard card, Player controller)
+    {
+        var ability = BuildUnrestrictedJsonManaAbility(mana, card, controller);
+        if (string.IsNullOrWhiteSpace(mana.SpendOnly)) return ability;
+        // #4259 / CR 106.4 — the printed restriction, read like a text-built line's.
+        var printed = Majik.Core.Mana.PrintedSpendRestriction.Parse(mana.SpendOnly, card);
+        ability.RestrictSpending(printed?.Restriction ?? Majik.Core.Mana.PrintedSpendRestriction.Unsupported(mana.SpendOnly));
+        if (printed?.Reaction is { } reaction) ability.ProvenanceReaction = reaction;
+        return ability;
+    }
+
+    private static ManaAbility BuildUnrestrictedJsonManaAbility(ManaAbilityDefinition mana, ICard card, Player controller)
     {
         var produced = ManaCost.Parse(mana.Produces);
 
@@ -1128,16 +1151,16 @@ public static class CardDefRuntime
         {
             if (e.FromZone != ZoneType.Battlefield) return false;
             if (e.ToZone != ZoneType.Graveyard) return false;
-            if (!e.Card.HasType(CardType.Creature)) return false;
+            if (!e.LkiHasType(CardType.Creature)) return false;
             // "ANOTHER creature" excludes the source unless includeSelf models
             // "this creature OR another creature dies" (CR 603.6c).
-            if (!includeSelf && ReferenceEquals(e.Card, card)) return false;
-            if (nontokenOnly && e.Card is Permanent { IsToken: true }) return false;
-            if (subtype is not null && !e.Card.HasSubtype(subtype.Value)) return false;
+            if (!includeSelf && ReferenceEquals(e.DepartedCard, card)) return false;
+            if (nontokenOnly && e.DepartedCard is Permanent { IsToken: true }) return false;
+            if (subtype is not null && !e.LkiHasSubtype(subtype.Value)) return false;
             if (!youControlOnly) return true;
             var controller = card.Controller;
             return controller is not null
-                && ReferenceEquals(e.Card.Controller, controller);
+                && ReferenceEquals(e.DepartedCard.Controller, controller);
         });
     }
 
@@ -1165,13 +1188,13 @@ public static class CardDefRuntime
             if (e.ToZone != ZoneType.Graveyard) return false;
             // "ANOTHER permanent" excludes the source unless includeSelf models
             // "this permanent OR another permanent dies" (CR 603.6c).
-            if (!includeSelf && ReferenceEquals(e.Card, card)) return false;
-            if (nontokenOnly && e.Card is Permanent { IsToken: true }) return false;
-            if (subtype is not null && !e.Card.HasSubtype(subtype.Value)) return false;
+            if (!includeSelf && ReferenceEquals(e.DepartedCard, card)) return false;
+            if (nontokenOnly && e.DepartedCard is Permanent { IsToken: true }) return false;
+            if (subtype is not null && !e.LkiHasSubtype(subtype.Value)) return false;
             if (!youControlOnly) return true;
             var controller = card.Controller;
             return controller is not null
-                && ReferenceEquals(e.Card.Controller, controller);
+                && ReferenceEquals(e.DepartedCard.Controller, controller);
         });
     }
 
@@ -1394,7 +1417,7 @@ public static class CardDefRuntime
         CardLeavesYourGraveyardTriggerDef def, ICard card)
     {
         var types = def.CardTypes.Select(ParseType).ToArray();
-        return new EventTriggerCondition<Majik.Core.Events.CardMovedEvent>((e, _) =>
+        return BatchedTriggerCondition.On<Majik.Core.Events.CardMovedEvent>((e, _) =>
         {
             if (e.FromZone != ZoneType.Graveyard) return false;
             // "Your" graveyard — the controller of this trigger's source card.
@@ -1560,11 +1583,10 @@ public static class CardDefRuntime
         var amount = def.Amount;
         return new Effect(
             $"{card.Name}: connive x{amount}",
-            ctx =>
+            async ctx =>
             {
                 var creature = (ctx.Source as Creature) ?? (card as Creature);
-                if (creature != null) Fx.Connive(creature, amount);
-                return ValueTask.CompletedTask;
+                if (creature != null) await Fx.ConniveAsync(creature, amount).ConfigureAwait(false);
             });
     }
 
@@ -1578,7 +1600,7 @@ public static class CardDefRuntime
         // control change since announcement carries here). CR 608.2b — an
         // illegal target at resolution (the chosen creature has left the
         // battlefield, or no longer matches the filter) fizzles cleanly: no
-        // connive. The shared ConniveAction primitive (Fx.Connive) is the SAME
+        // connive. The shared ConniveAction primitive (Fx.ConniveAsync) is the SAME
         // body connive_self runs — the agent-driven discard sink + CountersService
         // counter placement — so the targeted verb is pure schema wiring.
         var amount = def.Amount;
@@ -1587,22 +1609,21 @@ public static class CardDefRuntime
         var label = amountSource is null ? amount.ToString() : $"X ({amountSource})";
         return new Effect(
             $"{card.Name}: target {filter} connives {label}",
-            ctx =>
+            async ctx =>
             {
                 var live = ChosenTargetAt(ctx, targetRequestIndex);
-                if (live is Creature target
+                if (live is Permanent target && target.IsEffectivelyCreature()
                     && target.Zone == ZoneType.Battlefield
                     && TargetFilters.Matches(filter, target))
                 {
                     // CR 700.6 — dynamic-X connive reads the live per-turn count
                     // off the resolving GameContext.TurnState (Task 3.1 exposed
                     // it) instead of the fixed def.Amount. A null source ⇒ the
-                    // fixed amount; an unknown / unavailable count ⇒ 0 (Fx.Connive
+                    // fixed amount; an unknown / unavailable count ⇒ 0 (Fx.ConniveAsync
                     // no-ops on amount <= 0).
                     var x = ResolveConniveAmount(amountSource, amount, ctx);
-                    Fx.Connive(target, x);
+                    await Fx.ConniveAsync(target, x).ConfigureAwait(false);
                 }
-                return ValueTask.CompletedTask;
             });
     }
 
@@ -1736,7 +1757,7 @@ public static class CardDefRuntime
 
         if (pick != null)
         {
-            MoveTutoredCard(pick, searcher, destination);
+            await MoveTutoredCardAsync(pick, searcher, destination, ctx).ConfigureAwait(false);
         }
 
         // CR 701.20a — shuffle whether or not a card was found.
@@ -1752,10 +1773,10 @@ public static class CardDefRuntime
     /// <see cref="ZoneServiceRegistry"/> service when one is live (so ETB
     /// replacements / CardMovedEvent subscribers fire on a fetched permanent),
     /// falling back to a direct zone move on the pure-shape test path. The
-    /// <c>battlefield_tapped</c> destination applies the printed "tapped" rider
-    /// after the move.
+    /// <c>battlefield_tapped</c> destination puts it onto the battlefield tapped
+    /// (CR 110.5b).
     /// </summary>
-    private static void MoveTutoredCard(ICard pick, Player searcher, string destination)
+    private static async ValueTask MoveTutoredCardAsync(ICard pick, Player searcher, string destination, ResolutionContext ctx)
     {
         var toBattlefield = destination is "battlefield" or "battlefield_tapped";
         var enterTapped = destination == "battlefield_tapped";
@@ -1764,27 +1785,19 @@ public static class CardDefRuntime
         var zones = ZoneServiceRegistry.Get(searcher);
         if (zones != null)
         {
-            zones.MoveCard(pick, ZoneType.Library, toZone, searcher);
+            // #4710 — the awaited move: an entering land's "pay 2 life or it
+            // enters tapped" and an "as it enters, choose" ask the searcher.
+            await zones.MoveCardAsync(pick, ZoneType.Library, toZone, ctx, searcher, enterTapped).ConfigureAwait(false);
+        }
+        else if (toZone == ZoneType.Battlefield)
+        {
+            Majik.Core.Services.ZoneService.PutOntoBattlefieldTapped(pick, searcher, zones: null, tapped: enterTapped);
         }
         else
         {
             searcher.Zones.Library.RemoveCard(pick);
-            if (toZone == ZoneType.Battlefield)
-            {
-                searcher.Zones.Battlefield.AddCard(pick);
-                pick.SetZone(ZoneType.Battlefield);
-                pick.SetController(searcher);
-            }
-            else
-            {
-                searcher.Zones.Hand.AddCard(pick);
-                pick.SetZone(ZoneType.Hand);
-            }
-        }
-
-        if (enterTapped && pick is Permanent perm && !perm.IsTapped)
-        {
-            perm.Tap();
+            searcher.Zones.Hand.AddCard(pick);
+            pick.SetZone(ZoneType.Hand);
         }
     }
 
@@ -1816,7 +1829,7 @@ public static class CardDefRuntime
         var amount = def.Amount;
         return new Effect(
             $"{card.Name}: gain {amount} life",
-            () => controller.GainLife(amount));
+            () => Fx.GainLife(controller, amount));
     }
 
     private static IEffect BuildGainEnergySelfEffect(GainEnergySelfEffectDef def, ICard card, Player controller)
@@ -1991,7 +2004,15 @@ public static class CardDefRuntime
                     pick = eligible.Count > 0 ? eligible[0] : null;
                 }
 
-                if (pick != null)
+                if (pick == null) return;
+
+                // The zone service announces the move, so "cards leave your
+                // graveyard" triggers (Dredger's Insight's own) see it.
+                if (ZoneServiceRegistry.Get(controller) is { } zones)
+                {
+                    zones.MoveCard(pick, ZoneType.Graveyard, ZoneType.Hand, controller);
+                }
+                else
                 {
                     controller.Zones.Graveyard.RemoveCard(pick);
                     controller.Zones.Hand.AddCard(pick);
@@ -2029,6 +2050,7 @@ public static class CardDefRuntime
                     label: $"{card.Name}: card to put into your hand",
                     pickedDestination: ZoneType.Hand,
                     restDestination: ZoneType.Graveyard,
+                    reveals: false,
                     sourceTag: $"look-top-{amount}-one-to-hand-rest-to-graveyard")
                     .ConfigureAwait(false);
             });
@@ -2181,7 +2203,7 @@ public static class CardDefRuntime
                 if (live is ICard target && TargetFilters.Matches(filter, target))
                 {
                     Fx.MoveToExile(target);
-                    controller.GainLife(amount);
+                    Fx.GainLife(controller, amount);
                 }
                 return ValueTask.CompletedTask;
             });
@@ -2247,7 +2269,7 @@ public static class CardDefRuntime
             async ctx =>
             {
                 var live = ChosenTargetAt(ctx, targetRequestIndex);
-                if (live is not Creature target
+                if (live is not Permanent target || !target.IsEffectivelyCreature()
                     || target.Zone != ZoneType.Battlefield
                     || !TargetFilters.Matches(filter, target))
                 {
@@ -2290,7 +2312,7 @@ public static class CardDefRuntime
             ctx =>
             {
                 var live = ChosenTargetAt(ctx, targetRequestIndex);
-                if (live is Creature creature
+                if (live is Permanent creature && creature.IsEffectivelyCreature()
                     && creature.Zone == ZoneType.Battlefield
                     && TargetFilters.Matches(filter, creature)
                     && creature.ActiveEffects != null)
@@ -2354,7 +2376,7 @@ public static class CardDefRuntime
             ctx =>
             {
                 var live = ChosenTargetAt(ctx, targetRequestIndex);
-                if (live is Creature creature
+                if (live is Permanent creature && creature.IsEffectivelyCreature()
                     && creature.Zone == ZoneType.Battlefield
                     && TargetFilters.Matches(filter, creature)
                     && creature.ActiveEffects != null)
@@ -2467,16 +2489,6 @@ public static class CardDefRuntime
     private static IEffect BuildExileUntilLeavesEffect(
         ExileUntilLeavesEffectDef def, ICard card, Player controller, int targetRequestIndex)
     {
-        // ----------------------------------------------------------------
-        // Shared per-instance closure: ETB writes, LTB reads. The single-target
-        // Banishing Light / Oblivion Ring shape only ever captures one card per
-        // ETB resolution (the printed "target" is singular); the same-name
-        // Detention Sphere variant captures the whole sweep list. Both use the
-        // SAME list so the LTB return is uniform. A fresh ICard identity on
-        // re-entry (CR 400.7) starts its own closure.
-        // ----------------------------------------------------------------
-        var exiled = new List<(ICard Card, Player Owner)>();
-
         var filter = def.TargetFilter;
         var opponentOnly = def.OpponentControlsOnly;
         var excludeSelf = def.ExcludeSelf;
@@ -2552,16 +2564,17 @@ public static class CardDefRuntime
             (e, _) => ReferenceEquals(e.Card, card)
                       && e.FromZone == ZoneType.Battlefield);
 
-        var ltbEffect = new Effect(
+        var source = (Card)card;
+        var ltbEffect = Effect.WithContext(
             $"{card.Name}: return the exiled card(s) to the battlefield under their owner's control (CR 610.3)",
-            () =>
+            rc =>
             {
-                foreach (var (returnedCard, returnedOwner) in exiled)
+                // CR 607.2a — what this object exiled and is still there: a
+                // card that has left exile, or that an earlier object of the
+                // same card exiled, is not one of them (CR 400.7).
+                foreach (var returnedCard in rc.ExiledWith(source))
                 {
-                    // CR 603.6e / CR 400.7 — if a captured card has since left
-                    // exile (extraction, processed by Eldrazi, etc.), the linked
-                    // return finds nothing for it; skip.
-                    if (returnedCard.Zone != ZoneType.Exile) continue;
+                    if (returnedCard.Owner is not { } returnedOwner) continue;
 
                     returnedOwner.Zones.Exile.RemoveCard(returnedCard);
                     returnedOwner.Zones.Battlefield.AddCard(returnedCard);
@@ -2570,10 +2583,6 @@ public static class CardDefRuntime
                     // Owner on the way back.
                     if (returnedCard is Card returned) returned.ChangeController(returnedOwner);
                 }
-
-                // CR 603.6e — the "until" return happens once; clear so a
-                // subsequent LTB of the same instance no-ops.
-                exiled.Clear();
             });
 
         var ltbTrigger = new TriggeredAbility(
@@ -2590,8 +2599,8 @@ public static class CardDefRuntime
 
         // ----------------------------------------------------------------
         // ETB effect — CR 603.6a / CR 701.21. Exile the chosen target (and, for
-        // the same-name variant, every permanent sharing its name) and record
-        // each card + its owner for the linked LTB return.
+        // the same-name variant, every permanent sharing its name) and link each
+        // to the LTB return (CR 607.2a).
         // ----------------------------------------------------------------
         return new Effect(
             def.BuildEffectDescription(card.Name),
@@ -2607,9 +2616,8 @@ public static class CardDefRuntime
 
                 if (!sameNameGroup)
                 {
-                    var targetOwner = target.Owner;
                     Fx.MoveToExile(target);
-                    if (targetOwner != null) exiled.Add((target, targetOwner));
+                    ctx.RecordExiledWith(source, target);
                     return ValueTask.CompletedTask;
                 }
 
@@ -2626,11 +2634,10 @@ public static class CardDefRuntime
                     // CR 608.2b — a prior same-step move may have already pulled
                     // this permanent off the battlefield.
                     if (perm.Zone != ZoneType.Battlefield) continue;
-                    var permOwner = perm.Owner;
-                    if (permOwner == null) continue;
+                    if (perm.Owner == null) continue;
 
                     Fx.MoveToExile(perm);
-                    exiled.Add((perm, permOwner));
+                    ctx.RecordExiledWith(source, perm);
                 }
                 return ValueTask.CompletedTask;
             });
@@ -2704,9 +2711,9 @@ public static class CardDefRuntime
                 var resolvedAt = LogicalClockScope.Current.NextTimestamp();
                 var batch = exiled; // captured by the return closure
 
-                var returnEffect = Effect.WithContext(
+                var returnEffect = new Effect(
                     $"{card.Name}: return exiled card(s) to the battlefield under their owner's control (CR 603.7 / 614)",
-                    rc =>
+                    async rc =>
                     {
                         foreach (var (returnedCard, returnedOwner) in batch)
                         {
@@ -2717,7 +2724,11 @@ public static class CardDefRuntime
                             var zones = ZoneServiceRegistry.Get(returnedOwner);
                             if (zones != null)
                             {
-                                zones.MoveCard(returnedCard, ZoneType.Exile, ZoneType.Battlefield, returnedOwner);
+                                // #4710 — the awaited move: a choice made as it enters (CR 614.1c "you
+                                // may pay life / reveal a card, or it enters tapped", CR 614.12 "as this
+                                // enters, choose") is asked.
+                                await zones.MoveCardAsync(returnedCard, ZoneType.Exile, ZoneType.Battlefield, rc, returnedOwner)
+                                    .ConfigureAwait(false);
                             }
                             else
                             {
@@ -2886,7 +2897,7 @@ public static class CardDefRuntime
                 var live = ChosenTargetAt(ctx, targetRequestIndex);
                 if (live is Permanent permanent && permanent.Zone == ZoneType.Battlefield)
                 {
-                    permanent.Untap();
+                    Majik.Core.Primitives.Fx.Untap(permanent);
                 }
                 return ValueTask.CompletedTask;
             });
@@ -2988,9 +2999,9 @@ public static class CardDefRuntime
                 }
 
                 // CR 701.21 — "Untap that permanent."
-                if (untap && permanent.IsTapped)
+                if (untap)
                 {
-                    permanent.Untap();
+                    Majik.Core.Primitives.Fx.Untap(permanent);
                 }
 
                 // "It gains haste until end of turn." (Layer 6 keyword grant,
@@ -3036,7 +3047,7 @@ public static class CardDefRuntime
                     && permanent.Zone == ZoneType.Battlefield
                     && !permanent.IsTapped)
                 {
-                    Fx.Tap(permanent);
+                    Fx.Tap(permanent, ctx.Controller);
                 }
                 return ValueTask.CompletedTask;
             });
@@ -3093,7 +3104,7 @@ public static class CardDefRuntime
                 {
                     if (flyer.Zone == ZoneType.Battlefield && !flyer.IsTapped)
                     {
-                        Fx.Tap(flyer);
+                        Fx.Tap(flyer, controller);
                     }
                 }
 
@@ -3121,7 +3132,7 @@ public static class CardDefRuntime
                     && creature.Zone == ZoneType.Battlefield)
                 {
                     replacementsInPlay.Register(
-                        new PreventNextNDamageToCreatureShield(creature, amount));
+                        new PreventNextNDamageToCreatureShield(creature, amount, card));
                 }
                 return ValueTask.CompletedTask;
             });
@@ -3240,14 +3251,7 @@ public static class CardDefRuntime
                         && target.Zone == ZoneType.Battlefield
                         && TargetFilters.Matches(filter, target))
                     {
-                        if (counterType == CounterType.PlusOnePlusOne)
-                        {
-                            CountersService.Add(target, counterType, amount, ResolvingGame.Replacements(ctx, replacements));
-                        }
-                        else
-                        {
-                            target.Counters.Add(counterType, amount);
-                        }
+                        CountersService.Add(target, counterType, amount, ResolvingGame.Replacements(ctx, replacements));
                     }
                     return ValueTask.CompletedTask;
                 });
@@ -3263,14 +3267,7 @@ public static class CardDefRuntime
             {
                 if ((ctx.Source ?? card as Permanent) is { } permanent)
                 {
-                    if (counterType == CounterType.PlusOnePlusOne)
-                    {
-                        CountersService.Add(permanent, counterType, amount, ResolvingGame.Replacements(ctx, replacements));
-                    }
-                    else
-                    {
-                        permanent.Counters.Add(counterType, amount);
-                    }
+                    CountersService.Add(permanent, counterType, amount, ResolvingGame.Replacements(ctx, replacements));
                 }
                 return ValueTask.CompletedTask;
             });
@@ -3343,8 +3340,8 @@ public static class CardDefRuntime
             $"{card.Name}: fight ({def.Source})",
             ctx =>
             {
-                Creature? fighter;
-                Creature? other;
+                Permanent? fighter;
+                Permanent? other;
 
                 if (isTargetSource)
                 {
@@ -3357,8 +3354,9 @@ public static class CardDefRuntime
                 {
                     // self-source: the fighter is this card; it must still be a
                     // creature on the battlefield (CR 701.12c).
-                    fighter = (ctx.Source ?? card as Permanent) is Creature self
+                    fighter = (ctx.Source ?? card as Permanent) is Permanent self
                               && self.Zone == ZoneType.Battlefield
+                              && self.IsEffectivelyCreature()
                         ? self
                         : null;
                     other = AsLegalFightCreature(
@@ -3379,9 +3377,11 @@ public static class CardDefRuntime
     /// still matches the printed <paramref name="filter"/>. Returns
     /// <c>null</c> otherwise so the fight fizzles.
     /// </summary>
-    private static Creature? AsLegalFightCreature(object? chosen, string filter) =>
-        chosen is Creature c
+    private static Permanent? AsLegalFightCreature(object? chosen, string filter) =>
+        // #4352 — a creature by its current types (CR 205.1b, 613.1d).
+        chosen is Permanent c
         && c.Zone == ZoneType.Battlefield
+        && c.IsEffectivelyCreature()
         && TargetFilters.Matches(filter, c)
             ? c
             : null;
@@ -3398,7 +3398,7 @@ public static class CardDefRuntime
     };
 
     private static CardType ParseType(string raw) =>
-        Enum.TryParse<CardType>(raw, ignoreCase: true, out var t)
+        CardTypeWords.TryParse(raw, out var t)
             ? t
             : throw new ArgumentException($"Unknown card type '{raw}'.", nameof(raw));
 

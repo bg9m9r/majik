@@ -5,6 +5,7 @@ using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.StateMachine;
 using Majik.Core.Zones;
+using Majik.TestSupport;
 using Xunit;
 
 namespace Majik.Core.Tests.Abilities;
@@ -17,15 +18,12 @@ namespace Majik.Core.Tests.Abilities;
 /// </summary>
 public sealed class StepTriggerControllerTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
-    private Creature OnAlicesBattlefield()
-    {
-        var c = new Creature("Rotting Regisaur", "{2}{B}", 7, 6) { Owner = _alice, Controller = _alice };
-        c.SetZone(ZoneType.Battlefield);
-        return c;
-    }
+    private Creature OnAlicesBattlefield() =>
+        _game.Place(_alice, new Creature("Rotting Regisaur", "{2}{B}", 7, 6));
 
     private static TriggeredAbility Upkeep(object source, Player builtFor) =>
         new(source, builtFor, Triggers.OnStepBegin(builtFor, StepStateType.Upkeep),
@@ -82,8 +80,7 @@ public sealed class StepTriggerControllerTests
     [Fact]
     public void ACardOffTheBattlefield_UsesThePlayerItWasBuiltFor()
     {
-        var card = new Creature("Squee, Goblin Nabob", "{2}{R}", 1, 1) { Owner = _alice, Controller = _alice };
-        card.SetZone(ZoneType.Graveyard);
+        var card = _game.Place(_alice, new Creature("Squee, Goblin Nabob", "{2}{R}", 1, 1), ZoneType.Graveyard);
         var trigger = new TriggeredAbility(card, _alice, Triggers.OnStepBegin(_alice, StepStateType.Upkeep),
             activeZones: new[] { ZoneType.Graveyard });
         trigger.IsTriggered(new StepStartedEvent(StepStateType.Upkeep, _alice)).Should().BeTrue();

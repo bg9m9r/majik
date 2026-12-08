@@ -3,10 +3,10 @@
   "types": ["Artifact"],
   "manaCost": "{2}",
   "abilities": [
-    { "kind": "mana", "produces": "W" },
-    { "kind": "mana", "produces": "U" },
-    { "kind": "mana", "produces": "B" },
-    { "kind": "mana", "produces": "R" },
-    { "kind": "mana", "produces": "G" }
+    { "kind": "mana", "produces": "W", "spendOnly": "Spend this mana only to cast a creature spell of the chosen type." },
+    { "kind": "mana", "produces": "U", "spendOnly": "Spend this mana only to cast a creature spell of the chosen type." },
+    { "kind": "mana", "produces": "B", "spendOnly": "Spend this mana only to cast a creature spell of the chosen type." },
+    { "kind": "mana", "produces": "R", "spendOnly": "Spend this mana only to cast a creature spell of the chosen type." },
+    { "kind": "mana", "produces": "G", "spendOnly": "Spend this mana only to cast a creature spell of the chosen type." }
   ]
 }

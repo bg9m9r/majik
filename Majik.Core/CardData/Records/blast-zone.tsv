@@ -1,0 +1,7 @@
+card	line	proved by	text
+Blast Zone	hash	c6900e9f4277412f	
+Blast Zone	0	-	(no mana cost) Land
+Blast Zone	1	-	This land enters with a charge counter on it.
+Blast Zone	2	-	{T}: Add {C}.
+Blast Zone	3	-	{X}{X}, {T}: Put X charge counters on this land.
+Blast Zone	4	-	{3}, {T}, Sacrifice this land: Destroy each nonland permanent with mana value equal to the number of charge counters on this land.

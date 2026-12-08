@@ -87,7 +87,7 @@ public static class GoblinSledderFactory
                 if (pumpAbility == null) return;
                 if (pumpAbility.ChosenTargets.Count == 0) return;
                 if (pumpAbility.ChosenTargets[0].Count == 0) return;
-                if (pumpAbility.ChosenTargets[0][0] is not Creature target) return;
+                if (pumpAbility.ChosenTargets[0][0] is not Permanent target || !target.IsEffectivelyCreature()) return;
 
                 // CR 608.2b — resolution-time legality. Target must still
                 // be a creature on the battlefield.

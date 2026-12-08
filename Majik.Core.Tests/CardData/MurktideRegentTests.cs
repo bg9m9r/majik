@@ -174,7 +174,7 @@ public class MurktideRegentTests
             _alice, murk,
             SpellDefinition.Vanilla(_ => Array.Empty<IEffect>()),
             agent, ctx,
-            delveCost: delve);
+            additionalCosts: new Majik.Core.Costs.IAdditionalCost[] { delve });
 
         // Delve paid: 2 cards exiled, stamp landed on Murktide.
         _alice.Zones.Exile.GetCards().Should().HaveCount(2);
@@ -225,7 +225,7 @@ public class MurktideRegentTests
             _alice, murk,
             SpellDefinition.Vanilla(_ => Array.Empty<IEffect>()),
             agent, ctx,
-            delveCost: delve);
+            additionalCosts: new Majik.Core.Costs.IAdditionalCost[] { delve });
 
         _resolver.ResolveTop(_stack);
         murk.Zone.Should().Be(ZoneType.Battlefield);
@@ -271,7 +271,7 @@ public class MurktideRegentTests
             _alice, murk,
             SpellDefinition.Vanilla(_ => Array.Empty<IEffect>()),
             agent, ctx,
-            delveCost: delve);
+            additionalCosts: new Majik.Core.Costs.IAdditionalCost[] { delve });
 
         _resolver.ResolveTop(_stack);
 

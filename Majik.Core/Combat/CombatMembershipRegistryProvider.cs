@@ -19,7 +19,7 @@ namespace Majik.Core.Combat;
 ///
 /// Mirrors <see cref="AttackRestrictionRegistryProvider"/> /
 /// <see cref="AdditionalCombatRegistryProvider"/>: the orchestrator installs the
-/// per-game store via <see cref="GameRegistryScope.PushForGame"/> so every effect
+/// per-game store via <see cref="Majik.Core.Game.Game.EnterScope"/> so every effect
 /// closure the game resolves reads THIS game's membership. Outside a scope (most
 /// unit tests) the ambient store resolves a process-wide fallback, so call sites
 /// work unchanged.
@@ -33,7 +33,7 @@ public static class CombatMembershipRegistryProvider
     public static CombatMembershipRegistry Current => _ambient.Current;
 
     /// <summary>Install a fresh per-game registry. See
-    /// <see cref="GameRegistryScope"/>.</summary>
+    /// <see cref="Majik.Core.Game.GameRegistries"/>.</summary>
     public static IDisposable PushScope() => _ambient.Push(new CombatMembershipRegistry());
 
     /// <summary>Replace the active registry instance (used by the facade /

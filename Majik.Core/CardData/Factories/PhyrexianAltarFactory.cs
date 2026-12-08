@@ -66,7 +66,7 @@ public static class PhyrexianAltarFactory
         // abilities (one sacrifice produces one mana of the chosen colour
         // — only one of the five can be activated per payment).
         // ----------------------------------------------------------------
-        var sacrificeCost = new SacrificeAnotherCreatureCost(altar);
+        var sacrificeCost = SacrificeAnotherCreatureCost.ACreature(altar);
 
         foreach (var color in new[] { "W", "U", "B", "R", "G" })
         {

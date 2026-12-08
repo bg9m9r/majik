@@ -29,8 +29,11 @@ namespace Majik.Core.Effects;
 /// <see cref="object"/> identity (<c>this</c>) for the dedup tag, so
 /// multiple registrations from distinct sources each fire once per intent.
 /// </summary>
-public sealed class DamageIncreaseReplacement : IReplacementEffect<DamageIntent>
+public sealed class DamageIncreaseReplacement : IReplacementEffect<DamageIntent>, IReplacementSource
 {
+    /// <inheritdoc />
+    public Majik.Core.Cards.ICard? Source { get; }
+
     private readonly Func<DamageIntent, bool> _predicate;
     private readonly int _bonus;
 
@@ -42,8 +45,9 @@ public sealed class DamageIncreaseReplacement : IReplacementEffect<DamageIntent>
     /// on <c>Amount &lt;= 0</c> (a source dealing 0 damage stays 0 —
     /// CR 120.8 / 614 only rewrites damage that would actually be dealt).
     /// </summary>
-    public DamageIncreaseReplacement(Func<DamageIntent, bool> predicate, int bonus)
+    public DamageIncreaseReplacement(Func<DamageIntent, bool> predicate, int bonus, Majik.Core.Cards.ICard? source = null)
     {
+        Source = source;
         _predicate = predicate ?? throw new ArgumentNullException(nameof(predicate));
         if (bonus < 0) throw new ArgumentOutOfRangeException(nameof(bonus),
             "Damage-increase bonus must be non-negative; halving lives on DamageHalveRoundedUpReplacement.");

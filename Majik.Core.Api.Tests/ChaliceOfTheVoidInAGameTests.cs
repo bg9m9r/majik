@@ -35,9 +35,7 @@ public class ChaliceOfTheVoidInAGameTests
         foreach (var name in real)
         {
             var built = facade.Alice.Zones.Library.GetCards().First(c => c.Name == name);
-            facade.Alice.Zones.Library.RemoveCard(built);
-            facade.Alice.Zones.Hand.AddCard(built);
-            built.SetZone(ZoneType.Hand);
+            facade.Place(facade.Alice, built, ZoneType.Hand);
         }
         var chalice = facade.Alice.Zones.Hand.GetCards().First(c => c.Name == "Chalice of the Void");
         var opal = facade.Alice.Zones.Hand.GetCards().First(c => c.Name == "Mox Opal");

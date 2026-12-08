@@ -232,7 +232,20 @@ public static class WrathOfTheSkiesFactory
                         }
                     }),
                 };
-            });
+            })
+        {
+            // #4318 / #3899 — the sweep reaches mana value up to the energy
+            // the caster will have (X more than now); with no artifact, creature
+            // or enchantment that cheap on the battlefield it changes nothing.
+            WouldChangeSomething = probe =>
+            {
+                var ceiling = probe.Caster.EnergyCounters + (probe.X ?? 0);
+                return probe.Ctx.AllPlayers
+                    .SelectMany(pl => pl.Zones.Battlefield.GetCards().OfType<Card>())
+                    .Any(c => (c.HasType(CardType.Artifact) || c.HasType(CardType.Creature) || c.HasType(CardType.Enchantment))
+                              && c.ManaCostValue.TotalValue <= ceiling);
+            },
+        };
     }
 
     /// <summary>

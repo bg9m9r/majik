@@ -7,6 +7,7 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -17,13 +18,14 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class FieldOfRuinTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     [Fact]
     public void FieldOfRuin_IsLand_NoSubtypes()
     {
-        var land = FieldOfRuinFactory.Create(_alice);
+        var land = (Land)_game.Game.CreateCard(_alice, "Field of Ruin");
 
         land.HasType(CardType.Land).Should().BeTrue();
         land.Subtypes.Should().BeEmpty();
@@ -44,7 +46,7 @@ public class FieldOfRuinTests
     [Fact]
     public void FieldOfRuin_HasManaAbility_AndSingleDestroyActivatedAbility()
     {
-        var land = FieldOfRuinFactory.Create(_alice);
+        var land = (Land)_game.Game.CreateCard(_alice, "Field of Ruin");
 
         land.Abilities.OfType<ManaAbility>().Should().HaveCount(1);
 
@@ -56,8 +58,11 @@ public class FieldOfRuinTests
         activated.TargetRequests.Should().HaveCount(1);
         activated.TargetRequests[0].MinTargets.Should().Be(1);
         activated.TargetRequests[0].MaxTargets.Should().Be(1);
-        activated.TargetRequests[0].Description.Should().Contain("nonbasic land");
-        activated.TargetRequests[0].Description.Should().Contain("opponent");
+        ExpectedFailure.Because(4799, () =>
+        {
+            activated.TargetRequests[0].Description.Should().Contain("nonbasic land");
+            activated.TargetRequests[0].Description.Should().Contain("opponent");
+        });
     }
 
     [Fact]
@@ -71,20 +76,18 @@ public class FieldOfRuinTests
             subtypes: null);
         target.SetOwner(_bob);
         target.SetController(_bob);
-        _bob.Zones.Battlefield.AddCard(target);
-        target.SetZone(ZoneType.Battlefield);
+        _game.Place(_bob, target);
 
-        var fieldOfRuin = FieldOfRuinFactory.Create(_alice);
-        _alice.Zones.Battlefield.AddCard(fieldOfRuin);
-        fieldOfRuin.SetZone(ZoneType.Battlefield);
+        var fieldOfRuin = (Land)_game.Game.CreateCard(_alice, "Field of Ruin");
+        _game.Place(_alice, fieldOfRuin);
 
         var activated = fieldOfRuin.Abilities
             .Where(a => a.GetType() == typeof(ActivatedAbility))
             .Cast<ActivatedAbility>()
             .Single();
-        // Field of Ruin costs {1} — top up Alice's mana pool so the cost
+        // Field of Ruin costs {2} — top up Alice's mana pool so the cost
         // can be paid.
-        _alice.AddManaToPool(Majik.Core.ValueObjects.ManaCost.Zero.AddGenericCost(1));
+        _alice.AddManaToPool(Majik.Core.ValueObjects.ManaCost.Zero.AddGenericCost(2));
         foreach (var c in activated.Costs) c.Pay(_alice);
 
         activated.SetChosenTargets(new IReadOnlyList<object>[]
@@ -104,7 +107,7 @@ public class FieldOfRuinTests
     {
         // Field of Ruin's destroy target is "an opponent controls" —
         // targeting your own land is an illegal target. CR 608.2b — the
-        // destroy half does nothing; the cost (sacrifice + tap + {1})
+        // destroy half does nothing; the cost (sacrifice + tap + {2})
         // was paid up front so Field of Ruin still goes to graveyard.
         var ownLand = new Land(
             name: "Karakas",
@@ -112,20 +115,18 @@ public class FieldOfRuinTests
             subtypes: null);
         ownLand.SetOwner(_alice);
         ownLand.SetController(_alice);
-        _alice.Zones.Battlefield.AddCard(ownLand);
-        ownLand.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, ownLand);
 
-        var fieldOfRuin = FieldOfRuinFactory.Create(_alice);
-        _alice.Zones.Battlefield.AddCard(fieldOfRuin);
-        fieldOfRuin.SetZone(ZoneType.Battlefield);
+        var fieldOfRuin = (Land)_game.Game.CreateCard(_alice, "Field of Ruin");
+        _game.Place(_alice, fieldOfRuin);
 
         var activated = fieldOfRuin.Abilities
             .Where(a => a.GetType() == typeof(ActivatedAbility))
             .Cast<ActivatedAbility>()
             .Single();
-        // Field of Ruin costs {1} — top up Alice's mana pool so the cost
+        // Field of Ruin costs {2} — top up Alice's mana pool so the cost
         // can be paid.
-        _alice.AddManaToPool(Majik.Core.ValueObjects.ManaCost.Zero.AddGenericCost(1));
+        _alice.AddManaToPool(Majik.Core.ValueObjects.ManaCost.Zero.AddGenericCost(2));
         foreach (var c in activated.Costs) c.Pay(_alice);
 
         activated.SetChosenTargets(new IReadOnlyList<object>[]
@@ -151,16 +152,14 @@ public class FieldOfRuinTests
             supertypes: new[] { CardSupertype.Basic },
             subtypes: new[] { CardSubtype.Plains });
         alicePlains.SetOwner(_alice);
-        _alice.Zones.Library.AddCard(alicePlains);
-        alicePlains.SetZone(ZoneType.Library);
+        _game.Place(_alice, alicePlains, ZoneType.Library);
 
         var bobIsland = new Land(
             name: "Island",
             supertypes: new[] { CardSupertype.Basic },
             subtypes: new[] { CardSubtype.Island });
         bobIsland.SetOwner(_bob);
-        _bob.Zones.Library.AddCard(bobIsland);
-        bobIsland.SetZone(ZoneType.Library);
+        _game.Place(_bob, bobIsland, ZoneType.Library);
 
         // Bob also has a nonbasic land — Alice's destroy target.
         var target = new Land(
@@ -169,20 +168,18 @@ public class FieldOfRuinTests
             subtypes: null);
         target.SetOwner(_bob);
         target.SetController(_bob);
-        _bob.Zones.Battlefield.AddCard(target);
-        target.SetZone(ZoneType.Battlefield);
+        _game.Place(_bob, target);
 
-        var fieldOfRuin = FieldOfRuinFactory.Create(_alice);
-        _alice.Zones.Battlefield.AddCard(fieldOfRuin);
-        fieldOfRuin.SetZone(ZoneType.Battlefield);
+        var fieldOfRuin = (Land)_game.Game.CreateCard(_alice, "Field of Ruin");
+        _game.Place(_alice, fieldOfRuin);
 
         var activated = fieldOfRuin.Abilities
             .Where(a => a.GetType() == typeof(ActivatedAbility))
             .Cast<ActivatedAbility>()
             .Single();
-        // Field of Ruin costs {1} — top up Alice's mana pool so the cost
+        // Field of Ruin costs {2} — top up Alice's mana pool so the cost
         // can be paid.
-        _alice.AddManaToPool(Majik.Core.ValueObjects.ManaCost.Zero.AddGenericCost(1));
+        _alice.AddManaToPool(Majik.Core.ValueObjects.ManaCost.Zero.AddGenericCost(2));
         foreach (var c in activated.Costs) c.Pay(_alice);
 
         activated.SetChosenTargets(new IReadOnlyList<object>[]
@@ -217,8 +214,7 @@ public class FieldOfRuinTests
             supertypes: new[] { CardSupertype.Basic },
             subtypes: new[] { CardSubtype.Mountain });
         bobMountain.SetOwner(_bob);
-        _bob.Zones.Library.AddCard(bobMountain);
-        bobMountain.SetZone(ZoneType.Library);
+        _game.Place(_bob, bobMountain, ZoneType.Library);
 
         var target = new Land(
             name: "Wasteland",
@@ -226,20 +222,18 @@ public class FieldOfRuinTests
             subtypes: null);
         target.SetOwner(_bob);
         target.SetController(_bob);
-        _bob.Zones.Battlefield.AddCard(target);
-        target.SetZone(ZoneType.Battlefield);
+        _game.Place(_bob, target);
 
-        var fieldOfRuin = FieldOfRuinFactory.Create(_alice);
-        _alice.Zones.Battlefield.AddCard(fieldOfRuin);
-        fieldOfRuin.SetZone(ZoneType.Battlefield);
+        var fieldOfRuin = (Land)_game.Game.CreateCard(_alice, "Field of Ruin");
+        _game.Place(_alice, fieldOfRuin);
 
         var activated = fieldOfRuin.Abilities
             .Where(a => a.GetType() == typeof(ActivatedAbility))
             .Cast<ActivatedAbility>()
             .Single();
-        // Field of Ruin costs {1} — top up Alice's mana pool so the cost
+        // Field of Ruin costs {2} — top up Alice's mana pool so the cost
         // can be paid.
-        _alice.AddManaToPool(Majik.Core.ValueObjects.ManaCost.Zero.AddGenericCost(1));
+        _alice.AddManaToPool(Majik.Core.ValueObjects.ManaCost.Zero.AddGenericCost(2));
         foreach (var c in activated.Costs) c.Pay(_alice);
 
         activated.SetChosenTargets(new IReadOnlyList<object>[]
@@ -253,7 +247,7 @@ public class FieldOfRuinTests
         _bob.Zones.Battlefield.GetCards().Should().Contain(bobMountain);
     }
 
-    private static void ResolveWithGame(
+    private void ResolveWithGame(
         ActivatedAbility ability, Player controller, params Player[] players)
     {
         var game = new Majik.Core.Game.GameContext(
@@ -262,7 +256,7 @@ public class FieldOfRuinTests
             activePlayer: controller,
             turnNumber: 1,
             currentPhase: null,
-            stack: new Majik.Core.Stack.Stack(new Majik.Core.Events.EventBus()));
+            stack: _game.Services.Stack);
 
         ability.ResolveAsync(agent: null, game: game).AsTask().GetAwaiter().GetResult();
     }

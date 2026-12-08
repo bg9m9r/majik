@@ -11,11 +11,11 @@ namespace Majik.Core.Effects;
 /// </summary>
 public sealed class BecomesPTEffect : ContinuousEffect
 {
-    private readonly Creature _target;
+    private readonly Permanent _target;
     public int NewPower { get; }
     public int NewToughness { get; }
 
-    public BecomesPTEffect(Creature target, int power, int toughness, ObjectTracking tracking = ObjectTracking.ThisObject)
+    public BecomesPTEffect(Permanent target, int power, int toughness, ObjectTracking tracking = ObjectTracking.ThisObject)
     {
         _target = target ?? throw new ArgumentNullException(nameof(target));
         Tracks(_target, tracking);
@@ -30,6 +30,8 @@ public sealed class BecomesPTEffect : ContinuousEffect
     // when the target is stripped by a LoseAllAbilitiesEffect (Dress Down / Oko).
     internal override Permanent? SimAnchorPermanent => _target;
     public override bool AppliesTo(Creature c) => ReferenceEquals(c, _target);
+    // #4352 — the target may be a land animated into a creature (CR 613.1d).
+    public override bool AppliesTo(Permanent permanent) => ReferenceEquals(permanent, _target);
     public override bool IsActive() =>
         _target.Zone == Majik.Core.Zones.ZoneType.Battlefield;
 
@@ -47,7 +49,7 @@ public sealed class BecomesPTEffect : ContinuousEffect
     internal override ContinuousEffect? CloneForSim(
         Permanent clonedSource,
         System.Func<System.Collections.Generic.IReadOnlyList<Majik.Core.Players.Player>>? clonedPlayers)
-        => clonedSource is Creature clonedCreature
+        => clonedSource is Permanent clonedCreature
             ? new BecomesPTEffect(clonedCreature, NewPower, NewToughness)
             : null;
 }

@@ -183,7 +183,7 @@ public static class RamunapExcavatorFactory
             if (_source.Zone != ZoneType.Battlefield) return;
             // Only stamp lands entering the controller's graveyard.
             if (e.ToZone != ZoneType.Graveyard) return;
-            if (e.Card is not Card concrete) return;
+            if (e.ArrivedCard is not Card concrete) return;
             if (!concrete.HasType(CardType.Land)) return;
             if (!ReferenceEquals(concrete.Owner, _controller)) return;
 

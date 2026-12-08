@@ -5,8 +5,9 @@ namespace Majik.Bot.Decks;
 /// around Yawgmoth, Thran Physician's pay-1-life-sac-creature ability.
 /// Engine pieces: Yawgmoth + undying creatures (Young Wolf) for endless
 /// fodder; Grist + Spymaster's Vault produce sac fodder; Agatha's Soul
-/// Cauldron graveyard recursion; Dredger's Insight + Malevolent Rumble
-/// for card selection and lifegain triggers.
+/// Cauldron graveyard recursion; Dredger's Insight for card selection and
+/// lifegain triggers; Satyr Wayfinder for land drops, a stocked graveyard
+/// and a body to sacrifice.
 ///
 /// Sideboard NOT wired in v1 (BotDeckCatalog returns a single 60-card list
 /// per archetype).
@@ -19,23 +20,23 @@ internal static class YawgDeck
 {
     public static IReadOnlyList<string> Cards { get; } = new[]
     {
-        // Creatures (21)
+        // Creatures (25)
         "Assaultron Invader", "Assaultron Invader", "Assaultron Invader",
         "Badgermole Cub", "Badgermole Cub", "Badgermole Cub", "Badgermole Cub",
         "Delighted Halfling", "Delighted Halfling", "Delighted Halfling", "Delighted Halfling",
         "Endurance",
         "Orcish Bowmasters",
+        "Satyr Wayfinder", "Satyr Wayfinder", "Satyr Wayfinder", "Satyr Wayfinder",
         "Yawgmoth, Thran Physician", "Yawgmoth, Thran Physician", "Yawgmoth, Thran Physician", "Yawgmoth, Thran Physician",
         "Young Wolf", "Young Wolf", "Young Wolf", "Young Wolf",
 
         // Planeswalkers (2)
         "Grist, the Hunger Tide", "Grist, the Hunger Tide",
 
-        // Spells + artifacts + enchantments (16)
+        // Spells + artifacts + enchantments (12)
         "Agatha's Soul Cauldron", "Agatha's Soul Cauldron", "Agatha's Soul Cauldron", "Agatha's Soul Cauldron",
         "Dredger's Insight", "Dredger's Insight", "Dredger's Insight", "Dredger's Insight",
         "Green Sun's Zenith", "Green Sun's Zenith", "Green Sun's Zenith", "Green Sun's Zenith",
-        "Malevolent Rumble", "Malevolent Rumble", "Malevolent Rumble", "Malevolent Rumble",
 
         // Lands (21)
         "Boseiju, Who Endures", "Boseiju, Who Endures",

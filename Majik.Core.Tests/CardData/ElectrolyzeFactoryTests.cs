@@ -8,6 +8,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -35,9 +36,10 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class ElectrolyzeFactoryTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
-    private readonly Player _carol = new("Carol", 20);
+    private readonly TestGame _game = new(carol: new());
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
+    private Player _carol => _game.Carol;
 
     // -----------------------------------------------------------------------
     // Identity + dispatch
@@ -46,7 +48,7 @@ public class ElectrolyzeFactoryTests
     [Fact]
     public void Electrolyze_Identity()
     {
-        var card = ElectrolyzeFactory.Create(_alice);
+        var card = (Instant)_game.Game.CreateCard(_alice, "Electrolyze");
 
         card.Name.Should().Be("Electrolyze");
         card.ManaCost.Should().Be("{1}{U}{R}");
@@ -132,8 +134,7 @@ public class ElectrolyzeFactoryTests
         var bear = new Creature("Grizzly Bears", "{1}{G}", 3, 3);
         bear.SetOwner(_bob);
         bear.SetController(_bob);
-        _bob.Zones.Battlefield.AddCard(bear);
-        bear.SetZone(ZoneType.Battlefield);
+        _game.Place(_bob, bear);
 
         var def = ElectrolyzeFactory.BuildSpellDefinition(_alice, o => o!);
         var effects = def.EffectFactory(MakeChosen(bear));
@@ -181,12 +182,12 @@ public class ElectrolyzeFactoryTests
     // Helpers
     // -----------------------------------------------------------------------
 
-    private static void SeedLibrary(Player p, int count)
+    private void SeedLibrary(Player p, int count)
     {
         for (var i = 0; i < count; i++)
         {
             var c = new Instant($"Lightning Bolt {i}", "{R}") { Owner = p };
-            p.Zones.Library.AddCard(c);
+            _game.Place(p, c, ZoneType.Library);
         }
     }
 

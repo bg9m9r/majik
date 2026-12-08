@@ -127,7 +127,7 @@ namespace Majik.Core.CardData;
 ///     <c>"{cost}: Tap target creature."</c> /
 ///     <c>"{cost}: Untap target creature."</c> Rebuilt with a 1..1
 ///     <see cref="TargetRequest"/> and resolution through
-///     <see cref="Fx.Tap(Permanent, Player?)"/> /
+///     <see cref="Fx.Tap(Permanent, Player, bool)"/> /
 ///     <see cref="Fx.Untap(Permanent)"/> (CR 701.21a / 701.27a) — exactly Master
 ///     Decoy / Goldmeadow Harrier. Sound to re-home: the BEARER is only the
 ///     source / cost-payer (its own {T} cost taps it); the effect (un)taps the
@@ -1514,7 +1514,7 @@ public static class OracleActivatedAbilityBinder
                 // or one with no ActiveEffects (shape-only path), silently
                 // no-ops — same posture as the self-pump rebuild. The bearer is
                 // untouched; only the chosen creature is pumped.
-                if (ability.ChosenTargets[0][0] is Creature chosen)
+                if (ability.ChosenTargets[0][0] is Permanent chosen && chosen.IsEffectivelyCreature())
                 {
                     chosen.ActiveEffects?.Register(
                         new PumpUntilEndOfTurnEffect(chosen, p, t));
@@ -1691,7 +1691,7 @@ public static class OracleActivatedAbilityBinder
                 if (ability.ChosenTargets.Count == 0) return;
                 if (ability.ChosenTargets[0].Count == 0) return;
 
-                if (ability.ChosenTargets[0][0] is not Creature chosen) return;
+                if (ability.ChosenTargets[0][0] is not Permanent chosen || !chosen.IsEffectivelyCreature()) return;
                 // CR 608.2b — target must still be a battlefield creature.
                 if (chosen.Zone != ZoneType.Battlefield) return;
                 // CR 601.2c — printed "Another" excludes the source at resolve.
@@ -1754,7 +1754,7 @@ public static class OracleActivatedAbilityBinder
                 // own counter collection. No effects-service dependency: a +1/+1
                 // counter is a persistent characteristic-defining object on the
                 // permanent, not an until-end-of-turn registration.
-                creatureBearer.Counters.Add(
+                CountersService.Add(creatureBearer,
                     Counters.CounterType.PlusOnePlusOne, count);
             });
 
@@ -1797,14 +1797,14 @@ public static class OracleActivatedAbilityBinder
                 if (ability.ChosenTargets.Count == 0) return;
                 if (ability.ChosenTargets[0].Count == 0) return;
 
-                if (ability.ChosenTargets[0][0] is not Creature chosen) return;
+                if (ability.ChosenTargets[0][0] is not Permanent chosen || !chosen.IsEffectivelyCreature()) return;
                 // CR 608.2b — target must still be a battlefield creature.
                 if (chosen.Zone != ZoneType.Battlefield) return;
 
                 // CR 122.1 / 613.1f — place the counter(s) directly on the CHOSEN
                 // target creature's OWN counter collection. The bearer is
                 // untouched; only the chosen creature is grown.
-                chosen.Counters.Add(Counters.CounterType.PlusOnePlusOne, count);
+                CountersService.Add(chosen, Counters.CounterType.PlusOnePlusOne, count);
             });
 
         ability = new ActivatedAbility(
@@ -2541,7 +2541,7 @@ public static class OracleActivatedAbilityBinder
                 if (ability.ChosenTargets.Count == 0) return ValueTask.CompletedTask;
                 if (ability.ChosenTargets[0].Count == 0) return ValueTask.CompletedTask;
 
-                if (ability.ChosenTargets[0][0] is not Creature target)
+                if (ability.ChosenTargets[0][0] is not Permanent target || !target.IsEffectivelyCreature())
                     return ValueTask.CompletedTask;
 
                 // CR 113.7 — the damage source is the re-homed bearer
@@ -2613,9 +2613,9 @@ public static class OracleActivatedAbilityBinder
         Player controller)
     {
         ActivatedAbility? ability = null;
-        var damageEffect = new Effect(
+        var damageEffect = Effect.WithContext(
             $"Granted: this creature deals damage equal to its power to {targetForm}",
-            () =>
+            rc =>
             {
                 if (ability == null) return;
                 if (ability.ChosenTargets.Count == 0) return;
@@ -2624,7 +2624,7 @@ public static class OracleActivatedAbilityBinder
                 // CR 608.2h — read the BEARER's power AT RESOLUTION (the
                 // re-homed source), never the exiled imprinted card's. 0 (or
                 // floored) power deals no damage.
-                var amount = bearer.GetEffectivePower();
+                var amount = rc.SourceView(bearer).Power;
                 if (amount <= 0) return;
 
                 var target = ability.ChosenTargets[0][0];
@@ -2784,6 +2784,8 @@ public static class OracleActivatedAbilityBinder
 
                 var spec = new TokenFactory.TokenSpec(
                     Name: original.Name,
+                    DefinedPowerToughness: original.CharacteristicPowerToughness,
+                    OwnModifier: original.PowerToughnessModifier,
                     Power: original.BasePower,
                     Toughness: original.BaseToughness,
                     Subtypes: original.Subtypes.ToList(),
@@ -2866,7 +2868,7 @@ public static class OracleActivatedAbilityBinder
     /// Build a tap-target ability: "{cost}: Tap target creature." (or the untap
     /// sibling, when <paramref name="untap"/> is true). Re-homed so the BEARER is
     /// ONLY the source / cost-payer; the effect taps/untaps the CHOSEN target
-    /// creature via <see cref="Fx.Tap(Permanent, Player?)"/> /
+    /// creature via <see cref="Fx.Tap(Permanent, Player, bool)"/> /
     /// <see cref="Fx.Untap(Permanent)"/> (CR 701.21a / 701.27a) — never the exiled
     /// imprinted card, and never the bearer itself (the bearer is only tapped by
     /// its own {T} cost, not by the effect). The bearer need NOT be a creature (a
@@ -3422,7 +3424,7 @@ public static class OracleActivatedAbilityBinder
                 if (ability.ChosenTargets.Count == 0) return;
                 if (ability.ChosenTargets[0].Count == 0) return;
 
-                if (ability.ChosenTargets[0][0] is not Creature chosen) return;
+                if (ability.ChosenTargets[0][0] is not Permanent chosen || !chosen.IsEffectivelyCreature()) return;
                 // CR 608.2b — target must still be a battlefield creature.
                 if (chosen.Zone != ZoneType.Battlefield) return;
 

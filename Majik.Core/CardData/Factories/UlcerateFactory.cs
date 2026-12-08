@@ -5,6 +5,7 @@ using Majik.Core.Effects;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Primitives;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -62,7 +63,7 @@ public static class UlcerateFactory
                     Intent: BotIntent.Removal,
                     CandidateGatherer: ctx => ctx.AllPlayers
                         .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .OfType<Creature>()
+                        .Creatures()
                         .Cast<object>()
                         .ToList()),
             },
@@ -77,7 +78,7 @@ public static class UlcerateFactory
                         {
                             // CR 608.2b — illegal target → the spell does
                             // nothing, including the life cost.
-                            if (raw is not Creature target) return;
+                            if (raw is not Permanent target || !target.IsEffectivelyCreature()) return;
                             if (target.Zone != ZoneType.Battlefield) return;
 
                             if (target.ActiveEffects != null)
@@ -87,7 +88,7 @@ public static class UlcerateFactory
                             }
 
                             // CR 119.3 — "You lose 3 life."
-                            caster.LoseLife(LifeLoss);
+                            Fx.LoseLife(caster, LifeLoss);
                         }),
                 };
             });

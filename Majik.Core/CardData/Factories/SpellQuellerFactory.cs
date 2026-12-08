@@ -132,8 +132,6 @@ public static class SpellQuellerFactory
         // Captured-exile slot shared between the ETB effect (writer) and
         // the LTB effect (reader). Null until the ETB resolves with a
         // legal target.
-        ICard? exiled = null;
-
         // ----------------------------------------------------------------
         // ETB triggered ability — CR 603.6a / CR 701.21 (Exile).
         //   "When Spell Queller enters, exile target spell with mana value
@@ -176,7 +174,8 @@ public static class SpellQuellerFactory
                 if (liveStack == null) return;
                 if (!OracleSpellBinder.CounterSpell(liveStack, spell, ZoneType.Exile)) return;
 
-                exiled = targetCard;
+                // CR 607.2a — linked to the leave ability.
+                ctx.RecordExiledWith(card, targetCard);
             });
 
         etb = new TriggeredAbility(
@@ -224,15 +223,14 @@ public static class SpellQuellerFactory
             (e, _) => ReferenceEquals(e.Card, card)
                       && e.FromZone == ZoneType.Battlefield);
 
-        var ltbEffect = new Effect(
+        var ltbEffect = Effect.WithContext(
             "Spell Queller — exiled card's owner may cast it without paying its mana cost (CR 702.85a)",
-            () =>
+            rc =>
             {
-                if (exiled == null) return;
-                // CR 400.7 — if the card has moved out of exile since
-                // (extraction effects etc.), the release no-ops.
-                if (exiled.Zone != ZoneType.Exile) return;
-                onExiledCardReleased?.Invoke(exiled);
+                // CR 607.2a — the card this object exiled; none once it has
+                // moved out of exile (CR 400.7).
+                var exiled = rc.ExiledWith(card).FirstOrDefault();
+                if (exiled != null) onExiledCardReleased?.Invoke(exiled);
             });
 
         var ltb = new TriggeredAbility(

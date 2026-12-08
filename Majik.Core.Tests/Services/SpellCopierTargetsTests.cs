@@ -2,11 +2,11 @@ using System.Collections.Generic;
 using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.Cards.Types;
-using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Services;
 using Majik.Core.Spells;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Services;
 
@@ -40,8 +40,9 @@ namespace Majik.Core.Tests.Services;
 /// </summary>
 public class SpellCopierTargetsTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     /// <summary>
     /// Build a targeted spell whose single effect is a declarative-verb
@@ -71,8 +72,7 @@ public class SpellCopierTargetsTests
     [Fact]
     public void CopyOfTargetedSpell_ResolvesAgainstOriginalTargets()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
+        var stack = _game.Services.Stack;
 
         var hits = new List<object>();
         var spell = BuildTargetedSpell(_alice, target: _bob, hits);
@@ -80,7 +80,7 @@ public class SpellCopierTargetsTests
         SpellCopier.PushCopyOfTopSpell(stack, spell);
         // The copy is now a distinct stack object (CR 706.10a); drain the
         // stack so it resolves (then ceases to exist, CR 707.10c).
-        new Majik.Core.Services.StackResolver(bus).ResolveAll(stack);
+        _game.Services.Resolver.ResolveAll(stack);
 
         // The copy must resolve against the ORIGINAL spell's chosen target
         // (CR 707.10a — targets reused verbatim in the v1 stub), NOT an empty
@@ -93,8 +93,7 @@ public class SpellCopierTargetsTests
     [Fact]
     public void CopyOfUntargetedSpell_StillResolves()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
+        var stack = _game.Services.Stack;
 
         var ran = 0;
         var instant = new Instant("Untargeted", "R") { Owner = _alice };
@@ -104,7 +103,7 @@ public class SpellCopierTargetsTests
             effects: new IEffect[] { new Effect("count", () => ran++) });
 
         SpellCopier.PushCopyOfTopSpell(stack, spell);
-        new Majik.Core.Services.StackResolver(bus).ResolveAll(stack);
+        _game.Services.Resolver.ResolveAll(stack);
 
         ran.Should().Be(1, "untargeted copy still re-runs its effects once");
     }

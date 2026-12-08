@@ -8,6 +8,7 @@ using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -33,13 +34,14 @@ namespace Majik.Core.Tests.CardData;
 [Trait("Color", "C")]
 public class BendersWaterskinFactoryTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     [Fact]
     public void BendersWaterskin_Identity()
     {
-        var skin = BendersWaterskinFactory.Create(_alice);
+        var skin = (Artifact)_game.Game.CreateCard(_alice, "Bender's Waterskin");
 
         skin.Name.Should().Be("Bender's Waterskin");
         skin.ManaCost.Should().Be("{3}");
@@ -51,7 +53,7 @@ public class BendersWaterskinFactoryTests
     [Fact]
     public void BendersWaterskin_HasFiveAnyColorManaAbilities()
     {
-        var skin = BendersWaterskinFactory.Create(_alice);
+        var skin = (Artifact)_game.Game.CreateCard(_alice, "Bender's Waterskin");
 
         // "{T}: Add one mana of any color" — modeled as five WUBRG mana
         // abilities (CR 605.1, CR 106.6), the same any-colour shape as
@@ -63,17 +65,8 @@ public class BendersWaterskinFactoryTests
     [Fact]
     public void BendersWaterskin_UntapStatic_ExposesToOtherPlayersUntapStep()
     {
-        // Per-flow isolated store so the ambient extra-untap registry doesn't
-        // leak across tests.
-        using var _ = UntapStepRestrictions.PushScope();
-        var bus = new EventBus();
-
-        var skin = BendersWaterskinFactory.Create(_alice, bus);
-        _alice.Zones.Battlefield.AddCard(skin);
-        skin.SetZone(ZoneType.Battlefield);
-        // The lifecycle binder re-syncs on CardMovedEvent; emit one so the
-        // rider registers now that the Waterskin is on the battlefield.
-        bus.Publish(new CardMovedEvent(skin, ZoneType.Stack, ZoneType.Battlefield));
+        var skin = (Artifact)_game.Game.CreateCard(_alice, "Bender's Waterskin");
+        _game.Enter(_alice, skin);
 
         skin.Tap();
         skin.IsTapped.Should().BeTrue();
@@ -82,6 +75,7 @@ public class BendersWaterskinFactoryTests
         // untap step, the Waterskin is an extra untap...
         UntapStepRestrictions.ExtraUntapsDuring(_bob).Should().Contain(skin,
             "the Waterskin untaps during each other player's untap step");
+
 
         // ...but NOT during its own controller's untap step (that is the
         // normal pass, already handled by the standard untap rule).
@@ -92,22 +86,16 @@ public class BendersWaterskinFactoryTests
     [Fact]
     public void BendersWaterskin_UntapStatic_LiftsWhenLeavingBattlefield()
     {
-        using var _ = UntapStepRestrictions.PushScope();
-        var bus = new EventBus();
-
-        var skin = BendersWaterskinFactory.Create(_alice, bus);
-        _alice.Zones.Battlefield.AddCard(skin);
-        skin.SetZone(ZoneType.Battlefield);
-        bus.Publish(new CardMovedEvent(skin, ZoneType.Stack, ZoneType.Battlefield));
+        var skin = (Artifact)_game.Game.CreateCard(_alice, "Bender's Waterskin");
+        _game.Enter(_alice, skin);
         skin.Tap();
 
         UntapStepRestrictions.ExtraUntapsDuring(_bob).Should().Contain(skin);
 
+
         // Leave the battlefield — the rider must lift (CR 603.6e analogue for
         // statics: the effect only applies while the source is on the field).
-        _alice.Zones.Battlefield.RemoveCard(skin);
-        skin.SetZone(ZoneType.Graveyard);
-        bus.Publish(new CardMovedEvent(skin, ZoneType.Battlefield, ZoneType.Graveyard));
+        _game.Services.Zones.MoveCard(skin, ZoneType.Battlefield, ZoneType.Graveyard);
 
         UntapStepRestrictions.ExtraUntapsDuring(_bob).Should().NotContain(skin,
             "the extra-untap rider lifts once the Waterskin leaves the battlefield");

@@ -119,7 +119,8 @@ public partial class FactorySpellsInAGameTests
     public async Task OrcishBowmasters_AnOpponentsDraws_ExceptTheirFirstInTheirDrawStep()
     {
         var alice = new Seat { Battlefield = ["Orcish Bowmasters"], Hand = ["Opt"], Lands = [CardSubtype.Island] };
-        var bob = new Seat { Hand = ["Opt", "Opt"], Lands = [CardSubtype.Island, CardSubtype.Island] };
+        // Auto-pay taps one land per Opt: mana left over would empty with the step (CR 500.4).
+        var bob = new Seat { Hand = ["Opt", "Opt"], Lands = [CardSubtype.Island, CardSubtype.Island], AutoPay = true };
         var t = Build(alice, bob);
         bool BobsDrawStep() => t.Facade.ActivePlayerId == t.Bob.Id && t.Facade.CurrentPhase == StepStateType.Draw;
         bool BobsMain() => t.Facade.ActivePlayerId == t.Bob.Id && t.Facade.CurrentPhase == StepStateType.PreCombatMain;
@@ -240,7 +241,6 @@ public partial class FactorySpellsInAGameTests
     // Reveal the top four; the player may put a permanent card from among them
     // into their hand; the rest go to the graveyard; then a Spawn.
     [Fact]
-    [Validates("Malevolent Rumble", 1)]
     public async Task MalevolentRumble_RevealsFour_APermanentToHand_TheRestToTheGraveyard_AndASpawn()
     {
         var alice = new Seat
@@ -273,7 +273,6 @@ public partial class FactorySpellsInAGameTests
 
     // No permanent card among the four: nothing to hand, all four to the graveyard.
     [Fact]
-    [Validates("Malevolent Rumble", 1)]
     public async Task MalevolentRumble_NoPermanentAmongTheFour_AllGoToTheGraveyard()
     {
         var alice = new Seat
@@ -294,7 +293,6 @@ public partial class FactorySpellsInAGameTests
 
     // "You may": declined, the permanent card goes to the graveyard too.
     [Fact]
-    [Validates("Malevolent Rumble", 1)]
     public async Task MalevolentRumble_Declined_ThePermanentGoesToTheGraveyardToo()
     {
         var alice = new Seat

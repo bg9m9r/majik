@@ -1,6 +1,7 @@
 using Majik.Core.Cards;
 using Majik.Core.Counters;
 using Majik.Core.Domain.DomainEvents;
+using Majik.Core.Services;
 using Majik.Core.Zones;
 
 namespace Majik.Core.Rules.Sba.Checks;
@@ -10,7 +11,9 @@ public sealed class CounterCancellationCheck : IStateBasedActionCheck
 {
     public string Name => "CounterCancellation";
 
-    public bool Execute(SbaContext ctx)
+    public ValueTask<bool> ExecuteAsync(SbaContext ctx) => ValueTask.FromResult(Execute(ctx));
+
+    private static bool Execute(SbaContext ctx)
     {
         var anyExecuted = false;
         foreach (var perm in ctx.Permanents)
@@ -21,8 +24,8 @@ public sealed class CounterCancellationCheck : IStateBasedActionCheck
             var n = Math.Min(plus, minus);
             if (n > 0)
             {
-                perm.Counters.Remove(CounterType.PlusOnePlusOne, n);
-                perm.Counters.Remove(CounterType.MinusOneMinusOne, n);
+                CountersService.Remove(perm, CounterType.PlusOnePlusOne, n);
+                CountersService.Remove(perm, CounterType.MinusOneMinusOne, n);
                 ctx.EventBus?.Publish(new StateBasedActionExecutedEvent(
                     $"{perm.Name}: {n} +1/+1 cancelled with {n} -1/-1"));
                 anyExecuted = true;

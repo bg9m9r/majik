@@ -113,7 +113,8 @@ public sealed class SpelunkingLandsEnterUntappedEffect
                 && ControlledBySource(intent),
             replace: static (intent, _) => intent with { EntersTapped = false },
             oneShot: false,
-            tag: this);
+            tag: this,
+            source: _source);
     }
 
     /// <summary>Whether the replacement is currently registered.</summary>

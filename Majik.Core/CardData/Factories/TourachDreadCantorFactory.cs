@@ -135,7 +135,7 @@ public static class TourachDreadCantorFactory
         {
             if (e.FromZone != ZoneType.Hand) return false;
             if (e.ToZone != ZoneType.Graveyard) return false;
-            var discarder = e.Card.Owner;
+            var discarder = e.ArrivedCard.Owner;
             if (discarder == null) return false;
             // "An opponent discards" — the discarder is anyone who is NOT
             // Tourach's controller (CR 102.1 / 109.5).
@@ -186,7 +186,7 @@ public static class TourachDreadCantorFactory
             effects: new IEffect[] { etbEffect },
             // CR 603.4 — queue-time intervening-if. Not kicked = the trigger
             // doesn't go on the stack at all.
-            interveningIf: () => card.WasKicked,
+            interveningIfFor: firing => firing.SourceView(card).Cast.WasKicked,
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[] { targetRequest });
 
@@ -221,7 +221,7 @@ public static class TourachDreadCantorFactory
         // CR 603.4 — defensive re-check at resolution (mirrors Scourge /
         // Goblin Bushwhacker). A trigger that lost its kicked state between
         // queue and resolution does nothing.
-        if (!card.WasKicked) return;
+        if (!ObjectViews.Of(card, trigger?.SourceObject).Cast.WasKicked) return;
 
         var opponent = ResolveTargetOpponent(trigger);
         if (opponent is null) return; // no legal target chosen → no-op.

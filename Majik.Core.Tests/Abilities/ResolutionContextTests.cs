@@ -4,6 +4,7 @@ using Majik.Core.Cards;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Abilities;
 
@@ -16,7 +17,7 @@ public class ResolutionContextTests
     [Fact]
     public void For_CarriesControllerAgentAndTargets()
     {
-        var controller = new Player("P", 20);
+        var controller = new TestGame().Alice;
         var agent = new ScriptedAgent();
         var targets = new IReadOnlyList<object>[] { new object[] { "t" } };
 
@@ -31,7 +32,7 @@ public class ResolutionContextTests
     [Fact]
     public void For_NullTargets_DefaultsToEmpty()
     {
-        var controller = new Player("P", 20);
+        var controller = new TestGame().Alice;
 
         var rc = ResolutionContext.For(controller, agent: null, game: null, chosenTargets: null);
 
@@ -53,7 +54,7 @@ public class ResolutionContextTests
     [Fact]
     public void For_DefaultSource_IsNull()
     {
-        var controller = new Player("P", 20);
+        var controller = new TestGame().Alice;
 
         var rc = ResolutionContext.For(controller, agent: null, game: null, chosenTargets: null);
 
@@ -63,7 +64,7 @@ public class ResolutionContextTests
     [Fact]
     public void For_CarriesSource()
     {
-        var controller = new Player("P", 20);
+        var controller = new TestGame().Alice;
         var source = new Creature("Grizzly Bears", "1G", 2, 2);
 
         var rc = ResolutionContext.For(

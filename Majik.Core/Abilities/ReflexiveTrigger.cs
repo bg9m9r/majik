@@ -156,20 +156,12 @@ public static class ReflexiveTrigger
         return answer.Count > 0;
     }
 
-    /// <summary>CR 608.2b — a target is still legal when its request would
-    /// still offer it. A request with no gatherer is not re-checked.</summary>
-    private static bool AnyChosenTargetStillLegal(IReadOnlyList<TargetRequest> requests, ResolutionContext rc)
-    {
-        var anyChosen = false;
-        for (var i = 0; i < requests.Count && i < rc.ChosenTargets.Count; i++)
-        {
-            var chosen = rc.ChosenTargets[i];
-            if (chosen.Count == 0) continue;
-            anyChosen = true;
-            if (requests[i].CandidateGatherer is not { } gather || rc.Game is null) return true;
-            var legal = gather(rc.Game);
-            if (chosen.Any(c => legal.Contains(c))) return true;
-        }
-        return !anyChosen;
-    }
+    /// <summary>CR 608.2b (#4601) — a target is still legal when it is still a
+    /// candidate for its requirement's <see cref="TargetRequest.Spec"/>, by the
+    /// one evaluation it was chosen from (<see cref="Majik.Core.Targeting.TargetEvaluator"/>),
+    /// judged now for the ability's controller.</summary>
+    private static bool AnyChosenTargetStillLegal(IReadOnlyList<TargetRequest> requests, ResolutionContext rc) =>
+        Majik.Core.Targeting.TargetEvaluator.Recheck(
+            requests, rc.ChosenTargets, rc.Game,
+            new Majik.Core.Targeting.TargetChooser(rc.Controller, rc.Source)).Resolves;
 }

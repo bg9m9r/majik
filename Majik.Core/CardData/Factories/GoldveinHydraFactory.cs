@@ -141,15 +141,14 @@ public static class GoldveinHydraFactory
             $"{CardName} dies: create tapped Treasure tokens equal to its power",
             rc =>
             {
-                var power = card.Power;
+                var power = rc.SourceView(card).Power; // CR 603.10a
                 if (power <= 0) return;
 
                 var controller = card.Controller ?? owner;
                 for (var i = 0; i < power; i++)
                 {
-                    var treasure = TokenFactory.CreateTreasure(controller, ResolvingGame.Zones(rc, zones));
-                    // "tapped Treasure tokens" — enters tapped (CR 701.21a).
-                    treasure.Tap();
+                    // "tapped Treasure tokens": their status on entry (CR 110.5b).
+                    TokenFactory.CreateTreasure(controller, ResolvingGame.Zones(rc, zones), entersTapped: true);
                 }
             });
 

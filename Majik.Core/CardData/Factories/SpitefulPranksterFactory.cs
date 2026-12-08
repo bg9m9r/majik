@@ -169,9 +169,9 @@ public static class SpitefulPranksterFactory
         {
             if (e.FromZone != ZoneType.Battlefield) return false;
             if (e.ToZone != ZoneType.Graveyard) return false;
-            if (!e.Card.HasType(CardType.Creature)) return false;
+            if (!e.LkiHasType(CardType.Creature)) return false;
             // "another" — exclude Spiteful Prankster itself (CR 603.1).
-            return !ReferenceEquals(e.Card, card);
+            return !ReferenceEquals(e.DepartedCard, card);
         });
 
         TriggeredAbility? diesTrigger = null;
@@ -191,7 +191,7 @@ public static class SpitefulPranksterFactory
                 }
 
                 // CR 608.2b — only Player / Planeswalker are legal targets.
-                if (target is Player || target is Planeswalker)
+                if (target is Player || target is Permanent walker && walker.IsEffectivePlaneswalker())
                     Fx.DealDamageAny(target, DamageAmount);
             });
 
@@ -219,7 +219,7 @@ public static class SpitefulPranksterFactory
                         var candidates = new List<object>(ctx.AllPlayers);
                         candidates.AddRange(ctx.AllPlayers
                             .SelectMany(p => p.Zones.Battlefield.GetCards())
-                            .OfType<Planeswalker>());
+                            .OfType<Permanent>().Where(c => c.IsEffectivePlaneswalker()));
                         return candidates;
                     }),
             });

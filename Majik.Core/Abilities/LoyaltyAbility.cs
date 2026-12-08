@@ -133,6 +133,16 @@ public sealed class LoyaltyAbility : IAbility
     {
     }
 
+    /// <summary>As the <see cref="Action"/> constructor, for a body that can
+    /// wait for a player's choice.</summary>
+    public LoyaltyAbility(Permanent source, int loyaltyChange, Func<ResolutionContext, ValueTask> effect)
+        : this(
+            source,
+            loyaltyChange,
+            new[] { Fx.Inline($"Loyalty {SignedDescription(loyaltyChange)}", effect ?? throw new ArgumentNullException(nameof(effect))) })
+    {
+    }
+
     /// <summary>
     /// A non-targeted <paramref name="effect"/> that reads the resolution
     /// context: the game it resolves in (#4001, <see cref="ResolvingGame"/>).
@@ -143,6 +153,31 @@ public sealed class LoyaltyAbility : IAbility
             loyaltyChange,
             new IEffect[] { Effect.WithContext($"Loyalty {SignedDescription(loyaltyChange)}", effect ?? throw new ArgumentNullException(nameof(effect))) })
     {
+    }
+
+    /// <summary>
+    /// #3898 — for an ability printed "You may &lt;action&gt;. When you do, &lt;trigger&gt;"
+    /// (Grist, the Hunger Tide's −2): the trade the "you may" offers right now
+    /// (CR 603.12), or null when it offers none. Declining it leaves only the
+    /// loyalty cost, which is no progress for a −N or 0 ability, so the bot
+    /// activates it only when it would take the trade
+    /// (<see cref="WouldChangeAnythingNow"/>). Not a rule: activating stays
+    /// legal.
+    /// </summary>
+    public Func<Game.GameContext, ReflexiveTrade?>? OptionalTrade { get; init; }
+
+    /// <summary>
+    /// False when the ability's only effect would be its cost: it is an
+    /// optional trade (<see cref="OptionalTrade"/>) with nothing to give up, or
+    /// one the bot's policy declines (<see cref="SacrificeTradePolicy.AcceptsTrade"/>),
+    /// and the cost does not raise loyalty (CR 606.4: a "+N" cost is a change
+    /// in itself). Not a rule: activating stays legal.
+    /// </summary>
+    public bool WouldChangeAnythingNow(Game.GameContext ctx)
+    {
+        if (LoyaltyChange > 0 || OptionalTrade is null) return true;
+        if (OptionalTrade(ctx) is not { } trade) return true;
+        return trade.GivesUp.Count > 0 && SacrificeTradePolicy.AcceptsTrade(ctx, trade);
     }
 
     public string Description => SignedDescription(LoyaltyChange);
@@ -164,11 +199,19 @@ public sealed class LoyaltyAbility : IAbility
     public bool CanActivate()
     {
         if (Source.LoyaltyAbilityActivatedThisTurn) return false;
+        // CR 606.3, 602.5 — a loyalty ability is an activated ability: a static
+        // that says its planeswalker's activated abilities can't be activated
+        // (Pithing Needle, Karn, Cursed Totem) stops it.
+        if (Majik.Core.Rules.ActivatedAbilityRestrictions.IsLoyaltyAbilityRestricted(this)) return false;
         // CR 606.3 — read the EFFECTIVE loyalty (Planeswalker.Loyalty for a
         // real planeswalker; the transient body for a flipped creature-front
         // DFC). No loyalty body at all → cannot activate a loyalty ability.
         if (Source.GetEffectiveLoyalty() is not { } loyalty) return false;
         if (LoyaltyChange < 0 && loyalty + LoyaltyChange < 0) return false;
+        // A "+N" cost can't be paid where counters can't be put (Solemnity on
+        // a planeswalker that is also a creature).
+        if (LoyaltyChange > 0 && !Majik.Core.Services.CountersService.CanPut(Source, Majik.Core.Counters.CounterType.Loyalty))
+            return false;
         return true;
     }
 
@@ -191,20 +234,5 @@ public sealed class LoyaltyAbility : IAbility
         else if (LoyaltyChange < 0) Source.RemoveTransientLoyalty(-LoyaltyChange);
 
         Source.LoyaltyAbilityActivatedThisTurn = true;
-    }
-
-    /// <summary>
-    /// Legacy synchronous activation — pays the loyalty cost and runs the
-    /// effects immediately (bypassing the stack). Retained for the direct-
-    /// activation tests that predate the priority-loop gameplay path; real
-    /// matches go through the priority loop / dispatch path instead.
-    /// </summary>
-    public void Activate()
-    {
-        PayLoyaltyCost();
-        foreach (var effect in _effects)
-        {
-            effect.Execute();
-        }
     }
 }

@@ -137,7 +137,7 @@ public static class DistortionStrikeFactory
     {
         // CR 608.2b — both clauses apply only while the target is still a
         // creature on the battlefield; otherwise the spell fizzles (no-op).
-        if (target is not Creature creature) return;
+        if (target is not Permanent creature || !creature.IsEffectivelyCreature()) return;
         if (creature.Zone != ZoneType.Battlefield) return;
         if (creature.ActiveEffects == null) return;
 

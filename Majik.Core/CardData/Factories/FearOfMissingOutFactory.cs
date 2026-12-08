@@ -166,9 +166,9 @@ public static class FearOfMissingOutFactory
                 // land regardless).
                 var chosen = deliriumTrigger?.ChosenTargets;
                 if (chosen is { Count: > 0 } && chosen[0].Count > 0
-                    && chosen[0][0] is Creature target && target.IsTapped)
+                    && chosen[0][0] is Creature target)
                 {
-                    target.Untap();
+                    Majik.Core.Primitives.Fx.Untap(target);
                 }
 
                 // CR 506.4 — "After this phase, there is an additional combat
@@ -200,7 +200,7 @@ public static class FearOfMissingOutFactory
                     Intent: BotIntent.Buff,
                     CandidateGatherer: ctx => ctx.AllPlayers
                         .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .OfType<Creature>()
+                        .Creatures()
                         .Cast<object>()
                         .ToList()),
             });

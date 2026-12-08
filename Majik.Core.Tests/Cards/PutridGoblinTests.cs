@@ -9,6 +9,7 @@ using Majik.Core.Services;
 using Majik.Core.Zones;
 using Xunit;
 using Creature = Majik.Core.Cards.Creature;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Cards;
 
@@ -25,7 +26,8 @@ namespace Majik.Core.Tests.Cards;
 /// </summary>
 public class PutridGoblinTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     [Fact]
     public void Shape_Is2_2_ZombieGoblin_With2ManaCost()
@@ -62,14 +64,13 @@ public class PutridGoblinTests
     [Fact]
     public void Persist_DiesWithNoCounter_ReturnsWithMinusOneOneCounter()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
-        var zones = new ZoneService(bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
+        var zones = _game.Services.Zones;
 
         var goblin = PutridGoblinFactory.Create(_alice);
-        _alice.Zones.Battlefield.AddCard(goblin);
-        goblin.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, goblin);
         triggers.BindCard(goblin);
 
         zones.MoveCardTo(goblin, ZoneType.Graveyard);
@@ -86,14 +87,13 @@ public class PutridGoblinTests
     [Fact]
     public void Persist_DiesWithCounter_DoesNotReturn()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
-        var zones = new ZoneService(bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
+        var zones = _game.Services.Zones;
 
         var goblin = PutridGoblinFactory.Create(_alice);
-        _alice.Zones.Battlefield.AddCard(goblin);
-        goblin.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, goblin);
         // It already bears a -1/-1 counter — the interveningIf (CR 603.4)
         // suppresses the Persist return.
         goblin.Counters.Add(CounterType.MinusOneMinusOne, 1);

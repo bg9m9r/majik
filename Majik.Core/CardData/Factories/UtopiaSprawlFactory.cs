@@ -99,8 +99,7 @@ public static class UtopiaSprawlFactory
     /// (<see cref="FactoryRouting"/>) invokes. AGENT-GATED (CR 614.12): attaches
     /// the triggered mana ability reading a shared <see cref="ColorChoice"/>
     /// holder (seeded to <see cref="LotusCobraFactory.DefaultColor"/> — Green,
-    /// Utopia Sprawl's own colour) and stashes the holder in
-    /// <see cref="ColorChoiceRegistry"/> so the routed-build overlay
+    /// Utopia Sprawl's own colour), declared on the card so the routed-build overlay
     /// (<see cref="ChooseColorPermanentBinder"/>) registers an agent-prompting
     /// <see cref="ChooseColorReplacement"/> that stamps the controller's pick as
     /// the Aura enters. Registers the trigger with the live per-game
@@ -138,8 +137,7 @@ public static class UtopiaSprawlFactory
         // colour. The dynamic trigger reads it at trigger time, and the overlay
         // ChooseColorReplacement stamps the agent's pick onto it as the Aura
         // enters. Stashed so ChooseColorPermanentBinder can find it.
-        var choice = new ColorChoice(chosenColor);
-        ColorChoiceRegistry.Set(card, choice);
+        var choice = ColorChoice.Declare(card, chosenColor);
 
         // "Whenever enchanted Forest is tapped for mana, its controller adds
         // an additional one mana of the chosen color." (CR 605.1b / 603.2.)

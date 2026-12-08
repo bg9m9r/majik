@@ -93,22 +93,9 @@ public static class ReturnAsAuraOnDeathEffect
         aura.SetOwner(deadPermanent.Owner ?? controller);
         aura.SetController(controller);
 
-        // Battlefield entry through ZoneService so CardMovedEvent fires
-        // (ETB observers see it enter). The Aura is minted off-battlefield
-        // first (Library sentinel, mirroring TokenFactory) then moved.
-        aura.SetZone(ZoneType.Library);
-        controller.Zones.Library.AddCard(aura);
-
-        if (zones != null)
-        {
-            zones.MoveCardTo(aura, ZoneType.Battlefield, controller);
-        }
-        else
-        {
-            controller.Zones.Library.RemoveCard(aura);
-            aura.SetZone(ZoneType.Battlefield);
-            controller.Zones.Battlefield.AddCard(aura);
-        }
+        // CR 111.1-2 — a new object is put onto the battlefield from no zone,
+        // replaced and announced once by the zone service (#3933).
+        ZoneService.PutNewObjectOntoBattlefield(aura, controller, zones);
 
         // CR 303.4f — the Aura enters already attached to the chosen host.
         aura.AttachTo(host);

@@ -13,6 +13,7 @@ using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -34,17 +35,16 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class BurstLightningTests
 {
-    private readonly EventBus _bus = new();
-    private readonly Majik.Core.Stack.Stack _stack;
+    private readonly TestGame _game = new();
+    private Majik.Core.Events.IEventBus _bus => _game.Services.EventBus;
+    private Majik.Core.Stack.Stack _stack => _game.Services.Stack;
     private readonly SpellCastFlow _flow;
-    private readonly ZoneService _zones;
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private Majik.Core.Services.ZoneService _zones => _game.Services.Zones;
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     public BurstLightningTests()
     {
-        _stack = new Majik.Core.Stack.Stack(_bus);
-        _zones = new ZoneService(_bus);
         _flow = new SpellCastFlow(_stack, _zones, _bus);
     }
 
@@ -55,7 +55,7 @@ public class BurstLightningTests
     [Fact]
     public void BurstLightning_IsInstant_AtCostR()
     {
-        var bl = BurstLightningFactory.Create(_alice);
+        var bl = (Instant)_game.Game.CreateCard(_alice, "Burst Lightning");
 
         bl.Name.Should().Be("Burst Lightning");
         bl.ManaCost.Should().Be("{R}");
@@ -117,9 +117,8 @@ public class BurstLightningTests
     /// </summary>
     private async Task CastAndResolveTargeting(object target, bool wasKicked)
     {
-        var bl = BurstLightningFactory.Create(_alice);
-        bl.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(bl);
+        var bl = (Instant)_game.Game.CreateCard(_alice, "Burst Lightning");
+        _game.Place(_alice, bl, ZoneType.Hand);
 
         var agent = new ScriptedAgent();
         agent.QueueTargets(new object[] { target });

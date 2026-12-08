@@ -4,6 +4,7 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Players;
+using Majik.Core.Primitives;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -114,8 +115,8 @@ public static class CruelCelebrantFactory
         {
             if (e.FromZone != ZoneType.Battlefield) return false;
             if (e.ToZone != ZoneType.Graveyard) return false;
-            if (!e.Card.HasType(CardType.Creature)
-                && !e.Card.HasType(CardType.Planeswalker)) return false;
+            if (!e.LkiHasType(CardType.Creature)
+                && !e.LkiHasType(CardType.Planeswalker)) return false;
             // CR 603.10 — read the dying object's controller from last-known
             // information at the instant of death (e.LkiController), NOT off
             // the moved card. Once a permanent leaves the battlefield the
@@ -137,9 +138,9 @@ public static class CruelCelebrantFactory
                 var controller = card.Controller ?? owner;
                 foreach (var opp in ContextOpponents.Of(ctx, controller))
                 {
-                    opp.LoseLife(DrainAmount);
+                    Fx.LoseLife(opp, DrainAmount);
                 }
-                controller.GainLife(GainAmount);
+                Fx.GainLife(controller, GainAmount);
                 return ValueTask.CompletedTask;
             });
 

@@ -10,6 +10,7 @@ using Majik.Core.StateMachine;
 using Majik.Core.Zones;
 using Xunit;
 using Xunit.Abstractions;
+using Majik.TestSupport;
 
 namespace Majik.Bot.Tests.Search;
 
@@ -40,9 +41,7 @@ public sealed class AdvanceFromTests
     {
         for (var i = 0; i < count; i++)
         {
-            var m = (Land)NamedCardFactory.Create("Mountain", p);
-            m.ChangeController(p);
-            p.Zones.Battlefield.AddCard(m);
+            p.Game!.Place(p, p.Game.CreateCard(p, "Mountain"), ZoneType.Battlefield);
         }
     }
 
@@ -52,7 +51,7 @@ public sealed class AdvanceFromTests
         {
             var l = new Land("Forest");
             l.ChangeOwner(p);
-            p.Zones.GetZone(ZoneType.Library).AddCard(l);
+            p.Game!.Place(p, l, ZoneType.Library);
         }
     }
 
@@ -60,21 +59,19 @@ public sealed class AdvanceFromTests
     {
         var c = new Creature(name, cost, power, toughness);
         c.ChangeOwner(p);
-        p.Zones.Battlefield.AddCard(c);
+        p.Game!.Place(p, c, ZoneType.Battlefield);
         c.ClearSummoningSickness();
         return c;
     }
 
     private static void AddToHand(Player p, string repoCardName)
     {
-        var card = new ScryfallCardFactory(Repo).Create(repoCardName, p);
-        p.Zones.Hand.AddCard(card);
+        p.Game!.Place(p, p.Game.CreateCard(p, repoCardName), ZoneType.Hand);
     }
 
     private static void AddLandToHand(Player p, string name = "Mountain")
     {
-        var land = (Land)NamedCardFactory.Create(name, p);
-        p.Zones.Hand.AddCard(land);
+        p.Game!.Place(p, p.Game.CreateCard(p, name), ZoneType.Hand);
     }
 
     // ── Comparison helpers (the spike's fingerprint / state hash) ─────────────
@@ -124,8 +121,9 @@ public sealed class AdvanceFromTests
     {
         await Task.Yield();
 
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 30);
+        var game = new TestGame(bob: new(Life: 30));
+        var alice = game.Alice;
+        var bob = game.Bob;
         AddMountains(alice, 1);
         AddLandToHand(alice);
         AddToHand(alice, "Lightning Bolt");
@@ -176,8 +174,9 @@ public sealed class AdvanceFromTests
     {
         await Task.Yield();
 
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 30);
+        var game = new TestGame(bob: new(Life: 30));
+        var alice = game.Alice;
+        var bob = game.Bob;
         AddMountains(alice, 1);
         AddLandToHand(alice);
         AddLandToHand(alice);
@@ -224,8 +223,9 @@ public sealed class AdvanceFromTests
     {
         await Task.Yield();
 
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 30);
+        var game = new TestGame(bob: new(Life: 30));
+        var alice = game.Alice;
+        var bob = game.Bob;
         AddReadyCreature(alice, "Grizzly Bears", "{1}{G}", 2, 2);
         AddLandToHand(alice);
         PadLibrary(alice);
@@ -270,8 +270,9 @@ public sealed class AdvanceFromTests
     {
         await Task.Yield();
 
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 30);
+        var game = new TestGame(bob: new(Life: 30));
+        var alice = game.Alice;
+        var bob = game.Bob;
         AddMountains(alice, 1);
         AddLandToHand(alice);
         AddToHand(alice, "Lightning Bolt");
@@ -323,8 +324,9 @@ public sealed class AdvanceFromTests
     {
         await Task.Yield();
 
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 30);
+        var game = new TestGame(bob: new(Life: 30));
+        var alice = game.Alice;
+        var bob = game.Bob;
         AddMountains(alice, 2);
         AddToHand(alice, "Lightning Bolt");
         AddToHand(alice, "Lightning Bolt");
@@ -358,8 +360,9 @@ public sealed class AdvanceFromTests
     {
         await Task.Yield();
 
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 30);
+        var game = new TestGame(bob: new(Life: 30));
+        var alice = game.Alice;
+        var bob = game.Bob;
         AddReadyCreature(alice, "Grizzly Bears", "{1}{G}", 2, 2);
         AddReadyCreature(bob, "Craw Wurm", "{4}{G}{G}", 5, 5);
         PadLibrary(alice);
@@ -394,7 +397,7 @@ public sealed class AdvanceFromTests
     [Fact]
     public void Eligibility_PlainPriority_EmptyStack_MainPhase_IsEligible()
     {
-        var players = new[] { new Player("A", 20), new Player("B", 20) };
+        var players = new TestGame().Players;
         SnapshotPolicy.IsCacheEligible(players, PriorityDecision(), PhaseStateType.PreCombatMain)
             .Should().BeTrue();
     }
@@ -402,7 +405,7 @@ public sealed class AdvanceFromTests
     [Fact]
     public void Eligibility_TerminalDecision_IsNotEligible()
     {
-        var players = new[] { new Player("A", 20), new Player("B", 20) };
+        var players = new TestGame().Players;
         SnapshotPolicy.IsCacheEligible(players, SimDecision.Terminal(1.0), PhaseStateType.PreCombatMain)
             .Should().BeFalse();
     }
@@ -410,11 +413,12 @@ public sealed class AdvanceFromTests
     [Fact]
     public void Eligibility_NonEmptyStackZone_OnAnyPlayer_IsNotEligible()
     {
-        var a = new Player("A", 20);
-        var b = new Player("B", 20);
+        var game = new TestGame();
+        var a = game.Alice;
+        var b = game.Bob;
         var onStack = new Instant("Shock", "{R}");
         onStack.ChangeOwner(b);
-        b.Zones.GetZone(ZoneType.Stack).AddCard(onStack);
+        game.Place(b, onStack, ZoneType.Stack);
 
         SnapshotPolicy.IsCacheEligible(new[] { a, b }, PriorityDecision(), PhaseStateType.PreCombatMain)
             .Should().BeFalse("spike BREAK 1 — a spell on the stack is lost by a players-only snapshot");
@@ -423,7 +427,7 @@ public sealed class AdvanceFromTests
     [Fact]
     public void Eligibility_DeclareBlockers_IsNotEligible()
     {
-        var players = new[] { new Player("A", 20), new Player("B", 20) };
+        var players = new TestGame().Players;
         var decision = new SimDecision(
             SimDecisionKind.DeclareBlockers, new[] { SimMove.ForTest("Block:{}") });
         SnapshotPolicy.IsCacheEligible(players, decision, PhaseStateType.Combat)
@@ -433,7 +437,7 @@ public sealed class AdvanceFromTests
     [Fact]
     public void Eligibility_MidCombatPriority_IsNotEligible()
     {
-        var players = new[] { new Player("A", 20), new Player("B", 20) };
+        var players = new TestGame().Players;
         SnapshotPolicy.IsCacheEligible(players, PriorityDecision(), PhaseStateType.Combat)
             .Should().BeFalse(
                 "spike BREAK 3 — a priority window inside combat sits after declarations " +
@@ -443,7 +447,7 @@ public sealed class AdvanceFromTests
     [Fact]
     public void Eligibility_DeclareAttackersAsk_IsEligible()
     {
-        var players = new[] { new Player("A", 20), new Player("B", 20) };
+        var players = new TestGame().Players;
         var decision = new SimDecision(
             SimDecisionKind.DeclareAttackers, new[] { SimMove.ForTest("Attack:{}") });
         SnapshotPolicy.IsCacheEligible(players, decision, PhaseStateType.Combat)
@@ -467,8 +471,9 @@ public sealed class AdvanceFromTests
     {
         await Task.Yield();
 
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 30);
+        var game = new TestGame(bob: new(Life: 30));
+        var alice = game.Alice;
+        var bob = game.Bob;
         AddMountains(alice, 3);
         AddReadyCreature(alice, "Grizzly Bears", "{1}{G}", 2, 2);
         AddToHand(alice, "Lightning Bolt");

@@ -111,7 +111,7 @@ public static class FuryFactory
                     {
                         if (raw is Permanent p
                             && p.Zone == ZoneType.Battlefield
-                            && (p is Creature || p.IsEffectivePlaneswalker() || p is Planeswalker))
+                            && (p is Creature || p.IsEffectivePlaneswalker()))
                         {
                             targets.Add(p);
                         }

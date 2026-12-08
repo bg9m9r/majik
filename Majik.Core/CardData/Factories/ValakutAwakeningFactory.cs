@@ -160,7 +160,6 @@ public static class ValakutAwakeningFactory
                         // Append = BOTTOM of library (top is index 0 — see
                         // Fx.DrawCards, which draws the first card).
                         caster.Zones.Library.AddCard(card);
-                        card.SetZone(ZoneType.Library);
                         bottomedCount++;
                     }
 

@@ -44,9 +44,13 @@ public sealed class AttackingControlledKeywordStaticEffect : StaticAbilityEffect
     public override bool IsActive() =>
         _source.Zone == Majik.Core.Zones.ZoneType.Battlefield;
 
-    public override bool AppliesTo(Creature creature)
+    public override bool AppliesTo(Creature creature) => AppliesTo((Permanent)creature);
+
+    public override bool AppliesTo(Permanent creature)
     {
         if (creature.Zone != Majik.Core.Zones.ZoneType.Battlefield) return false;
+        // #4352 — an attacking land animated into a creature counts (CR 613.8).
+        if (!IsCreatureForLaterLayer(creature)) return false;
         // "you control" — CR 109.4. Read the LIVE controller of the source.
         if (!ReferenceEquals(creature.Controller, _source.Controller)) return false;
         // "attacking creatures" — CR 508.1. Consult the live combat membership.

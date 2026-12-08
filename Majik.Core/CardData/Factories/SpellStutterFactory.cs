@@ -147,7 +147,7 @@ public static class SpellStutterFactory
         caster == null
             ? 0
             : caster.Zones.Battlefield.GetCards()
-                .OfType<Creature>()
+                .Creatures()
                 .Count(c => c.HasSubtype(CardSubtype.Faerie));
 
     /// <summary>

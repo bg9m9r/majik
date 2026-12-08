@@ -8,7 +8,7 @@ using Majik.Core.Stack;
 using Majik.Core.Zones;
 using Moq;
 using Xunit;
-using Spell = Majik.Core.Spells.Spell;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Services;
 
@@ -18,20 +18,21 @@ namespace Majik.Core.Tests.Services;
 /// </summary>
 public class StackResolverTests
 {
-    private readonly Mock<IEventBus> _eventBusMock;
-    private readonly StackResolver _resolver;
+    private readonly TestGame _game = new();
+    private readonly Mock<IEventBus> _eventBusMock = new();
+    private StackResolver _resolver => _game.Services.Resolver;
 
     public StackResolverTests()
     {
-        _eventBusMock = new Mock<IEventBus>();
-        _resolver = new StackResolver(_eventBusMock.Object);
+        // The game's own events, mirrored to the mock the tests verify.
+        _game.Services.EventBus.Subscribe<StackObjectResolvedEvent>(_eventBusMock.Object.Publish);
     }
 
     [Fact]
     public void ResolveTop_EmptyStack_ReturnsNull()
     {
         // Arrange
-        var stack = new Majik.Core.Stack.Stack();
+        var stack = _game.Services.Stack;
 
         // Act
         var result = _resolver.ResolveTop(stack);
@@ -44,11 +45,10 @@ public class StackResolverTests
     public void ResolveTop_SpellOnStack_ResolvesAndMovesToGraveyard()
     {
         // Arrange
-        var stack = new Majik.Core.Stack.Stack();
-        var player = new Player("Alice", 20);
-        var card = new Instant("Lightning Bolt", "R") { Owner = player };
-        var spell = new Spell(card, player);
-        stack.Push(spell);
+        var stack = _game.Services.Stack;
+        var player = _game.Alice;
+        var card = new Instant("Lightning Bolt", "R");
+        var spell = _game.PushSpell(player, card);
 
         // Act
         var result = _resolver.ResolveTop(stack);
@@ -63,11 +63,10 @@ public class StackResolverTests
     public void ResolveTop_CreatureSpell_MovesToBattlefield()
     {
         // Arrange
-        var stack = new Majik.Core.Stack.Stack();
-        var player = new Player("Alice", 20);
-        var card = new Creature("Grizzly Bears", "1G", 2, 2) { Owner = player };
-        var spell = new Spell(card, player);
-        stack.Push(spell);
+        var stack = _game.Services.Stack;
+        var player = _game.Alice;
+        var card = new Creature("Grizzly Bears", "1G", 2, 2);
+        var spell = _game.PushSpell(player, card);
 
         // Act
         _resolver.ResolveTop(stack);
@@ -81,11 +80,10 @@ public class StackResolverTests
     public void ResolveTop_PublishesResolvedEvent()
     {
         // Arrange
-        var stack = new Majik.Core.Stack.Stack();
-        var player = new Player("Alice", 20);
-        var card = new Instant("Lightning Bolt", "R") { Owner = player };
-        var spell = new Spell(card, player);
-        stack.Push(spell);
+        var stack = _game.Services.Stack;
+        var player = _game.Alice;
+        var card = new Instant("Lightning Bolt", "R");
+        var spell = _game.PushSpell(player, card);
 
         // Act
         _resolver.ResolveTop(stack);
@@ -106,7 +104,7 @@ public class StackResolverTests
     public void CanResolve_EmptyStack_ReturnsFalse()
     {
         // Arrange
-        var stack = new Majik.Core.Stack.Stack();
+        var stack = _game.Services.Stack;
 
         // Act
         var result = _resolver.CanResolve(stack);
@@ -119,11 +117,10 @@ public class StackResolverTests
     public void CanResolve_NonEmptyStack_ReturnsTrue()
     {
         // Arrange
-        var stack = new Majik.Core.Stack.Stack();
-        var player = new Player("Alice", 20);
-        var card = new Instant("Lightning Bolt", "R") { Owner = player };
-        var spell = new Spell(card, player);
-        stack.Push(spell);
+        var stack = _game.Services.Stack;
+        var player = _game.Alice;
+        var card = new Instant("Lightning Bolt", "R");
+        var spell = _game.PushSpell(player, card);
 
         // Act
         var result = _resolver.CanResolve(stack);
@@ -146,14 +143,12 @@ public class StackResolverTests
     public void ResolveAll_ResolvesAllObjects()
     {
         // Arrange
-        var stack = new Majik.Core.Stack.Stack();
-        var player = new Player("Alice", 20);
-        var card1 = new Instant("Lightning Bolt", "R") { Owner = player };
-        var card2 = new Instant("Fireball", "2RR") { Owner = player };
-        var spell1 = new Spell(card1, player);
-        var spell2 = new Spell(card2, player);
-        stack.Push(spell1);
-        stack.Push(spell2);
+        var stack = _game.Services.Stack;
+        var player = _game.Alice;
+        var card1 = new Instant("Lightning Bolt", "R");
+        var card2 = new Instant("Fireball", "2RR");
+        _game.PushSpell(player, card1);
+        _game.PushSpell(player, card2);
 
         // Act
         _resolver.ResolveAll(stack);

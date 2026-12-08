@@ -7,6 +7,7 @@ using Majik.Core.Counters;
 using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Players;
+using Majik.Core.Services;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -20,13 +21,9 @@ namespace Majik.Core.CardData.Factories;
 ///    become untapped, remove a stun counter from it instead.)
 ///    {1}{U}: Untap this creature."
 ///
-/// The base shape (name / Creature — Faerie Wizard / {U} / 3/3) is materialised
-/// from the embedded JSON definition (<c>sleep-cursed-faerie.json</c>) via
-/// <see cref="CardDefinitionLoader.FromEmbeddedResource"/> +
-/// <see cref="CardDefinitionFactory.Build"/>. The keyword markers, the
-/// enters-tapped-with-stun-counters ETB trigger, and the {1}{U} untap ability
-/// are layered on here — the JSON ability schema expresses none of these (same
-/// posture as <see cref="FloodpitsDrownerFactory"/>).
+/// #4050 — the counters it enters with are a replacement (CR 122.6, 614.1c)
+/// that EntersWithCountersBinder registers from the oracle text: it enters
+/// with them, and no player gets priority while it has none.
 ///
 /// ## Implemented (v1)
 /// - <b>3/3 Creature — Faerie Wizard, {U}</b>, owner / controller wired.
@@ -36,13 +33,9 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="KappaCannoneerFactory"/>'s Ward marker). Ward's
 ///   battlefield-attached counter trigger is not yet a primitive; the marker is
 ///   structural-only, matching Kappa Cannoneer's posture.
-/// - <b>ETB trigger (CR 603.6a)</b>, fired by <see cref="CardMovedEvent"/> into
-///   <see cref="ZoneType.Battlefield"/>: "this creature enters tapped with
-///   three stun counters on it." On resolution it taps itself (CR 701.20) and
-///   places three <see cref="CounterType.Stun"/> counters on it (CR 122.1c).
-///   The stun counters are honoured by the untap-step replacement in
-///   <c>TurnDriver.UntapStep</c> (CR 122.1g) — exactly the same source of
-///   truth Floodpits Drowner's stun counter reads.
+/// - #4050 — the counters it enters with are a replacement (CR 122.6, 614.1c)
+///   that EntersWithCountersBinder registers from the oracle text: it enters
+///   with them, and no player gets priority while it has none.
 /// - <b>{1}{U} activated ability (CR 602): "Untap this creature."</b> Its
 ///   effect routes through <see cref="StunAwareUntap"/>: per CR 122.1g a stun
 ///   counter is a replacement for ANY untap event (not just the untap step), so
@@ -78,10 +71,9 @@ public static class SleepCursedFaerieFactory
 
     /// <summary>
     /// Construct Sleep-Cursed Faerie owned and controlled by
-    /// <paramref name="owner"/>. The base shape is materialised from the
-    /// embedded JSON definition; the keyword markers, ETB trigger, and {1}{U}
-    /// untap ability are layered on here. This is the overload
-    /// <see cref="NamedCardFactory"/> dispatches to.
+    /// #4050 — the counters it enters with are a replacement (CR 122.6,
+    /// 614.1c) that EntersWithCountersBinder registers from the oracle text:
+    /// it enters with them, and no player gets priority while it has none.
     /// </summary>
     public static Creature Create(Player owner)
     {
@@ -93,43 +85,15 @@ public static class SleepCursedFaerieFactory
         card.AddAbility(new KeywordAbility(FlyingKeyword, card, owner));
         card.AddAbility(new KeywordAbility(WardKeyword, card, owner));
 
-        // ETB trigger (CR 603.6a) — enters tapped with three stun counters.
-        card.AddAbility(BuildEtbTrigger(card, owner));
+        // #4050 — "enters tapped with three stun counters" is a replacement
+        // (CR 122.6, 614.1c), registered from the oracle text by
+        // EntersTappedBinder and EntersWithCountersBinder: it enters tapped with
+        // the counters, no trigger.
 
         // {1}{U} activated ability (CR 602) — "Untap this creature."
         card.AddAbility(BuildUntapAbility(card, owner));
 
         return card;
-    }
-
-    // --- ETB: enters tapped with three stun counters -----------------------
-
-    private static TriggeredAbility BuildEtbTrigger(Creature card, Player owner)
-    {
-        var etbCondition = new EventTriggerCondition<CardMovedEvent>(
-            (e, _) => ReferenceEquals(e.Card, card) && e.ToZone == ZoneType.Battlefield);
-
-        var etbEffect = new Effect(
-            "Sleep-Cursed Faerie — enters tapped with three stun counters",
-            () =>
-            {
-                if (card.Zone != ZoneType.Battlefield) return;
-
-                // CR 701.20 — enters tapped. Tap() throws if already tapped, so
-                // only tap when currently untapped (idempotent on re-entry).
-                if (!card.IsTapped) card.Tap();
-
-                // CR 122.1c / 122.1g — three stun counters. The untap-step
-                // replacement in TurnDriver.UntapStep removes one per untap.
-                card.Counters.Add(CounterType.Stun, StunCountersOnEntry);
-            });
-
-        return new TriggeredAbility(
-            source: card,
-            controller: owner,
-            condition: etbCondition,
-            effects: new IEffect[] { etbEffect },
-            activeZones: new[] { ZoneType.Battlefield });
     }
 
     // --- {1}{U}: Untap this creature ---------------------------------------
@@ -162,11 +126,11 @@ public static class SleepCursedFaerieFactory
 
         if (card.Counters.Count(CounterType.Stun) > 0)
         {
-            card.Counters.Remove(CounterType.Stun, 1);
+            CountersService.Remove(card, CounterType.Stun, 1);
             return;
         }
 
         // Untap() throws when already untapped — guard the no-op case.
-        if (card.IsTapped) card.Untap();
+        Majik.Core.Primitives.Fx.Untap(card);
     }
 }

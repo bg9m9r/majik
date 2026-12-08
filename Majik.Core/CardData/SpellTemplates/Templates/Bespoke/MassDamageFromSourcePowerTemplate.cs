@@ -90,10 +90,10 @@ public sealed class MassDamageFromSourcePowerTemplate : ISpellTemplate
                     // legacy callers that build params by hand, fall back to
                     // the caster's own battlefield view.
                     var players = allPlayers ?? new[] { caster };
-                    var seen = new HashSet<Creature>();
+                    var seen = new HashSet<Permanent>();
                     foreach (var pl in players)
                     {
-                        foreach (var c in pl.Zones.Battlefield.GetCards().OfType<Creature>())
+                        foreach (var c in pl.Zones.Battlefield.GetCards().Creatures())
                         {
                             if (ReferenceEquals(c, sc)) continue;
                             if (seen.Add(c)) Majik.Core.Primitives.Fx.DealDamageFrom(sc, c, power);

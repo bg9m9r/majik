@@ -41,7 +41,7 @@ namespace Majik.Core.CardData.Factories;
 /// ## Deferred (v1 gaps)
 ///
 /// - <b>Agent prompt for which creature to tap</b> — the cost falls back
-///   to the first eligible (untapped, no summoning sickness, not the drum
+///   to the first eligible (untapped, not the drum
 ///   itself) creature on the controller's battlefield via
 ///   <see cref="TapAnotherUntappedCreatureCost"/>'s deterministic pick.
 ///   Agents can pre-set <see cref="TapAnotherUntappedCreatureCost.Target"/>

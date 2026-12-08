@@ -187,7 +187,7 @@ public static class LunarConvocationFactory
 
                 foreach (var opp in ContextOpponents.Of(ctx, controller))
                 {
-                    opp.LoseLife(DrainAmount);
+                    Fx.LoseLife(opp, DrainAmount);
                 }
                 return ValueTask.CompletedTask;
             });

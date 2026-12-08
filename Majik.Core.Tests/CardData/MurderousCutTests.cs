@@ -173,7 +173,7 @@ public class MurderousCutTests
             _alice, cut,
             MurderousCutFactory.BuildSpellDefinition(t => t),
             agent, ctx,
-            delveCost: delve);
+            additionalCosts: new Majik.Core.Costs.IAdditionalCost[] { delve });
 
         // Delve payment exiled all 4 graveyard cards.
         _alice.Zones.Graveyard.GetCards().Should().BeEmpty();

@@ -216,10 +216,10 @@ public static class DecreeOfPainFactory
                     // creature's controller (CR 112.7a — controller is
                     // null once the card hits the graveyard, so it has
                     // to be captured before the move).
-                    var pairs = new List<(Creature creature, Player controller)>();
+                    var pairs = new List<(Permanent creature, Player controller)>();
                     foreach (var pl in allPlayers)
                     {
-                        foreach (var c in pl.Zones.Battlefield.GetCards().OfType<Creature>())
+                        foreach (var c in pl.Zones.Battlefield.GetCards().Creatures())
                         {
                             var ctrl = c.Controller ?? c.Owner;
                             if (ctrl == null) continue;
@@ -282,7 +282,7 @@ public static class DecreeOfPainFactory
                 {
                     foreach (var pl in allPlayers)
                     {
-                        foreach (var c in pl.Zones.Battlefield.GetCards().OfType<Creature>())
+                        foreach (var c in pl.Zones.Battlefield.GetCards().Creatures())
                         {
                             if (c.ActiveEffects != null)
                             {

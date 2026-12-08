@@ -1,9 +1,11 @@
 using FluentAssertions;
 using Majik.Core.CardData;
 using Majik.Core.Effects;
+using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -21,15 +23,6 @@ public sealed class ChooseCreatureTypeGuardTests
     /// <summary>Implemented cards that still choose no type in a game.</summary>
     private static readonly Dictionary<string, string> Known = new(StringComparer.Ordinal)
     {
-        ["Adaptive Automaton"] = "#4160",
-        ["Banner of Kinship"] = "#4160",
-        ["Cavern of Souls"] = "#4160",
-        ["Metallic Mimic"] = "#4160",
-        ["Patchwork Banner"] = "#4160",
-        ["Pillar of Origins"] = "#4160",
-        ["Secluded Courtyard"] = "#4160",
-        ["Three Tree City"] = "#4160",
-        ["Unclaimed Territory"] = "#4160",
     };
 
     private static IEnumerable<string> CardsThatChooseACreatureType() =>
@@ -40,12 +33,10 @@ public sealed class ChooseCreatureTypeGuardTests
 
     private static bool AsksInAGame(string name)
     {
-        var owner = new Player("Alice");
-        var opponent = new Player("Bob");
-        var services = GameServices.Scratch(() => new[] { owner, opponent });
-        var card = DeckCardBuilder.Build(name, owner, Repo, services.Replacements, services.Effects,
-            services.Triggers, services.Zones, services.EventBus,
-            routeThroughNamedFactories: true, services: services);
+        using var game = new TestGame();
+        var owner = game.Alice;
+        var services = game.Services;
+        var card = game.Game.CreateCard(owner, name);
         return services.Replacements.Registered<ZoneMoveIntent>()
             .OfType<ChooseCreatureTypeReplacement>()
             .Any(r => r.Applies(new ZoneMoveIntent(card, ZoneType.Hand, ZoneType.Battlefield, owner), Array.Empty<object>()));
@@ -62,23 +53,17 @@ public sealed class ChooseCreatureTypeGuardTests
     }
 
     [Fact]
-    public void EveryCreatureType_IsOffered_IncludingTypesWithNoEnumValue()
+    public void EveryCreatureType_IsOffered_AndHasAnEnumValue()
     {
         CreatureTypes.All.Should().Contain(["Elf", "Human", "Assembly-Worker", "Phyrexian"]);
         CreatureTypes.All.Should().NotContain(["Forest", "Equipment", "Aura", "Ajani"], "only creature types (CR 205.3m)");
-        CreatureTypes.All.Count(n => CreatureTypes.ToSubtype(n) is null).Should().BeGreaterThan(0,
-            "types the enum lacks (#4128) are still offered; they match nothing until #4128 adds them");
+        CreatureTypes.All.Where(n => CreatureTypes.ToSubtype(n) is null).Should().BeEmpty(
+            "every printed creature type has a CardSubtype value (#4128), so choosing any of them matches the cards that print it");
+        CreatureTypes.All.Should().Contain("Mole");
     }
 
-    private static Majik.Core.Cards.ICard Put(Player p, string name, ZoneType zone)
-    {
-        var services = GameServices.Scratch(() => new[] { p });
-        var card = DeckCardBuilder.Build(name, p, Repo, services.Replacements, services.Effects,
-            services.Triggers, services.Zones, services.EventBus, routeThroughNamedFactories: true, services: services);
-        (zone == ZoneType.Battlefield ? p.Zones.Battlefield : p.Zones.Hand).AddCard(card);
-        card.SetZone(zone);
-        return card;
-    }
+    private static Majik.Core.Cards.ICard Put(Player p, string name, ZoneType zone) =>
+        p.Game!.Place(p, p.Game.CreateCard(p, name), zone);
 
     // The bot's pick (the first ranked type): for a choice that hurts, the
     // opponents' most common creature type on the battlefield; otherwise the
@@ -86,8 +71,9 @@ public sealed class ChooseCreatureTypeGuardTests
     [Fact]
     public void Ranked_Hostile_PutsTheOpponentsMostCommonTypeFirst_Friendly_TheChoosersOwn()
     {
-        var alice = new Player("Alice");
-        var bob = new Player("Bob");
+        using var game = new TestGame();
+        var alice = game.Alice;
+        var bob = game.Bob;
         Put(alice, "Grizzly Bears", ZoneType.Battlefield);
         Put(alice, "Grizzly Bears", ZoneType.Battlefield);
         Put(alice, "Grizzly Bears", ZoneType.Hand);
@@ -104,6 +90,21 @@ public sealed class ChooseCreatureTypeGuardTests
             "every type is still offered, only the order changes");
     }
 
+    // A turn-one Cavern of Souls with no creature drawn yet: the bot names the
+    // type most common in its deck (its library), not the first alphabetically.
+    [Fact]
+    public void Ranked_Friendly_CountsTheChoosersDeck_WhenNoCreatureIsInHandOrPlay()
+    {
+        using var game = new TestGame();
+        var alice = game.Alice;
+        var bob = game.Bob;
+        Put(alice, "Llanowar Elves", ZoneType.Hand);
+        foreach (var _ in Enumerable.Range(0, 3)) Put(alice, "Grizzly Bears", ZoneType.Library);
+
+        CreatureTypes.Ranked(alice, new[] { alice, bob }, againstOpponents: false)[0].Should().Be("Bear",
+            "three Bears in the library outnumber one Elf in hand");
+    }
+
     [Fact]
     public void ATwoWordCreatureType_IsOneType()
     {
@@ -115,7 +116,7 @@ public sealed class ChooseCreatureTypeGuardTests
     public void ATypeNoCardCarriesYet_IsMarkedOnItsLabel()
     {
         new CreatureTypeOption("Elf").ToString().Should().Be("Elf");
-        var missing = CreatureTypes.All.First(n => CreatureTypes.ToSubtype(n) is null);
+        const string missing = "Gobbledygook"; // a type no card prints, so no enum value
         new CreatureTypeOption(missing).ToString().Should().Be(missing + CreatureTypeOption.NoCardMarker);
     }
 }

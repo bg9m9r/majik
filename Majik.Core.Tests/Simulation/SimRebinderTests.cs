@@ -3,6 +3,7 @@ using Majik.Core.Abilities;
 using Majik.Core.CardData;
 using Majik.Core.Cards;
 using Majik.Core.Events;
+using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Rules;
 using Majik.Core.Simulation;
@@ -27,7 +28,7 @@ public sealed class SimRebinderTests
         var copyPlayer = new Player("Alice");
         var live = new Land("Sunbaked Canyon");
         var copy = (Land)live.CloneForSim();
-        var services = new SimServices(GameServices.Scratch(), null!);
+        var services = new SimServices(GameBuilder.BuildDetached().Services);
         var rebinder = new SimRebinder(
             new Dictionary<Guid, ICard> { [live.InstanceId] = copy },
             new Dictionary<Player, Player> { [livePlayer] = copyPlayer },
@@ -113,8 +114,10 @@ public sealed class SimRebinderTests
         switch (when)
         {
             case "leaves the library":
+                // CR 110.5d — onto the battlefield, where its {T} ability can
+                // be activated (a land in hand can't be tapped, #4616).
                 copyAlice.Zones.Library.RemoveCard(copyLand);
-                copyAlice.Zones.Hand.AddCard(copyLand);
+                copyAlice.Zones.Battlefield.AddCard(copyLand);
                 ability = (ManaAbility)copyLand.Abilities.Single();
                 break;
             case "abilities read":
@@ -150,7 +153,7 @@ public sealed class SimRebinderTests
         var liveEffects = new Majik.Core.Effects.ContinuousEffectsService(new EventBus());
         var creature = new Creature("Monastery Swiftspear", "{R}", 1, 2) { Controller = livePlayer, Owner = livePlayer };
         var prowess = Majik.Core.Keywords.ProwessFactory.Build(creature, liveEffects);
-        var copyServices = new SimServices(GameServices.Scratch(), null!);
+        var copyServices = new SimServices(GameBuilder.BuildDetached().Services);
         var rebinder2 = new SimRebinder(new Dictionary<Guid, ICard>(), new Dictionary<Player, Player> { [livePlayer] = copyPlayer },
             copyServices);
         var copiedProwess = (TriggeredAbility)rebinder2.Rebind(prowess)!;
@@ -186,7 +189,9 @@ public sealed class SimRebinderTests
     /// no instance field, or it passes the deep-immutability rule (every field
     /// readonly, of a sealed or struct immutable type), or it is one of the
     /// listed value types whose every field, at every level, is readonly. The
-    /// card repository is the one listed exception (read-only after load).
+    /// card repository is one listed exception (read-only after load). A
+    /// <c>[GeneratedRegex]</c> type is the other: it is a <c>Regex</c>, which
+    /// the rebinder already shares, emitted into this assembly.
     /// Marking a mutable type (an effect) immutable fails here.
     /// </summary>
     [Fact]
@@ -199,6 +204,14 @@ public sealed class SimRebinderTests
             if (SimRebinder.Classify(t) != SimRebinder.Kind.Leaf) continue;
             if (SimRebinder.Fields(t).Length == 0) continue;
             if (typeof(ICardRepository).IsAssignableFrom(t)) continue;
+            // A Regex is immutable and thread-safe by contract (the Regex class
+            // documentation): its fields are not readonly only because the
+            // constructor of a derived class assigns them, which is what the
+            // [GeneratedRegex] source generator emits. Matching state lives in
+            // a RegexRunner rented per call, never in the Regex. A generated
+            // Regex is the same object as `new Regex(...)`, which the sweep
+            // never sees because that type is not in this assembly.
+            if (typeof(System.Text.RegularExpressions.Regex).IsAssignableFrom(t)) continue;
             if (SimRebinder.IsDeeplyImmutable(t)) continue;
             if ((t == typeof(Majik.Core.ValueObjects.ManaCost) || t == typeof(Majik.Core.ValueObjects.ManaPool)) && AllReadonly(t)) continue; // values; ManaCost also memoises its hybrid resolutions (derived, the same for every reader)
             wrong.Add(t.FullName!);

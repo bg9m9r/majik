@@ -154,9 +154,63 @@ public sealed record CardSnapshotDto(
     // ("Elf", "Assembly-Worker"), for a permanent that chooses one (Plague
     // Engineer). Public: the choice is announced. Null when the permanent
     // chooses none, or off the battlefield.
-    string? ChosenCreatureType = null);
+    string? ChosenCreatureType = null,
+    // #4156 — false when the engine does not implement the card, so it can't
+    // be cast or played (a client greys it out). True for every other card.
+    bool IsPlayable = true,
+    // #4156 — why the card is refused ("Faithless Looting is not implemented
+    // in full: ..."). Set only when IsPlayable is false; null otherwise.
+    string? NotPlayableReason = null,
+    // #3983 — the card name chosen as this permanent entered (Pithing Needle,
+    // Meddling Mage, CR 614.12). Public: the choice is announced. Null when the
+    // permanent chooses none, or off the battlefield.
+    string? ChosenCardName = null,
+    // zone fan (#4397) — CR 400.2: the zone a card is in (the ZoneType name:
+    // "Library", "Hand", "Battlefield", "Graveyard", "Exile", "Stack",
+    // "Command", "Sideboard") and its owner's player id. Both are public even
+    // when the card itself is hidden, so a client can open the right pile.
+    // Null only from constructions predating these fields (and OwnerId for a
+    // card with no owner).
+    string? Zone = null,
+    Guid? OwnerId = null,
+    // majik.client#52 — what the refused card is missing, in plain words for
+    // a player, as one sentence that names neither the card nor an item
+    // ("Dash is not supported yet."). A client shows it beside the card;
+    // NotPlayableReason stays the full reason. Set only when IsPlayable is
+    // false; null otherwise.
+    string? NotPlayableSummary = null);
 
-public sealed record AbilityDto(string Kind, string Description, Guid? Id = null);
+/// <summary>One ability of a card.</summary>
+/// <param name="Kind">"Activated", "Loyalty", "Triggered", "Static", ….</param>
+/// <param name="Description">A label. For an activated ability the object has
+/// because another card's abilities are granted to it (#4350: Agatha's Soul
+/// Cauldron, CR 613.1f / 607.2a) it is readable: "<see cref="Text"/> (from
+/// <see cref="GrantedFromCardName"/>)". Otherwise unchanged (an activated
+/// ability's type name, a loyalty ability's signed cost).</param>
+/// <param name="Id">The ability id to echo back in
+/// <c>ActivateAbilityCommand.AbilityId</c> / <c>ActivateLoyaltyAbilityCommand</c>.</param>
+/// <param name="Text">#4350 — a granted ability's rules text as this object has
+/// it: the printed line of the card it came from, with that card's name read as
+/// this object's (CR 201.5): "Remove a +1/+1 counter from Badgermole Cub: It
+/// deals 1 damage to any target." Null for an object's own abilities.</param>
+/// <param name="Cost">#4350 — a granted ability's cost, the text before the
+/// colon ("{4}", "Remove a +1/+1 counter from Badgermole Cub"). Null for an
+/// object's own abilities.</param>
+/// <param name="GrantedFromCardName">#4350 — the card a granted ability came
+/// from ("Walking Ballista"). Null for an object's own abilities.</param>
+/// <param name="GrantedFromCardId">#4350 — that card's instance id (an exiled
+/// card, listed in the granting permanent's <c>ImprintedCards</c>).</param>
+/// <param name="GrantedByCardId">#4350 — the instance id of the permanent whose
+/// effect grants the ability (the Cauldron).</param>
+public sealed record AbilityDto(
+    string Kind,
+    string Description,
+    Guid? Id = null,
+    string? Text = null,
+    string? Cost = null,
+    string? GrantedFromCardName = null,
+    Guid? GrantedFromCardId = null,
+    Guid? GrantedByCardId = null);
 
 /// <summary>One object on the stack. <see cref="GameStateDto.Stack"/> lists
 /// them BOTTOM to TOP: the last element is the top of the stack, the object
@@ -562,7 +616,64 @@ public sealed record PromptDto(
     /// obeys, counted as described on <see cref="AttackOptions"/> (attacks)
     /// and <see cref="BlockOptions"/> (blocks). 0 when no requirement applies.
     /// </summary>
-    int? RequirementsToObey = null);
+    int? RequirementsToObey = null,
+    /// <summary>
+    /// CR 115.1b / 601.2c / 602.2b — targets prompts only (<c>ExpectedKinds</c>
+    /// contains <c>ChooseTargetsCommand</c>; null on every other prompt kind):
+    /// how many targets this requirement takes and which of the spell's or
+    /// ability's requirements it is. A <c>ChooseTargetsCommand</c> names
+    /// between <see cref="TargetsViewDto.MinTargets"/> and
+    /// <see cref="TargetsViewDto.MaxTargets"/> different candidates; "up to
+    /// one target" has a minimum of 0, so answering with no target is legal.
+    /// </summary>
+    TargetsViewDto? TargetsView = null,
+    /// <summary>
+    /// #3983 — "choose a card name" prompts only (<c>ExpectedKinds</c> contains
+    /// <c>ChooseCardNameCommand</c>; null on every other prompt kind): CR 201.3,
+    /// the player may name any card. Answered with <c>ChooseCardNameCommand</c>;
+    /// <see cref="Majik.Core.Api.GameFacade.SearchCardNames"/> searches the names.
+    /// </summary>
+    CardNameViewDto? CardNameView = null);
+
+/// <summary>
+/// #3983 — body of <see cref="PromptDto.CardNameView"/>: a "choose a card name"
+/// question (Pithing Needle, Cabal Therapist, The Stone Brain, CR 201.3).
+/// </summary>
+/// <param name="Label">What is asked ("Pithing Needle: choose a card name").</param>
+/// <param name="Suggested">Names the player has seen (an opponent's revealed hand,
+/// permanents, graveyard and exile), most likely first: shown above the search.</param>
+/// <param name="NonlandOnly">"a nonland card name": a land's name is refused.</param>
+/// <param name="SourceCardName">The card asking.</param>
+public sealed record CardNameViewDto(
+    string Label,
+    IReadOnlyList<string> Suggested,
+    bool NonlandOnly,
+    string? SourceCardName);
+
+/// <summary>
+/// Body of <see cref="PromptDto.TargetsView"/> (#4349). The engine asks for a
+/// spell's or ability's targets one requirement at a time, in printed order
+/// (CR 601.2c, 602.2b); each targets prompt is one requirement.
+/// </summary>
+/// <param name="MinTargets">Fewest targets a legal answer names: 0 for "up to
+/// N" and "any number of" (CR 115.1b), else the printed number. An answer with
+/// fewer makes a cast or activation illegal, and the engine reverses it (CR
+/// 601.2c, 602.2b, 732.1).</param>
+/// <param name="MaxTargets">Most targets a legal answer names; an answer with
+/// more is refused and the prompt stays open. It may exceed the candidates
+/// offered ("any number of" carries a large number): a client caps it at the
+/// candidates.</param>
+/// <param name="RequirementIndex">0-based position of this requirement among
+/// the spell's or ability's target requirements.</param>
+/// <param name="RequirementCount">How many target requirements the spell or
+/// ability has (1 for a single one). A requirement with no legal choice may be
+/// passed over without a prompt, so not every position is always asked. The
+/// requirement's text stays on the prompt's <c>Label</c>.</param>
+public sealed record TargetsViewDto(
+    int MinTargets,
+    int MaxTargets,
+    int RequirementIndex,
+    int RequirementCount);
 
 /// <summary>Body of <see cref="PromptDto.AttackOptions"/>.</summary>
 /// <param name="AttackerId">The creature.</param>
@@ -756,11 +867,38 @@ public sealed record TriggerOptionDto(Guid TriggerId, Guid? SourceInstanceId, st
 /// each castable card now (zone and cost): the printed cost, flashback, a pitch
 /// cost, a cast from exile, and so on. A client shows the labels and echoes
 /// the chosen <see cref="CastOptionDto.Id"/> in <c>CastSpellCommand.CastOptionId</c>.</param>
+/// <param name="UnavailableAbilities">Majik-Gaming-LLC/majik.client#114 — the activated and
+/// loyalty abilities of permanents the player controls that are NOT in
+/// <paramref name="ActivatableAbilities"/> now, each with a short reason, so a
+/// client can show them greyed out. Mana abilities are left out. Display only:
+/// <paramref name="ActivatableAbilities"/> stays the one list of what may be
+/// activated. Null from constructions predating this field.</param>
 public sealed record LegalActionsDto(
     IReadOnlyList<Guid> PlayableLandIds,
     IReadOnlyList<Guid> CastableCardIds,
     IReadOnlyList<AbilityRefDto> ActivatableAbilities,
-    IReadOnlyList<CastOptionDto>? CastOptions = null);
+    IReadOnlyList<CastOptionDto>? CastOptions = null,
+    IReadOnlyList<UnavailableAbilityDto>? UnavailableAbilities = null);
+
+/// <summary>
+/// Majik-Gaming-LLC/majik.client#114 — one ability of a permanent the player controls
+/// that can't be activated now, on <see cref="LegalActionsDto.UnavailableAbilities"/>.
+/// </summary>
+/// <param name="PermanentInstanceId">The permanent that has the ability.</param>
+/// <param name="AbilityId">The ability's id (<see cref="AbilityDto.Id"/> on the
+/// permanent's snapshot).</param>
+/// <param name="Kind"><c>"Activated"</c> (CR 602) or <c>"Loyalty"</c> (CR 606).</param>
+/// <param name="Reason">Why, in a few words: "Not enough mana", "Can't pay the
+/// cost", "Tapped", "Summoning sick" (CR 302.6), "Only as a sorcery" (CR 307.5,
+/// 606.3), "Loyalty ability already used this turn" (CR 606.3), "Not enough
+/// loyalty" (CR 606.5), "No legal targets" (CR 602.2b), "Its condition isn't
+/// met" (CR 602.5b), "Its abilities can't be activated" (CR 602.5c), else
+/// "Can't activate now". More may be added; show the text.</param>
+public sealed record UnavailableAbilityDto(
+    Guid PermanentInstanceId,
+    Guid AbilityId,
+    string Kind,
+    string Reason);
 
 /// <summary>
 /// One way to cast one card, on <see cref="LegalActionsDto.CastOptions"/>
