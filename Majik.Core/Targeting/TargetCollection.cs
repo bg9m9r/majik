@@ -375,7 +375,7 @@ public static class TargetCollection
     };
 
     internal static IReadOnlyList<object> ResolveLivePool(
-        TargetRequest req, GameContext ctx, bool synthesizeWhenEmpty = true)
+        TargetRequest req, GameContext ctx, bool synthesizeWhenEmpty = true, object? source = null)
     {
         // #4601 — the request's filter (TargetRequest.Spec): its own pool united
         // with its gatherer's, else its own pool, else the engine's reading of
@@ -384,6 +384,6 @@ public static class TargetCollection
         // the description's category names" (Quicksand's "target attacking
         // creature without flying" with no creature attacking).
         if (!synthesizeWhenEmpty && req.ReadsItsPhrase) return req.LegalCandidates;
-        return TargetEvaluator.Pool(req.Spec, ctx, new TargetChooser(ctx.Self));
+        return TargetEvaluator.Pool(req.Spec, ctx, new TargetChooser(ctx.Self, source));
     }
 }

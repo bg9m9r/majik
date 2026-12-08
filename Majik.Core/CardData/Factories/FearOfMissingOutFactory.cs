@@ -192,17 +192,16 @@ public static class FearOfMissingOutFactory
                 // "untap target creature" — any creature on the battlefield
                 // (CR 115). MinTargets 0 so the additional-combat half still
                 // lands when there is no creature to untap.
-                new TargetRequest(
-                    Description: "target creature to untap",
-                    MinTargets: 0,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Buff,
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .Creatures()
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Matching(
+                        "target creature to untap",
+                        static view => view.Game.AllPlayers
+                            .SelectMany(p => p.Zones.Battlefield.GetCards())
+                            .Creatures()
+                            .Cast<object>()
+                            .ToList(),
+                        min: 0, max: 1),
+                    BotIntent.Buff),
             });
 
         card.AddAbility(deliriumTrigger);

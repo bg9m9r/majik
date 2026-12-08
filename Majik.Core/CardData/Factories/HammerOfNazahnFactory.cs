@@ -8,6 +8,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Services;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -223,17 +224,14 @@ public static class HammerOfNazahnFactory
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target creature you control",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    CandidateGatherer: _ =>
-                        (card.Controller ?? owner).Zones.Battlefield.GetCards()
+                TargetRequest.For(
+                    TargetSpec.Matching(
+                        "target creature you control",
+                        static view => (view.Viewer).Zones.Battlefield.GetCards()
                             .OfType<Creature>()
-                            .Where(c => ReferenceEquals(c.Controller, card.Controller ?? owner))
+                            .Where(c => ReferenceEquals(c.Controller, view.Viewer))
                             .Cast<object>()
-                            .ToList()),
+                            .ToList())),
             });
 
         card.AddAbility(etbTrigger);

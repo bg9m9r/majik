@@ -7,6 +7,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Services;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -120,23 +121,10 @@ public static class FelidarGuardianFactory
         // ----------------------------------------------------------------
         TriggeredAbility? etbTrigger = null;
 
-        var targetRequest = new TargetRequest(
-            Description: "another target permanent you control",
-            MinTargets: 0,
-            MaxTargets: 1,
-            LegalCandidates: Array.Empty<object>(),
-            Intent: BotIntent.Protection,
-            // CR 109.5 / CR 608.2b — controller-scoped gather, "another"
-            // rider drops Felidar Guardian itself. Any permanent type
-            // qualifies (artifact / creature / enchantment / land /
-            // planeswalker / battle) — the "permanent" filter passes
-            // anything under Permanent.
-            CandidateGatherer: ctx => (card.Controller ?? owner).Zones.Battlefield.GetCards()
-                .OfType<Permanent>()
-                .Where(p => !ReferenceEquals(p, card))
-                .Where(p => ReferenceEquals(p.Controller, card.Controller ?? owner))
-                .Cast<object>()
-                .ToList());
+        var targetRequest = TargetRequest.For(
+            TargetSpec.Target("another target permanent you control", min: 0, max: 1),
+            BotIntent.Protection,
+            bringsItsPool: true);
 
         var etbEffect = new Effect(
             $"{CardName} — exile another target permanent you control, then return it",

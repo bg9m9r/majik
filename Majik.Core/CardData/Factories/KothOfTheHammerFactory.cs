@@ -7,6 +7,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
 using Majik.Core.ValueObjects;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -129,18 +130,16 @@ public static class KothOfTheHammerFactory
         // dispatch path prompts for it and the effect reads the chosen Mountain
         // off the ResolutionContext (slot 0) — falling back to the resolver on
         // the legacy direct-activation path.
-        var mountainRequest = new TargetRequest(
-            Description: "Untap target Mountain",
-            MinTargets: 1,
-            MaxTargets: 1,
-            LegalCandidates: Array.Empty<object>(),
-            Intent: BotIntent.None,
-            CandidateGatherer: gameCtx => gameCtx.AllPlayers
-                .SelectMany(p => p.Zones.Battlefield.GetCards())
-                .OfType<Land>()
-                .Where(l => l.HasSubtype(CardSubtype.Mountain))
-                .Cast<object>()
-                .ToList());
+        var mountainRequest = TargetRequest.For(
+            TargetSpec.Matching(
+                "Untap target Mountain",
+                static view => view.Game.AllPlayers
+                    .SelectMany(p => p.Zones.Battlefield.GetCards())
+                    .OfType<Land>()
+                    .Where(l => l.HasSubtype(CardSubtype.Mountain))
+                    .Cast<object>()
+                    .ToList()),
+            BotIntent.None);
 
         koth.AddAbility(new LoyaltyAbility(
             koth,

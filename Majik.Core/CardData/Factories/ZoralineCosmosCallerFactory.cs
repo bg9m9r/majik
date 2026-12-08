@@ -12,6 +12,7 @@ using Majik.Core.Primitives;
 using Majik.Core.Services;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -303,16 +304,14 @@ public static class ZoralineCosmosCallerFactory
 
     /// <summary>CR 115.1 — "target nonland permanent card with mana value 3 or
     /// less from your graveyard".</summary>
-    private static TargetRequest GraveyardTargetRequest(Player controller) => new(
-        Description: "target nonland permanent card with mana value 3 or less in your graveyard",
-        MinTargets: 1,
-        MaxTargets: 1,
-        LegalCandidates: Array.Empty<object>(),
-        Intent: BotIntent.Reanimate | BotIntent.CardAdvantage,
-        CandidateGatherer: _ => controller.Zones.Graveyard.GetCards()
-            .Where(IsEligible)
-            .Cast<object>()
-            .ToList());
+    private static TargetRequest GraveyardTargetRequest(Player controller) => TargetRequest.For(
+        TargetSpec.Matching(
+            "target nonland permanent card with mana value 3 or less in your graveyard",
+            static view => view.Viewer.Zones.Graveyard.GetCards()
+                .Where(IsEligible)
+                .Cast<object>()
+                .ToList()),
+        BotIntent.Reanimate | BotIntent.CardAdvantage);
 
     /// <summary>
     /// "Nonland permanent card with mana value 3 or less" — CR 110.4a /

@@ -7,6 +7,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -133,18 +134,16 @@ public static class TakeOutTheTrashFactory
                 // CR 115.4 — "target creature or planeswalker": every creature +
                 // planeswalker on every battlefield (CR 302 / CR 306). Bot ranks
                 // opponent permanents highest via the Removal intent.
-                new TargetRequest(
-                    "target creature or planeswalker",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal,
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .Where(c => c.HasType(CardType.Creature)
-                                 || c.HasType(CardType.Planeswalker))
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Matching(
+                        "target creature or planeswalker",
+                        static view => view.Game.AllPlayers
+                            .SelectMany(p => p.Zones.Battlefield.GetCards())
+                            .Where(c => c.HasType(CardType.Creature)
+                                     || c.HasType(CardType.Planeswalker))
+                            .Cast<object>()
+                            .ToList()),
+                    BotIntent.Removal),
             },
             EffectFactory: chosen =>
             {

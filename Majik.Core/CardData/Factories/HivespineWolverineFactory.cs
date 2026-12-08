@@ -202,21 +202,19 @@ public static class HivespineWolverineFactory
                     modeIndex: 1,
                     bringsItsPool: true),
                 // Slot 2 — mode 2: target artifact or enchantment (any controller).
-                new TargetRequest(
-                    Description: "target artifact or enchantment",
-                    MinTargets: 0,
-                    // CR 700.2 / 603.3c — this request belongs to mode 2; choosing that mode needs a target.
-                    PrintedMinTargets: 1,
-                    ModeIndex: 2,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal,
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .Where(c => c.HasType(CardType.Artifact)
-                                 || c.HasType(CardType.Enchantment))
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Matching(
+                        "target artifact or enchantment",
+                        static view => view.Game.AllPlayers
+                            .SelectMany(p => p.Zones.Battlefield.GetCards())
+                            .Where(c => c.HasType(CardType.Artifact)
+                                     || c.HasType(CardType.Enchantment))
+                            .Cast<object>()
+                            .ToList(),
+                        min: 0, max: 1),
+                    BotIntent.Removal,
+                    printedMinTargets: 1,
+                    modeIndex: 2),
             });
 
         card.AddAbility(etbTrigger);

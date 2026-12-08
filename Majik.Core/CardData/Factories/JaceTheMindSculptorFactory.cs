@@ -217,17 +217,15 @@ public static class JaceTheMindSculptorFactory
         // legacy direct-activation path. Routes through Fx.BounceToHand so the
         // move respects owner-resolution (CR 400.3 — cards return to their
         // owner's zone, not the controller's).
-        var bounceRequest = new TargetRequest(
-            Description: "Return target creature to its owner's hand",
-            MinTargets: 1,
-            MaxTargets: 1,
-            LegalCandidates: Array.Empty<object>(),
-            Intent: BotIntent.Removal,
-            CandidateGatherer: gameCtx => gameCtx.AllPlayers
-                .SelectMany(p => p.Zones.Battlefield.GetCards())
-                .Creatures()
-                .Cast<object>()
-                .ToList());
+        var bounceRequest = TargetRequest.For(
+            TargetSpec.Matching(
+                "Return target creature to its owner's hand",
+                static view => view.Game.AllPlayers
+                    .SelectMany(p => p.Zones.Battlefield.GetCards())
+                    .Creatures()
+                    .Cast<object>()
+                    .ToList()),
+            BotIntent.Removal);
 
         jace.AddAbility(new LoyaltyAbility(
             jace,
@@ -260,13 +258,11 @@ public static class JaceTheMindSculptorFactory
         // TargetRequest; the body reads the CHOSEN player off the
         // ResolutionContext (slot 0), falling back to the captured resolver
         // only on the legacy direct-activation path.
-        var ultimatePlayerRequest = new TargetRequest(
-            Description: "Exile target player's library; they shuffle hand into library",
-            MinTargets: 1,
-            MaxTargets: 1,
-            LegalCandidates: Array.Empty<object>(),
-            Intent: BotIntent.None,
-            CandidateGatherer: gameCtx => gameCtx.AllPlayers.Cast<object>().ToList());
+        var ultimatePlayerRequest = TargetRequest.For(
+            TargetSpec.Matching(
+                "Exile target player's library; they shuffle hand into library",
+                static view => view.Game.AllPlayers.Cast<object>().ToList()),
+            BotIntent.None);
 
         jace.AddAbility(new LoyaltyAbility(
             jace,

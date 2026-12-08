@@ -5,6 +5,7 @@ using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Primitives;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -148,12 +149,9 @@ public static class DiscipleOfTheVaultFactory
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]
             {
-                new Majik.Core.Players.Agents.TargetRequest(
-                    Description: "target opponent",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: Majik.Core.Cards.BotIntent.LoseLife),
+                Majik.Core.Players.Agents.TargetRequest.For(
+                    TargetSpec.Target("target opponent"),
+                    Majik.Core.Cards.BotIntent.LoseLife),
             });
 
         abilityHandle = trigger;

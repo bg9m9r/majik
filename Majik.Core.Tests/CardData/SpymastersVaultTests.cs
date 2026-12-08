@@ -1,3 +1,4 @@
+using Majik.TestSupport;
 using Majik.Core.CardData;
 using FluentAssertions;
 using Majik.Core.Abilities;
@@ -176,8 +177,8 @@ public class SpymastersVaultTests
         req.MinTargets.Should().Be(1);
         req.MaxTargets.Should().Be(1);
 
-        req.CandidateGatherer.Should().NotBeNull();
-        var candidates = req.CandidateGatherer!(BuildContext(_alice, bob));
+        req.Filter.Should().NotBeNull();
+        var candidates = req.CandidatesIn(BuildContext(_alice, bob));
         candidates.Should().Contain(myCreature, "Alice's creature is a legal target");
         candidates.Should().NotContain(oppCreature,
             "'creature you control' excludes the opponent's creatures");

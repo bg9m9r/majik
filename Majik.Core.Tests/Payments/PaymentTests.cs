@@ -268,12 +268,12 @@ public sealed class PaymentTests
         var flow = new SpellCastFlow(_game.Services.Stack, _game.Services.Zones, _game.Services.EventBus);
         var ctx = new GameContext(Alice, new[] { Alice, Bob }, Alice, 1, StepStateType.PreCombatMain, _game.Services.Stack);
         var additional = new IAdditionalCost[] { new SacrificeCreatureCost(bear) };
-        var cost = TotalCost.ForCast(spell, Alice, ctx.AllPlayers, additional: additional);
-        var plan = Payment.PlanFrom(cost, Context, [mountain]);
+        var agent = new ScriptedAgent();
+        agent.QueueManaFrom(mountain);
 
         var act = () => flow.CastAsync(Alice, spell,
-            SpellDefinition.Vanilla(_ => Array.Empty<IEffect>()), new ScriptedAgent(), ctx,
-            additionalCosts: additional, payment: CastPayment.Of(cost, plan, Context));
+            SpellDefinition.Vanilla(_ => Array.Empty<IEffect>()), agent, ctx,
+            additionalCosts: additional, payment: CastPayment.Asked(Context));
 
         await act.Should().ThrowAsync<InvalidOperationException>().WithMessage("*mana payment failed*");
         bear.Zone.Should().Be(ZoneType.Battlefield, "the sacrifice was not paid");

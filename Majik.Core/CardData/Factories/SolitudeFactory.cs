@@ -8,6 +8,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -139,24 +140,17 @@ public static class SolitudeFactory
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "up to one other target creature",
-                    MinTargets: 0,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal,
-                    // Live candidate gatherer (agent-prompt MVP). Enumerates
-                    // every Creature on the battlefield except Solitude itself
-                    // — "other" rider per CR 109.5. Engine resolves this at
-                    // prompt time so the agent picks against the live board,
-                    // not an empty list. Bot ranks opponent creatures higher
-                    // than self for Removal intent (HeuristicBotAgent.Score).
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .Creatures()
-                        .Where(c => !ReferenceEquals(c, card))
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Matching(
+                        "up to one other target creature",
+                        static view => view.Game.AllPlayers
+                            .SelectMany(p => p.Zones.Battlefield.GetCards())
+                            .Creatures()
+                            .Where(c => !ReferenceEquals(c, view.SourceCard))
+                            .Cast<object>()
+                            .ToList(),
+                        min: 0, max: 1),
+                    BotIntent.Removal),
             });
 
         card.AddAbility(exileTrigger);

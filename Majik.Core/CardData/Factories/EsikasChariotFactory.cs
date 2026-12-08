@@ -7,6 +7,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.Services;
 using Majik.Core.Tokens;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -205,21 +206,18 @@ public static class EsikasChariotFactory
     /// </summary>
     private static TargetRequest BuildCopyTargetRequest(Permanent card, Player owner)
     {
-        return new TargetRequest(
-            Description: "target token you control",
-            MinTargets: 1,
-            MaxTargets: 1,
-            LegalCandidates: Array.Empty<object>(),
-            CandidateGatherer: _ =>
-            {
-                var ctrl = card.Controller ?? owner;
-                if (ctrl == null) return Array.Empty<object>();
-                return ctrl.Zones.Battlefield.GetCards()
-                    .OfType<Creature>()
-                    .Where(c => c.IsToken && ReferenceEquals(c.Controller, ctrl))
-                    .Cast<object>()
-                    .ToList();
-            });
+        return TargetRequest.For(
+            TargetSpec.Matching(
+                "target token you control",
+                static view => {
+                    var ctrl = view.Viewer;
+                    if (ctrl == null) return Array.Empty<object>();
+                    return ctrl.Zones.Battlefield.GetCards()
+                        .OfType<Creature>()
+                        .Where(c => c.IsToken && ReferenceEquals(c.Controller, ctrl))
+                        .Cast<object>()
+                        .ToList();
+                }));
     }
 
     /// <summary>

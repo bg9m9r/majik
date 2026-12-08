@@ -5,6 +5,7 @@ using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -108,19 +109,10 @@ public static class EphemerateFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target creature you control",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Protection,
-                    // Controller-scoped gather. CR 109.5 / CR 608.2b — "you
-                    // control" reads Permanent.Controller at choose-time.
-                    CandidateGatherer: ctx => caster.Zones.Battlefield.GetCards()
-                        .Creatures()
-                        .Where(c => ReferenceEquals(c.Controller, caster))
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Target("target creature you control"),
+                    BotIntent.Protection,
+                    bringsItsPool: true),
             },
             EffectFactory: chosen =>
             {

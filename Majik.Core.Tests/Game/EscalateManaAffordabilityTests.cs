@@ -64,17 +64,14 @@ public class EscalateManaAffordabilityTests
         return _game.Place(owner, new Creature("Bear", "{1}{G}", 2, 2));
     }
 
-    /// <summary>Cast as the dispatcher does: the plan for the base cost
-    /// chosen up front, paid by the flow at the CR 601.2h step.</summary>
+    /// <summary>Cast as the dispatcher does: the flow locks in the total, with
+    /// escalate in it, and asks the player to pay it (CR 601.2f-h).</summary>
     private Task<Spell> CastLive(ICard card, SpellDefinition def, ScriptedAgent agent)
     {
         var resolver = new ManaPaymentResolver(_effects, _bus);
-        var context = resolver.Context(_alice);
-        var baseCost = TotalCost.ForCast(card, _alice, new[] { _alice, _bob });
-        var plan = Payment.Propose(baseCost, context);
-        plan.Should().NotBeNull();
+        agent.QueueMana(PaymentAnswer.Proposed);
         return _flow.CastAsync(_alice, card, def, agent, Ctx(),
-            payment: CastPayment.Of(baseCost, plan!, context));
+            payment: CastPayment.Asked(resolver.Context(_alice)));
     }
 
     private Sorcery Defiance()

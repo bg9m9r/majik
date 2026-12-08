@@ -1,3 +1,4 @@
+using Majik.TestSupport;
 using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.CardData.Factories;
@@ -117,7 +118,7 @@ public class StockpilingCelebrantFactoryTests
             turnNumber: 1,
             currentPhase: null,
             stack: new Majik.Core.Stack.Stack(new Majik.Core.Events.EventBus()));
-        var candidates = etb.TargetRequests[0].CandidateGatherer!(ctx).Cast<Permanent>().ToList();
+        var candidates = etb.TargetRequests[0].CandidatesIn(ctx, celebrant).Cast<Permanent>().ToList();
 
         candidates.Should().Contain(bear, "Alice's own nonland permanent is a legal target");
         candidates.Should().NotContain(plains, "lands are excluded (\"nonland\")");

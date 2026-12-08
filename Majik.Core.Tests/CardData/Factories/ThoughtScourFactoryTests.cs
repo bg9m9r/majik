@@ -1,3 +1,4 @@
+using Majik.TestSupport;
 using FluentAssertions;
 using Majik.Core.CardData;
 using Majik.Core.CardData.Factories;
@@ -86,7 +87,7 @@ public class ThoughtScourFactoryTests
             _alice, new[] { _alice, _bob },
             _alice, 1, StepStateType.PreCombatMain, stack);
 
-        var candidates = tr.ResolveCandidates(ctx);
+        var candidates = tr.CandidatesIn(ctx);
 
         candidates.Should().Contain(_alice,
             "controller may choose themselves as the target (self-mill)");

@@ -108,7 +108,7 @@ public static class TargetPoolDefaults
         foreach (var request in ability.TargetRequests)
         {
             if (request.MinTargets <= 0 || request.DistinctFromRequest.HasValue) continue;
-            var pool = Majik.Core.Targeting.TargetCollection.ResolveLivePool(request, ctx, synthesizeWhenEmpty: true);
+            var pool = Majik.Core.Targeting.TargetCollection.ResolveLivePool(request, ctx, synthesizeWhenEmpty: true, ability.Source);
             if (pool.Count(c => !sacrificed.Contains(c)) < request.MinTargets) return false;
         }
         return true;

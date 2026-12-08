@@ -8,6 +8,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
 using Majik.Core.ValueObjects;
 using Majik.Core.Decisions;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.SpellTemplates.Templates.Misc;
 
@@ -180,7 +181,7 @@ public static class Edict
             Modes: Array.Empty<string>(),
             HasVariableX: false,
             TargetRequests: targeted
-                ? new[] { new TargetRequest(who, 1, 1, Array.Empty<object>(), BotIntent.Removal) }
+                ? new[] { TargetRequest.For(TargetSpec.Target(who), BotIntent.Removal) }
                 : Array.Empty<TargetRequest>(),
             EffectFactory: p =>
             {

@@ -7,6 +7,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
 using Majik.Core.Primitives;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -130,22 +131,15 @@ public static class RepealFactory
             HasVariableX: true,
             TargetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target nonland permanent with mana value X",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Bounce,
-                    // Gather every nonland permanent on any battlefield (CR 305 —
-                    // Land is a card type). The mana-value-X restriction
-                    // (CR 115.4) is enforced at resolution (CR 608.2b), not here:
-                    // X is not yet chosen when targets are locked (CR 601.2c
-                    // precedes 601.2f), and GameContext carries no chosen-X.
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .Where(c => !c.HasType(CardType.Land))
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Matching(
+                        "target nonland permanent with mana value X",
+                        static view => view.Game.AllPlayers
+                            .SelectMany(p => p.Zones.Battlefield.GetCards())
+                            .Where(c => !c.HasType(CardType.Land))
+                            .Cast<object>()
+                            .ToList()),
+                    BotIntent.Bounce),
             },
             EffectFactory: chosen =>
             {

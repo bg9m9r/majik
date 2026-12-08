@@ -60,12 +60,10 @@ internal sealed class DeclarationContext(
             || !await Agent.ChooseYesNoAsync(View, question, source.Name, ct).ConfigureAwait(false))
             throw unpaid;
 
-        var untapped = Player.Zones.Battlefield.GetCards().OfType<Permanent>().Where(p => !p.IsTapped).ToList();
         var receipt = await Payment.PayAsync(total, payment, source, Agent, View, ct).ConfigureAwait(false);
         if (receipt is { Paid: true }) return;
         // CR 732.1 — the mana abilities activated for it are reversed.
-        if (receipt is { Reversed: false, Produced.Count: > 0 })
-            new ProducedMana(Player, receipt.Produced, untapped).Reverse();
+        if (receipt is { Reversed: false, Mana: { } mana }) mana.Reverse();
         throw unpaid;
     }
 }

@@ -72,6 +72,10 @@ public sealed record PaymentReceipt(
     /// activated for it, and they were reversed.</summary>
     public bool Reversed { get; init; }
 
+    /// <summary>The mana abilities activated for the payment, to reverse
+    /// when the action it paid for is reversed (CR 732.1).</summary>
+    internal ProducedMana? Mana { get; init; }
+
     /// <summary>
     /// CR 702.44b — how many mana of each colour were spent (colourless mana
     /// is no colour's). Only positive counts appear.

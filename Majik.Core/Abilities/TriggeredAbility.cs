@@ -411,6 +411,15 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
         lock (_firingStamps) _firingStamps.Clear();
     }
 
+    /// <summary>The newest queued firing was undone (CR 732.1).</summary>
+    internal void ForgetLatestFiring()
+    {
+        lock (_firingStamps)
+        {
+            if (_firingStamps.Count > 0) _firingStamps = new(_firingStamps.Take(_firingStamps.Count - 1));
+        }
+    }
+
     /// <summary>A firing was put on the stack as entry <paramref name="entryId"/>.</summary>
     internal void OnPutOnStack(Guid entryId)
     {

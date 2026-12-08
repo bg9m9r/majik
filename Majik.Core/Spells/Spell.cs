@@ -210,7 +210,7 @@ public class Spell : ISpell, IHoldsObjects
     public IReadOnlyList<object> CandidatesForTarget(int index, GameContext game)
     {
         if (RequestForTarget(index) is { } request)
-            return Majik.Core.Targeting.TargetCollection.ResolveLivePool(request, AsController(game));
+            return Majik.Core.Targeting.TargetCollection.ResolveLivePool(request, AsController(game), source: Card);
         return game.AllPlayers.Cast<object>()
             .Concat(game.AllPlayers.SelectMany(p => p.Zones.Battlefield.GetCards()))
             .ToList();

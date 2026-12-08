@@ -23,11 +23,14 @@ namespace Majik.Core.Tests.TargetingGuards;
 ///   a pool or a gatherer written by hand, or a phrase with no spec. When the
 ///   last one goes, <c>CandidateGatherer</c> and the legacy predicate go with
 ///   it.</item>
+///   <item><c>gatherer</c>: a candidate function passed to a request,
+///   however the request is written (a target-typed <c>new(…)</c> too).</item>
 ///   <item><c>own-pool</c>: a converted request that keeps the standing of a
 ///   request with its own pool (<c>bringsItsPool: true</c>,
 ///   <see cref="Majik.Core.Players.Agents.TargetRequest.BringsItsPool"/>).</item>
 ///   <item><c>custom</c>: a spec whose filter is a function
-///   (<see cref="Selector.Custom"/>). It takes no captured state, so the spec
+///   (<see cref="Selector.Custom"/>,
+///   <see cref="TargetSpec.Matching"/>). It takes no captured state, so the spec
 ///   stays data; each use is a filter the phrase reader does not model yet.</item>
 /// </list>
 /// A new site fails; a listed file whose count drops must lower its entry.
@@ -41,7 +44,8 @@ public sealed class TargetSpecInFactoriesGuardTests(ITestOutputHelper output)
     {
         ("request", new Regex(@"\bnew TargetRequest\(|\bTargetRequest\.ControllerScoped\("), "Players/Agents/TargetRequest.cs"),
         ("own-pool", new Regex(@"\bbringsItsPool:\s*true\b"), "Players/Agents/TargetRequest.cs"),
-        ("custom", new Regex(@"\bSelector\.Custom\("), "Targeting/Selector.cs"),
+        ("gatherer", new Regex(@"\bCandidateGatherer:"), "Players/Agents/TargetRequest.cs"),
+        ("custom", new Regex(@"\bSelector\.Custom\(|\bTargetSpec\.Matching\("), "Targeting/Selector.cs Targeting/TargetSpec.cs"),
     };
 
     [Fact]
@@ -132,7 +136,7 @@ public sealed class TargetSpecInFactoriesGuardTests(ITestOutputHelper output)
             var code = File.ReadLines(path).Where(l => !l.TrimStart().StartsWith("//", StringComparison.Ordinal)).ToList();
             foreach (var (kind, shape, definedIn) in Kinds)
             {
-                if (rel == definedIn) continue;
+                if (definedIn.Split(' ').Contains(rel)) continue;
                 var n = code.Sum(l => shape.Matches(l).Count);
                 if (n > 0) found[(kind, rel)] = n;
             }

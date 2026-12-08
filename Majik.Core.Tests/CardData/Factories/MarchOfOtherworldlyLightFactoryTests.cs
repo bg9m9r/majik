@@ -1,3 +1,4 @@
+using Majik.TestSupport;
 using FluentAssertions;
 using Majik.Core.CardData;
 using Majik.Core.CardData.Factories;
@@ -263,7 +264,7 @@ public class MarchOfOtherworldlyLightFactoryTests
         PutOnBattlefield(_bob, creature);
 
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
-        var candidates = request.ResolveCandidates(ctx)
+        var candidates = request.CandidatesIn(ctx)
             .Cast<ICard>()
             .ToList();
 
@@ -287,7 +288,7 @@ public class MarchOfOtherworldlyLightFactoryTests
         PutOnBattlefield(_bob, artifact);
 
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
-        var candidates = request.ResolveCandidates(ctx)
+        var candidates = request.CandidatesIn(ctx)
             .Cast<ICard>()
             .ToList();
 

@@ -30,6 +30,14 @@ public sealed record TargetSpec(Selector Filter, int Min, int Max, TargetRules R
     public static TargetSpec Target(string phrase, int min = 1, int max = 1) =>
         new(Selector.Described(phrase), min, max, TargetRules.FromPhrase(phrase)) { Description = phrase };
 
+    /// <summary>A requirement the phrase reader cannot express yet: the printed
+    /// phrase with its filter written as a static function
+    /// (<see cref="Selector.Custom"/>, counted with it). "Another" in the phrase
+    /// excludes the source, as in <see cref="Target"/>.</summary>
+    public static TargetSpec Matching(
+        string phrase, Func<SelectorView, IReadOnlyList<object>> select, int min = 1, int max = 1) =>
+        new(Selector.Custom(select), min, max, TargetRules.FromPhrase(phrase)) { Description = phrase };
+
     // ---- Builders for the common shapes (the histogram in #4601's PR). Each
     // reads exactly what the phrase says through the one engine reading, so a
     // builder and a template that prints the same phrase agree by construction.

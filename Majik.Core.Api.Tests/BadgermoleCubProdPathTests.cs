@@ -102,7 +102,7 @@ public class BadgermoleCubProdPathTests
             alice, new[] { alice, bob }, alice, 1,
             Majik.Core.StateMachine.StepStateType.PreCombatMain, facade.LiveStack);
 
-        var candidates = req.ResolveCandidates(ctx);
+        var candidates = req.CandidatesIn(ctx);
 
         candidates.Should().Contain(aliceForest, "you may earthbend a land you control");
         candidates.Should().NotContain(bobForest,
@@ -144,7 +144,7 @@ public class BadgermoleCubProdPathTests
             alice, new[] { alice, bob }, alice, 1,
             Majik.Core.StateMachine.StepStateType.PreCombatMain, facade.LiveStack);
 
-        var candidates = req.ResolveCandidates(ctx);
+        var candidates = req.CandidatesIn(ctx);
 
         candidates.Should().Contain((object)dryad,
             "Dryad Arbor is a land Alice controls — a legal Earthbend target (CR 701.59), "

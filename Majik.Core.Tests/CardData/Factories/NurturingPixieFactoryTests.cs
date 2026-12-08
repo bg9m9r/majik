@@ -1,3 +1,4 @@
+using Majik.TestSupport;
 using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.CardData;
@@ -170,7 +171,7 @@ public class NurturingPixieFactoryTests
             turnNumber: 1,
             currentPhase: null,
             stack: new Majik.Core.Stack.Stack());
-        var candidates = etb.TargetRequests[0].CandidateGatherer!(ctx);
+        var candidates = etb.TargetRequests[0].CandidatesIn(ctx);
 
         candidates.Should().Contain(ally, "non-Faerie nonland permanent you control is legal");
         candidates.Should().NotContain(otherFaerie, "Faeries are excluded (non-Faerie)");

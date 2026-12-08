@@ -7,6 +7,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -104,33 +105,29 @@ public static class RipApartFactory
         var targetRequests = new[]
         {
             // Mode 0 — 3 damage to target creature or planeswalker.
-            new TargetRequest(
-                "target creature or planeswalker",
-                0, 1,
-                Array.Empty<object>(),
-                BotIntent.Removal,
-                // Agent-prompt: every creature + planeswalker on the
-                // battlefield across all players (CR 302 / CR 306).
-                CandidateGatherer: ctx => ctx.AllPlayers
-                    .SelectMany(p => p.Zones.Battlefield.GetCards())
-                    .Where(c => c.HasType(CardType.Creature)
-                             || c.HasType(CardType.Planeswalker))
-                    .Cast<object>()
-                    .ToList()),
+            TargetRequest.For(
+                TargetSpec.Matching(
+                    "target creature or planeswalker",
+                    static view => view.Game.AllPlayers
+                        .SelectMany(p => p.Zones.Battlefield.GetCards())
+                        .Where(c => c.HasType(CardType.Creature)
+                                 || c.HasType(CardType.Planeswalker))
+                        .Cast<object>()
+                        .ToList(),
+                    min: 0, max: 1),
+                BotIntent.Removal),
             // Mode 1 — destroy target artifact or enchantment.
-            new TargetRequest(
-                "target artifact or enchantment",
-                0, 1,
-                Array.Empty<object>(),
-                BotIntent.Removal,
-                // Agent-prompt: every artifact + enchantment on the
-                // battlefield across all players (CR 301 / CR 303).
-                CandidateGatherer: ctx => ctx.AllPlayers
-                    .SelectMany(p => p.Zones.Battlefield.GetCards())
-                    .Where(c => c.HasType(CardType.Artifact)
-                             || c.HasType(CardType.Enchantment))
-                    .Cast<object>()
-                    .ToList()),
+            TargetRequest.For(
+                TargetSpec.Matching(
+                    "target artifact or enchantment",
+                    static view => view.Game.AllPlayers
+                        .SelectMany(p => p.Zones.Battlefield.GetCards())
+                        .Where(c => c.HasType(CardType.Artifact)
+                                 || c.HasType(CardType.Enchantment))
+                        .Cast<object>()
+                        .ToList(),
+                    min: 0, max: 1),
+                BotIntent.Removal),
         };
 
         return new SpellDefinition(

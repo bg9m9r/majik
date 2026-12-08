@@ -113,18 +113,17 @@ public static class CatharticPyreFactory
             // gatherer (CR 301 / 306.7): every creature + planeswalker on
             // every battlefield. Bot ranks opponent permanents highest via
             // Removal intent (mirrors BitterTriumphFactory).
-            new TargetRequest(
-                Description: "target creature or planeswalker",
-                MinTargets: 0,
-                MaxTargets: 1,
-                LegalCandidates: Array.Empty<object>(),
-                Intent: BotIntent.Removal,
-                CandidateGatherer: ctx => ctx.AllPlayers
-                    .SelectMany(p => p.Zones.Battlefield.GetCards())
-                    .Where(c => c.HasType(CardType.Creature)
-                        || c.HasType(CardType.Planeswalker))
-                    .Cast<object>()
-                    .ToList()),
+            TargetRequest.For(
+                TargetSpec.Matching(
+                    "target creature or planeswalker",
+                    static view => view.Game.AllPlayers
+                        .SelectMany(p => p.Zones.Battlefield.GetCards())
+                        .Where(c => c.HasType(CardType.Creature)
+                            || c.HasType(CardType.Planeswalker))
+                        .Cast<object>()
+                        .ToList(),
+                    min: 0, max: 1),
+                BotIntent.Removal),
             // Mode 1 — discard up to two, then draw that many (no target).
             TargetRequest.For(TargetSpec.Target("no target", min: 0, max: 0), BotIntent.Draw),
         };

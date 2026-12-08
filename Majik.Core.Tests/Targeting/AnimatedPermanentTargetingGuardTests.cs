@@ -188,7 +188,6 @@ public sealed class AnimatedPermanentTargetingGuardTests(ITestOutputHelper outpu
         ["FlameOfAnorFactory.cs"] = 1,
         ["GalvanizeFactory.cs"] = 1,
         ["GetOutFactory.cs"] = 1,
-        ["GhostlyFlickerFactory.cs"] = 1,
         ["GiverOfRunesFactory.cs"] = 1,
         ["GraveScrabblerFactory.cs"] = 1,
         ["GristFactory.cs"] = 2,
@@ -278,11 +277,14 @@ public sealed class AnimatedPermanentTargetingGuardTests(ITestOutputHelper outpu
                     CandidateGatherer: Gather);
                 static List<object> Gather(GameContext ctx) => ctx.Cards.Where(c => c is Creature).ToList();
                 static object NotAGatherer() => cards.OfType<Creature>();
+                static object Spec() => TargetSpec.Matching("target creature",
+                    static view => view.Cards.OfType<Planeswalker>().ToList());
                 static object Graveyard() => new TargetRequest("target creature card in a graveyard", 1, 1, null,
                     CandidateGatherer: ctx => ctx.Graveyard.Where(c => c.HasType(CardType.Creature)).ToList());
             }
             """;
-        Scan(src, "F.cs").Select(s => s.What).Should().Equal("OfType<Creature>", "HasType(CardType.Creature)", "is Creature");
+        Scan(src, "F.cs").Select(s => s.What).Should().BeEquivalentTo(
+            "OfType<Creature>", "HasType(CardType.Creature)", "is Creature", "OfType<Planeswalker>");
     }
 
     private static string RepoRoot()
@@ -325,7 +327,7 @@ public sealed class AnimatedPermanentTargetingGuardTests(ITestOutputHelper outpu
         foreach (var arg in root.DescendantNodes().OfType<ArgumentSyntax>())
         {
             var name = arg.NameColon?.Name.Identifier.Text;
-            if (name != "CandidateGatherer" && !(name == "select" && IsControllerScoped(arg))) continue;
+            if (name != "CandidateGatherer" && !(name == "select" && IsControllerScoped(arg)) && !IsCustomFilter(arg)) continue;
             var direct = arg.Expression switch
             {
                 LambdaExpressionSyntax l => new SyntaxNode[] { l.Body },
@@ -377,6 +379,16 @@ public sealed class AnimatedPermanentTargetingGuardTests(ITestOutputHelper outpu
             }
         }
     }
+
+    /// <summary>The function of a spec the phrase reader does not model
+    /// (<c>TargetSpec.Matching</c>, <c>Selector.Custom</c>).</summary>
+    private static bool IsCustomFilter(ArgumentSyntax arg) =>
+        arg.Expression is LambdaExpressionSyntax or IdentifierNameSyntax or MemberAccessExpressionSyntax
+        && arg.Parent?.Parent is InvocationExpressionSyntax
+        {
+            Expression: MemberAccessExpressionSyntax { Name.Identifier.Text: "Matching" or "Custom" } call
+        }
+        && call.Expression.ToString().Split('.')[^1] is "TargetSpec" or "Selector";
 
     private static bool IsControllerScoped(ArgumentSyntax arg) =>
         arg.Parent?.Parent is InvocationExpressionSyntax { Expression: MemberAccessExpressionSyntax { Name.Identifier.Text: "ControllerScoped" } };

@@ -202,25 +202,34 @@ public static class SacrificeCostPrompt
     /// <summary>
     /// Ask <paramref name="actor"/> which permanents <paramref name="cost"/>
     /// sacrifices and stamp them on it. No eligible permanent leaves the cost
-    /// alone (the affordability check rejects that case).
+    /// alone (the affordability check rejects that case). Permanents in
+    /// <paramref name="excluded"/> (a mana ability of the same payment
+    /// sacrifices them first, CR 601.2g) are not offered. Returns the chosen.
     /// </summary>
-    public static async Task ChooseAsync(
+    public static async Task<IReadOnlyList<Permanent>> ChooseAsync(
         ISacrificeChoiceCost cost,
         string costText,
         Player actor,
         object? source,
         IPlayerAgent agent,
         GameContext ctx,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        IReadOnlySet<ICard>? excluded = null)
     {
-        if (cost.SacrificeCount <= 0) return; // "sacrifice 0 permanents": nothing to choose
-        var eligible = cost.EligiblePermanents(actor);
-        if (eligible.Count == 0) return;
+        if (cost.SacrificeCount <= 0) return Array.Empty<Permanent>(); // "sacrifice 0 permanents": nothing to choose
+        var all = cost.EligiblePermanents(actor);
+        var eligible = all.Where(p => excluded?.Contains(p) != true).ToList();
         var count = cost.SacrificeCount;
+        // Refused here, before any mana ability is activated: nothing to undo.
+        if (eligible.Count < count && eligible.Count < all.Count)
+            throw new InvalidOperationException(
+                $"Cannot pay {costText}: the mana abilities chosen sacrifice what it needs (CR 601.2g-h).");
+        if (eligible.Count == 0) return Array.Empty<Permanent>();
         var picks = await SacrificeChoice.ChooseForCostAsync(agent, ctx, eligible, count,
                 $"Choose {What(costText, count, eligible)} to sacrifice ({costText})", source, ct)
             .ConfigureAwait(false);
         cost.ChoosePermanents(picks ?? throw new CastCancelledException());
+        return picks;
     }
 
     private static readonly System.Text.RegularExpressions.Regex SacrificeWording = new(

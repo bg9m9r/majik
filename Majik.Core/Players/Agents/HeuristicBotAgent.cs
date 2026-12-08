@@ -504,7 +504,7 @@ public sealed class HeuristicBotAgent : IPlayerAgent
             // CR 602.2b — an ability whose required targets don't exist
             // can't be activated.
             .Where(a => a is not Majik.Core.Abilities.ActivatedAbility withTargets
-                || Targeting.TargetFeasibility.HasLegalTargets(withTargets.TargetRequests, ctx))
+                || Targeting.TargetFeasibility.HasLegalTargets(withTargets.TargetRequests, ctx, withTargets.Source))
             // #3699 — not when the only target left is a permanent its own
             // cost sacrifices (Ghost Quarter aimed at itself, CR 608.2b).
             .Where(a => a is not Majik.Core.Abilities.ActivatedAbility sacrificing
@@ -538,7 +538,7 @@ public sealed class HeuristicBotAgent : IPlayerAgent
         if (ctx.RefusesUnimplementedCards
             && !Majik.Core.CardData.CardImplementation.IsFacePlayable(card, backFace: false, out _)) return false;
         return ctx.SpellDefinitions?.Invoke(card, ctx.Self) is not { } definition
-            || (Targeting.TargetFeasibility.HasLegalTargets(definition, ctx)
+            || (Targeting.TargetFeasibility.HasLegalTargets(definition, ctx, card)
                 && TargetPoolDefaults.HasOpposingStackTarget(definition, ctx));
     }
 

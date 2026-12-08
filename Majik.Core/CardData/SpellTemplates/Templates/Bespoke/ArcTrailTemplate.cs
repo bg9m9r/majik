@@ -4,6 +4,7 @@ using Majik.Core.Primitives;
 using Majik.Core.Game;
 using Majik.Core.Players.Agents;
 using Majik.Core.Cards;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.SpellTemplates.Templates.Bespoke;
 
@@ -56,21 +57,10 @@ public sealed class ArcTrailTemplate : ISpellTemplate
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "any target",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal),
+                TargetRequest.For(TargetSpec.Target("any target"), BotIntent.Removal),
                 // "any other target" — CR 601.2c: not target[0]
                 // (TargetCollection filters it out and rejects a repeat).
-                new TargetRequest(
-                    Description: "any other target",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal,
-                    DistinctFromRequest: 0),
+                TargetRequest.For(TargetSpec.Target("any other target").DistinctFrom(0), BotIntent.Removal),
             },
             EffectFactory: chosen =>
             {

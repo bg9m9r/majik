@@ -12,6 +12,7 @@ using Majik.Core.Primitives;
 using Majik.Core.Services;
 using Majik.Core.StateMachine;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -158,20 +159,16 @@ public static class PullFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest(
-                    // "up to two target creature cards from a single graveyard"
-                    Description: "up to two target creature cards from a single graveyard",
-                    MinTargets: 0,
-                    MaxTargets: 2,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Reanimate,
-                    // Creature cards in any graveyard. The "single graveyard"
-                    // constraint is enforced at resolution (see Resolve).
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .SelectMany(p => p.Zones.Graveyard.GetCards())
-                        .OfType<Creature>()
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Matching(
+                        "up to two target creature cards from a single graveyard",
+                        static view => view.Game.AllPlayers
+                            .SelectMany(p => p.Zones.Graveyard.GetCards())
+                            .OfType<Creature>()
+                            .Cast<object>()
+                            .ToList(),
+                        min: 0, max: 2),
+                    BotIntent.Reanimate),
             },
             EffectFactory: chosen => new IEffect[]
             {

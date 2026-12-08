@@ -7,6 +7,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Spells;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -56,12 +57,12 @@ public static class SternScoldingFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest("target creature spell with power 2 or less or toughness 2 or less", 1, 1, Array.Empty<object>(),
-                    // #4046 / #3899 — only a creature spell with power or toughness 2 or less
-                    // is a legal target (CR 115.1, 608.2b), so the bot is never offered a big one.
-                    CandidateGatherer: ctx => ctx.Stack.GetAll().OfType<ISpell>()
-                        .Where(sp => sp.Card is Creature c && (c.Power <= 2 || c.Toughness <= 2))
-                        .Cast<object>().ToList()),
+                TargetRequest.For(
+                    TargetSpec.Matching(
+                        "target creature spell with power 2 or less or toughness 2 or less",
+                        static view => view.Game.Stack.GetAll().OfType<ISpell>()
+                            .Where(sp => sp.Card is Creature c && (c.Power <= 2 || c.Toughness <= 2))
+                            .Cast<object>().ToList())),
             },
             EffectFactory: p =>
             {

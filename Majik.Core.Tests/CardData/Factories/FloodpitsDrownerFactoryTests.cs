@@ -1,3 +1,4 @@
+using Majik.TestSupport;
 using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.CardData;
@@ -116,7 +117,7 @@ public class FloodpitsDrownerFactoryTests
             turnNumber: 1,
             currentPhase: null,
             stack: new Majik.Core.Stack.Stack(new Majik.Core.Events.EventBus()));
-        var candidates = request.CandidateGatherer!(ctx);
+        var candidates = request.CandidatesIn(ctx);
 
         candidates.Should().Contain(theirs, "Bob's creature is one an opponent controls.");
         candidates.Should().NotContain(mine, "CR 109.5 — Alice's own creatures aren't legal.");
@@ -199,7 +200,7 @@ public class FloodpitsDrownerFactoryTests
             turnNumber: 1,
             currentPhase: null,
             stack: new Majik.Core.Stack.Stack(new Majik.Core.Events.EventBus()));
-        var candidates = request.CandidateGatherer!(ctx);
+        var candidates = request.CandidatesIn(ctx);
 
         candidates.Should().Contain(stunned, "it has a stun counter.");
         candidates.Should().NotContain(notStunned, "no stun counter — not a legal target.");

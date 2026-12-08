@@ -71,7 +71,7 @@ public class ManaPaymentFailureAfterProductionTests
     }
 
     [Fact]
-    public async Task ACastWhosePaymentFailsAfterProduction_IsReversed_AndTheManaStaysFloating()
+    public async Task ACastWhosePaymentFailsAfterProduction_IsReversed_AndTheManaAbilityWithIt()
     {
         var land = LyingLand();
         var stack = _game.Services.Stack;
@@ -85,19 +85,19 @@ public class ManaPaymentFailureAfterProductionTests
             _ => Array.Empty<IEffect>());
         var resolver = new ManaPaymentResolver(null, _bus);
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, stack);
-        var context = resolver.Context(_alice);
-        var cost = TotalCost.ForCast(bolt, _alice, ctx.AllPlayers);
-        var plan = Payment.PlanFrom(cost, context, new ICard[] { land });
+        var agent = new ScriptedAgent();
+        agent.QueueManaFrom(land);
 
-        var act = () => flow.CastAsync(_alice, bolt, def, new ScriptedAgent(), ctx,
-            payment: CastPayment.Of(cost, plan, context));
+        var act = () => flow.CastAsync(_alice, bolt, def, agent, ctx,
+            payment: CastPayment.Asked(resolver.Context(_alice)));
 
         await act.Should().ThrowAsync<InvalidOperationException>().WithMessage("*mana payment failed*");
         bolt.Zone.Should().Be(ZoneType.Hand);
         _alice.Zones.Hand.GetCards().Should().Contain(bolt);
         stack.IsEmpty.Should().BeTrue();
         casts.Should().Be(0);
-        land.IsTapped.Should().BeTrue();
-        _alice.ManaPool.Green.Should().Be(1);
+        // CR 732.1 — a tap-only mana ability is taken back with the cast.
+        land.IsTapped.Should().BeFalse();
+        _alice.ManaPool.Total.Should().Be(0);
     }
 }
