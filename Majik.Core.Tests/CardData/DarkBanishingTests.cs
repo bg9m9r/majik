@@ -8,6 +8,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -26,8 +27,9 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class DarkBanishingTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     // -----------------------------------------------------------------------
     // Card identity + dispatch
@@ -36,7 +38,7 @@ public class DarkBanishingTests
     [Fact]
     public void DarkBanishing_IsInstant_AtCost2B()
     {
-        var card = DarkBanishingFactory.Create(_alice);
+        var card = (Instant)_game.Game.CreateCard(_alice, "Dark Banishing");
 
         card.Name.Should().Be("Dark Banishing");
         card.ManaCost.Should().Be("{2}{B}");
@@ -128,8 +130,7 @@ public class DarkBanishingTests
 
         // Simulate the target leaving the battlefield before resolution.
         _bob.Zones.Battlefield.RemoveCard(creature);
-        creature.SetZone(ZoneType.Graveyard);
-        _bob.Zones.Graveyard.AddCard(creature);
+        _game.Place(_bob, creature, ZoneType.Graveyard);
 
         ResolveRaw(creature);
 
@@ -158,13 +159,12 @@ public class DarkBanishingTests
         }
     }
 
-    private static Creature NewControlledCreature(Player owner, string name, string cost)
+    private Creature NewControlledCreature(Player owner, string name, string cost)
     {
         var c = new Creature(name, cost, 1, 1);
         c.SetOwner(owner);
         c.SetController(owner);
-        c.SetZone(ZoneType.Battlefield);
-        owner.Zones.Battlefield.AddCard(c);
+        _game.Place(owner, c);
         return c;
     }
 }

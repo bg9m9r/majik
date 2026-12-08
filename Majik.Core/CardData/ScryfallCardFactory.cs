@@ -208,7 +208,7 @@ public sealed class ScryfallCardFactory
         LookupSpellDefinitionWithSource(name, caster, targetResolver, stack, card).Definition;
 
     /// <summary>Where a cast spell's definition came from.</summary>
-    internal enum SpellDefinitionSource { None, SplitHalf, Factory, Template, Adapted, PartialTemplate, PermanentAdditionalCost }
+    internal enum SpellDefinitionSource { None, SplitHalf, Factory, Template, Adapted, PartialTemplate, PermanentAdditionalCost, Aura }
 
     /// <summary><see cref="LookupSpellDefinition"/>, saying which source supplied
     /// the definition (the guard test reads it).</summary>
@@ -267,7 +267,16 @@ public sealed class ScryfallCardFactory
         {
             // #4014 — CR 601.2f: a permanent spell's printed additional cost
             // (Silvergill Adept, Abhorrent Oculus) is its whole definition.
-            return SpellTemplates.PrintedAdditionalCost.ForPermanentSpell(entity, _eventBus) is { } costOnly
+            var costOnly = SpellTemplates.PrintedAdditionalCost.ForPermanentSpell(entity, _eventBus);
+            // #4191 — an Aura spell targets what its enchant ability allows
+            // (CR 303.4a, 601.2c) and enters attached to it (CR 608.3); a
+            // printed additional cost is charged as well (Grafted Identity).
+            if (parsed.Subtypes.Contains(CardSubtype.Aura) && AuraEnchant.Definition(entity.OracleText) is { } aura)
+            {
+                return (costOnly is null ? aura : aura with { AdditionalCosts = costOnly.AdditionalCosts },
+                    SpellDefinitionSource.Aura);
+            }
+            return costOnly is not null
                 ? (costOnly, SpellDefinitionSource.PermanentAdditionalCost)
                 : (null, SpellDefinitionSource.None);
         }

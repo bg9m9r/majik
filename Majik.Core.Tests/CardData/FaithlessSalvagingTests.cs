@@ -9,6 +9,7 @@ using Majik.Core.Players;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -31,7 +32,8 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class FaithlessSalvagingTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     // -----------------------------------------------------------------------
     // Identity + dispatch
@@ -40,7 +42,7 @@ public class FaithlessSalvagingTests
     [Fact]
     public void FaithlessSalvaging_Identity()
     {
-        var c = FaithlessSalvagingFactory.Create(_alice);
+        var c = (Instant)_game.Game.CreateCard(_alice, "Faithless Salvaging");
 
         c.Name.Should().Be("Faithless Salvaging");
         c.ManaCost.Should().Be("{1}{R}");
@@ -145,8 +147,7 @@ public class FaithlessSalvagingTests
         // rider cannot be paid (CR 117.1).
         var nonCreature = new Card("Non-Creature", "");
         nonCreature.SetOwner(_alice);
-        _alice.Zones.Hand.AddCard(nonCreature);
-        nonCreature.SetZone(ZoneType.Hand);
+        _game.Place(_alice, nonCreature, ZoneType.Hand);
 
         var rider = (DiscardACreatureCardAdditionalCost)
             FaithlessSalvagingFactory.BuildFlashbackAdditionalCosts()[0];
@@ -165,13 +166,11 @@ public class FaithlessSalvagingTests
         // it to the graveyard.
         var nonCreature = new Card("Non-Creature", "");
         nonCreature.SetOwner(_alice);
-        _alice.Zones.Hand.AddCard(nonCreature);
-        nonCreature.SetZone(ZoneType.Hand);
+        _game.Place(_alice, nonCreature, ZoneType.Hand);
 
         var creature = new Creature("Goblin Guide", "{R}", 2, 2);
         creature.SetOwner(_alice);
-        _alice.Zones.Hand.AddCard(creature);
-        creature.SetZone(ZoneType.Hand);
+        _game.Place(_alice, creature, ZoneType.Hand);
 
         var rider = (DiscardACreatureCardAdditionalCost)
             FaithlessSalvagingFactory.BuildFlashbackAdditionalCosts()[0];
@@ -190,19 +189,16 @@ public class FaithlessSalvagingTests
         // Faithless Salvaging in Alice's graveyard. Library has one card
         // (to be drawn). Hand has a creature card to feed the flashback
         // rider + a non-creature to feed the resolve-time discard.
-        var fs = FaithlessSalvagingFactory.Create(_alice);
-        _alice.Zones.Graveyard.AddCard(fs);
-        fs.SetZone(ZoneType.Graveyard);
+        var fs = (Instant)_game.Game.CreateCard(_alice, "Faithless Salvaging");
+        _game.Place(_alice, fs, ZoneType.Graveyard);
 
         var resolveDiscard = new Card("InHandResolve", "");
         resolveDiscard.SetOwner(_alice);
-        _alice.Zones.Hand.AddCard(resolveDiscard);
-        resolveDiscard.SetZone(ZoneType.Hand);
+        _game.Place(_alice, resolveDiscard, ZoneType.Hand);
 
         var creature = new Creature("Memnite", "{0}", 1, 1);
         creature.SetOwner(_alice);
-        _alice.Zones.Hand.AddCard(creature);
-        creature.SetZone(ZoneType.Hand);
+        _game.Place(_alice, creature, ZoneType.Hand);
 
         var top = SeedLibraryCard(_alice, "Top");
 
@@ -245,8 +241,8 @@ public class FaithlessSalvagingTests
     public void FlashbackCost_CannotCast_FromHandOrBattlefield()
     {
         // CR 702.34 — flashback is only castable from graveyard.
-        var fs = FaithlessSalvagingFactory.Create(_alice);
-        fs.SetZone(ZoneType.Hand);
+        var fs = (Instant)_game.Game.CreateCard(_alice, "Faithless Salvaging");
+        _game.Place(_alice, fs, ZoneType.Hand);
 
         var fb = FaithlessSalvagingFactory.BuildFlashbackCost();
         fb.CanCastFor(fs, _alice).Should().BeFalse();
@@ -256,21 +252,19 @@ public class FaithlessSalvagingTests
     // Helpers
     // -----------------------------------------------------------------------
 
-    private static ICard SeedLibraryCard(Player p, string name)
+    private ICard SeedLibraryCard(Player p, string name)
     {
         var c = new Card(name, "");
         c.SetOwner(p);
-        p.Zones.Library.AddCard(c);
-        c.SetZone(ZoneType.Library);
+        _game.Place(p, c, ZoneType.Library);
         return c;
     }
 
-    private static ICard SeedHandCard(Player p, string name)
+    private ICard SeedHandCard(Player p, string name)
     {
         var c = new Card(name, "");
         c.SetOwner(p);
-        p.Zones.Hand.AddCard(c);
-        c.SetZone(ZoneType.Hand);
+        _game.Place(p, c, ZoneType.Hand);
         return c;
     }
 }

@@ -86,6 +86,7 @@ public static class BotLifePolicy
     {
         PhyrexianManaAlternativeCost p => p.LifeCost,
         PayLifeIfControlSwampAlternativeCost s => s.LifeAmount,
+        PrintedAlternativeCost printed => printed.Spec.Life,
         PayLifeEqualToManaValueAlternativeCost => PayLifeEqualToManaValueAlternativeCost.LifeAmountFor(c.Card),
         _ => 0,
     };

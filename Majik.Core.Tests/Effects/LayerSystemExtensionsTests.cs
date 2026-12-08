@@ -5,24 +5,24 @@ using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 using Creature = Majik.Core.Cards.Creature;
 
 public class LayerSystemExtensionsTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     // ---------- Layer 1: Copy ----------
 
     [Fact]
     public void CopyEffect_CopiesBasePT()
     {
-        var svc = new ContinuousEffectsService();
-        var hillGiant = new Creature("Hill Giant", "3R", 3, 3,
-            subtypes: new[] { CardSubtype.Beast })
-        { Owner = _alice, Controller = _alice, Zone = ZoneType.Battlefield, ActiveEffects = svc };
-        var clone = new Creature("Clone", "3U", 0, 0)
-        { Owner = _alice, Controller = _alice, Zone = ZoneType.Battlefield, ActiveEffects = svc };
+        var svc = _game.Services.Effects;
+        var hillGiant = _game.Place(_alice, new Creature("Hill Giant", "3R", 3, 3,
+            subtypes: new[] { CardSubtype.Beast }));
+        var clone = _game.Place(_alice, new Creature("Clone", "3U", 0, 0));
 
         svc.Register(new CopyEffect(clone, hillGiant));
 
@@ -33,11 +33,9 @@ public class LayerSystemExtensionsTests
     [Fact]
     public void CopyEffect_PrecedesPumpAt7c()
     {
-        var svc = new ContinuousEffectsService();
-        var hillGiant = new Creature("Hill Giant", "3R", 3, 3)
-        { Owner = _alice, Controller = _alice, Zone = ZoneType.Battlefield, ActiveEffects = svc };
-        var clone = new Creature("Clone", "3U", 0, 0)
-        { Owner = _alice, Controller = _alice, Zone = ZoneType.Battlefield, ActiveEffects = svc };
+        var svc = _game.Services.Effects;
+        var hillGiant = _game.Place(_alice, new Creature("Hill Giant", "3R", 3, 3));
+        var clone = _game.Place(_alice, new Creature("Clone", "3U", 0, 0));
         svc.Register(new CopyEffect(clone, hillGiant));
         // +1/+1 counter — applied last at 7c.
         clone.Counters.Add(Majik.Core.Counters.CounterType.PlusOnePlusOne);
@@ -51,9 +49,8 @@ public class LayerSystemExtensionsTests
     [Fact]
     public void ControlChangeEffect_RemapsController()
     {
-        var svc = new ContinuousEffectsService();
-        var bear = new Creature("Bear", "1G", 2, 2)
-        { Owner = _alice, Controller = _alice, Zone = ZoneType.Battlefield, ActiveEffects = svc };
+        var svc = _game.Services.Effects;
+        var bear = _game.Place(_alice, new Creature("Bear", "1G", 2, 2));
 
         svc.Register(new ControlChangeEffect(bear, _bob));
 
@@ -63,15 +60,14 @@ public class LayerSystemExtensionsTests
     [Fact]
     public void ControlChangeEffect_Inactive_FallsBackToBaseController()
     {
-        var svc = new ContinuousEffectsService();
-        var bear = new Creature("Bear", "1G", 2, 2)
-        { Owner = _alice, Controller = _alice, Zone = ZoneType.Battlefield, ActiveEffects = svc };
+        var svc = _game.Services.Effects;
+        var bear = _game.Place(_alice, new Creature("Bear", "1G", 2, 2));
 
         var swap = new ControlChangeEffect(bear, _bob);
         svc.Register(swap);
         svc.EffectiveController(bear).Should().BeSameAs(_bob);
 
-        bear.SetZone(ZoneType.Graveyard); // effect's IsActive checks zone
+        _game.Services.Zones.MoveCard(bear, ZoneType.Battlefield, ZoneType.Graveyard); // effect's IsActive checks zone
         svc.EffectiveController(bear).Should().BeSameAs(_alice);
     }
 
@@ -80,10 +76,9 @@ public class LayerSystemExtensionsTests
     [Fact]
     public void TypeAddEffect_AddsSubtype()
     {
-        var svc = new ContinuousEffectsService();
-        var bear = new Creature("Bear", "1G", 2, 2,
-            subtypes: new[] { CardSubtype.Beast })
-        { Owner = _alice, Controller = _alice, Zone = ZoneType.Battlefield, ActiveEffects = svc };
+        var svc = _game.Services.Effects;
+        var bear = _game.Place(_alice, new Creature("Bear", "1G", 2, 2,
+            subtypes: new[] { CardSubtype.Beast }));
 
         svc.Register(new AddSubtypeEffect(bear, CardSubtype.Goblin));
 

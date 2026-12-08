@@ -7,6 +7,7 @@ using Majik.Core.Costs;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -22,7 +23,8 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class FieryIsletTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     // -----------------------------------------------------------------------
     // Card identity
@@ -31,7 +33,7 @@ public class FieryIsletTests
     [Fact]
     public void FieryIslet_IsLand()
     {
-        var land = HorizonLandCycleFactory.Create(_alice, new[] { "Fiery Islet", "U", "R" });
+        var land = (Land)_game.Place(_alice, "Fiery Islet");
 
         land.HasType(CardType.Land).Should().BeTrue();
     }
@@ -39,7 +41,7 @@ public class FieryIsletTests
     [Fact]
     public void FieryIslet_NameIsCorrect()
     {
-        var land = HorizonLandCycleFactory.Create(_alice, new[] { "Fiery Islet", "U", "R" });
+        var land = (Land)_game.Place(_alice, "Fiery Islet");
 
         land.Name.Should().Be("Fiery Islet");
     }
@@ -47,7 +49,7 @@ public class FieryIsletTests
     [Fact]
     public void FieryIslet_OwnerAndControllerAreSet()
     {
-        var land = HorizonLandCycleFactory.Create(_alice, new[] { "Fiery Islet", "U", "R" });
+        var land = (Land)_game.Place(_alice, "Fiery Islet");
 
         land.Owner.Should().BeSameAs(_alice);
         land.Controller.Should().BeSameAs(_alice);
@@ -56,7 +58,7 @@ public class FieryIsletTests
     [Fact]
     public void FieryIslet_IsNotLegendary()
     {
-        var land = HorizonLandCycleFactory.Create(_alice, new[] { "Fiery Islet", "U", "R" });
+        var land = (Land)_game.Place(_alice, "Fiery Islet");
 
         land.HasSupertype(CardSupertype.Legendary).Should().BeFalse();
     }
@@ -68,7 +70,7 @@ public class FieryIsletTests
     [Fact]
     public void FieryIslet_HasExactlyTwoManaAbilities()
     {
-        var land = HorizonLandCycleFactory.Create(_alice, new[] { "Fiery Islet", "U", "R" });
+        var land = (Land)_game.Place(_alice, "Fiery Islet");
 
         land.Abilities.OfType<ManaAbility>().Should().HaveCount(2,
             "one for {U} and one for {R}");
@@ -77,7 +79,7 @@ public class FieryIsletTests
     [Fact]
     public void FieryIslet_HasBlueManaAbility()
     {
-        var land = HorizonLandCycleFactory.Create(_alice, new[] { "Fiery Islet", "U", "R" });
+        var land = (Land)_game.Place(_alice, "Fiery Islet");
 
         land.Abilities.OfType<ManaAbility>()
             .Should().ContainSingle(m => m.ManaGenerated.Blue == 1 && m.ManaGenerated.Red == 0);
@@ -86,7 +88,7 @@ public class FieryIsletTests
     [Fact]
     public void FieryIslet_HasRedManaAbility()
     {
-        var land = HorizonLandCycleFactory.Create(_alice, new[] { "Fiery Islet", "U", "R" });
+        var land = (Land)_game.Place(_alice, "Fiery Islet");
 
         land.Abilities.OfType<ManaAbility>()
             .Should().ContainSingle(m => m.ManaGenerated.Red == 1 && m.ManaGenerated.Blue == 0);
@@ -95,8 +97,8 @@ public class FieryIsletTests
     [Fact]
     public void FieryIslet_ManaActivation_ReducesLifeByOne()
     {
-        var alice = new Player("Alice", 20);
-        var land = HorizonLandCycleFactory.Create(alice, new[] { "Fiery Islet", "U", "R" });
+        var alice = _game.Alice;
+        var land = (Land)_game.Place(alice, "Fiery Islet");
         var blue = land.Abilities.OfType<ManaAbility>().Single(m => m.ManaGenerated.Blue == 1);
 
         blue.Activate();
@@ -108,8 +110,8 @@ public class FieryIsletTests
     [Fact]
     public void FieryIslet_ManaActivation_TapsTheLand()
     {
-        var alice = new Player("Alice", 20);
-        var land = HorizonLandCycleFactory.Create(alice, new[] { "Fiery Islet", "U", "R" });
+        var alice = _game.Alice;
+        var land = (Land)_game.Place(alice, "Fiery Islet");
         var red = land.Abilities.OfType<ManaAbility>().Single(m => m.ManaGenerated.Red == 1);
 
         red.Activate();
@@ -121,8 +123,9 @@ public class FieryIsletTests
     public void FieryIslet_CannotActivateManaAt0Life()
     {
         // CR 119.4 — players can't pay more life than they have.
-        var alice = new Player("Alice", 0);
-        var land = HorizonLandCycleFactory.Create(alice, new[] { "Fiery Islet", "U", "R" });
+        var game = new TestGame(alice: new(Life: 0));
+        var alice = game.Alice;
+        var land = (Land)game.Place(alice, "Fiery Islet");
         var blue = land.Abilities.OfType<ManaAbility>().Single(m => m.ManaGenerated.Blue == 1);
 
         blue.CanActivate().Should().BeFalse(
@@ -132,8 +135,8 @@ public class FieryIsletTests
     [Fact]
     public void FieryIslet_CannotActivateManaWhenTapped()
     {
-        var alice = new Player("Alice", 20);
-        var land = HorizonLandCycleFactory.Create(alice, new[] { "Fiery Islet", "U", "R" });
+        var alice = _game.Alice;
+        var land = (Land)_game.Place(alice, "Fiery Islet");
         var blue = land.Abilities.OfType<ManaAbility>().Single(m => m.ManaGenerated.Blue == 1);
 
         blue.Activate();
@@ -149,7 +152,7 @@ public class FieryIsletTests
     [Fact]
     public void FieryIslet_HasExactlyOneActivatedAbility()
     {
-        var land = HorizonLandCycleFactory.Create(_alice, new[] { "Fiery Islet", "U", "R" });
+        var land = (Land)_game.Place(_alice, "Fiery Islet");
 
         land.Abilities.OfType<ActivatedAbility>().Should().HaveCount(1);
     }
@@ -157,7 +160,7 @@ public class FieryIsletTests
     [Fact]
     public void FieryIslet_SacDrawAbility_HasThreeCosts()
     {
-        var land = HorizonLandCycleFactory.Create(_alice, new[] { "Fiery Islet", "U", "R" });
+        var land = (Land)_game.Place(_alice, "Fiery Islet");
         var ability = land.Abilities.OfType<ActivatedAbility>().Single();
 
         ability.Costs.Should().HaveCount(3, "{1} + tap + sacrifice");
@@ -166,7 +169,7 @@ public class FieryIsletTests
     [Fact]
     public void FieryIslet_SacDrawAbility_HasManaCostOf1Generic()
     {
-        var land = HorizonLandCycleFactory.Create(_alice, new[] { "Fiery Islet", "U", "R" });
+        var land = (Land)_game.Place(_alice, "Fiery Islet");
         var ability = land.Abilities.OfType<ActivatedAbility>().Single();
         var mana = ability.Costs.OfType<ManaCostCost>().Single().Cost;
 
@@ -176,7 +179,7 @@ public class FieryIsletTests
     [Fact]
     public void FieryIslet_SacDrawAbility_HasTapAndSacrificeCosts()
     {
-        var land = HorizonLandCycleFactory.Create(_alice, new[] { "Fiery Islet", "U", "R" });
+        var land = (Land)_game.Place(_alice, "Fiery Islet");
         var ability = land.Abilities.OfType<ActivatedAbility>().Single();
 
         ability.Costs.OfType<AdditionalCost>()
@@ -188,12 +191,11 @@ public class FieryIsletTests
     [Fact]
     public void FieryIslet_SacDrawEffect_MovesTopLibraryCardToHand()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         var topCard = new Card("Top Card", "");
-        alice.Zones.Library.AddCard(topCard);
-        topCard.SetZone(ZoneType.Library);
+        _game.Place(alice, topCard, ZoneType.Library);
 
-        var land = HorizonLandCycleFactory.Create(alice, new[] { "Fiery Islet", "U", "R" });
+        var land = (Land)_game.Place(alice, "Fiery Islet");
         var ability = land.Abilities.OfType<ActivatedAbility>().Single();
         foreach (var effect in ability.Effects) effect.Execute();
 
@@ -205,8 +207,8 @@ public class FieryIsletTests
     [Fact]
     public void FieryIslet_SacDrawEffect_EmptyLibrary_DoesNotThrow()
     {
-        var alice = new Player("Alice", 20);
-        var land = HorizonLandCycleFactory.Create(alice, new[] { "Fiery Islet", "U", "R" });
+        var alice = _game.Alice;
+        var land = (Land)_game.Place(alice, "Fiery Islet");
         var ability = land.Abilities.OfType<ActivatedAbility>().Single();
 
         var act = () => { foreach (var effect in ability.Effects) effect.Execute(); };
@@ -217,7 +219,7 @@ public class FieryIsletTests
     [Fact]
     public void FieryIslet_HasNoTriggeredAbilities()
     {
-        var land = HorizonLandCycleFactory.Create(_alice, new[] { "Fiery Islet", "U", "R" });
+        var land = (Land)_game.Place(_alice, "Fiery Islet");
 
         land.Abilities.OfType<TriggeredAbility>().Should().BeEmpty();
     }

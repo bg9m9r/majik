@@ -133,15 +133,6 @@ public static class LotusCobraFactory
     /// </summary>
     public static ManaCost BuildOneManaOfColor(ManaColor color)
     {
-        var pip = color switch
-        {
-            ManaColor.White => "W",
-            ManaColor.Blue => "U",
-            ManaColor.Black => "B",
-            ManaColor.Red => "R",
-            ManaColor.Green => "G",
-            _ => "G",
-        };
-        return ManaCost.Parse(pip);
+        return ManaCost.OneOf(color);
     }
 }

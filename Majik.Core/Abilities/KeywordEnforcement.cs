@@ -27,6 +27,7 @@ public static class KeywordEnforcement
     public const string EquipAbility = "equip";
     public const string CastOption = "cast option";
     public const string CrewOrSaddleAbility = "crew or saddle";
+    public const string NinjutsuAbility = "ninjutsu";
 
     /// <summary>The mechanisms, by name, with what each enforces.</summary>
     public static readonly IReadOnlyDictionary<string, string> Mechanisms = new Dictionary<string, string>(StringComparer.Ordinal)
@@ -40,7 +41,8 @@ public static class KeywordEnforcement
         [ProtectionRule] = "a ProtectionAbility with every printed quality, read by Rules/Protection for damage, blocking, targeting and attaching (CR 702.16)",
         [CyclingAbility] = "an activated ability whose cost discards the card for cycling, offered from the hand (CR 702.29)",
         [EquipAbility] = "an equip activated ability that attaches the Equipment (CR 702.6)",
-        [CastOption] = "the printed flashback, suspend or spectacle cost the cast options are built from, on a spell the game can cast (CR 702.34, 702.62, 702.118)",
+        [CastOption] = "the printed flashback, suspend, spectacle or escape cost the cast options are built from, on a spell the game can cast (CR 702.34, 702.62, 702.118, 702.138)",
+        [NinjutsuAbility] = "an activated ability of the card in the hand whose cost returns an unblocked attacking creature and which puts the card onto the battlefield tapped and attacking (CR 702.49)",
         [CrewOrSaddleAbility] = "an activated ability whose cost taps creatures with enough total power (crew CR 702.122, saddle 702.171); what \"saddled\" turns on is each card's own line, proven per card",
     };
 
@@ -66,8 +68,9 @@ public static class KeywordEnforcement
         [ProtectionRule] = ["Protection"],
         [CyclingAbility] = ["Cycling"],
         [EquipAbility] = ["Equip"],
-        [CastOption] = ["Flashback", "Suspend", "Spectacle"],
+        [CastOption] = ["Flashback", "Suspend", "Spectacle", "Escape"],
         [CrewOrSaddleAbility] = ["Crew", "Saddle"],
+        [NinjutsuAbility] = ["Ninjutsu"],
     };
 
     private static readonly Dictionary<string, string> RowOf = Rows
@@ -105,6 +108,7 @@ public static class KeywordEnforcement
             ProtectionRule => HasEveryQuality(card, keyword),
             CyclingAbility => card.Abilities.OfType<ActivatedAbility>().Any(a => a.Costs.OfType<DiscardSelfCost>().Any(c => c.Cycling)),
             EquipAbility => card.Abilities.OfType<EquipActivatedAbility>().Any(),
+            NinjutsuAbility => card.Abilities.OfType<IActivatedAbility>().Any(Majik.Core.Keywords.Ninjutsu.IsNinjutsu),
             CrewOrSaddleAbility => card.Abilities.OfType<ActivatedAbility>()
                 .Any(a => a.Label?.StartsWith(family + " ", StringComparison.OrdinalIgnoreCase) == true),
             // #3963 ruling — a cast option on a spell the game cannot cast
@@ -114,6 +118,7 @@ public static class KeywordEnforcement
                 "flashback" => PrintedCastCosts.Flashback(card) is not null,
                 "suspend" => PrintedCastCosts.Suspend(card) is not null,
                 "spectacle" => PrintedCastCosts.SpectacleCost(card) is not null,
+                "escape" => card is Card { PrintedEscape: not null },
                 _ => false,
             },
             _ => true,

@@ -1,3 +1,4 @@
+using Majik.Core.CardData.SpellTemplates;
 using Majik.Core.Abilities;
 using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
@@ -112,6 +113,24 @@ public static class WelcomeToTheFoldFactory
         ArgumentNullException.ThrowIfNull(resolver);
         ArgumentNullException.ThrowIfNull(effects);
 
+        return Build(caster, resolver, effects);
+    }
+
+    /// <summary>
+    /// The spell in a game (CR 608.2). The control change registers on the
+    /// resolving game's continuous effects (CR 613.2).
+    /// </summary>
+    public static SpellDefinition Definition(SpellBindContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        return Build(ctx.Caster, ctx.Resolver, ctx.Effects);
+    }
+
+    private static SpellDefinition Build(
+        Player caster,
+        Func<object, object> resolver,
+        ContinuousEffectsService? built)
+    {
         return new SpellDefinition(
             Modes: Array.Empty<string>(),
             HasVariableX: false,
@@ -130,7 +149,10 @@ public static class WelcomeToTheFoldFactory
                     $"{CardName}: gain control of target creature within the (madness-X-widened) toughness gate",
                     rc =>
                     {
-                        ResolveFromContext(caster, chosen, resolver, effects, rc);
+                        // Outside a game there is nothing to register the
+                        // control change on.
+                        if (ResolvingGame.Effects(rc, built) is { } effects)
+                            ResolveFromContext(caster, chosen, resolver, effects, rc);
                         return ValueTask.CompletedTask;
                     }),
             });

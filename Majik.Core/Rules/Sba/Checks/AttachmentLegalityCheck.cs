@@ -5,7 +5,8 @@ using Majik.Core.Zones;
 
 namespace Majik.Core.Rules.Sba.Checks;
 
-/// <summary>CR 704.5m/n — Auras illegally attached go to graveyard;
+/// <summary>CR 704.5m/n — Auras illegally attached (CR 303.4c: to nothing, to
+/// an object that left, or to one the enchant ability does not allow) go to graveyard;
 /// Equipment / Fortifications attached to an illegal permanent become
 /// unattached. Protection makes the attachment illegal (CR 702.16c-d).</summary>
 public sealed class AttachmentLegalityCheck : IStateBasedActionCheck
@@ -56,7 +57,15 @@ public sealed class AttachmentLegalityCheck : IStateBasedActionCheck
                 && (perm.IsEffectivelyCreature()
                     || ReferenceEquals(perm.AttachedTo, perm)
                     || !perm.AttachedTo.IsEffectivelyCreature());
-            if (perm.AttachedTo.Zone == ZoneType.Battlefield && !protectedFrom && !illegalEquip) continue;
+            // CR 303.4c / 704.5m — an Aura attached to an object its enchant
+            // ability no longer allows (an animated land that stopped being a
+            // creature under "Enchant creature"; a creature that changed
+            // controller under "Enchant creature you control", CR 303.4e) is
+            // put into its owner's graveyard. Read from the printed enchant
+            // line, the same reading its cast targets with (AuraEnchant).
+            var cannotEnchant = isAura && perm.AttachedTo.Zone == ZoneType.Battlefield && !protectedFrom
+                && !Majik.Core.CardData.AuraEnchant.CanEnchant(perm, perm.AttachedTo);
+            if (perm.AttachedTo.Zone == ZoneType.Battlefield && !protectedFrom && !illegalEquip && !cannotEnchant) continue;
 
             if (illegalEquip)
             {
@@ -70,7 +79,9 @@ public sealed class AttachmentLegalityCheck : IStateBasedActionCheck
             if (isAura)
             {
                 perm.Unattach();
-                MoveAuraToGraveyard(ctx, perm, protectedFrom ? "enchanted permanent has protection from it" : "no legal attachment");
+                MoveAuraToGraveyard(ctx, perm, protectedFrom ? "enchanted permanent has protection from it"
+                    : cannotEnchant ? "its enchant ability no longer allows what it is attached to"
+                    : "no legal attachment");
             }
             else
             {

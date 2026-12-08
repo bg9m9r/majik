@@ -1,4 +1,5 @@
 using System.Reflection;
+using System.Reflection.Emit;
 using FluentAssertions;
 using Majik.Core.CardData;
 using Majik.Core.CardData.Factories;
@@ -160,15 +161,15 @@ public sealed class CastingRestrictionWiringGuardTests
         const BindingFlags all = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
         foreach (var method in type.GetMethods(all).Cast<MethodBase>().Concat(type.GetConstructors(all)))
         {
-            var il = method.GetMethodBody()?.GetILAsByteArray();
-            if (il is null) continue;
-            for (var i = 0; i + 4 < il.Length; i++)
+            // Instruction by instruction (CompiledCode): a byte that only looks like a
+            // call resolved to whatever method had that token.
+            foreach (var (code, token) in Majik.TestSupport.CompiledCode.Instructions(method))
             {
-                if (il[i] is not (0x28 or 0x6F or 0x73)) continue; // call, callvirt, newobj
+                if (code != OpCodes.Call && code != OpCodes.Callvirt && code != OpCodes.Newobj) continue;
                 MethodBase? target = null;
                 try
                 {
-                    target = method.Module.ResolveMethod(BitConverter.ToInt32(il, i + 1),
+                    target = method.Module.ResolveMethod(token,
                         type.IsGenericType ? type.GetGenericArguments() : null,
                         method.IsGenericMethod ? method.GetGenericArguments() : null);
                 }

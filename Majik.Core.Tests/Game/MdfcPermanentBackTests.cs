@@ -5,16 +5,15 @@ using Majik.Core.CardData.Factories;
 using Majik.Core.CardData.MDFCs;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
-using Majik.Core.Combat;
-using Majik.Core.Effects;
+
 using Majik.Core.Events;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
-using Majik.Core.Rules;
-using Majik.Core.Services;
+
 using Majik.Core.StateMachine;
 using Majik.Core.Zones;
+using Majik.TestSupport;
 using Xunit;
 
 namespace Majik.Core.Tests.Game;
@@ -26,16 +25,14 @@ namespace Majik.Core.Tests.Game;
 /// Flagship: Birgi, God of Storytelling // Harnfel, Horn of Bounty
 /// (Legendary Creature 3/3 // Legendary Artifact).
 /// </summary>
-public class MdfcPermanentBackTests : IDisposable
+public class MdfcPermanentBackTests
 {
-    public MdfcPermanentBackTests() => AgentRegistry.Clear();
-    public void Dispose() => AgentRegistry.Clear();
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
-    private readonly Player _alice = new("Alice", 20);
-
-    private static GameContext Ctx(Player self) =>
+    private GameContext Ctx(Player self) =>
         new(self, new[] { self }, self, 1,
-            StepStateType.PreCombatMain, new Majik.Core.Stack.Stack(new EventBus()));
+            StepStateType.PreCombatMain, _game.Services.Stack);
 
     // ------------------------------------------------------------------
     // Card model — the front carries a castable PERMANENT back face.
@@ -114,52 +111,29 @@ public class MdfcPermanentBackTests : IDisposable
     [Fact]
     public async Task TurnDriver_CastBirgi_ChoosingBack_EntersHarnfelAsArtifact()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var zones = new ZoneService(bus);
-        var triggers = new TriggerManager(stack, bus);
-        var resolver = new StackResolver(bus, zones);
-        var sba = new StateBasedActions(bus, zones, triggers);
-        var ces = new ContinuousEffectsService(bus);
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
-        var players = new List<Player> { alice, bob };
-        var priority = new PriorityManager(players, stack, bus, triggers);
+        var alice = _game.Alice;
+        var bob = _game.Bob;
 
-        var birgi = BirgiGodOfStorytellingFactory.Create(alice);
-        birgi.SetZone(ZoneType.Hand);
-        alice.Zones.Hand.AddCard(birgi);
+        var birgi = (Creature)_game.Place(alice, "Birgi, God of Storytelling", ZoneType.Hand);
 
         // Float the back-face cost so the cast is payable.
         alice.AddManaToPool(Majik.Core.ValueObjects.ManaCost.Parse("{C}{C}{C}{C}{R}"),
             lasts: Majik.Core.Mana.ManaDuration.Turn); // survives the step ends before it is spent (CR 500.4)
 
-        foreach (var p in players)
+        foreach (var p in _game.Players)
             for (var i = 0; i < 5; i++)
-            {
-                var c = NamedCardFactory.Create("Mountain", p);
-                c.SetZone(ZoneType.Library);
-                p.Zones.Library.AddCard(c);
-            }
+                _game.Place(p, "Mountain", ZoneType.Library);
 
         var inner = new ScriptedAgent();
         inner.QueueChoiceIndex(1); // BACK face (Harnfel)
         var aliceAgent = new MainPhaseCastAgent(inner, birgi, alice);
-        AgentRegistry.Set(alice, aliceAgent);
+        _game.SetAgent(alice, aliceAgent);
 
         var bobAgent = new ScriptedAgent();
         for (var i = 0; i < 20; i++) bobAgent.QueuePriority(PriorityAction.Pass);
-        AgentRegistry.Set(bob, bobAgent);
+        _game.SetAgent(bob, bobAgent);
 
-        var driver = new TurnDriver(
-            players,
-            new Dictionary<Player, IPlayerAgent> { [alice] = aliceAgent, [bob] = bobAgent },
-            stack, zones, triggers, resolver, sba, priority,
-            new CombatFlow(bus, sba),
-            continuousEffects: ces,
-            eventBus: bus);
-
-        await driver.RunTurnAsync(alice, turnNumber: 2);
+        await _game.RunTurnAsync(alice);
 
         var harnfel = alice.Zones.Battlefield.GetCards()
             .SingleOrDefault(c => c.Name == "Harnfel, Horn of Bounty");
@@ -177,14 +151,8 @@ public class MdfcPermanentBackTests : IDisposable
     // (CR 602.1 / 118.9 / 514.2) — temporary-play-permission-expiry.
     // ------------------------------------------------------------------
 
-    private static Card LibraryCard(Player owner, string name, string cost = "{1}{R}")
-    {
-        var c = new Card(name, cost);
-        c.SetOwner(owner);
-        owner.Zones.Library.AddCard(c);
-        c.SetZone(ZoneType.Library);
-        return c;
-    }
+    private Card LibraryCard(Player owner, string name, string cost = "{1}{R}") =>
+        _game.Place(owner, new Card(name, cost), ZoneType.Library);
 
     [Fact]
     public void Harnfel_HasDiscardExileTopTwoActivatedAbility()
@@ -221,7 +189,7 @@ public class MdfcPermanentBackTests : IDisposable
     [Fact]
     public void Harnfel_PlayPermission_ExpiresAtEndOfTurn()
     {
-        var bus = new EventBus();
+        var bus = _game.Services.EventBus;
         var harnfel = BirgiGodOfStorytellingFactory.BuildHarnfel(_alice, bus);
         var top1 = LibraryCard(_alice, "Top1", "{R}");
         var top2 = LibraryCard(_alice, "Top2", "{1}{R}");
@@ -241,14 +209,8 @@ public class MdfcPermanentBackTests : IDisposable
         top2.RuntimeExileCastAllowedCaster.Should().BeNull();
     }
 
-    private static Land LibraryLand(Player owner, string name = "Forest")
-    {
-        var land = new Land(name);
-        land.SetOwner(owner);
-        owner.Zones.Library.AddCard(land);
-        land.SetZone(ZoneType.Library);
-        return land;
-    }
+    private Land LibraryLand(Player owner, string name = "Forest") =>
+        _game.Place(owner, new Land(name), ZoneType.Library);
 
     [Fact]
     public void Harnfel_Activate_ExiledLand_IsPlayableAsLandFromExile()
@@ -278,7 +240,7 @@ public class MdfcPermanentBackTests : IDisposable
     [Fact]
     public void Harnfel_ExiledLand_LandPlayPermission_ExpiresAtEndOfTurn()
     {
-        var bus = new EventBus();
+        var bus = _game.Services.EventBus;
         var harnfel = BirgiGodOfStorytellingFactory.BuildHarnfel(_alice, bus);
         var land = LibraryLand(_alice, "Forest");
 

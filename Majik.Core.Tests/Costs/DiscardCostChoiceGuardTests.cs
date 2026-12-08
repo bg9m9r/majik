@@ -24,6 +24,7 @@ public sealed class DiscardCostChoiceGuardTests(ITestOutputHelper output)
     {
         ["DiscardSelfCost"] = "discards the card itself (cycling, channel): nothing to choose",
         ["DiscardXCardsAdditionalCost"] = "asks for its X cards itself (Nahiri's Wrath)",
+        ["PrintedAlternativeCost"] = "a spell alternative cost: the cast asks for its cards itself, with Cancel (AlternativeCostChoice)",
         ["PitchAndDiscardAlternativeCost"] = "a spell alternative cost built with the card to discard already chosen (Foil)",
     };
 

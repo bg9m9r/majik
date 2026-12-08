@@ -44,6 +44,7 @@ public class EdictClassTests(ITestOutputHelper output)
         var spells = new EmbeddedCardRepository().Search(null, false, int.MaxValue)
             .Where(c => c.TypeLine is { } tl && (tl.Contains("Instant") || tl.Contains("Sorcery")))
             .Where(c => c.OracleText is { } o && ClassWording.IsMatch(o))
+            .Where(c => !RefreshedCards.IsRefused(c))
             .OrderBy(c => c.Name, StringComparer.Ordinal).ToList();
 
         var notUnderstood = spells

@@ -429,17 +429,6 @@ public class Player
     /// </summary>
     public Majik.Core.Zones.IZone Wishboard => Zones.Sideboard;
 
-    /// <summary>CR 903 — per-player commander tracking. Set by Commander
-    /// format setup via <see cref="AssignCommander"/>; null otherwise.</summary>
-    public Majik.Core.Formats.Commander.CommanderState? Commander { get; internal set; }
-
-    /// <summary>Attach a commander tracker (CR 903). Once per player.</summary>
-    public void AssignCommander(Majik.Core.Formats.Commander.CommanderState state)
-    {
-        ArgumentNullException.ThrowIfNull(state);
-        Commander = state;
-    }
-
     // ── Emblems (CR 114) ────────────────────────────────────────────────────
 
     private readonly List<Majik.Core.Cards.Emblem> _emblems = new();

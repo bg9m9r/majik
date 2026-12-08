@@ -75,6 +75,7 @@ public static class InvariantCatalog
     public static IReadOnlyList<IInvariant> ForOneGame() => new IInvariant[]
     {
         new CardZoneInvariant(),
+        new CommanderInvariant(),
         new PendingStateBasedActionInvariant(),
         new PendingTriggerInvariant(),
         new PermanentStatusInvariant(),

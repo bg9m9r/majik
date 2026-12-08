@@ -19,7 +19,7 @@ namespace Majik.Bot.Tests.FullGameGate;
 /// #3849 — the full-game gate plays the bot a player meets in the desktop
 /// client: the gate builds its seats with <see cref="BotSeat"/>, the same
 /// agent and config the client's GameHost builds (it calls BotSeat itself once
-/// bg9m9r/majik.client#45 lands), so a cost or cast-option change the client's
+/// Majik-Gaming-LLC/majik.client#45 lands), so a cost or cast-option change the client's
 /// bot can use moves gate games.
 /// </summary>
 public sealed class GateBotIsTheClientBotTests
@@ -36,7 +36,7 @@ public sealed class GateBotIsTheClientBotTests
 
         var gate = FullGameGateRunner.CreateAgent(player, deck, seed);
         // BotSeat.Create with the default (heuristic) policy is the client's
-        // bot seat once bg9m9r/majik.client#45 switches GameHost to it; until
+        // bot seat once Majik-Gaming-LLC/majik.client#45 switches GameHost to it; until
         // then GameHost builds the same BotPlayerAgent with the same config.
         var client = BotSeat.Create(player, deck, seed);
 
@@ -72,7 +72,7 @@ public sealed class GateBotIsTheClientBotTests
     /// <summary>Kinds the engine offers that the bot's action enumeration
     /// (<see cref="LegalActionEnumerator.ForPriority"/>) does not produce, so
     /// no gate game casts them. Empty since the bot reads the engine's offer
-    /// (bg9m9r/majik#3673, which closes #3854); shrink-only.</summary>
+    /// (Majik-Gaming-LLC/majik#3673, which closes #3854); shrink-only.</summary>
     private static readonly string[] NotCastByTheBot = Array.Empty<string>();
 
     private static HashSet<string> KindsTheBotEnumerates()
@@ -83,9 +83,11 @@ public sealed class GateBotIsTheClientBotTests
             "Emeria's Call // Emeria, Shattered Skyclave", "Fire // Ice", "Wear // Tear",
             "Force of Negation", "Think Twice", "Opt",
             "Solitude", "Bonecrusher Giant", "Force of Vigor", "Llanowar Elves", "Skewer the Critics",
-            "Rift Bolt",
+            "Rift Bolt", "Cling to Dust",
+            // CR 118.9 — a printed alternative cost (sacrifice two of the three Mountains).
+            "Fireblast",
         };
-        var lands = new[] { "Mountain", "Mountain", "Mountain", "Island", "Island", "Plains" };
+        var lands = new[] { "Mountain", "Mountain", "Mountain", "Island", "Island", "Plains", "Swamp" };
         var deck = names.Concat(lands)
             .Select(n => DeckCardShellBuilder.Build(Repo.GetByName(n) ?? throw new InvalidOperationException(n)))
             .Concat(Enumerable.Range(0, 40).Select(_ => DeckCardShellBuilder.Build(Repo.GetByName("Wastes")!)))
@@ -101,8 +103,12 @@ public sealed class GateBotIsTheClientBotTests
         foreach (var n in lands) facade.Place(self, Take(n), ZoneType.Battlefield);
         foreach (var n in theirs)
             facade.Place(facade.Bob, facade.Bob.Zones.Library.GetCards().First(c => c.Name == n), ZoneType.Battlefield);
-        foreach (var n in names.Where(n => n is not ("Think Twice" or "Opt"))) facade.Place(self, Take(n), ZoneType.Hand);
+        foreach (var n in names.Where(n => n is not ("Think Twice" or "Opt" or "Cling to Dust"))) facade.Place(self, Take(n), ZoneType.Hand);
         facade.Place(self, Take("Think Twice"), ZoneType.Graveyard);
+        // CR 702.138a — escape: Cling to Dust in the graveyard with five other
+        // cards there to exile (Think Twice and four Wastes).
+        facade.Place(self, Take("Cling to Dust"), ZoneType.Graveyard);
+        for (var i = 0; i < 4; i++) facade.Place(self, Take("Wastes"), ZoneType.Graveyard);
         var opt = (Card)Take("Opt");
         facade.Place(self, opt, ZoneType.Exile);
         opt.GrantRuntimeExileCast(self, ManaCost.Parse("U"));
@@ -131,6 +137,8 @@ public sealed class GateBotIsTheClientBotTests
                 { AlternativeCost: EvokeAlternativeCost } => "Evoke",
                 { AlternativeCost: ExileCastAlternativeCost } => "FromExile",
                 { AlternativeCost: FlashbackAlternativeCost } => "Flashback",
+                { AlternativeCost: EscapeAlternativeCost } => "Escape",
+                { AlternativeCost: Majik.Core.Costs.PrintedAlternativeCost } => "Alternative",
                 { AlternativeCost: PitchAlternativeCost } => "Pitch",
                 { AlternativeCost: AdventureAlternativeCost } => "Adventure",
                 { AlternativeCost: SpectacleAlternativeCost } => "Spectacle",

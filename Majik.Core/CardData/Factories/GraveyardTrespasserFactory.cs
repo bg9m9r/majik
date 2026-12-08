@@ -158,7 +158,13 @@ public static class GraveyardTrespasserFactory
                 + (perCreatureDrain
                     ? "for each creature card exiled, each opponent loses 1 / you gain 1"
                     : "if a creature card was exiled, each opponent loses 1 / you gain 1"),
-                () => ResolveExileAndDrain(card, owner, players, maxCards, perCreatureDrain));
+                ctx =>
+                {
+                    // The players are those of the game the ability resolves in
+                    // (#4812): a deck-built card is given none at build.
+                    ResolveExileAndDrain(card, owner, ctx.Game?.AllPlayers ?? players, maxCards, perCreatureDrain);
+                    return ValueTask.CompletedTask;
+                });
 
         void AttachPair(string face, int maxCards, bool perCreatureDrain, Action<IAbility> attach)
         {
@@ -210,7 +216,7 @@ public static class GraveyardTrespasserFactory
         // Scan every graveyard for exile candidates. "From a graveyard"
         // (CR 404) — any player's graveyard is legal. Prefer creature cards
         // first so the conditional drain fires (matches bot-grade play).
-        var scope = players ?? new List<Player> { controller };
+        IReadOnlyList<Player> scope = players ?? new List<Player> { controller };
         var pool = scope
             .SelectMany(p => p.Zones.Graveyard.GetCards())
             .OrderByDescending(c => c.HasType(CardType.Creature) ? 1 : 0)
@@ -230,7 +236,8 @@ public static class GraveyardTrespasserFactory
 
         // CR 119.3 — drain. Front: once-if-any; back: once-per-creature-card.
         var drain = perCreatureDrain ? creatureCardsExiled : 1;
-        foreach (var opp in scope.Where(p => !ReferenceEquals(p, controller)))
+        // CR 102.3, 800.4a — each opponent still in the game.
+        foreach (var opp in ContextOpponents.Of(scope, controller))
         {
             Fx.LoseLife(opp, drain);
         }

@@ -6,6 +6,7 @@ using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Players;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Effects;
 
@@ -16,6 +17,8 @@ namespace Majik.Core.Tests.Effects;
 /// </summary>
 public class DamageFunnelTests
 {
+    private readonly TestGame _game = new();
+
     private sealed class Recorder : IReplacementEffect<DamageIntent>
     {
         public List<DamageIntent> Seen { get; } = new();
@@ -45,7 +48,7 @@ public class DamageFunnelTests
     [Fact]
     public void AnExplicitSource_IsTheIntentsSource_AndTheBusAppliesOnce()
     {
-        var bus = new ReplacementBus();
+        var bus = _game.Services.Replacements;
         var recorder = new Recorder();
         bus.Register(recorder);
         var source = new Instant("Lightning Bolt", "{R}");
@@ -61,7 +64,7 @@ public class DamageFunnelTests
     [Fact]
     public void WithNoExplicitSource_TheResolvingObjectsSourceIsUsed_AndNestingRestoresIt()
     {
-        var bus = new ReplacementBus();
+        var bus = _game.Services.Replacements;
         var recorder = new Recorder();
         bus.Register(recorder);
         var outer = new Instant("Lightning Bolt", "{R}");
@@ -81,7 +84,7 @@ public class DamageFunnelTests
     [Fact]
     public void APreventedIntent_DealsNothing()
     {
-        var bus = new ReplacementBus();
+        var bus = _game.Services.Replacements;
         bus.Register(new Recorder { Prevent = true });
         var target = Bear();
 
@@ -93,7 +96,7 @@ public class DamageFunnelTests
     [Fact]
     public void AnAlreadyFilteredIntent_IsNotFilteredAgain()
     {
-        var bus = new ReplacementBus();
+        var bus = _game.Services.Replacements;
         var recorder = new Recorder();
         bus.Register(recorder);
 
@@ -105,11 +108,10 @@ public class DamageFunnelTests
     [Fact]
     public void DamageToAPlaneswalker_RemovesLoyalty_AndThePlaneswalkerIsTheIntentsTarget()
     {
-        var bus = new ReplacementBus();
+        var bus = _game.Services.Replacements;
         var recorder = new Recorder();
         bus.Register(recorder);
-        var walker = new Planeswalker("Test Walker", "{2}{W}", 4);
-        walker.SetZone(Majik.Core.Zones.ZoneType.Battlefield);
+        var walker = _game.Place(_game.Alice, new Planeswalker("Test Walker", "{2}{W}", 4));
 
         DamageFunnel.Deal(walker, 3, new Instant("Lightning Bolt", "{R}"), bus: bus);
 
@@ -120,13 +122,13 @@ public class DamageFunnelTests
     [Fact]
     public void NoncombatDamage_FromALifelinkDeathtouchSource_GainsLife_AndMarksForDestruction()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         var source = Bear(alice);
         source.AddAbility(new KeywordAbility("Lifelink"));
         source.AddAbility(new KeywordAbility("Deathtouch"));
         var target = new Creature("Colossal Dreadmaw", "{4}{G}{G}", 6, 6);
 
-        DamageFunnel.Deal(target, 1, source, bus: new ReplacementBus());
+        DamageFunnel.Deal(target, 1, source, bus: _game.Services.Replacements);
 
         alice.LifeTotal.Should().Be(21, "CR 702.15b — lifelink applies to any damage");
         target.MarkedForDestructionByDeathtouch.Should().BeTrue("CR 702.2b — any damage from a deathtouch source");
@@ -135,22 +137,12 @@ public class DamageFunnelTests
     [Fact]
     public void DamageWithNoDeterminableSource_IsReported()
     {
-        var events = new EventBus();
-        var seen = new List<DamageWithoutSourceEvent>();
-        events.Subscribe<DamageWithoutSourceEvent>(seen.Add);
-        var previous = EventBusRegistry.Default;
-        EventBusRegistry.SetDefault(events);
-        try
-        {
-            var target = Bear();
-            DamageFunnel.Deal(target, 2);
-            seen.Should().ContainSingle().Which.Amount.Should().Be(2);
-            target.Damage.Should().Be(2, "the damage is still dealt; the report is the guard failure");
-        }
-        finally
-        {
-            EventBusRegistry.SetDefault(previous);
-        }
+        // The game's bus is the default one, where a sourceless damage is reported.
+        var seen = _game.Record<DamageWithoutSourceEvent>();
+        var target = Bear();
+        DamageFunnel.Deal(target, 2);
+        seen.Should().ContainSingle().Which.Amount.Should().Be(2);
+        target.Damage.Should().Be(2, "the damage is still dealt; the report is the guard failure");
     }
 
     // ── #3991 G2: one damage event per funnel call ─────────────────────────
@@ -161,9 +153,9 @@ public class DamageFunnelTests
     [Fact]
     public void EachFunnelCall_PublishesExactlyOneDamageEvent_AndNoneWhenPrevented()
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
-        var events = new EventBus();
+        var alice = _game.Alice;
+        var bob = _game.Bob;
+        var events = _game.Services.EventBus;
         var dealt = new List<DamageDealtEvent>();
         events.Subscribe<DamageDealtEvent>(dealt.Add);
         events.Subscribe<CombatDamageDealtEvent>(dealt.Add);
@@ -181,7 +173,7 @@ public class DamageFunnelTests
         dealt[1].Should().Match<DamageDealtEvent>(e => e.SourceCard == bolt && e.TargetPlayer == bob && e.Amount == 2);
         dealt[2].Should().BeOfType<CombatDamageDealtEvent>().Which.Amount.Should().Be(2);
 
-        var shield = new ReplacementBus();
+        var shield = _game.Services.Replacements;
         shield.Register(new Recorder { Prevent = true });
         DamageFunnel.Deal(bob, 3, bolt, bus: shield, events: events).Should().Be(0);
         dealt.Should().HaveCount(3, "prevented damage is not dealt, so no event (CR 615.5)");
@@ -193,9 +185,9 @@ public class DamageFunnelTests
     [Fact]
     public void DamageThatCantBePrevented_SkipsPreventions_ButNotOtherReplacements()
     {
-        var bob = new Player("Bob", 20);
+        var bob = _game.Bob;
         var bolt = new Instant("Lightning Bolt", "{R}");
-        var bus = new ReplacementBus();
+        var bus = _game.Services.Replacements;
         bus.Register<DamageIntent>(new PreventAll());
         bus.RegisterSuppressor(new DamageCantBePreventedThisTurn());
 

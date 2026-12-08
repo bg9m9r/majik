@@ -11,6 +11,10 @@ namespace Majik.Core.CardData;
 /// </summary>
 public sealed record EvokeDescriptor(ManaCost ManaCost, ManaColor? PitchColor);
 
+/// <summary>CR 702.138a — a printed escape cost: its mana and how many other
+/// cards of the graveyard it exiles.</summary>
+public sealed record EscapeDescriptor(ManaCost ManaCost, int ExileCount);
+
 /// <summary>
 /// Reads the printed kicker (CR 702.33a) and evoke (CR 702.74a) costs from a
 /// card's oracle text when a deck card is built, so the priority prompt can
@@ -33,6 +37,31 @@ public static class PrintedCastCostParser
         RegexOptions.Multiline | RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
 
     /// <summary>CR 702.33a — the kicker mana cost, or null.</summary>
+    // "Escape—{3}{B}, Exile five other cards from your graveyard."
+    private static readonly Regex EscapeLine = new(
+        @"^Escape\s*[—\-–]\s*((?:\{[^}]+\})+),\s*Exile (an?|one|two|three|four|five|six|seven|eight|nine|ten|\d+) other cards? from your graveyard\.",
+        RegexOptions.Multiline | RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
+
+    /// <summary>
+    /// CR 702.138a — the printed escape cost ("Escape—[mana], Exile N other
+    /// cards from your graveyard."), or null. A cost that exiles something
+    /// else (Nethergoyf's "any number of other cards ... with four or more
+    /// card types among them") is not this shape and gives null.
+    /// </summary>
+    public static EscapeDescriptor? Escape(string? oracle)
+    {
+        if (string.IsNullOrEmpty(oracle)) return null;
+        var m = EscapeLine.Match(oracle.Replace("\r", ""));
+        if (!m.Success) return null;
+        var count = m.Groups[2].Value.ToLowerInvariant() switch
+        {
+            "a" or "an" or "one" => 1, "two" => 2, "three" => 3, "four" => 4, "five" => 5,
+            "six" => 6, "seven" => 7, "eight" => 8, "nine" => 9, "ten" => 10,
+            var digits => int.Parse(digits, System.Globalization.CultureInfo.InvariantCulture),
+        };
+        return count > 0 ? new EscapeDescriptor(ManaCost.Parse(m.Groups[1].Value), count) : null;
+    }
+
     public static ManaCost? Kicker(string? oracle)
     {
         if (string.IsNullOrEmpty(oracle)) return null;

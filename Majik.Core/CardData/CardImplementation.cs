@@ -17,7 +17,15 @@ namespace Majik.Core.CardData;
 /// <item><see cref="PartialTemplateBinds"/>: a spell bound with part of its text dropped;</item>
 /// <item><see cref="UnchargedAdditionalCosts"/>: a printed additional cost not charged (#4147);</item>
 /// <item><see cref="UnimplementedCards.Lines"/>: a printed line not run in a real game;</item>
-/// <item>an Aura (#4191: not attached when cast);</item>
+/// <item><see cref="UnimplementedCards.CastWayKeywords"/> and <see cref="UnimplementedCards.CastWays"/>:
+/// a printed way to cast that is never offered, by its keyword read from the card data, or by
+/// name when it has none (owner decision, 2026-12-07, #4825 and #4847);</item>
+/// <item><see cref="UnimplementedCards.AbilityKeywords"/>: a printed keyword ability of the card
+/// in hand or graveyard that is never offered (unearth, embalm; same decision, #4863);</item>
+/// <item>a printed flashback cost the engine cannot pay (CR 702.34a; same decision);</item>
+/// <item>a printed alternative cost the engine does not read whole (CR 118.9, #4877; same decision);</item>
+/// <item>an Aura that is not on <see cref="UnimplementedCards.ProvedAuras"/>: an Aura spell
+/// targets and attaches (#4191), and each Aura's own text is proved one by one (#4895);</item>
 /// <item><see cref="NewCards"/>: a card new to the pool with no card definition (#4633);</item>
 /// <item>a vanilla shell with no factory: rules text and no engine object at all.</item>
 /// </list>
@@ -28,33 +36,38 @@ namespace Majik.Core.CardData;
 /// </summary>
 public static class CardImplementation
 {
-    /// <summary>
-    /// Owner reading (#4156): a way to cast the engine never offers (warp,
-    /// dash, a flashback cost it cannot pay) leaves the card playable for its
-    /// mana cost, and the reason is shown as information. True refuses such
-    /// cards outright.
-    /// </summary>
-    public const bool RefusesCardsWithMissingCastWays = false;
-
     /// <summary>Whether <paramref name="card"/> may be cast or played; when not, why.</summary>
     public static bool IsPlayable(ICard card, out string? reason)
     {
         ArgumentNullException.ThrowIfNull(card);
         if (!IsPlayable(card.Name, out reason)) return false;
-        // #4191 — the Aura rule is this one line; #4214 (Auras attach when cast) deletes it.
-        if (card.HasType(Majik.Core.Cards.Types.CardType.Enchantment) && card.HasSubtype(Majik.Core.Cards.Types.CardSubtype.Aura)) { reason = $"{card.Name} is not implemented in full: an Aura cast is not attached to its target (#{UnimplementedCards.AurasAreNotAttached})."; return false; }
-        if (card.IsVanillaShell && !Factories.ImplementedCardNames.Contains(card.Name))
+        // #4895 — an Aura is playable once every printed line is proved in a
+        // real game (owner decision, 2026-12-07); the others are refused.
+        if (card.HasType(Majik.Core.Cards.Types.CardType.Enchantment) && card.HasSubtype(Majik.Core.Cards.Types.CardSubtype.Aura)
+            && !UnimplementedCards.ProvedAuras.Contains(card.Name))
+        {
+            reason = $"{card.Name} is not implemented in full: its text as an Aura is not proved in a real game (#{UnimplementedCards.AurasNotProved}).";
+            return false;
+        }
+        if (card.IsVanillaShell && !ImplementedCardNames.Contains(card.Name))
         {
             reason = $"{card.Name} is not implemented: the engine does not run its rules text.";
             return false;
         }
-#pragma warning disable CS0162 // one line switches the owner's reading (#4156)
-        if (RefusesCardsWithMissingCastWays && MissingCastWay(card) is { } way)
+        // CR 702.34a — a printed flashback cost with a part the engine cannot
+        // pay: the cast from the graveyard is never offered (#4825).
+        if (card is Card { PrintedFlashback.UnsupportedCost: { } part })
         {
-            reason = way;
+            reason = $"{card.Name} is not implemented in full: flashback is never offered, because the engine cannot pay \"{part}\" (#{FlashbackCostNotPayable}).";
             return false;
         }
-#pragma warning restore CS0162
+        // CR 118.9 — a printed "You may [cost] rather than pay this spell's
+        // mana cost" the engine does not read whole: it is never offered (#4877).
+        if (card is Card { UnreadAlternativeCost: { } unread })
+        {
+            reason = $"{card.Name} is not implemented in full: its alternative cost is never offered ('{unread}', #{AlternativeCostNotRead}).";
+            return false;
+        }
         reason = null;
         return true;
     }
@@ -89,7 +102,16 @@ public static class CardImplementation
     /// the rules keyed by card name. Used where no built card exists (the
     /// card pool's implemented flag).
     /// </summary>
-    public static bool IsPlayable(string? name, out string? reason)
+    public static bool IsPlayable(string? name, out string? reason) => IsPlayable(name, row: null, out reason);
+
+    /// <summary>
+    /// The same rules for a row of the card pool as it loads: what the rules
+    /// read from the card data is read from <paramref name="row"/>, since the
+    /// pool cannot be asked yet.
+    /// </summary>
+    internal static bool IsPlayable(CardEntity row, out string? reason) => IsPlayable(row.Name, row, out reason);
+
+    private static bool IsPlayable(string? name, CardEntity? row, out string? reason)
     {
         reason = null;
         if (string.IsNullOrEmpty(name)) return true;
@@ -112,6 +134,20 @@ public static class CardImplementation
         if (UnimplementedCards.TryGetLine(name, out var gap))
         {
             reason = $"{name} is not implemented in full: \"{gap.Text}\" is not run (#{gap.Issue}).";
+            return false;
+        }
+        // #4825, #4847 — a printed way to cast that is never offered: by the
+        // keyword the card prints, or by name when the way has no keyword.
+        var way = row is null
+            ? UnimplementedCards.TryGetCastWay(name, out var found) ? found : null
+            : PrintedCastWays.Of(row) ?? UnimplementedCards.CastWays.GetValueOrDefault(name);
+        if (way is not null)
+        {
+            // An ability of the card in hand or graveyard (unearth, embalm)
+            // is not a way to cast it: the reason says which is missing.
+            reason = UnimplementedCards.AbilityKeywords.ContainsKey(way.Text)
+                ? $"{name} is not implemented in full: an ability it prints is never offered ({way.Text}, #{way.Issue})."
+                : $"{name} is not implemented in full: a way to cast it is never offered ({way.Text}, #{way.Issue}).";
             return false;
         }
         if (NewCards.AwaitsDefinition(name))
@@ -144,26 +180,15 @@ public static class CardImplementation
         return false;
     }
 
-    /// <summary>
-    /// A way to cast <paramref name="card"/> the engine never offers, as
-    /// information for a player ("Dash is not implemented"); null when there
-    /// is none.
-    /// </summary>
-    public static string? MissingCastWay(ICard card)
-    {
-        ArgumentNullException.ThrowIfNull(card);
-        if (UnimplementedCards.CastWays.TryGetValue(card.Name, out var gap))
-            return $"{gap.Text} is not implemented (#{gap.Issue}); the card can be cast for its mana cost.";
-        if (card is Card { PrintedFlashback.UnsupportedCost: { } part })
-            return $"Flashback is not implemented: the engine cannot pay \"{part}\" (#{FlashbackCostNotPayable}); the card can be cast from your hand.";
-        return null;
-    }
+    /// <summary>#4877 — a printed alternative cost (CR 118.9) with a part or
+    /// a condition <see cref="Majik.Core.Costs.PrintedAlternativeCostParser"/> does not read.</summary>
+    public const int AlternativeCostNotRead = 4877;
 
     /// <summary>#4170 — a flashback cost part the engine cannot pay.</summary>
     public const int FlashbackCostNotPayable = 4170;
 
     /// <summary>
-    /// Every item a refusal or play note can cite, with one place that cites
+    /// Every item a refusal can cite, with one place that cites
     /// it. A reason must point at an open item; a guard (in the full-game gate
     /// step, which can read item states) fails when one is closed.
     /// </summary>
@@ -176,9 +201,12 @@ public static class CardImplementation
         Add(PartialTemplateBinds.TemplateOnlyBoundInPart, "PartialTemplateBinds group (a)");
         foreach (var (name, gap) in UnimplementedCards.Lines) Add(gap.Issue, $"UnimplementedCards.Lines: {name}");
         foreach (var (name, gap) in UnimplementedCards.CastWays) Add(gap.Issue, $"UnimplementedCards.CastWays: {name}");
-        Add(UnimplementedCards.AurasAreNotAttached, "the Aura rule");
+        foreach (var (keyword, issue) in UnimplementedCards.CastWayKeywords) Add(issue, $"UnimplementedCards.CastWayKeywords: {keyword}");
+        foreach (var (keyword, issue) in UnimplementedCards.AbilityKeywords) Add(issue, $"UnimplementedCards.AbilityKeywords: {keyword}");
+        Add(UnimplementedCards.AurasNotProved, "the Aura rule");
         Add(UnchargedAdditionalCosts.DecisionIssue, "UnchargedAdditionalCosts");
         Add(FlashbackCostNotPayable, "flashback cost not payable");
+        Add(AlternativeCostNotRead, "alternative cost not read");
         return cited;
     }
 }

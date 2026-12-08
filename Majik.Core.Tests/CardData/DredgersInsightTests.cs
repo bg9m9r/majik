@@ -8,6 +8,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -27,19 +28,10 @@ namespace Majik.Core.Tests.CardData;
 /// - Lifegain trigger does NOT fire for non-artifact/creature cards leaving
 /// - Lifegain trigger does NOT fire for opponent's graveyard
 /// </summary>
-public class DredgersInsightTests : IDisposable
+public class DredgersInsightTests
 {
-    private readonly Player _alice = new("Alice", 20);
-
-    public DredgersInsightTests()
-    {
-        AgentRegistry.Clear();
-    }
-
-    public void Dispose()
-    {
-        AgentRegistry.Clear();
-    }
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     // -----------------------------------------------------------------------
     // Card identity
@@ -100,13 +92,12 @@ public class DredgersInsightTests : IDisposable
     [Fact]
     public void DredgersInsight_EtbEffect_MillsFourCards()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         for (var i = 0; i < 6; i++)
         {
             var c = new Card($"Card{i}", "");
             c.SetOwner(alice);
-            alice.Zones.Library.AddCard(c);
-            c.SetZone(ZoneType.Library);
+            _game.Place(alice, c, ZoneType.Library);
         }
 
         var enchant = (Enchantment)NamedCardFactory.Create("Dredger's Insight", alice);
@@ -123,15 +114,13 @@ public class DredgersInsightTests : IDisposable
     [Fact]
     public void DredgersInsight_EtbEffect_PutsFirstCreatureIntoHand()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         var instant = new Instant("Shock", "R");
         instant.SetOwner(alice);
         var creature = new Creature("Bear", "1G", 2, 2);
         creature.SetOwner(alice);
-        alice.Zones.Library.AddCard(instant);
-        instant.SetZone(ZoneType.Library);
-        alice.Zones.Library.AddCard(creature);
-        creature.SetZone(ZoneType.Library);
+        _game.Place(alice, instant, ZoneType.Library);
+        _game.Place(alice, creature, ZoneType.Library);
 
         var enchant = (Enchantment)NamedCardFactory.Create("Dredger's Insight", alice);
         var etb = enchant.Abilities.OfType<TriggeredAbility>().First();
@@ -149,11 +138,10 @@ public class DredgersInsightTests : IDisposable
     [Fact]
     public void DredgersInsight_EtbEffect_PutsFirstArtifactIntoHand()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         var artifact = new Artifact("Sol Ring", "1");
         artifact.SetOwner(alice);
-        alice.Zones.Library.AddCard(artifact);
-        artifact.SetZone(ZoneType.Library);
+        _game.Place(alice, artifact, ZoneType.Library);
 
         var enchant = (Enchantment)NamedCardFactory.Create("Dredger's Insight", alice);
         var etb = enchant.Abilities.OfType<TriggeredAbility>().First();
@@ -167,11 +155,10 @@ public class DredgersInsightTests : IDisposable
     [Fact]
     public void DredgersInsight_EtbEffect_PutsFirstLandIntoHand()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         var land = new Land("Forest");
         land.SetOwner(alice);
-        alice.Zones.Library.AddCard(land);
-        land.SetZone(ZoneType.Library);
+        _game.Place(alice, land, ZoneType.Library);
 
         var enchant = (Enchantment)NamedCardFactory.Create("Dredger's Insight", alice);
         var etb = enchant.Abilities.OfType<TriggeredAbility>().First();
@@ -185,11 +172,10 @@ public class DredgersInsightTests : IDisposable
     [Fact]
     public void DredgersInsight_EtbEffect_NoQualifyingCard_NothingGoesToHand()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         var instant = new Instant("Counterspell", "UU");
         instant.SetOwner(alice);
-        alice.Zones.Library.AddCard(instant);
-        instant.SetZone(ZoneType.Library);
+        _game.Place(alice, instant, ZoneType.Library);
 
         var enchant = (Enchantment)NamedCardFactory.Create("Dredger's Insight", alice);
         var etb = enchant.Abilities.OfType<TriggeredAbility>().First();
@@ -203,7 +189,7 @@ public class DredgersInsightTests : IDisposable
     [Fact]
     public void DredgersInsight_EtbEffect_EmptyLibrary_DoesNotThrow()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
 
         var enchant = (Enchantment)NamedCardFactory.Create("Dredger's Insight", alice);
         var etb = enchant.Abilities.OfType<TriggeredAbility>().First();
@@ -231,17 +217,15 @@ public class DredgersInsightTests : IDisposable
     [Fact]
     public async Task DredgersInsight_EtbEffect_ScriptedAgentPicksSpecificCard_GoesToHand()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         // Two creatures milled — the agent must be able to pick the SECOND
         // one, proving a real choice rather than the auto-pick-first default.
         var bear1 = new Creature("Bear 1", "1G", 2, 2);
         var bear2 = new Creature("Bear 2", "1G", 2, 2);
         bear1.SetOwner(alice);
         bear2.SetOwner(alice);
-        alice.Zones.Library.AddCard(bear1);
-        bear1.SetZone(ZoneType.Library);
-        alice.Zones.Library.AddCard(bear2);
-        bear2.SetZone(ZoneType.Library);
+        _game.Place(alice, bear1, ZoneType.Library);
+        _game.Place(alice, bear2, ZoneType.Library);
 
         var agent = new ScriptedAgent();
         agent.QueueFromRevealed(bear2);
@@ -259,16 +243,14 @@ public class DredgersInsightTests : IDisposable
     [Fact]
     public async Task DredgersInsight_EtbEffect_AgentDeclines_AllMilledStayInGraveyard()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         // Two matching cards milled; the player still declines (it's a "may").
         var artifact = new Artifact("Sol Ring", "1");
         var land = new Land("Forest");
         artifact.SetOwner(alice);
         land.SetOwner(alice);
-        alice.Zones.Library.AddCard(artifact);
-        artifact.SetZone(ZoneType.Library);
-        alice.Zones.Library.AddCard(land);
-        land.SetZone(ZoneType.Library);
+        _game.Place(alice, artifact, ZoneType.Library);
+        _game.Place(alice, land, ZoneType.Library);
 
         var agent = new ScriptedAgent();
         agent.QueueFromRevealed((ICard?)null); // CR 116.1b — decline.
@@ -285,13 +267,13 @@ public class DredgersInsightTests : IDisposable
     [Fact]
     public async Task DredgersInsight_EtbEffect_PromptsAgentEvenWithNoMatch_NothingToHand()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         // Four non-matching cards (instants) — no eligible pick, but the
         // player is still prompted so they see the milled pile.
         var insts = new[] { "A", "B", "C", "D" }
             .Select(n => { var c = new Instant(n, ""); c.SetOwner(alice); return c; })
             .ToList();
-        foreach (var c in insts) { alice.Zones.Library.AddCard(c); c.SetZone(ZoneType.Library); }
+        foreach (var c in insts) { _game.Place(alice, c, ZoneType.Library); }
 
         var prompted = false;
         var agent = new ScriptedAgent();
@@ -319,19 +301,17 @@ public class DredgersInsightTests : IDisposable
         // agent (resolved via AgentRegistry when ctx.Agent is null) — this is
         // the live-match posture where the effect runs context-free but the
         // player must still choose.
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         var bear1 = new Creature("Bear 1", "1G", 2, 2);
         var bear2 = new Creature("Bear 2", "1G", 2, 2);
         bear1.SetOwner(alice);
         bear2.SetOwner(alice);
-        alice.Zones.Library.AddCard(bear1);
-        bear1.SetZone(ZoneType.Library);
-        alice.Zones.Library.AddCard(bear2);
-        bear2.SetZone(ZoneType.Library);
+        _game.Place(alice, bear1, ZoneType.Library);
+        _game.Place(alice, bear2, ZoneType.Library);
 
         var agent = new ScriptedAgent();
         agent.QueueFromRevealed(bear2);
-        AgentRegistry.Set(alice, agent);
+        _game.SetAgent(alice, agent);
 
         var enchant = (Enchantment)NamedCardFactory.Create("Dredger's Insight", alice);
         var etb = enchant.Abilities.OfType<TriggeredAbility>().First();
@@ -349,7 +329,7 @@ public class DredgersInsightTests : IDisposable
     [Fact]
     public void DredgersInsight_LifegainTrigger_FiresForCreatureLeavingOwnersGraveyard()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         var creature = new Creature("Bear", "1G", 2, 2);
         creature.SetOwner(alice);
 
@@ -369,7 +349,7 @@ public class DredgersInsightTests : IDisposable
     [Fact]
     public void DredgersInsight_LifegainTrigger_FiresForArtifactLeavingOwnersGraveyard()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         var artifact = new Artifact("Sol Ring", "1");
         artifact.SetOwner(alice);
 
@@ -388,7 +368,7 @@ public class DredgersInsightTests : IDisposable
     [Fact]
     public void DredgersInsight_LifegainTrigger_DoesNotFireForInstantLeavingGraveyard()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         var instant = new Instant("Counterspell", "UU");
         instant.SetOwner(alice);
 
@@ -407,8 +387,8 @@ public class DredgersInsightTests : IDisposable
     [Fact]
     public void DredgersInsight_LifegainTrigger_DoesNotFireForOpponentsGraveyard()
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
+        var alice = _game.Alice;
+        var bob = _game.Bob;
         // Creature owned by Bob — its Owner is Bob, not alice
         var creature = new Creature("Bear", "1G", 2, 2);
         creature.SetOwner(bob);
@@ -428,7 +408,7 @@ public class DredgersInsightTests : IDisposable
     [Fact]
     public void DredgersInsight_LifegainEffect_GainsOneLife()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         var enchant = (Enchantment)NamedCardFactory.Create("Dredger's Insight", alice);
         var lifegainTrigger = enchant.Abilities.OfType<TriggeredAbility>().Skip(1).First();
 

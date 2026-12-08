@@ -7,6 +7,7 @@ using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -30,12 +31,13 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class ExploreTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     [Fact]
     public void Explore_Identity()
     {
-        var c = ExploreFactory.Create(_alice);
+        var c = (Sorcery)_game.Game.CreateCard(_alice, "Explore");
 
         c.Name.Should().Be("Explore");
         c.ManaCost.Should().Be("{1}{G}");
@@ -65,8 +67,7 @@ public class ExploreTests
         // Library: a single card to draw.
         var bolt = new Sorcery("Lightning Bolt", "{R}");
         bolt.SetOwner(_alice);
-        _alice.Zones.Library.AddCard(bolt);
-        bolt.SetZone(ZoneType.Library);
+        _game.Place(_alice, bolt, ZoneType.Library);
 
         var effects = ExploreFactory.BuildResolveEffect(_alice, tracker);
         foreach (var e in effects) e.Execute();
@@ -84,8 +85,7 @@ public class ExploreTests
     {
         var top = new Sorcery("Ponder", "{U}");
         top.SetOwner(_alice);
-        _alice.Zones.Library.AddCard(top);
-        top.SetZone(ZoneType.Library);
+        _game.Place(_alice, top, ZoneType.Library);
 
         var effects = ExploreFactory.BuildResolveEffect(_alice, landDropTracker: null);
         foreach (var e in effects) e.Execute();
@@ -104,8 +104,8 @@ public class ExploreTests
         var c1 = new Sorcery("Card 1", "{0}");
         var c2 = new Sorcery("Card 2", "{0}");
         c1.SetOwner(_alice); c2.SetOwner(_alice);
-        _alice.Zones.Library.AddCard(c1); c1.SetZone(ZoneType.Library);
-        _alice.Zones.Library.AddCard(c2); c2.SetZone(ZoneType.Library);
+        _game.Place(_alice, c1, ZoneType.Library);
+        _game.Place(_alice, c2, ZoneType.Library);
 
         var effects1 = ExploreFactory.BuildResolveEffect(_alice, tracker);
         foreach (var e in effects1) e.Execute();
@@ -129,8 +129,7 @@ public class ExploreTests
 
         var top = new Sorcery("Card", "{0}");
         top.SetOwner(_alice);
-        _alice.Zones.Library.AddCard(top);
-        top.SetZone(ZoneType.Library);
+        _game.Place(_alice, top, ZoneType.Library);
 
         var effects = ExploreFactory.BuildResolveEffect(_alice, tracker);
         foreach (var e in effects) e.Execute();

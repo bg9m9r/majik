@@ -4,6 +4,7 @@ using Majik.Core.Cards;
 using Majik.Core.Effects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Effects;
 
@@ -14,16 +15,13 @@ namespace Majik.Core.Tests.Effects;
 /// the Tower) names the object that was dealt damage. The same card back on
 /// the battlefield (flickered, or returned by undying) is a new object that
 /// dies normally. (In a real game the rider is not registered yet for these
-/// cards: bg9m9r/majik#3979; this pins the replacement itself.)
+/// cards: Majik-Gaming-LLC/majik#3979; this pins the replacement itself.)
 /// </summary>
 public sealed class ExileInsteadNamesTheDamagedObjectTests
 {
-    private static Creature OnBattlefield()
-    {
-        var c = new Creature("Hill Giant", "3R", 3, 3) { Zone = ZoneType.Hand };
-        c.Zone = ZoneType.Battlefield;
-        return c;
-    }
+    private readonly TestGame _game = new();
+
+    private Creature OnBattlefield() => _game.Place(_game.Alice, new Creature("Hill Giant", "3R", 3, 3));
 
     [Fact]
     public void TheDamagedCreature_IsExiledInstead()
@@ -42,8 +40,8 @@ public sealed class ExileInsteadNamesTheDamagedObjectTests
         var giant = OnBattlefield();
         var replacement = new AngerOfTheGodsExileInsteadReplacement(new HashSet<Creature> { giant });
 
-        giant.Zone = ZoneType.Exile;        // Ephemerate
-        giant.Zone = ZoneType.Battlefield;  // returns as a new object
+        _game.Services.Zones.MoveCard(giant, ZoneType.Battlefield, ZoneType.Exile);   // Ephemerate
+        _game.Services.Zones.MoveCard(giant, ZoneType.Exile, ZoneType.Battlefield);   // returns as a new object
 
         replacement.Applies(new ZoneMoveIntent(giant, ZoneType.Battlefield, ZoneType.Graveyard), Array.Empty<object>())
             .Should().BeFalse("the returned Giant is a new object that was not dealt damage this way (CR 400.7)");

@@ -21,8 +21,8 @@ namespace Majik.Core.CardData.Factories;
 ///   code (UI, bot probes, action validator) can introspect the keyword.
 ///   The actual Delve mechanic (CR 702.66) lives in
 ///   <see cref="Majik.Core.Costs.DelveCost"/> + <see cref="Majik.Core.Game.SpellCastFlow"/>;
-///   callers cast Treasure Cruise via the cast-flow's <c>delveCost</c>
-///   parameter when they want to substitute graveyard exiles for generic
+///   callers cast Treasure Cruise through the cast flow's part-payment prompt (<c>TotalCostPayments</c>)
+///    when they want to substitute graveyard exiles for generic
 ///   mana.
 /// - On-resolve "Draw three cards" effect, exposed via
 ///   <see cref="BuildResolveEffect"/> so tests/integrations can pass it

@@ -115,6 +115,7 @@ public class UnprovenKeywordsGuardTests(ITestOutputHelper output)
     /// names the open item.</summary>
     private static readonly Dictionary<string, string> CastOptionOnASpellWithNoDefinition = new(StringComparer.Ordinal)
     {
+        ["Cabal Therapy"] = "#4795",
         ["Galvanic Iteration"] = "#4076",
         ["Light Up the Stage"] = "#3836",
         ["Memory Deluge"] = "#4076",

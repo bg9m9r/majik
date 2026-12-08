@@ -227,6 +227,7 @@ public sealed class LandRouteClassTests(ITestOutputHelper output)
     /// supplies. Each is a known gap with its issue; the list only shrinks.</summary>
     private static readonly Dictionary<string, string> BuiltWithoutWhatTheirDefinitionTakes = new(StringComparer.Ordinal)
     {
+        ["Mystic Sanctuary"] = "#4797: its target comes from a caller-injected lookup; refused as not playable",
         ["Kessig Wolf Run"] = "#4100: X is supplied by a caller-injected callback, so it is 0 in a real game",
         ["The Mycosynth Gardens"] = "#4100: X is supplied by a caller-injected callback, so it is 0 in a real game",
         ["Quicksand"] = "#4100: the attacking creatures come from a caller-injected lookup, so it finds none in a real game",

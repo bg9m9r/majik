@@ -8,7 +8,7 @@ namespace Majik.Core.Api.Tests.IndependentReprove;
 
 /// <summary>
 /// Independent re-proof of a sample of printed lines of every card in the
-/// Burn deck (bg9m9r/majik#3827). Expectations are formed from each card's
+/// Burn deck (Majik-Gaming-LLC/majik#3827). Expectations are formed from each card's
 /// Oracle text and the Comprehensive Rules (2025-11-14), not from the deck's
 /// validation suite. The fetchlands and basics shared with the Yawgmoth deck
 /// are probed in <see cref="YawgmothDeckReproveTests"/>.

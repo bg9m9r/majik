@@ -1,10 +1,10 @@
 using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
-using Majik.Core.Events;
+
 using Majik.Core.Game;
 using Majik.Core.Players;
-using Majik.Core.Zones;
+using Majik.TestSupport;
 using Xunit;
 
 namespace Majik.Core.Tests.Game;
@@ -16,19 +16,11 @@ namespace Majik.Core.Tests.Game;
 /// </summary>
 public class PriorityManagerTriggerDrainTests
 {
-    private readonly EventBus _bus = new();
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
-    private readonly Majik.Core.Stack.Stack _stack;
-    private readonly TriggerManager _triggers;
-    private readonly PriorityManager _priority;
-
-    public PriorityManagerTriggerDrainTests()
-    {
-        _stack = new Majik.Core.Stack.Stack(_bus);
-        _triggers = new TriggerManager(_stack, _bus);
-        _priority = new PriorityManager(new List<Player> { _alice, _bob }, _stack, _bus, _triggers);
-    }
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Majik.Core.Stack.Stack _stack => _game.Services.Stack;
+    private TriggerManager _triggers => _game.Services.Triggers;
+    private PriorityManager _priority => _game.Services.Priority;
 
     [Fact]
     public void InitializeForPhase_DrainsPendingTriggers_BeforeGivingPriority()
@@ -64,13 +56,10 @@ public class PriorityManagerTriggerDrainTests
 
     private void EnqueueEtbTrigger(Player controller)
     {
-        var source = new Creature($"S-{Guid.NewGuid()}", "1G", 2, 2)
-        {
-            Owner = controller, Zone = ZoneType.Battlefield,
-        };
+        var source = new Creature($"S-{Guid.NewGuid()}", "1G", 2, 2) { Owner = controller };
         var ability = new TriggeredAbility(source, controller,
             Triggers.OnEnterBattlefieldSelf(source));
         _triggers.RegisterTriggeredAbility(ability);
-        _bus.Publish(new CardMovedEvent(source, ZoneType.Hand, ZoneType.Battlefield));
+        _game.Enter(controller, source);
     }
 }

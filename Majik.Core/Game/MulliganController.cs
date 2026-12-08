@@ -12,7 +12,8 @@ namespace Majik.Core.Game;
 /// the library, SHUFFLE THE LIBRARY (CR 103.4 — "shuffles their hand
 /// into their library"), then re-prompt (cap at 7 mulligans). When
 /// the agent finally keeps, the player puts N cards on the bottom of
-/// their library where N = mulligans taken.
+/// their library where N = mulligans taken, less the free ones of the
+/// game's <see cref="StartRules"/> (CR 103.5c).
 ///
 /// The shuffle goes through <see cref="LibraryShuffle.ShuffleLibrary"/>
 /// so it uses the per-player <see cref="GameRandom"/> registered in
@@ -28,7 +29,8 @@ public sealed class MulliganController
         GameContext ctx,
         int handSize = 7,
         int maxMulligans = 7,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        int freeMulligans = 0)
     {
         if (player == null) throw new ArgumentNullException(nameof(player));
         if (agent == null) throw new ArgumentNullException(nameof(agent));
@@ -39,14 +41,18 @@ public sealed class MulliganController
             // Draw 7 (always, per London).
             Draw(player, handSize);
 
+            // CR 103.5c — a free mulligan costs no card, so the agent is told
+            // (and the cap counts) the mulligans that do: what it decides on
+            // is the size of the hand it would keep.
+            var cardsOwed = Math.Max(0, mulligansTaken - freeMulligans);
             var hand = player.Zones.Hand.GetCards().ToList();
-            var decision = await agent.ChooseMulliganAsync(ctx, hand, mulligansTaken, ct);
+            var decision = await agent.ChooseMulliganAsync(ctx, hand, cardsOwed, ct);
 
-            if (decision == MulliganDecision.Keep || mulligansTaken >= maxMulligans)
+            if (decision == MulliganDecision.Keep || cardsOwed >= maxMulligans)
             {
-                if (mulligansTaken > 0)
+                if (cardsOwed > 0)
                 {
-                    var chosen = await agent.ChooseCardsToBottomAsync(ctx, hand, mulligansTaken, ct);
+                    var chosen = await agent.ChooseCardsToBottomAsync(ctx, hand, cardsOwed, ct);
                     foreach (var c in chosen)
                     {
                         ZoneService.PutIntoLibraryForMulligan((Card)c, player);
@@ -81,16 +87,6 @@ public sealed class MulliganController
             player.Zones.Library.RemoveCard(top);
             player.Zones.Hand.AddCard(top);
             top.SetZone(ZoneType.Hand);
-        }
-    }
-
-    private static void BottomCards(Player player, int count)
-    {
-        for (var i = 0; i < count; i++)
-        {
-            var top = player.Zones.Hand.GetCards().FirstOrDefault();
-            if (top == null) return;
-            ZoneService.PutIntoLibraryForMulligan((Card)top, player);
         }
     }
 }

@@ -100,7 +100,7 @@ public class TreasureCruiseTests
 
         var spell = await _flow.CastAsync(
             _alice, cruise, def, agent, ctx,
-            delveCost: delve);
+            additionalCosts: new Majik.Core.Costs.IAdditionalCost[] { delve });
 
         // Delve payment exiled all 7 graveyard cards.
         _alice.Zones.Graveyard.GetCards().Should().BeEmpty();

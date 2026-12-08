@@ -58,6 +58,8 @@ public class ColorIdentityByRuleTests
     // CR 903.5d: basic land types.
     [InlineData("Forest", ColorSet.Green)]
     [InlineData("Stomping Ground", ColorSet.Red | ColorSet.Green)]
+    // A card whose own text keeps its defined colours out of its identity.
+    [InlineData("Fallaji Wayfarer", ColorSet.Green)]
     // Colourless.
     [InlineData("Wastes", ColorSet.Colorless)]
     [InlineData("Emrakul, the Aeons Torn", ColorSet.Colorless)]
@@ -115,8 +117,16 @@ public class ColorIdentityByRuleTests
 
     /// <param name="colors">The card's colours: those of its cost, of a
     /// colour indicator and of a characteristic-defining ability (CR 903.4).</param>
-    private static ColorSet Part(string? manaCost, string? text, ColorSet colors, string? typeLine) =>
-        Symbols(manaCost) | Symbols(Reminder.Replace(text ?? "", "")) | colors | BasicLandTypes(typeLine);
+    private static ColorSet Part(string? manaCost, string? text, ColorSet colors, string? typeLine)
+    {
+        var rules = Reminder.Replace(text ?? "", "");
+        // Card text overrides the rule (CR 101.1): its defined colours then add nothing.
+        if (rules.Contains("This ability doesn't affect its color identity", StringComparison.Ordinal))
+        {
+            colors = ColorSet.Colorless;
+        }
+        return Symbols(manaCost) | Symbols(rules) | colors | BasicLandTypes(typeLine);
+    }
 
     private static ColorSet Symbols(string? text)
     {

@@ -49,7 +49,6 @@ hand-add	CardData/Factories/GlintNestCraneFactory.cs	1
 hand-add	CardData/Factories/GoblinGuideFactory.cs	1
 hand-add	CardData/Factories/GoblinMatronFactory.cs	1
 hand-add	CardData/Factories/GoblinRingleaderFactory.cs	1
-hand-add	CardData/Factories/GrappleWithThePastFactory.cs	1
 hand-add	CardData/Factories/GravediggerFactory.cs	1
 hand-add	CardData/Factories/GrimTutorFactory.cs	1
 hand-add	CardData/Factories/HardEvidenceFactory.cs	1
@@ -157,6 +156,7 @@ hand-add	CardData/OracleActivatedAbilityBinder.cs	1
 hand-add	CardData/OracleTriggeredAbilityBinder.cs	2
 hand-add	CardData/SagaBinder.cs	2
 hand-add	CardData/SpellTemplates/Templates/Bespoke/ExpressiveIterationTemplate.cs	1
+hand-add	CardData/SpellTemplates/Templates/Bespoke/GrappleWithThePastPatternTemplate.cs	1
 hand-add	CardData/SpellTemplates/Templates/Bespoke/RevealNPutAnyNumberOntoBattlefieldTemplate.cs	1
 hand-add	CardData/SpellTemplates/Templates/Bespoke/RevealUntilNonlandToHandTemplate.cs	1
 hand-add	CardData/SpellTemplates/Templates/Bespoke/SacrificeCostTemplates.cs	1
@@ -170,7 +170,6 @@ hand-add	Costs/BuybackAdditionalCost.cs	1
 hand-add	Effects/WishTutorEffect.cs	1
 hand-add	Game/MulliganController.cs	1
 hand-add	Keywords/DredgeFactory.cs	1
-hand-add	Keywords/NinjutsuAction.cs	1
 hand-add	Keywords/TypedCyclingFactory.cs	1
 hand-add	Primitives/Fx.cs	4
 set-after-add	CardData/Adventures/AdventureState.cs	1
@@ -341,7 +340,6 @@ set-after-add	CardData/Factories/LongRoadHomeFactory.cs	2
 set-after-add	CardData/Factories/LootExuberantExplorerFactory.cs	1
 set-after-add	CardData/Factories/LordSkitterSewerKingFactory.cs	1
 set-after-add	CardData/Factories/LotusBloomFactory.cs	1
-set-after-add	CardData/Factories/LotusPetalFactory.cs	1
 set-after-add	CardData/Factories/MaestrosTheaterFactory.cs	1
 set-after-add	CardData/Factories/MagmaticChannelerFactory.cs	1
 set-after-add	CardData/Factories/MarchOfOtherworldlyLightFactory.cs	1
@@ -430,7 +428,7 @@ set-after-add	CardData/Factories/SimianSpiritGuideFactory.cs	1
 set-after-add	CardData/Factories/SkullcapSnailFactory.cs	1
 set-after-add	CardData/Factories/SkyclaveApparitionFactory.cs	1
 set-after-add	CardData/Factories/SmallpoxFactory.cs	1
-set-after-add	CardData/Factories/SneakAttackFactory.cs	2
+set-after-add	CardData/Factories/SneakAttackFactory.cs	1
 set-after-add	CardData/Factories/SojournersCompanionFactory.cs	1
 set-after-add	CardData/Factories/SolitudeFactory.cs	1
 set-after-add	CardData/Factories/SorinImperiousBloodlordFactory.cs	1
@@ -551,7 +549,6 @@ set-after-add	Keywords/CyclingAbility.cs	1
 set-after-add	Keywords/EchoFactory.cs	1
 set-after-add	Keywords/EvokeFactory.cs	1
 set-after-add	Keywords/MadnessHelper.cs	1
-set-after-add	Keywords/NinjutsuAction.cs	1
 set-after-add	Keywords/PersistFactory.cs	1
 set-after-add	Keywords/SurveilAction.cs	1
 set-after-add	Keywords/UndyingFactory.cs	1
