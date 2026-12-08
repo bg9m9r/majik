@@ -225,14 +225,12 @@ set-after-add	CardData/Factories/CindervinesFactory.cs	1
 set-after-add	CardData/Factories/CloudshiftFactory.cs	2
 set-after-add	CardData/Factories/CodexShredderFactory.cs	1
 set-after-add	CardData/Factories/CoercionFactory.cs	1
-set-after-add	CardData/Factories/CoilingOracleFactory.cs	1
 set-after-add	CardData/Factories/CollectedCompanyFactory.cs	1
 set-after-add	CardData/Factories/CollectiveBrutalityFactory.cs	1
 set-after-add	CardData/Factories/CollectiveDefianceFactory.cs	1
 set-after-add	CardData/Factories/ConjurersBaubleFactory.cs	1
 set-after-add	CardData/Factories/ConspiracyTheoristFactory.cs	1
 set-after-add	CardData/Factories/ContainmentConstructFactory.cs	1
-set-after-add	CardData/Factories/ConversionFactory.cs	1
 set-after-add	CardData/Factories/CoriMountainMonasteryFactory.cs	1
 set-after-add	CardData/Factories/CreepingChillFactory.cs	1
 set-after-add	CardData/Factories/CynicalLonerFactory.cs	1
@@ -274,7 +272,7 @@ set-after-add	CardData/Factories/FestivalOfEmbersFactory.cs	1
 set-after-add	CardData/Factories/FetchLandCycleFactory.cs	1
 set-after-add	CardData/Factories/FieldOfRuinFactory.cs	2
 set-after-add	CardData/Factories/FinaleOfDevastationFactory.cs	1
-set-after-add	CardData/Factories/FlickerwispFactory.cs	2
+set-after-add	CardData/Factories/FlickerwispFactory.cs	1
 set-after-add	CardData/Factories/ForceOfRageFactory.cs	1
 set-after-add	CardData/Factories/FulminatorMageFactory.cs	1
 set-after-add	CardData/Factories/GalvanicRelayFactory.cs	1
@@ -282,9 +280,8 @@ set-after-add	CardData/Factories/GatewayPlazaFactory.cs	1
 set-after-add	CardData/Factories/GemstoneMineFactory.cs	1
 set-after-add	CardData/Factories/GenesisWaveFactory.cs	2
 set-after-add	CardData/Factories/GhostQuarterFactory.cs	2
-set-after-add	CardData/Factories/GhostlyFlickerFactory.cs	2
+set-after-add	CardData/Factories/GhostlyFlickerFactory.cs	1
 set-after-add	CardData/Factories/GiftsUngivenFactory.cs	1
-set-after-add	CardData/Factories/GlimmervoidFactory.cs	1
 set-after-add	CardData/Factories/GlimpseOfTomorrowFactory.cs	1
 set-after-add	CardData/Factories/GlimpseTheImpossibleFactory.cs	2
 set-after-add	CardData/Factories/GoblinCratermakerFactory.cs	1
@@ -318,9 +315,7 @@ set-after-add	CardData/Factories/IzzetCharmFactory.cs	1
 set-after-add	CardData/Factories/JourneyToNowhereFactory.cs	2
 set-after-add	CardData/Factories/KalitasTraitorOfGhetFactory.cs	1
 set-after-add	CardData/Factories/KarnLiberatedFactory.cs	2
-set-after-add	CardData/Factories/KatakiWarsWageFactory.cs	1
 set-after-add	CardData/Factories/KayasGuileFactory.cs	1
-set-after-add	CardData/Factories/KeldonMaraudersFactory.cs	1
 set-after-add	CardData/Factories/KikiJikiMirrorBreakerFactory.cs	1
 set-after-add	CardData/Factories/KnightOfTheReliquaryFactory.cs	1
 set-after-add	CardData/Factories/KnightOfTheWhiteOrchidFactory.cs	1
@@ -366,7 +361,7 @@ set-after-add	CardData/Factories/NecrogenSpellbombFactory.cs	2
 set-after-add	CardData/Factories/NecropotenceFactory.cs	1
 set-after-add	CardData/Factories/NeoformFactory.cs	1
 set-after-add	CardData/Factories/NihilSpellbombFactory.cs	2
-set-after-add	CardData/Factories/NikoLightOfHopeFactory.cs	3
+set-after-add	CardData/Factories/NikoLightOfHopeFactory.cs	2
 set-after-add	CardData/Factories/OblivionStoneFactory.cs	2
 set-after-add	CardData/Factories/ObscuraStorefrontFactory.cs	1
 set-after-add	CardData/Factories/OcelotPrideFactory.cs	2
@@ -439,7 +434,6 @@ set-after-add	CardData/Factories/SplashPortalFactory.cs	2
 set-after-add	CardData/Factories/SplinterTwinFactory.cs	1
 set-after-add	CardData/Factories/SqueeDubiousMonarchFactory.cs	2
 set-after-add	CardData/Factories/StargazeFactory.cs	1
-set-after-add	CardData/Factories/StasisFactory.cs	1
 set-after-add	CardData/Factories/SterlingGroveFactory.cs	1
 set-after-add	CardData/Factories/StoneforgeMysticFactory.cs	1
 set-after-add	CardData/Factories/StormchasersTalentFactory.cs	1
@@ -484,7 +478,7 @@ set-after-add	CardData/Factories/TurntimberSymbiosisFactory.cs	1
 set-after-add	CardData/Factories/TwistedLandscapeFactory.cs	1
 set-after-add	CardData/Factories/TwitchingDollFactory.cs	1
 set-after-add	CardData/Factories/UginEyeOfTheStormsFactory.cs	2
-set-after-add	CardData/Factories/UginTheSpiritDragonFactory.cs	2
+set-after-add	CardData/Factories/UginTheSpiritDragonFactory.cs	1
 set-after-add	CardData/Factories/UginsLabyrinthFactory.cs	1
 set-after-add	CardData/Factories/UlamogTheCeaselessHungerFactory.cs	2
 set-after-add	CardData/Factories/UnexpectedWindfallFactory.cs	1
@@ -502,7 +496,6 @@ set-after-add	CardData/Factories/WeddingInvitationFactory.cs	1
 set-after-add	CardData/Factories/WeldingJarFactory.cs	1
 set-after-add	CardData/Factories/WheelOfFortuneFactory.cs	1
 set-after-add	CardData/Factories/WhirOfInventionFactory.cs	1
-set-after-add	CardData/Factories/WickerfolkThresherFactory.cs	1
 set-after-add	CardData/Factories/WildCantorFactory.cs	1
 set-after-add	CardData/Factories/WistfulnessFactory.cs	1
 set-after-add	CardData/Factories/WitchbaneOrbFactory.cs	1
@@ -520,11 +513,9 @@ set-after-add	CardData/OracleSpellBinder.cs	2
 set-after-add	CardData/OracleTriggeredAbilityBinder.cs	6
 set-after-add	CardData/SagaBinder.cs	9
 set-after-add	CardData/SpellTemplates/Templates/Bespoke/ExpressiveIterationTemplate.cs	1
-set-after-add	CardData/SpellTemplates/Templates/Bespoke/RevealNPutAnyNumberOntoBattlefieldTemplate.cs	1
 set-after-add	CardData/SpellTemplates/Templates/Bespoke/RevealUntilArtifactToBattlefieldTemplate.cs	1
-set-after-add	CardData/SpellTemplates/Templates/Bespoke/RevealUntilLandToBattlefieldTemplate.cs	1
 set-after-add	CardData/SpellTemplates/Templates/Bespoke/SacrificeCostTemplates.cs	2
-set-after-add	CardData/SpellTemplates/Templates/Library/LibrarySpellFactory.cs	3
+set-after-add	CardData/SpellTemplates/Templates/Library/LibrarySpellFactory.cs	1
 set-after-add	CardData/SpellTemplates/Templates/Search/SearchSpellFactory.cs	1
 set-after-add	Costs/AdditionalCost.cs	1
 set-after-add	Costs/DelveAlternativeCost.cs	1
@@ -544,9 +535,7 @@ set-after-add	Effects/ManifestDreadEffect.cs	1
 set-after-add	Effects/MoxDiamondEntersReplacementEffect.cs	1
 set-after-add	Game/OpeningHandRevealLook4Trigger.cs	1
 set-after-add	Keywords/BlitzFactory.cs	1
-set-after-add	Keywords/ConniveAction.cs	1
 set-after-add	Keywords/CyclingAbility.cs	1
-set-after-add	Keywords/EchoFactory.cs	1
 set-after-add	Keywords/EvokeFactory.cs	1
 set-after-add	Keywords/MadnessHelper.cs	1
 set-after-add	Keywords/PersistFactory.cs	1

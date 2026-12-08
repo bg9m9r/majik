@@ -36,18 +36,14 @@ public sealed class ResolutionPaymentRoutingGuardTests
     private static readonly Dictionary<string, string> NotRouted = new(StringComparer.Ordinal)
     {
         ["Sleep-Cursed Faerie"] = "#4271: its ward is a keyword marker only; no ward trigger is attached",
-        ["Svyelun of Sea and Sky"] = "#4271: the ward it grants is a keyword marker only",
         ["Combat Research"] = "#4271: the ward it grants is a keyword marker only",
         ["Hall of Storm Giants"] = "#4271: the animated land's ward is a keyword marker only",
         ["Lavaspur Boots"] = "#4271: the ward it grants is a keyword marker only",
-        ["Sheltered by Ghosts"] = "#4271: the ward it grants is a keyword marker only",
         ["Static Prison"] = "pays {E}: nothing to choose; asked yes/no on the controller's own seat",
         ["Abuelo, Ancestral Echo"] = "#4271: ward {2} is a keyword marker only",
         ["Cackling Prowler"] = "#4271: ward {2} is a keyword marker only",
         ["Spinewoods Armadillo"] = "#4271: ward {3} is a keyword marker only",
         ["Voja, Jaws of the Conclave"] = "#4271: ward {3} is a keyword marker only",
-        ["Innkeeper's Talent"] = "#4271: the ward {1} it grants is a keyword marker only",
-        ["Glint Hawk"] = "#4282: \"unless you return an artifact you control\" is a target chosen on cast, not a cost asked on resolution",
         ["Steamcore Scholar"] = "#4282: \"unless you discard an instant or sorcery card or a creature card with flying\" picks the card itself",
         ["Bandit's Talent"] = "#4282: \"unless they discard a nonland card\" picks the card itself",
     };

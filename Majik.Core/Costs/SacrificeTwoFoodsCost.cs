@@ -99,7 +99,7 @@ public sealed class SacrificeTwoFoodsCost : ICost, IBusAwareCost, ISacrificeChoi
     private static IEnumerable<Permanent> EligibleFoods(Player player) =>
         SacrificeChoice.Controlled(player)
             .OfType<Permanent>()
-            .Where(p => p.HasType(CardType.Artifact) && p.HasSubtype(CardSubtype.Food));
+            .Where(p => CurrentTypes.HasType(p, CardType.Artifact) && CurrentTypes.HasSubtype(p, CardSubtype.Food));
 
     /// <summary>CR 601.2h / 602.2b — the player chooses which permanents the
     /// cost sacrifices (asked through the shared sacrifice choice, with Cancel).</summary>
@@ -107,7 +107,7 @@ public sealed class SacrificeTwoFoodsCost : ICost, IBusAwareCost, ISacrificeChoi
 
     /// <summary>CR 701.21a — the permanents of the kind the player controls, least valuable first.</summary>
     public IReadOnlyList<Permanent> EligiblePermanents(Player player) =>
-        player == null ? Array.Empty<Permanent>() : SacrificeChoice.Eligible(player, p => p.HasType(CardType.Artifact) && p.HasSubtype(CardSubtype.Food));
+        player == null ? Array.Empty<Permanent>() : SacrificeChoice.Eligible(player, p => CurrentTypes.HasType(p, CardType.Artifact) && CurrentTypes.HasSubtype(p, CardSubtype.Food));
 
     /// <summary>Stamp the player's choice (CR 601.2h).</summary>
     public void ChoosePermanents(IReadOnlyList<Permanent> chosen) =>

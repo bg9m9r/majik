@@ -841,6 +841,12 @@
               "string"
             ]
           },
+          "notPlayableSummary": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
           "ownerId": {
             "format": "uuid",
             "type": [

@@ -33,15 +33,15 @@ public static class AffinityBinder
         var kind = m.Groups["kind"].Value.ToLowerInvariant();
         Func<ICard, bool> predicate = kind switch
         {
-            "artifact" => c => c.HasType(CardType.Artifact),
-            "creature" => c => c.HasType(CardType.Creature),
-            "land" => c => c.HasType(CardType.Land),
-            "enchantment" => c => c.HasType(CardType.Enchantment),
-            "swamp" => c => c.HasSubtype(CardSubtype.Swamp),
-            "island" => c => c.HasSubtype(CardSubtype.Island),
-            "mountain" => c => c.HasSubtype(CardSubtype.Mountain),
-            "plains" => c => c.HasSubtype(CardSubtype.Plains),
-            "forest" => c => c.HasSubtype(CardSubtype.Forest),
+            "artifact" => c => CurrentTypes.HasType(c, CardType.Artifact),
+            "creature" => c => CurrentTypes.HasType(c, CardType.Creature),
+            "land" => c => CurrentTypes.HasType(c, CardType.Land),
+            "enchantment" => c => CurrentTypes.HasType(c, CardType.Enchantment),
+            "swamp" => c => CurrentTypes.HasSubtype(c, CardSubtype.Swamp),
+            "island" => c => CurrentTypes.HasSubtype(c, CardSubtype.Island),
+            "mountain" => c => CurrentTypes.HasSubtype(c, CardSubtype.Mountain),
+            "plains" => c => CurrentTypes.HasSubtype(c, CardSubtype.Plains),
+            "forest" => c => CurrentTypes.HasSubtype(c, CardSubtype.Forest),
             _ => _ => false,
         };
         card.AddAbility(new CostReductionAbility(amount, predicate, $"costs {amount} less per {kind}"));

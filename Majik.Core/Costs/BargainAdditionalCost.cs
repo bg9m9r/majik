@@ -76,6 +76,6 @@ public sealed class BargainAdditionalCost : IAdditionalCost, IRemovesPermanentCo
 
     private static bool IsBargainable(Permanent p) =>
         p.IsToken
-        || p.HasType(CardType.Artifact)
-        || p.HasType(CardType.Enchantment);
+        || CurrentTypes.HasType(p, CardType.Artifact)
+        || CurrentTypes.HasType(p, CardType.Enchantment);
 }

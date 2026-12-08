@@ -122,10 +122,8 @@ public sealed class SacrificeChoiceCostGuardTests
     [InlineData("Yawgmoth, Thran Physician")]
     [InlineData("Gilded Goose")]
     [InlineData("Skirk Prospector")]
-    [InlineData("Knight of the Reliquary")]
     [InlineData("Goblin Trashmaster")]
     [InlineData("Goblin Engineer")]
-    [InlineData("Elvish Reclaimer")]
     public void TheInventory_FindsTheKnownCards(string name)
     {
         ImplementedWithCostWording().Should().Contain(name);

@@ -117,7 +117,7 @@ public class SacrificeFilteredCost : ICost, IChoosePermanentToSacrificeCost, IRe
     /// <see cref="Card.HasSubtype"/>.
     /// </summary>
     public static SacrificeFilteredCost ForSubtype(CardSubtype subtype, IEventBus? eventBus = null) =>
-        new(p => p.HasSubtype(subtype), $"sacrifice a {subtype}", eventBus);
+        new(p => CurrentTypes.HasSubtype(p, subtype), $"sacrifice a {subtype}", eventBus);
 
     private bool IsEligible(Permanent p) =>
         p.Zone == ZoneType.Battlefield

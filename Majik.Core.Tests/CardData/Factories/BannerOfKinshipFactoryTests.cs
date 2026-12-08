@@ -1,3 +1,4 @@
+using Majik.Core.Abilities;
 using FluentAssertions;
 using Majik.Core.CardData.Factories;
 using Majik.Core.Cards;
@@ -9,6 +10,7 @@ using Majik.Core.Players;
 using Majik.Core.Services;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -36,30 +38,18 @@ namespace Majik.Core.Tests.CardData.Factories;
 [Trait("Color", "C")]
 public class BannerOfKinshipFactoryTests
 {
-    private readonly EventBus _bus = new();
-    private readonly ReplacementBus _replacements = new();
-    private readonly ZoneService _zones;
-    private readonly ContinuousEffectsService _effects = new();
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
-
-    public BannerOfKinshipFactoryTests()
-    {
-        _zones = new ZoneService(_bus, _replacements);
-    }
-
-    private static System.Func<Player, CardSubtype> Choose(CardSubtype t) => _ => t;
+    private readonly TestGame _game = new();
+    private IEventBus _bus => _game.Services.EventBus;
+    private ReplacementBus _replacements => _game.Services.Replacements;
+    private ZoneService _zones => _game.Services.Zones;
+    private ContinuousEffectsService _effects => _game.Services.Effects;
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     private Creature CreatureFor(Player owner, string name, CardSubtype subtype, int p = 2, int t = 2)
     {
-        var c = new Creature(name, "{1}{G}", p, t, subtypes: new[] { subtype })
-        {
-            Owner = owner,
-            Controller = owner,
-            ActiveEffects = _effects,
-        };
-        owner.Zones.Battlefield.AddCard(c);
-        c.SetZone(ZoneType.Battlefield);
+        var c = new Creature(name, "{1}{G}", p, t, subtypes: new[] { subtype }) { Owner = owner, Controller = owner };
+        _game.Place(owner, c);
         return c;
     }
 
@@ -67,13 +57,15 @@ public class BannerOfKinshipFactoryTests
     /// Build a fully-wired Banner choosing <paramref name="chosen"/> and route
     /// it Stack → Battlefield so the CR 614.1d ETB-counter replacement fires.
     /// </summary>
-    private Artifact ResolveBanner(CardSubtype chosen)
+    private async Task<Artifact> ResolveBanner(CardSubtype chosen)
     {
-        var banner = BannerOfKinshipFactory.Create(_alice, _replacements, _effects, Choose(chosen));
-        banner.ActiveEffects = _effects;
-        banner.SetZone(ZoneType.Stack);
-        _alice.Zones.Stack.AddCard(banner);
-        _zones.MoveCard(banner, ZoneType.Stack, ZoneType.Battlefield, controller: _alice);
+        var banner = (Artifact)_game.Game.CreateCard(_alice, "Banner of Kinship");
+        _game.Place(_alice, banner, ZoneType.Stack);
+        _game.Script(_alice).QueueChoice(options =>
+            [options.Cast<CreatureTypeOption>().Single(o => o.Name == chosen.ToString())]);
+        // The async move is the one that asks the choice made as it enters.
+        var context = ResolutionContext.For(_alice, _game.Script(_alice), _game.Context(_alice), chosenTargets: null);
+        await _zones.MoveCardAsync(banner, ZoneType.Stack, ZoneType.Battlefield, context, _alice);
         return banner;
     }
 
@@ -84,7 +76,7 @@ public class BannerOfKinshipFactoryTests
     [Fact]
     public void BannerOfKinship_IsArtifact_AtCost5()
     {
-        var c = BannerOfKinshipFactory.Create(_alice);
+        var c = (Artifact)_game.Game.CreateCard(_alice, "Banner of Kinship");
 
         c.Name.Should().Be("Banner of Kinship");
         c.ManaCost.Should().Be("{5}");
@@ -105,9 +97,9 @@ public class BannerOfKinshipFactoryTests
     }
 
     [Fact]
-    public void BannerOfKinship_StoresChosenType()
+    public async Task BannerOfKinship_StoresChosenType()
     {
-        var c = BannerOfKinshipFactory.Create(_alice, _replacements, _effects, Choose(CardSubtype.Goblin));
+        var c = await ResolveBanner(CardSubtype.Goblin);
 
         BannerOfKinshipFactory.GetChosenType(c).Should().Be(CardSubtype.Goblin);
     }
@@ -118,7 +110,7 @@ public class BannerOfKinshipFactoryTests
     // -----------------------------------------------------------------------
 
     [Fact]
-    public void Etb_LoadsOneFellowshipCounterPerControlledCreatureOfChosenType()
+    public async Task Etb_LoadsOneFellowshipCounterPerControlledCreatureOfChosenType()
     {
         // Two Goblins you control, one Bear you control, one Goblin an opponent
         // controls. Only the two own Goblins count.
@@ -127,7 +119,7 @@ public class BannerOfKinshipFactoryTests
         CreatureFor(_alice, "Grizzly Bears", CardSubtype.Bear);
         CreatureFor(_bob, "Goblin Piker", CardSubtype.Goblin);
 
-        var banner = ResolveBanner(CardSubtype.Goblin);
+        var banner = await ResolveBanner(CardSubtype.Goblin);
 
         banner.Zone.Should().Be(ZoneType.Battlefield);
         banner.Counters.Count(CounterType.Fellowship).Should().Be(2,
@@ -135,11 +127,11 @@ public class BannerOfKinshipFactoryTests
     }
 
     [Fact]
-    public void Etb_NoControlledCreaturesOfChosenType_EntersWithZeroCounters()
+    public async Task Etb_NoControlledCreaturesOfChosenType_EntersWithZeroCounters()
     {
         CreatureFor(_alice, "Grizzly Bears", CardSubtype.Bear);
 
-        var banner = ResolveBanner(CardSubtype.Goblin);
+        var banner = await ResolveBanner(CardSubtype.Goblin);
 
         banner.Counters.Count(CounterType.Fellowship).Should().Be(0);
     }
@@ -149,23 +141,23 @@ public class BannerOfKinshipFactoryTests
     // -----------------------------------------------------------------------
 
     [Fact]
-    public void CreatureOfChosenType_GetsPlusNPlusN_WhereNIsFellowshipCount()
+    public async Task CreatureOfChosenType_GetsPlusNPlusN_WhereNIsFellowshipCount()
     {
         // One Goblin present at ETB → Banner enters with one fellowship counter.
         var goblin = CreatureFor(_alice, "Goblin Piker", CardSubtype.Goblin);
 
-        ResolveBanner(CardSubtype.Goblin);
+        await ResolveBanner(CardSubtype.Goblin);
 
         goblin.GetPower().Should().Be(3, "+1/+1 for the single fellowship counter (CR 613.7c)");
         goblin.GetToughness().Should().Be(3);
     }
 
     [Fact]
-    public void Anthem_TracksFellowshipCounterCount_Live()
+    public async Task Anthem_TracksFellowshipCounterCount_Live()
     {
         var goblin = CreatureFor(_alice, "Goblin Piker", CardSubtype.Goblin);
 
-        var banner = ResolveBanner(CardSubtype.Goblin);
+        var banner = await ResolveBanner(CardSubtype.Goblin);
 
         // One counter loaded at ETB → +1/+1.
         goblin.GetPower().Should().Be(3);
@@ -180,24 +172,24 @@ public class BannerOfKinshipFactoryTests
     }
 
     [Fact]
-    public void CreatureOfDifferentType_IsUnaffected()
+    public async Task CreatureOfDifferentType_IsUnaffected()
     {
         CreatureFor(_alice, "Goblin Piker", CardSubtype.Goblin);
         var bear = CreatureFor(_alice, "Grizzly Bears", CardSubtype.Bear);
 
-        ResolveBanner(CardSubtype.Goblin);
+        await ResolveBanner(CardSubtype.Goblin);
 
         bear.GetPower().Should().Be(2, "a Bear is not the chosen creature type (Goblin)");
         bear.GetToughness().Should().Be(2);
     }
 
     [Fact]
-    public void OpponentCreatureOfChosenType_IsUnaffected()
+    public async Task OpponentCreatureOfChosenType_IsUnaffected()
     {
         CreatureFor(_alice, "Goblin Piker", CardSubtype.Goblin);
         var oppGoblin = CreatureFor(_bob, "Goblin Raider", CardSubtype.Goblin);
 
-        ResolveBanner(CardSubtype.Goblin);
+        await ResolveBanner(CardSubtype.Goblin);
 
         oppGoblin.GetPower().Should().Be(2,
             "'Creatures YOU control' is controller-scoped (CR 109.5)");
@@ -205,16 +197,16 @@ public class BannerOfKinshipFactoryTests
     }
 
     [Fact]
-    public void BannerLeavesBattlefield_BuffLifts()
+    public async Task BannerLeavesBattlefield_BuffLifts()
     {
         var goblin = CreatureFor(_alice, "Goblin Piker", CardSubtype.Goblin);
-        var banner = ResolveBanner(CardSubtype.Goblin);
+        var banner = await ResolveBanner(CardSubtype.Goblin);
 
         goblin.GetPower().Should().Be(3);
 
         // CR 613 — the lord's continuous effect stops applying when its source
         // leaves the battlefield (LordStaticEffect.IsActive gate).
-        banner.SetZone(ZoneType.Graveyard);
+        _game.Place(banner.Owner!, banner, ZoneType.Graveyard);
 
         goblin.GetPower().Should().Be(2, "buff lifts on LTB");
         goblin.GetToughness().Should().Be(2);

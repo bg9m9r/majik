@@ -1,0 +1,4 @@
+card	line	proved by	text
+Seekers' Squire	hash	5fe2e4b62f8d70d7	
+Seekers' Squire	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{B} Creature — Human Scout 1/2
+Seekers' Squire	1	family:explore(it;1;this enters)	When this creature enters, it explores.

@@ -1,0 +1,5 @@
+card	line	proved by	text
+Strike It Rich	hash	147b9a463c3cd61e	
+Strike It Rich	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{R} Sorcery
+Strike It Rich	1	family:treasure(you;1)	Create a Treasure token.
+Strike It Rich	2	PredefinedTokenCardsInAGameTests.StrikeItRich_FlashesBackForTwoAndARed_ThenIsExiled	Flashback {2}{R}

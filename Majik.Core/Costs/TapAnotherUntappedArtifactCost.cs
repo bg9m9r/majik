@@ -25,5 +25,5 @@ public sealed class TapAnotherUntappedArtifactCost : TapPermanentsCost
 
     public override string Description => "tap an untapped artifact you control";
 
-    protected override bool Matches(Permanent permanent) => permanent.HasType(CardType.Artifact);
+    protected override bool Matches(Permanent permanent) => CurrentTypes.HasType(permanent, CardType.Artifact);
 }

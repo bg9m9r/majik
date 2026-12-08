@@ -11,6 +11,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.Services;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -29,7 +30,8 @@ namespace Majik.Core.Tests.CardData.Factories;
 /// </summary>
 public class SubterraneanSchoonerFactoryTests : IDisposable
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     public void Dispose()
     {
@@ -85,18 +87,13 @@ public class SubterraneanSchoonerFactoryTests : IDisposable
     public void SubterraneanSchooner_Attack_LandOnTop_GoesToHand_NoCounter()
     {
         var land = new Land("Island");
-        _alice.Zones.Library.AddCard(land);
+        _game.Place(_alice, land, ZoneType.Library);
 
-        var crewmate = new Creature("Bear", "{1}{G}", 2, 2)
-        {
-            Owner = _alice,
-            Controller = _alice,
-        };
+        var crewmate = _game.Place(_alice, new Creature("Bear", "{1}{G}", 2, 2));
 
         var schooner = SubterraneanSchoonerFactory.Create(
             _alice, eventBus: null, triggers: null, explorerPicker: _ => crewmate);
-        _alice.Zones.Battlefield.AddCard(schooner);
-        schooner.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, schooner);
 
         ExecuteAttack(schooner);
 
@@ -117,22 +114,17 @@ public class SubterraneanSchoonerFactoryTests : IDisposable
     public void SubterraneanSchooner_Attack_NonLandOnTop_CounterOnChosenCreature_KeepOnTop()
     {
         var spell = new Creature("Spell", "{U}", 3, 3);
-        _alice.Zones.Library.AddCard(spell);
+        _game.Place(_alice, spell, ZoneType.Library);
 
         var agent = new ScriptedAgent();
         agent.QueueExploreKeepOnTop(true);
         AgentRegistry.Set(_alice, agent);
 
-        var crewmate = new Creature("Bear", "{1}{G}", 2, 2)
-        {
-            Owner = _alice,
-            Controller = _alice,
-        };
+        var crewmate = _game.Place(_alice, new Creature("Bear", "{1}{G}", 2, 2));
 
         var schooner = SubterraneanSchoonerFactory.Create(
             _alice, eventBus: null, triggers: null, explorerPicker: _ => crewmate);
-        _alice.Zones.Battlefield.AddCard(schooner);
-        schooner.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, schooner);
 
         ExecuteAttack(schooner);
 
@@ -148,22 +140,17 @@ public class SubterraneanSchoonerFactoryTests : IDisposable
     public void SubterraneanSchooner_Attack_NonLandOnTop_Graveyard()
     {
         var spell = new Creature("Spell", "{U}", 3, 3);
-        _alice.Zones.Library.AddCard(spell);
+        _game.Place(_alice, spell, ZoneType.Library);
 
         var agent = new ScriptedAgent();
         agent.QueueExploreKeepOnTop(false);
         AgentRegistry.Set(_alice, agent);
 
-        var crewmate = new Creature("Bear", "{1}{G}", 2, 2)
-        {
-            Owner = _alice,
-            Controller = _alice,
-        };
+        var crewmate = _game.Place(_alice, new Creature("Bear", "{1}{G}", 2, 2));
 
         var schooner = SubterraneanSchoonerFactory.Create(
             _alice, eventBus: null, triggers: null, explorerPicker: _ => crewmate);
-        _alice.Zones.Battlefield.AddCard(schooner);
-        schooner.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, schooner);
 
         ExecuteAttack(schooner);
 

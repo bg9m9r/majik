@@ -78,9 +78,16 @@ public static class Proliferate
         var controller = ctx.Controller ?? fallbackController;
         if (controller == null) return Array.Empty<object>();
 
+        // #4187 — the game the effect resolves in, else what the card was built with.
+        var bus = ResolvingGame.EventBus(ctx, eventBus) ?? controller.AttachedEventBus;
         var players = ctx.Game?.AllPlayers ?? (IReadOnlyList<Player>)new[] { controller };
         var candidates = Candidates(players);
-        if (candidates.Count == 0) return Array.Empty<object>();
+        if (candidates.Count == 0)
+        {
+            // CR 701.34a — choosing nothing is still proliferating.
+            bus?.Publish(new KeywordActionEvent(Majik.Core.Keywords.KeywordActionFamilies.Proliferate, controller, 1, []));
+            return Array.Empty<object>();
+        }
 
         IReadOnlyList<object> chosen;
         if (ctx.Agent is { } agent && ctx.Game is { } game)
@@ -105,9 +112,9 @@ public static class Proliferate
             chosen = ProliferatePolicy.Choose(controller, candidates);
         }
 
-        // #4187 — the game the effect resolves in, else what the card was built with.
-        Apply(chosen, ResolvingGame.Replacements(ctx, replacements) ?? controller.Replacements,
-            ResolvingGame.EventBus(ctx, eventBus) ?? controller.AttachedEventBus);
+        Apply(chosen, ResolvingGame.Replacements(ctx, replacements) ?? controller.Replacements, bus);
+        bus?.Publish(new KeywordActionEvent(Majik.Core.Keywords.KeywordActionFamilies.Proliferate, controller, 1,
+            chosen.OfType<ICard>().ToList()));
         return chosen;
     }
 

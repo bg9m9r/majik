@@ -1,0 +1,6 @@
+card	line	proved by	text
+Temple of Triumph	hash	274face74a441815	
+Temple of Triumph	0	-	(no mana cost) Land
+Temple of Triumph	1	-	This land enters tapped.
+Temple of Triumph	2	family:scry(you;1;this enters)	When this land enters, scry 1.
+Temple of Triumph	3	-	{T}: Add {R} or {W}.

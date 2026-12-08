@@ -9,6 +9,7 @@ using Majik.Core.Players;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -36,7 +37,8 @@ namespace Majik.Core.Tests.CardData.Factories;
 [Trait("Color", "C")]
 public class BountifulLandscapeFactoryTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     // -----------------------------------------------------------------------
     // Identity + dispatch
@@ -48,7 +50,7 @@ public class BountifulLandscapeFactoryTests
     [Fact]
     public void HasManaAbilityProducingColorless()
     {
-        var land = (Land)NamedCardFactory.Create("Bountiful Landscape", _alice);
+        var land = (Land)_game.Game.CreateCard(_alice, "Bountiful Landscape");
 
         var mana = land.Abilities.OfType<ManaAbility>()
             .Should().ContainSingle().Subject;
@@ -70,7 +72,7 @@ public class BountifulLandscapeFactoryTests
     [Fact]
     public void HasTapSacrificeFetchActivatedAbility()
     {
-        var land = (Land)NamedCardFactory.Create("Bountiful Landscape", _alice);
+        var land = (Land)_game.Game.CreateCard(_alice, "Bountiful Landscape");
 
         // The fetch ability is the ActivatedAbility carrying the Tap cost
         // (the cycling ability is also an ActivatedAbility but carries a
@@ -91,14 +93,11 @@ public class BountifulLandscapeFactoryTests
         // A basic Plains is NOT a legal target (only Forest/Island/Mountain).
         var basicPlains = new Land(
             "Plains", new[] { CardSupertype.Basic }, new[] { CardSubtype.Plains });
-        _alice.Zones.Library.AddCard(basicForest);
-        _alice.Zones.Library.AddCard(basicPlains);
-        basicForest.SetZone(ZoneType.Library);
-        basicPlains.SetZone(ZoneType.Library);
+        _game.Place(_alice, basicForest, ZoneType.Library);
+        _game.Place(_alice, basicPlains, ZoneType.Library);
 
-        var land = (Land)NamedCardFactory.Create("Bountiful Landscape", _alice);
-        _alice.Zones.Battlefield.AddCard(land);
-        land.SetZone(ZoneType.Battlefield);
+        var land = (Land)_game.Game.CreateCard(_alice, "Bountiful Landscape");
+        _game.Place(_alice, land);
 
         var fetch = land.Abilities.OfType<ActivatedAbility>()
             .Single(a => a.Costs.OfType<AdditionalCost>()
@@ -122,12 +121,10 @@ public class BountifulLandscapeFactoryTests
     {
         var basicIsland = new Land(
             "Island", new[] { CardSupertype.Basic }, new[] { CardSubtype.Island });
-        _alice.Zones.Library.AddCard(basicIsland);
-        basicIsland.SetZone(ZoneType.Library);
+        _game.Place(_alice, basicIsland, ZoneType.Library);
 
-        var land = (Land)NamedCardFactory.Create("Bountiful Landscape", _alice);
-        _alice.Zones.Battlefield.AddCard(land);
-        land.SetZone(ZoneType.Battlefield);
+        var land = (Land)_game.Game.CreateCard(_alice, "Bountiful Landscape");
+        _game.Place(_alice, land);
 
         var fetch = land.Abilities.OfType<ActivatedAbility>()
             .Single(a => a.Costs.OfType<AdditionalCost>()
@@ -146,12 +143,10 @@ public class BountifulLandscapeFactoryTests
         var dual = new Land(
             "Stomping Ground", supertypes: null,
             new[] { CardSubtype.Mountain, CardSubtype.Forest });
-        _alice.Zones.Library.AddCard(dual);
-        dual.SetZone(ZoneType.Library);
+        _game.Place(_alice, dual, ZoneType.Library);
 
-        var land = (Land)NamedCardFactory.Create("Bountiful Landscape", _alice);
-        _alice.Zones.Battlefield.AddCard(land);
-        land.SetZone(ZoneType.Battlefield);
+        var land = (Land)_game.Game.CreateCard(_alice, "Bountiful Landscape");
+        _game.Place(_alice, land);
 
         var fetch = land.Abilities.OfType<ActivatedAbility>()
             .Single(a => a.Costs.OfType<AdditionalCost>()
@@ -171,7 +166,7 @@ public class BountifulLandscapeFactoryTests
     [Fact]
     public void HasCyclingActivatedAbility_WithManaAndDiscardSelfCosts()
     {
-        var land = (Land)NamedCardFactory.Create("Bountiful Landscape", _alice);
+        var land = (Land)_game.Game.CreateCard(_alice, "Bountiful Landscape");
 
         var cycling = land.Abilities.OfType<ActivatedAbility>()
             .Single(a => a.Costs.OfType<DiscardSelfCost>().Any());
@@ -186,7 +181,7 @@ public class BountifulLandscapeFactoryTests
     [Fact]
     public void HasCyclingKeywordMarker()
     {
-        var land = (Land)NamedCardFactory.Create("Bountiful Landscape", _alice);
+        var land = (Land)_game.Game.CreateCard(_alice, "Bountiful Landscape");
 
         land.Abilities.OfType<KeywordAbility>()
             .Should().Contain(k => k.Keyword == "Cycling");
@@ -197,16 +192,14 @@ public class BountifulLandscapeFactoryTests
     {
         var topCard = new Card("Lightning Bolt", "{R}");
         topCard.SetOwner(_alice);
-        _alice.Zones.Library.AddCard(topCard);
-        topCard.SetZone(ZoneType.Library);
+        _game.Place(_alice, topCard, ZoneType.Library);
 
-        var bus = new Majik.Core.Events.EventBus();
+        var bus = _game.Services.EventBus;
         Majik.Core.Events.CardCycledEvent? captured = null;
         bus.Subscribe<Majik.Core.Events.CardCycledEvent>(e => captured = e);
 
-        var land = BountifulLandscapeFactory.Create(_alice, eventBus: bus);
-        _alice.Zones.Hand.AddCard(land);
-        land.SetZone(ZoneType.Hand);
+        var land = (Land)_game.Game.CreateCard(_alice, "Bountiful Landscape");
+        _game.Place(_alice, land, ZoneType.Hand);
 
         _alice.AddManaToPool(ManaCost.Parse("GUR"));
 

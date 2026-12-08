@@ -1,0 +1,4 @@
+card	line	proved by	text
+Contingency Plan	hash	2a5ca02b8b72ac2f	
+Contingency Plan	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{U} Sorcery
+Contingency Plan	1	family:surveil(you;5)	Surveil 5.

@@ -7,6 +7,7 @@ using Majik.Core.Simulation;
 using Majik.Core.StateMachine;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Simulation;
 
@@ -21,7 +22,8 @@ public sealed class SandboxResumeTests
     [Fact]
     public async Task Sandbox_Resume_FromPostCombatMain_NoReshuffle_OriginalsUntouched()
     {
-        var (alice, bob) = SimResumeBoards.VanillaMidGame();
+        using var game = new TestGame();
+        var (alice, bob) = SimResumeBoards.VanillaMidGame(game);
 
         // Capture original library instance-id order BEFORE building the sandbox.
         var aliceLibBefore = alice.Zones.GetZone(ZoneType.Library).GetCards()
@@ -60,52 +62,28 @@ public sealed class SandboxResumeTests
 /// </summary>
 internal static class SimResumeBoards
 {
-    public static (Player Alice, Player Bob) VanillaMidGame()
+    public static (Player Alice, Player Bob) VanillaMidGame(TestGame game)
     {
-        var alice = new Player("Alice", 20);
-        var bob   = new Player("Bob",   20);
+        var alice = game.Alice;
+        var bob   = game.Bob;
 
         // Put a couple of vanilla creatures on each battlefield.
-        AddCreatureToBoard(alice, "Grizzly Bears",     "1G", 2, 2);
-        AddCreatureToBoard(alice, "Llanowar Elves",    "G",  1, 1);
-        AddCreatureToBoard(bob,   "Eager First-Year",  "1W", 1, 2);
-        AddCreatureToBoard(bob,   "Elvish Mystic",     "G",  1, 1);
+        game.Place(alice, new Creature("Grizzly Bears",    "1G", 2, 2));
+        game.Place(alice, new Creature("Llanowar Elves",   "G",  1, 1));
+        game.Place(bob,   new Creature("Eager First-Year", "1W", 1, 2));
+        game.Place(bob,   new Creature("Elvish Mystic",    "G",  1, 1));
 
         // A land on each battlefield.
-        AddLandToBoard(alice, "Forest");
-        AddLandToBoard(bob,   "Plains");
+        game.Place(alice, new Land("Forest"));
+        game.Place(bob,   new Land("Plains"));
 
         // ~15 Forests in each library (gives the engine cards to draw).
         for (var i = 0; i < 15; i++)
         {
-            AddLandToLibrary(alice, "Forest");
-            AddLandToLibrary(bob,   "Forest");
+            game.Place(alice, new Land("Forest"), ZoneType.Library);
+            game.Place(bob,   new Land("Forest"), ZoneType.Library);
         }
 
         return (alice, bob);
-    }
-
-    private static void AddCreatureToBoard(Player owner, string name, string manaCost, int power, int toughness)
-    {
-        var c = new Creature(name, manaCost, power, toughness);
-        c.ChangeOwner(owner);
-        owner.Zones.Battlefield.AddCard(c);
-        c.SetZone(ZoneType.Battlefield);
-    }
-
-    private static void AddLandToBoard(Player owner, string name)
-    {
-        var land = new Land(name);
-        land.ChangeOwner(owner);
-        owner.Zones.Battlefield.AddCard(land);
-        land.SetZone(ZoneType.Battlefield);
-    }
-
-    private static void AddLandToLibrary(Player owner, string name)
-    {
-        var land = new Land(name);
-        land.ChangeOwner(owner);
-        owner.Zones.Library.AddCard(land);
-        land.SetZone(ZoneType.Library);
     }
 }

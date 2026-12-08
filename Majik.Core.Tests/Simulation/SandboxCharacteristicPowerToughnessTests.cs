@@ -11,24 +11,26 @@ using Majik.Core.Simulation;
 using Majik.Core.Tests.Helpers;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Simulation;
 
 /// <summary>#4432 — the bot's copy of a game sizes a Tarmogoyf from both graveyards.</summary>
 public sealed class SandboxCharacteristicPowerToughnessTests
 {
+    private readonly TestGame _game = new();
+
     [Fact]
     public void ACopiedTarmogoyf_CountsBothCopiedGraveyards()
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
-        var effects = new ContinuousEffectsService(new EventBus());
+        var alice = _game.Alice;
+        var bob = _game.Bob;
+        var effects = _game.Services.Effects;
         var goyf = TarmogoyfFactory.Create(alice).InGame(effects, alice, bob);
-        goyf.SetZone(ZoneType.Battlefield);
-        alice.Zones.Battlefield.AddCard(goyf);
+        _game.Place(alice, goyf);
         var mountain = new Land("Mountain");
         mountain.SetOwner(bob);
-        bob.Zones.Graveyard.AddCard(mountain);
+        _game.Place(bob, mountain, ZoneType.Graveyard);
 
         var sandbox = SandboxGame.From(
             new[] { alice, bob },

@@ -17,17 +17,11 @@ namespace Majik.Core.Api.Tests.DeckCardBehaviour;
 /// <summary>
 /// #4700 / #4698 — widening the pool to Legacy and Vintage gave rows to 104
 /// cards that already had a card definition, which makes them playable unless
-/// they are refused. Each is proved here in a real game, or refused:
+/// they are refused. Each is proved in a real game, line by line (#4886), or refused:
 /// <see cref="EveryCardTheWideningGaveARow_IsProved_OrRefused"/>.
 /// </summary>
 public sealed class PoolWideningCardsInAGameTests
 {
-    [AttributeUsage(AttributeTargets.Method, AllowMultiple = true)]
-    private sealed class ProvesAttribute(string card) : Attribute
-    {
-        public string Card { get; } = card;
-    }
-
     /// <summary>The names that had a definition and had no row before the widening.</summary>
     private static readonly string[] GivenARow =
     [
@@ -55,21 +49,20 @@ public sealed class PoolWideningCardsInAGameTests
     public void EveryCardTheWideningGaveARow_IsProved_OrRefused()
     {
         var repo = EmbeddedCardRepository.Shared;
-        var proved = typeof(PoolWideningCardsInAGameTests)
-            .GetMethods(BindingFlags.Instance | BindingFlags.Public)
-            .SelectMany(m => m.GetCustomAttributes<ProvesAttribute>())
-            .Select(a => a.Card)
-            .ToHashSet(StringComparer.Ordinal);
-
         GivenARow.Where(n => repo.GetByName(n) is null).Should().BeEmpty("each has a row");
-        // Refused by the card data's flag, or by the rules a built card is held to (the Aura rule).
-        var g = new TestGame();
-        var playable = GivenARow
-            .Where(n => repo.IsImplemented(n) && CardImplementation.IsPlayable(g.Game.CreateCard(g.Alice, n), out _))
-            .ToList();
-        playable.Where(n => !proved.Contains(n))
-            .Should().BeEmpty("a playable card is proved in a real game here, or it is refused");
-        proved.Except(playable).Should().BeEmpty("a proved card is playable");
+        // #4886: proved is the card's done record, every printed line claimed
+        // by a real-game test ([Validates], here and elsewhere); the engine
+        // refuses the rest. A game that is not the harness's is asked.
+        using var facade = GameFacade.Create(new Majik.Core.Game.GameSetup(
+            [new Majik.Core.Game.SeatSetup("a", GivenARow.Select(n => DeckCardShellBuilder.Build(repo.GetByName(n)!)).ToList()),
+             new Majik.Core.Game.SeatSetup("b", Array.Empty<ICard>())],
+            repo, new Majik.Core.Game.GameOptions { UnprovedCardsArePlayable = false }));
+        var playable = facade.Seats[0].Zones.GetZone(ZoneType.Library).GetCards()
+            .Where(c => repo.IsImplemented(repo.GetByName(c.Name)!.Name) && CardImplementation.IsPlayable(c, out _))
+            .Select(c => repo.GetByName(c.Name)!.Name).ToList();
+        playable.Should().NotBeEmpty();
+        playable.Where(n => !(CardRecords.All.GetValueOrDefault(n) is { } record && record.Lines.All(l => l.IsProved)))
+            .Should().BeEmpty("a playable card has every printed line proved in a real game, or it is refused");
     }
 
     // ── Helpers ─────────────────────────────────────────────────────────
@@ -112,7 +105,9 @@ public sealed class PoolWideningCardsInAGameTests
 
     // ── Mana ────────────────────────────────────────────────────────────
 
-    [Fact, Proves("Dark Ritual"), Proves("Seething Song")]
+    [Fact]
+    [Majik.Core.Api.Tests.DeckValidation.Validates("Dark Ritual", 1)]
+    [Majik.Core.Api.Tests.DeckValidation.Validates("Seething Song", 1)]
     public async Task Rituals_AddTheirMana()
     {
         var g = new TestGame();
@@ -129,7 +124,8 @@ public sealed class PoolWideningCardsInAGameTests
         g.Alice.ManaPool.Red.Should().Be(5);
     }
 
-    [Fact, Proves("Sol Ring"), Proves("Phyrexian Walker")]
+    [Fact]
+    [Majik.Core.Api.Tests.DeckValidation.Validates("Sol Ring", 1)]
     public async Task SolRing_TapsForTwo_AndPhyrexianWalker_CostsNothing()
     {
         var g = new TestGame();
@@ -148,6 +144,7 @@ public sealed class PoolWideningCardsInAGameTests
     }
 
     [Fact]
+    [Majik.Core.Api.Tests.DeckValidation.Validates("Lotus Petal", 1)]
     public async Task LotusPetal_SacrificeIsSeen()
     {
         var g = new TestGame();
@@ -158,7 +155,8 @@ public sealed class PoolWideningCardsInAGameTests
         sacrificed.Should().ContainSingle().Which.SacrificedCard.Should().BeSameAs(petal);
     }
 
-    [Fact, Proves("Lotus Petal")]
+    [Fact]
+    [Majik.Core.Api.Tests.DeckValidation.Validates("Lotus Petal", 1)]
     public async Task LotusPetal_IsSacrificedForOneManaOfTheChosenColor()
     {
         var g = new TestGame();
@@ -173,7 +171,8 @@ public sealed class PoolWideningCardsInAGameTests
         g.Bob.LifeTotal.Should().Be(17);
     }
 
-    [Fact, Proves("Phyrexian Altar")]
+    [Fact]
+    [Majik.Core.Api.Tests.DeckValidation.Validates("Phyrexian Altar", 1)]
     public async Task PhyrexianAltar_SacrificesACreatureForMana()
     {
         var g = new TestGame();
@@ -188,7 +187,8 @@ public sealed class PoolWideningCardsInAGameTests
         (await g.CastAsync(g.Alice, bolt, g.Bob)).Should().BeTrue();
     }
 
-    [Fact, Proves("Mishra's Workshop")]
+    [Fact]
+    [Majik.Core.Api.Tests.DeckValidation.Validates("Mishra's Workshop", 1)]
     public async Task MishrasWorkshop_ManaCastsArtifactSpellsOnly()
     {
         var g = new TestGame();
@@ -206,7 +206,8 @@ public sealed class PoolWideningCardsInAGameTests
 
     // ── Costs and statics ───────────────────────────────────────────────
 
-    [Fact, Proves("Sphere of Resistance")]
+    [Fact]
+    [Majik.Core.Api.Tests.DeckValidation.Validates("Sphere of Resistance", 1)]
     public async Task SphereOfResistance_AddsOneToEverySpell_OfBothPlayers()
     {
         var g = new TestGame();
@@ -224,7 +225,9 @@ public sealed class PoolWideningCardsInAGameTests
 
     // ── Alternative costs ───────────────────────────────────────────────
 
-    [Fact, Proves("Force of Will")]
+    [Fact]
+    [Majik.Core.Api.Tests.DeckValidation.Validates("Force of Will", 1)]
+    [Majik.Core.Api.Tests.DeckValidation.Validates("Force of Will", 2)]
     public async Task ForceOfWill_PaysOneLifeAndExilesABlueCard_ToCounter()
     {
         var g = new TestGame();
@@ -242,7 +245,9 @@ public sealed class PoolWideningCardsInAGameTests
     // CR 118.9 — the printed alternative costs read from the card text (#4804);
     // each card's cases are in CastOptionsInAGameTests.
 
-    [Fact, Proves("Daze")]
+    [Fact]
+    [Majik.Core.Api.Tests.DeckValidation.Validates("Daze", 1)]
+    [Majik.Core.Api.Tests.DeckValidation.Validates("Daze", 2)]
     public async Task Daze_ReturnsAnIsland_ToCounterUnlessItsControllerPaysOne()
     {
         var g = new TestGame();
@@ -256,7 +261,9 @@ public sealed class PoolWideningCardsInAGameTests
         bears.Zone.Should().Be(ZoneType.Graveyard, "Bob has no {1} to pay");
     }
 
-    [Fact, Proves("Fireblast")]
+    [Fact]
+    [Majik.Core.Api.Tests.DeckValidation.Validates("Fireblast", 1)]
+    [Majik.Core.Api.Tests.DeckValidation.Validates("Fireblast", 2)]
     public async Task Fireblast_SacrificesTwoMountains_ToDealFour()
     {
         var g = new TestGame();
@@ -269,7 +276,9 @@ public sealed class PoolWideningCardsInAGameTests
         g.Bob.LifeTotal.Should().Be(16);
     }
 
-    [Fact, Proves("Foil")]
+    [Fact]
+    [Majik.Core.Api.Tests.DeckValidation.Validates("Foil", 1)]
+    [Majik.Core.Api.Tests.DeckValidation.Validates("Foil", 2)]
     public async Task Foil_DiscardsAnIslandCardAndAnotherCard_ToCounter()
     {
         var g = new TestGame();
@@ -283,7 +292,9 @@ public sealed class PoolWideningCardsInAGameTests
         bears.Zone.Should().Be(ZoneType.Graveyard);
     }
 
-    [Fact, Proves("Snuff Out")]
+    [Fact]
+    [Majik.Core.Api.Tests.DeckValidation.Validates("Snuff Out", 1)]
+    [Majik.Core.Api.Tests.DeckValidation.Validates("Snuff Out", 2)]
     public async Task SnuffOut_PaysFourLife_WithASwamp_ToDestroyANonblackCreature()
     {
         var g = new TestGame();
@@ -331,7 +342,9 @@ public sealed class PoolWideningCardsInAGameTests
 
     // ── Counters and removal ────────────────────────────────────────────
 
-    [Fact, Proves("Miscalculation")]
+    [Fact]
+    [Majik.Core.Api.Tests.DeckValidation.Validates("Miscalculation", 1)]
+    [Majik.Core.Api.Tests.DeckValidation.Validates("Miscalculation", 2)]
     public async Task Miscalculation_CountersUnlessTwoIsPaid_AndCycles()
     {
         var g = new TestGame(alice: new(Deck: ["Forest"]));
@@ -354,6 +367,12 @@ public sealed class PoolWideningCardsInAGameTests
     [Theory]
     [InlineData("Pyroblast")]
     [InlineData("Red Elemental Blast")]
+    [Majik.Core.Api.Tests.DeckValidation.Validates("Pyroblast", 1)]
+    [Majik.Core.Api.Tests.DeckValidation.Validates("Pyroblast", 2)]
+    [Majik.Core.Api.Tests.DeckValidation.Validates("Pyroblast", 3)]
+    [Majik.Core.Api.Tests.DeckValidation.Validates("Red Elemental Blast", 1)]
+    [Majik.Core.Api.Tests.DeckValidation.Validates("Red Elemental Blast", 2)]
+    [Majik.Core.Api.Tests.DeckValidation.Validates("Red Elemental Blast", 3)]
     public async Task ABlast_CountersABlueSpell_OrDestroysABluePermanent(string name)
     {
         var g = new TestGame();
@@ -374,7 +393,9 @@ public sealed class PoolWideningCardsInAGameTests
         pirate.Zone.Should().Be(ZoneType.Graveyard);
     }
 
-    [Fact, Proves("Pyroblast"), Proves("Red Elemental Blast")]
+    [Fact]
+    [Majik.Core.Api.Tests.DeckValidation.Validates("Pyroblast", 3)]
+    [Majik.Core.Api.Tests.DeckValidation.Validates("Red Elemental Blast", 3)]
     public async Task ABlast_LeavesWhatIsNotBlue()
     {
         var g = new TestGame();
@@ -391,7 +412,8 @@ public sealed class PoolWideningCardsInAGameTests
         bears.Zone.Should().Be(ZoneType.Battlefield);
     }
 
-    [Fact, Proves("Swords to Plowshares")]
+    [Fact]
+    [Majik.Core.Api.Tests.DeckValidation.Validates("Swords to Plowshares", 1)]
     public async Task SwordsToPlowshares_ExilesAndItsControllerGainsItsPower()
     {
         var g = new TestGame();
@@ -408,7 +430,8 @@ public sealed class PoolWideningCardsInAGameTests
 
     // ── Spells that read the turn ───────────────────────────────────────
 
-    [Fact, Proves("Brainstorm")]
+    [Fact]
+    [Majik.Core.Api.Tests.DeckValidation.Validates("Brainstorm", 1)]
     public async Task Brainstorm_DrawsThree_AndPutsTheTwoChosenBackInTheChosenOrder()
     {
         var g = new TestGame(alice: new(Deck: ["Forest", "Island", "Swamp", "Plains"]));
@@ -428,6 +451,8 @@ public sealed class PoolWideningCardsInAGameTests
     [Theory]
     [InlineData("Mystical Tutor", "U")]
     [InlineData("Worldly Tutor", "G")]
+    [Majik.Core.Api.Tests.DeckValidation.Validates("Mystical Tutor", 1)]
+    [Majik.Core.Api.Tests.DeckValidation.Validates("Worldly Tutor", 1)]
     public async Task ATutor_ThatFindsNothing_StillShuffles(string tutor, string mana)
     {
         var g = new TestGame(alice: new(Deck: ["Forest", "Island"]));
@@ -446,6 +471,9 @@ public sealed class PoolWideningCardsInAGameTests
     [InlineData("Mystical Tutor", "U", "Lightning Bolt", "Opt", 20)]
     [InlineData("Worldly Tutor", "G", "Grizzly Bears", "Hill Giant", 20)]
     [InlineData("Vampiric Tutor", "B", "Grizzly Bears", "Opt", 18)]
+    [Majik.Core.Api.Tests.DeckValidation.Validates("Mystical Tutor", 1)]
+    [Majik.Core.Api.Tests.DeckValidation.Validates("Worldly Tutor", 1)]
+    [Majik.Core.Api.Tests.DeckValidation.Validates("Vampiric Tutor", 1)]
     public async Task ATutor_PutsTheCardTheControllerPicksOnTop(string tutor, string mana, string first, string second, int life)
     {
         var t = LiveTable.Create(
@@ -469,15 +497,12 @@ public sealed class PoolWideningCardsInAGameTests
         revealed.Should().Equal(tutor == "Vampiric Tutor" ? [] : new[] { wanted });
     }
 
-    [Fact, Proves("Mystical Tutor"), Proves("Worldly Tutor"), Proves("Vampiric Tutor")]
-    public void TheTutors_AreCoveredByTheTheoryAbove() =>
-        typeof(PoolWideningCardsInAGameTests).GetMethod(nameof(ATutor_PutsTheCardTheControllerPicksOnTop))!
-            .GetCustomAttributes<InlineDataAttribute>().Should().HaveCount(3);
-
     /// <summary>Treasure Cruise: "Delve. Draw three cards." Refused while
     /// delve could not be paid (#3858); with one Island the player exiles
     /// seven cards and draws three.</summary>
-    [Fact, Proves("Treasure Cruise")]
+    [Fact]
+    [Majik.Core.Api.Tests.DeckValidation.Validates("Treasure Cruise", 1)]
+    [Majik.Core.Api.Tests.DeckValidation.Validates("Treasure Cruise", 2)]
     public async Task TreasureCruise_Delve_PaysSevenOfItsCostAndDrawsThree()
     {
         var t = LiveTable.Create(
@@ -501,7 +526,8 @@ public sealed class PoolWideningCardsInAGameTests
         t.Alice.Zones.Hand.GetCards().Should().HaveCount(hand - 1 + 3);
     }
 
-    [Fact, Proves("Spellseeker")]
+    [Fact]
+    [Majik.Core.Api.Tests.DeckValidation.Validates("Spellseeker", 1)]
     public async Task Spellseeker_FindsAnInstantOrSorceryOfManaValueTwoOrLess()
     {
         var t = LiveTable.Create(
@@ -527,6 +553,9 @@ public sealed class PoolWideningCardsInAGameTests
     [InlineData("Burning Wish", "1R", "Wrath of God", "Opt")]
     [InlineData("Cunning Wish", "2U", "Opt", "Wrath of God")]
     [InlineData("Living Wish", "1G", "Grizzly Bears", "Opt")]
+    [Majik.Core.Api.Tests.DeckValidation.Validates("Burning Wish", 1)]
+    [Majik.Core.Api.Tests.DeckValidation.Validates("Cunning Wish", 1)]
+    [Majik.Core.Api.Tests.DeckValidation.Validates("Living Wish", 1)]
     public async Task AWish_FetchesAMatchingSideboardCard_AndExilesItself(string wish, string mana, string wanted, string not)
     {
         var g = new TestGame(alice: new(Sideboard: [not, wanted]));
@@ -544,12 +573,8 @@ public sealed class PoolWideningCardsInAGameTests
         card.Zone.Should().Be(ZoneType.Exile);
     }
 
-    [Fact, Proves("Burning Wish"), Proves("Cunning Wish"), Proves("Living Wish")]
-    public void TheWishes_AreCoveredByTheTheoryAbove() =>
-        typeof(PoolWideningCardsInAGameTests).GetMethod(nameof(AWish_FetchesAMatchingSideboardCard_AndExilesItself))!
-            .GetCustomAttributes<InlineDataAttribute>().Should().HaveCount(3);
-
-    [Fact, Proves("Death Wish")]
+    [Fact]
+    [Majik.Core.Api.Tests.DeckValidation.Validates("Death Wish", 1)]
     public async Task DeathWish_FetchesAnyCard_HalvesLifeRoundedUp_AndExilesItself()
     {
         var g = new TestGame(alice: new(Life: 15, Sideboard: ["Forest"]));
@@ -564,7 +589,8 @@ public sealed class PoolWideningCardsInAGameTests
         wish.Zone.Should().Be(ZoneType.Exile);
     }
 
-    [Fact, Proves("Veteran Explorer")]
+    [Fact]
+    [Majik.Core.Api.Tests.DeckValidation.Validates("Veteran Explorer", 1)]
     public async Task VeteranExplorer_Dies_AndEachPlayerMayFetchTwoBasics()
     {
         var t = LiveTable.Create(
@@ -591,7 +617,8 @@ public sealed class PoolWideningCardsInAGameTests
 
     // ── Permanents ──────────────────────────────────────────────────────
 
-    [Fact, Proves("Goblin Sledder")]
+    [Fact]
+    [Majik.Core.Api.Tests.DeckValidation.Validates("Goblin Sledder", 1)]
     public async Task GoblinSledder_SacrificesAGoblinToPumpTheTarget()
     {
         var g = new TestGame();
@@ -607,7 +634,8 @@ public sealed class PoolWideningCardsInAGameTests
         (bears.Power, bears.Toughness).Should().Be((3, 3));
     }
 
-    [Fact, Proves("Karakas")]
+    [Fact]
+    [Majik.Core.Api.Tests.DeckValidation.Validates("Karakas", 2)]
     public async Task Karakas_TapsForWhite_OrReturnsALegendaryCreature()
     {
         var g = new TestGame();
@@ -626,6 +654,7 @@ public sealed class PoolWideningCardsInAGameTests
     }
 
     [Fact]
+    [Majik.Core.Api.Tests.DeckValidation.Validates("Karakas", 1)]
     public async Task Karakas_TapsForWhite()
     {
         var g = new TestGame();
@@ -639,6 +668,8 @@ public sealed class PoolWideningCardsInAGameTests
     [InlineData("Strip Mine", "Forest", true)]
     [InlineData("Wasteland", "Forest", false)]
     [InlineData("Wasteland", "Karakas", true)]
+    [Majik.Core.Api.Tests.DeckValidation.Validates("Strip Mine", 2)]
+    [Majik.Core.Api.Tests.DeckValidation.Validates("Wasteland", 2)]
     public async Task AMine_IsSacrificedToDestroyALand(string mine, string target, bool legal)
     {
         var g = new TestGame();
@@ -651,7 +682,9 @@ public sealed class PoolWideningCardsInAGameTests
         land.Zone.Should().Be(legal ? ZoneType.Graveyard : ZoneType.Battlefield);
     }
 
-    [Fact, Proves("Strip Mine"), Proves("Wasteland")]
+    [Fact]
+    [Majik.Core.Api.Tests.DeckValidation.Validates("Strip Mine", 1)]
+    [Majik.Core.Api.Tests.DeckValidation.Validates("Wasteland", 1)]
     public async Task TheMines_TapForColorless()
     {
         var g = new TestGame();
@@ -666,6 +699,18 @@ public sealed class PoolWideningCardsInAGameTests
     [InlineData("Remote Isle", "U")]
     [InlineData("Slippery Karst", "G")]
     [InlineData("Smoldering Crater", "R")]
+    [Majik.Core.Api.Tests.DeckValidation.Validates("Drifting Meadow", 1)]
+    [Majik.Core.Api.Tests.DeckValidation.Validates("Drifting Meadow", 2)]
+    [Majik.Core.Api.Tests.DeckValidation.Validates("Drifting Meadow", 3)]
+    [Majik.Core.Api.Tests.DeckValidation.Validates("Remote Isle", 1)]
+    [Majik.Core.Api.Tests.DeckValidation.Validates("Remote Isle", 2)]
+    [Majik.Core.Api.Tests.DeckValidation.Validates("Remote Isle", 3)]
+    [Majik.Core.Api.Tests.DeckValidation.Validates("Slippery Karst", 1)]
+    [Majik.Core.Api.Tests.DeckValidation.Validates("Slippery Karst", 2)]
+    [Majik.Core.Api.Tests.DeckValidation.Validates("Slippery Karst", 3)]
+    [Majik.Core.Api.Tests.DeckValidation.Validates("Smoldering Crater", 1)]
+    [Majik.Core.Api.Tests.DeckValidation.Validates("Smoldering Crater", 2)]
+    [Majik.Core.Api.Tests.DeckValidation.Validates("Smoldering Crater", 3)]
     public async Task ACyclingLand_EntersTapped_TapsForItsColor_AndCycles(string name, string color)
     {
         var g = new TestGame(alice: new(Deck: ["Forest"]));
@@ -685,12 +730,8 @@ public sealed class PoolWideningCardsInAGameTests
         g.Alice.Zones.Hand.GetCards().Should().ContainSingle().Which.Name.Should().Be("Forest");
     }
 
-    [Fact, Proves("Drifting Meadow"), Proves("Remote Isle"), Proves("Slippery Karst"), Proves("Smoldering Crater")]
-    public void TheCyclingLands_AreCoveredByTheTheoryAbove() =>
-        typeof(PoolWideningCardsInAGameTests).GetMethod(nameof(ACyclingLand_EntersTapped_TapsForItsColor_AndCycles))!
-            .GetCustomAttributes<InlineDataAttribute>().Should().HaveCount(4);
-
-    [Fact, Proves("Lightning Rift")]
+    [Fact]
+    [Majik.Core.Api.Tests.DeckValidation.Validates("Lightning Rift", 1)]
     public async Task LightningRift_PaysOneOnACycle_ForTwoDamage()
     {
         var g = new TestGame(alice: new(Deck: ["Forest", "Forest"]));
@@ -706,7 +747,10 @@ public sealed class PoolWideningCardsInAGameTests
         g.Alice.ManaPool.Total.Should().Be(0);
     }
 
-    [Fact, Proves("Field of the Dead")]
+    [Fact]
+    [Majik.Core.Api.Tests.DeckValidation.Validates("Field of the Dead", 1)]
+    [Majik.Core.Api.Tests.DeckValidation.Validates("Field of the Dead", 2)]
+    [Majik.Core.Api.Tests.DeckValidation.Validates("Field of the Dead", 3)]
     public async Task FieldOfTheDead_EntersTapped_AndMakesAZombieAtSevenNames()
     {
         var g = new TestGame();
@@ -729,7 +773,8 @@ public sealed class PoolWideningCardsInAGameTests
         int Zombies() => g.Alice.Zones.Battlefield.GetCards().Count(c => c.Name == "Zombie");
     }
 
-    [Fact, Proves("Sneak Attack")]
+    [Fact]
+    [Majik.Core.Api.Tests.DeckValidation.Validates("Sneak Attack", 1)]
     public async Task SneakAttack_PutsAChosenCreatureWithHaste_AndSacrificesItAtEndStep()
     {
         var g = new TestGame();
@@ -753,7 +798,8 @@ public sealed class PoolWideningCardsInAGameTests
             .Which.SacrificedCard.Should().BeSameAs(giant);
     }
 
-    [Fact, Proves("Up the Beanstalk")]
+    [Fact]
+    [Majik.Core.Api.Tests.DeckValidation.Validates("Up the Beanstalk", 1)]
     public async Task UpTheBeanstalk_DrawsAsItEnters_AndForEachManaValueFiveSpell()
     {
         var g = new TestGame(alice: new(Deck: ["Forest", "Island", "Swamp"]));
@@ -777,6 +823,7 @@ public sealed class PoolWideningCardsInAGameTests
     }
 
     [Fact]
+    [Majik.Core.Api.Tests.DeckValidation.Validates("Up the Beanstalk", 1)]
     public async Task UpTheBeanstalk_CountsTheXOfASpell()
     {
         var g = new TestGame(alice: new(Deck: ["Forest", "Island"]));
@@ -790,7 +837,9 @@ public sealed class PoolWideningCardsInAGameTests
         g.Alice.Zones.Library.GetCards().Should().HaveCount(1, "{X}{X} with X = 3 is mana value 6 (CR 202.3e)");
     }
 
-    [Fact, Proves("Bridge from Below")]
+    [Fact]
+    [Majik.Core.Api.Tests.DeckValidation.Validates("Bridge from Below", 1)]
+    [Majik.Core.Api.Tests.DeckValidation.Validates("Bridge from Below", 2)]
     public async Task BridgeFromBelow_MakesZombiesForYourDeaths_AndIsExiledByTheirs()
     {
         var g = new TestGame();
@@ -810,7 +859,9 @@ public sealed class PoolWideningCardsInAGameTests
         bridge.Zone.Should().Be(ZoneType.Exile);
     }
 
-    [Fact, Proves("Eye of Ugin")]
+    [Fact]
+    [Majik.Core.Api.Tests.DeckValidation.Validates("Eye of Ugin", 1)]
+    [Majik.Core.Api.Tests.DeckValidation.Validates("Eye of Ugin", 2)]
     public async Task EyeOfUgin_ReducesColorlessEldrazi_AndSearchesForAColorlessCreature()
     {
         var g = new TestGame(alice: new(Deck: ["Grizzly Bears", "Memnite"]));
@@ -829,6 +880,7 @@ public sealed class PoolWideningCardsInAGameTests
     }
 
     [Fact]
+    [Majik.Core.Api.Tests.DeckValidation.Validates("Bridge from Below", 2)]
     public async Task BridgeFromBelow_ReadsWhoseGraveyard_NotWhoControlledTheCreature()
     {
         var g = new TestGame();
@@ -849,7 +901,9 @@ public sealed class PoolWideningCardsInAGameTests
 
     // ── Elementals ──────────────────────────────────────────────────────
 
-    [Fact, Proves("Fury")]
+    [Fact]
+    [Majik.Core.Api.Tests.DeckValidation.Validates("Fury", 2)]
+    [Majik.Core.Api.Tests.DeckValidation.Validates("Fury", 3)]
     public async Task Fury_DividesFourDamage_AndCanBeEvokedByExilingARedCard()
     {
         var g = new TestGame();
@@ -870,6 +924,19 @@ public sealed class PoolWideningCardsInAGameTests
         bears.Zone.Should().Be(ZoneType.Graveyard);
         elf.Zone.Should().Be(ZoneType.Graveyard);
         fury.Zone.Should().Be(ZoneType.Graveyard, "evoked");
+    }
+
+    [Fact]
+    [Majik.Core.Api.Tests.DeckValidation.Validates("Fury", 1)]
+    public async Task Fury_DealsItsCombatDamageTwice()
+    {
+        var g = new TestGame();
+        var fury = (Creature)g.Place(g.Alice, "Fury");
+        g.Script(g.Alice).QueueAttackers(new CombatPlan([new AttackerDeclaration(fury, g.Bob)]));
+
+        await g.RunTurnAsync(g.Alice, turn: 1);
+
+        g.Bob.LifeTotal.Should().Be(14, "double strike: 3 first-strike damage, then 3 regular damage (CR 702.4b)");
     }
 
 }

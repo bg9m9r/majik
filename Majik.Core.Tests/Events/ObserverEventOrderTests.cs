@@ -9,6 +9,7 @@ using Majik.Core.Services;
 using Majik.Core.Tests.Helpers;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Events;
 
@@ -22,8 +23,9 @@ namespace Majik.Core.Tests.Events;
 [Collection(nameof(StaticRegistryCollection))]
 public class ObserverEventOrderTests : IDisposable
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly EventBus _bus = new();
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Majik.Core.Events.IEventBus _bus => _game.Services.EventBus;
 
     public ObserverEventOrderTests()
     {
@@ -40,18 +42,17 @@ public class ObserverEventOrderTests : IDisposable
     [Fact]
     public void ALandEnteringTappedWithAnEtbTrigger_IsSeenMovedThenTriggered_AndNeverTapped()
     {
-        var replacements = new ReplacementBus();
-        var zones = new ZoneService(_bus, replacements);
-        var stack = new Majik.Core.Stack.Stack(_bus);
-        var triggers = new TriggerManager(stack, _bus);
+        var replacements = _game.Services.Replacements;
+        var zones = _game.Services.Zones;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
         var land = new Land("Falls");
         land.SetOwner(_alice); land.SetController(_alice);
         land.AddAbility(new TriggeredAbility(land, _alice, Triggers.OnEnterBattlefieldSelf(land),
             effects: new IEffect[] { new Effect("surveil 1", () => { }) },
             activeZones: new[] { ZoneType.Battlefield }));
         replacements.Register(new EntersTappedReplacement(land));
-        land.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(land);
+        _game.Place(_alice, land, ZoneType.Hand);
         triggers.BindCard(land);
         var seen = new List<string>();
         ((IEventBus)_bus).SubscribeObserver(e => seen.Add(e.GetType().Name));

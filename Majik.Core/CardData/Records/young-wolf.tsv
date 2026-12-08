@@ -1,0 +1,4 @@
+card	line	proved by	text
+Young Wolf	hash	53b32148f8c382df	
+Young Wolf	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{G} Creature — Wolf 1/1
+Young Wolf	1	GraveyardFunnelInAGameTests.VisceraSeer_SacrificingYoungWolfTwice_ItReturnsOnce_ThenStaysDead, GraveyardFunnelInAGameTests.VisceraSeer_SacrificingYoungWolf_ItReturnsWithAPlusOneCounter	Undying

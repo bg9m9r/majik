@@ -57,7 +57,7 @@ public static class EntersAsCopyBinder
         // strip Legendary. Checked before the generic clause because the generic
         // regex would otherwise classify the pool as AnyBattlefield (copying any
         // permanent) with no land filter / tapped / strip-legendary riders.
-        if (card is Land && LandEntersTappedAsCopyOfLand.IsMatch(text))
+        if (BuiltCard.AsLand(card) is not null && LandEntersTappedAsCopyOfLand.IsMatch(text))
         {
             replacements.Register(new EntersAsCopyReplacement(
                 card,

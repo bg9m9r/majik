@@ -1,0 +1,5 @@
+card	line	proved by	text
+Consider	hash	1ef271a2a44beb45	
+Consider	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{U} Instant
+Consider	1	family:surveil(you;1)	Surveil 1.
+Consider	2	LinesBesideKeywordActionsInAGameTests.ACantrip_DrawsOneCard_AfterItsAction	Draw a card.

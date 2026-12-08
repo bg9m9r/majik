@@ -50,7 +50,7 @@ public sealed class EscapeCardsInAGameTests
     {
         var data = new TheoryData<string>();
         foreach (var c in EscapeCards())
-            if (CardImplementation.IsPlayable(c.Name, out _) && !NotEscaped.Contains(c.Name)) data.Add(c.Name);
+            if (CardImplementation.IsImplementedInFull(c.Name, out _) && !NotEscaped.Contains(c.Name)) data.Add(c.Name);
         return data;
     }
 

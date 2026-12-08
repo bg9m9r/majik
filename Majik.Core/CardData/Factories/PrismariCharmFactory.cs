@@ -188,7 +188,7 @@ public static class PrismariCharmFactory
             // back to all-to-graveyard when no agent is registered, same as
             // LibrarySpellFactory.SurveilSelfSpell).
             var peeked = SurveilAction.Peek(caster, SurveilCount);
-            if (peeked.Count > 0)
+            if (!SurveilAction.NothingToSee(caster, SurveilCount, peeked))
             {
                 SurveilAction.SurveilDecision decision;
                 var agent = ctx.AgentFor(caster);

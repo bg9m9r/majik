@@ -13,7 +13,7 @@ namespace Majik.Core.Rules.Sba;
 /// <see cref="SetCards"/>) so each check observes the post-mutation world.
 ///
 /// The materialized <see cref="Cards"/> list and the
-/// <see cref="Permanents"/> / <see cref="Creatures"/> projections are
+/// <see cref="Permanents"/> projection is
 /// computed ONCE per pass and shared across every check, replacing the
 /// old per-check <c>OfType&lt;…&gt;().ToList()</c> re-materializations
 /// (O(permanents) per check → O(permanents) per pass). Re-materialization
@@ -24,14 +24,13 @@ public sealed class SbaContext
 {
     private IReadOnlyList<ICard> _cards;
     private IReadOnlyList<Permanent>? _permanents;
-    private IReadOnlyList<Creature>? _creatures;
 
     public IReadOnlyList<Player> Players { get; }
 
     /// <summary>
     /// All cards in scope for this pass. Reassigning (via
     /// <see cref="SetCards"/>) invalidates the cached
-    /// <see cref="Permanents"/> / <see cref="Creatures"/> projections.
+    /// <see cref="Permanents"/> projection.
     /// </summary>
     public IReadOnlyList<ICard> Cards => _cards;
 
@@ -40,12 +39,6 @@ public sealed class SbaContext
     /// once per pass and shared by every check that needs it.
     /// </summary>
     public IReadOnlyList<Permanent> Permanents => _permanents ??= BuildPermanents();
-
-    /// <summary>
-    /// The <see cref="Creature"/> subset of <see cref="Cards"/>, materialized
-    /// once per pass and shared by every check that needs it.
-    /// </summary>
-    public IReadOnlyList<Creature> Creatures => _creatures ??= BuildCreatures();
 
     public IEventBus? EventBus { get; }
     public ZoneService? ZoneService { get; }
@@ -76,7 +69,6 @@ public sealed class SbaContext
     {
         _cards = cards;
         _permanents = null;
-        _creatures = null;
     }
 
     private List<Permanent> BuildPermanents()
@@ -85,16 +77,6 @@ public sealed class SbaContext
         foreach (var card in _cards)
         {
             if (card is Permanent p) result.Add(p);
-        }
-        return result;
-    }
-
-    private List<Creature> BuildCreatures()
-    {
-        var result = new List<Creature>();
-        foreach (var card in _cards)
-        {
-            if (card is Creature c) result.Add(c);
         }
         return result;
     }

@@ -128,6 +128,8 @@ public class UnsupportedSpellsTests
         ["Decree of Pain"] = 4795,
         ["Desperate Ritual"] = 4407,
         ["Dig Through Time"] = 4795,
+        ["Distress"] = 4916,
+        ["Divest"] = 4916,
         ["Engulf the Shore"] = 4405,
         ["Exhume"] = 4795,
         ["Galvanic Relay"] = 4408,

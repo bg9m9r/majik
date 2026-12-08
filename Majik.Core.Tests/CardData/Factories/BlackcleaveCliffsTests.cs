@@ -9,6 +9,7 @@ using Majik.Core.Players;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -33,8 +34,10 @@ namespace Majik.Core.Tests.CardData.Factories;
 [Trait("Color", "C")]
 public class BlackcleaveCliffsTests
 {
-    private static Land MakeWithBus(Player owner, ReplacementBus bus) =>
-        BlackcleaveCliffsFactory.Create(owner, bus);
+    private readonly TestGame _game = new();
+
+    private Land MakeWithBus(Player owner, ReplacementBus bus) =>
+        (Land)_game.Game.CreateCard(owner, "Blackcleave Cliffs");
 
     // -----------------------------------------------------------------------
     // Identity
@@ -43,9 +46,9 @@ public class BlackcleaveCliffsTests
     [Fact]
     public void BlackcleaveCliffs_IsLand_WithCorrectName()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
 
-        var land = BlackcleaveCliffsFactory.Create(alice);
+        var land = (Land)_game.Place(alice, "Blackcleave Cliffs");
 
         land.Should().BeOfType<Land>();
         land.HasType(CardType.Land).Should().BeTrue();
@@ -57,9 +60,9 @@ public class BlackcleaveCliffsTests
     [Fact]
     public void BlackcleaveCliffs_IsNotBasic_NotLegendary()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
 
-        var land = BlackcleaveCliffsFactory.Create(alice);
+        var land = (Land)_game.Game.CreateCard(alice, "Blackcleave Cliffs");
 
         land.HasSupertype(CardSupertype.Basic).Should().BeFalse(
             "fast lands are nonbasic");
@@ -72,9 +75,9 @@ public class BlackcleaveCliffsTests
     [Fact]
     public void BlackcleaveCliffs_HasTwoColouredManaAbilities_B_and_R()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
 
-        var land = BlackcleaveCliffsFactory.Create(alice);
+        var land = (Land)_game.Game.CreateCard(alice, "Blackcleave Cliffs");
 
         var manaAbilities = land.Abilities.OfType<ManaAbility>().ToList();
         manaAbilities.Should().HaveCount(2, "one ManaAbility per produced colour ({B} and {R})");
@@ -88,9 +91,9 @@ public class BlackcleaveCliffsTests
     [Fact]
     public void BlackcleaveCliffs_HasNoActivatedOrTriggeredAbilities()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
 
-        var land = BlackcleaveCliffsFactory.Create(alice);
+        var land = (Land)_game.Game.CreateCard(alice, "Blackcleave Cliffs");
 
         land.Abilities.OfType<ActivatedAbility>().Should().BeEmpty(
             "fast lands have no non-mana activated abilities");
@@ -105,8 +108,8 @@ public class BlackcleaveCliffsTests
     [Fact]
     public void BlackcleaveCliffs_EntersUntapped_WhenControllerHasZeroOtherLands()
     {
-        var bus = new ReplacementBus();
-        var alice = new Player("Alice", 20);
+        var bus = _game.Services.Replacements;
+        var alice = _game.Alice;
         var land = MakeWithBus(alice, bus);
 
         var after = bus.Apply(new ZoneMoveIntent(
@@ -121,13 +124,12 @@ public class BlackcleaveCliffsTests
     [Fact]
     public void BlackcleaveCliffs_EntersUntapped_WhenControllerHasTwoOtherLands()
     {
-        var bus = new ReplacementBus();
-        var alice = new Player("Alice", 20);
+        var bus = _game.Services.Replacements;
+        var alice = _game.Alice;
         for (var i = 0; i < 2; i++)
         {
-            var p = (Land)NamedCardFactory.Create("Plains", alice);
-            alice.Zones.Battlefield.AddCard(p);
-            p.SetZone(ZoneType.Battlefield);
+            var p = (Land)_game.Game.CreateCard(alice, "Plains");
+            _game.Place(alice, p);
         }
 
         var land = MakeWithBus(alice, bus);
@@ -144,13 +146,12 @@ public class BlackcleaveCliffsTests
     [Fact]
     public void BlackcleaveCliffs_EntersTapped_WhenControllerHasThreeOtherLands()
     {
-        var bus = new ReplacementBus();
-        var alice = new Player("Alice", 20);
+        var bus = _game.Services.Replacements;
+        var alice = _game.Alice;
         for (var i = 0; i < 3; i++)
         {
-            var p = (Land)NamedCardFactory.Create("Plains", alice);
-            alice.Zones.Battlefield.AddCard(p);
-            p.SetZone(ZoneType.Battlefield);
+            var p = (Land)_game.Game.CreateCard(alice, "Plains");
+            _game.Place(alice, p);
         }
 
         var land = MakeWithBus(alice, bus);
@@ -170,18 +171,16 @@ public class BlackcleaveCliffsTests
         // "two or FEWER OTHER lands" — the fast land must not count itself.
         // Seed exactly 2 other lands, then place the fast land on the
         // battlefield too; the count must stay 2 (≤ 2 ⇒ untapped).
-        var bus = new ReplacementBus();
-        var alice = new Player("Alice", 20);
+        var bus = _game.Services.Replacements;
+        var alice = _game.Alice;
         for (var i = 0; i < 2; i++)
         {
-            var p = (Land)NamedCardFactory.Create("Plains", alice);
-            alice.Zones.Battlefield.AddCard(p);
-            p.SetZone(ZoneType.Battlefield);
+            var p = (Land)_game.Game.CreateCard(alice, "Plains");
+            _game.Place(alice, p);
         }
 
         var land = MakeWithBus(alice, bus);
-        alice.Zones.Battlefield.AddCard(land);
-        land.SetZone(ZoneType.Battlefield);
+        _game.Place(alice, land);
 
         var after = bus.Apply(new ZoneMoveIntent(
             Card: land, FromZone: ZoneType.Hand,
@@ -196,14 +195,13 @@ public class BlackcleaveCliffsTests
     public void BlackcleaveCliffs_EntersUntapped_WhenOnlyOpponentHasManyLands()
     {
         // "you control" — opponent's lands are irrelevant to the predicate.
-        var bus = new ReplacementBus();
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
+        var bus = _game.Services.Replacements;
+        var alice = _game.Alice;
+        var bob = _game.Bob;
         for (var i = 0; i < 5; i++)
         {
-            var p = (Land)NamedCardFactory.Create("Plains", bob);
-            bob.Zones.Battlefield.AddCard(p);
-            p.SetZone(ZoneType.Battlefield);
+            var p = (Land)_game.Game.CreateCard(bob, "Plains");
+            _game.Place(bob, p);
         }
 
         var land = MakeWithBus(alice, bus);

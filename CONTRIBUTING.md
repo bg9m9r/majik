@@ -70,16 +70,17 @@ Many guards keep a checked-in table (one row per file, card or printed line) or 
 | `Majik.Core.Tests/Zones/zone-funnel-sites.tsv` | `MAJIK_UPDATE_ZONE_FUNNEL_SITES=1`, filter `ZoneFunnelScanTests` |
 | `Majik.Core.Tests/Effects/damage-funnel-sites.tsv` | `MAJIK_UPDATE_DAMAGE_FUNNEL_SITES=1`, filter `DamageFunnelScanTests` |
 | `Majik.Core.Tests/CardData/CostModifierInventory.tsv` | `MAJIK_UPDATE_COST_INVENTORY=1`, filter `CostModifierInventoryTests` |
-| `Majik.Core.Tests/CardData/uncalled-overload-*` | `MAJIK_UPDATE_UNCALLED_OVERLOADS=1`, filter `UncalledOverloadGuardTests` |
+| `Majik.Core/CardData/uncalled-overload-losses.tsv`, `Majik.Core.Tests/CardData/uncalled-overload-factories.txt` | `MAJIK_UPDATE_UNCALLED_OVERLOADS=1`, filter `UncalledOverloadGuardTests`; then rebuild (`Majik.Core` embeds `uncalled-overload-losses.tsv`: its cards are refused) |
 | `Majik.Core.Tests/CardData/SpellTemplates/sweep-refusals.tsv` | `MAJIK_UPDATE_SWEEP_REFUSALS=1`, filter `TemplateRefusalGuardTests` |
 | `Majik.Core.Tests/Multiplayer/three-seat-proofs.tsv` | `MAJIK_UPDATE_THREE_SEAT_TABLE=1`, filter `ThreeSeatTableTests` |
 | `Majik.Core.Api.Tests/DeckCoverage/*.tsv` | `MAJIK_UPDATE_DECK_COVERAGE=1`, filter `Category=DeckCoverage` |
 | `Majik.Core.Api.Tests/DeckValidation/*-validation.tsv` | `MAJIK_UPDATE_DECK_VALIDATION=1`, filter `DeckValidationTableTests` |
+| `Majik.Core/CardData/Records/*.tsv` (one file per card) | `MAJIK_UPDATE_CARD_RECORDS=1`, filter `CardRecordGuardTests`, then build again |
 | `Majik.Core.Api.Tests/DeckCardBehaviour/*-inventory.tsv` | `MAJIK_UPDATE_ENTERS_INVENTORY=1`, `MAJIK_UPDATE_TRIGGERED_MAY_INVENTORY=1`, `MAJIK_UPDATE_SWEEPER_INVENTORY=1` or `MAJIK_UPDATE_HAND_CHOICE_INVENTORY=1`, filter the inventory's test class |
 
 Each is one line, for example `MAJIK_UPDATE_ZONE_FUNNEL_SITES=1 tools/test-slot.sh -- dotnet test Majik.Core.Tests --filter "FullyQualifiedName~ZoneFunnelScanTests"`. The lists kept by hand (`BannedApiFunnels.tsv`, `source-zone-checks.tsv`, `NotCastableSpells.txt`) have no command: their guard names the row to change. The per-deck summary of the built-in decks is not checked in: `BuiltInDeckCoverageTests` writes it to its output and to the CI job summary.
 
-A new guard with a count follows the same rules: no checked-in total, one row per key in a sorted table, a regenerate switch, and a line in `.gitattributes` and in `scripts/merge-rows.py`.
+A new guard with a count follows the same rules: no checked-in total, one row per key in a sorted table, a regenerate switch, a line in `.gitattributes` and in `scripts/merge-rows.py`, and its generator in `tools/pr-refresh.sh` (`tools/pr-refresh.tests.sh` fails otherwise).
 
 ## PR conventions
 

@@ -89,6 +89,10 @@ public sealed class RevealCardFromHandReplacement : IReplacementEffect<ZoneMoveI
         return intent;
     }
 
+    /// <summary>#4710 — not asked: no card was revealed for this entry.</summary>
+    public ZoneMoveIntent? IfNotAsked(ZoneMoveIntent intent, IReadOnlyList<object> history) =>
+        Replace(intent, history);
+
     /// <summary>
     /// Async path — genuinely <c>await</c>s the controller's agent so a human's
     /// reveal choice never blocks a thread-pool thread. Only prompts when the
@@ -111,7 +115,7 @@ public sealed class RevealCardFromHandReplacement : IReplacementEffect<ZoneMoveI
         // reveal is from the controller's hand; exclude this card, which is
         // mid-ETB and not in hand, defensively by reference equality).
         var matching = controller.Zones.Hand.GetCards()
-            .Where(c => !ReferenceEquals(c, _card) && _subtypes.Any(c.HasSubtype))
+            .Where(c => !ReferenceEquals(c, _card) && _subtypes.Any(x => CurrentTypes.HasSubtype(c, x)))
             .ToList();
         if (matching.Count == 0) return intent;
 

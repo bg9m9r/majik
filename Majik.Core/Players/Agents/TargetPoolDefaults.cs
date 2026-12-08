@@ -79,6 +79,21 @@ public static class TargetPoolDefaults
             .ToList();
     }
 
+    /// <summary>#4145 — as <see cref="SacrificedByCosts(Majik.Core.Abilities.IActivatedAbility)"/>,
+    /// with the creature <paramref name="self"/> would choose for a "sacrifice
+    /// a creature" cost (<see cref="CreatureSacrificeActivationPolicy.Fodder"/>):
+    /// Yawgmoth's counter aimed at the creature its cost then sacrifices
+    /// would leave the ability with no legal target, and it would not resolve
+    /// (CR 608.2b).</summary>
+    public static IReadOnlyList<Permanent> SacrificedByCosts(Majik.Core.Abilities.IActivatedAbility ability, Player self)
+    {
+        ArgumentNullException.ThrowIfNull(self);
+        var sacrificed = SacrificedByCosts(ability);
+        return CreatureSacrificeActivationPolicy.Fodder(ability, self) is { } fodder
+            ? sacrificed.Append(fodder).ToList()
+            : sacrificed;
+    }
+
     /// <summary>#3699 — false when a required target of
     /// <paramref name="ability"/> could only be a permanent its own costs
     /// sacrifice. Targets are chosen before costs are paid (CR 602.2b, 601.2c,
@@ -101,7 +116,8 @@ public static class TargetPoolDefaults
 
     /// <summary>#3699 — <paramref name="request"/> without the permanents
     /// <paramref name="sacrificed"/> by the costs of the ability being
-    /// activated, when enough other candidates remain; otherwise unchanged.</summary>
+    /// activated, when enough other candidates remain for the targets it
+    /// requires; otherwise unchanged.</summary>
     public static TargetRequest WithoutSacrificed(TargetRequest request, IReadOnlyCollection<Permanent> sacrificed)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -112,7 +128,10 @@ public static class TargetPoolDefaults
         var kept = request.LegalCandidates
             .Where(c => c is not Permanent p || !sacrificed.Contains(p) || p.Controller?.Zones.Battlefield.ContainsCard(p) != true)
             .ToList();
-        if (kept.Count == request.LegalCandidates.Count || kept.Count < Math.Max(1, request.MinTargets)) return request;
+        // An optional target ("up to one") is better left unchosen than aimed at
+        // what the cost removes: with its only target gone the ability does not
+        // resolve at all (CR 608.2b).
+        if (kept.Count == request.LegalCandidates.Count || kept.Count < request.MinTargets) return request;
         return request.WithCandidates(kept);
     }
 

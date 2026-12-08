@@ -1,0 +1,6 @@
+card	line	proved by	text
+Blinkmoth Nexus	hash	d55c6505b4eeb14c	
+Blinkmoth Nexus	0	-	(no mana cost) Land
+Blinkmoth Nexus	1	-	{T}: Add {C}.
+Blinkmoth Nexus	2	-	{1}: This land becomes a 1/1 Blinkmoth artifact creature with flying until end of turn. It's still a land.
+Blinkmoth Nexus	3	-	{1}, {T}: Target Blinkmoth creature gets +1/+1 until end of turn.

@@ -5,15 +5,17 @@ using Majik.Core.Players;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 public class FlashbackAlternativeCostTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     [Fact]
     public void CanCastFor_CardInGraveyard_OwnedBySelf_Yes()
     {
-        var c = new Instant("Firebolt", "R") { Owner = _alice, Zone = ZoneType.Graveyard };
+        var c = _game.Place(_alice, new Instant("Firebolt", "R") { Owner = _alice }, ZoneType.Graveyard);
         var fb = new FlashbackAlternativeCost(ManaCost.Parse("4R"));
 
         fb.CanCastFor(c, _alice).Should().BeTrue();
@@ -22,7 +24,7 @@ public class FlashbackAlternativeCostTests
     [Fact]
     public void CanCastFor_NotInGraveyard_No()
     {
-        var c = new Instant("Firebolt", "R") { Owner = _alice, Zone = ZoneType.Hand };
+        var c = _game.Place(_alice, new Instant("Firebolt", "R") { Owner = _alice }, ZoneType.Hand);
         var fb = new FlashbackAlternativeCost(ManaCost.Parse("4R"));
 
         fb.CanCastFor(c, _alice).Should().BeFalse();
@@ -31,8 +33,8 @@ public class FlashbackAlternativeCostTests
     [Fact]
     public void OnResolved_ExilesCardFromGraveyard()
     {
-        var c = new Instant("Firebolt", "R") { Owner = _alice, Zone = ZoneType.Graveyard };
-        _alice.Zones.Graveyard.AddCard(c);
+        var c = new Instant("Firebolt", "R") { Owner = _alice };
+        _game.Place(_alice, c, ZoneType.Graveyard);
         var fb = new FlashbackAlternativeCost(ManaCost.Parse("4R"));
 
         fb.OnResolved(c, _alice);

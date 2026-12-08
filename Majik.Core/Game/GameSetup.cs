@@ -126,6 +126,18 @@ public sealed record GameOptions
     internal IReadOnlySet<string> LandsBuiltFromText { get; init; } =
         new HashSet<string>(LandsBuiltByDefinition.BuiltFromTextOnThisFlow, StringComparer.Ordinal);
 
+    /// <summary>
+    /// #4884 — false in every game a player plays: a card is refused until
+    /// its done record proves every printed line
+    /// (<see cref="CardRecords"/>). True only in a game built to develop and
+    /// prove cards, where such a card may be cast so that its lines can be
+    /// proved: the test projects make it their default
+    /// (<see cref="CardRecords.ProvingGamesByDefault"/>), read here once as
+    /// the game's options are made. Internal: a client, a server or a bot
+    /// host cannot set it, so no game a player plays has it true.
+    /// </summary>
+    internal bool UnprovedCardsArePlayable { get; init; } = CardRecords.ProvingGamesByDefault;
+
     /// <summary>Watchers attached to the game as it is built.</summary>
     public IReadOnlyList<IGameObserver> Observers { get; init; } = Array.Empty<IGameObserver>();
 }

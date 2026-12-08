@@ -1,0 +1,5 @@
+card	line	proved by	text
+Bloodtithe Harvester	hash	8992b89900831990	
+Bloodtithe Harvester	0	-	{B}{R} Creature — Vampire 3/2
+Bloodtithe Harvester	1	-	When this creature enters, create a Blood token.
+Bloodtithe Harvester	2	-	{T}, Sacrifice this creature: Target creature gets -X/-X until end of turn, where X is twice the number of Blood tokens you control. Activate only as a sorcery.

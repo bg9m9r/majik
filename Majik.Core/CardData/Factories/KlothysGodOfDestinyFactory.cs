@@ -213,7 +213,8 @@ public static class KlothysGodOfDestinyFactory
                 // CR 701.20 — exile the targeted card.
                 Fx.MoveToExile(target);
 
-                var controller = card.Controller ?? owner;
+                // "You" is the resolving ability's controller (CR 603.3a, #4225).
+                var controller = ctx.You(card);
 
                 if (wasLand)
                 {

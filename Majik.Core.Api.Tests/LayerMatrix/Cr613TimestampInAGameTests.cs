@@ -91,8 +91,12 @@ public sealed class Cr613TimestampInAGameTests
     /// (the older object) becomes a copy of Blood Moon after Dryad of the Ilysian
     /// Grove entered, so Blood Moon's effect is the later one: Mutavault is only a
     /// Mountain, though the Woodland itself is older than the Dryad.</summary>
+    // Refused while a game builds Dryad of the Ilysian Grove with less than its factory gives (#4786, #4887); runs as written once it is built in full.
     [Fact]
-    public async Task Rule613_7a_AnAbilityGainedFromACopyEffect_HasTheCopyEffectsTimestamp()
+    public Task Rule613_7a_AnAbilityGainedFromACopyEffect_HasTheCopyEffectsTimestamp() =>
+        Majik.TestSupport.RefusedCard.WhileRefusedAsync("Dryad of the Ilysian Grove", Rule613_7a_AnAbilityGainedFromACopyEffect_HasTheCopyEffectsTimestamp_WhenCast);
+
+    private async Task Rule613_7a_AnAbilityGainedFromACopyEffect_HasTheCopyEffectsTimestamp_WhenCast()
     {
         var t = LiveTable.Create(
             new Seat(Hand: ["Dryad of the Ilysian Grove"],
@@ -233,8 +237,12 @@ public sealed class Cr613TimestampInAGameTests
     /// nonbasic lands and neither depends on the other, so the later one wins. The
     /// hand lists Blood Moon first, so the order the cards were built in says the
     /// opposite of the order they entered in.</summary>
+    // Refused while a game builds Harbinger of the Seas with less than its factory gives (#4788, #4887); runs as written once it is built in full.
     [Fact]
-    public async Task Rule613_7d_BloodMoonEnteringAfterHarbinger_MakesNonbasicLandsMountains()
+    public Task Rule613_7d_BloodMoonEnteringAfterHarbinger_MakesNonbasicLandsMountains() =>
+        Majik.TestSupport.RefusedCard.WhileRefusedAsync("Harbinger of the Seas", Rule613_7d_BloodMoonEnteringAfterHarbinger_MakesNonbasicLandsMountains_WhenCast);
+
+    private async Task Rule613_7d_BloodMoonEnteringAfterHarbinger_MakesNonbasicLandsMountains_WhenCast()
     {
         var t = LandSetters(["Blood Moon", "Harbinger of the Seas"]);
         var vault = t.In(t.Alice, ZoneType.Battlefield, "Mutavault");
@@ -250,8 +258,12 @@ public sealed class Cr613TimestampInAGameTests
         both!.Subtypes.Should().BeEquivalentTo(["Mountain"], "Blood Moon entered later (CR 613.7d)");
     }
 
+    // Refused while a game builds Harbinger of the Seas with less than its factory gives (#4788, #4887); runs as written once it is built in full.
     [Fact]
-    public async Task Rule613_7d_HarbingerEnteringAfterBloodMoon_MakesNonbasicLandsIslands()
+    public Task Rule613_7d_HarbingerEnteringAfterBloodMoon_MakesNonbasicLandsIslands() =>
+        Majik.TestSupport.RefusedCard.WhileRefusedAsync("Harbinger of the Seas", Rule613_7d_HarbingerEnteringAfterBloodMoon_MakesNonbasicLandsIslands_WhenCast);
+
+    private async Task Rule613_7d_HarbingerEnteringAfterBloodMoon_MakesNonbasicLandsIslands_WhenCast()
     {
         var t = LandSetters(["Harbinger of the Seas", "Blood Moon"]);
         var vault = t.In(t.Alice, ZoneType.Battlefield, "Mutavault");
@@ -269,8 +281,12 @@ public sealed class Cr613TimestampInAGameTests
 
     /// <summary>Ephemerate returns Harbinger as a new object (CR 400.7), which is
     /// stamped as it enters again: it is now later than Blood Moon.</summary>
+    // Refused while a game builds Harbinger of the Seas with less than its factory gives (#4788, #4887); runs as written once it is built in full.
     [Fact]
-    public async Task Rule613_7d_AFlickeredHarbinger_GetsANewTimestamp()
+    public Task Rule613_7d_AFlickeredHarbinger_GetsANewTimestamp() =>
+        Majik.TestSupport.RefusedCard.WhileRefusedAsync("Harbinger of the Seas", Rule613_7d_AFlickeredHarbinger_GetsANewTimestamp_WhenCast);
+
+    private async Task Rule613_7d_AFlickeredHarbinger_GetsANewTimestamp_WhenCast()
     {
         var t = LandSetters(["Harbinger of the Seas", "Blood Moon", "Ephemerate"]);
         var vault = t.In(t.Alice, ZoneType.Battlefield, "Mutavault");
@@ -481,7 +497,7 @@ public sealed class Cr613TimestampInAGameTests
         var found = new Majik.Core.CardData.EmbeddedCardRepository().Search(null, implementedOnly: false, limit: int.MaxValue)
             .Where(c => c.TypeLine.Split([' ', '—'], StringSplitOptions.RemoveEmptyEntries).Intersect(types).Any()
                 || (c.OracleText ?? "").Contains("sticker", StringComparison.OrdinalIgnoreCase))
-            .Where(c => c.JoinedPool is null || Majik.Core.CardData.CardImplementation.IsPlayable(c.Name, out _))
+            .Where(c => c.JoinedPool is null || Majik.Core.CardData.CardImplementation.IsImplementedInFull(c.Name, out _))
             .Select(c => c.Name)
             .ToList();
 

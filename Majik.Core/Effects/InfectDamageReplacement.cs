@@ -140,11 +140,8 @@ public sealed class InfectDamageReplacement : IReplacementEffect<DamageIntent>
         if (permanent.Zone != ZoneType.Battlefield) return false;
 
         // Layer system source-of-truth (CR 613) for granted keywords.
-        if (permanent is Creature creature && creature.ActiveEffects != null)
-        {
-            var chars = creature.ActiveEffects.Compute(creature);
-            if (chars.Keywords.Contains(InfectKeyword)) return true;
-        }
+        if (permanent.ActiveEffects is { } layers
+            && layers.Compute(permanent).Keywords.Contains(InfectKeyword)) return true;
 
         // Fallback / additive — printed KeywordAbility markers.
         foreach (var ability in permanent.Abilities)

@@ -38,6 +38,13 @@ public static partial class TargetCandidateService
 
         var cat = Classify(description);
         if (cat == TargetCategory.None) return Array.Empty<object>();
+        // #4908 — a list of permanents: what any one alternative offers. Each
+        // alternative applies its own words, controller and riders.
+        if (cat == TargetCategory.PermanentTypes)
+            return PermanentAlternatives(description)!
+                .SelectMany(a => GatherCandidates(a, ctx, caster, announcedX))
+                .Distinct(ReferenceEqualityComparer.Instance)
+                .ToList();
 
         IEnumerable<Permanent> AllPermanents() =>
             ctx.AllPlayers
@@ -66,16 +73,18 @@ public static partial class TargetCandidateService
             TargetCategory.CreatureOrPlaneswalker => Creatures().Cast<object>().Concat(Walkers()),
             TargetCategory.PlayerOrPlaneswalker => Walkers().Cast<object>().Concat(Players()),
             TargetCategory.Permanent => AllPermanents(),
-            TargetCategory.NonlandPermanent => AllPermanents().Where(p => !p.HasType(CardType.Land)),
-            TargetCategory.Artifact => AllPermanents().Where(p => p.HasType(CardType.Artifact)),
-            TargetCategory.Enchantment => AllPermanents().Where(p => p.HasType(CardType.Enchantment)),
-            TargetCategory.Land => AllPermanents().Where(p => p.HasType(CardType.Land)),
+            // CR 613.1d — by the types the permanent has now (#4908): a
+            // creature that became an artifact is a "target artifact".
+            TargetCategory.NonlandPermanent => AllPermanents().Where(p => !HasCardType(p, CardType.Land)),
+            TargetCategory.Artifact => AllPermanents().Where(p => HasCardType(p, CardType.Artifact)),
+            TargetCategory.Enchantment => AllPermanents().Where(p => HasCardType(p, CardType.Enchantment)),
+            TargetCategory.Land => AllPermanents().Where(p => HasCardType(p, CardType.Land)),
             TargetCategory.ArtifactOrEnchantment => AllPermanents()
-                .Where(p => p.HasType(CardType.Artifact) || p.HasType(CardType.Enchantment)),
+                .Where(p => HasCardType(p, CardType.Artifact) || HasCardType(p, CardType.Enchantment)),
             TargetCategory.Spell => SpellTypes(description) is { } types
-                ? Spells().Where(s => types.Any(t => s.Card is Card sc && sc.HasType(t)))
+                ? Spells().Where(s => types.Any(t => s.Card is Card sc && CurrentTypes.HasType(sc, t)))
                 : NonSpellType(description) is { } not
-                    ? Spells().Where(s => !(s.Card is Card nc && nc.HasType(not)))
+                    ? Spells().Where(s => !(s.Card is Card nc && CurrentTypes.HasType(nc, not)))
                     : Spells(),
             TargetCategory.SpellOrPermanent => Spells().Cast<object>()
                 .Concat(GatherCandidates(PermanentHalfOfSpellOrPermanent(description), ctx, caster, announcedX)),
@@ -83,7 +92,6 @@ public static partial class TargetCandidateService
             TargetCategory.CreatureSpell => Spells().Where(SpellIsCreature),
             TargetCategory.StackObject => ctx.Stack.TargetableEntries().Where(o => IsStackKind(o, description)),
             TargetCategory.GraveyardCard => GraveyardCards(description, ctx, caster),
-            TargetCategory.PermanentTypes => AllPermanents().Where(p => HasAnyPermanentType(p, PermanentTypes(description)!)),
             _ => Array.Empty<object>(),
         };
 
@@ -226,7 +234,7 @@ public static partial class TargetCandidateService
     }
 
     private static bool SpellIsCreature(Majik.Core.Spells.ISpell s) =>
-        s.Card?.HasType(CardType.Creature) == true;
+        s.Card is { } card && CurrentTypes.HasType(card, CardType.Creature);
 
     // CR 115.5 / 702 — reuse the engine's keyword-gated legality check. A
     // permissive spec accepting every type/player lets TargetLegality.IsLegal

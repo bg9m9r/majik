@@ -137,7 +137,7 @@ public static class KeywordBinder
             // of Nightmares is a planeswalker).
             if (card is Permanent ninja) BindNinjutsu(ninja, controller, kw);
 
-            if (card is not Creature creature) continue;
+            if (BuiltCard.AsCreature(card) is not { } creature) continue;
             RemoveDeadKeywordTriggers(card, kw.Name, effects);
             if (HasKeywordTrigger(card, kw.Name)) continue;
 

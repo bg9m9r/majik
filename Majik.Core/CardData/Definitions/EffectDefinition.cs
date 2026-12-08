@@ -1109,7 +1109,7 @@ public sealed class LoseLifeEachOpponentEffectDef : EffectDefinition
 /// verb instead resolves its victims live off the resolution context — every
 /// player OTHER than the effect's controller (CR 109.5) — and routes
 /// <see cref="Amount"/> damage to each through the shared
-/// <see cref="Majik.Core.Primitives.Fx.DealDamageAny(object,int,Majik.Core.Cards.Creature?)"/>
+/// <see cref="Majik.Core.Primitives.Fx.DealDamageAny(object,int,Majik.Core.Cards.Permanent?)"/>
 /// primitive (source-aware so infect / wither off the source carry, CR
 /// 702.90). No <see cref="TargetRequest"/> — a group effect (CR 608.2),
 /// enumerated off <c>ctx.Game</c> like

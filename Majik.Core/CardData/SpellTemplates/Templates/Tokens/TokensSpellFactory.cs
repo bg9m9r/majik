@@ -34,7 +34,7 @@ internal static class TokensSpellFactory
         EffectFactory: _ => new IEffect[] { new Effect($"create {count} Clue", () =>
         {
             for (var i = 0; i < count; i++)
-                TokenFactory.CreateClue(caster);
+                Majik.Core.Primitives.Fx.Investigate(caster);
         }) });
 
     // CR 701.30 — "To investigate" means to create a Clue token.
@@ -44,7 +44,7 @@ internal static class TokensSpellFactory
         EffectFactory: _ => new IEffect[] { new Effect($"investigate {count}", () =>
         {
             for (var i = 0; i < count; i++)
-                TokenFactory.CreateClue(caster);
+                Majik.Core.Primitives.Fx.Investigate(caster);
         }) });
 
     internal static SpellDefinition CreateTokensSpell(

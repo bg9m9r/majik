@@ -99,7 +99,8 @@ public class MissingCastWaysAreRefusedTests
         card.Zone.Should().Be(ZoneType.Hand);
         CardImplementation.IsPlayable(card, out var reason).Should().BeFalse();
         reason.Should().Contain(name).And.Contain(way).And.Contain($"#{item}");
-        CardPlayability.Of(card).Should().Be(new CardPlayability.Verdict(false, reason), "the snapshot a client shows gives the same reason");
+        CardPlayability.Of(card).Should().Be(new CardPlayability.Verdict(false, reason, $"{way} is not supported yet."),
+            "the snapshot a client shows gives the same reason, and says what is missing in plain words (majik.client#52)");
 
         (await game.CastAsync(alice, bolt, game.Bob)).Should().BeTrue("the control spell is cast from the same pool");
         cast.Should().ContainSingle().Which.Spell.Card.Should().BeSameAs(bolt);
@@ -160,7 +161,7 @@ public class MissingCastWaysAreRefusedTests
         unpayable.Zone.Should().Be(ZoneType.Hand);
         CardImplementation.IsPlayable(unpayable, out var reason).Should().BeFalse();
         reason.Should().Contain("flashback").And.Contain("Pay 3 life").And.Contain($"#{CardImplementation.FlashbackCostNotPayable}");
-        CardPlayability.Of(unpayable).Should().Be(new CardPlayability.Verdict(false, reason));
+        CardPlayability.Of(unpayable).Should().Be(new CardPlayability.Verdict(false, reason, "Its flashback cost is not supported yet: \"Pay 3 life\"."));
 
         (await game.CastAsync(alice, payable, game.Bob)).Should().BeTrue("a flashback cost the engine can pay does not refuse the card");
         cast.Should().ContainSingle().Which.Spell.Card.Should().BeSameAs(payable);
@@ -275,7 +276,7 @@ public class MissingCastWaysAreRefusedTests
             UnimplementedCards.TryGetKeywordItem(way.Text, out var item).Should().BeTrue(name);
             item.Should().Be(way.Issue, name);
             card.ScryfallKeywords.Should().Contain(way.Text, $"the card data lists {way.Text} for {name}");
-            CardImplementation.IsPlayable(name, out _).Should().BeFalse(name);
+            CardImplementation.IsImplementedInFull(name, out _).Should().BeFalse(name);
             Repo.IsImplemented(name).Should().BeFalse(name);
             byDeckValidation.Should().Contain(n => n == name || n == BuiltName(card), $"deck validation refuses {name}");
         }

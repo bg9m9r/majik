@@ -1050,7 +1050,7 @@ public class OracleTriggeredAbilityBinderTests
     private void DriveEtb(
         Majik.Core.Cards.Land land, CardEntity entity,
         Majik.Core.Stack.Stack stack, TriggerManager triggers, ZoneService zones,
-        Player? target = null)
+        object? target = null)
     {
         land.SetZone(ZoneType.Hand);
         _alice.Zones.Hand.AddCard(land);
@@ -1227,8 +1227,12 @@ public class OracleTriggeredAbilityBinderTests
         finally { Majik.Core.Players.Agents.AgentRegistry.Clear(); }
     }
 
-    [Fact]
-    public void MortuaryMire_Etb_PutsCreatureCardFromGraveyardOnTop()
+    /// <summary>#4921 — the chosen card goes back; with no target chosen (the
+    /// "may" declined) no graveyard card is auto-picked.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void MortuaryMire_Etb_PutsOnlyTheChosenCreatureCardOnTop(bool chooseIt)
     {
         var stack = new Majik.Core.Stack.Stack(_bus);
         var triggers = new TriggerManager(stack, _bus);
@@ -1246,11 +1250,11 @@ public class OracleTriggeredAbilityBinderTests
         DriveEtb(land, LandEntity("Mortuary Mire",
             "This land enters tapped.\n" +
             "When this land enters, you may put target creature card from your graveyard on top of your library.\n" +
-            "{T}: Add {B}."), stack, triggers, zones);
+            "{T}: Add {B}."), stack, triggers, zones, target: chooseIt ? grizzly : null);
 
-        _alice.Zones.Library.GetCards().First().Should().Be(grizzly,
-            "the graveyard creature is put on top of the library (CR 701.20)");
-        _alice.Zones.Graveyard.GetCards().Should().NotContain(grizzly);
+        _alice.Zones.Library.GetCards().First().Should().Be(chooseIt ? grizzly : filler,
+            "only the chosen creature card is put on top of the library");
+        _alice.Zones.Graveyard.GetCards().Contains(grizzly).Should().Be(!chooseIt);
     }
 
     [Fact]

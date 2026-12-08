@@ -1,0 +1,5 @@
+card	line	proved by	text
+Conclave Tribunal	hash	07e1e0142b023cfe	
+Conclave Tribunal	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3}{W} Enchantment
+Conclave Tribunal	1	CostsPaidWithCardsInAGameTests.ConclaveTribunal_Convoke_TheManaPromptAsksOnlyForTheRest	Convoke
+Conclave Tribunal	2	-	When this enchantment enters, exile target nonland permanent an opponent controls until this enchantment leaves the battlefield.

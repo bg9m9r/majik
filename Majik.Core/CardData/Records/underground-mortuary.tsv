@@ -1,0 +1,5 @@
+card	line	proved by	text
+Underground Mortuary	hash	e97dafdbd1af3f20	
+Underground Mortuary	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land — Swamp Forest
+Underground Mortuary	1	DeckLandLinesInAGameTests.ASurveilLand_EntersTapped_AndSurveilsOne, ReplacementsInAGameTests.UndergroundMortuary_EntersTapped	This land enters tapped.
+Underground Mortuary	2	DeckLandLinesInAGameTests.ASurveilLand_EntersTapped_AndSurveilsOne, family:surveil(you;1;this enters)	When this land enters, surveil 1.

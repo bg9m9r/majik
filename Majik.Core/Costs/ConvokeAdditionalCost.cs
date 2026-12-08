@@ -201,14 +201,13 @@ public sealed class ConvokeAdditionalCost : IPaysPartOfTotal
     public static IReadOnlyList<Permanent> AvailableCreatures(Player caster)
     {
         if (caster == null) throw new ArgumentNullException(nameof(caster));
-        // CR 702.51 + 109.5 — "your creatures" = battlefield permanents
-        // the caster controls with CardType.Creature. Covers Creatures
-        // AND Artifact-Creatures (Wurmcoil Engine), since
-        // both are Creature instances.
+        // CR 702.51a + 109.5 — "an untapped creature you control": every
+        // battlefield permanent the caster controls that is a creature now
+        // (CR 613.1d), so a land animated into a creature can be tapped and a
+        // creature card that stopped being a creature cannot.
         return caster.Zones.Battlefield.GetCards()
-            .OfType<Permanent>()
-            .Where(c => c.IsEffectivelyCreature()
-                        && !c.IsTapped
+            .Creatures()
+            .Where(c => !c.IsTapped
                         && ReferenceEquals(c.Controller, caster))
             .ToList();
     }

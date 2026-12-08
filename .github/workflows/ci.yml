@@ -64,7 +64,7 @@ jobs:
           global-json-file: global.json
 
       - name: NuGet cache
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.nuget/packages
           key: nuget-${{ github.job }}-${{ runner.os }}-${{ hashFiles('**/*.csproj', 'Directory.Packages.props', 'global.json') }}
@@ -84,6 +84,11 @@ jobs:
       - name: Row merge of the generated tables
         # #4869 — the merge driver's own checks (scripts/merge-rows.py).
         run: python3 scripts/merge-rows.py --self-test
+
+      - name: Pull request refresh script
+        # #4925 — tools/pr-refresh.sh against a throwaway repository, and that
+        # it still knows every generated table and generator test.
+        run: tools/pr-refresh.tests.sh
 
       - name: Test Majik.Core.Tests
         run: dotnet test Majik.Core.Tests/Majik.Core.Tests.csproj --no-build --configuration Release --verbosity normal --filter "Category!=Scanner"
@@ -115,7 +120,7 @@ jobs:
           global-json-file: global.json
 
       - name: NuGet cache
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.nuget/packages
           key: nuget-${{ github.job }}-${{ runner.os }}-${{ hashFiles('**/*.csproj', 'Directory.Packages.props', 'global.json') }}
@@ -157,7 +162,7 @@ jobs:
           global-json-file: global.json
 
       - name: NuGet cache
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.nuget/packages
           key: nuget-${{ github.job }}-${{ runner.os }}-${{ hashFiles('**/*.csproj', 'Directory.Packages.props', 'global.json') }}
@@ -220,7 +225,7 @@ jobs:
         # The gate's list of entries that no longer occur, handed to
         # gate-allow-list-item, which keeps the rolling item on main pushes.
         if: always() && github.event_name == 'push' && github.ref == 'refs/heads/main'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: gate-gone
           path: ${{ runner.temp }}/gate-gone.txt
@@ -260,7 +265,7 @@ jobs:
       - name: Fetch the gate's list
         id: gone
         continue-on-error: true
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: gate-gone
           path: gate

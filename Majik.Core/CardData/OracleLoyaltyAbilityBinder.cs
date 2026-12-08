@@ -43,7 +43,7 @@ public static class OracleLoyaltyAbilityBinder
     public static void Bind(ICard card, CardEntity entity, Player controller,
         IReadOnlyList<Player>? allPlayers = null)
     {
-        if (card is not Planeswalker pw) return;
+        if (BuiltCard.AsPlaneswalker(card) is not { } pw) return;
         if (entity?.OracleText is not string text) return;
 
         BindOracleText(pw, text, controller, allPlayers);
@@ -221,7 +221,7 @@ public static class OracleLoyaltyAbilityBinder
             return () =>
             {
                 var pick = controller.Zones.Graveyard.GetCards()
-                    .OfType<Creature>().FirstOrDefault();
+                    .OfType<Permanent>().FirstOrDefault(c => CurrentTypes.HasType(c, CardType.Creature));
                 if (pick == null) return;
                 controller.Zones.Graveyard.RemoveCard(pick);
                 controller.Zones.Battlefield.AddCard(pick);

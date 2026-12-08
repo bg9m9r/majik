@@ -1,0 +1,6 @@
+card	line	proved by	text
+Temple of Mystery	hash	498c983f4c8124bd	
+Temple of Mystery	0	-	(no mana cost) Land
+Temple of Mystery	1	-	This land enters tapped.
+Temple of Mystery	2	family:scry(you;1;this enters)	When this land enters, scry 1.
+Temple of Mystery	3	-	{T}: Add {G} or {U}.

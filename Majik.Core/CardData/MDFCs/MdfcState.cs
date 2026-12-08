@@ -284,7 +284,7 @@ public sealed class MdfcFace
         if (_spellFace is { } known) return known;
         var built = _buildCard(owner, null);
         return _spellFace = new Majik.Core.Cards.SpellFace(
-            Name, Majik.Core.ValueObjects.ManaCost.Parse(ManaCost), built.CardTypes.ToList(), built.Subtypes.ToList());
+            Name, Majik.Core.ValueObjects.ManaCost.Parse(ManaCost), Majik.Core.Cards.CurrentTypes.Types(built).ToList(), Majik.Core.Cards.CurrentTypes.Subtypes(built).ToList());
     }
     /// <summary>Materialize a fresh runtime card instance for this face,
     /// owned by <paramref name="owner"/>, wired to <paramref name="replacements"/>

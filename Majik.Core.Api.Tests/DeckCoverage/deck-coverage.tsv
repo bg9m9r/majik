@@ -13,9 +13,9 @@ Affinity	main	Mishra's Bauble	4	missing ability	line 1 {T}, Sacrifice this artif
 Affinity	main	Mox Opal	4	works	
 Affinity	main	Pinnacle Emissary	4	cannot be cast	not playable: Pinnacle Emissary is not implemented in full: a way to cast it is never offered (Warp, #4162).
 Affinity	main	Pithing Needle	1	cannot tell	line 1 As this artifact enters, choose a card name.; line 2 Activated abilities of sources with the chosen name can't...
-Affinity	main	Shadowspear	1	cannot tell	line 1 Equipped creature gets +1/+1 and has trample and lifelink.
+Affinity	main	Shadowspear	1	cannot be cast	not playable: Shadowspear is not implemented in full: "{1}: Permanents your opponents control lose hexproof and indestructible until end of turn." is not run (#4913).
 Affinity	main	Sink into Stupor	2	cannot tell	line 1 (no oracle text in the card data)
-Affinity	main	Skateboard	1	cannot tell	line 2 Equipped creature gets +1/+0 and has haste.
+Affinity	main	Skateboard	1	cannot be cast	not playable: Skateboard is not implemented in full: a game builds it without part of what its factory gives, a continuous effect it prints is not applied (#4790).
 Affinity	main	Spirebluff Canal	4	works	
 Affinity	main	Steam Vents	1	works	
 Affinity	main	Tormod's Crypt	4	works	
@@ -80,7 +80,7 @@ AzoriusControl	main	Prismatic Ending	4	works
 AzoriusControl	main	Solitude	4	works	
 AzoriusControl	main	Steam Vents	1	works	
 AzoriusControl	main	Stock Up	2	cannot be cast	not playable: Stock Up is not implemented in full: bound by a template that drops "in any order." (#3941).
-AzoriusControl	main	Subtlety	1	works	
+AzoriusControl	main	Subtlety	1	cannot be cast	not playable: Subtlety is not implemented in full: "When this creature enters, choose up to one target creature spell or planeswalker spell. Its owner puts it on their choice of the top or bottom of their library." is not run (#4913).
 AzoriusControl	main	Supreme Verdict	2	cannot be cast	not playable: Supreme Verdict is not implemented in full: bound by a template that drops "This spell can't be countered." (#3938).
 AzoriusControl	main	Teferi, Hero of Dominaria	2	works	
 AzoriusControl	main	Teferi, Time Raveler	4	cannot tell	line 1 Each opponent can cast spells only any time they could ca...
@@ -92,7 +92,7 @@ AzoriusControl	sideboard	Dovin's Veto	2	works
 AzoriusControl	sideboard	Mystical Dispute	2	cannot tell	line 1 This spell costs {2} less to cast if it targets a blue sp...
 AzoriusControl	sideboard	Rest in Peace	2	cannot tell	line 2 If a card or token would be put into a graveyard from any...
 AzoriusControl	sideboard	Solitude	2	works	
-AzoriusControl	sideboard	Subtlety	2	works	
+AzoriusControl	sideboard	Subtlety	2	cannot be cast	not playable: Subtlety is not implemented in full: "When this creature enters, choose up to one target creature spell or planeswalker spell. Its owner puts it on their choice of the top or bottom of their library." is not run (#4913).
 AzoriusControl	sideboard	Supreme Verdict	1	cannot be cast	not playable: Supreme Verdict is not implemented in full: bound by a template that drops "This spell can't be countered." (#3938).
 AzoriusControl	sideboard	Wrath of the Skies	1	works	
 AzoriusLotusBelcher	main	Disrupting Shoal	4	cast changes nothing	resolved with no change to the game
@@ -108,7 +108,7 @@ AzoriusLotusBelcher	main	Sea Gate Restoration	4	cannot tell	line 1 (no oracle te
 AzoriusLotusBelcher	main	Sink into Stupor	4	cannot tell	line 1 (no oracle text in the card data)
 AzoriusLotusBelcher	main	Stern Scolding	3	works	
 AzoriusLotusBelcher	main	Suppression Ray	4	cannot tell	line 1 (no oracle text in the card data)
-AzoriusLotusBelcher	main	Tameshi, Reality Architect	4	works	
+AzoriusLotusBelcher	main	Tameshi, Reality Architect	4	cannot be cast	not playable: Tameshi, Reality Architect is not implemented in full: a game builds it without part of what its factory gives, text that counts or resets each turn does not work (#4791).
 AzoriusLotusBelcher	main	Tamiyo, Inquisitive Student	1	cannot tell	line 1 (no oracle text in the card data)
 AzoriusLotusBelcher	main	Thundertrap Trainer	3	cannot be cast	not playable: Thundertrap Trainer is not implemented in full: a way to cast it is never offered (Offspring, #4164).
 AzoriusLotusBelcher	main	Waterlogged Teachings	2	cannot tell	line 1 (no oracle text in the card data)
@@ -119,7 +119,7 @@ AzoriusLotusBelcher	sideboard	Flusterstorm	1	cannot tell	line 2 Storm
 AzoriusLotusBelcher	sideboard	Hurkyl's Recall	2	works	
 AzoriusLotusBelcher	sideboard	Mystical Dispute	2	cannot tell	line 1 This spell costs {2} less to cast if it targets a blue sp...
 AzoriusLotusBelcher	sideboard	Rest in Peace	2	cannot tell	line 2 If a card or token would be put into a graveyard from any...
-AzoriusLotusBelcher	sideboard	Subtlety	2	works	
+AzoriusLotusBelcher	sideboard	Subtlety	2	cannot be cast	not playable: Subtlety is not implemented in full: "When this creature enters, choose up to one target creature spell or planeswalker spell. Its owner puts it on their choice of the top or bottom of their library." is not run (#4913).
 AzoriusLotusBelcher	sideboard	Supreme Verdict	2	cannot be cast	not playable: Supreme Verdict is not implemented in full: bound by a template that drops "This spell can't be countered." (#3938).
 Belcher	main	Desperate Ritual	4	cannot be cast	not playable: Desperate Ritual is not supported yet: the engine has no rules for this spell, so it can't be cast.
 Belcher	main	Goblin Charbelcher	4	works	
@@ -128,7 +128,7 @@ Belcher	main	Legion Leadership	4	cannot tell	line 1 (no oracle text in the card 
 Belcher	main	Manamorphose	4	cannot be cast	not playable: Manamorphose is not implemented in full: bound by a template that drops "Add two mana in any combination of colors." (#3945).
 Belcher	main	March of Reckless Joy	3	cannot tell	line 1 As an additional cost to cast this spell, you may exile a...
 Belcher	main	Orim's Chant	4	works	
-Belcher	main	Pinnacle Monk	4	cannot tell	line 1 (no oracle text in the card data)
+Belcher	main	Pinnacle Monk	4	cannot be cast	not playable: Pinnacle Monk is not implemented in full: a game builds it without part of what its factory gives, an ability it prints is missing (#4789).
 Belcher	main	Pyretic Ritual	4	works	
 Belcher	main	Razorgrass Ambush	1	cannot tell	its spell face deals damage to target attacking or blocking creature, and the position has no combat (the card data has no face text)
 Belcher	main	Shatterskull Smashing	4	cannot tell	line 1 (no oracle text in the card data)
@@ -160,7 +160,7 @@ BorosEnergy	main	Guide of Souls	4	cannot tell	line 2 Whenever you attack, you ma
 BorosEnergy	main	Mana Tithe	2	works	
 BorosEnergy	main	Marsh Flats	3	works	
 BorosEnergy	main	Mountain	1	works	
-BorosEnergy	main	Ocelot Pride	4	cannot tell	line 2 Ascend
+BorosEnergy	main	Ocelot Pride	4	cannot be cast	not playable: Ocelot Pride is not implemented in full: a game builds it without part of what its factory gives, text that follows what happens in the game does not work, text that counts or resets each turn does not work (#4789).
 BorosEnergy	main	Plains	2	works	
 BorosEnergy	main	Ragavan, Nimble Pilferer	3	cannot be cast	not playable: Ragavan, Nimble Pilferer is not implemented in full: a way to cast it is never offered (Dash, #4163).
 BorosEnergy	main	Ranger-Captain of Eos	1	works	
@@ -188,7 +188,7 @@ BorosLandDestruction	main	Ghost Quarter	2	works
 BorosLandDestruction	main	Goblin Dark-Dwellers	2	works	
 BorosLandDestruction	main	Inspiring Vantage	4	works	
 BorosLandDestruction	main	Lightning Bolt	4	works	
-BorosLandDestruction	main	Magus of the Moon	2	cannot tell	line 1 Nonbasic lands are Mountains.
+BorosLandDestruction	main	Magus of the Moon	2	cannot be cast	not playable: Magus of the Moon is not implemented in full: a game builds it without part of what its factory gives, a restriction it prints is not enforced, a continuous effect it prints is not applied, text that applies while it is on the battlefield is not applied (#4789).
 BorosLandDestruction	main	Molten Rain	4	cannot be cast	not playable: Molten Rain is not implemented in full: bound by a template that drops "If that land was nonbasic, ~ deals 2 damage to the land's controller." (#4237).
 BorosLandDestruction	main	Mountain	4	works	
 BorosLandDestruction	main	Nahiri, the Harbinger	2	works	
@@ -198,14 +198,14 @@ BorosLandDestruction	main	Pyroclasm	2	works
 BorosLandDestruction	main	Sacred Foundry	4	works	
 BorosLandDestruction	main	Seasoned Pyromancer	3	works	
 BorosLandDestruction	main	Stone Rain	2	works	
-BorosLandDestruction	main	Umezawa's Jitte	2	cannot tell	line 2 Remove a charge counter from Umezawa's Jitte: Choose one —; line 3 • Equipped creature gets +2/+2 until end of turn.; line 4 • Target creature gets -1/-1 until end of turn.; line 5 • You gain 2 life.
+BorosLandDestruction	main	Umezawa's Jitte	2	cannot be cast	not playable: Umezawa's Jitte is not implemented in full: "• Equipped creature gets +2/+2 until end of turn." is not run (#4913).
 BorosLandDestruction	main	Urza's Saga	2	cannot tell	line 1 I — This Saga gains "{T}: Add {C}."; line 2 II — This Saga gains "{2}, {T}: Create a 0/0 colorless Co...; line 3 III — Search your library for an artifact card with mana ...
 BorosLandDestruction	main	Wrath of the Skies	2	works	
 BorosLandDestruction	main	Wrenn and Six	2	works	
 BorosLandDestruction	sideboard	Blood Moon	2	works	
 BorosLandDestruction	sideboard	Brotherhood's End	1	works	
 BorosLandDestruction	sideboard	Deflecting Palm	2	works	
-BorosLandDestruction	sideboard	Magus of the Moon	2	cannot tell	line 1 Nonbasic lands are Mountains.
+BorosLandDestruction	sideboard	Magus of the Moon	2	cannot be cast	not playable: Magus of the Moon is not implemented in full: a game builds it without part of what its factory gives, a restriction it prints is not enforced, a continuous effect it prints is not applied, text that applies while it is on the battlefield is not applied (#4789).
 BorosLandDestruction	sideboard	Path to Exile	2	works	
 BorosLandDestruction	sideboard	Rest in Peace	2	cannot tell	line 2 If a card or token would be put into a graveyard from any...
 BorosLandDestruction	sideboard	Smash to Smithereens	2	works	
@@ -258,7 +258,7 @@ DimirMidrange	main	Psychic Frog	4	works
 DimirMidrange	main	Quantum Riddler	3	cannot be cast	not playable: Quantum Riddler is not implemented in full: a way to cast it is never offered (Warp, #4162).
 DimirMidrange	main	Sink into Stupor	2	cannot tell	line 1 (no oracle text in the card data)
 DimirMidrange	main	Spell Snare	2	works	
-DimirMidrange	main	Subtlety	2	works	
+DimirMidrange	main	Subtlety	2	cannot be cast	not playable: Subtlety is not implemented in full: "When this creature enters, choose up to one target creature spell or planeswalker spell. Its owner puts it on their choice of the top or bottom of their library." is not run (#4913).
 DimirMidrange	main	Swamp	1	works	
 DimirMidrange	main	Tamiyo, Inquisitive Student	2	cannot tell	line 1 (no oracle text in the card data)
 DimirMidrange	main	Tasigur, the Golden Fang	2	cannot tell	line 1 Delve
@@ -399,14 +399,14 @@ EsperBlink	sideboard	Force of Negation	2	works
 EsperBlink	sideboard	Prismatic Ending	2	works	
 EsperBlink	sideboard	Rest in Peace	2	cannot tell	line 2 If a card or token would be put into a graveyard from any...
 EsperBlink	sideboard	Solitude	2	works	
-EsperBlink	sideboard	Subtlety	2	works	
+EsperBlink	sideboard	Subtlety	2	cannot be cast	not playable: Subtlety is not implemented in full: "When this creature enters, choose up to one target creature spell or planeswalker spell. Its owner puts it on their choice of the top or bottom of their library." is not run (#4913).
 EsperBlink	sideboard	Thoughtseize	2	works	
 EsperBlink	sideboard	Wrath of God	1	cannot be cast	not playable: Wrath of God is not implemented in full: bound by a template that drops "They can't be regenerated." (#3939).
 GoryoVengeance	main	Atraxa, Grand Unifier	4	works	
 GoryoVengeance	main	Breeding Pool	1	works	
 GoryoVengeance	main	Emperor of Bones	1	works	
 GoryoVengeance	main	Ephemerate	4	cannot tell	line 2 Rebound
-GoryoVengeance	main	Faithful Mending	2	cannot be cast	not playable: Faithful Mending is not implemented in full: bound by a template that drops "You gain 2 life, … then discard two cards." (#3936).
+GoryoVengeance	main	Faithful Mending	2	works	
 GoryoVengeance	main	Flooded Strand	4	works	
 GoryoVengeance	main	Force of Negation	3	works	
 GoryoVengeance	main	Godless Shrine	1	works	
@@ -442,7 +442,7 @@ GrixisReanimator	main	Bitter Triumph	1	works
 GrixisReanimator	main	Blood Crypt	1	works	
 GrixisReanimator	main	Bloodstained Mire	4	works	
 GrixisReanimator	main	Emperor of Bones	4	works	
-GrixisReanimator	main	Faithless Looting	4	cannot be cast	not playable: Faithless Looting is not implemented in full: bound by a template that drops "then discard two cards." (#3936).
+GrixisReanimator	main	Faithless Looting	4	works	
 GrixisReanimator	main	Fatal Push	4	works	
 GrixisReanimator	main	Island	2	works	
 GrixisReanimator	main	Persist	4	works	
@@ -487,7 +487,7 @@ LivingEnd	main	Sink into Stupor	2	cannot tell	line 1 (no oracle text in the card
 LivingEnd	main	Steam Vents	1	works	
 LivingEnd	main	Stomping Ground	1	works	
 LivingEnd	main	Street Wraith	4	works	
-LivingEnd	main	Subtlety	4	works	
+LivingEnd	main	Subtlety	4	cannot be cast	not playable: Subtlety is not implemented in full: "When this creature enters, choose up to one target creature spell or planeswalker spell. Its owner puts it on their choice of the top or bottom of their library." is not run (#4913).
 LivingEnd	main	Thundering Falls	1	works	
 LivingEnd	main	Violent Outburst	4	works	
 LivingEnd	main	Waker of Waves	1	works	
@@ -499,7 +499,7 @@ LivingEnd	sideboard	Faerie Macabre	2	works
 LivingEnd	sideboard	Force of Negation	2	works	
 LivingEnd	sideboard	Force of Vigor	2	works	
 LivingEnd	sideboard	Mystic Snake	1	works	
-LivingEnd	sideboard	Subtlety	2	works	
+LivingEnd	sideboard	Subtlety	2	cannot be cast	not playable: Subtlety is not implemented in full: "When this creature enters, choose up to one target creature spell or planeswalker spell. Its owner puts it on their choice of the top or bottom of their library." is not run (#4913).
 MonoBlackMidrange	main	Boggart Trawler	4	cannot tell	line 1 (no oracle text in the card data)
 MonoBlackMidrange	main	Castle Locthwain	3	works	
 MonoBlackMidrange	main	Dauthi Voidwalker	2	missing ability	line 3 {T}, Sacrifice this creature: Choose an exiled card an op...
@@ -549,14 +549,14 @@ Neobrand	sideboard	Force of Negation	2	works
 Neobrand	sideboard	Force of Vigor	2	works	
 Neobrand	sideboard	Mystic Snake	1	works	
 Neobrand	sideboard	Nature's Claim	2	works	
-Neobrand	sideboard	Subtlety	2	works	
+Neobrand	sideboard	Subtlety	2	cannot be cast	not playable: Subtlety is not implemented in full: "When this creature enters, choose up to one target creature spell or planeswalker spell. Its owner puts it on their choice of the top or bottom of their library." is not run (#4913).
 Neobrand	sideboard	Veil of Summer	2	cannot be cast	not playable: Veil of Summer is not implemented in full: bound by a template that drops "if an opponent has cast a blue or black spell this turn. Spells you control can't be countered this turn. You and permanents you control gain hexproof from blue and from black until end of turn." (#3947).
 Prowess	main	Arid Mesa	2	works	
 Prowess	main	Bloodstained Mire	3	works	
-Prowess	main	Cori-Steel Cutter	4	cannot tell	line 1 Equipped creature gets +1/+1 and has trample and haste.
+Prowess	main	Cori-Steel Cutter	4	cannot be cast	not playable: Cori-Steel Cutter is not implemented in full: a game builds it without part of what its factory gives, a continuous effect it prints is not applied, text that counts or resets each turn does not work (#4786).
 Prowess	main	Dragon's Rage Channeler	4	works	
 Prowess	main	Expressive Iteration	3	cannot be cast	not playable: Expressive Iteration is not implemented in full: bound by a template that drops "You may play the exiled card this turn." (#3942).
-Prowess	main	Faithless Looting	2	cannot be cast	not playable: Faithless Looting is not implemented in full: bound by a template that drops "then discard two cards." (#3936).
+Prowess	main	Faithless Looting	2	works	
 Prowess	main	Fiery Islet	2	works	
 Prowess	main	Lava Dart	4	partial	bound by a template that drops "Flashback—Sacrifice a Mountain." (#4236)
 Prowess	main	Lightning Bolt	4	works	
@@ -601,7 +601,7 @@ Rhinos	main	Shardless Agent	4	works
 Rhinos	main	Sink into Stupor // Soporific Springs	2	cannot tell	line 1 (no oracle text in the card data)
 Rhinos	main	Steam Vents	1	works	
 Rhinos	main	Stomping Ground	1	works	
-Rhinos	main	Subtlety	4	works	
+Rhinos	main	Subtlety	4	cannot be cast	not playable: Subtlety is not implemented in full: "When this creature enters, choose up to one target creature spell or planeswalker spell. Its owner puts it on their choice of the top or bottom of their library." is not run (#4913).
 Rhinos	main	Vibrance	2	works	
 Rhinos	main	Violent Outburst	4	works	
 Rhinos	main	Wistfulness	2	works	
@@ -612,7 +612,7 @@ Rhinos	sideboard	Endurance	2	works
 Rhinos	sideboard	Force of Negation	2	works	
 Rhinos	sideboard	Force of Vigor	2	works	
 Rhinos	sideboard	Mystic Snake	2	works	
-Rhinos	sideboard	Subtlety	2	works	
+Rhinos	sideboard	Subtlety	2	cannot be cast	not playable: Subtlety is not implemented in full: "When this creature enters, choose up to one target creature spell or planeswalker spell. Its owner puts it on their choice of the top or bottom of their library." is not run (#4913).
 Rhinos	sideboard	Veil of Summer	2	cannot be cast	not playable: Veil of Summer is not implemented in full: bound by a template that drops "if an opponent has cast a blue or black spell this turn. Spells you control can't be countered this turn. You and permanents you control gain hexproof from blue and from black until end of turn." (#3947).
 RubyStorm	main	Arid Mesa	3	works	
 RubyStorm	main	Artist's Talent	2	missing ability	line 2 {2}{R}: Level 2; line 4 {2}{R}: Level 3
@@ -657,7 +657,7 @@ SultaiMidrange	main	Endurance	3	works
 SultaiMidrange	main	Fblthp, the Lost	1	works	
 SultaiMidrange	main	Flare of Denial	4	works	
 SultaiMidrange	main	Force of Negation	2	works	
-SultaiMidrange	main	Harbinger of the Seas	2	cannot tell	line 1 Nonbasic lands are Islands.
+SultaiMidrange	main	Harbinger of the Seas	2	cannot be cast	not playable: Harbinger of the Seas is not implemented in full: a game builds it without part of what its factory gives, a restriction it prints is not enforced, a continuous effect it prints is not applied, text that applies while it is on the battlefield is not applied (#4788).
 SultaiMidrange	main	Hedge Maze	2	works	
 SultaiMidrange	main	Ice-Fang Coatl	4	cannot tell	line 4 This creature has deathtouch as long as you control at le...
 SultaiMidrange	main	Misty Rainforest	4	works	
@@ -667,7 +667,7 @@ SultaiMidrange	main	Shardless Agent	4	works
 SultaiMidrange	main	Sink into Stupor	3	cannot tell	line 1 (no oracle text in the card data)
 SultaiMidrange	main	Snow-Covered Forest	2	works	
 SultaiMidrange	main	Snow-Covered Island	2	works	
-SultaiMidrange	main	Subtlety	4	works	
+SultaiMidrange	main	Subtlety	4	cannot be cast	not playable: Subtlety is not implemented in full: "When this creature enters, choose up to one target creature spell or planeswalker spell. Its owner puts it on their choice of the top or bottom of their library." is not run (#4913).
 SultaiMidrange	main	Verdant Catacombs	4	works	
 SultaiMidrange	main	Watery Grave	1	works	
 SultaiMidrange	main	Witherbloom Charm	2	works	
@@ -676,7 +676,7 @@ SultaiMidrange	sideboard	Endurance	2	works
 SultaiMidrange	sideboard	Fatal Push	2	works	
 SultaiMidrange	sideboard	Force of Negation	2	works	
 SultaiMidrange	sideboard	Go for the Throat	2	works	
-SultaiMidrange	sideboard	Subtlety	2	works	
+SultaiMidrange	sideboard	Subtlety	2	cannot be cast	not playable: Subtlety is not implemented in full: "When this creature enters, choose up to one target creature spell or planeswalker spell. Its owner puts it on their choice of the top or bottom of their library." is not run (#4913).
 SultaiMidrange	sideboard	Toxic Deluge	2	works	
 SultaiMidrange	sideboard	Veil of Summer	2	cannot be cast	not playable: Veil of Summer is not implemented in full: bound by a template that drops "if an opponent has cast a blue or black spell this turn. Spells you control can't be countered this turn. You and permanents you control gain hexproof from blue and from black until end of turn." (#3947).
 Yawg	main	Agatha's Soul Cauldron	4	works	

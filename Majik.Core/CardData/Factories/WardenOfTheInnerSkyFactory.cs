@@ -169,7 +169,7 @@ public static class WardenOfTheInnerSkyFactory
                 // when an agent is registered, all-bottom default otherwise
                 // (same body as Stormwing Entity's ETB scry).
                 var peeked = ScryAction.Peek(controller, ScryAmount);
-                if (peeked.Count == 0) return;
+                if (ScryAction.NothingToSee(controller, ScryAmount, peeked)) return;
 
                 var agent = ctx.AgentFor(controller);
                 ScryAction.ScryDecision decision;
@@ -186,7 +186,7 @@ public static class WardenOfTheInnerSkyFactory
                         TopOrder: Array.Empty<ICard>());
                 }
 
-                ScryAction.Apply(controller, peeked.Count, decision);
+                ScryAction.Apply(controller, ScryAmount, decision);
             });
 
         var activated = new ActivatedAbility(

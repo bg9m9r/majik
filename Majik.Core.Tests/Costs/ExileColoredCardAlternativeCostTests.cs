@@ -5,6 +5,7 @@ using Majik.Core.Players;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Costs;
 
@@ -15,8 +16,9 @@ namespace Majik.Core.Tests.Costs;
 /// </summary>
 public class ExileColoredCardAlternativeCostTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     // ── CanCastFor ────────────────────────────────────────────────────────────
 
@@ -35,8 +37,7 @@ public class ExileColoredCardAlternativeCostTests
     {
         // A white card cannot pay the green pitch cost.
         var plains = new Card("Serra Angel", "{3}{W}{W}") { Owner = _alice };
-        plains.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(plains);
+        _game.Place(_alice, plains, ZoneType.Hand);
         var vigor = ForceInHand(_alice);
 
         var cost = new ExileColoredCardAlternativeCost(ManaColor.Green, plains);
@@ -48,8 +49,7 @@ public class ExileColoredCardAlternativeCostTests
     {
         // Card must be in hand at cast time (not graveyard).
         var bear = new Creature("Bear", "{1}{G}", 2, 2) { Owner = _alice };
-        bear.SetZone(ZoneType.Graveyard);
-        _alice.Zones.Graveyard.AddCard(bear);
+        _game.Place(_alice, bear, ZoneType.Graveyard);
         var vigor = ForceInHand(_alice);
 
         var cost = new ExileColoredCardAlternativeCost(ManaColor.Green, bear);
@@ -114,7 +114,7 @@ public class ExileColoredCardAlternativeCostTests
         // If the card was somehow removed before resolution, OnResolved is
         // still safe — it should not throw on a missing-from-hand card.
         var bear = new Creature("Bear", "{1}{G}", 2, 2) { Owner = _alice };
-        bear.SetZone(ZoneType.Exile); // already moved
+        _game.Place(_alice, bear, ZoneType.Exile); // already moved
         var vigor = ForceInHand(_alice);
 
         var cost = new ExileColoredCardAlternativeCost(ManaColor.Green, bear);
@@ -128,11 +128,9 @@ public class ExileColoredCardAlternativeCostTests
     public void CanCastFor_BlueCardInHand_BlueCost_ReturnsTrue()
     {
         var brainstorm = new Instant("Brainstorm", "{U}") { Owner = _alice };
-        brainstorm.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(brainstorm);
+        _game.Place(_alice, brainstorm, ZoneType.Hand);
         var forceOfWill = new Instant("Force of Will", "{3}{U}{U}") { Owner = _alice };
-        forceOfWill.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(forceOfWill);
+        _game.Place(_alice, forceOfWill, ZoneType.Hand);
 
         var cost = new ExileColoredCardAlternativeCost(ManaColor.Blue, brainstorm);
         cost.CanCastFor(forceOfWill, _alice).Should().BeTrue();
@@ -143,16 +141,14 @@ public class ExileColoredCardAlternativeCostTests
     private Creature GreenCreatureInHand(Player owner)
     {
         var c = new Creature("Grizzly Bears", "{1}{G}", 2, 2) { Owner = owner };
-        c.SetZone(ZoneType.Hand);
-        owner.Zones.Hand.AddCard(c);
+        _game.Place(owner, c, ZoneType.Hand);
         return c;
     }
 
     private Instant ForceInHand(Player owner)
     {
         var c = new Instant("Force of Vigor", "{2}{G}{G}") { Owner = owner };
-        c.SetZone(ZoneType.Hand);
-        owner.Zones.Hand.AddCard(c);
+        _game.Place(owner, c, ZoneType.Hand);
         return c;
     }
 }

@@ -128,7 +128,7 @@ public static class NahirisWrathFactory
             TargetRequests: new[]
             {
                 new TargetRequest(
-                    Description: "up to X target creatures, planeswalkers, and/or players",
+                    Description: "up to X target creatures and/or planeswalkers",
                     MinTargets: 0,
                     MaxTargets: int.MaxValue,
                     LegalCandidates: Array.Empty<object>(),
@@ -151,7 +151,7 @@ public static class NahirisWrathFactory
         var candidates = new List<object>();
         foreach (var p in ctx.AllPlayers)
         {
-            candidates.Add(p);
+            // #4908 — the card prints no player (CR 115.1).
             foreach (var c in p.Zones.Battlefield.GetCards())
             {
                 if (c.HasType(CardType.Creature) || c.HasType(CardType.Planeswalker))

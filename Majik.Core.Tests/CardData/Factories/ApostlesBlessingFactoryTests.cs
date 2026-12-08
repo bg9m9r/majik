@@ -10,6 +10,7 @@ using Majik.Core.Rules;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -34,12 +35,13 @@ namespace Majik.Core.Tests.CardData.Factories;
 [Trait("Color", "W")]
 public class ApostlesBlessingFactoryTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     [Fact]
     public void Identity_NameTypeCost_Instant_PhyrexianMarker()
     {
-        var card = ApostlesBlessingFactory.Create(_alice);
+        var card = (Instant)_game.Game.CreateCard(_alice, "Apostle's Blessing");
 
         card.Name.Should().Be("Apostle's Blessing");
         card.ManaCost.Should().Be("{1}{W/P}", "the printed Phyrexian pip is kept and paid with {W} or 2 life (CR 107.4f, #3885)");
@@ -71,13 +73,11 @@ public class ApostlesBlessingFactoryTests
     [Fact]
     public void Resolve_CreatureTarget_RegistersProtection_OnActiveEffects()
     {
-        var effects = new ContinuousEffectsService();
+        var effects = _game.Services.Effects;
         var bear = new Creature("Grizzly Bear", "{1}{G}", 2, 2);
         bear.SetOwner(_alice);
         bear.SetController(_alice);
-        bear.SetZone(ZoneType.Battlefield);
-        bear.ActiveEffects = effects;
-        _alice.Zones.Battlefield.AddCard(bear);
+        _game.Place(_alice, bear);
 
         var result = ApostlesBlessingFactory.Resolve(
             _alice, bear,
@@ -97,8 +97,7 @@ public class ApostlesBlessingFactoryTests
         var mox = new Artifact("Mox", "{0}");
         mox.SetOwner(_alice);
         mox.SetController(_alice);
-        mox.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(mox);
+        _game.Place(_alice, mox);
 
         var result = ApostlesBlessingFactory.Resolve(_alice, mox);
 
@@ -122,7 +121,7 @@ public class ApostlesBlessingFactoryTests
         var bear = new Creature("Grizzly Bear", "{1}{G}", 2, 2);
         bear.SetOwner(_alice);
         bear.SetController(_alice);
-        bear.SetZone(ZoneType.Graveyard); // already died.
+        _game.Place(_alice, bear, ZoneType.Graveyard); // already died.
 
         var result = ApostlesBlessingFactory.Resolve(_alice, bear);
         result.Target.Should().BeNull();
@@ -133,8 +132,7 @@ public class ApostlesBlessingFactoryTests
     {
         var mountain = new Land("Mountain", subtypes: new[] { CardSubtype.Mountain })
             { Owner = _alice, Controller = _alice };
-        mountain.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(mountain);
+        _game.Place(_alice, mountain);
 
         var result = ApostlesBlessingFactory.Resolve(_alice, mountain);
         result.Target.Should().BeNull();
@@ -143,13 +141,11 @@ public class ApostlesBlessingFactoryTests
     [Fact]
     public void Resolve_CreatureTarget_EOTExpiry_ClearsProtection()
     {
-        var effects = new ContinuousEffectsService();
+        var effects = _game.Services.Effects;
         var bear = new Creature("Grizzly Bear", "{1}{G}", 2, 2);
         bear.SetOwner(_alice);
         bear.SetController(_alice);
-        bear.SetZone(ZoneType.Battlefield);
-        bear.ActiveEffects = effects;
-        _alice.Zones.Battlefield.AddCard(bear);
+        _game.Place(_alice, bear);
 
         ApostlesBlessingFactory.Resolve(
             _alice, bear,

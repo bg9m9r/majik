@@ -45,7 +45,7 @@ public sealed class RevealCardOrPayManaAdditionalCost : IAddsManaToTotalCost, IC
     /// <summary>The cards the reveal may use. (Whether to reveal or pay is not
     /// yet the player's choice: #4015.)</summary>
     public IReadOnlyList<ICard> EligibleCards(Player player) =>
-        player == null || ChosenOption == 1 ? Array.Empty<ICard>() : player.Zones.Hand.GetCards().Where(c => c.HasSubtype(Subtype)).ToList();
+        player == null || ChosenOption == 1 ? Array.Empty<ICard>() : player.Zones.Hand.GetCards().Where(c => CurrentTypes.HasSubtype(c, Subtype)).ToList();
 
     public bool CanPay(Player caster) => CanPayToCast(caster, null);
 
@@ -70,7 +70,7 @@ public sealed class RevealCardOrPayManaAdditionalCost : IAddsManaToTotalCost, IC
     }
 
     private ICard? RevealCandidate(Player caster, ICard? spell) =>
-        AdditionalCostHand.Without(caster, spell).FirstOrDefault(c => c.HasSubtype(Subtype));
+        AdditionalCostHand.Without(caster, spell).FirstOrDefault(c => CurrentTypes.HasSubtype(c, Subtype));
 
     /// <summary>CR 601.2f — the mana, added to the total cost, when the
     /// other option cannot be paid.</summary>

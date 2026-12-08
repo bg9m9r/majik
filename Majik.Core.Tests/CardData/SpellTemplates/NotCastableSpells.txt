@@ -1,7 +1,11 @@
 # Instants and sorceries with no spell definition (#3538). Shrink-only: a spell leaves when it
 # becomes castable; none may be added without the owner (checked, with a game's services, against the commit before #3889).
+# Authority for the rows added since: the owner decisions #4884 and #4885 (2026-12-07): a spell that is not proved to do what its card prints is refused.
 # #4005 (board wipes): template-only spells whose sweep text a template now refuses (it read only part of it, e.g. "each creature target player controls" as every creature) are not castable until a template reads them; none is implemented.
 # #4700: rows the Legacy and Vintage pool added with a factory but no cast definition; refused (#4795).
+# #4908: spells a template bound with a target phrase the card does not print (wider or other targets than its text allows); refused until the template passes the printed phrase (#4916).
+# #4887 (owner decision #4885): convoke and strive spells the wrapper template bound "in full" whatever the template under the keyword line dropped ("up to two", a second sentence, a mode), or with no effect at all; none is implemented.
+# #4887 (owner decisions #4884, #4885; seen in #4839): spells bound through the stub template for "gains protection from the color of your choice", which asked for no color and granted a protection that protected from nothing (CR 702.16); the template is removed and none is implemented.
 Abuelo's Awakening
 Abzan Advantage
 Academic Dispute
@@ -10,6 +14,8 @@ Acquire
 Act on Impulse
 Ad Nauseam
 Advice from the Fae
+Aerial Formation
+Aerial Volley
 Aether Snap
 Aether Spike
 Aether Tradewinds
@@ -17,6 +23,7 @@ Aetherspouts
 Agadeem's Awakening // Agadeem, the Undercrypt
 Aggravate
 Agonizing Memories
+Ajani's Presence
 Alchemist's Retrieval
 Alesha's Legacy
 Alive // Well
@@ -24,6 +31,7 @@ Allied Assault
 Allies at Last
 Allure of the Unknown
 Alpha Brawl
+Anchor to the Aether
 Ancient Vendetta
 Angel's Grace
 Angelic Intervention
@@ -35,6 +43,7 @@ Another Round
 Anzrag's Rampage
 Apex of Power
 Appeal // Authority
+Appeal to Eirdu
 Arcane Omens
 Arcbond
 Archaic's Agony
@@ -94,16 +103,20 @@ Biogenic Upgrade
 Biomass Mutation
 Biorhythm
 Bioshift
+Bite Down
 Bitter Ordeal
 Black Sun's Zenith
 Blackmail
 Blacksmith's Skill
+Blessed Breath
 Blessings of Nature
 Blind with Anger
+Blinding Flare
 Blinding Fog
 Blinkmoth Infusion
 Blitz of the Thunder-Raptor
 Blood Tribute
+Bloodline Bidding
 Bloodscent
 Bloodsoaked Insight // Sanguine Morass
 Blot Out
@@ -128,6 +141,7 @@ Built to Smash
 Bulk Up
 Burn at the Stake
 Burning Curiosity
+Burning Sun's Fury
 Bury in Books
 By Invitation Only
 Cabal Ritual
@@ -148,10 +162,12 @@ Cauldron Haze
 Cauldron's Gift
 Cease // Desist
 Celestial Flare
+Center Soul
 Cerebral Eruption
 Chain Reaction
 Chameleon Blur
 Channel Harm
+Chant of Vitu-Ghazi
 Chaotic Backlash
 Chaotic Transformation
 Charge of the Forever-Beast
@@ -172,11 +188,13 @@ Coax from the Blind Eternities
 Collected Conjuring
 Collision // Colossus
 Collision Course
+Colossal Heroics
 Combustion Technique
 Comet Storm
 Command the Dreadhorde
 Commit // Memory
 Commune with Lava
+Complete the Circuit
 Confiscation Coup
 Conflagrate
 Conflux
@@ -184,6 +202,7 @@ Congregation at Dawn
 Connive // Concoct
 Consecrate // Consume
 Consign // Oblivion
+Consign to Dust
 Consult the Star Charts
 Consume the Meek
 Consuming Corruption
@@ -200,6 +219,7 @@ Crash Landing
 Creeping Renaissance
 Crime // Punishment
 Crippling Fear
+Cruel Feeding
 Cruelclaw's Heist
 Crush Underfoot
 Cryoclasm
@@ -211,6 +231,7 @@ Curse of the Cabal
 Curse of the Swine
 Curse of the Werefox
 Cut // Ribbons
+Cut Short
 Cut Your Losses
 Cut of the Profits
 Cut the Tethers
@@ -235,6 +256,7 @@ Debt to the Deathless
 Decree of Pain
 Deem Inferior
 Defend the Celestus
+Deft Dismissal
 Deglamer
 Delirium Skeins
 Deliver Unto Evil
@@ -244,11 +266,13 @@ Deploy the Gatewatch
 Depose // Deploy
 Descent of the Dragons
 Desperate Ritual
+Desperate Stand
 Destined // Lead
 Destined Confrontation
 Desynchronization
 Devastating Onslaught
 Devastation Tide
+Devouring Light
 Dichotomancy
 Die Young
 Dig Through Time
@@ -266,9 +290,11 @@ Displace
 Displacement Wave
 Display of Power
 Dispossess
+Distress
 Disturbed Slumber
 Disturbing Plot
 Divergent Equation
+Divest
 Divide by Zero
 Divine Deflection
 Divine Reckoning
@@ -315,6 +341,7 @@ Elemental Teachings
 Elemental Uprising
 Eliminate the Competition
 Ember Gale
+Emerge Unscathed
 Emergent Ultimatum
 Emeria's Call // Emeria, Shattered Skyclave
 Empty the Catacombs
@@ -323,6 +350,7 @@ End Hostilities
 End of the Hunt
 End the Festivities
 Endless Detour
+Endless Obedience
 Enduring Ideal
 Engulf the Shore
 Enshrined Memories
@@ -341,6 +369,7 @@ Ethereal Ambush
 Ethereal Haze
 Evacuation
 Even the Score
+Excommunicate
 Executioner's Swing
 Exhaustion
 Exhume
@@ -386,6 +415,7 @@ Finale of Revelation
 Find // Finality
 Fire Giant's Fury
 Fire Magic
+Fire at Will
 Fireball
 Firemind's Foresight
 Firespout
@@ -455,9 +485,11 @@ Glistening Dawn
 Glorious End
 Go Nuts!
 Goblin Gathering
+Gods Willing
 Graceful Reprieve
 Graceful Takedown
 Granulate
+Grasp of Phantoms
 Grasping Current
 Grave Strength
 Great Train Heist
@@ -467,6 +499,7 @@ Grim Contest
 Grim Reminder
 Grim Return
 Grind // Dust
+Griptide
 Ground Assault
 Ground Rift
 Gruesome Encore
@@ -479,10 +512,13 @@ Hail Storm
 Hail of Arrows
 Hallow
 Hallowed Burial
+Hard-Hitting Question
 Harm's Way
 Harmless Assault
 Harmless Offering
+Harmonized Crescendo
 Harness Infinity
+Harness by Force
 Harrow
 Harsh Sustenance
 Haunting Echoes
@@ -509,6 +545,7 @@ Hold the Line
 Hostile Negotiations
 Hour of Devastation
 Hour of Eternity
+Hour of Need
 Hubris
 Hunt Down
 Hunt the Hunter
@@ -522,6 +559,7 @@ Hustle // Bustle
 Hydroform
 Ice Magic
 Identity Crisis
+Ignite Disorder
 Ignite Memories
 Ill-Timed Explosion
 Imaginary Threats
@@ -578,6 +616,7 @@ Kazuul's Fury // Kazuul's Cliffs
 Khalni Ambush // Khalni Territory
 Killing Wave
 Kindle the Carnage
+Kiora's Dismissal
 Kitsune's Technique
 Kjeldoran War Cry
 Klothys's Design
@@ -586,6 +625,7 @@ Kor Dirge
 Kruphix's Insight
 Lair Delve
 Last March of the Ents
+Launch the Fleet
 Lavalanche
 Lead the Stampede
 Leave // Chance
@@ -631,6 +671,7 @@ Mass Manipulation
 Mass Polymorph
 Massive Raid
 Master Warcraft
+Master's Rebuke
 Mathemagics
 Meeting of the Five
 Meltdown
@@ -694,17 +735,21 @@ Mythos of Vadrok
 Nahiri's Sacrifice
 Natural Affinity
 Natural Obsolescence
+Nature's Panoply
 Nature's Way
 Necromentia
 Necrotic Wound
 Neutralize the Guards
 Never // Return
 Neverending Torment
+Night Terrors
 Nightcreep
 Nightmare Incursion
+Nightmare Void
 Nightmare's Thirst
 Nightmarish End
 Nissa's Encouragement
+Nissa's Expedition
 Nissa's Pilgrimage
 Nissa's Triumph
 Noggin Whack
@@ -748,6 +793,7 @@ Perilous Predicament
 Perish the Thought
 Persecute
 Pestilent Cauldron // Restorative Burst
+Phalanx Formation
 Phyrexian Rebirth
 Pillage the Bog
 Pitiless Carnage
@@ -758,6 +804,7 @@ Plow Under
 Pollen Lullaby
 Polliwallop
 Polymorphist's Jest
+Polymorphous Rush
 Ponder
 Portent of Calamity
 Postmortem Lunge
@@ -779,6 +826,7 @@ Profit // Loss
 Protect // Serve
 Providence
 Psychic Drain
+Psychic Spear
 Psychic Spiral
 Pull from Eternity
 Pull from Tomorrow
@@ -792,6 +840,7 @@ Pyrrhic Revival
 Pyrrhic Strike
 Quag Feast
 Quicksilver Geyser
+Rabid Bite
 Radiant Flames
 Rags // Riches
 Raise the Past
@@ -822,6 +871,7 @@ Reconstruct History
 Recurring Insight
 Red Sun's Twilight
 Redeem
+Redeem the Lost
 Redirect
 Redirect Lightning
 Reduce // Rubble
@@ -831,6 +881,7 @@ Reforge the Soul
 Refraction Trap
 Refuse // Cooperate
 Regenerate
+Reknit
 Relentless Advance
 Relentless Assault
 Relic's Roar
@@ -855,6 +906,7 @@ Retether
 Retract
 Return the Favor
 Return to Action
+Return to the Ranks
 Return to the Sewers
 Revealing Wind
 Revenge of the Hunted
@@ -886,12 +938,14 @@ Roar of Reclamation
 Roar of the Crowd
 Rob the Archives
 Rockalanche
+Rocky Rebuke
 Roil's Retribution
 Role Reversal
 Rolling Thunder
 Rona's Vortex
 Rookie Mistake
 Rough // Tumble
+Rouse the Mob
 Rumbling Rockslide
 Run Amok
 Run Away Together
@@ -929,6 +983,7 @@ Seasons Past
 Secret Salvage
 Secret of Bloodbending
 See Double
+Seeker's Folly
 Seismic Sense
 Seismic Strike
 Seize the Storm
@@ -939,14 +994,17 @@ Self-Destruct
 Self-Inflicted Wound
 Serene Remembrance
 Serpentine Ambush
+Setessan Tactics
 Shadow Prophecy
 Shadow of the Enemy
 Shadow of the Grave
 Shadows' Verdict
 Shape Anew
 Shard Convergence
+Shatter the Source
 Shattered Perception
 Shatterskull Smashing // Shatterskull, the Hammer Pass
+Shelter
 Shielded Passage
 Shields of Velis Vel
 Shifting Borders
@@ -962,6 +1020,7 @@ Siege of Towers
 Sigil Blessing
 Signal the Clans
 Silence
+Silence the Believers
 Silundi Vision // Silundi Isle
 Silver Scrutiny
 Single Combat
@@ -979,6 +1038,7 @@ Smell Fear
 Smuggler's Surprise
 Solar Blaze
 Solar Tide
+Solidarity of Heroes
 Solstice Revelations
 Song-Mad Treachery // Song-Mad Ruins
 Sorceress's Schemes
@@ -1014,6 +1074,7 @@ Spring // Mind
 Spry and Mighty
 Square Up
 Squirming Emergence
+Stain the Mind
 Start // Finish
 Startled Awake // Persistent Nightmare
 Startling Development
@@ -1022,6 +1083,7 @@ Stave Off
 Steam Augury
 Step Between Worlds
 Step Through
+Stew the Coneys
 Stolen Goods
 Stolen Uniform
 Stonefury
@@ -1062,10 +1124,12 @@ Swallowed by Leviathan
 Swat Away
 Sway of the Stars
 Swift Justice
+Swirling Torrent
 Switcheroo
 Sword-Point Diplomacy
 Sylvan Awakening
 Synchronized Charge
+Tail Slash
 Talara's Bane
 Talent of the Telepath
 Tandem Takedown
@@ -1076,10 +1140,12 @@ Tears of Rage
 Tectonic Hazard
 Telemin Performance
 Telling Time
+Temporal Cleansing
 Temporal Eddy
 Temporal Intervention
 Tempted by the Oriq
 Tenacity
+Tenderize
 Tendrils of Corruption
 Tergrid's Shadow
 Terminal Velocity
@@ -1108,6 +1174,7 @@ Thunder Salvo
 Thunderous Debut
 Thwart the Enemy
 Tifa's Limit Break
+Time Ebb
 Time Stop
 Titanic Ultimatum
 Together as One
@@ -1122,6 +1189,7 @@ Trade the Helm
 Tragic Arrogance
 Trait Doctoring
 Traitor's Clutch
+Transcendent Message
 Transgress the Mind
 Trapfinder's Trick
 Traumatize
@@ -1145,6 +1213,7 @@ Turn to Frog
 Turntimber Symbiosis // Turntimber, Serpentine Wood
 Turtles Forever
 Turtles in Time
+Twinflame
 Twinstrike
 Twist Allegiance
 Tyrannize
@@ -1197,6 +1266,7 @@ Volcanic Rush
 Volcanic Salvo
 Wail of the Forgotten
 Wake to Slaughter
+Wanderwine Farewell
 War Report
 Wargate
 Warp World
@@ -1217,6 +1287,7 @@ Whiplash Trap
 Whirlwind Denial
 Whispering Madness
 White Sun's Twilight
+Wicked Slumber
 Widespread Brutality
 Widow's Bite
 Wild Onslaught
@@ -1227,8 +1298,10 @@ Wildcall
 Windborne Charge
 Winding Way
 Winds of Qal Sisma
+Wing Puncture
 Wing Shards
 Wings of Velis Vel
+Winnowing
 Wisdom of Ages
 Wisecrack
 Witch's Vengeance

@@ -1,0 +1,5 @@
+card	line	proved by	text
+Nethergoyf	hash	bc8703ea98afdb60	
+Nethergoyf	0	-	{B} Creature — Lhurgoyf */1+*
+Nethergoyf	1	-	Nethergoyf's power is equal to the number of card types among cards in your graveyard and its toughness is equal to that number plus 1.
+Nethergoyf	2	-	Escape—{2}{B}, Exile any number of other cards from your graveyard with four or more card types among them.

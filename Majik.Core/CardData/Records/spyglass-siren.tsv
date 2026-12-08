@@ -1,0 +1,5 @@
+card	line	proved by	text
+Spyglass Siren	hash	80188a33fa8bdc12	
+Spyglass Siren	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{U} Creature — Siren Pirate 1/1
+Spyglass Siren	1	PredefinedTokenCardsInAGameTests.SpyglassSiren_HasFlying	Flying
+Spyglass Siren	2	family:map(you;1;this enters)	When this creature enters, create a Map token.

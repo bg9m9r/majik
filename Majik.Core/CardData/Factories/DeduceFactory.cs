@@ -97,7 +97,7 @@ public static class DeduceFactory
                     // CR 701.39 — Investigate: create one Clue token under the
                     // caster (a colourless artifact with the "{2}, Sacrifice
                     // this token: Draw a card." activated ability).
-                    TokenFactory.CreateClue(caster, ResolvingGame.Zones(rc, zoneService));
+                    Majik.Core.Primitives.Fx.Investigate(caster, ResolvingGame.Zones(rc, zoneService));
                 }),
         };
     }

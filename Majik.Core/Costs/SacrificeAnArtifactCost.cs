@@ -82,7 +82,7 @@ public sealed class SacrificeAnArtifactCost : ICost, IChoosePermanentToSacrifice
                 : $"sacrifice an artifact other than {_excludeSource.Name}");
 
     private bool IsEligible(Permanent p) =>
-        p.HasType(CardType.Artifact)
+        CurrentTypes.HasType(p, CardType.Artifact)
         && (_excludeSource == null || !ReferenceEquals(p, _excludeSource))
         && (!_requireNontoken || !p.IsToken);
 

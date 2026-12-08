@@ -168,7 +168,7 @@ public static class SenseisDiviningTopFactory
                 TopOrder: peeked.ToList());
         }
 
-        ScryAction.Apply(controller, peeked.Count, decision);
+        ScryAction.PutBack(controller, peeked.Count, decision);
     }
 
     /// <summary>

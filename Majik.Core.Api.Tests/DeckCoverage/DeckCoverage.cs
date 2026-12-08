@@ -55,7 +55,7 @@ public static class DeckCoverage
     public static IReadOnlyList<DeckEntry> Entries()
     {
         var entries = new List<DeckEntry>();
-        foreach (var deck in BotDeckCatalog.Archetypes.OrderBy(a => a, StringComparer.Ordinal))
+        foreach (var deck in BotDeckCatalog.AllArchetypes.OrderBy(a => a, StringComparer.Ordinal))
         {
             foreach (var (list, cards) in new[] { ("main", BotDeckCatalog.Get(deck)), ("sideboard", BotDeckCatalog.GetSideboard(deck)) })
                 foreach (var g in cards.GroupBy(c => c).OrderBy(g => g.Key, StringComparer.Ordinal))

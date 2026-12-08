@@ -14,6 +14,7 @@ using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Costs;
 
@@ -30,17 +31,16 @@ namespace Majik.Core.Tests.Costs;
 /// </summary>
 public class ImproviseAdditionalCostTests
 {
-    private readonly EventBus _bus = new();
-    private readonly Majik.Core.Stack.Stack _stack;
-    private readonly ZoneService _zones;
+    private readonly TestGame _game = new();
+    private Majik.Core.Events.IEventBus _bus => _game.Services.EventBus;
+    private Majik.Core.Stack.Stack _stack => _game.Services.Stack;
+    private ZoneService _zones => _game.Services.Zones;
     private readonly SpellCastFlow _flow;
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     public ImproviseAdditionalCostTests()
     {
-        _stack = new Majik.Core.Stack.Stack(_bus);
-        _zones = new ZoneService(_bus);
         _flow = new SpellCastFlow(_stack, _zones, _bus);
     }
 
@@ -51,8 +51,7 @@ public class ImproviseAdditionalCostTests
         var a = new Artifact(name, "{0}");
         a.SetOwner(p);
         a.SetController(p);
-        a.SetZone(ZoneType.Battlefield);
-        p.Zones.Battlefield.AddCard(a);
+        _game.Place(p, a);
         if (tapped) a.Tap();
         return a;
     }
@@ -60,8 +59,7 @@ public class ImproviseAdditionalCostTests
     private Creature SeedKappaInHand(Player p)
     {
         var kappa = KappaCannoneerFactory.Create(p);
-        kappa.SetZone(ZoneType.Hand);
-        p.Zones.Hand.AddCard(kappa);
+        _game.Place(p, kappa, ZoneType.Hand);
         return kappa;
     }
 
@@ -143,8 +141,7 @@ public class ImproviseAdditionalCostTests
         var bear = new Creature("Grizzly Bears", "{1}{G}", 2, 2);
         bear.SetOwner(_alice);
         bear.SetController(_alice);
-        bear.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(bear);
+        _game.Place(_alice, bear);
 
         new ImproviseAdditionalCost(kappa, new Permanent[] { bear })
             .CanPay(_alice).Should().BeFalse();
@@ -223,16 +220,14 @@ public class ImproviseAdditionalCostTests
 
         // Artifact creature — selected via HasType(Artifact), not OfType<Artifact>.
         var artifactCreature = KappaCannoneerFactory.Create(_alice);
-        artifactCreature.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(artifactCreature);
+        _game.Place(_alice, artifactCreature);
 
         var foreign = SeedArtifactOnBattlefield(_bob, "Foreign Sol Ring");
 
         var bear = new Creature("Bear", "{1}{G}", 2, 2);
         bear.SetOwner(_alice);
         bear.SetController(_alice);
-        bear.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(bear);
+        _game.Place(_alice, bear);
 
         var pool = ImproviseAdditionalCost.AvailableArtifacts(_alice);
 
@@ -379,8 +374,7 @@ public class ImproviseAdditionalCostTests
     {
         var bolt = new Instant("Lightning Bolt", "{R}");
         bolt.SetOwner(_alice);
-        bolt.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(bolt);
+        _game.Place(_alice, bolt, ZoneType.Hand);
         SeedArtifactOnBattlefield(_alice, "Sol Ring");
 
         var probe = new ImproviseAltCostProbe();

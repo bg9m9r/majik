@@ -168,7 +168,7 @@ public sealed class HeuristicBotAgent : IPlayerAgent
         // is the engine's live LandDropTracker truth (handles extra-drop caps).
         if (!ctx.LandPlayAvailable) return null;
         var land = ctx.Self.Zones.Hand.GetCards()
-            .FirstOrDefault(c => c.HasType(CardType.Land)
+            .FirstOrDefault(c => CurrentTypes.HasType(c, CardType.Land)
                 && !_failedThisTurn.Contains(c.InstanceId));
 
         // CR 601.3e / CR 305.6 — Courser of Kruphix / Augur of Autumn / Oracle
@@ -216,7 +216,7 @@ public sealed class HeuristicBotAgent : IPlayerAgent
             .Where(c => c is Card concrete
                 && ReferenceEquals(concrete.RuntimeExileCastAllowedCaster, ctx.Self));
         var pool = hand.Concat(graveyard).Concat(exile)
-            .Where(c => !c.HasType(CardType.Land))
+            .Where(c => !CurrentTypes.HasType(c, CardType.Land))
             .Where(IsCastableSpell)
             .Where(c => sorceryWindow || IsInstantSpeed(c))
             .Where(c => !_failedThisTurn.Contains(c.InstanceId))
@@ -411,7 +411,7 @@ public sealed class HeuristicBotAgent : IPlayerAgent
             | BotIntent.CombatTrick | BotIntent.Protection | BotIntent.Bounce;
 
         var instants = ctx.Self.Zones.Hand.GetCards()
-            .Where(c => c.HasType(CardType.Instant))
+            .Where(c => CurrentTypes.HasType(c, CardType.Instant))
             .Where(c => !_failedThisTurn.Contains(c.InstanceId))
             .Where(c =>
                 _cardRepository == null
@@ -423,7 +423,7 @@ public sealed class HeuristicBotAgent : IPlayerAgent
         var opp = ctx.AllPlayers.FirstOrDefault(p => !ReferenceEquals(p, ctx.Self));
         if (opp == null) return 0;
         var oppHasOffense = opp.Zones.Battlefield.GetCards()
-            .OfType<Creature>().Any(c => !c.IsTapped);
+            .Creatures().Any(c => !c.IsTapped);
         if (!oppHasOffense) return 0;
 
         return Majik.Core.ValueObjects.ManaCost.Parse(instants[0].ManaCost ?? "").TotalValue;
@@ -467,18 +467,18 @@ public sealed class HeuristicBotAgent : IPlayerAgent
     {
         var bonus = 0;
         var ourCreatures = ctx.Self.Zones.Battlefield.GetCards()
-            .OfType<Creature>().Count();
+            .Creatures().Count();
         var ourLands = ctx.Self.Zones.Battlefield.GetCards()
-            .OfType<Land>().Count();
+            .Count(c => CurrentTypes.HasType(c, CardType.Land));
         var opp = ctx.AllPlayers.FirstOrDefault(p => !ReferenceEquals(p, ctx.Self));
         var oppHasFinisher = opp != null && opp.Zones.Battlefield.GetCards()
-            .OfType<Creature>().Any(c => c.Power >= 5);
+            .Creatures().Any(c => c.GetEffectivePower() >= 5);
 
-        if (card.HasType(CardType.Creature) && ourCreatures < 2) bonus += 3;
+        if (CurrentTypes.HasType(card, CardType.Creature) && ourCreatures < 2) bonus += 3;
         if (sorceryWindow)
         {
-            if (card.HasType(CardType.Sorcery)) bonus += 1;
-            if (card.HasType(CardType.Instant)) bonus -= 1;
+            if (CurrentTypes.HasType(card, CardType.Sorcery)) bonus += 1;
+            if (CurrentTypes.HasType(card, CardType.Instant)) bonus -= 1;
         }
 
         // Intent bias. No-ops when intent is None — legacy bonus shape preserved
@@ -543,19 +543,19 @@ public sealed class HeuristicBotAgent : IPlayerAgent
     }
 
     private static bool IsCastableSpell(ICard c) =>
-        c.HasType(CardType.Creature)
-        || c.HasType(CardType.Artifact)
-        || c.HasType(CardType.Enchantment)
-        || c.HasType(CardType.Planeswalker)
-        || c.HasType(CardType.Instant)
-        || c.HasType(CardType.Sorcery);
+        CurrentTypes.HasType(c, CardType.Creature)
+        || CurrentTypes.HasType(c, CardType.Artifact)
+        || CurrentTypes.HasType(c, CardType.Enchantment)
+        || CurrentTypes.HasType(c, CardType.Planeswalker)
+        || CurrentTypes.HasType(c, CardType.Instant)
+        || CurrentTypes.HasType(c, CardType.Sorcery);
 
     /// <summary>Castable at instant speed: Instants, or permanents with the
     /// Flash keyword (CR 702.8). Sorcery-speed cards (sorceries, vanilla
     /// creatures, etc.) are filtered out during instant windows.</summary>
     private static bool IsInstantSpeed(ICard c)
     {
-        if (c.HasType(CardType.Instant)) return true;
+        if (CurrentTypes.HasType(c, CardType.Instant)) return true;
         return c.Abilities.OfType<KeywordAbility>().Any(k =>
             string.Equals(k.Keyword, "Flash", StringComparison.OrdinalIgnoreCase));
     }
@@ -670,7 +670,7 @@ public sealed class HeuristicBotAgent : IPlayerAgent
         // 60-card decks want 2–4 lands in their opening seven). Below
         // 2 = mana-screwed; above 5 = mana-flooded. Always keep after
         // 3 mulligans to avoid digging into a one-card hand.
-        var landCount = hand.Count(c => c.HasType(CardType.Land));
+        var landCount = hand.Count(c => CurrentTypes.HasType(c, CardType.Land));
         var keep = mulligansTaken >= 3 || (landCount >= 2 && landCount <= 5);
         return Task.FromResult(keep ? MulliganDecision.Keep : MulliganDecision.Mulligan);
     }
@@ -773,8 +773,8 @@ public sealed class HeuristicBotAgent : IPlayerAgent
                 if (ReferenceEquals(p, opponent)) return 1000 - p.LifeTotal;
                 return 0;
 
-            case Creature c:
-                var bigThreat = c.Power * 10 + c.Toughness;
+            case Permanent c when c.IsEffectivelyCreature():
+                var bigThreat = c.GetEffectivePower() * 10 + c.GetEffectiveToughness();
                 if (Majik.Core.Combat.CombatAbilities.HasFlying(c)) bigThreat += 5;
                 if (Majik.Core.Combat.CombatAbilities.HasTrample(c)) bigThreat += 5;
                 if (Majik.Core.Combat.CombatAbilities.HasLifelink(c)) bigThreat += 8;
@@ -784,11 +784,11 @@ public sealed class HeuristicBotAgent : IPlayerAgent
                 // prefer our attackers (power) over flat board stats.
                 if (intent.HasAny(BotIntent.Removal | BotIntent.Burn))
                 {
-                    bigThreat += c.Power * 5;                         // emphasise power
+                    bigThreat += c.GetEffectivePower() * 5;                         // emphasise power
                 }
                 if (intent.HasAny(BotIntent.Buff | BotIntent.CombatTrick))
                 {
-                    bigThreat += c.Power * 3;                         // bias toward existing attackers
+                    bigThreat += c.GetEffectivePower() * 3;                         // bias toward existing attackers
                 }
                 // For removal: opponent's biggest is BEST; ours is WORST.
                 // For buff: ours is BEST; opponent's is WORST.
@@ -841,10 +841,10 @@ public sealed class HeuristicBotAgent : IPlayerAgent
     private static object? PickCreatureTarget(GameContext ctx, Player? opponent, bool preferSelf)
     {
         var pool = (preferSelf ? ctx.Self : opponent)?.Zones.Battlefield
-            .GetCards().OfType<Creature>();
+            .GetCards().Creatures();
         if (pool == null) return null;
         return pool
-            .OrderByDescending(c => c.Power * 10 + c.Toughness)
+            .OrderByDescending(c => c.GetEffectivePower() * 10 + c.GetEffectiveToughness())
             .FirstOrDefault();
     }
 
@@ -889,7 +889,7 @@ public sealed class HeuristicBotAgent : IPlayerAgent
         // of casting the bot proposed (an alternative cost when it chose one).
         // A spell whose definition reads no X (#4000) gains nothing from X.
         if (ctx.SpellDefinitions?.Invoke(source, ctx.Self) is { HasVariableX: false }
-            && (source.HasType(Majik.Core.Cards.Types.CardType.Instant) || source.HasType(Majik.Core.Cards.Types.CardType.Sorcery)))
+            && (CurrentTypes.HasType(source, Majik.Core.Cards.Types.CardType.Instant) || CurrentTypes.HasType(source, Majik.Core.Cards.Types.CardType.Sorcery)))
             return Task.FromResult(0);
         var alternative = _lastProposed == source.InstanceId ? _lastProposedAlternative : null;
         // The largest X whose TOTAL (X added, then every tax, reduction and
@@ -993,9 +993,9 @@ public sealed class HeuristicBotAgent : IPlayerAgent
 
         var opp = ctx.AllPlayers.FirstOrDefault(p => !ReferenceEquals(p, ctx.Self));
         var oppHasCreature = opp != null
-            && opp.Zones.Battlefield.GetCards().OfType<Creature>().Any();
+            && opp.Zones.Battlefield.GetCards().Creatures().Any();
         var ourCreatureCount = ctx.Self.Zones.Battlefield.GetCards()
-            .OfType<Creature>().Count();
+            .Creatures().Count();
         var ourLifeLow = ctx.Self.LifeTotal <= 8;
         // A counter mode needs an opposing spell to aim at (CR 601.2c): with
         // only abilities or its own spells on the stack it has no target.
@@ -1032,9 +1032,9 @@ public sealed class HeuristicBotAgent : IPlayerAgent
     {
         var opp = ctx.AllPlayers.FirstOrDefault(p => !ReferenceEquals(p, ctx.Self));
         var oppHasCreature = opp != null
-            && opp.Zones.Battlefield.GetCards().OfType<Creature>().Any();
+            && opp.Zones.Battlefield.GetCards().Creatures().Any();
         var ourCreatureCount = ctx.Self.Zones.Battlefield.GetCards()
-            .OfType<Creature>().Count();
+            .Creatures().Count();
         var ourLifeLow = ctx.Self.LifeTotal <= 8;
 
         var bestIdx = 0;

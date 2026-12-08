@@ -1,0 +1,5 @@
+card	line	proved by	text
+Commercial District	hash	16950f63cb782dd2	
+Commercial District	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land — Mountain Forest
+Commercial District	1	LinesBesideKeywordActionsInAGameTests.ASurveilLand_EntersTapped	This land enters tapped.
+Commercial District	2	family:surveil(you;1;this enters)	When this land enters, surveil 1.

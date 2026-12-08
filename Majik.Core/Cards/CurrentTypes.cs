@@ -59,6 +59,22 @@ public static class CurrentTypes
             ? effects.EffectiveSubtypes(p).Contains(subtype)
             : card.HasSubtype(subtype);
 
+    /// <summary>CR 205.1b / 613.1d / 604.3 — every card type
+    /// <paramref name="card"/> has right now; the list behind
+    /// <see cref="HasType"/>, for a caller that compares whole type lines (a
+    /// protection quality, a move's last-known information).</summary>
+    public static IReadOnlyCollection<CardType> Types(ICard card) =>
+        card is Permanent { Zone: ZoneType.Battlefield, ActiveEffects: { } effects } p
+            ? effects.EffectiveTypes(p)
+            : card.CardTypes;
+
+    /// <summary>CR 205.1b / 613.1d — the subtype counterpart of
+    /// <see cref="Types"/>.</summary>
+    public static IReadOnlyCollection<CardSubtype> Subtypes(ICard card) =>
+        card is Permanent { Zone: ZoneType.Battlefield, ActiveEffects: { } effects } p
+            ? effects.EffectiveSubtypes(p)
+            : card.Subtypes;
+
     /// <summary>The permanents among <paramref name="cards"/> that are creatures
     /// right now (CR 205.1b, 613.1d). Use in place of
     /// <c>OfType&lt;Creature&gt;()</c> in a target candidate pool.</summary>

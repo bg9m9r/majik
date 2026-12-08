@@ -107,7 +107,7 @@ public static class PlayWithFireFactory
 
                         // CR 701.20 / CR 608.2e step 2 — scry 1 for the caster.
                         var peeked = ScryAction.Peek(caster, ScryAmount);
-                        if (peeked.Count == 0)
+                        if (ScryAction.NothingToSee(caster, ScryAmount, peeked))
                         {
                             return; // empty library — scry short-circuits cleanly.
                         }
@@ -127,7 +127,7 @@ public static class PlayWithFireFactory
                                 TopOrder: Array.Empty<ICard>());
                         }
 
-                        ScryAction.Apply(caster, peeked.Count, decision);
+                        ScryAction.Apply(caster, ScryAmount, decision);
                     }),
                 };
             });

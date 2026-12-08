@@ -11,6 +11,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
 using Xunit;
 using Xunit.Abstractions;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Primitives;
 
@@ -23,15 +24,16 @@ namespace Majik.Core.Tests.Primitives;
 /// </summary>
 public sealed class ProliferateTests(ITestOutputHelper output)
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     private Creature OnBattlefield(Player controller, string name, params (CounterType Kind, int Count)[] counters)
     {
         var creature = new Creature(name, "1G", 3, 3);
         creature.SetOwner(controller);
         creature.SetController(controller);
-        controller.Zones.Battlefield.AddCard(creature);
+        _game.Place(controller, creature);
         foreach (var (kind, count) in counters) creature.Counters.Add(kind, count);
         return creature;
     }
@@ -91,7 +93,7 @@ public sealed class ProliferateTests(ITestOutputHelper output)
         var theirGrown = OnBattlefield(_bob, "TheirGrown", (CounterType.PlusOnePlusOne, 1));
         var theirWithered = OnBattlefield(_bob, "TheirWithered", (CounterType.MinusOneMinusOne, 1));
         var agent = new RecordingBot();
-        var game = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, null, new Majik.Core.Stack.Stack());
+        var game = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, null, _game.Services.Stack);
         var ctx = new ResolutionContext(_alice, agent, game, Array.Empty<IReadOnlyList<object>>());
 
         var chosen = await Proliferate.RunAsync(ctx);
@@ -117,7 +119,7 @@ public sealed class ProliferateTests(ITestOutputHelper output)
         var theirGrown = OnBattlefield(_bob, "TheirGrown", (CounterType.PlusOnePlusOne, 1));
         var plain = OnBattlefield(_bob, "Plain");
         _bob.AddPoisonCounters(1);
-        var game = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, null, new Majik.Core.Stack.Stack());
+        var game = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, null, _game.Services.Stack);
 
         // The player picks Bob's creature (any number, even an opponent's own
         // good counters) and names a permanent with no counter, which is not a
@@ -136,7 +138,7 @@ public sealed class ProliferateTests(ITestOutputHelper output)
     public async Task RunAsync_ChoosingNone_ChangesNothing()
     {
         var ownGrown = OnBattlefield(_alice, "OwnGrown", (CounterType.PlusOnePlusOne, 1));
-        var game = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, null, new Majik.Core.Stack.Stack());
+        var game = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, null, _game.Services.Stack);
 
         var chosen = await Proliferate.RunAsync(new ResolutionContext(
             _alice, new Answering(), game, Array.Empty<IReadOnlyList<object>>()));
@@ -150,7 +152,7 @@ public sealed class ProliferateTests(ITestOutputHelper output)
     {
         OnBattlefield(_alice, "Plain");
         var agent = new RecordingBot();
-        var game = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, null, new Majik.Core.Stack.Stack());
+        var game = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, null, _game.Services.Stack);
 
         var chosen = await Proliferate.RunAsync(new ResolutionContext(_alice, agent, game, Array.Empty<IReadOnlyList<object>>()));
 

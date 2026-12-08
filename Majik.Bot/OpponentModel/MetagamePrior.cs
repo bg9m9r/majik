@@ -28,7 +28,7 @@ public static class MetagamePrior
     {
         const double Floor = 1.0;  // any catalog archetype missing from Raw gets a small floor → never zero
         var all = new Dictionary<string, double>();
-        foreach (var a in BotDeckCatalog.Archetypes)
+        foreach (var a in BotDeckCatalog.AllArchetypes)
             all[a] = Raw.TryGetValue(a, out var w) ? w : Floor;
         var total = all.Values.Sum();
         foreach (var k in all.Keys.ToList()) all[k] /= total;

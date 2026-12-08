@@ -82,7 +82,7 @@ public static class Fx
     /// damage when it is not the resolving object's own source. A null source
     /// is the resolving object's source.
     /// </summary>
-    public static void DealDamageAny(object target, int amount, Creature? source)
+    public static void DealDamageAny(object target, int amount, Permanent? source)
     {
         if (amount <= 0) return;
         DamageFunnel.Deal(target, amount, source);
@@ -180,6 +180,9 @@ public static class Fx
     public static void Fight(Permanent? a, Permanent? b)
     {
         if (a is null || b is null) return;
+        // CR 701.14b — a creature that left the battlefield or is no longer a
+        // creature does not fight, and then neither deals damage.
+        if (!CurrentTypes.IsCreatureOnBattlefield(a) || !CurrentTypes.IsCreatureOnBattlefield(b)) return;
 
         // CR 701.12a — snapshot both powers before any damage applies so the
         // exchange is genuinely simultaneous. #4352 — either fighter may be a
@@ -189,6 +192,9 @@ public static class Fx
 
         DealFightDamage(a, b, aPower);
         DealFightDamage(b, a, bPower);
+
+        if ((a.Controller ?? a.Owner) is { } fighter)
+            EventBusRegistry.Get(fighter)?.Publish(new KeywordActionEvent(KeywordActionFamilies.Fight, fighter, 1, [a, b]));
     }
 
     /// <summary>
@@ -641,14 +647,9 @@ public static class Fx
     {
         if (player is null) throw new ArgumentNullException(nameof(player));
 
-        // Snapshot the peeked cards BEFORE Apply mutates the library
-        // ordering, so the SurveilEvent carries the cards the player
-        // actually saw (matches "look at the top N cards" wording).
-        var peeked = SurveilAction.Peek(player, n);
-        SurveilAction.Apply(player, n, decision);
-
-        var bus = eventBus ?? EventBusRegistry.Get(player);
-        bus?.Publish(new SurveilEvent(player, n, peeked));
+        // SurveilAction.Apply is the one entry point: it publishes the
+        // SurveilEvent with the cards the player saw.
+        SurveilAction.Apply(player, n, decision, eventBus);
     }
 
     /// <summary>
@@ -761,6 +762,33 @@ public static class Fx
     }
 
     /// <summary>
+    /// <see cref="ReturnFromGraveyardToBattlefield"/> on the awaited move
+    /// (#4710): a choice the returning permanent makes as it enters (CR
+    /// 614.1c "you may pay 2 life or it enters tapped", CR 614.12 "as this
+    /// enters, choose") is asked through <paramref name="ctx"/>. An effect that
+    /// can return a card with such a choice uses this one.
+    /// </summary>
+    public static async ValueTask ReturnFromGraveyardToBattlefieldAsync(
+        ICard card,
+        Player newController,
+        ResolutionContext ctx,
+        ZoneService? zones = null,
+        bool entersTapped = false)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        if (zones is null)
+        {
+            ReturnFromGraveyardToBattlefield(card, newController, zones, entersTapped);
+            return;
+        }
+
+        ArgumentNullException.ThrowIfNull(card);
+        ArgumentNullException.ThrowIfNull(newController);
+        await zones.MoveCardAsync(card, ZoneType.Graveyard, ZoneType.Battlefield, ctx, newController, entersTapped)
+            .ConfigureAwait(false);
+    }
+
+    /// <summary>
     /// CR 701.20 — return a card from <paramref name="owner"/>'s
     /// graveyard to that player's hand. ZoneService-routed when
     /// supplied; raw-zone fallback otherwise.
@@ -818,6 +846,26 @@ public static class Fx
     /// / regeneration — sacrifice is not a "destroy" effect).
     /// </para>
     /// </summary>
+    /// <summary>
+    /// CR 701.21a — "sacrifice this" for <paramref name="you"/>, the resolving
+    /// ability's controller (#4225): a player can sacrifice only a permanent
+    /// they control, so if <paramref name="permanent"/> has left the
+    /// battlefield or another player controls it now (control changed while
+    /// the ability waited on the stack), nothing happens. Otherwise it moves
+    /// through the zone service to its owner's graveyard (CR 400.3), out of
+    /// whichever battlefield list holds it, and the sacrifice is announced
+    /// when a bus is given. Returns whether it was sacrificed.
+    /// </summary>
+    public static bool SacrificeIfYouControl(ICard permanent, Player you, IEventBus? eventBus)
+    {
+        if (permanent is null) throw new ArgumentNullException(nameof(permanent));
+        if (you is null) throw new ArgumentNullException(nameof(you));
+        if (permanent.Zone != ZoneType.Battlefield || !ReferenceEquals(permanent.Controller, you)) return false;
+        if (eventBus is not null) Sacrifice(permanent, you, eventBus);
+        else Sacrifice(permanent);
+        return true;
+    }
+
     public static void Sacrifice(ICard permanent, Player sacrificingPlayer, IEventBus eventBus)
     {
         if (permanent is null) throw new ArgumentNullException(nameof(permanent));
@@ -950,7 +998,13 @@ public static class Fx
     /// <see cref="TokenFactory.CreateClue"/>. Modelled as Investigate
     /// (CR 701.18) for callers that just need a one-shot Investigate.</summary>
     public static Artifact Investigate(Player controller, ZoneService? zones = null)
-        => TokenFactory.CreateClue(controller, zones);
+    {
+        ArgumentNullException.ThrowIfNull(controller);
+        var clue = TokenFactory.CreateClue(controller, zones);
+        EventBusRegistry.Get(controller)?.Publish(
+            new KeywordActionEvent(KeywordActionFamilies.Investigate, controller, 1, [clue]));
+        return clue;
+    }
 
     /// <summary>CR 111 — create a Food token. Aliases
     /// <see cref="TokenFactory.CreateFood"/>.</summary>

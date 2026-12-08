@@ -60,6 +60,7 @@ public class ZoneService
     public void MoveCard(ICard card, ZoneType fromZone, ZoneType toZone, Player? controller = null, bool entersTapped = false)
     {
         card = Revealed(card);
+        if (IsTokenThatLeft(card, fromZone)) return;
         var intent = BuildIntent(card, fromZone, toZone, controller) with { EntersTapped = entersTapped };
         if (_replacements != null)
         {
@@ -82,6 +83,7 @@ public class ZoneService
     {
         ArgumentNullException.ThrowIfNull(mayLook);
         card = Revealed(card);
+        if (IsTokenThatLeft(card, fromZone)) return;
         var intent = BuildIntent(card, fromZone, ZoneType.Exile, controller);
         if (_replacements != null)
         {
@@ -107,6 +109,7 @@ public class ZoneService
     {
         ArgumentNullException.ThrowIfNull(ctx);
         card = Revealed(card);
+        if (IsTokenThatLeft(card, fromZone)) return;
         var intent = BuildIntent(card, fromZone, toZone, controller) with { EntersTapped = entersTapped };
         if (_replacements != null)
         {
@@ -120,6 +123,14 @@ public class ZoneService
         intent = await EntryCounters.ResolveAsync(intent, _replacements, ctx).ConfigureAwait(false);
         CommitMove(card, fromZone, intent);
     }
+
+    /// <summary>CR 111.8 — a token that has left the battlefield can't move to
+    /// another zone or come back: it stays where it is until state-based
+    /// actions remove it (CR 704.5d). A new token comes from no zone, and a
+    /// token spell from the stack.</summary>
+    private static bool IsTokenThatLeft(ICard card, ZoneType fromZone) =>
+        card is Permanent { IsToken: true }
+        && fromZone is ZoneType.Graveyard or ZoneType.Exile or ZoneType.Hand or ZoneType.Library;
 
     /// <summary>
     /// CR 614 — validate the transition and build the would-move
@@ -232,7 +243,7 @@ public class ZoneService
             var chars = fx.Compute(perm);
             return (chars.Types.ToList(), chars.Subtypes.ToList());
         }
-        return (card.CardTypes.ToList(), card.Subtypes.ToList());
+        return (CurrentTypes.Types(card).ToList(), CurrentTypes.Subtypes(card).ToList());
     }
 
     /// <summary>
@@ -534,6 +545,35 @@ public class ZoneService
 
         if (tapped && card is Permanent permanent) MoveEnteringTapped(permanent, Place);
         else Place();
+    }
+
+    /// <summary>
+    /// #4710 — an effect puts <paramref name="card"/> onto the battlefield
+    /// from the zone it is in, on the awaited move
+    /// (<see cref="MoveCardAsync"/>): a choice made as it enters (CR 614.1c
+    /// "you may pay 2 life / reveal a card, or it enters tapped", CR 614.12 "as
+    /// this enters, choose") is asked through <paramref name="ctx"/>.
+    /// <paramref name="zones"/> defaults to <paramref name="controller"/>'s
+    /// zone service; with none (a card built outside a game) the card is moved
+    /// between the lists, as <see cref="PutOntoBattlefieldTapped"/> does.
+    /// <paramref name="tapped"/> is "put onto the battlefield tapped" (CR
+    /// 110.5b). Every effect that can put a card with such a choice onto the
+    /// battlefield uses this, not the synchronous move (#4801).
+    /// </summary>
+    public static async ValueTask PutOntoBattlefieldAsync(
+        ICard card, Player controller, ResolutionContext ctx, ZoneService? zones = null, bool tapped = false)
+    {
+        ArgumentNullException.ThrowIfNull(card);
+        ArgumentNullException.ThrowIfNull(controller);
+        ArgumentNullException.ThrowIfNull(ctx);
+        zones ??= ZoneServiceRegistry.Get(controller);
+        if (zones == null)
+        {
+            PutOntoBattlefieldTapped(card, controller, zones: null, tapped);
+            return;
+        }
+
+        await zones.MoveCardAsync(card, card.Zone, ZoneType.Battlefield, ctx, controller, tapped).ConfigureAwait(false);
     }
 
     /// <summary>Diagnostics (#3929): a replacement that needs a choice met a

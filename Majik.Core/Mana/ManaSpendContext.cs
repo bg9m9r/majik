@@ -163,12 +163,12 @@ public readonly struct ManaSpendContext
     /// the source is null. Used by restriction ability-predicates (Sunken
     /// Citadel "land sources").</summary>
     public bool SourceHasType(CardType type) =>
-        AbilitySource is not null && AbilitySource.HasType(type);
+        AbilitySource is not null && CurrentTypes.HasType(AbilitySource, type);
 
     /// <summary>Convenience: does the ability source carry
     /// <paramref name="subtype"/>? <c>false</c> when this isn't an ability spend
     /// or the source is null. Used by restriction ability-predicates (Eldrazi
     /// Temple "abilities of Eldrazi").</summary>
     public bool SourceHasSubtype(CardSubtype subtype) =>
-        AbilitySource is not null && AbilitySource.HasSubtype(subtype);
+        AbilitySource is not null && CurrentTypes.HasSubtype(AbilitySource, subtype);
 }

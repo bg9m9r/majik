@@ -122,10 +122,12 @@ public sealed class ManifestedCreature : Creature
     /// effects can rewrite the move. Otherwise a raw-zone fallback is
     /// used (no events).
     /// </param>
-    public Creature? TryTurnFaceUp(ZoneService? zones = null)
+    public Permanent? TryTurnFaceUp(ZoneService? zones = null)
     {
         if (!IsFaceDown) return null;
-        if (UnderlyingCard is not Creature creatureUnderneath) return null;
+        // CR 701.40b — only a creature card may be turned face up this way.
+        if (UnderlyingCard is not Permanent creatureUnderneath
+            || !CurrentTypes.HasType(creatureUnderneath, Types.CardType.Creature)) return null;
 
         var controller = Controller ?? Owner;
         if (controller is null) return null;

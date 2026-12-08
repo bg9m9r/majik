@@ -308,7 +308,7 @@ public static class ManlandBinder
         ArgumentNullException.ThrowIfNull(controller);
         ArgumentNullException.ThrowIfNull(effects);
 
-        if (card is not Land land) return false;
+        if (BuiltCard.AsLand(card) is not { } land) return false;
 
         var text = entity.OracleText;
         if (string.IsNullOrWhiteSpace(text)) return false;
@@ -729,7 +729,7 @@ public static class ManlandBinder
                 {
                     var ctrl = land.Controller ?? controller;
                     var peeked = Majik.Core.Keywords.ScryAction.Peek(ctrl, n);
-                    if (peeked.Count == 0) return;
+                    if (Majik.Core.Keywords.ScryAction.NothingToSee(ctrl, n, peeked)) return;
 
                     var agent = ctx.AgentFor(ctrl);
                     Majik.Core.Keywords.ScryAction.ScryDecision decision;
@@ -744,7 +744,7 @@ public static class ManlandBinder
                             ToBottom: peeked.ToList(),
                             TopOrder: System.Array.Empty<ICard>());
                     }
-                    Majik.Core.Keywords.ScryAction.Apply(ctrl, peeked.Count, decision);
+                    Majik.Core.Keywords.ScryAction.Apply(ctrl, n, decision);
                 });
         }
         else if (Anthem.Match(effectText) is { Success: true } anm)
@@ -835,7 +835,7 @@ public static class ManlandBinder
                 var chosen = FirstChosen(trigger);
                 if (chosen is not Permanent target) return;
                 if (target.Zone != ZoneType.Battlefield) return;
-                if (!target.HasType(CardType.Creature)) return;
+                if (!CurrentTypes.HasType(target, CardType.Creature)) return;
                 // CR 608.2b — "you control" recheck against the trigger's
                 // controller (land.Controller may be unset pre-game).
                 var you = land.Controller ?? controller;
@@ -1506,8 +1506,8 @@ public static class ManlandBinder
             {
                 var caster = land.Controller ?? controller;
                 return ReferenceEquals(e.Spell.Controller, caster)
-                    && (e.Spell.Card.HasType(CardType.Instant)
-                        || e.Spell.Card.HasType(CardType.Sorcery));
+                    && (CurrentTypes.HasType(e.Spell.Card, CardType.Instant)
+                        || CurrentTypes.HasType(e.Spell.Card, CardType.Sorcery));
             });
 
             var trigger = new TriggeredAbility(

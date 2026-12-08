@@ -1,0 +1,5 @@
+card	line	proved by	text
+Thought Scour	hash	356e5cea8b0e2214	
+Thought Scour	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{U} Instant
+Thought Scour	1	family:mill(target player;2)	Target player mills two cards.
+Thought Scour	2	LinesBesideKeywordActionsInAGameTests.ACantrip_DrawsOneCard_AfterItsAction	Draw a card.

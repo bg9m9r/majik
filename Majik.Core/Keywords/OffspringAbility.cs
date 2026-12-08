@@ -124,7 +124,7 @@ public static class OffspringAbility
             Name: source.Name,
             Power: TokenPower,
             Toughness: TokenToughness,
-            Subtypes: source.Subtypes.ToArray(),
+            Subtypes: source.PrintedSubtypes.ToArray(),
             Keywords: keywords,
             Colors: colours);
 

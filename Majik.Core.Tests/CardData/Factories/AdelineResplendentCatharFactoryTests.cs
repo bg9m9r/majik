@@ -16,6 +16,7 @@ using Majik.Core.Tests.Helpers;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -42,8 +43,9 @@ namespace Majik.Core.Tests.CardData.Factories;
 /// </summary>
 public class AdelineResplendentCatharFactoryTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     private static Creature NewCreature(Player controller, string name, int p = 2, int t = 2)
     {
@@ -60,7 +62,7 @@ public class AdelineResplendentCatharFactoryTests
     [Fact]
     public void Adeline_Identity_LegendaryWhiteHumanKnight_AtCost1WW()
     {
-        var card = AdelineResplendentCatharFactory.Create(_alice);
+        var card = (Creature)_game.Game.CreateCard(_alice, "Adeline, Resplendent Cathar");
 
         card.Should().BeOfType<Creature>();
         card.Name.Should().Be("Adeline, Resplendent Cathar");
@@ -90,7 +92,7 @@ public class AdelineResplendentCatharFactoryTests
     [Fact]
     public void Adeline_HasVigilanceKeywordMarker()
     {
-        var card = AdelineResplendentCatharFactory.Create(_alice);
+        var card = (Creature)_game.Game.CreateCard(_alice, "Adeline, Resplendent Cathar");
 
         card.Abilities.OfType<KeywordAbility>()
             .Any(k => string.Equals(k.Keyword, "Vigilance", StringComparison.OrdinalIgnoreCase))
@@ -100,7 +102,7 @@ public class AdelineResplendentCatharFactoryTests
     [Fact]
     public void Adeline_HasAttackTriggeredAbility()
     {
-        var card = AdelineResplendentCatharFactory.Create(_alice);
+        var card = (Creature)_game.Game.CreateCard(_alice, "Adeline, Resplendent Cathar");
         card.Abilities.OfType<TriggeredAbility>().Should().HaveCount(1);
     }
 
@@ -111,16 +113,14 @@ public class AdelineResplendentCatharFactoryTests
     [Fact]
     public void Adeline_Power_EqualsNumberOfCreaturesYouControl_ToughnessStays4()
     {
-        var bus = new EventBus();
+        var bus = _game.Services.EventBus;
         // Wire the effects service to the bus so its CR-613 memoization cache
         // invalidates on game events (matches the live ContinuousEffectsService bus wiring and
         // the Tarmogoyf CDA test).
-        var effects = new ContinuousEffectsService(bus);
+        var effects = _game.Services.Effects;
 
-        var card = AdelineResplendentCatharFactory.Create(_alice).InGame(effects, _alice, _bob);
-        card.ActiveEffects = effects;
-        _alice.Zones.Battlefield.AddCard(card);
-        card.SetZone(ZoneType.Battlefield);
+        var card = ((Creature)_game.Game.CreateCard(_alice, "Adeline, Resplendent Cathar"));
+        _game.Place(_alice, card);
         // ETB fires the CDA lifecycle (register the Layer-7a CDA on the
         // battlefield) — same CardMovedEvent path real zone moves take.
         bus.Publish(new CardMovedEvent(card, ZoneType.Hand, ZoneType.Battlefield));
@@ -131,16 +131,13 @@ public class AdelineResplendentCatharFactoryTests
 
         // Add two more creatures under Alice's control.
         var bear = NewCreature(_alice, "Bear");
-        _alice.Zones.Battlefield.AddCard(bear);
-        bear.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, bear);
         var wolf = NewCreature(_alice, "Wolf");
-        _alice.Zones.Battlefield.AddCard(wolf);
-        wolf.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, wolf);
 
         // An opponent's creature does NOT count.
         var bobBear = NewCreature(_bob, "BobBear");
-        _bob.Zones.Battlefield.AddCard(bobBear);
-        bobBear.SetZone(ZoneType.Battlefield);
+        _game.Place(_bob, bobBear);
 
         // The CDA reads creatures-you-control live, but the layer-pipeline
         // memoization cache is keyed by generation; raw AddCard moves don't
@@ -160,16 +157,14 @@ public class AdelineResplendentCatharFactoryTests
     [Fact]
     public void AttackTrigger_YouAttack_CreatesTappedAttackingWhiteHumanTokenPerOpponent()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
         var combat = new CombatManager(bus);
-        var effects = new ContinuousEffectsService();
+        var effects = _game.Services.Effects;
 
-        var card = AdelineResplendentCatharFactory.Create(_alice, triggers: triggers).InGame(effects, _alice, _bob);
-        card.ActiveEffects = effects;
-        _alice.Zones.Battlefield.AddCard(card);
-        card.SetZone(ZoneType.Battlefield);
+        var card = ((Creature)_game.Game.CreateCard(_alice, "Adeline, Resplendent Cathar"));
+        _game.Place(_alice, card);
         card.ClearSummoningSickness();
 
         combat.StartCombat(_alice);
@@ -203,22 +198,19 @@ public class AdelineResplendentCatharFactoryTests
     [Fact]
     public async System.Threading.Tasks.Task AttackTrigger_ControllerMayChooseTheOpponentsPlaneswalker()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
         var combat = new CombatManager(bus);
-        var effects = new ContinuousEffectsService();
+        var effects = _game.Services.Effects;
 
         // A planeswalker Bob (the opponent) controls — Adeline's token may
         // attack "a planeswalker they control" (CR 508.4).
         var jace = new Planeswalker("Jace", "2UU", 4) { Owner = _bob, Controller = _bob };
-        jace.SetZone(ZoneType.Battlefield);
-        _bob.Zones.Battlefield.AddCard(jace);
+        _game.Place(_bob, jace);
 
-        var card = AdelineResplendentCatharFactory.Create(_alice, triggers: triggers).InGame(effects, _alice, _bob);
-        card.ActiveEffects = effects;
-        _alice.Zones.Battlefield.AddCard(card);
-        card.SetZone(ZoneType.Battlefield);
+        var card = ((Creature)_game.Game.CreateCard(_alice, "Adeline, Resplendent Cathar"));
+        _game.Place(_alice, card);
         card.ClearSummoningSickness();
 
         // Combat is declared against the player Bob; the controller sends the
@@ -244,19 +236,17 @@ public class AdelineResplendentCatharFactoryTests
     [Fact]
     public void AttackTrigger_OpponentAttacks_DoesNotFire()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
         var combat = new CombatManager(bus);
-        var effects = new ContinuousEffectsService();
+        var effects = _game.Services.Effects;
 
-        var card = AdelineResplendentCatharFactory.Create(_alice, triggers: triggers).InGame(effects, _alice, _bob);
-        _alice.Zones.Battlefield.AddCard(card);
-        card.SetZone(ZoneType.Battlefield);
+        var card = ((Creature)_game.Game.CreateCard(_alice, "Adeline, Resplendent Cathar"));
+        _game.Place(_alice, card);
 
         var bobBear = NewCreature(_bob, "BobBear");
-        _bob.Zones.Battlefield.AddCard(bobBear);
-        bobBear.SetZone(ZoneType.Battlefield);
+        _game.Place(_bob, bobBear);
         bobBear.ClearSummoningSickness();
 
         combat.StartCombat(_bob);

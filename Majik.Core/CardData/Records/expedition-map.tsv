@@ -1,0 +1,4 @@
+card	line	proved by	text
+Expedition Map	hash	255070e76699d4c6	
+Expedition Map	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1} Artifact
+Expedition Map	1	ExpeditionMapInAGameTests.WithOneOtherLand_TheAbilityIsNotOffered, ExpeditionMapInAGameTests.WithTwoOtherLands_TheAbilityIsOffered_AndFindsALand	{2}, {T}, Sacrifice this artifact: Search your library for a land card, reveal it, put it into your hand, then shuffle.

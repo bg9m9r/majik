@@ -217,7 +217,7 @@ public sealed class TurnDriver
         // landfall + landfall-conditional spells like Searing Blaze). This
         // fires off the same CardMovedEvent funnel as the leavers below; the
         // entering branch must run BEFORE the early-return for non-leavers.
-        if (e.ToZone == ZoneType.Battlefield && e.ArrivedCard.HasType(CardType.Land))
+        if (e.ToZone == ZoneType.Battlefield && CurrentTypes.HasType(e.ArrivedCard, CardType.Land))
         {
             TurnState.RecordLandEnteredBattlefield(e.ArrivedCard.Controller);
         }
@@ -315,7 +315,7 @@ public sealed class TurnDriver
             // CR 205.3 / 302.1 — a noncreature spell is any spell whose card is
             // not a creature spell. Feeds the per-player noncreature tally read
             // by Magebane Lizard.
-            var isNoncreature = !card.HasType(Majik.Core.Cards.Types.CardType.Creature);
+            var isNoncreature = !CurrentTypes.HasType(card, Majik.Core.Cards.Types.CardType.Creature);
             var isInstantOrSorcery =
                 Majik.Core.Cards.CurrentTypes.HasType(card, Majik.Core.Cards.Types.CardType.Instant)
                 || Majik.Core.Cards.CurrentTypes.HasType(card, Majik.Core.Cards.Types.CardType.Sorcery);
@@ -978,7 +978,7 @@ public sealed class TurnDriver
                 // CR 702.62a — "If you cast a creature spell this way, it
                 // gains haste until you lose control of the spell or the
                 // permanent it becomes."
-                if (card is Majik.Core.Cards.Creature creature)
+                if (card is Permanent creature && CurrentTypes.HasType(creature, Majik.Core.Cards.Types.CardType.Creature))
                     _continuousEffects?.Register(new Majik.Core.Effects.SuspendHasteEffect(creature, activePlayer));
             }
             catch (Majik.Core.Players.Agents.CastCancelledException)
@@ -1213,10 +1213,10 @@ public sealed class TurnDriver
             // for instants/sorceries with no binder match, casting would
             // waste the card, so we skip and rotate.
             var resolved = def ?? _spellDefResolver?.Invoke(castCard, actor, _stack);
-            var isPermanent = castCard.HasType(Majik.Core.Cards.Types.CardType.Creature)
-                || castCard.HasType(Majik.Core.Cards.Types.CardType.Artifact)
-                || castCard.HasType(Majik.Core.Cards.Types.CardType.Enchantment)
-                || castCard.HasType(Majik.Core.Cards.Types.CardType.Planeswalker);
+            var isPermanent = CurrentTypes.HasType(castCard, Majik.Core.Cards.Types.CardType.Creature)
+                || CurrentTypes.HasType(castCard, Majik.Core.Cards.Types.CardType.Artifact)
+                || CurrentTypes.HasType(castCard, Majik.Core.Cards.Types.CardType.Enchantment)
+                || CurrentTypes.HasType(castCard, Majik.Core.Cards.Types.CardType.Planeswalker);
             if (resolved == null && !isPermanent)
             {
                 // CR 608.2 — with no definition the spell would do nothing.
@@ -1574,10 +1574,10 @@ public sealed class TurnDriver
                 return false;
             }
             var resolved = _spellDefResolver?.Invoke(card, actor, _stack);
-            var isPermanent = card.HasType(Majik.Core.Cards.Types.CardType.Creature)
-                || card.HasType(Majik.Core.Cards.Types.CardType.Artifact)
-                || card.HasType(Majik.Core.Cards.Types.CardType.Enchantment)
-                || card.HasType(Majik.Core.Cards.Types.CardType.Planeswalker);
+            var isPermanent = CurrentTypes.HasType(card, Majik.Core.Cards.Types.CardType.Creature)
+                || CurrentTypes.HasType(card, Majik.Core.Cards.Types.CardType.Artifact)
+                || CurrentTypes.HasType(card, Majik.Core.Cards.Types.CardType.Enchantment)
+                || CurrentTypes.HasType(card, Majik.Core.Cards.Types.CardType.Planeswalker);
             if (resolved == null && !isPermanent)
             {
                 // CR 608.2 — no definition: the spell would do nothing.
@@ -2068,7 +2068,7 @@ public sealed class TurnDriver
             // have defender" (CR 508.1a relaxation — Nivix Cyclops). Without
             // this filter a Wall would be offered as an attacker.
             .Where(c => !Majik.Core.Combat.CombatAbilities.HasDefender(c)
-                || (c is Creature cr && cr.CanAttackAsThoughItDidntHaveDefenderThisTurn))
+                || c.CanAttackAsThoughItDidntHaveDefenderThisTurn)
             // CR 508.1c — nor one under a "can't attack" effect (Pacifism,
             // Orim's Chant).
             .Where(c => !Majik.Core.Combat.CombatDeclarationRules.ForbiddenToAttack(c, _continuousEffects))
@@ -2207,12 +2207,9 @@ public sealed class TurnDriver
             // CR 514.2 — damage is removed from every permanent, a creature
             // by class or only while crewed or animated.
             permanent.ClearMarkedDamage();
-            if (permanent is Creature creature)
-            {
-                // CR 514.2 — "attack as though it didn't have defender this
-                // turn" grants (Nivix Cyclops) expire at cleanup.
-                creature.CanAttackAsThoughItDidntHaveDefenderThisTurn = false;
-            }
+            // CR 514.2 — "attack as though it didn't have defender this
+            // turn" grants (Nivix Cyclops) expire at cleanup.
+            permanent.CanAttackAsThoughItDidntHaveDefenderThisTurn = false;
             // CR 514.2 — the per-turn "was dealt damage this turn" flag
             // (Needle Drop etc., CR 120.3) clears alongside marked damage.
             permanent.ClearWasDealtDamageThisTurn();

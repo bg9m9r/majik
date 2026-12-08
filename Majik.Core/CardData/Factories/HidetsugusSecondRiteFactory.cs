@@ -83,7 +83,7 @@ public static class HidetsugusSecondRiteFactory
             TargetRequests: new[]
             {
                 new TargetRequest(
-                    Description: "target opponent",
+                    Description: "target player",
                     MinTargets: 1,
                     MaxTargets: 1,
                     LegalCandidates: Array.Empty<object>()),

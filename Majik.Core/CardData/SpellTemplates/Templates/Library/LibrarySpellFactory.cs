@@ -14,9 +14,24 @@ internal static class LibrarySpellFactory
 {
     // "Preordain"-style: scry happens (default-all-bottom decision), then "draw a card"
     // tail clause fires. Cantrip portion is the substantive effect.
-    private static readonly Regex ScryThenDrawTail = new(
-        @"scry\s+\d+[^.]*[,.]?\s*then\s+draw\s+(?<n>a|an|\d+|one|two|three|four|five|six|seven)\s+cards?",
+    /// <summary>#3936 — ", then draw N cards" right after "Scry N": read by
+    /// the scry templates as their own parameter, so a draw is made only for
+    /// the text the template matched (never for a draw elsewhere on the card,
+    /// which its own clause binds).</summary>
+    internal static readonly Regex ScryThenDrawTail = new(
+        @"\G,?\s*then\s+draw\s+(?<n>a|an|\d+|one|two|three|four|five|six|seven)\s+cards?",
         RegexOptions.IgnoreCase);
+
+    /// <summary>The scry template's parameters for its match
+    /// <paramref name="m"/>: "n", and "draw" when ", then draw N cards"
+    /// follows it.</summary>
+    internal static Dictionary<string, string> ScryParams(string text, Match m)
+    {
+        var result = new Dictionary<string, string> { ["n"] = m.Groups["n"].Value };
+        var tail = ScryThenDrawTail.Match(text, m.Index + m.Length);
+        if (tail.Success) result["draw"] = tail.Groups["n"].Value;
+        return result;
+    }
 
     internal static SpellDefinition MillTargetSpell(int n, Func<object, object> resolver) => new(
         Modes: Array.Empty<string>(), HasVariableX: false,
@@ -74,7 +89,7 @@ internal static class LibrarySpellFactory
         EffectFactory: _ => new IEffect[] { new Effect($"surveil {n}", async ctx =>
         {
             var peeked = SurveilAction.Peek(caster, n);
-            if (peeked.Count == 0) return;
+            if (SurveilAction.NothingToSee(caster, n, peeked)) return;
 
             // Consult the registered agent when available; fall back to the
             // pre-agent default (all-to-graveyard) when none is registered.
@@ -94,13 +109,13 @@ internal static class LibrarySpellFactory
             SurveilAction.Apply(caster, n, decision);
         }) });
 
-    internal static SpellDefinition ScryNSpell(Player caster, string oracleText, int n) => new(
+    internal static SpellDefinition ScryNSpell(Player caster, int n, int drawAfter) => new(
         Modes: Array.Empty<string>(), HasVariableX: false,
         TargetRequests: Array.Empty<TargetRequest>(),
         EffectFactory: _ => new IEffect[] { new Effect("scry+draw", async ctx =>
         {
             var peeked = ScryAction.Peek(caster, n);
-            if (peeked.Count > 0)
+            if (!ScryAction.NothingToSee(caster, n, peeked))
             {
                 // Consult the registered agent when available; fall back to the
                 // pre-agent default (all-to-bottom) when none is registered.
@@ -120,11 +135,7 @@ internal static class LibrarySpellFactory
                 ScryAction.Apply(caster, n, decision);
             }
 
-            var tail = ScryThenDrawTail.Match(oracleText);
-            if (tail.Success)
-            {
-                DrawCards_(caster, SpellTemplateHelpers.WordToInt(tail.Groups["n"].Value));
-            }
+            if (drawAfter > 0) DrawCards_(caster, drawAfter);
         }) });
 
     /// <summary>CR 115.1 — the printed target phrase ("target creature card
@@ -142,20 +153,27 @@ internal static class LibrarySpellFactory
             ? System.Text.RegularExpressions.Regex.Replace(m.Groups["t"].Value.ToLowerInvariant(), @"\s+", " ").Trim()
             : null;
 
-    internal static SpellDefinition ReanimateSpell(Func<object, object> resolver, string kindRaw, string? description = null) => new(
+    /// <summary>"Return [up to] N target … cards from … graveyard to … hand":
+    /// <paramref name="count"/> targets, any number up to it when
+    /// <paramref name="upTo"/> (CR 115.1, 601.2c).</summary>
+    internal static SpellDefinition ReanimateSpell(Func<object, object> resolver, string kindRaw, string? description = null,
+        int count = 1, bool upTo = false) => new(
         Modes: Array.Empty<string>(), HasVariableX: false,
-        TargetRequests: new[] { TargetRequest.For(TargetSpec.Target(GraveyardTargetDescription(kindRaw, description), 1, 1)) },
+        TargetRequests: new[] { TargetRequest.For(TargetSpec.Target(GraveyardTargetDescription(kindRaw, description), upTo ? 0 : count, count)) },
         EffectFactory: p =>
         {
-            var target = resolver(p.Targets[0][0]);
+            var targets = p.Targets.Count == 0 ? new List<object>() : p.Targets[0].Select(resolver).ToList();
             return new IEffect[] { new Effect("return from gy", () =>
             {
-                if (target is not ICard card) return;
-                var owner = card.Owner;
-                if (owner == null) return;
-                if (card.Zone == ZoneType.Graveyard) owner.Zones.Graveyard.RemoveCard(card);
-                owner.Zones.Hand.AddCard(card);
-                card.SetZone(ZoneType.Hand);
+                foreach (var target in targets)
+                {
+                    if (target is not ICard card) continue;
+                    var owner = card.Owner;
+                    if (owner == null) continue;
+                    if (card.Zone == ZoneType.Graveyard) owner.Zones.Graveyard.RemoveCard(card);
+                    owner.Zones.Hand.AddCard(card);
+                    card.SetZone(ZoneType.Hand);
+                }
             }) };
         });
 
@@ -170,7 +188,7 @@ internal static class LibrarySpellFactory
         EffectFactory: p =>
         {
             var target = resolver(p.Targets[0][0]);
-            return new IEffect[] { new Effect("reanimate to battlefield", () =>
+            return new IEffect[] { new Effect("reanimate to battlefield", async rc =>
             {
                 if (target is not ICard card) return;
                 var owner = card.Owner;
@@ -180,21 +198,13 @@ internal static class LibrarySpellFactory
                 // (CR 110.2) — the caster of the reanimation spell, not the
                 // graveyard's owner. Owner is unchanged.
                 //
-                // CR 603.6a — route through ZoneService when available so
-                // ETB triggers fire on the reanimated permanent. Direct
-                // zone mutation (the fallback below) bypasses CardMovedEvent
-                // and the trigger manager never observes the move.
-                if (zones != null)
-                {
-                    zones.MoveCard(card, ZoneType.Graveyard, ZoneType.Battlefield, caster);
-                }
-                else
-                {
-                    owner.Zones.Graveyard.RemoveCard(card);
-                    caster.Zones.Battlefield.AddCard(card);
-                    card.SetZone(ZoneType.Battlefield);
-                    card.SetController(caster);
-                }
+                // #4710 — the awaited move: a choice the returned permanent
+                // makes as it enters (CR 614.1c "you may pay life / reveal a
+                // card, or it enters tapped", CR 614.12 "as this enters,
+                // choose") is asked, and its enters abilities trigger (CR
+                // 603.6a).
+                await Majik.Core.Services.ZoneService.PutOntoBattlefieldAsync(card, caster, rc, zones)
+                    .ConfigureAwait(false);
             }) };
         });
 
@@ -204,7 +214,7 @@ internal static class LibrarySpellFactory
         Majik.Core.Services.ZoneService? zones = null) => new(
         Modes: Array.Empty<string>(), HasVariableX: false,
         TargetRequests: Array.Empty<TargetRequest>(),
-        EffectFactory: _ => new IEffect[] { new Effect($"return all {kindRaw} from gy", () =>
+        EffectFactory: _ => new IEffect[] { new Effect($"return all {kindRaw} from gy", async rc =>
         {
             // Lossy v1: every card in the caster's graveyard returns to the
             // caster's battlefield. Type/subtype/supertype filter from the
@@ -222,17 +232,10 @@ internal static class LibrarySpellFactory
             var snapshot = caster.Zones.Graveyard.GetCards().ToList();
             foreach (var card in snapshot)
             {
-                if (zones != null)
-                {
-                    zones.MoveCard(card, ZoneType.Graveyard, ZoneType.Battlefield, caster);
-                }
-                else
-                {
-                    caster.Zones.Graveyard.RemoveCard(card);
-                    caster.Zones.Battlefield.AddCard(card);
-                    card.SetZone(ZoneType.Battlefield);
-                    card.SetController(caster);
-                }
+                // #4710 — the awaited move, so a choice made as each one
+                // enters (CR 614.1c, 614.12) is asked.
+                await Majik.Core.Services.ZoneService.PutOntoBattlefieldAsync(card, caster, rc, zones)
+                    .ConfigureAwait(false);
             }
         }) });
 

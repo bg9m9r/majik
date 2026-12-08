@@ -71,7 +71,7 @@ public class FullGameGateTests
 
     public static IReadOnlyList<GateGame> AllGames()
     {
-        var archetypes = Majik.Bot.Decks.BotDeckCatalog.Archetypes.OrderBy(a => a, StringComparer.Ordinal).ToList();
+        var archetypes = Majik.Bot.Decks.BotDeckCatalog.AllArchetypes.OrderBy(a => a, StringComparer.Ordinal).ToList();
         return (from a in archetypes from b in archetypes from s in Seeds select new GateGame(a, b, s)).ToList();
     }
 
@@ -79,7 +79,7 @@ public class FullGameGateTests
     /// next one: 50 games, seeded like every other.</summary>
     public static IReadOnlyList<GateGame> ChaosGames()
     {
-        var archetypes = Majik.Bot.Decks.BotDeckCatalog.Archetypes.OrderBy(a => a, StringComparer.Ordinal).ToList();
+        var archetypes = Majik.Bot.Decks.BotDeckCatalog.AllArchetypes.OrderBy(a => a, StringComparer.Ordinal).ToList();
         return archetypes.SelectMany((a, i) => new[]
         {
             new GateGame(a, archetypes[(i + 1) % archetypes.Count], 0, "A"),

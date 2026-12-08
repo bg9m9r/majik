@@ -1,0 +1,4 @@
+card	line	proved by	text
+Stitcher's Supplier	hash	6be90d21515aa8f6	
+Stitcher's Supplier	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{B} Creature — Zombie 1/1
+Stitcher's Supplier	1	family:mill(you;3;this enters or dies)	When this creature enters or dies, mill three cards.

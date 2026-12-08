@@ -53,8 +53,12 @@ public sealed class TestGame : IDisposable
     /// <param name="erin">A fifth seat, only after a fourth.</param>
     /// <param name="seatingSeed">Seats the players at random for this seed
     /// (CR 806.3); null seats them in the order above.</param>
+    /// <param name="playersGame">True for a game as a player gets it: a card
+    /// that is not proved in a real game is refused (#4884). False, the
+    /// harness's own: such a card is cast, so that it can be developed and proved.</param>
     public TestGame(TestSeat? alice = null, TestSeat? bob = null, TestSeat? carol = null, int seed = 1,
-        GameFormat format = GameFormat.Modern, TestSeat? dave = null, TestSeat? erin = null, int? seatingSeed = null)
+        GameFormat format = GameFormat.Modern, TestSeat? dave = null, TestSeat? erin = null, int? seatingSeed = null,
+        bool playersGame = false)
     {
         if ((dave is not null && carol is null) || (erin is not null && dave is null))
             throw new ArgumentException("Seats are filled in order: carol, then dave, then erin.");
@@ -62,7 +66,13 @@ public sealed class TestGame : IDisposable
         if (carol is not null) seats.Add(Seat("Carol", carol));
         if (dave is not null) seats.Add(Seat("Dave", dave));
         if (erin is not null) seats.Add(Seat("Erin", erin));
-        Game = GameBuilder.Build(new GameSetup(seats, EmbeddedCardRepository.Shared, new GameOptions { Format = format })
+        Game = GameBuilder.Build(new GameSetup(seats, EmbeddedCardRepository.Shared, new GameOptions
+        {
+            Format = format,
+            // #4884 — the harness is where cards are developed and proved:
+            // a card may be cast before its record is complete.
+            UnprovedCardsArePlayable = !playersGame,
+        })
         {
             SeatingSeed = seatingSeed,
         });
@@ -151,6 +161,28 @@ public sealed class TestGame : IDisposable
 
     /// <summary><see cref="Enter{T}"/> for a real card by name.</summary>
     public Card Enter(Player player, string name) => Enter(player, (Card)Game.CreateCard(player, name));
+
+    /// <summary>
+    /// <see cref="Enter{T}"/> on the awaited move an effect makes
+    /// (<see cref="Majik.Core.Services.ZoneService.MoveCardAsync"/>): a
+    /// replacement that asks a player (CR 614.12: "as this enters, choose a card
+    /// name", "you may pay 2 life or it enters tapped") asks
+    /// <paramref name="player"/> through their agent. <see cref="Enter{T}"/>
+    /// cannot ask, so such a choice is skipped there (#4142, #4710).
+    /// </summary>
+    public async Task<T> EnterAsync<T>(Player player, T card)
+        where T : ICard
+    {
+        Place(player, card, ZoneType.Hand);
+        using var scope = Game.EnterScope();
+        var ctx = new ResolutionContext(player, null, _driver.ContextFor(player), Array.Empty<IReadOnlyList<object>>());
+        await Services.Zones.MoveCardAsync(card, ZoneType.Hand, ZoneType.Battlefield, ctx, player);
+        return card;
+    }
+
+    /// <summary><see cref="EnterAsync{T}"/> for a real card by name.</summary>
+    public async Task<Card> EnterAsync(Player player, string name) =>
+        await EnterAsync(player, (Card)Game.CreateCard(player, name));
 
     /// <summary>A spell already on the stack: <paramref name="card"/> in
     /// <paramref name="controller"/>'s stack zone and a spell for it with

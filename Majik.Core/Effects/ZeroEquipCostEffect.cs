@@ -193,7 +193,7 @@ public sealed class ZeroEquipCostEffect
         int count = 0;
         foreach (var c in _controller.Zones.Battlefield.GetCards())
         {
-            if (c.HasType(CardType.Artifact)) count++;
+            if (CurrentTypes.HasType(c, CardType.Artifact)) count++;
             if (count >= _threshold) return true;
         }
         return false;

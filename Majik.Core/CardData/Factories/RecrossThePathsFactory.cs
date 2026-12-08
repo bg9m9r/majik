@@ -111,7 +111,7 @@ public static class RecrossThePathsFactory
                 {
                     // CLAUSE 1 — reveal until a land, put it onto the
                     // battlefield, the rest on the bottom of the library.
-                    RevealUntilLandToBattlefield(caster);
+                    await RevealUntilLandToBattlefieldAsync(caster, ctx).ConfigureAwait(false);
 
                     // CLAUSE 2 — clash with an opponent the caster chooses.
                     var result = await ClashAction.ClashWithAnOpponentAsync(
@@ -137,7 +137,7 @@ public static class RecrossThePathsFactory
     /// reading of "in any order"). If the library is exhausted without a land,
     /// every revealed card is on the bottom and nothing enters.
     /// </summary>
-    private static void RevealUntilLandToBattlefield(Player caster)
+    private static async ValueTask RevealUntilLandToBattlefieldAsync(Player caster, ResolutionContext ctx)
     {
         var library = caster.Zones.Library;
         var bottomed = new List<ICard>();
@@ -162,7 +162,11 @@ public static class RecrossThePathsFactory
             var zones = ZoneServiceRegistry.Get(caster);
             if (zones != null)
             {
-                zones.MoveCard(land, ZoneType.Library, ZoneType.Battlefield, caster);
+                // #4710 — the awaited move: a choice made as it enters (CR 614.1c "you
+                // may pay life / reveal a card, or it enters tapped", CR 614.12 "as this
+                // enters, choose") is asked.
+                await zones.MoveCardAsync(land, ZoneType.Library, ZoneType.Battlefield, ctx, caster)
+                    .ConfigureAwait(false);
             }
             else
             {

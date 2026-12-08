@@ -33,7 +33,6 @@ public sealed class ResolutionPaymentReachGuardTests
         ["Spinewoods Armadillo"] = "ward is printed but no ward trigger is built (#3967)",
         ["Conspiracy Theorist"] = "its attack trigger (pay {1} and discard, draw) is not built (#3968)",
         ["Asmoranomardicadaistinaculdacar"] = "the wording is an alternative cost of casting it, not a payment during resolution",
-        ["Leonin Arbiter"] = "a special action any player may take (CR 116.2), not a payment during resolution",
         ["Necrodominance"] = "pays any amount of life (the player chooses the amount), not a fixed cost (#3992)",
         ["Galvanic Discharge"] = "pays energy, not a cost the shared payment carries yet (#3992)",
         ["Glint-Sleeve Siphoner"] = "pays energy, not a cost the shared payment carries yet (#3992)",
@@ -46,7 +45,6 @@ public sealed class ResolutionPaymentReachGuardTests
         ["Pact of the Titan"] = "the Pacts' delayed upkeep trigger is not created in a game (#3538, #4032)",
         ["Slaughter Pact"] = "the Pacts' delayed upkeep trigger is not created in a game (#3538, #4032)",
         ["Summoner's Pact"] = "the Pacts' delayed upkeep trigger is not created in a game (#3538, #4032)",
-        ["Animation Module"] = "counters put in a game publish no counter-added event, so its trigger never fires (#4033)",
         ["Kataki, War's Wage"] = "its granted upkeep trigger is never registered in a game (#4034)",
     };
 
@@ -84,12 +82,11 @@ public sealed class ResolutionPaymentReachGuardTests
             return (t, p => p.YesNoView!.Question.StartsWith("Wizard: pay {1}", StringComparison.Ordinal));
         };
         s["Unsettled Mariner"] = () => AliceShocks(bob: new Seat(Battlefield: ["Unsettled Mariner"]), target: t => t.Bob.Id);
-        s["Esper Sentinel"] = () => AliceShocks(bob: new Seat(Battlefield: ["Esper Sentinel"]), target: t => t.Bob.Id);
 
         // Ward: Alice targets Bob's creature.
         foreach (var c in new[]
                  {
-                     "Hulking Raptor", "Kappa Cannoneer", "Maha, Its Feathers Night", "Patchwork Automaton",
+                     "Hulking Raptor", "Kappa Cannoneer", "Patchwork Automaton",
                      "Sedgemoor Witch", "Sire of Seven Deaths", "Tolarian Terror", "Valgavoth, Terror Eater",
                  })
             s[c] = () => AliceShocks(new Seat(Battlefield: [c]), t => t.In(t.Bob, ZoneType.Battlefield, c).InstanceId,

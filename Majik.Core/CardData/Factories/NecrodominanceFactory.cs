@@ -285,8 +285,8 @@ public static class NecrodominanceFactory
             async (ResolutionContext ctx) =>
             {
                 // CR 113.7a, 603.6a — the ability resolves even if its source has left the battlefield.
-                var controller = card.Controller;
-                if (controller == null) return;
+                // CR 603.3a (#4225) — "you" is the resolving ability's controller.
+                var controller = ctx.You(card);
 
                 var agent = ctx.AgentFor(controller);
                 if (agent == null) return; // No decider → pay nothing (CR 119.1 — optional).

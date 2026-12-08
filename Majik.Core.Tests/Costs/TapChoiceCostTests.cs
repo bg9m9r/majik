@@ -6,6 +6,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Costs;
 
@@ -15,15 +16,15 @@ namespace Majik.Core.Tests.Costs;
 /// </summary>
 public class TapChoiceCostTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     private Creature Creature(string name, int power, bool sick = false)
     {
         var c = new Creature(name, "{1}", power, power) { HasSummoningSickness = sick };
         c.SetOwner(_alice);
         c.SetController(_alice);
-        _alice.Zones.Battlefield.AddCard(c);
-        c.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, c);
         c.HasSummoningSickness = sick;
         return c;
     }

@@ -12,6 +12,7 @@ using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Costs;
 
@@ -28,17 +29,16 @@ namespace Majik.Core.Tests.Costs;
 /// </summary>
 public class KickerAdditionalCostTests
 {
-    private readonly EventBus _bus = new();
-    private readonly Majik.Core.Stack.Stack _stack;
+    private readonly TestGame _game = new();
+    private Majik.Core.Events.IEventBus _bus => _game.Services.EventBus;
+    private Majik.Core.Stack.Stack _stack => _game.Services.Stack;
     private readonly SpellCastFlow _flow;
-    private readonly ZoneService _zones;
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private ZoneService _zones => _game.Services.Zones;
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     public KickerAdditionalCostTests()
     {
-        _stack = new Majik.Core.Stack.Stack(_bus);
-        _zones = new ZoneService(_bus);
         _flow = new SpellCastFlow(_stack, _zones, _bus);
     }
 
@@ -124,8 +124,7 @@ public class KickerAdditionalCostTests
     {
         var bobStarting = _bob.LifeTotal;
         var bl = BurstLightningFactory.Create(_alice);
-        bl.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(bl);
+        _game.Place(_alice, bl, ZoneType.Hand);
 
         var agent = new ScriptedAgent();
         agent.QueueTargets(new object[] { _bob });
@@ -151,8 +150,7 @@ public class KickerAdditionalCostTests
     {
         var bobStarting = _bob.LifeTotal;
         var bl = BurstLightningFactory.Create(_alice);
-        bl.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(bl);
+        _game.Place(_alice, bl, ZoneType.Hand);
 
         // Alice has the kicker {4} in her pool ready to be drained.
         _alice.AddManaToPool(ManaCost.Parse("{4}"));
@@ -191,8 +189,7 @@ public class KickerAdditionalCostTests
         // same card object should see WasKicked == false after the
         // kicked spell finishes resolving.
         var bl = BurstLightningFactory.Create(_alice);
-        bl.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(bl);
+        _game.Place(_alice, bl, ZoneType.Hand);
         _alice.AddManaToPool(ManaCost.Parse("{4}"));
 
         var agent = new ScriptedAgent();
@@ -210,7 +207,7 @@ public class KickerAdditionalCostTests
 
         bl.WasKicked.Should().BeTrue("the cost primitive stamps the card during cast announcement");
 
-        await new StackResolver(_bus, _zones).ResolveTopAsync(_stack, agentLookup: _ => agent, game: ctx);
+        await _game.Services.Resolver.ResolveTopAsync(_stack, agentLookup: _ => agent, game: ctx);
 
         bl.Zone.Should().Be(ZoneType.Graveyard);
         bl.WasKicked.Should().BeFalse("the card in the graveyard is a new object (CR 400.7)");
@@ -222,8 +219,7 @@ public class KickerAdditionalCostTests
     public void Probe_SurfacesBurstLightningKickerCost()
     {
         var bl = BurstLightningFactory.Create(_alice);
-        bl.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(bl);
+        _game.Place(_alice, bl, ZoneType.Hand);
 
         var probe = new KickerAltCostProbe();
         var cost = probe.KickerCostFor(bl, _alice);
@@ -237,8 +233,7 @@ public class KickerAdditionalCostTests
     {
         var random = new Instant("Lightning Bolt", "{R}");
         random.SetOwner(_alice);
-        random.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(random);
+        _game.Place(_alice, random, ZoneType.Hand);
 
         var probe = new KickerAltCostProbe();
         probe.KickerCostFor(random, _alice).Should().BeNull();
@@ -248,8 +243,7 @@ public class KickerAdditionalCostTests
     public void Probe_DoesNotSurfaceFromGraveyard()
     {
         var bl = BurstLightningFactory.Create(_alice);
-        bl.SetZone(ZoneType.Graveyard);
-        _alice.Zones.Graveyard.AddCard(bl);
+        _game.Place(_alice, bl, ZoneType.Graveyard);
 
         var probe = new KickerAltCostProbe();
         probe.KickerCostFor(bl, _alice).Should().BeNull();
@@ -259,8 +253,7 @@ public class KickerAdditionalCostTests
     public void Probe_DoesNotSurfaceForNonOwner()
     {
         var bl = BurstLightningFactory.Create(_alice);
-        bl.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(bl);
+        _game.Place(_alice, bl, ZoneType.Hand);
 
         var probe = new KickerAltCostProbe();
         probe.KickerCostFor(bl, _bob).Should().BeNull();
@@ -284,8 +277,7 @@ public class KickerAdditionalCostTests
         // Kicker is an additional cost, not an alternative cost —
         // mirrors CascadeAltCostProbe's discovery-only posture.
         var bl = BurstLightningFactory.Create(_alice);
-        bl.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(bl);
+        _game.Place(_alice, bl, ZoneType.Hand);
 
         var ctx = new GameContext(_alice, new[] { _alice, _bob },
             _alice, 1, StepStateType.PreCombatMain, _stack);

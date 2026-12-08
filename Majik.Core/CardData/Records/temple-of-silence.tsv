@@ -1,0 +1,6 @@
+card	line	proved by	text
+Temple of Silence	hash	63dfbdfd9b2c058c	
+Temple of Silence	0	-	(no mana cost) Land
+Temple of Silence	1	-	This land enters tapped.
+Temple of Silence	2	family:scry(you;1;this enters)	When this land enters, scry 1.
+Temple of Silence	3	-	{T}: Add {W} or {B}.

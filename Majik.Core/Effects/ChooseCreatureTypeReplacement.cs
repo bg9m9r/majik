@@ -109,7 +109,7 @@ public static class CreatureTypes
         ArgumentNullException.ThrowIfNull(card);
         ArgumentNullException.ThrowIfNull(source);
         if (ChosenFor(source) is not { } name) return true;
-        return ToSubtype(name) is { } subtype && card.HasSubtype(subtype);
+        return ToSubtype(name) is { } subtype && CurrentTypes.HasSubtype(card, subtype);
     }
 
     /// <summary>The type written on the object <paramref name="card"/> is,
@@ -180,7 +180,7 @@ public static class CreatureTypes
 
     private static readonly CardSubtype[] UnprintedNonCreatureTypes =
     [
-        CardSubtype.Wastes, CardSubtype.Lair, CardSubtype.Blood, CardSubtype.Map,
+        CardSubtype.Wastes, CardSubtype.Lair, CardSubtype.Blood, CardSubtype.Map, CardSubtype.Shard,
     ];
 
     private static readonly Lazy<IReadOnlyList<CardSubtype>> _allSubtypes = new(() =>
@@ -246,9 +246,9 @@ public static class CreatureTypes
             : chooser.Zones.Battlefield.GetCards().Concat(chooser.Zones.Hand.GetCards())
                 .Concat(chooser.Zones.Library.GetCards()).Concat(chooser.Zones.Graveyard.GetCards());
         var counts = new Dictionary<string, int>(StringComparer.Ordinal);
-        foreach (var c in pool.Where(c => c.HasType(CardType.Creature)))
+        foreach (var c in pool.Where(c => CurrentTypes.HasType(c, CardType.Creature)))
             foreach (var name in All)
-                if (ToSubtype(name) is { } st && c.HasSubtype(st))
+                if (ToSubtype(name) is { } st && CurrentTypes.HasSubtype(c, st))
                     counts[name] = counts.GetValueOrDefault(name) + 1;
         var top = counts.OrderByDescending(kv => kv.Value).ThenBy(kv => kv.Key, StringComparer.Ordinal).Select(kv => kv.Key).ToList();
         return top.Concat(All.Where(n => !counts.ContainsKey(n))).ToList();

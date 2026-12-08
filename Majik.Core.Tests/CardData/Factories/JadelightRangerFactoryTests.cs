@@ -9,6 +9,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.Services;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -21,7 +22,8 @@ namespace Majik.Core.Tests.CardData.Factories;
 /// </summary>
 public class JadelightRangerFactoryTests : IDisposable
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     public void Dispose()
     {
@@ -50,8 +52,8 @@ public class JadelightRangerFactoryTests : IDisposable
         // Jadelight Ranger itself (CR 701.40c), so it ends a 4/3.
         var top = new Creature("First", "{G}", 3, 3);
         var second = new Creature("Second", "{G}", 3, 3);
-        _alice.Zones.Library.AddCard(second);
-        _alice.Zones.Library.AddCard(top); // FirstOrDefault() => last added on top
+        _game.Place(_alice, top, ZoneType.Library); // on top
+        _game.Place(_alice, second, ZoneType.Library);
 
         var agent = new ScriptedAgent();
         agent.QueueExploreKeepOnTop(true);
@@ -70,8 +72,8 @@ public class JadelightRangerFactoryTests : IDisposable
     {
         var land1 = new Land("Forest");
         var land2 = new Land("Island");
-        _alice.Zones.Library.AddCard(land2);
-        _alice.Zones.Library.AddCard(land1); // land1 on top
+        _game.Place(_alice, land1, ZoneType.Library); // on top
+        _game.Place(_alice, land2, ZoneType.Library);
 
         var ranger = JadelightRangerFactory.Create(_alice);
         ExecuteEtb(ranger);
@@ -94,8 +96,9 @@ public class JadelightRangerFactoryTests : IDisposable
             "two explores, empty library = two +1/+1 counters (CR 701.40d)");
     }
 
-    private static void ExecuteEtb(Creature card)
+    private void ExecuteEtb(Creature card)
     {
+        _game.Place(_alice, card);
         var etb = card.Abilities.OfType<TriggeredAbility>().Single();
         foreach (var effect in etb.Effects) effect.Execute();
     }

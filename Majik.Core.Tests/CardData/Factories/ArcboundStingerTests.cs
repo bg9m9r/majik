@@ -9,6 +9,7 @@ using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 using Creature = Majik.Core.Cards.Creature;
 
 namespace Majik.Core.Tests.CardData.Factories;
@@ -24,19 +25,19 @@ namespace Majik.Core.Tests.CardData.Factories;
 [Trait("Color", "C")]
 public class ArcboundStingerTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
-    private static void PutOnBattlefield(Player owner, Permanent perm)
+    private void PutOnBattlefield(Player owner, Permanent perm)
     {
-        owner.Zones.Battlefield.AddCard(perm);
-        perm.SetZone(ZoneType.Battlefield);
+        _game.Place(owner, perm);
         perm.SetController(owner);
     }
 
     [Fact]
     public void ArcboundStinger_Identity()
     {
-        var c = ArcboundStingerFactory.Create(_alice);
+        var c = (Creature)_game.Game.CreateCard(_alice, "Arcbound Stinger");
 
         c.Name.Should().Be("Arcbound Stinger");
         c.ManaCost.Should().Be("{2}");
@@ -51,8 +52,8 @@ public class ArcboundStingerTests
     [Fact]
     public void Modular_ReplacementBus_StampsEtbCounterIntent()
     {
-        var bus = new ReplacementBus();
-        var stinger = ArcboundStingerFactory.Create(_alice, replacements: bus, triggers: null);
+        var bus = _game.Services.Replacements;
+        var stinger = (Creature)_game.Game.CreateCard(_alice, "Arcbound Stinger");
 
         var intent = new ZoneMoveIntent(
             Card: stinger, FromZone: ZoneType.Hand, ToZone: ZoneType.Battlefield,
@@ -68,7 +69,7 @@ public class ArcboundStingerTests
     [Fact]
     public void ModularDeathTrigger_MovesCounterToArtifactCreature()
     {
-        var stinger = ArcboundStingerFactory.Create(_alice);
+        var stinger = (Creature)_game.Game.CreateCard(_alice, "Arcbound Stinger");
         PutOnBattlefield(_alice, stinger);
         ArcboundStingerFactory.MarkEntersWithCounter(stinger);
 
@@ -77,10 +78,9 @@ public class ArcboundStingerTests
         bestowee.AddCardType(CardType.Artifact);
         PutOnBattlefield(_alice, bestowee);
 
-        _alice.Zones.Battlefield.RemoveCard(stinger);
-        _alice.Zones.Graveyard.AddCard(stinger);
-        stinger.SetZone(ZoneType.Graveyard);
+        _game.Place(_alice, stinger, ZoneType.Graveyard);
 
+        _game.Script(_alice).QueueYesNo(true);
         var modular = stinger.Abilities.OfType<TriggeredAbility>().Single();
         Majik.Core.Tests.Keywords.ModularTests.ResolveOnFirstArtifactCreature(modular);
 

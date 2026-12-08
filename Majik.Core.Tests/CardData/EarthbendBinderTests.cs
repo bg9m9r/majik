@@ -105,7 +105,9 @@ public class EarthbendBinderTests
         var oppForest = AddPlainLand(_bob, effects);
 
         var request = EarthbendAbility(land).TargetRequests.Single();
-        var candidates = request.ResolveCandidates(Ctx(_alice, _alice, _bob));
+        // #4908 — read from the printed words, by the one evaluation.
+        var candidates = Majik.Core.Targeting.TargetEvaluator.Candidates(
+            request.Spec, Ctx(_alice, _alice, _bob), new Majik.Core.Targeting.TargetChooser(_alice));
 
         candidates.Should().Contain(new object[] { land, myForest },
             "Ba Sing Se itself and the controller's other land are both legal — 'target land you control'");

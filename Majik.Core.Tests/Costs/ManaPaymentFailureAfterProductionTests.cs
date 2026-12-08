@@ -11,6 +11,7 @@ using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Costs;
 
@@ -32,9 +33,10 @@ namespace Majik.Core.Tests.Costs;
 /// </summary>
 public class ManaPaymentFailureAfterProductionTests
 {
-    private readonly EventBus _bus = new();
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Majik.Core.Events.IEventBus _bus => _game.Services.EventBus;
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     private Land LyingLand()
     {
@@ -43,7 +45,7 @@ public class ManaPaymentFailureAfterProductionTests
         land.SetOwner(_alice); land.SetController(_alice);
         land.AddAbility(new ManaAbility(land, _alice, () => ManaCost.Parse("{G}"),
             printedManaGenerated: ManaCost.Parse("{R}")));
-        _alice.Zones.Battlefield.AddCard(land); land.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, land); 
         return land;
     }
 
@@ -71,11 +73,11 @@ public class ManaPaymentFailureAfterProductionTests
     public async Task ACastWhosePaymentFailsAfterProduction_IsReversed_AndTheManaStaysFloating()
     {
         var land = LyingLand();
-        var stack = new Majik.Core.Stack.Stack(_bus);
-        var flow = new SpellCastFlow(stack, new ZoneService(_bus), _bus);
+        var stack = _game.Services.Stack;
+        var flow = new SpellCastFlow(stack, _game.Services.Zones, _bus);
         var bolt = new Instant("Shock", "{R}");
         bolt.SetOwner(_alice); bolt.SetController(_alice);
-        bolt.SetZone(ZoneType.Hand); _alice.Zones.Hand.AddCard(bolt);
+        _game.Place(_alice, bolt, ZoneType.Hand);
         var casts = 0;
         _bus.Subscribe<Majik.Core.Domain.DomainEvents.SpellCastEvent>(_ => casts++);
         var def = new SpellDefinition(Array.Empty<string>(), false, Array.Empty<TargetRequest>(),

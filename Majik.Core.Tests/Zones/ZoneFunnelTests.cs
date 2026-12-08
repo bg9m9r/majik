@@ -1,3 +1,4 @@
+using Majik.TestSupport;
 using FluentAssertions;
 using Majik.Core.Cards;
 using Majik.Core.Counters;
@@ -22,17 +23,18 @@ namespace Majik.Core.Tests.Zones;
 public sealed class ZoneFunnelTests : IDisposable
 {
     private readonly IDisposable _scope = ZoneServiceRegistry.PushScope();
-    private readonly EventBus _bus = new();
-    private readonly ReplacementBus _replacements = new();
+    private readonly TestGame _game = new();
+    private IEventBus _bus => _game.Services.EventBus;
+    private ReplacementBus _replacements => _game.Services.Replacements;
     private readonly List<CardMovedEvent> _moves = new();
     private readonly List<(ICard Card, ZoneType From, ZoneType To)> _outside = new();
     private readonly List<object> _skipped = new();
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     public ZoneFunnelTests()
     {
-        var zones = new ZoneService(_bus, _replacements);
+        var zones = _game.Services.Zones;
         ZoneServiceRegistry.Set(_alice, zones);
         ZoneServiceRegistry.Set(_bob, zones);
         _bus.Subscribe<CardMovedEvent>(_moves.Add);
@@ -182,7 +184,7 @@ public sealed class ZoneFunnelTests : IDisposable
     }
 
     [Fact]
-    public void AReplacementThatNeedsAChoice_IsNotAppliedToADirectAdd_AndIsReported()
+    public void AReplacementThatNeedsAChoice_IsNotAskedOnADirectAdd_TakesIfYouDont_AndIsReported()
     {
         var land = new Land("Overgrown Tomb");
         land.SetOwner(_alice);
@@ -194,7 +196,10 @@ public sealed class ZoneFunnelTests : IDisposable
         _alice.Zones.Library.RemoveCard(land);
         _alice.Zones.Battlefield.AddCard(land);
 
-        land.IsTapped.Should().BeFalse("not asked, so not chosen for the player: as before the funnel");
+        // #4710 — CR 614.1c: "you may pay 2 life. If you don't, it enters
+        // tapped." Not asked, so nothing is paid, and the land does not enter
+        // untapped for nothing.
+        land.IsTapped.Should().BeTrue("not asked: 'if you don't, it enters tapped' (CR 614.1c)");
         _alice.LifeTotal.Should().Be(20);
         _skipped.Should().ContainSingle().Which.Should().BeSameAs(shock);
         _moves.Should().ContainSingle();

@@ -6,6 +6,7 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Costs;
 using Majik.Core.Effects;
 using Majik.Core.Players;
+using Majik.Core.Tokens;
 using Majik.Core.Zones;
 using Xunit;
 
@@ -48,7 +49,7 @@ public class NikoLightOfHopeFactoryTests
     private static IReadOnlyList<Enchantment> Shards(Player p) =>
         p.Zones.Battlefield.GetCards()
             .OfType<Enchantment>()
-            .Where(e => e.Name == NikoLightOfHopeFactory.ShardName)
+            .Where(e => e.Name == PredefinedToken.Shard.Name)
             .ToList();
 
     // -----------------------------------------------------------------------
@@ -101,7 +102,7 @@ public class NikoLightOfHopeFactoryTests
     [Fact]
     public void ShardSacAbility_HasManaCost_AndIsActivated()
     {
-        var shard = NikoLightOfHopeFactory.CreateShard(_alice);
+        var shard = TokenFactory.CreateShard(_alice);
         var ability = shard.Abilities.OfType<ActivatedAbility>().Single();
 
         ability.Costs.OfType<ManaCostCost>().Should().ContainSingle()
@@ -111,7 +112,7 @@ public class NikoLightOfHopeFactoryTests
     [Fact]
     public void ShardSacAbility_Resolve_DrawsACard_AndSacrificesSelf()
     {
-        var shard = NikoLightOfHopeFactory.CreateShard(_alice);
+        var shard = TokenFactory.CreateShard(_alice);
 
         // Two cards in the library so the draw succeeds (and scry has something
         // to peek at).
@@ -121,6 +122,7 @@ public class NikoLightOfHopeFactoryTests
         _alice.Zones.Library.AddCard(second);
 
         var ability = shard.Abilities.OfType<ActivatedAbility>().Single();
+        foreach (var cost in ability.Costs.OfType<Majik.Core.Costs.AdditionalCost>()) cost.Pay(_alice);
         ability.Resolve();
 
         // CR 701.20 default keep-on-top: top stays on top and is the card drawn.
@@ -185,8 +187,8 @@ public class NikoLightOfHopeFactoryTests
         _alice.Zones.Battlefield.AddCard(niko);
 
         // Two Shards on the battlefield (built directly to avoid the ETB plumbing).
-        var shard1 = NikoLightOfHopeFactory.CreateShard(_alice);
-        var shard2 = NikoLightOfHopeFactory.CreateShard(_alice);
+        var shard1 = TokenFactory.CreateShard(_alice);
+        var shard2 = TokenFactory.CreateShard(_alice);
 
         // The nonlegendary creature to exile.
         var goyf = new Creature("Tarmogoyf", "{1}{G}", 4, 5,
@@ -219,7 +221,7 @@ public class NikoLightOfHopeFactoryTests
         niko.SetZone(ZoneType.Battlefield);
         _alice.Zones.Battlefield.AddCard(niko);
 
-        var shard = NikoLightOfHopeFactory.CreateShard(_alice);
+        var shard = TokenFactory.CreateShard(_alice);
 
         var bear = new Creature("Grizzly Bears", "{1}{G}", 2, 2) { Owner = _alice, Controller = _alice };
         bear.SetZone(ZoneType.Battlefield);
@@ -247,7 +249,7 @@ public class NikoLightOfHopeFactoryTests
         niko.SetZone(ZoneType.Battlefield);
         _alice.Zones.Battlefield.AddCard(niko);
 
-        var shard = NikoLightOfHopeFactory.CreateShard(_alice);
+        var shard = TokenFactory.CreateShard(_alice);
 
         // A legendary creature — the resolution-time filter must reject it.
         var legend = new Creature("Emrakul", "{15}", 15, 15,

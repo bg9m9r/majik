@@ -35,8 +35,13 @@ public class ConvokeTemplateTests
                    "Prevent all combat damage that would be dealt this turn."),
             _game.Alice, o => o,
             effects: _game.Services.Effects,
-            stack: null);
-        def.Should().NotBeNull("Pause for Reflection's Fog body should bind through ConvokeTemplate's recursive rebind");
+            stack: _game.Services.Stack,
+            replacements: _game.Services.Replacements,
+            triggers: _game.Services.Triggers,
+            eventBus: _game.Services.EventBus,
+            zones: _game.Services.Zones,
+            allowPartial: false);
+        def.Should().NotBeNull("Pause for Reflection's Fog body binds in full under the convoke line, with a game's services");
     }
 
     [Fact]
@@ -52,19 +57,42 @@ public class ConvokeTemplateTests
     }
 
     [Fact]
-    public void RegistryBinds_CutShort_DestroyTappedCreature()
+    public void ASpellNoTemplateBindsUnderTheConvokeLine_HasNoDefinition()
     {
-        // Cut Short's body is a tricky disjunction — "Destroy target
-        // planeswalker that was activated this turn or tapped creature."
-        // The destroy templates may bind this loosely; the test only
-        // demands that the binder returns SOMETHING (no-op shell is fine
-        // per the partial-PR contract).
+        // #4887 — no template reads Cut Short's text. The wrapper used to
+        // give it a definition with no effect, so the spell was cast, paid
+        // for and did nothing; a spell with no rules has no definition and
+        // is not cast (CR 608.2).
         var def = OracleSpellBinder.Bind(
             Entity("Cut Short", "Destroy target planeswalker that was activated this turn or tapped creature."),
             _game.Alice, o => o,
             effects: _game.Services.Effects,
             stack: null);
-        def.Should().NotBeNull();
+        def.Should().BeNull();
+    }
+
+    /// <summary>
+    /// #4887 — the wrapper accounts for what the template under the convoke
+    /// line accounts for: Nissa's Expedition's search template asks for one
+    /// land where the card says "up to two" (#4839), so the spell is not
+    /// bound in full and is refused like the same text without convoke.
+    /// </summary>
+    [Fact]
+    public void TheWrapper_AccountsForWhatItsInnerTemplateAccountsFor()
+    {
+        var convoke = OracleSpellBinder.Registry.OrderedTemplates.OfType<ConvokeTemplate>().Single();
+        SpellBindContext Ctx(string name, string body) => new(Entity(name, body), _game.Alice, o => o,
+            _game.Services.Effects, _game.Services.Stack, _game.Services.Replacements,
+            _game.Services.Triggers, _game.Services.EventBus, _game.Services.Zones);
+
+        var expedition = Ctx("Nissa's Expedition",
+            "Search your library for up to two basic land cards, put them onto the battlefield tapped, then shuffle.");
+        SpellTemplateCoverage.Unaccounted(convoke, expedition).Should().Contain("up to");
+        OracleSpellBinder.Registry.TryBind(expedition, allowPartial: false).Should().BeNull();
+
+        var courage = Ctx("Gather Courage", "Target creature gets +2/+2 until end of turn.");
+        SpellTemplateCoverage.Unaccounted(convoke, courage).Should().BeEmpty();
+        OracleSpellBinder.Registry.TryBind(courage, allowPartial: false).Should().NotBeNull();
     }
 
     [Fact]
@@ -101,9 +129,8 @@ public class ConvokeTemplateTests
 
     [Theory]
     // Real Scryfall oracle text — these Convoke cards must all return
-    // SOMETHING from the live binder. The partial-PR contract: ConvokeTemplate
-    // recursively rebinds the body, falling back to a no-op shell when
-    // no inner template matches. Either way the result is non-null.
+    // a definition from the live binder: ConvokeTemplate binds the body
+    // through the template that reads it.
     [InlineData("Gather Courage",
         "Convoke (Your creatures can help cast this spell. Each creature you tap while casting this spell pays for {1} or one mana of that creature's color.)\nTarget creature gets +2/+2 until end of turn.")]
     [InlineData("Aerial Boost",
@@ -135,6 +162,6 @@ public class ConvokeTemplateTests
             entity, _game.Alice, o => o,
             effects: _game.Services.Effects,
             stack: null);
-        def.Should().NotBeNull($"{name} should bind through the live registry (ConvokeTemplate fallback ensures non-null)");
+        def.Should().NotBeNull($"{name} should bind through the live registry");
     }
 }

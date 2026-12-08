@@ -83,7 +83,7 @@ public static class RottingRegisaurFactory
         // ----------------------------------------------------------------
         var upkeepEffect = new Effect(
             $"{CardName}: at the beginning of your upkeep, discard a card",
-            _ => ControllerDiscardsOneAsync(card, owner, agent));
+            rc => ControllerDiscardsOneAsync(card, rc, agent));
 
         var trigger = new TriggeredAbility(
             source: card,
@@ -103,9 +103,13 @@ public static class RottingRegisaurFactory
     /// hand → no discard (nothing to discard). Agent-driven when an agent is
     /// supplied, else deterministic first-card-in-hand.
     /// </summary>
-    private static async ValueTask ControllerDiscardsOneAsync(Creature card, Player owner, IPlayerAgent? agent)
+    private static async ValueTask ControllerDiscardsOneAsync(Creature card, ResolutionContext rc, IPlayerAgent? ownerAgent)
     {
-        var controller = card.Controller ?? owner;
+        // CR 603.3a (#4225): the ability's controller discards. The agent the
+        // factory was given is the owner's seat; a controller who is not the
+        // owner (a stolen Regisaur) is asked through their own.
+        var controller = rc.You(card);
+        var agent = ReferenceEquals(controller, card.Owner) ? ownerAgent ?? rc.AgentFor(controller) : rc.AgentFor(controller);
 
         var hand = controller.Zones.Hand.GetCards().ToList();
         if (hand.Count == 0) return; // empty hand → nothing to discard.

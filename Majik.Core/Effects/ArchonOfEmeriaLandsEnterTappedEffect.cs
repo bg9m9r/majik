@@ -110,7 +110,7 @@ public sealed class ArchonOfEmeriaLandsEnterTappedEffect
     // with the Land card type is a nonbasic land. (No creature clause — Archon
     // only taps lands, unlike Thalia, Heretic Cathar.)
     private static bool IsNonbasicLand(ICard card)
-        => card.HasType(CardType.Land) && !card.HasSupertype(CardSupertype.Basic);
+        => CurrentTypes.HasType(card, CardType.Land) && !card.HasSupertype(CardSupertype.Basic);
 
     // CR 109.5 / CR 102.2 — "your opponents control": the entering land's
     // controller must be a player other than Archon's controller.

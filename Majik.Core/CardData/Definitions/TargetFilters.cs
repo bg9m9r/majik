@@ -30,11 +30,9 @@ public static class TargetFilters
     /// <summary>
     /// Build the <see cref="TargetRequest"/> for the given filter string.
     /// <paramref name="verb"/> is woven into the request description only
-    /// (e.g. "destroy", "untap", "deal 1 damage"). Unknown filters fall back
-    /// to the broadest legal pool (any target) rather than throwing, so a new
-    /// JSON card never hard-fails on an unrecognised filter — it simply
-    /// targets widely (the resolution-time guard still enforces the printed
-    /// rule for the verbs that gate on type).
+    /// (e.g. "destroy", "untap", "deal 1 damage"). An unknown filter has no
+    /// legal target (#4908, CR 115.1): a card is never offered a wider target
+    /// than its text prints, so a filter the engine cannot read offers none.
     /// </summary>
     /// <param name="optional">When <c>true</c>, declares the request with
     /// <c>MinTargets: 0</c> — the "you MAY [verb] target …" shape (CR 603.3d /
@@ -164,7 +162,7 @@ public static class TargetFilters
             "non_fox_creature" or "nonfox_creature" =>
                 ($"{verb} target non-Fox creature",
                     o => o is Permanent c && CurrentTypes.IsCreatureOnBattlefield(c)
-                         && !c.HasSubtype(CardSubtype.Fox)),
+                         && !CurrentTypes.HasSubtype(c, CardSubtype.Fox)),
             // CR 109.5 / 701.20 — "tapped creature an opponent controls"
             // (Harbinger of the Tides ETB). Base predicate: a TAPPED
             // battlefield creature. The "an opponent controls" rider is layered
@@ -209,7 +207,7 @@ public static class TargetFilters
             // gatherer (ToTargetRequest). Canonical case: Riptide Laboratory.
             "wizard_you_control" =>
                 ($"target Wizard you control to {verb}",
-                    o => o is Permanent c && CurrentTypes.IsCreatureOnBattlefield(c) && c.HasSubtype(CardSubtype.Wizard)),
+                    o => o is Permanent c && CurrentTypes.IsCreatureOnBattlefield(c) && CurrentTypes.HasSubtype(c, CardSubtype.Wizard)),
             "permanent" =>
                 ($"target permanent to {verb}", o => o is Permanent p && OnBattlefield(p)),
             "legendary_permanent" =>
@@ -221,16 +219,16 @@ public static class TargetFilters
             "nonbasic_land" =>
                 ($"target nonbasic land to {verb}",
                     o => o is Permanent p && OnBattlefield(p)
-                         && p.HasType(CardType.Land) && !p.HasSupertype(CardSupertype.Basic)),
+                         && CurrentTypes.HasType(p, CardType.Land) && !p.HasSupertype(CardSupertype.Basic)),
             "nonland_permanent" =>
                 ($"target nonland permanent to {verb}",
-                    o => o is Permanent p && OnBattlefield(p) && !p.HasType(CardType.Land)),
+                    o => o is Permanent p && OnBattlefield(p) && !CurrentTypes.HasType(p, CardType.Land)),
             "artifact_enchantment_nonbasic_land" =>
                 ($"target artifact, enchantment, or nonbasic land to {verb}",
                     IsArtifactEnchantmentOrNonbasicLand),
             "artifact" =>
                 ($"target artifact to {verb}",
-                    o => o is Permanent p && OnBattlefield(p) && p.HasType(CardType.Artifact)),
+                    o => o is Permanent p && OnBattlefield(p) && CurrentTypes.HasType(p, CardType.Artifact)),
             // CR 109.5 — "noncreature artifact": an artifact that is NOT also a
             // creature (an artifact creature is excluded). Both the candidate
             // gatherer and the CR 608.2b resolution re-check apply the !Creature
@@ -239,12 +237,12 @@ public static class TargetFilters
             "noncreature_artifact" =>
                 ($"target noncreature artifact to {verb}",
                     o => o is Permanent p && OnBattlefield(p)
-                         && p.HasType(CardType.Artifact)
+                         && CurrentTypes.HasType(p, CardType.Artifact)
                          && !p.IsEffectivelyCreature()),
             "artifact_or_enchantment" =>
                 ($"target artifact or enchantment to {verb}",
                     o => o is Permanent p && OnBattlefield(p)
-                         && (p.HasType(CardType.Artifact) || p.HasType(CardType.Enchantment))),
+                         && (CurrentTypes.HasType(p, CardType.Artifact) || CurrentTypes.HasType(p, CardType.Enchantment))),
             // CR 109.5 — Fracture's "artifact, enchantment, or planeswalker"
             // (any one of the three types). Both the candidate gatherer and the
             // CR 608.2b resolution re-check apply the OR predicate, so an
@@ -252,8 +250,8 @@ public static class TargetFilters
             "artifact_enchantment_or_planeswalker" =>
                 ($"target artifact, enchantment, or planeswalker to {verb}",
                     o => o is Permanent p && OnBattlefield(p)
-                         && (p.HasType(CardType.Artifact)
-                             || p.HasType(CardType.Enchantment)
+                         && (CurrentTypes.HasType(p, CardType.Artifact)
+                             || CurrentTypes.HasType(p, CardType.Enchantment)
                              || p.IsEffectivePlaneswalker())),
             // CR 109.5 — Haywire Mite's "noncreature artifact or noncreature
             // enchantment": an artifact OR enchantment that is NOT also a
@@ -264,10 +262,10 @@ public static class TargetFilters
                 ($"target noncreature artifact or noncreature enchantment to {verb}",
                     o => o is Permanent p && OnBattlefield(p)
                          && !p.IsEffectivelyCreature()
-                         && (p.HasType(CardType.Artifact) || p.HasType(CardType.Enchantment))),
+                         && (CurrentTypes.HasType(p, CardType.Artifact) || CurrentTypes.HasType(p, CardType.Enchantment))),
             "enchantment" =>
                 ($"target enchantment to {verb}",
-                    o => o is Permanent p && OnBattlefield(p) && p.HasType(CardType.Enchantment)),
+                    o => o is Permanent p && OnBattlefield(p) && CurrentTypes.HasType(p, CardType.Enchantment)),
             // CR 109.5 — Get Lost's "creature, enchantment, or planeswalker"
             // (any one of the three types). Both the candidate gatherer and the
             // CR 608.2b resolution re-check apply the OR predicate.
@@ -275,7 +273,7 @@ public static class TargetFilters
                 ($"target creature, enchantment, or planeswalker to {verb}",
                     o => o is Permanent p && OnBattlefield(p)
                          && (p.IsEffectivelyCreature()
-                             || p.HasType(CardType.Enchantment)
+                             || CurrentTypes.HasType(p, CardType.Enchantment)
                              || p.IsEffectivePlaneswalker())),
             // Conditional battlefield filters — the description is verbatim so
             // converted factories keep their printed-text TargetRequest wording.
@@ -316,9 +314,9 @@ public static class TargetFilters
                     o => o is ICard c && InGraveyard(c)),
             "creature_card_in_graveyard" =>
                 ($"target creature card in a graveyard to {verb}",
-                    o => o is ICard c && InGraveyard(c) && c.HasType(CardType.Creature)),
-            // Unknown filter — fall back to any target (broadest legal pool).
-            _ => ($"{verb} target ({filter})", IsAnyTarget),
+                    o => o is ICard c && InGraveyard(c) && CurrentTypes.HasType(c, CardType.Creature)),
+            // #4908 — an unknown filter is never read as a wider one: no target.
+            _ => ($"{verb} target ({filter})", static _ => false),
         };
 
     /// <summary>
@@ -352,9 +350,9 @@ public static class TargetFilters
     private static bool IsArtifactEnchantmentOrNonbasicLand(object o)
     {
         if (o is not Permanent p || !OnBattlefield(p)) return false;
-        if (p.HasType(CardType.Artifact)) return true;
-        if (p.HasType(CardType.Enchantment)) return true;
-        return p.HasType(CardType.Land) && !p.HasSupertype(CardSupertype.Basic);
+        if (CurrentTypes.HasType(p, CardType.Artifact)) return true;
+        if (CurrentTypes.HasType(p, CardType.Enchantment)) return true;
+        return CurrentTypes.HasType(p, CardType.Land) && !p.HasSupertype(CardSupertype.Basic);
     }
 
     /// <summary>
@@ -433,8 +431,8 @@ public static class TargetFilters
     public static bool InstantOrSorcerySpellMatches(object? target)
     {
         if (target is not Majik.Core.Spells.ISpell spell) return false;
-        return spell.Card.HasType(CardType.Instant)
-            || spell.Card.HasType(CardType.Sorcery);
+        return CurrentTypes.HasType(spell.Card, CardType.Instant)
+            || CurrentTypes.HasType(spell.Card, CardType.Sorcery);
     }
 
     /// <summary>
@@ -496,7 +494,7 @@ public static class TargetFilters
     public static bool SpellMatches(bool noncreature, bool creature, object? target)
     {
         if (target is not Majik.Core.Spells.ISpell spell) return false;
-        var isCreature = spell.Card.HasType(CardType.Creature);
+        var isCreature = CurrentTypes.HasType(spell.Card, CardType.Creature);
         if (noncreature && isCreature) return false;
         if (creature && !isCreature) return false;
         return true;

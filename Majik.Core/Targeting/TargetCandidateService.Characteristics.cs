@@ -24,9 +24,15 @@ public static partial class TargetCandidateService
     internal static string TargetNounPhrase(string? description)
     {
         var d = (description ?? string.Empty).ToLowerInvariant().Trim();
-        var m = NounPhraseEnd.Match(d);
+        // #4908 — the phrase starts at "target": the "to" of "up to two target
+        // creatures you control" or "deals 3 damage to target nonblack
+        // creature" does not end it.
+        var m = NounPhraseEnd.Match(d, NounPhraseStart.Match(d).Length);
         return m.Success ? d[..m.Index] : d;
     }
+
+    private static readonly Regex NounPhraseStart = new(
+        @"^(?:.*?\btargets?\b|(?:each\s+of\s+)?up\s+to\s+\S+)", RegexOptions.CultureInvariant);
 
     private static readonly Regex NTargets = new(
         @"(?:\b(?:one|two|three|four|five|six|x|\d+)\s+targets\b|\bany\s+number\s+of\s+targets\b)(?!\s*\()",
@@ -78,13 +84,17 @@ public static partial class TargetCandidateService
             else if (Enum.TryParse<CardSupertype>(rest, ignoreCase: true, out var st)) excludedSupertypes.Add(st);
             else if (Enum.TryParse<CardSubtype>(rest, ignoreCase: true, out var sub)) excludedSubtypes.Add(sub);
         }
+        // #4908 — CR 205.2a: types named side by side ("artifact creature")
+        // are all the object's; "creature token" is a token (CR 111.1).
+        var together = TypesNamedTogether(description) is { Count: > 1 } several ? several : null;
+        var token = words.Contains("token") || words.Contains("tokens");
         var requiredSupertypes = new List<CardSupertype>();
         if (words.Contains("legendary")) requiredSupertypes.Add(CardSupertype.Legendary);
         if (words.Contains("basic")) requiredSupertypes.Add(CardSupertype.Basic);
 
         if (colors.Count == 0 && excludedColors.Count == 0 && !mono && !multi && !colorless
             && excludedTypes.Count == 0 && excludedSupertypes.Count == 0 && excludedSubtypes.Count == 0
-            && !nontoken && requiredSupertypes.Count == 0)
+            && !nontoken && requiredSupertypes.Count == 0 && together is null && !token)
         {
             return null;
         }
@@ -100,8 +110,10 @@ public static partial class TargetCandidateService
             if (colorless && real != 0) return false;
             if (excludedTypes.Any(t => HasCardType(c, t))) return false;
             if (excludedSupertypes.Any(c.HasSupertype)) return false;
-            if (excludedSubtypes.Any(c.HasSubtype)) return false;
+            if (excludedSubtypes.Any(x => CurrentTypes.HasSubtype(c, x))) return false;
             if (nontoken && c is Permanent { IsToken: true }) return false;
+            if (token && c is not Permanent { IsToken: true }) return false;
+            if (together is not null && together.Any(t => !HasCardType(c, t))) return false;
             if (requiredSupertypes.Any(st => !c.HasSupertype(st))) return false;
             return true;
         };
@@ -163,7 +175,7 @@ public static partial class TargetCandidateService
             .Distinct()
             .ToList();
         if (others.Count == 0) return c => HasKeyword(c, keyword) == with;
-        return c => others.Any(c.HasType) || HasKeyword(c, keyword) == with;
+        return c => others.Any(x => CurrentTypes.HasType(c, x)) || HasKeyword(c, keyword) == with;
     }
 
     private static readonly Regex ListedTypes = new(
@@ -223,7 +235,7 @@ public static partial class TargetCandidateService
         // "target Island or Swamp": any one of them.
         return c => required.Any(st => c is Permanent { ActiveEffects: { } fx } p
             ? fx.Compute(p).Subtypes.Contains(st)
-            : c.HasSubtype(st));
+            : CurrentTypes.HasSubtype(c, st));
     }
 
     private static readonly Regex PowerToughnessWith = new(
@@ -262,7 +274,10 @@ public static partial class TargetCandidateService
     private static (int Power, int Toughness)? PowerAndToughness(ICard c) => c switch
     {
         Permanent { ActiveEffects: { } fx } p when fx.Compute(p) is Majik.Core.Effects.CreatureCharacteristics cc => (cc.Power, cc.Toughness),
-        Creature cr => (cr.Power, cr.Toughness),
+        // CR 208.1 / 604.3 — a creature card the layers do not reach (in a
+        // graveyard, a hand): its own power and toughness.
+        Permanent p when CurrentTypes.HasType(p, CardType.Creature)
+            => (p.OffBattlefieldPower ?? p.GetEffectivePower(), p.OffBattlefieldToughness ?? p.GetEffectiveToughness()),
         _ => null,
     };
 
@@ -270,7 +285,8 @@ public static partial class TargetCandidateService
     {
         CardType.Creature when c is Permanent { Zone: Majik.Core.Zones.ZoneType.Battlefield } p => p.IsEffectivelyCreature(),
         CardType.Planeswalker when c is Permanent { Zone: Majik.Core.Zones.ZoneType.Battlefield } p => p.IsEffectivePlaneswalker(),
-        _ => c.HasType(t),
+        // CR 613.1d — the types it has now, not the printed ones.
+        _ => Majik.Core.Cards.CurrentTypes.HasType(c, t),
     };
 
     private static string StripNon(string w) => w.StartsWith("non-", StringComparison.Ordinal) ? w[4..] : w[3..];
@@ -306,7 +322,4 @@ public static partial class TargetCandidateService
             || set.SetEquals(new[] { CardType.Artifact, CardType.Enchantment })) return null;
         return types;
     }
-
-    private static bool HasAnyPermanentType(object o, IReadOnlyList<CardType> types) =>
-        o is Permanent p && types.Any(t => HasCardType(p, t));
 }

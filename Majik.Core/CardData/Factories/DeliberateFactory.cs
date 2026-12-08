@@ -62,7 +62,7 @@ public static class DeliberateFactory
                 // available; the pre-agent default sends everything to the
                 // bottom (same fallback as LibrarySpellFactory.ScryNSpell).
                 var peeked = ScryAction.Peek(caster, ScryAmount);
-                if (peeked.Count > 0)
+                if (!ScryAction.NothingToSee(caster, ScryAmount, peeked))
                 {
                     var agent = ctx.AgentFor(caster);
                     ScryAction.ScryDecision decision;
@@ -77,7 +77,7 @@ public static class DeliberateFactory
                             ToBottom: peeked.ToList(),
                             TopOrder: Array.Empty<ICard>());
                     }
-                    ScryAction.Apply(caster, peeked.Count, decision);
+                    ScryAction.Apply(caster, ScryAmount, decision);
                 }
 
                 // "Then draw a card." Simple top-of-library draw; empty

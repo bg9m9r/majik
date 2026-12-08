@@ -7,6 +7,7 @@ using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Costs;
 
@@ -22,29 +23,29 @@ namespace Majik.Core.Tests.Costs;
 /// </summary>
 public class SacrificeCostBusTests
 {
-    private static Creature Bear(Player owner, string name)
+    private readonly TestGame _game = new();
+
+    private Creature Bear(Player owner, string name)
     {
         var c = new Creature(name, "{1}{G}", 2, 2);
         c.SetOwner(owner);
         c.SetController(owner);
-        owner.Zones.Battlefield.AddCard(c);
-        c.SetZone(ZoneType.Battlefield);
+        _game.Place(owner, c);
         return c;
     }
 
-    private static Artifact Relic(Player owner, string name)
+    private Artifact Relic(Player owner, string name)
     {
         var a = new Artifact(name, "{1}");
         a.SetOwner(owner);
         a.SetController(owner);
-        owner.Zones.Battlefield.AddCard(a);
-        a.SetZone(ZoneType.Battlefield);
+        _game.Place(owner, a);
         return a;
     }
 
-    private static (EventBus, List<PermanentSacrificedEvent>) WiredBus()
+    private (IEventBus, List<PermanentSacrificedEvent>) WiredBus()
     {
-        var bus = new EventBus();
+        var bus = _game.Services.EventBus;
         var seen = new List<PermanentSacrificedEvent>();
         bus.Subscribe<PermanentSacrificedEvent>(seen.Add);
         return (bus, seen);
@@ -53,7 +54,7 @@ public class SacrificeCostBusTests
     [Fact]
     public void SacrificeCreatureCost_WithBus_Publishes()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         var self = Bear(alice, "Source");
         var victim = Bear(alice, "Runeclaw Bear");
         var (bus, seen) = WiredBus();
@@ -69,7 +70,7 @@ public class SacrificeCostBusTests
     [Fact]
     public void SacrificeAnotherCreatureCost_WithBus_Publishes()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         var self = Bear(alice, "Source");
         var victim = Bear(alice, "Runeclaw Bear");
         var (bus, seen) = WiredBus();
@@ -85,7 +86,7 @@ public class SacrificeCostBusTests
     [Fact]
     public void SacrificeAnArtifactCost_WithBus_Publishes()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         var relic = Relic(alice, "Mishra's Bauble");
         var (bus, seen) = WiredBus();
 
@@ -99,13 +100,12 @@ public class SacrificeCostBusTests
     [Fact]
     public void SacrificeFilteredCost_WithBus_Publishes_AndSnapshotsToken()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         var token = new Creature("Treasure", "", 0, 0);
         token.SetOwner(alice);
         token.SetController(alice);
         token.MarkAsToken();
-        alice.Zones.Battlefield.AddCard(token);
-        token.SetZone(ZoneType.Battlefield);
+        _game.Place(alice, token);
         var (bus, seen) = WiredBus();
 
         var cost = SacrificeFilteredCost.ForToken(bus);
@@ -118,7 +118,7 @@ public class SacrificeCostBusTests
     [Fact]
     public void SacrificeNNonlandPermanentsCost_WithBus_PublishesPerSacrifice()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         var a = Bear(alice, "A");
         var b = Bear(alice, "B");
         var (bus, seen) = WiredBus();
@@ -133,7 +133,7 @@ public class SacrificeCostBusTests
     [Fact]
     public void SacrificeTwoArtifactsCost_WithBus_PublishesPerSacrifice()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         var a = Relic(alice, "A");
         var b = Relic(alice, "B");
         var (bus, seen) = WiredBus();
@@ -147,7 +147,7 @@ public class SacrificeCostBusTests
     [Fact]
     public void SacrificeAnArtifactOrCreatureAdditionalCost_WithBus_Publishes()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         var relic = Relic(alice, "Bauble");
         var (bus, seen) = WiredBus();
 
@@ -160,7 +160,7 @@ public class SacrificeCostBusTests
     [Fact]
     public void NullBus_PreservesLegacyPosture_StillSacrifices_NoPublish()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         var victim = Bear(alice, "Runeclaw Bear");
 
         // No bus passed — legacy publish-nothing posture, but the move happens.

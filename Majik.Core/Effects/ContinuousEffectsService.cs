@@ -1221,21 +1221,18 @@ public sealed class ContinuousEffectsService
     }
 
     /// <summary>
-    /// CR 205.3 / CR 613.1d — the EFFECTIVE subtype set of a permanent after
-    /// the Layer-4 type-changing pass. Mirrors <see cref="EffectiveSupertypes"/>
-    /// and the <c>Compute(perm).Colors</c> read behind
-    /// <see cref="Permanent.GetEffectiveColors"/>: it runs the full layer
-    /// pipeline and returns the resulting subtype set, so a granted creature
-    /// type (Changeling printed-subtype stamping, a "becomes a Dragon" Layer-4
-    /// effect) is honoured. Read by protection-from-subtype
-    /// (<see cref="Majik.Core.Rules.Protection.HasProtectionFromSubtype"/>) so a
-    /// creature animated into a Demon/Dragon is correctly blocked by
-    /// Baneslayer Angel's protection.
+    /// CR 205.3 / CR 613.1d — the subtypes of <paramref name="perm"/> after the
+    /// copy (1) and type-changing (4) layers, so a granted or set subtype (a
+    /// "becomes a Dragon" effect, Blood Moon's Mountain, a copy's creature
+    /// types) is honoured. Subtypes are settled by layer 4 (CR 613.1d), so like
+    /// <see cref="EffectiveTypes"/> the read stops there: an effect of a later
+    /// layer ("other Elves you control get +1/+1", layer 7c) may ask it about
+    /// the object it is deciding on without re-entering its own pass (CR 613.8).
     /// </summary>
     public IReadOnlySet<Majik.Core.Cards.Types.CardSubtype> EffectiveSubtypes(Permanent perm)
     {
         if (perm == null) throw new ArgumentNullException(nameof(perm));
-        return Compute(perm).Subtypes;
+        return TypeLine(perm).subtypes;
     }
 
     /// <summary>
@@ -1394,26 +1391,45 @@ public sealed class ContinuousEffectsService
     public IReadOnlySet<Majik.Core.Cards.Types.CardType> EffectiveTypes(Permanent perm)
     {
         if (perm == null) throw new ArgumentNullException(nameof(perm));
+        return TypeLine(perm).types;
+    }
+
+    /// <summary>The type line after layers 1-4, by permanent, for the
+    /// generation it was computed in.</summary>
+    private readonly Dictionary<Permanent, (long gen, IReadOnlySet<Majik.Core.Cards.Types.CardType> types, IReadOnlySet<Majik.Core.Cards.Types.CardSubtype> subtypes)> _typesCache
+        = new(ReferenceEqualityComparer.Instance);
+
+    /// <summary>
+    /// CR 613.1a-d — the type line (card types and subtypes) after the copy (1)
+    /// and type-changing (4) layers, the one read behind
+    /// <see cref="EffectiveTypes"/> and <see cref="EffectiveSubtypes"/>: the full
+    /// layered result when it is fresh, else the memoized layers 1-4 pass. A read
+    /// made from inside that pass for the same permanent (a layer-4 effect asking
+    /// about the object it is deciding on) answers with the printed type line.
+    /// </summary>
+    private (IReadOnlySet<Majik.Core.Cards.Types.CardType> types, IReadOnlySet<Majik.Core.Cards.Types.CardSubtype> subtypes) TypeLine(Permanent perm)
+    {
         var gen = _generation;
-        if (_cache.TryGetValue(perm, out var full) && full.gen == gen) return full.chars.Types;
-        if (_typesCache.TryGetValue(perm, out var cached) && cached.gen == gen) return cached.types;
-        if (!EnterPass(perm, PassKind.Types)) return SeedPrintedCharacteristics(perm).Types;
+        if (_cache.TryGetValue(perm, out var full) && full.gen == gen) return (full.chars.Types, full.chars.Subtypes);
+        if (_typesCache.TryGetValue(perm, out var cached) && cached.gen == gen) return (cached.types, cached.subtypes);
+        if (!EnterPass(perm, PassKind.Types))
+        {
+            var printed = SeedPrintedCharacteristics(perm);
+            return (printed.Types, printed.Subtypes);
+        }
         try
         {
-            var types = EffectiveTypesCore(perm);
-            _typesCache[perm] = (gen, types);
-            return types;
+            var chars = TypeLineCore(perm);
+            _typesCache[perm] = (gen, chars.Types, chars.Subtypes);
+            return (chars.Types, chars.Subtypes);
         }
         finally { ExitPass(perm, PassKind.Types); }
     }
 
-    private readonly Dictionary<Permanent, (long gen, IReadOnlySet<Majik.Core.Cards.Types.CardType> types)> _typesCache
-        = new(ReferenceEqualityComparer.Instance);
-
-    private IReadOnlySet<Majik.Core.Cards.Types.CardType> EffectiveTypesCore(Permanent perm)
+    private PermanentCharacteristics TypeLineCore(Permanent perm)
     {
         var chars = SeedPrintedCharacteristics(perm);
-        if (_effects.Count == 0) return chars.Types;
+        if (_effects.Count == 0) return chars;
 
         var typeLayers = _effects
             .Where(e => e.ChangesCharacteristics && (e.Layer == Layer.Copy || e.Layer == Layer.Type))
@@ -1426,7 +1442,7 @@ public sealed class ContinuousEffectsService
                 effect.Apply(chars);
             }
         }
-        return chars.Types;
+        return chars;
     }
 
     /// <summary>

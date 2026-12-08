@@ -1,7 +1,6 @@
 # card	verdict (#4370; MAJIK_UPDATE_TRIGGERED_MAY_INVENTORY=1)
 Abbot of Keral Keep	permission
 Aether Vial	asks
-Animation Module	unmeasured
 Arboreal Grazer	asks
 Artist's Talent	asks
 Asmoranomardicadaistinaculdacar	unmeasured
@@ -27,11 +26,9 @@ Civic Wayfinder	asks
 Conduit of Ruin	asks
 Conspiracy Theorist	asks
 Containment Construct	unmeasured
-Cori-Steel Cutter	asks
 Counterbalance	unmeasured
 Cultivator Colossus	asks
 Curiosity	unmeasured
-Cynical Loner	unmeasured
 Daring Waverider	asks
 Darksteel Reactor	asks
 Deathcap Marionette	asks
@@ -44,7 +41,6 @@ Dragon's Claw	asks
 Dredger's Insight	asks
 Eldrazi Mimic	unmeasured
 Eldrazi Obligator	asks
-Emberheart Challenger	permission
 Emeria, the Sky Ruin	unmeasured
 Etali, Primal Storm	unmeasured
 Eternal Witness	asks
@@ -78,7 +74,6 @@ Knight-Errant of Eos	asks
 Kona, Rescue Beastie	unmeasured
 Kor Firewalker	asks
 Kor Outfitter	asks
-Kor Spiritdancer	unmeasured
 Kraul Harpooner	not-asked
 Krenko, Baron of Tin Street	asks
 Krosan Tusker	unmeasured
@@ -101,7 +96,6 @@ Myr Battlesphere	asks
 Narcomoeba	unmeasured
 Necrodominance	asks
 Necropede	asks
-Nettle Sentinel	unmeasured
 Nightshade Assassin	asks
 Nihil Spellbomb	asks
 Oblivion Sower	not-asked
@@ -110,7 +104,6 @@ Ovalchase Daredevil	unmeasured
 Pestermite	asks
 Pilgrim's Eye	asks
 Primeval Titan	asks
-Puresteel Paladin	unmeasured
 Pyromancer Ascension	asks
 Ranger of Eos	asks
 Ranger-Captain of Eos	asks
@@ -124,7 +117,6 @@ Satyr Wayfinder	asks
 Sea Gate Stormcaller	unmeasured
 Seer's Sundial	asks
 Severance Priest	asks
-Sigarda's Aid	unmeasured
 Smuggler's Copter	unmeasured
 Solemn Simulacrum	asks
 Soul's Attendant	asks
@@ -137,9 +129,6 @@ Stockpiling Celebrant	asks
 Stoneforge Mystic	asks
 Stromkirk Occultist	permission
 Sun Titan	asks
-Sword of Forge and Frontier	permission
-Sword of Light and Shadow	unmeasured
-Sword of the Meek	unmeasured
 Taurean Mauler	unmeasured
 Tersa Lightshatter	permission
 Thalia's Lancers	asks
@@ -151,7 +140,6 @@ Trinket Mage	asks
 Ugin's Labyrinth	not-asked
 Valakut, the Molten Pinnacle	unmeasured
 Vendilion Clique	unmeasured
-Vengevine	unmeasured
 Voltaic Brawler	not-asked
 Wickerfolk Thresher	asks
 Witch's Cottage	asks

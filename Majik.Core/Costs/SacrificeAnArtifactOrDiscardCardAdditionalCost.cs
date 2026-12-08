@@ -38,7 +38,7 @@ public sealed class SacrificeAnArtifactOrDiscardCardAdditionalCost : IAdditional
     public int SacrificeCount => 1;
 
     public IReadOnlyList<Permanent> EligiblePermanents(Player player) =>
-        player == null || ChosenOption == 1 ? Array.Empty<Permanent>() : SacrificeChoice.Eligible(player, p => p.HasType(CardType.Artifact));
+        player == null || ChosenOption == 1 ? Array.Empty<Permanent>() : SacrificeChoice.Eligible(player, p => CurrentTypes.HasType(p, CardType.Artifact));
 
     public void ChoosePermanents(IReadOnlyList<Permanent> chosen) =>
         _chosenSacrifice = chosen.Count > 0 ? chosen[0] : null;
@@ -95,6 +95,6 @@ public sealed class SacrificeAnArtifactOrDiscardCardAdditionalCost : IAdditional
     /// <inheritdoc/>
     public bool CanPayOption(Player caster, ICard? spell, int index) =>
         caster != null && (index == 0
-            ? SacrificeChoice.Eligible(caster, p => p.HasType(CardType.Artifact)).Count > 0
+            ? SacrificeChoice.Eligible(caster, p => CurrentTypes.HasType(p, CardType.Artifact)).Count > 0
             : AdditionalCostHand.Without(caster, spell).Any());
 }

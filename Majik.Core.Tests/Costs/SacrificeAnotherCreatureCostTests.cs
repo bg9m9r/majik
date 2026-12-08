@@ -5,6 +5,7 @@ using Majik.Core.Costs;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Costs;
 
@@ -18,6 +19,8 @@ namespace Majik.Core.Tests.Costs;
 /// </summary>
 public class SacrificeAnotherCreatureCostTests
 {
+    private readonly TestGame _game = new();
+
     /// <summary>
     /// A permanent that has both Land and Creature card types, simulating a land
     /// animated into a creature (e.g. via Badgermole Cub's earthbend ability).
@@ -26,39 +29,36 @@ public class SacrificeAnotherCreatureCostTests
     /// <see cref="Permanent.IsEffectivelyCreature"/> falls back to the printed
     /// CardTypes, which include CardType.Creature here.
     /// </summary>
-    private static Permanent AnimatedLand(string name, Player owner)
+    private Permanent AnimatedLand(string name, Player owner)
     {
         var p = new Permanent(name, "", new[] { CardType.Land, CardType.Creature })
         {
             Owner = owner,
             Controller = owner,
-            Zone = ZoneType.Battlefield,
         };
-        owner.Zones.Battlefield.AddCard(p);
+        _game.Place(owner, p);
         return p;
     }
 
-    private static Creature ACreature(string name, Player owner)
+    private Creature ACreature(string name, Player owner)
     {
         var c = new Creature(name, "G", 1, 1)
         {
             Owner = owner,
             Controller = owner,
-            Zone = ZoneType.Battlefield,
         };
-        owner.Zones.Battlefield.AddCard(c);
+        _game.Place(owner, c);
         return c;
     }
 
-    private static Land ALand(string name, Player owner)
+    private Land ALand(string name, Player owner)
     {
         var l = new Land(name)
         {
             Owner = owner,
             Controller = owner,
-            Zone = ZoneType.Battlefield,
         };
-        owner.Zones.Battlefield.AddCard(l);
+        _game.Place(owner, l);
         return l;
     }
 
@@ -69,7 +69,7 @@ public class SacrificeAnotherCreatureCostTests
     [Fact]
     public void EligibleSacrifices_IncludesAnimatedLand()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         var yawgmoth = ACreature("Yawgmoth, Thran Physician", alice);
         var animatedLand = AnimatedLand("Animated Forest", alice);
 
@@ -82,7 +82,7 @@ public class SacrificeAnotherCreatureCostTests
     [Fact]
     public void EligibleSacrifices_ExcludesPlainLand()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         var yawgmoth = ACreature("Yawgmoth, Thran Physician", alice);
         _ = ALand("Forest", alice);
 
@@ -95,7 +95,7 @@ public class SacrificeAnotherCreatureCostTests
     [Fact]
     public void EligibleSacrifices_IncludesRegularCreature()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         var yawgmoth = ACreature("Yawgmoth, Thran Physician", alice);
         var bear = ACreature("Bear", alice);
 
@@ -107,7 +107,7 @@ public class SacrificeAnotherCreatureCostTests
     [Fact]
     public void EligibleSacrifices_ExcludesSource()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         var yawgmoth = ACreature("Yawgmoth, Thran Physician", alice);
         _ = ACreature("Bear", alice);
 
@@ -124,7 +124,7 @@ public class SacrificeAnotherCreatureCostTests
     [Fact]
     public void CanPay_ReturnsTrueWhenOnlyAnimatedLandAvailable()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         var yawgmoth = ACreature("Yawgmoth, Thran Physician", alice);
         _ = AnimatedLand("Animated Forest", alice);
 
@@ -137,7 +137,7 @@ public class SacrificeAnotherCreatureCostTests
     [Fact]
     public void CanPay_ReturnsFalseWhenOnlyPlainLandAvailable()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         var yawgmoth = ACreature("Yawgmoth, Thran Physician", alice);
         _ = ALand("Forest", alice);
 
@@ -154,7 +154,7 @@ public class SacrificeAnotherCreatureCostTests
     [Fact]
     public void Pay_SacrificesAnimatedLand_WhenStampedAsTarget()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         var yawgmoth = ACreature("Yawgmoth, Thran Physician", alice);
         var animatedLand = AnimatedLand("Animated Forest", alice);
 
@@ -170,7 +170,7 @@ public class SacrificeAnotherCreatureCostTests
     [Fact]
     public void Pay_FallbackPicksAnimatedLand_WhenNoCreaturePresent()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         var yawgmoth = ACreature("Yawgmoth, Thran Physician", alice);
         var animatedLand = AnimatedLand("Animated Forest", alice);
 

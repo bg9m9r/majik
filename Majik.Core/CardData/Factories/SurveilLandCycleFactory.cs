@@ -135,7 +135,7 @@ public static class SurveilLandCycleFactory
                 var ctrl = land.Controller ?? land.Owner;
                 if (ctrl == null) return;
                 var peeked = SurveilAction.Peek(ctrl, 1);
-                if (peeked.Count == 0) return;
+                if (SurveilAction.NothingToSee(ctrl, 1, peeked)) return;
 
                 var agent = ctx.AgentFor(ctrl);
                 SurveilAction.SurveilDecision decision;

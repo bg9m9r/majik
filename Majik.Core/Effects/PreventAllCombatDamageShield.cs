@@ -24,9 +24,10 @@ public sealed class PreventAllCombatDamageShield
     public bool ExpiresAtEndOfTurn => true;
 
     public bool Applies(DamageIntent intent, IReadOnlyList<object> history) =>
-        // #4352 — an attacking land animated into a creature deals combat
-        // damage too (IsCombatDamage is stamped by CombatFlow).
-        (intent.IsCombatDamage || intent.Source is Creature) && intent.Amount > 0;
+        // CR 510.2 / 615.1 — combat damage only (stamped by CombatFlow), from a
+        // creature card or an attacking land animated into one (#4352). Damage
+        // a creature deals by an ability or a fight is not combat damage.
+        intent.IsCombatDamage && intent.Amount > 0;
 
     public DamageIntent? Replace(DamageIntent intent, IReadOnlyList<object> history) =>
         // Returning null cancels the intent entirely — no damage applied,
