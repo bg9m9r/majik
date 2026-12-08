@@ -1,0 +1,4 @@
+card	line	proved by	text
+Abzan Advantage	hash	6ae2b8f1447cf2e2	
+Abzan Advantage	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{W} Instant
+Abzan Advantage	1	LinesBesideBolsterAndDiscoverInAGameTests.AbzanAdvantage_TheTargetPlayerSacrificesAnEnchantment_ThenSheBolsters	Target player sacrifices an enchantment of their choice. Bolster 1.

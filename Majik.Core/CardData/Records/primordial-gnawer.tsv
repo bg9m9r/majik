@@ -1,0 +1,4 @@
+card	line	proved by	text
+Primordial Gnawer	hash	20c8f2e01f2e8193	
+Primordial Gnawer	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{4}{B} Creature — Insect Horror 5/2
+Primordial Gnawer	1	family:discover(you;3;this dies)	When this creature dies, discover 3.

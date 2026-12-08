@@ -54,6 +54,7 @@ public sealed class CharacteristicsInAGameTests
         ["Cling to Dust"] = "#4374 the proof casts with an empty stack; a spell that needs a spell or a graveyard card as its target has none",
         ["Crush Dissent"] = "#4374 the proof casts with an empty stack; a spell that needs a spell or a graveyard card as its target has none",
         ["Daze"] = "#4374 the proof casts with an empty stack; a spell that needs a spell or a graveyard card as its target has none",
+        ["Enduring Victory"] = "#4374 the proof casts in a main phase; a spell that needs an attacking or blocking creature as its target has none",
         ["Fireblast"] = "#4910 one mana short, its alternative cost still pays for it",
         ["Flare of Denial"] = "#4374 the proof casts with an empty stack; a spell that needs a spell or a graveyard card as its target has none",
         ["Flare of Duplication"] = "#4374 the proof casts with an empty stack; a spell that needs a spell or a graveyard card as its target has none",
@@ -376,6 +377,8 @@ public sealed class CharacteristicsInAGameTests
         var fodder = text.Contains("Target creature you control fights", StringComparison.Ordinal)
             || text.Contains("additional cost to cast this spell, sacrifice an artifact or creature", StringComparison.Ordinal)
             ? new[] { "Memnite" } : [];
+        // A spell that needs a creature with flying as its target (#4928, Pinion Feast).
+        if (text.Contains("target creature with flying", StringComparison.Ordinal)) bobAlso = [.. bobAlso, "Wind Drake"];
         var t = LiveTable.Create(
             // The deck's split card is built as a card named after its first
             // half (#4118: see NotYet), so it is placed by that name.

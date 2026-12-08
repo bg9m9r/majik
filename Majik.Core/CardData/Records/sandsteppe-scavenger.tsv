@@ -1,0 +1,4 @@
+card	line	proved by	text
+Sandsteppe Scavenger	hash	b62e72a3672cd9ec	
+Sandsteppe Scavenger	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{4}{G} Creature — Dog Scout 2/2
+Sandsteppe Scavenger	1	family:bolster(you;2;this enters)	When this creature enters, bolster 2.

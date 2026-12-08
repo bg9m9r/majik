@@ -1,0 +1,4 @@
+card	line	proved by	text
+Enduring Victory	hash	72abd4789d5d2cc8	
+Enduring Victory	0	-	{4}{W} Instant
+Enduring Victory	1	LinesBesideBolsterAndDiscoverInAGameTests.EnduringVictory_DestroysABlockingCreature_ThenSheBolsters_AndCannotTargetACreatureOutOfCombat	Destroy target attacking or blocking creature. Bolster 1.

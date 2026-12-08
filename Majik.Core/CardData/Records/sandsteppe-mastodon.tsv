@@ -1,0 +1,5 @@
+card	line	proved by	text
+Sandsteppe Mastodon	hash	d1f8922f031874f1	
+Sandsteppe Mastodon	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{5}{G}{G} Creature — Elephant 5/5
+Sandsteppe Mastodon	1	LinesBesideBolsterAndDiscoverInAGameTests.ACreatureWithReach_BlocksAFlyer_WhichACreatureWithoutCannot	Reach
+Sandsteppe Mastodon	2	family:bolster(you;5;this enters)	When this creature enters, bolster 5.

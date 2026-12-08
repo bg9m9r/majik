@@ -1,0 +1,5 @@
+card	line	proved by	text
+Abzan Skycaptain	hash	069f4405866dce0e	
+Abzan Skycaptain	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3}{W} Creature — Bird Soldier 2/2
+Abzan Skycaptain	1	LinesBesideBolsterAndDiscoverInAGameTests.AFlyer_IsBlockedByAFlyer_AndNotByACreatureWithout	Flying
+Abzan Skycaptain	2	family:bolster(you;2;this dies)	When this creature dies, bolster 2.

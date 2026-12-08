@@ -1,0 +1,4 @@
+card	line	proved by	text
+Map the Wastes	hash	d8ba7d3063ba71a4	
+Map the Wastes	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{G} Sorcery
+Map the Wastes	1	LinesBesideBolsterAndDiscoverInAGameTests.MapTheWastes_PutsABasicLandOntoTheBattlefieldTapped_ThenSheBolsters	Search your library for a basic land card, put it onto the battlefield tapped, then shuffle. Bolster 1.

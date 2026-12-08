@@ -1,0 +1,6 @@
+card	line	proved by	text
+Trumpeting Carnosaur	hash	bf6393035c0f74b0	
+Trumpeting Carnosaur	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{4}{R}{R} Creature — Dinosaur 7/6
+Trumpeting Carnosaur	1	LinesBesideBolsterAndDiscoverInAGameTests.ACreatureWithTrample_AssignsTheRestToThePlayer	Trample
+Trumpeting Carnosaur	2	-	When this creature enters, discover 5.
+Trumpeting Carnosaur	3	-	{2}{R}, Discard this card: It deals 3 damage to target creature or planeswalker.

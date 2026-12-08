@@ -1,0 +1,4 @@
+card	line	proved by	text
+Anafenza, Kin-Tree Spirit	hash	4b66d7443461a9c7	
+Anafenza, Kin-Tree Spirit	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{W}{W} Legendary Creature — Spirit Soldier 2/2
+Anafenza, Kin-Tree Spirit	1	LinesBesideBolsterAndDiscoverInAGameTests.Anafenza_BolstersWhenAnotherNontokenCreatureOfHersEnters_AndOnlyThen	Whenever another nontoken creature you control enters, bolster 1.

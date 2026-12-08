@@ -1,0 +1,4 @@
+card	line	proved by	text
+Pinion Feast	hash	650500cac5c9737d	
+Pinion Feast	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{4}{G} Instant
+Pinion Feast	1	LinesBesideBolsterAndDiscoverInAGameTests.PinionFeast_DestroysACreatureWithFlying_ThenSheBolstersTwo_AndCannotTargetOneWithout	Destroy target creature with flying. Bolster 2.

@@ -1,0 +1,6 @@
+card	line	proved by	text
+Hidden Courtyard	hash	ca1112e465bb3edd	
+Hidden Courtyard	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land — Cave
+Hidden Courtyard	1	LinesBesideBolsterAndDiscoverInAGameTests.AHiddenLand_EntersTapped	This land enters tapped.
+Hidden Courtyard	2	LinesBesideBolsterAndDiscoverInAGameTests.AHiddenLand_TapsForOneManaOfItsColour	{T}: Add {W}.
+Hidden Courtyard	3	LinesBesideBolsterAndDiscoverInAGameTests.AHiddenLand_IsSacrificedToDiscoverFour_AtSorcerySpeed_ForItsWholeCost	{4}{W}, {T}, Sacrifice this land: Discover 4. Activate only as a sorcery.

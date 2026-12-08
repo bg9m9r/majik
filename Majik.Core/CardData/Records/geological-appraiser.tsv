@@ -1,0 +1,4 @@
+card	line	proved by	text
+Geological Appraiser	hash	823246510e32d54b	
+Geological Appraiser	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{R}{R} Creature — Human Artificer 3/2
+Geological Appraiser	1	LinesBesideBolsterAndDiscoverInAGameTests.GeologicalAppraiser_DiscoversWhenItWasCast_AndNotWhenItWasPutOntoTheBattlefield	When this creature enters, if you cast it, discover 3.

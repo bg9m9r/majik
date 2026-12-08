@@ -1,0 +1,4 @@
+card	line	proved by	text
+Echoes of the Kin Tree	hash	b91a56ece223e55a	
+Echoes of the Kin Tree	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{W} Enchantment
+Echoes of the Kin Tree	1	family:bolster(you;1;cost {2}{W})	{2}{W}: Bolster 1.

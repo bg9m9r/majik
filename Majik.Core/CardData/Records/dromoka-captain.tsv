@@ -1,0 +1,5 @@
+card	line	proved by	text
+Dromoka Captain	hash	a4449cafcc2d400a	
+Dromoka Captain	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{W} Creature — Human Soldier 1/1
+Dromoka Captain	1	LinesBesideBolsterAndDiscoverInAGameTests.DromokaCaptain_FirstStrike_KillsItsBlockerBeforeItDealsDamage	First strike
+Dromoka Captain	2	LinesBesideBolsterAndDiscoverInAGameTests.DromokaCaptain_BolstersWhenItAttacks_AndNotWhenAnotherCreatureDoes	Whenever this creature attacks, bolster 1.

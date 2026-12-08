@@ -1,0 +1,5 @@
+card	line	proved by	text
+Dromoka, the Eternal	hash	5673e5cad5f380ba	
+Dromoka, the Eternal	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3}{G}{W} Legendary Creature — Dragon 5/5
+Dromoka, the Eternal	1	LinesBesideBolsterAndDiscoverInAGameTests.AFlyer_IsBlockedByAFlyer_AndNotByACreatureWithout	Flying
+Dromoka, the Eternal	2	LinesBesideBolsterAndDiscoverInAGameTests.Dromoka_BolstersForEachDragonOfHersThatAttacks_AndNotForAnotherCreature	Whenever a Dragon you control attacks, bolster 2.

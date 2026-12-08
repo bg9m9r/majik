@@ -1,0 +1,6 @@
+card	line	proved by	text
+Hidden Cataract	hash	23722343fd37ec0b	
+Hidden Cataract	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land — Cave
+Hidden Cataract	1	LinesBesideBolsterAndDiscoverInAGameTests.AHiddenLand_EntersTapped	This land enters tapped.
+Hidden Cataract	2	LinesBesideBolsterAndDiscoverInAGameTests.AHiddenLand_TapsForOneManaOfItsColour	{T}: Add {U}.
+Hidden Cataract	3	LinesBesideBolsterAndDiscoverInAGameTests.AHiddenLand_IsSacrificedToDiscoverFour_AtSorcerySpeed_ForItsWholeCost	{4}{U}, {T}, Sacrifice this land: Discover 4. Activate only as a sorcery.

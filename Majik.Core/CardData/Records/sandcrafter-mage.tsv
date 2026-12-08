@@ -1,0 +1,4 @@
+card	line	proved by	text
+Sandcrafter Mage	hash	d1a6976a50b34a27	
+Sandcrafter Mage	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{W} Creature — Human Wizard 2/2
+Sandcrafter Mage	1	family:bolster(you;1;this enters)	When this creature enters, bolster 1.

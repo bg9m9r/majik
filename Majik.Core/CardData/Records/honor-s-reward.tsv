@@ -1,0 +1,4 @@
+card	line	proved by	text
+Honor's Reward	hash	38dbc0aa33e50983	
+Honor's Reward	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{W} Instant
+Honor's Reward	1	LinesBesideBolsterAndDiscoverInAGameTests.HonorsReward_SheGainsFourLife_ThenBolstersTwo	You gain 4 life. Bolster 2.
