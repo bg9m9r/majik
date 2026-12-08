@@ -18,22 +18,12 @@ public class LoopSafetyNetReportTests
     public void ATrip_IsReportedAsAContainedFault_WithItsMessage()
     {
         var facade = GameFacade.Create("Alice", "Bob", Array.Empty<ICard>(), Array.Empty<ICard>());
-        var reported = new List<(Exception Ex, string Context)>();
-        void OnFault(Exception ex, string ctx) { lock (reported) reported.Add((ex, ctx)); }
-        GameFacade.ContainedFaultReported += OnFault;
-        try
-        {
-            const string message = "Loop safety net tripped on turn 3 (test). The game is ended as a draw (CR 104.4b).";
-            facade.EventBus.Publish(new LoopSafetyNetTrippedEvent(message, 10_001, 2));
+        using var faults = EngineDiagnostics.Collect();
+        const string message = "Loop safety net tripped on turn 3 (test). The game is ended as a draw (CR 104.4b).";
+        facade.EventBus.Publish(new LoopSafetyNetTrippedEvent(message, 10_001, 2));
 
-            var mine = reported.Where(r => r.Context == message).ToList();
-            mine.Should().ContainSingle();
-            mine[0].Ex.Should().BeOfType<LoopSafetyNetException>().Which.Message.Should().Be(message);
-        }
-        finally
-        {
-            GameFacade.ContainedFaultReported -= OnFault;
-        }
+        var mine = faults.Faults.Should().ContainSingle(x => x.Context == message).Which;
+        mine.Exception.Should().BeOfType<LoopSafetyNetException>().Which.Message.Should().Be(message);
     }
 
     [Fact]

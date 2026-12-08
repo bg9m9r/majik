@@ -339,35 +339,29 @@ public partial class CombatDeclarationInAGameTests
 
     private static async Task BotSeatFacingBreaker(bool declaresIllegally)
     {
-        var faults = new List<string>();
-        void OnFault(Exception ex, string where)
-        {
-            if (ex is Majik.Core.Combat.IllegalCombatDeclarationException && where.StartsWith("Bob", StringComparison.Ordinal))
-                lock (faults) faults.Add($"{where}: {ex.Message}");
-        }
-        Majik.Core.Game.EngineDiagnostics.Reported += OnFault;
-        try
-        {
-            var (t, run) = await Play(
-                new Seat(Battlefield: ["Breaker of Armies"]),
-                new Seat(Battlefield: ["Mogg Flunkies"]),
-                aliceAttack: tb => Attack(tb, "Breaker of Armies"), aliceFallback: null,
-                setup: tb => tb.Facade.ReplaceBobAgent(BlockOverride.Create(declaresIllegally
-                    ? (attackers, blockers) => new Majik.Core.Players.Agents.BlockPlan(new[]
-                        { new Majik.Core.Players.Agents.BlockerDeclaration(blockers[0], attackers[0]) })
-                    : null)));
+        using var faults = Majik.Core.Game.EngineDiagnostics.Collect();
+        var (t, run) = await Play(
+            new Seat(Battlefield: ["Breaker of Armies"]),
+            new Seat(Battlefield: ["Mogg Flunkies"]),
+            aliceAttack: tb => Attack(tb, "Breaker of Armies"), aliceFallback: null,
+            setup: tb => tb.Facade.ReplaceBobAgent(BlockOverride.Create(declaresIllegally
+                ? (attackers, blockers) => new Majik.Core.Players.Agents.BlockPlan(new[]
+                    { new Majik.Core.Players.Agents.BlockerDeclaration(blockers[0], attackers[0]) })
+                : null)));
 
-            run.Problems.Should().BeEmpty();
-            t.Bob.LifeTotal.Should().Be(10, "no block is the legal declaration: Breaker of Armies (10/8) is unblocked");
-            if (declaresIllegally)
-                faults.Should().ContainSingle("the engine reports the illegal declaration once, and its correction is legal")
-                    .Which.Should().Contain("alone");
-            else
-                faults.Should().BeEmpty("the heuristic bot declares only legal blocks");
-        }
-        finally
+        run.Problems.Should().BeEmpty();
+        t.Bob.LifeTotal.Should().Be(10, "no block is the legal declaration: Breaker of Armies (10/8) is unblocked");
+        if (declaresIllegally)
         {
-            Majik.Core.Game.EngineDiagnostics.Reported -= OnFault;
+            var fault = faults.Faults.Should()
+                .ContainSingle("the engine reports the illegal declaration once, and its correction is legal").Which;
+            fault.Exception.Should().BeOfType<Majik.Core.Combat.IllegalCombatDeclarationException>();
+            fault.Context.Should().StartWith("Bob");
+            fault.Exception.Message.Should().Contain("alone");
+        }
+        else
+        {
+            faults.Faults.Should().BeEmpty("the heuristic bot declares only legal blocks");
         }
     }
 }

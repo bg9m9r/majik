@@ -17,10 +17,9 @@ namespace Majik.Core.Api.Tests;
 /// <see cref="PriorityLegalActions"/> is a hint. It calls card-supplied gates
 /// (activate-only-if predicates, cost checks, cost reduction, mana abilities),
 /// so a throwing card must only drop itself from the list — never fault the
-/// prompt or the game — and the fault is reported to
-/// <see cref="GameFacade.OnEngineDiagnostic"/>.
+/// prompt or the game — and the fault is reported as a contained fault
+/// (<see cref="EngineDiagnostics.Collect"/>).
 /// </summary>
-[Collection(EngineDiagnosticSinkCollection.Name)] // mutates the static sink
 [ExpectsContainedFault] // deliberately provokes a contained fault
 public class PriorityLegalActionsFaultTests
 {
@@ -56,49 +55,35 @@ public class PriorityLegalActionsFaultTests
         land.SetOwner(_alice); land.SetController(_alice);
         _game.Place(_alice, land, ZoneType.Hand);
 
-        var reported = new List<(Exception Ex, string Context)>();
-        var previous = GameFacade.OnEngineDiagnostic;
-        GameFacade.OnEngineDiagnostic = (ex, context) => { lock (reported) reported.Add((ex, context)); };
-        try
+        using var faults = EngineDiagnostics.Collect();
+        var agent = new RemoteAgent(_alice);
+        var raised = 0;
+        agent.PromptRequested += _ => raised++;
+
+        var task = agent.ChoosePriorityActionAsync(Ctx());
+
+        raised.Should().Be(1, "the prompt is raised even though one card's gate threw");
+        var legal = agent.PendingPayload!.LegalActions!;
+        legal.ActivatableAbilities.Should().Contain(a => a.AbilityId == good.Id);
+        legal.ActivatableAbilities.Should().NotContain(a => a.AbilityId == bad.Id);
+        legal.PlayableLandIds.Should().Contain(land.InstanceId);
+
+        var fault = faults.Faults.Should().ContainSingle().Which;
+        fault.Exception.Should().BeOfType<NullReferenceException>();
+        fault.Context.Should().Contain("Broken Gate");
+
+        agent.Submit(new Majik.Core.Api.Commands.PassPriorityCommand { PlayerId = _alice.Id });
+        await task;
+
+        // Rate-limited: the same card's gate failing again at later
+        // priority windows of the same game is not reported again.
+        for (var window = 0; window < 3; window++)
         {
-            var agent = new RemoteAgent(_alice);
-            var raised = 0;
-            agent.PromptRequested += _ => raised++;
-
-            var task = agent.ChoosePriorityActionAsync(Ctx());
-
-            raised.Should().Be(1, "the prompt is raised even though one card's gate threw");
-            var legal = agent.PendingPayload!.LegalActions!;
-            legal.ActivatableAbilities.Should().Contain(a => a.AbilityId == good.Id);
-            legal.ActivatableAbilities.Should().NotContain(a => a.AbilityId == bad.Id);
-            legal.PlayableLandIds.Should().Contain(land.InstanceId);
-
-            reported.Should().ContainSingle().Which.Ex.Should().BeOfType<NullReferenceException>();
-            reported[0].Context.Should().Contain("Broken Gate");
-
+            var again = agent.ChoosePriorityActionAsync(Ctx());
+            agent.PendingPayload!.LegalActions!.ActivatableAbilities.Should().Contain(a => a.AbilityId == good.Id);
             agent.Submit(new Majik.Core.Api.Commands.PassPriorityCommand { PlayerId = _alice.Id });
-            await task;
-
-            // Rate-limited: the same card's gate failing again at later
-            // priority windows of the same game is not reported again.
-            for (var window = 0; window < 3; window++)
-            {
-                var again = agent.ChoosePriorityActionAsync(Ctx());
-                agent.PendingPayload!.LegalActions!.ActivatableAbilities.Should().Contain(a => a.AbilityId == good.Id);
-                agent.Submit(new Majik.Core.Api.Commands.PassPriorityCommand { PlayerId = _alice.Id });
-                await again;
-            }
-            reported.Should().ContainSingle("a faulting card is reported once per card / ability per game");
+            await again;
         }
-        finally
-        {
-            GameFacade.OnEngineDiagnostic = previous;
-        }
+        faults.Faults.Should().ContainSingle("a faulting card is reported once per card / ability per game");
     }
-}
-
-[CollectionDefinition(Name, DisableParallelization = true)]
-public sealed class EngineDiagnosticSinkCollection
-{
-    public const string Name = "EngineDiagnosticSink";
 }

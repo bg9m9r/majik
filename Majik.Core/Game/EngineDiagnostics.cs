@@ -3,14 +3,43 @@ namespace Majik.Core.Game;
 /// <summary>
 /// Engine-side channel for a contained fault: something the rules engine
 /// could not do correctly but survived (for example an effect that needs the
-/// stack and has none). The facade forwards it to its contained-fault sink,
-/// which test harnesses fail on and hosts log; with no subscriber it goes to
-/// <see cref="System.Diagnostics.Trace"/>. Never throws.
+/// stack and has none). A report reaches the collectors of the flow it was
+/// made on (<see cref="Collect"/>) and the process-wide
+/// <see cref="Reported"/>, which the facade forwards to its host's sink; with
+/// no subscriber there it goes to <see cref="System.Diagnostics.Trace"/>.
+/// Never throws.
 /// </summary>
 public static class EngineDiagnostics
 {
-    /// <summary>Raised for each report: the fault and where it happened.</summary>
+    private static readonly AsyncLocal<FaultCollector?> Collecting = new();
+
+    /// <summary>Raised for each report of every game in the process: a host's
+    /// channel. Whoever wants the faults of its own games, a test above all,
+    /// uses <see cref="Collect"/>: a subscriber here also sees the games other
+    /// callers run at the same time.</summary>
     public static event Action<Exception, string>? Reported;
+
+    /// <summary>
+    /// Collect the faults of the calling async flow until the collector is
+    /// disposed: those the caller raises itself and those of every game it
+    /// starts from now on, whose tasks inherit the flow. A game another flow
+    /// runs is never in it. Open it before the game starts: a task that was
+    /// already running does not inherit it. Collectors nest; each open one
+    /// gets the fault.
+    /// </summary>
+    public static FaultCollector Collect()
+    {
+        var collector = new FaultCollector(Collecting.Value);
+        Collecting.Value = collector;
+        return collector;
+    }
+
+    /// <summary>Make <paramref name="collector"/>'s outer collector the
+    /// flow's again, if it is the innermost one here.</summary>
+    internal static void Close(FaultCollector collector)
+    {
+        if (ReferenceEquals(Collecting.Value, collector)) Collecting.Value = collector.Outer;
+    }
 
     /// <summary>The key under which <see cref="WithOrigin"/> stores where a
     /// fault that was never thrown was raised.</summary>
@@ -34,6 +63,8 @@ public static class EngineDiagnostics
     public static void Report(Exception ex, string context)
     {
         ArgumentNullException.ThrowIfNull(ex);
+        for (var collector = Collecting.Value; collector is not null; collector = collector.Outer)
+            collector.Add(new ContainedFault(ex, context));
         var handlers = Reported;
         if (handlers is null)
         {

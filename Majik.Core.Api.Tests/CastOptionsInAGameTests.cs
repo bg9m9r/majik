@@ -649,28 +649,16 @@ public partial class CastOptionsInAGameTests
     [ExpectsContainedFault]
     public async Task AFlashbackCostTheEngineCannotPay_IsNotOffered_AndIsReported()
     {
-        var reports = new List<string>();
-        void Observe(Exception ex, string context) { lock (reports) reports.Add(context); }
-        GameFacade.ContainedFaultReported += Observe;
-        try
-        {
-            // Deep Analysis: "Flashback—{1}{U}, Pay 3 life."
-            var t = Build(new[] { ("Deep Analysis", ZoneType.Graveyard) },
-                new[] { CardSubtype.Island, CardSubtype.Island, CardSubtype.Island, CardSubtype.Island },
-                Array.Empty<(string, ZoneType)>(), Array.Empty<CardSubtype>());
-            var analysis = t.Find(t.Alice, "Deep Analysis");
+        using var faults = Majik.Core.Game.EngineDiagnostics.Collect();
+        // Deep Analysis: "Flashback—{1}{U}, Pay 3 life."
+        var t = Build(new[] { ("Deep Analysis", ZoneType.Graveyard) },
+            new[] { CardSubtype.Island, CardSubtype.Island, CardSubtype.Island, CardSubtype.Island },
+            Array.Empty<(string, ZoneType)>(), Array.Empty<CardSubtype>());
+        var analysis = t.Find(t.Alice, "Deep Analysis");
 
-            var prompts = await Play(t, firstSlot: 0, maxTurns: 1, (_, _) => null);
+        var prompts = await Play(t, firstSlot: 0, maxTurns: 1, (_, _) => null);
 
-            Offered(prompts, analysis, "Flashback").Should().BeNull("the engine would not charge the 3 life");
-            lock (reports)
-            {
-                reports.Should().Contain(r => r.Contains("Deep Analysis") && r.Contains("Pay 3 life"));
-            }
-        }
-        finally
-        {
-            GameFacade.ContainedFaultReported -= Observe;
-        }
+        Offered(prompts, analysis, "Flashback").Should().BeNull("the engine would not charge the 3 life");
+        faults.Faults.Should().Contain(x => x.Context.Contains("Deep Analysis") && x.Context.Contains("Pay 3 life"));
     }
 }

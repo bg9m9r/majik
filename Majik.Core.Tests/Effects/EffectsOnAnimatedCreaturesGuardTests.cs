@@ -142,16 +142,10 @@ public sealed class EffectsOnAnimatedCreaturesGuardTests(ITestOutputHelper outpu
             membershipProvider: () => w.Alice.Zones.Battlefield.GetCards().OfType<Permanent>());
         w.Svc.Register(grant);
 
-        var reentries = new List<string>();
-        void OnReport(Exception ex, string context)
-        {
-            if (context.Contains(LandName, StringComparison.Ordinal)) lock (reentries) reentries.Add(context);
-        }
-        Majik.Core.Game.EngineDiagnostics.Reported += OnReport;
-        try { w.Svc.Compute(w.Animated); }
-        finally { Majik.Core.Game.EngineDiagnostics.Reported -= OnReport; }
+        using var faults = Majik.Core.Game.EngineDiagnostics.Collect();
+        w.Svc.Compute(w.Animated);
         grant.Bearers.Should().Contain(w.Animated, "an animated land with a +1/+1 counter is in the grant's scope");
-        reentries.Should().BeEmpty("the scope reads layers 1-4 only (CR 613.8), never the pass it is part of");
+        faults.Faults.Should().BeEmpty("the scope reads layers 1-4 only (CR 613.8), never the pass it is part of");
     }
 
     // ── Source scan ──────────────────────────────────────────────────────
