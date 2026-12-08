@@ -27,24 +27,15 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="ExileCastAlternativeCost"/>. The granted cost is each
 ///   card's printed mana cost — "you may play those cards" with no
 ///   alternative cost rider (CR 118.9).
-/// - <b>"Until the end of your next turn" cleanup</b>: when an
-///   <see cref="IEventBus"/> is supplied, the resolve body subscribes a
-///   <see cref="StepStartedEvent"/> handler that counts Cleanup steps
-///   belonging to the caster (CR 514.2). The grant clears on the SECOND
-///   such Cleanup (= the cleanup of the caster's NEXT turn). The first
-///   Cleanup belongs to the caster's CURRENT turn (sorcery → cast on
-///   own turn → "your next turn" = the turn after this one).
+/// - <b>"Until the end of your next turn"</b> (CR 611.2a, 500.7): the shared
+///   <see cref="ExilePlayPermission.ScheduleRevocation"/> ends it at the
+///   cleanup of the caster's next turn, however many players there are.
 ///
 /// ## Deferred (v1 gaps)
 /// - <b>Empty-library mid-exile</b>: v1 stops exiling when the library
 ///   runs out (CR 701.20 does not impose an SBA flag for exile).
-/// - <b>"May play those cards" includes lands</b>: the grant authorises
-///   casting; lands would need a separate "play this land from exile" grant.
-///   v1 ships the spell-only authorisation matching the engine pattern used
-///   by LightUpTheStageFactory.
-/// - <b>Multi-turn next-turn precision</b>: v1 counts Cleanup steps owned
-///   by the caster (CR 514.2) — sound in two-player; correct in multiplayer
-///   because StepStartedEvent.Player is the active player at cleanup start.
+/// - A cast in a real game has no rules yet, and "play" does not cover lands:
+///   #3789 and #3617. <see cref="UnsupportedSpells"/> refuses the card.
 /// </summary>
 [CardName("Reckless Impulse")]
 public static class RecklessImpulseFactory

@@ -51,6 +51,7 @@ public sealed class UpToZeroTargetsResolveGuardTests(ITestOutputHelper output)
     /// An entry that no longer changes anything must leave.</summary>
     private static readonly Dictionary<string, string> ChangedByOtherText = new(StringComparer.Ordinal)
     {
+        ["Priest of Forgotten Gods | Activated 0: any number of target players"] = "\"You add {B}{B} and draw a card\"",
     };
 
     private static readonly string[] BoardPermanents =

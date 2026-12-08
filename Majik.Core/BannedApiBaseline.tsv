@@ -1999,8 +1999,8 @@ non-static card lambda	CardData/Factories/OcelotPrideFactory.cs	4
 ICard.HasSubtype(CardSubtype)	CardData/Factories/OfOneMindFactory.cs	2
 ICard.HasType(CardType)	CardData/Factories/OfOneMindFactory.cs	1
 non-static card lambda	CardData/Factories/OfOneMindFactory.cs	1
-Card.HasType(CardType)	CardData/Factories/OkoThiefOfCrownsFactory.cs	4
-class test: Creature	CardData/Factories/OkoThiefOfCrownsFactory.cs	2
+Card.HasType(CardType)	CardData/Factories/OkoThiefOfCrownsFactory.cs	2
+class test: Creature	CardData/Factories/OkoThiefOfCrownsFactory.cs	1
 non-static card lambda	CardData/Factories/OkoThiefOfCrownsFactory.cs	4
 Card.HasSubtype(CardSubtype)	CardData/Factories/OldGrowthTrollFactory.cs	1
 Card.HasType(CardType)	CardData/Factories/OldGrowthTrollFactory.cs	1
@@ -2201,7 +2201,7 @@ non-static card lambda	CardData/Factories/PyromancersGogglesFactory.cs	3
 non-static card lambda	CardData/Factories/QuantumRiddlerFactory.cs	3
 non-static card lambda	CardData/Factories/QuenchFactory.cs	2
 class test: Creature	CardData/Factories/QuestingBeastFactory.cs	1
-non-static card lambda	CardData/Factories/QuestingBeastFactory.cs	3
+non-static card lambda	CardData/Factories/QuestingBeastFactory.cs	2
 non-static card lambda	CardData/Factories/QuickStudyFactory.cs	2
 class test: Creature	CardData/Factories/QuicksandFactory.cs	1
 non-static card lambda	CardData/Factories/QuicksandFactory.cs	2
@@ -2406,9 +2406,7 @@ non-static card lambda	CardData/Factories/SazhsChocoboFactory.cs	1
 ICard.HasType(CardType)	CardData/Factories/ScapeshiftFactory.cs	5
 non-static card lambda	CardData/Factories/ScapeshiftFactory.cs	2
 non-static card lambda	CardData/Factories/ScavengerGroundsFactory.cs	1
-ICard.HasType(CardType)	CardData/Factories/ScavengingOozeFactory.cs	1
 non-static card lambda	CardData/Factories/ScavengingOozeFactory.cs	1
-one player of several	CardData/Factories/ScavengingOozeFactory.cs	1
 ICard.HasType(CardType)	CardData/Factories/ScorchingDragonfireFactory.cs	2
 class test: Creature	CardData/Factories/ScorchingDragonfireFactory.cs	2
 class test: Planeswalker	CardData/Factories/ScorchingDragonfireFactory.cs	1
@@ -2906,7 +2904,7 @@ non-static card lambda	CardData/Factories/TectonicEdgeFactory.cs	1
 non-static card lambda	CardData/Factories/TeeteringPeaksFactory.cs	1
 Card.HasType(CardType)	CardData/Factories/TeferiHeroOfDominariaFactory.cs	2
 class test: Land	CardData/Factories/TeferiHeroOfDominariaFactory.cs	2
-non-static card lambda	CardData/Factories/TeferiHeroOfDominariaFactory.cs	10
+non-static card lambda	CardData/Factories/TeferiHeroOfDominariaFactory.cs	9
 Card.HasType(CardType)	CardData/Factories/TeferiTimeRavelerFactory.cs	3
 ICard.HasType(CardType)	CardData/Factories/TeferiTimeRavelerFactory.cs	1
 non-static card lambda	CardData/Factories/TeferiTimeRavelerFactory.cs	9
@@ -3272,7 +3270,7 @@ Creature.BasePower	CardData/Factories/WildSlashFactory.cs	1
 class test: Creature	CardData/Factories/WildSlashFactory.cs	1
 non-static card lambda	CardData/Factories/WildSlashFactory.cs	3
 class test: Land	CardData/Factories/WildernessReclamationFactory.cs	1
-non-static card lambda	CardData/Factories/WildernessReclamationFactory.cs	2
+non-static card lambda	CardData/Factories/WildernessReclamationFactory.cs	1
 non-static card lambda	CardData/Factories/WildfireHowlFactory.cs	4
 class test: Creature	CardData/Factories/WildfireWickerfolkFactory.cs	2
 non-static card lambda	CardData/Factories/WildfireWickerfolkFactory.cs	1
@@ -3331,7 +3329,6 @@ ICard.HasType(CardType)	CardData/Factories/WrennAndSevenFactory.cs	8
 non-static card lambda	CardData/Factories/WrennAndSevenFactory.cs	5
 ICard.HasType(CardType)	CardData/Factories/WrennAndSixFactory.cs	2
 non-static card lambda	CardData/Factories/WrennAndSixFactory.cs	5
-non-static card lambda	CardData/Factories/WrennsResolveFactory.cs	3
 ICard.HasSubtype(CardSubtype)	CardData/Factories/WrithingChrysalisFactory.cs	1
 non-static card lambda	CardData/Factories/WrithingChrysalisFactory.cs	4
 non-static card lambda	CardData/Factories/WurmcoilEngineFactory.cs	1

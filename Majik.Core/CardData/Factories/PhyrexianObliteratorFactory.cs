@@ -27,8 +27,8 @@ namespace Majik.Core.CardData.Factories;
 /// - <b>Damage-received trigger</b> (CR 603.1) wired over
 ///   <see cref="DamageDealtEvent"/> filtered to <c>TargetCard == this</c> —
 ///   the identical wiring style to <see cref="BorosReckonerFactory"/>.
-///   The triggering damage's amount and the source's controller are
-///   captured off the event (closure shared with the resolved effect). On
+///   The triggering damage's amount and the source's controller are the
+///   firing's own TriggeringAmount and TriggeringPlayer (CR 603.2). On
 ///   resolution the source's controller sacrifices that many permanents
 ///   of their choice (CR 701.16) — see <see cref="Sacrifice"/>.
 ///
@@ -114,33 +114,23 @@ public static class PhyrexianObliteratorFactory
         //   "Whenever a source deals damage to this creature, that source's
         //    controller sacrifices that many permanents of their choice."
         // Matches DamageDealtEvent (and its CombatDamageDealtEvent subclass)
-        // where TargetCard is this Obliterator. The amount and the source's
-        // controller are captured in closures shared with the resolved
-        // effect. The bus, when supplied, lets each sacrifice publish a
+        // where TargetCard is this Obliterator. "That many" and "that source's
+        // controller" are the firing's own TriggeringAmount and
+        // TriggeringPlayer. The bus, when supplied, lets each sacrifice publish a
         // PermanentSacrificedEvent (CR 701.16) so aristocrat payoffs fire.
         // ----------------------------------------------------------------
-        int capturedAmount = 0;
-        Player? sourceController = null;
-
         var effect = new Effect(
-            $"{CardName}: source's controller sacrifices captured-amount permanents of their choice",
+            $"{CardName}: source's controller sacrifices that many permanents of their choice",
             async rc =>
             {
-                var amount = capturedAmount;
-                var chooser = sourceController;
-
-                // Clear captured state so a later fire can't reuse it.
-                capturedAmount = 0;
-                sourceController = null;
-
-                if (amount <= 0 || chooser is null) return;
+                if (rc.TriggeringAmount is not (> 0 and var amount) || rc.TriggeringPlayer is not { } chooser) return;
                 await SacrificeAsync(chooser, amount, ResolvingGame.EventBus(rc, eventBus)).ConfigureAwait(false);
             });
 
         var trigger = new TriggeredAbility(
             source: card,
             controller: owner,
-            condition: new EventTriggerCondition<DamageDealtEvent>((e, _) =>
+            condition: new EventTriggerCondition<DamageDealtEvent>((e, ability) =>
             {
                 if (e.TargetCard is not Creature recv) return false;
                 if (!ReferenceEquals(recv, card)) return false;
@@ -152,8 +142,11 @@ public static class PhyrexianObliteratorFactory
                 var controller = e.SourceCard?.Controller ?? e.SourcePlayer;
                 if (controller is null) return false;
 
-                capturedAmount = e.Amount;
-                sourceController = controller;
+                if (ability is TriggeredAbility fired)
+                {
+                    fired.SetTriggeringAmount(e.Amount);
+                    fired.SetTriggeringPlayer(controller);
+                }
                 return true;
             }),
             effects: new IEffect[] { effect },

@@ -51,7 +51,6 @@ public sealed class UpToTargetsGuardTests(ITestOutputHelper output)
         // Not chosen through a target requirement on the built card.
         ["Demilich"] = "Majik-Gaming-LLC/majik#4353",
         ["Kraul Harpooner"] = "Majik-Gaming-LLC/majik#4353",
-        ["Priest of Forgotten Gods"] = "Majik-Gaming-LLC/majik#4353",
         ["Slogurk, the Overslime"] = "Majik-Gaming-LLC/majik#4353",
         ["Territorial Kavu"] = "Majik-Gaming-LLC/majik#4353",
         ["The Huntsman's Redemption"] = "Majik-Gaming-LLC/majik#4353",

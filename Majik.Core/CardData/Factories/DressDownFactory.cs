@@ -117,11 +117,9 @@ public static class DressDownFactory
         card.AddAbility(etbDraw);
         triggers?.RegisterTriggeredAbility(etbDraw);
 
-        // CR 500.4 / CR 603.1 — "At the beginning of the end step,
-        // sacrifice Dress Down." Triggers.OnStepBegin filters
-        // StepStartedEvent on (End, controller) so it only fires on the
-        // controller's own end step. Resolution = move the source to its
-        // owner's graveyard (CR 701.16 sacrifice).
+        // CR 513.1a / 603.2 — "At the beginning of the end step, sacrifice
+        // Dress Down." "The end step" is every player's, not only its
+        // controller's.
         var sacEffect = Effect.WithContext(
             "Dress Down: sacrifice the source at the beginning of the end step",
             rc =>
@@ -134,7 +132,8 @@ public static class DressDownFactory
         var endStepSac = new TriggeredAbility(
             source: card,
             controller: owner,
-            condition: Triggers.OnStepBegin(owner, Majik.Core.StateMachine.StepStateType.End),
+            condition: new EventTriggerCondition<StepStartedEvent>(
+                static (e, _) => e.StepType == Majik.Core.StateMachine.StepStateType.End),
             effects: new IEffect[] { sacEffect },
             activeZones: new[] { ZoneType.Battlefield });
 

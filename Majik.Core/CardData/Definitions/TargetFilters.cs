@@ -77,8 +77,7 @@ public static class TargetFilters
         // the "an opponent controls" rider is applied context-aware here
         // (anyone but the resolving controller), since Resolve/Matches have no
         // resolving-player context. Reuses YouDontControl — every player other
-        // than ctx.Self is an opponent in 1v1 (and the rider already means
-        // "not controlled by you", the CR-defined opponent set for targeting).
+        // than ctx.Self is an opponent in a free-for-all game (CR 102.2, 806).
         "tapped_creature_opponent_controls" => ControlScope.YouDontControl,
         // CR 109.5 / 205.3m — a "Wizard you control" is a battlefield creature
         // with the Wizard subtype under the resolving controller. Canonical

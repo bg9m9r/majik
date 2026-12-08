@@ -4570,6 +4570,7 @@ public class AgathasSoulCauldronTests
         var bearerCountersBefore = bearer.Counters.Count(CounterType.PlusOnePlusOne);
         var lifeBefore = alice.LifeTotal;
 
+        exileAbility.SetChosenTargets([[foodCreature]]);
         await exileAbility.ResolveAsync(agent: null, game: null);
 
         bearer.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(bearerCountersBefore + 1,
@@ -4600,6 +4601,7 @@ public class AgathasSoulCauldronTests
         var countersBefore = ooze.Counters.Count(CounterType.PlusOnePlusOne);
         var lifeBefore = alice.LifeTotal;
 
+        exile.SetChosenTargets([[dead]]);
         await exile.ResolveAsync(agent: null, game: null);
 
         ooze.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(countersBefore + 1,

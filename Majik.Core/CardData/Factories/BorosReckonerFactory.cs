@@ -24,7 +24,7 @@ namespace Majik.Core.CardData.Factories;
 ///   code reads the marker through <see cref="Majik.Core.Combat.CombatAbilities.HasFirstStrike"/>.
 /// - <b>Damage-received trigger</b> (CR 603.1) wired over
 ///   <see cref="DamageDealtEvent"/> filtered to <c>TargetCard == this</c>.
-///   The amount of damage is captured off the event and forwarded by the
+///   "That much" is the firing's own TriggeringAmount, forwarded by the
 ///   resolved effect to the configured redirect target via
 ///   <see cref="OracleSpellBinder.DealDamage"/> (any-target: player /
 ///   creature / planeswalker). When an <see cref="IEventBus"/> is supplied
@@ -105,18 +105,16 @@ public static class BorosReckonerFactory
         //   "Whenever Boros Reckoner is dealt damage, it deals that much
         //    damage to any target."
         // Matches DamageDealtEvent (and its CombatDamageDealtEvent
-        // subclass) where TargetCard is this Boros Reckoner. The amount
-        // is captured in a closure shared with the resolved effect.
+        // subclass) where TargetCard is this Boros Reckoner. "That much" is
+        // the firing's own TriggeringAmount.
         // ----------------------------------------------------------------
-        int capturedAmount = 0;
-
         var effect = Effect.WithContext(
-            "Boros Reckoner: deal captured amount of damage to redirect target",
+            "Boros Reckoner: deal that much damage to redirect target",
             rc =>
             {
                 // RedirectTarget is set on the ability instance below.
-                // No-op when unset or when the captured amount is 0.
-                if (capturedAmount <= 0) return;
+                // No-op when unset or when the amount is 0.
+                if (rc.TriggeringAmount is not (> 0 and var amount)) return;
 
                 var trig = card.Abilities.OfType<BorosReckonerTrigger>().FirstOrDefault();
                 var target = trig?.RedirectTarget;
@@ -127,21 +125,18 @@ public static class BorosReckonerFactory
                 ICard? targetCard = target as ICard;
 
                 // Mutate state through the shared damage primitive.
-                Majik.Core.Effects.DamageFunnel.Deal(target, capturedAmount, card, events: ResolvingGame.EventBus(rc, eventBus));
-
-                // Clear captured amount so a future fire doesn't reuse it.
-                capturedAmount = 0;
+                Majik.Core.Effects.DamageFunnel.Deal(target, amount, card, events: ResolvingGame.EventBus(rc, eventBus));
             });
 
         var trigger = new BorosReckonerTrigger(
             source: card,
             controller: owner,
-            condition: new EventTriggerCondition<DamageDealtEvent>((e, _) =>
+            condition: new EventTriggerCondition<DamageDealtEvent>((e, ability) =>
             {
                 if (e.TargetCard is not Creature recv) return false;
                 if (!ReferenceEquals(recv, card)) return false;
                 if (e.Amount <= 0) return false;
-                capturedAmount = e.Amount;
+                (ability as TriggeredAbility)?.SetTriggeringAmount(e.Amount);
                 return true;
             }),
             effects: new IEffect[] { effect });

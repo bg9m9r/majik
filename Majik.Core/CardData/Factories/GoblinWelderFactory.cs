@@ -153,11 +153,10 @@ public static class GoblinWelderFactory
     }
 
     /// <summary>
-    /// Resolve a Goblin Welder activation given an explicit player
-    /// universe (typically the two players in a 2-player game). The
-    /// first player with a legal (battlefield artifact, graveyard
-    /// artifact card) pair wins and the weld is performed against that
-    /// pair.
+    /// Resolve a Goblin Welder activation given an explicit player list. The
+    /// ability asks for no targets: the first player with a legal
+    /// (battlefield artifact, graveyard artifact card) pair is welded
+    /// (Majik-Gaming/majik#4797).
     /// </summary>
     /// <param name="players">Players to scan for legal pairs. Order is
     /// deterministic — the first player with a valid pair wins.</param>

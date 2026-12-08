@@ -8,6 +8,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
 using Majik.Core.StateMachine;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -76,25 +77,10 @@ namespace Majik.Core.CardData.Factories;
 ///   opponent controls" (CR 606 + CR 114 + CR 603.1 + CR 701.21)</b>: mints an
 ///   <see cref="Emblem"/> in the controller's command zone carrying a
 ///   <see cref="CardDrawnEvent"/> trigger (gated to the emblem's controller)
-///   that declares a "target permanent an opponent controls"
-///   <see cref="TargetRequest"/>. The exile effect reads the CHOSEN permanent
-///   off <c>rc.ChosenTargets[0][0]</c>, falling back to the first opponent-
-///   controlled permanent read off the live <see cref="ResolutionContext"/>
-///   (<see cref="ContextOpponents"/>) when no target was collected — never a
-///   build-time resolver. Structural-only (no trigger) without the
+///   whose target is chosen from every opponent's permanents as it is put on
+///   the stack (CR 603.3d). The emblem triggers wherever Teferi's card is
+///   (CR 114.4). Structural-only (no trigger) without the
 ///   <paramref name="triggers"/> service.
-///
-/// ## v1 boundary
-/// - <b>Emblem trigger agent-prompt</b>: the emblem's draw trigger declares a
-///   real <see cref="TargetRequest"/>, but the LIVE priority loop drains
-///   pending triggers synchronously
-///   (<c>PriorityManager.PutPendingTriggersOnStack</c>) and does not yet collect
-///   trigger targets through the agent — a pre-existing engine-wide gap shared
-///   by every bound targeted trigger (see <see cref="OracleTriggeredAbilityBinder"/>).
-///   Until that drain goes async the emblem exiles the first opponent-controlled
-///   permanent read off the live context (deterministic-but-live fallback, NOT
-///   inert). The −3 and +1 land choices DO reach the agent today (they ride the
-///   already-async loyalty-target path).
 /// </summary>
 [CardName("Teferi, Hero of Dominaria")]
 public static class TeferiHeroOfDominariaFactory
@@ -287,11 +273,9 @@ public static class TeferiHeroOfDominariaFactory
     // -- −8: You get an emblem with "Whenever you draw a card, exile target
     //    permanent an opponent controls." ---------------------------------------
     // CR 606 (loyalty) + CR 114 (emblem) + CR 603.1 (whenever-trigger) +
-    // CR 701.21 (exile). The emblem's draw trigger declares a real
-    // TargetRequest; its effect reads the CHOSEN permanent off
-    // rc.ChosenTargets, falling back to the first opponent-controlled permanent
-    // read off the LIVE context (ContextOpponents) — never a build-time
-    // resolver. Structural-only on the no-triggers path (matches Liliana −7).
+    // CR 701.13 (exile). The target is chosen as the trigger is put on the
+    // stack, from every opponent's permanents (CR 603.3d). Structural-only on
+    // the no-triggers path (matches Liliana −7).
     private static void AddUltimate(Planeswalker teferi, Player owner, TriggerManager? triggers)
     {
         teferi.AddAbility(new LoyaltyAbility(teferi, UltimateLoyaltyCost, ctx =>
@@ -305,55 +289,33 @@ public static class TeferiHeroOfDominariaFactory
 
             if (triggersInPlay != null)
             {
-                // "exile target permanent an opponent controls" — a real
-                // TargetRequest gathered from the live context at resolution.
-                var exileRequest = new TargetRequest(
-                    Description: "Exile target permanent an opponent controls",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal,
-                    CandidateGatherer: gameCtx => ContextOpponentsBattlefield(gameCtx, controller)
-                        .Cast<object>()
-                        .ToList());
-
                 var exileEffect = Fx.Inline(
                     $"{CardName} emblem: exile target permanent an opponent controls",
                     rc =>
                     {
-                        var target = (rc.ChosenTargets.Count > 0 && rc.ChosenTargets[0].Count > 0
-                                ? rc.ChosenTargets[0][0] as Permanent
-                                : null)
-                            // Live-context fallback (NOT a build-time resolver):
-                            // the prod trigger-drain doesn't yet prompt the agent,
-                            // so read the first opponent-controlled permanent off
-                            // the resolution context (ContextOpponents).
-                            ?? ContextOpponents.Of(rc, controller)
-                                .SelectMany(p => p.Zones.Battlefield.GetCards())
-                                .OfType<Permanent>()
-                                .FirstOrDefault();
-                        if (target == null) return default;
-                        if (target.Zone != ZoneType.Battlefield) return default;
-
-                        var holder = target.Controller ?? target.Owner;
-                        holder?.Zones.Battlefield.RemoveCard(target);
-                        var exileOwner = target.Owner ?? holder;
-                        exileOwner?.Zones.Exile.AddCard(target);
-                        target.SetZone(ZoneType.Exile);
+                        if (rc.ChosenTargets.Count > 0 && rc.ChosenTargets[0].Count > 0
+                            && rc.ChosenTargets[0][0] is Permanent { Zone: ZoneType.Battlefield } target)
+                        {
+                            Fx.MoveToExile(target);
+                        }
                         return default;
                     });
 
-                // Source is Teferi (a card) but the ability is registered
-                // explicitly with the manager, so its activeZones gate is
-                // irrelevant — the emblem lives in the command zone for the rest
-                // of the game (CR 114) and the trigger fires while registered.
+                // The emblem works from the command zone for the rest of the
+                // game (CR 114.4), so it triggers wherever Teferi's card is:
+                // the −8 itself usually puts him into the graveyard.
                 var drawAbility = new TriggeredAbility(
                     source: teferi,
                     controller: controller,
                     condition: new EventTriggerCondition<CardDrawnEvent>(
                         (e, _) => ReferenceEquals(e.Player, controller)),
                     effects: new IEffect[] { exileEffect },
-                    targetRequests: new[] { exileRequest });
+                    activeZones: Enum.GetValues<ZoneType>(),
+                    targetRequests: new[]
+                    {
+                        TargetRequest.For(
+                            TargetSpec.Target("target permanent an opponent controls"), BotIntent.Removal),
+                    });
 
                 emblemAbilities.Add(drawAbility);
                 triggersInPlay.RegisterTriggeredAbility(drawAbility);
@@ -366,25 +328,5 @@ public static class TeferiHeroOfDominariaFactory
                 abilities: emblemAbilities);
             controller.AddEmblem(emblem);
         }));
-    }
-
-    /// <summary>
-    /// Every battlefield permanent an opponent of <paramref name="controller"/>
-    /// controls, read from the live <see cref="Game.GameContext"/>. Used by the
-    /// emblem's exile <see cref="TargetRequest"/> gatherer.
-    /// </summary>
-    private static IEnumerable<Permanent> ContextOpponentsBattlefield(
-        Game.GameContext gameCtx, Player controller)
-    {
-        foreach (var p in gameCtx.AllPlayers)
-        {
-            if (p == null) continue;
-            if (ReferenceEquals(p, controller)) continue;
-            if (p.HasLost) continue;
-            foreach (var card in p.Zones.Battlefield.GetCards())
-            {
-                if (card is Permanent perm) yield return perm;
-            }
-        }
     }
 }

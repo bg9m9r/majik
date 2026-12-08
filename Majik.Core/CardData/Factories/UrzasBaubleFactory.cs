@@ -54,12 +54,10 @@ namespace Majik.Core.CardData.Factories;
 ///   primitive to the bot; the peek is collapsed to a deterministic
 ///   first-card-in-hand sample (no mutation). Will replace once a
 ///   random-pick prompt lands.
-/// - <b>"Next turn" specifically</b>: the upkeep delayed trigger here
-///   fires on the first Upkeep StepStartedEvent <em>after</em> the
-///   activation, which is the next upkeep regardless of whose turn it
-///   is. Strictly Rule 603.7c says "the next turn's upkeep" — same
-///   behavior for the simple two-player case. Multi-player turn-skipping
-///   semantics deferred.
+/// - <b>"Next turn" specifically</b>: the delayed trigger fires on the first
+///   upkeep step after the ability resolves, whoever's turn it is. An extra
+///   upkeep step in the same turn (CR 500.9) would draw early
+///   (Majik-Gaming/majik#3687).
 /// - <b>Sacrifice payment side effects</b>: the engine's generic
 ///   <see cref="AdditionalCost"/> sacrifice payment is currently a no-op
 ///   stub. The effect closure performs the zone move so behavior is
