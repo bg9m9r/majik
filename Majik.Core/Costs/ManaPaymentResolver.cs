@@ -1080,6 +1080,28 @@ public sealed partial class ManaPaymentResolver
         TryAutoSelectSources(payer, cost, out _, exclude, spend);
 
     /// <summary>
+    /// Whether <paramref name="sources"/>, with the floating mana, pay
+    /// <paramref name="cost"/> under <paramref name="spend"/>. Probes only.
+    /// </summary>
+    /// <param name="phyrexianLife">The colours of the Phyrexian symbols paid
+    /// with life; null: any split the payer can pay (never the last life);
+    /// empty: mana pays every one.</param>
+    public bool SourcesPay(Player payer, ManaCost cost, IReadOnlyList<ICard> sources, ManaSpendContext? spend = null,
+        IReadOnlyList<ManaColor>? phyrexianLife = null) =>
+        CanProduceFor(payer, cost, new SourceChoice(sources) { PhyrexianLife = phyrexianLife }, spend);
+
+    /// <summary>
+    /// The sources the search selects for <paramref name="cost"/> when it may
+    /// also use an ability with a sacrifice or discard cost that
+    /// <paramref name="alsoAllow"/> accepts; null when none pay. Not the
+    /// engine's proposal: an agent that calls this names the sources it
+    /// returns (a bot choosing to spend a Treasure).
+    /// </summary>
+    public IReadOnlyList<ICard>? SelectSourcesAllowing(Player payer, ManaCost cost, Func<IManaAbility, bool> alsoAllow,
+        ICard? exclude = null, ManaSpendContext? spend = null) =>
+        TrySelectSourcesAllowing(payer, cost, alsoAllow, out var selected, exclude, spend) ? selected.Sources : null;
+
+    /// <summary>
     /// CR 601.2g-h, 107.4f — the mana abilities that pay <paramref name="cost"/>
     /// from the sources <paramref name="choice"/> names, in the order they are
     /// activated, or null when those sources and the floating mana cannot pay
