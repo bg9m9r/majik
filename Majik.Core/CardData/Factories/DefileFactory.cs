@@ -33,7 +33,7 @@ namespace Majik.Core.CardData.Factories;
 ///   2. Deals <c>N</c> damage to the chosen creature via
 ///      <see cref="Fx.DealDamage"/> (CR 119 — damage is "marked" on the
 ///      creature until cleanup, lethal damage triggers SBAs CR 704.5g).
-///   3. Registers a <see cref="PumpUntilEndOfTurnEffect"/>(<c>-N</c>,
+///   3. Registers a <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(<c>-N</c>,
 ///      <c>-N</c>) on the target's <see cref="Creature.ActiveEffects"/>
 ///      (CR 514.2 — expires EOT). Cumulative with the damage half:
 ///      marked damage ≥ effective toughness still triggers lethal
@@ -134,6 +134,6 @@ public static class DefileFactory
         // toughness ≤ 0 lethals via 704.5h. Same shape as Last Gasp /
         // Dismember's pure pump path.
         if (creature.ActiveEffects == null) return;
-        creature.ActiveEffects.Register(new PumpUntilEndOfTurnEffect(creature, -n, -n));
+        creature.ActiveEffects.Register(PtEffects.PumpUntilEndOfTurn(creature, -n, -n));
     }
 }

@@ -32,7 +32,7 @@ namespace Majik.Core.CardData.Factories;
 ///   ChooseSubtype agent prompt yet). The choice is exposed via
 ///   <see cref="GetChosenType(Creature)"/> for tests/introspection.
 /// - <b>Static "Creatures of the chosen type your opponents control get
-///   -1/-1"</b>: wired via <see cref="LordStaticEffect"/> with
+///   -1/-1"</b>: wired via <see cref="Majik.Core.Effects.PtEffects.Lord"/> with
 ///   <c>opponentsOnly: true</c> and <c>power: -1, toughness: -1</c>.
 ///   Layer 7c (CR 613.7c — P/T modifications). The effect's
 ///   <see cref="ContinuousEffect.IsActive"/> already gates on the
@@ -55,7 +55,7 @@ namespace Majik.Core.CardData.Factories;
 ///   replacement; v1 captures it eagerly at factory-build time.
 ///   Observationally equivalent in the current ETB pipeline (same note
 ///   as Cavern of Souls and Pithing Needle).
-/// - <b>LTB unregister</b>: the registered <see cref="LordStaticEffect"/>
+/// - <b>LTB unregister</b>: the registered <see cref="Majik.Core.Effects.PtEffects.Lord"/>
 ///   stays on the <see cref="ContinuousEffectsService"/> across zone
 ///   changes; its <see cref="ContinuousEffect.IsActive"/> check
 ///   short-circuits when Plague Engineer isn't on the battlefield, so
@@ -89,7 +89,7 @@ public static class PlagueEngineerFactory
         ctx.WhileOnBattlefield(card, () =>
         {
             if (choice.Subtype is not { } chosen) return () => { };
-            var debuff = new LordStaticEffect(
+            var debuff = PtEffects.Lord(
                 source: card, matchingSubtype: chosen, power: -1, toughness: -1,
                 grantedKeywords: null, includeSelf: false, opponentsOnly: true);
             s.Effects.Register(debuff);
@@ -112,7 +112,7 @@ public static class PlagueEngineerFactory
     /// Construct a fully-wired Plague Engineer. When
     /// <paramref name="continuousEffects"/> AND
     /// <paramref name="typeChooser"/> are both supplied, the ETB choice
-    /// is resolved eagerly and a <see cref="LordStaticEffect"/> with
+    /// is resolved eagerly and a <see cref="Majik.Core.Effects.PtEffects.Lord"/> with
     /// <c>opponentsOnly: true</c> and <c>power: -1, toughness: -1</c> is
     /// registered against the layers service. Either being null skips
     /// effect registration (the card shape + Deathtouch are always
@@ -162,7 +162,7 @@ public static class PlagueEngineerFactory
                 // controller is captured by LordStaticEffect at register
                 // time (control-change re-eval is a follow-up — same
                 // caveat as OpponentArtifactActivatedSuppressionEffect).
-                continuousEffects.Register(new LordStaticEffect(
+                continuousEffects.Register(PtEffects.Lord(
                     source: card,
                     matchingSubtype: chosen,
                     power: -1,

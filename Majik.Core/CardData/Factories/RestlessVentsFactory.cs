@@ -40,7 +40,7 @@ namespace Majik.Core.CardData.Factories;
 ///       <see cref="CardType.Creature"/>, the <see cref="CardSubtype.Insect"/>
 ///       subtype, and the "Menace" keyword (CR 702.111). The printed Land
 ///       type is left intact ("It's still a land", CR 613.1c).
-///     - Layer 7b (<see cref="ManlandCycleBecomesPTEffect"/>) — set-base
+///     - Layer 7b (<see cref="Majik.Core.Effects.PtEffects.AnimatedBasePt"/>) — set-base
 ///       P/T 2/3 (CR 613.7b).
 ///   Both effects carry <see cref="ContinuousEffect.ExpiresAtEndOfTurn"/>
 ///   = true so <see cref="ContinuousEffectsService.ExpireEndOfTurn"/>
@@ -164,7 +164,7 @@ public static class RestlessVentsFactory
                     extraTypes: null));
 
                 // Layer 7b — set base P/T 2/3.
-                effectsInPlay.Register(new ManlandCycleBecomesPTEffect(
+                effectsInPlay.Register(PtEffects.AnimatedBasePt(
                     land, AnimatedPower, AnimatedToughness));
             });
 

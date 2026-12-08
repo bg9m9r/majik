@@ -1344,7 +1344,7 @@ public static class LandActivatedAbilityBinder
                     keywords: Array.Empty<string>(),
                     subtypes: new[] { subtype },
                     extraTypes: null));
-                ResolvingGame.Effects(ctx, effects).Register(new ManlandCycleBecomesPTEffect(
+                ResolvingGame.Effects(ctx, effects).Register(PtEffects.AnimatedBasePt(
                     land, basePower, baseToughness));
             });
 

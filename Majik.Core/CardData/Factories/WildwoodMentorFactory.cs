@@ -49,7 +49,7 @@ namespace Majik.Core.CardData.Factories;
 ///    (<see cref="Majik.Core.Combat.CombatState"/>). On
 ///    resolution, X — Wildwood Mentor's power read AT RESOLUTION (CR 608.2h —
 ///    the value is locked in as the ability resolves, so accrued +1/+1 counters
-///    are reflected) — is applied as a <see cref="PumpUntilEndOfTurnEffect"/>
+///    are reflected) — is applied as a <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>
 ///    (Layer 7c, +X/+X, expiring at end of turn per CR 514.2). The target is
 ///    re-checked as still attacking at resolution (CR 608.2b). Same
 ///    target-an-attacker + pump plumbing as
@@ -187,7 +187,7 @@ public static class WildwoodMentorFactory
                 // (includes accrued +1/+1 counters). CR 613.7c / 514.2 —
                 // +X/+X expiring at end of turn.
                 int x = rc.SourceView(card).Power;
-                effectsInPlay.Register(new PumpUntilEndOfTurnEffect(target, x, x));
+                effectsInPlay.Register(PtEffects.PumpUntilEndOfTurn(target, x, x));
             });
 
         attackTrigger = new TriggeredAbility(

@@ -33,7 +33,7 @@ namespace Majik.Core.CardData.Factories;
 ///   611.2c).</b> A conditional Layer 6 (ability-adding) keyword static,
 ///   implemented via the reusable
 ///   <see cref="WhileControllersTurnKeywordStaticEffect"/> — the Layer 6 keyword
-///   sibling of <see cref="WhileControllersTurnPumpEffect"/> (Skophos Reaver's
+///   sibling of <see cref="Majik.Core.Effects.PtEffects.DuringYourTurn"/> (Skophos Reaver's
 ///   "during your turn, +2/+0"). The "First strike" grant appears the instant
 ///   the active player becomes this creature's controller (CR 500.1) and lifts
 ///   the instant the turn passes; the gate lives in

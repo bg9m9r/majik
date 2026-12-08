@@ -21,7 +21,7 @@ namespace Majik.Core.CardData.Factories;
 ///   "Other" rider on the static effect means Captain doesn't benefit
 ///   from its own +1/+1 + hexproof buff — printed Flying still applies.
 /// - <b>Static "Other Spirit creatures you control get +1/+1 and have
-///   hexproof"</b> wired via <see cref="LordStaticEffect"/>:
+///   hexproof"</b> wired via <see cref="Majik.Core.Effects.PtEffects.Lord"/>:
 ///   <c>matchingSubtype: Spirit</c>, <c>power: 1, toughness: 1</c>,
 ///   <c>grantedKeywords: ["Hexproof"]</c>, <c>includeSelf: false</c>.
 ///   Layer 7c for P/T (CR 613.7c) + Layer 6 for the granted keyword
@@ -51,7 +51,7 @@ namespace Majik.Core.CardData.Factories;
 /// from the other's static).
 ///
 /// ## Deferred (v1 gaps)
-/// - <b>LTB unregister</b>: the registered <see cref="LordStaticEffect"/>
+/// - <b>LTB unregister</b>: the registered <see cref="Majik.Core.Effects.PtEffects.Lord"/>
 ///   stays on the <see cref="ContinuousEffectsService"/> across zone
 ///   changes; <see cref="ContinuousEffect.IsActive"/> short-circuits
 ///   when Captain isn't on the battlefield so the bonus + hexproof
@@ -78,7 +78,7 @@ public static class DrogskolCaptainFactory
     /// <summary>
     /// Construct a fully-wired Drogskol Captain. When
     /// <paramref name="continuousEffects"/> is supplied, a
-    /// <see cref="LordStaticEffect"/> granting +1/+1 and Hexproof to
+    /// <see cref="Majik.Core.Effects.PtEffects.Lord"/> granting +1/+1 and Hexproof to
     /// other Spirit creatures the controller controls is registered
     /// against the layers service. The printed Flying keyword on
     /// Captain itself is always wired (consumed by the combat-validator
@@ -115,7 +115,7 @@ public static class DrogskolCaptainFactory
             // honours the "you control" scope. Captain itself doesn't
             // double-buff from its own static; printed Flying above is
             // its only intrinsic keyword.
-            continuousEffects.Register(new LordStaticEffect(
+            continuousEffects.Register(PtEffects.Lord(
                 source: card,
                 matchingSubtype: CardSubtype.Spirit,
                 power: 1,

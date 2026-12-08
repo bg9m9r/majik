@@ -29,7 +29,7 @@ namespace Majik.Core.CardData.Factories;
 /// - Structural Phyrexian mana marker via <see cref="KeywordAbility"/>("Phyrexian").
 /// - <see cref="BuildDefinition"/> wires the resolve effect:
 ///   1..1 "target creature" TargetRequest. On resolve: register a
-///   <see cref="PumpUntilEndOfTurnEffect"/>(-5, -5) on the target creature's
+///   <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(-5, -5) on the target creature's
 ///   <see cref="Creature.ActiveEffects"/> (CR 514.2 — "until end of turn").
 ///   CR 608.2b: target not on battlefield → no-op.
 ///
@@ -78,7 +78,7 @@ public static class DismemberFactory
     ///
     /// On resolve: validates target is still a Creature on the Battlefield
     /// (CR 608.2b — illegal target → no-op). When valid, registers a
-    /// <see cref="PumpUntilEndOfTurnEffect"/>(-5, -5) on the target's
+    /// <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(-5, -5) on the target's
     /// <see cref="Creature.ActiveEffects"/> (CR 514.2 — expires at EOT).
     /// When ActiveEffects is null (shape-only tests), the registration is
     /// a no-op.
@@ -113,6 +113,6 @@ public static class DismemberFactory
         // When ActiveEffects is null (shape tests without a live
         // ContinuousEffectsService), the effect registration is a no-op.
         if (target.ActiveEffects == null) return;
-        target.ActiveEffects.Register(new PumpUntilEndOfTurnEffect(target, -5, -5));
+        target.ActiveEffects.Register(PtEffects.PumpUntilEndOfTurn(target, -5, -5));
     }
 }

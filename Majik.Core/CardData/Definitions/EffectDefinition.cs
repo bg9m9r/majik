@@ -905,7 +905,7 @@ public sealed class GainControlEffectDef : EffectDefinition
     /// control of target creature until end of turn. Untap that creature. It
     /// gets +2/+0 and gains haste until end of turn." → <see cref="PowerBonus"/>
     /// = 2, <see cref="ToughnessBonus"/> = 0. The rider rides the existing
-    /// shared <see cref="Majik.Core.Effects.PumpUntilEndOfTurnEffect"/> (Layer 7c
+    /// shared <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/> (Layer 7c
     /// +P/+T, CR 613.1g) registered on the live continuous-effects service, so it
     /// expires at the cleanup step exactly like the haste grant. Only a creature
     /// can carry the P/T boost; a stolen non-creature ignores it.</para>
@@ -1358,7 +1358,7 @@ public sealed class ExploreTargetEffectDef : EffectDefinition
 /// <summary>
 /// "Target creature gets +X/+X until end of turn" (CR 611 continuous effect,
 /// CR 514.2 end-of-turn expiry) — the targeted declarative pump verb onto the
-/// pre-existing <see cref="Majik.Core.Effects.PumpUntilEndOfTurnEffect"/>
+/// pre-existing <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>
 /// primitive (the Layer-7c +P/+T modifier the fluent <c>pump_self</c> /
 /// <c>PumpUntilEndOfTurn</c> family already emits). At resolution the effect
 /// reads the chosen creature off
@@ -1408,7 +1408,7 @@ public sealed class PumpTargetEffectDef : EffectDefinition
 /// "This creature gets +X/+X until end of turn" (CR 611 continuous effect,
 /// CR 514.2 end-of-turn expiry) — the <b>Subject=self</b> mirror of
 /// <see cref="PumpTargetEffectDef"/>. Registers the SAME Layer-7c
-/// <see cref="Majik.Core.Effects.PumpUntilEndOfTurnEffect"/> primitive, but on
+/// <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/> primitive, but on
 /// the SOURCE card's own
 /// <see cref="Majik.Core.Effects.ContinuousEffectsService"/>
 /// (<see cref="Majik.Core.Cards.Creature.ActiveEffects"/>) with <b>no target

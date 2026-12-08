@@ -19,7 +19,7 @@ namespace Majik.Core.CardData.Factories;
 /// - <b>Flying</b> on Empyrean Eagle itself (CR 702.9) — wired as a
 ///   <see cref="KeywordAbility"/> marker.
 /// - <b>Keyword-gated anthem "Other creatures you control with flying get
-///   +1/+1"</b> wired via <see cref="LordStaticEffect"/>'s
+///   +1/+1"</b> wired via <see cref="Majik.Core.Effects.PtEffects.Lord"/>'s
 ///   <c>matchingKeyword</c> variant: <c>matchingKeyword: "Flying"</c>,
 ///   <c>power: 1, toughness: 1</c>, <c>includeSelf: false</c>. CR 613.7c
 ///   (Layer 7c P/T). The affected set is the controller's OTHER creatures
@@ -39,13 +39,13 @@ namespace Majik.Core.CardData.Factories;
 /// - <b>Control-change re-eval</b>: the controller scope reads
 ///   <see cref="Permanent.Controller"/> live, but the registered effect's
 ///   source is captured at register time — same caveat as the other lords.
-/// - <b>LTB unregister</b>: the registered <see cref="LordStaticEffect"/>
+/// - <b>LTB unregister</b>: the registered <see cref="Majik.Core.Effects.PtEffects.Lord"/>
 ///   stays on the <see cref="ContinuousEffectsService"/> across zone changes;
 ///   <see cref="ContinuousEffect.IsActive"/> short-circuits when the Eagle
 ///   isn't on the battlefield so the bonus lifts correctly, but a future
 ///   Prune pass could drop the entry. Same shape as Goblin Chieftain.
 /// - <b>Prod instance-swap wiring</b>: like every
-///   <see cref="LordStaticEffect"/>-style creature anthem, the live bonus
+///   <see cref="Majik.Core.Effects.PtEffects.Lord"/>-style creature anthem, the live bonus
 ///   requires the factory's effects-aware overload to be called with the
 ///   game's <see cref="ContinuousEffectsService"/>. GameFacade's non-land
 ///   instance-swap rebuild does not currently route through the
@@ -72,7 +72,7 @@ public static class EmpyreanEagleFactory
     /// <summary>
     /// Construct a fully-wired Empyrean Eagle. When
     /// <paramref name="continuousEffects"/> is supplied, a keyword-gated
-    /// <see cref="LordStaticEffect"/> granting +1/+1 to OTHER creatures the
+    /// <see cref="Majik.Core.Effects.PtEffects.Lord"/> granting +1/+1 to OTHER creatures the
     /// controller controls with effective Flying is registered against the
     /// layers service. The printed Flying keyword on the Eagle itself is
     /// always wired (consumed by
@@ -105,7 +105,7 @@ public static class EmpyreanEagleFactory
             // Keyword-gated anthem: matchingKeyword "Flying" filters on the
             // candidate's EFFECTIVE (post-Layer-6) keyword set, so granted
             // flying counts (CR 613.8). includeSelf: false honours "Other".
-            continuousEffects.Register(new LordStaticEffect(
+            continuousEffects.Register(PtEffects.Lord(
                 source: card,
                 matchingKeyword: "Flying",
                 power: 1,

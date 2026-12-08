@@ -95,7 +95,11 @@ public sealed class LeoninArbiterSearchRestrictionEffect : ContinuousEffect
     // Assigned to PT_Modify (Layer 7c) as a convenient marker slot — this
     // effect never mutates P/T, it is purely structural. Any layer value
     // would work since AppliesTo always returns false.
-    public override Layer Layer => Layer.PT_Modify;
+    // A restriction the search asks about: it changes no characteristic, so it
+    // is in no power or toughness sublayer (CR 613.1) and the layers skip it.
+    public override Layer Layer => Layer.Abilities;
+
+    public override bool ChangesCharacteristics => false;
 
     // This marker never applies to any specific permanent via the layer pipeline.
     public override bool AppliesTo(Creature creature) => false;

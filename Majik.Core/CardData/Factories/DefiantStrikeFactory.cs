@@ -23,7 +23,7 @@ namespace Majik.Core.CardData.Factories;
 /// A cantrip combat trick — the +X/+0 pump half mirrors
 /// <see cref="GiantGrowthFactory"/> (a single 1..1 "target creature"
 /// <see cref="TargetRequest"/> that registers a
-/// <see cref="PumpUntilEndOfTurnEffect"/> on resolution) reduced to +1/+0,
+/// <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/> on resolution) reduced to +1/+0,
 /// with a "draw a card" rider sharing the same simple top-of-library draw
 /// the cantrip spells already use (e.g. <see cref="OptFactory"/>'s draw step).
 ///
@@ -39,7 +39,7 @@ namespace Majik.Core.CardData.Factories;
 ///   1. "Target creature gets +1/+0 until end of turn." When the target is
 ///      still a <see cref="Creature"/> on the battlefield (CR 608.2b — an
 ///      illegal pump target no-ops), register a
-///      <see cref="PumpUntilEndOfTurnEffect"/>(+1, +0) on its
+///      <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(+1, +0) on its
 ///      <see cref="Creature.ActiveEffects"/> (CR 613.1g layer 7c; CR 514.2 —
 ///      expires in cleanup).
 ///   2. "Draw a card." The caster draws the top card of their library
@@ -118,7 +118,7 @@ public static class DefiantStrikeFactory
 
         // CR 613.1g layer 7c — +1/+0; CR 514.2 — until end of turn.
         creature.ActiveEffects.Register(
-            new PumpUntilEndOfTurnEffect(creature, PumpPower, PumpToughness));
+            PtEffects.PumpUntilEndOfTurn(creature, PumpPower, PumpToughness));
     }
 
     private static void DrawOne(Player caster)

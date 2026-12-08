@@ -15,7 +15,7 @@ namespace Majik.Core.CardData.Factories;
 /// ## Implemented (v1)
 /// - 2/2 Creature — Human Wizard at {U}{U}, owner / controller wired.
 /// - <b>Static "Illusion creatures you control get +1/+1 and have
-///   hexproof"</b> wired via <see cref="LordStaticEffect"/>:
+///   hexproof"</b> wired via <see cref="Majik.Core.Effects.PtEffects.Lord"/>:
 ///   <c>matchingSubtype: Illusion</c>, <c>power: 1, toughness: 1</c>,
 ///   <c>grantedKeywords: ["Hexproof"]</c>, <c>includeSelf: true</c>.
 ///   Layer 7c for P/T (CR 613.7c) + Layer 6 for the granted keyword
@@ -42,7 +42,7 @@ namespace Majik.Core.CardData.Factories;
 /// <c>HashSet</c> semantics in <see cref="CreatureCharacteristics.Keywords"/>).
 ///
 /// ## Deferred (v1 gaps)
-/// - <b>LTB unregister</b>: the registered <see cref="LordStaticEffect"/>
+/// - <b>LTB unregister</b>: the registered <see cref="Majik.Core.Effects.PtEffects.Lord"/>
 ///   stays on the <see cref="ContinuousEffectsService"/> across zone
 ///   changes; <see cref="ContinuousEffect.IsActive"/> short-circuits when
 ///   the Lord isn't on the battlefield so the bonus + hexproof lift
@@ -68,7 +68,7 @@ public static class LordOfTheUnrealFactory
     /// <summary>
     /// Construct a fully-wired Lord of the Unreal. When
     /// <paramref name="continuousEffects"/> is supplied, a
-    /// <see cref="LordStaticEffect"/> granting +1/+1 and Hexproof to
+    /// <see cref="Majik.Core.Effects.PtEffects.Lord"/> granting +1/+1 and Hexproof to
     /// Illusion creatures the controller controls is registered against the
     /// layers service.
     /// </summary>
@@ -98,7 +98,7 @@ public static class LordOfTheUnrealFactory
             // "you control" scope. No "Other" rider, so includeSelf: true —
             // though Lord of the Unreal is a Human Wizard, not an Illusion,
             // so the subtype gate excludes it from its own buff anyway.
-            continuousEffects.Register(new LordStaticEffect(
+            continuousEffects.Register(PtEffects.Lord(
                 source: card,
                 matchingSubtype: CardSubtype.Illusion,
                 power: 1,

@@ -27,7 +27,7 @@ public sealed class SourceGetsUntilEndOfTurnEffect(int power, int toughness, IRe
         if (ctx.Source is not { Zone: ZoneType.Battlefield } source || ctx.SourceHasLeft(source)) return ValueTask.CompletedTask;
         var effects = ((Players.Player?)ctx.Controller)?.Game?.Services.Effects ?? source.ActiveEffects;
         if (effects is null) return ValueTask.CompletedTask;
-        if (Power != 0 || Toughness != 0) effects.Register(new PumpUntilEndOfTurnEffect(source, Power, Toughness));
+        if (Power != 0 || Toughness != 0) effects.Register(PtEffects.PumpUntilEndOfTurn(source, Power, Toughness));
         foreach (var keyword in Keywords) effects.Register(new GrantKeywordUntilEndOfTurnEffect(source, keyword));
         return ValueTask.CompletedTask;
     }
@@ -44,7 +44,7 @@ public sealed class CreaturesYouControlGetUntilEndOfTurnEffect(int power, int to
         if ((Players.Player?)ctx.Controller is not { } you) return ValueTask.CompletedTask;
         foreach (var creature in you.Zones.Battlefield.GetCards().Creatures().ToList())
         {
-            (you.Game?.Services.Effects ?? creature.ActiveEffects)?.Register(new PumpUntilEndOfTurnEffect(creature, power, toughness));
+            (you.Game?.Services.Effects ?? creature.ActiveEffects)?.Register(PtEffects.PumpUntilEndOfTurn(creature, power, toughness));
         }
         return ValueTask.CompletedTask;
     }

@@ -45,7 +45,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="ManlandCycleAnimateEffect"/> (Layer 4 — add
 ///   <see cref="CardType.Creature"/> + <see cref="CardSubtype.Golem"/>; no
 ///   extra type because the permanent is already an Artifact) and a
-///   <see cref="ManlandCycleBecomesPTEffect"/> (Layer 7b — base 2/2). Both
+///   <see cref="Majik.Core.Effects.PtEffects.AnimatedBasePt"/> (Layer 7b — base 2/2). Both
 ///   flagged <see cref="ContinuousEffect.ExpiresAtEndOfTurn"/> so
 ///   <see cref="ContinuousEffectsService.ExpireEndOfTurn"/> (CR 514.2 cleanup
 ///   step) reverts the artifact at end of turn.
@@ -56,8 +56,8 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="ContinuousEffectsService.Compute(Permanent)"/> seeds a plain
 ///   <see cref="PermanentCharacteristics"/> row with no P/T fields. The Layer
 ///   4 type/subtype add surfaces through Compute; the 2/2 base P/T is recorded
-///   on <see cref="ManlandCycleBecomesPTEffect.NewPower"/> /
-///   <see cref="ManlandCycleBecomesPTEffect.NewToughness"/> for inspection but
+///   on <see cref="Majik.Core.Effects.PtEffects.AnimatedBasePt"/> /
+///   <see cref="Majik.Core.Effects.PtEffects.AnimatedBasePt"/> for inspection but
 ///   doesn't surface through Compute yet (identical shim to Mishra's Factory /
 ///   Mutavault).
 /// - <b>"Becomes a creature" trigger semantics</b>: nothing fires "whenever a
@@ -148,7 +148,7 @@ public static class GuardianIdolFactory
                     extraTypes: null));
 
                 // Layer 7b — set base P/T 2/2.
-                effectsInPlay.Register(new ManlandCycleBecomesPTEffect(
+                effectsInPlay.Register(PtEffects.AnimatedBasePt(
                     idol, AnimatedPower, AnimatedToughness));
             });
 

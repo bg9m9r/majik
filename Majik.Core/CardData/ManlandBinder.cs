@@ -89,7 +89,7 @@ namespace Majik.Core.CardData;
 ///   <item><b>*/* from a quoted ability</b> (Svogthos, the Restless Tomb)
 ///     — the becomes-clause omits a printed P/T; the granted "power and
 ///     toughness are each equal to the number of creature cards in your
-///     graveyard" registers a <see cref="ManlandGraveyardCreaturesPTEffect"/>
+///     graveyard" registers a <see cref="Majik.Core.Effects.PtEffects.AnimatedPtFromGraveyardCreatures"/>
 ///     (Layer 7b, CR 613.4b: a granted ability is not characteristic-defining)
 ///     reading the live graveyard creature count. The body is
 ///     a multi-subtype "Plant Zombie" (CR 205.3 — multiple creature types).</item>
@@ -506,13 +506,13 @@ public static class ManlandBinder
             {
                 // CR 613.4b Layer 7b — P/T from the live graveyard creature
                 // count. EOT-bounded with the animate.
-                ResolvingGame.Effects(ctx, effects).Register(new ManlandGraveyardCreaturesPTEffect(
-                    land, expiresAtEndOfTurn: capturedExpires));
+                ResolvingGame.Effects(ctx, effects).Register(PtEffects.AnimatedPtFromGraveyardCreatures(
+                    land, untilEndOfTurn: capturedExpires));
             }
             else
             {
-                ResolvingGame.Effects(ctx, effects).Register(new ManlandCycleBecomesPTEffect(
-                    land, p, t, expiresAtEndOfTurn: capturedExpires));
+                ResolvingGame.Effects(ctx, effects).Register(PtEffects.AnimatedBasePt(
+                    land, p, t, untilEndOfTurn: capturedExpires));
             }
             if (capturedColors.Count > 0)
             {
@@ -765,7 +765,7 @@ public static class ManlandBinder
                         .ToList();
                     foreach (var creature in others)
                     {
-                        ResolvingGame.Effects(rc, effects).Register(new PumpUntilEndOfTurnEffect(creature, p, t));
+                        ResolvingGame.Effects(rc, effects).Register(PtEffects.PumpUntilEndOfTurn(creature, p, t));
                     }
                 });
         }
@@ -972,7 +972,7 @@ public static class ManlandBinder
                 if (chosen is not Permanent target || !target.IsEffectivelyCreature()) return;
                 if (target.Zone != ZoneType.Battlefield) return;
                 if (ReferenceEquals(target, land)) return; // "another"
-                ResolvingGame.Effects(rc, effects).Register(new PumpUntilEndOfTurnEffect(target, p, t));
+                ResolvingGame.Effects(rc, effects).Register(PtEffects.PumpUntilEndOfTurn(target, p, t));
                 Majik.Core.Primitives.Fx.Untap(target);
             });
 
@@ -1017,7 +1017,7 @@ public static class ManlandBinder
                 if (chosen is not Permanent target || !target.IsEffectivelyCreature()) return;
                 if (target.Zone != ZoneType.Battlefield) return;
                 if (ReferenceEquals(target, land)) return; // "other"
-                ResolvingGame.Effects(rc, effects).Register(new BecomesPTUntilEndOfTurnEffect(target, p, t));
+                ResolvingGame.Effects(rc, effects).Register(PtEffects.BecomesPtUntilEndOfTurn(target, p, t));
             });
 
         trigger = new TriggeredAbility(
@@ -1332,7 +1332,7 @@ public static class ManlandBinder
                     // ability; read it from the per-activation X ledger.
                     var amount = isXPump ? Math.Max(0, ctx.ChosenX ?? 0) : fixedPump;
                     if (amount == 0) return ValueTask.CompletedTask;
-                    ResolvingGame.Effects(ctx, effects).Register(new Majik.Core.CardData.ManlandCyclePumpEffect(
+                    ResolvingGame.Effects(ctx, effects).Register(Majik.Core.Effects.PtEffects.AnimatedPump(
                         land, amount, 0));
                     return ValueTask.CompletedTask;
                 });
@@ -1346,7 +1346,7 @@ public static class ManlandBinder
                 resolve: ctx =>
                 {
                     if (land.Zone != ZoneType.Battlefield) return ValueTask.CompletedTask;
-                    ResolvingGame.Effects(ctx, effects).Register(new Majik.Core.CardData.ManlandCycleSwitchPTEffect(land));
+                    ResolvingGame.Effects(ctx, effects).Register(Majik.Core.Effects.PtEffects.AnimatedSwitchPt(land));
                     return ValueTask.CompletedTask;
                 });
         }
@@ -1454,7 +1454,7 @@ public static class ManlandBinder
             var pump = Effect.WithContext(
                 $"{land.Name}: +{p}/+{t} until end of turn (cast instant or sorcery, CR 603.1)",
                 ctx => ResolvingGame.Effects(ctx, effects).Register(
-                    new Majik.Core.CardData.ManlandCyclePumpEffect(land, p, t)));
+                    Majik.Core.Effects.PtEffects.AnimatedPump(land, p, t)));
 
             // CR 300.1 / 307.1 / 112.1 — match the controller's own cast of a
             // spell whose card has the Instant or Sorcery type. Same predicate

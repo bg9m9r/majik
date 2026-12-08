@@ -20,7 +20,7 @@ namespace Majik.Core.Tests.CardData;
 /// - Identity (Legendary Artifact Equipment, {4}).
 /// - NamedCardFactory dispatch.
 /// - Equip {3} activated ability shape.
-/// - Static +2/+0 boost via <see cref="AttachedBoostEffect"/>.
+/// - Static +2/+0 boost via <see cref="Majik.Core.Effects.PtEffects.AttachedBoost"/>.
 /// - Indestructible grant on equipped creature (live via
 ///   <see cref="ContinuousEffectsService"/>; printed marker on the
 ///   hammer itself in the shape-only path).

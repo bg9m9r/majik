@@ -84,7 +84,7 @@ public class RestlessApparitionFactoryTests
 
     /// <summary>
     /// CR 613.7c — on resolution the pump registers a +3/+3
-    /// <see cref="PumpUntilEndOfTurnEffect"/> on this creature, which expires in
+    /// <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/> on this creature, which expires in
     /// the cleanup step (CR 514.2).
     /// </summary>
     [Fact]

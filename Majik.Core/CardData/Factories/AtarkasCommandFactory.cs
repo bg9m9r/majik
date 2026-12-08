@@ -276,7 +276,7 @@ public static class AtarkasCommandFactory
                     if (creature.ActiveEffects == null) continue;
 
                     creature.ActiveEffects.Register(
-                        new PumpUntilEndOfTurnEffect(creature, Pump, Pump));
+                        PtEffects.PumpUntilEndOfTurn(creature, Pump, Pump));
                     creature.ActiveEffects.Register(
                         new GrantKeywordUntilEndOfTurnEffect(creature, ReachKeyword));
                 }

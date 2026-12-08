@@ -35,7 +35,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="CardDefinitionFactory"/>.
 /// - <b>"Up to two target creatures each get +1/+0"</b> — a fixed Layer 7c
 ///   pump (CR 613.4d) registered per legal target via
-///   <see cref="PumpUntilEndOfTurnEffect"/> (+1/+0). Up-to-two targeting is
+///   <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/> (+1/+0). Up-to-two targeting is
 ///   MinTargets 0 / MaxTargets 2 (CR 601.2c), mirroring the multi-target
 ///   shape of <see cref="ForkedBoltFactory"/>.
 /// - <b>"and gain first strike until end of turn"</b> — Layer 6 grant
@@ -129,7 +129,7 @@ public static class AbandonReasonFactory
 
         // CR 613.4d Layer 7c — fixed +1/+0 until end of turn.
         target.ActiveEffects.Register(
-            new PumpUntilEndOfTurnEffect(target, PumpPower, PumpToughness));
+            PtEffects.PumpUntilEndOfTurn(target, PumpPower, PumpToughness));
 
         // CR 613.1c Layer 6 — grant First strike until end of turn (CR 702.7).
         // CR 514.2 — both effects expire at cleanup.

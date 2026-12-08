@@ -26,7 +26,7 @@ namespace Majik.Core.CardData.Factories;
 /// of the way by sacrificing artifact fodder. Every ability shape it needs is
 /// an existing engine primitive: the ETB Thopter token mirrors
 /// <see cref="WhirlerVirtuosoFactory"/>'s token spec, the targeted +1/+0 pump
-/// reuses <see cref="PumpUntilEndOfTurnEffect"/> (the Blinkmoth Nexus / Berserk
+/// reuses <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/> (the Blinkmoth Nexus / Berserk
 /// pump primitive), the "can't block" rider reuses
 /// <see cref="CombatRestrictionEffect"/> with <see cref="CombatRestriction.CannotBlock"/>
 /// (the Earthshaker Khenra primitive), and the sac-cost reuses
@@ -47,7 +47,7 @@ namespace Majik.Core.CardData.Factories;
 /// - <b>{1}{R} activated ability</b> (CR 602.1): "Target artifact creature gets
 ///   +1/+0 until end of turn." Single 1..1 "target artifact creature"
 ///   <see cref="TargetRequest"/>; on resolution registers a
-///   <see cref="PumpUntilEndOfTurnEffect"/>(p:1, t:0) on the chosen creature's
+///   <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(p:1, t:0) on the chosen creature's
 ///   <see cref="Creature.ActiveEffects"/> (CR 613.7c; CR 514.2 cleanup expiry).
 ///   Defends in depth at resolution: still-on-battlefield + still-an-artifact
 ///   recheck (CR 608.2b illegal-target → no-op).
@@ -178,7 +178,7 @@ public static class PiaNalaarFactory
 
                 if (target.ActiveEffects == null) return; // shape-only — no-op
                 target.ActiveEffects.Register(
-                    new PumpUntilEndOfTurnEffect(target, p: 1, t: 0));
+                    PtEffects.PumpUntilEndOfTurn(target, p: 1, t: 0));
             });
 
         pumpAbility = new ActivatedAbility(

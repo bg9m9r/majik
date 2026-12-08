@@ -42,7 +42,7 @@ namespace Majik.Core.CardData.Factories;
 ///   On resolution it registers, against the chosen creature's own
 ///   <see cref="Creature.ActiveEffects"/> service:
 ///   <list type="bullet">
-///     <item>a Layer-7c <see cref="PumpUntilEndOfTurnEffect"/>(+2/+0)
+///     <item>a Layer-7c <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(+2/+0)
 ///       (CR 613.4d), and</item>
 ///     <item>a Layer-6 <see cref="GrantKeywordUntilEndOfTurnEffect"/> for each
 ///       of "Vigilance" and "Haste" (CR 613.1c).</item>
@@ -118,7 +118,7 @@ public static class SlayersStrongholdFactory
 
                 // CR 613.4d — Layer-7c +2/+0 until end of turn.
                 creature.ActiveEffects.Register(
-                    new PumpUntilEndOfTurnEffect(creature, PumpPower, PumpToughness));
+                    PtEffects.PumpUntilEndOfTurn(creature, PumpPower, PumpToughness));
 
                 // CR 613.1c — Layer-6 keyword grants until end of turn.
                 creature.ActiveEffects.Register(

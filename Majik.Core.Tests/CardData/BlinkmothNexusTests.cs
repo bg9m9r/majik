@@ -7,6 +7,7 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Costs;
 using Majik.Core.Effects;
 using Majik.Core.Players;
+using Majik.Core.Tests.Helpers;
 using Majik.Core.Zones;
 using Xunit;
 using Majik.TestSupport;
@@ -26,7 +27,7 @@ namespace Majik.Core.Tests.CardData;
 ///   - animates to a <see cref="CardSubtype.Blinkmoth"/> body (no infect),
 ///   - adds a third <b>{1}, {T}: target Blinkmoth creature gets +1/+1 EOT</b>
 ///     activated ability, modelled with the Shadowspear target-creature
-///     pattern + the shared <see cref="PumpUntilEndOfTurnEffect"/> primitive.
+///     pattern + the shared <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/> primitive.
 /// </summary>
 public class BlinkmothNexusTests
 {
@@ -198,7 +199,7 @@ public class BlinkmothNexusTests
 
         // A +1/+1 EOT pump is registered against the target's effects.
         var registered = GetRegisteredEffects(effects)
-            .OfType<ManlandCyclePumpEffect>()
+            .PumpsUntilEndOfTurn()
             .SingleOrDefault();
         registered.Should().NotBeNull("the pump registers a +1/+1 until-end-of-turn effect on the target");
 

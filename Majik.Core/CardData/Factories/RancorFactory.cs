@@ -24,7 +24,7 @@ namespace Majik.Core.CardData.Factories;
 /// grants trample, and crucially recurs itself — destroy the enchanted
 /// creature (or the aura) and Rancor bounces back to its owner's hand to be
 /// re-cast next turn. Combines the JSON-driven aura identity + static
-/// <see cref="AttachedBoostEffect"/> boost/keyword-grant posture of
+/// <see cref="Majik.Core.Effects.PtEffects.AttachedBoost"/> boost/keyword-grant posture of
 /// <see cref="EtherealArmorFactory"/> / <see cref="DaybreakCoronetFactory"/>
 /// with the "put into a graveyard from the battlefield → return to owner's
 /// hand" dies-trigger of <see cref="MosswoodDreadknightFactory"/>.
@@ -37,7 +37,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="CardDefinitionFactory.Build"/>, matching the JSON-driven aura
 ///   posture of <see cref="EtherealArmorFactory"/>.
 /// - <b>Static "+2/+0 and has trample"</b> — a single
-///   <see cref="AttachedBoostEffect"/> carrying both the Layer 7c +2/+0 pump
+///   <see cref="Majik.Core.Effects.PtEffects.AttachedBoost"/> carrying both the Layer 7c +2/+0 pump
 ///   and the Layer 6 Trample grant (CR 613). The effect reads the source's
 ///   <see cref="Permanent.AttachedTo"/> dynamically so re-attaching transfers
 ///   the boost without re-registration, and gates on the Aura being on the
@@ -124,7 +124,7 @@ public static class RancorFactory
         {
             // CR 613 — single AttachedBoostEffect carries both the Layer 7c
             // +2/+0 pump and the Layer 6 Trample grant.
-            continuousEffects.Register(new AttachedBoostEffect(
+            continuousEffects.Register(PtEffects.AttachedBoost(
                 source: card,
                 power: PowerBoost,
                 toughness: ToughnessBoost,

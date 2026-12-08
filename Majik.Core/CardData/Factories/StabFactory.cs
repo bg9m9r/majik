@@ -32,7 +32,7 @@ namespace Majik.Core.CardData.Factories;
 ///   player's battlefield, yielding creatures.
 /// - <b>-2/-2 until end of turn</b> — on resolution, after a CR 608.2b re-check
 ///   that the target is still a creature on the battlefield, registers a
-///   <see cref="PumpUntilEndOfTurnEffect"/>(-2, -2) on the target creature's
+///   <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(-2, -2) on the target creature's
 ///   <see cref="Creature.ActiveEffects"/> (CR 514.2 — expires at EOT; CR 613
 ///   Layer 7c). When <see cref="Creature.ActiveEffects"/> is null (shape-only
 ///   tests without a live ContinuousEffectsService) the registration is a
@@ -74,7 +74,7 @@ public static class StabFactory
     ///
     /// On resolve: validates the target is still a <see cref="Creature"/> on the
     /// Battlefield (CR 608.2b — illegal target → no-op). When valid, registers a
-    /// <see cref="PumpUntilEndOfTurnEffect"/>(-2, -2) on the target's
+    /// <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(-2, -2) on the target's
     /// <see cref="Creature.ActiveEffects"/> (CR 514.2 — expires at EOT).
     /// </summary>
     public static SpellDefinition BuildDefinition() =>
@@ -107,6 +107,6 @@ public static class StabFactory
         // tests without a live ContinuousEffectsService) the registration is a
         // silent no-op.
         if (target.ActiveEffects == null) return;
-        target.ActiveEffects.Register(new PumpUntilEndOfTurnEffect(target, -2, -2));
+        target.ActiveEffects.Register(PtEffects.PumpUntilEndOfTurn(target, -2, -2));
     }
 }

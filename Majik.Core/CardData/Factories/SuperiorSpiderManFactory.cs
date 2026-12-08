@@ -47,7 +47,7 @@ namespace Majik.Core.CardData.Factories;
 ///           P/T + keywords only), so the printed name survives the copy with no
 ///           extra rider needed.</item>
 ///     <item><b>"he's a 4/4" (CR 706.3 / 613.7b)</b> — a Layer-7b
-///           <see cref="BecomesPTEffect"/>(4, 4) re-asserts 4/4 ON TOP of the
+///           <see cref="Majik.Core.Effects.PtEffects.BecomesPt"/>(4, 4) re-asserts 4/4 ON TOP of the
 ///           Layer-1 copied P/T, so he is a 4/4 regardless of the copied
 ///           creature's size.</item>
 ///     <item><b>"Spider Human Hero in addition to its other types" (CR 706.3 /
@@ -171,7 +171,7 @@ public static class SuperiorSpiderManFactory
             // CR 706.3 / 613.7b — "he's a 4/4". Layer 7b re-asserts 4/4 ON TOP
             // of the Layer-1 copied P/T, so the copied creature's size is
             // overridden.
-            _effects.Register(new BecomesPTEffect(_card, 4, 4, ObjectTracking.NextBattlefieldObject));
+            _effects.Register(PtEffects.BecomesPt(_card, 4, 4, ObjectTracking.NextBattlefieldObject));
 
             // CR 706.3 / 613.1d Layer 4 — "Spider Human Hero in addition to its
             // other types".

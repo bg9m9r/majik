@@ -50,7 +50,7 @@ namespace Majik.Core.CardData.Factories;
 /// <c>Min: 0</c> (the "may" / "X can be 0" floor), <c>Max</c> = number of black
 /// cards in hand, <c>Optional: true</c>. X = the number actually revealed; that
 /// count is then fed as the (negated) delta into the SAME Layer-7c
-/// <see cref="PumpUntilEndOfTurnEffect"/> primitive the declarative
+/// <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/> primitive the declarative
 /// <c>pump_target</c> verb registers — i.e. −X/−X until end of turn (CR 611 /
 /// CR 514.2). X = 0 ⇒ no reveal, no pump (the rider's "If you do" gate fails).
 ///
@@ -70,7 +70,7 @@ namespace Majik.Core.CardData.Factories;
 ///   a <see cref="CardRevealedEvent"/> when an <see cref="IEventBus"/> is wired.
 /// - X &gt; 0 and the chosen creature is still a battlefield
 ///   <see cref="Creature"/> ⇒ register a −X/−X
-///   <see cref="PumpUntilEndOfTurnEffect"/> on its own
+///   <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/> on its own
 ///   <see cref="Permanent.ActiveEffects"/> (auto-expires at cleanup; a creature
 ///   whose toughness drops to 0 or less dies to SBAs, CR 704.5f). CR 608.2b — an
 ///   illegal target at resolution (gone / no longer a creature) fizzles the
@@ -167,7 +167,7 @@ public static class NightshadeAssassinFactory
     /// number of black cards in hand, 0..N — CR 117.x "you may reveal X"), emits
     /// a <see cref="CardRevealedEvent"/> per revealed card (CR 701.16), then —
     /// if X &gt; 0 and the chosen target is still a battlefield creature
-    /// (CR 608.2b) — registers a −X/−X <see cref="PumpUntilEndOfTurnEffect"/>
+    /// (CR 608.2b) — registers a −X/−X <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>
     /// (CR 611 / CR 514.2).
     /// </summary>
     private static async ValueTask ResolveEtbAsync(
@@ -213,7 +213,7 @@ public static class NightshadeAssassinFactory
         // CR 611 / CR 514.2 — register −X/−X until end of turn on the creature's
         // own ActiveEffects. SBAs (CR 704.5f) destroy a creature whose toughness
         // is 0 or less.
-        target.ActiveEffects.Register(new PumpUntilEndOfTurnEffect(target, -x, -x));
+        target.ActiveEffects.Register(PtEffects.PumpUntilEndOfTurn(target, -x, -x));
     }
 
     /// <summary>

@@ -28,7 +28,7 @@ namespace Majik.Core.CardData.Factories;
 /// a <see cref="Creature"/> on the battlefield, register two end-of-turn
 /// continuous effects (CR 514.2 — both expire in the cleanup step) on the
 /// target's <see cref="Creature.ActiveEffects"/>:
-///   1. <see cref="PumpUntilEndOfTurnEffect"/>(+1, +0) — Layer 7c +P/+T
+///   1. <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(+1, +0) — Layer 7c +P/+T
 ///      (CR 613.1g).
 ///   2. <see cref="GrantKeywordUntilEndOfTurnEffect"/>("Infect") — Layer 6
 ///      keyword grant (CR 613.1f / CR 702.90b).
@@ -73,7 +73,7 @@ public static class TaintedStrikeFactory
     ///
     /// On resolve: validates the target is still a <see cref="Creature"/> on
     /// the Battlefield (CR 608.2b — illegal target → no-op). When valid,
-    /// registers a <see cref="PumpUntilEndOfTurnEffect"/>(+1, +0) and a
+    /// registers a <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(+1, +0) and a
     /// <see cref="GrantKeywordUntilEndOfTurnEffect"/>("Infect") on the
     /// target's <see cref="Creature.ActiveEffects"/> (CR 514.2 — both expire
     /// in cleanup). When ActiveEffects is null (shape-only tests without a
@@ -107,7 +107,7 @@ public static class TaintedStrikeFactory
 
         // CR 514.2 — both effects end during the cleanup step.
         target.ActiveEffects.Register(
-            new PumpUntilEndOfTurnEffect(target, PumpPower, PumpToughness));
+            PtEffects.PumpUntilEndOfTurn(target, PumpPower, PumpToughness));
         target.ActiveEffects.Register(
             new GrantKeywordUntilEndOfTurnEffect(target, GrantedKeyword));
     }

@@ -59,7 +59,7 @@ public static class Exalted
                     var lone = alone;
                     alone = null;
                     if (lone is null || lone.Zone != ZoneType.Battlefield || lone.ActiveEffects is null) return;
-                    lone.ActiveEffects.Register(new PumpUntilEndOfTurnEffect(lone, 1, 1));
+                    lone.ActiveEffects.Register(PtEffects.PumpUntilEndOfTurn(lone, 1, 1));
                 }),
             },
             activeZones: new[] { ZoneType.Battlefield }) { KeywordName = "Exalted" };

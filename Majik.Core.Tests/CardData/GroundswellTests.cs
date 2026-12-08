@@ -37,7 +37,7 @@ namespace Majik.Core.Tests.CardData;
 /// check, not a printed trigger — sampled via
 /// <see cref="TurnState.LandEnteredThisTurn(Player)"/>, the same gate
 /// Searing Blaze uses. The pump is a self-on-target
-/// <see cref="Majik.Core.Effects.PumpUntilEndOfTurnEffect"/> (Layer 7c
+/// <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/> (Layer 7c
 /// CR 613.1g) like Giant Growth.
 /// </summary>
 public class GroundswellTests

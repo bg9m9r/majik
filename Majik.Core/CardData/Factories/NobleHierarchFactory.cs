@@ -31,7 +31,7 @@ namespace Majik.Core.CardData.Factories;
 ///   battlefield. At trigger-resolution time the factory reads the live
 ///   attackers via the injected <c>attackingCreaturesSource</c> closure.
 ///   If exactly one attacker whose controller is Noble Hierarch's controller
-///   is found, a <see cref="PumpUntilEndOfTurnEffect"/> +1/+1 EOT is
+///   is found, a <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/> +1/+1 EOT is
 ///   registered on that attacker's <see cref="Creature.ActiveEffects"/>.
 ///   If there are two or more attackers the trigger no-ops (CR 702.90b —
 ///   "attacks alone" means no other attackers from the controller's side).

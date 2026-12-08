@@ -24,7 +24,7 @@ namespace Majik.Core.CardData.Factories;
 /// ## Implemented (v1)
 /// - 1/1 Creature — Sliver at {R}.
 /// - <b>Sliver first-strike anthem (CR 613.1f)</b>: "Sliver creatures you
-///   control have first strike." Wired via <see cref="LordStaticEffect"/>
+///   control have first strike." Wired via <see cref="Majik.Core.Effects.PtEffects.Lord"/>
 ///   with <c>matchingSubtype: Sliver</c>, <c>power: 0, toughness: 0</c>
 ///   (keyword-only anthem), <c>grantedKeywords: ["First strike"]</c>,
 ///   <c>includeSelf: true</c>, <c>opponentsOnly: false</c>,
@@ -41,9 +41,9 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="BladeSplicerFactory"/>'s keyword-granting lord static.
 ///
 /// ## Deferred (v1 gaps)
-/// - <b>LTB unregister</b>: the registered <see cref="LordStaticEffect"/>
+/// - <b>LTB unregister</b>: the registered <see cref="Majik.Core.Effects.PtEffects.Lord"/>
 ///   stays on the <see cref="ContinuousEffectsService"/> across zone
-///   changes; <see cref="LordStaticEffect.IsActive"/> short-circuits when
+///   changes; <see cref="Majik.Core.Effects.PtEffects.Lord"/> short-circuits when
 ///   Striking Sliver isn't on the battlefield so the first-strike grant
 ///   lifts correctly, but a future Prune pass could drop the entry. Same
 ///   shape as <see cref="BladeSplicerFactory"/> / <see cref="GoblinChieftainFactory"/>.
@@ -66,7 +66,7 @@ public static class StrikingSliverFactory
     /// <summary>
     /// Construct a fully-wired Striking Sliver. When
     /// <paramref name="continuousEffects"/> is supplied, a
-    /// <see cref="LordStaticEffect"/> granting first strike to Slivers the
+    /// <see cref="Majik.Core.Effects.PtEffects.Lord"/> granting first strike to Slivers the
     /// controller controls (Striking Sliver itself included) is registered
     /// against the layers service. May be null — no live grant.
     /// </summary>
@@ -93,7 +93,7 @@ public static class StrikingSliverFactory
         // ----------------------------------------------------------------
         if (continuousEffects != null)
         {
-            continuousEffects.Register(new LordStaticEffect(
+            continuousEffects.Register(PtEffects.Lord(
                 source: card,
                 matchingSubtype: CardSubtype.Sliver,
                 power: 0,

@@ -7,7 +7,7 @@ namespace Majik.Core.Effects;
 /// "[This creature] has [keyword] during your turn."
 ///
 /// The Layer 6 (ability-adding) sibling of
-/// <see cref="WhileControllersTurnPumpEffect"/> — the only differences are the
+/// <see cref="Majik.Core.Effects.PtEffects.DuringYourTurn"/> — the only differences are the
 /// layer (abilities vs P/T) and the payload (a keyword string vs a P/T delta).
 /// Like the pump sibling, this is modelled as a <i>permanent</i> effect whose
 /// "during your turn" condition lives in <see cref="AppliesTo(Creature)"/>, not

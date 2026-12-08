@@ -27,7 +27,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="BonesplitterFactory"/> (Equipment subtype + the
 ///   <see cref="EquipActivatedAbility"/> primitive, CR 702.6).
 /// - <b>"Equipped creature has vigilance"</b> — a Layer-6 ability-adding
-///   grant (CR 613.1f) via <see cref="AttachedBoostEffect"/> with
+///   grant (CR 613.1f) via <see cref="Majik.Core.Effects.PtEffects.AttachedBoost"/> with
 ///   <c>grantedKeywords: ["Vigilance"]</c> and no P/T change, identical in
 ///   shape to <see cref="SwiftfootBootsFactory"/>'s "has hexproof and
 ///   haste". Vigilance is read back from
@@ -53,9 +53,9 @@ namespace Majik.Core.CardData.Factories;
 /// - <b>Legendary Artifact — Equipment</b> at printed cost {1}. The legend
 ///   rule (CR 704.5j) is enforced by SBAs from the supertype on the shape.
 /// - <b>"Equipped creature has vigilance."</b> — Layer-6 keyword grant
-///   (CR 613.1f) via <see cref="AttachedBoostEffect"/>; gates on the
+///   (CR 613.1f) via <see cref="Majik.Core.Effects.PtEffects.AttachedBoost"/>; gates on the
 ///   Soulcleaver being on the battlefield AND attached to a battlefield
-///   permanent (<see cref="AttachedBoostEffect.IsActive"/>), so re-equipping
+///   permanent (<see cref="Majik.Core.Effects.PtEffects.AttachedBoost"/>), so re-equipping
 ///   transfers it and detach / LTB revokes it.
 /// - <b>Equip {2}</b> — activated ability via the
 ///   <see cref="EquipActivatedAbility"/> primitive (CR 702.6), with the
@@ -150,7 +150,7 @@ public static class TarriansSoulcleaverFactory
         if (continuousEffects != null)
         {
             continuousEffects.Register(
-                new AttachedBoostEffect(
+                PtEffects.AttachedBoost(
                     source: card,
                     power: 0,
                     toughness: 0,

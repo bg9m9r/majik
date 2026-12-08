@@ -47,7 +47,7 @@ namespace Majik.Core.CardData.Factories;
 /// On resolution:
 ///   1. CR 608.2b — re-check the target is still a Creature the caster
 ///      controls on the battlefield; otherwise no-op.
-///   2. Layer 7c — register a <see cref="PumpUntilEndOfTurnEffect"/>(+2,+0)
+///   2. Layer 7c — register a <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(+2,+0)
 ///      on the target's <see cref="Creature.ActiveEffects"/> (CR 613.1g /
 ///      CR 514.2 — expires in cleanup).
 ///   3. Layer 6 — register a <see cref="GrantKeywordUntilEndOfTurnEffect"/>
@@ -152,7 +152,7 @@ public static class FeloniousRageFactory
         if (target.ActiveEffects != null)
         {
             target.ActiveEffects.Register(
-                new PumpUntilEndOfTurnEffect(target, PumpPower, PumpToughness));
+                PtEffects.PumpUntilEndOfTurn(target, PumpPower, PumpToughness));
 
             // Layer 6 — grant Haste until end of turn (CR 702.10).
             target.ActiveEffects.Register(

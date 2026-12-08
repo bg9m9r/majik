@@ -6,6 +6,7 @@ using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Effects;
 using Majik.Core.Players;
+using Majik.Core.Tests.Helpers;
 using Majik.Core.Zones;
 using Xunit;
 
@@ -118,7 +119,7 @@ public class KothOfTheHammerFactoryTests
 
         koth.Abilities.OfType<LoyaltyAbility>().Single(a => a.LoyaltyChange == +1).Activate();
 
-        var pt = RegisteredEffects(effects).OfType<ManlandCycleBecomesPTEffect>().Single();
+        var pt = RegisteredEffects(effects).AnimatedBasePts().Single();
         pt.NewPower.Should().Be(KothOfTheHammerFactory.AnimatedPower);
         pt.NewToughness.Should().Be(KothOfTheHammerFactory.AnimatedToughness);
         pt.ExpiresAtEndOfTurn.Should().BeTrue("the animation lasts until end of turn (CR 514.2)");

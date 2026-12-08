@@ -22,7 +22,7 @@ namespace Majik.Core.Tests.CardData;
 ///   owner/controller).
 /// - NamedCardFactory dispatch.
 /// - Lord-style Haste grant to other controller-Goblins via
-///   <see cref="LordStaticEffect"/> (Goblin Chieftain shape, keyword-only).
+///   <see cref="Majik.Core.Effects.PtEffects.Lord"/> (Goblin Chieftain shape, keyword-only).
 /// - Attack trigger condition matches CreatureAttacksEvent for this card
 ///   only (CR 508.1f per-attacker self-match).
 /// - Attack-trigger pump body:

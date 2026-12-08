@@ -59,7 +59,7 @@ namespace Majik.Core.CardData.Factories;
 ///   trigger evaluates against the post-cycle zone (the cycling resolve
 ///   body moves Decree of Pain hand→graveyard before publishing the
 ///   event). Resolution registers a
-///   <see cref="PumpUntilEndOfTurnEffect"/>(c, -2, -2) per creature on
+///   <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(c, -2, -2) per creature on
 ///   every supplied player's battlefield against the engine's
 ///   per-creature <see cref="ContinuousEffectsService"/>
 ///   (<see cref="Card.ActiveEffects"/>). EOT cleanup runs through the
@@ -258,7 +258,7 @@ public static class DecreeOfPainFactory
     ///
     /// CR 702.32d — "When you cycle this card, all creatures get -2/-2
     /// until end of turn." Registers a
-    /// <see cref="PumpUntilEndOfTurnEffect"/>(c, -2, -2) per creature on
+    /// <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(c, -2, -2) per creature on
     /// every supplied player's battlefield against the engine's
     /// per-creature continuous-effects service (<see cref="Card.ActiveEffects"/>).
     /// Layer 7c modify with EOT expiry (CR 613.4 / CR 514.2 — cleanup
@@ -288,7 +288,7 @@ public static class DecreeOfPainFactory
                             if (c.ActiveEffects != null)
                             {
                                 c.ActiveEffects.Register(
-                                    new PumpUntilEndOfTurnEffect(
+                                    PtEffects.PumpUntilEndOfTurn(
                                         c, CyclePumpAmount, CyclePumpAmount));
                             }
                         }

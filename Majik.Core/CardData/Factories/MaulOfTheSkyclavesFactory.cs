@@ -36,7 +36,7 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// ## Implementation
 ///
-/// - <b>Static "equipped creature gets +2/+2"</b> — <see cref="AttachedBoostEffect"/>
+/// - <b>Static "equipped creature gets +2/+2"</b> — <see cref="Majik.Core.Effects.PtEffects.AttachedBoost"/>
 ///   at Layer 7c (CR 613 Layer 7c). The effect reads
 ///   <see cref="Permanent.AttachedTo"/> dynamically, so re-equipping transfers
 ///   the boost without re-registration. Mirrors
@@ -130,7 +130,7 @@ public static class MaulOfTheSkyclavesFactory
         {
             // CR 613 Layer 7c — P/T modification.
             continuousEffects.Register(
-                new AttachedBoostEffect(card, power: 2, toughness: 2));
+                PtEffects.AttachedBoost(card, power: 2, toughness: 2));
 
             // CR 702.9 — grant Flying (CR 613.1f, Layer 6 ability-adding).
             continuousEffects.Register(new GrantAbilityEffect(

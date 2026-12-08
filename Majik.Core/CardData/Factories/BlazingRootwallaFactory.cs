@@ -39,7 +39,7 @@ namespace Majik.Core.CardData.Factories;
 /// - <b>{R}: This creature gets +2/+0 until end of turn (CR 602 / CR 613.1f
 ///   Layer 7c)</b> — a self-pump <see cref="ActivatedAbility"/> with a single
 ///   <see cref="ManaCostCost"/> of {R} and no target declarations. On
-///   resolution it registers a <see cref="PumpUntilEndOfTurnEffect"/>(+2, 0)
+///   resolution it registers a <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(+2, 0)
 ///   on the card's <see cref="Creature.ActiveEffects"/>. When
 ///   <c>ActiveEffects</c> is null (shape-only path) the pump silently no-ops —
 ///   same posture as <see cref="WallOfFireFactory"/>'s {R}: +1/+0. Instant
@@ -77,7 +77,7 @@ public static class BlazingRootwallaFactory
         var pumpEffect = new Effect(
             $"{CardName}: +{PowerBoost}/+{ToughnessBoost} until end of turn ({{R}})",
             () => card.ActiveEffects?.Register(
-                new PumpUntilEndOfTurnEffect(card, PowerBoost, ToughnessBoost)));
+                PtEffects.PumpUntilEndOfTurn(card, PowerBoost, ToughnessBoost)));
 
         card.AddAbility(new ActivatedAbility(
             source: card,

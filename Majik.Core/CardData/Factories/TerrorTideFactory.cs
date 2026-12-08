@@ -30,7 +30,7 @@ namespace Majik.Core.CardData.Factories;
 /// cards). The classification is the shared
 /// <see cref="WrennAndSevenFactory.IsPermanentCard(ICard)"/> predicate.
 ///
-/// Resolve registers a <see cref="PumpUntilEndOfTurnEffect"/>(c, -X, -X)
+/// Resolve registers a <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(c, -X, -X)
 /// per <see cref="Creature"/> on every supplied player's battlefield
 /// (CR 109.5 — symmetric sweep) against the engine's per-creature
 /// continuous-effects service (<see cref="Card.ActiveEffects"/>). Layer 7c
@@ -78,7 +78,7 @@ public static class TerrorTideFactory
     /// <summary>
     /// Build Terror Tide's resolve effect — compute X from the caster's
     /// graveyard (CR 608.2 — locked at resolution), then register a
-    /// <see cref="PumpUntilEndOfTurnEffect"/>(c, -X, -X) per creature on
+    /// <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(c, -X, -X) per creature on
     /// every supplied player's battlefield (CR 109.5 — symmetric sweep).
     /// EOT cleanup is handled by the shared layer-system expiry (CR 514.2).
     /// </summary>
@@ -115,7 +115,7 @@ public static class TerrorTideFactory
                             if (c.ActiveEffects != null)
                             {
                                 c.ActiveEffects.Register(
-                                    new PumpUntilEndOfTurnEffect(c, -x, -x));
+                                    PtEffects.PumpUntilEndOfTurn(c, -x, -x));
                             }
                         }
                     }

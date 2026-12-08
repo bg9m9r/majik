@@ -88,9 +88,8 @@ public sealed class Cr613TimestampInAGameTests
         drowner.IsTapped.Should().BeTrue("the Trickster's trigger resolved on the Drowner");
         BoardMoves.KeywordsOf(after!).Should().NotContain("Vigilance", "the Trickster's effect applies");
         (after!.Power, after.Toughness).Should().Be((3, 2), "the Lord keeps its ability, so the 7c bonus stays");
-        // The grant is in layer 7c today; once in layer 6 it is ordered by the stamp of the Lord itself (CR 613.7a).
-        ExpectedFailure.Because(LayerIssues.LordKeywordsInLayer7c, () =>
-            BoardMoves.KeywordsOf(after!).Should().BeEmpty("the removal has the later timestamp (CR 613.7)"));
+        // #4645 — the grant is in layer 6, ordered by the stamp of the Lord itself (CR 613.7a).
+        BoardMoves.KeywordsOf(after!).Should().BeEmpty("the removal has the later timestamp (CR 613.7)");
     }
 
     /// <summary>CR 613.7a, second half: a static ability an effect created has the

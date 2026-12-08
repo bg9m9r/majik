@@ -25,7 +25,7 @@ namespace Majik.Core.CardData.Factories;
 /// sticks around. Structurally it fuses three established shapes:
 ///
 /// - the JSON-driven Aura identity + static
-///   <see cref="AttachedBoostEffect"/> boost/keyword-grant posture of
+///   <see cref="Majik.Core.Effects.PtEffects.AttachedBoost"/> boost/keyword-grant posture of
 ///   <see cref="RancorFactory"/> / <see cref="DaybreakCoronetFactory"/>;
 /// - the parameterised Ward {N} grant via <see cref="GrantAbilityEffect"/>
 ///   + <see cref="KeywordAbility"/>("Ward", arg) of
@@ -54,7 +54,7 @@ namespace Majik.Core.CardData.Factories;
 ///   under its owner's control (CR 110.2). Two
 ///   <see cref="TriggeredAbility"/> instances are attached.
 /// - <b>Static "+1/+0 and has lifelink"</b> — a single
-///   <see cref="AttachedBoostEffect"/> carrying the Layer 7c +1/+0 pump and
+///   <see cref="Majik.Core.Effects.PtEffects.AttachedBoost"/> carrying the Layer 7c +1/+0 pump and
 ///   the Layer 6 Lifelink grant (CR 613). Reads
 ///   <see cref="Permanent.AttachedTo"/> dynamically and gates on the aura
 ///   being on the battlefield AND attached (its <c>IsActive</c> check).
@@ -165,7 +165,7 @@ public static class ShelteredByGhostsFactory
         {
             // CR 613 — single AttachedBoostEffect carries the Layer 7c +1/+0
             // pump and the Layer 6 Lifelink grant.
-            continuousEffects.Register(new AttachedBoostEffect(
+            continuousEffects.Register(PtEffects.AttachedBoost(
                 source: card,
                 power: PowerBoost,
                 toughness: ToughnessBoost,

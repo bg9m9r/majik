@@ -39,7 +39,7 @@ namespace Majik.Core.CardData.Factories;
 /// - <b>"Target attacking creature gets +1/+0 and gains first strike until end of
 ///   turn." (CR 613.7c Layer 7c + CR 613.1c Layer 6 / CR 514.2)</b> — on
 ///   resolution the chosen attacking creature gets a
-///   <see cref="PumpUntilEndOfTurnEffect"/> (+1/+0) and a
+///   <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/> (+1/+0) and a
 ///   <see cref="GrantKeywordUntilEndOfTurnEffect"/> ("First Strike"), both
 ///   registered on the game-wide <see cref="ContinuousEffectsService"/> and both
 ///   self-expiring in the cleanup step (CR 514.2). Same pump + keyword-grant
@@ -196,7 +196,7 @@ public static class MostValuableSlayerFactory
         target.ActiveEffects ??= effects;
 
         // CR 613.7c (Layer 7c) — +1/+0 until end of turn.
-        effects.Register(new PumpUntilEndOfTurnEffect(target, PowerBonus, ToughnessBonus));
+        effects.Register(PtEffects.PumpUntilEndOfTurn(target, PowerBonus, ToughnessBonus));
 
         // CR 613.1c (Layer 6) / CR 702.7 — gains First Strike until end of turn.
         effects.Register(new GrantKeywordUntilEndOfTurnEffect(target, GrantedFirstStrike));

@@ -1,0 +1,241 @@
+using Majik.Core.Cards;
+using Majik.Core.Cards.Types;
+using Majik.Core.Layers;
+using Majik.Core.Players;
+using Majik.Core.Targeting;
+using Majik.Core.ValueObjects;
+using Majik.Core.Zones;
+
+namespace Majik.Core.Effects;
+
+/// <summary>
+/// A continuous effect that is data (structural step 6.6, #4588): a
+/// <see cref="ContinuousEffectDef"/> and the object it is bound to. The layer
+/// engine takes the definition as it is; the legacy service, which still
+/// answers the game's reads, applies the same definition from the live game
+/// (<see cref="DefinedEffects"/>, <see cref="LiveDefinition"/>) until step 6.10 (#4592).
+/// </summary>
+internal interface IDefinedEffect
+{
+    ContinuousEffectDef Def { get; }
+
+    /// <summary>The definition's source: the permanent with the static ability,
+    /// or the object a spell or ability's effect applies to. Null for an effect
+    /// of a player ("you get an emblem").</summary>
+    Permanent? Anchor { get; }
+
+    /// <summary>"You" in the definition.</summary>
+    Player? You { get; }
+}
+
+/// <summary>What a definition is read with in the live game.</summary>
+internal readonly record struct LiveScope(Permanent? Source, Player? You, ContinuousEffectsService? Effects)
+{
+    /// <summary>The players whose zones a count looks in.</summary>
+    public IEnumerable<Player> Players =>
+        Effects?.PlayersProvider?.Invoke()
+        ?? You?.Game?.Players
+        ?? (IEnumerable<Player>)(You is null ? [] : [You]);
+}
+
+/// <summary>The characteristics of a live object, as a layer after the one that
+/// sets them sees them.</summary>
+internal static class LiveRead
+{
+    public static bool HasType(Card card, CardType type) =>
+        type == CardType.Creature && card is Permanent { Zone: ZoneType.Battlefield } permanent
+            ? ContinuousEffect.IsCreatureForLaterLayer(permanent)
+            : CurrentTypes.HasType(card, type);
+
+    public static bool HasSupertype(Card card, CardSupertype supertype) =>
+        card is Permanent { ActiveEffects: { } effects } permanent
+            ? effects.EffectiveSupertypes(permanent).Contains(supertype)
+            : card.Supertypes.Contains(supertype);
+
+    public static IReadOnlyCollection<ManaColor> Colors(Card card) =>
+        card is Permanent { ActiveEffects: { } effects } permanent
+            ? effects.EffectiveColors(permanent)
+            : CardColors.GetColors(card);
+}
+
+/// <summary>The legacy service's application of a definition.</summary>
+internal static class DefinedEffects
+{
+    public static bool Picks(IDefinedEffect effect, ContinuousEffectsService effects, Permanent permanent) =>
+        LiveDefinition.Picks(effect.Def.Affects, new LiveScope(effect.Anchor, effect.You, effects), permanent);
+
+    /// <summary>Whether the definition gives abilities (layer 6) and has parts
+    /// the carrier applies in a later layer.</summary>
+    public static bool SpansLayer6(ContinuousEffectDef def, Layer layer) =>
+        layer != Layer.Abilities && def.Parts.Any(static p => p is LayerPart.Abilities);
+
+    /// <summary>The parts of <paramref name="layer"/>, or all of them: an ability
+    /// part is in layer 6 and every other part in the carrier's own layer.</summary>
+    public static void Apply(
+        IDefinedEffect effect, ContinuousEffectsService effects, PermanentCharacteristics row, Layer? layer = null)
+    {
+        var scope = new LiveScope(effect.Anchor, effect.You, effects);
+        var own = ((ContinuousEffect)effect).Layer;
+        foreach (var part in effect.Def.Parts)
+        {
+            if (layer is { } now && now != (part is LayerPart.Abilities ? Layer.Abilities : own)) continue;
+            if (part is LayerPart.Abilities abilities)
+            {
+                LiveDefinition.Apply(abilities.Change, row);
+                continue;
+            }
+            if (row is not CreatureCharacteristics chars) continue;
+            switch (part)
+            {
+                case LayerPart.PtSet set:
+                    if (set.Formula.Power is { } power) chars.Power = LiveDefinition.Evaluate(power, scope);
+                    if (set.Formula.Toughness is { } toughness) chars.Toughness = LiveDefinition.Evaluate(toughness, scope);
+                    break;
+                case LayerPart.PtModify modify:
+                    if (modify.Delta.Power is { } up) chars.Power += LiveDefinition.Evaluate(up, scope);
+                    if (modify.Delta.Toughness is { } down) chars.Toughness += LiveDefinition.Evaluate(down, scope);
+                    break;
+                case LayerPart.PtSwitch:
+                    (chars.Power, chars.Toughness) = (chars.Toughness, chars.Power);
+                    break;
+                default:
+                    throw new NotSupportedException($"The legacy service does not apply {part.GetType().Name}.");
+            }
+        }
+    }
+}
+
+/// <summary>
+/// CR 611.2 — an effect a resolving spell or ability (or an emblem) created,
+/// as data. Its set is locked to <see cref="Anchor"/> when it has one
+/// (CR 611.2c, 400.7).
+/// </summary>
+public sealed class DefinedEffect : ContinuousEffect, IDefinedEffect
+{
+    private readonly ContinuousEffectDef _def;
+    private readonly Layer _layer;
+    private readonly Permanent? _anchor;
+    private readonly Player? _you;
+    private readonly bool _fromItself;
+    private readonly bool _whileOnBattlefield;
+    private ContinuousEffectsService? _service;
+
+    internal DefinedEffect(
+        ContinuousEffectDef def,
+        Layer layer,
+        Permanent? anchor,
+        Player? you = null,
+        bool fromItself = false,
+        bool whileOnBattlefield = false,
+        ObjectTracking tracking = ObjectTracking.ThisObject)
+    {
+        _def = def;
+        _layer = layer;
+        _anchor = anchor;
+        _you = you;
+        _fromItself = fromItself;
+        _whileOnBattlefield = whileOnBattlefield;
+        if (anchor is not null) Tracks(anchor, tracking);
+    }
+
+    /// <summary>What the effect does.</summary>
+    public ContinuousEffectDef Def => _def;
+
+    /// <summary>The object it applies to; null for an effect with a set of its own.</summary>
+    public Permanent? Anchor => _anchor;
+
+    Player? IDefinedEffect.You => _you ?? _anchor?.Controller ?? _anchor?.Owner;
+
+    public override Layer Layer => _layer;
+    public override Permanent? Source => _fromItself ? _anchor : null;
+    internal override Permanent? SimAnchorPermanent => _anchor;
+    public override bool ExpiresAtEndOfTurn =>
+        _def.Duration == DurationDef.UntilEndOfTurn && NextTurnDuration is null;
+
+    public override bool IsActive() => !_whileOnBattlefield || _anchor!.Zone == ZoneType.Battlefield;
+
+    public override bool AppliesTo(Creature creature) => AppliesTo((Permanent)creature);
+
+    public override bool AppliesTo(Permanent permanent) =>
+        _anchor is not null
+            ? ReferenceEquals(permanent, _anchor)
+            : DefinedEffects.Picks(this, _service!, permanent);
+
+    public override void Apply(CreatureCharacteristics chars) => DefinedEffects.Apply(this, _service!, chars);
+
+    internal override bool GrantsAbilitiesBeforeItsLayer => DefinedEffects.SpansLayer6(_def, _layer);
+
+    internal override void ApplyIn(Layer layer, PermanentCharacteristics chars) =>
+        DefinedEffects.Apply(this, _service!, chars, layer);
+
+    internal override void OnRegistered(ContinuousEffectsService service) => _service = service;
+
+    /// <summary>The same effect in a simulated copy of the game: the definition
+    /// is data and shared; the objects it is bound to are the copy's.</summary>
+    internal DefinedEffect ForCopy(Permanent? anchor, Player? you) =>
+        new(_def, _layer, anchor, you, _fromItself, _whileOnBattlefield);
+
+    /// <summary>A player named by the effect itself (an emblem's "you").</summary>
+    internal Player? NamedPlayer => _you;
+
+    internal override ContinuousEffect? CloneForSim(
+        Permanent clonedSource, Func<IReadOnlyList<Player>>? clonedPlayers) => ForCopy(clonedSource, _you);
+}
+
+/// <summary>CR 611.3 — the effect of a static ability of a permanent, as data.</summary>
+public sealed class DefinedStaticEffect : StaticAbilityEffect, IDefinedEffect
+{
+    private readonly ContinuousEffectDef _def;
+    private readonly Layer _layer;
+    private readonly Permanent _bearer;
+    private readonly bool _namesSource;
+    private ContinuousEffectsService? _service;
+
+    internal DefinedStaticEffect(ContinuousEffectDef def, Layer layer, Permanent bearer, bool namesSource = true)
+    {
+        _def = def;
+        _layer = layer;
+        _bearer = bearer ?? throw new ArgumentNullException(nameof(bearer));
+        _namesSource = namesSource;
+    }
+
+    /// <summary>What the effect does.</summary>
+    public ContinuousEffectDef Def => _def;
+
+    /// <summary>The permanent with the ability.</summary>
+    public Permanent Anchor => _bearer;
+
+    Permanent? IDefinedEffect.Anchor => _bearer;
+    Player? IDefinedEffect.You => _bearer.Controller ?? _bearer.Owner;
+
+    public override Layer Layer => _layer;
+
+    /// <summary>Null for an attached boost, which the legacy service never
+    /// suppressed with its Equipment's or Aura's abilities.</summary>
+    public override Permanent? Source => _namesSource ? _bearer : null;
+
+    protected internal override Permanent? StaticSource => _bearer;
+
+    internal override Permanent? SimAnchorPermanent => _bearer;
+
+    public override bool IsActive() =>
+        _bearer.Zone == ZoneType.Battlefield
+        && (_def.Affects is not AttachedToSelector || _bearer.AttachedTo is { Zone: ZoneType.Battlefield });
+
+    public override bool AppliesTo(Creature creature) => AppliesTo((Permanent)creature);
+
+    public override bool AppliesTo(Permanent permanent) => DefinedEffects.Picks(this, _service!, permanent);
+
+    public override void Apply(CreatureCharacteristics chars) => DefinedEffects.Apply(this, _service!, chars);
+
+    internal override bool GrantsAbilitiesBeforeItsLayer => DefinedEffects.SpansLayer6(_def, _layer);
+
+    internal override void ApplyIn(Layer layer, PermanentCharacteristics chars) =>
+        DefinedEffects.Apply(this, _service!, chars, layer);
+
+    internal override void OnRegistered(ContinuousEffectsService service) => _service = service;
+
+    internal override ContinuousEffect? CloneForSim(
+        Permanent clonedSource, Func<IReadOnlyList<Player>>? clonedPlayers) =>
+        new DefinedStaticEffect(_def, _layer, clonedSource, _namesSource);
+}

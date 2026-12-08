@@ -31,7 +31,7 @@ namespace Majik.Core.CardData.Factories;
 /// Mode 0 — "Creatures you control get +2/+0 until end of turn":
 ///   Snapshots the caster's battlefield creatures at resolution (CR 608.2 —
 ///   effects resolve against current game state) and registers a
-///   <see cref="PumpUntilEndOfTurnEffect"/>(+2, 0) on each (CR 613.1c Layer
+///   <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(+2, 0) on each (CR 613.1c Layer
 ///   7c, EOT cleanup CR 514.2). Same posture as the +X/+0 team-pump half of
 ///   <see cref="ViolentOutburstFactory.ApplyPumpAndHaste"/> — minus the haste
 ///   grant Goblin Surprise doesn't print. Creatures without a live
@@ -188,7 +188,7 @@ public static class GoblinSurpriseFactory
                     if (creature.ActiveEffects == null) continue;
 
                     creature.ActiveEffects.Register(
-                        new PumpUntilEndOfTurnEffect(creature, PumpPower, PumpToughness));
+                        PtEffects.PumpUntilEndOfTurn(creature, PumpPower, PumpToughness));
                 }
             });
 

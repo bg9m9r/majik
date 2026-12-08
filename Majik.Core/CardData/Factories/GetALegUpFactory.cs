@@ -20,7 +20,7 @@ namespace Majik.Core.CardData.Factories;
 /// Get a Leg Up composes two shapes the engine already supports onto a single
 /// "target creature" request (CR 601 — one 1..1 target):
 /// - The <b>count-scaled pump</b> mirrors <see cref="DistortionStrikeFactory"/>'s
-///   single-target <see cref="PumpUntilEndOfTurnEffect"/>, except the magnitude
+///   single-target <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>, except the magnitude
 ///   is "+1/+1 for each creature you control" — a count snapshotted once at
 ///   resolution (CR 608.2 — the spell's effect is locked in when it resolves;
 ///   creatures entering or leaving afterward do not change the bonus). N =
@@ -122,7 +122,7 @@ public static class GetALegUpFactory
 
         // CR 613.1g layer 7c — +N/+N; CR 514.2 — until end of turn.
         creature.ActiveEffects.Register(
-            new PumpUntilEndOfTurnEffect(creature, creatureCount, creatureCount));
+            PtEffects.PumpUntilEndOfTurn(creature, creatureCount, creatureCount));
 
         // CR 702.17 / CR 613.1d layer 6 — grant reach until end of turn
         // (CR 514.2 cleanup expiry).

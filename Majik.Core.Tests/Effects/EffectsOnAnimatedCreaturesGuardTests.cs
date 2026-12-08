@@ -67,11 +67,11 @@ public sealed class EffectsOnAnimatedCreaturesGuardTests(ITestOutputHelper outpu
     {
         var w = Build(source);
         w.Animated.GetEffectivePower().Should().Be(1);
-        w.Svc.Register(new PumpUntilEndOfTurnEffect(w.Animated, 2, 2));
+        w.Svc.Register(PtEffects.PumpUntilEndOfTurn(w.Animated, 2, 2));
         w.Svc.Register(new GrantKeywordUntilEndOfTurnEffect(w.Animated, "Flying"));
         w.Animated.GetEffectivePower().Should().Be(3, "a layer-7c pump applies to the animated land (CR 613.4c)");
         CombatAbilities.HasFlying(w.Animated).Should().BeTrue("a layer-6 keyword grant applies to it (CR 613.1f)");
-        w.Svc.Register(new SwitchPTEffect(w.Animated));
+        w.Svc.Register(PtEffects.SwitchPt(w.Animated));
         w.Animated.GetEffectiveToughness().Should().Be(3);
     }
 
@@ -82,13 +82,13 @@ public sealed class EffectsOnAnimatedCreaturesGuardTests(ITestOutputHelper outpu
         var w = Build(source);
         var lord = _game.Place(w.Alice, new Enchantment("Glorious Anthem", "1WW"));
         var plain = _game.Place(w.Alice, new Land("Forest"));
-        w.Svc.Register(new LordStaticEffect(lord, matchingSubtype: (CardSubtype?)null, matchingKeyword: null, power: 1, toughness: 1));
+        w.Svc.Register(PtEffects.Lord(lord, matchingSubtype: (CardSubtype?)null, matchingKeyword: null, power: 1, toughness: 1));
         w.Animated.GetEffectivePower().Should().Be(2, "\"creatures you control get +1/+1\": an animated land is a creature (CR 613.8)");
         w.Svc.Compute(plain).Should().NotBeOfType<CreatureCharacteristics>("a land that is not animated is not a creature");
 
         var sword = _game.Place(w.Alice, new Artifact("Bonesplitter", "1"));
         sword.AttachTo(w.Animated);
-        w.Svc.Register(new AttachedBoostEffect(sword, 2, 0));
+        w.Svc.Register(PtEffects.AttachedBoost(sword, 2, 0));
         w.Animated.GetEffectivePower().Should().Be(4, "an equipment's boost applies to the animated land it is attached to (CR 301.5c)");
     }
 
@@ -249,9 +249,7 @@ public sealed class EffectsOnAnimatedCreaturesGuardTests(ITestOutputHelper outpu
         ["ValleyFloodcallerFactory.cs"] = 1,
         ["VesperlarkFactory.cs"] = 1,
         ["WarScreecherFactory.cs"] = 2,
-        ["WhileAttackingPumpEffect.cs"] = 1,
         ["WhileControllersTurnKeywordStaticEffect.cs"] = 1,
-        ["WhileControllersTurnPumpEffect.cs"] = 1,
         ["WickTheWhorledMindFactory.cs"] = 1,
         ["WildwoodMentorFactory.cs"] = 1,
     };

@@ -10,7 +10,7 @@ namespace Majik.Core.Effects;
 /// from one designated target (typically the source's <see cref="Permanent.AttachedTo"/>,
 /// e.g. Colossus Hammer's "equipped creature ... loses flying").
 ///
-/// Like <see cref="AttachedBoostEffect"/>, the target is read dynamically
+/// Like <see cref="Majik.Core.Effects.PtEffects.AttachedBoost"/>, the target is read dynamically
 /// from the source's current attachment, so re-equipping transfers the
 /// keyword-loss to the new bearer without re-registering the effect.
 ///

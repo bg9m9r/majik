@@ -29,7 +29,7 @@ namespace Majik.Core.CardData.Factories;
 /// CR 605.1), and a {2}{W}{B} animate-until-EOT <see cref="ActivatedAbility"/>
 /// whose resolution registers a <see cref="ManlandCycleAnimateEffect"/>
 /// (Layer 4 — add Creature + Nightmare subtype) and a
-/// <see cref="ManlandCycleBecomesPTEffect"/> (Layer 7b — set base P/T 1/4),
+/// <see cref="Majik.Core.Effects.PtEffects.AnimatedBasePt"/> (Layer 7b — set base P/T 1/4),
 /// both flagged <see cref="ContinuousEffect.ExpiresAtEndOfTurn"/> so
 /// <see cref="ContinuousEffectsService.ExpireEndOfTurn"/> (CR 514.2 cleanup
 /// step) lifts the animation.
@@ -142,7 +142,7 @@ public static class RestlessFortressFactory
                     extraTypes: null));
 
                 // Layer 7b — set base P/T 1/4.
-                effectsInPlay.Register(new ManlandCycleBecomesPTEffect(
+                effectsInPlay.Register(PtEffects.AnimatedBasePt(
                     land, AnimatedPower, AnimatedToughness));
             });
 

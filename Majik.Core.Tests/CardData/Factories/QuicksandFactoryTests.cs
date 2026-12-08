@@ -27,7 +27,7 @@ namespace Majik.Core.Tests.CardData.Factories;
 ///   instant speed, single 1..1 target request.
 /// - Candidate gatherer yields only attacking creatures WITHOUT flying
 ///   (CR 506.2; flyers excluded per the oracle's "without flying").
-/// - Resolution registers a -1/-2 <see cref="PumpUntilEndOfTurnEffect"/> on the
+/// - Resolution registers a -1/-2 <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/> on the
 ///   chosen creature, expiring at end of turn (CR 514.2).
 /// - Illegal-target / no-target / off-battlefield paths are no-ops (CR 608.2b).
 /// </summary>

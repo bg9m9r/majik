@@ -104,7 +104,7 @@ public static class HeartlessSummoningFactory
 
 /// <summary>
 /// CR 613.7c — generic "creatures you control get +P/+T" anthem. Differs
-/// from <see cref="LordStaticEffect"/> in that there is no subtype filter:
+/// from <see cref="Majik.Core.Effects.PtEffects.Lord"/> in that there is no subtype filter:
 /// every creature the source's controller controls (excluding the source
 /// itself if it happens to be a creature) is affected. Used by Heartless
 /// Summoning (-1/-1) and conceptually fits Glorious Anthem / Honor of the

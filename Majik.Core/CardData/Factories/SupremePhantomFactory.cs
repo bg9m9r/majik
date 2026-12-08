@@ -17,7 +17,7 @@ namespace Majik.Core.CardData.Factories;
 /// - 1/3 Creature — Spirit, mana cost {1}{U}, owner / controller wired.
 /// - <b>Flying</b> keyword marker (CR 702.9) via <see cref="KeywordAbility"/>.
 /// - <b>Static lord effect</b> "Other Spirit creatures you control get
-///   +1/+1" wired via <see cref="LordStaticEffect"/> with
+///   +1/+1" wired via <see cref="Majik.Core.Effects.PtEffects.Lord"/> with
 ///   <c>matchingSubtype: Spirit</c>, <c>power: 1, toughness: 1</c>,
 ///   <c>includeSelf: false</c>, <c>allPlayers: false</c>,
 ///   <c>opponentsOnly: false</c> — i.e. only Spirits the source's
@@ -32,7 +32,7 @@ namespace Majik.Core.CardData.Factories;
 /// shared anthem layer is the deck's clock.
 ///
 /// ## Deferred (v1 gaps)
-/// - LTB unregister — the registered <see cref="LordStaticEffect"/> stays
+/// - LTB unregister — the registered <see cref="Majik.Core.Effects.PtEffects.Lord"/> stays
 ///   on the <see cref="ContinuousEffectsService"/> across zone changes;
 ///   <see cref="ContinuousEffect.IsActive"/> short-circuits when Supreme
 ///   Phantom isn't on the battlefield so the bonus lifts correctly (same
@@ -58,7 +58,7 @@ public static class SupremePhantomFactory
     /// <summary>
     /// Construct a fully-wired Supreme Phantom. When
     /// <paramref name="continuousEffects"/> is supplied, a
-    /// <see cref="LordStaticEffect"/> granting +1/+1 to all OTHER Spirits
+    /// <see cref="Majik.Core.Effects.PtEffects.Lord"/> granting +1/+1 to all OTHER Spirits
     /// controlled by <paramref name="owner"/> is registered against the
     /// layers service.
     /// </summary>
@@ -86,7 +86,7 @@ public static class SupremePhantomFactory
             // and opponentsOnly default false so only the controller's
             // own Spirits get the buff (the oracle's "you control"
             // qualifier).
-            continuousEffects.Register(new LordStaticEffect(
+            continuousEffects.Register(PtEffects.Lord(
                 source: card,
                 matchingSubtype: CardSubtype.Spirit,
                 power: 1,

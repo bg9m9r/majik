@@ -37,7 +37,7 @@ namespace Majik.Core.CardData.Factories;
 ///        colour; token-colour overrides win when present, per CR 111.4).
 ///     5. The entering card's controller equals the Denizen's controller
 ///        ("under your control" — CR 109.5).
-///   On resolution: register a one-turn <see cref="PumpUntilEndOfTurnEffect"/>
+///   On resolution: register a one-turn <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>
 ///   (+1/+0, CR 613.1f Layer 7c) against the supplied
 ///   <see cref="ContinuousEffectsService"/>. When the service is null
 ///   (shape-only path), the trigger fires its effect closure as a no-op —
@@ -194,7 +194,7 @@ public static class FoundryStreetDenizenFactory
                 // no-ops, matching Kappa Cannoneer's posture for its EOT
                 // "can't be blocked" rider.
                 if (card.Zone != ZoneType.Battlefield) return;
-                ResolvingGame.Effects(rc, effects)?.Register(new PumpUntilEndOfTurnEffect(
+                ResolvingGame.Effects(rc, effects)?.Register(PtEffects.PumpUntilEndOfTurn(
                     card, PumpPower, PumpToughness));
             });
 

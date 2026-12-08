@@ -22,7 +22,7 @@ namespace Majik.Core.Effects;
 /// ## Implementation
 /// The static half of Dress Down is exactly Humility's
 /// <see cref="LoseAllAbilitiesEffect"/> plus a per-creature Layer 7b
-/// <see cref="BecomesPTEffect"/>. While Dress Down is on the battlefield,
+/// <see cref="Majik.Core.Effects.PtEffects.BecomesPt"/>. While Dress Down is on the battlefield,
 /// every creature in the battlefield's candidate pool loses its abilities
 /// AND has its base P/T overwritten to 1/1. When Dress Down leaves the
 /// battlefield (sacrifice on end step, removal in response, etc.) all
@@ -51,7 +51,7 @@ public sealed class DressDownStaticEffect
     private readonly Func<IEnumerable<Creature>> _creaturePoolSource;
     private readonly Action<CardMovedEvent> _handler;
     private LoseAllAbilitiesEffect? _loseAbilities;
-    private readonly List<BecomesPTEffect> _ptEffects = new();
+    private readonly List<DefinedEffect> _ptEffects = new();
     private bool _attached;
 
     /// <summary>
@@ -135,7 +135,7 @@ public sealed class DressDownStaticEffect
             // instance per creature in the pool.
             foreach (var creature in pool)
             {
-                var pt = new BecomesPTEffect(creature, 1, 1);
+                var pt = PtEffects.BecomesPt(creature, 1, 1);
                 _effects.Register(pt);
                 _ptEffects.Add(pt);
             }

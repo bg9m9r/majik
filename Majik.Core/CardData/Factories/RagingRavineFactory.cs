@@ -27,7 +27,7 @@ namespace Majik.Core.CardData.Factories;
 /// colour, CR 605.1), and a {cost}: animate-until-EOT
 /// <see cref="ActivatedAbility"/> whose resolution registers a
 /// <see cref="ManlandCycleAnimateEffect"/> (Layer 4 — add Creature +
-/// Elemental subtype) and a <see cref="ManlandCycleBecomesPTEffect"/>
+/// Elemental subtype) and a <see cref="Majik.Core.Effects.PtEffects.AnimatedBasePt"/>
 /// (Layer 7b — set base P/T 3/3), both flagged
 /// <see cref="ContinuousEffect.ExpiresAtEndOfTurn"/> so
 /// <see cref="ContinuousEffectsService.ExpireEndOfTurn"/> (CR 514.2 cleanup
@@ -145,7 +145,7 @@ public static class RagingRavineFactory
                     land, keywords: Array.Empty<string>()));
 
                 // Layer 7b — set base P/T 3/3.
-                effectsInPlay.Register(new ManlandCycleBecomesPTEffect(land, 3, 3));
+                effectsInPlay.Register(PtEffects.AnimatedBasePt(land, 3, 3));
 
                 // CR 508.1f — granted attack trigger: "Whenever this
                 // creature attacks, put a +1/+1 counter on it." Same shape

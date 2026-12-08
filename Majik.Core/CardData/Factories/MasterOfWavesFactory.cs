@@ -38,7 +38,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="Majik.Core.Rules.Protection.IsProtectedFrom"/>. This factory
 ///   adds nothing.
 /// - <b>"Elemental creatures you control get +1/+1" (CR 613.7c)</b> — a
-///   <see cref="LordStaticEffect"/> gated on
+///   <see cref="Majik.Core.Effects.PtEffects.Lord"/> gated on
 ///   <see cref="CardSubtype.Elemental"/> with <c>power: 1, toughness: 1</c>.
 ///   Unlike Lord of Atlantis (symmetric "Other Merfolk"), this anthem is
 ///   scoped to the controller ("you control"), so <c>allPlayers: false,
@@ -149,7 +149,7 @@ public static class MasterOfWavesFactory
         // its own minted Elemental tokens DO qualify).
         if (continuousEffects != null)
         {
-            continuousEffects.Register(new LordStaticEffect(
+            continuousEffects.Register(PtEffects.Lord(
                 source: card,
                 matchingSubtype: CardSubtype.Elemental,
                 power: 1,

@@ -2,8 +2,10 @@ using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Effects;
 using Majik.Core.Game;
+using Majik.Core.Layers;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -26,7 +28,7 @@ namespace Majik.Core.CardData.Factories;
 ///   - <b>Dynamic +N/+N where N = controller's live count of permanents
 ///     that are an artifact and/or an enchantment</b> — same closure
 ///     pattern as <see cref="CranialPlatingFactory"/>: the dynamic-N
-///     <see cref="AttachedBoostEffect"/> overload (Layer 7c, CR 613.3c)
+///     <see cref="Majik.Core.Effects.PtEffects.AttachedBoost"/> overload (Layer 7c, CR 613.3c)
 ///     samples <see cref="CountArtifactsAndEnchantments"/> at each layer
 ///     pass. The aura reads its CURRENT controller dynamically so a
 ///     control-change effect re-targets the count correctly, and the
@@ -99,10 +101,10 @@ public static class AllThatGlittersFactory
             // CR 613.3c — Layer 7c P/T modification. Dynamic-N closures
             // sample the controller's live artifact/enchantment count at
             // each layer pass (same posture as Cranial Plating).
-            continuousEffects.Register(new AttachedBoostEffect(
+            continuousEffects.Register(PtEffects.AttachedBoost(
                 source: card,
-                powerFn: () => CountArtifactsAndEnchantments(card),
-                toughnessFn: () => CountArtifactsAndEnchantments(card)));
+                power: ArtifactsAndEnchantmentsYouControl,
+                toughness: ArtifactsAndEnchantmentsYouControl));
         }
 
         return card;
@@ -130,22 +132,10 @@ public static class AllThatGlittersFactory
             intent: BotIntent.Buff);
     }
 
-    /// <summary>
-    /// Live count of permanents on the aura's CURRENT controller's
-    /// battlefield that are an artifact and/or an enchantment. Each
-    /// qualifying permanent is counted exactly once (CR 700.5 — an
-    /// artifact-enchantment is a single permanent, not two). Reads the
-    /// controller dynamically (not at factory-construction time) so a
-    /// control-change effect re-targets the count correctly. Defaults to
-    /// 0 when the aura has no live controller (off-battlefield / orphaned)
-    /// so the boost gates cleanly via <see cref="AttachedBoostEffect.IsActive"/>.
-    /// </summary>
-    public static int CountArtifactsAndEnchantments(Permanent aura)
-    {
-        var ctrl = aura.Controller ?? aura.Owner;
-        if (ctrl == null) return 0;
-        return ctrl.Zones.Battlefield.GetCards()
-            .Count(c => c.HasType(CardType.Artifact)
-                     || c.HasType(CardType.Enchantment));
-    }
+    /// <summary>The count the effect applies, as it stands for <paramref name="aura"/>.</summary>
+    public static int CountArtifactsAndEnchantments(Permanent aura) => ArtifactsAndEnchantmentsYouControl.In(aura);
+
+    /// <summary>"For each artifact and/or enchantment you control".</summary>
+    private static Quantity ArtifactsAndEnchantmentsYouControl =>
+        Quantity.Count(Selector.Permanents((ObjectFilter.Is(CardType.Artifact) | ObjectFilter.Is(CardType.Enchantment)) & ObjectFilter.YouControl));
 }

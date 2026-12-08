@@ -37,7 +37,7 @@ namespace Majik.Core.CardData.Factories;
 /// - The anthem is the non-targeted +1/+1-until-EOT one-shot pump
 ///   (<see cref="RestlessPrairieFactory"/>): on resolution it snapshots the
 ///   controller's battlefield creatures (CR 608.2) and registers a +1/+1
-///   <see cref="PumpUntilEndOfTurnEffect"/> (Layer 7c, CR 613.7c, expires in
+///   <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/> (Layer 7c, CR 613.7c, expires in
 ///   the cleanup step — CR 514.2) on each.
 ///
 /// ## Implemented (v1)
@@ -103,7 +103,7 @@ public static class ShefetDunesFactory
     /// </summary>
     /// <param name="owner">Card owner / initial controller.</param>
     /// <param name="effects">Continuous-effects service the anthem registers
-    /// each +1/+1 <see cref="PumpUntilEndOfTurnEffect"/> into. May be null —
+    /// each +1/+1 <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/> into. May be null —
     /// the ability still resolves (and still sacrifices the land) but no pump
     /// is recorded.</param>
     public static Land Create(Player owner, ContinuousEffectsService? effects)
@@ -175,7 +175,7 @@ public static class ShefetDunesFactory
                 foreach (var creature in creatures)
                 {
                     // CR 613.7c — +1/+1 with CR 514.2 end-of-turn expiry.
-                    effectsInPlay.Register(new PumpUntilEndOfTurnEffect(
+                    effectsInPlay.Register(PtEffects.PumpUntilEndOfTurn(
                         creature, PumpPower, PumpToughness));
                 }
             });

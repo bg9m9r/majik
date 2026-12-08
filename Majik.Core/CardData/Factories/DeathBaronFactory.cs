@@ -24,7 +24,7 @@ namespace Majik.Core.CardData.Factories;
 ///   owner/controller wired. Zombie + Wizard subtypes.
 /// - <b>Two lord statics (CR 613.7c P/T, CR 613.1f granted keyword,
 ///   CR 613.1g controller scope)</b>, each wired via
-///   <see cref="LordStaticEffect"/> with <c>power: 1, toughness: 1,
+///   <see cref="Majik.Core.Effects.PtEffects.Lord"/> with <c>power: 1, toughness: 1,
 ///   grantedKeywords: ["Deathtouch"], allPlayers: false</c>
 ///   (controller-scoped — "you control"; opponents' creatures are
 ///   unaffected per CR 109.5):
@@ -32,7 +32,7 @@ namespace Majik.Core.CardData.Factories;
 ///     <item><b>Skeleton clause</b>: <c>matchingSubtype: Skeleton,
 ///       includeSelf: false</c>. Death Baron is not a Skeleton, so the
 ///       <c>includeSelf</c> flag is moot — the per-creature subtype gate
-///       in <see cref="LordStaticEffect.AppliesTo"/> already excludes the
+///       in <see cref="Majik.Core.Effects.PtEffects.Lord"/> already excludes the
 ///       Baron from this clause.</item>
 ///     <item><b>Zombie clause</b>: <c>matchingSubtype: Zombie,
 ///       includeSelf: false</c>. The printed "OTHER Zombies" qualifier is
@@ -51,7 +51,7 @@ namespace Majik.Core.CardData.Factories;
 ///   damage from a source with deathtouch destroys the creature).
 ///
 /// ## Deferred (v1 gaps)
-/// - <b>LTB unregister</b>: the registered <see cref="LordStaticEffect"/>s
+/// - <b>LTB unregister</b>: the registered <see cref="Majik.Core.Effects.PtEffects.Lord"/>s
 ///   stay on the <see cref="ContinuousEffectsService"/> across zone
 ///   changes; <see cref="ContinuousEffect.IsActive"/> short-circuits when
 ///   Death Baron isn't on the battlefield so both anthems lift correctly
@@ -78,7 +78,7 @@ public static class DeathBaronFactory
     /// <summary>
     /// Construct a fully-wired Death Baron. When
     /// <paramref name="continuousEffects"/> is supplied, two
-    /// <see cref="LordStaticEffect"/>s are registered against the layers
+    /// <see cref="Majik.Core.Effects.PtEffects.Lord"/>s are registered against the layers
     /// service: one granting +1/+1 and Deathtouch to Skeletons the
     /// controller controls, and one granting +1/+1 and Deathtouch to
     /// OTHER Zombies the controller controls. Opponents' creatures are NOT
@@ -109,7 +109,7 @@ public static class DeathBaronFactory
 
             // "Skeletons you control ... get +1/+1 and have deathtouch."
             // Death Baron isn't a Skeleton; the subtype gate excludes it.
-            continuousEffects.Register(new LordStaticEffect(
+            continuousEffects.Register(PtEffects.Lord(
                 source: card,
                 matchingSubtype: CardSubtype.Skeleton,
                 power: 1,
@@ -122,7 +122,7 @@ public static class DeathBaronFactory
             // "... and other Zombies you control get +1/+1 and have
             // deathtouch." includeSelf: false honours "other" — the Baron
             // is a Zombie but does not pump itself.
-            continuousEffects.Register(new LordStaticEffect(
+            continuousEffects.Register(PtEffects.Lord(
                 source: card,
                 matchingSubtype: CardSubtype.Zombie,
                 power: 1,

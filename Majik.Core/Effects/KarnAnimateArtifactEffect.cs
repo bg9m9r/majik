@@ -12,7 +12,7 @@ namespace Majik.Core.Effects;
 /// CR 613.1c — Layer 4 (type-changing). Adds <see cref="CardType.Creature"/>
 /// to the target permanent's effective types for the duration. The Layer
 /// 7b "set base P/T" half of the +1 is paired with this via
-/// <see cref="BecomesPTEffect"/> in <see cref="Majik.Core.CardData.Factories.KarnTheGreatCreatorFactory"/>
+/// <see cref="Majik.Core.Effects.PtEffects.BecomesPt"/> in <see cref="Majik.Core.CardData.Factories.KarnTheGreatCreatorFactory"/>
 /// — the +1 registers BOTH effects together so a future Compute pass
 /// sees Creature (Layer 4) before sublayer 7b sets P/T.
 ///

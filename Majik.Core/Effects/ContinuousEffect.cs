@@ -127,7 +127,7 @@ public abstract class ContinuousEffect : IHoldsObjects
     /// Effects of layer 4 or earlier must not call it for the object they are
     /// deciding on (they would depend on themselves).
     /// </summary>
-    protected static bool IsCreatureForLaterLayer(Permanent permanent) =>
+    protected internal static bool IsCreatureForLaterLayer(Permanent permanent) =>
         permanent is Creature || permanent.IsEffectivelyCreature();
 
     /// <summary>
@@ -139,6 +139,15 @@ public abstract class ContinuousEffect : IHoldsObjects
     {
         if (chars is CreatureCharacteristics cc) Apply(cc);
     }
+
+    /// <summary>CR 613.1f, 613.6 — true for an effect that gives abilities in
+    /// layer 6 and does the rest in its own later <see cref="Layer"/> ("get
+    /// +1/+1 and have islandwalk").</summary>
+    internal virtual bool GrantsAbilitiesBeforeItsLayer => false;
+
+    /// <summary>What the effect does in <paramref name="layer"/>: all of it,
+    /// unless <see cref="GrantsAbilitiesBeforeItsLayer"/>.</summary>
+    internal virtual void ApplyIn(Layer layer, PermanentCharacteristics chars) => Apply(chars);
 
     /// <summary>
     /// CR 613.7b — when this effect was created: stamped by the game's
@@ -199,7 +208,7 @@ public abstract class ContinuousEffect : IHoldsObjects
     /// <see cref="Source"/> (correct for effects whose source IS the affected permanent,
     /// e.g. lord/anthem effects). Target-capturing effects — where <see cref="Source"/>
     /// is null or a DIFFERENT permanent from the one the effect applies to (e.g.
-    /// <see cref="BecomesPTEffect"/> created by Dress Down or Oko, whose source is the
+    /// <see cref="Majik.Core.Effects.PtEffects.BecomesPt"/> created by Dress Down or Oko, whose source is the
     /// Dress Down/Oko enchantment/planeswalker but whose <c>_target</c> is the affected
     /// creature) — override this to return their <c>_target</c> field instead.
     ///
@@ -382,6 +391,10 @@ public sealed class CreatureCharacteristics : PermanentCharacteristics
 {
     public int Power { get; set; }
     public int Toughness { get; set; }
+
+    /// <summary>CR 613.4d — an odd number of switches has applied, so the
+    /// counters (7c, applied after the cached layers) land the other way round.</summary>
+    internal bool Switched { get; set; }
 
     /// <summary>CR 604.3 / 613.4a — the object's characteristic-defining power
     /// and toughness ability as the layers so far leave it: seeded from the

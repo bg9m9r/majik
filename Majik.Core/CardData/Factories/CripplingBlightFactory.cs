@@ -23,7 +23,7 @@ namespace Majik.Core.CardData.Factories;
 ///   "Enchant creature" → any creature on the battlefield is a legal
 ///   target (CR 702.5b). BotIntent.Removal signals the debuff intent.
 /// - Static "enchanted creature gets -1/-1" while on the battlefield and
-///   attached, via <see cref="AttachedBoostEffect"/>(-1, -1) at Layer 7c
+///   attached, via <see cref="Majik.Core.Effects.PtEffects.AttachedBoost"/>(-1, -1) at Layer 7c
 ///   (CR 613.3c). Registered against the supplied
 ///   <see cref="ContinuousEffectsService"/> when provided.
 /// - Static "can't block" while on the battlefield and attached, via a
@@ -80,7 +80,7 @@ public static class CripplingBlightFactory
             // AttachedBoostEffect(-1, -1) reduces the enchanted creature's
             // power and toughness by 1 each while the aura is on the
             // battlefield and attached (IsActive check inside the effect).
-            continuousEffects.Register(new AttachedBoostEffect(
+            continuousEffects.Register(PtEffects.AttachedBoost(
                 source: card,
                 power: PowerModifier,
                 toughness: ToughnessModifier));

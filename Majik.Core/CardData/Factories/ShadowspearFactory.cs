@@ -23,9 +23,9 @@ namespace Majik.Core.CardData.Factories;
 /// - <b>Legendary supertype + Equipment subtype</b>, mana cost {1}.
 /// - <b>Static "equipped creature gets +1/+1 and has trample and lifelink"</b>:
 ///     - +1/+1 P/T boost (CR 613 Layer 7c) via
-///       <see cref="AttachedBoostEffect"/>.
+///       <see cref="Majik.Core.Effects.PtEffects.AttachedBoost"/>.
 ///     - Granted "Trample" + "Lifelink" (CR 613.1c — Layer 6 ability
-///       addition) via a parallel <see cref="AttachedBoostEffect"/> with
+///       addition) via a parallel <see cref="Majik.Core.Effects.PtEffects.AttachedBoost"/> with
 ///       <c>grantedKeywords</c> registered at <see cref="Layer.Abilities"/>.
 ///       Same paired-effect shape as <see cref="CoriSteelCutterFactory"/>'s
 ///       "+1/+1 and has trample and haste". <see cref="Majik.Core.Combat.CombatAbilities.HasTrample"/>
@@ -58,7 +58,7 @@ namespace Majik.Core.CardData.Factories;
 /// boost (Layer 7c) and the Trample / Lifelink grant (Layer 6) are
 /// registered immediately; each gates on Shadowspear being on the
 /// battlefield AND attached to a battlefield permanent (see
-/// <see cref="AttachedBoostEffect.IsActive"/>). The activated keyword-
+/// <see cref="Majik.Core.Effects.PtEffects.AttachedBoost"/>). The activated keyword-
 /// strip ability also requires the service: without it the resolve closure
 /// is a no-op so factory-shape / dispatch tests don't need to wire
 /// continuous-effects plumbing.
@@ -133,10 +133,10 @@ public static class ShadowspearFactory
         if (continuousEffects != null)
         {
             continuousEffects.Register(
-                new AttachedBoostEffect(card, power: 1, toughness: 1));
+                PtEffects.AttachedBoost(card, power: 1, toughness: 1));
 
             continuousEffects.Register(
-                new AttachedBoostEffect(
+                PtEffects.AttachedBoost(
                     source: card,
                     power: 0,
                     toughness: 0,

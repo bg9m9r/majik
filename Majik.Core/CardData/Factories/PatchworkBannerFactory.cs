@@ -43,7 +43,7 @@ namespace Majik.Core.CardData.Factories;
 /// observationally equivalent in the current ETB pipeline.
 ///
 /// ## "Creatures you control of the chosen type get +1/+1." (CR 613.7c)
-/// Wired via <see cref="LordStaticEffect"/> with the default controller filter
+/// Wired via <see cref="Majik.Core.Effects.PtEffects.Lord"/> with the default controller filter
 /// (<c>opponentsOnly: false</c>, <c>allPlayers: false</c>) so the buff applies
 /// only to creatures the source's controller controls. Note the printed text
 /// is "Creatures" — NOT "Other creatures" — so <c>includeSelf: true</c>; this
@@ -91,7 +91,7 @@ public static class PatchworkBannerFactory
         ctx.WhileOnBattlefield(card, () =>
         {
             if (choice.Subtype is not { } chosen) return () => { };
-            var lord = new LordStaticEffect(source: card, matchingSubtype: chosen, power: 1, toughness: 1,
+            var lord = PtEffects.Lord(source: card, matchingSubtype: chosen, power: 1, toughness: 1,
                 grantedKeywords: null, includeSelf: true, opponentsOnly: false, allPlayers: false);
             s.Effects.Register(lord);
             return () => s.Effects.Unregister(lord);
@@ -103,13 +103,13 @@ public static class PatchworkBannerFactory
     /// Construct a fully-wired Patchwork Banner. When
     /// <paramref name="typeChooser"/> is supplied the as-enters creature-type
     /// choice is resolved eagerly. When <paramref name="continuousEffects"/> is
-    /// also supplied, the +1/+1 chosen-type <see cref="LordStaticEffect"/> is
+    /// also supplied, the +1/+1 chosen-type <see cref="Majik.Core.Effects.PtEffects.Lord"/> is
     /// registered against the layers service. The card shape (including the
     /// mana abilities) is always wired regardless of which services are present.
     /// </summary>
     /// <param name="owner">Card owner / initial controller.</param>
     /// <param name="continuousEffects">Layers service to register the +1/+1
-    /// chosen-type <see cref="LordStaticEffect"/> against. May be null — no
+    /// chosen-type <see cref="Majik.Core.Effects.PtEffects.Lord"/> against. May be null — no
     /// live anthem.</param>
     /// <param name="typeChooser">Resolves the chosen creature subtype at
     /// as-enters time, called with Patchwork Banner's controller. May be null —
@@ -142,7 +142,7 @@ public static class PatchworkBannerFactory
                 // includeSelf: true faithfully models the printed "Creatures"
                 // (not "Other"); moot in practice since an Artifact never
                 // matches a creature-type filter.
-                continuousEffects.Register(new LordStaticEffect(
+                continuousEffects.Register(PtEffects.Lord(
                     source: card,
                     matchingSubtype: chosen,
                     power: 1,

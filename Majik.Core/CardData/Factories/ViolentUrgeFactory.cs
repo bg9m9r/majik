@@ -22,7 +22,7 @@ namespace Majik.Core.CardData.Factories;
 /// - Resolve-time <see cref="SpellDefinition"/> (via
 ///   <see cref="BuildSpellDefinition"/>) declares one 1..1 "target creature"
 ///   request. On resolution the targeted creature gets +1/+0 (Layer 7c via
-///   <see cref="PumpUntilEndOfTurnEffect"/>) and gains First strike via
+///   <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>) and gains First strike via
 ///   <see cref="GrantKeywordUntilEndOfTurnEffect"/> (Layer 6 keyword grant —
 ///   CR 613.1c). Both expire at the cleanup step (CR 514.2).
 /// - Delirium (CR 702.105) sampled at resolution time: count distinct
@@ -127,7 +127,7 @@ public static class ViolentUrgeFactory
 
                         // CR 613.1c Layer 7c — +1/+0 pump.
                         target.ActiveEffects.Register(
-                            new PumpUntilEndOfTurnEffect(target, PumpPower, PumpToughness));
+                            PtEffects.PumpUntilEndOfTurn(target, PumpPower, PumpToughness));
 
                         // CR 613.1c Layer 6 — keyword grant: First strike.
                         target.ActiveEffects.Register(

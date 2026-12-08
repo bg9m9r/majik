@@ -22,7 +22,7 @@ namespace Majik.Core.CardData.Factories;
 /// ## Implemented (v1)
 /// - 2/2 Merfolk Soldier, mana cost {2}{U}, owner/controller wired.
 /// - <b>Anthem lord "Other Merfolk creatures you control get +1/+1"</b>
-///   (CR 613.7c, Layer 7c) wired via <see cref="LordStaticEffect"/>:
+///   (CR 613.7c, Layer 7c) wired via <see cref="Majik.Core.Effects.PtEffects.Lord"/>:
 ///   <c>matchingSubtype: Merfolk</c>, <c>power: 1, toughness: 1</c>,
 ///   <c>includeSelf: false</c> ("Other"), <c>allPlayers: false</c>
 ///   ("you control" — controller-scoped, so an opponent's Merfolk are
@@ -30,7 +30,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="MasterOfThePearlTridentFactory"/> this lord grants NO
 ///   keyword (no Islandwalk), so <c>grantedKeywords</c> is left empty.
 ///   The registered effect self-gates on Merrow Reejerey being on the
-///   battlefield via <see cref="LordStaticEffect.IsActive"/>, so LTB /
+///   battlefield via <see cref="Majik.Core.Effects.PtEffects.Lord"/>, so LTB /
 ///   flicker lifts the bonus naturally (same "no LTB unregister" posture
 ///   as the other Merfolk lords).
 /// - <b>Cast trigger "Whenever you cast a Merfolk spell, you may tap or
@@ -140,7 +140,7 @@ public static class MerrowReejereyFactory
         if (continuousEffects != null)
         {
             card.ActiveEffects = continuousEffects;
-            continuousEffects.Register(new LordStaticEffect(
+            continuousEffects.Register(PtEffects.Lord(
                 source: card,
                 matchingSubtype: CardSubtype.Merfolk,
                 power: 1,

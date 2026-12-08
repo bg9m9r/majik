@@ -1214,7 +1214,7 @@ public static class OracleTriggeredAbilityBinder
                 if (creature == null || creature.Zone != ZoneType.Battlefield) return;
                 if (creature.ActiveEffects == null) return;
                 creature.ActiveEffects.Register(
-                    new Majik.Core.Effects.PumpUntilEndOfTurnEffect(creature, p, t));
+                    Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn(creature, p, t));
             });
         }
 
@@ -1443,7 +1443,7 @@ public static class OracleTriggeredAbilityBinder
                     ?? FirstCreature(Players(ctx.Game), controllerOnly: false, You());
                 if (creature == null || creature.Zone != ZoneType.Battlefield) return ValueTask.CompletedTask;
                 creature.ActiveEffects?.Register(
-                    new Majik.Core.Effects.PumpUntilEndOfTurnEffect(creature, p, t));
+                    Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn(creature, p, t));
                 return ValueTask.CompletedTask;
             });
             return trig = MakeEtbTrigger(source, ctrl, eff, TargetRequest.For(
