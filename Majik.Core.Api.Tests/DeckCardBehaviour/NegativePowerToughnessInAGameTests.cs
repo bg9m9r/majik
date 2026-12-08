@@ -21,8 +21,7 @@ public sealed class NegativePowerToughnessInAGameTests
 {
     /// <summary>Char-Rumbler (-1/3, double strike) attacks. At -1 power it
     /// deals nothing; boosted to 1 after blocks by Bull Rush ("+2/+0") it
-    /// deals 1 in each of the two combat damage steps. (Its own "{R}: +1/+0"
-    /// is not built from its text yet.)</summary>
+    /// deals 1 in each of the two combat damage steps.</summary>
     [Theory]
     [InlineData(false, -1)]
     [InlineData(true, 1)]
@@ -132,7 +131,6 @@ public sealed class NegativePowerToughnessInAGameTests
     /// <summary>The deck check gives each of these a verdict: the refusal of a
     /// card not yet proved or not yet defined, never an exception.</summary>
     [Theory]
-    [InlineData("Char-Rumbler")]
     [InlineData("Spinal Parasite")]
     [InlineData("Loot, the Anomaly")]
     public void TheDeckCheck_JudgesACardWithNegativePrintedNumbers(string name)

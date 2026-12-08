@@ -32,12 +32,12 @@ namespace Majik.Core.CardData.Factories;
 ///   when the binder-aware overload is used; the single-arg dispatcher
 ///   path produces shape only.
 /// - "Illusion in addition to its other types" (CR 613.1d Layer 4 type-
-///   adding rider) via <see cref="AddSubtypeEffect"/>(Illusion). Wired
+///   adding rider) via <see cref="TypeEffects.AddSubtype"/>(Illusion). Wired
 ///   on the supplied <see cref="ContinuousEffectsService"/> so the
 ///   subtype shows up in the layer-computed characteristics even after a
 ///   future <see cref="CopyEffect"/> grows to copy subtypes too — at
 ///   v1, CopyEffect mirrors P/T + keywords only, so the printed Illusion
-///   subtype already sticks; AddSubtypeEffect keeps the rider correct
+///   subtype already sticks; TypeEffects.AddSubtype keeps the rider correct
 ///   under the future subtype-copy expansion.
 /// - Targeted-by-spell-or-ability sacrifice trigger (CR 603.6c, 115.6).
 ///   Fires on <see cref="TargetsChosenEvent"/> when any chosen target
@@ -80,7 +80,7 @@ public static class PhantasmalImageFactory
     ///         the battlefield triggers <see cref="CopyEffect"/> via the
     ///         shared <see cref="EntersAsCopyReplacement"/>.</item>
     ///   <item>The "Illusion in addition" rider is registered on
-    ///         <paramref name="effects"/> as an <see cref="AddSubtypeEffect"/>.</item>
+    ///         <paramref name="effects"/> as an <see cref="TypeEffects.AddSubtype"/>.</item>
     ///   <item>The targeted-by-spell-or-ability sacrifice trigger is
     ///         registered on <paramref name="triggers"/> so the bus surfaces
     ///         it as pending when any spell or ability picks this card.</item>
@@ -122,10 +122,10 @@ public static class PhantasmalImageFactory
 
             // CR 613.1d Layer 4 — "except it's an Illusion in addition to
             // its other types". The printed Illusion subtype is already
-            // on the card, but registering an AddSubtypeEffect here keeps
+            // on the card, but registering an TypeEffects.AddSubtype here keeps
             // the rider correct under a future CopyEffect that mirrors
             // subtypes (today CopyEffect handles P/T + keywords only).
-            effects.Register(new AddSubtypeEffect(card, CardSubtype.Illusion, ObjectTracking.None)); // built with the card: its own static rider (CR 611.3)
+            effects.Register(TypeEffects.AddSubtype(card, CardSubtype.Illusion, tracking: ObjectTracking.None)); // built with the card: its own static rider (CR 611.3)
 
             // Plumb ContinuousEffects into the card so P/T lookups consult
             // the layer system (CR 613). The CopyEffect registered by the
@@ -172,7 +172,7 @@ public static class PhantasmalImageFactory
                 // Sacrifice reason so the binder doesn't gate.
                 OracleSpellBinder.MoveToGraveyard(card, Majik.Core.Zones.ZoneMoveReason.Sacrifice);
 
-                // Drop the AddSubtypeEffect once the card has left the
+                // Drop the TypeEffects.AddSubtype once the card has left the
                 // battlefield — the Illusion subtype rider only applies
                 // while Phantasmal Image is on the battlefield, and
                 // pruning keeps the effects list clean. The CopyEffect

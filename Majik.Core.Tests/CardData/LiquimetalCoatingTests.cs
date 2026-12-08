@@ -1,3 +1,4 @@
+using Majik.Core.Tests.Helpers;
 using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.CardData;
@@ -183,7 +184,7 @@ public class LiquimetalCoatingTests
         foreach (var e in ability.Effects) e.Execute();
 
         GetRegisteredEffects(effects)
-            .OfType<LiquimetalCoatingAddArtifactEffect>()
+            .TypeAdditions(CardType.Artifact)
             .Should().BeEmpty();
     }
 

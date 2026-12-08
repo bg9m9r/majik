@@ -23,17 +23,20 @@ public static class Devotion
             if (perm is Card concrete)
             {
                 var cost = concrete.ManaCostValue;
-                total += color switch
-                {
-                    ManaColor.White => cost.White,
-                    ManaColor.Blue => cost.Blue,
-                    ManaColor.Black => cost.Black,
-                    ManaColor.Red => cost.Red,
-                    ManaColor.Green => cost.Green,
-                    _ => 0,
-                };
+                total += Pips(cost, color);
             }
         }
         return total;
     }
+
+    /// <summary>The mana symbols of <paramref name="color"/> in one cost (CR 700.5).</summary>
+    internal static int Pips(ManaCost cost, ManaColor color) => color switch
+    {
+        ManaColor.White => cost.White,
+        ManaColor.Blue => cost.Blue,
+        ManaColor.Black => cost.Black,
+        ManaColor.Red => cost.Red,
+        ManaColor.Green => cost.Green,
+        _ => 0,
+    };
 }

@@ -39,7 +39,7 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// ### "This creature is the chosen type in addition to its other types."
 /// (CR 613.1d — Layer 4 type-adding effect.) Wired via
-/// <see cref="AddSubtypeEffect"/> registered on the supplied
+/// <see cref="TypeEffects.AddSubtype"/> registered on the supplied
 /// <see cref="ContinuousEffectsService"/>. The effect's
 /// <see cref="ContinuousEffect.IsActive"/> already gates on the source being
 /// on the battlefield, so the granted type lifts when Metallic Mimic leaves.
@@ -111,7 +111,7 @@ public static class MetallicMimicFactory
         ctx.WhileOnBattlefield(card, () =>
         {
             if (choice.Subtype is not { } chosen) return () => { };
-            var isType = new AddSubtypeEffect(card, chosen, ObjectTracking.None);
+            var isType = TypeEffects.AddSubtype(card, chosen, tracking: ObjectTracking.None);
             s.Effects.Register(isType);
             return () => s.Effects.Unregister(isType);
         });
@@ -129,7 +129,7 @@ public static class MetallicMimicFactory
     /// </summary>
     /// <param name="owner">Card owner / initial controller.</param>
     /// <param name="continuousEffects">Layers service to register the
-    /// chosen-type <see cref="AddSubtypeEffect"/> against. May be null.</param>
+    /// chosen-type <see cref="TypeEffects.AddSubtype"/> against. May be null.</param>
     /// <param name="replacementBus">The <see cref="ReplacementBus"/> to
     /// register the ETB-counter replacement on. May be null.</param>
     /// <param name="eventBus">Event bus for the replacement's ETB/LTB
@@ -164,7 +164,7 @@ public static class MetallicMimicFactory
             // CR 613.1d — "This creature is the chosen type in addition to
             // its other types." Additive Layer 4 type-add; keeps the printed
             // Shapeshifter subtype.
-            continuousEffects?.Register(new AddSubtypeEffect(card, chosen, ObjectTracking.None)); // built with the card: its own static rider (CR 611.3)
+            continuousEffects?.Register(TypeEffects.AddSubtype(card, chosen, tracking: ObjectTracking.None)); // built with the card: its own static rider (CR 611.3)
         }
 
         // CR 614.1d — "Each other creature you control of the chosen type

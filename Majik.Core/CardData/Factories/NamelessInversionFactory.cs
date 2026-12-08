@@ -46,7 +46,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="Creature.ActiveEffects"/> (CR 514.2 — both expire at cleanup):
 ///     1. <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(+3, -3) — Layer 7c (same
 ///        pattern as <see cref="DisfigureFactory"/> / <see cref="DismemberFactory"/>).
-///     2. <see cref="LoseAllCreatureTypesUntilEndOfTurnEffect"/> — Layer 4,
+///     2. <see cref="TypeEffects.LoseAllCreatureTypesUntilEndOfTurn"/> — Layer 4,
 ///        strips every creature subtype.
 ///   When <see cref="Creature.ActiveEffects"/> is null (shape-only tests
 ///   without a live ContinuousEffectsService) the registration is a no-op,
@@ -109,7 +109,7 @@ public static class NamelessInversionFactory
     /// On resolve: validates the target is still a <see cref="Creature"/> on
     /// the Battlefield (CR 608.2b — illegal target → no-op). When valid,
     /// registers a <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(+3, -3) and a
-    /// <see cref="LoseAllCreatureTypesUntilEndOfTurnEffect"/> on the target's
+    /// <see cref="TypeEffects.LoseAllCreatureTypesUntilEndOfTurn"/> on the target's
     /// <see cref="Creature.ActiveEffects"/> (CR 514.2 — both expire at EOT).
     /// </summary>
     public static SpellDefinition BuildDefinition() =>
@@ -146,6 +146,6 @@ public static class NamelessInversionFactory
         target.ActiveEffects.Register(
             PtEffects.PumpUntilEndOfTurn(target, PowerDelta, ToughnessDelta));
         target.ActiveEffects.Register(
-            new LoseAllCreatureTypesUntilEndOfTurnEffect(target));
+            TypeEffects.LoseAllCreatureTypesUntilEndOfTurn(target));
     }
 }

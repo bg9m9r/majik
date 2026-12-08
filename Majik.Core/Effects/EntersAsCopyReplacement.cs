@@ -29,10 +29,10 @@ namespace Majik.Core.Effects;
 /// ## Riders (generalized path, CR 706.2 / 706.9b / 613.1d)
 /// <list type="bullet">
 ///   <item><b>Extra type-add</b> (<see cref="Options.AddTypeOnCopy"/>) —
-///   Layer-4 <see cref="AddCardTypeEffect"/> "it's an Artifact in addition"
+///   Layer-4 <see cref="TypeEffects.AddType"/> "it's an Artifact in addition"
 ///   (Phyrexian Metamorph, CR 706.9c).</item>
 ///   <item><b>Strip legendary</b> (<see cref="Options.StripLegendary"/>) —
-///   Layer-4 <see cref="RemoveSupertypeEffect"/> "it's not legendary if that
+///   Layer-4 <see cref="TypeEffects.RemoveSupertype"/> "it's not legendary if that
 ///   permanent is legendary" (Vesuva / Spark Double, CR 706.2).</item>
 ///   <item><b>Conditional entry counter</b>
 ///   (<see cref="Options.PlusOneCounterIfCopiedCreature"/> /
@@ -184,13 +184,13 @@ public sealed class EntersAsCopyReplacement : IReplacementEffect<ZoneMoveIntent>
         // CR 706.9c / 613.1d — "it's an [type] in addition to its other types".
         if (_options.AddTypeOnCopy is { } addType)
         {
-            _effects.Register(new AddCardTypeEffect(target, addType, tracking: ObjectTracking.NextBattlefieldObject));
+            _effects.Register(TypeEffects.AddType(target, addType, tracking: ObjectTracking.NextBattlefieldObject));
         }
 
         // CR 706.2 — "it's not legendary if that permanent is legendary".
         if (_options.StripLegendary)
         {
-            _effects.Register(new RemoveSupertypeEffect(target, CardSupertype.Legendary, ObjectTracking.NextBattlefieldObject));
+            _effects.Register(TypeEffects.RemoveSupertype(target, CardSupertype.Legendary, ObjectTracking.NextBattlefieldObject));
         }
 
         // Plumb the layer service into the card so P/T / type / subtype reads

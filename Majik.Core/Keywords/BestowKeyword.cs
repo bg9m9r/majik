@@ -1,3 +1,4 @@
+using Majik.Core.Targeting;
 using Majik.Core.CardData;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
@@ -33,7 +34,7 @@ namespace Majik.Core.Keywords;
 /// pipeline would not see), bestow is two continuous effects keyed off the
 /// card's live <see cref="Permanent.AttachedTo"/> slot:
 ///
-///   1. <see cref="Layer4TypeStripEffect"/> (Layer 4, CR 205.2 / 613.1d) —
+///   1. <see cref="TypeEffects.NotACreatureWhile"/> (Layer 4, CR 205.2 / 613.1d) —
 ///      while the bestow card is on the battlefield AND attached to a
 ///      creature, strip <see cref="CardType.Creature"/> from its own
 ///      characteristics. The predicate reads <see cref="Permanent.AttachedTo"/>
@@ -94,10 +95,8 @@ public static class BestowKeyword
 
         // CR 702.103e / 702.103f — while attached as an Aura, the bestow card
         // is NOT a creature; it reverts the instant it stops being attached.
-        // Predicate reads AttachedTo live, so the transition is automatic.
-        effects.Register(new Layer4TypeStripEffect(
-            source: card,
-            predicate: () => card.AttachedTo != null));
+        // The condition is read live, so the transition is automatic.
+        effects.Register(TypeEffects.NotACreatureWhile(card, ObjectFilter.SourceAttached));
 
         // CR 613 — "Enchanted creature gets +P/+T" while bestowed. The effect
         // reads card.AttachedTo dynamically and self-gates on attach.

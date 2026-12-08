@@ -27,7 +27,7 @@ namespace Majik.Core.CardData.Factories;
 /// Shares the manland animate shape used by <see cref="RagingRavineFactory"/>:
 /// unconditional ETB-tapped (CR 614.1c), two mana abilities (one per colour,
 /// CR 605.1), and a {2}{W}{B} animate-until-EOT <see cref="ActivatedAbility"/>
-/// whose resolution registers a <see cref="ManlandCycleAnimateEffect"/>
+/// whose resolution registers a <see cref="TypeEffects.Animation"/>
 /// (Layer 4 — add Creature + Nightmare subtype) and a
 /// <see cref="Majik.Core.Effects.PtEffects.AnimatedBasePt"/> (Layer 7b — set base P/T 1/4),
 /// both flagged <see cref="ContinuousEffect.ExpiresAtEndOfTurn"/> so
@@ -135,11 +135,9 @@ public static class RestlessFortressFactory
                 // Layer 4 — add Creature type + Nightmare subtype. Printed
                 // Land type stays ("it's still a land", CR 613.1c). No
                 // printed keywords on the animated body.
-                effectsInPlay.Register(new ManlandCycleAnimateEffect(
+                effectsInPlay.Register(TypeEffects.Animation(
                     land,
-                    keywords: Array.Empty<string>(),
-                    subtypes: new[] { CardSubtype.Nightmare },
-                    extraTypes: null));
+                    subtypes: new[] { CardSubtype.Nightmare }));
 
                 // Layer 7b — set base P/T 1/4.
                 effectsInPlay.Register(PtEffects.AnimatedBasePt(

@@ -1,3 +1,4 @@
+using Majik.Core.Targeting;
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Players;
@@ -15,7 +16,7 @@ namespace Majik.Core.Effects;
 ///
 /// <see cref="Apply"/> makes the whole effect and returns its undo:
 /// <list type="bullet">
-/// <item>the layer-4 <see cref="SetSubtypesEffect"/> over every land subtype;
+/// <item>the layer-4 <see cref="TypeEffects.SetLandTypes"/> effect;
 /// <see cref="ContinuousEffectsService.LosesRulesTextAbilities"/> reads it and
 /// <see cref="EffectiveManaAbilities"/> then lists only the basic mana
 /// abilities ({T}: Add {R} under Blood Moon, even for Steam Vents, which
@@ -34,7 +35,7 @@ public static class LandTypeSetting
     public static Action Apply(
         Permanent source,
         ContinuousEffectsService effects,
-        Func<Permanent, bool> scope,
+        ObjectFilter scope,
         IReadOnlySet<CardSubtype> newSubtypes,
         TriggerManager? triggers = null)
     {
@@ -43,7 +44,7 @@ public static class LandTypeSetting
         ArgumentNullException.ThrowIfNull(scope);
         ArgumentNullException.ThrowIfNull(newSubtypes);
 
-        var retype = new SetSubtypesEffect(source, scope: p => scope(p), category: LandSubtypes.All, newSubtypes: newSubtypes);
+        var retype = TypeEffects.SetLandTypes(source, Selector.Permanents(scope), newSubtypes);
         effects.Register(retype);
 
         // The restriction registry is per game but ambient; a land of another

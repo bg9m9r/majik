@@ -42,7 +42,7 @@ namespace Majik.Core.CardData.Factories;
 /// - <b>{2}: becomes a 2/2 Golem artifact creature until end of turn</b> —
 ///   an instant-speed <see cref="ActivatedAbility"/> with a single
 ///   <see cref="ManaCostCost"/>("{2}"). Resolution registers a
-///   <see cref="ManlandCycleAnimateEffect"/> (Layer 4 — add
+///   <see cref="TypeEffects.Animation"/> (Layer 4 — add
 ///   <see cref="CardType.Creature"/> + <see cref="CardSubtype.Golem"/>; no
 ///   extra type because the permanent is already an Artifact) and a
 ///   <see cref="Majik.Core.Effects.PtEffects.AnimatedBasePt"/> (Layer 7b — base 2/2). Both
@@ -141,11 +141,9 @@ public static class GuardianIdolFactory
 
                 // Layer 4 — add Creature type + Golem subtype. No extra type:
                 // the permanent is already an Artifact.
-                effectsInPlay.Register(new ManlandCycleAnimateEffect(
+                effectsInPlay.Register(TypeEffects.Animation(
                     idol,
-                    keywords: Array.Empty<string>(),
-                    subtypes: new[] { CardSubtype.Golem },
-                    extraTypes: null));
+                    subtypes: new[] { CardSubtype.Golem }));
 
                 // Layer 7b — set base P/T 2/2.
                 effectsInPlay.Register(PtEffects.AnimatedBasePt(

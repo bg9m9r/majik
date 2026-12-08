@@ -28,7 +28,7 @@ namespace Majik.Core.CardData.Factories;
 ///   counter lands after the copy is placed (base 2/2 copy + 1/1 counter → 3/3).
 /// - <b>"isn't legendary" (CR 706.2)</b> via
 ///   <see cref="EntersAsCopyReplacement.Options.StripLegendary"/> (Layer-4
-///   <see cref="RemoveSupertypeEffect"/>) so copying a Legendary creature does
+///   <see cref="TypeEffects.RemoveSupertype"/>) so copying a Legendary creature does
 ///   not trip the legend rule.
 ///
 /// ## Effective-planeswalker copy source (CR 712.4 — deferral paid down)

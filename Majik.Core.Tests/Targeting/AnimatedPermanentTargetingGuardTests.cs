@@ -62,7 +62,7 @@ public sealed class AnimatedPermanentTargetingGuardTests(ITestOutputHelper outpu
         // CR 701.59a — earthbend 1: a 0/0 creature with haste, still a land, with a +1/+1 counter.
         "earthbend" => Build((land, alice, svc) => EarthbendAction.Apply(land, alice, 1, svc)),
         // A manland's own ability (Mutavault): a 2/2 creature until end of turn, still a land.
-        "manland" => Build((land, _, svc) => AnimateLandEffect.Register(svc, land, CardSubtype.Shapeshifter, 2, 2, grantsHaste: false)),
+        "manland" => Build((land, _, svc) => TypeEffects.RegisterLandAnimation(svc, land, CardSubtype.Shapeshifter, 2, 2, grantsHaste: false)),
         _ => throw new ArgumentOutOfRangeException(nameof(source)),
     };
 
@@ -113,7 +113,7 @@ public sealed class AnimatedPermanentTargetingGuardTests(ITestOutputHelper outpu
         // CR 514.2 / 613.1d — "until end of turn" ends at cleanup: the land is
         // no longer a creature, so neither the pool, the re-check nor the
         // data-driven filter treats it as one.
-        var w = Build((land, _, svc) => AnimateLandEffect.Register(svc, land, CardSubtype.Shapeshifter, 2, 2,
+        var w = Build((land, _, svc) => TypeEffects.RegisterLandAnimation(svc, land, CardSubtype.Shapeshifter, 2, 2,
             grantsHaste: false, expiresAtEndOfTurn: true));
         w.Animated.IsEffectivelyCreature().Should().BeTrue("animated until end of turn");
         TargetCandidateService.GatherCandidates("target creature", w.Ctx, w.Alice).Should().Contain(w.Animated);

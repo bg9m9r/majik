@@ -37,6 +37,7 @@ public class ThreeSeatTableTests(ITestOutputHelper output)
         if (Environment.GetEnvironmentVariable("MAJIK_UPDATE_THREE_SEAT_TABLE") == "1")
         {
             File.WriteAllText(path, text);
+            RemoveProvedLines(rows);
             return;
         }
         var expected = File.Exists(path) ? File.ReadAllText(path).ReplaceLineEndings("\n") : "";
@@ -46,7 +47,23 @@ public class ThreeSeatTableTests(ITestOutputHelper output)
         foreach (var l in added.Take(40)) output.WriteLine($"actual:   {l}");
         (gone.Count + added.Count).Should().Be(0,
             $"{ThreeSeatTable.FileName} must match the card data, the implemented names and the three-seat proofs; " +
-            "regenerate with MAJIK_UPDATE_THREE_SEAT_TABLE=1 and review the diff");
+            GeneratedTables.HowToRegenerate("seats"));
+    }
+
+    /// <summary>The regeneration takes out of <see cref="UnprovedThreeSeatLines"/>
+    /// the lines that are proved or gone (#5085). A new unproved line needs its
+    /// issue, so nothing is added.</summary>
+    private static void RemoveProvedLines(IEnumerable<ThreeSeatTable.Row> rows)
+    {
+        var path = Path.Combine(Here(), "UnprovedThreeSeatLines.cs");
+        var source = File.ReadAllText(path);
+        var left = source;
+        foreach (var (wording, list) in UnprovedThreeSeatLines.Listed)
+        {
+            var unproved = rows.Where(r => r.Wording == wording && r.Tests.Count == 0).Select(r => r.Key).ToHashSet();
+            left = GeneratedTables.WithoutEntries(left, wording.ToString(), list.Keys.Where(k => !unproved.Contains(k)).ToList());
+        }
+        if (left != source) File.WriteAllText(path, left);
     }
 
     [Fact]
@@ -77,7 +94,7 @@ public class ThreeSeatTableTests(ITestOutputHelper output)
         unproved.Except(listed).Should().BeEmpty(
             $"a \"{name}\" line with no three-seat proof must be listed in UnprovedThreeSeatLines with the open issue that says why (Card|Line)");
         listed.Except(unproved).Should().BeEmpty(
-            "these lines are proved (or do not exist) now: remove them from UnprovedThreeSeatLines, it only shrinks");
+            $"these lines are proved (or do not exist) now: remove them from UnprovedThreeSeatLines, it only shrinks; {GeneratedTables.HowToRegenerate("seats")}");
         listed.Should().Equal(listed.OrderBy(k => k, StringComparer.Ordinal), "one entry per line, sorted, so parallel edits merge");
         list.Where(e => e.Value <= 0).Select(e => e.Key)
             .Should().BeEmpty("every unproved line names its issue");

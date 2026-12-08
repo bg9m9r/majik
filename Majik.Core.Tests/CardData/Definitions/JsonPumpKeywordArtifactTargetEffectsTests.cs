@@ -27,7 +27,7 @@ namespace Majik.Core.Tests.CardData.Definitions;
 ///   <item><c>becomes_artifact_target</c>
 ///   (<see cref="BecomesArtifactTargetEffectDef"/>, CR 613.1d) — "target
 ///   permanent becomes an artifact in addition to its other types until end of
-///   turn" (<see cref="LiquimetalCoatingAddArtifactEffect"/>).</item>
+///   turn" (<see cref="TypeEffects.AddType"/>).</item>
 /// </list>
 /// Each verb reads the chosen target off
 /// <see cref="ResolutionContext.ChosenTargets"/> at the reserved index, registers

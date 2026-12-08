@@ -37,7 +37,7 @@ namespace Majik.Core.CardData.Factories;
 /// - <b>{2}: become a 2/2 Assembly-Worker artifact creature EOT; still a
 ///   land</b> — an <see cref="ActivatedAbility"/> with a
 ///   <see cref="ManaCostCost"/> of {2}. Resolution registers a
-///   <see cref="ManlandCycleAnimateEffect"/> (Layer 4 — adds Creature +
+///   <see cref="TypeEffects.Animation"/> (Layer 4 — adds Creature +
 ///   Artifact types and the <see cref="CardSubtype.AssemblyWorker"/>
 ///   subtype, no keyword grants) and a
 ///   <see cref="Majik.Core.Effects.PtEffects.AnimatedBasePt"/> (Layer 7b — base 2/2).
@@ -113,9 +113,8 @@ public static class MishrasFoundryFactory
                 var effectsInPlay = ResolvingGame.Effects(rc, effects);
                 if (effectsInPlay == null) return; // shape-only path
 
-                effectsInPlay.Register(new ManlandCycleAnimateEffect(
+                effectsInPlay.Register(TypeEffects.Animation(
                     land,
-                    keywords: Array.Empty<string>(),
                     subtypes: new[] { CardSubtype.AssemblyWorker },
                     extraTypes: new[] { CardType.Artifact }));
 

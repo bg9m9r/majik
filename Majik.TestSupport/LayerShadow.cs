@@ -225,11 +225,30 @@ public sealed class LayerShadow : IGameObserver
             .Where(e => e.IsLive() && (e is ControlEffect control
                 ? ReferenceEquals(control.Target, permanent)
                 : e.ChangesCharacteristics && e.AppliesTo(permanent)))
-            .Select(e => e.GetType().Name)
+            .Select(ClassOf)
             .Distinct(StringComparer.Ordinal)
             .Order(StringComparer.Ordinal)
             .ToList();
         return classes.Count > 0 ? classes : [NoEffect];
+    }
+
+    /// <summary>The class an effect is listed by. Type and colour effects are
+    /// data in two carrier classes (#4589), so their name says what they change:
+    /// a row for one change does not let another pass.</summary>
+    private static string ClassOf(ContinuousEffect effect)
+    {
+        var name = effect.GetType().Name;
+        if (effect is not IDefinedEffect defined) return name;
+        var changes = defined.Def.Parts
+            .Select(part => part switch
+            {
+                LayerPart.Type type => type.Change.GetType().Name,
+                LayerPart.Color color => color.Change.GetType().Name,
+                _ => null,
+            })
+            .OfType<string>()
+            .ToList();
+        return changes.Count == 0 ? name : $"{name}({string.Join(",", changes)})";
     }
 
     private static string Lower(string keyword) => keyword.ToLowerInvariant();

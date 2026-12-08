@@ -1,3 +1,4 @@
+using Majik.Core.Targeting;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Effects;
@@ -15,7 +16,7 @@ namespace Majik.Core.CardData.Factories;
 /// ## Implementation
 ///
 /// CR 305.7 / 613.1d — a Layer 4 subtype-adding effect. Implemented via
-/// the new <see cref="AddSubtypeToPermanentsEffect"/> scoped to every
+/// the new <see cref="TypeEffects.AddSubtypeToPermanents"/> scoped to every
 /// Land on the battlefield, additively granting
 /// <see cref="CardSubtype.Swamp"/>. PR #155's
 /// <see cref="EffectiveManaAbilities"/> additive-vs-replacement detection
@@ -31,7 +32,7 @@ namespace Majik.Core.CardData.Factories;
 /// The Layer 4 effect's lifecycle is event-driven via
 /// <see cref="GrantLandSubtypeStaticEffect"/>: subscribe to
 /// <see cref="CardMovedEvent"/>, register the
-/// <see cref="AddSubtypeToPermanentsEffect"/> when Urborg enters the
+/// <see cref="TypeEffects.AddSubtypeToPermanents"/> when Urborg enters the
 /// battlefield, unregister when it leaves.
 ///
 /// Callers wiring real gameplay should use
@@ -90,7 +91,7 @@ public static class UrborgTombOfYawgmothFactory
                 card,
                 effects,
                 eventBus,
-                scope: p => p is Land,
+                scope: ObjectFilter.Is(CardType.Land),
                 subtypeToGrant: CardSubtype.Swamp);
             lifecycle.Attach();
         }

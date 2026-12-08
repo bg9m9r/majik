@@ -99,7 +99,7 @@ public static class GrantedActivatedAbilities
             // rebuilt ability carries the line it came from.
             foreach (var raw in (oracleText ?? string.Empty).Split('\n'))
             {
-                foreach (var rebuilt in OracleActivatedAbilityBinder.RebuildActivatedAbilities(raw, bearer, controller))
+                foreach (var rebuilt in OracleActivatedAbilityBinder.RebuildActivatedAbilities(raw, bearer, controller, card.Name))
                 {
                     var text = Reminder.Replace(raw, string.Empty).Trim();
                     rebuilt.MarkGrantedFrom(Origin(text, card, bearer, grantedBy));

@@ -1,3 +1,4 @@
+using Majik.TestSupport;
 using Majik.Core.Api.Dtos;
 using System.Text.RegularExpressions;
 using FluentAssertions;
@@ -193,7 +194,7 @@ public sealed class EntersTriggerLookBackInventoryTests
         exiledForGood.Should().BeEmpty(
             "an \"until this leaves the battlefield\" exile whose source has left exiles nothing (CR 610.3c, #4120)");
         File.ReadAllLines(path).Where(l => l.Length > 0 && !l.StartsWith('#')).Should().Equal(rows,
-            "the checked-in inventory is what the cards do (regenerate with MAJIK_UPDATE_ENTERS_INVENTORY=1)");
+            $"the checked-in inventory is what the cards do; {GeneratedTables.HowToRegenerate("enters")}");
     }
 
     private static string TestsRoot()

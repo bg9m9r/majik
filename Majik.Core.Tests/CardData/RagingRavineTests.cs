@@ -29,7 +29,7 @@ namespace Majik.Core.Tests.CardData;
 /// <see cref="NeedleSpiresFactory"/> (unconditional ETB-tapped, a two-colour
 /// mana ability modelled as two <see cref="ManaAbility"/> instances, and a
 /// {cost}: animate-until-EOT activated ability registering
-/// <see cref="ManlandCycleAnimateEffect"/> (Layer 4) +
+/// <see cref="TypeEffects.Animation"/> (Layer 4) +
 /// <see cref="Majik.Core.Effects.PtEffects.AnimatedBasePt"/> (Layer 7b)).
 ///
 /// Distinct from the rest of the cycle: the animated body grants an
@@ -166,7 +166,7 @@ public class RagingRavineTests
         AnimateOf(land).Resolve();
 
         var animateEffect = GetRegisteredEffects(effects)
-            .OfType<ManlandCycleAnimateEffect>()
+            .Animations()
             .SingleOrDefault(e => ReferenceEquals(e.Target, land));
         animateEffect.Should().NotBeNull();
         animateEffect!.Layer.Should().Be(Layer.Type);
@@ -194,7 +194,7 @@ public class RagingRavineTests
         effects.ExpireEndOfTurn();
 
         GetRegisteredEffects(effects)
-            .OfType<ManlandCycleAnimateEffect>()
+            .Animations()
             .Where(e => ReferenceEquals(e.Target, land))
             .Should().BeEmpty();
 

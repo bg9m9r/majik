@@ -27,7 +27,7 @@ namespace Majik.Core.Tests.CardData.Factories;
 /// <see cref="RestlessSpireFactory"/>: unconditional ETB-tapped, a {T}: Add
 /// {R} mana ability (from the embedded JSON definition), and a {1}{R}:
 /// animate-until-EOT activated ability registering
-/// <see cref="ManlandCycleAnimateEffect"/> (Layer 4 — Creature + Warrior +
+/// <see cref="TypeEffects.Animation"/> (Layer 4 — Creature + Warrior +
 /// First Strike) + <see cref="Majik.Core.Effects.PtEffects.AnimatedBasePt"/> (Layer 7b — 2/1).
 ///
 /// Distinct from the dual-land cycle: mono-red (one mana ability), animates
@@ -127,7 +127,7 @@ public class GhituEncampmentFactoryTests
         AnimateOf(land).Resolve();
 
         var animateEffect = GetRegisteredEffects(effects)
-            .OfType<ManlandCycleAnimateEffect>()
+            .Animations()
             .SingleOrDefault(e => ReferenceEquals(e.Target, land));
         animateEffect.Should().NotBeNull();
         animateEffect!.Layer.Should().Be(Layer.Type);
@@ -156,7 +156,7 @@ public class GhituEncampmentFactoryTests
         effects.ExpireEndOfTurn();
 
         GetRegisteredEffects(effects)
-            .OfType<ManlandCycleAnimateEffect>()
+            .Animations()
             .Where(e => ReferenceEquals(e.Target, land))
             .Should().BeEmpty();
 

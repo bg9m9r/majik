@@ -248,7 +248,7 @@ public static class WerewolfPackLeaderFactory
 /// <summary>
 /// CR 613.1d / CR 205.3 — Layer 4 subtype-removing effect that strips a single
 /// named subtype from a specific permanent until end of turn (CR 514.2).
-/// Counterpart of <see cref="SetSubtypesEffect"/> (which rewrites a whole
+/// Counterpart of <see cref="TypeEffects.SetLandTypes"/> (which rewrites a whole
 /// category) for the "isn't a [subtype]" rider where only one subtype is
 /// removed and the rest are preserved. Werewolf Pack Leader's "{3}{G}: … isn't
 /// a Human" is the canonical caller — only the Human subtype is removed; the

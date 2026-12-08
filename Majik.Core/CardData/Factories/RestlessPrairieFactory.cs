@@ -26,7 +26,7 @@ namespace Majik.Core.CardData.Factories;
 /// <see cref="RestlessRidgelineFactory"/>: unconditional ETB-tapped
 /// (CR 614.1c), two mana abilities (one per colour, CR 605.1), and a
 /// {2}{G}{W} animate-until-EOT <see cref="ActivatedAbility"/> whose resolution
-/// registers a <see cref="ManlandCycleAnimateEffect"/> (Layer 4 — add
+/// registers a <see cref="TypeEffects.Animation"/> (Layer 4 — add
 /// Creature + Llama subtype) and a <see cref="Majik.Core.Effects.PtEffects.AnimatedBasePt"/>
 /// (Layer 7b — set base P/T 3/3), both flagged
 /// <see cref="ContinuousEffect.ExpiresAtEndOfTurn"/> so
@@ -158,11 +158,9 @@ public static class RestlessPrairieFactory
                 // Layer 4 — add Creature type + Llama subtype. No printed
                 // keywords on the animated body. Printed Land type stays
                 // ("it's still a land", CR 613.1c).
-                effectsInPlay.Register(new ManlandCycleAnimateEffect(
+                effectsInPlay.Register(TypeEffects.Animation(
                     land,
-                    keywords: Array.Empty<string>(),
-                    subtypes: new[] { CardSubtype.Llama },
-                    extraTypes: null));
+                    subtypes: new[] { CardSubtype.Llama }));
 
                 // Layer 7b — set base P/T 3/3.
                 effectsInPlay.Register(PtEffects.AnimatedBasePt(

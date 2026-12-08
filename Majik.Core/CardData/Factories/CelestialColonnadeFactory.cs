@@ -1,3 +1,4 @@
+using Majik.Core.Cards.Types;
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Costs;
@@ -17,7 +18,7 @@ namespace Majik.Core.CardData.Factories;
 ///    white and blue Elemental creature with flying and vigilance. It's
 ///    still a land."
 ///
-/// See <see cref="ManlandCycleAnimateEffect"/> /
+/// See <see cref="TypeEffects.Animation"/> /
 /// <see cref="Majik.Core.Effects.PtEffects.AnimatedBasePt"/> for the shared v1 layer-system
 /// posture used across the Worldwake / BFZ / OGW manland cycle.
 /// </summary>
@@ -65,8 +66,10 @@ public static class CelestialColonnadeFactory
             {
                 var effectsInPlay = ResolvingGame.Effects(rc, effects);
                 if (effectsInPlay == null) return;
-                effectsInPlay.Register(new ManlandCycleAnimateEffect(
-                    land, new[] { "Flying", "Vigilance" }));
+                effectsInPlay.Register(TypeEffects.Animation(
+                    land,
+                    subtypes: new[] { CardSubtype.Elemental },
+                    keywords: new[] { "Flying", "Vigilance" }));
                 effectsInPlay.Register(PtEffects.AnimatedBasePt(land, 4, 4));
             });
 

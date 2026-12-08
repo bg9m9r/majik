@@ -67,7 +67,7 @@ internal static class CountersSpellFactory
                 if (target is Permanent c && c.IsEffectivelyCreature() && c.ActiveEffects != null)
                 {
                     // "becomes a Dinosaur in addition to its other types": layer 4.
-                    if (becomes is { } type) c.ActiveEffects.Register(new AddSubtypeEffect(c, type) { UntilEndOfTurn = true });
+                    if (becomes is { } type) c.ActiveEffects.Register(TypeEffects.AddSubtype(c, type, untilEndOfTurn: true));
                     c.ActiveEffects.Register(PtEffects.PumpUntilEndOfTurn(c, p, t));
                     GrantUntilEndOfTurn(c, keywords);
                 }

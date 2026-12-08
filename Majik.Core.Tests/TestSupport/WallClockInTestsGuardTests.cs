@@ -50,7 +50,7 @@ public sealed class WallClockInTestsGuardTests
                 "and a performance check is Benchmark.Within (#5136)");
         listed.Where(kv => found.GetValueOrDefault(kv.Key) < kv.Value)
             .Select(kv => $"{kv.Key.Kind} {kv.Key.File} ({found.GetValueOrDefault(kv.Key)} of {kv.Value})")
-            .Should().BeEmpty($"a listed site is gone: lower or remove its entry ({Switch}=1)");
+            .Should().BeEmpty($"a listed site is gone: lower or remove its entry; {GeneratedTables.HowToRegenerate("wallclock")}");
     }
 
     [Fact]

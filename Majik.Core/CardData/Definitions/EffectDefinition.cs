@@ -1529,9 +1529,9 @@ public sealed class GrantKeywordToCreaturesYouControlEffectDef : EffectDefinitio
 /// end of turn" (CR 613.1d Layer-4 type-add, CR 514.2 end-of-turn expiry) — the
 /// Liquimetal Coating / Liquimetal Torque family. The targeted declarative verb
 /// onto the pre-existing
-/// <see cref="Majik.Core.Effects.LiquimetalCoatingAddArtifactEffect"/> primitive
+/// <see cref="Majik.Core.Effects.TypeEffects.AddType"/> primitive
 /// (the EOT-expiring Layer-4 add-artifact effect; the source-anchored
-/// <see cref="Majik.Core.Effects.AddCardTypeEffect"/> from the enters-as-copy PR
+/// <see cref="Majik.Core.Effects.TypeEffects.AddType"/> from the enters-as-copy PR
 /// is its non-expiring sibling). At resolution the effect reads the chosen
 /// permanent off <see cref="Majik.Core.Abilities.ResolutionContext.ChosenTargets"/>
 /// at the reserved index and registers the add-artifact modifier on <b>that

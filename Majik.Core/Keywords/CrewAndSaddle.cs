@@ -36,8 +36,8 @@ public static class CrewAndSaddle
         {
             if (SourceStillOnTheBattlefield(ctx) is not { } source) return ValueTask.CompletedTask;
             if (ResolvingGame.Effects(ctx, source.ActiveEffects) is not { } effects) return ValueTask.CompletedTask;
-            effects.Register(new AddCardTypeEffect(source, CardType.Artifact, expiresAtEndOfTurn: true));
-            effects.Register(new AddCardTypeEffect(source, CardType.Creature, expiresAtEndOfTurn: true));
+            effects.Register(TypeEffects.AddType(source, CardType.Artifact, untilEndOfTurn: true));
+            effects.Register(TypeEffects.AddType(source, CardType.Creature, untilEndOfTurn: true));
             return ValueTask.CompletedTask;
         });
         return new ActivatedAbility(

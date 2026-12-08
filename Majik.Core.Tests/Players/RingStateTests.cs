@@ -125,7 +125,7 @@ public class RingStateTests
 
     // -----------------------------------------------------------------------
     // Deferral #4 — "Your Ring-bearer is legendary" routed through a real
-    // Layer-4 GrantSupertypeEffect (CR 205.4 / 701.54c). The effective
+    // Layer-4 TypeEffects.GrantSupertype (CR 205.4 / 701.54c). The effective
     // supertype set carries Legendary, and the grant follows / is revoked
     // when the designation moves.
     // -----------------------------------------------------------------------

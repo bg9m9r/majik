@@ -84,12 +84,10 @@ public static class GreatHallOfTheBiblioplexFactory
                 // CR 613.1c — no-op if already a creature.
                 if (effectsInPlay.Compute(land).Types.Contains(CardType.Creature)) return;
 
-                effectsInPlay.Register(new ManlandCycleAnimateEffect(
+                effectsInPlay.Register(TypeEffects.Animation(
                     land,
-                    keywords: Array.Empty<string>(),
                     subtypes: new[] { CardSubtype.Wizard },
-                    extraTypes: null,
-                    expiresAtEndOfTurn: false));
+                    untilEndOfTurn: false));
                 effectsInPlay.Register(PtEffects.AnimatedBasePt(
                     land, Power, Toughness, untilEndOfTurn: false));
 

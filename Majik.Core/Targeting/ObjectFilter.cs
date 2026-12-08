@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Counters;
@@ -79,6 +80,15 @@ public abstract record ObjectFilter
 
     /// <summary>"Shares a creature type with" the object the source is attached to.</summary>
     public static ObjectFilter SharesCreatureTypeWithAttachedHost { get; } = new SharesTypeWithHost();
+
+    /// <summary>The effect's source is attached to something ("as long as this
+    /// is an Aura", CR 702.103b).</summary>
+    public static ObjectFilter SourceAttached { get; } = new SourceIsAttached();
+
+    /// <summary>"As long as your devotion to [colours] is less than n" (CR 700.5):
+    /// the mana symbols of those colours among the costs of the permanents you control.</summary>
+    public static ObjectFilter YourDevotionBelow(int threshold, params ManaColor[] colors) =>
+        new DevotionBelow(threshold, [.. colors]);
 
     public static ObjectFilter operator &(ObjectFilter a, ObjectFilter b) => new And(a, b);
 
@@ -217,5 +227,31 @@ public abstract record ObjectFilter
         }
 
         internal override CharacteristicSet Reads => CharacteristicSet.Subtypes;
+    }
+
+    internal sealed record SourceIsAttached : ObjectFilter
+    {
+        public override bool Matches(EffectScope scope, BoardObject obj, ObjectCharacteristics now) =>
+            scope.View.Board.Find(scope.Source)?.AttachedTo is not null;
+
+        internal override CharacteristicSet Reads => CharacteristicSet.None;
+    }
+
+    internal sealed record DevotionBelow(int Threshold, ImmutableArray<ManaColor> Colors) : ObjectFilter
+    {
+        public override bool Matches(EffectScope scope, BoardObject obj, ObjectCharacteristics now)
+        {
+            var devotion = 0;
+            foreach (var index in scope.View.Board.IndexesIn(ZoneType.Battlefield))
+            {
+                var row = scope.View.Row(index);
+                if (row.Controller != scope.You || string.IsNullOrEmpty(row.ManaCost)) continue;
+                var cost = ManaCost.Parse(row.ManaCost);
+                foreach (var color in Colors) devotion += Game.Devotion.Pips(cost, color);
+            }
+            return devotion < Threshold;
+        }
+
+        internal override CharacteristicSet Reads => CharacteristicSet.ManaCost | CharacteristicSet.Controller;
     }
 }

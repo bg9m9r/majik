@@ -1,3 +1,4 @@
+using Majik.Core.Cards.Types;
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Costs;
@@ -16,7 +17,7 @@ namespace Majik.Core.CardData.Factories;
 ///    {1}{G}{U}: Until end of turn, Lumbering Falls becomes a 3/3 green
 ///    and blue Elemental creature with hexproof. It's still a land."
 ///
-/// See <see cref="ManlandCycleAnimateEffect"/> /
+/// See <see cref="TypeEffects.Animation"/> /
 /// <see cref="Majik.Core.Effects.PtEffects.AnimatedBasePt"/> for the shared v1 layer-system
 /// posture used across the Worldwake / BFZ / OGW manland cycle. Hexproof
 /// is granted as a keyword string ("Hexproof"); the engine's
@@ -57,8 +58,10 @@ public static class LumberingFallsFactory
             {
                 var effectsInPlay = ResolvingGame.Effects(rc, effects);
                 if (effectsInPlay == null) return;
-                effectsInPlay.Register(new ManlandCycleAnimateEffect(
-                    land, new[] { "Hexproof" }));
+                effectsInPlay.Register(TypeEffects.Animation(
+                    land,
+                    subtypes: new[] { CardSubtype.Elemental },
+                    keywords: new[] { "Hexproof" }));
                 effectsInPlay.Register(PtEffects.AnimatedBasePt(land, 3, 3));
             });
 
