@@ -1,5 +1,5 @@
 card	line	proved by	text
 Underground River	hash	aedeff2b29d61918	
-Underground River	0	-	(no mana cost) Land
+Underground River	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land
 Underground River	1	family:tap-for-mana(C)	{T}: Add {C}.
-Underground River	2	-	{T}: Add {U} or {B}. This land deals 1 damage to you.
+Underground River	2	family:tap-for-mana-and-damage(U or B;1)	{T}: Add {U} or {B}. This land deals 1 damage to you.

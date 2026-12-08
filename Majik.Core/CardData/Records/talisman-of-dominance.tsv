@@ -2,4 +2,4 @@ card	line	proved by	text
 Talisman of Dominance	hash	152beda3960b06e5	
 Talisman of Dominance	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2} Artifact
 Talisman of Dominance	1	family:tap-for-mana(C)	{T}: Add {C}.
-Talisman of Dominance	2	-	{T}: Add {U} or {B}. This artifact deals 1 damage to you.
+Talisman of Dominance	2	family:tap-for-mana-and-damage(U or B;1)	{T}: Add {U} or {B}. This artifact deals 1 damage to you.

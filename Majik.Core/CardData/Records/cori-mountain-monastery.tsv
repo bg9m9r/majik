@@ -1,6 +1,6 @@
 card	line	proved by	text
 Cori Mountain Monastery	hash	1f9fdd13d7e6cbfd	
 Cori Mountain Monastery	0	-	(no mana cost) Land
-Cori Mountain Monastery	1	-	This land enters tapped unless you control a Plains or an Island.
+Cori Mountain Monastery	1	family:enters-tapped-unless-you-control(Plains or Island)	This land enters tapped unless you control a Plains or an Island.
 Cori Mountain Monastery	2	family:tap-for-mana(R)	{T}: Add {R}.
 Cori Mountain Monastery	3	-	{3}{R}, {T}: Exile the top card of your library. Until the end of your next turn, you may play that card.

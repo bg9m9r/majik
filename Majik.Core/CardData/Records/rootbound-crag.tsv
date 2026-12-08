@@ -1,5 +1,5 @@
 card	line	proved by	text
 Rootbound Crag	hash	6a978d61e16cdbf2	
-Rootbound Crag	0	-	(no mana cost) Land
-Rootbound Crag	1	-	This land enters tapped unless you control a Mountain or a Forest.
+Rootbound Crag	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land
+Rootbound Crag	1	family:enters-tapped-unless-you-control(Mountain or Forest)	This land enters tapped unless you control a Mountain or a Forest.
 Rootbound Crag	2	family:tap-for-mana(R or G)	{T}: Add {R} or {G}.

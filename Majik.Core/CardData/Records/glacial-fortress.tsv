@@ -1,5 +1,5 @@
 card	line	proved by	text
 Glacial Fortress	hash	9b9ca55f05bbf9e8	
-Glacial Fortress	0	-	(no mana cost) Land
-Glacial Fortress	1	-	This land enters tapped unless you control a Plains or an Island.
+Glacial Fortress	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land
+Glacial Fortress	1	family:enters-tapped-unless-you-control(Plains or Island)	This land enters tapped unless you control a Plains or an Island.
 Glacial Fortress	2	family:tap-for-mana(W or U)	{T}: Add {W} or {U}.

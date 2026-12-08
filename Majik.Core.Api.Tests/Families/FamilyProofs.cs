@@ -26,6 +26,10 @@ public static class FamilyProofs
         PainManaLinesInAGameTests.Family,
         PayLifeOrEntersTappedLinesInAGameTests.Family,
         EntersTappedUnlessLinesInAGameTests.Family,
+        DamageToAnyTargetLinesInAGameTests.Family,
+        DestroyTargetLinesInAGameTests.Family,
+        CounterTargetSpellLinesInAGameTests.Family,
+        DrawCardsLinesInAGameTests.Family,
     ];
 
     /// <summary>Cards all of whose rules text is claimed by families: line 0

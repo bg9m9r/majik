@@ -1,5 +1,5 @@
 card	line	proved by	text
 Wall of Frost	hash	50438d06da6a2857	
 Wall of Frost	0	-	{1}{U}{U} Creature — Wall 0/7
-Wall of Frost	1	-	Defender
+Wall of Frost	1	family:combat-keyword(defender)	Defender
 Wall of Frost	2	-	Whenever this creature blocks a creature, that creature doesn't untap during its controller's next untap step.

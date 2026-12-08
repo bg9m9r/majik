@@ -1,4 +1,4 @@
 card	line	proved by	text
 Dreadbore	hash	4853ba00476f38ce	
-Dreadbore	0	-	{B}{R} Sorcery
-Dreadbore	1	-	Destroy target creature or planeswalker.
+Dreadbore	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{B}{R} Sorcery
+Dreadbore	1	family:destroy-target(creature or planeswalker)	Destroy target creature or planeswalker.

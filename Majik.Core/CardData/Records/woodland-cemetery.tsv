@@ -1,5 +1,5 @@
 card	line	proved by	text
 Woodland Cemetery	hash	85986089e013d8cc	
-Woodland Cemetery	0	-	(no mana cost) Land
-Woodland Cemetery	1	-	This land enters tapped unless you control a Swamp or a Forest.
+Woodland Cemetery	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land
+Woodland Cemetery	1	family:enters-tapped-unless-you-control(Swamp or Forest)	This land enters tapped unless you control a Swamp or a Forest.
 Woodland Cemetery	2	family:tap-for-mana(B or G)	{T}: Add {B} or {G}.

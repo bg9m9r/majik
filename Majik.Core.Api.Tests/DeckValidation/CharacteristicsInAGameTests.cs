@@ -52,11 +52,11 @@ public sealed class CharacteristicsInAGameTests
     {
         ["Cling to Dust"] = "#4374 the proof casts with an empty stack; a spell that needs a spell or a graveyard card as its target has none",
         ["Daze"] = "#4910 one mana short, its alternative cost still pays for it",
+        ["Dispel"] = "#4374 the proof has no spell that costs {0} for a spell that answers only instants",
         ["Fireblast"] = "#4910 one mana short, its alternative cost still pays for it",
         ["Flare of Duplication"] = "#4374 the proof casts with an empty stack; a spell that needs a spell or a graveyard card as its target has none",
         ["Fury"] = "#4910 alone on the battlefield, its enters ability can only target itself",
-        ["Lotus Petal"] = "#4910 the proof has no \"one mana short\" case for a card that costs {0}",
-        ["Phyrexian Walker"] = "#4910 the proof has no \"one mana short\" case for a card that costs {0}",
+        ["Mantis Rider"] = "#4973 the snapshot shows its mana cost out of the printed order",
         ["Red Elemental Blast"] = "#4374 the proof casts with an empty stack; a spell that needs a spell or a graveyard card as its target has none",
         ["Snuff Out"] = "#4910 one mana short, its alternative cost still pays for it",
         ["Urza's Mine"] = "#4373 the snapshot shows the subtype \"Urzas\", not \"Urza's\"",
@@ -121,7 +121,8 @@ public sealed class CharacteristicsInAGameTests
         {
             await CastForExactlyItsCost(printed);
             // A Phyrexian pip may be paid with 2 life instead of mana (CR 107.4f): a cost with one is castable a mana short.
-            if (!(printed.ManaCost ?? "").Contains("/P", StringComparison.Ordinal))
+            // A card that costs {0} has no smaller payment: it is cast with no mana at all (#4910).
+            if (!(printed.ManaCost ?? "").Contains("/P", StringComparison.Ordinal) && PayingLands(printed).Count > 0)
             {
                 await NotCastable(printed, OneShort(printed), "one mana short");
                 if (WrongColour(printed) is { } wrong)
@@ -391,7 +392,7 @@ public sealed class CharacteristicsInAGameTests
     /// every other card.</summary>
     private static string? SpellItAnswers(string text)
     {
-        var m = System.Text.RegularExpressions.Regex.Match(text, @"Counter target (?<kind>noncreature |colorless |creature |artifact )?spell");
+        var m = System.Text.RegularExpressions.Regex.Match(text, @"Counter target (?<kind>noncreature |colorless |creature |artifact |artifact or enchantment )?spell");
         // A modal spell with a mode that needs no spell is cast with that mode (Pyroblast).
         if (!m.Success || text.StartsWith("Choose one", StringComparison.Ordinal)) return null;
         return m.Groups["kind"].Value == "creature " ? "Memnite" : "Lotus Petal";
@@ -447,7 +448,8 @@ public sealed class CharacteristicsInAGameTests
         {
             if (pip == "X") { lands.Add("Wastes"); continue; }
             if (int.TryParse(pip, out var n)) { lands.AddRange(Enumerable.Repeat("Wastes", n)); continue; }
-            lands.Add(BasicFor[pip[0]]);
+            // A hybrid pip ({W/U}, {2/R}) is paid with its first colour.
+            lands.Add(BasicFor[pip.First(BasicFor.ContainsKey)]);
         }
         return lands;
     }

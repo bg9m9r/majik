@@ -1,6 +1,6 @@
 card	line	proved by	text
 Ball Lightning	hash	5e38ee76e0a9222d	
 Ball Lightning	0	-	{R}{R}{R} Creature — Elemental 6/1
-Ball Lightning	1	-	Trample
-Ball Lightning	2	-	Haste
+Ball Lightning	1	family:combat-keyword(trample)	Trample
+Ball Lightning	2	family:combat-keyword(haste)	Haste
 Ball Lightning	3	-	At the beginning of the end step, sacrifice this creature.

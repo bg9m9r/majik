@@ -1,5 +1,5 @@
 card	line	proved by	text
 Hinterland Harbor	hash	86a142e29c276117	
-Hinterland Harbor	0	-	(no mana cost) Land
-Hinterland Harbor	1	-	This land enters tapped unless you control a Forest or an Island.
+Hinterland Harbor	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land
+Hinterland Harbor	1	family:enters-tapped-unless-you-control(Forest or Island)	This land enters tapped unless you control a Forest or an Island.
 Hinterland Harbor	2	family:tap-for-mana(G or U)	{T}: Add {G} or {U}.

@@ -1,4 +1,4 @@
 card	line	proved by	text
 Dimir Signet	hash	a2c0415424fc9714	
 Dimir Signet	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2} Artifact
-Dimir Signet	1	-	{1}, {T}: Add {U}{B}.
+Dimir Signet	1	family:pay-and-tap-for-mana(1;UB)	{1}, {T}: Add {U}{B}.

@@ -1,5 +1,5 @@
 card	line	proved by	text
 Drowned Catacomb	hash	84ef36c1f0ede76d	
-Drowned Catacomb	0	-	(no mana cost) Land
-Drowned Catacomb	1	-	This land enters tapped unless you control an Island or a Swamp.
+Drowned Catacomb	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land
+Drowned Catacomb	1	family:enters-tapped-unless-you-control(Island or Swamp)	This land enters tapped unless you control an Island or a Swamp.
 Drowned Catacomb	2	family:tap-for-mana(U or B)	{T}: Add {U} or {B}.

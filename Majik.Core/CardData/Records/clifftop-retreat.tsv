@@ -1,5 +1,5 @@
 card	line	proved by	text
 Clifftop Retreat	hash	795ec6076e33ba28	
 Clifftop Retreat	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land
-Clifftop Retreat	1	-	This land enters tapped unless you control a Mountain or a Plains.
+Clifftop Retreat	1	family:enters-tapped-unless-you-control(Mountain or Plains)	This land enters tapped unless you control a Mountain or a Plains.
 Clifftop Retreat	2	family:tap-for-mana(R or W)	{T}: Add {R} or {W}.

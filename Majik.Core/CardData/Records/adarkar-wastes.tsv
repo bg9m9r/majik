@@ -1,5 +1,5 @@
 card	line	proved by	text
 Adarkar Wastes	hash	65ec837331c7b93b	
-Adarkar Wastes	0	-	(no mana cost) Land
+Adarkar Wastes	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land
 Adarkar Wastes	1	family:tap-for-mana(C)	{T}: Add {C}.
-Adarkar Wastes	2	-	{T}: Add {W} or {U}. This land deals 1 damage to you.
+Adarkar Wastes	2	family:tap-for-mana-and-damage(W or U;1)	{T}: Add {W} or {U}. This land deals 1 damage to you.
