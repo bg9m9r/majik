@@ -8,6 +8,7 @@ using Majik.Core.Keywords;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Services;
+using Majik.Core.Tokens;
 using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
@@ -37,11 +38,8 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// - <b>ETB trigger</b> (CR 603.1 / 603.6a): "When Niko enters, create two
 ///   Shard tokens." Wired via <see cref="Triggers.OnEnterBattlefieldSelf"/>.
-///   Each Shard is a bespoke colourless Enchantment token (CR 111.4) carrying
-///   the activated ability "{2}, Sacrifice this token: Scry 1, then draw a
-///   card." — built by <see cref="CreateShard"/> (the enchantment-token
-///   analogue of <see cref="TokenFactory.CreateClue"/>'s {2}+sac+draw shape,
-///   with a Scry 1 step (CR 701.20) sequenced before the draw).
+///   The Shard is the predefined token (CR 111.10e,
+///   <see cref="PredefinedToken.Shard"/>).
 ///
 /// - <b>Activated ability</b> (CR 602): "{2}, {T}: Exile target nonlegendary
 ///   creature you control. Shards you control become copies of it until the
@@ -76,15 +74,6 @@ namespace Majik.Core.CardData.Factories;
 /// somehow noncreature — Niko is Legendary so the nonlegendary filter already
 /// excludes it.
 ///
-/// ## Scry 1, then draw (Shard token)
-/// The Shard's sac ability runs the standard <see cref="ScryAction"/> pipeline
-/// for N=1 (CR 701.20) — consulting the resolving agent's
-/// <see cref="IPlayerAgent.ChooseScryDecisionAsync"/>, defaulting to
-/// "keep on top" when no agent is wired — then draws one card (CR 121.1; empty
-/// library flags the SBA loss via
-/// <see cref="Player.MarkTriedToDrawFromEmptyLibrary"/>), mirroring the
-/// Clue/Charming-Prince shapes.
-///
 /// ## Deferred (v1 gaps)
 /// - <b>Lossy copy snapshot</b>: the Shards' copy of the exiled creature
 ///   inherits the same v1 lossiness documented on
@@ -106,12 +95,6 @@ public static class NikoLightOfHopeFactory
 
     /// <summary>The exile/copy/return activated ability's {2} mana cost.</summary>
     public const string AbilityManaCost = "{2}";
-
-    /// <summary>The Shard token's sac-to-scry-draw {2} mana cost.</summary>
-    public const string ShardSacCost = "{2}";
-
-    /// <summary>The Shard token's Scry amount (CR 701.20).</summary>
-    public const int ShardScryAmount = 1;
 
     /// <summary>
     /// Construct Niko with no runtime services wired. The ETB trigger + the
@@ -162,8 +145,7 @@ public static class NikoLightOfHopeFactory
             rc =>
             {
                 var controller = niko.Controller ?? owner;
-                CreateShard(controller, ResolvingGame.Zones(rc, zones));
-                CreateShard(controller, ResolvingGame.Zones(rc, zones));
+                TokenFactory.CreatePredefined(PredefinedToken.Shard, controller, 2, ResolvingGame.Zones(rc, zones));
             });
 
         var etbTrigger = new TriggeredAbility(
@@ -264,9 +246,9 @@ public static class NikoLightOfHopeFactory
         // information. Done before the exile move so the copiable values are
         // read while target is still on the battlefield.
         var shards = controller.Zones.Battlefield.GetCards()
-            .OfType<Enchantment>()
-            .Where(e => e.IsToken && e.Name == ShardName
-                        && ReferenceEquals(e.Controller, controller))
+            .OfType<Permanent>()
+            .Where(p => p.GetEffectiveSubtypes().Contains(CardSubtype.Shard)
+                        && ReferenceEquals(p.Controller, controller))
             .ToList();
 
         // CR 707.2 / 613.2 Layer 1 — "Shards you control become copies of it
@@ -340,112 +322,5 @@ public static class NikoLightOfHopeFactory
             effects: new IEffect[] { returnEffect });
 
         triggers.RegisterDelayed(delayed);
-    }
-
-    /// <summary>The printed name of the Shard token (CR 111.4).</summary>
-    public const string ShardName = "Shard";
-
-    /// <summary>
-    /// CR 111.4 — build a Shard token: a colourless Enchantment token carrying
-    /// "{2}, Sacrifice this token: Scry 1, then draw a card." and put it onto
-    /// <paramref name="controller"/>'s battlefield. The Shard is bespoke (not in
-    /// <see cref="TokenFactory"/>) because it is an Enchantment token with a
-    /// scry-then-draw activated ability — a shape unique to Niko. Returns the
-    /// minted Shard.
-    /// </summary>
-    public static Enchantment CreateShard(Player controller, ZoneService? zones = null)
-    {
-        ArgumentNullException.ThrowIfNull(controller);
-
-        var shard = new Enchantment(ShardName, manaCost: "")
-        {
-            Owner = controller,
-            Controller = controller,
-            IsToken = true,
-        };
-
-        // CR 111.4 — Shard tokens are colourless (no colour indicator).
-        shard.SetTokenColors(Array.Empty<ManaColor>());
-
-        // "{2}, Sacrifice this token: Scry 1, then draw a card."
-        shard.AddAbility(BuildShardSacAbility(shard, controller));
-
-        // CR 111.1-2 — a new object is put onto the battlefield from no zone,
-        // replaced and announced once by the zone service (#3933).
-        ZoneService.PutNewObjectOntoBattlefield(shard, controller, zones);
-
-        return shard;
-    }
-
-    /// <summary>
-    /// "{2}, Sacrifice this token: Scry 1, then draw a card." — the Shard's sac
-    /// ability (CR 701.20 + CR 121.1). Two costs ({2} mana + sacrifice-self) and
-    /// a single effect that scries 1 (consulting the resolving agent; default
-    /// keep-on-top) then draws one card. The sacrifice move is performed inside
-    /// the effect closure because <see cref="AdditionalCost.Sacrifice"/> is a
-    /// no-op payment stub on the cost side (Clue / Food / Blood precedent).
-    /// </summary>
-    private static ActivatedAbility BuildShardSacAbility(Enchantment shard, Player controller)
-    {
-        var costs = new ICost[]
-        {
-            new ManaCostCost(ShardSacCost),
-            AdditionalCost.Sacrifice(shard),
-        };
-
-        var effect = new Effect(
-            "Shard: sacrifice self, scry 1, then draw a card",
-            async ctx =>
-            {
-                // CR 701.16 — sacrifice payment (AdditionalCost.Sacrifice is a
-                // no-op stub; Clue/Food/Blood precedent). Idempotent re-entry
-                // guard. Credit the cost-payer on the ambient bus so "whenever
-                // you sacrifice …" payoffs fire (best-effort).
-                if (shard.Zone == ZoneType.Battlefield)
-                {
-                    var wasToken = shard.IsToken; // CR 111.7 — snapshot pre-move.
-                    controller.Zones.Battlefield.RemoveCard(shard);
-                    controller.Zones.Graveyard.AddCard(shard);
-                    shard.SetZone(ZoneType.Graveyard);
-
-                    Majik.Core.Events.EventBusRegistry.Get(controller)
-                        ?.Publish(new Majik.Core.Events.PermanentSacrificedEvent(
-                            shard, controller, wasToken));
-                }
-
-                // CR 701.20 — Scry 1: consult the resolving agent; default to
-                // keep-on-top (empty ToBottom) when no agent is wired.
-                var peeked = ScryAction.Peek(controller, ShardScryAmount);
-                if (!ScryAction.NothingToSee(controller, ShardScryAmount, peeked))
-                {
-                    var agent = ctx.AgentFor(controller);
-                    ScryAction.ScryDecision decision;
-                    if (agent != null)
-                    {
-                        decision = await agent.ChooseScryDecisionAsync(ctx.Game, peeked)
-                            .ConfigureAwait(false);
-                    }
-                    else
-                    {
-                        decision = new ScryAction.ScryDecision(
-                            ToBottom: Array.Empty<ICard>(),
-                            TopOrder: peeked.ToList());
-                    }
-
-                    ScryAction.Apply(controller, ShardScryAmount, decision);
-                }
-
-                // CR 121.1 — "then draw a card". Empty library flags the SBA
-                // loss via the standard helper (Clue / Blood parity).
-                var top = controller.Zones.Library.GetCards().FirstOrDefault();
-                if (top == null)
-                {
-                    controller.MarkTriedToDrawFromEmptyLibrary();
-                    return;
-                }
-                Fx.CompleteDraw(controller, top);
-            });
-
-        return new ActivatedAbility(shard, controller, costs: costs, effects: new IEffect[] { effect });
     }
 }

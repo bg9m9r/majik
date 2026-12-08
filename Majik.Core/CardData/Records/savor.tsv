@@ -1,4 +1,4 @@
 card	line	proved by	text
 Savor	hash	12484a4633fb9d41	
-Savor	0	-	{1}{B} Instant
-Savor	1	-	Target creature gets -2/-2 until end of turn. Create a Food token.
+Savor	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{B} Instant
+Savor	1	PredefinedTokenCardsInAGameTests.Savor_ShrinksTheTargetUntilEndOfTurn_AndCreatesAFood	Target creature gets -2/-2 until end of turn. Create a Food token.

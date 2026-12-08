@@ -1,5 +1,5 @@
 card	line	proved by	text
 Seize the Spoils	hash	3d8af61d33c31b2e	
-Seize the Spoils	0	-	{2}{R} Sorcery
-Seize the Spoils	1	-	As an additional cost to cast this spell, discard a card.
-Seize the Spoils	2	-	Draw two cards and create a Treasure token.
+Seize the Spoils	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{R} Sorcery
+Seize the Spoils	1	PredefinedTokenCardsInAGameTests.SeizeTheSpoils_DiscardsACard_DrawsTwoAndCreatesATreasure	As an additional cost to cast this spell, discard a card.
+Seize the Spoils	2	PredefinedTokenCardsInAGameTests.SeizeTheSpoils_DiscardsACard_DrawsTwoAndCreatesATreasure	Draw two cards and create a Treasure token.
