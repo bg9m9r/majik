@@ -559,11 +559,11 @@ public class AgentPromptYesNoFromHandTests
             effects: Array.Empty<Majik.Core.Abilities.IEffect>());
         bus.Publish(new Majik.Core.Domain.DomainEvents.SpellCastEvent(spell));
 
-        // Trip the trigger's resolve effect directly.
+        // Resolve the trigger: it carries the caster it fired for.
         var trigger = sentinel.Abilities
             .OfType<Majik.Core.Abilities.TriggeredAbility>()
             .First();
-        foreach (var ef in trigger.Effects) ef.Execute();
+        trigger.Resolve();
 
         lib.Zone.Should().Be(ZoneType.Hand,
             "declined CostToDecline prompt → controller draws 1");

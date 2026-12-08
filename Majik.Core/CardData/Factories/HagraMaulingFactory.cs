@@ -119,13 +119,9 @@ public static class HagraMaulingFactory
                 // {2}{B}{B}, never over-discounting.
                 if (opponents.Count == 0) return 0;
 
-                // A permanent stays in its owner's battlefield list whoever
-                // controls it, so every list is read and the controller asked.
-                var basics = ctx.AllPlayers
-                    .SelectMany(static p => p.Zones.Battlefield.GetCards())
-                    .Where(static c => c is Land land && land.HasSupertype(CardSupertype.Basic))
-                    .ToList();
-                var anOpponentControlsNoBasic = opponents.Any(o => !basics.Any(b => ReferenceEquals(b.Controller, o)));
+                // CR 110.2 — a player's battlefield list is what that player controls.
+                var anOpponentControlsNoBasic = opponents.Any(static o => !o.Zones.Battlefield.GetCards()
+                    .Any(static c => c is Land land && land.HasSupertype(CardSupertype.Basic)));
                 return anOpponentControlsNoBasic ? 1 : 0;
             },
             description: "costs {1} less to cast if an opponent controls no basic lands"));

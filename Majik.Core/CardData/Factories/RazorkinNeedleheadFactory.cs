@@ -142,14 +142,12 @@ public static class RazorkinNeedleheadFactory
         // drawer). No "first draw is free" exception, unlike Orcish
         // Bowmasters — every opponent draw fires, so no per-step counter.
         // ----------------------------------------------------------------
-        var pendingTarget = new Player?[] { null };
-
-        var drawCondition = new EventTriggerCondition<CardDrawnEvent>((e, _) =>
+        var drawCondition = new EventTriggerCondition<CardDrawnEvent>((e, ability) =>
         {
             var drawer = e.Player;
             if (drawer == null) return false;
             if (ReferenceEquals(drawer, card.Controller ?? owner)) return false;
-            pendingTarget[0] = drawer;
+            (ability as TriggeredAbility)?.SetTriggeringPlayer(drawer);
             return true;
         });
 
@@ -159,12 +157,11 @@ public static class RazorkinNeedleheadFactory
             condition: drawCondition,
             effects: new IEffect[]
             {
-                new Effect(
+                Effect.WithContext(
                     $"{CardName}: deal {DamagePerOpponentDraw} damage to the drawing opponent",
-                    () =>
+                    rc =>
                     {
-                        var target = pendingTarget[0];
-                        pendingTarget[0] = null;
+                        var target = rc.TriggeringPlayer; // this firing's "them" (CR 603.2c)
                         if (target == null) return;
                         // CR 119.3 — 1 damage to the drawing opponent. Routed
                         // through Fx.DealDamage(player) → Player.LoseLife so

@@ -132,6 +132,22 @@ public class ThreeSeatTargetOpponentTests
     }
 
     [Fact]
+    [ThreeSeatProof("Archon of Cruelty", 2, Target)]
+    public async Task ArchonOfCruelty_WhenItAttacksOneOpponent_TheOtherMayBeTheTarget()
+    {
+        foreach (var player in _game.Players) GiveLibrary(player, 2);
+        var archon = (Creature)_game.Place(Alice, "Archon of Cruelty");
+        _game.Script(Alice).QueueAttackers(new CombatPlan([new AttackerDeclaration(archon, Bob)]));
+        _game.Script(Alice).QueueTargets([Carol]);
+
+        await _game.RunTurnAsync(Alice);
+
+        BothOpponentsWereOffered();
+        Carol.LifeTotal.Should().Be(17, "the target need not be the defending player");
+        Bob.LifeTotal.Should().Be(14, "the Archon's combat damage and nothing else");
+    }
+
+    [Fact]
     [ThreeSeatProof("Hollow Marauder", 3, Target)]
     [ThreeSeatProof("Hollow Marauder", 3, OpponentWordings.AnOpponent)]
     public async Task HollowMarauder_OneTargetedOpponentDiscards_AndTheOtherDoesNot()
@@ -184,6 +200,16 @@ public class ThreeSeatTargetOpponentTests
         BothOpponentsWereOffered();
         Carol.PoisonCounters.Should().Be(0);
         Bob.PoisonCounters.Should().Be(3, "Bob was not the target");
+
+        // "That player can't get counters": Carol only.
+        await ResolveAsync(() =>
+        {
+            Carol.AddPoisonCounters(1);
+            Bob.AddPoisonCounters(1);
+        });
+
+        Carol.PoisonCounters.Should().Be(0);
+        Bob.PoisonCounters.Should().Be(4);
     }
 
     [Fact]
@@ -303,6 +329,22 @@ public class ThreeSeatTargetOpponentTests
         BothOpponentsWereOffered();
         Carol.LifeTotal.Should().Be(19);
         Bob.LifeTotal.Should().Be(20);
+    }
+
+    [Fact]
+    [ThreeSeatProof("Hired Claw", 1, Target)]
+    public async Task HiredClaw_WhenYouAttackWithALizard_DamagesTheTargetedOpponent()
+    {
+        foreach (var player in _game.Players) GiveLibrary(player, 2);
+        var claw = (Creature)_game.Place(Alice, "Hired Claw");
+        _game.Script(Alice).QueueAttackers(new CombatPlan([new AttackerDeclaration(claw, Bob)]));
+        _game.Script(Alice).QueueTargets([Carol]);
+
+        await _game.RunTurnAsync(Alice);
+
+        BothOpponentsWereOffered();
+        Carol.LifeTotal.Should().Be(19, "the trigger's target need not be the defending player");
+        Bob.LifeTotal.Should().Be(19, "the Claw's combat damage and nothing else");
     }
 
     // ── When you cast this spell ────────────────────────────────────────

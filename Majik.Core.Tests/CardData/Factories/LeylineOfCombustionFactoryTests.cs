@@ -1,3 +1,4 @@
+using Majik.TestSupport;
 using System.Linq;
 using FluentAssertions;
 using Majik.Core.Abilities;
@@ -138,7 +139,7 @@ public class LeylineOfCombustionFactoryTests
         var trigger = leyline.Abilities.OfType<TriggeredAbility>().Single();
         _bob.LifeTotal.Should().Be(20);
 
-        foreach (var e in trigger.Effects) e.Execute();
+        trigger.Resolve();
 
         _bob.LifeTotal.Should().Be(18,
             "Combustion deals 2 damage to the controller of the targeting spell (Bob)");

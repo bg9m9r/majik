@@ -102,6 +102,10 @@ public class ThreeSeatAnOpponentTests
         Carol.LifeTotal.Should().Be(18, "Carol is an opponent too");
         Bob.LifeTotal.Should().Be(18);
         Alice.LifeTotal.Should().Be(18);
+
+        (await BoltAsync(Alice, Bob)).Should().BeTrue();
+        Alice.LifeTotal.Should().Be(18, "Alice is not her own opponent");
+        Bob.LifeTotal.Should().Be(15, "the Bolt alone");
     }
 
     [Fact]
@@ -118,6 +122,11 @@ public class ThreeSeatAnOpponentTests
         (await BoltAsync(Carol, Alice)).Should().BeTrue();
         Carol.LifeTotal.Should().Be(15, "Carol is an opponent too");
         Bob.LifeTotal.Should().Be(15);
+
+        // No answer is queued for Alice: being asked would throw.
+        (await BoltAsync(Alice, Bob)).Should().BeTrue();
+        Alice.LifeTotal.Should().Be(14, "two Bolts; Alice is not her own opponent");
+        Bob.LifeTotal.Should().Be(12);
     }
 
     [Fact]
@@ -149,6 +158,9 @@ public class ThreeSeatAnOpponentTests
         await BoltAsync(Carol, Alice);
 
         Alice.LifeTotal.Should().Be(20, "both Bolts have the revealed card's mana value");
+
+        await BoltAsync(Alice, Bob);
+        Bob.LifeTotal.Should().Be(17, "Alice's own spell is not countered");
     }
 
     [Fact]
@@ -180,6 +192,13 @@ public class ThreeSeatAnOpponentTests
         Alice.Zones.Battlefield.Count.Should().Be(2);
         await BoltAsync(Carol, Alice);
         Alice.Zones.Battlefield.Count.Should().Be(3, "Carol is an opponent too");
+        await BoltAsync(Alice, Bob);
+        Alice.Zones.Battlefield.Count.Should().Be(3, "Alice is not her own opponent");
+
+        _game.SetTurn(Bob, StepStateType.PreCombatMain, 2);
+        await BoltAsync(Carol, Alice);
+        ExpectedFailure.Because(4443, () =>
+            Alice.Zones.Battlefield.Count.Should().Be(3, "it is not Alice's turn"));
     }
 
     [Fact]
@@ -214,6 +233,8 @@ public class ThreeSeatAnOpponentTests
         Alice.Zones.Hand.Count.Should().Be(1);
         await BoltAsync(Carol, Alice);
         Alice.Zones.Hand.Count.Should().Be(2, "Carol is an opponent too, with a first spell of her own");
+        await BoltAsync(Alice, Bob);
+        Alice.Zones.Hand.Count.Should().Be(2, "Alice is not her own opponent");
     }
 
     // ── Whenever an opponent draws ──────────────────────────────────────
@@ -267,6 +288,8 @@ public class ThreeSeatAnOpponentTests
         Alice.Zones.Hand.Count.Should().Be(1);
         await DoAsync(() => Fx.DrawCards(Carol, 2));
         Alice.Zones.Hand.Count.Should().Be(2, "Carol is an opponent too, with a second card of her own");
+        await DoAsync(() => Fx.DrawCards(Alice, 1));
+        Alice.Zones.Hand.Count.Should().Be(3, "Alice's own second card draws nothing more");
     }
 
     // ── Whenever an opponent loses or gains life ────────────────────────
@@ -386,6 +409,8 @@ public class ThreeSeatAnOpponentTests
         Alice.LifeTotal.Should().Be(21);
         await BoltAsync(Alice, each[Carol]);
         Alice.LifeTotal.Should().Be(22, "Carol is an opponent too");
+        await BoltAsync(Alice, each[Alice]);
+        Alice.LifeTotal.Should().Be(22, "Alice's own creature is not an opponent's");
     }
 
     // ── Bloodchief Ascension ────────────────────────────────────────────
@@ -443,6 +468,9 @@ public class ThreeSeatAnOpponentTests
 
         await BoltAsync(Carol, bears);
         Carol.LifeTotal.Should().Be(18, "Carol is an opponent too");
+
+        await BoltAsync(Alice, Alice);
+        Alice.LifeTotal.Should().Be(14, "two Bolts at Alice; her own does not set it off");
     }
 
     [Fact]
@@ -456,6 +484,8 @@ public class ThreeSeatAnOpponentTests
         await BoltAsync(Carol, Alice);
 
         Alice.LifeTotal.Should().Be(20, "neither opponent paid {1}");
+        await BoltAsync(Alice, Alice);
+        Alice.LifeTotal.Should().Be(17, "Alice's own spell is not countered");
     }
 
     [Fact]
@@ -473,6 +503,9 @@ public class ThreeSeatAnOpponentTests
             await _game.ResolveAsync();
             smasher.Zone.Should().Be(ZoneType.Battlefield, $"{opponent.Name} had no card to discard");
         }
+
+        await BoltAsync(Alice, smasher);
+        ((Creature)smasher).Damage.Should().Be(3, "Alice's own spell is not countered");
     }
 
     [Fact]
@@ -487,6 +520,8 @@ public class ThreeSeatAnOpponentTests
         Alice.Zones.Hand.Count.Should().Be(1);
         await BoltAsync(Carol, bears[1]);
         Alice.Zones.Hand.Count.Should().Be(2, "Carol is an opponent too");
+        await BoltAsync(Alice, _game.Place(Alice, "Grizzly Bears"));
+        Alice.Zones.Hand.Count.Should().Be(2, "Alice is not her own opponent");
     }
 
     // ── Damage to an opponent ───────────────────────────────────────────
@@ -708,6 +743,9 @@ public class ThreeSeatAnOpponentTests
         Bob.LifeTotal.Should().Be(14);
         each[Carol].Zone.Should().Be(ZoneType.Graveyard, "6 damage to a 6/6 an opponent controls");
         each[Bob].Zone.Should().Be(ZoneType.Graveyard);
+
+        await BoltAsync(Alice, each[Alice]);
+        each[Alice].Zone.Should().Be(ZoneType.Battlefield, "Alice's own creature takes no doubled damage");
     }
 
     [Fact]
@@ -722,6 +760,81 @@ public class ThreeSeatAnOpponentTests
 
         Power(each[Bob]).Should().Be(3);
         Power(each[Carol]).Should().Be(3, "Carol is an opponent too");
+        await BoltAsync(Alice, each[Alice]);
+        Power(each[Alice]).Should().Be(6, "Alice's own creature is damaged as usual");
+    }
+
+    // ── Both opponents set it off before either trigger resolves ─────────
+
+    /// <summary>Casts without resolving, so the next player can respond.</summary>
+    private async Task CastBoltInResponseAsync(Player caster, object target)
+    {
+        var bolt = _game.Place(caster, "Lightning Bolt", ZoneType.Hand);
+        _game.AddMana(caster, "R");
+        (await _game.CastAsync(caster, bolt, target)).Should().BeTrue();
+    }
+
+    /// <summary>CR 603.2c, 603.3 — each firing keeps its own "that player".</summary>
+    [Theory]
+    [InlineData("Cindervines", 14, 19)]
+    [InlineData("Kambal, Consul of Allocation", 18, 18)]
+    [InlineData("Painful Quandary", 14, 15)]
+    [InlineData("Leyline of Combustion", 14, 18)]
+    public async Task WhenOneOpponentRespondsToTheOther_EachTriggerHitsItsOwnPlayer(string card, int alice, int opponents)
+    {
+        _game.Place(Alice, card);
+        if (card == "Painful Quandary")
+            foreach (var opponent in Opponents) _game.Script(opponent).QueueYesNo(false);
+
+        await CastBoltInResponseAsync(Bob, Alice);
+        await CastBoltInResponseAsync(Carol, Alice);
+        await _game.ResolveAsync();
+
+        Bob.LifeTotal.Should().Be(opponents, "Bob's spell set off a trigger of its own");
+        Carol.LifeTotal.Should().Be(opponents, "so did Carol's");
+        Alice.LifeTotal.Should().Be(alice);
+    }
+
+    [Fact]
+    public async Task EsperSentinel_WhenOneOpponentRespondsToTheOther_DrawsForEach()
+    {
+        _game.Place(Alice, "Esper Sentinel");
+        GiveLibrary(Alice, 3);
+        foreach (var opponent in Opponents) _game.Script(opponent).QueueYesNo(false);
+
+        await CastBoltInResponseAsync(Bob, Alice);
+        await CastBoltInResponseAsync(Carol, Alice);
+        await _game.ResolveAsync();
+
+        Alice.Zones.Hand.Count.Should().Be(2);
+    }
+
+    [Fact]
+    public async Task RazorkinNeedlehead_WhenBothOpponentsDrawAtOnce_HurtsEach()
+    {
+        _game.Place(Alice, "Razorkin Needlehead");
+        foreach (var player in Everyone) GiveLibrary(player, 2);
+
+        await DoAsync(() => { Fx.DrawCards(Bob, 1); Fx.DrawCards(Carol, 1); });
+
+        Bob.LifeTotal.Should().Be(19);
+        Carol.LifeTotal.Should().Be(19);
+    }
+
+    [Fact]
+    public async Task BloodchiefAscension_WhenBothGraveyardsGetACardAtOnce_DrainsEach()
+    {
+        var ascension = (Permanent)_game.Place(Alice, "Bloodchief Ascension");
+        CountersService.Add(ascension, CounterType.Quest, 3, replacements: null);
+        foreach (var player in Everyone) GiveLibrary(player, 1);
+        _game.Script(Alice).QueueYesNo(true);
+        _game.Script(Alice).QueueYesNo(true);
+
+        await DoAsync(() => { Fx.Mill(Bob, 1); Fx.Mill(Carol, 1); });
+
+        Bob.LifeTotal.Should().Be(18);
+        Carol.LifeTotal.Should().Be(18);
+        Alice.LifeTotal.Should().Be(24);
     }
 
     // ── An opponent decides ─────────────────────────────────────────────

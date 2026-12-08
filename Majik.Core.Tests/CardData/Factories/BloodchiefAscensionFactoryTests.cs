@@ -94,7 +94,7 @@ public class BloodchiefAscensionFactoryTests
         var aliceLifeBefore = _alice.LifeTotal;
         var bobLifeBefore = _bob.LifeTotal;
 
-        foreach (var effect in drainTrigger.Effects) effect.Execute();
+        drainTrigger.Resolve();
 
         _bob.LifeTotal.Should().Be(bobLifeBefore - 2,
             "opponent loses 2 life when the threshold-gated drain trigger resolves");
