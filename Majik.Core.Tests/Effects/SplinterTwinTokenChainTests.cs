@@ -114,7 +114,7 @@ public class SplinterTwinTokenChainTests
         token1.HasSummoningSickness.Should().BeFalse("token has Haste (CR 702.10b)");
 
         // Activate the token's inherited ability. Resolve() drives effects
-        // only (cost stage lives in AbilityActivationFlow) — same shape as
+        // only (cost stage lives in ActivationPipeline) — same shape as
         // the existing SplinterTwinTests.Activate_* fixtures.
         var tokenAbility = token1.Abilities.OfType<ActivatedAbility>().Single();
         tokenAbility.Resolve();

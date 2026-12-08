@@ -34,7 +34,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <c>sacrifice_self</c> additional cost (CR 602.5 / 118.8 — the mite is
 ///   sacrificed as part of activation by the declarative sacrifice
 ///   <see cref="Majik.Core.Costs.AdditionalCost"/>, paid in the production
-///   activation path via <see cref="Majik.Core.Services.AbilityActivator"/> →
+///   activation path via <see cref="Majik.Core.Game.Activating.ActivationPipeline"/> →
 ///   <see cref="Majik.Core.Costs.CostPayment"/>), and a single targeted
 ///   <c>exile_target</c> effect over the
 ///   <c>noncreature_artifact_or_enchantment</c> filter. The agent picks the

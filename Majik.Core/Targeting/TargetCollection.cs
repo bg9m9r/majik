@@ -17,7 +17,7 @@ namespace Majik.Core.Targeting;
 /// <para>
 /// Before this helper, the loop was copy-pasted three times
 /// (<c>SpellCastFlow.CollectTargetsAsync</c>,
-/// <c>AbilityActivationFlow.ActivateAsync</c>,
+/// <c>ActivationPipeline</c>,
 /// <c>TriggerManager.PutPendingTriggersOnStackAsync</c>) with subtly different
 /// edges (min-cardinality throw only on the spell path; null-agent guard only
 /// on the trigger path). Those edges are preserved here via the

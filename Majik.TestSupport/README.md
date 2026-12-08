@@ -97,7 +97,7 @@ when a test makes many in a loop.
 | `DeckCardBuilder.Build(…)` with services of its own | `_game.Game.CreateCard(p, "Card Name")` |
 | A `static` helper that builds cards | An instance method using `_game` |
 
-`SpellCaster`, `SpellCastFlow` and `AbilityActivator` are per-action objects, not
+`SpellCaster`, `SpellCastFlow` and `ActivationPipeline` are per-action objects, not
 game services: a test of one may construct it over `_game.Services`.
 
 A test whose subject is a service's own constructor (for example

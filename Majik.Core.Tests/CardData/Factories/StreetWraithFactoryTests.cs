@@ -162,7 +162,7 @@ public class StreetWraithFactoryTests
 
         var cycling = wraith.Abilities.OfType<ActivatedAbility>().Single();
 
-        // Pay both costs — order mirrors SpellCastFlow / AbilityActivator.
+        // Pay both costs — order mirrors SpellCastFlow / ActivationPipeline.
         foreach (var cost in cycling.Costs)
         {
             cost.CanPay(_alice).Should().BeTrue($"{cost.Description}");

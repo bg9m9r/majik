@@ -134,13 +134,14 @@ public class InvariantDetectionTests
         Kinds(new StackEmptyAtStepEndInvariant(), game).Should().Equal("stack-not-empty");
     }
 
-    private TakenAction Taken(PriorityAction action, ICard card, StepStateType step) => new()
+    private TakenAction Taken(PriorityAction action, ICard card, StepStateType step, string? stateBefore = null) => new()
     {
         Actor = _facade.Alice,
         Action = action,
         ByChaos = true,
         Card = card,
         ZoneBefore = card.Zone,
+        StateBefore = stateBefore,
         Turn = 1,
         Step = step,
         OwnTurn = true,
@@ -178,6 +179,21 @@ public class InvariantDetectionTests
         game.CompletedAction = taken;
 
         Kinds(new OfferedIsExecutableInvariant(), game).Should().Equal("cast|Bear");
+    }
+
+    [Fact]
+    public void AReversedActivation_ThatLeftAChange_IsFound()
+    {
+        var card = Put(ZoneType.Battlefield);
+        var game = Game();
+        var taken = Taken(new PriorityAction.ActivateAbility(new ActivatedAbility(card, _facade.Alice), []),
+            card, StepStateType.PreCombatMain, game.Fingerprint(game.Stack));
+        game.CompletedAction = taken;
+        Kinds(new ReversedProposalInvariant(), game).Should().BeEmpty();
+
+        card.Tap();
+
+        Kinds(new ReversedProposalInvariant(), game).Should().Equal("refused activation left a change");
     }
 
     private sealed class Throws : IInvariant

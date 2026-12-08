@@ -1016,7 +1016,7 @@ public class ManlandBinderPipelineTests
             .Should().ContainSingle("the {X}{G} animate ability binds in prod").Subject;
 
         // GAP 2 — the X paid is threaded via ResolutionContext.ChosenX. Drive
-        // the effect with X = 5 (the same path AbilityActivator uses).
+        // the effect with X = 5 (the same path ActivationPipeline uses).
         var rctx = ResolutionContext.For(alice, agent: null, game: null, chosenTargets: null, chosenX: 5);
         foreach (var e in animate.Effects)
             await e.ExecuteAsync(rctx);

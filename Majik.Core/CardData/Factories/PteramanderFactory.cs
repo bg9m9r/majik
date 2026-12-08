@@ -62,7 +62,7 @@ namespace Majik.Core.CardData.Factories;
 ///       The graveyard is re-counted at pay time against the source's
 ///       <em>current</em> controller (CR 118.5 — cost is locked in when the
 ///       ability is activated; this subclass reads live controller state at
-///       the moment <see cref="AbilityActivator"/> calls Pay).</item>
+///       the moment <see cref="Majik.Core.Game.Activating.ActivationPipeline"/> calls Pay).</item>
 /// </list>
 ///
 /// <para>

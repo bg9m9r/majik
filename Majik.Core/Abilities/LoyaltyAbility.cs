@@ -22,11 +22,11 @@ namespace Majik.Core.Abilities;
 ///
 /// <para>
 /// This type holds the ability's <see cref="Effects"/> + optional
-/// <see cref="TargetRequests"/> and serves as a template: the dispatch path
-/// (<c>TurnDriver.DispatchActivate</c>) pays the loyalty cost on announcement
-/// and builds an <see cref="ActivatedAbility"/> stack object from this
+/// <see cref="TargetRequests"/> and serves as a template: the activation
+/// stages (<c>ActivationPipeline</c>, CR 602.2) pay the loyalty cost at 601.2h
+/// and build an <see cref="ActivatedAbility"/> stack object from this
 /// template (source = the planeswalker, controller, chosen targets,
-/// <c>costs:</c> empty since the loyalty cost is pre-paid, <c>effects:</c> the
+/// <c>costs:</c> empty since the loyalty cost is already paid, <c>effects:</c> the
 /// loyalty effects). That stack object resolves via the existing resolver +
 /// <see cref="ResolutionContext"/>, so targeted loyalty effects read
 /// <see cref="ResolutionContext"/> chosen targets / <c>rc.Source</c>.

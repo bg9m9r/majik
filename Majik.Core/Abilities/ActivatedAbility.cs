@@ -21,11 +21,11 @@ public class ActivatedAbility : IActivatedAbility, IHoldsObjects
 
     // Deferred targeting (Rule 602.2b): target requests are declared at
     // construction time; chosen targets are stored after the activating
-    // player's agent responds during AbilityActivationFlow.ActivateAsync
+    // player's agent responds during ActivationPipeline
     // (_held, below: each as the object it was when chosen).
 
     // GAP 2 (per-activation variable-X ledger) — the X chosen by the
-    // activating player's agent during AbilityActivationFlow / the TurnDriver
+    // activating player's agent during ActivationPipeline / the TurnDriver
     // dispatcher. Null = no {X} in cost / not yet chosen. Reset per activation
     // (mirror the chosen targets) so a re-activation that doesn't choose X cannot
     // reuse a stale value.
@@ -38,7 +38,7 @@ public class ActivatedAbility : IActivatedAbility, IHoldsObjects
     // SpellDefinition.DamageDivision). The spec is declared at construction
     // time; the chosen per-target split is recorded after the activating
     // player's agent responds at dispatch time (CR 601.2d, right after
-    // ChosenTargets — TurnDriver/GameFacade DispatchActivate + DispatchLoyalty),
+    // ChosenTargets — TurnDriver DispatchActivate + DispatchLoyalty),
     // then threaded into ResolutionContext.DamageDivision at resolve time. Null
     // until prompted (or when the ability deals no divided damage).
     private IReadOnlyList<Game.DamageAllocation>? _chosenDamageDivision;
@@ -130,7 +130,7 @@ public class ActivatedAbility : IActivatedAbility, IHoldsObjects
 
     /// <summary>
     /// Targeting requests the activating player's agent must satisfy during
-    /// <see cref="AbilityActivationFlow.ActivateAsync"/> (Rule 602.2b).
+    /// <see cref="Majik.Core.Game.Activating.ActivationPipeline"/> (Rule 602.2b).
     /// Empty when the ability needs no targets.
     /// </summary>
     public IReadOnlyList<TargetRequest> TargetRequests { get; }
@@ -149,7 +149,7 @@ public class ActivatedAbility : IActivatedAbility, IHoldsObjects
     /// <see cref="IsSorcerySpeed"/> rider: this carries an arbitrary
     /// predicate (Metalcraft, Delirium, "you control a Forest", a hand-size
     /// check, …). <see cref="Rules.ActionValidator"/> and
-    /// <see cref="Services.AbilityActivator"/> reject the activation when it
+    /// <see cref="Majik.Core.Game.Activating.ActivationPipeline"/> reject the activation when it
     /// returns false. Null ⇒ no extra gate (always activatable, subject to
     /// the usual timing rules). Re-evaluated on every call so the condition
     /// reflects current state.
@@ -223,7 +223,7 @@ public class ActivatedAbility : IActivatedAbility, IHoldsObjects
     /// GAP 2 — the X chosen by the activating player's agent for a variable-X
     /// ({X}-cost) activated ability. Parallel to <see cref="ChosenTargets"/>:
     /// populated by <see cref="SetChosenX"/> during activation
-    /// (<see cref="Game.AbilityActivationFlow.ActivateAsync"/> + the live
+    /// (<see cref="Majik.Core.Game.Activating.ActivationPipeline"/> + the live
     /// <c>TurnDriver</c> dispatcher), then surfaced to resolution effects via
     /// <see cref="ResolutionContext.ChosenX"/>. Null when the cost has no {X}
     /// or the agent has not yet chosen — effects treat null as 0
@@ -238,7 +238,7 @@ public class ActivatedAbility : IActivatedAbility, IHoldsObjects
     /// construction (the activated-ability analogue of
     /// <see cref="TriggeredAbility.DamageDivision"/> and
     /// <see cref="SpellDefinition.DamageDivision"/>). The live driver's
-    /// dispatcher (TurnDriver / GameFacade DispatchActivate + DispatchLoyalty)
+    /// dispatcher (TurnDriver DispatchActivate + DispatchLoyalty)
     /// spots it, prompts the activating player's agent for the per-target split
     /// right after targets are chosen (CR 601.2d), and records the answer via
     /// <see cref="SetChosenDamageDivision"/>. Null ⇒ the ability deals no
@@ -250,7 +250,7 @@ public class ActivatedAbility : IActivatedAbility, IHoldsObjects
     /// CR 601.2d / CR 119.4 — the per-target division announced by the
     /// activating player's agent for this ability's <see cref="DamageDivision"/>.
     /// Populated by <see cref="SetChosenDamageDivision"/> at dispatch time
-    /// (mirrored onto the stack copy by <see cref="Services.AbilityActivator"/>),
+    /// (mirrored onto the stack copy by <see cref="Majik.Core.Game.Activating.ActivationPipeline"/>),
     /// then threaded into <see cref="ResolutionContext.DamageDivision"/> at
     /// resolution. Null when no division was prompted (no spec, no agent, or an
     /// empty target slot) — the resolution effect falls back to its own even
@@ -402,7 +402,7 @@ public class ActivatedAbility : IActivatedAbility, IHoldsObjects
     /// Used by the copy machinery to mirror a SOURCE permanent's printed
     /// activated abilities onto the COPY so the copy can activate them as its
     /// own (the stack object is sourced from the copy via
-    /// <see cref="Services.AbilityActivator"/>).
+    /// <see cref="Majik.Core.Game.Activating.ActivationPipeline"/>).
     ///
     /// STAGE 1 — COSTS re-home. Each <see cref="AdditionalCost"/> whose captured
     /// permanent is reference-equal to this ability's own <see cref="Source"/>
@@ -473,7 +473,7 @@ public class ActivatedAbility : IActivatedAbility, IHoldsObjects
 
     /// <summary>
     /// Store the targets chosen by the activating player's agent. Called by
-    /// <see cref="AbilityActivationFlow.ActivateAsync"/> after the agent
+    /// <see cref="Majik.Core.Game.Activating.ActivationPipeline"/> after the agent
     /// responds to each <see cref="TargetRequest"/>.
     /// </summary>
     public void SetChosenTargets(IReadOnlyList<IReadOnlyList<object>> chosen) => _held = HeldTargets.Take(chosen);
@@ -482,6 +482,14 @@ public class ActivatedAbility : IActivatedAbility, IHoldsObjects
     /// has the targets chosen for it, each as the object it was when chosen
     /// (before the costs were paid).</summary>
     internal void KeepTargetsOf(ActivatedAbility activated) => _held = activated._held;
+
+    /// <summary>CR 732.1 — an action that puts back the targets, X and division
+    /// this ability holds now, for an activation that is reversed.</summary>
+    internal Action RestoreChoicesAsNow()
+    {
+        var (held, x, division) = (_held, _chosenX, _chosenDamageDivision);
+        return () => (_held, _chosenX, _chosenDamageDivision) = (held, x, division);
+    }
 
     // CR 400.7 — each chosen target as the object it was when chosen.
     private HeldTargets _held = HeldTargets.None;
@@ -514,8 +522,8 @@ public class ActivatedAbility : IActivatedAbility, IHoldsObjects
     /// <summary>
     /// CR 601.2d / CR 119.4 — record the per-target damage division announced by
     /// the activating player's agent for this ability's <see cref="DamageDivision"/>.
-    /// Called by the live dispatcher (TurnDriver / GameFacade DispatchActivate +
-    /// DispatchLoyalty) right after target collection, before the ability is put
+    /// Called by the activation stages (CR 601.2d) right after the targets are
+    /// chosen, before the ability is put
     /// on the stack; threaded into <see cref="ResolutionContext.DamageDivision"/>
     /// at resolution. Null clears any prior split (no-op fallback to even split).
     /// </summary>

@@ -133,6 +133,10 @@ public sealed class InvariantMonitor : IGameObserver
             case CastReversedEvent reversed when _pending is { Action: PriorityAction.CastSpell } p:
                 p.Kept.AddRange(reversed.Kept);
                 break;
+            case ActivationReversedEvent reversed when _pending is
+                { Action: PriorityAction.ActivateAbility or PriorityAction.ActivateLoyaltyAbility } p:
+                p.Kept.AddRange(reversed.Kept);
+                break;
             case AbilityActivatedEvent activated when _pending is
                 { Action: PriorityAction.ActivateAbility or PriorityAction.ActivateLoyaltyAbility } p:
                 if (ReferenceEquals(activated.Ability.Source, p.Card)) p.Announced = true;
@@ -193,7 +197,8 @@ public sealed class InvariantMonitor : IGameObserver
             ByChaos = byChaos,
             Card = card,
             ZoneBefore = card?.Zone,
-            StateBefore = action is PriorityAction.CastSpell ? _game.Fingerprint(ctx.Stack) : null,
+            StateBefore = action is PriorityAction.CastSpell or PriorityAction.ActivateAbility
+                or PriorityAction.ActivateLoyaltyAbility ? _game.Fingerprint(ctx.Stack) : null,
             Turn = ctx.TurnNumber,
             Step = ctx.CurrentPhase,
             OwnTurn = ReferenceEquals(ctx.ActivePlayer, ctx.Self),

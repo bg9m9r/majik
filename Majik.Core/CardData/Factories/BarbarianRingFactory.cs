@@ -123,7 +123,7 @@ public static class BarbarianRingFactory
                 SacrificeSelf(land, owner);
 
                 // Damage resolution — read ChosenTargets set by
-                // AbilityActivationFlow before Resolve() is called.
+                // ActivationPipeline before Resolve() is called.
                 if (sacAbility != null
                     && sacAbility.ChosenTargets.Count > 0
                     && sacAbility.ChosenTargets[0].Count > 0)

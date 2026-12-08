@@ -70,7 +70,7 @@ namespace Majik.Core.CardData.Factories;
 /// ## Coven enforcement at activation (CR 602.5c / CR 702.150)
 /// The activated ability carries <see cref="CanActivateCoven"/> as its live
 /// <c>canActivateCheck</c> predicate, so <see cref="Rules.ActionValidator"/>
-/// and <see cref="Services.AbilityActivator"/> reject the activation unless the
+/// and <see cref="Majik.Core.Game.Activating.ActivationPipeline"/> reject the activation unless the
 /// controller currently controls three or more creatures with different
 /// powers. <see cref="Abilities.ActivatedAbility.CanActivateNow"/> reflects it.
 /// </summary>
