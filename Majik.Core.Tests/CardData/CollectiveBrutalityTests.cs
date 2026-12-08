@@ -207,6 +207,7 @@ public class CollectiveBrutalityTests
         // spare cards in hand (only Collective Brutality, which is on the
         // stack by pay time). CR 601.2g — the cast is illegal and throws.
         var cb = NewBrutality(); // only card in hand
+        _game.Place(_bob, "Grizzly Bears"); // so the -2/-2 mode can be chosen (CR 700.2)
 
         var agent = new ScriptedAgent();
         agent.QueueModes(CollectiveBrutalityFactory.ModeDrain,
@@ -225,13 +226,14 @@ public class CollectiveBrutalityTests
         // CR 601.2c — a CHOSEN targeted mode that the agent can't supply a
         // legal target for makes the WHOLE cast illegal (the cast rewinds),
         // rather than no-opping on resolution. Alice chooses mode 1 (target
-        // creature −2/−2) but there is no creature on the battlefield, so the
-        // agent returns an empty target slot. The cast must throw.
+        // creature −2/−2) and returns an empty target slot (with no creature at
+        // all the mode can't be chosen, CR 700.2). The cast must throw.
         var cb = NewBrutality();
+        _game.Place(_bob, "Grizzly Bears");
 
         var agent = new ScriptedAgent();
         agent.QueueModes(CollectiveBrutalityFactory.ModeMinusTwoMinusTwo);
-        agent.QueueTargets(System.Array.Empty<object>()); // no legal creature
+        agent.QueueTargets(System.Array.Empty<object>()); // names none
         agent.QueueMana(PaymentAnswer.Proposed);
 
         Func<Task> act = async () => await _flow.CastAsync(_alice, cb, Def(agent), agent, Ctx());
