@@ -32,7 +32,8 @@ public class PartialTemplateBindsTests(ITestOutputHelper output)
     // rise the owner decided; from here the counts only go down again.
     // #4927: six two-sentence spells whose second sentence is "Amass [subtype] N."
     // are bound fully now that the sentence has its template (-6).
-    private const int UnimplementedCount = 2336;
+    // #4863: six spells whose other text is a hand keyword are bound fully (-6).
+    private const int UnimplementedCount = 2330;
     // #4006: Elspeth's Smite, Lava Coil, Magma Spray, Pillar of Flame,
     // Scorching Dragonfire and Torch the Tower declare their definition (their
     // exile rider on the game's bus); their damage takes #3991's funnel (-6).

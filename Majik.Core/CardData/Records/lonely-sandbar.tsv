@@ -1,6 +1,6 @@
 card	line	proved by	text
 Lonely Sandbar	hash	aecf7cd76a9e7daa	
 Lonely Sandbar	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land
-Lonely Sandbar	1	family:enters-tapped(this)	This land enters tapped.
-Lonely Sandbar	2	family:tap-for-mana(U)	{T}: Add {U}.
+Lonely Sandbar	1	LandsWithAHandKeywordInAGameTests.ALandWithAHandKeyword_EntersTapped_AndTapsForItsColour, family:enters-tapped(this)	This land enters tapped.
+Lonely Sandbar	2	LandsWithAHandKeywordInAGameTests.ALandWithAHandKeyword_EntersTapped_AndTapsForItsColour, family:tap-for-mana(U)	{T}: Add {U}.
 Lonely Sandbar	3	family:cycling({U})	Cycling {U}

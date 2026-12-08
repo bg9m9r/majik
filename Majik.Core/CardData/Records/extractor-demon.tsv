@@ -1,0 +1,6 @@
+card	line	proved by	text
+Extractor Demon	hash	712ab0242cdad5b7	
+Extractor Demon	0	-	{4}{B}{B} Creature — Demon 5/5
+Extractor Demon	1	-	Flying
+Extractor Demon	2	-	Whenever another creature leaves the battlefield, you may have target player mill two cards.
+Extractor Demon	3	family:unearth({2}{B})	Unearth {2}{B}

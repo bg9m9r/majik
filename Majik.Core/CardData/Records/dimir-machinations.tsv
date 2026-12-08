@@ -1,0 +1,5 @@
+card	line	proved by	text
+Dimir Machinations	hash	798a55207d381798	
+Dimir Machinations	0	-	{2}{B} Sorcery
+Dimir Machinations	1	-	Look at the top three cards of target player's library. Exile any number of those cards, then put the rest back in any order.
+Dimir Machinations	2	family:transmute({1}{B}{B})	Transmute {1}{B}{B}

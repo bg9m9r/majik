@@ -1,0 +1,5 @@
+card	line	proved by	text
+Golgari Decoy	hash	ad859edb58da7af8	
+Golgari Decoy	0	-	{3}{G} Creature — Elf Rogue 2/2
+Golgari Decoy	1	-	All creatures able to block this creature do so.
+Golgari Decoy	2	family:scavenge({3}{G}{G})	Scavenge {3}{G}{G}

@@ -177,29 +177,8 @@ public static class HellsparkElementalFactory
         card.AddAbility(sacTrigger);
         triggers?.RegisterTriggeredAbility(sacTrigger);
 
-        // ----------------------------------------------------------------
-        // Unearth {1}{R} — CR 702.84. Graveyard-activated, sorcery-speed
-        // activated ability. Returns this card from graveyard → battlefield,
-        // grants Haste, and registers a delayed end-step EXILE (CR 702.84c).
-        //
-        // Guard: only resolves while the card is in its owner's graveyard
-        // (engine zone-scoping deferred — same caveat as Priest of Fell
-        // Rites / Squee, Dubious Monarch).
-        // ----------------------------------------------------------------
-        var unearthEffect = Effect.WithContext(
-            $"{CardName}: unearth — return from graveyard, gain haste, exile next end step",
-            ctx => ResolveUnearth(card, owner, ResolvingGame.Zones(ctx, zoneService), ResolvingGame.Triggers(ctx, triggers)));
-
-        var unearthAbility = new ActivatedAbility(
-            source: card,
-            controller: owner,
-            costs: new ICost[] { new ManaCostCost(UnearthCost) },
-            effects: new IEffect[] { unearthEffect },
-            // CR 702.84a — "Unearth only as a sorcery." ActionValidator gates
-            // activation on the controller's main phase + empty stack.
-            sorcerySpeed: true);
-
-        card.AddAbility(unearthAbility);
+        // Unearth (CR 702.84) is bound from the keyword line for every card
+        // that prints it: Majik.Core.Keywords.Unearth, by KeywordBinder.
 
         return card;
     }
@@ -237,88 +216,5 @@ public static class HellsparkElementalFactory
             graveyardOwner.Zones.Graveyard.AddCard(card);
             card.SetZone(ZoneType.Graveyard);
         }
-    }
-
-    /// <summary>
-    /// CR 702.84 — resolve the Unearth activation. Returns the card from its
-    /// owner's graveyard to the battlefield under the controller's control,
-    /// grants Haste (CR 702.10), clears summoning sickness, and (when
-    /// <paramref name="triggers"/> is supplied) registers a one-shot delayed
-    /// end-step trigger that EXILES the creature (CR 702.84c). No-ops cleanly
-    /// when the card is not in its owner's graveyard (zone-scoping deferred).
-    /// </summary>
-    private static void ResolveUnearth(
-        Creature card, Player owner, ZoneService? zoneService, TriggerManager? triggers)
-    {
-        // Zone guard — unearth only returns the card from the graveyard.
-        if (card.Zone != ZoneType.Graveyard) return;
-        if (card.Owner == null || !ReferenceEquals(card.Owner, owner)) return;
-        if (!owner.Zones.Graveyard.GetCards().Contains(card)) return;
-
-        // Graveyard → battlefield (CR 702.84a). ZoneService routes the
-        // publish so ETB triggers fire (CR 603.6a).
-        if (zoneService != null)
-        {
-            zoneService.MoveCard(card, ZoneType.Graveyard, ZoneType.Battlefield, owner);
-        }
-        else
-        {
-            owner.Zones.Graveyard.RemoveCard(card);
-            owner.Zones.Battlefield.AddCard(card);
-            card.SetZone(ZoneType.Battlefield);
-            card.SetController(owner);
-        }
-
-        // "It gains haste." CR 702.84a / CR 613.1c (Layer 6). EOT-scoped grant
-        // is observationally equivalent to the printed no-duration wording —
-        // the card is exiled at the same end-step boundary at which the grant
-        // would expire. No-op silently when no ActiveEffects service is wired
-        // (shape mode); the summoning-sickness clear below still applies so
-        // attack-declaration sees haste behaviour (CR 702.10b).
-        if (card.ActiveEffects != null)
-        {
-            card.ActiveEffects.Register(new GrantKeywordUntilEndOfTurnEffect(card, Haste));
-        }
-        card.HasSummoningSickness = false;
-
-        // "Exile it at the beginning of the next end step." CR 702.84c /
-        // CR 603.7 — one-shot delayed triggered ability fenced strictly after
-        // this resolution so the current end step (if any) doesn't trip it
-        // (activation-time fence mirrors Sneak Attack / Through the Breach).
-        if (triggers == null) return;
-
-        var resolvedAt = Majik.Core.Game.LogicalClockScope.Current.NextTimestamp();
-        var exileEffect = Effect.WithContext(
-            $"{CardName}: unearth — exile at next end step",
-            rc =>
-            {
-                var zoneServiceInPlay = ResolvingGame.Zones(rc, zoneService);
-                if (card.Zone != ZoneType.Battlefield) return;
-                var bfPlayer = card.Controller ?? owner;
-                if (!bfPlayer.Zones.Battlefield.GetCards().Contains(card)) return;
-                var exileOwner = card.Owner ?? owner;
-
-                if (zoneServiceInPlay != null)
-                {
-                    zoneServiceInPlay.MoveCard(card, ZoneType.Battlefield, ZoneType.Exile, bfPlayer);
-                }
-                else
-                {
-                    bfPlayer.Zones.Battlefield.RemoveCard(card);
-                    exileOwner.Zones.Exile.AddCard(card);
-                    card.SetZone(ZoneType.Exile);
-                }
-            });
-
-        var delayedExile = new DelayedTriggeredAbility(
-            source: card,
-            controller: owner,
-            about: About.Objects(card),
-            condition: new EventTriggerCondition<StepStartedEvent>(
-                (e, _) => e.StepType == StepStateType.End
-                          && e.Timestamp > resolvedAt),
-            effects: new IEffect[] { exileEffect });
-
-        triggers.RegisterDelayed(delayedExile);
     }
 }

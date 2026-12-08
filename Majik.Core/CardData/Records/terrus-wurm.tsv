@@ -1,0 +1,4 @@
+card	line	proved by	text
+Terrus Wurm	hash	8bc7f3df82dfe863	
+Terrus Wurm	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{6}{B} Creature — Zombie Wurm 5/5
+Terrus Wurm	1	family:scavenge({6}{B})	Scavenge {6}{B}

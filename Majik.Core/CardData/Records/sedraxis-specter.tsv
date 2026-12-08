@@ -1,0 +1,6 @@
+card	line	proved by	text
+Sedraxis Specter	hash	4702a846a15a6e82	
+Sedraxis Specter	0	-	{U}{B}{R} Creature — Specter 3/2
+Sedraxis Specter	1	-	Flying
+Sedraxis Specter	2	-	Whenever this creature deals combat damage to a player, that player discards a card.
+Sedraxis Specter	3	family:unearth({1}{B})	Unearth {1}{B}

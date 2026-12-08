@@ -1,0 +1,5 @@
+card	line	proved by	text
+Flourishing Fox	hash	f0a5222baaf939a6	
+Flourishing Fox	0	-	{W} Creature — Fox 1/1
+Flourishing Fox	1	-	Whenever you cycle another card, put a +1/+1 counter on this creature.
+Flourishing Fox	2	family:cycling({1})	Cycling {1}

@@ -1,0 +1,5 @@
+card	line	proved by	text
+Resilient Khenra	hash	7546d24d149480e8	
+Resilient Khenra	0	-	{1}{G} Creature — Jackal Wizard 2/2
+Resilient Khenra	1	-	When this creature enters, you may have target creature get +X/+X until end of turn, where X is this creature's power.
+Resilient Khenra	2	family:eternalize({4}{G}{G})	Eternalize {4}{G}{G}

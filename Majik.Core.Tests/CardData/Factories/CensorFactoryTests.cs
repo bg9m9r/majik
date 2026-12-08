@@ -150,7 +150,7 @@ public class CensorFactoryTests
     // -----------------------------------------------------------------------
 
     [Fact]
-    public void HasCyclingActivatedAbility_WithGenericOneAndDiscardSelf()
+    public void HasCyclingActivatedAbility_WithOneBlueAndDiscardSelf()
     {
         var censor = CensorFactory.Create(_alice);
         var cycling = censor.Abilities.OfType<ActivatedAbility>().Single();
@@ -159,7 +159,7 @@ public class CensorFactoryTests
         cycling.Costs.OfType<DiscardSelfCost>().Should().ContainSingle();
 
         var mana = cycling.Costs.OfType<ManaCostCost>().Single().Cost;
-        mana.Generic.Should().Be(1, "cycling {1} charges one generic");
+        mana.ToBraceString().Should().Be("{U}", "the printed cost is Cycling {U}");
     }
 
     [Fact]
@@ -177,7 +177,7 @@ public class CensorFactoryTests
         var censor = CensorFactory.Create(_alice, eventBus: bus);
         _alice.Zones.Hand.AddCard(censor);
         censor.SetZone(ZoneType.Hand);
-        _alice.AddManaToPool(ManaCost.Zero.AddGenericCost(1));
+        _alice.AddManaToPool(ManaCost.Parse("U"));
 
         var cycling = censor.Abilities.OfType<ActivatedAbility>().Single();
         foreach (var cost in cycling.Costs)

@@ -1,0 +1,6 @@
+card	line	proved by	text
+Angel of the Ruins	hash	9596d8c893a2f890	
+Angel of the Ruins	0	-	{5}{W}{W} Artifact Creature — Angel 5/7
+Angel of the Ruins	1	-	Flying
+Angel of the Ruins	2	-	When this creature enters, exile up to two target artifacts and/or enchantments.
+Angel of the Ruins	3	family:typecycling(Plainscycling;{2})	Plainscycling {2}

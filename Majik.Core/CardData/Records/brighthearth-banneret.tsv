@@ -1,0 +1,5 @@
+card	line	proved by	text
+Brighthearth Banneret	hash	e491581ee9dc8ee9	
+Brighthearth Banneret	0	-	{1}{R} Creature — Elemental Warrior 1/1
+Brighthearth Banneret	1	-	Elemental spells and Warrior spells you cast cost {1} less to cast.
+Brighthearth Banneret	2	family:reinforce(1;{1}{R})	Reinforce 1—{1}{R}

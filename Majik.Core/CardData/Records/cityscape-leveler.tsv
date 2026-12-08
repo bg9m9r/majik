@@ -1,0 +1,6 @@
+card	line	proved by	text
+Cityscape Leveler	hash	799bd68b5c70e736	
+Cityscape Leveler	0	-	{8} Artifact Creature — Construct 8/8
+Cityscape Leveler	1	-	Trample
+Cityscape Leveler	2	-	When you cast this spell and whenever this creature attacks, destroy up to one target nonland permanent. Its controller creates a tapped Powerstone token.
+Cityscape Leveler	3	family:unearth({8})	Unearth {8}

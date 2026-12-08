@@ -145,6 +145,7 @@ public class AbilityActivator
             damageDivision: sourceAbility?.DamageDivision)
         {
             Label = sourceAbility?.Label,
+            KeywordName = sourceAbility?.KeywordName,
         };
         // CR 701.27f — how often its source had transformed as it went on the stack.
         activatedAbility.SourceTransformsWhenActivated =

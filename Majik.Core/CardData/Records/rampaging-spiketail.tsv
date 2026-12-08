@@ -1,0 +1,5 @@
+card	line	proved by	text
+Rampaging Spiketail	hash	1bfd644035cf7dd5	
+Rampaging Spiketail	0	-	{4}{B}{B} Creature — Dinosaur 5/6
+Rampaging Spiketail	1	-	When this creature enters, target creature you control gets +2/+0 and gains indestructible until end of turn.
+Rampaging Spiketail	2	family:typecycling(Swampcycling;{2})	Swampcycling {2}

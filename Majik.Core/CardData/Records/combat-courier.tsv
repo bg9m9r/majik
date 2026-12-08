@@ -1,0 +1,5 @@
+card	line	proved by	text
+Combat Courier	hash	fb043665b98d38d3	
+Combat Courier	0	-	{1} Artifact Creature — Construct 1/1
+Combat Courier	1	-	{2}, Sacrifice this creature: Draw a card.
+Combat Courier	2	family:unearth({U})	Unearth {U}

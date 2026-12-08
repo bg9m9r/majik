@@ -1,0 +1,4 @@
+card	line	proved by	text
+Tah-Crop Skirmisher	hash	24b8fe2772f5ce45	
+Tah-Crop Skirmisher	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{U} Creature — Snake Warrior 2/1
+Tah-Crop Skirmisher	1	family:embalm({3}{U})	Embalm {3}{U}

@@ -36,9 +36,8 @@ namespace Majik.Core.Tests.CardData.Factories;
 /// - Impulse resolve agent-less: first exiled card gets the grant.
 /// - Impulse resolve with single card in library: exiles one, grants it.
 /// - Impulse resolve empty library: clean no-op.
-/// - Unearth {1}{R}: sorcery-speed activated ability with a {1}{R} mana cost.
-/// - Unearth resolve: returns the artifact graveyard → battlefield (no haste —
-///   noncreature artifact).
+///
+/// Unearth is bound from the keyword line (ZoneKeywords, #4863) and proved in real games (ZoneKeywordsInAGameTests).
 /// </summary>
 [Trait("Color", "C")]
 public class MishrasResearchDeskFactoryTests
@@ -58,10 +57,6 @@ public class MishrasResearchDeskFactoryTests
     private static ActivatedAbility ImpulseAbility(Artifact desk) =>
         desk.Abilities.OfType<ActivatedAbility>()
             .Single(a => a.Costs.OfType<SacrificeSelfCost>().Any());
-
-    private static ActivatedAbility UnearthAbility(Artifact desk) =>
-        desk.Abilities.OfType<ActivatedAbility>()
-            .Single(a => a.IsSorcerySpeed);
 
     // -----------------------------------------------------------------------
     // Identity + dispatch
@@ -92,13 +87,13 @@ public class MishrasResearchDeskFactoryTests
     }
 
     [Fact]
-    public void Desk_HasTwoActivatedAbilities_NoManaAbilities()
+    public void Desk_HasItsImpulseAbility_NoManaAbilities()
     {
         var desk = MishrasResearchDeskFactory.Create(_alice);
 
         desk.Abilities.OfType<ManaAbility>().Should().BeEmpty();
-        desk.Abilities.OfType<ActivatedAbility>().Should().HaveCount(2,
-            "the impulse ability and the Unearth ability");
+        desk.Abilities.OfType<ActivatedAbility>().Should().ContainSingle(
+            "the impulse ability; unearth is bound from the keyword line (ZoneKeywords, #4863)");
     }
 
     // -----------------------------------------------------------------------
@@ -229,64 +224,5 @@ public class MishrasResearchDeskFactoryTests
         bus.Publish(new StepStartedEvent(StepStateType.Cleanup, _alice));
         top.RuntimeExileCastAllowedCaster.Should().BeNull(
             "the grant clears at the end of the controller's next turn (CR 514.2)");
-    }
-
-    // -----------------------------------------------------------------------
-    // Unearth {1}{R} — CR 702.85
-    // -----------------------------------------------------------------------
-
-    [Fact]
-    public void Unearth_HasSorcerySpeedAbility_WithOneGenericOneRed()
-    {
-        var desk = MishrasResearchDeskFactory.Create(_alice);
-        var unearth = UnearthAbility(desk);
-
-        unearth.IsSorcerySpeed.Should().BeTrue("CR 702.85a — Unearth only as a sorcery");
-        var mana = unearth.Costs.OfType<ManaCostCost>().Single().Cost;
-        mana.Generic.Should().Be(1, "Unearth {1}{R} — one generic");
-        mana.Red.Should().Be(1, "Unearth {1}{R} — one red");
-        unearth.Source.Should().BeSameAs(desk);
-        unearth.Controller.Should().BeSameAs(_alice);
-    }
-
-    [Fact]
-    public void Unearth_Resolve_ReturnsFromGraveyard_NoHasteRider()
-    {
-        var bus = new EventBus();
-        var zoneService = new ZoneService(bus);
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
-
-        var desk = MishrasResearchDeskFactory.Create(
-            _alice, eventBus: bus, triggers: triggers, zoneService: zoneService, agent: null);
-        _alice.Zones.Graveyard.AddCard(desk);
-        desk.SetZone(ZoneType.Graveyard);
-
-        foreach (var e in UnearthAbility(desk).Effects) e.Execute();
-
-        desk.Zone.Should().Be(ZoneType.Battlefield,
-            "CR 702.85a — unearth returns the artifact from graveyard to battlefield");
-        _alice.Zones.Battlefield.GetCards().Should().Contain(desk);
-    }
-
-    [Fact]
-    public void Unearth_Resolve_RegistersDelayedExileTrigger()
-    {
-        var bus = new EventBus();
-        var zoneService = new ZoneService(bus);
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
-
-        var desk = MishrasResearchDeskFactory.Create(
-            _alice, eventBus: bus, triggers: triggers, zoneService: zoneService, agent: null);
-        _alice.Zones.Graveyard.AddCard(desk);
-        desk.SetZone(ZoneType.Graveyard);
-
-        foreach (var e in UnearthAbility(desk).Effects) e.Execute();
-
-        // CR 702.85c — at the next end step the artifact is exiled.
-        bus.Publish(new StepStartedEvent(StepStateType.End, _alice));
-        triggers.PendingCount.Should().BeGreaterThan(0,
-            "the delayed end-step exile trigger fires at the next end step");
     }
 }

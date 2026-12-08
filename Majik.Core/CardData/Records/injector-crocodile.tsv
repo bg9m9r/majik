@@ -1,0 +1,5 @@
+card	line	proved by	text
+Injector Crocodile	hash	3b4148166d78c4b3	
+Injector Crocodile	0	-	{4}{B}{B} Creature — Phyrexian Crocodile 5/5
+Injector Crocodile	1	-	When this creature dies, incubate 3.
+Injector Crocodile	2	family:typecycling(Swampcycling;{2})	Swampcycling {2}

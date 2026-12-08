@@ -52,7 +52,11 @@ internal static class PrintedCastWays
 
     private static UnimplementedCards.Gap? In(string? oracleText)
     {
-        if (string.IsNullOrEmpty(oracleText) || !MentionsAKeyword(oracleText)) return null;
+        if (string.IsNullOrEmpty(oracleText)) return null;
+        // #4986 — a hand or graveyard keyword ability with a cost that is not built.
+        if (Majik.Core.Keywords.ZoneKeywords.UnbuiltLine(oracleText) is { } unbuilt)
+            return new UnimplementedCards.Gap(UnimplementedCards.ZoneKeywordCostNotBuilt, unbuilt);
+        if (!MentionsAKeyword(oracleText)) return null;
         foreach (var keyword in PrintedKeywordLines.Parse(oracleText))
             if (UnimplementedCards.TryGetKeywordItem(keyword.Name, out var issue))
                 return new UnimplementedCards.Gap(issue, keyword.Name);

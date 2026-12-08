@@ -1,0 +1,6 @@
+card	line	proved by	text
+Fanatic of Rhonas	hash	b7072e71afa1967b	
+Fanatic of Rhonas	0	-	{1}{G} Creature — Snake Druid 1/4
+Fanatic of Rhonas	1	-	{T}: Add {G}.
+Fanatic of Rhonas	2	-	Ferocious — {T}: Add {G}{G}{G}{G}. Activate only if you control a creature with power 4 or greater.
+Fanatic of Rhonas	3	family:eternalize({2}{G}{G})	Eternalize {2}{G}{G}
