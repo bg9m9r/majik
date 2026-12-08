@@ -8,6 +8,7 @@ using Majik.Core.Domain.DomainEvents;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -182,21 +183,23 @@ public class TersaLightshatterFactoryTests
     [Fact]
     public void AttackTrigger_FiresOnlyWhenTersaIsAmongAttackers()
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
-        var tersa = OnBattlefield(alice);
+        var game = new TestGame();
+        var alice = game.Alice;
+        var bob = game.Bob;
+        var tersa = TersaLightshatterFactory.Create(alice);
+        game.Place(alice, tersa);
         var attack = SingleAttack(tersa);
 
         // Some OTHER creature attacks (not Tersa) → trigger must not match.
         var other = MakeNonland(alice, "OtherAttacker");
-        var otherCombat = new Majik.Core.Combat.Combat(alice, bob);
-        otherCombat.AddAttacker(new Attacker(other, bob));
+        game.Place(alice, other);
+        var otherCombat = LiveAttack.Declare(alice, bob, other);
         attack.IsTriggered(new AttackersDeclaredEvent(otherCombat))
             .Should().BeFalse("trigger fires only when Tersa herself attacks");
 
         // Tersa attacks → trigger matches.
-        var tersaCombat = new Majik.Core.Combat.Combat(alice, bob);
-        tersaCombat.AddAttacker(new Attacker(tersa, bob));
+        LiveAttack.End(alice);
+        var tersaCombat = LiveAttack.Declare(alice, bob, tersa);
         attack.IsTriggered(new AttackersDeclaredEvent(tersaCombat))
             .Should().BeTrue("trigger fires when Tersa attacks");
     }

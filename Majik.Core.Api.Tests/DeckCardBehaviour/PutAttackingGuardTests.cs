@@ -39,6 +39,8 @@ public sealed class PutAttackingGuardTests
     /// <summary>Playable cards of the class, each proven by a real-game test.</summary>
     private static readonly string[] ProvenInAGame =
     [
+        "Adeline, Resplendent Cathar",
+        "Anim Pakal, Thousandth Moon",
         "Blade-Blizzard Kitsune",
         "Brimaz, King of Oreskos",
         "Dalkovan Encampment",
@@ -121,7 +123,7 @@ public sealed class PutAttackingGuardTests
             .Where(f => Regex.IsMatch(Code(f), @"\b(?:AddTappedAndAttackingToken|AddBlockingToken)\b"))
             .Select(Path.GetFileName)
             .ToList();
-        splices.Should().BeEmpty("a real game never builds a CombatManager (#4192): a splice there reaches no combat");
+        splices.Should().BeEmpty("the game owns its combat (#4192): a splice into a combat of the caller's own reaches none");
     }
 
     /// <summary>A file without its comment lines.</summary>

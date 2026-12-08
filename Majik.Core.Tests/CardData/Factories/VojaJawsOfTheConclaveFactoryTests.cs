@@ -5,6 +5,7 @@ using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.CardData.Factories;
 using Majik.Core.Cards;
+using Majik.Core.Domain.DomainEvents;
 using Majik.Core.Cards.Types;
 using Majik.Core.Combat;
 using Majik.Core.Counters;
@@ -14,6 +15,7 @@ using Majik.Core.Tests.Helpers;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -39,8 +41,9 @@ namespace Majik.Core.Tests.CardData.Factories;
 [Trait("Color", "M")]
 public class VojaJawsOfTheConclaveFactoryTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     private static Creature NewCreature(Player controller, string name, CardSubtype? subtype = null)
     {
@@ -120,7 +123,6 @@ public class VojaJawsOfTheConclaveFactoryTests
         var bus = new EventBus();
         var stack = new Majik.Core.Stack.Stack(bus);
         var triggers = new TriggerManager(stack, bus);
-        var combat = new CombatManager(bus);
 
         var card = VojaJawsOfTheConclaveFactory.Create(_alice, triggers, replacements: null);
         _alice.Zones.Battlefield.AddCard(card);
@@ -148,11 +150,7 @@ public class VojaJawsOfTheConclaveFactoryTests
         SeedLibrary(_alice, 5);
         var startHand = _alice.Zones.Hand.GetCards().Count();
 
-        combat.StartCombat(_alice);
-        combat.DeclareAttackers(_alice, new[]
-        {
-            new AttackerDeclaration(card, targetPlayer: _bob),
-        });
+        bus.Publish(new AttackersDeclaredEvent(LiveAttack.Declare(_alice, _bob, card)));
 
         triggers.PendingCount.Should().Be(1, "'Whenever Voja attacks' fires when Voja attacks");
 
@@ -178,7 +176,6 @@ public class VojaJawsOfTheConclaveFactoryTests
         var bus = new EventBus();
         var stack = new Majik.Core.Stack.Stack(bus);
         var triggers = new TriggerManager(stack, bus);
-        var combat = new CombatManager(bus);
 
         var card = VojaJawsOfTheConclaveFactory.Create(_alice, triggers, replacements: null);
         _alice.Zones.Battlefield.AddCard(card);
@@ -188,11 +185,7 @@ public class VojaJawsOfTheConclaveFactoryTests
         SeedLibrary(_alice, 3);
         var startHand = _alice.Zones.Hand.GetCards().Count();
 
-        combat.StartCombat(_alice);
-        combat.DeclareAttackers(_alice, new[]
-        {
-            new AttackerDeclaration(card, targetPlayer: _bob),
-        });
+        bus.Publish(new AttackersDeclaredEvent(LiveAttack.Declare(_alice, _bob, card)));
 
         var attack = card.Abilities.OfType<TriggeredAbility>().Single();
         ContextResolve.Resolve(attack, _alice, _alice, _bob);
@@ -211,7 +204,6 @@ public class VojaJawsOfTheConclaveFactoryTests
         var bus = new EventBus();
         var stack = new Majik.Core.Stack.Stack(bus);
         var triggers = new TriggerManager(stack, bus);
-        var combat = new CombatManager(bus);
 
         var card = VojaJawsOfTheConclaveFactory.Create(_alice, triggers, replacements: null);
         _alice.Zones.Battlefield.AddCard(card);
@@ -223,11 +215,7 @@ public class VojaJawsOfTheConclaveFactoryTests
         bear.SetZone(ZoneType.Battlefield);
         bear.ClearSummoningSickness();
 
-        combat.StartCombat(_alice);
-        combat.DeclareAttackers(_alice, new[]
-        {
-            new AttackerDeclaration(bear, targetPlayer: _bob),
-        });
+        bus.Publish(new AttackersDeclaredEvent(LiveAttack.Declare(_alice, _bob, bear)));
 
         triggers.PendingCount.Should().Be(0,
             "'Whenever Voja attacks' only fires when Voja is among the attackers");

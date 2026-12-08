@@ -51,7 +51,7 @@ namespace Majik.Core.CardData.Factories;
 /// attack", CR 508.1 / 109.5 — the controller-scoped attack trigger, same gate
 /// as <see cref="AdelineResplendentCatharFactory"/> /
 /// <see cref="MostValuableSlayerFactory"/>). The triggering
-/// <see cref="Majik.Core.Combat.Combat"/> is captured off the matched event
+/// <see cref="Majik.Core.Combat.CombatState"/> is captured off the matched event
 /// (CR 603.2). On resolution the "choose one" modal pick (CR 700.2) is resolved
 /// through the resolving agent (<see cref="Majik.Core.Players.Agents.IPlayerAgent.ChooseModeAsync"/>),
 /// defaulting to mode 0 (the token) when no agent / game context is wired (shape
@@ -157,7 +157,7 @@ public static class WarrenWarleaderFactory
         // Capture the combat from the triggering event so the resolve body can
         // read the declared attackers (CR 603.2 — a triggered ability is
         // associated with the specific event that triggered it).
-        Majik.Core.Combat.Combat? capturedCombat = null;
+        Majik.Core.Combat.CombatState? capturedCombat = null;
 
         var condition = new EventTriggerCondition<AttackersDeclaredEvent>((e, _) =>
         {
@@ -236,16 +236,16 @@ public static class WarrenWarleaderFactory
     /// ActiveEffects layers service; an attacker without one silently no-ops
     /// (same posture as Honored Crop-Captain's pump).
     /// </summary>
-    private static void ResolvePumpMode(Player controller, Majik.Core.Combat.Combat? combat)
+    private static void ResolvePumpMode(Player controller, Majik.Core.Combat.CombatState? combat)
     {
         if (combat == null) return;
 
-        foreach (var atk in combat.Attackers)
+        foreach (var atk in combat.AttackingCreatures())
         {
             // CR 508 — Attacker.Creature is Permanent-typed (animated manlands
             // may attack); "attacking creatures you control" pumps the real
             // attacking CREATURES the controller controls.
-            if (atk?.Creature is not Creature creature) continue;
+            if (atk is not Creature creature) continue;
             if (!ReferenceEquals(creature.Controller, controller)) continue;
             if (creature.ActiveEffects == null) continue;
 

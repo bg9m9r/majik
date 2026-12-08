@@ -197,11 +197,8 @@ public sealed class ControlZonesAndDependencyPositionsTests
 
         var view = b.Compute();
         view[lord].Abilities.Should().BeEmpty();
-        ExpectedFailure.Because(LayerEngineIssues.Dependency, () =>
-        {
-            view[drowner].Keywords.Should().BeEquivalentTo(["Flash", "Vigilance"], "only the Drowner's own abilities (CR 613.8a)");
-            view[drowner].PowerToughness().Should().Be((2, 1));
-        });
+        view[drowner].Keywords.Should().BeEquivalentTo(["Flash", "Vigilance"], "only the Drowner's own abilities (CR 613.8a)");
+        view[drowner].PowerToughness().Should().Be((2, 1));
     }
 
     /// <summary>Empyrean Eagle reads flying after layer 6: an Ornithopter that loses all
