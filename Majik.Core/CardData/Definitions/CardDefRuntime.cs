@@ -2714,6 +2714,8 @@ public static class CardDefRuntime
 
                 var resolvedAt = LogicalClockScope.Current.NextTimestamp();
                 var batch = exiled; // captured by the return closure
+                // CR 603.7c / 400.7 — "those cards" are the objects exiled here.
+                var exiledObjects = About.Objects(exiled.Select(x => x.Card));
 
                 var returnEffect = new Effect(
                     $"{card.Name}: return exiled card(s) to the battlefield under their owner's control (CR 603.7 / 614)",
@@ -2723,7 +2725,7 @@ public static class CardDefRuntime
                         {
                             // CR 603.7 / CR 111.8 — only act on cards still in
                             // exile (one may have left exile in the interim).
-                            if (returnedCard.Zone != ZoneType.Exile) continue;
+                            if (!exiledObjects.Names(returnedCard) || returnedCard.Zone != ZoneType.Exile) continue;
 
                             var zones = ZoneServiceRegistry.Get(returnedOwner);
                             if (zones != null)
@@ -2756,6 +2758,7 @@ public static class CardDefRuntime
                 var delayed = new DelayedTriggeredAbility(
                     source: card,
                     controller: controller,
+                    about: exiledObjects,
                     condition: new EventTriggerCondition<Majik.Core.Events.StepStartedEvent>(
                         (e, _) => e.StepType == returnStep && e.Timestamp > resolvedAt),
                     effects: new IEffect[] { returnEffect });

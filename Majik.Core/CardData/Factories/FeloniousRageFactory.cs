@@ -179,6 +179,9 @@ public static class FeloniousRageFactory
         // fence — a creature that already died earlier this turn isn't
         // retroactively counted). CR 700.4 — Battlefield→Graveyard = dies.
         var resolvedAt = Majik.Core.Game.LogicalClockScope.Current.NextTimestamp();
+        // CR 603.7c / 400.7 — "that creature" is this object: the same card
+        // back on the battlefield and dying is another creature.
+        var doomed = About.Watching(target);
         var tokenEffect = Effect.WithContext(
             $"{CardName}: create a 2/2 W/U Detective token ({target.Name} died this turn)",
             // CR 111 — mint one 2/2 white-and-blue Detective creature token
@@ -196,8 +199,9 @@ public static class FeloniousRageFactory
         var delayed = new DelayedTriggeredAbility(
             source: target,
             controller: caster,
+            about: doomed,
             condition: new EventTriggerCondition<CardMovedEvent>(
-                (e, _) => ReferenceEquals(e.DepartedCard, target)
+                (e, _) => doomed.IsAbout(e)
                           && e.FromZone == ZoneType.Battlefield
                           && e.ToZone == ZoneType.Graveyard
                           && e.Timestamp > resolvedAt),

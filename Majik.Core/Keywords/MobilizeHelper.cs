@@ -90,6 +90,8 @@ public static class MobilizeHelper
         if (tokens.Count == 0) return;
         var resolvedAt = Majik.Core.Game.LogicalClockScope.Current.NextTimestamp();
 
+        // CR 603.7c / 400.7 — "those tokens" are these objects.
+        var created = About.Objects(tokens);
         var sacrifice = new Effect(
             $"{source.Name}: sacrifice {tokens.Count} tokens at the next end step",
             () =>
@@ -97,6 +99,7 @@ public static class MobilizeHelper
                 foreach (var token in tokens)
                 {
                     // CR 701.21a — a player sacrifices only what they control.
+                    if (!created.Names(token)) continue;
                     if (token.Zone != ZoneType.Battlefield || !ReferenceEquals(token.Controller, controller)) continue;
                     if (EventBusRegistry.Get(controller) is { } bus) Fx.Sacrifice(token, controller, bus);
                     else Fx.Sacrifice(token);
@@ -106,6 +109,7 @@ public static class MobilizeHelper
         triggers.RegisterDelayed(new DelayedTriggeredAbility(
             source: source,
             controller: controller,
+            about: created,
             condition: new EventTriggerCondition<StepStartedEvent>(
                 (e, _) => e.StepType == StepStateType.End && e.Timestamp > resolvedAt),
             effects: new IEffect[] { sacrifice }));

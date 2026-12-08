@@ -270,6 +270,7 @@ public static class SneakAttackFactory
         var delayed = new DelayedTriggeredAbility(
             source: source,
             controller: controller,
+            about: About.Objects(pick),
             condition: new EventTriggerCondition<StepStartedEvent>(
                 (e, _) => e.StepType == StepStateType.End
                           && e.Timestamp > resolvedAt),

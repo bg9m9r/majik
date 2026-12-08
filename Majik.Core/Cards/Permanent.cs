@@ -369,8 +369,8 @@ public class Permanent : Card
         if (target.HasLeftTheBattlefield || (HasLeftTheBattlefield && Zone != ZoneType.Stack)) return;
 
         Unattach();
-        State.AttachedTo = target;
-        target.State.AttachmentList.Add(this);
+        State.Host = TrackedObject.Of(target);
+        target.State.AttachmentList.Add(TrackedObject.Of(this)!);
         // CR 613 — equipment/aura attach changes which permanent a Layer-6
         // grant (Sword of Fire and Ice protection, etc.) reconciles onto. The
         // grant lifecycle runs as a side effect of the Compute pipeline, so a
@@ -383,15 +383,22 @@ public class Permanent : Card
     /// Used when bearer leaves the battlefield, attach is illegal, etc.</summary>
     public void Unattach()
     {
-        if (AttachedTo == null) return;
+        if (State.Host is null) return;
+        // The object it was attached to may be gone already (CR 400.7): then
+        // only the link itself is left to drop.
         var formerHost = AttachedTo;
-        formerHost.State.AttachmentList.Remove(this);
-        State.AttachedTo = null;
+        formerHost?.State.ForgetAttachment(this);
+        State.Host = null;
         // CR 613.6e — detach lifts grants the equipment fed onto its host;
         // invalidate so the next Compute re-runs the grant reconciliation.
         ActiveEffects?.BumpGeneration();
-        formerHost.ActiveEffects?.BumpGeneration();
+        formerHost?.ActiveEffects?.BumpGeneration();
     }
+
+    /// <summary>CR 704.5n — it is attached to an object that no longer exists
+    /// (the Equipment's creature left the battlefield): state-based actions
+    /// then unattach it.</summary>
+    internal bool IsAttachedToAnObjectThatIsGone => State.Host is { Current: null };
 
     /// <summary>
     /// Whether the permanent is tapped.
@@ -471,7 +478,7 @@ public class Permanent : Card
         // point this clone at the cloned host.
         if (sp.AttachedTo is { } host && cards.TryGetValue(host.InstanceId, out var clonedHost))
         {
-            State.AttachedTo = (Permanent)clonedHost;
+            State.Host = TrackedObject.Of(clonedHost);
         }
 
         // Re-link the attachments list by looking up each source attachment in
@@ -481,7 +488,7 @@ public class Permanent : Card
         {
             if (cards.TryGetValue(attached.InstanceId, out var clonedAttached))
             {
-                State.AttachmentList.Add((Permanent)clonedAttached);
+                State.AttachmentList.Add(TrackedObject.Of(clonedAttached)!);
             }
         }
 
@@ -586,6 +593,12 @@ public class Permanent : Card
         {
             // CR 303.4a — a resolving Aura keeps its target.
             if (was is not null) Unlink(was, keepsHost: State.AttachedTo is not null);
+            // CR 303.4a — what it enchants names the Aura as the permanent it is now.
+            if (State.AttachedTo is { } enchanted)
+            {
+                enchanted.State.ForgetAttachment(this);
+                enchanted.State.AttachmentList.Add(TrackedObject.Of(this)!);
+            }
             // CR 716.2a — a Class enters as a level-1 Class.
             if (to == ZoneType.Battlefield) ClassState?.ResetToLevelOne();
             return null;
@@ -598,6 +611,7 @@ public class Permanent : Card
         _hasBeenOnTheBattlefield = true;
         // CR 301.5c, 303.4 — no attachment in either direction; state-based
         // actions (704.5m/n) then deal with what was attached to it.
+        gone.EndLinks();
         Unlink(gone, keepsHost: false);
         ClassState?.ResetToLevelOne(); // CR 716.2a
         if (SagaState is { } saga) saga.ChapterTriggerOnStack = false;
@@ -610,22 +624,22 @@ public class Permanent : Card
         return gone;
     }
 
-    // The links of an object that ended are taken off the other permanents; the
-    // ended state itself keeps them as they were.
+    // An object that ended is no longer on the list of what it was attached to;
+    // the ended state itself keeps its links as they were. What was attached to
+    // it is not touched: each of those names an object that is gone now
+    // (CR 400.7), so it reads as attached to nothing, and state-based actions
+    // put the Aura into the graveyard and unattach the Equipment (CR 704.5m,
+    // 704.5n).
     private void Unlink(PermanentState was, bool keepsHost)
     {
         if (!keepsHost && was.AttachedTo is { } host)
         {
-            host.State.AttachmentList.Remove(this);
+            host.State.ForgetAttachment(this);
             ActiveEffects?.BumpGeneration();
             host.ActiveEffects?.BumpGeneration();
         }
 
-        foreach (var attached in was.AttachmentList.ToArray())
-        {
-            attached.State.AttachedTo = null;
-            attached.ActiveEffects?.BumpGeneration();
-        }
+        foreach (var attached in was.Attachments) attached.ActiveEffects?.BumpGeneration();
     }
 
     /// <summary>CR 603.10a — the power and toughness to record as it leaves;

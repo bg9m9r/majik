@@ -90,7 +90,6 @@ non-static card lambda	CardData/Factories/AncientStirringsFactory.cs	1
 ICard.HasType(CardType)	CardData/Factories/AncientZigguratFactory.cs	1
 non-static card lambda	CardData/Factories/AncientZigguratFactory.cs	1
 non-static card lambda	CardData/Factories/AngelsMercyFactory.cs	2
-Card.ZoneChangeCount	CardData/Factories/AngerOfTheGodsFactory.cs	2
 non-static card lambda	CardData/Factories/AngerOfTheGodsFactory.cs	3
 non-static card lambda	CardData/Factories/AngrathsMaraudersFactory.cs	2
 Card.HasType(CardType)	CardData/Factories/AnguishedUnmakingFactory.cs	1
@@ -1258,7 +1257,6 @@ ICard.HasType(CardType)	CardData/Factories/GolgariGraveTrollFactory.cs	1
 non-static card lambda	CardData/Factories/GolgariGraveTrollFactory.cs	2
 non-static card lambda	CardData/Factories/GorehornMinotaursFactory.cs	2
 non-static card lambda	CardData/Factories/GorgonRecluseFactory.cs	3
-Card.ZoneChangeCount	CardData/Factories/GoryosVengeanceFactory.cs	2
 class test: Creature	CardData/Factories/GoryosVengeanceFactory.cs	2
 non-static card lambda	CardData/Factories/GoryosVengeanceFactory.cs	6
 non-static card lambda	CardData/Factories/GrafdiggersCageFactory.cs	2
@@ -3509,9 +3507,7 @@ class test: Creature	CardData/SpellTemplates/Templates/Tokens/MultiTargetCopyTok
 non-static card lambda	CardData/SpellTemplates/Templates/Tokens/MultiTargetCopyTokenTemplate.cs	2
 non-static card lambda	CardData/SpellTemplates/Templates/Tokens/TokensSpellFactory.cs	10
 non-static card lambda	CardData/SubtypeEntersTappedBinder.cs	2
-Card.ZoneChangeCount	Cards/HandReveals.cs	1
 ConditionalWeakTable keyed by a card	Cards/HandReveals.cs	1
-Card.ZoneChangeCount	Effects/ContinuousEffect.cs	7
 ConditionalWeakTable keyed by a card	Effects/ContinuousEffectsService.cs	1
 new Stack	Game/GameDriver.cs	1
 ConditionalWeakTable keyed by a card	Game/SplitCards.cs	2
@@ -3521,7 +3517,7 @@ new EventBus	Game/TurnDriver.cs	2
 one player of several	Game/TurnDriver.cs	2
 one player of several	Players/Agents/HeuristicBotAgent.cs	7
 new ContinuousEffectsService	Players/RingState.cs	2
-Card.ZoneChangeCount	Primitives/ExileUntilSourceLeaves.cs	3
+Card.ZoneChangeCount	Primitives/ExileUntilSourceLeaves.cs	1
 AmbientRegistryStore<TStore>.Fallback	Rules/CastingRestrictions.cs	1
 Card.ZoneChangeCount	Services/AbilityActivator.cs	1
 Card.ZoneChangeCount	Spells/Spell.cs	2

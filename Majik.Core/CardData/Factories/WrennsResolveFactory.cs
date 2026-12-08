@@ -116,6 +116,8 @@ public static class WrennsResolveFactory
                 // they fire (see TriggerManager.EvaluateTriggers).
                 // ----------------------------------------------------------
                 var resolvedAt = Majik.Core.Game.LogicalClockScope.Current.NextTimestamp();
+                // CR 603.7c / 400.7 — "those cards" are the objects put into the hand here.
+                var drawnObjects = About.Objects(drawn);
                 var exileEffect = new Effect(
                     "Wrenn's Resolve: exile cards drawn this way (delayed end step)",
                     () =>
@@ -127,7 +129,7 @@ public static class WrennsResolveFactory
                             // card identity, not their current zone, so a
                             // played / discarded / cycled card is no longer
                             // an exile target.
-                            if (c.Zone != ZoneType.Hand) continue;
+                            if (!drawnObjects.Names(c) || c.Zone != ZoneType.Hand) continue;
                             if (!caster.Zones.Hand.GetCards().Contains(c)) continue;
 
                             caster.Zones.Hand.RemoveCard(c);
@@ -139,6 +141,7 @@ public static class WrennsResolveFactory
                 var delayed = new DelayedTriggeredAbility(
                     source: caster,
                     controller: caster,
+                    about: drawnObjects,
                     condition: new EventTriggerCondition<StepStartedEvent>(
                         (e, _) => e.StepType == StepStateType.End
                                   && e.Timestamp > resolvedAt),

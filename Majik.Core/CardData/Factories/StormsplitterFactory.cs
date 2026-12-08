@@ -234,6 +234,7 @@ public static class StormsplitterFactory
         var delayed = new DelayedTriggeredAbility(
             source: token,
             controller: controller,
+            about: About.Objects(token),
             condition: new EventTriggerCondition<StepStartedEvent>(
                 (e, _) => e.StepType == StepStateType.End
                           && e.Timestamp > resolvedAt),

@@ -117,6 +117,21 @@ public static class Triggers
     }
 
     /// <summary>
+    /// CR 603.7c / 603.10a — "when that creature dies", for a delayed triggered
+    /// ability: one of the objects <paramref name="about"/> names is put into a
+    /// graveyard from the battlefield. The same card back on the battlefield is
+    /// another creature (CR 400.7), and its death is not this event.
+    /// </summary>
+    public static ITriggerCondition OnDies(About about)
+    {
+        ArgumentNullException.ThrowIfNull(about);
+        return new EventTriggerCondition<CardMovedEvent>(
+            (e, _) => about.IsAbout(e)
+                      && e.FromZone == ZoneType.Battlefield
+                      && e.ToZone == ZoneType.Graveyard);
+    }
+
+    /// <summary>
     /// "Whenever you tap an untapped creature an opponent controls" — fires on
     /// a <see cref="PermanentTappedEvent"/> when (a) the tap was caused by
     /// <paramref name="controller"/> (the "you"), (b) the tapped permanent is
