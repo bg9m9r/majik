@@ -1,3 +1,4 @@
+using Majik.TestSupport;
 using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.CardData;
@@ -252,7 +253,7 @@ public class TezzeretAgentOfBolasFactoryTests
 
         var tezz = TezzeretAgentOfBolasFactory.Create(_alice);
         var minus1 = tezz.Abilities.OfType<LoyaltyAbility>().Single(a => a.LoyaltyChange == -1);
-        var candidates = minus1.TargetRequests[0].CandidateGatherer!(ContextResolve.Game(_alice, _alice, _bob));
+        var candidates = minus1.TargetRequests[0].CandidatesIn(ContextResolve.Game(_alice, _alice, _bob));
 
         candidates.Should().Contain(rock, "any battlefield artifact is a legal target");
         candidates.Should().NotContain(bear, "a non-artifact creature is not a legal target");

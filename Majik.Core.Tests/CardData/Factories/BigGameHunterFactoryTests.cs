@@ -108,7 +108,7 @@ public class BigGameHunterFactoryTests
         var ctx = new GameContext(
             _alice, new[] { _alice, _bob }, _alice, 1,
             StepStateType.PreCombatMain, _game.Services.Stack);
-        var candidates = etb.TargetRequests[0].CandidateGatherer!(ctx);
+        var candidates = etb.TargetRequests[0].CandidatesIn(ctx);
 
         candidates.Should().Contain(bigBeast);
         candidates.Should().Contain(exactly4);

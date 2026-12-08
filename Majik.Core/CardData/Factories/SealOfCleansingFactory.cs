@@ -9,6 +9,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -159,20 +160,16 @@ public static class SealOfCleansingFactory
             effects: new IEffect[] { destroyEffect },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target artifact or enchantment",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal,
-                    // Agent-prompt: walk every battlefield, yield permanents
-                    // that are artifacts or enchantments (CR 301–303).
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .Where(c => c.HasType(CardType.Artifact)
-                                 || c.HasType(CardType.Enchantment))
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Matching(
+                        "target artifact or enchantment",
+                        static view => view.Game.AllPlayers
+                            .SelectMany(p => p.Zones.Battlefield.GetCards())
+                            .Where(c => c.HasType(CardType.Artifact)
+                                     || c.HasType(CardType.Enchantment))
+                            .Cast<object>()
+                            .ToList()),
+                    BotIntent.Removal),
             });
 
         seal.AddAbility(destroyAbility);

@@ -231,7 +231,7 @@ public class BrazenBorrowerTests
             currentPhase: null,
             stack: _game.Services.Stack);
 
-        var candidates = tr.CandidateGatherer!(ctx).ToList();
+        var candidates = tr.CandidatesIn(ctx).ToList();
 
         // CR 109.5 — only the opponent's nonland permanent is a candidate.
         candidates.Should().Contain(bobCreature);

@@ -5,6 +5,7 @@ using Majik.Core.CardData.SpellTemplates;
 using Majik.Core.Game;
 using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.SpellTemplates.Templates.Control;
 
@@ -53,12 +54,7 @@ public sealed class MultiBounceTargetTemplate : ISpellTemplate
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest(
-                    $"up to {n} target creatures",
-                    MinTargets: 0,
-                    MaxTargets: n,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Bounce),
+                TargetRequest.For(TargetSpec.Target($"up to {n} target creatures", min: 0, max: n), BotIntent.Bounce),
             },
             EffectFactory: param =>
             {

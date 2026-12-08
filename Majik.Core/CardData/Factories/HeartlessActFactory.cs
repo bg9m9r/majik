@@ -10,6 +10,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.Services;
 using Majik.Core.Spells;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -112,31 +113,29 @@ public static class HeartlessActFactory
             // Mode 0 — destroy target creature with no counters on it.
             // Candidate gather restricts to counter-free creatures (CR 608.2b
             // target restriction); re-checked at resolution too.
-            new TargetRequest(
-                Description: "target creature with no counters on it",
-                MinTargets: 0,
-                MaxTargets: 1,
-                LegalCandidates: Array.Empty<object>(),
-                Intent: BotIntent.Removal,
-                CandidateGatherer: ctx => ctx.AllPlayers
-                    .SelectMany(pl => pl.Zones.Battlefield.GetCards())
-                    .Where(c => c.HasType(CardType.Creature))
-                    .Where(c => c is Permanent perm && !perm.Counters.HasAny)
-                    .Cast<object>()
-                    .ToList()),
+            TargetRequest.For(
+                TargetSpec.Matching(
+                    "target creature with no counters on it",
+                    static view => view.Game.AllPlayers
+                        .SelectMany(pl => pl.Zones.Battlefield.GetCards())
+                        .Where(c => c.HasType(CardType.Creature))
+                        .Where(c => c is Permanent perm && !perm.Counters.HasAny)
+                        .Cast<object>()
+                        .ToList(),
+                    min: 0, max: 1),
+                BotIntent.Removal),
 
             // Mode 1 — remove up to three counters from target creature.
-            new TargetRequest(
-                Description: "target creature",
-                MinTargets: 0,
-                MaxTargets: 1,
-                LegalCandidates: Array.Empty<object>(),
-                Intent: BotIntent.Removal,
-                CandidateGatherer: ctx => ctx.AllPlayers
-                    .SelectMany(pl => pl.Zones.Battlefield.GetCards())
-                    .Where(c => c.HasType(CardType.Creature))
-                    .Cast<object>()
-                    .ToList()),
+            TargetRequest.For(
+                TargetSpec.Matching(
+                    "target creature",
+                    static view => view.Game.AllPlayers
+                        .SelectMany(pl => pl.Zones.Battlefield.GetCards())
+                        .Where(c => c.HasType(CardType.Creature))
+                        .Cast<object>()
+                        .ToList(),
+                    min: 0, max: 1),
+                BotIntent.Removal),
         };
 
         return new SpellDefinition(

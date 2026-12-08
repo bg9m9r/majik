@@ -7,6 +7,7 @@ using Majik.Core.Keywords;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.SpellTemplates.Templates.Bespoke;
 
@@ -86,12 +87,7 @@ public sealed class StaticDischargeTemplate : ISpellTemplate
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest(
-                    "any target",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Burn),
+                TargetRequest.For(TargetSpec.Target("any target"), BotIntent.Burn),
             },
             EffectFactory: param =>
             {

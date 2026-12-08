@@ -9,6 +9,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
 using Majik.Core.Services;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -184,30 +185,21 @@ public static class NurturingPixieFactory
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "up to one target non-Faerie, nonland permanent you control",
-                    // "Up to one" — MinTargets = 0 honours the no-target path
-                    // (CR 115.1c).
-                    MinTargets: 0,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Bounce,
-                    // Controller-scoped gather. CR 109.5 — "you control" reads
-                    // Permanent.Controller at choose-time. Exclude Faeries
-                    // (CR 205.3) and lands (CR 305 — "nonland permanent").
-                    // Nurturing Pixie itself is a Faerie, so it is never a
-                    // candidate to return itself.
-                    CandidateGatherer: ctx =>
-                    {
-                        var controller = card.Controller ?? owner;
-                        return controller.Zones.Battlefield.GetCards()
-                            .OfType<Permanent>()
-                            .Where(p => ReferenceEquals(p.Controller, controller)
-                                && !p.HasSubtype(CardSubtype.Faerie)
-                                && !p.HasType(CardType.Land))
-                            .Cast<object>()
-                            .ToList();
-                    }),
+                TargetRequest.For(
+                    TargetSpec.Matching(
+                        "up to one target non-Faerie, nonland permanent you control",
+                        static view => {
+                            var controller = view.Viewer;
+                            return controller.Zones.Battlefield.GetCards()
+                                .OfType<Permanent>()
+                                .Where(p => ReferenceEquals(p.Controller, controller)
+                                    && !p.HasSubtype(CardSubtype.Faerie)
+                                    && !p.HasType(CardType.Land))
+                                .Cast<object>()
+                                .ToList();
+                        },
+                        min: 0, max: 1),
+                    BotIntent.Bounce),
             });
 
         card.AddAbility(etbTrigger);

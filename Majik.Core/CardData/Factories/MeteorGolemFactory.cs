@@ -6,6 +6,7 @@ using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -162,20 +163,17 @@ public static class MeteorGolemFactory
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target nonland permanent an opponent controls",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal,
-                    // CR 109.1 — opponents only; CR 305 — exclude lands.
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .Where(p => !ReferenceEquals(p, card.Controller ?? owner))
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .OfType<Permanent>()
-                        .Where(perm => !perm.HasType(CardType.Land))
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Matching(
+                        "target nonland permanent an opponent controls",
+                        static view => view.Game.AllPlayers
+                            .Where(p => !ReferenceEquals(p, view.Viewer))
+                            .SelectMany(p => p.Zones.Battlefield.GetCards())
+                            .OfType<Permanent>()
+                            .Where(perm => !perm.HasType(CardType.Land))
+                            .Cast<object>()
+                            .ToList()),
+                    BotIntent.Removal),
             });
 
         card.AddAbility(etbTrigger);

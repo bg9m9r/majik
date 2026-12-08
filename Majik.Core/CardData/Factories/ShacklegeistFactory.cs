@@ -7,6 +7,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -143,18 +144,16 @@ public sealed class ShacklegeistTapAbility : ActivatedAbility
             // controlled by a player OTHER than the activating controller.
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target creature you don't control",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal,
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .Where(p => !ReferenceEquals(p, controller))
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .Creatures()
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Matching(
+                        "target creature you don't control",
+                        static view => view.Game.AllPlayers
+                            .Where(p => !ReferenceEquals(p, view.Viewer))
+                            .SelectMany(p => p.Zones.Battlefield.GetCards())
+                            .Creatures()
+                            .Cast<object>()
+                            .ToList()),
+                    BotIntent.Removal),
             })
     {
         TapChoice = tapCost;

@@ -11,6 +11,7 @@ using Majik.Core.Primitives;
 using Majik.Core.Services;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -123,32 +124,29 @@ public static class OriginOfMetalbendingFactory
         var targetRequests = new[]
         {
             // Mode 0 — destroy target artifact or enchantment.
-            new TargetRequest(
-                "target artifact or enchantment",
-                0, 1,
-                Array.Empty<object>(),
-                BotIntent.Removal,
-                // Agent-prompt: every artifact + enchantment on the
-                // battlefield across all players (CR 301 / CR 303).
-                CandidateGatherer: ctx => ctx.AllPlayers
-                    .SelectMany(p => p.Zones.Battlefield.GetCards())
-                    .Where(c => c.HasType(CardType.Artifact)
-                             || c.HasType(CardType.Enchantment))
-                    .Cast<object>()
-                    .ToList()),
+            TargetRequest.For(
+                TargetSpec.Matching(
+                    "target artifact or enchantment",
+                    static view => view.Game.AllPlayers
+                        .SelectMany(p => p.Zones.Battlefield.GetCards())
+                        .Where(c => c.HasType(CardType.Artifact)
+                                 || c.HasType(CardType.Enchantment))
+                        .Cast<object>()
+                        .ToList(),
+                    min: 0, max: 1),
+                BotIntent.Removal),
 
             // Mode 1 — +1/+1 counter on target creature you control.
-            new TargetRequest(
-                "target creature you control",
-                0, 1,
-                Array.Empty<object>(),
-                BotIntent.Buff,
-                // Agent-prompt: only creatures the caster controls (CR 302).
-                CandidateGatherer: ctx => caster.Zones.Battlefield
-                    .GetCards()
-                    .Where(c => c.HasType(CardType.Creature))
-                    .Cast<object>()
-                    .ToList()),
+            TargetRequest.For(
+                TargetSpec.Matching(
+                    "target creature you control",
+                    static view => view.Viewer.Zones.Battlefield
+                        .GetCards()
+                        .Where(c => c.HasType(CardType.Creature))
+                        .Cast<object>()
+                        .ToList(),
+                    min: 0, max: 1),
+                BotIntent.Buff),
         };
 
         return new SpellDefinition(

@@ -6,6 +6,7 @@ using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Services;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.SpellTemplates.Templates.Bespoke;
 
@@ -68,12 +69,7 @@ public sealed class MassDamageFromSourcePowerTemplate : ISpellTemplate
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest(
-                    "target creature you control",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Wrath | BotIntent.Burn),
+                TargetRequest.For(TargetSpec.Target("target creature you control"), BotIntent.Wrath | BotIntent.Burn),
             },
             EffectFactory: param =>
             {

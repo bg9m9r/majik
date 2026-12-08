@@ -8,6 +8,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Services;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -145,18 +146,17 @@ public static class ThisTownAintBigEnoughFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest(
-                    "up to two target nonland permanents",
-                    MinTargets: 0,
-                    MaxTargets: MaxTargets,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Bounce,
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .OfType<Permanent>()
-                        .Where(p => !p.HasType(CardType.Land))
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Matching(
+                        "up to two target nonland permanents",
+                        static view => view.Game.AllPlayers
+                            .SelectMany(p => p.Zones.Battlefield.GetCards())
+                            .OfType<Permanent>()
+                            .Where(p => !p.HasType(CardType.Land))
+                            .Cast<object>()
+                            .ToList(),
+                        min: 0, max: MaxTargets),
+                    BotIntent.Bounce),
             },
             EffectFactory: chosen =>
             {

@@ -9,6 +9,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -127,22 +128,15 @@ public static class GhorClanRampagerFactory
 
         var targetRequests = new[]
         {
-            new TargetRequest(
-                Description: "target attacking creature",
-                MinTargets: 1,
-                MaxTargets: 1,
-                LegalCandidates: Array.Empty<object>(),
-                Intent: BotIntent.CombatTrick | BotIntent.Buff,
-                // "Target attacking creature." GameContext exposes no live
-                // combat view yet (ICurrentCombatProvider gap — see
-                // AtarkaWorldRender), so gather every battlefield creature;
-                // the production agent prompt narrows to legal attackers and
-                // the CR 608.2b resolve guard re-checks battlefield presence.
-                CandidateGatherer: ctx => ctx.AllPlayers
-                    .SelectMany(p => p.Zones.Battlefield.GetCards())
-                    .Creatures()
-                    .Cast<object>()
-                    .ToList()),
+            TargetRequest.For(
+                TargetSpec.Matching(
+                    "target attacking creature",
+                    static view => view.Game.AllPlayers
+                        .SelectMany(p => p.Zones.Battlefield.GetCards())
+                        .Creatures()
+                        .Cast<object>()
+                        .ToList()),
+                BotIntent.CombatTrick | BotIntent.Buff),
         };
 
         var effect = new Effect(

@@ -9,6 +9,7 @@ using Majik.Core.Services;
 using Majik.Core.Tokens;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -315,15 +316,13 @@ public static class GristFactory
     /// <summary>"Target creature or planeswalker" of the −2's reflexive
     /// trigger: every creature or planeswalker on the battlefield when the
     /// trigger is put on the stack (and, CR 608.2b, still one at resolution).</summary>
-    private static TargetRequest DestroyRequest() => new(
-        Description: "Destroy target creature or planeswalker",
-        MinTargets: 1,
-        MaxTargets: 1,
-        LegalCandidates: Array.Empty<object>(),
-        Intent: BotIntent.Removal,
-        CandidateGatherer: gameCtx => gameCtx.AllPlayers
-            .SelectMany(p => p.Zones.Battlefield.GetCards())
-            .Where(c => c.HasType(CardType.Creature) || c.HasType(CardType.Planeswalker))
-            .Cast<object>()
-            .ToList());
+    private static TargetRequest DestroyRequest() => TargetRequest.For(
+        TargetSpec.Matching(
+            "Destroy target creature or planeswalker",
+            static view => view.Game.AllPlayers
+                .SelectMany(p => p.Zones.Battlefield.GetCards())
+                .Where(c => c.HasType(CardType.Creature) || c.HasType(CardType.Planeswalker))
+                .Cast<object>()
+                .ToList()),
+        BotIntent.Removal);
 }

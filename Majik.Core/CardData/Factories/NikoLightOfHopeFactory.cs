@@ -13,6 +13,7 @@ using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Majik.Core.Primitives;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -198,13 +199,10 @@ public static class NikoLightOfHopeFactory
             effects: new IEffect[] { exileEffect },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target nonlegendary creature you control",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Protection,
-                    CandidateGatherer: _ => NonlegendaryCreaturesYouControl(niko.Controller ?? owner)),
+                TargetRequest.For(
+                    TargetSpec.Target("target nonlegendary creature you control"),
+                    BotIntent.Protection,
+                    bringsItsPool: true),
             });
 
         niko.AddAbility(exileAbility);

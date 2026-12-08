@@ -7,6 +7,7 @@ using Majik.Core.Primitives;
 using Majik.Core.Tokens;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -168,19 +169,18 @@ public static class AetherChannelerFactory
                 // require a target to be chosen (CR 700.2d — only the chosen
                 // mode's targeting is relevant). "Another nonland permanent"
                 // (CR 115.5b — exclude self; CR 305.1 — nonland).
-                new TargetRequest(
-                    Description: "another target nonland permanent",
-                    MinTargets: 0,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Bounce,
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .OfType<Permanent>()
-                        .Where(c => !c.HasType(CardType.Land))
-                        .Where(c => !ReferenceEquals(c, card))
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Matching(
+                        "another target nonland permanent",
+                        static view => view.Game.AllPlayers
+                            .SelectMany(p => p.Zones.Battlefield.GetCards())
+                            .OfType<Permanent>()
+                            .Where(c => !c.HasType(CardType.Land))
+                            .Where(c => !ReferenceEquals(c, view.SourceCard))
+                            .Cast<object>()
+                            .ToList(),
+                        min: 0, max: 1),
+                    BotIntent.Bounce),
             });
 
         card.AddAbility(etbTrigger);

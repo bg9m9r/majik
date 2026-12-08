@@ -9,6 +9,7 @@ using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Services;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 using static Majik.Core.CardData.SpellTemplates.SpellTemplateHelpers;
 
 namespace Majik.Core.CardData;
@@ -851,13 +852,10 @@ public static class ManlandBinder
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]
             {
-                new Majik.Core.Players.Agents.TargetRequest(
-                    Description: "target creature you control",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Buff,
-                    CandidateGatherer: _ => GatherControllerCreatures(land)),
+                Majik.Core.Players.Agents.TargetRequest.For(
+                    TargetSpec.Target("target creature you control"),
+                    BotIntent.Buff,
+                    bringsItsPool: true),
             });
 
         land.AddAbility(trigger);
@@ -898,13 +896,10 @@ public static class ManlandBinder
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]
             {
-                new Majik.Core.Players.Agents.TargetRequest(
-                    Description: "target card in a graveyard",
-                    MinTargets: 0,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal,
-                    CandidateGatherer: ctx => GatherGraveyardCards(ctx)),
+                Majik.Core.Players.Agents.TargetRequest.For(
+                    TargetSpec.Target("target card in a graveyard", min: 0, max: 1),
+                    BotIntent.Removal,
+                    bringsItsPool: true),
             });
 
         land.AddAbility(trigger);
@@ -942,13 +937,10 @@ public static class ManlandBinder
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]
             {
-                new Majik.Core.Players.Agents.TargetRequest(
-                    Description: "target player",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Mill,
-                    CandidateGatherer: ctx => ctx.AllPlayers.Cast<object>().ToList()),
+                Majik.Core.Players.Agents.TargetRequest.For(
+                    TargetSpec.Target("target player"),
+                    BotIntent.Mill,
+                    bringsItsPool: true),
             });
 
         land.AddAbility(trigger);
@@ -1040,13 +1032,10 @@ public static class ManlandBinder
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]
             {
-                new Majik.Core.Players.Agents.TargetRequest(
-                    Description: "up to one other target creature",
-                    MinTargets: 0,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Buff,
-                    CandidateGatherer: ctx => GatherOtherCreatures(land, ctx)),
+                Majik.Core.Players.Agents.TargetRequest.For(
+                    TargetSpec.Target("up to one other target creature", min: 0, max: 1),
+                    BotIntent.Buff,
+                    bringsItsPool: true),
             });
 
         land.AddAbility(trigger);
@@ -1293,13 +1282,11 @@ public static class ManlandBinder
                     activeZones: new[] { ZoneType.Battlefield },
                     targetRequests: new[]
                     {
-                        new Majik.Core.Players.Agents.TargetRequest(
-                            Description: "target card from a graveyard",
-                            MinTargets: 1,
-                            MaxTargets: 1,
-                            LegalCandidates: Array.Empty<object>(),
-                            Intent: BotIntent.Removal,
-                            CandidateGatherer: ctx => GatherGraveyardCards(ctx)),
+                        Majik.Core.Players.Agents.TargetRequest.For(
+                            TargetSpec.Matching(
+                                "target card from a graveyard",
+                                static view => GatherGraveyardCards(view.AsViewer)),
+                            BotIntent.Removal),
                     });
                 land.AddAbility(trigger);
                 ResolvingGame.Triggers(rc, triggers)?.RegisterTriggeredAbility(trigger);

@@ -373,7 +373,7 @@ internal static class DamageSpellFactory
         ReplacementBus? replacements, Player? caster, IEventBus? bus,
         Majik.Core.Stack.Stack? stack = null) => new(
         Modes: Array.Empty<string>(), HasVariableX: false,
-        TargetRequests: new[] { new TargetRequest(description, min, max, Array.Empty<object>(), BotIntent.Burn) },
+        TargetRequests: new[] { TargetRequest.For(TargetSpec.Target(description, min: min, max: max), BotIntent.Burn) },
         EffectFactory: p =>
         {
             var slots = p.Targets.Count > 0 ? p.Targets[0] : Array.Empty<object>();

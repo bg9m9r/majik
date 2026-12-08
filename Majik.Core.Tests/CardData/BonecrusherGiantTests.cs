@@ -192,8 +192,8 @@ public class BonecrusherGiantTests
         ral.MdfcState!.Transform(); // → effective planeswalker back
 
         var stompDef = BonecrusherGiantFactory.BuildAdventureSpell(_alice, raw => raw);
-        var gatherer = stompDef.TargetRequests[0].CandidateGatherer;
-        gatherer.Should().NotBeNull("Stomp's any-target request carries a live candidate gatherer");
+        var request = stompDef.TargetRequests[0];
+        request.Filter.Should().NotBeNull("Stomp's any-target request is read live from its spec");
 
         var stack = _game.Services.Stack;
         var ctx = new GameContext(
@@ -204,7 +204,7 @@ public class BonecrusherGiantTests
             currentPhase: null,
             stack: stack);
 
-        var candidates = gatherer!(ctx);
+        var candidates = request.CandidatesIn(ctx);
         candidates.Should().Contain(ral,
             "an effective planeswalker is a legal 'any target' damage target (CR 115.4)");
     }

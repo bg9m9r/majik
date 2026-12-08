@@ -8,6 +8,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Services;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -151,28 +152,25 @@ public static class WorldBreakerFactory
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target nonbasic land",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal,
-                    CandidateGatherer: ctx =>
-                    {
-                        var pool = new List<object>();
-                        foreach (var p in ctx.AllPlayers)
-                        {
-                            foreach (var c in p.Zones.Battlefield.GetCards())
+                TargetRequest.For(
+                    TargetSpec.Matching(
+                        "target nonbasic land",
+                        static view => {
+                            var pool = new List<object>();
+                            foreach (var p in view.Game.AllPlayers)
                             {
-                                if (c.HasType(CardType.Land)
-                                    && !c.HasSupertype(CardSupertype.Basic))
+                                foreach (var c in p.Zones.Battlefield.GetCards())
                                 {
-                                    pool.Add(c);
+                                    if (c.HasType(CardType.Land)
+                                        && !c.HasSupertype(CardSupertype.Basic))
+                                    {
+                                        pool.Add(c);
+                                    }
                                 }
                             }
-                        }
-                        return pool;
-                    }),
+                            return pool;
+                        }),
+                    BotIntent.Removal),
             });
 
         card.AddAbility(etbTrigger);
@@ -211,27 +209,24 @@ public static class WorldBreakerFactory
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target permanent that's one or more colors",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal,
-                    CandidateGatherer: ctx =>
-                    {
-                        var pool = new List<object>();
-                        foreach (var p in ctx.AllPlayers)
-                        {
-                            foreach (var c in p.Zones.Battlefield.GetCards())
+                TargetRequest.For(
+                    TargetSpec.Matching(
+                        "target permanent that's one or more colors",
+                        static view => {
+                            var pool = new List<object>();
+                            foreach (var p in view.Game.AllPlayers)
                             {
-                                if (CardColors.GetColors(c).Count >= 1)
+                                foreach (var c in p.Zones.Battlefield.GetCards())
                                 {
-                                    pool.Add(c);
+                                    if (CardColors.GetColors(c).Count >= 1)
+                                    {
+                                        pool.Add(c);
+                                    }
                                 }
                             }
-                        }
-                        return pool;
-                    }),
+                            return pool;
+                        }),
+                    BotIntent.Removal),
             });
 
         card.AddAbility(attackTrigger);

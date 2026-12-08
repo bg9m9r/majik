@@ -150,21 +150,27 @@ public static class FlameOfAnorFactory
             // Mode 0 — target player draws two cards.
             TargetRequest.For(TargetSpec.Target("target player", min: 0, max: 1), BotIntent.Draw),
             // Mode 1 — destroy target artifact.
-            new TargetRequest(
-                "target artifact", 0, 1, Array.Empty<object>(), BotIntent.Removal,
-                CandidateGatherer: ctx => ctx.AllPlayers
-                    .SelectMany(p => p.Zones.Battlefield.GetCards())
-                    .Where(c => c.HasType(CardType.Artifact))
-                    .Cast<object>()
-                    .ToList()),
+            TargetRequest.For(
+                TargetSpec.Matching(
+                    "target artifact",
+                    static view => view.Game.AllPlayers
+                        .SelectMany(p => p.Zones.Battlefield.GetCards())
+                        .Where(c => c.HasType(CardType.Artifact))
+                        .Cast<object>()
+                        .ToList(),
+                    min: 0, max: 1),
+                BotIntent.Removal),
             // Mode 2 — 5 damage to target creature.
-            new TargetRequest(
-                "target creature", 0, 1, Array.Empty<object>(), BotIntent.Burn,
-                CandidateGatherer: ctx => ctx.AllPlayers
-                    .SelectMany(p => p.Zones.Battlefield.GetCards())
-                    .Where(c => c.HasType(CardType.Creature))
-                    .Cast<object>()
-                    .ToList()),
+            TargetRequest.For(
+                TargetSpec.Matching(
+                    "target creature",
+                    static view => view.Game.AllPlayers
+                        .SelectMany(p => p.Zones.Battlefield.GetCards())
+                        .Where(c => c.HasType(CardType.Creature))
+                        .Cast<object>()
+                        .ToList(),
+                    min: 0, max: 1),
+                BotIntent.Burn),
         };
 
         return new SpellDefinition(

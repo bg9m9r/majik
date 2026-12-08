@@ -1,3 +1,5 @@
+using Majik.Core.Tests.Helpers;
+using Majik.TestSupport;
 using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.CardData;
@@ -129,7 +131,7 @@ public class SejiriSteppeFactoryTests
 
         var land = (Land)NamedCardFactory.Create("Sejiri Steppe", _alice);
         var trigger = land.Abilities.OfType<TriggeredAbility>().Single();
-        var candidates = trigger.TargetRequests[0].CandidateGatherer!(null!);
+        var candidates = trigger.TargetRequests[0].CandidatesIn(ContextResolve.Game(_alice, _alice, _bob));
 
         candidates.Should().Contain(mine);
         candidates.Should().NotContain(theirs, "printed 'creature you control' — opponent creatures aren't candidates");

@@ -9,6 +9,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -126,25 +127,18 @@ public static class BadgermoleCubFactory
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target land you control",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.None,
-                    // "target land you control" — only the controller's lands.
-                    // Filter on the land TYPE, not the Land C# class, so a Land
-                    // Creature the controller controls (Dryad Arbor, built as a
-                    // Creature instance) is offered too (CR 701.59 / 115.4).
-                    CandidateGatherer: ctx =>
-                    {
-                        var controller = card.Controller ?? owner;
-                        return controller.Zones.Battlefield.GetCards()
-                            .OfType<Permanent>()
-                            .Where(p => p.HasType(CardType.Land))
-                            .Cast<object>()
-                            .ToList();
-                    }),
+                TargetRequest.For(
+                    TargetSpec.Matching(
+                        "target land you control",
+                        static view => {
+                            var controller = view.Viewer;
+                            return controller.Zones.Battlefield.GetCards()
+                                .OfType<Permanent>()
+                                .Where(p => p.HasType(CardType.Land))
+                                .Cast<object>()
+                                .ToList();
+                        }),
+                    BotIntent.None),
             });
 
         card.AddAbility(etbTrigger);

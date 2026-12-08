@@ -7,6 +7,7 @@ using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Spells;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.SpellTemplates.Templates.Bespoke;
 
@@ -99,7 +100,7 @@ public sealed class DazzlingDenialTemplate : ISpellTemplate
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest("target spell", 1, 1, Array.Empty<object>(), Intent: BotIntent.Counter),
+                TargetRequest.For(TargetSpec.Target("target spell"), BotIntent.Counter),
             },
             EffectFactory: p =>
             {

@@ -8,6 +8,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -177,21 +178,7 @@ public static class SpymastersVaultFactory
             sorcerySpeed: false,
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target creature you control",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    // Connive grows the creature (+1/+1 counters) — a buff.
-                    Intent: BotIntent.Buff,
-                    // "creature you control" — every creature on the
-                    // activating player's battlefield (CR 109.5 — "you"
-                    // refers to the ability's controller).
-                    CandidateGatherer: ctx => (land.Controller ?? owner)
-                        .Zones.Battlefield.GetCards()
-                        .Creatures() // CR 205.1b / 613.1d (#4348)
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(TargetSpec.Target("target creature you control"), BotIntent.Buff, bringsItsPool: true),
             })
         {
             // CR 701.50 — conniving 0 draws, discards and counts nothing: X

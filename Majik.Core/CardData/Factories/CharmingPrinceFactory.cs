@@ -9,6 +9,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
 using Majik.Core.StateMachine;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -207,22 +208,20 @@ public static class CharmingPrinceFactory
                 // Mode 2 target slot. MinTargets=0 so modes 0 and 1 don't
                 // require a target to be chosen (CR 700.2d — only the
                 // chosen mode's targeting is relevant).
-                new TargetRequest(
-                    Description: "another target creature you own",
-                    MinTargets: 0,
-                    // CR 700.2 / 603.3c — this request belongs to mode 2; choosing that mode needs a target.
-                    PrintedMinTargets: 1,
-                    ModeIndex: 2,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Protection,
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .Creatures()
-                        .Where(c => ReferenceEquals(c.Owner, owner))
-                        .Where(c => !ReferenceEquals(c, card))
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Matching(
+                        "another target creature you own",
+                        static view => view.Game.AllPlayers
+                            .SelectMany(p => p.Zones.Battlefield.GetCards())
+                            .Creatures()
+                            .Where(c => ReferenceEquals(c.Owner, view.Viewer))
+                            .Where(c => !ReferenceEquals(c, view.SourceCard))
+                            .Cast<object>()
+                            .ToList(),
+                        min: 0, max: 1),
+                    BotIntent.Protection,
+                    printedMinTargets: 1,
+                    modeIndex: 2),
             });
 
         card.AddAbility(etbTrigger);

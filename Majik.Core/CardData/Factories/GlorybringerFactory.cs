@@ -11,6 +11,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.StateMachine;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -80,16 +81,14 @@ public static class GlorybringerFactory
     }
 
     /// <summary>CR 115.1 — "target non-Dragon creature an opponent controls".</summary>
-    private static TargetRequest NonDragonOpponentCreatureRequest(Player controller) => new(
-        Description: WhenYouDo,
-        MinTargets: 1,
-        MaxTargets: 1,
-        LegalCandidates: Array.Empty<object>(),
-        Intent: BotIntent.Removal,
-        CandidateGatherer: gameCtx => gameCtx.AllPlayers
-            .SelectMany(p => p.Zones.Battlefield.GetCards())
-            .Creatures()
-            .Where(c => !CurrentTypes.HasSubtype(c, CardSubtype.Dragon) && !ReferenceEquals(c.Controller, controller))
-            .Cast<object>()
-            .ToList());
+    private static TargetRequest NonDragonOpponentCreatureRequest(Player controller) => TargetRequest.For(
+        TargetSpec.Matching(
+            WhenYouDo,
+            static view => view.Game.AllPlayers
+                .SelectMany(p => p.Zones.Battlefield.GetCards())
+                .Creatures()
+                .Where(c => !CurrentTypes.HasSubtype(c, CardSubtype.Dragon) && !ReferenceEquals(c.Controller, view.Viewer))
+                .Cast<object>()
+                .ToList()),
+        BotIntent.Removal);
 }

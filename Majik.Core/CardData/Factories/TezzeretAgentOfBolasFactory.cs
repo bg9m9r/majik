@@ -8,6 +8,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -219,18 +220,16 @@ public static class TezzeretAgentOfBolasFactory
         // artifact off the ResolutionContext (slot 0) with a CR 608.2b legality
         // re-check, falling back to the captured targetArtifactResolver only on
         // the legacy direct-activation path.
-        var animateRequest = new TargetRequest(
-            Description: "Target artifact becomes a 5/5 artifact creature",
-            MinTargets: 1,
-            MaxTargets: 1,
-            LegalCandidates: Array.Empty<object>(),
-            Intent: BotIntent.None,
-            CandidateGatherer: gameCtx => gameCtx.AllPlayers
-                .SelectMany(p => p.Zones.Battlefield.GetCards())
-                .OfType<Permanent>()
-                .Where(c => c.HasType(CardType.Artifact))
-                .Cast<object>()
-                .ToList());
+        var animateRequest = TargetRequest.For(
+            TargetSpec.Matching(
+                "Target artifact becomes a 5/5 artifact creature",
+                static view => view.Game.AllPlayers
+                    .SelectMany(p => p.Zones.Battlefield.GetCards())
+                    .OfType<Permanent>()
+                    .Where(c => c.HasType(CardType.Artifact))
+                    .Cast<object>()
+                    .ToList()),
+            BotIntent.None);
 
         tezzeret.AddAbility(new LoyaltyAbility(
             tezzeret,
@@ -275,13 +274,11 @@ public static class TezzeretAgentOfBolasFactory
         // CHOSEN player off the ResolutionContext (slot 0), falling back to the
         // captured targetPlayerResolver only on the legacy direct-activation
         // path.
-        var drainRequest = new TargetRequest(
-            Description: "Target player loses X life (X = twice your artifacts)",
-            MinTargets: 1,
-            MaxTargets: 1,
-            LegalCandidates: Array.Empty<object>(),
-            Intent: BotIntent.Burn,
-            CandidateGatherer: gameCtx => gameCtx.AllPlayers.Cast<object>().ToList());
+        var drainRequest = TargetRequest.For(
+            TargetSpec.Matching(
+                "Target player loses X life (X = twice your artifacts)",
+                static view => view.Game.AllPlayers.Cast<object>().ToList()),
+            BotIntent.Burn);
 
         tezzeret.AddAbility(new LoyaltyAbility(
             tezzeret,

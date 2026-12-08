@@ -155,8 +155,8 @@ public class BoomBustFactoryTests
             currentPhase: StepStateType.PreCombatMain,
             stack: _game.Services.Stack);
 
-        var youControl = def.TargetRequests[0].ResolveCandidates(ctx);
-        var youDontControl = def.TargetRequests[1].ResolveCandidates(ctx);
+        var youControl = def.TargetRequests[0].CandidatesIn(ctx);
+        var youDontControl = def.TargetRequests[1].CandidatesIn(ctx);
 
         youControl.Should().Contain(mine, "your land is a 'land you control' candidate");
         youControl.Should().NotContain(theirs);

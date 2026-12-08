@@ -119,16 +119,16 @@ public static class LiveOrDieFactory
                 BotIntent.Reanimate,
                 bringsItsPool: true),
             // Mode 1 — destroy any creature on the battlefield (CR 302).
-            new TargetRequest(
-                "target creature",
-                0, 1,
-                Array.Empty<object>(),
-                BotIntent.Removal,
-                CandidateGatherer: ctx => ctx.AllPlayers
-                    .SelectMany(p => p.Zones.Battlefield.GetCards())
-                    .Where(c => c.HasType(CardType.Creature))
-                    .Cast<object>()
-                    .ToList()),
+            TargetRequest.For(
+                TargetSpec.Matching(
+                    "target creature",
+                    static view => view.Game.AllPlayers
+                        .SelectMany(p => p.Zones.Battlefield.GetCards())
+                        .Where(c => c.HasType(CardType.Creature))
+                        .Cast<object>()
+                        .ToList(),
+                    min: 0, max: 1),
+                BotIntent.Removal),
         };
 
         return new SpellDefinition(
