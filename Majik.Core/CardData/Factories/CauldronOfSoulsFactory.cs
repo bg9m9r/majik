@@ -32,7 +32,7 @@ namespace Majik.Core.CardData.Factories;
 ///   itself.
 /// - <b>Resolution</b>: for each chosen creature still on the
 ///   battlefield (CR 608.2b — illegal-target filter), register a
-///   <see cref="GrantKeywordUntilEndOfTurnEffect"/> for
+///   <see cref="AbilityEffects.GrantUntilEndOfTurn"/> for
 ///   <see cref="GrantedKeyword"/> against the creature's
 ///   <see cref="Creature.ActiveEffects"/> service. The grant places
 ///   only the keyword <em>marker</em> in Layer 6 — see gap note below
@@ -41,7 +41,7 @@ namespace Majik.Core.CardData.Factories;
 /// ## Deferred (v1 gaps)
 /// - <b>Approximation: Indestructible-until-EOT in place of true
 ///   Persist</b>. The current
-///   <see cref="GrantKeywordUntilEndOfTurnEffect"/> primitive grants a
+///   <see cref="AbilityEffects.GrantUntilEndOfTurn"/> primitive grants a
 ///   bare keyword string at Layer 6 — it does NOT attach the actual
 ///   CR 702.78 death-trigger. The standalone
 ///   <see cref="Majik.Core.Keywords.PersistFactory"/> requires a fixed
@@ -125,7 +125,7 @@ public static class CauldronOfSoulsFactory
                     if (target.ActiveEffects == null) continue; // shape-only no-op
 
                     target.ActiveEffects.Register(
-                        new GrantKeywordUntilEndOfTurnEffect(target, GrantedKeyword));
+                        AbilityEffects.GrantUntilEndOfTurn(target, GrantedKeyword));
                 }
             });
 

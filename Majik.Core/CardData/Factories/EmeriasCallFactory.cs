@@ -58,7 +58,7 @@ namespace Majik.Core.CardData.Factories;
 ///       <item>"Non-Angel creatures you control gain indestructible" —
 ///         enumerate the caster's battlefield creatures, EXCLUDE Angels
 ///         (CR 205.3 subtype check), and register a
-///         <see cref="GrantKeywordUntilEndOfTurnEffect"/> granting
+///         <see cref="AbilityEffects.GrantUntilEndOfTurn"/> granting
 ///         "Indestructible" (CR 613.1f Layer 6) on each. Same indestructible-
 ///         grant body as <see cref="BorosCharmFactory"/>'s mode 1.</item>
 ///     </list>
@@ -70,7 +70,7 @@ namespace Majik.Core.CardData.Factories;
 /// ## Deferred (v1 gaps)
 ///
 /// - <b>"Until your next turn" duration</b>: collapsed to until-end-of-turn
-///   (<see cref="GrantKeywordUntilEndOfTurnEffect.ExpiresAtEndOfTurn"/> = true,
+///   (<see cref="AbilityEffects.GrantUntilEndOfTurn.ExpiresAtEndOfTurn"/> = true,
 ///   expiring in the cleanup step CR 514.2). The exact controller-keyed
 ///   "your next turn" boundary is not modelled by
 ///   <see cref="ContinuousEffectsService"/> — same documented approximation
@@ -219,7 +219,7 @@ public static class EmeriasCallFactory
             .ToList())
         {
             continuousEffects.Register(
-                new GrantKeywordUntilEndOfTurnEffect(creature, "Indestructible"));
+                AbilityEffects.GrantUntilEndOfTurn(creature, "Indestructible"));
         }
     }
 

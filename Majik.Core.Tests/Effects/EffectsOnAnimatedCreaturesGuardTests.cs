@@ -68,7 +68,7 @@ public sealed class EffectsOnAnimatedCreaturesGuardTests(ITestOutputHelper outpu
         var w = Build(source);
         w.Animated.GetEffectivePower().Should().Be(1);
         w.Svc.Register(PtEffects.PumpUntilEndOfTurn(w.Animated, 2, 2));
-        w.Svc.Register(new GrantKeywordUntilEndOfTurnEffect(w.Animated, "Flying"));
+        w.Svc.Register(AbilityEffects.GrantUntilEndOfTurn(w.Animated, "Flying"));
         w.Animated.GetEffectivePower().Should().Be(3, "a layer-7c pump applies to the animated land (CR 613.4c)");
         CombatAbilities.HasFlying(w.Animated).Should().BeTrue("a layer-6 keyword grant applies to it (CR 613.1f)");
         w.Svc.Register(PtEffects.SwitchPt(w.Animated));
@@ -198,7 +198,6 @@ public sealed class EffectsOnAnimatedCreaturesGuardTests(ITestOutputHelper outpu
         ["IntiSeneschalOfTheSunFactory.cs"] = 1,
         ["JaceTheMindSculptorFactory.cs"] = 1,
         ["LavaCoilFactory.cs"] = 1,
-        ["LoseAllAbilitiesEffect.cs"] = 1,
         ["LovestruckBeastFactory.cs"] = 1,
         ["MagmaSprayFactory.cs"] = 1,
         ["MalakirRebirthFactory.cs"] = 1,
@@ -239,7 +238,6 @@ public sealed class EffectsOnAnimatedCreaturesGuardTests(ITestOutputHelper outpu
         ["SteelOverseerFactory.cs"] = 1,
         ["SubterraneanSchoonerFactory.cs"] = 1,
         ["SuppressionRayFactory.cs"] = 1,
-        ["SuspendHasteEffect.cs"] = 1,
         ["ThingInTheIceFactory.cs"] = 1,
         ["ThroughTheBreachFactory.cs"] = 1,
         ["TorchTheTowerFactory.cs"] = 1,
@@ -249,7 +247,6 @@ public sealed class EffectsOnAnimatedCreaturesGuardTests(ITestOutputHelper outpu
         ["ValleyFloodcallerFactory.cs"] = 1,
         ["VesperlarkFactory.cs"] = 1,
         ["WarScreecherFactory.cs"] = 2,
-        ["WhileControllersTurnKeywordStaticEffect.cs"] = 1,
         ["WickTheWhorledMindFactory.cs"] = 1,
         ["WildwoodMentorFactory.cs"] = 1,
     };

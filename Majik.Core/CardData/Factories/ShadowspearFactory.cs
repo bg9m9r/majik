@@ -39,7 +39,7 @@ namespace Majik.Core.CardData.Factories;
 ///       (not restricted to controller). The agent prompt is honoured via
 ///       <see cref="ActivatedAbility.ChosenTargets"/>.
 ///     - Resolution registers TWO
-///       <see cref="LoseKeywordUntilEndOfTurnEffect"/> instances against
+///       <see cref="AbilityEffects.RemoveUntilEndOfTurn"/> instances against
 ///       the supplied <see cref="ContinuousEffectsService"/> — one
 ///       stripping "Indestructible" (CR 702.12), one stripping "Hexproof"
 ///       (CR 702.11). Both effects expire in the cleanup step (CR 514.2)
@@ -105,7 +105,7 @@ public static class ShadowspearFactory
     /// grant (Layer 6) are registered against it; both gate on Shadowspear
     /// being on the battlefield AND attached. The keyword-strip activated
     /// ability also resolves against the same service (registers two
-    /// <see cref="LoseKeywordUntilEndOfTurnEffect"/> instances per
+    /// <see cref="AbilityEffects.RemoveUntilEndOfTurn"/> instances per
     /// activation).
     /// </summary>
     public static Artifact Create(
@@ -154,7 +154,7 @@ public static class ShadowspearFactory
         // is unrestricted; HasProtectionFromColor etc. will filter at
         // target-selection time when the agent layer ships full target
         // legality).
-        // Resolve: register two LoseKeywordUntilEndOfTurnEffect instances
+        // Resolve: register two AbilityEffects.RemoveUntilEndOfTurn instances
         // (Indestructible + Hexproof) against the live continuous-effects
         // service. Without a service the activation no-ops (shape-only
         // path).
@@ -178,9 +178,9 @@ public static class ShadowspearFactory
                 if (creature.Zone != Majik.Core.Zones.ZoneType.Battlefield) return;
 
                 continuousEffectsInPlay.Register(
-                    new LoseKeywordUntilEndOfTurnEffect(creature, "Indestructible"));
+                    AbilityEffects.RemoveUntilEndOfTurn(creature, "Indestructible"));
                 continuousEffectsInPlay.Register(
-                    new LoseKeywordUntilEndOfTurnEffect(creature, "Hexproof"));
+                    AbilityEffects.RemoveUntilEndOfTurn(creature, "Hexproof"));
             });
 
         stripAbility = new ActivatedAbility(

@@ -1182,7 +1182,7 @@ public class AgathasSoulCauldronTests
         // creature: "{1}{W}: Another target creature gains lifelink until end of
         // turn." (Heliod, Sun-Crowned's activated half — the keyword sibling of
         // the targeted-pump shape.) Re-homing is sound: the SOURCE / cost-payer
-        // is the BEARER, and the GrantKeywordUntilEndOfTurnEffect lands on the
+        // is the BEARER, and the AbilityEffects.GrantUntilEndOfTurn lands on the
         // CHOSEN target creature's own ActiveEffects, never the exiled imprinted
         // card (CR 613.1f Layer 6).
         var heliodStub = new Creature("Heliod Stub", "2W", 5, 5);
@@ -1243,7 +1243,7 @@ public class AgathasSoulCauldronTests
         // GENERIC — it re-homes a NON-lifelink keyword (TRAMPLE) — AND covers the
         // bare "Target creature gains <keyword> …" form (no "Another" prefix), so
         // the chosen target may even be the bearer itself. Re-homing is sound: the
-        // SOURCE / cost-payer is the BEARER, the GrantKeywordUntilEndOfTurnEffect
+        // SOURCE / cost-payer is the BEARER, the AbilityEffects.GrantUntilEndOfTurn
         // (CR 613.1f Layer 6) lands on the CHOSEN target creature's own
         // ActiveEffects, never the exiled imprinted card.
         var alice = _game.Alice;

@@ -109,7 +109,7 @@ public class EmpyreanEagleTests
         var grounder = Grounder("Grounder", 1, 1, _alice, svc);
         grounder.Power.Should().Be(1);
 
-        svc.Register(new GrantKeywordUntilEndOfTurnEffect(grounder, "Flying"));
+        svc.Register(AbilityEffects.GrantUntilEndOfTurn(grounder, "Flying"));
 
         grounder.Power.Should().Be(2);
         grounder.Toughness.Should().Be(2);

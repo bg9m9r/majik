@@ -76,10 +76,15 @@ public abstract record DurationDef
     /// objects it applies to are gone (CR 400.7).</summary>
     public static DurationDef Indefinite { get; } = new IndefiniteDuration();
 
+    /// <summary>"… until you lose control of it" (CR 611.2b, 702.62a): once
+    /// another player controls the object the effect has ended for good.</summary>
+    public static DurationDef UntilYouLoseControl { get; } = new UntilYouLoseControlDuration();
+
     private sealed record WhileAbilityExistsDuration : DurationDef;
     private sealed record UntilEndOfTurnDuration : DurationDef;
     private sealed record UntilYourNextTurnDuration : DurationDef;
     private sealed record IndefiniteDuration : DurationDef;
+    private sealed record UntilYouLoseControlDuration : DurationDef;
 }
 
 /// <summary>

@@ -56,11 +56,11 @@ namespace Majik.Core.CardData.Factories;
 ///   on the battlefield." This is a permanent-scoped ability-removing
 ///   continuous effect anchored to Tidebinder's lifetime on the
 ///   battlefield (Layer 6 — CR 613.6). The engine's existing
-///   <see cref="LoseAllAbilitiesEffect"/> is creature-scoped and battlefield-
+///   <see cref="AbilityEffects.LoseAll"/> is creature-scoped and battlefield-
 ///   gated; broadening it to any permanent type (artifact / creature /
 ///   planeswalker) plus an LTB-anchored expiry requires a new continuous-
 ///   effect shape (or a generalised LTB-expiry hook on
-///   <see cref="LoseAllAbilitiesEffect"/>). Same queue as Pithing Needle's
+///   <see cref="AbilityEffects.LoseAll"/>). Same queue as Pithing Needle's
 ///   permanent-scoped name suppression: v1 ships the counter; the
 ///   ability-loss rider is documented as a follow-up so the engine has a
 ///   clean unit of work when the continuous-effect primitive lands.

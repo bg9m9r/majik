@@ -41,7 +41,7 @@ namespace Majik.Core.CardData.Factories;
 ///      The engine's printed oracle wording resolves through
 ///      <see cref="Majik.Core.Targeting.TargetLegality"/>, which honours
 ///      the Hexproof keyword. Registered as a
-///      <see cref="GrantKeywordUntilEndOfTurnEffect"/> on the target's
+///      <see cref="AbilityEffects.GrantUntilEndOfTurn"/> on the target's
 ///      <see cref="Creature.ActiveEffects"/>.
 ///   3. If the spell was kicked (read via <see cref="Card.WasKicked"/> on
 ///      the passed-in card reference, CR 702.33b — checked at resolve
@@ -109,7 +109,7 @@ public static class VinesOfVastwoodFactory
     /// <list type="bullet">
     /// <item>If the target is no longer a <see cref="Creature"/> on the
     ///   battlefield, the whole effect no-ops (CR 608.2b).</item>
-    /// <item>Otherwise register a <see cref="GrantKeywordUntilEndOfTurnEffect"/>
+    /// <item>Otherwise register a <see cref="AbilityEffects.GrantUntilEndOfTurn"/>
     ///   granting <see cref="GrantedHexproof"/> until end of turn — this
     ///   delivers the printed "can't be target of opponents' spells or
     ///   abilities this turn" clause via the engine's existing Hexproof
@@ -159,7 +159,7 @@ public static class VinesOfVastwoodFactory
         // your opponents control". Registered as a Layer-6 keyword grant with
         // EOT expiry (CR 514.2).
         target.ActiveEffects.Register(
-            new GrantKeywordUntilEndOfTurnEffect(target, GrantedHexproof));
+            AbilityEffects.GrantUntilEndOfTurn(target, GrantedHexproof));
 
         // CR 702.33b — "If this spell was kicked" is sampled at resolve time.
         // KickerAdditionalCost.Pay stamps Card.WasKicked at cast-announcement;

@@ -36,7 +36,7 @@ namespace Majik.Core.CardData.Factories;
 /// Mode 1 — "Permanents you control gain hexproof until end of turn":
 ///   Mirrors <see cref="BorosCharmFactory"/>'s "permanents you control gain
 ///   indestructible" mode. Enumerates the caster's battlefield and registers
-///   a <see cref="GrantKeywordUntilEndOfTurnEffect"/> granting "Hexproof"
+///   a <see cref="AbilityEffects.GrantUntilEndOfTurn"/> granting "Hexproof"
 ///   (CR 702.11b, Layer 6 grant CR 613.1f, expiring at cleanup CR 514.2) to
 ///   every <see cref="Creature"/> the caster controls. Hexproof drives the
 ///   engine's existing target-legality handling in
@@ -215,7 +215,7 @@ public static class SimicCharmFactory
 
             // CR 702.11b / 613.1f — grant Hexproof until end of turn to every
             // creature the caster controls on the battlefield.
-            // GrantKeywordUntilEndOfTurnEffect targets Creature objects; for
+            // AbilityEffects.GrantUntilEndOfTurn targets Creature objects; for
             // non-creature permanents (lands, artifacts, enchantments) the
             // EOT keyword grant path is not yet wired — same creatures-only
             // limitation as BorosCharmFactory / SelflessSpiritFactory.
@@ -225,7 +225,7 @@ public static class SimicCharmFactory
                 .ToList())
             {
                 continuousEffectsInPlay.Register(
-                    new GrantKeywordUntilEndOfTurnEffect(creature, GrantedHexproof));
+                    AbilityEffects.GrantUntilEndOfTurn(creature, GrantedHexproof));
             }
         });
 

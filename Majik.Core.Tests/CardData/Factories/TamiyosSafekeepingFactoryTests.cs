@@ -148,9 +148,9 @@ public class TamiyosSafekeepingFactoryTests
         svc.ExpireEndOfTurn();
 
         svc.Compute(bear).Keywords.Contains("Hexproof").Should().BeFalse(
-            because: "GrantKeywordUntilEndOfTurnEffect expires at cleanup (CR 514.2)");
+            because: "AbilityEffects.GrantUntilEndOfTurn expires at cleanup (CR 514.2)");
         svc.Compute(bear).Keywords.Contains("Indestructible").Should().BeFalse(
-            because: "GrantKeywordUntilEndOfTurnEffect expires at cleanup (CR 514.2)");
+            because: "AbilityEffects.GrantUntilEndOfTurn expires at cleanup (CR 514.2)");
     }
 
     [Fact]

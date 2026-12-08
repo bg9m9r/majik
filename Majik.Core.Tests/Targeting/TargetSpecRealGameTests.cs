@@ -46,7 +46,7 @@ public class TargetSpecRealGameTests
     /// cast as a spell (Blossoming Defense, Vines of Vastwood) is proved in
     /// <see cref="GrantedUntargetabilityRealGameTests"/> (#4730).</summary>
     private static void GainsHexproofInResponse(Card creature) =>
-        ((Creature)creature).ActiveEffects!.Register(new GrantKeywordUntilEndOfTurnEffect((Permanent)creature, "Hexproof"));
+        ((Creature)creature).ActiveEffects!.Register(AbilityEffects.GrantUntilEndOfTurn((Permanent)creature, "Hexproof"));
 
     /// <summary>Bob answers with <paramref name="name"/> (one blue or white mana)
     /// targeting his own <paramref name="creature"/>.</summary>

@@ -229,8 +229,7 @@ public class CombatDeclarationRulesPropertyTests
         troll.AddAbility(new KeywordAbility("CantBeBlockedExceptByMinBlockers", troll, alice, arg: 3));
         CombatDeclarationRules.MinBlockers(troll).Should().Be(3);
 
-        var humility = _game.Place(alice, new Enchantment("Humility", "{2}{W}{W}") { Owner = alice, Controller = alice });
-        svc.Register(new Majik.Core.Effects.LoseAllAbilitiesEffect(humility, new[] { troll }));
+        svc.Register(Majik.Core.Effects.AbilityEffects.LoseAll(troll));
         CombatDeclarationRules.MinBlockers(troll).Should().Be(1, "it lost \"can't be blocked except by three or more creatures\"");
     }
 

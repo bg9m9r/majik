@@ -43,7 +43,7 @@ namespace Majik.Core.CardData.Factories;
 /// A single <see cref="ActivatedAbility"/> whose cost is
 /// <see cref="AdditionalCost.Sacrifice"/> on the Bodyguard itself (no mana
 /// component). Resolution registers a
-/// <see cref="GrantKeywordUntilEndOfTurnEffect"/> granting "Indestructible" to
+/// <see cref="AbilityEffects.GrantUntilEndOfTurn"/> granting "Indestructible" to
 /// the chosen creature, which expires in the cleanup step (CR 514.2). Same sac
 /// + keyword-grant shape as <see cref="SelflessSpiritFactory"/>, but scoped to
 /// the single creature chosen as the Bodyguard entered rather than the whole
@@ -106,7 +106,7 @@ public static class DauntlessBodyguardFactory
     /// another creature you control" choice is resolved eagerly and stored.
     /// When <paramref name="continuousEffects"/> is also supplied, activating
     /// the sacrifice ability registers a
-    /// <see cref="GrantKeywordUntilEndOfTurnEffect"/> granting "Indestructible"
+    /// <see cref="AbilityEffects.GrantUntilEndOfTurn"/> granting "Indestructible"
     /// to the chosen creature. The card shape (including the sacrifice ability)
     /// is always wired regardless of which services are present.
     /// </summary>
@@ -146,7 +146,7 @@ public static class DauntlessBodyguardFactory
         //  until end of turn." (CR 602 activated ability / CR 702.12.)
         // Cost = AdditionalCost.Sacrifice on self, no mana. Resolution grants
         // "Indestructible" to the stored chosen creature via a Layer-6
-        // GrantKeywordUntilEndOfTurnEffect that expires at cleanup (CR 514.2).
+        // AbilityEffects.GrantUntilEndOfTurn that expires at cleanup (CR 514.2).
         // ----------------------------------------------------------------
         var sacEffect = Effect.WithContext(
             $"{CardName}: sacrifice self + grant chosen creature indestructible EOT",
@@ -160,7 +160,7 @@ public static class DauntlessBodyguardFactory
                 if (Chosen(card, rc.SourceView(card).Choices.Creature) is not { } chosen) return;
 
                 continuousEffectsInPlay.Register(
-                    new GrantKeywordUntilEndOfTurnEffect(chosen, "Indestructible"));
+                    AbilityEffects.GrantUntilEndOfTurn(chosen, "Indestructible"));
             });
 
         var sacAbility = new ActivatedAbility(

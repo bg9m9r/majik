@@ -1104,7 +1104,7 @@ public static class LandActivatedAbilityBinder
     // chosen creature it walks the controller's battlefield at RESOLUTION
     // (CR 611.2c — a one-shot grant; creatures that enter later this turn are
     // not retroactively granted) and registers a
-    // GrantKeywordUntilEndOfTurnEffect per keyword on each creature's OWN
+    // AbilityEffects.GrantUntilEndOfTurn per keyword on each creature's OWN
     // ActiveEffects layer service (CR 613.1c). Both grants auto-expire in the
     // cleanup step via ContinuousEffect.ExpiresAtEndOfTurn (CR 514.2). The
     // controller's Battlefield zone already scopes "you control" (CR — only
@@ -1136,7 +1136,7 @@ public static class LandActivatedAbilityBinder
                     creature.ActiveEffects ??= svc;
                     foreach (var kw in keywords)
                     {
-                        svc.Register(new GrantKeywordUntilEndOfTurnEffect(creature, kw));
+                        svc.Register(AbilityEffects.GrantUntilEndOfTurn(creature, kw));
                     }
                 }
             });

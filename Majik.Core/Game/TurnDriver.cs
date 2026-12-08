@@ -1022,7 +1022,7 @@ public sealed class TurnDriver
                 // gains haste until you lose control of the spell or the
                 // permanent it becomes."
                 if (card is Permanent creature && CurrentTypes.HasType(creature, Majik.Core.Cards.Types.CardType.Creature))
-                    _continuousEffects?.Register(new Majik.Core.Effects.SuspendHasteEffect(creature, activePlayer));
+                    _continuousEffects?.Register(Majik.Core.Effects.AbilityEffects.GrantUntilYouLoseControl(creature, "Haste", activePlayer));
             }
             catch (Majik.Core.Players.Agents.CastCancelledException)
             {

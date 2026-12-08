@@ -40,10 +40,10 @@ namespace Majik.Core.CardData.Factories;
 /// - <b>Resolve body</b> snapshots the controller's battlefield creatures
 ///   at resolution time (CR 608.2) and on each registers:
 ///   <list type="bullet">
-///     <item><see cref="GrantKeywordUntilEndOfTurnEffect"/>("First strike")
+///     <item><see cref="AbilityEffects.GrantUntilEndOfTurn"/>("First strike")
 ///       — Layer 6 keyword grant (CR 613.1c / 702.7), EOT cleanup
 ///       (CR 514.2).</item>
-///     <item><see cref="GrantKeywordUntilEndOfTurnEffect"/>("Trample") —
+///     <item><see cref="AbilityEffects.GrantUntilEndOfTurn"/>("Trample") —
 ///       Layer 6 keyword grant (CR 613.1c / 702.19), EOT cleanup.</item>
 ///     <item><see cref="CantBeBlockedExceptByEffect"/> with predicate
 ///       <c>blocker =&gt; blocker is not Permanent { IsToken: true }</c> —
@@ -194,9 +194,9 @@ public static class LegionLoyalistFactory
             // CR 613.1c Layer 6 — grant First strike (CR 702.7) + Trample
             // (CR 702.19) until end of turn (CR 514.2 cleanup).
             creature.ActiveEffects.Register(
-                new GrantKeywordUntilEndOfTurnEffect(creature, FirstStrikeKeyword));
+                AbilityEffects.GrantUntilEndOfTurn(creature, FirstStrikeKeyword));
             creature.ActiveEffects.Register(
-                new GrantKeywordUntilEndOfTurnEffect(creature, TrampleKeyword));
+                AbilityEffects.GrantUntilEndOfTurn(creature, TrampleKeyword));
 
             // CR 509.1b — "can't be blocked by creature tokens this turn."
             // Predicate allows only non-token would-be blockers. The combat

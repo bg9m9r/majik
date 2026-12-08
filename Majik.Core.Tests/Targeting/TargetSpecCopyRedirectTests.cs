@@ -68,7 +68,7 @@ public class TargetSpecCopyRedirectTests
 
         // CR 608.2b — the new target is held to the same recheck: it gains
         // hexproof, so the spell's only target is illegal and it is countered.
-        ((Creature)bears).ActiveEffects!.Register(new GrantKeywordUntilEndOfTurnEffect((Permanent)bears, "Hexproof"));
+        ((Creature)bears).ActiveEffects!.Register(AbilityEffects.GrantUntilEndOfTurn((Permanent)bears, "Hexproof"));
         await _game.ResolveAsync();
 
         countered.Should().ContainSingle(e => e.Reason == SpellCounterReason.AllTargetsIllegal);

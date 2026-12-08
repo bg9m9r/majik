@@ -90,7 +90,7 @@ public static class PlummetFactory
                             if (target.Zone != ZoneType.Battlefield) return;
                             // CR 702.9 — Flying: target must still have Flying
                             // at resolution (e.g. could have lost it via
-                            // LoseKeywordEffect).
+                            // AbilityEffects.AttachedLoses).
                             if (!CombatAbilities.HasFlying(target)) return;
 
                             // CR 701.7 — Destroy. Indestructible (CR 702.12)

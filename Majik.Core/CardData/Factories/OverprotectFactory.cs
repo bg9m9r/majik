@@ -31,7 +31,7 @@ namespace Majik.Core.CardData.Factories;
 ///   1. Register a <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(+3, +3) on the
 ///      target's <see cref="Creature.ActiveEffects"/> (CR 613.1g Layer 7c,
 ///      CR 514.2 EOT expiry).
-///   2. Register three <see cref="GrantKeywordUntilEndOfTurnEffect"/> grants:
+///   2. Register three <see cref="AbilityEffects.GrantUntilEndOfTurn"/> grants:
 ///      Trample (CR 702.19), Hexproof (CR 702.11b), and Indestructible
 ///      (CR 702.12b). Each is a Layer-6 keyword grant with EOT expiry
 ///      (CR 514.2). The engine honours all three: Trample in combat damage
@@ -40,7 +40,7 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// Strictly an extension of <see cref="BlossomingDefenseFactory"/> (+X/+X +
 /// keyword grants until end of turn): larger pump and a wider keyword set, all
-/// of which the analogue's <see cref="GrantKeywordUntilEndOfTurnEffect"/>
+/// of which the analogue's <see cref="AbilityEffects.GrantUntilEndOfTurn"/>
 /// already supports — no new engine mechanic.
 ///
 /// ## Deferred (v1 gaps)
@@ -123,10 +123,10 @@ public static class OverprotectFactory
         // Layer-6 keyword grants with EOT expiry (CR 514.2).
         // CR 702.19 Trample, CR 702.11b Hexproof, CR 702.12b Indestructible.
         target.ActiveEffects.Register(
-            new GrantKeywordUntilEndOfTurnEffect(target, GrantedTrample));
+            AbilityEffects.GrantUntilEndOfTurn(target, GrantedTrample));
         target.ActiveEffects.Register(
-            new GrantKeywordUntilEndOfTurnEffect(target, GrantedHexproof));
+            AbilityEffects.GrantUntilEndOfTurn(target, GrantedHexproof));
         target.ActiveEffects.Register(
-            new GrantKeywordUntilEndOfTurnEffect(target, GrantedIndestructible));
+            AbilityEffects.GrantUntilEndOfTurn(target, GrantedIndestructible));
     }
 }

@@ -38,7 +38,7 @@ namespace Majik.Core.CardData.Factories;
 ///           <see cref="CardSubtype.Elk"/> (printed subtypes within the
 ///           creature-subtype category are dropped per CR 613.1d, mirroring
 ///           <see cref="TypeEffects.SetLandTypes"/> on creature subtypes).</item>
-///     <item>A Layer 6 <see cref="LoseAllAbilitiesEffect"/> scoped to the
+///     <item>A Layer 6 <see cref="AbilityEffects.LoseAll"/> scoped to the
 ///           target — strips all keyword abilities (CR 613.6). Non-keyword
 ///           abilities on the underlying card are NOT removed in v1; the
 ///           engine's only in-characteristics ability surface is
@@ -139,16 +139,10 @@ public static class OkoThiefOfCrownsFactory
             // Layer 4 — add Creature type + set creature subtype to Elk.
             effectsInPlay.Register(new OkoBecomesElkTypeEffect(source: oko, target: target));
 
-            // Layer 6 — strip all abilities (CR 613.6). Scoped to the
-            // single target. Pool is supplied as a single-element list
-            // for predicate matching; the underlying effect filters by
-            // battlefield zone + predicate.
+            // Layer 6 — strip all abilities (CR 613.1f) from the single target.
             if (target is Creature targetCreature)
             {
-                effectsInPlay.Register(new LoseAllAbilitiesEffect(
-                    source: oko,
-                    pool: new[] { targetCreature },
-                    predicate: c => ReferenceEquals(c, targetCreature)));
+                effectsInPlay.Register(AbilityEffects.LoseAll(targetCreature));
 
                 // Layer 7b — set base P/T to 3/3.
                 effectsInPlay.Register(PtEffects.BecomesPt(targetCreature, 3, 3));

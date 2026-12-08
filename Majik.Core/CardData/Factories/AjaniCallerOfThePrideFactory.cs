@@ -41,7 +41,7 @@ namespace Majik.Core.CardData.Factories;
 ///   still applies.
 /// - <b>−3: Target creature gains flying and double strike until end of turn
 ///   (CR 606 + CR 613.1 layer 6 + CR 514.2)</b>: registers two
-///   <see cref="GrantKeywordUntilEndOfTurnEffect"/>s (Flying, Double strike) on
+///   <see cref="AbilityEffects.GrantUntilEndOfTurn"/>s (Flying, Double strike) on
 ///   the target's <see cref="Permanent.ActiveEffects"/>. Both expire at cleanup.
 ///   No-ops if the resolver yields null, an off-battlefield creature, or a
 ///   creature with no continuous-effects service wired.
@@ -142,9 +142,9 @@ public static class AjaniCallerOfThePrideFactory
             {
                 if (targets[0] is not Creature target || target.ActiveEffects == null) return;
                 target.ActiveEffects.Register(
-                    new GrantKeywordUntilEndOfTurnEffect(target, GrantedFlying));
+                    AbilityEffects.GrantUntilEndOfTurn(target, GrantedFlying));
                 target.ActiveEffects.Register(
-                    new GrantKeywordUntilEndOfTurnEffect(target, GrantedDoubleStrike));
+                    AbilityEffects.GrantUntilEndOfTurn(target, GrantedDoubleStrike));
             },
             () => minusThreeTargetResolver?.Invoke() is { } c ? new object[] { c } : null));
 

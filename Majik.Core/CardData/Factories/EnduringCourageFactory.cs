@@ -44,7 +44,7 @@ namespace Majik.Core.CardData.Factories;
 ///   the anaphoric "it" refers to the object whose entry caused the trigger).
 ///   On resolution the captured creature gets a Layer-7c
 ///   <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/> (+2/+0) and a Layer-6
-///   <see cref="GrantKeywordUntilEndOfTurnEffect"/> ("Haste"), both registered
+///   <see cref="AbilityEffects.GrantUntilEndOfTurn"/> ("Haste"), both registered
 ///   on the supplied game-wide <see cref="ContinuousEffectsService"/> and both
 ///   self-expiring in the cleanup step (CR 514.2). The Haste grant lifts
 ///   summoning sickness so the freshly-entered creature can attack / tap this
@@ -180,7 +180,7 @@ public static class EnduringCourageFactory
                 // creature can attack / tap this turn. HasHaste reads the
                 // computed keyword set off this service.
                 continuousEffectsInPlay.Register(
-                    new GrantKeywordUntilEndOfTurnEffect(target, "Haste"));
+                    AbilityEffects.GrantUntilEndOfTurn(target, "Haste"));
                 target.HasSummoningSickness = false;
             });
 

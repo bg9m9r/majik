@@ -115,7 +115,7 @@ public class TaintedStrikeFactoryTests
         bear.GetPower().Should().Be(2, because: "the +1/+0 expires at cleanup");
         bear.GetToughness().Should().Be(2);
         svc.Compute(bear).Keywords.Contains("Infect").Should().BeFalse(
-            because: "GrantKeywordUntilEndOfTurnEffect expires at cleanup (CR 514.2)");
+            because: "AbilityEffects.GrantUntilEndOfTurn expires at cleanup (CR 514.2)");
     }
 
     [Fact]

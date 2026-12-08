@@ -520,8 +520,8 @@ public sealed class ContinuousEffectsService
         // any continuous effect whose Source is a stripped creature, since a
         // creature with no abilities can no longer produce continuous effects
         // (the dependency relationship between Layer 6 and Layer 7 under CR
-        // 613.8). The LoseAllAbilitiesEffect itself is exempt — it must keep
-        // applying so its own Apply() clears the affected creature's keywords.
+        // 613.8). A "loses all abilities" effect itself is exempt — it must keep
+        // applying so that it clears the affected creature's keywords.
         //
         // Source-suppression here is limited to creature sources: Source is
         // typed as Permanent? but the stripped-set is HashSet<Creature>.
@@ -539,7 +539,7 @@ public sealed class ContinuousEffectsService
         var applicable = _effects
             .Where(e => e.ChangesCharacteristics)
             .Where(e => e.IsLive() && e.AppliesTo(permanent))
-            .Where(e => e is LoseAllAbilitiesEffect
+            .Where(e => DefinedEffects.RemovesAllAbilities(e)
                         || e.Source is not Creature src
                         || !stripped.Contains(src))
             .ToList();
@@ -919,10 +919,10 @@ public sealed class ContinuousEffectsService
 
     /// <summary>
     /// Walk <see cref="_effects"/> once and collect every creature targeted
-    /// by an active <see cref="LoseAllAbilitiesEffect"/>. Used by Compute to
+    /// by an active "loses all abilities" effect. Used by Compute to
     /// suppress effects sourced from stripped creatures WITHOUT re-entering
     /// Compute (which would recurse indefinitely). Short-circuits to an empty
-    /// set when no LoseAllAbilitiesEffect is registered.
+    /// set when no such effect is registered.
     ///
     /// Stripped-set remains keyed by <see cref="Creature"/> for now. A broader
     /// Permanent-keyed stripped-set (needed once non-creature permanents can
@@ -933,12 +933,11 @@ public sealed class ContinuousEffectsService
         var stripped = new HashSet<Creature>();
         foreach (var e in _effects)
         {
-            if (e is not LoseAllAbilitiesEffect strip) continue;
-            if (!strip.IsLive()) continue;
-            foreach (var c in strip.AffectedCreatures())
-            {
-                stripped.Add(c);
-            }
+            // Every removal the engine makes is bound to the one object it strips.
+            if (e is not DefinedEffect { Anchor: Creature { Zone: Majik.Core.Zones.ZoneType.Battlefield } creature }
+                || !DefinedEffects.RemovesAllAbilities(e)
+                || !e.IsLive()) continue;
+            stripped.Add(creature);
         }
         return stripped;
     }
@@ -1418,7 +1417,7 @@ public sealed class ContinuousEffectsService
             .Where(e => e.ChangesCharacteristics
                         && ((int)e.Layer <= (int)Layer.Abilities || e.GrantsAbilitiesBeforeItsLayer))
             .Where(e => e.IsLive() && e.AppliesTo(creature))
-            .Where(e => e is LoseAllAbilitiesEffect
+            .Where(e => DefinedEffects.RemovesAllAbilities(e)
                         || e.Source is not Creature src
                         || !stripped.Contains(src))
             .ToList();
@@ -1481,7 +1480,7 @@ public sealed class ContinuousEffectsService
         var applicable = _effects
             .Where(e => e.ChangesCharacteristics && (int)e.Layer <= (int)Layer.Color)
             .Where(e => e.IsLive() && e.AppliesTo(perm))
-            .Where(e => e is LoseAllAbilitiesEffect
+            .Where(e => DefinedEffects.RemovesAllAbilities(e)
                         || e.Source is not Creature src
                         || !stripped.Contains(src))
             .ToList();

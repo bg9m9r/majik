@@ -2407,7 +2407,7 @@ public static class CardDefRuntime
     {
         // CR 613.1c / CR 514.2 — the targeted "gains [keyword] until end of
         // turn" verb. Reads the chosen creature off ChosenTargets at the
-        // reserved index and registers a Layer-6 GrantKeywordUntilEndOfTurnEffect
+        // reserved index and registers a Layer-6 AbilityEffects.GrantUntilEndOfTurn
         // on the creature's OWN ActiveEffects (auto-expires at cleanup). The
         // SAME until-EOT grant the GainControlEffectDef haste rider and the
         // Temur Battle Rage / Berserk pump family use. CR 608.2b — an illegal
@@ -2426,7 +2426,7 @@ public static class CardDefRuntime
                     && creature.ActiveEffects != null)
                 {
                     creature.ActiveEffects.Register(
-                        new GrantKeywordUntilEndOfTurnEffect(creature, keyword));
+                        AbilityEffects.GrantUntilEndOfTurn(creature, keyword));
                 }
                 return ValueTask.CompletedTask;
             });
@@ -2442,7 +2442,7 @@ public static class CardDefRuntime
         // activating player's battlefield (CR 611.2c — a one-shot, resolution-
         // time snapshot; creatures that enter later this turn are not
         // retroactively granted) and registers one Layer-6
-        // GrantKeywordUntilEndOfTurnEffect per keyword on each creature's OWN
+        // AbilityEffects.GrantUntilEndOfTurn per keyword on each creature's OWN
         // ActiveEffects (auto-expires at cleanup). The controller's Battlefield
         // zone already scopes "you control"; opponent creatures are untouched.
         // ActiveEffects null (pure-shape test path) → that creature is skipped.
@@ -2459,7 +2459,7 @@ public static class CardDefRuntime
                     foreach (var kw in keywords)
                     {
                         creature.ActiveEffects.Register(
-                            new GrantKeywordUntilEndOfTurnEffect(creature, kw));
+                            AbilityEffects.GrantUntilEndOfTurn(creature, kw));
                     }
                 }
             });
@@ -3057,7 +3057,7 @@ public static class CardDefRuntime
                 // with), so the rider is creature-gated.
                 if (gainsHaste && permanent.IsEffectivelyCreature())
                 {
-                    continuousInPlay.Register(new GrantKeywordUntilEndOfTurnEffect(permanent, "Haste"));
+                    continuousInPlay.Register(AbilityEffects.GrantUntilEndOfTurn(permanent, "Haste"));
                 }
 
                 // "It gets +N/+M until end of turn." (Layer 7c +P/+T, CR 613.1g;

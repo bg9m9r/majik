@@ -154,7 +154,7 @@ namespace Majik.Core.CardData;
 ///     <c>"{cost}: This creature gains &lt;keyword&gt; until end of turn."</c>
 ///     (the keyword sibling of firebreathing). Rebuilt as a no-target
 ///     <see cref="ActivatedAbility"/> whose resolution registers a
-///     <see cref="GrantKeywordUntilEndOfTurnEffect"/> for the named keyword
+///     <see cref="AbilityEffects.GrantUntilEndOfTurn"/> for the named keyword
 ///     against the BEARER's own <see cref="Creature.ActiveEffects"/> (CR 613.1f
 ///     Layer 6; CR 514.2 expiry). ONLY the closed set of simple,
 ///     parameter-free combat/evasion keywords is reconstructed (flying, first
@@ -167,7 +167,7 @@ namespace Majik.Core.CardData;
 ///     turn."</c> (the grant-OTHER sibling of the self-keyword grant — Heliod,
 ///     Sun-Crowned's "{1}{W}: Another target creature gains lifelink until end of
 ///     turn."). Rebuilt with a 1..1 <see cref="TargetRequest"/> whose resolution
-///     registers a <see cref="GrantKeywordUntilEndOfTurnEffect"/> for the named
+///     registers a <see cref="AbilityEffects.GrantUntilEndOfTurn"/> for the named
 ///     keyword against the CHOSEN TARGET creature's own
 ///     <see cref="Creature.ActiveEffects"/> (CR 613.1f Layer 6; CR 514.2 expiry).
 ///     The optional printed "Another" (CR 601.2c) is re-checked at resolve to
@@ -785,7 +785,7 @@ public static class OracleActivatedAbilityBinder
     // is the canonical case, but the bare "Target creature gains <keyword> …"
     // form is the same shape (a self-source on-demand keyword payoff is a common
     // activated ability on real creature cards). Sound to re-home: the BEARER is
-    // only the source / cost-payer; the GrantKeywordUntilEndOfTurnEffect
+    // only the source / cost-payer; the AbilityEffects.GrantUntilEndOfTurn
     // (CR 613.1f Layer 6; CR 514.2 expiry) registers against the CHOSEN TARGET
     // creature's own ActiveEffects, never the exiled imprinted card and never the
     // bearer. The optional printed "Another" (CR 601.2c "another" = "different
@@ -1707,7 +1707,7 @@ public static class OracleActivatedAbilityBinder
                 // service. null ActiveEffects (shape-only path) → the grant
                 // silently no-ops, same posture as the self-pump rebuild.
                 creatureBearer.ActiveEffects?.Register(
-                    new GrantKeywordUntilEndOfTurnEffect(creatureBearer, keyword));
+                    AbilityEffects.GrantUntilEndOfTurn(creatureBearer, keyword));
             });
 
         return new ActivatedAbility(
@@ -1722,7 +1722,7 @@ public static class OracleActivatedAbilityBinder
     /// &lt;keyword&gt; until end of turn." (the grant-OTHER sibling of the
     /// self-keyword grant — Heliod, Sun-Crowned's "{1}{W}: Another target creature
     /// gains lifelink until end of turn."). Re-homed so the BEARER is only the
-    /// source / cost-payer; the <see cref="GrantKeywordUntilEndOfTurnEffect"/>
+    /// source / cost-payer; the <see cref="AbilityEffects.GrantUntilEndOfTurn"/>
     /// (CR 613.1f Layer 6; CR 514.2 expiry) registers against the CHOSEN target
     /// creature's own <see cref="Creature.ActiveEffects"/> — never the exiled
     /// imprinted card and never the bearer. The bearer need NOT be a creature (a
@@ -1767,7 +1767,7 @@ public static class OracleActivatedAbilityBinder
                 // as the self-keyword-grant rebuild. The bearer is untouched;
                 // only the chosen creature gains the keyword.
                 chosen.ActiveEffects?.Register(
-                    new GrantKeywordUntilEndOfTurnEffect(chosen, keyword));
+                    AbilityEffects.GrantUntilEndOfTurn(chosen, keyword));
             });
 
         ability = new ActivatedAbility(

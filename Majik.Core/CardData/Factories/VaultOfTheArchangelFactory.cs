@@ -31,7 +31,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="ManaCostCost"/>("{2}{W}{B}") + <see cref="AdditionalCost.Tap"/>.
 ///   On resolution it walks the controller's battlefield and, for every
 ///   <see cref="Creature"/> the controller controls, registers a
-///   <see cref="GrantKeywordUntilEndOfTurnEffect"/> for "Deathtouch"
+///   <see cref="AbilityEffects.GrantUntilEndOfTurn"/> for "Deathtouch"
 ///   (CR 702.2) and one for "Lifelink" (CR 702.15) against that creature's
 ///   own <see cref="Permanent.ActiveEffects"/> layer service (CR 613.1c,
 ///   Layer 6 — ability addition). Both grants expire in the cleanup step
@@ -105,9 +105,9 @@ public static class VaultOfTheArchangelFactory
                     if (creature.ActiveEffects == null) continue;
 
                     creature.ActiveEffects.Register(
-                        new GrantKeywordUntilEndOfTurnEffect(creature, "Deathtouch"));
+                        AbilityEffects.GrantUntilEndOfTurn(creature, "Deathtouch"));
                     creature.ActiveEffects.Register(
-                        new GrantKeywordUntilEndOfTurnEffect(creature, "Lifelink"));
+                        AbilityEffects.GrantUntilEndOfTurn(creature, "Lifelink"));
                 }
             });
 

@@ -34,17 +34,17 @@ namespace Majik.Core.CardData.Factories;
 /// Mode 1 — "permanents you control gain indestructible until end of turn":
 ///   Enumerates the caster's battlefield. For each <see cref="Creature"/>
 ///   with a live <see cref="ContinuousEffectsService"/> wired, registers a
-///   <see cref="GrantKeywordUntilEndOfTurnEffect"/> granting "Indestructible"
+///   <see cref="AbilityEffects.GrantUntilEndOfTurn"/> granting "Indestructible"
 ///   (CR 613.1f Layer 6, expiring at cleanup CR 514.2). Non-creature
 ///   permanents (enchantments, lands, artifacts, planeswalkers) without a
 ///   live effects service are passed through — same limitation noted by
 ///   <see cref="SelflessSpiritFactory"/> which also uses
-///   <see cref="GrantKeywordUntilEndOfTurnEffect"/>.
+///   <see cref="AbilityEffects.GrantUntilEndOfTurn"/>.
 ///
 /// Mode 2 — "target creature gains double strike until end of turn":
 ///   Mirrors <see cref="TemurBattleRageFactory"/>: resolves the target,
 ///   guards for a live <see cref="ContinuousEffect"/> service, and registers
-///   <see cref="GrantKeywordUntilEndOfTurnEffect"/> granting "Double strike"
+///   <see cref="AbilityEffects.GrantUntilEndOfTurn"/> granting "Double strike"
 ///   (CR 702.4 / CR 514.2).
 ///
 /// Pattern mirrors <see cref="IzzetCharmFactory"/> for the modal
@@ -212,7 +212,7 @@ public static class BorosCharmFactory
                 .ToList())
             {
                 ContinuousEffect grant = permanent is Creature creature
-                    ? new GrantKeywordUntilEndOfTurnEffect(creature, "Indestructible")
+                    ? AbilityEffects.GrantUntilEndOfTurn(creature, "Indestructible")
                     : new GrantAbilityEffect(
                         permanent, permanent,
                         new KeywordAbility("Indestructible", permanent, caster),
@@ -249,6 +249,6 @@ public static class BorosCharmFactory
 
             // CR 613.1c Layer 6 — keyword grant: Double strike.
             svc.Register(
-                new GrantKeywordUntilEndOfTurnEffect(target, "Double strike"));
+                AbilityEffects.GrantUntilEndOfTurn(target, "Double strike"));
         });
 }

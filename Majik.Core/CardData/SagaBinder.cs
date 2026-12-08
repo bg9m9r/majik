@@ -838,7 +838,7 @@ public static class SagaBinder
     /// <summary>Huntsman chapter III — CR 613. "Up to two target creatures each
     /// get +2/+2 and gain trample until end of turn." Registers a
     /// <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/> (Layer 7c, +2/+2) and a
-    /// <see cref="GrantKeywordUntilEndOfTurnEffect"/> (Layer 6, Trample) per
+    /// <see cref="AbilityEffects.GrantUntilEndOfTurn"/> (Layer 6, Trample) per
     /// chosen creature on the supplied <paramref name="effects"/> service.
     /// v1 deterministic target pick — up to two of the controller's own
     /// creatures, highest power first (a buff is most useful on the
@@ -861,7 +861,7 @@ public static class SagaBinder
             // CR 613.4c — Layer 7c +P/+T (PumpUntilEndOfTurnEffect, +2/+2).
             effects.Register(PtEffects.PumpUntilEndOfTurn(creature, 2, 2));
             // CR 613.1f — Layer 6 ability grant (Trample) until end of turn.
-            effects.Register(new GrantKeywordUntilEndOfTurnEffect(creature, "Trample"));
+            effects.Register(AbilityEffects.GrantUntilEndOfTurn(creature, "Trample"));
         }
     }
 

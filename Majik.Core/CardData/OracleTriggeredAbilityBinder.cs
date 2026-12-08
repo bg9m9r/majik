@@ -1246,7 +1246,7 @@ public static class OracleTriggeredAbilityBinder
         }
 
         // Soaring Seacliff — "target creature gains flying until end of turn."
-        // CR 702.9; CR 514.2 EOT expiry via GrantKeywordUntilEndOfTurnEffect.
+        // CR 702.9; CR 514.2 EOT expiry via AbilityEffects.GrantUntilEndOfTurn.
         if (TargetCreatureGainsFlying.IsMatch(effectText))
         {
             yield return new Effect("target creature gains flying EOT", async ctx =>
@@ -1257,7 +1257,7 @@ public static class OracleTriggeredAbilityBinder
                 if (creature == null || creature.Zone != ZoneType.Battlefield) return;
                 if (creature.ActiveEffects == null) return;
                 creature.ActiveEffects.Register(
-                    new Majik.Core.Effects.GrantKeywordUntilEndOfTurnEffect(creature, "Flying"));
+                    Majik.Core.Effects.AbilityEffects.GrantUntilEndOfTurn(creature, "Flying"));
             });
         }
 
@@ -1489,7 +1489,7 @@ public static class OracleTriggeredAbilityBinder
                     ?? FirstCreature(Players(ctx.Game), controllerOnly: false, You());
                 if (creature == null || creature.Zone != ZoneType.Battlefield) return ValueTask.CompletedTask;
                 creature.ActiveEffects?.Register(
-                    new Majik.Core.Effects.GrantKeywordUntilEndOfTurnEffect(creature, "Flying"));
+                    Majik.Core.Effects.AbilityEffects.GrantUntilEndOfTurn(creature, "Flying"));
                 return ValueTask.CompletedTask;
             });
             return trig = MakeEtbTrigger(source, ctrl, eff, TargetRequest.For(

@@ -44,7 +44,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <list type="bullet">
 ///     <item>a Layer-7c <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(+2/+0)
 ///       (CR 613.4d), and</item>
-///     <item>a Layer-6 <see cref="GrantKeywordUntilEndOfTurnEffect"/> for each
+///     <item>a Layer-6 <see cref="AbilityEffects.GrantUntilEndOfTurn"/> for each
 ///       of "Vigilance" and "Haste" (CR 613.1c).</item>
 ///   </list>
 ///   All three expire in the cleanup step (CR 514.2). The keyword strings
@@ -95,7 +95,7 @@ public static class SlayersStrongholdFactory
         // CR 602 activated ability; CR 613.4d Layer-7c +2/+0 pump; CR 613.1c
         // Layer-6 keyword grants; CR 514.2 cleanup expiry. Same target-creature
         // activated-ability shape as BlinkmothNexusFactory's pump; reuses the
-        // PumpUntilEndOfTurnEffect + GrantKeywordUntilEndOfTurnEffect
+        // PumpUntilEndOfTurnEffect + AbilityEffects.GrantUntilEndOfTurn
         // primitives (Berserk / Legion Leadership).
         // ----------------------------------------------------------------
         ActivatedAbility? pumpAbility = null;
@@ -122,9 +122,9 @@ public static class SlayersStrongholdFactory
 
                 // CR 613.1c — Layer-6 keyword grants until end of turn.
                 creature.ActiveEffects.Register(
-                    new GrantKeywordUntilEndOfTurnEffect(creature, "Vigilance"));
+                    AbilityEffects.GrantUntilEndOfTurn(creature, "Vigilance"));
                 creature.ActiveEffects.Register(
-                    new GrantKeywordUntilEndOfTurnEffect(creature, "Haste"));
+                    AbilityEffects.GrantUntilEndOfTurn(creature, "Haste"));
             });
 
         pumpAbility = new ActivatedAbility(

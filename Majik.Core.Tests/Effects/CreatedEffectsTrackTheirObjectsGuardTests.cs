@@ -25,7 +25,6 @@ public sealed class CreatedEffectsTrackTheirObjectsGuardTests
         ["AshiokSearchRestrictionEffect"] = "applies to players, not to an object",
         ["LeoninArbiterSearchRestrictionEffect"] = "applies to players, not to an object",
         ["PlayerHexproofUntilEndOfTurnEffect"] = "applies to a player, not to an object",
-        ["WhileControllersTurnKeywordStaticEffect"] = "a static condition read each time, built with its card",
     };
 
     private static readonly Regex Subclass = new(@"class\s+(\w+)\s*(?:\([^)]*\))?\s*:\s*ContinuousEffect\b");

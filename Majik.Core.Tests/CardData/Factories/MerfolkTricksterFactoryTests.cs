@@ -19,7 +19,7 @@ namespace Majik.Core.Tests.CardData.Factories;
 /// - Ability set: a Flash KeywordAbility marker + a single ETB
 ///   TriggeredAbility with a 1..1 TargetRequest.
 /// - ETB resolution: taps the chosen opponent's creature and registers a
-///   LoseAllAbilitiesEffect (ExpiresAtEndOfTurn: true) on the target's
+///   AbilityEffects.LoseAll (ExpiresAtEndOfTurn: true) on the target's
 ///   ContinuousEffectsService.
 /// - Fizzle paths: same-controller target (target is no longer "an opponent's
 ///   creature" at resolution), off-battlefield target, already-tapped target,
@@ -196,7 +196,7 @@ public class MerfolkTricksterFactoryTests
         // Target has a printed Flying keyword via KeywordAbility; the Layer
         // 6 strip clears chars.Keywords on Compute. Note: in this engine
         // chars.Keywords is the only in-characteristics ability surface
-        // (see LoseAllAbilitiesEffect xmldoc), so the strip is observable
+        // (see AbilityEffects.LoseAll xmldoc), so the strip is observable
         // by inspecting the computed CreatureCharacteristics.Keywords.
         var target = new Creature("Wind Drake", "2U", 2, 2);
         target.SetOwner(bob);

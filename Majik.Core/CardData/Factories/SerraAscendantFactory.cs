@@ -228,7 +228,7 @@ public static class SerraAscendantFactory
     /// tests whether the controller has 30 or more life and, if so, adds the
     /// Flying keyword (CR 702.9) to the computed keyword set. Below 30 the
     /// keyword is not added — so dropping below 30 removes Flying with no extra
-    /// wiring (same shape as <see cref="HexproofWhileUntappedEffect"/>'s
+    /// wiring (same shape as <see cref="AbilityEffects.HasWhileUntapped"/>'s
     /// untapped-gated Hexproof grant).
     ///
     /// Active only while Serra Ascendant is on the battlefield

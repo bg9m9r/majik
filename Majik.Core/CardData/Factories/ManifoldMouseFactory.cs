@@ -40,7 +40,7 @@ namespace Majik.Core.CardData.Factories;
 /// with a 1..1 "target Mouse you control" request. On resolution the chosen
 /// Mouse gains the controller's choice of Double strike (CR 702.4) or Trample
 /// (CR 702.19) until end of turn, registered as a
-/// <see cref="GrantKeywordUntilEndOfTurnEffect"/> on the target's
+/// <see cref="AbilityEffects.GrantUntilEndOfTurn"/> on the target's
 /// <see cref="Permanent.ActiveEffects"/> (CR 514.2 — expires at cleanup). The
 /// "your choice" modal pick (CR 700.2) is resolved through the resolving
 /// context's agent (<see cref="Majik.Core.Players.Agents.IPlayerAgent.ChooseModeAsync"/>),
@@ -137,7 +137,7 @@ public static class ManifoldMouseFactory
                 }
 
                 target.ActiveEffects.Register(
-                    new GrantKeywordUntilEndOfTurnEffect(target, keyword));
+                    AbilityEffects.GrantUntilEndOfTurn(target, keyword));
             });
 
         trigger = new TriggeredAbility(

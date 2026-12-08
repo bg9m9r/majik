@@ -68,7 +68,7 @@ namespace Majik.Core.CardData.Factories;
 ///   the real zone move in the closure). The ability carries a single 1..1
 ///   "target legendary creature" <see cref="TargetRequest"/> (CR 603.3d). On
 ///   resolve (CR 608.2b illegal-target guard first) it registers a
-///   <see cref="GrantKeywordUntilEndOfTurnEffect"/> for "Hexproof"
+///   <see cref="AbilityEffects.GrantUntilEndOfTurn"/> for "Hexproof"
 ///   (CR 702.11b) and one for "Indestructible" (CR 702.12b) against the
 ///   target's own <see cref="Permanent.ActiveEffects"/> layer service
 ///   (CR 613 Layer 6), both expiring at cleanup (CR 514.2). Mirrors
@@ -287,10 +287,10 @@ public static class PlazaOfHeroesFactory
 
         // CR 702.11b — Hexproof. Layer-6 keyword grant, EOT expiry (CR 514.2).
         creature.ActiveEffects.Register(
-            new GrantKeywordUntilEndOfTurnEffect(creature, GrantedHexproof));
+            AbilityEffects.GrantUntilEndOfTurn(creature, GrantedHexproof));
 
         // CR 702.12b — Indestructible. Layer-6 keyword grant, EOT expiry.
         creature.ActiveEffects.Register(
-            new GrantKeywordUntilEndOfTurnEffect(creature, GrantedIndestructible));
+            AbilityEffects.GrantUntilEndOfTurn(creature, GrantedIndestructible));
     }
 }

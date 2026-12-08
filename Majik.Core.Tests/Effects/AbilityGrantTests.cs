@@ -26,9 +26,9 @@ namespace Majik.Core.Tests.Effects;
 ///    and detaches when the source LTBs (CR 613.6e).
 /// 2. A triggered-ability grant is visible on the bearer's Abilities list
 ///    while active.
-/// 3. <see cref="LoseAllAbilitiesEffect"/> over the bearer revokes any
+/// 3. <see cref="AbilityEffects.LoseAll"/> over the bearer revokes any
 ///    granted abilities through the layer compute pass (CR 613.6 / 613.8).
-/// 4. <see cref="LoseAllAbilitiesEffect"/> over the GRANT SOURCE suppresses
+/// 4. <see cref="AbilityEffects.LoseAll"/> over the GRANT SOURCE suppresses
 ///    the grant via the source-stripped pipeline (the same path that
 ///    suppresses lord pumps from a Humility'd lord).
 /// 5. Sword of Fire and Ice equipped to a creature: the equipped creature
@@ -110,8 +110,7 @@ public class AbilityGrantTests
         Protection.HasProtectionFromColor(bear, ManaColor.Red).Should().BeTrue();
 
         // Drop Humility on the bearer.
-        var humility = _game.Place(_alice, new Enchantment("Humility", "2WW"));
-        svc.Register(new LoseAllAbilitiesEffect(humility, new[] { bear }));
+        svc.Register(AbilityEffects.LoseAll(bear));
 
         // Re-compute → grant is revoked because the target creature has been
         // stripped (CR 613.6: ability-removing effects strip everything).
@@ -137,8 +136,8 @@ public class AbilityGrantTests
         Protection.HasProtectionFromColor(bear, ManaColor.Red).Should().BeTrue();
 
         // Humility'd lord can no longer produce continuous effects (CR 613.8).
-        var humility = _game.Place(_alice, new Enchantment("Humility", "2WW"));
-        svc.Register(new LoseAllAbilitiesEffect(humility, new[] { sourceLord, bear }));
+        svc.Register(AbilityEffects.LoseAll(sourceLord));
+        svc.Register(AbilityEffects.LoseAll(bear));
 
         svc.Compute(bear);
         Protection.HasProtectionFromColor(bear, ManaColor.Red).Should().BeFalse(
@@ -194,8 +193,7 @@ public class AbilityGrantTests
             "native Flying + granted Flying both present on the bearer");
 
         // Drop Humility-class strip on the bearer.
-        var humility = _game.Place(_alice, new Enchantment("Humility", "2WW"));
-        svc.Register(new LoseAllAbilitiesEffect(humility, new[] { bear }));
+        svc.Register(AbilityEffects.LoseAll(bear));
 
         var chars = svc.Compute(bear);
 

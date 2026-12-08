@@ -278,7 +278,7 @@ public static class AtarkasCommandFactory
                     creature.ActiveEffects.Register(
                         PtEffects.PumpUntilEndOfTurn(creature, Pump, Pump));
                     creature.ActiveEffects.Register(
-                        new GrantKeywordUntilEndOfTurnEffect(creature, ReachKeyword));
+                        AbilityEffects.GrantUntilEndOfTurn(creature, ReachKeyword));
                 }
             });
 }

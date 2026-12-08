@@ -45,7 +45,7 @@ namespace Majik.Core.CardData.Factories;
 ///   (CR 702.150) exposed via <see cref="CanActivateCoven"/> (shared with
 ///   <see cref="AugurOfAutumnFactory.HasCoven"/>).
 /// - <b>Hexproof-from-colour grant (CR 702.11e)</b> — on resolution, registers
-///   a <see cref="GrantKeywordUntilEndOfTurnEffect"/> adding
+///   a <see cref="AbilityEffects.GrantUntilEndOfTurn"/> adding
 ///   "Hexproof from {Colour}" to Sungold's keyword set until end of turn (CR
 ///   514.2). <see cref="Majik.Core.Targeting.TargetLegality"/> reads the
 ///   colour-qualified hexproof keyword and denies opponents' matching-colour
@@ -230,7 +230,7 @@ public static class SungoldSentinelFactory
 
         // CR 702.11e — "gains hexproof from {colour} until end of turn".
         activeEffects.Register(
-            new GrantKeywordUntilEndOfTurnEffect(self, $"Hexproof from {colorName}"));
+            AbilityEffects.GrantUntilEndOfTurn(self, $"Hexproof from {colorName}"));
 
         // CR 509.1b — "can't be blocked by creatures of {colour} this turn".
         // Allowed-blocker predicate: blocker is legal iff its effective colour

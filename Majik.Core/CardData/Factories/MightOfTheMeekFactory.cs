@@ -149,7 +149,7 @@ public static class MightOfTheMeekFactory
         // "Target creature gains trample until end of turn" — UNCONDITIONAL.
         // CR 702.19 Trample; Layer 6 keyword grant, CR 514.2 EOT expiry.
         target.ActiveEffects.Register(
-            new GrantKeywordUntilEndOfTurnEffect(target, GrantedTrample));
+            AbilityEffects.GrantUntilEndOfTurn(target, GrantedTrample));
 
         // "It also gets +1/+0 until end of turn if you control a Mouse."
         // CR 109.5 — "you control" = the spell's controller's battlefield.

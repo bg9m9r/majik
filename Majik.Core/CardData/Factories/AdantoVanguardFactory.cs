@@ -39,7 +39,7 @@ namespace Majik.Core.CardData.Factories;
 ///   (CR 602 activated ability)</b>: an <see cref="ActivatedAbility"/> with
 ///   a single <see cref="PayLifeCost"/> of 4 (CR 119.4 — can't pay life you
 ///   don't have; gates activation). Resolution registers a
-///   <see cref="GrantKeywordUntilEndOfTurnEffect"/> granting "Indestructible"
+///   <see cref="AbilityEffects.GrantUntilEndOfTurn"/> granting "Indestructible"
 ///   (CR 702.12 / 613.1f Layer 6, expiring at cleanup CR 514.2) — same
 ///   grant primitive as <see cref="BorosCharmFactory"/> /
 ///   <see cref="SelflessSpiritFactory"/>. The ability has no mana
@@ -100,7 +100,7 @@ public static class AdantoVanguardFactory
             rc =>
             {
                 ResolvingGame.Effects(rc, null)?.Register(
-                    new GrantKeywordUntilEndOfTurnEffect(card, "Indestructible"));
+                    AbilityEffects.GrantUntilEndOfTurn(card, "Indestructible"));
             });
 
         var indestructibleAbility = new ActivatedAbility(

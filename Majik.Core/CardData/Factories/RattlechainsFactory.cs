@@ -30,7 +30,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <list type="number">
 ///     <item>If a target was chosen and is still on the battlefield as a
 ///       Spirit controlled by Rattlechains' controller (CR 608.2b), a
-///       <see cref="GrantKeywordUntilEndOfTurnEffect"/> granting
+///       <see cref="AbilityEffects.GrantUntilEndOfTurn"/> granting
 ///       "Hexproof" is registered on the supplied
 ///       <see cref="ContinuousEffectsService"/>.</item>
 ///     <item>If no service is supplied (shape / unit tests) the effect is
@@ -136,7 +136,7 @@ public static class RattlechainsFactory
         // control gains hexproof until end of turn." (CR 603.6a + CR
         // 702.11.) 1..1 TargetRequest for the Spirit, resolution-time
         // legality re-check (CR 608.2b) before registering a Layer-6
-        // GrantKeywordUntilEndOfTurnEffect("Hexproof").
+        // AbilityEffects.GrantUntilEndOfTurn("Hexproof").
         // ----------------------------------------------------------------
         TriggeredAbility? etbTrigger = null;
         var condition = Triggers.OnEnterBattlefieldSelf(card);
@@ -162,7 +162,7 @@ public static class RattlechainsFactory
                 if (continuousEffectsInPlay == null) return;
 
                 continuousEffectsInPlay.Register(
-                    new GrantKeywordUntilEndOfTurnEffect(target, "Hexproof"));
+                    AbilityEffects.GrantUntilEndOfTurn(target, "Hexproof"));
             });
 
         etbTrigger = new TriggeredAbility(
