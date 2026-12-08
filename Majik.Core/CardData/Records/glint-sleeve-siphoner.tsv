@@ -1,6 +1,6 @@
 card	line	proved by	text
 Glint-Sleeve Siphoner	hash	7f30fc21926c17ec	
 Glint-Sleeve Siphoner	0	-	{1}{B} Creature — Human Rogue 2/1
-Glint-Sleeve Siphoner	1	-	Menace
+Glint-Sleeve Siphoner	1	family:combat-keyword(menace)	Menace
 Glint-Sleeve Siphoner	2	-	Whenever this creature enters or attacks, you get {E} .
 Glint-Sleeve Siphoner	3	-	At the beginning of your upkeep, you may pay {E}{E}. If you do, you draw a card and you lose 1 life.

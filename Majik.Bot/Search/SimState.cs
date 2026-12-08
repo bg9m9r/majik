@@ -61,14 +61,15 @@ public sealed class SimState
     public IReadOnlyList<string>? ObservedPublic { get; }
 
     /// <summary>
-    /// Root block search: the LIVE game's already-declared attack (Id-level
-    /// snapshot, see <see cref="Majik.Core.Combat.CombatResumeState"/>),
-    /// threaded by <see cref="EngineSimulator"/> into every sandbox resume so
-    /// the clone enters combat PAST the declaration at the defender's block
-    /// ask (CR 509). <c>null</c> (all non-block roots) = today's behavior:
-    /// the sandbox re-runs combat from the declaration.
+    /// Root block search: the state was captured in the declare blockers
+    /// step, so the LIVE game's combat
+    /// (<see cref="Majik.Core.Game.Game.Combat"/>, which every copy of the
+    /// game has) is the declared attack. <see cref="EngineSimulator"/> passes
+    /// it to every sandbox resume so the copy enters combat PAST the
+    /// declaration at the defender's block ask (CR 509). <c>false</c> (all
+    /// non-block roots): the sandbox runs combat from the declaration.
     /// </summary>
-    public Majik.Core.Combat.CombatResumeState? PreDeclaredAttack { get; }
+    public bool AttackersDeclared { get; }
 
     /// <summary>
     /// Cache of this world's MATERIALIZED base: the live players cloned once and
@@ -99,7 +100,7 @@ public sealed class SimState
         IReadOnlyList<string>? opponentDecklist = null,
         int? worldSeed = null,
         IReadOnlyList<string>? observedPublic = null,
-        Majik.Core.Combat.CombatResumeState? preDeclaredAttack = null)
+        bool attackersDeclared = false)
     {
         LivePlayers = livePlayers;
         ActivePlayer = activePlayer;
@@ -109,7 +110,7 @@ public sealed class SimState
         OpponentDecklist = opponentDecklist;
         WorldSeed = worldSeed;
         ObservedPublic = observedPublic;
-        PreDeclaredAttack = preDeclaredAttack;
+        AttackersDeclared = attackersDeclared;
     }
 
     /// <summary>
@@ -131,7 +132,7 @@ public sealed class SimState
         IReadOnlyList<string> opponentDecklist, IReadOnlyList<string>? observedPublic, int worldSeed)
     {
         ArgumentNullException.ThrowIfNull(opponentDecklist);
-        // preserves: LivePlayers, ActivePlayer, TurnNumber, Phase, SearchedSeat, PreDeclaredAttack
+        // preserves: LivePlayers, ActivePlayer, TurnNumber, Phase, SearchedSeat, AttackersDeclared
         // NOT preserved by design: MaterializedWorldPlayers (world cache — a new world copy must re-materialize)
         return new SimState(
             livePlayers: LivePlayers,
@@ -142,7 +143,7 @@ public sealed class SimState
             opponentDecklist: opponentDecklist,
             worldSeed: worldSeed,
             observedPublic: observedPublic,
-            preDeclaredAttack: PreDeclaredAttack);
+            attackersDeclared: AttackersDeclared);
     }
 
     /// <summary>
@@ -161,7 +162,7 @@ public sealed class SimState
     /// </summary>
     public SimState WithWorldSeed(int worldSeed)
     {
-        // preserves: LivePlayers, ActivePlayer, TurnNumber, Phase, SearchedSeat, OpponentDecklist, ObservedPublic, PreDeclaredAttack
+        // preserves: LivePlayers, ActivePlayer, TurnNumber, Phase, SearchedSeat, OpponentDecklist, ObservedPublic, AttackersDeclared
         // NOT preserved by design: MaterializedWorldPlayers (world cache — a new world copy must re-materialize)
         return new SimState(
             livePlayers: LivePlayers,
@@ -172,7 +173,7 @@ public sealed class SimState
             opponentDecklist: OpponentDecklist,
             worldSeed: worldSeed,
             observedPublic: ObservedPublic,
-            preDeclaredAttack: PreDeclaredAttack);
+            attackersDeclared: AttackersDeclared);
     }
 
     /// <summary>
@@ -183,16 +184,16 @@ public sealed class SimState
     /// <param name="turnNumber">Current turn number.</param>
     /// <param name="phase">Phase from which to resume each sandbox run.</param>
     /// <param name="searchedSeat">The player whose decisions the search controls.</param>
-    /// <param name="preDeclaredAttack">Root block search only: the LIVE game's
-    ///   already-declared attack, threaded into every sandbox resume so the
-    ///   clone enters combat past the declaration (CR 509). Null otherwise.</param>
+    /// <param name="attackersDeclared">Root block search only: captured in the
+    ///   declare blockers step, so every sandbox resume enters the game's
+    ///   combat past the declaration (CR 509). False otherwise.</param>
     public static SimState Capture(
         IReadOnlyList<Player> livePlayers,
         Player activePlayer,
         int turnNumber,
         PhaseStateType phase,
         Player searchedSeat,
-        Majik.Core.Combat.CombatResumeState? preDeclaredAttack = null)
+        bool attackersDeclared = false)
     {
         ArgumentNullException.ThrowIfNull(livePlayers);
         ArgumentNullException.ThrowIfNull(activePlayer);
@@ -206,6 +207,6 @@ public sealed class SimState
             turnNumber: turnNumber,
             phase: phase,
             searchedSeat: searchedSeat,
-            preDeclaredAttack: preDeclaredAttack);
+            attackersDeclared: attackersDeclared);
     }
 }

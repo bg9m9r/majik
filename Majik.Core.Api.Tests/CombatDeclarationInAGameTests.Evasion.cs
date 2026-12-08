@@ -238,26 +238,14 @@ public partial class CombatDeclarationInAGameTests
     [Fact]
     public async Task TheHeuristicBot_ProposesNoBlockAnEvasionAbilityForbids()
     {
-        var faults = new List<string>();
-        void OnFault(Exception ex, string where)
-        {
-            if (ex is Majik.Core.Combat.IllegalCombatDeclarationException) lock (faults) faults.Add($"{where}: {ex.Message}");
-        }
-        Majik.Core.Game.EngineDiagnostics.Reported += OnFault;
-        try
-        {
-            var (t, run) = await Play(
-                new Seat(Battlefield: ["Dauthi Voidwalker", "Razortooth Rats", "River Boa"]),
-                new Seat(Battlefield: ["Grizzly Bears", "Centaur Courser", "Island"]),
-                aliceAttack: tb => Attack(tb, "Dauthi Voidwalker", "Razortooth Rats", "River Boa"), aliceFallback: null,
-                setup: tb => tb.Facade.ReplaceBobAgent(BlockOverride.Create(null)));
-            run.Problems.Should().BeEmpty();
-            faults.Should().BeEmpty("the bot declares only legal blocks");
-            t.Bob.LifeTotal.Should().Be(13, "3 + 2 + 2 unblocked: no green creature may block any of them");
-        }
-        finally
-        {
-            Majik.Core.Game.EngineDiagnostics.Reported -= OnFault;
-        }
+        using var faults = Majik.Core.Game.EngineDiagnostics.Collect();
+        var (t, run) = await Play(
+            new Seat(Battlefield: ["Dauthi Voidwalker", "Razortooth Rats", "River Boa"]),
+            new Seat(Battlefield: ["Grizzly Bears", "Centaur Courser", "Island"]),
+            aliceAttack: tb => Attack(tb, "Dauthi Voidwalker", "Razortooth Rats", "River Boa"), aliceFallback: null,
+            setup: tb => tb.Facade.ReplaceBobAgent(BlockOverride.Create(null)));
+        run.Problems.Should().BeEmpty();
+        faults.Faults.Should().BeEmpty("the bot declares only legal blocks");
+        t.Bob.LifeTotal.Should().Be(13, "3 + 2 + 2 unblocked: no green creature may block any of them");
     }
 }

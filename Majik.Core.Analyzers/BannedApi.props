@@ -8,6 +8,7 @@
        code, #4619), and the game-construction guard. -->
 
   <Import Project="BannedApi.GameConstruction.props" />
+  <Import Project="BannedApi.Payment.props" />
 
   <ItemGroup>
     <AdditionalFiles Include="$(MSBuildThisFileDirectory)BannedSymbols.txt" />

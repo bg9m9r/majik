@@ -1,3 +1,4 @@
+using Majik.TestSupport;
 using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.CardData;
@@ -12,6 +13,7 @@ using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -313,7 +315,7 @@ public class TheLegendOfRokuTests
         var creature = new Creature("Spender", "RR", 2, 2) { Owner = _alice, Zone = ZoneType.Hand };
         new Majik.Core.Costs.ManaPaymentResolver()
             .Pay(_alice, ManaCost.Parse("RR"),
-                Majik.Core.Players.Agents.ManaPayment.Empty, spentOn: creature, out _, out _)
+                System.Array.Empty<Majik.Core.Cards.ICard>(), spentOn: creature, out _, out _)
             .Should().BeTrue();
         _alice.ManaPool.Red.Should().Be(3, "5 red − 2 spent");
 

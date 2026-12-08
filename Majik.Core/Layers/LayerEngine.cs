@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Players;
 using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
@@ -21,8 +22,11 @@ namespace Majik.Core.Layers;
 ///   gained in layer 6 produces its effect in the same pass and one that was
 ///   removed produces none;</item>
 ///   <item>takes the next in order: characteristic-defining abilities first
-///   (CR 613.3), then by timestamp (CR 613.7). Dependency (CR 613.8) is
-///   structural step 6.4 (#4586) and replaces <c>ChooseNext</c> only;</item>
+///   (CR 613.3), then by timestamp (CR 613.7), unless one depends on another
+///   (CR 613.8). Dependency is found, never declared: the engine tries the
+///   other part on a copy of the rows and looks whether the first would still
+///   exist, apply to the same objects and do the same to them
+///   (<c>ChooseNext</c>, structural step 6.4, #4586);</item>
 ///   <item>applies it. An effect's affected set is evaluated in the view at
 ///   the moment its first part applies, and its later parts apply to the same
 ///   objects even if the ability that generates it has been removed in between
@@ -40,12 +44,32 @@ public static class LayerEngine
     /// <param name="board">Every object before any effect, and the players.</param>
     /// <param name="effects">The effects in force that spells and abilities
     /// created. Static abilities' effects are found in <paramref name="board"/>.</param>
-    public static CharacteristicsView Compute(BoardState board, IReadOnlyList<ActiveEffect> effects)
+    public static CharacteristicsView Compute(BoardState board, IReadOnlyList<ActiveEffect> effects) =>
+        Compute(board, effects, out _);
+
+    /// <summary><see cref="Compute(BoardState, IReadOnlyList{ActiveEffect})"/>, with what finding
+    /// the order cost (CR 613.8).</summary>
+    internal static CharacteristicsView Compute(BoardState board, IReadOnlyList<ActiveEffect> effects, out Work work)
     {
         ArgumentNullException.ThrowIfNull(board);
         ArgumentNullException.ThrowIfNull(effects);
-        return new Pass(board, effects).Run();
+        var pass = new Pass(board, effects);
+        var view = pass.Run();
+        work = pass.Work;
+        return view;
     }
+
+    /// <summary>
+    /// What one pass did to find the order of its effects (CR 613.8): the
+    /// figures the ceiling tests and the timing probe read.
+    /// </summary>
+    /// <param name="Pairs">Times the engine asked whether one part depends on another.</param>
+    /// <param name="TrialApplications">Of those, the times it had to try the other part on a
+    /// copy of the rows to answer. The others were answered without: the first part reads
+    /// nothing the other could change.</param>
+    /// <param name="Dependencies">Times the answer was yes.</param>
+    /// <param name="Loops">Times a part was taken from a dependency loop, by timestamp (CR 613.8b).</param>
+    internal readonly record struct Work(int Pairs, int TrialApplications, int Dependencies, int Loops);
 
     private static readonly Sublayer[] Order =
     [
@@ -67,9 +91,45 @@ public static class LayerEngine
     /// </summary>
     private readonly record struct EffectKey(int Created, int Bearer, AbilityInstance? Ability, int Counter);
 
-    /// <summary>A part that may apply in the current sublayer.</summary>
-    private sealed record Candidate(
-        EffectKey Key, ContinuousEffectDef Def, int PartIndex, Timestamp Timestamp, bool CharacteristicDefining, long Tiebreak);
+    /// <summary>
+    /// A part that may apply in the current sublayer, with what the engine has
+    /// worked out about it for the rows as they are: the objects its effect
+    /// would apply to and what the part would make of each. Choosing the next
+    /// part (CR 613.8) and applying it read the same answers.
+    /// </summary>
+    private sealed class Candidate(EffectKey key, ContinuousEffectDef def, int partIndex, Timestamp timestamp, bool characteristicDefining)
+    {
+        public EffectKey Key { get; } = key;
+        public ContinuousEffectDef Def { get; } = def;
+        public int PartIndex { get; } = partIndex;
+        public Timestamp Timestamp { get; } = timestamp;
+        public bool CharacteristicDefining { get; } = characteristicDefining;
+        public LayerPart Part => Def.Parts[PartIndex];
+
+        /// <summary>What the effect's selector reads from the rows of the view; all of them
+        /// for a selector that does not say.</summary>
+        public CharacteristicSet SelectorReads { get; } =
+            def.Affects is ViewSelector inView ? inView.Reads : CharacteristicSet.All;
+
+        /// <summary>The fixed order of the board, for equal stamps.</summary>
+        public long Tiebreak;
+
+        /// <summary>The objects the effect would apply to, for <see cref="TargetsYou"/> and the
+        /// rows of <see cref="TargetsAt"/>; for any rows when finding them read none
+        /// (<see cref="TargetsReadRows"/> false).</summary>
+        public int[]? Targets;
+        public PlayerRef TargetsYou;
+        public int TargetsAt;
+        public bool TargetsReadRows;
+
+        /// <summary>What the part makes of each of <see cref="ResultsFor"/>, for the rows of
+        /// <see cref="ResultsAt"/>; <see cref="ResultsReadRows"/> when working it out read
+        /// any row but the one it changes.</summary>
+        public ObjectCharacteristics[]? Results;
+        public int[]? ResultsFor;
+        public int ResultsAt;
+        public bool ResultsReadRows;
+    }
 
     /// <summary>An effect that has started to apply: its affected set is fixed (CR 613.6).</summary>
     private sealed record Running(Candidate First, int[] Affected);
@@ -82,7 +142,21 @@ public static class LayerEngine
         private readonly CharacteristicsView _working;
         private readonly Dictionary<EffectKey, Running> _started = new();
         private readonly HashSet<(EffectKey Effect, int Part)> _applied = new();
+        private Dictionary<(EffectKey Effect, int Part), Candidate>? _candidates;
         private int _abilitiesVersion;
+
+        /// <summary>Counts the applications: what was worked out for one count holds until the next.</summary>
+        private int _rowsVersion;
+
+        // CR 613.8 — the rows as they would be with one part applied, for the questions that
+        // need them, and the answers already given while one choice is made.
+        private ObjectCharacteristics[]? _trialRows;
+        private CharacteristicsView? _trial;
+        private Candidate? _tried;
+        private int _triedAt = -1;
+        private bool _triedChanges;
+        private sbyte[] _answers = [];
+        private int _pairs, _trials, _dependencies, _loops;
 
         public Pass(BoardState board, IReadOnlyList<ActiveEffect> effects)
         {
@@ -90,8 +164,10 @@ public static class LayerEngine
             _effects = effects;
             _rows = new ObjectCharacteristics[board.Objects.Length];
             for (var i = 0; i < _rows.Length; i++) _rows[i] = board.Objects[i].Printed;
-            _working = new CharacteristicsView(board, _rows);
+            _working = new CharacteristicsView(board, _rows, countsReads: true);
         }
+
+        public Work Work => new(_pairs, _trials, _dependencies, _loops);
 
         public CharacteristicsView Run()
         {
@@ -105,6 +181,8 @@ public static class LayerEngine
                 // CR 305.6: the type line is settled, so each land has the mana
                 // ability of each basic land type it has. Layer 6 can remove it.
                 if (sublayer == Sublayer.Type) GiveBasicLandManaAbilities();
+                // The engine's own steps change rows too.
+                _rowsVersion++;
             }
             SettlePowerToughness();
             return new CharacteristicsView(_board, (ObjectCharacteristics[])_rows.Clone());
@@ -124,35 +202,288 @@ public static class LayerEngine
                     collectedAt = _abilitiesVersion;
                 }
                 if (candidates.Count == 0) return;
+                // CR 613.8c: the order is worked out again after each part.
                 var next = ChooseNext(candidates);
                 candidates.Remove(next);
                 Apply(next);
             }
         }
 
-        /// <summary>
-        /// The next part to apply in a sublayer: characteristic-defining
-        /// abilities first (CR 613.3), then timestamp order (CR 613.7), then
-        /// the fixed order of the board. The one place dependency (CR 613.8,
-        /// structural step 6.4) changes.
-        /// </summary>
-        private static Candidate ChooseNext(List<Candidate> candidates)
-        {
-            var best = candidates[0];
-            for (var i = 1; i < candidates.Count; i++)
-            {
-                var c = candidates[i];
-                if (Before(c, best)) best = c;
-            }
-            return best;
+        // ---- CR 613.8: which part applies next ----
 
-            static bool Before(Candidate a, Candidate b)
+        /// <summary>
+        /// The next part to apply in a sublayer. <paramref name="candidates"/>
+        /// are in the order of the rules without dependency:
+        /// characteristic-defining abilities first (CR 613.3), then timestamp
+        /// (CR 613.7), then the fixed order of the board.
+        /// <para>CR 613.8b: a part that depends on others waits until they have
+        /// applied, and the parts of a dependency loop apply in timestamp order.
+        /// So the next part is the first, in that order, that waits for nothing
+        /// outside a loop it is in. A loop waits as one: while any of its parts
+        /// depends on a part outside it, none of them is next. (The rule says
+        /// only that a loop's parts apply in timestamp order; this is the
+        /// reading that keeps every dependency that can be kept.)</para>
+        /// </summary>
+        private Candidate ChooseNext(List<Candidate> candidates)
+        {
+            var n = candidates.Count;
+            if (n == 1) return candidates[0];
+            if (_answers.Length < n * n) _answers = new sbyte[n * n];
+            else Array.Clear(_answers, 0, n * n);
+
+            for (var i = 0; i < n; i++)
             {
-                if (a.CharacteristicDefining != b.CharacteristicDefining) return a.CharacteristicDefining;
-                var byStamp = a.Timestamp.CompareTo(b.Timestamp);
-                return byStamp != 0 ? byStamp < 0 : a.Tiebreak < b.Tiebreak;
+                var waits = false;
+                for (var j = 0; j < n && !waits; j++) waits = Depends(candidates, i, j);
+                if (!waits) return candidates[i];
+                if (!InALoopThatWaitsForNothingOutside(candidates, i)) continue;
+                _loops++;
+                return candidates[i];
+            }
+            // Not reached: among parts that wait for one another, some loop waits for nothing outside itself.
+            return candidates[0];
+        }
+
+        /// <summary>Whether part <paramref name="i"/> depends on part <paramref name="j"/>, asked once per choice.</summary>
+        private bool Depends(List<Candidate> candidates, int i, int j)
+        {
+            if (i == j) return false;
+            ref var answer = ref _answers[i * candidates.Count + j];
+            if (answer == 0) answer = DependsOn(candidates[i], candidates[j]) ? (sbyte)1 : (sbyte)-1;
+            return answer > 0;
+        }
+
+        /// <summary>CR 613.8b — every part <paramref name="i"/> waits for, directly or through
+        /// others, waits for <paramref name="i"/> in turn.</summary>
+        private bool InALoopThatWaitsForNothingOutside(List<Candidate> candidates, int i)
+        {
+            var waitsFor = WaitsFor(candidates, i);
+            for (var j = 0; j < waitsFor.Length; j++)
+                if (waitsFor[j] && j != i && !WaitsFor(candidates, j)[i]) return false;
+            return true;
+        }
+
+        /// <summary>The parts <paramref name="from"/> waits for, directly or through others.</summary>
+        private bool[] WaitsFor(List<Candidate> candidates, int from)
+        {
+            var n = candidates.Count;
+            var reached = new bool[n];
+            var open = new Stack<int>();
+            open.Push(from);
+            while (open.Count > 0)
+            {
+                var at = open.Pop();
+                for (var j = 0; j < n; j++)
+                {
+                    if (reached[j] || !Depends(candidates, at, j)) continue;
+                    reached[j] = true;
+                    open.Push(j);
+                }
+            }
+            return reached;
+        }
+
+        /// <summary>
+        /// CR 613.8a — whether <paramref name="a"/> depends on <paramref name="b"/>:
+        /// both apply in this sublayer; neither or both are from a
+        /// characteristic-defining ability; and applying <paramref name="b"/>
+        /// would change the existence (or the text: a changed ability is another
+        /// ability) of <paramref name="a"/>'s effect, what it applies to, or what
+        /// it does to any of those objects.
+        /// <para>Found by trying <paramref name="b"/> on a copy of the rows. "What
+        /// it does" is the part as a function of the object it changes: the
+        /// values it takes from the rest of the view, from its source and from
+        /// "you". So it is asked what it makes of each object as that object is
+        /// now, once reading the view as it is and once as it would be. An effect
+        /// that does the same thing to an object <paramref name="b"/> has changed
+        /// ("loses all abilities" after a grant) does not depend on
+        /// <paramref name="b"/>, though the outcome differs.</para>
+        /// <para>The trial is skipped where it cannot change the answer. What
+        /// <paramref name="b"/>'s layer lets it change (<see cref="LayerPart.Changes"/>;
+        /// CR 613.1, 613.4) is nothing <paramref name="a"/> reads: a part that
+        /// changes power and toughness cannot change which permanents are
+        /// "creatures you control", so two anthems are never tried on each other.
+        /// Or what <paramref name="a"/> was worked out from read no row at all,
+        /// and its "you" stays.</para>
+        /// </summary>
+        private bool DependsOn(Candidate a, Candidate b)
+        {
+            // Two parts of one effect are one effect.
+            if (a.CharacteristicDefining != b.CharacteristicDefining || a.Key == b.Key) return false;
+            _pairs++;
+            var changes = b.Part.Changes;
+            var started = _started.ContainsKey(a.Key);
+            // A static ability's effect exists while its object has the ability, and its
+            // "you" is that object's controller: both are on one row.
+            var bearer = a.Key.Created < 0 ? a.Key.Bearer : -1;
+            // CR 613.6: an effect that has started goes on without its ability.
+            var existenceAtStake = bearer >= 0 && !started && a.Key.Ability is not null
+                                   && (changes & CharacteristicSet.Abilities) != 0;
+            var youAtStake = bearer >= 0 && (changes & CharacteristicSet.Controller) != 0;
+            // CR 613.6, 611.2c: a set that is fixed does not change.
+            var setReads = !started && !IsLocked(a.Key) && (a.SelectorReads & changes) != 0;
+            var doingReads = (a.Part.Reads & changes) != 0;
+            if (!existenceAtStake && !youAtStake && !setReads && !doingReads) return false;
+
+            var targetsOfB = TargetsNow(b);
+            if (targetsOfB.Length == 0) return false;
+
+            var tried = false;
+            var youChanges = false;
+            if ((existenceAtStake || youAtStake) && Array.IndexOf(targetsOfB, bearer) >= 0)
+            {
+                tried = true;
+                _trials++;
+                var now = _rows[bearer];
+                var then = RowAfter(b, bearer);
+                if (existenceAtStake && then.Abilities != now.Abilities && !then.Abilities.Contains(a.Key.Ability!))
+                    return Found();
+                youChanges = then.Controller != now.Controller;
+            }
+
+            var targets = TargetsNow(a);
+            var results = ResultsNow(a);
+            var setMayChange = (setReads && a.TargetsReadRows) || (youChanges && !started && !IsLocked(a.Key));
+            var doingMayChange = (doingReads && a.ResultsReadRows) || youChanges;
+            if (!setMayChange && !doingMayChange) return false;
+
+            if (!tried) _trials++;
+            if (!TryOn(b)) return false;
+            var scope = ScopeOf(a.Key, _trial!, _trialRows!);
+            if (setMayChange && !SameObjects(targets, Select(a, scope))) return Found();
+            if (doingMayChange)
+            {
+                var part = a.Part;
+                for (var t = 0; t < targets.Length; t++)
+                {
+                    var with = part.Apply(_rows[targets[t]], new PartContext(scope, _board.Objects[targets[t]], a.Timestamp));
+                    if (!results[t].SameAs(with)) return Found();
+                }
+            }
+            return false;
+
+            bool Found()
+            {
+                _dependencies++;
+                return true;
             }
         }
+
+        private bool IsLocked(EffectKey key) => key.Created >= 0 && _effects[key.Created].Locked is not null;
+
+        /// <summary>The objects <paramref name="part"/>'s effect applies to if it applies now.</summary>
+        private int[] TargetsNow(Candidate part)
+        {
+            // CR 613.6: fixed since its first part applied.
+            if (_started.TryGetValue(part.Key, out var running)) return running.Affected;
+            var you = YouOf(part.Key, _rows);
+            if (part.Targets is { } known && part.TargetsYou == you && (!part.TargetsReadRows || part.TargetsAt == _rowsVersion))
+                return known;
+
+            int[] targets;
+            var reads = _working.Reads;
+            if (part.Key.Created >= 0 && _effects[part.Key.Created].Locked is { } locked)
+            {
+                // CR 611.2c: an effect a spell or ability created has had its set
+                // fixed since it was created.
+                targets = Indexes(locked);
+            }
+            else
+            {
+                // CR 613.6: the set is read in the view as the layers so far leave it.
+                targets = Select(part, ScopeOf(part.Key, _working, _rows));
+            }
+            part.Targets = targets;
+            part.TargetsYou = you;
+            part.TargetsAt = _rowsVersion;
+            part.TargetsReadRows = _working.Reads != reads;
+            return targets;
+        }
+
+        private int[] Select(Candidate part, EffectScope scope) => Indexes(part.Def.Affects.Select(scope));
+
+        private int[] Indexes(IReadOnlyList<ObjectRef> objects)
+        {
+            if (objects.Count == 0) return [];
+            var found = new List<int>(objects.Count);
+            for (var i = 0; i < objects.Count; i++)
+            {
+                var index = _board.IndexOf(objects[i]);
+                if (index >= 0 && !found.Contains(index)) found.Add(index);
+            }
+            return found.ToArray();
+        }
+
+        /// <summary>What <paramref name="part"/> makes of each object its effect applies to, if
+        /// it applies now. Every object is changed from the same view: what the part does to
+        /// one does not change what it does to the next.</summary>
+        private ObjectCharacteristics[] ResultsNow(Candidate part)
+        {
+            var targets = TargetsNow(part);
+            if (part.Results is { } known && ReferenceEquals(part.ResultsFor, targets) && part.ResultsAt == _rowsVersion)
+                return known;
+
+            var scope = ScopeOf(part.Key, _working, _rows);
+            var layerPart = part.Part;
+            var results = new ObjectCharacteristics[targets.Length];
+            var reads = _working.Reads;
+            for (var t = 0; t < targets.Length; t++)
+            {
+                results[t] = layerPart.Apply(
+                    _rows[targets[t]], new PartContext(scope, _board.Objects[targets[t]], part.Timestamp));
+            }
+            part.Results = results;
+            part.ResultsFor = targets;
+            part.ResultsAt = _rowsVersion;
+            part.ResultsReadRows = _working.Reads != reads;
+            return results;
+        }
+
+        /// <summary>The row of <paramref name="index"/> with <paramref name="part"/> applied now.</summary>
+        private ObjectCharacteristics RowAfter(Candidate part, int index)
+        {
+            var targets = TargetsNow(part);
+            var at = Array.IndexOf(targets, index);
+            if (at < 0) return _rows[index];
+            if (part.Results is { } known && ReferenceEquals(part.ResultsFor, targets) && part.ResultsAt == _rowsVersion)
+                return known[at];
+            return part.Part.Apply(
+                _rows[index], new PartContext(ScopeOf(part.Key, _working, _rows), _board.Objects[index], part.Timestamp));
+        }
+
+        /// <summary>Puts the rows as they would be with <paramref name="part"/> applied now in
+        /// the trial view. False when it would change nothing.</summary>
+        private bool TryOn(Candidate part)
+        {
+            if (ReferenceEquals(_tried, part) && _triedAt == _rowsVersion) return _triedChanges;
+            var targets = TargetsNow(part);
+            var results = ResultsNow(part);
+            _trialRows ??= new ObjectCharacteristics[_rows.Length];
+            _trial ??= new CharacteristicsView(_board, _trialRows);
+            Array.Copy(_rows, _trialRows, _rows.Length);
+            var changes = false;
+            for (var t = 0; t < targets.Length; t++)
+            {
+                if (_rows[targets[t]].SameAs(results[t])) continue;
+                _trialRows[targets[t]] = results[t];
+                changes = true;
+            }
+            _tried = part;
+            _triedAt = _rowsVersion;
+            _triedChanges = changes;
+            return changes;
+        }
+
+        private static bool SameObjects(int[] a, int[] b)
+        {
+            if (a.Length != b.Length) return false;
+            if (a.AsSpan().SequenceEqual(b)) return true;
+            foreach (var index in a)
+                if (Array.IndexOf(b, index) < 0) return false;
+            return true;
+        }
+
+        // ---- The parts of a sublayer ----
 
         private List<Candidate> Collect(Sublayer sublayer)
         {
@@ -161,8 +492,11 @@ public static class LayerEngine
             for (var i = 0; i < _effects.Count; i++)
             {
                 var effect = _effects[i];
+                // CR 613.7n: on an equal stamp, an effect of a static ability of an object
+                // comes before one a resolving spell or ability created, so the created
+                // effects are ordered after every static ability of the board.
                 AddParts(found, sublayer, new EffectKey(i, -1, null, -1), effect.Def, effect.Timestamp,
-                    characteristicDefining: false, tiebreak: i);
+                    characteristicDefining: false, tiebreak: ((long)_board.Objects.Length << 10) + i);
             }
 
             HashSet<EffectKey>? present = _started.Count > 0 ? new HashSet<EffectKey>() : null;
@@ -194,8 +528,11 @@ public static class LayerEngine
                         if (obj.Counters[c].Count <= 0 || CounterRules.Keyword(obj.Counters[c].Kind) is not { } keyword) continue;
                         var key = new EffectKey(-1, o, null, c);
                         if (_applied.Contains((key, 0))) continue;
-                        var gives = ContinuousEffectDef.Of(Selector.Source, new LayerPart.Abilities(AbilityChange.AddKeywords(keyword)));
-                        found.Add(new Candidate(key, gives, 0, obj.Counters[c].Since, false, Tiebreak(o, 512 + c)));
+                        var gives = Known(key, 0) ?? Remember(new Candidate(
+                            key, ContinuousEffectDef.Of(Selector.Source, new LayerPart.Abilities(AbilityChange.AddKeywords(keyword))),
+                            0, obj.Counters[c].Since, characteristicDefining: false));
+                        gives.Tiebreak = Tiebreak(o, 512 + c);
+                        found.Add(gives);
                     }
                 }
             }
@@ -209,9 +546,10 @@ public static class LayerEngine
                 AddParts(found, sublayer, first.Key, first.Def, first.Timestamp, first.CharacteristicDefining, first.Tiebreak);
             }
 
+            InOrder(found);
             return found;
 
-            long Tiebreak(int obj, int ability) => _effects.Count + ((long)obj << 10) + ability;
+            long Tiebreak(int obj, int ability) => ((long)obj << 10) + ability;
         }
 
         private void AddParts(
@@ -222,54 +560,75 @@ public static class LayerEngine
             for (var p = 0; p < parts.Length; p++)
             {
                 if (parts[p].Sublayer != sublayer || _applied.Contains((key, p))) continue;
-                found.Add(new Candidate(key, def, p, timestamp, characteristicDefining, tiebreak));
+                var candidate = Known(key, p) ?? Remember(new Candidate(key, def, p, timestamp, characteristicDefining));
+                candidate.Tiebreak = tiebreak;
+                found.Add(candidate);
+            }
+        }
+
+        /// <summary>The one candidate of a part for the whole pass: what was worked out about it
+        /// is kept when the sublayer's parts are collected again.</summary>
+        private Candidate? Known(EffectKey key, int part) =>
+            _candidates is not null && _candidates.TryGetValue((key, part), out var known) ? known : null;
+
+        private Candidate Remember(Candidate candidate)
+        {
+            (_candidates ??= new Dictionary<(EffectKey, int), Candidate>()).Add((candidate.Key, candidate.PartIndex), candidate);
+            return candidate;
+        }
+
+        /// <summary>CR 613.3, 613.7 — characteristic-defining abilities first, then by timestamp,
+        /// then the fixed order of the board; the parts of one effect in the order it lists
+        /// them. Parts that tie throughout keep the order they were found in.</summary>
+        private static void InOrder(List<Candidate> parts)
+        {
+            for (var i = 1; i < parts.Count; i++)
+            {
+                var part = parts[i];
+                var at = i;
+                while (at > 0 && Before(part, parts[at - 1]))
+                {
+                    parts[at] = parts[at - 1];
+                    at--;
+                }
+                parts[at] = part;
+            }
+
+            static bool Before(Candidate a, Candidate b)
+            {
+                if (a.CharacteristicDefining != b.CharacteristicDefining) return a.CharacteristicDefining;
+                var byStamp = a.Timestamp.CompareTo(b.Timestamp);
+                if (byStamp != 0) return byStamp < 0;
+                if (a.Tiebreak != b.Tiebreak) return a.Tiebreak < b.Tiebreak;
+                return a.Key == b.Key && a.PartIndex < b.PartIndex;
             }
         }
 
         private void Apply(Candidate part)
         {
-            var scope = ScopeOf(part.Key);
-            if (!_started.TryGetValue(part.Key, out var running))
-            {
-                // CR 613.6: the set of objects is fixed now, in the view as the
-                // layers so far leave it; CR 611.2c: an effect a spell or
-                // ability created has had it fixed since it was created.
-                IEnumerable<ObjectRef> affected =
-                    part.Key.Created >= 0 && _effects[part.Key.Created].Locked is { } locked
-                        ? locked
-                        : part.Def.Affects.Select(scope);
-                running = new Running(part, affected.Select(_board.IndexOf).Where(i => i >= 0).Distinct().ToArray());
-                _started.Add(part.Key, running);
-            }
+            // What choosing worked out is what applies: nothing changed in between.
+            var targets = TargetsNow(part);
+            var changed = ResultsNow(part);
+            // CR 613.6: the set of objects is fixed now, for the effect's later parts.
+            if (!_started.ContainsKey(part.Key)) _started.Add(part.Key, new Running(part, targets));
 
-            var layerPart = part.Def.Parts[part.PartIndex];
-            var targets = running.Affected;
-            // Every affected object is changed from the same view: what the
-            // part does to one does not change what it does to the next.
-            var changed = new ObjectCharacteristics[targets.Length];
-            for (var t = 0; t < targets.Length; t++)
-            {
-                changed[t] = layerPart.Apply(
-                    _rows[targets[t]], new PartContext(scope, _board.Objects[targets[t]], part.Timestamp));
-            }
             for (var t = 0; t < targets.Length; t++)
             {
                 if (_rows[targets[t]].Abilities != changed[t].Abilities) _abilitiesVersion++;
                 _rows[targets[t]] = changed[t];
             }
             _applied.Add((part.Key, part.PartIndex));
+            _rowsVersion++;
         }
 
-        /// <summary>The effect's source and its controller as the view has them now.</summary>
-        private EffectScope ScopeOf(EffectKey key)
-        {
-            if (key.Created >= 0)
-            {
-                var effect = _effects[key.Created];
-                return new EffectScope(_working, effect.Source, effect.Controller);
-            }
-            return new EffectScope(_working, _board.Objects[key.Bearer].Ref, _rows[key.Bearer].Controller);
-        }
+        /// <summary>"You" for an effect: the controller of the spell or ability that created it,
+        /// or the controller, in <paramref name="rows"/>, of the object whose ability it is.</summary>
+        private PlayerRef YouOf(EffectKey key, ObjectCharacteristics[] rows) =>
+            key.Created >= 0 ? _effects[key.Created].Controller : rows[key.Bearer].Controller;
+
+        /// <summary>The effect's source and its controller as <paramref name="view"/> has them.</summary>
+        private EffectScope ScopeOf(EffectKey key, CharacteristicsView view, ObjectCharacteristics[] rows) =>
+            new(view, key.Created >= 0 ? _effects[key.Created].Source : _board.Objects[key.Bearer].Ref, YouOf(key, rows));
 
         private void GiveBasicLandManaAbilities()
         {

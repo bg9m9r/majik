@@ -1,4 +1,4 @@
 card	line	proved by	text
 Gut Shot	hash	bdc6970cfea26506	
-Gut Shot	0	-	{R/P} Instant
-Gut Shot	1	-	Gut Shot deals 1 damage to any target.
+Gut Shot	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{R/P} Instant
+Gut Shot	1	family:damage-to-any-target(1)	Gut Shot deals 1 damage to any target.

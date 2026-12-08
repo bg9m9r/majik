@@ -1,5 +1,5 @@
 card	line	proved by	text
 Vampire Interloper	hash	db79e7c4d9c59567	
 Vampire Interloper	0	-	{1}{B} Creature — Vampire Scout 2/1
-Vampire Interloper	1	-	Flying
+Vampire Interloper	1	family:combat-keyword(flying)	Flying
 Vampire Interloper	2	-	This creature can't block.

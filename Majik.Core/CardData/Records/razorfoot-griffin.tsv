@@ -1,5 +1,5 @@
 card	line	proved by	text
 Razorfoot Griffin	hash	dffe3118d2cb68e0	
-Razorfoot Griffin	0	-	{3}{W} Creature — Griffin 2/2
-Razorfoot Griffin	1	-	Flying
-Razorfoot Griffin	2	-	First strike
+Razorfoot Griffin	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3}{W} Creature — Griffin 2/2
+Razorfoot Griffin	1	family:combat-keyword(flying)	Flying
+Razorfoot Griffin	2	family:combat-keyword(first strike)	First strike

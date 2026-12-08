@@ -73,10 +73,10 @@ internal static class DecisionText
         ICard card => Card(card),
         Spells.ISpell spell => $"spell {Card(spell.Card)}",
         PriorityAction action => Action(action),
-        ManaPayment payment => payment.IsCancelled
-            ? "cancel"
-            : $"pay with {Value(payment.Sources)}"
-              + (payment.PhyrexianLife is { Count: > 0 } life ? $" and life for {Value(life)}" : ""),
+        Payments.PaymentAnswer payment => payment.IsCancelled ? "cancel"
+            : payment.Plan is { } plan ? Plan(plan)
+            : "pay as proposed",
+        Payments.PaymentPlan plan => Plan(plan),
         CombatPlan plan => "attack " + List(plan.Attackers.Select(a =>
             $"{Value(a.Attacker)} at {Value(a.DefendingPlayerOrPlaneswalker)}")),
         BlockPlan plan => "block " + List(plan.Blockers.Select(b => $"{Value(b.Blocker)} on {Value(b.Attacker)}")),
@@ -103,6 +103,15 @@ internal static class DecisionText
         }
         return player.Name;
     }
+
+    /// <summary>CR 601.2g-h — a plan: each ability by its source and index,
+    /// each unit spent with the symbol it pays, the symbols paid with life.</summary>
+    private static string Plan(Payments.PaymentPlan plan) =>
+        "pay with " + List(plan.Activations.Select(a => $"#{a.Source.CardId.ToString("N")[..8]}/{a.Ability}"))
+        + (plan.Assignments.Length > 0
+            ? " spending " + List(plan.Assignments.Select(a => $"{Payments.CostSymbol.Of(a.Unit.Color)} for {a.Pays}"))
+            : "")
+        + (plan.LifePips is { Count: > 0 } life ? $" and life for {Value(life)}" : "");
 
     private static string Card(ICard card) => $"{card.Name}#{card.InstanceId.ToString("N")[..8]}";
 

@@ -1,7 +1,7 @@
 card	line	proved by	text
 Gilded Goose	hash	85dfde52cfee86da	
 Gilded Goose	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{G} Creature — Bird 0/2
-Gilded Goose	1	PredefinedTokenCardsInAGameTests.GildedGoose_HasFlying	Flying
+Gilded Goose	1	PredefinedTokenCardsInAGameTests.GildedGoose_HasFlying, family:combat-keyword(flying)	Flying
 Gilded Goose	2	family:food(you;1;this enters)	When this creature enters, create a Food token.
 Gilded Goose	3	PredefinedTokenCardsInAGameTests.GildedGoose_PaysOneAndAGreenAndTaps_ForAFood	{1}{G}, {T}: Create a Food token.
 Gilded Goose	4	PredefinedTokenCardsInAGameTests.GildedGoose_SacrificesAFood_ForOneManaOfAnyColor	{T}, Sacrifice a Food: Add one mana of any color.

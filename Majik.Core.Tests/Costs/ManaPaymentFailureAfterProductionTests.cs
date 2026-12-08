@@ -1,3 +1,4 @@
+using Majik.Core.Payments;
 using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
@@ -59,7 +60,7 @@ public class ManaPaymentFailureAfterProductionTests
         var resolver = new ManaPaymentResolver(null, _bus);
 
         var ok = resolver.Pay(_alice, ManaCost.Parse("{R}"),
-            new ManaPayment(new ICard[] { land }));
+            new ICard[] { land });
 
         ok.Should().BeFalse();
         land.IsTapped.Should().BeTrue("the mana ability resolved; it is not undone");
@@ -83,12 +84,13 @@ public class ManaPaymentFailureAfterProductionTests
         var def = new SpellDefinition(Array.Empty<string>(), false, Array.Empty<TargetRequest>(),
             _ => Array.Empty<IEffect>());
         var resolver = new ManaPaymentResolver(null, _bus);
-        var payment = new ManaPayment(new ICard[] { land });
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, stack);
+        var context = resolver.Context(_alice);
+        var cost = TotalCost.ForCast(bolt, _alice, ctx.AllPlayers);
+        var plan = Payment.PlanFrom(cost, context, new ICard[] { land });
 
         var act = () => flow.CastAsync(_alice, bolt, def, new ScriptedAgent(), ctx,
-            preChosenMana: payment,
-            payManaCost: c => resolver.Pay(_alice, c, payment));
+            payment: CastPayment.Of(cost, plan, context));
 
         await act.Should().ThrowAsync<InvalidOperationException>().WithMessage("*mana payment failed*");
         bolt.Zone.Should().Be(ZoneType.Hand);

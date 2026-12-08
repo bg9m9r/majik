@@ -1,6 +1,6 @@
 card	line	proved by	text
 Stormscale Scion	hash	bce2a6a8d6c86bfb	
 Stormscale Scion	0	-	{4}{R}{R} Creature — Dragon 4/4
-Stormscale Scion	1	-	Flying
+Stormscale Scion	1	family:combat-keyword(flying)	Flying
 Stormscale Scion	2	-	Other Dragons you control get +1/+1.
 Stormscale Scion	3	-	Storm

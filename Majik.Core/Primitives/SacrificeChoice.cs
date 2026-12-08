@@ -13,8 +13,8 @@ namespace Majik.Core.Primitives;
 /// sacrifice cost and effect:
 /// <list type="bullet">
 /// <item><see cref="Controlled"/> and <see cref="Eligible"/> gather the
-/// candidates from every battlefield, so a permanent the player controls but
-/// does not own is offered and one they own but do not control is not
+/// candidates from what the player controls, so a permanent the player controls
+/// but does not own is offered and one they own but do not control is not
 /// (CR 108.4, 110.2).</item>
 /// <item><see cref="ChooseAsync"/> asks during resolution (an effect).</item>
 /// <item><see cref="ChooseForCostAsync"/> asks while a cost is paid, with
@@ -27,28 +27,13 @@ public static class SacrificeChoice
 {
     /// <summary>
     /// Every permanent on the battlefield that <paramref name="player"/>
-    /// controls, whoever owns it. A stolen permanent stays in its owner's
-    /// battlefield collection with its controller changed
-    /// (<see cref="Card.ChangeController"/>), so every player's battlefield is
-    /// read. Outside a game (no registered players) only the player's own
-    /// battlefield is read. A permanent with no controller set is controlled by
-    /// the player whose battlefield holds it.
+    /// controls, whoever owns it: their battlefield list (CR 403.1, 110.2).
     /// </summary>
     public static IEnumerable<Permanent> Controlled(Player player)
     {
         ArgumentNullException.ThrowIfNull(player);
-        var players = new List<Player> { player };
-        players.AddRange(Majik.Core.Game.GamePlayersRegistry.AllPlayers);
-        var seen = new HashSet<Player>(ReferenceEqualityComparer.Instance);
-        foreach (var zoneOwner in players)
-        {
-            if (zoneOwner is null || !seen.Add(zoneOwner)) continue;
-            foreach (var card in zoneOwner.Zones.Battlefield.GetCards())
-            {
-                if (card is not Permanent p || p.Zone != ZoneType.Battlefield) continue;
-                if (ReferenceEquals(p.Controller ?? zoneOwner, player)) yield return p;
-            }
-        }
+        return player.Zones.Battlefield.GetCards().OfType<Permanent>()
+            .Where(p => p.Zone == ZoneType.Battlefield && ReferenceEquals(p.Controller ?? player, player));
     }
 
     /// <summary>
@@ -103,6 +88,35 @@ public static class SacrificeChoice
         { Cancellable = true }, ct).ConfigureAwait(false);
         var picks = chosen.OfType<Permanent>().Where(ordered.Contains).Distinct().ToList();
         return picks.Count == count ? picks : null;
+    }
+
+    /// <summary>
+    /// The question <see cref="ChooseAsync"/> asks, as a decision: which
+    /// permanent of the kind <paramref name="player"/> sacrifices (CR
+    /// 701.21a), candidates least valuable first. For several players who
+    /// choose before any of them sacrifices (CR 101.4,
+    /// <see cref="EachPlayer.ChooseAsync"/>). Null when the player controls
+    /// none of the kind. <paramref name="optional"/>: "may sacrifice".
+    /// </summary>
+    public static Majik.Core.Decisions.ChooseOne<ICard>? Decision(
+        ResolutionContext rc,
+        Player player,
+        Func<Permanent, bool> kind,
+        string description,
+        bool optional = false)
+    {
+        ArgumentNullException.ThrowIfNull(rc);
+        var eligible = Eligible(player, kind);
+        if (eligible.Count == 0) return null;
+        return new Majik.Core.Decisions.ChooseOne<ICard>(
+            player,
+            new Majik.Core.Decisions.DecisionContext(Majik.Core.Decisions.DecisionReason.Sacrifice, description)
+            {
+                View = rc.Game?.AsSeenBy(player),
+                Intent = BotIntent.Sacrifice,
+            },
+            eligible.Cast<ICard>().ToList(),
+            optional);
     }
 
     /// <summary>

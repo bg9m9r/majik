@@ -13,6 +13,7 @@ using Majik.Core.Zones;
 using ManaColorEnum = Majik.Core.ValueObjects.ManaColor;
 using Majik.TestSupport;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.Game;
 
@@ -421,8 +422,8 @@ internal sealed class MainPhaseCastAgent : IPlayerAgent
         => _inner.ChooseModeAsync(ctx, modes, modeIntents, ct);
     public Task<IReadOnlyList<ITriggeredAbility>> OrderTriggersAsync(GameContext ctx, IReadOnlyList<ITriggeredAbility> mine, CancellationToken ct = default)
         => _inner.OrderTriggersAsync(ctx, mine, ct);
-    public Task<ManaPayment> ChooseManaSourcesAsync(GameContext ctx, Majik.Core.ValueObjects.ManaCost cost, CancellationToken ct = default)
-        => _inner.ChooseManaSourcesAsync(ctx, cost, ct);
+    public Task<PaymentAnswer> ChoosePaymentAsync(GameContext ctx, PaymentRequest cost, CancellationToken ct = default)
+        => _inner.ChoosePaymentAsync(ctx, cost, ct);
     public Task<CombatPlan> DeclareAttackersAsync(GameContext ctx, IReadOnlyList<Permanent> eligibleAttackers, CancellationToken ct = default)
         => _inner.DeclareAttackersAsync(ctx, eligibleAttackers, ct);
     public Task<BlockPlan> DeclareBlockersAsync(GameContext ctx, IReadOnlyList<Permanent> attackers, IReadOnlyList<Permanent> eligibleBlockers, CancellationToken ct = default)

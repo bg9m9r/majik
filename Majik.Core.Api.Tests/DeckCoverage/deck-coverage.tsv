@@ -55,7 +55,7 @@ AzoriusBlink	main	Wall of Omens	4	works
 AzoriusBlink	sideboard	Counterspell	2	works	
 AzoriusBlink	sideboard	Disenchant	2	works	
 AzoriusBlink	sideboard	Dovin's Veto	2	works	
-AzoriusBlink	sideboard	Path to Exile	2	works	
+AzoriusBlink	sideboard	Get Lost	2	works	
 AzoriusBlink	sideboard	Prismatic Ending	2	works	
 AzoriusBlink	sideboard	Rest in Peace	2	cannot tell	line 2 If a card or token would be put into a graveyard from any...
 AzoriusBlink	sideboard	Settle the Wreckage	1	cannot tell	resolved with no change, but it acts on attacking or blocking creatures and the position has no combat
@@ -89,9 +89,9 @@ AzoriusControl	main	Wrath of the Skies	2	works
 AzoriusControl	sideboard	Celestial Purge	2	cannot be cast	not offered as a cast with mana and targets available
 AzoriusControl	sideboard	Disenchant	1	works	
 AzoriusControl	sideboard	Dovin's Veto	2	works	
+AzoriusControl	sideboard	Get Lost	2	works	
 AzoriusControl	sideboard	Mystical Dispute	2	cannot tell	line 1 This spell costs {2} less to cast if it targets a blue sp...
 AzoriusControl	sideboard	Rest in Peace	2	cannot tell	line 2 If a card or token would be put into a graveyard from any...
-AzoriusControl	sideboard	Solitude	2	works	
 AzoriusControl	sideboard	Subtlety	2	cannot be cast	not playable: Subtlety is not implemented in full: "When this creature enters, choose up to one target creature spell or planeswalker spell. Its owner puts it on their choice of the top or bottom of their library." is not run (#4913).
 AzoriusControl	sideboard	Supreme Verdict	1	cannot be cast	not playable: Supreme Verdict is not implemented in full: bound by a template that drops "This spell can't be countered." (#3938).
 AzoriusControl	sideboard	Wrath of the Skies	1	works	
@@ -202,8 +202,8 @@ BorosLandDestruction	main	Umezawa's Jitte	2	cannot be cast	not playable: Umezawa
 BorosLandDestruction	main	Urza's Saga	2	cannot tell	line 1 I — This Saga gains "{T}: Add {C}."; line 2 II — This Saga gains "{2}, {T}: Create a 0/0 colorless Co...; line 3 III — Search your library for an artifact card with mana ...
 BorosLandDestruction	main	Wrath of the Skies	2	works	
 BorosLandDestruction	main	Wrenn and Six	2	works	
-BorosLandDestruction	sideboard	Blood Moon	2	works	
-BorosLandDestruction	sideboard	Brotherhood's End	1	works	
+BorosLandDestruction	sideboard	Blood Moon	1	works	
+BorosLandDestruction	sideboard	Brotherhood's End	2	works	
 BorosLandDestruction	sideboard	Deflecting Palm	2	works	
 BorosLandDestruction	sideboard	Magus of the Moon	2	cannot be cast	not playable: Magus of the Moon is not implemented in full: a game builds it without part of what its factory gives, a restriction it prints is not enforced, a continuous effect it prints is not applied, text that applies while it is on the battlefield is not applied (#4789).
 BorosLandDestruction	sideboard	Path to Exile	2	works	
@@ -265,14 +265,15 @@ DimirMidrange	main	Tasigur, the Golden Fang	2	cannot tell	line 1 Delve
 DimirMidrange	main	Thoughtseize	4	works	
 DimirMidrange	main	Undercity Sewers	2	works	
 DimirMidrange	main	Watery Grave	2	works	
-DimirMidrange	sideboard	Counterspell	2	works	
+DimirMidrange	sideboard	Counterspell	1	works	
 DimirMidrange	sideboard	Damnation	2	cannot be cast	not playable: Damnation is not implemented in full: bound by a template that drops "They can't be regenerated." (#3939).
 DimirMidrange	sideboard	Dispel	1	works	
-DimirMidrange	sideboard	Fatal Push	2	works	
 DimirMidrange	sideboard	Go for the Throat	2	works	
 DimirMidrange	sideboard	Mystical Dispute	2	cannot tell	line 1 This spell costs {2} less to cast if it targets a blue sp...
+DimirMidrange	sideboard	Plague Engineer	2	cannot tell	line 3 Creatures of the chosen type your opponents control get -...
+DimirMidrange	sideboard	Sheoldred's Edict	2	works	
 DimirMidrange	sideboard	Surgical Extraction	2	works	
-DimirMidrange	sideboard	Thoughtseize	2	works	
+DimirMidrange	sideboard	Toxic Deluge	1	works	
 DomainZoo	main	Arena of Glory	1	works	
 DomainZoo	main	Arid Mesa	4	works	
 DomainZoo	main	Blood Crypt	1	works	
@@ -301,11 +302,11 @@ DomainZoo	main	Xander's Lounge	1	works
 DomainZoo	sideboard	Endurance	2	works	
 DomainZoo	sideboard	Force of Vigor	2	works	
 DomainZoo	sideboard	Get Lost	2	works	
-DomainZoo	sideboard	Leyline Binding	2	cannot tell	line 2 Domain — This spell costs {1} less to cast for each basic...
 DomainZoo	sideboard	Path to Exile	2	works	
 DomainZoo	sideboard	Solitude	2	works	
 DomainZoo	sideboard	Tear Asunder	1	cannot be cast	not playable: Tear Asunder is not implemented in full: bound by a template that drops "artifact or … If this spell was kicked, exile target nonland permanent instead." (#3946).
 DomainZoo	sideboard	Veil of Summer	2	cannot be cast	not playable: Veil of Summer is not implemented in full: bound by a template that drops "if an opponent has cast a blue or black spell this turn. Spells you control can't be countered this turn. You and permanents you control gain hexproof from blue and from black until end of turn." (#3947).
+DomainZoo	sideboard	Wear // Tear	2	cannot tell	line 1 (no oracle text in the card data)
 EldraziRamp	main	Bojuka Bog	1	works	
 EldraziRamp	main	Cavern of Souls	1	cannot tell	line 1 As this land enters, choose a creature type.
 EldraziRamp	main	Commercial District	1	works	
@@ -396,11 +397,12 @@ EsperBlink	main	Watery Grave	1	works
 EsperBlink	main	Witch Enchanter	4	cannot tell	line 1 (no oracle text in the card data)
 EsperBlink	sideboard	Dovin's Veto	2	works	
 EsperBlink	sideboard	Force of Negation	2	works	
+EsperBlink	sideboard	Get Lost	1	works	
+EsperBlink	sideboard	Plague Engineer	2	cannot tell	line 3 Creatures of the chosen type your opponents control get -...
 EsperBlink	sideboard	Prismatic Ending	2	works	
 EsperBlink	sideboard	Rest in Peace	2	cannot tell	line 2 If a card or token would be put into a graveyard from any...
-EsperBlink	sideboard	Solitude	2	works	
+EsperBlink	sideboard	Sheoldred's Edict	1	works	
 EsperBlink	sideboard	Subtlety	2	cannot be cast	not playable: Subtlety is not implemented in full: "When this creature enters, choose up to one target creature spell or planeswalker spell. Its owner puts it on their choice of the top or bottom of their library." is not run (#4913).
-EsperBlink	sideboard	Thoughtseize	2	works	
 EsperBlink	sideboard	Wrath of God	1	cannot be cast	not playable: Wrath of God is not implemented in full: bound by a template that drops "They can't be regenerated." (#3939).
 GoryoVengeance	main	Atraxa, Grand Unifier	4	works	
 GoryoVengeance	main	Breeding Pool	1	works	
@@ -432,10 +434,12 @@ GoryoVengeance	sideboard	Dispel	1	works
 GoryoVengeance	sideboard	Echoing Truth	2	works	
 GoryoVengeance	sideboard	Faerie Macabre	2	works	
 GoryoVengeance	sideboard	Fatal Push	2	works	
-GoryoVengeance	sideboard	Force of Negation	2	works	
-GoryoVengeance	sideboard	Prismatic Ending	2	works	
+GoryoVengeance	sideboard	Force of Negation	1	works	
+GoryoVengeance	sideboard	Get Lost	1	works	
+GoryoVengeance	sideboard	Plague Engineer	2	cannot tell	line 3 Creatures of the chosen type your opponents control get -...
+GoryoVengeance	sideboard	Prismatic Ending	1	works	
+GoryoVengeance	sideboard	Sheoldred's Edict	1	works	
 GoryoVengeance	sideboard	Surgical Extraction	2	works	
-GoryoVengeance	sideboard	Thoughtseize	2	works	
 GrixisReanimator	main	Abhorrent Oculus	3	cannot be cast	not offered as a cast with mana and targets available
 GrixisReanimator	main	Archon of Cruelty	4	works	
 GrixisReanimator	main	Bitter Triumph	1	works	
@@ -463,9 +467,10 @@ GrixisReanimator	sideboard	Anger of the Gods	2	works
 GrixisReanimator	sideboard	Blood Moon	1	works	
 GrixisReanimator	sideboard	Brazen Borrower	2	cannot tell	line 1 (no oracle text in the card data)
 GrixisReanimator	sideboard	Counterspell	2	works	
-GrixisReanimator	sideboard	Fatal Push	2	works	
+GrixisReanimator	sideboard	Plague Engineer	1	cannot tell	line 3 Creatures of the chosen type your opponents control get -...
+GrixisReanimator	sideboard	Sheoldred's Edict	2	works	
 GrixisReanimator	sideboard	Surgical Extraction	2	works	
-GrixisReanimator	sideboard	Thoughtseize	2	works	
+GrixisReanimator	sideboard	Thoughtseize	1	works	
 LivingEnd	main	Breeding Pool	1	works	
 LivingEnd	main	Colossal Skyturtle	2	cannot tell	line 1 Ward
 LivingEnd	main	Commercial District	1	works	
@@ -493,13 +498,13 @@ LivingEnd	main	Violent Outburst	4	works
 LivingEnd	main	Waker of Waves	1	works	
 LivingEnd	main	Wistfulness	4	works	
 LivingEnd	sideboard	Anger of the Gods	2	works	
+LivingEnd	sideboard	Boseiju, Who Endures	2	works	
 LivingEnd	sideboard	Brazen Borrower	2	cannot tell	line 1 (no oracle text in the card data)
-LivingEnd	sideboard	Endurance	2	works	
+LivingEnd	sideboard	Brotherhood's End	2	works	
 LivingEnd	sideboard	Faerie Macabre	2	works	
-LivingEnd	sideboard	Force of Negation	2	works	
 LivingEnd	sideboard	Force of Vigor	2	works	
 LivingEnd	sideboard	Mystic Snake	1	works	
-LivingEnd	sideboard	Subtlety	2	cannot be cast	not playable: Subtlety is not implemented in full: "When this creature enters, choose up to one target creature spell or planeswalker spell. Its owner puts it on their choice of the top or bottom of their library." is not run (#4913).
+LivingEnd	sideboard	Sentinel of the Nameless City	2	works	
 MonoBlackMidrange	main	Boggart Trawler	4	cannot tell	line 1 (no oracle text in the card data)
 MonoBlackMidrange	main	Castle Locthwain	3	works	
 MonoBlackMidrange	main	Dauthi Voidwalker	2	missing ability	line 3 {T}, Sacrifice this creature: Choose an exiled card an op...
@@ -517,11 +522,11 @@ MonoBlackMidrange	main	Swamp	13	works
 MonoBlackMidrange	main	Thoughtseize	4	works	
 MonoBlackMidrange	sideboard	Damping Sphere	1	cannot tell	line 1 If a land is tapped for two or more mana, it produces {C}...; line 2 Each spell a player casts costs {1} more to cast for each...
 MonoBlackMidrange	sideboard	Duress	2	works	
-MonoBlackMidrange	sideboard	Fatal Push	2	works	
 MonoBlackMidrange	sideboard	Go for the Throat	2	works	
 MonoBlackMidrange	sideboard	Leyline of the Void	2	cannot tell	line 1 If this card is in your opening hand, you may begin the g...; line 2 If a card would be put into an opponent's graveyard from ...
+MonoBlackMidrange	sideboard	Pithing Needle	2	cannot tell	line 1 As this artifact enters, choose a card name.; line 2 Activated abilities of sources with the chosen name can't...
+MonoBlackMidrange	sideboard	Plague Engineer	2	cannot tell	line 3 Creatures of the chosen type your opponents control get -...
 MonoBlackMidrange	sideboard	Sheoldred's Edict	2	works	
-MonoBlackMidrange	sideboard	Thoughtseize	2	works	
 MonoBlackMidrange	sideboard	Toxic Deluge	2	works	
 Neobrand	main	Allosaurus Rider	4	works	
 Neobrand	main	Autochthon Wurm	1	cannot tell	line 1 Convoke
@@ -606,13 +611,12 @@ Rhinos	main	Vibrance	2	works
 Rhinos	main	Violent Outburst	4	works	
 Rhinos	main	Wistfulness	2	works	
 Rhinos	main	Wooded Foothills	3	works	
-Rhinos	sideboard	Boseiju, Who Endures	1	works	
+Rhinos	sideboard	Boseiju, Who Endures	2	works	
 Rhinos	sideboard	Brazen Borrower	2	cannot tell	line 1 (no oracle text in the card data)
-Rhinos	sideboard	Endurance	2	works	
-Rhinos	sideboard	Force of Negation	2	works	
+Rhinos	sideboard	Brotherhood's End	2	works	
+Rhinos	sideboard	Endurance	3	works	
 Rhinos	sideboard	Force of Vigor	2	works	
 Rhinos	sideboard	Mystic Snake	2	works	
-Rhinos	sideboard	Subtlety	2	cannot be cast	not playable: Subtlety is not implemented in full: "When this creature enters, choose up to one target creature spell or planeswalker spell. Its owner puts it on their choice of the top or bottom of their library." is not run (#4913).
 Rhinos	sideboard	Veil of Summer	2	cannot be cast	not playable: Veil of Summer is not implemented in full: bound by a template that drops "if an opponent has cast a blue or black spell this turn. Spells you control can't be countered this turn. You and permanents you control gain hexproof from blue and from black until end of turn." (#3947).
 RubyStorm	main	Arid Mesa	3	works	
 RubyStorm	main	Artist's Talent	2	missing ability	line 2 {2}{R}: Level 2; line 4 {2}{R}: Level 3
@@ -672,11 +676,12 @@ SultaiMidrange	main	Verdant Catacombs	4	works
 SultaiMidrange	main	Watery Grave	1	works	
 SultaiMidrange	main	Witherbloom Charm	2	works	
 SultaiMidrange	sideboard	Boseiju, Who Endures	1	works	
-SultaiMidrange	sideboard	Endurance	2	works	
+SultaiMidrange	sideboard	Endurance	1	works	
 SultaiMidrange	sideboard	Fatal Push	2	works	
 SultaiMidrange	sideboard	Force of Negation	2	works	
 SultaiMidrange	sideboard	Go for the Throat	2	works	
-SultaiMidrange	sideboard	Subtlety	2	cannot be cast	not playable: Subtlety is not implemented in full: "When this creature enters, choose up to one target creature spell or planeswalker spell. Its owner puts it on their choice of the top or bottom of their library." is not run (#4913).
+SultaiMidrange	sideboard	Nature's Claim	2	works	
+SultaiMidrange	sideboard	Plague Engineer	1	cannot tell	line 3 Creatures of the chosen type your opponents control get -...
 SultaiMidrange	sideboard	Toxic Deluge	2	works	
 SultaiMidrange	sideboard	Veil of Summer	2	cannot be cast	not playable: Veil of Summer is not implemented in full: bound by a template that drops "if an opponent has cast a blue or black spell this turn. Spells you control can't be countered this turn. You and permanents you control gain hexproof from blue and from black until end of turn." (#3947).
 Yawg	main	Agatha's Soul Cauldron	4	works	

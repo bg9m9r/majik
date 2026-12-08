@@ -174,21 +174,22 @@ public class PermanentTests
     [Fact]
     public void ConsumeRegenerationShield_RemovesPermanentFromCombat()
     {
-        // CR 701.15c — consuming a regeneration shield taps the permanent,
-        // removes all damage, AND removes it from combat. The live
-        // combat-membership surface (CombatMembershipRegistry) must reflect that
-        // removal so an in-combat target gate (Eiganjo, Seat of the Empire's
-        // channel) no longer treats a regenerated attacker as a legal target.
-        var creature = new Majik.Core.Cards.Creature("Regenerator", "{1}{G}", 2, 2);
+        // CR 701.19c — consuming a regeneration shield taps the permanent,
+        // removes all damage, AND removes it from combat. The game's combat
+        // (CombatState) must reflect that removal so an in-combat target gate
+        // (Eiganjo, Seat of the Empire's channel) no longer treats a
+        // regenerated attacker as a legal target.
+        var creature = _game.Place(_game.Alice, new Majik.Core.Cards.Creature("Regenerator", "{1}{G}", 2, 2));
+        var other = _game.Place(_game.Alice, new Majik.Core.Cards.Creature("Other", "{1}{G}", 2, 2));
         creature.AddRegenerationShield();
 
-        using var scope = Majik.Core.Combat.CombatMembershipRegistryProvider.PushScope();
-        Majik.Core.Combat.CombatMembershipRegistryProvider.Current.RecordAttacker(creature);
+        LiveAttack.Declare(_game.Alice, _game.Bob, creature, other);
+        Majik.Core.Combat.CombatStatus.IsAttacking(creature).Should().BeTrue();
 
         creature.ConsumeRegenerationShield().Should().BeTrue();
 
-        Majik.Core.Combat.CombatMembershipRegistryProvider.Current
-            .IsAttackingOrBlocking(creature).Should().BeFalse(
-                "consuming a regeneration shield removes the permanent from combat (CR 701.15c)");
+        Majik.Core.Combat.CombatStatus.IsAttackingOrBlocking(creature).Should().BeFalse(
+            "consuming a regeneration shield removes the permanent from combat (CR 701.19c)");
+        Majik.Core.Combat.CombatStatus.IsAttacking(other).Should().BeTrue("the rest of the combat goes on");
     }
 }

@@ -1,5 +1,5 @@
 card	line	proved by	text
 Vault of the Archangel	hash	54a71066378d1738	
 Vault of the Archangel	0	-	(no mana cost) Land
-Vault of the Archangel	1	-	{T}: Add {C}.
+Vault of the Archangel	1	family:tap-for-mana(C)	{T}: Add {C}.
 Vault of the Archangel	2	-	{2}{W}{B}, {T}: Creatures you control gain deathtouch and lifelink until end of turn.

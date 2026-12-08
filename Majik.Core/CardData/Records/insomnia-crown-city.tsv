@@ -1,5 +1,5 @@
 card	line	proved by	text
 Insomnia, Crown City	hash	10b1f797e697d211	
-Insomnia, Crown City	0	-	(no mana cost) Land — Town
-Insomnia, Crown City	1	-	This land enters tapped.
-Insomnia, Crown City	2	-	{T}: Add {W} or {B}.
+Insomnia, Crown City	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land — Town
+Insomnia, Crown City	1	family:enters-tapped(this)	This land enters tapped.
+Insomnia, Crown City	2	family:tap-for-mana(W or B)	{T}: Add {W} or {B}.

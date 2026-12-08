@@ -12,6 +12,7 @@ using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -77,7 +78,7 @@ public class LongRiversPullTests
         var agent = new ScriptedAgent();
         // No gift promised — ScriptedAgent declines the optional gift.
         agent.QueueTargets(new[] { (object)bobSpell });
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
 
         var spell = await _flow.CastAsync(
@@ -109,7 +110,7 @@ public class LongRiversPullTests
 
         var agent = new ScriptedAgent();
         agent.QueueTargets(new[] { (object)bobSpell });
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
 
         // CR 601.2c: the target is already illegal when the spell is cast, so
@@ -149,7 +150,7 @@ public class LongRiversPullTests
         var agent = new ScriptedAgent();
         agent.QueueGiftRecipient(_bob);
         agent.QueueTargets(new[] { (object)bobSpell });
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
 
         var spell = await _flow.CastAsync(

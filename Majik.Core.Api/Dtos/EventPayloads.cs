@@ -135,9 +135,18 @@ public sealed record TurnEndedPayload(
 public sealed record ExtraPhaseAddedPayload(
     string Phase);
 
-/// <summary>CR 104.3a — a player losing the game.</summary>
+/// <summary>
+/// CR 104.3, 104.5, 800.4a — a player has left the game. With two or more
+/// players still in it the game goes on (CR 800.4): everything the player
+/// owned has left it and their turns are skipped.
+/// </summary>
+/// <param name="Reason">How: <c>Lost</c> (CR 104.3), <c>Conceded</c>
+/// (CR 104.3a) or <c>Draw</c> (CR 104.4).</param>
+/// <param name="Turn">The turn it happened on; 0 before the first turn.</param>
 public sealed record PlayerLostPayload(
-    Guid PlayerId);
+    Guid PlayerId,
+    string Reason = "Lost",
+    int Turn = 0);
 
 /// <summary>
 /// CR 405 — an object placed on or leaving the stack. Shared by

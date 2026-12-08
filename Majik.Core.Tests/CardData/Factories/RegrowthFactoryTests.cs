@@ -12,6 +12,7 @@ using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using ManaColor = Majik.Core.ValueObjects.ManaColor;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -180,7 +181,7 @@ public class RegrowthFactoryTests
             ModeIndex: null,
             X: null,
             Targets: new IReadOnlyList<object>[] { new object[] { rampant } },
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
         foreach (var e in def.EffectFactory(chosen)) e.Execute();
 
         // The ZoneService route moves the card Graveyard → Hand (and
@@ -205,7 +206,7 @@ public class RegrowthFactoryTests
             ModeIndex: null,
             X: null,
             Targets: targets,
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
         foreach (var e in def.EffectFactory(chosen)) e.Execute();
     }
 

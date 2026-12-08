@@ -14,6 +14,7 @@ using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -132,7 +133,7 @@ public class FlareOfDenialFactoryTests
         var altCost = new SacrificeNontokenBlueCreatureAlternativeCost(merfolk);
         var agent = new ScriptedAgent();
         agent.QueueTargets(new[] { (object)bobSpell });
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _bob, 2,
             StepStateType.PreCombatMain, _stack);
@@ -174,7 +175,7 @@ public class FlareOfDenialFactoryTests
         var altCost = new SacrificeNontokenBlueCreatureAlternativeCost(merfolk);
         var agent = new ScriptedAgent();
         agent.QueueTargets(new[] { (object)bobSpell });
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         // Alice's own turn as the active player.
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1,

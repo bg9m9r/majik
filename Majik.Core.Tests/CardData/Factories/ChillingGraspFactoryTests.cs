@@ -11,6 +11,7 @@ using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -200,7 +201,7 @@ public class ChillingGraspFactoryTests : IDisposable
             ModeIndex: null,
             X: null,
             Targets: new IReadOnlyList<object>[] { targets },
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
         foreach (var e in def.EffectFactory(chosen)) e.Execute();
     }
 }

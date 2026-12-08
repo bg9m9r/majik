@@ -13,6 +13,7 @@ using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using ManaColor = Majik.Core.ValueObjects.ManaColor;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -64,7 +65,7 @@ public class KazuulsFuryFactoryTests
             ModeIndex: null,
             X: null,
             Targets: new IReadOnlyList<object>[] { targets },
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
 
     // =========================================================================
     // Front face — identity + dispatch

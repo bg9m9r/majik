@@ -1,5 +1,5 @@
 card	line	proved by	text
 Svogthos, the Restless Tomb	hash	93fafe54e839591e	
 Svogthos, the Restless Tomb	0	-	(no mana cost) Land
-Svogthos, the Restless Tomb	1	-	{T}: Add {C}.
+Svogthos, the Restless Tomb	1	family:tap-for-mana(C)	{T}: Add {C}.
 Svogthos, the Restless Tomb	2	-	{3}{B}{G}: Until end of turn, this land becomes a black and green Plant Zombie creature with "This creature's power and toughness are each equal to the number of creature cards in your graveyard." It's still a land.

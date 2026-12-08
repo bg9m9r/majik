@@ -84,7 +84,9 @@ internal sealed class ObjectState
     {
         if (to == ZoneType.Stack)
         {
-            return was.IsFaceDown ? new PermanentState(owner) { IsFaceDown = true } : null;
+            return was.IsFaceDown
+                ? new PermanentState(owner) { IsFaceDown = true, FaceDownId = was.FaceDownId }
+                : null;
         }
 
         if (to != ZoneType.Battlefield) return null;
@@ -93,6 +95,9 @@ internal sealed class ObjectState
         return new PermanentState(owner)
         {
             IsFaceDown = was.IsFaceDown,
+            // CR 708.4 — the permanent a face-down spell becomes is known by
+            // the id the spell had.
+            FaceDownId = was.FaceDownId,
             IsTapped = was.IsTapped,
             LoyaltyBody = was.LoyaltyBody,
             Host = resolved ? was.Host : null,
@@ -192,6 +197,9 @@ internal sealed class ExileStatus
 {
     public bool ExiledFaceDown;
     public Player[]? FaceDownLookers;
+
+    /// <summary>See <see cref="Card.FaceDownId"/>.</summary>
+    public Guid? FaceDownId;
     public int? SuspendTimeCounters;
 
     /// <summary>CR 122.1 — a void counter (Dauthi Voidwalker). It is on this

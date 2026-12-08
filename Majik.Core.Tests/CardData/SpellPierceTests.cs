@@ -6,6 +6,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.ValueObjects;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -75,7 +76,7 @@ public class SpellPierceTests
         var chosen = new ChosenSpellParams(
             null, null,
             new IReadOnlyList<object>[] { new[] { (object)bobSpell } },
-            ManaPayment.Empty);
+            PaymentPlan.Empty);
         foreach (var e in def!.EffectFactory(chosen)) e.Execute();
 
         stack.GetAll().Should().NotContain(bobSpell,
@@ -111,7 +112,7 @@ public class SpellPierceTests
         var chosen = new ChosenSpellParams(
             null, null,
             new IReadOnlyList<object>[] { new[] { (object)bobSpell } },
-            ManaPayment.Empty);
+            PaymentPlan.Empty);
         foreach (var e in def!.EffectFactory(chosen)) e.Execute();
 
         stack.GetAll().Should().Contain(bobSpell,
@@ -145,7 +146,7 @@ public class SpellPierceTests
         var chosen = new ChosenSpellParams(
             null, null,
             new IReadOnlyList<object>[] { new[] { (object)creatureSpell } },
-            ManaPayment.Empty);
+            PaymentPlan.Empty);
         foreach (var e in def!.EffectFactory(chosen)) e.Execute();
 
         stack.GetAll().Should().Contain(creatureSpell,

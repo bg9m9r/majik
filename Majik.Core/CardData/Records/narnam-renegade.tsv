@@ -1,5 +1,5 @@
 card	line	proved by	text
 Narnam Renegade	hash	8cb113e8047ce2ba	
 Narnam Renegade	0	-	{G} Creature — Elf Warrior 1/2
-Narnam Renegade	1	-	Deathtouch
+Narnam Renegade	1	family:combat-keyword(deathtouch)	Deathtouch
 Narnam Renegade	2	-	Revolt — This creature enters with a +1/+1 counter on it if a permanent left the battlefield under your control this turn.

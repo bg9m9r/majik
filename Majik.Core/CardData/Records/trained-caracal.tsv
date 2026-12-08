@@ -1,4 +1,4 @@
 card	line	proved by	text
 Trained Caracal	hash	be8d2127c0479a92	
-Trained Caracal	0	-	{W} Creature — Cat 1/1
-Trained Caracal	1	-	Lifelink
+Trained Caracal	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{W} Creature — Cat 1/1
+Trained Caracal	1	family:combat-keyword(lifelink)	Lifelink

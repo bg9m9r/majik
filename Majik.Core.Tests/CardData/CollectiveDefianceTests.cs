@@ -13,6 +13,7 @@ using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
 using Majik.TestSupport;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -95,7 +96,7 @@ public class CollectiveDefianceTests
         var agent = new ScriptedAgent();
         agent.QueueModes(CollectiveDefianceFactory.ModeDamageThree);
         agent.QueueTargets(new object[] { _bob });
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         var spell = await _flow.CastAsync(_alice, cd, Def(), agent, Ctx());
         spell.Resolve();
@@ -122,7 +123,7 @@ public class CollectiveDefianceTests
         // declaration order: mode 1 (creature), then mode 2 (opponent).
         agent.QueueTargets(new object[] { bear }); // mode 1 — creature
         agent.QueueTargets(new object[] { _bob });  // mode 2 — opponent
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         var spell = await _flow.CastAsync(_alice, cd, Def(), agent, Ctx());
 
@@ -163,7 +164,7 @@ public class CollectiveDefianceTests
         var agent = new ScriptedAgent();
         agent.QueueModes(CollectiveDefianceFactory.ModeDamageFour);
         agent.QueueTargets(System.Array.Empty<object>()); // no legal creature
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         Func<Task> act = async () => await _flow.CastAsync(_alice, cd, Def(), agent, Ctx());
 
@@ -192,7 +193,7 @@ public class CollectiveDefianceTests
         var agent = new ScriptedAgent();
         agent.QueueModes(CollectiveDefianceFactory.ModeWheel);
         agent.QueueTargets(new object[] { _bob });
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         var spell = await _flow.CastAsync(_alice, cd, Def(), agent, Ctx());
         spell.Resolve();

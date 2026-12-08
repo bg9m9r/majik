@@ -7,6 +7,7 @@ using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Xunit;
 using Majik.TestSupport;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.Players.Agents;
 
@@ -72,8 +73,8 @@ public class DeterministicBotAgentTests
     [Fact]
     public async Task Mana_ReturnsEmpty_UsesFloatingOnly()
     {
-        (await _bot.ChooseManaSourcesAsync(NewContext(), ManaCost.Parse("R")))
-            .Should().Be(ManaPayment.Empty);
+        (await _bot.ChoosePaymentAsync(NewContext(), TestPayments.Request(_alice, "R")))
+            .Should().Be(PaymentAnswer.Proposed);
     }
 
     [Fact]

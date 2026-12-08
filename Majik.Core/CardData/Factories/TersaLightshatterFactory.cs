@@ -250,9 +250,9 @@ public static class TersaLightshatterFactory
 
     private static bool IsSelfAmongAttackers(AttackersDeclaredEvent e, Creature card)
     {
-        foreach (var atk in e.Combat.Attackers)
+        foreach (var atk in e.Combat.AttackingCreatures())
         {
-            if (ReferenceEquals(atk?.Creature, card)) return true;
+            if (ReferenceEquals(atk, card)) return true;
         }
         return false;
     }

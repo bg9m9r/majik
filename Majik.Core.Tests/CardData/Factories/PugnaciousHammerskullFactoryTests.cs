@@ -11,6 +11,7 @@ using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -35,8 +36,9 @@ namespace Majik.Core.Tests.CardData.Factories;
 [Trait("Color", "G")]
 public class PugnaciousHammerskullFactoryTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     // --- Identity ----------------------------------------------------------
 
@@ -157,14 +159,13 @@ public class PugnaciousHammerskullFactoryTests
 
     private static void PlaceOnBattlefield(Player player, Creature creature)
     {
-        creature.SetZone(ZoneType.Battlefield);
-        player.Zones.Battlefield.AddCard(creature);
+        creature.Owner!.Game!.Place(creature.Owner!, creature, ZoneType.Battlefield);
     }
 
-    private Majik.Core.Combat.Combat AttackWith(Player attacker, Creature creature)
+    private Majik.Core.Combat.CombatState AttackWith(Player attacker, Creature creature)
     {
-        var combat = new Majik.Core.Combat.Combat(attacker, _bob);
-        combat.AddAttacker(new Attacker(creature, _bob));
+        var combat = LiveAttack.Begin(attacker);
+        LiveAttack.Declare(combat.AttackingPlayer, _bob, creature);
         return combat;
     }
 }

@@ -5,6 +5,7 @@ using Majik.Core.Players;
 using Majik.Core.Primitives;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
+using Majik.Core.Services;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -165,7 +166,7 @@ public static class UginTheSpiritDragonFactory
                     }
 
                     var toExile = new List<Card>();
-                    foreach (var p in players)
+                    foreach (var p in ApnapOrdering.PlayersThisTurn(players))
                     {
                         if (p == null) continue;
                         foreach (var c in p.Zones.Battlefield.GetCards())

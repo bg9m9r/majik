@@ -11,6 +11,7 @@ using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Majik.TestSupport;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.Game;
 
@@ -39,7 +40,7 @@ public class NonHandCastRewindTests
         var spell = new Sorcery("Sift Through Time", "{1}{U}");
         _game.Place(_alice, spell, ZoneType.Graveyard);
         var agent = new ScriptedAgent();
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
         var definition = SpellDefinition.Vanilla(_ => Array.Empty<IEffect>());
         var cost = new FailsAfterTheLateMove(new FlashbackAlternativeCost(ManaCost.Zero), () => spell.Zone == ZoneType.Stack);

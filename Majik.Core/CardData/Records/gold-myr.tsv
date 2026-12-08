@@ -1,4 +1,4 @@
 card	line	proved by	text
 Gold Myr	hash	604e340d114f4306	
-Gold Myr	0	-	{2} Artifact Creature — Myr 1/1
-Gold Myr	1	-	{T}: Add {W}.
+Gold Myr	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2} Artifact Creature — Myr 1/1
+Gold Myr	1	family:tap-for-mana(W)	{T}: Add {W}.

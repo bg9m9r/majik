@@ -56,8 +56,10 @@ public class Player
     public ZoneManager Zones { get; }
 
     /// <summary>
-    /// Whether this player has lost the game. Set via <see cref="MarkLost"/>
-    /// or by the SBA loop.
+    /// Whether this player has left the game (CR 104.5: lost it, conceded, or
+    /// it was a draw for them). Set by the one procedure for leaving
+    /// (<see cref="Majik.Core.Game.Game.Leave(Player, Majik.Core.Game.LeaveReason)"/>);
+    /// in a multiplayer game the game goes on without them (CR 800.4).
     /// </summary>
     public bool HasLost
     {
@@ -65,9 +67,20 @@ public class Player
         internal set => _hasLost = value;
     }
 
-    /// <summary>Mark this player as having lost the game (CR 104.2).
-    /// Idempotent.</summary>
-    public void MarkLost() => _hasLost = true;
+    /// <summary>Whether this player is still in the game (CR 800.4).</summary>
+    public bool IsInGame => !_hasLost;
+
+    /// <summary>
+    /// This player loses the game (CR 104.3): they leave it, by the game's one
+    /// procedure (CR 104.5, 800.4a), at once. A player of no game (a unit
+    /// harness) is only flagged. Idempotent.
+    /// </summary>
+    public void MarkLost()
+    {
+        if (_hasLost) return;
+        if (Game is { } game) game.Leave(this, Majik.Core.Game.LeaveReason.Lost);
+        else _hasLost = true;
+    }
 
 
     /// <summary>
@@ -445,7 +458,18 @@ public class Player
     public void AddEmblem(Majik.Core.Cards.Emblem emblem)
     {
         ArgumentNullException.ThrowIfNull(emblem);
+        // CR 800.4d — no object is created for a player who has left the game.
+        if (_hasLost && Game is not null) return;
         _emblems.Add(emblem);
+    }
+
+    /// <summary>CR 800.4a — this player's emblems leave the game with them.
+    /// Returns the ones removed.</summary>
+    internal IReadOnlyList<Majik.Core.Cards.Emblem> RemoveEmblems()
+    {
+        var removed = _emblems.ToList();
+        _emblems.Clear();
+        return removed;
     }
 
     // ── The Ring (CR 701.54) ─────────────────────────────────────────────────
@@ -775,32 +799,13 @@ public class Player
         _manaPool = _manaPool.Remove(units);
     }
 
-    /// <summary>The spend <see cref="PayMana"/> pays under while a cost is
-    /// being paid (<see cref="PayingFor"/>); null otherwise.</summary>
-    private Mana.ManaSpendContext? _costSpend;
-
-    /// <summary>Until disposed, <see cref="PayMana"/> pays for
-    /// <paramref name="spend"/>: the additional costs of a spell being cast
-    /// (CR 601.2h).</summary>
-    internal IDisposable PayingFor(Mana.ManaSpendContext spend)
-    {
-        var previous = _costSpend;
-        _costSpend = spend;
-        return new RestoreCostSpend(this, previous);
-    }
-
-    private sealed class RestoreCostSpend(Player player, Mana.ManaSpendContext? previous) : IDisposable
-    {
-        public void Dispose() => player._costSpend = previous;
-    }
-
     /// <summary>
-    /// Pay mana from the player's mana pool, for the spend of the cost being
-    /// paid (<see cref="PayingFor"/>). Outside one it pays for neither a spell
-    /// nor an ability, so restricted mana does not pay it (CR 106.4, 106.6).
+    /// Pay mana from the player's mana pool for neither a spell nor an
+    /// ability, so restricted mana does not pay it (CR 106.4, 106.6). A
+    /// spell's cost is paid by <see cref="Payments.Payment.Execute"/>.
     /// </summary>
     public bool PayMana(ValueObjects.ManaCost cost) =>
-        PayManaUnderSpendContext(cost, _costSpend ?? Mana.ManaSpendContext.None);
+        PayManaUnderSpendContext(cost, Mana.ManaSpendContext.None);
 
     /// <summary>
     /// CR 106.6 — whether <paramref name="cost"/> can be paid from this player's
@@ -839,12 +844,46 @@ public class Player
             return false;
         }
 
-        _manaPool = _manaPool.Remove(spent);
-        foreach (var unit in spent)
-        {
-            unit.Rider?.Spent(context.Spell?.Card);
-        }
+        Spend(spent, context.Spell?.Card);
         return true;
+    }
+
+    /// <summary>
+    /// CR 601.2h, 106.6 — spend exactly <paramref name="units"/>, the units a
+    /// validated <see cref="Payments.PaymentPlan"/> names: they leave the pool
+    /// and the rider of each happens, with <paramref name="spentOn"/>, the
+    /// spell being cast (null for any other spend). Returns <c>false</c>, and
+    /// spends nothing, when one of them is not in the pool.
+    /// </summary>
+    internal bool SpendUnits(IReadOnlyList<Mana.ManaUnit> units, Cards.ICard? spentOn)
+    {
+        ArgumentNullException.ThrowIfNull(units);
+        if (_hasLost) return false;
+        if (_manaPool.Remove(units).Total != _manaPool.Total - units.Count) return false;
+        Spend(units, spentOn);
+        return true;
+    }
+
+    /// <summary>
+    /// <see cref="PayManaUnderSpendContext"/>, reporting the units spent; null
+    /// (nothing spent) when the mana the context permits can't cover the cost.
+    /// </summary>
+    internal IReadOnlyList<Mana.ManaUnit>? SpendFor(ValueObjects.ManaCost cost, Mana.ManaSpendContext context)
+    {
+        ArgumentNullException.ThrowIfNull(cost);
+        if (_hasLost) return null;
+        if (Mana.ManaUnitSelection.Select(_manaPool, cost, context) is not { } spent) return null;
+        Spend(spent, context.Spell?.Card);
+        return spent;
+    }
+
+    private void Spend(IReadOnlyList<Mana.ManaUnit> units, Cards.ICard? spentOn)
+    {
+        _manaPool = _manaPool.Remove(units);
+        foreach (var unit in units)
+        {
+            unit.Rider?.Spent(spentOn);
+        }
     }
 
     /// <summary>

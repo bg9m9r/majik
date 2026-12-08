@@ -15,6 +15,7 @@ using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 using Creature = Majik.Core.Cards.Creature;
 
 namespace Majik.Core.Tests.CardData;
@@ -185,7 +186,7 @@ public class TwinsKitchenImpVanillaMadnessBodiesTests
 
         var agent = new ScriptedAgent();
         agent.QueueTargets(new[] { (object)bear });
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
 
         await _flow.CastAsync(_alice, card, JustTheWindFactory.BuildDefinition(_zones), agent, ctx, alternativeCost: null);
@@ -224,7 +225,7 @@ public class TwinsKitchenImpVanillaMadnessBodiesTests
 
         var agent = new ScriptedAgent();
         agent.QueueTargets(new[] { (object)ogre });
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
 
         await _flow.CastAsync(_alice, card, TerminalAgonyFactory.BuildDefinition(), agent, ctx, alternativeCost: null);
@@ -264,7 +265,7 @@ public class TwinsKitchenImpVanillaMadnessBodiesTests
         _alice.Zones.Hand.AddCard(card);
 
         var agent = new ScriptedAgent();
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
 
         await _flow.CastAsync(_alice, card, NaggingThoughtsFactory.BuildDefinition(), agent, ctx, alternativeCost: null);
@@ -295,7 +296,7 @@ public class TwinsKitchenImpVanillaMadnessBodiesTests
             ModeIndex: null,
             X: null,
             Targets: new IReadOnlyList<object>[] { new[] { target } },
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
         foreach (var effect in def.EffectFactory(chosen))
         {
             effect.Execute();

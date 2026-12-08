@@ -1,6 +1,6 @@
 card	line	proved by	text
 Ominous Asylum	hash	7c274cbac0a325ee	
-Ominous Asylum	0	-	(no mana cost) Land
-Ominous Asylum	1	-	This land enters tapped.
-Ominous Asylum	2	-	{T}: Add {B} or {R}.
-Ominous Asylum	3	-	{4}, {T}: Surveil 1.
+Ominous Asylum	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land
+Ominous Asylum	1	family:enters-tapped(this)	This land enters tapped.
+Ominous Asylum	2	family:tap-for-mana(B or R)	{T}: Add {B} or {R}.
+Ominous Asylum	3	family:pay-and-tap-to-surveil(4;1)	{4}, {T}: Surveil 1.

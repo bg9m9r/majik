@@ -39,7 +39,20 @@ public sealed class ControlAwareAgentMap : IReadOnlyDictionary<Player, IPlayerAg
     /// <paramref name="key"/> is under another player's control, otherwise
     /// <paramref name="key"/>'s own agent.
     /// </summary>
-    public IPlayerAgent this[Player key] => _inner[_control.EffectiveDecisionMaker(key)];
+    public IPlayerAgent this[Player key] => _inner[DecisionMaker(key)];
+
+    /// <summary>
+    /// CR 720.1, then CR 800.4h — a choice that would be made by a player who
+    /// has left a game that goes on is made by the next player in turn order.
+    /// (CR 800.4g gives some of those choices to the controller of the effect
+    /// instead; the engine does not tell the two apart and uses turn order.)
+    /// </summary>
+    private Player DecisionMaker(Player key)
+    {
+        var effective = _control.EffectiveDecisionMaker(key);
+        if (!effective.HasLost || effective.Game is not { } game) return effective;
+        return game.PlayersInGame.Count >= 2 ? game.NextInTurnOrder(effective) ?? effective : effective;
+    }
 
     // The remaining members project the underlying (un-rerouted) map — the
     // set of seats and their own agents is unchanged by control; only the
@@ -56,7 +69,7 @@ public sealed class ControlAwareAgentMap : IReadOnlyDictionary<Player, IPlayerAg
         // Reroute through the active decision-maker so callers that prefer
         // TryGetValue over the indexer (e.g. defensive lookups) honour
         // control too.
-        var effective = _control.EffectiveDecisionMaker(key);
+        var effective = DecisionMaker(key);
         return _inner.TryGetValue(effective, out value!);
     }
 

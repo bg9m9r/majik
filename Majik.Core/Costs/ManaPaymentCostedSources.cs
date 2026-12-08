@@ -220,7 +220,7 @@ public sealed partial class ManaPaymentResolver
     /// abilities, charging the mana an ability costs (<see cref="CostedPlans"/>).
     /// The legal-action offer's check.
     /// </summary>
-    internal static PaymentCheck CheckPayFromAbilities(ManaCounts pool, IReadOnlyList<IReadOnlyList<IManaAbility>> options, ManaCost cost,
+    internal static PaymentSearchAnswer CheckPayFromAbilities(ManaCounts pool, IReadOnlyList<IReadOnlyList<IManaAbility>> options, ManaCost cost,
         ManaCounts? unrestricted = null)
     {
         if (!AnyCostsMana(options)) return CheckPayFrom(pool, Outputs(options), cost);
@@ -235,11 +235,11 @@ public sealed partial class ManaPaymentResolver
             foreach (var target in plan.Targets)
             {
                 var check = CheckPayFrom(plan.Costed.Count == 0 ? pool : forCosts, outputs, target);
-                if (check == PaymentCheck.Pays) return PaymentCheck.Pays;
-                unknown |= check == PaymentCheck.Unknown;
+                if (check == PaymentSearchAnswer.Pays) return PaymentSearchAnswer.Pays;
+                unknown |= check == PaymentSearchAnswer.Unknown;
             }
         }
-        return unknown ? PaymentCheck.Unknown : PaymentCheck.CannotPay;
+        return unknown ? PaymentSearchAnswer.Unknown : PaymentSearchAnswer.CannotPay;
     }
 
     public bool AutoPayDeclinesOnlyForLastLife(Players.Player payer, ManaCost cost)

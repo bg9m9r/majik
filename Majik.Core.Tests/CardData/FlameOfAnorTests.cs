@@ -10,6 +10,7 @@ using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
 using Majik.TestSupport;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -148,7 +149,7 @@ public class FlameOfAnorTests
             ModeIndex: FlameOfAnorFactory.ModeDraw,
             X: null,
             Targets: targets,
-            Mana: ManaPayment.Empty,
+            Mana: PaymentPlan.Empty,
             AllPlayers: new[] { _alice, _bob });
 
         var effects = def.EffectFactory(chosen);
@@ -182,7 +183,7 @@ public class FlameOfAnorTests
             ModeIndex: FlameOfAnorFactory.ModeDestroyArtifact,
             X: null,
             Targets: targets,
-            Mana: ManaPayment.Empty,
+            Mana: PaymentPlan.Empty,
             AllPlayers: new[] { _alice, _bob });
 
         var effects = def.EffectFactory(chosen);
@@ -216,7 +217,7 @@ public class FlameOfAnorTests
             ModeIndex: FlameOfAnorFactory.ModeDamage,
             X: null,
             Targets: targets,
-            Mana: ManaPayment.Empty,
+            Mana: PaymentPlan.Empty,
             AllPlayers: new[] { _alice, _bob });
 
         var effects = def.EffectFactory(chosen);
@@ -261,7 +262,7 @@ public class FlameOfAnorTests
             ModeIndex: FlameOfAnorFactory.ModeDestroyArtifact,
             X: null,
             Targets: targets,
-            Mana: ManaPayment.Empty,
+            Mana: PaymentPlan.Empty,
             AllPlayers: new[] { _alice, _bob },
             ModeIndexes: new[] { FlameOfAnorFactory.ModeDestroyArtifact, FlameOfAnorFactory.ModeDamage });
 

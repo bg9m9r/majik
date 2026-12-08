@@ -1,4 +1,4 @@
 card	line	proved by	text
 Charging Monstrosaur	hash	1b9235d0f6b76522	
-Charging Monstrosaur	0	-	{4}{R} Creature — Dinosaur 5/5
-Charging Monstrosaur	1	-	Trample, haste
+Charging Monstrosaur	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{4}{R} Creature — Dinosaur 5/5
+Charging Monstrosaur	1	family:combat-keyword(trample;haste)	Trample, haste

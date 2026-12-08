@@ -1,4 +1,4 @@
 card	line	proved by	text
 Vibrant Cityscape	hash	20dcf09d697f8d28	
-Vibrant Cityscape	0	-	(no mana cost) Land
-Vibrant Cityscape	1	-	{T}, Sacrifice this land: Search your library for a basic land card, put it onto the battlefield tapped, then shuffle.
+Vibrant Cityscape	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land
+Vibrant Cityscape	1	family:sacrifice-for-a-basic-land(0;tapped)	{T}, Sacrifice this land: Search your library for a basic land card, put it onto the battlefield tapped, then shuffle.

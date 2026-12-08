@@ -1,0 +1,24 @@
+// #4599 (structural step 7.2) — a cost paid outside Payment (CR 601.2f-h, 118).
+// Read by CountedBanAnalyzer (MJKB05). Format: <documentation id>;<what to use instead>.
+// Applies to Majik.Core, Majik.Core.Api and Majik.Bot. A banned interface member
+// covers the methods that implement it. Existing uses are counted in each
+// project's BannedApiBaseline.tsv (activated abilities, mana abilities' costs,
+// attack taxes and resolution-time payments, which structural step 7 moves);
+// the one way through is listed in BannedApiFunnels.tsv.
+
+// --- Spending mana -------------------------------------------------------------
+M:Majik.Core.Players.Player.PayMana(Majik.Core.ValueObjects.ManaCost);Pay through Payment.Execute with a TotalCost and a PaymentPlan, which says which units of mana pay (CR 601.2h, 106.6)
+M:Majik.Core.Players.Player.PayManaUnderSpendContext(Majik.Core.ValueObjects.ManaCost,Majik.Core.Mana.ManaSpendContext);Pay through Payment.Execute with a TotalCost and a PaymentPlan (CR 601.2h, 106.6)
+M:Majik.Core.Players.Player.SpendFor(Majik.Core.ValueObjects.ManaCost,Majik.Core.Mana.ManaSpendContext);Pay through Payment.Execute with a TotalCost and a PaymentPlan (CR 601.2h)
+M:Majik.Core.Players.Player.SpendUnits(System.Collections.Generic.IReadOnlyList{Majik.Core.Mana.ManaUnit},Majik.Core.Cards.ICard);Pay through Payment.Execute with a TotalCost and a PaymentPlan (CR 601.2h)
+M:Majik.Core.ValueObjects.ManaPool.Remove(System.Collections.Generic.IEnumerable{Majik.Core.Mana.ManaUnit});Pay through Payment.Execute; only Player takes units out of its pool
+
+// --- Paying a cost object ------------------------------------------------------
+M:Majik.Core.Costs.IAdditionalCost.Pay(Majik.Core.Players.Player);Make it a component of a TotalCost; Payment.Execute pays it after the whole plan is validated (CR 601.2h, 732.1)
+M:Majik.Core.Costs.IAlternativeCost.PayAtCast(Majik.Core.Cards.ICard,Majik.Core.Players.Player);Make it the alternative of a TotalCost; Payment.Execute pays it (CR 118.9, 601.2h)
+M:Majik.Core.Costs.ICost.Pay(Majik.Core.Players.Player);Make it a component of a TotalCost; Payment.Execute pays it after the whole plan is validated (CR 601.2h)
+M:Majik.Core.Costs.IBusAwareCost.Pay(Majik.Core.Players.Player,Majik.Core.Events.IEventBus);Make it a component of a TotalCost; Payment.Execute pays it (CR 601.2h)
+M:Majik.Core.Costs.ISpendContextCost.Pay(Majik.Core.Players.Player,Majik.Core.Mana.ManaSpendContext);Make it a component of a TotalCost; Payment.Execute pays it (CR 601.2h)
+
+// --- The source search ---------------------------------------------------------
+M:Majik.Core.Costs.ManaPaymentResolver.#ctor(Majik.Core.Effects.ContinuousEffectsService,Majik.Core.Events.IEventBus);Ask Payment.Propose, Payment.IsPayable or Payment.Offers with a PaymentContext (CR 601.2g)

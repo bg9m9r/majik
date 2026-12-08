@@ -12,6 +12,7 @@ using Majik.Core.Zones;
 using Xunit;
 using Creature = Majik.Core.Cards.Creature;
 using Majik.TestSupport;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData.SpellTemplates.Templates.Library;
 
@@ -110,7 +111,7 @@ public class ReturnAllFromGraveyardEtbTriggerTests
         var chosen = new ChosenSpellParams(
             ModeIndex: null, X: null,
             Targets: Array.Empty<object[]>(),
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
 
         var handBefore = _alice.Zones.Hand.Count;
         foreach (var e in def.EffectFactory(chosen)) e.Execute();
@@ -168,7 +169,7 @@ public class ReturnAllFromGraveyardEtbTriggerTests
         var chosen = new ChosenSpellParams(
             ModeIndex: null, X: null,
             Targets: Array.Empty<object[]>(),
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
 
         var resolve = () =>
         {

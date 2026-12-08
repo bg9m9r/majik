@@ -120,7 +120,7 @@ public static class TempleOfTheDragonQueenFactory
     }
 
     private static bool ControllerControlsDragon(Player controller, ICard self) =>
-        controller.Zones.Battlefield.GetCards()
+        BattlefieldGroupGatherer.ControlledBy(controller)
             .Any(c => !ReferenceEquals(c, self) && c.HasSubtype(CardSubtype.Dragon));
 
     /// <summary>Single-pip <see cref="ManaCost"/> for a chosen color.</summary>

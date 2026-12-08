@@ -790,6 +790,10 @@
             "format": "uuid",
             "type": "string"
           },
+          "isCommander": {
+            "default": false,
+            "type": "boolean"
+          },
           "isFaceDown": {
             "default": false,
             "type": "boolean"
@@ -1099,6 +1103,63 @@
         },
         "required": [
           "activePlayerId"
+        ],
+        "type": "object"
+      },
+      "CommanderDamageDto": {
+        "properties": {
+          "commanderId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "damage": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "commanderId",
+          "damage"
+        ],
+        "type": "object"
+      },
+      "CommanderDto": {
+        "properties": {
+          "cardId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "castsFromCommandZone": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "colorIdentity": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "commandZoneCastTax": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "cardId",
+          "name",
+          "colorIdentity",
+          "castsFromCommandZone",
+          "commandZoneCastTax"
         ],
         "type": "object"
       },
@@ -2290,6 +2351,16 @@
               "array"
             ]
           },
+          "plan": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PaymentPlanDto"
+              }
+            ]
+          },
           "playerId": {
             "format": "uuid",
             "type": "string"
@@ -2613,9 +2684,24 @@
             "format": "uuid",
             "type": "string"
           },
+          "format": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
           "gameId": {
             "format": "uuid",
             "type": "string"
+          },
+          "lethalCommanderDamage": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ]
           },
           "phase": {
             "type": [
@@ -2650,6 +2736,16 @@
               "$ref": "#/components/schemas/StackObjectDto"
             },
             "type": "array"
+          },
+          "standing": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/StandingDto"
+              }
+            ]
           },
           "turnNumber": {
             "format": "int32",
@@ -2874,6 +2970,63 @@
         ],
         "type": "object"
       },
+      "ManaAbilityOptionDto": {
+        "properties": {
+          "ability": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "permanentId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "produces": {
+            "type": "string"
+          },
+          "spendsPermanent": {
+            "type": "boolean"
+          },
+          "unitKeys": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "permanentId",
+          "ability",
+          "produces",
+          "unitKeys",
+          "spendsPermanent"
+        ],
+        "type": "object"
+      },
+      "ManaAbilityUseDto": {
+        "properties": {
+          "ability": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "permanentId": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "permanentId",
+          "ability"
+        ],
+        "type": "object"
+      },
       "ManaPaymentProblemDto": {
         "properties": {
           "kind": {
@@ -2899,6 +3052,15 @@
       },
       "ManaPaymentViewDto": {
         "properties": {
+          "abilities": {
+            "items": {
+              "$ref": "#/components/schemas/ManaAbilityOptionDto"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
+          },
           "autoPayAvailable": {
             "type": "boolean"
           },
@@ -2948,6 +3110,16 @@
               "array"
             ]
           },
+          "proposal": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PaymentPlanDto"
+              }
+            ]
+          },
           "remainingCost": {
             "type": "string"
           },
@@ -2967,6 +3139,15 @@
           },
           "totalCost": {
             "type": "string"
+          },
+          "units": {
+            "items": {
+              "$ref": "#/components/schemas/ManaUnitDto"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
           }
         },
         "required": [
@@ -3080,6 +3261,52 @@
           "produces",
           "spendsPermanent",
           "costNote"
+        ],
+        "type": "object"
+      },
+      "ManaUnitDto": {
+        "properties": {
+          "floating": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "key": {
+            "type": "string"
+          },
+          "mana": {
+            "type": "string"
+          },
+          "restriction": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "rider": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "sourceId": {
+            "format": "uuid",
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "key",
+          "mana",
+          "sourceId",
+          "floating",
+          "restriction",
+          "rider"
         ],
         "type": "object"
       },
@@ -3216,6 +3443,43 @@
         ],
         "type": "object"
       },
+      "PaymentPlanDto": {
+        "properties": {
+          "activations": {
+            "items": {
+              "$ref": "#/components/schemas/ManaAbilityUseDto"
+            },
+            "type": "array"
+          },
+          "assignments": {
+            "items": {
+              "$ref": "#/components/schemas/UnitAssignmentDto"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
+          },
+          "phyrexianLifePips": {
+            "items": {
+              "format": "int32",
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ]
+            },
+            "type": [
+              "null",
+              "array"
+            ]
+          }
+        },
+        "required": [
+          "activations"
+        ],
+        "type": "object"
+      },
       "PermanentSacrificedPayload": {
         "properties": {
           "cardId": {
@@ -3332,6 +3596,34 @@
           "battlefield": {
             "$ref": "#/components/schemas/ZoneDto"
           },
+          "command": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ZoneDto"
+              }
+            ]
+          },
+          "commanderDamage": {
+            "items": {
+              "$ref": "#/components/schemas/CommanderDamageDto"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
+          },
+          "commanders": {
+            "items": {
+              "$ref": "#/components/schemas/CommanderDto"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
+          },
           "exile": {
             "$ref": "#/components/schemas/ZoneDto"
           },
@@ -3385,6 +3677,19 @@
           "playerId": {
             "format": "uuid",
             "type": "string"
+          },
+          "reason": {
+            "default": "Lost",
+            "type": "string"
+          },
+          "turn": {
+            "default": 0,
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
           }
         },
         "required": [
@@ -4079,6 +4384,66 @@
         ],
         "type": "object"
       },
+      "StandingDto": {
+        "properties": {
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/StandingRowDto"
+            },
+            "type": "array"
+          },
+          "winnerId": {
+            "format": "uuid",
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "rows",
+          "winnerId"
+        ],
+        "type": "object"
+      },
+      "StandingRowDto": {
+        "properties": {
+          "left": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "leftOnTurn": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ]
+          },
+          "place": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "playerId": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "playerId",
+          "place",
+          "left",
+          "leftOnTurn"
+        ],
+        "type": "object"
+      },
       "StepStartedPayload": {
         "properties": {
           "playerId": {
@@ -4391,6 +4756,21 @@
           "abilityId",
           "kind",
           "reason"
+        ],
+        "type": "object"
+      },
+      "UnitAssignmentDto": {
+        "properties": {
+          "pays": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "unit",
+          "pays"
         ],
         "type": "object"
       },

@@ -41,8 +41,18 @@ public sealed class EntersAttackingTests
             _alice, agent, ContextResolve.Game(_alice, _alice, _bob, _carol), chosenTargets: null);
 
     /// <summary>Alice attacks Bob in a three-player game.</summary>
-    private void AliceAttacks() =>
-        CombatMembershipRegistryProvider.Current.BeginCombat(_alice, _bob, new[] { _alice, _bob, _carol });
+    private void AliceAttacks()
+    {
+        var declared = new Creature("Declared", "{1}", 1, 1) { Owner = _alice, Controller = _alice };
+        _game.Place(_alice, declared);
+        LiveAttack.Declare(_alice, _bob, declared);
+    }
+
+    private CombatState? Combat => _game.Game.Combat;
+
+    /// <summary>The creatures put onto the battlefield attacking (CR 508.4).</summary>
+    private IEnumerable<Permanent> PutAttacking() =>
+        Combat?.AttackingCreatures().Where(a => Combat.AttackOf(a) is { Declared: false }) ?? [];
 
     private Planeswalker Walker(Player owner)
     {
@@ -62,7 +72,7 @@ public sealed class EntersAttackingTests
 
         agent.Offered.Should().HaveCount(2, "each token's defender is chosen separately (CR 508.4)");
         agent.Offered[0].Should().BeEquivalentTo(new object[] { _bob, _carol, walker });
-        agent.Offered[0][0].Should().BeSameAs(_bob, "the player the combat is against is the default");
+        agent.Offered[0][0].Should().BeSameAs(_bob, "the first defending player in turn order is the default");
         tokens.Should().OnlyContain(t => t.IsTapped);
         tokens.Select(LiveAttack.DefenderOf).Should().OnlyContain(d => ReferenceEquals(d, walker));
     }
@@ -89,7 +99,8 @@ public sealed class EntersAttackingTests
 
         tokens.Single().Zone.Should().Be(ZoneType.Battlefield);
         tokens.Single().IsTapped.Should().BeTrue("it still enters tapped (CR 110.5b)");
-        CombatMembershipRegistryProvider.Current.Attacking().Should().BeEmpty();
+        Combat.Should().BeNull("no creature is attacking");
+        tokens.Single().IsAttacking().Should().BeFalse();
     }
 
     [Fact]
@@ -100,7 +111,8 @@ public sealed class EntersAttackingTests
         var tokens = await EntersAttacking.CreateTokensAsync(Resolving(), _bob, Soldier);
 
         LiveAttack.DefenderOf(tokens.Single()).Should().BeNull("CR 506.3b");
-        CombatMembershipRegistryProvider.Current.Attacking().Should().BeEmpty();
+        tokens.Single().IsAttacking().Should().BeFalse();
+        PutAttacking().Should().BeEmpty();
     }
 
     [Fact]
@@ -130,11 +142,33 @@ public sealed class EntersAttackingTests
         AliceAttacks();
 
         EntersAttacking.Block(blocker, attacker);
-        CombatMembershipRegistryProvider.Current.PutBlocking().Should().BeEmpty("it is not attacking (CR 506.3c)");
+        Combat!.Blocks.Should().BeEmpty("it is not attacking (CR 506.3d)");
 
-        CombatMembershipRegistryProvider.Current.RecordAttacker(attacker);
+        LiveAttack.Declare(_alice, _bob, attacker);
         EntersAttacking.Block(blocker, attacker);
-        CombatMembershipRegistryProvider.Current.PutBlocking().Should().ContainSingle();
-        CombatMembershipRegistryProvider.Current.IsBlocking(blocker).Should().BeTrue();
+        Combat.Blocks.Should().ContainSingle().Which.Declared.Should().BeFalse("CR 509.4");
+        blocker.IsBlocking().Should().BeTrue();
+        attacker.IsBlocked().Should().BeTrue("CR 509.1h");
+    }
+
+    [Fact]
+    public void Block_NeedsAnAttackerThatAttacksTheBlockersController()
+    {
+        // CR 506.3d — the creature it would block attacks another player: it
+        // enters, and is never a blocking creature.
+        var attacker = new Creature("Ogre", "{3}", 3, 3) { Owner = _alice, Controller = _alice };
+        var carols = new Creature("Cat", "{1}", 1, 1) { Owner = _carol, Controller = _carol };
+        var bobs = new Creature("Dog", "{1}", 1, 1) { Owner = _bob, Controller = _bob };
+        _game.Place(_alice, attacker);
+        _game.Place(_carol, carols);
+        _game.Place(_bob, bobs);
+        LiveAttack.Declare(_alice, _bob, attacker);
+
+        EntersAttacking.Block(carols, attacker);
+        carols.IsBlocking().Should().BeFalse("the Ogre is attacking Bob, not Carol");
+        attacker.IsBlocked().Should().BeFalse();
+
+        EntersAttacking.Block(bobs, attacker);
+        bobs.IsBlocking().Should().BeTrue();
     }
 }

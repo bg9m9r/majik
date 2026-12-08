@@ -63,7 +63,7 @@ public class ManaProductionFunnelTests
         bus.Subscribe<ManaAbilityActivatedEvent>(manaEvents.Add);
 
         var inner = new ScriptedAgent();
-        inner.QueueMana(new ManaPayment(new ICard[] { mountain }));
+        inner.QueueManaFrom(new ICard[] { mountain });
         var aliceAgent = new MainPhaseCastAgent(inner, goblin, _alice);
         _game.SetAgent(_alice, aliceAgent);
         var bobAgent = new DeterministicBotAgent();
@@ -88,7 +88,7 @@ public class ManaProductionFunnelTests
         bus.Subscribe<ManaAbilityActivatedEvent>(events.Add);
 
         new ManaPaymentResolver(eventBus: bus)
-            .Pay(_alice, ManaCost.Parse("{R}{R}"), new ManaPayment(new ICard[] { first, second }))
+            .Pay(_alice, ManaCost.Parse("{R}{R}"), new ICard[] { first, second })
             .Should().BeTrue();
 
         events.Select(e => e.Source).Should().Equal(first, second);
@@ -111,11 +111,11 @@ public class ManaProductionFunnelTests
 
         var bolt = new Instant("Lightning Bolt", "{R}") { Owner = _alice, Controller = _alice };
         new ManaPaymentResolver()
-            .Pay(_alice, ManaCost.Parse("{R}"), ManaPayment.Empty, spentOn: bolt, spendAsAnyColor: false, out _, out _)
+            .Pay(_alice, ManaCost.Parse("{R}"), Array.Empty<ICard>(), spentOn: bolt, spendAsAnyColor: false, out _, out _)
             .Should().BeFalse("Ziggurat mana can only be spent on a creature spell");
         var goblin = new Creature("Goblin", "{R}", 1, 1) { Owner = _alice, Controller = _alice };
         new ManaPaymentResolver()
-            .Pay(_alice, ManaCost.Parse("{R}"), ManaPayment.Empty, spentOn: goblin, spendAsAnyColor: false, out _, out _)
+            .Pay(_alice, ManaCost.Parse("{R}"), Array.Empty<ICard>(), spentOn: goblin, spendAsAnyColor: false, out _, out _)
             .Should().BeTrue();
     }
 }

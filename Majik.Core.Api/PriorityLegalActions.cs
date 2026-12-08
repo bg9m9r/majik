@@ -768,7 +768,7 @@ public static class PriorityLegalActions
         // (issue 3611): the card stays offered, and the miss is reported.
         var check = ManaPaymentResolver.CheckPayFromAbilities(pool, sources.Select(s => s.Abilities).ToList(), cost,
             self.SpendablePool(Majik.Core.Mana.ManaSpendContext.None));
-        if (check != PaymentCheck.Unknown) return check == PaymentCheck.Pays;
+        if (check != PaymentSearchAnswer.Unknown) return check == PaymentSearchAnswer.Pays;
         GameFacade.ReportContainedFaultOnce(card, "PriorityLegalActions:payment-budget",
             new PaymentSearchBudgetExceededException(
                 $"the payment search for {card.Name} ({cost}) exceeded its budget of {ManaPaymentResolver.EffectiveSearchBudget} states"),

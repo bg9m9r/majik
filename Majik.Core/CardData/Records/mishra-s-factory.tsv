@@ -1,6 +1,6 @@
 card	line	proved by	text
 Mishra's Factory	hash	69f88ba829ba2b7a	
 Mishra's Factory	0	-	(no mana cost) Land
-Mishra's Factory	1	-	{T}: Add {C}.
+Mishra's Factory	1	family:tap-for-mana(C)	{T}: Add {C}.
 Mishra's Factory	2	-	{1}: This land becomes a 2/2 Assembly-Worker artifact creature until end of turn. It's still a land.
 Mishra's Factory	3	-	{T}: Target Assembly-Worker creature gets +1/+1 until end of turn.

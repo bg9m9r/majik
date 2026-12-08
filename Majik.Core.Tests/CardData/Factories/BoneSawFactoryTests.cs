@@ -41,15 +41,15 @@ public class BoneSawFactoryTests
         c.Controller.Should().BeSameAs(_alice);
     }
     [Fact]
-    public void BoneSaw_EquipAbility_HasGenericTwoCost()
+    public void BoneSaw_EquipAbility_HasGenericOneCost()
     {
         var c = (Artifact)_game.Game.CreateCard(_alice, "Bone Saw");
 
         var ability = c.Abilities.OfType<ActivatedAbility>().Single();
         var mana = ability.Costs.OfType<ManaCostCost>().Single();
 
-        mana.Cost.Generic.Should().Be(2,
-            "Equip {2} is the printed activation cost");
+        mana.Cost.Generic.Should().Be(1,
+            "Equip {1} is the printed activation cost");
     }
 
     [Fact]

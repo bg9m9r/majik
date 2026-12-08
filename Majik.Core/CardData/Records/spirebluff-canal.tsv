@@ -1,5 +1,5 @@
 card	line	proved by	text
 Spirebluff Canal	hash	d1f7540c08a63603	
-Spirebluff Canal	0	-	(no mana cost) Land
-Spirebluff Canal	1	-	This land enters tapped unless you control two or fewer other lands.
-Spirebluff Canal	2	-	{T}: Add {U} or {R}.
+Spirebluff Canal	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land
+Spirebluff Canal	1	family:enters-tapped-unless-fewer-other-lands(2)	This land enters tapped unless you control two or fewer other lands.
+Spirebluff Canal	2	family:tap-for-mana(U or R)	{T}: Add {U} or {R}.

@@ -1,0 +1,12 @@
+<Project>
+
+  <!-- #4599 — paying a cost outside Payment (CountedBans.Payment.txt, read by
+       CountedBanAnalyzer). Imported by BannedApi.props (engine) and Majik.Bot;
+       the guard's baseline and analyzer come with BannedApi.GameConstruction.props.
+       See Majik.Core.Analyzers/README.md. -->
+
+  <ItemGroup>
+    <AdditionalFiles Include="$(MSBuildThisFileDirectory)CountedBans.Payment.txt" />
+  </ItemGroup>
+
+</Project>

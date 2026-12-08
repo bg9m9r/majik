@@ -6,6 +6,7 @@ using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
+using Majik.Core.Services;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -138,7 +139,7 @@ public static class ZofConsumptionFactory
                 $"{CardName}: each opponent loses {LifeLoss} life + you gain {LifeGain} life",
                 () =>
                 {
-                    foreach (var opp in opponents)
+                    foreach (var opp in ApnapOrdering.PlayersThisTurn(opponents))
                     {
                         // CR 109.5 — "each opponent" excludes the controller.
                         if (ReferenceEquals(opp, controller)) continue;

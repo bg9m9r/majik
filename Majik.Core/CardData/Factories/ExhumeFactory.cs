@@ -6,6 +6,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
 using Majik.Core.Services;
 using Majik.Core.Zones;
+using Majik.Core.Decisions;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -37,12 +38,9 @@ namespace Majik.Core.CardData.Factories;
 ///   (CR 603.6a).
 ///
 /// ## Deferred (v1 gaps)
-/// - <b>Simultaneous "each player"</b>: CR 101.4 — players act in APNAP
-///   order for simultaneous decisions. v1 iterates the resolver-supplied
-///   player list in order; the resolver's caller is expected to seed APNAP
-///   ordering. The visible end-state is identical because the picks are
-///   independent (each player's choice is bounded by their own graveyard
-///   contents and isn't affected by the other player's pick).
+/// - none for the order of choices: each player chooses in APNAP order (CR
+///   101.4, <see cref="EachPlayer.ChooseAsync"/>) and the chosen cards enter
+///   together.
 /// - <b>"Returns" is non-targeting</b>: no <see cref="Majik.Core.Targeting.TargetRequest"/>
 ///   wiring — picks are made at resolution. Matches Animate Dead's
 ///   graveyard-card-as-target gap (the engine's target plumbing is
@@ -105,7 +103,7 @@ public static class ExhumeFactory
                 $"{CardName}: each player returns a creature card from their graveyard to the battlefield",
                 async ctx =>
                 {
-                    await ResolveAsync(caster, ResolvingGame.Zones(ctx, zoneService), ctx.Game?.AllPlayers).ConfigureAwait(false);
+                    await ResolveAsync(ctx, caster, ResolvingGame.Zones(ctx, zoneService)).ConfigureAwait(false);
                 }),
         };
     }
@@ -116,35 +114,39 @@ public static class ExhumeFactory
     /// battlefield. CR 110.2 — controller follows destination zone.
     /// </summary>
     private static async ValueTask ResolveAsync(
+        ResolutionContext rc,
         Player caster,
-        ZoneService? zoneService,
-        IReadOnlyList<Player>? allPlayers)
+        ZoneService? zoneService)
     {
-        var players = allPlayers
-            ?? (IReadOnlyList<Player>)new[] { caster };
+        // With no live game only the caster returns a card (shape-only paths).
+        var players = EachPlayer.Of(rc, new[] { caster });
 
-        foreach (var p in players)
+        // CR 101.4 — each player chooses a creature card of their own
+        // graveyard in APNAP order, each knowing what the players before
+        // chose; then the chosen cards are put onto the battlefield together.
+        // CR 701.19 — a choice, not a target. A player with no creature card
+        // there chooses nothing.
+        var chosen = await EachPlayer.ChooseAsync<ICard?>(
+            rc,
+            players,
+            (p, _) =>
+            {
+                var candidates = p.Zones.Graveyard.GetCards().OfType<Creature>().Cast<ICard>().ToList();
+                if (candidates.Count == 0) return null;
+                return new ChooseOne<ICard>(
+                    p,
+                    new DecisionContext(
+                        DecisionReason.FromPile,
+                        $"{CardName}: choose a creature card from your graveyard to return to the battlefield")
+                    {
+                        View = rc.Game?.AsSeenBy(p),
+                    },
+                    candidates);
+            }).ConfigureAwait(false);
+
+        foreach (var (p, pick) in chosen)
         {
-            if (p == null) continue;
-
-            var candidates = p.Zones.Graveyard.GetCards()
-                .OfType<Creature>()
-                .Cast<ICard>()
-                .ToList();
-            if (candidates.Count == 0) continue;
-
-            // CR 701.19 — non-targeting "returns" pick. Agent prompts the
-            // player; no agent → deterministic first-creature fallback.
-            var agent = AgentRegistry.Get(p);
-            ICard? pick = agent != null
-                ? await agent.ChooseFromPileAsync(
-                        p,
-                        candidates,
-                        $"{CardName}: choose a creature card from your graveyard to return to the battlefield",
-                        BotIntent.None)
-                    .ConfigureAwait(false)
-                : candidates[0];
-            if (pick == null) continue;
+            if (pick is null || pick.Zone != ZoneType.Graveyard) continue;
 
             // CR 701.20 — graveyard → that player's battlefield. Fx
             // helper routes through ZoneService when supplied so ETB

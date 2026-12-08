@@ -13,6 +13,7 @@ using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Majik.TestSupport;
 using Xunit;
+using Majik.Core.Payments;
 using Creature = Majik.Core.Cards.Creature;
 
 public class SpellCastFlowCostsTests
@@ -36,7 +37,7 @@ public class SpellCastFlowCostsTests
         var spell = _game.Place(_alice, new Instant("Carnage Charm", "B"), ZoneType.Hand);
 
         var agent = new ScriptedAgent();
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
 
@@ -56,7 +57,7 @@ public class SpellCastFlowCostsTests
         var firebolt = _game.Place(_alice, new Instant("Firebolt", "R"), ZoneType.Graveyard);
 
         var agent = new ScriptedAgent();
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
 
@@ -89,7 +90,7 @@ public class SpellCastFlowCostsTests
         var firebolt = _game.Place(_alice, new Instant("Firebolt", "R"), ZoneType.Graveyard);
 
         var agent = new ScriptedAgent();
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
 
@@ -131,7 +132,7 @@ public class SpellCastFlowCostsTests
 
         var agent = new ScriptedAgent();
         agent.QueueTargets(System.Array.Empty<object>()); // no legal target to pick
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
 
@@ -163,7 +164,7 @@ public class SpellCastFlowCostsTests
 
         var agent = new ScriptedAgent();
         agent.QueueTargets(System.Array.Empty<object>()); // no legal target to pick
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
 
@@ -201,7 +202,7 @@ public class SpellCastFlowCostsTests
         var spell = _game.Place(_alice, new Sorcery("Stub Spell", "B"), ZoneType.Hand);
 
         var agent = new ScriptedAgent();
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
 
@@ -227,7 +228,7 @@ public class SpellCastFlowCostsTests
         var spell = _game.Place(_alice, new Sorcery("Stub Spell", "B"), ZoneType.Hand);
 
         var agent = new ScriptedAgent();
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
 
@@ -257,7 +258,7 @@ public class SpellCastFlowCostsTests
 
         var agent = new ScriptedAgent();
         agent.QueueTargets(new object[] { _bob });
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
 
@@ -320,7 +321,7 @@ public class SpellCastFlowCostsTests
 
         var agent = new ScriptedAgent();
         agent.QueueTargets(new object[] { _bob });
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
 
@@ -359,7 +360,7 @@ public class SpellCastFlowCostsTests
         }
 
         var agent = new ScriptedAgent();
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
 
@@ -396,7 +397,7 @@ public class SpellCastFlowCostsTests
         var only = _game.Place(_alice, new Instant("Only", "{1}"), ZoneType.Graveyard);
 
         var agent = new ScriptedAgent();
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
 
         Func<System.Threading.Tasks.Task> act = async () => await _flow.CastAsync(
@@ -428,7 +429,7 @@ public class SpellCastFlowCostsTests
         }
 
         var agent = new ScriptedAgent();
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
 
         Func<System.Threading.Tasks.Task> act = async () => await _flow.CastAsync(
@@ -453,7 +454,7 @@ public class SpellCastFlowCostsTests
         _alice.AddManaToPool(ManaCost.Parse("3")); // buyback {3}
 
         var agent = new ScriptedAgent();
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
 
         var ran = false;
@@ -489,7 +490,7 @@ public class SpellCastFlowCostsTests
         var spell = _game.Place(_alice, new Sorcery("Pitiless Carnage", "3B"), ZoneType.Hand);
 
         var agent = new ScriptedAgent();
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
 
         bool sawBargained = false;

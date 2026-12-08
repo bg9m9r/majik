@@ -8,6 +8,7 @@ using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Majik.TestSupport;
 using Xunit;
+using Majik.Core.Payments;
 using AttackerDeclaration = Majik.Core.Players.Agents.AttackerDeclaration;
 using BlockerDeclaration = Majik.Core.Players.Agents.BlockerDeclaration;
 
@@ -291,26 +292,22 @@ public sealed class DecisionRecordsTests : IDisposable
     }
 
     [Fact]
-    public void Pay_IsJudgedByWhatIsPaidFor_AndBackingOutIsAlwaysAllowed()
+    public void Pay_IsJudgedByThePlanItIsAnsweredWith_AndBackingOutIsAlwaysAllowed()
     {
-        var cost = ManaCost.Parse("{1}{G}");
-        var refused = new ManaPaymentSubject(_bolt, null, AutoPayAvailable: false)
-        {
-            Refusal = payment => payment.Sources.Count == 0
-                ? new ManaPaymentProblem(ManaPaymentProblemKind.TooFewSources, [], "those sources do not pay {1}{G}")
-                : null,
-        };
-        var decision = new Pay(Alice, Because(DecisionReason.Mana), cost, refused);
+        // CR 601.2g-h — Alice's one mana source is her Elves: {1}{G} cannot be
+        // paid, {G} can.
+        var decision = new Pay(Alice, Because(DecisionReason.Mana), TestPayments.Request(Alice, "{1}{G}", _bolt));
 
-        Allows(decision, new ManaPayment([_elves]));
-        Allows(decision, ManaPayment.Cancelled);
-        Refuses(decision, ManaPayment.Empty, "do not pay");
-        decision.Fallback.Should().BeSameAs(ManaPayment.Cancelled, "nothing pays for a person: with no automatic payment, the cast is backed out");
+        Allows(decision, PaymentAnswer.Cancelled);
+        Refuses(decision, decision.Request.AnswerFrom([_elves]), "does not pay");
+        Refuses(decision, PaymentAnswer.Of(PaymentPlan.Empty), "does not pay");
+        decision.Fallback.Should().BeSameAs(PaymentAnswer.Cancelled, "nothing pays for a person: with no proposal, the cast is backed out");
         Allows(decision, decision.Fallback);
 
-        var automatic = new Pay(Alice, Because(DecisionReason.Mana), cost, new ManaPaymentSubject(_bolt, null, AutoPayAvailable: true));
-        automatic.Fallback.Should().BeSameAs(ManaPayment.Empty, "the engine's own payment");
-        new Pay(Alice, Because(DecisionReason.Mana), cost).Fallback.Should().BeSameAs(ManaPayment.Cancelled);
+        var automatic = new Pay(Alice, Because(DecisionReason.Mana), TestPayments.Request(Alice, "{G}", _bolt));
+        Allows(automatic, automatic.Request.AnswerFrom([_elves]));
+        automatic.Fallback.Should().BeSameAs(PaymentAnswer.Proposed, "the engine's own payment");
+        Allows(automatic, automatic.Fallback);
     }
 
     [Fact]

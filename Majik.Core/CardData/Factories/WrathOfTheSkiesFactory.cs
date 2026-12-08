@@ -6,6 +6,7 @@ using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.ValueObjects;
+using Majik.Core.Services;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -152,7 +153,7 @@ public static class WrathOfTheSkiesFactory
                     // twice (or future shared-battlefield game modes).
                     var victims = new HashSet<Card>(ReferenceEqualityComparer.Instance);
 
-                    foreach (var pl in allPlayers)
+                    foreach (var pl in ApnapOrdering.PlayersThisTurn(allPlayers))
                     {
                         // Snapshot — MoveToGraveyard mutates the source
                         // battlefield in place. Cast through OfType<Card>
@@ -220,7 +221,7 @@ public static class WrathOfTheSkiesFactory
                             : caster.EnergyCounters;
                         paid = Math.Clamp(paid, 0, caster.EnergyCounters);
                         if (paid > 0 && !caster.PayEnergy(paid)) paid = 0;
-                        var victims = players
+                        var victims = ApnapOrdering.PlayersThisTurn(players)
                             .SelectMany(pl => pl.Zones.Battlefield.GetCards().OfType<Card>())
                             .Where(c => c.HasType(CardType.Artifact) || c.HasType(CardType.Creature) || c.HasType(CardType.Enchantment))
                             .Where(c => c.ManaCostValue.TotalValue <= paid)

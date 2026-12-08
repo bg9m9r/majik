@@ -5,6 +5,7 @@ using Majik.Core.Api;
 using Majik.Core.CardData;
 using Majik.Core.Cards;
 using Majik.Core.Events;
+using Majik.Core.Payments;
 using Majik.Core.Players.Agents;
 using Majik.Core.Random;
 using Majik.Core.Zones;
@@ -65,46 +66,35 @@ public sealed class BotPaysUnderTheSpendContextTests
         resolved.Should().BeGreaterThan(0, "Cavern's {C} pays the Star's {1} and the Star's {G} pays Lay of the Land");
     }
 
-    /// <summary>Every engine site that asks a seat for mana states the spend
-    /// it pays with on the subject.</summary>
+    /// <summary>Every payment prompt states the spend it pays with: a
+    /// request is made only from a total cost, and a total cost is made only
+    /// by a factory that takes its spend (the cast's is worked out there).</summary>
     [Fact]
-    public void EveryManaPaymentSubjectTheEngineBuilds_StatesItsSpend()
+    public void EveryPaymentRequest_StatesItsSpend()
     {
-        var root = RepoRoot();
-        var missing = new List<string>();
-        foreach (var dir in new[] { "Majik.Core", "Majik.Core.Api" })
-        foreach (var file in Directory.EnumerateFiles(Path.Combine(root, dir), "*.cs", SearchOption.AllDirectories))
-        {
-            if (file.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}")) continue;
-            var text = File.ReadAllText(file);
-            foreach (Match m in Regex.Matches(text, @"new\s+(?:[\w.]+\.)?ManaPaymentSubject\s*\("))
-            {
-                // The object initializer that follows the constructor call.
-                var open = text.IndexOf('{', m.Index);
-                var close = open < 0 ? -1 : text.IndexOf("};", open, StringComparison.Ordinal);
-                var init = open < 0 || close < 0 || text[m.Index..open].Contains(';') ? "" : text[open..close];
-                if (!Regex.IsMatch(init, @"\bSpend\s*="))
-                    missing.Add($"{Path.GetRelativePath(root, file)}:{text[..m.Index].Count(c => c == '\n') + 1}");
-            }
-        }
-        missing.Should().BeEmpty("a seat that answers for itself decides under the spend the payment uses");
+        typeof(PaymentRequest).GetConstructors().Should().OnlyContain(
+            c => c.GetParameters().Any(p => p.ParameterType == typeof(TotalCost)));
+        typeof(TotalCost).GetConstructors(BindingFlags.Public | BindingFlags.Instance).Should().BeEmpty(
+            "a cost is made by ForCast or OfMana, never field by field");
+        typeof(TotalCost).GetProperty(nameof(TotalCost.Spend))!.SetMethod!.IsPublic.Should().BeFalse();
+        typeof(TotalCost).GetMethod(nameof(TotalCost.OfMana))!.GetParameters()
+            .Single(p => p.ParameterType == typeof(Majik.Core.Mana.ManaSpendContext)).HasDefaultValue
+            .Should().BeFalse("a cost that is only mana names the spend it is paid under");
     }
 
-    /// <summary>An agent that passes mana prompts on to another agent passes
-    /// the subject on too: one that forwards only the subject-less overload
-    /// drops the spend.</summary>
+    /// <summary>The payment prompt is one method that takes the request: an
+    /// agent that passes prompts on to another cannot pass the cost on
+    /// without its spend.</summary>
     [Fact]
-    public void EveryAgentAnsweringManaPrompts_AlsoAnswersThemWithTheirSubject()
+    public void ThePaymentPrompt_IsOneMethod_ThatTakesTheRequest()
     {
-        var assemblies = new[] { typeof(IPlayerAgent).Assembly, typeof(GameFacade).Assembly, typeof(BotPlayerAgent).Assembly };
-        var lacking = assemblies.SelectMany(a => a.GetTypes())
-            .Where(t => t.IsClass && !t.IsAbstract && typeof(IPlayerAgent).IsAssignableFrom(t))
-            .Where(t => t.GetMethod(nameof(IPlayerAgent.ChooseManaSourcesAsync), BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly) is not null)
-            .Where(t => t.GetFields(BindingFlags.NonPublic | BindingFlags.Instance).Any(f => typeof(IPlayerAgent).IsAssignableFrom(f.FieldType)))
-            .Where(t => t.GetMethod(nameof(IPlayerAgent.ChooseManaSourcesForAsync), BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly) is null)
-            .Select(t => t.FullName)
+        var prompts = typeof(IPlayerAgent).GetMethods()
+            .Where(m => m.GetParameters().Any(p => p.ParameterType == typeof(PaymentRequest)
+                || p.ParameterType == typeof(Majik.Core.ValueObjects.ManaCost)))
             .ToList();
-        lacking.Should().BeEmpty("a forwarding agent passes the payment's subject (and its spend) on");
+        prompts.Should().ContainSingle().Which.Name.Should().Be(nameof(IPlayerAgent.ChoosePaymentAsync));
+        prompts[0].GetParameters().Select(p => p.ParameterType).Should()
+            .Contain(typeof(PaymentRequest)).And.NotContain(typeof(Majik.Core.ValueObjects.ManaCost));
     }
 
     private static string RepoRoot()

@@ -108,8 +108,7 @@ namespace Majik.Core.CardData.Factories;
 ///   P/T surfaces through Compute, Kaito's runtime instance is a
 ///   <see cref="Planeswalker"/>, not a <see cref="Creature"/>. The entire
 ///   combat subsystem — eligible-attacker gathering
-///   (<c>TurnDriver.RunCombat</c> + <c>CombatManager.GetValidAttackers</c>
-///   both <c>.OfType&lt;Creature&gt;()</c>), the <c>Attacker</c>/<c>Blocker</c>
+///   (<c>TurnDriver.RunCombat</c>, <c>.OfType&lt;Creature&gt;()</c>), the <c>Attacker</c>/<c>Blocker</c>
 ///   declarations, and damage assignment — is keyed on <see cref="Creature"/>
 ///   C# instances, so an animated planeswalker can never be DECLARED as an
 ///   attacker or blocker. Closing this needs creature↔planeswalker re-classing

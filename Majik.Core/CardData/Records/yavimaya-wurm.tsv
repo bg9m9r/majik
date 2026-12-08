@@ -1,4 +1,4 @@
 card	line	proved by	text
 Yavimaya Wurm	hash	2b80f1cbe31ccd5d	
-Yavimaya Wurm	0	-	{4}{G}{G} Creature — Wurm 6/4
-Yavimaya Wurm	1	-	Trample
+Yavimaya Wurm	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{4}{G}{G} Creature — Wurm 6/4
+Yavimaya Wurm	1	family:combat-keyword(trample)	Trample

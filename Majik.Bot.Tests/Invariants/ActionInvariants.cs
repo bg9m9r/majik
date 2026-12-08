@@ -76,6 +76,7 @@ public static class InvariantCatalog
     {
         new CardZoneInvariant(),
         new CommanderInvariant(),
+        new DepartedPlayerInvariant(),
         new CommanderLeftBehindInvariant(),
         new PendingStateBasedActionInvariant(),
         new PendingTriggerInvariant(),

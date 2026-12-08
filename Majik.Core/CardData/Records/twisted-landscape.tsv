@@ -1,6 +1,6 @@
 card	line	proved by	text
 Twisted Landscape	hash	abc5f87472e309f1	
 Twisted Landscape	0	-	(no mana cost) Land
-Twisted Landscape	1	-	{T}: Add {C}.
+Twisted Landscape	1	family:tap-for-mana(C)	{T}: Add {C}.
 Twisted Landscape	2	-	{T}, Sacrifice this land: Search your library for a basic Swamp, Mountain, or Forest card, put it onto the battlefield tapped, then shuffle.
-Twisted Landscape	3	-	Cycling {B}{R}{G}
+Twisted Landscape	3	family:cycling({B}{R}{G})	Cycling {B}{R}{G}

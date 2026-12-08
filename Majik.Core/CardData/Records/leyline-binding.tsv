@@ -1,6 +1,6 @@
 card	line	proved by	text
 Leyline Binding	hash	0de9e7036a692061	
 Leyline Binding	0	-	{5}{W} Enchantment
-Leyline Binding	1	-	Flash
+Leyline Binding	1	family:flash(this)	Flash
 Leyline Binding	2	-	Domain — This spell costs {1} less to cast for each basic land type among lands you control.
 Leyline Binding	3	-	When this enchantment enters, exile target nonland permanent an opponent controls until this enchantment leaves the battlefield.

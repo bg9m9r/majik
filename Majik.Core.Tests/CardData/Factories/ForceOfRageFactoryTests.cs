@@ -14,6 +14,7 @@ using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -81,7 +82,7 @@ public class ForceOfRageFactoryTests
     public void Resolve_SpawnsThreeRedElementalTokens_TrampleAndHaste()
     {
         var def = ForceOfRageFactory.BuildSpellDefinition(_alice, _zones, triggers: null);
-        var picks = new ChosenSpellParams(null, null, Array.Empty<IReadOnlyList<object>>(), ManaPayment.Empty);
+        var picks = new ChosenSpellParams(null, null, Array.Empty<IReadOnlyList<object>>(), PaymentPlan.Empty);
         var effects = def.EffectFactory(picks);
         foreach (var e in effects) e.Execute();
 
@@ -109,7 +110,7 @@ public class ForceOfRageFactoryTests
         var triggers = new TriggerManager(_stack, _bus);
 
         var def = ForceOfRageFactory.BuildSpellDefinition(_alice, _zones, triggers);
-        var picks = new ChosenSpellParams(null, null, Array.Empty<IReadOnlyList<object>>(), ManaPayment.Empty);
+        var picks = new ChosenSpellParams(null, null, Array.Empty<IReadOnlyList<object>>(), PaymentPlan.Empty);
         var effects = def.EffectFactory(picks);
         foreach (var e in effects) e.Execute();
 
@@ -154,7 +155,7 @@ public class ForceOfRageFactoryTests
 
         var pitchCost = new PitchAlternativeCost(ManaColor.Red, redFuel, lifeCost: 0);
         var agent = new ScriptedAgent();
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
         // Force of Rage is an Instant, so it's castable on the opponent's
         // turn at instant speed (CR 117.1); the free pitch alt-cost (CR 118.9)
         // is itself only available when it's NOT your turn (the Force-cycle

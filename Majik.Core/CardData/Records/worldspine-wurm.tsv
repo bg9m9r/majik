@@ -1,6 +1,6 @@
 card	line	proved by	text
 Worldspine Wurm	hash	2f4f458ad6b69c99	
 Worldspine Wurm	0	-	{8}{G}{G}{G} Creature — Wurm 15/15
-Worldspine Wurm	1	-	Trample
+Worldspine Wurm	1	family:combat-keyword(trample)	Trample
 Worldspine Wurm	2	-	When this creature dies, create three 5/5 green Wurm creature tokens with trample.
 Worldspine Wurm	3	-	When Worldspine Wurm is put into a graveyard from anywhere, shuffle it into its owner's library.
