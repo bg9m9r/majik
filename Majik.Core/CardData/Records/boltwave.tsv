@@ -1,0 +1,4 @@
+card	line	proved by	text
+Boltwave	hash	a548aa7c38c96a3c	
+Boltwave	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{R} Sorcery
+Boltwave	1	BurnRemainingLinesInAGameTests.Boltwave_DealsThreeToEachOpponent_AndToNothingElse	Boltwave deals 3 damage to each opponent.

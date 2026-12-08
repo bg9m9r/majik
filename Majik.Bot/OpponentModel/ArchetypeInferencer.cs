@@ -18,7 +18,7 @@ public sealed class ArchetypeInferencer
 
     public ArchetypeInferencer()
     {
-        _archetypes = BotDeckCatalog.Archetypes.ToList();
+        _archetypes = BotDeckCatalog.AllArchetypes.ToList();
         var lists = new Dictionary<string, HashSet<string>>();
         var freq = new Dictionary<string, int>(); // card -> #archetypes containing it
         foreach (var a in _archetypes)

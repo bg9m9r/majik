@@ -1,0 +1,4 @@
+card	line	proved by	text
+Phyrexian Altar	hash	1359dc062839eaac	
+Phyrexian Altar	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3} Artifact
+Phyrexian Altar	1	PoolWideningCardsInAGameTests.PhyrexianAltar_SacrificesACreatureForMana	Sacrifice a creature: Add one mana of any color.

@@ -1,0 +1,5 @@
+card	line	proved by	text
+Sea Gate Stormcaller	hash	75d9d600554d7446	
+Sea Gate Stormcaller	0	-	{1}{U} Creature — Human Wizard 2/1
+Sea Gate Stormcaller	1	-	Kicker {4}{U}
+Sea Gate Stormcaller	2	-	When this creature enters, copy the next instant or sorcery spell with mana value 2 or less you cast this turn when you cast it. If this creature was kicked, copy that spell twice instead. You may choose new targets for the copies.

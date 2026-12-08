@@ -34,7 +34,7 @@ public class BotDeckValidator : BackgroundService
     protected override Task ExecuteAsync(CancellationToken stoppingToken)
     {
         var missing = new List<(string archetype, string card)>();
-        foreach (var archetype in BotDeckCatalog.Archetypes)
+        foreach (var archetype in BotDeckCatalog.AllArchetypes)
         {
             foreach (var name in BotDeckCatalog.Get(archetype))
             {
@@ -63,7 +63,7 @@ public class BotDeckValidator : BackgroundService
         {
             _logger.LogInformation(
                 "BotDeckValidator: all {Count} archetypes validated.",
-                BotDeckCatalog.Archetypes.Count);
+                BotDeckCatalog.AllArchetypes.Count);
         }
 
         return Task.CompletedTask;

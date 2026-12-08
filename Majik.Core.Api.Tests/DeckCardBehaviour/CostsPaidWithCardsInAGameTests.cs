@@ -58,6 +58,7 @@ public sealed class CostsPaidWithCardsInAGameTests
     /// graveyard while casting this spell pays for {1}.)" With two Swamps the
     /// player exiles the four cards they name; the fifth stays.</summary>
     [Fact]
+    [Majik.Core.Api.Tests.DeckValidation.Validates("Tasigur, the Golden Fang", 1)]
     public async Task Tasigur_Delve_ExilesTheCardsThePlayerChoseAndManaPaysTheRest()
     {
         var t = LiveTable.Create(
@@ -97,6 +98,7 @@ public sealed class CostsPaidWithCardsInAGameTests
     [Theory]
     [InlineData(2, false)]
     [InlineData(6, true)]
+    [Majik.Core.Api.Tests.DeckValidation.Validates("Tasigur, the Golden Fang", 1)]
     public async Task Tasigur_EmptyGraveyard_NoDelvePromptAndFullManaOnly(int swamps, bool castable)
     {
         var t = LiveTable.Create(
@@ -114,6 +116,7 @@ public sealed class CostsPaidWithCardsInAGameTests
 
     /// <summary>The player may delve nothing and pay the whole cost with mana.</summary>
     [Fact]
+    [Majik.Core.Api.Tests.DeckValidation.Validates("Tasigur, the Golden Fang", 1)]
     public async Task Tasigur_ChoosingNoCards_PaysTheWholeCostWithMana()
     {
         var t = LiveTable.Create(
@@ -163,6 +166,7 @@ public sealed class CostsPaidWithCardsInAGameTests
     /// <summary>Tasigur: "{2}{G/U}{G/U}: Mill two cards, then return a nonland
     /// card of an opponent's choice from your graveyard to your hand."</summary>
     [Fact]
+    [Majik.Core.Api.Tests.DeckValidation.Validates("Tasigur, the Golden Fang", 2)]
     public async Task Tasigur_Ability_MillsTwoThenAnOpponentChoosesTheCardReturned()
     {
         var t = LiveTable.Create(
@@ -197,6 +201,7 @@ public sealed class CostsPaidWithCardsInAGameTests
     /// control enters, put a +1/+1 counter on this creature. It can't be
     /// blocked this turn."</summary>
     [Fact]
+    [Majik.Core.Api.Tests.DeckValidation.Validates("Kappa Cannoneer", 1)]
     public async Task KappaCannoneer_Improvise_TapsTheArtifactsThePlayerChose()
     {
         var t = LiveTable.Create(
@@ -282,6 +287,7 @@ public sealed class CostsPaidWithCardsInAGameTests
     /// <summary>Kappa Cannoneer: "Ward {4}". Bob's Shock at it is countered
     /// when he cannot pay.</summary>
     [Fact]
+    [Majik.Core.Api.Tests.DeckValidation.Validates("Kappa Cannoneer", 2)]
     public async Task KappaCannoneer_Ward4_CountersTheSpellThatIsNotPaidFor()
     {
         var t = LiveTable.Create(
@@ -311,6 +317,8 @@ public sealed class CostsPaidWithCardsInAGameTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
+    [Majik.Core.Api.Tests.DeckValidation.Validates("Metallic Rebuke", 1)]
+    [Majik.Core.Api.Tests.DeckValidation.Validates("Metallic Rebuke", 2)]
     public async Task MetallicRebuke_Improvise_CountersUnlessTheControllerPays3(bool bobCanPay)
     {
         var t = LiveTable.Create(
@@ -349,6 +357,8 @@ public sealed class CostsPaidWithCardsInAGameTests
     /// artifact card with mana value X or less, put it onto the battlefield,
     /// then shuffle." X is announced first, then the artifacts pay for it.</summary>
     [Fact]
+    [Majik.Core.Api.Tests.DeckValidation.Validates("Whir of Invention", 1)]
+    [Majik.Core.Api.Tests.DeckValidation.Validates("Whir of Invention", 2)]
     public async Task WhirOfInvention_Improvise_PaysForXAndFindsAnArtifactOfThatValueOrLess()
     {
         var t = LiveTable.Create(
@@ -382,6 +392,7 @@ public sealed class CostsPaidWithCardsInAGameTests
     /// <summary>Conclave Tribunal ({3}{W}, convoke) with two creatures and two
     /// Plains: the mana prompt asks for two mana, not four.</summary>
     [Fact]
+    [Majik.Core.Api.Tests.DeckValidation.Validates("Conclave Tribunal", 1)]
     public async Task ConclaveTribunal_Convoke_TheManaPromptAsksOnlyForTheRest()
     {
         var t = LiveTable.Create(
@@ -429,6 +440,7 @@ public sealed class CostsPaidWithCardsInAGameTests
     /// back to the graveyard when it resolves (CR 702.138 has no exile rider).</summary>
     [Fact]
     [Majik.Core.Api.Tests.DeckValidation.ProvesKeywordMechanism("cast option", "Cling to Dust", "Escape")]
+    [Majik.Core.Api.Tests.DeckValidation.Validates("Cling to Dust", 2)]
     public async Task ClingToDust_Escape_IsCastFromTheGraveyardExilingTheFiveCardsChosen()
     {
         var t = LiveTable.Create(
@@ -470,6 +482,7 @@ public sealed class CostsPaidWithCardsInAGameTests
     [Theory]
     [InlineData("Memnite", 3, 0)]
     [InlineData("Shock", 0, 1)]
+    [Majik.Core.Api.Tests.DeckValidation.Validates("Cling to Dust", 1)]
     public async Task ClingToDust_FromHand_GainsLifeForACreatureCardElseDraws(string targetName, int lifeGained, int drawn)
     {
         var t = LiveTable.Create(
@@ -538,6 +551,8 @@ public sealed class CostsPaidWithCardsInAGameTests
     [Theory]
     [InlineData(true, 1)]
     [InlineData(false, 0)]
+    [Majik.Core.Api.Tests.DeckValidation.Validates("Phoenix of Ash", 3)]
+    [Majik.Core.Api.Tests.DeckValidation.Validates("Phoenix of Ash", 4)]
     public async Task PhoenixOfAsh_EscapesWithACounter_OnlyWhenItEscaped(bool escaped, int counters)
     {
         var others = new[] { "Opt", "Grizzly Bears", "Shock" };

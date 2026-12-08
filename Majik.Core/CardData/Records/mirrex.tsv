@@ -1,0 +1,6 @@
+card	line	proved by	text
+Mirrex	hash	1fe90ddddb203b98	
+Mirrex	0	-	(no mana cost) Land — Sphere
+Mirrex	1	-	{T}: Add {C}.
+Mirrex	2	-	{T}: Add one mana of any color. Activate only if this land entered this turn.
+Mirrex	3	-	{3}, {T}: Create a 1/1 colorless Phyrexian Mite artifact creature token with toxic 1 and "This token can't block."

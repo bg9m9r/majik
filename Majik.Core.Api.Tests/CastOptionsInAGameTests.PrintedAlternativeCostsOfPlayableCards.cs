@@ -64,6 +64,8 @@ public partial class CastOptionsInAGameTests
     // ---- The Flares -------------------------------------------------------
 
     [Fact]
+    [Majik.Core.Api.Tests.DeckValidation.Validates("Flare of Denial", 1)]
+    [Majik.Core.Api.Tests.DeckValidation.Validates("Flare of Denial", 2)]
     public async Task FlareOfDenial_IsCastBySacrificingANontokenBlueCreature()
     {
         // "You may sacrifice a nontoken blue creature rather than pay this
@@ -86,6 +88,7 @@ public partial class CastOptionsInAGameTests
     }
 
     [Fact]
+    [Majik.Core.Api.Tests.DeckValidation.Validates("Flare of Denial", 1)]
     public async Task FlareOfDenial_IsNotOffered_WhenTheOnlyCreatureIsNotBlue()
     {
         var t = Build(With("Flare of Denial", "Grizzly Bears"), NoLands, Hand("Lightning Bolt"), new[] { CardSubtype.Mountain });
@@ -99,6 +102,7 @@ public partial class CastOptionsInAGameTests
     }
 
     [Fact]
+    [Majik.Core.Api.Tests.DeckValidation.Validates("Flare of Cultivation", 1)]
     public async Task FlareOfCultivation_IsCastBySacrificingANontokenGreenCreature()
     {
         // "You may sacrifice a nontoken green creature rather than pay this spell's mana cost."
@@ -117,6 +121,8 @@ public partial class CastOptionsInAGameTests
     }
 
     [Fact]
+    [Majik.Core.Api.Tests.DeckValidation.Validates("Flare of Duplication", 1)]
+    [Majik.Core.Api.Tests.DeckValidation.Validates("Flare of Duplication", 2)]
     public async Task FlareOfDuplication_IsCastBySacrificingANontokenRedCreature()
     {
         // "You may sacrifice a nontoken red creature rather than pay this
@@ -269,6 +275,8 @@ public partial class CastOptionsInAGameTests
     // ---- Snapback ----------------------------------------------------------
 
     [Fact]
+    [Majik.Core.Api.Tests.DeckValidation.Validates("Snapback", 1)]
+    [Majik.Core.Api.Tests.DeckValidation.Validates("Snapback", 2)]
     public async Task Snapback_IsCastByExilingABlueCard()
     {
         // "You may exile a blue card from your hand rather than pay this
@@ -289,6 +297,7 @@ public partial class CastOptionsInAGameTests
     }
 
     [Fact]
+    [Majik.Core.Api.Tests.DeckValidation.Validates("Snapback", 1)]
     public async Task Snapback_IsNotOffered_WithNoOtherBlueCard()
     {
         var t = Build(Hand("Snapback", "Giant Growth"), NoLands, new[] { ("Grizzly Bears", ZoneType.Battlefield) }, NoLands);
@@ -302,6 +311,7 @@ public partial class CastOptionsInAGameTests
     // ---- Snuff Out: "It can't be regenerated." ---------------------------
 
     [Fact]
+    [Majik.Core.Api.Tests.DeckValidation.Validates("Snuff Out", 2)]
     public async Task SnuffOut_DestroysACreatureWithARegenerationShield()
     {
         // "Destroy target nonblack creature. It can't be regenerated." (CR 701.15)

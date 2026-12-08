@@ -1,0 +1,5 @@
+card	line	proved by	text
+Madcap Skills	hash	a87762cceb76bc2d	
+Madcap Skills	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{R} Enchantment — Aura
+Madcap Skills	1	AuraSpellsInAGameTests.MadcapSkills_PumpsAndGrantsMenace	Enchant creature
+Madcap Skills	2	AuraSpellsInAGameTests.MadcapSkills_Menace_OneCreatureCannotBlockTheEnchantedCreature, AuraSpellsInAGameTests.MadcapSkills_Menace_TwoCreaturesCanBlockTheEnchantedCreature, AuraSpellsInAGameTests.MadcapSkills_PumpsAndGrantsMenace	Enchanted creature gets +3/+0 and has menace.

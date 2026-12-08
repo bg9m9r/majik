@@ -98,12 +98,14 @@ public class DeckValidationServiceTests
     {
         var deck = DeckOf(new List<DeckCardEntry>
         {
-            new() { Name = "Forest", Count = 56 },
-            new() { Name = "Malevolent Rumble", Count = 4 },
+            new() { Name = "Mountain", Count = 56 },
+            // Banned in Modern, legal in Legacy, and proved in a real game
+            // (#4884: a card that is not proved is refused in every format).
+            new() { Name = "Seething Song", Count = 4 },
         });
         var svc = new DeckValidationService(new EmbeddedCardRepository());
 
-        svc.Validate(deck).Errors.Should().Equal("Malevolent Rumble: banned in Modern");
+        svc.Validate(deck).Errors.Should().Equal("Seething Song: banned in Modern");
         svc.Validate(deck, GameFormat.Legacy).IsValid.Should().BeTrue();
     }
 

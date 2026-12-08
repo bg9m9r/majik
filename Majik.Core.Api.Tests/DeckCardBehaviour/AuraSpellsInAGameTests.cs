@@ -14,7 +14,7 @@ namespace Majik.Core.Api.Tests.DeckCardBehaviour;
 /// every Aura was cast with no target, entered unattached and was put into
 /// the graveyard (CR 704.5m). The Auras cast here are the proved ones
 /// (<c>UnimplementedCards.ProvedAuras</c>): each has a test below of every
-/// printed line, named in <c>ProvedAurasGuardTests</c>.
+/// printed line, which its done record names (<c>[Validates]</c>, #4886).
 /// </summary>
 [Trait("Category", "DeckCardBehaviour")]
 public sealed class AuraSpellsInAGameTests
@@ -67,6 +67,8 @@ public sealed class AuraSpellsInAGameTests
     /// also on her battlefield: "+1/+1 for each enchantment you control" is
     /// +2/+2 (Ghostly Prison and the Armor itself), "and has first strike".</summary>
     [Fact]
+    [Majik.Core.Api.Tests.DeckValidation.Validates("Ethereal Armor", 1)]
+    [Majik.Core.Api.Tests.DeckValidation.Validates("Ethereal Armor", 2)]
     public async Task EtherealArmor_PumpsPerEnchantment_AndGrantsFirstStrike()
     {
         var t = await CastAura(
@@ -84,6 +86,8 @@ public sealed class AuraSpellsInAGameTests
     /// <summary>All That Glitters on Alice's Grizzly Bears with Mind Stone:
     /// "+1/+1 for each artifact and/or enchantment you control" is +2/+2.</summary>
     [Fact]
+    [Majik.Core.Api.Tests.DeckValidation.Validates("All That Glitters", 1)]
+    [Majik.Core.Api.Tests.DeckValidation.Validates("All That Glitters", 2)]
     public async Task AllThatGlitters_PumpsPerArtifactAndEnchantment()
     {
         var t = await CastAura(
@@ -99,6 +103,8 @@ public sealed class AuraSpellsInAGameTests
     /// <summary>Dead Weight on Bob's Grizzly Bears: -2/-2, so the Bears die
     /// (CR 704.5f).</summary>
     [Fact]
+    [Majik.Core.Api.Tests.DeckValidation.Validates("Dead Weight", 1)]
+    [Majik.Core.Api.Tests.DeckValidation.Validates("Dead Weight", 2)]
     public async Task DeadWeight_KillsATwoTwo()
     {
         var t = await CastAura(
@@ -112,6 +118,8 @@ public sealed class AuraSpellsInAGameTests
 
     /// <summary>Madcap Skills on Alice's Grizzly Bears: +3/+0 and menace.</summary>
     [Fact]
+    [Majik.Core.Api.Tests.DeckValidation.Validates("Madcap Skills", 1)]
+    [Majik.Core.Api.Tests.DeckValidation.Validates("Madcap Skills", 2)]
     public async Task MadcapSkills_PumpsAndGrantsMenace()
     {
         var t = await CastAura(
@@ -155,6 +163,7 @@ public sealed class AuraSpellsInAGameTests
     /// alone (the block is refused and the prompt asks for two blockers), so
     /// the 5/2 Bears connect.</summary>
     [Fact]
+    [Majik.Core.Api.Tests.DeckValidation.Validates("Madcap Skills", 2)]
     public async Task MadcapSkills_Menace_OneCreatureCannotBlockTheEnchantedCreature()
     {
         var t = LiveTable.Create(
@@ -178,6 +187,7 @@ public sealed class AuraSpellsInAGameTests
     /// <summary>"has menace": two creatures can block the enchanted creature
     /// (CR 702.111b), and the 5/2 Bears die to them.</summary>
     [Fact]
+    [Majik.Core.Api.Tests.DeckValidation.Validates("Madcap Skills", 2)]
     public async Task MadcapSkills_Menace_TwoCreaturesCanBlockTheEnchantedCreature()
     {
         var t = LiveTable.Create(
@@ -202,6 +212,7 @@ public sealed class AuraSpellsInAGameTests
     /// Blocked by Bob's 3/3 Hill Giant they kill it in the first combat
     /// damage step and take no damage; without first strike both would die.</summary>
     [Fact]
+    [Majik.Core.Api.Tests.DeckValidation.Validates("Ethereal Armor", 2)]
     public async Task EtherealArmor_FirstStrike_KillsTheBlockerBeforeItDealsDamage()
     {
         var t = LiveTable.Create(
@@ -226,6 +237,8 @@ public sealed class AuraSpellsInAGameTests
     /// Bears counts Alice's Mind Stone and itself, not Bob's Ghostly Prison
     /// and Mind Stone: 4/4.</summary>
     [Fact]
+    [Majik.Core.Api.Tests.DeckValidation.Validates("All That Glitters", 1)]
+    [Majik.Core.Api.Tests.DeckValidation.Validates("All That Glitters", 2)]
     public async Task AllThatGlitters_OnAnOpponentsCreature_CountsItsControllersPermanents()
     {
         var t = await CastAura(
@@ -247,6 +260,8 @@ public sealed class AuraSpellsInAGameTests
     [Theory]
     [InlineData(true, 1)]
     [InlineData(false, 0)]
+    [Majik.Core.Api.Tests.DeckValidation.Validates("Curiosity", 1)]
+    [Majik.Core.Api.Tests.DeckValidation.Validates("Curiosity", 2)]
     public async Task Curiosity_AsksYouMay_AndDrawsOnYes(bool yes, int draws)
     {
         var t = await CastAura(
@@ -269,6 +284,8 @@ public sealed class AuraSpellsInAGameTests
     /// Bob's Grizzly Bears: when the Bears hit Alice on Bob's turn, nothing
     /// triggers and nobody draws (Bob draws only in his draw step).</summary>
     [Fact]
+    [Majik.Core.Api.Tests.DeckValidation.Validates("Curiosity", 1)]
+    [Majik.Core.Api.Tests.DeckValidation.Validates("Curiosity", 2)]
     public async Task Curiosity_OnAnOpponentsCreature_DoesNotTriggerWhenItDamagesYou()
     {
         var t = LiveTable.Create(

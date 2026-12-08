@@ -24,10 +24,12 @@ namespace Majik.Core.CardData;
 /// in hand or graveyard that is never offered (unearth, embalm; same decision, #4863);</item>
 /// <item>a printed flashback cost the engine cannot pay (CR 702.34a; same decision);</item>
 /// <item>a printed alternative cost the engine does not read whole (CR 118.9, #4877; same decision);</item>
-/// <item>an Aura that is not on <see cref="UnimplementedCards.ProvedAuras"/>: an Aura spell
+/// <item>an Aura that is not among the <see cref="UnimplementedCards.ProvedAuras"/>: an Aura spell
 /// targets and attaches (#4191), and each Aura's own text is proved one by one (#4895);</item>
 /// <item><see cref="NewCards"/>: a card new to the pool with no card definition (#4633);</item>
-/// <item>a vanilla shell with no factory: rules text and no engine object at all.</item>
+/// <item>a vanilla shell with no factory: rules text and no engine object at all;</item>
+/// <item><see cref="CardRecords"/>: a card with a definition whose printed lines are not each
+/// proved in a real game (owner decision, 2026-12-07, #4884).</item>
 /// </list>
 /// An instant or sorcery with no spell definition is refused by the game's
 /// own resolver (<c>SpellSupport</c>), which this predicate does not repeat.
@@ -47,14 +49,38 @@ public static class CardImplementation
     /// <summary>
     /// Why <paramref name="card"/> may not be cast or played; null when it may.
     /// The one place a refusal is decided: <see cref="IsPlayable(ICard, out string?)"/>
-    /// reads its <see cref="CardRefusal.Reason"/>.
+    /// reads its <see cref="CardRefusal.Reason"/>. The last rule asked is the
+    /// card's done record (#4884): a card with a definition is refused until
+    /// every printed line is proved in a real game.
     /// </summary>
-    public static CardRefusal? RefusalOf(ICard card)
+    public static CardRefusal? RefusalOf(ICard card) =>
+        RefusalBeforeProof(card) ?? NotProvedInItsGame(card)?.Refusal;
+
+    /// <summary>
+    /// Every rule but the last (#4884): whether the engine runs the built
+    /// card's printed text, proved in a real game or not.
+    /// </summary>
+    public static bool IsImplementedInFull(ICard card, out string? reason)
+    {
+        var refusal = RefusalBeforeProof(card);
+        reason = refusal?.Reason;
+        return refusal is null;
+    }
+
+    /// <summary>
+    /// <see cref="RefusalOf(ICard)"/> without its last rule (#4884). A caller
+    /// with rules of its own to add (<c>CardPlayability</c>) asks this, then
+    /// its rules, then <see cref="NotProvedInItsGame"/>, so that a card
+    /// another rule refuses gives that rule's reason.
+    /// </summary>
+    public static CardRefusal? RefusalBeforeProof(ICard card)
     {
         ArgumentNullException.ThrowIfNull(card);
-        if (RefusalOf(card.Name) is { } byName) return byName;
+        if (RefusalOf(card.Name, row: null) is { } byName) return byName;
         // #4895 — an Aura is playable once every printed line is proved in a
-        // real game (owner decision, 2026-12-07); the others are refused.
+        // real game (owner decision, 2026-12-07); the others are refused, in
+        // every game and with or without a definition. The proof is the
+        // Aura's done record (#4886).
         if (card.HasType(Majik.Core.Cards.Types.CardType.Enchantment) && card.HasSubtype(Majik.Core.Cards.Types.CardSubtype.Aura)
             && !UnimplementedCards.ProvedAuras.Contains(card.Name))
         {
@@ -88,6 +114,26 @@ public static class CardImplementation
     }
 
     /// <summary>
+    /// #4884 — <see cref="NotProved"/> for a card of a game: null as well in
+    /// a game built to develop and prove cards
+    /// (<see cref="Majik.Core.Game.GameOptions.UnprovedCardsArePlayable"/>).
+    /// </summary>
+    public static UnprovedCard? NotProvedInItsGame(ICard card)
+    {
+        ArgumentNullException.ThrowIfNull(card);
+        return card.Owner?.Game?.Options.UnprovedCardsArePlayable == true ? null : NotProved(card.Name);
+    }
+
+    /// <summary>
+    /// #4884 — why a card with a definition is refused as not proved in a
+    /// real game: the lines its record leaves open, as data
+    /// (<see cref="UnprovedCard.Lines"/>). Null when it is proved, or when it
+    /// has no definition. The last rule asked: a card another rule refuses
+    /// gives that rule's reason.
+    /// </summary>
+    public static UnprovedCard? NotProved(string? name) => CardRecords.UnprovedOf(name);
+
+    /// <summary>
     /// CR 712.3 — a modal double-faced card is cast as the face chosen as the
     /// cast begins: the front face is the built card; the back face is judged
     /// by its name. Any other card is judged whole.
@@ -95,9 +141,12 @@ public static class CardImplementation
     public static bool IsFacePlayable(ICard card, bool backFace, out string? reason)
     {
         ArgumentNullException.ThrowIfNull(card);
-        return backFace && card is Card { MdfcState: { } mdfc }
-            ? IsPlayable(mdfc.BackFaceName, out reason)
-            : IsPlayable(card, out reason);
+        if (!backFace || card is not Card { MdfcState: { } mdfc }) return IsPlayable(card, out reason);
+        // The back face is no card of its own: the record is the card's (#4884).
+        if (!IsPlayable(mdfc.BackFaceName, row: null, out reason)) return false;
+        if (NotProvedInItsGame(card) is not { } notProved) return true;
+        reason = notProved.Reason;
+        return false;
     }
 
     /// <summary>
@@ -115,14 +164,30 @@ public static class CardImplementation
     /// <summary>
     /// The name-only part of <see cref="IsPlayable(ICard, out string?)"/>:
     /// the rules keyed by card name. Used where no built card exists (the
-    /// card pool's implemented flag).
+    /// card pool's implemented flag). With no game to ask, a card that is not
+    /// proved in a real game is refused (#4884).
     /// </summary>
-    public static bool IsPlayable(string? name, out string? reason) => IsPlayable(name, row: null, out reason);
+    public static bool IsPlayable(string? name, out string? reason)
+    {
+        var refusal = RefusalOf(name);
+        reason = refusal?.Reason;
+        return refusal is null;
+    }
+
+    /// <summary>
+    /// Every rule but the last (#4884): whether the engine runs the card's
+    /// printed text as far as its lists know, proved in a real game or not.
+    /// For a marker on a test of a card another rule refuses
+    /// (<c>RefusedCard</c>): such a test runs in a game that plays unproved cards.
+    /// </summary>
+    public static bool IsImplementedInFull(string? name, out string? reason) => IsPlayable(name, row: null, out reason);
 
     /// <summary>
     /// The same rules for a row of the card pool as it loads: what the rules
     /// read from the card data is read from <paramref name="row"/>, since the
-    /// pool cannot be asked yet.
+    /// pool cannot be asked yet. The pool's implemented flag says the engine
+    /// has the card's rules; whether they are proved (#4884) is not asked
+    /// here, so the sweeps over implemented cards still cover unproved ones.
     /// </summary>
     internal static bool IsPlayable(CardEntity row, out string? reason) => IsPlayable(row.Name, row, out reason);
 
@@ -133,8 +198,9 @@ public static class CardImplementation
         return refusal is null;
     }
 
-    /// <summary>The name-only part of <see cref="RefusalOf(ICard)"/>.</summary>
-    public static CardRefusal? RefusalOf(string? name) => RefusalOf(name, row: null);
+    /// <summary>The name-only part of <see cref="RefusalOf(ICard)"/>. With no
+    /// game to ask, a card that is not proved in a real game is refused (#4884).</summary>
+    public static CardRefusal? RefusalOf(string? name) => RefusalOf(name, row: null) ?? NotProved(name)?.Refusal;
 
     private static CardRefusal? RefusalOf(string? name, CardEntity? row)
     {

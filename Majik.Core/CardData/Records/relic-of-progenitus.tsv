@@ -1,0 +1,5 @@
+card	line	proved by	text
+Relic of Progenitus	hash	a5f7dd8dc6a6d022	
+Relic of Progenitus	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1} Artifact
+Relic of Progenitus	1	EldraziTronArtifactsInAGameTests.Relic_Tap_TargetPlayerExilesACardFromTheirGraveyard	{T}: Target player exiles a card from their graveyard.
+Relic of Progenitus	2	EldraziTronArtifactsInAGameTests.Relic_OneAndExile_ExilesAllGraveyards_AndDrawsACard_OnlyWhenOneCanBePaid	{1}, Exile this artifact: Exile all graveyards. Draw a card.

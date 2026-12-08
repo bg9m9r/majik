@@ -1,0 +1,4 @@
+card	line	proved by	text
+Liquimetal Coating	hash	8110476230372e03	
+Liquimetal Coating	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2} Artifact
+Liquimetal Coating	1	EldraziTronSideboardArtifactsInAGameTests.LiquimetalCoating_ALand_BecomesAnArtifactLand_AndStillTapsForMana, EldraziTronSideboardArtifactsInAGameTests.LiquimetalCoating_TargetPermanentBecomesAnArtifactInAdditionToItsTypes_UntilEndOfTurn	{T}: Target permanent becomes an artifact in addition to its other types until end of turn.
