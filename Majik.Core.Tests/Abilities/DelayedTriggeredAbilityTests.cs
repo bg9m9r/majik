@@ -24,7 +24,7 @@ public class DelayedTriggeredAbilityTests
         var fires = 0;
         var ability = new DelayedTriggeredAbility(
             card, _alice,
-            Triggers.OnCardDrawnByPlayer(_alice),
+            Triggers.OnCardDrawnByPlayer(_alice), About.NoObject,
             effects: new IEffect[] { new Effect("count", () => fires++) });
         _manager.RegisterDelayed(ability);
 
@@ -48,7 +48,7 @@ public class DelayedTriggeredAbilityTests
         var card = _game.Place(_alice, new Instant("Source", "1"), ZoneType.Graveyard);
         var ability = new DelayedTriggeredAbility(
             card, _alice,
-            Triggers.OnCardDrawnByPlayer(_alice));
+            Triggers.OnCardDrawnByPlayer(_alice), About.NoObject);
 
         ability.ActiveZones.Should().Contain(ZoneType.Graveyard,
             because: "delayed triggers fire regardless of source zone (Rule 603.7d)");

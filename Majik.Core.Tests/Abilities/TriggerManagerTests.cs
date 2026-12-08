@@ -236,7 +236,7 @@ public class TriggerManagerTests
         var src = _game.Place(_alice, new Creature("Delayed", "1G", 2, 2));
         var fired = 0;
         var delayed = new DelayedTriggeredAbility(src, _alice,
-            new EventTriggerCondition<CardMovedEvent>((_, _) => { fired++; return true; }));
+            new EventTriggerCondition<CardMovedEvent>((_, _) => { fired++; return true; }), About.NoObject);
         _manager.RegisterDelayed(delayed);
 
         _manager.EvaluateTriggers(new CardMovedEvent(src, ZoneType.Hand, ZoneType.Battlefield));

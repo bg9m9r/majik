@@ -158,6 +158,7 @@ public static class BeckFactory
                     var delayed = new RepeatingDelayedTriggeredAbility(
                         source: caster,
                         controller: caster,
+                        about: About.NoObject,
                         condition: Triggers.OnAnyCreatureEntersBattlefield(),
                         effects: new IEffect[] { drawEffect });
 

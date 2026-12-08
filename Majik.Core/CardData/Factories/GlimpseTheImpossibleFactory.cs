@@ -143,6 +143,8 @@ public static class GlimpseTheImpossibleFactory
                     }
 
                     if (stamped.Count == 0 || triggersInPlay == null) return;
+                    // CR 603.7c / 400.7 — "those cards" are the objects exiled here.
+                    var exiledObjects = About.Objects(stamped);
 
                     // ----------------------------------------------------------
                     // Phase 2: delayed end-step trigger (CR 603.7).
@@ -173,7 +175,7 @@ public static class GlimpseTheImpossibleFactory
                                 // battlefield) — "if any of those cards remain
                                 // exiled" (CR 603.7 — condition checked at
                                 // trigger resolution).
-                                if (c.Zone != ZoneType.Exile) continue;
+                                if (!exiledObjects.Names(c) || c.Zone != ZoneType.Exile) continue;
                                 if (!caster.Zones.Exile.GetCards().Contains(c)) continue;
 
                                 // CR 701.20 — move from exile to caster's graveyard.
@@ -201,6 +203,7 @@ public static class GlimpseTheImpossibleFactory
                     var delayed = new DelayedTriggeredAbility(
                         source: caster,
                         controller: caster,
+                        about: exiledObjects,
                         condition: new EventTriggerCondition<StepStartedEvent>(
                             (e, _) => e.StepType == StepStateType.End
                                       && e.Timestamp > resolvedAt),
