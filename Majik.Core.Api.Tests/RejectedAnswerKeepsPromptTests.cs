@@ -287,6 +287,22 @@ public class RejectedAnswerKeepsPromptTests
     }
 
     [Fact]
+    public async Task ChooseCardsToBottom_TheSameCardTwice_Rejected_ThenValid()
+    {
+        // CR 103.5 — N different cards: one card named twice would meet the
+        // count and put only one card on the bottom (#4940).
+        var a = Put(new Land("Forest"), _alice, ZoneType.Hand);
+        var b = Put(new Land("Island"), _alice, ZoneType.Hand);
+        var task = _agent.ChooseCardsToBottomAsync(Ctx(), new ICard[] { a, b }, countToBottom: 2);
+
+        var bottomed = await RejectThenAccept(task,
+            Cmd(new ChooseCardsToBottomCommand(new[] { a.InstanceId, a.InstanceId })), "*more than once*",
+            Cmd(new ChooseCardsToBottomCommand(new[] { a.InstanceId, b.InstanceId })));
+
+        bottomed.Should().Equal(a, b);
+    }
+
+    [Fact]
     public async Task Choice_WrongKind_Rejected_ThenValid()
     {
         var bear = Put(new Creature("Bear", "{1}{G}", 2, 2), _alice, ZoneType.Battlefield);

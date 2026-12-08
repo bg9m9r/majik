@@ -784,6 +784,13 @@ public sealed class RemoteAgent : IPlayerAgent
                         throw new InvalidOperationException(
                             $"ChooseCardsToBottomCommand card {id} is not in the player's hand.");
                     }
+                    // CR 103.5 — N different cards: a card named twice would
+                    // meet the count and put fewer cards on the bottom.
+                    if (chosen.Any(c => ReferenceEquals(c, resolved)))
+                    {
+                        throw new InvalidOperationException(
+                            $"ChooseCardsToBottomCommand listed card {id} more than once (CR 103.5).");
+                    }
                     chosen.Add(resolved);
                 }
                 complete = Done<IReadOnlyList<ICard>>(tcs, chosen);
