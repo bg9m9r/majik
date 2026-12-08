@@ -179,23 +179,23 @@ public class MunitionsExpertTests
         var zones = new ZoneService(bus);
 
         // Bob has a Goblin; Alice has only Munitions Expert (after ETB).
-        MakeGoblin(_bob, "Bob's Goblin");
+        var theirs = MakeGoblin(_bob, "Bob's Goblin");
 
         var me = MunitionsExpertFactory.Create(_alice);
         me.SetZone(ZoneType.Library);
         _alice.Zones.Library.AddCard(me);
         triggers.BindCard(me);
 
-        var bobLife = _bob.LifeTotal;
         zones.MoveCardTo(me, ZoneType.Battlefield);
 
+        // #4908 — the card prints "target creature or planeswalker": no player.
         var etb = me.Abilities.OfType<TriggeredAbility>().Single();
-        etb.SetChosenTargets(new[] { new[] { (object)_bob } });
+        etb.SetChosenTargets(new[] { new[] { (object)theirs } });
 
         triggers.PutPendingTriggersOnStack(_alice);
         stack.Pop()!.Resolve();
 
-        (bobLife - _bob.LifeTotal).Should().Be(1,
+        theirs.Damage.Should().Be(1,
             "CR 109.5 — Munitions Expert counts only Alice's Goblins (just himself)");
     }
 

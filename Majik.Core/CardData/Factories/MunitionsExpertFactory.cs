@@ -95,8 +95,9 @@ public static class MunitionsExpertFactory
 
         // ----------------------------------------------------------------
         // ETB damage trigger — CR 603.6a + CR 107.1b (variable X).
-        //   "When Munitions Expert enters, you may have it deal X damage
-        //    to any target, where X is the number of Goblins you control."
+        //   "When this creature enters, you may have it deal damage equal to
+        //    the number of Goblins you control to target creature or
+        //    planeswalker."
         //
         // X-count semantics mirror Krenko: counts Goblins on controller's
         // battlefield INCLUDING Munitions Expert itself (oracle has no
@@ -107,7 +108,7 @@ public static class MunitionsExpertFactory
             (e, _) => ReferenceEquals(e.Card, card) && e.ToZone == ZoneType.Battlefield);
 
         var etbEffect = new Effect(
-            $"{CardName}: deal X damage to any target (X = Goblins you control)",
+            $"{CardName}: deal X damage to target creature or planeswalker (X = Goblins you control)",
             () =>
             {
                 if (etbTrigger == null) return;
@@ -139,7 +140,7 @@ public static class MunitionsExpertFactory
             targetRequests: new[]
             {
                 new TargetRequest(
-                    Description: "any target",
+                    Description: "target creature or planeswalker",
                     MinTargets: 1,
                     MaxTargets: 1,
                     LegalCandidates: Array.Empty<object>()),

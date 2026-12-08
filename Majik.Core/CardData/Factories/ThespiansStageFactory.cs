@@ -159,8 +159,8 @@ public static class ThespiansStageFactory
                     MinTargets: 1,
                     MaxTargets: 1,
                     LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.None,
-                    CandidateGatherer: _ => TargetLands(land.Controller ?? owner)),
+                    // #4908 — "target land" is any land, an opponent's too (CR 115.1).
+                    Intent: BotIntent.None),
             });
 
         land.AddAbility(copyAbility);

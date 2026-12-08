@@ -44,7 +44,7 @@ public static partial class TargetCandidateService
         "enchantments", "land", "lands", "battle", "battles", "instant", "instants", "sorcery", "sorceries",
         "ability", "abilities", "activated", "triggered", "kindred",
         "legendary", "basic", "monocolored", "multicolored", "colorless", "white", "blue", "black", "red", "green",
-        "graveyard", "graveyards", "token",
+        "graveyard", "graveyards", "token", "tokens",
         // State and grouping riders (MeetsStateRiders).
         "tapped", "untapped", "attacking", "blocking", "face-down", "historic", "outlaw", "non-outlaw", "nonoutlaw",
     };
@@ -66,7 +66,15 @@ public static partial class TargetCandidateService
         if (Classify(d) == TargetCategory.None)
             return d.Contains("target") ? $"(no category) {d}" : null;
 
+        // #4908 — a list of permanents is read alternative by alternative.
+        if (Classify(d) == TargetCategory.PermanentTypes)
+        {
+            var unread = PermanentAlternatives(d)!.Select(UnreadRestriction).OfType<string>().ToList();
+            return unread.Count == 0 ? null : string.Join(" / ", unread);
+        }
+
         var left = new List<string>();
+        if (UnreadInAList(d) is { } inAList) left.Add(inAList);
         if (SpellTypeWord.IsMatch(d) && SpellTypes(d) is null && NonSpellType(d) is null) left.Add("(spell type)");
         foreach (var rx in ReadPhrases.Value) d = rx.Replace(d, " ");
         left.AddRange(Word.Matches(d).Select(m => m.Value)
