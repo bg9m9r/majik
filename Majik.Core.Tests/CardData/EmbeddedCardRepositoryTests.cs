@@ -331,10 +331,11 @@ public class EmbeddedCardRepositoryTests
         rows.Should().OnlyContain(r =>
             r.OracleId != null && r.FirstSet != null && r.FirstReleased != null
             && r.LatestSet != null && r.Layout != null
-            // The pool is the cards Legacy and Vintage have, banned ones
-            // included (#4700).
+            // The pool is the cards Legacy, Vintage and Commander have,
+            // banned ones included (#4700, #4882).
             && (r.LegalityIn(GameFormat.Legacy) != CardLegality.NotLegal
-                || r.LegalityIn(GameFormat.Vintage) != CardLegality.NotLegal));
+                || r.LegalityIn(GameFormat.Vintage) != CardLegality.NotLegal
+                || r.LegalityIn(GameFormat.Commander) != CardLegality.NotLegal));
         // Scryfall's list stays out of the property KeywordBinder reads.
         rows.Should().OnlyContain(r => r.Keywords == "[]");
     }

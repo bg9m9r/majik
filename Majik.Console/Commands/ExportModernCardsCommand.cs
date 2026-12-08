@@ -45,6 +45,9 @@ namespace Majik.Console.Commands;
 /// <list type="bullet">
 /// <item>A card none of <see cref="PoolFormats"/> has (<c>not_legal</c> in each).</item>
 /// <item>Tokens / emblems / cards without a printed <c>name</c>.</item>
+/// <item>A sticker sheet (type line <c>Stickers</c>): it is no card and has no
+/// characteristics (CR 123.2), so it is no card of any deck and its name is no
+/// card name a player may choose (CR 201.4), whatever legality the input gives it.</item>
 /// <item>A new row for a reversible printing ("A // A", no characteristics of
 /// its own) of a card that has an ordinary row. Those the previous seed has
 /// stay until #4642.</item>
@@ -69,8 +72,13 @@ public static class ExportModernCardsCommand
     /// <summary>The formats whose cards the pool holds (#4700): a card legal,
     /// restricted or banned in any of them has a row. Legacy and Vintage hold
     /// every card of the other constructed formats, Pauper's among them;
-    /// Modern is named so that its cards never depend on that.</summary>
-    internal static readonly IReadOnlyList<string> PoolFormats = ["modern", "legacy", "vintage"];
+    /// Modern and Commander (#4882) are named so that their cards never depend
+    /// on that.</summary>
+    internal static readonly IReadOnlyList<string> PoolFormats = ["modern", "legacy", "vintage", "commander"];
+
+    /// <summary>The type line the input gives a sticker sheet, which the pool
+    /// leaves out (CR 123.2: "Sticker sheets are not cards").</summary>
+    internal const string StickerSheetTypeLine = "Stickers";
 
     /// <summary>Where <c>--diff</c> writes, without the <c>.md</c> / <c>.tsv</c> extension.</summary>
     public const string DefaultReportPath = "seed-diff";
@@ -649,6 +657,9 @@ public static class ExportModernCardsCommand
     {
         var name = TryGetString(card, "name");
         if (string.IsNullOrWhiteSpace(name)) return null;
+
+        // CR 123.2 — a sticker sheet is not a card (#4882).
+        if (TryGetString(card, "type_line") == StickerSheetTypeLine) return null;
 
         if (!card.TryGetProperty("legalities", out var legalities)
             || legalities.ValueKind != JsonValueKind.Object) return null;
