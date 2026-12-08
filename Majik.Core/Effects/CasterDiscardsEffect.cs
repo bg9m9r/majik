@@ -29,12 +29,25 @@ public sealed class CasterDiscardsEffect(int count, Player caster) : IEffect
         {
             var hand = player.Zones.Hand.GetCards().ToList();
             if (hand.Count == 0) return;
-            ICard? pick = null;
+            // The discard is not optional (CR 701.9a, 609.3): the question
+            // allows no decline, and with nobody to answer the last card goes.
+            var pick = hand[^1];
             if (agent is not null)
-                pick = await agent.ChooseFromHandAsync(player, hand, BotIntent.DiscardCost).ConfigureAwait(false);
-            // The discard is not optional (CR 701.9a, 609.3): a seat that declines
-            // still discards.
-            if (pick is null || pick.Zone != ZoneType.Hand || !hand.Contains(pick)) pick = hand[^1];
+            {
+                pick = (await Majik.Core.Decisions.AgentDecisions.Of(agent).Ask(
+                    new Majik.Core.Decisions.ChooseOne<ICard>(
+                        player,
+                        new Majik.Core.Decisions.DecisionContext(Majik.Core.Decisions.DecisionReason.FromHand)
+                        {
+                            Intent = BotIntent.DiscardCost,
+                            Chooser = player,
+                        },
+                        hand)
+                    {
+                        Suggested = hand[^1],
+                    },
+                    ctx.Ct).ConfigureAwait(false))!;
+            }
             Fx.DiscardCard(player, pick, wasCost: false, bus);
         }
     }

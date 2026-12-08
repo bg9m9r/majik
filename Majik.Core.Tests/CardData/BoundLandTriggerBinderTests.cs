@@ -108,6 +108,41 @@ public class BoundLandTriggerBinderTests
     // -----------------------------------------------------------------------
 
     [Fact]
+    public void WitchsCottage_YouMay_ADeclineMovesNothing()
+    {
+        // CR 603.5 — the printed line is a "you may".
+        var land = MakeLandShell("Witch's Cottage");
+        _game.Place(_alice, land);
+        var bear = new Creature("Grizzly Bears", "1G", 2, 2);
+        _game.Place(_alice, bear, ZoneType.Graveyard);
+        _game.Script(_alice).QueueFromPile((ICard?)null);
+
+        foreach (var e in BindTriggers(land).Single().Effects) e.Execute();
+
+        bear.Zone.Should().Be(ZoneType.Graveyard);
+    }
+
+    [Fact]
+    public void TazeemRaptor_YouMayReturnALand_ADeclineReturnsNothing()
+    {
+        // CR 603.5 — the bounce-land effect is also bound from a "you may" line.
+        var entity = _repo.GetByName("Tazeem Raptor")!;
+        var raptor = new Creature("Tazeem Raptor", "2U", 2, 2);
+        raptor.SetOwner(_alice);
+        raptor.SetController(_alice);
+        _game.Place(_alice, raptor);
+        var land = MakeLandShell("Island");
+        _game.Place(_alice, land);
+        _game.Script(_alice).QueueFromBattlefield((ICard?)null);
+
+        var trig = OracleTriggeredAbilityBinder.Bind(raptor, entity, _alice, _players)
+            .OfType<TriggeredAbility>().Single();
+        foreach (var e in trig.Effects) e.Execute();
+
+        land.Zone.Should().Be(ZoneType.Battlefield);
+    }
+
+    [Fact]
     public void WitchsCottage_BindsEntersUntappedRecurTrigger()
     {
         var land = MakeLandShell("Witch's Cottage");

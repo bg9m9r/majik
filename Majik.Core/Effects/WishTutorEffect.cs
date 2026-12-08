@@ -184,22 +184,10 @@ public sealed class WishTutorEffect
         ICard? pick = candidates[0];
         if (agent != null)
         {
-            pick = await (Optional
-                    ? agent.ChooseOptionalFromPileAsync(caster, candidates, PileLabel, Intent, ct)
-                    : agent.ChooseFromPileAsync(caster, candidates, PileLabel, Intent, ct))
+            pick = await Majik.Core.Decisions.EffectQuestions.FromPileAsync(agent, caster, candidates, PileLabel, Intent, Optional, ct)
                 .ConfigureAwait(false);
         }
         if (pick == null) return null;
-
-        // Defensive — the agent could return a card not in candidates
-        // (illegal pick); reject and fall back to the deterministic
-        // first-candidate so the effect still resolves cleanly. Same
-        // posture Annihilator / Liliana use.
-        if (!ReferenceEquals(pick, candidates[0])
-            && candidates.All(c => !ReferenceEquals(c, pick)))
-        {
-            pick = candidates[0];
-        }
 
         // A card chosen from exile is a zone change like any other (CR 400.7, 406.3): through the zone
         // service, so it is replaced and announced.

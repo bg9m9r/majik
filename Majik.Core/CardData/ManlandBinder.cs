@@ -736,7 +736,7 @@ public static class ManlandBinder
                     Majik.Core.Keywords.ScryAction.ScryDecision decision;
                     if (agent != null)
                     {
-                        decision = await agent.ChooseScryDecisionAsync(ctx.Game, peeked)
+                        decision = await Majik.Core.Decisions.EffectQuestions.ScryAsync(agent, ctrl, ctx.Game, peeked, ctx.Ct)
                             .ConfigureAwait(false);
                     }
                     else

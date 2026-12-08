@@ -233,4 +233,7 @@ public enum DecisionReason
 
     /// <summary>Whether to cast a card an effect lets the player cast (cascade, CR 702.85a).</summary>
     CastOffer,
+
+    /// <summary>CR 614.12 — a yes or no answered as a permanent enters (pay life to enter untapped).</summary>
+    AsEnters,
 }

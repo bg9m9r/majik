@@ -614,7 +614,12 @@ public class TriggerManager
                 // then rejects their PassPriority because it's still awaiting
                 // the order command). Live-play bug: a played surveil land
                 // ("Underground Mortuary") never reached its surveil prompt.
-                var ordered = await agent.OrderTriggersAsync(ctx, mine, ct);
+                var ordered = await Majik.Core.Decisions.AgentDecisions.Of(agent).Ask(
+                    new Majik.Core.Decisions.ChooseOrder<ITriggeredAbility>(
+                        group.Controller,
+                        new Majik.Core.Decisions.DecisionContext(Majik.Core.Decisions.DecisionReason.TriggerOrder) { View = ctx },
+                        mine),
+                    ct);
                 mine = ordered.ToList();
             }
 
@@ -651,7 +656,7 @@ public class TriggerManager
                         continue;
                     }
                     var chosenModes = await ChooseModesForTriggerAsync(
-                        agent, modeReq, reasons, ctx, ct);
+                        agent, group.Controller, modeReq, reasons, ctx, ct);
                     modal.SetChosenModes(chosenModes);
                     if (modeTagged) chosenModeSet = new HashSet<int>(chosenModes);
                 }
@@ -765,44 +770,33 @@ public class TriggerManager
         Enumerable.Range(0, Math.Min(requests.Count, legalCounts.Count))
             .Any(i => requests[i].MinTargets > 0 && legalCounts[i] >= 0 && legalCounts[i] < requests[i].MinTargets);
 
-    /// <summary>
-    /// CR 700.2d / CR 603.3 — prompt the controller's <paramref name="agent"/>
-    /// for the mode(s) of a modal trigger at stack entry. A "choose one"
-    /// request (<see cref="ModeRequest.IsSingleMode"/>) routes through the
-    /// scalar <see cref="IPlayerAgent.ChooseModeAsync"/> so existing agents /
-    /// scripts keep their behaviour; "choose two" / "choose one or more"
-    /// requests route through <see cref="IPlayerAgent.ChooseModesAsync"/>. The
-    /// returned indices are validated/sanitized by those agent methods (or the
-    /// interface default) and recorded on the ability — the exact analogue of
-    /// the spell path's <c>SpellCastFlow.PromptForModesAsync</c>. An agent that
-    /// hard-requires a non-null context (and throws) falls back to the first
-    /// <see cref="ModeRequest.MinModes"/> modes so the trigger still resolves.
-    /// </summary>
     private static bool ModeTagged(TriggeredAbility modal) =>
         modal.TargetRequests.Count > 0 && modal.TargetRequests.All(r => r.ModeIndex.HasValue);
 
+    /// <summary>
+    /// CR 700.2d / CR 603.3c — ask <paramref name="chooser"/> for the mode(s)
+    /// of a modal trigger as it is put on the stack. The channel judges the
+    /// choice (how many, which can be chosen). An agent that throws takes the
+    /// first <see cref="ModeRequest.MinModes"/> modes that can be chosen.
+    /// </summary>
     private static async Task<IReadOnlyList<int>> ChooseModesForTriggerAsync(
-        IPlayerAgent agent, ModeRequest req, IReadOnlyList<string?> unavailable,
+        IPlayerAgent agent, Player chooser, ModeRequest req, IReadOnlyList<string?> unavailable,
         GameContext ctx, CancellationToken ct)
     {
         try
         {
-            if (req.IsSingleMode)
-            {
-                var single = await agent.ChooseModeAmongAsync(
-                    ctx, req.Modes, unavailable, req.ModeIntents, ct).ConfigureAwait(false);
-                if (single >= 0 && single < req.Modes.Count)
+            return await Majik.Core.Decisions.AgentDecisions.Of(agent).Ask(
+                new Majik.Core.Decisions.ChooseOption(
+                    chooser,
+                    new Majik.Core.Decisions.DecisionContext(Majik.Core.Decisions.DecisionReason.Modes) { View = ctx },
+                    req.Modes,
+                    req.MinModes,
+                    req.MaxModes)
                 {
-                    return new[] { single };
-                }
-            }
-            else
-            {
-                var multi = await agent.ChooseModesAmongAsync(
-                    ctx, req.Modes, req.MinModes, req.MaxModes, unavailable, req.ModeIntents, ct)
-                    .ConfigureAwait(false);
-                if (multi.Count > 0) return multi;
-            }
+                    Unavailable = unavailable,
+                    Intents = req.ModeIntents,
+                },
+                ct).ConfigureAwait(false);
         }
         catch
         {

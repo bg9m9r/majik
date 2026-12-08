@@ -129,7 +129,7 @@ public static class ReflexiveTrigger
                 var trade = rc.Game is null
                     ? null
                     : new ReflexiveTrade(controller, givesUp?.Invoke() ?? Array.Empty<Permanent>(), trigger().TargetRequests);
-                if (!await AskAsync(agent, rc, question, intent, trade).ConfigureAwait(false))
+                if (!await AskAsync(agent, controller, rc, question, intent, trade).ConfigureAwait(false))
                     return false;
             }
         }
@@ -141,10 +141,14 @@ public static class ReflexiveTrigger
     /// <summary>The "you may" question as a yes/no choice prompt, which a
     /// person sees and a bot answers by <paramref name="intent"/>. With no
     /// game (a direct-resolution test) the agent's plain yes/no answers.</summary>
-    private static async ValueTask<bool> AskAsync(IPlayerAgent agent, ResolutionContext rc, string question, BotIntent intent, ReflexiveTrade? trade)
+    private static async ValueTask<bool> AskAsync(IPlayerAgent agent, Player controller, ResolutionContext rc, string question, BotIntent intent, ReflexiveTrade? trade)
     {
-        if (rc.Game is null) return await agent.ChooseOptionalAsync(question, intent, sourceCardName: null, rc.Ct).ConfigureAwait(false);
-        var answer = await agent.ChooseAsync(rc.Game, new ChoiceRequest(
+        if (rc.Game is null)
+        {
+            return await Majik.Core.Decisions.EffectQuestions.MayAsync(agent, controller, view: null, question, intent, sourceName: null, rc.Ct)
+                .ConfigureAwait(false);
+        }
+        var answer = await Majik.Core.Decisions.AgentDecisions.Of(agent).Ask(Majik.Core.Decisions.DeclarativeChoice.Of(controller, rc.Game, new ChoiceRequest(
             Kind: ChoiceKind.YesNo,
             Description: question,
             Min: 0,
@@ -152,7 +156,7 @@ public static class ReflexiveTrigger
             Candidates: Array.Empty<object>(),
             Intent: intent,
             Optional: true,
-            Trade: trade), rc.Ct).ConfigureAwait(false);
+            Trade: trade)), rc.Ct).ConfigureAwait(false);
         return answer.Count > 0;
     }
 

@@ -331,15 +331,13 @@ public sealed class ChooseCreatureTypeReplacement : IReplacementEffect<ZoneMoveI
             Min: 1, Max: 1,
             Candidates: ranked.Select(n => (object)new CreatureTypeOption(n)).ToList(),
             Intent: _againstOpponents ? BotIntent.Removal : BotIntent.Buff);
-        var picked = await agent.ChooseAsync(ctx.Game!, req, ctx.Ct).ConfigureAwait(false);
-        if (picked.Count > 0 && picked[0] is CreatureTypeOption o)
-        {
-            _choice.Choose(o.Name);
-            // CR 614.12, 614.1c — what the choice decides about the entry itself
-            // (counters it enters with) is applied to the same move.
-            if (_asItEnters is not null) intent = _asItEnters(intent, o.Name, chooser);
-        }
-        else _zones?.ReportChoiceSkipped(_card, this);
+        var picked = await Majik.Core.Decisions.AgentDecisions.Of(agent).Ask(
+            Majik.Core.Decisions.DeclarativeChoice.Of(chooser, ctx.Game, req), ctx.Ct).ConfigureAwait(false);
+        var type = ((CreatureTypeOption)picked[0]).Name;
+        _choice.Choose(type);
+        // CR 614.12, 614.1c — what the choice decides about the entry itself
+        // (counters it enters with) is applied to the same move.
+        if (_asItEnters is not null) intent = _asItEnters(intent, type, chooser);
         return intent;
     }
 }

@@ -193,10 +193,16 @@ public sealed class TurnDriver
     // damage), so the engine's thread waits for the answer.
     private int ChooseReplacementOrder(Player affected, IReadOnlyList<string> orders) =>
         _agents.TryGetValue(affected, out var agent)
-            ? WaitFor(ct => agent.ChooseReplacementOrderAsync(
-                new GameContext(affected, _players, _activePlayerForStepEvents ?? affected,
-                    _currentTurnNumber, _currentPhase, _stack),
-                orders, ct))
+            ? WaitFor(ct => Majik.Core.Decisions.AgentDecisions.Of(agent).Ask(
+                new Majik.Core.Decisions.ChooseOption(
+                    affected,
+                    new Majik.Core.Decisions.DecisionContext(Majik.Core.Decisions.DecisionReason.ReplacementOrder)
+                    {
+                        View = new GameContext(affected, _players, _activePlayerForStepEvents ?? affected,
+                            _currentTurnNumber, _currentPhase, _stack),
+                    },
+                    orders),
+                ct))[0]
             : 0;
 
     // The one place the engine's thread waits for a player: a replacement

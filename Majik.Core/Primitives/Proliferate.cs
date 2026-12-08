@@ -103,8 +103,9 @@ public static class Proliferate
             {
                 Chooser = controller,
             };
-            var answer = await agent.ChooseAsync(game, request, ctx.Ct).ConfigureAwait(false);
-            // Only offered objects count, each once.
+            var answer = await Majik.Core.Decisions.AgentDecisions.Of(agent).Ask(
+                Majik.Core.Decisions.DeclarativeChoice.Of(controller, game, request), ctx.Ct).ConfigureAwait(false);
+            // The counters are put in the order the objects were offered.
             chosen = candidates.Where(c => answer.Any(a => ReferenceEquals(a, c))).ToList();
         }
         else
