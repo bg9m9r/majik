@@ -91,7 +91,7 @@ public class ScryfallCardFactorySnapshotTests
             $"snapshot file missing for {cardName}; run with " +
             $"{RecordEnvVar}=1 against a local DB to seed it");
 
-        var expected = File.ReadAllText(snapPath);
+        var expected = SnapshotSummary.ReadCommitted(snapPath);
         if (expected != actual)
         {
             _output.WriteLine("--- expected ---");
