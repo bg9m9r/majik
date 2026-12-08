@@ -1,5 +1,7 @@
 using Majik.Core.Cards;
 using Majik.Core.Costs;
+using Majik.Core.Mana;
+using Majik.Core.Players;
 using Majik.Core.ValueObjects;
 
 namespace Majik.Core.Payments;
@@ -110,7 +112,7 @@ public sealed class PaymentRequest
     public ManaPaymentProblem? CheckSources(IReadOnlyList<ICard> sources, IReadOnlyList<ManaColor>? phyrexianLife = null)
     {
         ArgumentNullException.ThrowIfNull(sources);
-        return ActivationMana.RefusalFor(Context.Payer, Cost.Match,
+        return RefusalFor(Context.Payer, Cost.Match,
             new SourceChoice(sources) { PhyrexianLife = phyrexianLife }, Context.Exclude, Cost.Spend, Context.Search,
             EmptyAnswerPays, Cost.What);
     }
@@ -124,6 +126,53 @@ public sealed class PaymentRequest
     /// (<see cref="PlanFrom"/>).</summary>
     public PaymentAnswer AnswerFrom(IReadOnlyList<ICard> sources, IReadOnlyList<ManaColor>? phyrexianLife = null) =>
         PaymentAnswer.Of(PlanFrom(sources, phyrexianLife));
+
+    /// <summary>
+    /// Why <paramref name="answer"/> cannot pay <paramref name="mana"/> for
+    /// <paramref name="what"/> (an ability, or a spell by name), or null when it
+    /// can (CR 601.2g, 106.4). Every payment shares this rule: the named
+    /// sources, each through an ability whose mana the spend may use, must pay
+    /// the cost together with the floating mana.
+    /// </summary>
+    private static ManaPaymentProblem? RefusalFor(Player actor, ManaCost mana, SourceChoice answer, ICard? exclude,
+        ManaSpendContext spend, ManaPaymentResolver resolver, bool autoAvailable, string what)
+    {
+        // #3885 — CR 601.2b: a person announces the Phyrexian pips paid with
+        // life. An answer that names none pays every pip with mana; the engine
+        // never spends life the player did not name.
+        if (mana.PhyrexianPips.Count > 0 && answer.PhyrexianLife is null)
+            answer = answer with { PhyrexianLife = Array.Empty<ManaColor>() };
+        // CR 107.4f / 119.4 — Phyrexian pips the player pays with life must be
+        // pips of this cost, and the player must be able to pay that life.
+        if (answer.PhyrexianLife is { Count: > 0 } life)
+        {
+            if (mana.PhyrexianPips.Count == 0 || !mana.HasPhyrexianPips(life))
+                return new(ManaPaymentProblemKind.LifeNotPayable, Array.Empty<ICard>(),
+                    $"{mana.ToBraceString()} for {what} does not have those Phyrexian pips to pay with life (CR 107.4f).");
+            if (!Rules.LifePayment.CanPay(actor, 2 * life.Count))
+                return new(ManaPaymentProblemKind.LifeNotPayable, Array.Empty<ICard>(),
+                    $"You cannot pay {2 * life.Count} life with {actor.LifeTotal} life (CR 119.4).");
+        }
+        // Pips left to mana that the mana cannot pay: the player names them.
+        var leftToMana = mana.PhyrexianPips.Count > (answer.PhyrexianLife?.Count ?? 0);
+        if (answer.Sources.Count == 0)
+        {
+            if (answer.PhyrexianLife is null)
+                return autoAvailable ? null
+                    : resolver.OptionsFor(actor, mana, spend, exclude, autoAvailable: false).AutoPayUnavailable;
+            var poolPays = (spend is { } sp ? actor.SpendablePool(sp) : actor.ManaPool.Counts).CanPay(mana.PayPhyrexian(answer.PhyrexianLife));
+            if (poolPays || resolver.TryAutoSelectSources(actor, mana, answer, out _, exclude, spend)) return null;
+            return leftToMana ? ManaPaymentResolver.PhyrexianChoiceNeeded(mana, answer.PhyrexianLife)
+                : new(ManaPaymentProblemKind.TooFewSources, Array.Empty<ICard>(),
+                    $"Your untapped sources cannot pay the rest of {mana.ToBraceString()} for {what} after the life; choose sources, or cancel (CR 601.2g).");
+        }
+        // CR 107.4f — with the life pips named, the named sources pay the rest.
+        var problem = resolver.ProblemWith(actor, answer.PhyrexianLife is { } paid ? mana.PayPhyrexian(paid) : mana,
+            answer.Sources, spend, exclude, what);
+        return problem is { Kind: ManaPaymentProblemKind.SourcesDoNotPay } && leftToMana
+            ? ManaPaymentResolver.PhyrexianChoiceNeeded(mana, answer.PhyrexianLife!)
+            : problem;
+    }
 
     private bool EmptyAnswerPays =>
         AutoPayAvailable

@@ -29,8 +29,10 @@ public sealed record PaymentContext(Player Payer, ContinuousEffectsService? Laye
         return new PaymentContext(payer, ContinuousEffectsServiceProvider.Get(payer), payer.Bus);
     }
 
-    /// <summary>The search that chooses sources and abilities.</summary>
-    internal ManaPaymentResolver Search => new(Layers, Bus);
+    /// <summary>The search that chooses sources and abilities, and the
+    /// probes an offer asks of it. This is the one place it is
+    /// constructed.</summary>
+    public ManaPaymentResolver Search => new(Layers, Bus);
 }
 
 /// <summary>
@@ -66,6 +68,10 @@ public sealed record PaymentReceipt(
     IReadOnlyList<Mana.ManaUnit> Spent,
     IReadOnlyList<(Abilities.IManaAbility Ability, ValueObjects.ManaCost Produced)> Produced)
 {
+    /// <summary>CR 732.1 — the payment failed after mana abilities were
+    /// activated for it, and they were reversed.</summary>
+    public bool Reversed { get; init; }
+
     /// <summary>
     /// CR 702.44b — how many mana of each colour were spent (colourless mana
     /// is no colour's). Only positive counts appear.

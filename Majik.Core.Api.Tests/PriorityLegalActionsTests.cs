@@ -293,7 +293,7 @@ public class PriorityLegalActionsTests
         // #3692 — CR 602.2b / 601.2g-h: an activated ability's mana cost is
         // paid from the floating pool and the player's untapped mana sources,
         // as a spell's is; the dispatchers pay it the same way
-        // (ActivationMana.EnsureInPoolAsync).
+        // (Payment.ChooseAsync).
         var shade = ReadyCreature("Shade", summoningSick: false);
         var pump = new ActivatedAbility(shade, _alice, costs: new ICost[] { new ManaCostCost(ManaCost.Parse("{R}")) });
         shade.AddAbility(pump);
