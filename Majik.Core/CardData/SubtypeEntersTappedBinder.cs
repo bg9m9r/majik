@@ -78,7 +78,7 @@ public static class SubtypeEntersTappedBinder
         Majik.Core.Players.Player controller,
         ICard self,
         CardSubtype subtype) =>
-        controller.Zones.Battlefield.GetCards()
+        BattlefieldGroupGatherer.ControlledBy(controller)
             .Any(c => !ReferenceEquals(c, self) && CurrentTypes.HasSubtype(c, subtype));
 
     private static CardSubtype? ParseSubtype(string raw) =>

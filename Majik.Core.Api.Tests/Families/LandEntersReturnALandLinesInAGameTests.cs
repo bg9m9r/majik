@@ -19,10 +19,11 @@ namespace Majik.Core.Api.Tests.Families;
 /// them or itself; a land an opponent controls and a permanent that is no
 /// land are not offered; the ability is not optional; and the land goes to
 /// its owner's hand by the zone service's move, so it is announced and
-/// replacement effects apply (CR 614, 603.10a). That a permanent returns to
-/// its owner's hand and not its controller's (CR 108.3) is the bounce
-/// funnel's, held by <see cref="LandLineMechanismGuardTests"/>; a land its
-/// controller does not own is not offered yet (#5020). The citation is
+/// replacement effects apply (CR 614, 603.10a). A land its controller
+/// controls and does not own is offered and returns to its owner's hand; one
+/// they own and an opponent controls is not offered; and the bounce land
+/// under the control of a player who does not own it asks that player (CR
+/// 108.3, 109.5). The citation is
 /// <c>family:land-enters-return-a-land(you control)</c>.
 /// </summary>
 [Trait("Category", "DeckCardBehaviour")]
@@ -89,6 +90,50 @@ public sealed class LandEntersReturnALandLinesInAGameTests
             game.Bob.Zones.Hand.GetCards().Should().Equal([island]);
             (forest.Zone, land.Zone).Should().Be((ZoneType.Battlefield, ZoneType.Battlefield));
             game.Alice.Zones.Hand.GetCards().Should().BeEmpty();
+        }
+
+        // #5020 — "a land you control" is control, not ownership (CR 109.5), and the
+        // land returns to its owner's hand (CR 108.3).
+        using (var game = new TestGame())
+        {
+            var borrowed = ControlledNotOwned.Put(game, owner: game.Bob, controller: game.Alice, "Forest");
+            var lent = ControlledNotOwned.Put(game, owner: game.Alice, controller: game.Bob, "Island");
+            IReadOnlyList<ICard>? offered = null;
+            game.Script(game.Alice).QueueFromBattlefield(candidates =>
+            {
+                offered = candidates.ToList();
+                return borrowed;
+            });
+
+            var land = await game.EnterAsync(game.Alice, name);
+            await game.ResolveAsync();
+
+            offered.Should().BeEquivalentTo(new ICard[] { borrowed, land }, "the lands its controller controls, whoever owns them");
+            game.Bob.Zones.Hand.GetCards().Should().Equal([borrowed], "it returns to its owner's hand");
+            game.Alice.Zones.Hand.GetCards().Should().BeEmpty();
+            (land.Zone, lent.Zone).Should().Be((ZoneType.Battlefield, ZoneType.Battlefield));
+        }
+
+        // The bounce land itself under the control of a player who does not own it.
+        using (var game = new TestGame())
+        {
+            var forest = game.Place(game.Alice, "Forest");
+            var island = game.Place(game.Bob, "Island");
+            IReadOnlyList<ICard>? offered = null;
+            game.Script(game.Bob).QueueFromBattlefield(candidates =>
+            {
+                offered = candidates.ToList();
+                return candidates.Single(c => c.Name == name);
+            });
+            game.Script(game.Alice).QueueFromBattlefield(_ => throw new InvalidOperationException($"{name}'s controller chooses, not its owner"));
+
+            var land = ControlledNotOwned.Put(game, owner: game.Alice, controller: game.Bob, name);
+            await game.ResolveAsync();
+
+            offered.Should().BeEquivalentTo(new ICard[] { island, land }, "the lands its controller controls");
+            game.Alice.Zones.Hand.GetCards().Should().Equal([land], "it returns to its owner's hand");
+            game.Bob.Zones.Hand.GetCards().Should().BeEmpty();
+            (forest.Zone, island.Zone).Should().Be((ZoneType.Battlefield, ZoneType.Battlefield));
         }
 
         // CR 603.6a — it is this land's entering that triggers it, not another land's.

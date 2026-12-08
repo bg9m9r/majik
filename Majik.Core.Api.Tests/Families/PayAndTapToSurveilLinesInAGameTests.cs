@@ -25,7 +25,9 @@ namespace Majik.Core.Api.Tests.Families;
 /// Without the mana, with mana of other colours, or tapped, it cannot be
 /// activated. What surveil does beyond the card (replacement effects, a
 /// short library, the other seats) is the surveil family's mechanism proof
-/// (<see cref="KeywordActionMechanismTests"/>). The citation is
+/// (<see cref="KeywordActionMechanismTests"/>). Activation by a controller who
+/// does not own the land is not covered: every activated and mana ability of
+/// the engine still keeps the owner (#5026). The citation is
 /// <c>family:pay-and-tap-to-surveil(2RW;1)</c>.
 /// </summary>
 [Trait("Category", "DeckCardBehaviour")]

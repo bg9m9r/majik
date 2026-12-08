@@ -363,12 +363,15 @@ public static class OracleTriggeredAbilityBinder
                 continue;
             }
 
-            var effects = BuildEffects(etbEffectText, ctrl, source, allPlayers).ToList();
-            if (effects.Count == 0) continue;
+            var built = BuildEffects(etbEffectText, ctrl, source, allPlayers).ToList();
+            if (built.Count == 0) continue;
+            // #5020 — "you" is whoever controls the ability as it resolves
+            // (CR 603.3a), not the player the card was built for: a card may
+            // enter under the control of a player who does not own it.
             yield return new TriggeredAbility(
                 source, ctrl,
                 Triggers.OnEnterBattlefieldSelf(source),
-                effects: effects,
+                effects: new IEffect[] { ForTheController(etbEffectText, source, allPlayers, Described(built)) },
                 targetRequests: PlayerTargets(etbEffectText, source, ctrl));
         }
 
@@ -799,15 +802,16 @@ public static class OracleTriggeredAbilityBinder
         // existing PutCreatureFromGraveyardOnTop branch in BuildEffects.
         foreach (Match m in EntersUntappedRecurCreature.Matches(text))
         {
-            var effects = BuildEffects(m.Groups["effect"].Value, ctrl, source).ToList();
-            if (effects.Count == 0) continue;
+            var effectText = m.Groups["effect"].Value;
+            var built = BuildEffects(effectText, ctrl, source).ToList();
+            if (built.Count == 0) continue;
             yield return new TriggeredAbility(
                 source, ctrl,
                 new EventTriggerCondition<Majik.Core.Events.CardMovedEvent>((e, _) =>
                     ReferenceEquals(e.Card, source)
                     && e.ToZone == ZoneType.Battlefield
                     && source is Permanent p && !p.IsTapped),
-                effects: effects,
+                effects: new IEffect[] { ForTheController(effectText, source, description: Described(built)) },
                 activeZones: new[] { ZoneType.Battlefield });
             break; // one trigger per card
         }
@@ -905,25 +909,33 @@ public static class OracleTriggeredAbilityBinder
     }
 
     /// <summary>
-    /// #4225 — the effects of a "your &lt;step&gt;" line, built at resolution
-    /// for the ability's controller (CR 603.3a: the player who controlled the
-    /// source when it triggered), so a stolen permanent's trigger acts for the
-    /// player who controls it, not the player it was built for.
+    /// #4225, #5020 — the effects of a "your &lt;step&gt;" or "when this
+    /// enters" line, built at resolution for the ability's controller (CR
+    /// 603.3a: the player who controlled the source when it triggered), so the
+    /// trigger of a permanent controlled by a player who does not own it acts
+    /// for that player, not the one it was built for.
     /// </summary>
-    private static IEffect ForTheController(string effectText, ICard? source) =>
-        new ControllersEffects(effectText, source);
+    private static IEffect ForTheController(
+        string effectText, ICard? source, IReadOnlyList<Player>? allPlayers = null, string? description = null) =>
+        new ControllersEffects(effectText, source, allPlayers, description ?? effectText);
+
+    /// <summary>The text a player is shown for a line's effects (the
+    /// order-triggers prompt).</summary>
+    private static string Described(IReadOnlyList<IEffect> effects) =>
+        string.Join(" ", effects.Select(e => e.Description));
 
     /// <summary>The effects of a line, built as the ability resolves for the
     /// player who controls it. It keeps the line's text and its source card,
     /// and no player.</summary>
-    private sealed class ControllersEffects(string effectText, ICard? source) : IEffect
+    private sealed class ControllersEffects(
+        string effectText, ICard? source, IReadOnlyList<Player>? allPlayers, string description) : IEffect
     {
-        public string Description => effectText;
+        public string Description => description;
 
         public async ValueTask ExecuteAsync(ResolutionContext ctx)
         {
             var you = source is null ? ctx.Controller : ctx.You(source);
-            foreach (var effect in BuildEffects(effectText, you, source))
+            foreach (var effect in BuildEffects(effectText, you, source, allPlayers))
                 await effect.ExecuteAsync(ctx).ConfigureAwait(false);
         }
     }
@@ -1142,19 +1154,15 @@ public static class OracleTriggeredAbilityBinder
 
         // "Return a land you control to its owner's hand" — CR 701.20. ETB rider
         // on the Ravnica Karoo / "bounce land" cycle (Azorius Chancery, Boros
-        // Garrison, …). The controller chooses one land they control to bounce;
-        // it returns to its owner's hand. These are LANDS — the only prod
-        // binding path is this binder, never a named factory. The agent picks
-        // via ChooseFromBattlefieldAsync (deterministic first-land fallback when
-        // no agent is registered). Routed through Fx.BounceToHand (raw-zone
-        // fallback; the trigger resolves outside a ZoneService context here, so
-        // LTB events for the bounced land are deferred — same posture as the
-        // other binder-bound land moves).
+        // Garrison, …). The controller chooses one land they control, whoever
+        // owns it (#5020, CR 109.5), as the ability resolves; it returns to its
+        // owner's hand through Fx.BounceToHand, the zone service's move. These
+        // are LANDS: this binder is their only production binding path.
         if (ReturnALandYouControlToHand.IsMatch(effectText))
         {
             yield return new Effect("return a land you control to its owner's hand", async ctx =>
             {
-                var lands = controller.Zones.Battlefield.GetCards()
+                var lands = Majik.Core.Effects.BattlefieldGroupGatherer.ControlledBy(controller)
                     .Where(c => CurrentTypes.HasType(c, CardType.Land))
                     .ToList();
                 if (lands.Count == 0) return;

@@ -1,4 +1,5 @@
 using Majik.Core.Cards;
+using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 
@@ -90,5 +91,22 @@ public static class BattlefieldGroupGatherer
     {
         ArgumentNullException.ThrowIfNull(playersProvider);
         return () => AllBattlefieldPermanents(playersProvider());
+    }
+
+    /// <summary>
+    /// CR 109.5, 110.2 — the permanents <paramref name="player"/> controls now,
+    /// whoever owns them: read from every player's battlefield list, because a
+    /// permanent is listed with its owner. One that <paramref name="player"/>
+    /// owns and another player controls is not among them (#5020: "a land you
+    /// control" read from one player's own list). With no game registered, the
+    /// player's own list is all there is.
+    /// </summary>
+    public static IEnumerable<ICard> ControlledBy(Player player)
+    {
+        ArgumentNullException.ThrowIfNull(player);
+        return GamePlayersRegistry.AllPlayers.Append(player)
+            .Distinct<Player>(ReferenceEqualityComparer.Instance)
+            .SelectMany(listed => listed.Zones.Battlefield.GetCards()
+                .Where(c => ReferenceEquals(c.Controller ?? c.Owner ?? listed, player)));
     }
 }

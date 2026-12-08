@@ -22,7 +22,9 @@ namespace Majik.Core.Api.Tests.Families;
 /// opponent controls is not one "you control", and for the battle lands a
 /// land with a basic land type that is not basic is not a basic land (CR
 /// 205.4a, 305.6) while a Wastes and a snow basic land are. Put onto the
-/// battlefield by an effect, the land reads the same condition. The citations
+/// battlefield by an effect, the land reads the same condition. A land its
+/// controller controls and does not own counts; one they own and an opponent
+/// controls does not (CR 109.5, #5020). The citations
 /// are <c>family:enters-tapped-unless-more-other-lands(2)</c>,
 /// <c>family:enters-tapped-unless-fewer-other-lands(2)</c> and
 /// <c>family:enters-tapped-unless-basic-lands(2)</c>.
@@ -78,6 +80,20 @@ public sealed class LandCountEntersTappedLinesInAGameTests
         for (var i = 0; i < theirs; i++) game.Place(game.Bob, BasicLands[i % BasicLands.Length]);
     };
 
+    /// <summary><paramref name="arrange"/>, and Alice controls a land of Bob's.</summary>
+    private static Action<TestGame> Borrowed(Action<TestGame> arrange, string land) => game =>
+    {
+        arrange(game);
+        ControlledNotOwned.Put(game, owner: game.Bob, controller: game.Alice, land);
+    };
+
+    /// <summary><paramref name="arrange"/>, and Bob controls a land of Alice's.</summary>
+    private static Action<TestGame> Lent(Action<TestGame> arrange, string land) => game =>
+    {
+        arrange(game);
+        ControlledNotOwned.Put(game, owner: game.Alice, controller: game.Bob, land);
+    };
+
     [Theory]
     [MemberData(nameof(SlowLands))]
     public async Task EverySlowLandLine_EntersTapped_UnlessItsControllerHasThatManyOtherLands(string name)
@@ -96,6 +112,8 @@ public sealed class LandCountEntersTappedLinesInAGameTests
             Lands(n - 1)(game);
             for (var i = 0; i < n; i++) game.Place(game.Alice, "Grizzly Bears");
         })).Should().BeTrue("a creature is no land");
+        (await Played(name, Borrowed(Lands(n - 1), "Forest"))).Should().BeFalse("a land its controller controls and does not own counts (CR 109.5)");
+        (await Played(name, Lent(Lands(n - 1), "Forest"))).Should().BeTrue("a land its controller owns and an opponent controls does not count");
 
         // Put onto the battlefield by an effect, the same condition is read (CR 614.12).
         (await Entered(name, Lands(n - 1))).Should().BeTrue($"{name} put onto the battlefield beside {n - 1} other land(s) enters tapped");
@@ -120,6 +138,8 @@ public sealed class LandCountEntersTappedLinesInAGameTests
             Lands(n)(game);
             for (var i = 0; i < n + 1; i++) game.Place(game.Alice, "Grizzly Bears");
         })).Should().BeFalse("a creature is no land");
+        (await Played(name, Borrowed(Lands(n), "Forest"))).Should().BeTrue("a land its controller controls and does not own counts (CR 109.5)");
+        (await Played(name, Lent(Lands(n), "Forest"))).Should().BeFalse("a land its controller owns and an opponent controls does not count");
 
         // Put onto the battlefield by an effect, the same condition is read (CR 614.12).
         (await Entered(name, Lands(n + 1))).Should().BeTrue($"{name} put onto the battlefield beside {n + 1} other lands enters tapped");
@@ -153,6 +173,8 @@ public sealed class LandCountEntersTappedLinesInAGameTests
             game.Place(game.Alice, name);
         })).Should().BeTrue($"Temple Garden and another {name} have basic land types and are not basic");
         (await Played(name, Lands(n - 1, theirs: n + 1))).Should().BeTrue("a basic land an opponent controls is not one \"you control\"");
+        (await Played(name, Borrowed(Lands(n - 1), "Forest"))).Should().BeFalse("a basic land its controller controls and does not own counts (CR 109.5)");
+        (await Played(name, Lent(Lands(n - 1), "Forest"))).Should().BeTrue("a basic land its controller owns and an opponent controls does not count");
 
         // Put onto the battlefield by an effect, the same condition is read (CR 614.12).
         (await Entered(name, Lands(n - 1))).Should().BeTrue($"{name} put onto the battlefield beside {n - 1} basic land(s) enters tapped");

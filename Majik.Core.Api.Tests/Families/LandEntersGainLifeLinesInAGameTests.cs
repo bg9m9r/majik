@@ -19,7 +19,8 @@ namespace Majik.Core.Api.Tests.Families;
 /// gained yet (CR 603.3b); as it resolves its controller gains exactly N life
 /// (CR 119.3) and no other player does; it triggers once, for this land only,
 /// and still resolves when the land has left the battlefield (CR 603.6a,
-/// 113.7a). The citation is <c>family:land-enters-gain-life(1)</c>.
+/// 113.7a); under the control of a player who does not own it, that player
+/// gains the life (CR 109.5). The citation is <c>family:land-enters-gain-life(1)</c>.
 /// </summary>
 [Trait("Category", "DeckCardBehaviour")]
 public sealed class LandEntersGainLifeLinesInAGameTests
@@ -72,8 +73,15 @@ public sealed class LandEntersGainLifeLinesInAGameTests
             game.Players.SelectMany(p => p.Zones.Hand.GetCards()).Should().BeEmpty("the line draws nothing");
         }
 
-        // "You" is the land's controller: an opponent who plays it gains the life. (A land
-        // that enters under the control of a player who does not own it is #5020's.)
+        // "You" is the land's controller, not its owner (CR 109.5, 603.3a; #5020).
+        using (var game = new TestGame(alice: new(Life: 7), bob: new(Life: 9)))
+        {
+            ControlledNotOwned.Put(game, owner: game.Alice, controller: game.Bob, name);
+            await game.ResolveAsync();
+            (game.Alice.LifeTotal, game.Bob.LifeTotal).Should().Be((7, 9 + n), $"{name}'s controller gains the life, not its owner");
+        }
+
+        // An opponent who has the land of their own gains the life.
         using (var game = new TestGame(alice: new(Life: 7), bob: new(Life: 9)))
         {
             await game.EnterAsync(game.Bob, name);

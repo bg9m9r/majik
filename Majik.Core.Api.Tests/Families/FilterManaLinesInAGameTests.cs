@@ -19,7 +19,9 @@ namespace Majik.Core.Api.Tests.Families;
 /// 107.4e), the land taps, exactly the two mana of the chosen combination
 /// are added, the paid mana is gone and nothing uses the stack; with mana
 /// of another colour or colourless mana, with no mana, or tapped, it adds
-/// nothing. The citation is <c>family:filter-mana(W/U)</c>.
+/// nothing. Activation by a controller who does not own the land is not
+/// covered: every activated and mana ability of the engine still keeps the
+/// owner (#5026). The citation is <c>family:filter-mana(W/U)</c>.
 /// </summary>
 [Trait("Category", "DeckCardBehaviour")]
 public sealed class FilterManaLinesInAGameTests

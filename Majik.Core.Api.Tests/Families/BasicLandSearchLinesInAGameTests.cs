@@ -22,7 +22,9 @@ namespace Majik.Core.Api.Tests.Families;
 /// basic land are basic, CR 205.4a) and no land that only has a basic land
 /// type (CR 305.6); the chosen one enters tapped under the searcher's
 /// control; its controller may find nothing (CR 701.19b); and the library is
-/// shuffled whether or not a card was found (CR 701.19). The citation is
+/// shuffled whether or not a card was found (CR 701.19). Activation by a
+/// controller who does not own the land is not covered: every activated and
+/// mana ability of the engine still keeps the owner (#5026). The citation is
 /// <c>family:sacrifice-for-a-basic-land(0;tapped)</c>.
 /// </summary>
 [Trait("Category", "DeckCardBehaviour")]

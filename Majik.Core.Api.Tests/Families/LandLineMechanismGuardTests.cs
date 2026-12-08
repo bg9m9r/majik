@@ -14,9 +14,9 @@ using Xunit.Abstractions;
 namespace Majik.Core.Api.Tests.Families;
 
 /// <summary>
-/// #4999 — the guards of the two mechanism defects the land families found,
-/// each fixed for its class and held here over the class's inventory, which
-/// is read from the card data and the source, not listed by hand.
+/// #4999 — the guards of the mechanism defects the land families found, each
+/// fixed for its class and held here over the class's inventory, which is
+/// read from the card data and the source, not listed by hand.
 /// </summary>
 public sealed class LandLineMechanismGuardTests(ITestOutputHelper output)
 {
@@ -72,6 +72,64 @@ public sealed class LandLineMechanismGuardTests(ITestOutputHelper output)
         output.WriteLine($"{callers.Count} callers hand BounceToHand no zone service");
         callers.Should().Contain(c => c.File.EndsWith("OracleTriggeredAbilityBinder.cs", StringComparison.Ordinal),
             "the bounce lands' line is bound there");
+    }
+
+    // ── "You" in an enters trigger is its controller (#5020) ────────────
+
+    /// <summary>Every land of the pool with a definition whose "When this land
+    /// enters, …" line is a keyword action its controller takes. The text
+    /// binder built these for the owner; the life-gain and bounce lands are
+    /// their families' cases.</summary>
+    public static TheoryData<string> LandsThatScryOrSurveilAsTheyEnter()
+    {
+        var data = new TheoryData<string>();
+        var line = new Regex(@"^When this land enters, (scry|surveil) [0-9]+\.", RegexOptions.CultureInvariant | RegexOptions.Multiline);
+        foreach (var row in CardRecords.CardsWithADefinition().OrderBy(r => r.Name, StringComparer.Ordinal))
+        {
+            if (!row.TypeLine.Split('—')[0].Contains("Land", StringComparison.Ordinal)) continue;
+            if (line.IsMatch(row.OracleText ?? "")) data.Add(row.Name);
+        }
+        return data;
+    }
+
+    [Theory]
+    [MemberData(nameof(LandsThatScryOrSurveilAsTheyEnter))]
+    public async Task ALandsEntersKeywordAction_IsItsControllers_NotItsOwners(string name)
+    {
+        using var game = new TestGame(alice: new(Deck: ["Forest", "Island"]), bob: new(Deck: ["Swamp", "Plains"]));
+        var done = game.Record<KeywordActionEvent>();
+
+        ControlledNotOwned.Put(game, owner: game.Alice, controller: game.Bob, name);
+        await game.ResolveAsync();
+
+        done.Should().NotBeEmpty($"{name} has an enters keyword action")
+            .And.OnlyContain(e => e.Player == game.Bob, "\"you\" is the ability's controller (CR 109.5, 603.3a)");
+    }
+
+    /// <summary>The class inventory of the enters-tapped conditions: no file
+    /// that registers one counts "you control" from one player's own
+    /// battlefield list. The two reads left are not such a condition and are
+    /// in factories no game builds these lines from.</summary>
+    [Fact]
+    public void NoEntersTappedCondition_ReadsOnePlayersOwnBattlefieldList()
+    {
+        string[] notACondition =
+        [
+            "BounceLandCycleFactory.cs: var candidates = controller.Zones.Battlefield.GetCards()",
+            "CastleEmberethFactory.cs: var creatures = controller.Zones.Battlefield.GetCards()",
+        ];
+        var root = Path.Combine(RepositoryRoot(), "Majik.Core", "CardData");
+        var files = Directory.EnumerateFiles(root, "*.cs", SearchOption.AllDirectories)
+            .Select(f => (File: Path.GetFileName(f), Lines: File.ReadAllLines(f)))
+            .Where(f => f.Lines.Any(l => l.Contains("ConditionalEntersTappedReplacement(", StringComparison.Ordinal)))
+            .ToList();
+        output.WriteLine($"{files.Count} files register a conditional enters-tapped replacement");
+
+        files.Select(f => f.File).Should().Contain(["ConditionalEntersTappedBinder.cs", "SubtypeEntersTappedBinder.cs", "CanopyVistaFactory.cs"]);
+        files.SelectMany(f => f.Lines.Where(l => l.Contains(".Zones.Battlefield", StringComparison.Ordinal))
+                .Select(l => $"{f.File}: {l.Trim()}"))
+            .Except(notACondition).Should().BeEmpty(
+                "\"you control\" is read with BattlefieldGroupGatherer.ControlledBy (CR 109.5, 110.2)");
     }
 
     // ── The whole printed cost of a land's basic-land search ────────────
