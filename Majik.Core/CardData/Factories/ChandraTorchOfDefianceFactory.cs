@@ -170,7 +170,7 @@ public static class ChandraTorchOfDefianceFactory
         chandra.AddAbility(new LoyaltyAbility(chandra, +1, () =>
         {
             var controller = chandra.Controller ?? owner;
-            controller.AddManaToPool(ManaCost.Parse(RitualMana));
+            controller.AddManaToPool(ManaCost.Parse(RitualMana), chandra.Ref, Majik.Core.Mana.ManaDuration.Step);
         }));
 
         // -- −3: Chandra deals 4 damage to target creature. --------------------

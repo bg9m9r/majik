@@ -139,7 +139,7 @@ public class PrismaticLensFactoryTests
         activator.ActivateManaAbility(colorless, _alice);
 
         // {C} folds into the generic bucket (CR 107.4c).
-        _alice.ManaPool.Generic.Should().Be(1);
+        _alice.ManaPool.Colorless.Should().Be(1);
         _alice.ManaPool.White.Should().Be(0);
         _alice.ManaPool.Blue.Should().Be(0);
         _alice.ManaPool.Black.Should().Be(0);
@@ -192,7 +192,7 @@ public class PrismaticLensFactoryTests
         activator.ActivateManaAbility(blue, _alice);
 
         _alice.ManaPool.Blue.Should().Be(1);
-        _alice.ManaPool.Generic.Should().Be(0, "the seed {1} was spent on the lens's {1} cost");
+        _alice.ManaPool.Colorless.Should().Be(0, "the seed {1} was spent on the lens's {1} cost");
         _alice.ManaPool.White.Should().Be(0);
         _alice.ManaPool.Black.Should().Be(0);
         _alice.ManaPool.Red.Should().Be(0);

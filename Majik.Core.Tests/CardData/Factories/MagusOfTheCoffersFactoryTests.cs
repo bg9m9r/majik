@@ -109,7 +109,7 @@ public class MagusOfTheCoffersFactoryTests
         var mana = ability.Activate();
 
         mana.Black.Should().Be(3, because: "3 Swamps → 3{B}");
-        _alice.ManaPool.Generic.Should().Be(0, because: "the {2} cost was paid");
+        _alice.ManaPool.Colorless.Should().Be(0, because: "the {2} cost was paid");
         magus.IsTapped.Should().BeTrue("{T} is part of the activation cost");
     }
 
@@ -124,7 +124,7 @@ public class MagusOfTheCoffersFactoryTests
 
         mana.Black.Should().Be(0);
         mana.Generic.Should().Be(0);
-        _alice.ManaPool.Generic.Should().Be(0, because: "the {2} cost was still paid");
+        _alice.ManaPool.Colorless.Should().Be(0, because: "the {2} cost was still paid");
         magus.IsTapped.Should().BeTrue();
     }
 

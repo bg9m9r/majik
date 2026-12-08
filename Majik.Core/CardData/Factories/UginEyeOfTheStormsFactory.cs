@@ -208,7 +208,7 @@ public static class UginEyeOfTheStormsFactory
             var controller = ugin.Controller ?? owner;
             for (var i = 0; i < ZeroColorlessManaProduced; i++)
             {
-                controller.AddManaToPool(ManaCost.Parse("{C}"));
+                controller.AddManaToPool(ManaCost.Parse("{C}"), ugin.Ref, Majik.Core.Mana.ManaDuration.Step);
             }
         }));
 

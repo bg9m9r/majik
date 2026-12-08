@@ -42,7 +42,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <b>Payment-gate enforcement is live.</b> The
 ///   <see cref="Majik.Core.Costs.ManaPaymentResolver"/> rides the
 ///   restriction onto each produced colored unit (a
-///   <see cref="Majik.Core.Mana.ManaProvenanceSlot"/>) and treats those
+///   <see cref="Majik.Core.Mana.ManaUnit"/>) and treats those
 ///   units as unavailable when the cast object isn't a creature spell —
 ///   rejecting the payment atomically (the land stays untapped). The
 ///   restricted mana can still pay a creature spell. Cavern of Souls /

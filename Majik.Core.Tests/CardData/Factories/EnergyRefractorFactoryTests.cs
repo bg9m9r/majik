@@ -188,7 +188,7 @@ public class EnergyRefractorFactoryTests
         activator.ActivateManaAbility(blue, _alice);
 
         _alice.ManaPool.Blue.Should().Be(1);
-        _alice.ManaPool.Generic.Should().Be(0, "the seed {2} was spent on the refractor's {2} cost");
+        _alice.ManaPool.Colorless.Should().Be(0, "the seed {2} was spent on the refractor's {2} cost");
         _alice.ManaPool.White.Should().Be(0);
         _alice.ManaPool.Black.Should().Be(0);
         _alice.ManaPool.Red.Should().Be(0);
@@ -213,7 +213,7 @@ public class EnergyRefractorFactoryTests
         activator.ActivateManaAbility(blue, _alice);
 
         _alice.ManaPool.Blue.Should().Be(2);
-        _alice.ManaPool.Generic.Should().Be(0);
+        _alice.ManaPool.Colorless.Should().Be(0);
         refractor.IsTapped.Should().BeFalse();
     }
 }

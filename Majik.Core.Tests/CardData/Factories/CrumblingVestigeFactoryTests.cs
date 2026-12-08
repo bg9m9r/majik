@@ -114,7 +114,7 @@ public class CrumblingVestigeFactoryTests
         // "any color" (CR 106.1b) is a WUBRG colour, never colorless/generic;
         // the default picker yields Green (a coloured pip), so the Generic
         // (colourless) bucket stays empty.
-        _alice.ManaPool.Generic.Should().Be(0);
+        _alice.ManaPool.Colorless.Should().Be(0);
         _alice.ManaPool.Green.Should().Be(1, "default 'any color' pick is Green");
     }
 

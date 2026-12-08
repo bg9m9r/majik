@@ -158,7 +158,7 @@ public class SignetCycleFactoryTests
         produced.Red.Should().Be(expected.Red);
         produced.Green.Should().Be(expected.Green);
         // The {1} additional cost was consumed from the controller's pool.
-        alice.ManaPool.Generic.Should().Be(0, "the {1} was consumed by the additional cost");
+        alice.ManaPool.Colorless.Should().Be(0, "the {1} was consumed by the additional cost");
     }
 
     [Theory]

@@ -153,7 +153,7 @@ public static class OmnathLocusOfCreationFactory
                 {
                     // CR 106.4 — mana goes into the pool. Each pip is
                     // a single coloured mana; produce {R}{G}{W}{U}.
-                    controller.AddManaToPool(ManaCost.Parse(SecondLandfallManaProduced));
+                    controller.AddManaToPool(ManaCost.Parse(SecondLandfallManaProduced), ctx.ManaSource(card), Majik.Core.Mana.ManaDuration.Step);
                     return ValueTask.CompletedTask;
                 }
 

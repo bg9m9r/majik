@@ -57,9 +57,9 @@ public static class PyreticRitualFactory
         ArgumentNullException.ThrowIfNull(controller);
         return new IEffect[]
         {
-            new Effect("Pyretic Ritual: add {R}{R}{R}.", () =>
+            Effect.WithContext("Pyretic Ritual: add {R}{R}{R}.", rc =>
             {
-                controller.AddManaToPool(ManaCost.Parse(ManaProduced));
+                controller.AddManaToPool(ManaCost.Parse(ManaProduced), rc.ManaSource(), Majik.Core.Mana.ManaDuration.Step);
             }),
         };
     }

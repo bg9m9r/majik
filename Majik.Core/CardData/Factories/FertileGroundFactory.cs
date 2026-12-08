@@ -120,16 +120,16 @@ public static class FertileGroundFactory
             return true;
         });
 
-        var addManaEffect = new Effect(
+        var addManaEffect = Effect.WithContext(
             $"{CardName} — add one mana of any color to the controller of the enchanted land",
-            () =>
+            rc =>
             {
                 var controller = pendingController;
                 pendingController = null;
                 // CR 106.1b — "any color" means a WUBRG colour. Colour chosen
                 // on resolution; defaults to Green (Lotus Cobra deferral).
                 var chosen = colorPicker?.Invoke() ?? LotusCobraFactory.DefaultColor;
-                controller?.AddManaToPool(LotusCobraFactory.BuildOneManaOfColor(chosen));
+                controller?.AddManaToPool(LotusCobraFactory.BuildOneManaOfColor(chosen), rc.ManaSource(card), Majik.Core.Mana.ManaDuration.Step);
             });
 
         var trigger = new TriggeredAbility(

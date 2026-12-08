@@ -141,7 +141,7 @@ public class ChromaticSphereTests
         produced.TotalValue.Should().Be(1);
 
         // {1} was consumed paying the activation cost.
-        _alice.ManaPool.Generic.Should().Be(0,
+        _alice.ManaPool.Colorless.Should().Be(0,
             "the {1} activation cost is deducted from the pool");
 
         sphere.IsTapped.Should().BeFalse(

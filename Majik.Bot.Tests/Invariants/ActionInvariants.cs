@@ -81,6 +81,7 @@ public static class InvariantCatalog
         new PermanentStatusInvariant(),
         new CombatStateInvariant(),
         new ManaPoolEmptiesInvariant(),
+        new ManaUnitSourceInvariant(),
         new StackEmptyAtStepEndInvariant(),
         new LandPlayInvariant(),
         new OfferedIsExecutableInvariant(),

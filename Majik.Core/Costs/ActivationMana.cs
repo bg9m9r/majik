@@ -153,7 +153,7 @@ public static class ActivationMana
             if (answer.PhyrexianLife is null)
                 return autoAvailable ? null
                     : resolver.OptionsFor(actor, mana, spend, exclude, autoAvailable: false).AutoPayUnavailable;
-            var poolPays = (spend is { } sp ? actor.SpendablePool(sp) : actor.ManaPool).CanPay(mana.PayPhyrexian(answer.PhyrexianLife));
+            var poolPays = (spend is { } sp ? actor.SpendablePool(sp) : actor.ManaPool.Counts).CanPay(mana.PayPhyrexian(answer.PhyrexianLife));
             if (poolPays || resolver.TryAutoSelectSources(actor, mana, answer, out _, exclude, spend)) return null;
             return leftToMana ? ManaPaymentResolver.PhyrexianChoiceNeeded(mana, answer.PhyrexianLife)
                 : new(ManaPaymentProblemKind.TooFewSources, Array.Empty<ICard>(),
@@ -288,8 +288,8 @@ public static class ActivationMana
 /// The mana abilities an activation's mana step activated (CR 605.3a). When
 /// the activation then turns out illegal, <see cref="Reverse"/> undoes them
 /// (CR 732.1): every permanent the step tapped (the sources, and a creature
-/// Springleaf Drum's cost tapped) is untapped, and the mana the sources added
-/// leaves the pool with its provenance. Not reversed: a source sacrificed for
+/// Springleaf Drum's cost tapped) is untapped, and the units of mana the
+/// sources added leave the pool. Not reversed: a source sacrificed for
 /// its mana stays in the graveyard with its mana floating, and life paid for
 /// mana is not given back (#3759).
 /// </summary>
@@ -325,18 +325,7 @@ public sealed class ProducedMana
             // given back either (#3759).
             if (ability.Source is not Permanent perm || perm.Zone != Zones.ZoneType.Battlefield) continue;
             if (!_untappedBefore.Contains(perm)) continue;
-            _payer.WithholdColoredMana(m.White, m.Blue, m.Black, m.Red, m.Green, colorless: m.Colorless);
-            Remove(ManaColor.White, m.White);
-            Remove(ManaColor.Blue, m.Blue);
-            Remove(ManaColor.Black, m.Black);
-            Remove(ManaColor.Red, m.Red);
-            Remove(ManaColor.Green, m.Green);
-            Remove(ManaColor.Colorless, m.Colorless);
-
-            void Remove(ManaColor color, int n)
-            {
-                if (n > 0) _payer.RemoveProvenanceSlots(ability, color, n); // slots are keyed by the ability (ManaAbilityActivator.Produce)
-            }
+            _payer.TakeBackMana(Majik.Core.Services.ManaAbilityActivator.UnitsOf(ability, m));
         }
 
         // Untap everything the mana step tapped: the sources, and a permanent a
