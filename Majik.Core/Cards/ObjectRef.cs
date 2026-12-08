@@ -12,9 +12,10 @@ namespace Majik.Core.Cards;
 /// zones, never the new object. Nothing else compares incarnations.</para>
 /// <para>A face-down permanent is named by the card it represents: turning it
 /// face up changes no zone, so the reference then gives the card (CR 708.8).</para>
-/// <para>What it does not name yet (#4579): a copy of a spell shares the
-/// original's card (CR 707.10), so a reference to the card cannot tell the copy
-/// from the original; a stack object's own id names it.</para>
+/// <para>What it does not name: a spell as a target. A copy of a spell shares
+/// the original's card (CR 707.10), so a reference to the card cannot tell the
+/// copy from the original; a spell or ability on the stack is named by its
+/// stack object (<see cref="Majik.Core.Targeting.HeldTarget.StackObject"/>).</para>
 /// </summary>
 /// <param name="CardId">The card's <see cref="Card.InstanceId"/>: the same in a
 /// simulated copy, so a reference taken in the live game resolves to the copy's

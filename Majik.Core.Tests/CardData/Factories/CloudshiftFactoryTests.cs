@@ -9,6 +9,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -82,7 +83,7 @@ public class CloudshiftFactoryTests
             ModeIndex: null,
             X: null,
             Targets: new IReadOnlyList<object>[] { new object[] { bear } },
-            Mana: ManaPayment.Empty));
+            Mana: PaymentPlan.Empty));
 
         foreach (var e in effects) e.Execute();
 
@@ -105,7 +106,7 @@ public class CloudshiftFactoryTests
             ModeIndex: null,
             X: null,
             Targets: new IReadOnlyList<object>[] { new object[] { bobBear } },
-            Mana: ManaPayment.Empty));
+            Mana: PaymentPlan.Empty));
 
         foreach (var e in effects) e.Execute();
 
@@ -122,7 +123,7 @@ public class CloudshiftFactoryTests
             ModeIndex: null,
             X: null,
             Targets: System.Array.Empty<IReadOnlyList<object>>(),
-            Mana: ManaPayment.Empty));
+            Mana: PaymentPlan.Empty));
 
         effects.Should().BeEmpty("no targets → no effects produced");
     }

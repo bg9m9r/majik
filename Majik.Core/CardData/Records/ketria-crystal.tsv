@@ -1,5 +1,5 @@
 card	line	proved by	text
 Ketria Crystal	hash	7b3f86193fc1218a	
-Ketria Crystal	0	-	{3} Artifact
-Ketria Crystal	1	-	{T}: Add {G}, {U}, or {R}.
-Ketria Crystal	2	-	Cycling {2}
+Ketria Crystal	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3} Artifact
+Ketria Crystal	1	family:tap-for-mana(G or U or R)	{T}: Add {G}, {U}, or {R}.
+Ketria Crystal	2	family:cycling({2})	Cycling {2}

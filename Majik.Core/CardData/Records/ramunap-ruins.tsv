@@ -1,6 +1,6 @@
 card	line	proved by	text
 Ramunap Ruins	hash	4df6666eeeef0a43	
 Ramunap Ruins	0	-	(no mana cost) Land — Desert
-Ramunap Ruins	1	-	{T}: Add {C}.
+Ramunap Ruins	1	family:tap-for-mana(C)	{T}: Add {C}.
 Ramunap Ruins	2	-	{T}, Pay 1 life: Add {R}.
 Ramunap Ruins	3	-	{2}{R}{R}, {T}, Sacrifice a Desert: This land deals 2 damage to each opponent.

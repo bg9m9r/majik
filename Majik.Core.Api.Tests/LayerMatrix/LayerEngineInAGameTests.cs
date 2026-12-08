@@ -215,4 +215,65 @@ public sealed class LayerEngineInAGameTests
         stolen!.Controller.Should().Be(t.Alice.Ref);
         differences.Should().BeEmpty();
     }
+
+    // ---- #4586: dependency (CR 613.8), the cells of matrix row 1 in the view ----
+
+    /// <summary>Urborg first, then Blood Moon. Urborg's effect depends on Blood Moon's: applying
+    /// Blood Moon removes Urborg's ability (CR 305.7, 613.8a). So in the view Blood Moon applies
+    /// first though it is newer, Urborg is a Mountain with no ability of its own, and no land is
+    /// a Swamp. The game still answers from the legacy system, which has no dependency (#4479;
+    /// <c>Cr613TypeLayerInAGameTests</c> holds that expected failure until the reads switch).</summary>
+    [Fact]
+    public async Task Rule613_8a_BloodMoonCastAfterUrborg_InTheView_UrborgIsAMountain_AndNoLandIsASwamp()
+    {
+        var t = LiveTable.Create(
+            new Seat(Hand: ["Blood Moon", "Urborg, Tomb of Yawgmoth"], Battlefield: ["Plains", "Mountain", "Mountain", "Mountain"]),
+            new Seat());
+        var moon = t.In(t.Alice, ZoneType.Hand, "Blood Moon");
+        var urborg = (Card)t.In(t.Alice, ZoneType.Hand, "Urborg, Tomb of Yawgmoth");
+        var plains = (Card)t.In(t.Alice, ZoneType.Battlefield, "Plains");
+        CharacteristicsView? before = null, view = null;
+        LayerEngine.Work work = default;
+        await t.RunAsync(Look.InMain(t,
+            () => new PlayLandCommand(urborg.InstanceId),
+            () => { before = Capture(t).Compute(); return LiveTable.Cast(moon); },
+            () =>
+            {
+                var capture = Capture(t);
+                view = LayerEngine.Compute(capture.Board, capture.Effects, out work);
+                return null;
+            }));
+
+        t.Problems.Should().BeEmpty();
+        moon.Zone.Should().Be(ZoneType.Battlefield);
+        before![urborg.Ref].Subtypes.Should().BeEquivalentTo([CardSubtype.Swamp], "Urborg works before Blood Moon arrives");
+        before[plains.Ref].Subtypes.Should().BeEquivalentTo([CardSubtype.Plains, CardSubtype.Swamp]);
+        view![urborg.Ref].Subtypes.Should().BeEquivalentTo([CardSubtype.Mountain], "Blood Moon sets Urborg's land type (CR 305.7)");
+        view[urborg.Ref].Abilities.Select(a => a.Def).Should().Equal(new AbilityDef.BasicLandMana(CardSubtype.Mountain));
+        view[plains.Ref].Subtypes.Should().BeEquivalentTo([CardSubtype.Plains], "Urborg lost its ability before it applied (CR 613.8a)");
+        work.Dependencies.Should().Be(1, "Urborg's effect on Blood Moon's, found by trying it");
+    }
+
+    /// <summary>Blood Moon first, then Urborg: the same answer whichever came first (CR 613.8a).</summary>
+    [Fact]
+    public async Task Rule613_8a_UrborgPlayedAfterBloodMoon_InTheView_UrborgIsAMountain_AndNoLandIsASwamp()
+    {
+        var t = LiveTable.Create(
+            new Seat(Hand: ["Blood Moon", "Urborg, Tomb of Yawgmoth"], Battlefield: ["Plains", "Mountain", "Mountain", "Mountain"]),
+            new Seat());
+        var moon = t.In(t.Alice, ZoneType.Hand, "Blood Moon");
+        var urborg = (Card)t.In(t.Alice, ZoneType.Hand, "Urborg, Tomb of Yawgmoth");
+        var plains = (Card)t.In(t.Alice, ZoneType.Battlefield, "Plains");
+        CharacteristicsView? view = null;
+        await t.RunAsync(Look.InMain(t,
+            () => LiveTable.Cast(moon),
+            () => new PlayLandCommand(urborg.InstanceId),
+            () => { view = Capture(t).Compute(); return null; }));
+
+        t.Problems.Should().BeEmpty();
+        urborg.Zone.Should().Be(ZoneType.Battlefield);
+        view![urborg.Ref].Subtypes.Should().BeEquivalentTo([CardSubtype.Mountain]);
+        view[urborg.Ref].Abilities.Select(a => a.Def).Should().Equal(new AbilityDef.BasicLandMana(CardSubtype.Mountain));
+        view[plains.Ref].Subtypes.Should().BeEquivalentTo([CardSubtype.Plains], "Urborg has no ability under Blood Moon, whatever the order");
+    }
 }

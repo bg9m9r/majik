@@ -6,6 +6,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 using Creature = Majik.Core.Cards.Creature;
 using Land = Majik.Core.Cards.Land;
 
@@ -31,7 +32,7 @@ public class OracleSpellBinderTutorXExileTests
             _alice, raw => raw, null);
         def.Should().NotBeNull();
 
-        var chosen = new ChosenSpellParams(null, null, new IReadOnlyList<object>[0], ManaPayment.Empty);
+        var chosen = new ChosenSpellParams(null, null, new IReadOnlyList<object>[0], PaymentPlan.Empty);
         foreach (var e in def!.EffectFactory(chosen)) e.Execute();
 
         _alice.Zones.Hand.GetCards().Should().ContainSingle(c => c.Name == "Mountain");
@@ -51,7 +52,7 @@ public class OracleSpellBinderTutorXExileTests
               OracleText = "Search your library for a creature card, reveal it, put it into your hand, then shuffle." },
             _alice, raw => raw, null);
         def.Should().NotBeNull();
-        var chosen = new ChosenSpellParams(null, null, new IReadOnlyList<object>[0], ManaPayment.Empty);
+        var chosen = new ChosenSpellParams(null, null, new IReadOnlyList<object>[0], PaymentPlan.Empty);
         foreach (var e in def!.EffectFactory(chosen)) e.Execute();
 
         _alice.Zones.Hand.GetCards().Should().Contain(bear);
@@ -71,7 +72,7 @@ public class OracleSpellBinderTutorXExileTests
         def!.HasVariableX.Should().BeTrue();
 
         var chosen = new ChosenSpellParams(null, X: 5,
-            new[] { new object[] { bob } }, ManaPayment.Empty);
+            new[] { new object[] { bob } }, PaymentPlan.Empty);
         foreach (var e in def.EffectFactory(chosen)) e.Execute();
 
         bob.LifeTotal.Should().Be(15);
@@ -92,7 +93,7 @@ public class OracleSpellBinderTutorXExileTests
             _alice, raw => raw, null);
         def.Should().NotBeNull();
         var chosen = new ChosenSpellParams(null, null,
-            new[] { new object[] { bear } }, ManaPayment.Empty);
+            new[] { new object[] { bear } }, PaymentPlan.Empty);
         foreach (var e in def!.EffectFactory(chosen)) e.Execute();
 
         bear.Zone.Should().Be(ZoneType.Exile);
@@ -112,7 +113,7 @@ public class OracleSpellBinderTutorXExileTests
             _alice, raw => raw, null);
         def.Should().NotBeNull();
         var chosen = new ChosenSpellParams(null, null,
-            new[] { new object[] { bear } }, ManaPayment.Empty);
+            new[] { new object[] { bear } }, PaymentPlan.Empty);
         foreach (var e in def!.EffectFactory(chosen)) e.Execute();
 
         bear.Zone.Should().Be(ZoneType.Exile);
@@ -133,7 +134,7 @@ public class OracleSpellBinderTutorXExileTests
         def!.TargetRequests.Should().ContainSingle(r => r.Description == "target player");
 
         var chosen = new ChosenSpellParams(null, null,
-            new[] { new object[] { bob } }, ManaPayment.Empty);
+            new[] { new object[] { bob } }, PaymentPlan.Empty);
         foreach (var e in def.EffectFactory(chosen)) e.Execute();
 
         bob.LifeTotal.Should().Be(17);
@@ -152,7 +153,7 @@ public class OracleSpellBinderTutorXExileTests
         def.Should().NotBeNull();
 
         var chosen = new ChosenSpellParams(null, null,
-            new[] { new object[] { bob } }, ManaPayment.Empty);
+            new[] { new object[] { bob } }, PaymentPlan.Empty);
         foreach (var e in def!.EffectFactory(chosen)) e.Execute();
 
         bob.LifeTotal.Should().Be(15);
@@ -174,7 +175,7 @@ public class OracleSpellBinderTutorXExileTests
         def!.TargetRequests.Should().ContainSingle(r => r.Description == "target card from a graveyard");
 
         var chosen = new ChosenSpellParams(null, null,
-            new[] { new object[] { corpse } }, ManaPayment.Empty);
+            new[] { new object[] { corpse } }, PaymentPlan.Empty);
         foreach (var e in def.EffectFactory(chosen)) e.Execute();
 
         _alice.Zones.Exile.GetCards().Should().Contain(corpse);
@@ -196,7 +197,7 @@ public class OracleSpellBinderTutorXExileTests
         def!.TargetRequests.Should().ContainSingle(r => r.Description == "target creature card from a graveyard");
 
         var chosen = new ChosenSpellParams(null, null,
-            new[] { new object[] { corpse } }, ManaPayment.Empty);
+            new[] { new object[] { corpse } }, PaymentPlan.Empty);
         foreach (var e in def.EffectFactory(chosen)) e.Execute();
 
         _alice.Zones.Exile.GetCards().Should().Contain(corpse);
@@ -216,7 +217,7 @@ public class OracleSpellBinderTutorXExileTests
         def.Should().NotBeNull();
 
         var chosen = new ChosenSpellParams(null, null,
-            new[] { new object[] { corpse } }, ManaPayment.Empty);
+            new[] { new object[] { corpse } }, PaymentPlan.Empty);
         foreach (var e in def!.EffectFactory(chosen)) e.Execute();
 
         _alice.Zones.Exile.GetCards().Should().Contain(corpse);
@@ -238,7 +239,7 @@ public class OracleSpellBinderTutorXExileTests
         def.Should().NotBeNull();
 
         var chosen = new ChosenSpellParams(null, null,
-            new[] { new object[] { bear } }, ManaPayment.Empty);
+            new[] { new object[] { bear } }, PaymentPlan.Empty);
         foreach (var e in def!.EffectFactory(chosen)) e.Execute();
 
         // Card should remain on battlefield; exile should be empty.
@@ -264,7 +265,7 @@ public class OracleSpellBinderTutorXExileTests
         def.Should().NotBeNull();
 
         var chosen = new ChosenSpellParams(null, null,
-            new IReadOnlyList<object>[0], ManaPayment.Empty);
+            new IReadOnlyList<object>[0], PaymentPlan.Empty);
         foreach (var e in def!.EffectFactory(chosen)) e.Execute();
 
         alice.Zones.Battlefield.GetCards().Should().Contain(forest);
@@ -288,7 +289,7 @@ public class OracleSpellBinderTutorXExileTests
         def.Should().NotBeNull();
 
         var chosen = new ChosenSpellParams(null, null,
-            new IReadOnlyList<object>[0], ManaPayment.Empty);
+            new IReadOnlyList<object>[0], PaymentPlan.Empty);
         foreach (var e in def!.EffectFactory(chosen)) e.Execute();
 
         alice.Zones.Battlefield.GetCards().Should().Contain(forest);
@@ -310,7 +311,7 @@ public class OracleSpellBinderTutorXExileTests
         def.Should().NotBeNull();
 
         var chosen = new ChosenSpellParams(null, null,
-            new IReadOnlyList<object>[0], ManaPayment.Empty);
+            new IReadOnlyList<object>[0], PaymentPlan.Empty);
         foreach (var e in def!.EffectFactory(chosen)) e.Execute();
 
         alice.Zones.Library.GetCards().Should().Contain(bear);
@@ -339,7 +340,7 @@ public class OracleSpellBinderTutorXExileTests
         def.TargetRequests.Should().BeEmpty();
 
         var chosen = new ChosenSpellParams(null, X: 2,
-            new IReadOnlyList<object>[0], ManaPayment.Empty);
+            new IReadOnlyList<object>[0], PaymentPlan.Empty);
         foreach (var e in def.EffectFactory(chosen)) e.Execute();
 
         alice.Zones.Battlefield.GetCards().Should().Contain(bear);
@@ -364,7 +365,7 @@ public class OracleSpellBinderTutorXExileTests
         def.Should().NotBeNull();
 
         var chosen = new ChosenSpellParams(null, X: 1,
-            new IReadOnlyList<object>[0], ManaPayment.Empty);
+            new IReadOnlyList<object>[0], PaymentPlan.Empty);
         foreach (var e in def!.EffectFactory(chosen)) e.Execute();
 
         alice.Zones.Library.GetCards().Should().Contain(giant);
@@ -390,7 +391,7 @@ public class OracleSpellBinderTutorXExileTests
 
         // X=0: only CMC-0 cards should match. freeGreen has CMC 1 (one G pip), so it won't match.
         var chosen = new ChosenSpellParams(null, X: 0,
-            new IReadOnlyList<object>[0], ManaPayment.Empty);
+            new IReadOnlyList<object>[0], PaymentPlan.Empty);
         foreach (var e in def!.EffectFactory(chosen)) e.Execute();
 
         // freeGreen has CMC 1, shouldn't be put onto battlefield at X=0.
@@ -415,7 +416,7 @@ public class OracleSpellBinderTutorXExileTests
         def.Should().NotBeNull();
 
         var chosen = new ChosenSpellParams(null, X: 2,
-            new IReadOnlyList<object>[0], ManaPayment.Empty);
+            new IReadOnlyList<object>[0], PaymentPlan.Empty);
         foreach (var e in def!.EffectFactory(chosen)) e.Execute();
 
         // Green bear should land on battlefield; white knight should stay in library.

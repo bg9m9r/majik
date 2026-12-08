@@ -253,27 +253,37 @@ public class PromptAnswerDataTests
         // CR 601.2g-h — the payment prompt says which spell, which stack entry,
         // the full cost, what the floating pool leaves unpaid, and whether auto-pay works.
         var bear = Put(new Creature("Goblin Bear", "{2}{R}", 2, 2), ZoneType.Hand);
+        Forests(2);
         Alice.AddManaToPool(Majik.Core.ValueObjects.ManaCost.Parse("{R}"));
         var entry = Guid.NewGuid();
         IPlayerAgent agent = _agent;
 
-        var task = agent.ChooseManaSourcesForAsync(null!, Majik.Core.ValueObjects.ManaCost.Parse("{2}{R}"),
-            new ManaPaymentSubject(bear, entry, AutoPayAvailable: true));
+        var task = agent.ChoosePaymentAsync(null!, Majik.TestSupport.TestPayments.Request(Alice, "{2}{R}", bear, entry));
 
         var prompt = _prompts.Should().ContainSingle().Subject;
         prompt.ExpectedKinds.Should().Contain(nameof(ChooseManaCommand));
-        prompt.ManaPayment.Should().Be(new ManaPaymentViewDto(
-            entry, bear.InstanceId, "Goblin Bear", "{2}{R}", "{2}", AutoPayAvailable: true));
+        var view = prompt.ManaPayment!;
+        view.StackEntryId.Should().Be(entry);
+        view.SourceCardId.Should().Be(bear.InstanceId);
+        view.SourceName.Should().Be("Goblin Bear");
+        view.TotalCost.Should().Be("{2}{R}");
+        view.RemainingCost.Should().Be("{2}");
+        view.AutoPayAvailable.Should().BeTrue();
         _agent.Submit(Cmd(new ChooseManaCommand(Array.Empty<Guid>())));
         (await task).IsCancelled.Should().BeFalse();
     }
 
     [Fact]
-    public void ThePlainManaPrompt_CarriesNoPaymentView()
+    public void AManaPromptForNoCard_StillCarriesItsPaymentView()
     {
+        // A cost that is no spell's (an ability with no card) names what it
+        // pays for by its text; the view is every payment prompt's.
         IPlayerAgent agent = _agent;
-        _ = agent.ChooseManaSourcesAsync(null!, Majik.Core.ValueObjects.ManaCost.Parse("{R}"));
-        _prompts.Should().ContainSingle().Which.ManaPayment.Should().BeNull();
+        _ = agent.ChoosePaymentAsync(null!, Majik.TestSupport.TestPayments.Request(Alice, "{R}"));
+        var view = _prompts.Should().ContainSingle().Which.ManaPayment!;
+        view.TotalCost.Should().Be("{R}");
+        view.RemainingCost.Should().Be("{R}");
+        view.AutoPayAvailable.Should().BeFalse("nothing Alice has pays {R}");
     }
 
     [Fact]

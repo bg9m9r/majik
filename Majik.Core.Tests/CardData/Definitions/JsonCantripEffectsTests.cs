@@ -11,6 +11,7 @@ using Majik.Core.StateMachine;
 using Majik.Core.Zones;
 using Xunit;
 using Majik.TestSupport;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData.Definitions;
 
@@ -76,7 +77,7 @@ public class JsonCantripEffectsTests
     private async Task CastAndResolve(Card card, SpellDefinition def, ScriptedAgent agent)
     {
         agent.QueueTargets(System.Array.Empty<object>());
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
         // The sync ResolveTop path supplies no agentLookup, so the scry/surveil
         // verbs fall back to AgentRegistry.Get(controller) at resolution — wire
         // the scripted agent there so its queued scry/surveil decisions are

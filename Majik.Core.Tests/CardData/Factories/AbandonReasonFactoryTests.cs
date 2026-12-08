@@ -13,6 +13,7 @@ using Majik.Core.Zones;
 using ManaColor = Majik.Core.ValueObjects.ManaColor;
 using Xunit;
 using Majik.TestSupport;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -133,7 +134,7 @@ public class AbandonReasonFactoryTests
             ModeIndex: null,
             X: null,
             Targets: new IReadOnlyList<object>[] { Array.Empty<object>() },
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
 
         var act = () => { foreach (var e in def.EffectFactory(chosen)) e.Execute(); };
         act.Should().NotThrow("\"up to two\" permits choosing zero targets");
@@ -152,7 +153,7 @@ public class AbandonReasonFactoryTests
             ModeIndex: null,
             X: null,
             Targets: new IReadOnlyList<object>[] { new object[] { nonCreature, creature } },
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
         foreach (var e in def.EffectFactory(chosen)) e.Execute();
 
         // CR 608.2b — non-Creature dropped, the creature still resolves.
@@ -186,7 +187,7 @@ public class AbandonReasonFactoryTests
             ModeIndex: null,
             X: null,
             Targets: new IReadOnlyList<object>[] { targets.Cast<object>().ToArray() },
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
         foreach (var e in def.EffectFactory(chosen)) e.Execute();
     }
 

@@ -94,7 +94,7 @@ public static class BleachboneVergeFactory
                 // at least one permanent with subtype Plains or Swamp.
                 // CR 305.6 / 205.3i — any permanent (land, creature-land, etc.)
                 // with the Plains or Swamp subtype qualifies.
-                return owner.Zones.Battlefield.GetCards()
+                return (land.Controller ?? owner).Zones.Battlefield.GetCards()
                     .Any(c => c.HasSubtype(CardSubtype.Plains)
                            || c.HasSubtype(CardSubtype.Swamp));
             }));

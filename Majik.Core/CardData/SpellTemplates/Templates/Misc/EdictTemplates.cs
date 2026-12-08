@@ -7,6 +7,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
 using Majik.Core.ValueObjects;
+using Majik.Core.Decisions;
 
 namespace Majik.Core.CardData.SpellTemplates.Templates.Misc;
 
@@ -131,9 +132,9 @@ public static class Edict
         bool Greatest(Permanent p)
         {
             if (among is null) return true;
-            var owner = p.Controller ?? p.Owner;
-            if (owner is null) return true;
-            var max = owner.Zones.Battlefield.GetCards().OfType<Permanent>()
+            var controller = p.Controller ?? p.Owner;
+            if (controller is null) return true;
+            var max = controller.Zones.Battlefield.GetCards().OfType<Permanent>()
                 .Where(q => among.Any(t => IsOfType(q, t)))
                 .Select(q => q.ManaCostValue.TotalValue)
                 .DefaultIfEmpty(int.MinValue).Max();
@@ -193,20 +194,21 @@ public static class Edict
                 {
                     new Effect($"{who} sacrifices a {kind} of their choice", async rc =>
                     {
-                        foreach (var victim in victims)
-                        {
-                            // CR 701.21a — the victim chooses among every
-                            // permanent of the kind they control, whoever owns
-                            // it (the shared sacrifice choice).
-                            var pick = await SacrificeChoice.ChooseAsync(rc, victim, filter,
-                                $"Choose a {kind} to sacrifice").ConfigureAwait(false);
-                            if (pick is null) continue;
-                            // CR 701.16 — a sacrifice ignores indestructible and
-                            // regeneration. With a bus the sacrifice is published
-                            // for the sacrificing player (CR 701.16a).
-                            if (eventBus != null) Fx.Sacrifice(pick, victim, eventBus);
-                            else Fx.Sacrifice(pick);
-                        }
+                        // CR 101.4 — the victims choose in APNAP order, then
+                        // the chosen permanents are sacrificed together. CR
+                        // 701.21a — each chooses among every permanent of the
+                        // kind they control, whoever owns it; with none, that
+                        // player sacrifices nothing.
+                        var chosen = await EachPlayer.ChooseAsync<ICard?>(
+                            rc,
+                            victims.Where(static victim => victim is { HasLost: false }),
+                            (victim, _) => SacrificeChoice.Decision(
+                                rc, victim, filter, $"Choose a {kind} to sacrifice")).ConfigureAwait(false);
+
+                        // CR 701.16 — a sacrifice ignores indestructible and
+                        // regeneration. With a bus the sacrifice is published
+                        // for the sacrificing player (CR 701.16a).
+                        EachPlayer.Sacrifice(rc, chosen, eventBus);
                     }),
                 };
             });

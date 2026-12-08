@@ -3,6 +3,7 @@ using Majik.Core.Game;
 using Majik.Core.Players.Agents;
 using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.Combo;
 
@@ -23,8 +24,8 @@ namespace Majik.Core.Tests.Combo;
 ///   the seat passes priority (so the game can progress to the next step /
 ///   the opponent / resolution) — passing is never a "decision the line
 ///   needs", it is the natural idle.</item>
-///   <item>Mana payment (<see cref="ChooseManaSourcesAsync"/>) returns
-///   <see cref="ManaPayment.Empty"/> — the universal "auto-tap from untapped
+///   <item>Mana payment (<see cref="ChoosePaymentAsync"/>) returns
+///   <see cref="PaymentPlan.Empty"/> — the universal "auto-tap from untapped
 ///   sources / floating pool" convention every agent uses. Tapping for mana is
 ///   mechanical, not a branch point, so it is not scripted.</item>
 ///   <item>MDFC face choice, scry, and any other <see cref="ChooseAsync"/> /
@@ -104,9 +105,8 @@ public class ScriptedLineAgent : Majik.Core.Tests.Helpers.DelegatingAgent
         return Task.FromResult(next(ctx));
     }
 
-    public override Task<ManaPayment> ChooseManaSourcesAsync(
-        GameContext ctx, ManaCost cost, CancellationToken ct = default)
-        => Task.FromResult(ManaPayment.Empty); // auto-tap; mechanical, not scripted
+    public override Task<PaymentAnswer> ChoosePaymentAsync(GameContext ctx, PaymentRequest request, CancellationToken ct = default)
+        => Task.FromResult(PaymentAnswer.Proposed); // auto-tap; mechanical, not scripted
 
     public override Task<IReadOnlyList<object>> ChooseAsync(
         GameContext ctx, ChoiceRequest req, CancellationToken ct = default)

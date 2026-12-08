@@ -85,11 +85,7 @@ public static class CrewAndSaddle
 
     // CR 400.7 — the permanent that left and came back is a new object.
     private static Permanent? SourceStillOnTheBattlefield(ResolutionContext ctx) =>
-        ctx.Source is { } source
-        && Majik.Core.Primitives.ExileUntilSourceLeaves.IsSameObjectOnTheBattlefield(
-            source, ctx.SourceZoneChangesWhenActivated)
-            ? source
-            : null;
+        ctx.Source is { } source && ctx.SourceIsStillThatPermanent(source) ? source : null;
 
     // Its controller's turn up to the declaration of attackers, or another
     // player's turn up to the declaration of blockers.

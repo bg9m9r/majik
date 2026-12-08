@@ -84,10 +84,12 @@ public sealed class AbilityActivationFlow
         // Mana payment (if cost supplied).
         if (effectiveCost != null && !effectiveCost.IsZero)
         {
-            _ = await agent.ChooseManaSourcesAsync(ctx, effectiveCost, ct);
             // #4492 — CR 602.2b, 601.2h: paid in full, or the activation is
             // illegal and the ability never reaches the stack (CR 732.1).
             var spend = Mana.ManaSpendContext.ForAbilityCost(ability.Source as ICard);
+            _ = await agent.ChoosePaymentAsync(ctx, new Payments.PaymentRequest(
+                Payments.TotalCost.OfMana(effectiveCost, spend, what: "this ability"),
+                Payments.PaymentContext.For(activator), ability.Source as ICard), ct);
             if (!activator.PayManaUnderSpendContext(effectiveCost, spend))
             {
                 throw new InvalidOperationException("Cannot activate ability: mana payment failed (CR 602.2b).");

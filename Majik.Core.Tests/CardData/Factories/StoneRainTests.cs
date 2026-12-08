@@ -9,6 +9,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 using Land = Majik.Core.Cards.Land;
 
 namespace Majik.Core.Tests.CardData.Factories;
@@ -87,7 +88,7 @@ public class StoneRainTests
     {
         var chosen = new ChosenSpellParams(null, null,
             new[] { new object[] { target } },
-            ManaPayment.Empty);
+            PaymentPlan.Empty);
         foreach (var e in def.EffectFactory(chosen)) e.Execute();
     }
 }

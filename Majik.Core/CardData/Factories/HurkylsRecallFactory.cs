@@ -170,7 +170,7 @@ public static class HurkylsRecallFactory
         // every battlefield (an owned artifact may be controlled by — and on
         // the battlefield of — an opponent). Snapshot first so bouncing one (a
         // zone move) doesn't disturb enumeration (mirrors Echoing Truth).
-        var toBounce = allPlayers
+        var toBounce = ApnapOrdering.PlayersThisTurn(allPlayers)
             .SelectMany(pl => pl.Zones.Battlefield.GetCards())
             .OfType<Permanent>()
             .Where(perm => perm.HasType(CardType.Artifact)

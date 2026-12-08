@@ -2,4 +2,4 @@ card	line	proved by	text
 Gilt-Leaf Palace	hash	a2cd6aadae7e26f2	
 Gilt-Leaf Palace	0	-	(no mana cost) Land
 Gilt-Leaf Palace	1	-	As this land enters, you may reveal an Elf card from your hand. If you don't, this land enters tapped.
-Gilt-Leaf Palace	2	-	{T}: Add {B} or {G}.
+Gilt-Leaf Palace	2	family:tap-for-mana(B or G)	{T}: Add {B} or {G}.

@@ -92,6 +92,9 @@ public static class HollowOneFactory
     /// you've cycled or discarded this turn".</summary>
     public const int ReductionPerEvent = 2;
 
+    /// <summary>The printed cycling cost (CR 702.29a).</summary>
+    public const string CyclingCost = "{2}";
+
     /// <summary>
     /// Documented divergence from real-card rulings: cycling a card
     /// counts as one cycle AND one discard in v1 (so a single cycle
@@ -158,6 +161,9 @@ public static class HollowOneFactory
             description:
                 "This spell costs {2} less to cast for each card you've " +
                 "cycled or discarded this turn."));
+
+        // CR 702.29 — Cycling {2}, the card's second printed line.
+        Majik.Core.Keywords.CyclingFactory.Build(card, new ManaCostCost(CyclingCost));
 
         return card;
     }

@@ -11,6 +11,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -155,7 +156,7 @@ public class StargazeTests
         var chosen = new ChosenSpellParams(
             ModeIndex: null, X: 2,
             Targets: Array.Empty<IReadOnlyList<object>>(),
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
         foreach (var e in def.EffectFactory(chosen)) e.Execute();
 
         _alice.Zones.Hand.Count.Should().Be(2, "X = 2 cards go to hand on resolution");

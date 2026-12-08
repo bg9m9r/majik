@@ -158,7 +158,7 @@ public static class VojaJawsOfTheConclaveFactory
         var condition = new EventTriggerCondition<AttackersDeclaredEvent>((e, _) =>
             // "Whenever Voja attacks" — fires when Voja is among the declared
             // attackers (CR 508.3 — a self-attack trigger).
-            e.Combat.Attackers.Any(a => ReferenceEquals(a.Creature, card)));
+            e.Combat.AttackingCreatures().Any(a => ReferenceEquals(a, card)));
 
         var effect = new Effect(
             $"{CardName}: on attack, +X +1/+1 counters on each creature you control (X = Elves), draw per Wolf",

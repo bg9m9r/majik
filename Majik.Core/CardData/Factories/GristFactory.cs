@@ -297,7 +297,7 @@ public static class GristFactory
 
                 var players = rc.Game?.AllPlayers;
                 if (players == null) return default;
-                foreach (var opponent in players)
+                foreach (var opponent in ApnapOrdering.PlayersThisTurn(players))
                 {
                     // CR 102.1 — the controller is never an opponent.
                     if (ReferenceEquals(opponent, controller)) continue;

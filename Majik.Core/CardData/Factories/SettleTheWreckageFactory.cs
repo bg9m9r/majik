@@ -26,9 +26,9 @@ namespace Majik.Core.CardData.Factories;
 ///    (CR 506.2 — attacking creatures are the creatures declared as
 ///    attackers this combat that haven't been removed from combat) via
 ///    the caller-supplied <c>attackerLookup</c>. Production callers feed
-///    this from <see cref="Majik.Core.Combat.CombatManager.CurrentCombat"/>'s
-///    <see cref="Majik.Core.Combat.Combat.Attackers"/> list filtered to
-///    that player; tests inject the list directly.
+///    this from the game's combat
+///    (<see cref="Majik.Core.Combat.CombatStatus.AttackingCreatures"/>);
+///    tests inject the list directly.
 /// 2. Exile each attacker via <see cref="OracleSpellBinder.MoveToExile"/>
 ///    (CR 701.18 — exile from battlefield). MoveToExile is a non-destroy
 ///    move, so indestructible / regeneration DO NOT gate exile (CR 702.12b).
@@ -82,18 +82,15 @@ public static class SettleTheWreckageFactory
 
     /// <summary>
     /// The live cast path's definition (<see cref="Majik.Core.CardData.NamedSpellDefinitions"/>).
-    /// CR 506.2 — the attacking creatures are read from the live combat
-    /// membership at resolution.
+    /// CR 506.2 — the attacking creatures are read from the game's combat at
+    /// resolution.
     /// </summary>
     public static SpellDefinition Definition(Majik.Core.CardData.SpellTemplates.SpellBindContext ctx) =>
-        BuildSpellDefinition(ctx.Resolver, player =>
-        {
-            var combat = Majik.Core.Combat.CombatMembershipRegistryProvider.Current;
-            return combat.AttackingOrBlocking()
+        BuildSpellDefinition(ctx.Resolver, static player =>
+            Majik.Core.Combat.CombatStatus.AttackingCreatures(player)
                 .OfType<Creature>()
-                .Where(c => combat.IsAttacking(c) && ReferenceEquals(c.Controller, player))
-                .ToList();
-        });
+                .Where(c => ReferenceEquals(c.Controller, player))
+                .ToList());
 
     /// <summary>
     /// Build the <see cref="SpellDefinition"/> used when Settle the
@@ -106,9 +103,8 @@ public static class SettleTheWreckageFactory
     /// <see cref="GameContext"/> (chosen target → live game object).</param>
     /// <param name="attackerLookup">Returns the attacking creatures the
     /// argument player controls right now. Production callers wire this
-    /// from <see cref="Majik.Core.Combat.CombatManager.CurrentCombat"/>'s
-    /// <see cref="Majik.Core.Combat.Combat.Attackers"/> filtered to the
-    /// argument player's <see cref="Creature.Controller"/>. Tests inject
+    /// from the game's combat
+    /// (<see cref="Majik.Core.Combat.CombatStatus.AttackingCreatures"/>). Tests inject
     /// the list directly. Returning null / empty means no attackers —
     /// the spell still resolves (CR 608.2 — partial resolution) but no
     /// tutor is offered (N = 0).</param>

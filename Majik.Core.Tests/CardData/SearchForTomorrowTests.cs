@@ -14,6 +14,7 @@ using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -42,7 +43,7 @@ public class SearchForTomorrowTests
     private static ChosenSpellParams EmptyChoices() =>
         new(ModeIndex: null, X: null,
             Targets: Array.Empty<IReadOnlyList<object>>(),
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
 
     private static void Resolve(SpellDefinition spell)
     {
@@ -278,7 +279,7 @@ public class SearchForTomorrowTests
             _alice, 2, StepStateType.Upkeep, stack);
 
         var freeAgent = new ScriptedAgent();
-        freeAgent.QueueMana(ManaPayment.Empty);
+        freeAgent.QueueMana(PaymentAnswer.Proposed);
 
         var spell = await flow.CastAsync(
             ready!.Value.Owner, ready.Value.Card,

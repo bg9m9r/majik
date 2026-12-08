@@ -45,7 +45,7 @@ public class FaceDownExileMaskingTests
         var bobSees = ExiledAs(_alice, _bob);
         bobSees.IsFaceDown.Should().BeTrue();
         bobSees.Name.Should().Be(StateSnapshotter.FaceDownExileName);
-        bobSees.InstanceId.Should().Be(bear.InstanceId);
+        bobSees.InstanceId.Should().NotBe(bear.InstanceId, "that id would say which card it is");
         bobSees.ManaCost.Should().BeEmpty();
         bobSees.Types.Should().BeEmpty();
         bobSees.Power.Should().BeNull();
@@ -81,7 +81,8 @@ public class FaceDownExileMaskingTests
         var bob = EventPayloadBuilder.Build(moved!, _bob);
         bob.GetProperty("cardName").GetString().Should().Be(StateSnapshotter.FaceDownExileName);
         bob.GetProperty("isFaceDown").GetBoolean().Should().BeTrue();
-        bob.GetProperty("cardId").GetGuid().Should().Be(bear.InstanceId);
+        bob.GetProperty("cardId").GetGuid().Should().NotBe(bear.InstanceId)
+            .And.Be(ExiledAs(_alice, _bob).InstanceId, "the id the snapshot gives him");
         bob.TryGetProperty("manaCost", out _).Should().BeFalse();
         bob.TryGetProperty("power", out _).Should().BeFalse();
 

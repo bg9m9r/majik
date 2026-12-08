@@ -31,22 +31,23 @@ public static class OracleManaBinder
     private static IReadOnlyDictionary<CardSubtype, string> BasicLandColors
         => BasicLandManaColors.Map;
 
-    // A quoted ability a card GRANTS to OTHER objects via an anthem: the
-    // grammar is "<other objects> have \"…\"" (CR 613.1f / 702.49), e.g. Joraga
-    // Treespeaker's LEVEL 5+ "Elves you control have \"{T}: Add {G}{G}.\"". The
-    // anthem verb "have" (plural — granted to MANY other objects) is the
-    // distinguisher: it precedes the quoted run. A SINGULAR "has" describes the
-    // card's OWN ability — Dryad Arbor's reminder text "(This land … has
-    // \"{T}: Add {G}.\")" is the card's own intrinsic mana ability, NOT a grant
-    // — so "has"-quoted runs are deliberately NOT stripped. Anchoring on the
-    // " have " anthem verb keeps a card's own quoted reminder-text ability (the
-    // mana ability we DO want to re-home) intact while excising only abilities
-    // conferred on other permanents. The captured group is the quoted run +
-    // anything after it on the line (the grant clause is the line tail), so the
-    // whole granted ability is removed; the leading "have " is preserved.
-    private static readonly Regex QuotedAnthemGrantRegex = new(
-        "\\bhave\\s+\"[^\"]*\"",
-        RegexOptions.Singleline | RegexOptions.IgnoreCase);
+    // A quoted ability is one an effect gives to an object (CR 113.3, 613.1f),
+    // mostly to something else: "Equipped creature has \"{T}: Add …\"" (Paradise
+    // Mantle), "Enchanted land has …", "Lands you control have …", a token it
+    // creates ("a Powerstone token. (It's an artifact with \"{T}: Add {C}. …\")").
+    // The card's own only when the words before it give it to the card itself.
+    private static readonly Regex QuotedAbilityRegex = new("\"[^\"]*\"", RegexOptions.CultureInvariant);
+
+    // "This Saga gains" (Urza's Saga), "this creature has", "As long as this
+    // creature is modified, it has", "(This land isn't a spell, … it has"
+    // (Dryad Arbor), "this artifact enter as a copy …, it has". Those gained
+    // under a condition are bound without it (#5039).
+    private static readonly Regex GivenToThisCardRegex = new(
+        @"(?:\bthis (?:Saga|creature|land|artifact|enchantment) (?:gains|has)"
+        + @"|\bthis creature is \w+, it has"
+        + @"|\bThis land isn't a spell[^""()]*\bit has"
+        + @"|\bthis \w+ enter as a copy [^""]*\bit has)(?: \w+ and)?\s*$",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
     // #3949 — a mana ability whose cost is mana and {T}: "{R/G}, {T}: Add
     // {R}{R}, {R}{G}, or {G}{G}." (the filter lands), "{1}, {T}: Add one mana
@@ -76,8 +77,18 @@ public static class OracleManaBinder
 
     // {T}: Add one mana of any color.  — Mox Opal, City of Brass, etc.
     // Bind as five separate ManaAbility options (one per WUBRG).
+    // Not "... of any color in your commander's color identity": that clause
+    // is CommanderIdentityManaRegex's, and never five free colours.
     private static readonly Regex TapForAnyColorRegex = new(
-        @"\{T\}\s*:\s*Add\s+one\s+mana\s+of\s+any\s+color",
+        @"\{T\}\s*:\s*Add\s+one\s+mana\s+of\s+any\s+color(?!\s+in\s+your\s+commander)",
+        RegexOptions.IgnoreCase);
+
+    // {T}: Add one mana of any color in your commander's color identity.
+    // — Command Tower, Arcane Signet, Commander's Sphere, Path of Ancestry,
+    // Hidden Hideout (CR 903.4, 106.5). Bound by CommanderIdentityMana: only
+    // the colours of the controller's commanders' identity, none without one.
+    private static readonly Regex CommanderIdentityManaRegex = new(
+        @"(?<!,\s*)\{T\}\s*:\s*Add\s+one\s+mana\s+of\s+any\s+color\s+in\s+your\s+commander's\s+color\s+identity\.?",
         RegexOptions.IgnoreCase);
 
     // {T}, Pay 1 life: Add {U} or {R}.  — Modern Horizons "Horizon Canopy"
@@ -240,16 +251,9 @@ public static class OracleManaBinder
         var result = new List<ManaCost>();
         if (string.IsNullOrWhiteSpace(oracleText)) return result;
 
-        // CR 613.1f / 702.49 — re-homing (Agatha's Soul Cauldron) grants the
-        // imprinted creature's OWN activated abilities, NOT abilities it GRANTS
-        // to OTHER objects via an anthem ("<others> have \"…\""). A "{T}: Add …"
-        // clause inside such an anthem-granted quoted ability ("Elves you control
-        // have '{T}: Add {G}{G}.'" — Joraga Treespeaker's LEVEL 5+ anthem) is not
-        // the card's own ability, so strip it before scanning — otherwise the
-        // anthem's quoted mana ability would be wrongly re-homed onto the bearer
-        // (double-grant). Only the " have \"…\"" anthem grammar is stripped: a
-        // card's OWN quoted reminder-text ability ("(This land … has
-        // \"{T}: Add {G}.\")" — Dryad Arbor) uses singular "has" and is KEPT.
+        // Only the card's own abilities are re-homed (Agatha's Soul Cauldron),
+        // not one it gives to something else (Joraga Treespeaker's LEVEL 5+
+        // "Elves you control have …").
         oracleText = StripQuotedGrants(oracleText);
 
         // #3949 — a line whose cost is mana and {T} is never a free ability.
@@ -303,8 +307,8 @@ public static class OracleManaBinder
 
     private static void TryBindFromOracle(ICard card, CardEntity entity, Player controller)
     {
-        var text = entity.OracleText;
-        if (string.IsNullOrWhiteSpace(text)) return;
+        if (string.IsNullOrWhiteSpace(entity.OracleText)) return;
+        var text = StripQuotedGrants(entity.OracleText);
 
         text = BindRestrictedManaLines(card, text, controller);
         if (string.IsNullOrWhiteSpace(text)) return;
@@ -490,6 +494,15 @@ public static class OracleManaBinder
                 BindGemstoneMine(payLifeLand, text, controller);
                 return;
             }
+        }
+
+        // CR 903.4, 106.5 — "{T}: Add one mana of any color in your commander's
+        // color identity." is bound for every card that prints it by the one
+        // mechanism for the clause, then removed so nothing below reads it.
+        if (card is Permanent identityMana && CommanderIdentityManaRegex.IsMatch(text))
+        {
+            CommanderIdentityMana.AddTo(identityMana, controller);
+            text = CommanderIdentityManaRegex.Replace(text, string.Empty);
         }
 
         // Single source of truth for the bare-{T} mana clauses: ParseTapManaCosts
@@ -837,14 +850,16 @@ public static class OracleManaBinder
     }
 
     /// <summary>
-    /// Strip every double-quoted run (the text of abilities a card GRANTS to
-    /// OTHER objects) from <paramref name="oracleText"/> so the mana-clause scan
-    /// in <see cref="ParseTapManaCosts"/> only sees the card's OWN abilities
-    /// (CR 613.1f / 702.49). A blank line is left where each quoted run was so a
-    /// "{T}: Add …" clause is never accidentally spliced across the removal.
+    /// <paramref name="oracleText"/> without the text of the abilities the
+    /// card gives to something else, so a mana clause is read only from the
+    /// card's own abilities. The quotation marks are left, so no clause is
+    /// spliced across a removal.
     /// </summary>
     private static string StripQuotedGrants(string oracleText) =>
-        QuotedAnthemGrantRegex.Replace(oracleText, " have ");
+        !oracleText.Contains('"')
+            ? oracleText
+            : QuotedAbilityRegex.Replace(oracleText, quoted =>
+                GivenToThisCardRegex.IsMatch(oracleText[..quoted.Index]) ? quoted.Value : "\"\"");
 
 
     /// <summary>

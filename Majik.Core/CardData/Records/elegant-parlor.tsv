@@ -1,5 +1,5 @@
 card	line	proved by	text
 Elegant Parlor	hash	36187dec77e450d7	
 Elegant Parlor	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land — Mountain Plains
-Elegant Parlor	1	DeckLandLinesInAGameTests.ASurveilLand_EntersTapped_AndSurveilsOne, ReplacementsInAGameTests.ElegantParlor_EntersTapped	This land enters tapped.
+Elegant Parlor	1	DeckLandLinesInAGameTests.ASurveilLand_EntersTapped_AndSurveilsOne, ReplacementsInAGameTests.ElegantParlor_EntersTapped, family:enters-tapped(this)	This land enters tapped.
 Elegant Parlor	2	DeckLandLinesInAGameTests.ASurveilLand_EntersTapped_AndSurveilsOne, family:surveil(you;1;this enters)	When this land enters, surveil 1.

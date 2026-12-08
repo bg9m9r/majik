@@ -283,4 +283,79 @@ public sealed class PowerToughnessAndTimestampPositionsTests
         if (dryadFirst) subtypes.Should().BeEquivalentTo([CardSubtype.Island]);
         else subtypes.Should().BeEquivalentTo(FiveBasicTypes);
     }
+
+    /// <summary>CR 613.7a, first sentence, the later half: a static ability an effect gave the
+    /// object has that effect's timestamp when it is later than the object's. Shifting Woodland
+    /// is older than Dryad of the Ilysian Grove. As a copy of Blood Moon made after the Dryad
+    /// entered, its effect is the later one and Mutavault is only a Mountain; with Blood Moon's
+    /// ability as its own, the Dryad is later and Mutavault has every basic land type.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Rule613_7a_AnAbilityAnEffectGave_HasTheEffectsTimestamp_WhenThatIsLater(bool gainedAfterTheDryad)
+    {
+        var b = new LayerBoard();
+        var vault = b.Add(b.Alice, Mutavault);
+        var woodland = b.Add(b.Alice, Land("Shifting Woodland"));
+        b.Add(b.Alice, DryadOfTheIlysianGrove);
+        var copied = gainedAfterTheDryad ? b.Tick() : default;
+        b.Change(woodland, o => o with
+        {
+            Printed = BloodMoon with
+            {
+                Controller = b.Alice,
+                Abilities = [.. BloodMoon.Abilities.Select(a => AbilityInstance.Copied(a.Def, copied))],
+            },
+        });
+
+        var subtypes = b.Compute()[vault].Subtypes;
+
+        if (gainedAfterTheDryad) subtypes.Should().BeEquivalentTo([CardSubtype.Mountain]);
+        else subtypes.Should().BeEquivalentTo(FiveBasicTypes);
+    }
+
+    /// <summary>CR 613.7a, second sentence: an object with two static abilities effects gave it,
+    /// "base 1/1" and later "base 5/5", is 5/5. When the object itself is stamped again (it
+    /// became attached, was turned face up, transformed), the effects of both abilities have
+    /// its new stamp and keep their relative order: it is still 5/5.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Rule613_7a_AnObjectStampedAgain_KeepsTheOrderOfTheAbilitiesItWasGiven(bool stampedAgain)
+    {
+        var b = new LayerBoard();
+        var golem = b.Add(b.Alice, Creature("Golem", 3, 3));
+        var first = b.Tick();
+        var second = b.Tick();
+        b.Change(golem, o => o with
+        {
+            Printed = o.Printed with
+            {
+                Abilities = o.Printed.Abilities
+                    .Add(AbilityInstance.Copied(Static(Selector.Source, BaseIs(1, 1)), first))
+                    .Add(AbilityInstance.Copied(Static(Selector.Source, BaseIs(5, 5)), second)),
+            },
+        });
+        if (stampedAgain) b.Change(golem, o => o with { Timestamp = b.Tick() });
+
+        b.Compute()[golem].PowerToughness().Should().Be((5, 5));
+    }
+
+    /// <summary>CR 613.7n — an effect puts an object onto the battlefield and sets one of its
+    /// characteristics (CR 611.2e). The object is stamped as it enters and the effect as it is
+    /// created, after it, so the effect applies after the object's own static ability: "base
+    /// 5/5" from the effect wins over the object's own "base 1/1". No implemented card puts
+    /// the two in one layer, so this is the rule's only test.</summary>
+    [Fact]
+    public void Rule613_7n_TheEffectThatPutTheObjectOntoTheBattlefield_AppliesAfterItsOwnStaticAbility()
+    {
+        var b = new LayerBoard();
+        var golem = b.Add(b.Alice, Creature("Golem", 3, 3).WithAbilities(Static(Selector.Source, BaseIs(1, 1))));
+        var entered = b.State.Find(golem)!.Timestamp;
+
+        var created = b.ResolveOn(b.Alice, golem, BaseIs(5, 5));
+
+        (created.Timestamp > entered).Should().BeTrue("the object is stamped first (CR 613.7n)");
+        b.Compute()[golem].PowerToughness().Should().Be((5, 5));
+    }
 }

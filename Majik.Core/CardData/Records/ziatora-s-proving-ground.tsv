@@ -1,5 +1,5 @@
 card	line	proved by	text
 Ziatora's Proving Ground	hash	d1e079996d76e54c	
-Ziatora's Proving Ground	0	-	(no mana cost) Land — Swamp Mountain Forest
-Ziatora's Proving Ground	1	-	This land enters tapped.
-Ziatora's Proving Ground	2	-	Cycling {3}
+Ziatora's Proving Ground	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land — Swamp Mountain Forest
+Ziatora's Proving Ground	1	family:enters-tapped(this)	This land enters tapped.
+Ziatora's Proving Ground	2	family:cycling({3})	Cycling {3}

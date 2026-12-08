@@ -12,6 +12,7 @@ using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
 using Majik.TestSupport;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.Primitives;
 
@@ -183,7 +184,7 @@ public class PayUnlessCounterRiderTests : IDisposable
         var chosen = new ChosenSpellParams(
             null, null,
             new IReadOnlyList<object>[] { new[] { (object)bobSpell } },
-            ManaPayment.Empty);
+            PaymentPlan.Empty);
 
         var rc = ResolutionContext.For(
             _alice, agent: new ScriptedAgent(), game: Ctx(_alice, _alice, _bob, stack),

@@ -13,6 +13,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.Spells;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -161,7 +162,7 @@ public class ViolentOutburstTests
         foreach (var e in def.EffectFactory(new ChosenSpellParams(
             ModeIndex: null, X: null,
             Targets: System.Array.Empty<IReadOnlyList<object>>(),
-            Mana: ManaPayment.Empty)))
+            Mana: PaymentPlan.Empty)))
         {
             e.Execute();
         }
@@ -191,7 +192,7 @@ public class ViolentOutburstTests
             foreach (var e in def.EffectFactory(new ChosenSpellParams(
                 ModeIndex: null, X: null,
                 Targets: System.Array.Empty<IReadOnlyList<object>>(),
-                Mana: ManaPayment.Empty)))
+                Mana: PaymentPlan.Empty)))
             {
                 e.Execute();
             }

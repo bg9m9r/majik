@@ -79,26 +79,13 @@ public sealed class ExileUntilSourceLeaves
     /// <summary>The cards exiled with the source and not yet returned.</summary>
     public IReadOnlyList<ICard> Exiled => _held.Select(h => h.Card).ToList();
 
-    /// <summary>
-    /// CR 400.7 — <paramref name="source"/> is on the battlefield and, when
-    /// <paramref name="zoneChangesWhenTriggered"/> is known, has not changed
-    /// zones since then.
-    /// </summary>
-    public static bool IsSameObjectOnTheBattlefield(ICard source, int? zoneChangesWhenTriggered)
-    {
-        ArgumentNullException.ThrowIfNull(source);
-        if (source.Zone != ZoneType.Battlefield) return false;
-        return zoneChangesWhenTriggered is not int then
-            || source is not Card card
-            || card.ZoneChangeCount == then;
-    }
-
     /// <summary>CR 610.3c — whether the resolving ability may exile: its
-    /// source is still the object it triggered for.</summary>
+    /// source is still the object it triggered for
+    /// (<see cref="ResolutionContext.SourceIsStillThatPermanent"/>).</summary>
     public bool CanExile(ResolutionContext ctx)
     {
         ArgumentNullException.ThrowIfNull(ctx);
-        return IsSameObjectOnTheBattlefield(_source, ctx.SourceZoneChangesWhenTriggered);
+        return ctx.SourceIsStillThatPermanent(_source);
     }
 
     /// <summary>CR 610.3c — as <see cref="CanExile(ResolutionContext)"/>, for
@@ -106,7 +93,7 @@ public sealed class ExileUntilSourceLeaves
     public bool CanExile(TriggeredAbility trigger)
     {
         ArgumentNullException.ThrowIfNull(trigger);
-        return IsSameObjectOnTheBattlefield(_source, trigger.SourceZoneChangesWhenTriggered);
+        return ResolutionContext.IsStillThatPermanent(_source, trigger.SourceObject);
     }
 
     /// <summary>Exile <paramref name="card"/> until the source leaves, if the

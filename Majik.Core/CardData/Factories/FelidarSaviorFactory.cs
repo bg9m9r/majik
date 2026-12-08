@@ -128,10 +128,10 @@ public static class FelidarSaviorFactory
             Intent: BotIntent.Buff,
             // CR 109.5 — controller-scoped gather; the "other" rider drops
             // Felidar Savior itself.
-            CandidateGatherer: ctx => owner.Zones.Battlefield.GetCards()
+            CandidateGatherer: ctx => (card.Controller ?? owner).Zones.Battlefield.GetCards()
                 .Creatures()
                 .Where(c => !ReferenceEquals(c, card))
-                .Where(c => ReferenceEquals(c.Controller, owner))
+                .Where(c => ReferenceEquals(c.Controller, card.Controller ?? owner))
                 .Cast<object>()
                 .ToList());
 

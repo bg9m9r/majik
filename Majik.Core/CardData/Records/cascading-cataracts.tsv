@@ -1,6 +1,6 @@
 card	line	proved by	text
 Cascading Cataracts	hash	42aba8328160326d	
 Cascading Cataracts	0	-	(no mana cost) Land
-Cascading Cataracts	1	-	Indestructible
-Cascading Cataracts	2	-	{T}: Add {C}.
+Cascading Cataracts	1	family:indestructible(this)	Indestructible
+Cascading Cataracts	2	family:tap-for-mana(C)	{T}: Add {C}.
 Cascading Cataracts	3	-	{5}, {T}: Add five mana in any combination of colors.

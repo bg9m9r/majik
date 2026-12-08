@@ -17,6 +17,7 @@ using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -234,7 +235,7 @@ public class MistriseVillageFactoryTests : IDisposable
         var bolt = new Instant("Lightning Bolt", "{R}") { Owner = _alice, Zone = ZoneType.Hand };
 
         var agent = new ScriptedAgent();
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1,
             StepStateType.PreCombatMain, _stack);
 
@@ -259,7 +260,7 @@ public class MistriseVillageFactoryTests : IDisposable
         // Alice casts a spell → gets CannotBeCountered stamp.
         var aliceBolt = new Instant("Lightning Bolt", "{R}") { Owner = _alice, Zone = ZoneType.Hand };
         var agent1 = new ScriptedAgent();
-        agent1.QueueMana(ManaPayment.Empty);
+        agent1.QueueMana(PaymentAnswer.Proposed);
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1,
             StepStateType.PreCombatMain, _stack);
 
@@ -296,7 +297,7 @@ public class MistriseVillageFactoryTests : IDisposable
         // First spell — consumes the rider.
         var first = new Instant("Bolt1", "{R}") { Owner = _alice, Zone = ZoneType.Hand };
         var agent1 = new ScriptedAgent();
-        agent1.QueueMana(ManaPayment.Empty);
+        agent1.QueueMana(PaymentAnswer.Proposed);
         var spell1 = await _flow.CastAsync(
             _alice, first,
             SpellDefinition.Vanilla(_ => Array.Empty<IEffect>()),
@@ -307,7 +308,7 @@ public class MistriseVillageFactoryTests : IDisposable
         // Second spell — rider was already consumed.
         var second = new Instant("Bolt2", "{R}") { Owner = _alice, Zone = ZoneType.Hand };
         var agent2 = new ScriptedAgent();
-        agent2.QueueMana(ManaPayment.Empty);
+        agent2.QueueMana(PaymentAnswer.Proposed);
         var spell2 = await _flow.CastAsync(
             _alice, second,
             SpellDefinition.Vanilla(_ => Array.Empty<IEffect>()),

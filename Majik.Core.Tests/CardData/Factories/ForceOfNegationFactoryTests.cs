@@ -15,6 +15,7 @@ using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -75,7 +76,7 @@ public class ForceOfNegationFactoryTests
         var pitchCost = new PitchAlternativeCost(ManaColor.Blue, counterspell, lifeCost: 0);
         var agent = new ScriptedAgent();
         agent.QueueTargets(new[] { (object)bobSpell });
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _bob, 2, StepStateType.PreCombatMain, _stack);
 
         await _flow.CastAsync(
@@ -112,7 +113,7 @@ public class ForceOfNegationFactoryTests
         var pitchCost = new PitchAlternativeCost(ManaColor.Blue, pitchCard, lifeCost: 0);
         var agent = new ScriptedAgent();
         agent.QueueTargets(new[] { (object)bobCreatureSpell });
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _bob, 2, StepStateType.PreCombatMain, _stack);
 
         // CR 601.2c: the target is already illegal when the spell is cast, so
@@ -145,7 +146,7 @@ public class ForceOfNegationFactoryTests
 
         var agent = new ScriptedAgent();
         agent.QueueTargets(new[] { (object)bobSpell });
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
 
         await _flow.CastAsync(

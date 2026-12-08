@@ -4,4 +4,4 @@ Batterskull	0	-	{5} Artifact — Equipment
 Batterskull	1	-	Living weapon
 Batterskull	2	-	Equipped creature gets +4/+4 and has vigilance and lifelink.
 Batterskull	3	-	{3}: Return this Equipment to its owner's hand.
-Batterskull	4	-	Equip {5}
+Batterskull	4	family:equip({5})	Equip {5}

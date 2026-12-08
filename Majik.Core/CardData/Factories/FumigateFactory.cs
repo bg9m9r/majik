@@ -5,6 +5,7 @@ using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
+using Majik.Core.Services;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -123,7 +124,7 @@ public static class FumigateFactory
                     // mutates the source zone in place (collection-modified
                     // guard).
                     var creatures = new List<Permanent>();
-                    foreach (var pl in allPlayers)
+                    foreach (var pl in ApnapOrdering.PlayersThisTurn(allPlayers))
                     {
                         if (pl == null) continue;
                         creatures.AddRange(

@@ -13,6 +13,7 @@ using Majik.Core.Services;
 using Majik.Core.Zones;
 using Xunit;
 using Majik.TestSupport;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -112,7 +113,7 @@ public class AnimateDeadFactoryTests
             ModeIndex: null,
             X: null,
             Targets: new[] { new object[] { giant } },
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
 
         foreach (var e in def.EffectFactory(chosen)) e.Execute();
 

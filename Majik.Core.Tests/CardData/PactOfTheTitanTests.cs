@@ -12,6 +12,7 @@ using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -76,7 +77,7 @@ public class PactOfTheTitanTests
             ModeIndex: null,
             X: null,
             Targets: Array.Empty<object[]>(),
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
 
         foreach (var effect in def.EffectFactory(chosen)) effect.Execute();
 
@@ -110,7 +111,7 @@ public class PactOfTheTitanTests
         var chosen = new ChosenSpellParams(
             ModeIndex: null, X: null,
             Targets: Array.Empty<object[]>(),
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
         foreach (var effect in def.EffectFactory(chosen)) effect.Execute();
 
         // Token was created.
@@ -147,7 +148,7 @@ public class PactOfTheTitanTests
         var chosen = new ChosenSpellParams(
             ModeIndex: null, X: null,
             Targets: Array.Empty<object[]>(),
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
         foreach (var effect in def.EffectFactory(chosen)) effect.Execute();
 
         // Alice's mana pool is empty — PayMana({4}{R}) will fail.
@@ -176,7 +177,7 @@ public class PactOfTheTitanTests
         var chosen = new ChosenSpellParams(
             ModeIndex: null, X: null,
             Targets: Array.Empty<object[]>(),
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
         foreach (var effect in def.EffectFactory(chosen)) effect.Execute();
 
         // Bob's upkeep first — should NOT fire Alice's pact.

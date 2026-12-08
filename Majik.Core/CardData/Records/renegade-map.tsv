@@ -1,5 +1,5 @@
 card	line	proved by	text
 Renegade Map	hash	80da2a177295f19b	
 Renegade Map	0	-	{1} Artifact
-Renegade Map	1	-	This artifact enters tapped.
+Renegade Map	1	family:enters-tapped(this)	This artifact enters tapped.
 Renegade Map	2	-	{T}, Sacrifice this artifact: Search your library for a basic land card, reveal it, put it into your hand, then shuffle.

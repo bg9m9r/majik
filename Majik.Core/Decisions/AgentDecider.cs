@@ -1,3 +1,4 @@
+using Majik.Core.Payments;
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Keywords;
@@ -34,8 +35,7 @@ internal enum PromptMethod
     ChooseModes,
     ChooseModesAmong,
     OrderTriggers,
-    ChooseManaSources,
-    ChooseManaSourcesFor,
+    ChoosePayment,
     DeclareAttackers,
     DeclareBlockers,
     ChooseScryDecision,
@@ -202,14 +202,8 @@ internal sealed class AgentDecider(IPlayerAgent agent) : IDecider
                 return As<TAnswer, IReadOnlyList<ITriggeredAbility>>(
                     Agent.OrderTriggersAsync(view, ((ChooseOrder<ITriggeredAbility>)d).Items, ct));
 
-            case PromptMethod.ChooseManaSources:
-                return As<TAnswer, ManaPayment>(Agent.ChooseManaSourcesAsync(view, ((Pay)d).Cost, ct));
-
-            case PromptMethod.ChooseManaSourcesFor:
-            {
-                var p = (Pay)d;
-                return As<TAnswer, ManaPayment>(Agent.ChooseManaSourcesForAsync(view, p.Cost, p.Subject!, ct));
-            }
+            case PromptMethod.ChoosePayment:
+                return As<TAnswer, PaymentAnswer>(Agent.ChoosePaymentAsync(view, ((Pay)d).Request, ct));
 
             case PromptMethod.DeclareAttackers:
                 return As<TAnswer, CombatPlan>(Agent.DeclareAttackersAsync(view, ((DeclareAttackers)d).Eligible, ct));
@@ -317,7 +311,7 @@ internal sealed class AgentDecider(IPlayerAgent agent) : IDecider
         ChoosePriorityAction => PromptMethod.ChoosePriorityAction,
         ChooseMulligan => PromptMethod.ChooseMulligan,
         ChooseTargets => PromptMethod.ChooseTargets,
-        Pay pay => pay.Subject is null ? PromptMethod.ChooseManaSources : PromptMethod.ChooseManaSourcesFor,
+        Pay => PromptMethod.ChoosePayment,
         DeclareAttackers => PromptMethod.DeclareAttackers,
         DeclareBlockers => PromptMethod.DeclareBlockers,
         YesNo yesNo => yesNo.Context.Reason switch

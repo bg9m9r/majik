@@ -8,6 +8,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Xunit;
 using Majik.TestSupport;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData.SpellTemplates.Templates.Damage;
 
@@ -24,7 +25,7 @@ public class SpellDamageEventTests
         new(
             ModeIndex: null, X: null,
             Targets: new IReadOnlyList<object>[] { new[] { target } },
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
 
     [Fact]
     public void DamageCreatureSpell_PublishesDamageDealt_WithSpellType()

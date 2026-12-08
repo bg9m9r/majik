@@ -105,9 +105,7 @@ public static class DressDownFactory
         // the supplied TriggerManager when present so it surfaces on the stack
         // in real games; the shape-only path still attaches it so dispatcher /
         // identity tests see the cantrip.
-        var drawEffect = new Effect(
-            $"{CardName}: enters — draw a card",
-            () => Fx.DrawCards(owner, 1));
+        var drawEffect = Fx.ControllerDraws(card, 1, $"{CardName}: enters — draw a card");
 
         var etbDraw = new TriggeredAbility(
             source: card,

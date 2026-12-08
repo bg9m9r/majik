@@ -23,7 +23,6 @@ public static class UnprovedThreeSeatLines
 {
     public static readonly IReadOnlyDictionary<string, int> EachOpponent = new Dictionary<string, int>(StringComparer.Ordinal)
     {
-        ["Adeline, Resplendent Cathar|3"] = 3953,
         ["Ashiok, Dream Render|2"] = 4832,
         ["Atarka's Command|3"] = 4233,
         ["Creeping Chill|1"] = 4237,
@@ -31,7 +30,6 @@ public static class UnprovedThreeSeatLines
         ["Liliana's Triumph|1"] = 4043,
         ["Lunar Convocation|1"] = 4788,
         ["Narset, Parter of Veils|1"] = 4789,
-        ["Soaring Thought-Thief|4"] = 3953,
         ["Teferi, Time Raveler|1"] = 4422,
     };
 

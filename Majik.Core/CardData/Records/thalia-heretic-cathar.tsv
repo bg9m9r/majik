@@ -1,5 +1,5 @@
 card	line	proved by	text
 Thalia, Heretic Cathar	hash	63e6df308c6621c7	
 Thalia, Heretic Cathar	0	-	{2}{W} Legendary Creature — Human Soldier 3/2
-Thalia, Heretic Cathar	1	-	First strike
+Thalia, Heretic Cathar	1	family:combat-keyword(first strike)	First strike
 Thalia, Heretic Cathar	2	-	Creatures and nonbasic lands your opponents control enter tapped.

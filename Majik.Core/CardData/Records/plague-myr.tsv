@@ -1,5 +1,5 @@
 card	line	proved by	text
 Plague Myr	hash	cdc07495f29245b5	
-Plague Myr	0	-	{2} Artifact Creature — Phyrexian Myr 1/1
-Plague Myr	1	-	Infect
-Plague Myr	2	-	{T}: Add {C}.
+Plague Myr	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2} Artifact Creature — Phyrexian Myr 1/1
+Plague Myr	1	family:infect(this)	Infect
+Plague Myr	2	family:tap-for-mana(C)	{T}: Add {C}.

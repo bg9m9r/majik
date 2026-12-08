@@ -1,4 +1,4 @@
 card	line	proved by	text
 Brightblade Stoat	hash	f21916e362e9a221	
-Brightblade Stoat	0	-	{1}{W} Creature — Weasel Soldier 2/2
-Brightblade Stoat	1	-	First strike, lifelink
+Brightblade Stoat	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{W} Creature — Weasel Soldier 2/2
+Brightblade Stoat	1	family:combat-keyword(first strike;lifelink)	First strike, lifelink

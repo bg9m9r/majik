@@ -1,3 +1,4 @@
+using Majik.Core.Payments;
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Combat;
@@ -255,17 +256,10 @@ internal sealed class ChannelAgent : IPlayerAgent
             Via = PromptMethod.OrderTriggers,
         }, ct);
 
-    public Task<ManaPayment> ChooseManaSourcesAsync(GameContext ctx, ManaCost cost, CancellationToken ct = default) =>
-        Ask(new Pay(Seat, Cx(DecisionReason.Mana, ctx), cost)
+    public Task<PaymentAnswer> ChoosePaymentAsync(GameContext ctx, PaymentRequest request, CancellationToken ct = default) =>
+        Ask(new Pay(Seat, Cx(DecisionReason.Mana, ctx, source: request?.Source), request!)
         {
-            Via = PromptMethod.ChooseManaSources,
-        }, ct);
-
-    public Task<ManaPayment> ChooseManaSourcesForAsync(
-        GameContext ctx, ManaCost cost, ManaPaymentSubject subject, CancellationToken ct = default) =>
-        Ask(new Pay(Seat, Cx(DecisionReason.Mana, ctx, source: subject?.Source), cost, subject)
-        {
-            Via = PromptMethod.ChooseManaSourcesFor,
+            Via = PromptMethod.ChoosePayment,
         }, ct);
 
     public Task<CombatPlan> DeclareAttackersAsync(

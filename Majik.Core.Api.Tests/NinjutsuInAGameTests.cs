@@ -3,7 +3,6 @@ using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using AttackerDeclaration = Majik.Core.Players.Agents.AttackerDeclaration;
 using BlockerDeclaration = Majik.Core.Players.Agents.BlockerDeclaration;
-using CombatMembershipRegistryProvider = Majik.Core.Combat.CombatMembershipRegistryProvider;
 using Majik.Core.Domain.DomainEvents;
 using Majik.Core.Keywords;
 using Majik.Core.Players;
@@ -83,14 +82,14 @@ public sealed class NinjutsuInAGameTests
         });
         script.QueuePriorityAt(StepStateType.DeclareBlockers, ctx =>
         {
-            var combat = CombatMembershipRegistryProvider.Current;
+            var combat = game.Game.Combat!;
             onTheStack = (ctx.Stack.Count, ninja.Zone, memnite.Zone, combat.IsAttacking(memnite));
             return PriorityAction.Pass;
         });
         script.QueuePriorityAt(StepStateType.DeclareBlockers, _ =>
         {
-            var combat = CombatMembershipRegistryProvider.Current;
-            resolved = (combat.Attacking().ToList(), ninja.IsTapped, combat.AttackedBy(ninja), combat.IsUnblocked(ninja));
+            var combat = game.Game.Combat!;
+            resolved = (combat.AttackingCreatures().ToList(), ninja.IsTapped, combat.DefenderOf(ninja), combat.IsUnblocked(ninja));
             return PriorityAction.Pass;
         });
         script.QueueYesNo(true); // "you may draw a card"
@@ -253,7 +252,7 @@ public sealed class NinjutsuInAGameTests
         script.QueuePriorityAt(StepStateType.DeclareBlockers, _ => PriorityAction.Pass);
         script.QueuePriorityAt(StepStateType.DeclareBlockers, _ =>
         {
-            attacked = CombatMembershipRegistryProvider.Current.AttackedBy(ninja);
+            attacked = game.Game.Combat!.DefenderOf(ninja);
             return PriorityAction.Pass;
         });
         script.QueueYesNo(false);

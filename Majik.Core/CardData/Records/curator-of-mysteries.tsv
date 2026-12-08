@@ -1,6 +1,6 @@
 card	line	proved by	text
 Curator of Mysteries	hash	451d06bf904720a1	
 Curator of Mysteries	0	-	{2}{U}{U} Creature — Sphinx 4/4
-Curator of Mysteries	1	-	Flying
+Curator of Mysteries	1	family:combat-keyword(flying)	Flying
 Curator of Mysteries	2	-	Whenever you cycle or discard another card, scry 1.
-Curator of Mysteries	3	-	Cycling {U}
+Curator of Mysteries	3	family:cycling({U})	Cycling {U}

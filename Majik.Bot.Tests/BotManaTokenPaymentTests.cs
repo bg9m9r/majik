@@ -24,9 +24,9 @@ public class BotManaTokenPaymentTests
         var forest = Forest(s);
         var treasure = OnBattlefield(s, TokenFactory.CreateTreasure(s.Self));
 
-        var payment = await new BotPlayerAgent(s.Self, new BotConfig("Burn")).ChooseManaSourcesAsync(s.Context, ManaCost.Parse("1G"));
+        var payment = await new BotPlayerAgent(s.Self, new BotConfig("Burn")).ChoosePaymentAsync(s.Context, Majik.TestSupport.TestPayments.Request(s.Self, "1G"));
 
-        payment.Sources.Should().BeEquivalentTo(new ICard[] { forest, treasure });
+        Majik.TestSupport.TestPayments.SourcesOf(payment, s.Self).Should().BeEquivalentTo(new ICard[] { forest, treasure });
     }
 
     [Fact]
@@ -36,9 +36,9 @@ public class BotManaTokenPaymentTests
         var forest = Forest(s);
         var spawn = OnBattlefield(s, TokenFactory.CreateEldraziSpawn(s.Self));
 
-        var payment = await new BotPlayerAgent(s.Self, new BotConfig("Burn")).ChooseManaSourcesAsync(s.Context, ManaCost.Parse("1G"));
+        var payment = await new BotPlayerAgent(s.Self, new BotConfig("Burn")).ChoosePaymentAsync(s.Context, Majik.TestSupport.TestPayments.Request(s.Self, "1G"));
 
-        payment.Sources.Should().BeEquivalentTo(new ICard[] { forest, spawn });
+        Majik.TestSupport.TestPayments.SourcesOf(payment, s.Self).Should().BeEquivalentTo(new ICard[] { forest, spawn });
     }
 
     [Fact]
@@ -49,9 +49,9 @@ public class BotManaTokenPaymentTests
         Forest(s);
         OnBattlefield(s, TokenFactory.CreateTreasure(s.Self));
 
-        var payment = await new BotPlayerAgent(s.Self, new BotConfig("Burn")).ChooseManaSourcesAsync(s.Context, ManaCost.Parse("1G"));
+        var payment = await new BotPlayerAgent(s.Self, new BotConfig("Burn")).ChoosePaymentAsync(s.Context, Majik.TestSupport.TestPayments.Request(s.Self, "1G"));
 
-        payment.Sources.Should().BeEmpty("auto-pay, which taps the two Forests, pays");
+        Majik.TestSupport.TestPayments.SourcesOf(payment, s.Self).Should().BeEmpty("auto-pay, which taps the two Forests, pays");
     }
 
     [Fact]
@@ -65,9 +65,9 @@ public class BotManaTokenPaymentTests
             additionalCostPayer: _ => { }, tapsAsCost: false)
         { CostSacrificesOrDiscards = true, CostSacrificesOnlyItsSource = true });
 
-        var payment = await new BotPlayerAgent(s.Self, new BotConfig("Burn")).ChooseManaSourcesAsync(s.Context, ManaCost.Parse("1G"));
+        var payment = await new BotPlayerAgent(s.Self, new BotConfig("Burn")).ChoosePaymentAsync(s.Context, Majik.TestSupport.TestPayments.Request(s.Self, "1G"));
 
-        payment.Sources.Should().BeEmpty();
+        Majik.TestSupport.TestPayments.SourcesOf(payment, s.Self).Should().BeEmpty();
     }
 
     private static Land Forest(BotTestScenario s)

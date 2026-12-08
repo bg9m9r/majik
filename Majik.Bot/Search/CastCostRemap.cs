@@ -52,7 +52,7 @@ internal static class CastCostRemap
 
         var additional = action.AdditionalCosts?
             .Select(c => c is KickerAdditionalCost k
-                ? new KickerAdditionalCost(card, k.KickerCost, k.PaidWithManaCost)
+                ? new KickerAdditionalCost(card, k.KickerCost)
                 : c)
             .ToList();
 

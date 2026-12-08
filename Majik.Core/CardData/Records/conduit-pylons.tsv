@@ -1,6 +1,6 @@
 card	line	proved by	text
 Conduit Pylons	hash	d03d34e08042856b	
-Conduit Pylons	0	-	(no mana cost) Land — Desert
+Conduit Pylons	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land — Desert
 Conduit Pylons	1	family:surveil(you;1;this enters)	When this land enters, surveil 1.
-Conduit Pylons	2	-	{T}: Add {C}.
-Conduit Pylons	3	-	{1}, {T}: Add one mana of any color.
+Conduit Pylons	2	family:tap-for-mana(C)	{T}: Add {C}.
+Conduit Pylons	3	family:pay-and-tap-for-mana(1;any color)	{1}, {T}: Add one mana of any color.

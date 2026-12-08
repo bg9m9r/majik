@@ -8,6 +8,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData.SpellTemplates.Templates.Bespoke;
 
@@ -108,7 +109,7 @@ public class MassDamageFromSourcePowerTemplateTests
         var chosen = new ChosenSpellParams(
             ModeIndex: null, X: null,
             Targets: new IReadOnlyList<object>[] { new object[] { source } },
-            Mana: new ManaPayment(Array.Empty<ICard>()),
+            Mana: PaymentPlan.Empty,
             AllPlayers: new[] { alice, bob });
 
         foreach (var e in def!.EffectFactory(chosen)) e.Execute();
@@ -141,7 +142,7 @@ public class MassDamageFromSourcePowerTemplateTests
         var chosen = new ChosenSpellParams(
             ModeIndex: null, X: null,
             Targets: new IReadOnlyList<object>[] { new object[] { source } },
-            Mana: new ManaPayment(Array.Empty<ICard>()),
+            Mana: PaymentPlan.Empty,
             AllPlayers: new[] { alice, bob, carol });
 
         foreach (var e in def!.EffectFactory(chosen)) e.Execute();
@@ -171,7 +172,7 @@ public class MassDamageFromSourcePowerTemplateTests
         var chosen = new ChosenSpellParams(
             ModeIndex: null, X: null,
             Targets: new IReadOnlyList<object>[] { new object[] { source } },
-            Mana: new ManaPayment(Array.Empty<ICard>()),
+            Mana: PaymentPlan.Empty,
             AllPlayers: new[] { alice, bob });
 
         foreach (var e in def!.EffectFactory(chosen)) e.Execute();

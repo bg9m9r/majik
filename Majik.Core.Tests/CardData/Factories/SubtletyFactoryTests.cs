@@ -15,6 +15,7 @@ using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 using Creature = Majik.Core.Cards.Creature;
 
 namespace Majik.Core.Tests.CardData.Factories;
@@ -88,7 +89,7 @@ public class SubtletyFactoryTests
             ManaCost.Zero, ManaColor.Blue, pitchCard);
 
         var agent = new ScriptedAgent();
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
 
         await _flow.CastAsync(
@@ -145,7 +146,7 @@ public class SubtletyFactoryTests
 
         // Cast Subtlety normally (no alternative cost).
         var agent = new ScriptedAgent();
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
 
         await _flow.CastAsync(
@@ -215,7 +216,7 @@ public class SubtletyFactoryTests
         AgentRegistry.Set(_bob, bobAgent);
 
         var aliceAgent = new ScriptedAgent();
-        aliceAgent.QueueMana(ManaPayment.Empty);
+        aliceAgent.QueueMana(PaymentAnswer.Proposed);
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
 
         await _flow.CastAsync(
@@ -274,7 +275,7 @@ public class SubtletyFactoryTests
         AgentRegistry.Set(_bob, bobAgent);
 
         var aliceAgent = new ScriptedAgent();
-        aliceAgent.QueueMana(ManaPayment.Empty);
+        aliceAgent.QueueMana(PaymentAnswer.Proposed);
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
 
         await _flow.CastAsync(

@@ -50,19 +50,13 @@ public sealed class CharacteristicsInAGameTests
     /// They are not claimed (#4334).</summary>
     public static readonly IReadOnlyDictionary<string, string> NotYet = new Dictionary<string, string>(StringComparer.Ordinal)
     {
-        ["Ceremonious Rejection"] = "#4374 the proof casts with an empty stack; a counterspell has no target",
         ["Cling to Dust"] = "#4374 the proof casts with an empty stack; a spell that needs a spell or a graveyard card as its target has none",
-        ["Daze"] = "#4374 the proof casts with an empty stack; a spell that needs a spell or a graveyard card as its target has none",
+        ["Daze"] = "#4910 one mana short, its alternative cost still pays for it",
+        ["Dispel"] = "#4374 the proof has no spell that costs {0} for a spell that answers only instants",
         ["Fireblast"] = "#4910 one mana short, its alternative cost still pays for it",
-        ["Flare of Denial"] = "#4374 the proof casts with an empty stack; a spell that needs a spell or a graveyard card as its target has none",
         ["Flare of Duplication"] = "#4374 the proof casts with an empty stack; a spell that needs a spell or a graveyard card as its target has none",
-        ["Foil"] = "#4374 the proof casts with an empty stack; a spell that needs a spell or a graveyard card as its target has none",
-        ["Force of Will"] = "#4374 the proof casts with an empty stack; a spell that needs a spell or a graveyard card as its target has none",
         ["Fury"] = "#4910 alone on the battlefield, its enters ability can only target itself",
-        ["Lotus Petal"] = "#4910 the proof has no \"one mana short\" case for a card that costs {0}",
-        ["Metallic Rebuke"] = "#4374 the proof casts with an empty stack; a spell that needs a spell or a graveyard card as its target has none",
-        ["Miscalculation"] = "#4374 the proof casts with an empty stack; a spell that needs a spell or a graveyard card as its target has none",
-        ["Phyrexian Walker"] = "#4910 the proof has no \"one mana short\" case for a card that costs {0}",
+        ["Mantis Rider"] = "#4973 the snapshot shows its mana cost out of the printed order",
         ["Red Elemental Blast"] = "#4374 the proof casts with an empty stack; a spell that needs a spell or a graveyard card as its target has none",
         ["Snuff Out"] = "#4910 one mana short, its alternative cost still pays for it",
         ["Urza's Mine"] = "#4373 the snapshot shows the subtype \"Urzas\", not \"Urza's\"",
@@ -127,7 +121,8 @@ public sealed class CharacteristicsInAGameTests
         {
             await CastForExactlyItsCost(printed);
             // A Phyrexian pip may be paid with 2 life instead of mana (CR 107.4f): a cost with one is castable a mana short.
-            if (!(printed.ManaCost ?? "").Contains("/P", StringComparison.Ordinal))
+            // A card that costs {0} has no smaller payment: it is cast with no mana at all (#4910).
+            if (!(printed.ManaCost ?? "").Contains("/P", StringComparison.Ordinal) && PayingLands(printed).Count > 0)
             {
                 await NotCastable(printed, OneShort(printed), "one mana short");
                 if (WrongColour(printed) is { } wrong)
@@ -154,11 +149,13 @@ public sealed class CharacteristicsInAGameTests
         bool? offered = null;
         CardSnapshotDto? onStack = null;
         var sent = false;
+        var first = SpellToAnswer(t, printed);
 
         GameCommand? Alice(PromptDto p)
         {
             if (!t.AliceTurn || !t.IsMain) return null;
-            if (!sent && t.StackCount == 0)
+            if (first.Cast(t) is { } before) return before;
+            if (!sent && t.StackCount == first.StackBefore)
             {
                 offered = p.LegalActions?.CastableCardIds?.Contains(card.InstanceId) == true;
                 sent = true;
@@ -170,6 +167,7 @@ public sealed class CharacteristicsInAGameTests
         }
 
         await t.RunAsync(Alice, maxTurns: 1);
+        first.WasAnswered(printed);
 
         t.Problems.Should().BeEmpty($"{printed.Name} is cast for exactly its printed cost");
         offered.Should().BeTrue($"{printed.Name} is offered with lands that make {printed.ManaCost}");
@@ -212,10 +210,13 @@ public sealed class CharacteristicsInAGameTests
         t.XAnswer = x;
         bool? offered = null;
         var sent = false;
+        var first = SpellToAnswer(t, printed);
 
         await t.RunAsync(p =>
         {
-            if (sent || !t.AliceTurn || !t.IsMain || t.StackCount > 0) return null;
+            if (!t.AliceTurn || !t.IsMain) return null;
+            if (first.Cast(t) is { } before) return before;
+            if (sent || t.StackCount != first.StackBefore) return null;
             sent = true;
             offered = p.LegalActions?.CastableCardIds?.Contains(card.InstanceId) == true;
             return LiveTable.Cast(card, x);
@@ -297,7 +298,13 @@ public sealed class CharacteristicsInAGameTests
 
     private static async Task LandIsPlayedAsALand(Printed printed)
     {
-        var t = LiveTable.Create(new Seat(Hand: new[] { printed.Name, "Wastes" }), new Seat());
+        // #4999 — a land whose own enters ability returns a land returns itself
+        // when it is the only one: another land is there for it to return.
+        var returnsALand = (Repo.GetByName(printed.Name)?.OracleText ?? "")
+            .Contains(Majik.Core.Api.Tests.Families.LandEntersReturnALandLinesInAGameTests.Line, StringComparison.Ordinal);
+        var t = LiveTable.Create(
+            new Seat(Hand: new[] { printed.Name, "Wastes" }, Battlefield: returnsALand ? new[] { "Wastes" } : []), new Seat());
+        if (returnsALand) t.PreferTargets.Add(t.Alice.Zones.Battlefield.GetCards().Single().InstanceId);
         var land = t.In(t.Alice, ZoneType.Hand, printed.Name);
         var second = t.Alice.Zones.Hand.GetCards().First(c => c.Name == "Wastes" && c.InstanceId != land.InstanceId);
         bool? playable = null, castable = null, secondPlayable = null;
@@ -377,11 +384,54 @@ public sealed class CharacteristicsInAGameTests
         var t = LiveTable.Create(
             // The deck's split card is built as a card named after its first
             // half (#4118: see NotYet), so it is placed by that name.
-            new Seat(Hand: [printed.Faces?[0].Name ?? printed.Name, .. spare], Battlefield: [.. lands, .. fodder]),
+            new Seat(Hand: [printed.Faces?[0].Name ?? printed.Name, .. spare, .. SpellItAnswers(text) is { } spell ? new[] { spell } : []],
+                Battlefield: [.. lands, .. fodder]),
             new Seat(Battlefield: new[] { "Hill Giant", "Memnite" }.Concat(bobAlso).ToArray()));
         t.PreferTargets.Add(t.Bob.Id);
         return t;
     }
+
+    /// <summary>A spell whose only target is a spell cannot be cast with an
+    /// empty stack (CR 601.2c, #4374): its caster first casts a spell that
+    /// costs {0} for it to answer. A creature spell where the text asks for
+    /// one, else an artifact spell (noncreature and colourless). Null for
+    /// every other card.</summary>
+    private static string? SpellItAnswers(string text)
+    {
+        var m = System.Text.RegularExpressions.Regex.Match(text, @"Counter target (?<kind>noncreature |colorless |creature |artifact |artifact or enchantment )?spell");
+        // A modal spell with a mode that needs no spell is cast with that mode (Pyroblast).
+        if (!m.Success || text.StartsWith("Choose one", StringComparison.Ordinal)) return null;
+        return m.Groups["kind"].Value == "creature " ? "Memnite" : "Lotus Petal";
+    }
+
+    /// <summary>The spell cast before the card of the proof, if it needs one.</summary>
+    private sealed class Answered(ICard? spell)
+    {
+        private bool _sent;
+
+        /// <summary>How many objects are on the stack when the card is cast.</summary>
+        public int StackBefore => spell is null ? 0 : 1;
+
+        /// <summary>The cast of the first spell, once, with an empty stack.</summary>
+        public GameCommand? Cast(LiveTable table)
+        {
+            if (spell is null || _sent || table.StackCount != 0) return null;
+            _sent = true;
+            return LiveTable.Cast(spell);
+        }
+
+        /// <summary>The spell the card answered was countered (CR 701.6a).</summary>
+        public void WasAnswered(Printed printed)
+        {
+            if (spell is null) return;
+            spell.Zone.Should().Be(ZoneType.Graveyard, $"{printed.Name} countered {spell.Name}: it is put into its owner's graveyard (CR 701.6a)");
+        }
+    }
+
+    private static Answered SpellToAnswer(LiveTable t, Printed printed) =>
+        SpellItAnswers(Repo.GetByName(printed.Name)?.OracleText ?? "") is { } name
+            ? new Answered(t.In(t.Alice, ZoneType.Hand, name))
+            : new Answered(null);
 
     private static CardSnapshotDto Snapshot(LiveTable t, ICard card)
     {
@@ -404,7 +454,8 @@ public sealed class CharacteristicsInAGameTests
         {
             if (pip == "X") { lands.Add("Wastes"); continue; }
             if (int.TryParse(pip, out var n)) { lands.AddRange(Enumerable.Repeat("Wastes", n)); continue; }
-            lands.Add(BasicFor[pip[0]]);
+            // A hybrid pip ({W/U}, {2/R}) is paid with its first colour.
+            lands.Add(BasicFor[pip.First(BasicFor.ContainsKey)]);
         }
         return lands;
     }

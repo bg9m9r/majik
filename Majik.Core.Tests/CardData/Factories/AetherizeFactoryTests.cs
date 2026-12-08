@@ -8,6 +8,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -30,7 +31,7 @@ namespace Majik.Core.Tests.CardData.Factories;
 /// The attacking-creature set is injected via the factory's
 /// <c>attackerLookup</c> parameter (same combat-state injection posture as
 /// Condemn / Settle the Wreckage); production wires the default lookup that
-/// reads the live combat-membership registry.
+/// reads the game's combat.
 /// </summary>
 [Trait("Color", "U")]
 public class AetherizeFactoryTests
@@ -143,7 +144,7 @@ public class AetherizeFactoryTests
             ModeIndex: null,
             X: null,
             Targets: Array.Empty<IReadOnlyList<object>>(),
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
 
         foreach (var fx in def.EffectFactory(chosen))
         {

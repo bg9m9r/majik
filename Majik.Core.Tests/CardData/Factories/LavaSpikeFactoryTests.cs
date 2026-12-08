@@ -10,6 +10,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -67,7 +68,7 @@ public class LavaSpikeFactoryTests
             {
                 (IReadOnlyList<object>)new object[] { _bob },
             },
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
 
         var effects = def.EffectFactory(chosen);
         foreach (var effect in effects) effect.Execute();
@@ -94,7 +95,7 @@ public class LavaSpikeFactoryTests
             {
                 (IReadOnlyList<object>)new object[] { pw },
             },
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
 
         var effects = def.EffectFactory(chosen);
         foreach (var effect in effects) effect.Execute();

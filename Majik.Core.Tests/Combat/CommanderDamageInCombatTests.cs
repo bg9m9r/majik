@@ -393,10 +393,7 @@ public class CommanderDamageInCombatTests
         commander.Controller.Should().BeSameAs(game.Bob);
         Dealt(game, commander, game.Bob).Should().Be(2);
 
-        // The combat damage is dealt through the damage funnel by hand: the
-        // turn driver does not yet let a stolen creature attack (#4955).
-        using (game.Game.EnterScope())
-            DamageFunnel.Deal(game.Alice, 2, commander, combat: true);
+        await AttackAsync(game, game.Bob, game.Alice, turn: 3, commander);
 
         Dealt(game, commander, game.Alice).Should().Be(2, "CR 903.10a: its owner too");
         Dealt(game, commander, game.Bob).Should().Be(2);
@@ -423,13 +420,9 @@ public class CommanderDamageInCombatTests
 
         await AttackAsync(game, game.Bob, game.Alice, turn: 2, commander);
 
-        // Outside the marker: only the attack may be what fails.
         stolenBy.Should().BeSameAs(game.Bob, "Bob had the commander as combat began");
-        ExpectedFailure.Because(4955, () =>
-        {
-            game.Alice.LifeTotal.Should().Be(38);
-            Dealt(game, commander, game.Alice).Should().Be(2, "CR 903.10a");
-        });
+        game.Alice.LifeTotal.Should().Be(38);
+        Dealt(game, commander, game.Alice).Should().Be(2, "CR 903.10a");
     }
 
     [Fact]

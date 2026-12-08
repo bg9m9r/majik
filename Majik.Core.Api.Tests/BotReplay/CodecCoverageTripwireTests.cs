@@ -33,7 +33,7 @@ public class CodecCoverageTripwireTests
         nameof(IPlayerAgent.ChooseXAsync),
         nameof(IPlayerAgent.ChooseModeAsync),
         nameof(IPlayerAgent.OrderTriggersAsync),
-        nameof(IPlayerAgent.ChooseManaSourcesAsync),
+        nameof(IPlayerAgent.ChoosePaymentAsync),
         nameof(IPlayerAgent.DeclareAttackersAsync),
         nameof(IPlayerAgent.DeclareBlockersAsync),
         nameof(IPlayerAgent.ChooseScryDecisionAsync),

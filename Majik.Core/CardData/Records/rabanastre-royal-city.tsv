@@ -1,5 +1,5 @@
 card	line	proved by	text
 Rabanastre, Royal City	hash	90575cb839083a2e	
-Rabanastre, Royal City	0	-	(no mana cost) Land — Town
-Rabanastre, Royal City	1	-	This land enters tapped.
-Rabanastre, Royal City	2	-	{T}: Add {R} or {W}.
+Rabanastre, Royal City	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land — Town
+Rabanastre, Royal City	1	family:enters-tapped(this)	This land enters tapped.
+Rabanastre, Royal City	2	family:tap-for-mana(R or W)	{T}: Add {R} or {W}.

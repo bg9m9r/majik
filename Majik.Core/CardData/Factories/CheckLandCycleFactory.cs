@@ -168,7 +168,7 @@ public static class CheckLandCycleFactory
         Player controller,
         ICard self,
         CardSubtype subtype) =>
-        controller.Zones.Battlefield.GetCards()
+        BattlefieldGroupGatherer.ControlledBy(controller)
             .Any(c => !ReferenceEquals(c, self) && c.HasSubtype(subtype));
 
     private static CardSubtype? ParseBasicSubtype(string raw) =>

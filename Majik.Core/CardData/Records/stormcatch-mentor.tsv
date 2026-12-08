@@ -1,6 +1,6 @@
 card	line	proved by	text
 Stormcatch Mentor	hash	6a9830bef93c19ac	
 Stormcatch Mentor	0	-	{U}{R} Creature — Otter Wizard 1/1
-Stormcatch Mentor	1	-	Haste
+Stormcatch Mentor	1	family:combat-keyword(haste)	Haste
 Stormcatch Mentor	2	-	Prowess
 Stormcatch Mentor	3	-	Instant and sorcery spells you cast cost {1} less to cast.

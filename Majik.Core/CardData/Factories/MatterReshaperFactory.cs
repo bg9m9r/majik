@@ -214,11 +214,7 @@ public static class MatterReshaperFactory
         if (toBattlefield)
         {
             you.Zones.Battlefield.AddCard(top);
-            if (top is Permanent perm)
-            {
-                perm.SetController(you);
-                perm.MarkEnteredBattlefield();
-            }
+            if (top is Permanent perm) perm.SetController(you);
         }
         else
         {

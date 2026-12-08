@@ -14,6 +14,7 @@ using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
 using Majik.TestSupport;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.Costs;
 
@@ -124,7 +125,7 @@ public class LavaDartFlashbackTests
         // mana payment since flashback's mana cost is zero.
         var agent = new ScriptedAgent();
         agent.QueueTargets(new object[] { bob });
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         var ctx = new GameContext(alice, new[] { alice, bob }, alice, 1,
             StepStateType.PreCombatMain, stack);

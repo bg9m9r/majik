@@ -10,6 +10,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -114,7 +115,7 @@ public class BonfireOfTheDamnedFactoryTests
             ModeIndex: null,
             X: 2,
             Targets: new IReadOnlyList<object>[] { new object[] { _bob } },
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
 
         var bobLifeBefore = _bob.LifeTotal;
 
@@ -145,7 +146,7 @@ public class BonfireOfTheDamnedFactoryTests
             ModeIndex: null,
             X: 2,
             Targets: new IReadOnlyList<object>[] { new object[] { jace } },
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
 
         foreach (var e in def.EffectFactory(chosen)) e.Execute();
 
@@ -171,7 +172,7 @@ public class BonfireOfTheDamnedFactoryTests
             ModeIndex: null,
             X: 0,
             Targets: new IReadOnlyList<object>[] { new object[] { _bob } },
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
 
         var bobLifeBefore = _bob.LifeTotal;
         foreach (var e in def.EffectFactory(chosen)) e.Execute();

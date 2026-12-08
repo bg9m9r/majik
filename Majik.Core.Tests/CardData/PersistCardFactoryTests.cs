@@ -15,6 +15,7 @@ using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -50,7 +51,7 @@ public class PersistCardFactoryTests
         return new ChosenSpellParams(
             ModeIndex: null, X: null,
             Targets: targets,
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
     }
 
     [Fact]
