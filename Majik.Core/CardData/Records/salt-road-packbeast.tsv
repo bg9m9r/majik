@@ -2,4 +2,4 @@ card	line	proved by	text
 Salt Road Packbeast	hash	3a1776afbe3c39c7	
 Salt Road Packbeast	0	-	{5}{W} Creature — Beast 4/3
 Salt Road Packbeast	1	-	Affinity for creatures
-Salt Road Packbeast	2	-	When this creature enters, draw a card.
+Salt Road Packbeast	2	family:enters-draw(1)	When this creature enters, draw a card.

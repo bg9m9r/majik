@@ -85,7 +85,7 @@ public static class RiverpyreVergeFactory
                 // at least one permanent with subtype Island or Mountain.
                 // CR 305.6 / 205.3i — any permanent (land, creature-land, etc.)
                 // with the Island or Mountain subtype qualifies.
-                return owner.Zones.Battlefield.GetCards()
+                return (land.Controller ?? owner).Zones.Battlefield.GetCards()
                     .Any(c => c.HasSubtype(CardSubtype.Island)
                            || c.HasSubtype(CardSubtype.Mountain));
             }));

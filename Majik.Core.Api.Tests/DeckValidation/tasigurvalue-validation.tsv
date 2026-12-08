@@ -46,7 +46,7 @@ Delighted Halfling	2	YawgmothRemainingLinesInAGameTests.DelightedHalfling_ALegen
 Dimir Signet	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2} Artifact
 Dimir Signet	1	family:pay-and-tap-for-mana(1;UB)	{1}, {T}: Add {U}{B}.
 Dismember	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{B/P}{B/P} Instant
-Dismember	1	EldraziTronSideboardSpellsInAGameTests.Dismember_OnASixSixCreature_LeavesAOneOne_UntilEndOfTurn_ThenItIsASixSixAgain, EldraziTronSideboardSpellsInAGameTests.Dismember_PaidWithBlackMana_GivesMinusFiveMinusFive_AndKillsAThreeThree_WithNoLifePaid, EldraziTronSideboardSpellsInAGameTests.Dismember_WithOnlyAColorlessMana_PaysFourLife_ForTheTwoPhyrexianSymbols	Target creature gets -5/-5 until end of turn.
+Dismember	1	EldraziTronSideboardSpellsInAGameTests.Dismember_OnASixSixCreature_LeavesAOneOne_UntilEndOfTurn_ThenItIsASixSixAgain, EldraziTronSideboardSpellsInAGameTests.Dismember_PaidWithBlackMana_GivesMinusFiveMinusFive_AndKillsAThreeThree_WithNoLifePaid, EldraziTronSideboardSpellsInAGameTests.Dismember_WithOnlyAColorlessMana_PaysFourLife_ForTheTwoPhyrexianSymbols, family:target-creature-gets(-5/-5)	Target creature gets -5/-5 until end of turn.
 Dredger's Insight	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{G} Enchantment
 Dredger's Insight	1	Fix4699DredgersInsightInEldraziRampTests.TakingACreatureCardWithItsOwnTrigger_MovesItOutOfTheGraveyard_AndGainsALife, YawgmothRemainingLinesInAGameTests.DredgersInsight_SeveralCardsLeavingAtOnce_GainOneLifeNotOnePerCard	Whenever one or more artifact and/or creature cards leave your graveyard, you gain 1 life.
 Dredger's Insight	2	YawgmothRemainingLinesInAGameTests.DredgersInsight_Enters_MillsFour_AndMayTakeAnArtifactCreatureOrLand_NotAnInstantOrSorcery	When this enchantment enters, mill four cards. You may put an artifact, creature, or land card from among the milled cards into your hand.
@@ -57,7 +57,7 @@ Eldrazi Temple	2	EldraziTronLandsInAGameTests.EldraziTemple_TwoColorless_DoNotPa
 Elvish Mystic	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{G} Creature — Elf Druid 1/1
 Elvish Mystic	1	family:tap-for-mana(G)	{T}: Add {G}.
 Endurance	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{G}{G} Creature — Elemental Incarnation 3/4
-Endurance	1	FactorySpellsInAGameTests.Endurance_Flash_IsCastOnTheOpponentsTurn	Flash
+Endurance	1	FactorySpellsInAGameTests.Endurance_Flash_IsCastOnTheOpponentsTurn, family:flash(this)	Flash
 Endurance	2	FactorySpellsInAGameTests.Endurance_Reach_CanBlockAFlyer_TheBearsCannot, family:combat-keyword(reach)	Reach
 Endurance	3	FactorySpellsInAGameTests.Endurance_Enters_TheTargetPlayersGraveyard_GoesToTheBottomOfTheirLibrary, FactorySpellsInAGameTests.Endurance_Enters_UpToOne_NoTarget_MovesNothing	When this creature enters, up to one target player puts all the cards from their graveyard on the bottom of their library in a random order.
 Endurance	4	YawgmothRemainingLinesInAGameTests.Endurance_EvokedByExilingAGreenCardFromHand_PaysNoMana_AndIsSacrificed, YawgmothRemainingLinesInAGameTests.Endurance_NoGreenCardInHand_EvokeIsNotOffered	Evoke—Exile a green card from your hand.
@@ -121,7 +121,7 @@ Opulent Palace	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacterist
 Opulent Palace	1	family:enters-tapped(this)	This land enters tapped.
 Opulent Palace	2	family:tap-for-mana(B or G or U)	{T}: Add {B}, {G}, or {U}.
 Orcish Bowmasters	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{B} Creature — Orc Archer 1/1
-Orcish Bowmasters	1	FactorySpellsInAGameTests.OrcishBowmasters_IsCastOnTheOpponentsTurn	Flash
+Orcish Bowmasters	1	FactorySpellsInAGameTests.OrcishBowmasters_IsCastOnTheOpponentsTurn, family:flash(this)	Flash
 Orcish Bowmasters	2	FactorySpellsInAGameTests.OrcishBowmasters_AfterTheEntersTriggerHitACreature_ADrawTriggerHitsItsOwnTarget, FactorySpellsInAGameTests.OrcishBowmasters_AnOpponentsDraws_ExceptTheirFirstInTheirDrawStep, FactorySpellsInAGameTests.OrcishBowmasters_Enters_CanHitAPlaneswalker, FactorySpellsInAGameTests.OrcishBowmasters_Enters_DealsOne_AndAmassesOne, FactorySpellsInAGameTests.OrcishBowmasters_TwoDrawTriggersOnTheStackAtOnce_EachHitsItsOwnTarget	When this creature enters and whenever an opponent draws a card except the first one they draw in each of their draw steps, this creature deals 1 damage to any target. Then amass Orcs 1.
 Overgrown Tomb	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land — Swamp Forest
 Overgrown Tomb	1	LifePaymentBoundaryInAGameTests.OvergrownTomb_AtOneLife_IsNotAsked_AndEntersTapped, LifePaymentBoundaryInAGameTests.OvergrownTomb_AtTwoLife_Paid_EntersUntapped_AndLoses, YawgmothAndShockLandLinesInAGameTests.OvergrownTomb_Played_AsksToPay2Life_OrEntersTapped, family:pay-life-or-enters-tapped(2)	As this land enters, you may pay 2 life. If you don't, it enters tapped.
@@ -141,7 +141,7 @@ Relic of Progenitus	2	EldraziTronArtifactsInAGameTests.Relic_OneAndExile_ExilesA
 Remote Isle	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land
 Remote Isle	1	PoolWideningCardsInAGameTests.ACyclingLand_EntersTapped_TapsForItsColor_AndCycles, family:enters-tapped(this)	This land enters tapped.
 Remote Isle	2	PoolWideningCardsInAGameTests.ACyclingLand_EntersTapped_TapsForItsColor_AndCycles, family:tap-for-mana(U)	{T}: Add {U}.
-Remote Isle	3	PoolWideningCardsInAGameTests.ACyclingLand_EntersTapped_TapsForItsColor_AndCycles	Cycling {2}
+Remote Isle	3	PoolWideningCardsInAGameTests.ACyclingLand_EntersTapped_TapsForItsColor_AndCycles, family:cycling({2})	Cycling {2}
 Satyr Wayfinder	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{G} Creature — Satyr 1/1
 Satyr Wayfinder	1	Fix4699SatyrWayfinderInAGameTests.ThroughTheFacade_AClientIsOfferedTheLandsAmongFour_AndTheOpponentSeesThemAll	When this creature enters, reveal the top four cards of your library. You may put a land card from among them into your hand. Put the rest into your graveyard.
 Scalding Tarn	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land
@@ -163,7 +163,7 @@ Simic Signet	1	family:pay-and-tap-for-mana(1;GU)	{1}, {T}: Add {G}{U}.
 Slippery Karst	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land
 Slippery Karst	1	PoolWideningCardsInAGameTests.ACyclingLand_EntersTapped_TapsForItsColor_AndCycles, family:enters-tapped(this)	This land enters tapped.
 Slippery Karst	2	PoolWideningCardsInAGameTests.ACyclingLand_EntersTapped_TapsForItsColor_AndCycles, family:tap-for-mana(G)	{T}: Add {G}.
-Slippery Karst	3	PoolWideningCardsInAGameTests.ACyclingLand_EntersTapped_TapsForItsColor_AndCycles	Cycling {2}
+Slippery Karst	3	PoolWideningCardsInAGameTests.ACyclingLand_EntersTapped_TapsForItsColor_AndCycles, family:cycling({2})	Cycling {2}
 Sol Ring	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1} Artifact
 Sol Ring	1	PoolWideningCardsInAGameTests.SolRing_TapsForTwo_AndPhyrexianWalker_CostsNothing, family:tap-for-mana(CC)	{T}: Add {C}{C}.
 Spellseeker	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{U} Creature — Human Wizard 1/1

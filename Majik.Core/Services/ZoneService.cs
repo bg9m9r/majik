@@ -823,21 +823,9 @@ public class ZoneService
         }
         else if (card.Owner != null)
         {
-            // A card another player controls may sit in that player's list of
-            // the zone (a permanent put onto the battlefield into its
-            // controller's list): it leaves the list that holds it, and
-            // arrives in its owner's zone like any other card.
-            if (card is Card { HeldBy: Zone holder } && holder.Type == fromZone
-                && !ReferenceEquals(holder, card.Owner.Zones.GetZone(fromZone))
-                && card.Owner.Zones.GetZone(finalToZone) is Zone arrival)
-            {
-                holder.RemoveCard(card);
-                arrival.Place(card, index: null);
-            }
-            else
-            {
-                card.Owner.Zones.MoveCard(card, fromZone, finalToZone);
-            }
+            // CR 110.2 — it enters the battlefield on its controller's side.
+            var side = finalToZone == ZoneType.Battlefield ? card.Controller ?? card.Owner : card.Owner;
+            card.Owner.Zones.MoveCard(card, fromZone, finalToZone, side.Zones);
         }
 
         intent.CompleteExile(card);

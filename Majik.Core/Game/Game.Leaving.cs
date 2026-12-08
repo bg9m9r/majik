@@ -226,12 +226,8 @@ public sealed partial class Game
             stack.Remove(spell);
             if (spell.Card.Zone == ZoneType.Stack) Services.Zones.MoveCard(spell.Card, ZoneType.Stack, ZoneType.Exile);
         }
-        // CR 101.4 — seat by seat in APNAP order, should a move offer a player a choice.
-        var controlled = Majik.Core.Services.ApnapOrdering.PlayersThisTurn(Players)
-            .SelectMany(seat => seat.Zones.Battlefield.CardsView.OfType<Permanent>())
-            .Where(p => ReferenceEquals(Services.Effects.EffectiveController(p), player))
-            .ToList();
-        foreach (var permanent in controlled)
+        // A player's battlefield is what they control (CR 110.2).
+        foreach (var permanent in player.Zones.Battlefield.CardsView.OfType<Permanent>().ToList())
         {
             if (permanent.Zone == ZoneType.Battlefield)
                 Services.Zones.MoveCard(permanent, ZoneType.Battlefield, ZoneType.Exile);

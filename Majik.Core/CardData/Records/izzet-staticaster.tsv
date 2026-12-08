@@ -1,6 +1,6 @@
 card	line	proved by	text
 Izzet Staticaster	hash	782a005d072d4895	
 Izzet Staticaster	0	-	{1}{U}{R} Creature — Human Wizard 0/3
-Izzet Staticaster	1	-	Flash
+Izzet Staticaster	1	family:flash(this)	Flash
 Izzet Staticaster	2	family:combat-keyword(haste)	Haste
 Izzet Staticaster	3	-	{T}: This creature deals 1 damage to target creature and each other creature with the same name as that creature.

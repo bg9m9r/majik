@@ -1,7 +1,7 @@
 card	line	proved by	text
 Dress Down	hash	39b32d4fab1154ba	
 Dress Down	0	-	{1}{U} Enchantment
-Dress Down	1	-	Flash
-Dress Down	2	-	When this enchantment enters, draw a card.
+Dress Down	1	family:flash(this)	Flash
+Dress Down	2	family:enters-draw(1)	When this enchantment enters, draw a card.
 Dress Down	3	-	Creatures lose all abilities.
 Dress Down	4	-	At the beginning of the end step, sacrifice this enchantment.

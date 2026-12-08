@@ -1,6 +1,6 @@
 card	line	proved by	text
 Desert of the Fervent	hash	5a51a3e67894bcd5	
-Desert of the Fervent	0	-	(no mana cost) Land — Desert
+Desert of the Fervent	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land — Desert
 Desert of the Fervent	1	family:enters-tapped(this)	This land enters tapped.
 Desert of the Fervent	2	family:tap-for-mana(R)	{T}: Add {R}.
-Desert of the Fervent	3	-	Cycling {1}{R}
+Desert of the Fervent	3	family:cycling({1}{R})	Cycling {1}{R}

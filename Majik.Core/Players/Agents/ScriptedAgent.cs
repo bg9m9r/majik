@@ -36,7 +36,7 @@ public sealed class ScriptedAgent : IPlayerAgent
     private readonly Queue<IReadOnlyList<int>> _modeSets = new();
     private readonly Queue<IReadOnlyList<ITriggeredAbility>> _triggerOrders = new();
     private readonly Queue<ManaPayment> _manaPayments = new();
-    private readonly Queue<CombatPlan> _attackPlans = new();
+    private readonly Queue<Func<IReadOnlyList<Permanent>, CombatPlan>> _attackPlans = new();
     private readonly Queue<BlockPlan> _blockPlans = new();
     private readonly Queue<Func<IReadOnlyList<ICard>, IReadOnlyList<ICard>>> _bottomChoices = new();
     private readonly Queue<ScryAction.ScryDecision> _scryDecisions = new();
@@ -82,7 +82,9 @@ public sealed class ScriptedAgent : IPlayerAgent
     public void QueueModes(params int[] modes) => _modeSets.Enqueue(modes.ToList());
     public void QueueTriggerOrder(IReadOnlyList<ITriggeredAbility> order) => _triggerOrders.Enqueue(order);
     public void QueueMana(ManaPayment p) => _manaPayments.Enqueue(p);
-    public void QueueAttackers(CombatPlan p) => _attackPlans.Enqueue(p);
+    public void QueueAttackers(CombatPlan p) => _attackPlans.Enqueue(_ => p);
+    /// <summary>Declare attackers from the creatures the engine offers.</summary>
+    public void QueueAttackers(Func<IReadOnlyList<Permanent>, CombatPlan> choose) => _attackPlans.Enqueue(choose);
     public void QueueBlockers(BlockPlan p) => _blockPlans.Enqueue(p);
     /// <summary>Pre-queue a Scry decision; falls back to all-bottom when queue is empty.</summary>
     public void QueueScryDecision(ScryAction.ScryDecision d) => _scryDecisions.Enqueue(d);
@@ -276,7 +278,7 @@ public sealed class ScriptedAgent : IPlayerAgent
         => Task.FromResult(PopOr(_manaPayments, "mana", () => ManaPayment.Empty));
 
     public Task<CombatPlan> DeclareAttackersAsync(GameContext ctx, IReadOnlyList<Permanent> eligibleAttackers, CancellationToken ct = default)
-        => Task.FromResult(PopOr(_attackPlans, "attackers", () => CombatPlan.None));
+        => Task.FromResult(PopOr(_attackPlans, "attackers", () => _ => CombatPlan.None)(eligibleAttackers));
 
     public Task<BlockPlan> DeclareBlockersAsync(GameContext ctx, IReadOnlyList<Permanent> attackers, IReadOnlyList<Permanent> eligibleBlockers, CancellationToken ct = default)
         => Task.FromResult(PopOr(_blockPlans, "blockers", () => BlockPlan.None));

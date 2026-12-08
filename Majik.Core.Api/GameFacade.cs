@@ -999,6 +999,23 @@ public sealed partial class GameFacade : IDisposable
     }
 
     /// <summary>
+    /// CR 103.1 — the seat that starts when no one chose: drawn at random from
+    /// <paramref name="seed"/> among <paramref name="seats"/> players, as an
+    /// index into <see cref="Seats"/>, for
+    /// <see cref="StartFullGameAsync"/>'s <c>firstPlayerSlot</c>. Every host
+    /// draws here, so a seed starts the same game in all of them. The values
+    /// are part of what a seed means (seeded games and replays), so they must
+    /// not change.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">No game seats that many.</exception>
+    public static int FirstPlayerSlot(int seed, int seats)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(seats, MinSeats);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(seats, MaxSeats);
+        return new Majik.Core.Random.GameRandom(seed).Next(seats);
+    }
+
+    /// <summary>
     /// CR 100.4 / CR 408 — populate <paramref name="seat"/>'s sideboard
     /// (a.k.a. the wishboard) with live card instances built from
     /// <paramref name="sideboard"/>. Each shell runs through the SAME
@@ -1107,7 +1124,8 @@ public sealed partial class GameFacade : IDisposable
     ///
     /// <para>Turn order is the seat order starting at
     /// <paramref name="firstPlayerSlot"/>, an index into <see cref="Seats"/>
-    /// (CR 103.1, 800.1).</para>
+    /// (CR 103.1, 800.1). When no one chose who starts, pass
+    /// <see cref="FirstPlayerSlot"/>.</para>
     /// </summary>
     /// <exception cref="ArgumentOutOfRangeException">No seat has that index.</exception>
     public Task StartFullGameAsync(

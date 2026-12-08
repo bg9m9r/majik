@@ -8,7 +8,7 @@ non-static card lambda	CardData/CardBuildContext.cs	6
 non-static card lambda	CardData/ConditionalEntersTappedBinder.cs	6
 non-static card lambda	CardData/DeckCardBuilder.cs	1
 new Player	CardData/Definitions/CardDefRuntime.cs	2
-non-static card lambda	CardData/Definitions/CardDefRuntime.cs	85
+non-static card lambda	CardData/Definitions/CardDefRuntime.cs	84
 non-static card lambda	CardData/Definitions/CardDefinition.cs	3
 non-static card lambda	CardData/Definitions/CostDefinition.cs	1
 non-static card lambda	CardData/Definitions/EffectDefinition.cs	2
@@ -575,7 +575,7 @@ class test: Creature	CardData/Factories/CourtHomunculusFactory.cs	1
 non-static card lambda	CardData/Factories/CourtHomunculusFactory.cs	1
 non-static card lambda	CardData/Factories/CowerInFearFactory.cs	2
 ICard.HasType(CardType)	CardData/Factories/CracklingDrakeFactory.cs	2
-non-static card lambda	CardData/Factories/CracklingDrakeFactory.cs	2
+non-static card lambda	CardData/Factories/CracklingDrakeFactory.cs	1
 ICard.HasType(CardType)	CardData/Factories/CranialPlatingFactory.cs	1
 class test: Creature	CardData/Factories/CranialPlatingFactory.cs	3
 non-static card lambda	CardData/Factories/CranialPlatingFactory.cs	4
@@ -759,7 +759,7 @@ non-static card lambda	CardData/Factories/DreadboreFactory.cs	3
 ICard.HasType(CardType)	CardData/Factories/DreamrootCascadeFactory.cs	1
 non-static card lambda	CardData/Factories/DreamrootCascadeFactory.cs	1
 class test: Enchantment	CardData/Factories/DredgersInsightFactory.cs	1
-non-static card lambda	CardData/Factories/DressDownFactory.cs	2
+non-static card lambda	CardData/Factories/DressDownFactory.cs	1
 non-static card lambda	CardData/Factories/DriftOfPhantasmsFactory.cs	1
 ICard.HasType(CardType)	CardData/Factories/DrownInTheLochFactory.cs	2
 non-static card lambda	CardData/Factories/DrownInTheLochFactory.cs	5
@@ -811,7 +811,6 @@ Card.HasType(CardType)	CardData/Factories/ElvishReclaimerFactory.cs	1
 ICard.HasType(CardType)	CardData/Factories/ElvishReclaimerFactory.cs	2
 class test: Creature	CardData/Factories/ElvishReclaimerFactory.cs	1
 non-static card lambda	CardData/Factories/ElvishReclaimerFactory.cs	3
-non-static card lambda	CardData/Factories/ElvishVisionaryFactory.cs	1
 Card.HasSubtype(CardSubtype)	CardData/Factories/ElvishWarmasterFactory.cs	2
 class test: Creature	CardData/Factories/ElvishWarmasterFactory.cs	1
 non-static card lambda	CardData/Factories/ElvishWarmasterFactory.cs	4
@@ -2546,7 +2545,6 @@ non-static card lambda	CardData/Factories/SignalPestFactory.cs	1
 non-static card lambda	CardData/Factories/SignetCycleFactory.cs	1
 ICard.HasType(CardType)	CardData/Factories/SilundiVisionFactory.cs	2
 non-static card lambda	CardData/Factories/SilundiVisionFactory.cs	2
-non-static card lambda	CardData/Factories/SilvergillAdeptFactory.cs	1
 non-static card lambda	CardData/Factories/SimianSpiritGuideFactory.cs	2
 non-static card lambda	CardData/Factories/SimicCharmFactory.cs	4
 ICard.HasType(CardType)	CardData/Factories/SimulacrumSynthesizerFactory.cs	1
@@ -3228,7 +3226,6 @@ non-static card lambda	CardData/Factories/WallOfBlossomsFactory.cs	1
 class test: Creature	CardData/Factories/WallOfFireFactory.cs	1
 non-static card lambda	CardData/Factories/WallOfFireFactory.cs	1
 non-static card lambda	CardData/Factories/WallOfFrostFactory.cs	3
-non-static card lambda	CardData/Factories/WallOfOmensFactory.cs	1
 non-static card lambda	CardData/Factories/WallOfRootsFactory.cs	3
 class test: Creature	CardData/Factories/WanderingFumaroleFactory.cs	1
 non-static card lambda	CardData/Factories/WanderingFumaroleFactory.cs	4

@@ -11,7 +11,8 @@ namespace Majik.Bot.Tests.Invariants;
 /// <summary>
 /// CR 400.1 / 400.3 — every card is in exactly one zone, that zone is the one
 /// the card says it is in, a library, hand or graveyard holds only its owner's
-/// cards, and each player's cards are neither lost nor created. Tokens are not
+/// cards, a player's battlefield list holds exactly what that player controls
+/// (CR 110.2, #4955), and each player's cards are neither lost nor created. Tokens are not
 /// cards (CR 111.6); a back-face or face-down object is the card it stands for
 /// (CR 712.8a, 708.9). The cards of a player who left a game that went on have
 /// left it with them (CR 800.4a): they are in no zone, which
@@ -32,6 +33,8 @@ public sealed class CardZoneInvariant : IInvariant
             var real = StandsFor(card);
             if (card.Zone != zone)
                 findings.Add(new($"zone-field-differs|{zone}", $"{card.InstanceId}", $"{card.Name} is in the {zone} list but says {card.Zone}"));
+            if (zone == ZoneType.Battlefield && card.Controller is { } controller && !ReferenceEquals(controller, holder))
+                findings.Add(new($"not-on-its-controllers-side|{card.Name}", $"{card.InstanceId}", $"{card.Name} controlled by {controller.Name} is in {holder.Name}'s Battlefield"));
             if (zone is ZoneType.Library or ZoneType.Hand or ZoneType.Graveyard
                 && card.Owner is { } owner && !ReferenceEquals(owner, holder))
                 findings.Add(new($"in-another-players-zone|{zone}", $"{card.InstanceId}", $"{card.Name} owned by {owner.Name} is in {holder.Name}'s {zone}"));

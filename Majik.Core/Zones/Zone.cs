@@ -9,6 +9,14 @@ namespace Majik.Core.Zones;
 /// Generic zone implementation.
 /// Manages a collection of cards.
 /// <para>
+/// CR 403.1 — there is one battlefield. A player's battlefield list is the part
+/// of it that player <b>controls</b> (CR 110.2), whoever owns the cards: a
+/// change of control hands the permanent over (<see cref="HandOver"/>), and
+/// removing a permanent through any player's list takes it off the
+/// battlefield. Read "you control" from your own list; read "you own" from
+/// every player's list by <see cref="ICard.Owner"/>.
+/// </para>
+/// <para>
 /// #3882 / #3929 / #3933 — a player's graveyard, exile, battlefield and
 /// library are the one funnel every move into them goes through. A move made through
 /// <see cref="ZoneService"/> is already replaced and announced. Every other
@@ -91,6 +99,7 @@ public class Zone : IZone
         }
 
         if (card is Card { HasLeftTheGame: true }) return; // CR 800.4d
+        if (OwnersZoneFor(card) is { } owners) { owners.AddCard(card); return; }
         if (!TryFunnel(card, index: null)) Place(card, index: null);
     }
 
@@ -98,7 +107,35 @@ public class Zone : IZone
     {
         var removed = _cards.Remove(card);
         if (removed && card is Card held && ReferenceEquals(held.HeldBy, this)) held.HeldBy = null;
+        // CR 403.1 — one battlefield: another player controls the permanent.
+        if (!removed && Type == ZoneType.Battlefield && _player is not null
+            && card is Card { HeldBy: Zone { Type: ZoneType.Battlefield } elsewhere } && !ReferenceEquals(elsewhere, this))
+        {
+            return elsewhere.RemoveCard(card);
+        }
         return removed;
+    }
+
+    /// <summary>CR 400.3 — a permanent that would go to a library, hand,
+    /// graveyard or exile list other than its owner's goes to its owner's: its
+    /// controller's lists are not where it belongs. Null when this is the
+    /// list to use.</summary>
+    private IZone? OwnersZoneFor(ICard card) =>
+        _player is not null
+        && Type is ZoneType.Library or ZoneType.Hand or ZoneType.Graveyard or ZoneType.Exile
+        && card is Card { Zone: ZoneType.Battlefield, Owner: { } owner }
+        && !ReferenceEquals(owner, _player)
+            ? owner.Zones.GetZone(Type)
+            : null;
+
+    /// <summary>CR 110.2 — move <paramref name="card"/> from this battlefield
+    /// list to <paramref name="to"/>, its new controller's. Not a zone change:
+    /// it is the same object (CR 400.7), so nothing else about it moves.</summary>
+    internal void HandOver(Card card, Zone to)
+    {
+        if (ReferenceEquals(this, to) || !_cards.Remove(card)) return;
+        to._cards.Add(card);
+        card.HeldBy = to;
     }
 
     public bool ContainsCard(ICard card)
@@ -127,6 +164,7 @@ public class Zone : IZone
     {
         if (card == null) throw new ArgumentNullException(nameof(card));
         if (card is Card { HasLeftTheGame: true }) return; // CR 800.4d
+        if (OwnersZoneFor(card) is { } owners) { owners.InsertCardAt(index, card); return; }
         if (!TryFunnel(card, index)) Place(card, index);
     }
 

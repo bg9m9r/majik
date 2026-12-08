@@ -131,10 +131,10 @@ public static class FelidarGuardianFactory
             // qualifies (artifact / creature / enchantment / land /
             // planeswalker / battle) — the "permanent" filter passes
             // anything under Permanent.
-            CandidateGatherer: ctx => owner.Zones.Battlefield.GetCards()
+            CandidateGatherer: ctx => (card.Controller ?? owner).Zones.Battlefield.GetCards()
                 .OfType<Permanent>()
                 .Where(p => !ReferenceEquals(p, card))
-                .Where(p => ReferenceEquals(p.Controller, owner))
+                .Where(p => ReferenceEquals(p.Controller, card.Controller ?? owner))
                 .Cast<object>()
                 .ToList());
 
@@ -143,6 +143,7 @@ public static class FelidarGuardianFactory
             async rc =>
             {
                 var zonesInPlay = ResolvingGame.Zones(rc, zones);
+                var you = card.Controller ?? owner;
                 if (etbTrigger == null) return;
                 var chosen = etbTrigger.ChosenTargets;
                 if (chosen.Count == 0 || chosen[0].Count == 0) return; // "may" → declined
@@ -152,7 +153,7 @@ public static class FelidarGuardianFactory
                 if (ReferenceEquals(target, card)) return;
                 // CR 608.2b — resolution-time legality re-check.
                 if (target.Zone != ZoneType.Battlefield) return;
-                if (!ReferenceEquals(target.Controller, owner)) return;
+                if (!ReferenceEquals(target.Controller, you)) return;
 
                 // CR 701.21 — Exile. Prefer ZoneService when supplied.
                 if (zonesInPlay != null)
@@ -176,16 +177,16 @@ public static class FelidarGuardianFactory
                     // #4710 — the awaited move: a choice made as it enters (CR 614.1c "you
                     // may pay life / reveal a card, or it enters tapped", CR 614.12 "as this
                     // enters, choose") is asked.
-                    await zonesInPlay.MoveCardAsync(target, ZoneType.Exile, ZoneType.Battlefield, rc, owner)
+                    await zonesInPlay.MoveCardAsync(target, ZoneType.Exile, ZoneType.Battlefield, rc, you)
                         .ConfigureAwait(false);
                 }
                 else
                 {
                     var returnOwner = target.Owner ?? owner;
                     returnOwner.Zones.Exile.RemoveCard(target);
-                    owner.Zones.Battlefield.AddCard(target);
+                    you.Zones.Battlefield.AddCard(target);
                     target.SetZone(ZoneType.Battlefield);
-                    target.SetController(owner);
+                    target.SetController(you);
                 }
             });
 

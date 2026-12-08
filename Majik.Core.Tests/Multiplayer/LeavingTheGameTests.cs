@@ -155,6 +155,51 @@ public sealed class LeavingTheGameTests
     }
 
     [Fact]
+    public async Task AControlEffectOfTheirsOnTopOfAnother_Ends_AndTheOtherHasItsSayAgain()
+    {
+        // Alice takes Carol's Bears until end of turn, then Bob takes them
+        // from her for good before that turn's cleanup (both are sorceries, so
+        // the position names each caster's turn as they cast).
+        var bears = (Creature)_game.Place(Carol, "Grizzly Bears");
+        await CastAsync(Alice, "Malevolent Whispers", "3R", bears);
+        _game.SetTurn(Bob, turn: 2);
+        await CastAsync(Bob, "Welcome to the Fold", "2UU", bears);
+        bears.Controller.Should().BeSameAs(Bob, "the later effect (CR 613.7)");
+
+        await BobLosesAsync();
+
+        bears.Controller.Should().BeSameAs(Alice, "CR 800.4a: Alice's effect is what is left");
+        Alice.Zones.Battlefield.GetCards().Should().Contain(bears);
+
+        await _game.PlayOnAsync(Bob, turn: 2, lastTurn: 2);
+
+        bears.Controller.Should().BeSameAs(Carol, "CR 514.2: and when that one ends, they are Carol's");
+        bears.Zone.Should().Be(ZoneType.Battlefield);
+    }
+
+    [Fact]
+    public async Task AnExchangeOfControl_Ends_ForTheSideThatGaveThemAPermanent()
+    {
+        // Oko's -5: Bob exchanges control of his Bears and Alice's Lions.
+        _game.SetTurn(Bob, turn: 2);
+        var bears = (Creature)_game.Place(Bob, "Grizzly Bears");
+        var lions = (Creature)_game.Place(Alice, "Savannah Lions");
+        var oko = (Planeswalker)_game.Place(Bob, "Oko, Thief of Crowns");
+        oko.AddLoyalty(1);
+        var minusFive = oko.Abilities.OfType<LoyaltyAbility>().Single(a => a.LoyaltyChange == -5);
+        await _game.ActAsync(Bob, new PriorityAction.ActivateLoyaltyAbility(minusFive, []));
+        await _game.ResolveAsync();
+        lions.Controller.Should().BeSameAs(Bob);
+        bears.Controller.Should().BeSameAs(Alice);
+
+        await BobLosesAsync();
+
+        lions.Zone.Should().Be(ZoneType.Battlefield, "CR 800.4a: the exchange gave Bob control of them, and it ended");
+        lions.Controller.Should().BeSameAs(Alice);
+        bears.HasLeftTheGame.Should().BeTrue("CR 800.4a: Bob owns them, though Alice controlled them");
+    }
+
+    [Fact]
     public async Task APermanentTheyControlThatAnotherPlayerOwns_IsExiled()
     {
         // Carol's card entered the battlefield under Bob's control on an
