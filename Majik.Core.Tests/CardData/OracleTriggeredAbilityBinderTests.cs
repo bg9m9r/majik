@@ -6,6 +6,7 @@ using Majik.Core.Events;
 using Majik.Core.Keywords;
 using Majik.Core.Players;
 using Majik.Core.Services;
+using Majik.Core.Tests.Helpers;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
@@ -170,7 +171,8 @@ public class OracleTriggeredAbilityBinderTests
         _bus.Publish(new Majik.Core.Events.CardMovedEvent(fulm, ZoneType.Battlefield, ZoneType.Graveyard));
 
         triggers.PutPendingTriggersOnStack(_alice);
-        stack.Pop()!.Resolve();
+        fulm.Abilities.OfType<TriggeredAbility>().Single().SetChosenTargets([[bobLand]]);
+        ContextResolve.ResolveStackTop(stack, _alice, _alice, _bob);
 
         _bob.Zones.Battlefield.GetCards().Should().NotContain(bobLand,
             "the land should have been destroyed by Fulminator Mage's trigger");

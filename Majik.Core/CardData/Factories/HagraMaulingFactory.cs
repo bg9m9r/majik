@@ -34,10 +34,8 @@ namespace Majik.Core.CardData.Factories;
 /// roster) and returns {1} when NO opponent controls a basic land, else 0.
 ///
 /// <para>"Basic land" = a land with the Basic supertype (CR 205.4a / 305.6).
-/// The condition is "an opponent controls no basic lands" — i.e. the {1}
-/// discount applies iff <i>every</i> opponent's battlefield is free of basic
-/// lands (when there is exactly one opponent — the Modern norm — this is just
-/// "the opponent controls no basic lands"). Coloured pips ({B}{B}) are
+/// The condition is "an opponent controls no basic lands": one such
+/// opponent is enough. Coloured pips ({B}{B}) are
 /// untouched (CR 117.7c); floor-at-zero is enforced by
 /// <see cref="CostReduction.GetEffectiveCost(ICard, Player,
 /// System.Collections.Generic.IEnumerable{Player})"/>. When the cost-calc

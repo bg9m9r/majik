@@ -193,10 +193,9 @@ public class GlimmervoidTests
     }
 
     [Fact]
-    public void EndStepTrigger_FiresOnControllerEndStep_NotOpponentEndStep()
+    public void EndStepTrigger_FiresOnEveryPlayersEndStep()
     {
-        // Glimmervoid reads "your end step" — uses OnStepBegin scoped to
-        // the controller. Opponent's end step must NOT fire it.
+        // "At the beginning of the end step" is every player's (CR 513.1a).
         var land = GlimmervoidFactory.Create(_alice);
         _alice.Zones.Battlefield.AddCard(land);
         land.SetZone(ZoneType.Battlefield);
@@ -206,7 +205,7 @@ public class GlimmervoidTests
         trigger.IsTriggered(new StepStartedEvent(StepStateType.End, _alice))
             .Should().BeTrue("Alice's end step triggers Glimmervoid");
         trigger.IsTriggered(new StepStartedEvent(StepStateType.End, _bob))
-            .Should().BeFalse("opponent's end step does NOT trigger Glimmervoid");
+            .Should().BeTrue("an opponent's end step is an end step");
     }
 
     // -----------------------------------------------------------------------

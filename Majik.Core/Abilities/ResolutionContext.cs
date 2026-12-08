@@ -74,6 +74,11 @@ public sealed record ResolutionContext(
     /// <see cref="TriggeredAbility.TriggeringObject"/>; else null.</summary>
     public TriggeringObject? TriggeringObject { get; init; }
 
+    /// <summary>CR 603.2 / 608.2h — the "that much" / "that many" of the
+    /// resolving TRIGGERED ability's event, from
+    /// <see cref="TriggeredAbility.TriggeringAmount"/>; else null.</summary>
+    public int? TriggeringAmount { get; init; }
+
     /// <summary>
     /// #4225 — "you" for an ability of <paramref name="source"/>: the
     /// resolving ability's controller (CR 603.3a). A context with no

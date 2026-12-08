@@ -67,6 +67,13 @@ public class ThreeSeatAnOpponentTests
 
     private static int Power(Card card) => ((Creature)card).Power;
 
+    /// <summary>Whether a request offered Carol's permanent, Bob's too, and not Alice's.</summary>
+    private void OnlyTheOpponentsPermanentsWereOffered(Dictionary<Player, Card> each) =>
+        _game.Script(Alice).TargetRequestsSeen
+            .Where(r => r.LegalCandidates.Contains(each[Carol]))
+            .Should().NotBeEmpty("Carol's permanent is one an opponent controls")
+            .And.OnlyContain(r => r.LegalCandidates.Contains(each[Bob]) && !r.LegalCandidates.Contains(each[Alice]));
+
     // ── Whenever an opponent casts a spell ──────────────────────────────
 
     [Fact]
@@ -915,5 +922,52 @@ public class ThreeSeatAnOpponentTests
         Bob.LifeTotal.Should().Be(20, "Bob declined");
         Carol.LifeTotal.Should().Be(16, "any opponent may: Carol did");
         devil.Zone.Should().Be(ZoneType.Graveyard, "a player did, so it is sacrificed");
+    }
+
+    // ── Target a permanent an opponent controls ─────────────────────────
+
+    [Fact]
+    [ThreeSeatProof("Oko, Thief of Crowns", 3, An)]
+    public async Task Oko_ExchangesWithACreatureOfEitherOpponent()
+    {
+        var each = GiveEach("Grizzly Bears");
+        var wurm = _game.Place(Carol, "Craw Wurm");
+        var oko = (Permanent)_game.Place(Alice, "Oko, Thief of Crowns");
+        CountersService.Add(oko, CounterType.Loyalty, 2, replacements: null);
+        var minusFive = oko.Abilities.OfType<LoyaltyAbility>().Single(a => a.LoyaltyChange == -5);
+        _game.SetTurn(Alice, StepStateType.PreCombatMain);
+        _game.Script(Alice).QueueTargets([each[Alice]]);
+        _game.Script(Alice).QueueTargets([each[Carol]]);
+
+        await _game.ActAsync(Alice, new PriorityAction.ActivateLoyaltyAbility(minusFive, []));
+        await _game.ResolveAsync();
+
+        OnlyTheOpponentsPermanentsWereOffered(each);
+        _game.Script(Alice).TargetRequestsSeen.Should()
+            .NotContain(r => r.LegalCandidates.Contains(wurm) && r.LegalCandidates.Contains(each[Bob]),
+                "a 6/4 has more than 3 power");
+        ((Permanent)each[Carol]).Controller.Should().BeSameAs(Alice, "Carol's creature was the target");
+        ((Permanent)each[Bob]).Controller.Should().BeSameAs(Bob);
+    }
+
+    [Fact]
+    [ThreeSeatProof("Teferi, Hero of Dominaria", 3, An)]
+    public async Task TeferisEmblem_ExilesAPermanentOfEitherOpponent()
+    {
+        var each = GiveEach("Grizzly Bears");
+        var teferi = (Permanent)_game.Place(Alice, "Teferi, Hero of Dominaria");
+        CountersService.Add(teferi, CounterType.Loyalty, 4, replacements: null);
+        var minusEight = teferi.Abilities.OfType<LoyaltyAbility>().Single(a => a.LoyaltyChange == -8);
+        _game.SetTurn(Alice, StepStateType.PreCombatMain);
+        GiveLibrary(Alice, 1);
+        (await _game.ActAsync(Alice, new PriorityAction.ActivateLoyaltyAbility(minusEight, []))).Should().BeTrue();
+        await _game.ResolveAsync();
+        _game.Script(Alice).QueueTargets([each[Carol]]);
+
+        await DoAsync(() => Fx.DrawCards(Alice, 1));
+
+        OnlyTheOpponentsPermanentsWereOffered(each);
+        each[Carol].Zone.Should().Be(ZoneType.Exile, "Carol's permanent was the target");
+        each[Bob].Zone.Should().Be(ZoneType.Battlefield);
     }
 }

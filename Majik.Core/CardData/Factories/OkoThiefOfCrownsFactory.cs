@@ -3,6 +3,8 @@ using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Effects;
 using Majik.Core.Players;
+using Majik.Core.Players.Agents;
+using Majik.Core.Targeting;
 using Majik.Core.Tokens;
 using Majik.Core.Zones;
 
@@ -50,18 +52,10 @@ namespace Majik.Core.CardData.Factories;
 ///   battlefield" (no duration printed). The effects' <c>IsActive()</c>
 ///   gating on the target's battlefield zone naturally lifts the rider when
 ///   the affected permanent leaves.
-/// - <b>-5</b>: exchange-control mechanic (CR 611 / CR 110.2). The player set
-///   is read from the live resolution context (<c>rc.Game.AllPlayers</c>) at
-///   resolution rather than a factory-captured resolver that is null on the
-///   production routed build, so the exchange fires in real games.
-///   Deterministic auto-pick per the current oracle: first artifact-or-creature
-///   Oko's controller controls (excluding Oko himself), and the first creature
-///   an opponent controls with power 3 or less.
-///   Swaps <see cref="Permanent.Controller"/> on both and moves them between
-///   the two players' battlefield zones so zone-snapshots see the new
-///   controller. Counter-removal half is wired but no-ops because the v1
-///   engine has no counter-tracking surface on <see cref="Permanent"/>; the
-///   intent is documented for future expansion.
+/// - <b>-5</b>: exchange control (CR 701.12) of the two targets chosen as the
+///   ability is activated: an artifact or creature Oko's controller controls,
+///   and a creature with power 3 or less of any opponent (CR 602.2b). The two
+///   control effects end like any other (CR 800.4a).
 ///
 /// ## Deferred (v1 gaps)
 /// - <b>Colour-set to green</b>: no <c>SetColorsEffect</c> exists in the
@@ -70,15 +64,8 @@ namespace Majik.Core.CardData.Factories;
 ///   unchanged. Documented gap; same shape as the
 ///   <see cref="KarnAnimateArtifactEffect"/> "stamp Creature without
 ///   colour" v1 simplification.
-/// - <b>Targeting prompts</b>: <see cref="LoyaltyAbility"/> does not yet
-///   declare <see cref="Majik.Core.Targeting.TargetRequest"/>s. +1 and -5
-///   auto-pick targets deterministically rather than via the agent.
-/// - <b>Counter removal on -5</b>: CR 611 counter-tracking is not modelled
-///   on <see cref="Permanent"/>; the -5 documents the intent in its
-///   effect description but no runtime state changes.
-/// - <b>"Up to" / "may" softening on the +1's target</b>: the printed +1
-///   requires a target. The single-arg dispatcher path passes no resolver
-///   so the +1 no-ops cleanly (legal for tests / shape).
+/// - <b>+1 target</b>: the +1 declares no target (#4797), so the card is
+///   refused (<see cref="UnimplementedCards"/>).
 /// </summary>
 [CardName("Oko, Thief of Crowns")]
 public static class OkoThiefOfCrownsFactory
@@ -178,82 +165,45 @@ public static class OkoThiefOfCrownsFactory
             }
         }));
 
-        // -- -5: Exchange control of target opponent-permanent and target
-        //        creature you control. -----------------------------------
-        // The player set is read from the LIVE resolution context
-        // (rc.Game.AllPlayers, CR 102.1 / 800.4a) at resolution, not from a
-        // factory-captured resolver that is null on the production routed
-        // build — so the exchange actually fires in real games. v1 still
-        // auto-picks the exchanged permanents deterministically (the per-
-        // target choice stays on the loyalty TargetRequest queue, same posture
-        // as Karn's -3).
+        // -- -5: Exchange control of target artifact or creature you control
+        //        and target creature an opponent controls with power 3 or
+        //        less. ---------------------------------------------------
+        // CR 602.2b / 115.1 — both targets are chosen as the ability is
+        // activated, the second from every opponent's creatures, and
+        // rechecked as it resolves (CR 608.2b).
         oko.AddAbility(new LoyaltyAbility(oko, -5, new[]
         {
             new Effect(
-                $"{CardName}: -5 — exchange control of an opponent's artifact-or-creature and a creature you control.",
+                $"{CardName}: -5 — exchange control of target artifact or creature you control and target creature an opponent controls.",
                 rc =>
                 {
-                    var players = rc.Game?.AllPlayers;
-                    if (players == null) return ValueTask.CompletedTask; // shape-only — no live game
+                    // CR 701.12a — with either target gone or illegal, no part
+                    // of the exchange happens.
+                    var mine = Chosen(rc, 0);
+                    var theirs = Chosen(rc, 1);
+                    if (mine?.Controller is not { } myController || theirs?.Controller is not { } theirController)
+                        return ValueTask.CompletedTask;
 
-                    // Current Scryfall oracle: exchange control of target
-                    // artifact-or-creature YOU control and target creature an
-                    // OPPONENT controls with power 3 or less. ("you don't
-                    // control" / "creature you control" is the older Eldraine
-                    // wording; the card was erratated.)
-                    Creature? theirs = null;
-                    Permanent? mine = null;
-
-                    var myController = oko.Controller ?? owner;
-
-                    // Mine: first artifact-or-creature Oko's controller controls
-                    // (CR 109.1 — "artifact or creature"), excluding Oko himself.
-                    foreach (var card in myController.Zones.Battlefield.GetCards())
-                    {
-                        if (card is Permanent perm && !ReferenceEquals(perm, oko)
-                            && (perm.HasType(CardType.Artifact) || perm.HasType(CardType.Creature)))
-                        {
-                            mine = perm;
-                            break;
-                        }
-                    }
-                    if (mine == null) return ValueTask.CompletedTask;
-
-                    // Theirs: first CREATURE with power 3 or less an opponent
-                    // controls (current oracle restriction).
-                    foreach (var p in players)
-                    {
-                        if (ReferenceEquals(p, myController)) continue;
-                        foreach (var card in p.Zones.Battlefield.GetCards())
-                        {
-                            if (card is Creature c && c.Power <= 3)
-                            {
-                                theirs = c;
-                                break;
-                            }
-                        }
-                        if (theirs != null) break;
-                    }
-                    if (theirs == null) return ValueTask.CompletedTask;
-
-                    // Exchange control (CR 701.12b): two control effects with
-                    // no duration, which end like any other (CR 800.4a).
+                    // CR 701.12b — two control effects with no duration, which
+                    // end like any other (CR 800.4a).
                     var effectsInPlay = ResolvingGame.Effects(rc, effects);
                     if (effectsInPlay == null) return ValueTask.CompletedTask; // shape-only path
-                    var theirController = theirs.Controller ?? throw new InvalidOperationException(
-                        "Exchange target is missing a controller — the picked permanent is off-battlefield.");
 
                     effectsInPlay.Register(new ControlChangeEffect(mine, theirController));
                     effectsInPlay.Register(new ControlChangeEffect(theirs, myController));
-
-                    // Counter removal half — documented intent. CR 611 counter-
-                    // tracking isn't modelled on Permanent in v1, so this is a
-                    // structural no-op. Once counters land, scan each swapped
-                    // permanent's counter list and remove every counter.
-
                     return ValueTask.CompletedTask;
                 }),
+        },
+        targetRequests: new[]
+        {
+            TargetRequest.For(TargetSpec.Target("target artifact or creature you control")),
+            TargetRequest.For(TargetSpec.Target("target creature an opponent controls with power 3 or less")),
         }));
+
+        static Permanent? Chosen(ResolutionContext rc, int slot) =>
+            rc.ChosenTargets.Count > slot && rc.ChosenTargets[slot].Count > 0
+                ? rc.ChosenTargets[slot][0] as Permanent
+                : null;
 
         return oko;
     }

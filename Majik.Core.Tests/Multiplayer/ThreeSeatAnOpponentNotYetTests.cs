@@ -29,9 +29,6 @@ public class ThreeSeatAnOpponentNotYetTests
     /// <summary>#4989 — lines no game builds.</summary>
     private const int NotBuilt = 4989;
 
-    /// <summary>#4818 — the first opponent's permanent is taken, no target is asked.</summary>
-    private const int FirstOpponentTaken = 4818;
-
     /// <summary>#5051 — a second firing overwrites what the first named.</summary>
     private const int OneMemory = 5051;
 
@@ -68,13 +65,6 @@ public class ThreeSeatAnOpponentNotYetTests
 
     private static IActivatedAbility Activated(Card card) =>
         card.Abilities.OfType<IActivatedAbility>().Single(a => a is not IManaAbility);
-
-    /// <summary>Whether a request offered Carol's permanent, Bob's too, and not Alice's.</summary>
-    private void OnlyTheOpponentsPermanentsWereOffered(Dictionary<Player, Card> each) =>
-        _game.Script(Alice).TargetRequestsSeen
-            .Where(r => r.LegalCandidates.Contains(each[Carol]))
-            .Should().NotBeEmpty("Carol's permanent is one an opponent controls")
-            .And.OnlyContain(r => r.LegalCandidates.Contains(each[Bob]) && !r.LegalCandidates.Contains(each[Alice]));
 
     // ── A restriction on your opponents that is not enforced ────────────
 
@@ -287,53 +277,6 @@ public class ThreeSeatAnOpponentNotYetTests
         {
             Bob.LifeTotal.Should().Be(15);
             Carol.LifeTotal.Should().Be(15, "Carol is an opponent too");
-        });
-    }
-
-    // ── The first opponent's permanent is taken: no target is asked (#4818) ──
-
-    [Fact]
-    public async Task Oko_ExchangesWithACreatureOfEitherOpponent()
-    {
-        var each = GiveEach("Grizzly Bears");
-        var oko = (Permanent)_game.Place(Alice, "Oko, Thief of Crowns");
-        CountersService.Add(oko, CounterType.Loyalty, 2, replacements: null);
-        var minusFive = oko.Abilities.OfType<LoyaltyAbility>().Single(a => a.LoyaltyChange == -5);
-        _game.SetTurn(Alice, StepStateType.PreCombatMain);
-        _game.Script(Alice).QueueTargets([each[Alice]]);
-        _game.Script(Alice).QueueTargets([each[Carol]]);
-
-        await _game.ActAsync(Alice, new PriorityAction.ActivateLoyaltyAbility(minusFive, []));
-        await _game.ResolveAsync();
-
-        ExpectedFailure.Because(FirstOpponentTaken, () =>
-        {
-            OnlyTheOpponentsPermanentsWereOffered(each);
-            ((Permanent)each[Carol]).Controller.Should().BeSameAs(Alice, "Carol's creature was the target");
-            ((Permanent)each[Bob]).Controller.Should().BeSameAs(Bob);
-        });
-    }
-
-    [Fact]
-    public async Task TeferisEmblem_ExilesAPermanentOfEitherOpponent()
-    {
-        var each = GiveEach("Grizzly Bears");
-        var teferi = (Permanent)_game.Place(Alice, "Teferi, Hero of Dominaria");
-        CountersService.Add(teferi, CounterType.Loyalty, 4, replacements: null);
-        var minusEight = teferi.Abilities.OfType<LoyaltyAbility>().Single(a => a.LoyaltyChange == -8);
-        _game.SetTurn(Alice, StepStateType.PreCombatMain);
-        GiveLibrary(Alice, 1);
-        (await _game.ActAsync(Alice, new PriorityAction.ActivateLoyaltyAbility(minusEight, []))).Should().BeTrue();
-        await _game.ResolveAsync();
-        _game.Script(Alice).QueueTargets([each[Carol]]);
-
-        await DoAsync(() => Fx.DrawCards(Alice, 1));
-
-        ExpectedFailure.Because(FirstOpponentTaken, () =>
-        {
-            OnlyTheOpponentsPermanentsWereOffered(each);
-            each[Carol].Zone.Should().Be(ZoneType.Exile, "Carol's permanent was the target");
-            each[Bob].Zone.Should().Be(ZoneType.Battlefield);
         });
     }
 

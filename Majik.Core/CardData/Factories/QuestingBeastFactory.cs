@@ -4,7 +4,9 @@ using Majik.Core.Cards;
 using Majik.Core.Domain.DomainEvents;
 using Majik.Core.Effects;
 using Majik.Core.Players;
+using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -50,25 +52,11 @@ namespace Majik.Core.CardData.Factories;
 /// - <b>Combat-damage-to-an-opponent → damage a planeswalker that player
 ///   controls (CR 510 / 603.1)</b>: a <see cref="TriggeredAbility"/> over
 ///   <see cref="CombatDamageDealtEvent"/> gated to this card and a non-null
-///   <see cref="DamageDealtEvent.TargetPlayer"/> (the "opponent" — in a
-///   two-player game any player Questing Beast deals combat damage to is an
-///   opponent; CR 102.4). The dealt amount and the damaged player are
-///   captured off the event (Ragavan's capture-closure pattern). At
-///   resolution the effect deals that much damage to a planeswalker the
-///   damaged player controls via <see cref="Fx.DealDamageAny"/> (routes
-///   Planeswalker targets to loyalty removal — CR 120.3 / 306.8). With no
-///   planeswalker on the damaged player's battlefield the redirect is a
-///   no-op (the printed ability requires a legal target; CR 603.3c removes
-///   it from the stack if none exists).
-///
-/// ## Target selection
-/// "target planeswalker that player controls" — the factory auto-selects
-/// the first planeswalker the damaged player controls. The named-factory
-/// surface carries no interactive single-target chooser (matching
-/// <see cref="GiselaBladeOfGoldnightFactory"/> / <see cref="RagavanNimblePilfererFactory"/>);
-/// the deterministic "first eligible" pick preserves the observable
-/// contract (the damaged player's planeswalker loses that much loyalty)
-/// without a prompt surface. Multi-planeswalker target choice is deferred.
+///   <see cref="DamageDealtEvent.TargetPlayer"/> other than its controller.
+///   The damage and the damaged player are the firing's own TriggeringAmount
+///   and TriggeringPlayer; the controller chooses the planeswalker among that
+///   player's as the ability is put on the stack (CR 603.3d), and with none
+///   the ability is removed. The damage removes loyalty (CR 120.3c).
 ///
 /// ## Deferred (v1 gaps)
 /// - <b>"Combat damage that would be dealt by creatures you control can't
@@ -177,62 +165,69 @@ public static class QuestingBeastFactory
 
     /// <summary>
     /// Build the combat-damage-to-an-opponent → planeswalker redirect
-    /// trigger. The dealt amount and damaged player are captured at
-    /// condition time (CR 603.3 evaluates the condition before the ability
-    /// hits the stack, so the capture is fresh at resolution).
+    /// trigger (CR 603.2, 603.3d).
     /// </summary>
     private static TriggeredAbility BuildPlaneswalkerRedirect(
         Creature card,
         Player controller,
         TriggerManager? triggers)
     {
-        Player? capturedOpponent = null;
-        var capturedAmount = 0;
-
         var effect = new Effect(
-            "Questing Beast: deal that much combat damage to target planeswalker the damaged player controls (CR 510 / 120.3)",
-            () =>
+            "Questing Beast: deal that much damage to target planeswalker that player controls",
+            static ctx =>
             {
-                var opponent = capturedOpponent;
-                if (opponent == null || capturedAmount <= 0) return;
+                // CR 608.2h — "that much", and the target chosen as the trigger
+                // was put on the stack.
+                if (ctx.TriggeringAmount is > 0 and var amount
+                    && ctx.ChosenTargets.Count > 0 && ctx.ChosenTargets[0].Count > 0
+                    && ctx.ChosenTargets[0][0] is Permanent planeswalker)
+                {
+                    // CR 120.3c — damage to a planeswalker removes loyalty.
+                    Fx.DealDamageAny(planeswalker, amount, source: ctx.Source);
+                }
 
-                // CR 603.3c — "target planeswalker that player controls".
-                // Auto-select the first planeswalker the damaged player
-                // controls (no interactive chooser on the named-factory
-                // surface — matches Gisela / Ragavan). With none on the
-                // battlefield the ability would have no legal target and is
-                // removed from the stack (CR 603.3c) — modeled here as a
-                // no-op.
-                var planeswalker = opponent.Zones.Battlefield.GetCards()
-                    .OfType<Permanent>()
-                    .FirstOrDefault(c => c.IsEffectivePlaneswalker());
-                if (planeswalker == null) return;
-
-                // CR 120.3 / 306.8 — damage to a planeswalker removes that
-                // many loyalty counters. Fx.DealDamageAny routes Planeswalker
-                // targets to RemoveLoyalty.
-                Fx.DealDamageAny(planeswalker, capturedAmount);
+                return ValueTask.CompletedTask;
             });
 
         var trigger = new TriggeredAbility(
             source: card,
             controller: controller,
-            condition: new EventTriggerCondition<CombatDamageDealtEvent>((e, _) =>
+            condition: new EventTriggerCondition<CombatDamageDealtEvent>(static (e, ability) =>
             {
-                if (!ReferenceEquals(e.Source, card)) return false;
-                // "deals combat damage to an opponent" — a player target
-                // (CR 102.4: in a two-player game the other player is the
-                // opponent). Creature/planeswalker combat damage doesn't fire.
-                if (e.TargetPlayer == null) return false;
-                capturedOpponent = e.TargetPlayer;
-                capturedAmount = e.Amount;
+                // "deals combat damage to an opponent": a player other than
+                // Questing Beast's controller. Creature and planeswalker damage
+                // doesn't fire it.
+                if (ability is not TriggeredAbility fired || !ReferenceEquals(e.Source, fired.Source)) return false;
+                if (e.TargetPlayer is not { } damaged || ReferenceEquals(damaged, fired.Controller)) return false;
+                fired.SetTriggeringPlayer(damaged);
+                fired.SetTriggeringAmount(e.Amount);
                 return true;
             }),
             effects: new IEffect[] { effect },
-            activeZones: new[] { ZoneType.Battlefield });
+            activeZones: new[] { ZoneType.Battlefield },
+            // CR 603.3d — "target planeswalker that player controls", chosen by
+            // the controller as the trigger is put on the stack; with none the
+            // ability is removed. Each firing reads its own "that player".
+            targetRequestsFor: static firing => new[]
+            {
+                new TargetRequest(
+                    "target planeswalker that player controls", 1, 1, Array.Empty<object>(), BotIntent.Burn)
+                {
+                    Filter = Selector.Custom(_ => PlaneswalkersOf(firing.TriggeringPlayer)),
+                },
+            });
 
         triggers?.RegisterTriggeredAbility(trigger);
 
         return trigger;
     }
+
+    private static IReadOnlyList<object> PlaneswalkersOf(Player? player) =>
+        player is null
+            ? Array.Empty<object>()
+            : player.Zones.Battlefield.GetCards()
+                .OfType<Permanent>()
+                .Where(p => p.IsEffectivePlaneswalker())
+                .Cast<object>()
+                .ToList();
 }

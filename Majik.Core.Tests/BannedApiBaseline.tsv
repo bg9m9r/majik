@@ -7076,11 +7076,7 @@ new EventBus	CardData/WrennAndSevenTests.cs	1
 new Player	CardData/WrennAndSevenTests.cs	1
 CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/WrennAndSixTests.cs	4
 new Player	CardData/WrennAndSixTests.cs	1
-CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/WrennsResolveTests.cs	2
-new EventBus	CardData/WrennsResolveTests.cs	2
-new Player	CardData/WrennsResolveTests.cs	2
-new Stack	CardData/WrennsResolveTests.cs	2
-new TriggerManager	CardData/WrennsResolveTests.cs	2
+new Player	CardData/WrennsResolveTests.cs	1
 CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/WurmcoilEngineTests.cs	5
 new Player	CardData/WurmcoilEngineTests.cs	4
 new ContinuousEffectsService	CardData/YavimayaCradleOfGrowthTests.cs	1

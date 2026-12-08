@@ -18,27 +18,22 @@ namespace Majik.Core.CardData.Factories;
 /// Sorcery. Oracle text:
 ///   "Spectacle {R} (You may cast this spell for its spectacle cost rather
 ///    than its mana cost if an opponent lost life this turn.)
-///    Exile the top three cards of your library. Until the end of your
+///    Exile the top two cards of your library. Until the end of your
 ///    next turn, you may play those cards."
 ///
 /// ## Implemented (v1)
 /// - Sorcery shape, printed mana cost {2}{R}.
 /// - <b>Resolve</b> (via <see cref="BuildResolveEffect"/>): exile the top
-///   three cards of the caster's library to the caster's exile zone (CR
+///   two cards of the caster's library to the caster's exile zone (CR
 ///   701.20). Then stamp a runtime exile-cast grant
 ///   (<see cref="Card.GrantRuntimeExileCast"/>) on each exiled card so the
 ///   caster may cast them from exile via
 ///   <see cref="ExileCastAlternativeCost"/>. The granted cost is each
 ///   card's printed mana cost — "you may play those cards" with no
 ///   alternative cost rider (CR 118.9 / Ravnica Allegiance reminder text).
-/// - <b>"Until the end of your next turn" cleanup</b>: when an
-///   <see cref="IEventBus"/> is supplied, the resolve body subscribes a
-///   <see cref="StepStartedEvent"/> handler that counts Cleanup steps
-///   belonging to the caster (CR 514.2). The grant clears on the SECOND
-///   such Cleanup (= the cleanup of the caster's NEXT turn). The first
-///   Cleanup belongs to the caster's CURRENT turn (sorcery → cast on
-///   own turn → "your next turn" = the turn after this one). Without a
-///   bus the grant persists until callers clear it manually (test path).
+/// - <b>"Until the end of your next turn"</b> (CR 611.2a, 500.7): the shared
+///   <see cref="ExilePlayPermission.ScheduleRevocation"/> ends it at the
+///   cleanup of the caster's next turn, however many players there are.
 /// - <b>Spectacle {R}</b> alternative cost (CR 702.118) is exposed via
 ///   <see cref="BuildSpectacleCost"/>, which routes through
 ///   <see cref="SpectacleBinder.TryBind"/> against the printed
@@ -51,29 +46,15 @@ namespace Majik.Core.CardData.Factories;
 ///   mirrors <see cref="FaithlessLootingFactory.BuildFlashbackCost"/>.
 ///
 /// ## Deferred (v1 gaps)
-/// - <b>Empty-library mid-exile</b>: v1 stops exiling when the library
-///   runs out. There is no "tried to draw from empty library" flag for
-///   the exile move (CR 701.20 doesn't impose one), so an empty library
-///   mid-resolve simply yields fewer than three grants.
-/// - <b>"May play those cards" includes lands</b>: the Spectacle reminder
-///   says "play", which covers both casting and playing as a land
-///   (CR 305.2). The runtime exile-cast grant authorises casting; lands
-///   would need a parallel "play this land from exile" grant. None of the
-///   top-200 Burn shells we care about benefit from this corner-case so
-///   v1 ships the spell-only authorisation.
-/// - <b>Multi-turn "until end of your next turn" precision</b>: v1 counts
-///   Cleanup steps owned by the caster (CR 514.2) — the first cleanup
-///   belongs to this turn, the second to the caster's next turn. This is
-///   sound in two-player games where turns alternate; in multiplayer the
-///   accounting is still correct because StepStartedEvent.Player is the
-///   active player at the start of that cleanup.
+/// - A cast in a real game has no rules yet, and "play" does not cover lands:
+///   #3789 and #3617. <see cref="UnsupportedSpells"/> refuses the card.
 /// </summary>
 [CardName("Light Up the Stage")]
 public static class LightUpTheStageFactory
 {
     public const string CardName = "Light Up the Stage";
     public const string PrintedManaCost = "{2}{R}";
-    public const int CardsExiled = 3;
+    public const int CardsExiled = 2;
 
     /// <summary>
     /// Oracle text used by <see cref="BuildSpectacleCost"/> to derive the
@@ -83,7 +64,7 @@ public static class LightUpTheStageFactory
     /// </summary>
     public const string OracleText =
         "Spectacle {R} (You may cast this spell for its spectacle cost rather than its mana cost if an opponent lost life this turn.)\n"
-        + "Exile the top three cards of your library. Until the end of your next turn, you may play those cards.";
+        + "Exile the top two cards of your library. Until the end of your next turn, you may play those cards.";
 
     /// <summary>
     /// Construct Light Up the Stage with no live event-bus wiring. The
@@ -103,12 +84,10 @@ public static class LightUpTheStageFactory
     }
 
     /// <summary>
-    /// Build Light Up the Stage's resolve effect — exile top 3 cards of
+    /// Build Light Up the Stage's resolve effect — exile top 2 cards of
     /// <paramref name="caster"/>'s library and stamp a runtime exile-cast
     /// grant on each so the caster may cast them from exile for their
-    /// printed mana cost. When <paramref name="eventBus"/> is non-null,
-    /// schedule the EOT cleanup on the caster's NEXT turn's Cleanup step
-    /// (CR 514.2 — second cleanup belonging to the caster after the cast).
+    /// printed mana cost, until the end of the caster's next turn (CR 514.2).
     /// </summary>
     public static IReadOnlyList<IEffect> BuildResolveEffect(
         Player caster,
@@ -119,7 +98,7 @@ public static class LightUpTheStageFactory
         return new IEffect[]
         {
             Effect.WithContext(
-                "Light Up the Stage: exile top 3 + may-cast-from-exile until end of your next turn",
+                "Light Up the Stage: exile top 2 + may-cast-from-exile until end of your next turn",
                 rc =>
                 {
                     var stamped = new List<Card>(CardsExiled);
@@ -147,8 +126,8 @@ public static class LightUpTheStageFactory
                     if (stamped.Count == 0) return;
 
                     // CR 514.2 — "until end of your next turn" via the reusable
-                    // ExilePlayPermission scheduler: one shared revocation on
-                    // the caster's SECOND Cleanup (the first is this turn's).
+                    // ExilePlayPermission scheduler: one shared revocation at
+                    // the cleanup of the caster's next turn.
                     ExilePlayPermission.ScheduleRevocation(
                         caster, ExilePlayExpiry.EndOfYourNextTurn, ResolvingGame.EventBus(rc, eventBus),
                         () => { foreach (var s in stamped) s.ClearRuntimeExileCast(); });
