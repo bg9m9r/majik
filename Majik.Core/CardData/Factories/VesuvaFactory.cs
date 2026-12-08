@@ -35,7 +35,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="ZoneMoveIntent.EntersTapped"/>.
 /// - <b>"not legendary if that land is legendary" (CR 706.2)</b> via
 ///   <see cref="EntersAsCopyReplacement.Options.StripLegendary"/> — a Layer-4
-///   <see cref="RemoveSupertypeEffect"/> strips the copied Legendary supertype
+///   <see cref="TypeEffects.RemoveSupertype"/> strips the copied Legendary supertype
 ///   so the copy never trips the legend rule against the legendary original.
 ///
 /// ## Deferred (v1 gaps)

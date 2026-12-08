@@ -1,3 +1,4 @@
+using Majik.Core.Targeting;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Events;
@@ -17,7 +18,7 @@ namespace Majik.Core.Effects;
 ///     to its other types."
 ///
 /// Both share the exact same machinery: while the source permanent is on
-/// the battlefield, an <see cref="AddSubtypeToPermanentsEffect"/> is
+/// the battlefield, an <see cref="TypeEffects.AddSubtypeToPermanents"/> is
 /// registered on the supplied <see cref="ContinuousEffectsService"/>,
 /// scoped to a caller-supplied predicate, with a single grantable
 /// subtype. When the source leaves the battlefield, the effect is
@@ -35,10 +36,10 @@ public sealed class GrantLandSubtypeStaticEffect
     private readonly Permanent _source;
     private readonly ContinuousEffectsService _effects;
     private readonly IEventBus? _eventBus;
-    private readonly Func<Permanent, bool> _scope;
+    private readonly ObjectFilter _scope;
     private readonly CardSubtype _subtype;
     private readonly Action<CardMovedEvent> _handler;
-    private AddSubtypeToPermanentsEffect? _registered;
+    private DefinedStaticEffect? _registered;
     private bool _attached;
 
     /// <summary>
@@ -47,15 +48,14 @@ public sealed class GrantLandSubtypeStaticEffect
     /// <param name="source">The permanent whose presence on the
     /// battlefield gates the effect.</param>
     /// <param name="layers">The continuous-effects service the
-    /// <see cref="AddSubtypeToPermanentsEffect"/> will be registered
+    /// <see cref="TypeEffects.AddSubtypeToPermanents"/> will be registered
     /// against.</param>
     /// <param name="eventBus">The bus to subscribe for
     /// <see cref="CardMovedEvent"/>. May be null — the effect will still
     /// activate on <see cref="Attach"/> if <paramref name="source"/> is
     /// already on the battlefield, but no zone-change tracking happens.</param>
-    /// <param name="scope">Predicate selecting which permanents the
-    /// subtype-granting effect applies to (e.g. <c>p =&gt; p is Land</c>
-    /// for Urborg / Yavimaya).</param>
+    /// <param name="scope">Which permanents the subtype-granting effect applies
+    /// to (lands, for Urborg / Yavimaya).</param>
     /// <param name="subtypeToGrant">The single subtype that every matched
     /// permanent should additionally have. The grant is additive —
     /// existing subtypes are preserved.</param>
@@ -63,7 +63,7 @@ public sealed class GrantLandSubtypeStaticEffect
         Permanent source,
         ContinuousEffectsService layers,
         IEventBus? eventBus,
-        Func<Permanent, bool> scope,
+        ObjectFilter scope,
         CardSubtype subtypeToGrant)
     {
         _source = source ?? throw new ArgumentNullException(nameof(source));
@@ -112,10 +112,7 @@ public sealed class GrantLandSubtypeStaticEffect
         var shouldBeActive = _source.Zone == ZoneType.Battlefield;
         if (shouldBeActive && _registered == null)
         {
-            _registered = new AddSubtypeToPermanentsEffect(
-                _source,
-                scope: _scope,
-                subtype: _subtype);
+            _registered = TypeEffects.AddSubtypeToPermanents(_source, _scope, _subtype);
             _effects.Register(_registered);
         }
         else if (!shouldBeActive)

@@ -42,7 +42,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <c>{3}{G}{U}</c>. Resolution registers two end-of-turn-expirable
 ///   continuous effects against the supplied
 ///   <see cref="ContinuousEffectsService"/> (shared manland-cycle effects):
-///     - Layer 4 (<see cref="ManlandCycleAnimateEffect"/>) — adds
+///     - Layer 4 (<see cref="TypeEffects.Animation"/>) — adds
 ///       <see cref="CardType.Creature"/>, the <see cref="CardSubtype.Plant"/>
 ///       subtype, and the "Trample" keyword. The printed Land type is left
 ///       intact ("It's still a land", CR 613.1c).
@@ -160,11 +160,10 @@ public static class RestlessVinestalkFactory
 
                 // Layer 4 — add Creature type + Plant subtype + Trample.
                 // Printed Land type stays ("it's still a land", CR 613.1c).
-                effectsInPlay.Register(new ManlandCycleAnimateEffect(
+                effectsInPlay.Register(TypeEffects.Animation(
                     land,
-                    keywords: new[] { "Trample" },
                     subtypes: new[] { CardSubtype.Plant },
-                    extraTypes: null));
+                    keywords: new[] { "Trample" }));
 
                 // Layer 7b — set base P/T 5/5.
                 effectsInPlay.Register(PtEffects.AnimatedBasePt(

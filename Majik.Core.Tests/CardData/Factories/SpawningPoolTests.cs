@@ -22,7 +22,7 @@ namespace Majik.Core.Tests.CardData.Factories;
 ///    \"{B}: Regenerate this creature\" until end of turn. It's still a
 ///    land."
 ///
-/// Shares the manland animate shape (<see cref="ManlandCycleAnimateEffect"/> +
+/// Shares the manland animate shape (<see cref="TypeEffects.Animation"/> +
 /// <see cref="Majik.Core.Effects.PtEffects.AnimatedBasePt"/>); like
 /// <see cref="WanderingFumaroleTests"/> the animated body also gains a
 /// granted activated ability — here "{B}: Regenerate this creature"
@@ -75,7 +75,7 @@ public class SpawningPoolTests
         animate.Resolve();
 
         var animateEffect = GetRegisteredEffects(effects)
-            .OfType<ManlandCycleAnimateEffect>()
+            .Animations()
             .SingleOrDefault(e => ReferenceEquals(e.Target, land));
         animateEffect.Should().NotBeNull();
         animateEffect!.Layer.Should().Be(Layer.Type);
@@ -158,14 +158,14 @@ public class SpawningPoolTests
         animate.Resolve();
         effects.Compute(land); // sync the grant onto the bearer
 
-        GetRegisteredEffects(effects).OfType<ManlandCycleAnimateEffect>().Should().NotBeEmpty();
+        GetRegisteredEffects(effects).Animations().Should().NotBeEmpty();
         GetRegisteredEffects(effects).OfType<GrantAbilityEffect>().Should().NotBeEmpty();
 
         // CR 514.2 — "until end of turn" effects end during cleanup.
         effects.ExpireEndOfTurn();
 
         GetRegisteredEffects(effects)
-            .OfType<ManlandCycleAnimateEffect>()
+            .Animations()
             .Where(e => ReferenceEquals(e.Target, land))
             .Should().BeEmpty();
         GetRegisteredEffects(effects)

@@ -23,7 +23,7 @@ namespace Majik.Core.Tests.CardData.Factories;
 ///    toughness until end of turn.\" It's still a land."
 ///
 /// Shares the Worldwake / BFZ / OGW "manland" shape modelled by
-/// <see cref="ManlandCycleAnimateEffect"/> + <see cref="Majik.Core.Effects.PtEffects.AnimatedBasePt"/>
+/// <see cref="TypeEffects.Animation"/> + <see cref="Majik.Core.Effects.PtEffects.AnimatedBasePt"/>
 /// (see <see cref="ManlandCycleTests"/>), but unlike the rest of the cycle the
 /// animated body also gains a granted activated ability
 /// (<c>{0}: Switch P/T</c>) via <see cref="GrantAbilityEffect"/> +
@@ -91,7 +91,7 @@ public class WanderingFumaroleTests
         animate.Resolve();
 
         var animateEffect = GetRegisteredEffects(effects)
-            .OfType<ManlandCycleAnimateEffect>()
+            .Animations()
             .SingleOrDefault(e => ReferenceEquals(e.Target, land));
         animateEffect.Should().NotBeNull();
         animateEffect!.Layer.Should().Be(Layer.Type);
@@ -145,14 +145,14 @@ public class WanderingFumaroleTests
         animate.Resolve();
         effects.Compute(land); // sync the grant onto the bearer
 
-        GetRegisteredEffects(effects).OfType<ManlandCycleAnimateEffect>().Should().NotBeEmpty();
+        GetRegisteredEffects(effects).Animations().Should().NotBeEmpty();
         GetRegisteredEffects(effects).OfType<GrantAbilityEffect>().Should().NotBeEmpty();
 
         // CR 514.2 — "until end of turn" effects end during cleanup.
         effects.ExpireEndOfTurn();
 
         GetRegisteredEffects(effects)
-            .OfType<ManlandCycleAnimateEffect>()
+            .Animations()
             .Where(e => ReferenceEquals(e.Target, land))
             .Should().BeEmpty();
         GetRegisteredEffects(effects)

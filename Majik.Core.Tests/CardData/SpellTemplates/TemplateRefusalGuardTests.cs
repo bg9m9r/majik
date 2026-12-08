@@ -1,3 +1,4 @@
+using Majik.TestSupport;
 using System.Text;
 using System.Text.RegularExpressions;
 using FluentAssertions;
@@ -53,7 +54,7 @@ public class TemplateRefusalGuardTests
             File.WriteAllText(path, text.ToString());
 
         File.ReadAllText(path).ReplaceLineEndings("\n").Should().Be(text.ToString(),
-            "sweep-refusals.tsv lists every card a refusal keeps from a partial binding; regenerate with MAJIK_UPDATE_SWEEP_REFUSALS=1 and review the diff");
+            $"sweep-refusals.tsv lists every card a refusal keeps from a partial binding; {GeneratedTables.HowToRegenerate("refusals")}");
     }
 
     /// <summary>A sweep whose description goes on past its kind with words

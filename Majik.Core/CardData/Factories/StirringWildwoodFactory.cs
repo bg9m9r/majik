@@ -1,3 +1,4 @@
+using Majik.Core.Cards.Types;
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Costs;
@@ -16,7 +17,7 @@ namespace Majik.Core.CardData.Factories;
 ///    {1}{G}{W}: Until end of turn, Stirring Wildwood becomes a 3/4 green
 ///    and white Elemental creature with reach. It's still a land."
 ///
-/// See <see cref="ManlandCycleAnimateEffect"/> /
+/// See <see cref="TypeEffects.Animation"/> /
 /// <see cref="Majik.Core.Effects.PtEffects.AnimatedBasePt"/> for the shared v1 layer-system
 /// posture used across the Worldwake / BFZ / OGW manland cycle.
 /// </summary>
@@ -53,8 +54,10 @@ public static class StirringWildwoodFactory
             {
                 var effectsInPlay = ResolvingGame.Effects(rc, effects);
                 if (effectsInPlay == null) return;
-                effectsInPlay.Register(new ManlandCycleAnimateEffect(
-                    land, new[] { "Reach" }));
+                effectsInPlay.Register(TypeEffects.Animation(
+                    land,
+                    subtypes: new[] { CardSubtype.Elemental },
+                    keywords: new[] { "Reach" }));
                 effectsInPlay.Register(PtEffects.AnimatedBasePt(land, 3, 4));
             });
 

@@ -39,7 +39,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <c>{3}{R}</c>. Resolution registers two end-of-turn-expirable
 ///   continuous effects against the supplied
 ///   <see cref="ContinuousEffectsService"/> (shared manland-cycle effects):
-///     - Layer 4 (<see cref="ManlandCycleAnimateEffect"/>) — adds
+///     - Layer 4 (<see cref="TypeEffects.Animation"/>) — adds
 ///       <see cref="CardType.Creature"/> and the
 ///       <see cref="CardSubtype.Goblin"/> subtype. The printed Land type
 ///       is left intact ("It's still a land", CR 613.1c). No printed
@@ -168,11 +168,9 @@ public static class DenOfTheBugbearFactory
                 // Layer 4 — add Creature type + Goblin subtype. No printed
                 // keywords on the animated body. Printed Land type stays
                 // ("it's still a land", CR 613.1c).
-                effectsInPlay.Register(new ManlandCycleAnimateEffect(
+                effectsInPlay.Register(TypeEffects.Animation(
                     land,
-                    keywords: Array.Empty<string>(),
-                    subtypes: new[] { CardSubtype.Goblin },
-                    extraTypes: null));
+                    subtypes: new[] { CardSubtype.Goblin }));
 
                 // Layer 7b — set base P/T 3/2.
                 effectsInPlay.Register(PtEffects.AnimatedBasePt(

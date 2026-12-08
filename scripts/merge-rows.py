@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Three-way merge of the generated tables, row by row (#4869).
 
-The tables listed in TABLES have one row per key (a file, a card, a printed
+The tables listed in generated-tables.tsv (beside this script) have one row per key (a file, a card, a printed
 line). Git merges them as text, so two changes that touch neighbouring rows
 conflict although they agree. This merges by key instead: a row changed,
 added or removed on one side is taken; a row both sides changed to different
@@ -14,6 +14,9 @@ wins (the counts only fall, and a guard test says so if it is too low).
 --resolve    after a merge or rebase stopped on conflicts, with no driver
              installed: resolve every conflicted table and stage it.
 --self-test  check the merge itself.
+--worse BASE OURS THEIRS   for the rewritten tables named on stdin: print each
+             row that is worse than the merge of OURS and THEIRS would be, by the
+             table's "judge" column; exit 1 when there is one (#5085).
 
 As the driver git calls it with: BASE OURS THEIRS PATH (result in OURS).
 
@@ -28,30 +31,22 @@ import os
 import subprocess
 import sys
 
+LIST = os.path.join(os.path.dirname(os.path.abspath(__file__)), "generated-tables.tsv")
+
+
+def list_rows():
+    """The fields of each row of the list of generated tables."""
+    with open(LIST, encoding="utf-8") as f:
+        return [line.rstrip("\r\n").split("\t") for line in f
+                if line.strip() and not line.startswith("#")]
+
+
+# The judges of what is no row table: never run, a folder of one file per record, a file gone.
+NOT_ROWS = ("manual", "files", "old")
+
 # (path pattern, key columns, True when the last column is a count that only falls).
 # Key columns 0: the whole line is the key (a list of names).
-TABLES = [
-    ("*/BannedApiBaseline.tsv", 2, True),
-    ("*/BannedApiFunnels.tsv", 2, False),
-    ("Majik.Core.Tests/Zones/zone-funnel-sites.tsv", 2, True),
-    ("Majik.Core.Tests/Effects/damage-funnel-sites.tsv", 2, True),
-    ("Majik.Core.Tests/Targeting/target-pool-sites.tsv", 2, True),
-    ("Majik.Core.Tests/TestSupport/wall-clock-test-sites.tsv", 2, True),
-    ("Majik.Core.Tests/Abilities/source-zone-checks.tsv", 1, False),
-    ("Majik.Core.Tests/CardData/CostModifierInventory.tsv", 1, False),
-    ("Majik.Core/CardData/uncalled-overload-losses.tsv", 0, False),
-    ("Majik.Core.Tests/CardData/uncalled-overload-factories.txt", 0, False),
-    ("Majik.Core.Tests/CardData/SpellTemplates/NotCastableSpells.txt", 0, False),
-    ("Majik.Core.Tests/CardData/SpellTemplates/sweep-refusals.tsv", 1, False),
-    ("Majik.Core/CardData/three-seat-proofs.tsv", 3, False),
-    ("Majik.Core.Api.Tests/DeckCoverage/deck-coverage.tsv", 3, False),
-    ("Majik.Core.Api.Tests/DeckCoverage/card-lines.tsv", 2, False),
-    ("Majik.Core.Api.Tests/DeckValidation/*-validation.tsv", 2, False),
-    ("Majik.Core.Api.Tests/DeckCardBehaviour/*-inventory.tsv", 1, False),
-    ("Majik.TestSupport/ratchet-growth.tsv", 2, False),
-    ("Majik.TestSupport/layer-shadow-differences.tsv", 2, False),
-    ("Majik.Core/CardData/Records/*.tsv", 2, False),
-]
+TABLES = [(row[1], int(row[2]), row[3] in ("count", "total")) for row in list_rows() if row[3] not in NOT_ROWS]
 
 
 class Conflict(Exception):
@@ -153,6 +148,61 @@ def merge(base, ours, theirs, columns, counted):
         if not any(r.startswith("#") or not r for r in lines[first:]):
             lines = lines[:first] + sorted(lines[first:], key=order)
     return lines
+
+
+def worse(base, ours, theirs, new, columns, judge):
+    """The rows of new that are worse than what merging ours and theirs gives."""
+    if judge == "count":
+        def bad(line, expected):
+            allowed = min(int(e.split("\t")[-1]) if e else 0 for e in expected)
+            return int(line.split("\t")[-1]) > allowed
+    elif "=" in judge or "!" in judge:
+        sign = "=" if "=" in judge else "!"
+        column, values = judge.split(sign, 1)
+        column, values = int(column) - 1, values.split(",")
+
+        def field(line):
+            fields = line.split("\t")
+            return fields[column] if column < len(fields) else None
+
+        def bad(line, expected):
+            value = field(line)
+            if (value in values) != (sign == "="):
+                return False
+            had = [field(e) for e in expected if e is not None]
+            # "N=v" is a row turning into v; a new row has nothing to turn from.
+            return value not in had and (sign == "!" or bool(had))
+    else:
+        return []
+
+    b, o, t = keyed(base, columns), keyed(ours, columns), keyed(theirs, columns)
+    found = []
+    for index, (key, line) in enumerate(keyed(new, columns).items()):
+        # A comment, a blank line or the heading row.
+        if not line or line.startswith("#") or (index == 0 and "!" in judge):
+            continue
+        was, mine, yours = b.get(key), o.get(key), t.get(key)
+        expected = [yours] if mine == was else [mine] if yours == was else [mine, yours]
+        if line not in expected and bad(line, expected):
+            found.append(line)
+    return found
+
+
+def report_worse(base, ours, theirs):
+    def at(revision, path):
+        run = subprocess.run(["git", "show", f"{revision}:{path}"], capture_output=True)
+        return split(run.stdout.decode("utf-8")) if run.returncode == 0 else []
+
+    status = 0
+    for path in sys.stdin.read().splitlines():
+        row = next((r for r in list_rows() if r[3] not in NOT_ROWS and fnmatch.fnmatchcase(path, r[1])), None)
+        if row is None or not os.path.exists(path):
+            continue
+        for line in worse(at(base, path), at(ours, path), at(theirs, path), split(read(path)),
+                          int(row[2]), row[3]):
+            sys.stdout.buffer.write(f"{path}: {line}\n".encode("utf-8"))
+            status = 1
+    return status
 
 
 def read(path):
@@ -269,6 +319,26 @@ def self_test():
     assert table_of("Majik.Core/BannedApiBaseline.tsv") == (2, True)
     assert table_of("Majik.Core.Api.Tests\\DeckValidation\\yawg-validation.tsv") == (2, False)
     assert table_of("README.md") is None
+    # A regeneration may lower a count and prove a row, never the other way.
+    def judged(judge, merged, new, columns=2):
+        return worse(merged, merged, merged, new, columns, judge)
+
+    assert judged("count", [head, a, b], [head, low(a, 4)]) == []
+    assert judged("count", [head, a], [head, low(a, 6), b]) == [low(a, 6), b]
+    # Each side lowered it: the merge allows the lower.
+    assert worse([head, a], [head, low(a, 3)], [head, low(a, 4)], [head, low(a, 4)], 2, "count") == []
+    assert worse([head, a], [head, low(a, 3)], [head, a], [head, low(a, 4)], 2, "count") == [low(a, 4)]
+    proofs = ["card\tline\tproved by", "A\t1\tT.One", "B\t1\t-"]
+    assert judged("3=-", proofs, ["card\tline\tproved by", "A\t1\tT.Two", "B\t1\t-"]) == []
+    # A proof lost is worse; a new row with none is the guards' to judge.
+    assert judged("3=-", proofs, ["card\tline\tproved by", "A\t1\t-", "C\t1\t-"]) == ["A\t1\t-"]
+    verdicts = ["card\tverdict", "A\tpresent", "B\tcannot tell"]
+    assert judged("2!present", verdicts, ["card\tverdict", "A\tpresent", "B\tpresent"], columns=1) == []
+    assert judged("2!present", verdicts, ["card\tverdict", "A\tabsent", "B\tcannot tell"], columns=1) == ["A\tabsent"]
+    assert judged("-", verdicts, ["card\tverdict", "A\tabsent"], columns=1) == []
+    kept = ["# card\tverdict", "A\tkept", "B\tkept"]
+    assert judged("2=differs,unmeasured", kept,
+                  ["# card\tverdict", "A\tunmeasured", "B\tduration", "C\tdiffers"], columns=1) == ["A\tunmeasured"]
     # .gitattributes and TABLES name the same files, and each names a file that exists
     # (a table renamed in one place only would silently fall back to git's text merge).
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -290,6 +360,8 @@ if __name__ == "__main__":
         sys.exit(resolve())
     if arguments == ["--self-test"]:
         sys.exit(self_test())
+    if len(arguments) == 4 and arguments[0] == "--worse":
+        sys.exit(report_worse(*arguments[1:]))
     if len(arguments) == 4:
         sys.exit(driver(*arguments))
     sys.exit(__doc__)

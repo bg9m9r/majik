@@ -37,7 +37,7 @@ namespace Majik.Core.CardData.Factories;
 ///           <see cref="CardType.Creature"/> + sets subtype to
 ///           <see cref="CardSubtype.Elk"/> (printed subtypes within the
 ///           creature-subtype category are dropped per CR 613.1d, mirroring
-///           <see cref="SetSubtypesEffect"/> on creature subtypes).</item>
+///           <see cref="TypeEffects.SetLandTypes"/> on creature subtypes).</item>
 ///     <item>A Layer 6 <see cref="LoseAllAbilitiesEffect"/> scoped to the
 ///           target — strips all keyword abilities (CR 613.6). Non-keyword
 ///           abilities on the underlying card are NOT removed in v1; the
@@ -58,11 +58,11 @@ namespace Majik.Core.CardData.Factories;
 ///   control effects end like any other (CR 800.4a).
 ///
 /// ## Deferred (v1 gaps)
-/// - <b>Colour-set to green</b>: no <c>SetColorsEffect</c> exists in the
+/// - <b>Colour-set to green</b>: no <c>ColorEffects.SetColors</c> exists in the
 ///   engine yet — Layer 5 colour-changing is absent. The +1 stamps Elk +
 ///   Creature + 3/3 but the target's printed colours pass through
 ///   unchanged. Documented gap; same shape as the
-///   <see cref="KarnAnimateArtifactEffect"/> "stamp Creature without
+///   <see cref="TypeEffects.AddType"/> "stamp Creature without
 ///   colour" v1 simplification.
 /// - <b>+1 target</b>: the +1 declares no target (#4797), so the card is
 ///   refused (<see cref="UnimplementedCards"/>).
@@ -238,7 +238,7 @@ public static class OkoThiefOfCrownsFactory
 /// subtype set to <c>{ Elk }</c>. Operates at the
 /// <see cref="PermanentCharacteristics"/> level so non-Creature artifact
 /// targets also see the type-add (mirroring
-/// <see cref="KarnAnimateArtifactEffect"/>); when the target is a Creature
+/// <see cref="TypeEffects.AddType"/>); when the target is a Creature
 /// the same effect overrides subtypes on the
 /// <see cref="CreatureCharacteristics"/> row.
 ///

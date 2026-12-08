@@ -1,3 +1,4 @@
+using Majik.Core.Targeting;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Effects;
@@ -131,7 +132,7 @@ public static class DryadOfTheIlysianGroveFactory
                     card,
                     effects,
                     eventBus,
-                    scope: p => p is Land && ReferenceEquals(p.Controller, card.Controller),
+                    scope: ObjectFilter.Is(CardType.Land) & ObjectFilter.YouControl,
                     subtypeToGrant: subtype);
                 landGrant.Attach();
             }

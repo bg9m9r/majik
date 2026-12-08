@@ -58,7 +58,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="Creature"/>, so the layer-7b values on
 ///   <see cref="InkmothAnimateLandEffect"/> are inspectable for tests but
 ///   don't surface through Compute. Same v1 deviation Karn carries — see
-///   <see cref="KarnAnimateArtifactEffect"/> xmldoc.
+///   <see cref="TypeEffects.AddType"/> xmldoc.
 /// - <b>Activation gate / sorcery-speed</b>: none — the animate ability is
 ///   instant-speed per Oracle, no restriction needed. The {T} mana ability
 ///   shares no tap-cost with the animate (the animate costs {1} only — the

@@ -80,7 +80,7 @@ public class LayerSystemExtensionsTests
         var bear = _game.Place(_alice, new Creature("Bear", "1G", 2, 2,
             subtypes: new[] { CardSubtype.Beast }));
 
-        svc.Register(new AddSubtypeEffect(bear, CardSubtype.Goblin));
+        svc.Register(TypeEffects.AddSubtype(bear, CardSubtype.Goblin));
 
         var chars = svc.Compute(bear);
         chars.Subtypes.Should().Contain(CardSubtype.Goblin);

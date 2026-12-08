@@ -62,7 +62,7 @@ namespace Majik.Core.CardData.Factories;
 /// stream) can see the keyword + counter count on the card. The full
 /// Impending mechanic — casting for {1}{B} with five Time counters
 /// (CR 122.1), the Layer-4 "isn't a creature" type-strip while counters
-/// remain (CR 613 / Layer4TypeStripEffect, same machinery Heliod uses),
+/// remain (CR 613 / TypeEffects.NotACreatureWhile, same machinery Heliod uses),
 /// and the end-step "remove a time counter" delayed trigger — is
 /// deferred. The card's printed gameplay payload (the enters-or-attacks
 /// trigger) is fully implemented; only the alternate way to pay for it is

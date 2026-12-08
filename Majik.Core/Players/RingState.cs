@@ -62,7 +62,7 @@ public sealed class RingState
 
     private Permanent? _ringBearer;
     private CantBeBlockedExceptByEffect? _bearerBlockRestriction;
-    private GrantSupertypeEffect? _bearerLegendaryGrant;
+    private DefinedStaticEffect? _bearerLegendaryGrant;
 
     /// <summary>Pending end-of-combat sacrifices queued by the 3+ ability —
     /// blockers of the Ring-bearer whose controllers must sacrifice them at
@@ -102,7 +102,7 @@ public sealed class RingState
     /// <summary>CR 701.54c — the always-on emblem clause makes the Ring-bearer
     /// legendary. True iff a Ring-bearer is designated. The actual supertype
     /// is now layer-mutated: <see cref="DesignateRingBearer"/> registers a
-    /// <see cref="GrantSupertypeEffect"/> (Layer 4) granting
+    /// <see cref="TypeEffects.GrantSupertype"/> (Layer 4) granting
     /// <see cref="CardSupertype.Legendary"/> to the bearer, so the legend-rule
     /// SBA observes it via the effective supertype set (CR 704.5k). This
     /// property remains as the convenience designation read.</summary>
@@ -169,7 +169,7 @@ public sealed class RingState
 
         // CR 701.54c — "Your Ring-bearer is legendary." Layer-4 supertype
         // grant on the new bearer (any permanent type). Routed through
-        // GrantSupertypeEffect so LegendRuleCheck's effective-supertype read
+        // TypeEffects.GrantSupertype so LegendRuleCheck's effective-supertype read
         // sees it (closes the v1 designation-property gap).
         // Mint the bearer's layers service BUS-WIRED when a bus is available so
         // its generation cache invalidates on external events (CR 613
@@ -190,7 +190,7 @@ public sealed class RingState
         bearer.ActiveEffects ??= _eventBus != null
             ? new ContinuousEffectsService(_eventBus)
             : new ContinuousEffectsService();
-        _bearerLegendaryGrant = GrantSupertypeEffect.ForPermanent(
+        _bearerLegendaryGrant = TypeEffects.GrantSupertype(
             bearer, CardSupertype.Legendary);
         bearer.ActiveEffects.Register(_bearerLegendaryGrant);
 

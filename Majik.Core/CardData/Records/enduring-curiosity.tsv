@@ -1,6 +1,6 @@
 card	line	proved by	text
 Enduring Curiosity	hash	af678177928b25b9	
 Enduring Curiosity	0	-	{2}{U}{U} Enchantment Creature — Cat Glimmer 4/3
-Enduring Curiosity	1	-	Flash
+Enduring Curiosity	1	family:flash(this)	Flash
 Enduring Curiosity	2	-	Whenever a creature you control deals combat damage to a player, draw a card.
 Enduring Curiosity	3	-	When Enduring Curiosity dies, if it was a creature, return it to the battlefield under its owner's control. It's an enchantment.

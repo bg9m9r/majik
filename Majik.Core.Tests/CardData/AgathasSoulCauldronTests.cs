@@ -7916,4 +7916,20 @@ public class AgathasSoulCauldronTests
         hellhound.GetPower().Should().Be(powerBefore + 1,
             "resolving the un-rebound firebreathing pumps its own source");
     }
+
+    [Fact]
+    public void Grant_TapAndSacrificeACreature_TheBearerCanPayWithItself()
+    {
+        // CR 601.2h, 602.2b — the costs are paid in an order that pays them
+        // all: {T} before the bearer is sacrificed (CR 701.21).
+        var bearer = (Creature)_game.Place(_alice, "Grizzly Bears");
+        var ability = Majik.Core.CardData.OracleActivatedAbilityBinder
+            .RebuildActivatedAbilities(
+                "{T}, Sacrifice a creature: This creature deals 1 damage to any target.", bearer, _alice)
+            .Should().ContainSingle().Subject;
+
+        new CostPayment().PayCosts(_alice, ability.Costs);
+
+        bearer.Zone.Should().Be(ZoneType.Graveyard);
+    }
 }

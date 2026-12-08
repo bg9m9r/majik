@@ -201,14 +201,14 @@ public static class SaheeliSublimeArtificerFactory
 
             // CR 707.9b — "except it's an artifact in addition to its other
             // types". The characteristic copy (Layer 1) overwrites the target's
-            // type line with the source's; a Layer-4 AddCardTypeEffect re-adds
+            // type line with the source's; a Layer-4 TypeEffects.AddType re-adds
             // Artifact ON TOP (CR 613.1d) so a copy of a (non-artifact) creature
             // remains an artifact. Same primitive Phyrexian Metamorph uses for
             // its identical rider — here paired with expiresAtEndOfTurn so the
             // Artifact stamp drops at the same cleanup step as the copy
             // (CR 514.2).
-            layers.Register(new AddCardTypeEffect(
-                target, CardType.Artifact, expiresAtEndOfTurn: true));
+            layers.Register(TypeEffects.AddType(
+                target, CardType.Artifact, untilEndOfTurn: true));
         },
             () => new IEnumerable<object>?[]
             {

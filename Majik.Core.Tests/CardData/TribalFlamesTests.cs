@@ -162,7 +162,7 @@ public class TribalFlamesTests
 
         // Bring Blood Moon onto the battlefield — wired through the live
         // ContinuousEffectsService + bus so its RetypeLandsStaticEffect
-        // registers a Layer-4 SetSubtypesEffect on every nonbasic land.
+        // registers a Layer-4 TypeEffects.SetLandTypes on every nonbasic land.
         var bloodMoon = BloodMoonFactory.Create(_alice, _effects, _bus);
         bloodMoon.SetZone(ZoneType.Library);
         _alice.Zones.Library.AddCard(bloodMoon);

@@ -28,7 +28,7 @@ namespace Majik.Core.Tests.CardData;
 /// - <see cref="NamedCardFactory"/> dispatch.
 /// - Mana abilities ({T}: Add {G} or {U}) + {3}{G}{U} animate ability +
 ///   targeted attack-trigger shape.
-/// - Animate registers a <see cref="ManlandCycleAnimateEffect"/> (Creature +
+/// - Animate registers a <see cref="TypeEffects.Animation"/> (Creature +
 ///   Plant + Trample, Layer 4) + <see cref="Majik.Core.Effects.PtEffects.AnimatedBasePt"/>
 ///   (5/5, Layer 7b); both expire at end of turn.
 /// - Unconditional ETB-tapped.

@@ -135,14 +135,14 @@ public class PhantasmalImageTests
         zones.MoveCard(pi, ZoneType.Hand, ZoneType.Battlefield, _alice);
 
         // The printed Illusion subtype is still there (CopyEffect at v1
-        // does not overwrite subtypes; the Layer 4 AddSubtypeEffect rider
+        // does not overwrite subtypes; the Layer 4 TypeEffects.AddSubtype rider
         // also keeps Illusion present in the layer-computed characteristics).
         pi.HasSubtype(CardSubtype.Illusion).Should().BeTrue(
             "Phantasmal Image is an Illusion in addition to its other types");
 
         var computed = effects.Compute(pi);
         computed.Subtypes.Should().Contain(CardSubtype.Illusion,
-            "Layer 4 AddSubtypeEffect adds Illusion to the working characteristics");
+            "Layer 4 TypeEffects.AddSubtype adds Illusion to the working characteristics");
     }
 
     [Fact]

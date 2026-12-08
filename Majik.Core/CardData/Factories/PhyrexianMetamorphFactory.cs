@@ -28,7 +28,7 @@ namespace Majik.Core.CardData.Factories;
 ///   gap that the legacy creature-only <see cref="CopyEffect"/> path left open.
 /// - <b>"it's an artifact in addition to its other types" (CR 706.9c /
 ///   613.1d)</b> via <see cref="EntersAsCopyReplacement.Options.AddTypeOnCopy"/>
-///   = <see cref="CardType.Artifact"/> — a Layer-4 <see cref="AddCardTypeEffect"/>
+///   = <see cref="CardType.Artifact"/> — a Layer-4 <see cref="TypeEffects.AddType"/>
 ///   re-adds Artifact on top of whatever was copied (so copying a non-artifact
 ///   creature still leaves Metamorph an Artifact).
 ///

@@ -2,8 +2,8 @@
 # The merge driver "majik-rows" merges them row by row, so two changes that touch
 # neighbouring rows need no hand work. Install it once per clone:
 #   python scripts/merge-rows.py --install
-# Without it git merges these as text, as before. scripts/merge-rows.py lists the
-# same files with their key columns (TABLES): keep the two in step.
+# Without it git merges these as text, as before. scripts/generated-tables.tsv
+# lists the same files with their key columns: keep the two in step.
 */BannedApiBaseline.tsv                                        merge=majik-rows
 */BannedApiFunnels.tsv                                         merge=majik-rows
 Majik.Core.Tests/Zones/zone-funnel-sites.tsv                   merge=majik-rows
@@ -20,7 +20,10 @@ Majik.Core/CardData/three-seat-proofs.tsv                      merge=majik-rows
 Majik.Core.Api.Tests/DeckCoverage/deck-coverage.tsv            merge=majik-rows
 Majik.Core.Api.Tests/DeckCoverage/card-lines.tsv               merge=majik-rows
 Majik.Core.Api.Tests/DeckValidation/*-validation.tsv           merge=majik-rows
-Majik.Core.Api.Tests/DeckCardBehaviour/*-inventory.tsv         merge=majik-rows
+Majik.Core.Api.Tests/DeckCardBehaviour/enters-trigger-inventory.tsv merge=majik-rows
+Majik.Core.Api.Tests/DeckCardBehaviour/hand-choice-inventory.tsv merge=majik-rows
+Majik.Core.Api.Tests/DeckCardBehaviour/sweeper-inventory.tsv merge=majik-rows
+Majik.Core.Api.Tests/DeckCardBehaviour/triggered-may-inventory.tsv merge=majik-rows
 Majik.TestSupport/ratchet-growth.tsv                           merge=majik-rows
 Majik.TestSupport/layer-shadow-differences.tsv                 merge=majik-rows
 Majik.Core/CardData/Records/*.tsv                              merge=majik-rows

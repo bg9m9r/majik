@@ -21,7 +21,7 @@ namespace Majik.Core.Keywords;
 ///      tapped under its owner's control.
 ///
 /// The animate-land half (step 1) is a proper CR 613 continuous effect via
-/// <see cref="AnimateLandEffect"/> when a <see cref="ContinuousEffectsService"/>
+/// <see cref="TypeEffects.Animation"/> when a <see cref="ContinuousEffectsService"/>
 /// is supplied: Layer 4 adds <see cref="CardType.Creature"/> (the printed Land
 /// type stays — "still a land"; no creature subtype is granted),
 /// Layer 7b sets base P/T 0/0, Layer 6 grants Haste. The service's
@@ -100,7 +100,7 @@ public static class EarthbendAction
             // CR — Earthbend grants the Creature type only, with NO creature
             // subtype ("becomes a 0/0 creature with haste that's still a
             // land"). subtype: null adds Creature but no Elemental/etc.
-            AnimateLandEffect.Register(
+            TypeEffects.RegisterLandAnimation(
                 ces, land,
                 subtype: null,
                 basePower: 0,

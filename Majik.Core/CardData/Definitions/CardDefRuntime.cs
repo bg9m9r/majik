@@ -2367,7 +2367,7 @@ public static class CardDefRuntime
             });
     }
 
-    private static IEffect BuildPumpSelfEffect(PumpSelfEffectDef def, ICard card)
+    internal static IEffect BuildPumpSelfEffect(PumpSelfEffectDef def, ICard card)
     {
         // CR 611 / CR 514.2 — the Subject=self +X/+X (signed: also −X/−X) verb.
         // Registers a Layer-7c PumpUntilEndOfTurnEffect on the SOURCE creature's
@@ -2392,6 +2392,7 @@ public static class CardDefRuntime
                 var subject = ctx.Source ?? (card as Permanent);
                 if (subject != null
                     && subject.Zone == ZoneType.Battlefield
+                    && !ctx.SourceHasLeft(subject) // CR 400.7
                     && subject.ActiveEffects != null)
                 {
                     subject.ActiveEffects.Register(
@@ -2471,7 +2472,7 @@ public static class CardDefRuntime
         // "target [permanent] becomes an artifact in addition to its other types
         // until end of turn" verb. Reads the chosen permanent off ChosenTargets
         // at the reserved index and registers the EOT-expiring Layer-4
-        // LiquimetalCoatingAddArtifactEffect (the ADD union keeps the printed
+        // TypeEffects.AddType (the ADD union keeps the printed
         // types present) on the permanent's OWN ActiveEffects, so it expires at
         // cleanup. CR 608.2b — an illegal target at resolution (left the
         // battlefield, or no longer matches the filter) fizzles cleanly.
@@ -2489,7 +2490,7 @@ public static class CardDefRuntime
                     && permanent.ActiveEffects != null)
                 {
                     permanent.ActiveEffects.Register(
-                        new LiquimetalCoatingAddArtifactEffect(permanent));
+                        TypeEffects.AddType(permanent, CardType.Artifact, untilEndOfTurn: true));
                 }
                 return ValueTask.CompletedTask;
             });

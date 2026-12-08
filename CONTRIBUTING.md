@@ -62,23 +62,10 @@ Many guards keep a checked-in table (one row per file, card or printed line) or 
   ```
 
   A merge or rebase then resolves the tables listed in `.gitattributes` by itself: a row changed on one side is taken, and in a count table the lower count wins when both sides lowered the same row. Without the driver, after a merge stopped on conflicts, `python scripts/merge-rows.py --resolve` does the same for every conflicted table and stages it. GitHub does not run merge drivers, so after each push to `main` a workflow (`.github/workflows/merge-rows.yml`, #4897) merges `main` into every open pull request whose only conflicts are in these tables and pushes the result: pull before you push again. It leaves alone a pull request with any other conflict, one where both sides changed a row that no count rule settles, and one from a fork; merge `main` locally for those.
-- **When both sides changed the same row** (or the table's test fails after a merge), regenerate the table from the merged tree with its one command:
+- **Tables drift with no conflict** (another pull request proved a card, or removed a listed site). `tools/pr-refresh.sh <PR>` merges `main` and regenerates every table from the merged tree; it commits only when no row got worse and the tables' guards pass, and says `NEEDS-AGENT` with the diff otherwise. `--regenerate` does the same for a branch that already holds `main`.
+- **By hand**, each guard's failure names the exact command. The tables, their switches and their tests are listed once, in `scripts/generated-tables.tsv`; the banned-API baselines use `python scripts/banned-api-baseline.py --update`.
 
-| Table | Regenerate |
-|---|---|
-| `*/BannedApiBaseline.tsv` | `python scripts/banned-api-baseline.py --update` |
-| `Majik.Core.Tests/Zones/zone-funnel-sites.tsv` | `MAJIK_UPDATE_ZONE_FUNNEL_SITES=1`, filter `ZoneFunnelScanTests` |
-| `Majik.Core.Tests/Effects/damage-funnel-sites.tsv` | `MAJIK_UPDATE_DAMAGE_FUNNEL_SITES=1`, filter `DamageFunnelScanTests` |
-| `Majik.Core.Tests/Targeting/target-pool-sites.tsv` | `MAJIK_UPDATE_TARGET_POOL_SITES=1`, filter `TargetSpecInFactoriesGuardTests` |
-| `Majik.Core.Tests/TestSupport/wall-clock-test-sites.tsv` | `MAJIK_UPDATE_WALL_CLOCK_SITES=1`, filter `WallClockInTestsGuardTests` |
-| `Majik.Core.Tests/CardData/CostModifierInventory.tsv` | `MAJIK_UPDATE_COST_INVENTORY=1`, filter `CostModifierInventoryTests` |
-| `Majik.Core/CardData/uncalled-overload-losses.tsv`, `Majik.Core.Tests/CardData/uncalled-overload-factories.txt` | `MAJIK_UPDATE_UNCALLED_OVERLOADS=1`, filter `UncalledOverloadGuardTests`; then rebuild (`Majik.Core` embeds `uncalled-overload-losses.tsv`: its cards are refused) |
-| `Majik.Core.Tests/CardData/SpellTemplates/sweep-refusals.tsv` | `MAJIK_UPDATE_SWEEP_REFUSALS=1`, filter `TemplateRefusalGuardTests` |
-| `Majik.Core/CardData/three-seat-proofs.tsv` | `MAJIK_UPDATE_THREE_SEAT_TABLE=1`, filter `ThreeSeatTableTests` |
-| `Majik.Core.Api.Tests/DeckCoverage/*.tsv` | `MAJIK_UPDATE_DECK_COVERAGE=1`, filter `Category=DeckCoverage` |
-| `Majik.Core.Api.Tests/DeckValidation/*-validation.tsv` | `MAJIK_UPDATE_DECK_VALIDATION=1`, filter `DeckValidationTableTests` |
-| `Majik.Core/CardData/Records/*.tsv` (one file per card) | `MAJIK_UPDATE_CARD_RECORDS=1`, filter `CardRecordGuardTests`, then build again |
-| `Majik.Core.Api.Tests/DeckCardBehaviour/*-inventory.tsv` | `MAJIK_UPDATE_ENTERS_INVENTORY=1`, `MAJIK_UPDATE_TRIGGERED_MAY_INVENTORY=1`, `MAJIK_UPDATE_SWEEPER_INVENTORY=1` or `MAJIK_UPDATE_HAND_CHOICE_INVENTORY=1`, filter the inventory's test class |
+The lists kept by hand (`BannedApiFunnels.tsv`, `source-zone-checks.tsv`, `NotCastableSpells.txt`, `layer-shadow-differences.tsv`, `ratchet-growth.tsv`) have no command: their guard names the row to change. The per-deck summary of the built-in decks is not checked in: `BuiltInDeckCoverageTests` writes it to its output and to the CI job summary.
 
 Two snapshots are not row tables. They are folders with one JSON file for each record (#4898), so changes to different cards, schemas or paths do not meet and no merge driver is needed:
 
@@ -89,9 +76,7 @@ Two snapshots are not row tables. They are folders with one JSON file for each r
 
 When both sides changed the same file, regenerate from the merged tree. A branch from before the split conflicts on the old single file (`json-carddef-parity.txt`, `openapi.v1.json`): delete it and regenerate. `tools/pr-refresh.sh <PR>` does both.
 
-Each is one line, for example `MAJIK_UPDATE_ZONE_FUNNEL_SITES=1 tools/test-slot.sh -- dotnet test Majik.Core.Tests --filter "FullyQualifiedName~ZoneFunnelScanTests"`. The lists kept by hand (`BannedApiFunnels.tsv`, `source-zone-checks.tsv`, `NotCastableSpells.txt`) have no command: their guard names the row to change. The per-deck summary of the built-in decks is not checked in: `BuiltInDeckCoverageTests` writes it to its output and to the CI job summary.
-
-A new guard with a count follows the same rules: no checked-in total, one row per key in a sorted table, a regenerate switch, a line in `.gitattributes` and in `scripts/merge-rows.py`, and its generator in `tools/pr-refresh.sh` (`tools/pr-refresh.tests.sh` fails otherwise).
+A new guard with a count follows the same rules: no checked-in total, one row per key in a sorted table, a regenerate switch, a row in `scripts/generated-tables.tsv` and a line in `.gitattributes` (`tools/pr-refresh.tests.sh` fails otherwise), and a failure message from `GeneratedTables.HowToRegenerate`.
 
 ## PR conventions
 

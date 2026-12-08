@@ -225,7 +225,7 @@ public sealed class UncalledOverloadGuardTests
             "a game calls Create(CardBuildContext), else Create(Player): register the card's text through "
             + "Create(CardBuildContext) instead of an overload nothing calls (#4729)");
         listed.Keys.Except(found.Select(key)).Should().BeEmpty(
-            $"these are fixed: remove them from {Path.GetFileName(file)} (set {UpdateVariable}=1) so they cannot come back");
+            $"these are fixed: remove them from {Path.GetFileName(file)} so they cannot come back; {GeneratedTables.HowToRegenerate("overloads")}");
     }
 
     private static string Here([CallerFilePath] string path = "") => Path.GetDirectoryName(path)!;

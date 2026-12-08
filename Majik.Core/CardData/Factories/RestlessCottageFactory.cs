@@ -31,7 +31,7 @@ namespace Majik.Core.CardData.Factories;
 /// / the rest of the cycle: unconditional ETB-tapped (CR 614.1c), two mana
 /// abilities (one per colour, CR 605.1), and a {2}{B}{G} animate-until-EOT
 /// <see cref="ActivatedAbility"/> whose resolution registers a
-/// <see cref="ManlandCycleAnimateEffect"/> (Layer 4 — add Creature + Horror
+/// <see cref="TypeEffects.Animation"/> (Layer 4 — add Creature + Horror
 /// subtype; no granted keywords) and a <see cref="Majik.Core.Effects.PtEffects.AnimatedBasePt"/>
 /// (Layer 7b — set base P/T 4/4), both flagged
 /// <see cref="ContinuousEffect.ExpiresAtEndOfTurn"/> so
@@ -159,11 +159,9 @@ public static class RestlessCottageFactory
                 // Layer 4 — add Creature type + Horror subtype. No granted
                 // keywords (the body is a vanilla 4/4). Printed Land type
                 // stays ("It's still a land", CR 613.1c).
-                effectsInPlay.Register(new ManlandCycleAnimateEffect(
+                effectsInPlay.Register(TypeEffects.Animation(
                     land,
-                    keywords: Array.Empty<string>(),
-                    subtypes: new[] { CardSubtype.Horror },
-                    extraTypes: null));
+                    subtypes: new[] { CardSubtype.Horror }));
 
                 // Layer 7b — set base P/T 4/4.
                 effectsInPlay.Register(PtEffects.AnimatedBasePt(

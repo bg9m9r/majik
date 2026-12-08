@@ -37,7 +37,7 @@ namespace Majik.Core.CardData.Factories;
 /// - <b>+1</b>: target a permanent (deterministic auto-pick — first
 ///   noncreature artifact on the battlefield via
 ///   <paramref name="battlefieldResolver"/>). Registers a Layer 4
-///   <see cref="KarnAnimateArtifactEffect"/> adding Creature type, and
+///   <see cref="TypeEffects.AddType"/> effect adding Creature type, and
 ///   a Layer 7b <see cref="Majik.Core.Effects.PtEffects.BecomesPt"/> (or
 ///   <see cref="KarnAnimatedShimPTEffect"/> when the target is not a
 ///   <see cref="Creature"/> C# instance) carrying P/T = target's mana
@@ -66,13 +66,6 @@ namespace Majik.Core.CardData.Factories;
 /// - <b>Targeting prompt</b>: <see cref="LoyaltyAbility"/> does not yet
 ///   declare <see cref="Majik.Core.Targeting.TargetRequest"/>s. +1
 ///   auto-picks the first matching artifact deterministically.
-/// - <b>Non-Creature animate combat math</b>: see
-///   <see cref="KarnAnimateArtifactEffect"/> — the layer system needs
-///   to upgrade <see cref="PermanentCharacteristics"/> to
-///   <see cref="CreatureCharacteristics"/> when Layer 4 grants Creature
-///   type. Until then, the BecomesPTEffect / shim is registered for
-///   layer-correctness but its P/T values aren't surfaced for non-
-///   Creature targets at Compute time.
 /// </summary>
 [CardName("Karn, the Great Creator")]
 public static class KarnTheGreatCreatorFactory
@@ -168,12 +161,9 @@ public static class KarnTheGreatCreatorFactory
 
             // Layer 4 type-add — chars.Types gains Creature for the duration.
             // CR 611.2b: "until your next turn", not end of turn.
-            layers.Register(new KarnAnimateArtifactEffect(target).UntilNextTurnOf(karn.Controller ?? owner));
+            layers.Register(TypeEffects.AddType(target, CardType.Creature).UntilNextTurnOf(karn.Controller ?? owner));
 
-            // Layer 7b base-P/T set — applies fully when target is a
-            // Creature C# instance; otherwise the effect is registered
-            // for inspection / layer-correctness, see
-            // KarnAnimateArtifactEffect xmldoc.
+            // Layer 7b base-P/T set.
             if (target is Permanent targetCreature && targetCreature.IsEffectivelyCreature())
             {
                 layers.Register(PtEffects.BecomesPt(targetCreature, mv, mv).UntilNextTurnOf(karn.Controller ?? owner));
