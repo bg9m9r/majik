@@ -360,6 +360,7 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
             var held = new List<ObjectRef>();
             if (SourceObject is { } current) held.Add(current);
             if (TriggeringObject is { } named) held.Add(named.Object);
+            held.AddRange(AlsoHeld);
             lock (_firingStamps)
             {
                 foreach (var stamp in _firingStamps.Concat(_entryStamps.Values))
@@ -371,6 +372,14 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
             return held;
         }
     }
+
+    /// <summary>What a subclass refers to besides its source and the object
+    /// that triggered it.</summary>
+    private protected virtual IEnumerable<ObjectRef> AlsoHeld => [];
+
+    /// <summary>CR 603.7c — the ability was created to act on objects and none
+    /// of them is still that object: it resolves and does nothing.</summary>
+    private protected virtual bool HasNothingLeftToActOn => false;
 
     /// <summary>Stamp <see cref="SourceZoneChangesWhenTriggered"/> as the
     /// ability triggers; <paramref name="waitsForTheStack"/> when this firing
@@ -703,6 +712,15 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
             return;
         }
         if (!ReferenceEquals(recheck.Legal, _chosenTargets)) rc = rc with { ChosenTargets = recheck.Legal };
+
+        // CR 603.7c / 400.7 — a delayed ability created for objects that have
+        // all become new objects affects none of them.
+        if (HasNothingLeftToActOn)
+        {
+            _resolutionState = ResolutionState.Resolved(DateTime.UtcNow);
+            ForgetChoices();
+            return;
+        }
 
         // CR 603.5 / CR 117.x — an OPTIONAL ("you may") trigger asks its
         // controller at resolution whether to perform the instruction. On a NO

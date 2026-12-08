@@ -10,7 +10,7 @@ namespace Majik.Core.Effects;
 /// Mutators receive the in-flight <see cref="CreatureCharacteristics"/>
 /// and modify it in place.
 /// </summary>
-public abstract class ContinuousEffect
+public abstract class ContinuousEffect : IHoldsObjects
 {
     public abstract Layer Layer { get; }
 
@@ -226,37 +226,6 @@ public abstract class ContinuousEffect
 
     private List<TrackedObject>? _tracked;
 
-    private sealed class TrackedObject(Card card, bool nextBattlefieldIncarnation)
-    {
-        public Card Card { get; } = card;
-        public bool NextBattlefieldIncarnation { get; } = nextBattlefieldIncarnation;
-        /// <summary>The <see cref="Card.ZoneChangeCount"/> of the object the
-        /// effect applies to: stamped when the effect is registered, or, for
-        /// the next battlefield object, when the card is first seen there.</summary>
-        public int? Incarnation { get; set; }
-        /// <summary>The count when the effect was registered (next battlefield object only).</summary>
-        public int Registered { get; set; }
-
-        /// <summary>For the next battlefield object: lock onto the permanent
-        /// the card became, the first time it is seen on the battlefield after
-        /// registration. On its way it may pass through the stack (a spell cast
-        /// from the hand, graveyard or exile); any other zone ends it.</summary>
-        public void Observe()
-        {
-            if (!NextBattlefieldIncarnation || Incarnation is not null) return;
-            if (Card.ZoneChangeCount > Registered && Card.Zone == Majik.Core.Zones.ZoneType.Battlefield)
-                Incarnation = Card.ZoneChangeCount;
-        }
-
-        /// <summary>For the next battlefield object not yet locked: the card
-        /// moved somewhere other than the stack or the battlefield (countered,
-        /// exiled, returned to hand), so no permanent will be that object.</summary>
-        public bool MissedTheBattlefield =>
-            NextBattlefieldIncarnation && Incarnation is null
-            && Card.ZoneChangeCount > Registered
-            && Card.Zone is not (Majik.Core.Zones.ZoneType.Stack or Majik.Core.Zones.ZoneType.Battlefield);
-    }
-
     /// <summary>
     /// CR 611.2c / 400.7 — this effect, created by a resolving spell or
     /// ability, applies to <paramref name="card"/> as the object it is when
@@ -277,8 +246,7 @@ public abstract class ContinuousEffect
     /// <inheritdoc cref="Tracks(ICard?, ObjectTracking)"/>
     protected void Tracks(ICard? card)
     {
-        if (card is not Card c) return;
-        (_tracked ??= new()).Add(new TrackedObject(c, nextBattlefieldIncarnation: false));
+        if (TrackedObject.Of(card) is { } tracked) (_tracked ??= new()).Add(tracked);
     }
 
     /// <summary>
@@ -291,47 +259,37 @@ public abstract class ContinuousEffect
     /// </summary>
     protected void TracksNextBattlefieldIncarnation(ICard? card)
     {
-        if (card is not Card c) return;
-        if (c.Zone == Majik.Core.Zones.ZoneType.Battlefield) { Tracks(c); return; }
-        (_tracked ??= new()).Add(new TrackedObject(c, nextBattlefieldIncarnation: true));
+        if (TrackedObject.NextOnTheBattlefield(card) is { } tracked) (_tracked ??= new()).Add(tracked);
     }
 
-    /// <summary>Stamped by <see cref="ContinuousEffectsService.Register"/>.</summary>
+    /// <summary>Called by <see cref="ContinuousEffectsService.Register"/>: the
+    /// effect applies to its objects as they are when it is registered.</summary>
     internal void StampTrackedObjects()
     {
         if (_tracked is null) return;
-        foreach (var t in _tracked)
-        {
-            if (t.NextBattlefieldIncarnation) t.Registered = t.Card.ZoneChangeCount;
-            else t.Incarnation ??= t.Card.ZoneChangeCount;
-        }
+        foreach (var t in _tracked) t.TakeNow();
     }
 
     /// <summary>The objects this effect applies to are still those objects
-    /// (CR 400.7). An effect that tracks nothing is unaffected.</summary>
+    /// (CR 400.7, <see cref="TrackedObject.Current"/>). An effect that tracks
+    /// nothing is unaffected.</summary>
     internal bool TrackedObjectsPresent()
     {
         if (_tracked is null) return true;
         foreach (var t in _tracked)
         {
-            t.Observe();
-            if (t.NextBattlefieldIncarnation && t.Incarnation is null) return false; // not on the battlefield yet
-            if (t.Incarnation is not { } n) continue;
-            if (t.Card.ZoneChangeCount != n) return false;
+            if (t.Current is null) return false;
         }
         return true;
     }
 
-    /// <summary>A tracked object is gone for good: it changed zones again (or
-    /// its next zone change was not onto the battlefield).</summary>
+    /// <summary>A tracked object is gone for good (<see cref="TrackedObject.IsGone"/>).</summary>
     internal bool TrackedObjectGone()
     {
         if (_tracked is null) return false;
         foreach (var t in _tracked)
         {
-            t.Observe();
-            if (t.MissedTheBattlefield) return true;
-            if (t.Incarnation is { } n && t.Card.ZoneChangeCount != n) return true;
+            if (t.IsGone) return true;
         }
         return false;
     }
@@ -342,6 +300,30 @@ public abstract class ContinuousEffect
 
     /// <summary>The objects this effect tracks, for the sim clone and tests.</summary>
     internal IEnumerable<Card> TrackedCards => _tracked?.Select(t => t.Card) ?? Enumerable.Empty<Card>();
+
+    /// <summary>
+    /// CR 608.2h — the objects whose last known information this effect may
+    /// still ask for, for as long as it is registered: the ones it applies to
+    /// and the permanent it comes from.
+    /// </summary>
+    IEnumerable<ObjectRef> IHoldsObjects.HeldObjects
+    {
+        get
+        {
+            if (_tracked is not null)
+            {
+                foreach (var t in _tracked) yield return t.Ref;
+            }
+
+            if (_sourceWhenRegistered is { } source) yield return source;
+        }
+    }
+
+    // The object the source was as the effect was registered.
+    private ObjectRef? _sourceWhenRegistered;
+
+    /// <summary>Called by <see cref="ContinuousEffectsService.Register"/>.</summary>
+    internal void NoteSourceObject() => _sourceWhenRegistered = Source?.Ref;
 }
 
 /// <summary>
