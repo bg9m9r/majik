@@ -1,5 +1,6 @@
 # Instants and sorceries with no spell definition (#3538). Shrink-only: a spell leaves when it
 # becomes castable; none may be added without the owner (checked, with a game's services, against the commit before #3889).
+# Authority for the rows added since: the owner decisions #4884 and #4885 (2026-12-07): a spell that is not proved to do what its card prints is refused.
 # #4005 (board wipes): template-only spells whose sweep text a template now refuses (it read only part of it, e.g. "each creature target player controls" as every creature) are not castable until a template reads them; none is implemented.
 # #4700: rows the Legacy and Vintage pool added with a factory but no cast definition; refused (#4795).
 # #4908: spells a template bound with a target phrase the card does not print (wider or other targets than its text allows); refused until the template passes the printed phrase (#4916).

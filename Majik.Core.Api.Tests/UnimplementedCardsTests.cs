@@ -338,6 +338,8 @@ public class UnimplementedCardsTests
         ["Tear Asunder"] = 3946, ["Thraben Charm"] = 4233, ["Veil of Summer"] = 3947, ["Wrath of God"] = 3939,
         // UnimplementedCards.Lines.
         ["Territorial Kavu"] = 4353, ["World Breaker"] = 4021,
+        // Built with an ability the card does not print (#4908's pool guard); owner decisions #4884, #4885.
+        ["Shadowspear"] = 4913, ["Subtlety"] = 4913, ["Umezawa's Jitte"] = 4913,
         // Auras are not attached when cast.
         ["Utopia Sprawl"] = 4895,
         // UnsupportedSpells and split cards with no half supported: no rules at all (#3617).

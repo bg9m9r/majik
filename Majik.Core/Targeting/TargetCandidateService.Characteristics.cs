@@ -319,7 +319,4 @@ public static partial class TargetCandidateService
             || set.SetEquals(new[] { CardType.Artifact, CardType.Enchantment })) return null;
         return types;
     }
-
-    private static bool HasAnyPermanentType(object o, IReadOnlyList<CardType> types) =>
-        o is Permanent p && types.Any(t => HasCardType(p, t));
 }

@@ -3,7 +3,9 @@ using Majik.Core.Abilities;
 using Majik.Core.Api.Commands;
 using Majik.Core.Api.Dtos;
 using Majik.Core.Cards;
+using Majik.Core.Cards.Types;
 using Majik.Core.Counters;
+using Majik.Core.Effects;
 using Majik.Core.Zones;
 using Xunit;
 
@@ -57,6 +59,41 @@ public sealed class CompoundTypeTargetsInAGameTests
         offered.Objects.Should().NotContain(relic.InstanceId, "an artifact that is no creature is not an artifact creature");
         thopter.Zone.Should().Be(ZoneType.Graveyard, "Molten Frame destroyed it");
         bears.Zone.Should().Be(ZoneType.Battlefield);
+    }
+
+    [Fact]
+    public async Task MoltenFrame_IsCountered_WhenItsTargetStopsBeingAnArtifact()
+    {
+        // CR 608.2b — a target is judged again as the spell resolves, by the
+        // types it has then (CR 613.1d). The creature is an artifact through
+        // a continuous effect when Molten Frame is cast; the effect ends while
+        // the spell is on the stack.
+        var t = LiveTable.Create(
+            new Seat(Hand: ["Molten Frame"], Battlefield: ["Mountain", "Mountain"]),
+            new Seat(Battlefield: ["Grizzly Bears"]));
+        var frame = t.In(t.Alice, ZoneType.Hand, "Molten Frame");
+        var bears = (Permanent)t.In(t.Bob, ZoneType.Battlefield, "Grizzly Bears");
+        var effects = t.Alice.Game!.Services.Effects;
+        var becomesArtifact = new AddCardTypeEffect(bears, CardType.Artifact);
+        effects.Register(becomesArtifact);
+
+        var step = 0;
+        await t.RunAsync(_ =>
+        {
+            if (!t.AliceTurn || !t.IsMain) return null;
+            if (step == 0 && t.StackCount == 0) { step = 1; return LiveTable.Cast(frame); }
+            // Alice has priority with Molten Frame on the stack: the effect ends now.
+            if (step == 1 && t.StackCount == 1) { step = 2; effects.Unregister(becomesArtifact); }
+            return null;
+        });
+
+        t.Problems.Should().BeEmpty();
+        step.Should().Be(2, "Molten Frame was cast and was on the stack when the effect ended");
+        Offered(t).Objects.Should().Contain(bears.InstanceId, "it was an artifact creature when the target was chosen (CR 613.1d)");
+        bears.Zone.Should().Be(ZoneType.Battlefield,
+            "its only target stopped being an artifact: Molten Frame does not resolve (CR 608.2b)");
+        ((Creature)bears).Damage.Should().Be(0);
+        frame.Zone.Should().Be(ZoneType.Graveyard, "a spell that does not resolve is put into its owner's graveyard (CR 608.2b)");
     }
 
     [Fact]
@@ -125,17 +162,19 @@ public sealed class CompoundTypeTargetsInAGameTests
     {
         var t = LiveTable.Create(
             new Seat(Hand: ["Munitions Expert"], Battlefield: ["Swamp", "Mountain"]),
-            new Seat(Battlefield: ["Grizzly Bears", "Jace Beleren"]));
+            new Seat(Battlefield: ["Llanowar Elves", "Jace Beleren"]));
         var expert = t.In(t.Alice, ZoneType.Hand, "Munitions Expert");
-        var bears = t.In(t.Bob, ZoneType.Battlefield, "Grizzly Bears");
+        var elves = t.In(t.Bob, ZoneType.Battlefield, "Llanowar Elves");
         var jace = t.In(t.Bob, ZoneType.Battlefield, "Jace Beleren");
+        t.PreferTargets.Add(elves.InstanceId);
 
         await t.RunAsync(t.InMain(() => LiveTable.Cast(expert)));
 
         t.Problems.Should().BeEmpty();
         var offered = Offered(t);
-        offered.Objects.Should().Contain(bears.InstanceId).And.Contain(jace.InstanceId);
+        offered.Objects.Should().Contain(elves.InstanceId).And.Contain(jace.InstanceId);
         offered.Players.Should().BeEmpty("the card prints \"target creature or planeswalker\": no player (CR 115.1)");
+        elves.Zone.Should().Be(ZoneType.Graveyard, "one Goblin (the Expert itself): 1 damage to the chosen 1/1 is lethal (CR 704.5g)");
     }
 
     [Fact]

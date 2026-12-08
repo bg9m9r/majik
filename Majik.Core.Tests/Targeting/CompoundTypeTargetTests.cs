@@ -103,6 +103,57 @@ public class CompoundTypeTargetTests
     }
 
     [Theory]
+    [InlineData("target artifact")]
+    [InlineData("target artifact or enchantment")]
+    [InlineData("target artifact or land")]
+    [InlineData("target artifact, enchantment, or land")]
+    public void ASingleTypeAndAList_GoByCurrentTypes_AndStopBeingLegalWhenTheTypeIsLost(string phrase)
+    {
+        // CR 613.1d, 608.2b — the same read as "artifact creature": the types
+        // the permanent has now, in the pool and in the recheck.
+        var bears = (Permanent)_game.Place(_game.Bob, "Grizzly Bears");
+        var spec = TargetSpec.Target(phrase);
+        var chooser = new TargetChooser(_game.Alice);
+        TargetEvaluator.Candidates(spec, Ctx(), chooser).Should().NotContain(bears);
+
+        var becomesArtifact = new AddCardTypeEffect(bears, CardType.Artifact);
+        _game.Services.Effects.Register(becomesArtifact);
+        TargetEvaluator.Candidates(spec, Ctx(), chooser).Should().Contain(bears, "it is an artifact now");
+        TargetCandidateService.BuildLegalityPredicate(phrase)!(bears).Should().BeTrue();
+
+        _game.Services.Effects.Unregister(becomesArtifact);
+        TargetEvaluator.StillLegal(spec, bears, Ctx(), chooser).Should().BeFalse();
+        TargetCandidateService.BuildLegalityPredicate(phrase)!(bears).Should().BeFalse();
+    }
+
+    [Fact]
+    public void AnObjectMatchesAList_WhenItMatchesOneAlternative_WithThatAlternativesWordsOnly()
+    {
+        // CR 303.4c, 704.5m — what an Aura's enchant line asks of its host
+        // ("Enchant creature or Vehicle"): a creature that is no Vehicle is one
+        // alternative; the Vehicle's subtype is not asked of it.
+        var bears = _game.Place(_game.Bob, "Grizzly Bears");
+        var copter = _game.Place(_game.Bob, "Smuggler's Copter");
+        var relic = _game.Place(_game.Bob, "Darksteel Relic");
+        var rats = _game.Place(_game.Bob, "Typhoid Rats");
+        var swamp = _game.Place(_game.Bob, "Swamp");
+        var mine = _game.Place(_game.Alice, "Grizzly Bears");
+
+        TargetCandidateService.MatchesPhrase(bears, "target creature or Vehicle", _game.Alice).Should().BeTrue();
+        TargetCandidateService.MatchesPhrase(copter, "target creature or Vehicle", _game.Alice).Should().BeTrue();
+        TargetCandidateService.MatchesPhrase(relic, "target creature or Vehicle", _game.Alice).Should().BeFalse();
+
+        TargetCandidateService.MatchesPhrase(swamp, "target land or nonblack creature", _game.Alice).Should().BeTrue();
+        TargetCandidateService.MatchesPhrase(bears, "target land or nonblack creature", _game.Alice).Should().BeTrue();
+        TargetCandidateService.MatchesPhrase(rats, "target land or nonblack creature", _game.Alice).Should().BeFalse();
+
+        // CR 109.5 — a controller stated once after the list is every alternative's.
+        TargetCandidateService.MatchesPhrase(mine, "target artifact or creature you control", _game.Alice).Should().BeTrue();
+        TargetCandidateService.MatchesPhrase(bears, "target artifact or creature you control", _game.Alice).Should().BeFalse();
+        TargetCandidateService.MatchesPhrase(relic, "target artifact or creature you control", _game.Alice).Should().BeFalse();
+    }
+
+    [Theory]
     [InlineData("target permanent or player")]
     [InlineData("target creature or player or permanent")]
     public void AWordingTheReaderCannotReadExactly_IsReported_NotReadWider(string phrase)

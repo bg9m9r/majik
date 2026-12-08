@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Players;
@@ -45,6 +47,12 @@ public static partial class TargetCandidateService
     {
         ArgumentNullException.ThrowIfNull(o);
         ArgumentNullException.ThrowIfNull(you);
+        // #4908 — a list of permanents ("creature or Vehicle", "land or
+        // nonblack creature"): the object is one of the alternatives, each
+        // with its own words and controller. Read whole, a word of one
+        // alternative would be asked of all of them.
+        if (Classify(description) == TargetCategory.PermanentTypes)
+            return PermanentAlternatives(description)!.Any(a => MatchesPhrase(o, a, you));
         if (CategoryPredicate(description) is not { } category || !category(o)) return false;
         var controlledBy = ControllerQualifier(d0: description);
         if (controlledBy != 0 && o is Permanent perm
@@ -79,12 +87,13 @@ public static partial class TargetCandidateService
             TargetCategory.CreatureOrPlaneswalker => o => IsCreature(o) || IsPlaneswalker(o),
             TargetCategory.PlayerOrPlaneswalker => o => o is Player || IsPlaneswalker(o),
             TargetCategory.Permanent => o => o is Permanent,
-            TargetCategory.NonlandPermanent => o => o is Permanent p && !p.HasType(CardType.Land),
-            TargetCategory.Artifact => o => o is Permanent p && p.HasType(CardType.Artifact),
-            TargetCategory.Enchantment => o => o is Permanent p && p.HasType(CardType.Enchantment),
-            TargetCategory.Land => o => o is Permanent p && p.HasType(CardType.Land),
+            // CR 613.1d — by the types the permanent has now (#4908).
+            TargetCategory.NonlandPermanent => o => o is Permanent p && !HasCardType(p, CardType.Land),
+            TargetCategory.Artifact => o => o is Permanent p && HasCardType(p, CardType.Artifact),
+            TargetCategory.Enchantment => o => o is Permanent p && HasCardType(p, CardType.Enchantment),
+            TargetCategory.Land => o => o is Permanent p && HasCardType(p, CardType.Land),
             TargetCategory.ArtifactOrEnchantment => o => o is Permanent p
-                && (p.HasType(CardType.Artifact) || p.HasType(CardType.Enchantment)),
+                && (HasCardType(p, CardType.Artifact) || HasCardType(p, CardType.Enchantment)),
             TargetCategory.Spell => o => o is Majik.Core.Spells.ISpell,
             TargetCategory.NoncreatureSpell => o => o is Majik.Core.Spells.ISpell s && !SpellIsCreature(s),
             TargetCategory.CreatureSpell => o => o is Majik.Core.Spells.ISpell s && SpellIsCreature(s),

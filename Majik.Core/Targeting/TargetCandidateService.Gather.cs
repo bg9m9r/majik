@@ -73,12 +73,14 @@ public static partial class TargetCandidateService
             TargetCategory.CreatureOrPlaneswalker => Creatures().Cast<object>().Concat(Walkers()),
             TargetCategory.PlayerOrPlaneswalker => Walkers().Cast<object>().Concat(Players()),
             TargetCategory.Permanent => AllPermanents(),
-            TargetCategory.NonlandPermanent => AllPermanents().Where(p => !p.HasType(CardType.Land)),
-            TargetCategory.Artifact => AllPermanents().Where(p => p.HasType(CardType.Artifact)),
-            TargetCategory.Enchantment => AllPermanents().Where(p => p.HasType(CardType.Enchantment)),
-            TargetCategory.Land => AllPermanents().Where(p => p.HasType(CardType.Land)),
+            // CR 613.1d — by the types the permanent has now (#4908): a
+            // creature that became an artifact is a "target artifact".
+            TargetCategory.NonlandPermanent => AllPermanents().Where(p => !HasCardType(p, CardType.Land)),
+            TargetCategory.Artifact => AllPermanents().Where(p => HasCardType(p, CardType.Artifact)),
+            TargetCategory.Enchantment => AllPermanents().Where(p => HasCardType(p, CardType.Enchantment)),
+            TargetCategory.Land => AllPermanents().Where(p => HasCardType(p, CardType.Land)),
             TargetCategory.ArtifactOrEnchantment => AllPermanents()
-                .Where(p => p.HasType(CardType.Artifact) || p.HasType(CardType.Enchantment)),
+                .Where(p => HasCardType(p, CardType.Artifact) || HasCardType(p, CardType.Enchantment)),
             TargetCategory.Spell => SpellTypes(description) is { } types
                 ? Spells().Where(s => types.Any(t => s.Card is Card sc && sc.HasType(t)))
                 : NonSpellType(description) is { } not

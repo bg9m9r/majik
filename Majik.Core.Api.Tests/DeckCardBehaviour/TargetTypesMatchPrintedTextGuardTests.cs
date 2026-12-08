@@ -34,12 +34,11 @@ namespace Majik.Core.Api.Tests.DeckCardBehaviour;
 /// <item>when the phrase restricts by types and controller alone, everything
 /// it allows is offered.</item>
 /// </list>
-/// <para>A requirement that fails is listed in <see cref="KnownWrong"/> with
-/// its issue. The list only shrinks, and a playable card may not join it: a
-/// card whose target cannot be read exactly is refused instead
-/// (<see cref="CardImplementation"/>). The rows it starts with are cards of
-/// the built-in decks, which cannot be refused without taking the decks out
-/// (owner decision on <c>Majik-Gaming/majik#4913</c>).</para>
+/// <para>A requirement that fails makes its card refused
+/// (<see cref="CardImplementation"/>): a card whose target cannot be read
+/// exactly is not playable, a card of a built-in deck included (owner
+/// decisions <c>Majik-Gaming/majik#4884</c> and <c>#4885</c>, 2026-12-07).
+/// <see cref="KnownWrong"/> is empty and stays empty.</para>
 /// <para>Target prompts raised inside an effect as it resolves are not on the
 /// built card and are not seen here.</para>
 /// </summary>
@@ -47,14 +46,10 @@ namespace Majik.Core.Api.Tests.DeckCardBehaviour;
 public sealed class TargetTypesMatchPrintedTextGuardTests(ITestOutputHelper output)
 {
     /// <summary>"Card|description" of requirements that are offered something
-    /// other than what the card prints, each with its open issue. Shrink-only.</summary>
-    private static readonly Dictionary<string, string> KnownWrong = new(StringComparer.Ordinal)
-    {
-        // Cards of the built-in decks, built with abilities their text does not print.
-        ["Subtlety|target creature or planeswalker an opponent controls"] = "Majik-Gaming/majik#4913",
-        ["Shadowspear|target creature"] = "Majik-Gaming/majik#4913",
-        ["Umezawa's Jitte|any target"] = "Majik-Gaming/majik#4913",
-    };
+    /// other than what the card prints. Empty: such a card is refused, never
+    /// listed (Subtlety, Shadowspear and Umezawa's Jitte were refused under
+    /// <c>Majik-Gaming/majik#4913</c>).</summary>
+    private static readonly Dictionary<string, string> KnownWrong = new(StringComparer.Ordinal);
 
     /// <summary>"Card|description" of requirements this guard cannot judge from
     /// the type words alone, each checked by hand against the card's text.</summary>
@@ -306,7 +301,7 @@ public sealed class TargetTypesMatchPrintedTextGuardTests(ITestOutputHelper outp
         var keys = wrong.Select(f => $"{f.Card}|{f.Description}").Distinct().ToList();
         keys.Except(KnownWrong.Keys).Should().BeEmpty(
             "CR 115.1 / 205.2a — a target requirement is offered exactly the types its card prints; a card that cannot be read exactly is refused, not listed here");
-        KnownWrong.Keys.Except(keys).Should().BeEmpty("a fixed requirement leaves the shrink-only list");
+        KnownWrong.Should().BeEmpty("a card whose target is not the printed one is refused, not listed (#4884, #4885)");
         JudgedByHand.Keys.Except(findings.Select(f => $"{f.Card}|{f.Description}")).Should().BeEmpty(
             "a requirement judged by hand is one the built card still carries");
     }

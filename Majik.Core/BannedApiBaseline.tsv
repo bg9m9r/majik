@@ -3778,11 +3778,10 @@ ICard.CardTypes	Services/ZoneService.cs	1
 ICard.Subtypes	Services/ZoneService.cs	1
 Card.ZoneChangeCount	Spells/Spell.cs	2
 ICard.HasSubtype(CardSubtype)	Targeting/TargetCandidateService.Characteristics.cs	2
-ICard.HasType(CardType)	Targeting/TargetCandidateService.Characteristics.cs	2
+ICard.HasType(CardType)	Targeting/TargetCandidateService.Characteristics.cs	1
 class test: Creature	Targeting/TargetCandidateService.Characteristics.cs	1
-Card.HasType(CardType)	Targeting/TargetCandidateService.Gather.cs	8
+Card.HasType(CardType)	Targeting/TargetCandidateService.Gather.cs	2
 ICard.HasType(CardType)	Targeting/TargetCandidateService.Gather.cs	1
-Card.HasType(CardType)	Targeting/TargetCandidateService.Predicate.cs	6
 ICard.HasType(CardType)	Targeting/TargetCandidateService.Riders.cs	1
 ICard.HasSubtype(CardSubtype)	Targeting/TargetCandidateService.State.cs	1
 ICard.HasType(CardType)	Targeting/TargetCandidateService.State.cs	1
