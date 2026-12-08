@@ -10,6 +10,7 @@ using Majik.Core.Services;
 using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -182,8 +183,7 @@ public static class GoryosVengeanceFactory
         Modes: Array.Empty<string>(), HasVariableX: false,
         TargetRequests: new[]
         {
-            new Majik.Core.Players.Agents.TargetRequest(
-                TargetDescription, 1, 1, Array.Empty<object>(), BotIntent.Reanimate),
+            Majik.Core.Players.Agents.TargetRequest.For(TargetSpec.Target(TargetDescription), BotIntent.Reanimate),
         },
         EffectFactory: p =>
         {

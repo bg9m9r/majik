@@ -1,3 +1,4 @@
+using Majik.TestSupport;
 using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.CardData;
@@ -92,7 +93,7 @@ public class SolitarySanctuaryFactoryTests
             .First(t => t.TargetRequests.Any(r => r.Description.Contains("opponent")));
         var req = etb.TargetRequests[0];
 
-        var candidates = req.CandidateGatherer!(Ctx(_alice, _bob));
+        var candidates = req.CandidatesIn(Ctx(_alice, _bob));
 
         candidates.Should().Contain(oppCreature);
         candidates.Should().NotContain(myCreature);
@@ -112,7 +113,7 @@ public class SolitarySanctuaryFactoryTests
             .First(t => t.TargetRequests.Any(r => r.Description.Contains("you control")));
         var req = payoff.TargetRequests[0];
 
-        var candidates = req.CandidateGatherer!(Ctx(_alice, _bob));
+        var candidates = req.CandidatesIn(Ctx(_alice, _bob));
 
         candidates.Should().Contain(myCreature);
         candidates.Should().NotContain(oppCreature);

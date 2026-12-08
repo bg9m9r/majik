@@ -6,6 +6,7 @@ using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -72,21 +73,16 @@ public static class CastDownFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target nonlegendary creature",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal,
-                    // Agent-prompt MVP: live gather every nonlegendary creature
-                    // on any battlefield. Removal intent in the bot's ranker
-                    // pushes the opponent's biggest nonlegendary threat up.
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .Creatures()
-                        .Where(c => !c.HasSupertype(CardSupertype.Legendary))
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Matching(
+                        "target nonlegendary creature",
+                        static view => view.Game.AllPlayers
+                            .SelectMany(p => p.Zones.Battlefield.GetCards())
+                            .Creatures()
+                            .Where(c => !c.HasSupertype(CardSupertype.Legendary))
+                            .Cast<object>()
+                            .ToList()),
+                    BotIntent.Removal),
             },
             EffectFactory: p =>
             {

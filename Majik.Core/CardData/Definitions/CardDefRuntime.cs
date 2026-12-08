@@ -13,6 +13,7 @@ using Majik.Core.Spells;
 using Majik.Core.Tokens;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Definitions;
 
@@ -642,62 +643,76 @@ public static class CardDefRuntime
             "any target", 1, 1, Array.Empty<object>(), BotIntent.Burn,
             CandidateGatherer: AnyTargetCandidates),
 
-        TargetKind.Creature => new TargetRequest(
-            "target creature", 1, 1, Array.Empty<object>(), BotIntent.Removal,
-            CandidateGatherer: ctx => CreaturesWhere(ctx, _ => true)),
+        TargetKind.Creature => TargetRequest.For(
+            TargetSpec.Matching(
+                "target creature",
+                static view => CreaturesWhere(view.AsViewer, _ => true)),
+            BotIntent.Removal),
 
-        TargetKind.OpponentCreature => new TargetRequest(
-            "target creature an opponent controls", 1, 1, Array.Empty<object>(), BotIntent.Removal,
-            CandidateGatherer: ctx => CreaturesWhere(ctx,
-                c => !ReferenceEquals(c.Controller, ctx.Self))),
+        TargetKind.OpponentCreature => TargetRequest.For(
+            TargetSpec.Matching(
+                "target creature an opponent controls",
+                static view => CreaturesWhere(view.AsViewer,
+                    c => !ReferenceEquals(c.Controller, view.Viewer))),
+            BotIntent.Removal),
 
-        TargetKind.NonblackCreature => new TargetRequest(
-            "target nonblack creature", 1, 1, Array.Empty<object>(), BotIntent.Removal,
-            CandidateGatherer: ctx => CreaturesWhere(ctx,
-                c => !CardColors.GetColors(c).Contains(ManaColor.Black))),
+        TargetKind.NonblackCreature => TargetRequest.For(
+            TargetSpec.Matching(
+                "target nonblack creature",
+                static view => CreaturesWhere(view.AsViewer,
+                    c => !CardColors.GetColors(c).Contains(ManaColor.Black))),
+            BotIntent.Removal),
 
-        TargetKind.NonblackNonartifactCreature => new TargetRequest(
-            "target nonblack, nonartifact creature", 1, 1, Array.Empty<object>(), BotIntent.Removal,
-            CandidateGatherer: ctx => CreaturesWhere(ctx,
-                c => !CardColors.GetColors(c).Contains(ManaColor.Black)
-                  && !CurrentTypes.HasType(c, CardType.Artifact))),
+        TargetKind.NonblackNonartifactCreature => TargetRequest.For(
+            TargetSpec.Matching(
+                "target nonblack, nonartifact creature",
+                static view => CreaturesWhere(view.AsViewer,
+                    c => !CardColors.GetColors(c).Contains(ManaColor.Black)
+                      && !CurrentTypes.HasType(c, CardType.Artifact))),
+            BotIntent.Removal),
 
-        TargetKind.Permanent => new TargetRequest(
-            "target permanent", 1, 1, Array.Empty<object>(), BotIntent.Removal,
-            CandidateGatherer: ctx => ctx.AllPlayers
-                .SelectMany(p => p.Zones.Battlefield.GetCards())
-                .OfType<Permanent>()
-                .Cast<object>()
-                .ToList()),
+        TargetKind.Permanent => TargetRequest.For(
+            TargetSpec.Matching(
+                "target permanent",
+                static view => view.Game.AllPlayers
+                    .SelectMany(p => p.Zones.Battlefield.GetCards())
+                    .OfType<Permanent>()
+                    .Cast<object>()
+                    .ToList()),
+            BotIntent.Removal),
 
-        TargetKind.Player => new TargetRequest(
-            "target player", 1, 1, Array.Empty<object>(), BotIntent.None,
-            CandidateGatherer: ctx => ctx.AllPlayers.Cast<object>().ToList()),
+        TargetKind.Player => TargetRequest.For(
+            TargetSpec.Matching(
+                "target player",
+                static view => view.Game.AllPlayers.Cast<object>().ToList()),
+            BotIntent.None),
 
-        TargetKind.Opponent => new TargetRequest(
-            "target opponent", 1, 1, Array.Empty<object>(), BotIntent.None,
-            CandidateGatherer: ctx => ctx.AllPlayers
-                .Where(p => !ReferenceEquals(p, ctx.Self))
-                .Cast<object>()
-                .ToList()),
+        TargetKind.Opponent => TargetRequest.For(
+            TargetSpec.Matching(
+                "target opponent",
+                static view => view.Game.AllPlayers
+                    .Where(p => !ReferenceEquals(p, view.Viewer))
+                    .Cast<object>()
+                    .ToList()),
+            BotIntent.None),
 
-        TargetKind.CreatureOrPlayer => new TargetRequest(
-            "target creature or player", 1, 1, Array.Empty<object>(), BotIntent.Burn,
-            CandidateGatherer: ctx => ctx.AllPlayers
-                .SelectMany(p => p.Zones.Battlefield.GetCards())
-                .Creatures()
-                .Cast<object>()
-                .Concat(ctx.AllPlayers.Cast<object>())
-                .ToList()),
+        TargetKind.CreatureOrPlayer => TargetRequest.For(
+            TargetSpec.Matching(
+                "target creature or player",
+                static view => view.Game.AllPlayers
+                    .SelectMany(p => p.Zones.Battlefield.GetCards())
+                    .Creatures()
+                    .Cast<object>()
+                    .Concat(view.Game.AllPlayers.Cast<object>())
+                    .ToList()),
+            BotIntent.Burn),
 
         // Counter targets a spell on the stack. The bespoke counterspell
         // factories leave LegalCandidates empty (the cast flow gathers stack
         // spells); match that posture.
-        TargetKind.Spell => new TargetRequest(
-            "target spell", 1, 1, Array.Empty<object>(), BotIntent.Counter),
+        TargetKind.Spell => TargetRequest.For(TargetSpec.Target("target spell"), BotIntent.Counter),
 
-        TargetKind.NoncreatureSpell => new TargetRequest(
-            "target noncreature spell", 1, 1, Array.Empty<object>(), BotIntent.Counter),
+        TargetKind.NoncreatureSpell => TargetRequest.For(TargetSpec.Target("target noncreature spell"), BotIntent.Counter),
 
         _ => throw new NotSupportedException(
             $"TargetKind '{kind}' is not yet mapped to a TargetRequest by CardDefRuntime."),

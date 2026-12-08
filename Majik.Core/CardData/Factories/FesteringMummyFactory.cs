@@ -7,6 +7,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Services;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -136,17 +137,15 @@ public static class FesteringMummyFactory
             activeZones: new[] { ZoneType.Battlefield, ZoneType.Graveyard },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target creature",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal,
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .Where(c => c.HasType(CardType.Creature))
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Matching(
+                        "target creature",
+                        static view => view.Game.AllPlayers
+                            .SelectMany(p => p.Zones.Battlefield.GetCards())
+                            .Where(c => c.HasType(CardType.Creature))
+                            .Cast<object>()
+                            .ToList()),
+                    BotIntent.Removal),
             });
 
         card.AddAbility(diesTrigger);

@@ -229,28 +229,22 @@ public class SpellCastFlowTests
     }
 
     [Fact]
-    public async Task PreChosenMana_SkipsAgentPrompt_NoDoubleSourcePick()
+    public async Task FloatingManaPaysTheCast_WithoutAPrompt()
     {
-        // Regression: TurnDriver.DispatchCast prompts the agent for mana
-        // sources before invoking SpellCastFlow.CastAsync. CastAsync used
-        // to unconditionally prompt again — the player would see two
-        // mana selection prompts per cast. When the caller supplies the
-        // chosen plan the prompt is skipped.
+        // Mana floated for the cast pays it: the player is not asked to
+        // choose sources for what the pool already covers.
         var bolt = _game.Place(_alice, new Instant("Bolt", "R"), ZoneType.Hand);
         _alice.AddManaToPool(Majik.Core.ValueObjects.ManaCost.Parse("R"));
         var agent = new CountingManaAgent();
-        var context = PaymentContext.For(_alice);
-        var cost = TotalCost.ForCast(bolt, _alice, new[] { _alice, _bob });
 
         await _flow.CastAsync(
             _alice, bolt,
             SpellDefinition.Vanilla(_ => Array.Empty<IEffect>()),
             agent, NewContext(),
-            payment: CastPayment.Of(cost, Payment.Propose(cost, context)!, context));
+            payment: CastPayment.Asked(PaymentContext.For(_alice)));
 
-        agent.ManaPromptCount.Should().Be(0,
-            "the plan was supplied — SpellCastFlow must not re-prompt");
-        _alice.ManaPool.Total.Should().Be(0, "the plan was paid");
+        agent.ManaPromptCount.Should().Be(0, "the floating mana pays");
+        _alice.ManaPool.Total.Should().Be(0, "the floating mana was spent");
     }
 
     [Fact]

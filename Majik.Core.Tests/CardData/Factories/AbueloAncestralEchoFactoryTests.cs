@@ -124,7 +124,7 @@ public class AbueloAncestralEchoFactoryTests
         var bus = _game.Services.EventBus;
         var stack = _game.Services.Stack;
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, stack);
-        var candidates = request.CandidateGatherer!(ctx).OfType<Permanent>().ToList();
+        var candidates = request.CandidatesIn(ctx, abuelo).OfType<Permanent>().ToList();
 
         candidates.Should().Contain(myCreature, "your creatures are legal");
         candidates.Should().Contain(myArtifact, "your artifacts are legal");

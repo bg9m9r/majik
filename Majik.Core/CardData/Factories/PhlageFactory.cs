@@ -9,6 +9,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -139,33 +140,26 @@ public static class PhlageFactory
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "any target",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Burn,
-                    // Live gatherer (agent-prompt MVP). "Any target" =
-                    // players + creatures + planeswalkers (CR 115.4). Bot
-                    // ranks opponent first (lethal-face when low), then
-                    // biggest opposing creature.
-                    CandidateGatherer: ctx =>
-                    {
-                        var pool = new List<object>();
-                        foreach (var p in ctx.AllPlayers)
-                        {
-                            pool.Add(p);
-                            foreach (var c in p.Zones.Battlefield.GetCards())
+                TargetRequest.For(
+                    TargetSpec.Matching(
+                        "any target",
+                        static view => {
+                            var pool = new List<object>();
+                            foreach (var p in view.Game.AllPlayers)
                             {
-                                if (c.HasType(CardType.Creature)
-                                    || c.HasType(CardType.Planeswalker))
+                                pool.Add(p);
+                                foreach (var c in p.Zones.Battlefield.GetCards())
                                 {
-                                    pool.Add(c);
+                                    if (c.HasType(CardType.Creature)
+                                        || c.HasType(CardType.Planeswalker))
+                                    {
+                                        pool.Add(c);
+                                    }
                                 }
                             }
-                        }
-                        return pool;
-                    }),
+                            return pool;
+                        }),
+                    BotIntent.Burn),
             });
 
         card.AddAbility(etbTrigger);

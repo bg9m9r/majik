@@ -154,7 +154,8 @@ public sealed class LandRouteClassTests(ITestOutputHelper output)
             missing.Add($"{triggered} triggered abilities, prints {trig} (a duplicate)");
         var gathering = activated.OfType<ActivatedAbility>()
             .SelectMany(a => a.TargetRequests)
-            .Count(r => r.CandidateGatherer is not null || r.RebindableGatherer is not null);
+            .Count(r => r.CandidateGatherer is not null || r.RebindableGatherer is not null
+                || r.Filter is Majik.Core.Targeting.CustomSelector);
         var restricted = lines.Where(l => KindOf(l) == LineKind.Activated).SelectMany(RestrictedTargets)
             .Where(r => !RestrictionsReadFromTheDescription.Contains(r)).ToList();
         if (restricted.Count > gathering)

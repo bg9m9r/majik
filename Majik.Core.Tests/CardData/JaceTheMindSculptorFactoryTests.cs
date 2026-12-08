@@ -1,3 +1,4 @@
+using Majik.TestSupport;
 using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.CardData;
@@ -274,7 +275,7 @@ public class JaceTheMindSculptorFactoryTests
 
         var jace = JaceTheMindSculptorFactory.Create(_alice);
         var minus1 = jace.Abilities.OfType<LoyaltyAbility>().Single(a => a.LoyaltyChange == -1);
-        var candidates = minus1.TargetRequests[0].CandidateGatherer!(ContextResolve.Game(_alice, _alice, _bob));
+        var candidates = minus1.TargetRequests[0].CandidatesIn(ContextResolve.Game(_alice, _alice, _bob));
 
         candidates.Should().Contain(bear, "any battlefield creature is a legal target");
         candidates.Should().NotContain(rock, "an artifact is not a creature");

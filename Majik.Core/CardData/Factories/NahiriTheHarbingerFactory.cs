@@ -11,6 +11,7 @@ using Majik.Core.Random;
 using Majik.Core.Services;
 using Majik.Core.StateMachine;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -178,18 +179,16 @@ public static class NahiriTheHarbingerFactory
         // ResolutionContext (slot 0) with a CR 608.2b legality re-check,
         // falling back to the captured targetResolver only on the legacy
         // direct-activation path.
-        var exileRequest = new TargetRequest(
-            Description: "Exile target enchantment, tapped artifact, or tapped creature",
-            MinTargets: 1,
-            MaxTargets: 1,
-            LegalCandidates: Array.Empty<object>(),
-            Intent: BotIntent.Removal,
-            CandidateGatherer: gameCtx => gameCtx.AllPlayers
-                .SelectMany(p => p.Zones.Battlefield.GetCards())
-                .OfType<Permanent>()
-                .Where(IsExileTarget)
-                .Cast<object>()
-                .ToList());
+        var exileRequest = TargetRequest.For(
+            TargetSpec.Matching(
+                "Exile target enchantment, tapped artifact, or tapped creature",
+                static view => view.Game.AllPlayers
+                    .SelectMany(p => p.Zones.Battlefield.GetCards())
+                    .OfType<Permanent>()
+                    .Where(IsExileTarget)
+                    .Cast<object>()
+                    .ToList()),
+            BotIntent.Removal);
 
         nahiri.AddAbility(new LoyaltyAbility(
             nahiri,

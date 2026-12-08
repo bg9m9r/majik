@@ -15,6 +15,7 @@ using Majik.Core.Services;
 using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -210,22 +211,7 @@ public static class InnkeepersTalentFactory
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target creature you control",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    CandidateGatherer: _ =>
-                    {
-                        var ctrl = card.Controller ?? card.Owner!;
-                        return ctrl.Zones.Battlefield.GetCards()
-                            .Creatures()
-                            .Where(c => c.Zone == ZoneType.Battlefield
-                                        && ReferenceEquals(c.Controller, ctrl))
-                            .Cast<object>()
-                            .ToList();
-                    },
-                    Intent: BotIntent.Buff),
+                TargetRequest.For(TargetSpec.Target("target creature you control"), BotIntent.Buff, bringsItsPool: true),
             });
 
         card.AddAbility(combatTrigger);

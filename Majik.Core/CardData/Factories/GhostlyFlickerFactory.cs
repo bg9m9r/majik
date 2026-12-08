@@ -6,6 +6,7 @@ using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -104,23 +105,10 @@ public static class GhostlyFlickerFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "two target artifacts, creatures, and/or lands you control",
-                    MinTargets: TargetCount,
-                    MaxTargets: TargetCount,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Protection,
-                    // Controller-scoped gather. CR 109.5 / CR 608.2b — "you
-                    // control" reads Permanent.Controller at choose-time, and
-                    // the type filter accepts only Artifact / Creature / Land.
-                    CandidateGatherer: ctx => caster.Zones.Battlefield.GetCards()
-                        .OfType<Permanent>()
-                        .Where(p => ReferenceEquals(p.Controller, caster)
-                                    && (p.HasType(CardType.Artifact)
-                                        || p.HasType(CardType.Creature)
-                                        || p.HasType(CardType.Land)))
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Target("two target artifacts, creatures, and/or lands you control", min: TargetCount, max: TargetCount),
+                    BotIntent.Protection,
+                    bringsItsPool: true),
             },
             EffectFactory: chosen =>
             {

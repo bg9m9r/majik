@@ -5,6 +5,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Definitions;
 
@@ -401,13 +402,7 @@ public static class TargetFilters
     /// no longer an instant/sorcery fizzles cleanly.
     /// </summary>
     public static TargetRequest InstantOrSorcerySpellOnStackRequest() =>
-        new TargetRequest(
-            Description: "target instant or sorcery spell",
-            MinTargets: 1,
-            MaxTargets: 1,
-            LegalCandidates: Array.Empty<object>(),
-            Intent: BotIntent.Buff,
-            CandidateGatherer: GatherInstantOrSorcerySpellsOnStack);
+        TargetRequest.For(TargetSpec.Target("target instant or sorcery spell"), BotIntent.Buff, bringsItsPool: true);
 
     private static IReadOnlyList<object> GatherInstantOrSorcerySpellsOnStack(GameContext ctx)
     {

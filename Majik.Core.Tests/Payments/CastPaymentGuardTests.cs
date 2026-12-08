@@ -31,7 +31,7 @@ public sealed class CastPaymentGuardTests
 
         calls.Should().NotBeEmpty("the scan must find the casts it guards");
         calls.Where(c => !c.Paid).Select(c => c.Where).Should().BeEmpty(
-            "pass payment: CastPayment.Of(...) or CastPayment.InFlow(...)");
+            "pass payment: CastPayment.Asked(...) or CastPayment.InFlow(...)");
     }
 
     private static string RepoRoot([CallerFilePath] string here = "") =>

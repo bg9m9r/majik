@@ -122,18 +122,16 @@ public static class EsperCharmFactory
         var targetRequests = new[]
         {
             // Mode 0 — destroy target enchantment.
-            new TargetRequest(
-                Description: "target enchantment",
-                MinTargets: 0,
-                MaxTargets: 1,
-                LegalCandidates: Array.Empty<object>(),
-                Intent: BotIntent.Removal,
-                // Agent-prompt: walk every battlefield, yield enchantments (CR 303).
-                CandidateGatherer: ctx => ctx.AllPlayers
-                    .SelectMany(p => p.Zones.Battlefield.GetCards())
-                    .Where(c => c.HasType(CardType.Enchantment))
-                    .Cast<object>()
-                    .ToList()),
+            TargetRequest.For(
+                TargetSpec.Matching(
+                    "target enchantment",
+                    static view => view.Game.AllPlayers
+                        .SelectMany(p => p.Zones.Battlefield.GetCards())
+                        .Where(c => c.HasType(CardType.Enchantment))
+                        .Cast<object>()
+                        .ToList(),
+                    min: 0, max: 1),
+                BotIntent.Removal),
 
             // Mode 1 — draw two cards (no target).
             TargetRequest.For(TargetSpec.Target("no target", min: 0, max: 0), BotIntent.Draw),

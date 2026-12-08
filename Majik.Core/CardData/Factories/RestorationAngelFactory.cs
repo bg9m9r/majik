@@ -7,6 +7,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Services;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -135,22 +136,10 @@ public static class RestorationAngelFactory
         // ----------------------------------------------------------------
         TriggeredAbility? etbTrigger = null;
 
-        var targetRequest = new TargetRequest(
-            Description: "another target non-Angel creature you control",
-            MinTargets: 0,
-            MaxTargets: 1,
-            LegalCandidates: Array.Empty<object>(),
-            Intent: BotIntent.Protection,
-            // CR 109.5 / CR 608.2b — controller-scoped gather, "another"
-            // rider drops Restoration Angel itself, non-Angel filter
-            // drops every other Angel on Alice's side too.
-            CandidateGatherer: ctx => (card.Controller ?? owner).Zones.Battlefield.GetCards()
-                .Creatures()
-                .Where(c => !ReferenceEquals(c, card))
-                .Where(c => !c.HasSubtype(CardSubtype.Angel))
-                .Where(c => ReferenceEquals(c.Controller, card.Controller ?? owner))
-                .Cast<object>()
-                .ToList());
+        var targetRequest = TargetRequest.For(
+            TargetSpec.Target("another target non-Angel creature you control", min: 0, max: 1),
+            BotIntent.Protection,
+            bringsItsPool: true);
 
         var etbEffect = Effect.WithContext(
             $"{CardName} — exile another target non-Angel creature you control, then return it",

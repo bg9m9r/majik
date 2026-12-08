@@ -1,3 +1,4 @@
+using Majik.TestSupport;
 using FluentAssertions;
 using Majik.Core.CardData.Factories;
 using Majik.Core.Cards;
@@ -87,7 +88,7 @@ public class WitheringTormentFactoryTests
         var ctx = new GameContext(
             _alice, new[] { _alice, _bob }, _alice, 1,
             StepStateType.PreCombatMain, new Majik.Core.Stack.Stack());
-        var candidates = def.TargetRequests[0].CandidateGatherer!(ctx);
+        var candidates = def.TargetRequests[0].CandidatesIn(ctx);
 
         candidates.Should().Contain(bobOgre);
         candidates.Should().Contain(bobAura);

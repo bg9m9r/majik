@@ -7,6 +7,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
 using Majik.Core.Services;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -103,21 +104,18 @@ public static class SunpearlKirinFactory
         // ----------------------------------------------------------------
         TriggeredAbility? etbTrigger = null;
 
-        var targetRequest = new TargetRequest(
-            Description: "up to one other target nonland permanent you control",
-            MinTargets: 0,
-            MaxTargets: 1,
-            LegalCandidates: Array.Empty<object>(),
-            Intent: BotIntent.Bounce,
-            // CR 109.5 / CR 305 / CR 608.2b — controller-scoped gather,
-            // "other" drops the Kirin itself, nonland filter drops lands.
-            CandidateGatherer: ctx => (card.Controller ?? owner).Zones.Battlefield.GetCards()
-                .OfType<Permanent>()
-                .Where(p => !ReferenceEquals(p, card))
-                .Where(p => !p.HasType(CardType.Land))
-                .Where(p => ReferenceEquals(p.Controller, card.Controller ?? owner))
-                .Cast<object>()
-                .ToList());
+        var targetRequest = TargetRequest.For(
+            TargetSpec.Matching(
+                "up to one other target nonland permanent you control",
+                static view => (view.Viewer).Zones.Battlefield.GetCards()
+                    .OfType<Permanent>()
+                    .Where(p => !ReferenceEquals(p, view.SourceCard))
+                    .Where(p => !p.HasType(CardType.Land))
+                    .Where(p => ReferenceEquals(p.Controller, view.Viewer))
+                    .Cast<object>()
+                    .ToList(),
+                min: 0, max: 1),
+            BotIntent.Bounce);
 
         var etbEffect = Effect.WithContext(
             $"{CardName} — return up to one other target nonland permanent you control to its owner's hand; if it was a token, draw a card",

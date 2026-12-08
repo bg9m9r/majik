@@ -144,6 +144,11 @@ public sealed record TargetRequest(
     /// </summary>
     public Majik.Core.Targeting.Selector? Filter { get; init; }
 
+    /// <summary>The source is not a candidate although the phrase does not say
+    /// "another" ("up to one other target creature",
+    /// <see cref="Majik.Core.Targeting.TargetSpec.Another"/>; CR 115.1).</summary>
+    public bool NotItsSource { get; init; }
+
     /// <summary>
     /// #4601 — this requirement as data (CR 115.1, 601.2c): the filter, the
     /// count and the rules. Every question about its targets is answered from
@@ -157,7 +162,8 @@ public sealed record TargetRequest(
     /// </summary>
     public Majik.Core.Targeting.TargetSpec Spec =>
         new(Filter ?? LegacyFilter(), MinTargets, MaxTargets,
-            Majik.Core.Targeting.TargetRules.FromPhrase(Description) with
+            new Majik.Core.Targeting.TargetRules(
+                NotItsSource: NotItsSource || Majik.Core.Targeting.TargetRules.FromPhrase(Description).NotItsSource) with
             {
                 DistinctFromRequest = DistinctFromRequest,
                 ControlledByRequest = ControlledByRequest,
@@ -228,6 +234,7 @@ public sealed record TargetRequest(
             ControlledByRequest: spec.Rules.ControlledByRequest)
         {
             Filter = spec.Filter,
+            NotItsSource = spec.Rules.NotItsSource,
             BringsItsPool = bringsItsPool,
         };
     }

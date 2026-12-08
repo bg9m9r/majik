@@ -188,18 +188,16 @@ public static class PiaNalaarFactory
             effects: new IEffect[] { pumpEffect },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target artifact creature",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.CombatTrick,
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .Creatures()
-                        .Where(c => c.HasType(CardType.Artifact))
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Matching(
+                        "target artifact creature",
+                        static view => view.Game.AllPlayers
+                            .SelectMany(p => p.Zones.Battlefield.GetCards())
+                            .Creatures()
+                            .Where(c => c.HasType(CardType.Artifact))
+                            .Cast<object>()
+                            .ToList()),
+                    BotIntent.CombatTrick),
             });
 
         card.AddAbility(pumpAbility);

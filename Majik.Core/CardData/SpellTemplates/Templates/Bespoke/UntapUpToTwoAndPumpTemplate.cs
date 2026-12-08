@@ -5,6 +5,7 @@ using Majik.Core.CardData.SpellTemplates;
 using Majik.Core.Effects;
 using Majik.Core.Game;
 using Majik.Core.Players.Agents;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.SpellTemplates.Templates.Bespoke;
 
@@ -56,12 +57,9 @@ public sealed class UntapUpToTwoAndPumpTemplate : ISpellTemplate
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest(
-                    "up to two target creatures",
-                    MinTargets: 0,
-                    MaxTargets: 2,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Buff | BotIntent.CombatTrick),
+                TargetRequest.For(
+                    TargetSpec.Target("up to two target creatures", min: 0, max: 2),
+                    BotIntent.Buff | BotIntent.CombatTrick),
             },
             EffectFactory: param =>
             {

@@ -7,6 +7,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Services;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -132,22 +133,19 @@ public static class StockpilingCelebrantFactory
             {
                 // "you may return another target nonland permanent you control"
                 // MinTargets=0 — optional (CR 603.5): controller may decline.
-                new TargetRequest(
-                    Description: "another target nonland permanent you control",
-                    MinTargets: 0,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Bounce,
-                    // "nonland permanent you control", excluding the Celebrant
-                    // itself ("another", CR 115.5b).
-                    CandidateGatherer: ctx => (ctx.AllPlayers
-                            .FirstOrDefault(p => ReferenceEquals(p, card.Controller ?? owner))
-                            ?.Zones.Battlefield.GetCards() ?? Enumerable.Empty<Card>())
-                        .OfType<Permanent>()
-                        .Where(p => !p.HasType(CardType.Land))
-                        .Where(p => !ReferenceEquals(p, card))
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Matching(
+                        "another target nonland permanent you control",
+                        static view => (view.Game.AllPlayers
+                                .FirstOrDefault(p => ReferenceEquals(p, view.Viewer))
+                                ?.Zones.Battlefield.GetCards() ?? Enumerable.Empty<Card>())
+                            .OfType<Permanent>()
+                            .Where(p => !p.HasType(CardType.Land))
+                            .Where(p => !ReferenceEquals(p, view.SourceCard))
+                            .Cast<object>()
+                            .ToList(),
+                        min: 0, max: 1),
+                    BotIntent.Bounce),
             });
 
         card.AddAbility(etbTrigger);

@@ -7,6 +7,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Services;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -78,12 +79,7 @@ public static class OblivionSowerFactory
             activeZones: new[] { ZoneType.Stack },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target opponent",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Mill),
+                TargetRequest.For(TargetSpec.Target("target opponent"), BotIntent.Mill),
             }));
 
         return card;

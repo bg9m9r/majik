@@ -5,12 +5,11 @@ using Majik.Core.Players.Agents;
 namespace Majik.Core.Game;
 
 /// <summary>
-/// How a cast is paid (CR 601.2f-h), as <see cref="SpellCastFlow.CastAsync"/>
-/// is told it: the total cost locked in and the plan the player chose
-/// (<see cref="Of"/>, from the dispatcher that asked), or a cost that is only
-/// known in the flow and is paid there (<see cref="InFlow"/>, a spell cast
-/// without paying its mana cost). The flow pays through
-/// <see cref="Payment.Execute"/> either way, at the CR 601.2h step.
+/// Who decides how a cast is paid (CR 601.2g-h), as
+/// <see cref="SpellCastFlow.CastAsync"/> is told it: the player is asked
+/// (<see cref="Asked"/>, a cast from priority), or the engine's proposal is
+/// taken (<see cref="InFlow"/>, a spell cast while an effect resolves). The
+/// total is the flow's own, locked in at CR 601.2f either way.
 /// <para>A cast with none charges no mana: a harness's, never a game's.</para>
 /// </summary>
 public sealed class CastPayment
@@ -20,32 +19,21 @@ public sealed class CastPayment
         Context = context ?? throw new ArgumentNullException(nameof(context));
     }
 
-    /// <summary>The total cost locked in before the flow began; null: the
-    /// flow computes it.</summary>
-    public TotalCost? Cost { get; private init; }
-
-    /// <summary>The plan chosen for <see cref="Cost"/>; null: the flow takes
-    /// the engine's proposal, or asks.</summary>
-    public PaymentPlan? Plan { get; private init; }
-
     public PaymentContext Context { get; }
+
+    /// <summary>The player is asked how the total is paid.</summary>
+    public bool AsksPlayer { get; private init; }
 
     /// <summary>Called once the cost is paid, with what was spent.</summary>
     public Action<PaymentReceipt>? WhenPaid { get; private init; }
 
-    /// <summary>Pay <paramref name="cost"/> with <paramref name="plan"/>.</summary>
-    public static CastPayment Of(TotalCost cost, PaymentPlan plan, PaymentContext context,
-        Action<PaymentReceipt>? whenPaid = null) =>
-        new(context)
-        {
-            Cost = cost ?? throw new ArgumentNullException(nameof(cost)),
-            Plan = plan ?? throw new ArgumentNullException(nameof(plan)),
-            WhenPaid = whenPaid,
-        };
+    /// <summary>The player pays: from the floating mana when it pays, else as
+    /// they answer the payment prompt. Cancel there rewinds the cast.</summary>
+    public static CastPayment Asked(PaymentContext context, Action<PaymentReceipt>? whenPaid = null) =>
+        new(context) { AsksPlayer = true, WhenPaid = whenPaid };
 
-    /// <summary>The flow locks the total in and pays it as the engine
-    /// proposes; the player is asked only when the engine has no proposal
-    /// (a Treasure, #3683).</summary>
+    /// <summary>Paid as the engine proposes; the player is asked only when the
+    /// engine has no proposal (a Treasure, #3683).</summary>
     public static CastPayment InFlow(PaymentContext context, Action<PaymentReceipt>? whenPaid = null) =>
         new(context) { WhenPaid = whenPaid };
 
@@ -59,7 +47,8 @@ public sealed class CastPayment
     /// <exception cref="CastCancelledException">The player cancelled at the
     /// prompt; the cast is rewound (CR 732.1).</exception>
     public static async Task<PaymentPlan> ChooseAsync(TotalCost cost, PaymentContext context, ICard card,
-        Guid? stackEntryId, IPlayerAgent agent, GameContext ctx, CancellationToken ct = default)
+        Guid? stackEntryId, IPlayerAgent agent, GameContext ctx, ICollection<ICard>? sacrificed = null,
+        CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(cost);
         ArgumentNullException.ThrowIfNull(context);
@@ -69,6 +58,6 @@ public sealed class CastPayment
         // is one or nothing can pay (the cast then fails and is reversed,
         // CR 732.1); otherwise it is refused with why.
         var request = new PaymentRequest(cost, context, card, stackEntryId) { UnpayableGoesToPayment = true };
-        return await Payment.AskAsync(request, agent, ctx, ct).ConfigureAwait(false) ?? throw new CastCancelledException();
+        return await Payment.AskAsync(request, agent, ctx, sacrificed, ct).ConfigureAwait(false) ?? throw new CastCancelledException();
     }
 }

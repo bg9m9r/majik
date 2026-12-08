@@ -16,6 +16,7 @@ using Majik.Core.Services;
 using Majik.Core.Tokens;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 using static Majik.Core.CardData.SpellTemplates.SpellTemplateHelpers;
 
 namespace Majik.Core.CardData;
@@ -695,12 +696,10 @@ public static class LandActivatedAbilityBinder
                 });
             targets = new[]
             {
-                new TargetRequest(
-                    Description: "target artifact, enchantment, or nonbasic land an opponent controls",
-                    MinTargets: 1, MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal,
-                    CandidateGatherer: ctx => GatherBoseijuTargets(ctx, land, controller)),
+                TargetRequest.For(
+                    TargetSpec.Target("target artifact, enchantment, or nonbasic land an opponent controls"),
+                    BotIntent.Removal,
+                    bringsItsPool: true),
             };
         }
         // --- Otawara — return target permanent to its owner's hand ----------
@@ -718,13 +717,9 @@ public static class LandActivatedAbilityBinder
                 });
             targets = new[]
             {
-                new TargetRequest(
-                    Description: "target artifact, creature, enchantment, or planeswalker",
-                    MinTargets: 1, MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    // #4908 — read from the printed words: an artifact land or a
-                    // land creature is one of the four (CR 205.2, 115.1).
-                    Intent: BotIntent.Bounce),
+                TargetRequest.For(
+                    TargetSpec.Target("target artifact, creature, enchantment, or planeswalker"),
+                    BotIntent.Bounce),
             };
         }
         // --- Eiganjo — deal 4 damage to target attacking/blocking creature --
@@ -750,12 +745,11 @@ public static class LandActivatedAbilityBinder
                 });
             targets = new[]
             {
-                new TargetRequest(
-                    Description: "target attacking or blocking creature",
-                    MinTargets: 1, MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal,
-                    CandidateGatherer: static ctx => GatherAttackingOrBlockingCreatures(ctx)),
+                TargetRequest.For(
+                    TargetSpec.Matching(
+                        "target attacking or blocking creature",
+                        static view => GatherAttackingOrBlockingCreatures(view.AsViewer)),
+                    BotIntent.Removal),
             };
         }
         // --- Takenuma — mill 3, then return a creature/PW from your graveyard
@@ -1195,12 +1189,7 @@ public static class LandActivatedAbilityBinder
             effects: new IEffect[] { effect },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target creature",
-                    MinTargets: 1, MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Buff,
-                    CandidateGatherer: ctx => GatherAllCreatures(ctx)),
+                TargetRequest.For(TargetSpec.Target("target creature"), BotIntent.Buff, bringsItsPool: true),
             });
 
         land.AddAbility(ability);
@@ -1279,12 +1268,7 @@ public static class LandActivatedAbilityBinder
             effects: new IEffect[] { effect },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target land you control",
-                    MinTargets: 1, MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    // #4908 — read from the words: a land creature is a land (CR 205.2a).
-                    Intent: BotIntent.Buff),
+                TargetRequest.For(TargetSpec.Target("target land you control"), BotIntent.Buff),
             },
             sorcerySpeed: sorcerySpeed);
 
@@ -1448,12 +1432,11 @@ public static class LandActivatedAbilityBinder
             effects: new IEffect[] { effect },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "any target",
-                    MinTargets: 1, MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Burn,
-                    CandidateGatherer: ctx => GatherAnyDamageTargets(ctx)),
+                TargetRequest.For(
+                    TargetSpec.Matching(
+                        "any target",
+                        static view => GatherAnyDamageTargets(view.AsViewer)),
+                    BotIntent.Burn),
             });
 
         land.AddAbility(ability);
@@ -1500,12 +1483,10 @@ public static class LandActivatedAbilityBinder
             effects: new IEffect[] { effect },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target artifact card in your graveyard",
-                    MinTargets: 1, MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Reanimate,
-                    CandidateGatherer: _ => GatherControllerGraveyardArtifacts(land, controller)),
+                TargetRequest.For(
+                    TargetSpec.Target("target artifact card in your graveyard"),
+                    BotIntent.Reanimate,
+                    bringsItsPool: true),
             });
 
         land.AddAbility(ability);

@@ -7,6 +7,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Services;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -123,22 +124,19 @@ public static class BragoKingEternalFactory
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target nonland permanent you control",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Buff,
-                    CandidateGatherer: ctx =>
-                    {
-                        var controller = card.Controller ?? owner;
-                        return controller.Zones.Battlefield.GetCards()
-                            .OfType<Permanent>()
-                            .Where(p => !p.HasType(CardType.Land))
-                            .Where(p => ReferenceEquals(p.Controller, controller))
-                            .Cast<object>()
-                            .ToList();
-                    }),
+                TargetRequest.For(
+                    TargetSpec.Matching(
+                        "target nonland permanent you control",
+                        static view => {
+                            var controller = view.Viewer;
+                            return controller.Zones.Battlefield.GetCards()
+                                .OfType<Permanent>()
+                                .Where(p => !p.HasType(CardType.Land))
+                                .Where(p => ReferenceEquals(p.Controller, controller))
+                                .Cast<object>()
+                                .ToList();
+                        }),
+                    BotIntent.Buff),
             });
 
         card.AddAbility(trigger);

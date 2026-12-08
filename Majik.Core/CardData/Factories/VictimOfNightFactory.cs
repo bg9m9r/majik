@@ -7,6 +7,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -71,24 +72,19 @@ public static class VictimOfNightFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target non-Vampire, non-Werewolf, non-Zombie creature",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal,
-                    // Agent-prompt MVP: live gather every eligible creature on
-                    // any battlefield. Removal intent in the bot's ranker
-                    // pushes the opponent's biggest eligible threat up.
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .Creatures()
-                        .Where(c =>
-                            !c.HasSubtype(CardSubtype.Vampire) &&
-                            !c.HasSubtype(CardSubtype.Werewolf) &&
-                            !c.HasSubtype(CardSubtype.Zombie))
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Matching(
+                        "target non-Vampire, non-Werewolf, non-Zombie creature",
+                        static view => view.Game.AllPlayers
+                            .SelectMany(p => p.Zones.Battlefield.GetCards())
+                            .Creatures()
+                            .Where(c =>
+                                !c.HasSubtype(CardSubtype.Vampire) &&
+                                !c.HasSubtype(CardSubtype.Werewolf) &&
+                                !c.HasSubtype(CardSubtype.Zombie))
+                            .Cast<object>()
+                            .ToList()),
+                    BotIntent.Removal),
             },
             EffectFactory: p =>
             {

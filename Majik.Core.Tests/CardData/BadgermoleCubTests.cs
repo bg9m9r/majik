@@ -87,7 +87,7 @@ public class BadgermoleCubTests
             _alice, new[] { _alice, bob }, _alice, 1,
             Majik.Core.StateMachine.StepStateType.PreCombatMain, stack);
 
-        var candidates = etb.TargetRequests[0].ResolveCandidates(ctx);
+        var candidates = etb.TargetRequests[0].CandidatesIn(ctx);
 
         candidates.Should().Contain(myForest, "you can target a land you control");
         candidates.Should().NotContain(oppForest, "Earthbend can't target an opponent's land");

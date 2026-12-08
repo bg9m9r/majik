@@ -9,6 +9,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
 using Majik.Core.Services;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -166,24 +167,7 @@ public static class StarPupilFactory
             activeZones: new[] { ZoneType.Battlefield, ZoneType.Graveyard },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target creature you control",
-                    // Mandatory single target (CR 601.2c — "target creature you
-                    // control", not "up to" / "any number of").
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Buff,
-                    // "you control" — restrict candidates to the controller's
-                    // battlefield (CR 115.4 / CR 109.5).
-                    CandidateGatherer: ctx =>
-                    {
-                        var owningController = card.Controller ?? controller;
-                        return owningController.Zones.Battlefield.GetCards()
-                            .Creatures()
-                            .Cast<object>()
-                            .ToList();
-                    }),
+                TargetRequest.For(TargetSpec.Target("target creature you control"), BotIntent.Buff, bringsItsPool: true),
             });
 
         card.AddAbility(diesTrigger);

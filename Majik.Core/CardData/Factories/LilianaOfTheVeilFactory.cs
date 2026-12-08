@@ -5,6 +5,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -146,15 +147,13 @@ public static class LilianaOfTheVeilFactory
         // captured resolver) on the legacy direct-activation path. That player
         // then sacrifices the first creature on their battlefield (v1
         // deterministic pick).
-        var sacrificePlayerRequest = new TargetRequest(
-            Description: "Target player sacrifices a creature",
-            MinTargets: 1,
-            MaxTargets: 1,
-            LegalCandidates: Array.Empty<object>(),
-            Intent: BotIntent.Removal,
-            CandidateGatherer: gameCtx => gameCtx.AllPlayers
-                .Cast<object>()
-                .ToList());
+        var sacrificePlayerRequest = TargetRequest.For(
+            TargetSpec.Matching(
+                "Target player sacrifices a creature",
+                static view => view.Game.AllPlayers
+                    .Cast<object>()
+                    .ToList()),
+            BotIntent.Removal);
 
         liliana.AddAbility(new LoyaltyAbility(
             liliana,
@@ -203,15 +202,13 @@ public static class LilianaOfTheVeilFactory
         // pile one). With no live game context the effect silently no-ops while
         // the loyalty change still applies (CR 606.3 — the cost is paid even if
         // the effect does nothing).
-        var pileSplitTargetRequest = new TargetRequest(
-            Description: "Separate all permanents target player controls into two piles",
-            MinTargets: 1,
-            MaxTargets: 1,
-            LegalCandidates: Array.Empty<object>(),
-            Intent: BotIntent.Removal,
-            CandidateGatherer: gameCtx => gameCtx.AllPlayers
-                .Cast<object>()
-                .ToList());
+        var pileSplitTargetRequest = TargetRequest.For(
+            TargetSpec.Matching(
+                "Separate all permanents target player controls into two piles",
+                static view => view.Game.AllPlayers
+                    .Cast<object>()
+                    .ToList()),
+            BotIntent.Removal);
 
         liliana.AddAbility(new LoyaltyAbility(
             liliana,

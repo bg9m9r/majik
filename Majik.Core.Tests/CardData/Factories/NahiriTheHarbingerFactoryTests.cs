@@ -1,3 +1,4 @@
+using Majik.TestSupport;
 using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.CardData;
@@ -74,7 +75,7 @@ public class NahiriTheHarbingerFactoryTests
 
         var nahiri = NahiriTheHarbingerFactory.Create(_alice);
         var minus2 = nahiri.Abilities.OfType<LoyaltyAbility>().Single(a => a.LoyaltyChange == -2);
-        var candidates = minus2.TargetRequests[0].CandidateGatherer!(ContextResolve.Game(_alice, _alice, _bob));
+        var candidates = minus2.TargetRequests[0].CandidatesIn(ContextResolve.Game(_alice, _alice, _bob));
 
         candidates.Should().Contain(ench, "any enchantment is a legal target");
         candidates.Should().Contain(tappedArt, "a tapped artifact is a legal target");

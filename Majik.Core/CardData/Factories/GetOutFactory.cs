@@ -118,19 +118,16 @@ public static class GetOutFactory
                 BotIntent.Counter),
 
             // Mode 1 — return one or two creatures/enchantments YOU OWN to hand.
-            new TargetRequest(
-                Description: "one or two target creatures and/or enchantments you own",
-                MinTargets: 0,
-                MaxTargets: MaxReturnTargets,
-                LegalCandidates: Array.Empty<object>(),
-                Intent: BotIntent.Bounce,
-                // Agent-prompt: creatures/enchantments the CASTER owns
-                // (CR 109.5 — "you own"). The caster is the spell's controller.
-                CandidateGatherer: ctx => ctx.AllPlayers.SelectMany(pl => pl.Zones.Battlefield.GetCards())
-                    .Where(c => c.HasType(CardType.Creature) || c.HasType(CardType.Enchantment))
-                    .Where(c => ReferenceEquals(c.Owner, caster))
-                    .Cast<object>()
-                    .ToList()),
+            TargetRequest.For(
+                TargetSpec.Matching(
+                    "one or two target creatures and/or enchantments you own",
+                    static view => view.Game.AllPlayers.SelectMany(pl => pl.Zones.Battlefield.GetCards())
+                        .Where(c => c.HasType(CardType.Creature) || c.HasType(CardType.Enchantment))
+                        .Where(c => ReferenceEquals(c.Owner, view.Viewer))
+                        .Cast<object>()
+                        .ToList(),
+                    min: 0, max: MaxReturnTargets),
+                BotIntent.Bounce),
         };
 
         return new SpellDefinition(

@@ -9,6 +9,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Services;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -120,20 +121,17 @@ public static class FelidarSaviorFactory
         // ----------------------------------------------------------------
         TriggeredAbility? etbTrigger = null;
 
-        var targetRequest = new TargetRequest(
-            Description: "up to two other target creatures you control",
-            MinTargets: 0,
-            MaxTargets: MaxCounterTargets,
-            LegalCandidates: Array.Empty<object>(),
-            Intent: BotIntent.Buff,
-            // CR 109.5 — controller-scoped gather; the "other" rider drops
-            // Felidar Savior itself.
-            CandidateGatherer: ctx => (card.Controller ?? owner).Zones.Battlefield.GetCards()
-                .Creatures()
-                .Where(c => !ReferenceEquals(c, card))
-                .Where(c => ReferenceEquals(c.Controller, card.Controller ?? owner))
-                .Cast<object>()
-                .ToList());
+        var targetRequest = TargetRequest.For(
+            TargetSpec.Matching(
+                "up to two other target creatures you control",
+                static view => (view.Viewer).Zones.Battlefield.GetCards()
+                    .Creatures()
+                    .Where(c => !ReferenceEquals(c, view.SourceCard))
+                    .Where(c => ReferenceEquals(c.Controller, view.Viewer))
+                    .Cast<object>()
+                    .ToList(),
+                min: 0, max: MaxCounterTargets),
+            BotIntent.Buff);
 
         var etbEffect = Effect.WithContext(
             $"{CardName} — put a +1/+1 counter on each of up to two other target creatures you control",

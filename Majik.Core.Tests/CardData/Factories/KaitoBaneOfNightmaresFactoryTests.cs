@@ -1,3 +1,4 @@
+using Majik.TestSupport;
 using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.CardData;
@@ -251,7 +252,7 @@ public class KaitoBaneOfNightmaresFactoryTests
 
         var minus2 = kaito.Abilities.OfType<LoyaltyAbility>().Single(a => a.LoyaltyChange == -2);
         var game = ContextResolve.Game(_alice, _alice, _bob);
-        var candidates = minus2.TargetRequests[0].CandidateGatherer!(game);
+        var candidates = minus2.TargetRequests[0].CandidatesIn(game);
 
         candidates.Should().Contain(bear, "an opponent's creature is a legal target");
         candidates.Should().Contain(myBear, "\"target creature\" can be your own creature");
