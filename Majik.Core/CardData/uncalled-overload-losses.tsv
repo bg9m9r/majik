@@ -33,7 +33,6 @@ Enduring Innocence	handler:TurnStartedEvent
 Esper Sentinel	handler:TurnStartedEvent
 Faerie Mastermind	handler:TurnStartedEvent
 Fear of Missing Out	handler:TurnStartedEvent
-Fervent Champion	handler:CardMovedEvent
 Festival of Embers	replacement:FestivalOfEmbersGraveToExileReplacement
 Flinthoof Boar	effect:MountainSelfPumpStaticEffect | handler:CardMovedEvent
 Garruk's Uprising	effect:DefinedStaticEffect
@@ -88,7 +87,6 @@ Pacifism	handler:CardMovedEvent
 Pelt Collector	effect:PeltCollectorTrampleEffect
 Phantasmal Image	effect:DefinedEffect
 Pinnacle Monk	ability:TriggeredAbility
-Puresteel Paladin	handler:CardMovedEvent
 Quantum Riddler	handler:CardMovedEvent | replacement:QuantumRiddlerDrawCountReplacement
 Questing Beast	effect:CantBeBlockedExceptByEffect
 Rancor	effect:DefinedStaticEffect

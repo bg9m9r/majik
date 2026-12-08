@@ -130,7 +130,7 @@ public sealed class TriggeredMayInventoryTests
             .Select(c => (c.Name, c.Lines.FirstOrDefault(l => !IsPermissionOnly(l)) ?? "permission:" + c.Lines[0]));
     }
 
-    private enum Drive { Cast, Dies, OtherDies, Battlefield, Unmeasured }
+    private enum Drive { Cast, Dies, OtherDies, Battlefield, EquipmentEnters, Unmeasured }
 
     private static Drive DriveFor(string line, string typeLine)
     {
@@ -141,6 +141,7 @@ public sealed class TriggeredMayInventoryTests
         if (Regex.IsMatch(line, @"^(?:[A-Z][A-Za-z' ]* — )?When(?:ever)? this [a-z]+ (?:enters or )?(?:dies|is put into a graveyard from the battlefield)")) return Drive.Dies;
         if (Regex.IsMatch(line, @"^Whenever (?:a|an|another) [^,]*(?:dies|is put into a graveyard from the battlefield)")) return Drive.OtherDies;
         if (Regex.IsMatch(line, @"^(?:[A-Z][A-Za-z' ]* — )?(Whenever this [a-z]+ (?:enters or )?attacks|Whenever you attack|Whenever this [a-z]+ deals combat damage to a player|Whenever (?:you|a player) casts?\b|Whenever a land you control enters|Whenever (?:another|a) (?:nontoken )?creature (?:you control )?[^,]*enters|At the beginning of (?:your|each) (?:upkeep|end step)|At the beginning of the end step)")) return Drive.Battlefield;
+        if (Regex.IsMatch(line, @"^Whenever an Equipment you control enters,")) return Drive.EquipmentEnters;
         return Drive.Unmeasured;
     }
 
@@ -163,6 +164,7 @@ public sealed class TriggeredMayInventoryTests
         var inHand = drive == Drive.Cast;
         var hand = new List<string> { "Mountain", "Lightning Bolt", "Memnite", "Grizzly Bears", "Vindicate", "Mind Stone" };
         if (inHand) hand.Insert(0, name);
+        if (drive == Drive.EquipmentEnters) hand.Add("Bonesplitter");
         var t = LiveTable.Create(
             new Seat(Hand: [.. hand], Battlefield: inHand ? [.. Lands, "Grizzly Bears", "Mind Stone"] : [.. Lands, "Grizzly Bears", "Mind Stone", name],
                 Graveyard: Graveyard, Library: LibraryFor.GetValueOrDefault(name, Library)),
@@ -223,6 +225,9 @@ public sealed class TriggeredMayInventoryTests
                 steps.Add(() => LiveTable.Cast(H("Mind Stone")));
                 if (card is Creature) t.Attack.Add(card.InstanceId);
                 t.Attack.Add(bears.InstanceId);
+                break;
+            case Drive.EquipmentEnters:
+                steps.Add(() => { StackLibrary(); return LiveTable.Cast(H("Bonesplitter")); });
                 break;
         }
 

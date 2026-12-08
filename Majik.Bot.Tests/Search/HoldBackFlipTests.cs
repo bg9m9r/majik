@@ -115,7 +115,7 @@ public sealed class HoldBackFlipTests
     private static Mcts BuildMcts(
         ArchetypeWeights weights, RolloutDepth rolloutDepth = RolloutDepth.FullTurnPlus) =>
         new(new EngineSimulator(weights),
-            new MctsConfig(MaxIterations: 32, MaxMillis: 600_000, DepthTurns: 2, ExplorationC: 1.41,
+            new MctsConfig(MaxIterations: 32, DepthTurns: 2, ExplorationC: 1.41,
                 RolloutDepth: rolloutDepth));
 
     private static SimState BuildHoldBackRaceRoot(int baseSeed)

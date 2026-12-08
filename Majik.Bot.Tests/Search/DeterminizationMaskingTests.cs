@@ -72,7 +72,6 @@ public class DeterminizationMaskingTests
             Strategy: "mcts",
             RandomSeed: 7,
             MaxMctsIterations: 80,
-            MaxMctsBudgetMs: 60_000,
             OpponentArchetype: opponentArchetype);
 
     // Two clearly-different, clone-clean opponent real hands (avoid Brainstorm —

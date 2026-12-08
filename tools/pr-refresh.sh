@@ -49,8 +49,6 @@ set -uo pipefail
 # Tests that fail now and then for no fault of the change, as Class.Method.
 # Add one only with an open issue; remove it when the issue is fixed.
 FLAKY_TESTS=(
-    FerventChampionFactoryTests.EquipTargetingFerventChampion_OnlyAppliesWhileOnBattlefield  # 3802
-    BlockEnumerationTests.Search_DoesNotChump_WhenSafe                                       # 4550
 )
 MAX_ATTEMPTS=3  # a flaky run that failed this often is not run or enqueued again
 

@@ -46,7 +46,7 @@ public sealed class TheSearchBotIsRepeatableTests
         f.EventBus.Subscribe<LifeChangedEvent>(e => { lock (log) log.AppendLine($"life {f.Alice.LifeTotal}/{f.Bob.LifeTotal}"); });
         f.ReplaceAliceAgent(Majik.Bot.BotSeat.Create(f.Alice, deck, seed));
         f.ReplaceBobAgent(Majik.Bot.BotSeat.Create(f.Bob,
-            Majik.Bot.BotSeat.ConfigFor(deck, seed, "mcts") with { MaxMctsIterations = 20, MaxMctsBudgetMs = 600_000, SearchConcurrency = 1 }));
+            Majik.Bot.BotSeat.ConfigFor(deck, seed, "mcts") with { MaxMctsIterations = 20 }));
         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(180));
         await f.StartFullGameAsync(firstPlayerSlot: Majik.Bot.BotSeat.FirstPlayerSlot(seed), maxTurns: 4,
             ct: cts.Token, rng: new GameRandom(seed));

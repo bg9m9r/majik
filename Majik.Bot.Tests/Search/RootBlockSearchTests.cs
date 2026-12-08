@@ -89,7 +89,6 @@ public class RootBlockSearchTests
             Strategy: "mcts",
             RandomSeed: 7,
             MaxMctsIterations: 80,
-            MaxMctsBudgetMs: 60_000,
             OpponentArchetype: opponentArchetype,
             RootBlockSearch: rootBlockSearch);
 

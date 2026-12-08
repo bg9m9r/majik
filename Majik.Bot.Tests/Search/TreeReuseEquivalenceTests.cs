@@ -89,7 +89,6 @@ public sealed class TreeReuseEquivalenceTests
         var sim = new EngineSimulator(ArchetypeWeights.ForArchetype("Burn"));
         var mcts = new Mcts(sim, new MctsConfig(
             MaxIterations: iterations,
-            MaxMillis: 600_000, // iteration-bounded — wall clock must never truncate the comparison
             DepthTurns: 1,
             ExplorationC: 1.41,
             TreeStateReuse: reuse));

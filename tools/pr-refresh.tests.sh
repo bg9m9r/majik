@@ -135,6 +135,8 @@ cd "$T/clone" || exit 1
 git switch -q -c main 2>/dev/null
 mkdir -p tools scripts Majik.Core/CardData/Records Majik.TestSupport
 cp "$here/pr-refresh.sh" tools/
+# The real list may be empty: the copy under test gets a sample entry.
+sed -i '/^FLAKY_TESTS=($/a SampleTests.FailsNowAndThen' tools/pr-refresh.sh
 cp "$here/../scripts/merge-rows.py" "$here/../scripts/generated-tables.tsv" scripts/
 # The baseline script builds the solution: here it only says it was called.
 printf 'import os\nopen(os.path.join(os.environ["FAKE_GH"], "banned-calls"), "a").write("update\\n")\n' >scripts/banned-api-baseline.py
@@ -313,7 +315,7 @@ failed_run() { # failed_run <test name>...: the head's CI failed on these tests
     for name in "$@"; do printf '2026-01-01T00:00:00.0Z   Failed %s [3 s]\r\n' "$name"; done >"$FAKE_GH/log"
     printf '2026-01-01T00:00:00.0Z      Failed: %s\r\n' $# >>"$FAKE_GH/log"
 }
-FLAKY='Majik.Bot.Tests.Search.BlockEnumerationTests.Search_DoesNotChump_WhenSafe'
+FLAKY='Majik.Core.Tests.Sample.SampleTests.FailsNowAndThen'
 called() { grep -q -- "$1" "$FAKE_GH/calls"; }
 not_called() { [[ ! -f $FAKE_GH/calls ]]; }
 

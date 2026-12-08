@@ -231,6 +231,8 @@ A contained engine fault (`EngineDiagnostics.Report`, the facade's own included)
 
 No test depends on the wall clock (#5136): wait for the task or signal itself (a bound only a hang reaches may guard it), move a `FakeTimeProvider` where the code takes a `TimeProvider`, and write a performance check as `Benchmark.Within`, which holds its limit only with `MAJIK_BENCHMARKS=1`. `WallClockInTestsGuardTests` fails on a new `Thread.Sleep`, fixed-length `Task.Delay` or `Stopwatch` in a test project; the older ones are in `wall-clock-test-sites.tsv`, which only shrinks.
 
+A static field that can change is shared by every game in the process, parallel tests' included: keep state on the game or its objects, and declare a lookup table with a read-only type. `ProcessWideStateInventoryTests` (`Majik.Core.Api.Tests`) lists what exists and only shrinks (#5136). A test bounds a bot search by iterations, never by milliseconds or the shared search gate (`BotDecidesByWorkNotTimeGuardTests`).
+
 ## Validation suites
 
 - `Majik.Core.Api.Tests/DeckValidation/`: per-deck tables (`*-validation.tsv`) of printed lines, proved by `[Validates("Card", line)]` real-game tests; unproved lines are listed in `UnprovedLines.cs` with an open issue each. See its `README.md`.

@@ -1,3 +1,4 @@
+using Majik.Core.Costs;
 using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.CardData;
@@ -14,35 +15,19 @@ namespace Majik.Core.Tests.CardData;
 
 /// <summary>
 /// Unit tests for <see cref="PuresteelPaladinFactory"/>,
-/// <see cref="ZeroEquipCostEffect"/>, and dispatcher wiring.
+/// <see cref="ZeroEquipCostAbility"/>, and dispatcher wiring.
 ///
 /// Card text (New Phyrexia, {1}{W}):
 ///   "Whenever an Equipment enters under your control, you may draw a card.
 ///    As long as you control three or more artifacts, Equipment you control
 ///    have equip {0}."
 ///
-/// Process-global <see cref="ZeroEquipCostEffect"/> registry is cleared in
-/// <see cref="Dispose"/> so tests can run in any order without leaking
-/// state. Tests do not share xUnit collections (no other suite touches the
-/// zero-equip registry today).
 /// </summary>
-public class PuresteelPaladinTests : IDisposable
+public class PuresteelPaladinTests
 {
     private readonly Player _alice = new("Alice", 20);
     private readonly Player _bob = new("Bob", 20);
     private readonly EventBus _bus = new();
-
-    public PuresteelPaladinTests()
-    {
-        // Defensive: clear registry before each test in case a prior
-        // assembly run left state.
-        ZeroEquipCostEffect.ResetForTests();
-    }
-
-    public void Dispose()
-    {
-        ZeroEquipCostEffect.ResetForTests();
-    }
 
     // -----------------------------------------------------------------------
     // Identity
@@ -173,13 +158,11 @@ public class PuresteelPaladinTests : IDisposable
         var paladin = PuresteelPaladinFactory.Create(_alice, eventBus: _bus, triggers: null);
         _alice.Zones.Battlefield.AddCard(paladin);
         paladin.SetZone(ZoneType.Battlefield);
-        // Trigger the lifecycle's ETB sync — emit a CardMovedEvent so the
-        // bus-subscribed lifecycle registers itself.
         _bus.Publish(new CardMovedEvent(
             card: paladin, fromZone: ZoneType.Hand, toZone: ZoneType.Battlefield));
 
         // No artifacts on the battlefield (Puresteel itself is a Creature).
-        ZeroEquipCostEffect.IsZeroEquipActiveFor(_alice).Should().BeFalse(
+        ZeroEquipCostAbility.ActiveFor(_alice).Should().BeFalse(
             "with 0 artifacts on the battlefield the threshold of 3 is not met");
     }
 
@@ -196,7 +179,7 @@ public class PuresteelPaladinTests : IDisposable
         AddArtifact(_alice, "Mox A");
         AddArtifact(_alice, "Mox B");
 
-        ZeroEquipCostEffect.IsZeroEquipActiveFor(_alice).Should().BeFalse(
+        ZeroEquipCostAbility.ActiveFor(_alice).Should().BeFalse(
             "2 artifacts is below the 3-artifact threshold");
     }
 
@@ -213,7 +196,7 @@ public class PuresteelPaladinTests : IDisposable
         AddArtifact(_alice, "Mox B");
         AddArtifact(_alice, "Mox C");
 
-        ZeroEquipCostEffect.IsZeroEquipActiveFor(_alice).Should().BeTrue(
+        ZeroEquipCostAbility.ActiveFor(_alice).Should().BeTrue(
             "3 artifacts on Alice's battlefield meets Puresteel's threshold");
     }
 
@@ -229,7 +212,7 @@ public class PuresteelPaladinTests : IDisposable
         // Alice has 0 artifacts; Bob has 5.
         for (int i = 0; i < 5; i++) AddArtifact(_bob, $"Bob Mox {i}");
 
-        ZeroEquipCostEffect.IsZeroEquipActiveFor(_alice).Should().BeFalse(
+        ZeroEquipCostAbility.ActiveFor(_alice).Should().BeFalse(
             "opponent artifacts must not count toward 'you control 3 or more artifacts'");
     }
 
@@ -250,13 +233,13 @@ public class PuresteelPaladinTests : IDisposable
         AddArtifact(_alice, "Mox B");
         AddArtifact(_alice, "Mox C");
 
-        ZeroEquipCostEffect.IsZeroEquipActiveFor(_alice).Should().BeTrue();
+        ZeroEquipCostAbility.ActiveFor(_alice).Should().BeTrue();
 
         // Remove one — now only 2 artifacts (Puresteel doesn't count).
         _alice.Zones.Battlefield.RemoveCard(a);
         a.SetZone(ZoneType.Graveyard);
 
-        ZeroEquipCostEffect.IsZeroEquipActiveFor(_alice).Should().BeFalse(
+        ZeroEquipCostAbility.ActiveFor(_alice).Should().BeFalse(
             "Puresteel Paladin is a Creature, not an Artifact, so it cannot " +
             "satisfy its own 'three or more artifacts' threshold");
     }
@@ -274,16 +257,15 @@ public class PuresteelPaladinTests : IDisposable
         AddArtifact(_alice, "Mox B");
         AddArtifact(_alice, "Mox C");
 
-        ZeroEquipCostEffect.IsZeroEquipActiveFor(_alice).Should().BeTrue();
+        ZeroEquipCostAbility.ActiveFor(_alice).Should().BeTrue();
 
-        // Puresteel leaves the battlefield — lifecycle unregisters itself
-        // even though the threshold is still met.
+        // Puresteel leaves the battlefield; the threshold is still met.
         _alice.Zones.Battlefield.RemoveCard(paladin);
         paladin.SetZone(ZoneType.Graveyard);
         _bus.Publish(new CardMovedEvent(
             card: paladin, fromZone: ZoneType.Battlefield, toZone: ZoneType.Graveyard));
 
-        ZeroEquipCostEffect.IsZeroEquipActiveFor(_alice).Should().BeFalse(
+        ZeroEquipCostAbility.ActiveFor(_alice).Should().BeFalse(
             "with Puresteel no longer on the battlefield its static effect is inert");
     }
 
