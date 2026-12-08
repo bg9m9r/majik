@@ -123,6 +123,9 @@ public static class EarthbendAction
         // the TriggerManager auto-unregisters it after it fires.
         var owner = land.Owner ?? controller;
 
+        // CR 603.7c / 400.7 — "it" is the land as the object it is now: the same
+        // card back on the battlefield and leaving again is another land.
+        var earthbent = About.Watching(land);
         DelayedTriggeredAbility? returnTrigger = null;
         var returnEffect = new Effect("Earthbend — return to battlefield tapped", () =>
         {
@@ -141,8 +144,9 @@ public static class EarthbendAction
         returnTrigger = new DelayedTriggeredAbility(
             land,
             owner,
+            about: earthbent,
             condition: new EventTriggerCondition<CardMovedEvent>((e, _) =>
-                ReferenceEquals(e.DepartedCard, land)
+                earthbent.IsAbout(e)
                 && e.FromZone == ZoneType.Battlefield
                 && (e.ToZone == ZoneType.Graveyard || e.ToZone == ZoneType.Exile)),
             effects: new IEffect[] { returnEffect });

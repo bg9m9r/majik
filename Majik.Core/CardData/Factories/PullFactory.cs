@@ -243,6 +243,8 @@ public static class PullFactory
         if (triggers == null || reanimated.Count == 0) return;
 
         var resolvedAt = Majik.Core.Game.LogicalClockScope.Current.NextTimestamp();
+        // CR 603.7c / 400.7 — "them" are the objects put onto the battlefield here.
+        var returned = About.Objects(reanimated);
         var sacrificeEffect = new Effect(
             $"{CardName}: sacrifice reanimated creatures at next end step",
             () =>
@@ -252,7 +254,7 @@ public static class PullFactory
                     // Zone-check at fire time so a creature that already left
                     // the battlefield (bounce, destroy, etc.) is not yanked
                     // from elsewhere.
-                    if (creature.Zone != ZoneType.Battlefield) continue;
+                    if (!returned.Names(creature) || creature.Zone != ZoneType.Battlefield) continue;
 
                     // CR 701.16 — sacrifice: owner's battlefield → owner's
                     // graveyard. Bypasses indestructible (CR 702.12b).
@@ -263,6 +265,7 @@ public static class PullFactory
         var delayed = new DelayedTriggeredAbility(
             source: caster,
             controller: caster,
+            about: returned,
             condition: new EventTriggerCondition<StepStartedEvent>(
                 (e, _) => e.StepType == StepStateType.End
                           && e.Timestamp > resolvedAt),

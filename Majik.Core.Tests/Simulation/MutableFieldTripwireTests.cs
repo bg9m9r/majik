@@ -113,7 +113,8 @@ public sealed class MutableFieldTripwireTests
             "Counters",                 // COPIED (deep-copied per type)
             "IsTapped",                 // COPIED
             "IsFaceDown",               // COPIED
-            "AttachedTo",               // COPIED (re-linked in RelinkReferences pass)
+            "Host",                     // COPIED (re-linked in RelinkReferences pass; AttachedTo reads it)
+            "_asItEnded",               // COPIED (re-linked in RelinkReferences pass: the links of an object that left)
             "AttachmentList",           // COPIED (rebuilt in RelinkReferences pass)
             "MarkedDamage",             // COPIED
             "DealtDeathtouchDamage",    // COPIED

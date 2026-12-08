@@ -266,16 +266,16 @@ public static class GoryosVengeanceFactory
         if (triggers == null) return;
 
         var resolvedAt = Majik.Core.Game.LogicalClockScope.Current.NextTimestamp();
-        // CR 400.7 — "it" is the object that entered: one that left and came
-        // back since is a new object, and the delayed exile does not follow it.
-        var enteredAs = (pick as Majik.Core.Cards.Card)?.ZoneChangeCount;
+        // CR 603.7c / 400.7 — "it" is the object that entered: one that left and
+        // came back since is a new object, and the delayed exile does not follow it.
+        var entered = About.Objects(pick);
         var exileEffect = Effect.WithContext(
             $"{CardName}: exile {pick.Name} at next end step",
             rc =>
             {
                 var zoneServiceInPlay = ResolvingGame.Zones(rc, zoneService);
                 if (pick.Zone != ZoneType.Battlefield) return;
-                if ((pick as Majik.Core.Cards.Card)?.ZoneChangeCount != enteredAs) return;
+                if (!entered.Names(pick)) return;
                 var battlefield = pick.Controller?.Zones.Battlefield;
                 if (battlefield == null) return;
                 if (!battlefield.GetCards().Contains(pick)) return;
@@ -300,6 +300,7 @@ public static class GoryosVengeanceFactory
         var delayed = new DelayedTriggeredAbility(
             source: caster,
             controller: caster,
+            about: entered,
             condition: new EventTriggerCondition<StepStartedEvent>(
                 (e, _) => e.StepType == StepStateType.End
                           && e.Timestamp > resolvedAt),
