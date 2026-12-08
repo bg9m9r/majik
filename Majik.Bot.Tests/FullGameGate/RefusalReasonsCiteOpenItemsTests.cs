@@ -25,11 +25,13 @@ public class RefusalReasonsCiteOpenItemsTests
         var cited = CardImplementation.CitedItems();
         cited.Should().NotBeEmpty();
 
+        // One listing, not a request for each cited item (the token's hourly limit).
+        GitHubIssueState.Shared.ReadOpenItems();
         var closed = new List<string>();
         var unknown = new List<int>();
         foreach (var (issue, where) in cited)
         {
-            switch (GitHubIssueState.IsOpen(issue))
+            switch (GitHubIssueState.Shared.IsOpen(issue))
             {
                 case false: closed.Add($"#{issue} ({where})"); break;
                 case null: unknown.Add(issue); break;

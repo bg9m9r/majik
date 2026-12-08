@@ -49,9 +49,9 @@ public static class NoChangeAllowListFile
         sb.Append("/// (<see cref=\"NoChangeDetector\"/>), each with a category and reason\n");
         sb.Append("/// (<see cref=\"NoChangeEntry\"/>). The gate fails on a signature not listed here\n");
         sb.Append("/// (a new card that does nothing when the bot uses it). A listed one that no\n");
-        sb.Append("/// longer occurs fails in a local run (remove it), so the list only shrinks on\n");
-        sb.Append("/// purpose; in CI it warns while its item is open and main pushes list it on one\n");
-        sb.Append("/// rolling item (#4199, <see cref=\"GateAllowListPolicy\"/>).\n");
+        sb.Append("/// longer occurs warns while its item is open and fails as stale once it is\n");
+        sb.Append("/// closed, locally and in CI alike; main pushes list it on one rolling item\n");
+        sb.Append("/// (#4199, <see cref=\"GateAllowListPolicy\"/>).\n");
         sb.Append("///\n");
         sb.Append("/// <para>Regenerate it with one command (Release, as CI runs the gate):\n");
         sb.Append("/// <c>MAJIK_UPDATE_NOCHANGE_ALLOWLIST=1 dotnet test Majik.Bot.Tests -c Release --filter \"Category=FullGameGate\"</c>.\n");
@@ -63,14 +63,15 @@ public static class NoChangeAllowListFile
         sb.Append("public static class NoChangeAllowList\n{\n");
         sb.Append("    private static NoChangeEntry Defect(int issue, string reason) => new(NoChangeCategory.Defect, issue, reason);\n");
         sb.Append("    private static NoChangeEntry LegitimateNoOp(string reason) => new(NoChangeCategory.LegitimateNoOp, null, reason);\n");
-        sb.Append("    private static NoChangeEntry Undiagnosed() => new(NoChangeCategory.Undiagnosed, 3661, \"not yet diagnosed\");\n\n");
+        sb.Append("    private static NoChangeEntry Undiagnosed(string reason = \"not yet diagnosed\") => new(NoChangeCategory.Undiagnosed, 3661, reason);\n\n");
         sb.Append("    public static readonly IReadOnlyDictionary<string, NoChangeEntry> Entries = new Dictionary<string, NoChangeEntry>(StringComparer.Ordinal)\n    {\n");
         foreach (var key in seen.Distinct().OrderBy(k => k, StringComparer.Ordinal))
         {
             var e = existing.TryGetValue(key, out var x) ? x : null;
             var value = e switch
             {
-                null or { Category: NoChangeCategory.Undiagnosed } => "Undiagnosed()",
+                null or { Category: NoChangeCategory.Undiagnosed, Reason: "not yet diagnosed" } => "Undiagnosed()",
+                { Category: NoChangeCategory.Undiagnosed } => $"Undiagnosed({Quote(e.Reason)})",
                 { Category: NoChangeCategory.Defect } => $"Defect({e.Issue}, {Quote(e.Reason)})",
                 _ => $"LegitimateNoOp({Quote(e.Reason)})",
             };
