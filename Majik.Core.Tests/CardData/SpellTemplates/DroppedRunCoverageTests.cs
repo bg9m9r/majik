@@ -157,6 +157,64 @@ public class DroppedRunCoverageTests(ITestOutputHelper output)
         game.Services.Stack.Count.Should().Be(0);
     }
 
+    /// <summary>
+    /// #4887 — a template that binds a spell through other templates accounts
+    /// for what they account for. The convoke and strive wrappers matched on
+    /// the keyword line alone and reported nothing left over, so a spell under
+    /// one was bound "in full" whatever its inner template dropped (Nissa's
+    /// Expedition's "up to two", a row of #4839) and stayed castable. Every
+    /// template that holds the registry says what its inner templates leave:
+    /// through <see cref="SpellTemplateCoverage.IBindsThroughOtherTemplates"/>,
+    /// or, for the clause composer, through its parameters.
+    /// </summary>
+    [Fact]
+    public void EveryTemplateThatBindsThroughTheRegistry_SaysWhatItsInnerTemplatesLeave()
+    {
+        var holders = OracleSpellBinder.Registry.OrderedTemplates
+            .Where(t => t.GetType().GetFields(System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public)
+                .Any(f => f.FieldType == typeof(SpellTemplateRegistry)))
+            .ToList();
+
+        holders.Select(t => t.Name).Should().Contain(["Convoke", "Strive", "ModalChooseOne", "ClauseComposition"],
+            "the check must see the templates it is about");
+        holders.Where(t => t is not SpellTemplateCoverage.IBindsThroughOtherTemplates and not ClauseCompositionTemplate)
+            .Select(t => t.Name).Should().BeEmpty(
+                "a template that binds through other templates implements IBindsThroughOtherTemplates, "
+                + "or it hides the words they drop");
+    }
+
+    /// <summary>
+    /// #4887 — in a real game a convoke or strive spell whose text no template
+    /// reads in full is not cast: with a dropped run (Nissa's Expedition,
+    /// Unmake the Graves: "up to two"), with a second sentence dropped
+    /// (Unexpected Assistance: "then discard a card"), and with no template at
+    /// all, where the wrapper bound a spell that did nothing (Twinflame,
+    /// Aerial Formation). Gather Courage, read in full, is cast.
+    /// </summary>
+    [Theory]
+    [InlineData("Nissa's Expedition", "GGGGG", false)]
+    [InlineData("Unmake the Graves", "BBBBB", false)]
+    [InlineData("Unexpected Assistance", "UUUUU", false)]
+    [InlineData("Twinflame", "RR", false)]
+    [InlineData("Aerial Formation", "U", false)]
+    [InlineData("Gather Courage", "G", true)]
+    public async Task ASpellUnderAKeywordLine_IsCastOnlyWhenItsTextIsReadInFull(string name, string mana, bool cast)
+    {
+        using var game = new TestGame();
+        var bears = game.Place(game.Alice, "Grizzly Bears");
+        game.Place(game.Alice, "Runeclaw Bear", ZoneType.Graveyard);
+        var spell = game.Place(game.Alice, name, ZoneType.Hand);
+        game.SetTurn(game.Alice);
+        game.AddMana(game.Alice, mana);
+
+        (await game.CastAsync(game.Alice, spell, bears)).Should().Be(cast, name);
+        if (!cast)
+        {
+            spell.Zone.Should().Be(ZoneType.Hand);
+            game.Services.Stack.Count.Should().Be(0);
+        }
+    }
+
     private static readonly Regex GrantsKeywords = new(
         @"^target\s+creature(?:\s+you\s+control)?\s+(?:gets\s+[+-](?:\d+|x)/[+-](?:\d+|x)\s+and\s+)?gains?\s+(?<kw>[\w\s,]+?)\s+until\s+end\s+of\s+turn\.$",
         RegexOptions.IgnoreCase);

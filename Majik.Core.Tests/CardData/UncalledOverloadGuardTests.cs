@@ -2,8 +2,11 @@ using System.Reflection;
 using System.Runtime.CompilerServices;
 using FluentAssertions;
 using Majik.Core.CardData;
+using Majik.Core.Cards;
 using Majik.Core.Effects;
 using Majik.Core.Players;
+using Majik.Core.Zones;
+using Majik.TestSupport;
 using Xunit;
 
 namespace Majik.Core.Tests.CardData;
@@ -27,6 +30,12 @@ namespace Majik.Core.Tests.CardData;
 /// text that is only a closure over such a parameter ("on an opponent's turn",
 /// "once each turn"), so no new factory may have one.</item>
 /// </list>
+/// <para>Owner decision, 2026-12-07 (#4885, #4887): every card in
+/// <c>uncalled-overload-losses.tsv</c> is refused until it is built with all
+/// its text. <see cref="UncalledOverloadLosses"/> embeds the file, so the
+/// refusal is the list; the tests below hold that every card the scan reports
+/// is refused, or is in <see cref="NotALoss"/> with where the game applies the
+/// text.</para>
 /// <para>Regenerate after fixing cards with
 /// <c>MAJIK_UPDATE_UNCALLED_OVERLOADS=1</c>; the test then refuses to add
 /// lines.</para>
@@ -69,6 +78,92 @@ public sealed class UncalledOverloadGuardTests
 
         Check(found, LossesFile, line => line.Split('\t')[0], (now, before) =>
             now.Split('\t')[1].Split(" | ").Except(before.Split('\t')[1].Split(" | ")).Any());
+    }
+
+    /// <summary>
+    /// #4887 — every card the scan reports is refused or proved: it is in
+    /// <see cref="NotALoss"/> (the game applies the text another way), or
+    /// <see cref="CardImplementation"/> refuses it, by name and as the card a
+    /// game builds (a two-faced card is built under its front face's name).
+    /// A card refused for this reason says what is missing and names its item.
+    /// </summary>
+    [Fact]
+    public void EveryCardTheScanReports_IsRefused_OrIsNotALoss()
+    {
+        var offered = new List<string>();
+        using var game = new TestGame();
+        foreach (var loss in UncalledOverloadScan.Run().Where(l => !NotALoss.ContainsKey(l.Card)))
+        {
+            if (CardImplementation.IsPlayable(loss.Card, out _)) offered.Add($"{loss.Card} (by name)");
+            if (CardImplementation.IsPlayable(game.Game.CreateCard(game.Alice, loss.Card), out _)) offered.Add($"{loss.Card} (as built)");
+        }
+
+        offered.Should().BeEmpty(
+            "a card a game builds with less than its factory gives is refused until it is built in full (owner decision, #4885)");
+    }
+
+    /// <summary>
+    /// #4887 — the refusal reads the guard's file itself: the rows embedded in
+    /// the engine are the rows on disk, each refuses its card, and what a
+    /// player is shown says what is missing without naming the card or an item.
+    /// </summary>
+    [Fact]
+    public void EveryRowOfTheLossesFile_RefusesItsCard_AndSaysWhatIsMissing()
+    {
+        var rows = File.ReadAllLines(Path.Combine(Here(), LossesFile))
+            .Where(l => l.Length > 0 && l[0] != '#').Select(l => l.Split('	')).ToList();
+
+        UncalledOverloadLosses.Cards.Keys.Should().BeEquivalentTo(rows.Select(r => r[0]),
+            "the engine embeds the file as it stands: rebuild Majik.Core after regenerating it");
+        rows.Should().NotBeEmpty("when the last card is built in full, delete the list and its refusal");
+        NotALoss.Keys.Where(UncalledOverloadLosses.Cards.ContainsKey).Should().BeEmpty("a card that is not a loss is not refused for one");
+        foreach (var row in rows)
+        {
+            var name = row[0];
+            CardImplementation.IsPlayable(name, out var reason).Should().BeFalse(name);
+            reason.Should().StartWith(name, "a reason names its card");
+            UncalledOverloadLosses.TryGet(name, out var loss).Should().BeTrue(name);
+            loss.Missing.Should().BeEquivalentTo(row[1].Split(" | "), name);
+            CardImplementation.CitedItems().Should().ContainKey(loss.Issue, $"{name}'s item is checked for being open");
+            UncalledOverloadLosses.Reason(name).Should().Contain($"#{loss.Issue}").And.StartWith($"{name} is not implemented in full");
+            var summary = UncalledOverloadLosses.Summary(name);
+            summary.Should().StartWith("Part of this card is not supported yet: ").And.EndWith(".")
+                .And.NotContain(name).And.NotContain("#").And.NotContain("Effect").And.NotContain("Event");
+        }
+    }
+
+    /// <summary>What a player is shown, for each kind the scan reports.</summary>
+    [Theory]
+    [InlineData("Kird Ape", "a continuous effect it prints is not applied; text that applies while it is on the battlefield is not applied")]
+    [InlineData("Ledger Shredder", "text that counts or resets each turn does not work")]
+    [InlineData("Mox Diamond", "a replacement effect it prints is not applied")]
+    [InlineData("Null Rod", "a restriction it prints is not enforced; text that applies while it is on the battlefield is not applied")]
+    [InlineData("Thing in the Ice", "an ability it prints is missing; it does not have defender")]
+    public void TheSummary_SaysWhatIsMissing_InPlainWords(string name, string missing)
+    {
+        if (!UncalledOverloadLosses.TryGet(name, out _)) return; // built in full since: its row is gone
+        UncalledOverloadLosses.Summary(name).Should().Be($"Part of this card is not supported yet: {missing}.");
+    }
+
+    /// <summary>
+    /// #4887 — in a real game a listed card is not cast (CR 601.2, #4156),
+    /// while a card with the same cost that is built in full is.
+    /// </summary>
+    [Fact]
+    public async Task AListedCard_IsNotCast_InAGame()
+    {
+        var listed = UncalledOverloadLosses.Cards.Keys.Order(StringComparer.Ordinal)
+            .First(n => EmbeddedCardRepository.Shared.GetByName(n) is { ManaCost: "{R}" or "{G}" or "{W}" or "{U}" or "{B}", TypeLine: var type }
+                        && type.Contains("Creature", StringComparison.Ordinal));
+        var mana = EmbeddedCardRepository.Shared.GetByName(listed)!.ManaCost!.Trim('{', '}');
+        using var game = new TestGame();
+        var card = game.Place(game.Alice, listed, ZoneType.Hand);
+        game.SetTurn(game.Alice);
+        game.AddMana(game.Alice, mana);
+
+        (await game.CastAsync(game.Alice, card)).Should().BeFalse($"{listed} is built with less than its factory gives");
+        card.Zone.Should().Be(ZoneType.Hand);
+        game.Services.Stack.Count.Should().Be(0);
     }
 
     [Fact]

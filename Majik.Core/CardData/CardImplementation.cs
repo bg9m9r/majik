@@ -24,6 +24,8 @@ namespace Majik.Core.CardData;
 /// in hand or graveyard that is never offered (unearth, embalm; same decision, #4863);</item>
 /// <item>a printed flashback cost the engine cannot pay (CR 702.34a; same decision);</item>
 /// <item>a printed alternative cost the engine does not read whole (CR 118.9, #4877; same decision);</item>
+/// <item><see cref="UncalledOverloadLosses"/>: a card a game builds with less than its factory
+/// gives (owner decision, 2026-12-07, #4885 and #4887);</item>
 /// <item>an Aura (#4191: not attached when cast);</item>
 /// <item><see cref="NewCards"/>: a card new to the pool with no card definition (#4633);</item>
 /// <item>a vanilla shell with no factory: rules text and no engine object at all.</item>
@@ -143,6 +145,13 @@ public static class CardImplementation
                 : $"{name} is not implemented in full: a way to cast it is never offered ({way.Text}, #{way.Issue}).";
             return false;
         }
+        // #4887 — a card a game builds with less than its factory gives
+        // (owner decision, 2026-12-07, #4885): the rows of the guard's file.
+        if (UncalledOverloadLosses.Reason(name) is { } lost)
+        {
+            reason = lost;
+            return false;
+        }
         if (NewCards.AwaitsDefinition(name))
         {
             reason = $"{name} is not implemented yet: it is a new card with no card definition.";
@@ -200,6 +209,7 @@ public static class CardImplementation
         Add(UnchargedAdditionalCosts.DecisionIssue, "UnchargedAdditionalCosts");
         Add(FlashbackCostNotPayable, "flashback cost not payable");
         Add(AlternativeCostNotRead, "alternative cost not read");
+        foreach (var (name, loss) in UncalledOverloadLosses.Cards) Add(loss.Issue, $"UncalledOverloadLosses: {name}");
         return cited;
     }
 }

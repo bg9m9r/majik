@@ -38,7 +38,7 @@ namespace Majik.Core.CardData.SpellTemplates;
 /// until end of turn" currently has no template so that mode is a no-op
 /// shell at v1.
 /// </summary>
-public sealed class ModalChooseOneTemplate : ISpellTemplate
+public sealed class ModalChooseOneTemplate : ISpellTemplate, SpellTemplateCoverage.IBindsThroughOtherTemplates
 {
     // Header captures the "pick word" so Rehydrate can decide single-mode
     // vs multi-mode evaluation. Compile-templates stashes the parsed pick
@@ -80,6 +80,7 @@ public sealed class ModalChooseOneTemplate : ISpellTemplate
     /// over.</summary>
     public string Unaccounted(SpellBindContext ctx)
     {
+        ArgumentNullException.ThrowIfNull(ctx);
         if (!CanBind(ctx) || SpellTemplateBindHelper.CachedTryExtractParams(this, ctx.Text) is not { } @params) return "";
         Build(@params, ctx, out var unbound);
         return string.Join(" … ", unbound.Select(m => "• " + m));

@@ -45,7 +45,7 @@ namespace Majik.Core.CardData.SpellTemplates.Templates.Bespoke;
 /// - <b>Min target = 1:</b> Strive technically allows 1 target (the base
 ///   case — no extra cost). We keep min=1 to require at least one target.
 /// </summary>
-public sealed class StriveTemplate : ISpellTemplate
+public sealed class StriveTemplate : ISpellTemplate, SpellTemplateCoverage.IBindsThroughOtherTemplates
 {
     // Match "Strive — This spell costs {…} more to cast for each target
     // beyond the first." anchored at the start of the raw oracle text.
@@ -92,8 +92,10 @@ public sealed class StriveTemplate : ISpellTemplate
         var match = StrivePrefix.Match(ctx.RawText);
         var costPart = match.Groups["cost"].Value;
 
-        var inner = BindInner(ctx);
-        return Wrap(inner, costPart);
+        // #4887 — with no template for the text under the strive line the
+        // spell has no definition: one that takes targets and does nothing
+        // is not cast (CR 608.2).
+        return BindInner(ctx) is { } inner ? Wrap(inner, costPart) : null;
     }
 
     public IReadOnlyDictionary<string, string>? TryExtractParams(string oracleText)
@@ -139,15 +141,23 @@ public sealed class StriveTemplate : ISpellTemplate
     /// <see cref="SpellBindContext.Text"/> already has the Strive prefix
     /// removed by <see cref="OracleTextNormalizer"/>, so any inner
     /// template that doesn't anchor on "any number of" can still match
-    /// the underlying effect. Returns <c>null</c> when nothing binds —
-    /// caller falls back to an empty-effect shell with a single-target
-    /// request.
+    /// the underlying effect. Returns <c>null</c> when nothing binds.
     /// </summary>
     private SpellDefinition? BindInner(SpellBindContext ctx)
     {
-        return _registry!.FirstBinding(ctx, t => t is StriveTemplate) is { } hit
+        return SpellTemplateCoverage.InnerBinding(_registry!, ctx) is { } hit
             ? hit.Definition.WithIntentStamp(hit.Template.Intent)
             : null;
+    }
+
+    /// <summary>#4887 — what the template bound under the strive line leaves
+    /// unaccounted for.</summary>
+    public string Unaccounted(SpellBindContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        return _registry is null || !StrivePrefix.IsMatch(ctx.RawText)
+            ? ""
+            : SpellTemplateCoverage.UnaccountedThrough(_registry, ctx);
     }
 
     /// <summary>
@@ -156,22 +166,8 @@ public sealed class StriveTemplate : ISpellTemplate
     /// and wrap the inner <see cref="SpellDefinition.EffectFactory"/> to
     /// loop over each chosen target.
     /// </summary>
-    private static SpellDefinition Wrap(SpellDefinition? inner, string costPart)
+    private static SpellDefinition Wrap(SpellDefinition inner, string costPart)
     {
-        // No inner binding — produce a single-target empty-effect shell so
-        // the card at least registers a Strive target request. Lossy v1.
-        if (inner is null)
-        {
-            return new SpellDefinition(
-                Modes: Array.Empty<string>(),
-                HasVariableX: false,
-                TargetRequests: new[]
-                {
-                    TargetRequest.For(TargetSpec.Target($"any number of targets (strive {costPart})", 1, MaxTargets)),
-                },
-                EffectFactory: _ => Array.Empty<IEffect>());
-        }
-
         var innerTargets = inner.TargetRequests;
         IReadOnlyList<TargetRequest> wrappedTargets;
         if (innerTargets.Count == 0)
