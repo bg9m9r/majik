@@ -28,7 +28,10 @@ public static class DeckCheck
             .Distinct(StringComparer.Ordinal);
         foreach (var name in names)
         {
-            if (cards.IsImplemented(name)) implemented.Add(name);
+            // The pool's flag is not the verdict (#4937): a card with no
+            // definition that is proved from its text alone is refused by no
+            // rule, so it is judged below as a game builds it, like the rest.
+            if (cards.IsImplemented(name) || CardImplementation.RefusalOf(name) is null) implemented.Add(name);
             else problems.Add(new DeckProblem(DeckProblemKind.NotImplemented, name, $"not implemented: {name}"));
         }
 

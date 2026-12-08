@@ -145,6 +145,7 @@ public sealed class CardRecordGuardTests(ITestOutputHelper output)
         var defined = CardRecords.CardsWithADefinition().Select(r => r.Name).ToHashSet(StringComparer.Ordinal);
         var released = new List<string>();
         var undefinedOnlyThisRule = new List<CardEntity>();
+        var playableNames = new List<string>();
         int cards = 0, playable = 0;
         foreach (var chunk in repo.Search(null, implementedOnly: false, limit: int.MaxValue).Chunk(2000))
         {
@@ -162,6 +163,7 @@ public sealed class CardRecordGuardTests(ITestOutputHelper output)
                     continue;
                 }
                 playable++;
+                playableNames.Add(row.Name);
                 if (CardRecords.Judge(row, CardRecords.All.GetValueOrDefault(row.Name)) is { } why) released.Add(why.Reason);
             }
         }
@@ -171,6 +173,12 @@ public sealed class CardRecordGuardTests(ITestOutputHelper output)
         foreach (var r in released.Take(40)) output.WriteLine(r);
         released.Should().BeEmpty("a card a player can cast or play has every printed line proved in a real game (#4884, #4937)");
         playable.Should().BePositive();
+
+        // One verdict: the deck check refuses none of the cards a game plays,
+        // with a definition or without one (the pool's implemented flag is not a rule).
+        DeckCheck.Problems(playableNames.Select(n => new Majik.Core.Rules.DeckListEntry(n, 1)).ToList(), [], Majik.Core.Rules.GameFormat.Vintage, repo)
+            .Where(p => p.Kind is Majik.Core.Rules.DeckProblemKind.NotImplemented or Majik.Core.Rules.DeckProblemKind.NotPlayable)
+            .Select(p => p.Message).Should().BeEmpty("the deck check asks the game's own verdict");
     }
 
     private static bool Builds(CardEntity row)
