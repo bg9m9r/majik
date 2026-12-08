@@ -201,7 +201,7 @@ public class SideboardCompanionTests
         // (Companion registration in the live engine is a GameFacade concern;
         // here we place the card in the sideboard directly, as the cast flow sees it.)
         var alice = _alice;
-        var lurrus = LurrusOfTheDreamDenFactory.Create(alice, _bus);
+        var lurrus = LurrusOfTheDreamDenFactory.Create(alice);
         _game.Place(alice, lurrus, ZoneType.Sideboard);
 
         lurrus.Zone.Should().Be(ZoneType.Sideboard);

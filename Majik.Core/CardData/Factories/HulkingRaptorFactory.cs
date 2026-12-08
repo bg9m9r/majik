@@ -125,7 +125,7 @@ public static class HulkingRaptorFactory
             {
                 // "You" is the resolving ability's controller (CR 603.3a, #4225).
                 var controller = ctx.You(card);
-                Fx.AddMana(controller, ManaProduced);
+                Fx.AddMana(controller, ManaProduced, ctx.ManaSource(card));
                 return ValueTask.CompletedTask;
             });
 

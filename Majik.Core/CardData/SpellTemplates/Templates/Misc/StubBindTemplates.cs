@@ -539,10 +539,10 @@ public sealed class AddFixedManaTemplate : ISpellTemplate
             Modes: Array.Empty<string>(),
             HasVariableX: false,
             TargetRequests: Array.Empty<TargetRequest>(),
-            EffectFactory: _ => new IEffect[] { new Effect($"add {compact}", () =>
+            EffectFactory: _ => new IEffect[] { Effect.WithContext($"add {compact}", rc =>
             {
                 var cost = Majik.Core.ValueObjects.ManaCost.Parse(compact);
-                caster.AddManaToPool(cost);
+                caster.AddManaToPool(cost, rc.ManaSource(), Majik.Core.Mana.ManaDuration.Step);
             }) });
     }
 }

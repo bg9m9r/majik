@@ -222,6 +222,7 @@ public static class TeferiHeroOfDominariaFactory
                         var delayed = new DelayedTriggeredAbility(
                             source: teferi,
                             controller: controller,
+                            about: About.NoObject,
                             condition: new EventTriggerCondition<StepStartedEvent>(
                                 (e, _) => e.StepType == StepStateType.End),
                             effects: new[] { untapEffect },

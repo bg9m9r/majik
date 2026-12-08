@@ -20,20 +20,17 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// ## Implemented
 /// - <b>Cast artifact / colorless spells from the top of your library</b>
-///   (CR 601.3e): a battlefield-gated continuous permission registered into
-///   <see cref="LibraryTopPlayPermissions"/> by two
-///   <see cref="LibraryTopPlayStaticEffect"/> lifecycles while Mystic Forge is
-///   on the battlefield (revoked on leave, CR 603.6e) — one
+///   (CR 401.5 / 601.3): two permissions
+///   registered with <see cref="ZonePlayPermissions.WhileOnBattlefield"/>, held
+///   while Mystic Forge is on the battlefield — one
 ///   <see cref="TopPlayFilter.Artifacts"/> grant (also reveals the top, the
 ///   "look at the top card any time" clause, CR 715.4) and one
 ///   <see cref="TopPlayFilter.Colorless"/> grant. When the controller's top
 ///   library card is an artifact OR a colorless card they may cast it from the
 ///   library: the card goes onto the stack via
-///   <see cref="Majik.Core.Game.SpellCastFlow"/> (which already moves a card
-///   from whatever zone it occupies onto the stack and stamps the
-///   "cast from library" sentinel, CR 113.5), paid with its printed cost. The
-///   <see cref="Majik.Core.Players.Agents.HeuristicBotAgent"/> enumerates the
-///   castable top card as a printed-cost bid via
+///   <see cref="Majik.Core.Game.SpellCastFlow"/>, paid with its printed cost.
+///   The priority offer lists it (<see cref="PlayPermissions.Casts"/>) and the
+///   <see cref="Majik.Core.Players.Agents.HeuristicBotAgent"/> bids it via
 ///   <see cref="LibraryTopPlayPermissions.CastableSpellFromTop"/>.
 /// - <b>{T}, Pay 1 life: Exile the top card of your library</b> (CR 602.1):
 ///   an <see cref="ActivatedAbility"/> with <see cref="AdditionalCost.Tap"/> +
@@ -41,27 +38,16 @@ namespace Majik.Core.CardData.Factories;
 ///   to exile through <see cref="ZoneService"/> when one is supplied (raw zone
 ///   move otherwise).
 ///
-/// ## Production wiring
-/// The live cast-from-top grant requires the per-game
-/// <see cref="ContinuousEffectsService"/>'s event bus (so the grant follows
-/// Mystic Forge in/out of the battlefield). The effects-aware overload
-/// <see cref="Create(Player, ContinuousEffectsService)"/> — the overload the
-/// production source-generated dispatch invokes — reads
-/// <see cref="ContinuousEffectsService.EventBus"/> and attaches the lifecycle,
-/// so the permission is genuinely live in a real match (it does NOT share the
-/// "needs a separately-threaded bus the dispatch doesn't supply" residual that
-/// Courser's bus-only overload has). The single-arg <see cref="Create(Player)"/>
-/// shape path attaches description-only markers + the activated ability for
-/// dispatch / shape tests.
+/// ## Wiring
+/// The permissions follow the card itself, so every way of building it has
+/// them.
 ///
 /// ## Deferred (v1 gaps, isolated)
 /// - <b>"Look at the top card any time"</b> as an interactive peek surface is
 ///   modelled as the reveal-top rider on the registry grant (the top is public
 ///   to the controller); there is no separate hidden-peek UI affordance.
-/// - <b>Sorcery-speed for sorceries cast from the top</b>: a sorcery-typed
-///   artifact/colorless card cast from the top still obeys the normal
-///   sorcery-speed timing gate (the bot only proposes it during a sorcery
-///   window) — Mystic Forge does not grant flash.
+/// - <b>Sorcery timing</b>: a card cast from the top obeys the normal timing
+///   rules — Mystic Forge does not grant flash.
 /// </summary>
 [CardName("Mystic Forge")]
 public static class MysticForgeFactory
@@ -81,21 +67,11 @@ public static class MysticForgeFactory
     /// <summary>Life paid to activate the exile ability (CR 118.8).</summary>
     public const int ExileLifeCost = 1;
 
-    /// <summary>
-    /// Shape-only build (no live cast-from-top grant). The description markers
-    /// and the {T}, Pay 1 life exile ability are attached for shape / dispatch
-    /// tests. Use <see cref="Create(Player, ContinuousEffectsService)"/> (the
-    /// production routing overload) for the live cast-from-top permission.
-    /// </summary>
+    /// <summary>Build Mystic Forge.</summary>
     public static Artifact Create(Player owner) => Create(owner, continuousEffects: null);
 
-    /// <summary>
-    /// Effects-aware build — the overload the production
-    /// <c>NamedCardFactory.CreateGeneratedWithEffects</c> dispatch invokes.
-    /// When <paramref name="continuousEffects"/> carries an event bus, the
-    /// cast-artifact/colorless-from-top grant is registered (and revoked) as
-    /// Mystic Forge enters / leaves the battlefield.
-    /// </summary>
+    /// <summary>The overload the production dispatch invokes; the permissions
+    /// need no service from <paramref name="continuousEffects"/>.</summary>
     public static Artifact Create(Player owner, ContinuousEffectsService? continuousEffects)
     {
         ArgumentNullException.ThrowIfNull(owner);
@@ -139,32 +115,13 @@ public static class MysticForgeFactory
 
         forge.AddAbility(exileAbility);
 
-        // ----------------------------------------------------------------
-        // CR 601.3e — live "cast artifact / colorless spells from the top"
-        // grant, battlefield-gated, registered now if Mystic Forge is already
-        // on the battlefield and re-synced on every move of the source. Needs
-        // the event bus from the per-game ContinuousEffectsService.
-        // ----------------------------------------------------------------
-        var bus = continuousEffects?.EventBus;
-        if (bus != null)
-        {
-            // Artifacts grant — also carries the reveal-top rider ("look at the
-            // top card any time", CR 715.4).
-            new LibraryTopPlayStaticEffect(
-                source: forge,
-                controller: owner,
-                filter: TopPlayFilter.Artifacts,
-                eventBus: bus,
-                revealsTop: true).Attach();
-
-            // Colorless grant — covers colorless nonartifact spells (Eldrazi).
-            new LibraryTopPlayStaticEffect(
-                source: forge,
-                controller: owner,
-                filter: TopPlayFilter.Colorless,
-                eventBus: bus,
-                revealsTop: false).Attach();
-        }
+        // CR 601.3e / 305.1 / 401.5 — "you may cast artifact spells and colorless spells from
+        // the top of your library", which the controller may look at, while
+        // Mystic Forge is on the battlefield.
+        ZonePlayPermissions.WhileOnBattlefield(
+            forge, LibraryTopPlayPermissions.Permission(TopPlayFilter.Artifacts));
+        ZonePlayPermissions.WhileOnBattlefield(
+            forge, LibraryTopPlayPermissions.Permission(TopPlayFilter.Colorless, revealsTop: false));
 
         return forge;
     }

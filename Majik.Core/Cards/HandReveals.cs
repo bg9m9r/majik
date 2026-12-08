@@ -13,7 +13,7 @@ namespace Majik.Core.Cards;
 /// being carried out, so the caller disposes the grant when the effect
 /// finishes, unless the card says it stays revealed (<see cref="KeepRevealed"/>).
 /// It always ends when the card leaves the hand: the card becomes a new
-/// object (CR 400.7), recorded here as a changed <see cref="Card.ZoneChangeCount"/>.
+/// object (CR 400.7), which a <see cref="TrackedObject"/> of the card in hand no longer names.
 /// </para>
 /// <para>
 /// The state sent to each client reads <see cref="IsVisibleTo"/> and
@@ -26,7 +26,8 @@ public static class HandReveals
     private sealed class Grant
     {
         public required IReadOnlyCollection<Player>? Viewers { get; init; } // null: every player
-        public required int ZoneChangeCount { get; init; }
+        // The card in hand that was revealed; null for a card that is no Card.
+        public required TrackedObject? Revealed { get; init; }
         public bool Ended { get; set; }
     }
 
@@ -89,11 +90,11 @@ public static class HandReveals
         foreach (var card in cards)
         {
             if (card.Zone != ZoneType.Hand) continue;
-            var grant = new Grant { Viewers = viewers, ZoneChangeCount = ZoneChanges(card) };
+            var grant = new Grant { Viewers = viewers, Revealed = TrackedObject.Of(card) };
             var list = Lists.GetOrCreateValue(card);
             lock (list)
             {
-                list.RemoveAll(g => g.Ended || g.ZoneChangeCount != grant.ZoneChangeCount);
+                list.RemoveAll(g => g.Ended || g.Revealed is { Current: null });
                 list.Add(grant);
             }
             added.Add((card, grant));
@@ -104,9 +105,6 @@ public static class HandReveals
     private static List<Grant> LiveGrants(ICard card)
     {
         if (card.Zone != ZoneType.Hand || !Lists.TryGetValue(card, out var list)) return new List<Grant>();
-        var count = ZoneChanges(card);
-        lock (list) return list.Where(g => !g.Ended && g.ZoneChangeCount == count).ToList();
+        lock (list) return list.Where(g => !g.Ended && g.Revealed is not { Current: null }).ToList();
     }
-
-    private static int ZoneChanges(ICard card) => card is Card c ? c.ZoneChangeCount : 0;
 }

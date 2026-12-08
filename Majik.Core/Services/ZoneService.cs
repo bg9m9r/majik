@@ -73,6 +73,20 @@ public class ZoneService
     }
 
     /// <summary>
+    /// CR 732.1 — put back a card that a reversed action had moved (a cast
+    /// that was backed out of or could not be completed). The action is undone,
+    /// so the way back is not an event: no replacement effect applies to it
+    /// (CR 614.1), whatever replaces a move between those zones (a commander's
+    /// owner is not asked, CR 903.9b; "exile it instead" does not exile it).
+    /// It is committed and announced like any other move.
+    /// </summary>
+    internal void PutBackReversed(ICard card, ZoneType fromZone, ZoneType toZone, Player? controller = null)
+    {
+        card = Revealed(card);
+        CommitMove(card, fromZone, BuildIntent(card, fromZone, toZone, controller));
+    }
+
+    /// <summary>
     /// CR 406.3 — exile <paramref name="card"/> face down: only
     /// <paramref name="mayLook"/> may look at it (empty for "you can't look at
     /// it"). Same replacement / event path as <see cref="MoveCard"/>; the flag
@@ -406,7 +420,7 @@ public class ZoneService
         }
         else if (zone is ZoneType.Hand or ZoneType.Library
                  or ZoneType.Graveyard or ZoneType.Exile
-                 or ZoneType.Sideboard)
+                 or ZoneType.Sideboard or ZoneType.Command)
         {
             card.SetController(card.Owner);
         }

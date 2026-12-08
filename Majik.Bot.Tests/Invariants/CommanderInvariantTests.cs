@@ -89,4 +89,44 @@ public class CommanderInvariantTests
 
         new CommanderInvariant().Check(Context(facade)).Should().BeEmpty();
     }
+
+    // ── #4768: no commander is left in a graveyard or exile unasked (CR 704.6d) ──
+
+    private static InvariantContext AtPriority(GameFacade facade)
+    {
+        var context = Context(facade);
+        context.Point = CheckPoint.Priority;
+        return context;
+    }
+
+    [Theory]
+    [InlineData(ZoneType.Graveyard)]
+    [InlineData(ZoneType.Exile)]
+    public void ACommanderInAGraveyardOrExile_ThatItsOwnerWasNotAskedAbout_IsFound(ZoneType zone)
+    {
+        var (facade, _) = Table(3);
+        using var __ = facade;
+        var owner = facade.Seats[1];
+        var commander = owner.Zones.Command.GetCards().Single();
+        owner.Zones.Command.RemoveCard(commander);
+        owner.Zones.GetZone(zone).AddCard(commander);
+
+        new CommanderLeftBehindInvariant().Check(AtPriority(facade)).Select(f => f.Kind)
+            .Should().Equal("commander-owner-not-asked");
+
+        // Its owner answered: it stays, and nothing is wrong.
+        owner.Game!.Commanders.NoteOwnerLeftItThere(commander);
+        new CommanderLeftBehindInvariant().Check(AtPriority(facade)).Should().BeEmpty();
+    }
+
+    [Fact]
+    public void ACommanderInItsCommandZone_OrAGameWithoutCommanders_HasNothingToFind()
+    {
+        var (facade, _) = Table(4);
+        using var __ = facade;
+        new CommanderLeftBehindInvariant().Check(AtPriority(facade)).Should().BeEmpty();
+
+        using var modern = GameFacade.Create("A", "B", Array.Empty<ICard>(), Array.Empty<ICard>());
+        new CommanderLeftBehindInvariant().Check(AtPriority(modern)).Should().BeEmpty();
+    }
 }

@@ -62,7 +62,7 @@ public class PyreticRitualTests
         _alice.ManaPool.Blue.Should().Be(0);
         _alice.ManaPool.Black.Should().Be(0);
         _alice.ManaPool.Green.Should().Be(0);
-        _alice.ManaPool.Generic.Should().Be(0);
+        _alice.ManaPool.Colorless.Should().Be(0);
         _alice.ManaPool.Total.Should().Be(3);
     }
 

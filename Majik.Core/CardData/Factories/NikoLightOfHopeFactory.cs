@@ -316,6 +316,7 @@ public static class NikoLightOfHopeFactory
         var delayed = new DelayedTriggeredAbility(
             source: target,
             controller: controller,
+            about: About.Objects(target),
             condition: new EventTriggerCondition<Events.StepStartedEvent>(
                 (e, _) => e.StepType == StepStateType.End
                           && e.Timestamp > resolvedAt),

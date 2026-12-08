@@ -198,7 +198,7 @@ public sealed class TestGame : IDisposable
     }
 
     /// <summary>Mana in <paramref name="player"/>'s pool, written as a mana cost ("RR", "2G").</summary>
-    public void AddMana(Player player, string mana) => player.AddManaToPool(ManaCost.Parse(mana));
+    public void AddMana(Player player, string mana) => StartingMana.AddManaToPool(player, ManaCost.Parse(mana));
 
     /// <summary>It is <paramref name="activePlayer"/>'s turn
     /// <paramref name="turn"/>, in <paramref name="step"/>. Announces nothing.</summary>
