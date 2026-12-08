@@ -1,0 +1,5 @@
+card	line	proved by	text
+Nef-Crop Entangler	hash	d68fcef64e6e850a	
+Nef-Crop Entangler	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{R} Creature — Human Warrior 2/1
+Nef-Crop Entangler	1	LinesBesideArmyTokenAndExertInAGameTests.ACreatureWithTrample_AssignsTheRestToThePlayer	Trample
+Nef-Crop Entangler	2	LinesBesideArmyTokenAndExertInAGameTests.ExertedAsItAttacks_ItGetsThePrintedBonusUntilEndOfTurn	You may exert this creature as it attacks. When you do, it gets +1/+2 until end of turn.

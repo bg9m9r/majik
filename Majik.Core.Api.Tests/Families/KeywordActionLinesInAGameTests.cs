@@ -39,7 +39,9 @@ public sealed class KeywordActionLinesInAGameTests
     private static readonly Lazy<IReadOnlyList<FamilyLine>> Found = new(() => CardRecords.CardsWithADefinition()
         .Where(row => CardImplementation.IsImplementedInFull(row.Name, out _))
         .SelectMany(row => Records.Lines(row).Where(l => l.Line > 0)
-            .Select(l => KeywordActionFamilies.Read(l.Text) is { } action ? new FamilyLine(row.Name, l.Line, action) : null)
+            // Amass, adapt, populate and exert are played by ArmyTokenAndExertLinesInAGameTests (#4927).
+            .Select(l => KeywordActionFamilies.Read(l.Text) is { } action && !ArmyTokenAndExertLinesInAGameTests.Covers(action.Family)
+                ? new FamilyLine(row.Name, l.Line, action) : null)
             .OfType<FamilyLine>())
         .OrderBy(f => f.Card, StringComparer.Ordinal).ThenBy(f => f.Line)
         .ToList());
@@ -66,6 +68,7 @@ public sealed class KeywordActionLinesInAGameTests
 
     [Theory]
     [MemberData(nameof(Cards))]
+    [ExpectsRefusedAnswer(typeof(Majik.Core.Decisions.ChooseTargets))]
     public async Task EveryFamilyLine_RunsItsActionWithThePrintedParameters(string name)
     {
         var row = EmbeddedCardRepository.Shared.GetByName(name)!;

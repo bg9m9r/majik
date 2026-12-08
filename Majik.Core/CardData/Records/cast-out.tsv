@@ -1,6 +1,6 @@
 card	line	proved by	text
 Cast Out	hash	bdd052104c37f638	
 Cast Out	0	-	{3}{W} Enchantment
-Cast Out	1	-	Flash
+Cast Out	1	family:flash(this)	Flash
 Cast Out	2	-	When this enchantment enters, exile target nonland permanent an opponent controls until this enchantment leaves the battlefield.
 Cast Out	3	family:cycling({W})	Cycling {W}

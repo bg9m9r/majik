@@ -12,6 +12,7 @@ using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using ManaColor = Majik.Core.ValueObjects.ManaColor;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -45,7 +46,7 @@ public class PelakkaPredationFactoryTests
             ModeIndex: null,
             X: null,
             Targets: new IReadOnlyList<object>[] { new object[] { targetPlayer } },
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
 
     private static ICard SeedHandCard(Player p, string name, string manaCost)
     {

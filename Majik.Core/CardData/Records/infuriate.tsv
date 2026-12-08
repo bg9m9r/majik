@@ -1,4 +1,4 @@
 card	line	proved by	text
 Infuriate	hash	754fbce4af7e4480	
-Infuriate	0	-	{R} Instant
-Infuriate	1	-	Target creature gets +3/+2 until end of turn.
+Infuriate	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{R} Instant
+Infuriate	1	family:target-creature-gets(+3/+2)	Target creature gets +3/+2 until end of turn.

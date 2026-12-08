@@ -14,6 +14,7 @@ using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 using Creature = Majik.Core.Cards.Creature;
 
 namespace Majik.Core.Tests.CardData.Factories;
@@ -117,7 +118,7 @@ public class GoblinDarkDwellersFactoryTests
         _alice.Zones.Hand.AddCard(gdd);
 
         var agent = new ScriptedAgent();
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
 
@@ -149,7 +150,7 @@ public class GoblinDarkDwellersFactoryTests
         // satisfying "If that spell would be put into your graveyard, exile
         // it instead." for the resolution trip.
         agent.QueueTargets(new object[] { _bob });
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
         var altCost = new FlashbackAlternativeCost(bolt.RuntimeFlashbackCost);
         var boltSpell = await _flow.CastAsync(
             _alice, bolt,

@@ -26,7 +26,7 @@ public class SweepSelectorGuardTests
         ["Templates/Bespoke/GleefulDemolitionTemplate.cs: .SelectMany(p => p.Zones.Battlefield.GetCards())"] = "target candidates over every player (ctx.AllPlayers)",
         ["Templates/Bespoke/MassDamageFromSourcePowerTemplate.cs: foreach (var c in pl.Zones.Battlefield.GetCards().Creatures())"] = "each creature, over every player (ChosenSpellParams.AllPlayers)",
         ["Templates/Bespoke/SacrificeCostTemplates.cs: foreach (var c in pl.Zones.Battlefield.GetCards().Creatures().ToList())"] = "each creature, over every player (ChosenSpellParams.AllPlayers)",
-        ["Templates/Misc/EdictTemplates.cs: var max = owner.Zones.Battlefield.GetCards().OfType<Permanent>()"] = "\"with the greatest mana value among … that player controls\" (Soul Shatter, #4064)",
+        ["Templates/Misc/EdictTemplates.cs: var max = controller.Zones.Battlefield.GetCards().OfType<Permanent>()"] = "\"with the greatest mana value among … that player controls\" (Soul Shatter, #4064)",
         ["Templates/Bespoke/DazzlingDenialTemplate.cs: foreach (var permanent in caster.Zones.Battlefield.GetCards())"] = "if you control a Bird",
         ["Templates/Bespoke/LoreCounterOnSagaTemplate.cs: (controller, _) => controller.Zones.Battlefield.GetCards()"] = "target Saga you control",
         ["Templates/Counters/CountersSpellFactory.cs: foreach (var c in caster.Zones.Battlefield.GetCards().Creatures())"] = "each creature you control (three helpers)",
@@ -36,7 +36,6 @@ public class SweepSelectorGuardTests
         ["Templates/Tokens/MultiTargetCopyTokenTemplate.cs: return target.Zones.Battlefield.GetCards().OfType<Creature>().ToList();"] = "creatures target player controls",
         ["Templates/Tokens/MultiTargetCopyTokenTemplate.cs: return caster.Zones.Battlefield.GetCards()"] = "token you control",
         ["Templates/Tokens/MultiTargetCopyTokenTemplate.cs: return caster.Zones.Battlefield.GetCards().OfType<Creature>().ToList();"] = "creature you control",
-        ["Templates/Tokens/PopulateTemplate.cs: var pick = caster.Zones.Battlefield.GetCards()"] = "creature token you control",
     };
 
     [Fact]

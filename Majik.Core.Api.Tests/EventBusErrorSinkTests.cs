@@ -11,8 +11,14 @@ namespace Majik.Core.Api.Tests;
 /// must route handler exceptions to <see cref="GameFacade.OnEventHandlerError"/>
 /// instead of swallowing them silently. A throwing event subscriber is
 /// dispatched through the bus's SubscribeAll bridge, so its exception is
-/// caught by EventBus.SafeInvoke and must reach the wired sink.
+/// caught by EventBus.SafeInvoke and must reach the wired sink. And a
+/// contained fault must reach <see cref="GameFacade.OnEngineDiagnostic"/>.
+///
+/// <para>These sinks are the host's and process-wide, and are the subject
+/// here: the class runs alone (#5023). A test that wants the faults of its
+/// own game uses <see cref="Majik.Core.Game.EngineDiagnostics.Collect"/>.</para>
 /// </summary>
+[Collection(HostFaultSinkCollection.Name)]
 public class EventBusErrorSinkTests : IDisposable
 {
     private readonly Action<Exception, GameEvent>? _previousSink;
@@ -53,6 +59,27 @@ public class EventBusErrorSinkTests : IDisposable
     }
 
     [Fact]
+    [ExpectsContainedFault]
+    public void AContainedFault_OfTheEngineOrTheFacade_ReachesTheHostsSink()
+    {
+        var captured = new List<string>();
+        var previous = GameFacade.OnEngineDiagnostic;
+        GameFacade.OnEngineDiagnostic = (_, context) => captured.Add(context);
+        try
+        {
+            var facade = GameFacade.Create("Alice", "Bob", Array.Empty<ICard>(), Array.Empty<ICard>());
+            Majik.Core.Game.EngineDiagnostics.Report(new InvalidOperationException("zz"), "from the engine");
+            facade.EventBus.Publish(new Majik.Core.Game.LoopSafetyNetTrippedEvent("from the facade", 10_001, 2));
+        }
+        finally
+        {
+            GameFacade.OnEngineDiagnostic = previous;
+        }
+
+        captured.Should().Equal("from the engine", "from the facade");
+    }
+
+    [Fact]
     public async Task NoThrow_LeavesSinkUntouched()
     {
         var captured = new List<Exception>();
@@ -65,4 +92,10 @@ public class EventBusErrorSinkTests : IDisposable
 
         captured.Should().BeEmpty("no handler threw, so the error sink must never fire");
     }
+}
+
+[CollectionDefinition(Name, DisableParallelization = true)]
+public sealed class HostFaultSinkCollection
+{
+    public const string Name = "HostFaultSink";
 }

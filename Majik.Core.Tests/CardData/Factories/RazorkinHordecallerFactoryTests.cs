@@ -12,6 +12,7 @@ using Majik.Core.Players;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -33,8 +34,9 @@ namespace Majik.Core.Tests.CardData.Factories;
 [Trait("Color", "R")]
 public class RazorkinHordecallerFactoryTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     private static Creature NewAttacker(Player controller, string name, int p = 1, int t = 1)
     {
@@ -44,12 +46,12 @@ public class RazorkinHordecallerFactoryTests
         return creature;
     }
 
-    private static Majik.Core.Combat.Combat AttackWith(
+    private static Majik.Core.Combat.CombatState AttackWith(
         Player attacker, Player defender, params Creature[] creatures)
     {
-        var combat = new Majik.Core.Combat.Combat(attacker, defender);
+        var combat = LiveAttack.Begin(attacker);
         foreach (var c in creatures)
-            combat.AddAttacker(new Attacker(c, defender));
+            LiveAttack.Declare(combat.AttackingPlayer, defender, c);
         return combat;
     }
 
@@ -87,8 +89,7 @@ public class RazorkinHordecallerFactoryTests
         var triggers = new TriggerManager(stack, bus);
 
         var card = RazorkinHordecallerFactory.Create(_alice, triggers, zones: null);
-        _alice.Zones.Battlefield.AddCard(card);
-        card.SetZone(ZoneType.Battlefield);
+        card.Owner!.Game!.Place(card.Owner!, card, ZoneType.Battlefield);
 
         var bear = NewAttacker(_alice, "Bear", 2, 2);
         var combat = AttackWith(_alice, _bob, bear);
@@ -122,8 +123,7 @@ public class RazorkinHordecallerFactoryTests
         var triggers = new TriggerManager(stack, bus);
 
         var card = RazorkinHordecallerFactory.Create(_alice, triggers, zones: null);
-        _alice.Zones.Battlefield.AddCard(card);
-        card.SetZone(ZoneType.Battlefield);
+        card.Owner!.Game!.Place(card.Owner!, card, ZoneType.Battlefield);
 
         var bobBear = NewAttacker(_bob, "BobBear", 2, 2);
         var combat = AttackWith(_bob, _alice, bobBear);

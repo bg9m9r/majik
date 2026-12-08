@@ -1,5 +1,5 @@
 card	line	proved by	text
 Ambush Viper	hash	5c394bde0de12ca8	
-Ambush Viper	0	-	{1}{G} Creature — Snake 2/1
-Ambush Viper	1	-	Flash
-Ambush Viper	2	-	Deathtouch
+Ambush Viper	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{G} Creature — Snake 2/1
+Ambush Viper	1	family:flash(this)	Flash
+Ambush Viper	2	family:combat-keyword(deathtouch)	Deathtouch

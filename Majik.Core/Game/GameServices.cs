@@ -1,6 +1,7 @@
 using Majik.Core.Abilities;
 using Majik.Core.CardData;
 using Majik.Core.Combat;
+using Majik.Core.Decisions;
 using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Players;
@@ -57,6 +58,7 @@ public sealed class GameServices
         TurnState = turnState;
         Cards = cards;
         Registries = new GameRegistries(attackRestrictions);
+        Decisions = new DecisionChannel(Registries.Agents, controlPlayers);
     }
 
     public ContinuousEffectsService Effects { get; }
@@ -103,4 +105,12 @@ public sealed class GameServices
     /// <summary>The game's own stores behind the static registries, installed by
     /// <see cref="Game.EnterScope"/>.</summary>
     public GameRegistries Registries { get; }
+
+    /// <summary>
+    /// CR 101.4 — the game's decisions channel: the one way to ask a player of
+    /// this game a question (<see cref="IDecisions.Ask"/>). Who answers for a
+    /// player is whoever is seated for them in this game; the decision and its
+    /// answer are published from here.
+    /// </summary>
+    public DecisionChannel Decisions { get; }
 }

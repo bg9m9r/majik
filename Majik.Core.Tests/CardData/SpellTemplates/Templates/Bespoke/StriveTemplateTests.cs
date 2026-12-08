@@ -6,6 +6,7 @@ using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData.SpellTemplates.Templates.Bespoke;
 
@@ -101,7 +102,7 @@ public class StriveTemplateTests
             ModeIndex: null,
             X: null,
             Targets: new IReadOnlyList<object>[] { new object[] { enemy } },
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
 
         var effects1 = def!.EffectFactory(p1);
         effects1.Count.Should().Be(1, "single-target Strive cast yields one inner effect");
@@ -136,7 +137,7 @@ public class StriveTemplateTests
             ModeIndex: null,
             X: null,
             Targets: new IReadOnlyList<object>[] { new object[] { t1, t2, t3 } },
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
 
         var effects3 = def!.EffectFactory(p3);
         effects3.Count.Should().Be(3, "three-target Strive cast yields three inner effects");

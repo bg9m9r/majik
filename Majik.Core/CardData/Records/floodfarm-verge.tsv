@@ -1,5 +1,5 @@
 card	line	proved by	text
 Floodfarm Verge	hash	c37992c094d9d32f	
 Floodfarm Verge	0	-	(no mana cost) Land
-Floodfarm Verge	1	-	{T}: Add {W}.
+Floodfarm Verge	1	family:tap-for-mana(W)	{T}: Add {W}.
 Floodfarm Verge	2	-	{T}: Add {U}. Activate only if you control a Plains or an Island.

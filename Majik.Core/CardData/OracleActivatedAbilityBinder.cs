@@ -1118,6 +1118,11 @@ public static class OracleActivatedAbilityBinder
     // A single tap symbol inside a cost list.
     private static readonly Regex TapTokenRegex = new(@"^\{T\}$", RegexOptions.IgnoreCase);
 
+    // "{2}{G}: Adapt 2." / "{2}{G}{W}: Populate." / "{1}{G}{W}, {T}: Populate."
+    private static readonly Regex KeywordActionAbilityRegex = new(
+        @"^(?<cost>(?:\{[0-9WUBRGC]+\})+(?:, \{T\})?): (?:Adapt (?<n>[1-9]\d?)|Populate)\.$",
+        RegexOptions.CultureInvariant);
+
     // Trailing parenthetical reminder text on an oracle line, e.g.
     // "(The next time this creature would be destroyed this turn, …)". Reminder
     // text is non-rules flavour (CR 207.2) and varies across printings, so it is
@@ -1161,6 +1166,14 @@ public static class OracleActivatedAbilityBinder
             // it (e.g. "{B}: Regenerate this creature. (The next time …)").
             var line = TrailingReminderRegex.Replace(rawLine.Trim(), string.Empty).Trim();
             if (line.Length == 0) continue;
+
+            // CR 701.46a, 701.36 — "{cost}: Adapt N." and "{cost}: Populate.":
+            // the whole effect is one keyword action of a family.
+            if (TryBuildKeywordActionAbility(line, bearer, controller) is { } keywordAction)
+            {
+                result.Add(keywordAction);
+                continue;
+            }
 
             var pump = SelfPumpRegex.Match(line);
             if (pump.Success)
@@ -1443,6 +1456,26 @@ public static class OracleActivatedAbilityBinder
         }
 
         return result;
+    }
+
+    /// <summary>
+    /// "{cost}: Adapt N." (CR 701.46a) or "{cost}: Populate." (CR 701.36) as
+    /// the whole of <paramref name="line"/> (reminder text left out): the
+    /// ability whose one effect is the family's (<see cref="Majik.Core.Keywords.AdaptEffect"/>,
+    /// <see cref="Majik.Core.Keywords.PopulateEffect"/>). Null for any other line.
+    /// </summary>
+    internal static ActivatedAbility? TryBuildKeywordActionAbility(string line, Permanent bearer, Player controller)
+    {
+        var m = KeywordActionAbilityRegex.Match(line);
+        if (!m.Success) return null;
+        var costs = TryBuildCostList(m.Groups["cost"].Value, bearer, controller);
+        if (costs == null) return null; // unsound cost token
+        IEffect effect = m.Groups["n"].Success
+            ? new Majik.Core.Keywords.AdaptEffect(int.Parse(m.Groups["n"].Value, System.Globalization.CultureInfo.InvariantCulture))
+            : new Majik.Core.Keywords.PopulateEffect(controller);
+        return new ActivatedAbility(
+            source: bearer, controller: controller, costs: costs, effects: new[] { effect },
+            rebindSafe: true);
     }
 
     /// <summary>
@@ -2053,7 +2086,7 @@ public static class OracleActivatedAbilityBinder
                 // control change carries the ability), exactly the way the
                 // declarative lose_life_each_opponent verb enumerates it. Each
                 // drain routes through the shared Fx.LoseLife primitive.
-                foreach (var player in rc.Game.AllPlayers)
+                foreach (var player in ApnapOrdering.PlayersThisTurn(rc.Game.AllPlayers))
                 {
                     if (ReferenceEquals(player, you)) continue;
                     Fx.LoseLife(player, amount);
@@ -2561,7 +2594,7 @@ public static class OracleActivatedAbilityBinder
                 if (rc.Game is null) return ValueTask.CompletedTask;
 
                 var targetName = target.GetEffectiveName();
-                foreach (var player in rc.Game.AllPlayers)
+                foreach (var player in ApnapOrdering.PlayersThisTurn(rc.Game.AllPlayers))
                 {
                     foreach (var card in player.Zones.Battlefield.GetCards())
                     {
@@ -2820,16 +2853,16 @@ public static class OracleActivatedAbilityBinder
                             // CR 603.7 / 701.16 — only act on the token if it is
                             // still a battlefield permanent its controller controls.
                             if (token.Zone != ZoneType.Battlefield) return;
-                            var owner = token.Controller ?? liveController;
-                            if (!owner.Zones.Battlefield.GetCards().Contains(token)) return;
-                            var sacZones = ZoneServiceRegistry.Get(owner);
+                            var holder = token.Controller ?? liveController;
+                            if (!holder.Zones.Battlefield.GetCards().Contains(token)) return;
+                            var sacZones = ZoneServiceRegistry.Get(holder);
                             if (sacZones != null)
                             {
-                                sacZones.MoveCard(token, ZoneType.Battlefield, ZoneType.Graveyard, owner);
+                                sacZones.MoveCard(token, ZoneType.Battlefield, ZoneType.Graveyard, holder);
                             }
                             else
                             {
-                                owner.Zones.Battlefield.RemoveCard(token);
+                                holder.Zones.Battlefield.RemoveCard(token);
                                 token.SetZone(ZoneType.Graveyard);
                             }
                         });

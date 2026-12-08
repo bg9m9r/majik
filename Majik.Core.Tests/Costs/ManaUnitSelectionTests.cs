@@ -15,6 +15,7 @@ using Majik.Core.Zones;
 using Xunit;
 using ManaCost = Majik.Core.ValueObjects.ManaCost;
 using Majik.TestSupport;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.Costs;
 
@@ -46,11 +47,11 @@ public class ManaUnitSelectionTests
     {
         var arena = OnBattlefield(ArenaOfGloryFactory.Create(_alice));
         _alice.AddManaToPool(ManaCost.Parse("R"));
-        Activate(arena, a => a.ProvenanceReaction is not null);
+        Activate(arena, a => a.Rider is not null);
         _alice.AddManaToPool(ManaCost.Parse("R"));
     }
 
-    private int ExertUnitsLeft => _alice.ManaProvenance.Count(s => s.OnSpent is not null);
+    private int ExertUnitsLeft => _alice.ManaPool.Units.Count(u => u.Rider is not null);
 
     public enum EntryPoint
     {
@@ -68,9 +69,9 @@ public class ManaUnitSelectionTests
         switch (how)
         {
             case EntryPoint.Resolver:
-                return new ManaPaymentResolver().Pay(_alice, cost, ManaPayment.Empty, spentOn: Instant(), out _, out _);
+                return new ManaPaymentResolver().Pay(_alice, cost, Array.Empty<ICard>(), spentOn: Instant(), out _, out _);
             case EntryPoint.ResolverNotForASpell:
-                return new ManaPaymentResolver().Pay(_alice, cost, ManaPayment.Empty);
+                return new ManaPaymentResolver().Pay(_alice, cost, Array.Empty<ICard>());
             case EntryPoint.PlayerPayMana:
                 return _alice.PayMana(cost);
             case EntryPoint.AbilitySpend:
@@ -110,7 +111,7 @@ public class ManaUnitSelectionTests
     [InlineData(EntryPoint.PlayerPayMana)]
     [InlineData(EntryPoint.AbilitySpend)]
     [InlineData(EntryPoint.ManaCostCost)]
-    public void WhenNothingElseCanPay_TheManaWithAnEffectPays_AndLeavesTheLedger(EntryPoint how)
+    public void WhenNothingElseCanPay_TheManaWithAnEffectPays_AndLeavesThePool(EntryPoint how)
     {
         FloatExertAndPlainRed();
 
@@ -118,7 +119,6 @@ public class ManaUnitSelectionTests
 
         _alice.ManaPool.Red.Should().Be(1);
         ExertUnitsLeft.Should().Be(1, "one exert {R} paid with the plain one");
-        _alice.ManaProvenance.Count.Should().BeLessThanOrEqualTo(_alice.ManaPool.Total, "no slot outlives its mana");
     }
 
     [Theory]
@@ -149,18 +149,18 @@ public class ManaUnitSelectionTests
         _alice.PayManaUnderSpendContext(ManaCost.Parse("1"), ManaSpendContext.ForAbilityCost(instant)).Should().BeTrue();
 
         instant.PendingCastUncounterable.Should().BeFalse();
-        _alice.ManaProvenance.Should().BeEmpty();
+        _alice.ManaPool.IsEmpty.Should().BeTrue();
     }
 
     [Fact]
-    public void AnApplicableEffect_IsSpentBeforeUntrackedGenericMana()
+    public void AnApplicableEffect_IsSpentBeforePlainMana()
     {
         var boseiju = OnBattlefield(BoseijuWhoSheltersAllFactory.Create(_alice));
         _alice.AddManaToPool(ManaCost.Parse("1"));
         Activate(boseiju, _ => true);
         var instant = new Instant("Test Instant", manaCost: "1");
 
-        new ManaPaymentResolver().Pay(_alice, ManaCost.Parse("1"), ManaPayment.Empty, spentOn: instant, out _, out _)
+        new ManaPaymentResolver().Pay(_alice, ManaCost.Parse("1"), Array.Empty<ICard>(), spentOn: instant, out _, out _)
             .Should().BeTrue();
 
         instant.PendingCastUncounterable.Should().BeTrue();
@@ -178,16 +178,16 @@ public class ManaUnitSelectionTests
         _alice.AddManaToPool(ManaCost.Parse("RR"),
             restriction: new SpendRestriction("creature spells", s => s.Card.HasType(CardType.Creature)));
         var agent = new ScriptedAgent();
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
         var ctx = new Majik.Core.Game.GameContext(_alice, new[] { _alice }, _alice, 1,
             Majik.Core.StateMachine.StepStateType.PreCombatMain, stack);
 
         await flow.CastAsync(_alice, creature,
             Majik.Core.Game.SpellDefinition.Vanilla(_ => Array.Empty<Majik.Core.Abilities.IEffect>()),
-            agent, ctx, additionalCosts: [new OffspringAdditionalCost(creature, ManaCost.Parse("RR"))]);
+            agent, ctx, additionalCosts: [new OffspringAdditionalCost(creature, ManaCost.Parse("RR"))],
+            payment: Majik.Core.Game.CastPayment.InFlow(PaymentContext.For(_alice)));
 
         _alice.ManaPool.Total.Should().Be(0);
-        _alice.ManaProvenance.Should().BeEmpty();
     }
 
     [Fact]
@@ -203,7 +203,7 @@ public class ManaUnitSelectionTests
 
         _alice.ManaPool.Red.Should().Be(1, "the {R} can still pay anything; the {G} could only have cast a creature");
         _alice.ManaPool.Green.Should().Be(0);
-        _alice.ManaProvenance.Should().BeEmpty();
+        _alice.ManaPool.Units.Should().ContainSingle().Which.Restriction.Should().BeNull();
     }
 
     [Fact]
@@ -217,7 +217,7 @@ public class ManaUnitSelectionTests
         var boseiju = OnBattlefield(BoseijuWhoSheltersAllFactory.Create(_alice));
         Activate(boseiju, _ => true);
         var agent = new ScriptedAgent();
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
         var ctx = new Majik.Core.Game.GameContext(_alice, new[] { _alice }, _alice, 1,
             Majik.Core.StateMachine.StepStateType.PreCombatMain, stack);
 
@@ -261,12 +261,12 @@ public class ManaUnitSelectionTests
             var cost = ManaCost.Parse(costs[random.Next(costs.Length)]);
             var spend = ManaSpendContext.ForProspectiveCast(Eldrazi(), alice);
             var payable = alice.SpendablePool(spend).CanPay(cost);
-            var forbidden = alice.ManaProvenance.Count(s => s.Restriction == instantOnly);
+            var forbidden = alice.ManaPool.Units.Count(u => u.Restriction == instantOnly);
             var before = alice.ManaPool.Total;
 
             alice.PayManaUnderSpendContext(cost, spend).Should().Be(payable, $"round {round}, cost {cost}");
 
-            alice.ManaProvenance.Count(s => s.Restriction == instantOnly).Should().Be(forbidden);
+            alice.ManaPool.Units.Count(u => u.Restriction == instantOnly).Should().Be(forbidden);
             alice.ManaPool.Total.Should().BeGreaterThanOrEqualTo(forbidden);
             if (!payable) alice.ManaPool.Total.Should().Be(before);
         }
@@ -287,15 +287,25 @@ public class ManaUnitSelectionTests
     [Fact]
     public void OnlyThePlayer_SpendsThroughThePolicy()
     {
-        EngineFilesWith(new Regex(@"ManaUnitSelection\.Select\(")).Should().Equal("Players/Player.cs");
+        // The payment proposes the units with the policy (Payment.Propose,
+        // CR 601.2g) and the player spends them; nothing else chooses units.
+        EngineFilesWith(new Regex(@"ManaUnitSelection\.Select\(")).Should().Equal("Payments/Payment.cs", "Players/Player.cs");
         EngineFilesWith(new Regex(@"\b_manaPool\.Pay\(")).Should().BeEmpty("a second way to spend would skip the policy");
+    }
+
+    [Fact]
+    public void ARestrictionIsReadFromThePrintedSentence_OnlyWhenACardIsBuilt()
+    {
+        // #4598 — a restriction is data on the unit; no payment parses text.
+        EngineFilesWith(new Regex(@"PrintedSpendRestriction\.Parse\(")).Should()
+            .NotBeEmpty().And.OnlyContain(f => f.StartsWith("CardData/"));
     }
 
     [Fact]
     public void ManaLeavesThePoolUnspent_OnlyWhenItExpiresOrIsReversed()
     {
         // Expiry is Player.EmptyManaPool's, by ManaDuration (CR 500.4).
-        EngineFilesWith(new Regex(@"\.WithholdColoredMana\(")).Should().Equal(
-            "Costs/ActivationMana.cs"); // a reversed mana ability (CR 732.1)
+        EngineFilesWith(new Regex(@"\.TakeBackMana\(")).Should().Equal(
+            "Payments/ProducedMana.cs"); // a reversed mana ability (CR 732.1)
     }
 }

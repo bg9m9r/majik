@@ -11,6 +11,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -33,7 +34,7 @@ public class HeartlessActTests
             ModeIndex: mode,
             X: null,
             Targets: targets,
-            Mana: ManaPayment.Empty,
+            Mana: PaymentPlan.Empty,
             AllPlayers: new[] { a, b });
 
     // -----------------------------------------------------------------------
@@ -257,7 +258,7 @@ public class HeartlessActTests
             ModeIndex: HeartlessActFactory.ModeDestroyNoCounters,
             X: null,
             Targets: targets,
-            Mana: ManaPayment.Empty,
+            Mana: PaymentPlan.Empty,
             AllPlayers: new[] { _alice, _bob },
             ModeIndexes: new[]
             {

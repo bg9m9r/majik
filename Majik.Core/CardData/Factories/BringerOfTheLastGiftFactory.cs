@@ -199,7 +199,7 @@ public static class BringerOfTheLastGiftFactory
         // LivingEndFactory's step-1 snapshot.
         // -------------------------------------------------------------
         var returnByPlayer = new Dictionary<Player, List<ICard>>(players.Count);
-        foreach (var player in players)
+        foreach (var player in ApnapOrdering.PlayersThisTurn(players))
         {
             returnByPlayer[player] = player.Zones.Graveyard.GetCards()
                 .Where(c => c.HasType(CardType.Creature))
@@ -212,7 +212,7 @@ public static class BringerOfTheLastGiftFactory
         // reference identity (CR 109.x). Snapshot-then-sacrifice avoids
         // collection mutation during iteration.
         // -------------------------------------------------------------
-        foreach (var player in players)
+        foreach (var player in ApnapOrdering.PlayersThisTurn(players))
         {
             var creatures = player.Zones.Battlefield.GetCards()
                 .Where(c => c.HasType(CardType.Creature)
@@ -232,7 +232,7 @@ public static class BringerOfTheLastGiftFactory
         // control (CR 110.2). ZoneService routing makes ETB triggers fire
         // (CR 603.6a).
         // -------------------------------------------------------------
-        foreach (var player in players)
+        foreach (var player in ApnapOrdering.PlayersThisTurn(players))
         {
             if (!returnByPlayer.TryGetValue(player, out var cards)) continue;
             foreach (var card in cards)

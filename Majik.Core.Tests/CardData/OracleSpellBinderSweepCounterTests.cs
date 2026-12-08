@@ -7,6 +7,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 using Creature = Majik.Core.Cards.Creature;
 
 public class OracleSpellBinderSweepCounterTests
@@ -35,7 +36,7 @@ public class OracleSpellBinderSweepCounterTests
         // resolves into all battlefield creatures. Test passes the
         // callers/owners so the binder can enumerate.
         var chosen = new ChosenSpellParams(null, null,
-            new IReadOnlyList<object>[0], ManaPayment.Empty);
+            new IReadOnlyList<object>[0], PaymentPlan.Empty);
         foreach (var e in def!.EffectFactory(chosen)) e.Execute();
 
         bear.Damage.Should().Be(2);
@@ -58,7 +59,7 @@ public class OracleSpellBinderSweepCounterTests
             _alice, raw => raw, null);
         def.Should().NotBeNull();
         var chosen = new ChosenSpellParams(null, null,
-            new[] { new object[] { bear } }, ManaPayment.Empty);
+            new[] { new object[] { bear } }, PaymentPlan.Empty);
         foreach (var e in def!.EffectFactory(chosen)) e.Execute();
 
         bear.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(1);
@@ -79,7 +80,7 @@ public class OracleSpellBinderSweepCounterTests
             _alice, raw => raw, null);
         def.Should().NotBeNull();
         var chosen = new ChosenSpellParams(null, null,
-            new[] { new object[] { bear } }, ManaPayment.Empty);
+            new[] { new object[] { bear } }, PaymentPlan.Empty);
         foreach (var e in def!.EffectFactory(chosen)) e.Execute();
 
         bear.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(3);
@@ -100,7 +101,7 @@ public class OracleSpellBinderSweepCounterTests
         def.Should().NotBeNull();
 
         var chosen = new ChosenSpellParams(null, null,
-            new[] { new object[] { bear } }, ManaPayment.Empty);
+            new[] { new object[] { bear } }, PaymentPlan.Empty);
         foreach (var e in def!.EffectFactory(chosen)) e.Execute();
 
         bear.Counters.Count(CounterType.MinusOneMinusOne).Should().Be(2);
@@ -123,7 +124,7 @@ public class OracleSpellBinderSweepCounterTests
         def.Should().NotBeNull();
 
         var chosen = new ChosenSpellParams(null, null,
-            new[] { new object[] { bear } }, ManaPayment.Empty);
+            new[] { new object[] { bear } }, PaymentPlan.Empty);
         foreach (var e in def!.EffectFactory(chosen)) e.Execute();
 
         bear.Counters.Count(CounterType.MinusOneMinusOne).Should().Be(1);
@@ -152,7 +153,7 @@ public class OracleSpellBinderSweepCounterTests
         def.Should().NotBeNull();
 
         var chosen = new ChosenSpellParams(null, null,
-            new IReadOnlyList<object>[0], ManaPayment.Empty);
+            new IReadOnlyList<object>[0], PaymentPlan.Empty);
         foreach (var e in def!.EffectFactory(chosen)) e.Execute();
 
         aliceBear.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(1);
@@ -175,7 +176,7 @@ public class OracleSpellBinderSweepCounterTests
         def.Should().NotBeNull();
 
         var chosen = new ChosenSpellParams(null, null,
-            new IReadOnlyList<object>[0], ManaPayment.Empty);
+            new IReadOnlyList<object>[0], PaymentPlan.Empty);
         foreach (var e in def!.EffectFactory(chosen)) e.Execute();
 
         elf.Power.Should().Be(2);

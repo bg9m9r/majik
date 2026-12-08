@@ -98,8 +98,21 @@ public sealed class ResolutionPaymentRoutingGuardTests
         var core = Path.Combine(RepoRoot(), "Majik.Core");
         var callers = Directory.GetFiles(core, "*.cs", SearchOption.AllDirectories)
             .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
-            .Where(f => Regex.IsMatch(StripComments(File.ReadAllText(f)), @"\.ChooseToPayAsync\("))
+            .Where(f => Regex.IsMatch(
+                // #4610 — an agent's own ChooseToPayAsync that forwards to the
+                // shared baseline answer is the question being answered, not
+                // asked. Only that whole expression body is set aside; any other
+                // call, to the baseline too, still counts.
+                Regex.Replace(
+                    StripComments(File.ReadAllText(f)),
+                    @"Task<bool>\s+ChooseToPayAsync\([^)]*\)\s*=>\s*BaselineAnswers\.ChooseToPayAsync\(",
+                    string.Empty),
+                @"\.ChooseToPayAsync\("))
             .Select(f => Path.GetFileName(f))
+            // #4609 — the adapter that hands the payer's agent the question
+            // asked of its front on the decisions channel (ChannelAgent). It
+            // asks nothing itself: whoever asked is found where they asked.
+            .Where(f => f != "AgentDecider.cs")
             .ToList();
         callers.Should().BeEquivalentTo(new[] { "ResolutionPayment.cs" });
     }

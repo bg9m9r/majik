@@ -14,6 +14,7 @@ using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
 using Majik.TestSupport;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.Costs;
 
@@ -327,7 +328,7 @@ public class MarchAdditionalCostTests
 
     /// <summary>Test-only agent: captures the mana cost the cast flow
     /// asks it to pay, and answers a fixed X + target.</summary>
-    private sealed class CapturingManaAndXAgent : IPlayerAgent
+    private sealed class CapturingManaAndXAgent : Majik.TestSupport.StubAgent, IPlayerAgent
     {
         private readonly int _x;
         private readonly object? _target;
@@ -339,11 +340,10 @@ public class MarchAdditionalCostTests
             _target = target;
         }
 
-        public Task<ManaPayment> ChooseManaSourcesAsync(
-            GameContext ctx, ManaCost cost, CancellationToken ct = default)
+        public Task<PaymentAnswer> ChoosePaymentAsync(GameContext ctx, PaymentRequest request, CancellationToken ct = default)
         {
-            LastPromptedCost = cost;
-            return Task.FromResult(ManaPayment.Empty);
+            LastPromptedCost = request.Mana;
+            return Task.FromResult(PaymentAnswer.Proposed);
         }
 
         public Task<int> ChooseXAsync(GameContext ctx, ICard source, CancellationToken ct = default)

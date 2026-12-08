@@ -1,5 +1,5 @@
 card	line	proved by	text
 Drogskol Captain	hash	58d867f37b745578	
 Drogskol Captain	0	-	{1}{W}{U} Creature — Spirit Soldier 2/2
-Drogskol Captain	1	-	Flying
+Drogskol Captain	1	family:combat-keyword(flying)	Flying
 Drogskol Captain	2	-	Other Spirit creatures you control get +1/+1 and have hexproof.

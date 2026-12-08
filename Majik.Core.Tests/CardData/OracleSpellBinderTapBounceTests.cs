@@ -6,6 +6,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 using Creature = Majik.Core.Cards.Creature;
 using Land = Majik.Core.Cards.Land;
 using Artifact = Majik.Core.Cards.Artifact;
@@ -134,7 +135,7 @@ public class OracleSpellBinderTapBounceTests
     {
         var chosen = new ChosenSpellParams(null, null,
             new[] { new object[] { target } },
-            ManaPayment.Empty);
+            PaymentPlan.Empty);
         foreach (var e in def.EffectFactory(chosen)) e.Execute();
     }
 }

@@ -1,5 +1,5 @@
 card	line	proved by	text
 Zagoth Triome	hash	d35198fa540f8565	
-Zagoth Triome	0	-	(no mana cost) Land — Swamp Forest Island
-Zagoth Triome	1	-	This land enters tapped.
+Zagoth Triome	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land — Swamp Forest Island
+Zagoth Triome	1	LandsWithAHandKeywordInAGameTests.ATypedLandWithCycling_EntersTapped_AndTapsForEachOfItsTypes, family:enters-tapped(this)	This land enters tapped.
 Zagoth Triome	2	family:cycling({3})	Cycling {3}

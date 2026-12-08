@@ -175,13 +175,13 @@ public static class BadgermoleCubFactory
             return true;
         });
 
-        var addGreenEffect = new Effect(
+        var addGreenEffect = Effect.WithContext(
             "Badgermole Cub — add an additional {G}",
-            () =>
+            rc =>
             {
                 var controller = pendingController;
                 pendingController = null;
-                controller?.AddManaToPool(bonusGreen);
+                controller?.AddManaToPool(bonusGreen, rc.ManaSource(card), Majik.Core.Mana.ManaDuration.Step);
             });
 
         var tapTrigger = new TriggeredAbility(

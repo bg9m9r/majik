@@ -254,12 +254,23 @@ public static class KroxaTitanFactory
         var targets = ContextOpponents.Of(ctx, controller).ToList();
         if (targets.Count == 0) return;
 
-        // Pass 1 — each opponent discards a card (CR 701.8). Record whether
-        // each discarded a NONLAND card "this way".
-        var discardedNonland = new Dictionary<Player, bool>(targets.Count);
-        foreach (var opp in targets)
+        // Pass 1 — each opponent discards a card (CR 701.8): they choose in
+        // APNAP order (CR 101.4), then the cards are discarded together.
+        // Record who discarded a NONLAND card "this way" (CR 305.1).
+        var chosen = await EachPlayer.ChooseAsync<ICard?>(
+            ctx,
+            targets,
+            (opponent, _) => EachPlayer.DiscardDecision(ctx, opponent),
+            opponentAgent is null ? null : _ => opponentAgent).ConfigureAwait(false);
+
+        var discardedNonland = targets.ToDictionary(static o => o, static _ => false);
+        foreach (var (opponent, pick) in chosen)
         {
-            discardedNonland[opp] = await OpponentDiscardsOneAsync(opp, opponentAgent).ConfigureAwait(false);
+            if (pick is null || pick.Zone != ZoneType.Hand) continue;
+            opponent.Zones.Hand.RemoveCard(pick);
+            opponent.Zones.Graveyard.AddCard(pick);
+            pick.SetZone(ZoneType.Graveyard);
+            discardedNonland[opponent] = !pick.HasType(CardType.Land);
         }
 
         // Pass 2 — each opponent who didn't discard a nonland card this way
@@ -272,37 +283,5 @@ public static class KroxaTitanFactory
                 Fx.LoseLife(opp, LifeLoss);
             }
         }
-    }
-
-    /// <summary>
-    /// CR 701.8 — <paramref name="opponent"/> discards one card of their
-    /// choice. Returns true IFF the discarded card was a NONLAND card.
-    /// An empty hand → no discard → returns false (they didn't discard a
-    /// nonland card this way).
-    /// </summary>
-    private static async ValueTask<bool> OpponentDiscardsOneAsync(Player opponent, IPlayerAgent? opponentAgent)
-    {
-        var hand = opponent.Zones.Hand.GetCards().ToList();
-        if (hand.Count == 0) return false; // couldn't discard at all.
-
-        ICard pick;
-        if (opponentAgent != null)
-        {
-            var chosen = await opponentAgent
-                .ChooseFromHandAsync(opponent, hand.Cast<ICard>().ToList(), BotIntent.Discard)
-                .ConfigureAwait(false);
-            pick = (chosen != null && chosen.Zone == ZoneType.Hand) ? chosen : hand[0];
-        }
-        else
-        {
-            pick = hand[0];
-        }
-
-        opponent.Zones.Hand.RemoveCard(pick);
-        opponent.Zones.Graveyard.AddCard(pick);
-        pick.SetZone(ZoneType.Graveyard);
-
-        // CR 305.1 — "nonland card" = a card that is NOT a land.
-        return !pick.HasType(CardType.Land);
     }
 }

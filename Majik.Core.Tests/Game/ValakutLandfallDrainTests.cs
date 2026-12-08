@@ -11,6 +11,7 @@ using Majik.Core.StateMachine;
 using Majik.Core.Zones;
 using Majik.TestSupport;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.Game;
 
@@ -168,7 +169,7 @@ public class ValakutLandfallDrainTests
     /// selector, recording how many times it was asked and the last candidate
     /// pool it saw (to assert the live "any target" gather).
     /// </summary>
-    private sealed class ValakutPickingAgent : IPlayerAgent
+    private sealed class ValakutPickingAgent : Majik.TestSupport.StubAgent, IPlayerAgent
     {
         private readonly Func<TargetRequest, IReadOnlyList<object>> _pick;
         public int ChooseTargetsCalls { get; private set; }
@@ -193,8 +194,8 @@ public class ValakutLandfallDrainTests
         public Task<int> ChooseModeAsync(GameContext ctx, IReadOnlyList<string> modes, IReadOnlyList<Majik.Core.Cards.BotIntent>? modeIntents = null, CancellationToken ct = default) => Task.FromResult(0);
         public Task<IReadOnlyList<ITriggeredAbility>> OrderTriggersAsync(GameContext ctx, IReadOnlyList<ITriggeredAbility> mine, CancellationToken ct = default)
             => Task.FromResult<IReadOnlyList<ITriggeredAbility>>(mine);
-        public Task<Majik.Core.Players.Agents.ManaPayment> ChooseManaSourcesAsync(GameContext ctx, Majik.Core.ValueObjects.ManaCost cost, CancellationToken ct = default)
-            => Task.FromResult(Majik.Core.Players.Agents.ManaPayment.Empty);
+        public Task<PaymentAnswer> ChoosePaymentAsync(GameContext ctx, PaymentRequest cost, CancellationToken ct = default)
+            => Task.FromResult(PaymentAnswer.Proposed);
         public Task<CombatPlan> DeclareAttackersAsync(GameContext ctx, IReadOnlyList<Permanent> eligibleAttackers, CancellationToken ct = default)
             => Task.FromResult(CombatPlan.None);
         public Task<BlockPlan> DeclareBlockersAsync(GameContext ctx, IReadOnlyList<Permanent> attackers, IReadOnlyList<Permanent> eligibleBlockers, CancellationToken ct = default)

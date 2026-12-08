@@ -59,15 +59,15 @@ public sealed class OnePipRuleGuardTests
     {
         ["Majik.Core/ValueObjects/ManaCost.cs"] = (2, "CheapestTotal itself: the least TotalValue over the resolutions; PayPhyrexian raising the mana left to a minimum (Trinisphere, CR 601.2f, #3885)"),
         ["Majik.Core.Api/PriorityLegalActions.cs"] = (1, "a source's most output (MaxTotal), not a cost"),
-        ["Majik.Core/Costs/ActivationMana.cs"] = (2, "'is there any mana to pay' (> 0 / == 0), the same for both counts"),
+        ["Majik.Core/Payments/Payment.cs"] = (1, "units counted against one hybrid resolution of the cost, not a bound"),
         ["Majik.Core/Costs/CostReductionAbility.cs"] = (2, "the Trinisphere minimum on the unresolved cost: a known gap with hybrid, Majik-Gaming-LLC/majik#3951"),
         ["Majik.Core/Costs/ReturnAPermanentAdditionalCost.cs"] = (1, "mana value to order which permanent a bot returns, not a payment bound"),
         ["Majik.Core/Costs/ExileGreenMVXAlternativeCost.cs"] = (1, "a card's mana value (CR 202.3)"),
         ["Majik.Core/Costs/ManaPaymentResolver.cs"] = (3, "a mana ability's output, not a cost"),
         ["Majik.Core/Costs/ManaPaymentOptions.cs"] = (3, "a mana ability's output, not a cost: zero means known only when activated (#3916)"),
         ["Majik.Core/Costs/PayLifeEqualToManaValueAlternativeCost.cs"] = (1, "a card's mana value (CR 202.3)"),
-        ["Majik.Core/Game/SpellCastFlow.cs"] = (1, "mana spent on the resolved total cost (CR 118.10)"),
-        ["Majik.Core/Game/TurnDriver.cs"] = (1, "'is there any mana to pay' (> 0) for suspend"),
+        ["Majik.Core/Game/SpellCastFlow.cs"] = (2, "mana spent on the resolved total cost (CR 118.10); 'is there any mana to pay' (== 0) for a cast whose cost is locked in by the flow"),
+        ["Majik.Core/Game/TurnDriver.cs"] = (2, "'is there any mana to pay': (> 0) for suspend, (== 0) to word an activation's refusal"),
         ["Majik.Core/Players/Agents/PaymentOffer.cs"] = (1, "'is there any mana to pay' (> 0) in the question"),
         ["Majik.Core/Players/Agents/PaymentOfferPolicy.cs"] = (1, "a card's mana value (what is at stake); the cost reads CheapestTotal"),
         ["Majik.Core/Players/Agents/HeuristicBotAgent.cs"] = (19, "mana value for ordering, bids and evaluation; its bounds read CheapestTotal"),
@@ -94,7 +94,7 @@ public sealed class OnePipRuleGuardTests
     {
         "Majik.Core.Api", "Majik.Core/Costs", "Majik.Core/Game", "Majik.Core/Players", "Majik.Core/Rules",
         "Majik.Core/Combat", "Majik.Core/Effects", "Majik.Core/ValueObjects", "Majik.Core/Services",
-        "Majik.Core/Stack", "Majik.Bot", "Majik.Server",
+        "Majik.Core/Stack", "Majik.Core/Payments", "Majik.Bot", "Majik.Server",
     };
 
     private static readonly Regex TotalValueRead = new(@"\.TotalValue\b");

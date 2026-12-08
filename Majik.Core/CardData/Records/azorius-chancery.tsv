@@ -1,6 +1,6 @@
 card	line	proved by	text
 Azorius Chancery	hash	a4b1b03c78b629b7	
-Azorius Chancery	0	-	(no mana cost) Land
-Azorius Chancery	1	-	This land enters tapped.
-Azorius Chancery	2	-	When this land enters, return a land you control to its owner's hand.
-Azorius Chancery	3	-	{T}: Add {W}{U}.
+Azorius Chancery	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land
+Azorius Chancery	1	family:enters-tapped(this)	This land enters tapped.
+Azorius Chancery	2	family:land-enters-return-a-land(you control)	When this land enters, return a land you control to its owner's hand.
+Azorius Chancery	3	family:tap-for-mana(WU)	{T}: Add {W}{U}.

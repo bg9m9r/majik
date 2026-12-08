@@ -1,5 +1,5 @@
 card	line	proved by	text
 Sandsteppe Citadel	hash	253cc9c5fe00acca	
-Sandsteppe Citadel	0	-	(no mana cost) Land
-Sandsteppe Citadel	1	-	This land enters tapped.
-Sandsteppe Citadel	2	-	{T}: Add {W}, {B}, or {G}.
+Sandsteppe Citadel	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land
+Sandsteppe Citadel	1	family:enters-tapped(this)	This land enters tapped.
+Sandsteppe Citadel	2	family:tap-for-mana(W or B or G)	{T}: Add {W}, {B}, or {G}.

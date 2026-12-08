@@ -124,7 +124,7 @@ public class IzzetSignetFactoryTests
         _alice.ManaPool.White.Should().Be(0);
         _alice.ManaPool.Black.Should().Be(0);
         _alice.ManaPool.Green.Should().Be(0);
-        _alice.ManaPool.Generic.Should().Be(0, "the seed {1} was spent on the signet's {1} cost");
+        _alice.ManaPool.Colorless.Should().Be(0, "the seed {1} was spent on the signet's {1} cost");
         signet.IsTapped.Should().BeTrue("{T} is part of the activation cost");
     }
 

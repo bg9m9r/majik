@@ -11,6 +11,7 @@ using Majik.Core.StateMachine;
 using Majik.Core.Zones;
 using Majik.TestSupport;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.Game;
 
@@ -63,7 +64,7 @@ public class SpellCastFlowFromZoneGateTests
         var looting = _game.Place(_bob, new Sorcery("Faithless Looting", "R"), ZoneType.Graveyard);
         var ctx = new GameContext(_bob, new[] { _alice, _bob }, _bob, 1, StepStateType.PreCombatMain, _stack);
         var agent = new ScriptedAgent();
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         var act = async () => await _flow.CastAsync(_bob, looting,
             SpellDefinition.Vanilla(_ => System.Array.Empty<IEffect>()),
@@ -85,7 +86,7 @@ public class SpellCastFlowFromZoneGateTests
         var bolt = _game.Place(_alice, new Instant("Lightning Bolt", "R"), ZoneType.Hand);
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
         var agent = new ScriptedAgent();
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         await _flow.CastAsync(_alice, bolt,
             SpellDefinition.Vanilla(_ => System.Array.Empty<IEffect>()),
@@ -109,7 +110,7 @@ public class SpellCastFlowFromZoneGateTests
         var bolt = _game.Place(_bob, new Instant("Lightning Bolt", "R"), ZoneType.Exile);
         var ctx = new GameContext(_bob, new[] { _alice, _bob }, _bob, 1, StepStateType.PreCombatMain, _stack);
         var agent = new ScriptedAgent();
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         var act = async () => await _flow.CastAsync(_bob, bolt,
             SpellDefinition.Vanilla(_ => System.Array.Empty<IEffect>()),
@@ -129,7 +130,7 @@ public class SpellCastFlowFromZoneGateTests
         var bolt = _game.Place(_bob, new Instant("Lightning Bolt", "R"), ZoneType.Hand);
         var ctx = new GameContext(_bob, new[] { _alice, _bob }, _bob, 1, StepStateType.PreCombatMain, _stack);
         var agent = new ScriptedAgent();
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         await _flow.CastAsync(_bob, bolt,
             SpellDefinition.Vanilla(_ => System.Array.Empty<IEffect>()),
@@ -153,7 +154,7 @@ public class SpellCastFlowFromZoneGateTests
 
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
         var agent = new ScriptedAgent();
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         var act = async () => await _flow.CastAsync(_alice, hogaak,
             SpellDefinition.Vanilla(_ => System.Array.Empty<IEffect>()),

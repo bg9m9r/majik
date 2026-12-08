@@ -7,6 +7,7 @@ using Majik.Core.Events;
 using Majik.Core.Keywords;
 using Majik.Core.Players;
 using Majik.Core.Zones;
+using Majik.Core.Services;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -217,7 +218,7 @@ public static class DecreeOfPainFactory
                     // null once the card hits the graveyard, so it has
                     // to be captured before the move).
                     var pairs = new List<(Permanent creature, Player controller)>();
-                    foreach (var pl in allPlayers)
+                    foreach (var pl in ApnapOrdering.PlayersThisTurn(allPlayers))
                     {
                         foreach (var c in pl.Zones.Battlefield.GetCards().Creatures())
                         {

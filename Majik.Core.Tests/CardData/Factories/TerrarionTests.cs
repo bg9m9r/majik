@@ -139,7 +139,7 @@ public class TerrarionTests
         produced.TotalValue.Should().Be(2);
 
         // {2} was consumed paying the activation cost.
-        _alice.ManaPool.Generic.Should().Be(0,
+        _alice.ManaPool.Colorless.Should().Be(0,
             "the {2} activation cost is deducted from the pool");
 
         card.IsTapped.Should().BeFalse(

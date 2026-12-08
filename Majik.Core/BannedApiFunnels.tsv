@@ -10,7 +10,7 @@ Card.Subtypes	Cards/Permanent.cs	GetEffectiveSubtypes with no layer service
 CounterCollection.Add(CounterType, int)	Cards/Permanent.cs	status carried to a simulation copy or the face-up card (CR 708.8)
 CounterCollection.Clear()	Cards/Permanent.cs	new object on a zone change and turning face up (CR 400.7, 708.8)
 Permanent.Tap(Player?)	Cards/Permanent.cs	Permanent.Tap() calls Tap(causedBy)
-Permanent.ReverseTap()	Costs/ActivationMana.cs	a reversed mana payment is not an untap (CR 732.1)
+Permanent.ReverseTap()	Payments/ProducedMana.cs	a reversed mana payment is not an untap (CR 732.1)
 Permanent.MarkDamage(int)	Cards/Planeswalker.cs	Planeswalker.MarkDamage override calls its base
 Card.CardTypes	Effects/ContinuousEffectsService.cs	the layer system seeds from printed values (CR 613.1)
 Card.Subtypes	Effects/ContinuousEffectsService.cs	the layer system seeds from printed values (CR 613.1)
@@ -71,6 +71,8 @@ class test: Enchantment	CardData/BuiltCard.cs	definition building: the class a c
 Card.PrintedCardTypes	CardData/AdditiveLandSubtypeBinder.cs	the scope of a layer 4 effect ("each land"): it cannot read the pass it is part of (CR 613.8), so it reads the printed types; a data selector after #4589
 Card.PrintedSubtypes	CardData/OracleActivatedAbilityBinder.cs	a token that is a copy of a creature: copiable values (CR 707.2)
 Card.PrintedSubtypes	Keywords/OffspringAbility.cs	offspring's token is a copy of the creature: copiable values (CR 707.2, 702.175a)
+Card.PrintedSubtypes	Tokens/TokenFactory.cs	a token that is a copy of a token (populate): copiable values (CR 707.2, 701.36a)
+Card.PrintedCardTypes	Tokens/TokenFactory.cs	a token that is a copy of a token (populate): copiable values (CR 707.2, 701.36a)
 Card.PrintedCardTypes	CardData/PrintedCharacteristics.cs	the definition builder: sets a built card's printed types from the card data (CR 205)
 Card.PrintedSubtypes	CardData/PrintedCharacteristics.cs	the definition builder: sets a built card's printed subtypes from the card data (CR 205)
 class test: Planeswalker	Cards/Card.cs	the card model: a Planeswalker object keeps loyalty in its own field, any other class takes the transient loyalty body (CR 712.8e)
@@ -84,3 +86,27 @@ class test: Creature	Effects/ContinuousEffect.cs	the layer pass: dispatch to an 
 class test: Creature	Effects/ContinuousEffectsService.cs	the layer pass: a creature row is seeded from the object's class and stripped sources are keyed by it (CR 613.1); goes with the legacy evaluation (#4597)
 class test: Planeswalker	Effects/DamageFunnel.cs	DamageFunnel: damage to a Planeswalker object removes loyalty through its own class (CR 120.3c)
 Card.Subtypes	Effects/EffectiveManaAbilities.cs	the printed side of a comparison: a land has the mana ability of a basic land type it has now and does not print (CR 305.6)
+new Timestamp	Game/TimestampAuthority.cs	the game's one timestamp authority: the only place a CR 613.7 timestamp is made (#4585)
+Card.TakeStamp(Timestamp)	Game/TimestampAuthority.cs	the timestamp authority orders the stamps of objects that entered at once (CR 613.7m)
+AgentRegistry.Store.Agents	Decisions/DecisionChannel.cs	the channel reads who is seated, to ask them and judge the answer
+AgentRegistry.Store.Agents	Players/Agents/AgentRegistry.cs	the registry itself: Get hands the agent out through the channel
+new AgentDecider	Decisions/DecisionChannel.cs	DeciderOf: the channel makes the decider whose answers it judges
+IDecider.Decide<TAnswer>(Decision<TAnswer>, CancellationToken)	Decisions/DecisionChannel.cs	the one call of a decider, followed by Check
+IAdditionalCost.Pay(Player)	Costs/DiscardACardAdditionalCost.cs	the cost's ICost face runs its own IAdditionalCost payment; ICost.Pay is banned itself
+IAdditionalCost.Pay(Player)	Costs/DiscardACardOrPayLifeAdditionalCost.cs	the cost's ICost face runs its own IAdditionalCost payment; ICost.Pay is banned itself
+IAdditionalCost.Pay(Player)	Costs/DiscardACardOrPayManaAdditionalCost.cs	the cost's ICost face runs its own IAdditionalCost payment; ICost.Pay is banned itself
+IAdditionalCost.Pay(Player)	Costs/DiscardACreatureCardAdditionalCost.cs	the cost's ICost face runs its own IAdditionalCost payment; ICost.Pay is banned itself
+IAdditionalCost.Pay(Player)	Costs/EscalateDiscardAdditionalCost.cs	the cost's ICost face runs its own IAdditionalCost payment; ICost.Pay is banned itself
+IAdditionalCost.Pay(Player)	Costs/PrintedAdditionalCosts.cs	the cost's ICost face runs its own IAdditionalCost payment; ICost.Pay is banned itself
+IAdditionalCost.Pay(Player)	Costs/SacrificeAnArtifactOrDiscardCardAdditionalCost.cs	the cost's ICost face runs its own IAdditionalCost payment; ICost.Pay is banned itself
+IAdditionalCost.Pay(Player)	Costs/SacrificeCreatureOrDiscardCardAdditionalCost.cs	the cost's ICost face runs its own IAdditionalCost payment; ICost.Pay is banned itself
+IAdditionalCost.Pay(Player)	Payments/Payment.cs	Payment.Execute pays the components of a TotalCost, once the whole plan is validated (CR 601.2h)
+IBusAwareCost.Pay(Player, IEventBus)	Payments/Payment.cs	Payment.Execute pays the parts of a TotalCost, on the game's bus (CR 602.2b, 701.21)
+ICost.Pay(Player)	Payments/Payment.cs	Payment.Execute pays the parts of a TotalCost, once the whole plan is validated (CR 602.2b, 601.2h)
+IAlternativeCost.PayAtCast(ICard, Player)	Payments/Payment.cs	Payment.Execute pays the alternative cost (CR 118.9)
+ManaPool.Remove(IEnumerable<ManaUnit>)	Payments/Payment.cs	Payment works out on a copy of the pool which units pay a plan
+Player.SpendFor(ManaCost, ManaSpendContext)	Payments/Payment.cs	Payment.Execute spends the mana of the plan (CR 601.2h)
+Player.SpendUnits(IReadOnlyList<ManaUnit>, ICard?)	Payments/Payment.cs	Payment.Execute spends the units the plan names (CR 106.6)
+new ManaPaymentResolver	Payments/PaymentContext.cs	PaymentContext.Search: Payment's own source search
+ManaPool.Remove(IEnumerable<ManaUnit>)	Players/Player.cs	the only writer of a pool: the spends Payment calls
+Player.PayManaUnderSpendContext(ManaCost, ManaSpendContext)	Players/Player.cs	PayMana is PayManaUnderSpendContext with no context; both are banned elsewhere

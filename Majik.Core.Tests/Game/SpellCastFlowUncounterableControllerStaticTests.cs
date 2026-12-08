@@ -13,6 +13,7 @@ using Majik.Core.StateMachine;
 using Majik.Core.Zones;
 using Majik.TestSupport;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.Game;
 
@@ -57,7 +58,7 @@ public class SpellCastFlowUncounterableControllerStaticTests
 
         var bear = _game.Place(_alice, new Creature("Grizzly Bears", "{1}{G}", 2, 2), ZoneType.Hand);
         var agent = new ScriptedAgent();
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         var spell = await _flow.CastAsync(_alice, bear,
             SpellDefinition.Vanilla(_ => System.Array.Empty<IEffect>()), agent, NewContext());
@@ -75,7 +76,7 @@ public class SpellCastFlowUncounterableControllerStaticTests
 
         var bolt = _game.Place(_alice, new Instant("Lightning Bolt", "{R}"), ZoneType.Hand);
         var agent = new ScriptedAgent();
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         var spell = await _flow.CastAsync(_alice, bolt,
             SpellDefinition.Vanilla(_ => System.Array.Empty<IEffect>()), agent, NewContext());
@@ -93,7 +94,7 @@ public class SpellCastFlowUncounterableControllerStaticTests
 
         var bear = _game.Place(_bob, new Creature("Grizzly Bears", "{1}{G}", 2, 2), ZoneType.Hand);
         var agent = new ScriptedAgent();
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         var ctx = new GameContext(_bob, new[] { _alice, _bob }, _bob, 1, StepStateType.PreCombatMain, _stack);
         var spell = await _flow.CastAsync(_bob, bear,
@@ -112,7 +113,7 @@ public class SpellCastFlowUncounterableControllerStaticTests
 
         var bear = _game.Place(_alice, new Creature("Grizzly Bears", "{1}{G}", 2, 2), ZoneType.Hand);
         var agent = new ScriptedAgent();
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         var spell = await _flow.CastAsync(_alice, bear,
             SpellDefinition.Vanilla(_ => System.Array.Empty<IEffect>()), agent, NewContext());
@@ -130,7 +131,7 @@ public class SpellCastFlowUncounterableControllerStaticTests
 
         var bolt = _game.Place(_alice, new Instant("Lightning Bolt", "{R}"), ZoneType.Hand);
         var agent = new ScriptedAgent();
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         var spell = await _flow.CastAsync(_alice, bolt,
             SpellDefinition.Vanilla(_ => System.Array.Empty<IEffect>()), agent, NewContext());

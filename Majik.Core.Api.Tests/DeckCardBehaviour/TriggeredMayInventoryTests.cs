@@ -51,7 +51,6 @@ public sealed class TriggeredMayInventoryTests
         ["Voltaic Brawler"] = "correct: no energy to pay {E}",
         ["Ugin's Labyrinth"] = "correct: no colorless card with mana value 7 or greater in hand",
         ["Kraul Harpooner"] = "#4378: the fight is not built, so nothing is asked",
-        ["Oblivion Sower"] = "#4377: the cast trigger has no target opponent in a game and does nothing",
     };
 
     private static readonly string[] Lands =

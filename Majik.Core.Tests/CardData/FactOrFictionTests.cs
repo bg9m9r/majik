@@ -12,6 +12,7 @@ using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
 using Majik.TestSupport;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -113,7 +114,7 @@ public class FactOrFictionTests
         var effects = def.EffectFactory(new ChosenSpellParams(
             ModeIndex: null, X: null,
             Targets: new IReadOnlyList<object>[] { new object[] { _bob } },
-            Mana: ManaPayment.Empty));
+            Mana: PaymentPlan.Empty));
 
         foreach (var e in effects) e.Execute();
 
@@ -144,7 +145,7 @@ public class FactOrFictionTests
         var effects = def.EffectFactory(new ChosenSpellParams(
             ModeIndex: null, X: null,
             Targets: new IReadOnlyList<object>[] { new object[] { _bob } },
-            Mana: ManaPayment.Empty));
+            Mana: PaymentPlan.Empty));
 
         foreach (var e in effects) e.Execute();
 
@@ -172,7 +173,7 @@ public class FactOrFictionTests
         var effects = def.EffectFactory(new ChosenSpellParams(
             ModeIndex: null, X: null,
             Targets: new IReadOnlyList<object>[] { new object[] { _bob } },
-            Mana: ManaPayment.Empty));
+            Mana: PaymentPlan.Empty));
 
         foreach (var e in effects) e.Execute();
 
@@ -199,7 +200,7 @@ public class FactOrFictionTests
         var effects = def.EffectFactory(new ChosenSpellParams(
             ModeIndex: null, X: null,
             Targets: new IReadOnlyList<object>[] { new object[] { _bob } },
-            Mana: ManaPayment.Empty));
+            Mana: PaymentPlan.Empty));
 
         foreach (var e in effects) e.Execute();
 
@@ -223,7 +224,7 @@ public class FactOrFictionTests
             var effects = def.EffectFactory(new ChosenSpellParams(
                 ModeIndex: null, X: null,
                 Targets: new IReadOnlyList<object>[] { new object[] { _bob } },
-                Mana: ManaPayment.Empty));
+                Mana: PaymentPlan.Empty));
             foreach (var e in effects) e.Execute();
         };
 
@@ -248,7 +249,7 @@ public class FactOrFictionTests
         var effects = def.EffectFactory(new ChosenSpellParams(
             ModeIndex: null, X: null,
             Targets: new IReadOnlyList<object>[] { new object[] { new object() } },
-            Mana: ManaPayment.Empty));
+            Mana: PaymentPlan.Empty));
 
         foreach (var e in effects) e.Execute();
 
@@ -306,7 +307,7 @@ public class FactOrFictionTests
     /// Minimal <see cref="IPlayerAgent"/> base — every decision throws unless a
     /// subclass overrides it. The interface's default methods cover the rest.
     /// </summary>
-    private abstract class StubAgentBase : IPlayerAgent
+    private abstract class StubAgentBase : Majik.TestSupport.StubAgent, IPlayerAgent
     {
         public virtual Task<bool> ChooseYesNoAsync(string question, BotIntent intent, CancellationToken ct = default)
             => Task.FromResult(true);
@@ -329,7 +330,7 @@ public class FactOrFictionTests
             => throw new NotSupportedException();
         public Task<IReadOnlyList<ITriggeredAbility>> OrderTriggersAsync(GameContext ctx, IReadOnlyList<ITriggeredAbility> mine, CancellationToken ct = default)
             => throw new NotSupportedException();
-        public Task<ManaPayment> ChooseManaSourcesAsync(GameContext ctx, ManaCost cost, CancellationToken ct = default)
+        public Task<PaymentAnswer> ChoosePaymentAsync(GameContext ctx, PaymentRequest request, CancellationToken ct = default)
             => throw new NotSupportedException();
         public Task<CombatPlan> DeclareAttackersAsync(GameContext ctx, IReadOnlyList<Permanent> e, CancellationToken ct = default)
             => throw new NotSupportedException();

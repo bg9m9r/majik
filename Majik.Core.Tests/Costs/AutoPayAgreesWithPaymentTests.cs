@@ -48,7 +48,7 @@ public class AutoPayAgreesWithPaymentTests
 
         resolver.TryAutoSelectSources(_alice, cost, out var payment).Should().BeTrue();
         payment.Sources.Should().Contain(wastes);
-        resolver.Pay(_alice, cost, payment).Should().BeTrue();
+        resolver.Pay(_alice, cost, payment.Sources).Should().BeTrue();
     }
 
     [Fact]
@@ -66,7 +66,7 @@ public class AutoPayAgreesWithPaymentTests
         var land = Source("Odd Land", ("{R}", false), ("{R}", true));
         var resolver = new ManaPaymentResolver();
 
-        var act = () => resolver.Pay(_alice, ManaCost.Parse("{R}"), new ManaPayment(new ICard[] { land }));
+        var act = () => resolver.Pay(_alice, ManaCost.Parse("{R}"), new ICard[] { land });
 
         act.Should().NotThrow();
         land.IsTapped.Should().BeTrue();

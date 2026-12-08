@@ -10,6 +10,7 @@ using Majik.Core.Zones;
 using Xunit;
 using Creature = Majik.Core.Cards.Creature;
 using Majik.TestSupport;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData.SpellTemplates;
 
@@ -98,7 +99,7 @@ public class BindCompiledZonesThreadingTests
         var chosen = new ChosenSpellParams(
             ModeIndex: null, X: null,
             Targets: new[] { new object[] { card } },
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
 
         var handBefore = _alice.Zones.Hand.Count;
         foreach (var e in def!.EffectFactory(chosen)) e.Execute();
@@ -162,7 +163,7 @@ public class BindCompiledZonesThreadingTests
         var chosen = new ChosenSpellParams(
             ModeIndex: null, X: null,
             Targets: new[] { new object[] { card } },
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
 
         foreach (var e in def!.EffectFactory(chosen)) e.Execute();
 
@@ -203,7 +204,7 @@ public class BindCompiledZonesThreadingTests
         var chosen = new ChosenSpellParams(
             ModeIndex: null, X: null,
             Targets: new[] { new object[] { bob } },
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
 
         Action resolve = () =>
         {

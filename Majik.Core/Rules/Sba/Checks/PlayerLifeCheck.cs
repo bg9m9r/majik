@@ -13,7 +13,10 @@ public sealed class PlayerLifeCheck : IStateBasedActionCheck
 
     private static bool Execute(SbaContext ctx)
     {
-        var anyExecuted = false;
+        // CR 704.3 — every player who loses in this check loses at the same
+        // time (CR 104.4a: if that is everyone left, the game is a draw).
+        var losers = new List<Majik.Core.Players.Player>();
+        var reasons = new List<string>();
         foreach (var player in ctx.Players)
         {
             if (player.HasLost) continue;
@@ -28,12 +31,15 @@ public sealed class PlayerLifeCheck : IStateBasedActionCheck
 
             if (reason != null)
             {
-                player.MarkLost();
-                ctx.EventBus?.Publish(new PlayerLostEvent(player));
-                ctx.EventBus?.Publish(new StateBasedActionExecutedEvent(reason));
-                anyExecuted = true;
+                losers.Add(player);
+                reasons.Add(reason);
             }
         }
-        return anyExecuted;
+        if (losers.Count == 0) return false;
+
+        // CR 104.5 — they leave the game, by its one procedure (CR 800.4a).
+        Majik.Core.Game.Game.LeaveTheirGame(losers, Majik.Core.Game.LeaveReason.Lost, ctx.EventBus);
+        foreach (var reason in reasons) ctx.EventBus?.Publish(new StateBasedActionExecutedEvent(reason));
+        return true;
     }
 }

@@ -3,6 +3,7 @@ using Majik.Core.Costs;
 using Majik.Core.Domain.DomainEvents;
 using Majik.Core.Domain.Exceptions;
 using Majik.Core.Events;
+using Majik.Core.Payments;
 using Majik.Core.Players;
 using Majik.Core.Stack;
 using Majik.Core.Targeting;
@@ -64,8 +65,10 @@ public class AbilityActivator
     /// Activate an ability with targets and costs (full activation process per Rule 602.2a-d).
     /// <paramref name="game"/> threads the live <see cref="Majik.Core.Game.GameContext"/>
     /// into the context-aware activation gate (CR 602.5c).
+    /// <paramref name="payment"/> is how the player chose to pay; null: the
+    /// mana is already in the pool.
     /// </summary>
-    public void ActivateAbility(IActivatedAbility ability, Player player, IEnumerable<ITarget>? targets = null, IEnumerable<ICost>? costs = null, Majik.Core.Game.GameContext? game = null)
+    public void ActivateAbility(IActivatedAbility ability, Player player, IEnumerable<ITarget>? targets = null, IEnumerable<ICost>? costs = null, Majik.Core.Game.GameContext? game = null, ActivationPayment? payment = null)
     {
         if (ability == null)
         {
@@ -104,7 +107,20 @@ public class AbilityActivator
         // effect.
         // CR 113.7a — the object whose ability this is, before a cost moves it.
         var sourceObject = (ability.Source as Majik.Core.Cards.Card)?.Ref;
-        _costPayment.PayCosts(player, costList, spendContext, _eventBus);
+        if (payment is null)
+        {
+            _costPayment.PayCosts(player, costList, spendContext, _eventBus);
+        }
+        else
+        {
+            var total = TotalCost.Of(costList, player, spendContext, "this ability");
+            var receipt = Payment.Execute(total, payment.Plan, payment.Context);
+            payment.WhenExecuted?.Invoke(receipt);
+            if (!receipt.Paid)
+            {
+                throw new InvalidPlayerActionException(receipt.Failure ?? "Cannot pay the cost");
+            }
+        }
 
         // Create activated ability with targets and costs. CR 602.4 — the
         // ability that goes on the stack must carry the SAME effects /
@@ -131,10 +147,6 @@ public class AbilityActivator
             Label = sourceAbility?.Label,
             KeywordName = sourceAbility?.KeywordName,
         };
-        // CR 400.7 — the object its source is as the ability goes on the stack
-        // (after the costs: a source sacrificed or exiled for them has moved).
-        activatedAbility.SetSourceZoneChangesWhenActivated(
-            (ability.Source as Majik.Core.Cards.Card)?.ZoneChangeCount);
         activatedAbility.SourceObject = sourceObject;
         activatedAbility.CostSacrifice = costList.OfType<Majik.Core.Costs.IRecordsSacrifice>()
             .Select(c => c.Record)
@@ -144,7 +156,9 @@ public class AbilityActivator
             .FirstOrDefault(r => r is not null);
         if (sourceAbility != null && sourceAbility.ChosenTargets.Count > 0)
         {
-            activatedAbility.SetChosenTargets(sourceAbility.ChosenTargets);
+            // CR 602.2b / 400.7 — as the objects they were when chosen, which
+            // was before the costs were paid.
+            activatedAbility.KeepTargetsOf(sourceAbility);
         }
         // GAP 2 — mirror the per-activation chosen X onto the stack object so its
         // resolution effect reads the real X (ResolutionContext.ChosenX), not 0.

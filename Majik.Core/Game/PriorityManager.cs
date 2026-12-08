@@ -154,9 +154,60 @@ public class PriorityManager
 
         _activePlayer = activePlayer;
         DrainPendingTriggers();
-        _state = PriorityState.Initial(activePlayer, Seats.Count);
+        // CR 800.4j — a turn whose player has left the game has no active
+        // player: where they would receive priority, the next player in turn
+        // order does. CR 117.4 — a round is the players in the game, read as
+        // it starts; with fewer than two the game is over and nobody is asked.
+        var first = activePlayer.HasLost ? Game.NextInTurnOrder(Seats, activePlayer) ?? activePlayer : activePlayer;
+        _state = PriorityState.Initial(first, RoundSize());
 
-        _eventBus?.Publish(new PriorityReceivedEvent(activePlayer));
+        _eventBus?.Publish(new PriorityReceivedEvent(first));
+    }
+
+    /// <summary>How many players a round is passed around: those still in the
+    /// game (CR 800.4). A game that is over (fewer than two) keeps its seats.</summary>
+    private int RoundSize()
+    {
+        var seats = Seats;
+        var inGame = seats.Count(p => !p.HasLost);
+        return inGame >= 2 ? inGame : seats.Count;
+    }
+
+    /// <summary>
+    /// CR 800.4a — <paramref name="player"/> has left the game in the middle of
+    /// a round: they are not in it any more. If they had priority, it passes
+    /// to the next player in turn order who is still in the game. A pass they
+    /// had made no longer counts; the passes the other players made stand, so
+    /// the round still ends when all of them have passed in succession
+    /// (CR 117.4).
+    /// </summary>
+    internal void PlayerLeft(Player player)
+    {
+        ArgumentNullException.ThrowIfNull(player);
+        if (_state?.CurrentPlayer is not { } current) return;
+        var seats = Seats;
+        if (!seats.Contains(player)) return;
+
+        // The players who have passed are the PassCount players before the
+        // holder, in the round as it was (the players in the game, and the
+        // one who has just left).
+        var round = seats.Where(p => !p.HasLost || ReferenceEquals(p, player)).ToList();
+        var holderAt = round.FindIndex(p => ReferenceEquals(p, current));
+        var hadPassed = false;
+        for (var back = 1; back <= _state.PassCount && back < round.Count && holderAt >= 0; back++)
+        {
+            var passer = round[((holderAt - back) % round.Count + round.Count) % round.Count];
+            if (ReferenceEquals(passer, player)) hadPassed = true;
+        }
+
+        var size = RoundSize();
+        var passes = Math.Min(hadPassed ? _state.PassCount - 1 : _state.PassCount, size);
+        var holder = ReferenceEquals(current, player) ? Game.NextInTurnOrder(seats, player) : current;
+        _state = PriorityState.Resume(holder, _state.ActivePlayer, passes, size);
+        if (holder is not null && !ReferenceEquals(holder, current))
+        {
+            _eventBus?.Publish(new PriorityReceivedEvent(holder));
+        }
     }
 
     /// <summary>
@@ -174,7 +225,7 @@ public class PriorityManager
             throw new InvalidGameStateException($"Player {player.Name} is not in the game");
         }
 
-        _state = (_state ?? PriorityState.Reset(Seats.Count)).WithCurrentPlayer(player);
+        _state = (_state ?? PriorityState.Reset(RoundSize())).WithCurrentPlayer(player);
 
         _eventBus?.Publish(new PriorityReceivedEvent(player));
     }
@@ -201,11 +252,11 @@ public class PriorityManager
             return;
         }
 
-        // Move to next player in turn order (APNAP)
+        // Move to the next player in turn order (CR 117.3d) who is still in
+        // the game (CR 800.4a).
         var seats = Seats;
-        var currentIndex = seats.IndexOf(_state.CurrentPlayer!);
-        var nextIndex = (currentIndex + 1) % seats.Count;
-        var nextPlayer = seats[nextIndex];
+        var nextPlayer = Game.NextInTurnOrder(seats, _state.CurrentPlayer!)
+            ?? seats[(seats.IndexOf(_state.CurrentPlayer!) + 1) % seats.Count];
 
         DrainPendingTriggers();
         _state = _state.WithCurrentPlayerKeepPassCount(nextPlayer);

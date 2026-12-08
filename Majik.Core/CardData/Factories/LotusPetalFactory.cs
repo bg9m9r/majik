@@ -93,6 +93,6 @@ public static class LotusPetalFactory
     private static void SacrificePetal(Artifact petal, Player player)
     {
         var sacrifice = new Majik.Core.Costs.SacrificeSelfCost(petal);
-        if (sacrifice.CanPay(player)) sacrifice.Pay(player);
+        if (sacrifice.CanPay(player)) Majik.Core.Abilities.ManaAbilityCosts.Pays(sacrifice)(player);
     }
 }

@@ -200,9 +200,9 @@ public static class RoxanneStarfallSavantFactory
             return true;
         });
 
-        var addManaEffect = new Effect(
+        var addManaEffect = Effect.WithContext(
             $"{CardName} — add one mana of the type the artifact token produced",
-            () =>
+            rc =>
             {
                 var controller = pendingController;
                 var bonus = pendingBonus;
@@ -210,7 +210,7 @@ public static class RoxanneStarfallSavantFactory
                 pendingBonus = null;
                 if (controller != null && bonus != null)
                 {
-                    controller.AddManaToPool(bonus);
+                    controller.AddManaToPool(bonus, rc.ManaSource(card), Majik.Core.Mana.ManaDuration.Step);
                 }
             });
 

@@ -393,10 +393,7 @@ public class CommanderDamageInCombatTests
         commander.Controller.Should().BeSameAs(game.Bob);
         Dealt(game, commander, game.Bob).Should().Be(2);
 
-        // The combat damage is dealt through the damage funnel by hand: the
-        // turn driver does not yet let a stolen creature attack (#4955).
-        using (game.Game.EnterScope())
-            DamageFunnel.Deal(game.Alice, 2, commander, combat: true);
+        await AttackAsync(game, game.Bob, game.Alice, turn: 3, commander);
 
         Dealt(game, commander, game.Alice).Should().Be(2, "CR 903.10a: its owner too");
         Dealt(game, commander, game.Bob).Should().Be(2);
@@ -423,13 +420,9 @@ public class CommanderDamageInCombatTests
 
         await AttackAsync(game, game.Bob, game.Alice, turn: 2, commander);
 
-        // Outside the marker: only the attack may be what fails.
         stolenBy.Should().BeSameAs(game.Bob, "Bob had the commander as combat began");
-        ExpectedFailure.Because(4955, () =>
-        {
-            game.Alice.LifeTotal.Should().Be(38);
-            Dealt(game, commander, game.Alice).Should().Be(2, "CR 903.10a");
-        });
+        game.Alice.LifeTotal.Should().Be(38);
+        Dealt(game, commander, game.Alice).Should().Be(2, "CR 903.10a");
     }
 
     [Fact]
@@ -437,13 +430,12 @@ public class CommanderDamageInCombatTests
     {
         using var game = Table(aliceLibrary: false);
         var commander = game.CommandersOf(game.Alice)[0];
+        // The only card of the library, so the one manifested. A starting
+        // position, not a move: no "command zone instead?" (CR 903.9b).
+        game.Place(game.Alice, commander, ZoneType.Library);
         ManifestedCreature faceDown;
         using (game.Game.EnterScope())
-        {
-            // The only card of the library, so the one manifested.
-            game.Services.Zones.MoveCard(commander, ZoneType.Command, ZoneType.Library, game.Alice);
             faceDown = ManifestEffect.Resolve(game.Alice, game.Services.Zones)!;
-        }
         faceDown.UnderlyingCard.Should().BeSameAs(commander);
         game.Place(game.Alice, "Mountain", ZoneType.Library); // for the turn's draw
 

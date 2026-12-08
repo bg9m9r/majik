@@ -1,6 +1,6 @@
 card	line	proved by	text
 Forgotten Cave	hash	4a5693a80fe6a9f0	
-Forgotten Cave	0	-	(no mana cost) Land
-Forgotten Cave	1	-	This land enters tapped.
-Forgotten Cave	2	-	{T}: Add {R}.
+Forgotten Cave	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land
+Forgotten Cave	1	LandsWithAHandKeywordInAGameTests.ALandWithAHandKeyword_EntersTapped_AndTapsForItsColour, family:enters-tapped(this)	This land enters tapped.
+Forgotten Cave	2	LandsWithAHandKeywordInAGameTests.ALandWithAHandKeyword_EntersTapped_AndTapsForItsColour, family:tap-for-mana(R)	{T}: Add {R}.
 Forgotten Cave	3	family:cycling({R})	Cycling {R}

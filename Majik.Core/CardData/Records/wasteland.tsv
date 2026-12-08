@@ -1,5 +1,5 @@
 card	line	proved by	text
 Wasteland	hash	0a10d54bcabd2e01	
 Wasteland	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land
-Wasteland	1	PoolWideningCardsInAGameTests.TheMines_TapForColorless	{T}: Add {C}.
+Wasteland	1	PoolWideningCardsInAGameTests.TheMines_TapForColorless, family:tap-for-mana(C)	{T}: Add {C}.
 Wasteland	2	PoolWideningCardsInAGameTests.AMine_IsSacrificedToDestroyALand	{T}, Sacrifice this land: Destroy target nonbasic land.

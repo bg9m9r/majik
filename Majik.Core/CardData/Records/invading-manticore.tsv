@@ -1,0 +1,4 @@
+card	line	proved by	text
+Invading Manticore	hash	28e5ae1694dec24a	
+Invading Manticore	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{5}{R} Creature — Zombie Manticore 4/5
+Invading Manticore	1	family:amass(you;2 Zombies;this enters)	When this creature enters, amass Zombies 2.

@@ -7,6 +7,7 @@ using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
+using Majik.Core.Services;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -256,7 +257,7 @@ public static class KozileksReturnFactory
                     // CR 608.2 — "If you do, this card deals 5 damage to each
                     // creature." Gated on the exile succeeding above
                     // (CR 109.5 sweep over every supplied battlefield).
-                    foreach (var pl in allPlayers)
+                    foreach (var pl in ApnapOrdering.PlayersThisTurn(allPlayers))
                     {
                         foreach (var creature in pl.Zones.Battlefield.GetCards()
                                      .Creatures().ToList())
@@ -287,7 +288,7 @@ public static class KozileksReturnFactory
                 $"{CardName}: deal {SweepDamage} damage to each creature",
                 () =>
                 {
-                    foreach (var pl in allPlayers)
+                    foreach (var pl in ApnapOrdering.PlayersThisTurn(allPlayers))
                     {
                         foreach (var creature in pl.Zones.Battlefield.GetCards()
                                      .Creatures().ToList())

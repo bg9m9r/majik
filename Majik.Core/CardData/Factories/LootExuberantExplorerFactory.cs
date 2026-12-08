@@ -233,7 +233,6 @@ public static class LootExuberantExplorerFactory
                 caster.Zones.Battlefield.AddCard(pick);
                 pick.SetZone(ZoneType.Battlefield);
                 pick.SetController(caster);
-                if (pick is Permanent perm) perm.MarkEnteredBattlefield();
             }
         }
 

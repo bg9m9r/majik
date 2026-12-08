@@ -128,7 +128,7 @@ public static class GetOutFactory
                 Intent: BotIntent.Bounce,
                 // Agent-prompt: creatures/enchantments the CASTER owns
                 // (CR 109.5 — "you own"). The caster is the spell's controller.
-                CandidateGatherer: _ => caster.Zones.Battlefield.GetCards()
+                CandidateGatherer: ctx => ctx.AllPlayers.SelectMany(pl => pl.Zones.Battlefield.GetCards())
                     .Where(c => c.HasType(CardType.Creature) || c.HasType(CardType.Enchantment))
                     .Where(c => ReferenceEquals(c.Owner, caster))
                     .Cast<object>()

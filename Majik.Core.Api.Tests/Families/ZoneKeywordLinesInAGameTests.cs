@@ -93,8 +93,18 @@ public sealed class ZoneKeywordLinesInAGameTests(ITestOutputHelper output)
         .OrderBy(l => l.Card, StringComparer.Ordinal).ThenBy(l => l.Line)
         .ToList());
 
-    /// <summary>Every line made only of these keywords, of the cards no other rule refuses.</summary>
-    public static IReadOnlyList<ZoneLine> All => Found.Value;
+    // "Cycling [cost]" on a card with a definition is the cycling family's
+    // (CyclingLinesInAGameTests): one line has one proof.
+    private static readonly Lazy<IReadOnlyList<ZoneLine>> Own = new(() =>
+    {
+        var cycling = CyclingLinesInAGameTests.Family.All.Select(l => (l.Card, l.Line)).ToHashSet();
+        return Found.Value.Where(l => !cycling.Contains((l.Card, l.Line))).ToList();
+    });
+
+    /// <summary>The lines this proof plays: every line made only of these
+    /// keywords, of the cards no other rule refuses, but the ones the cycling
+    /// family plays.</summary>
+    public static IReadOnlyList<ZoneLine> All => Own.Value;
 
     /// <summary>The lines this proof claims, as a done record cites them.</summary>
     public static IEnumerable<((string Card, int Line), string Citation)> Claims() =>
@@ -247,7 +257,7 @@ public sealed class ZoneKeywordLinesInAGameTests(ITestOutputHelper output)
             .Should().BeEquivalentTo(Symbols(cost.Mana), $"the ability costs what is printed: {because}");
         // The card's other text may act when the keyword is used (a trigger
         // on entering, on cycling): what it does is that line's proof.
-        var bare = Records.Lines(row).Where(l => l.Line > 0).All(l => All.Any(z => z.Card == row.Name && z.Line == l.Line));
+        var bare = Records.Lines(row).Where(l => l.Line > 0).All(l => Found.Value.Any(z => z.Card == row.Name && z.Line == l.Line));
 
         var targets = ability.TargetRequests.Count > 0 ? new object[] { bears } : [];
         const int x = 2;

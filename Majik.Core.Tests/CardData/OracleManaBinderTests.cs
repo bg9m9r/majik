@@ -1,3 +1,4 @@
+using Majik.TestSupport;
 using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.CardData;
@@ -399,7 +400,7 @@ public class OracleManaBinderTests
 
         var success = resolver.Pay(
             _alice, ManaCost.Parse("GG"),
-            new Majik.Core.Players.Agents.ManaPayment(new ICard[] { onlyRestricted }),
+            new ICard[] { onlyRestricted },
             spentOn: spell, out _, out _);
 
         success.Should().BeFalse(

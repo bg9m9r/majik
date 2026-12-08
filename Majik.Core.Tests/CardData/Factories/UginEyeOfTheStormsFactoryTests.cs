@@ -200,7 +200,7 @@ public class UginEyeOfTheStormsFactoryTests
         ugin.Loyalty.Should().Be(7, "0: ability leaves loyalty unchanged");
         // {C} maps to the generic bucket today (ManaCost has no dedicated
         // colourless bucket — see ManaCost.Parse note at the {C} branch).
-        _alice.ManaPool.Generic.Should().Be(3, "Add {C}{C}{C}");
+        _alice.ManaPool.Colorless.Should().Be(3, "Add {C}{C}{C}");
     }
 
     [Fact]

@@ -1,4 +1,5 @@
 using Majik.Core.Mana;
+using Majik.Core.Payments;
 using Majik.Core.Players;
 using Majik.Core.ValueObjects;
 
@@ -51,20 +52,11 @@ public class ManaAbility : IManaAbility
     }
 
     /// <summary>
-    /// Optional spend-restriction stamped on every unit of mana this
-    /// ability generates (Cavern of Souls' chosen-type rider, Eldrazi
-    /// Temple's "spend only on Eldrazi spells/abilities", Mishra's
-    /// Workshop's artifact-only rider, …). <c>null</c> ⇒ vanilla mana.
-    /// CR 106.4 — the restriction is part of the mana's provenance, not
-    /// the ability itself, and applies at spend time.
-    ///
-    /// <para>The payment gate is now live: the
-    /// <see cref="Majik.Core.Costs.ManaPaymentResolver"/> stamps this
-    /// restriction onto every colored unit this ability produces (a
-    /// <see cref="Majik.Core.Mana.ManaProvenanceSlot"/> carrying the rider)
-    /// and treats such units as unavailable when paying a cost whose spell
-    /// the restriction doesn't satisfy. CR 106.4 — the restriction applies at
-    /// spend time, not generation time.</para>
+    /// CR 106.6 — the "Spend this mana only …" restriction of the mana this
+    /// ability makes (Cavern of Souls, Eldrazi Temple, Mishra's Workshop);
+    /// <c>null</c>: none. Each unit produced carries it
+    /// (<see cref="ManaUnit.Restriction"/>), and it is asked when the unit is
+    /// to be spent.
     /// </summary>
     public SpendRestriction? SpendRestriction { get; private set; }
 
@@ -105,28 +97,16 @@ public class ManaAbility : IManaAbility
     public Func<Cards.Permanent, Player, ManaAbility>? RebuildFor { get; init; }
 
     /// <summary>
-    /// Optional slot-level provenance reaction (CR 106.4 — deferral #1). When
-    /// non-null, the <see cref="Majik.Core.Services.ManaAbilityActivator"/>
-    /// stamps every colored unit this ability produces with a
-    /// <see cref="Majik.Core.Mana.ManaProvenanceSlot"/> whose source is THIS
-    /// ability and whose <c>OnSpent</c> is this delegate — so the
-    /// <see cref="Majik.Core.Costs.ManaPaymentResolver"/> can fire the
-    /// reaction precisely when one of those units pays a cost, carrying the
-    /// object the mana was spent on (the cast card, or null). Arena of Glory's
-    /// exert ability sets this to "grant haste to a creature spell"
-    /// (CR 702.10). <c>null</c> ⇒ vanilla mana, no slot tagging.
-    /// <para>#4384 — the reaction must be to the spell's advantage: a payment
-    /// prefers this ability's mana for a spell it may be spent on, when the
-    /// ability costs nothing beyond tapping
+    /// CR 106.6 — what happens when a unit of this ability's mana is spent
+    /// (Cavern of Souls: "that spell can't be countered"; Arena of Glory's
+    /// exert: the creature spell gains haste); <c>null</c>: nothing. Each unit
+    /// produced carries it (<see cref="ManaUnit.Rider"/>).
+    /// <para>#4384 — a rider is to the spell's advantage: a payment prefers
+    /// this ability's mana for a spell the rider applies to, when the ability
+    /// costs nothing beyond tapping
     /// (<see cref="Majik.Core.Costs.ManaPaymentResolver"/>).</para>
     /// </summary>
-    public Action<Cards.ICard?>? ProvenanceReaction { get; set; }
-
-    /// <summary>#4384 — which spells <see cref="ProvenanceReaction"/> does
-    /// something to, for mana with no spend restriction (Arena of Glory,
-    /// Boseiju): a payment spends it ahead of other mana only for these.
-    /// <c>null</c> ⇒ every spell the mana may be spent on.</summary>
-    public Func<Cards.ICard, bool>? ProvenanceAppliesTo { get; set; }
+    public ManaRider? Rider { get; set; }
 
     public ManaAbility(object source, Player controller, ManaCost manaGenerated, Func<bool>? canActivateCheck = null)
         : this(source, controller, manaGenerated, canActivateCheck, spendRestriction: null)
@@ -138,10 +118,8 @@ public class ManaAbility : IManaAbility
     /// spend-restriction (Cavern of Souls, Eldrazi Temple, future
     /// Mishra's Workshop). <see cref="SpendRestriction"/> is stamped on
     /// every unit produced; the payment-gate enforcement is LIVE — the
-    /// <see cref="Majik.Core.Costs.ManaPaymentResolver"/> withholds a restricted
-    /// unit the cast spell doesn't satisfy from the bucketed spend, via the
-    /// per-slot <see cref="Majik.Core.Mana.ManaProvenanceSlot"/> ledger (CR
-    /// 106.4; see property xmldoc).
+    /// a restricted unit does not pay for a spell or ability its restriction
+    /// does not name (CR 106.6; see property xmldoc).
     /// </summary>
     public ManaAbility(
         object source,
@@ -441,7 +419,9 @@ public class ManaAbility : IManaAbility
         if (ExtraCost is not { } cost) return;
         if (cost.Energy > Controller.EnergyCounters
             || (cost.Mana is { IsZero: false } manaCost
-                && !Controller.PayManaUnderSpendContext(manaCost, ManaSpendContext.ForAbilityCost(Source as Cards.ICard)))
+                && !Payment.PayFromPool(
+                    TotalCost.OfMana(manaCost, ManaSpendContext.ForAbilityCost(Source as Cards.ICard)),
+                    PaymentContext.For(Controller)).Paid)
             || !Controller.PayEnergy(cost.Energy))
         {
             throw new InvalidOperationException("Cannot pay the mana ability's cost");

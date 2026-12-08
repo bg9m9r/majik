@@ -12,6 +12,7 @@ using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -87,7 +88,7 @@ public class SlaughterPactTests
             ModeIndex: null,
             X: null,
             Targets: new[] { new object[] { goblin } },
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
 
         foreach (var effect in def.EffectFactory(chosen)) effect.Execute();
 
@@ -117,7 +118,7 @@ public class SlaughterPactTests
             ModeIndex: null,
             X: null,
             Targets: new[] { new object[] { dredger } },
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
 
         foreach (var effect in def.EffectFactory(chosen)) effect.Execute();
 
@@ -150,7 +151,7 @@ public class SlaughterPactTests
         var chosen = new ChosenSpellParams(
             ModeIndex: null, X: null,
             Targets: new[] { new object[] { goblin } },
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
         foreach (var effect in def.EffectFactory(chosen)) effect.Execute();
 
         goblin.Zone.Should().Be(ZoneType.Graveyard);
@@ -193,7 +194,7 @@ public class SlaughterPactTests
         var chosen = new ChosenSpellParams(
             ModeIndex: null, X: null,
             Targets: new[] { new object[] { goblin } },
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
         foreach (var effect in def.EffectFactory(chosen)) effect.Execute();
 
         // Alice's mana pool is empty — PayMana({2}{B}) will fail.
@@ -234,7 +235,7 @@ public class SlaughterPactTests
             var chosen = new ChosenSpellParams(
                 ModeIndex: null, X: null,
                 Targets: new[] { new object[] { goblin } },
-                Mana: ManaPayment.Empty);
+                Mana: PaymentPlan.Empty);
             foreach (var effect in def.EffectFactory(chosen)) effect.Execute();
 
             // Alice CAN pay {2}{B}, but her agent will decline at resolution.
@@ -285,7 +286,7 @@ public class SlaughterPactTests
             var chosen = new ChosenSpellParams(
                 ModeIndex: null, X: null,
                 Targets: new[] { new object[] { goblin } },
-                Mana: ManaPayment.Empty);
+                Mana: PaymentPlan.Empty);
             foreach (var effect in def.EffectFactory(chosen)) effect.Execute();
 
             _alice.AddManaToPool(ManaCost.Parse("{2}{B}"));
@@ -333,7 +334,7 @@ public class SlaughterPactTests
         var chosen = new ChosenSpellParams(
             ModeIndex: null, X: null,
             Targets: new[] { new object[] { goblin } },
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
         foreach (var effect in def.EffectFactory(chosen)) effect.Execute();
 
         // Bob's upkeep first — should NOT fire Alice's pact.

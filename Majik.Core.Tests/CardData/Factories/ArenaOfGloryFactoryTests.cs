@@ -252,7 +252,7 @@ public class ArenaOfGloryFactoryTests : IDisposable
     {
         var alice = _game.Alice;
         alice.AddManaToPool(ManaCost.Parse("R"));
-        var land = (Land)_game.Game.CreateCard(alice, "Arena of Glory");
+        var land = (Land)_game.Place(alice, "Arena of Glory");
 
         UntapStepRestrictions.ShouldSkipUntap(land, alice).Should().BeFalse(
             "no exert yet");
@@ -260,7 +260,7 @@ public class ArenaOfGloryFactoryTests : IDisposable
         ExertDoubleRed(land).Activate();
 
         UntapStepRestrictions.ShouldSkipUntap(land, alice).Should().BeTrue(
-            "exerting the land marks it to skip the controller's next untap step (CR 502.1)");
+            "an exerted permanent won't untap during its controller's next untap step (CR 701.43a)");
     }
 
     [Fact]
@@ -269,16 +269,21 @@ public class ArenaOfGloryFactoryTests : IDisposable
         var bus = _game.Services.EventBus;
         var alice = _game.Alice;
         alice.AddManaToPool(ManaCost.Parse("R"));
-        var land = (Land)_game.Game.CreateCard(alice, "Arena of Glory");
+        var land = (Land)_game.Place(alice, "Arena of Glory");
 
         ExertDoubleRed(land).Activate();
         UntapStepRestrictions.ShouldSkipUntap(land, alice).Should().BeTrue();
 
-        // Controller's next Untap step fires → the one-shot exert skip lifts.
+        // The untap step's event comes before its untap (TurnDriver), so the
+        // restriction still holds as that step begins...
         bus.Publish(new StepStartedEvent(StepStateType.Untap, alice));
+        UntapStepRestrictions.ShouldSkipUntap(land, alice).Should().BeTrue(
+            "it holds through her next untap step");
 
+        // ...and ends as the step after it begins.
+        bus.Publish(new StepStartedEvent(StepStateType.Upkeep, alice));
         UntapStepRestrictions.ShouldSkipUntap(land, alice).Should().BeFalse(
-            "the exert skip is a one-shot — it lifts after the controller's next untap step");
+            "only her next untap step (CR 701.43a)");
     }
 
     // -----------------------------------------------------------------------
@@ -294,16 +299,16 @@ public class ArenaOfGloryFactoryTests : IDisposable
         var land = (Land)_game.Game.CreateCard(alice, "Arena of Glory");
         var exert = ExertDoubleRed(land);
 
-        alice.ManaProvenance.Should().BeEmpty();
+        RiderUnits(alice).Should().BeEmpty();
 
         new ManaAbilityActivator().ActivateManaAbility(exert, alice);
 
         // {R}{R} produced → two red provenance slots tagged with the exert
         // ability (CR 106.4). The paid {R} from the pool was untagged, so it
         // adds no slots.
-        alice.ManaProvenance.Should().HaveCount(2);
-        alice.ManaProvenance.Should().OnlyContain(s =>
-            s.Color == ManaColor.Red && ReferenceEquals(s.Source, exert));
+        RiderUnits(alice).Should().HaveCount(2);
+        RiderUnits(alice).Should().OnlyContain(u =>
+            u.Color == ManaColor.Red && u.Source == land.Ref && ReferenceEquals(u.Rider, exert.Rider));
     }
 
     [Fact]
@@ -321,7 +326,7 @@ public class ArenaOfGloryFactoryTests : IDisposable
         var goblin = new Creature("Goblin", "R", 1, 1) { Owner = alice, ActiveEffects = _game.Services.Effects };
         _game.Place(alice, goblin, ZoneType.Hand);
         var resolver = new ManaPaymentResolver();
-        resolver.Pay(alice, ManaCost.Parse("R"), ManaPayment.Empty, spentOn: goblin, out _, out _)
+        resolver.Pay(alice, ManaCost.Parse("R"), Array.Empty<ICard>(), spentOn: goblin, out _, out _)
             .Should().BeTrue();
 
         Resolve(goblin);
@@ -340,12 +345,12 @@ CombatAbilities.HasHaste(goblin).Should().BeTrue(
         var bolt = new Instant("Bolt", "R") { Owner = alice };
         _game.Place(alice, bolt, ZoneType.Hand);
         var resolver = new ManaPaymentResolver();
-        resolver.Pay(alice, ManaCost.Parse("R"), ManaPayment.Empty, spentOn: bolt, out _, out _)
+        resolver.Pay(alice, ManaCost.Parse("R"), Array.Empty<ICard>(), spentOn: bolt, out _, out _)
             .Should().BeTrue();
 
         // The provenance slot was consumed (spent on a noncreature) — the
         // reaction fired but granted nothing; one tagged slot remains floating.
-        alice.ManaProvenance.Should().HaveCount(1,
+        RiderUnits(alice).Should().HaveCount(1,
             "one exert {R} was spent on the noncreature; the other is still floating");
     }
 
@@ -359,7 +364,7 @@ CombatAbilities.HasHaste(goblin).Should().BeTrue(
         var goblin = new Creature("Goblin", "R", 1, 1) { Owner = alice, ActiveEffects = _game.Services.Effects };
         _game.Place(alice, goblin, ZoneType.Hand);
         var resolver = new ManaPaymentResolver();
-        resolver.Pay(alice, ManaCost.Parse("R"), ManaPayment.Empty, spentOn: goblin, out _, out _)
+        resolver.Pay(alice, ManaCost.Parse("R"), Array.Empty<ICard>(), spentOn: goblin, out _, out _)
             .Should().BeTrue();
 
         Resolve(goblin);
@@ -385,7 +390,7 @@ CombatAbilities.HasHaste(goblin).Should().BeFalse(
         // creature1 spends both exert {R}{R}.
         var creature1 = new Creature("First", "RR", 2, 2) { Owner = alice, ActiveEffects = _game.Services.Effects };
         _game.Place(alice, creature1, ZoneType.Hand);
-        resolver.Pay(alice, ManaCost.Parse("RR"), ManaPayment.Empty, spentOn: creature1, out _, out _)
+        resolver.Pay(alice, ManaCost.Parse("RR"), Array.Empty<ICard>(), spentOn: creature1, out _, out _)
             .Should().BeTrue();
         Resolve(creature1);
 CombatAbilities.HasHaste(creature1).Should().BeTrue("creature1 was paid with the exert mana");
@@ -398,7 +403,7 @@ CombatAbilities.HasHaste(creature1).Should().BeTrue("creature1 was paid with the
         var creature2 = new Creature("Second", "RR", 2, 2) { Owner = alice, ActiveEffects = _game.Services.Effects };
         _game.Place(alice, creature2, ZoneType.Hand);
         resolver.Pay(alice, ManaCost.Parse("RR"),
-            new ManaPayment(new ICard[] { m1, m2 }), spentOn: creature2, out _, out _)
+            new ICard[] { m1, m2 }, spentOn: creature2, out _, out _)
             .Should().BeTrue();
 
         Resolve(creature2);
@@ -421,20 +426,20 @@ CombatAbilities.HasHaste(creature2).Should().BeFalse(
         // Add one untagged {R} (source B — plain mana, no provenance).
         alice.AddManaToPool(ManaCost.Parse("R"));
 
-        alice.ManaProvenance.Should().HaveCount(2, "only source A's {R}{R} is tagged");
+        RiderUnits(alice).Should().HaveCount(2, "only source A's {R}{R} is tagged");
 
         // Spend exactly {R} on a creature — FIFO consumes one source-A slot,
         // firing its haste reaction.
         var goblin = new Creature("Goblin", "R", 1, 1) { Owner = alice, ActiveEffects = _game.Services.Effects };
         _game.Place(alice, goblin, ZoneType.Hand);
         var resolver = new ManaPaymentResolver();
-        resolver.Pay(alice, ManaCost.Parse("R"), ManaPayment.Empty, spentOn: goblin, out _, out _)
+        resolver.Pay(alice, ManaCost.Parse("R"), Array.Empty<ICard>(), spentOn: goblin, out _, out _)
             .Should().BeTrue();
 
         Resolve(goblin);
 CombatAbilities.HasHaste(goblin).Should().BeTrue(
             "the spent {R} came from the tagged exert source ⇒ reaction fired");
-        alice.ManaProvenance.Should().HaveCount(1,
+        RiderUnits(alice).Should().HaveCount(1,
             "one tagged slot consumed; one tagged + one untagged {R} remain");
     }
 
@@ -445,13 +450,17 @@ CombatAbilities.HasHaste(goblin).Should().BeTrue(
         alice.AddManaToPool(ManaCost.Parse("R"));
         var land = (Land)_game.Game.CreateCard(alice, "Arena of Glory");
         new ManaAbilityActivator().ActivateManaAbility(ExertDoubleRed(land), alice);
-        alice.ManaProvenance.Should().HaveCount(2);
+        RiderUnits(alice).Should().HaveCount(2);
 
         alice.EmptyManaPool();
 
-        alice.ManaProvenance.Should().BeEmpty(
+        RiderUnits(alice).Should().BeEmpty(
             "slot provenance dies with the floating mana at end of step/phase (CR 500.4)");
     }
+
+    /// <summary>The units in the pool that carry a rider (CR 106.6).</summary>
+    private static IReadOnlyList<Majik.Core.Mana.ManaUnit> RiderUnits(Majik.Core.Players.Player player) =>
+        player.ManaPool.Units.Where(u => u.Rider is not null).ToList();
 
     /// <summary>The spell resolves: the haste applies to the permanent the
     /// creature spell becomes (CR 611.2, 400.7), via the stack.</summary>

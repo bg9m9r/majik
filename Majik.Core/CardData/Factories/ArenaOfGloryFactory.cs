@@ -41,23 +41,17 @@ namespace Majik.Core.CardData.Factories;
 ///       {R} portion of the cost (CR 602.5 / CR 119.4 — can't pay a cost
 ///       you can't afford).</item>
 ///     <item><c>additionalCostPayer</c> (runs after the {T} tap): pays the
-///       {R} from the pool, marks the land "doesn't untap during your next
-///       untap step" via <see cref="UntapStepRestrictions.MarkPermanentDoesNotUntap"/>
-///       — the Exert clause, CR 502.1 / CR 702.10 — and records the
-///       haste-granting provenance on the controller (see below).</item>
+///       {R} from the pool, exerts the land through
+///       <see cref="Majik.Core.Keywords.ExertAction.Exert"/> (CR 701.43a: it
+///       won't untap during its controller's next untap step) and records
+///       the haste-granting provenance on the controller (see below).</item>
 ///   </list>
-/// - <b>Exert "next untap step" cleanup</b> — same one-shot pattern as
-///   <see cref="FrostLynxFactory"/>: when an <see cref="IEventBus"/> is
-///   supplied, a one-shot <see cref="StepStartedEvent"/> subscription lifts
-///   the untap-skip on the controller's next Untap step. Without a bus the
-///   skip persists in the registry until <see cref="UntapStepRestrictions.Clear"/>
-///   is called (shared test-isolation posture with Mana Vault / Frost Lynx).
 /// - <b>Mana provenance — "if that mana is spent on a creature spell, it
 ///   gains haste until end of turn" (CR 702.10)</b> — slot-level provenance
 ///   (CR 106.4). The exert ability sets a
-///   <see cref="ManaAbility.ProvenanceReaction"/>; the
+///   <see cref="ManaAbility.Rider"/>; the
 ///   <see cref="Majik.Core.Services.ManaAbilityActivator"/> tags each {R} it
-///   produces with a <see cref="Majik.Core.Mana.ManaProvenanceSlot"/> whose
+///   produces with a <see cref="Majik.Core.Mana.ManaUnit"/> whose
 ///   source is the exert ability and whose OnSpent is that reaction. When the
 ///   <see cref="Majik.Core.Costs.ManaPaymentResolver"/> consumes one of those
 ///   tagged units paying a cost, it fires the reaction with the cast card; a
@@ -154,7 +148,7 @@ public static class ArenaOfGloryFactory
         //     the declared {R}): mark the
         //     land "doesn't untap during your next untap step" (Exert, CR
         //     502.1).
-        //   - ProvenanceReaction (CR 702.10 / 106.4): the {R}{R} this ability
+        //   - Rider (CR 702.10 / 106.4): the {R}{R} this ability
         //     produces is slot-tagged with this ability as its source; when
         //     one of those units is spent paying for a creature spell, that
         //     creature gains haste until end of turn. Strictly per-pip — the
@@ -174,35 +168,18 @@ public static class ArenaOfGloryFactory
             additionalCostPayer: ManaAbilityCosts.Declared(new ManaAbilityCost(Mana: ManaCost.Parse("R"), Other: "Costs {R} from your mana pool; exerts it"), controller =>
             {
                 // The printed {R} is the declared mana, paid by the ability.
-                // CR 502.1 / CR 702.10 — Exert: "this land won't untap during
-                // your next untap step." One-shot per-permanent skip, keyed by
-                // a fresh token so repeat exerts stack cleanly; lifts on the
-                // controller's next Untap step when a bus is available
-                // (mirrors FrostLynxFactory's "next untap step" cleanup).
-                var skipToken = new object();
-                UntapStepRestrictions.MarkPermanentDoesNotUntap(skipToken, land);
-
-                if (eventBus != null)
-                {
-                    Action<StepStartedEvent>? cleanup = null;
-                    cleanup = ev =>
-                    {
-                        var sse = ev;
-                        if (sse.StepType != StepStateType.Untap) return;
-                        if (!ReferenceEquals(sse.Player, controller)) return;
-
-                        UntapStepRestrictions.RemoveAll(skipToken);
-                        if (cleanup != null) eventBus.Unsubscribe(cleanup);
-                    };
-                    eventBus.Subscribe(cleanup);
-                }
+                // CR 701.43a — "Exert this land": it won't untap during its
+                // controller's next untap step. The one exert (ExertAction).
+                Majik.Core.Keywords.ExertAction.Exert(land, controller, eventBus);
             }));
 
         // CR 702.10 — "If that mana is spent on a creature spell, it gains
         // haste until end of turn." Fired by the payment resolver for each
         // exert-tagged {R} that pays a cost, carrying the cast card.
-        exert.ProvenanceReaction = spentOn => GrantHasteIfCreature(spentOn, eventBus);
-        exert.ProvenanceAppliesTo = spell => spell.HasType(Majik.Core.Cards.Types.CardType.Creature);
+        exert.Rider = new Majik.Core.Mana.ManaRider(
+            "if that mana is spent on a creature spell, it gains haste until end of turn",
+            spentOn => GrantHasteIfCreature(spentOn, eventBus),
+            static spell => spell.HasType(Majik.Core.Cards.Types.CardType.Creature));
 
         land.AddAbility(exert);
 
@@ -213,7 +190,7 @@ public static class ArenaOfGloryFactory
         Player controller,
         ICard self,
         CardSubtype subtype) =>
-        controller.Zones.Battlefield.GetCards()
+        BattlefieldGroupGatherer.ControlledBy(controller)
             .Any(c => !ReferenceEquals(c, self) && c.HasSubtype(subtype));
 
     /// <summary>

@@ -10,6 +10,7 @@ using Majik.Core.Services;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -158,7 +159,7 @@ public class GoblinSurpriseFactoryTests
             ModeIndex: null,
             X: null,
             Targets: Array.Empty<IReadOnlyList<object>>(),
-            Mana: ManaPayment.Empty,
+            Mana: PaymentPlan.Empty,
             ModeIndexes: new[] { GoblinSurpriseFactory.ModeTokens, GoblinSurpriseFactory.ModePump });
 
         var effects = def.EffectFactory(chosen);

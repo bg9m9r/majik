@@ -1,0 +1,4 @@
+card	line	proved by	text
+Rhet-Crop Spearmaster	hash	aa98d78300f62204	
+Rhet-Crop Spearmaster	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{W} Creature — Human Warrior 3/1
+Rhet-Crop Spearmaster	1	LinesBesideArmyTokenAndExertInAGameTests.ExertedAsItAttacks_ItGetsThePrintedBonusUntilEndOfTurn	You may exert this creature as it attacks. When you do, it gets +1/+0 and gains first strike until end of turn.

@@ -164,7 +164,7 @@ public static class DisturbingMirthFactory
                 if (!sac) return;
 
                 // Pay the optional cost, then draw two (CR 120.2 — "If you do").
-                sacCost.Pay(controller);
+                if (!ResolutionPayment.PayChosen(controller, sacCost)) return;
                 Fx.DrawCards(controller, DrawCount);
             });
 

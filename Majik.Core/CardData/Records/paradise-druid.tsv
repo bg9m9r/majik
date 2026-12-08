@@ -2,4 +2,4 @@ card	line	proved by	text
 Paradise Druid	hash	267fa300ed9fcb11	
 Paradise Druid	0	-	{1}{G} Creature — Elf Druid 2/1
 Paradise Druid	1	-	This creature has hexproof as long as it's untapped.
-Paradise Druid	2	-	{T}: Add one mana of any color.
+Paradise Druid	2	family:tap-for-mana(any color)	{T}: Add one mana of any color.

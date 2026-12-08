@@ -1,5 +1,5 @@
 card	line	proved by	text
 Raffine's Tower	hash	db8e1a971e3d000d	
-Raffine's Tower	0	-	(no mana cost) Land — Plains Island Swamp
-Raffine's Tower	1	-	This land enters tapped.
+Raffine's Tower	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land — Plains Island Swamp
+Raffine's Tower	1	LandsWithAHandKeywordInAGameTests.ATypedLandWithCycling_EntersTapped_AndTapsForEachOfItsTypes, family:enters-tapped(this)	This land enters tapped.
 Raffine's Tower	2	family:cycling({3})	Cycling {3}

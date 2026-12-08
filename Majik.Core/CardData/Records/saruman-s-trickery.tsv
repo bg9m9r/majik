@@ -1,0 +1,5 @@
+card	line	proved by	text
+Saruman's Trickery	hash	d6dcef92d30a26c7	
+Saruman's Trickery	0	-	{1}{U}{U} Instant
+Saruman's Trickery	1	LinesBesideArmyTokenAndExertInAGameTests.TheCounterspell_CountersTargetSpell_UnlessItsControllerPays	Counter target spell.
+Saruman's Trickery	2	family:amass(you;1 Orcs)	Amass Orcs 1.

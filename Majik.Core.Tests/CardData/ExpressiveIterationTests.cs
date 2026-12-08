@@ -6,6 +6,7 @@ using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
 using Majik.TestSupport;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -87,7 +88,7 @@ public class ExpressiveIterationTests
         var effects = spell!.EffectFactory(new Majik.Core.Game.ChosenSpellParams(
             ModeIndex: null, X: null,
             Targets: System.Array.Empty<System.Collections.Generic.IReadOnlyList<object>>(),
-            Mana: Majik.Core.Players.Agents.ManaPayment.Empty));
+            Mana: PaymentPlan.Empty));
         foreach (var e in effects) e.Execute();
 
         _alice.Zones.Hand.GetCards().Should().Contain(c1, "first → hand");
@@ -117,7 +118,7 @@ public class ExpressiveIterationTests
         var effects = spell!.EffectFactory(new Majik.Core.Game.ChosenSpellParams(
             ModeIndex: null, X: null,
             Targets: System.Array.Empty<System.Collections.Generic.IReadOnlyList<object>>(),
-            Mana: Majik.Core.Players.Agents.ManaPayment.Empty));
+            Mana: PaymentPlan.Empty));
 
         var act = () => { foreach (var e in effects) e.Execute(); };
         act.Should().NotThrow();
@@ -135,7 +136,7 @@ public class ExpressiveIterationTests
         var effects = spell!.EffectFactory(new Majik.Core.Game.ChosenSpellParams(
             ModeIndex: null, X: null,
             Targets: System.Array.Empty<System.Collections.Generic.IReadOnlyList<object>>(),
-            Mana: Majik.Core.Players.Agents.ManaPayment.Empty));
+            Mana: PaymentPlan.Empty));
         foreach (var e in effects) e.Execute();
 
         _alice.Zones.Hand.GetCards().Should().Contain(only);
@@ -155,7 +156,7 @@ public class ExpressiveIterationTests
         var effects = spell!.EffectFactory(new Majik.Core.Game.ChosenSpellParams(
             ModeIndex: null, X: null,
             Targets: System.Array.Empty<System.Collections.Generic.IReadOnlyList<object>>(),
-            Mana: Majik.Core.Players.Agents.ManaPayment.Empty));
+            Mana: PaymentPlan.Empty));
         foreach (var e in effects) e.Execute();
 
         _alice.Zones.Hand.GetCards().Should().Contain(c1);

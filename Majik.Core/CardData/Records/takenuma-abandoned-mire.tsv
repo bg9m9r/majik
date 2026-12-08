@@ -1,5 +1,5 @@
 card	line	proved by	text
 Takenuma, Abandoned Mire	hash	157f7650682582af	
 Takenuma, Abandoned Mire	0	-	(no mana cost) Legendary Land
-Takenuma, Abandoned Mire	1	-	{T}: Add {B}.
+Takenuma, Abandoned Mire	1	family:tap-for-mana(B)	{T}: Add {B}.
 Takenuma, Abandoned Mire	2	-	Channel — {3}{B}, Discard this card: Mill three cards, then return a creature or planeswalker card from your graveyard to your hand. This ability costs {1} less to activate for each legendary creature you control.

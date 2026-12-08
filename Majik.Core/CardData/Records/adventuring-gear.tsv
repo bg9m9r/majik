@@ -2,4 +2,4 @@ card	line	proved by	text
 Adventuring Gear	hash	5a31189c97a9f90b	
 Adventuring Gear	0	-	{1} Artifact — Equipment
 Adventuring Gear	1	-	Landfall — Whenever a land you control enters, equipped creature gets +2/+2 until end of turn.
-Adventuring Gear	2	-	Equip {1}
+Adventuring Gear	2	family:equip({1})	Equip {1}

@@ -14,6 +14,7 @@ using Majik.Core.Services;
 using Majik.Core.Tokens;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
+using Majik.TestSupport;
 using Xunit;
 
 namespace Majik.Core.Tests.CardData.Factories;
@@ -42,8 +43,9 @@ namespace Majik.Core.Tests.CardData.Factories;
 [Trait("Color", "G")]
 public class WildwoodMentorFactoryTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     // -----------------------------------------------------------------------
     // Identity + shape
@@ -165,7 +167,6 @@ public class WildwoodMentorFactoryTests
     [Fact]
     public void WildwoodMentor_AttackTrigger_PumpsTargetByMentorPower_UntilEndOfTurn()
     {
-        using var combatScope = CombatMembershipRegistryProvider.PushScope();
         var effects = new ContinuousEffectsService();
 
         var mentor = WildwoodMentorFactory.Create(_alice, triggers: null, effects);
@@ -178,8 +179,7 @@ public class WildwoodMentorFactoryTests
         PlaceOnBattlefield(ally, _alice);
 
         // Both are declared attackers this combat (CR 508.1).
-        CombatMembershipRegistryProvider.Current.RecordAttacker(mentor);
-        CombatMembershipRegistryProvider.Current.RecordAttacker(ally);
+        LiveAttack.Declare(_alice, _bob, mentor, ally);
 
         var attackTrigger = mentor.Abilities.OfType<TriggeredAbility>()
             .Single(t => t.TargetRequests.Any());
@@ -204,7 +204,6 @@ public class WildwoodMentorFactoryTests
     [Fact]
     public void WildwoodMentor_AttackTrigger_XReadAtResolution_CountsCounters()
     {
-        using var combatScope = CombatMembershipRegistryProvider.PushScope();
         var effects = new ContinuousEffectsService();
 
         var mentor = WildwoodMentorFactory.Create(_alice, triggers: null, effects);
@@ -220,8 +219,7 @@ public class WildwoodMentorFactoryTests
         ally.SetController(_alice);
         PlaceOnBattlefield(ally, _alice);
 
-        CombatMembershipRegistryProvider.Current.RecordAttacker(mentor);
-        CombatMembershipRegistryProvider.Current.RecordAttacker(ally);
+        LiveAttack.Declare(_alice, _bob, mentor, ally);
 
         var attackTrigger = mentor.Abilities.OfType<TriggeredAbility>()
             .Single(t => t.TargetRequests.Any());
@@ -240,7 +238,6 @@ public class WildwoodMentorFactoryTests
     [Fact]
     public void WildwoodMentor_AttackTrigger_CandidatePool_ExcludesSelf_AndNonAttackers()
     {
-        using var combatScope = CombatMembershipRegistryProvider.PushScope();
 
         var mentor = WildwoodMentorFactory.Create(_alice);
         PlaceOnBattlefield(mentor, _alice);
@@ -256,8 +253,7 @@ public class WildwoodMentorFactoryTests
         PlaceOnBattlefield(bystander, _alice);
 
         // Mentor and one ally attack; the bystander does NOT.
-        CombatMembershipRegistryProvider.Current.RecordAttacker(mentor);
-        CombatMembershipRegistryProvider.Current.RecordAttacker(attacker);
+        LiveAttack.Declare(_alice, _bob, mentor, attacker);
 
         var attackTrigger = mentor.Abilities.OfType<TriggeredAbility>()
             .Single(t => t.TargetRequests.Any());

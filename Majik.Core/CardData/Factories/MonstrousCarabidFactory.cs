@@ -9,19 +9,20 @@ using Majik.Core.Players;
 namespace Majik.Core.CardData.Factories;
 
 /// <summary>
-/// Named-card factory for Monstrous Carabid (Onslaught, {4}{B}).
+/// Named-card factory for Monstrous Carabid (Alara Reborn, {3}{B}{R}).
 ///
 /// Creature — Insect 4/4. Oracle text (Scryfall):
+///   "This creature attacks each combat if able."
 ///   "Cycling {B/R} ({B/R}, Discard this card: Draw a card.)"
 ///
 /// ## Implemented (v1)
 ///
-/// - <b>Creature — Insect {4}{B} 4/4</b>. Plain-vanilla Onslaught
+/// - <b>Creature — Insect {3}{B}{R} 4/4</b>. An Alara Reborn
 ///   "cycler with stats", printed almost exclusively to be discarded
 ///   for a card and reanimated by Living End / Hypnox / Mind's Desire
 ///   style payoffs. Same shape role as Twisted Abomination + Krosan
 ///   Tusker in the same block.
-/// - <b>Cycling {B/R}</b> (CR 702.29) — routed through the shared
+/// - <b>Cycling {B/R}</b> (CR 702.29; either colour pays the hybrid symbol, CR 107.4e) — routed through the shared
 ///   <see cref="CyclingFactory.Build"/> primitive with cycle cost
 ///   <see cref="ManaCostCost"/>("{B/R}"). The primitive attaches the
 ///   <see cref="ActivatedAbility"/> + a <see cref="KeywordAbility"/>

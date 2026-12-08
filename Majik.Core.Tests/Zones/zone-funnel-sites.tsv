@@ -163,7 +163,7 @@ hand-add	CardData/SpellTemplates/Templates/Control/ControlSpellFactory.cs	1
 hand-add	CardData/SpellTemplates/Templates/Control/MultiBounceTargetTemplate.cs	1
 hand-add	CardData/SpellTemplates/Templates/Library/LibrarySpellFactory.cs	2
 hand-add	CardData/SpellTemplates/Templates/Misc/StubBindTemplates.cs	1
-hand-add	CardData/SpellTemplates/Templates/Search/SearchSpellFactory.cs	2
+hand-add	CardData/SpellTemplates/Templates/Search/SearchSpellFactory.cs	1
 hand-add	Costs/BounceLandPitchAlternativeCost.cs	1
 hand-add	Costs/BuybackAdditionalCost.cs	1
 hand-add	Effects/WishTutorEffect.cs	1
@@ -250,7 +250,6 @@ set-after-add	CardData/Factories/EmperorOfBonesFactory.cs	3
 set-after-add	CardData/Factories/EncroachingWastesFactory.cs	1
 set-after-add	CardData/Factories/EngineeredExplosivesFactory.cs	2
 set-after-add	CardData/Factories/EphemerateFactory.cs	2
-set-after-add	CardData/Factories/EscapeTunnelFactory.cs	1
 set-after-add	CardData/Factories/EsperCharmFactory.cs	1
 set-after-add	CardData/Factories/EtaliPrimalStormFactory.cs	1
 set-after-add	CardData/Factories/EvolvingWildsFactory.cs	1

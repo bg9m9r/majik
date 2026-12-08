@@ -11,6 +11,7 @@ using Majik.Core.StateMachine;
 using Majik.Core.Zones;
 using Xunit;
 using Majik.TestSupport;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData.Definitions;
 
@@ -67,7 +68,7 @@ public class JsonSpellEffectsTests
         var agent = new ScriptedAgent();
         if (chosen != null) agent.QueueTargets(new[] { chosen });
         else agent.QueueTargets(System.Array.Empty<object>());
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         await _flow.CastAsync(_alice, card, def, agent, NewContext(), alternativeCost: null);
         _resolver.ResolveTop(_stack);
@@ -158,7 +159,7 @@ public class JsonSpellEffectsTests
         // Two ordered target slots: fighter ("you control") then other.
         agent.QueueTargets(new[] { fighter });
         agent.QueueTargets(new[] { other });
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         await _flow.CastAsync(_alice, card, def, agent, NewContext(), alternativeCost: null);
         _resolver.ResolveTop(_stack);
@@ -602,7 +603,7 @@ public class JsonSpellEffectsTests
         var agent = new ScriptedAgent();
         if (chosen != null) agent.QueueTargets(new[] { chosen });
         else agent.QueueTargets(System.Array.Empty<object>());
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         var ctx = NewContext();
         await _flow.CastAsync(_alice, card, def, agent, ctx, alternativeCost: null);

@@ -13,6 +13,7 @@ using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -190,7 +191,7 @@ public class CondemnFactoryTests
 
         var def = CondemnFactory.BuildDefinition(o => o);
         var chosen = new ChosenSpellParams(
-            null, null, new[] { new object[] { land } }, ManaPayment.Empty);
+            null, null, new[] { new object[] { land } }, PaymentPlan.Empty);
 
         var act = () => { foreach (var e in def.EffectFactory(chosen)) e.Execute(); };
         act.Should().NotThrow("non-Creature target at resolution is a no-op (CR 608.2b)");
@@ -211,7 +212,7 @@ public class CondemnFactoryTests
 
         var def = CondemnFactory.BuildDefinition(o => o);
         var chosen = new ChosenSpellParams(
-            null, null, new[] { new object[] { creature } }, ManaPayment.Empty);
+            null, null, new[] { new object[] { creature } }, PaymentPlan.Empty);
 
         foreach (var e in def.EffectFactory(chosen)) e.Execute();
 
@@ -232,7 +233,7 @@ public class CondemnFactoryTests
 
         var agent = new ScriptedAgent();
         agent.QueueTargets(new[] { target });
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
         var ctx = new GameContext(
             _alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
 

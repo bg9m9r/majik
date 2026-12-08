@@ -21,14 +21,13 @@ public class ActivatedAbility : IActivatedAbility, IHoldsObjects
 
     // Deferred targeting (Rule 602.2b): target requests are declared at
     // construction time; chosen targets are stored after the activating
-    // player's agent responds during AbilityActivationFlow.ActivateAsync.
-    private IReadOnlyList<IReadOnlyList<object>> _chosenTargets =
-        Array.Empty<IReadOnlyList<object>>();
+    // player's agent responds during AbilityActivationFlow.ActivateAsync
+    // (_held, below: each as the object it was when chosen).
 
     // GAP 2 (per-activation variable-X ledger) — the X chosen by the
     // activating player's agent during AbilityActivationFlow / the TurnDriver
     // dispatcher. Null = no {X} in cost / not yet chosen. Reset per activation
-    // (mirror _chosenTargets) so a re-activation that doesn't choose X cannot
+    // (mirror the chosen targets) so a re-activation that doesn't choose X cannot
     // reuse a stale value.
     private int? _chosenX;
 
@@ -89,19 +88,12 @@ public class ActivatedAbility : IActivatedAbility, IHoldsObjects
     public string? KeywordName { get; init; }
 
     /// <summary>
-    /// CR 400.7 — for the object an activation put on the stack, the zone-change
-    /// count its source had once the costs were paid, so an effect on "this
-    /// permanent" can tell the object that activated it from a later one.
-    /// </summary>
-    public int? SourceZoneChangesWhenActivated { get; private set; }
-
-    internal void SetSourceZoneChangesWhenActivated(int? count) => SourceZoneChangesWhenActivated = count;
-
-    /// <summary>
     /// CR 113.7a / 602.2 — the object of the source card whose ability was
     /// activated, taken before the costs: a source sacrificed to pay for it is
     /// still the object the ability is about, read through
-    /// <see cref="ResolutionContext.SourceView"/>.
+    /// <see cref="ResolutionContext.SourceView"/>. An effect on "this
+    /// permanent" tells it from a later object of the same card with
+    /// <see cref="ResolutionContext.SourceIsStillThatPermanent"/> (CR 400.7).
     /// </summary>
     public ObjectRef? SourceObject { get; internal set; }
 
@@ -118,6 +110,7 @@ public class ActivatedAbility : IActivatedAbility, IHoldsObjects
         {
             if (SourceObject is { } source) yield return source;
             if (CostSacrifice is { } sacrificed) yield return sacrificed.Object;
+            foreach (var target in _held.Objects) yield return target;
         }
     }
 
@@ -218,7 +211,7 @@ public class ActivatedAbility : IActivatedAbility, IHoldsObjects
     /// should read from here, not from the legacy <see cref="Targets"/>
     /// collection.
     /// </summary>
-    public IReadOnlyList<IReadOnlyList<object>> ChosenTargets => _chosenTargets;
+    public IReadOnlyList<IReadOnlyList<object>> ChosenTargets => _held.Chosen;
 
     /// <summary>
     /// GAP 2 — the X chosen by the activating player's agent for a variable-X
@@ -477,38 +470,29 @@ public class ActivatedAbility : IActivatedAbility, IHoldsObjects
     /// <see cref="AbilityActivationFlow.ActivateAsync"/> after the agent
     /// responds to each <see cref="TargetRequest"/>.
     /// </summary>
-    public void SetChosenTargets(IReadOnlyList<IReadOnlyList<object>> chosen)
-    {
-        _chosenTargets = chosen ?? Array.Empty<IReadOnlyList<object>>();
-        // CR 400.7 — a card that changes zones is a new object: remember which
-        // object each chosen card was, for the CR 608.2b recheck (#4601).
-        _targetRefs = new Dictionary<object, ObjectRef>(ReferenceEqualityComparer.Instance);
-        foreach (var slot in _chosenTargets)
-            foreach (var t in slot)
-                if (t is Card card) _targetRefs[card] = card.Ref;
-    }
+    public void SetChosenTargets(IReadOnlyList<IReadOnlyList<object>> chosen) => _held = HeldTargets.Take(chosen);
 
-    private Dictionary<object, ObjectRef> _targetRefs = new(ReferenceEqualityComparer.Instance);
+    /// <summary>CR 602.2b / 400.7 — the object an activation puts on the stack
+    /// has the targets chosen for it, each as the object it was when chosen
+    /// (before the costs were paid).</summary>
+    internal void KeepTargetsOf(ActivatedAbility activated) => _held = activated._held;
+
+    // CR 400.7 — each chosen target as the object it was when chosen.
+    private HeldTargets _held = HeldTargets.None;
 
     /// <summary>
     /// CR 608.2b (#4601) — this ability's targets still legal as it resolves,
-    /// per slot, and whether it resolves at all: each target is judged by its
-    /// requirement's <see cref="TargetRequest.Spec"/> through
-    /// <see cref="TargetEvaluator"/>, the evaluation it was chosen from, for
-    /// this ability's controller (a card that changed zones is a new object,
-    /// CR 400.7; a rider that stopped holding or hexproof, shroud or
-    /// protection gained in response makes it illegal, CR 115.4). If it has
-    /// targets and all are illegal it does not resolve; otherwise it acts on
-    /// the legal ones only.
+    /// per slot, and whether it resolves at all: each target must still be the
+    /// object that was chosen (a card that changed zones is a new object,
+    /// CR 400.7, <see cref="HeldTarget"/>) and is judged by its requirement's
+    /// <see cref="TargetRequest.Spec"/> through <see cref="TargetEvaluator"/>,
+    /// the evaluation it was chosen from, for this ability's controller (a
+    /// rider that stopped holding or hexproof, shroud or protection gained in
+    /// response makes it illegal, CR 115.4). If it has targets and all are
+    /// illegal it does not resolve; otherwise it acts on the legal ones only.
     /// </summary>
-    private (IReadOnlyList<IReadOnlyList<object>> Legal, bool Resolves) RecheckTargets(GameContext? game)
-    {
-        if (TargetRequests.Count == 0 || _chosenTargets.Count == 0) return (_chosenTargets, true);
-        return TargetEvaluator.Recheck(
-            TargetRequests, _chosenTargets, game,
-            new TargetChooser(Controller, Source),
-            t => !(t is Card card && _targetRefs.TryGetValue(card, out var chosenAs) && card.Ref != chosenAs));
-    }
+    private (IReadOnlyList<IReadOnlyList<object>> Legal, bool Resolves) RecheckTargets(GameContext? game) =>
+        TargetEvaluator.Recheck(TargetRequests, _held, game, new TargetChooser(Controller, Source));
 
     /// <summary>
     /// GAP 2 — record the X chosen for this activation (CR 601.2e analogue for
@@ -555,7 +539,7 @@ public class ActivatedAbility : IActivatedAbility, IHoldsObjects
         // permanent) so effects can read "their source" generically off the
         // context (CR 113.7) rather than capturing a specific permanent.
         var rc = ResolutionContext.For(
-            Controller, agent, game, _chosenTargets, ct, source: Source as Cards.Permanent,
+            Controller, agent, game, _held.Chosen, ct, source: Source as Cards.Permanent,
             chosenX: _chosenX)
             with
             {
@@ -564,7 +548,6 @@ public class ActivatedAbility : IActivatedAbility, IHoldsObjects
                 // ResolutionContext.DamageDivision instead of an even-split
                 // fallback. Null on a non-divided ability / no-agent path.
                 DamageDivision = _chosenDamageDivision,
-                SourceZoneChangesWhenActivated = SourceZoneChangesWhenActivated,
                 SourceObject = SourceObject,
                 CostSacrifice = CostSacrifice,
                 CostReturn = CostReturn,
@@ -578,7 +561,7 @@ public class ActivatedAbility : IActivatedAbility, IHoldsObjects
             _resolutionState = ResolutionState.Resolved(DateTime.UtcNow);
             return;
         }
-        if (!ReferenceEquals(recheck.Legal, _chosenTargets)) rc = rc with { ChosenTargets = recheck.Legal };
+        if (!ReferenceEquals(recheck.Legal, _held.Chosen)) rc = rc with { ChosenTargets = recheck.Legal };
 
         // Attribute any counter performed during this ability's resolution to
         // its controller — "a spell or ability you control counters a spell"

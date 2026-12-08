@@ -6,6 +6,7 @@ using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Random;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Bot.Tests.Integration;
 
@@ -29,7 +30,7 @@ public class BotVsRandomAgentTests
     /// Build a 60-card bot-friendly test deck: 20 Plains (basic land) + 40
     /// vanilla 2/1 creatures costing {0}. Zero-cost creatures ensure the
     /// heuristic bot can cast them without any floating mana (the engine
-    /// honours ManaPayment.Empty = "pay from pool" and {0} needs no pool).
+    /// honours PaymentPlan.Empty = "pay from pool" and {0} needs no pool).
     /// The board floods every turn so the bot can attack repeatedly and
     /// reach lethal (20 damage) well within the 30-turn cap. The random
     /// opponent draws the same list but never attacks or casts

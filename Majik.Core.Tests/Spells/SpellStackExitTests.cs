@@ -10,6 +10,7 @@ using Majik.Core.Zones;
 using Xunit;
 using Spell = Majik.Core.Spells.Spell;
 using Majik.TestSupport;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.Spells;
 
@@ -198,7 +199,7 @@ public class SpellStackExitTests
             TargetRequests: Array.Empty<Majik.Core.Players.Agents.TargetRequest>(),
             EffectFactory: _ => new IEffect[] { new Effect("draw", () => { }) });
         var agent = new Majik.Core.Players.Agents.ScriptedAgent();
-        agent.QueueMana(Majik.Core.Players.Agents.ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
         var ctx = new Majik.Core.Game.GameContext(_alice, new[] { _alice }, _alice, 1,
             Majik.Core.StateMachine.StepStateType.PreCombatMain, stack);
 

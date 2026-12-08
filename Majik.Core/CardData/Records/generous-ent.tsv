@@ -1,6 +1,6 @@
 card	line	proved by	text
 Generous Ent	hash	abf8598442794da7	
 Generous Ent	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{5}{G} Creature — Treefolk 5/7
-Generous Ent	1	PredefinedTokenCardsInAGameTests.GenerousEnt_HasReach	Reach
+Generous Ent	1	PredefinedTokenCardsInAGameTests.GenerousEnt_HasReach, family:combat-keyword(reach)	Reach
 Generous Ent	2	family:food(you;1;this enters)	When this creature enters, create a Food token.
 Generous Ent	3	PredefinedTokenCardsInAGameTests.GenerousEnt_Forestcycles_ForAnyForestCard, family:typecycling(Forestcycling;{1})	Forestcycling {1}

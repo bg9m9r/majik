@@ -10,6 +10,7 @@ using Majik.Core.StateMachine;
 using Majik.Core.Zones;
 using Majik.TestSupport;
 using Xunit;
+using Majik.Core.Payments;
 
 public class SpellCastFlowPermissionTests
 {
@@ -47,7 +48,7 @@ public class SpellCastFlowPermissionTests
         var ctx = new GameContext(_alice, new[] { _alice, _bob },
             activePlayer: _bob, 1, StepStateType.End, _stack);
         var agent = new ScriptedAgent();
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         await _flow.CastAsync(_alice, bolt,
             SpellDefinition.Vanilla(_ => System.Array.Empty<IEffect>()),
@@ -91,7 +92,7 @@ public class SpellCastFlowPermissionTests
 
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
         var agent = new ScriptedAgent();
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         var spell = await _flow.CastAsync(_alice, creature,
             SpellDefinition.Vanilla(_ => System.Array.Empty<IEffect>()),
@@ -118,7 +119,7 @@ public class SpellCastFlowPermissionTests
 
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
         var agent = new ScriptedAgent();
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         var spell = await _flow.CastAsync(_alice, creature,
             SpellDefinition.Vanilla(_ => System.Array.Empty<IEffect>()),
@@ -175,7 +176,7 @@ public class SpellCastFlowPermissionTests
 
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
         var agent = new ScriptedAgent();
-        agent.QueueMana(ManaPayment.Empty); // alt mana cost is {0}
+        agent.QueueMana(PaymentAnswer.Proposed); // alt mana cost is {0}
 
         var spell = await _flow.CastAsync(_alice, creature,
             SpellDefinition.Vanilla(_ => System.Array.Empty<IEffect>()),
@@ -203,7 +204,7 @@ public class SpellCastFlowPermissionTests
 
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
         var agent = new ScriptedAgent();
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         var act = async () => await _flow.CastAsync(_alice, creature,
             SpellDefinition.Vanilla(_ => System.Array.Empty<IEffect>()),
@@ -262,7 +263,7 @@ public class SpellCastFlowPermissionTests
         promptedCost.Red.Should().Be(1);
     }
 
-    private sealed class InspectingAgent : IPlayerAgent
+    private sealed class InspectingAgent : Majik.TestSupport.StubAgent, IPlayerAgent
     {
         public int X { get; set; }
         public System.Action<Majik.Core.ValueObjects.ManaCost>? ManaCallback { get; set; }
@@ -274,8 +275,8 @@ public class SpellCastFlowPermissionTests
         public Task<int> ChooseXAsync(GameContext c, ICard s, CancellationToken ct = default) => Task.FromResult(X);
         public Task<int> ChooseModeAsync(GameContext c, IReadOnlyList<string> modes, IReadOnlyList<Majik.Core.Cards.BotIntent>? modeIntents = null, CancellationToken ct = default) => Task.FromResult(0);
         public Task<IReadOnlyList<ITriggeredAbility>> OrderTriggersAsync(GameContext c, IReadOnlyList<ITriggeredAbility> mine, CancellationToken ct = default) => Task.FromResult(mine);
-        public Task<ManaPayment> ChooseManaSourcesAsync(GameContext c, Majik.Core.ValueObjects.ManaCost cost, CancellationToken ct = default)
-        { ManaCallback?.Invoke(cost); return Task.FromResult(ManaPayment.Empty); }
+        public Task<PaymentAnswer> ChoosePaymentAsync(GameContext c, PaymentRequest cost, CancellationToken ct = default)
+        { ManaCallback?.Invoke(cost.Mana); return Task.FromResult(PaymentAnswer.Proposed); }
         public Task<CombatPlan> DeclareAttackersAsync(GameContext c, IReadOnlyList<Permanent> e, CancellationToken ct = default) => Task.FromResult(CombatPlan.None);
         public Task<BlockPlan> DeclareBlockersAsync(GameContext c, IReadOnlyList<Permanent> a, IReadOnlyList<Permanent> e, CancellationToken ct = default) => Task.FromResult(BlockPlan.None);
         public Task<Majik.Core.Keywords.ScryAction.ScryDecision> ChooseScryDecisionAsync(GameContext? ctx, IReadOnlyList<ICard> peeked, CancellationToken ct = default)

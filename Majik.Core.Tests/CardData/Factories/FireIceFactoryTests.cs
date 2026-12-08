@@ -10,6 +10,7 @@ using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using ManaColorEnum = Majik.Core.ValueObjects.ManaColor;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -107,7 +108,7 @@ public class FireIceFactoryTests : IDisposable
     {
         var def = FireFactory.BuildSpellDefinition(resolver: x => x);
         var chosen = new ChosenSpellParams(null, null,
-            new[] { new object[] { _bob } }, ManaPayment.Empty);
+            new[] { new object[] { _bob } }, PaymentPlan.Empty);
 
         foreach (var e in def.EffectFactory(chosen)) e.Execute();
 
@@ -123,7 +124,7 @@ public class FireIceFactoryTests : IDisposable
 
         var def = FireFactory.BuildSpellDefinition(resolver: x => x);
         var chosen = new ChosenSpellParams(null, null,
-            new[] { new object[] { _bob, creature } }, ManaPayment.Empty);
+            new[] { new object[] { _bob, creature } }, PaymentPlan.Empty);
 
         foreach (var e in def.EffectFactory(chosen)) e.Execute();
 
@@ -147,7 +148,7 @@ public class FireIceFactoryTests : IDisposable
                 [_bob] = 0,
             });
         var chosen = new ChosenSpellParams(null, null,
-            new[] { new object[] { _bob, creature } }, ManaPayment.Empty);
+            new[] { new object[] { _bob, creature } }, PaymentPlan.Empty);
 
         foreach (var e in def.EffectFactory(chosen)) e.Execute();
 
@@ -161,7 +162,7 @@ public class FireIceFactoryTests : IDisposable
         // Resolver maps the chosen token to a non-damageable object → illegal.
         var def = FireFactory.BuildSpellDefinition(resolver: _ => new object());
         var chosen = new ChosenSpellParams(null, null,
-            new[] { new object[] { _bob } }, ManaPayment.Empty);
+            new[] { new object[] { _bob } }, PaymentPlan.Empty);
 
         foreach (var e in def.EffectFactory(chosen)) e.Execute();
 
@@ -227,7 +228,7 @@ public class FireIceFactoryTests : IDisposable
 
         var def = IceFactory.BuildSpellDefinition(_alice, resolver: x => x);
         var chosen = new ChosenSpellParams(null, null,
-            new[] { new object[] { creature } }, ManaPayment.Empty);
+            new[] { new object[] { creature } }, PaymentPlan.Empty);
 
         foreach (var e in def.EffectFactory(chosen)) e.Execute();
 
@@ -252,7 +253,7 @@ public class FireIceFactoryTests : IDisposable
 
         var def = IceFactory.BuildSpellDefinition(_alice, resolver: x => x);
         var chosen = new ChosenSpellParams(null, null,
-            new[] { new object[] { land } }, ManaPayment.Empty);
+            new[] { new object[] { land } }, PaymentPlan.Empty);
 
         foreach (var e in def.EffectFactory(chosen)) e.Execute();
 
@@ -270,7 +271,7 @@ public class FireIceFactoryTests : IDisposable
 
         var def = IceFactory.BuildSpellDefinition(_alice, resolver: _ => new object());
         var chosen = new ChosenSpellParams(null, null,
-            new[] { new object[] { _bob } }, ManaPayment.Empty);
+            new[] { new object[] { _bob } }, PaymentPlan.Empty);
 
         foreach (var e in def.EffectFactory(chosen)) e.Execute();
 
@@ -287,7 +288,7 @@ public class FireIceFactoryTests : IDisposable
 
         var def = IceFactory.BuildSpellDefinition(_alice, resolver: x => x);
         var chosen = new ChosenSpellParams(null, null,
-            new[] { new object[] { creature } }, ManaPayment.Empty);
+            new[] { new object[] { creature } }, PaymentPlan.Empty);
 
         foreach (var e in def.EffectFactory(chosen)) e.Execute();
 

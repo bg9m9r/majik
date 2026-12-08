@@ -64,7 +64,6 @@ public class AbilityCostSpendRestrictionGateTests
             spell => spell.Card.HasSubtype(CardSubtype.Eldrazi));
         _alice.AddManaToPool(
             ManaCost.Parse("CC"),
-            provenanceSource: "eldrazi-temple",
             restriction: restriction);
 
         _alice.ManaPool.Colorless.Should().Be(2, "the restricted {C}{C} is floating");
@@ -88,7 +87,6 @@ public class AbilityCostSpendRestrictionGateTests
             abilityCtx => abilityCtx.SourceHasSubtype(CardSubtype.Eldrazi));
         _alice.AddManaToPool(
             ManaCost.Parse("CC"),
-            provenanceSource: "eldrazi-temple",
             restriction: restriction);
 
         var eldraziSource = new Creature(
@@ -121,7 +119,6 @@ public class AbilityCostSpendRestrictionGateTests
 
         _alice.AddManaToPool(
             doubleAbility.ManaGenerated,
-            provenanceSource: doubleAbility,
             restriction: doubleAbility.SpendRestriction);
         _alice.ManaPool.Green.Should().Be(2);
 
@@ -153,7 +150,6 @@ public class AbilityCostSpendRestrictionGateTests
             .First(a => a.ManaGenerated.Green == 2);
         _alice.AddManaToPool(
             doubleAbility.ManaGenerated,
-            provenanceSource: doubleAbility,
             restriction: doubleAbility.SpendRestriction);
 
         var cost = new ManaCostCost("G");
@@ -180,7 +176,6 @@ public class AbilityCostSpendRestrictionGateTests
             ctx => ctx.SourceHasSubtype(CardSubtype.Eldrazi));
         _alice.AddManaToPool(
             ManaCost.Parse("CC"),
-            provenanceSource: "eldrazi-temple",
             restriction: restriction);
 
         // A NON-Eldrazi artifact with a {1} activated ability.
@@ -210,7 +205,6 @@ public class AbilityCostSpendRestrictionGateTests
             ctx => ctx.SourceHasSubtype(CardSubtype.Eldrazi));
         _alice.AddManaToPool(
             ManaCost.Parse("CC"),
-            provenanceSource: "eldrazi-temple",
             restriction: restriction);
 
         // An ELDRAZI creature with a {1} activated ability — its source satisfies

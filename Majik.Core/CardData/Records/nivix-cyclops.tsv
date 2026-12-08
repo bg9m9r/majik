@@ -1,5 +1,5 @@
 card	line	proved by	text
 Nivix Cyclops	hash	96db099b7c23696c	
 Nivix Cyclops	0	-	{1}{U}{R} Creature — Cyclops 1/4
-Nivix Cyclops	1	-	Defender
+Nivix Cyclops	1	family:combat-keyword(defender)	Defender
 Nivix Cyclops	2	-	Whenever you cast an instant or sorcery spell, this creature gets +3/+0 until end of turn and can attack this turn as though it didn't have defender.

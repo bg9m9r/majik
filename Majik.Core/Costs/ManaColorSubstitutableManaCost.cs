@@ -51,31 +51,5 @@ public sealed class ManaColorSubstitutableManaCost : ManaCostCost
             ? _printedCost.WithColoredFoldedToGeneric()
             : _printedCost;
 
-    public override bool CanPay(Player player)
-    {
-        if (player == null)
-        {
-            return false;
-        }
-
-        return player.ManaPool.CanPay(EffectiveCost());
-    }
-
-    public override void Pay(Player player)
-    {
-        ArgumentNullException.ThrowIfNull(player);
-
-        var effective = EffectiveCost();
-        if (!player.ManaPool.CanPay(effective))
-        {
-            throw new Domain.Exceptions.InvalidPlayerActionException(
-                $"Cannot pay mana cost: {Description}");
-        }
-
-        if (!player.PayMana(effective))
-        {
-            throw new Domain.Exceptions.InvalidPlayerActionException(
-                $"Failed to pay mana cost: {Description}");
-        }
-    }
+    public override ValueObjects.ManaCost CostFor(Player? player) => EffectiveCost();
 }

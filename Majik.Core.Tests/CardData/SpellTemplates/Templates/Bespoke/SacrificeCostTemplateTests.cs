@@ -10,6 +10,7 @@ using Majik.Core.Players;
 using Majik.Core.ValueObjects;
 using Xunit;
 using Majik.TestSupport;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData.SpellTemplates.Templates.Bespoke;
 
@@ -161,7 +162,7 @@ public class SacrificeCostTemplateTests
         def.Should().NotBeNull();
 
         var chosen = new Majik.Core.Game.ChosenSpellParams(
-            null, null, Array.Empty<IReadOnlyList<object>>(), Majik.Core.Players.Agents.ManaPayment.Empty);
+            null, null, Array.Empty<IReadOnlyList<object>>(), PaymentPlan.Empty);
         foreach (var effect in def!.EffectFactory(chosen))
             effect.Execute();
 
