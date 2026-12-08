@@ -1204,13 +1204,10 @@ public sealed class TurnDriver
                         return await MdfcCastFlow.PlayBackLandFaceAsync(
                             frontCard: castCard,
                             backFace: chosenFace,
-                            caster: actor,
+                            game: ctx,
                             zones: _zoneService,
                             replacements: _replacements,
                             landDropTracker: _landDropTracker,
-                            activePlayer: ctx.ActivePlayer,
-                            phase: _currentPhase,
-                            stackEmpty: _stack.IsEmpty,
                             resolution: ResolutionContext.For(actor, _agents[actor], ctx, chosenTargets: null, ct),
                             effects: _continuousEffects);
                     }
