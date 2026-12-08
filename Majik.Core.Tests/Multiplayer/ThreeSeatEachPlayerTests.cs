@@ -44,6 +44,26 @@ public class ThreeSeatEachPlayerTests
         foreach (var player in Everyone) player.LifeTotal.Should().Be(life, $"{player.Name} is a player too");
     }
 
+    // CR 101.4: where the players choose, it is Carol's turn, so APNAP order
+    // (Carol, Alice, Bob) differs from seat order.
+    private static readonly string[] FromCarol = ["Carol", "Alice", "Bob"];
+
+    private readonly List<string> _asked = [];
+
+    /// <summary>Each player gets another card and chooses it.</summary>
+    private Dictionary<Player, Card> EachChoosesFromHand() => Everyone.ToDictionary(p => p, p =>
+    {
+        var chosen = _game.Place(p, "Mountain", ZoneType.Hand);
+        _game.Script(p).QueueFromHand(_ => { _asked.Add(p.Name); return chosen; });
+        return chosen;
+    });
+
+    private void QueueSacrifice(Player player, Card chosen) => _game.Script(player).QueueChoice(options =>
+    {
+        _asked.Add(player.Name);
+        return options.Where(o => ReferenceEquals(o, chosen)).ToList();
+    });
+
     private async Task CastAsync(string spell, string mana, params object[] targets)
     {
         var card = _game.Place(Alice, spell, ZoneType.Hand);
@@ -113,15 +133,26 @@ public class ThreeSeatEachPlayerTests
     [ThreeSeatProof("Smallpox", 1, Each)]
     public async Task Smallpox_EachPlayerLosesOneDiscardsAndSacrificesACreatureAndALand()
     {
-        var held = GiveEach("Island", ZoneType.Hand);
-        var creatures = GiveEach("Grizzly Bears");
-        var lands = GiveEach("Forest");
+        var kept = GiveEach("Island", ZoneType.Hand).Values
+            .Concat(GiveEach("Grizzly Bears").Values).Concat(GiveEach("Forest").Values).ToList();
+        var discarded = EachChoosesFromHand();
+        var creatures = GiveEach("Runeclaw Bear");
+        var lands = GiveEach("Plains");
+        foreach (var player in Everyone) QueueSacrifice(player, creatures[player]);
+        foreach (var player in Everyone) QueueSacrifice(player, lands[player]);
+        _game.SetTurn(Carol);
+        var smallpox = _game.Place(Carol, "Smallpox", ZoneType.Hand);
+        _game.AddMana(Carol, "BB");
 
-        await CastAsync("Smallpox", "BB");
+        (await _game.CastAsync(Carol, smallpox)).Should().BeTrue();
+        await _game.ResolveAsync();
 
         EveryoneIsAt(19);
-        foreach (var card in held.Values.Concat(creatures.Values).Concat(lands.Values))
+        // One instruction after the other (CR 608.2c), each chosen in APNAP order.
+        _asked.Should().Equal([.. FromCarol, .. FromCarol, .. FromCarol]);
+        foreach (var card in discarded.Values.Concat(creatures.Values).Concat(lands.Values))
             card.Zone.Should().Be(ZoneType.Graveyard, $"{card.Owner!.Name} is a player too");
+        foreach (var card in kept) card.Zone.Should().NotBe(ZoneType.Graveyard, "one of each, of their choice");
     }
 
     [Fact]
@@ -147,33 +178,48 @@ public class ThreeSeatEachPlayerTests
     public async Task FanaticOfTheHarrowing_EachPlayerDiscards_AndYouDraw()
     {
         GiveLibrary(Alice, 1);
-        var held = GiveEach("Forest", ZoneType.Hand);
+        var kept = GiveEach("Forest", ZoneType.Hand);
+        var discarded = EachChoosesFromHand();
+        _game.SetTurn(Carol);
         _game.Enter(Alice, "Fanatic of the Harrowing");
 
         await _game.ResolveAsync();
 
-        foreach (var card in held.Values) card.Zone.Should().Be(ZoneType.Graveyard, $"{card.Owner!.Name} is a player too");
-        Alice.Zones.Hand.Count.Should().Be(1, "Alice discarded, so she draws");
-        Bob.Zones.Hand.Count.Should().Be(0);
-        Carol.Zones.Hand.Count.Should().Be(0);
+        _asked.Should().Equal(FromCarol);
+        foreach (var card in discarded.Values) card.Zone.Should().Be(ZoneType.Graveyard, $"{card.Owner!.Name} is a player too");
+        foreach (var card in kept.Values) card.Zone.Should().Be(ZoneType.Hand);
+        Alice.Zones.Hand.Count.Should().Be(2, "Alice discarded, so she draws");
+        Bob.Zones.Hand.Count.Should().Be(1);
+        Carol.Zones.Hand.Count.Should().Be(1);
     }
 
     [Fact]
     [ThreeSeatProof("Plaguecrafter", 1, Each)]
     public async Task Plaguecrafter_EachPlayerSacrifices_AndAPlayerWhoCannotDiscards()
     {
-        // Bob has a creature; Carol has none and discards. Alice sacrifices the Plaguecrafter.
+        // Alice and Bob have creatures; Carol has none and discards.
+        var alices = _game.Place(Alice, "Grizzly Bears");
         var bobs = _game.Place(Bob, "Grizzly Bears");
+        var bobsSecond = _game.Place(Bob, "Runeclaw Bear");
         var bobsCard = _game.Place(Bob, "Island", ZoneType.Hand);
         var carolsCard = _game.Place(Carol, "Island", ZoneType.Hand);
+        var carolsSecond = _game.Place(Carol, "Mountain", ZoneType.Hand);
+        _game.Script(Alice).QueueFromBattlefield(_ => { _asked.Add("Alice"); return alices; });
+        _game.Script(Bob).QueueFromBattlefield(_ => { _asked.Add("Bob"); return bobsSecond; });
+        _game.Script(Carol).QueueFromHand(_ => { _asked.Add("Carol"); return carolsSecond; });
+        _game.SetTurn(Carol);
         var crafter = _game.Enter(Alice, "Plaguecrafter");
 
         await _game.ResolveAsync();
 
-        crafter.Zone.Should().Be(ZoneType.Graveyard);
-        bobs.Zone.Should().Be(ZoneType.Graveyard);
+        _asked.Should().Equal(FromCarol);
+        alices.Zone.Should().Be(ZoneType.Graveyard);
+        crafter.Zone.Should().Be(ZoneType.Battlefield, "Alice chose the other creature");
+        bobsSecond.Zone.Should().Be(ZoneType.Graveyard);
+        bobs.Zone.Should().Be(ZoneType.Battlefield);
         bobsCard.Zone.Should().Be(ZoneType.Hand, "Bob sacrificed");
-        carolsCard.Zone.Should().Be(ZoneType.Graveyard, "Carol could not sacrifice");
+        carolsSecond.Zone.Should().Be(ZoneType.Graveyard, "Carol could not sacrifice");
+        carolsCard.Zone.Should().Be(ZoneType.Hand);
     }
 
     [Fact]
@@ -195,24 +241,42 @@ public class ThreeSeatEachPlayerTests
 
     // ── Activated and loyalty abilities ─────────────────────────────────
 
-    [Theory]
-    [ThreeSeatCase("Geier Reach Sanitarium", 2, Each, 0)]
-    [ThreeSeatCase("Mikokoro, Center of the Sea", 2, Each, 1)]
-    public async Task ALand_EachPlayerDraws(string land, int kept)
+    [Fact]
+    [ThreeSeatProof("Geier Reach Sanitarium", 2, Each)]
+    public async Task GeierReachSanitarium_EachPlayerDrawsThenDiscardsACardOfTheirChoice()
     {
         foreach (var player in Everyone) GiveLibrary(player, 1);
-        var card = _game.Place(Alice, land);
+        var kept = GiveEach("Forest", ZoneType.Hand);
+        var discarded = EachChoosesFromHand();
+        var sanitarium = _game.Place(Alice, "Geier Reach Sanitarium");
+        _game.SetTurn(Carol);
         _game.AddMana(Alice, "2");
 
-        (await _game.ActivateAsync(Alice, Activated(card))).Should().BeTrue();
+        (await _game.ActivateAsync(Alice, Activated(sanitarium))).Should().BeTrue();
         await _game.ResolveAsync();
 
+        _asked.Should().Equal(FromCarol);
         foreach (var player in Everyone)
         {
             player.Zones.Library.Count.Should().Be(0, $"{player.Name} drew");
-            player.Zones.Hand.Count.Should().Be(kept);
-            player.Zones.Graveyard.Count.Should().Be(1 - kept);
+            player.Zones.Hand.Count.Should().Be(2);
+            discarded[player].Zone.Should().Be(ZoneType.Graveyard);
+            kept[player].Zone.Should().Be(ZoneType.Hand);
         }
+    }
+
+    [Fact]
+    [ThreeSeatProof("Mikokoro, Center of the Sea", 2, Each)]
+    public async Task Mikokoro_EachPlayerDraws()
+    {
+        foreach (var player in Everyone) GiveLibrary(player, 1);
+        var mikokoro = _game.Place(Alice, "Mikokoro, Center of the Sea");
+        _game.AddMana(Alice, "2");
+
+        (await _game.ActivateAsync(Alice, Activated(mikokoro))).Should().BeTrue();
+        await _game.ResolveAsync();
+
+        foreach (var player in Everyone) player.Zones.Hand.Count.Should().Be(1, $"{player.Name} is a player too");
     }
 
     [Fact]
@@ -233,14 +297,18 @@ public class ThreeSeatEachPlayerTests
     [ThreeSeatProof("Liliana of the Veil", 1, Each)]
     public async Task LilianaOfTheVeil_PlusOne_EachPlayerDiscards()
     {
-        var held = GiveEach("Island", ZoneType.Hand);
-        var liliana = _game.Place(Alice, "Liliana of the Veil");
+        var kept = GiveEach("Island", ZoneType.Hand);
+        var discarded = EachChoosesFromHand();
+        _game.SetTurn(Carol);
+        var liliana = _game.Place(Carol, "Liliana of the Veil");
         var plusOne = liliana.Abilities.OfType<LoyaltyAbility>().Single(a => a.LoyaltyChange == 1);
 
-        await _game.ActAsync(Alice, new PriorityAction.ActivateLoyaltyAbility(plusOne, []));
+        await _game.ActAsync(Carol, new PriorityAction.ActivateLoyaltyAbility(plusOne, []));
         await _game.ResolveAsync();
 
-        foreach (var card in held.Values) card.Zone.Should().Be(ZoneType.Graveyard, $"{card.Owner!.Name} is a player too");
+        _asked.Should().Equal(FromCarol);
+        foreach (var card in discarded.Values) card.Zone.Should().Be(ZoneType.Graveyard, $"{card.Owner!.Name} is a player too");
+        foreach (var card in kept.Values) card.Zone.Should().Be(ZoneType.Hand);
     }
 
     [Fact]
@@ -248,15 +316,23 @@ public class ThreeSeatEachPlayerTests
     [ThreeSeatProof("Field of Ruin", 2, OpponentWordings.AnOpponent)]
     public async Task FieldOfRuin_DestroysTheThirdSeatsLand_AndEachPlayerFetchesABasic()
     {
-        foreach (var player in Everyone) GiveLibrary(player, 1, "Forest");
+        foreach (var player in Everyone)
+        {
+            GiveLibrary(player, 1, "Forest");
+            _game.Script(player).QueueLibraryPick(basics => { _asked.Add(player.Name); return basics[0]; });
+        }
         var carols = _game.Place(Carol, "Stomping Ground");
         var field = _game.Place(Alice, "Field of Ruin");
-        _game.AddMana(Alice, "2");
+        _game.SetTurn(Carol);
 
+        _game.AddMana(Alice, "1");
+        (await _game.ActivateAsync(Alice, Activated(field), carols)).Should().BeFalse("the cost is {2}");
+        _game.AddMana(Alice, "1");
         (await _game.ActivateAsync(Alice, Activated(field), carols)).Should().BeTrue();
         await _game.ResolveAsync();
 
         carols.Zone.Should().Be(ZoneType.Graveyard, "a land an opponent controls: Carol is one");
+        _asked.Should().Equal(FromCarol);
         foreach (var player in Everyone)
             player.Zones.Battlefield.GetCards().Should().ContainSingle(c => c.Name == "Forest", $"{player.Name} searches too");
     }
@@ -297,7 +373,12 @@ public class ThreeSeatEachPlayerTests
         await UpkeepOfAsync(Carol, 3);
         held[Carol].Zone.Should().Be(ZoneType.Graveyard, "Carol's upkeep is a player's upkeep too");
         Carol.LifeTotal.Should().Be(19);
+        held[Alice].Zone.Should().Be(ZoneType.Hand, "it has not been her upkeep");
         Alice.LifeTotal.Should().Be(20);
+
+        await UpkeepOfAsync(Alice, 4);
+        held[Alice].Zone.Should().Be(ZoneType.Graveyard);
+        Alice.LifeTotal.Should().Be(19);
     }
 
     [Fact]
@@ -313,6 +394,7 @@ public class ThreeSeatEachPlayerTests
 
         await UpkeepOfAsync(Carol, 3);
         held[Carol].Zone.Should().Be(ZoneType.Graveyard, "Carol's upkeep is a player's upkeep too");
+        held[Alice].Zone.Should().Be(ZoneType.Hand, "it has not been her upkeep");
 
         await UpkeepOfAsync(Alice, 4);
         held[Alice].Zone.Should().Be(ZoneType.Graveyard);
@@ -326,12 +408,16 @@ public class ThreeSeatEachPlayerTests
         _game.Place(Bob, "Island", ZoneType.Hand);
         _game.Place(Alice, "Asylum Visitor");
 
+        await UpkeepOfAsync(Alice, 1);
+        Alice.Zones.Hand.Count.Should().Be(1, "her own hand is empty at her upkeep");
+        Alice.LifeTotal.Should().Be(19);
+
         await UpkeepOfAsync(Bob, 2);
-        Alice.Zones.Hand.Count.Should().Be(0, "Bob has a card in hand");
+        Alice.Zones.Hand.Count.Should().Be(1, "Bob has a card in hand");
 
         await UpkeepOfAsync(Carol, 3);
-        Alice.Zones.Hand.Count.Should().Be(1, "Carol's hand is empty at her upkeep");
-        Alice.LifeTotal.Should().Be(19);
+        Alice.Zones.Hand.Count.Should().Be(2, "Carol's hand is empty at her upkeep");
+        Alice.LifeTotal.Should().Be(18);
         Carol.LifeTotal.Should().Be(20, "you lose the life, not that player");
     }
 
@@ -349,6 +435,9 @@ public class ThreeSeatEachPlayerTests
         await _game.RunTurnAsync(Carol, 3);
         Carol.Zones.Hand.Count.Should().Be(2, "Carol's draw step is a player's draw step too");
         Alice.Zones.Hand.Count.Should().Be(0);
+
+        await _game.RunTurnAsync(Alice, 4);
+        Alice.Zones.Hand.Count.Should().Be(2, "her own draw step too");
     }
 
     // ── Whenever this attacks ───────────────────────────────────────────
@@ -384,6 +473,18 @@ public class ThreeSeatEachPlayerTests
     {
         _game.Place(Alice, card);
 
+        (await SecondCastsAsync()).Should().Equal([false, false, false], "each of the three players is held to one spell a turn");
+    }
+
+    [Fact]
+    public async Task WithNoSuchPermanent_EachPlayerCastsASecondSpell() =>
+        (await SecondCastsAsync()).Should().Equal(true, true, true);
+
+    /// <summary>Each player casts two Lightning Bolts on their own turn;
+    /// whether each second one was cast.</summary>
+    private async Task<List<bool>> SecondCastsAsync()
+    {
+        var secondCasts = new List<bool>();
         var turn = 1;
         foreach (var player in Everyone)
         {
@@ -395,8 +496,10 @@ public class ThreeSeatEachPlayerTests
 
             (await _game.CastAsync(player, first, other)).Should().BeTrue($"{player.Name}'s first spell this turn");
             await _game.ResolveAsync();
-            (await _game.CastAsync(player, second, other)).Should().BeFalse($"{player.Name} is a player too: no second spell this turn");
+            secondCasts.Add(await _game.CastAsync(player, second, other));
+            await _game.ResolveAsync();
         }
+        return secondCasts;
     }
 
     // ── When you cast this spell ────────────────────────────────────────
@@ -405,7 +508,8 @@ public class ThreeSeatEachPlayerTests
     [ThreeSeatProof("Scourge of the Skyclaves", 2, Each)]
     public async Task ScourgeOfTheSkyclaves_Kicked_EachPlayerLosesHalfTheirLifeRoundedUp()
     {
-        Bob.LifeTotal.Should().Be(20);
+        await CastAsync("Lightning Bolt", "R", Bob);
+        Bob.LifeTotal.Should().Be(17);
         var scourge = _game.Place(Alice, "Scourge of the Skyclaves", ZoneType.Hand);
         _game.AddMana(Alice, "1B4B");
 
@@ -413,7 +517,9 @@ public class ThreeSeatEachPlayerTests
             AdditionalCosts: [Majik.Core.CardData.Factories.ScourgeOfTheSkyclavesFactory.BuildAdditionalCost(scourge)]))).Should().BeTrue();
         await _game.ResolveAsync();
 
-        EveryoneIsAt(10);
+        Alice.LifeTotal.Should().Be(10);
+        Bob.LifeTotal.Should().Be(8, "he loses half of 17, rounded up");
+        Carol.LifeTotal.Should().Be(10);
     }
 
     [Fact]

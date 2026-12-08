@@ -11,7 +11,7 @@ Anointed Peacekeeper	3	an opponent	ThreeSeatAnOpponentControlsTests.AnointedPeac
 Archers' Parapet	2	each opponent	ThreeSeatEachOpponentTests.AnActivatedAbility_HitsEachOpponent	{1}{B}, {T}: Each opponent loses 1 life.
 Archive Trap	1	an opponent	-	If an opponent searched their library this turn, you may pay {0} rather than pay this spell's mana cost.
 Archive Trap	2	target opponent	-	Target opponent mills thirteen cards.
-Archon of Cruelty	2	target opponent	ThreeSeatTargetOpponentTests.ArchonOfCruelty_TheTargetedOpponentSacrificesDiscardsAndLosesThree	Whenever this creature enters or attacks, target opponent sacrifices a creature or planeswalker of their choice, discards a card, and loses 3 life. You draw a card and gain 3 life.
+Archon of Cruelty	2	target opponent	ThreeSeatTargetOpponentTests.ArchonOfCruelty_TheTargetedOpponentSacrificesDiscardsAndLosesThree, ThreeSeatTargetOpponentTests.ArchonOfCruelty_WhenItAttacksOneOpponent_TheOtherMayBeTheTarget	Whenever this creature enters or attacks, target opponent sacrifices a creature or planeswalker of their choice, discards a card, and loses 3 life. You draw a card and gain 3 life.
 Archon of Emeria	2	each player	-	Each player can't cast more than one spell each turn.
 Archon of Emeria	3	an opponent	ThreeSeatAnOpponentControlsTests.NonbasicLandsOfBothOpponents_EnterTapped	Nonbasic lands your opponents control enter tapped.
 Artist's Talent	5	an opponent	-	If a source you control would deal noncombat damage to an opponent or a permanent an opponent controls, it deals that much damage plus 2 instead.
@@ -119,7 +119,7 @@ Flame Rift	1	each player	ThreeSeatEachPlayerTests.ASpell_DamagesEachPlayer	Flame
 Floodpits Drowner	3	an opponent	ThreeSeatAnOpponentControlsTests.WhenItEnters_ItTargetsAPermanentOfEitherOpponent	When this creature enters, tap target creature an opponent controls and put a stun counter on it.
 Forbidden Orchard	2	target opponent	ThreeSeatOpponentTests.ForbiddenOrchard_TheTargetedOpponentGetsTheSpirit	Whenever you tap this land for mana, target opponent creates a 1/1 colorless Spirit creature token.
 Frost Lynx	1	an opponent	ThreeSeatAnOpponentControlsTests.WhenItEnters_ItTargetsAPermanentOfEitherOpponent	When this creature enters, tap target creature an opponent controls. That creature doesn't untap during its controller's next untap step.
-Geier Reach Sanitarium	2	each player	ThreeSeatEachPlayerTests.ALand_EachPlayerDraws	{2}, {T}: Each player draws a card, then discards a card.
+Geier Reach Sanitarium	2	each player	ThreeSeatEachPlayerTests.GeierReachSanitarium_EachPlayerDrawsThenDiscardsACardOfTheirChoice	{2}, {T}: Each player draws a card, then discards a card.
 Geralf's Messenger	2	target opponent	ThreeSeatTargetOpponentTests.WhenItEnters_TheTargetedOpponentLosesLife	When this creature enters, target opponent loses 2 life.
 Gibbering Descent	1	each player	ThreeSeatEachPlayerTests.GibberingDescent_AtEachPlayersUpkeep_ThatPlayerLosesOneAndDiscards	At the beginning of each player's upkeep, that player loses 1 life and discards a card.
 Gifts Ungiven	1	target opponent	ThreeSeatTargetOpponentTests.GiftsUngiven_TheTargetedOpponentChoosesTheTwo	Search your library for up to four cards with different names and reveal them. Target opponent chooses two of those cards. Put the chosen cards into your graveyard and the rest into your hand. Then shuffle.
@@ -127,7 +127,7 @@ Gisela, Blade of Goldnight	2	an opponent	ThreeSeatAnOpponentTests.DamageToEither
 Glaring Fleshraker	2	each opponent	ThreeSeatEachOpponentTests.WhenACreatureYouControlEnters_EachOpponentLosesOne	Whenever another colorless creature you control enters, this creature deals 1 damage to each opponent.
 Glass Casket	1	an opponent	ThreeSeatAnOpponentControlsTests.WhenItEnters_ItTargetsAPermanentOfEitherOpponent	When this artifact enters, exile target creature an opponent controls with mana value 3 or less until this artifact leaves the battlefield.
 Glint-Horn Buccaneer	2	each opponent	ThreeSeatEachOpponentTests.GlintHornBuccaneer_WhenYouDiscard_DealsOneToEachOpponent	Whenever you discard a card, this creature deals 1 damage to each opponent.
-Glorybringer	2	an opponent	-	You may exert this creature as it attacks. When you do, it deals 4 damage to target non-Dragon creature an opponent controls.
+Glorybringer	2	an opponent	ThreeSeatAnOpponentControlsTests.Glorybringer_Exerted_HitsACreatureOfEitherOpponent	You may exert this creature as it attacks. When you do, it deals 4 damage to target non-Dragon creature an opponent controls.
 Goblin Guide	2	defending player	-	Whenever this creature attacks, defending player reveals the top card of their library. If it's a land card, that player puts it into their hand.
 Grand Abolisher	1	an opponent	-	During your turn, your opponents can't cast spells or activate abilities of artifacts, creatures, or enchantments.
 Graveyard Trespasser // Graveyard Glutton	2	each opponent	ThreeSeatEachOpponentTests.GraveyardTrespasser_ExilingACreatureCard_EachOpponentLosesOne	Whenever this creature enters or attacks, exile up to one target card from a graveyard. If a creature card was exiled this way, each opponent loses 1 life and you gain 1 life.
@@ -142,7 +142,7 @@ Harbinger of the Tides	2	an opponent	ThreeSeatAnOpponentControlsTests.WhenItEnte
 Harsh Scrutiny	1	target opponent	-	Target opponent reveals their hand. You choose a creature card from it. That player discards that card. Scry 1.
 Hazoret the Fervent	3	each opponent	ThreeSeatEachOpponentTests.Hazoret_DiscardACard_DealsTwoToEachOpponent	{2}{R}, Discard a card: Hazoret deals 2 damage to each opponent.
 Heartfire Hero	2	each opponent	ThreeSeatEachOpponentTests.HeartfireHero_WhenItDies_DealsItsPowerToEachOpponent	When this creature dies, it deals damage equal to its power to each opponent.
-Hired Claw	1	target opponent	-	Whenever you attack with one or more Lizards, this creature deals 1 damage to target opponent.
+Hired Claw	1	target opponent	ThreeSeatTargetOpponentTests.HiredClaw_WhenYouAttackWithALizard_DamagesTheTargetedOpponent	Whenever you attack with one or more Lizards, this creature deals 1 damage to target opponent.
 Hired Claw	2	an opponent	ThreeSeatAnOpponentTests.HiredClaw_ActivatesWhenTheThirdSeatLostLife	{1}{R}: Put a +1/+1 counter on this creature. Activate only if an opponent lost life this turn and only once each turn.
 Hive of the Eye Tyrant	3	defending player	-	{3}{B}: Until end of turn, this land becomes a 3/3 black Beholder creature with menace and "Whenever this creature attacks, exile target card from defending player's graveyard." It's still a land.
 Hollow Marauder	3	target opponent	ThreeSeatTargetOpponentTests.HollowMarauder_BothOpponentsMayBeTargets_AndADrawIsCountedForEach, ThreeSeatTargetOpponentTests.HollowMarauder_OneTargetedOpponentDiscards_AndTheOtherDoesNot	When this creature enters, any number of target opponents each discard a card. For each of those opponents who didn't discard a card with mana value 4 or greater, draw a card.
@@ -185,7 +185,7 @@ Massacre Wurm	1	an opponent	ThreeSeatAnOpponentControlsTests.MassacreWurm_KillsT
 Massacre Wurm	2	an opponent	ThreeSeatAnOpponentControlsTests.MassacreWurm_KillsTheCreaturesOfBothOpponents_AndEachLosesLifeForTheirOwn	Whenever a creature an opponent controls dies, that player loses 2 life.
 Merfolk Trickster	2	an opponent	ThreeSeatAnOpponentControlsTests.WhenItEnters_ItTargetsAPermanentOfEitherOpponent	When this creature enters, tap target creature an opponent controls. It loses all abilities until end of turn.
 Meteor Golem	1	an opponent	ThreeSeatAnOpponentControlsTests.WhenItEnters_ItTargetsAPermanentOfEitherOpponent	When this creature enters, destroy target nonland permanent an opponent controls.
-Mikokoro, Center of the Sea	2	each player	ThreeSeatEachPlayerTests.ALand_EachPlayerDraws	{2}, {T}: Each player draws a card.
+Mikokoro, Center of the Sea	2	each player	ThreeSeatEachPlayerTests.Mikokoro_EachPlayerDraws	{2}, {T}: Each player draws a card.
 Mind Sculpt	1	target opponent	ThreeSeatTargetOpponentTests.MindSculpt_TheTargetedOpponentMillsSeven	Target opponent mills seven cards.
 Mindcrank	1	an opponent	ThreeSeatAnOpponentTests.Mindcrank_MillsWhicheverOpponentLostLife	Whenever an opponent loses life, that player mills that many cards.
 Narset, Parter of Veils	1	each opponent	-	Each opponent can't draw more than one card each turn.
