@@ -119,9 +119,9 @@ public sealed class OwnPowerToughnessLayersInAGameTests
         t.PreferTargets.Add(shadow.InstanceId);
         (int?, int?) set = default, pumped = default, switched = default;
         await t.RunAsync(Steps(t,
-            () => Register(t, new BecomesPTEffect(shadow, 5, 6)),
+            () => Register(t, PtEffects.BecomesPt(shadow, 5, 6)),
             () => { set = Live(t, shadow); return LiveTable.Cast(growth); },
-            () => { pumped = Size(t, shadow); return Register(t, new SwitchPTEffect(shadow)); },
+            () => { pumped = Size(t, shadow); return Register(t, PtEffects.SwitchPt(shadow)); },
             () => { switched = Live(t, shadow); return null; }));
 
         t.Problems.Should().BeEmpty();
@@ -206,7 +206,7 @@ public sealed class OwnPowerToughnessLayersInAGameTests
             () => { before = Size(t, krang); return LiveTable.Cast(tezzeret); },
             () => Loyalty(tezzeret, -1),
             () => { set = Size(t, krang); return LiveTable.Cast(growth); },
-            () => { pumped = Size(t, krang); return Register(t, new SwitchPTEffect(krang)); },
+            () => { pumped = Size(t, krang); return Register(t, PtEffects.SwitchPt(krang)); },
             () => { switched = Live(t, krang); return null; }));
 
         t.Problems.Should().BeEmpty();
@@ -243,10 +243,10 @@ public sealed class OwnPowerToughnessLayersInAGameTests
                 construct = Token(t, "Construct")!;
                 made = Size(t, construct);
                 t.PreferTargets.Add(construct.InstanceId);
-                return Register(t, new BecomesPTEffect(construct, 1, 4));
+                return Register(t, PtEffects.BecomesPt(construct, 1, 4));
             },
             () => { set = Live(t, construct); return LiveTable.Cast(growth); },
-            () => { pumped = Size(t, construct); return Register(t, new SwitchPTEffect(construct)); },
+            () => { pumped = Size(t, construct); return Register(t, PtEffects.SwitchPt(construct)); },
             () => { switched = Live(t, construct); return null; }));
 
         t.Problems.Should().BeEmpty();
@@ -346,9 +346,9 @@ public sealed class OwnPowerToughnessLayersInAGameTests
         (int?, int?) animated = default, set = default, pumped = default, switched = default;
         await t.RunAsync(Steps(t,
             () => new ActivateAbilityCommand(tomb.InstanceId, Animation(tomb).Id),
-            () => { animated = Size(t, tomb); return Register(t, new BecomesPTEffect(tomb, 1, 4)); },
+            () => { animated = Size(t, tomb); return Register(t, PtEffects.BecomesPt(tomb, 1, 4)); },
             () => { set = Live(t, tomb); return LiveTable.Cast(growth); },
-            () => { pumped = Size(t, tomb); return Register(t, new SwitchPTEffect(tomb)); },
+            () => { pumped = Size(t, tomb); return Register(t, PtEffects.SwitchPt(tomb)); },
             () => { switched = Live(t, tomb); return null; }));
 
         t.Problems.Should().BeEmpty();
@@ -365,7 +365,7 @@ public sealed class OwnPowerToughnessLayersInAGameTests
         var tomb = (Permanent)t.In(t.Alice, ZoneType.Battlefield, "Svogthos, the Restless Tomb");
         (int?, int?) animated = default, grown = default;
         await t.RunAsync(Steps(t,
-            () => Register(t, new BecomesPTEffect(tomb, 1, 4)),
+            () => Register(t, PtEffects.BecomesPt(tomb, 1, 4)),
             () => new ActivateAbilityCommand(tomb.InstanceId, Animation(tomb).Id),
             () =>
             {

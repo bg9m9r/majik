@@ -32,7 +32,7 @@ namespace Majik.Core.CardData.Factories;
 /// <see cref="ContinuousEffectsService"/> (swapping the target's real
 /// controller so it can attack for its new controller), untaps it
 /// (CR 701.21), grants it haste until end of turn (CR 302.6), and registers a
-/// <see cref="PumpUntilEndOfTurnEffect"/>(+2, +0) (Layer 7c, CR 613.1g). At the
+/// <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(+2, +0) (Layer 7c, CR 613.1g). At the
 /// cleanup step (CR 514.2) ALL the until-end-of-turn riders end together —
 /// control reverts to the owner, haste ends, and the +2/+0 boost ends. CR
 /// 608.2b — an illegal target at resolution fizzles the whole spell.

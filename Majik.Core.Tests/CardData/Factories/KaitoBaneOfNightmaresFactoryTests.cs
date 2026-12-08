@@ -412,7 +412,7 @@ public class KaitoBaneOfNightmaresFactoryTests
 
         // The emblem exists AND its anthem is live in the service.
         _alice.Emblems.Should().HaveCount(1);
-        GetRegisteredEffects(effects).OfType<EmblemAnthemEffect>().Should().ContainSingle(
+        GetRegisteredEffects(effects).EmblemAnthems().Should().ContainSingle(
             "the +1 emblem's \"Ninjas you control get +1/+1\" anthem auto-registers live");
 
         ninja.GetPower().Should().Be(3, "the live emblem anthem now boosts Alice's Ninja");

@@ -8,6 +8,7 @@ using Majik.Core.Costs;
 using Majik.Core.Counters;
 using Majik.Core.Effects;
 using Majik.Core.Players;
+using Majik.Core.Tests.Helpers;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
@@ -29,7 +30,7 @@ namespace Majik.Core.Tests.CardData;
 /// mana ability modelled as two <see cref="ManaAbility"/> instances, and a
 /// {cost}: animate-until-EOT activated ability registering
 /// <see cref="ManlandCycleAnimateEffect"/> (Layer 4) +
-/// <see cref="ManlandCycleBecomesPTEffect"/> (Layer 7b)).
+/// <see cref="Majik.Core.Effects.PtEffects.AnimatedBasePt"/> (Layer 7b)).
 ///
 /// Distinct from the rest of the cycle: the animated body grants an
 /// intrinsic triggered ability — "Whenever this creature attacks, put a
@@ -173,7 +174,7 @@ public class RagingRavineTests
         animateEffect.Subtypes.Should().Contain(CardSubtype.Elemental);
 
         var ptEffect = GetRegisteredEffects(effects)
-            .OfType<ManlandCycleBecomesPTEffect>()
+            .AnimatedBasePts()
             .SingleOrDefault(e => e.NewPower == 3 && e.NewToughness == 3);
         ptEffect.Should().NotBeNull();
         ptEffect!.Layer.Should().Be(Layer.PT_SetBase);

@@ -26,7 +26,7 @@ namespace Majik.Core.CardData.Factories;
 /// <see cref="MerfolkTricksterFactory"/> (an ETB "target creature an opponent
 /// controls …" trigger with a resolution-time opponent-control + battlefield
 /// re-check) and <see cref="NightshadeAssassinFactory"/> (which feeds a delta
-/// into the shared Layer-7c <see cref="PumpUntilEndOfTurnEffect"/> primitive).
+/// into the shared Layer-7c <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/> primitive).
 ///
 /// ## Implemented (v1)
 /// - 1/2 Artifact Creature — Gnome at {U} with Flash (from JSON).
@@ -41,7 +41,7 @@ namespace Majik.Core.CardData.Factories;
 ///   is still on the battlefield (CR 608.2b — clean no-op on fizzle) and
 ///   controlled by anyone OTHER than Cogwork Wrestler's controller ("an opponent
 ///   controls" re-check, CR 608.2b), then registers a −2/+0
-///   <see cref="PumpUntilEndOfTurnEffect"/> (Layer 7c, CR 611 / CR 514.2) on the
+///   <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/> (Layer 7c, CR 611 / CR 514.2) on the
 ///   target's own <see cref="Permanent.ActiveEffects"/>. The effect auto-expires
 ///   in the cleanup step (CR 514.2). −2/-0 only lowers power, so it never kills
 ///   the creature directly — it is a combat-tempo debuff.
@@ -74,7 +74,7 @@ public static class CogworkWrestlerFactory
     ///
     /// On ETB resolution the chosen target is gated by a still-on-battlefield +
     /// opponent-control recheck (CR 608.2b). When both pass, a −2/-0
-    /// <see cref="PumpUntilEndOfTurnEffect"/> is registered against the target's
+    /// <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/> is registered against the target's
     /// <see cref="Permanent.ActiveEffects"/>. When the target has no live
     /// <see cref="ContinuousEffectsService"/> wired (shape-only tests) the grant
     /// silently no-ops.
@@ -117,7 +117,7 @@ public static class CogworkWrestlerFactory
                 // (Permanent.ActiveEffects) — when null (shape-only path) silently
                 // no-op (same posture as MerfolkTricksterFactory).
                 if (target.ActiveEffects == null) return;
-                target.ActiveEffects.Register(new PumpUntilEndOfTurnEffect(target, -2, 0));
+                target.ActiveEffects.Register(PtEffects.PumpUntilEndOfTurn(target, -2, 0));
             });
 
         etbTrigger = new TriggeredAbility(

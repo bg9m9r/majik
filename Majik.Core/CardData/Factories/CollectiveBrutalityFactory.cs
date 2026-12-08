@@ -48,7 +48,7 @@ namespace Majik.Core.CardData.Factories;
 ///     filter is instant-or-sorcery (not "nonland") and there is no life
 ///     loss. Target slot: <see cref="ChosenSpellParams.Targets"/>[0].
 ///   Mode 1 — target creature gets -2/-2 until end of turn. CR 613.1g
-///     Layer 7c via <see cref="PumpUntilEndOfTurnEffect"/>(-2, -2), expiring
+///     Layer 7c via <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(-2, -2), expiring
 ///     at cleanup (CR 514.2). Target slot: Targets[1].
 ///   Mode 2 — target opponent loses 2 life and you gain 2 life. CR 119.3 —
 ///     <c>victim.LoseLife(2)</c> + <c>caster.GainLife(2)</c>. Target slot:
@@ -278,7 +278,7 @@ public static class CollectiveBrutalityFactory
 
             // CR 613.1g Layer 7c — -2/-2 with EOT expiry (CR 514.2).
             target.ActiveEffects.Register(
-                new PumpUntilEndOfTurnEffect(target, MinusAmount, MinusAmount));
+                PtEffects.PumpUntilEndOfTurn(target, MinusAmount, MinusAmount));
         });
 
     // -----------------------------------------------------------------------

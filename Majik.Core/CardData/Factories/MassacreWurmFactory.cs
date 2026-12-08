@@ -29,7 +29,7 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// ## Implemented (v1)
 /// - <b>ETB sweep</b> (CR 603.6a): on entering the battlefield, registers a
-///   fixed <c>(-2, -2)</c> <see cref="PumpUntilEndOfTurnEffect"/> on every
+///   fixed <c>(-2, -2)</c> <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/> on every
 ///   creature an OPPONENT controls — read from the LIVE resolution context
 ///   (<c>rc.Game.AllPlayers</c> minus the controller), mirroring The Meathook
 ///   Massacre's all-players sweep but restricted to opponents and at a fixed
@@ -121,7 +121,7 @@ public static class MassacreWurmFactory
 
                     foreach (var c in p.Zones.Battlefield.GetCards().Creatures())
                     {
-                        c.ActiveEffects?.Register(new PumpUntilEndOfTurnEffect(c, -2, -2));
+                        c.ActiveEffects?.Register(PtEffects.PumpUntilEndOfTurn(c, -2, -2));
                     }
                 }
                 return ValueTask.CompletedTask;

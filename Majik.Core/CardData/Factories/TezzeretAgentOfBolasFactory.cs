@@ -382,7 +382,7 @@ public sealed class TezzeretAnimateArtifactEffect : ContinuousEffect
 /// supplied values (5/5). Target-captured. Does NOT expire at end of turn.
 /// Overrides <see cref="AppliesTo(Permanent)"/> so the effect is selected
 /// during the pre-upgrade <c>applicable</c> filter (the artifact is not yet a
-/// creature row at that point), mirroring <see cref="AuraSetBasePTEffect"/>.
+/// creature row at that point), mirroring <see cref="Majik.Core.Effects.PtEffects.AuraSetBasePt"/>.
 /// </summary>
 public sealed class TezzeretSetBasePTEffect : ContinuousEffect
 {

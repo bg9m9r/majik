@@ -58,7 +58,7 @@ namespace Majik.Core.CardData.Factories;
 ///   declared as an attacker, is tapped (no Vigilance) and so is naturally not
 ///   counted. The chosen Myr are tapped (CR 701.21 — tap as cost), the
 ///   Battlesphere gains +X/+0 until end of turn via a
-///   <see cref="PumpUntilEndOfTurnEffect"/> (Layer 7c, CR 613.1g; expiry
+///   <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/> (Layer 7c, CR 613.1g; expiry
 ///   CR 514.2 — same pump primitive as Steppe Lynx / Giant Growth), and X
 ///   damage is dealt to the captured defender via
 ///   <see cref="Fx.DealDamageAny"/> (Player → life loss CR 119;
@@ -183,7 +183,7 @@ public static class MyrBattlesphereFactory
                 // expiry CR 514.2). No-op when ActiveEffects is null
                 // (shape-only tests) — mirrors Steppe Lynx / Giant Growth.
                 card.ActiveEffects?.Register(
-                    new PumpUntilEndOfTurnEffect(card, x, 0));
+                    PtEffects.PumpUntilEndOfTurn(card, x, 0));
 
                 // "deals X damage to the player or planeswalker it's
                 // attacking" (CR 119 / CR 306.7).

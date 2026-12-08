@@ -239,7 +239,17 @@ public static class GameStateCloner
                 // or a non-battlefield permanent, so those classes override SimAnchorPermanent
                 // to return _target instead — without touching Source (which carries live
                 // CR 613.6 ability-suppression semantics). See ContinuousEffect.SimAnchorPermanent.
-                if (liveEffect.SimAnchorPermanent is not Permanent liveSrc) continue;
+                if (liveEffect.SimAnchorPermanent is not Permanent liveSrc)
+                {
+                    // #4588 — an effect of a player (an emblem's) is data: the
+                    // copy gets it for its own player.
+                    if (liveEffect is DefinedEffect { Anchor: null, NamedPlayer: { } named }
+                        && playerMap.TryGetValue(named, out var copied))
+                    {
+                        freshCes.Register(((DefinedEffect)liveEffect).ForCopy(anchor: null, copied));
+                    }
+                    continue;
+                }
                 if (!cardMap.TryGetValue(liveSrc.InstanceId, out var clonedCard)) continue;
                 if (clonedCard is not Permanent clonedSrc) continue;
 

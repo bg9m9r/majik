@@ -40,7 +40,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="MasterOfEtheriumLordEffect"/> (private nested) that
 ///   filters on Artifact + Creature card types AND
 ///   <c>controller == source.Controller</c> AND <c>!ReferenceEquals(self,
-///   source)</c>. The existing <see cref="LordStaticEffect"/> is keyed on
+///   source)</c>. The existing <see cref="Majik.Core.Effects.PtEffects.Lord"/> is keyed on
 ///   a single <see cref="CardSubtype"/> (Merfolk / Spirit / Goblin /
 ///   etc.) — Master of Etherium needs a card-TYPE filter, so a tailored
 ///   variant is shipped here.
@@ -199,7 +199,7 @@ public static class MasterOfEtheriumFactory
 /// Master of Etherium's "Other artifact creatures you control get +1/+1"
 /// static (CR 613.7c — Layer 7c).
 ///
-/// The existing <see cref="LordStaticEffect"/> filters on a single
+/// The existing <see cref="Majik.Core.Effects.PtEffects.Lord"/> filters on a single
 /// <see cref="CardSubtype"/>, which doesn't fit Master of Etherium's
 /// type-level filter (Artifact + Creature card types, not a creature
 /// subtype). A tailored variant is shipped here.

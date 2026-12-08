@@ -40,7 +40,7 @@ namespace Majik.Core.CardData.Factories;
 /// - Resolution (CR 608.2):
 ///     <list type="bullet">
 ///       <item><b>+2/+0 until end of turn</b> (CR 514.2 / CR 613.7c — Layer
-///         7c) — a self-sourced <see cref="PumpUntilEndOfTurnEffect"/>
+///         7c) — a self-sourced <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>
 ///         registered on the target creature's
 ///         <see cref="Creature.ActiveEffects"/>.</item>
 ///       <item><b>Grant the dies-trigger until end of turn</b> (CR 514.2 /
@@ -194,7 +194,7 @@ public static class FakeYourOwnDeathFactory
         }
 
         // CR 514.2 / CR 613.7c — +2/+0 until end of turn (Layer 7c).
-        var pump = new PumpUntilEndOfTurnEffect(creature, PowerBonus, ToughnessBonus);
+        var pump = PtEffects.PumpUntilEndOfTurn(creature, PowerBonus, ToughnessBonus);
         creature.ActiveEffects.Register(pump);
 
         // CR 514.2 / CR 613.1f — grant the dies-trigger until end of turn. The

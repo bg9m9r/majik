@@ -20,7 +20,7 @@ namespace Majik.Core.CardData.Factories;
 ///   CR 613.1f Layer 7c). Wired as an <see cref="ActivatedAbility"/> with
 ///   a single <see cref="ManaCostCost"/> of <c>{R}</c> and no target
 ///   declarations — the ability pumps Fiery Hellhound itself. On resolution
-///   the effect registers a <see cref="PumpUntilEndOfTurnEffect"/>(+1, 0)
+///   the effect registers a <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(+1, 0)
 ///   against Fiery Hellhound's <see cref="Creature.ActiveEffects"/>. When
 ///   <c>ActiveEffects</c> is null (shape-only test path) the effect
 ///   silently no-ops — same posture as
@@ -108,7 +108,7 @@ public static class FieryHellhoundFactory
                 // CR 613.1f Layer 7c — power modification. null ActiveEffects
                 // = shape-only test path; pump silently no-ops.
                 subject.ActiveEffects?.Register(
-                    new PumpUntilEndOfTurnEffect(subject, 1, 0));
+                    PtEffects.PumpUntilEndOfTurn(subject, 1, 0));
                 return ValueTask.CompletedTask;
             });
 

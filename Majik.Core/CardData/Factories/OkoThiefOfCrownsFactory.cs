@@ -44,7 +44,7 @@ namespace Majik.Core.CardData.Factories;
 ///           engine's only in-characteristics ability surface is
 ///           <c>chars.Keywords</c>. The structural strip is registered for
 ///           layer-correctness regardless.</item>
-///     <item>A Layer 7b <see cref="BecomesPTEffect"/> (or the
+///     <item>A Layer 7b <see cref="Majik.Core.Effects.PtEffects.BecomesPt"/> (or the
 ///           <see cref="KarnAnimatedShimPTEffect"/> shim when the target is
 ///           not a <see cref="Creature"/> C# instance) carrying 3/3.</item>
 ///   </list>
@@ -151,7 +151,7 @@ public static class OkoThiefOfCrownsFactory
                     predicate: c => ReferenceEquals(c, targetCreature)));
 
                 // Layer 7b — set base P/T to 3/3.
-                effectsInPlay.Register(new BecomesPTEffect(targetCreature, 3, 3));
+                effectsInPlay.Register(PtEffects.BecomesPt(targetCreature, 3, 3));
             }
             else
             {

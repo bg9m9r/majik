@@ -28,7 +28,7 @@ namespace Majik.Core.CardData.Factories;
 /// Mode 0 — "Creatures target opponent controls get -1/-1 until end of turn":
 /// targets a SINGLE opponent player (CR 109.5 — "target opponent"), then on
 /// resolution sweeps every creature on that one player's battlefield with a
-/// <see cref="PumpUntilEndOfTurnEffect"/>(-1, -1) (CR 514.2 + CR 613 Layer 7c).
+/// <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(-1, -1) (CR 514.2 + CR 613 Layer 7c).
 /// This is the per-opponent-targeted variant of
 /// <see cref="CowerInFearFactory"/>'s all-opponents -1/-1 sweep — the
 /// difference is the target opponent restricts the sweep to one player's
@@ -153,7 +153,7 @@ public static class WailOfWarFactory
     /// <summary>
     /// Mode 0 — "Creatures target opponent controls get -1/-1 until end of
     /// turn." Resolves the single targeted opponent, then registers a
-    /// <see cref="PumpUntilEndOfTurnEffect"/>(-1, -1) on each creature on that
+    /// <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(-1, -1) on each creature on that
     /// player's battlefield (CR 514.2 + CR 613 Layer 7c).
     /// </summary>
     private static IEffect BuildMinusOneEffect(
@@ -190,7 +190,7 @@ public static class WailOfWarFactory
                     if (creature.ActiveEffects == null) continue;
 
                     creature.ActiveEffects.Register(
-                        new PumpUntilEndOfTurnEffect(creature, -1, -1));
+                        PtEffects.PumpUntilEndOfTurn(creature, -1, -1));
                 }
             });
 

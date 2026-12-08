@@ -28,7 +28,7 @@ namespace Majik.Core.CardData.Factories;
 ///   any madness card discarded to pay the cost is handled by the central
 ///   funnel.
 /// - <b>+1/+1-until-end-of-turn self-pump</b> via
-///   <see cref="PumpUntilEndOfTurnEffect"/>(+1, +1) on the card's
+///   <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(+1, +1) on the card's
 ///   <see cref="Creature.ActiveEffects"/> (CR 602 / CR 613.1f Layer 7c) — the
 ///   same self-pump shape as <see cref="BlazingRootwallaFactory"/> /
 ///   <see cref="WallOfFireFactory"/>, just +1/+1 instead of firebreathing's
@@ -57,7 +57,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="DiscardACardCost"/> (no mana). Repeatable so long as the
 ///   controller has a card to discard (CR 602.5e — no once-per-turn rider
 ///   printed). On resolution it registers a
-///   <see cref="PumpUntilEndOfTurnEffect"/>(+1, +1) against the card's
+///   <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(+1, +1) against the card's
 ///   <see cref="Creature.ActiveEffects"/>; null <c>ActiveEffects</c>
 ///   (shape-only path) is a silent no-op (same posture as
 ///   <see cref="BlazingRootwallaFactory"/>).
@@ -107,7 +107,7 @@ public static class HellMongrelFactory
             () =>
             {
                 card.ActiveEffects?.Register(
-                    new PumpUntilEndOfTurnEffect(card, PowerBoost, ToughnessBoost));
+                    PtEffects.PumpUntilEndOfTurn(card, PowerBoost, ToughnessBoost));
             });
 
         card.AddAbility(new ActivatedAbility(

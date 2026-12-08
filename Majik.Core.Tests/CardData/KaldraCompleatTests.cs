@@ -23,7 +23,7 @@ namespace Majik.Core.Tests.CardData;
 /// - Identity (Legendary Artifact — Equipment, {7}).
 /// - <see cref="NamedCardFactory"/> dispatch.
 /// - Indestructible printed on the equipment itself (always-on marker).
-/// - Static +5/+5 boost via <see cref="AttachedBoostEffect"/>.
+/// - Static +5/+5 boost via <see cref="Majik.Core.Effects.PtEffects.AttachedBoost"/>.
 /// - First strike / trample / indestructible / haste grants on the equipped
 ///   creature, and that they lapse on detach.
 /// - Granted "deals combat damage to a creature → exile it" trigger.

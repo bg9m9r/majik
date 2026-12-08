@@ -23,7 +23,7 @@ namespace Majik.Core.CardData.Factories;
 ///   C# (no JSON def), mirroring <see cref="PacifismFactory"/>.
 /// - <b>"All creatures able to block enchanted creature do so"</b> — granted
 ///   to the enchanted host as the <c>"MustBeBlockedByAllAble"</c> marker
-///   keyword via a single <see cref="AttachedBoostEffect"/> carrying only a
+///   keyword via a single <see cref="Majik.Core.Effects.PtEffects.AttachedBoost"/> carrying only a
 ///   granted keyword (0/0 boost). The effect reads the aura's
 ///   <see cref="Permanent.AttachedTo"/> dynamically and gates on the aura being
 ///   on the battlefield AND attached (its <c>IsActive</c> check), so the grant
@@ -70,7 +70,7 @@ public static class LureFactory
     /// Constructs a Lure. When <paramref name="continuousEffects"/> is
     /// supplied, the "all creatures able to block enchanted creature do so"
     /// keyword grant (CR 509.1c, Layer-6 marker via
-    /// <see cref="AttachedBoostEffect"/>) is registered against the service;
+    /// <see cref="Majik.Core.Effects.PtEffects.AttachedBoost"/>) is registered against the service;
     /// it gates on the aura being on the battlefield AND attached. When null,
     /// the grant is skipped.
     /// </summary>
@@ -92,7 +92,7 @@ public static class LureFactory
         {
             // CR 509.1c / 613.1f — grant the MustBeBlockedByAllAble marker to
             // the enchanted creature. No P/T change; keyword-grant only.
-            continuousEffects.Register(new AttachedBoostEffect(
+            continuousEffects.Register(PtEffects.AttachedBoost(
                 source: card,
                 power: 0,
                 toughness: 0,

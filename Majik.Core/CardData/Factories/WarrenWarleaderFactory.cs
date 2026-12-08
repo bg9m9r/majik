@@ -65,7 +65,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <item><b>Mode 1 — "Attacking creatures you control get +1/+1 until end of
 ///   turn." (CR 613.7c Layer 7c / CR 514.2)</b>: every attacking creature the
 ///   controller controls (read from the captured combat) gets a
-///   <see cref="PumpUntilEndOfTurnEffect"/> of +1/+1, registered on each
+///   <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/> of +1/+1, registered on each
 ///   creature's own <see cref="Permanent.ActiveEffects"/> (same per-attacker pump
 ///   machinery as <see cref="HonoredCropCaptainFactory"/>, but +1/+1 on ALL the
 ///   controller's attackers — Warren Warleader included if it is attacking). Each
@@ -250,7 +250,7 @@ public static class WarrenWarleaderFactory
             if (creature.ActiveEffects == null) continue;
 
             creature.ActiveEffects.Register(
-                new PumpUntilEndOfTurnEffect(creature, PumpPower, PumpToughness));
+                PtEffects.PumpUntilEndOfTurn(creature, PumpPower, PumpToughness));
         }
     }
 }

@@ -46,7 +46,7 @@ namespace Majik.Core.CardData.Factories;
 ///       preserved). The Layer-4 Creature grant drives
 ///       <see cref="ContinuousEffectsService"/>'s creature-row upgrade so the
 ///       artifact gets a P/T row to receive the set-base below.
-///     - <see cref="AuraSetBasePTEffect"/> — Layer 7b (CR 613.7b): sets the
+///     - <see cref="Majik.Core.Effects.PtEffects.AuraSetBasePt"/> — Layer 7b (CR 613.7b): sets the
 ///       enchanted artifact's base power/toughness to 5/5.
 ///   Both read <see cref="Permanent.AttachedTo"/> dynamically (no fixed
 ///   target), so a control/attachment change tracks correctly. Unlike the
@@ -138,7 +138,7 @@ public sealed class TezzeretsTouchFactory
         if (effects != null)
         {
             effects.Register(new AuraAnimateArtifactEffect(card));
-            effects.Register(new AuraSetBasePTEffect(card, BasePower, BaseToughness));
+            effects.Register(PtEffects.AuraSetBasePt(card, BasePower, BaseToughness));
         }
 
         // -----------------------------------------------------------------
@@ -231,7 +231,7 @@ public sealed class TezzeretsTouchFactory
 /// <see cref="Permanent.AttachedTo"/> slot dynamically; does NOT expire at
 /// end of turn (the static body persists while attached). The Layer-4
 /// Creature grant drives <see cref="ContinuousEffectsService"/>'s creature-row
-/// upgrade so <see cref="AuraSetBasePTEffect"/> has a P/T row to land on.
+/// upgrade so <see cref="Majik.Core.Effects.PtEffects.AuraSetBasePt"/> has a P/T row to land on.
 /// </summary>
 public sealed class AuraAnimateArtifactEffect : StaticAbilityEffect
 {

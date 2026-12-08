@@ -28,7 +28,7 @@ namespace Majik.Core.CardData.Factories;
 ///   (CR 608.2b — only a Creature still on the battlefield with a live
 ///   continuous-effects service is affected):
 ///   1. <b>+1/+1 until end of turn</b> — Layer 7c fixed pump (CR 613.4d) via
-///      <see cref="PumpUntilEndOfTurnEffect"/>(+1, +1).
+///      <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(+1, +1).
 ///   2. <b>gains hexproof until end of turn</b> — Layer 6 grant (CR 613.1c) of
 ///      "Hexproof" (CR 702.11b — "can't be the target of spells or abilities
 ///      your opponents control") via
@@ -112,7 +112,7 @@ public static class ShoreUpFactory
 
         // CR 613.4d Layer 7c — fixed +1/+1 until end of turn (CR 514.2 expiry).
         target.ActiveEffects.Register(
-            new PumpUntilEndOfTurnEffect(target, PumpPower, PumpToughness));
+            PtEffects.PumpUntilEndOfTurn(target, PumpPower, PumpToughness));
 
         // CR 613.1c Layer 6 — grant Hexproof until end of turn (CR 702.11b).
         target.ActiveEffects.Register(

@@ -46,7 +46,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="AdditionalCost.Tap"/> rider, and a single 1..1 "target
 ///   creature" <see cref="TargetRequest"/>. On resolution it registers, against
 ///   the chosen creature's own <see cref="Creature.ActiveEffects"/>:
-///     - A Layer 7c <see cref="PumpUntilEndOfTurnEffect"/> of <c>+X/+0</c>
+///     - A Layer 7c <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/> of <c>+X/+0</c>
 ///       (power only — toughness is unchanged), where X is sampled from the
 ///       wired <paramref name="xValueProvider"/> at resolution. X = 0 is a
 ///       legal activation (no "X can't be 0" rider on this card), in which case
@@ -153,7 +153,7 @@ public static class KessigWolfRunFactory
                 if (x > 0)
                 {
                     creature.ActiveEffects.Register(
-                        new PumpUntilEndOfTurnEffect(creature, p: x, t: 0));
+                        PtEffects.PumpUntilEndOfTurn(creature, p: x, t: 0));
                 }
 
                 // Layer 6 — gains Trample (CR 702.19), granted regardless of X.

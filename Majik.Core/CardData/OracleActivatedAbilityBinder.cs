@@ -45,7 +45,7 @@ namespace Majik.Core.CardData;
 ///   <item><b>Firebreathing / self-pump</b> —
 ///     <c>"{cost}: This creature gets ±X/±Y until end of turn."</c> Rebuilt as a
 ///     no-target <see cref="ActivatedAbility"/> whose resolution registers a
-///     <see cref="PumpUntilEndOfTurnEffect"/>(±X, ±Y) against the BEARER's own
+///     <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(±X, ±Y) against the BEARER's own
 ///     <see cref="Creature.ActiveEffects"/> (CR 613.1f Layer 7c; CR 514.2
 ///     expiry) — the all-positive form is exactly the primitive Fiery Hellhound
 ///     uses; a signed delta (a negative power/toughness leg, as on Aetherling /
@@ -59,7 +59,7 @@ namespace Majik.Core.CardData;
 ///     <see cref="ActivatedAbility"/> whose resolution reads the BEARER's
 ///     CONTROLLER (CR 109.5 / 400.7 — "you" = the ability's controller),
 ///     snapshots every OTHER creature that controller controls (CR 608.2), and
-///     registers a <see cref="PumpUntilEndOfTurnEffect"/>(±X, ±Y) against each
+///     registers a <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(±X, ±Y) against each
 ///     affected creature's own <see cref="Creature.ActiveEffects"/> (CR 613.1f
 ///     Layer 7c; CR 514.2 expiry). Sound to re-home because the scope is
 ///     "creatures YOU control" read off the BEARER's controller at resolution —
@@ -1505,7 +1505,7 @@ public static class OracleActivatedAbilityBinder
                 // effects service. null ActiveEffects (shape-only path) → the
                 // pump silently no-ops, same posture as Fiery Hellhound.
                 creatureBearer.ActiveEffects?.Register(
-                    new PumpUntilEndOfTurnEffect(creatureBearer, p, t));
+                    PtEffects.PumpUntilEndOfTurn(creatureBearer, p, t));
             });
 
         return new ActivatedAbility(
@@ -1518,7 +1518,7 @@ public static class OracleActivatedAbilityBinder
     /// <summary>
     /// Build a targeted pump: "{cost}: Target creature gets ±X/±Y until end of
     /// turn." (the pump-OTHER sibling of firebreathing). Re-homed so the BEARER is
-    /// only the source / cost-payer; the <see cref="PumpUntilEndOfTurnEffect"/>
+    /// only the source / cost-payer; the <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>
     /// (CR 613.1f Layer 7c) registers against the CHOSEN target creature's own
     /// <see cref="Creature.ActiveEffects"/> — never the exiled imprinted card. The
     /// bearer need NOT be a creature (a non-creature bearer can still tap/pay to
@@ -1552,7 +1552,7 @@ public static class OracleActivatedAbilityBinder
                 if (ability.ChosenTargets[0][0] is Permanent chosen && chosen.IsEffectivelyCreature())
                 {
                     chosen.ActiveEffects?.Register(
-                        new PumpUntilEndOfTurnEffect(chosen, p, t));
+                        PtEffects.PumpUntilEndOfTurn(chosen, p, t));
                 }
             });
 
@@ -1576,7 +1576,7 @@ public static class OracleActivatedAbilityBinder
     /// BEARER is only the source / cost-payer; on resolution the effect reads the
     /// BEARER's CONTROLLER (CR 109.5 / 400.7 — "you" = the ability's controller),
     /// snapshots every OTHER creature that controller controls (CR 608.2), and
-    /// registers a <see cref="PumpUntilEndOfTurnEffect"/> (CR 613.1f Layer 7c;
+    /// registers a <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/> (CR 613.1f Layer 7c;
     /// CR 514.2 expiry) against each affected creature's OWN
     /// <see cref="Creature.ActiveEffects"/> — never the exiled imprinted card and
     /// never the bearer itself ("OTHER", CR 601.2c, excludes the re-homed source).
@@ -1631,7 +1631,7 @@ public static class OracleActivatedAbilityBinder
                     // creature's OWN effects service. A creature with no
                     // ActiveEffects (shape-only path) silently no-ops.
                     creature.ActiveEffects?.Register(
-                        new PumpUntilEndOfTurnEffect(creature, p, t));
+                        PtEffects.PumpUntilEndOfTurn(creature, p, t));
                 }
 
                 return ValueTask.CompletedTask;

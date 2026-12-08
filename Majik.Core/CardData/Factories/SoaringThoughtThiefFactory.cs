@@ -33,7 +33,7 @@ namespace Majik.Core.CardData.Factories;
 ///   a target opponent (1..1 TargetRequest) and mills 2 (CR 701.13b)
 ///   via <see cref="MillAction.Apply"/>.
 /// - <b>Lord rider</b> "Other Rogues you control have flying" wired
-///   via <see cref="LordStaticEffect"/> with
+///   via <see cref="Majik.Core.Effects.PtEffects.Lord"/> with
 ///   <c>matchingSubtype: Rogue</c>, <c>power: 0, toughness: 0</c>,
 ///   <c>grantedKeywords: ["Flying"]</c>, <c>includeSelf: false</c>
 ///   (CR 613.1f — keyword-only grant in layer 6 / layer 7c via the
@@ -57,7 +57,7 @@ namespace Majik.Core.CardData.Factories;
 ///   in <paramref name="allPlayersResolver"/> when no explicit target
 ///   was supplied. Observationally equivalent for the mill payload.
 /// - <b>LTB unregister for the lord static</b>: the registered
-///   <see cref="LordStaticEffect"/> stays on the
+///   <see cref="Majik.Core.Effects.PtEffects.Lord"/> stays on the
 ///   <see cref="ContinuousEffectsService"/> across zone changes;
 ///   <see cref="ContinuousEffect.IsActive"/> short-circuits when
 ///   Thought-Thief isn't on the battlefield so the granted Flying lifts
@@ -97,7 +97,7 @@ public static class SoaringThoughtThiefFactory
     /// </summary>
     /// <param name="owner">Card owner / initial controller.</param>
     /// <param name="continuousEffects">Layers service to register the
-    /// "Other Rogues you control have flying" <see cref="LordStaticEffect"/>
+    /// "Other Rogues you control have flying" <see cref="Majik.Core.Effects.PtEffects.Lord"/>
     /// against. May be null — no live grant.</param>
     /// <param name="triggers">TriggerManager to register the attack-with-
     /// Rogues trigger against. May be null — the trigger is still attached
@@ -128,7 +128,7 @@ public static class SoaringThoughtThiefFactory
         // Goblins you control have haste" rider.
         if (continuousEffects != null)
         {
-            continuousEffects.Register(new LordStaticEffect(
+            continuousEffects.Register(PtEffects.Lord(
                 source: card,
                 matchingSubtype: CardSubtype.Rogue,
                 power: 0,

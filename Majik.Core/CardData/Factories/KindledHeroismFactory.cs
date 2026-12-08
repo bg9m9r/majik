@@ -24,7 +24,7 @@ namespace Majik.Core.CardData.Factories;
 /// The +1/+0 + first-strike-until-end-of-turn half mirrors
 /// <see cref="ViolentUrgeFactory"/> (a single 1..1 "target creature"
 /// <see cref="TargetRequest"/> that on resolution registers a
-/// <see cref="PumpUntilEndOfTurnEffect"/>(+1, +0) at Layer 7c and a
+/// <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(+1, +0) at Layer 7c and a
 /// <see cref="GrantKeywordUntilEndOfTurnEffect"/>(First strike) at Layer 6);
 /// the unconditional "Scry 1." rider reuses the same <see cref="ScryAction"/>
 /// shape <see cref="PlayWithFireFactory"/> routes through (peek → agent
@@ -43,7 +43,7 @@ namespace Majik.Core.CardData.Factories;
 ///   1. "Target creature gets +1/+0 and gains first strike until end of turn."
 ///      When the resolver returns a live <see cref="Creature"/> with an active
 ///      continuous-effects service, register a
-///      <see cref="PumpUntilEndOfTurnEffect"/>(+1, +0) (CR 613.1g Layer 7c) and
+///      <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(+1, +0) (CR 613.1g Layer 7c) and
 ///      a <see cref="GrantKeywordUntilEndOfTurnEffect"/>(First strike)
 ///      (CR 613.1c Layer 6). Both expire in the cleanup step (CR 514.2). An
 ///      illegal pump target (CR 608.2b) no-ops this clause without throwing.
@@ -126,7 +126,7 @@ public static class KindledHeroismFactory
 
         // CR 613.1g Layer 7c — +1/+0.
         target.ActiveEffects.Register(
-            new PumpUntilEndOfTurnEffect(target, PumpPower, PumpToughness));
+            PtEffects.PumpUntilEndOfTurn(target, PumpPower, PumpToughness));
 
         // CR 613.1c Layer 6 — keyword grant: First strike (CR 702.7).
         target.ActiveEffects.Register(

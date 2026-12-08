@@ -641,7 +641,7 @@ public sealed class ClauseCompositionTemplate : ISpellTemplate, SpellTemplateCov
                         {
                             if (obj is Cards.Creature c)
                             {
-                                effectsInPlay.Register(new Majik.Core.Effects.PumpUntilEndOfTurnEffect(c, p, t));
+                                effectsInPlay.Register(Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn(c, p, t));
                             }
                         }
                     }

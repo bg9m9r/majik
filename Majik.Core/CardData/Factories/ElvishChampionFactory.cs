@@ -26,7 +26,7 @@ namespace Majik.Core.CardData.Factories;
 /// ## Implemented (v1)
 /// - 2/2 Creature — Elf, mana cost {1}{G}{G}, owner/controller wired (from JSON).
 /// - <b>Static "Other Elf creatures get +1/+1 and have forestwalk"</b> wired via
-///   <see cref="LordStaticEffect"/>:
+///   <see cref="Majik.Core.Effects.PtEffects.Lord"/>:
 ///   <c>matchingSubtype: Elf</c>, <c>power: 1, toughness: 1</c>,
 ///   <c>grantedKeywords: ["Forestwalk"]</c>, <c>includeSelf: false</c>,
 ///   <c>allPlayers: true</c>.
@@ -46,7 +46,7 @@ namespace Majik.Core.CardData.Factories;
 /// ## Deferred (v1 gaps)
 /// - Forestwalk combat-enforcement (CR 702.14b) — blocking restriction gate
 ///   not yet wired in the combat validator.
-/// - LTB unregister — the registered <see cref="LordStaticEffect"/> stays on
+/// - LTB unregister — the registered <see cref="Majik.Core.Effects.PtEffects.Lord"/> stays on
 ///   the <see cref="ContinuousEffectsService"/> across zone changes; its
 ///   <see cref="ContinuousEffect.IsActive"/> check short-circuits when Elvish
 ///   Champion isn't on the battlefield so the bonus lifts correctly (same shape
@@ -71,7 +71,7 @@ public static class ElvishChampionFactory
     /// <summary>
     /// Construct a fully-wired Elvish Champion. When
     /// <paramref name="continuousEffects"/> is supplied, a
-    /// <see cref="LordStaticEffect"/> granting +1/+1 and Forestwalk to all
+    /// <see cref="Majik.Core.Effects.PtEffects.Lord"/> granting +1/+1 and Forestwalk to all
     /// OTHER Elves on the battlefield (including opponents') is registered
     /// against the layers service.
     /// </summary>
@@ -95,7 +95,7 @@ public static class ElvishChampionFactory
             // "you control" qualifier, so allPlayers: true applies the bonus
             // symmetrically to ALL Elves on the battlefield, including
             // opponents'. includeSelf: false honours "Other".
-            continuousEffects.Register(new LordStaticEffect(
+            continuousEffects.Register(PtEffects.Lord(
                 source: card,
                 matchingSubtype: CardSubtype.Elf,
                 power: 1,

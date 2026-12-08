@@ -26,7 +26,7 @@ public class LordCostReductionTests
             subtypes: new[] { CardSubtype.Human }));
         var minion = _game.Place(_alice, new Creature("Human Soldier", "1W", 2, 2,
             subtypes: new[] { CardSubtype.Human }));
-        svc.Register(new LordStaticEffect(lord, CardSubtype.Human));
+        svc.Register(PtEffects.Lord(lord, CardSubtype.Human));
 
         minion.Power.Should().Be(3);
         minion.Toughness.Should().Be(3);
@@ -41,7 +41,7 @@ public class LordCostReductionTests
             subtypes: new[] { CardSubtype.Human }));
         var enemyHuman = _game.Place(_bob, new Creature("Enemy", "1W", 2, 2,
             subtypes: new[] { CardSubtype.Human }));
-        svc.Register(new LordStaticEffect(lord, CardSubtype.Human));
+        svc.Register(PtEffects.Lord(lord, CardSubtype.Human));
 
         enemyHuman.Power.Should().Be(2);
     }
@@ -54,7 +54,7 @@ public class LordCostReductionTests
             subtypes: new[] { CardSubtype.Human }));
         var minion = _game.Place(_alice, new Creature("Soldier", "1W", 2, 2,
             subtypes: new[] { CardSubtype.Human }));
-        svc.Register(new LordStaticEffect(lord, CardSubtype.Human));
+        svc.Register(PtEffects.Lord(lord, CardSubtype.Human));
         minion.Power.Should().Be(3);
 
         _game.Services.Zones.MoveCard(lord, ZoneType.Battlefield, ZoneType.Graveyard);
@@ -69,7 +69,7 @@ public class LordCostReductionTests
             subtypes: new[] { CardSubtype.Human }));
         var minion = _game.Place(_alice, new Creature("Soldier", "1W", 2, 2,
             subtypes: new[] { CardSubtype.Human }));
-        svc.Register(new LordStaticEffect(lord, CardSubtype.Human,
+        svc.Register(PtEffects.Lord(lord, CardSubtype.Human,
             grantedKeywords: new[] { "Flying" }));
 
         Majik.Core.Combat.CombatAbilities.HasFlying(minion).Should().BeTrue();

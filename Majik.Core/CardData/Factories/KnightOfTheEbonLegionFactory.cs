@@ -37,7 +37,7 @@ namespace Majik.Core.CardData.Factories;
 ///   nothing — it modifies the Knight itself (same self-pump shape as
 ///   <see cref="ResplendentAngelFactory"/>'s "{3}{W}{W}{W}: +2/+2 and gains
 ///   lifelink"). On resolution it registers a
-///   <see cref="PumpUntilEndOfTurnEffect"/>(+3, +3) (CR 613.1f Layer 7c) and a
+///   <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(+3, +3) (CR 613.1f Layer 7c) and a
 ///   <see cref="GrantKeywordUntilEndOfTurnEffect"/>("Deathtouch") (CR 702.2 /
 ///   613.1c Layer 6) against the Knight's <see cref="Creature.ActiveEffects"/>,
 ///   both expiring in the cleanup step (CR 514.2). No sorcery-speed gate is
@@ -176,7 +176,7 @@ public static class KnightOfTheEbonLegionFactory
             () =>
             {
                 card.ActiveEffects?.Register(
-                    new PumpUntilEndOfTurnEffect(card, PumpPower, PumpToughness));
+                    PtEffects.PumpUntilEndOfTurn(card, PumpPower, PumpToughness));
                 card.ActiveEffects?.Register(
                     new GrantKeywordUntilEndOfTurnEffect(card, "Deathtouch"));
             });

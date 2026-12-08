@@ -23,7 +23,7 @@ namespace Majik.Core.CardData.Factories;
 /// Shares the "manland" animate shape with the Worldwake / BFZ / OGW cycle
 /// (<see cref="ManlandCycleAnimateEffect"/> — Layer 4 add Creature + the
 /// animated body's subtype, keeps printed Land per CR 613.1c;
-/// <see cref="ManlandCycleBecomesPTEffect"/> — Layer 7b set base P/T), and
+/// <see cref="Majik.Core.Effects.PtEffects.AnimatedBasePt"/> — Layer 7b set base P/T), and
 /// like <see cref="WanderingFumaroleFactory"/> the animated body ALSO gains
 /// a granted activated ability — here "{B}: Regenerate this creature"
 /// (CR 701.18) — modelled via <see cref="GrantAbilityEffect"/> (CR 613.1f —
@@ -128,7 +128,7 @@ public static class SpawningPoolFactory
                     extraTypes: null));
 
                 // Layer 7b — set base P/T 1/1.
-                effectsInPlay.Register(new ManlandCycleBecomesPTEffect(land, Power, Toughness));
+                effectsInPlay.Register(PtEffects.AnimatedBasePt(land, Power, Toughness));
 
                 // Layer 6 — grant "{B}: Regenerate this creature" until end
                 // of turn (CR 613.1f). EOT-expiring. Resolution adds a

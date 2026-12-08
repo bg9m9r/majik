@@ -41,7 +41,7 @@ namespace Majik.Core.CardData.Factories;
 ///   surface the evasion / block-legality properties. Same shape as
 ///   <see cref="WallOfSwordsFactory"/>.
 /// - <b>Lord static (CR 613.7c / 613.1g)</b>: "Other Dragons you control
-///   get +1/+1." Wired via <see cref="LordStaticEffect"/> with
+///   get +1/+1." Wired via <see cref="Majik.Core.Effects.PtEffects.Lord"/> with
 ///   <c>matchingSubtype: Dragon, power: 1, toughness: 1, includeSelf:
 ///   false, allPlayers: false</c> — controller-scoped (opponents' Dragons
 ///   are unaffected); <c>includeSelf: false</c> honours the printed
@@ -90,9 +90,9 @@ namespace Majik.Core.CardData.Factories;
 ///   themselves carry Flying and (if a layers service is live) buff one
 ///   another's anthem like the original — same lossy-copy posture as
 ///   <see cref="KikiJikiMirrorBreakerFactory"/>.
-/// - <b>LTB unregister</b>: the registered <see cref="LordStaticEffect"/>
+/// - <b>LTB unregister</b>: the registered <see cref="Majik.Core.Effects.PtEffects.Lord"/>
 ///   stays on the <see cref="ContinuousEffectsService"/> across zone
-///   changes; <see cref="LordStaticEffect.IsActive"/> short-circuits when
+///   changes; <see cref="Majik.Core.Effects.PtEffects.Lord"/> short-circuits when
 ///   the Scion isn't on the battlefield so the bonus lifts correctly (same
 ///   posture as <see cref="ElvishArchdruidFactory"/>).
 /// </summary>
@@ -162,7 +162,7 @@ public static class StormscaleScionFactory
         // ----------------------------------------------------------------
         if (continuousEffects != null)
         {
-            continuousEffects.Register(new LordStaticEffect(
+            continuousEffects.Register(PtEffects.Lord(
                 source: card,
                 matchingSubtype: CardSubtype.Dragon,
                 power: 1,

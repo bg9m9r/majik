@@ -22,7 +22,7 @@ namespace Majik.Core.CardData.Factories;
 /// <see cref="CombatResearchFactory"/>). The continuous +3/+0-and-menace
 /// boost is attached in code below — same shape as
 /// <see cref="DaybreakCoronetFactory"/>'s single
-/// <see cref="AttachedBoostEffect"/>.
+/// <see cref="Majik.Core.Effects.PtEffects.AttachedBoost"/>.
 ///
 /// ## Implementation
 /// - Aura subtype + {1}{R} cost; ETB-attach plumbing via the standard
@@ -30,7 +30,7 @@ namespace Majik.Core.CardData.Factories;
 ///   (<see cref="BuildSpellDefinition"/>; "Enchant creature" — CR 702.5b
 ///   defines any creature as a legal target).
 /// - Static "+3/+0 and has menace" via a single
-///   <see cref="AttachedBoostEffect"/> carrying both the P/T modification
+///   <see cref="Majik.Core.Effects.PtEffects.AttachedBoost"/> carrying both the P/T modification
 ///   (+3/+0 — CR 613 Layer 7c) and the granted Menace keyword (CR 702.111,
 ///   Layer 6). The effect reads <see cref="Permanent.AttachedTo"/>
 ///   dynamically so the boost transfers cleanly if the aura is re-attached
@@ -85,7 +85,7 @@ public static class MadcapSkillsFactory
         {
             // CR 613 — single AttachedBoostEffect carries both the Layer 7c
             // +3/+0 and the Layer 6 Menace keyword grant.
-            continuousEffects.Register(new AttachedBoostEffect(
+            continuousEffects.Register(PtEffects.AttachedBoost(
                 source: card,
                 power: PowerBoost,
                 toughness: ToughnessBoost,

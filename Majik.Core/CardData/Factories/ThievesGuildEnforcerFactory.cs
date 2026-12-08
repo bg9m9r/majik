@@ -292,8 +292,8 @@ public static class ThievesGuildEnforcerFactory
 
 /// <summary>
 /// CR 613.7c — Layer 7c +P/+T applied to a single source creature ONLY
-/// while a predicate holds. Sibling of <see cref="PumpUntilEndOfTurnEffect"/>
-/// without the EOT expiry; sibling of <see cref="LordStaticEffect"/>
+/// while a predicate holds. Sibling of <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>
+/// without the EOT expiry; sibling of <see cref="Majik.Core.Effects.PtEffects.Lord"/>
 /// without the multi-target subtype filter. Used by
 /// <see cref="Majik.Core.CardData.Factories.ThievesGuildEnforcerFactory"/>
 /// for the "as long as an opponent has 8+ cards in their graveyard,

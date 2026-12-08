@@ -55,7 +55,7 @@ namespace Majik.Core.CardData.Factories;
 ///   Mammoth itself (CR 603.6a — the effect names "this creature"). Same
 ///   shape as <see cref="PlatedGeopedeFactory"/> (minus First strike).
 /// - <b>Resolve — +2/+2 until end of turn</b>: registers a
-///   <see cref="PumpUntilEndOfTurnEffect"/>(+2, +2) on the Mammoth's own
+///   <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(+2, +2) on the Mammoth's own
 ///   <see cref="Creature.ActiveEffects"/> (Layer 7c CR 613.1g; expiry
 ///   CR 514.2). When <see cref="Creature.ActiveEffects"/> is null (shape-only
 ///   tests with no live <see cref="Majik.Core.Services.ContinuousEffectsService"/>)
@@ -142,7 +142,7 @@ public static class KazanduMammothFactory
                 // ActiveEffects is null in shape-only tests (no live
                 // ContinuousEffectsService) — no-op, mirroring Plated Geopede.
                 card.ActiveEffects?.Register(
-                    new PumpUntilEndOfTurnEffect(card, PumpAmount, PumpAmount));
+                    PtEffects.PumpUntilEndOfTurn(card, PumpAmount, PumpAmount));
             });
 
         var landfallTrigger = new TriggeredAbility(

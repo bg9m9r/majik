@@ -37,7 +37,7 @@ namespace Majik.Core.CardData.Factories;
 ///   fires whenever this card's controller casts an Instant or Sorcery spell
 ///   (CR 205.3 — an "instant or sorcery spell" is a spell whose card has the
 ///   Instant or Sorcery card type). On resolve it registers a raw
-///   <see cref="PumpUntilEndOfTurnEffect"/>(+2, 0) on Wee Dragonauts' own
+///   <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(+2, 0) on Wee Dragonauts' own
 ///   <see cref="Creature.ActiveEffects"/> when one is wired — delivering the
 ///   printed "+2/+0 until end of turn" (Layer 7c +P/+T, end-of-turn-expirable
 ///   per CR 514.2). Same shape as <see cref="SlickshotShowOffFactory"/>'s
@@ -62,7 +62,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <paramref name="effects"/> is bound onto the card's
 ///   <see cref="Creature.ActiveEffects"/> so live P/T reads flow through the
 ///   layers compute (CR 613 — Layer 7c applies
-///   <see cref="PumpUntilEndOfTurnEffect"/>).
+///   <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>).
 /// </summary>
 [CardName("Wee Dragonauts")]
 public static class WeeDragonautsFactory
@@ -143,7 +143,7 @@ public static class WeeDragonautsFactory
                 // ExpiresAtEndOfTurn flag on PumpUntilEndOfTurnEffect. Without
                 // a live effects service the pump silently no-ops.
                 card.ActiveEffects?.Register(
-                    new PumpUntilEndOfTurnEffect(card, PumpPower, PumpToughness));
+                    PtEffects.PumpUntilEndOfTurn(card, PumpPower, PumpToughness));
             });
 
         var pumpTrigger = new TriggeredAbility(

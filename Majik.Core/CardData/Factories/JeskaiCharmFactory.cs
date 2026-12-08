@@ -54,7 +54,7 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// Mode 2 — "Creatures you control get +1/+1 and gain lifelink until end of
 ///   turn": Enumerates the caster's battlefield creatures and, for each,
-///   registers a <see cref="PumpUntilEndOfTurnEffect"/> (+1/+1, Layer 7c,
+///   registers a <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/> (+1/+1, Layer 7c,
 ///   CR 613.7c) and a <see cref="GrantKeywordUntilEndOfTurnEffect"/> for
 ///   "Lifelink" (Layer 6, CR 702.15). Both expire at cleanup (CR 514.2).
 ///   Requires a live <see cref="ContinuousEffectsService"/>; when null the
@@ -283,7 +283,7 @@ public static class JeskaiCharmFactory
                 .Creatures()
                 .ToList())
             {
-                continuousEffectsInPlay.Register(new PumpUntilEndOfTurnEffect(creature, 1, 1));
+                continuousEffectsInPlay.Register(PtEffects.PumpUntilEndOfTurn(creature, 1, 1));
                 continuousEffectsInPlay.Register(
                     new GrantKeywordUntilEndOfTurnEffect(creature, "Lifelink"));
             }

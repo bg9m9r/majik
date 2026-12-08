@@ -42,7 +42,7 @@ namespace Majik.Core.CardData.Factories;
 ///   Artifact card type is flagged on the token exactly like
 ///   <see cref="WurmcoilEngineFactory"/>'s Phyrexian Wurm tokens.
 /// - <b>Golem first-strike anthem (CR 613.1f)</b>: "Golems you control have
-///   first strike." Wired via <see cref="LordStaticEffect"/> with
+///   first strike." Wired via <see cref="Majik.Core.Effects.PtEffects.Lord"/> with
 ///   <c>matchingSubtype: Golem</c>, <c>power: 0, toughness: 0</c>,
 ///   <c>grantedKeywords: ["First strike"]</c>, <c>includeSelf: true</c>,
 ///   <c>opponentsOnly: false</c>, <c>allPlayers: false</c>. The keyword
@@ -74,7 +74,7 @@ public static class BladeSplicerFactory
 
         // "Golems you control have first strike." CR 611.3a, 613.1f. Keyword
         // only; Blade Splicer is not a Golem, so "includeSelf" changes nothing.
-        ctx.ContinuousEffectWhileOnBattlefield(card, () => new LordStaticEffect(
+        ctx.ContinuousEffectWhileOnBattlefield(card, () => PtEffects.Lord(
             source: card,
             matchingSubtype: CardSubtype.Golem,
             power: 0,

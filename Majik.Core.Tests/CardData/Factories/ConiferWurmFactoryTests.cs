@@ -6,6 +6,7 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Costs;
 using Majik.Core.Effects;
 using Majik.Core.Players;
+using Majik.Core.Tests.Helpers;
 using Majik.Core.Zones;
 using Xunit;
 
@@ -142,7 +143,7 @@ public class ConiferWurmFactoryTests
         foreach (var e in pump.Effects) e.Execute();
 
         var registered = GetRegisteredEffects(effects)
-            .OfType<PumpUntilEndOfTurnEffect>()
+            .PumpsUntilEndOfTurn()
             .Should().ContainSingle("the activation registers one +X/+X pump").Subject;
         registered.ExpiresAtEndOfTurn.Should().BeTrue(
             "the +X/+X lifts at cleanup (CR 514.2)");
@@ -161,7 +162,7 @@ public class ConiferWurmFactoryTests
         foreach (var e in pump.Effects) e.Execute();
 
         GetRegisteredEffects(effects)
-            .OfType<PumpUntilEndOfTurnEffect>()
+            .PumpsUntilEndOfTurn()
             .Should().BeEmpty("X = 0 → +0/+0 is a clean no-op, no effect registered");
     }
 

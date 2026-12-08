@@ -35,7 +35,7 @@ namespace Majik.Core.CardData.Factories;
 ///   CR 602 ordinary activated ability (uses the stack). The cost is a single
 ///   <see cref="ManaCostCost"/> over the three hybrid pips; the activator may
 ///   pay each pip with white or black mana (CR 601.2f). On resolution the
-///   effect registers a <see cref="PumpUntilEndOfTurnEffect"/>(+3/+3) on this
+///   effect registers a <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(+3/+3) on this
 ///   creature, flagged <see cref="ContinuousEffect.ExpiresAtEndOfTurn"/> so
 ///   <see cref="ContinuousEffectsService.ExpireEndOfTurn"/> (CR 514.2 cleanup
 ///   step) lifts the pump. When no <see cref="ContinuousEffectsService"/> is
@@ -70,7 +70,7 @@ public static class RestlessApparitionFactory
     /// </summary>
     /// <param name="owner">Card owner / initial controller.</param>
     /// <param name="effects">Continuous-effects service the activated pump
-    /// registers its <see cref="PumpUntilEndOfTurnEffect"/> with. May be null —
+    /// registers its <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/> with. May be null —
     /// the ability still resolves but the +3/+3 is not recorded.</param>
     public static Creature Create(Player owner, ContinuousEffectsService? effects)
     {
@@ -97,7 +97,7 @@ public static class RestlessApparitionFactory
             {
                 var effectsInPlay = ResolvingGame.Effects(rc, effects);
                 if (effectsInPlay == null) return; // no service wired — shape-only path
-                effectsInPlay.Register(new PumpUntilEndOfTurnEffect(card, PumpAmount, PumpAmount));
+                effectsInPlay.Register(PtEffects.PumpUntilEndOfTurn(card, PumpAmount, PumpAmount));
             });
 
         card.AddAbility(new ActivatedAbility(

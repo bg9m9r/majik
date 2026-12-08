@@ -244,7 +244,7 @@ public sealed class ACopyOfAGameSharesNothingTests(ITestOutputHelper output)
         var lord = (Creature)game.Place(bob, "Lord of Atlantis");
         var image = (Creature)game.Place(bob, "Phantasmal Image");
         game.Services.Effects.Register(new CopyEffect(image, lord));
-        game.Services.Effects.Register(new PumpUntilEndOfTurnEffect(bear, 2, 2));
+        game.Services.Effects.Register(PtEffects.PumpUntilEndOfTurn(bear, 2, 2));
         // CR 614 — a life-gain replacement the copy carries over.
         game.Place(bob, "Rampaging Ferocidon");
         // And one of life loss, made by a permanent.

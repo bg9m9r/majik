@@ -20,7 +20,7 @@ namespace Majik.Core.CardData.Factories;
 /// Bile Blight is the same-name <i>sweep</i> sibling of
 /// <see cref="LastGaspFactory"/> (single-target -3/-3): it shares Last Gasp's
 /// -3/-3-until-EOT per-creature effect (a Layer 7c
-/// <see cref="PumpUntilEndOfTurnEffect"/>), but, like
+/// <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>), but, like
 /// <see cref="EchoingTruthFactory"/>'s "target permanent + all other
 /// same-name permanents" shape, it additionally collects every other creature
 /// sharing the target's name (CR 201.2) and applies the same -3/-3 to each.
@@ -45,10 +45,10 @@ namespace Majik.Core.CardData.Factories;
 ///   and is controller-agnostic (CR 201.2 — objects with the same English
 ///   name) — the caster's own same-name creatures get -3/-3 too.
 /// - <b>-3/-3 until end of turn</b> — each collected creature gets its OWN
-///   <see cref="PumpUntilEndOfTurnEffect"/>(-3, -3) registered on its OWN
+///   <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(-3, -3) registered on its OWN
 ///   <see cref="Creature.ActiveEffects"/> (CR 514.2 — expires at EOT; CR 613
 ///   Layer 7c). A per-creature effect is required because
-///   <see cref="PumpUntilEndOfTurnEffect.AppliesTo"/> matches by reference
+///   <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/> matches by reference
 ///   identity. Same per-creature mechanic as <see cref="LastGaspFactory"/>.
 ///
 /// ## Rules notes
@@ -103,7 +103,7 @@ public static class BileBlightFactory
     ///     (target included) whose name equals the target's name,
     ///     controller-agnostic.</item>
     ///   <item>CR 514.2 / CR 613 Layer 7c — register a -3/-3
-    ///     <see cref="PumpUntilEndOfTurnEffect"/> on each collected creature's
+    ///     <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/> on each collected creature's
     ///     own <see cref="Creature.ActiveEffects"/>.</item>
     /// </list>
     /// </summary>
@@ -180,7 +180,7 @@ public static class BileBlightFactory
             // without a live ContinuousEffectsService) the registration is a
             // silent no-op for that creature.
             if (creature.ActiveEffects == null) continue;
-            creature.ActiveEffects.Register(new PumpUntilEndOfTurnEffect(creature, -3, -3));
+            creature.ActiveEffects.Register(PtEffects.PumpUntilEndOfTurn(creature, -3, -3));
         }
     }
 }

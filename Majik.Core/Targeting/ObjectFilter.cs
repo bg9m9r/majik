@@ -1,6 +1,9 @@
+using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Counters;
 using Majik.Core.Layers;
 using Majik.Core.ValueObjects;
+using Majik.Core.Zones;
 
 namespace Majik.Core.Targeting;
 
@@ -51,77 +54,168 @@ public abstract record ObjectFilter
     /// <summary>"Other": not the effect's source.</summary>
     public static ObjectFilter Other { get; } = new NotTheSource();
 
+    /// <summary>"Tokens" (CR 111.1).</summary>
+    public static ObjectFilter Token { get; } = new IsAToken();
+
+    /// <summary>"Tapped".</summary>
+    public static ObjectFilter Tapped { get; } = new IsTappedNow();
+
+    /// <summary>"Attacking" (CR 508.1k).</summary>
+    public static ObjectFilter Attacking { get; } = new IsAttackingNow();
+
+    /// <summary>"During your turn": the active player is the effect's controller.</summary>
+    public static ObjectFilter DuringYourTurn { get; } = new InYourTurn();
+
+    /// <summary>"Your" card of a zone with no controller ("in your graveyard"): you own it.</summary>
+    public static ObjectFilter OwnedByYou { get; } = new OwnedByTheController();
+
+    /// <summary>The source has from <paramref name="min"/> to <paramref name="max"/> counters of
+    /// <paramref name="kind"/> (a level band, CR 711.2).</summary>
+    public static ObjectFilter SourceHasCounters(CounterType kind, int min, int max = int.MaxValue) =>
+        new SourceCounters(kind, min, max);
+
+    /// <summary>The object the source is attached to ("equipped creature").</summary>
+    public static ObjectFilter AttachedHost { get; } = new IsTheAttachedHost();
+
+    /// <summary>"Shares a creature type with" the object the source is attached to.</summary>
+    public static ObjectFilter SharesCreatureTypeWithAttachedHost { get; } = new SharesTypeWithHost();
+
     public static ObjectFilter operator &(ObjectFilter a, ObjectFilter b) => new And(a, b);
 
     public static ObjectFilter operator |(ObjectFilter a, ObjectFilter b) => new Or(a, b);
 
     public static ObjectFilter operator !(ObjectFilter a) => new Not(a);
 
-    private sealed record AnyObject : ObjectFilter
+    internal sealed record AnyObject : ObjectFilter
     {
         public override bool Matches(EffectScope scope, BoardObject obj, ObjectCharacteristics now) => true;
         internal override CharacteristicSet Reads => CharacteristicSet.None;
     }
 
-    private sealed record HasCardType(CardType Type) : ObjectFilter
+    internal sealed record HasCardType(CardType Type) : ObjectFilter
     {
         public override bool Matches(EffectScope scope, BoardObject obj, ObjectCharacteristics now) => now.Types.Contains(Type);
         internal override CharacteristicSet Reads => CharacteristicSet.Types;
     }
 
-    private sealed record HasCardSubtype(CardSubtype Subtype) : ObjectFilter
+    internal sealed record HasCardSubtype(CardSubtype Subtype) : ObjectFilter
     {
         public override bool Matches(EffectScope scope, BoardObject obj, ObjectCharacteristics now) => now.Subtypes.Contains(Subtype);
         internal override CharacteristicSet Reads => CharacteristicSet.Subtypes;
     }
 
-    private sealed record HasCardSupertype(CardSupertype Supertype) : ObjectFilter
+    internal sealed record HasCardSupertype(CardSupertype Supertype) : ObjectFilter
     {
         public override bool Matches(EffectScope scope, BoardObject obj, ObjectCharacteristics now) => now.Supertypes.Contains(Supertype);
         internal override CharacteristicSet Reads => CharacteristicSet.Supertypes;
     }
 
-    private sealed record HasColor(ManaColor Color) : ObjectFilter
+    internal sealed record HasColor(ManaColor Color) : ObjectFilter
     {
         public override bool Matches(EffectScope scope, BoardObject obj, ObjectCharacteristics now) => now.Colors.Contains(Color);
         internal override CharacteristicSet Reads => CharacteristicSet.Colors;
     }
 
-    private sealed record WithKeyword(string Keyword) : ObjectFilter
+    internal sealed record WithKeyword(string Keyword) : ObjectFilter
     {
         public override bool Matches(EffectScope scope, BoardObject obj, ObjectCharacteristics now) => now.HasKeyword(Keyword);
         internal override CharacteristicSet Reads => CharacteristicSet.Abilities;
     }
 
-    private sealed record ControlledByYou : ObjectFilter
+    internal sealed record ControlledByYou : ObjectFilter
     {
         public override bool Matches(EffectScope scope, BoardObject obj, ObjectCharacteristics now) => now.Controller == scope.You;
         internal override CharacteristicSet Reads => CharacteristicSet.Controller;
     }
 
-    private sealed record NotTheSource : ObjectFilter
+    internal sealed record NotTheSource : ObjectFilter
     {
         public override bool Matches(EffectScope scope, BoardObject obj, ObjectCharacteristics now) => obj.Ref != scope.Source;
         internal override CharacteristicSet Reads => CharacteristicSet.None;
     }
 
-    private sealed record And(ObjectFilter A, ObjectFilter B) : ObjectFilter
+    internal sealed record And(ObjectFilter A, ObjectFilter B) : ObjectFilter
     {
         public override bool Matches(EffectScope scope, BoardObject obj, ObjectCharacteristics now) =>
             A.Matches(scope, obj, now) && B.Matches(scope, obj, now);
         internal override CharacteristicSet Reads => A.Reads | B.Reads;
     }
 
-    private sealed record Or(ObjectFilter A, ObjectFilter B) : ObjectFilter
+    internal sealed record Or(ObjectFilter A, ObjectFilter B) : ObjectFilter
     {
         public override bool Matches(EffectScope scope, BoardObject obj, ObjectCharacteristics now) =>
             A.Matches(scope, obj, now) || B.Matches(scope, obj, now);
         internal override CharacteristicSet Reads => A.Reads | B.Reads;
     }
 
-    private sealed record Not(ObjectFilter A) : ObjectFilter
+    internal sealed record Not(ObjectFilter A) : ObjectFilter
     {
         public override bool Matches(EffectScope scope, BoardObject obj, ObjectCharacteristics now) => !A.Matches(scope, obj, now);
         internal override CharacteristicSet Reads => A.Reads;
+    }
+
+    internal sealed record IsAToken : ObjectFilter
+    {
+        public override bool Matches(EffectScope scope, BoardObject obj, ObjectCharacteristics now) => obj.IsToken;
+        internal override CharacteristicSet Reads => CharacteristicSet.None;
+    }
+
+    internal sealed record IsTappedNow : ObjectFilter
+    {
+        public override bool Matches(EffectScope scope, BoardObject obj, ObjectCharacteristics now) => obj.Tapped;
+        internal override CharacteristicSet Reads => CharacteristicSet.None;
+    }
+
+    internal sealed record IsAttackingNow : ObjectFilter
+    {
+        public override bool Matches(EffectScope scope, BoardObject obj, ObjectCharacteristics now) => obj.Attacking;
+        internal override CharacteristicSet Reads => CharacteristicSet.None;
+    }
+
+    internal sealed record InYourTurn : ObjectFilter
+    {
+        public override bool Matches(EffectScope scope, BoardObject obj, ObjectCharacteristics now) =>
+            scope.View.Board.ActivePlayer is { } active && active == scope.You;
+
+        internal override CharacteristicSet Reads => CharacteristicSet.None;
+    }
+
+    internal sealed record OwnedByTheController : ObjectFilter
+    {
+        public override bool Matches(EffectScope scope, BoardObject obj, ObjectCharacteristics now) => obj.Owner == scope.You;
+        internal override CharacteristicSet Reads => CharacteristicSet.None;
+    }
+
+    internal sealed record SourceCounters(CounterType Kind, int Min, int Max) : ObjectFilter
+    {
+        public override bool Matches(EffectScope scope, BoardObject obj, ObjectCharacteristics now)
+        {
+            var count = scope.View.Board.Find(scope.Source)?.CountOf(Kind) ?? 0;
+            return count >= Min && count <= Max;
+        }
+
+        internal override CharacteristicSet Reads => CharacteristicSet.None;
+    }
+
+    internal sealed record IsTheAttachedHost : ObjectFilter
+    {
+        public override bool Matches(EffectScope scope, BoardObject obj, ObjectCharacteristics now) =>
+            scope.View.Board.Find(scope.Source)?.AttachedTo == obj.Ref;
+
+        internal override CharacteristicSet Reads => CharacteristicSet.None;
+    }
+
+    internal sealed record SharesTypeWithHost : ObjectFilter
+    {
+        public override bool Matches(EffectScope scope, BoardObject obj, ObjectCharacteristics now)
+        {
+            if (scope.View.Board.Find(scope.Source)?.AttachedTo is not { } host || scope.View.Board.Find(host) is null) return false;
+            var theirs = scope.View[host].Subtypes;
+            foreach (var subtype in now.Subtypes)
+                if (theirs.Contains(subtype) && Majik.Core.Effects.CreatureTypes.IsCreatureType(subtype)) return true;
+            return false;
+        }
+
+        internal override CharacteristicSet Reads => CharacteristicSet.Subtypes;
     }
 }

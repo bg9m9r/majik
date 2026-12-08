@@ -139,7 +139,7 @@ public class GuardianIdolFactoryTests
         // directly — the row Compute would produce once the artifact's runtime
         // type upgrades to Creature.
         var idol = GuardianIdolFactory.Create(_alice);
-        var ptEffect = new ManlandCycleBecomesPTEffect(
+        var ptEffect = PtEffects.AnimatedBasePt(
             idol, GuardianIdolFactory.AnimatedPower, GuardianIdolFactory.AnimatedToughness);
 
         var chars = new CreatureCharacteristics();

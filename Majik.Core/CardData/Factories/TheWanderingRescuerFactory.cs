@@ -44,7 +44,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <c>additionalCosts</c> parameter — identical posture to Conclave
 ///   Tribunal.
 /// - <b>"Other tapped creatures you control have hexproof"</b> static
-///   (CR 702.11 hexproof) wired via <see cref="LordStaticEffect"/> with
+///   (CR 702.11 hexproof) wired via <see cref="Majik.Core.Effects.PtEffects.Lord"/> with
 ///   <c>matchingSubtype: null</c> (every creature, no type gate),
 ///   <c>power: 0, toughness: 0</c> (no P/T change — keyword grant only),
 ///   <c>grantedKeywords: ["Hexproof"]</c>, <c>includeSelf: false</c> (the
@@ -59,9 +59,9 @@ namespace Majik.Core.CardData.Factories;
 ///   / <see cref="ConclaveTribunalFactory"/>: the v1 cost-reduction path is
 ///   the per-tap reducer; agent-driven creature-tap prompts on the cast flow
 ///   are deferred.
-/// - <b>LTB unregister</b>: the registered <see cref="LordStaticEffect"/>
+/// - <b>LTB unregister</b>: the registered <see cref="Majik.Core.Effects.PtEffects.Lord"/>
 ///   stays on the <see cref="ContinuousEffectsService"/> across zone
-///   changes; its <see cref="LordStaticEffect.IsActive"/> gate
+///   changes; its <see cref="Majik.Core.Effects.PtEffects.Lord"/> gate
 ///   short-circuits when the Rescuer isn't on the battlefield so the
 ///   hexproof grant lifts correctly. Same posture as Lord of the Unreal /
 ///   Sliver Legion.
@@ -86,7 +86,7 @@ public static class TheWanderingRescuerFactory
     /// <summary>
     /// Construct a fully-wired The Wandering Rescuer. When
     /// <paramref name="continuousEffects"/> is supplied, a
-    /// <see cref="LordStaticEffect"/> granting Hexproof to other TAPPED
+    /// <see cref="Majik.Core.Effects.PtEffects.Lord"/> granting Hexproof to other TAPPED
     /// creatures the controller controls is registered against the layers
     /// service.
     /// </summary>
@@ -118,7 +118,7 @@ public static class TheWanderingRescuerFactory
             // no P/T change (0/0), Hexproof grant only, includeSelf: false
             // ("Other"), tappedOnly: true (the tapped membership gate). Default
             // controller filter honours the "you control" scope (CR 109.5).
-            continuousEffects.Register(new LordStaticEffect(
+            continuousEffects.Register(PtEffects.Lord(
                 source: card,
                 matchingSubtype: null,
                 matchingKeyword: null,

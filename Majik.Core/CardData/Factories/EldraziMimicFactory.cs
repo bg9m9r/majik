@@ -40,7 +40,7 @@ namespace Majik.Core.CardData.Factories;
 ///   On resolution, if a <see cref="ContinuousEffectsService"/> is wired and
 ///   the source still on the battlefield (CR 608.2b illegal-on-resolution
 ///   gate), the factory registers a
-///   <see cref="BecomesPTUntilEndOfTurnEffect"/> (CR 613.7b Layer 7b
+///   <see cref="Majik.Core.Effects.PtEffects.BecomesPtUntilEndOfTurn"/> (CR 613.7b Layer 7b
 ///   set-base P/T, EOT-expirable per CR 514.2) carrying the entering
 ///   creature's current power and toughness at trigger-resolve time
 ///   (printed wording reads the source's <em>power and toughness</em>, not
@@ -185,7 +185,7 @@ public static class EldraziMimicFactory
                 var p = src.Power;
                 var t = src.Toughness;
 
-                effectsInPlay.Register(new BecomesPTUntilEndOfTurnEffect(card, p, t));
+                effectsInPlay.Register(PtEffects.BecomesPtUntilEndOfTurn(card, p, t));
             });
 
         var etbTrigger = new TriggeredAbility(

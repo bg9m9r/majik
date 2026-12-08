@@ -24,7 +24,7 @@ namespace Majik.Core.Tests.CardData.Factories;
 ///   with a single <see cref="ManaCostCost"/> of {R} and no targets
 ///   (self-pump, no TargetRequests).
 /// - Activation resolution: registers a
-///   <see cref="PumpUntilEndOfTurnEffect"/>(+1, 0) on Wall of Fire's
+///   <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(+1, 0) on Wall of Fire's
 ///   <see cref="Creature.ActiveEffects"/> — Power increases by 1, Toughness
 ///   unchanged; effect expires at end of turn via ExpireEndOfTurn.
 /// - Shape-only no-op: ActiveEffects null — activation does NOT throw.

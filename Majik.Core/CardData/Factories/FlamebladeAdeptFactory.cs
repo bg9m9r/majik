@@ -44,7 +44,7 @@ namespace Majik.Core.CardData.Factories;
 ///   a creature on the battlefield, not a card you cycle from hand, so there
 ///   is no self-gate to apply. <c>activeZones = Battlefield</c> (abilities on
 ///   a creature card function from the battlefield only, CR 113.6). On
-///   resolve registers a one-turn <see cref="PumpUntilEndOfTurnEffect"/>
+///   resolve registers a one-turn <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>
 ///   (+1/+0) on the supplied <see cref="ContinuousEffectsService"/> (CR
 ///   613.1f, Layer 7c — flows through the layers pipeline; self-expires at
 ///   cleanup, CR 514.2).
@@ -144,7 +144,7 @@ public static class FlamebladeAdeptFactory
 
         var pump = new Effect(
             $"{CardName}: +{PumpPower}/+{PumpToughness} until end of turn (cycle or discard a card)",
-            () => layers.Register(new PumpUntilEndOfTurnEffect(card, PumpPower, PumpToughness)));
+            () => layers.Register(PtEffects.PumpUntilEndOfTurn(card, PumpPower, PumpToughness)));
 
         var cycleCondition = new EventTriggerCondition<CardCycledEvent>(
             (e, _) => ReferenceEquals(e.Player, card.Controller ?? owner));
@@ -171,7 +171,7 @@ public static class FlamebladeAdeptFactory
         // ----------------------------------------------------------------
         var discardPump = new Effect(
             $"{CardName}: +{PumpPower}/+{PumpToughness} until end of turn (cycle or discard a card)",
-            () => layers.Register(new PumpUntilEndOfTurnEffect(card, PumpPower, PumpToughness)));
+            () => layers.Register(PtEffects.PumpUntilEndOfTurn(card, PumpPower, PumpToughness)));
 
         var discardCondition = new EventTriggerCondition<DiscardedEvent>(
             (e, _) => !e.ForCycling // CR 702.29d: a cycle is counted once, by the cycle leg

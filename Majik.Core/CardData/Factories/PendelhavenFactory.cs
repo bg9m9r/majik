@@ -36,7 +36,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="ActivatedAbility"/> whose only cost is the {T} tap
 ///   (<see cref="AdditionalCost.Tap"/>) and which requests a single
 ///   1..1 "target 1/1 creature". On resolution it registers a
-///   <see cref="PumpUntilEndOfTurnEffect"/>(+1/+2) on the chosen creature's
+///   <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(+1/+2) on the chosen creature's
 ///   own continuous-effects service (CR 613.7c Layer 7c pump; expires at
 ///   cleanup, CR 514.2) — the same +P/+T primitive Blinkmoth Nexus / Berserk
 ///   use. Without a target or a continuous-effects service on the target the
@@ -113,7 +113,7 @@ public static class PendelhavenFactory
                 // no-op — the +1/+2 simply isn't tracked.
                 if (creature.ActiveEffects == null) return;
                 creature.ActiveEffects.Register(
-                    new PumpUntilEndOfTurnEffect(creature, p: PumpPower, t: PumpToughness));
+                    PtEffects.PumpUntilEndOfTurn(creature, p: PumpPower, t: PumpToughness));
             });
 
         pumpAbility = new ActivatedAbility(

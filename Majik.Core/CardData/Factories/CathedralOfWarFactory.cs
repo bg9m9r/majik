@@ -37,7 +37,7 @@ namespace Majik.Core.CardData.Factories;
 ///     <see cref="TriggeredAbility"/> on <see cref="CreatureAttacksEvent"/>.
 ///     When exactly one creature its controller controls is attacking
 ///     ("attacks alone" — CR 702.90b) that creature gets +1/+1 until end of
-///     turn via a <see cref="PumpUntilEndOfTurnEffect"/>.</item>
+///     turn via a <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>.</item>
 /// </list>
 ///
 /// <para>

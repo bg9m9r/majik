@@ -6,6 +6,7 @@ using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Effects;
 using Majik.Core.Players;
+using Majik.Core.Tests.Helpers;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
@@ -23,7 +24,7 @@ namespace Majik.Core.Tests.CardData;
 ///   - Two mana abilities — one per allied colour.
 ///   - One activated ability with a 3-pip mana cost; resolution registers
 ///     <see cref="ManlandCycleAnimateEffect"/> (Layer 4) + a
-///     <see cref="ManlandCycleBecomesPTEffect"/> (Layer 7b), both flagged
+///     <see cref="Majik.Core.Effects.PtEffects.AnimatedBasePt"/> (Layer 7b), both flagged
 ///     ExpiresAtEndOfTurn.
 ///   - After Compute(): Creature + Elemental added, printed Land kept,
 ///     keyword set populated.
@@ -186,7 +187,7 @@ public class ManlandCycleTests
         animateEffect.Keywords.Should().BeEquivalentTo(spec.Keywords);
 
         var ptEffect = GetRegisteredEffects(effects)
-            .OfType<ManlandCycleBecomesPTEffect>()
+            .AnimatedBasePts()
             .SingleOrDefault(e => e.NewPower == spec.Power && e.NewToughness == spec.Toughness);
         ptEffect.Should().NotBeNull();
         ptEffect!.Layer.Should().Be(Layer.PT_SetBase);
@@ -219,7 +220,7 @@ public class ManlandCycleTests
         animate.Resolve();
 
         GetRegisteredEffects(effects).OfType<ManlandCycleAnimateEffect>().Should().NotBeEmpty();
-        GetRegisteredEffects(effects).OfType<ManlandCycleBecomesPTEffect>().Should().NotBeEmpty();
+        GetRegisteredEffects(effects).AnimatedBasePts().Should().NotBeEmpty();
 
         // CR 514.2 — "until end of turn" effects end during cleanup.
         effects.ExpireEndOfTurn();

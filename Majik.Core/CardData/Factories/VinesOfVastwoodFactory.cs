@@ -45,7 +45,7 @@ namespace Majik.Core.CardData.Factories;
 ///      <see cref="Creature.ActiveEffects"/>.
 ///   3. If the spell was kicked (read via <see cref="Card.WasKicked"/> on
 ///      the passed-in card reference, CR 702.33b — checked at resolve
-///      time), additionally register a <see cref="PumpUntilEndOfTurnEffect"/>
+///      time), additionally register a <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>
 ///      (+4, +4) on the same target.
 ///
 /// <para>The Hexproof grant is a slight strengthening of the printed
@@ -117,7 +117,7 @@ public static class VinesOfVastwoodFactory
     ///   (CR 702.11b).</item>
     /// <item>If the spell was kicked (<see cref="Card.WasKicked"/> on
     ///   <paramref name="card"/>, CR 702.33b — checked at resolve), also
-    ///   register a <see cref="PumpUntilEndOfTurnEffect"/>(+4, +4).</item>
+    ///   register a <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(+4, +4).</item>
     /// </list>
     /// </summary>
     /// <param name="card">The cast card instance — the resolve body
@@ -167,7 +167,7 @@ public static class VinesOfVastwoodFactory
         if (wasKicked)
         {
             target.ActiveEffects.Register(
-                new PumpUntilEndOfTurnEffect(target, KickedPumpAmount, KickedPumpAmount));
+                PtEffects.PumpUntilEndOfTurn(target, KickedPumpAmount, KickedPumpAmount));
         }
     }
 }

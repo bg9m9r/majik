@@ -53,7 +53,7 @@ namespace Majik.Core.CardData.Factories;
 /// - <b>LTB trigger</b>: when Animate Dead leaves the battlefield, the
 ///   attached creature's controller sacrifices it (CR 701.16). v1
 ///   sacrifice = move to owner's graveyard.
-/// - <b>Static "-1/-0"</b>: <see cref="AttachedBoostEffect"/> at Layer 7c
+/// - <b>Static "-1/-0"</b>: <see cref="Majik.Core.Effects.PtEffects.AttachedBoost"/> at Layer 7c
 ///   (CR 613 Layer 7c). Reads <see cref="Permanent.AttachedTo"/>
 ///   dynamically — same shape as <see cref="ColossusHammerFactory"/>'s
 ///   "+10/+0".
@@ -140,7 +140,7 @@ public static class AnimateDeadFactory
         if (continuousEffects != null)
         {
             continuousEffects.Register(
-                new AttachedBoostEffect(card, power: -1, toughness: 0));
+                PtEffects.AttachedBoost(card, power: -1, toughness: 0));
         }
 
         // -----------------------------------------------------------------
@@ -188,7 +188,7 @@ public static class AnimateDeadFactory
     ///   2. The aura is attached to the just-reanimated creature
     ///      (<see cref="Permanent.AttachTo"/>) BEFORE the aura itself
     ///      enters the battlefield (CR 303.4f). This way the
-    ///      <see cref="AttachedBoostEffect"/>'s
+    ///      <see cref="Majik.Core.Effects.PtEffects.AttachedBoost"/>'s
     ///      <see cref="Permanent.AttachedTo"/> read sees the bearer
     ///      already populated when the aura's
     ///      <see cref="CardMovedEvent"/> fires.

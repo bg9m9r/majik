@@ -34,7 +34,7 @@ namespace Majik.Core.CardData.Factories;
 ///   {W}{W} pips by the layer pipeline; no explicit color stamp needed.
 /// - <b>Resolve-time team pump</b> (via <see cref="BuildResolveEffect"/>): on
 ///   resolution it snapshots the controller's battlefield creatures (CR 608.2)
-///   and registers a <see cref="PumpUntilEndOfTurnEffect"/>(+2, +1) on each —
+///   and registers a <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(+2, +1) on each —
 ///   a CR 613.1c Layer 7c +P/+T modification that expires at the cleanup step
 ///   (CR 514.2). Same team-pump shape as the +P/+0 half of
 ///   <see cref="GoblinSurpriseFactory"/> / the +1/+1 half of
@@ -141,7 +141,7 @@ public static class RabbitResponseFactory
             if (creature.ActiveEffects == null) continue;
 
             creature.ActiveEffects.Register(
-                new PumpUntilEndOfTurnEffect(creature, PumpPower, PumpToughness));
+                PtEffects.PumpUntilEndOfTurn(creature, PumpPower, PumpToughness));
         }
     }
 

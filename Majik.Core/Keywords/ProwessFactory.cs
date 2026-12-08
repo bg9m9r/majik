@@ -28,7 +28,7 @@ public static class ProwessFactory
 
         var pump = new Effect("prowess +1/+1 until end of turn", () =>
         {
-            effects.Register(new ProwessPumpEffect(source));
+            effects.Register(PtEffects.PumpUntilEndOfTurn(source, 1, 1));
         });
 
         var trigger = new TriggeredAbility(source, source.Controller!, condition, effects: new[] { pump }) { KeywordName = "Prowess" };
@@ -54,20 +54,4 @@ public static class ProwessFactory
 
     public static bool PumpsOn(TriggeredAbility trigger, ContinuousEffectsService effects) =>
         BoundServices.TryGetValue(trigger, out var bound) && ReferenceEquals(bound, effects);
-
-    private sealed class ProwessPumpEffect : ContinuousEffect
-    {
-        private readonly Permanent _target;
-        public ProwessPumpEffect(Creature t) { _target = t; Tracks(_target); }
-        public override Layer Layer => Layer.PT_Modify;
-        public override bool ExpiresAtEndOfTurn => true;
-        public override bool AppliesTo(Creature c) => ReferenceEquals(c, _target);
-    // #4352 — the target may be a land animated into a creature (CR 613.1d).
-    public override bool AppliesTo(Permanent permanent) => ReferenceEquals(permanent, _target);
-        public override void Apply(CreatureCharacteristics chars)
-        {
-            chars.Power += 1;
-            chars.Toughness += 1;
-        }
-    }
 }

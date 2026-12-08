@@ -38,7 +38,7 @@ namespace Majik.Core.CardData.Factories;
 ///   until end of turn." (CR 508.2 attack trigger; CR 514.2 cleanup
 ///   expiry)</b> — an <see cref="Triggers.OnAttackSelf"/>
 ///   <see cref="TriggeredAbility"/> that, on resolution, registers a
-///   <see cref="PumpUntilEndOfTurnEffect"/> of +1/+0 on every OTHER attacking
+///   <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/> of +1/+0 on every OTHER attacking
 ///   creature. The "other attacking creatures" set is read from the supplied
 ///   <paramref name="attackingCreaturesSource"/> closure (same source-closure
 ///   shape as <see cref="HeroOfBladeholdFactory"/> — the engine doesn't yet
@@ -114,7 +114,7 @@ public static class HonoredCropCaptainFactory
                     // HeroOfBladeholdFactory's battle-cry pump).
                     if (atk.ActiveEffects == null) continue;
                     atk.ActiveEffects.Register(
-                        new PumpUntilEndOfTurnEffect(atk, PumpPower, PumpToughness));
+                        PtEffects.PumpUntilEndOfTurn(atk, PumpPower, PumpToughness));
                 }
             });
 
